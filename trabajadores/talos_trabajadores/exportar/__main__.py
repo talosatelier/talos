@@ -9,7 +9,9 @@ una línea por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}
 
 Deja `<proyecto>/exportado/<conjunto>_mjcf/` de golpe (comun/demostracion.py): `robot.xml` (MJCF; m, kg, rad), `mallas/`
 con un STL por pieza y `exportado.json`. Con `--sin-cargas`, sin las cargas del conjunto (lo que levanta), ni su peso ni su
-bolita. Si había una de ese conjunto, la sustituye entera; una carpeta con ese nombre que no sea de aquí no se toca.
+bolita. Si había una de ese conjunto y sigue como se dejó, la sustituye entera. Si alguien ha cambiado, añadido o quitado
+algo, no se pierde: pasa a `<conjunto>_mjcf_1` (o `_2`…) y se contesta también `"apartada"`, con ese nombre. Una carpeta con
+su nombre que no sea de aquí no se toca.
 
 Con `--formato usd`, lo mismo en `<conjunto>_usd/`: `robot.usdc` (USD con física, con las mallas dentro) y `exportado.json`.
 Pide usd-core en el Python de TALOS, que no viene con él; sin ella, `sin_usd`."""
@@ -21,6 +23,7 @@ import os
 import shlex
 import shutil
 import sys
+import tempfile
 import traceback
 from importlib.util import find_spec
 from pathlib import Path
@@ -70,7 +73,7 @@ def _sin_usd() -> str:
 
 
 def _con_usd():
-    """Para si falta usd-core, antes de empezar."""
+    """Carga usd-core, y para si falta."""
     try:
         import pxr.UsdPhysics  # noqa: F401
     except ImportError:
@@ -78,28 +81,50 @@ def _con_usd():
         raise Fallo("sin_usd", _sin_usd()) from None
 
 
-def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf") -> str:
-    """Exporta el conjunto y contesta el id de lo que ha dejado."""
+def _bibliotecas(formato: str):
+    """Carga de una vez todo lo que hace falta, sin que una parada lo corte a medias. Las funciones que lo piden después ya lo
+    encuentran cargado."""
+    with D.sin_parar():
+        from .proyecto import dependencias
+        dependencias()
+        from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+        if formato == "usd":
+            _con_usd()
+            from . import juez_usd, usd  # noqa: F401
+
+
+def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf") -> dict:
+    """Exporta el conjunto. → {"id": el de lo que ha dejado} y, si la de antes no estaba como se dejó, su nombre de ahora en
+    "apartada"."""
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
-    if formato == "usd":
-        _con_usd()
     raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_{formato}"
-    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva):
+    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
+            tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
+        D.restos(Path(tempfile.gettempdir()), MARCA)
+        _fase("leyendo")
+        _bibliotecas(formato)
         _libre(todas / ident, conjunto)
-        _escribir(carpeta, conjunto, sin_cargas, nueva, formato)
+        from . import proyecto as P
+        from .exportado import como_se_dejo
+        copia = P.copiar(carpeta, conjunto, Path(aparte))
+        _escribir(copia, conjunto, sin_cargas, nueva, formato)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
-            D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
+            P.sin_cambios(carpeta, copia)
             _libre(todas / ident, conjunto)
+            tocada = os.path.lexists(todas / ident) and not como_se_dejo(todas / ident)
+            D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
+            if tocada:
+                return {"id": ident, "apartada": D.apartar(nueva, todas / ident)}
             D.poner(nueva, todas / ident)
-    return ident
+    return {"id": ident}
 
 
 def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, formato: str):
-    """Todo lo exportado, comprobado, en la carpeta `nueva`. El USD sale del mismo robot que el MJCF, que se escribe igual,
-    aparte y para tirarlo: con él se mira en MuJoCo qué se toca, el paso de tiempo y que el robot sea el de `simula`."""
-    _fase("leyendo")
+    """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar. El USD sale del mismo robot
+    que el MJCF, que se escribe igual, aparte y para tirarlo: con él se mira en MuJoCo qué se toca, el paso de tiempo y que el
+    robot sea el de `simula`."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
@@ -127,7 +152,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             from . import juez_usd, usd
             rutas = usd.escribir(r, sitio / mjcf.MALLAS, nueva / "robot.usdc")
         _fase("comprobando")
-        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)
+        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
         if formato == "usd":
             juez_usd.juzgar(nueva / "robot.usdc", r, o, hechas)
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
@@ -137,8 +162,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     if formato == "usd":
         x = exportado.en_usd(x, rutas, usd.version())
         shutil.rmtree(sitio)
-    (nueva / "exportado.json").write_text(json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n",
-                                          encoding="utf-8")
+    exportado.guardar(nueva, x)
 
 
 def _excluir(r, tocan: dict) -> list:
@@ -172,13 +196,13 @@ def main(argv=None) -> int:
             decir({"formatos": que_se_puede()})
             return
         try:
-            ident = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato)
+            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato)
         except (Fallo, OSError):
             raise
         except Exception:  # noqa: BLE001 — fallo nuestro: la traza al registro, y a quien llama su línea
             traceback.print_exc()
             raise Fallo("interno", "TALOS ha fallado al exportar. El detalle está en el registro.") from None
-        decir({"hecho": {"id": ident}})
+        decir({"hecho": hecho})
     return D.correr("exportar", atender)
 
 

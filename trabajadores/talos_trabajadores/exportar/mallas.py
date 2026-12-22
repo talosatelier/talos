@@ -5,6 +5,8 @@ tolerancia, y el ángulo con ella, hasta que cabe; se apunta con cuál."""
 
 from __future__ import annotations
 
+import errno
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +19,7 @@ TOLERANCIA_MM = 0.05
 ANGULO_RAD = 0.2
 TRIANGULOS_MAX = 200_000
 VECES_MAX = 4                      # las veces que se dobla la tolerancia (0,8 mm la última)
+SITIO_BYTES = 100_000_000           # si OCCT no escribe y queda menos, es que no cabe: a 50 bytes el triángulo, dos millones
 CABECERA = b"TALOS, en metros".ljust(80, b"\0")
 TRIANGULO = np.dtype([("normal", "<f4", 3), ("vertices", "<f4", (3, 3)), ("atributo", "<u2")])
 
@@ -41,7 +44,12 @@ def hacer(S, pieza: str, solido, colocacion: dict, giro: dict | None, carpeta: P
     for _ in range(VECES_MAX + 1):
         puesto = colocar(solido, colocacion)           # una copia cada vez: OCCT se queda con la malla más fina que tenga
         girado = puesto if giro is None else colocar(puesto, {"posicion_mm": [0, 0, 0], "giro": giro})
-        S.exportar_stl(girado, destino, tolerancia, angulo)
+        try:
+            S.exportar_stl(girado, destino, tolerancia, angulo)
+        except OSError as e:
+            if e.errno is None and shutil.disk_usage(carpeta).free < SITIO_BYTES:      # OCCT no dice por qué no ha escrito
+                raise OSError(errno.ENOSPC, str(e)) from None
+            raise
         t = leer(destino).copy()
         t["vertices"] = t["vertices"].astype(float) / 1000
         v = t["vertices"]

@@ -2,10 +2,11 @@
 
 MuJoCo no filtra el choque de un hijo con su padre si el padre está fijo al mundo, y nuestra base lo está (comprobado en la
 3.17.0). Y choca las mallas por su envolvente convexa, que rellena los huecos: dos piezas que encajan se empujarían con
-las juntas a cero. Los pares que se tocan montados se excluyen; los que solo se tocan al girar se avisan."""
+las juntas a cero. Los pares que se tocan montados se excluyen; los que se tocan al girar se avisan, excluidos o no."""
 
 from __future__ import annotations
 
+import copy
 import math
 import os
 from contextlib import contextmanager
@@ -69,23 +70,39 @@ def montado(modelo, con_padres: bool = False) -> dict:
         modelo.opt.disableflags = antes
 
 
+def _sin_excluir(modelo) -> tuple:
+    """(copia de `modelo` en que también chocan los pares excluidos que no une una junta, esos pares)"""
+    otro, pares = copy.copy(modelo), set()
+    for i, firma in enumerate(modelo.exclude_signature):
+        a, b = int(firma) >> 16, int(firma) & 0xFFFF
+        if modelo.body_parentid[a] != b and modelo.body_parentid[b] != a:
+            pares.add(tuple(sorted((modelo.body(a).name, modelo.body(b).name))))
+            otro.exclude_signature[i] = 0
+    otro.exclude_signature[:] = np.sort(otro.exclude_signature)      # MuJoCo los busca contando con que van en orden
+    return otro, pares
+
+
 def al_girar(modelo, limites: dict) -> list:
-    """Los pares sin excluir que se tocan al girar cada junta ({junta: límites en grados}) con las demás a cero: por junta y
-    par, entre qué ángulos y dónde se meten más."""
+    """Los pares que se tocan al girar cada junta ({junta: límites en grados}) con las demás a cero, también los excluidos si no
+    los une una junta: por junta, par y tramo de ángulos seguidos, entre cuáles y dónde se meten más."""
+    modelo, excluidos = _sin_excluir(modelo)
     datos = mj.MjData(modelo)
     out = []
     for junta, lim in limites.items():
-        vistos: dict = {}
-        for a in MO.angulos(lim, PASO_GRADOS):
+        tramos: dict = {}
+        for i, a in enumerate(MO.angulos(lim, PASO_GRADOS)):
             datos.qpos[:] = 0
             datos.qpos[modelo.joint(junta).qposadr[0]] = math.radians(a)
             for par, x in _tocan(modelo, datos).items():
-                vistos.setdefault(par, []).append((a, x))
-        for par, xs in sorted(vistos.items()):
-            angulo, (mete, *formas) = max(xs, key=lambda x: x[1][0])
-            angulos = [a for a, _ in xs]
-            out.append({"junta": junta, "cuerpos": list(par), "formas": formas, "de_grados": min(angulos),
-                        "a_grados": max(angulos), "penetracion_mm": round(mete, 3), "en_grados": angulo})
+                suyos = tramos.setdefault(par, [])
+                if not suyos or suyos[-1][-1][0] != i - 1:
+                    suyos.append([])
+                suyos[-1].append((i, a, x))
+        for par, suyos in sorted(tramos.items()):
+            for xs in suyos:
+                _, angulo, (mete, *formas) = max(xs, key=lambda x: x[2][0])
+                out.append({"junta": junta, "cuerpos": list(par), "excluido": par in excluidos, "formas": formas,
+                            "de_grados": xs[0][1], "a_grados": xs[-1][1], "penetracion_mm": round(mete, 3), "en_grados": angulo})
     return out
 
 

@@ -108,12 +108,9 @@ class Usado:
 
 
 class ConUsd(ConProyecto):
-    def exportar_usd(self, ficheros: dict | None = None, sin_cargas: bool = False) -> Usado:
-        if ficheros is not None:
-            self.poner(ficheros)
-        with mock.patch.object(X, "decir", lambda x: None), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            self.assertEqual(ID, X.hacer(str(self.p), "conjunto", sin_cargas, "usd"))
-        carpeta = self.p / "exportado" / ID
+    def exportar_usd(self, ficheros: dict | None = None, sin_cargas: bool = False, **al_decir) -> Usado:
+        carpeta = self.hacer(ficheros, sin_cargas, "usd", **al_decir)
+        self.assertEqual(ID, carpeta.name)
         u = Usado(abrir(carpeta / "robot.usdc"))
         u.carpeta, u.json = carpeta, json.loads((carpeta / "exportado.json").read_text(encoding="utf-8"))
         return u
@@ -193,7 +190,7 @@ class ComoElMjcf(ConUsd):
         u = self.exportar_usd(sin_cargas=True)
         self.comparar(u, e)
         self.assertEqual(e.json["cargas"], u.json["cargas"])
-        self.assertNotIn("pie", u.formas("tibia", "visual"))
+        self.assertNotIn("carga.pie", u.formas("tibia", "visual"))
 
     def test_es_una_sola_articulacion_con_la_base_fija(self):
         for nombre, base in (("rodilla", "servo_rodilla"), ("pata", "cadera")):
@@ -339,7 +336,7 @@ class Orden(ConUsd):
         self.poner(ficheros("rodilla"))
         rc, x, err = self.correr("--formato", "usd", antes=SIN_USD)
         self.assertEqual((1, "sin_usd"), (rc, x[-1]["fallo"]["codigo"]), err)
-        self.assertEqual(1, len(x))
+        self.assertEqual(["leyendo"], [f["fase"] for f in x[:-1]])
         texto = x[-1]["fallo"]["texto"]
         self.assertIn(X.USD_CORE, texto)
         self.assertIn(sys.executable, texto)                         # en qué Python ponerlo
@@ -438,7 +435,7 @@ class Json(ConUsd):
         x, y = e.json, u.json
         self.assertEqual(list(x), list(y))
         distintos = {k for k in x if x[k] != y[k]}
-        self.assertEqual({"fichero", "paso", "piezas", "comprobado", "herramientas", "no_cubre"}, distintos)
+        self.assertEqual({"fichero", "paso", "piezas", "comprobado", "herramientas", "no_cubre", "ficheros", "huella"}, distintos)
         self.assertEqual("robot.usdc", y["fichero"])
         self.assertEqual(x["paso"]["s"], y["paso"]["s"])             # el USD no lo lleva: se dice aquí
         self.assertIn("a mano", y["paso"]["que_es"])

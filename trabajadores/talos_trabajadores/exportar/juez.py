@@ -1,15 +1,35 @@
 """El juez de cada exportación: lee `robot.xml` del disco con MuJoCo y lo compara con lo que tiene que ser, sin mirar cómo se
 escribió. De `modelo.xml` (el de `simula`, compilado), con el giro que se publica: cuerpos, juntas, actuadores, masas, centros,
-inercias, gravedad y el par que pide cada junta en varias posturas. De OCCT, con cada sólido ya colocado en el conjunto:
-dónde está cada forma y cuánto ocupa.
+inercias, gravedad, opciones y el par que pide cada junta en varias posturas. De OCCT, dónde está cada forma y cuánto ocupa: lee
+y coloca él cada sólido, mira que sea el que pesó `medir` y vuelve a sacar su malla. Y por su cuenta, qué pares no se tienen que
+empujar y a qué ritmo oscila el robot.
 
-Sin las cargas, lo que falta en cada cuerpo tiene que ser justo la masa puntual de las suyas. Lo que no cuadra → Fallo."""
+Sin las cargas, lo que falta en cada cuerpo tiene que ser justo la masa puntual de las suyas. Lo que no cuadra → Fallo.
+
+No ve un fallo de lo que también usa: cómo `simula` y `encaja` leen el conjunto (qué mueve cada junta, la cabeza supuesta de cada
+tornillo), `comun.ficha.colocar` en una forma de ficha, ni MuJoCo y OCCT. Tampoco mira cuánto se aparta cada malla de su sólido
+más allá de lo que OCCT promete, el rozamiento y lo blando de cada contacto, los colores, los textos de `exportado.json`, ni
+cómo lo entiende otro simulador."""
 
 from __future__ import annotations
+
+import copy
+import re
+from dataclasses import replace
 
 import mujoco as mj
 import numpy as np
 import trimesh
+from OCP.BRep import BRep_Tool
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.gp import gp_Pnt
+from OCP.TopAbs import TopAbs_FACE
+from OCP.TopLoc import TopLoc_Location
+from OCP.TopoDS import TopoDS
+from scipy.linalg import eigh
+from scipy.spatial import cKDTree
 
 from ..comun.codigos import Parada
 from ..comun.demostracion import Fallo
@@ -17,17 +37,25 @@ from ..comun.ficha import _solido_de_forma, colocar
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..simula import modelo as MO
-from . import choques, paso
-from .mjcf import CHOQUE
+from . import choques
+from .robot import CHOQUE
 
 # Medido el 22-12-2026 en una rodilla y una pata, giradas 90° y con y sin cargas: lo más que se aparta algo es 9e-15 en una
 # inercia y 5e-16 en lo demás.
 RELATIVA = 1e-9                    # masas e inercias, sobre las del cuerpo; ejes, gravedad y pares
 CENTRO_M = 1e-9                    # centros de masas y puntos de las juntas
 POSTURAS = 7                       # en las que se compara el par de cada junta
-# Una caja o un cilindro se escriben exactos: OCCT da su caja con 1e-7 mm de más y los puntos se redondean a 1e-6
-FORMA_MM = 1e-4
+FORMA_MM = 1e-4                    # una caja o un cilindro se escriben exactos, y el volumen de OCCT se redondea a 1e-6
 MUESTRA = 200                      # vértices de cada malla que se miden contra la superficie de su sólido
+# El sólido, contra lo que dijo `medir` del mismo fichero sin colocar, que lo redondea a 1e-6
+PESADO_MM = 1e-5                   # su centro, su radio de giro y su volumen sobre su área
+OPCIONES = ("timestep", "gravity", "integrator")       # las de <option> que no son las de serie, y se miran aparte
+# El paso se elige para que la frecuencia por él no pase de 1 (paso.py); aquí se busca en otras posturas, y puede salir algo
+# mayor. Con RK4 se descontrola en 2,8
+RITMO_POR_PASO = 1.25
+ESQUINAS = np.array([(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)], dtype=float)
+# ocho puntos en el borde de cada tapa de un cilindro de radio 1 y medio largo 1
+BORDES = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in np.arange(8) * np.pi / 4])
 
 
 def _mal(que: str) -> Fallo:
@@ -99,6 +127,9 @@ def como_simula(robot, modelo, giro, quitadas: list):
             if not np.array_equal(getattr(robot, campo), getattr(modelo, campo)):
                 raise _mal(f"{que} cambian ({campo})")
     for j in range(modelo.njnt):
+        # MuJoCo entiende unos límites [0, 0] como ninguno, y en modelo.xml le pasa lo mismo
+        if not robot.jnt_limited[j]:
+            raise _mal(f"la junta {modelo.joint(j).name} no tiene límites")
         if np.abs(robot.jnt_pos[j] - giro @ modelo.jnt_pos[j]).max() > CENTRO_M:
             raise _mal(f"la junta {modelo.joint(j).name} no pasa por su punto")
         if np.abs(robot.jnt_axis[j] - giro @ modelo.jnt_axis[j]).max() > RELATIVA:
@@ -106,12 +137,19 @@ def como_simula(robot, modelo, giro, quitadas: list):
     for i, (j, _) in enumerate(robot.actuator_trnid):
         if not (robot.jnt_actfrclimited[j] and np.array_equal(robot.jnt_actfrcrange[j], robot.actuator_forcerange[i])):
             raise _mal(f"la junta {robot.joint(j).name} no lleva el par máximo de su actuador")
+        if not robot.actuator_ctrllimited[i]:
+            raise _mal(f"la consigna de {robot.joint(j).name} no tiene límites")
     if robot.body_pos.any() or (robot.body_quat != [1, 0, 0, 0]).any():
         raise _mal("algún cuerpo no tiene el sistema de todos")
     if robot.opt.gravity[:2].any() or abs(robot.opt.gravity[2] + MO.G0) > RELATIVA * MO.G0:
         raise _mal("la gravedad no va hacia -Z")
     if np.abs(robot.opt.gravity - giro @ modelo.opt.gravity).max() > RELATIVA * MO.G0:
         raise _mal("el giro no lleva la gravedad del conjunto hacia -Z")
+    if robot.opt.integrator != mj.mjtIntegrator.mjINT_RK4:
+        raise _mal("no se integra con RK4")
+    for x in dir(robot.opt):
+        if not x.startswith("_") and x not in OPCIONES and not np.array_equal(getattr(robot.opt, x), getattr(modelo.opt, x)):
+            raise _mal(f"en <option> hay algo cambiado o apagado ({x})")
     for q in _posturas(modelo):
         pide, tiene = pares(robot, q), pares(modelo, q, quitadas)
         # sobre lo que piden con las cargas; con todas en equilibrio (ejes verticales), sobre 1 mN·m
@@ -143,6 +181,21 @@ def pares(modelo, q, quitadas: list = ()) -> np.ndarray:
         modelo.opt.disableflags = antes
 
 
+def piezas(o, mallas: dict) -> dict:
+    """Las mallas (pieza → mallas.Malla), cada una con el sólido que se lee y se coloca aquí. Tiene que ser el que pesó `medir`, de
+    donde `simula` saca la masa de esa pieza: mismo volumen, mismo centro en el conjunto y mismos momentos."""
+    masas, out = {m.id: m for m in o.masas if m.tipo == "pieza"}, {}
+    for p in o.L.c["piezas"]:
+        solido = colocar(E._leer_step(o.S, o.solidos[K.normal(p["solido"])], p["solido"]), p["colocacion"])
+        hay, m, volumen = o.S.medidas(solido), masas[p["id"]], o.L.medidas[p["id"]][0]["volumen_mm3"]
+        if (abs(hay["volumen_mm3"] - volumen) > PESADO_MM * hay["area_mm2"]
+                or np.abs(hay["centro_mm"] - m.centro_mm).max() > PESADO_MM
+                or np.abs(hay["giro2_mm2"] - m.inercia_g_mm2 / m.masa_g).max() > PESADO_MM * np.sqrt(np.trace(hay["giro2_mm2"]))):
+            raise _mal(f"{p['id']} no es el sólido que se pesó, o no está en su sitio")
+        out[p["id"]] = replace(mallas[p["id"]], solido=solido)
+    return out
+
+
 def solidos(G, L, mallas: dict) -> dict:
     """nombre de forma → (cuerpo, sólido de OCCT en el conjunto, tolerancia de su malla o None, si choca): lo que tiene que
     haber."""
@@ -160,31 +213,36 @@ def solidos(G, L, mallas: dict) -> dict:
     return out
 
 
-def en_su_sitio(S, robot, giro, esperado: dict, cargas: dict):
+def en_su_sitio(S, robot, giro, esperado: dict, cargas: list):
     """Cada forma de `robot`, deshecho el giro, en su cuerpo y donde y como dice OCCT (`esperado`, el de `solidos`); chocan las
-    piezas y las de las fichas, y nada más. `cargas`: nombre → (cuerpo, punto m) de las que se ven."""
+    piezas y las de las fichas, y nada más. `cargas`: [(id, cuerpo, punto m)] de las que se ven; puede haber dos con el mismo id."""
     datos = mj.MjData(robot)
     mj.mj_kinematics(robot, datos)
     nombres = [robot.geom(g).name for g in range(robot.ngeom)]
-    if sorted(nombres) != sorted([*esperado, *cargas, *(n + CHOQUE for n, x in esperado.items() if x[3])]):
+    suyos, faltan = {*esperado, *(n + CHOQUE for n, x in esperado.items() if x[3])}, list(cargas)
+    if not suyos <= set(nombres) or len(nombres) != len(suyos) + len(cargas):
         raise _mal("no están todas las formas, o sobra alguna")
     medidas = {n: S.medidas(x[1]) for n, x in esperado.items()}
     for g, nombre in enumerate(nombres):
-        choca = nombre.endswith(CHOQUE)
-        n = nombre.removesuffix(CHOQUE)
-        cuerpo = (cargas if n in cargas else esperado)[n][0]
-        if robot.body(robot.geom_bodyid[g]).name != cuerpo:
-            raise _mal(f"{nombre} no va en {cuerpo}")
+        cuerpo = robot.body(robot.geom_bodyid[g]).name
+        n = nombre if nombre in esperado else nombre.removesuffix(CHOQUE)
+        choca = nombre in suyos and n != nombre
         if (robot.geom_contype[g], robot.geom_conaffinity[g]) != ((1, 1) if choca else (0, 0)):
             raise _mal(f"{nombre} {'no choca' if choca else 'choca'}")
         centro, R = giro.T @ datos.geom_xpos[g], giro.T @ datos.geom_xmat[g].reshape(3, 3)      # en el conjunto
-        if n in cargas:
-            if np.abs(centro - cargas[n][1]).max() > CENTRO_M:
-                raise _mal(f"la carga {n} no está en su sitio")
-        elif esperado[n][2] is not None:
+        if nombre not in suyos:
+            es = [i for i, (k, en, p) in enumerate(faltan) if re.fullmatch(rf"carga\.{k}(\.\d+)?", nombre) and en == cuerpo
+                  and np.abs(centro - p).max() <= CENTRO_M]
+            if not es:
+                raise _mal(f"{nombre} no está en su sitio")
+            del faltan[es[0]]
+            continue
+        if cuerpo != esperado[n][0]:
+            raise _mal(f"{nombre} no va en {esperado[n][0]}")
+        if esperado[n][2] is not None:
             _malla(S, robot, g, centro, R, nombre, esperado[n], medidas[n])
         else:
-            _primitiva(robot, g, centro, R, nombre, medidas[n])
+            _primitiva(S, robot, g, centro, R, nombre, esperado[n][1], medidas[n])
 
 
 def _cierra(caras: np.ndarray) -> bool:
@@ -198,46 +256,126 @@ def _cierra(caras: np.ndarray) -> bool:
 def _malla(S, robot, g: int, centro, R, nombre: str, esperado: tuple, med: dict):
     if robot.geom_type[g] != mj.mjtGeom.mjGEOM_MESH:
         raise _mal(f"{nombre} no es una malla")
-    k = robot.geom_dataid[g]
-    v = robot.mesh_vert[robot.mesh_vertadr[k]:][:robot.mesh_vertnum[k]].astype(float)
-    caras = robot.mesh_face[robot.mesh_faceadr[k]:][:robot.mesh_facenum[k]]
+    v, caras = _puntos(robot, g, centro, R)
     if not _cierra(caras):
         raise _mal(f"la malla de {nombre} no cierra")
-    malla = trimesh.Trimesh((v @ R.T + centro) * 1000, caras, process=False)
+    malla = trimesh.Trimesh(v, caras, process=False)
     try:
         S.comparar_malla(esperado[1], med, malla, esperado[2], MUESTRA)
     except Parada as p:
         raise _mal(f"la malla de {nombre} no es la de su pieza: {p.valores['motivo']}") from None
 
 
-def _primitiva(robot, g: int, centro, R, nombre: str, med: dict):
+def _puntos(robot, g: int, centro, R) -> tuple:
+    """(vértices en mm, caras) de la malla de la forma `g`, puesta en `centro` con los ejes `R`."""
+    k = robot.geom_dataid[g]
+    v = robot.mesh_vert[robot.mesh_vertadr[k]:][:robot.mesh_vertnum[k]].astype(float)
+    return (v @ R.T + centro) * 1000, robot.mesh_face[robot.mesh_faceadr[k]:][:robot.mesh_facenum[k]]
+
+
+def _primitiva(S, robot, g: int, centro, R, nombre: str, solido, med: dict):
+    """Una caja o un cilindro, contra el sólido de su ficha o de su unión: las esquinas, o los dos bordes, en su superficie, y el
+    mismo volumen. Dentro de él y con su volumen, es él. La caja que lo envuelve no basta: es también la de su espejo."""
     x = robot.geom_size[g] * 1000
     if robot.geom_type[g] == mj.mjtGeom.mjGEOM_BOX:
-        volumen, medio = 8 * x.prod(), np.abs(R) @ x
+        volumen, puntos = 8 * x.prod(), ESQUINAS * x
     elif robot.geom_type[g] == mj.mjtGeom.mjGEOM_CYLINDER:
-        z = R[:, 2]
-        volumen = 2 * np.pi * x[0] ** 2 * x[1]
-        medio = x[1] * np.abs(z) + x[0] * np.sqrt(np.clip(1 - z * z, 0, None))
+        volumen, puntos = 2 * np.pi * x[0] ** 2 * x[1], BORDES * x[[0, 0, 1]]
     else:
         raise _mal(f"{nombre} no es ni caja ni cilindro")
-    caja = np.array([centro * 1000 - medio, centro * 1000 + medio])
-    desvio = np.abs(caja - [med["caja_mm"]["min"], med["caja_mm"]["max"]]).max()
-    if desvio > FORMA_MM or abs(volumen - med["volumen_mm3"]) > FORMA_MM * med["area_mm2"]:
-        raise _mal(f"{nombre} no está donde o como dice su ficha o su unión (su caja se aparta {desvio:.3g} mm)")
+    lejos = _a_la_superficie(S, solido, puntos @ R.T + centro * 1000)
+    if lejos > FORMA_MM or abs(volumen - med["volumen_mm3"]) > FORMA_MM * med["area_mm2"]:
+        raise _mal(f"{nombre} no está donde o como dice su ficha o su unión (se aparta {lejos:.3g} mm; ocupa {volumen:.6g} mm³ y "
+                   f"son {med['volumen_mm3']:.6g})")
 
 
-def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool):
-    """El modelo de `camino`, si es lo que tiene que ser. `o`: proyecto.Origen; `mallas`: pieza → mallas.Malla; `giro`: el que se
-    publica."""
-    robot, giro = choques.cargar(camino), matriz_del_giro(giro)
+def _a_la_superficie(S, solido, puntos) -> float:
+    """Lo más que se aparta uno de los puntos (mm) de la superficie de `solido`, por dentro o por fuera."""
+    dist, lejos = BRepExtrema_DistShapeShape(), 0.0
+    dist.LoadS1(S._caras(solido))                                  # sin interior: dentro del sólido no es estar en él
+    for p in puntos:
+        dist.LoadS2(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, p))).Vertex())
+        if not dist.Perform():
+            raise RuntimeError("OCCT no midió la distancia de un punto a un sólido")
+        lejos = max(lejos, dist.Value())
+    return lejos
+
+
+def como_se_mallo(S, robot, piezas: dict, giro: dict | None):
+    """Cada malla es la que da OCCT con la tolerancia y el ángulo que se publican: vuelve a mallar el sólido de aquí (`piezas`), y
+    salen los mismos vértices. Se gira antes, como al escribirla: OCCT reparte los puntos en los ejes que le dan."""
+    datos = mj.MjData(robot)
+    mj.mj_kinematics(robot, datos)
+    for n, m in piezas.items():
+        g = robot.geom(n).id
+        hay, caras = _puntos(robot, g, datos.geom_xpos[g], datos.geom_xmat[g].reshape(3, 3))
+        solido = m.solido if giro is None else colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": giro})
+        toca = _nodos(S, solido, m.tolerancia_mm, m.angulo_rad)
+        lejos = max(cKDTree(a).query(b)[0].max() for a, b in ((toca, hay), (hay, toca)))
+        if len(caras) != m.triangulos or lejos > 1e-5 + 1e-6 * np.abs(toca).max():
+            raise _mal(f"la malla de {n} no es la que da OCCT a {m.tolerancia_mm:g} mm y {m.angulo_rad:g} rad (se aparta "
+                       f"{lejos:.3g} mm)")
+
+
+def _nodos(S, solido, tolerancia: float, angulo: float) -> np.ndarray:
+    """Los vértices (mm) de la malla de OCCT de un sólido que aún no tiene ninguna."""
+    BRepMesh_IncrementalMesh(solido, tolerancia, False, angulo, False)
+    out = []
+    for cara in S._todas(solido, TopAbs_FACE):
+        sitio = TopLoc_Location()
+        t = BRep_Tool.Triangulation_s(TopoDS.Face_s(cara), sitio)
+        for i in range(1, t.NbNodes() + 1):
+            p = t.Node(i).Transformed(sitio.Transformation())
+            out.append((p.X(), p.Y(), p.Z()))
+    return np.array(out)
+
+
+def _pares(modelo) -> set:
+    """Los <exclude> del modelo, como {frozenset de dos cuerpos}. MuJoCo guarda cada uno en un entero: 16 bits por cuerpo."""
+    return {frozenset(modelo.body(int(b)).name for b in (s >> 16, s & 0xFFFF)) for s in modelo.exclude_signature}
+
+
+def no_se_empujan(robot, L, excluidos: list):
+    """Los <exclude> son los que tienen que ser (los que une una junta y, sin excluir nada, los que se tocan montados) y los que se
+    publican."""
+    suelto = copy.copy(robot)
+    suelto.exclude_signature[:] = 0
+    son = {frozenset((cu.padre, cu.nombre)) for cu in L.cuerpos.values() if cu.junta is not None}
+    son |= {frozenset(par) for par in choques.montado(suelto, con_padres=True)}
+    if not _pares(robot) == son == {frozenset(par) for par in excluidos}:
+        raise _mal("los pares que no se empujan no son los que tienen que ser")
+
+
+def _ritmo(robot) -> float:
+    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, en posturas repartidas por los límites."""
+    rigidez, mayor = np.zeros((robot.nv, robot.nv)), 0.0
+    for i, (j, _) in enumerate(robot.actuator_trnid):
+        rigidez[robot.jnt_dofadr[j], robot.jnt_dofadr[j]] = -robot.actuator_biasprm[i, 1]
+    lo, hi = robot.jnt_range.T
+    datos, masas = mj.MjData(robot), np.zeros_like(rigidez)
+    for q in [np.zeros(robot.nq), *_posturas(robot), *np.random.default_rng(1).uniform(lo, hi, (200, robot.nq))]:
+        datos.qpos[:] = q
+        mj.mj_fwdPosition(robot, datos)
+        mj.mj_fullM(robot, datos, masas)
+        mayor = max(mayor, eigh(rigidez, masas, eigvals_only=True)[-1])
+    return float(np.sqrt(mayor))
+
+
+def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluidos: list):
+    """El modelo de `camino`, si es lo que tiene que ser. `o`: proyecto.Origen; `mallas`: pieza → mallas.Malla; `giro` y
+    `excluidos` ([(cuerpo, cuerpo)]): los que se publican."""
+    robot, R = choques.cargar(camino), matriz_del_giro(giro)
     cargas = [m for m in o.masas if m.tipo == "carga"]
-    como_simula(robot, MO.cargar(o.xml), giro,
+    como_simula(robot, MO.cargar(o.xml), R,
                 [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in cargas] if sin_cargas else [])
-    en_su_sitio(o.S, robot, giro, solidos(o.G, o.L, mallas),
-                {} if sin_cargas else {m.id: (m.cuerpo, m.centro_mm / 1000) for m in cargas})
+    suyas = piezas(o, mallas)
+    en_su_sitio(o.S, robot, R, solidos(o.G, o.L, suyas),
+                [] if sin_cargas else [(m.id, m.cuerpo, m.centro_mm / 1000) for m in cargas])
+    como_se_mallo(o.S, robot, suyas, giro)
+    no_se_empujan(robot, o.L, excluidos)
     tocan = choques.montado(robot)
     if tocan:
         raise _mal(f"montado, {' y '.join(next(iter(tocan)))} se empujan")
-    if robot.opt.timestep * paso.frecuencia(robot) > paso.FRECUENCIA_POR_PASO:
-        raise _mal(f"con un paso de {robot.opt.timestep:g} s se descontrola al simularlo")
+    if robot.opt.timestep * _ritmo(robot) > RITMO_POR_PASO:
+        raise _mal(f"el paso de tiempo, {robot.opt.timestep:g} s, es largo para lo rápido que oscila")
     return robot

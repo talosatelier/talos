@@ -267,9 +267,9 @@ DE_OTRAS_CAUSAS = {
     "un cilindro con el diámetro por radio": (lambda s: por(forma(s, CILINDRO), "radius", 2), "servo_rodilla.salida.1"),
     "un cilindro tumbado": (lambda s: pon(forma(s, CILINDRO), "axis", "X"), "servo_rodilla.salida.1"),
     "un cilindro que era una caja": (lambda s: s.DefinePrim(forma(s, CILINDRO).GetPath(), "Cube"), "servo_rodilla.salida.1"),
-    "la carga movida": (lambda s: mas(forma(s, "tibia/visual/pie"), "xformOp:translate", Gf.Vec3d(0, 1e-6, 0)), "pie"),
-    "la carga chocando": (lambda s: llevar(s, forma(s, "tibia/visual/pie").GetPath(), Sdf.Path(
-        "/pata_dos_servos/tibia/choque/pie")), "falta pie"),
+    "la carga movida": (lambda s: mas(forma(s, "tibia/visual/carga_pie"), "xformOp:translate", Gf.Vec3d(0, 1e-6, 0)), "carga.pie"),
+    "la carga chocando": (lambda s: llevar(s, forma(s, "tibia/visual/carga_pie").GetPath(), Sdf.Path(
+        "/pata_dos_servos/tibia/choque/carga_pie")), "falta carga.pie"),
     "una forma de menos": (lambda s: s.RemovePrim(forma(s, CILINDRO).GetPath()), "falta servo_rodilla.salida.1"),
     "una forma en otro cuerpo": (lambda s: llevar(s, forma(s, CILINDRO).GetPath(), Sdf.Path(
         "/pata_dos_servos/muslo/choque/servo_rodilla_salida_1")), "sobra servo_rodilla.salida.1"),

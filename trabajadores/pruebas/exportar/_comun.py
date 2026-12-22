@@ -34,6 +34,7 @@ from probetas import simula_pata_cadena as PC  # noqa: E402
 
 SIMULA = PA.SIMULACION
 CONJUNTO = R.CONJUNTO
+MEDIDA_TIBIA = PS.MEDIDAS[R.TIBIA]   # el recibo de `medir` de la tibia de la rodilla
 G = 9.80665
 PETICIONES = {"rodilla": PS.PETICION, "pata": P2.PETICION_SIMULA, "cadena": {**PS.PETICION, **PC.PETICION}}
 _HECHO: dict = {}
@@ -51,9 +52,14 @@ def proyecto(nombre: str) -> dict:
     return dict(_HECHO[nombre])
 
 
-def cambiado(nombre: str, cambiar=None, tension_v: float | None = None) -> dict:
-    """El proyecto con el conjunto pasado por `cambiar` (lo cambia en su sitio) y `simula` otra vez, a esa tensión."""
+def cambiado(nombre: str, cambiar=None, tension_v: float | None = None, gramos: dict | None = None) -> dict:
+    """El proyecto con el conjunto pasado por `cambiar` (lo cambia en su sitio), lo que pesan las piezas de esos recibos de `medir`
+    y `simula` otra vez, a esa tensión."""
     f = proyecto(nombre)
+    for ruta, g in (gramos or {}).items():
+        r = json.loads(f[ruta])
+        r["datos"]["masa"]["valor_g"] = g
+        f[ruta] = R.texto_json(r)
     c = json.loads(f[CONJUNTO])
     if cambiar is not None:
         cambiar(c)
@@ -68,6 +74,42 @@ def cambiado(nombre: str, cambiar=None, tension_v: float | None = None) -> dict:
         return {**f, **PA.simulacion(f, PETICIONES[nombre])}
 
 
+def gemelas() -> dict:
+    """La cadena con la misma pieza en dos sitios: la tibia, del STEP del muslo y debajo de él."""
+    f, _ = PC._ficheros()
+    c = json.loads(f[CONJUNTO])
+    [tibia] = [p for p in c["piezas"] if p["id"] == "tibia"]
+    tibia.update(solido=PC.STEPS["muslo"], colocacion={"posicion_mm": [0, 0, -80]})
+    f[CONJUNTO] = R.texto_json(c)
+    fuera = {x["tibia"] for x in (PC.STEPS, PC.MEDIDAS, PC.IMPRESIONES)}
+    f = {k: v for k, v in f.items() if k not in fuera}
+    peticion = {**PETICIONES["cadena"], **{k: [x for x in PC.PETICION[k] if x not in fuera] for k in ("solidos", "medidas")}}
+    return {**f, **PA.simulacion(f, peticion)}
+
+
+def girar(c: dict, eje: list, grados: float):
+    """Gira el conjunto entero alrededor de su origen, en su sitio: el mismo robot, con todo torcido."""
+    giro = Rotation.from_rotvec(np.radians(grados) * np.array(eje) / np.linalg.norm(eje))
+
+    def v(p) -> list:
+        return [float(x) for x in giro.apply(p)]
+    for x in c["piezas"] + c["componentes"]:
+        g = x["colocacion"].get("giro", {"eje": [0, 0, 1], "grados": 0})
+        r = (giro * Rotation.from_rotvec(np.radians(g["grados"]) * np.array(g["eje"]))).as_rotvec()
+        n = float(np.linalg.norm(r))
+        x["colocacion"] = {"posicion_mm": v(x["colocacion"]["posicion_mm"]),
+                           "giro": {"eje": [float(q) for q in r / n], "grados": float(np.degrees(n))}}
+    for u in c.get("uniones", []):
+        u["posicion_mm"], u["eje"] = v(u["posicion_mm"]), v(u["eje"])
+    for j in c["juntas"]:
+        j["eje"] = {"punto_mm": v(j["eje"]["punto_mm"]), "direccion": v(j["eje"]["direccion"])}
+    for k in c.get("cargas", []):
+        k["posicion_mm"] = v(k["posicion_mm"])
+    for m in c.get("montaje", []):
+        m["direccion"] = v(m["direccion"])
+    c["gravedad"] = v(c["gravedad"])
+
+
 class ConProyecto(unittest.TestCase):
     def setUp(self):
         self.t = Path(tempfile.mkdtemp(prefix="exportar_"))
@@ -79,13 +121,20 @@ class ConProyecto(unittest.TestCase):
             ((p or self.p) / ruta).parent.mkdir(parents=True, exist_ok=True)
             ((p or self.p) / ruta).write_bytes(datos)
 
-    def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False) -> "Exportado":
-        """Lo que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto."""
+    def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False, **al_decir) -> "Exportado":
+        return Exportado(self.hacer(ficheros, sin_cargas, "mjcf", **al_decir))
+
+    def hacer(self, ficheros: dict | None, sin_cargas: bool, formato: str, **al_decir) -> Path:
+        """La carpeta que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto. `al_decir`: fase → lo
+        que pasa en el proyecto justo cuando la dice."""
         if ficheros is not None:
             self.poner(ficheros)
-        with mock.patch.object(X, "decir", lambda x: None), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            ident = X.hacer(str(self.p), "conjunto", sin_cargas)
-        return Exportado(self.p / "exportado" / ident)
+
+        def decir(x):
+            al_decir.get(x.get("fase"), lambda: None)()
+        with mock.patch.object(X, "decir", decir), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
+            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas, formato)
+        return self.p / "exportado" / self.hecho["id"]
 
 
 class Exportado:

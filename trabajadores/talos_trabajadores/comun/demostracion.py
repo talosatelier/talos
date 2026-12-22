@@ -63,6 +63,22 @@ def ya_no_se_para():
         signal.signal(s, signal.SIG_IGN)
 
 
+@contextmanager
+def sin_parar():
+    """Lo de dentro no se corta: si llega una señal, espera a que acabe. Para cargar bibliotecas, que en medio de un `import` se
+    tragan un `Parado` o lo convierten en que falta algo. La señal se apunta, y no se bloquea en el sistema (pthread_sigmask),
+    porque un bloqueo lo heredan los procesos que se lancen, y mujoco lanza uno al cargarse."""
+    llegadas: list = []
+    antes = {s: signal.signal(s, lambda senal, _marco: llegadas.append(senal)) for s in SENALES}
+    try:
+        yield
+    finally:
+        for s, como in antes.items():
+            signal.signal(s, como)
+        if llegadas:
+            signal.raise_signal(llegadas[0])
+
+
 def decir(x: dict):
     sys.stdout.write(json.dumps(x, ensure_ascii=False) + "\n")
     sys.stdout.flush()
@@ -173,6 +189,21 @@ def poner(escrita: Path, sitio: Path, intercambiar=cambiar):
             os.rename(vieja, sitio)
             raise
         quitar(vieja)
+
+
+def apartar(escrita: Path, sitio: Path) -> str:
+    """Como `poner`, sin quitar lo que hubiera en `sitio`: pasa a llamarse `<sitio>_1`, `_2`… (el primero libre). → ese nombre.
+    Se hace en dos pasos y no de golpe: matado en medio, la vieja está entera en su nombre nuevo."""
+    n = 1
+    while os.path.lexists(vieja := sitio.with_name(f"{sitio.name}_{n}")):
+        n += 1
+    os.rename(sitio, vieja)
+    try:
+        os.rename(escrita, sitio)
+    except OSError:
+        os.rename(vieja, sitio)
+        raise
+    return vieja.name
 
 
 def restos(carpeta: Path, marca: str):
