@@ -129,6 +129,7 @@ class Orden(ConProyecto):
             "un par": suma("position", "forcerange", 1, 1e-6),
             "la ganancia": suma("position", "kp", 0, 1e-6),
             "amortiguación": por("<joint ", lambda t: t + 'damping="0.01" '),
+            "un paso largo": suma("option", "timestep", 0, 0.008),
             "la gravedad": suma("option", "gravity", 2, 1e-3),
             "la gravedad en otro eje": por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"'),
             "un giro en la base": por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"'),

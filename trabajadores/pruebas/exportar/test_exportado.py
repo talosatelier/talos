@@ -38,11 +38,11 @@ def caja_ficha(f: dict) -> np.ndarray:
     return np.array([[x - r, y - r, z], [x + r, y + r, z + f["largo"]]], dtype=float)
 
 
-def pares(modelo, d) -> np.ndarray:
-    """N·m que pide cada junta para aguantar quieta en la postura de `d`, sin contactos ni topes."""
+def pares(modelo, d, vel=0, acel=0) -> np.ndarray:
+    """N·m que pide cada junta en la postura de `d` para llevar esa velocidad y esa aceleración, sin contactos ni topes."""
     antes = modelo.opt.disableflags
     modelo.opt.disableflags |= int(mj.mjtDisableBit.mjDSBL_CONSTRAINT)
-    d.qvel[:] = d.qacc[:] = 0
+    d.qvel[:], d.qacc[:] = vel, acel
     mj.mj_inverse(modelo, d)
     modelo.opt.disableflags = antes
     return d.qfrc_inverse.copy()
@@ -66,8 +66,8 @@ class ComoSimula(ConProyecto):
             self.assertAlmostEqual(j["par_nm"], par, delta=2e-6, msg=j["id"])
 
     def contra_el_modelo(self, e: Exportado, vertical: bool = False):
-        """El par de cada junta en varias posturas, el mismo que en `modelo.xml`: un dato sin girar, o girado de más, lo
-        cambia. `vertical`: los ejes lo son, y no piden nada."""
+        """El par de cada junta en varias posturas, quieta y moviéndose, el mismo que en `modelo.xml`: un dato sin girar, o
+        girado de más, lo cambia. `vertical`: los ejes lo son, y quietas no piden nada."""
         modelo = MO.cargar(proyecto.reunir(Carpeta(self.p), "conjunto").xml)
         rng = np.random.default_rng(5)
         lo, hi = np.degrees(modelo.jnt_range).T
@@ -78,6 +78,8 @@ class ComoSimula(ConProyecto):
             d.qpos[:] = np.radians(list(q.values()))
             es = pares(modelo, d)
             np.testing.assert_allclose(pares(e.modelo, e.datos(**q)), es, atol=1e-12, err_msg=str(q))
+            mueve = rng.normal(scale=(5, 500), size=(modelo.nv, 2)).T      # rad/s y rad/s²: las inercias también cuentan
+            np.testing.assert_allclose(pares(e.modelo, e.datos(**q), *mueve), pares(modelo, d, *mueve), atol=1e-11)
             mayor = max(mayor, np.abs(es).max())
         self.assertEqual(vertical, mayor < 1e-3)
 
@@ -112,7 +114,7 @@ class ComoSimula(ConProyecto):
                 self.contra_el_modelo(e, vertical=g == [0, 1, 0])     # sus juntas giran en Y
                 # deshecho el giro que dice exportado.json, todo vuelve a su sitio del conjunto
                 np.testing.assert_allclose(e.caja("muslo"), muslo, atol=0.05)
-                np.testing.assert_allclose(e.puntos("servo_cadera.cuerpo.0").mean(axis=0), [5, -5, 0], atol=1e-6)
+                np.testing.assert_allclose(e.caja("servo_cadera.cuerpo.0"), [[-5, -10, -5], [15, 0, 5]], atol=1e-6)
                 # el giro va en los datos: ningún cuerpo lleva el suyo (Isaac Sim pierde el de la base)
                 self.assertFalse(e.modelo.body_pos.any())
                 self.assertTrue((e.modelo.body_quat == [1, 0, 0, 0]).all())
@@ -189,6 +191,26 @@ class EnSuSitio(ConProyecto):
         (e.carpeta / "sin.xml").write_text(re.sub(r" *<inertial .*/>\n", "", e.xml), encoding="utf-8")
         with self.assertRaisesRegex(Exception, "mass and inertia"):
             choques.cargar(e.carpeta / "sin.xml")
+
+
+class Suelto(ConProyecto):
+    def test_simulado_dos_segundos_aguanta_en_su_sitio_y_no_sale_despedido(self):
+        # la pata: un servo muy rígido para lo que pesa; a los 2 ms de serie de MuJoCo daba vueltas enteras
+        for nombre, paso in (("pata", 0.0005), ("cadena", 0.002), ("rodilla", 0.002)):
+            with self.subTest(nombre):
+                shutil.rmtree(self.p, ignore_errors=True)
+                e = self.exportar(ficheros(nombre))
+                m, d = e.modelo, e.datos()
+                self.assertEqual((paso, paso), (m.opt.timestep, e.json["paso"]["s"]))
+                # quieto, cada servo cede par / kp; suelto y sin nada que frene, oscila entre 0 y el doble (y algo más si se
+                # juntan dos juntas)
+                cede = -pares(m, e.datos()) / m.actuator_gainprm[:, 0]
+                q = []
+                for _ in range(round(2 / paso)):
+                    mj.mj_step(m, d)
+                    q.append(d.qpos.copy())
+                self.assertLess(np.abs(q).max(), 3 * np.abs(cede).max() + 1e-6)
+                np.testing.assert_allclose(np.mean(q, axis=0), cede, atol=0.1 * np.abs(cede).max() + 1e-6)
 
 
 class Empujones(ConProyecto):

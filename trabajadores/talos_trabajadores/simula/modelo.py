@@ -88,6 +88,11 @@ def etiqueta_inercial(kg: float, centro, i) -> str:
     return f'<inertial pos="{_v(centro)}" mass="{_n(kg)}" fullinertia="{_v(full)}"/>'
 
 
+def inercial(lista: list) -> str | None:
+    """La etiqueta <inertial> de las masas de un cuerpo (kg, m, kg·m²), o None si no lleva ninguna."""
+    return etiqueta_inercial(*inercia(lista)) if lista else None
+
+
 def eje_y_limites(j: dict) -> tuple:
     """(punto m, dirección unitaria, (de, a) rad) de una junta del conjunto."""
     d = np.asarray(j["eje"]["direccion"], dtype=float)
@@ -124,8 +129,9 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
         lineas.append(f'{sangria}<body name={quoteattr(cu.nombre)} pos="0 0 0">')
         if cu.junta is not None:
             lineas.append(f'{sangria}  {articulacion(cu.junta["id"], *eje_y_limites(cu.junta))}')
-        if cu.nombre in por_cuerpo:
-            lineas.append(f"{sangria}  {etiqueta_inercial(*inercia(por_cuerpo[cu.nombre]))}")
+        etiqueta = inercial(por_cuerpo.get(cu.nombre, []))
+        if etiqueta:
+            lineas.append(f"{sangria}  {etiqueta}")
         for h in cu.hijos:
             escribir(cuerpos[h], sangria + "  ")
         lineas.append(f"{sangria}</body>")

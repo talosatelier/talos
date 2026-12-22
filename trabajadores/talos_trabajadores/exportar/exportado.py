@@ -14,6 +14,8 @@ QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simu
 DEL_GIRO = ("El giro dado a todo lo del conjunto, alrededor de su origen, para que su gravedad vaya hacia -Z (mano derecha, como "
             "el de una `colocacion`). Para volver al sistema del conjunto, el mismo con los grados cambiados de signo.")
 SIN_GIRO = "El del conjunto, sin girar: su gravedad ya va hacia -Z."
+PASO = ("El paso de tiempo de `robot.xml`: el mayor con el que MuJoCo no se descontrola con unos servos así de rígidos y sin "
+        "nada que los frene. En otro programa hay que ponerlo a mano.")
 AL_GIRAR = ("Pares sin excluir que se empujan al girar una junta por sus límites, con las demás a cero. Puede ser un choque de "
             "verdad o la envolvente, que rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [
@@ -33,7 +35,8 @@ NO_CUBRE = [
     "tornillos y cargas: se ven y no chocan",
     "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
     "cables, y las `zonas` libres de las fichas",
-    "otros programas: solo se ha cargado con la versión de MuJoCo de `herramientas`",
+    "otros programas: esto solo se ha cargado con la versión de MuJoCo de `herramientas`. El importador de MJCF de Isaac Sim "
+    "5.1 multiplica `kp` por 57,3 y Newton 1.0.0 pierde `forcerange` (medido el 22-12-2026)",
 ]
 
 
@@ -51,6 +54,7 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
                    "veredicto": o.recibo.get("veredicto"), "codigo": o.recibo.get("codigo"),
                    "mensaje": o.recibo.get("mensaje"), "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
         "sistema": {"giro": r.giro, "que_es": DEL_GIRO if r.giro else SIN_GIRO},
+        "paso": {"s": r.paso_s, "que_es": PASO},
         "masa_total_g": round(sum(cu.inercia[0] for cu in r.cuerpos.values()) * 1000, 6),
         "cargas": {"dentro": not sin_cargas, "masa_g": round(sum(m.masa_g for m in cargas), 6),
                    "texto": _de_las_cargas(cargas, sin_cargas),

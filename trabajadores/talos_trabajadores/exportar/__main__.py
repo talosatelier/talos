@@ -67,7 +67,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
     _fase("leyendo")
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
-    from . import choques, exportado, juez, mallas, mjcf, proyecto, robot
+    from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
     giro = robot.hacia_abajo(L.c.get("gravedad", [0, 0, -1]))
@@ -83,8 +83,9 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
     xml = nueva / "robot.xml"
     with choques.avisos() as avisos:
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
-        excluidos = _excluir(r, choques.montado(choques.cargar(xml), con_padres=True))
-        r.excluidos = [tuple(x["cuerpos"]) for x in excluidos]
+        modelo = choques.cargar(xml)
+        excluidos = _excluir(r, choques.montado(modelo, con_padres=True))
+        r.excluidos, r.paso_s = [tuple(x["cuerpos"]) for x in excluidos], paso.paso_s(modelo)
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
         _fase("comprobando")
         modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)

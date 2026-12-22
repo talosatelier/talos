@@ -17,7 +17,7 @@ from ..comun.ficha import _solido_de_forma, colocar
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..simula import modelo as MO
-from . import choques
+from . import choques, paso
 from .mjcf import CHOQUE
 
 # Medido el 22-12-2026 en una rodilla y una pata, giradas 90° y con y sin cargas: lo más que se aparta algo es 9e-15 en una
@@ -235,4 +235,6 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool):
     tocan = choques.montado(robot)
     if tocan:
         raise _mal(f"montado, {' y '.join(next(iter(tocan)))} se empujan")
+    if robot.opt.timestep * paso.frecuencia(robot) > paso.FRECUENCIA_POR_PASO:
+        raise _mal(f"con un paso de {robot.opt.timestep:g} s se descontrola al simularlo")
     return robot

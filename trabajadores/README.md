@@ -3,8 +3,8 @@
 Python package `talos_trabajadores`: the calculation the core launches as a separate process (D-005). Python 3.10, the
 CI's (`ubuntu-22.04`). Dependencies: numpy, shapely, scipy, trimesh, and networkx and rtree (trimesh uses them when
 cutting the mesh into layers), cadquery (with OCP, the Python OCCT: ≈ 1.1 GB) which only `medir`, `encaja`, `simula` and
-`se_imprime` import when a part arrives in STEP, mujoco 3.17.0 (≈ 71 MB, since C4) which only `simula` imports, and
-scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra.
+`se_imprime` import when a part arrives in STEP, mujoco 3.17.0 (≈ 71 MB, since C4) which only `simula` and `exportar`
+import, and scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra.
 
 ## Environment
 
@@ -630,6 +630,64 @@ goes from 3.9 to 4.8 MPa and what moves, from 0.20 to 0.30 mm. The project's rec
 TALOS's (D-065).
 
 Times on Ale's machine [A]: the tibia of the c9 knee, 27 s (57 000 tetrahedra, 2 GB); the thigh, 13 s.
+
+## Export (`talos_trabajadores.exportar`)
+
+Writes an assembly as a robot for a simulator, with the shapes of its parts: today, MJCF (MuJoCo's format). Like
+`generar`, it is not a core command and what it leaves is a «demonstration»: no receipt and no verdict (D-083, D-309).
+
+```
+python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--sin-cargas]
+python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
+```
+
+It answers and exits like `generar` (what they share is in `comun/demostracion.py`) and leaves in one go
+`exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
+`exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
+
+It starts from the assembly's last `simula` receipt with everything as today. It builds the model again with `simula`'s
+own functions, and if its bytes are not the ones the receipt weighed, it stops and asks to run it again.
+
+| Module | What it does |
+|---|---|
+| `proyecto.py` | Which receipt, and the model built again |
+| `robot.py` | The robot without any format: bodies, joints, actuators, inertias, shapes. Whoever writes a format reads only this |
+| `mallas.py` | The STL of each part: OCCT, 0.05 mm and 0.2 rad. MuJoCo does not read more than 200 000 triangles: a part above that gets a coarser mesh, and it is said |
+| `mjcf.py` | `robot.xml` |
+| `choques.py` | What touches what in MuJoCo, assembled and while each joint turns |
+| `paso.py` | The time step the robot can be simulated with |
+| `juez.py` | Reads `robot.xml` back from disk and compares it, before it is put in place |
+| `exportado.py`, `__main__.py` | `exportado.json` and the command |
+
+**Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
+the other is already done in every number and every mesh, not as the base's `quat`: Isaac Sim 5.1 loses the turn of a body
+fixed to the world. `exportado.json` says which one it was (`sistema.giro`), to go back to the assembly's axes.
+
+**What is seen and what collides.** Each shape goes in class `visual` and, if it collides, again in class `collision`:
+parts and the boxes and cylinders of the datasheets collide; screws and loads are only seen. None adds mass. MuJoCo
+collides a mesh by its convex hull, which fills holes and forks: two parts that fit together would push each other. So the
+pairs that touch with the joints at zero are excluded (the base and what hangs from it too: MuJoCo does not skip that
+pair when the base is fixed to the world), each with its reason in `excluidos`. Those that only touch while a joint turns
+stay, listed in `al_girar`.
+
+**The time step.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a few grams, and
+nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control; with 0.5 ms it stays where it should.
+So `<option timestep>` is the longest of 2, 1, 0.5, 0.2, 0.1 ms… at which the robot is stable (its highest natural
+frequency times the step, up to 1; MuJoCo diverges from 2). In another simulator it has to be set by hand: it is in
+`exportado.json` (`paso`).
+
+**The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
+which and how many grams. `--sin-cargas` leaves them out.
+
+**The judge.** Nothing is left in the project unless MuJoCo loads it from disk and it matches `simula`'s `modelo.xml` with
+the turn applied (masses, centres, inertias, joints, limits, actuators, and the torque each joint asks for in 7 poses) and
+the CAD (each shape in its body; each mesh closed, with the box, volume and surface of its placed solid). On a knee and a
+leg, the largest difference with `modelo.xml` was 9·10⁻¹⁵; 10⁻⁹ is allowed.
+
+What it does not cover: damping and friction (there are none, so a fast move will swing more than the real one); the
+actuator's gain, which is assumed; real contact between parts; a base that is not fixed to the world.
+**In other simulators** [measured on 22-12-2026]: Isaac Sim 5.1's MJCF importer multiplies `kp` by 57.3, and Newton 1.0.0
+drops `forcerange`. It is not made up for in the file, because it would be wrong in MuJoCo.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

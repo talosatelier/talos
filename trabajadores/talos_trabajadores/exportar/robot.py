@@ -63,6 +63,7 @@ class Robot:
     mallas: dict                   # pieza → mallas.Malla
     giro: dict | None              # el de `hacia_abajo`, ya hecho en todo lo demás
     excluidos: list = field(default_factory=list)          # [(cuerpo, cuerpo)] que no se empujan
+    paso_s: float = 0.002                                  # el de la simulación (paso.py)
 
 
 def giro_entre(a, b) -> tuple:
@@ -137,7 +138,9 @@ def _girar(cuerpos: dict, giro: dict):
             cu.junta.punto, cu.junta.eje = R @ cu.junta.punto, R @ cu.junta.eje
         for f in cu.formas:
             if f.malla is None:
-                f.centro, f.giro = R @ f.centro, _por(q, f.giro)
+                f.centro = R @ f.centro
+                if f.tipo != "esfera":
+                    f.giro = _por(q, f.giro)
 
 
 def _formas(L, masas: list):
