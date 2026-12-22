@@ -573,6 +573,11 @@ the tongue, which was not calculated before, 0.5 → 3.9 s. Peak memory, 0.6 GB.
 lowest of three), 0.4.0 → 0.5.0: the sound knee, 1.7 → 2.3 s; the default one, 4.0 → 4.1 s; the tongue, 1.9 → 1.4 s;
 with the same memory.
 
+Measured on 22-12-2026 on robot parts that are not in the repo, also pinned to `taskset -c 2,3`, with the machine loaded
+(so, CPU time), 0.6.0 → 0.7.0, with the same numbers to the last bit: a thigh, 105 → 61 s; a leg with 3 servos,
+188 → 91 s; with 5, 217 → 89 s, and its receipt, 962 → 139 KB. A robot with 15, 1433 → 662 s: it fits in the worker's
+memory (4.9 → 1.4 GB, of the 1.5) and its receipt in the 1 MiB (7.6 → 0.8 MB), but not in the 120 s.
+
 ## Generate (`talos_trabajadores.generar`)
 
 Generates the simulations the desktop app shows (`simulaciones/`, `contratos/ventana/README.md` §9) with what is in the
