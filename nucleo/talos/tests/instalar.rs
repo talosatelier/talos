@@ -14,6 +14,7 @@ use talos_instalacion::paquete::huella;
 const PYTHON: &str = r#"#!/bin/sh
 case "$*" in
   *--revisar*) echo '{"ordenes":{"se_imprime":null,"medir":null,"encaja":null,"simula":null,"aguanta":null},"bambu":{"version":"9.9"}}' ;;
+  *talos_trabajadores.exportar*) echo "$PWD|$*" >> "$HOME/exportado"; echo '{"hecho": {"id": "c_mjcf"}}' ;;
 esac
 "#;
 const CURL: &str = r#"#!/bin/sh
@@ -334,6 +335,63 @@ fn el_paquete_sigue_con_la_copia_instalada_y_bambu_se_apunta_sin_bajar_nada() {
     assert!(ej.contains("mi bambú.AppImage"));
     // Alterado: revisar lo dice.
     assert_eq!(b.cosa("programas")["como"], "mal");
+}
+
+/// `talos exportar` con el Python y los trabajadores del paquete: los de la carpeta de datos o, donde no se ve (el encierro
+/// del agente), el Python que está en el PATH y los que van al lado del programa.
+#[test]
+fn exportar_usa_lo_del_paquete_tambien_donde_no_se_ve_la_carpeta_de_datos() {
+    let b = Banco::nuevo("exportar");
+    let talos = b.paquete().join("talos");
+    let apuntado = |casa: &Path| {
+        let t = std::fs::read_to_string(casa.join("exportado")).unwrap_or_default();
+        t.split_once('|')
+            .map(|(donde, args)| (PathBuf::from(donde), args.to_string()))
+    };
+    let s = b.talos(&["exportar", ".", "c"]);
+    assert_eq!(s.status.code(), Some(3));
+    assert!(errores(&s).contains("talos preparar"), "{}", errores(&s));
+
+    b.preparar();
+    let s = b.talos(&["exportar", ".", "c"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let (donde, args) = apuntado(&b.dir.join("casa")).unwrap();
+    assert!(donde.starts_with(b.datos().join("programa")), "{donde:?}");
+    assert!(donde.ends_with("trabajadores"), "{donde:?}");
+    assert!(
+        args.starts_with("-s -m talos_trabajadores.exportar hacer "),
+        "{args}"
+    );
+
+    // Dentro: otra casa, y en el PATH la carpeta del Python de este paquete. Con el de otro, no.
+    let casa = b.dir.join("otra casa");
+    std::fs::create_dir(&casa).unwrap();
+    let python = std::fs::read_dir(b.datos().join("python"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let ajeno = b.dir.join("python/0123456789abcdef");
+    escribir(&ajeno.join("python/bin/python3.10"), PYTHON, 0o755);
+    for (entorno, sale) in [(&ajeno, 3), (&python, 0)] {
+        let s = b
+            .orden(&talos, &["exportar", ".", "c"])
+            .env("HOME", &casa)
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin", entorno.join("python/bin").display()),
+            )
+            .output()
+            .unwrap();
+        assert_eq!(s.status.code(), Some(sale), "{}", errores(&s));
+        assert_eq!(apuntado(&casa).is_some(), sale == 0);
+    }
+    let (donde, _) = apuntado(&casa).unwrap();
+    assert_eq!(
+        donde,
+        std::fs::canonicalize(b.paquete().join("trabajadores")).unwrap()
+    );
 }
 
 #[test]

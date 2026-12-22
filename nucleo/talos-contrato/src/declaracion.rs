@@ -43,7 +43,7 @@ pub const ESQUEMA_ORDEN: &str = include_str!("../../../contratos/orden.schema.js
 pub const DECLARACIONES_DE_SERIE: &[(&str, &str)] =
     include!(concat!(env!("OUT_DIR"), "/declaraciones.rs"));
 /// Nombres que no puede llevar una orden: son subórdenes de `talos` o herramientas fijas del adaptador MCP.
-pub const NOMBRES_RESERVADOS: [&str; 12] = [
+pub const NOMBRES_RESERVADOS: [&str; 13] = [
     "lanzar",
     "estado",
     "cancelar",
@@ -56,6 +56,7 @@ pub const NOMBRES_RESERVADOS: [&str; 12] = [
     "revisar",
     "quitar",
     "ejemplo",
+    "exportar",
 ];
 /// Campos que el adaptador MCP añade a la entrada de cada orden: ninguna declaración puede usarlos.
 pub const CAMPOS_DEL_ADAPTADOR: [&str; 3] = ["carpeta_base", "esperar_s", "reintentar"];

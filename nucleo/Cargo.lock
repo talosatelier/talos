@@ -1046,6 +1046,7 @@ dependencies = [
  "jsonschema",
  "libc",
  "serde_json",
+ "signal-hook",
  "talos-contrato",
  "talos-instalacion",
  "talos-nucleo",
