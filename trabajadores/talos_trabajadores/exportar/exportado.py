@@ -128,7 +128,7 @@ NO_CUBRE_USD = {
         "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad (`al_girar` dice cuáles y cuánto). "
         "Van dos veces: de cuerpo a cuerpo y de cada forma que choca de uno a cada una del otro, que es lo único que lee Newton "
         "1.0.0. Visto allí el 22-12-2026 con un robot de 15 servos: con las juntas a cero no se toca nada. En Isaac Sim e Isaac "
-        "Lab, los que no une una junta están sin probar",
+        "Lab, los filtros de forma a forma y los pares que no une una junta están sin probar",
     "otros programas:":
         "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
         "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "

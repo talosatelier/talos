@@ -778,16 +778,16 @@ solver = newton.solvers.SolverMuJoCo(model, integrator="rk4")      # and step it
 
 It is not optional: with its default, `implicitfast`, and that same step, a leg let go gains energy by itself, until it blows
 up. Measured on 22-12-2026 with the three-servo leg that hangs, 8 s, without contacts: the most energy it had, over what it
-had when let go. The second and third columns are the model Newton 1.0.0 makes from the USD, integrated by MuJoCo in C.
+had when let go. «In C» is the model Newton 1.0.0 makes from the USD, integrated by MuJoCo.
 
-| Let go from | `implicitfast`, in C | RK4, in C | `implicitfast`, Newton itself |
-|---|---|---|---|
-| 10° | ×4.5 | ×1.00 | not measured |
-| 20° | ×25; a joint reaches 242° | ×1.00 | ×21 |
-| 40° | ×229, and NaN after 6 s | ×1.03 | ×17 |
+| Let go from | `implicitfast`, Newton | `implicitfast`, in C | RK4, Newton | RK4, in C |
+|---|---|---|---|---|
+| 10° | not measured | ×4.5 | not measured | ×1.00 |
+| 20° | ×21 | ×25; a joint reaches 242° | not measured | ×1.00 |
+| 40° | ×17 | ×229, and NaN after 6 s | ×1.03 | ×1.03 |
 
-The motion is chaotic: from one program to another the figure changes, not that it grows. With contacts, Newton itself gives
-×4.9 from 20° and ×2.0 from 40°; with RK4, ×1.03 from 40° (this last one, 4 s).
+The motion is chaotic: from one program to another the figure changes, not that it grows. With contacts, `implicitfast` in
+Newton gives ×4.9 from 20° and ×2.0 from 40°.
 
 PhysX (Isaac Sim, Isaac Lab) has its own integrator: there the energy was not measured, and nothing is promised.
 
@@ -818,8 +818,8 @@ there is nothing to correct after opening it, except the time step and, in Newto
 In those three robots every excluded pair is held by a joint, which already keeps the two apart. Pairs that only touch when
 assembled were tried on that same day in Newton, on the CPU, with a 15-servo robot and with a small chain: with the filter
 only from body to body they pushed each other (3 and 6.7 mm in the robot, whose jaw moved 1.1° by itself); with the one from
-shape to shape too, as it is written now, nothing touches with the joints at zero. **In Isaac Sim and Isaac Lab those pairs
-have not been tried.**
+shape to shape too, as it is written now, nothing touches with the joints at zero. **In Isaac Sim and Isaac Lab neither those
+pairs nor the filters from shape to shape have been tried**: what they opened had only the ones from body to body.
 
 | Simulator | What to know |
 |---|---|
