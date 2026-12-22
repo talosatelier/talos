@@ -103,9 +103,9 @@ def llevar(s, origen, destino):
             r.SetTargets([t.ReplacePrefix(origen, destino) for t in r.GetTargets()])
 
 
-def otro_cuerpo(s):
+def otro_cuerpo(s, nombre="otro"):
     p = UsdGeom.Xform.Define(s, "/pata_dos_servos/otro").GetPrim()
-    p.SetDisplayName("otro")
+    p.SetDisplayName(nombre)
     P.RigidBodyAPI.Apply(p)
 
 
@@ -139,6 +139,22 @@ def sin_caras(s, n):
     m.GetFaceVertexCountsAttr().Set(Vt.IntArray.FromNumpy(c[:-n]))
     m.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(i[:-3 * n]))
     m.GetNormalsAttr().Set(Vt.Vec3fArray.FromNumpy(nn[:-n]))
+
+
+def caras(s, de_cuantos=None, indice=None):
+    """La malla visual de la tibia, con otros recuentos en sus dos primeras caras o con su último vértice llamado de otra manera."""
+    m = UsdGeom.Mesh(forma(s, "tibia/visual/tibia"))
+    c, i = np.array(m.GetFaceVertexCountsAttr().Get()), np.array(m.GetFaceVertexIndicesAttr().Get())
+    if de_cuantos:
+        c[:2] = de_cuantos
+    if indice is not None:
+        i[i == i.max()] = indice(i.max())
+    m.GetFaceVertexCountsAttr().Set(Vt.IntArray.FromNumpy(c))
+    m.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(i))
+
+
+def esconder(s, ruta):
+    UsdGeom.Imageable(forma(s, ruta)).CreateVisibilityAttr("invisible")
 
 
 def mover_malla(s, ruta, d):
@@ -213,6 +229,8 @@ DE_OTRAS_CAUSAS = {
     "un cuerpo apagado": (lambda s: P.RigidBodyAPI(cuerpo(s)).CreateRigidBodyEnabledAttr(False),
                           "tibia le sobra physics:rigidBodyEnabled"),
     "un cuerpo de más": (otro_cuerpo, "sobra otro"),
+    "dos cuerpos con el mismo nombre": (lambda s: otro_cuerpo(s, "tibia"), "dos cosas con el mismo nombre"),
+    "unos ejes que no son un giro": (lambda s: cuaternion(s, lambda *q: [2 * x for x in q]), "un cuaternión que no es un giro"),
     "un cuerpo con otro nombre": (lambda s: cuerpo(s).SetDisplayName("otra"), "falta tibia"),
     "un cuerpo que ya no es rígido": (lambda s: cuerpo(s).RemoveAPI(P.RigidBodyAPI), "tibia le falta PhysicsRigidBodyAPI"),
     # juntas
@@ -228,6 +246,11 @@ DE_OTRAS_CAUSAS = {
     "una junta apagada": (lambda s: P.Joint(junta(s)).CreateJointEnabledAttr(False), "rodilla le sobra physics:jointEnabled"),
     "una junta fuera de la articulación": (lambda s: P.Joint(junta(s)).CreateExcludeFromArticulationAttr(True), "le sobra"),
     "una junta de más": (lambda s: P.FixedJoint.Define(s, "/pata_dos_servos/juntas/otra"), "las juntas"),
+    "la base fuera de la articulación": (lambda s: P.Joint(de(s, P.FixedJoint)[0]).CreateExcludeFromArticulationAttr(True),
+                                         "le sobra physics:excludeFromArticulation"),
+    "las juntas en otra carpeta": (lambda s: llevar(s, Sdf.Path("/pata_dos_servos/juntas"), Sdf.Path("/pata_dos_servos/otra")),
+                                   "sobra /pata_dos_servos/otra"),
+    "la carpeta de las juntas escondida": (lambda s: esconder(s, "juntas"), "juntas le sobra visibility"),
     "una consigna": (lambda s: pon(junta(s), motor("targetPosition"), 10.0), "el motor de rodilla"),
     "amortiguación inventada": (lambda s: pon(junta(s), motor("damping"), 0.01), "el motor de rodilla"),
     "la mitad de par": (lambda s: por(junta(s), motor("maxForce"), 0.5), "el par máximo de rodilla"),
@@ -249,6 +272,14 @@ DE_OTRAS_CAUSAS = {
                                     "servo_rodilla.salida.1 le sobra physics:collisionEnabled"),
     "lo de chocar, a la vista": (lambda s: pon(forma(s, CILINDRO), "purpose", "default"), "servo_rodilla.salida.1"),
     "los huecos de la caja escondidos": (lambda s: pon(forma(s, CUBO), "extent", [Gf.Vec3f(0), Gf.Vec3f(1)]), "la caja escrita"),
+    "lo que se ve, escondido": (lambda s: esconder(s, "tibia/visual"), "visual le sobra visibility"),
+    "una malla que se suaviza": (lambda s: pon(forma(s, "tibia/visual/tibia"), "subdivisionScheme", "catmullClark"), "tal cual"),
+    "una malla a izquierdas": (lambda s: pon(forma(s, "tibia/visual/tibia"), "orientation", "leftHanded"), "tal cual"),
+    "una malla con una cara de cuatro lados": (lambda s: caras(s, de_cuantos=(2, 4)), "no es de triángulos"),
+    "un vértice contado desde el final": (lambda s: caras(s, indice=lambda n: -1), "no es de triángulos"),
+    "un vértice que no está": (lambda s: caras(s, indice=lambda n: n + 1), "no es de triángulos"),
+    "la caja de una malla, mal": (lambda s: pon(forma(s, "tibia/visual/tibia"), "extent", [Gf.Vec3f(0), Gf.Vec3f(1)]),
+                                  "la caja escrita de tibia"),
     "una malla con descomposición": (lambda s: pon(forma(s, "tibia/choque/tibia"), "physics:approximation", "convexDecomposition"),
                                      "cómo choca tibia"),
     "una malla en milímetros": (lambda s: [pon(forma(s, "tibia/visual/tibia"), a, type(v)([x * 1000 for x in v])) for a in (
