@@ -63,7 +63,7 @@ Around those checks:
   app shows what the agent has spent when it knows the model's price. The sandbox lowers the risk, it does not remove
   it: see [what it covers and what it does not](SECURITY.md#what-the-sandbox-covers-and-what-it-does-not). At most two
   agents per project at a time.
-- **Bring your own agent (MCP).** Prefer Claude Code, Claude Desktop, Codex, Cursor or Hermes? *Settings → Use TALOS
+- **Bring your own agent (MCP).** Prefer Claude Code, Claude Desktop, Codex, Grok Build or Hermes? *Settings → Use TALOS
   from your agent* gives you the config block for each one; parts and receipts still show up in the app. Guide:
   [`docs/trae-tu-agente.md`](docs/trae-tu-agente.md).
 - **Agent skill.** [`habilidad/`](habilidad/) teaches an agent the workflow in five stages (brief → shape → parts →
@@ -94,7 +94,7 @@ TALOS is a **beta**. Before you try it:
   receipts' messages and codes (see [Repository layout](#repository-layout) for a short glossary).
 - **Packages.** Linux x86_64 only; not signed and no automatic updates. Tested on Ubuntu 22.04 and 24.04 (official
   images in virtual machines, with the Ubuntu Desktop packages and a virtual display, not a real desktop session) with
-  a pre-release build: the app opens, `talos preparar` sets up CadQuery, and the agent's sandbox reaches
+  the `v0.1.0-beta` packages: the app opens, `talos preparar` sets up CadQuery, and the agent's sandbox reaches
   TALOS's own commands and that Python. Not tried with a real model on those machines.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `aguanta` says

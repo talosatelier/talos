@@ -28,7 +28,7 @@ test('las órdenes para la terminal llegan enteras a sh, con espacios, comillas 
   assert.deepEqual(palabras(codex), ['talos', '--env', `TALOS_ESTADO=${RARA.env.TALOS_ESTADO}`, '--', RARA.orden, ...RARA.args])
 })
 
-test('los bloques JSON se leen y dicen lo mismo; Cursor con type stdio', () => {
+test('los bloques JSON se leen y dicen lo mismo; Grok Build con type stdio', () => {
   const b = Object.fromEntries(bloquesParaTuAgente(RARA).map((x) => [x.id, x]))
   for (const id of ['claude-desktop', 'cursor'] as const) {
     const s = JSON.parse(b[id]!.texto).mcpServers.talos

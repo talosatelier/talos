@@ -1,4 +1,4 @@
-// «Usar TALOS desde tu agente» (MOTOR.md §5, D-247): cómo arranca otro programa (Claude Code, Codex, Cursor…) el `talos-mcp` de
+// «Usar TALOS desde tu agente» (MOTOR.md §5, D-247): cómo arranca otro programa (Claude Code, Codex, Grok Build…) el `talos-mcp` de
 // este equipo para el proyecto abierto. Lo pide la página (`talos.conexion`) y lo contesta electron.ts sin pasar por el lanzador:
 // no arranca nada ni toca el disco.
 //
