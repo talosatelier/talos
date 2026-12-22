@@ -55,6 +55,7 @@ OTROS_NOMBRES = {
     "hueco_mm",            # datos de encaja, uniones[].hueco_mm (D-067)
     "aire_min_mm",         # datos de encaja, zonas[].aire_min_mm (D-068)
     "aprieta_luego",       # datos de encaja, a_mirar[] de tipo paso_justo (D-067)
+    "diametro_agujero_mm", # ficha.schema.json, rosca de una fijación
     "no_coinciden",        # talos-etapas/1, motivo de una comprobación (D-096)
     "no_se_puede_comprobar",  # talos-etapas/1, motivo de una comprobación que TALOS no sabe hacer (D-122)
     "mas_justa",           # nucleo/recibo-corto.schema.json, de una lista recortada (D-120)
@@ -212,6 +213,17 @@ class Habilidad(unittest.TestCase):
                 self.assertIn(f"`{tipo}`", self.texto, f"la habilidad ya no nombra «{tipo}»: quitarlo de la prueba")
                 self.assertRegex(codigo, rf"[\"']{tipo}[\"']",
                                  f"ningún .py de los trabajadores escribe el tipo «{tipo}»")
+
+    def test_los_que_el_diseno_no_quita_son_los_mismos_que_separa_el_informe_del_proyecto(self):
+        informe = (RAIZ / "scripts" / "informe_proyecto.py").read_text(encoding="utf-8")
+        no_quita = set(re.findall(r'"(\w+)"', re.search(r"^NO_QUITA = \((.*?)\)", informe, re.S | re.M).group(1)))
+        frase = re.search(r"Those the design cannot remove today.*?: (.*?)\.", self.ficheros["recibos.md"], re.S).group(1)
+        self.assertEqual(set(entre_acentos(frase)), no_quita)
+        self.assertIn("agujero_sin_comprobar", no_quita)
+
+    def test_dice_que_el_agujero_de_un_componente_se_declara_en_su_ficha(self):
+        etapa = self.ficheros["etapas/4-conjunto.md"]
+        self.assertRegex(etapa, r"`agujero_sin_comprobar`[^.]*`paso`[^.]*`diametro_agujero_mm`")
 
     def test_las_rutas_de_contratos_que_nombra_existen(self):
         # Quien lee la habilidad instalada no tiene el repositorio: lo que haga falta de contratos/ se pide a `explicar`.
