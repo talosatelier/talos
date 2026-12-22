@@ -4,7 +4,7 @@
 // y la ruta la pone este proceso. Lanzarlo, seguirlo y pararlo es lo común de `programa-aparte.ts`. Sin Electron en la
 // parte que decide (`Generador`): se prueba con `node --test`.
 
-import { objeto, ProgramaAparte, texto, type Contesta, type DatosPrograma, type EstadoPrograma, type Lanzable, type Palabras, type Sitio } from './programa-aparte.ts'
+import { objeto, opcion, ProgramaAparte, texto, type Contesta, type DatosPrograma, type EstadoPrograma, type Lanzable, type Palabras, type Sitio } from './programa-aparte.ts'
 import { t as tr } from '../src/idioma/idioma.ts'
 
 export { buscarTrabajadores as buscarGenerador } from './programa-aparte.ts'
@@ -35,6 +35,7 @@ const PALABRAS: Palabras = {
   noLee: () => tr('resto.sim.noLee'),
   sinPorque: () => tr('resto.sim.noCalcula'),
   cortado: (codigo) => tr('resto.sim.cortado', { codigo }),
+  noSeEntiende: () => tr('resto.sim.noSeEntiende'),
 }
 
 export class Generador extends ProgramaAparte<Peticion, QuePuede, DatosGenerador> {
@@ -75,7 +76,7 @@ export class Generador extends ProgramaAparte<Peticion, QuePuede, DatosGenerador
 
   protected hacer(p: Peticion, proyecto: string, donde: Sitio, mia: number): void {
     const hacer = () => this.correr(
-      this.lanzar(donde, ['hacer', '--tipo', p.tipo, '--proyecto', proyecto, '--conjunto', p.conjunto, ...(p.pieza === null ? [] : ['--pieza', p.pieza])]), p, mia,
+      this.lanzar(donde, ['hacer', '--tipo', p.tipo, '--proyecto', proyecto, ...opcion('--conjunto', p.conjunto), ...(p.pieza === null ? [] : opcion('--pieza', p.pieza))]), p, mia,
     )
     const previas = this.d.previas?.(p, proyecto)
     if (previas) this.correr(this.arrancar(previas, proyecto), p, mia, hacer)

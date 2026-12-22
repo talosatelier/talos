@@ -5,7 +5,6 @@
 // (`simulador.ts`, `exportador.ts`). Sin Electron: se prueba con `node --test`.
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createInterface } from 'node:readline'
 import type { Programas } from './programas.ts'
 import { t as tr } from '../src/idioma/idioma.ts'
 
@@ -15,7 +14,8 @@ export type Contesta = { ok: true } | { ok: false; codigo: string; texto: string
 /** `hecho` (el de fuera): lo último que acabó bien, si ese programa lo cuenta. */
 export interface EstadoPrograma<P, H = never> {
   estado: (P & { fase: string; hecho: number | null; total: number | null }) | null
-  fallo: (P & { texto: string }) | null
+  /** `codigo`: el que dio el programa, si ese programa lo cuenta. */
+  fallo: (P & { texto: string; codigo?: string }) | null
   hecho?: H
 }
 
@@ -37,6 +37,12 @@ function linea(l: string): Record<string, unknown> | null {
     return null
   }
 }
+
+/** Lo que se guarda de una línea sin acabar: más no es una respuesta suya. */
+const MAX_LINEA = 1024 * 1024
+
+/** Un argumento con su valor. Si empieza por guion va pegado: suelto, el programa lo tomaría por otra opción. */
+export const opcion = (nombre: string, valor: string): string[] => (valor.startsWith('-') ? [`${nombre}=${valor}`] : [nombre, valor])
 
 /** Para un programa y todo lo que cuelgue de él (va en su propio grupo): SIGTERM y, si no hace caso, SIGKILL. */
 function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
@@ -89,6 +95,7 @@ export interface Palabras {
   /** Dice que ha fallado, pero no por qué. */
   sinPorque: () => string
   cortado: (codigo: string) => string
+  noSeEntiende: () => string
 }
 
 /** `P`: lo que se le pide. `Q`: lo que contesta a `que-se-puede`. `H`: lo que se cuenta de lo último hecho. */
@@ -101,6 +108,8 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   /** Sube al parar y al empezar: lo que quedara de una vuelta anterior ya no toca nada. */
   protected vuelta = 0
   private sabido: Promise<Q> | null = null
+  /** Lo último que se arrancó para hacer lo pedido, hasta que está dicho cómo ha acabado. */
+  private siguiendo: Promise<void> | null = null
   /**
    * Sube cada vez que se deja un proyecto. Cada página lleva el de cuando cargó: a una que aún no se ha ido (con su cola a
    * medias) no se le hace en el proyecto nuevo algo que pidió para el de antes, aunque los ids casen.
@@ -115,6 +124,12 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   protected abstract readonly registro: { alPreguntar: string; alHacer: string }
   /** Hasta dónde se lee el texto de un fallo suyo. */
   protected readonly largoFallo: number = 600
+  /** Si la página distingue sus fallos por el código. */
+  protected readonly conCodigo: boolean = false
+  /** Lo que se le espera al pararlo, hasta SIGKILL. */
+  protected readonly esperaAlParar: number = 2000
+  /** Lo que acabe bien después de pedirle que pare está hecho, y se cuenta: cuando ya guarda, no se para. */
+  protected readonly acabaAunqueSePare: boolean = false
 
   constructor(d: D) {
     this.d = d
@@ -133,6 +148,10 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
 
   ahora(): EstadoPrograma<P, H> {
     return this.e
+  }
+
+  private get plazoParar(): number {
+    return this.d.plazoParar ?? this.esperaAlParar
   }
 
   protected poner(e: EstadoPrograma<P, H>): void {
@@ -156,7 +175,10 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
 
   /** Lo que valga ya no se vuelve a preguntar; si no contestó, la siguiente sí. */
   quePuede(): Promise<Q> {
-    this.sabido ??= this.preguntar().then((r) => {
+    this.sabido ??= this.preguntar().catch((e: unknown) => {
+      console.warn(`${this.registro.alPreguntar}: ${String(e)}`)
+      return this.conNada(this.palabras.noContesta())
+    }).then((r) => {
       if (!this.vale(r)) this.sabido = null
       return r
     })
@@ -172,7 +194,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
       const h = this.lanzar(donde, ['que-se-puede'])
       const reloj = setTimeout(() => {
         listo(this.conNada(this.palabras.noContesta()))
-        void pararGrupo(h, this.d.plazoParar ?? 2000)
+        void pararGrupo(h, this.plazoParar)
       }, this.d.plazoPreguntar ?? 60_000)
       h.stdout!.setEncoding('utf8').on('data', (t: string) => { if (salida.length < 200_000) salida += t })
       h.stderr!.setEncoding('utf8').on('data', (t: string) => { errores = (errores + t).slice(-4000) })
@@ -198,6 +220,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     if ('motivo' in donde) return no(this.codigoSinPrograma, donde.motivo)
     // Desde ya: otra petición que llegue mientras se comprueba esta encuentra ocupado.
     const mia = ++this.vuelta
+    this.siguiendo = null
     this.e = { estado: { ...p, fase: '', hecho: null, total: null }, fallo: null }
     let impide: string | null = null
     let leido = true
@@ -207,45 +230,77 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
       leido = false
     }
     if (this.vuelta !== mia) return no('parado', this.palabras.paradoAntes())
+    // Se avisa: una página que se haya cargado mientras se comprobaba ya ha leído que está en marcha.
     const quitar = (r: Contesta): Contesta => {
-      this.e = { estado: null, fallo: null }
+      this.poner({ estado: null, fallo: null })
       return r
     }
     if (this.d.proyecto() !== proyecto) return quitar(no('sin_proyecto', this.palabras.cambioProyecto()))
     if (!leido) return quitar(no('sin_servicio', this.palabras.noLee()))
     if (impide !== null) return quitar(no('peticion_mala', impide))
-    this.hacer(p, proyecto, donde, mia)
+    this.intentar(p, () => this.hacer(p, proyecto, donde, mia))
     return { ok: true }
   }
 
+  /** Arrancar un programa puede fallar en el acto (sin memoria, sin carpeta): es un fallo suyo, como si no estuviera. */
+  private intentar(p: P, arrancar: () => void | Promise<void>): void | Promise<void> {
+    try {
+      return arrancar()
+    } catch (e) {
+      console.warn(`${this.registro.alHacer}: ${String(e)}`)
+      this.vuelta++
+      this.hijo = null
+      this.poner({ estado: null, fallo: { ...p, texto: this.palabras.cortado((e as NodeJS.ErrnoException).code ?? '?') } })
+    }
+  }
+
   /** Sigue a un programa hasta que sale. `despues`: lo que va detrás si ha ido bien (sin él, se ha acabado); recibe lo que dijo. */
-  protected correr(h: ChildProcess, p: P, mia: number, despues?: (dicho: Record<string, unknown>) => void): void {
+  protected correr(h: ChildProcess, p: P, mia: number, despues?: (dicho: Record<string, unknown>) => void | Promise<void>): void {
     this.hijo = h
     this.poner(this.e)
     let hecho: Record<string, unknown> | null = null
-    let fallo: string | null = null
+    let fallo: { texto: string; codigo?: string } | null = null
     let errores = ''
     h.stderr!.setEncoding('utf8').on('data', (t: string) => { errores = (errores + t).slice(-4000) })
-    createInterface({ input: h.stdout! }).on('line', (l) => {
+    const leer = (l: string) => {
       const x = this.vuelta === mia ? linea(l) : null
       if (!x) return
       if (objeto(x.hecho)) hecho = objeto(x.hecho)
-      else if (objeto(x.fallo)) fallo = texto(objeto(x.fallo)!.texto, this.largoFallo) ?? this.palabras.sinPorque()
-      else if (typeof x.fase === 'string') this.poner({ estado: { ...p, fase: x.fase.slice(0, 40), hecho: cuenta(x.hecho), total: cuenta(x.total) }, fallo: null })
-    })
-    const acabar = (codigo: number | string | null) => {
+      else if (objeto(x.fallo)) {
+        const { codigo, texto: porque } = objeto(x.fallo)!
+        fallo = { texto: texto(porque, this.largoFallo) ?? this.palabras.sinPorque(), ...(this.conCodigo && typeof codigo === 'string' && /^[a-z_]{1,40}$/.test(codigo) ? { codigo } : {}) }
+      } else if (typeof x.fase === 'string') this.poner({ estado: { ...p, fase: x.fase.slice(0, 40), hecho: cuenta(x.hecho), total: cuenta(x.total) }, fallo: null })
+    }
+    let resto = ''
+    let pasado = false
+    h.stdout!.setEncoding('utf8').on('data', (t: string) => {
+      if (pasado) return
+      const lineas = (resto + t).split('\n')
+      resto = lineas.pop()!
+      lineas.forEach(leer)
+      if (resto.length <= MAX_LINEA) return
+      pasado = true
+      resto = ''
+      void pararGrupo(h, this.plazoParar)
+    }).on('end', () => leer(resto))
+    const acabar = (codigo: number | string | null): void | Promise<void> => {
       if (this.vuelta !== mia) return
       this.hijo = null
-      const bien = codigo === 0 ? hecho : null
-      if (bien && despues) return despues(bien)
+      const bien = codigo === 0 && !pasado ? hecho : null
+      if (bien && despues) return this.intentar(p, () => despues(bien))
       this.vuelta++
+      // Se le ha pedido que pare, y ha parado.
+      if (this.parando) return this.poner({ estado: null, fallo: null })
+      if (pasado) fallo = { texto: this.palabras.noSeEntiende() }
       if (!bien && errores) console.warn(`${this.registro.alHacer}: ${errores.trim()}`)
-      this.poner({ estado: null, fallo: bien ? null : { ...p, texto: fallo ?? this.palabras.cortado(codigo === null ? '?' : String(codigo)) } })
+      this.poner({ estado: null, fallo: bien ? null : { ...p, ...(fallo ?? { texto: this.palabras.cortado(codigo === null ? '?' : String(codigo)) }) } })
     }
     // Si deja algo suyo vivo al salir, fuera: si no, tendría cogida la salida y esto no acabaría nunca.
     h.once('exit', () => void pararGrupo(h, 0))
-    h.once('error', (e) => acabar((e as NodeJS.ErrnoException).code ?? null))
-    h.once('close', (codigo, senal) => acabar(codigo ?? senal))
+    this.siguiendo = new Promise((listo) => {
+      h.once('error', (e) => listo(acabar((e as NodeJS.ErrnoException).code ?? null)))
+      h.once('close', (codigo, senal) => listo(acabar(codigo ?? senal)))
+    })
   }
 
   /** Para lo que se esté haciendo; se resuelve cuando no queda nada suyo vivo. */
@@ -253,10 +308,15 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     if (this.parando) return this.parando
     if (!this.e.estado) return Promise.resolve()
     const h = this.hijo
-    this.vuelta++
+    const siguiendo = this.acabaAunqueSePare ? this.siguiendo : null
+    if (!siguiendo) this.vuelta++
     this.hijo = null
-    this.parando = (h ? pararGrupo(h, this.d.plazoParar ?? 2000) : Promise.resolve()).then(() => {
+    this.parando = (h ? pararGrupo(h, this.plazoParar) : Promise.resolve()).then(async () => {
+      // Ya no queda nadie: lo que diga cómo ha acabado llega enseguida, y si no llega, «Parar» acaba igual.
+      if (siguiendo) await Promise.race([siguiendo, new Promise((listo) => setTimeout(listo, this.plazoParar).unref())])
       this.parando = null
+      if (!this.e.estado) return
+      this.vuelta++
       this.poner({ estado: null, fallo: null })
     })
     return this.parando
@@ -265,8 +325,10 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   /** Al cambiar de proyecto o cerrar: lo mismo y, además, se olvida lo último y se deja de preguntar. */
   async parar(): Promise<void> {
     this.turno++
+    this.vuelta++
+    this.siguiendo = null
     await this.cancelar()
-    await Promise.all([...this.vivos].map((h) => pararGrupo(h, this.d.plazoParar ?? 2000)))
+    await Promise.all([...this.vivos].map((h) => pararGrupo(h, this.plazoParar)))
     if (this.e.fallo || this.e.hecho) this.poner({ estado: null, fallo: null })
   }
 

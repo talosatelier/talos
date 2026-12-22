@@ -11,14 +11,18 @@ const FORMATOS: readonly string[] = ['mjcf', 'usd'] satisfies Formato[]
 
 export interface Pedido { conjunto: string; formato: Formato; cargas: boolean }
 export interface EnMarcha extends Pedido { fase: string; hecho: number | null; total: number | null }
-export interface FalloAlExportar extends Pedido { texto: string }
+/** `codigo`: el del programa, si fue él quien falló. */
+export interface FalloAlExportar extends Pedido { texto: string; codigo?: string }
 export interface Hecho extends Pedido {
   /** Dentro del proyecto. */
   carpeta: string
   avisos: string[]
   /** Los avisos que no se han mandado, por ser demasiados. */
   mas: number
-  /** Se han podido leer sus avisos. */
+  /** Lo que lo exportado no lleva, con las palabras del programa, y lo que no se ha mandado. */
+  noCubre: string[]
+  masNoCubre: number
+  /** Se ha podido leer lo que dice de ella. */
   leido: boolean
   /** Dónde está guardada la anterior, si la persona la había tocado; '' si no se sabe con qué nombre. */
   apartada: string | null
@@ -78,8 +82,12 @@ function leerEnMarcha(x: unknown): EnMarcha | null {
 
 function leerFallo(x: unknown): FalloAlExportar | null {
   const q = queEs(x)
-  return q ? { ...q, texto: texto(objeto(x)?.texto, 4000) ?? t('exportar.programa.sinPorque') } : null
+  const o = objeto(x)
+  const codigo = texto(o?.codigo, 40)
+  return q ? { ...q, texto: texto(o?.texto, 4000) ?? t('exportar.programa.sinPorque'), ...(codigo ? { codigo } : {}) } : null
 }
+
+const textos = (x: unknown): string[] => (Array.isArray(x) ? x : []).flatMap((a: unknown) => texto(a, 601) ?? [])
 
 export function leerHecho(x: unknown): Hecho | null {
   const q = queEs(x)
@@ -87,7 +95,7 @@ export function leerHecho(x: unknown): Hecho | null {
   const carpeta = texto(o?.carpeta)
   if (!q || !o || !carpeta) return null
   return {
-    ...q, carpeta, avisos: (Array.isArray(o.avisos) ? o.avisos : []).flatMap((a: unknown) => texto(a, 601) ?? []), mas: entero(o.mas) ?? 0, leido: o.leido === true,
+    ...q, carpeta, avisos: textos(o.avisos), mas: entero(o.mas) ?? 0, noCubre: textos(o.noCubre), masNoCubre: entero(o.masNoCubre) ?? 0, leido: o.leido === true,
     apartada: typeof o.apartada === 'string' ? o.apartada.slice(0, 600) : null,
   }
 }
@@ -126,7 +134,11 @@ export class Exportador {
       const enMarcha = leerEnMarcha(o?.estado)
       if (enMarcha) this.confirmada = true
       else if (this.estado.enMarcha && !this.confirmada) return
-      this.poner({ enMarcha, fallo: enMarcha ? null : leerFallo(o?.fallo), hecho: enMarcha ? null : leerHecho(o?.hecho), noEnsenada: null })
+      const fallo = enMarcha ? null : leerFallo(o?.fallo)
+      const hecho = enMarcha ? null : leerHecho(o?.hecho)
+      // Que no hay nada en marcha, a secas, no quita lo que se está diciendo: por qué no se ha hecho lo que se pidió.
+      if (!enMarcha && !fallo && !hecho && !this.estado.enMarcha) return
+      this.poner({ enMarcha, fallo, hecho, noEnsenada: null })
     })
   }
 
@@ -159,11 +171,15 @@ export class Exportador {
 
   async parar(): Promise<void> {
     if (!this.estado.enMarcha || this.ahora() - this.cambio < QUIETO_MS) return
+    const { turno } = this
+    let r: Record<string, unknown> | null = null
     try {
-      await this.puente.cancelar()
+      r = objeto(await this.puente.cancelar())
     } catch {
       // Si no contesta, sigue diciendo que está en marcha: es lo que se sabe.
     }
+    // Aún se comprobaba el conjunto: no hay nada más que esperar. Si ya la hacía, cómo acaba lo cuenta la aplicación.
+    if (r?.ok === true && turno === this.turno && this.estado.enMarcha && !this.confirmada) this.poner({ enMarcha: null })
   }
 
   async ensenar(): Promise<void> {

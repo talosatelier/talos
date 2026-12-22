@@ -57,7 +57,7 @@ export function registrarPrograma<G extends Programa>(
   for (const [nombre, hacer] of Object.entries(todas)) {
     ipcMain.handle(`${canal}:${nombre}`, (e, ...args: unknown[]) => (o.deLaPagina(e) ? hacer(...args) : no('peticion_mala', tr('resto.sim.soloVentana'))))
   }
-  // Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, a los 2 s, SIGKILL) y entonces sale. Convive
+  // Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, si no hace caso en su plazo, SIGKILL) y entonces sale. Convive
   // con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
   // siga vivo.
   app.on('before-quit', (e) => {

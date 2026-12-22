@@ -39,5 +39,5 @@ export const EXPORTAR = {
   'exportar.programa.sinPorque': 'No se ha podido exportar.',
   'exportar.programa.cortado': 'Se ha cortado sin decir por qué (salida {codigo}).',
   'exportar.programa.noSeEntiende': 'No se entiende lo que ha contestado el programa que exporta.',
-  'exportar.programa.noEsta': 'Esa carpeta ya no está en el proyecto.',
+  'exportar.programa.noEsta': 'No se puede enseñar esa carpeta.',
 } as const

@@ -5,16 +5,17 @@
 
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { no, objeto, ProgramaAparte, texto, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
+import { no, objeto, opcion, ProgramaAparte, texto, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
 import { t as tr } from '../src/idioma/idioma.ts'
 
 const FORMATOS = ['mjcf', 'usd']
 /** El nombre de una carpeta de `exportado/`: lo que puede salir de un id de conjunto (contrato §4.2), nunca una ruta. */
-const CARPETA = /^[A-Za-z0-9_-]{1,200}$/
+const CARPETA = /^[A-Za-z0-9_-]{1,255}$/
 /** `exportado.json` crece con el robot (de decenas de KB a algo más de 1 MB); más no es suyo. */
 const MAX_JSON = 4 * 1024 * 1024
-const MAX_AVISOS = 20
-const MAX_AVISO = 600
+/** De los avisos, y de lo que dice que no lleva. */
+const MAX_LINEAS = 20
+const MAX_LARGO = 600
 /** Lo que se espera al disco del proyecto. */
 const PLAZO_DISCO = 5000
 
@@ -25,6 +26,9 @@ export interface Hecho extends Peticion {
   /** Los de `exportado.json`, con tope; `mas`: cuántos quedan sin decir. */
   avisos: string[]
   mas: number
+  /** Lo que dice que no lleva (`no_cubre`), igual. */
+  noCubre: string[]
+  masNoCubre: number
   /** Se ha podido leer `exportado.json`. */
   leido: boolean
   /** Dónde está la anterior, si la persona la había tocado y se ha apartado; '' si no se sabe con qué nombre. */
@@ -51,6 +55,7 @@ const PALABRAS: Palabras = {
   noLee: () => tr('resto.sim.noLee'),
   sinPorque: () => tr('exportar.programa.sinPorque'),
   cortado: (codigo) => tr('exportar.programa.cortado', { codigo }),
+  noSeEntiende: () => tr('exportar.programa.noSeEntiende'),
 }
 
 /** Lo que tarde el disco, hasta el plazo; null si no contesta o falla. */
@@ -73,13 +78,15 @@ async function ficheroDe(proyecto: string, carpeta: string): Promise<string> {
   return fichero
 }
 
-async function avisosDe(proyecto: string, carpeta: string): Promise<string[]> {
+const textos = (x: unknown[]): string[] => x.flatMap((a) => texto(a, Infinity) ?? []).map((a) => (a.length > MAX_LARGO ? `${a.slice(0, MAX_LARGO)}…` : a))
+
+async function leerExportado(proyecto: string, carpeta: string): Promise<{ avisos: string[]; noCubre: string[] }> {
   const fichero = await ficheroDe(proyecto, carpeta)
   const s = await stat(fichero)
   if (!s.isFile() || s.size > MAX_JSON) throw new Error('exportado.json')
   const x = objeto(JSON.parse(await readFile(fichero, 'utf8')))
-  if (x?.formato !== 'talos-exportado/1' || !Array.isArray(x.avisos)) throw new Error('exportado.json')
-  return x.avisos.flatMap((a) => texto(a, Infinity) ?? []).map((a) => (a.length > MAX_AVISO ? `${a.slice(0, MAX_AVISO)}…` : a))
+  if (x?.formato !== 'talos-exportado/1' || !Array.isArray(x.avisos) || !Array.isArray(x.no_cubre)) throw new Error('exportado.json')
+  return { avisos: textos(x.avisos), noCubre: textos(x.no_cubre) }
 }
 
 export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportador, Hecho> {
@@ -89,6 +96,10 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
   protected readonly registro = { alPreguntar: '[talos] el que exporta', alHacer: '[talos] al exportar' }
   // Lo que dice el que exporta se enseña entero.
   protected override readonly largoFallo = 4000
+  protected override readonly conCodigo = true
+  // No atiende a la señal mientras carga sus bibliotecas; con menos, se le mata sin que recoja lo que tenía a medias.
+  protected override readonly esperaAlParar = 5000
+  protected override readonly acabaAunqueSePare = true
   private ultimo: QuePuede | null = null
   /** De antes de `que-se-puede`: solo MJCF, y no conoce `--formato`. */
   private deAntes = false
@@ -129,23 +140,24 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
   }
 
   protected hacer(p: Peticion, proyecto: string, donde: Sitio, mia: number): void {
-    const args = ['hacer', '--proyecto', proyecto, '--conjunto', p.conjunto, ...(this.deAntes ? [] : ['--formato', p.formato]), ...(p.cargas ? [] : ['--sin-cargas'])]
-    this.correr(this.lanzar(donde, args), p, mia, (dicho) => void this.terminar(p, proyecto, mia, dicho))
+    const args = ['hacer', '--proyecto', proyecto, ...opcion('--conjunto', p.conjunto), ...(this.deAntes ? [] : ['--formato', p.formato]), ...(p.cargas ? [] : ['--sin-cargas'])]
+    this.correr(this.lanzar(donde, args), p, mia, (dicho) => this.terminar(p, proyecto, mia, dicho))
   }
 
   private async terminar(p: Peticion, proyecto: string, mia: number, dicho: Record<string, unknown>): Promise<void> {
     if (typeof dicho.id !== 'string' || !CARPETA.test(dicho.id)) {
       this.vuelta++
-      return this.poner({ estado: null, fallo: { ...p, texto: tr('exportar.programa.noSeEntiende') } })
+      return this.poner({ estado: null, fallo: { ...p, texto: this.palabras.noSeEntiende() } })
     }
     const carpeta = `exportado/${dicho.id}`
-    const avisos = await delDisco(avisosDe(proyecto, carpeta))
+    const x = await delDisco(leerExportado(proyecto, carpeta))
     if (this.vuelta !== mia) return
     this.vuelta++
     const { apartada } = dicho
     this.poner({
       estado: null, fallo: null, hecho: {
-        ...p, carpeta, avisos: (avisos ?? []).slice(0, MAX_AVISOS), mas: Math.max(0, (avisos?.length ?? 0) - MAX_AVISOS), leido: avisos !== null,
+        ...p, carpeta, avisos: (x?.avisos ?? []).slice(0, MAX_LINEAS), mas: Math.max(0, (x?.avisos.length ?? 0) - MAX_LINEAS),
+        noCubre: (x?.noCubre ?? []).slice(0, MAX_LINEAS), masNoCubre: Math.max(0, (x?.noCubre.length ?? 0) - MAX_LINEAS), leido: x !== null,
         apartada: apartada === undefined || apartada === null ? null : typeof apartada === 'string' && CARPETA.test(apartada) ? `exportado/${apartada}` : '',
       },
     })

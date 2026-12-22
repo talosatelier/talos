@@ -41,5 +41,5 @@ export const EXPORTAR: Traduccion<typeof ES> = {
   'exportar.programa.sinPorque': "It couldn't be exported.",
   'exportar.programa.cortado': 'It stopped without saying why (exit {codigo}).',
   'exportar.programa.noSeEntiende': "The export program's answer couldn't be understood.",
-  'exportar.programa.noEsta': 'That folder is no longer in the project.',
+  'exportar.programa.noEsta': "That folder can't be shown.",
 }

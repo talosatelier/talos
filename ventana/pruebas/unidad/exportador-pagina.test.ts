@@ -14,7 +14,7 @@ async function banco(o: OpcionesPegaExportar = {}) {
   return { p, s, x }
 }
 const P: Pedido = { conjunto: 'banco', formato: 'mjcf', cargas: true }
-const HECHO = { ...P, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, leido: true, apartada: null }
+const HECHO = { ...P, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, noCubre: ['El rozamiento.'], masNoCubre: 0, leido: true, apartada: null }
 
 test('sin puente, o con uno a medias, no se exporta', () => {
   for (const x of [undefined, null, {}, { hacer: () => 1 }, 'x']) assert.equal(puenteDeExportar(x), null)
@@ -90,10 +90,61 @@ test('si la aplicación dice que no o no contesta, se dice y no se queda exporta
   assert.deepEqual([ocupada.s.estado.enMarcha?.conjunto, ocupada.s.estado.fallo], ['otro', null])
 })
 
+test('el motivo de un «no» se queda aunque después llegue que no hay nada en marcha; a una página recién cargada que creía que sí, la suelta', async () => {
+  const { p, s } = await banco({ niega: { ok: false, codigo: 'sin_servicio', texto: 'No se ha podido leer el proyecto.' } })
+  await s.hacer(P)
+  p.poner({})
+  assert.deepEqual([s.estado.enMarcha, s.estado.fallo?.texto], [null, 'No se ha podido leer el proyecto.'])
+  const recargada = await banco({ estado: { ...P, fase: '', hecho: null, total: null } })
+  assert.ok(recargada.s.estado.enMarcha)
+  recargada.p.poner({})
+  assert.equal(recargada.s.estado.enMarcha, null)
+})
+
+test('parar mientras se comprueba el conjunto se ve en el acto; si la aplicación no contesta que sí, sigue en marcha', async () => {
+  const { p, s, x } = await banco()
+  const contestan: ((r: unknown) => void)[] = []
+  p.puente.hacer = (y) => { p.pedidas.push(y); return new Promise((r) => { contestan.push(r) }) }
+  void s.hacer(P)
+  for (const no of [() => Promise.reject(new Error('x')), () => Promise.resolve({ ok: false }), () => Promise.resolve(undefined)]) {
+    x.t += 1000
+    p.puente.cancelar = no
+    await s.parar()
+    assert.equal(s.estado.enMarcha?.conjunto, 'banco')
+  }
+  p.puente.cancelar = () => Promise.resolve({ ok: true })
+  await s.parar()
+  assert.deepEqual([s.estado.enMarcha, s.estado.fallo], [null, null])
+  // Lo que conteste ya no toca la siguiente.
+  x.t += 1000
+  void s.hacer(P)
+  contestan[0]!({ ok: false, codigo: 'parado', texto: 'Se ha parado antes de empezar.' })
+  await un()
+  p.poner({})
+  assert.equal(s.estado.enMarcha?.conjunto, 'banco')
+  contestan[1]!({ ok: true })
+  await un()
+  p.poner({ hecho: HECHO })
+  assert.deepEqual(s.estado.hecho, HECHO)
+})
+
+test('parar cuando la aplicación ya la hacía: no se da por parada hasta que lo dice, y puede acabar en hecho', async () => {
+  const { p, s, x } = await banco()
+  await s.hacer(P)
+  x.t = 3000
+  p.puente.cancelar = () => Promise.resolve({ ok: true })
+  await s.parar()
+  assert.ok(s.estado.enMarcha)
+  p.poner({ hecho: { ...HECHO, apartada: 'exportado/banco_mjcf_1' } })
+  assert.deepEqual([s.estado.enMarcha, s.estado.hecho?.apartada], [null, 'exportado/banco_mjcf_1'])
+})
+
 test('al recargar a medias, la página nueva sabe lo que hay: en marcha, hecho o fallido', async () => {
   assert.deepEqual((await banco({ estado: { ...P, fase: 'mallando', hecho: 1, total: 5 } })).s.estado.enMarcha, { ...P, fase: 'mallando', hecho: 1, total: 5 })
   assert.deepEqual((await banco({ hecho: HECHO })).s.estado.hecho, HECHO)
   assert.deepEqual((await banco({ fallo: { ...P, texto: 'No.' } })).s.estado.fallo, { ...P, texto: 'No.' })
+  assert.deepEqual((await banco({ fallo: { ...P, codigo: 'faltan_cargas', texto: 'No.' } })).s.estado.fallo, { ...P, codigo: 'faltan_cargas', texto: 'No.' })
+  assert.deepEqual((await banco({ fallo: { ...P, codigo: 3, texto: 'No.' } })).s.estado.fallo, { ...P, texto: 'No.' })
 })
 
 test('lo que llega mal no se cree: ni formatos, ni fases, ni cuentas, ni avisos', async () => {
@@ -108,14 +159,15 @@ test('lo que llega mal no se cree: ni formatos, ni fases, ni cuentas, ni avisos'
   }
   assert.deepEqual(leerQuePuede({ formatos: [{ formato: 'mjcf', se_puede: 1 }, { formato: 'otro', se_puede: true }, null] }).formatos, [{ formato: 'mjcf', sePuede: false, motivo: null }])
   assert.equal(leerHecho({ ...HECHO, carpeta: 3 }), null)
-  assert.deepEqual(leerHecho({ ...HECHO, avisos: ['a', 3, ' '], mas: 'x', leido: 1, apartada: 7 }), { ...HECHO, avisos: ['a'], leido: false })
+  assert.deepEqual(leerHecho({ ...HECHO, avisos: ['a', 3, ' '], mas: 'x', noCubre: ['b', null], masNoCubre: -1, leido: 1, apartada: 7 }), { ...HECHO, avisos: ['a'], noCubre: ['b'], leido: false })
+  assert.deepEqual(leerHecho({ ...HECHO, avisos: undefined, noCubre: 'x' }), { ...HECHO, noCubre: [] })
   assert.equal(leerHecho({ ...HECHO, apartada: '' })?.apartada, '')
 })
 
 test('enseñar la carpeta: si no se puede, se dice; y se deja de decir al exportar otra vez', async () => {
-  const { p, s, x } = await banco({ hecho: HECHO, ensena: { ok: false, codigo: 'no_esta', texto: 'Esa carpeta ya no está en el proyecto.' } })
+  const { p, s, x } = await banco({ hecho: HECHO, ensena: { ok: false, codigo: 'no_esta', texto: 'No se puede enseñar esa carpeta.' } })
   await s.ensenar()
-  assert.equal(s.estado.noEnsenada, 'Esa carpeta ya no está en el proyecto.')
+  assert.equal(s.estado.noEnsenada, 'No se puede enseñar esa carpeta.')
   p.opciones.ensena = { ok: true }
   await s.ensenar()
   assert.equal(s.estado.noEnsenada, null)

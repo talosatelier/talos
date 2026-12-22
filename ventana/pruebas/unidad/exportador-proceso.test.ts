@@ -75,7 +75,7 @@ test('bien: la orden, las fases y lo que queda dicho; sobrevive hasta la siguien
   assert.deepEqual(vistos[0], { estado: { conjunto: 'banco', formato: 'usd', cargas: false, fase: '', hecho: null, total: null }, fallo: null })
   await acabar()
   assert.ok(vistos.some((v) => v.estado?.fase === 'mallando' && v.estado.hecho === 1 && v.estado.total === 5))
-  const hecho = { conjunto: 'banco', formato: 'usd', cargas: false, carpeta: 'exportado/banco_usd', avisos: [], mas: 0, leido: true, apartada: null }
+  const hecho = { conjunto: 'banco', formato: 'usd', cargas: false, carpeta: 'exportado/banco_usd', avisos: [], mas: 0, noCubre: ['El rozamiento.'], masNoCubre: 0, leido: true, apartada: null }
   assert.deepEqual(vistos.at(-1), { ...NADA, hecho })
   assert.deepEqual(g.ahora(), { ...NADA, hecho })
   assert.deepEqual(hechas()[0]!.args, ['--proyecto', proyecto, '--conjunto', 'banco', '--formato', 'usd', '--sin-cargas'])
@@ -101,16 +101,25 @@ test('un formato que no se puede no llega al programa, y se dice su motivo', asy
   assert.deepEqual([g.ahora(), hechas()], [NADA, []])
 })
 
-test('si falla, el motivo del programa entero; repetir lo borra', async () => {
+test('si falla, el motivo del programa entero y con qué código; repetir lo borra', async () => {
   const { g, acabar } = banco('falla')
   await g.exportar(MJCF)
   await acabar()
   const f = g.ahora().fallo!
-  assert.deepEqual({ ...f, texto: '' }, { ...MJCF, texto: '' })
-  assert.match(f.texto, /^Primero pasa «Se sostiene»: .+ Fin\.$/)
+  assert.deepEqual({ ...f, texto: '' }, { ...MJCF, codigo: 'modelo_no_carga', texto: '' })
+  assert.match(f.texto, /^MuJoCo no carga lo exportado: .{700,} fin\.$/)
   assert.deepEqual(await g.exportar(MJCF), { ok: true })
   assert.equal(g.ahora().fallo, null)
   await g.parar()
+})
+
+test('un código de fallo que no puede ser suyo no llega a la página; su texto, sí', async () => {
+  for (const c of [undefined, 3, '', 'Otra Cosa', '../x', 'x'.repeat(200)]) {
+    const { g, acabar } = banco('falla', { PEGA_FALLO: JSON.stringify({ codigo: c, texto: 'No sale.' }) })
+    await g.exportar(MJCF)
+    await acabar()
+    assert.deepEqual(g.ahora().fallo, { ...MJCF, texto: 'No sale.' }, JSON.stringify(c)?.slice(0, 40))
+  }
 })
 
 test('si muere sin contestar, calla, o dice que está hecho y sale mal, no se da por hecho y se dice cómo salió', async () => {
@@ -124,7 +133,7 @@ test('si muere sin contestar, calla, o dice que está hecho y sale mal, no se da
 })
 
 test('un id que no puede ser una carpeta suya no se da por bueno ni se busca en el disco', async () => {
-  for (const id of ['../otra', 'a/b', '..', '.', '', '/etc', 'x'.repeat(300), 'con espacio']) {
+  for (const id of ['../otra', 'a/b', '..', '.', '', '/etc', 'x'.repeat(256), 'con espacio']) {
     const { g, acabar, ensenados } = banco('bien', { PEGA_ID: id })
     await g.exportar(MJCF)
     await acabar()
@@ -134,7 +143,17 @@ test('un id que no puede ser una carpeta suya no se da por bueno ni se busca en 
   }
 })
 
-test('los avisos de exportado.json, con tope; si está roto, es enorme, no es un fichero o no está, se dice que no se han leído', async () => {
+test('un conjunto de nombre muy largo: vale hasta lo que cabe en el nombre de una carpeta', async () => {
+  const id = 'x'.repeat(255)
+  const { g, acabar, proyecto } = banco('bien', { PEGA_ID: id })
+  mkdirSync(join(proyecto, 'exportado', id), { recursive: true })
+  writeFileSync(join(proyecto, 'exportado', id, 'exportado.json'), JSON.stringify({ formato: 'talos-exportado/1', avisos: [], no_cubre: [] }))
+  await g.exportar(MJCF)
+  await acabar()
+  assert.deepEqual([g.ahora().fallo, g.ahora().hecho?.carpeta, g.ahora().hecho?.leido], [null, `exportado/${id}`, true])
+})
+
+test('los avisos de exportado.json y lo que dice que no lleva, con tope; si está roto, es enorme, no es un fichero suyo o no está, se dice que no se han leído', { timeout: 60_000 }, async () => {
   const a = banco('avisos')
   await a.g.exportar(MJCF)
   await a.acabar()
@@ -143,11 +162,14 @@ test('los avisos de exportado.json, con tope; si está roto, es enorme, no es un
   assert.equal(h.avisos[0], 'tibia: la malla va a 0.4 mm y no a 0.05.')
   assert.ok(h.avisos[1]!.startsWith('largo largo') && h.avisos[1]!.length <= 601 && h.avisos[1]!.endsWith('…'))
   assert.deepEqual([h.avisos.length, h.mas], [20, 12])
-  for (const como of ['roto', 'enorme', 'carpeta', 'sin_fichero']) {
+  assert.equal(h.noCubre[0], 'amortiguación: no lleva.')
+  assert.ok(h.noCubre[1]!.startsWith('hueco hueco') && h.noCubre[1]!.length <= 601 && h.noCubre[1]!.endsWith('…'))
+  assert.deepEqual([h.noCubre.length, h.masNoCubre], [20, 7])
+  for (const como of ['roto', 'enorme', 'carpeta', 'fifo', 'otro_formato', 'sin_no_cubre', 'sin_fichero']) {
     const b = banco(como)
     await b.g.exportar(MJCF)
     await b.acabar()
-    assert.deepEqual(b.g.ahora(), { ...NADA, hecho: { ...MJCF, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, leido: false, apartada: null } }, como)
+    assert.deepEqual(b.g.ahora(), { ...NADA, hecho: { ...MJCF, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, noCubre: [], masNoCubre: 0, leido: false, apartada: null } }, como)
   }
 })
 
@@ -171,7 +193,7 @@ test('enseñar la carpeta: el fichero de lo último exportado, por su ruta de ve
   assert.deepEqual(ensenados, [fichero])
   // Movido o borrado mientras: se dice, y no se enseña otra cosa.
   renameSync(join(proyecto, 'exportado'), join(proyecto, 'antes'))
-  assert.deepEqual(await g.ensenar(), { ok: false, codigo: 'no_esta', texto: 'Esa carpeta ya no está en el proyecto.' })
+  assert.deepEqual(await g.ensenar(), { ok: false, codigo: 'no_esta', texto: 'No se puede enseñar esa carpeta.' })
   renameSync(join(proyecto, 'antes'), join(proyecto, 'exportado'))
   assert.equal((await g.ensenar()).ok, true)
   x.proyecto = '/otro'
@@ -203,6 +225,15 @@ test('enseñar la carpeta: nada que acabe fuera de exportado/, por enlaces de la
   symlinkSync(join(fuera, 'exportado'), join(proyecto, 'exportado'))
   assert.equal(codigo(await g.ensenar()), 'no_esta', 'exportado/')
   assert.equal(ensenados.length, 1)
+
+  // Al lado de `exportado/` y con su mismo principio tampoco es dentro.
+  const o = banco('bien')
+  await o.g.exportar(MJCF)
+  await o.acabar()
+  renameSync(join(o.proyecto, 'exportado', 'banco_mjcf'), join(o.proyecto, 'exportado_viejo'))
+  symlinkSync(join(o.proyecto, 'exportado_viejo'), join(o.proyecto, 'exportado', 'banco_mjcf'))
+  assert.equal(codigo(await o.g.ensenar()), 'no_esta', 'exportado_viejo')
+  assert.deepEqual(o.ensenados, [])
 })
 
 test('parar lo para entero, también lo que hubiera lanzado él, y no es un fallo; si no hace caso, se le mata', async () => {
@@ -216,6 +247,72 @@ test('parar lo para entero, también lo que hubiera lanzado él, y no es un fall
     assert.deepEqual(g.ahora(), NADA, como)
     for (const a of apuntado()) await hasta(() => !vivo(a.nieto ?? a.pid), `${como}: nada vivo`)
   }
+})
+
+test('parar cuando ya está guardando: si acaba bien, está hecho, con su carpeta y la que ha apartado; al cambiar de proyecto o cerrar, se olvida', async () => {
+  const env = { PEGA_APARTADA: '"banco_mjcf_1"' }
+  const b = banco('guardando', env)
+  await b.g.exportar(MJCF)
+  await hasta(() => b.g.ahora().estado?.fase === 'guardando', 'que guarde')
+  await Promise.all([b.g.cancelar(), b.g.cancelar()])
+  assert.deepEqual([b.g.ahora().estado, b.g.ahora().fallo, b.g.ahora().hecho?.carpeta, b.g.ahora().hecho?.apartada], [null, null, 'exportado/banco_mjcf', 'exportado/banco_mjcf_1'])
+  assert.deepEqual(b.vistos.at(-1), b.g.ahora())
+  assert.deepEqual(await b.g.ensenar(), { ok: true })
+  assert.deepEqual(await b.g.exportar(MJCF), { ok: true }, 'y se puede volver a exportar')
+  await b.g.parar()
+
+  for (const antes of [false, true]) {
+    const c = banco('guardando', env)
+    await c.g.exportar(MJCF)
+    await hasta(() => c.g.ahora().estado?.fase === 'guardando', 'que guarde')
+    const parada = antes ? c.g.cancelar() : null
+    await c.g.parar()
+    await parada
+    await new Promise((r) => setTimeout(r, 200))
+    assert.deepEqual([c.g.ahora(), c.vistos.at(-1)], [NADA, NADA], antes ? 'con «Parar» pulsado antes' : 'sin «Parar»')
+    assert.equal(c.vistos.some((v) => v.hecho), false)
+  }
+})
+
+test('parar cuando el programa ya ha acabado y se está leyendo lo que ha dejado: está hecho', async () => {
+  const { g } = banco('bien')
+  await g.exportar(MJCF)
+  while (g.hayVivos()) await new Promise((r) => setImmediate(r))
+  await g.cancelar()
+  assert.equal(g.ahora().hecho?.carpeta, 'exportado/banco_mjcf')
+})
+
+test('al parar se le dan 5 s para recoger lo suyo antes de matarlo, también al cerrar', async () => {
+  await Promise.all((['cancelar', 'parar'] as const).map(async (como) => {
+    const b = banco('perezosa')
+    const g = new Exportador({ ...b.g.d, plazoParar: undefined })
+    await g.exportar(MJCF)
+    const suyo = join(b.proyecto, 'exportado', '.talos-exportar-1')
+    await hasta(() => existsSync(suyo), 'que esté en ello')
+    await hasta(() => g.ahora().estado?.fase === 'mallando', 'que atienda a la señal')
+    await g[como]()
+    assert.equal(existsSync(suyo), false, como)
+    assert.deepEqual(g.ahora(), NADA)
+  }))
+})
+
+test('lo que el programa deje vivo al acabar se mata, y lo exportado cuenta como hecho', async () => {
+  const { g, apuntado, acabar } = banco('deja')
+  await g.exportar(MJCF)
+  await acabar()
+  assert.equal(g.ahora().hecho?.carpeta, 'exportado/banco_mjcf')
+  const { nieto } = apuntado().find((a) => a.nieto)!
+  await hasta(() => !vivo(nieto!), 'nada vivo')
+})
+
+test('«Parar» acaba aunque algo que se soltó del programa tenga cogida su salida', async (t) => {
+  const { g, apuntado } = banco('suelta')
+  await g.exportar(MJCF)
+  await hasta(() => apuntado().some((a) => a.nieto) && !g.hayVivos(), 'que salga')
+  t.after(() => process.kill(apuntado().find((a) => a.nieto)!.nieto!, 'SIGKILL'))
+  await g.cancelar()
+  assert.deepEqual(g.ahora(), NADA)
+  assert.deepEqual(await g.exportar({ ...MJCF, conjunto: 'otro' }), { ok: false, codigo: 'peticion_mala', texto: 'Eso ya no está en el proyecto abierto.' }, 'y no se queda ocupado')
 })
 
 test('una a la vez: otra petición, ocupado, también si llegan juntas', async () => {
