@@ -20,7 +20,6 @@ posiciones de las masas y en la dirección de la gravedad vista desde el cuerpo)
 
 from __future__ import annotations
 
-import itertools
 import math
 from dataclasses import dataclass
 
@@ -59,6 +58,22 @@ def maximo_cerrado(a: float, b: float, c: float, lo: float, hi: float) -> tuple:
         if mejor is None or abs(v) > abs(mejor[1]):
             mejor = (t, v)
     return mejor
+
+
+def _cuales(largos: list, n: int) -> list:
+    """Las posturas de la rejilla que se miran, sin hacer la lista de las `n` = Π largos: por cada junta, qué ángulo de su
+    lista lleva cada postura. Si caben, todas, en el orden de `itertools.product` (la última junta, la que más cambia); si
+    no, POSTURAS_MAX con semilla fija: por su número en ese orden, que da el ángulo de cada junta (sus cifras, con cada
+    junta en su base). Con más de las que cuenta un entero de 64 bits (3⁴⁰), el ángulo de cada junta al azar."""
+    if n > np.iinfo(np.int64).max:
+        return list(np.random.default_rng(0).integers(0, largos, (POSTURAS_MAX, len(largos))).T)
+    resto = np.arange(n) if n <= POSTURAS_MAX else np.sort(
+        np.random.default_rng(0).choice(n, POSTURAS_MAX, replace=False))
+    cuales = []
+    for largo in reversed(largos):
+        resto, cual = np.divmod(resto, largo)
+        cuales.append(cual)
+    return cuales[::-1]
 
 
 @dataclass
@@ -146,14 +161,10 @@ class Buscador:
             if n <= POSTURAS_MAX or minimo:
                 break
             paso *= 2
-        idx = [self.pos[j] for j in juego]
-        combinaciones = list(itertools.product(*listas))
-        muestreo = len(combinaciones) > POSTURAS_MAX
-        if muestreo:
-            elegidas = np.random.default_rng(0).choice(len(combinaciones), POSTURAS_MAX, replace=False)
-            combinaciones = [combinaciones[i] for i in sorted(elegidas)]
-        Q = np.zeros((len(combinaciones), len(self.ids)))
-        Q[:, idx] = np.radians(np.asarray(combinaciones, dtype=float))
+        muestreo = n > POSTURAS_MAX
+        Q = np.zeros((min(n, POSTURAS_MAX), len(self.ids)))
+        for j, lista, cual in zip(juego, listas, _cuales([len(x) for x in listas], n)):
+            Q[:, self.pos[j]] = np.radians(np.asarray(lista, dtype=float))[cual]
         T = np.array([self.tau(q) for q in Q])
         r = {"Q": Q, "T": T, "paso": paso, "muestreo": muestreo}
         self._rejillas[juego] = r
