@@ -90,10 +90,10 @@ for (const [cual, crear] of LOS_DOS) {
     d.x.trabajadores = buena
     assert.equal((await g.quePuede()).motivo, null)
     d.x.trabajadores = PROGRAMA
-    assert.deepEqual(await pide(), { ok: true })
-    await hasta(() => g.ahora().estado === null, 'que se suelte')
-    assert.match(g.ahora().fallo!.texto, /sin decir por qué \(salida ENOTDIR\)\.$/)
-    assert.deepEqual(d.vistos.at(-1), g.ahora())
+    const r = await pide()
+    assert.equal(r.ok, false)
+    assert.match((r as { texto: string }).texto, /sin decir por qué \(salida ENOTDIR\)\.$/)
+    assert.deepEqual([g.ahora(), d.vistos.at(-1)], [{ estado: null, fallo: null }, { estado: null, fallo: null }])
     d.x.trabajadores = buena
     assert.deepEqual(await pide(), { ok: true }, 'no se queda ocupado')
     await hasta(() => g.ahora().estado === null, 'que acabe')
@@ -123,3 +123,14 @@ for (const [cual, crear] of LOS_DOS) {
     assert.equal(vivo(d.llamadas()[0]!.pid), false)
   })
 }
+
+test('generar: si lo que no arranca es el cálculo, después de sus pruebas previas, se dice y no se queda en marcha', async () => {
+  const d = datos()
+  const previas = () => ({ programa: process.execPath, args: ['-e', `console.log('{"hecho":{}}')`], env: process.env })
+  const g = new Generador({ ...d.comun, piezas: async () => ['tapa'], previas })
+  d.x.trabajadores = PROGRAMA
+  assert.deepEqual(await g.generar({ tipo: 'calor', conjunto: 'banco', pieza: 'tapa' }), { ok: true })
+  await hasta(() => g.ahora().estado === null, 'que se suelte')
+  assert.match(g.ahora().fallo!.texto, /sin decir por qué \(salida ENOTDIR\)\.$/)
+  assert.deepEqual(d.vistos.at(-1), g.ahora())
+})

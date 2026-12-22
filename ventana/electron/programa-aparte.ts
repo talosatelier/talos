@@ -238,20 +238,18 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     if (this.d.proyecto() !== proyecto) return quitar(no('sin_proyecto', this.palabras.cambioProyecto()))
     if (!leido) return quitar(no('sin_servicio', this.palabras.noLee()))
     if (impide !== null) return quitar(no('peticion_mala', impide))
-    this.intentar(p, () => this.hacer(p, proyecto, donde, mia))
+    try {
+      this.hacer(p, proyecto, donde, mia)
+    } catch (e) {
+      return quitar(no(this.codigoSinPrograma, this.noArranca(e)))
+    }
     return { ok: true }
   }
 
-  /** Arrancar un programa puede fallar en el acto (sin memoria, sin carpeta): es un fallo suyo, como si no estuviera. */
-  private intentar(p: P, arrancar: () => void | Promise<void>): void | Promise<void> {
-    try {
-      return arrancar()
-    } catch (e) {
-      console.warn(`${this.registro.alHacer}: ${String(e)}`)
-      this.vuelta++
-      this.hijo = null
-      this.poner({ estado: null, fallo: { ...p, texto: this.palabras.cortado((e as NodeJS.ErrnoException).code ?? '?') } })
-    }
+  /** Arrancar un programa puede fallar en el acto (sin memoria, sin su carpeta). */
+  private noArranca(e: unknown): string {
+    console.warn(`${this.registro.alHacer}: ${String(e)}`)
+    return this.palabras.cortado((e as NodeJS.ErrnoException).code ?? '?')
   }
 
   /** Sigue a un programa hasta que sale. `despues`: lo que va detrás si ha ido bien (sin él, se ha acabado); recibe lo que dijo. */
@@ -286,8 +284,15 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     const acabar = (codigo: number | string | null): void | Promise<void> => {
       if (this.vuelta !== mia) return
       this.hijo = null
-      const bien = codigo === 0 && !pasado ? hecho : null
-      if (bien && despues) return this.intentar(p, () => despues(bien))
+      let bien = codigo === 0 && !pasado ? hecho : null
+      if (bien && despues) {
+        try {
+          return despues(bien)
+        } catch (e) {
+          bien = null
+          fallo = { texto: this.noArranca(e) }
+        }
+      }
       this.vuelta++
       // Se le ha pedido que pare, y ha parado.
       if (this.parando) return this.poner({ estado: null, fallo: null })

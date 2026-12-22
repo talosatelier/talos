@@ -73,6 +73,7 @@ for (const { idioma, tema, estilo } of CASOS) {
         await foto('04b_hecho_lo_que_no_lleva')
         await panel.locator('[data-hace="ver-linea-simulacion"]').first().click()
         await foto('04c_hecho_lo_que_no_lleva_una_abierta')
+        await panel.locator('[data-hace="ver-no-lleva"]').click()
         await con({ hecho: { ...HECHO, cargas: false, avisos: AVISOS, noCubre: NO_CUBRE, apartada: 'exportado/banco_mjcf_1' } })
         await foto('05_hecho_con_avisos_y_la_anterior_guardada')
         await con({ fallo: { ...P, codigo: 'faltan_cargas', texto: FALTA } })
