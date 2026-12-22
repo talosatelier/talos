@@ -1,8 +1,8 @@
 """El trabajador que arranca el núcleo (nucleo/README.md): `python -m talos_trabajadores.aguanta <peticion.json>
 <salida/>`.
 
-Escribe en `salida/` `progreso.jsonl`, `secciones.json` (si llega a calcular) y `recibo.json` (temporal + cambio de
-nombre: entero o ausente). Sale con 0 siempre que haya escrito un recibo. Sin recibo: 2 con una línea en stderr si la
+Escribe en `salida/` `progreso.jsonl`, `secciones.json` y `filas.json` (si llega a calcular) y `recibo.json` (temporal +
+cambio de nombre: entero o ausente). Sale con 0 siempre que haya escrito un recibo. Sin recibo: 2 con una línea en stderr si la
 petición no tiene la forma de la orden o falta cadquery, trimesh o shapely; 1 con un fallo nuestro (traza en stderr);
 128 + señal con SIGTERM / SIGINT."""
 

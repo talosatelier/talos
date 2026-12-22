@@ -633,14 +633,20 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
   (92 % of the 1 MiB a worker's receipt may take) and 7.6 MB with 15, which ended in `caida` with the calculation lost. Now
   each connection brings its worst row (the lowest `coeficiente`; if equal, the first) and `filas`, how many it has. The
   verdict, the code and the message come from all of them, as before.
+- **What has no number is said too.** A screw that threads into a component has no `coeficiente` in `arrancamiento`, so the
+  worst row of its connection is usually another one. If any row has something to withstand and no number, the connection
+  says how many in `sin_calcular`, and over MCP it is not among the ones that are only counted. `rosca_sin_dato` (to review)
+  gives the pull that thread has to take, the largest of all the cases, and in which one: `axil_n`, `caso` and its text.
 - **All the rows, in a file.** `datos.todas_las_filas`: path (`salida/filas.json`) and fingerprint of a file with the
   receipt's lists whole: `uniones`, `secciones`, `casos`, `a_mirar` and `zonas_sin_calcular`.
 - **If it still does not fit,** `secciones` brings only the worst of each part (with `filas`) and `casos` goes without
   `cortes`; a receipt that fits does not change in that. And if not even so, `recibo_demasiado_grande` (`no_evaluable`) says so,
   with what came out and where it is: the lists go empty in the receipt and the file has them.
 - **Old receipts** (up to 0.6.0) have no `filas` or `todas_las_filas`: all their rows are in `datos.uniones`.
-- **No new case in the table:** `recibo_demasiado_grande` needs a robot of some 80 servos. It is tested with the limit
-  lowered (`trabajadores/pruebas/aguanta/test_recibo_grande.py`).
+- **No new case in the table:** `recibo_demasiado_grande` needs a robot of some 60 servos (64, with the lists of a measured
+  one of 15 and every joint in the posture of every case). It is tested with the limit lowered
+  (`trabajadores/pruebas/aguanta/test_recibo_grande.py`). That receipt, without lists, is not measured again: with
+  thousands of parts it would not fit either, and it would end in `caida`.
 
 ## Rules
 
