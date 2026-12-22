@@ -437,8 +437,11 @@ fn contar(
     registro: impl FnOnce() -> String,
 ) -> Result<String, Fallo> {
     let python = t.python[0].to_string_lossy();
+    // Lo último que escribió el programa en su salida de errores: dice por qué se ha roto.
     let ensenar = |r: &str| {
-        let _ = writeln!(std::io::stderr(), "{}", r.trim_end());
+        for l in r.lines() {
+            let _ = writeln!(std::io::stderr(), "  | {}", llano(l, AVISO_LARGO));
+        }
     };
     // Cuando ya guarda no se para: si ha acabado bien, está hecho aunque se le haya pedido parar.
     let bien = fin.estado.is_some_and(|e| e.success()) && !fin.sin_fin;
@@ -480,7 +483,8 @@ fn contar(
         });
     }
     if let Some(s) = fin.parado {
-        let texto = if fin.a_la_fuerza {
+        let matado = fin.estado.and_then(|e| e.signal()) == Some(libc::SIGKILL);
+        let texto = if fin.a_la_fuerza || matado {
             "Parado a la fuerza: no hacía caso. En exportado/ puede quedar una carpeta oculta a medias; la quita la siguiente \
              exportación."
         } else {
@@ -548,7 +552,14 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
         _ => {}
     }
     match exportado(&sitio) {
-        Some((avisos, no_cubre)) => {
+        Some(Exportado {
+            cargas,
+            avisos,
+            no_cubre,
+        }) => {
+            if let Some(cargas) = cargas {
+                d.push(format!("Cargas: {}", llano(&cargas, AVISO_LARGO)));
+            }
             if !avisos.is_empty() {
                 d.push(format!("{}:", cuantos(avisos.len(), "aviso", "avisos")));
                 let caben = avisos.iter().take(AVISOS_MAX);
@@ -581,8 +592,15 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
     d.join("\n")
 }
 
-/// Los `avisos` y el `no_cubre` de `exportado.json`.
-fn exportado(sitio: &Path) -> Option<(Vec<String>, Vec<String>)> {
+/// Lo que se cuenta de `exportado.json`.
+struct Exportado {
+    /// Qué cargas van dentro o se han dejado fuera; nada, si el conjunto no tiene.
+    cargas: Option<String>,
+    avisos: Vec<String>,
+    no_cubre: Vec<String>,
+}
+
+fn exportado(sitio: &Path) -> Option<Exportado> {
     let bytes = leer_acotado(&sitio.join("exportado.json"), EXPORTADO_MAX, false).ok()?;
     let x: Value = serde_json::from_slice(&bytes).ok()?;
     let textos = |k: &str| -> Option<Vec<String>> {
@@ -593,7 +611,13 @@ fn exportado(sitio: &Path) -> Option<(Vec<String>, Vec<String>)> {
                 .collect(),
         )
     };
-    (x["formato"] == "talos-exportado/1").then_some((textos("avisos")?, textos("no_cubre")?))
+    let cargas = &x["cargas"];
+    let hay = cargas["lista"].as_array().is_some_and(|l| !l.is_empty());
+    (x["formato"] == "talos-exportado/1").then_some(Exportado {
+        cargas: cargas["texto"].as_str().filter(|_| hay).map(str::to_string),
+        avisos: textos("avisos")?,
+        no_cubre: textos("no_cubre")?,
+    })
 }
 
 fn cuantos(n: usize, uno: &str, varios: &str) -> String {
@@ -603,7 +627,7 @@ fn cuantos(n: usize, uno: &str, varios: &str) -> String {
 /// Un texto que viene del proyecto, para la terminal: sin caracteres de control, que podrían moverla o pintarla, y con tope.
 fn llano(t: &str, max: usize) -> String {
     let limpio = t
-        .trim()
+        .trim_end()
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c });
     let mut corto: String = limpio.clone().take(max).collect();

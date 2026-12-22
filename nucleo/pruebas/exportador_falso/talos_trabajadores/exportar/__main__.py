@@ -73,7 +73,8 @@ def main():
     sitio.mkdir(parents=True)
     avisos = ["la malla va gruesa", "con \x1b[31mcolor\x07 dentro"] if como == "avisos" else []
     muchos = [f"aviso {n}" for n in range(25)] if como == "muchos" else []
-    datos = {"formato": "talos-exportado/1", "avisos": avisos + muchos, "no_cubre": ["amortiguación: no lleva", "cables"]}
+    datos = {"formato": "talos-exportado/1", "avisos": avisos + muchos, "no_cubre": ["amortiguación: no lleva", "cables"],
+             "cargas": {"lista": ["pie"] if como == "avisos" else [], "texto": "Dentro: pie (100 g)."}}
     (sitio / "exportado.json").write_text("{" if como == "ilegible" else json.dumps(datos), encoding="utf-8")
     decir({"hecho": {"id": ident, **({"apartada": f"{ident}_1"} if como == "apartada" else {})}})
     if como == "miente":

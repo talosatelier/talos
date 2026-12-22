@@ -122,6 +122,7 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
         &*sitio.to_string_lossy(),
         "-m mujoco.viewer --mjcf=",
         "robot.xml",
+        "Cargas: Dentro: pie (100 g).",
         "2 avisos",
         "la malla va gruesa",
         "No lleva 2 cosas",
@@ -171,7 +172,7 @@ fn usd_sin_cargas_y_la_anterior_apartada() {
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert!(t.contains("robot.usdc") && t.contains("Isaac Sim"), "{t}");
-    assert!(!t.contains("mujoco.viewer"), "{t}");
+    assert!(!t.contains("mujoco.viewer") && !t.contains("Cargas"), "{t}");
     assert!(t.contains("exportado/apartada_usd_1"), "{t}");
     let a = llamada(&b)["args"].as_array().unwrap().clone();
     assert!(

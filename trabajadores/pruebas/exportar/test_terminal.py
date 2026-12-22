@@ -48,6 +48,7 @@ class Terminal(ConProyecto):
         rc, out, err = self.correr()
         self.assertEqual(0, rc, err)
         self.assertIn(str(self.todas / "conjunto_mjcf"), out)
+        self.assertIn("Cargas: Dentro, como en «Se sostiene»: pie (100 g)", out)
         self.assertIn("no es una prueba", out)
         self.assertEqual(5, len(err.splitlines()), err)                 # una línea por fase, y nada del ruido de las bibliotecas
         de_la_orden = self.bytes_de(self.todas)
