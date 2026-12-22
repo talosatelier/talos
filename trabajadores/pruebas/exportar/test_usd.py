@@ -24,7 +24,9 @@ from scipy.spatial.transform import Rotation
 
 from generar._comun import ocultas
 
+from talos_trabajadores.comun import solido
 from talos_trabajadores.comun.demostracion import Fallo
+from talos_trabajadores.comun.ficha import _solido_de_forma
 from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import juez_usd, mallas, robot, usd
 
@@ -258,10 +260,13 @@ class Escrito(unittest.TestCase):
 
     def escribir(self, nombre: str, cuerpos: list) -> Usado:
         r = robot.Robot(nombre, np.array([0, 0, -G]), {c.nombre: c for c in cuerpos}, {}, None)
+        caja = _solido_de_forma({"tipo": "caja", "min": [-10, -20, -30], "max": [10, 20, 30]})                 # todas, self.caja
+        suyos = {f.nombre: (c.nombre, caja, None, True) for c in cuerpos for f in c.formas}
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(r, Path(t), Path(t) / "robot.usdc")
             u = Usado(abrir(Path(t) / "robot.usdc"))
-            juez_usd.juzgar(Path(t) / "robot.usdc", r, SimpleNamespace(), {})
+            with mock.patch.object(juez_usd, "solidos", lambda *_: suyos):
+                juez_usd.juzgar(Path(t) / "robot.usdc", r, SimpleNamespace(S=solido, G=None, L=None), {})
         return u
 
     def caja(self, nombre: str) -> robot.Forma:

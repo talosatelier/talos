@@ -6,22 +6,27 @@ otro orden o del revés se nota."""
 
 from __future__ import annotations
 
+import json
 import math
 import shutil
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
 import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, Vt
 from pxr import UsdPhysics as P
+from scipy.spatial.transform import Rotation
 
 from talos_trabajadores.comun.demostracion import Fallo
+from talos_trabajadores.comun.ficha import _solido_de_forma
 from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import juez_usd
+from talos_trabajadores.exportar.juez import _matriz, matriz_del_giro
 
-from ._comun import ConProyecto, cambiado
+from ._comun import CONJUNTO, ConProyecto, cambiado
 
 
 # ---- para romper ---------------------------------------------------------------------------------------------------
@@ -297,7 +302,11 @@ DE_OTRAS_CAUSAS = {
 }
 
 
-class Juez(ConProyecto):
+class ConUnoBueno(ConProyecto):
+    @staticmethod
+    def ficheros() -> dict:
+        raise NotImplementedError
+
     @classmethod
     def setUpClass(cls):
         cls.donde = Path(tempfile.mkdtemp(prefix="juez_usd_"))
@@ -310,13 +319,10 @@ class Juez(ConProyecto):
             cls.resto = resto
             return juzgar(camino, *resto)
         p = cls.donde / "proyecto"
-        cls().poner(cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5])), p)
+        cls("poner").poner(cls.ficheros(), p)
         with mock.patch.object(juez_usd, "juzgar", apuntar), mock.patch.object(X, "decir", lambda x: None), \
                 mock.patch.object(X.D, "ya_no_se_para", lambda: None):
             X.hacer(str(p), "conjunto", False, "usd")
-
-    def runTest(self):
-        """unittest pide una para poder hacer la clase suelta (setUpClass)."""
 
     def juzgar(self, camino: Path):
         juez_usd.juzgar(camino, *self.resto)
@@ -329,6 +335,12 @@ class Juez(ConProyecto):
         camino = self.donde / "roto.usdc"
         self.assertTrue(s.GetRootLayer().Export(str(camino)))
         return camino
+
+
+class Juez(ConUnoBueno):
+    @staticmethod
+    def ficheros() -> dict:
+        return cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5]))
 
     def cazarlas(self, roturas: dict):
         for que, (romper, dice) in roturas.items():
@@ -371,6 +383,82 @@ class Juez(ConProyecto):
                 with self.assertRaises(Fallo) as e:
                     self.juzgar(self.donde / "malo.usdc")
                 self.assertEqual("modelo_no_carga", e.exception.codigo)
+
+
+def girar_componentes(c, grados=30):
+    """Gira los componentes de la rodilla alrededor del eje de su junta: siguen alineados con ella."""
+    j = c["juntas"][0]["eje"]
+    eje, punto = np.array(j["direccion"], float) / np.linalg.norm(j["direccion"]), np.array(j["punto_mm"], float)
+    q = Rotation.from_rotvec(np.radians(grados) * eje)
+    for k in (comp["colocacion"] for comp in c["componentes"]):
+        g = k.get("giro") or {"eje": [0, 0, 1], "grados": 0}
+        r = (q * Rotation.from_rotvec(np.radians(g["grados"]) * np.array(g["eje"], float) / np.linalg.norm(g["eje"]))).as_rotvec()
+        k["posicion_mm"] = (q.apply(np.array(k["posicion_mm"], float) - punto) + punto).tolist()
+        k["giro"] = {"eje": (r / np.linalg.norm(r)).tolist(), "grados": float(np.degrees(np.linalg.norm(r)))}
+
+
+class ConElServoLadeado(ConUnoBueno):
+    """El USD y el robot del que sale, mal los dos y de la misma manera: solo lo dice el sólido de la ficha."""
+
+    @staticmethod
+    def ficheros() -> dict:
+        return cambiado("rodilla", girar_componentes)
+
+    def mal_en_los_dos(self, nombre: str, cambiar) -> tuple:
+        """`cambiar(forma)` en el robot, y lo mismo escrito en el USD. → (camino, robot)"""
+        r = self.resto[0]
+        r = replace(r, cuerpos={n: replace(cu, formas=[replace(f) for f in cu.formas]) for n, cu in r.cuerpos.items()})
+        [(cuerpo, f)] = [(cu.nombre, f) for cu in r.cuerpos.values() for f in cu.formas if f.nombre == nombre]
+        cambiar(f)
+
+        def romper(s):
+            for donde in ("visual", "choque"):
+                p = forma(s, f"{cuerpo}/{donde}/{nombre.replace('.', '_')}")
+                pon(p, "xformOp:translate", Gf.Vec3d(*map(float, f.centro)))
+                pon(p, "xformOp:orient", Gf.Quatf(*map(float, f.giro)))
+        return self.roto(romper), r
+
+    def test_una_caja_cambiada_por_su_espejo(self):
+        nombre, (bueno, *resto) = "servo_rodilla.cuerpo.0", self.resto
+        [f] = [f for cu in bueno.cuerpos.values() for f in cu.formas if f.nombre == nombre]
+        del_conjunto = matriz_del_giro(bueno.giro).T
+        eje = np.array(json.loads(self.ficheros()[CONJUNTO])["juntas"][0]["eje"]["direccion"], float)
+        eje = matriz_del_giro(bueno.giro) @ eje / np.linalg.norm(eje)
+
+        def al_reves(f):
+            f.giro = tuple(np.roll((Rotation.from_rotvec(np.radians(-60) * eje) * Rotation.from_quat(np.roll(f.giro, -1))).as_quat(), 1))
+
+        def esquinas(f):
+            return (f.centro + juez_usd.ESQUINAS * f.medidas @ _matriz(f.giro).T) @ del_conjunto.T * 1000
+        camino, malo = self.mal_en_los_dos(nombre, al_reves)
+        [g] = [g for cu in malo.cuerpos.values() for g in cu.formas if g.nombre == nombre]
+        a, b = esquinas(f), esquinas(g)
+        np.testing.assert_allclose([a.min(axis=0), a.max(axis=0)], [b.min(axis=0), b.max(axis=0)], atol=1e-6)      # la misma caja
+        self.assertGreater(max(np.linalg.norm(a - p, axis=1).min() for p in b), 10)                                # y está a 1 cm
+        with self.assertRaisesRegex(Fallo, "servo_rodilla.cuerpo.0 no es el sólido"):
+            juez_usd.juzgar(camino, malo, *resto)
+
+    def test_un_cilindro_ladeado(self):
+        def ladear(f):
+            f.giro = tuple(np.roll((Rotation.from_quat(np.roll(f.giro, -1)) * Rotation.from_rotvec([0.01, 0, 0])).as_quat(), 1))
+        camino, malo = self.mal_en_los_dos("servo_rodilla.salida.1", ladear)
+        with self.assertRaisesRegex(Fallo, "servo_rodilla.salida.1 no es el sólido"):
+            juez_usd.juzgar(camino, malo, *self.resto[1:])
+
+    def test_un_cilindro_cambiado_por_su_espejo_o_por_otro_del_mismo_volumen(self):
+        S, eje = self.resto[1].S, np.array([0, math.sin(math.radians(30)), math.cos(math.radians(30))])
+        solido = _solido_de_forma({"tipo": "cilindro", "centro": [1, 2, 3], "eje": eje.tolist(), "radio": 4, "largo": 20})
+
+        def ver(eje, radio, largo, centro=(1, 2, 3)):
+            m = np.eye(4)
+            m[:3, :3] = Rotation.align_vectors([eje], [[0, 0, 1]])[0].as_matrix().T                                # por filas, como USD
+            m[3, :3] = (np.array(centro) + np.array([0, *eje[1:]]) * 10) / 1000
+            juez_usd._en_su_solido(S, "x", "cilindro", [radio / 1000, radio / 1000, largo / 2000], m, np.eye(3), solido)
+        ver(eje, 4, 20)
+        for que, mal in {"el espejo": (eje * [1, -1, 1], 4, 20, np.array([1, 2, 3]) + [0, 10, 0]),
+                         "más corto y más ancho": (eje, 5, 12.8), "más ancho": (eje, 4.001, 20)}.items():
+            with self.subTest(que), self.assertRaisesRegex(Fallo, "x no es el sólido"):
+                ver(*mal)
 
 
 if __name__ == "__main__":

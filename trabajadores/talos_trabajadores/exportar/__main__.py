@@ -117,7 +117,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
         _fase("comprobando")
         modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)
         if formato == "usd":
-            juez_usd.juzgar(nueva / "robot.usdc", r, o.S, hechas)
+            juez_usd.juzgar(nueva / "robot.usdc", r, o, hechas)
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
     medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(sitio / mjcf.MALLAS / f"{p}.stl")["vertices"]))
                for p, m in hechas.items()}

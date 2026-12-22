@@ -120,6 +120,8 @@ def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
                 "motores, formas, pares que no chocan y gravedad, y que no lleve nada más",
                 "cada malla del USD contra el sólido de su STEP ya colocado: que cierre, y la caja, el volumen y "
                 f"{juez.MUESTRA} de sus vértices, a su tolerancia",
+                "cada caja y cada cilindro del USD contra el sólido de su ficha o de su tornillo ya colocado: sus esquinas o sus "
+                "bordes en la superficie, y el volumen",
                 "con las juntas a cero no se empuja nada, en MuJoCo"],
             "herramientas": [*x["herramientas"], {"nombre": "usd-core", "version": usd_core}],
             "no_cubre": [next((t for como, t in NO_CUBRE_USD.items() if n.startswith(como)), n) for n in x["no_cubre"]]}
