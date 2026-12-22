@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test, { after } from 'node:test'
@@ -154,7 +154,7 @@ test('un conjunto de nombre muy largo: vale hasta lo que cabe en el nombre de un
   assert.deepEqual([g.ahora().fallo, g.ahora().hecho?.carpeta, g.ahora().hecho?.leido], [null, `exportado/${id}`, true])
 })
 
-test('los avisos de exportado.json y lo que dice que no lleva, con tope; si está roto, es enorme, no es un fichero suyo o no está, se dice que no se han leído', { timeout: 60_000 }, async () => {
+test('los avisos de exportado.json y lo que dice que no lleva, con tope; si está roto, es enorme, no es un fichero suyo o no está, se dice que no se han leído', async () => {
   const a = banco('avisos')
   await a.g.exportar(MJCF)
   await a.acabar()
@@ -166,12 +166,24 @@ test('los avisos de exportado.json y lo que dice que no lleva, con tope; si est�
   assert.equal(h.noCubre[0], 'amortiguación: no lleva.')
   assert.ok(h.noCubre[1]!.startsWith('hueco hueco') && h.noCubre[1]!.length <= 601 && h.noCubre[1]!.endsWith('…'))
   assert.deepEqual([h.noCubre.length, h.masNoCubre], [20, 7])
-  for (const como of ['roto', 'enorme', 'carpeta', 'fifo', 'otro_formato', 'sin_no_cubre', 'sin_fichero']) {
+  for (const como of ['roto', 'enorme', 'carpeta', 'otro_formato', 'sin_no_cubre', 'sin_fichero']) {
     const b = banco(como)
     await b.g.exportar(MJCF)
     await b.acabar()
     assert.deepEqual(b.g.ahora(), { ...NADA, hecho: { ...MJCF, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, noCubre: [], masNoCubre: 0, leido: false, apartada: null } }, como)
   }
+})
+
+test('si exportado.json no es un fichero no se abre: leerlo podría no acabar nunca', async (t) => {
+  const { g, acabar, proyecto } = banco('fifo')
+  // Si se hubiera quedado esperando en él, así se suelta y la prueba acaba.
+  t.after(() => closeSync(openSync(join(proyecto, 'exportado', 'banco_mjcf', 'exportado.json'), 'r+')))
+  await g.exportar(MJCF)
+  await hasta(() => !g.hayVivos(), 'que salga')
+  const desde = performance.now()
+  await acabar()
+  assert.equal(g.ahora().hecho?.leido, false)
+  assert.ok(performance.now() - desde < 4000, 'sin agotar los 5 s que se le dan al disco')
 })
 
 test('si la anterior estaba tocada y se ha apartado, se dice dónde; un nombre que no vale no se enseña, pero se dice que la hay', async () => {
@@ -283,6 +295,22 @@ test('parar cuando el programa ya ha acabado y se está leyendo lo que ha dejado
   assert.equal(g.ahora().hecho?.carpeta, 'exportado/banco_mjcf')
 })
 
+test('cambiar de proyecto mientras se lee lo que ha dejado, o mientras se va a enseñar: se olvida, y no se enseña', async () => {
+  const { g, vistos } = banco('bien')
+  await g.exportar(MJCF)
+  while ((g as unknown as { hijo: unknown }).hijo) await new Promise((r) => setImmediate(r))
+  assert.ok(g.ahora().estado, 'aún se está leyendo')
+  await g.parar()
+  await new Promise((r) => setTimeout(r, 200))
+  assert.deepEqual([g.ahora(), vistos.some((v) => v.hecho)], [NADA, false])
+
+  const b = banco('bien')
+  await b.g.exportar(MJCF)
+  await b.acabar()
+  const [r] = await Promise.all([b.g.ensenar(), b.g.parar()])
+  assert.deepEqual([codigo(r), b.ensenados], ['no_esta', []])
+})
+
 test('al parar se le dan 5 s para recoger lo suyo antes de matarlo, también al cerrar', async () => {
   await Promise.all((['cancelar', 'parar'] as const).map(async (como) => {
     const b = banco('perezosa')
@@ -306,7 +334,7 @@ test('lo que el programa deje vivo al acabar se mata, y lo exportado cuenta como
   await hasta(() => !vivo(nieto!), 'nada vivo')
 })
 
-test('«Parar» acaba aunque algo que se soltó del programa tenga cogida su salida', async (t) => {
+test('«Parar» acaba aunque algo que se soltó del programa tenga cogida su salida', { timeout: 30_000 }, async (t) => {
   const { g, apuntado } = banco('suelta')
   await g.exportar(MJCF)
   await hasta(() => apuntado().some((a) => a.nieto) && !g.hayVivos(), 'que salga')
