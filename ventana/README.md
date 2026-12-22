@@ -162,6 +162,16 @@ request as last time; the new receipts stay where the old ones were. If one give
 which. A test that was never run is not made up: the generator asks for it. To slice, «Prints» needs the same as when the
 agent runs it (`BAMBU_APPIMAGE`).
 
+## Exporting for the simulators
+
+«Export», in the title bar, starts `python -m talos_trabajadores.exportar` with the open assembly and leaves
+`exportado/<id>/` in the project: MJCF for MuJoCo, or USD for Isaac Sim, Isaac Lab and Newton if the program says it can
+(contract §9.10). TALOS does not open the simulators: it shows the folder.
+
+Starting a separate program, following its lines and stopping it with everything it launched is the same for generating
+and for exporting: `electron/programa-aparte.ts`, and its channel with the page in `electron/programa-aparte-canal.ts`.
+Each one adds what is its own (`simulador.ts`, `exportador.ts`).
+
 ## Packaging and installing
 
 ```bash
@@ -304,6 +314,9 @@ It exits with the code of the first step that fails. Nothing opens windows on th
   launches Electron with `--no-sandbox` on Linux; these tests do not see Chromium's sandbox (the package ones do).
 - To generate simulations without the real generator, `pruebas/generador-pega.mjs` (process) and
   `pruebas/puente-simulaciones-pega.ts` (page); the `talos` command for the earlier tests, `pruebas/talos-pega.mjs`.
+- To export without the real exporter, `pruebas/exportador-pega.mjs` (process) and `pruebas/puente-exportar-pega.ts`
+  (page). The last test of `pruebas/electron/exportar.spec.ts` uses the real one, on the example's knee, if TALOS's
+  Python is there (`bash trabajadores/probar.sh --solo-montar`).
 - `pruebas/electron/recorrido.spec.ts` is the whole first use with the fake engine (`pruebas/motor-pega.mjs`, speaks
   `talos-motor/1`): empty folder, brief, permissions, part with its tests, close and resume; and what is said without an
   account and without `bubblewrap`. The launcher with the engine, without a display:
@@ -334,9 +347,9 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 
 - Without the agents bridge (`window.talosAgentes`) there are no agents: the left column and the input box are greyed
   out and say what is wrong. Choosing an agent's role, instructions and skills is not possible with it either.
-- Except for generating simulations (and first repeating their stale tests), the desktop app changes nothing on its own:
-  it does not edit parts. A message's photos are saved by the launcher in the project when it is sent (D-190); the notes,
-  in the app's data (D-194).
+- Except for generating simulations (and first repeating their stale tests) and exporting, the desktop app changes
+  nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
+  sent (D-190); the notes, in the app's data (D-194).
 - More than two agents at once: still to do (D-160 says what is missing).
 - The cap of an agent already launched cannot be changed (contract `AGENTES.md` §4): it is chosen before sending.
 - It does not draw STEP: a part is only seen if the service gives its STL mesh (if not, it comes out under «No mesh» with
