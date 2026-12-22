@@ -25,6 +25,7 @@ import shutil
 import sys
 import tempfile
 import traceback
+from importlib import metadata
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -61,23 +62,42 @@ def _libre(sitio: Path, conjunto: str):
 
 def que_se_puede() -> list:
     """Sin cargar usd-core, que tarda: solo si está."""
-    usd = {"se_puede": True} if find_spec("pxr") else {"se_puede": False, "motivo": _sin_usd()}
+    usd = {"se_puede": True} if _esta() else {"se_puede": False, "motivo": _sin_usd()}
     return [{"formato": "mjcf", "se_puede": True}, {"formato": "usd", **usd}]
 
 
+def _esta() -> bool:
+    """Si hay una usd-core, cargue o no. Una carpeta `pxr` a secas, la que deja una desinstalación a medias o una cualquiera donde
+    se lanza la orden, Python la da por un paquete, pero sin fichero suyo (`origin`)."""
+    x = find_spec("pxr")
+    return x is not None and x.origin is not None
+
+
+def _apuntada() -> bool:
+    """Si pip y uv la dan por puesta: pedirles que la pongan no haría nada."""
+    try:
+        return metadata.distribution("usd-core") is not None
+    except metadata.PackageNotFoundError:
+        return False
+
+
 def _sin_usd() -> str:
-    py = shlex.quote(sys.executable)
-    orden = f"{py} -m pip install" if find_spec("pip") else f"uv pip install --python {py}"
+    pip, py = find_spec("pip"), shlex.quote(sys.executable)
+    orden = f"{py} -m pip install" if pip else f"uv pip install --python {py}"
+    if _esta() or _apuntada():
+        return ("usd-core, que hace falta para exportar en USD, está en el Python de TALOS pero no carga. Ponla otra vez con "
+                f"«{orden} {'--force-reinstall' if pip else '--reinstall'} {USD_CORE}». El MJCF sale sin ella.")
     return (f"Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python con «{orden} {USD_CORE}». "
             "El MJCF sale sin ella.")
 
 
 def _con_usd():
-    """Carga usd-core, y para si falta."""
+    """Carga usd-core entera, y para si falta o está rota."""
     try:
-        import pxr.UsdPhysics  # noqa: F401
-    except ImportError:
-        traceback.print_exc()                                       # al registro: puede estar y no cargar
+        import pxr.UsdPhysics
+        pxr.Usd.Stage.CreateInMemory()                              # hasta la primera escena no lee sus plugInfo.json
+    except Exception:  # noqa: BLE001 — rota, falla de cualquier manera
+        traceback.print_exc()                                       # al registro: por qué no carga
         raise Fallo("sin_usd", _sin_usd()) from None
 
 

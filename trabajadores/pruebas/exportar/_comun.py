@@ -74,6 +74,13 @@ def cambiado(nombre: str, cambiar=None, tension_v: float | None = None, gramos: 
         return {**f, **PA.simulacion(f, PETICIONES[nombre])}
 
 
+def con_cajas(**cajas) -> dict:
+    """La cadena con esas cajas por piezas y su `simula`."""
+    with mock.patch.dict(PC.CAJAS, cajas):
+        f, _ = PC._ficheros()
+    return {**f, **PA.simulacion(f, PETICIONES["cadena"])}
+
+
 def gemelas() -> dict:
     """La cadena con la misma pieza en dos sitios: la tibia, del STEP del muslo y debajo de él."""
     f, _ = PC._ficheros()

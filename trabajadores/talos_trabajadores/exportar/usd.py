@@ -13,13 +13,15 @@ módulo solo se importa para escribir USD."""
 
 from __future__ import annotations
 
+import errno
 import math
 import re
+import shutil
 import unicodedata
 from pathlib import Path
 
 import numpy as np
-from pxr import Gf, Usd, UsdGeom, UsdPhysics, Vt
+from pxr import Gf, Tf, Usd, UsdGeom, UsdPhysics, Vt
 from scipy.spatial.transform import Rotation
 
 from ..simula import modelo as MO
@@ -28,7 +30,9 @@ from .mjcf import COLORES
 from .robot import Cuerpo, Forma, Robot, giro_entre
 
 COMENTARIO = ("Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). El conjunto, "
-              "girado para que la gravedad vaya hacia -Z. No lleva paso de tiempo ni integrador: en exportado.json, «paso».")
+              "girado para que la gravedad vaya hacia -Z. No lleva ni el paso de tiempo ni el integrador: el paso, en "
+              "exportado.json («paso»); en Newton, SolverMuJoCo(model, integrator=\"rk4\"): con el de serie, una pata soltada "
+              "ganó energía ella sola, hasta 21 veces la que tenía.")
 
 
 def version() -> str:
@@ -69,6 +73,7 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     usados = {"juntas"}
     rutas = {n: f"{raiz}/{_nombre(usados, n)}" for n in r.cuerpos}
     piezas: dict = {}
+    chocan: dict = {n: [] for n in r.cuerpos}
     for cu in r.cuerpos.values():
         _cuerpo(etapa, rutas[cu.nombre], cu)
         for scope, formas in (("visual", cu.formas), ("choque", [f for f in cu.formas if f.choca])):
@@ -78,16 +83,28 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
             for f in formas:
                 ruta = f"{rutas[cu.nombre]}/{scope}/{_nombre(suyos, f.nombre)}"
                 _forma(etapa, ruta, f, carpeta, scope == "choque")
+                if scope == "choque":
+                    chocan[cu.nombre].append(ruta)
                 if f.malla is not None:
                     piezas.setdefault(f.malla, ruta)
     for a, b in r.excluidos:
-        UsdPhysics.FilteredPairsAPI.Apply(etapa.GetPrimAtPath(rutas[a])).CreateFilteredPairsRel().AddTarget(rutas[b])
+        # y otra vez de forma a forma: Newton 1.0.0 solo mira ahí, y lo del cuerpo se lo salta sin decirlo
+        for unas, otras in (([rutas[a]], [rutas[b]]), (chocan[a], chocan[b])):
+            for una in unas if otras else ():
+                rel = UsdPhysics.FilteredPairsAPI.Apply(etapa.GetPrimAtPath(una)).CreateFilteredPairsRel()
+                for otra in otras:
+                    rel.AddTarget(otra)
     _juntas(etapa, raiz, rutas, r)
     g = float(np.linalg.norm(r.gravedad))
     escena = UsdPhysics.Scene.Define(etapa, "/escena")
     escena.CreateGravityDirectionAttr(Gf.Vec3f(*(r.gravedad / g).tolist()))
     escena.CreateGravityMagnitudeAttr(g)
-    etapa.GetRootLayer().Export(str(destino))
+    try:
+        etapa.GetRootLayer().Export(str(destino))
+    except Tf.ErrorException as e:                                 # no es un OSError, ni siquiera con el disco lleno
+        if shutil.disk_usage(destino.parent).free < mallas.SITIO_BYTES:
+            raise OSError(errno.ENOSPC, " ".join(str(e).split())) from None
+        raise
     return piezas
 
 

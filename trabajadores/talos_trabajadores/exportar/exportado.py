@@ -107,11 +107,13 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
 
 
 # ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
-PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni el integrador: el paso hay que ponerlo a mano, y el "
-            "integrador es el de cada simulador. Está elegido para RK4 en MuJoCo, que es lo que lleva el MJCF del mismo robot: con "
-            "los dos no se descontrola ni gana energía él solo (en cinco robots soltados desde hasta 40° de la consigna, no pasó en "
-            "más de un 4 % de la que tenían; medido el 22-12-2026). Con otro integrador, como el de Newton o el de PhysX (Isaac Sim "
-            "e Isaac Lab), eso no se ha medido.")
+PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni el integrador: hay que ponerlos a mano, y el paso "
+            "está elegido para RK4. Con los dos, en MuJoCo, el MJCF del mismo robot no se descontrola ni gana energía él solo (en "
+            "cinco robots soltados desde hasta 40° de la consigna, no pasó en más de un 4 % de la que tenían). En Newton 1.0.0, "
+            "`SolverMuJoCo(model, integrator=\"rk4\")`: con el de serie (`implicitfast`) y este mismo paso, una pata de tres "
+            "servos soltada sin contactos gana energía ella sola, en 8 s hasta 21 veces la que tenía; y ese mismo modelo, "
+            "integrado por MuJoCo, acaba por reventar. Con RK4 no pasó en más de un 3 %. Isaac Sim e Isaac Lab integran con PhysX, "
+            "que es otro: ahí la energía está sin medir. Medido el 22-12-2026.")
 # las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
 NO_CUBRE_USD = {
     "amortiguación:":
@@ -122,6 +124,11 @@ NO_CUBRE_USD = {
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
         "(`piezas[].envolvente_entre_solido` dice cuánto). Los simuladores la simplifican: a una de 172 vértices, Newton 1.0.0 le "
         "dejó 64 y le faltaban 1,5 mm; Isaac Sim 5.1, 28",
+    "los pares de `excluidos`":
+        "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad (`al_girar` dice cuáles y cuánto). "
+        "Van dos veces: de cuerpo a cuerpo y de cada forma que choca de uno a cada una del otro, que es lo único que lee Newton "
+        "1.0.0. Visto allí el 22-12-2026 con un robot de 15 servos: con las juntas a cero no se toca nada. En Isaac Sim e Isaac "
+        "Lab, los que no une una junta están sin probar",
     "otros programas:":
         "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
         "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "
@@ -131,16 +138,23 @@ NO_CUBRE_USD = {
 
 def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
     """Lo de `componer`, dicho para `robot.usdc`. `rutas`: pieza → su malla dentro del USD; `usd_core`: la versión."""
+    def sus_formas(pares: list) -> list:
+        """Con el nombre que tienen en el USD: allí las que chocan van en `choque/`, y no lo llevan detrás."""
+        return [{**p, "formas": [f.removesuffix(robot.CHOQUE) for f in p["formas"]]} for p in pares]
     return {**x, "fichero": "robot.usdc", "paso": {**x["paso"], "que_es": PASO_USD},
             "piezas": [{**p, "malla": rutas[p["id"]]} for p in x["piezas"]],
+            "excluidos": sus_formas(x["excluidos"]),
+            "al_girar": {**x["al_girar"], "se_tocan": sus_formas(x["al_girar"]["se_tocan"])},
             "comprobado": [
                 "el mismo robot, escrito en MJCF, con MuJoCo contra el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
                 f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas; y cada malla, "
                 "que sea la que da OCCT con su tolerancia y su ángulo",
                 "el USD, leído del disco con usd-core, contra ese robot: unidades, cuerpos, inercias, juntas (por sus dos lados), "
-                "motores, formas, pares que no chocan y gravedad, y que no lleve nada más",
-                "cada malla del USD contra su STEP leído y colocado otra vez, que es el que se pesó: que cierre, y la caja, el "
-                f"volumen y {juez.MUESTRA} de sus vértices, a su tolerancia",
+                "motores, formas, pares que no chocan (de cuerpo a cuerpo y de forma a forma) y gravedad; que no lleve nada más, "
+                "y que todo lo escrito se lea: nada apagado, sin definir ni en otro fichero",
+                "cada malla del USD contra su STEP leído y colocado otra vez, que es el que se pesó: que cierre; la caja, el "
+                f"volumen y {juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT con esa tolerancia y "
+                "ese ángulo",
                 "cada caja y cada cilindro del USD contra el sólido de su ficha o de su tornillo ya colocado: sus esquinas o sus "
                 "bordes en la superficie, y el volumen",
                 "con las juntas a cero no se empuja nada, en MuJoCo"],
