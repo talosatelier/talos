@@ -677,7 +677,7 @@ class Json(ConUsd):
         with mock.patch.object(solido, "comparar_malla", wraps=solido.comparar_malla) as medir, \
                 mock.patch.object(usd, "version", lambda: "1.2.3"):
             u = self.exportar_usd(ficheros("rodilla"))
-        self.assertEqual({juez.MUESTRA}, {a.args[4] for a in medir.call_args_list})
+        self.assertEqual({(p["tolerancia_mm"], juez.MUESTRA) for p in u.json["piezas"]}, {a.args[3:] for a in medir.call_args_list})
         [mallas_] = [t for t in u.json["comprobado"] if t.startswith("cada malla del USD")]
         self.assertRegex(mallas_, rf"{juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT")
         self.assertIn({"nombre": "usd-core", "version": "1.2.3"}, u.json["herramientas"])
