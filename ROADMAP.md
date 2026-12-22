@@ -77,7 +77,7 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 - It only accepts project folders inside the roots it was started with (`--raiz`, D-029).
 - Receipts go out in short form; the rest is given on request (D-098).
 - Tried with Claude Code, including a real agent designing a part with only the MCP server and the skill (D-025, D-066).
-- The app gives the configuration for Claude Code, Claude Desktop, Codex, Cursor and Hermes (*Settings → Use TALOS from
+- The app gives the configuration for Claude Code, Claude Desktop, Codex, Grok Build and Hermes (*Settings → Use TALOS from
   your agent*, D-247).
 
 **Missing**

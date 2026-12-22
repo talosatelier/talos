@@ -58,7 +58,7 @@ being read only: you write in the box and an agent works on the project, asking 
 - **Hooks**: with the engine they are not offered (they are Claude Code's: D-248). On the Claude Code path they are
   ticked at the foot of the box; they are the person's programs, with their permissions and without the agent's sandbox.
 - **Use TALOS from your agent** (Settings; D-247): the `talos-mcp` command for the open project and the configuration
-  block for Claude Code, Claude Desktop, Codex, Hermes, Cursor and generic, with the URL of each one's documentation.
+  block for Claude Code, Claude Desktop, Codex, Hermes, Grok Build and generic, with the URL of each one's documentation.
   Guide: `docs/trae-tu-agente.md`.
 - On closing the window with agents halfway it asks first (`electron/cierre.ts`).
 - Whatever is missing to launch (an account, the engine, `bubblewrap`, TALOS not prepared) is said by the box, with how

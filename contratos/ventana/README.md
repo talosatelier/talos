@@ -74,7 +74,7 @@ hexadecimal digits.
 {"formato":"talos-ventana-salud/1","version":"0.1.0",
  "proyecto":{"nombre":"proyecto","carpeta":"/home/…/proyecto"},
  "estado":{"carpeta":"/home/…/estado"} ,
- "ordenes":[{"orden":"encaja","version":"0.5.0"}]}
+ "ordenes":[{"orden":"encaja","version":"0.5.1"}]}
 ```
 `estado` is `null` without `--estado`. `ordenes`: the commands this TALOS has declared and their version today, by the
 same path through which the core knows them (declarations in `contratos/ordenes/`); if they cannot be read, an empty
@@ -145,7 +145,7 @@ A datasheet's `formas` (`caja` with `min`/`max`; `cilindro` with `centro`, `eje`
 {"formato":"talos-ventana-recibos/1","conjunto":"pata_colgando",
  "recibos":[
    {"id":"<sha256 del fichero del recibo>","ruta":"recibos/pata_colgando/encaja.json",
-    "orden":"encaja","version_orden":"0.4.0","version_hoy":"0.5.0",
+    "orden":"encaja","version_orden":"0.4.0","version_hoy":"0.5.1",
     "veredicto":"a_mirar","codigo":"encaja_con_a_mirar","mensaje":"…","completo":true,
     "generado":"2026-12-01T21:08:47.838+01:00","segundos":128.237,"id_trabajo":"<64 hex>",
     "sobre":{"tipo":"conjunto"},

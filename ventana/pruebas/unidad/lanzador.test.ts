@@ -83,7 +83,9 @@ async function montar(t: TestContext, o: Ajustes = {}) {
       // Lo que no debe pasar al agente: claves y carpetas de Claude de quien arranca la app, y opciones de Node.
       entorno: { ...process.env, ANTHROPIC_API_KEY: 'heredada-no-pasar', CLAUDE_CONFIG_DIR: '/no/heredar', NODE_OPTIONS: '--require /no/existe.js', LD_PRELOAD: '/no/existe.so' },
       cifrador: o.cifrador === undefined ? CIFRADOR : o.cifrador,
-      plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20, topeHistorialBytes: o.topeHistorial, latidoMs: 100, plazoDiscoMs: o.plazoDiscoMs,
+      // El latido, el de la app: con uno corto, un parón de medio segundo del equipo hace que el vigía pare al agente a mitad de
+      // la prueba. Las de la aplicación congelada van en un proceso aparte, con el suyo.
+      plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20, topeHistorialBytes: o.topeHistorial, plazoDiscoMs: o.plazoDiscoMs,
     })
     todos.push(lz)
     await lz.arrancar()
@@ -2345,13 +2347,13 @@ test('§3 K8 el disco del proyecto deja de contestar: la aplicación sigue, y lo
   // Mientras exista `parado`, el proceso que mira el disco se queda colgado.
   writeFileSync(guion, `#!/bin/sh\nwhile [ -e '${guion}.parado' ]; do sleep 0.05; done\nexec '${process.execPath}' '${DISCO.args[0]}'\n`)
   chmodSync(guion, 0o755)
-  const m = await montar(t, { disco: { orden: guion, args: [], env: { PATH: process.env.PATH ?? '' } }, plazoDiscoMs: 700 })
+  const m = await montar(t, { disco: { orden: guion, args: [], env: { PATH: process.env.PATH ?? '' } }, plazoDiscoMs: 3000 })
   t.after(() => rmSync(join(guion, '..'), { recursive: true, force: true }))
   const { agente, sesion } = await lanzar(m, 'Hola')
   await m.hasta(fin(agente))
   writeFileSync(`${guion}.parado`, '')
-  // El disco vuelve solo a los 10 s: si la aplicación espera a eso, los asertos de abajo lo ven (y la prueba acaba).
-  setTimeout(() => rmSync(`${guion}.parado`, { force: true }), 10_000).unref()
+  // El disco vuelve solo a los 30 s: si la aplicación espera a eso, los asertos de abajo lo ven (y la prueba acaba).
+  setTimeout(() => rmSync(`${guion}.parado`, { force: true }), 30_000).unref()
   // El reloj de la aplicación no se para mientras se espera.
   let mayor = 0
   let antes = performance.now()

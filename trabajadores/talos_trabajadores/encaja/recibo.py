@@ -47,6 +47,9 @@ NO_CUBRE = [
     "la forma real de los componentes comprados: su envolvente son las cajas y los cilindros de su ficha",
     "las cabezas de los tornillos: son un cilindro supuesto (Ø 2·d, alto 0,8·d la alomada o sin decir, 1·d la "
     "cilíndrica) y el vástago un cilindro liso de Ø nominal, sin rosca",
+    "el vástago de un tornillo contra el componente que aprieta o atraviesa: la ficha no dibuja sus agujeros, así que no "
+    "se mira si choca con él ni si al final de su paso ha salido de él; se mira la cabeza (montada, al girar y al "
+    "montar) y, si la ficha declara el agujero de paso, su diámetro",
     "las cabezas avellanadas: no se modelan (ni su asiento cónico ni si se cuelan por el agujero); su tornillo queda a "
     "mirar",
     "las juntas de una en una: cada junta se barre con las demás a cero",
