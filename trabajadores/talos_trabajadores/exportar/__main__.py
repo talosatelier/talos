@@ -7,13 +7,16 @@ Contesta como `generar`: una línea JSON por fase (`{"fase", "hecho", "total"}`)
 
 Deja `<proyecto>/exportado/<conjunto>_mjcf/` de golpe (comun/demostracion.py): `robot.xml` (MJCF; m, kg, rad), `mallas/`
 con un STL por pieza y `exportado.json`. Con `--sin-cargas`, sin las cargas del conjunto (lo que levanta), ni su peso ni su
-bolita. Si había una de ese conjunto, la sustituye entera; una carpeta con ese nombre que no sea de aquí no se toca."""
+bolita. Si había una de ese conjunto y sigue como se dejó, la sustituye entera. Si alguien ha cambiado, añadido o quitado
+algo, no se pierde: pasa a `<conjunto>_mjcf_1` (o `_2`…) y se contesta también `"apartada"`, con ese nombre. Una carpeta con
+su nombre que no sea de aquí no se toca."""
 
 from __future__ import annotations
 
 import json
 import os
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -46,25 +49,45 @@ def _libre(sitio: Path, conjunto: str):
                                   "nombre.")
 
 
-def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> str:
-    """Exporta el conjunto y contesta el id de lo que ha dejado."""
+def _bibliotecas():
+    """Carga de una vez todo lo que hace falta, sin que una parada lo corte a medias. Las funciones que lo piden después ya lo
+    encuentran cargado."""
+    with D.sin_parar():
+        from .proyecto import dependencias
+        dependencias()
+        from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+
+
+def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> dict:
+    """Exporta el conjunto. → {"id": el de lo que ha dejado} y, si la de antes no estaba como se dejó, su nombre de ahora en
+    "apartada"."""
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
     raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_mjcf"
-    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva):
+    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
+            tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
+        D.restos(Path(tempfile.gettempdir()), MARCA)
+        _fase("leyendo")
+        _bibliotecas()
         _libre(todas / ident, conjunto)
-        _escribir(carpeta, conjunto, sin_cargas, nueva)
+        from . import proyecto as P
+        from .exportado import como_se_dejo
+        copia = P.copiar(carpeta, conjunto, Path(aparte))
+        _escribir(copia, conjunto, sin_cargas, nueva)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
-            D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
+            P.sin_cambios(carpeta, copia)
             _libre(todas / ident, conjunto)
+            tocada = os.path.lexists(todas / ident) and not como_se_dejo(todas / ident)
+            D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
+            if tocada:
+                return {"id": ident, "apartada": D.apartar(nueva, todas / ident)}
             D.poner(nueva, todas / ident)
-    return ident
+    return {"id": ident}
 
 
 def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
-    """Todo lo exportado, comprobado, en la carpeta `nueva`."""
-    _fase("leyendo")
+    """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
@@ -88,13 +111,12 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
         r.excluidos, r.paso_s = [tuple(x["cuerpos"]) for x in excluidos], paso.paso_s(modelo)
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
         _fase("comprobando")
-        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)
+        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
     medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(nueva / mjcf.MALLAS / f"{p}.stl")["vertices"]))
                for p, m in hechas.items()}
     x = exportado.componer(o, conjunto, sin_cargas, r, hechas, medidas, excluidos, al_girar, list(dict.fromkeys(avisos)))
-    (nueva / "exportado.json").write_text(json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n",
-                                          encoding="utf-8")
+    exportado.guardar(nueva, x)
 
 
 def _excluir(r, tocan: dict) -> list:
@@ -123,13 +145,13 @@ def main(argv=None) -> int:
         h.add_argument("--sin-cargas", action="store_true")
         x = a.parse_args(argv)
         try:
-            ident = hacer(x.proyecto, x.conjunto, x.sin_cargas)
+            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas)
         except (Fallo, OSError):
             raise
         except Exception:  # noqa: BLE001 — fallo nuestro: la traza al registro, y a quien llama su línea
             traceback.print_exc()
             raise Fallo("interno", "TALOS ha fallado al exportar. El detalle está en el registro.") from None
-        decir({"hecho": {"id": ident}})
+        decir({"hecho": hecho})
     return D.correr("exportar", atender)
 
 

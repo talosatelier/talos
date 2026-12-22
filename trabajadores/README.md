@@ -645,8 +645,17 @@ It answers and exits like `generar` (what they share is in `comun/demostracion.p
 `exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
 `exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
 
-It starts from the assembly's last `simula` receipt with everything as today. It builds the model again with `simula`'s
-own functions, and if its bytes are not the ones the receipt weighed, it stops and asks to run it again.
+**Work on a copy of the folder.** The next export takes its place. `exportado.json` carries the fingerprint of every file
+(`ficheros`, and `huella` for its own text without that key), so if anything in the folder was changed, added or removed
+the old one is not deleted: it becomes `<conjunto>_mjcf_1` (or `_2`…), and the answer says so
+(`{"hecho": {"id", "apartada"}}`). A folder with that name that did not come from here is not touched, and nothing is
+exported.
+
+It starts from the assembly's last `simula` receipt with everything as today. The receipt and its inputs are copied once,
+each with the fingerprint in the receipt, and everything comes from that copy; just before the folder is put in place they
+are looked at again, and if one has changed nothing is left. It builds the model again with `simula`'s own functions, and
+if its bytes are not the ones the receipt weighed, it stops and asks to run it again. A joint whose two limits are equal
+is not exported: MuJoCo reads `range="0 0"` as «no limits».
 
 | Module | What it does |
 |---|---|
@@ -667,28 +676,45 @@ fixed to the world. `exportado.json` says which one it was (`sistema.giro`), to 
 parts and the boxes and cylinders of the datasheets collide; screws and loads are only seen. None adds mass. MuJoCo
 collides a mesh by its convex hull, which fills holes and forks: two parts that fit together would push each other. So the
 pairs that touch with the joints at zero are excluded (the base and what hangs from it too: MuJoCo does not skip that
-pair when the base is fixed to the world), each with its reason in `excluidos`. Those that only touch while a joint turns
-stay, listed in `al_girar`.
+pair when the base is fixed to the world), each with its reason in `excluidos`. `al_girar` lists what touches while one
+joint turns, one entry per run of angles: with `excluido: false` they push each other; with `excluido: true` they were
+already touching with the joints at zero, so in the simulator they go through each other. Two bodies held by a joint are
+not looked at: MuJoCo does not collide them, except with the base.
 
-**The time step.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a few grams, and
-nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control; with 0.5 ms it stays where it should.
-So `<option timestep>` is the longest of 2, 1, 0.5, 0.2, 0.1 ms… at which the robot is stable (its highest natural
-frequency times the step, up to 1; MuJoCo diverges from 2). In another simulator it has to be set by hand: it is in
-`exportado.json` (`paso`). It is enough near where the servo is told to stay. Beyond 5° the servo is already giving all its
-torque: let go from 20°, that leg gained 27 % of energy in 2 s. A shorter step does not replace damping.
+**The time step and the integrator.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a
+few grams, and nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control. So `<option timestep>` is
+the longest of 2, 1, 0.5, 0.2, 0.1 ms… for which the robot's highest natural frequency times the step is not above 1 (it is
+in `exportado.json`, `paso`), and `<option integrator>` is RK4, which diverges from 2.8; MuJoCo's default diverges from 2.
+
+Measured on 22-12-2026 on five robots (the three of the tests and two real legs), let go from 2, 10, 20 and 40° away from where
+the servo is told to stay, for 10 s and without contacts:
+
+- With that step, `Euler` and `implicitfast` make some of them gain energy once the servo gives all its torque (the worst, from
+  0.165 to 1.21 J), and `implicit` blows up. With RK4 the energy was never more than 4 % above what it had when let go, and
+  after the 10 s, 1.1 % at most.
+- It does not mean that it stops: there is no damping, and it keeps swinging.
+- RK4 costs about four times more per step.
+- In another program the step has to be set by hand. Newton 1.0.0 (`SolverMuJoCo`) does read the integrator from the file;
+  Isaac Sim has its own (PhysX).
 
 **The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
-which and how many grams. `--sin-cargas` leaves them out.
+which and how many grams. Each one is seen as a small ball, `carga.<id>` (with a number behind if that name is taken: the
+assembly may repeat a load's id). `--sin-cargas` leaves them out.
 
 **The judge.** Nothing is left in the project unless MuJoCo loads it from disk and it matches `simula`'s `modelo.xml` with
 the turn applied (masses, centres, inertias, joints, limits, actuators, and the torque each joint asks for in 7 poses) and
 the CAD (each shape in its body; each mesh closed, with the box, volume and surface of its placed solid). The only thing
 added to a joint is its actuator's maximum torque. On a knee and a leg, the largest difference with `modelo.xml` was
-9·10⁻¹⁵; 10⁻⁹ is allowed.
+9·10⁻¹⁵; 10⁻⁹ is allowed. It reads and places each STEP again by itself: that solid has to be the one `medir` weighed, and
+the mesh, the one OCCT gives for it with the published tolerance and angle. The boxes and cylinders are compared by their
+corners and edges, and the pairs that do not push each other, with `excluidos`.
 
 **No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
-simulates has to add their own, with `damping` in each `<joint>`.
+simulates has to add their own, with `damping` in each `<joint>` of their copy.
+
+**Warnings** (`avisos`): `simula` said «falla» (it is exported all the same), a mesh coarser than usual, a time step under
+0.1 ms, and whatever MuJoCo warns about.
 
 **In other simulators.** Measured on 22-12-2026 with a knee and a leg, not with any robot. Masses, centres, inertias, axes
 and limits arrive well in all of them. In MuJoCo the file is used as it is; the others put their own gravity, −9.81 in Z.
@@ -696,11 +722,14 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 | Simulator | What changes | What to do |
 |---|---|---|
 | Newton 1.0.0 (`SolverMuJoCo`) | Its collision detector uses the triangles of each mesh, not its convex hull. It drops the actuator's `forcerange` | Nothing for the torque: it obeys the joint's `actuatorfrcrange`, which the file has for that |
+| Newton 1.0.0, on the CPU | `model.collide()` crashes (segmentation fault) with two meshes that can collide | Do not call it there; on the GPU it was not looked at |
 | Isaac Sim 5.1 (its MJCF importer) | Stiffness and damping come in multiplied by 57.3 | Multiply both by π/180 after importing. It is not made up for in the file: it would be wrong in MuJoCo |
+| Isaac Sim 5.1 (its MJCF importer) | The base comes in floating, held to the world by a separate joint: `fixed_base` is false, and it drifted up to 0.06 mm in 2 s | Take it into account when asking for a fixed base |
 | Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
 
-What it does not cover: friction, play and flexing; the actuator's gain, which is assumed; real contact between parts; a
-base that is not fixed to the world, and the ground.
+What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: nobody
+has measured it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
+contact between parts; a base that is not fixed to the world, and the ground.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

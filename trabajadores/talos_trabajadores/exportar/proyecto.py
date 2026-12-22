@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..comun.demostracion import Fallo
 from ..comun.peticion import PeticionMal
-from ..encaja.conjunto import normal
+from ..encaja.conjunto import normal, numero
 from ..generar import proyecto as PR
 from ..simula import modelo as MO
 from ..simula import operacion as SO
@@ -18,6 +19,8 @@ from ..simula.codigos import Parada, mensaje
 
 SIMULA = PR.ROTULO["simula"]
 PAPELES = ("conjunto", "solido", "ficha", "medida")
+TEXTOS = ("version_orden", "veredicto", "codigo", "mensaje")        # lo del recibo que se copia a exportado.json
+PARA = "de ahí salen las masas y las juntas"
 
 
 @dataclass
@@ -35,29 +38,86 @@ class Origen:
     sha256: str                    # del conjunto
 
 
+def copiar(carpeta: PR.Carpeta, conjunto: str, destino: Path) -> PR.Carpeta:
+    """El recibo del que sale lo exportado y todas sus entradas, leídos una vez y copiados a `destino`. De esa copia sale todo
+    (`reunir` mira que cada una sea la del recibo): lo que cambie luego en el proyecto no se mezcla."""
+    ruta, _ = PR.leer_conjunto(carpeta, conjunto)
+    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
+    for x in (ruta_recibo, *(e["ruta"] for e in PR.entradas(r) if isinstance(e.get("ruta"), str))):
+        try:
+            datos = carpeta.camino(x).read_bytes()
+        except (AttributeError, FileNotFoundError):                 # ya no está, o ahora es un enlace que sale del proyecto
+            raise _ha_cambiado(x) from None
+        (destino / x).parent.mkdir(parents=True, exist_ok=True)
+        (destino / x).write_bytes(datos)
+    return PR.Carpeta(destino)
+
+
+def sin_cambios(carpeta: PR.Carpeta, copia: PR.Carpeta):
+    """Para si algo de lo copiado ya no es lo que hay en el proyecto."""
+    hoy = PR.Carpeta(carpeta.raiz)                                  # otra: `carpeta` guarda las huellas de cuando miró
+    for f in sorted(copia.raiz.rglob("*")):
+        ruta = str(f.relative_to(copia.raiz))
+        if f.is_file() and hoy.huella(ruta) != copia.huella(ruta):
+            raise _ha_cambiado(ruta)
+
+
+def _ha_cambiado(ruta: str) -> Fallo:
+    return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: pasa otra vez «{SIMULA}» y vuelve a exportar.")
+
+
+def dependencias() -> tuple:
+    """(comun.solido, encaja.geometria), con mujoco ya cargado, o Fallo si falta algo."""
+    try:
+        return SO._dependencias()
+    except SO.SinDependencia as e:
+        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
+
+
+def con_giro(L: SO.Lectura):
+    """Para si una junta no puede girar. `simula` la admite; MuJoCo lee dos límites iguales como que no los tiene."""
+    for j in L.c["juntas"]:
+        a, b = j["limites_grados"]
+        if not a < b:
+            raise Fallo("junta_sin_giro", f"La junta {j['id']} no puede girar: sus límites son {a:g}° y {b:g}°. MuJoCo lo lee "
+                                          "como «sin límites» y daría vueltas enteras. Dale algo de recorrido o, si va fija, "
+                                          "pon una unión en vez de la junta.")
+
+
 def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     ruta, _ = PR.leer_conjunto(carpeta, conjunto)
-    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, "de ahí salen las masas y las juntas")
-    tension = (r.get("umbrales") or {}).get("tension_v") or {}
+    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
+    malo = Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.")
+    try:
+        tension = (r.get("umbrales") or {}).get("tension_v") or {}
+        parametros = {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {}
+        huella_xml = (r["datos"].get("mjcf") or {}).get("sha256")
+    except (AttributeError, KeyError):                              # retocado a mano: lo que era un objeto ya no lo es
+        raise malo from None
+    if not all(isinstance(r.get(k), str) for k in TEXTOS):
+        raise malo
     trabajo = {"formato": "talos-trabajo/1", "orden": "simula", "version_orden": "exportar", "umbrales": {},
-               "parametros": {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {},
+               "parametros": parametros,
                "entradas": [{k: e.get(k) for k in ("papel", "ruta", "sha256", "bytes")} for e in PR.entradas(r)
                             if e.get("papel") in PAPELES]}
+    S, G = dependencias()
     try:
-        S, G = SO._dependencias()
         pet = peticion.leer(trabajo, carpeta.raiz)
         L = SO._leer(S, G, pet)
         masas = SO._masas(L)
-    except SO.SinDependencia as e:
-        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
+        con_giro(L)
     except PeticionMal:
-        raise Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.") from None
+        raise malo from None
     except Parada as p:
         raise Fallo("modelo_no_cuadra", f"Con lo de hoy, «{SIMULA}» ya no da lo mismo: {mensaje(p.codigo, p.valores)} "
                                         "Pásala otra vez.") from None
+    for datos, medida in L.medidas.values():                        # `simula` no le pide el volumen, y el juez sí
+        if not numero(datos.get("volumen_mm3")):
+            raise Fallo("recibo_malo", f"{medida} no dice el volumen de su pieza: pasa otra vez «{PR.ROTULO['medir']}», y después "
+                                       f"«{SIMULA}».")
     xml = MO.mjcf(L.c["nombre"], L.cuerpos, masas, L.c.get("gravedad", [0, 0, -1]),
                   {j: b["par"] for j, b in L.bloqueos.items()})
-    if hashlib.sha256(xml.encode("utf-8")).hexdigest() != (r["datos"].get("mjcf") or {}).get("sha256"):
+    if hashlib.sha256(xml.encode("utf-8")).hexdigest() != huella_xml:
         raise Fallo("modelo_no_cuadra", f"El modelo que sale hoy no es el del recibo de «{SIMULA}», aunque sus ficheros "
                                         "sean los mismos (será de otra versión de TALOS): pásala otra vez.")
     return Origen(ruta, ruta_recibo, carpeta.huella(ruta_recibo)[0], r, S, G, L, masas, xml, {normal(e.ruta): e for e in pet.solidos},

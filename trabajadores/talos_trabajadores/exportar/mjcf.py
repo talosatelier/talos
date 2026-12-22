@@ -10,10 +10,9 @@ from xml.sax.saxutils import quoteattr
 
 from ..simula import modelo as MO
 from ..simula.modelo import _n, _v
-from .robot import Cuerpo, Forma, Junta, Robot
+from .robot import CHOQUE, Cuerpo, Forma, Junta, Robot
 
 MALLAS = "mallas"
-CHOQUE = ".choque"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
 TIPOS = {"malla": "mesh", "caja": "box", "cilindro": "cylinder", "esfera": "sphere"}
 COLORES = {"pieza": "0.86 0.84 0.78 1", "componente": "0.16 0.17 0.2 1", "tornillo": "0.62 0.64 0.68 1",
            "carga": "0.9 0.25 0.1 1"}
@@ -25,7 +24,7 @@ def escribir(r: Robot) -> str:
               "  <!-- Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). "
               "m, kg, N·m, rad; el conjunto, girado para que la gravedad vaya hacia -Z. -->",
               '  <compiler angle="radian" autolimits="true"/>',
-              f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}"/>',
+              f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}" integrator="RK4"/>',
               "  <default>",
               '    <default class="visual">',
               '      <geom contype="0" conaffinity="0" group="2" density="0"/>',
