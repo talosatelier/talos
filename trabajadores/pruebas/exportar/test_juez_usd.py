@@ -456,9 +456,12 @@ class ConElServoLadeado(ConUnoBueno):
             juez_usd._en_su_solido(S, "x", "cilindro", [radio / 1000, radio / 1000, largo / 2000], m, np.eye(3), solido)
         ver(eje, 4, 20)
         for que, mal in {"el espejo": (eje * [1, -1, 1], 4, 20, np.array([1, 2, 3]) + [0, 10, 0]),
-                         "más corto y más ancho": (eje, 5, 12.8), "más ancho": (eje, 4.001, 20)}.items():
+                         "más corto y más ancho": (eje, 5, 12.8), "más ancho": (eje, 4.001, 20),
+                         "más estrecho, con los bordes en las tapas del otro": (eje, 3, 20)}.items():
             with self.subTest(que), self.assertRaisesRegex(Fallo, "x no es el sólido"):
                 ver(*mal)
+        en_el_eje, en_la_tapa = np.array([1, 2, 3]) + eje * 10, [1, 2, 3]                       # dentro no es en la superficie
+        self.assertAlmostEqual(4, juez_usd._a_su_superficie(S, solido, [en_el_eje, en_la_tapa]))
 
 
 if __name__ == "__main__":
