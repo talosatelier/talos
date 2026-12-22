@@ -1,0 +1,39 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "primera",
+  "version": "0.1.0",
+  "descripcion": "Orden de prueba del cotejo: no recibe ningún recibo.",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "etiqueta": {
+        "description": "Texto libre; otra etiqueta es otro trabajo.",
+        "type": "string"
+      },
+      "numeros": {
+        "description": "Números que vuelven en el recibo.",
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "datos": {
+    "type": "object"
+  },
+  "codigos": [
+    {
+      "codigo": "hecho",
+      "veredicto": "pasa",
+      "frase": "Hecho."
+    }
+  ]
+}

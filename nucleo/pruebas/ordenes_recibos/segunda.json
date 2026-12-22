@@ -1,0 +1,43 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "segunda",
+  "version": "0.1.0",
+  "descripcion": "Orden de prueba del cotejo: recibe un recibo de `primera` y otro fichero.",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "recibo": {
+        "description": "Recibo de `primera`.",
+        "type": "string",
+        "x-papel": "de_primera",
+        "x-recibo-de": "primera"
+      },
+      "otro": {
+        "description": "Un fichero que no es un recibo.",
+        "type": "string",
+        "x-papel": "otro"
+      },
+      "etiqueta": {
+        "description": "Texto libre; otra etiqueta es otro trabajo.",
+        "type": "string"
+      }
+    }
+  },
+  "datos": {
+    "type": "object"
+  },
+  "codigos": [
+    {
+      "codigo": "hecho",
+      "veredicto": "pasa",
+      "frase": "Hecho."
+    }
+  ]
+}

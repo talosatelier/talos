@@ -1,0 +1,356 @@
+/* TALOS — cómo se reparte ESTA ventana (la página de la app). Todo lo reutilizable está en componentes.css y las
+   variables en tokens.css (copiados tal cual del boceto de estética); aquí solo la rejilla, el visor 3D y lo que
+   no existe en el boceto (deslizadores, árbol de datos, lista de piezas del visor). Solo variables de tokens.css. */
+
+html, body, #raiz { height: 100%; }
+body { overflow: hidden; }
+
+.ventana {
+  height: 100%;
+  --col-izq: clamp(var(--ancho-izquierda-min), 16vw, 17rem);
+  --col-der: clamp(var(--ancho-derecha-min), 21vw, 26rem);
+}
+/* Columnas ocultas (botones de la barra de título, como el boceto): el centro se queda su sitio. */
+.ventana[data-sin-izq] .cuerpo { grid-template-columns: minmax(0, 1fr) var(--col-der); }
+.ventana[data-sin-der] .cuerpo { grid-template-columns: var(--col-izq) minmax(0, 1fr); }
+.ventana[data-sin-izq][data-sin-der] .cuerpo { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------------------------------------------------------------- barra de título partida (como el boceto) */
+.ventana > .barra-titulo { padding: 0; gap: 0; border-bottom: 0; align-items: stretch; }
+.zona-izq { flex: 0 0 var(--col-izq); display: flex; align-items: center; gap: var(--esp-1); padding: 0 var(--esp-2) 0 var(--esp-3); min-width: 0; }
+.zona-izq__fin { margin-left: auto; display: flex; align-items: center; }
+.zona-centro { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--esp-2); padding: 0 var(--esp-4);
+  border-bottom: 1px solid var(--raya-suave); overflow: hidden; }
+.zona-der { flex: 0 0 var(--col-der); display: flex; align-items: center; justify-content: flex-end; gap: var(--esp-1);
+  padding: 0 var(--esp-3); border-bottom: 1px solid var(--raya-suave); }
+.miga { display: inline-flex; align-items: center; gap: var(--esp-1); border: 0; background: none; padding: var(--esp-05) var(--esp-1);
+  border-radius: var(--radio-icono); color: var(--tinta); font-size: var(--letra-peq); white-space: nowrap; min-width: 0; }
+.miga .icono { width: 0.75rem; height: 0.75rem; color: var(--tinta-3); }
+.miga-barra { color: var(--tinta-4); font-size: var(--letra-peq); }
+.miga-selector { position: relative; display: inline-flex; align-items: center; }
+.miga-selector select {
+  appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--tinta);
+  font-size: var(--letra-peq); padding: var(--esp-05) 1.125rem var(--esp-05) var(--esp-1); border-radius: var(--radio-icono);
+  cursor: pointer; max-width: 22rem; text-overflow: ellipsis;
+}
+.miga-selector select:hover:not(:disabled) { background: var(--fondo-encima); }
+.miga-selector select:disabled { cursor: default; opacity: 1; }
+.miga-selector .icono { position: absolute; right: 0.25rem; pointer-events: none; width: 0.625rem; height: 0.625rem; color: var(--tinta-3); }
+.miga-selector select:disabled + .icono { display: none; }
+.miga-cuenta { font-size: var(--letra-peq); color: var(--tinta-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---------------------------------------------------------------- cuerpo: tres columnas */
+.cuerpo { flex: 1 1 auto; min-height: 0; position: relative; display: grid;
+  grid-template-columns: var(--col-izq) minmax(0, 1fr) var(--col-der); }
+.centro { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.centro > .visor { flex: 1 1 auto; }
+.muelle { flex: 0 0 auto; display: flex; flex-direction: column; padding: var(--esp-1) var(--esp-4) var(--esp-3); }
+.panel__cabecera .recortar { flex: 1 1 auto; }
+.fila-apagada-texto { color: var(--tinta-3); }
+.seccion__pie { margin: 0; }
+
+/* ---------------------------------------------------------------- visor 3D */
+.visor__lienzo { overflow: hidden; }
+.visor-host { position: absolute; inset: 0; }
+.visor-lienzo { display: block; outline: none; touch-action: none; }
+.visor__titulo { flex: 1 1 auto; }
+.visor__titulo-sim { display: flex; align-items: baseline; gap: var(--esp-1); min-width: 0; }
+.visor__titulo-sim > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.visor__titulo-sim > .insignia { flex: 0 0 auto; }
+.visor__cabecera .pestanas { margin-left: auto; }
+
+.visor-ejes { position: absolute; right: var(--esp-4); bottom: var(--esp-3); width: 3.75rem; height: 3.75rem; pointer-events: none;
+  font-family: var(--letra); overflow: visible; color: var(--visor-ejes); }
+.visor-regla { position: absolute; right: calc(var(--esp-4) + 4.75rem); bottom: var(--esp-4); pointer-events: none;
+  width: var(--largo, 4rem); padding-top: 0.3rem; text-align: center; font-size: var(--letra-mini); color: var(--tinta-3);
+  border-bottom: 1px solid var(--tinta-3); line-height: 1; padding-bottom: 0.2rem; }
+.visor-regla::before, .visor-regla::after { content: ""; position: absolute; bottom: -1px; width: 1px; height: 0.375rem; background: var(--tinta-3); }
+.visor-regla::before { left: 0; }
+.visor-regla::after { right: 0; }
+
+.visor-leyenda { position: absolute; left: var(--esp-4); bottom: var(--esp-3); z-index: 1; display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--esp-1) var(--esp-3); max-width: calc(100% - 18rem); font-size: var(--letra-mini); color: var(--tinta-3); pointer-events: none; }
+.visor-leyenda > span { display: inline-flex; align-items: center; gap: var(--esp-1); white-space: nowrap; }
+.muestra { display: inline-block; width: 0.5625rem; height: 0.5625rem; border-radius: 2px; flex: 0 0 auto; }
+.muestra--pieza { background: var(--muestra-pieza); box-shadow: inset 0 0 0 1px var(--muestra-pieza-borde); }
+.muestra--componente { background: var(--muestra-componente); box-shadow: inset 0 0 0 1px var(--muestra-componente-borde); }
+.muestra--tornillo { background: var(--muestra-tornillo); box-shadow: inset 0 0 0 1px var(--muestra-tornillo-borde); border-radius: 50%; }
+.muestra--vacia { background: transparent; box-shadow: inset 0 0 0 1px var(--tinta-4); }
+
+.visor-vacio { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--esp-2); padding: var(--esp-8); text-align: center; color: var(--tinta-3); font-size: var(--letra-peq);
+  line-height: var(--interlineado-peq); background: var(--fondo); }
+.visor-vacio strong { font-weight: var(--peso-normal); color: var(--tinta); font-size: var(--letra-base); }
+.visor-vacio span { max-width: 34rem; }
+.visor-vacio .dice { color: var(--tinta-2); }
+.visor-vacio .codigo-linea { white-space: nowrap; }
+/* Los recientes en la pantalla sin proyecto: una lista a lo ancho del texto que, si no cabe, se desplaza sola. */
+.recientes-pantalla { flex: 0 1 auto; min-height: 0; width: min(34rem, 100%); margin: var(--esp-2) 0; overflow: auto; text-align: left; }
+.recientes-pantalla .rotulo-gris { margin-top: 0; }
+.recientes-pantalla__lista { margin: 0; padding: 0; list-style: none; }
+.recientes-pantalla .fila__sub { max-width: none; }
+.recientes-pantalla .ajustes-aviso { display: block; margin: var(--esp-1) var(--esp-2) var(--esp-2); max-width: none; }
+.recientes-pantalla__falta:hover { background: transparent; }
+.recientes-pantalla__falta .fila__nombre { color: var(--tinta-3); }
+/* Con una simulación abierta, el problema del conjunto va en una franja arriba que no la tapa. */
+.visor-vacio--franja { inset: var(--esp-2) 15rem auto 17rem; z-index: 5; flex-direction: row; flex-wrap: wrap; padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--raya-suave); border-radius: var(--radio-caja); text-align: left; }
+.visor-vacio--franja strong { font-size: var(--letra-peq); }
+
+/* lista de piezas, flotante arriba a la izquierda del lienzo */
+.lista-cuerpos { position: absolute; left: var(--esp-3); top: var(--esp-2); z-index: 3; width: 15.5rem; max-height: calc(100% - 4.5rem);
+  display: flex; flex-direction: column; }
+.lista-cuerpos:not(:has(.lista-cuerpos__cuerpo)) { width: auto; }
+.lista-cuerpos__cabecera { display: flex; align-items: center; gap: var(--esp-2); width: 100%; min-height: var(--alto-fila);
+  padding: var(--esp-1) var(--esp-2); border: 0; background: transparent; text-align: left; }
+.lista-cuerpos__cabecera .icono { margin-left: auto; padding-left: var(--esp-2); box-sizing: content-box; color: var(--tinta-3); transition: transform var(--rapido) var(--curva); }
+.lista-cuerpos__cabecera[aria-expanded="true"] .icono { transform: rotate(90deg); }
+.lista-cuerpos__aviso { font-size: var(--letra-mini); color: var(--letra-mirar, var(--mirar)); white-space: nowrap; }
+.lista-cuerpos__cuerpo { min-height: 0; overflow: auto; padding: 0 var(--esp-1) var(--esp-2); }
+.lista-cuerpos .rotulo-gris { margin-top: var(--esp-2); }
+.lista-cuerpos .fila { font-size: var(--letra-peq); }
+.lista-cuerpos .fila__guia { width: 0.625rem; flex-basis: 0.625rem; }
+.rotulo-gris--boton { width: calc(100% - var(--esp-2)); border: 0; background: transparent; cursor: pointer; text-align: left; }
+.rotulo-gris--boton:hover { color: var(--tinta); }
+.rotulo-gris--boton .icono { width: 0.625rem; height: 0.625rem; transition: transform var(--rapido) var(--curva); }
+.rotulo-gris--boton[aria-expanded="true"] .icono { transform: rotate(90deg); }
+.sin-malla { padding: var(--esp-05) var(--esp-2) var(--esp-1); }
+.sin-malla__nombre { display: flex; align-items: center; gap: var(--esp-15); font-size: var(--letra-peq); color: var(--tinta-2); }
+.sin-malla__motivo { display: block; padding-left: calc(0.5625rem + var(--esp-15)); font-size: var(--letra-mini); line-height: 1.35; color: var(--tinta-3); }
+
+/* herramientas del visor (debajo del lienzo) */
+.visor-herramientas { flex-wrap: wrap; row-gap: var(--esp-1); padding-top: var(--esp-1); color: var(--tinta-3); }
+.grupo-herr { display: inline-flex; align-items: center; gap: var(--esp-1); white-space: nowrap; }
+.grupo-herr > .icono { color: var(--tinta-3); }
+.separador-herr { width: 1px; height: 1rem; background: var(--raya-suave); }
+.etiqueta-herr { font-size: var(--letra-mini); color: var(--tinta-3); }
+.visor-herramientas .segmentado__opcion { font-size: var(--letra-mini); line-height: 1.125rem; padding: 0 var(--esp-2); }
+.visor-herramientas .segmentado__opcion:disabled { pointer-events: none; }
+.visor-herramientas .boton-icono:disabled { opacity: 0.45; pointer-events: none; }
+.nota-herr { font-size: var(--letra-mini); color: var(--tinta-4); }
+
+/* deslizador fino (no hay en el boceto) */
+.deslizador { -webkit-appearance: none; appearance: none; width: 7rem; height: 1rem; margin: 0 var(--esp-1); background: transparent; cursor: pointer; }
+.deslizador::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--raya-campo); }
+.deslizador::-webkit-slider-thumb { -webkit-appearance: none; width: 0.75rem; height: 0.75rem; margin-top: calc(-0.375rem + 1px);
+  border-radius: 50%; background: var(--fondo); box-shadow: 0 0 0 1px var(--tinta-3), var(--sombra-pomo); }
+.deslizador:hover::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--tinta), var(--sombra-pomo); }
+.deslizador:focus-visible { outline: none; }
+.deslizador:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--acento), 0 0 0 4px var(--acento-halo); }
+.deslizador:disabled { opacity: 0.4; cursor: default; }
+/* La casilla de la fuerza (F1): el alto, el fondo y el marco del segmentado de al lado, con la letra de sus opciones. */
+.casilla-herr { width: 2.5rem; height: calc(1.125rem + 4px); padding: 0 var(--esp-1); border: 0; border-radius: var(--radio-icono);
+  background: var(--fondo-suave); box-shadow: inset 0 0 0 1px var(--raya-suave); outline: none;
+  font: inherit; font-size: var(--letra-mini); line-height: 1.125rem; color: var(--tinta); text-align: right; font-variant-numeric: tabular-nums; }
+.casilla-herr:hover { box-shadow: inset 0 0 0 1px var(--campo-encima); }
+.casilla-herr:focus-visible { box-shadow: inset 0 0 0 1px var(--acento), 0 0 0 3px var(--acento-halo); }
+.casilla-herr[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--mirar); }
+/* Lo que no acepta la casilla y la línea de lo original del cajón, en el ámbar de las marcas (sus clases de al lado lo
+   pondrían en gris). */
+.nota-herr[data-fuerza-error], .cajon__texto[data-del-calculo-original] { color: var(--letra-mirar, var(--mirar)); }
+/* Más corto que el de la exageración y sin su margen: a 1100 × 640 el grupo cabe entre sus dos separadores en una fila y
+   la barra no crece una fila (con la pieza sola y los supuestos abiertos, no queda sitio para otra). */
+.grupo-fuerza > .deslizador { width: 3.5rem; margin: 0; }
+/* Lo que el reescalado no cubre: un globo encima del grupo, al pasar o al entrar con el teclado (como el de «Todavía no»). */
+.grupo-fuerza { position: relative; }
+.globo-herr {
+  position: absolute; z-index: 50; bottom: calc(100% + 0.375rem); left: 0;
+  width: max-content; max-width: 17rem; padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-control);
+  background: var(--tinta); color: var(--fondo); font-size: var(--letra-mini); font-weight: var(--peso-normal);
+  line-height: 1.35; white-space: normal; text-align: left; pointer-events: none; visibility: hidden;
+}
+/* Con el teclado (no tras pulsar con el ratón «como se simuló», que deja el foco en el deslizador). */
+.grupo-fuerza:hover > .globo-herr, .grupo-fuerza:has(:focus-visible) > .globo-herr { visibility: visible; }
+/* Sin nada dibujado, las etiquetas de las herramientas también se apagan. */
+.visor-herramientas[data-apagadas] .etiqueta-herr,
+.visor-herramientas[data-apagadas] .grupo-herr > .icono { opacity: 0.45; }
+
+/* ---------------------------------------------------------------- columna de pruebas */
+.fila__pieza { color: var(--tinta-3); }
+.fila__antes { display: inline-grid; color: var(--tinta-3); }
+.leyenda-antes { display: flex; align-items: center; gap: var(--esp-1); }
+.fila .insignia + .insignia { margin-left: 0; }
+.mas-resultados { padding: 0 var(--esp-2) var(--esp-1) calc(var(--guia-fila) + var(--esp-2) + var(--esp-15)); }
+.lista--anidada { margin-left: calc(var(--guia-fila) + var(--esp-15)); padding-left: var(--esp-1); border-left: 1px solid var(--raya-suave); }
+.lista__donde { display: block; padding: 0 var(--esp-2) var(--esp-1) calc(var(--guia-fila) + var(--esp-2) + var(--esp-15));
+  font-size: var(--letra-mini); color: var(--tinta-4); overflow-wrap: anywhere; }
+.pieza-elegida { padding: var(--esp-2) var(--esp-2) 0; }
+.pieza-elegida .rotulo { padding-left: 0; }
+.pieza-elegida__titulo { margin: var(--esp-1) 0 var(--esp-05); font-size: var(--letra-titulo); font-weight: var(--peso-normal); color: var(--tinta); overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- simulaciones: apartado fijo entre pruebas y notas */
+/* Las pruebas se desplazan encima; él no se va nunca. Si no cabe (una abierta, la ventana baja), se desplaza su lista y
+   su cabecera se queda. Las pruebas se llevan lo que él deja, que es como poco la mitad. */
+.panel--derecha > .panel__cuerpo, .panel--derecha > .cajon, .panel--derecha > .zona-caida { flex: 1 1 0; min-height: 0; }
+.apartado-fijo { flex: 0 1 auto; max-height: 50%; min-height: 4.5rem; display: flex; flex-direction: column;
+  border-top: 1px solid var(--raya-suave); padding: var(--esp-1) var(--sangria-lateral) var(--esp-2); }
+.apartado-fijo > .seccion__cabecera { flex: 0 0 auto; }
+.apartado-fijo__lista { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.sim-linea { display: flex; align-items: center; gap: var(--esp-1); min-width: 0; }
+.sim-linea > .fila, .sim-linea > .todavia { flex: 1 1 0; min-width: 6rem; }
+.sim-linea__boton, .sim-linea__fecha { flex: 0 0 auto; margin-right: var(--esp-2); }
+.sim-linea__cuenta { margin-left: var(--esp-15); }
+.sim-linea__fase { flex: 0 1 auto; min-width: 0; display: flex; white-space: pre; }
+.sim-linea__fase > span { flex: 0 0 auto; }
+/* Si no cabe, se acorta el nombre de la pieza: en qué va se lee entero. */
+.sim-linea__fase > .sim-linea__de { flex: 0 1 auto; min-width: 1rem; overflow: hidden; text-overflow: ellipsis; }
+.sim-linea > div.fila:hover { background: transparent; }
+.sim-linea__flecha { transform: rotate(-90deg); color: var(--tinta-4); }
+[aria-expanded="true"] .sim-linea__flecha { transform: none; }
+.sim-motivo { margin-left: calc(var(--guia-fila) + var(--esp-2) + var(--esp-15)); }
+.boton--mirar, .boton--mirar:hover { background: var(--fondo-mirar); color: var(--letra-insignia-mirar); }
+
+/* ---------------------------------------------------------------- resultado abierto (en la columna derecha) */
+.panel--derecha > .cajon { border-right: 0; box-shadow: none; }
+.cajon__titular { display: flex; align-items: center; gap: var(--esp-2); margin: 0 0 var(--esp-2); }
+.cajon__titular .fila__guia { flex: 0 0 auto; }
+.cajon__titulo { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: var(--esp-15); white-space: nowrap; overflow: hidden;
+  font-size: var(--letra-base); color: var(--tinta); }
+.cajon__titulo .texto-3 { overflow: hidden; text-overflow: ellipsis; font-size: var(--letra-peq); }
+.cajon .rotulo-gris { padding-left: 0; }
+.cajon .propiedades, .cajon .lista-puntos { padding-left: 0; }
+.cajon .lista-puntos { padding-left: 1.1rem; }
+.cajon .tabla th:first-child, .cajon .tabla td:first-child { padding-left: 0; }
+/* En la columna las tablas del resultado se parten a lo ancho (textos largos sin espacios: rutas, cabeceras de G-code). */
+.cajon .tabla td, .cajon .tabla .num { overflow-wrap: anywhere; white-space: normal; }
+.cajon__marcas { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin: 0 0 var(--esp-2); }
+.cajon__texto { margin: 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); overflow-wrap: anywhere; }
+.ruta { font-family: var(--letra-mono); font-size: 0.85em; color: var(--tinta-2); overflow-wrap: anywhere; }
+.seleccionable { user-select: text; }
+
+/* árbol de datos (plegable) */
+.arbol { font: var(--peso-normal) var(--letra-mini) / 1.55 var(--letra-mono); color: var(--tinta-2); overflow-x: auto; }
+.arbol details { padding-left: 0.875rem; }
+.arbol > details { padding-left: 0; }
+.arbol summary { cursor: pointer; list-style: none; margin-left: -0.875rem; padding-left: 0.875rem; position: relative; border-radius: 2px; }
+.arbol summary::-webkit-details-marker { display: none; }
+.arbol summary::before { content: ""; position: absolute; left: 0.2rem; top: 0.5em; border: 0.22rem solid transparent;
+  border-left-color: var(--tinta-3); border-right-width: 0; transition: transform var(--rapido) var(--curva); transform-origin: 30% 50%; }
+.arbol details[open] > summary::before { transform: rotate(90deg); }
+.arbol summary:hover { background: var(--fondo-encima); }
+.arbol .hoja { padding-left: 0.875rem; white-space: break-spaces; overflow-wrap: anywhere; }   /* break-spaces: los espacios del final de línea no cuelgan fuera de la columna */
+.arbol > .hoja { padding-left: 0; }
+.arbol .clave { color: var(--tinta-3); }
+.arbol .valor-num { color: var(--dato-cifra); }
+.arbol .valor-txt { color: var(--dato-texto); }
+.arbol .valor-otro { color: var(--acento-texto); }
+.arbol .cuenta { color: var(--tinta-4); }
+
+/* ---------------------------------------------------------------- barra de estado */
+.barra-estado__dato--alerta { color: var(--falla); }
+.barra-estado__dato--aviso { color: var(--letra-mirar, var(--mirar)); }
+.barra-estado__dato .punto { width: 0.375rem; height: 0.375rem; }
+
+/* ---------------------------------------------------------------- zonas caídas (límites de errores) */
+.zona-caida { display: flex; flex-direction: column; gap: var(--esp-2); align-items: flex-start; justify-content: center;
+  min-height: 0; min-width: 0; padding: var(--esp-6) var(--esp-4); font-size: var(--letra-peq); line-height: var(--interlineado-peq);
+  color: var(--tinta-2); background: var(--fondo); overflow: auto; }
+.centro > .zona-caida { flex: 1 1 auto; align-items: center; text-align: center; }
+.zona-caida strong { font-weight: var(--peso-normal); color: var(--tinta); font-size: var(--letra-base); }
+.caida-total { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--esp-2);
+  padding: var(--esp-8); text-align: center; font-size: var(--letra-peq); color: var(--tinta-2); }
+.caida-total strong { font-weight: var(--peso-normal); color: var(--tinta); font-size: var(--letra-base); }
+
+/* ---------------------------------------------------------------- lo que ahora no se puede usar (Apagado.tsx)
+   El control se queda en su sitio, atenuado, sin reaccionar al ratón (no recibe el puntero: ni cambia al pasar ni al
+   pulsar). Si aún no existe lleva «Coming soon» a su lado, sin atenuar; al pasar por encima sale qué hará, o por qué no. */
+.todavia { position: relative; display: inline-flex; align-items: center; }
+.todavia--bloque { display: flex; }
+.todavia--bloque > .fila { flex: 1 1 auto; }
+.todavia--crece { flex: 1 1 auto; min-width: 0; }
+.todavia--crece > input { flex: 1 1 auto; width: 100%; }
+.todavia > [aria-disabled="true"] { opacity: 0.4; cursor: default; pointer-events: none; }
+.todavia__globo {
+  position: absolute; z-index: 50; top: calc(100% + 0.375rem); left: 0;
+  width: max-content; max-width: 17rem; padding: var(--esp-1) var(--esp-2); border-radius: var(--radio-control);
+  background: var(--tinta); color: var(--fondo); font-size: var(--letra-mini); font-weight: var(--peso-normal);
+  line-height: 1.35; white-space: normal; text-align: left; pointer-events: none; visibility: hidden;
+}
+.todavia--arriba > .todavia__globo { top: auto; bottom: calc(100% + 0.375rem); }
+/* En una fila de lista el texto no pasa del ancho de la fila (si no, la columna estrecha echa barra de desplazamiento). */
+.todavia--bloque > .todavia__globo { left: var(--esp-2); max-width: calc(100% - var(--esp-2) * 2); }
+.todavia--izquierda > .todavia__globo { left: auto; right: 0; }
+.todavia--arriba-izquierda > .todavia__globo { top: auto; bottom: calc(100% + 0.375rem); left: auto; right: 0; }
+/* «Ctrl N» de Notas, al pie de la columna estrecha: el texto sale encima de la cabecera y a su ancho (colgado de la
+   tecla se saldría de la columna, y con marco el papel lo recorta). */
+.panel__pie > .seccion__cabecera { position: relative; }
+.panel__pie > .seccion__cabecera > .todavia { position: static; }
+.panel__pie > .seccion__cabecera > .todavia > .todavia__globo { top: auto; bottom: calc(100% + 0.375rem); left: 0; right: auto; max-width: 100%; }
+.todavia:hover > .todavia__globo { visibility: visible; }
+.luego, .todavia__no { flex: 0 0 auto; cursor: default; white-space: nowrap; }
+.luego { padding: 0.1875rem 0.3125rem; border-radius: var(--radio-insignia); background: var(--acento-relleno); color: var(--acento-texto);
+  font-size: 0.625rem; font-weight: var(--peso-medio); line-height: 1; }
+.todavia--bloque > :is(.luego, .todavia__no) { margin-right: var(--esp-2); }
+.pestana + .luego { margin-right: var(--esp-2); }
+/* Con la etiqueta al lado, el nombre que no cabe pasa a otra línea: cortado no se sabría qué es lo que llegará. */
+.todavia--bloque > .fila:has(+ .luego) .fila__texto { white-space: normal; text-overflow: clip; }
+.caja-escribir.es-apagada { cursor: default; }
+
+/* ---------------------------------------------------------------- simulaciones (§9): demostración, nunca en verde */
+.escala-sim { position: absolute; right: var(--esp-4); top: var(--esp-2); z-index: 3; width: 13rem; padding: var(--esp-3);
+  font-size: var(--letra-mini); line-height: 1.35; color: var(--tinta-3); }
+.escala-sim__nombre { font-size: var(--letra-peq); color: var(--tinta); }
+.escala-sim__unidad { margin-bottom: var(--esp-2); }
+.escala-sim__cuerpo { display: flex; gap: var(--esp-2); height: 13rem; margin-bottom: var(--esp-2); }
+.escala-sim__barra { flex: 0 0 0.75rem; border-radius: 2px; }
+.escala-sim__marcas { display: flex; flex-direction: column; justify-content: space-between; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.escala-sim__marcas > span { line-height: 1; }
+.escala-sim__marcas > span:first-child { transform: translateY(-0.2rem); }
+.escala-sim__marcas > span:last-child { transform: translateY(0.2rem); }
+.escala-sim__texto { color: var(--tinta); }
+.escala-sim__nota { margin-top: var(--esp-1); }
+.escala-sim__valor { margin-top: var(--esp-2); padding-top: var(--esp-2); border-top: 1px solid var(--raya-suave); color: var(--tinta-2); }
+/* Deja a la vista los ejes de abajo a la derecha (las imágenes de quien simuló los llevan). */
+.sim-abajo { position: absolute; left: var(--esp-3); right: calc(var(--esp-4) + 4.5rem); bottom: var(--esp-2); z-index: 3; display: flex; flex-direction: column;
+  align-items: flex-start; gap: var(--esp-1); pointer-events: none; }
+.sim-abajo > * { pointer-events: auto; }
+.visor-sim { display: flex; align-items: center; gap: var(--esp-2); max-width: calc(100% - 12rem); padding: var(--esp-1) var(--esp-3); }
+/* Supuestos y lo que no cubre de la simulación que se ve: siempre a la vista (D-083). */
+.banda-sim { max-width: 100%; max-height: 7.5rem; overflow: auto; padding: var(--esp-1) var(--esp-3); font-size: var(--letra-mini); line-height: 1.4;
+  color: var(--tinta-2); background: var(--fondo); border: 1px solid var(--raya-suave); border-radius: var(--radio-caja); }
+.banda-sim__linea { margin: 0; }
+/* El botón de la barra que abre y cierra los supuestos (el aspecto, el de sus vecinos: .boton--fantasma .boton--peq). */
+.boton-supuestos .icono { transition: transform var(--rapido) var(--curva); }
+.boton-supuestos[aria-expanded="true"] .icono { transform: rotate(90deg); }
+.banda-sim__rotulo { color: var(--tinta); }
+.imagen-sim .banda-sim { max-height: none; max-width: 48rem; }
+/* §9.8: el título de la simulación arriba (con la pieza sola) y el valor de cada carga junto a su flecha. */
+.titulo-en-visor { position: absolute; left: var(--esp-4); top: var(--esp-3); z-index: 3; max-width: calc(100% - 18rem); pointer-events: none;
+  font-size: var(--letra-peq); line-height: 1.4; color: var(--tinta); }
+.titulo-en-visor__linea { overflow-wrap: anywhere; }
+.visor-etiqueta-carga { position: absolute; z-index: 2; transform: translate(0.625rem, -50%); pointer-events: none; white-space: nowrap;
+  font-size: var(--letra-peq); font-variant-numeric: tabular-nums; color: var(--visor-sim-carga); }
+.imagen-sim { position: absolute; inset: 0; z-index: 4; overflow: auto; padding: var(--esp-3) var(--esp-6); background: var(--fondo); }
+.imagen-sim__cabecera { display: flex; align-items: center; gap: var(--esp-2); margin-bottom: var(--esp-3); font-size: var(--letra-peq); color: var(--tinta); }
+.imagen-sim__cabecera .boton { margin-left: auto; }
+.imagen-sim__figura { margin: 0 0 var(--esp-3); }
+.imagen-sim__lienzo { display: block; max-width: 100%; height: auto; border: 1px solid var(--raya-suave); border-radius: var(--radio-caja); }
+.imagen-sim__figura figcaption { margin-top: var(--esp-1); font-size: var(--letra-mini); color: var(--tinta-3); }
+.cajon-sim { margin: 0 0 var(--esp-2) calc(var(--guia-fila) + var(--esp-15)); padding: var(--esp-1) 0 var(--esp-2) var(--esp-2);
+  border-left: 1px solid var(--raya-suave); }
+.cajon-sim .rotulo-gris { margin-top: var(--esp-2); }
+.cajon-sim__programas { display: flex; flex-wrap: wrap; gap: var(--esp-1); padding: 0 var(--esp-2); }
+/* Lo que no se va al desplazar el cajón: que es una demostración, que está reescalada y sus cuentas. */
+.cajon-sim__siempre { position: sticky; top: 0; z-index: 1; padding: 0 var(--esp-2) var(--esp-05); background: var(--fondo);
+  border-bottom: 1px solid var(--raya-suave); }
+.cajon-sim > .cajon__texto { padding: 0 var(--esp-2); }
+.cajon-sim__cuentas { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); min-height: var(--alto-fila); color: var(--tinta-2); }
+.cajon-sim__cuentas .boton { margin-right: calc(-1 * var(--esp-2)); }
+/* Cada número, supuesto o límite: una línea con las palabras de quien simuló; entera, al pulsarla (F1b). */
+.lineas-sim { margin: 0; padding: 0; list-style: none; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
+/* Al llegar a una con el teclado, que no se quede debajo de lo de siempre. */
+.linea-sim, .linea-sim__aviso { scroll-margin-top: 7rem; }
+.linea-sim { display: flex; align-items: flex-start; gap: var(--esp-1); width: 100%; min-width: 0; min-height: 1.5rem; padding: var(--esp-05) var(--esp-2) var(--esp-05) var(--esp-1);
+  border: 0; border-radius: var(--radio-fila); background: transparent; text-align: left; }
+button.linea-sim:hover { background: var(--fondo-encima); }
+.linea-sim__guia { flex: 0 0 var(--guia-fila); height: calc(1em * var(--interlineado-peq)); display: grid; place-items: center; color: var(--tinta-3); }
+.linea-sim__guia .icono { transition: transform var(--rapido) var(--curva); }
+.linea-sim[aria-expanded="true"] .linea-sim__guia .icono { transform: rotate(90deg); }
+.linea-sim__punto { width: 0.1875rem; height: 0.1875rem; border-radius: 50%; background: var(--tinta-4); }
+.linea-sim__texto, .linea-sim__valor { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linea-sim__texto { flex: 1 1 0; }
+.linea-sim__valor { flex: 0 1 auto; max-width: 60%; color: var(--tinta); }
+[data-abierta="true"] > .linea-sim > :is(.linea-sim__texto, .linea-sim__valor) { white-space: normal; overflow-wrap: anywhere; }
+.linea-sim__texto--entera { white-space: normal; overflow-wrap: anywhere; }
+.linea-sim__aviso { margin: 0; padding: 0 var(--esp-2) var(--esp-05) calc(var(--guia-fila) + var(--esp-2)); overflow-wrap: anywhere; }
+.linea-sim__detalle { margin: 0; padding: 0 var(--esp-2) var(--esp-1) calc(var(--guia-fila) + var(--esp-2)); color: var(--tinta-3); overflow-wrap: anywhere; }

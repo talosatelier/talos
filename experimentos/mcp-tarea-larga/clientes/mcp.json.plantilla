@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "tarea_larga": {
+      "type": "stdio",
+      "command": "@BINARIO@",
+      "args": ["--estado", "@ESTADO@", "--registro", "@REGISTRO@"],
+      "env": {}
+    }
+  }
+}

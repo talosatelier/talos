@@ -1,0 +1,95 @@
+/* TALOS — tema oscuro. Solo variables: las mismas de tokens.css (y de ajustes.css) con otro valor; se enciende con
+   <html data-tema="oscuro"> (lo pone la app antes del primer pintado, también para «como el sistema»).
+   Copiado del boceto C (boceto-c/estilo/tema-oscuro.css), medido sobre la captura de ajustes de Hermes en su tema
+   oscuro «Mono»: fondo negro (0–4), tarjetas 21, bordes 29–34, campo 52, texto 242 / 182 / 145. Colores en
+   hexadecimal fijo para poder medir el contraste (prueba «contraste» en pruebas/navegador/ajustes.spec.ts).
+   Lo que en el boceto eran reglas de componentes con blanco fijo, aquí son variables (--campo-encima, --fondo-mio,
+   --acento-encima, --seleccion). */
+
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+
+  /* acento: el mismo azul para rellenos (botón, interruptor); para texto, un azul más claro que se lee sobre negro */
+  --acento-texto: #86abff;
+  --acento-relleno: #0c1730;
+  --acento-borde: #1f3c78;
+  --acento-halo: rgba(60, 120, 255, 0.32);
+  --acento-tinte: #31508f;
+  --acento-encima: #1f63ff;
+  --sobre-acento: #ffffff;
+
+  /* superficies */
+  --fondo: #060607;
+  --fondo-lateral: #060607;
+  --fondo-flotante: #151517;
+  --fondo-suave: #17171a;
+  --fondo-encima: #1d1d21;
+  --fondo-insignia: #1c1d21;
+  --fondo-escritorio: #24262b;
+  --fondo-bloque: #151517;          /* tarjeta de sección en ajustes (Hermes: 21) */
+  --fondo-tarjeta: #19191c;         /* opción dentro de una sección (Hermes: 21–34) */
+  --fondo-mio: #101114;
+
+  /* texto */
+  --tinta: #f2f2f2;
+  --tinta-2: #c3c4c8;
+  --tinta-3: #9a9ba1;
+  --tinta-4: #80828a;
+  --tinta-insignia: #a9abb1;
+  --tinta-encima-oscuro: color-mix(in srgb, var(--tinta) 85%, #000);
+  --tinta-encima-redondo: color-mix(in srgb, var(--tinta) 82%, #000);
+  --dato-cifra: #9fb4e0;
+  --dato-texto: #b9cc8e;
+
+  /* rayas */
+  --raya: #2a2b30;
+  --raya-suave: #1f2024;
+  --raya-tabla: #1c1d20;
+  --raya-campo: #36373d;
+  --raya-flotante: rgba(255, 255, 255, 0.08);
+  --raya-bloque: #222327;
+  --raya-tarjeta: #2b2c31;
+  --campo-encima: #4a4c54;
+
+  /* estado: más claros que en el tema claro para leerse en letra de 11 px sobre negro */
+  --bien: #4cc79a;
+  --mirar: #e6ad52;
+  --falla: #f47a93;
+  --fondo-bien: #0f231b;
+  --fondo-mirar: #261d0d;
+  --letra-insignia-mirar: #e6ad52;  /* = --mirar: ya llega (8,28 sobre --fondo-mirar) */
+  --fondo-falla: #2b1118;
+
+  /* sombras: sobre negro la sombra no se ve; manda el borde */
+  --sombra-flotante: 0 0.5rem 1.5rem -0.5rem rgba(0, 0, 0, 0.7);
+  --sombra-menu: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1rem 2rem -1rem rgba(0, 0, 0, 0.8);
+  --sombra-campo: none;
+  --sombra-caja: 0 0 0 3px rgba(60, 120, 255, 0.18);
+  --sombra-ventana: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --sombra-opcion: 0 0 0 1px var(--raya);
+  --sombra-pomo: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --seleccion: rgba(255, 210, 74, 0.35);
+
+  /* visor: fondo negro como la captura del boceto; ejes y sombra para leerse sobre él */
+  --visor-fondo: #060607;
+  --visor-ejes: #9a9ba1;
+  --visor-sombra: #000000;
+  /* marcas de una simulación: las de claro (gris a 0,15, negro a medias, magenta hondo) casi no se ven sobre negro;
+     aquí, claras. El campo de colores no cambia. El visor solo lee #rrggbb: nada que el construir acorte (#fff). */
+  --visor-sim-contorno: #f2f2f2;
+  --visor-sim-contorno-opacidad: 0.25;
+  --visor-sim-apoyo: #f2f2f2;
+  --visor-sim-carga: #e070e0;
+  --muestra-componente-borde: #5a5c63;
+}
+
+/* Otros acentos en oscuro: el texto se aclara (la misma mezcla que usa el boceto para sus muestras de acento en
+   oscuro) y los rellenos se hunden hacia el fondo. El azul se queda con los valores medidos del boceto, arriba. */
+:root[data-tema="oscuro"]:is([data-acento="indigo"], [data-acento="teja"]) {
+  --acento-texto: color-mix(in srgb, var(--acento) 50%, #fff);
+  --acento-relleno: color-mix(in srgb, var(--acento) 16%, #060607);
+  --acento-borde: color-mix(in srgb, var(--acento) 42%, #060607);
+  --acento-halo: color-mix(in srgb, var(--acento) 32%, transparent);
+  --acento-tinte: color-mix(in srgb, var(--acento) 55%, #1d1d21);
+  --acento-encima: color-mix(in srgb, var(--acento) 88%, #fff);
+}

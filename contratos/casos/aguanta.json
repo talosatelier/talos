@@ -1,0 +1,334 @@
+{
+  "formato": "talos-casos/1",
+  "orden": "aguanta",
+  "nota": "Bloque C6 (30-11-2026). La base de cada caso la deja su probeta (probetas/aguanta_*.py, lo común en _aguanta.py): el conjunto, sus STEP, la ficha, los recibos de se_imprime y de medir y el fichero de cargas de simula corrido sobre ellos; la petición base es _aguanta.PETICION. Las cuatro últimas, del encargo C12 (20-12-2026): piezas en las que manda un agujero, una esquina o un hueco (_aguanta_formas.py). Solo rodilla-sana lamina de verdad: sin Bambu Studio queda «NO CORRIDO» por la terminal y por MCP y, contra la operación, corre con las impresiones sintéticas. Ningún caso espera «pasa»: la tabla de serie no está contrastada con probetas impresas y rotas (D-048).",
+  "casos": [
+    {
+      "id": "rodilla-sana",
+      "que_prueba": "La rodilla sana (sin los tornillos de arriba del muslo, discos de Ø18, tibia tumbada y maciza) con sus impresiones de verdad aguanta por cálculo y sale «a mirar»: material sin contrastar",
+      "probeta": "probetas/aguanta_rodilla_sana.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "aguanta_sin_contrastar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-sana-sintetica",
+      "que_prueba": "La misma rodilla sana con impresiones sintéticas (corre sin Bambu Studio): «a mirar»",
+      "probeta": "probetas/aguanta_rodilla_sintetica.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "aguanta_sin_contrastar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-de-serie",
+      "que_prueba": "La rodilla de serie (la de encaja y simula) no aguanta: el brazo delantero de la tibia, de pie y con 1,4 mm en el rebaje, con el par de bloqueo",
+      "probeta": "probetas/aguanta_rodilla_de_serie.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-pared-fina",
+      "que_prueba": "La tibia sana con 1,4 mm de pared en el rebaje no aguanta el par de bloqueo aunque vaya tumbada y maciza",
+      "probeta": "probetas/aguanta_rodilla_pared_fina.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-capas-en-contra",
+      "que_prueba": "La misma tibia impresa de pie no aguanta y tumbada sí: la barra trabaja a tracción entre capas y la propuesta es tumbarla",
+      "probeta": "probetas/aguanta_rodilla_capas_en_contra.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-al-borde",
+      "que_prueba": "Un tornillo del muslo a 1,5 mm del borde, menos de 1,5·d: no aguanta por regla",
+      "probeta": "probetas/aguanta_rodilla_tornillo_al_borde.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "union_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-material-desconocido",
+      "que_prueba": "El recibo de impresión de la tibia dice un material que no está en la tabla",
+      "probeta": "probetas/aguanta_rodilla_material_raro.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "material_desconocido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "rodilla-cargas-ajenas",
+      "que_prueba": "Las cargas son de otro conjunto (el mismo con otro pie)",
+      "probeta": "probetas/aguanta_rodilla_cargas_ajenas.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cargas_de_otro_conjunto",
+        "salida": 2
+      }
+    },
+    {
+      "id": "cargas-rotas",
+      "que_prueba": "Un fichero de cargas a medias",
+      "probeta": "probetas/aguanta_rodilla_cargas_rotas.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cargas_invalidas",
+        "salida": 2
+      }
+    },
+    {
+      "id": "cargas-que-no-cuadran",
+      "que_prueba": "Un punto de corte movido 0,01 mm: la cinemática propia de aguanta no lo pone en el centro de sus uniones",
+      "probeta": "probetas/aguanta_rodilla_cargas_movidas.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cargas_invalidas",
+        "salida": 2
+      }
+    },
+    {
+      "id": "rodilla-pieza-sin-impresion",
+      "que_prueba": "Falta el recibo de impresión de la tibia",
+      "probeta": "probetas/aguanta_rodilla_sintetica.py",
+      "peticion": {
+        "impresiones": [
+          "recibos/muslo.se_imprime.json"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "pieza_sin_impresion",
+        "salida": 2
+      }
+    },
+    {
+      "id": "materiales-sin-fuente",
+      "que_prueba": "Una tabla de materiales con un dato sin fuente",
+      "probeta": "probetas/aguanta_rodilla_materiales_rotos.py",
+      "peticion": {
+        "materiales": "materiales/rotos.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "materiales_invalidos",
+        "salida": 2
+      }
+    },
+    {
+      "id": "solido-sin-pasar",
+      "que_prueba": "El conjunto nombra un STEP que no llega en `solidos`",
+      "probeta": "probetas/aguanta_rodilla_sintetica.py",
+      "peticion": {
+        "solidos": [
+          "piezas/muslo.step"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "referencia_sin_entrada",
+        "salida": 2
+      }
+    },
+    {
+      "id": "pata-dos-servos",
+      "que_prueba": "La pata con el servo de la cadera al revés corre entera; en bloqueo_rodilla el par añadido pasa por todos los cortes hasta la cadera (D-062). Desde 0.4.0 manda la tibia entre sus dos tornillos (0,116: cada uno lleva 83 N), que antes no se calculaba; la placa de 2,5 mm de la cadera tampoco aguanta el aplastamiento de cadera_a_1 (0,266)",
+      "probeta": "probetas/aguanta_pata_dos_servos.py",
+      "peticion": {
+        "solidos": [
+          "piezas/pata2_cadera.step",
+          "piezas/pata2_muslo.step",
+          "piezas/pata2_tibia.step"
+        ],
+        "fichas": [
+          "fichas/servo_pata.json"
+        ],
+        "medidas": [
+          "medidas/pata2_cadera.medir.json",
+          "medidas/pata2_muslo.medir.json",
+          "medidas/pata2_tibia.medir.json"
+        ],
+        "impresiones": [
+          "recibos/pata2_cadera.se_imprime.json",
+          "recibos/pata2_muslo.se_imprime.json",
+          "recibos/pata2_tibia.se_imprime.json"
+        ],
+        "cargas": "cargas.json"
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "materiales-de-quien-pide",
+      "que_prueba": "La pieza de `rodilla-capas-en-contra`, que con la tabla de serie no aguanta, aguanta con una tabla de quien pide que le da diez veces la resistencia: el corto lleva la tabla entera",
+      "probeta": "probetas/aguanta_rodilla_materiales_propios.py",
+      "peticion": {
+        "materiales": "materiales/propios.json"
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "aguanta_sin_contrastar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "coeficiente-de-quien-pide",
+      "que_prueba": "La misma pieza con el coeficiente mínimo (0,1 en vez de 1) y el paso de las secciones (2 mm en vez de 1) que pone quien pide: ya no falla, y el corto lo dice",
+      "probeta": "probetas/aguanta_rodilla_capas_en_contra.py",
+      "peticion": {
+        "coeficiente_min": 0.1,
+        "paso_seccion_mm": 2
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "aguanta_sin_contrastar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "cargas-retocadas",
+      "que_prueba": "Las cargas de la rodilla de serie a la quinta parte (sonda h2 de C8, D-065): cumplen su esquema y son de su conjunto, pero no son las que publicó la simulación (D-142)",
+      "probeta": "probetas/aguanta_rodilla_cargas_retocadas.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cargas_de_otra_simula",
+        "salida": 2
+      }
+    },
+    {
+      "id": "simulacion-de-otra-orden",
+      "que_prueba": "Un recibo que no es de `simula` no dice qué cargas son las buenas",
+      "probeta": "probetas/aguanta_rodilla_sintetica.py",
+      "peticion": {
+        "simulacion": "recibos/tibia.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "simulacion_invalida",
+        "salida": 2
+      }
+    },
+    {
+      "id": "impresion-retocada",
+      "que_prueba": "El recibo de `se_imprime` de la tibia con más paredes de las que tiene, cambiado a mano, no llega a calcular (D-140)",
+      "probeta": "probetas/aguanta_rodilla_sintetica.py",
+      "peticion": {},
+      "retoca": {
+        "recibos/tibia.se_imprime.json": {
+          "datos.impresion.perimetros": 12
+        }
+      },
+      "espera": {
+        "error": "recibo_retocado",
+        "salida": 3
+      }
+    },
+    {
+      "id": "brazos-estrechos",
+      "que_prueba": "La rodilla sana con los brazos de 10,6 mm: 0.3.0 le daba 1,03 y por elementos finitos tiene 0,97; no aguanta en el arranque del brazo, junto a los tornillos del plato",
+      "probeta": "probetas/aguanta_brazos_estrechos.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "lengueta-entre-tornillos",
+      "que_prueba": "Una lengüeta de 18 × 2 mm con un cubo y 1 kg: 0.3.0 le daba 1,5 sin calcular la lengüeta; por elementos finitos tiene 0,20",
+      "probeta": "probetas/aguanta_lengueta.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "placa-con-agujero",
+      "que_prueba": "Una placa con un agujero de Ø8 a tracción: en el borde del agujero la tensión es 2,24 veces la de la sección neta (caso de libro)",
+      "probeta": "probetas/aguanta_placa_con_agujero.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "hueco-de-lados-torcidos",
+      "que_prueba": "Un hueco de lados torcidos: lo calculado da 1,5 y por elementos finitos tiene 0,61; no se sabe calcular, se dice qué zona es y no se da coeficiente",
+      "probeta": "probetas/aguanta_hueco_torcido.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "zona_sin_calcular",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-puente-fino",
+      "que_prueba": "La rodilla sana con el puente de 4 mm entre los dos brazos: 0.4.0 le daba 1,15 sin mirar el puente; no aguanta el par de bloqueo a través de las capas (por elementos finitos, 0,94)",
+      "probeta": "probetas/aguanta_rodilla_puente_fino.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "brazo-de-lado",
+      "que_prueba": "Un brazo con 1 kg a un lado de la pieza: 0.4.0 le daba 2,01 porque no está en la recta entre el plato y la punta; por elementos finitos tiene 0,30",
+      "probeta": "probetas/aguanta_brazo_de_lado.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "ranura-atravesada",
+      "que_prueba": "Una ranura de ajuste de 13 × 5 mm atravesada a la carga: 0.4.0 la tomaba por entalla y le daba 1,03; por elementos finitos tiene 0,61",
+      "probeta": "probetas/aguanta_ranura_atravesada.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "seccion_no_aguanta",
+        "salida": 1
+      }
+    }
+  ]
+}

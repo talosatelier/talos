@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in TALOS does not work as documented.
+title: "Bug: "
+labels: ["type/bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems never go in a public issue**: follow [SECURITY.md](https://github.com/talosatelier/talos/blob/main/SECURITY.md) (private report or email).
+        Please write in English. Remove API keys, personal paths and anything private from logs before pasting them.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the open and closed issues and this is not a duplicate.
+          required: true
+        - label: This is not a security vulnerability (those go privately, see SECURITY.md).
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen
+      description: Your best guess is fine.
+      options:
+        - Desktop app (viewer, columns, settings)
+        - Agent engine, providers or sandbox
+        - A check (se_imprime, medir, encaja, simula, aguanta)
+        - talos CLI or the core
+        - talos-mcp (using TALOS from my own agent)
+        - Simulations
+        - Package (AppImage, .deb, talos preparar)
+        - Datasheets (fichas/)
+        - Documentation
+        - I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: Exact commands, or the steps in the app. Attach a small project if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: receipt
+    attributes:
+      label: Receipt or log
+      description: The receipt JSON (`recibos/…`) or the error output, if there is one.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: TALOS version or commit, how you installed it, and your Linux distribution.
+      placeholder: "e.g. TALOS v0.1.0-beta AppImage, Ubuntu 24.04"
+    validations:
+      required: true

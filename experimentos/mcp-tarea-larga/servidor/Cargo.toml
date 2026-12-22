@@ -1,0 +1,17 @@
+[package]
+name = "tarea-larga"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Experimento B3: servidor MCP por stdio con una herramienta larga en dos caras (D-008)"
+
+[[bin]]
+name = "tarea-larga"
+path = "src/main.rs"
+
+[dependencies]
+rmcp = { version = "=3.12.0", default-features = false, features = ["macros", "server", "transport-io"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std", "time", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"

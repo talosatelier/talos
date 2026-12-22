@@ -1,0 +1,3 @@
+# Lo que deja setuptools al instalar en modo editable.
+*.egg-info/
+build/

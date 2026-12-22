@@ -1,0 +1,676 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "se_imprime",
+  "version": "0.6.0",
+  "descripcion": "Lamina una pieza con el proyecto de laminador que se le da y mira el G-code en fino (paredes, huecos, detalle, sobras, anchos). Responde si se imprime tal como está, con el recibo de lo que midió.",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "piezas",
+      "proyecto"
+    ],
+    "properties": {
+      "piezas": {
+        "description": "Rutas de las piezas, relativas a la carpeta base: STL o STEP con un solo sólido cerrado. Varias = partes de un mismo objeto.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-papel": "pieza"
+      },
+      "proyecto": {
+        "description": "Ruta del proyecto 3MF del laminador: de él salen impresora, material y ajustes. Nunca se modifica.",
+        "type": "string",
+        "x-papel": "proyecto"
+      },
+      "reglas": {
+        "description": "Ruta de un fichero de reglas de proceso. Si falta, las de serie de la orden.",
+        "type": "string",
+        "x-papel": "reglas"
+      },
+      "aceptados": {
+        "description": "Ruta del fichero de hallazgos aceptados con motivo. Cambia el veredicto: cuenta como entrada, con su huella.",
+        "type": "string",
+        "x-papel": "aceptados"
+      },
+      "cambios": {
+        "description": "Ajustes del laminador que se piden distintos de los del proyecto, clave → valor.",
+        "type": "object"
+      },
+      "capas": {
+        "description": "Mirar solo estas capas [desde, hasta]. El recibo sale con `completo: false` y nunca «pasa».",
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  },
+  "datos": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "laminado",
+      "puerta"
+    ],
+    "properties": {
+      "laminado": {
+        "description": "Recibo del laminado. Si el laminador falló, un objeto con `error`, `motivo` y `log`. null si no se llegó a intentar laminar. Abierto: se cierra con el inventario de migración. Sus rutas (`3mf`, `log`, `resultado`, `entrada`) son relativas a `contexto.ruta_detalle` (empiezan por `salida/`), como las de `puerta` y `mallas` (0.6.0). `filamento_densidad_g_cm3` y `filamento_diametro_mm` siguen aquí (los lee `medir`) y son los mismos que `impresion.material`. `gramos_soporte` incluye la balsa.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "puerta": {
+        "description": "Recibo pequeño de la puerta de G-code, o null si no se llegó a mirar. Toda ruta de fichero que nombra (`recibo`, `proceso`, `entrada.3mf`, las de las órdenes de `seguir` y el fichero de reglas de `reglas_cambiadas`) es relativa a `contexto.ruta_detalle` y empieza por `salida/`; un nombre suelto de pieza o de proyecto es el de la entrada; `proceso` es null si el análisis paró antes de leer las reglas. Abierto en la v0.1.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "mallas": {
+        "description": "Por cada pieza que llegó en STEP, la malla que se sacó de ella con OCCT y que es la que se laminó y se miró: `pieza` (su ruta de entrada), `ruta` (relativa a `contexto.ruta_detalle`), `sha256`, `triangulos` y `tolerancia_mm`. No está si todas las piezas son STL.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "impresion": {
+        "description": "Los ajustes que mandan en la masa y en la resistencia de la pieza, tal como se aplicaron a la pieza: el bloque de ajustes del G-code («; clave = valor», los globales) con lo que el objeto y la placa del 3MF laminado ponen por encima (un objeto con wall_loops 6 deja la cabecera en 2), no como los pedía el proyecto. Está siempre que hay laminado. Unidades fijas: mm, %, °C, g/cm³. Con varios filamentos, lo que es por filamento (material, temperaturas) va en lista, en el orden de la cabecera. `claves`: de qué clave de la cabecera sale cada campo (campo con puntos → clave); lo que la cabecera no trae va a null y su campo a `faltan`. `orientacion` es fija: la pieza se lamina como está en su fichero.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "material",
+          "altura_capa_mm",
+          "perimetros",
+          "relleno_pct",
+          "capas_macizas_arriba",
+          "capas_macizas_abajo",
+          "soportes",
+          "balsa",
+          "orientacion",
+          "origen",
+          "claves",
+          "derivados",
+          "fuentes",
+          "sin_resolver",
+          "faltan"
+        ],
+        "properties": {
+          "material": {
+            "description": "`tipo` (filament_type), `perfil` (filament_settings_id), `densidad_g_cm3` (filament_density), `diametro_mm` (filament_diameter).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tipo": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "perfil": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "densidad_g_cm3": {
+                "type": [
+                  "number",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                }
+              },
+              "diametro_mm": {
+                "type": [
+                  "number",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "boquilla_mm": {
+            "description": "nozzle_diameter.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "altura_capa_mm": {
+            "description": "layer_height.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "altura_primera_capa_mm": {
+            "description": "initial_layer_print_height.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "ancho_linea_mm": {
+            "description": "Anchos de línea en mm (los que la cabecera da en % de la boquilla, ya pasados a mm): general (line_width), primera_capa (initial_layer_line_width), pared_exterior (outer_wall_line_width), pared_interior (inner_wall_line_width), relleno (sparse_infill_line_width), relleno_macizo (internal_solid_infill_line_width), superficie_superior (top_surface_line_width), soporte (support_line_width).",
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "perimetros": {
+            "description": "Número de paredes (wall_loops).",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "relleno_pct": {
+            "description": "sparse_infill_density, en %.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "relleno_patron": {
+            "description": "sparse_infill_pattern.",
+            "type": [
+              "string",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "capas_macizas_arriba": {
+            "description": "top_shell_layers.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "capas_macizas_abajo": {
+            "description": "bottom_shell_layers.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "grosor_macizo_min_arriba_mm": {
+            "description": "top_shell_thickness (0: no manda).",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "grosor_macizo_min_abajo_mm": {
+            "description": "bottom_shell_thickness (0: no manda).",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "modo_jarron": {
+            "description": "spiral_mode.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "soportes": {
+            "description": "`activados` (enable_support), `tipo` (support_type), `solo_desde_la_cama` (support_on_build_plate_only).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "activados": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tipo": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "solo_desde_la_cama": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "borde": {
+            "description": "Brim: `tipo` (brim_type) y `ancho_mm` (brim_width).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tipo": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "ancho_mm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "balsa": {
+            "description": "Raft: `capas` (raft_layers).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "capas": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "temperatura_boquilla_c": {
+            "description": "nozzle_temperature.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "temperatura_boquilla_primera_capa_c": {
+            "description": "nozzle_temperature_initial_layer.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "cama": {
+            "description": "curr_bed_type.",
+            "type": [
+              "string",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "temperatura_cama_c": {
+            "description": "La de la cama de `cama` (textured_plate_temp, hot_plate_temp, cool_plate_temp, eng_plate_temp, supertack_plate_temp o textured_cool_plate_temp); null si la cama no es una de esas.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "orientacion": {
+            "description": "Siempre «la del fichero de la pieza: +Z hacia arriba»: la orden no gira la pieza; es la misma que usa `aguanta` para las capas.",
+            "const": "la del fichero de la pieza: +Z hacia arriba"
+          },
+          "origen": {
+            "type": "string"
+          },
+          "claves": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "derivados": {
+            "type": "object",
+            "description": "Campos que no son el ajuste tal cual sino lo que el laminador hace con él, y cómo se calculan (p. ej. `capas_macizas_arriba`: con top_shell_thickness manda el grosor). Su clave en `claves` es la principal.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "fuentes": {
+            "type": "object",
+            "description": "De dónde sale cada campo (campo con puntos → «cabecera»: el bloque de ajustes del G-code, los globales; «objeto» o «placa»: lo que el objeto o la placa del 3MF laminado ponen por encima, que es lo que se aplicó a la pieza).",
+            "additionalProperties": {
+              "enum": [
+                "cabecera",
+                "objeto",
+                "placa"
+              ]
+            }
+          },
+          "sin_resolver": {
+            "type": "object",
+            "description": "Campos cuyo ajuste no se sabe con seguridad cuál se aplicó a la pieza (una parte del objeto lo cambia solo para ella, o los objetos de la placa lo llevan distinto), con el motivo: van a null y a `faltan`, y el veredicto no es «pasa» (comprobacion_sin_mirar).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "faltan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "tapas": {
+        "description": "Tapas y relleno mirados en el G-code contra la malla (no en los ajustes): `caras_sin_tapa` (caras de arriba o de abajo más anchas que las paredes con menos de `umbrales.tapa_cubierta_min` de su interior bajo plástico de pieza en su capa; las primeras 20, peor primero, y cuántas son en `n_caras_sin_tapa`), `caras_miradas`, `capas_vacias` (capas con el interior por debajo de `umbrales.relleno_cubierta_min`; las primeras 20 y `n_capas_vacias`), `capas_con_interior`, `ancho_paredes_mm` (con las paredes contadas en el G-code si se pudieron contar; si no, con wall_loops), `sin_capas_macizas` (lados en los que el ajuste aplicado deja 0 capas macizas y la malla tiene al menos 2 mm² de caras hacia ese lado, abajo sin contar las que apoyan en la cama: `lado`, `ajuste`, `area_malla_mm2` y `lineas` = tramos de Top surface o Bottom surface de la pieza en el G-code; con 0 líneas aplica falta_tapa, con alguna, comprobacion_sin_mirar), `perimetros` (`ajuste`: wall_loops que se aplicó a la pieza; `en_gcode`: paredes que cruza un rayo hacia dentro desde el lado más largo del corte, mediana de `capas_contadas` capas del medio de la pieza, o null) y `umbrales`. Con `mirado` falso, `motivo` (y `parcial` si fue por `capas`). No está si no se llegó a mirar el G-code.",
+        "type": "object",
+        "required": [
+          "mirado"
+        ],
+        "properties": {
+          "mirado": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "corto": {
+    "al_detalle": [
+      "impresion.claves",
+      "impresion.fuentes",
+      "impresion.derivados",
+      "impresion.origen",
+      "impresion.orientacion",
+      "laminado.3mf",
+      "laminado.ajustes.claves_cabecera",
+      "laminado.ajustes.claves_proyecto",
+      "laminado.ajustes.explicadas_por_motivo",
+      "laminado.ajustes.iguales",
+      "laminado.ajustes.n_solo_en_cabecera",
+      "laminado.ajustes_objeto",
+      "laminado.appimage",
+      "laminado.caja_en_cama",
+      "laminado.capas_contadas",
+      "laminado.desplazamiento",
+      "laminado.entrada",
+      "laminado.filamento_densidad_g_cm3",
+      "laminado.filamento_diametro_mm",
+      "laminado.filamento_g_total",
+      "laminado.filamento_mm_por_categoria",
+      "laminado.filamento_mm_por_tipo",
+      "laminado.filamento_mm_total",
+      "laminado.filamentos",
+      "laminado.gramos_custom",
+      "laminado.gramos_por_categoria",
+      "laminado.herramienta",
+      "laminado.piezas",
+      "laminado.proyecto",
+      "laminado.relativa_M83",
+      "laminado.resultado",
+      "laminado.segundos_laminado",
+      "laminado.soporte_usado",
+      "laminado.tiempo_modelo",
+      "laminado.tiempo_s",
+      "laminado.version_laminador",
+      "laminado.z_max_gcode",
+      "puerta.aceptados_fichero",
+      "puerta.criterio_niveles",
+      "puerta.entrada",
+      "puerta.huella",
+      "puerta.proceso",
+      "puerta.seguir",
+      "mallas"
+    ],
+    "umbrales": {
+      "paredes": [
+        "umbral_lineas",
+        "nivel_pared_perimetros_min"
+      ],
+      "huecos": [
+        "hueco_min",
+        "hueco_min_imprimible"
+      ],
+      "detalle": [
+        "detalle_min",
+        "tolerancia_detalle"
+      ],
+      "detalle_z": [
+        "detalle_min",
+        "tolerancia_detalle"
+      ],
+      "sobra": [
+        "detalle_min",
+        "tolerancia_sobra"
+      ],
+      "anchos": [
+        "ancho_min"
+      ],
+      "falta_tapa": [
+        "tapa_cubierta_min"
+      ],
+      "relleno_vacio": [
+        "relleno_cubierta_min"
+      ],
+      "pieza_no_cabe": [
+        "cama_xy",
+        "alto_impresion"
+      ]
+    },
+    "vara": {
+      "aceptados": {
+        "de_serie": "ninguno",
+        "en": "puerta.aceptados"
+      },
+      "cambios": {
+        "de_serie": "los ajustes del proyecto 3MF",
+        "en": "laminado.cambios"
+      },
+      "reglas": {
+        "de_serie": "las de la orden",
+        "en": "puerta.reglas_cambiadas"
+      }
+    }
+  },
+  "codigos": [
+    {
+      "codigo": "listo",
+      "veredicto": "pasa",
+      "frase": "Se imprime: {capas} capas, {gramos} g, {tiempo}. Ningún hallazgo."
+    },
+    {
+      "codigo": "listo_con_a_mirar",
+      "veredicto": "a_mirar",
+      "frase": "Se imprime, con {n} hallazgos a mirar."
+    },
+    {
+      "codigo": "relleno_vacio",
+      "veredicto": "a_mirar",
+      "frase": "Se imprime, pero va vacía por dentro en {n} de {de} capas: no reparte la masa ni aguanta como el sólido del CAD."
+    },
+    {
+      "codigo": "parte_sobre_soporte",
+      "veredicto": "a_mirar",
+      "frase": "Se imprime, pero {partes} va entera sobre soporte: no apoya en la cama ni en otra parte; mira que el soporte la aguante y que se pueda quitar."
+    },
+    {
+      "codigo": "ajustes_sin_causa",
+      "veredicto": "a_mirar",
+      "frase": "Laminado hecho, pero {n} ajustes del G-code difieren del proyecto sin causa conocida."
+    },
+    {
+      "codigo": "fallas_en_gcode",
+      "veredicto": "falla",
+      "frase": "No se imprime como está: {n_zonas} zonas con falla. La peor: {peor}."
+    },
+    {
+      "codigo": "regla_relajada_sin_aceptar",
+      "veredicto": "falla",
+      "frase": "Las reglas {reglas} están relajadas respecto a las de serie y nadie lo ha aceptado."
+    },
+    {
+      "codigo": "pieza_no_cabe",
+      "veredicto": "falla",
+      "frase": "La pieza no cabe en la cama del proyecto."
+    },
+    {
+      "codigo": "pieza_no_apoya",
+      "veredicto": "falla",
+      "frase": "La pieza no apoya en la cama: {motivo}."
+    },
+    {
+      "codigo": "sin_capas",
+      "veredicto": "falla",
+      "frase": "El laminador no saca ninguna capa de la pieza: {motivo}."
+    },
+    {
+      "codigo": "ajuste_no_llego",
+      "veredicto": "falla",
+      "frase": "Laminado hecho, pero {n} ajustes del proyecto no llegaron al G-code."
+    },
+    {
+      "codigo": "falta_tapa",
+      "veredicto": "falla",
+      "frase": "Falta la capa maciza en {n} caras de la pieza (la peor: {peor}): se lamina abierta, no como el sólido del CAD."
+    },
+    {
+      "codigo": "parcial_con_fallas",
+      "veredicto": "falla",
+      "frase": "Solo se miró una parte y ya hay {n_zonas} zonas con falla."
+    },
+    {
+      "codigo": "parcial_sin_fallas",
+      "veredicto": "no_evaluable",
+      "frase": "Solo se miró una parte, sin fallas en ella.",
+      "que_si_funcionaria": "Repetir sin `capas` para mirar la pieza entera."
+    },
+    {
+      "codigo": "comprobacion_sin_mirar",
+      "veredicto": "no_evaluable",
+      "frase": "No se pudo mirar: {que}.",
+      "que_si_funcionaria": "Laminar con un proyecto cuyo G-code traiga los datos que faltan en la cabecera."
+    },
+    {
+      "codigo": "tipo_de_linea_desconocido",
+      "veredicto": "no_evaluable",
+      "frase": "El G-code trae un tipo de línea que la orden no conoce: {tipo}.",
+      "que_si_funcionaria": "Usar una versión del laminador admitida, o una versión de la orden que conozca ese tipo."
+    },
+    {
+      "codigo": "laminado_fallido",
+      "veredicto": "no_evaluable",
+      "frase": "El laminador no terminó: {motivo}.",
+      "que_si_funcionaria": "Abrir el registro del laminado en la carpeta de detalle."
+    },
+    {
+      "codigo": "aviso_del_laminador",
+      "veredicto": "no_evaluable",
+      "frase": "El laminador avisa de algo que esta orden no mira: {avisos}.",
+      "que_si_funcionaria": "Corregir lo que dice el aviso (por ejemplo, apoyar la pieza o activar soportes en el proyecto) y repetir; la orden no mira voladizos ni partes en el aire."
+    },
+    {
+      "codigo": "proyecto_invalido",
+      "veredicto": "rechazado",
+      "frase": "El proyecto no se puede leer: {motivo}.",
+      "que_si_funcionaria": "Un 3MF de proyecto guardado por el laminador, completo."
+    },
+    {
+      "codigo": "proyecto_no_admitido",
+      "veredicto": "rechazado",
+      "frase": "El proyecto no es de un tipo admitido: {motivo}.",
+      "que_si_funcionaria": "Un proyecto de los tipos que lista `explicar`."
+    },
+    {
+      "codigo": "pieza_no_existe",
+      "veredicto": "rechazado",
+      "frase": "No existe la pieza {ruta}.",
+      "que_si_funcionaria": "Una ruta relativa a la carpeta base que exista.",
+      "retirado": true
+    },
+    {
+      "codigo": "formato_no_admitido",
+      "veredicto": "rechazado",
+      "frase": "La pieza {ruta} no es un STL ni un STEP.",
+      "que_si_funcionaria": "Exportar la pieza a STEP (un sólido) o a STL."
+    },
+    {
+      "codigo": "solido_no_valido",
+      "veredicto": "rechazado",
+      "frase": "La pieza {ruta} no es un sólido STEP válido: {motivo}.",
+      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por fichero; `medir` dice qué le pasa a este."
+    },
+    {
+      "codigo": "reglas_invalidas",
+      "veredicto": "rechazado",
+      "frase": "Las reglas no valen: {motivo}.",
+      "que_si_funcionaria": "Un fichero de reglas con nombres conocidos y valores coherentes (`explicar` los lista)."
+    },
+    {
+      "codigo": "ajuste_desconocido",
+      "veredicto": "rechazado",
+      "frase": "El ajuste {clave} no existe en el laminador.",
+      "que_si_funcionaria": "Una clave de ajuste que exista en el proyecto."
+    },
+    {
+      "codigo": "cambio_invalido",
+      "veredicto": "rechazado",
+      "frase": "El cambio {clave} = {valor} no es válido.",
+      "que_si_funcionaria": "Un valor del tipo y rango que admite ese ajuste."
+    },
+    {
+      "codigo": "capas_invalidas",
+      "veredicto": "rechazado",
+      "frase": "Las capas pedidas no valen: {motivo}.",
+      "que_si_funcionaria": "`capas` como [desde, hasta] con desde ≤ hasta, o sin `capas` para mirar la pieza entera."
+    },
+    {
+      "codigo": "aceptados_invalido",
+      "veredicto": "rechazado",
+      "frase": "El fichero de aceptados no se puede leer: {motivo}.",
+      "que_si_funcionaria": "Un fichero de aceptados escrito por la orden de aceptar."
+    }
+  ]
+}

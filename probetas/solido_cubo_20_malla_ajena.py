@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Probeta de medir: el cubo de 20 mm en `pieza.step` y, en `mallas/pieza.stl`, la malla que saca `medir` del cubo de
+21 mm (otro sólido).
+
+Uso: python probetas/solido_cubo_20_malla_ajena.py --salida DIR"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+if __package__:
+    from . import _malla
+    from . import _solido as S
+else:
+    import _malla
+    import _solido as S
+
+LADO_MALLA = 21.0
+
+FICHA = {
+    "nombre": "solido_cubo_20_malla_ajena",
+    "que_prueba": "La malla de un cubo de 21 mm junto al STEP del de 20: no es de este sólido.",
+    "cotas": {"lado_mm": 20.0, "lado_malla_mm": LADO_MALLA},
+    "caso": "malla-de-otro-solido",
+}
+
+
+def generar(carpeta: Path) -> list[Path]:
+    carpeta = _malla.carpeta_de_salida(carpeta)
+    return S.dejar(carpeta, {S.SOLIDO: S.texto_step(S.cubo()),
+                             S.MALLA: S.malla_de_medir(S.texto_step(S.cubo(LADO_MALLA)))})
+
+
+if __name__ == "__main__":
+    sys.exit(_malla.principal("solido_cubo_20_malla_ajena", generar, FICHA))

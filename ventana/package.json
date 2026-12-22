@@ -1,0 +1,40 @@
+{
+  "name": "talos-ventana-pagina",
+  "productName": "TALOS",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The TALOS desktop app: design parts with AI agents and check them in 3D.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/electron/main.cjs",
+  "scripts": {
+    "tipos": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.pruebas.json --noEmit",
+    "unidad": "node --import ./pruebas/idioma-es.ts --test --test-reporter=spec 'pruebas/unidad/*.test.ts' 'pruebas/unidad/*.test.mjs'",
+    "construir": "node pruebas/herramientas/construir.mjs",
+    "navegador": "playwright test --config pruebas/navegador/playwright.config.ts",
+    "electron": "playwright test --config pruebas/electron/playwright.config.ts",
+    "arrancar": "electron ."
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "fluorokit": "0.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "ajv": "8.20.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "tercera",
+  "version": "0.1.0",
+  "descripcion": "Orden de prueba del cotejo: recibe recibos de `segunda`.",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {
+      "recibos": {
+        "description": "Recibo de `segunda`.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-papel": "de_segunda",
+        "x-recibo-de": "segunda"
+      },
+      "etiqueta": {
+        "description": "Texto libre; otra etiqueta es otro trabajo.",
+        "type": "string"
+      }
+    }
+  },
+  "datos": {
+    "type": "object"
+  },
+  "codigos": [
+    {
+      "codigo": "hecho",
+      "veredicto": "pasa",
+      "frase": "Hecho."
+    }
+  ]
+}

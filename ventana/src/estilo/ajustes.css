@@ -1,0 +1,171 @@
+/* TALOS — la hoja de ajustes y lo que va en ella. Copiado del boceto C (boceto-c/estilo/pantallas.css: velo, hoja,
+   menú, buscador, bloques, ajustes, tarjetas, miniaturas de tema, muestras de acento y de letra), con sus medidas
+   sacadas de las capturas de Hermes (tabla en boceto-c/INFORME-BOCETO-C.md). Lo nuevo de la app va al final.
+   Solo variables: los colores del tema claro están aquí arriba y los del oscuro en tema-oscuro.css. Los del acento y
+   la letra, en temas.css. */
+
+/* ---------------------------------------------------------------- variables nuevas, tema claro */
+:root {
+  --fondo-bloque: color-mix(in srgb, var(--acento) 2%, #fbfbfc);   /* tarjeta de sección en ajustes */
+  --fondo-tarjeta: #ffffff;                                          /* opción dentro de una sección */
+  --raya-bloque: color-mix(in srgb, var(--acento) 9%, #eceef2);
+  --raya-tarjeta: color-mix(in srgb, var(--acento) 12%, #e3e6eb);
+  --velo: rgba(0, 0, 0, 0.22);                                       /* Hermes: bg-black/22, medido 255 → 199 */
+  --margen-hoja: 1.5rem;                                             /* medido: 18 px reducidos = 24 px */
+  --ancho-menu-hoja: 13rem;                                          /* Hermes: grid-cols-[13rem_…] */
+  --alto-fila-menu: 1.75rem;                                         /* Hermes: h-7; medido 20 px reducidos */
+  --ancho-contenido-hoja: 56rem;                                     /* medido: 660 px reducidos = 896 */
+}
+
+/* ================================================================ capa encima: velo y hoja */
+.velo { position: fixed; inset: 0; z-index: 40; background: var(--velo); backdrop-filter: blur(2px); }
+.hoja-ajustes { position: fixed; inset: var(--margen-hoja); z-index: 41; display: grid;
+  grid-template-columns: var(--ancho-menu-hoja) minmax(0, 1fr); min-height: 0; overflow: hidden;
+  background: var(--fondo); border: 1px solid var(--raya); border-radius: var(--radio-caja); box-shadow: var(--sombra-menu); }
+.hoja__cerrar { position: absolute; top: 0.875rem; right: 0.875rem; z-index: 3; }
+.hoja__buscador { position: absolute; top: 1.125rem; left: 50%; transform: translateX(-50%); z-index: 2;
+  width: min(36rem, 46%); }
+.buscador { display: flex; align-items: center; gap: var(--esp-2); height: 2rem; padding: 0 var(--esp-3);
+  border: 1px solid var(--raya-campo); border-radius: var(--radio-control); background: var(--fondo);
+  color: var(--tinta-3); font-size: var(--letra-peq); }
+.buscador .icono { width: var(--icono-peq); height: var(--icono-peq); }
+.buscador input { flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent; padding: 0; font-size: var(--letra-peq); color: var(--tinta); }
+.buscador input::placeholder { color: var(--tinta-3); }
+.buscador:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-halo); }
+
+/* menú de la hoja (columna izquierda) */
+.hoja-menu { display: flex; flex-direction: column; gap: 0.125rem; min-height: 0; overflow: auto;
+  padding: 2.875rem 0.625rem 0.75rem; background: var(--fondo-lateral); }
+.hoja-menu__fila { display: flex; align-items: center; gap: var(--esp-2); flex: 0 0 auto; height: var(--alto-fila-menu);
+  padding: 0 var(--esp-2); border: 1px solid transparent; border-radius: var(--radio-fila); background: transparent; text-align: left;
+  color: var(--tinta-2); font-size: var(--letra-base); text-decoration: none; white-space: nowrap; }
+.hoja-menu__fila .icono { width: 1rem; height: 1rem; color: var(--tinta-3); }
+.hoja-menu__fila span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hoja-menu__fila:hover { background: var(--fondo-encima); color: var(--tinta); }
+.hoja-menu__fila.es-elegida { background: var(--acento-relleno); border-color: var(--acento-borde); color: var(--tinta); }
+.hoja-menu__fila.es-elegida .icono { color: var(--tinta-2); }
+.hoja-menu__separador { flex: 0 0 auto; height: 1px; margin: 0.4375rem 0.25rem;
+  background: linear-gradient(90deg, var(--raya-suave), transparent 85%); }
+.hoja-menu__pie { margin-top: auto; display: flex; align-items: center; gap: var(--esp-1); padding-top: var(--esp-2); }
+
+/* contenido de la hoja */
+.hoja-cuerpo { position: relative; min-width: 0; min-height: 0; overflow: auto; padding: 2.875rem 4rem 3rem; }
+.hoja-cuerpo__ancho { max-width: var(--ancho-contenido-hoja); margin: 0 auto; }
+
+/* sección de ajustes como tarjeta (Hermes: borde 1 px, título 13 px, descripción 12 px, aparte a la derecha) */
+.bloque { margin: 0 0 1.375rem; padding: 0.75rem 0.75rem 0.75rem; border: 1px solid var(--raya-bloque);
+  border-radius: 0.25rem; background: var(--fondo-bloque); }
+.bloque__cabecera { display: flex; align-items: flex-start; gap: var(--esp-3); }
+.bloque__textos { flex: 1 1 auto; min-width: 0; }
+.bloque__titulo { margin: 0; font-size: var(--letra-base); font-weight: var(--peso-normal); line-height: 1.25rem; color: var(--tinta); }
+.bloque__texto { margin: 0.125rem 0 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
+.bloque__aparte { flex: 0 0 auto; }
+.bloque__cuerpo { margin-top: var(--esp-3); }
+
+/* fila de ajuste dentro de un bloque: textos a la izquierda, control a la derecha */
+.ajuste { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--esp-3); padding: var(--esp-3) 0; }
+.ajuste + .ajuste { border-top: 1px solid var(--raya-tabla); }
+.ajuste__nombre { font-size: var(--letra-base); color: var(--tinta); }
+.ajuste__texto { margin-top: 0.125rem; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
+.ajuste__control { display: flex; align-items: center; gap: var(--esp-2); justify-content: flex-end; }
+.ajuste__control .campo { width: 13rem; }
+.ruta-ajuste { font-family: var(--letra-mono); font-size: 0.6875rem; color: var(--tinta-2); padding: 0.125rem 0.375rem; border-radius: var(--radio-insignia);
+  background: var(--fondo-suave); box-shadow: inset 0 0 0 1px var(--raya-suave); white-space: nowrap; }
+
+/* opciones en tarjeta (Hermes: «Product» / «Technical» y los temas) */
+.tarjetas { display: grid; gap: 0.75rem; }
+.tarjetas--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tarjeta { position: relative; display: block; min-width: 0; padding: 0.6875rem 0.75rem; border: 1px solid var(--raya-tarjeta);
+  border-radius: 0.25rem; background: var(--fondo-tarjeta); color: var(--tinta); text-decoration: none; }
+.tarjeta:hover { background: var(--fondo-encima); }
+.tarjeta__nombre { display: flex; align-items: center; gap: var(--esp-2); min-height: 1.25rem; font-size: var(--letra-base); color: var(--tinta); }
+.tarjeta__texto { margin-top: 0.125rem; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
+.tarjeta--tema { padding: 0.5rem; }
+.tarjeta--tema .tarjeta__pie { padding: 0.75rem 0.25rem 0.125rem; }
+/* la elegida: círculo del color del texto con la marca dentro (medido en la captura de temas: 14 px reducidos ≈ 19) */
+.marca-elegida { margin-left: auto; flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem;
+  border-radius: 50%; background: var(--tinta); color: var(--fondo); }
+.marca-elegida .icono { width: 0.75rem; height: 0.75rem; stroke-width: 2; }
+
+/* miniatura de un tema (Hermes: h-20, raya izquierda w-12, dos barras y una píldora) con la columna derecha de TALOS.
+   Sus colores son los de cada tema (no cambian con el tema de la ventana): van en variables --m-* por tema. */
+.miniatura { position: relative; height: 5rem; overflow: hidden; display: flex; border-radius: 0.25rem;
+  border: 1px solid var(--m-raya); background: var(--m-fondo); }
+.miniatura__izq { flex: 0 0 2.75rem; border-right: 1px solid var(--m-raya); background: var(--m-lateral); padding: 0.75rem 0.375rem 0; }
+.miniatura__izq i { display: block; height: 0.25rem; margin-bottom: 0.3125rem; border-radius: 1px; background: var(--m-tinta-3); opacity: 0.55; }
+.miniatura__izq i:first-child { width: 70%; background: var(--m-acento); opacity: 1; }
+.miniatura__centro { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.4375rem; padding: 0.75rem; min-width: 0; }
+.miniatura__barra { height: 0.625rem; width: 4rem; max-width: 80%; border-radius: 999px; background: var(--m-tinta); }
+.miniatura__barra--2 { height: 0.5rem; width: 6rem; background: var(--m-tinta-3); }
+.miniatura__caja { margin-top: auto; align-self: flex-end; height: 1.25rem; width: 4rem; border-radius: 999px; border: 1px solid var(--m-caja); background: var(--m-fondo); }
+.miniatura__der { flex: 0 0 3.25rem; border-left: 1px solid var(--m-raya); padding: 0.75rem 0.375rem 0; }
+.miniatura__der i { display: block; height: 0.25rem; margin-bottom: 0.3125rem; border-radius: 1px; background: var(--m-tinta-3); opacity: 0.55; }
+.miniatura__der i:first-child { width: 60%; background: var(--m-acento); opacity: 1; }
+.miniatura--partida { background: linear-gradient(115deg, var(--m-partida-1) 0 50%, var(--m-partida-2) 50% 100%); }
+.miniatura--partida .miniatura__izq { background: transparent; }
+.tema-claro-m { --m-fondo: #ffffff; --m-lateral: #ffffff; --m-raya: #dfeaff; --m-tinta: #1d2027; --m-tinta-3: #737a88; --m-caja: #c8d9fe; --m-acento: #0053fd; }
+.tema-oscuro-m { --m-fondo: #060607; --m-lateral: #060607; --m-raya: #2a2b30; --m-tinta: #f2f2f2; --m-tinta-3: #9a9ba1; --m-caja: #2a2b30; --m-acento: #86abff; }
+.tema-partido-m { --m-fondo: transparent; --m-lateral: transparent; --m-raya: #9aa3b5; --m-tinta: #8a8f9a; --m-tinta-3: #8a8f9a; --m-caja: #9aa3b5; --m-acento: #3d7bff;
+  --m-partida-1: #ffffff; --m-partida-2: #060607; }
+
+/* muestra de un acento (sus colores son los de ese acento, no los de la ventana) */
+.acento-muestra { display: flex; align-items: center; gap: var(--esp-2); height: 2.75rem; padding: 0 0.625rem; border-radius: 0.25rem;
+  border: 1px solid var(--raya-tarjeta); background: var(--fondo); }
+.acento-muestra__rotulo { font-size: 0.5625rem; font-weight: var(--peso-fuerte); letter-spacing: 0.16em; text-transform: uppercase; color: var(--a); }
+.acento-muestra__fila { flex: 1 1 auto; height: 1.125rem; border-radius: 2px; background: color-mix(in srgb, var(--a) 9%, var(--fondo));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 18%, var(--fondo)); }
+.acento-muestra__boton { width: 2.25rem; height: 1.125rem; border-radius: 2.5px; background: var(--a); }
+.acento-muestra__rotulo { color: color-mix(in srgb, var(--a) 88%, #000); }
+:root[data-tema="oscuro"] .acento-muestra__rotulo { color: color-mix(in srgb, var(--a) 50%, #fff); }
+
+/* muestra de letra */
+.letra-muestra { margin-top: var(--esp-3); padding: var(--esp-3); border-radius: 0.25rem; border: 1px dashed var(--raya-tarjeta); color: var(--tinta-2); }
+.letra-muestra b { font-weight: var(--peso-normal); color: var(--tinta); }
+
+/* pantallas pequeñas (1440 × 900 y menos): menos aire en la hoja */
+@media (max-width: 1500px) {
+  .hoja-cuerpo { padding-left: 2.5rem; padding-right: 2.5rem; }
+}
+@media (max-width: 1300px) {
+  .hoja-cuerpo { padding-left: 2rem; padding-right: 2rem; }
+}
+
+/* ================================================================ lo que no estaba en el boceto (la app de verdad) */
+.capa-ajustes { display: contents; }
+.hoja-menu__fila, button.tarjeta { font: inherit; cursor: pointer; }
+button.tarjeta { width: 100%; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
+.hoja-menu__hueco { flex: 0 0 auto; height: 0.875rem; }        /* el hueco antes de «Acerca de» (boceto: 0,875rem) */
+.hoja-cuerpo__ancho > div:first-child > .bloque:first-child, .hoja-cuerpo__ancho > :first-child:not(div) { margin-top: 0; }
+.icono .icono__pomo { fill: var(--fondo); }
+.boton-icono:hover .icono__pomo { fill: var(--fondo-encima); }
+.acento-muestra--azul { --a: #0053fd; }
+.acento-muestra--indigo { --a: #4b4fd6; }
+.acento-muestra--teja { --a: #c4501b; }
+.acento-hex { font-size: 0.625rem; }
+.miniatura__izq i.miniatura__80 { width: 80%; }
+.miniatura__izq i.miniatura__55 { width: 55%; }
+.miniatura__der i.miniatura__75 { width: 75%; }
+.ajuste--primero { padding-top: 0; }
+.ajustes-aviso { margin: 0 0 var(--esp-3); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.bloque .ajustes-aviso, .bloque .ajustes-nota { margin: var(--esp-2) 0 0; }
+/* El error de guardar va arriba de la hoja, pero el ajuste cambiado puede estar abajo: se queda pegado arriba de lo
+   que se ve mientras se desplaza (si no, el cambio se ve aplicado y nada dice que no se guardó). */
+.hoja-cuerpo__ancho > [data-ajustes-error] { position: sticky; top: 0; z-index: 1; padding: var(--esp-2) 0; background: var(--fondo); }
+.ajustes-nota { margin: 0 0 var(--esp-3); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
+.sin-resultados { display: flex; flex-direction: column; align-items: center; gap: var(--esp-1); padding: var(--esp-6) 0; text-align: center;
+  font-size: var(--letra-peq); color: var(--tinta-3); }
+.sin-resultados strong { font-weight: var(--peso-normal); font-size: var(--letra-base); color: var(--tinta); }
+.acerca-cabecera { display: flex; align-items: center; gap: var(--esp-3); margin: 0 0 var(--esp-4); }
+.acerca-cabecera img { width: 2.25rem; height: 2.25rem; border-radius: 6px; }
+.acerca-cabecera__nombre { font-size: var(--letra-titulo); color: var(--tinta); }
+/* «Usar TALOS desde tu agente»: un bloque por programa, con su texto para copiar */
+.tu-agente { padding: var(--esp-3) 0; }
+.tu-agente + .tu-agente { border-top: 1px solid var(--raya-tabla); }
+.tu-agente__cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); }
+.tu-agente__programa { font-size: var(--letra-base); color: var(--tinta); }
+.bloque .tu-agente__donde { margin-top: var(--esp-1); }
+.tu-agente__texto { margin: var(--esp-2) 0 0; padding: var(--esp-2) var(--esp-3); overflow-x: auto; border-radius: var(--radio-insignia);
+  background: var(--fondo-suave); box-shadow: inset 0 0 0 1px var(--raya-suave); font: var(--peso-normal) 0.6875rem / 1.5 var(--letra-mono);
+  color: var(--tinta-2); white-space: pre; user-select: text; }
+.tu-agente__fuente .ruta-ajuste { white-space: normal; overflow-wrap: anywhere; }
+.tu-agente__no-cubre { margin: 0 0 var(--esp-2); padding-left: 1.1rem; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }

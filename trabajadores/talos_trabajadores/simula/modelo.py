@@ -1,0 +1,216 @@
+"""El MJCF del conjunto y lo que se le pregunta a MuJoCo.
+
+Un cuerpo de MuJoCo por grupo rígido: el de la base, fijo al mundo; el de cada junta, hijo del grupo de su padre, con
+una articulación de giro en el eje declarado. Con las juntas a cero el sistema de cada cuerpo es el del conjunto
+(`pos` 0): así cada masa, cada unión y cada eje se escriben con sus coordenadas del conjunto. Unidades del MJCF: m, kg,
+N·m y radianes. Un actuador de posición por junta con `forcerange` = ± el par de bloqueo (para simular después; esta
+orden no integra en el tiempo). Los números se escriben con `repr`: el mismo conjunto da los mismos bytes."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from xml.sax.saxutils import quoteattr
+
+import numpy as np
+
+from ..comun.codigos import Parada
+from . import masas as M
+
+G0 = 9.80665                       # m/s², gravedad estándar
+PAR_CERO = 1e-9                    # N·m: por debajo, la junta no pide par (margen sin límite)
+KP_GRADOS = 5.0                    # el actuador de posición da su par de bloqueo a 5° de error (ganancia supuesta)
+
+
+@dataclass
+class Cuerpo:
+    nombre: str                    # el de MuJoCo: la base o el hijo de su junta
+    raiz: str                      # la raíz del grupo rígido (encaja._grupos)
+    padre: str | None = None       # el cuerpo de MuJoCo del que cuelga
+    junta: dict | None = None      # la junta que lo mueve (None en la base)
+    hijos: list = field(default_factory=list)
+
+
+def arbol(c: dict, raices: dict, nodo) -> dict:
+    """{nombre: Cuerpo} en orden de la base hacia fuera. `nodo(x)`: el nodo de grupos de un cuerpo del conjunto. Un
+    grupo que cuelga de dos juntas, o que no llega a la base por juntas → Parada conjunto_invalido."""
+    base = raices[nodo(c["base"])]
+    por_raiz = {base: Cuerpo(c["base"], base)}
+    pendientes = list(c["juntas"])
+    hijo_de: dict = {}
+    for j in pendientes:
+        r = raices[nodo(j["hijo"])]
+        if r == base:
+            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} mueve la base ({c['base']}), que queda fija")
+        if r in hijo_de:
+            raise Parada("conjunto_invalido", motivo=f"{j['hijo']} cuelga de dos juntas ({hijo_de[r]['id']} y "
+                                                     f"{j['id']}): simula solo admite cadenas abiertas")
+        hijo_de[r] = j
+    while pendientes:
+        avanza = False
+        for j in list(pendientes):
+            rp, rh = raices[nodo(j["padre"])], raices[nodo(j["hijo"])]
+            if rp in por_raiz:
+                padre = por_raiz[rp]
+                por_raiz[rh] = Cuerpo(j["hijo"], rh, padre.nombre, j)
+                padre.hijos.append(j["hijo"])
+                pendientes.remove(j)
+                avanza = True
+        if not avanza:
+            j = pendientes[0]
+            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} no llega a la base {c['base']}: su padre "
+                                                     f"{j['padre']} no está unido a ella ni por uniones ni por juntas")
+    cuerpos = {cu.nombre: cu for cu in por_raiz.values()}
+    sueltos = sorted({r for r in raices.values()} - set(por_raiz))
+    if sueltos:
+        nombres = sorted(n for n, r in raices.items() if r == sueltos[0] and "." not in n) or [sueltos[0]]
+        raise Parada("conjunto_invalido", motivo=f"{nombres[0]} no está unido a la base {c['base']} ni por uniones ni "
+                                                 "por juntas")
+    return cuerpos
+
+
+def _n(x: float) -> str:
+    return repr(float(x) + 0.0)
+
+
+def _v(v) -> str:
+    return " ".join(_n(x) for x in v)
+
+
+def inercial(lista: list) -> str | None:
+    """La etiqueta <inertial> de las masas de un cuerpo (kg, m, kg·m²), o None si no lleva ninguna."""
+    if not lista:
+        return None
+    m, c, inercia = M.combinar(lista)
+    i = inercia * 1e-9                                         # g·mm² → kg·m²
+    full = (i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2])
+    return f'<inertial pos="{_v(c / 1000)}" mass="{_n(m / 1000)}" fullinertia="{_v(full)}"/>'
+
+
+def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> str:
+    """El MJCF. `bloqueos`: junta → par de bloqueo (N·m) de su actuador."""
+    g = np.asarray(gravedad, dtype=float)
+    g = g / np.linalg.norm(g) * G0
+    por_cuerpo: dict = {}
+    for x in masas:
+        por_cuerpo.setdefault(x.cuerpo, []).append(x)
+    lineas = ['<mujoco model=' + quoteattr(f"talos-simula {nombre}") + '>',
+              "  <!-- Escrito por la orden simula de TALOS. Sistema del conjunto con las juntas a cero; m, kg, N·m, "
+              "rad. Un cuerpo por grupo rígido. -->",
+              '  <compiler angle="radian" autolimits="true"/>',
+              f'  <option gravity="{_v(g)}"/>',
+              "  <worldbody>"]
+
+    def escribir(cu: Cuerpo, sangria: str):
+        lineas.append(f'{sangria}<body name={quoteattr(cu.nombre)} pos="0 0 0">')
+        if cu.junta is not None:
+            j = cu.junta
+            d = np.asarray(j["eje"]["direccion"], dtype=float)
+            lo, hi = (math.radians(a) for a in j["limites_grados"])
+            lineas.append(f'{sangria}  <joint name={quoteattr(j["id"])} type="hinge" '
+                          f'pos="{_v(np.asarray(j["eje"]["punto_mm"], dtype=float) / 1000)}" '
+                          f'axis="{_v(d / np.linalg.norm(d))}" range="{_n(lo)} {_n(hi)}"/>')
+        etiqueta = inercial(por_cuerpo.get(cu.nombre, []))
+        if etiqueta:
+            lineas.append(f"{sangria}  {etiqueta}")
+        for h in cu.hijos:
+            escribir(cuerpos[h], sangria + "  ")
+        lineas.append(f"{sangria}</body>")
+    base = next(cu for cu in cuerpos.values() if cu.junta is None)
+    escribir(base, "    ")
+    lineas.append("  </worldbody>")
+    lineas.append(f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; kp (supuesto) da ese par a "
+                  f"{KP_GRADOS:g}° de error. -->")
+    lineas.append("  <actuator>")
+    for cu in cuerpos.values():
+        if cu.junta is None:
+            continue
+        j = cu.junta
+        par = bloqueos[j["id"]]
+        lo, hi = (math.radians(a) for a in j["limites_grados"])
+        lineas.append(f'    <position name={quoteattr(j["id"])} joint={quoteattr(j["id"])} '
+                      f'kp="{_n(par / math.radians(KP_GRADOS))}" forcerange="{_n(-par)} {_n(par)}" '
+                      f'ctrlrange="{_n(lo)} {_n(hi)}"/>')
+    lineas.append("  </actuator>")
+    lineas.append("</mujoco>")
+    return "\n".join(lineas) + "\n"
+
+
+def _mujoco():
+    import mujoco
+    return mujoco
+
+
+def cargar(xml: str, avisos: list | None = None):
+    """El modelo de MuJoCo, o Parada modelo_no_carga con su mensaje. Los avisos de MuJoCo van a `avisos` (sin
+    manejador, MuJoCo los escribe en MUJOCO_LOG.TXT de la carpeta en que corre)."""
+    mj = _mujoco()
+    recogidos = [] if avisos is None else avisos
+    antes = mj.get_mju_user_warning()
+    mj.set_mju_user_warning(lambda texto: recogidos.append(" ".join(str(texto).split())[:400]))
+    try:
+        return mj.MjModel.from_xml_string(xml)
+    except ValueError as e:
+        motivo = " ".join(str(e).split())
+        raise Parada("modelo_no_carga", motivo=motivo[:400]) from None
+    finally:
+        mj.set_mju_user_warning(antes)
+
+
+def masa_g(model) -> float:
+    """La masa de todos los cuerpos del modelo (sin el mundo), en g."""
+    return float(np.sum(model.body_mass[1:])) * 1000
+
+
+@dataclass
+class Postura:
+    """Lo que dice MuJoCo de una postura: el giro y el traslado de cada cuerpo (mm) y el eje de cada junta."""
+    R: dict
+    t: dict
+    ejes: dict                     # junta → (punto mm, dirección unitaria)
+
+    def punto(self, cuerpo: str, p) -> np.ndarray:
+        return self.R[cuerpo] @ np.asarray(p, dtype=float) + self.t[cuerpo]
+
+
+class Simulador:
+    def __init__(self, model, avisos: list | None = None):
+        mj = _mujoco()
+        self.avisos = [] if avisos is None else avisos
+        mj.set_mju_user_warning(lambda texto: self.avisos.append(" ".join(str(texto).split())[:400]))
+        self.mj, self.model = mj, model
+        self.model.opt.disableflags |= int(mj.mjtDisableBit.mjDSBL_CONSTRAINT)   # sin límites ni contactos
+        self.data = mj.MjData(model)
+
+    def _poner(self, postura: dict):
+        self.data.qpos[:] = 0
+        self.data.qvel[:] = 0
+        self.data.qacc[:] = 0
+        for junta, grados in postura.items():
+            self.data.qpos[self.model.joint(junta).qposadr[0]] = math.radians(grados)
+
+    def par(self, postura: dict) -> dict:
+        """junta → par (N·m) que tiene que hacer su actuador para sostener la postura quieta (mj_inverse con
+        velocidad y aceleración cero)."""
+        self._poner(postura)
+        self.mj.mj_inverse(self.model, self.data)
+        return {self.model.joint(i).name: float(self.data.qfrc_inverse[self.model.jnt_dofadr[i]])
+                for i in range(self.model.njnt)}
+
+    def postura(self, postura: dict) -> Postura:
+        self._poner(postura)
+        self.mj.mj_kinematics(self.model, self.data)
+        R, t = {}, {}
+        for b in range(1, self.model.nbody):
+            nombre = self.model.body(b).name
+            R[nombre] = self.data.xmat[b].reshape(3, 3).copy()
+            t[nombre] = self.data.xpos[b] * 1000
+        ejes = {self.model.joint(i).name: (self.data.xanchor[i] * 1000, self.data.xaxis[i].copy())
+                for i in range(self.model.njnt)}
+        return Postura(R, t, ejes)
+
+
+def angulos(limites, paso: float) -> list:
+    """De limites[0] a limites[1] con el paso, los dos extremos y el cero (el barrido de encaja)."""
+    from ..encaja.operacion import _angulos
+    return _angulos(limites, paso)

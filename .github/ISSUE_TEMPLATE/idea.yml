@@ -1,0 +1,38 @@
+name: Idea or proposal
+description: A new feature, a change of behaviour or a question. Discussed before any code is written.
+title: "Idea: "
+labels: ["type/idea", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are discussed here before anyone writes code; once a maintainer accepts one, it becomes a task.
+        Please write in English. Check [ROADMAP.md](https://github.com/talosatelier/talos/blob/main/ROADMAP.md) first: it may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Who needs it and what they cannot do today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would like TALOS to do. Rough is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - "Yes, if it is accepted"
+        - "Maybe, with some guidance"
+        - "No, it is only an idea"
+    validations:
+      required: true

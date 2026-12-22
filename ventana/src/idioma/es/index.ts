@@ -1,0 +1,19 @@
+// El diccionario español: la referencia. Cada grupo en su fichero (el de su parte de la ventana); una clave, en un solo
+// grupo (lo mira una prueba).
+import { AJUSTES } from './ajustes.ts'
+import { APP } from './app.ts'
+import { PRUEBAS } from './pruebas.ts'
+import { SIM } from './sim.ts'
+import { VISOR } from './visor.ts'
+import { FOTOS } from './fotos.ts'
+import { AGENTES } from './agentes.ts'
+import { DATOS } from './datos.ts'
+import { PRINCIPAL } from './principal.ts'
+import { LANZADOR } from './lanzador.ts'
+import { MOTOR } from './motor.ts'
+import { RESTO } from './resto.ts'
+import { CUENTAS } from './cuentas.ts'
+
+export const GRUPOS = { AJUSTES, APP, PRUEBAS, SIM, VISOR, FOTOS, AGENTES, DATOS, PRINCIPAL, LANZADOR, MOTOR, RESTO, CUENTAS } as const
+
+export const ES = { ...AJUSTES, ...APP, ...PRUEBAS, ...SIM, ...VISOR, ...FOTOS, ...AGENTES, ...DATOS, ...PRINCIPAL, ...LANZADOR, ...MOTOR, ...RESTO, ...CUENTAS } as const

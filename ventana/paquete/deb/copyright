@@ -1,0 +1,37 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: TALOS
+Upstream-Contact: TALOS <talosteam.dev@gmail.com>
+Source: https://github.com/talosatelier/talos
+
+Files: *
+Copyright: 2026 AAlexmc and the TALOS contributors
+License: MIT
+Comment: TALOS es la página (opt/TALOS/resources/app.asar) y los programas (opt/TALOS/resources/).
+ Lo de terceros que llevan dentro (react, three, las letras Selawik y JetBrains Mono, los crates de Rust)
+ conserva su licencia; sus textos van en /opt/TALOS/resources/licencias/.
+
+Files: opt/TALOS/talos opt/TALOS/chrome-sandbox opt/TALOS/chrome_crashpad_handler opt/TALOS/*.so opt/TALOS/*.so.*
+ opt/TALOS/*.pak opt/TALOS/*.bin opt/TALOS/*.dat opt/TALOS/*.json opt/TALOS/locales/* opt/TALOS/LICENSE*
+Copyright: Electron contributors; GitHub Inc.; The Chromium Authors y los de cada componente de Chromium
+License: Electron-Chromium
+ Electron 45.6.1 (MIT) y Chromium con lo que lleva, cada uno con su licencia:
+ textos en /opt/TALOS/LICENSE.electron.txt y /opt/TALOS/LICENSES.chromium.html.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.

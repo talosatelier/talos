@@ -1,0 +1,6 @@
+node_modules/
+dist/
+salidas/
+test-results/
+playwright-report/
+*.tsbuildinfo

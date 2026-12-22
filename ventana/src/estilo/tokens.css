@@ -1,0 +1,165 @@
+/* TALOS — variables de la interfaz (tema claro).
+   Valores sacados de la app de escritorio de Hermes Agent (MIT, Nous Research 2025), tema claro «Nous» tal como se
+   ve en sus capturas (hoy se llama `nous-alt` en su código), y medidos sobre las capturas cuando el código no basta.
+   De dónde sale cada valor: INFORME-BOCETO-B.md, tabla «valor → fichero y línea».
+   Solo variables: ni selectores de componentes ni reglas de página. Se enlaza antes que componentes.css. */
+
+/* ---------------------------------------------------------------- letra
+   En el boceto, las @font-face iban aquí con los ficheros al lado. En la ventana las letras son dependencias de npm
+   (registro oficial) y sus @font-face están en letras.css; la licencia de cada una, en LICENCIAS.md. */
+
+:root {
+  color-scheme: light;
+
+  /* ---------------------------------------------------------------- acento: UNA variable; lo pálido se deriva */
+  --acento: #0053fd;
+  --acento-texto: color-mix(in srgb, var(--acento) 88%, #000);          /* rótulos y enlaces: el mismo tono, un pelo más hondo */
+  --acento-relleno: color-mix(in srgb, var(--acento) 9%, #fff);          /* fila elegida */
+  --acento-borde: color-mix(in srgb, var(--acento) 16%, #fff);           /* borde de la fila elegida */
+  --acento-halo: color-mix(in srgb, var(--acento) 12%, transparent);     /* halo de foco y de la caja de escribir */
+  --acento-tinte: color-mix(in srgb, var(--acento) 30%, #fff);           /* la pieza elegida en el visor */
+  --sobre-acento: #fcfcfc;
+
+  /* ---------------------------------------------------------------- superficies: blanco puro */
+  --fondo: #ffffff;
+  --fondo-lateral: #ffffff;
+  --fondo-flotante: #ffffff;
+  --fondo-suave: color-mix(in srgb, var(--acento) 3%, #f7f8fa);          /* relleno de botón secundario, código en línea */
+  --fondo-encima: color-mix(in srgb, var(--acento) 4%, #f6f7f9);         /* fila bajo el ratón */
+  --fondo-insignia: color-mix(in srgb, var(--acento) 5%, #fff);
+  --fondo-escritorio: #e9ecf1;                                           /* solo el boceto: lo que hay fuera de la ventana */
+
+  /* ---------------------------------------------------------------- texto: gris pizarra; lo secundario, gris azulado */
+  --tinta: #1d2027;
+  --tinta-2: #434956;
+  --tinta-3: #5f6572;  /* AA en el papel (5,85); antes #737a88 (4,31) */
+  --tinta-4: #5f6572;  /* AA en el papel; antes #a3aab6 (2,34) */
+  --tinta-insignia: #646b7b;
+
+  /* ---------------------------------------------------------------- líneas de 1 px, azul muy pálido */
+  --raya: color-mix(in srgb, var(--acento) 12.5%, #fff);                 /* separación de paneles, caja de escribir */
+  --raya-suave: color-mix(in srgb, var(--acento) 8%, #fff);              /* bajo la barra de arriba, entre bloques */
+  --raya-tabla: color-mix(in srgb, var(--acento) 3%, #eef0f3);           /* entre filas de una tabla: apenas se ve */
+  --raya-campo: color-mix(in srgb, var(--acento) 18%, #e4e8f0);          /* borde de campos y selectores */
+  --raya-flotante: color-mix(in srgb, currentColor 6%, transparent);     /* con --sombra-flotante */
+
+  /* ---------------------------------------------------------------- estado: pequeño, nunca en superficies */
+  --bien: #1f8a65;
+  --mirar: #b07112;
+  --falla: #cf2d56;
+  --sin-hacer: var(--tinta-4);
+  --trabajando: var(--acento);
+  --fondo-bien: color-mix(in srgb, var(--bien) 10%, #fff);
+  --fondo-mirar: color-mix(in srgb, var(--mirar) 11%, #fff);
+  --letra-insignia-mirar: #945f0f;  /* letra de la insignia ámbar: mismo tono que --mirar, más honda (4,71 sobre --fondo-mirar; con --mirar, 3,53) */
+  --fondo-falla: color-mix(in srgb, var(--falla) 9%, #fff);
+
+  /* ---------------------------------------------------------------- letra */
+  --letra: "Selawik", "Segoe UI", "Segoe WPC", system-ui, sans-serif;
+  --letra-mono: "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+  --peso-normal: 400;
+  --peso-medio: 500;      /* Selawik no tiene 500: cae en la normal, como Segoe UI en Hermes */
+  --peso-fuerte: 600;
+
+  /* tamaños en rem: la raíz cambia con la pantalla (ver --raiz-*) y todo escala con ella */
+  --letra-base: 0.8125rem;        /* filas, texto */
+  --letra-peq: 0.75rem;           /* segunda línea, pestañas, campos */
+  --letra-mini: 0.6875rem;        /* barra de estado, metadatos */
+  --letra-rotulo: 0.64rem;        /* RÓTULOS en mayúsculas */
+  --letra-insignia: 0.65rem;
+  --letra-titulo: 0.9375rem;      /* nombre de la pieza en su panel */
+  --letra-grande: 1.25rem;        /* título de página (modo extenso) */
+  --interlineado: 1.385;          /* 1.125rem / 0.8125rem */
+  --interlineado-peq: 1.333;      /* 1rem / 0.75rem */
+  --espaciado-rotulo: 0.16em;
+  --espaciado-rotulo-gris: 0.12em;
+
+  /* ---------------------------------------------------------------- espacio (pasos de 0,25 rem) */
+  --esp-px: 1px;
+  --esp-05: 0.125rem;
+  --esp-1: 0.25rem;
+  --esp-15: 0.375rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-5: 1.25rem;
+  --esp-6: 1.5rem;
+  --esp-8: 2rem;
+  --esp-10: 2.5rem;
+
+  /* ---------------------------------------------------------------- medidas de la ventana */
+  --alto-barra-titulo: 2.125rem;  /* 34 px */
+  --alto-barra-estado: 1.25rem;   /* 20 px */
+  --alto-fila: 1.625rem;          /* 26 px */
+  --alto-fila-doble: 3rem;
+  --alto-control: 1.5rem;         /* 24 px: botones de icono */
+  --alto-pestana: 1.75rem;
+  --icono: 0.875rem;              /* 14 px */
+  --icono-peq: 0.75rem;
+  --guia-fila: 0.875rem;          /* hueco fijo delante del texto de cada fila */
+  --ancho-izquierda: 15.5rem;
+  --ancho-derecha: 23rem;
+  --ancho-izquierda-min: 14rem;
+  --ancho-derecha-min: 18rem;
+  --ancho-caja-escribir: 46rem;
+  --sangria-lateral: 0.5rem;
+
+  /* ---------------------------------------------------------------- radios: casi rectos */
+  --radio-control: 2.5px;         /* botones de texto, campos */
+  --radio-insignia: 3px;
+  --radio-icono: 4px;             /* botones de icono */
+  --radio-fila: 0.1rem;
+  --radio-caja: 0.3rem;           /* caja de escribir, tarjetas flotantes */
+  --radio-ventana: 10px;
+  --radio-redondo: 999px;
+
+  /* ---------------------------------------------------------------- sombras */
+  --sombra-flotante:
+    0 0.125rem 0.25rem -0.125rem color-mix(in srgb, #000 7%, transparent),
+    0 0.5rem 0.75rem -0.375rem color-mix(in srgb, #000 6%, transparent),
+    0 1.25rem 1.75rem -0.875rem color-mix(in srgb, #000 6%, transparent);
+  --sombra-menu:
+    0 0 0 1px color-mix(in srgb, var(--tinta) 8%, transparent),
+    0 0.25rem 1rem color-mix(in srgb, #000 8%, transparent),
+    0 1rem 2rem -1.5rem color-mix(in srgb, #000 18%, transparent);
+  --sombra-campo: inset 0 1px 1px color-mix(in srgb, #000 6%, transparent);
+  --sombra-caja: 0 0.0625rem 0.125rem color-mix(in srgb, #000 5%, transparent), 0 0 0 3px var(--acento-halo);
+  --sombra-ventana: 0 1px 2px rgba(15, 20, 30, 0.06), 0 12px 32px -12px rgba(15, 20, 30, 0.18);
+
+  /* ---------------------------------------------------------------- movimiento */
+  --rapido: 100ms;
+  --curva: ease-out;
+
+  /* ---------------------------------------------------------------- tamaño de la raíz según la pantalla */
+  --raiz-normal: 16px;       /* hasta 2200 px de ancho: 1366 × 768 y 1920 × 1080, como la referencia */
+  --raiz-ancha: 18px;        /* desde 2200 px (2490 × 1300): la letra no se queda diminuta */
+
+  /* ---------------------------------------------------------------- lo que antes iba suelto en los componentes
+     (mismos valores que tenían); el tema oscuro los cambia en tema-oscuro.css */
+  --acento-encima: color-mix(in srgb, var(--acento) 90%, #000);          /* botón bajo el ratón */
+  --campo-encima: color-mix(in srgb, var(--acento) 30%, #dfe4ec);        /* borde de un campo bajo el ratón */
+  --tinta-encima-oscuro: color-mix(in srgb, var(--tinta) 85%, #fff);
+  --tinta-encima-redondo: color-mix(in srgb, var(--tinta) 82%, #fff);
+  --fondo-mio: color-mix(in srgb, var(--acento) 3%, #fff);               /* mensaje propio en una conversación */
+  --dato-cifra: #3b4a6b;                                                 /* números y textos en datos y código */
+  --dato-texto: #4b5b2a;
+  --seleccion: color-mix(in srgb, #ffd24a 55%, transparent);
+  --sombra-opcion: 0 0 0 1px var(--raya), 0 1px 1px color-mix(in srgb, #000 4%, transparent);
+  --sombra-pomo: 0 1px 2px color-mix(in srgb, #000 12%, transparent);
+
+  /* visor 3D: fondo, ejes, sombra en el suelo (las piezas tienen su color de material, el mismo en los dos temas) */
+  --visor-fondo: #ffffff;
+  --visor-ejes: #5b6170;
+  --visor-sombra: #202226;
+  /* marcas de una simulación encima del campo (el campo no cambia con el tema): las de las imágenes de quien simuló */
+  --visor-sim-contorno: #808080;             /* contorno sin deformar, a --visor-sim-contorno-opacidad (el visor lee #rrggbb; lo que el construir acorta, «gray» o «#000», cae en su de serie, que es este mismo) */
+  --visor-sim-contorno-opacidad: 0.15;
+  --visor-sim-apoyo: #000000;                /* puntos de los apoyos, a medias */
+  --visor-sim-carga: #8a008a;                /* el valor de cada carga («10 N»), junto a su flecha magenta */
+  --muestra-pieza: #cfd1d4;              /* = COLOR_PIEZA del visor */
+  --muestra-pieza-borde: #b6b9be;
+  --muestra-componente: #34363b;         /* = COLOR_COMPONENTE */
+  --muestra-componente-borde: transparent;
+  --muestra-tornillo: #c3c6cb;           /* = COLOR_TORNILLO */
+  --muestra-tornillo-borde: #a4a8ae;
+}

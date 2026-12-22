@@ -1,0 +1,308 @@
+{
+  "formato": "talos-casos/1",
+  "orden": "encaja",
+  "nota": "Cada probeta deja en la carpeta base el conjunto (`conjunto.json`), sus STEP o STL (`piezas/`) y la ficha del servo (`fichas/xl330-m288-t.json`); la petición base es la de la rodilla: {\"conjunto\": \"conjunto.json\", \"solidos\": [\"piezas/muslo.step\", \"piezas/tibia.step\"], \"fichas\": [\"fichas/xl330-m288-t.json\"]} (probetas/_rodilla.py, PETICION), y cada caso cambia lo suyo. Ningún caso necesita Bambu Studio. La rodilla con el servo de verdad no puede dar «pasa» mientras su ficha tenga cotas sin contrastar con un servo en la mano (D-044).",
+  "casos": [
+    {
+      "id": "dos-piezas-sanas",
+      "que_prueba": "Dos piezas impresas atornilladas, con su montaje y su holgura: pasa limpio",
+      "probeta": "probetas/conjunto_dos_piezas.py",
+      "peticion": {
+        "solidos": [
+          "piezas/base.step",
+          "piezas/tapa.step"
+        ],
+        "fichas": []
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "encaja",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-sana",
+      "que_prueba": "La rodilla bien hecha encaja, y queda «a mirar» porque la ficha del servo no está contrastada",
+      "probeta": "probetas/conjunto_rodilla.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "encaja_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-con-hueco",
+      "que_prueba": "La rodilla en horquilla del agente (encargo D1, caso A): doce tornillos que cierran 0,25 mm de hueco y el brazo de la rueda loca en las zonas de cable supuestas del servo: «a mirar»",
+      "probeta": "probetas/conjunto_rodilla_horquilla.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "encaja_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-choca-montada",
+      "que_prueba": "La tibia invade el cuerpo del servo en posición montada",
+      "probeta": "probetas/conjunto_rodilla_choca_montada.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "choque_montado",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-choca-al-girar",
+      "que_prueba": "Montada no choca; a 58,8° la tibia pega en el muslo, dentro de los límites declarados",
+      "probeta": "probetas/conjunto_rodilla_choca_al_girar.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "choque_al_girar",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-no-se-monta",
+      "que_prueba": "Montada no choca, pero el servo no entra en el muslo por donde dice el montaje",
+      "probeta": "probetas/conjunto_rodilla_servo_encerrado.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "no_se_puede_montar",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-tapado",
+      "que_prueba": "Un tornillo no tiene camino de entrada: la tibia tapa su cabeza",
+      "probeta": "probetas/conjunto_rodilla_tornillo_tapado.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "no_se_puede_montar",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-zona-invadida",
+      "que_prueba": "La tibia montada ocupa las zonas de cable de una ficha del servo que las da como fuente (en la de verdad son un supuesto): falla",
+      "probeta": "probetas/conjunto_rodilla_zona_invadida.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "zona_invadida",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-holgura-corta",
+      "que_prueba": "La holgura declarada entre muslo y tibia mide menos que su mínimo",
+      "probeta": "probetas/conjunto_rodilla_holgura_corta.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "holgura_insuficiente",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-desalineado",
+      "que_prueba": "El agujero del muslo está a 1 mm de la fijación del servo",
+      "probeta": "probetas/conjunto_rodilla_agujero_corrido.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "union_desalineada",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-largo",
+      "que_prueba": "Un M2x8 en el plato con el brazo de 3 mm entra 5 mm donde el agujero del plato da 3: choca con la carcasa (lo avisa el e-manual de ROBOTIS)",
+      "probeta": "probetas/conjunto_rodilla_tornillo_largo.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "tornillo_no_cabe",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-corto",
+      "que_prueba": "Un tornillo del muslo que no llega al agujero donde agarra (se queda en el tramo libre)",
+      "probeta": "probetas/conjunto_rodilla_tornillo_corto.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "tornillo_no_cabe",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-cabeza-en-el-aire",
+      "que_prueba": "Un M2x8 en plato_1 con la cabeza 2 mm por encima de la tibia: entra 3 mm contado desde donde está declarado, pero no sujeta porque la cabeza no apoya",
+      "probeta": "probetas/conjunto_rodilla_cabeza_en_el_aire.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "tornillo_no_sujeta",
+        "salida": 1
+      }
+    },
+    {
+      "id": "rodilla-sin-montaje",
+      "que_prueba": "Sin `montaje` no hay «pasa»: no chocar montado no es poderse montar",
+      "probeta": "probetas/conjunto_rodilla_sin_montaje.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "montaje_sin_declarar",
+        "salida": 2
+      }
+    },
+    {
+      "id": "conjunto-id-repetido",
+      "que_prueba": "Dos cuerpos con el mismo identificador",
+      "probeta": "probetas/conjunto_id_repetido.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "conjunto_invalido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "junta-a-cuerpo-que-no-existe",
+      "que_prueba": "Una junta cuyo hijo no está en el conjunto",
+      "probeta": "probetas/conjunto_junta_huerfana.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "conjunto_invalido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "solido-sin-pasar",
+      "que_prueba": "El conjunto nombra un STEP que no llega en `solidos`",
+      "probeta": "probetas/conjunto_rodilla_falta_solido.py",
+      "peticion": {
+        "solidos": [
+          "piezas/muslo.step"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "referencia_sin_entrada",
+        "salida": 2
+      }
+    },
+    {
+      "id": "ficha-rota",
+      "que_prueba": "Una ficha que no cumple su contrato",
+      "probeta": "probetas/conjunto_rodilla_ficha_rota.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "ficha_invalida",
+        "salida": 2
+      }
+    },
+    {
+      "id": "step-truncado",
+      "que_prueba": "Un sólido del conjunto cortado a medias",
+      "probeta": "probetas/conjunto_rodilla_step_truncado.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_ilegible",
+        "salida": 2
+      }
+    },
+    {
+      "id": "pata-dos-servos",
+      "que_prueba": "Dos servos en el muslo: el de la cadera con el cuerpo en el hijo (`actuador_cuerpo_en: hijo`, la salida a la cadera) y el de la rodilla en el padre. Sin choques al girar las dos juntas de −90° a 90°, ocho M2x6 que sujetan y caben; con el servo de prueba todo «medido», encaja",
+      "probeta": "probetas/conjunto_pata_dos_servos.py",
+      "peticion": {
+        "solidos": [
+          "piezas/pata2_cadera.step",
+          "piezas/pata2_muslo.step",
+          "piezas/pata2_tibia.step"
+        ],
+        "fichas": [
+          "fichas/servo_pata.json"
+        ]
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "encaja",
+        "salida": 0
+      }
+    },
+    {
+      "id": "dos-piezas-en-stl",
+      "que_prueba": "Las dos placas atornilladas de dos-piezas-sanas, las dos en STL (la malla que saca medir de cada STEP): mismo veredicto que en STEP, por el motor de malla (encaja 0.5.0)",
+      "probeta": "probetas/conjunto_dos_piezas_stl.py",
+      "peticion": {
+        "solidos": [
+          "piezas/base.stl",
+          "piezas/tapa.stl"
+        ],
+        "fichas": []
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "encaja",
+        "salida": 0
+      }
+    },
+    {
+      "id": "rodilla-muslo-en-stl",
+      "que_prueba": "La rodilla de serie con el muslo en STL y la tibia en STEP: pares y tornillos del muslo sobre la malla; mismo veredicto que toda en STEP (encaja 0.5.0)",
+      "probeta": "probetas/conjunto_rodilla_muslo_stl.py",
+      "peticion": {
+        "solidos": [
+          "piezas/muslo.stl",
+          "piezas/tibia.step"
+        ]
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "encaja_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "stl-abierto",
+      "que_prueba": "Una pieza en STL a la que le falta un triángulo: no se repara, se rechaza diciendo cuántas aristas quedan abiertas (encaja 0.5.0)",
+      "probeta": "probetas/conjunto_rodilla_stl_abierto.py",
+      "peticion": {
+        "solidos": [
+          "piezas/muslo.stl",
+          "piezas/tibia.step"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_ilegible",
+        "salida": 2
+      }
+    },
+    {
+      "id": "paso-de-quien-pide",
+      "que_prueba": "La rodilla bien hecha con el paso del giro que pone quien pide (2,5°), y el corto lo dice",
+      "probeta": "probetas/conjunto_rodilla.py",
+      "peticion": {
+        "paso_grados": 2.5
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "encaja_con_a_mirar",
+        "salida": 0
+      }
+    }
+  ]
+}

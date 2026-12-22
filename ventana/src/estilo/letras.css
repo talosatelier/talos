@@ -1,0 +1,20 @@
+/* Las letras de la ventana, como en el boceto de estética: Selawik (Microsoft, sustituto libre de Segoe UI) y
+   JetBrains Mono. Las dos son dependencias de npm del registro oficial, fijadas en package-lock.json, y Vite copia
+   sus ficheros al paquete al construir (nada se baja al arrancar):
+   - Selawik 1.01: paquete `fluorokit` (MIT), que la trae sin cambios con su licencia OFL-1.1
+     (node_modules/fluorokit/dist/fonts/selawik/LICENSE.txt). Mismos bytes que la del boceto.
+   - JetBrains Mono: paquete `@fontsource/jetbrains-mono` (OFL-1.1), solo el juego latino.
+   Pesos como en tokens.css del boceto: 300–350 semiligera, 400–500 normal, 600 seminegrita, 700–900 negrita. */
+
+@font-face { font-family: "Selawik"; font-style: normal; font-weight: 300 350; font-display: block;
+  src: url("fluorokit/fonts/selawik/selawksl.woff2") format("woff2"); }
+@font-face { font-family: "Selawik"; font-style: normal; font-weight: 400 500; font-display: block;
+  src: url("fluorokit/fonts/selawik/selawk.woff2") format("woff2"); }
+@font-face { font-family: "Selawik"; font-style: normal; font-weight: 600; font-display: block;
+  src: url("fluorokit/fonts/selawik/selawksb.woff2") format("woff2"); }
+@font-face { font-family: "Selawik"; font-style: normal; font-weight: 700 900; font-display: block;
+  src: url("fluorokit/fonts/selawik/selawkb.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: block;
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 500 700; font-display: block;
+  src: url("@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }

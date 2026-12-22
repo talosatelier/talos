@@ -1,0 +1,98 @@
+/* La ventana de las fotos del mensaje, encima de la aplicación (boceto C, `fotos.html` y `fotos-ampliada.html`), la tira de la
+   caja de escribir y las fotos en la conversación. Cada foto es un lienzo: la política de la página no deja `blob:` en `img`. */
+
+dialog.ventana-encima { inset: 0; margin: auto; width: min(74rem, calc(100% - 6rem)); height: min(50rem, calc(100% - 4rem)); max-width: none; max-height: none; padding: 0; overflow: hidden;
+  background: var(--fondo); color: var(--tinta); border: 1px solid var(--raya); border-radius: var(--radio-caja); box-shadow: var(--sombra-flotante), var(--sombra-menu); }
+dialog.ventana-encima::backdrop { background: var(--velo); backdrop-filter: blur(2px); }
+dialog.ventana-encima.es-soltando { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-halo), var(--sombra-menu); }
+.ventana-encima__todo { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.ventana-encima__cabecera { flex: 0 0 auto; display: flex; align-items: center; gap: var(--esp-3); min-height: 3rem; padding: 0 var(--esp-3) 0 var(--esp-4); border-bottom: 1px solid var(--raya-suave); }
+.ventana-encima__cabecera > :not(.recortar) { flex: 0 0 auto; }
+.ventana-encima__titulo { font-size: var(--letra-base); font-weight: var(--peso-fuerte); color: var(--tinta); white-space: nowrap; }
+.ventana-encima__anadir { margin-left: auto; }
+.ventana-encima__cuerpo { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--esp-4); }
+.ventana-encima__pie { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); padding: var(--esp-2) var(--esp-3) var(--esp-2) var(--esp-4); border-top: 1px solid var(--raya-suave); }
+.ventana-encima__pie .texto-1 { color: var(--tinta); }
+.ventana-encima canvas { display: block; }
+
+.aviso-fotos { flex: 0 0 auto; display: flex; align-items: flex-start; gap: var(--esp-2); max-height: 8rem; overflow: auto; padding: var(--esp-2) var(--esp-3) var(--esp-2) var(--esp-4);
+  border-bottom: 1px solid var(--raya-suave); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
+.aviso-fotos > .icono { flex: 0 0 auto; margin-top: 0.125rem; }
+.aviso-fotos > div { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.aviso-fotos p { margin: 0; }
+.aviso-fotos p + p { margin-top: var(--esp-05); }
+.aviso-fotos b { font-weight: var(--peso-normal); color: var(--tinta); }
+
+.rejilla-fotos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: var(--esp-5) var(--esp-4); }
+.foto-carta { display: flex; flex-direction: column; gap: var(--esp-15); min-width: 0; margin: 0; }
+.foto-carta__marco { position: relative; border-radius: var(--radio-caja); overflow: hidden; border: 1px solid var(--raya-suave); background: #fff; }
+.foto-carta__ver { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.foto-carta__ver canvas { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.foto-carta__marco:hover, .foto-carta__marco:focus-within { border-color: var(--acento-borde); box-shadow: 0 0 0 3px var(--acento-halo); }
+.foto-carta__ver:focus-visible { outline: none; }
+.foto-carta__quitar { position: absolute; top: 0.375rem; right: 0.375rem; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; cursor: pointer;
+  border-radius: var(--radio-icono); background: color-mix(in srgb, var(--fondo) 86%, transparent); color: var(--tinta-2); box-shadow: 0 0 0 1px var(--raya); opacity: 0; }
+.foto-carta__quitar:hover { background: var(--fondo); color: var(--tinta); }
+.foto-carta__ampliar { position: absolute; left: 0.375rem; bottom: 0.375rem; display: inline-flex; align-items: center; gap: var(--esp-1); padding: 0.125rem 0.375rem; border-radius: var(--radio-insignia);
+  background: color-mix(in srgb, var(--fondo) 86%, transparent); box-shadow: 0 0 0 1px var(--raya); font-size: var(--letra-mini); color: var(--tinta-2); opacity: 0; }
+.foto-carta__marco:hover :is(.foto-carta__quitar, .foto-carta__ampliar), .foto-carta__marco:focus-within :is(.foto-carta__quitar, .foto-carta__ampliar) { opacity: 1; }
+.foto-carta__pie { display: flex; align-items: center; gap: var(--esp-2); font-size: var(--letra-mini); color: var(--tinta-3); }
+.foto-carta__pie b { font-weight: var(--peso-normal); color: var(--tinta-2); }
+.foto-carta__pie [data-reducida] { margin-left: auto; flex: 0 0 auto; color: var(--tinta-4); }
+.foto-carta textarea { min-height: 3.25rem; width: 100%; field-sizing: content; max-height: 12rem; }
+.foto-nueva { display: grid; place-items: center; align-content: center; gap: var(--esp-1); width: 100%; aspect-ratio: 4 / 3; padding: var(--esp-2); border-radius: var(--radio-caja); text-align: center;
+  border: 1px dashed var(--raya-campo); color: var(--tinta-3); font: inherit; font-size: var(--letra-peq); background: var(--fondo-suave); }
+button.foto-nueva { cursor: pointer; }
+button.foto-nueva:hover { border-color: var(--acento-borde); color: var(--tinta); background: var(--fondo-encima); }
+.rejilla-fotos--vacia { grid-template-columns: minmax(0, 1fr); height: 100%; }
+.rejilla-fotos--vacia .foto-nueva { aspect-ratio: auto; height: 100%; font-size: var(--letra-base); }
+
+/* foto ampliada dentro de la misma ventana */
+.ampliada { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; }
+.ampliada__escena { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--fondo-suave); outline: none; }
+.ampliada__imagen { position: relative; flex: 1 1 auto; min-height: 0; margin: var(--esp-4) 4rem var(--esp-2); }
+.ampliada__imagen canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.ampliada__flecha { position: absolute; top: 50%; transform: translateY(-50%); display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; cursor: pointer;
+  border-radius: 50%; border: 0; background: var(--fondo); color: var(--tinta-2); box-shadow: 0 0 0 1px var(--raya), var(--sombra-flotante); }
+.ampliada__flecha:hover { color: var(--tinta); background: var(--fondo-encima); }
+.ampliada__flecha--izq { left: var(--esp-3); }
+.ampliada__flecha--der { right: var(--esp-3); }
+.ampliada__flecha .icono { width: 1rem; height: 1rem; }
+.ampliada__tira { flex: 0 0 auto; display: flex; justify-content: center; gap: var(--esp-2); padding: var(--esp-2) var(--esp-4) var(--esp-3); }
+.ampliada__tira button { display: block; flex: 0 0 auto; width: 3.5rem; height: 2.625rem; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: #fff; cursor: pointer; box-shadow: 0 0 0 1px var(--raya); opacity: 0.7; }
+.ampliada__tira button:hover { opacity: 1; }
+.ampliada__tira button.es-elegida { opacity: 1; box-shadow: 0 0 0 2px var(--acento); }
+.ampliada__tira canvas { width: 100%; height: 100%; object-fit: contain; }
+.ampliada__lado { min-width: 0; display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4); border-left: 1px solid var(--raya-suave); overflow: auto; }
+.ampliada__nombre { margin-top: var(--esp-05); font-size: var(--letra-titulo); overflow-wrap: anywhere; }
+.ampliada__rotulo { font-size: var(--letra-mini); font-weight: var(--peso-fuerte); text-transform: uppercase; letter-spacing: var(--espaciado-rotulo-gris); color: var(--tinta-3); }
+.ampliada__texto { flex: 0 0 auto; min-height: 9rem; width: 100%; font-size: var(--letra-base); line-height: var(--interlineado); }
+.ampliada__ruta { overflow-wrap: anywhere; }
+.ampliada__pie { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); flex-wrap: wrap; }
+
+@media (max-width: 1500px) {
+  .ampliada { grid-template-columns: minmax(0, 1fr) 18rem; }
+}
+@media (max-width: 1250px) {
+  .rejilla-fotos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* la tira de la caja de escribir */
+.bandeja { flex: 0 0 auto; font-family: inherit; cursor: pointer; }
+.bandeja canvas { width: 1.375rem; height: 1.375rem; object-fit: cover; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--raya-suave); }
+.bandeja canvas + canvas { margin-left: -0.5rem; box-shadow: 0 0 0 1.5px var(--fondo); }
+
+/* soltar en cualquier sitio */
+.suelta-fotos { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; pointer-events: none; background: var(--velo); backdrop-filter: blur(2px);
+  color: var(--tinta); font-size: var(--letra-titulo); }
+.suelta-fotos::before { content: ''; position: absolute; inset: var(--esp-4); border: 2px dashed var(--acento); border-radius: var(--radio-caja); background: color-mix(in srgb, var(--fondo) 72%, transparent); z-index: -1; }
+
+/* las de un mensaje, en la conversación */
+.fotos-mandadas { display: flex; flex-direction: column; gap: var(--esp-15); margin: var(--esp-05) 0 var(--esp-15); padding: 0; list-style: none; }
+.fotos-mandadas li { display: flex; align-items: flex-start; gap: var(--esp-2); }
+.fotos-mandadas li > button { flex: 0 0 auto; width: 5.5rem; height: 4.125rem; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: #fff; cursor: zoom-in; box-shadow: 0 0 0 1px var(--raya); }
+.fotos-mandadas li > button:hover { box-shadow: 0 0 0 1px var(--acento-borde), 0 0 0 3px var(--acento-halo); }
+.fotos-mandadas li > .texto-llano { flex: 1 1 auto; min-width: 0; }
+.foto-mandada, .foto-mandada canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.foto-mandada__falta { display: grid; place-items: center; width: 100%; height: 100%; padding: var(--esp-05); overflow: hidden; font-size: 0.625rem; line-height: 1.25; text-align: center; color: var(--tinta-3); background: var(--fondo-suave); }
+.ampliada__imagen .foto-mandada__falta { font-size: var(--letra-peq); background: transparent; }

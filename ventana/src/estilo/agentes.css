@@ -1,0 +1,142 @@
+/* TALOS — agentes en vivo: filas, permisos y preguntas en la columna izquierda; lo último, la conversación y la caja en
+   el muelle (igualando el boceto C, «agente lanzado»). Solo variables de tokens.css. Sin verde, ámbar ni rojo: esos son
+   del estado de las pruebas (D-086); lo de los agentes va en acento y grises. */
+
+/* ---------------------------------------------------------------- columna izquierda */
+.agentes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--esp-1); }
+.agente { min-width: 0; padding-bottom: var(--esp-1); }
+.agente__fila { width: 100%; text-align: left; min-height: 0; padding-bottom: var(--esp-05); }
+.agente__fila .fila__linea { align-items: baseline; }
+.agente__modelo { overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.agente__guia--urge, .agente__estado--urge, .agente__icono.agente__guia--urge { color: var(--acento-texto); }
+.agente__cabeza { position: relative; }
+/* Una sola línea: estado, gasto y cuánto lleva, con su botón al final. Lo último que no cabe entero, no se ve a medias. */
+.agente__estado { display: flex; flex-wrap: wrap; height: calc(var(--letra-peq) * var(--interlineado-peq)); overflow: hidden; font-size: var(--letra-mini); }
+.agente__estado > *, .agente__que > * { flex: 0 0 auto; white-space: pre; }
+.agente__que { display: flex; max-width: 100%; }
+.agente__que > .recortar { flex: 0 1 auto; }
+.agente[data-con-pie] .agente__estado { margin-right: 2rem; }
+.agente__fila.es-elegida + .agente__pie .boton--secundario { background: var(--fondo); }
+.cuenta__uso { font-size: var(--letra-mini); color: var(--tinta-3); }
+.agente__icono { color: var(--tinta-3); display: inline-grid; place-items: center; flex: 0 0 auto; }
+.agente__icono .icono { width: var(--icono-peq); height: var(--icono-peq); }
+/* Lo que va debajo de la fila se alinea con su texto, no con su icono. */
+.agente__aviso, .agente__pendientes { margin: 0 var(--esp-15) 0 calc(var(--guia-fila) + var(--esp-2) + var(--esp-15) + 1px); }
+.agente__pie { position: absolute; right: var(--esp-1); bottom: 2px; }
+.agente__pie .boton { padding-left: var(--esp-1); padding-right: var(--esp-1); }
+:root[data-con-marco="si"] .agente__pie .boton--secundario { background: var(--m-campo); box-shadow: inset 0 0 0 1px var(--m-raya); }
+:root[data-con-marco="si"] .agente__pie .boton--secundario:hover { background: var(--m-encima); }
+.agente__aviso { margin-top: var(--esp-05); font-size: var(--letra-mini); line-height: 1.35; color: var(--tinta-2); overflow-wrap: anywhere; }
+.agentes__mas { margin-left: var(--esp-4); }
+.fila--dato { min-height: 0; }
+.fila--dato:hover { background: transparent; }
+.fila--dato .medidor { margin-top: var(--esp-1); }
+[data-apartado="agentes"] .rotulo-gris--boton { display: flex; align-items: center; gap: var(--esp-1); margin-top: var(--esp-2); }
+
+/* ---------------------------------------------------------------- un permiso o una pregunta */
+:root { --papel-tinta: var(--tinta); --papel-tinta-2: var(--tinta-2); --papel-tinta-3: var(--tinta-3); --papel-tinta-4: var(--tinta-4); --papel-acento-texto: var(--acento-texto);
+  --papel-fondo-encima: var(--fondo-encima); }
+/* Es papel aunque vaya sobre el marco de color: lleva su fondo y las tintas del papel, en los cuatro estilos. */
+.permiso { --tinta: var(--papel-tinta); --tinta-2: var(--papel-tinta-2); --tinta-3: var(--papel-tinta-3); --tinta-4: var(--papel-tinta-4); --acento-texto: var(--papel-acento-texto);
+  --fondo-encima: var(--papel-fondo-encima); margin-top: var(--esp-15); padding: var(--esp-2); border-radius: var(--radio-control); border: 1px solid var(--acento-borde);
+  background: var(--fondo); box-shadow: 0 0 0 3px var(--acento-halo); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); min-width: 0; }
+.permiso + .permiso { --tinta: var(--papel-tinta); --tinta-2: var(--papel-tinta-2); --tinta-3: var(--papel-tinta-3); --tinta-4: var(--papel-tinta-4); --acento-texto: var(--papel-acento-texto);
+  --fondo-encima: var(--papel-fondo-encima); margin-top: var(--esp-3); }
+.permiso__quien { font-size: var(--letra-peq); color: var(--tinta); margin-bottom: var(--esp-05); }
+.permiso__titulo { display: flex; align-items: center; gap: var(--esp-1); color: var(--acento-texto); font-size: var(--letra-mini); margin-bottom: var(--esp-1); }
+.permiso__titulo .icono { flex: 0 0 auto; width: var(--icono-peq); height: var(--icono-peq); }
+.permiso__que { margin: var(--esp-1) 0 var(--esp-2); }
+.permiso__que.es-recortada { max-height: 8.5rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent); }
+.permiso__parte + .permiso__parte { margin-top: var(--esp-1); }
+.permiso__clave { display: block; font-size: var(--letra-mini); color: var(--tinta-3); }
+.permiso .codigo-linea { display: block; padding: var(--esp-1) var(--esp-15); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.permiso__entera { margin-bottom: var(--esp-2); }
+.permiso__dice { margin: 0 0 var(--esp-15); overflow-wrap: anywhere; }
+.permiso__nota { margin: 0 0 var(--esp-15); font-size: var(--letra-mini); line-height: 1.35; color: var(--tinta-3); overflow-wrap: anywhere; }
+.permiso__nota--fuerte { color: var(--tinta); }
+.permiso__botones { display: flex; flex-wrap: wrap; gap: var(--esp-1); }
+.permiso__botones + .permiso__nota { margin: var(--esp-15) 0 0; }
+.permiso__motivo .campo { margin-bottom: var(--esp-15); }
+.permiso [role="status"] .permiso__nota { margin: var(--esp-15) 0 0; }
+.pregunta { margin: 0 0 var(--esp-2); padding: 0; border: 0; min-width: 0; }
+.pregunta legend { padding: 0; margin-bottom: var(--esp-1); color: var(--tinta); overflow-wrap: anywhere; }
+.pregunta__opcion { display: flex; align-items: flex-start; gap: var(--esp-15); padding: var(--esp-05) 0; cursor: pointer; overflow-wrap: anywhere; }
+.pregunta__opcion input { accent-color: var(--acento); margin: 0.15rem 0 0; flex: 0 0 auto; }
+.pregunta .campo { margin-top: var(--esp-1); }
+
+/* ---------------------------------------------------------------- muelle: lo último, pegado a la caja */
+.muelle[data-muelle-agentes] { container-type: inline-size; }
+.muelle .pila-estado__cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); padding: var(--esp-1) var(--esp-3); }
+.muelle .pila-estado__cabecera .boton { font-size: var(--letra-mini); gap: var(--esp-15); }
+.muelle .pila-estado__cabecera .icono { width: var(--icono-peq); height: var(--icono-peq); transition: transform var(--rapido) var(--curva); }
+.icono--plegado { transform: rotate(-90deg); }
+button.pila-estado__fila { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.pila-estado__quien { min-width: 0; }
+.pila-estado__quien .recortar { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pila-estado + .caja-escribir { border-top-left-radius: 0; border-top-right-radius: 0; }
+.muelle .caja-escribir__texto { resize: none; field-sizing: content; max-height: 9rem; line-height: var(--interlineado); font-family: inherit; overflow-y: auto; }
+.caja-escribir__a { flex: 0 1 auto; min-width: 4rem; gap: var(--esp-05); font-size: var(--letra-mini); color: var(--tinta-3); }
+.caja-escribir__a select { field-sizing: content; min-width: 0; max-width: 11rem; font-size: var(--letra-mini); color: var(--tinta-3); }
+.caja-escribir__a select option { color: var(--tinta); background: var(--fondo-flotante); }
+.muelle .boton-redondo:disabled { opacity: 0.35; cursor: default; }
+.muelle__pie { width: 100%; max-width: var(--ancho-caja-escribir); margin: var(--esp-15) auto 0; padding: 0 var(--esp-2); font-size: var(--letra-mini); line-height: 1.4; color: var(--tinta-3); }
+.muelle__pie b { font-weight: var(--peso-normal); color: var(--tinta); }
+.muelle__cuenta { border: 0; border-bottom: 1px dashed var(--raya-campo); background: transparent; color: var(--tinta); font: inherit; padding: 0; cursor: pointer; }
+.muelle__tope { width: 2.25rem; border: 0; border-bottom: 1px dashed var(--raya-campo); background: transparent; color: var(--tinta); font: inherit; padding: 0; text-align: center; }
+.muelle__tope[aria-invalid="true"] { border-bottom: 1px solid var(--tinta); }
+.muelle__hooks { display: flex; flex-direction: column; gap: var(--esp-05); max-height: 9rem; overflow-y: auto; }
+.muelle__hooks label { display: flex; align-items: baseline; gap: var(--esp-15); min-width: 0; cursor: pointer; }
+.muelle__hooks label > * { flex: 0 0 auto; }
+.muelle__hooks label > .recortar { flex: 0 1 auto; }
+.muelle__hooks input { accent-color: var(--acento); margin: 0; align-self: center; }
+.muelle__cuenta option { background: var(--fondo-flotante); }
+/* «hooks» apagado (D-295): su «Coming soon» va pegado, con el hueco justo para leerse aparte. */
+.muelle__pie .todavia > .muelle__cuenta + .luego { margin-left: var(--esp-1); }
+.muelle__pendientes { width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-2); flex: 0 1 auto; min-height: 0; max-height: 45vh; overflow: auto; padding: 3px; }
+.muelle__pendientes .permiso:first-child { margin-top: 0; }
+.aviso-envio { display: flex; align-items: flex-start; gap: var(--esp-2); width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-15); padding: var(--esp-15) var(--esp-2) var(--esp-15) var(--esp-3);
+  border: 1px solid var(--acento-borde); border-radius: var(--radio-caja); background: var(--acento-relleno); color: var(--tinta-2); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.aviso-envio > .icono { flex: 0 0 auto; margin-top: 0.15rem; color: var(--acento-texto); }
+.aviso-envio > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; padding: 0.15rem 0; }
+.aviso-envio b { font-weight: var(--peso-fuerte); color: var(--tinta); }
+
+/* Con la conversación abierta, el muelle se pone encima del visor; su hueco de antes sigue en su sitio. */
+.muelle.es-abierto { position: absolute; inset: 2.5rem 0 0; z-index: 6; pointer-events: none; }
+.muelle.es-abierto > * { pointer-events: auto; }
+.conversacion { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 12rem; width: 100%; max-width: var(--ancho-caja-escribir); margin: auto auto var(--esp-2); overflow: hidden; }
+.conversacion__cabecera { flex: 0 0 auto; display: flex; align-items: center; gap: var(--esp-15); padding: var(--esp-15) var(--esp-15) var(--esp-15) var(--esp-3); border-bottom: 1px solid var(--raya-suave); }
+.conversacion__titulo { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--letra-base); color: var(--tinta); }
+.conversacion__datos { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--letra-mini); color: var(--tinta-3); }
+.conversacion__cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--esp-3) var(--esp-4); outline: none; overflow-anchor: none; user-select: text; }
+.conversacion__antes { display: flex; margin: 0 auto var(--esp-3); }
+.conversacion__abajo { position: absolute; bottom: var(--esp-3); left: 50%; transform: translateX(-50%); box-shadow: var(--sombra-flotante); }
+.texto-llano { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mensaje--nota { font-size: var(--letra-mini); color: var(--tinta-3); }
+.mensaje--error { display: flex; align-items: flex-start; gap: var(--esp-15); padding: var(--esp-15) var(--esp-2); border-left: 2px solid var(--acento); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
+.mensaje--error .icono { flex: 0 0 auto; margin-top: 0.1rem; color: var(--acento-texto); }
+.mensaje--error b { font-weight: var(--peso-fuerte); color: var(--tinta); }
+.uso { margin: 0 0 var(--esp-3); min-width: 0; }
+.uso > summary { list-style: none; cursor: pointer; border-radius: var(--radio-fila); min-width: 0; }
+.uso > summary::-webkit-details-marker { display: none; }
+.uso > summary:hover { color: var(--tinta); }
+.uso__caret { flex: 0 0 auto; width: var(--icono-peq); height: var(--icono-peq); transition: transform var(--rapido) var(--curva); }
+.uso[open] .uso__caret { transform: rotate(90deg); }
+.uso__verbo { flex: 0 0 auto; color: var(--tinta-2); }
+.uso__que { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--letra-mono); font-size: 0.85em; }
+.uso__como { flex: 0 0 auto; font-size: var(--letra-mini); }
+.uso__cuerpo { margin: var(--esp-1) 0 0 1.125rem; }
+.uso__texto { margin: 0 0 var(--esp-1); padding: var(--esp-15) var(--esp-2); max-height: 18rem; overflow: auto; border-radius: var(--radio-caja); background: var(--fondo-suave);
+  font: var(--peso-normal) var(--letra-mini) / 1.5 var(--letra-mono); color: var(--tinta-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.uso__nota { margin: 0; font-size: var(--letra-mini); color: var(--tinta-3); }
+/* Con poco sitio (dos columnas y ventana estrecha) el nombre de la pila cede antes que el texto. */
+@container (max-width: 34rem) {
+  .pila-estado__quien { flex-basis: 5rem; }
+  .caja-escribir__a select { max-width: 6rem; }
+}
+/* La barra de abajo dice más cosas con agentes: si no caben, se recorta la ruta del proyecto (entera en su `title`) y
+   nada se monta encima de nada. */
+.barra-estado:has([data-barra-agentes]) .barra-estado__grupo { overflow: hidden; }
+.barra-estado:has([data-barra-agentes]) .barra-estado__grupo > .barra-estado__dato { flex: 0 0 auto; }
+.barra-estado:has([data-barra-agentes]) .barra-estado__grupo > .barra-estado__dato[title^="/"] { flex: 0 1 auto; min-width: 2rem; overflow: hidden; }
+.barra-estado:has([data-barra-agentes]) .barra-estado__grupo:last-child { flex: 0 1 auto; }
+.barra-estado:has([data-barra-agentes]) .barra-estado__grupo:first-child { flex: 0 0 auto; max-width: 60%; }

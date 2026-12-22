@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Probeta: dos copias iguales de un bloque de 10 × 10 × 3 mm, cada una en su STL (`copia_1` en y = 0…10, `copia_2`
+en y = 15…25), partes de un mismo objeto. Un STL de cualquiera de las dos casa con las dos.
+
+Uso: python probetas/copias_iguales.py --salida DIR"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from shapely.geometry import box
+
+if __package__:
+    from . import _malla
+else:
+    import _malla
+
+LADO, ALTO, SEPARACION = 10.0, 3.0, 5.0
+
+FICHA = {
+    "nombre": "copias_iguales",
+    "que_prueba": "Dos copias iguales de un bloque como partes de un objeto: el recibo dice en cuál está cada hallazgo.",
+    "cotas": {"lado_mm": LADO, "alto_mm": ALTO, "separacion_mm": SEPARACION},
+    "caso": None,
+}
+
+
+def generar(carpeta: Path) -> list[Path]:
+    y2 = LADO + SEPARACION
+    return _malla.escribir_partes(carpeta, {
+        "copia_1": _malla.extruir(box(0.0, 0.0, LADO, LADO), ALTO),
+        "copia_2": _malla.extruir(box(0.0, y2, LADO, y2 + LADO), ALTO),
+    })
+
+
+if __name__ == "__main__":
+    sys.exit(_malla.principal("copias_iguales", generar, FICHA))

@@ -1,0 +1,1131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-ficha/1",
+  "title": "Ficha de un componente comprado (v0, borrador)",
+  "description": "Lo que TALOS sabe de un componente que no se imprime: cotas, masa, fijaciones y, si es un actuador, eje y par. Cada dato dice de dónde sale: `fuente` (leído en una fuente del fabricante que la ficha lista), `medido` (con el componente en la mano; la nota dice con qué y cuándo), `supuesto` (la nota dice por qué), `no_publicado` (el fabricante no lo da) o `sin_leer` (publicado, pero nadie lo ha leído todavía). Solo `medido` deja a `encaja` decir «pasa» (D-048); un dato sin valor que una orden necesita la deja en «no evaluable». Milímetros, gramos, grados y N·m, en el sistema propio del componente (el de su sólido).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "nombre",
+    "fabricante",
+    "tipo",
+    "fuentes",
+    "masa_g",
+    "caja_mm",
+    "formas",
+    "fijaciones"
+  ],
+  "properties": {
+    "formato": {
+      "const": "talos-ficha/1"
+    },
+    "nombre": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fabricante": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tipo": {
+      "enum": [
+        "actuador",
+        "pasivo"
+      ]
+    },
+    "nota": {
+      "type": "string"
+    },
+    "fuentes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/fuente"
+      }
+    },
+    "masa_g": {
+      "$ref": "#/$defs/positivo"
+    },
+    "centro_de_masas_mm": {
+      "description": "Centro de masas del componente entero, en su sistema propio. Lo usa `simula`; si falta (o no tiene valor), toma el centro de volumen de sus `formas` con densidad uniforme y lo da por supuesto.",
+      "$ref": "#/$defs/punto"
+    },
+    "caja_mm": {
+      "description": "Medidas exteriores, en los ejes del componente.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/positivo"
+        },
+        "y": {
+          "$ref": "#/$defs/positivo"
+        },
+        "z": {
+          "$ref": "#/$defs/positivo"
+        }
+      }
+    },
+    "formas": {
+      "description": "La envolvente del componente como suma de formas simples, en su propio sistema. Es el sólido que usan `encaja` y `simula`: lo construye la orden, no hay fichero de CAD (el del fabricante no entra si no se puede redistribuir). Cada forma dice a qué parte pertenece: lo de `salida` y `apoyo` gira con el eje.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/forma"
+      }
+    },
+    "temperatura_c": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/numero"
+        },
+        "max": {
+          "$ref": "#/$defs/numero"
+        }
+      }
+    },
+    "material_carcasa": {
+      "$ref": "#/$defs/texto"
+    },
+    "fijaciones": {
+      "description": "Dónde se atornilla. Puede estar vacía.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fijacion"
+      }
+    },
+    "zonas": {
+      "description": "Sitios que el componente necesita libres de todo lo demás del conjunto: la boca de un conector y su cable, el paso de una herramienta, la salida de aire. No son material: no entran en choques, masas, `simula` ni `aguanta`; solo `encaja` mira que ningún otro cuerpo (piezas, otros componentes, tornillos) las ocupe, montado y al girar cada junta. Pueden solaparse con las `formas` de su propio componente (un conector está dentro del cuerpo) y entre sí.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/zona"
+      }
+    },
+    "actuador": {
+      "$ref": "#/$defs/actuador"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "actuador"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "required": [
+          "actuador"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "fuente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "titulo",
+        "url",
+        "leida"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "leida": {
+          "description": "Fecha de lectura, AAAA-MM-DD, o null si todavía no se ha leído.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$"
+        },
+        "sha256": {
+          "description": "Huella de la copia leída (la copia no entra en el repo, D-004).",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "nota": {
+          "type": "string"
+        }
+      }
+    },
+    "numero": {
+      "description": "Un número con su procedencia.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valor",
+        "estado"
+      ],
+      "properties": {
+        "valor": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "estado": {
+          "enum": [
+            "fuente",
+            "medido",
+            "supuesto",
+            "no_publicado",
+            "sin_leer"
+          ]
+        },
+        "fuente": {
+          "$ref": "#/$defs/id"
+        },
+        "nota": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "fuente"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "fuente"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "medido"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "supuesto"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "enum": [
+                  "no_publicado",
+                  "sin_leer"
+                ]
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "positivo": {
+      "description": "Un número mayor que cero con su procedencia.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valor",
+        "estado"
+      ],
+      "properties": {
+        "valor": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "estado": {
+          "enum": [
+            "fuente",
+            "medido",
+            "supuesto",
+            "no_publicado",
+            "sin_leer"
+          ]
+        },
+        "fuente": {
+          "$ref": "#/$defs/id"
+        },
+        "nota": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "fuente"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "fuente"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "medido"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "supuesto"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "enum": [
+                  "no_publicado",
+                  "sin_leer"
+                ]
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "punto": {
+      "description": "Un punto con su procedencia.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valor",
+        "estado"
+      ],
+      "properties": {
+        "valor": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "estado": {
+          "enum": [
+            "fuente",
+            "medido",
+            "supuesto",
+            "no_publicado",
+            "sin_leer"
+          ]
+        },
+        "fuente": {
+          "$ref": "#/$defs/id"
+        },
+        "nota": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "fuente"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "fuente"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "medido"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "supuesto"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "enum": [
+                  "no_publicado",
+                  "sin_leer"
+                ]
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "texto": {
+      "description": "Un texto con su procedencia.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valor",
+        "estado"
+      ],
+      "properties": {
+        "valor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "estado": {
+          "enum": [
+            "fuente",
+            "medido",
+            "supuesto",
+            "no_publicado",
+            "sin_leer"
+          ]
+        },
+        "fuente": {
+          "$ref": "#/$defs/id"
+        },
+        "nota": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "fuente"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "fuente"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "medido"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "supuesto"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ],
+            "properties": {
+              "valor": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "enum": [
+                  "no_publicado",
+                  "sin_leer"
+                ]
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "parte": {
+      "description": "`cuerpo`: la parte fija. `salida`: lo que gira con el eje (el plato). `apoyo`: gira libre en el lado opuesto al eje.",
+      "enum": [
+        "cuerpo",
+        "salida",
+        "apoyo"
+      ]
+    },
+    "forma": {
+      "description": "Una caja alineada con los ejes (`min`, `max`) o un cilindro (`centro` de una base, `eje`, `radio`, `largo`). `estado` y `fuente` dicen de dónde salen sus cotas, como en cualquier dato.",
+      "type": "object",
+      "required": [
+        "tipo",
+        "parte",
+        "estado"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "caja"
+            },
+            "parte": {
+              "$ref": "#/$defs/parte"
+            },
+            "min": {
+              "$ref": "#/$defs/vec3"
+            },
+            "max": {
+              "$ref": "#/$defs/vec3"
+            },
+            "estado": {
+              "enum": [
+                "fuente",
+                "medido",
+                "supuesto"
+              ]
+            },
+            "fuente": {
+              "$ref": "#/$defs/id"
+            },
+            "nota": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "centro",
+            "eje",
+            "radio",
+            "largo"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "cilindro"
+            },
+            "parte": {
+              "$ref": "#/$defs/parte"
+            },
+            "centro": {
+              "$ref": "#/$defs/vec3"
+            },
+            "eje": {
+              "$ref": "#/$defs/vec3"
+            },
+            "radio": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "largo": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "estado": {
+              "enum": [
+                "fuente",
+                "medido",
+                "supuesto"
+              ]
+            },
+            "fuente": {
+              "$ref": "#/$defs/id"
+            },
+            "nota": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "fijacion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "en",
+        "posicion_mm",
+        "eje",
+        "rosca"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "en": {
+          "$ref": "#/$defs/parte"
+        },
+        "posicion_mm": {
+          "$ref": "#/$defs/punto"
+        },
+        "eje": {
+          "description": "Dirección en la que entra el tornillo.",
+          "$ref": "#/$defs/vec3"
+        },
+        "rosca": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tipo",
+            "designacion",
+            "profundidad_util_mm"
+          ],
+          "properties": {
+            "tipo": {
+              "description": "`forma_rosca_en_plastico`: el tornillo autorroscante hace la rosca en el plástico del componente. `metrica`: rosca ya hecha. `paso`: agujero pasante, sin rosca.",
+              "enum": [
+                "forma_rosca_en_plastico",
+                "metrica",
+                "paso"
+              ]
+            },
+            "designacion": {
+              "$ref": "#/$defs/texto"
+            },
+            "profundidad_util_mm": {
+              "description": "Largo de agujero en el que el tornillo puede agarrar, contado desde el final del tramo libre.",
+              "$ref": "#/$defs/positivo"
+            },
+            "diametro_agujero_mm": {
+              "description": "Diámetro del agujero donde agarra el tornillo.",
+              "$ref": "#/$defs/positivo"
+            },
+            "tramo_libre_mm": {
+              "description": "Largo de entrada más ancho, en el que el tornillo no agarra, contado desde la cara del componente.",
+              "$ref": "#/$defs/numero"
+            }
+          }
+        },
+        "par_apriete_nm": {
+          "$ref": "#/$defs/positivo"
+        }
+      }
+    },
+    "actuador": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eje",
+        "par_bloqueo",
+        "tension_v"
+      ],
+      "properties": {
+        "eje": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "punto_mm",
+            "direccion"
+          ],
+          "properties": {
+            "punto_mm": {
+              "$ref": "#/$defs/punto"
+            },
+            "direccion": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        "rango_grados": {
+          "description": "[mínimo, máximo] mecánico, o null si gira sin tope.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tension_v": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max",
+            "recomendada"
+          ],
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/positivo"
+            },
+            "max": {
+              "$ref": "#/$defs/positivo"
+            },
+            "recomendada": {
+              "$ref": "#/$defs/positivo"
+            }
+          }
+        },
+        "par_bloqueo": {
+          "description": "Par con el eje parado, por tensión. No es par continuo.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tension_v",
+              "par_nm"
+            ],
+            "properties": {
+              "tension_v": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "par_nm": {
+                "$ref": "#/$defs/positivo"
+              },
+              "corriente_a": {
+                "$ref": "#/$defs/positivo"
+              }
+            }
+          }
+        },
+        "velocidad_sin_carga": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tension_v",
+              "rpm"
+            ],
+            "properties": {
+              "tension_v": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rpm": {
+                "$ref": "#/$defs/positivo"
+              }
+            }
+          }
+        },
+        "reductora": {
+          "$ref": "#/$defs/positivo"
+        },
+        "carga_radial_n": {
+          "$ref": "#/$defs/positivo"
+        },
+        "carga_axial_n": {
+          "$ref": "#/$defs/positivo"
+        }
+      }
+    },
+    "geometria": {
+      "description": "Una caja alineada con los ejes (`min`, `max`) o un cilindro (`centro` de una base, `eje`, `radio`, `largo`): las mismas cotas que una forma, sin parte ni estado.",
+      "type": "object",
+      "required": [
+        "tipo"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "caja"
+            },
+            "min": {
+              "$ref": "#/$defs/vec3"
+            },
+            "max": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "centro",
+            "eje",
+            "radio",
+            "largo"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "cilindro"
+            },
+            "centro": {
+              "$ref": "#/$defs/vec3"
+            },
+            "eje": {
+              "$ref": "#/$defs/vec3"
+            },
+            "radio": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "largo": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "zona": {
+      "description": "Un sitio que tiene que quedar libre. `parte`: con qué parte del componente se mueve (como en `formas`). `estado` es el de todas sus cotas: si alguna es `supuesto`, la zona entera va como `supuesto` y la nota dice qué cota sale de fuente y cuál no; `encaja` da `falla` (`zona_invadida`) si se invade una zona `fuente` o `medido` y «a mirar» (`zona_supuesta_invadida`) si se invade una `supuesto`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tipo",
+        "parte",
+        "forma",
+        "para",
+        "estado"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "tipo": {
+          "enum": [
+            "conector",
+            "cable",
+            "acceso",
+            "ventilacion"
+          ]
+        },
+        "parte": {
+          "$ref": "#/$defs/parte"
+        },
+        "forma": {
+          "$ref": "#/$defs/geometria"
+        },
+        "para": {
+          "description": "Qué necesita ese sitio, en palabras llanas.",
+          "type": "string",
+          "minLength": 1
+        },
+        "estado": {
+          "enum": [
+            "fuente",
+            "medido",
+            "supuesto"
+          ]
+        },
+        "fuente": {
+          "$ref": "#/$defs/id"
+        },
+        "nota": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "const": "fuente"
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "fuente"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "estado": {
+                "enum": [
+                  "medido",
+                  "supuesto"
+                ]
+              }
+            },
+            "required": [
+              "estado"
+            ]
+          },
+          "then": {
+            "required": [
+              "nota"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,67 @@
+// «Usar TALOS desde tu agente» (MOTOR.md §5, D-247): cómo arranca otro programa (Claude Code, Codex, Cursor…) el `talos-mcp` de
+// este equipo para el proyecto abierto. Lo pide la página (`talos.conexion`) y lo contesta electron.ts sin pasar por el lanzador:
+// no arranca nada ni toca el disco.
+//
+// Empaquetada, el `talos-mcp` del paquete no vale: el AppImage se monta en una ruta distinta cada vez. Vale la copia que deja
+// «preparar» en la carpeta de datos (`<datos>/bin/talos-mcp`, lo mismo que dice `talos preparar` al acabar).
+
+import { accessSync, constants, statSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
+import { paraTerminal } from '../../src/dominio/trae-tu-agente.ts'
+import { carpetaDeDatos } from '../programas.ts'
+import { t as tr } from '../../src/idioma/idioma.ts'
+
+type Entorno = Readonly<Record<string, string | undefined>>
+
+export interface ConexionMcp {
+  orden: string
+  args: string[]
+  env: Record<string, string>
+  proyecto: string
+}
+
+export interface DeDondeConexion {
+  /** El `talos-mcp` que usa la aplicación (sin empaquetar: el del repo) y su fichero de ejecutores. */
+  talosMcp: string | null
+  ejecutores: string | null
+  empaquetada: boolean
+  env: Entorno
+  home: string
+  /** El proyecto abierto y su carpeta de estado. */
+  proyecto: string | null
+  estado: string | null
+  /** La orden con la que se prepara TALOS, para decirla si falta (`'<AppImage>' preparar` o `talos preparar`). */
+  preparar: string
+}
+
+const ejecutable = (r: string): boolean => {
+  try {
+    accessSync(r, constants.X_OK)
+    return statSync(r).isFile()
+  } catch {
+    return false
+  }
+}
+
+/** La orden que prepara TALOS en este equipo, para pegarla en una terminal: el AppImage, escapado para sh (H9), o `talos`. */
+export function ordenPreparar(appimage: string | undefined): string {
+  return appimage ? `${paraTerminal(appimage)} preparar` : 'talos preparar'
+}
+
+export function conexionParaFuera(d: DeDondeConexion): { ok: ConexionMcp } | { error: { codigo: 'no_existe' | 'sin_talos'; texto: string } } {
+  if (!d.proyecto || !isAbsolute(d.proyecto)) return { error: { codigo: 'no_existe', texto: tr('resto.mcp.abreProyecto') } }
+  let orden: string | null
+  const args: string[] = []
+  if (d.empaquetada) {
+    const bin = join(carpetaDeDatos(d.env, d.home), 'bin', 'talos-mcp')
+    orden = ejecutable(bin) ? bin : null
+    if (!orden) return { error: { codigo: 'sin_talos', texto: tr('resto.mcp.prepara', { orden: d.preparar, ruta: join(carpetaDeDatos(d.env, d.home), 'bin') }) } }
+  } else {
+    orden = d.talosMcp && isAbsolute(d.talosMcp) && ejecutable(d.talosMcp) ? d.talosMcp : null
+    if (!orden) return { error: { codigo: 'sin_talos', texto: tr('resto.mcp.sinMcp') } }
+    if (d.ejecutores) args.push('--ejecutores', d.ejecutores)
+  }
+  args.push('--raiz', d.proyecto)
+  // La misma carpeta de estado que la ventana: si no, los trabajos de tu agente no saldrían en ella.
+  return { ok: { orden, args, env: d.estado ? { TALOS_ESTADO: d.estado } : {}, proyecto: d.proyecto } }
+}

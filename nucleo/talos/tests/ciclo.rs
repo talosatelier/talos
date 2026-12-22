@@ -1,0 +1,349 @@
+//! Ciclo de un trabajo con el binario ensamblado: lanzar, esperar, repetir, sobrevivir a quien lo lanzó.
+
+mod comun;
+
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use comun::*;
+use serde_json::json;
+
+// Umbrales: ~5× lo medido el 28-11 con toda la batería corriendo a la vez (carga ~2):
+// lanzar 24–46 ms, estado sin esperar 9–11 ms, estado con recibo 4–7 ms, sobrecoste de --esperar 2 ≤ 9 ms.
+const LANZAR_MAX: Duration = Duration::from_millis(250);
+const ESTADO_MAX: Duration = Duration::from_millis(75);
+const ESTADO_CON_RECIBO_MAX: Duration = Duration::from_millis(50);
+
+#[test]
+fn lanzar_vuelve_enseguida_con_id_y_estado_esperar_entrega_el_recibo_al_acabar() {
+    let b = Banco::nuevo("ciclo");
+    let (id, s) = b.lanzar(json!({ "modo": "tarda", "segundos": 1.5, "pasos": 3 }));
+    assert_eq!(
+        s.codigo, 0,
+        "lanzar que acepta el trabajo sale con 0 (D-022): {}",
+        s.json
+    );
+    assert_eq!(s.json["formato"], "talos-estado/1");
+    assert!(
+        matches!(s.json["estado"].as_str(), Some("en_cola" | "corriendo")),
+        "{}",
+        s.json
+    );
+    assert!(talos_contrato::es_id_valido(&id));
+    eprintln!("medida: lanzar {:?}", s.duracion);
+    assert!(
+        s.duracion < umbral(LANZAR_MAX),
+        "lanzar tardó {:?} (umbral {:?})",
+        s.duracion,
+        umbral(LANZAR_MAX)
+    );
+
+    let r = b.esperar_recibo(&id, ESPERA_LARGA);
+    assert_eq!(r.codigo, 0);
+    assert_eq!(r.json["veredicto"], "pasa");
+    assert_eq!(r.json["codigo"], "hecho");
+    let carpeta = b.carpeta_trabajo(&id);
+    for f in [
+        "peticion.json",
+        "estado.json",
+        "progreso.jsonl",
+        "registro.log",
+        "recibo.json",
+    ] {
+        assert!(carpeta.join(f).is_file(), "falta {f}");
+    }
+    // Con recibo, `estado` vuelve enseguida aunque se le pida esperar.
+    let otra = b.talos(&["estado", &id, "--esperar", "30"]);
+    assert_eq!(otra.json, r.json);
+    eprintln!("medida: estado con recibo {:?}", otra.duracion);
+    assert!(
+        otra.duracion < umbral(ESTADO_CON_RECIBO_MAX),
+        "estado con recibo tardó {:?} (umbral {:?})",
+        otra.duracion,
+        umbral(ESTADO_CON_RECIBO_MAX)
+    );
+}
+
+#[test]
+fn la_misma_peticion_dos_veces_da_el_mismo_trabajo_y_el_trabajador_corre_una_vez() {
+    let b = Banco::nuevo("repetir");
+    let contador = b.dir.join("contador.txt");
+    let parametros = json!({ "modo": "tarda", "segundos": 1.0, "contador": contador });
+    let (id1, _) = b.lanzar(parametros.clone());
+    // Mientras corre…
+    let (id2, s2) = b.lanzar(parametros.clone());
+    assert_eq!(id1, id2);
+    assert_eq!(s2.codigo, 0);
+    let r = b.esperar_recibo(&id1, ESPERA_LARGA);
+    // …y cuando ya acabó: devuelve el recibo sin relanzar.
+    let (id3, s3) = b.lanzar(parametros);
+    assert_eq!(id1, id3);
+    assert_eq!(s3.json, r.json);
+    assert_eq!(s3.codigo, 0);
+    std::thread::sleep(Duration::from_millis(500));
+    let veces = std::fs::read_to_string(&contador).unwrap().lines().count();
+    assert_eq!(veces, 1, "el trabajador corrió {veces} veces");
+    let trabajos = std::fs::read_dir(b.estado.join("trabajos"))
+        .unwrap()
+        .count();
+    assert_eq!(trabajos, 1);
+}
+
+#[test]
+fn veinte_lanzar_a_la_vez_de_la_misma_peticion_dan_el_mismo_trabajo_sin_ningun_error() {
+    let b = Banco::nuevo("veinte");
+    let contador = b.dir.join("contador.txt");
+    let p = b.peticion(json!({ "modo": "tarda", "segundos": 1.0, "contador": contador }));
+    let hijos: Vec<_> = (0..20)
+        .map(|_| {
+            b.orden(&["lanzar", p.to_str().unwrap()])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let mut ids = std::collections::BTreeSet::new();
+    for h in hijos {
+        let out = h.wait_with_output().unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.code(), Some(0), "un lanzar falló: {v}");
+        assert_ne!(v["estado"], "error", "{v}");
+        ids.insert(v["id_trabajo"].as_str().unwrap().to_string());
+    }
+    assert_eq!(ids.len(), 1, "ids distintos: {ids:?}");
+    let id = ids.into_iter().next().unwrap();
+    assert_eq!(
+        b.esperar_recibo(&id, ESPERA_LARGA).json["veredicto"],
+        "pasa"
+    );
+    let veces = std::fs::read_to_string(&contador).unwrap().lines().count();
+    assert_eq!(veces, 1, "el trabajador corrió {veces} veces");
+    let restos: Vec<_> = std::fs::read_dir(b.estado.join("trabajos"))
+        .unwrap()
+        .flatten()
+        .map(|f| f.file_name())
+        .collect();
+    assert_eq!(restos.len(), 1, "carpetas de más: {restos:?}");
+}
+
+#[test]
+fn el_trabajo_sobrevive_a_sigkill_de_quien_lo_lanzo_y_de_su_grupo() {
+    let b = Banco::nuevo("sobrevive");
+    let p = b.peticion(json!({ "modo": "tarda", "segundos": 2.0 }));
+    let salida = b.dir.join("lanzador.out");
+    let grupo_lanzador = b.dir.join("lanzador.cgroup");
+    // Quien lanza: una shell en su propio grupo de procesos, dentro de su propio ámbito de systemd (como la
+    // herramienta de terminal de un agente), que se queda viva tras lanzar.
+    let guion = format!(
+        "cat /proc/self/cgroup > '{}'; '{}' lanzar '{}' > '{}'; sleep 60",
+        grupo_lanzador.display(),
+        env!("CARGO_BIN_EXE_talos"),
+        p.display(),
+        salida.display()
+    );
+    let mut lanzador = Command::new("systemd-run");
+    lanzador
+        .args(["--user", "--scope", "--quiet", "--collect"])
+        .arg(format!(
+            "--unit=prueba-lanzador-{}-{}",
+            std::process::id(),
+            b.dir.file_name().unwrap().to_string_lossy()
+        ))
+        .args(["sh", "-c", &guion])
+        .env("TALOS_ESTADO", &b.estado)
+        .env("TALOS_EJECUTORES", &b.ejecutores)
+        .stdin(Stdio::null())
+        .process_group(0);
+    let mut hijo = lanzador.spawn().unwrap();
+    let texto = esperar_fichero(&salida, Duration::from_secs(10));
+    let id = serde_json::from_str::<serde_json::Value>(&texto).unwrap()["id_trabajo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let cgroup = std::fs::read_to_string(&grupo_lanzador).unwrap();
+    let cgroup = format!("/sys/fs/cgroup{}", cgroup.trim().trim_start_matches("0::"));
+
+    // Muere el grupo de procesos de quien lanzó y todo su grupo de control.
+    let pgid = hijo.id() as i32;
+    matar(-pgid, libc::SIGKILL);
+    std::fs::write(format!("{cgroup}/cgroup.kill"), "1").unwrap();
+    let _ = hijo.wait();
+    let antes = b.talos(&["estado", &id]);
+    assert_eq!(
+        antes.codigo, 75,
+        "el trabajo debía seguir sin recibo tras matar al lanzador: {}",
+        antes.json
+    );
+
+    let r = b.esperar_recibo(&id, ESPERA_LARGA);
+    assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
+}
+
+#[test]
+fn estado_esperar_2_sobre_un_trabajo_de_10_s_vuelve_a_los_2_s_con_corriendo_y_el_ultimo_progreso() {
+    let b = Banco::nuevo("esperar");
+    let (id, _) = b.lanzar(json!({ "modo": "tarda", "segundos": 10.0, "pasos": 10 }));
+    let inicio = Instant::now();
+    let s = b.talos(&["estado", &id, "--esperar", "2"]);
+    let tardo = inicio.elapsed();
+    eprintln!("medida: estado --esperar 2 {tardo:?}");
+    assert_eq!(s.codigo, 75);
+    assert_eq!(s.json["estado"], "corriendo", "{}", s.json);
+    assert!(
+        tardo >= Duration::from_secs(2),
+        "volvió antes de tiempo: {tardo:?}"
+    );
+    // Vuelve a los 2 s: solo la holgura sobre los 2 s es de rendimiento.
+    let tope = Duration::from_secs(2) + umbral(Duration::from_millis(100));
+    assert!(tardo < tope, "volvió tarde: {tardo:?} (tope {tope:?})");
+    let progreso = &s.json["progreso"];
+    assert!(progreso["etapa"].as_u64().unwrap() >= 1, "{progreso}");
+    assert_eq!(progreso["de"], 10);
+    assert!(progreso["t"].is_string());
+    // Sin esperar, vuelve enseguida.
+    let rapido = b.talos(&["estado", &id]);
+    eprintln!("medida: estado sin esperar {:?}", rapido.duracion);
+    assert!(
+        rapido.duracion < umbral(ESTADO_MAX),
+        "estado sin esperar tardó {:?} (umbral {:?})",
+        rapido.duracion,
+        umbral(ESTADO_MAX)
+    );
+    let c = b.talos(&["cancelar", &id]);
+    assert_eq!(c.json["codigo"], "cancelado");
+    validar_recibo(&c.json);
+}
+
+#[test]
+fn reordenar_las_claves_de_la_peticion_no_cambia_el_id_y_cambiar_un_umbral_si() {
+    let b = Banco::nuevo("id");
+    let a = b.peticion_texto(
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa",
+            "umbrales":{"hueco_min":{"valor":0.4,"unidad":"mm","origen":"regla_de_ale"}},
+            "parametros":{"modo":"falla","x":{"b":1,"a":2}}}"#,
+    );
+    let reordenada = b.peticion_texto(
+        r#"{"parametros":{"x":{"a":2,"b":1},"modo":"falla"},
+            "umbrales":{"hueco_min":{"origen":"regla_de_ale","unidad":"mm","valor":0.4}},
+            "orden":"operacion_falsa","formato":"talos-peticion/1"}"#,
+    );
+    let otro_umbral = b.peticion_texto(
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa",
+            "umbrales":{"hueco_min":{"valor":0.5,"unidad":"mm","origen":"regla_de_ale"}},
+            "parametros":{"modo":"falla","x":{"b":1,"a":2}}}"#,
+    );
+    let id = |p: &std::path::Path| {
+        b.talos(&["lanzar", p.to_str().unwrap()]).json["id_trabajo"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let (ia, ir, iu) = (id(&a), id(&reordenada), id(&otro_umbral));
+    assert_eq!(ia, ir);
+    assert_ne!(ia, iu);
+    let r = b.esperar_recibo(&ia, ESPERA_LARGA);
+    assert_eq!(r.codigo, 1, "veredicto falla sale con 1");
+    assert_eq!(r.json["umbrales"]["hueco_min"]["valor"], 0.4);
+    b.esperar_recibo(&iu, ESPERA_LARGA);
+}
+
+#[test]
+fn uno_uno_coma_cero_y_uno_e_cero_son_el_mismo_trabajo_y_el_trabajador_recibe_un_entero() {
+    let b = Banco::nuevo("numeros");
+    let peticion = |n: &str| {
+        b.peticion_texto(&format!(
+            r#"{{"formato":"talos-peticion/1","orden":"operacion_falsa",
+                "parametros":{{"modo":"falla","n":{n},"x":{{"m":[{n}]}}}}}}"#
+        ))
+    };
+    let mut ids = std::collections::BTreeSet::new();
+    for n in ["1", "1.0", "1e0"] {
+        let s = b.talos(&["lanzar", peticion(n).to_str().unwrap()]);
+        ids.insert(s.json["id_trabajo"].as_str().unwrap().to_string());
+    }
+    assert_eq!(ids.len(), 1, "{ids:?}");
+    let id = ids.into_iter().next().unwrap();
+    b.esperar_recibo(&id, ESPERA_LARGA);
+    // Lo que lee el trabajador: `1` entero en los tres casos.
+    let leido = leer_json(&b.carpeta_trabajo(&id).join("peticion.json"));
+    assert!(
+        leido["parametros"]["n"].is_u64() && leido["parametros"]["x"]["m"][0].is_u64(),
+        "{leido}"
+    );
+    // Claves repetidas en cualquier nivel y números que no caben sin pérdida en un f64: peticion_invalida.
+    for malo in [
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa","parametros":{"modo":"falla","modo":"tarda"}}"#,
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa","parametros":{"x":{"a":1,"a":2}}}"#,
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa","parametros":{"n":18446744073709551616}}"#,
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa","parametros":{"n":9007199254740993}}"#,
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa","parametros":{"n":0.30000000000000000001}}"#,
+        r#"{"formato":"talos-peticion/1","orden":"operacion_falsa",
+            "umbrales":{"h":{"valor":0.4,"origen":"regla_de_ale"},"h":{"valor":0.5,"origen":"regla_de_ale"}}}"#,
+    ] {
+        let s = b.talos(&["lanzar", b.peticion_texto(malo).to_str().unwrap()]);
+        assert_eq!(
+            (s.codigo, s.json["codigo"].as_str()),
+            (3, Some("peticion_invalida")),
+            "{malo}: {}",
+            s.json
+        );
+    }
+}
+
+#[test]
+fn las_entradas_van_con_ruta_relativa_y_su_huella_y_las_carpetas_absolutas_en_el_contexto() {
+    let b = Banco::nuevo("entradas");
+    std::fs::create_dir_all(b.dir.join("probetas")).unwrap();
+    std::fs::write(b.dir.join("probetas/pieza ñ.txt"), b"hola").unwrap();
+    let peticion = |ruta: &str| {
+        b.peticion_texto(
+            &json!({
+                "formato": "talos-peticion/1", "orden": "operacion_falsa",
+                "entradas": [{ "papel": "pieza", "ruta": ruta }],
+                "parametros": { "modo": "tarda", "segundos": 0.1 }
+            })
+            .to_string(),
+        )
+    };
+    let s = b.talos(&["lanzar", peticion("probetas/pieza ñ.txt").to_str().unwrap()]);
+    let id = s.json["id_trabajo"].as_str().unwrap().to_string();
+    let r = b.esperar_recibo(&id, ESPERA_LARGA).json;
+    assert_eq!(
+        r["entradas"],
+        json!([{ "papel": "pieza", "ruta": "probetas/pieza ñ.txt",
+                 "sha256": talos_contrato::sha256_hex(b"hola"), "bytes": 4 }])
+    );
+    let base = std::fs::canonicalize(&b.dir).unwrap();
+    assert_eq!(r["contexto"]["carpeta_base"], base.to_str().unwrap());
+    assert_eq!(
+        r["contexto"]["ruta_detalle"],
+        b.carpeta_trabajo(&id).to_str().unwrap()
+    );
+
+    // El mismo contenido en otra ruta es el mismo trabajo: la ruta no entra en la huella.
+    std::fs::write(b.dir.join("copia.txt"), b"hola").unwrap();
+    let s = b.talos(&["lanzar", peticion("copia.txt").to_str().unwrap()]);
+    assert_eq!(s.json["id_trabajo"], id.as_str());
+
+    let s = b.talos(&[
+        "lanzar",
+        peticion(base.join("copia.txt").to_str().unwrap())
+            .to_str()
+            .unwrap(),
+    ]);
+    assert_eq!(
+        (s.codigo, s.json["codigo"].as_str()),
+        (3, Some("peticion_invalida")),
+        "{}",
+        s.json
+    );
+    let s = b.talos(&["lanzar", peticion("no/existe.txt").to_str().unwrap()]);
+    assert_eq!(
+        (s.codigo, s.json["codigo"].as_str()),
+        (3, Some("entrada_ilegible")),
+        "{}",
+        s.json
+    );
+}

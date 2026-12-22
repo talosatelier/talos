@@ -1,0 +1,212 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  # To know, on the push to main, whether that same content already passed in its PR.
+  actions: read
+  pull-requests: read
+
+# A new commit in a PR cancels the run of the previous one. On main nothing is cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# D-094: only what the change touches runs. `basico` always runs (minutes) and decides; `motor` and `ventana` run if
+# needed.
+# The job identifiers and the `si`/`no` outputs (yes/no) stay in Spanish: scripts/ci_que_correr.py writes them.
+jobs:
+  basico:
+    name: Basic checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    outputs:
+      motor: ${{ steps.que.outputs.motor }}
+      ventana: ${{ steps.que.outputs.ventana }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # D-298: the private names are not in the repo; they arrive through the secret TALOS_TERMINOS_PRIVADOS (the
+      # content of the list) and the script never writes them to the log. Without the secret (a PR from a fork), only
+      # the public rules run.
+      - name: Forbidden files (D-003, D-004, D-020, D-298)
+        env:
+          TERMINOS_PRIVADOS: ${{ secrets.TALOS_TERMINOS_PRIVADOS }}
+        run: |
+          if [ -n "$TERMINOS_PRIVADOS" ]; then
+            lista="$RUNNER_TEMP/terminos-privados.txt"
+            (umask 077 && printf '%s\n' "$TERMINOS_PRIVADOS" > "$lista")
+            export TALOS_TERMINOS_PRIVADOS="$lista"
+          fi
+          python3 scripts/prohibidos.py
+
+      - name: Tests of scripts/
+        run: python3 -m unittest discover -s scripts/pruebas -v
+
+      - name: Tests of contratos/ (D-007, D-012)
+        run: |
+          python3 -m pip install -r contratos/pruebas/requisitos.txt
+          python3 -m unittest discover -s contratos/pruebas -v
+
+      - name: What else needs to run
+        id: que
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENTO: ${{ github.event_name }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          # In a PR, HEAD is the test merge and its first parent is main.
+          if [ "$EVENTO" = pull_request ]; then base="$(git rev-parse HEAD^1)"; else base="$ANTES"; fi
+          python3 scripts/ci_que_correr.py "$base" | tee que.txt
+          # On main: if this commit's PR passed whole with these same files, it is not repeated. If any of this fails
+          # or does not match, what que.txt says is run.
+          if [ "$EVENTO" = push ]; then
+            r="repos/$GITHUB_REPOSITORY"
+            punta="$(gh api "$r/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')" || punta=
+            if [ -n "$punta" ]; then
+              arbol="$(gh api "$r/git/commits/$punta" --jq .tree.sha)" || arbol=
+              fin="$(gh api "$r/actions/workflows/ci.yml/runs?head_sha=$punta&event=pull_request" \
+                --jq '.workflow_runs[0].conclusion // empty')" || fin=
+              if [ "$arbol" = "$(git rev-parse 'HEAD^{tree}')" ] && [ "$fin" = success ]; then
+                echo "Same content as the PR ($punta), which already passed: not repeated."
+                printf 'motor=no\nventana=no\n' > que.txt
+              fi
+            fi
+          fi
+          cat que.txt >> "$GITHUB_OUTPUT"
+
+  motor:
+    name: Core and checks
+    needs: basico
+    if: needs.basico.outputs.motor == 'si'
+    # ubuntu-22.04 ships Python 3.10, the version the checks use (D-017).
+    runs-on: ubuntu-22.04
+    # Why 75 (the PR numbers are those of the earlier private repo):
+    # 25 and not 10: since cadquery is in requirements.lock (C2a) the checks' environment downloads more than 1 GB of
+    # wheels (vtk, casadi, OCP) and the `medir` table adds about a minute. The pip cache below shortens it.
+    # 40 since C3b: the `encaja` table (16 cases with the real knee) takes 224 s through terminal and MCP and about
+    # 150 s against the operation on a desktop computer; the CI of PR #26 took 9 min 19 s without it. With encaja
+    # 0.2.0 (C3-A, 17 cases), 505 s through terminal and MCP and 240 s against the operation on the same computer (20
+    # threads).
+    # 60 since encaja 0.2.0: the CI of PR #29 took 23 min 40 s with the 0.1.0 table (245 s on the same computer) and
+    # the GitHub runner has fewer cores; the knee takes 25 s on the computer and 37 s tied to two cores.
+    # With C3-A3 (same receipts), tied to two cores (taskset -c 2,3) on the same computer: the knee 6.1 s;
+    # scripts/check.sh 418 s (the `encaja` table through terminal and MCP, 190 s) and trabajadores/probar.sh 297 s
+    # (the table against the operation, 96 s). With all threads: 333 s and 268 s.
+    # 75 since aguanta 0.5.0 (C13): with 60, the estimate (53-54 min, not measured on GitHub) left very little margin.
+    # 90 since 22-12-2026: the slowest run on GitHub so far took 54 min (20-12-2026) and two runs of the same commit
+    # can differ by up to 40 %, which is 76 min.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache of pip wheels (those of requirements.lock)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('trabajadores/requirements.lock', 'trabajadores/requirements-pruebas.lock', 'contratos/pruebas/requisitos.txt') }}
+
+      # The case table of se_imprime (nucleo/talos-mcp/tests/casos_se_imprime.rs) launches the check and the test
+      # parts with the Python of .venv: it has to be set up before check.sh (without it, that test fails). There is no
+      # Bambu Studio in the CI, so only the cases that do not need it run there; the others come out as «NO CORRIDO»
+      # (not run).
+      - name: Environment of the checks (.venv, without tests)
+        run: bash trabajadores/probar.sh --solo-montar
+
+      # The drawing tests (scripts/dibujar_conjunto.py, scripts/rasterizar.py) need numpy, matplotlib and cadquery: in
+      # `basico`, with the system's python3 and no .venv, they are skipped. Here they run with the Python of .venv.
+      - name: Tests of the assembly drawing (with .venv)
+        env:
+          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+        run: .venv/bin/python -m unittest discover -s scripts/pruebas -p 'test_dibujar*.py' -v
+
+      - name: scripts/check.sh
+        env:
+          # The shared runner is up to 20 times slower than a laptop in the millisecond measurements (29-11-2026:
+          # launching 335 ms and cancelling 896 ms, against 18–54 ms locally). The «has to be fast» thresholds of the
+          # tests are multiplied by this factor; locally they hold as they are.
+          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+        run: bash scripts/check.sh
+
+      # Without BAMBU_APPIMAGE, the tests that launch Bambu Studio are skipped and the final summary says how many. It
+      # goes after check.sh so that those that start a check through the core have the binary just built.
+      - name: Tests of trabajadores/ and probetas/ (without Bambu Studio)
+        env:
+          TALOS_BIN: nucleo/target/debug/talos
+        run: bash trabajadores/probar.sh
+
+  # The desktop app (ventana/): types and unit tests, without browsers or Electron (those are in ventana/probar.sh).
+  ventana:
+    name: Desktop app (types and unit tests)
+    needs: basico
+    if: needs.basico.outputs.ventana == 'si'
+    runs-on: ubuntu-22.04
+    # 30 and not 15 since the sandbox tests run (22-12-2026). In a virtual machine like the runner (2 cores, 8 GB) the
+    # job took 24 min, 18 min 20 s of them for the 783 unit tests. The tests that already ran on GitHub took there 1.9
+    # times what they took on GitHub: about 13 min are expected (estimated), and two runs differ by up to 40 %.
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ventana
+    env:
+      # npm ci downloads neither the Electron binary nor browsers: they are not launched here.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The unit tests are .ts files that Node runs without compiling: Node 22.18 or later is needed (package.json).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.1"
+          cache: npm
+          cache-dependency-path: ventana/package-lock.json
+      - name: Install (npm ci)
+        run: npm ci --no-audit --no-fund
+      - name: Types
+        run: npm run --silent tipos
+
+      # What the unit tests of the agent engine launch for real. Without it they skip themselves and the job would pass
+      # without having tested the sandbox: the runner image does not ship bubblewrap. strace holds an order halfway;
+      # Python 3.11 is the first one that reads TOML (tomllib).
+      - name: Programs of the sandbox tests (bubblewrap, strace, Python 3.11)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bubblewrap strace python3.11
+      # Two tests work from the sandbox with CadQuery and with `talos`: the environment of the checks and the program.
+      - name: Cache of pip wheels (those of requirements.lock)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('trabajadores/requirements.lock', 'trabajadores/requirements-pruebas.lock', 'contratos/pruebas/requisitos.txt') }}
+      - name: Environment of the checks (.venv) and the talos program
+        working-directory: .
+        run: |
+          bash trabajadores/probar.sh --solo-montar
+          cargo build --locked -p talos --manifest-path nucleo/Cargo.toml
+
+      # `shell: bash` adds pipefail: if a test fails, so does the step. And a skipped test fails it too, except the two
+      # that skip themselves when chance (a reused inode, a race) does not give them their case.
+      - name: Unit tests (none skipped)
+        shell: bash
+        run: |
+          f="$RUNNER_TEMP/unidad.txt"
+          npm run --silent unidad | tee "$f"
+          n() { grep -aoP "^ℹ $1 \K[0-9]+" "$f" | tail -1; }
+          azar='# (este disco no ha reusado ningún inodo|la vuelta ha acabado antes de verla empezar)$'
+          permitidas="$(grep -acE "^ *﹣ .*$azar" "$f" || true)"
+          # The numbers of the summary, not the lines: a skipped test cannot hide behind the format. No summary, no pass.
+          if [ "$(n skipped)" != "$permitidas" ] || [ "$(n todo)" != 0 ] || [ "$(n cancelled)" != 0 ]; then
+            grep -aE '^ *﹣ |^ℹ ' "$f" || true
+            echo "::error::Tests were skipped, left as todo or cancelled: install here what they need"
+            exit 1
+          fi

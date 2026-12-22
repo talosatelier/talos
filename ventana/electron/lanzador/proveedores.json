@@ -1,0 +1,182 @@
+{
+ "formato": "talos-proveedores/1",
+ "nota": "Cada dato sale de la investigación U8 (fuera del repo; documentación oficial leída el 20-12-2026) con su fuente. comprobado: true solo en anthropic y ollama, los dos probados con una cuenta de verdad el 21-12-2026 (cuenta guardada y comprobada desde la app y encargo real con el motor de TALOS); el resto, false. Precio desconocido = null, nunca inventado.",
+ "proveedores": [
+  {
+   "id": "anthropic", "nombre": "Anthropic (Claude)", "grupo": "nube",
+   "protocolo": "anthropic", "url": "https://api.anthropic.com", "cabecera": "anthropic",
+   "comprobar": { "metodo": "GET", "url": "https://api.anthropic.com/v1/models", "cabecera": "anthropic", "lectura": "modelos", "fuente": "https://platform.claude.com/docs/en/api/models/list" },
+   "modelos": [
+    { "id": "claude-opus-5-5", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": 4, "salida": 20, "cache_leida": 0.2 }, "nota": "El de serie de la clave de antes (`clave_api`).", "fuente": "https://platform.claude.com/docs/en/about-claude/pricing y https://platform.claude.com/docs/en/models/overview (leídas el 21-12-2026)" },
+    { "id": "claude-sonnet-5-5", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": 2, "salida": 10, "cache_leida": 0.1 }, "fuente": "https://platform.claude.com/docs/en/about-claude/pricing y https://platform.claude.com/docs/en/models/overview (leídas el 21-12-2026)" },
+    { "id": "claude-fable-5-2", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": 8, "salida": 40, "cache_leida": 0.2 }, "fuente": "https://platform.claude.com/docs/en/about-claude/pricing y https://platform.claude.com/docs/en/models/overview (leídas el 21-12-2026)" },
+    { "id": "claude-haiku-5-5", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": 0.5, "salida": 2.5, "cache_leida": 0.05 }, "nota": "Con más de 100 000 tokens de entrada cuesta más: se pone ese precio, para que el tope no se quede corto.", "fuente": "https://platform.claude.com/docs/en/about-claude/pricing y https://platform.claude.com/docs/en/models/overview (leídas el 21-12-2026)" }
+   ],
+   "campos": ["clave"],
+   "datos": "No entrena con lo de la API sin tu permiso expreso. No guarda lo que mandas por defecto, salvo con algunos modelos (30 días).",
+   "aviso": "La suscripción de Claude (Pro, Max) no vale aquí: solo una clave de API de la consola de Anthropic. Quien use Claude Code conecta TALOS a su agente («Usar TALOS desde tu agente»).",
+   "fuente": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention.md", "comprobado": true
+  },
+  {
+   "id": "openai", "nombre": "OpenAI (ChatGPT por API)", "grupo": "nube",
+   "protocolo": "openai", "url": "https://api.openai.com/v1", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://api.openai.com/v1/models", "cabecera": "bearer", "lectura": "modelos", "fuente": "https://developers.openai.com/api/reference/resources/models/methods/list" },
+   "modelos": [],
+   "campos": ["clave"],
+   "datos": "No entrena con lo que llega por la API salvo que lo pidas; registros de abuso hasta 30 días. Región sin verificar.",
+   "aviso": "Solo clave de API. La suscripción de ChatGPT no entra: solo la usa Codex, que es otro programa.",
+   "fuente": "https://developers.openai.com/api/docs/guides/your-data", "comprobado": false
+  },
+  {
+   "id": "deepseek", "nombre": "DeepSeek", "grupo": "nube",
+   "protocolo": "anthropic", "url": "https://api.deepseek.com/anthropic", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://api.deepseek.com/user/balance", "cabecera": "bearer", "lectura": "saldo_deepseek", "fuente": "https://api-docs.deepseek.com/api/get-user-balance" },
+   "modelos": [
+    { "id": "deepseek-flash", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": 0.30, "salida": 1.2, "cache_leida": 0.006 }, "nota": "Precio de hora punta (en hora valle, la mitad).", "fuente": "https://api-docs.deepseek.com/quick_start/pricing" },
+    { "id": "deepseek-v4-pro", "contexto": 1000000, "imagenes": false, "precio_usd_mtok": { "entrada": 1.32, "salida": 3.96, "cache_leida": null }, "nota": "No ve imágenes. Precio de hora punta.", "fuente": "https://api-docs.deepseek.com/quick_start/pricing" }
+   ],
+   "campos": ["clave"],
+   "datos": "Se guarda en China. Si entrena con lo que llega por la API: sin verificar.",
+   "fuente": "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html", "comprobado": false
+  },
+  {
+   "id": "openrouter", "nombre": "OpenRouter", "grupo": "nube",
+   "protocolo": "anthropic", "url": "https://openrouter.ai/api", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://openrouter.ai/api/v1/key", "cabecera": "bearer", "lectura": "clave_openrouter", "fuente": "https://openrouter.ai/docs/api/reference/limits" },
+   "modelos": [
+    { "id": "~anthropic/claude-sonnet-latest", "contexto": 1000000, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration" },
+    { "id": "~anthropic/claude-opus-latest", "contexto": 1000000, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration" },
+    { "id": "~anthropic/claude-haiku-latest", "contexto": null, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration" }
+   ],
+   "campos": ["clave"],
+   "datos": "Intermediario: cada modelo lo sirve un tercero con su política. En general no guarda lo que mandas; sí si lo activas, si se marca como abuso o con algunos modelos, por seguridad. Puedes prohibir proveedores que entrenan.",
+   "aviso": "Su punto de mensajes de Anthropic solo está garantizado con modelos de Anthropic.",
+   "fuente": "https://openrouter.ai/docs/guides/privacy/data-collection", "comprobado": false
+  },
+  {
+   "id": "zai", "nombre": "Z.ai (GLM)", "grupo": "nube",
+   "protocolo": "anthropic", "url": "https://api.z.ai/api/anthropic", "cabecera": "bearer",
+   "comprobar": null,
+   "modelos": [
+    { "id": "glm-5.4", "contexto": 1000000, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://docs.z.ai/devpack/tool/claude" },
+    { "id": "glm-5.3-flash", "contexto": 1000000, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://docs.z.ai/devpack/tool/claude" }
+   ],
+   "campos": ["clave"],
+   "datos": "Se trata en Singapur. No entrena con lo de la API salvo para evitar abusos.",
+   "aviso": "Solo la clave normal (pago por uso). La del GLM Coding Plan solo se puede usar en las herramientas que ellos admiten, y TALOS no es una.",
+   "fuente": "https://docs.z.ai/legal-agreement/privacy-policy", "comprobado": false
+  },
+  {
+   "id": "minimax", "nombre": "MiniMax", "grupo": "nube",
+   "protocolo": "anthropic", "url": null, "cabecera": "bearer",
+   "accesos": [
+    { "id": "internacional", "nombre": "Internacional", "url": "https://api.minimax.io/anthropic",
+      "comprobar": { "metodo": "GET", "url": "https://api.minimax.io/anthropic/v1/models", "cabecera": "x-api-key", "lectura": "modelos", "fuente": "https://platform.minimax.io/docs/api-reference/models/anthropic/list-models" },
+      "fuente": "https://platform.minimax.io/docs/api-reference/text-anthropic-api" },
+    { "id": "eeuu", "nombre": "Alojado en EE. UU. (solo pago por uso)", "url": "https://api-us.minimax.io/anthropic",
+      "comprobar": { "metodo": "GET", "url": "https://api-us.minimax.io/anthropic/v1/models", "cabecera": "x-api-key", "lectura": "modelos", "fuente": "sin verificar: la misma ruta que la internacional, en el dominio de EE. UU." },
+      "fuente": "https://platform.minimax.io/docs/api-reference/text-anthropic-api" }
+   ],
+   "comprobar": null,
+   "modelos": [
+    { "id": "MiniMax-M4", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "nota": "Siempre razona; no se puede apagar.", "fuente": "https://platform.minimax.io/docs/m-plan/claude-code" }
+   ],
+   "campos": ["clave", "acceso"],
+   "datos": "Se guarda en Estados Unidos. Si entrena con lo de la API: sin verificar.",
+   "aviso": "La clave del M Plan y la de pago por uso no se cruzan. El M Plan es para uso personal e interactivo.",
+   "fuente": "https://platform.minimax.io/protocol/privacy-policy", "comprobado": false
+  },
+  {
+   "id": "qwen", "nombre": "Qwen (Alibaba Cloud Model Studio)", "grupo": "nube",
+   "protocolo": "anthropic", "url": null, "cabecera": "bearer",
+   "accesos": [
+    { "id": "singapur", "nombre": "Pago por uso — Singapur", "url": "https://{espacio}.ap-southeast-1.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "fuente": "https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages" },
+    { "id": "pekin", "nombre": "Pago por uso — China (Pekín)", "url": "https://{espacio}.cn-beijing.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "fuente": "https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages" },
+    { "id": "virginia", "nombre": "Pago por uso — EE. UU. (Virginia)", "url": "https://{espacio}.us-east-1.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "fuente": "https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages" },
+    { "id": "francfort", "nombre": "Pago por uso — Fráncfort", "url": "https://{espacio}.eu-central-1.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "fuente": "https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages" },
+    { "id": "tokio", "nombre": "Pago por uso — Tokio", "url": "https://{espacio}.ap-northeast-1.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "fuente": "https://www.alibabacloud.com/help/en/model-studio/anthropic-api-messages" },
+    { "id": "token_plan", "nombre": "Token Plan (Singapur)", "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic", "comprobar": null, "nota": "Si sus condiciones dejan usarlo desde TALOS: sin verificar.", "fuente": "https://www.alibabacloud.com/help/en/model-studio/claude-code" }
+   ],
+   "comprobar": null,
+   "modelos": [
+    { "id": "qwen3.7-max", "contexto": null, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://www.alibabacloud.com/help/en/model-studio/claude-code" },
+    { "id": "qwen3.6-flash", "contexto": null, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "fuente": "https://www.alibabacloud.com/help/en/model-studio/claude-code" },
+    { "id": "qwen4-max", "contexto": null, "imagenes": null, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "nota": "El del Token Plan.", "fuente": "https://www.alibabacloud.com/help/en/model-studio/claude-code" }
+   ],
+   "campos": ["clave", "acceso", "espacio"],
+   "datos": "En la región que elijas (la de la dirección). Si entrenan: sin verificar.",
+   "aviso": "Cada acceso tiene su propia clave: la clave y el acceso tienen que casar. El de pago por uso lleva el identificador de tu espacio de trabajo. El Coding Plan no entra: prohíbe usarlo fuera de sus herramientas.",
+   "fuente": "https://www.alibabacloud.com/help/en/model-studio/claude-code", "comprobado": false
+  },
+  {
+   "id": "kimi", "nombre": "Kimi (Moonshot)", "grupo": "nube",
+   "protocolo": "anthropic", "url": "https://api.moonshot.ai/anthropic", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://api.moonshot.ai/v1/users/me/balance", "cabecera": "bearer", "lectura": "saldo_kimi", "fuente": "https://platform.kimi.ai/docs/api/balance" },
+   "modelos": [
+    { "id": "kimi-k3", "contexto": 1000000, "imagenes": true, "precio_usd_mtok": { "entrada": null, "salida": null, "cache_leida": null }, "nota": "Siempre razona.", "fuente": "https://platform.kimi.ai/docs/guide/claude-code-kimi" }
+   ],
+   "campos": ["clave"],
+   "datos": "Puede entrenar con lo que mandas, salvo que acordéis otra cosa por escrito. Dónde se guarda: sin verificar.",
+   "aviso": "Solo claves de platform.kimi.ai: las de platform.kimi.com no valen aquí.",
+   "fuente": "https://platform.kimi.ai/docs/agreement/modeluse.md", "comprobado": false
+  },
+  {
+   "id": "mistral", "nombre": "Mistral", "grupo": "nube",
+   "protocolo": "openai", "url": "https://api.mistral.ai/openai/v1", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://api.mistral.ai/v1/models", "cabecera": "bearer", "lectura": "modelos", "fuente": "https://docs.mistral.ai/llms/api/endpoint/models/llms.txt" },
+   "modelos": [],
+   "campos": ["clave"],
+   "datos": "Sin verificar. Tiene un control de retención cero.",
+   "aviso": "Su punto compatible con OpenAI está en pruebas (public preview).",
+   "fuente": "https://docs.mistral.ai/llms/inference/conversations/chat-completion/llms.txt", "comprobado": false
+  },
+  {
+   "id": "gemini", "nombre": "Google Gemini", "grupo": "nube",
+   "protocolo": "openai", "url": "https://generativelanguage.googleapis.com/v1beta/openai", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://generativelanguage.googleapis.com/v1beta/openai/models", "cabecera": "bearer", "lectura": "modelos", "fuente": "https://aistudio.google.com/docs/openai (apartado «List models», leído el 20-12-2026 por M2)" },
+   "modelos": [],
+   "campos": ["clave"],
+   "datos": "El nivel gratis entrena con lo que mandas y lo pueden leer personas; el de pago no. En el Espacio Económico Europeo, Suiza y Reino Unido, el gratis trata tus datos como el de pago, pero Google exige el de pago a los programas que se ofrecen allí.",
+   "fuente": "https://aistudio.google.com/docs/terms", "comprobado": false
+  },
+  {
+   "id": "xai", "nombre": "xAI (Grok)", "grupo": "nube",
+   "protocolo": "openai", "url": "https://api.grok.com/v1", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "https://api.grok.com/v1/models", "cabecera": "bearer", "lectura": "modelos", "fuente": "https://docs.grok.com/developers/rest-api-reference/inference/models" },
+   "modelos": [],
+   "campos": ["clave"],
+   "datos": "No entrena con lo de la API sin tu permiso; lo guarda 30 días. Región sin verificar.",
+   "fuente": "https://docs.grok.com/developers/faq/security", "comprobado": false
+  },
+  {
+   "id": "ollama", "nombre": "Ollama", "grupo": "equipo",
+   "protocolo": "anthropic", "url": "http://localhost:11434", "cabecera": "ninguna",
+   "comprobar": { "metodo": "GET", "url": "http://localhost:11434/api/version", "cabecera": "ninguna", "lectura": "version_ollama", "fuente": "https://docs.ollama.com/api-reference/get-version" },
+   "modelos": [],
+   "campos": ["url_local"],
+   "datos": "En tu equipo: Ollama no ve lo que mandas. Los modelos «cloud» no: corren en los servidores de Ollama.",
+   "aviso": "Con menos de 24 GB de memoria gráfica, Ollama arranca con 4k de contexto, y un agente necesita al menos 64k: súbelo en los ajustes de Ollama. Experimental.",
+   "fuente": "https://docs.ollama.com/integrations/claude-code", "comprobado": true
+  },
+  {
+   "id": "lmstudio", "nombre": "LM Studio", "grupo": "equipo",
+   "protocolo": "anthropic", "url": "http://localhost:1234", "cabecera": "bearer",
+   "comprobar": { "metodo": "GET", "url": "http://localhost:1234/api/v1/models", "cabecera": "bearer", "lectura": "modelos_lmstudio", "fuente": "https://lmstudio.ai/docs/developer/rest/list" },
+   "modelos": [],
+   "campos": ["url_local", "clave_opcional"],
+   "datos": "En tu equipo (o en el aparato donde corra su servidor).",
+   "aviso": "Pide un modelo con más de unos 25k de contexto. La clave solo hace falta si activaste «Require Authentication».",
+   "fuente": "https://lmstudio.ai/docs/integrations/claude-code", "comprobado": false
+  },
+  {
+   "id": "compatible", "nombre": "Otro servidor compatible", "grupo": "otro",
+   "protocolo": null, "url": null, "cabecera": "bearer",
+   "comprobar": null,
+   "modelos": [],
+   "campos": ["url", "protocolo", "clave_opcional"],
+   "datos": "Lo que diga quien lleve ese servidor.",
+   "aviso": "Para servidores que hablan la API de mensajes de Anthropic o chat completions de OpenAI (llama.cpp, vLLM…). Se comprueba pidiendo su lista de modelos.",
+   "fuente": "investigación U8 §4.3 y §5 (fuera del repo)", "comprobado": false
+  }
+ ]
+}

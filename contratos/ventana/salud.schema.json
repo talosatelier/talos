@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-ventana-salud/1",
+  "title": "GET /api/v1/salud (§4.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "version", "proyecto", "estado", "ordenes"],
+  "properties": {
+    "formato": { "const": "talos-ventana-salud/1" },
+    "version": { "description": "Versión del servidor.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "proyecto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nombre", "carpeta"],
+      "properties": {
+        "nombre": { "description": "Nombre de la carpeta.", "type": "string" },
+        "carpeta": { "description": "Ruta absoluta, resuelta al arrancar.", "type": "string" }
+      }
+    },
+    "estado": {
+      "description": "null sin --estado.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["carpeta"],
+          "properties": { "carpeta": { "type": "string" } }
+        }
+      ]
+    },
+    "ordenes": {
+      "description": "Las órdenes declaradas en este TALOS (contratos/ordenes/) con su versión de hoy. Vacía si no se pudieron leer (y se dice en el registro).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orden", "version"],
+        "properties": {
+          "orden": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+        }
+      }
+    }
+  }
+}

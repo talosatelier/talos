@@ -1,0 +1,14 @@
+[package]
+name = "talos-nucleo"
+description = "Núcleo de TALOS: trabajos en disco, turnos, supervisor, estado y cancelar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+talos-contrato = { path = "../talos-contrato" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+libc.workspace = true

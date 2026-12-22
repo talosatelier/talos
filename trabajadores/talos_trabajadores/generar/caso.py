@@ -1,0 +1,462 @@
+"""Cómo se sujeta y se carga una pieza en el peor de los casos que mira `aguanta`, con sus mismas lecturas: el fichero
+de cargas (`talos-cargas/1`), los cortes, las masas, los tornillos y el material. Aquí no se calcula ninguna tensión.
+
+Todo sale en el sistema del sólido de la pieza (mm, N, N·mm), con las juntas a cero y las fuerzas giradas con su postura.
+
+- **Caso:** el de menor coeficiente entre las filas de `aguanta` de ESTA pieza (sus uniones y sus secciones).
+- **Sujeción:** los tornillos del corte del que cuelga (los que la unen a lo que la lleva hacia la base). Lo que hay al
+  otro lado se toma rígido; la rueda loca de un servo gira libre (no pasa par a lo largo del eje), como en `aguanta`.
+- **La base** del conjunto no cuelga de nada y el conjunto no tiene dónde decir por dónde se sujeta: no se calcula, como
+  `aguanta` (`pieza_sin_sujecion`). Adivinar la cara cambiaba el resultado ×2,9 (D-150).
+- **Si ese caso no se puede plantear, no hay simulación** (D-150): el siguiente peor sería un número pequeño de otra cosa.
+- **Fuerzas:** lo que le llega por cada uno de los demás cortes (con el signo cambiado: el fichero da lo que recibe el
+  lado colgado), su peso, el de sus tornillos y las cargas declaradas en ella.
+- **Trabada** (`bloqueo_<junta>`): el proyecto no declara el tope. Como `aguanta`, el par que sobra pasa por toda la
+  pieza: entra por donde cuelga y sale por su otro extremo. Se dice."""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..aguanta import cinematica as CI
+from ..aguanta import operacion as O
+from ..aguanta import peticion as AP
+from ..aguanta.codigos import Parada, mensaje
+from ..comun.peticion import PeticionMal
+from ..encaja import conjunto as K
+from ..encaja import operacion as E
+from ..encaja import recibo as ER
+from ..puerta.comun import _num
+from ..simula import masas as M
+from ..simula import operacion as SO
+from .esquinas import vivas
+from .fallos import Fallo
+from .proyecto import Datos
+
+COTEJO = 0.02                      # lo que sujeta la pieza frente al corte de las cargas: el mismo margen que `aguanta`
+# Lo que `aguanta` deja a mirar porque no lo ha calculado (no lo que ha calculado con reparos)
+SIN_CALCULAR = frozenset((
+    "impresion_sin_ajustes", "tornillo_sin_tramo", "agujero_abierto", "borde_sin_medir",
+    "tramo_fuera_del_material", "camino_fuera_del_eje", "pieza_sin_estaciones", "pieza_sin_equilibrio", "pieza_sin_sujecion",
+    "rama_sin_camino", "caso_sin_factor", "bloqueo_sin_sostener", "bloqueo_sin_salida", "corte_sin_fuerzas"))
+JUNTO_MM = 2.0                     # dos trozos de una sección a esta distancia más o menos de la carga: entra por los dos
+JUNTO_AL_EXTREMO_MM = 0.1
+
+
+@dataclass
+class Tornillo:
+    """La zona de un tornillo en la pieza: la pared de su agujero y lo que pisan la cabeza y el asiento."""
+    id: str
+    punto: np.ndarray
+    eje: np.ndarray                # unitario
+    desde: float                   # a lo largo del eje, dentro de la pieza
+    hasta: float
+    radio: float                   # el de la cabeza
+
+
+@dataclass
+class Grupo:
+    """Los tornillos de un corte, unidos por lo que hay al otro lado (rígido)."""
+    nombre: str                    # con qué la unen
+    punto: np.ndarray
+    tornillos: list
+    libres: list = field(default_factory=list)         # los de la rueda loca: giran alrededor de `eje`
+    punto_eje: np.ndarray | None = None
+    eje: np.ndarray | None = None
+    fuerza: np.ndarray = field(default_factory=lambda: np.zeros(3))      # sobre la pieza, en `punto`
+    momento: np.ndarray = field(default_factory=lambda: np.zeros(3))     # N·mm
+    esperada: tuple | None = None  # sujeción: (fuerza, momento) del corte en el fichero de cargas
+
+
+@dataclass
+class Cara:
+    """Una cara plana sujeta. Ningún proyecto dice todavía por qué cara se sujeta su base: hoy solo la usan las pruebas,
+    contra la fórmula de un voladizo."""
+    punto: np.ndarray
+    normal: np.ndarray
+    area: float
+
+
+@dataclass
+class Punto:
+    """Una carga declarada en la pieza (o el par del tope): entra repartida en la sección de la pieza a su altura."""
+    nombre: str
+    punto: np.ndarray
+    hacia: np.ndarray              # la dirección perpendicular a esa sección
+    fuerza: np.ndarray
+    momento: np.ndarray
+    pared: float | None = None     # la de la pieza en ese sitio, mm, sin pasar del grosor de toda ella
+
+
+@dataclass
+class Flecha:
+    """Lo que se dibuja."""
+    tipo: str                      # fuerza | par
+    punto: np.ndarray
+    vector: np.ndarray
+    unidad: str
+    texto: str
+
+
+@dataclass
+class Planteo:
+    pieza: str
+    caso: str
+    tipo: str                      # breve | mantenida
+    junta: str | None
+    porque: str                    # por qué ese caso
+    sujecion: Grupo | Cara
+    empujan: list                  # [Grupo]
+    puntos: list                   # [Punto]
+    peso: np.ndarray               # N, el propio de la pieza
+    flechas: list
+    supuestos: list
+    seccion: dict | None           # la peor de `aguanta` en este caso, para comparar
+    material: str
+    plastico: float | None         # fracción de plástico de la pieza impresa frente a la maciza
+    grosor: float                  # 2·V/A, mm: el de toda la pieza, para el tamaño de la malla
+    volumen: float
+    esquinas: np.ndarray           # puntos de las esquinas vivas hacia dentro
+    paredes: np.ndarray            # mm, lo fino que es el material en cada uno, sin pasar del grosor de la pieza
+    sin_mirar: bool = False        # `aguanta` ha dejado sin calcular algo de esta pieza: puede haber un caso peor
+
+
+class Lectura:
+    """El proyecto leído por el camino de `aguanta` (sus funciones, sin cambiarlas) y sus filas."""
+
+    def __init__(self, datos: Datos):
+        try:
+            pet = AP.leer(datos.trabajo(), datos.raiz)
+            S, G = O._dependencias()
+            pet.tension_v = O._tension_de_cargas(pet.cargas.camino)
+            L = SO._leer(S, G, pet)
+            cargas = O._cargas(pet, L)
+            mats, tabla = O._materiales(pet)
+            piezas = O._impresiones(pet, L, mats)
+        except Parada as p:
+            raise Fallo(p.codigo, mensaje(p.codigo, p.valores)) from None
+        except PeticionMal as e:
+            raise Fallo("ha_cambiado", f"El proyecto ha cambiado mientras se leía: {e}.") from None
+        self.S, self.L, self.pet = S, L, pet
+        self.formas = {}
+        solidos = {K.normal(e.ruta): e for e in pet.solidos}
+        for p in L.c["piezas"]:
+            r = K.normal(p["solido"])
+            if r not in self.formas:
+                self.formas[r] = E._leer_step(S, solidos[r], p["solido"])
+        em = E._modelo(G, L.c, L.fichas, self.formas, L.raices, L.moviles)
+        g = np.asarray(cargas["gravedad"]["direccion"], dtype=float) * float(cargas["gravedad"]["m_s2"])
+        self.ctx = O.Contexto(pet, L, em, SO._masas(L), cargas, mats, tabla, piezas, g, O.COEFICIENTE_MIN,
+                              O.PASO_SECCION_MM)
+        self.casos = O._casos(self.ctx, {"casos": []})
+        self.uniones, _ = O._uniones(self.ctx, G, self.casos)
+        self.secciones, _, _, self.estaciones = O._secciones(self.ctx, self.casos)
+        self.G = G
+
+    def de_la_pieza(self, pid: str) -> dict:
+        return next(p for p in self.L.c["piezas"] if p["id"] == pid)
+
+    def forma(self, pid: str):
+        return self.formas[K.normal(self.de_la_pieza(pid)["solido"])]
+
+    def step(self, pid: str):
+        r = K.normal(self.de_la_pieza(pid)["solido"])
+        return next(e for e in self.pet.solidos if K.normal(e.ruta) == r)
+
+    def sin_mirar(self, pid: str) -> bool:
+        """¿Ha dejado `aguanta` sin calcular una zona de esta pieza que puede mandar (D-173), otra cosa suya, o un caso
+        entero (sin `pieza` ni `corte`)?"""
+        return any(z["pieza"] == pid for z in self.ctx.zonas) or \
+            any(x["tipo"] in SIN_CALCULAR and pid in (x["corte"] if "corte" in x else [x.get("pieza", pid)])
+                for x in self.ctx.a_mirar)
+
+    def ordenados(self, pid: str) -> list:
+        """[(coeficiente, caso, dónde)] de los casos con alguna fila de la pieza, el peor primero."""
+        peor: dict = {}
+        for f in self.uniones + self.secciones:
+            if f.get("pieza") != pid or f.get("coeficiente") is None or f.get("por") == "regla":
+                continue
+            if f["caso"] not in peor or f["coeficiente"] < peor[f["caso"]][0]:
+                donde = f"{f['modo'].replace('_', ' ')} en {f['union']}" if "modo" in f else \
+                    f"la sección a {_num(round(f['s_mm'], 1))} mm"
+                peor[f["caso"]] = (f["coeficiente"], donde)
+        casos = {c.id: c for c in self.casos}
+        return sorted(((v[0], casos[k], v[1]) for k, v in peor.items()), key=lambda x: x[0])
+
+
+def plantear(lec: Lectura, pid: str) -> Planteo:
+    """El peor caso de la pieza, planteado. Si no se puede, no hay otro que valga: se dice por qué y qué falta."""
+    if pid == lec.L.c.get("base"):
+        raise Fallo("pieza_sin_sujecion", f"{pid} es la base del conjunto, y el conjunto no dice por dónde se sujeta: según por "
+                                          f"dónde fuera, la tensión sería otra. Añade al conjunto aquello a lo que va "
+                                          f"atornillada, con sus tornillos, y pon eso como base.")
+    casos = lec.ordenados(pid)
+    if not casos:
+        raise Fallo("sin_cargas", f"A {pid} no le llega ninguna fuerza que TALOS sepa: no está atornillada a nada o sus "
+                                  "uniones no se pueden calcular.")
+    coef, caso, donde = casos[0]
+    try:
+        p = _caso(lec, pid, caso)
+    except Fallo as e:
+        raise type(e)(e.codigo, f"No se puede calcular {pid} en su peor caso, {_caso_en_llano(lec, caso)}: {e.texto} Los demás "
+                                "casos son más suaves y engañarían, así que no se enseña ninguno.") from None
+    p.sin_mirar = lec.sin_mirar(pid)
+    p.porque = f"el peor de los que {'«Aguanta» ha podido calcular' if p.sin_mirar else 'mira «Aguanta»'} en esta pieza " \
+               f"(coeficiente {_num(round(coef, 2))}, {donde})"
+    p.supuestos[:0] = [f"Caso: {_caso_en_llano(lec, caso)}; es {p.porque}."]
+    return p
+
+
+def _caso_en_llano(lec: Lectura, caso) -> str:
+    grados = ", ".join(f"{j} a {_num(round(a, 1))}°" for j, a in caso.postura.items())
+    if caso.delta is not None:
+        par = next(x["par_bloqueo_nm"] for x in lec.ctx.cargas["juntas"] if x["id"] == caso.junta)
+        return f"{caso.junta} trabada y su motor empujando a tope, {_num(round(par, 3))} N·m ({caso.id}, {grados})"
+    return f"quieta, sosteniendo en la peor postura de {caso.junta} ({caso.id}, {grados})"
+
+
+def _caso(lec: Lectura, pid: str, caso) -> Planteo:
+    ctx, L, em = lec.ctx, lec.L, lec.ctx.em
+    P = CI.Postura(L.cuerpos, caso.postura)
+    cuerpo = L.cuerpo(pid)
+    col = lec.de_la_pieza(pid)["colocacion"]
+    R, t = M.rotacion(col), np.asarray(col["posicion_mm"], dtype=float)
+
+    def punto(p):                  # del conjunto con las juntas a cero al sólido
+        return R.T @ (np.asarray(p, dtype=float) - t)
+
+    def vector(v):
+        return R.T @ np.asarray(v, dtype=float)
+
+    cortes = {tuple(k["entre"]): k for k in caso.cortes_secciones}
+    cortes.update({tuple(k["entre"]): k for k in caso.cortes_uniones})
+    cortes = [k for k in cortes.values() if pid in k["entre"]]
+    if any(k["hiperestatico"] for k in cortes):
+        raise Fallo("hiperestatica", f"{pid} está unida al resto por dos caminos y TALOS no sabe cuánto pasa por cada uno.")
+    grupos: dict = {}
+
+    def grupo(k) -> Grupo:
+        otro = next(x for x in k["entre"] if x != pid)
+        cu = O._cuerpo_del_corte(L, k)
+        s = 1.0 if k["sobre"] == pid else -1.0
+        g = Grupo(otro, punto(P.a_cero(cu, k["punto_mm"])), [])
+        F = s * vector(P.vector_a_cero(cu, k["fuerza_n"]))
+        Mo = s * vector(P.vector_a_cero(cu, k["momento_nm"])) * 1000
+        if k["sobre"] == pid:
+            g.esperada = (F, Mo)
+        else:
+            g.fuerza, g.momento = F, Mo
+        for i in k["interfaces"]:
+            tornillos = [x for x in (_tornillo(lec, uid, pid, punto, vector) for uid in i["uniones"]) if x is not None]
+            g.tornillos += tornillos
+            if len(k["interfaces"]) > 1 and k["junta"] is not None and i["parte"] != "salida":
+                q, e = P.ejes[k["junta"]]
+                g.libres += tornillos
+                g.punto_eje, g.eje = punto(P.a_cero(cu, q)), vector(P.vector_a_cero(cu, e))
+        if not g.tornillos:
+            raise Fallo("tornillos_fuera", f"los tornillos que unen {pid} con {otro} no pasan por su material: mira sus "
+                                             "posiciones en el conjunto.")
+        grupos[tuple(k["entre"])] = g
+        return g
+
+    de_aqui = [grupo(k) for k in cortes if k["sobre"] == pid]
+    empujan = [grupo(k) for k in cortes if k["sobre"] != pid]
+    if len(de_aqui) != 1:
+        raise Fallo("sin_sujecion", f"no se sabe por dónde se sujeta {pid}, porque no cuelga de una sola cosa.")
+    tramo = O._tramo(ctx, pid)
+    supuestos, flechas, puntos = [], [], []
+    g0 = vector(P.vector_a_cero(cuerpo, ctx.g))
+
+    # El peso y las cargas declaradas en la pieza
+    peso = np.zeros(3)
+    por_union = {x.id: g for g in grupos.values() for x in g.tornillos}
+    centro = None
+    cargas = []
+    for m in ctx.masas:
+        if m.nodo != pid:
+            continue
+        f, c = m.masa_g / 1000 * g0, punto(m.centro_mm)
+        if m.tipo == "pieza":
+            peso, centro = f, c
+        elif m.tipo == "carga":
+            cargas.append((m, f, c))
+        elif m.id in por_union:
+            g = por_union[m.id]
+            g.fuerza = g.fuerza + f
+            g.momento = g.momento + np.cross(c - g.punto, f)
+        else:
+            peso = peso + f        # un tornillo cuya zona no está: con el peso de la pieza
+
+    sujecion = de_aqui[0]
+    desde = sujecion.punto
+    libre = f"; {len(sujecion.libres)} de ellos, en la rueda loca, la dejan girar" if sujecion.libres else ""
+    supuestos.append(f"Sujeta por sus {len(sujecion.tornillos)} tornillos a {sujecion.nombre}, que se toma rígido{libre}.")
+    if sujecion.libres:
+        supuestos.append("La rueda loca se toma sin juego. Si lo tiene, la pieza queda cogida solo por el plato: la tensión y "
+                         "lo que se mueve suben, sin calcular cuánto.")
+
+    def hacia(p):
+        if tramo is not None:
+            return vector(tramo.u)
+        d = p - desde
+        n = float(np.linalg.norm(d))
+        return d / n if n > 1e-6 else np.array([0.0, 0, 1])
+
+    for g in empujan:
+        flechas += _flechas(g.nombre, g.punto, g.fuerza, g.momento)
+    if empujan:
+        otros = " y ".join(dict.fromkeys(g.nombre for g in empujan))
+        supuestos.append(f"Lo que cuelga empuja por los tornillos de {otros}, que se toma rígido.")
+    for m, f, c in cargas:
+        puntos.append(Punto(m.id, c, hacia(c), f, np.zeros(3)))
+        flechas.append(Flecha("fuerza", c, f, "N", f"{_num(round(float(np.linalg.norm(f)), 3))} N: {m.id}, "
+                                                   f"{_num(m.masa_g)} g"))
+        supuestos.append(f"{m.id} ({_num(m.masa_g)} g) entra repartida en la sección de la pieza a su altura.")
+
+    # Lo que tiene que hacer la sujeción es su corte del fichero de cargas. Trabada, el par que sobra sale por el tope, que
+    # no está en el proyecto
+    if not _cuadra(sujecion, caso, pid, peso, centro, empujan, puntos):
+        par = _par_del_tope(L, P, vector, caso, pid)
+        if par is None:
+            raise no_cuadra(pid, caso)
+        if tramo is None:
+            raise Fallo("tope_desconocido", f"el proyecto no dice contra qué topa {pid} al trabarse. Falta en el conjunto "
+                                            f"lo que va unido a {pid} por su otro lado, con sus tornillos.")
+        x = max(tramo.extremos, key=lambda y: np.linalg.norm(punto(y["punto"]) - desde))
+        lejos = punto(x["punto"])
+        g = next((por_union[y] for y in x["uniones"] if y in por_union), None)
+        mio = next((y for y in puntos if np.linalg.norm(y.punto - lejos) < 1e-6), None)
+        if g is not None and g is not sujecion:
+            g.momento = g.momento + par
+        elif mio is not None:
+            mio.momento = mio.momento + par
+        else:
+            puntos.append(Punto("tope", lejos, hacia(lejos), np.zeros(3), par))
+        if not _cuadra(sujecion, caso, pid, peso, centro, empujan, puntos):
+            raise no_cuadra(pid, caso)
+        nm = _num(round(float(np.linalg.norm(par)) / 1000, 3))
+        flechas.append(Flecha("par", lejos, par / 1000, "N·m", f"{nm} N·m: el tope que la traba (supuesto)"))
+        supuestos.append(f"El tope que la traba no está en el proyecto: su par ({nm} N·m) sale por el extremo de la "
+                         "pieza, como supone «Aguanta».")
+
+    x = lec.S.medidas(lec.forma(pid))
+    volumen, area = x["volumen_mm3"], x["area_mm2"]
+    grosor = 2 * volumen / area
+    for q in puntos:
+        q.pared = min(grosor, _pared_en(lec.forma(pid), q.punto, q.hacia))
+    esquinas, paredes = vivas(lec.forma(pid))
+    pz = ctx.piezas[pid]
+    return Planteo(pid, caso.id, caso.tipo, caso.junta, "", sujecion, empujan, puntos, peso, flechas, supuestos,
+                   _seccion(lec, pid, caso, punto, vector), pz.material.clave,
+                   _plastico(lec, pid, volumen), grosor, volumen, esquinas, np.minimum(paredes, grosor))
+
+
+def _pared_en(forma, punto, hacia) -> float:
+    """La pared de la pieza a la altura de una carga, mm: 2·área/contorno de su sección perpendicular a `hacia` (en una
+    placa, casi su grueso), la más fina de los trozos que quedan junto al punto. Si a esa altura no hay pieza (la carga
+    cuelga más allá de su punta), la de su extremo."""
+    import cadquery as cq
+    pieza = cq.Shape.cast(forma)
+    caja = pieza.BoundingBox()
+    lado = 4 * (caja.DiagonalLength + float(np.linalg.norm(np.array(caja.center.toTuple()) - punto)))
+    vertices, _ = pieza.tessellate(0.1)
+    s = (np.array([v.toTuple() for v in vertices]) - punto) @ hacia
+    s = float(np.clip(0.0, s.min() + JUNTO_AL_EXTREMO_MM, s.max() - JUNTO_AL_EXTREMO_MM))
+    plano = cq.Face.makePlane(lado, lado, cq.Vector(*map(float, punto + s * hacia)), cq.Vector(*map(float, hacia)))
+    aqui = cq.Vertex.makeVertex(*map(float, punto))
+    trozos = [(f.distance(aqui), 2 * f.Area() / sum(e.Length() for e in f.Edges())) for f in plano.intersect(pieza).Faces()]
+    if not trozos:
+        raise Fallo("carga_fuera", "Una carga queda fuera de la pieza.")
+    cerca = min(d for d, _ in trozos)
+    return min(g for d, g in trozos if d <= cerca + JUNTO_MM)
+
+
+def _tornillo(lec: Lectura, uid: str, pid: str, punto, vector) -> Tornillo | None:
+    em = lec.ctx.em
+    d, largo, p, eje = em.tornillos[uid]
+    _, tramo, _ = E._perfil(lec.G, em, uid, pid)
+    if tramo is None:
+        return None
+    a, b = max(tramo[0], 0.0), min(tramo[1], largo)
+    if b - a <= 0:
+        return None
+    return Tornillo(uid, punto(p), vector(eje), a, b, float(em.cabezas[uid][1] or ER.CABEZA_D * d) / 2)
+
+
+def _flechas(nombre: str, punto, F, Mo) -> list:
+    f, m = float(np.linalg.norm(F)), float(np.linalg.norm(Mo)) / 1000
+    out = []
+    if f > 1e-4:
+        out.append(Flecha("fuerza", punto, F, "N", f"{_num(round(f, 3))} N: lo que llega por {nombre}"))
+    if m > 1e-5:
+        out.append(Flecha("par", punto, Mo / 1000, "N·m", f"{_num(round(m, 3))} N·m: lo que llega por {nombre}"))
+    return out
+
+
+def no_cuadra(pid: str, caso) -> Fallo:
+    return Fallo("no_cuadra", f"lo que llega a {pid} no cuadra con las cargas de «Se sostiene» ({caso.id}): o alguien ha tocado "
+                              "ese fichero, o es un caso que TALOS no sabe plantear.")
+
+
+def _par_del_tope(L, P, vector, caso, pid: str) -> np.ndarray | None:
+    """El par (N·mm, sobre la pieza) que falta para el equilibrio con la junta trabada: lo que sube el corte del que cuelga
+    de sostener a trabada, con el signo cambiado."""
+    def de(cortes):
+        return next((k for k in cortes if k["sobre"] == pid), None)
+    trabada, quieta = de(caso.cortes_uniones), de(caso.cortes_secciones)
+    if caso.delta is None or trabada is None or quieta is None:
+        return None
+    sobra = np.asarray(trabada["momento_nm"], dtype=float) - np.asarray(quieta["momento_nm"], dtype=float)
+    return -vector(P.vector_a_cero(O._cuerpo_del_corte(L, quieta), sobra)) * 1000
+
+
+def _cuadra(s: Grupo, caso, pid: str, peso, centro, empujan: list, puntos: list) -> bool:
+    """¿La suma de todo lo que llega a la pieza es lo que su sujeción hace según el corte del fichero de cargas? En un corte
+    construido por `aguanta` (el par del tope camino de la base, con el signo que más carga) solo cuentan los módulos."""
+    F, Mo = s.fuerza.copy(), s.momento.copy()
+    fuerzas = [(g.punto, g.fuerza, g.momento) for g in empujan] + [(p.punto, p.fuerza, p.momento) for p in puntos]
+    if centro is not None:
+        fuerzas.append((centro, peso, np.zeros(3)))
+    for p, f, m in fuerzas:
+        F = F + f
+        Mo = Mo + m + np.cross(p - s.punto, f)
+    eF, eM = s.esperada
+    dF, dM = np.linalg.norm(F + eF), np.linalg.norm(Mo + eM)
+    if any(k["sobre"] == pid for k in caso.construidos):
+        dM = min(dM, abs(np.linalg.norm(Mo) - np.linalg.norm(eM)))
+    tope_f = COTEJO * max(np.linalg.norm(eF), max((np.linalg.norm(f) for _, f, _ in fuerzas), default=0)) + 1e-6
+    tope_m = COTEJO * max(np.linalg.norm(eM), max((np.linalg.norm(m) for _, _, m in fuerzas), default=0)) + 1e-3
+    return bool(dF <= tope_f and dM <= tope_m)
+
+
+def _plastico(lec: Lectura, pid: str, volumen: float) -> float | None:
+    """Gramos del laminado entre los que pesaría maciza (con la densidad del filamento de su recibo de impresión)."""
+    ctx = lec.ctx
+    ruta = ctx.piezas[pid].impresion
+    e = next(x for x in lec.pet.impresiones if x.ruta == ruta)
+    imp = json.loads(e.camino.read_bytes().decode("utf-8"))["datos"].get("impresion") or {}
+    densidad = (imp.get("material") or {}).get("densidad_g_cm3") if isinstance(imp.get("material"), dict) else None
+    densidad = densidad[0] if isinstance(densidad, list) and densidad else densidad
+    gramos = next(m.masa_g for m in ctx.masas if m.tipo == "pieza" and m.nodo == pid)
+    if not K.numero(densidad) or densidad <= 0:
+        return None
+    return gramos / (densidad * volumen / 1000)
+
+
+def _seccion(lec: Lectura, pid: str, caso, punto, vector) -> dict | None:
+    """La peor sección de `aguanta` de la pieza en ese caso, en el sistema de la pieza, con su tensión si fuera maciza."""
+    fila = next((f for f in lec.secciones if f["pieza"] == pid and f["caso"] == caso.id and f["estado"] == "calculada"),
+                None)
+    if fila is None or fila["sigma_mpa"] is None:
+        return None
+    _, filas = lec.estaciones[pid][caso.id]
+    f = next(x for x in filas if x["coef"] is not None and math.isclose(O._r(x["s_mm"]), fila["s_mm"])
+             and np.allclose(O._rv(x["punto_mm"]), fila["punto_mm"]) and math.isclose(O._r(x["sigma_mpa"]), fila["sigma_mpa"]))
+    return {"punto": punto(fila["punto_mm"]), "normal": vector(fila["u"]), "s_mm": fila["s_mm"], "ramas": fila["ramas"],
+            "sigma_mpa": fila["sigma_mpa"], "sigma_maciza_mpa": float(f["sigma_maciza"]), "seccion": fila["seccion"],
+            "momento_nm": fila["m_nm"], "area_mm2": fila["area_mm2"], "coeficiente": fila["coeficiente"],
+            "sube": O._por_que_sube(fila)}

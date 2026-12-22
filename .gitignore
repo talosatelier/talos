@@ -1,0 +1,22 @@
+# Compilación y entornos
+target/
+__pycache__/
+*.pyc
+.venv/
+.gmsh/
+.pytest_cache/
+.ruff_cache/
+.env
+
+# DECISIONES.md D-003 y D-004: no entra nunca.
+# Una probeta sintética que necesite uno de estos formatos entra con una
+# excepción escrita aquí y su decisión en DECISIONES.md, no quitando la regla.
+*.3mf
+*.gcode
+*.gcode.3mf
+*.step
+*.stp
+*.brep
+*.stl
+banco-externo/
+salida/

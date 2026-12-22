@@ -1,0 +1,49 @@
+name: Task
+description: An accepted, well-scoped piece of work that someone can pick up (for maintainers).
+labels: ["type/task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. A task is work that has already been accepted. To propose something new, use *Idea or proposal* instead.
+        Title: a verb and the result, e.g. "Add the datasheet of a hobby servo to the catalog".
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing
+      description: The result that will be visible, in two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Who it helps.
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: Files or folders to touch, and one that can serve as a model.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A checkable list, plus the exact command that must pass.
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+      description: What must not be touched.
+  - type: input
+    id: size
+    attributes:
+      label: Skills and size
+      placeholder: "e.g. JSON and reading a datasheet; one afternoon"
+  - type: markdown
+    attributes:
+      value: |
+        To take this task, comment on it. Questions go in this same issue.

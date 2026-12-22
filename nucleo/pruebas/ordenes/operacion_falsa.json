@@ -1,0 +1,91 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "operacion_falsa",
+  "version": "0.1.0",
+  "descripcion": "Operación de pruebas del núcleo: no mide nada. Tarda lo que se le pide y acaba con el veredicto del modo; si se le da una probeta, la rechaza cuando no empieza por «solid».",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "modo"
+    ],
+    "properties": {
+      "modo": {
+        "description": "Qué hace: tarda (pasa), a_mirar, falla, sin_medir (no_evaluable) o come_memoria (reserva memoria sin fin).",
+        "enum": [
+          "tarda",
+          "a_mirar",
+          "falla",
+          "sin_medir",
+          "come_memoria"
+        ]
+      },
+      "segundos": {
+        "description": "Lo que tarda en el modo tarda, en segundos.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 600
+      },
+      "pasos": {
+        "description": "En cuántos pasos informa de su avance en el modo tarda.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "etiqueta": {
+        "description": "Texto libre que vuelve en datos.etiqueta; otra etiqueta es otro trabajo.",
+        "type": "string"
+      },
+      "probeta": {
+        "description": "Ruta de un fichero de texto relativa a la carpeta base. Si no empieza por «solid», la orden lo rechaza.",
+        "type": "string",
+        "x-papel": "probeta"
+      },
+      "extras": {
+        "description": "Rutas de más ficheros, relativas a la carpeta base: solo se pesan.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-papel": "extra"
+      }
+    }
+  },
+  "datos": {
+    "type": "object"
+  },
+  "codigos": [
+    {
+      "codigo": "hecho",
+      "veredicto": "pasa",
+      "frase": "Hecho en {segundos} s."
+    },
+    {
+      "codigo": "hecho_con_a_mirar",
+      "veredicto": "a_mirar",
+      "frase": "Hecho, con {n} cosas a mirar."
+    },
+    {
+      "codigo": "falla_simulada",
+      "veredicto": "falla",
+      "frase": "Falla a propósito."
+    },
+    {
+      "codigo": "sin_medir",
+      "veredicto": "no_evaluable",
+      "frase": "No se pudo medir: {motivo}.",
+      "que_si_funcionaria": "Repetir con el modo tarda: esta es una operación de pruebas."
+    },
+    {
+      "codigo": "probeta_no_valida",
+      "veredicto": "rechazado",
+      "frase": "La probeta {ruta} no empieza por «solid».",
+      "que_si_funcionaria": "Una probeta de texto que empiece por «solid»."
+    }
+  ]
+}

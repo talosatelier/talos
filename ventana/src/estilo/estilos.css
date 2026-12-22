@@ -1,0 +1,241 @@
+/* Estilos de la ventana (Ajustes → Apariencia → Estilo de la ventana), igualando el boceto E (U13):
+     hoy     la ventana de siempre, sin marco (de serie);
+     marco   E1 «como la referencia»: marco de color con degradado alrededor de dos hojas (visor y columna de pruebas),
+             fichas de color por sección, fila elegida en pastilla, migas en campo translúcido, cabeceras en seminegrita;
+     piezas  E2 «color en las piezas»: marco contenido; el color va en rótulos, contadores, iconos y botones;
+     mesa    E3 «mesa de dibujo»: marco hondo con cuadrícula de plano, también en claro.
+   Los colores salen de ambientes.css (generado con la paleta del boceto) y de <html data-estilo data-ambiente
+   data-intensidad data-degradado>. Solo variables: nada de colores sueltos en los componentes.
+   Reglas: el visor y la columna de pruebas son papel neutro (var(--fondo)): ni el ambiente ni la intensidad los tiñen;
+   rojo, amarillo y verde solo para el estado de las pruebas.
+   Intensidad (0–100): el marco = color-mix(parada, base). Base: el fondo de la ventana (a 0, marco blanco en claro y
+   casi negro en oscuro), salvo «mesa» en claro, cuya base es un gris hondo sin color (su letra es clara: con base
+   blanca, a media intensidad no se leería). */
+
+:root {
+  --intensidad: 1;
+  --on: min(1, calc(var(--intensidad) * 1000));
+  --marco-base: var(--fondo);
+  --marco-1: color-mix(in oklab, var(--m1) calc(var(--intensidad) * 100%), var(--marco-base));
+  --marco-2: color-mix(in oklab, var(--m2) calc(var(--intensidad) * 100%), var(--marco-base));
+  --marco-3: color-mix(in oklab, var(--m3) calc(var(--intensidad) * 100%), var(--marco-base));
+  --hueco: 8px;
+  --radio-papel: 10px;
+  /* fila elegida sobre el marco: la pastilla del boceto; a intensidad 0 (marco blanco) vuelve al relleno de hoy */
+  --pastilla: color-mix(in oklab, var(--m-pastilla) calc(var(--intensidad) * 100%), var(--acento-relleno));
+}
+/* lo que no sale de la paleta (sombras, rayas y llenos del boceto, por tema) */
+:root {
+  --papel-raya: color-mix(in srgb, var(--m3) 60%, #3a2f6a 18%);
+  --papel-sombra: 0 0 0 1px var(--papel-raya), 0 1px 2px rgba(30, 20, 70, 0.08), 0 8px 22px -10px rgba(30, 20, 70, 0.30);
+  --hoja-sombra: 0 0 0 1px rgba(30, 20, 70, 0.12), 0 24px 60px -20px rgba(20, 10, 60, 0.45);
+  --lleno-acento: var(--acento); --sobre-lleno-acento: #fff;
+  --cuadricula-1: rgba(255, 255, 255, 0.06); --cuadricula-2: rgba(255, 255, 255, 0.028); --reglilla: rgba(255, 255, 255, 0.22);
+  --aviso-tenido-fondo: color-mix(in srgb, var(--acento) 7%, var(--fondo)); --aviso-tenido-raya: color-mix(in srgb, var(--acento) 24%, var(--fondo));
+  --aviso-tenido-letra: color-mix(in srgb, var(--acento) 72%, #000);
+}
+:root[data-tema="oscuro"] {
+  --papel-sombra: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 28px -10px rgba(0, 0, 0, 0.75);
+  --hoja-sombra: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+  --lleno-acento: #7b7ff0; --sobre-lleno-acento: #0b0b1a;
+  --aviso-tenido-fondo: color-mix(in srgb, var(--acento) 16%, var(--fondo)); --aviso-tenido-raya: color-mix(in srgb, var(--acento) 40%, var(--fondo));
+  --aviso-tenido-letra: #c9cbff;
+}
+/* «mesa» en claro: a intensidad 0, grafito sin color (L 0,30), no blanco */
+:root[data-estilo="mesa"][data-tema="claro"] { --marco-base: #2e2e2e; }
+/* …y su fila elegida, que lleva letra clara, se apaga hacia el relleno del oscuro (no el blanco del claro) */
+:root[data-estilo="mesa"][data-tema="claro"] { --pastilla: color-mix(in oklab, var(--m-pastilla) calc(var(--intensidad) * 100%), color-mix(in srgb, var(--acento) 16%, #060607)); }
+
+/* ================================================================ común a los tres: marco y dos papeles */
+:root[data-con-marco="si"] .ventana { position: relative; isolation: isolate; background: var(--marco-1); }
+:root[data-con-marco="si"] .ventana::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, var(--marco-1) 0%, var(--marco-2) 50%, var(--marco-3) 100%); }
+:root[data-con-marco="si"] .barra-titulo, :root[data-con-marco="si"] .panel--izquierda, :root[data-con-marco="si"] .barra-estado { background: transparent; }
+:root[data-con-marco="si"] .zona-centro, :root[data-con-marco="si"] .zona-der { border-bottom-color: transparent; }
+:root[data-con-marco="si"] .barra-estado { border-top-color: transparent; }
+:root[data-con-marco="si"] .cuerpo { padding: 0 var(--hueco) var(--hueco) 0; column-gap: var(--hueco); }
+:root[data-con-marco="si"] .centro, :root[data-con-marco="si"] .panel--derecha { background: var(--fondo); border-radius: var(--radio-papel); overflow: hidden; border-left: 0;
+  box-shadow: var(--papel-sombra); }
+
+/* letra sobre el marco: tintas propias (sobre el papel siguen las de siempre) */
+:root[data-con-marco="si"] .barra-titulo, :root[data-con-marco="si"] .panel--izquierda, :root[data-con-marco="si"] .barra-estado {
+  --tinta: var(--mt1); --tinta-2: var(--mt2); --tinta-3: var(--mt3); --tinta-4: var(--mt3);
+  --acento-texto: var(--mt-acento); --fondo-encima: var(--m-encima); --raya: var(--m-raya); --raya-suave: var(--m-raya);
+  --fondo-insignia: var(--m-campo); --tinta-insignia: var(--mt2); color: var(--mt2); }
+/* «Coming soon» sobre el marco: su letra es la del marco, así que va en la pastilla del marco (el relleno de hoy es claro y en «mesa» no se leía) */
+:root[data-con-marco="si"] :is(.barra-titulo, .panel--izquierda) .luego { background: var(--pastilla); }
+/* …y en oscuro, con menos blanco: «Extenso» ya está sobre un campo claro y se quedaba en 4,2 */
+:root[data-con-marco="si"][data-tema="oscuro"] :is(.barra-titulo, .panel--izquierda) .luego { background: color-mix(in srgb, var(--pastilla) 70%, transparent); }
+:root[data-con-marco="si"] .panel--izquierda .tecla { background: var(--m-campo); box-shadow: inset 0 0 0 1px var(--m-raya); color: var(--mt2); }
+
+/* letra de estado (avisos en rojo, amarillo o verde) con marco y en claro: la de hoy no llega a 4,5 (el ámbar da 3,79
+   sobre blanco). En el papel, los tonos de letra del boceto D; sobre el marco claro, más hondos (peor caso calculado:
+   orquídea abajo a intensidad 100, 4,8–5,0); sobre el marco hondo de la mesa, los del tema oscuro. Solo la letra: los
+   iconos de estado (.fila__guia) y los puntos siguen con los de hoy. En «Hoy» claro solo el ámbar, mismo tono y más
+   hondo (4,03 → 4,64 sobre blanco), por el respaldo de .estado--mirar, .barra-estado__dato--aviso y .lista-cuerpos__aviso:
+   no cambia qué regla gana (la celda de una tabla sigue en --tinta); el rojo ya llega (5,04) y el verde no se pinta como
+   letra. El oscuro ya llega. Las celdas de tabla tampoco con marco: siguen en --tinta, como en «Hoy» (D-081). */
+:root[data-con-marco="no"][data-tema="claro"] { --letra-mirar: #a26811; }
+.fila__guia { --letra-mirar: initial; }
+:root[data-con-marco="si"][data-tema="claro"] { --letra-bien: #17734f; --letra-mirar: #8f5a00; --letra-falla: #b8213f; }
+:root[data-con-marco="si"][data-tema="claro"] :is(.barra-titulo, .panel--izquierda, .barra-estado) { --letra-bien: #0f6243; --letra-mirar: #774a00; --letra-falla: #a01d39; }
+:root[data-estilo="mesa"][data-tema="claro"] :is(.barra-titulo, .panel--izquierda, .barra-estado) { --letra-bien: #4cc79a; --letra-mirar: #e6ad52; --letra-falla: #f47a93; }
+:root[data-con-marco="si"][data-tema="claro"] .estado--bien:not(.fila__guia, td) { color: var(--letra-bien); }
+:root[data-con-marco="si"][data-tema="claro"] :is(.estado--mirar:not(.fila__guia, td), .barra-estado__dato--aviso, .lista-cuerpos__aviso) { color: var(--letra-mirar); }
+:root[data-con-marco="si"][data-tema="claro"] :is(.estado--falla:not(.fila__guia, td), .barra-estado__dato--alerta) { color: var(--letra-falla); }
+
+/* fichas de color: cada fila y cada cabecera dice de qué sección es (data-sec) */
+[data-sec="agentes"] { --f: var(--f-agentes); --ff: var(--f-agentes-fondo); --p: var(--p-agentes); --pf: var(--p-agentes-fondo); --pt: var(--p-agentes-texto); --pl: var(--p-agentes-lleno); }
+[data-sec="cuentas"] { --f: var(--f-cuentas); --ff: var(--f-cuentas-fondo); --p: var(--p-cuentas); --pf: var(--p-cuentas-fondo); --pt: var(--p-cuentas-texto); --pl: var(--p-cuentas-lleno); }
+[data-sec="pruebas"] { --f: var(--f-pruebas); --ff: var(--f-pruebas-fondo); --p: var(--p-pruebas); --pf: var(--p-pruebas-fondo); --pt: var(--p-pruebas-texto); --pl: var(--p-pruebas-lleno); }
+[data-sec="piezas"]  { --f: var(--f-piezas);  --ff: var(--f-piezas-fondo);  --p: var(--p-piezas);  --pf: var(--p-piezas-fondo);  --pt: var(--p-piezas-texto);  --pl: var(--p-piezas-lleno); }
+[data-sec="notas"]   { --f: var(--f-notas);   --ff: var(--f-notas-fondo);   --p: var(--p-notas);   --pf: var(--p-notas-fondo);   --pt: var(--p-notas-texto);   --pl: var(--p-notas-lleno); }
+[data-sec="fotos"]   { --f: var(--f-fotos);   --ff: var(--f-fotos-fondo);   --p: var(--p-fotos);   --pf: var(--p-fotos-fondo);   --pt: var(--p-fotos-texto);   --pl: var(--p-fotos-lleno); }
+[data-sec="encargo"] { --f: var(--f-encargo); --ff: var(--f-encargo-fondo); --p: var(--p-encargo); --pf: var(--p-encargo-fondo); --pt: var(--p-encargo-texto); --pl: var(--p-encargo-lleno); }
+.ficha { display: none; }
+
+/* ================================================================ marco (E1) — como la referencia */
+:root[data-estilo="marco"] { --hueco: 10px; }
+:root[data-estilo="marco"] .panel--izquierda .fila { min-height: 2rem; border-radius: 7px; color: var(--mt1); }
+:root[data-estilo="marco"] .panel--izquierda .fila--doble { min-height: 3.25rem; }
+:root[data-estilo="marco"] .panel--izquierda .lista { gap: 2px; }
+:root[data-estilo="marco"] .panel--izquierda .fila[data-sec] > .fila__guia { width: 1.375rem; height: 1.375rem; flex: 0 0 1.375rem; border-radius: 6px;
+  background: var(--ff); color: var(--f); box-shadow: 0 0 0 1px color-mix(in srgb, var(--f) 14%, transparent); }
+:root[data-estilo="marco"] .panel--izquierda .fila[data-sec] > .fila__guia .icono { width: 0.8125rem; height: 0.8125rem; stroke-width: 1.4; }
+:root[data-estilo="marco"] .panel--izquierda .fila.es-elegida { background: var(--pastilla); border-color: transparent; box-shadow: var(--m-pastilla-sombra); }
+/* cabeceras: seminegrita en minúscula con su ficha */
+:root[data-estilo="marco"] .rotulo { text-transform: none; letter-spacing: 0; font-size: var(--letra-base); font-weight: var(--peso-fuerte); color: var(--tinta); gap: var(--esp-15); padding-left: var(--esp-1); }
+:root[data-estilo="marco"] .rotulo .rotulo__icono { display: none; }
+:root[data-estilo="marco"] .rotulo .ficha { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 5px; }
+:root[data-estilo="marco"] .panel--izquierda .rotulo .ficha { background: var(--ff); color: var(--f); }
+:root[data-estilo="marco"] .panel--derecha .rotulo .ficha, :root[data-estilo="marco"] .centro .ficha { background: var(--pf); color: var(--p); }
+:root[data-estilo="marco"] .rotulo .ficha .icono { width: 0.75rem; height: 0.75rem; stroke-width: 1.5; }
+:root[data-estilo="marco"] .rotulo__cuenta { font-size: var(--letra-peq); }
+:root[data-estilo="marco"] .panel--izquierda .seccion + .seccion { padding-top: var(--esp-5); }
+:root[data-estilo="marco"] .panel--izquierda .seccion__cabecera { min-height: 1.875rem; }
+:root[data-estilo="marco"] .panel--izquierda .seccion[data-sec]::before { content: ""; display: block; height: 1px; margin: 0 var(--esp-2) var(--esp-3); background: var(--m-raya); }
+/* migas como un campo de dirección translúcido */
+:root[data-estilo="marco"] .zona-centro .miga, :root[data-estilo="marco"] .zona-centro .miga-selector { background: var(--m-campo); }
+:root[data-estilo="marco"] .zona-centro .miga { border-radius: 7px 0 0 7px; box-shadow: inset 1px 0 0 var(--m-raya), inset 0 1px 0 var(--m-raya), inset 0 -1px 0 var(--m-raya); padding-left: var(--esp-2); }
+:root[data-estilo="marco"] .zona-centro .miga-barra { background: var(--m-campo); align-self: stretch; display: inline-flex; align-items: center; margin: 0 calc(-1 * var(--esp-2)); padding: 0 var(--esp-1);
+  box-shadow: inset 0 1px 0 var(--m-raya), inset 0 -1px 0 var(--m-raya); }
+:root[data-estilo="marco"] .zona-centro .miga-selector { border-radius: 0 7px 7px 0; box-shadow: inset -1px 0 0 var(--m-raya), inset 0 1px 0 var(--m-raya), inset 0 -1px 0 var(--m-raya); }
+:root[data-estilo="marco"] .zona-der .pestanas { background: var(--m-campo); border-radius: 7px; padding: 2px; gap: 2px; }
+:root[data-estilo="marco"] .zona-der .pestana { height: 1.375rem; padding: 0 var(--esp-2); border-radius: 5px; text-decoration: none; color: var(--mt2); }
+:root[data-estilo="marco"] .zona-der .pestana[aria-selected="true"] { background: var(--pastilla); color: var(--mt1); box-shadow: var(--m-pastilla-sombra); }
+:root[data-estilo="marco"] .panel__pie { border-top-color: transparent; }
+/* aviso teñido (el recuadro de la referencia): la nota de cómo funcionan las notas */
+:root[data-estilo="marco"] .aviso-tenido { margin: var(--esp-1) var(--esp-2) 0; padding: var(--esp-2) var(--esp-3); border-radius: 7px;
+  background: var(--aviso-tenido-fondo); box-shadow: inset 0 0 0 1px var(--aviso-tenido-raya); color: var(--aviso-tenido-letra); }
+:root[data-estilo="piezas"] .aviso-tenido { margin: var(--esp-1) var(--esp-2) 0; padding: var(--esp-15) var(--esp-2); border-left: 3px solid var(--p-notas-lleno);
+  background: var(--p-notas-fondo); color: var(--tinta-2); border-radius: 0 4px 4px 0; }
+:root[data-estilo="mesa"] .aviso-tenido { margin: var(--esp-1) var(--esp-2) 0; padding: var(--esp-15) var(--esp-2); border: 1px dashed color-mix(in srgb, var(--acento) 45%, var(--fondo));
+  border-radius: 4px; color: var(--tinta-2); }
+:root[data-estilo="marco"] .caja-escribir { border-radius: 12px; }
+
+/* ================================================================ piezas (E2) — color en las piezas de la interfaz */
+:root[data-estilo="piezas"] .rotulo .rotulo__icono { color: var(--pt, var(--acento)); }
+:root[data-estilo="piezas"] .rotulo { color: var(--pt, var(--acento-texto)); }
+:root[data-estilo="piezas"] .panel--izquierda .rotulo { color: var(--f, var(--mt-acento)); }
+:root[data-estilo="piezas"] .fila[data-sec] > .fila__guia { color: var(--pt); }
+:root[data-estilo="piezas"] .panel--izquierda .fila { color: var(--mt1); }
+:root[data-estilo="piezas"] .panel--izquierda .fila[data-sec] > .fila__guia { color: var(--f); }
+:root[data-estilo="piezas"] .zona-der .pestanas { gap: 2px; padding: 2px; border-radius: 6px; background: var(--m-campo); box-shadow: inset 0 0 0 1px var(--m-raya); }
+:root[data-estilo="piezas"] .zona-der .pestana { height: 1.375rem; padding: 0 var(--esp-2); border-radius: 4px; text-decoration: none; }
+:root[data-estilo="piezas"] .zona-der .pestana[aria-selected="true"] { background: var(--lleno-acento); color: var(--sobre-lleno-acento); }
+:root[data-estilo="piezas"] .centro .pestana[aria-selected="true"] { color: var(--p-pruebas-texto); text-decoration-color: var(--p-pruebas-lleno); text-decoration-thickness: 2px; }
+:root[data-estilo="piezas"] .caja-escribir { border: 1.5px solid color-mix(in srgb, var(--acento) 50%, var(--fondo)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acento) 10%, transparent); border-radius: 10px; }
+:root[data-estilo="piezas"] .boton-redondo { background: var(--lleno-acento); color: var(--sobre-lleno-acento); }
+:root[data-estilo="piezas"] .zona-centro .miga:first-child::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 2px; background: var(--acento); margin-right: 0.125rem; }
+:root[data-estilo="piezas"] [data-sec] .rotulo__cuenta { display: inline-grid; place-items: center; min-width: 1.125rem; height: 1rem; padding: 0 0.3125rem; border-radius: 999px;
+  background: var(--pl); color: var(--fondo); font-size: var(--letra-mini); font-weight: var(--peso-fuerte); letter-spacing: 0; text-transform: none; }
+:root[data-estilo="piezas"] .panel--derecha .seccion__cabecera { border-bottom: 2px solid var(--pf, transparent); margin-bottom: var(--esp-1); }
+
+/* ================================================================ mesa (E3) — marco hondo con cuadrícula de plano */
+:root[data-estilo="mesa"] { --hueco: 10px; }
+:root[data-estilo="mesa"] .ventana::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: var(--on);
+  background-image:
+    linear-gradient(to right, var(--cuadricula-1) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cuadricula-1) 1px, transparent 1px),
+    linear-gradient(to right, var(--cuadricula-2) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cuadricula-2) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px; }
+:root[data-estilo="mesa"] .rotulo { color: var(--mt-acento); }
+:root[data-estilo="mesa"] .rotulo .rotulo__icono { color: var(--f, var(--mt-acento)); }
+:root[data-estilo="mesa"] .panel--derecha .rotulo, :root[data-estilo="mesa"] .centro .rotulo { color: var(--acento-texto); }
+:root[data-estilo="mesa"] .panel--derecha .rotulo .rotulo__icono { color: var(--p, var(--acento)); }
+:root[data-estilo="mesa"] .panel--izquierda .fila[data-sec] > .fila__guia { color: var(--f); }
+:root[data-estilo="mesa"] .panel--izquierda .fila { color: var(--mt1); border-radius: 5px; }
+:root[data-estilo="mesa"] .panel--izquierda .fila.es-elegida { background: var(--pastilla); border-color: transparent; box-shadow: var(--m-pastilla-sombra); }
+:root[data-estilo="mesa"] .barra-titulo__marca { color: var(--mt1); letter-spacing: 0.08em; }
+:root[data-estilo="mesa"] .zona-der .pestana[aria-selected="true"] { text-decoration-color: var(--mt-acento); text-decoration-thickness: 2px; }
+/* reglilla de cotas bajo la barra de título, solo en el marco */
+:root[data-estilo="mesa"] .zona-centro { background-image: linear-gradient(to right, var(--reglilla) 1px, transparent 1px); background-size: 16px 4px;
+  background-repeat: repeat-x; background-position: 0 100%; }
+
+/* ================================================================ la hoja de ajustes: su menú va sobre el marco */
+:root[data-con-marco="si"] .hoja-ajustes { grid-template-columns: 14rem minmax(0, 1fr); border-radius: 12px; border: 0; box-shadow: var(--hoja-sombra); }
+:root[data-con-marco="si"] .hoja-menu { background: linear-gradient(180deg, var(--marco-1), var(--marco-2) 55%, var(--marco-3)); padding: 1rem 0.625rem; gap: 2px;
+  --tinta: var(--mt1); --tinta-2: var(--mt2); --tinta-3: var(--mt3); --tinta-4: var(--mt3); --fondo-encima: var(--m-encima); --raya: var(--m-raya); }
+:root[data-con-marco="si"] .hoja-menu__fila { height: 2rem; padding: 0 var(--esp-15); border-radius: 7px; color: var(--mt1); border: 0; }
+/* cada sección del menú con su ficha de color, como las filas de la columna izquierda */
+:root[data-con-marco="si"] .hoja-menu__fila[data-sec] > .icono { box-sizing: border-box; width: 1.375rem; height: 1.375rem; flex: 0 0 1.375rem; padding: 0.28125rem;
+  border-radius: 6px; background: var(--ff); color: var(--f); }
+:root[data-con-marco="si"] .hoja-menu__fila.es-elegida { background: var(--pastilla); box-shadow: var(--m-pastilla-sombra); color: var(--mt1); font-weight: var(--peso-fuerte); }
+:root[data-con-marco="si"] .hoja-cuerpo { padding-top: 4rem; }
+:root[data-con-marco="si"] .hoja-menu__separador { background: var(--m-raya); }
+
+/* ================================================================ en Ajustes: miniaturas de estilo, tarjetas de ambiente,
+   deslizador de intensidad y degradado o liso (como la hoja de ajustes del boceto E). Sus colores son los de cada estilo
+   y ambiente (ambientes.css), no los de la ventana; a intensidad 100. */
+.muestra-estilo, .muestra-ambiente { --mm2: var(--m2); --mm3: var(--m3); }
+:root[data-degradado="liso"] .muestra-estilo, :root[data-degradado="liso"] .muestra-ambiente { --mm2: var(--m1); --mm3: var(--m1); }
+.tarjetas--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.muestra-hoy { --m-fondo: var(--fondo); --m-lateral: var(--fondo-lateral); --m-raya: var(--raya); --m-tinta: var(--tinta); --m-tinta-3: var(--tinta-3);
+  --m-caja: var(--raya-campo); --m-acento: var(--acento); }
+.muestra-estilo { position: relative; height: 5rem; border-radius: 0.375rem; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, var(--m1), var(--mm2) 50%, var(--mm3)); box-shadow: inset 0 0 0 1px var(--m-raya); }
+.muestra-estilo__izq { position: absolute; left: 0.375rem; top: 0.625rem; width: 18%; display: flex; flex-direction: column; gap: 0.3125rem; }
+.muestra-estilo__izq i { display: block; height: 0.25rem; border-radius: 1px; background: var(--mt3); opacity: 0.6; }
+.muestra-estilo__izq i.muestra-estilo__ficha { width: 0.5rem; height: 0.5rem; border-radius: 2px; background: var(--f-agentes); opacity: 1; }
+.muestra-estilo__izq i.muestra-estilo__corta { width: 60%; }
+.muestra-estilo__papel { position: absolute; left: 26%; right: 30%; top: 0.875rem; bottom: 0.375rem; border-radius: 4px; background: var(--fondo);
+  box-shadow: 0 0 0 1px var(--m-raya), 0 3px 8px -4px rgba(30, 20, 70, 0.35); }
+.muestra-estilo__papel--der { left: 72%; right: 0.375rem; padding: 0.375rem 0.25rem 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.muestra-estilo__papel--der i { display: block; height: 0.1875rem; border-radius: 1px; background: var(--tinta-4); opacity: 0.5; }
+.muestra-estilo__papel--der i:first-child { width: 60%; background: var(--p-pruebas); opacity: 1; }
+.muestra-estilo[data-estilo="mesa"]::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(to right, var(--cuadricula-1) 1px, transparent 1px), linear-gradient(to bottom, var(--cuadricula-1) 1px, transparent 1px);
+  background-size: 8px 8px; }
+
+.amb-tarjeta { padding: 0.5rem 0.5rem 0.625rem; border-radius: 10px; }
+.amb-tarjeta[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--acento); border-color: transparent; background: var(--acento-relleno); }
+.muestra-ambiente:not(.amb-puntos):not([class*="mini-"]) { position: relative; display: block; height: 5.25rem; border-radius: 8px;
+  background: linear-gradient(180deg, var(--m1), var(--mm2) 50%, var(--mm3)); box-shadow: inset 0 0 0 1px var(--m-raya); }
+.muestra-ambiente__papel { position: absolute; left: 30%; right: 30%; top: 16%; bottom: 9%; border-radius: 5px; background: var(--fondo);
+  box-shadow: 0 0 0 1px var(--m-raya), 0 4px 10px -4px rgba(30, 20, 70, 0.35); }
+.muestra-ambiente__papel--der { left: 72%; right: 5%; }
+.amb-tarjeta .tarjeta__pie { padding: 0.5rem 0.25rem 0; }
+.amb-tarjeta .tarjeta__nombre { font-weight: var(--peso-fuerte); }
+.amb-puntos { display: inline-flex; gap: 3px; margin-left: auto; }
+.amb-puntos i { width: 0.75rem; height: 0.75rem; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--raya-campo); }
+.amb-puntos i:nth-child(1) { background: var(--m1); }
+.amb-puntos i:nth-child(2) { background: var(--m2); }
+.amb-puntos i:nth-child(3) { background: var(--m3); }
+.amb-tarjeta .marca-elegida { margin-left: var(--esp-1); }
+button.tarjeta:disabled { cursor: default; opacity: 0.55; }
+
+.intensidad-marco { width: 22rem; max-width: 100%; display: flex; flex-direction: column; gap: 0.375rem; }
+.intensidad-marco__control { -webkit-appearance: none; appearance: none; width: 100%; height: 1.125rem; margin: 0; background: transparent; cursor: pointer; }
+.intensidad-marco__control::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--raya-campo);
+  background: linear-gradient(90deg, var(--fondo), color-mix(in oklab, var(--m1), var(--acento) 25%) 40%, color-mix(in oklab, var(--m2), var(--acento) 30%) 70%, color-mix(in oklab, var(--m3), var(--acento) 30%)); }
+.intensidad-marco__control::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 1.125rem; height: 1.125rem; margin-top: calc(4px - 0.5625rem); border-radius: 50%;
+  background: var(--fondo); box-shadow: 0 0 0 2px var(--acento), 0 2px 4px rgba(0, 0, 0, 0.2); }
+.intensidad-marco__control:focus-visible { outline: none; }
+.intensidad-marco__control:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--acento), var(--sombra-caja); }
+.intensidad-marco__control:disabled { cursor: default; opacity: 0.55; }
+.intensidad-marco__marcas { display: flex; justify-content: space-between; font-size: var(--letra-mini); color: var(--tinta-3); }
+.mini-degradado, .mini-liso { display: inline-block; width: 0.875rem; height: 0.875rem; margin-right: 0.375rem; border-radius: 3px; vertical-align: -2px;
+  box-shadow: inset 0 0 0 1px var(--raya-campo); }
+.mini-degradado { background: linear-gradient(180deg, var(--m1), var(--m2), var(--m3)); }
+.mini-liso { background: var(--m1); }

@@ -1,0 +1,74 @@
+/* Ajustes → Cuentas (src/cuentas/): lo del boceto M2 con «vale» de Ale que no tenía la hoja.
+   Mismos tokens que el resto de la hoja; nada de colores propios. */
+.cuentas { --ancho-flujo: 52rem; }
+.hoja-titulo { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--esp-3); row-gap: var(--esp-1); margin: 0 0 var(--esp-4); }
+.hoja-titulo h1 { margin: 0; font-size: var(--letra-titulo); font-weight: var(--peso-normal); color: var(--tinta); }
+.hoja-titulo p { margin: 0; font-size: var(--letra-peq); color: var(--tinta-3); }
+
+.cabeza-alta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0 0 var(--esp-3); color: var(--tinta-3); }
+.cabeza-alta .boton--texto { display: inline-flex; align-items: center; gap: var(--esp-1); font-size: var(--letra-peq); }
+.cabeza-alta .icono { width: 0.75rem; height: 0.75rem; }
+.miga-barra { color: var(--tinta-4); }
+.pasos { margin: 0 0 0 auto; padding: 0; list-style: none; display: inline-flex; flex-wrap: wrap; gap: var(--esp-3); font-size: var(--letra-mini); color: var(--tinta-4); }
+.paso { white-space: nowrap; }
+.paso b { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; margin-right: var(--esp-1); border-radius: 50%; font-weight: var(--peso-normal);
+  box-shadow: inset 0 0 0 1px var(--raya); font-size: 0.6rem; }
+.paso.es-actual { color: var(--tinta); }
+.paso.es-actual b { background: var(--acento); color: var(--sobre-acento); box-shadow: none; }
+.paso.es-hecho { color: var(--tinta-3); }
+.paso.es-hecho b { background: var(--acento-relleno); color: var(--acento-texto); }
+
+.formulario { display: grid; gap: var(--esp-3); max-width: var(--ancho-flujo); margin: 0 0 var(--esp-3); }
+.formulario__fila { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: start; gap: var(--esp-3); }
+.formulario__nombre { padding-top: 0.3rem; font-size: var(--letra-peq); color: var(--tinta-2); }
+.formulario__ayuda { margin-top: var(--esp-1); font-size: var(--letra-mini); color: var(--tinta-3); line-height: var(--interlineado-peq); }
+.formulario__mal { margin-top: var(--esp-1); font-size: var(--letra-mini); line-height: var(--interlineado-peq); color: var(--falla); }
+.campo--largo { width: 100%; box-sizing: border-box; }
+.datos { display: flex; gap: var(--esp-2); align-items: flex-start; padding: var(--esp-2) var(--esp-3); border-radius: var(--radio-control);
+  background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
+.datos .icono { flex: none; margin-top: 0.1rem; color: var(--tinta-3); }
+.datos b { font-weight: var(--peso-fuerte); color: var(--tinta); }
+.comprobar-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); max-width: var(--ancho-flujo); margin: var(--esp-2) 0 var(--esp-3) calc(9rem + var(--esp-3)); }
+.resultado { display: flex; gap: var(--esp-2); align-items: flex-start; max-width: var(--ancho-flujo); box-sizing: border-box; margin: 0 0 var(--esp-3);
+  padding: 0.625rem var(--esp-3); border-radius: var(--radio-control); border: 1px solid var(--raya); }
+.resultado .icono { flex: none; width: 1rem; height: 1rem; margin-top: 0.05rem; }
+.resultado--bien { background: var(--fondo-bien); border-color: transparent; }
+.resultado--falla { background: var(--fondo-falla); border-color: transparent; }
+.resultado--mirar { background: var(--fondo-mirar); border-color: transparent; }
+.resultado__titulo { font-size: var(--letra-base); color: var(--tinta); overflow-wrap: anywhere; }
+.resultado__texto { margin-top: 0.125rem; font-size: var(--letra-peq); color: var(--tinta-2); line-height: var(--interlineado-peq); overflow-wrap: anywhere; }
+.resultado__texto + .resultado__texto { margin-top: var(--esp-1); }
+.resultado .boton { margin-top: var(--esp-2); }
+.aviso-cuenta { display: flex; align-items: flex-start; gap: var(--esp-2); max-width: var(--ancho-flujo); margin: 0 0 var(--esp-3);
+  font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
+.aviso-cuenta .icono { flex: none; margin-top: 0.1rem; }
+.pie-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--esp-2); max-width: var(--ancho-flujo); margin-top: var(--esp-4);
+  padding-top: var(--esp-3); border-top: 1px solid var(--raya-suave); }
+.pie-nota { margin-right: auto; }
+.cuentas .rotulo-gris { padding-left: 0; }
+
+.tarjeta--prov { min-height: 4.4rem; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--fondo); cursor: pointer; }
+.tarjeta--prov:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+.tarjeta__chips { display: flex; gap: var(--esp-1); flex-wrap: wrap; margin-top: var(--esp-2); }
+.cuentas-pie { padding-top: var(--esp-3); }
+.cuenta-fila .ajuste__nombre .insignia { margin-left: var(--esp-1); vertical-align: 1px; }
+.cuenta-fila .ajuste__texto { overflow-wrap: anywhere; }
+.texto-mirar { color: var(--letra-insignia-mirar, var(--mirar)); }
+.boton--peligro { background: var(--falla); color: var(--sobre-acento); }
+.boton--peligro:hover { background: color-mix(in srgb, var(--falla) 85%, #000); }
+.confirmar { color: var(--tinta-2); margin-right: var(--esp-1); }
+.cuenta-fila .ajuste__control { flex-wrap: wrap; }
+.tabla--elegir { max-width: var(--ancho-flujo); }
+.tabla--elegir tr.es-elegida td { background: var(--acento-relleno); }
+.tabla--elegir td:first-child { width: 1.5rem; }
+.tabla--elegir tr { cursor: pointer; }
+.tabla .mono, .mono { font-family: var(--letra-mono); font-size: 0.92em; overflow-wrap: anywhere; }
+/* Los modelos del equipo: el nombre, el tamaño y el contexto en una línea; el aviso, en lo que queda. */
+.tabla[data-tabla-locales] td.mono, .tabla[data-tabla-locales] td.una-linea { white-space: nowrap; overflow-wrap: normal; }
+.tabla td.texto-mirar { color: var(--letra-insignia-mirar, var(--mirar)); }
+.tabla[data-tabla-locales] + div { margin-top: var(--esp-2); }
+/* Solo para lectores de pantalla (lo que se ve ya lo dice de otra forma). */
+.solo-lector { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.nota-baja { margin: var(--esp-4) 0 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-3); }
+.cuentas-equipo__fila { padding-top: 0; }
+.cuentas-equipo .tabla { margin: var(--esp-2) 0 var(--esp-3); }

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-trabajo/1",
+  "title": "Lo que lee el trabajador («peticion.json» de la carpeta del trabajo)",
+  "description": "El núcleo lo escribe al aceptar la petición y se lo pasa al trabajador como primer argumento (el segundo es su carpeta de salida). Las entradas ya llevan su huella y su tamaño, y se leen desde `carpeta_base`, que son las copias de solo lectura que pesó el núcleo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "id_trabajo", "carpeta_base", "orden", "version_orden", "entradas", "umbrales", "parametros"],
+  "properties": {
+    "formato": { "const": "talos-trabajo/1" },
+    "id_trabajo": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "carpeta_base": {
+      "description": "Carpeta absoluta de las copias de las entradas (`trabajos/<id>/entradas`). Las rutas de `entradas` son relativas a ella.",
+      "type": "string",
+      "pattern": "^/"
+    },
+    "orden": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "version_orden": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "entradas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["papel", "ruta", "sha256", "bytes"],
+        "properties": {
+          "papel": { "type": "string", "minLength": 1 },
+          "ruta": {
+            "type": "string",
+            "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+          },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "umbrales": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["valor", "origen"],
+        "properties": {
+          "valor": {},
+          "unidad": { "type": "string" },
+          "origen": {
+            "enum": ["proyecto", "cabecera_gcode", "regla_de_ale", "fuente", "medido", "propuesta", "peticion", "derivado", "decision_herramienta"]
+          },
+          "detalle_origen": { "type": "string" },
+          "regla": { "type": "string" }
+        }
+      }
+    },
+    "parametros": { "type": "object" }
+  }
+}

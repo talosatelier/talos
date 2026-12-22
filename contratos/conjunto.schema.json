@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-conjunto/1",
+  "title": "Conjunto de TALOS (v0, borrador)",
+  "description": "Un montaje: piezas impresas, componentes comprados, uniones y juntas. Es lo que leen `encaja`, `simula` y `aguanta`. Unidades fijas: milímetros, gramos y grados. Todo punto y toda dirección están en el sistema del conjunto, con las juntas a cero. Un fichero se nombra por su ruta relativa a la carpeta base y tiene que llegar además como entrada de la orden (así el núcleo lo copia y lo pesa); una ruta que no llega como entrada se rechaza con `referencia_sin_entrada`. Lo que un esquema no puede comprobar (identificadores repetidos o que no existen, una junta entre un cuerpo y él mismo, un actuador que no es un componente) lo comprueba la operación y responde `conjunto_invalido`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "nombre",
+    "piezas"
+  ],
+  "properties": {
+    "formato": {
+      "const": "talos-conjunto/1"
+    },
+    "nombre": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nota": {
+      "type": "string"
+    },
+    "base": {
+      "description": "El cuerpo que queda fijo al mundo. `simula` lo exige.",
+      "$ref": "#/$defs/id"
+    },
+    "gravedad": {
+      "description": "Dirección de la gravedad. Si falta, [0, 0, -1].",
+      "$ref": "#/$defs/vec3"
+    },
+    "piezas": {
+      "description": "Piezas impresas. Los identificadores de piezas y componentes no se repiten entre sí: los dos son «cuerpos».",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pieza"
+      }
+    },
+    "componentes": {
+      "description": "Componentes comprados, cada uno con su ficha.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/componente"
+      }
+    },
+    "uniones": {
+      "description": "Lo que deja dos o más cuerpos rígidos entre sí.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/union"
+      }
+    },
+    "juntas": {
+      "description": "Lo que se mueve.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/junta"
+      }
+    },
+    "holguras": {
+      "description": "Holguras con nombre: `encaja` mide cada una y la compara con su mínimo.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/holgura"
+      }
+    },
+    "montaje": {
+      "description": "La secuencia de montaje, en orden. `encaja` la simula paso a paso; sin ella no puede decir que el conjunto se monta.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/paso"
+      }
+    },
+    "cargas": {
+      "description": "Masas que el conjunto tiene que mover y que no son un cuerpo (lo que levanta).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/carga"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "En minúsculas, con cifras y «_», y empieza por una letra.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "ruta": {
+      "description": "Relativa a la carpeta base y dentro de ella.",
+      "type": "string",
+      "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "colocacion": {
+      "description": "Dónde queda el cuerpo en el conjunto: primero el giro alrededor del origen del cuerpo, después el traslado.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "posicion_mm"
+      ],
+      "properties": {
+        "posicion_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "giro": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "eje",
+            "grados"
+          ],
+          "properties": {
+            "eje": {
+              "$ref": "#/$defs/vec3"
+            },
+            "grados": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "pieza": {
+      "description": "Una pieza impresa. El sistema propio del sólido es el de impresión: +Z hacia arriba y el punto más bajo en z = 0. Es la orientación que lamina `se_imprime` y la que usa `aguanta` para las capas. La masa y el material no van aquí: salen de los recibos de `medir` y de `se_imprime`, que se casan con la pieza por la huella del sólido.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "solido",
+        "colocacion"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "solido": {
+          "description": "STEP con un solo sólido cerrado, o STL (`.stl`, desde encaja 0.5.0): una malla cerrada, orientada y de un solo cuerpo, en milímetros. `simula` y `aguanta` solo leen STEP.",
+          "$ref": "#/$defs/ruta"
+        },
+        "colocacion": {
+          "$ref": "#/$defs/colocacion"
+        }
+      }
+    },
+    "componente": {
+      "description": "Un componente comprado. Cotas, masa, fijaciones, eje y par salen de su ficha (`talos-ficha/1`, bloque C1), nunca del conjunto.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ficha",
+        "colocacion"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "ficha": {
+          "$ref": "#/$defs/ruta"
+        },
+        "colocacion": {
+          "$ref": "#/$defs/colocacion"
+        }
+      }
+    },
+    "union": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tipo",
+        "une",
+        "tornillo",
+        "posicion_mm",
+        "eje"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "tipo": {
+          "description": "Por ahora solo tornillos. Clips, encajes y bayonetas entran con su propio tipo.",
+          "enum": [
+            "tornillo"
+          ]
+        },
+        "une": {
+          "description": "Cuerpos que atraviesa, de la cabeza a la rosca.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2
+        },
+        "fijacion": {
+          "description": "Si rosca en un componente: el identificador de esa fijación en su ficha. La ficha dice si está en el cuerpo del componente o en su salida (el plato de un servo): un cuerpo unido a la salida se mueve con el hijo de la junta.",
+          "$ref": "#/$defs/id"
+        },
+        "tornillo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "designacion",
+            "rosca_en"
+          ],
+          "properties": {
+            "designacion": {
+              "description": "Métrica por largo bajo cabeza, p. ej. «M2x8».",
+              "type": "string",
+              "minLength": 1
+            },
+            "cabeza": {
+              "description": "La forma de la cabeza: `cilindrica` (Allen, DIN 912), `alomada` (la de serie si falta) o `avellanada` (no se modela: queda a mirar).",
+              "enum": [
+                "cilindrica",
+                "alomada",
+                "avellanada"
+              ]
+            },
+            "rosca_en": {
+              "enum": [
+                "plastico",
+                "metal",
+                "inserto",
+                "tuerca"
+              ]
+            },
+            "masa_g": {
+              "description": "Masa del tornillo (con su tuerca o arandela si las lleva), pesada o de catálogo. `simula` la usa; si falta, la supone de acero sobre el cilindro del vástago y la cabeza supuesta, y queda «supuesta».",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "posicion_mm": {
+          "description": "Punto bajo la cabeza.",
+          "$ref": "#/$defs/vec3"
+        },
+        "eje": {
+          "description": "Dirección de entrada, de la cabeza a la punta.",
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    },
+    "junta": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "actuador_cuerpo_en": [
+          "actuador"
+        ]
+      },
+      "required": [
+        "id",
+        "tipo",
+        "padre",
+        "hijo",
+        "eje",
+        "limites_grados"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "tipo": {
+          "enum": [
+            "giro"
+          ]
+        },
+        "padre": {
+          "$ref": "#/$defs/id"
+        },
+        "hijo": {
+          "$ref": "#/$defs/id"
+        },
+        "eje": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "punto_mm",
+            "direccion"
+          ],
+          "properties": {
+            "punto_mm": {
+              "$ref": "#/$defs/vec3"
+            },
+            "direccion": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        "limites_grados": {
+          "description": "[mínimo, máximo] respecto al cero del conjunto.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "actuador": {
+          "description": "El componente que mueve la junta. Su cuerpo va con el lado que dice `actuador_cuerpo_en` (de serie, el padre) y su salida y su apoyo con el otro. Un componente mueve una junta como mucho.",
+          "$ref": "#/$defs/id"
+        },
+        "actuador_cuerpo_en": {
+          "description": "Con qué lado de la junta va el cuerpo del actuador (sus formas, sus fijaciones `en: cuerpo`, sus zonas de esa parte y su masa): `padre` (de serie: el servo atornillado a la parte fija y el plato a la que gira) o `hijo` (el servo montado al revés: su cuerpo gira con el hijo y su salida y su apoyo quedan con el padre). El eje, el cero y el signo de la junta no cambian: el ángulo es el del hijo respecto al padre alrededor de `eje.direccion`. Una unión a una fijación del cuerpo tiene que unir una pieza de ese lado y una a la salida o al apoyo, una del otro; si no, `conjunto_invalido` diciendo cuál. Solo en una junta con `actuador` (sin él, `conjunto_invalido`).",
+          "enum": [
+            "padre",
+            "hijo"
+          ]
+        },
+        "origen": {
+          "description": "De dónde salen el eje y los límites (fichero, repositorio y licencia).",
+          "type": "string"
+        }
+      }
+    },
+    "holgura": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nombre",
+        "entre",
+        "minimo_mm",
+        "origen"
+      ],
+      "properties": {
+        "nombre": {
+          "$ref": "#/$defs/id"
+        },
+        "entre": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "minimo_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "origen": {
+          "enum": [
+            "proyecto",
+            "cabecera_gcode",
+            "regla_de_ale",
+            "fuente",
+            "medido",
+            "propuesta",
+            "peticion",
+            "derivado",
+            "decision_herramienta"
+          ]
+        },
+        "detalle_origen": {
+          "type": "string"
+        }
+      }
+    },
+    "paso": {
+      "description": "Un paso de montaje: lo que se mueve llega a su sitio en línea recta. `encaja` lo recorre hacia atrás y mide el choque contra todo lo que ya está puesto.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paso",
+        "mueve",
+        "direccion",
+        "recorrido_mm"
+      ],
+      "properties": {
+        "paso": {
+          "$ref": "#/$defs/id"
+        },
+        "mueve": {
+          "description": "Cuerpos o uniones que entran en este paso.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "direccion": {
+          "description": "Hacia dónde se mueven al montar.",
+          "$ref": "#/$defs/vec3"
+        },
+        "recorrido_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "carga": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "masa_g",
+        "en",
+        "posicion_mm"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "masa_g": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "en": {
+          "description": "El cuerpo que la lleva.",
+          "$ref": "#/$defs/id"
+        },
+        "posicion_mm": {
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    }
+  }
+}

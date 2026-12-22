@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-etapas/1",
+  "title": "Lo que devuelve «talos etapas <proyecto>»: el estado de las cinco etapas de un proyecto",
+  "description": "Calculado con los ficheros de hoy; solo lee (D-096). Las etapas 3 y 4 las cierran los recibos publicados, al día y de la versión de hoy; la 1, la 2 y la 5, el «vale» de la persona en PROYECTO.md, que lleva la huella de lo que cubre. Quién escribió un vale no se puede saber: va en no_comprobado. Código de salida 0 (también con etapas pendientes); un error sale como talos-estado/1 (3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "proyecto", "carpeta_estado", "pagina", "toca", "etapas", "avisos", "no_comprobado"],
+  "properties": {
+    "formato": { "const": "talos-etapas/1" },
+    "proyecto": { "type": "string", "description": "Ruta absoluta del proyecto." },
+    "carpeta_estado": { "type": ["string", "null"], "description": "Carpeta de estado con la que se contrastan los recibos; null si no la hay: entonces ninguno cuenta." },
+    "pagina": { "enum": ["PROYECTO.md", null], "description": "null: el proyecto no lleva página, y las etapas de la persona no se piden (toca solo mira la 3 y la 4). Si está y no se puede leer, sale su nombre y la 1, la 2 y la 5 dicen por qué (pagina_sin_leer)." },
+    "toca": {
+      "description": "Lo siguiente que hay que hacer; null si no queda nada. Una etapa 4 a la que solo le falta lo que TALOS no sabe comprobar (no_se_puede_comprobar) sigue pendiente y no le toca a nadie: se sigue con el informe, que lo tiene que decir.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["etapa", "nombre", "quien", "que"],
+          "properties": {
+            "etapa": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "nombre": { "type": "string" },
+            "quien": { "enum": ["agente", "persona"], "description": "persona: solo falta su vale." },
+            "que": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "etapas": { "type": "array", "minItems": 5, "maxItems": 5, "items": { "$ref": "#/$defs/etapa" } },
+    "avisos": { "type": "array", "items": { "$ref": "#/$defs/motivo" }, "description": "Cosas que se dicen y no cierran ni abren ninguna etapa." },
+    "no_comprobado": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+  },
+  "$defs": {
+    "motivo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "texto"],
+      "properties": {
+        "codigo": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "texto": { "type": "string", "minLength": 1 }
+      }
+    },
+    "etapa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numero", "nombre", "quien", "estado", "motivos"],
+      "properties": {
+        "numero": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "nombre": { "enum": ["Encargo", "Forma", "Piezas", "Conjunto", "Informe"] },
+        "quien": { "enum": ["persona", "recibos"], "description": "Quién la cierra." },
+        "estado": { "enum": ["hecha", "pendiente"] },
+        "motivos": { "type": "array", "items": { "$ref": "#/$defs/motivo" }, "description": "Por qué está pendiente. Vacío si y solo si está hecha." },
+        "ficheros": { "type": "array", "items": { "type": "string" }, "description": "Etapa de la persona: los ficheros que cubre su vale (además del texto de PROYECTO.md hasta «Vales» en la 1 y la 5). Los que faltan o no se pueden leer salen también en motivos: mientras los haya, el vale ni se pide ni cuenta." },
+        "huella": { "type": "string", "pattern": "^[0-9a-f]{12}$", "description": "Etapa de la persona: la huella de hoy de lo que cubre." },
+        "vale": {
+          "description": "El vale apuntado en PROYECTO.md, o null.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["quien", "fecha", "huella"],
+              "properties": {
+                "quien": { "type": "string", "minLength": 1 },
+                "fecha": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+                "huella": { "type": "string", "pattern": "^[0-9a-f]{12}$" }
+              }
+            }
+          ]
+        },
+        "apunta": { "type": "string", "description": "La línea que pone la persona en «Vales» si da su vale. Solo si es lo único que falta." },
+        "comprobaciones": { "type": "array", "items": { "$ref": "#/$defs/comprobacion" }, "description": "Etapa de recibos: cada orden sobre cada pieza o conjunto." }
+      },
+      "allOf": [
+        { "if": { "properties": { "estado": { "const": "hecha" } } }, "then": { "properties": { "motivos": { "maxItems": 0 } } }, "else": { "properties": { "motivos": { "minItems": 1 } } } },
+        { "if": { "properties": { "quien": { "const": "recibos" } } }, "then": { "required": ["comprobaciones"] } }
+      ]
+    },
+    "comprobacion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["orden", "sobre", "hecha", "veredicto", "codigo", "recibo", "motivo"],
+      "properties": {
+        "orden": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "sobre": { "type": "string", "description": "El sólido de la pieza o el fichero del conjunto." },
+        "hecha": { "type": "boolean" },
+        "veredicto": { "type": ["string", "null"], "description": "Del recibo que cuenta o, si ninguno vale, del más reciente." },
+        "codigo": { "type": ["string", "null"] },
+        "recibo": { "type": ["string", "null"], "description": "Ruta del recibo, relativa al proyecto." },
+        "motivo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/motivo" }], "description": "Por qué no está hecha; null si lo está." }
+      }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-explicacion/2",
+  "title": "Lo que devuelve «talos explicar» (y la herramienta MCP explicar)",
+  "description": "Todo sale de los ficheros de contrato: las declaraciones de contratos/ordenes/ (y TALOS_ORDENES_EXTRA) y contratos/nucleo/codigos.json. Sin orden: la lista de las que se pueden llamar (declaradas y con ejecutor de su misma versión). Con orden: lo que hace falta para llamarla y entender lo que contesta; con `detalle`, una parte entera. Código de salida 0; un error sale como talos-estado/1 (3). En la versión 1, la de una orden llevaba siempre los códigos enteros, los del núcleo y la descripción de cada campo dos veces (D-099).",
+  "oneOf": [
+    { "$ref": "#/$defs/lista" },
+    { "$ref": "#/$defs/una" },
+    { "$ref": "#/$defs/detalle_de_una" },
+    { "$ref": "#/$defs/codigos_nucleo" }
+  ],
+  "$defs": {
+    "nombre": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "lista": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "ordenes", "sin_ejecutor", "mas"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "ordenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nombre", "version", "descripcion", "marcas"],
+            "properties": {
+              "nombre": { "$ref": "#/$defs/nombre" },
+              "version": { "$ref": "#/$defs/version" },
+              "descripcion": { "type": "string" },
+              "marcas": { "type": "object" }
+            }
+          }
+        },
+        "sin_ejecutor": {
+          "description": "Órdenes declaradas que el fichero de ejecutores no tiene: no se pueden llamar aquí.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mas": { "description": "Cómo pedir el manual de una y los códigos del núcleo.", "type": "string" }
+      }
+    },
+    "una": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "orden", "mas"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "orden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nombre", "version", "descripcion", "marcas", "disponible", "campos", "codigos"],
+          "properties": {
+            "nombre": { "$ref": "#/$defs/nombre" },
+            "version": { "$ref": "#/$defs/version" },
+            "descripcion": { "type": "string" },
+            "marcas": { "type": "object" },
+            "disponible": { "description": "Tiene ejecutor de su misma versión: se puede llamar.", "type": "boolean" },
+            "campos": {
+              "description": "Los campos de primer nivel de su entrada, por nombre.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["campo", "descripcion", "obligatorio", "fichero", "esquema"],
+                "properties": {
+                  "campo": { "type": "string" },
+                  "descripcion": { "type": ["string", "null"] },
+                  "obligatorio": { "type": "boolean" },
+                  "fichero": { "description": "Es una ruta (o lista de rutas) relativa a la carpeta base (x-papel).", "type": "boolean" },
+                  "esquema": { "description": "El esquema del campo en la declaración, sin su descripción ni x-papel.", "type": "object" }
+                }
+              }
+            },
+            "codigos": {
+              "description": "Veredicto → los códigos con los que puede acabar (sin los retirados). Su frase llega en `mensaje` del recibo; todas, con `detalle` «codigos».",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^(pasa|a_mirar|falla|no_evaluable|rechazado)$": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "mas": { "description": "Qué más hay y cómo pedirlo: los códigos enteros, los campos de `datos` y los códigos del núcleo.", "type": "string" }
+      }
+    },
+    "detalle_de_una": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "orden"],
+      "minProperties": 3,
+      "maxProperties": 3,
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "orden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nombre", "version"],
+          "properties": { "nombre": { "$ref": "#/$defs/nombre" }, "version": { "$ref": "#/$defs/version" } }
+        },
+        "codigos": {
+          "description": "Con `detalle` «codigos»: los de la declaración tal cual (veredicto, frase y qué sí funcionaría).",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "datos": { "description": "Con `detalle` «datos»: el esquema de `datos` de su recibo, tal cual.", "type": "object" },
+        "conjunto": { "description": "Con `detalle` «conjunto», si la orden lee uno: los campos de ese fichero, sacados de `contratos/conjunto.schema.json`. Los que no hacen falta acaban en «?»; cada dato, su tipo y qué es (D-123).", "type": "object" }
+      }
+    },
+    "codigos_nucleo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "codigos_nucleo"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "codigos_nucleo": {
+          "description": "Los códigos de contratos/nucleo/codigos.json tal cual, comunes a todas las órdenes.",
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["talos-contrato", "talos-nucleo", "talos", "talos-mcp", "talos-ventana", "talos-instalacion"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# `float_roundtrip`: sin ella, leer y volver a escribir un recibo cambia la última cifra de 1 decimal largo de cada 10, y
+# el que sale por la terminal no sería igual que el publicado (D-141). Hoy la enciende también `jsonschema`, pero eso es
+# cosa suya: el cotejo no puede depender de ello.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+libc = "0.2"
+jsonschema = { version = "0.63", default-features = false }
+
+# Menos disco: solo números de línea en lo nuestro, sin depuración en las dependencias.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

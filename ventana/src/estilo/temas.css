@@ -1,0 +1,10 @@
+/* TALOS — acento y tamaño de letra elegidos en los ajustes. Solo variables, colgadas de los atributos que la app pone
+   en <html> (data-acento, data-letra). El azul y la letra normal son los de tokens.css. Los tres acentos y los tres
+   tamaños son los del boceto C (Azul #0053fd, Índigo #4b4fd6, Teja #c4501b; letra 12 / 13 / 15). */
+
+:root[data-acento="indigo"] { --acento: #4b4fd6; }
+:root[data-acento="teja"] { --acento: #c4501b; }
+
+/* Toda la ventana va en rem: cambiar la raíz la agranda o encoge entera (13 px es la letra de las filas). */
+:root[data-letra="pequena"] { --raiz-normal: calc(16px * 12 / 13); --raiz-ancha: calc(18px * 12 / 13); }
+:root[data-letra="grande"] { --raiz-normal: calc(16px * 15 / 13); --raiz-ancha: calc(18px * 15 / 13); }

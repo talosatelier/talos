@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-ventana-simulaciones/1",
+  "title": "GET /api/v1/simulaciones?conjunto={id} (§9.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "conjunto", "simulaciones", "avisos"],
+  "properties": {
+    "formato": { "const": "talos-ventana-simulaciones/1" },
+    "conjunto": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "simulaciones": {
+      "description": "Las válidas cuyo conjunto es el pedido, por id byte a byte. Textos y números de quien simuló, con sus bytes; el servidor añade al_dia y las huellas.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "tipo", "titulo", "pieza", "generado", "al_dia", "programas", "supuestos", "no_cubre",
+                     "comprobacion", "numeros", "malla", "campos", "imagenes"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+          "tipo": { "type": "string" },
+          "titulo": { "type": "string" },
+          "pieza": { "description": "null si la simulación no nombra pieza.", "type": ["string", "null"] },
+          "generado": { "description": "Tal cual; null si falta.", "type": ["string", "null"] },
+          "al_dia": { "description": "true si pieza_sha256 es la huella de hoy del sólido de la pieza; false si no; null sin pieza.", "type": ["boolean", "null"] },
+          "programas": { "description": "Tal cual; null si falta.", "type": ["array", "null"] },
+          "supuestos": { "type": "array", "items": { "type": "string" } },
+          "no_cubre": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "comprobacion": { "description": "Tal cual; null si falta.", "type": ["object", "null"] },
+          "numeros": { "description": "Tal cual; null si falta.", "type": ["array", "null"] },
+          "malla": {
+            "description": "null si la simulación no trae malla.",
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["sistema", "unidad", "n_vertices", "n_triangulos", "vertices", "triangulos"],
+                "properties": {
+                  "sistema": { "enum": ["pieza", "conjunto"] },
+                  "unidad": { "const": "mm" },
+                  "n_vertices": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+                  "n_triangulos": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+                  "vertices": { "$ref": "#/$defs/datos" },
+                  "triangulos": { "$ref": "#/$defs/datos" }
+                }
+              }
+            ]
+          },
+          "campos": {
+            "description": "Vacía si no trae campos.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "nombre", "unidad", "componentes", "min", "max", "tope_escala", "datos"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "nombre": { "type": "string" },
+                "unidad": { "type": "string" },
+                "componentes": { "enum": [1, 3] },
+                "min": { "type": "number" },
+                "max": { "type": "number" },
+                "tope_escala": { "description": "null si quien simuló no propone tope.", "type": ["number", "null"] },
+                "datos": { "$ref": "#/$defs/datos" }
+              }
+            }
+          },
+          "imagenes": {
+            "description": "Vacía si no trae imágenes.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["titulo", "datos"],
+              "properties": {
+                "titulo": { "type": "string" },
+                "datos": { "$ref": "#/$defs/datos" }
+              }
+            }
+          },
+          "presentacion": {
+            "description": "§9.8, tal cual (también lo que el servidor no conoce). Solo si la simulación la trae.",
+            "type": "object",
+            "properties": {
+              "campo": { "type": "string" },
+              "deformada": {
+                "type": "object",
+                "required": ["campo", "factor"],
+                "properties": {
+                  "campo": { "type": "string" },
+                  "factor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+                  "contorno_sin_deformar": { "type": "boolean" }
+                }
+              },
+              "vista": {
+                "type": "object",
+                "required": ["desde", "arriba"],
+                "properties": {
+                  "desde": { "$ref": "#/$defs/tres" },
+                  "arriba": { "$ref": "#/$defs/tres" }
+                }
+              },
+              "aristas": { "type": "boolean" },
+              "luces": { "type": "boolean" }
+            }
+          },
+          "cargas": {
+            "description": "§9.8, tal cual. Solo si la simulación las trae.",
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": ["tipo", "punto", "vector", "unidad"],
+              "properties": {
+                "tipo": { "type": "string" },
+                "punto": { "$ref": "#/$defs/tres" },
+                "vector": { "$ref": "#/$defs/tres" },
+                "unidad": { "type": "string" },
+                "texto": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "apoyos": {
+            "description": "§9.8. Solo si la simulación los trae. vertices: n_vertices bytes (0 o 1), por GET /api/v1/datos/{id}.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tipo", "texto", "vertices"],
+              "properties": {
+                "tipo": { "type": "string" },
+                "texto": { "description": "null si no trae.", "type": ["string", "null"], "maxLength": 200 },
+                "vertices": { "$ref": "#/$defs/datos" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "avisos": {
+      "description": "Simulaciones que no salen, con el motivo en llano. Las que se sabe que son de otro conjunto no avisan aquí.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["codigo", "ruta", "texto"],
+        "properties": {
+          "codigo": { "enum": ["simulacion_ilegible", "demasiado_grande"] },
+          "ruta": { "description": "simulaciones/<id> o simulaciones/<id>/simulacion.json, relativa al proyecto.", "type": "string" },
+          "texto": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tres": {
+      "description": "Tres números, en el sistema y la unidad de la malla.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "datos": {
+      "description": "Un fichero de datos, que baja por GET /api/v1/datos/{id} (§9.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "bytes"],
+      "properties": {
+        "id": { "description": "sha256 del fichero.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

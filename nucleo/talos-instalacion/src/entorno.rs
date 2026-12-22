@@ -1,0 +1,95 @@
+//! `instalacion/entorno.json` (`talos-entorno/1`): el Python y las ruedas que se bajan, cada uno con su dirección, sus
+//! bytes y su sha256. Lo escribe `instalacion/fijar_entorno.py` a partir de `trabajadores/requirements.lock`.
+
+use std::path::Path;
+
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use talos_nucleo::disco::leer_acotado;
+
+use crate::paquete::hexadecimal;
+use crate::Fallo;
+
+pub const RUTA: &str = "instalacion/entorno.json";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Descarga {
+    pub nombre: String,
+    pub version: String,
+    pub fichero: String,
+    pub url: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Forma {
+    formato: String,
+    glibc_min: [u32; 2],
+    ocupa_bytes: u64,
+    python: Descarga,
+    ruedas: Vec<Descarga>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Entorno {
+    /// 16 cifras de la huella del fichero: otro Python u otra rueda es otro entorno.
+    pub id: String,
+    pub glibc_min: [u32; 2],
+    /// Lo que ocupa montado (medido al fijarlo).
+    pub ocupa_bytes: u64,
+    pub python: Descarga,
+    pub ruedas: Vec<Descarga>,
+}
+
+impl Entorno {
+    pub fn leer(programa: &Path) -> Result<Entorno, Fallo> {
+        let ruta = programa.join(RUTA);
+        let mal = |por: String| {
+            Fallo::new(
+                "paquete_danado",
+                format!(
+                    "{} no vale ({por}): vuelve a descargar TALOS.",
+                    ruta.display()
+                ),
+            )
+        };
+        let bytes = leer_acotado(&ruta, 4 << 20, false).map_err(|e| mal(e.to_string()))?;
+        let f: Forma = serde_json::from_slice(&bytes).map_err(|e| mal(e.to_string()))?;
+        if f.formato != "talos-entorno/1" {
+            return Err(mal(format!("formato «{}»", f.formato)));
+        }
+        let e = Entorno {
+            id: hexadecimal(Sha256::digest(&bytes))[..16].to_string(),
+            glibc_min: f.glibc_min,
+            ocupa_bytes: f.ocupa_bytes,
+            python: f.python,
+            ruedas: f.ruedas,
+        };
+        for d in e.descargas() {
+            let huella_ok = d.sha256.len() == 64 && d.sha256.bytes().all(|b| b.is_ascii_hexdigit());
+            if !huella_ok || d.fichero.contains('/') || d.fichero.starts_with('.') {
+                return Err(mal(format!("«{}» sin huella o con mal nombre", d.fichero)));
+            }
+        }
+        Ok(e)
+    }
+
+    pub fn descargas(&self) -> impl Iterator<Item = &Descarga> {
+        std::iter::once(&self.python).chain(&self.ruedas)
+    }
+
+    pub fn bytes(&self) -> u64 {
+        self.descargas().map(|d| d.bytes).sum()
+    }
+
+    /// Lo que lee `pip --require-hashes`: cada rueda con su versión y su única huella.
+    pub fn requisitos(&self) -> String {
+        self.ruedas
+            .iter()
+            .map(|r| format!("{}=={} --hash=sha256:{}\n", r.nombre, r.version, r.sha256))
+            .collect()
+    }
+}
