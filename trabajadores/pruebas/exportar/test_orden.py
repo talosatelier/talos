@@ -1,0 +1,278 @@
+"""La orden de terminal: lo que contesta, lo que deja en el proyecto y lo que NO deja si se para, falla o el juez no da por
+bueno lo escrito."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+import numpy as np
+
+from generar._comun import ocultas
+
+from talos_trabajadores.comun.demostracion import Fallo
+from talos_trabajadores.exportar import mallas, mjcf
+from talos_trabajadores.generar.proyecto import Carpeta
+
+from ._comun import SIMULA, ConProyecto
+from ._comun import proyecto as ficheros
+
+ID = "conjunto_mjcf"
+FASES = ["leyendo", "mallando", "escribiendo", "comprobando", "guardando"]
+
+
+class Orden(ConProyecto):
+    def setUp(self):
+        super().setUp()
+        self.poner(ficheros("rodilla"))
+        self.todas = self.p / "exportado"
+
+    def args(self, *mas, conjunto="conjunto") -> list:
+        return [sys.executable, "-m", "talos_trabajadores.exportar", "hacer", "--proyecto", str(self.p), "--conjunto",
+                conjunto, *mas]
+
+    def correr(self, args: list | None = None) -> tuple:
+        """(código, líneas JSON): cualquier otra cosa en la salida 1 haría fallar aquí."""
+        p = subprocess.run(args or self.args(), capture_output=True, text=True, timeout=300)
+        return p.returncode, [json.loads(x) for x in p.stdout.splitlines()], p.stderr
+
+    def bytes_de(self, carpeta) -> dict:
+        return {str(f.relative_to(carpeta)): f.read_bytes() for f in sorted(carpeta.rglob("*")) if f.is_file()}
+
+    # -- lo que contesta ---------------------------------------------------------------------------------------------
+    def test_contesta_una_linea_por_fase_y_el_id(self):
+        rc, x, err = self.correr()
+        self.assertEqual(0, rc, err)
+        self.assertEqual([*({"fase": f, "hecho": i, "total": 5} for i, f in enumerate(FASES)), {"hecho": {"id": ID}}], x)
+        self.assertEqual([ID], os.listdir(self.todas))
+        self.assertEqual({"robot.xml", "exportado.json", "mallas/muslo.stl", "mallas/tibia.stl"},
+                         set(self.bytes_de(self.todas / ID)))
+
+    def test_lo_mal_pedido_sale_con_2_y_no_deja_nada(self):
+        for args, codigo in ((self.args(conjunto="otro"), "conjunto_no_existe"), (self.args("--mas"), "peticion_mala"),
+                             (self.args()[:4], "peticion_mala")):
+            with self.subTest(codigo):
+                rc, x, _ = self.correr(args)
+                self.assertEqual((2, codigo), (rc, x[-1]["fallo"]["codigo"]))
+                self.assertFalse(self.todas.exists())
+
+    # -- de qué recibo -----------------------------------------------------------------------------------------------
+    def falla(self, codigo: str, *dice):
+        with self.assertRaises(Fallo) as e:
+            self.exportar()
+        self.assertEqual(codigo, e.exception.codigo, e.exception.texto)
+        for x in dice:
+            self.assertIn(x, e.exception.texto)
+        self.assertFalse(self.todas.exists())
+
+    def cambiar_recibo(self, cambio):
+        r = json.loads((self.p / SIMULA).read_bytes())
+        cambio(r)
+        (self.p / SIMULA).write_text(json.dumps(r), encoding="utf-8")
+
+    def test_sin_recibo_de_simula_dice_cual_pasar(self):
+        (self.p / SIMULA).unlink()
+        self.falla("faltan_cargas", "Primero pasa «Se sostiene»", "las masas y las juntas")
+
+    def test_un_recibo_viejo_no_vale(self):
+        with open(self.p / "piezas" / "muslo.step", "ab") as f:
+            f.write(b"\n")
+        self.falla("cargas_viejas", "Ha cambiado piezas/muslo.step", "pasa otra vez «Se sostiene»")
+
+    def test_un_recibo_de_otro_modelo_no_vale(self):
+        self.cambiar_recibo(lambda r: r["datos"]["mjcf"].update(sha256="0" * 64))
+        self.falla("modelo_no_cuadra", "«Se sostiene»", "pásala otra vez")
+
+    def test_un_recibo_a_otra_tension_no_vale(self):
+        self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
+        self.falla("modelo_no_cuadra", "ásala otra vez")
+
+    # -- el juez -----------------------------------------------------------------------------------------------------
+    def test_el_juez_no_deja_pasar_nada_que_cambie_en_robot_xml(self):
+        numero = r"-?[\d.]+(?:e-?\d+)?"
+
+        def por(patron, hacer, cual=0):
+            """Cambia el `cual`-ésimo trozo que casa con el patrón por lo que diga `hacer` de él."""
+            def cambio(xml):
+                m = list(re.finditer(patron, xml))[cual]
+                return xml[:m.start()] + hacer(m[0]) + xml[m.end():]
+            return cambio
+
+        def suma(etiqueta, atributo, i, cuanto, cual=0):
+            """Le suma `cuanto` al número `i` de ese atributo."""
+            def hacer(trozo):
+                v = re.search(rf' {atributo}="([^"]*)"', trozo)
+                ns = [float(n) for n in re.findall(numero, v[1])]
+                ns[i] += cuanto
+                return trozo.replace(v[0], f' {atributo}="{" ".join(repr(n) for n in ns)}"')
+            return por(rf"<{etiqueta} [^>]*>", hacer, cual)
+
+        def girar_inercia(trozo):
+            """El tensor sin girar: los ejes Y y Z, cambiados (como si la gravedad no hubiera ido en +Y)."""
+            v = re.search(r'fullinertia="([^"]*)"', trozo)[1].split()
+            return trozo.replace(" ".join(v), " ".join([v[0], v[2], v[1], *v[3:]]))
+        cambios = {
+            "una masa": suma("inertial", "mass", 0, 1e-8),
+            "un centro": suma("inertial", "pos", 1, 1e-7),
+            "una inercia": suma("inertial", "fullinertia", 1, 1e-12, 1),
+            "una inercia sin girar": por(r"<inertial [^>]*>", girar_inercia, 1),
+            "un eje al revés": por(r'axis="[^"]*"', lambda t: 'axis="0 -1 0"'),
+            "un punto de junta": suma("joint", "pos", 0, 1e-6),
+            "un límite": suma("joint", "range", 1, 1e-6),
+            "un par": suma("position", "forcerange", 1, 1e-6),
+            "la ganancia": suma("position", "kp", 0, 1e-6),
+            "amortiguación": por("<joint ", lambda t: t + 'damping="0.01" '),
+            "la gravedad": suma("option", "gravity", 2, 1e-3),
+            "la gravedad en otro eje": por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"'),
+            "un giro en la base": por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"'),
+            "un cuerpo de otro nombre": lambda xml: xml.replace('body name="tibia"', 'body name="otra"').replace(
+                'body2="tibia"', 'body2="otra"'),
+            "una forma de menos": por(r' *<geom name="plato_1.cabeza".*\n', lambda t: ""),
+            "una forma en otro cuerpo": lambda xml: por(r"(?=        <geom name=\"tibia\")", lambda t: re.search(
+                r' *<geom name="muslo" .*\n', xml)[0])(re.sub(r' *<geom name="muslo" .*\n', "", xml)),
+            "una caja movida": suma('geom name="servo_rodilla.cuerpo.0"', "pos", 0, 1e-6),
+            "una caja más grande": suma('geom name="servo_rodilla.cuerpo.0"', "size", 0, 1e-6),
+            "un cilindro torcido": por(r'<geom name="servo_rodilla.salida.1" [^>]*quat="[^"]*"', lambda t: re.sub(
+                'quat=.*', 'quat="0.7 0.71 0 0"', t)),
+            "la carga movida": suma('geom name="pie"', "pos", 0, 1e-6),
+            "un tornillo que choca": por(r'<geom name="plato_1.cabeza"', lambda t: t + ' contype="1"'),
+            "una malla que no choca": por(r'<geom name="tibia.choque"', lambda t: t + ' contype="0"'),
+            "la malla de otra pieza": por(r'mesh="muslo"', lambda t: 'mesh="tibia"'),
+            "una malla en milímetros": por(r'<mesh name="tibia"', lambda t: t + ' scale="1000 1000 1000"'),
+            "una malla movida": por(r'<geom name="tibia" ', lambda t: t + 'pos="0 0.0001 0" '),
+            "una malla sin girar": por(r'<geom name="tibia" ', lambda t: t + 'quat="0.7071067811865476 0.7071067811865476 0 0" '),
+            "un par sin excluir": por(r" *<exclude .*\n", lambda t: ""),
+        }
+        escribir = mjcf.escribir
+        for que, cambio in cambios.items():
+            with self.subTest(que):
+                antes = []
+
+                def cambiado(r):
+                    xml = escribir(r)
+                    if not r.excluidos:                              # la primera pasada, sin juez, solo busca qué se toca
+                        return xml
+                    antes.append(xml != cambio(xml))
+                    return cambio(xml)
+                with mock.patch.object(mjcf, "escribir", cambiado):
+                    self.falla("no_cuadra", "no es lo de «Se sostiene»")
+                self.assertEqual([True], antes)
+
+    def test_el_juez_no_deja_pasar_un_stl_que_no_es_el_de_su_pieza(self):
+        def estropear(cambio):
+            hacer = mallas.hacer
+
+            def hecho(S, pieza, solido, colocacion, giro, carpeta):
+                m = hacer(S, pieza, solido, colocacion, giro, carpeta)
+                if pieza == "tibia":
+                    t = cambio(mallas.leer(carpeta / "tibia.stl").copy())
+                    (carpeta / "tibia.stl").write_bytes(mallas.CABECERA + np.uint32(len(t)).tobytes() + t.tobytes())
+                return m
+            return mock.patch.object(mallas, "hacer", hecho)
+
+        def mover(t):
+            t["vertices"][..., 1] += 1e-4
+            return t
+        for que, cambio in {"movido 0,1 mm": mover, "con caras de menos": lambda t: t[: len(t) * 3 // 4],
+                            "con una cara de menos": lambda t: t[1:]}.items():
+            with self.subTest(que), estropear(cambio):
+                self.falla("no_cuadra", "tibia")
+
+    def test_con_el_giro_que_no_es_no_se_exporta(self):
+        from talos_trabajadores.exportar import robot
+        for giro in ({"eje": [-1.0, 0.0, 0.0], "grados": -90.0}, {"eje": [-1.0, 0.0, 0.0], "grados": 89.999}, None):
+            with self.subTest(giro), mock.patch.object(robot, "hacia_abajo", lambda g: giro):
+                self.falla("no_cuadra", "gravedad")
+
+    # -- lo que deja -------------------------------------------------------------------------------------------------
+    def test_lo_mismo_da_los_mismos_bytes_tambien_en_otro_sitio(self):
+        self.exportar()
+        una = self.bytes_de(self.todas / ID)
+        self.assertEqual(4, len(una))
+        rc, _, err = self.correr()                                   # otro proceso, encima de la que hay
+        self.assertEqual(0, rc, err)
+        self.assertEqual(una, self.bytes_de(self.todas / ID))
+        shutil.rmtree(self.p)
+        self.p = self.t / "otra carpeta" / "con espacios"
+        self.poner(ficheros("rodilla"))
+        self.exportar()
+        self.assertEqual(una, self.bytes_de(self.p / "exportado" / ID))
+
+    def test_la_nueva_sustituye_entera_a_la_de_antes(self):
+        self.exportar()
+        (self.todas / ID / "mallas" / "otra.stl").write_bytes(b"x")
+        self.exportar(sin_cargas=True)
+        self.assertNotIn("mallas/otra.stl", self.bytes_de(self.todas / ID))
+        self.assertFalse(json.loads((self.todas / ID / "exportado.json").read_text(encoding="utf-8"))["cargas"]["dentro"])
+        self.assertEqual([ID], os.listdir(self.todas))
+
+    def test_una_carpeta_con_ese_nombre_que_no_es_suya_no_se_toca(self):
+        for exportado in (None, '{"formato": "otro/1"}', "no es json",
+                          json.dumps({"formato": "talos-exportado/1", "conjunto": {"id": "otro"}})):
+            with self.subTest(exportado):
+                shutil.rmtree(self.todas, ignore_errors=True)
+                (self.todas / ID).mkdir(parents=True)
+                (self.todas / ID / "robot.xml").write_text("mío", encoding="utf-8")
+                if exportado is not None:
+                    (self.todas / ID / "exportado.json").write_text(exportado, encoding="utf-8")
+                antes = self.bytes_de(self.todas)
+                with self.assertRaises(Fallo) as e:
+                    self.exportar()
+                self.assertEqual("sin_nombre", e.exception.codigo)
+                self.assertEqual(antes, self.bytes_de(self.todas))
+
+    def test_si_exportado_apunta_fuera_del_proyecto_no_se_toca(self):
+        fuera = self.t / "fuera"
+        fuera.mkdir()
+        self.todas.symlink_to(fuera)
+        with self.assertRaises(Fallo) as e:
+            self.exportar()
+        self.assertEqual("carpeta_mala", e.exception.codigo)
+        self.assertEqual([], os.listdir(fuera))
+
+    def test_quien_lee_el_proyecto_no_se_mete_en_lo_exportado(self):
+        antes = Carpeta(self.p).jsons()
+        self.exportar()
+        self.assertEqual(antes, Carpeta(self.p).jsons())
+
+    # -- parar -------------------------------------------------------------------------------------------------------
+    def parar(self, senal, en: str) -> int:
+        """Arranca la orden y le manda `senal` cuando dice que empieza esa fase; el código con que sale."""
+        p = subprocess.Popen(self.args(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                             start_new_session=True)
+        self.addCleanup(lambda: p.poll() is None and p.kill())
+        for linea in p.stdout:
+            if json.loads(linea).get("fase") == en:
+                self.assertEqual(1, len(ocultas(self.todas)))         # va a medias de verdad
+                p.send_signal(senal)
+                break
+        p.communicate(timeout=60)
+        return p.returncode
+
+    def test_parada_a_medias_no_deja_nada_y_lo_que_habia_sigue_igual(self):
+        for senal, en in ((signal.SIGTERM, "mallando"), (signal.SIGINT, "comprobando")):
+            with self.subTest(en):
+                self.assertEqual(128 + senal, self.parar(senal, en))
+                self.assertFalse(self.todas.exists())
+        self.exportar()
+        antes = self.bytes_de(self.todas)
+        self.assertEqual(128 + signal.SIGTERM, self.parar(signal.SIGTERM, "comprobando"))
+        self.assertEqual(antes, self.bytes_de(self.todas))
+        self.assertEqual([ID], os.listdir(self.todas))
+
+    def test_lo_que_deja_una_matada_sin_avisar_lo_recoge_la_siguiente(self):
+        self.parar(signal.SIGKILL, "mallando")
+        self.assertEqual(1, len(ocultas(self.todas)))
+        self.exportar()
+        self.assertEqual([ID], os.listdir(self.todas))
+
+
+if __name__ == "__main__":
+    unittest.main()

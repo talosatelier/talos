@@ -1,0 +1,325 @@
+"""Lo que hay en la carpeta exportada, leído con MuJoCo y contra lo que se sabe por otro lado: el recibo de `simula`, los
+sólidos dibujados en el sistema del conjunto y las cajas de cada ficha."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import mujoco as mj
+import numpy as np
+
+from generar._comun import huella
+
+from talos_trabajadores.exportar import choques, mallas, proyecto
+from talos_trabajadores.generar.proyecto import Carpeta
+from talos_trabajadores.simula import modelo as MO
+
+from ._comun import CONJUNTO, G, PA, PC, PETICIONES, R, SIMULA, ConProyecto, Exportado, cambiado, recibo
+from ._comun import proyecto as ficheros
+
+ETIQUETAS = re.compile(r'<(?:joint|inertial|position)(?: \w+="[^"]*")+/>')
+
+
+def caja_cq(forma) -> np.ndarray:
+    b = forma.BoundingBox(tolerance=1e-6)
+    return np.array([[b.xmin, b.ymin, b.zmin], [b.xmax, b.ymax, b.zmax]])
+
+
+def caja_ficha(f: dict) -> np.ndarray:
+    """La de una caja o un cilindro a lo largo de Z de una ficha, en su sistema."""
+    if f["tipo"] == "caja":
+        return np.array([f["min"], f["max"]], dtype=float)
+    (x, y, z), r = f["centro"], f["radio"]
+    return np.array([[x - r, y - r, z], [x + r, y + r, z + f["largo"]]], dtype=float)
+
+
+def pares(modelo, d) -> np.ndarray:
+    """N·m que pide cada junta para aguantar quieta en la postura de `d`, sin contactos ni topes."""
+    antes = modelo.opt.disableflags
+    modelo.opt.disableflags |= int(mj.mjtDisableBit.mjDSBL_CONSTRAINT)
+    d.qvel[:] = d.qacc[:] = 0
+    mj.mj_inverse(modelo, d)
+    modelo.opt.disableflags = antes
+    return d.qfrc_inverse.copy()
+
+
+class ComoSimula(ConProyecto):
+    def contra_el_recibo(self, e: Exportado, rec: dict):
+        """Masa, centro y cuerpo de cada grupo, y el par de cada junta en su peor postura, contra los datos del recibo."""
+        self.assertAlmostEqual(rec["datos"]["masa_total_g"], e.json["masa_total_g"], delta=1e-5)
+        por_cuerpo: dict = {}
+        for m in rec["datos"]["masas"]:
+            por_cuerpo.setdefault(m["cuerpo"], []).append(m)
+        self.assertEqual(set(por_cuerpo), {e.modelo.body(b).name for b in range(1, e.modelo.nbody)})
+        for n, ms in por_cuerpo.items():
+            kg = sum(m["masa_g"] for m in ms) / 1000
+            centro = sum(m["masa_g"] * np.array(m["centro_mm"]) for m in ms) / kg / 1e6
+            self.assertAlmostEqual(kg, e.modelo.body(n).mass[0], delta=1e-8)
+            np.testing.assert_allclose(e.R.T @ e.modelo.body(n).ipos, centro, atol=1e-8)
+        for j in rec["datos"]["juntas"]:
+            par = pares(e.modelo, e.datos(**j["postura"]))[e.modelo.joint(j["id"]).dofadr[0]]
+            self.assertAlmostEqual(j["par_nm"], par, delta=2e-6, msg=j["id"])
+
+    def contra_el_modelo(self, e: Exportado, vertical: bool = False):
+        """El par de cada junta en varias posturas, el mismo que en `modelo.xml`: un dato sin girar, o girado de más, lo
+        cambia. `vertical`: los ejes lo son, y no piden nada."""
+        modelo = MO.cargar(proyecto.reunir(Carpeta(self.p), "conjunto").xml)
+        rng = np.random.default_rng(5)
+        lo, hi = np.degrees(modelo.jnt_range).T
+        mayor = 0.0
+        for _ in range(8):
+            q = {modelo.joint(k).name: a for k, a in enumerate(rng.uniform(lo, hi))}
+            d = mj.MjData(modelo)
+            d.qpos[:] = np.radians(list(q.values()))
+            es = pares(modelo, d)
+            np.testing.assert_allclose(pares(e.modelo, e.datos(**q)), es, atol=1e-12, err_msg=str(q))
+            mayor = max(mayor, np.abs(es).max())
+        self.assertEqual(vertical, mayor < 1e-3)
+
+    def test_masas_centros_y_pares_son_los_de_simula(self):
+        for nombre in ("rodilla", "pata", "cadena"):
+            with self.subTest(nombre):
+                shutil.rmtree(self.p, ignore_errors=True)
+                e = self.exportar(ficheros(nombre))
+                self.contra_el_recibo(e, recibo(ficheros(nombre)))
+                self.contra_el_modelo(e)
+
+    def test_con_la_gravedad_ya_hacia_abajo_los_textos_son_los_de_modelo_xml(self):
+        for nombre in ("pata", "cadena"):
+            with self.subTest(nombre):
+                shutil.rmtree(self.p, ignore_errors=True)
+                e = self.exportar(ficheros(nombre))
+                self.assertIsNone(e.json["sistema"]["giro"])
+                modelo = proyecto.reunir(Carpeta(self.p), "conjunto").xml
+                self.assertEqual(ETIQUETAS.findall(modelo), ETIQUETAS.findall(e.xml))
+                self.assertEqual(3 + 2 + 2, len(ETIQUETAS.findall(modelo)))      # tres cuerpos y dos juntas
+
+    def test_la_gravedad_del_conjunto_en_cualquier_direccion_queda_hacia_abajo(self):
+        muslo = self.exportar(ficheros("pata")).caja("muslo")
+        for g in ([0, 1, 0], [0, 0, 1], [1, -2, 0.5], [0, 0, -9.8]):
+            with self.subTest(g):
+                shutil.rmtree(self.p, ignore_errors=True)
+                f = cambiado("pata", lambda c: c.update(gravedad=g))
+                e = self.exportar(f)
+                np.testing.assert_allclose(e.modelo.opt.gravity, [0, 0, -G], atol=1e-12)
+                np.testing.assert_allclose(e.R @ g / np.linalg.norm(g), [0, 0, -1], atol=1e-12)
+                self.contra_el_recibo(e, recibo(f))
+                self.contra_el_modelo(e, vertical=g == [0, 1, 0])     # sus juntas giran en Y
+                # deshecho el giro que dice exportado.json, todo vuelve a su sitio del conjunto
+                np.testing.assert_allclose(e.caja("muslo"), muslo, atol=0.05)
+                np.testing.assert_allclose(e.puntos("servo_cadera.cuerpo.0").mean(axis=0), [5, -5, 0], atol=1e-6)
+                # el giro va en los datos: ningún cuerpo lleva el suyo (Isaac Sim pierde el de la base)
+                self.assertFalse(e.modelo.body_pos.any())
+                self.assertTrue((e.modelo.body_quat == [1, 0, 0, 0]).all())
+                self.assertNotRegex(e.xml, r"<body [^>]*quat")
+
+    def test_la_tension_pedida_en_simula_es_la_del_actuador_exportado(self):
+        f = cambiado("rodilla", tension_v=3.7)
+        self.assertEqual("peticion", recibo(f)["umbrales"]["tension_v"]["origen"])
+        par = recibo(f)["datos"]["juntas"][0]["par_bloqueo_nm"]
+        self.assertNotEqual(recibo(ficheros("rodilla"))["datos"]["juntas"][0]["par_bloqueo_nm"], par)
+        np.testing.assert_allclose(self.exportar(f).modelo.actuator("rodilla").forcerange, [-par, par], atol=1e-6)
+
+
+class EnSuSitio(ConProyecto):
+    def test_cada_pieza_esta_en_metros_donde_se_dibujo(self):
+        e = self.exportar(ficheros("rodilla"))
+        muslo, tibia = caja_cq(R.muslo(PA.SANA)), caja_cq(R.tibia(PA.SANA))
+        for pieza, caja in (("muslo", muslo), ("tibia", tibia)):
+            for forma in (pieza, f"{pieza}.choque"):
+                np.testing.assert_allclose(e.caja(forma), caja, atol=0.05, err_msg=forma)
+        # y el STL, por su cuenta: en metros y con la gravedad (+Y) hacia -Z, o sea (x, y, z) → (x, z, −y)
+        t = mallas.leer(e.carpeta / "mallas" / "tibia.stl")["vertices"].reshape(-1, 3)
+        (x0, y0, z0), (x1, y1, z1) = tibia / 1000
+        np.testing.assert_allclose([t.min(axis=0), t.max(axis=0)], [[x0, z0, -y1], [x1, z1, -y0]], atol=5e-5)
+
+    def test_cada_forma_del_servo_esta_donde_dice_su_ficha(self):
+        e = self.exportar(ficheros("rodilla"))                       # el servo, sin girar y en el origen
+        formas = json.loads(R.texto_ficha())["formas"]
+        self.assertEqual(["cuerpo", "salida", "apoyo"], [f["parte"] for f in formas])
+        for i, f in enumerate(formas):
+            for forma in (f"servo_rodilla.{f['parte']}.{i}", f"servo_rodilla.{f['parte']}.{i}.choque"):
+                np.testing.assert_allclose(e.caja(forma), caja_ficha(f), atol=1e-6, err_msg=forma)
+        # plato_1: M2x6 alomado, bajo la cabeza en (6, 0, 9.5) y hacia -Z
+        np.testing.assert_allclose(e.caja("plato_1.vastago"), [[5, -1, 3.5], [7, 1, 9.5]], atol=1e-6)
+        np.testing.assert_allclose(e.caja("plato_1.cabeza"), [[4, -2, 9.5], [8, 2, 11.1]], atol=1e-6)
+        np.testing.assert_allclose(e.puntos("pie").mean(axis=0), [0, 42, -8], atol=1e-6)
+
+    def test_en_el_servo_al_reves_cada_parte_va_en_su_lado_y_gira_con_el(self):
+        e = self.exportar(ficheros("pata"))
+        esperado = {"servo_cadera.cuerpo.0": "muslo", "servo_cadera.salida.1": "cadera", "servo_rodilla.cuerpo.0": "muslo",
+                    "servo_rodilla.salida.1": "tibia", "muslo_a_1.vastago": "muslo", "cadera_a_1.vastago": "cadera",
+                    "tibia_b_1.cabeza": "tibia", "pie": "tibia"}
+        self.assertEqual(esperado, {n: e.cuerpo_de(n) for n in esperado})
+        # montada: el cuerpo, caja x −5…15, y −5…5, z −10…0 del servo girada −90° en X, y la salida, y = 0…4
+        np.testing.assert_allclose(e.caja("servo_cadera.cuerpo.0"), [[-5, -10, -5], [15, 0, 5]], atol=1e-6)
+        np.testing.assert_allclose(e.caja("servo_cadera.salida.1"), [[-4, 0, -4], [4, 4, 4]], atol=1e-6)
+        # la cadera a 90° alrededor de +Y: (x, y, z) → (z, y, −x); gira el cuerpo y la salida se queda con la base
+        d = e.datos(cadera_cabeceo=90)
+        np.testing.assert_allclose(e.caja("servo_cadera.cuerpo.0", d), [[-5, -10, -15], [5, 0, 5]], atol=1e-6)
+        np.testing.assert_allclose(e.caja("servo_cadera.salida.1", d), [[-4, 0, -4], [4, 4, 4]], atol=1e-6)
+
+    def test_una_cabeza_avellanada_no_se_dibuja(self):
+        def avellanar(c):
+            c["uniones"][0]["tornillo"]["cabeza"] = "avellanada"
+        x = json.loads(ficheros("pata")[CONJUNTO])["uniones"][0]["id"]
+        e = self.exportar(cambiado("pata", avellanar))
+        nombres = {e.modelo.geom(g).name for g in range(e.modelo.ngeom)}
+        self.assertIn(f"{x}.vastago", nombres)
+        self.assertNotIn(f"{x}.cabeza", nombres)
+
+    def test_se_ven_y_chocan_por_separado_y_ninguna_pesa(self):
+        e = self.exportar(ficheros("rodilla"))
+        m = e.modelo
+        for g in range(m.ngeom):
+            choca = m.geom(g).name.endswith(".choque")
+            self.assertEqual((int(choca), int(choca), 3 if choca else 2),
+                             (m.geom_contype[g], m.geom_conaffinity[g], m.geom_group[g]), m.geom(g).name)
+        chocan = [m.geom(g).name.removesuffix(".choque") for g in range(m.ngeom) if m.geom_contype[g]]
+        self.assertEqual(["muslo", "servo_rodilla.apoyo.2", "servo_rodilla.cuerpo.0", "servo_rodilla.salida.1", "tibia"],
+                         sorted(chocan))
+        self.assertEqual(m.ngeom - 5, e.xml.count('class="visual" type='))
+        self.assertEqual(5, e.xml.count('class="collision" type='))
+        # sin <inertial>, MuJoCo no saca masa de las formas: no hay cuerpo que mover
+        (e.carpeta / "sin.xml").write_text(re.sub(r" *<inertial .*/>\n", "", e.xml), encoding="utf-8")
+        with self.assertRaisesRegex(Exception, "mass and inertia"):
+            choques.cargar(e.carpeta / "sin.xml")
+
+
+class Empujones(ConProyecto):
+    def sin_excluir(self, e: Exportado, a: str, b: str):
+        """El modelo de lo exportado sin el <exclude> de ese par."""
+        linea = f'    <exclude body1="{a}" body2="{b}"/>\n'
+        self.assertIn(linea, e.xml)
+        (e.carpeta / "otro.xml").write_text(e.xml.replace(linea, ""), encoding="utf-8")
+        return choques.cargar(e.carpeta / "otro.xml")
+
+    def test_la_base_empuja_a_su_hijo_si_no_se_excluyen(self):
+        e = self.exportar(ficheros("rodilla"))
+        self.assertEqual(0, e.datos().ncon)
+        self.assertEqual({("servo_rodilla", "tibia")}, set(choques.montado(self.sin_excluir(e, "servo_rodilla", "tibia"))))
+        [x] = e.json["excluidos"]
+        self.assertEqual((["servo_rodilla", "tibia"], "los une la junta rodilla"), (x["cuerpos"], x["motivo"]))
+        self.assertGreater(x["penetracion_mm"], 1)
+
+    def con_tibia(self, caja: tuple) -> dict:
+        """La cadena con esa caja por tibia y su `simula`."""
+        with mock.patch.dict(PC.CAJAS, {"tibia": caja}):
+            f, _ = PC._ficheros()
+        return {**f, **PA.simulacion(f, PETICIONES["cadena"])}
+
+    def test_lo_que_se_toca_montado_sin_unirlo_una_junta_se_excluye_y_se_dice(self):
+        # la tibia de la cadena, alargada hacia arriba (z hasta −1): se mete 4 mm en la pelvis (z desde −5)
+        e = self.exportar(self.con_tibia((-2, 0, -42, 2, 60, -1)))
+        self.assertEqual(0, e.datos().ncon)
+        x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}
+        self.assertEqual([("pelvis", "muslo"), ("muslo", "tibia"), ("pelvis", "tibia")], list(x))
+        self.assertIn("se tocan montados", x["pelvis", "tibia"]["motivo"])
+        self.assertAlmostEqual(4, x["pelvis", "tibia"]["penetracion_mm"], delta=0.05)
+        self.assertIn("tibia.choque", x["pelvis", "tibia"]["formas"])
+        self.assertEqual({("pelvis", "tibia")}, set(choques.montado(self.sin_excluir(e, "pelvis", "tibia"))))
+        self.assertNotIn(["pelvis", "tibia"], [t["cuerpos"] for t in e.json["al_girar"]["se_tocan"]])
+
+    def test_lo_que_se_toca_al_girar_se_avisa_y_no_se_excluye(self):
+        # la tibia (y 0…60, z −42…−38) gira en X por (0, 0, −40): a 90° sube hasta z = 20 y pasa por la pelvis (z −5…5)
+        e = self.exportar(ficheros("cadena"))
+        self.assertNotIn(["pelvis", "tibia"], [x["cuerpos"] for x in e.json["excluidos"]])
+        t = [t for t in e.json["al_girar"]["se_tocan"] if (t["junta"], t["cuerpos"]) == ("rodilla", ["pelvis", "tibia"])]
+        self.assertEqual(1, len(t), e.json["al_girar"])
+        self.assertEqual(90, t[0]["a_grados"])
+        # la esquina de la pelvis (y = 10, z = −5) está a atan2(35, 10) = 74,05° del eje; la tibia, 2 mm más gruesa por lado
+        self.assertAlmostEqual(74.05 - np.degrees(np.arcsin(2 / np.hypot(35, 10))), t[0]["de_grados"], delta=1)
+        self.assertGreater(t[0]["penetracion_mm"], 1)
+        self.assertGreater(e.datos(rodilla=90).ncon, 0)
+
+    def test_mujoco_no_da_una_malla_anterior_de_la_misma_ruta(self):
+        e = self.exportar(ficheros("rodilla"))
+        f = e.carpeta / "mallas" / "muslo.stl"
+        t = mallas.leer(f).copy()
+        t["vertices"] *= 2
+        n = e.modelo.mesh_vertnum[0]
+        f.write_bytes(mallas.CABECERA + np.uint32(len(t)).tobytes() + t.tobytes())
+        ahora = choques.cargar(e.carpeta / "robot.xml")
+        np.testing.assert_allclose(np.ptp(ahora.mesh_vert[:n], axis=0), 2 * np.ptp(e.modelo.mesh_vert[:n], axis=0), rtol=1e-4)
+
+
+class Cargas(ConProyecto):
+    def test_sin_cargas_falta_justo_lo_que_pesaban_y_se_dice(self):
+        for nombre, lista in (("rodilla", [("pie", "tibia", 100)]),
+                              ("cadena", [("m_muslo", "muslo", 20), ("m_tibia", "tibia", 20), ("pie", "tibia", 50)])):
+            with self.subTest(nombre):
+                shutil.rmtree(self.p, ignore_errors=True)
+                con = self.exportar(ficheros(nombre))
+                sin = self.exportar(sin_cargas=True)
+                gramos = sum(g for _, _, g in lista)
+                self.assertAlmostEqual(con.json["masa_total_g"] - gramos, sin.json["masa_total_g"], delta=1e-6)
+                quedan = [m for m in recibo(ficheros(nombre))["datos"]["masas"] if m["tipo"] != "carga"]
+                for n in {m["cuerpo"] for m in quedan}:
+                    ms = [m for m in quedan if m["cuerpo"] == n]
+                    g = sum(m["masa_g"] for m in ms)
+                    self.assertAlmostEqual(g / 1000, sin.modelo.body(n).mass[0], delta=1e-8)
+                    np.testing.assert_allclose(sin.R.T @ sin.modelo.body(n).ipos,
+                                               sum(m["masa_g"] * np.array(m["centro_mm"]) for m in ms) / g / 1000, atol=1e-8)
+                self.assertEqual((True, False), (con.json["cargas"]["dentro"], sin.json["cargas"]["dentro"]))
+                for e in (con, sin):
+                    self.assertEqual(lista, [(k["id"], k["cuerpo"], k["masa_g"]) for k in e.json["cargas"]["lista"]])
+                    for ident, _, g in lista:
+                        self.assertIn(f"{ident} ({g} g)", e.json["cargas"]["texto"])
+                formas = [{x.modelo.geom(i).name for i in range(x.modelo.ngeom)} for x in (con, sin)]
+                self.assertEqual({k for k, _, _ in lista}, formas[0] - formas[1])
+                self.assertEqual(set(), formas[1] - formas[0])
+
+
+class Mallas(ConProyecto):
+    def test_una_pieza_con_demasiados_triangulos_va_mas_gruesa_y_se_dice(self):
+        fina = {p["id"]: p for p in self.exportar(ficheros("rodilla")).json["piezas"]}
+        self.assertEqual({0.05}, {p["tolerancia_mm"] for p in fina.values()})
+        tope = fina["tibia"]["triangulos"] - 1
+        with mock.patch.object(mallas, "TRIANGULOS_MAX", tope):
+            e = self.exportar()
+        p = {p["id"]: p for p in e.json["piezas"]}
+        self.assertEqual(fina["muslo"], p["muslo"])
+        self.assertGreater(p["tibia"]["tolerancia_mm"], 0.05)
+        self.assertLessEqual(p["tibia"]["triangulos"], tope)
+        self.assertEqual([f"tibia: la malla va a {p['tibia']['tolerancia_mm']:g} mm y no a 0.05, para que MuJoCo la lea"],
+                         e.json["avisos"])
+
+    def test_la_envolvente_dice_cuanto_rellena(self):
+        p = {p["id"]: p for p in self.exportar(ficheros("pata")).json["piezas"]}
+        # la cadera: una placa de 12 × 2,5 × 12 con dos agujeros de Ø2,4 que la envolvente tapa
+        solido = 12 * 2.5 * 12 - 2 * np.pi * 1.2 ** 2 * 2.5
+        self.assertAlmostEqual(solido, p["cadera"]["volumen_mm3"], delta=0.01)
+        self.assertAlmostEqual(12 * 2.5 * 12 / solido, p["cadera"]["envolvente_entre_solido"], delta=0.001)
+
+
+class Carpetas(ConProyecto):
+    def test_la_carpeta_se_mueve_a_otro_sitio_y_sigue_cargando(self):
+        e = self.exportar(ficheros("rodilla"))
+        otra = self.t / "otro sitio" / "robot de prueba"
+        shutil.copytree(e.carpeta, otra)
+        shutil.rmtree(self.p)
+        self.assertEqual(e.modelo.nmeshface, choques.cargar(otra / "robot.xml").nmeshface)
+        for f in otra.rglob("*"):
+            if f.is_file():
+                for ruta in (self.t, Path.home()):
+                    self.assertNotIn(str(ruta).encode(), f.read_bytes(), f.name)
+
+    def test_exportado_json_dice_de_donde_sale(self):
+        x, r = self.exportar(ficheros("rodilla")).json, recibo(ficheros("rodilla"))
+        self.assertEqual("talos-exportado/1", x["formato"])
+        self.assertEqual({"id": "conjunto", "ruta": CONJUNTO, "sha256": huella(ficheros("rodilla")[CONJUNTO]),
+                          "nombre": "rodilla"}, x["conjunto"])
+        self.assertEqual((SIMULA, huella(ficheros("rodilla")[SIMULA]), r["codigo"], r["veredicto"], r["version_orden"]),
+                         tuple(x["simula"][k] for k in ("ruta", "sha256", "codigo", "veredicto", "version_orden")))
+        self.assertIn("demostración", x["que_es"])
+        self.assertIn("mujoco", [h["nombre"] for h in x["herramientas"]])
+        self.assertTrue(x["supuestos"] and x["no_cubre"])
+
+
+if __name__ == "__main__":
+    unittest.main()

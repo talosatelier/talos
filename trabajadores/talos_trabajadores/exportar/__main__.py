@@ -67,41 +67,27 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
     _fase("leyendo")
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
-    from ..simula.modelo import cargar as compilar
     from . import choques, exportado, juez, mallas, mjcf, proyecto, robot
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
+    giro = robot.hacia_abajo(L.c.get("gravedad", [0, 0, -1]))
     _fase("mallando")
     (nueva / mjcf.MALLAS).mkdir()
     hechas = {}
     for p in L.c["piezas"]:
         solido = _leer_step(o.S, o.solidos[normal(p["solido"])], p["solido"])
-        hechas[p["id"]] = mallas.hacer(o.S, p["id"], solido, p["colocacion"], nueva / mjcf.MALLAS)
+        hechas[p["id"]] = mallas.hacer(o.S, p["id"], solido, p["colocacion"], giro, nueva / mjcf.MALLAS)
     _fase("escribiendo")
     masas = [m for m in o.masas if not (sin_cargas and m.tipo == "carga")]
-    cargas = [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in o.masas if m.tipo == "carga"]
-    r = robot.describir(L, masas, hechas)
+    r = robot.describir(L, masas, hechas, giro)
     xml = nueva / "robot.xml"
-
-    def cargar():
-        xml.write_text(mjcf.escribir(r), encoding="utf-8")
-        try:
-            return choques.cargar(xml)
-        except ValueError as e:
-            motivo = " ".join(str(e).replace(f"{nueva}{os.sep}", "").split())
-            raise Fallo("modelo_no_carga", f"MuJoCo no carga lo exportado: {motivo[:300]}.") from None
     with choques.avisos() as avisos:
-        juntas = {(cu.padre, cu.nombre): cu.junta.nombre for cu in r.cuerpos.values() if cu.junta is not None}
-        tocan = choques.montado(cargar(), con_padres=True)
-        excluidos = _excluir(juntas, tocan)
+        xml.write_text(mjcf.escribir(r), encoding="utf-8")
+        excluidos = _excluir(r, choques.montado(choques.cargar(xml), con_padres=True))
         r.excluidos = [tuple(x["cuerpos"]) for x in excluidos]
-        modelo = cargar()
+        xml.write_text(mjcf.escribir(r), encoding="utf-8")
         _fase("comprobando")
-        juez.como_simula(modelo, compilar(o.xml), cargas if sin_cargas else [])
-        se_ven = {m.id: (m.cuerpo, m.centro_mm / 1000) for m in masas if m.tipo == "carga"}
-        juez.en_su_sitio(o.S, modelo, juez.solidos(o.G, L, hechas), se_ven,
-                         {f.nombre for cu in r.cuerpos.values() for f in cu.formas if f.de in ("pieza", "componente")})
-        juez.sin_empujones(modelo)
+        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
     medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(nueva / mjcf.MALLAS / f"{p}.stl")["vertices"]))
                for p, m in hechas.items()}
@@ -110,10 +96,11 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
                                           encoding="utf-8")
 
 
-def _excluir(juntas: dict, tocan: dict) -> list:
-    """Los pares que no se empujan, con su porqué: primero los que une cada junta, se toquen o no; después, los demás que MuJoCo
-    da en contacto montado."""
+def _excluir(r, tocan: dict) -> list:
+    """Los pares que no se empujan, con su porqué: primero los que une cada junta, se toquen o no; después, los demás que
+    MuJoCo da en contacto montado (`tocan`, choques.montado)."""
     out = []
+    juntas = {(cu.padre, cu.nombre): cu.junta.nombre for cu in r.cuerpos.values() if cu.junta is not None}
     pares = [(par, f"los une la junta {j}") for par, j in juntas.items()]
     unidos = {frozenset(par) for par in juntas}
     pares += [(par, "se tocan montados: sus formas de choque (la envolvente de cada pieza, las cajas y los cilindros de cada "

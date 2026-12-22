@@ -1,4 +1,4 @@
-"""La malla de cada pieza: la de OCCT de su STEP ya colocado, en el sistema de su cuerpo y en metros, en STL binario.
+"""La malla de cada pieza: la de OCCT de su STEP ya colocado y girado, en el sistema de su cuerpo y en metros, en STL binario.
 
 MuJoCo no lee un STL de más de TRIANGULOS_MAX triángulos (comprobado en la 3.17.0). A una pieza que se pasa se le dobla la
 tolerancia, y el ángulo con ella, hasta que cabe; se apunta con cuál."""
@@ -24,7 +24,7 @@ TRIANGULO = np.dtype([("normal", "<f4", 3), ("vertices", "<f4", (3, 3)), ("atrib
 @dataclass
 class Malla:
     pieza: str
-    solido: object                 # el de OCCT, colocado (mm)
+    solido: object                 # el de OCCT, colocado en el conjunto y sin girar (mm)
     triangulos: int
     tolerancia_mm: float
     angulo_rad: float
@@ -34,13 +34,14 @@ def leer(camino: Path) -> np.ndarray:
     return np.frombuffer(Path(camino).read_bytes()[84:], TRIANGULO)
 
 
-def hacer(S, pieza: str, solido, colocacion: dict, carpeta: Path) -> Malla:
-    """Deja `<pieza>.stl` en `carpeta`. `solido`: el de su STEP, sin colocar."""
+def hacer(S, pieza: str, solido, colocacion: dict, giro: dict | None, carpeta: Path) -> Malla:
+    """Deja `<pieza>.stl` en `carpeta`. `solido`: el de su STEP, sin colocar; `giro`: el de robot.hacia_abajo."""
     destino = carpeta / f"{pieza}.stl"
     tolerancia, angulo = TOLERANCIA_MM, ANGULO_RAD
     for _ in range(VECES_MAX + 1):
         puesto = colocar(solido, colocacion)           # una copia cada vez: OCCT se queda con la malla más fina que tenga
-        S.exportar_stl(puesto, destino, tolerancia, angulo)
+        girado = puesto if giro is None else colocar(puesto, {"posicion_mm": [0, 0, 0], "giro": giro})
+        S.exportar_stl(girado, destino, tolerancia, angulo)
         t = leer(destino).copy()
         t["vertices"] = t["vertices"].astype(float) / 1000
         v = t["vertices"]

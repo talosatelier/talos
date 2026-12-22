@@ -7,12 +7,14 @@ las juntas a cero. Los pares que se tocan montados se excluyen; los que solo se 
 from __future__ import annotations
 
 import math
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
 import mujoco as mj
 import numpy as np
 
+from ..comun.demostracion import Fallo
 from ..simula import modelo as MO
 
 PASO_GRADOS = 1.0                  # del barrido de cada junta
@@ -34,7 +36,11 @@ def cargar(camino: Path):
     """El modelo del fichero, leído del disco. MuJoCo guarda las mallas por su ruta y el segundo en que cambiaron: se le
     vacía la memoria para que no dé una anterior."""
     mj.mj_clearCache(mj.mj_getCache())
-    return mj.MjModel.from_xml_path(str(camino))
+    try:
+        return mj.MjModel.from_xml_path(str(camino))
+    except ValueError as e:
+        motivo = " ".join(str(e).replace(f"{Path(camino).parent}{os.sep}", "").split())
+        raise Fallo("modelo_no_carga", f"MuJoCo no carga lo exportado: {motivo[:300]}.") from None
 
 
 def _tocan(modelo, datos) -> dict:
@@ -64,8 +70,8 @@ def montado(modelo, con_padres: bool = False) -> dict:
 
 
 def al_girar(modelo, limites: dict) -> list:
-    """Los pares que se tocan al girar cada junta ({junta: límites en grados}) con las demás a cero: por junta y par, entre
-    qué ángulos y dónde se meten más."""
+    """Los pares sin excluir que se tocan al girar cada junta ({junta: límites en grados}) con las demás a cero: por junta y
+    par, entre qué ángulos y dónde se meten más."""
     datos = mj.MjData(modelo)
     out = []
     for junta, lim in limites.items():

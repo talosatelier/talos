@@ -11,10 +11,15 @@ from .mallas import ANGULO_RAD, TOLERANCIA_MM
 FORMATO = "talos-exportado/1"
 QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simulador. No es una prueba de TALOS: no lleva "
           "veredicto, y lo que se vea en el simulador no dice que la pieza valga.")
+DEL_GIRO = ("El giro dado a todo lo del conjunto, alrededor de su origen, para que su gravedad vaya hacia -Z (mano derecha, como "
+            "el de una `colocacion`). Para volver al sistema del conjunto, el mismo con los grados cambiados de signo.")
+SIN_GIRO = "El del conjunto, sin girar: su gravedad ya va hacia -Z."
+AL_GIRAR = ("Pares sin excluir que se empujan al girar una junta por sus límites, con las demás a cero. Puede ser un choque de "
+            "verdad o la envolvente, que rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [
     f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
     "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
-    "la base, fija al mundo y girada para que la gravedad del conjunto vaya hacia -Z",
+    "la base, fija al mundo",
     "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
     f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm: es un peso en un punto, sin forma",
 ]
@@ -24,7 +29,7 @@ NO_CUBRE = [
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
     "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad",
-    f"el barrido de `se_tocan_al_girar`: junta a junta, con las demás a cero y cada {choques.PASO_GRADOS:g}°",
+    "lo que se toca con varias juntas giradas a la vez, o entre dos ángulos del barrido (`al_girar.paso_grados`)",
     "tornillos y cargas: se ven y no chocan",
     "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
     "cables, y las `zonas` libres de las fichas",
@@ -45,6 +50,7 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
         "simula": {"ruta": o.ruta_recibo, "sha256": o.huella_recibo, "version_orden": o.recibo.get("version_orden"),
                    "veredicto": o.recibo.get("veredicto"), "codigo": o.recibo.get("codigo"),
                    "mensaje": o.recibo.get("mensaje"), "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
+        "sistema": {"giro": r.giro, "que_es": DEL_GIRO if r.giro else SIN_GIRO},
         "masa_total_g": round(sum(cu.inercia[0] for cu in r.cuerpos.values()) * 1000, 6),
         "cargas": {"dentro": not sin_cargas, "masa_g": round(sum(m.masa_g for m in cargas), 6),
                    "texto": _de_las_cargas(cargas, sin_cargas),
@@ -52,10 +58,11 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
         "piezas": [{"id": p, "cuerpo": donde[p], "malla": f"mallas/{p}.stl", "triangulos": m.triangulos,
                     "tolerancia_mm": m.tolerancia_mm, "angulo_rad": m.angulo_rad, "volumen_mm3": round(medidas[p][0], 3),
                     "envolvente_entre_solido": round(medidas[p][1] / medidas[p][0], 3)} for p, m in mallas.items()],
-        "excluidos": excluidos, "se_tocan_al_girar": al_girar, "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
+        "excluidos": excluidos,
+        "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar}, "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
         "comprobado": [
-            "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene»: cuerpos, masas, centros, inercias, "
-            "juntas, actuadores y gravedad",
+            "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
+            f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas",
             f"cada malla contra el sólido de su STEP ya colocado: caja, volumen y {juez.MUESTRA} de sus vértices, a su "
             "tolerancia; cada caja y cada cilindro, contra los de su ficha o su unión",
             "con las juntas a cero no se empuja nada"],

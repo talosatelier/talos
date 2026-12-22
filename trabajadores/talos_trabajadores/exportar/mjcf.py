@@ -23,7 +23,7 @@ SIN_GIRO = (1.0, 0.0, 0.0, 0.0)
 def escribir(r: Robot) -> str:
     lineas = [f"<mujoco model={quoteattr(f'talos-exportado {r.nombre}')}>",
               "  <!-- Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). "
-              "m, kg, N·m, rad; la gravedad, en -Z. -->",
+              "m, kg, N·m, rad; el conjunto, girado para que la gravedad vaya hacia -Z. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option gravity="{_v(r.gravedad)}"/>',
               "  <default>",
@@ -43,8 +43,7 @@ def escribir(r: Robot) -> str:
         hijos.setdefault(cu.padre, []).append(cu)
 
     def cuerpo(cu: Cuerpo, s: str):
-        giro = "" if cu.giro == SIN_GIRO else f' quat="{_v(cu.giro)}"'
-        lineas.append(f'{s}<body name={quoteattr(cu.nombre)} pos="0 0 0"{giro}>')
+        lineas.append(f'{s}<body name={quoteattr(cu.nombre)} pos="0 0 0">')
         if cu.junta is not None:
             lineas.append(f"{s}  {MO.articulacion(cu.junta.nombre, cu.junta.punto, cu.junta.eje, cu.junta.limites)}")
         lineas.append(f"{s}  {MO.etiqueta_inercial(*cu.inercia)}")

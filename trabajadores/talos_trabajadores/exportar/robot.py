@@ -1,9 +1,10 @@
 """El conjunto descrito para llevarlo a otro programa, sin ningún formato: cuerpos, juntas, actuadores, inercias, formas y
 pares que no chocan. Quien escribe un formato (`mjcf.py`) lee esto y nada más.
 
-Unidades: m, kg, rad, N·m; giros como cuaterniones (w, x, y, z). Como en `simula`, un cuerpo por grupo rígido, y el sistema
-de cada uno es el del conjunto con las juntas a cero: todo va con sus coordenadas del conjunto. Solo la base lleva un giro
-(`giro`), el que pone la gravedad del conjunto en −Z, que es lo que esperan los simuladores.
+Unidades: m, kg, rad, N·m; giros como cuaterniones (w, x, y, z). Como en `simula`, un cuerpo por grupo rígido, y todos con el
+mismo sistema con las juntas a cero: el del conjunto, girado alrededor de su origen para que la gravedad vaya hacia −Z
+(`hacia_abajo`), que es lo que esperan los simuladores. El giro va hecho en cada dato (puntos, ejes, inercias, formas y
+mallas) y no en la base: Isaac Sim 5.1 pierde el giro de un cuerpo fijo al mundo.
 
 Lo que se ve y lo que choca salen de las mismas formas (`choca`): la malla de cada pieza y las cajas y los cilindros de cada
 ficha. Los tornillos y las cargas solo se ven. Ninguna aporta masa: la masa es la de `inercia`."""
@@ -51,7 +52,6 @@ class Cuerpo:
     padre: str | None              # None: la base, fija al mundo
     junta: Junta | None
     inercia: tuple                 # (kg, centro m, tensor kg·m² respecto a su centro y en los ejes del cuerpo)
-    giro: tuple = (1.0, 0.0, 0.0, 0.0)
     formas: list = field(default_factory=list)
 
 
@@ -61,6 +61,7 @@ class Robot:
     gravedad: np.ndarray           # m/s², ya en −Z
     cuerpos: dict                  # nombre → Cuerpo, cada padre antes que sus hijos
     mallas: dict                   # pieza → mallas.Malla
+    giro: dict | None              # el de `hacia_abajo`, ya hecho en todo lo demás
     excluidos: list = field(default_factory=list)          # [(cuerpo, cuerpo)] que no se empujan
 
 
@@ -80,6 +81,24 @@ def giro_entre(a, b) -> tuple:
     return (0.0, *(float(v) for v in eje / np.linalg.norm(eje)))
 
 
+def hacia_abajo(gravedad) -> dict | None:
+    """El giro más corto que lleva esa dirección a −Z, como el `giro` de una `colocacion` ({"eje", "grados"}), o None si ya va
+    ahí. Si va justo al revés, media vuelta en X."""
+    g = np.asarray(gravedad, dtype=float) / np.linalg.norm(gravedad)
+    eje = np.cross(g, ABAJO)
+    seno = float(np.linalg.norm(eje))
+    if seno < 1e-12:
+        return None if g[2] < 0 else {"eje": [1.0, 0.0, 0.0], "grados": 180.0}
+    return {"eje": [float(v) for v in eje / seno], "grados": math.degrees(math.atan2(seno, float(g @ ABAJO)))}
+
+
+def _por(a: tuple, b: tuple) -> tuple:
+    """El cuaternión de girar primero `b` y luego `a`."""
+    (w, x, y, z), (p, q, r, s) = a, b
+    return (w * p - x * q - y * r - z * s, w * q + x * p + y * s - z * r,
+            w * r - x * s + y * p + z * q, w * s + x * r - y * q + z * p)
+
+
 def giro_de(colocacion: dict) -> tuple:
     """El cuaternión del giro de una `colocacion` (el de `masas.rotacion`)."""
     g = colocacion.get("giro")
@@ -90,22 +109,35 @@ def giro_de(colocacion: dict) -> tuple:
     return (math.cos(a), *(float(v) for v in k / np.linalg.norm(k) * math.sin(a)))
 
 
-def describir(L, masas: list, mallas: dict) -> Robot:
-    """El conjunto de `simula.operacion._leer` (`L`) con esas `masas` y la malla de cada pieza."""
+def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
+    """El conjunto de `simula.operacion._leer` (`L`) con esas `masas` y la malla de cada pieza, ya girada (`giro`, el de
+    `hacia_abajo`)."""
     por_cuerpo: dict = {}
     for m in masas:
         por_cuerpo.setdefault(m.cuerpo, []).append(m)
-    gravedad = L.c.get("gravedad", [0, 0, -1])
     cuerpos = {}
     for cu in L.cuerpos.values():
         junta = None if cu.junta is None else Junta(cu.junta["id"], *MO.eje_y_limites(cu.junta),
                                                     L.bloqueos[cu.junta["id"]]["par"])
         cuerpos[cu.nombre] = Cuerpo(cu.nombre, cu.padre, junta, MO.inercia(por_cuerpo[cu.nombre]))
-        if cu.padre is None:
-            cuerpos[cu.nombre].giro = giro_entre(gravedad, ABAJO)
     for cuerpo, forma in _formas(L, masas):
         cuerpos[cuerpo].formas.append(forma)
-    return Robot(L.c["nombre"], MO.G0 * np.asarray(ABAJO), cuerpos, mallas)
+    if giro is not None:                                           # sin giro, ni un bit distinto de los de `simula`
+        _girar(cuerpos, giro)
+    return Robot(L.c["nombre"], MO.G0 * np.asarray(ABAJO), cuerpos, mallas, giro)
+
+
+def _girar(cuerpos: dict, giro: dict):
+    """Gira alrededor del origen todo lo de los cuerpos. Las mallas ya lo están (`mallas.hacer`)."""
+    R, q = M.rotacion({"giro": giro}), giro_de({"giro": giro})
+    for cu in cuerpos.values():
+        kg, centro, i = cu.inercia
+        cu.inercia = (kg, R @ centro, R @ i @ R.T)
+        if cu.junta is not None:
+            cu.junta.punto, cu.junta.eje = R @ cu.junta.punto, R @ cu.junta.eje
+        for f in cu.formas:
+            if f.malla is None:
+                f.centro, f.giro = R @ f.centro, _por(q, f.giro)
 
 
 def _formas(L, masas: list):
