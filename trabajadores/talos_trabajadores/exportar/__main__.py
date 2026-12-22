@@ -1,8 +1,10 @@
 """Exporta un conjunto con sus formas, sin IA.
 
+    python -m talos_trabajadores.exportar que-se-puede
     python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
 
-Contesta como `generar`: una línea JSON por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o
+`que-se-puede` contesta una línea JSON con cada formato y, si no se puede, por qué. `hacer` contesta como el de `generar`:
+una línea por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o
 `{"fallo": {"codigo", "texto"}}`. Sale con 0 hecho, 1 no se ha podido, 2 petición mala, y 128 + señal si lo paran.
 
 Deja `<proyecto>/exportado/<conjunto>_mjcf/` de golpe (comun/demostracion.py): `robot.xml` (MJCF; m, kg, rad), `mallas/`
@@ -54,16 +56,26 @@ def _libre(sitio: Path, conjunto: str):
                                   "nombre.")
 
 
+def que_se_puede() -> list:
+    """Sin cargar usd-core, que tarda: solo si está."""
+    usd = {"se_puede": True} if find_spec("pxr") else {"se_puede": False, "motivo": _sin_usd()}
+    return [{"formato": "mjcf", "se_puede": True}, {"formato": "usd", **usd}]
+
+
+def _sin_usd() -> str:
+    py = shlex.quote(sys.executable)
+    orden = f"{py} -m pip install" if find_spec("pip") else f"uv pip install --python {py}"
+    return (f"Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python con «{orden} {USD_CORE}». "
+            "El MJCF sale sin ella.")
+
+
 def _con_usd():
     """Para si falta usd-core, antes de empezar."""
     try:
         import pxr.UsdPhysics  # noqa: F401
     except ImportError:
         traceback.print_exc()                                       # al registro: puede estar y no cargar
-        py = shlex.quote(sys.executable)
-        orden = f"{py} -m pip install" if find_spec("pip") else f"uv pip install --python {py}"
-        raise Fallo("sin_usd", "Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python "
-                               f"con «{orden} {USD_CORE}». El MJCF sale sin ella.") from None
+        raise Fallo("sin_usd", _sin_usd()) from None
 
 
 def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf") -> str:
@@ -149,12 +161,16 @@ def main(argv=None) -> int:
     def atender():
         a = D.Argumentos(prog="python -m talos_trabajadores.exportar", description="Exporta un conjunto con sus formas.")
         ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
+        ordenes.add_parser("que-se-puede", help="en qué formatos se puede exportar aquí")
         h = ordenes.add_parser("hacer", help="exporta uno y lo deja en el proyecto")
         h.add_argument("--proyecto", required=True)
         h.add_argument("--conjunto", required=True)
         h.add_argument("--formato", choices=FORMATOS, default="mjcf")
         h.add_argument("--sin-cargas", action="store_true")
         x = a.parse_args(argv)
+        if x.orden == "que-se-puede":
+            decir({"formatos": que_se_puede()})
+            return
         try:
             ident = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato)
         except (Fallo, OSError):

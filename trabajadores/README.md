@@ -639,11 +639,13 @@ physics (`--formato usd`, below). Like `generar`, it is not a core command and w
 receipt and no verdict (D-083, D-309).
 
 ```
+python -m talos_trabajadores.exportar que-se-puede
 python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
 python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
 ```
 
-It answers and exits like `generar` (what they share is in `comun/demostracion.py`) and leaves in one go
+`que-se-puede` answers in one line, per format, `se_puede` and, if not, `motivo`; it only looks whether `usd-core` is there,
+without loading it. `hacer` answers and exits like `generar`'s (what they share is in `comun/demostracion.py`) and leaves in one go
 `exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
 `exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
 
@@ -733,8 +735,9 @@ Python; the MJCF does not need it. From the source code, `probar.sh` already put
 
 **Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is read
 back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal axes,
-joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity. Nothing may be missing and
-nothing may be extra. Of 27 files broken on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot
+joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity; and each shape also with its placed
+OCCT solid (the corners of a box and the rims of a cylinder have to be on its surface: a tilted box has the same bounding box
+and volume as its mirror image). Nothing may be missing and nothing may be extra. Of 27 files broken on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot
 see is whether a simulator reads a correct file in its own way: that was tried by hand.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)

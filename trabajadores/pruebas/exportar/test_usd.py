@@ -311,10 +311,13 @@ class Orden(ConUsd):
         self.todas = self.p / "exportado"
 
     def correr(self, *mas, antes: str = "") -> tuple:
-        """(código, líneas JSON, errores) de la orden en otro proceso; `antes`: lo que hace ese Python antes de empezar."""
-        codigo = f"import sys\n{antes}\nfrom talos_trabajadores.exportar.__main__ import main\nsys.exit(main(sys.argv[1:]))"
-        p = subprocess.run([sys.executable, "-c", codigo, "hacer", "--proyecto", str(self.p), "--conjunto", "conjunto", *mas],
-                           capture_output=True, text=True, timeout=300)
+        return self.orden("hacer", "--proyecto", str(self.p), "--conjunto", "conjunto", *mas, antes=antes)
+
+    def orden(self, *args, antes: str = "", despues: str = "") -> tuple:
+        """(código, líneas JSON, errores) de la orden en otro proceso; `antes` y `despues`: lo que hace además ese Python."""
+        codigo = (f"import sys\n{antes}\nfrom talos_trabajadores.exportar.__main__ import main\nrc = main(sys.argv[1:])\n{despues}\n"
+                  "sys.exit(rc)")
+        p = subprocess.run([sys.executable, "-c", codigo, *args], capture_output=True, text=True, timeout=300)
         return p.returncode, [json.loads(x) for x in p.stdout.splitlines()], p.stderr
 
     def bytes_de(self, carpeta) -> dict:
@@ -341,6 +344,18 @@ class Orden(ConUsd):
         self.assertIn(X.USD_CORE, texto)
         self.assertIn(sys.executable, texto)                         # en qué Python ponerlo
         self.assertFalse(self.todas.exists())
+
+    def test_que_se_puede_da_los_dos_formatos_y_por_que_no(self):
+        # la ventana la pide al abrir el panel: sin cargar nada de lo que tarda
+        ligera = "print([m for m in ('OCP', 'cadquery', 'mujoco', 'trimesh', 'pxr') if sys.modules.get(m)], file=sys.stderr)"
+        mjcf = {"formato": "mjcf", "se_puede": True}
+        rc, x, err = self.orden("que-se-puede", despues=ligera)
+        self.assertEqual((0, [{"formatos": [mjcf, {"formato": "usd", "se_puede": True}]}], "[]\n"), (rc, x, err))
+        rc, x, err = self.orden("que-se-puede", antes=SIN_USD, despues=ligera)
+        self.poner(ficheros("rodilla"))
+        _, falla, _ = self.correr("--formato", "usd", antes=SIN_USD)                             # lo mismo que dirá al exportar
+        self.assertEqual((0, [{"formatos": [mjcf, {"formato": "usd", "se_puede": False, "motivo": falla[-1]["fallo"]["texto"]}]}],
+                          "[]\n"), (rc, x, err))
 
     def test_la_version_que_pide_es_la_del_extra_y_la_de_las_pruebas(self):
         [fijada] = VERSION.findall((TRABAJADORES / "requirements-pruebas.lock").read_text(encoding="utf-8"))
