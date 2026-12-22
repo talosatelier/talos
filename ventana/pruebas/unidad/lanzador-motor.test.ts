@@ -65,7 +65,9 @@ async function montar(t: TestContext, o: Ajustes = {}) {
       datos, home, temporal, aparte: DISCO, claude: () => null, relevo: VIGIA, talosMcp: () => TALOS, habilidadTalos: o.habilidad ? HABILIDAD : null,
       proyecto: () => ({ ...abierto }), talos: () => ({ env: { PATH: process.env.PATH ?? '' }, orden: false }),
       entorno: { ...process.env, ANTHROPIC_API_KEY: 'heredada-no-pasar', OPENAI_API_KEY: 'heredada-no-pasar', NODE_OPTIONS: '--require /no/existe.js' },
-      cifrador: CIFRADOR, plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20, latidoMs: 100,
+      // El latido, el de la app: con uno corto, un parón de medio segundo del equipo hace que el vigía pare al agente a mitad de
+      // la prueba. Las de la aplicación congelada van en un proceso aparte, con el suyo.
+      cifrador: CIFRADOR, plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20,
       motor: () => (o.sinMotor ? null : motor), vigia: o.vigia ?? VIGIA, bwrap: () => (o.sinBwrap ? null : '/usr/bin/bwrap-de-pega'),
       cuentasMotor: cuentasDelMotorDoble(datos, CIFRADOR, CON_PRECIO),
       // Sin red: el contexto de «Ollama de casa» no se le pregunta al Ollama que pueda haber en este equipo (se supone).

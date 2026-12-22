@@ -108,7 +108,9 @@ async function montar(t: TestContext, o: Ajustes = {}) {
   const lz = new Lanzador({
     datos, home, temporal, aparte: DISCO, claude: () => null, relevo: VIGIA, talosMcp: o.talos ?? (() => TALOS), habilidadTalos: o.habilidad ?? null,
     proyecto: () => ({ carpeta: proyecto, estado }), talos: () => ({ env: { PATH: process.env.PATH ?? '' }, orden: false }),
-    entorno: { ...process.env, ANTHROPIC_API_KEY: 'heredada-no-pasar' }, cifrador: CIFRADOR, plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20, latidoMs: 100,
+    // El latido, el de la app: con uno corto, un parón de medio segundo del equipo hace que el vigía pare al agente a mitad de
+    // la prueba. Las de la aplicación congelada van en un proceso aparte, con el suyo.
+    entorno: { ...process.env, ANTHROPIC_API_KEY: 'heredada-no-pasar' }, cifrador: CIFRADOR, plazos: { interrumpir: 1500, terminar: 500 }, juntarParcialesMs: 20,
     motor: () => MOTOR, vigia: VIGIA, bwrap: () => o.bwrap ?? BWRAP,
     ...(o.lista ? { cuentasMotor: cuentasDelMotorDoble(datos, CIFRADOR, o.lista(pv.url)) } : {}),
     ...o.mas,

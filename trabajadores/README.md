@@ -409,19 +409,24 @@ fits. What is common (the request by roles, the stop with its code, the process,
   through a hole of each part it
   crosses (16 rays around the axis: the axis surrounded by the part's material, or an open slot with material on the two
   opposite sides, which is left to review), with the head that does not slip through the
-  hole and rests on the first part (≤ 0.05 mm), within ≤ 0.1 mm of its fixing's line; its length: with a fixing, what
+  hole and rests on the first part (≤ 0.05 mm), within ≤ 0.1 mm of its fixing's line (a bought component it presses or
+  crosses counts as held only if its datasheet declares the hole, a fixing with a `paso` thread in line with the screw,
+  larger than it and smaller than the head; without it, to review; and a failure if it is measured that the head does not
+  rest, nothing of the component is left under it, the axis does not go through it or the screw does not reach it); its
+  length: with a fixing, what
   goes into the component between its free length and free length + useful depth; with a nut, the thickness crossed plus
   the assumed nut (0.8·d); in plastic, metal or insert, the tip past the entry face of the part where it threads (if it
   sticks out the other
   side, it is left to review); and the metric size
   the datasheet's thread names («M2 autorroscante» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
   each joint swept from one limit to the other (the child's group, with the actuator's output and bearing) with the
-  clearance to what does not rotate; each declared clearance, assembled and in the sweep; the assembly travelled
+  clearance to what does not rotate; a screw's head is also checked against the components of its own `une` (its shank is
+  not: the datasheet does not draw the hole); each declared clearance, assembled and in the sweep; the assembly travelled
   backwards in 0.5 mm segments with the clearance of what is moved in each segment and, at the end of each path, the box
   of what is moved against the shape of what stays in place (what does not go into any step, except the base, goes in
   `datos.fuera_de_montaje`). A common volume > 0.01 mm³ is a clash (faces that touch give 0). To review: datasheet values
-  used unmeasured (one per component), datasheet thread without a metric size, length not checked, countersunk head,
-  open slot, tip that sticks out, bodies without a connection, pairs of different groups less than 0.2 mm apart without
+  used unmeasured (one per component), datasheet thread without a metric size, length not checked, countersunk head, the
+  hole of a bought component its datasheet does not declare, open slot, tip that sticks out, bodies without a connection, pairs of different groups less than 0.2 mm apart without
   a declared clearance
   (assembled or on rotating), common volume between 1e-6 and 0.01 mm³, assembly steps less than 0.2 mm apart and a sweep
   with more than 1 mm of arc between angles.
@@ -482,7 +487,8 @@ them).
   over the joints that influence it (itself, the upstream ones and the downstream ones): as a function of the angle of a
   single one, the torque is exactly a·cos θ + b·sin θ + c, so three evaluations give its exact maximum within the limits
   (with a single joint, the result; `busqueda.metodo` = `cerrado`); with several, a grid of `paso_grados` (limits and
-  zero included; if it exceeds 20 000 postures the step is doubled) and coordinate ascent from the best 8
+  zero included; if it exceeds 20 000 postures the step is doubled, and if limits and zero alone do not fit, 20 000 of
+  them with a fixed seed: `busqueda.muestra`) and coordinate ascent from the best 8
   (`rejilla_y_ascenso`). Safe bound `par_cota_nm` = g·Σ m·(longest distance to the axis each mass can reach): if what was
   found passes the margin and the bound does not, `peor_postura_sin_demostrar` to `datos.a_mirar`. Locking torque: the
   row of the requested voltage (or the recommended one); between two rows, the lower of the two; above the

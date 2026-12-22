@@ -1,6 +1,6 @@
 # Use TALOS from your agent
 
-The desktop app runs agents with its own engine. If you prefer your usual program (Claude Code, Codex, Cursor, Hermes…),
+The desktop app runs agents with its own engine. If you prefer your usual program (Claude Code, Codex, Grok Build, Hermes…),
 you can give it the TALOS commands over MCP and keep seeing the result in the desktop app. The design is in
 [`contratos/ventana/MOTOR.md`](../contratos/ventana/MOTOR.md) (section 5) and decision D-247 of
 [`DECISIONES.md`](../DECISIONES.md).
@@ -21,7 +21,7 @@ same state folder as the desktop app (otherwise your agent's jobs would not show
 | Claude Desktop | `mcpServers.talos` in `claude_desktop_config.json` (Linux: `~/.config/Claude/`); reopen it completely | https://modelcontextprotocol.io/docs/develop/connect-local-servers |
 | Codex | `[mcp_servers.talos]` in `~/.codex/config.toml` (or `codex mcp add`) | https://learn.chatgpt.com/docs/extend/mcp?surface=cli (formerly developers.openai.com/codex/mcp) |
 | Hermes Agent | `mcp_servers.talos` in `~/.hermes/config.yaml`; then `/reload mcp` | https://hermesagent.com/docs/user-guide/features/mcp (formerly hermes-agent.nousresearch.com) |
-| Cursor | `mcpServers.talos` with `"type": "stdio"` in the project's `.cursor/mcp.json` | https://docs.grok.com/build/agents-window/mcp (formerly cursor.com/docs/context/mcp, which now redirects there; read on 22-12-2026) |
+| Grok Build (Cursor until 30-11-2026) | `mcpServers.talos` with `"type": "stdio"` in the project's `.cursor/mcp.json`: the name changed, the folder did not. Restart it and approve the server; in the terminal, open `grok` in the project folder and trust it (`grok --trust`) | https://docs.grok.com/build/agents-window/mcp (formerly cursor.com/docs/context/mcp, which now redirects there; read on 22-12-2026) |
 | Other | the command, with `TALOS_ESTADO` in its environment; stdio MCP server called `talos` | https://modelcontextprotocol.io/docs/develop/connect-local-servers |
 
 ## What it does not cover
@@ -38,6 +38,6 @@ same state folder as the desktop app (otherwise your agent's jobs would not show
 ## Unverified
 
 - That each program starts `talos-mcp` with these blocks: the tests check that the text comes out well formed (the commands with `sh`,
-  the TOML with `tomllib`, the JSON with `JSON.parse`, the YAML with PyYAML by hand), not that Claude Desktop, Codex, Hermes or Cursor load it.
+  the TOML with `tomllib`, the JSON with `JSON.parse`, the YAML with PyYAML by hand), not that Claude Desktop, Codex, Hermes or Grok Build load it.
 - The time each program gives a tool. No TALOS tool holds a call for more than 30 s: a longer job answers «in progress» and is
   followed with `estado` (D-025). That is under the 60 s Codex gives by default, but it has not been tried with Codex.
