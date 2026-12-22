@@ -74,7 +74,7 @@ of them should change.
 - **A command you approved doing what the card showed**, inside the sandbox.
 - **Prompt injection by itself:** text in a file, a PDF, a web page or a model response that tries to steer the agent.
   Every agent has this limit. It *is* in scope when it gets past the permission card or out of the sandbox.
-- **Your own agent over MCP.** When you use TALOS from Claude Code, Codex, Cursor or any other agent, that program's
+- **Your own agent over MCP.** When you use TALOS from Claude Code, Codex, Grok Build or any other agent, that program's
   sandbox and permissions are its own. TALOS only controls what `talos-mcp` accepts, such as the project folders it
   was started with. Problems in those programs go to their authors.
 - **Third-party programs** that TALOS calls but does not ship (slicers, gmsh, model providers).
