@@ -1,0 +1,72 @@
+"""`exportado.json` (`talos-exportado/1`): qué es lo exportado, de dónde sale, qué se supone y qué no cubre. Sin fecha ni rutas
+del equipo: los mismos datos dan los mismos bytes."""
+
+from __future__ import annotations
+
+from ..simula import modelo as MO
+from ..simula.recibo import herramientas
+from . import choques, juez, robot
+from .mallas import ANGULO_RAD, TOLERANCIA_MM
+
+FORMATO = "talos-exportado/1"
+QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simulador. No es una prueba de TALOS: no lleva "
+          "veredicto, y lo que se vea en el simulador no dice que la pieza valga.")
+SUPUESTOS = [
+    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
+    "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
+    "la base, fija al mundo y girada para que la gravedad del conjunto vaya hacia -Z",
+    "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
+    f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm: es un peso en un punto, sin forma",
+]
+NO_CUBRE = [
+    "amortiguación, rozamiento, holgura y elasticidad de juntas, reductoras y piezas: no hay ninguna, y un movimiento "
+    "rápido oscilará más que el de verdad",
+    "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
+    "(`piezas[].envolvente_entre_solido` dice cuánto)",
+    "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad",
+    f"el barrido de `se_tocan_al_girar`: junta a junta, con las demás a cero y cada {choques.PASO_GRADOS:g}°",
+    "tornillos y cargas: se ven y no chocan",
+    "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
+    "cables, y las `zonas` libres de las fichas",
+    "otros programas: solo se ha cargado con la versión de MuJoCo de `herramientas`",
+]
+
+
+def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict, excluidos: list, al_girar: list,
+             avisos: list) -> dict:
+    """`o`: proyecto.Origen; `r`: robot.Robot; `medidas`: pieza → (mm³ del sólido, mm³ de su envolvente)."""
+    cargas = [m for m in o.masas if m.tipo == "carga"]
+    gruesas = [f"{m.pieza}: la malla va a {m.tolerancia_mm:g} mm y no a {TOLERANCIA_MM:g}, para que MuJoCo la lea"
+               for m in mallas.values() if m.tolerancia_mm != TOLERANCIA_MM]
+    donde = {f.malla: cu.nombre for cu in r.cuerpos.values() for f in cu.formas if f.malla is not None}
+    return {
+        "formato": FORMATO, "que_es": QUE_ES, "fichero": "robot.xml",
+        "conjunto": {"id": conjunto, "ruta": o.ruta, "sha256": o.sha256, "nombre": o.L.c["nombre"]},
+        "simula": {"ruta": o.ruta_recibo, "sha256": o.huella_recibo, "version_orden": o.recibo.get("version_orden"),
+                   "veredicto": o.recibo.get("veredicto"), "codigo": o.recibo.get("codigo"),
+                   "mensaje": o.recibo.get("mensaje"), "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
+        "masa_total_g": round(sum(cu.inercia[0] for cu in r.cuerpos.values()) * 1000, 6),
+        "cargas": {"dentro": not sin_cargas, "masa_g": round(sum(m.masa_g for m in cargas), 6),
+                   "texto": _de_las_cargas(cargas, sin_cargas),
+                   "lista": [{"id": m.id, "cuerpo": m.cuerpo, "masa_g": m.masa_g} for m in cargas]},
+        "piezas": [{"id": p, "cuerpo": donde[p], "malla": f"mallas/{p}.stl", "triangulos": m.triangulos,
+                    "tolerancia_mm": m.tolerancia_mm, "angulo_rad": m.angulo_rad, "volumen_mm3": round(medidas[p][0], 3),
+                    "envolvente_entre_solido": round(medidas[p][1] / medidas[p][0], 3)} for p, m in mallas.items()],
+        "excluidos": excluidos, "se_tocan_al_girar": al_girar, "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
+        "comprobado": [
+            "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene»: cuerpos, masas, centros, inercias, "
+            "juntas, actuadores y gravedad",
+            f"cada malla contra el sólido de su STEP ya colocado: caja, volumen y {juez.MUESTRA} de sus vértices, a su "
+            "tolerancia; cada caja y cada cilindro, contra los de su ficha o su unión",
+            "con las juntas a cero no se empuja nada"],
+        "malla_de_serie": {"tolerancia_mm": TOLERANCIA_MM, "angulo_rad": ANGULO_RAD},
+        "herramientas": herramientas(), "supuestos": SUPUESTOS, "no_cubre": NO_CUBRE}
+
+
+def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
+    if not cargas:
+        return "El conjunto no tiene cargas."
+    gramos = ", ".join(f"{m.id} ({m.masa_g:g} g)" for m in cargas)
+    if sin_cargas:
+        return f"Fuera: {gramos}. Pesa eso menos que en «Se sostiene»."
+    return f"Dentro, como en «Se sostiene»: {gramos}. No son parte de lo que se fabrica: sin ellas, con --sin-cargas."

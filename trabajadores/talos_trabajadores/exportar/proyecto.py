@@ -1,0 +1,64 @@
+"""De dónde sale lo que se exporta: el último recibo de `simula` del conjunto con todas sus entradas como hoy (el mismo
+criterio que `generar`), y el modelo rehecho con ellas por el camino de `simula`. Si no salen los mismos bytes que pesó el
+recibo (`datos.mjcf.sha256`), no se exporta: el recibo sería de otro modelo."""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+
+from ..comun.demostracion import Fallo
+from ..comun.peticion import PeticionMal
+from ..encaja.conjunto import normal
+from ..generar import proyecto as PR
+from ..simula import modelo as MO
+from ..simula import operacion as SO
+from ..simula import peticion
+from ..simula.codigos import Parada, mensaje
+
+SIMULA = PR.ROTULO["simula"]
+PAPELES = ("conjunto", "solido", "ficha", "medida")
+
+
+@dataclass
+class Origen:
+    ruta: str                      # la del conjunto
+    ruta_recibo: str
+    huella_recibo: str
+    recibo: dict
+    S: object                      # comun.solido
+    G: object                      # encaja.geometria
+    L: SO.Lectura
+    masas: list                    # con las cargas del conjunto
+    xml: str                       # modelo.xml, byte a byte
+    solidos: dict                  # ruta normalizada → comun.peticion.Entrada de cada STEP
+    sha256: str                    # del conjunto
+
+
+def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
+    ruta, _ = PR.leer_conjunto(carpeta, conjunto)
+    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, "de ahí salen las masas y las juntas")
+    tension = (r.get("umbrales") or {}).get("tension_v") or {}
+    trabajo = {"formato": "talos-trabajo/1", "orden": "simula", "version_orden": "exportar", "umbrales": {},
+               "parametros": {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {},
+               "entradas": [{k: e.get(k) for k in ("papel", "ruta", "sha256", "bytes")} for e in PR.entradas(r)
+                            if e.get("papel") in PAPELES]}
+    try:
+        S, G = SO._dependencias()
+        pet = peticion.leer(trabajo, carpeta.raiz)
+        L = SO._leer(S, G, pet)
+        masas = SO._masas(L)
+    except SO.SinDependencia as e:
+        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
+    except PeticionMal:
+        raise Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.") from None
+    except Parada as p:
+        raise Fallo("modelo_no_cuadra", f"Con lo de hoy, «{SIMULA}» ya no da lo mismo: {mensaje(p.codigo, p.valores)} "
+                                        "Pásala otra vez.") from None
+    xml = MO.mjcf(L.c["nombre"], L.cuerpos, masas, L.c.get("gravedad", [0, 0, -1]),
+                  {j: b["par"] for j, b in L.bloqueos.items()})
+    if hashlib.sha256(xml.encode("utf-8")).hexdigest() != (r["datos"].get("mjcf") or {}).get("sha256"):
+        raise Fallo("modelo_no_cuadra", f"El modelo que sale hoy no es el del recibo de «{SIMULA}», aunque sus ficheros "
+                                        "sean los mismos (será de otra versión de TALOS): pásala otra vez.")
+    return Origen(ruta, ruta_recibo, carpeta.huella(ruta_recibo)[0], r, S, G, L, masas, xml, {normal(e.ruta): e for e in pet.solidos},
+                  pet.conjunto.sha256)

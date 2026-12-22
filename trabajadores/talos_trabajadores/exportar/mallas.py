@@ -1,0 +1,54 @@
+"""La malla de cada pieza: la de OCCT de su STEP ya colocado, en el sistema de su cuerpo y en metros, en STL binario.
+
+MuJoCo no lee un STL de más de TRIANGULOS_MAX triángulos (comprobado en la 3.17.0). A una pieza que se pasa se le dobla la
+tolerancia, y el ángulo con ella, hasta que cabe; se apunta con cuál."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from ..comun.demostracion import Fallo
+from ..comun.ficha import colocar
+
+TOLERANCIA_MM = 0.05
+ANGULO_RAD = 0.2
+TRIANGULOS_MAX = 200_000
+VECES_MAX = 4                      # las veces que se dobla la tolerancia (0,8 mm la última)
+CABECERA = b"TALOS, en metros".ljust(80, b"\0")
+TRIANGULO = np.dtype([("normal", "<f4", 3), ("vertices", "<f4", (3, 3)), ("atributo", "<u2")])
+
+
+@dataclass
+class Malla:
+    pieza: str
+    solido: object                 # el de OCCT, colocado (mm)
+    triangulos: int
+    tolerancia_mm: float
+    angulo_rad: float
+
+
+def leer(camino: Path) -> np.ndarray:
+    return np.frombuffer(Path(camino).read_bytes()[84:], TRIANGULO)
+
+
+def hacer(S, pieza: str, solido, colocacion: dict, carpeta: Path) -> Malla:
+    """Deja `<pieza>.stl` en `carpeta`. `solido`: el de su STEP, sin colocar."""
+    destino = carpeta / f"{pieza}.stl"
+    tolerancia, angulo = TOLERANCIA_MM, ANGULO_RAD
+    for _ in range(VECES_MAX + 1):
+        puesto = colocar(solido, colocacion)           # una copia cada vez: OCCT se queda con la malla más fina que tenga
+        S.exportar_stl(puesto, destino, tolerancia, angulo)
+        t = leer(destino).copy()
+        t["vertices"] = t["vertices"].astype(float) / 1000
+        v = t["vertices"]
+        plano = (v == np.roll(v, 1, axis=1)).all(axis=2).any(axis=1)        # dos vértices iguales: no es un triángulo
+        t = t[~plano]
+        if len(t) <= TRIANGULOS_MAX:
+            destino.write_bytes(CABECERA + np.uint32(len(t)).tobytes() + t.tobytes())
+            return Malla(pieza, puesto, len(t), tolerancia, angulo)
+        tolerancia, angulo = 2 * tolerancia, min(2 * angulo, 1.5)
+    raise Fallo("malla_grande", f"La malla de {pieza} pasa de {TRIANGULOS_MAX} triángulos, que son los que lee MuJoCo, "
+                                f"también con {tolerancia / 2:g} mm de tolerancia.")
