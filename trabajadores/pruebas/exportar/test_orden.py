@@ -139,6 +139,8 @@ class Orden(ConProyecto):
             "un paso largo": ("se descontrola", suma("option", "timestep", 0, 0.008)),
             "la gravedad": ("la gravedad no va hacia -Z", suma("option", "gravity", 2, 1e-3)),
             "la gravedad en otro eje": ("la gravedad no va hacia -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
+            "la gravedad ladeada": ("la gravedad no va hacia -Z", suma("option", "gravity", 0, 1e-6)),
+            "un cuerpo corrido": ("el sistema de todos", suma("body", "pos", 1, 1e-6)),
             "un giro en la base": ("el sistema de todos", por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"')),
             "un cuerpo de otro nombre": ("los cuerpos no son los mismos", lambda xml: xml.replace(
                 'body name="tibia"', 'body name="otra"').replace('body2="tibia"', 'body2="otra"')),
