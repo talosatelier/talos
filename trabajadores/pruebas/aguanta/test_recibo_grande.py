@@ -81,6 +81,28 @@ class SiNoCabe(C.ConCarpeta):
         for k in set(e) - {"secciones", "casos"}:
             self.assertEqual(d[k], e[k], k)
 
+    def test_uno_de_30_servos_cabe_en_el_tope_de_verdad(self):
+        """Con las filas de este repetidas hasta lo que tiene un robot de 30 servos: el doble de lo medido en uno de 15 (80
+        uniones con 160 filas cada una, 16 piezas en 30 casos, 32 cortes por caso, 234 cosas a mirar y 47 zonas)."""
+        rec, salida = self.con(C.sana()[0])
+        d = rec["datos"]
+
+        def hasta(n, filas, **cambia):
+            return [{**filas[i % len(filas)], **{k: v.format(i) for k, v in cambia.items()}} for i in range(n)]
+        uniones = [{**f, "filas": 640} for f in hasta(160, d["uniones"], union="tornillo_de_la_pieza_{}")]
+        secciones = [f for i in range(32) for f in hasta(60, [x for x in d["secciones"] if x["coeficiente"] is not None],
+                                                         pieza=f"pieza_del_robot_{i}", caso="caso_{}")]
+        casos = [{**c, "cortes": hasta(64, c["cortes"])} for c in hasta(60, d["casos"], id="caso_{}")]
+        mirar = hasta(468, d["a_mirar"], pieza="pieza_del_robot_{}")
+        zona = {"pieza": "", "desde_mm": 12.345678, "hasta_mm": 23.456789, "motivo": "m" * 160, "cota": 0.123456, "caso": "caso_1"}
+        rec["datos"] = {**d, "uniones": uniones, "secciones": secciones, "casos": casos, "a_mirar": mirar,
+                        "zonas_sin_calcular": hasta(94, [zona], pieza="pieza_del_robot_{}")}
+        self.assertGreater(bytes_de(rec), 2 * O.TOPE_RECIBO)
+        corto = O._que_quepa(rec, lambda *_: self.fail("no cabe"))
+        self.assertLess(bytes_de(corto), O.TOPE_RECIBO // 2)
+        self.assertEqual([(f["pieza"], f["filas"]) for f in corto["datos"]["secciones"]],
+                         [(f"pieza_del_robot_{i}", 60) for i in range(32)])
+
     def test_si_ni_asi_cabe_lo_dice_y_el_calculo_queda_publicado(self):
         entero, s0 = self.con(C.sana()[0], nombre="entero")
         rec, salida = self.con_tope(bytes_de({**entero, "datos": {}}) + 4000, "nada")
