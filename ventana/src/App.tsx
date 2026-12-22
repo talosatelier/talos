@@ -597,6 +597,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
   const exportar = (
     <BotonExportar
       exportador={exportador} conjunto={d?.conjuntoId ?? null} impide={sinExportar} encima={hoja.abierta}
+      cargas={d?.conjunto?.conjunto.cargas ?? null}
       nombreDe={(id) => d?.proyecto?.conjuntos.find((x) => x.id === id)?.nombre ?? id}
     />
   )

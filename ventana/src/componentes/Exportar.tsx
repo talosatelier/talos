@@ -1,9 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import type { CargaDelConjunto } from '../api/tipos.ts'
+import { nombreDePrueba } from '../dominio/veredictos.ts'
 import type { EstadoExportar, Exportador, Formato, Pedido } from '../exportador.ts'
-import { t, type ClaveSimple } from '../idioma/idioma.ts'
+import { lista, numero, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { Apagado } from './Apagado.tsx'
-import { IconoExportar } from './iconos.tsx'
+import { IconoDerecha, IconoExportar } from './iconos.tsx'
+import { LineasPlegables, useRecortadas } from './LineasPlegables.tsx'
 
 const SIN_PUENTE: EstadoExportar = { formatos: null, motivo: null, enMarcha: null, fallo: null, hecho: null, noEnsenada: null }
 const nada = () => () => undefined
@@ -18,15 +21,36 @@ const ahoraNo = (motivo: string): string => {
   return t('sim.ahoraNo', { motivo: /[.!?…]$/.test(m) ? m : `${m}.` })
 }
 
+/** Los pesos que se nombran; los demás se cuentan. */
+const PESOS_NOMBRADOS = 3
+/** «pie (100 g), mano (50 g) y 2 más». */
+function losPesos(cargas: readonly CargaDelConjunto[]): string {
+  const dichos = cargas.slice(0, PESOS_NOMBRADOS).map((c) => {
+    const id = c.id ?? t('comun.desconocido')
+    return c.masa_g === null ? id : t('exportar.peso', { id, masa: numero(c.masa_g) })
+  })
+  return lista(cargas.length > PESOS_NOMBRADOS ? [...dichos, t('exportar.masPesos', { n: cargas.length - PESOS_NOMBRADOS })] : dichos)
+}
+
+/** Lo que se arregla pidiéndole una prueba al agente se dice así, en el idioma de la ventana; lo demás, con las palabras del programa. */
+function porQue(f: NonNullable<EstadoExportar['fallo']>): string {
+  const prueba = nombreDePrueba('simula')
+  if (f.codigo === 'faltan_cargas') return t('exportar.fallo.faltanCargas', { prueba })
+  if (f.codigo === 'cargas_viejas') return t('exportar.fallo.cargasViejas', { prueba })
+  return f.texto
+}
+
 /**
  * «Exportar» en la barra de título: abre un panel pequeño. Es una demostración, no una prueba (D-083, D-309): nada de aquí
  * va en verde ni entre las pruebas. Lo que está en marcha es de la aplicación: sigue con el panel cerrado, y el punto del
  * botón lo dice.
  */
-export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }: {
+export function BotonExportar({ exportador, conjunto, nombreDe, cargas, impide, encima }: {
   exportador: Exportador | null
   conjunto: string | null
   nombreDe: (conjunto: string) => string
+  /** Los pesos que lleva ese conjunto; null si aún no se han leído. */
+  cargas: readonly CargaDelConjunto[] | null
   /** Por qué ahora no se puede exportar nada, o null. */
   impide: string | null
   /** Hay algo encima de la ventana (los ajustes): el panel se cierra. */
@@ -35,7 +59,8 @@ export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }
   const e = useSyncExternalStore(exportador?.suscribir ?? nada, () => exportador?.estado ?? SIN_PUENTE)
   const [abierto, setAbierto] = useState(false)
   const [formato, setFormato] = useState<Formato>('mjcf')
-  const [cargas, setCargas] = useState(true)
+  const [conCargas, setConCargas] = useState(true)
+  const [conFoco, setConFoco] = useState(false)
   const boton = useRef<HTMLButtonElement>(null)
   const id = useId()
   useEffect(() => { if (encima) setAbierto(false) }, [encima])
@@ -43,10 +68,13 @@ export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }
     setAbierto(false)
     if (devolver) boton.current?.focus()
   }
+  // Apagado y encendido no son el mismo botón: si cambia de uno a otro con el foco puesto, el foco sigue en él.
+  useLayoutEffect(() => { if (conFoco && document.activeElement === document.body) boton.current?.focus() })
+  const foco = { onFocus: () => setConFoco(true), onBlur: () => setConFoco(false) }
   if (!exportador || (impide !== null && !e.enMarcha && !abierto)) {
     return (
       <Apagado texto={ahoraNo(impide ?? t('exportar.sinAplicacion'))} lado="izquierda">
-        {(descrito) => <button type="button" className="boton-icono" disabled aria-disabled="true" aria-describedby={descrito} aria-label={t('exportar.titulo')}><IconoExportar /></button>}
+        {(descrito) => <button ref={boton} type="button" className="boton-icono" disabled={!conFoco} aria-disabled="true" aria-describedby={descrito} aria-label={t('exportar.titulo')} {...foco}><IconoExportar /></button>}
       </Apagado>
     )
   }
@@ -57,7 +85,7 @@ export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }
     <>
       <button
         ref={boton} type="button" className={`boton-icono exportar-boton${abierto ? ' es-activa' : ''}`} aria-label={nombre} title={nombre}
-        aria-haspopup="dialog" aria-expanded={abierto} aria-controls={abierto ? id : undefined} onClick={() => setAbierto(!abierto)} data-hace="abrir-exportar"
+        aria-haspopup="dialog" aria-expanded={abierto} aria-controls={abierto ? id : undefined} onClick={() => setAbierto(!abierto)} {...foco} data-hace="abrir-exportar"
       >
         <IconoExportar />
         {e.enMarcha ? <span className="punto punto--trabajando" data-exportar-punto="en_marcha" /> : e.fallo && <span className="punto punto--mirar" data-exportar-punto="fallo" />}
@@ -66,13 +94,13 @@ export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }
         <Panel ancla={boton} id={id} alCerrar={cerrar} exportador={exportador} titulo={conjunto === null ? null : nombreDe(conjunto)}>
           {no !== null ? <p className="exportar__texto" data-exportar="no_se_puede">{ahoraNo(no)}</p>
             : e.formatos === null ? <p className="exportar__texto texto-3" role="status" data-exportar="mirando">{t('exportar.mirando')}</p>
-              : <Opciones formatos={e.formatos} elegido={elegido} alElegir={setFormato} cargas={cargas} alPonerCargas={setCargas} />}
+              : <Opciones formatos={e.formatos} elegido={elegido} alElegir={setFormato} cargas={cargas} conCargas={conCargas} alPonerCargas={setConCargas} />}
           {/* El mismo botón en el mismo sitio, y todo lo que cambia debajo: el segundo clic de un doble clic no cae en otra cosa. */}
           {(e.enMarcha || elegido) && (
             <div className="exportar__pie">
               <button
                 type="button" className={`boton${e.enMarcha ? ' boton--contorno' : ''}`} data-hace={e.enMarcha ? 'parar-exportar' : 'exportar'}
-                onClick={() => { if (e.enMarcha) void exportador.parar(); else if (conjunto !== null && elegido) void exportador.hacer({ conjunto, formato: elegido, cargas }) }}
+                onClick={() => { if (e.enMarcha) void exportador.parar(); else if (conjunto !== null && elegido) void exportador.hacer({ conjunto, formato: elegido, cargas: conCargas || cargas?.length === 0 }) }}
               >
                 {t(e.enMarcha ? 'exportar.parar' : 'exportar.titulo')}
               </button>
@@ -87,7 +115,7 @@ export function BotonExportar({ exportador, conjunto, nombreDe, impide, encima }
   )
 }
 
-/** De qué es: el conjunto con el que se pidió (se puede haber cambiado mientras), el formato y si va sin las cargas. */
+/** De qué es: el conjunto con el que se pidió (se puede haber cambiado mientras), el formato y si va sin los pesos que lleva. */
 function Que({ titulo, p, nombreDe }: { titulo?: ReactNode; p: Pedido; nombreDe: (c: string) => string }): ReactElement {
   return (
     <p className="exportar__que">
@@ -128,6 +156,9 @@ function Panel({ ancla, id, alCerrar, exportador, titulo, children }: {
         ev.preventDefault()
         ev.stopImmediatePropagation()
         cerrar.current(true)
+      } else if (ev.key === 'Enter' && ev.repeat) {
+        // Mantenido, pulsaría el botón una y otra vez: la pediría y la pararía en bucle.
+        ev.preventDefault()
       } else if (ev.key === 'Tab') {
         // Está al final de la página: al salir de él con el tabulador se vuelve al botón, no a lo que haya al principio.
         const f = enfocables()
@@ -168,8 +199,9 @@ function Panel({ ancla, id, alCerrar, exportador, titulo, children }: {
   )
 }
 
-function Opciones({ formatos, elegido, alElegir, cargas, alPonerCargas }: {
-  formatos: NonNullable<EstadoExportar['formatos']>; elegido: Formato | null; alElegir: (f: Formato) => void; cargas: boolean; alPonerCargas: (x: boolean) => void
+function Opciones({ formatos, elegido, alElegir, cargas, conCargas, alPonerCargas }: {
+  formatos: NonNullable<EstadoExportar['formatos']>; elegido: Formato | null; alElegir: (f: Formato) => void
+  cargas: readonly CargaDelConjunto[] | null; conCargas: boolean; alPonerCargas: (x: boolean) => void
 }): ReactElement {
   const grupo = useId()
   const opcion = (f: Formato, apagada: string | null) => (
@@ -189,7 +221,12 @@ function Opciones({ formatos, elegido, alElegir, cargas, alPonerCargas }: {
           ? <div key={f.formato}>{opcion(f.formato, null)}</div>
           : <Apagado key={f.formato} bloque texto={ahoraNo(f.motivo ?? t('exportar.sinMotivo'))}>{(descrito) => opcion(f.formato, descrito)}</Apagado>))}
       </fieldset>
-      {elegido && <label className="exportar__cargas"><input type="checkbox" checked={cargas} onChange={(ev) => alPonerCargas(ev.target.checked)} data-hace="cargas-exportar" />{t('exportar.cargas')}</label>}
+      {elegido && cargas?.length !== 0 && (
+        <label className="exportar__cargas">
+          <input type="checkbox" checked={conCargas} onChange={(ev) => alPonerCargas(ev.target.checked)} data-hace="cargas-exportar" />
+          <span>{cargas ? t('exportar.cargasCuales', { pesos: losPesos(cargas) }) : t('exportar.cargas')}</span>
+        </label>
+      )}
     </>
   )
 }
@@ -208,8 +245,39 @@ function Fallo({ f, nombreDe, alReintentar }: { f: NonNullable<EstadoExportar['f
   return (
     <div className="exportar__final" role="alert" data-exportar="fallo">
       <Que titulo={<span className="estado--mirar">{t('exportar.fallo')}</span>} p={f} nombreDe={nombreDe} />
-      <p className="exportar__texto" data-exportar-motivo>{f.texto}</p>
+      <p className="exportar__texto" data-exportar-motivo>{porQue(f)}</p>
       <button type="button" className="boton boton--contorno" onClick={() => alReintentar({ conjunto: f.conjunto, formato: f.formato, cargas: f.cargas })} data-hace="reintentar-exportar">{t('exportar.reintentar')}</button>
+    </div>
+  )
+}
+
+/**
+ * Lo que el programa dice que lo exportado no lleva: plegado y con cuántas cosas son (D-088); abierto, cada una en una
+ * línea que se abre entera al pulsarla (D-185).
+ */
+function NoLleva({ cosas, mas }: { cosas: string[]; mas: number }): ReactElement {
+  const id = useId()
+  const raiz = useRef<HTMLDivElement>(null)
+  const recortadas = useRecortadas(raiz)
+  const [abierto, setAbierto] = useState(false)
+  const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set())
+  const pulsar = (clave: string) => setAbiertas((antes) => {
+    const a = new Set(antes)
+    if (!a.delete(clave)) a.add(clave)
+    return a
+  })
+  return (
+    <div ref={raiz} className="exportar__no-lleva" data-exportar-no-lleva>
+      <button type="button" className="linea-sim" aria-expanded={abierto} aria-controls={abierto ? id : undefined} onClick={() => setAbierto(!abierto)} data-hace="ver-no-lleva">
+        <span className="linea-sim__guia"><IconoDerecha className="icono--peq" /></span>
+        <span className="linea-sim__texto">{t('exportar.noLleva', { n: cosas.length + mas })}</span>
+      </button>
+      {abierto && (
+        <div id={id}>
+          <LineasPlegables lineas={cosas.map((texto, i) => ({ clave: `no-lleva-${i}`, texto }))} sePuedeAbrir={(l) => recortadas.has(l.clave)} abiertas={abiertas} alPulsar={pulsar} />
+          {mas > 0 && <p className="exportar__texto texto-3">{t('exportar.masAvisos', { n: mas })}</p>}
+        </div>
+      )}
     </div>
   )
 }
@@ -230,6 +298,7 @@ function Hecho({ h, noEnsenada, nombreDe, alEnsenar }: { h: NonNullable<EstadoEx
           </ul>
         </div>
       )}
+      {h.noCubre.length > 0 && <NoLleva cosas={h.noCubre} mas={h.masNoCubre} />}
       <p className="ruta" data-exportar-carpeta>{h.carpeta}</p>
       <button type="button" className="boton boton--contorno" onClick={alEnsenar} data-hace="ensenar-carpeta">{t('exportar.ensenar')}</button>
       {noEnsenada !== null && <p className="exportar__texto estado--mirar" role="alert" data-exportar-no-ensenada>{noEnsenada}</p>}

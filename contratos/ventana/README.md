@@ -543,19 +543,26 @@ the tests column.
   `peticion_mala`, it is from before that order: only MJCF is offered, and it is called without `--formato`.
 - **Exporting:** `exportar hacer --proyecto … --conjunto … --formato mjcf|usd [--sin-cargas]` → lines
   `{"fase", "hecho", "total"}` and, at the end, `{"hecho": {"id": "…"}}` or `{"fallo": {"codigo", "texto"}}`. `texto` is
-  shown as is. Lines that are not JSON are ignored; a program that dies without its last line is a failure, with its exit
-  code.
-- `hecho.apartada` (optional) is the name of the folder where the previous export was kept, because the person had
-  changed it. Like `id`, it is a folder name (letters, digits, `_` and `-`, at most 200), never a path. With another
+  shown as is, except for two codes that are solved by asking the agent for a check, `faltan_cargas` and `cargas_viejas`:
+  the page says those in its own words and language. Lines that are not JSON are ignored; a line that passes 1 MiB stops
+  the program and is a failure; a program that dies without its last line is a failure, with its exit code. An id that
+  starts with `-` goes attached (`--conjunto=-x`), so that it is not taken for another option.
+- `hecho.apartada` (optional) is the name of the folder where the previous export was kept, because it was not
+  as the program had left it. Like `id`, it is a folder name (letters, digits, `_` and `-`, at most 255), never a path. With another
   shape, `id` is a failure; `apartada`, a notice without the name.
 - **The page sends no paths**, only the assembly, the format and whether the loads go. The main process checks them
   against the open project and what the program can do, and adds the path. It returns the folder from the project's root.
+  The page names the loads (`cargas` in the assembly's file, §4.3: `id` and `masa_g`); without any, it does not offer to
+  leave them out.
 - **Showing the folder** takes nothing from the page: it is always that of the last export. Its real path must still be
   inside `exportado/`, and the system's file manager is asked to point at `exportado.json`; nothing is opened.
-- From `exportado.json` (`talos-exportado/1`, at most 4 MiB) only `avisos` is read: 20 at most, of 600 characters, and
-  how many more there are. If it cannot be read, that is said and the export still counts.
+- From `exportado.json` (`talos-exportado/1`, at most 4 MiB) `avisos` and `no_cubre` are read: of each one, 20 at most,
+  of 600 characters, and how many more there are. `no_cubre` is shown folded, with its count (as in D-088 and D-185). If
+  either cannot be read, that is said and the export still counts.
 - One at a time, and apart from generating: they can run together. It stops with «Stop», when another project is opened
-  and when the app closes. Reloading the page does not stop it.
+  and when the app closes; it is given 5 s to clean up before it is killed. If it was already saving when «Stop» was
+  pressed, it finishes and exits with 0 after its `hecho`: that is an export done, and it is shown as such; after changing
+  project or closing, it is forgotten. Reloading the page does not stop it.
 
 ## Schemas in this folder
 

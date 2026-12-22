@@ -20,15 +20,17 @@ const copia = (cambia: (r: Respuestas) => void = () => undefined): Respuestas =>
   const r = structuredClone({ ...base, mallas: {}, datos: {} }) as Respuestas
   r.mallas = base.mallas
   r.datos = { ...base.datos }
+  r.conjuntos.banco.conjunto.cargas = [{ id: 'pie', masa_g: 100, en: 'tapa', posicion_mm: [0, 0, 5] }]
   cambia(r)
   return r
 }
 /** El proyecto con otro conjunto más, igual que el primero. */
-const conDos = () => copia((r) => {
+const conDos = (cambia: (r: Respuestas) => void = () => undefined) => copia((r) => {
   r.proyecto.conjuntos.push({ ...r.proyecto.conjuntos[0], id: 'otro', nombre: 'El otro' })
   r.conjuntos.otro = { ...structuredClone(r.conjuntos.banco), id: 'otro' }
   r.recibos.otro = structuredClone(r.recibos.banco)
   if (r.simulaciones) r.simulaciones.otro = structuredClone(r.simulaciones.banco)
+  cambia(r)
 })
 const boton = (page: Page) => page.locator('[data-hace="abrir-exportar"]')
 const panel = (page: Page) => page.locator('[data-panel-exportar]')
@@ -38,20 +40,23 @@ const abrir = async (page: Page) => {
   await expect(panel(page)).toBeVisible()
 }
 const P = { conjunto: 'banco', formato: 'mjcf', cargas: true } as const
-const HECHO = { ...P, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, leido: true, apartada: null }
+const HECHO = { ...P, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, noCubre: [], masNoCubre: 0, leido: true, apartada: null }
+// Los del programa de verdad, recortados.
+const NO_CUBRE = ['amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna. Quien simule tiene que poner la suya, con `damping` en cada `<joint>`', 'cables']
 const SIN_USD = { formatos: [{ formato: 'mjcf', se_puede: true }, { formato: 'usd', se_puede: false, motivo: 'Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python con «/home/alguien/una/carpeta/muy/larga/.venv/bin/python -m pip install usd-core==26.5». El MJCF sale sin ella.' }], motivo: null }
 
 /** Nada del panel se sale de él ni de la ventana, ni queda texto recortado sin poder leerse. */
 async function cabe(page: Page, caso: string): Promise<void> {
   const m = await panel(page).evaluate((p) => {
     const c = p.getBoundingClientRect()
-    const fuera = [...p.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < c.left - 1 || r.right > c.right + 1) }).map((e) => e.className)
+    // Las líneas plegables se recortan a propósito: se abren enteras al pulsarlas.
+    const fuera = [...p.querySelectorAll(':not([data-recortable] > *)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < c.left - 1 || r.right > c.right + 1) }).map((e) => e.className)
     return { fuera, ancho: p.scrollWidth <= p.clientWidth, dentro: c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, desborda: getComputedStyle(p).overflowY }
   })
   expect(m, caso).toEqual({ fuera: [], ancho: true, dentro: true, desborda: 'auto' })
 }
 
-test('el panel: a la izquierda de Ajustes, con los dos formatos por el programa que los abre, las cargas marcadas y nada en verde', async ({ page, vigilancia }) => {
+test('el panel: a la izquierda de Ajustes, con los dos formatos por el programa que los abre, los pesos que lleva marcados y nada en verde', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteExportar(page)
   const a = await abrirContraMalo(page, { r: copia() })
@@ -67,7 +72,7 @@ test('el panel: a la izquierda de Ajustes, con los dos formatos por el programa 
     await expect(page.getByRole('dialog', { name: 'Exportar' })).toBeVisible()
     await expect(panel(page).locator('.opcion')).toHaveText(['MuJoCoMJCF', 'Isaac Sim, Isaac Lab, NewtonUSD'])
     await expect(panel(page).getByRole('radio', { name: /MuJoCo/ })).toBeChecked()
-    await expect(panel(page).getByRole('checkbox', { name: 'Con las cargas' })).toBeChecked()
+    await expect(panel(page).getByRole('checkbox', { name: 'Con los pesos que lleva: pie (100 g)', exact: true })).toBeChecked()
     await cabe(page, 'recién abierto')
     await panel(page).getByRole('radio', { name: /Isaac/ }).check()
     await hace(page, 'cargas-exportar').uncheck()
@@ -100,6 +105,7 @@ test('en marcha: la fase en llano y «Parar»; con el panel cerrado lo dice el p
     for (const [f, dice] of [['', 'Empezando'], ['leyendo', 'Leyendo el conjunto'], ['mallando', 'Sacando la forma de cada pieza'], ['escribiendo', 'Escribiendo el robot'], ['comprobando', 'Repasando lo escrito'], ['guardando', 'Guardando'], ['otra cosa', 'otra cosa']] as const) {
       await pegaExportar(page, (p, f) => p.poner({ estado: { conjunto: 'banco', formato: 'mjcf', cargas: true, fase: f, hecho: 2, total: 5 } }), f)
       await expect(fase).toHaveText(dice)
+      await expect(panel(page).getByRole('status'), 'se anuncia').toHaveText(dice)
     }
     await expect(hace(page, 'exportar'), 'no se puede pedir otra').toHaveCount(0)
     expect(await panel(page).locator('.avance').evaluate((e) => (e.firstElementChild as HTMLElement).offsetWidth / (e as HTMLElement).offsetWidth)).toBeCloseTo(0.4, 1)
@@ -133,7 +139,7 @@ test('hecho: dónde está, que no es una prueba, los avisos si los hay, la anter
     await expect(h.locator('[data-exportar-que]')).toHaveText(/ · MJCF$/)
     await expect(h).toContainText('Es para mirarlo y simularlo: no es una prueba.')
     await expect(h.locator('[data-exportar-carpeta]')).toHaveText('exportado/banco_mjcf')
-    await expect(h.locator('[data-exportar-avisos], [data-exportar-apartada], [data-exportar-sin-leer], [data-exportar-no-ensenada]')).toHaveCount(0)
+    await expect(h.locator('[data-exportar-avisos], [data-exportar-no-lleva], [data-exportar-apartada], [data-exportar-sin-leer], [data-exportar-no-ensenada]')).toHaveCount(0)
     await hace(page, 'ensenar-carpeta').click()
     expect(await pegaExportar(page, (p) => p.ensenadas)).toBe(1)
     await expect(hace(page, 'exportar'), 'se puede exportar otra vez').toBeVisible()
@@ -147,17 +153,101 @@ test('hecho: dónde está, que no es una prueba, los avisos si los hay, la anter
     expect(await page.locator('.panel--derecha').innerText()).toBe(pruebas)
 
     await pegaExportar(page, (p, h) => p.poner({ hecho: { ...h, cargas: false, avisos: ['tibia: la malla va a 0.4 mm <b>y no</b> a 0.05.', 'MuJoCo avisa: algo.'], mas: 3, apartada: 'exportado/banco_mjcf_1' } }), HECHO)
-    await expect(h.locator('[data-exportar-que]')).toHaveText(/ · MJCF · sin las cargas$/)
+    await expect(h.locator('[data-exportar-que]')).toHaveText(/ · MJCF · sin los pesos que lleva$/)
     await expect(h.locator('[data-exportar-avisos]')).toContainText('5 avisos')
     await expect(h.locator('[data-exportar-avisos] li')).toHaveText(['tibia: la malla va a 0.4 mm <b>y no</b> a 0.05.', 'MuJoCo avisa: algo.', 'y 3 más, en su carpeta'])
-    await expect(h.locator('[data-exportar-apartada]')).toHaveText('La anterior tenía cambios tuyos: está guardada en exportado/banco_mjcf_1.')
+    await expect(h.locator('[data-exportar-apartada]')).toHaveText('La anterior no estaba como se dejó: está guardada en exportado/banco_mjcf_1.')
     await cabe(page, 'con avisos')
 
-    await pegaExportar(page, (p, h) => { p.opciones.ensena = { ok: false, codigo: 'no_esta', texto: 'Esa carpeta ya no está en el proyecto.' }; p.poner({ hecho: { ...h, leido: false, apartada: '' } }) }, HECHO)
-    await expect(h.locator('[data-exportar-sin-leer]')).toHaveText('No se han podido leer sus avisos.')
-    await expect(h.locator('[data-exportar-apartada]')).toHaveText('La anterior tenía cambios tuyos: está guardada al lado, con otro nombre.')
+    await pegaExportar(page, (p, h) => { p.opciones.ensena = { ok: false, codigo: 'no_esta', texto: 'No se puede enseñar esa carpeta.' }; p.poner({ hecho: { ...h, leido: false, apartada: '' } }) }, HECHO)
+    await expect(h.locator('[data-exportar-sin-leer]')).toHaveText('No se han podido leer sus avisos ni lo que no lleva.')
+    await expect(h.locator('[data-exportar-apartada]')).toHaveText('La anterior no estaba como se dejó: está guardada al lado, con otro nombre.')
     await hace(page, 'ensenar-carpeta').click()
-    await expect(h.getByRole('alert')).toHaveText('Esa carpeta ya no está en el proyecto.')
+    await expect(h.getByRole('alert')).toHaveText('No se puede enseñar esa carpeta.')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('lo que no lleva lo exportado: plegado, con cuántas cosas son; al abrirlo, una línea por cosa, y entera al pulsarla', async ({ page, vigilancia }) => {
+  void vigilancia
+  await ponerPuenteExportar(page, { hecho: { ...HECHO, noCubre: NO_CUBRE, masNoCubre: 3 } })
+  const a = await abrirContraMalo(page, { r: copia() })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    const caja = panel(page).locator('[data-exportar-no-lleva]')
+    const b = hace(page, 'ver-no-lleva')
+    await expect(b).toHaveText('No lleva 5 cosas')
+    await expect(b).toHaveAttribute('aria-expanded', 'false')
+    await expect(caja).not.toContainText('amortiguación')
+    await cabe(page, 'plegado')
+    await b.click()
+    await expect(b).toHaveAttribute('aria-expanded', 'true')
+    const lineas = caja.locator('[data-clave-linea]')
+    await expect(lineas).toHaveText(NO_CUBRE)
+    await expect(caja).toContainText('y 3 más, en su carpeta')
+    const larga = lineas.first()
+    expect((await larga.boundingBox())!.height, 'una línea').toBeLessThan(30)
+    await expect(lineas.nth(1).locator('button'), 'lo que ya cabe no se pulsa').toHaveCount(0)
+    await larga.locator('button').click()
+    await expect(larga.locator('button')).toHaveAttribute('aria-expanded', 'true')
+    expect((await larga.boundingBox())!.height, 'entera').toBeGreaterThan(60)
+    await cabe(page, 'con una abierta')
+    await b.click()
+    await expect(lineas).toHaveCount(0)
+    await pegaExportar(page, (p, h) => p.poner({ hecho: h }), { ...HECHO, noCubre: ['cables'] })
+    await expect(b).toHaveText('No lleva 1 cosa')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('los pesos que lleva: cuáles y cuánto, con tope; sin ninguno no hay casilla, y va como de serie', async ({ page, vigilancia }) => {
+  void vigilancia
+  await ponerPuenteExportar(page)
+  const a = await abrirContraMalo(page, {
+    r: conDos((r) => {
+      r.conjuntos.banco.conjunto.cargas = ['pie', 'mano', 'cabeza', 'cola', 'otra'].map((id, i) => ({ id, masa_g: [100, 12.5, 1500, 1, 1][i], en: 'tapa', posicion_mm: [0, 0, 0] }))
+      delete r.conjuntos.otro.conjunto.cargas
+    }),
+  })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    await expect(panel(page).getByRole('checkbox', { name: 'Con los pesos que lleva: pie (100 g), mano (12,5 g), cabeza (1500 g) y 2 más', exact: true })).toBeChecked()
+    await cabe(page, 'con cinco')
+    await hace(page, 'cargas-exportar').uncheck()
+    await page.locator('[data-hace="elegir-conjunto"]').selectOption('otro')
+    await expect(panel(page).locator('.flotante__cabecera')).toContainText('El otro')
+    await expect(panel(page).getByRole('checkbox')).toHaveCount(0)
+    await hace(page, 'exportar').click()
+    expect(await pegaExportar(page, (p) => p.pedidas)).toEqual([{ ...P, conjunto: 'otro' }])
+    await expect(panel(page).locator('[data-exportar-que]')).toHaveText('El otro · MJCF')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('si falta «Se sostiene» o ya no vale, se dice que se le pide al agente; lo demás, con las palabras del programa', async ({ page, vigilancia }) => {
+  void vigilancia
+  await ponerPuenteExportar(page)
+  const a = await abrirContraMalo(page, { r: copia() })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    const falla = (codigo: string) => pegaExportar(page, (p, codigo) => p.poner({ fallo: { conjunto: 'banco', formato: 'mjcf', cargas: true, codigo, texto: 'Lo que dice el programa.' } }), codigo)
+    const motivo = panel(page).locator('[data-exportar-motivo]')
+    for (const [codigo, dice] of [
+      ['faltan_cargas', 'Falta la prueba «Se sostiene»: de ahí salen los pesos y las juntas. Pídele al agente que la pase.'],
+      ['cargas_viejas', 'Algo ha cambiado desde que se pasó la prueba «Se sostiene»: pídele al agente que la pase otra vez.'],
+      ['modelo_no_carga', 'Lo que dice el programa.'],
+    ] as const) {
+      await falla(codigo)
+      await expect(motivo).toHaveText(dice)
+      await expect(panel(page).getByRole('alert'), 'se anuncia').toContainText(dice)
+      await expect(hace(page, 'reintentar-exportar')).toBeVisible()
+    }
   } finally {
     await a.cerrar()
   }
@@ -269,6 +359,57 @@ test('sin conjunto, sin proyecto, sin servicio o fuera de la aplicación, el bot
   }
 })
 
+test('si se cae el servicio, no se exporta: ni con el panel abierto ni desde el botón', async ({ page, vigilancia }) => {
+  vigilancia.permitidos.push(/ERR_|Failed to load/)
+  await ponerPuenteExportar(page)
+  const a = await abrirContraMalo(page, { r: copia() })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    await expect(hace(page, 'exportar')).toBeVisible()
+    await a.malo.cerrar()
+    await expect(page.locator('[data-servicio="caido"]')).toBeVisible({ timeout: 30_000 })
+    await expect(panel(page).locator('[data-exportar="no_se_puede"]')).toHaveText('Ahora no se puede: sin conexión con el servicio.')
+    await expect(panel(page).locator('button, input')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(page.locator('.barra-titulo').getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
+    await expect(boton(page)).toHaveCount(0)
+    expect(await pegaExportar(page, (p) => p.pedidas)).toEqual([])
+  } finally {
+    await page.close()
+  }
+})
+
+test('si el conjunto desaparece con el panel abierto, al cerrarlo el foco sigue en el botón, que dice por qué está apagado', async ({ page, vigilancia }) => {
+  void vigilancia
+  await ponerPuenteExportar(page)
+  const a = await abrirContraMalo(page, { r: copia() })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    a.malo.esc.r = copia((r) => { r.proyecto.conjuntos = [] })
+    a.malo.emitir()
+    await expect(panel(page).locator('[data-exportar="no_se_puede"]')).toHaveText('Ahora no se puede: este proyecto no tiene ningún conjunto.')
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    const apagado = page.locator('.barra-titulo').getByRole('button', { name: 'Exportar', exact: true })
+    await expect(apagado).toBeFocused()
+    await expect(apagado).toBeDisabled()
+    await expect(page.locator('.barra-titulo [data-todavia]', { has: page.getByRole('button', { name: 'Exportar', exact: true }) }).getByRole('tooltip')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(panel(page)).toHaveCount(0)
+    // Vuelve el conjunto: es el mismo sitio, y el foco no se va.
+    a.malo.esc.r = copia()
+    a.malo.emitir()
+    await expect(boton(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('[data-hace="abrir-ajustes"]')).toBeFocused()
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('fuera de la aplicación (sin su puente), también apagado', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirContraMalo(page, { r: copia() })
@@ -336,6 +477,27 @@ test('teclado: se abre, se elige, se exporta y se cierra sin ratón; Esc es solo
   }
 })
 
+test('Intro mantenido en «Exportar» la pide una vez, y no la para', async ({ page, vigilancia }) => {
+  void vigilancia
+  await ponerPuenteExportar(page)
+  const a = await abrirContraMalo(page, { r: copia() })
+  try {
+    await trasPrimeraImagen(page)
+    await abrir(page)
+    await hace(page, 'exportar').focus()
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.down('Enter')
+      await dormir(60)
+    }
+    await page.keyboard.up('Enter')
+    expect(await pegaExportar(page, (p) => [p.pedidas.length, p.canceladas])).toEqual([1, 0])
+    await page.keyboard.press('Enter')
+    expect(await pegaExportar(page, (p) => p.canceladas), 'soltarlo y volver a pulsar, sí').toBe(1)
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('se cierra al pulsar fuera y al abrir los ajustes; lo que esté en marcha sigue', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteExportar(page, { estado: { ...P, fase: 'mallando', hecho: 1, total: 5 } })
@@ -391,12 +553,15 @@ test('nombres y avisos larguísimos caben, sin barra de lado', async ({ page, vi
   void vigilancia
   await page.setViewportSize({ width: 1100, height: 640 })
   const largo = 'x'.repeat(300)
-  await ponerPuenteExportar(page, { hecho: { ...HECHO, carpeta: `exportado/${'y'.repeat(200)}`, apartada: `exportado/${'z'.repeat(200)}`, avisos: Array.from({ length: 20 }, () => largo), mas: 400 } })
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.proyecto.conjuntos[0].nombre = largo }) })
+  await ponerPuenteExportar(page, { hecho: { ...HECHO, carpeta: `exportado/${'y'.repeat(200)}`, apartada: `exportado/${'z'.repeat(200)}`, avisos: Array.from({ length: 20 }, () => largo), mas: 400, noCubre: Array.from({ length: 20 }, () => largo), masNoCubre: 400 } })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.proyecto.conjuntos[0].nombre = largo; r.conjuntos.banco.conjunto.cargas = Array.from({ length: 9 }, () => ({ id: largo, masa_g: 123456.789 })) }) })
   try {
     await trasPrimeraImagen(page)
     await abrir(page)
     await cabe(page, 'todo largo')
+    await hace(page, 'ver-no-lleva').click()
+    await panel(page).locator('[data-clave-linea] button').first().click()
+    await cabe(page, 'y abierto')
     await hace(page, 'ensenar-carpeta').scrollIntoViewIfNeeded()
     await expect(hace(page, 'ensenar-carpeta')).toBeInViewport({ ratio: 1 })
   } finally {
@@ -415,14 +580,19 @@ test.describe('en inglés', () => {
       await trasPrimeraImagen(page)
       await expect(boton(page)).toHaveAccessibleName('Export')
       await abrir(page)
-      await expect(panel(page)).toHaveText('ExportbenchTo open it inMuJoCoMJCFIsaac Sim, Isaac Lab, NewtonUSDWith the loadsExport')
+      await expect(panel(page)).toHaveText('ExportbenchTo open it inMuJoCoMJCFIsaac Sim, Isaac Lab, NewtonUSDWith the weights it carries: pie (100 g)Export')
       const estados = [
         { estado: { ...P, fase: 'mallando', hecho: 1, total: 5 } },
-        { hecho: { ...HECHO, cargas: false, avisos: ['x'], mas: 2, apartada: 'exportado/banco_mjcf_1' } },
+        { hecho: { ...HECHO, cargas: false, avisos: ['x'], mas: 2, noCubre: ['x'], apartada: 'exportado/banco_mjcf_1' } },
         { hecho: { ...HECHO, leido: false, apartada: '' } },
         { fallo: { ...P, texto: 'x' } },
+        { fallo: { ...P, codigo: 'faltan_cargas', texto: 'Primero pasa «Se sostiene».' } },
+        { fallo: { ...P, codigo: 'cargas_viejas', texto: 'Ha cambiado x: pasa otra vez «Se sostiene» antes.' } },
       ]
-      const dicen = ["Getting each part's shape", 'The previous one had changes of yours: it is kept in exportado/banco_mjcf_1.', "Its warnings couldn't be read.", "It wasn't exported"]
+      const dicen = [
+        "Getting each part's shape", "The previous one wasn't as it had been left: it is kept in exportado/banco_mjcf_1.", "Its warnings and what it doesn't include couldn't be read.", "It wasn't exported",
+        'The “Stands” test is missing: the weights and the joints come from it. Ask the agent to run it.', 'Something has changed since the “Stands” test was last run: ask the agent to run it again.',
+      ]
       for (const [i, x] of estados.entries()) {
         await pegaExportar(page, (p, x) => p.poner(x), x)
         await expect(panel(page)).toContainText(dicen[i]!)
@@ -443,8 +613,8 @@ test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel lle
     const [estilo, tema] = (new URL(location.href).searchParams.get('caso') ?? 'hoy-claro').split('-')
     ;(window as any).__talosPuenteExtra = () => ({ ajustes: { ajustes: { tema, estilo, acento: 'indigo', letra: 'normal' }, aviso: null } })
   })
-  const hecho = { ...HECHO, avisos: ['Un aviso.'], mas: 1, leido: false, apartada: 'exportado/banco_mjcf_1' }
-  await ponerPuenteExportar(page, { quePuede: SIN_USD, ensena: { ok: false, texto: 'Esa carpeta ya no está en el proyecto.' } })
+  const hecho = { ...HECHO, avisos: ['Un aviso.'], mas: 1, noCubre: NO_CUBRE, masNoCubre: 1, leido: false, apartada: 'exportado/banco_mjcf_1' }
+  await ponerPuenteExportar(page, { quePuede: SIN_USD, ensena: { ok: false, texto: 'No se puede enseñar esa carpeta.' } })
   const a = await abrirContraMalo(page, { r: copia() })
   try {
     const url = page.url()
@@ -479,6 +649,7 @@ test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel lle
       }
       await abrir(page)
       flojos.push(...(await bajos('[data-hace="abrir-exportar"]', 3)).map((x) => `${estilo} ${tema} abierto · ${x}`))
+      await hace(page, 'ver-no-lleva').click()
       await hace(page, 'ensenar-carpeta').click()
       await expect(panel(page).getByRole('alert')).toBeVisible()
       flojos.push(...(await bajos('[data-panel-exportar]', 4.5)).map((x) => `${estilo} ${tema} · ${x}`))

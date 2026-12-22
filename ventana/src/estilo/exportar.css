@@ -18,7 +18,8 @@
 .exportar .todavia__globo { position: static; visibility: visible; width: auto; max-width: none; padding: 0 var(--esp-2) var(--esp-1) calc(0.875rem + var(--esp-2) * 2); background: none;
   color: var(--tinta-3); font-size: var(--letra-peq); line-height: var(--interlineado-peq); overflow-wrap: anywhere; pointer-events: auto; user-select: text; }
 .exportar__cargas { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-1) var(--esp-1) 0; padding: var(--esp-15) var(--esp-2); border-top: 1px solid var(--raya-tabla); cursor: pointer; }
-.exportar__cargas input { accent-color: var(--acento); margin: 0; width: 0.875rem; height: 0.875rem; }
+.exportar__cargas > span { min-width: 0; overflow-wrap: anywhere; }
+.exportar__cargas input { flex: 0 0 auto; accent-color: var(--acento); margin: 0; width: 0.875rem; height: 0.875rem; }
 .exportar__pie { padding: var(--esp-1) var(--esp-3) 0; }
 .exportar__final { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-15); margin-top: var(--esp-3); padding: var(--esp-3) var(--esp-3) 0; border-top: 1px solid var(--raya-suave); }
 .exportar__final > .avance { align-self: stretch; margin: var(--esp-05) 0 var(--esp-1); }
@@ -27,5 +28,8 @@
 .exportar__texto { margin: 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); overflow-wrap: anywhere; white-space: pre-line; user-select: text; }
 .exportar > .exportar__texto { padding: 0 var(--esp-3); }
 .exportar__avisos { margin: var(--esp-05) 0 0; padding-left: 1.1rem; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); overflow-wrap: anywhere; user-select: text; }
+/* Lo que no lleva, plegado: al ancho del panel, que las líneas ya traen su sangría. */
+.exportar__no-lleva { align-self: stretch; margin: 0 calc(var(--esp-2) * -1); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.exportar__no-lleva > .exportar__texto { padding-left: calc(var(--guia-fila) + var(--esp-2)); }
 .exportar .ruta { margin: 0; user-select: text; }
 .exportar__final > .boton { margin-top: var(--esp-05); }

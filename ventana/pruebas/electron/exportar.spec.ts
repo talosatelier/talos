@@ -27,6 +27,8 @@ async function sinPantalla(app: ElectronApplication): Promise<() => Promise<stri
 
 async function abrir(carpeta: string, como: string, env: Record<string, string> = {}) {
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
+  const banco = join(proyecto, 'banco.json')
+  writeFileSync(banco, JSON.stringify({ ...JSON.parse(readFileSync(banco, 'utf8')), cargas: [{ id: 'pie', masa_g: 100, en: 'tapa', posicion_mm: [0, 0, 5] }] }))
   const registro = join(carpeta, 'registro')
   writeFileSync(registro, '')
   const x = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], {
@@ -58,6 +60,7 @@ test('exportar: se elige, dice por dónde va, deja su carpeta en el proyecto y l
     await expect(hecho.locator('[data-exportar-carpeta]')).toHaveText('exportado/banco_usd', { timeout: 15_000 })
     await expect(hecho.locator('[data-exportar-avisos] li').first()).toHaveText('tibia: la malla va a 0.4 mm y no a 0.05.')
     await expect(hecho.locator('[data-exportar-apartada]')).toContainText('exportado/banco_usd_1')
+    await expect(hace(ventana, 'ver-no-lleva')).toHaveText('No lleva 27 cosas')
     expect(existsSync(join(proyecto, 'exportado', 'banco_usd', 'robot.usdc'))).toBe(true)
     expect(apuntado().filter((a) => a.orden === 'hacer').map((a) => a.args)).toEqual([['--proyecto', realpathSync(proyecto), '--conjunto', 'banco', '--formato', 'usd', '--sin-cargas']])
     await hace(ventana, 'ensenar-carpeta').click()
@@ -107,9 +110,14 @@ test('parar no es un fallo; recargar a medias no pierde por dónde va, y con el 
   }
 })
 
-for (const [como, idioma, dice] of [['falla', 'es', /^Primero pasa «Se sostiene»: .+ Fin\.$/], ['basura', 'es', /^Se ha cortado sin decir por qué \(salida 7\)\.$/], ['basura', 'en', /^It stopped without saying why \(exit 7\)\.$/]] as const) {
-  test(`si el programa ${como === 'falla' ? 'dice que no' : 'muere sin contestar'}, se dice y se puede reintentar (${idioma})`, async ({ carpeta }) => {
-    const { app, ventana } = await abrir(carpeta, como, { TALOS_VENTANA_IDIOMA: idioma })
+for (const [como, idioma, dice, fallo] of [
+  ['falla', 'es', /^MuJoCo no carga lo exportado: .+ fin\.$/],
+  ['falla', 'en', /^The “Stands” test is missing: .+ Ask the agent to run it\.$/, { codigo: 'faltan_cargas', texto: 'Primero pasa «Se sostiene»: de ahí salen las masas y las juntas.' }],
+  ['basura', 'es', /^Se ha cortado sin decir por qué \(salida 7\)\.$/],
+  ['basura', 'en', /^It stopped without saying why \(exit 7\)\.$/],
+] as [string, string, RegExp, object?][]) {
+  test(`si el programa ${como === 'falla' ? 'dice que no' : 'muere sin contestar'}, se dice${fallo ? ' qué pedirle al agente' : ''} y se puede reintentar (${idioma})`, async ({ carpeta }) => {
+    const { app, ventana } = await abrir(carpeta, como, { TALOS_VENTANA_IDIOMA: idioma, ...(fallo ? { PEGA_FALLO: JSON.stringify(fallo) } : {}) })
     try {
       await abrirPanel(ventana)
       await hace(ventana, 'exportar').click()
@@ -125,13 +133,86 @@ for (const [como, idioma, dice] of [['falla', 'es', /^Primero pasa «Se sostiene
   })
 }
 
+test('«Parar» cuando ya está guardando: queda exportado, y se dice dónde está y dónde la anterior', async ({ carpeta }) => {
+  const { app, ventana, pids } = await abrir(carpeta, 'guardando', { PEGA_APARTADA: '"banco_mjcf_1"' })
+  try {
+    await abrirPanel(ventana)
+    await hace(ventana, 'exportar').click()
+    await expect(panel(ventana).locator('[data-exportar-fase]')).toHaveText('Guardando', { timeout: 15_000 })
+    await hace(ventana, 'parar-exportar').click()
+    const hecho = panel(ventana).locator('[data-exportar="hecho"]')
+    await expect(hecho.locator('[data-exportar-carpeta]')).toHaveText('exportado/banco_mjcf', { timeout: 15_000 })
+    await expect(hecho.locator('[data-exportar-apartada]')).toContainText('exportado/banco_mjcf_1')
+    for (const p of pids()) await expect.poll(() => vivo(p)).toBe(false)
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
+test('solo la página de la ventana manda: otra que esté abierta en la app no pregunta, ni exporta, ni genera, ni para, ni enseña', async ({ carpeta }) => {
+  const { app, ventana, apuntado, ensenadas } = await abrir(carpeta, 'lenta')
+  try {
+    await abrirPanel(ventana)
+    await hace(ventana, 'exportar').click()
+    await expect(panel(ventana).locator('[data-exportar-fase]')).toHaveText('Sacando la forma de cada pieza')
+    const hechas = apuntado().length
+    const dichas = await app.evaluate(async ({ BrowserWindow }) => {
+      const w = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false } })
+      await w.loadURL('about:blank')
+      const r = await w.webContents.executeJavaScript(`(async () => {
+        const { ipcRenderer } = require('electron')
+        const p = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', formato: 'mjcf', cargas: true }
+        const r = {}
+        for (const c of ['simulaciones:que-puede', 'simulaciones:ahora', 'simulaciones:generar', 'simulaciones:cancelar', 'exportar:que-puede', 'exportar:ahora', 'exportar:hacer', 'exportar:cancelar', 'exportar:ensenar']) r[c] = await ipcRenderer.invoke('talos:' + c, p, 0)
+        return r
+      })()`)
+      w.destroy()
+      return r as Record<string, unknown>
+    })
+    expect(Object.keys(dichas).length).toBe(9)
+    for (const [canal, r] of Object.entries(dichas)) expect(r, canal).toEqual({ ok: false, codigo: 'peticion_mala', texto: 'Esto solo lo puede pedir la ventana.' })
+    expect(apuntado().length, 'nada arrancado').toBe(hechas)
+    expect(await ensenadas()).toEqual([])
+    await expect(hace(ventana, 'parar-exportar'), 'lo que estaba en marcha, sigue').toBeVisible()
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
+test('la página manda con cada petición el turno de cuando cargó: así una de antes no exporta en el proyecto nuevo', async ({ carpeta }) => {
+  const { app, ventana } = await abrir(join(carpeta, 'uno'), 'bien')
+  try {
+    const otro = crearProyecto(join(carpeta, 'otro'), 'completo')
+    await app.evaluate(({ app: a }, proyecto) => { a.emit('second-instance', {}, [], '', { proyecto, estado: null }) }, otro.proyecto)
+    await expect(ventana.locator('.barra-estado')).toContainText(otro.proyecto, { timeout: 30_000 })
+    await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
+    // En vez de hacerlo, se apunta lo que llega; y al proceso principal se le sube el turno, como si se fuese a otro proyecto.
+    await app.evaluate(({ ipcMain }) => {
+      const g = globalThis as any
+      g.__llega = []
+      ipcMain.removeHandler('talos:exportar:hacer')
+      ipcMain.handle('talos:exportar:hacer', (_e, ...x) => { g.__llega.push(x); return { ok: false, codigo: 'sin_proyecto', texto: 'x' } })
+      ipcMain.removeHandler('talos:exportar:ahora')
+      ipcMain.handle('talos:exportar:ahora', () => ({ estado: null, fallo: null, turno: 99 }))
+    })
+    const p = { conjunto: 'banco', formato: 'mjcf', cargas: true }
+    await ventana.evaluate((p) => (window as any).talosExportar.hacer(p), p)
+    const llega = await app.evaluate(() => (globalThis as any).__llega as unknown[][])
+    expect(llega).toEqual([[p, expect.any(Number)]])
+    expect(llega[0]![1], 'ya no es el del primer proyecto').toBeGreaterThan(0)
+    expect(llega[0]![1], 'ni el de ahora: el suyo').toBeLessThan(99)
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
 test('lo exportado que acaba fuera del proyecto no se enseña', async ({ carpeta }) => {
   const { app, ventana, ensenadas } = await abrir(carpeta, 'fuera')
   try {
     await abrirPanel(ventana)
     await hace(ventana, 'exportar').click()
     await hace(ventana, 'ensenar-carpeta').click({ timeout: 15_000 })
-    await expect(panel(ventana).locator('[data-exportar-no-ensenada]')).toHaveText('Esa carpeta ya no está en el proyecto.')
+    await expect(panel(ventana).locator('[data-exportar-no-ensenada]')).toHaveText('No se puede enseñar esa carpeta.')
     expect(await ensenadas()).toEqual([])
   } finally {
     await app.close().catch(() => undefined)
@@ -172,6 +253,18 @@ test('al cerrar la app se para lo que se esté exportando, aunque no haga caso',
   for (const p of vivos) expect(vivo(p), `queda vivo ${p}`).toBe(false)
 })
 
+test('al cerrar la app se espera a que el programa recoja lo que tenía a medias en el proyecto', async ({ carpeta }) => {
+  const { app, ventana, proyecto, pids } = await abrir(carpeta, 'perezosa')
+  await abrirPanel(ventana)
+  await hace(ventana, 'exportar').click()
+  await expect(panel(ventana).locator('[data-exportar-fase]')).toHaveText('Sacando la forma de cada pieza')
+  const suyo = join(proyecto, 'exportado', '.talos-exportar-1')
+  expect(existsSync(suyo)).toBe(true)
+  await app.close()
+  expect(existsSync(suyo), 'recogido').toBe(false)
+  for (const p of pids()) expect(vivo(p)).toBe(false)
+})
+
 // El programa de verdad con la rodilla del proyecto de ejemplo (instalacion/ejemplo). Con TALOS_REAL_PROYECTO=<carpeta> se
 // usa una copia de ese proyecto; sin él se monta aquí, con «Se sostiene» corrida de verdad. TALOS_REAL_SERVIDOR=<talos-ventana>
 // cambia el servicio de pega por el de verdad.
@@ -208,6 +301,8 @@ test('con el programa de verdad: la rodilla del ejemplo queda en su carpeta, y s
     const formatos = await panel(ventana).locator('input[type="radio"]:enabled').evaluateAll((es) => es.map((e) => (e as HTMLInputElement).value))
     expect(formatos).toContain('mjcf')
     console.log(`formatos que se pueden aquí: ${formatos.join(', ')}; ${await panel(ventana).locator('.todavia__globo').allInnerTexts()}`)
+    const { cargas } = JSON.parse(readFileSync(join(proyecto, `${conjunto}.json`), 'utf8')) as { cargas: { id: string; masa_g: number }[] }
+    await expect(panel(ventana).getByRole('checkbox')).toHaveAccessibleName(`Con los pesos que lleva: ${cargas[0]!.id} (${cargas[0]!.masa_g} g)`)
     const hecho = panel(ventana).locator('[data-exportar="hecho"]')
     for (const f of formatos) {
       await panel(ventana).locator(`input[value="${f}"]`).check()
@@ -216,24 +311,25 @@ test('con el programa de verdad: la rodilla del ejemplo queda en su carpeta, y s
       await expect(hecho.locator('[data-exportar-carpeta]')).toHaveText(`exportado/${conjunto}_${f}`, { timeout: 240_000 })
       await expect(hecho.locator('[data-exportar-sin-leer]')).toHaveCount(0)
       const dejado = join(proyecto, 'exportado', `${conjunto}_${f}`)
+      await expect(hace(ventana, 'ver-no-lleva')).toHaveText(`No lleva ${JSON.parse(readFileSync(join(dejado, 'exportado.json'), 'utf8')).no_cubre.length} cosas`)
       expect(existsSync(join(dejado, f === 'usd' ? 'robot.usdc' : 'robot.xml'))).toBe(true)
       expect(JSON.parse(readFileSync(join(dejado, 'exportado.json'), 'utf8')).cargas.dentro).toBe(true)
       await hace(ventana, 'ensenar-carpeta').click()
       await expect.poll(async () => (await ensenadas()).at(-1)).toBe(join(realpathSync(dejado), 'exportado.json'))
       if (process.env.TALOS_CAPTURAS) await ventana.screenshot({ path: join(process.env.TALOS_CAPTURAS, `de_verdad_${f}.png`) })
     }
-    // Sin las cargas, y luego con una pieza cambiada: el recibo de «Se sostiene» ya no vale y lo dice el programa.
+    // Sin los pesos, y luego con una pieza cambiada: el recibo de «Se sostiene» ya no vale, y se dice que se le pida al agente.
     await panel(ventana).locator('input[value="mjcf"]').check()
     await hace(ventana, 'cargas-exportar').uncheck()
     await ventana.waitForTimeout(500)
     await hace(ventana, 'exportar').click()
-    await expect(hecho.locator('[data-exportar-que]')).toHaveText(/sin las cargas$/, { timeout: 240_000 })
+    await expect(hecho.locator('[data-exportar-que]')).toHaveText(/sin los pesos que lleva$/, { timeout: 240_000 })
     expect(JSON.parse(readFileSync(join(proyecto, 'exportado', `${conjunto}_mjcf`, 'exportado.json'), 'utf8')).cargas.dentro).toBe(false)
     writeFileSync(join(proyecto, 'piezas', 'muslo.step'), Buffer.concat([readFileSync(join(proyecto, 'piezas', 'muslo.step')), Buffer.from('\n')]))
     await ventana.waitForTimeout(1500)
     if (!(await panel(ventana).isVisible())) await ventana.locator('[data-hace="abrir-exportar"]').click()
     await hace(ventana, 'exportar').click()
-    await expect(panel(ventana).locator('[data-exportar-motivo]')).toContainText('«Se sostiene»', { timeout: 120_000 })
+    await expect(panel(ventana).locator('[data-exportar-motivo]')).toHaveText('Algo ha cambiado desde que se pasó la prueba «Se sostiene»: pídele al agente que la pase otra vez.', { timeout: 120_000 })
     console.log(`con una pieza cambiada: ${await panel(ventana).locator('[data-exportar-motivo]').innerText()}`)
     if (process.env.TALOS_CAPTURAS) await ventana.screenshot({ path: join(process.env.TALOS_CAPTURAS, 'de_verdad_fallo.png') })
     expect(errores).toEqual([])

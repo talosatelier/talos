@@ -616,7 +616,7 @@ const HACE_EN_OTRAS_PRUEBAS = new Set([
   // Solo con el generador de simulaciones: los pulsa generar.spec.ts.
   'generar-simulacion', 'regenerar-simulacion', 'reintentar-generar', 'ver-motivo-simulacion', 'parar-simulacion',
   // Los del panel de «Exportar»: los pulsa exportar.spec.ts.
-  'formato-exportar', 'cargas-exportar', 'exportar', 'parar-exportar', 'reintentar-exportar', 'ensenar-carpeta',
+  'formato-exportar', 'cargas-exportar', 'exportar', 'parar-exportar', 'reintentar-exportar', 'ensenar-carpeta', 'ver-no-lleva',
 ])
 
 /** Lo que tiene que cumplir un control apagado: lo dice, no reacciona al ratón y no cambia nada al pulsarlo. */
