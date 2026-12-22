@@ -10,8 +10,10 @@ import { expect, pulsarSimulacion, test, trasPrimeraImagen } from './ayuda.ts'
 import { enumerar, type Visto } from './inventario.ts'
 import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase, type Respuestas } from './malo.ts'
 import { ESPACIO_FALSO, llamadas, ponerPuenteFalso } from './puente-ajustes.ts'
+import { ponerPuenteExportar } from './puente-exportar.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const panelExportar = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
 const columna = (page: Page) => page.getByRole('complementary', { name: 'Pruebas y notas' })
 /** Lo que cada «qué» de `data-hace` hace, comprobado con un ejemplo. Recibe el primero visible con ese `data-hace`. */
 type Comprobacion = (page: Page, el: Locator) => Promise<void>
@@ -40,6 +42,12 @@ const HACE = new Map<string, Comprobacion>([
     await expect(page.locator('[data-vacio="conjunto_sin_piezas"]')).toBeVisible({ timeout: 30_000 })
     await el.selectOption('banco')
     await expect.poll(() => page.evaluate(() => (window as any).__talosPruebas.visor.idsDeCuerpos().length), { timeout: 30_000 }).toBeGreaterThan(0)
+  }],
+  ['abrir-exportar', async (page, el) => {
+    await el.click()
+    await expect(panelExportar(page)).toBeVisible()
+    await el.click()
+    await expect(panelExportar(page)).toHaveCount(0)
   }],
   // La pestaña del modo en que está la ventana (la única que hay hoy): está elegida y sigue elegida al pulsarla.
   ['modo-normal', async (_page, el) => {
@@ -502,6 +510,14 @@ const HACE_HOJA = new Map<string, Comprobacion>([
     await page.keyboard.press('Escape')
     await expect(hojaAjustes(page)).toHaveCount(0)
   }),
+  enHoja('atajos', 'atajo-cerrar-exportar', async (page, el) => {
+    await expect(el).toHaveText('Esc')
+    await cerrarHoja(page)
+    await page.locator('[data-hace="abrir-exportar"]').click()
+    await expect(panelExportar(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panelExportar(page)).toHaveCount(0)
+  }),
   enHoja('atajos', 'atajo-cerrar-supuestos', async (page, el) => {
     await expect(el).toHaveText('Esc')
     await cerrarHoja(page)
@@ -599,6 +615,8 @@ const HACE_EN_OTRAS_PRUEBAS = new Set([
   'escribir-nota', 'editar-nota', 'subir-nota', 'bajar-nota', 'borrar-nota', 'recuperar-nota',
   // Solo con el generador de simulaciones: los pulsa generar.spec.ts.
   'generar-simulacion', 'regenerar-simulacion', 'reintentar-generar', 'ver-motivo-simulacion', 'parar-simulacion',
+  // Los del panel de «Exportar»: los pulsa exportar.spec.ts.
+  'formato-exportar', 'cargas-exportar', 'exportar', 'parar-exportar', 'reintentar-exportar', 'ensenar-carpeta',
 ])
 
 /** Lo que tiene que cumplir un control apagado: lo dice, no reacciona al ratón y no cambia nada al pulsarlo. */
@@ -657,6 +675,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
   const r = structuredClone({ ...base, mallas: {} }) as Respuestas
   r.mallas = base.mallas
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO, respuesta: { ok: false, texto: 'No es un proyecto de TALOS. Sigues con el de antes.' } })
+  await ponerPuenteExportar(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)
@@ -690,6 +709,10 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
     await juntar()
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-imagen-simulacion]')).toHaveCount(0)
+    await page.locator('[data-hace="abrir-exportar"]').click()
+    await expect(page.locator('[data-hace="exportar"]')).toBeVisible()
+    await juntar()
+    await page.keyboard.press('Escape')
     for (const s of ['apariencia', 'espacio', 'atajos', 'acerca']) {
       await enSeccion(page, s)
       await juntar()
@@ -788,12 +811,13 @@ test('captura: los controles apagados a 1920×1080 y lo que dicen al pasar por e
   }
 })
 
-test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, con la fila de lo que hace (pieza elegida, resultado abierto, simulación abierta, simulación con sus supuestos abiertos, hoja abierta)', async ({ page, vigilancia }) => {
+test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, con la fila de lo que hace (pieza elegida, resultado abierto, simulación abierta, simulación con sus supuestos abiertos, panel de exportar abierto, hoja abierta)', async ({ page, vigilancia }) => {
   void vigilancia
   test.setTimeout(300_000)
   const r = structuredClone({ ...base, mallas: {} }) as Respuestas
   r.mallas = base.mallas
   await ponerPuenteFalso(page, { espacio: ESPACIO_FALSO })
+  await ponerPuenteExportar(page)
   const a = await abrirContraMalo(page, { r })
   try {
     await trasPrimeraImagen(page)
@@ -808,6 +832,7 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
       const c = v.camaraActual()
       return {
         hoja: document.querySelector('[role="dialog"][aria-label="Ajustes"]') !== null,
+        exportar: document.querySelector('[data-panel-exportar]') !== null,
         simulacion: v.simulacionAbierta()?.id ?? null,
         supuestos: document.querySelector('[data-hace="ver-supuestos"]')?.getAttribute('aria-expanded') === 'true',
         resultado: document.querySelector('[data-recibo-abierto]')?.getAttribute('data-recibo-abierto') ?? null,
@@ -836,12 +861,13 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
         if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
         await expect(b).toHaveAttribute('aria-expanded', 'true')
       }],
+      ['panel de exportar abierto', async () => { await page.locator('[data-hace="abrir-exportar"]').click(); await expect(page.locator('[data-hace="exportar"]')).toBeVisible() }],
       ['hoja abierta', async () => { await page.locator('[data-hace="abrir-ajustes"]').click(); await expect(hojaAjustes(page)).toBeVisible() }],
     ]
     const aCero = async () => {
       for (let i = 0; i < 5; i++) {
         const h = await huella()
-        if (!h.hoja && !h.simulacion && !h.resultado && !h.elegido && !h.notas) return
+        if (!h.hoja && !h.exportar && !h.simulacion && !h.resultado && !h.elegido && !h.notas) return
         await page.keyboard.press('Escape')
         await dormir(100)
       }
@@ -859,6 +885,8 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
       if (!antes.hoja && despues.hoja) filas.push('atajo-ajustes')
       if (!antes.notas && despues.notas) filas.push('atajo-nota-nueva')
       if (antes.hoja && !despues.hoja) filas.push('atajo-cerrar-hoja')
+      // Al abrir los ajustes o una nota se cierra también, pero eso es de su atajo.
+      if (antes.exportar && !despues.exportar && !despues.hoja && !despues.notas) filas.push('atajo-cerrar-exportar')
       if (antes.supuestos && !despues.supuestos && despues.simulacion) filas.push('atajo-cerrar-supuestos')
       if (antes.simulacion && !despues.simulacion) filas.push('atajo-cerrar-simulacion')
       if (antes.resultado && !despues.resultado) filas.push('atajo-cerrar-resultado')
@@ -891,7 +919,7 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
     }
     console.log(`teclas que la ventana atiende: ${atendidas.join(' | ')}`)
     // Lo que se sabe que atiende (la prueba no es vacía).
-    for (const t of ['pieza elegida · Escape', 'resultado abierto · Escape', 'simulación abierta · Escape', 'simulación con sus supuestos abiertos · Escape', 'hoja abierta · Escape', 'nada abierto · Control+,', 'nada abierto · Control+n']) expect(atendidas).toContain(t)
+    for (const t of ['pieza elegida · Escape', 'resultado abierto · Escape', 'simulación abierta · Escape', 'simulación con sus supuestos abiertos · Escape', 'panel de exportar abierto · Escape', 'hoja abierta · Escape', 'nada abierto · Control+,', 'nada abierto · Control+n']) expect(atendidas).toContain(t)
     expect(sinFila).toEqual([])
   } finally {
     await a.cerrar()

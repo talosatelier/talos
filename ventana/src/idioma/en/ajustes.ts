@@ -200,6 +200,8 @@ export const AJUSTES: Traduccion<typeof ES> = {
   'atajo.acabarNota.donde': 'while writing a note; Shift Enter for a new line',
   'atajo.cerrarHoja': "Close what's on top",
   'atajo.cerrarHoja.donde': 'settings',
+  'atajo.cerrarExportar': 'Close “Export”',
+  'atajo.cerrarExportar.donde': 'with its panel open; anything being exported carries on',
   'atajo.cerrarSupuestos': 'Close the simulation assumptions',
   'atajo.cerrarSupuestos.donde': 'with the simulation assumptions open in the viewer',
   'atajo.cerrarSimulacion': 'Close the open simulation',

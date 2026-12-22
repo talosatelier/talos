@@ -18,9 +18,9 @@ declare global {
   interface Window { talosSimulaciones?: unknown }
 }
 
-const objeto = (x: unknown): Record<string, unknown> | null => (x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null)
-const texto = (x: unknown): string | null => (typeof x === 'string' && x.trim() !== '' ? x.slice(0, 600) : null)
-const entero = (x: unknown): number | null => (typeof x === 'number' && Number.isSafeInteger(x) && x >= 0 ? x : null)
+export const objeto = (x: unknown): Record<string, unknown> | null => (x !== null && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null)
+export const texto = (x: unknown, max = 600): string | null => (typeof x === 'string' && x.trim() !== '' ? x.slice(0, max) : null)
+export const entero = (x: unknown): number | null => (typeof x === 'number' && Number.isSafeInteger(x) && x >= 0 ? x : null)
 
 export function puenteDeSimulaciones(x: unknown): PuenteSimulaciones | null {
   const o = objeto(x)
@@ -61,7 +61,7 @@ export function leerTipos(x: unknown): Pick<EstadoSimulador, 'tipos' | 'motivo'>
  * «Generar» y «Parar» salen en el mismo sitio: el segundo clic de un doble clic no puede parar lo que acaba de pedir el
  * primero, ni pedir otra el clic que iba a parar lo que justo acabó.
  */
-const QUIETO_MS = 400
+export const QUIETO_MS = 400
 
 const misma = (a: Pedido, b: Pedido): boolean => a.tipo === b.tipo && a.conjunto === b.conjunto && a.pieza === b.pieza
 
