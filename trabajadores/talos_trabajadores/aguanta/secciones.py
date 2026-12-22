@@ -353,12 +353,21 @@ class RamaCalc:
     k_cortante: float = CORTANTE_MAX
     k_torsion: float | None = None
     _props: Propiedades | None = None
+    _compuestas: dict = field(default_factory=dict)
 
     def propiedades(self) -> Propiedades:
         """Las de su geometría, hechas una sola vez (una estación se mira en cada caso)."""
         if self._props is None:
             self._props = propiedades(self.geometria)
         return self._props
+
+    def compuesta(self, ramas: list) -> Propiedades:
+        """Las de la sección que hacen todas sus ramas (esta es la primera), también una sola vez."""
+        geometrias = [r.geometria for r in ramas]
+        clave = tuple(map(id, geometrias))
+        if clave not in self._compuestas:
+            self._compuestas[clave] = propiedades(_compuesta(geometrias)), geometrias
+        return self._compuestas[clave][0]
 
 
 def _rama(r) -> RamaCalc:
@@ -465,7 +474,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
         return int(np.argmin([np.linalg.norm(c - punto) for c in centros]))
     cercana = 0 if cerca_de is None or len(props) == 1 else mas_cercana(np.asarray(cerca_de, dtype=float))
     n_ramas = len(ramas)
-    comp = props[0] if n_ramas == 1 else propiedades(_compuesta([r.geometria for r in ramas]))
+    comp = props[0] if n_ramas == 1 else ramas[0].compuesta(ramas)
     cc = a3(comp.centro)
     F, M = resultante(lado, cc)
     M_comp = M.copy()                                        # el momento de la sección compuesta, entero
@@ -553,7 +562,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
         ts, Mx, n, v, _ = mejor
         filas.append(_fila_rama(s, i, n_ramas, centros[i], p.area, n, v, np.array([Mx @ e1, Mx @ e2]),
                                 float(Mx @ largo), Mx, eje, ts, torsion_ramas=math.sqrt(3) * tau_t if n_ramas > 1 else 0.0,
-                                area_total=a_tot, campos=campos, fuerza_par_n=par_t, plano=(corte, largo, e1, e2)))
+                                area_total=a_tot, campos=campos, fuerza_par_n=par_t))
     return filas
 
 
@@ -562,7 +571,7 @@ def _fila_rama(s, i, nr, c, area, n, v, m, t, Mx, eje, ts, **extra) -> dict:
             "m_nm": float(np.linalg.norm(m)), "t_nm": t,
             "m_eje_nm": None if eje is None else float(Mx @ np.asarray(eje, dtype=float)), **ts,
             "torsion_ramas_mpa": extra["torsion_ramas"], "area_total_mm2": extra["area_total"],
-            "campos": extra["campos"], "fuerza_par_n": extra["fuerza_par_n"], "plano": extra["plano"]}
+            "campos": extra["campos"], "fuerza_par_n": extra["fuerza_par_n"]}
 
 
 def estaciones_de_prueba(cargas: list, *, origen, u, desde: float, hasta: float, paso: float, corte, base_plano,

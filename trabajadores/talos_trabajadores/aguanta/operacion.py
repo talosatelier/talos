@@ -237,11 +237,11 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos["uniones"] = filas_u
     avisa(6, ETAPAS, "secciones de cada pieza")
     menor_u = _menor(datos)
-    filas_s, estaciones, medido_s, alternativas = _secciones(ctx, casos, _Estaciones(),
-                                                             math.inf if menor_u is None else menor_u[0])
+    with _Estaciones(salida) as estaciones:
+        filas_s, _, medido_s, arreglos = _secciones(ctx, casos, estaciones, math.inf if menor_u is None else menor_u[0])
     datos["secciones"] = filas_s
     datos["secciones_por_pieza"] = _por_pieza(ctx, filas_s)
-    datos["estaciones"] = _escribir(salida, SECCIONES, estaciones.en_json())
+    datos["estaciones"] = estaciones.escrito
     avisa(7, ETAPAS, "componer el recibo")
     usados = {}
     for pz in piezas.values():
@@ -254,7 +254,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos["materiales"] = [{"material": m.clave, **m.fila} for m in usados.values()]
     datos["contrastado_con_probeta"] = bool(usados) and all(m.contrastado for m in usados.values())
     datos["a_mirar"] = ctx.a_mirar
-    codigo, valores = _codigo(ctx, datos, alternativas)
+    codigo, valores = _codigo(ctx, datos, arreglos)
     medido = {"casos": len(casos), "cortes": medido_u["cortes"], "tornillos": medido_u["tornillos"],
               "piezas": medido_s["piezas"], "estaciones": medido_s["estaciones"], "no_cubre": ctx.no_cubre}
     datos["todas_las_filas"] = _escribir(salida, FILAS, _en_json({k: datos[k] for k in LISTAS}))
@@ -1290,8 +1290,8 @@ def _equilibrio(cargas: list, centro) -> bool:
 
 def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | None = None) -> tuple:
     """(filas, estaciones, medido, por pieza sus casos con todo lo calculado). Con `menor` (el coeficiente más bajo de lo ya
-    calculado), lo último y `ctx.junto` se quedan solo con la pieza que manda, si la hay: con un robot entero, guardar lo de
-    todas no cabe en memoria."""
+    calculado), en vez de lo último, qué arreglaría la pieza que manda si no llega al mínimo ({pieza: `_que_seccion`}), y
+    `ctx.junto` se queda vacío: con un robot entero, guardar lo de todas las piezas no cabe en memoria."""
     L = ctx.L
     filas, alternativas = [], {}
     estaciones_json = [] if estaciones_json is None else estaciones_json
@@ -1499,15 +1499,15 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
                       fuerza_n=_r(f), caso_fuerza=cf, momento_nm=_r(m), caso_momento=cm, casos=sujecion["casos"])
             ctx.no_cubre_mas(_no_cubre_base(pid))
         n_piezas += 1 if mirada else 0
-        if menor is not None:              # manda la primera de menor coeficiente, como en `_menor`
-            suyo = min((f["coeficiente"] for f in filas if f["pieza"] == pid and f["coeficiente"] is not None),
-                       default=math.inf)
-            if suyo >= menor:
-                del ctx.junto[pid]
-                continue
-            menor, ctx.junto = suyo, {pid: junto}
-            alternativas.clear()
-        alternativas[pid] = props
+        if menor is None:
+            alternativas[pid] = props
+            continue
+        suya = min((f for f in filas if f["pieza"] == pid and f["coeficiente"] is not None), key=lambda f: f["coeficiente"],
+                   default=None)
+        if suya is not None and suya["coeficiente"] < menor:                # la primera de menor coeficiente, como en `_menor`
+            menor = suya["coeficiente"]
+            alternativas = {pid: _que_seccion(ctx, pid, props, ctx.coef_min, suya)} if menor < ctx.coef_min else {}
+        del ctx.junto[pid]
     _zonas_en_filas(ctx, filas)
     return filas, estaciones_json, {"piezas": n_piezas, "estaciones": n_estaciones}, alternativas
 
@@ -2017,9 +2017,10 @@ def _zona_en_mensaje(z: dict) -> str:
     return f"{donde}: {z['motivo']}{cota}"
 
 
-def _codigo(ctx: Contexto, datos: dict, alternativas: dict) -> tuple:
+def _codigo(ctx: Contexto, datos: dict, arreglos: dict) -> tuple:
     """El menor coeficiente manda si no llega al mínimo. Si llega, pero queda una zona que puede mandar y no se sabe
-    calcular, no es el de la pieza: zona_sin_calcular, sin `coeficiente_min` (D-173)."""
+    calcular, no es el de la pieza: zona_sin_calcular, sin `coeficiente_min` (D-173). `arreglos`: {pieza: qué la
+    arreglaría}, de la que manda."""
     menor = _menor(datos)
     minimo = ctx.coef_min
     piezas = _piezas_en_mensaje(datos)
@@ -2052,9 +2053,8 @@ def _codigo(ctx: Contexto, datos: dict, alternativas: dict) -> tuple:
             return "union_no_aguanta", {"union": f["union"], "modo": f["modo"].replace("_", " ") + (
                 f" en {f['pieza']}" if f.get("pieza") else ""), "caso": f["caso"], "coeficiente": _num(round(coef, 3)),
                 "minimo": _num(minimo), "que": que, "piezas": piezas}
-        que = _que_seccion(ctx, f["pieza"], alternativas.get(f["pieza"], {}), minimo, f)
         return "seccion_no_aguanta", {"pieza": f["pieza"], "donde": datos["donde"],
-                                      "coeficiente": _num(round(coef, 3)), "minimo": _num(minimo), "que": que,
+                                      "coeficiente": _num(round(coef, 3)), "minimo": _num(minimo), "que": arreglos[f["pieza"]],
                                       "piezas": piezas}
     if ctx.a_mirar:
         return "aguanta_sin_contrastar", {"coeficiente": _num(round(coef, 3)), "donde": datos["donde"],
@@ -2250,36 +2250,45 @@ def _en_json(x: dict) -> bytes:
 
 
 class _Estaciones:
-    """Las filas de `secciones.json`, cada una ya escrita: con un robot entero son cientos de miles."""
+    """`secciones.json`, escrito fila a fila según salen: con un robot entero son cientos de miles. Los mismos bytes que
+    `_en_json({"estaciones": [las filas]})`."""
 
-    def __init__(self):
-        self.escritas: list = []
+    def __init__(self, salida: Path):
+        self.destino, self.tmp = salida / SECCIONES, salida / f".{SECCIONES}.tmp"
+        self.huella, self.filas, self.escrito = hashlib.sha256(), 0, None
+
+    def _pon(self, texto: str):
+        x = texto.encode()
+        self.f.write(x)
+        self.huella.update(x)
 
     def append(self, fila: dict):
-        self.escritas.append(json.dumps(fila, ensure_ascii=False, indent=1, allow_nan=False).replace("\n", "\n  ").encode())
+        self._pon((",\n  " if self.filas else "\n  ") +
+                  json.dumps(fila, ensure_ascii=False, indent=1, allow_nan=False).replace("\n", "\n  "))
+        self.filas += 1
 
-    def en_json(self):
-        """A trozos, los mismos bytes que `_en_json({"estaciones": [las filas]})`."""
-        if not self.escritas:
-            yield _en_json({"estaciones": []})
+    def __enter__(self):
+        self.f = open(self.tmp, "wb")
+        self._pon('{\n "estaciones": [')
+        return self
+
+    def __exit__(self, mal, *_):
+        if mal is None:
+            self._pon("\n ]\n}\n" if self.filas else "]\n}\n")
+        self.f.close()
+        if mal is not None:
+            self.tmp.unlink()
             return
-        for i, x in enumerate(self.escritas):
-            yield b",\n  " if i else b'{\n "estaciones": [\n  '
-            yield x
-        yield b"\n ]\n}\n"
+        os.replace(self.tmp, self.destino)
+        self.escrito = {"ruta": f"{SALIDA}/{SECCIONES}", "sha256": self.huella.hexdigest()}
 
 
-def _escribir(salida: Path, nombre: str, contenido) -> dict:
-    """`contenido`: los bytes, o sus trozos."""
+def _escribir(salida: Path, nombre: str, contenido: bytes) -> dict:
     destino = salida / nombre
     tmp = salida / f".{nombre}.tmp"
-    huella = hashlib.sha256()
-    with open(tmp, "wb") as f:
-        for x in [contenido] if isinstance(contenido, bytes) else contenido:
-            f.write(x)
-            huella.update(x)
+    tmp.write_bytes(contenido)
     os.replace(tmp, destino)
-    return {"ruta": f"{SALIDA}/{nombre}", "sha256": huella.hexdigest()}
+    return {"ruta": f"{SALIDA}/{nombre}", "sha256": hashlib.sha256(contenido).hexdigest()}
 
 
 def _recibo(trabajo: dict, pet, codigo: str, valores: dict, datos: dict, ctx: Contexto | None,

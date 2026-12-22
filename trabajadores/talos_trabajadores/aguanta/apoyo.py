@@ -87,7 +87,7 @@ def _seccion(arb, cortes: list, q, tau, hechos: dict):
             op.append((abs(d), c))
     for _, c in sorted(op, key=lambda x: x[0]):
         p = Point(*c.en_plano(q))
-        if c.rama.casco().distance(p) > RA.CM.AL_LADO_MM:
+        if c.rama.maciza.convex_hull.distance(p) > RA.CM.AL_LADO_MM:
             continue
         if id(c) not in hechos:
             s = c.estacion.suelto if c.propio else RA.partir(arb, (c.punto, c.n, c.e1, c.e2), c.rama.caras)
