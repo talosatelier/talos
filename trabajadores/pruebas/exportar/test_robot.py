@@ -7,7 +7,7 @@ import unittest
 
 import numpy as np
 
-from talos_trabajadores.exportar.robot import giro_de, giro_entre, hacia_abajo
+from talos_trabajadores.exportar.robot import _de_ficha, giro_de, giro_entre, hacia_abajo
 from talos_trabajadores.simula import masas as M
 
 
@@ -59,6 +59,22 @@ class Giros(unittest.TestCase):
             with self.subTest(eje, grados=grados):
                 c = {"posicion_mm": [0, 0, 0], "giro": {"eje": eje, "grados": grados}}
                 np.testing.assert_allclose(matriz(giro_de(c)), M.rotacion(c), atol=1e-15)
+
+    def test_una_forma_de_ficha_va_girada_como_su_componente(self):
+        # las medidas, todas distintas: con dos iguales, un giro de 90° perdido no se ve
+        colocacion = {"posicion_mm": [3, -4, 5], "giro": {"eje": [1, 2, -3], "grados": 37.5}}
+        caja = _de_ficha("x", {"tipo": "caja", "min": [1, 2, 3], "max": [5, 12, 23]}, colocacion)
+        esquinas = [(a, b, c) for a in (1, 5) for b in (2, 12) for c in (3, 23)]
+        signos = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+        np.testing.assert_allclose([caja.centro + matriz(caja.giro) @ (np.array(s) * caja.medidas) for s in signos],
+                                   [M.colocar_punto(colocacion, e) / 1000 for e in esquinas], atol=1e-15)
+        eje = np.array([2, -1, 2]) / 3
+        cil = _de_ficha("x", {"tipo": "cilindro", "centro": [1, 2, 3], "eje": list(eje), "radio": 4, "largo": 10}, colocacion)
+        self.assertEqual((0.004, 0.005), cil.medidas)
+        largo = matriz(cil.giro)[:, 2] * cil.medidas[1]
+        np.testing.assert_allclose([cil.centro - largo, cil.centro + largo],
+                                   [M.colocar_punto(colocacion, p) / 1000 for p in ([1, 2, 3], [1, 2, 3] + eje * 10)],
+                                   atol=1e-15)
 
 
 if __name__ == "__main__":

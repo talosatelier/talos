@@ -687,7 +687,8 @@ leg, the largest difference with `modelo.xml` was 9·10⁻¹⁵; 10⁻⁹ is all
 What it does not cover: damping and friction (there are none, so a fast move will swing more than the real one); the
 actuator's gain, which is assumed; real contact between parts; a base that is not fixed to the world.
 **In other simulators** [measured on 22-12-2026]: Isaac Sim 5.1's MJCF importer multiplies `kp` by 57.3, and Newton 1.0.0
-drops `forcerange`. It is not made up for in the file, because it would be wrong in MuJoCo.
+drops `forcerange` (it does read the joint's `actuatorfrcrange`, which this file does not have). `kp` is not made up for in
+the file, because it would be wrong in MuJoCo.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

@@ -63,12 +63,13 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
                     "tolerancia_mm": m.tolerancia_mm, "angulo_rad": m.angulo_rad, "volumen_mm3": round(medidas[p][0], 3),
                     "envolvente_entre_solido": round(medidas[p][1] / medidas[p][0], 3)} for p, m in mallas.items()],
         "excluidos": excluidos,
-        "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar}, "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
+        "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar},
+        "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
         "comprobado": [
             "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
             f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas",
-            f"cada malla contra el sólido de su STEP ya colocado: caja, volumen y {juez.MUESTRA} de sus vértices, a su "
-            "tolerancia; cada caja y cada cilindro, contra los de su ficha o su unión",
+            f"cada malla contra el sólido de su STEP ya colocado: que cierre, y la caja, el volumen y {juez.MUESTRA} de sus "
+            "vértices, a su tolerancia; cada caja y cada cilindro, contra los de su ficha o su unión",
             "con las juntas a cero no se empuja nada"],
         "malla_de_serie": {"tolerancia_mm": TOLERANCIA_MM, "angulo_rad": ANGULO_RAD},
         "herramientas": herramientas(), "supuestos": SUPUESTOS, "no_cubre": NO_CUBRE}
