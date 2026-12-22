@@ -1,0 +1,52 @@
+"""El paso de tiempo con que se puede simular lo exportado, que se integra con RK4 (`<option integrator>`).
+
+Un servo que da todo su par a 5° de error es un muelle muy rígido para eslabones de unos gramos, y no hay nada que lo frene. La
+simulación se descontrola si la frecuencia propia (rad/s) por el paso pasa de 2 con el integrador de serie de MuJoCo, y de 2,8
+con RK4. Aquí no pasa de 1.
+
+Con ese paso no basta cualquier integrador. Medido el 22-12-2026 en cinco robots (las tres probetas de las pruebas y dos patas
+de verdad), soltados desde 2, 10, 20 y 40° de la consigna, 10 s, sin contactos. Con `Euler` e `implicitfast` alguno gana energía
+cuando el servo llega a su par máximo (el peor pasó de 0,165 a 1,21 J), y con `implicit` revienta. Con RK4 la energía nunca pasó
+en más de un 4 % de la que tenía al soltarlo, y a los 10 s, en un 1,1 % como mucho. RK4 cuesta unas cuatro veces más por paso.
+
+No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo. Del servo no hay ninguna medida."""
+
+from __future__ import annotations
+
+import mujoco as mj
+import numpy as np
+
+from ..comun.demostracion import Fallo
+
+PASOS_S = (0.002, 0.001, *(m / 10 ** e for e in (4, 5, 6) for m in (5, 2, 1)))      # el primero, el de serie de MuJoCo
+CORTO_S = 1e-4                     # por debajo se avisa: simular va muy despacio
+FRECUENCIA_POR_PASO = 1.0
+POSTURAS = 200
+
+
+def frecuencia(modelo) -> float:
+    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, en posturas repartidas por los límites."""
+    rigidez = np.zeros((modelo.nv, modelo.nv))
+    for i, (junta, _) in enumerate(modelo.actuator_trnid):
+        dof = modelo.jnt_dofadr[junta]
+        rigidez[dof, dof] = modelo.actuator_gainprm[i, 0]
+    if not rigidez.any():
+        return 0.0
+    lo, hi = modelo.jnt_range.T
+    datos, x, mayor = mj.MjData(modelo), np.zeros_like(rigidez), 0.0
+    for q in [np.zeros(modelo.nq), *np.random.default_rng(0).uniform(lo, hi, (POSTURAS, modelo.nq))]:
+        datos.qpos[:] = q
+        mj.mj_fwdPosition(modelo, datos)
+        mj.mj_solveM(modelo, datos, x, rigidez)
+        mayor = max(mayor, float(np.linalg.eigvals(x).real.max()))
+    return float(np.sqrt(mayor))
+
+
+def paso_s(modelo) -> float:
+    """El mayor de PASOS_S que vale."""
+    w = frecuencia(modelo)
+    for p in PASOS_S:
+        if p * w <= FRECUENCIA_POR_PASO:
+            return p
+    raise Fallo("paso_imposible", f"Lo que mueve algún servo es muy ligero para su par: ni con un paso de {PASOS_S[-1]:g} s se podría "
+                                  "simular. Mira lo que pesan sus piezas.")

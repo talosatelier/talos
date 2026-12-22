@@ -20,7 +20,7 @@ dependencies = [
     "rtree>=1.2,<2",
     # Solo la importa `medir` (leer el STEP con OCCT): se_imprime no paga su arranque.
     "cadquery>=2.7,<3",
-    # Solo la importa `simula` (el MJCF del conjunto, su masa y el par de cada junta con mj_inverse).
+    # Solo la importan `simula` (el MJCF del conjunto, su masa y el par de cada junta con mj_inverse) y `exportar`.
     "mujoco>=3.3,<4",
     # Solo la importa `encaja` cuando una pieza llega en STL (D-075): volumen común, distancia y cortes entre mallas.
     # Su licencia y la de lo que lleva dentro, en DECISIONES.md.

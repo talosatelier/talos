@@ -77,14 +77,38 @@ def _v(v) -> str:
     return " ".join(_n(x) for x in v)
 
 
+def inercia(lista: list) -> tuple:
+    """(kg, centro m, tensor kg·m² respecto a él) de las masas de un cuerpo."""
+    m, c, tensor = M.combinar(lista)
+    return m / 1000, c / 1000, tensor * 1e-9                   # g·mm² → kg·m²
+
+
+def etiqueta_inercial(kg: float, centro, i) -> str:
+    full = (i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2])
+    return f'<inertial pos="{_v(centro)}" mass="{_n(kg)}" fullinertia="{_v(full)}"/>'
+
+
 def inercial(lista: list) -> str | None:
     """La etiqueta <inertial> de las masas de un cuerpo (kg, m, kg·m²), o None si no lleva ninguna."""
-    if not lista:
-        return None
-    m, c, inercia = M.combinar(lista)
-    i = inercia * 1e-9                                         # g·mm² → kg·m²
-    full = (i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2])
-    return f'<inertial pos="{_v(c / 1000)}" mass="{_n(m / 1000)}" fullinertia="{_v(full)}"/>'
+    return etiqueta_inercial(*inercia(lista)) if lista else None
+
+
+def eje_y_limites(j: dict) -> tuple:
+    """(punto m, dirección unitaria, (de, a) rad) de una junta del conjunto."""
+    d = np.asarray(j["eje"]["direccion"], dtype=float)
+    return (np.asarray(j["eje"]["punto_mm"], dtype=float) / 1000, d / np.linalg.norm(d),
+            tuple(math.radians(a) for a in j["limites_grados"]))
+
+
+def articulacion(nombre: str, punto, eje, limites: tuple) -> str:
+    return (f'<joint name={quoteattr(nombre)} type="hinge" pos="{_v(punto)}" axis="{_v(eje)}" '
+            f'range="{_n(limites[0])} {_n(limites[1])}"/>')
+
+
+def actuador(nombre: str, par: float, limites: tuple) -> str:
+    """El de posición de la junta `nombre`, con su par de bloqueo (N·m)."""
+    return (f'<position name={quoteattr(nombre)} joint={quoteattr(nombre)} kp="{_n(par / math.radians(KP_GRADOS))}" '
+            f'forcerange="{_n(-par)} {_n(par)}" ctrlrange="{_n(limites[0])} {_n(limites[1])}"/>')
 
 
 def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> str:
@@ -104,12 +128,7 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     def escribir(cu: Cuerpo, sangria: str):
         lineas.append(f'{sangria}<body name={quoteattr(cu.nombre)} pos="0 0 0">')
         if cu.junta is not None:
-            j = cu.junta
-            d = np.asarray(j["eje"]["direccion"], dtype=float)
-            lo, hi = (math.radians(a) for a in j["limites_grados"])
-            lineas.append(f'{sangria}  <joint name={quoteattr(j["id"])} type="hinge" '
-                          f'pos="{_v(np.asarray(j["eje"]["punto_mm"], dtype=float) / 1000)}" '
-                          f'axis="{_v(d / np.linalg.norm(d))}" range="{_n(lo)} {_n(hi)}"/>')
+            lineas.append(f'{sangria}  {articulacion(cu.junta["id"], *eje_y_limites(cu.junta))}')
         etiqueta = inercial(por_cuerpo.get(cu.nombre, []))
         if etiqueta:
             lineas.append(f"{sangria}  {etiqueta}")
@@ -125,12 +144,8 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     for cu in cuerpos.values():
         if cu.junta is None:
             continue
-        j = cu.junta
-        par = bloqueos[j["id"]]
-        lo, hi = (math.radians(a) for a in j["limites_grados"])
-        lineas.append(f'    <position name={quoteattr(j["id"])} joint={quoteattr(j["id"])} '
-                      f'kp="{_n(par / math.radians(KP_GRADOS))}" forcerange="{_n(-par)} {_n(par)}" '
-                      f'ctrlrange="{_n(lo)} {_n(hi)}"/>')
+        ident = cu.junta["id"]
+        lineas.append(f"    {actuador(ident, bloqueos[ident], eje_y_limites(cu.junta)[2])}")
     lineas.append("  </actuator>")
     lineas.append("</mujoco>")
     return "\n".join(lineas) + "\n"
