@@ -21,7 +21,7 @@ from pxr import UsdPhysics as P
 from scipy.spatial.transform import Rotation
 
 from talos_trabajadores.comun.demostracion import Fallo
-from talos_trabajadores.comun.ficha import _solido_de_forma
+from talos_trabajadores.comun.ficha import _solido_de_forma, colocar
 from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import juez_usd
 from talos_trabajadores.exportar.juez import _matriz, matriz_del_giro
@@ -314,10 +314,13 @@ class ConUnoBueno(ConProyecto):
         cls.bueno = cls.donde / "bueno.usdc"
         juzgar = juez_usd.juzgar
 
-        def apuntar(camino, *resto):
+        def apuntar(camino, r, o, hechas):
             shutil.copyfile(camino, cls.bueno)
-            cls.resto = resto
-            return juzgar(camino, *resto)
+            # la orden borra su copia del proyecto al acabar, y el juez lee otra vez los STEP
+            suyos = {ruta: replace(e, camino=shutil.copyfile(e.camino, cls.donde / f"{n}.step"))
+                     for n, (ruta, e) in enumerate(o.solidos.items())}
+            cls.resto = r, replace(o, solidos=suyos), hechas
+            return juzgar(camino, r, o, hechas)
         p = cls.donde / "proyecto"
         cls("poner").poner(cls.ficheros(), p)
         with mock.patch.object(juez_usd, "juzgar", apuntar), mock.patch.object(X, "decir", lambda x: None), \
@@ -364,6 +367,27 @@ class Juez(ConUnoBueno):
 
     def test_caza_las_demas(self):
         self.cazarlas(DE_OTRAS_CAUSAS)
+
+    def test_unos_limites_que_no_dejan_girar_aunque_sean_los_del_robot(self):
+        # con [0, 0] Newton 1.0.0 no arranca, Isaac Sim 5.1 la deja fija y MuJoCo la deja dar vueltas
+        r, *resto = self.resto
+        for limites in ((0, 0), (0.5, 0.5), (1, -1), (NAN, NAN)):
+            with self.subTest(limites):
+                de_la_junta = replace(r.cuerpos["tibia"].junta, limites=limites)
+                malo = replace(r, cuerpos={**r.cuerpos, "tibia": replace(r.cuerpos["tibia"], junta=de_la_junta)})
+                camino = self.roto(lambda s: [pon(junta(s), f"physics:{a}Limit", math.degrees(x))
+                                              for a, x in zip(("lower", "upper"), limites)])
+                with self.assertRaisesRegex(Fallo, "los límites de rodilla no la dejan girar"):
+                    juez_usd.juzgar(camino, malo, *resto)
+
+    def test_una_pieza_corrida_en_su_malla_y_en_lo_que_dice_quien_malla(self):
+        r, o, hechas = self.resto
+        corrida = {**hechas, "tibia": replace(hechas["tibia"], solido=colocar(
+            hechas["tibia"].solido, {"posicion_mm": [5, 0, 0], "giro": {"eje": [0, 0, 1], "grados": 0}}))}
+        d = matriz_del_giro(r.giro) @ [0.005, 0, 0]
+        camino = self.roto(lambda s: [mover_malla(s, f"tibia/{donde}/tibia", d) for donde in ("visual", "choque")])
+        with self.assertRaisesRegex(Fallo, "la malla de tibia no es la de su pieza"):
+            juez_usd.juzgar(camino, r, o, corrida)
 
     def test_lee_el_disco_y_no_lo_que_usd_tenga_abierto(self):
         camino = self.donde / "mismo.usdc"
@@ -461,7 +485,7 @@ class ConElServoLadeado(ConUnoBueno):
             with self.subTest(que), self.assertRaisesRegex(Fallo, "x no es el sólido"):
                 ver(*mal)
         en_el_eje, en_la_tapa = np.array([1, 2, 3]) + eje * 10, [1, 2, 3]                       # dentro no es en la superficie
-        self.assertAlmostEqual(4, juez_usd._a_su_superficie(S, solido, [en_el_eje, en_la_tapa]))
+        self.assertAlmostEqual(4, juez_usd._a_la_superficie(S, solido, [en_el_eje, en_la_tapa]))
 
 
 if __name__ == "__main__":

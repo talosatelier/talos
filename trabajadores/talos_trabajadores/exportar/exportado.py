@@ -107,10 +107,11 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
 
 
 # ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
-PASO_USD = ("El paso de tiempo con que simularlo. El USD no lo lleva: hay que ponerlo a mano en el simulador. Es el mayor con el "
-            "que MuJoCo no se descontrola aguantando cerca de la consigna, con unos servos así de rígidos y sin nada que los "
-            f"frene. A más de {MO.KP_GRADOS:g}° de ella el servo ya da todo su par y no basta: sin amortiguación, el robot puede "
-            "ganar energía.")
+PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni el integrador: el paso hay que ponerlo a mano, y el "
+            "integrador es el de cada simulador. Está elegido para RK4 en MuJoCo, que es lo que lleva el MJCF del mismo robot: con "
+            "los dos no se descontrola ni gana energía él solo (en cinco robots soltados desde hasta 40° de la consigna, no pasó en "
+            "más de un 4 % de la que tenían; medido el 22-12-2026). Con otro integrador, como el de Newton o el de PhysX (Isaac Sim "
+            "e Isaac Lab), eso no se ha medido.")
 # las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
 NO_CUBRE_USD = {
     "amortiguación:":
@@ -134,11 +135,12 @@ def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
             "piezas": [{**p, "malla": rutas[p["id"]]} for p in x["piezas"]],
             "comprobado": [
                 "el mismo robot, escrito en MJCF, con MuJoCo contra el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
-                f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas",
+                f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas; y cada malla, "
+                "que sea la que da OCCT con su tolerancia y su ángulo",
                 "el USD, leído del disco con usd-core, contra ese robot: unidades, cuerpos, inercias, juntas (por sus dos lados), "
                 "motores, formas, pares que no chocan y gravedad, y que no lleve nada más",
-                "cada malla del USD contra el sólido de su STEP ya colocado: que cierre, y la caja, el volumen y "
-                f"{juez.MUESTRA} de sus vértices, a su tolerancia",
+                "cada malla del USD contra su STEP leído y colocado otra vez, que es el que se pesó: que cierre, y la caja, el "
+                f"volumen y {juez.MUESTRA} de sus vértices, a su tolerancia",
                 "cada caja y cada cilindro del USD contra el sólido de su ficha o de su tornillo ya colocado: sus esquinas o sus "
                 "bordes en la superficie, y el volumen",
                 "con las juntas a cero no se empuja nada, en MuJoCo"],

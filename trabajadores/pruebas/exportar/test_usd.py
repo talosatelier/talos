@@ -22,7 +22,7 @@ import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdValidation
 from scipy.spatial.transform import Rotation
 
-from generar._comun import ocultas
+from generar._comun import huella, ocultas
 
 from talos_trabajadores.comun import solido
 from talos_trabajadores.comun.demostracion import Fallo
@@ -185,6 +185,15 @@ class ComoElMjcf(ConUsd):
             self.assertLess(np.abs([q.GetReal(), *q.GetImaginary()]).max(), 0.99, "sus ejes de inercia no van torcidos")
         self.comparar(u, e)
 
+    def test_dos_cargas_con_el_mismo_id(self):
+        def dos(c):
+            [pie] = c["cargas"]
+            c["cargas"] = [pie, {**pie, "masa_g": 10, "posicion_mm": [0, 0, -30]}]
+        e = self.exportar(cambiado("pata", dos))
+        u = self.exportar_usd()
+        self.assertLessEqual({"carga.pie", "carga.pie.2"}, set(u.formas("tibia", "visual")))
+        self.comparar(u, e)
+
     def test_sin_cargas(self):
         e = self.exportar(ficheros("cadena"), sin_cargas=True)
         u = self.exportar_usd(sin_cargas=True)
@@ -262,7 +271,7 @@ class Escrito(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(r, Path(t), Path(t) / "robot.usdc")
             u = Usado(abrir(Path(t) / "robot.usdc"))
-            with mock.patch.object(juez_usd, "solidos", lambda *_: suyos):
+            with mock.patch.multiple(juez_usd, solidos=lambda *_: suyos, piezas=lambda *_: {}):
                 juez_usd.juzgar(Path(t) / "robot.usdc", r, SimpleNamespace(S=solido, G=None, L=None), {})
         return u
 
@@ -331,6 +340,50 @@ class Orden(ConUsd):
         self.assertEqual((0, {"hecho": {"id": "conjunto_mjcf"}}), (rc, x[-1]), err)
         self.assertEqual({"conjunto_mjcf", ID}, set(os.listdir(self.todas)))
         self.assertEqual(usd_solo, self.bytes_de(self.todas / ID))
+
+    def test_lo_que_la_persona_ha_tocado_se_aparta_y_lo_demas_se_sustituye(self):
+        self.poner(ficheros("rodilla"))
+        self.exportar()
+        limpia = self.exportar_usd().carpeta
+        una, mjcf = self.bytes_de(limpia), self.bytes_de(self.todas / "conjunto_mjcf")
+        datos = una["robot.usdc"]
+        self.assertEqual([{"ruta": "robot.usdc", "bytes": len(datos), "sha256": huella(datos)}],
+                         json.loads(una["exportado.json"])["ficheros"])
+        self.exportar_usd()
+        self.assertEqual({"id": ID}, self.hecho)
+        etapa = abrir(limpia / "robot.usdc")                         # con su amortiguación, como dice exportado.json
+        [motor] = [p for p in etapa.Traverse() if p.IsA(UsdPhysics.RevoluteJoint)]
+        UsdPhysics.DriveAPI(motor, "angular").GetDampingAttr().Set(0.001)
+        etapa.GetRootLayer().Export(str(limpia / "robot.usdc"))
+        tocada = self.bytes_de(limpia)
+        rc, x, err = self.correr("--formato", "usd")
+        self.assertEqual((0, {"hecho": {"id": ID, "apartada": f"{ID}_1"}}), (rc, x[-1]), err)
+        for nombre, es in ((ID, una), (f"{ID}_1", tocada), ("conjunto_mjcf", mjcf)):
+            self.assertTrue(es == self.bytes_de(self.todas / nombre), nombre)
+        self.assertEqual({ID, f"{ID}_1", "conjunto_mjcf"}, set(os.listdir(self.todas)))
+
+    def test_una_junta_que_no_puede_girar_no_se_exporta(self):
+        self.poner(cambiado("pata", lambda c: c["juntas"][1].update(limites_grados=[0, 0])))
+        rc, x, err = self.correr("--formato", "usd")
+        self.assertEqual((1, "junta_sin_giro"), (rc, x[-1]["fallo"]["codigo"]), err)
+        self.assertIn("junta rodilla", x[-1]["fallo"]["texto"])
+        self.assertFalse(self.todas.exists())
+
+    def test_una_pieza_corrida_al_mallar_no_se_exporta_en_ningun_formato(self):
+        # quien malla da también el sólido con que se comparaba la malla: los dos, en el mismo sitio malo
+        self.poner(ficheros("rodilla"))
+        mallar = mallas.hacer
+
+        def corrida(S, pieza, solido, colocacion, *mas):
+            if pieza == "tibia":
+                colocacion = {**colocacion, "posicion_mm": [colocacion["posicion_mm"][0] + 5, *colocacion["posicion_mm"][1:]]}
+            return mallar(S, pieza, solido, colocacion, *mas)
+        for formato in X.FORMATOS:
+            with self.subTest(formato), mock.patch.object(mallas, "hacer", corrida), self.assertRaises(Fallo) as e:
+                self.hacer(None, False, formato)
+            self.assertEqual("no_cuadra", e.exception.codigo)
+            self.assertIn("la malla de tibia no es la de su pieza", e.exception.texto)
+            self.assertFalse(self.todas.exists())
 
     def test_sin_usd_core_dice_que_falta_y_como_ponerla(self):
         self.poner(ficheros("rodilla"))
@@ -438,7 +491,9 @@ class Json(ConUsd):
         self.assertEqual({"fichero", "paso", "piezas", "comprobado", "herramientas", "no_cubre", "ficheros", "huella"}, distintos)
         self.assertEqual("robot.usdc", y["fichero"])
         self.assertEqual(x["paso"]["s"], y["paso"]["s"])             # el USD no lo lleva: se dice aquí
-        self.assertIn("a mano", y["paso"]["que_es"])
+        self.assertRegex(y["paso"]["que_es"], "no lleva ni el paso ni el integrador.*a mano")
+        self.assertRegex(y["paso"]["que_es"], "RK4.*MuJoCo.*MJCF")   # con qué se midió, y nada de PhysX
+        self.assertRegex(y["paso"]["que_es"], "PhysX.*no se ha medido")
         self.assertEqual(len(x["no_cubre"]), len(y["no_cubre"]))
         self.assertEqual(3, len(set(y["no_cubre"]) - set(x["no_cubre"])))
         for texto in (*y["no_cubre"], *y["comprobado"], y["paso"]["que_es"]):

@@ -1,6 +1,6 @@
 """El juez de cada `robot.usdc`: lo lee del disco con usd-core y lo compara con el `robot.Robot` del que salió, sin usar nada de
-quien lo escribe (`usd.py`), y cada forma, además, con su sólido de OCCT ya colocado. Que las masas, las juntas y los motores de
-ese Robot son los de «Se sostiene» lo mira antes `juez.py`, con MuJoCo.
+quien lo escribe (`usd.py`), y cada forma, además, con su sólido de OCCT, que lee y coloca `juez.py` y no quien malla. Que las
+masas, las juntas y los motores de ese Robot son los de «Se sostiene» lo mira antes `juez.py`, con MuJoCo.
 
 Va de arriba abajo y no deja nada sin nombrar: cada cosa tiene que ser del tipo que toca, con los esquemas y los atributos que
 tocan, ni uno menos ni uno más. Muchos fallos de un USD son un atributo que falta (el simulador pone otro sin decirlo) o uno
@@ -12,15 +12,13 @@ from __future__ import annotations
 
 import numpy as np
 import trimesh
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.gp import gp_Pnt
 from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics
 
 from ..comun.codigos import Parada
 from ..comun.demostracion import Fallo
 from ..simula import modelo as MO
-from .juez import FORMA_MM, MUESTRA, _cierra, _mal, _matriz, matriz_del_giro, solidos
+from .juez import (BORDES, ESQUINAS, FORMA_MM, MUESTRA, _a_la_superficie, _cierra, _mal, _matriz, matriz_del_giro, piezas,
+                   solidos)
 
 # USD guarda casi todo en números de 32 bits, que redondean como mucho a 6e-8 de su valor (2⁻²⁴)
 REDONDEO = 2.0 ** -23
@@ -37,9 +35,6 @@ TIPOS = {"malla": ("Mesh", ("points", "faceVertexCounts", "faceVertexIndices", "
          "caja": ("Cube", ("size", *SITIO, "xformOp:scale")),
          "cilindro": ("Cylinder", ("axis", "radius", "height", *SITIO)),
          "esfera": ("Sphere", ("radius", *SITIO))}
-ESQUINAS = np.array([(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)], dtype=float)
-# ocho puntos en el borde de cada tapa de un cilindro de radio 1 y medio largo 1
-BORDES = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in np.arange(8) * np.pi / 4])
 
 
 def _cerca(a, b, margen: float = 0.0) -> bool:
@@ -113,7 +108,8 @@ def juzgar(camino, r, o, hechas: dict):
         _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos))
     _juntas(juntas, robot, dentro, r, mundo)
     _pares(dentro, r)
-    _formas(dentro, r, o.S, hechas, solidos(o.G, o.L, hechas), mundo)
+    suyas = piezas(o, hechas)
+    _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo)
 
 
 def _unidades(etapa):
@@ -191,7 +187,10 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
 def _giro(prim, j):
     _solo(prim, "PhysicsRevoluteJoint", ("PhysicsDriveAPI:angular",),
           (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR))
-    if not _cerca(np.radians([_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")]), j.limites):
+    limites = [_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")]
+    if not limites[0] < limites[1]:
+        raise _mal(f"los límites de {j.nombre} no la dejan girar")
+    if not _cerca(np.radians(limites), j.limites):
         raise _mal(f"los límites de {j.nombre} no son los suyos")
     tipo, consigna, rigidez, amortigua, par = (_valor(prim, a) for a in MOTOR)
     if (tipo, consigna, amortigua) != ("force", 0, 0):
@@ -268,21 +267,9 @@ def _en_su_solido(S, nombre: str, tipo: str, lee: list, m, giro, solido):
     que lo envuelve no basta: la de una forma inclinada es también la de su espejo."""
     puntos = (((ESQUINAS if tipo == "caja" else BORDES) * lee) @ m[:3, :3] + m[3, :3]) @ giro * 1000
     volumen = (8 if tipo == "caja" else 2 * np.pi) * np.prod(lee) * abs(np.linalg.det(m[:3, :3])) * 1e9
-    lejos, med = _a_su_superficie(S, solido, puntos), S.medidas(solido)
+    lejos, med = _a_la_superficie(S, solido, puntos), S.medidas(solido)
     if not (lejos <= FORMA_MM and abs(volumen - med["volumen_mm3"]) <= FORMA_MM * med["area_mm2"]):
         raise _mal(f"{nombre} no es el sólido de su ficha o de su tornillo: se aparta {lejos:.3g} mm")
-
-
-def _a_su_superficie(S, solido, puntos) -> float:
-    """Lo más que se aparta uno de los puntos (mm) de la superficie de `solido`, por dentro o por fuera."""
-    dist, lejos = BRepExtrema_DistShapeShape(), 0.0
-    dist.LoadS1(S._caras(solido))                                  # sin interior: dentro del sólido no es estar en él
-    for p in puntos:
-        dist.LoadS2(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, p))).Vertex())
-        if not dist.Perform():
-            raise RuntimeError("OCCT no midió la distancia de un punto a un sólido")
-        lejos = max(lejos, dist.Value())
-    return lejos
 
 
 def _malla(S, prim, m, hecha, giro, vistas: dict):

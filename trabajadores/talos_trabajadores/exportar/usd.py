@@ -28,7 +28,7 @@ from .mjcf import COLORES
 from .robot import Cuerpo, Forma, Robot, giro_entre
 
 COMENTARIO = ("Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). El conjunto, "
-              "girado para que la gravedad vaya hacia -Z. No lleva paso de tiempo: el que aguanta, en exportado.json.")
+              "girado para que la gravedad vaya hacia -Z. No lleva paso de tiempo ni integrador: en exportado.json, «paso».")
 
 
 def version() -> str:
