@@ -3,9 +3,10 @@
 con las cabezas apoyadas en ella. Hasta `encaja` 0.5.0 la orden se caía.
 
 - `base`: placa de 50 × 30 × 8 (z = 0 a 8) con agujeros guía de Ø1,6 en (±18, 0). `controladora`: 44 × 24 × 1,6 encima
-  (z = 8 a 9,6); su ficha, sintética y toda «medido», da una caja maciza, sin agujeros: como todas las fichas.
+  (z = 8 a 9,6); su ficha, sintética y toda «medido», da una caja maciza y no declara los
+  agujeros (podría: una fijación con rosca de tipo `paso`, como en conjunto_agujero_declarado.py).
 - Dos M2x6 en plástico desde arriba (cabeza en z = 9,6, punta en z = 3,6). Montaje: la controladora baja y luego los dos.
-- Queda «a mirar», y solo por eso: la cabeza apoya, pero si la controladora tiene ahí su agujero no se sabe.
+- Queda «a mirar», y solo por eso: la cabeza apoya, pero si la controladora tiene ahí su agujero no lo dice nadie.
 
 Uso: python probetas/conjunto_cabeza_sobre_componente.py --salida DIR"""
 
@@ -68,7 +69,7 @@ def conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_cabeza_sobre_componente",
-    "que_prueba": "Dos tornillos con la cabeza sobre una placa comprada: su ficha no dice los agujeros, queda a mirar.",
+    "que_prueba": "Dos tornillos con la cabeza sobre una placa comprada: su ficha no declara los agujeros, queda a mirar.",
     "cotas": {"base_mm": [50, 30, 8], "controladora_mm": [44, 24, 1.6], "guia_d_mm": 1.6, "tornillos": "2 × M2x6"},
     "caso": "cabeza-sobre-un-componente",
 }

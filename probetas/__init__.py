@@ -79,6 +79,8 @@ ENCAJA = (
     "conjunto_rodilla_tornillo_corto",
     "conjunto_rodilla_cabeza_en_el_aire",
     "conjunto_cabeza_sobre_componente",
+    "conjunto_agujero_declarado",
+    "conjunto_servo_por_las_orejas",
     "conjunto_rodilla_sin_montaje",
     "conjunto_id_repetido",
     "conjunto_junta_huerfana",
