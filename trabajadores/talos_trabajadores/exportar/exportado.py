@@ -84,3 +84,38 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
     if sin_cargas:
         return f"Fuera: {gramos}. Pesa eso menos que en «Se sostiene»."
     return f"Dentro, como en «Se sostiene»: {gramos}. No son parte de lo que se fabrica: sin ellas, con --sin-cargas."
+
+
+# ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
+PASO_USD = ("El paso de tiempo con que simularlo. El USD no lo lleva: hay que ponerlo a mano en el simulador. Es el mayor con el "
+            "que MuJoCo no se descontrola con unos servos así de rígidos y sin nada que los frene.")
+# las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
+NO_CUBRE_USD = {
+    "amortiguación:":
+        "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna; en "
+        "Isaac Sim e Isaac Lab esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien "
+        "simule tiene que poner la suya, en el `damping` de cada motor (N·m·s por grado)",
+    "el choque de verdad de las piezas:":
+        "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
+        "(`piezas[].envolvente_entre_solido` dice cuánto). La de Isaac Sim salió hasta 0,14 mm menor",
+    "otros programas:":
+        "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
+        "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "
+        "Para MuJoCo, el MJCF, no este",
+}
+
+
+def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
+    """Lo de `componer`, dicho para `robot.usdc`. `rutas`: pieza → su malla dentro del USD; `usd_core`: la versión."""
+    return {**x, "fichero": "robot.usdc", "paso": {**x["paso"], "que_es": PASO_USD},
+            "piezas": [{**p, "malla": rutas[p["id"]]} for p in x["piezas"]],
+            "comprobado": [
+                "el mismo robot, escrito en MJCF, con MuJoCo contra el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
+                f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas",
+                "el USD, leído del disco con usd-core, contra ese robot: unidades, cuerpos, inercias, juntas (por sus dos lados), "
+                "motores, formas, pares que no chocan y gravedad, y que no lleve nada más",
+                "cada malla del USD contra el sólido de su STEP ya colocado: que cierre, y la caja, el volumen y "
+                f"{juez.MUESTRA} de sus vértices, a su tolerancia",
+                "con las juntas a cero no se empuja nada, en MuJoCo"],
+            "herramientas": [*x["herramientas"], {"nombre": "usd-core", "version": usd_core}],
+            "no_cubre": [next((t for como, t in NO_CUBRE_USD.items() if n.startswith(como)), n) for n in x["no_cubre"]]}
