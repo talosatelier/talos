@@ -644,6 +644,9 @@ Writes an assembly as a robot for a simulator, with the shapes of its parts: as 
 physics (`--formato usd`, below). Like `generar`, it is not a core command and what it leaves is a «demonstration»: no
 receipt and no verdict (D-083, D-309).
 
+From the terminal, `talos exportar <proyecto> <conjunto>` launches it and says in plain words what it answers
+([`nucleo/README.md`](../nucleo/README.md), *Exporting to a simulator*). By hand:
+
 ```
 python -m talos_trabajadores.exportar que-se-puede
 python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]

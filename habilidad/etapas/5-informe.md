@@ -20,3 +20,5 @@ with their sign-off. No command manual is needed.
 4. If any command stays at `falla`, `no_evaluable` or `rechazado`, the design is **not** finished: say so in the first line.
 5. Show it to the person. If they accept it, they write in «Vales» the `apunta` line from `talos etapas .` (stage 5). If
    the shape changed, stage 2 goes first.
+
+If they want it in a simulator: `talos exportar . conjunto` (without a shell, «Export» in the app). A demo, never a row.

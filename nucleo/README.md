@@ -7,12 +7,13 @@ service):
 |---|---|
 | `talos-contrato` | Receipt types (`talos-recibo/1`, schema v0.2), request, progress, `id_trabajo` and validation against `contratos/recibo.schema.json` (the repo's file, embedded at compile time). The declarations of `contratos/ordenes/` (embedded at compile time) and the passing of the arguments into the request (`declaracion.rs`) |
 | `talos-nucleo` | Jobs on disk, turns, supervisor, memory cap, `estado`, `cancelar`; the generic command and `explicar` (`ordenes.rs`), common to both faces |
-| `talos` | The terminal command; thin adapter, without rules (`etapas` uses the domain of `talos-ventana`, D-096) |
+| `talos` | The terminal command; thin adapter, without rules (`etapas` uses the domain of `talos-ventana`, D-096; `exportar` launches a separate program, below) |
 | `talos-mcp` | The MCP adapter over stdio (`rmcp` 3.12.0); thin adapter, without rules |
 | `talos-instalacion` | `talos preparar`, `revisar`, `quitar` and `ejemplo`, and the package's executors file (D-145 to D-149; `instalacion/README.md`). They speak in plain words and, with `--json`, in JSON (`revisar`: `contratos/nucleo/revision.schema.json`) |
 
 `pruebas/operacion_falsa.py` is the test worker (standard library only); its declaration is in `pruebas/ordenes/` and
-its case table in `pruebas/casos/`. The tests: `scripts/check.sh`.
+its case table in `pruebas/casos/`. `pruebas/exportador_falso/` stands in for the program that `talos exportar` launches.
+The tests: `scripts/check.sh`.
 `TALOS_PRUEBAS_FACTOR_TIEMPO` (a number ≥ 1; without it, 1) multiplies the «has to be fast» thresholds of the integration
 tests (not the waiting caps or the D-025 timeouts); the CI sets it to 5. Any other value makes the test fail.
 
@@ -55,10 +56,10 @@ reads.)
 - `TALOS_ORDENES_EXTRA=<carpeta>` adds the declarations of that folder (meant for tests: that way `operacion_falsa` is
   not in `contratos/`). A declaration that does not meet `contratos/orden.schema.json`, whose file is not named like it,
   that repeats a name, uses a reserved name (`lanzar`, `estado`, `cancelar`, `explicar`, `etapas`, `supervisar`,
-  `guardia`, `atender`, `preparar`, `revisar`, `quitar`, `ejemplo`) or an adapter field (`carpeta_base`, `esperar_s`,
-  `reintentar`), whose `entrada` is not a closed object (`additionalProperties: false`), or that puts `x-papel` outside
-  `properties.<campo>` (`$defs`, `patternProperties`, `items`, combinators…), on something that is not a path or a list
-  of paths, or next to a `$ref` (D-032): `declaraciones_invalidas`, and nothing is called.
+  `guardia`, `atender`, `preparar`, `revisar`, `quitar`, `ejemplo`, `exportar`) or an adapter field (`carpeta_base`,
+  `esperar_s`, `reintentar`), whose `entrada` is not a closed object (`additionalProperties: false`), or that puts
+  `x-papel` outside `properties.<campo>` (`$defs`, `patternProperties`, `items`, combinators…), on something that is not
+  a path or a list of paths, or next to a `$ref` (D-032): `declaraciones_invalidas`, and nothing is called.
 - `explicar <orden>` of a command that does not exist: `argumentos_invalidos`, with the list of those there are (the
   same over MCP).
 - `explicar` (`talos-explicacion/2`, `contratos/nucleo/explicacion.schema.json`, D-099) comes from the contract files,
@@ -68,6 +69,33 @@ reads.)
   no command needed) or, in those that read an assembly, `conjunto` (the fields of that file, D-123:
   `talos-contrato/src/forma.rs`). `mas` always says how to ask for them. The same through both faces. A test changes a
   test declaration and checks that the output changes with it.
+
+## Exporting to a simulator (`talos exportar`)
+
+```sh
+talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json]
+```
+
+Not a core command: no job, no receipt, no verdict (D-083, D-309), and it is not over MCP. It launches
+`python -m talos_trabajadores.exportar hacer`, the same program as the button of the desktop app, and says what it answers;
+what can be exported, and why not, is up to that program (`trabajadores/README.md`, *Export*). `<conjunto>` is the name of
+its file, without `.json`; one named like an option goes after `--`.
+
+- **What it says:** the phases, on standard error; on standard output, where it is, how to open it, the loads, the warnings
+  and that it is not a test. With `--json`, the program's lines as they are, on standard output; if it leaves without
+  saying how it ended, or was never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`.
+- **It exits with** 0 done · 2 it cannot be done, and why (no `simula` receipt or an old one, no `usd-core`, no such
+  assembly) · 3 wrong use, or something failed · 128 + the signal if it was stopped (130 with Ctrl+C). Never 1, which is a
+  test's `falla`.
+- **Stopping it** (Ctrl+C, SIGTERM, or closing the terminal): SIGTERM to the program and everything it launched, and SIGKILL
+  if after 5 s it is still there. What was already being saved is finished, and it says so. A signal that was already ignored
+  when it started (`nohup`) is still ignored.
+- **Which Python:** the one the executors file gives for `simula` (`TALOS_EJECUTORES`, or the one `talos preparar` wrote),
+  without `PYTHONPATH`, and never from the current folder: `python -m` would run what the project had there. In the shell of
+  the app's agent, where the data folder is not seen, the package's own Python is in the PATH and is known by its folder.
+  From source it does not work in that shell: `trabajadores/` is not mounted there.
+
+The tests: `talos/tests/exportar.rs` (with the stand-in) and `trabajadores/pruebas/exportar/test_terminal.py`.
 
 ## The stages of a project (`talos etapas <proyecto>`, D-096)
 
