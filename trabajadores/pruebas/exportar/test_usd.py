@@ -26,7 +26,7 @@ from generar._comun import ocultas
 
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.exportar import __main__ as X
-from talos_trabajadores.exportar import juez_usd, robot, usd
+from talos_trabajadores.exportar import juez_usd, mallas, robot, usd
 
 from ._comun import G, ConProyecto, cambiado
 from ._comun import proyecto as ficheros
@@ -226,6 +226,16 @@ class ComoElMjcf(ConUsd):
             n = np.array(malla.GetNormalsAttr().Get(), dtype=float)
             np.testing.assert_allclose(n, hacia / np.linalg.norm(hacia, axis=1, keepdims=True), atol=1e-4)
 
+    def test_la_malla_es_la_del_stl_con_sus_vertices_en_el_mismo_orden(self):
+        # Newton recorta la envolvente a 64 vértices, y lo que le queda fuera cambia con el orden: 3 mm en una pieza ordenada
+        stl = mallas.leer(self.exportar(ficheros("rodilla")).carpeta / "mallas" / "tibia.stl")["vertices"]
+        u = self.exportar_usd()
+        for scope in ("visual", "choque"):
+            malla = UsdGeom.Mesh(u.formas("tibia", scope)["tibia"])
+            puntos = np.array(malla.GetPointsAttr().Get())
+            np.testing.assert_array_equal(list(dict.fromkeys(map(tuple, stl.reshape(-1, 3).tolist()))), puntos)
+            np.testing.assert_array_equal(stl.reshape(-1, 3), puntos[np.array(malla.GetFaceVertexIndicesAttr().Get())])
+
     def test_metido_por_referencia_en_otra_escena_va_entero_y_sin_su_gravedad(self):
         u = self.exportar_usd(ficheros("pata"))
         otra = Usd.Stage.CreateInMemory()
@@ -416,8 +426,7 @@ class Json(ConUsd):
         self.assertEqual(3, len(set(y["no_cubre"]) - set(x["no_cubre"])))
         for texto in (*y["no_cubre"], *y["comprobado"], y["paso"]["que_es"]):
             self.assertNotRegex(texto, r"<joint>|robot\.xml")
-        self.assertEqual([h for h in y["herramientas"] if h not in x["herramientas"]],
-                         [{"nombre": "usd-core", "version": X.USD_CORE.split("==")[1]}])
+        self.assertEqual([*x["herramientas"], {"nombre": "usd-core", "version": X.USD_CORE.split("==")[1]}], y["herramientas"])
         for a, b in zip(x["piezas"], y["piezas"]):
             self.assertEqual({k: v for k, v in a.items() if k != "malla"}, {k: v for k, v in b.items() if k != "malla"})
             malla = u.etapa.GetPrimAtPath(b["malla"])

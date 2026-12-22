@@ -169,8 +169,13 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):
 
 
 def _malla(etapa, ruta: str, triangulos: np.ndarray) -> UsdGeom.Mesh:
-    """La de un STL ((n, 3, 3), en m): cada vértice una vez, y una normal por cara para que se vean sus aristas."""
-    puntos, caras = np.unique(triangulos.reshape(-1, 3) + 0.0, axis=0, return_inverse=True)      # + 0.0: −0 y 0, el mismo
+    """La de un STL ((n, 3, 3), en m): cada vértice una vez, y una normal por cara para que se vean sus aristas.
+
+    Los vértices, en el orden del STL, que es como se probó: Newton e Isaac Sim recortan cada envolvente a 64 vértices, y a
+    Newton lo que le queda fuera le cambia con el orden (en una pieza de 119, de 0,5 a 3 mm)."""
+    puntos, primera, cual = np.unique(triangulos.reshape(-1, 3), axis=0, return_index=True, return_inverse=True)
+    orden = np.argsort(primera)
+    puntos, caras = puntos[orden], np.argsort(orden)[cual.reshape(-1)]
     a, b, c = triangulos.astype(float).transpose(1, 0, 2)
     normales = np.cross(b - a, c - a)
     largo = np.linalg.norm(normales, axis=1, keepdims=True)
@@ -178,7 +183,7 @@ def _malla(etapa, ruta: str, triangulos: np.ndarray) -> UsdGeom.Mesh:
     g = UsdGeom.Mesh.Define(etapa, ruta)
     g.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(puntos))
     g.CreateFaceVertexCountsAttr(Vt.IntArray(len(triangulos), 3))
-    g.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(caras.reshape(-1).astype(np.int32)))
+    g.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(caras.astype(np.int32)))
     g.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
     g.CreateOrientationAttr(UsdGeom.Tokens.rightHanded)
     g.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normales.astype(np.float32)))
