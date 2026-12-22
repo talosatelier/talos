@@ -89,7 +89,9 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
 
 # ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
 PASO_USD = ("El paso de tiempo con que simularlo. El USD no lo lleva: hay que ponerlo a mano en el simulador. Es el mayor con el "
-            "que MuJoCo no se descontrola con unos servos así de rígidos y sin nada que los frene.")
+            "que MuJoCo no se descontrola aguantando cerca de la consigna, con unos servos así de rígidos y sin nada que los "
+            f"frene. A más de {MO.KP_GRADOS:g}° de ella el servo ya da todo su par y no basta: sin amortiguación, el robot puede "
+            "ganar energía.")
 # las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
 NO_CUBRE_USD = {
     "amortiguación:":
@@ -98,7 +100,8 @@ NO_CUBRE_USD = {
         "simule tiene que poner la suya, en el `damping` de cada motor (N·m·s por grado)",
     "el choque de verdad de las piezas:":
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
-        "(`piezas[].envolvente_entre_solido` dice cuánto). La de Isaac Sim salió hasta 0,14 mm menor",
+        "(`piezas[].envolvente_entre_solido` dice cuánto). Newton 1.0.0 e Isaac Sim 5.1 la dejan en 64 vértices como mucho: a "
+        "una pieza de 172 le faltaron 1,5 mm en Newton",
     "otros programas:":
         "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
         "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "
