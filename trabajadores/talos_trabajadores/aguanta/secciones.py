@@ -109,6 +109,8 @@ def gradiente(p: Propiedades, m) -> np.ndarray:
     """g (MPa/mm) del campo de flexión σ = g·r (r desde el centro, base del plano) que da el momento m (N·m, 2D en la
     base (e1, e2), con u = e1 × e2): ∫ (r × u) σ dA = m → J·g = (−m₂, m₁)."""
     m = np.asarray(m, dtype=float) * 1000
+    if not m.any():
+        return np.zeros(2)
     return np.linalg.lstsq(p.j, np.array([-m[1], m[0]]), rcond=None)[0]
 
 
@@ -240,16 +242,18 @@ def pieles(piel: Piel, b) -> list:
     return [piel.w] if b is None else [piel.w, piel.arriba, piel.abajo]
 
 
-def k_torsion_cascara(partes: list, geometria, piel: Piel, b) -> float:
+def k_torsion_cascara(partes: list, geometria, piel: Piel, b, maciza: tuple | None = None) -> float:
     """La cáscara de una rama a torsión (C6-A 3.8). Cerrada (una cara, todas sus pieles > 0 y relleno con área): Bredt,
     τ = T/(2·A_m·t_piel), A_m = (área de la cara + área del relleno)/2, t_piel la menor piel. Un agujero no la abre: la piel
     de fuera sigue dando la vuelta, y de A_m se quita el agujero (D-201: contra la torsión exacta de seis secciones, entre
-    0,6 y 1,11 veces). Abierta: la de maciza con el área de la cáscara y t_w = la menor piel > 0. Nunca más que la maciza."""
+    0,6 y 1,11 veces). Abierta: la de maciza con el área de la cáscara y t_w = la menor piel > 0. Nunca más que la maciza.
+    `maciza`: (geometría, su k_torsion_maciza), para no medir otra vez la misma cara."""
     gruesos = pieles(piel, b)
     if len(partes) == 1:
         cara, c = partes[0]
         if min(gruesos) > 0 and c.relleno is not None and c.relleno.area > 1e-9:
-            return min(2 * (cara.area + c.relleno.area) / 2 * min(gruesos), k_torsion_maciza(cara))
+            k = maciza[1] if maciza is not None and cara.wkb == maciza[0].wkb else k_torsion_maciza(cara)
+            return min(2 * (cara.area + c.relleno.area) / 2 * min(gruesos), k)
     positivos = [x for x in gruesos if x > 0]
     return ALFA_TORSION * geometria.area * (min(positivos) if positivos else t_inscrito(geometria))
 
@@ -309,12 +313,18 @@ def en_tornillos(posiciones, fuerza, momento, punto) -> list:
     return [(p, x, resto) for p, x in zip(pos, f)]
 
 
+def _cruz(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """np.cross de dos vectores de 3, cuenta por cuenta (los mismos bits), sin lo que tarda en mirar qué le dan."""
+    (a0, a1, a2), (b0, b1, b2) = a.tolist(), b.tolist()
+    return np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0])
+
+
 def resultante(cargas: list, centro) -> tuple:
     """(F, M respecto a `centro`) de las cargas."""
     F, M = np.zeros(3), np.zeros(3)
     for k in cargas:
         F = F + k.fuerza
-        M = M + k.momento + np.cross((k.punto - centro) / 1000, k.fuerza)
+        M = M + k.momento + _cruz((k.punto - centro) / 1000, k.fuerza)
     return F, M
 
 
@@ -323,7 +333,7 @@ def _suma(partes: list, centro) -> tuple:
     F, M = np.zeros(3), np.zeros(3)
     for p, f, m in partes:
         F = F + f
-        M = M + m + np.cross((p - centro) / 1000, f)
+        M = M + m + _cruz((p - centro) / 1000, f)
     return F, M
 
 
@@ -408,7 +418,7 @@ def _deltas(delta, delante, tornillos, salidas) -> list:
 
 def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca_de=None, delta=None,
                 eje=None, plano=None, delante=None, tornillos_delta=None, salidas_delta=None, deltas=None,
-                peso_tau: float = 3.0) -> list:
+                peso_tau: float = 3.0, hecho: dict | None = None) -> list:
     """Una fila por rama en la estación s (encargo C6-A, 3.6). `ramas`: geometrías o RamaCalc (planas, coordenadas
     (e1, e2) desde origen + s·u) de las ramas que llevan carga. `delta`: (dirección, N·m) par que pasa entero por la rama
     más cercana a `cerca_de`, con el signo que más carga; `eje`: dirección de la que se da la componente del momento
@@ -427,6 +437,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
       (D-172); `delante(punto)`, qué cargas cuentan (de serie, las que quedan delante de s a lo largo de u). `deltas`:
       lo que el par añadido mete en la sección, ya repartido (en la forma de `_deltas`), en lugar de `delta`.
     - De los signos de Δ queda el peor: el de mayor σ² + `peso_tau`·τ² (el del coeficiente, (adm_σ/adm_τ)²).
+    - `hecho`: un diccionario para no repetir, en otra llamada igual salvo las ramas, qué cargas caen delante.
     Cada fila lleva `campos`: la tensión de la viga en el plano, por cada signo de Δ, para lo que se mira junto a un
     cambio de forma: (σ en el centro de la rama, su gradiente en (e1, e2), τ, la τ del cortante en (e1, e2), centro,
     cortante que lleva en N)."""
@@ -435,7 +446,11 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
     if delante is None:
         def delante(p):
             return float((p - origen) @ u) > s + 1e-9
-    lado, partidas = _delante(cargas, delante)
+    hecho = {} if hecho is None else hecho
+    if not hecho:
+        hecho["lado"] = _delante(cargas, delante)
+        hecho["deltas"] = deltas if deltas is not None else _deltas(delta, delante, tornillos_delta, salidas_delta)
+    (lado, partidas), deltas = hecho["lado"], hecho["deltas"]
     props = [r.propiedades() for r in ramas]
     corte = origen + s * u
     largo = u
@@ -449,8 +464,6 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
     def mas_cercana(punto):
         return int(np.argmin([np.linalg.norm(c - punto) for c in centros]))
     cercana = 0 if cerca_de is None or len(props) == 1 else mas_cercana(np.asarray(cerca_de, dtype=float))
-    if deltas is None:
-        deltas = _deltas(delta, delante, tornillos_delta, salidas_delta)
     n_ramas = len(ramas)
     comp = props[0] if n_ramas == 1 else propiedades(_compuesta([r.geometria for r in ramas]))
     cc = a3(comp.centro)
