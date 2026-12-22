@@ -934,6 +934,11 @@ class CabezaContraLaPiezaDondeRosca(C.ConCarpeta):
                                   rec["mensaje"])
                 else:
                     self.nada_del_tornillo(rec, p)
+        with self.subTest("si solo la atraviesa, se mira entero y una vez"):
+            _, p = self.con(C.caja(-10, -10, 6, 10, 10, 16), quita=C.cilindro(0, 0, 6, 17, 2.1), rosca_en="tuerca", guia=2.4,
+                            arriba=C.con_agujeros(C.cilindro(0, 0, 6, 8, 2), [(0, 0)], C.AGUJERO), recorrido=7, nombre="t")
+            [ch] = p["choques"]
+            self.assertIn("la caja que envuelve a t1 todavía se mete en bloque", ch["motivo"])
 
     def test_la_cabeza_avellanada_no_se_modela_y_no_choca(self):
         rec, p = self.con(self.pared(self.PARED), cabeza="avellanada")
