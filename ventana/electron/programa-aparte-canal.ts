@@ -1,0 +1,70 @@
+// Lo común del canal entre la página y un programa aparte (`programa-aparte.ts`): sus mensajes, contar por dónde va, lo que
+// se pregunta al servicio para comprobar los ids y su cierre al salir de la app.
+
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { no } from './programa-aparte.ts'
+import { t as tr } from '../src/idioma/idioma.ts'
+
+/** Cada cuánto se cuenta a la página por dónde va, como mucho. */
+const CADA_MS = 100
+
+export interface Ventana {
+  ventana: () => BrowserWindow | null
+  deLaPagina: (e: IpcMainInvokeEvent) => boolean
+}
+
+interface Programa {
+  turno: number
+  ahora: () => object
+  quePuede: () => Promise<unknown>
+  cancelar: () => Promise<void>
+  parar: () => Promise<void>
+  hayVivos: () => boolean
+  matar: () => void
+}
+
+/** Los ids de las piezas de ese conjunto del proyecto abierto, o null si no hay tal conjunto. */
+export async function piezasDe(s: { url: string; clave: string } | null, conjunto: string): Promise<string[] | null> {
+  if (!s) throw new Error('sin servicio')
+  const r = await fetch(`${s.url}/api/v1/conjuntos/${encodeURIComponent(conjunto)}`, { headers: { Authorization: `Bearer ${s.clave}` }, signal: AbortSignal.timeout(20_000) })
+  if (r.status === 404 || r.status === 400) return null
+  if (!r.ok) throw new Error(`el servicio contestó ${r.status}`)
+  const c = (await r.json()) as { id?: unknown; conjunto?: { piezas?: unknown } }
+  if (c.id !== conjunto) return null
+  return Array.isArray(c.conjunto?.piezas) ? c.conjunto.piezas.flatMap((p: unknown) => (typeof (p as { id?: unknown } | null)?.id === 'string' ? [(p as { id: string }).id] : [])) : []
+}
+
+/** `crear` recibe con qué avisar de cada cambio; `ordenes`, lo que se le puede pedir además de lo de todos. */
+export function registrarPrograma<G extends Programa>(
+  canal: string, o: Ventana, crear: (avisar: () => void) => G, ordenes: (g: G) => Record<string, (...args: unknown[]) => unknown>,
+): G {
+  let reloj: NodeJS.Timeout | null = null
+  const contar = () => {
+    reloj = null
+    const v = o.ventana()
+    if (v && !v.isDestroyed()) v.webContents.send(`${canal}:estado`, g.ahora())
+  }
+  const g = crear(() => { reloj ??= setTimeout(contar, CADA_MS) })
+  const todas: Record<string, (...args: unknown[]) => unknown> = {
+    'que-puede': () => g.quePuede(),
+    ahora: () => ({ ...g.ahora(), turno: g.turno }),
+    cancelar: async () => {
+      await g.cancelar()
+      return { ok: true }
+    },
+    ...ordenes(g),
+  }
+  for (const [nombre, hacer] of Object.entries(todas)) {
+    ipcMain.handle(`${canal}:${nombre}`, (e, ...args: unknown[]) => (o.deLaPagina(e) ? hacer(...args) : no('peticion_mala', tr('resto.sim.soloVentana'))))
+  }
+  // Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, a los 2 s, SIGKILL) y entonces sale. Convive
+  // con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
+  // siga vivo.
+  app.on('before-quit', (e) => {
+    if (!g.hayVivos()) return
+    e.preventDefault()
+    void g.parar().then(() => app.quit())
+  })
+  process.on('exit', () => g.matar())
+  return g
+}
