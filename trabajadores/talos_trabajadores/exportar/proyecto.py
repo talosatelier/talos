@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..comun.demostracion import Fallo
 from ..comun.peticion import PeticionMal
@@ -18,6 +19,7 @@ from ..simula.codigos import Parada, mensaje
 
 SIMULA = PR.ROTULO["simula"]
 PAPELES = ("conjunto", "solido", "ficha", "medida")
+PARA = "de ahí salen las masas y las juntas"
 
 
 @dataclass
@@ -35,9 +37,37 @@ class Origen:
     sha256: str                    # del conjunto
 
 
+def copiar(carpeta: PR.Carpeta, conjunto: str, destino: Path) -> PR.Carpeta:
+    """El recibo del que sale lo exportado y todas sus entradas, leídos una vez y copiados a `destino`. De esa copia sale todo
+    (`reunir` mira que cada una sea la del recibo): lo que cambie luego en el proyecto no se mezcla."""
+    ruta, _ = PR.leer_conjunto(carpeta, conjunto)
+    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
+    for x in (ruta_recibo, *(e["ruta"] for e in PR.entradas(r) if isinstance(e.get("ruta"), str))):
+        try:
+            datos = carpeta.camino(x).read_bytes()
+        except (AttributeError, FileNotFoundError):                 # ya no está, o ahora es un enlace que sale del proyecto
+            raise _ha_cambiado(x) from None
+        (destino / x).parent.mkdir(parents=True, exist_ok=True)
+        (destino / x).write_bytes(datos)
+    return PR.Carpeta(destino)
+
+
+def sin_cambios(carpeta: PR.Carpeta, copia: PR.Carpeta):
+    """Para si algo de lo copiado ya no es lo que hay en el proyecto."""
+    hoy = PR.Carpeta(carpeta.raiz)                                  # otra: `carpeta` guarda las huellas de cuando miró
+    for f in sorted(copia.raiz.rglob("*")):
+        ruta = str(f.relative_to(copia.raiz))
+        if f.is_file() and hoy.huella(ruta) != copia.huella(ruta):
+            raise _ha_cambiado(ruta)
+
+
+def _ha_cambiado(ruta: str) -> Fallo:
+    return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: pasa otra vez «{SIMULA}» y vuelve a exportar.")
+
+
 def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     ruta, _ = PR.leer_conjunto(carpeta, conjunto)
-    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, "de ahí salen las masas y las juntas")
+    ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
     tension = (r.get("umbrales") or {}).get("tension_v") or {}
     trabajo = {"formato": "talos-trabajo/1", "orden": "simula", "version_orden": "exportar", "umbrales": {},
                "parametros": {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {},

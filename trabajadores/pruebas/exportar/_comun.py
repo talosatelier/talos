@@ -79,11 +79,15 @@ class ConProyecto(unittest.TestCase):
             ((p or self.p) / ruta).parent.mkdir(parents=True, exist_ok=True)
             ((p or self.p) / ruta).write_bytes(datos)
 
-    def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False) -> "Exportado":
-        """Lo que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto."""
+    def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False, **al_decir) -> "Exportado":
+        """Lo que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto. `al_decir`: fase → lo que
+        pasa en el proyecto justo cuando la dice."""
         if ficheros is not None:
             self.poner(ficheros)
-        with mock.patch.object(X, "decir", lambda x: None), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
+
+        def decir(x):
+            al_decir.get(x.get("fase"), lambda: None)()
+        with mock.patch.object(X, "decir", decir), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
             ident = X.hacer(str(self.p), "conjunto", sin_cargas)
         return Exportado(self.p / "exportado" / ident)
 

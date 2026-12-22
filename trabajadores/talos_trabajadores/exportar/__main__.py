@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 
@@ -51,11 +52,17 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> str:
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
     raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_mjcf"
-    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva):
+    with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
+            tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
+        D.restos(Path(tempfile.gettempdir()), MARCA)
         _libre(todas / ident, conjunto)
-        _escribir(carpeta, conjunto, sin_cargas, nueva)
+        _fase("leyendo")
+        from . import proyecto as P
+        copia = P.copiar(carpeta, conjunto, Path(aparte))
+        _escribir(copia, conjunto, sin_cargas, nueva)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
+            P.sin_cambios(carpeta, copia)
             D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
             _libre(todas / ident, conjunto)
             D.poner(nueva, todas / ident)
@@ -63,8 +70,7 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> str:
 
 
 def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
-    """Todo lo exportado, comprobado, en la carpeta `nueva`."""
-    _fase("leyendo")
+    """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot

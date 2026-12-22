@@ -10,17 +10,18 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
 import numpy as np
 
-from generar._comun import ocultas
+from generar._comun import huella, ocultas
 
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.exportar import __main__ as X
-from talos_trabajadores.exportar import mallas, mjcf
+from talos_trabajadores.exportar import mallas, mjcf, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 
 from ._comun import SIMULA, ConProyecto
@@ -34,7 +35,7 @@ class Orden(ConProyecto):
     def setUp(self):
         super().setUp()
         self.poner(ficheros("rodilla"))
-        self.todas = self.p / "exportado"
+        self.todas, self.tmp = self.p / "exportado", self.t / "tmp"
 
     def args(self, *mas, conjunto="conjunto") -> list:
         return [sys.executable, "-m", "talos_trabajadores.exportar", "hacer", "--proyecto", str(self.p), "--conjunto",
@@ -46,7 +47,8 @@ class Orden(ConProyecto):
         return p.returncode, [json.loads(x) for x in p.stdout.splitlines()], p.stderr
 
     def bytes_de(self, carpeta) -> dict:
-        return {str(f.relative_to(carpeta)): f.read_bytes() for f in sorted(carpeta.rglob("*")) if f.is_file()}
+        """La huella de los de cada fichero: si algo cambia, unittest compararía megas letra a letra para enseñarlo."""
+        return {str(f.relative_to(carpeta)): huella(f.read_bytes()) for f in sorted(carpeta.rglob("*")) if f.is_file()}
 
     # -- lo que contesta ---------------------------------------------------------------------------------------------
     def test_contesta_una_linea_por_fase_y_el_id(self):
@@ -95,6 +97,47 @@ class Orden(ConProyecto):
     def test_un_recibo_a_otra_tension_no_vale(self):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
         self.falla("modelo_no_cuadra", "ásala otra vez")
+
+    # -- lo que cambia mientras se exporta ---------------------------------------------------------------------------
+    def test_si_algo_de_lo_que_usa_cambia_a_medias_no_se_exporta_y_dice_que(self):
+        self.exportar()
+        antes, tibia = self.bytes_de(self.todas), self.p / "piezas" / "tibia.step"
+        buena = tibia.read_bytes()
+        for fase, cambio in (("mallando", lambda: tibia.write_bytes(buena + b"\n")), ("guardando", tibia.unlink)):
+            with self.subTest(fase):
+                with self.assertRaises(Fallo) as e:
+                    self.exportar(**{fase: cambio})
+                self.assertEqual("cargas_viejas", e.exception.codigo)
+                self.assertIn("Ha cambiado piezas/tibia.step mientras se exportaba", e.exception.texto)
+                self.assertEqual(antes, self.bytes_de(self.todas))
+                tibia.write_bytes(buena)
+
+    def test_se_mira_que_no_cambie_ninguna_de_las_entradas_ni_el_recibo(self):
+        entradas = json.loads((self.p / SIMULA).read_bytes())["entradas"]
+        self.assertEqual({"conjunto", "solido", "ficha", "medida"}, {e["papel"] for e in entradas})
+        carpeta, copia = Carpeta(self.p), self.t / "copia"
+        copia = proyecto.copiar(carpeta, "conjunto", copia)
+        proyecto.sin_cambios(carpeta, copia)
+        for ruta in (*(e["ruta"] for e in entradas), SIMULA):
+            with self.subTest(ruta):
+                f = self.p / ruta
+                datos = f.read_bytes()
+                f.write_bytes(datos + b"\n")
+                with self.assertRaisesRegex(Fallo, f"Ha cambiado {re.escape(ruta)} mientras"):
+                    proyecto.sin_cambios(carpeta, copia)
+                f.write_bytes(datos)
+        (self.p / "piezas" / "tibia.step").write_bytes(b"otra")       # entre elegir el recibo y copiarla
+        with self.assertRaisesRegex(Fallo, "Ha cambiado piezas/tibia.step"):
+            proyecto.reunir(proyecto.copiar(carpeta, "conjunto", self.t / "otra"), "conjunto")
+
+    def test_un_step_que_cambia_y_vuelve_a_su_sitio_no_se_cuela(self):
+        # cada fichero se lee una vez, con la huella del recibo: lo que pase luego en el proyecto no llega a lo exportado
+        self.exportar()
+        una = self.bytes_de(self.todas / ID)
+        tibia, muslo = (self.p / "piezas" / f"{x}.step" for x in ("tibia", "muslo"))
+        buena = tibia.read_bytes()
+        self.exportar(mallando=lambda: tibia.write_bytes(muslo.read_bytes()), guardando=lambda: tibia.write_bytes(buena))
+        self.assertEqual(una, self.bytes_de(self.todas / ID))
 
     # -- el juez -----------------------------------------------------------------------------------------------------
     def test_el_juez_no_deja_pasar_nada_que_cambie_en_robot_xml(self):
@@ -274,8 +317,9 @@ class Orden(ConProyecto):
     # -- parar -------------------------------------------------------------------------------------------------------
     def parar(self, senal, en: str) -> int:
         """Arranca la orden y le manda `senal` cuando dice que empieza esa fase; el código con que sale."""
+        self.tmp.mkdir(exist_ok=True)
         p = subprocess.Popen(self.args(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                             start_new_session=True)
+                             start_new_session=True, env={**os.environ, "TMPDIR": str(self.tmp)})
         self.addCleanup(lambda: p.poll() is None and p.kill())
         for linea in p.stdout:
             if json.loads(linea).get("fase") == en:
@@ -290,6 +334,7 @@ class Orden(ConProyecto):
             with self.subTest(en):
                 self.assertEqual(128 + senal, self.parar(senal, en))
                 self.assertFalse(self.todas.exists())
+                self.assertEqual([], os.listdir(self.tmp))
         self.exportar()
         antes = self.bytes_de(self.todas)
         self.assertEqual(128 + signal.SIGTERM, self.parar(signal.SIGTERM, "comprobando"))
@@ -298,9 +343,10 @@ class Orden(ConProyecto):
 
     def test_lo_que_deja_una_matada_sin_avisar_lo_recoge_la_siguiente(self):
         self.parar(signal.SIGKILL, "mallando")
-        self.assertEqual(1, len(ocultas(self.todas)))
-        self.exportar()
-        self.assertEqual([ID], os.listdir(self.todas))
+        self.assertEqual((1, 1), (len(ocultas(self.todas)), len(os.listdir(self.tmp))))
+        with mock.patch.object(tempfile, "tempdir", str(self.tmp)):
+            self.exportar()
+        self.assertEqual(([ID], []), (os.listdir(self.todas), os.listdir(self.tmp)))
 
 
 if __name__ == "__main__":
