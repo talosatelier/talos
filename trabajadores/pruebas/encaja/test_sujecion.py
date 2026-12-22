@@ -1,8 +1,9 @@
 """Que el tornillo sujete lo que dice que une (revisión C3-R, hallazgos 1 a 4 y los mutantes m1, m2 y m6): el eje
 pasa por un agujero de cada pieza que atraviesa, la cabeza no se cuela por el agujero y apoya en la primera pieza; el
 largo se mide también sin fijación de ficha (con tuerca, el grueso más la tuerca supuesta; en plástico, la punta dentro
-de la pieza donde rosca); y la rosca de la ficha se lee entera (nula, ilegible, de paso, varias métricas). Cada recibo,
-validado contra contratos/."""
+de la pieza donde rosca); y la rosca de la ficha se lee entera (nula, ilegible, de paso, varias métricas). Un componente
+comprado bajo la cabeza o en medio (encargo 4) no da «sujeta» si su ficha no declara el agujero; y su cabeza se mide
+contra él montada, al girar y al montar (revisión 4). Cada recibo, validado contra contratos/."""
 
 from __future__ import annotations
 
@@ -287,6 +288,535 @@ class Cabeza(C.ConCarpeta):
         no_cubre = " | ".join(rec["alcance"]["no_cubre"])
         self.assertIn("más finos que el tramo", no_cubre)
         self.assertIn("juntas a 0°", no_cubre)
+
+
+
+def placa_comprada(*cajas, fijaciones=()) -> dict:
+    """La ficha de una placa de 20 × 20 × 2 (z = 0 a 2) y, además, las cajas dadas: (min, max[, parte])."""
+    f = C.ficha_bloque((-10, -10, 0), (10, 10, 2), fijaciones)
+    f["formas"] += [{**f["formas"][0], "min": list(a), "max": list(b), "parte": (*parte, "cuerpo")[0]}
+                    for a, b, *parte in cajas]
+    return f
+
+
+def con_componente(z_cabeza: float = 8, designacion: str = "M2x6", *, posicion=(0, 0), cabeza: str = "alomada",
+                   tapa: bool = False, ficha: dict | None = None, eje=(0, 0, -1)) -> tuple:
+    """(conjunto, sólidos, fichas): un bloque impreso de 20 × 20 × 6 con un agujero guía de Ø1,6 y, encima, una placa
+    comprada de 20 × 20 × 2 (z = 6 a 8, todo «medido») que aprieta un tornillo; con `tapa`, otra pieza impresa de 3 mm
+    encima de la placa, que queda en medio."""
+    x, y = posicion
+    piezas = [C.pieza("bloque")]
+    solidos = {"piezas/bloque.step": C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 6), [(0, 0)], 1.6).val()}
+    une, montaje = ["placa", "bloque"], [{"paso": "poner_placa", "mueve": ["placa"]}]
+    if tapa:
+        piezas.append(C.pieza("tapa", (0, 0, 8)))
+        solidos["piezas/tapa.step"] = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], C.AGUJERO).val()
+        une, montaje = ["tapa", *une], [*montaje, {"paso": "poner_tapa", "mueve": ["tapa"]}]
+    t = C.tornillo("t1", une, designacion, (x, y, z_cabeza), eje, rosca_en="plastico")
+    t["tornillo"]["cabeza"] = cabeza
+    c = C.conjunto(piezas, base="bloque", uniones=[t],
+                   componentes=[{"id": "placa", "ficha": "fichas/placa.json", "colocacion": {"posicion_mm": [0, 0, 6]}}],
+                   montaje=[{"direccion": [0, 0, -1], "recorrido_mm": 20, **p}
+                            for p in (*montaje, {"paso": "poner_t1", "mueve": ["t1"], "direccion": list(eje)})])
+    return c, solidos, {"fichas/placa.json": ficha or placa_comprada()}
+
+
+CONECTOR = ((1.5, -5, 2), (8, 5, 7))               # de la propia placa: 5 mm de alto, a 1,5 mm del eje del tornillo
+
+
+class SobreUnComponente(C.ConCarpeta):
+    """La ficha dibuja macizo un componente comprado: sin el agujero declarado en ella, con uno bajo la cabeza o en medio
+    no se puede decir que el tornillo sujeta. Lo que sí se mide contra esas formas, se mide."""
+
+    def de(self, *args, **k) -> tuple:
+        rec = self.encaja(*con_componente(*args, **k))
+        return rec, una(rec["datos"]["uniones"], union="t1")
+
+    def sin_comprobar(self, rec: dict) -> dict:
+        return una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")
+
+    def test_la_cabeza_sobre_una_placa_comprada_queda_a_mirar_y_nunca_dice_que_sujeta(self):
+        rec, u = self.de()
+        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "encaja_con_a_mirar"), rec["mensaje"])
+        self.assertIsNone(u["sujeta"])
+        self.assertEqual(u["cabeza"], {"tipo": "alomada", "diametro_mm": 4.0, "alto_mm": 1.6, "pieza": "placa",
+                                       "a_la_pieza_mm": 0.0, "a_la_pieza_incertidumbre_mm": 0.0})
+        self.assertEqual(u["no_sujeta"]["pieza"], "placa")
+        self.assertIn("macizas", u["no_sujeta"]["motivo"])
+        self.assertEqual(u["hueco_mm"], 0.0)
+        x = self.sin_comprobar(rec)
+        self.assertEqual((x["union"], x["componente"], x["metida_mm"], x["pisa_mm"]), ("t1", "placa", 0.0, 0.0))
+        self.assertEqual(x["texto"], "no se ha comprobado que el tornillo t1 sujete placa: su ficha no declara el agujero "
+                                     "por el que pasa y sus formas son macizas; la cabeza apoya en sus formas. A mirar en "
+                                     "el componente: que el M2 pase y que la cabeza (Ø4 mm) no se cuele. El aviso se "
+                                     "quita declarando ese agujero en su ficha, con su diámetro medido (una fijación con "
+                                     "rosca de tipo «paso»)")
+        self.assertEqual([a["tipo"] for a in rec["datos"]["a_mirar"]], ["agujero_sin_comprobar"])
+
+    def test_la_cabeza_2_mm_por_encima_de_la_placa_comprada_no_apoya(self):
+        rec, u = self.de(10, "M2x8")
+        self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "tornillo_no_sujeta"), rec["mensaje"])
+        self.assertIs(u["sujeta"], False)
+        self.assertEqual(u["cabeza"]["a_la_pieza_mm"], 2.0)
+        self.assertEqual(u["no_sujeta"], {"pieza": "placa", "motivo": "la cabeza queda a 2 mm de las formas de su ficha: "
+                                                                      "no apoya"})
+
+    def test_la_cabeza_en_el_aire_no_apoya_aunque_tenga_al_lado_algo_del_componente(self):
+        for nombre, conector, toca in (("lo_toca", ((2, -10, 2), (10, 10, 8)), 0.0), ("lo_pisa", CONECTOR, 0.0)):
+            with self.subTest(nombre):
+                rec = self.encaja(*con_componente(10, "M2x8", ficha=placa_comprada(conector)), nombre=nombre)
+                u = una(rec["datos"]["uniones"], union="t1")
+                self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+                self.assertEqual(u["cabeza"]["a_la_pieza_mm"], toca)        # el conector, no la placa de debajo
+                self.assertEqual(u["no_sujeta"]["motivo"], "la cabeza queda a 2 mm de las formas de su ficha: no apoya")
+
+    def test_la_cabeza_apoya_hasta_0_05_mm_y_a_0_06_no(self):
+        for z, sujeta, metida, dice in ((8.04, None, 0.0, "la cabeza apoya en sus formas"), (8.06, False, None, "a 0,06 mm"),
+                                        (7.96, None, 0.0, "la cabeza apoya en sus formas"),
+                                        (7.94, None, 0.06, "la cabeza queda metida 0,06 mm en sus formas")):
+            with self.subTest(z=z):
+                rec = self.encaja(*con_componente(z), nombre=f"z{z}")
+                u = una(rec["datos"]["uniones"], union="t1")
+                self.assertIs(u["sujeta"], sujeta, rec["mensaje"])
+                self.assertIn(dice, u["no_sujeta"]["motivo"])
+                if sujeta is None:
+                    self.assertEqual(self.sin_comprobar(rec)["metida_mm"], metida)
+
+    def test_la_cabeza_apoyada_con_otra_parte_encima_dice_que_apoya_y_cuanto_la_pisa(self):
+        rec, u = self.de(8, ficha=placa_comprada(((-10, -10, 3), (10, 10, 9)), ((8, 8, 2), (10, 10, 3))))
+        self.assertEqual((rec["veredicto"], u["sujeta"]), ("a_mirar", None), rec["mensaje"])
+        x = self.sin_comprobar(rec)
+        self.assertEqual((x["metida_mm"], x["pisa_mm"]), (0.0, 0.6))
+        self.assertIn("la cabeza apoya en sus formas, pero otra parte suya la pisa 0,6 mm", x["texto"])
+
+    def test_la_cabeza_apoyada_con_un_conector_en_su_sitio_dice_cuanto_sube(self):
+        rec, u = self.de(ficha=placa_comprada(CONECTOR))
+        self.assertEqual((rec["veredicto"], u["sujeta"]), ("a_mirar", None), rec["mensaje"])
+        x = self.sin_comprobar(rec)
+        self.assertEqual((x["metida_mm"], x["pisa_mm"]), (5.0, 0.0))
+        self.assertIn("la cabeza apoya en sus formas, pero otra parte suya ocupa su sitio: sube 5 mm por encima de "
+                      "su cara", x["texto"])
+
+    def test_un_conector_del_componente_de_en_medio_en_el_sitio_de_la_cabeza_se_dice(self):
+        c, solidos, fichas = con_componente(8.5, "M2x8", ficha=placa_comprada(CONECTOR))
+        c["piezas"].append(C.pieza("arandela", (0, 0, 8)))
+        solidos["piezas/arandela.step"] = C.con_agujeros(C.cilindro(0, 0, 0, 0.5, 1.4), [(0, 0)], 2.2).val()
+        c["uniones"][0]["une"] = ["arandela", "placa", "bloque"]
+        c["montaje"].insert(1, {**c["montaje"][0], "paso": "poner_arandela", "mueve": ["arandela"]})
+        rec = self.encaja(c, solidos, fichas)
+        self.assertIsNone(una(rec["datos"]["uniones"], union="t1")["sujeta"])
+        x = self.sin_comprobar(rec)
+        self.assertEqual((x["componente"], x["metida_mm"]), ("placa", 4.5))
+        self.assertIn("una parte suya ocupa el sitio de la cabeza: sube 4,5 mm por encima de su cara", x["texto"])
+        self.assertIn("que la cabeza (Ø4 mm) tenga sitio", x["texto"])
+
+    def test_con_la_placa_entera_por_encima_de_la_cara_de_la_cabeza_no_sujeta(self):
+        rec, u = self.de(6, "M2x6")
+        self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+        self.assertEqual(u["no_sujeta"], {"pieza": "placa", "motivo": "debajo de la cabeza no queda nada suyo: las "
+                                                                      "formas de su ficha acaban por encima de su cara"})
+
+    def test_la_cabeza_metida_1_mm_en_la_placa_maciza_dice_cuanto(self):
+        rec, u = self.de(7, "M2x6")
+        self.assertEqual(rec["veredicto"], "a_mirar", rec["mensaje"])
+        self.assertIsNone(u["sujeta"])
+        x = self.sin_comprobar(rec)
+        self.assertEqual(x["metida_mm"], 1.0)
+        self.assertIn("la cabeza queda metida 1 mm en sus formas: o ahí hay un rebaje que la ficha no dibuja, o choca", x["texto"])
+
+    def test_la_cabeza_metida_5_mm_dice_5_y_no_su_altura(self):
+        rec, u = self.de(11, "M2x8", ficha=C.ficha_bloque((-10, -10, 0), (10, 10, 10)))
+        x = self.sin_comprobar(rec)
+        self.assertEqual((u["sujeta"], x["metida_mm"], x["pisa_mm"]), (None, 5.0, 0.0))
+        self.assertIn("la cabeza queda metida 5 mm en sus formas", x["texto"])
+
+    def test_sin_nada_del_componente_bajo_la_cabeza_no_sujeta(self):
+        rec, u = self.de(posicion=(13, 0))
+        self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+        self.assertEqual(u["no_sujeta"], {"pieza": "placa", "motivo": "el eje no pasa por las formas de su ficha: queda a "
+                                                                      "3 mm de ellas"})
+
+    def test_con_el_eje_fuera_de_la_placa_no_sujeta_aunque_la_cabeza_pise_su_canto(self):
+        for x, lejos in ((11, "1"), (11.95, "1,95")):
+            with self.subTest(x=x):
+                rec = self.encaja(*con_componente(posicion=(x, 0)), nombre=f"x{x}")
+                u = una(rec["datos"]["uniones"], union="t1")
+                self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+                self.assertEqual(u["no_sujeta"]["motivo"], "el eje no pasa por las formas de su ficha: queda a "
+                                                           f"{lejos} mm de ellas")
+
+    def test_un_tornillo_torcido_que_solo_toca_con_el_borde_de_la_cabeza_no_dice_que_apoya(self):
+        a = math.radians(30)
+        rec, u = self.de(8 + 2 * math.sin(a), eje=(math.sin(a), 0, -math.cos(a)))
+        self.assertIsNone(u["sujeta"], rec["mensaje"])
+        self.assertIn("la cabeza solo toca sus formas con el borde: junto al eje quedan a 0,58 mm",
+                      self.sin_comprobar(rec)["texto"])
+        self.assertNotIn("apoya", self.sin_comprobar(rec)["texto"])
+        self.assertNotIn("El aviso se quita", self.sin_comprobar(rec)["texto"])          # con el agujero no basta
+
+    def test_el_eje_por_un_hueco_que_dibuja_la_ficha_no_es_que_no_pase(self):
+        marco = [((-10, -10, 0), (-1.2, 10, 2)), ((1.2, -10, 0), (10, 10, 2)), ((-10, -10, 0), (10, -1.2, 2)),
+                 ((-10, 1.2, 0), (10, 10, 2))]
+        ficha = placa_comprada(*marco)
+        ficha["formas"] = ficha["formas"][1:]                        # la placa, hecha de cuatro cajas alrededor del hueco
+        rec, u = self.de(ficha=ficha)
+        self.assertEqual((rec["veredicto"], u["sujeta"]), ("a_mirar", None), rec["mensaje"])
+        self.assertIn("su ficha no declara el agujero por el que pasa (sus formas dejan ahí un hueco de 2,4 mm); la "
+                      "cabeza apoya en sus formas", self.sin_comprobar(rec)["texto"])
+        rec = self.encaja(*con_componente(7, ficha=ficha), nombre="metida")
+        self.assertIn("(sus formas dejan ahí un hueco de 2,4 mm); la cabeza queda metida 1 mm en sus formas",
+                      self.sin_comprobar(rec)["texto"])
+
+    def test_la_cabeza_sobre_la_segunda_parte_de_un_componente_se_mide_contra_esa(self):
+        ficha = placa_comprada(((-5, -5, 0), (5, 5, 2), "salida"))
+        ficha["formas"][0]["min"] = [6, -10, 0]                      # el cuerpo queda a 6 mm del eje
+        rec, u = self.de(ficha=ficha)
+        self.assertEqual((rec["veredicto"], u["sujeta"], u["cabeza"]["a_la_pieza_mm"]), ("a_mirar", None, 0.0),
+                         rec["mensaje"])
+        self.assertIn("la cabeza apoya en sus formas", self.sin_comprobar(rec)["texto"])
+
+    def test_una_cabeza_avellanada_sobre_un_componente_queda_a_mirar_con_lo_medido(self):
+        """Dónde cae «bajo la cabeza» en una avellanada no lo dice el esquema: nada de eso es un «falla»."""
+        for nombre, args, ficha, dice in (
+                ("en_su_cara", (8,), None, "sus formas empiezan en el punto bajo la cabeza"),
+                ("enrasada", (6,), C.ficha_bloque((-10, -10, 0), (10, 10, 1)), "sus formas acaban en el punto bajo la "
+                                                                               "cabeza o por encima"),
+                ("en_el_aire", (11, "M2x10"), None, "sus formas empiezan 3 mm más allá del punto bajo la cabeza")):
+            with self.subTest(nombre):
+                rec = self.encaja(*con_componente(*args, cabeza="avellanada", ficha=ficha), nombre=nombre)
+                u = una(rec["datos"]["uniones"], union="t1")
+                self.assertEqual((rec["veredicto"], u["sujeta"]), ("a_mirar", None), rec["mensaje"])
+                self.assertEqual(sorted(a["tipo"] for a in rec["datos"]["a_mirar"]),
+                                 ["agujero_sin_comprobar", "cabeza_sin_modelar"])
+                x = self.sin_comprobar(rec)
+                self.assertEqual((x["metida_mm"], x["pisa_mm"]), (None, None))
+                self.assertIn(dice, x["texto"])
+                self.assertNotIn("la cabeza apoya", x["texto"])
+                self.assertIn("A mirar en el componente: que el M2 pase y que la cabeza asiente. Con ese agujero declarado "
+                              "en su ficha", x["texto"])
+                self.assertIn("quedaría solo lo de la cabeza", x["texto"])
+
+    def test_una_avellanada_con_el_eje_fuera_del_componente_no_sujeta(self):
+        rec, u = self.de(posicion=(13, 0), cabeza="avellanada")
+        self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+        self.assertIn("el eje no pasa por las formas de su ficha: queda a 3 mm", u["no_sujeta"]["motivo"])
+
+    def test_un_componente_en_medio_tampoco_dice_que_sujeta(self):
+        rec, u = self.de(11, "M2x10", tapa=True)
+        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "encaja_con_a_mirar"), rec["mensaje"])
+        self.assertIsNone(u["sujeta"])
+        self.assertEqual(u["cabeza"]["a_la_pieza_mm"], 0.0)          # la cabeza apoya en la tapa impresa
+        x = self.sin_comprobar(rec)
+        self.assertEqual((x["componente"], x["metida_mm"], x["pisa_mm"]), ("placa", 0.0, 0.0))
+        self.assertNotIn("cabeza", x["texto"])
+
+    def test_si_una_pieza_impresa_falla_el_motivo_es_el_suyo(self):
+        c, solidos, fichas = con_componente(11, "M2x10", tapa=True)
+        solidos["piezas/tapa.step"] = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], 5).val()
+        rec = self.encaja(c, solidos, fichas)
+        self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+        u = una(rec["datos"]["uniones"], union="t1")
+        self.assertEqual((u["sujeta"], u["no_sujeta"]["pieza"]), (False, "tapa"))
+        self.assertEqual(self.sin_comprobar(rec)["componente"], "placa")        # y lo de la placa se dice igual
+
+    def test_dos_componentes_seguidos_quedan_a_mirar_los_dos(self):
+        c, solidos, fichas = con_componente(10, "M2x8")
+        c["componentes"].append({**c["componentes"][0], "id": "separador", "colocacion": {"posicion_mm": [0, 0, 8]}})
+        c["uniones"][0]["une"] = ["separador", "placa", "bloque"]
+        c["montaje"].insert(1, {**c["montaje"][0], "paso": "poner_separador", "mueve": ["separador"]})
+        rec = self.encaja(c, solidos, fichas)
+        self.assertEqual(rec["veredicto"], "a_mirar", rec["mensaje"])
+        self.assertEqual([(a["componente"], a["metida_mm"]) for a in rec["datos"]["a_mirar"]],
+                         [("separador", 0.0), ("placa", 0.0)])
+        self.assertEqual(una(rec["datos"]["uniones"], union="t1")["no_sujeta"]["pieza"], "separador")
+
+    def test_un_tornillo_que_no_llega_al_componente_de_en_medio_no_lo_sujeta(self):
+        rec, u = self.de(11, "M2x2", tapa=True)
+        self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+        self.assertEqual(u["no_sujeta"], {"pieza": "placa", "motivo": "no llega a las formas de su ficha: le faltan 1 mm"})
+
+    def test_un_tornillo_al_que_le_faltan_dos_decimas_tampoco_llega(self):
+        for nombre, ficha, dice in (("a_0_2", C.ficha_bloque((-10, -10, 0), (10, 10, 1.8)),
+                                     "no llega a las formas de su ficha: le faltan 0,2 mm"),
+                                    ("a_ras", None, "no llega a entrar en las formas de su ficha: la punta se queda en su "
+                                                    "cara")):
+            with self.subTest(nombre):
+                rec = self.encaja(*con_componente(11, "M2x3", tapa=True, ficha=ficha), nombre=nombre)
+                self.assertEqual(rec["codigo"], "tornillo_no_sujeta", rec["mensaje"])
+                self.assertEqual(una(rec["datos"]["uniones"], union="t1")["no_sujeta"], {"pieza": "placa", "motivo": dice})
+
+    def test_un_asiento_dudoso_en_una_malla_no_tapa_lo_que_falla_en_un_componente_ni_al_reves(self):
+        for nombre, designacion, sujeta, culpable in (("falla", "M2x2", False, "placa"), ("a_mirar", "M2x10", None, "tapa")):
+            with self.subTest(nombre):
+                c, solidos, fichas = con_componente(11.05, designacion, tapa=True)       # a 0,05 ± 0,01 mm de la tapa
+                next(p for p in c["piezas"] if p["id"] == "tapa")["solido"] = "piezas/tapa.stl"
+                solidos["piezas/tapa.stl"] = solidos.pop("piezas/tapa.step")
+                rec = self.encaja(c, solidos, fichas, nombre=nombre)
+                u = una(rec["datos"]["uniones"], union="t1")
+                self.assertEqual((u["sujeta"], u["no_sujeta"]["pieza"]), (sujeta, culpable), rec["mensaje"])
+                tipos = {a["tipo"] for a in rec["datos"]["a_mirar"]} & {"agujero_sin_comprobar", "asiento_sin_decidir"}
+                self.assertEqual(tipos, {"agujero_sin_comprobar", "asiento_sin_decidir"} if sujeta is None else set())
+
+    def test_un_componente_al_final_sin_fijacion_no_dice_que_sujeta_y_no_repite_el_aviso(self):
+        placa = C.con_agujeros(C.caja(-5, -5, 0, 5, 5, 3), [(0, 0)], C.AGUJERO)
+        c = C.conjunto([C.pieza("placa")], base="placa",
+                       componentes=[{"id": "bloque", "ficha": "fichas/bloque.json",
+                                     "colocacion": {"posicion_mm": [0, 0, 0]}}],
+                       uniones=[C.tornillo("t1", ["placa", "bloque"], "M2x6", (0, 0, 3), rosca_en="metal")])
+        rec = self.encaja(c, {"piezas/placa.step": placa.val()}, {"fichas/bloque.json": C.ficha_bloque()})
+        u = una(rec["datos"]["uniones"], union="t1")
+        self.assertIsNone(u["sujeta"])
+        self.assertEqual(u["no_sujeta"], {"pieza": "bloque", "motivo": u["largo"]["sin_medir"]})
+        self.assertEqual([a["tipo"] for a in rec["datos"]["a_mirar"]], ["largo_sin_comprobar"])
+
+    def test_con_una_pieza_en_stl_debajo_tampoco_dice_que_sujeta(self):
+        c, solidos, fichas = con_componente()
+        c["piezas"][0]["solido"] = "piezas/bloque.stl"
+        rec = self.encaja(c, {"piezas/bloque.stl": solidos["piezas/bloque.step"]}, fichas)
+        u = una(rec["datos"]["uniones"], union="t1")
+        self.assertIsNone(u["sujeta"])
+        self.assertEqual(self.sin_comprobar(rec)["componente"], "placa")
+        self.assertEqual([a for a in rec["datos"]["a_mirar"] if a["tipo"] == "asiento_sin_decidir"], [])
+
+    def test_una_fijacion_en_una_parte_que_la_ficha_no_dibuja_deja_el_hueco_sin_medir_y_lo_dice(self):
+        ficha = C.ficha_bloque(fijaciones=[{"id": "f1", "en": "salida", "posicion": (0, 0, 0), "profundidad": 4}])
+        placa = C.con_agujeros(C.caja(-5, -5, 0, 5, 5, 3), [(0, 0)], C.AGUJERO)
+        c = C.conjunto([C.pieza("placa")], base="placa",
+                       componentes=[{"id": "servo", "ficha": "fichas/servo.json", "colocacion": {"posicion_mm": [0, 0, 0]}}],
+                       uniones=[C.tornillo("t1", ["placa", "servo"], "M2x6", (0, 0, 3), fijacion="f1", rosca_en="metal")])
+        rec = self.encaja(c, {"piezas/placa.step": placa.val()}, {"fichas/servo.json": ficha})
+        u = una(rec["datos"]["uniones"], union="t1")
+        self.assertTrue(u["sujeta"])
+        self.assertIsNone(u["hueco_mm"])
+        x = una(rec["datos"]["a_mirar"], tipo="hueco_sin_medir")
+        self.assertEqual(x["sin_material"], ["servo"])
+        self.assertEqual(x["texto"], "la ficha de servo no dibuja su salida, donde rosca el tornillo t1, así que no se ha "
+                                     "medido el hueco que cierra el tornillo al apretar")
+
+
+class AgujeroDeclarado(C.ConCarpeta):
+    """El agujero de paso que la ficha declara (una fijación con rosca de tipo `paso`), alineado con el tornillo: se usa
+    para decir si el tornillo pasa, si la cabeza se cuela y, con la cabeza apoyada, que sujeta (revisión 4, H2)."""
+
+    PASO = {"id": "esquina_1", "posicion": (0, 0, 2), "profundidad": 2, "tipo": "paso", "diametro": 2.4}
+
+    def de(self, *cajas, nombre: str = "trabajo", z: float = 8, designacion: str = "M2x6", cota: dict | None = None,
+           con: dict | None = None, **paso) -> tuple:
+        ficha = placa_comprada(*cajas, fijaciones=[{**self.PASO, **paso}])
+        if cota is not None:
+            ficha["fijaciones"][0]["rosca"]["diametro_agujero_mm"] = cota
+        rec = self.encaja(*con_componente(z, designacion, ficha=ficha, **(con or {})), nombre=nombre)
+        return rec, una(rec["datos"]["uniones"], union="t1")
+
+    def test_con_su_agujero_de_paso_declarado_y_la_cabeza_apoyada_sujeta_y_no_queda_nada_a_mirar(self):
+        rec, u = self.de()
+        self.assertEqual((rec["veredicto"], rec["codigo"], u["sujeta"], u["no_sujeta"]), ("pasa", "encaja", True, None),
+                         rec["mensaje"])
+        self.assertEqual(rec["datos"]["a_mirar"], [])
+        self.assertEqual(u["agujeros_de_ficha"], [{"componente": "placa", "fijacion": "esquina_1", "diametro_mm": 2.4}])
+
+    def test_un_agujero_menor_que_el_tornillo_no_lo_deja_pasar_y_uno_como_la_cabeza_la_deja_colar(self):
+        for diametro, sujeta, motivo in (
+                (1, False, "el M2 no pasa por el agujero de Ø1 mm que declara su ficha (esquina_1)"),
+                (1.95, False, "el M2 no pasa por el agujero de Ø1,95 mm que declara su ficha (esquina_1)"),
+                (2, True, None), (3.95, True, None),
+                (4, False, "la cabeza (Ø4) se cuela por el agujero de Ø4 mm que declara su ficha (esquina_1)"),
+                (5, False, "la cabeza (Ø4) se cuela por el agujero de Ø5 mm que declara su ficha (esquina_1)")):
+            with self.subTest(diametro=diametro):
+                rec, u = self.de(nombre=f"d{diametro}", diametro=diametro)
+                self.assertIs(u["sujeta"], sujeta, rec["mensaje"])
+                self.assertEqual(u["no_sujeta"], motivo and {"pieza": "placa", "motivo": motivo})
+                self.assertEqual(rec["codigo"], "encaja" if sujeta else "tornillo_no_sujeta")
+
+    def test_solo_cuenta_si_esta_alineado_con_el_tornillo_como_una_fijacion(self):
+        for nombre, paso, sujeta, dice in (
+                ("a_0_1", {"posicion": (0.1, 0, 2)}, True, None),
+                ("a_0_11", {"posicion": (0.11, 0, 2)}, None, "su ficha no declara el agujero por el que pasa"),
+                ("torcido", {"eje": (0.1, 0, -1)}, None, "su ficha no declara el agujero por el que pasa"),
+                ("desde_abajo", {"posicion": (0, 0, 0), "eje": (0, 0, 1)}, True, None),
+                ("con_rosca", {"tipo": "metrica"}, None, "su ficha no declara el agujero por el que pasa"),
+                ("justo", {"posicion": (0.1, 0, 2), "diametro": 2.1}, None,
+                 "el agujero de Ø2,1 mm que declara su ficha (esquina_1) queda a 0,1 mm del eje: al M2 no le queda aire")):
+            with self.subTest(nombre):
+                rec, u = self.de(nombre=nombre, **paso)
+                self.assertIs(u["sujeta"], sujeta, rec["mensaje"])
+                if dice:
+                    self.assertIn(dice, una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")["texto"])
+
+    def test_la_cota_del_agujero_sin_medir_cuenta_como_las_demas_de_la_ficha(self):
+        rec, u = self.de(cota={"valor": 2.4, "estado": "fuente", "fuente": "hoja"})
+        self.assertIs(u["sujeta"], True)
+        [x] = rec["datos"]["a_mirar"]
+        self.assertEqual((x["tipo"], x["componente"], x["datos"]),
+                         ("ficha_sin_medir", "placa", ["fijaciones.esquina_1.rosca.diametro_agujero_mm"]))
+
+    def test_un_agujero_de_paso_sin_su_diametro_queda_a_mirar_y_dice_que_falta(self):
+        rec, u = self.de(cota={"valor": None, "estado": "no_publicado"})
+        self.assertIsNone(u["sujeta"], rec["mensaje"])
+        self.assertIn("su ficha declara ahí un agujero de paso (esquina_1) sin su diámetro",
+                      una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")["texto"])
+
+    def test_un_agujero_que_no_llega_a_todo_lo_que_atraviesa_el_tornillo_no_basta(self):
+        """Dos orejas del mismo componente, una encima de la otra, y solo la de arriba con su agujero declarado."""
+        rec, u = self.de(((-10, -10, 4), (10, 10, 5)), ((8, 8, 2), (10, 10, 4)), z=11, designacion="M2x10",
+                         posicion=(0, 0, 5), profundidad=1)
+        self.assertIsNone(u["sujeta"], rec["mensaje"])
+        self.assertIn("el agujero que declara su ficha (esquina_1) no llega a todo lo que atraviesa: entre 3 y 5 mm bajo la "
+                      "cabeza sus formas son macizas", una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")["texto"])
+
+    def test_con_el_agujero_declarado_la_cabeza_metida_sigue_a_mirar_y_dice_como_se_quita(self):
+        rec, u = self.de(CONECTOR)
+        self.assertIsNone(u["sujeta"], rec["mensaje"])
+        x = una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")
+        self.assertEqual(x["metida_mm"], 5.0)
+        self.assertNotIn("no declara", x["texto"])
+        self.assertIn("El aviso se quita dibujando en las formas de su ficha el sitio de la cabeza", x["texto"])
+
+    def test_un_componente_en_medio_con_su_agujero_declarado_sujeta(self):
+        for diametro, sujeta in ((2.4, True), (6, True), (1.5, False)):       # la cabeza apoya en la tapa, no se cuela aquí
+            with self.subTest(diametro=diametro):
+                rec, u = self.de(nombre=f"d{diametro}", z=11, designacion="M2x10", diametro=diametro, con={"tapa": True})
+                self.assertIs(u["sujeta"], sujeta, rec["mensaje"])
+
+    def test_una_avellanada_con_el_agujero_declarado_queda_a_mirar_por_su_asiento(self):
+        rec, u = self.de(con={"cabeza": "avellanada"})
+        self.assertIsNone(u["sujeta"], rec["mensaje"])
+        self.assertEqual(sorted(a["tipo"] for a in rec["datos"]["a_mirar"]), ["agujero_sin_comprobar", "cabeza_sin_modelar"])
+        self.assertIn("la cabeza avellanada no se modela", una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")["texto"])
+
+    def test_con_tuerca_en_una_fijacion_de_paso_menor_que_el_tornillo_no_pasa(self):
+        for diametro, sujeta in ((2.4, True), (1.5, False)):
+            with self.subTest(diametro=diametro):
+                placa = C.con_agujeros(C.caja(-5, -5, 0, 5, 5, 3), [(0, 0)], C.AGUJERO)
+                c = C.conjunto([C.pieza("tapa")], base="tapa",
+                               componentes=[{"id": "placa", "ficha": "fichas/placa.json",
+                                             "colocacion": {"posicion_mm": [0, 0, -2]}}],
+                               uniones=[C.tornillo("t1", ["tapa", "placa"], "M2x8", (0, 0, 3), fijacion="esquina_1")])
+                ficha = placa_comprada(fijaciones=[{**self.PASO, "diametro": diametro, "profundidad": 5}])
+                rec = self.encaja(c, {"piezas/tapa.step": placa.val()}, {"fichas/placa.json": ficha}, nombre=f"d{diametro}")
+                self.assertIs(una(rec["datos"]["uniones"], union="t1")["sujeta"], sujeta, rec["mensaje"])
+
+
+class CabezaContraElComponente(C.ConCarpeta):
+    """La cabeza de un tornillo contra el componente que aprieta o atraviesa, al girar y al montar (revisión 4, H1). El
+    vástago no: su agujero no lo dibuja la ficha."""
+
+    def servo(self, brazo: str = "salida", z_brazo: float = 2.5, *, arandelas: bool = False, limites=(-100, 100),
+              hacia_t1: bool = False, al_brazo: str | None = None, nombre: str = "trabajo") -> dict:
+        """Un servo comprado atornillado por sus dos orejas (z = 6 a 8) a un bloque, con una barra que gira a la altura
+        de las cabezas (z = 8 a 9,6): dibujada en la `salida` de su ficha (hacia +Y o, `hacia_t1`, sobre un tornillo) o,
+        si no, en el brazo impreso. Con `al_brazo` (una designación), un tornillo por el eje une el brazo a la salida."""
+        h = 0.5 if arandelas else 0
+        barra = ((-2, -2, z_brazo + h), (16, 2, z_brazo + 2 + h) if hacia_t1 else (2, 16, z_brazo + 2 + h))
+        cubo = [{"id": "cubo", "en": "salida", "posicion": (0, 0, 6), "profundidad": 6}] if al_brazo else []
+        ficha = {**C.ficha_bloque((-16, -6, 0), (16, 6, 2), cubo), "tipo": "actuador", "actuador": C.FICHA_XL330["actuador"],
+                 "fuentes": C.FICHA_XL330["fuentes"]}
+        dato = ficha["masa_g"]
+        ficha["actuador"] = {**ficha["actuador"], "eje": {"punto_mm": {**dato, "valor": [0, 0, 0]}, "direccion": [0, 0, 1]}}
+        formas = [((-2, -2, 2.1), (2, 2, 6))] + ([barra] if brazo == "salida" else [])
+        ficha["formas"] += [{**ficha["formas"][0], "parte": "salida", "min": list(a), "max": list(b)} for a, b in formas]
+        pieza = C.caja(-2, 16, 0, 2, 30, 3) if brazo == "salida" else C.caja(-2, 2.2, 0, 2, 30, 2)
+        if al_brazo:
+            pieza = C.con_agujeros(C.caja(-3, -3, 0, 3, 30, 2), [(0, 0)], C.AGUJERO)
+        solidos = {"piezas/bloque.step": C.con_agujeros(C.caja(-20, -20, 0, 20, 20, 6), [(-12, 0), (12, 0)], 1.6).val(),
+                   "piezas/brazo.step": pieza.val()}
+        piezas = [C.pieza("bloque"), C.pieza("brazo", (0, 0, 6 + z_brazo + h))]
+        une = ["servo", "bloque"]
+        if arandelas:
+            solidos["piezas/arandela.step"] = C.con_agujeros(C.cilindro(0, 0, 0, 0.5, 2), [(0, 0)], 2.2).val()
+            piezas += [C.pieza(f"a{i}", (x, 0, 8), "piezas/arandela.step") for i, x in enumerate((-12, 12))]
+        def baja(paso, *mueve):
+            return {"paso": paso, "mueve": list(mueve), "direccion": [0, 0, -1], "recorrido_mm": 30}
+        c = C.conjunto(piezas, base="bloque",
+                       montaje=[baja("poner_servo", "servo"), *(baja(f"poner_{p['id']}", p["id"]) for p in piezas[2:]),
+                                baja("atornillar", "t0", "t1"), baja("poner_brazo", "brazo")],
+                       componentes=[{"id": "servo", "ficha": "fichas/servo.json", "colocacion": {"posicion_mm": [0, 0, 6]}}],
+                       uniones=[C.tornillo(f"t{i}", [f"a{i}", *une] if arandelas else une, "M2x8" if arandelas else "M2x6",
+                                           (x, 0, 8 + h), rosca_en="plastico") for i, x in enumerate((-12, 12))],
+                       juntas=[{"id": "giro", "tipo": "giro", "padre": "bloque", "hijo": "brazo", "actuador": "servo",
+                                "eje": {"punto_mm": [0, 0, 6], "direccion": [0, 0, 1]}, "limites_grados": list(limites)}])
+        if al_brazo:
+            c["uniones"].append(C.tornillo("t2", ["brazo", "servo"], al_brazo, (0, 0, 8 + z_brazo + h), fijacion="cubo",
+                                           rosca_en="plastico"))
+            c["montaje"].append(baja("atornillar_brazo", "t2"))
+        return self.encaja(c, solidos, {"fichas/servo.json": ficha}, nombre=nombre)
+
+    def test_lo_que_gira_del_propio_servo_y_da_en_las_cabezas_que_lo_atornillan_es_choque_al_girar(self):
+        libres = {}
+        for nombre, k in (("pieza", {"brazo": "pieza"}), ("salida", {}), ("con_arandelas", {"arandelas": True})):
+            with self.subTest(nombre):
+                rec = self.servo(nombre=nombre, **k)
+                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_al_girar"), rec["mensaje"])
+                [b] = rec["datos"]["barrido"]
+                libres[nombre] = (b["libre_desde_grados"], b["libre_hasta_grados"])
+                self.assertIn(b["primer_choque_positivo"]["b"], ("t0", "t1"))
+        self.assertEqual(libres["pieza"], (-70.3, 70.3))
+        self.assertEqual(libres["salida"], libres["pieza"])                 # la misma barra, el mismo choque
+        self.assertEqual(libres["con_arandelas"], libres["pieza"])
+
+    def test_con_la_barra_por_encima_de_las_cabezas_gira_libre_y_el_aire_justo_queda_a_mirar(self):
+        for nombre, z, cerca in (("a_0_1", 3.7, 0.1), ("a_0_5", 4.1, None)):       # las cabezas acaban en z = 3,6
+            with self.subTest(nombre):
+                rec = self.servo(z_brazo=z, nombre=nombre)
+                self.assertEqual(rec["veredicto"], "a_mirar", rec["mensaje"])
+                [b] = rec["datos"]["barrido"]
+                self.assertEqual((b["libre_desde_grados"], b["libre_hasta_grados"]), (-100, 100))
+                justos = [a for a in rec["datos"]["a_mirar"] if a["tipo"] == "par_cercano_sin_holgura"]
+                self.assertEqual({(a["a"], a["b"], a["distancia_mm"]) for a in justos},
+                                 {("servo.salida", t, 0.1) for t in ("t0", "t1")} if cerca else set())
+
+    def test_montada_bajo_lo_que_gira_del_componente_el_aire_justo_se_dice_sin_angulo_y_dentro_es_choque(self):
+        rec = self.servo(z_brazo=3.7, hacia_t1=True, nombre="a_0_1")
+        [x] = [a for a in rec["datos"]["a_mirar"] if a["tipo"] == "par_cercano_sin_holgura"]
+        self.assertEqual((x["a"], x["b"], x["distancia_mm"], x["junta"]), ("servo.salida", "t1", 0.1, None), x["texto"])
+        rec = self.servo(hacia_t1=True, nombre="dentro")
+        self.assertEqual(rec["codigo"], "choque_al_girar", rec["mensaje"])
+        self.assertEqual([a["b"] for a in rec["datos"]["a_mirar"] if a["tipo"] == "par_cercano_sin_holgura"], [])
+
+    def test_el_vastago_por_dentro_de_su_componente_no_es_choque_y_no_cubre_lo_dice(self):
+        rec = self.servo(z_brazo=4.1)
+        self.assertEqual(rec["datos"]["choques"], [])
+        self.assertTrue(any("vástago" in x and "componente que aprieta o atraviesa" in x
+                            for x in rec["alcance"]["no_cubre"]), rec["alcance"]["no_cubre"])
+
+    def test_un_tornillo_que_gira_con_la_salida_y_cuya_punta_entra_en_el_cuerpo_del_servo_no_se_mira(self):
+        """Del brazo (z = 12 a 14) a la salida (8,1 a 12) con un M2x8: la punta, 2 mm dentro del cuerpo (6 a 8), quieto."""
+        rec = self.servo("pieza", 6, al_brazo="M2x8")
+        self.assertEqual(rec["codigo"], "encaja_con_a_mirar", rec["mensaje"])
+        [b] = rec["datos"]["barrido"]
+        self.assertEqual((b["libre_desde_grados"], b["libre_hasta_grados"]), (-100, 100))
+
+    def montaje(self, *args, nombre: str = "trabajo", **k) -> tuple:
+        rec = self.encaja(*con_componente(*args, **k), nombre=nombre)
+        return rec, una(rec["datos"]["montaje"], paso="poner_t1")
+
+    def test_una_pantalla_del_componente_encima_del_tornillo_no_lo_deja_entrar(self):
+        rec, p = self.montaje(ficha=placa_comprada(((-10, -10, 8), (10, 10, 12)), ((8, 8, 2), (10, 10, 8))))
+        self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "no_se_puede_montar"), rec["mensaje"])
+        self.assertIs(p["libre"], False)
+        [ch] = p["choques"]
+        self.assertEqual((ch["a"], ch["b"], ch["mm"]), ("t1", "placa.cuerpo", 4.5))      # la cabeza acaba en 3,6
+
+    def test_si_la_cabeza_ya_esta_metida_montada_el_paso_queda_sin_decidir_y_no_choca(self):
+        rec, p = self.montaje(7)
+        self.assertEqual(rec["veredicto"], "a_mirar", rec["mensaje"])
+        self.assertIsNone(p["libre"])
+        self.assertEqual(p["choques"], [])
+        self.assertIn("tampoco se sabe si entra hasta ahí", una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")["texto"])
+
+    def test_metida_montada_pero_con_una_pantalla_mas_arriba_si_choca(self):
+        rec, p = self.montaje(7, ficha=placa_comprada(((-10, -10, 8), (10, 10, 12)), ((8, 8, 2), (10, 10, 8))))
+        self.assertEqual(rec["codigo"], "no_se_puede_montar", rec["mensaje"])
+        self.assertIs(p["libre"], False)
+
+    def test_un_pozo_que_la_ficha_dibuja_deja_entrar_la_cabeza(self):
+        """La cabeza (Ø4) al fondo de un pozo de 5 × 5 y 8 mm de hondo hecho con las formas de la ficha."""
+        paredes = [((-10, -10, 2), (-2.5, 10, 10)), ((2.5, -10, 2), (10, 10, 10)), ((-10, -10, 2), (10, -2.5, 10)),
+                   ((-10, 2.5, 2), (10, 10, 10))]
+        rec, p = self.montaje(ficha=placa_comprada(*paredes))
+        self.assertIs(p["libre"], True, rec["mensaje"])
+        x = una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")
+        self.assertEqual((x["metida_mm"], x["pisa_mm"]), (0.0, 0.0))
 
 
 if __name__ == "__main__":

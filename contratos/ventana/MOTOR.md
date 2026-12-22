@@ -188,7 +188,7 @@ sets them): `inicio` {modelo, herramientas, mcp}, `texto_parcial`, `texto`, `usa
 ## 5. «Bring your own agent» (B) — Claude
 
 TALOS already has `talos-mcp`. In Settings, a «Use TALOS from your agent» section gives, for the open project, the
-command and the MCP configuration block ready to copy (Claude Code, Claude Desktop, Codex, Hermes, Cursor and generic),
+command and the MCP configuration block ready to copy (Claude Code, Claude Desktop, Codex, Hermes, Grok Build and generic),
 and says what it does **not** cover: the sandbox and the permissions are those of that program, not TALOS's. The desktop
 app shows the parts and the receipts the same as today, through the disk.
 

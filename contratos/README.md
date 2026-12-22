@@ -9,8 +9,8 @@
 | `conjunto.schema.json` | The **assembly** (`talos-conjunto/1`): printed parts, bought components, connections, joints (v0.10: `actuador_cuerpo_en`), clearances, assembly steps and loads |
 | `ejemplos/conjunto_rodilla.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
 | `ficha.schema.json` | The **datasheet** of a bought component (`talos-ficha/1`, D-051): each value with its provenance, the envelope as simple shapes, fixings, actuator and (v0.9) the `zonas` it needs kept free. The datasheets live in `fichas/` (today, `xl330-m288-t.json`) |
-| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2 and 0.4.1 since D5b; `simula` and `aguanta` 0.2.0 since D2; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
-| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 24, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
+| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b and 0.5.1 since brief 4; `simula` and `aguanta` 0.2.0 since D2; `simula` 0.2.1 since F2b and 0.2.2 since brief 4; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
+| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 27, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `cargas.schema.json` | The **loads file** (`talos-cargas/1`): what `simula` leaves in `salida/cargas.json` for `aguanta` |
 | `ejemplos/cargas_rodilla.json` | The loads file of the knee from `probetas/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
 | `materiales.schema.json` | The **materials table** (`talos-materiales/1`) of `aguanta`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`fuente` or `probeta`) and its source, and whether it is confirmed with a test specimen. The default one ships with the command (`trabajadores/talos_trabajadores/aguanta/materiales.json`: PLA and PETG from the Bambu Lab datasheets) |
@@ -586,6 +586,46 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 - **Fields:** `entre_capas` in `concentracion`, only in those rows; in them, `alto_mm` is how far the wide side touching
   the corner rises. None changes name or place.
 - **What it still does not answer:** D-174 (1) changes with D-202; what remains, in D-203.
+
+## What v0.18 fixes (brief 4: a whole robot; `encaja` 0.5.1, `simula` 0.2.2)
+
+- **A screw with its head on a bought component gives a receipt.** 0.5.0 crashed (`caida`, no receipt from the command)
+  if the first of `une` was a component. The shapes of a datasheet are solid, without holes. If the datasheet does not
+  declare the hole the screw goes through, `datos.uniones[].sujeta` is null, with the reason in `no_sujeta`, and
+  `agujero_sin_comprobar` goes to `datos.a_mirar`. What can be measured against those shapes does fail
+  (`tornillo_no_sujeta`): the axis does not go through the component, nothing of it is left under the head, the head does
+  not rest or the screw does not reach it.
+- **The datasheet can declare that hole, and then the warning goes away for a reason:** a fixing with `rosca.tipo`
+  `paso`, its `diametro_agujero_mm` and, as useful depth, what it measures from face to face. It counts if it is in line
+  with the screw (0.1 mm, like a fixing; it does not matter from which side). Smaller than the screw, it does not go
+  through; not smaller than the head, the head slips through: both, `tornillo_no_sujeta`. In between, with the head
+  resting, `sujeta` is true. The hole used is in `datos.uniones[].agujeros_de_ficha`, and its figures, if not «medido»,
+  in `ficha_sin_medir`.
+- **Two measurements of the head, not one.** `metida_mm`: how far the component's material that reaches the underside of
+  the head rises above it (a recess the datasheet does not draw, a connector next to the hole, or a clash). `pisa_mm`:
+  how far another part of the component comes into the head from above. Both 0 if the head has its room, and null with a
+  countersunk head, which is not modelled: with it, what is measured is said, and nothing about its seat fails.
+- **The same for a component in the middle of `une`:** 0.5.0 gave `sujeta` true, and even «pasa», without having looked at
+  its hole and without saying so. A 0.5.0 «pasa» of such an assembly is «a mirar» today, unless its datasheet declares the
+  hole. **For the last one, without `fijacion`,** `sujeta` is null for the reason `largo_sin_comprobar` already gave.
+- **A fixing in a part its datasheet does not draw** (a servo's output without a shape) also crashed `encaja`:
+  `hueco_mm` is null and `hueco_sin_medir` says which part is missing.
+- **The head is also checked against the components of its own `une`** (0.5.0 left out the whole screw, because the
+  datasheet does not draw its hole): when rotating, against each part that is in another rigid group (`choque_al_girar`,
+  and the clearance, like with the rest); along its assembly step (`no_se_puede_montar`); and assembled, where a head
+  that is inside the shapes is left to review, and its step gets `libre` null. **The shank against that component is
+  still not checked** (`alcance.no_cubre`). A 0.5.0 «encaja» with a servo that hits its own screws is `choque_al_girar`
+  today.
+- An assembly without any of this gets the same 0.5.0 receipt, with the new version and that line in `no_cubre`.
+- **`simula` 0.2.2 no longer runs out of memory with 15 joints or more in a chain.** It listed the 3¹⁵ combinations of
+  limits and zero before choosing 20 000; now it chooses them without the list. They are the same 20 000: postures,
+  torques and loads file do not change by a single digit. **What is left is time:** with a single very long chain `simula`
+  can run into its time limit (30 s in `ejecutores.ejemplo.json`), and then there is only `tiempo_agotado`, without any
+  number: 20 joints took 8 s of CPU; 40, 59 s. Several short chains are not affected (six legs of four joints, 2 s).
+- **`simula` says what «sostiene» does not:** the base is fixed to the world, so whether the assembly tips over or falls is
+  not checked (`alcance.no_cubre`). The verdict does not change.
+- **New cases:** `cabeza-sobre-un-componente`, `agujero-de-paso-declarado` and
+  `salida-del-servo-contra-sus-tornillos`.
 
 ## Rules
 

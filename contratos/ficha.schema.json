@@ -852,11 +852,11 @@
               "$ref": "#/$defs/texto"
             },
             "profundidad_util_mm": {
-              "description": "Largo de agujero en el que el tornillo puede agarrar, contado desde el final del tramo libre.",
+              "description": "Largo de agujero en el que el tornillo puede agarrar, contado desde el final del tramo libre; en uno de `paso`, lo que mide de una cara a la otra.",
               "$ref": "#/$defs/positivo"
             },
             "diametro_agujero_mm": {
-              "description": "Diámetro del agujero donde agarra el tornillo.",
+              "description": "Diámetro del agujero donde agarra el tornillo; en uno de `paso`, del agujero por el que pasa (`encaja` lo compara con el tornillo y con su cabeza).",
               "$ref": "#/$defs/positivo"
             },
             "tramo_libre_mm": {

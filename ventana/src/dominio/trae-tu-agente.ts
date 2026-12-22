@@ -70,7 +70,7 @@ function yamlTexto(v: string | string[]): string {
   return JSON.stringify(v).replace(/[\u0080-\u009f\u2028\u2029\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
 
-/** La entrada `mcpServers.talos` que usan Claude Code, Claude Desktop y Cursor. */
+/** La entrada `mcpServers.talos` que usan Claude Code, Claude Desktop y Grok Build. */
 function jsonMcp(c: Conexion, extra: Record<string, unknown> = {}): string {
   const servidor = { ...extra, command: c.orden, args: c.args, ...(Object.keys(c.env).length > 0 ? { env: c.env } : {}) }
   return JSON.stringify({ mcpServers: { [NOMBRE_SERVIDOR]: servidor } }, null, 2)
@@ -113,10 +113,12 @@ export function bloquesParaTuAgente(c: Conexion): Bloque[] {
       nota: t('tuAgente.hermes.nota'),
     },
     {
-      id: 'cursor', programa: 'Cursor', formato: 'json',
+      // Cursor se llama Grok Build desde el 30-11-2026 y sigue leyendo `.cursor/mcp.json`: el id y la ruta se quedan.
+      id: 'cursor', programa: 'Grok Build', formato: 'json',
       donde: t('tuAgente.cursor.donde'),
       texto: jsonMcp(c, { type: 'stdio' }),
       fuente: 'https://docs.grok.com/build/agents-window/mcp',
+      nota: t('tuAgente.cursor.nota'),
     },
     {
       id: 'generico', programa: t('tuAgente.generico.programa'), formato: 'orden',

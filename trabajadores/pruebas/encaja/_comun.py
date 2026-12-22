@@ -129,9 +129,10 @@ def ficha_bloque(caja_min=(-5, -5, -10), caja_max=(5, 5, 0), fijaciones=(), esta
                         "estado": estado, **fuente, **nota}],
             "fijaciones": [{"id": f["id"], "en": f.get("en", "cuerpo"), "posicion_mm": dato(list(f["posicion"])),
                             "eje": list(f.get("eje", (0, 0, -1))),
-                            "rosca": {"tipo": "metrica", "designacion": dato("M2"),
+                            "rosca": {"tipo": f.get("tipo", "metrica"), "designacion": dato("M2"),
                                       "profundidad_util_mm": dato(f["profundidad"]),
-                                      **({"tramo_libre_mm": dato(f["tramo_libre"])} if "tramo_libre" in f else {})},
+                                      **({"tramo_libre_mm": dato(f["tramo_libre"])} if "tramo_libre" in f else {}),
+                                      **({"diametro_agujero_mm": dato(f["diametro"])} if "diametro" in f else {})},
                             "par_apriete_nm": dato(0.2)} for f in fijaciones]}
 
 
