@@ -65,6 +65,14 @@ def _ha_cambiado(ruta: str) -> Fallo:
     return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: pasa otra vez «{SIMULA}» y vuelve a exportar.")
 
 
+def dependencias() -> tuple:
+    """(comun.solido, encaja.geometria), con mujoco ya cargado, o Fallo si falta algo."""
+    try:
+        return SO._dependencias()
+    except SO.SinDependencia as e:
+        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
+
+
 def con_giro(L: SO.Lectura):
     """Para si una junta no puede girar. `simula` la admite; MuJoCo lee dos límites iguales como que no los tiene."""
     for j in L.c["juntas"]:
@@ -83,14 +91,12 @@ def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
                "parametros": {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {},
                "entradas": [{k: e.get(k) for k in ("papel", "ruta", "sha256", "bytes")} for e in PR.entradas(r)
                             if e.get("papel") in PAPELES]}
+    S, G = dependencias()
     try:
-        S, G = SO._dependencias()
         pet = peticion.leer(trabajo, carpeta.raiz)
         L = SO._leer(S, G, pet)
         masas = SO._masas(L)
         con_giro(L)
-    except SO.SinDependencia as e:
-        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
     except PeticionMal:
         raise Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.") from None
     except Parada as p:

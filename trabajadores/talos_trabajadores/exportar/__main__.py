@@ -49,6 +49,17 @@ def _libre(sitio: Path, conjunto: str):
                                   "nombre.")
 
 
+def _bibliotecas():
+    """Carga de una vez todo lo que hace falta, sin que una parada lo corte a medias. Las funciones que lo piden después ya lo
+    encuentran cargado."""
+    with D.sin_parar():
+        from .proyecto import dependencias
+        dependencias()
+        import scipy.spatial  # noqa: F401 — lo pide choques.envolvente_mm3
+
+        from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+
+
 def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> dict:
     """Exporta el conjunto. → {"id": el de lo que ha dejado} y, si la de antes no estaba como se dejó, su nombre de ahora en
     "apartada"."""
@@ -58,8 +69,9 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> dict:
     with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
             tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
         D.restos(Path(tempfile.gettempdir()), MARCA)
-        _libre(todas / ident, conjunto)
         _fase("leyendo")
+        _bibliotecas()
+        _libre(todas / ident, conjunto)
         from . import proyecto as P
         from .exportado import como_se_dejo
         copia = P.copiar(carpeta, conjunto, Path(aparte))

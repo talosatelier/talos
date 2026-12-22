@@ -438,6 +438,60 @@ class Orden(ConProyecto):
         self.assertEqual(antes, self.bytes_de(self.todas))
         self.assertEqual([ID], os.listdir(self.todas))
 
+    def al_importar(self, senal, modulo: str) -> tuple:
+        """Corre la orden mandándose `senal` justo cuando va a cargar ese módulo. → (código, líneas, señales que tenía bloqueadas
+        cada proceso lanzado mientras tanto)"""
+        guion = f"""if True:
+            import os, runpy, signal, subprocess, sys
+            de = subprocess.Popen
+            class Popen(de):
+                def __init__(self, *a, **k):
+                    super().__init__(*a, **k)
+                    print("bloqueadas", [x for x in open(f"/proc/{{self.pid}}/status") if x.startswith("SigBlk")], file=sys.stderr)
+            subprocess.Popen = Popen
+            falta = [{modulo!r}]
+            def gancho(que, args):
+                if que == "import" and args[0] in falta:
+                    falta.clear()
+                    os.kill(os.getpid(), {int(senal)})
+            sys.addaudithook(gancho)
+            sys.argv[0] = "exportar"
+            runpy.run_module("talos_trabajadores.exportar", run_name="__main__", alter_sys=True)"""
+        rc, x, err = self.correr([sys.executable, "-c", guion, *self.args()[3:]])
+        return rc, x, re.findall(r"bloqueadas .*SigBlk:\\t(\w+)", err)
+
+    def test_parada_mientras_cargan_las_bibliotecas_sale_como_cualquier_otra(self):
+        # dentro de un `import`, networkx se tragaba la parada y seguía hasta el final; con vtk salía «falta una dependencia», y con
+        # trimesh, un fallo nuestro
+        for senal, modulo in ((signal.SIGTERM, "networkx.classes.multigraph"), (signal.SIGINT, "vtkmodules.vtkRenderingLabel"),
+                              (signal.SIGTERM, "trimesh.exchange.ply"), (signal.SIGTERM, "mujoco")):
+            with self.subTest(modulo):
+                rc, x, bloqueadas = self.al_importar(senal, modulo)
+                self.assertEqual((128 + senal, [{"fase": "leyendo", "hecho": 0, "total": 5}]), (rc, x))
+                self.assertFalse(self.todas.exists())
+                # mujoco lanza un proceso al cargarse (glfw): se le puede parar como a cualquiera
+                self.assertLessEqual(set(bloqueadas), {"0" * 16})
+
+    def test_despues_de_leer_ya_no_se_carga_nada(self):
+        # lo que se cargue más tarde ya no está a salvo de una parada
+        guion = """if True:
+            import signal, sys
+            from talos_trabajadores.comun import demostracion as D
+            from talos_trabajadores.exportar import __main__ as X
+            tarde, correr = [], D.correr
+            def gancho(que, args):
+                if que == "import" and activo and signal.getsignal(signal.SIGTERM) is D._parar \\
+                        and args[0] not in (*sys.modules, *sys.builtin_module_names):
+                    tarde.append(args[0])
+            activo = []
+            D.correr = lambda *a: activo.append(1) or correr(*a)
+            sys.addaudithook(gancho)
+            rc = X.main(sys.argv[1:])
+            activo.clear()
+            print(rc, tarde)"""
+        p = subprocess.run([sys.executable, "-c", guion, *self.args()[3:]], capture_output=True, text=True, timeout=300)
+        self.assertEqual("0 []", p.stdout.splitlines()[-1], p.stderr)
+
     def test_lo_que_deja_una_matada_sin_avisar_lo_recoge_la_siguiente(self):
         self.parar(signal.SIGKILL, "mallando")
         self.assertEqual((1, 1), (len(ocultas(self.todas)), len(os.listdir(self.tmp))))

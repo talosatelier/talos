@@ -63,6 +63,22 @@ def ya_no_se_para():
         signal.signal(s, signal.SIG_IGN)
 
 
+@contextmanager
+def sin_parar():
+    """Lo de dentro no se corta: si llega una señal, espera a que acabe. Para cargar bibliotecas, que en medio de un `import` se
+    tragan un `Parado` o lo convierten en que falta algo. La señal se apunta, y no se bloquea en el sistema (pthread_sigmask),
+    porque un bloqueo lo heredan los procesos que se lancen, y mujoco lanza uno al cargarse."""
+    llegadas: list = []
+    antes = {s: signal.signal(s, lambda senal, _marco: llegadas.append(senal)) for s in SENALES}
+    try:
+        yield
+    finally:
+        for s, como in antes.items():
+            signal.signal(s, como)
+        if llegadas:
+            signal.raise_signal(llegadas[0])
+
+
 def decir(x: dict):
     sys.stdout.write(json.dumps(x, ensure_ascii=False) + "\n")
     sys.stdout.flush()
