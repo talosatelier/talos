@@ -25,7 +25,7 @@ from scipy.spatial.transform import Rotation
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.comun.ficha import _solido_de_forma, colocar
 from talos_trabajadores.exportar import __main__ as X
-from talos_trabajadores.exportar import juez_usd
+from talos_trabajadores.exportar import juez, juez_usd
 from talos_trabajadores.exportar.juez import MUESTRA, _matriz, matriz_del_giro
 
 from ._comun import CONJUNTO, ConProyecto, cambiado
@@ -431,8 +431,8 @@ POR_POCO = {
     "un cero girado 5 millonésimas de radián": (lambda s, r: girar_marco(s, 1, math.degrees(5e-6)), "el cero de rodilla"),
     "una junta corrida 0,3 µm": (lambda s, r: [mas(junta(s), f"physics:localPos{k}", Gf.Vec3f(3e-7, 0, 0)) for k in "01"],
                                  "rodilla no pasa por su punto"),
-    "una caja corrida 0,3 µm": (lambda s, r: mas(forma(s, CUBO), "xformOp:translate", Gf.Vec3d(3e-7, 0, 0)),
-                                "servo_rodilla.cuerpo.0 no está donde"),
+    "una caja corrida 0,15 µm": (lambda s, r: mas(forma(s, CUBO), "xformOp:translate", Gf.Vec3d(1.5e-7, 0, 0)),
+                                 "servo_rodilla.cuerpo.0 no está donde"),
 }
 
 
@@ -494,6 +494,18 @@ class Juez(ConUnoBueno):
         otra = self.donde / "otra.usdc"
         s.GetRootLayer().Export(str(otra))
         self.juzgar(otra)
+
+    def test_los_vertices_de_una_malla_se_miran_en_los_dos_sentidos(self):
+        """Uno de más no llega aquí desde un USD, porque antes se ve que no lo usa ninguna cara; pero quien compara no lo sabe."""
+        r, o, hechas = self.resto
+        m = juez.piezas(o, hechas)["tibia"]
+        suyos = juez._nodos(o.S, colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": r.giro}), m.tolerancia_mm, m.angulo_rad)
+        caras = np.zeros((m.triangulos, 3), int)
+        juez.es_la_de_occt(o.S, m, r.giro, suyos, caras)
+        sin_uno = suyos[np.linalg.norm(suyos - suyos[0], axis=1) > 1e-6]                         # cada cara tiene el suyo
+        for que, hay in (("de más", np.vstack([suyos, suyos.mean(axis=0)])), ("de menos", sin_uno)):
+            with self.subTest(que), self.assertRaisesRegex(Fallo, "la malla de tibia no es la que da OCCT"):
+                juez.es_la_de_occt(o.S, m, r.giro, hay, caras)
 
     def test_caza_las_27_roturas_de_los_simuladores(self):
         self.assertEqual(27, len(DE_LOS_SIMULADORES))
@@ -627,7 +639,7 @@ class ConElServoLadeado(ConUnoBueno):
             with self.subTest(que), self.assertRaisesRegex(Fallo, "x no es el sólido"):
                 ver(*mal)
         caja = _solido_de_forma({"tipo": "caja", "min": [-10, -20, -30], "max": [10, 20, 30]})
-        for mm, vale in ((5e-5, True), (3e-4, False)):              # el margen es el de su tamaño, no el de una de metros
+        for mm, vale in ((5e-5, True), (2e-4, False)):              # el margen es el de su tamaño, no el de una de metros
             m = np.diag([0.01, 0.02, 0.03, 1])                      # la de un Cube: el lado, 2, y sus semilados en la escala
             m[3, 0] = mm / 1000
             with self.subTest(caja_corrida_mm=mm), nullcontext() if vale else self.assertRaisesRegex(Fallo, "x no es el sólido"):

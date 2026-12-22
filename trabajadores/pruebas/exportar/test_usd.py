@@ -454,9 +454,17 @@ class Orden(ConUsd):
     def test_usd_core_que_esta_y_no_carga_dice_que_se_ponga_otra_vez_y_deja_por_que(self):
         self.poner(ficheros("rodilla"))
         porque = "libusd_ms.so: cannot open shared object file"
+        # con un plugInfo.json roto se importa, y no falla hasta la primera escena
+        a_la_primera = dedent(f"""
+            import pxr
+            class Usd:
+                class Stage:
+                    def CreateInMemory():
+                        raise RuntimeError({porque!r})
+            pxr.Usd = Usd""")
         for que, init, fisica, dice in (("sin sus bibliotecas", f"raise ImportError({porque!r})", None, porque),
                                         ("sin una de sus partes", "", None, "No module named 'pxr.UsdPhysics'"),
-                                        ("con un fichero suyo estropeado", "", f"raise RuntimeError({porque!r})", porque)):
+                                        ("con un fichero suyo estropeado", "", a_la_primera, porque)):
             with self.subTest(que):
                 rota = self.t / que / "pxr"
                 rota.mkdir(parents=True)
