@@ -111,7 +111,7 @@
     ],
     "properties": {
       "uniones": {
-        "description": "Desde 0.7.0, de cada unión solo su peor fila (la de menor `coeficiente`; de iguales, la primera), con cuántas tiene en `filas`; todas, en el fichero de `todas_las_filas`. Hasta 0.6.0, todas aquí y sin `filas`. Hay una por tornillo, caso y modo (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` y `distancia_al_borde` en cada pieza impresa que atraviesa, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` o `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (sin factor de carga) y lo que se usó (d, cortante, axil, pieza, grosor, distancia, nz, dirección). Con la rosca en un componente, `admisible` y `coeficiente` a null.",
+        "description": "Desde 0.7.0, de cada unión solo su peor fila (la de menor `coeficiente`; de iguales, la primera), con cuántas tiene en `filas` y, si alguna tiene algo que aguantar y va sin `coeficiente`, cuántas en `sin_calcular` (si no, sin ese campo); todas, en el fichero de `todas_las_filas`. Hasta 0.6.0, todas aquí y sin esos dos campos. Hay una por tornillo, caso y modo (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` y `distancia_al_borde` en cada pieza impresa que atraviesa, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` o `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (sin factor de carga) y lo que se usó (d, cortante, axil, pieza, grosor, distancia, nz, dirección). Con la rosca en un componente, `admisible` y `coeficiente` a null.",
         "type": "array",
         "items": {
           "type": "object",
@@ -138,7 +138,7 @@
         }
       },
       "a_mirar": {
-        "description": "Lo que no deja dar «aguanta»: el material sin contrastar con probeta, cortes sin fuerzas, uniones sin brazo, bordes entre 1,5·d y 3·d, roscas en componentes, agujeros abiertos, piezas sin sujeción (`pieza_sin_sujecion`: la base, o una pieza de un solo punto de carga por el que pasa más que su peso, como el par de bloqueo; con la fuerza y el par que pasan y en qué caso), piezas sin equilibrio, sin ajustes de impresión o con el camino fuera del eje, tramos fuera del material (`tramo_fuera_del_material`, desde 0.2.1: el punto de una carga está fuera de la pieza), recibos de impresión que no pasan… Cada uno con `tipo` y `texto`.",
+        "description": "Lo que no deja dar «aguanta»: el material sin contrastar con probeta, cortes sin fuerzas, uniones sin brazo, bordes entre 1,5·d y 3·d, roscas en componentes (desde 0.7.0, con `axil_n`, la mayor tracción que tienen que aguantar, y su `caso`), agujeros abiertos, piezas sin sujeción (`pieza_sin_sujecion`: la base, o una pieza de un solo punto de carga por el que pasa más que su peso, como el par de bloqueo; con la fuerza y el par que pasan y en qué caso), piezas sin equilibrio, sin ajustes de impresión o con el camino fuera del eje, tramos fuera del material (`tramo_fuera_del_material`, desde 0.2.1: el punto de una carga está fuera de la pieza), recibos de impresión que no pasan… Cada uno con `tipo` y `texto`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -355,6 +355,14 @@
       "uniones": {
         "pasa_si": [
           {
+            "esquema": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "sin_calcular"
+                ]
+              }
+            },
             "al_menos": {
               "coeficiente": "coeficiente_min"
             }
@@ -369,11 +377,16 @@
                 "solicitacion": {
                   "const": 0
                 }
+              },
+              "not": {
+                "required": [
+                  "sin_calcular"
+                ]
               }
             }
           }
         ],
-        "porque": "coeficiente no menor que coeficiente_min, o nada que aguantar en ese modo y caso (solicitacion 0)",
+        "porque": "ninguna de sus filas va sin calcular, y su coeficiente no es menor que coeficiente_min o no hay nada que aguantar (solicitacion 0)",
         "mas_justa": {
           "campo": "coeficiente",
           "deja": [

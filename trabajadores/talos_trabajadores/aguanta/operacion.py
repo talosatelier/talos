@@ -667,6 +667,7 @@ def _uniones(ctx: Contexto, G, casos: list) -> tuple:
                     tornillos.add(uid)
                     filas += _filas_tornillo(ctx, G, cache, caso, k, i["parte"], uid, rep.cortante[n_],
                                              rep.axil[n_])
+    _traccion_de_las_roscas(ctx, filas)
     return filas, {"cortes": len(cortes_vistos), "tornillos": len(tornillos)}
 
 
@@ -740,9 +741,22 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
                                                                   "coeficiente": None}, None,
                            componente=comp, **geo))
         ctx.mirar("rosca_sin_dato", uid, f"{uid} rosca en {comp} y su ficha no da el material de la carcasa: el "
-                  "arrancamiento no se calcula (fila con la tracción que tiene que aguantar)", union=uid,
-                  componente=comp)
+                  "arrancamiento no se calcula", union=uid, componente=comp)       # la tracción, `_traccion_de_las_roscas`
     return filas
+
+
+def _traccion_de_las_roscas(ctx: Contexto, filas: list):
+    """En cada aviso `rosca_sin_dato`, lo que esa rosca tiene que aguantar: la mayor tracción de todos los casos. Sus filas
+    van sin coeficiente, así que de esa unión el recibo suele llevar otra (encargo 5b, M1)."""
+    mayor: dict = {}
+    for f in filas:
+        if f.get("componente") and f["solicitacion"] > mayor.get(f["union"], (0.0, None))[0]:
+            mayor[f["union"]] = f["solicitacion"], f["caso"]
+    for x in ctx.a_mirar:
+        if x["tipo"] == "rosca_sin_dato":
+            x["axil_n"], x["caso"] = mayor.get(x["union"], (0.0, None))
+            x["texto"] += (f"; en el peor caso tiene que aguantar {_num(round(x['axil_n'], 3))} N de tracción ({x['caso']})"
+                           if x["axil_n"] else "; en los casos calculados no le llega tracción")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -2216,12 +2230,17 @@ def _por_que_sube(f: dict) -> str:
 
 def _la_peor_de_cada(filas: list, campo: str) -> list:
     """De cada `campo` (una unión, una pieza), por el orden en que salen, su fila de menor coeficiente (de iguales, la
-    primera, como en `_menor`) y cuántas tiene, en `filas`."""
+    primera, como en `_menor`) y cuántas tiene, en `filas`. En una unión, si alguna tiene algo que aguantar y va sin
+    coeficiente, cuántas, en `sin_calcular`: la peor con número no las tapa (encargo 5b, M1)."""
     suyas: dict = {}
     for f in filas:
         suyas.setdefault(f[campo], []).append(f)
-    return [{**min(x, key=lambda f: math.inf if f["coeficiente"] is None else f["coeficiente"]), "filas": len(x)}
-            for x in suyas.values()]
+    out = []
+    for x in suyas.values():
+        sin = sum(f["coeficiente"] is None and bool(f.get("solicitacion")) for f in x)
+        out.append({**min(x, key=lambda f: math.inf if f["coeficiente"] is None else f["coeficiente"]), "filas": len(x),
+                    **({"sin_calcular": sin} if sin else {})})
+    return out
 
 
 def _ocupa(rec: dict) -> int:
@@ -2240,7 +2259,7 @@ def _que_quepa(rec: dict, no_cabe) -> dict:
     ocupa = _ocupa(corto)
     if ocupa <= TOPE_RECIBO:
         return corto
-    return no_cabe({"ocupa": _num(round(ocupa / 1024)), "tope": _num(round(TOPE_RECIBO / 1024)),
+    return no_cabe({"ocupa": _num(math.ceil(ocupa / 1024)), "tope": _num(TOPE_RECIBO // 1024),
                     "ruta": d["todas_las_filas"]["ruta"], "resultado": rec["mensaje"]}, {**d, **{k: [] for k in LISTAS}})
 
 
@@ -2273,21 +2292,25 @@ class _Estaciones:
         return self
 
     def __exit__(self, mal, *_):
-        if mal is None:
-            self._pon("\n ]\n}\n" if self.filas else "]\n}\n")
-        self.f.close()
-        if mal is not None:
-            self.tmp.unlink()
-            return
-        os.replace(self.tmp, self.destino)
-        self.escrito = {"ruta": f"{SALIDA}/{SECCIONES}", "sha256": self.huella.hexdigest()}
+        try:
+            with self.f:                            # con el disco lleno, también falla al cerrar
+                if mal is None:
+                    self._pon("\n ]\n}\n" if self.filas else "]\n}\n")
+            if mal is None:
+                os.replace(self.tmp, self.destino)
+                self.escrito = {"ruta": f"{SALIDA}/{SECCIONES}", "sha256": self.huella.hexdigest()}
+        finally:
+            self.tmp.unlink(missing_ok=True)
 
 
 def _escribir(salida: Path, nombre: str, contenido: bytes) -> dict:
     destino = salida / nombre
     tmp = salida / f".{nombre}.tmp"
-    tmp.write_bytes(contenido)
-    os.replace(tmp, destino)
+    try:
+        tmp.write_bytes(contenido)
+        os.replace(tmp, destino)
+    finally:
+        tmp.unlink(missing_ok=True)                 # el disco lleno: no queda ocupando
     return {"ruta": f"{SALIDA}/{nombre}", "sha256": hashlib.sha256(contenido).hexdigest()}
 
 
