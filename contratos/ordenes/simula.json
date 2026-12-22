@@ -1,7 +1,7 @@
 {
   "formato": "talos-orden/1",
   "nombre": "simula",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "descripcion": "Escribe el MJCF del conjunto con las masas de `medir`, las fichas y los tornillos, comprueba que MuJoCo lo carga, busca con `mj_inverse` la peor postura de cada junta para ver si su actuador la sostiene y saca las cargas de cada corte a un fichero con huella (`talos-cargas/1`) para `aguanta`. El cuerpo del actuador va con el lado de `actuador_cuerpo_en`.",
   "marcas": {
     "solo_lectura": true,

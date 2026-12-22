@@ -9,7 +9,7 @@
 | `conjunto.schema.json` | The **assembly** (`talos-conjunto/1`): printed parts, bought components, connections, joints (v0.10: `actuador_cuerpo_en`), clearances, assembly steps and loads |
 | `ejemplos/conjunto_rodilla.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
 | `ficha.schema.json` | The **datasheet** of a bought component (`talos-ficha/1`, D-051): each value with its provenance, the envelope as simple shapes, fixings, actuator and (v0.9) the `zonas` it needs kept free. The datasheets live in `fichas/` (today, `xl330-m288-t.json`) |
-| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b and 0.5.1 since brief 4; `simula` and `aguanta` 0.2.0 since D2; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
+| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b and 0.5.1 since brief 4; `simula` and `aguanta` 0.2.0 since D2; `simula` 0.2.1 since F2b and 0.2.2 since brief 4; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
 | `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 25, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `cargas.schema.json` | The **loads file** (`talos-cargas/1`): what `simula` leaves in `salida/cargas.json` for `aguanta` |
 | `ejemplos/cargas_rodilla.json` | The loads file of the knee from `probetas/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
@@ -587,7 +587,7 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
   the corner rises. None changes name or place.
 - **What it still does not answer:** D-174 (1) changes with D-202; what remains, in D-203.
 
-## What v0.18 fixes (brief 4: a whole robot; `encaja` 0.5.1)
+## What v0.18 fixes (brief 4: a whole robot; `encaja` 0.5.1, `simula` 0.2.2)
 
 - **A screw with its head on a bought component gives a receipt.** 0.5.0 crashed (`caida`, no receipt from the command)
   if the first of `une` was a component. A datasheet gives solid shapes and does not say where the component has its
@@ -602,6 +602,11 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 - **A fixing in a part its datasheet does not draw** (a servo's output without a shape) also crashed `encaja`:
   `hueco_mm` is null and `hueco_sin_medir` says which part is missing.
 - An assembly without any of this gets the same 0.5.0 receipt, with the new version.
+- **`simula` 0.2.2 no longer runs out of memory with 15 joints or more in a chain.** It listed the 3¹⁵ combinations of
+  limits and zero before choosing 20 000; now it chooses them without the list. They are the same 20 000: postures,
+  torques and loads file do not change by a single digit.
+- **`simula` says what «sostiene» does not:** the base is fixed to the world, so whether the assembly tips over or falls is
+  not checked (`alcance.no_cubre`). The verdict does not change.
 - **New case:** `cabeza-sobre-un-componente`.
 
 ## Rules

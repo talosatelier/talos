@@ -483,7 +483,8 @@ them).
   over the joints that influence it (itself, the upstream ones and the downstream ones): as a function of the angle of a
   single one, the torque is exactly a·cos θ + b·sin θ + c, so three evaluations give its exact maximum within the limits
   (with a single joint, the result; `busqueda.metodo` = `cerrado`); with several, a grid of `paso_grados` (limits and
-  zero included; if it exceeds 20 000 postures the step is doubled) and coordinate ascent from the best 8
+  zero included; if it exceeds 20 000 postures the step is doubled, and if limits and zero alone do not fit, 20 000 of
+  them with a fixed seed: `busqueda.muestra`) and coordinate ascent from the best 8
   (`rejilla_y_ascenso`). Safe bound `par_cota_nm` = g·Σ m·(longest distance to the axis each mass can reach): if what was
   found passes the margin and the bound does not, `peor_postura_sin_demostrar` to `datos.a_mirar`. Locking torque: the
   row of the requested voltage (or the recommended one); between two rows, the lower of the two; above the

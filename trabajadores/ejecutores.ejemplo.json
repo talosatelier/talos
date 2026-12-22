@@ -8,7 +8,7 @@
                "encaja": { "version": "0.5.1",
                            "argv": ["python", "-m", "talos_trabajadores.encaja"],
                            "memoria_max_mb": 2560, "tiempo_max_s": 300 },
-               "simula": { "version": "0.2.1",
+               "simula": { "version": "0.2.2",
                            "argv": ["python", "-m", "talos_trabajadores.simula"],
                            "memoria_max_mb": 1536, "tiempo_max_s": 30 },
                "aguanta": { "version": "0.6.0",

@@ -107,6 +107,24 @@ class BarraConCarga(ConPiezas):
         self.assertEqual(j["busqueda"]["metodo"], "cerrado")
 
 
+class SeCaeriaDeLado(ConPiezas):
+    def test_un_brazo_que_volcaria_su_base_sostiene_y_el_recibo_dice_que_no_se_mira_si_se_cae(self):
+        # una base de 20 mm posada en el suelo (x de −10 a 10) con un brazo tumbado y 30 g a x = 60: el centro de masas de
+        # todo queda fuera de la base, y de verdad se caería. El modelo tiene la base fija al mundo.
+        piezas = self.piezas({"base": (-10, -10, -5, 10, 10, 5), "brazo": (0, -2, 5, 60, 2, 7)}, {"base": 4.0, "brazo": 0.5})
+        c = {"formato": "talos-conjunto/1", "nombre": "brazo tumbado", "base": "base", "gravedad": [0, -1, 0],
+             "piezas": piezas, "componentes": [servo("servo", 0)],
+             "juntas": [{**junta("hombro", "base", "brazo", "servo", 0), "limites_grados": [-10, 10]}],
+             "cargas": [{"id": "peso", "masa_g": 30, "en": "brazo", "posicion_mm": [60, 0, 6]}]}
+        rec, _ = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo()})
+        masas = {m["id"]: m["masa_g"] for m in rec["datos"]["masas"]}
+        x = (masas["brazo"] * 30 + 30 * 60) / sum(masas.values())
+        self.assertGreater(x, 10)
+        self.assertEqual(rec["codigo"], "sostiene_sin_contrastar", rec["mensaje"])
+        [dice] = [t for t in rec["alcance"]["no_cubre"] if "se vuelca" in t]
+        self.assertIn("la base está fija al mundo", dice)
+
+
 class CaderaYRodilla(ConPiezas):
     def test_el_par_de_la_cadera_incluye_lo_que_cuelga_de_la_rodilla(self):
         piezas = self.piezas({"pelvis": (-10, 0, -5, 10, 10, 5), "muslo": (-3, -40, -3, 3, -6, 3),
