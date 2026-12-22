@@ -676,8 +676,10 @@ fixed to the world. `exportado.json` says which one it was (`sistema.giro`), to 
 parts and the boxes and cylinders of the datasheets collide; screws and loads are only seen. None adds mass. MuJoCo
 collides a mesh by its convex hull, which fills holes and forks: two parts that fit together would push each other. So the
 pairs that touch with the joints at zero are excluded (the base and what hangs from it too: MuJoCo does not skip that
-pair when the base is fixed to the world), each with its reason in `excluidos`. Those that only touch while a joint turns
-stay, listed in `al_girar`.
+pair when the base is fixed to the world), each with its reason in `excluidos`. `al_girar` lists what touches while one
+joint turns, one entry per run of angles: with `excluido: false` they push each other; with `excluido: true` they were
+already touching with the joints at zero, so in the simulator they go through each other. Two bodies held by a joint are
+not looked at: MuJoCo does not collide them, except with the base.
 
 **The time step and the integrator.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a
 few grams, and nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control. So `<option timestep>` is

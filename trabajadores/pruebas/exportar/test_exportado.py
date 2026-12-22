@@ -282,15 +282,15 @@ class Empujones(ConProyecto):
         self.assertEqual((["servo_rodilla", "tibia"], "los une la junta rodilla"), (x["cuerpos"], x["motivo"]))
         self.assertGreater(x["penetracion_mm"], 1)
 
-    def con_tibia(self, caja: tuple) -> dict:
-        """La cadena con esa caja por tibia y su `simula`."""
-        with mock.patch.dict(PC.CAJAS, {"tibia": caja}):
+    def con_cajas(self, **cajas) -> dict:
+        """La cadena con esas cajas por piezas y su `simula`."""
+        with mock.patch.dict(PC.CAJAS, cajas):
             f, _ = PC._ficheros()
         return {**f, **PA.simulacion(f, PETICIONES["cadena"])}
 
     def test_lo_que_se_toca_montado_sin_unirlo_una_junta_se_excluye_y_se_dice(self):
         # la tibia de la cadena, alargada hacia arriba (z hasta −1): se mete 4 mm en la pelvis (z desde −5)
-        e = self.exportar(self.con_tibia((-2, 0, -42, 2, 60, -1)))
+        e = self.exportar(self.con_cajas(tibia=(-2, 0, -42, 2, 60, -1)))
         self.assertEqual(0, e.datos().ncon)
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}
         self.assertEqual([("pelvis", "muslo"), ("muslo", "tibia"), ("pelvis", "tibia")], list(x))
@@ -298,7 +298,7 @@ class Empujones(ConProyecto):
         self.assertAlmostEqual(4, x["pelvis", "tibia"]["penetracion_mm"], delta=0.05)
         self.assertIn("tibia.choque", x["pelvis", "tibia"]["formas"])
         self.assertEqual({("pelvis", "tibia")}, set(choques.montado(self.sin_excluir(e, "pelvis", "tibia"))))
-        self.assertNotIn(["pelvis", "tibia"], [t["cuerpos"] for t in e.json["al_girar"]["se_tocan"]])
+        self.assertEqual([], [t for t in e.json["al_girar"]["se_tocan"] if t["cuerpos"] == ["pelvis", "tibia"] and not t["excluido"]])
 
     def test_lo_que_se_toca_al_girar_se_avisa_y_no_se_excluye(self):
         # la tibia (y 0…60, z −42…−38) gira en X por (0, 0, −40): a 90° sube hasta z = 20 y pasa por la pelvis (z −5…5)
@@ -310,7 +310,31 @@ class Empujones(ConProyecto):
         # la esquina de la pelvis (y = 10, z = −5) está a atan2(35, 10) = 74,05° del eje; la tibia, 2 mm más gruesa por lado
         self.assertAlmostEqual(74.05 - np.degrees(np.arcsin(2 / np.hypot(35, 10))), t[0]["de_grados"], delta=1)
         self.assertGreater(t[0]["penetracion_mm"], 1)
+        self.assertFalse(t[0]["excluido"])
         self.assertGreater(e.datos(rodilla=90).ncon, 0)
+
+    def test_si_se_tocan_en_los_dos_extremos_son_dos_tramos(self):
+        # la tibia, 45 mm a cada lado de la rodilla: da en la pelvis (y ±20, z desde −5) girada hacia los dos lados, y en medio no
+        e = self.exportar(self.con_cajas(pelvis=(-10, -20, -5, 10, 20, 5), tibia=(-2, -45, -42, 2, 45, -38)))
+        t = [t for t in e.json["al_girar"]["se_tocan"] if (t["junta"], t["cuerpos"]) == ("rodilla", ["pelvis", "tibia"])]
+        # la esquina de la pelvis, a atan2(35, 20) del eje; la tibia, 2 mm más gruesa por lado
+        desde = np.degrees(np.arctan2(35, 20) - np.arcsin(2 / np.hypot(35, 20)))
+        self.assertEqual([(-90, -np.ceil(desde)), (np.ceil(desde), 90)], [(x["de_grados"], x["a_grados"]) for x in t])
+        for x in t:
+            self.assertTrue(x["de_grados"] <= x["en_grados"] <= x["a_grados"] and x["penetracion_mm"] > 0, x)
+        self.assertEqual((0, 0), (e.datos(rodilla=0).ncon, e.datos(rodilla=np.floor(desde) - 1).ncon))
+
+    def test_un_par_excluido_que_choca_al_girar_se_dice(self):
+        # la tibia roza la pelvis montada (0,01 mm): no se empujan nunca, y al girar la rodilla se mete más de un centímetro
+        e = self.exportar(self.con_cajas(tibia=(-2, 0, -42, 2, 60, -4.99)))
+        x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}["pelvis", "tibia"]
+        self.assertAlmostEqual(0.01, x["penetracion_mm"], delta=0.002)
+        t = {(t["junta"], *t["cuerpos"]): t for t in e.json["al_girar"]["se_tocan"]}
+        self.assertEqual({True}, {t["excluido"] for t in t.values()})
+        self.assertNotIn(("rodilla", "muslo", "tibia"), t)           # los une la junta: siempre se tocan
+        self.assertGreater(t["rodilla", "pelvis", "tibia"]["penetracion_mm"], 10)
+        self.assertLessEqual(t["rodilla", "pelvis", "tibia"]["de_grados"], 0)
+        self.assertEqual(0, e.datos(rodilla=35).ncon)                # y sigue excluido en lo que se deja
 
     def test_mujoco_no_da_una_malla_anterior_de_la_misma_ruta(self):
         e = self.exportar(ficheros("rodilla"))

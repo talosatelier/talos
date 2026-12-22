@@ -28,8 +28,10 @@ PASO = ("El paso de tiempo de `robot.xml`, que se integra con RK4. Con los dos, 
         "4 % de la que tenían (medido el 22-12-2026; con el integrador de serie de MuJoCo, la de uno se multiplicó por seis). No es "
         "amortiguación: la oscilación no se frena sola. RK4 cuesta unas cuatro veces más por paso. En otro programa, el integrador y "
         "el paso son los suyos.")
-AL_GIRAR = ("Pares sin excluir que se empujan al girar una junta por sus límites, con las demás a cero. Puede ser un choque de "
-            "verdad o la envolvente, que rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
+AL_GIRAR = ("Pares que se meten uno en otro al girar una junta por sus límites, con las demás a cero: uno por cada tramo de ángulos "
+            "seguidos. Con `excluido: false`, en MuJoCo se empujan; con `excluido: true`, no, y se atraviesan. Dos cuerpos que une "
+            "una junta no se miran: MuJoCo no los choca, salvo con la base. Puede ser un choque de verdad o la envolvente, que "
+            "rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [
     f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
     "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
@@ -44,7 +46,7 @@ NO_CUBRE = [
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
-    "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad",
+    "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad (`al_girar` dice cuáles y cuánto)",
     "lo que se toca con varias juntas giradas a la vez, o entre dos ángulos del barrido (`al_girar.paso_grados`)",
     "tornillos y cargas: se ven y no chocan",
     "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
