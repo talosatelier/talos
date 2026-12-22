@@ -674,7 +674,8 @@ stay, listed in `al_girar`.
 nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control; with 0.5 ms it stays where it should.
 So `<option timestep>` is the longest of 2, 1, 0.5, 0.2, 0.1 ms… at which the robot is stable (its highest natural
 frequency times the step, up to 1; MuJoCo diverges from 2). In another simulator it has to be set by hand: it is in
-`exportado.json` (`paso`).
+`exportado.json` (`paso`). It is enough near where the servo is told to stay. Beyond 5° the servo is already giving all its
+torque: let go from 20°, that leg gained 27 % of energy in 2 s. A shorter step does not replace damping.
 
 **The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
 which and how many grams. `--sin-cargas` leaves them out.
