@@ -1,6 +1,7 @@
 """La operación «aguanta»: lo que recibe el trabajador (`talos-trabajo/1`) → su recibo (`talos-recibo/1` sin
 `id_trabajo`, `contexto` ni `entradas`, que pone el núcleo). Deja en `salida/secciones.json` cada estación calculada
-de cada pieza en cada caso; en el recibo va con su ruta relativa a `contexto.ruta_detalle` y su huella.
+de cada pieza en cada caso, y en `salida/filas.json`, enteras, las listas del recibo, que de cada unión solo lleva la peor
+fila; en el recibo van con su ruta relativa a `contexto.ruta_detalle` y su huella.
 
 Paran, por este orden (los rechazos no concurren):
 1. Forma de la petición: PeticionMal, sin recibo. Sin cadquery, trimesh o shapely: SinDependencia, sin recibo.
@@ -33,6 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from ..comun.peticion import SALIDA
+from ..comun.trabajador import TOPE_RECIBO
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..encaja import recibo as ER
@@ -57,6 +59,8 @@ from .codigos import CODIGOS, PRECEDENCIA, Parada, mensaje
 
 ETAPAS = 7
 SECCIONES = "secciones.json"
+FILAS = "filas.json"
+LISTAS = ("uniones", "secciones", "casos", "a_mirar", "zonas_sin_calcular")        # las del recibo que crecen con el conjunto
 COTEJO_MM = 0.001                  # el centro de las uniones de un corte frente a su punto_mm
 EQUILIBRIO = 0.02                  # |ΣF| (|ΣM|) frente a la mayor fuerza (momento) de la pieza
 AGRUPA_MM = 4.0                    # caras a menos de esto y unidas a menos de esto del plano: una rama (un agujero)
@@ -195,7 +199,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos = {"uniones": [], "secciones": [], "a_mirar": [], "coeficiente_min": None, "donde": None,
              "lo_calculado": None, "zonas_sin_calcular": [],
              "materiales": [], "contrastado_con_probeta": False, "casos": [], "estaciones": None,
-             "secciones_por_pieza": None}
+             "todas_las_filas": None, "secciones_por_pieza": None}
     try:
         avisa(2, ETAPAS, "leer el conjunto, las fichas, los sólidos y las medidas")
         pet.tension_v = _tension_de_cargas(pet.cargas.camino)
@@ -235,8 +239,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     filas_s, estaciones, medido_s, alternativas = _secciones(ctx, casos)
     datos["secciones"] = filas_s
     datos["secciones_por_pieza"] = _por_pieza(ctx, filas_s)
-    datos["estaciones"] = _escribir(salida, SECCIONES, (json.dumps({"estaciones": estaciones}, ensure_ascii=False,
-                                                                   indent=1, allow_nan=False) + "\n").encode())
+    datos["estaciones"] = _escribir(salida, SECCIONES, _en_json({"estaciones": estaciones}))
     avisa(7, ETAPAS, "componer el recibo")
     usados = {}
     for pz in piezas.values():
@@ -252,7 +255,10 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     codigo, valores = _codigo(ctx, datos, alternativas)
     medido = {"casos": len(casos), "cortes": medido_u["cortes"], "tornillos": medido_u["tornillos"],
               "piezas": medido_s["piezas"], "estaciones": medido_s["estaciones"], "no_cubre": ctx.no_cubre}
-    return _recibo(trabajo, pet, codigo, valores, datos, ctx, medido)
+    datos["todas_las_filas"] = _escribir(salida, FILAS, _en_json({k: datos[k] for k in LISTAS}))
+    datos["uniones"] = _la_peor_de_cada(filas_u, "union")
+    return _que_quepa(_recibo(trabajo, pet, codigo, valores, datos, ctx, medido),
+                      lambda valores, datos: _recibo(trabajo, pet, "recibo_no_cabe", valores, datos, ctx, medido))
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -2164,6 +2170,41 @@ def _por_que_sube(f: dict) -> str:
     # sin k, la viga sola casi no tiene tensión en ese punto: la pone el hueco (lo que cuelga de un ojo, un cortante)
     veces = "" if x["k"] is None else f"{_num(round(x['k'], 2))} veces la de la viga "
     return f", {veces}por {que.format(**n)}"
+
+
+def _la_peor_de_cada(filas: list, campo: str) -> list:
+    """De cada `campo` (una unión, una pieza), por el orden en que salen, su fila de menor coeficiente (de iguales, la
+    primera, como en `_menor`) y cuántas tiene, en `filas`."""
+    suyas: dict = {}
+    for f in filas:
+        suyas.setdefault(f[campo], []).append(f)
+    return [{**min(x, key=lambda f: math.inf if f["coeficiente"] is None else f["coeficiente"]), "filas": len(x)}
+            for x in suyas.values()]
+
+
+def _ocupa(rec: dict) -> int:
+    """Los bytes del recibo como lo escribe el trabajador (comun/trabajador.py)."""
+    return len(json.dumps(rec, ensure_ascii=False, allow_nan=False, indent=1).encode())
+
+
+def _que_quepa(rec: dict, no_cabe) -> dict:
+    """El recibo, si cabe en TOPE_RECIBO. Si no, con la peor sección de cada pieza y los casos sin sus cortes; y si ni así,
+    `no_cabe(valores, datos)`, que dice lo que ha salido y dónde está. Todo está ya en `salida/filas.json`."""
+    if _ocupa(rec) <= TOPE_RECIBO:
+        return rec
+    d = rec["datos"]
+    corto = {**rec, "datos": {**d, "secciones": _la_peor_de_cada(d["secciones"], "pieza"),
+                              "casos": [{k: v for k, v in c.items() if k != "cortes"} for c in d["casos"]]}}
+    ocupa = _ocupa(corto)
+    if ocupa <= TOPE_RECIBO:
+        return corto
+    return no_cabe({"ocupa": _num(round(ocupa / 1024)), "tope": _num(round(TOPE_RECIBO / 1024)),
+                    "ruta": d["todas_las_filas"]["ruta"], "resultado": rec["mensaje"]}, {**d, **{k: [] for k in LISTAS}})
+
+
+def _en_json(x: dict) -> bytes:
+    """Un fichero de detalle."""
+    return (json.dumps(x, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
 
 
 def _escribir(salida: Path, nombre: str, contenido: bytes) -> dict:

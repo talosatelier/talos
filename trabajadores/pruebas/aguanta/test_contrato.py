@@ -58,7 +58,7 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
         declarados = {c["codigo"]: (c["veredicto"], c["frase"], c.get("que_si_funcionaria"))
                       for c in C.DECLARACION["codigos"]}
         self.assertEqual(CODIGOS, declarados)
-        self.assertEqual(len(CODIGOS), 23)
+        self.assertEqual(len(CODIGOS), 24)
 
     def test_la_precedencia_tiene_cada_codigo_una_vez_con_los_que_paran_delante(self):
         self.assertEqual(len(PRECEDENCIA), len(set(PRECEDENCIA)))

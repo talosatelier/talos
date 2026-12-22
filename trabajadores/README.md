@@ -514,7 +514,7 @@ room for the CI runner, about 3 times slower).
 
 ## Withstands (`talos_trabajadores.aguanta`)
 
-The command of the contract `contratos/ordenes/aguanta.json` (0.6.0): with the loads from `simula`, each connection by
+The command of the contract `contratos/ordenes/aguanta.json` (0.7.0): with the loads from `simula`, each connection by
 formula and each printed part as a beam, cut across wherever each load goes on its way to the support. The underlying
 method, in D-060 to D-063; here, what C12 (D-170 to D-174), C13 (D-183, D-184 and D-196 to D-201) and C14 (D-202, D-203
 and D-292 to D-294) add. It uses no network or gmsh.
@@ -553,6 +553,9 @@ and D-292 to D-294) add. It uses no network or gmsh.
 - **A hole behind an arm** (`detras.py`, D-200): where an arm joins the part with a hole right behind it, the wall
   between the two bends and no flat section sees it. A table from a plane calculation of our own gives the bound; if it
   does not reach, a zone.
+- **What the receipt carries** (`operacion._que_quepa`, 0.7.0): of each connection, its worst row and how many it has; all
+  of them, in `salida/filas.json`. If it still goes over 1 MiB, of each part its worst section and the cases without their
+  cuts; and if not even so, `recibo_no_cabe`, with the calculation published in that file.
 - **The rule** (`operacion._codigo`, D-173): if something calculated does not withstand, «falla»; if not, with an
   uncalculated zone that may govern, `zona_sin_calcular` (to review) and `coeficiente_min` null.
 

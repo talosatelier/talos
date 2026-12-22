@@ -296,6 +296,18 @@ class Informe(unittest.TestCase):
         self.assertIn("los coeficientes de abajo no las cuentan", html)
         self.assertIn("pata, de 16,2 a — mm: los dos lados del hueco", html)
 
+    def test_dice_si_de_cada_union_solo_se_ve_la_peor(self):
+        """Encargo 5 (`aguanta` 0.7.0): el recibo trae la peor fila de cada unión y cuántas tiene; los de antes, todas."""
+        P = base(self.raiz)
+        fila = {"union": "u_1", "caso": "bloqueo", "modo": "aplastamiento", "pieza": "pata", "coeficiente": 1.25}
+        for union, dice in (({**fila, "filas": 8}, True), (fila, False)):
+            P.recibo("conjunto.aguanta.json", "aguanta", codigo="aguanta", mensaje="Aguanta.",
+                     entradas=[("conjunto", "conjunto.json"), ("cargas", "cargas.json")],
+                     datos={"coeficiente_min": 1.25, "donde": "u_1", "uniones": [union], "secciones": []})
+            _, html, _, _ = self.correr(P)
+            self.assertIn("unión u_1", html)
+            self.assertEqual("de cada unión, solo el peor" in html, dice)
+
     # -- Veredicto ------------------------------------------------------------------------------------------------
     def test_un_recibo_con_falla_sale_1_y_no_vale_como_esta(self):
         P = base(self.raiz)

@@ -34,9 +34,9 @@ talos encaja args/conjunto.encaja.json --hasta-acabar > recibos/conjunto.encaja.
 ## Where the failures are
 
 - `encaja`: `datos.choques`, `datos.holguras`, `datos.uniones` (with `hueco_mm`), `datos.zonas` and `datos.montaje`.
-- `aguanta`: each row of `datos.uniones` and `datos.secciones` with a `coeficiente` below the minimum (connection,
-  `modo`, part, `caso`). «Borde» (edge) includes a hole's edge. Two cases per joint: `sostener_<junta>` (the
-  weight) and `bloqueo_<junta>` (the full locking torque, which usually governs).
+- `aguanta`: rows with `coeficiente` < minimum (connection, `modo`, part, `caso`) in `datos.secciones` and
+  `datos.uniones` (each one's worst; all: `salida/filas.json`). «Borde»: edge, also a hole's. Cases per joint:
+  `sostener_<junta>` (weight) and `bloqueo_<junta>` (full locking torque; usually rules).
 - **Removing a fillet to raise the coefficient does not fix the part**: the sharp corner is checked at 1 mm or more and
   the fillet at its edge. More radius or more material.
 - **`aguanta` does not compute every part**: which it skips, in `datos.secciones_por_pieza`. To the report. It only

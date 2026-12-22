@@ -823,8 +823,10 @@ def seccion_numeros(P) -> list:
                                                     e(g(s, "seccion", defecto=RAYA)), e(g(s, "pieza", defecto=RAYA)),
                                                     e(g(s, "caso", defecto=RAYA))]))
         filas.sort(key=lambda x: x[0])
+        cortas = any("filas" in u for u in lista(g(D, "uniones")) if isinstance(u, dict))      # aguanta 0.7.0
         H.append("<p class=\"suave peq\">Los diez coeficientes más bajos de uniones y secciones (cuántas veces cabe "
-                 "la carga en lo que aguanta el material o el tornillo):</p>")
+                 "la carga en lo que aguanta el material o el tornillo)"
+                 + ("; de cada unión, solo el peor" if cortas else "") + ":</p>")
         H.append(tabla("coeficientes", ["#", "Qué", "Modo", "Pieza", "Caso", "Coeficiente"],
                        [[str(i)] + f + [num(c, 3)] for i, (c, f) in enumerate(filas[:10], 1)], (0, 5))
                  if filas else "<p>El recibo no trae coeficientes.</p>")
