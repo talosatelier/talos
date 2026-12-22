@@ -702,19 +702,22 @@ class CabezaContraElComponente(C.ConCarpeta):
     vástago no: su agujero no lo dibuja la ficha."""
 
     def servo(self, brazo: str = "salida", z_brazo: float = 2.5, *, arandelas: bool = False, limites=(-100, 100),
-              hacia_t1: bool = False, nombre: str = "trabajo") -> dict:
+              hacia_t1: bool = False, al_brazo: str | None = None, nombre: str = "trabajo") -> dict:
         """Un servo comprado atornillado por sus dos orejas (z = 6 a 8) a un bloque, con una barra que gira a la altura
         de las cabezas (z = 8 a 9,6): dibujada en la `salida` de su ficha (hacia +Y o, `hacia_t1`, sobre un tornillo) o,
-        si no, en el brazo impreso."""
+        si no, en el brazo impreso. Con `al_brazo` (una designación), un tornillo por el eje une el brazo a la salida."""
         h = 0.5 if arandelas else 0
         barra = ((-2, -2, z_brazo + h), (16, 2, z_brazo + 2 + h) if hacia_t1 else (2, 16, z_brazo + 2 + h))
-        ficha = {**C.ficha_bloque((-16, -6, 0), (16, 6, 2)), "tipo": "actuador", "actuador": C.FICHA_XL330["actuador"],
+        cubo = [{"id": "cubo", "en": "salida", "posicion": (0, 0, 6), "profundidad": 6}] if al_brazo else []
+        ficha = {**C.ficha_bloque((-16, -6, 0), (16, 6, 2), cubo), "tipo": "actuador", "actuador": C.FICHA_XL330["actuador"],
                  "fuentes": C.FICHA_XL330["fuentes"]}
         dato = ficha["masa_g"]
         ficha["actuador"] = {**ficha["actuador"], "eje": {"punto_mm": {**dato, "valor": [0, 0, 0]}, "direccion": [0, 0, 1]}}
         formas = [((-2, -2, 2.1), (2, 2, 6))] + ([barra] if brazo == "salida" else [])
         ficha["formas"] += [{**ficha["formas"][0], "parte": "salida", "min": list(a), "max": list(b)} for a, b in formas]
         pieza = C.caja(-2, 16, 0, 2, 30, 3) if brazo == "salida" else C.caja(-2, 2.2, 0, 2, 30, 2)
+        if al_brazo:
+            pieza = C.con_agujeros(C.caja(-3, -3, 0, 3, 30, 2), [(0, 0)], C.AGUJERO)
         solidos = {"piezas/bloque.step": C.con_agujeros(C.caja(-20, -20, 0, 20, 20, 6), [(-12, 0), (12, 0)], 1.6).val(),
                    "piezas/brazo.step": pieza.val()}
         piezas = [C.pieza("bloque"), C.pieza("brazo", (0, 0, 6 + z_brazo + h))]
@@ -732,6 +735,10 @@ class CabezaContraElComponente(C.ConCarpeta):
                                            (x, 0, 8 + h), rosca_en="plastico") for i, x in enumerate((-12, 12))],
                        juntas=[{"id": "giro", "tipo": "giro", "padre": "bloque", "hijo": "brazo", "actuador": "servo",
                                 "eje": {"punto_mm": [0, 0, 6], "direccion": [0, 0, 1]}, "limites_grados": list(limites)}])
+        if al_brazo:
+            c["uniones"].append(C.tornillo("t2", ["brazo", "servo"], al_brazo, (0, 0, 8 + z_brazo + h), fijacion="cubo",
+                                           rosca_en="plastico"))
+            c["montaje"].append(baja("atornillar_brazo", "t2"))
         return self.encaja(c, solidos, {"fichas/servo.json": ficha}, nombre=nombre)
 
     def test_lo_que_gira_del_propio_servo_y_da_en_las_cabezas_que_lo_atornillan_es_choque_al_girar(self):
@@ -771,6 +778,13 @@ class CabezaContraElComponente(C.ConCarpeta):
         self.assertEqual(rec["datos"]["choques"], [])
         self.assertTrue(any("vástago" in x and "componente que aprieta o atraviesa" in x
                             for x in rec["alcance"]["no_cubre"]), rec["alcance"]["no_cubre"])
+
+    def test_un_tornillo_que_gira_con_la_salida_y_cuya_punta_entra_en_el_cuerpo_del_servo_no_se_mira(self):
+        """Del brazo (z = 12 a 14) a la salida (8,1 a 12) con un M2x8: la punta, 2 mm dentro del cuerpo (6 a 8), quieto."""
+        rec = self.servo("pieza", 6, al_brazo="M2x8")
+        self.assertEqual(rec["codigo"], "encaja_con_a_mirar", rec["mensaje"])
+        [b] = rec["datos"]["barrido"]
+        self.assertEqual((b["libre_desde_grados"], b["libre_hasta_grados"]), (-100, 100))
 
     def montaje(self, *args, nombre: str = "trabajo", **k) -> tuple:
         rec = self.encaja(*con_componente(*args, **k), nombre=nombre)
