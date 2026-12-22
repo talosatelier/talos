@@ -94,7 +94,7 @@ def como_simula(robot, modelo, giro, quitadas: list):
              ("actuator_trntype", "actuator_gainprm", "actuator_biasprm", "actuator_forcerange", "actuator_ctrlrange",
               "actuator_gear"))):
         if nombres(robot) != nombres(modelo):
-            raise _mal(f"{que} no son los mismos")
+            raise _mal(f"{que} no coinciden")
         for campo in campos:
             if not np.array_equal(getattr(robot, campo), getattr(modelo, campo)):
                 raise _mal(f"{que} cambian ({campo})")
@@ -103,6 +103,9 @@ def como_simula(robot, modelo, giro, quitadas: list):
             raise _mal(f"la junta {modelo.joint(j).name} no pasa por su punto")
         if np.abs(robot.jnt_axis[j] - giro @ modelo.jnt_axis[j]).max() > RELATIVA:
             raise _mal(f"la junta {modelo.joint(j).name} no gira en su eje")
+    for i, (j, _) in enumerate(robot.actuator_trnid):
+        if not (robot.jnt_actfrclimited[j] and np.array_equal(robot.jnt_actfrcrange[j], robot.actuator_forcerange[i])):
+            raise _mal(f"la junta {robot.joint(j).name} no lleva el par máximo de su actuador")
     if robot.body_pos.any() or (robot.body_quat != [1, 0, 0, 0]).any():
         raise _mal("algún cuerpo no tiene el sistema de todos")
     if robot.opt.gravity[:2].any() or abs(robot.opt.gravity[2] + MO.G0) > RELATIVA * MO.G0:

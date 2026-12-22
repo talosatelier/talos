@@ -4,6 +4,7 @@ sólidos dibujados en el sistema del conjunto y las cajas de cada ficha."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import unittest
@@ -98,8 +99,10 @@ class ComoSimula(ConProyecto):
                 e = self.exportar(ficheros(nombre))
                 self.assertIsNone(e.json["sistema"]["giro"])
                 modelo = proyecto.reunir(Carpeta(self.p), "conjunto").xml
-                self.assertEqual(ETIQUETAS.findall(modelo), ETIQUETAS.findall(e.xml))
-                self.assertEqual(3 + 2 + 2, len(ETIQUETAS.findall(modelo)))      # tres cuerpos y dos juntas
+                # la junta lleva además su par máximo, que en modelo.xml solo va en el actuador
+                suyas = [re.sub(r' actuatorfrcrange="[^"]*"', "", x) for x in ETIQUETAS.findall(e.xml)]
+                self.assertEqual(ETIQUETAS.findall(modelo), suyas)
+                self.assertEqual(3 + 2 + 2, len(suyas))              # tres cuerpos, dos juntas y sus actuadores
 
     def test_la_gravedad_del_conjunto_en_cualquier_direccion_queda_hacia_abajo(self):
         muslo = self.exportar(ficheros("pata")).caja("muslo")
@@ -119,6 +122,15 @@ class ComoSimula(ConProyecto):
                 self.assertFalse(e.modelo.body_pos.any())
                 self.assertTrue((e.modelo.body_quat == [1, 0, 0, 0]).all())
                 self.assertNotRegex(e.xml, r"<body [^>]*quat")
+
+    def test_el_par_maximo_va_en_el_actuador_y_en_la_junta(self):
+        # Newton 1.0.0 pierde el del actuador y respeta el de la junta
+        e, rec = self.exportar(ficheros("pata")), recibo(ficheros("pata"))
+        self.assertEqual(2, len(rec["datos"]["juntas"]))
+        for j in rec["datos"]["juntas"]:
+            par = j["par_bloqueo_nm"]
+            for tope in (e.modelo.actuator(j["id"]).forcerange, e.modelo.jnt_actfrcrange[e.modelo.joint(j["id"]).id]):
+                np.testing.assert_allclose(tope, [-par, par], atol=1e-6, err_msg=j["id"])
 
     def test_la_tension_pedida_en_simula_es_la_del_actuador_exportado(self):
         f = cambiado("rodilla", tension_v=3.7)
@@ -264,8 +276,9 @@ class Empujones(ConProyecto):
         f = e.carpeta / "mallas" / "muslo.stl"
         t = mallas.leer(f).copy()
         t["vertices"] *= 2
-        n = e.modelo.mesh_vertnum[0]
+        n, fecha = e.modelo.mesh_vertnum[0], f.stat()
         f.write_bytes(mallas.CABECERA + np.uint32(len(t)).tobytes() + t.tobytes())
+        os.utime(f, ns=(fecha.st_atime_ns, fecha.st_mtime_ns))       # como si se escribiera en el mismo segundo
         ahora = choques.cargar(e.carpeta / "robot.xml")
         np.testing.assert_allclose(np.ptp(ahora.mesh_vert[:n], axis=0), 2 * np.ptp(e.modelo.mesh_vert[:n], axis=0), rtol=1e-4)
 
@@ -330,6 +343,8 @@ class Carpetas(ConProyecto):
             if f.is_file():
                 for ruta in (self.t, Path.home()):
                     self.assertNotIn(str(ruta).encode(), f.read_bytes(), f.name)
+                if f.suffix != ".stl":
+                    self.assertNotRegex(f.read_text(encoding="utf-8"), r'"/\w', f.name)
 
     def test_exportado_json_dice_de_donde_sale(self):
         x, r = self.exportar(ficheros("rodilla")).json, recibo(ficheros("rodilla"))

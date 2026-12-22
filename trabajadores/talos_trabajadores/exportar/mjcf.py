@@ -10,7 +10,7 @@ from xml.sax.saxutils import quoteattr
 
 from ..simula import modelo as MO
 from ..simula.modelo import _n, _v
-from .robot import Cuerpo, Forma, Robot
+from .robot import Cuerpo, Forma, Junta, Robot
 
 MALLAS = "mallas"
 CHOQUE = ".choque"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
@@ -45,7 +45,7 @@ def escribir(r: Robot) -> str:
     def cuerpo(cu: Cuerpo, s: str):
         lineas.append(f'{s}<body name={quoteattr(cu.nombre)} pos="0 0 0">')
         if cu.junta is not None:
-            lineas.append(f"{s}  {MO.articulacion(cu.junta.nombre, cu.junta.punto, cu.junta.eje, cu.junta.limites)}")
+            lineas.append(f"{s}  {_junta(cu.junta)}")
         lineas.append(f"{s}  {MO.etiqueta_inercial(*cu.inercia)}")
         for f in cu.formas:
             lineas.append(f"{s}  {_forma(f, 'visual')}")
@@ -67,6 +67,12 @@ def escribir(r: Robot) -> str:
     lineas += [f"    {MO.actuador(cu.junta.nombre, cu.junta.par, cu.junta.limites)}" for cu in r.cuerpos.values()
                if cu.junta is not None]
     return "\n".join([*lineas, "  </actuator>", "</mujoco>"]) + "\n"
+
+
+def _junta(j: Junta) -> str:
+    """La de `modelo.xml` y, además, su par máximo: Newton 1.0.0 pierde el `forcerange` del actuador y respeta este."""
+    texto = MO.articulacion(j.nombre, j.punto, j.eje, j.limites)
+    return f'{texto.removesuffix("/>")} actuatorfrcrange="{_n(-j.par)} {_n(j.par)}"/>'
 
 
 def _forma(f: Forma, clase: str) -> str:

@@ -681,14 +681,25 @@ which and how many grams. `--sin-cargas` leaves them out.
 
 **The judge.** Nothing is left in the project unless MuJoCo loads it from disk and it matches `simula`'s `modelo.xml` with
 the turn applied (masses, centres, inertias, joints, limits, actuators, and the torque each joint asks for in 7 poses) and
-the CAD (each shape in its body; each mesh closed, with the box, volume and surface of its placed solid). On a knee and a
-leg, the largest difference with `modelo.xml` was 9·10⁻¹⁵; 10⁻⁹ is allowed.
+the CAD (each shape in its body; each mesh closed, with the box, volume and surface of its placed solid). The only thing
+added to a joint is its actuator's maximum torque. On a knee and a leg, the largest difference with `modelo.xml` was
+9·10⁻¹⁵; 10⁻⁹ is allowed.
 
-What it does not cover: damping and friction (there are none, so a fast move will swing more than the real one); the
-actuator's gain, which is assumed; real contact between parts; a base that is not fixed to the world.
-**In other simulators** [measured on 22-12-2026]: Isaac Sim 5.1's MJCF importer multiplies `kp` by 57.3, and Newton 1.0.0
-drops `forcerange` (it does read the joint's `actuatorfrcrange`, which this file does not have). `kp` is not made up for in
-the file, because it would be wrong in MuJoCo.
+**No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
+around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
+simulates has to add their own, with `damping` in each `<joint>`.
+
+**In other simulators.** Measured on 22-12-2026 with a knee and a leg, not with any robot. Masses, centres, inertias, axes
+and limits arrive well in all of them. In MuJoCo the file is used as it is; the others put their own gravity, −9.81 in Z.
+
+| Simulator | What changes | What to do |
+|---|---|---|
+| Newton 1.0.0 (`SolverMuJoCo`) | Its collision detector uses the triangles of each mesh, not its convex hull. It drops the actuator's `forcerange` | Nothing for the torque: it obeys the joint's `actuatorfrcrange`, which the file has for that |
+| Isaac Sim 5.1 (its MJCF importer) | Stiffness and damping come in multiplied by 57.3 | Multiply both by π/180 after importing. It is not made up for in the file: it would be wrong in MuJoCo |
+| Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
+
+What it does not cover: friction, play and flexing; the actuator's gain, which is assumed; real contact between parts; a
+base that is not fixed to the world, and the ground.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

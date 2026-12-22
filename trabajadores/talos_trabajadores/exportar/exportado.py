@@ -26,8 +26,10 @@ SUPUESTOS = [
     f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm: es un peso en un punto, sin forma",
 ]
 NO_CUBRE = [
-    "amortiguación, rozamiento, holgura y elasticidad de juntas, reductoras y piezas: no hay ninguna, y un movimiento "
-    "rápido oscilará más que el de verdad",
+    "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
+    "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
+    "poner la suya, con `damping` en cada `<joint>`",
+    "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
     "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad",
@@ -35,8 +37,8 @@ NO_CUBRE = [
     "tornillos y cargas: se ven y no chocan",
     "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
     "cables, y las `zonas` libres de las fichas",
-    "otros programas: esto solo se ha cargado con la versión de MuJoCo de `herramientas`. El importador de MJCF de Isaac Sim "
-    "5.1 multiplica `kp` por 57,3 y Newton 1.0.0 pierde `forcerange` (medido el 22-12-2026)",
+    "otros programas: este fichero solo se ha cargado con la versión de MuJoCo de `herramientas`. Lo que hay que ajustar en "
+    "Newton, Isaac Sim e Isaac Lab, en trabajadores/README.md, «Export»",
 ]
 
 

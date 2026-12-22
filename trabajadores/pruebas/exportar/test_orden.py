@@ -118,41 +118,54 @@ class Orden(ConProyecto):
             """El tensor sin girar: los ejes Y y Z, cambiados (como si la gravedad no hubiera ido en +Y)."""
             v = re.search(r'fullinertia="([^"]*)"', trozo)[1].split()
             return trozo.replace(" ".join(v), " ".join([v[0], v[2], v[1], *v[3:]]))
+        servo = 'geom name="servo_rodilla.cuerpo.0"'
         cambios = {
-            "una masa": suma("inertial", "mass", 0, 1e-8),
-            "un centro": suma("inertial", "pos", 1, 1e-7),
-            "una inercia": suma("inertial", "fullinertia", 1, 1e-12, 1),
-            "una inercia sin girar": por(r"<inertial [^>]*>", girar_inercia, 1),
-            "un eje al revés": por(r'axis="[^"]*"', lambda t: 'axis="0 -1 0"'),
-            "un punto de junta": suma("joint", "pos", 0, 1e-6),
-            "un límite": suma("joint", "range", 1, 1e-6),
-            "un par": suma("position", "forcerange", 1, 1e-6),
-            "la ganancia": suma("position", "kp", 0, 1e-6),
-            "amortiguación": por("<joint ", lambda t: t + 'damping="0.01" '),
-            "un paso largo": suma("option", "timestep", 0, 0.008),
-            "la gravedad": suma("option", "gravity", 2, 1e-3),
-            "la gravedad en otro eje": por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"'),
-            "un giro en la base": por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"'),
-            "un cuerpo de otro nombre": lambda xml: xml.replace('body name="tibia"', 'body name="otra"').replace(
-                'body2="tibia"', 'body2="otra"'),
-            "una forma de menos": por(r' *<geom name="plato_1.cabeza".*\n', lambda t: ""),
-            "una forma en otro cuerpo": lambda xml: por(r"(?=        <geom name=\"tibia\")", lambda t: re.search(
-                r' *<geom name="muslo" .*\n', xml)[0])(re.sub(r' *<geom name="muslo" .*\n', "", xml)),
-            "una caja movida": suma('geom name="servo_rodilla.cuerpo.0"', "pos", 0, 1e-6),
-            "una caja más grande": suma('geom name="servo_rodilla.cuerpo.0"', "size", 0, 1e-6),
-            "un cilindro torcido": por(r'<geom name="servo_rodilla.salida.1" [^>]*quat="[^"]*"', lambda t: re.sub(
-                'quat=.*', 'quat="0.7 0.71 0 0"', t)),
-            "la carga movida": suma('geom name="pie"', "pos", 0, 1e-6),
-            "un tornillo que choca": por(r'<geom name="plato_1.cabeza"', lambda t: t + ' contype="1"'),
-            "una malla que no choca": por(r'<geom name="tibia.choque"', lambda t: t + ' contype="0"'),
-            "la malla de otra pieza": por(r'mesh="muslo"', lambda t: 'mesh="tibia"'),
-            "una malla en milímetros": por(r'<mesh name="tibia"', lambda t: t + ' scale="1000 1000 1000"'),
-            "una malla movida": por(r'<geom name="tibia" ', lambda t: t + 'pos="0 0.0001 0" '),
-            "una malla sin girar": por(r'<geom name="tibia" ', lambda t: t + 'quat="0.7071067811865476 0.7071067811865476 0 0" '),
-            "un par sin excluir": por(r" *<exclude .*\n", lambda t: ""),
+            "una masa": ("pesa", suma("inertial", "mass", 0, 1e-8)),
+            "un centro": ("centro de masas", suma("inertial", "pos", 1, 1e-7)),
+            "una inercia": ("la inercia de tibia", suma("inertial", "fullinertia", 1, 1e-12, 1)),
+            "una inercia sin girar": ("la inercia de tibia", por(r"<inertial [^>]*>", girar_inercia, 1)),
+            "un eje al revés": ("no gira en su eje", por(r' axis="[^"]*"', lambda t: ' axis="0 -1 0"')),
+            "un punto de junta": ("no pasa por su punto", suma("joint", "pos", 0, 1e-6)),
+            "un límite": ("jnt_range", suma("joint", "range", 1, 1e-6)),
+            "amortiguación": ("dof_damping", por("<joint ", lambda t: t + 'damping="0.01" ')),
+            "un muelle": ("el mismo par", por("<joint ", lambda t: t + 'stiffness="0.01" springref="1" ')),
+            "otra postura de partida": ("el mismo par", por("<joint ", lambda t: t + 'ref="0.1" ')),
+            "un par": ("actuator_forcerange", suma("position", "forcerange", 1, 1e-6)),
+            "la ganancia": ("actuator_gainprm", suma("position", "kp", 0, 1e-6)),
+            "la junta sin su par máximo": ("par máximo", por(r' actuatorfrcrange="[^"]*"', lambda t: "")),
+            "la junta con otro par máximo": ("par máximo", suma("joint", "actuatorfrcrange", 1, 1e-6)),
+            "la junta sin nombre": ("las juntas no coinciden", lambda xml: re.sub(
+                r'joint( name)?="rodilla"', lambda m: f'joint{m[1] or ""}="otra"', xml)),
+            "un paso largo": ("se descontrola", suma("option", "timestep", 0, 0.008)),
+            "la gravedad": ("la gravedad no va hacia -Z", suma("option", "gravity", 2, 1e-3)),
+            "la gravedad en otro eje": ("la gravedad no va hacia -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
+            "un giro en la base": ("el sistema de todos", por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"')),
+            "un cuerpo de otro nombre": ("los cuerpos no son los mismos", lambda xml: xml.replace(
+                'body name="tibia"', 'body name="otra"').replace('body2="tibia"', 'body2="otra"')),
+            "una forma de menos": ("no están todas", por(r' *<geom name="plato_1.cabeza".*\n', lambda t: "")),
+            "una forma en otro cuerpo": ("no va en servo_rodilla", lambda xml: por(
+                r'(?=        <geom name="tibia")', lambda t: re.search(r' *<geom name="muslo" .*\n', xml)[0])(
+                    re.sub(r' *<geom name="muslo" .*\n', "", xml))),
+            "una caja movida": ("servo_rodilla.cuerpo.0", suma(servo, "pos", 0, 1e-6)),
+            "una caja más grande": ("servo_rodilla.cuerpo.0", suma(servo, "size", 0, 1e-6)),
+            "un cilindro torcido": ("servo_rodilla.salida.1", por(
+                r'<geom name="servo_rodilla.salida.1" [^>]*quat="[^"]*"', lambda t: re.sub(
+                    'quat=.*', 'quat="0.7 0.71 0 0"', t))),
+            "la carga movida": ("la carga pie", suma('geom name="pie"', "pos", 0, 1e-6)),
+            "un tornillo que choca": ("plato_1.cabeza choca", por(
+                r'<geom name="plato_1.cabeza"', lambda t: t + ' contype="1"')),
+            "una malla que no choca": ("tibia.choque no choca", por(
+                r'<geom name="tibia.choque"', lambda t: t + ' contype="0"')),
+            "la malla de otra pieza": ("la malla de muslo no es", por(r'mesh="muslo"', lambda t: 'mesh="tibia"')),
+            "una malla en milímetros": ("la malla de tibia no es", por(
+                r'<mesh name="tibia"', lambda t: t + ' scale="1000 1000 1000"')),
+            "una malla movida": ("la malla de tibia no es", por(r'<geom name="tibia" ', lambda t: t + 'pos="0 0.0001 0" ')),
+            "una malla sin girar": ("la malla de tibia no es", por(
+                r'<geom name="tibia" ', lambda t: t + 'quat="0.7071067811865476 0.7071067811865476 0 0" ')),
+            "un par sin excluir": ("se empujan", por(r" *<exclude .*\n", lambda t: "")),
         }
         escribir = mjcf.escribir
-        for que, cambio in cambios.items():
+        for que, (motivo, cambio) in cambios.items():
             with self.subTest(que):
                 antes = []
 
@@ -163,7 +176,7 @@ class Orden(ConProyecto):
                     antes.append(xml != cambio(xml))
                     return cambio(xml)
                 with mock.patch.object(mjcf, "escribir", cambiado):
-                    self.falla("no_cuadra", "no es lo de «Se sostiene»")
+                    self.falla("no_cuadra", "no es lo de «Se sostiene»", motivo)
                 self.assertEqual([True], antes)
 
     def test_el_juez_no_deja_pasar_un_stl_que_no_es_el_de_su_pieza(self):
@@ -181,10 +194,12 @@ class Orden(ConProyecto):
         def mover(t):
             t["vertices"][..., 1] += 1e-4
             return t
-        for que, cambio in {"movido 0,1 mm": mover, "con caras de menos": lambda t: t[: len(t) * 3 // 4],
-                            "con una cara de menos": lambda t: t[1:]}.items():
+        for que, (motivo, cambio) in {
+                "movido 0,1 mm": ("la malla de tibia no es", mover),
+                "con caras de menos": ("la malla de tibia no cierra", lambda t: t[: len(t) * 3 // 4]),
+                "con una cara de menos": ("la malla de tibia no cierra", lambda t: t[1:])}.items():
             with self.subTest(que), estropear(cambio):
-                self.falla("no_cuadra", "tibia")
+                self.falla("no_cuadra", motivo)
 
     def test_con_el_giro_que_no_es_no_se_exporta(self):
         from talos_trabajadores.exportar import robot
