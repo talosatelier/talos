@@ -645,8 +645,17 @@ It answers and exits like `generar` (what they share is in `comun/demostracion.p
 `exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
 `exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
 
-It starts from the assembly's last `simula` receipt with everything as today. It builds the model again with `simula`'s
-own functions, and if its bytes are not the ones the receipt weighed, it stops and asks to run it again.
+**Work on a copy of the folder.** The next export takes its place. `exportado.json` carries the fingerprint of every file
+(`ficheros`, and `huella` for its own text without that key), so if anything in the folder was changed, added or removed
+the old one is not deleted: it becomes `<conjunto>_mjcf_1` (or `_2`…), and the answer says so
+(`{"hecho": {"id", "apartada"}}`). A folder with that name that did not come from here is not touched, and nothing is
+exported.
+
+It starts from the assembly's last `simula` receipt with everything as today. The receipt and its inputs are copied once,
+each with the fingerprint in the receipt, and everything comes from that copy; just before the folder is put in place they
+are looked at again, and if one has changed nothing is left. It builds the model again with `simula`'s own functions, and
+if its bytes are not the ones the receipt weighed, it stops and asks to run it again. A joint whose two limits are 0 is not
+exported: MuJoCo reads `range="0 0"` as «no limits».
 
 | Module | What it does |
 |---|---|

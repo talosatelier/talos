@@ -280,12 +280,98 @@ class Orden(ConProyecto):
         self.assertEqual(una, self.bytes_de(self.p / "exportado" / ID))
 
     def test_la_nueva_sustituye_entera_a_la_de_antes(self):
-        self.exportar()
-        (self.todas / ID / "mallas" / "otra.stl").write_bytes(b"x")
-        self.exportar(sin_cargas=True)
-        self.assertNotIn("mallas/otra.stl", self.bytes_de(self.todas / ID))
+        con = self.exportar()
+        sin = self.exportar(sin_cargas=True)
+        self.assertNotEqual(con.xml, sin.xml)
+        self.assertEqual({"id": ID}, self.hecho)
         self.assertFalse(json.loads((self.todas / ID / "exportado.json").read_text(encoding="utf-8"))["cargas"]["dentro"])
         self.assertEqual([ID], os.listdir(self.todas))
+
+    def test_dice_cada_fichero_que_deja_con_su_huella(self):
+        e = self.exportar()
+        self.assertEqual([{"ruta": n, "bytes": (e.carpeta / n).stat().st_size, "sha256": h}
+                          for n, h in self.bytes_de(e.carpeta).items() if n != "exportado.json"], e.json["ficheros"])
+        self.assertEqual(["mallas/muslo.stl", "mallas/tibia.stl", "robot.xml"], [f["ruta"] for f in e.json["ficheros"]])
+
+    def test_lo_que_la_persona_ha_tocado_se_aparta_y_no_se_borra(self):
+        limpia = self.exportar().carpeta
+        una = self.bytes_de(limpia)
+
+        def json_con(cambio):
+            def hacer():
+                x = json.loads((limpia / "exportado.json").read_bytes())
+                cambio(x)
+                (limpia / "exportado.json").write_text(json.dumps(x, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            return hacer
+
+        def enlazar():
+            shutil.move(limpia / "robot.xml", self.t / "mio.xml")
+            (limpia / "robot.xml").symlink_to(self.t / "mio.xml")
+        tocar = {
+            "amortiguación en robot.xml": lambda: (limpia / "robot.xml").write_bytes(
+                (limpia / "robot.xml").read_bytes().replace(b"<joint ", b'<joint damping="0.05" ')),
+            "un fichero de más": lambda: (limpia / "mallas" / "notas.txt").write_text("mío", encoding="utf-8"),
+            "una carpeta de más": (limpia / "mis cosas").mkdir,
+            "un fichero de menos": (limpia / "mallas" / "tibia.stl").unlink,
+            "un enlace en vez del fichero": enlazar,
+            "un dato de exportado.json": json_con(lambda x: x["paso"].update(s=0.001)),
+            "las huellas, al día con lo cambiado": json_con(lambda x: x["ficheros"].pop()),
+            "de antes de que llevara las huellas": json_con(lambda x: (x.pop("ficheros"), x.pop("huella"))),
+        }
+        for n, (que, hacer) in enumerate(tocar.items(), 1):
+            with self.subTest(que):
+                hacer()
+                tocada, nombres = self.bytes_de(limpia), sorted(p.name for p in limpia.rglob("*"))
+                self.exportar()
+                self.assertEqual({"id": ID, "apartada": f"{ID}_{n}"}, self.hecho)
+                apartada = self.todas / f"{ID}_{n}"
+                self.assertEqual((tocada, nombres), (self.bytes_de(apartada), sorted(p.name for p in apartada.rglob("*"))))
+                self.assertEqual(una, self.bytes_de(limpia))
+        self.exportar()                                              # sin tocar nada, se sustituye y no se aparta
+        self.assertEqual({"id": ID}, self.hecho)
+        self.assertEqual(sorted([ID, *(f"{ID}_{n}" for n in range(1, len(tocar) + 1))]), sorted(os.listdir(self.todas)))
+
+    def test_la_apartada_coge_el_primer_nombre_libre_y_se_dice(self):
+        self.exportar()
+        (self.todas / f"{ID}_1").write_text("de otro", encoding="utf-8")
+        (self.todas / f"{ID}_2").symlink_to("no existe")
+        (self.todas / ID / "notas.txt").write_text("mío", encoding="utf-8")
+        rc, x, err = self.correr()
+        self.assertEqual((0, {"hecho": {"id": ID, "apartada": f"{ID}_3"}}), (rc, x[-1]), err)
+        self.assertEqual("mío", (self.todas / f"{ID}_3" / "notas.txt").read_text(encoding="utf-8"))
+        self.assertEqual("de otro", (self.todas / f"{ID}_1").read_text(encoding="utf-8"))
+        self.assertTrue((self.todas / f"{ID}_2").is_symlink())
+
+    def test_un_conjunto_que_se_llama_como_una_apartada_va_en_su_sitio(self):
+        otro = f"{ID}_1"
+        r = json.loads((self.p / SIMULA).read_bytes())
+        [e] = [e for e in r["entradas"] if e["papel"] == "conjunto"]
+        shutil.copy(self.p / e["ruta"], self.p / f"{otro}.json")
+        e["ruta"] = f"{otro}.json"
+        (self.p / "recibos" / "otro.json").write_text(json.dumps(r), encoding="utf-8")
+        self.exportar()
+        (self.todas / ID / "notas.txt").write_text("mío", encoding="utf-8")
+        self.exportar()
+        self.assertEqual(otro, self.hecho["apartada"])
+        apartada = self.bytes_de(self.todas / otro)
+        for _ in range(2):
+            rc, x, err = self.correr(self.args(conjunto=otro))
+            self.assertEqual((0, {"hecho": {"id": f"{otro}_mjcf"}}), (rc, x[-1]), err)
+        self.assertEqual({ID, otro, f"{otro}_mjcf"}, set(os.listdir(self.todas)))
+        self.assertEqual(apartada, self.bytes_de(self.todas / otro))
+
+    def test_si_la_nueva_no_se_puede_poner_la_tocada_sigue_en_su_sitio(self):
+        self.exportar()
+        (self.todas / ID / "notas.txt").write_text("mío", encoding="utf-8")
+        antes, cambiar = self.bytes_de(self.todas), os.rename
+
+        def falla(a, b):
+            if ".talos-exportar-" in str(a):
+                raise OSError("no se puede")
+            cambiar(a, b)
+        with mock.patch.object(os, "rename", falla), self.assertRaisesRegex(OSError, "no se puede"):
+            self.exportar()
+        self.assertEqual(antes, self.bytes_de(self.todas))
 
     def test_una_carpeta_con_ese_nombre_que_no_es_suya_no_se_toca(self):
         for exportado in (None, '{"formato": "otro/1"}', "no es json",

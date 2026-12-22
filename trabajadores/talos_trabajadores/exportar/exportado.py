@@ -1,14 +1,23 @@
 """`exportado.json` (`talos-exportado/1`): qué es lo exportado, de dónde sale, qué se supone y qué no cubre. Sin fecha ni rutas
-del equipo: los mismos datos dan los mismos bytes."""
+del equipo: los mismos datos dan los mismos bytes. Lleva la huella de cada fichero de la carpeta (`ficheros`) y la suya
+(`huella`, la de su texto sin ella), para saber si alguien ha tocado algo antes de sustituirla."""
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
+import stat
+from pathlib import Path
+
+from ..comun.peticion import sha256
 from ..simula import modelo as MO
 from ..simula.recibo import herramientas
 from . import choques, juez, robot
 from .mallas import ANGULO_RAD, TOLERANCIA_MM
 
 FORMATO = "talos-exportado/1"
+NOMBRE = "exportado.json"
 QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simulador. No es una prueba de TALOS: no lleva "
           "veredicto, y lo que se vea en el simulador no dice que la pieza valga.")
 DEL_GIRO = ("El giro dado a todo lo del conjunto, alrededor de su origen, para que su gravedad vaya hacia -Z (mano derecha, como "
@@ -29,7 +38,7 @@ SUPUESTOS = [
 NO_CUBRE = [
     "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
     "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
-    "poner la suya, con `damping` en cada `<joint>`",
+    "poner la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
@@ -85,3 +94,46 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
     if sin_cargas:
         return f"Fuera: {gramos}. Pesa eso menos que en «Se sostiene»."
     return f"Dentro, como en «Se sostiene»: {gramos}. No son parte de lo que se fabrica: sin ellas, con --sin-cargas."
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# El fichero, y saber si la carpeta sigue como se dejó
+# ------------------------------------------------------------------------------------------------------------------
+def guardar(carpeta: Path, x: dict):
+    """Escribe `exportado.json`, lo último de la carpeta: `x` y las huellas."""
+    x = {**x, "ficheros": _ficheros(carpeta)}
+    (carpeta / NOMBRE).write_bytes(_texto({**x, "huella": hashlib.sha256(_texto(x)).hexdigest()}))
+
+
+def como_se_dejo(carpeta: Path) -> bool:
+    """Si en la carpeta está lo que dejó `guardar`, byte a byte, y nada más."""
+    try:
+        datos = (carpeta / NOMBRE).read_bytes()
+        x = json.loads(datos)
+        huella = x.pop("huella")
+        return (not carpeta.is_symlink() and huella == hashlib.sha256(_texto(x)).hexdigest()
+                and datos == _texto({**x, "huella": huella}) and x["ficheros"] == _ficheros(carpeta))
+    except (OSError, ValueError, RecursionError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _texto(x: dict) -> bytes:
+    return (json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n").encode("utf-8")
+
+
+def _ficheros(carpeta: Path) -> list:
+    """Ruta, bytes y sha256 de lo que hay en la carpeta, menos `exportado.json`. Lo que aquí no se escribe (un enlace, una
+    carpeta vacía), solo con su ruta."""
+    def no_se_lee(e):
+        raise e
+    out = []
+    for donde, carpetas, nombres in os.walk(carpeta, onerror=no_se_lee):
+        rutas = [Path(donde, n) for n in (*nombres, *carpetas)]
+        for f in rutas or [Path(donde)]:
+            modo, ruta = f.lstat().st_mode, f.relative_to(carpeta).as_posix()
+            if stat.S_ISREG(modo) and ruta != NOMBRE:
+                huella, n = sha256(f)
+                out.append({"ruta": ruta, "bytes": n, "sha256": huella})
+            elif not rutas or not (stat.S_ISREG(modo) or stat.S_ISDIR(modo)):
+                out.append({"ruta": ruta})
+    return sorted(out, key=lambda f: f["ruta"])

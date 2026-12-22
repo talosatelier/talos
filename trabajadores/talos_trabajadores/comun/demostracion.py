@@ -175,6 +175,21 @@ def poner(escrita: Path, sitio: Path, intercambiar=cambiar):
         quitar(vieja)
 
 
+def apartar(escrita: Path, sitio: Path) -> str:
+    """Como `poner`, sin quitar lo que hubiera en `sitio`: pasa a llamarse `<sitio>_1`, `_2`… (el primero libre). → ese nombre.
+    Se hace en dos pasos y no de golpe: matado en medio, la vieja está entera en su nombre nuevo."""
+    n = 1
+    while os.path.lexists(vieja := sitio.with_name(f"{sitio.name}_{n}")):
+        n += 1
+    os.rename(sitio, vieja)
+    try:
+        os.rename(escrita, sitio)
+    except OSError:
+        os.rename(vieja, sitio)
+        raise
+    return vieja.name
+
+
 def restos(carpeta: Path, marca: str):
     """Fuera las carpetas a medias de procesos que ya no existen (los mataron sin avisar)."""
     temporal = re.compile(rf"\.?{re.escape(marca)}-(\d+)-[A-Za-z0-9_]+")

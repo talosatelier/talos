@@ -88,8 +88,8 @@ class ConProyecto(unittest.TestCase):
         def decir(x):
             al_decir.get(x.get("fase"), lambda: None)()
         with mock.patch.object(X, "decir", decir), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            ident = X.hacer(str(self.p), "conjunto", sin_cargas)
-        return Exportado(self.p / "exportado" / ident)
+            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas)
+        return Exportado(self.p / "exportado" / self.hecho["id"])
 
 
 class Exportado:
