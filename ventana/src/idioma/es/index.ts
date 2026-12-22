@@ -13,7 +13,8 @@ import { LANZADOR } from './lanzador.ts'
 import { MOTOR } from './motor.ts'
 import { RESTO } from './resto.ts'
 import { CUENTAS } from './cuentas.ts'
+import { EXPORTAR } from './exportar.ts'
 
-export const GRUPOS = { AJUSTES, APP, PRUEBAS, SIM, VISOR, FOTOS, AGENTES, DATOS, PRINCIPAL, LANZADOR, MOTOR, RESTO, CUENTAS } as const
+export const GRUPOS = { AJUSTES, APP, PRUEBAS, SIM, VISOR, FOTOS, AGENTES, DATOS, PRINCIPAL, LANZADOR, MOTOR, RESTO, CUENTAS, EXPORTAR } as const
 
-export const ES = { ...AJUSTES, ...APP, ...PRUEBAS, ...SIM, ...VISOR, ...FOTOS, ...AGENTES, ...DATOS, ...PRINCIPAL, ...LANZADOR, ...MOTOR, ...RESTO, ...CUENTAS } as const
+export const ES = { ...AJUSTES, ...APP, ...PRUEBAS, ...SIM, ...VISOR, ...FOTOS, ...AGENTES, ...DATOS, ...PRINCIPAL, ...LANZADOR, ...MOTOR, ...RESTO, ...CUENTAS, ...EXPORTAR } as const
