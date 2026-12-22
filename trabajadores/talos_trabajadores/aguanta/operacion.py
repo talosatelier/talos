@@ -260,7 +260,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos["todas_las_filas"] = _escribir(salida, FILAS, _en_json({k: datos[k] for k in LISTAS}))
     datos["uniones"] = _la_peor_de_cada(filas_u, "union")
     return _que_quepa(_recibo(trabajo, pet, codigo, valores, datos, ctx, medido),
-                      lambda valores, datos: _recibo(trabajo, pet, "recibo_no_cabe", valores, datos, ctx, medido))
+                      lambda valores, datos: _recibo(trabajo, pet, "recibo_demasiado_grande", valores, datos, ctx, medido))
 
 
 # ------------------------------------------------------------------------------------------------------------------

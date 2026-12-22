@@ -106,7 +106,7 @@ class SiNoCabe(C.ConCarpeta):
     def test_si_ni_asi_cabe_lo_dice_y_el_calculo_queda_publicado(self):
         entero, s0 = self.con(C.sana()[0], nombre="entero")
         rec, salida = self.con_tope(bytes_de({**entero, "datos": {}}) + 4000, "nada")
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "recibo_no_cabe"))
+        self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "recibo_demasiado_grande"))
         self.assertIn("salida/filas.json", rec["mensaje"])
         self.assertIn(entero["mensaje"], rec["mensaje"])            # lo que ha dado el cálculo, dicho entero
         self.assertTrue(rec["que_si_funcionaria"])

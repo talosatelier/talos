@@ -62,8 +62,9 @@ class Rodilla(C.ConCarpeta):
                 vistos[codigo] = rec
         self.assertIn("se_imprime", vistos["impresion_invalida"]["mensaje"])
         tabla = {x["espera"]["codigo"] for x in C.CASOS if "error" not in x["espera"]}
-        # «aguanta» (pasa) lo da test_con_nada_a_mirar_y_material_contrastado_da_aguanta
-        self.assertEqual(set(CODIGOS) - tabla - set(vistos), {"aguanta"})
+        # «aguanta» (pasa) lo da test_con_nada_a_mirar_y_material_contrastado_da_aguanta, y «recibo_demasiado_grande»,
+        # test_recibo_grande.test_si_ni_asi_cabe_lo_dice_y_el_calculo_queda_publicado
+        self.assertEqual(set(CODIGOS) - tabla - set(vistos), {"aguanta", "recibo_demasiado_grande"})
 
     def test_sin_el_recibo_de_simula_que_saco_las_cargas_no_hay_veredicto(self):
         simula = json.loads(self.base[PA.SIMULACION])

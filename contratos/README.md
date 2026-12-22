@@ -596,10 +596,10 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 - **All the rows, in a file.** `datos.todas_las_filas`: path (`salida/filas.json`) and fingerprint of a file with the
   receipt's lists whole: `uniones`, `secciones`, `casos`, `a_mirar` and `zonas_sin_calcular`.
 - **If it still does not fit,** `secciones` brings only the worst of each part (with `filas`) and `casos` goes without
-  `cortes`; a receipt that fits does not change in that. And if not even so, `recibo_no_cabe` (`no_evaluable`) says so,
+  `cortes`; a receipt that fits does not change in that. And if not even so, `recibo_demasiado_grande` (`no_evaluable`) says so,
   with what came out and where it is: the lists go empty in the receipt and the file has them.
 - **Old receipts** (up to 0.6.0) have no `filas` or `todas_las_filas`: all their rows are in `datos.uniones`.
-- **No new case in the table:** `recibo_no_cabe` needs a robot of over a hundred servos. It is tested with the limit
+- **No new case in the table:** `recibo_demasiado_grande` needs a robot of some 80 servos. It is tested with the limit
   lowered (`trabajadores/pruebas/aguanta/test_recibo_grande.py`).
 
 ## Rules

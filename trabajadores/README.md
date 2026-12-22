@@ -555,7 +555,7 @@ and D-292 to D-294) add. It uses no network or gmsh.
   does not reach, a zone.
 - **What the receipt carries** (`operacion._que_quepa`, 0.7.0): of each connection, its worst row and how many it has; all
   of them, in `salida/filas.json`. If it still goes over 1 MiB, of each part its worst section and the cases without their
-  cuts; and if not even so, `recibo_no_cabe`, with the calculation published in that file.
+  cuts; and if not even so, `recibo_demasiado_grande`, with the calculation published in that file.
 - **The rule** (`operacion._codigo`, D-173): if something calculated does not withstand, «falla»; if not, with an
   uncalculated zone that may govern, `zona_sin_calcular` (to review) and `coeficiente_min` null.
 

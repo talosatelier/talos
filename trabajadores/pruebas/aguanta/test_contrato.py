@@ -68,6 +68,11 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
         self.assertEqual(PRECEDENCIA[-5:], ("union_no_aguanta", "seccion_no_aguanta", "zona_sin_calcular", "aguanta_sin_contrastar",
                                             "aguanta"))
 
+    def test_ningun_codigo_es_uno_de_los_del_nucleo(self):
+        """El mismo nombre con dos remedios distintos: quien lo lea hace lo que dice el otro."""
+        nucleo = json.loads((C.CONTRATOS / "nucleo" / "codigos.json").read_text(encoding="utf-8"))["codigos"]
+        self.assertEqual({c["codigo"] for c in nucleo} & set(CODIGOS), set())
+
     def test_el_alcance_dice_lo_que_la_concentracion_no_cubre(self):
         """D-174: lo que sigue sin cubrir va en cada recibo, también en los que se paran antes de calcular."""
         from talos_trabajadores.aguanta import recibo as RB

@@ -253,7 +253,7 @@
         }
       },
       "todas_las_filas": {
-        "description": "Desde 0.7.0: el fichero (`salida/filas.json`) con las listas del recibo enteras —`uniones`, con todas sus filas, `secciones`, `casos`, `a_mirar` y `zonas_sin_calcular`—, con su huella. Con el código `recibo_no_cabe` esas listas van vacías en el recibo y solo están ahí. null si no se llegó a calcular.",
+        "description": "Desde 0.7.0: el fichero (`salida/filas.json`) con las listas del recibo enteras —`uniones`, con todas sus filas, `secciones`, `casos`, `a_mirar` y `zonas_sin_calcular`—, con su huella. Con el código `recibo_demasiado_grande` esas listas van vacías en el recibo y solo están ahí. null si no se llegó a calcular.",
         "anyOf": [
           {
             "type": "null"
@@ -503,7 +503,7 @@
       "que_si_funcionaria": "Dar una tabla en `materiales` con ese material y su fuente, o imprimir con uno de los de serie (PLA o PETG)."
     },
     {
-      "codigo": "recibo_no_cabe",
+      "codigo": "recibo_demasiado_grande",
       "veredicto": "no_evaluable",
       "frase": "El cálculo está hecho, pero su recibo no cabe: ocuparía {ocupa} KiB y el tope es {tope}. Está entero en {ruta}, y lo que ha salido es: {resultado}.",
       "que_si_funcionaria": "Leer ese fichero, que lleva todas las filas; o comprobar el robot por partes, con un conjunto para cada una."
