@@ -740,7 +740,8 @@ contact between parts; a base that is not fixed to the world, and the ground.
 ### USD (`--formato usd`)
 
 It leaves `exportado/<conjunto>_usd/`: `robot.usdc`, with the meshes inside, and `exportado.json`. It is written from
-`robot.py`, not converted from the MJCF; everything above holds for it too, except what is said here.
+`robot.py`, not converted from the MJCF; everything above holds for it too, except what is said here. If somebody changed
+that folder, it is set aside as `<conjunto>_usd_1`; the MJCF one is not touched.
 
 It needs `usd-core` 26.8 (218 MB; the last one for Python 3.10), which TALOS neither bundles nor downloads
 ([licence](../docs/licencias-python.md)). Without it the command stops with `sin_usd` and says how to put it in TALOS's
@@ -761,13 +762,21 @@ Python; the MJCF does not need it. From the source code, `probar.sh` already put
 | Gravity | In a scene next to the robot: brought into another scene by reference, the robot does not bring its own |
 | Names | Only `A-Z a-z 0-9 _`; the real one, in `displayName` |
 
-**USD does not carry the time step**: it is in `exportado.json` (`paso`) and has to be set by hand.
+**USD carries neither the time step nor the integrator.** The step is in `exportado.json` (`paso`) and has to be set by
+hand; the integrator is whatever each simulator uses. That step was chosen for RK4, and what was measured above (the energy
+never more than 4 % over the initial one) is MuJoCo with the MJCF. With another integrator it was not measured: nothing is
+promised for PhysX, which has its own. Newton's `SolverMuJoCo` uses `implicitfast` unless it is given `integrator="rk4"`;
+the three robots below ran with both, and their energy was not looked at either.
+
+**A joint that cannot turn** (both limits equal) is not exported, as in the MJCF. Each simulator reads `[0, 0]` its own way:
+Newton 1.0.0 does not start, Isaac Sim 5.1 holds the joint still, and MuJoCo lets it spin.
 
 **Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is
 read back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal
 axes, joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity; and each shape also with
 its placed OCCT solid (the corners of a box and the rims of a cylinder have to be on its surface: a tilted box has the
-same bounding box and volume as its mirror image). Nothing may be missing and nothing may be extra. Of 27 files broken
+same bounding box and volume as its mirror image). The solids are the ones the judge above reads and places by itself, not
+the ones whoever made the meshes says. Nothing may be missing and nothing may be extra. Of 27 files broken
 on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot see is whether a simulator reads a
 correct file in its own way: that was tried by hand.
 
@@ -778,9 +787,13 @@ there is nothing to correct after opening it, except the time step.
 
 | Simulator | What to know |
 |---|---|
-| Newton 1.0.0 (`SolverMuJoCo`) | It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm |
+| Newton 1.0.0 (`SolverMuJoCo`) | It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm. On the CPU, `model.collide()` does not crash with these hulls, as it does with the MJCF's meshes |
 | Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
 | Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file |
+
+**Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
+hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
+vertices would lose 0.04–0.11 mm in those parts, and Newton would trim nothing; for now it is not done.
 
 Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Newer versions were not
 tried, nor PhysX on the GPU, nor a base that is not fixed. **For MuJoCo, use the MJCF**: MuJoCo opening this USD was not
