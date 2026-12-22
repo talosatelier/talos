@@ -14,8 +14,9 @@ QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simu
 DEL_GIRO = ("El giro dado a todo lo del conjunto, alrededor de su origen, para que su gravedad vaya hacia -Z (mano derecha, como "
             "el de una `colocacion`). Para volver al sistema del conjunto, el mismo con los grados cambiados de signo.")
 SIN_GIRO = "El del conjunto, sin girar: su gravedad ya va hacia -Z."
-PASO = ("El paso de tiempo de `robot.xml`: el mayor con el que MuJoCo no se descontrola con unos servos así de rígidos y sin "
-        "nada que los frene. En otro programa hay que ponerlo a mano.")
+PASO = ("El paso de tiempo de `robot.xml`: el mayor con el que MuJoCo no se descontrola aguantando cerca de la consigna, con unos "
+        f"servos así de rígidos y sin nada que los frene. A más de {MO.KP_GRADOS:g}° de ella el servo ya da todo su par y no basta: "
+        "sin amortiguación, el robot puede ganar energía. En otro programa hay que ponerlo a mano.")
 AL_GIRAR = ("Pares sin excluir que se empujan al girar una junta por sus límites, con las demás a cero. Puede ser un choque de "
             "verdad o la envolvente, que rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [

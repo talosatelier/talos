@@ -2,7 +2,10 @@
 
 Un servo que da todo su par a 5° de error es un muelle muy rígido para eslabones de unos gramos, y no hay nada que lo frene.
 MuJoCo se descontrola si la frecuencia propia (rad/s) por el paso pasa de 2: medido el 22-12-2026 en una pata de tres
-servos, con 3,0 las juntas daban media vuelta, y con 1,5 aguantaban en su sitio."""
+servos, con 3,0 las juntas daban media vuelta, y con 1,5 aguantaban en su sitio.
+
+Eso vale mientras el servo no llega a su par máximo. Soltada a 20° de la consigna, esa pata ganó un 27 % de energía en 2 s
+con su paso: ahí lo que hace falta es amortiguación, y del servo no hay ninguna medida."""
 
 from __future__ import annotations
 
