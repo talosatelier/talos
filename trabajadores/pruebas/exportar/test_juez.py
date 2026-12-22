@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import shutil
 import unittest
+from dataclasses import replace
 from unittest import mock
 
 import numpy as np
@@ -96,6 +97,19 @@ class Juez(ConProyecto):
         self.no_pasa("servo_rodilla.cuerpo.0", mock.patch.object(robot, "_de_ficha", fina))
         self.no_pasa("servo_rodilla.salida.1", mock.patch.object(
             robot, "_cilindro", lambda n, de, *a: cilindro(n, de, *a[:-1], a[-1] - (0.01 if de == "componente" else 0))))
+
+    def test_dos_cargas_con_el_mismo_id_en_el_mismo_sitio(self):
+        def dos(c):
+            [pie] = c["cargas"]
+            c["cargas"] = [pie, {**pie, "posicion_mm": [0, 0, -30]}]
+        self.exportar(cambiado("pata", dos))
+        cargas = robot._cargas
+
+        def juntas(masas, nombres):
+            suyas = list(cargas(masas, nombres))
+            self.assertEqual(["carga.pie", "carga.pie.2"], [f.nombre for _, f in suyas])
+            return [(cuerpo, replace(f, centro=suyas[0][1].centro)) for cuerpo, f in suyas]
+        self.no_pasa("carga.pie.2 no está en su sitio", mock.patch.object(robot, "_cargas", juntas))
 
     def test_lo_que_no_se_empuja(self):
         self.exportar(ficheros("pata"))
