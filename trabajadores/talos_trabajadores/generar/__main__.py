@@ -12,23 +12,17 @@ si había una, la sustituye. Parado o caído, la que había sigue como estaba y 
 
 from __future__ import annotations
 
-import argparse
-import ctypes
-import errno
-import fcntl
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
 import tempfile
-import time
-import traceback
-from contextlib import contextmanager
 from pathlib import Path
 
+from ..comun import demostracion as D
+from ..comun.demostracion import decir
 from . import mallador
 from .fallos import Fallo, PeticionMala
 from .proyecto import Carpeta, leer_conjunto
@@ -38,24 +32,7 @@ TODAVIA = "TALOS aún no sabe hacerla."
 ID_MAX = 64
 SIMULACIONES = "simulaciones"
 TURNO_S = 20                       # lo que se espera a que otro acabe de poner la suya (es un cambio de nombre)
-TEMPORAL = re.compile(r"\.?talos-generar-(\d+)-[A-Za-z0-9_]+")
-
-
-class Parado(BaseException):
-    def __init__(self, senal: int):
-        super().__init__(senal)
-        self.senal = senal
-
-
-def _parar(senal, _marco):
-    for s in (signal.SIGTERM, signal.SIGINT):                       # una segunda señal no corta la limpieza
-        signal.signal(s, signal.SIG_IGN)
-    raise Parado(senal)
-
-
-def decir(x: dict):
-    sys.stdout.write(json.dumps(x, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+MARCA = "talos-generar"            # el nombre de sus carpetas a medias
 
 
 def que_se_puede() -> list:
@@ -104,27 +81,8 @@ def elegir_id(raiz: Path, conjunto: str, pieza: str, tipo: str) -> str:
                               "de nombre la que lo ocupa.")
 
 
-@contextmanager
 def _turno(todas: Path):
-    """Uno a uno para elegir nombre y ponerla: dos a la vez elegían el mismo y la segunda borraba a la primera. Es un cierre
-    del sistema sobre la carpeta: si el que lo tiene muere, se suelta solo. Donde el disco no sabe cerrar, sin turno."""
-    fd = os.open(todas, os.O_RDONLY)
-    try:
-        limite = time.monotonic() + TURNO_S
-        while True:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() > limite:
-                    raise Fallo("ocupado", "Otra simulación de este proyecto se está guardando y no acaba: prueba otra vez."
-                                ) from None
-                time.sleep(0.05)
-            except OSError:
-                break
-        yield
-    finally:
-        os.close(fd)
+    return D.turno(todas, TURNO_S, "Otra simulación de este proyecto se está guardando y no acaba: prueba otra vez.")
 
 
 def _llamar(nueva: Path, ident: str):
@@ -136,44 +94,11 @@ def _llamar(nueva: Path, ident: str):
         f.write_text(json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n", encoding="utf-8")
 
 
-def _cambiar(a: Path, b: Path) -> bool:
-    """a ↔ b de una vez (renameat2 con RENAME_EXCHANGE); False si el sistema de ficheros no sabe."""
-    try:
-        return ctypes.CDLL(None, use_errno=True).renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2) == 0
-    except (OSError, AttributeError):
-        return False
-
-
-def _quitar(x: Path):
-    if x.is_symlink() or x.is_file():
-        x.unlink(missing_ok=True)
-    else:
-        shutil.rmtree(x, ignore_errors=True)
+_cambiar = D.cambiar
 
 
 def poner(nueva: Path, sitio: Path):
-    """`nueva` pasa a ser `sitio`; lo que hubiera, fuera."""
-    if not os.path.lexists(sitio):
-        os.rename(nueva, sitio)
-    elif _cambiar(nueva, sitio):
-        _quitar(nueva)
-    else:
-        vieja = nueva.with_name(nueva.name + "_vieja")
-        os.rename(sitio, vieja)
-        try:
-            os.rename(nueva, sitio)
-        except OSError:
-            os.rename(vieja, sitio)
-            raise
-        _quitar(vieja)
-
-
-def _restos(carpeta: Path):
-    """Fuera las carpetas a medias de procesos que ya no existen (los mataron sin avisar)."""
-    for nombre in os.listdir(carpeta):
-        m = TEMPORAL.fullmatch(nombre)
-        if m and not os.path.exists(f"/proc/{m[1]}"):
-            _quitar(carpeta / nombre)
+    D.poner(nueva, sitio, _cambiar)
 
 
 def hacer(tipo: str, proyecto: str, conjunto: str, pieza: str | None) -> str:
@@ -191,42 +116,22 @@ def hacer(tipo: str, proyecto: str, conjunto: str, pieza: str | None) -> str:
         raise PeticionMala("pieza_no_existe", f"La pieza {pieza} no está en ese conjunto.")
     exe = _gmsh()
     raiz = carpeta.raiz.resolve()
-    todas = raiz / SIMULACIONES
-    estaba = os.path.lexists(todas)
-    if estaba and (not todas.is_dir() or raiz not in todas.resolve().parents):
-        raise Fallo("carpeta_mala", f"«{SIMULACIONES}» no es una carpeta de este proyecto: no se escribe en ella.")
-    nueva = trabajo = None
-    try:
-        todas.mkdir(exist_ok=True)
-        _restos(todas)
-        _restos(Path(tempfile.gettempdir()))
-        ident = elegir_id(raiz, conjunto, pieza, tipo)
-        nueva = Path(tempfile.mkdtemp(prefix=f".talos-generar-{os.getpid()}-", dir=todas))
-        trabajo = Path(tempfile.mkdtemp(prefix=f"talos-generar-{os.getpid()}-"))
-        _hijo([str(raiz), conjunto, pieza, ident, exe, str(nueva), str(trabajo)])
-        os.chmod(nueva, 0o755)                                      # mkdtemp la hace solo del dueño
-        with _turno(todas):
-            for s in (signal.SIGTERM, signal.SIGINT):               # desde aquí ya no se para: un cambio de nombre
-                signal.signal(s, signal.SIG_IGN)
+    with D.nueva(raiz, SIMULACIONES, MARCA) as (todas, nueva):
+        trabajo = None
+        try:
+            D.restos(Path(tempfile.gettempdir()), MARCA)
             ident = elegir_id(raiz, conjunto, pieza, tipo)
-            _llamar(nueva, ident)
-            poner(nueva, todas / ident)
-        return ident
-    except OSError as e:
-        if isinstance(e, PermissionError) or e.errno == errno.EROFS:
-            raise Fallo("sin_permiso", "No se puede escribir en la carpeta del proyecto.") from None
-        if e.errno in (errno.ENOSPC, errno.EDQUOT):
-            raise Fallo("sin_sitio", "No queda sitio en el disco.") from None
-        raise
-    finally:
-        for x in (nueva, trabajo):
-            if x is not None and os.path.lexists(x):
-                _quitar(x)
-        if not estaba and todas.is_dir():
-            try:
-                todas.rmdir()                                       # la creamos y no ha quedado nada en ella
-            except OSError:
-                pass
+            trabajo = Path(tempfile.mkdtemp(prefix=f"{MARCA}-{os.getpid()}-"))
+            _hijo([str(raiz), conjunto, pieza, ident, exe, str(nueva), str(trabajo)])
+            with _turno(todas):
+                D.ya_no_se_para()                                   # desde aquí ya no se para: un cambio de nombre
+                ident = elegir_id(raiz, conjunto, pieza, tipo)
+                _llamar(nueva, ident)
+                poner(nueva, todas / ident)
+            return ident
+        finally:
+            if trabajo is not None:
+                D.quitar(trabajo)
 
 
 def _hijo(args: list):
@@ -269,17 +174,10 @@ def _hijo(args: list):
         raise tipo(fin["fallo"]["codigo"], fin["fallo"]["texto"])
 
 
-class _Argumentos(argparse.ArgumentParser):
-    def error(self, message):
-        raise PeticionMala("peticion_mala", f"No se entiende la petición: {message}.")
-
-
 def main(argv=None) -> int:
-    for s in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(s, _parar)
-    try:
-        a = _Argumentos(prog="python -m talos_trabajadores.generar", description="Genera una simulación del proyecto.")
-        ordenes = a.add_subparsers(dest="orden", required=True, parser_class=_Argumentos)
+    def atender():
+        a = D.Argumentos(prog="python -m talos_trabajadores.generar", description="Genera una simulación del proyecto.")
+        ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
         ordenes.add_parser("que-se-puede", help="qué tipos se pueden generar aquí")
         h = ordenes.add_parser("hacer", help="calcula una y la deja en el proyecto")
         h.add_argument("--tipo", required=True)
@@ -291,17 +189,7 @@ def main(argv=None) -> int:
             decir({"tipos": que_se_puede()})
         else:
             decir({"hecho": {"id": hacer(x.tipo, x.proyecto, x.conjunto, x.pieza)}})
-        return 0
-    except Fallo as e:
-        decir({"fallo": {"codigo": e.codigo, "texto": e.texto}})
-        return e.salida
-    except OSError:                # algo del disco que no se esperaba: la traza al registro, y a la ventana su línea
-        traceback.print_exc()
-        decir({"fallo": {"codigo": "interno", "texto": "TALOS ha fallado al guardar. El detalle está en el registro."}})
-        return 1
-    except Parado as e:
-        print("generar: parado; no queda nada a medias.", file=sys.stderr)
-        return 128 + e.senal
+    return D.correr("generar", atender)
 
 
 if __name__ == "__main__":
