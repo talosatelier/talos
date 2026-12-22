@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..comun.demostracion import Fallo
 from ..comun.peticion import PeticionMal
-from ..encaja.conjunto import normal
+from ..encaja.conjunto import normal, numero
 from ..generar import proyecto as PR
 from ..simula import modelo as MO
 from ..simula import operacion as SO
@@ -19,6 +19,7 @@ from ..simula.codigos import Parada, mensaje
 
 SIMULA = PR.ROTULO["simula"]
 PAPELES = ("conjunto", "solido", "ficha", "medida")
+TEXTOS = ("version_orden", "veredicto", "codigo", "mensaje")        # lo del recibo que se copia a exportado.json
 PARA = "de ahí salen las masas y las juntas"
 
 
@@ -86,9 +87,17 @@ def con_giro(L: SO.Lectura):
 def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     ruta, _ = PR.leer_conjunto(carpeta, conjunto)
     ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
-    tension = (r.get("umbrales") or {}).get("tension_v") or {}
+    malo = Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.")
+    try:
+        tension = (r.get("umbrales") or {}).get("tension_v") or {}
+        parametros = {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {}
+        huella_xml = (r["datos"].get("mjcf") or {}).get("sha256")
+    except (AttributeError, KeyError):                              # retocado a mano: lo que era un objeto ya no lo es
+        raise malo from None
+    if not all(isinstance(r.get(k), str) for k in TEXTOS):
+        raise malo
     trabajo = {"formato": "talos-trabajo/1", "orden": "simula", "version_orden": "exportar", "umbrales": {},
-               "parametros": {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {},
+               "parametros": parametros,
                "entradas": [{k: e.get(k) for k in ("papel", "ruta", "sha256", "bytes")} for e in PR.entradas(r)
                             if e.get("papel") in PAPELES]}
     S, G = dependencias()
@@ -98,13 +107,17 @@ def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
         masas = SO._masas(L)
         con_giro(L)
     except PeticionMal:
-        raise Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.") from None
+        raise malo from None
     except Parada as p:
         raise Fallo("modelo_no_cuadra", f"Con lo de hoy, «{SIMULA}» ya no da lo mismo: {mensaje(p.codigo, p.valores)} "
                                         "Pásala otra vez.") from None
+    for datos, medida in L.medidas.values():                        # `simula` no le pide el volumen, y el juez sí
+        if not numero(datos.get("volumen_mm3")):
+            raise Fallo("recibo_malo", f"{medida} no dice el volumen de su pieza: pasa otra vez «{PR.ROTULO['medir']}», y después "
+                                       f"«{SIMULA}».")
     xml = MO.mjcf(L.c["nombre"], L.cuerpos, masas, L.c.get("gravedad", [0, 0, -1]),
                   {j: b["par"] for j, b in L.bloqueos.items()})
-    if hashlib.sha256(xml.encode("utf-8")).hexdigest() != (r["datos"].get("mjcf") or {}).get("sha256"):
+    if hashlib.sha256(xml.encode("utf-8")).hexdigest() != huella_xml:
         raise Fallo("modelo_no_cuadra", f"El modelo que sale hoy no es el del recibo de «{SIMULA}», aunque sus ficheros "
                                         "sean los mismos (será de otra versión de TALOS): pásala otra vez.")
     return Origen(ruta, ruta_recibo, carpeta.huella(ruta_recibo)[0], r, S, G, L, masas, xml, {normal(e.ruta): e for e in pet.solidos},

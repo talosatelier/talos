@@ -654,8 +654,8 @@ exported.
 It starts from the assembly's last `simula` receipt with everything as today. The receipt and its inputs are copied once,
 each with the fingerprint in the receipt, and everything comes from that copy; just before the folder is put in place they
 are looked at again, and if one has changed nothing is left. It builds the model again with `simula`'s own functions, and
-if its bytes are not the ones the receipt weighed, it stops and asks to run it again. A joint whose two limits are 0 is not
-exported: MuJoCo reads `range="0 0"` as «no limits».
+if its bytes are not the ones the receipt weighed, it stops and asks to run it again. A joint whose two limits are equal
+is not exported: MuJoCo reads `range="0 0"` as «no limits».
 
 | Module | What it does |
 |---|---|
@@ -690,11 +690,12 @@ Measured on 22-12-2026 on five robots (the three of the tests and two real legs)
 the servo is told to stay, for 10 s and without contacts:
 
 - With that step, `Euler` and `implicitfast` make some of them gain energy once the servo gives all its torque (the worst, from
-  0.165 to 1.09 J), and `implicit` blows up. With RK4 the energy was never more than 4 % above what it had when let go, and
-  after the 10 s, 1 % at most.
+  0.165 to 1.21 J), and `implicit` blows up. With RK4 the energy was never more than 4 % above what it had when let go, and
+  after the 10 s, 1.1 % at most.
 - It does not mean that it stops: there is no damping, and it keeps swinging.
 - RK4 costs about four times more per step.
-- In another program the integrator and the step are its own, and have to be set there.
+- In another program the step has to be set by hand. Newton 1.0.0 (`SolverMuJoCo`) does read the integrator from the file;
+  Isaac Sim has its own (PhysX).
 
 **The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
 which and how many grams. Each one is seen as a small ball, `carga.<id>` (with a number behind if that name is taken: the
@@ -704,11 +705,16 @@ assembly may repeat a load's id). `--sin-cargas` leaves them out.
 the turn applied (masses, centres, inertias, joints, limits, actuators, and the torque each joint asks for in 7 poses) and
 the CAD (each shape in its body; each mesh closed, with the box, volume and surface of its placed solid). The only thing
 added to a joint is its actuator's maximum torque. On a knee and a leg, the largest difference with `modelo.xml` was
-9·10⁻¹⁵; 10⁻⁹ is allowed.
+9·10⁻¹⁵; 10⁻⁹ is allowed. It reads and places each STEP again by itself: that solid has to be the one `medir` weighed, and
+the mesh, the one OCCT gives for it with the published tolerance and angle. The boxes and cylinders are compared by their
+corners and edges, and the pairs that do not push each other, with `excluidos`.
 
 **No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
 simulates has to add their own, with `damping` in each `<joint>` of their copy.
+
+**Warnings** (`avisos`): `simula` said «falla» (it is exported all the same), a mesh coarser than usual, a time step under
+0.1 ms, and whatever MuJoCo warns about.
 
 **In other simulators.** Measured on 22-12-2026 with a knee and a leg, not with any robot. Masses, centres, inertias, axes
 and limits arrive well in all of them. In MuJoCo the file is used as it is; the others put their own gravity, −9.81 in Z.
@@ -716,11 +722,14 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 | Simulator | What changes | What to do |
 |---|---|---|
 | Newton 1.0.0 (`SolverMuJoCo`) | Its collision detector uses the triangles of each mesh, not its convex hull. It drops the actuator's `forcerange` | Nothing for the torque: it obeys the joint's `actuatorfrcrange`, which the file has for that |
+| Newton 1.0.0, on the CPU | `model.collide()` crashes (segmentation fault) with two meshes that can collide | Do not call it there; on the GPU it was not looked at |
 | Isaac Sim 5.1 (its MJCF importer) | Stiffness and damping come in multiplied by 57.3 | Multiply both by π/180 after importing. It is not made up for in the file: it would be wrong in MuJoCo |
+| Isaac Sim 5.1 (its MJCF importer) | The base comes in floating, held to the world by a separate joint: `fixed_base` is false, and it drifted up to 0.06 mm in 2 s | Take it into account when asking for a fixed base |
 | Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
 
-What it does not cover: friction, play and flexing; the actuator's gain, which is assumed; real contact between parts; a
-base that is not fixed to the world, and the ground.
+What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: nobody
+has measured it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
+contact between parts; a base that is not fixed to the world, and the ground.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

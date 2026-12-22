@@ -21,10 +21,10 @@ from generar._comun import huella, ocultas
 from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.exportar import __main__ as X
-from talos_trabajadores.exportar import mallas, mjcf, proyecto
+from talos_trabajadores.exportar import mallas, mjcf, paso, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 
-from ._comun import SIMULA, ConProyecto, cambiado
+from ._comun import MEDIDA_TIBIA, SIMULA, ConProyecto, cambiado
 from ._comun import proyecto as ficheros
 
 ID = "conjunto_mjcf"
@@ -98,6 +98,43 @@ class Orden(ConProyecto):
     def test_un_recibo_a_otra_tension_no_vale(self):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
         self.falla("modelo_no_cuadra", "ásala otra vez")
+
+    def test_un_recibo_retocado_a_mano_no_se_entiende(self):
+        bueno, medida = (self.p / SIMULA).read_bytes(), self.p / MEDIDA_TIBIA
+        for que, cambio in {
+                "umbrales": lambda r: r.update(umbrales=3), "tensión": lambda r: r["umbrales"].update(tension_v=5),
+                "tensión sin valor": lambda r: r["umbrales"].update(tension_v={"origen": "peticion"}),
+                "tensión con letras": lambda r: r["umbrales"].update(tension_v={"origen": "peticion", "valor": "5"}),
+                "modelo": lambda r: r["datos"].update(mjcf="modelo.xml"), "veredicto": lambda r: r.pop("veredicto"),
+                "mensaje": lambda r: r.update(mensaje=float("nan"))}.items():
+            with self.subTest(que):
+                (self.p / SIMULA).write_bytes(bueno)
+                self.cambiar_recibo(cambio)
+                self.falla("recibo_malo", "«Se sostiene» no se entiende", "pásala otra vez")
+        r = json.loads(medida.read_bytes())                          # y el de `medir`: `simula` no le pide el volumen
+        del r["datos"]["volumen_mm3"]
+        medida.write_text(json.dumps(r), encoding="utf-8")
+        (self.p / SIMULA).write_bytes(bueno)
+        self.cambiar_recibo(lambda r: [e.update(sha256=huella(medida.read_bytes()), bytes=medida.stat().st_size)
+                                       for e in r["entradas"] if e["ruta"] == MEDIDA_TIBIA])
+        self.falla("recibo_malo", MEDIDA_TIBIA, "«Medidas y masa»")
+
+    def test_si_no_hay_paso_de_tiempo_que_valga_no_se_exporta(self):
+        with mock.patch.object(paso, "frecuencia", lambda _: 1.1e6):
+            self.falla("paso_imposible", "muy ligero", "1e-06 s")
+
+    def test_sin_sitio_en_el_disco_al_mallar_lo_dice(self):
+        # OCCT solo dice que no ha escrito, no por qué
+        def no_escribe(*_):
+            raise OSError("OCCT no escribió la malla")
+        for libre, codigo in ((100_000, "sin_sitio"), (10 ** 12, None)):
+            with self.subTest(libre), mock.patch("talos_trabajadores.comun.solido.exportar_stl", no_escribe), \
+                    mock.patch.object(shutil, "disk_usage", lambda _: mock.Mock(free=libre)):
+                if codigo:
+                    self.falla(codigo, "No queda sitio en el disco")
+                else:
+                    with self.assertRaisesRegex(OSError, "OCCT no escribió"):
+                        self.exportar()
 
     def test_una_junta_que_no_puede_girar_no_se_exporta_y_dice_cual(self):
         # MuJoCo lee `range="0 0"` como «sin límites»: la rodilla bloqueada daría vueltas enteras
@@ -396,6 +433,19 @@ class Orden(ConProyecto):
                 self.assertEqual("sin_nombre", e.exception.codigo)
                 self.assertEqual(antes, self.bytes_de(self.todas))
 
+    def test_tampoco_si_aparece_mientras_se_exporta(self):
+        def aparece():
+            (self.todas / ID).mkdir()
+            (self.todas / ID / "notas.txt").write_text("mío", encoding="utf-8")
+        with self.assertRaises(Fallo) as e:
+            self.exportar(guardando=aparece)
+        self.assertEqual("sin_nombre", e.exception.codigo)
+        self.assertEqual(([ID], ["notas.txt"]), (os.listdir(self.todas), os.listdir(self.todas / ID)))
+
+    def test_la_puede_leer_otro_usuario(self):
+        self.exportar()
+        self.assertEqual(0o755, (self.todas / ID).stat().st_mode & 0o777)
+
     def test_si_exportado_apunta_fuera_del_proyecto_no_se_toca(self):
         fuera = self.t / "fuera"
         fuera.mkdir()
@@ -499,6 +549,26 @@ class Orden(ConProyecto):
             print(rc, tarde)"""
         p = subprocess.run([sys.executable, "-c", guion, *self.args()[3:]], capture_output=True, text=True, timeout=300)
         self.assertEqual("0 []", p.stdout.splitlines()[-1], p.stderr)
+
+    def test_una_parada_cuando_ya_se_esta_poniendo_no_la_corta(self):
+        # decir «parado» con la carpeta ya cambiada sería mentira; y entre los dos cambios de nombre de `apartar`, un hueco
+        guion = """if True:
+            import os, signal, sys
+            from talos_trabajadores.comun import demostracion as D
+            from talos_trabajadores.exportar import __main__ as X
+            def parando(de):
+                def f(*a):
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return de(*a)
+                return f
+            D.poner, D.apartar = parando(D.poner), parando(D.apartar)
+            sys.exit(X.main(sys.argv[1:]))"""
+        for hecho in ({"id": ID}, {"id": ID, "apartada": f"{ID}_1"}):
+            with self.subTest(hecho):
+                rc, x, err = self.correr([sys.executable, "-c", guion, *self.args()[3:]])
+                self.assertEqual((0, {"hecho": hecho}), (rc, x[-1]), err)
+                self.assertEqual(sorted(hecho.values()), sorted(os.listdir(self.todas)))
+                (self.todas / ID / "notas.txt").write_text("mías", encoding="utf-8")
 
     def test_lo_que_deja_una_matada_sin_avisar_lo_recoge_la_siguiente(self):
         self.parar(signal.SIGKILL, "mallando")

@@ -13,7 +13,7 @@ from pathlib import Path
 from ..comun.peticion import sha256
 from ..simula import modelo as MO
 from ..simula.recibo import herramientas
-from . import choques, juez, robot
+from . import choques, juez, paso, proyecto, robot
 from .mallas import ANGULO_RAD, TOLERANCIA_MM
 
 FORMATO = "talos-exportado/1"
@@ -26,8 +26,8 @@ SIN_GIRO = "El del conjunto, sin girar: su gravedad ya va hacia -Z."
 PASO = ("El paso de tiempo de `robot.xml`, que se integra con RK4. Con los dos, la simulación no se descontrola ni gana energía ella "
         "sola, tampoco cuando el servo da todo su par: en cinco robots soltados desde hasta 40° de la consigna, no pasó en más de un "
         "4 % de la que tenían (medido el 22-12-2026; con el integrador de serie de MuJoCo, la de uno se multiplicó por seis). No es "
-        "amortiguación: la oscilación no se frena sola. RK4 cuesta unas cuatro veces más por paso. En otro programa, el integrador y "
-        "el paso son los suyos.")
+        "amortiguación: la oscilación no se frena sola. RK4 cuesta unas cuatro veces más por paso. En otro programa hay "
+        "que poner el paso a mano, y el integrador puede ser otro.")
 AL_GIRAR = ("Pares que se meten uno en otro al girar una junta por sus límites, con las demás a cero: uno por cada tramo de ángulos "
             "seguidos. Con `excluido: false`, en MuJoCo se empujan; con `excluido: true`, no, y se atraviesan. Dos cuerpos que une "
             "una junta no se miran: MuJoCo no los choca, salvo con la base. Puede ser un choque de verdad o la envolvente, que "
@@ -43,6 +43,8 @@ NO_CUBRE = [
     "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
     "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
     "poner la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
+    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: no hay ninguna medida, y en un servo con "
+    "mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
@@ -51,8 +53,9 @@ NO_CUBRE = [
     "tornillos y cargas: se ven y no chocan",
     "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
     "cables, y las `zonas` libres de las fichas",
-    "otros programas: este fichero solo se ha cargado con la versión de MuJoCo de `herramientas`. Lo que hay que ajustar en "
-    "Newton, Isaac Sim e Isaac Lab, en trabajadores/README.md, «Export»",
+    "otros programas: este fichero solo se ha cargado con la versión de MuJoCo de `herramientas`. Medido el 22-12-2026: Newton 1.0.0 "
+    "revienta en CPU al buscar choques (`model.collide()`) si dos mallas pueden chocar, e Isaac Sim 5.1 deja la base suelta, sujeta "
+    "por una junta aparte. Eso y lo que hay que ajustar allí, en trabajadores/README.md, «Export»",
 ]
 
 
@@ -62,13 +65,15 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
     cargas = [m for m in o.masas if m.tipo == "carga"]
     gruesas = [f"{m.pieza}: la malla va a {m.tolerancia_mm:g} mm y no a {TOLERANCIA_MM:g}, para que MuJoCo la lea"
                for m in mallas.values() if m.tolerancia_mm != TOLERANCIA_MM]
+    corto = [f"el paso de tiempo es de {r.paso_s:g} s, {1 / r.paso_s:.0f} pasos por cada segundo: simularlo va despacio. Lo que mueve "
+             "algún servo es muy ligero para su par"] if r.paso_s < paso.CORTO_S else []
+    falla = [f"«Se sostiene» da «falla»: {o.recibo['mensaje']}"] if o.recibo["veredicto"] == "falla" else []
     donde = {f.malla: cu.nombre for cu in r.cuerpos.values() for f in cu.formas if f.malla is not None}
     return {
         "formato": FORMATO, "que_es": QUE_ES, "fichero": "robot.xml",
         "conjunto": {"id": conjunto, "ruta": o.ruta, "sha256": o.sha256, "nombre": o.L.c["nombre"]},
-        "simula": {"ruta": o.ruta_recibo, "sha256": o.huella_recibo, "version_orden": o.recibo.get("version_orden"),
-                   "veredicto": o.recibo.get("veredicto"), "codigo": o.recibo.get("codigo"),
-                   "mensaje": o.recibo.get("mensaje"), "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
+        "simula": {"ruta": o.ruta_recibo, "sha256": o.huella_recibo, **{k: o.recibo[k] for k in proyecto.TEXTOS},
+                   "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
         "sistema": {"giro": r.giro, "que_es": DEL_GIRO if r.giro else SIN_GIRO},
         "paso": {"s": r.paso_s, "que_es": PASO},
         "masa_total_g": round(sum(cu.inercia[0] for cu in r.cuerpos.values()) * 1000, 6),
@@ -80,7 +85,7 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
                     "envolvente_entre_solido": round(medidas[p][1] / medidas[p][0], 3)} for p, m in mallas.items()],
         "excluidos": excluidos,
         "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar},
-        "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
+        "avisos": [*falla, *gruesas, *corto, *(f"MuJoCo avisa: {a}" for a in avisos)],
         "comprobado": [
             "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
             f"inercias, juntas, actuadores, gravedad, opciones y el par que pide cada junta en {juez.POSTURAS} posturas",

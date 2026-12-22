@@ -55,8 +55,6 @@ def _bibliotecas():
     with D.sin_parar():
         from .proyecto import dependencias
         dependencias()
-        import scipy.spatial  # noqa: F401 — lo pide choques.envolvente_mm3
-
         from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
 
 

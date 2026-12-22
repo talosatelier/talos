@@ -34,6 +34,7 @@ from probetas import simula_pata_cadena as PC  # noqa: E402
 
 SIMULA = PA.SIMULACION
 CONJUNTO = R.CONJUNTO
+MEDIDA_TIBIA = PS.MEDIDAS[R.TIBIA]   # el recibo de `medir` de la tibia de la rodilla
 G = 9.80665
 PETICIONES = {"rodilla": PS.PETICION, "pata": P2.PETICION_SIMULA, "cadena": {**PS.PETICION, **PC.PETICION}}
 _HECHO: dict = {}
@@ -51,9 +52,14 @@ def proyecto(nombre: str) -> dict:
     return dict(_HECHO[nombre])
 
 
-def cambiado(nombre: str, cambiar=None, tension_v: float | None = None) -> dict:
-    """El proyecto con el conjunto pasado por `cambiar` (lo cambia en su sitio) y `simula` otra vez, a esa tensión."""
+def cambiado(nombre: str, cambiar=None, tension_v: float | None = None, gramos: dict | None = None) -> dict:
+    """El proyecto con el conjunto pasado por `cambiar` (lo cambia en su sitio), lo que pesan las piezas de esos recibos de `medir`
+    y `simula` otra vez, a esa tensión."""
     f = proyecto(nombre)
+    for ruta, g in (gramos or {}).items():
+        r = json.loads(f[ruta])
+        r["datos"]["masa"]["valor_g"] = g
+        f[ruta] = R.texto_json(r)
     c = json.loads(f[CONJUNTO])
     if cambiar is not None:
         cambiar(c)

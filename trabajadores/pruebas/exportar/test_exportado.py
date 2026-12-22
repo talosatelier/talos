@@ -330,8 +330,8 @@ class Empujones(ConProyecto):
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}["pelvis", "tibia"]
         self.assertAlmostEqual(0.01, x["penetracion_mm"], delta=0.002)
         t = {(t["junta"], *t["cuerpos"]): t for t in e.json["al_girar"]["se_tocan"]}
-        self.assertEqual({True}, {t["excluido"] for t in t.values()})
-        self.assertNotIn(("rodilla", "muslo", "tibia"), t)           # los une la junta: siempre se tocan
+        self.assertEqual({(j, "pelvis", "tibia"): True for j in ("cadera", "rodilla")},      # y ninguno de los que une una junta
+                         {k: t["excluido"] for k, t in t.items()})
         self.assertGreater(t["rodilla", "pelvis", "tibia"]["penetracion_mm"], 10)
         self.assertLessEqual(t["rodilla", "pelvis", "tibia"]["de_grados"], 0)
         self.assertEqual(0, e.datos(rodilla=35).ncon)                # y sigue excluido en lo que se deja
@@ -401,6 +401,34 @@ class Cargas(ConProyecto):
                     self.assertEqual("tibia", e.cuerpo_de(n))
                 self.assertEqual(cargas, [k["id"] for k in e.json["cargas"]["lista"]])
                 self.assertEqual(sum(10 + i for i in range(len(cargas))), e.json["cargas"]["masa_g"])
+
+
+class Avisos(ConProyecto):
+    def test_si_simula_da_falla_se_exporta_y_se_avisa(self):
+        # con 50 kg en el pie: se puede querer ver cómo cae, pero no por sorpresa
+        e = self.exportar(cambiado("rodilla", lambda c: c["cargas"][0].update(masa_g=50_000)))
+        self.assertEqual(("falla", "no_sostiene"), (e.json["simula"]["veredicto"], e.json["simula"]["codigo"]))
+        self.assertEqual([f"«Se sostiene» da «falla»: {e.json['simula']['mensaje']}"], e.json["avisos"])
+
+    def test_un_paso_de_tiempo_muy_corto_se_avisa(self):
+        self.assertEqual([], self.exportar(ficheros("pata")).json["avisos"])          # 0,5 ms
+        shutil.rmtree(self.p)
+        e = self.exportar(cambiado("cadena", lambda c: c.update(cargas=[]), gramos={PC.MEDIDAS["tibia"]: 0.001}))
+        self.assertEqual(2e-5, e.json["paso"]["s"])
+        [aviso] = e.json["avisos"]
+        self.assertIn("2e-05 s, 50000 pasos por cada segundo", aviso)
+
+    def test_lo_que_avisa_mujoco_se_dice(self):
+        montado = choques.montado
+
+        def con_susto(modelo, **k):
+            d = mj.MjData(modelo)
+            d.qpos[:] = np.nan
+            mj.mj_step(modelo, d)
+            return montado(modelo, **k)
+        with mock.patch.object(choques, "montado", con_susto):
+            [aviso] = self.exportar(ficheros("rodilla")).json["avisos"]
+        self.assertRegex(aviso, "^MuJoCo avisa: .*QPOS")
 
 
 class Mallas(ConProyecto):
