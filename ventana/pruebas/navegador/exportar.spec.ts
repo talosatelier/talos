@@ -435,7 +435,7 @@ test.describe('en inglés', () => {
   })
 })
 
-test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel llega a 4,5 de contraste y el botón a 3', async ({ page, vigilancia }) => {
+test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel llega a 4,5 de contraste, y el botón y su punto a 3', async ({ page, vigilancia }) => {
   void vigilancia
   test.setTimeout(300_000)
   const flojos: string[] = []
@@ -443,7 +443,8 @@ test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel lle
     const [estilo, tema] = (new URL(location.href).searchParams.get('caso') ?? 'hoy-claro').split('-')
     ;(window as any).__talosPuenteExtra = () => ({ ajustes: { ajustes: { tema, estilo, acento: 'indigo', letra: 'normal' }, aviso: null } })
   })
-  await ponerPuenteExportar(page, { quePuede: SIN_USD, hecho: { ...HECHO, avisos: ['Un aviso.'], mas: 1, leido: false, apartada: 'exportado/banco_mjcf_1' }, ensena: { ok: false, texto: 'Esa carpeta ya no está en el proyecto.' } })
+  const hecho = { ...HECHO, avisos: ['Un aviso.'], mas: 1, leido: false, apartada: 'exportado/banco_mjcf_1' }
+  await ponerPuenteExportar(page, { quePuede: SIN_USD, ensena: { ok: false, texto: 'Esa carpeta ya no está en el proyecto.' } })
   const a = await abrirContraMalo(page, { r: copia() })
   try {
     const url = page.url()
@@ -458,18 +459,24 @@ test('se lee en los cuatro estilos, en claro y en oscuro: la letra del panel lle
         const malos: string[] = []
         const r = document.querySelector(raiz as string)!
         for (const e of [r, ...r.querySelectorAll('*')]) {
-          const suyo = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim() !== '') || e.tagName === 'svg'
+          const suyo = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim() !== '') || e.tagName === 'svg' || e.classList.contains('punto')
           // Lo apagado va atenuado a propósito; su motivo, no.
           if (!suyo || e.closest('[aria-disabled="true"]')) continue
+          const punto = e.classList.contains('punto')
           const fondos: string[] = []
-          for (let x: Element | null = e; x; x = x.parentElement) fondos.unshift(getComputedStyle(x).backgroundColor)
-          const [l, f] = [lum(sobre([...fondos, getComputedStyle(e).color])), lum(sobre(fondos))]
+          for (let x: Element | null = punto ? e.parentElement : e; x; x = x.parentElement) fondos.unshift(getComputedStyle(x).backgroundColor)
+          const [l, f] = [lum(sobre([...fondos, getComputedStyle(e)[punto ? 'backgroundColor' : 'color']])), lum(sobre(fondos))]
           const c = (Math.max(l, f) + 0.05) / (Math.min(l, f) + 0.05)
           if (c < (minimo as number)) malos.push(`${e.tagName}.${e.getAttribute('class') ?? ''} «${(e.textContent ?? '').slice(0, 30)}»: ${c.toFixed(2)}`)
         }
         return malos
       }, [raiz, minimo] as const)
-      flojos.push(...(await bajos('[data-hace="abrir-exportar"]', 3)).map((x) => `${estilo} ${tema} · ${x}`))
+      for (const [punto, x] of Object.entries({ en_marcha: { estado: { ...P, fase: 'mallando', hecho: 1, total: 5 } }, fallo: { fallo: { ...P, texto: 'x' } }, '': { hecho } })) {
+        await pegaExportar(page, (p, y) => p.poner(y), x)
+        await expect(page.locator('[data-exportar-punto]')).toHaveCount(punto ? 1 : 0)
+        if (punto) await expect(page.locator(`[data-exportar-punto="${punto}"]`)).toBeVisible()
+        flojos.push(...(await bajos('[data-hace="abrir-exportar"]', 3)).map((x) => `${estilo} ${tema} cerrado · ${x}`))
+      }
       await abrir(page)
       flojos.push(...(await bajos('[data-hace="abrir-exportar"]', 3)).map((x) => `${estilo} ${tema} abierto · ${x}`))
       await hace(page, 'ensenar-carpeta').click()

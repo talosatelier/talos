@@ -3,6 +3,8 @@
 .exportar-boton { position: relative; }
 .boton-icono.exportar-boton.es-activa { background: var(--fondo-encima); }
 .exportar-boton .punto { position: absolute; top: 0.125rem; right: 0.125rem; }
+.exportar-boton .punto--trabajando { background: var(--acento-texto); }
+.exportar-boton .punto--mirar { background: var(--letra-mirar, var(--mirar)); }
 .exportar { position: fixed; z-index: 40; width: 19rem; max-width: calc(100vw - var(--esp-4)); max-height: calc(100vh - var(--alto-barra-titulo) - var(--alto-barra-estado) - var(--esp-4));
   margin-top: var(--esp-15); padding-bottom: var(--esp-3); overflow-y: auto; font-size: var(--letra-base); }
 .exportar:focus { outline: none; }
