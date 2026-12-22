@@ -224,6 +224,31 @@ class Suelto(ConProyecto):
                 self.assertLess(np.abs(q).max(), 3 * np.abs(cede).max() + 1e-6)
                 np.testing.assert_allclose(np.mean(q, axis=0), cede, atol=0.1 * np.abs(cede).max() + 1e-6)
 
+    def test_soltado_lejos_de_la_consigna_no_gana_energia(self):
+        # el servo da todo su par desde 5° de error: con el integrador de serie de MuJoCo subía de un 16 a un 250 % en 10 s
+        for nombre in ("rodilla", "pata", "cadena"):
+            with self.subTest(nombre):
+                shutil.rmtree(self.p, ignore_errors=True)
+                m = self.exportar(ficheros(nombre)).modelo
+                m.opt.enableflags |= int(mj.mjtEnableBit.mjENBL_ENERGY)
+                m.opt.disableflags |= int(mj.mjtDisableBit.mjDSBL_CONTACT)
+                kp, tope = m.actuator_gainprm[:, 0], m.actuator_forcerange[:, 1]
+
+                def energia(d) -> float:
+                    """La de moverse, la del peso y la que guarda cada servo como muelle, que cede desde su par máximo."""
+                    otro = mj.MjData(m)
+                    otro.qpos[:], otro.qvel[:] = d.qpos, d.qvel
+                    mj.mj_forward(m, otro)
+                    x, llega = np.abs(d.qpos), tope / kp
+                    return otro.energy.sum() + np.where(x <= llega, kp * x ** 2 / 2, tope * (x - llega / 2)).sum()
+                d = mj.MjData(m)
+                d.qpos[:] = np.radians(20)
+                antes, mayor = energia(d), -np.inf
+                for _ in range(400):                                 # 4 s
+                    mj.mj_step(m, d, nstep=round(0.01 / m.opt.timestep))
+                    mayor = max(mayor, energia(d))
+                self.assertLess(mayor, antes * 1.05)
+
     def test_la_frecuencia_es_la_de_la_peor_postura_y_no_la_de_cero(self):
         m = self.exportar(ficheros("cadena")).modelo                 # doblada mueve mucho menos que estirada
         rigidez = np.diag(m.actuator_gainprm[:, 0])

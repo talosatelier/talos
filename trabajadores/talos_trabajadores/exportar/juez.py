@@ -145,6 +145,8 @@ def como_simula(robot, modelo, giro, quitadas: list):
         raise _mal("la gravedad no va hacia -Z")
     if np.abs(robot.opt.gravity - giro @ modelo.opt.gravity).max() > RELATIVA * MO.G0:
         raise _mal("el giro no lleva la gravedad del conjunto hacia -Z")
+    if robot.opt.integrator != mj.mjtIntegrator.mjINT_RK4:
+        raise _mal("no se integra con RK4")
     for x in dir(robot.opt):
         if not x.startswith("_") and x not in OPCIONES and not np.array_equal(getattr(robot.opt, x), getattr(modelo.opt, x)):
             raise _mal(f"en <option> hay algo cambiado o apagado ({x})")
@@ -375,5 +377,5 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluid
     if tocan:
         raise _mal(f"montado, {' y '.join(next(iter(tocan)))} se empujan")
     if robot.opt.timestep * _ritmo(robot) > RITMO_POR_PASO:
-        raise _mal(f"con un paso de {robot.opt.timestep:g} s se descontrola al simularlo")
+        raise _mal(f"el paso de tiempo, {robot.opt.timestep:g} s, es largo para lo rápido que oscila")
     return robot

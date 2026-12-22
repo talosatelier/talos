@@ -679,12 +679,20 @@ pairs that touch with the joints at zero are excluded (the base and what hangs f
 pair when the base is fixed to the world), each with its reason in `excluidos`. Those that only touch while a joint turns
 stay, listed in `al_girar`.
 
-**The time step.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a few grams, and
-nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control; with 0.5 ms it stays where it should.
-So `<option timestep>` is the longest of 2, 1, 0.5, 0.2, 0.1 ms… at which the robot is stable (its highest natural
-frequency times the step, up to 1; MuJoCo diverges from 2). In another simulator it has to be set by hand: it is in
-`exportado.json` (`paso`). It is enough near where the servo is told to stay. Beyond 5° the servo is already giving all its
-torque: let go from 20°, that leg gained 27 % of energy in 2 s. A shorter step does not replace damping.
+**The time step and the integrator.** A servo that gives all its torque at 5° of error is a very stiff spring for links of a
+few grams, and nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control. So `<option timestep>` is
+the longest of 2, 1, 0.5, 0.2, 0.1 ms… for which the robot's highest natural frequency times the step is not above 1 (it is
+in `exportado.json`, `paso`), and `<option integrator>` is RK4, which diverges from 2.8; MuJoCo's default diverges from 2.
+
+Measured on 22-12-2026 on five robots (the three of the tests and two real legs), let go from 2, 10, 20 and 40° away from where
+the servo is told to stay, for 10 s and without contacts:
+
+- With that step, `Euler` and `implicitfast` make some of them gain energy once the servo gives all its torque (the worst, from
+  0.165 to 1.09 J), and `implicit` blows up. With RK4 the energy was never more than 4 % above what it had when let go, and
+  after the 10 s, 1 % at most.
+- It does not mean that it stops: there is no damping, and it keeps swinging.
+- RK4 costs about four times more per step.
+- In another program the integrator and the step are its own, and have to be set there.
 
 **The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
 which and how many grams. Each one is seen as a small ball, `carga.<id>` (with a number behind if that name is taken: the
@@ -698,7 +706,7 @@ added to a joint is its actuator's maximum torque. On a knee and a leg, the larg
 
 **No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
-simulates has to add their own, with `damping` in each `<joint>`.
+simulates has to add their own, with `damping` in each `<joint>` of their copy.
 
 **In other simulators.** Measured on 22-12-2026 with a knee and a leg, not with any robot. Masses, centres, inertias, axes
 and limits arrive well in all of them. In MuJoCo the file is used as it is; the others put their own gravity, −9.81 in Z.

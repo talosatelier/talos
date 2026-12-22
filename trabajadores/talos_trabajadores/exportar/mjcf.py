@@ -24,7 +24,7 @@ def escribir(r: Robot) -> str:
               "  <!-- Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). "
               "m, kg, N·m, rad; el conjunto, girado para que la gravedad vaya hacia -Z. -->",
               '  <compiler angle="radian" autolimits="true"/>',
-              f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}"/>',
+              f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}" integrator="RK4"/>',
               "  <default>",
               '    <default class="visual">',
               '      <geom contype="0" conaffinity="0" group="2" density="0"/>',

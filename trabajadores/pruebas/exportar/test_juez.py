@@ -133,7 +133,7 @@ class Juez(ConProyecto):
     def test_un_paso_de_tiempo_con_la_frecuencia_mal_calculada(self):
         self.exportar(ficheros("pata"))
         frecuencia = paso.frecuencia
-        self.no_pasa("se descontrola", mock.patch.object(paso, "frecuencia", lambda m: frecuencia(m) / 4))
+        self.no_pasa("es largo para lo rápido que oscila", mock.patch.object(paso, "frecuencia", lambda m: frecuencia(m) / 4))
 
     def test_una_malla_con_otra_tolerancia_u_otro_angulo_que_los_que_se_publican(self):
         exportar_stl = SO.exportar_stl

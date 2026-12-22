@@ -199,7 +199,8 @@ class Orden(ConProyecto):
             "la junta con otro par máximo": ("par máximo", suma("joint", "actuatorfrcrange", 1, 1e-6)),
             "la junta sin nombre": ("las juntas no coinciden", lambda xml: re.sub(
                 r'joint( name)?="rodilla"', lambda m: f'joint{m[1] or ""}="otra"', xml)),
-            "un paso largo": ("se descontrola", suma("option", "timestep", 0, 0.008)),
+            "otro integrador": ("RK4", por(' integrator="RK4"', lambda t: "")),
+            "un paso largo": ("es largo", suma("option", "timestep", 0, 0.008)),
             "la gravedad": ("la gravedad no va hacia -Z", suma("option", "gravity", 2, 1e-3)),
             "la gravedad en otro eje": ("la gravedad no va hacia -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
             "la gravedad ladeada": ("la gravedad no va hacia -Z", suma("option", "gravity", 0, 1e-6)),

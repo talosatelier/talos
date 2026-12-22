@@ -1,11 +1,15 @@
-"""El paso de tiempo con que se puede simular lo exportado.
+"""El paso de tiempo con que se puede simular lo exportado, que se integra con RK4 (`<option integrator>`).
 
-Un servo que da todo su par a 5° de error es un muelle muy rígido para eslabones de unos gramos, y no hay nada que lo frene.
-MuJoCo se descontrola si la frecuencia propia (rad/s) por el paso pasa de 2: medido el 22-12-2026 en una pata de tres
-servos, con 3,0 las juntas daban media vuelta, y con 1,5 aguantaban en su sitio.
+Un servo que da todo su par a 5° de error es un muelle muy rígido para eslabones de unos gramos, y no hay nada que lo frene. La
+simulación se descontrola si la frecuencia propia (rad/s) por el paso pasa de 2 con el integrador de serie de MuJoCo, y de 2,8
+con RK4. Aquí no pasa de 1.
 
-Eso vale mientras el servo no llega a su par máximo. Soltada a 20° de la consigna, esa pata ganó un 27 % de energía en 2 s
-con su paso: ahí lo que hace falta es amortiguación, y del servo no hay ninguna medida."""
+Con ese paso no basta cualquier integrador. Medido el 22-12-2026 en cinco robots (las tres probetas de las pruebas y dos patas
+de verdad), soltados desde 2, 10, 20 y 40° de la consigna, 10 s, sin contactos. Con `Euler` e `implicitfast` alguno gana energía
+cuando el servo llega a su par máximo (el peor pasó de 0,165 a 1,09 J), y con `implicit` revienta. Con RK4 la energía nunca pasó
+en más de un 4 % de la que tenía al soltarlo, y a los 10 s, en un 1 % como mucho. RK4 cuesta unas cuatro veces más por paso.
+
+No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo. Del servo no hay ninguna medida."""
 
 from __future__ import annotations
 
@@ -13,7 +17,7 @@ import mujoco as mj
 import numpy as np
 
 PASOS_S = (0.002, 0.001, *(m / 10 ** e for e in (4, 5, 6) for m in (5, 2, 1)))      # el primero, el de serie de MuJoCo
-FRECUENCIA_POR_PASO = 1.0          # la mitad de donde se descontrola
+FRECUENCIA_POR_PASO = 1.0
 POSTURAS = 200
 
 
@@ -36,6 +40,6 @@ def frecuencia(modelo) -> float:
 
 
 def paso_s(modelo) -> float:
-    """El mayor de PASOS_S con el que no se descontrola."""
+    """El mayor de PASOS_S que vale."""
     w = frecuencia(modelo)
     return next((p for p in PASOS_S if p * w <= FRECUENCIA_POR_PASO), PASOS_S[-1])
