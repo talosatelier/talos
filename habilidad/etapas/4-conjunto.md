@@ -3,8 +3,8 @@
 **In:** the solids, `fichas/` and the stage 3 receipts. **Out:** `conjunto.json` and its three
 receipts. **Closed by:** the receipts (`talos etapas .`).
 
-Before the first call: `talos explicar` for `encaja`, `simula` and `aguanta`, each when you reach it, and `recibos.md` (this
-folder) if you come from another session.
+First, `talos explicar` for `encaja`, `simula` and `aguanta` when you reach each, and `recibos.md` if you come from
+another session.
 
 ## The assembly (`talos-conjunto/1`)
 
@@ -45,20 +45,22 @@ talos encaja args/conjunto.encaja.json --hasta-acabar > recibos/conjunto.encaja.
 ## What stays `a_mirar`
 
 - **Today `aguanta` never gives `pasa`**: without printed, broken test specimens, `a_mirar` at best
-  (`aguanta_sin_contrastar`). `encaja` and `simula`, the same until the datasheet is measured on the real component.
+  (`aguanta_sin_contrastar`). `encaja` and `simula`, until the real component is measured.
+- `agujero_sin_comprobar`: declare the hole in the datasheet (`paso` thread, `diametro_agujero_mm`), from its drawing or
+  measured, never invented.
 - **The face a screw clamps sits flush:** `union_con_hueco` is always removed (`hueco_mm` at 0). If it then rubs
-  going in, you get `paso_justo` with `aprieta_luego`: leave it, say so.
-- A datasheet zone (`zona_invadida`, `zona_supuesta_invadida`: connector, cable) is cleared by moving the part
-  away or with a window; `datos.zonas[].aire_min_mm` says the room left.
+  (`paso_justo` with `aprieta_luego`), leave it, say so.
+- Moving the part away, or a window, clears a datasheet zone (`zona_invadida`, `zona_supuesta_invadida`: connector,
+  cable); `datos.zonas[].aire_min_mm`: room left.
 - `zona_sin_calcular`: a zone that may govern, not computed (`datos.zonas_sin_calcular`); `datos.lo_calculado` **is not
   the part's coefficient**. Change the shape or say so.
-- `hueco_sin_medir`: put material of each part under the screw head.
+- `hueco_sin_medir`: put material of each part under the head.
 
 ## With a mesh part
 
 `encaja` with the `.stl` in the assembly and in `solidos` (pairs with a mesh, on meshes: `datos.motor_de_malla`). If it
 cannot measure, it gives `malla_no_evaluable` with the bodies and the step: pass them through `medir`; if it accepts
-them, it is a TALOS bug: to the report. Mesh against curved STEP is measured to ± 0.01 mm: right at a threshold, to
+them, a TALOS bug: to the report. Mesh against curved STEP is measured to ± 0.01 mm: right at a threshold, to
 review (`…_sin_decidir`); leave that margin. **`simula` and `aguanta` do not read meshes** (`solido_ilegible`).
 
 **What TALOS cannot check** (`no_se_puede_comprobar` in `talos etapas`: that mesh, an assembly without joints) is not

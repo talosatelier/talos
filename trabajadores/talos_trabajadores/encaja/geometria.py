@@ -15,13 +15,14 @@ from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse, BRepAlgoAPI_Section
 from OCP.BRepBndLib import BRepBndLib
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex
+from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex,
+                                BRepBuilderAPI_MakeWire)
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.BRepGProp import BRepGProp
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
 from OCP.Extrema import Extrema_ExtFlag_MIN
 from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cylinder
-from OCP.gp import gp_Ax1, gp_Ax2, gp_Ax3, gp_Dir, gp_Lin, gp_Pln, gp_Pnt, gp_Trsf, gp_Vec
+from OCP.gp import gp_Ax1, gp_Ax2, gp_Ax3, gp_Circ, gp_Dir, gp_Lin, gp_Pln, gp_Pnt, gp_Trsf, gp_Vec
 from OCP.GProp import GProp_GProps
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID, TopAbs_VERTEX
@@ -377,6 +378,31 @@ def solidos_en_eje(forma_local, radio: float, z0: float, z1: float) -> list:
             out.append((caja_ajustada(s).Get()[2], s))
         e.Next()
     return sorted(out, key=lambda x: x[0])
+
+
+def bajo_el_disco(formas_locales: list, radio: float, sube: float, z1: float):
+    """La z a la que empieza el primer material de las formas (ya en el marco del tornillo) que encuentra debajo un disco
+    de `radio` puesto en z = 0, hasta z1; None si no hay. No cuenta lo que hay debajo de donde alguna forma sigue a `sube`
+    por encima del disco: ese material no queda bajo el disco, lo atraviesa."""
+    tubo = cilindro((0, 0, -sube), (0, 0, 1), radio, z1 + sube)
+    plano = gp_Ax2(gp_Pnt(0, 0, -sube), gp_Dir(0, 0, 1))
+    borde = BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(gp_Circ(plano, radio)).Edge()).Wire()
+    disco = BRepBuilderAPI_MakeFace(gp_Pln(plano.Location(), plano.Direction()), borde).Face()
+    for x in formas_locales:
+        corte = forma_comun(x, disco)
+        if TopExp_Explorer(corte, TopAbs_FACE).More():
+            c = BRepAlgoAPI_Cut(tubo, BRepPrimAPI_MakePrism(corte, gp_Vec(0, 0, z1 + sube)).Shape())
+            if not c.IsDone():
+                raise RuntimeError("OCCT no separó lo que queda bajo la cabeza de un tornillo")
+            tubo = c.Shape()
+    zs = []
+    for x in formas_locales:
+        e = TopExp_Explorer(forma_comun(x, tubo), TopAbs_SOLID)
+        while e.More():
+            if volumen(e.Current()) > 1e-6:
+                zs.append(caja_ajustada(e.Current()).Get()[2])
+            e.Next()
+    return r(min(zs)) if zs else None
 
 
 def rayos(forma_local, z: float, radio_max: float, n: int = 16) -> list:

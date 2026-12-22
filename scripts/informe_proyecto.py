@@ -63,9 +63,12 @@ ETIQUETA = {"pasa": "pasa", "a_mirar": "a mirar", "falla": "falla", "no_evaluabl
 CLASE = {"pasa": "pasa", "a_mirar": "mirar", "falla": "mal", "no_evaluable": "gris", "rechazado": "gris"}
 GRAVEDAD = {"pasa": 0, "a_mirar": 1, "falla": 2, "no_evaluable": 3, "rechazado": 4}   # desconocido: 5
 NO_VALE = ("falla", "no_evaluable", "rechazado")
-NO_QUITA = ("ficha_sin_medir", "masa_supuesta", "rosca_sin_dato", "material_sin_contrastar", "pieza_sin_sujecion")
+NO_QUITA = ("ficha_sin_medir", "agujero_sin_comprobar", "masa_supuesta", "rosca_sin_dato", "material_sin_contrastar",
+            "pieza_sin_sujecion")
 QUE_ES = {   # una línea llana por tipo de «a mirar» conocido; los demás salen con su nombre
     "ficha_sin_medir": "datos de la ficha del componente comprado sin medir con el componente en la mano",
+    "agujero_sin_comprobar": "tornillos sobre un componente comprado sin comprobar su agujero o el sitio de la cabeza: "
+                             "se quita declarando en su ficha el agujero de paso, medido, y ese sitio",
     "masa_supuesta": "masas supuestas, no pesadas ni sacadas de un laminado",
     "rosca_sin_dato": "tornillos que roscan en el componente, cuyo material no da la ficha: no se calcula si se "
                       "arrancan",
@@ -903,8 +906,8 @@ def seccion_a_mirar(cosas) -> list:
     H = [f'<h2 id="a-mirar">Lo que queda a mirar ({n})</h2>',
          '<p class="suave peq">Ninguna de estas es un «falla»: son cosas que una persona tiene que mirar o datos sin '
          'contrastar. Agrupadas por orden y por tipo, con el texto de cada recibo.</p>']
-    bloques = (("Lo que el diseño no puede quitar hoy", "Dependen de datos que hoy no hay (fichas sin medir, masas "
-                "supuestas, material sin probetas): no se quitan cambiando el diseño.", True),
+    bloques = (("Lo que el diseño no puede quitar hoy", "Dependen de datos que hoy no hay (fichas sin medir o sin sus "
+                "agujeros, masas supuestas, material sin probetas): no se quitan cambiando el diseño.", True),
                ("Las demás", "Son del diseño: se quitan cambiándolo si se puede; si no, quedan dichas aquí con su "
                 "número.", False))
     for titulo, expl, no_quita in bloques:

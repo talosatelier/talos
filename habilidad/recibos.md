@@ -26,13 +26,13 @@ Always read, in this order: `veredicto`, `codigo`, `mensaje`, `completo`, `alcan
   1 = `falla`; 2 = `no_evaluable` or `rechazado`; 3 = error, no job, no receipt (invalid arguments, missing file:
   `mensaje`). It comes in full: save it to its file.
 - **Over MCP** the short receipt **is not valid input** for another command, and the full one is not in your folder:
-  copy it untouched, **before launching the command that uses it**, with `cp "<recibo.ruta>" recibos/<name>.json`. If
+  copy it untouched, **before the command that uses it**, with `cp "<recibo.ruta>" recibos/<name>.json`. If
   the call returns "in progress", poll `estado(id_trabajo)` until a receipt comes.
 - **The same request returns the saved job** instead of rerunning it. A receipt with `caida`,
   `tiempo_agotado` or `memoria` is rerun with `--reintentar` (over MCP, `reintentar: true`) once the cause is gone.
 - **A receipt goes into another command as it came out**: TALOS checks it, and the ones used to make it, against
   what it published. If it gives `recibo_retocado` or `recibo_sin_trabajo` (not made here), rerun the command
-  `mensaje` names; do not edit it.
+  `mensaje` names.
 - TALOS matches receipts to each part **by the fingerprint of its files**, not by name.
 - **Run every command even if one fails** (`medir` gives the mass even if `se_imprime` fails).
 - If you rerun a command on the same files with other arguments, the earlier receipt stays current and disagrees
@@ -47,13 +47,13 @@ Always read, in this order: `veredicto`, `codigo`, `mensaje`, `completo`, `alcan
    and the three assembly commands, with new loads. Only the assembly changed: those three. An old receipt with a
    new file is rejected (`medida_de_otro_solido`, `cargas_de_otro_conjunto`…). **Re-exporting a STEP without changing
    its geometry also changes its fingerprint** (the header carries the date): do not regenerate untouched parts.
-3. Fixing one command can break another (more wall for `aguanta` can clash in `encaja`; laying a part down changes what
-   `se_imprime` says). Not done until the five answer on the same files.
+3. Fixing one command can break another (more wall for `aguanta` can clash in `encaja`). Not done until the five
+   answer on the same files.
 
 ## Which `a_mirar` can be removed
 
 - **Two kinds of `a_mirar`** (`datos.a_mirar[].tipo`). Those the design cannot remove today go to the report without
-  spending attempts: `ficha_sin_medir`, `masa_supuesta`, `rosca_sin_dato`, `material_sin_contrastar`,
-  `pieza_sin_sujecion`. The others (a screw near an edge, a slicing finding) are the design's: remove them if you can;
-  if not, to the report.
+  spending attempts: `ficha_sin_medir`, `agujero_sin_comprobar`, `masa_supuesta`, `rosca_sin_dato`,
+  `material_sin_contrastar`, `pieza_sin_sujecion`. The others are the design's (a screw near an edge, a slicing
+  finding): remove them if you can; if not, to the report.
 - **Removing an `a_mirar` by making the design worse is not allowed.**

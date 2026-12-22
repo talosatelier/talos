@@ -15,6 +15,8 @@ MARGEN_MINIMO = 2.0                # el margen de serie: par de bloqueo / par m�
 TOLERANCIA_MASA = 1e-6             # relativa: la masa del modelo frente a la suma de las masas
 
 NO_CUBRE = [
+    "si el conjunto se vuelca o se cae: la base está fija al mundo, no posada en el suelo; «sostiene» dice que los "
+    "motores aguantan la postura, no que el conjunto se tenga de pie",
     "no se integra en el tiempo: ni arranque, ni frenada, ni golpes contra el suelo; solo sostener quieto y empujar "
     "trabado",
     "la peor postura de una junta en la que influyen otras (las de su cadena, aguas arriba y aguas abajo) se busca "

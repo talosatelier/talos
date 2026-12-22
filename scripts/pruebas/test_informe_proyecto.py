@@ -183,6 +183,14 @@ class Informe(unittest.TestCase):
         self.assertRegex(out.strip(), r"^informe_proyecto: 5 recibos · peor veredicto: a mirar · cotejo: bien")
         self.assertTrue(out.strip().endswith(str(P.salida)))
 
+    def test_el_agujero_sin_comprobar_de_un_componente_no_lo_quita_el_diseno_sino_su_ficha(self):
+        html = "".join(I.seccion_a_mirar([("encaja", "agujero_sin_comprobar", "t1 sobre la placa", 2)]))
+        del_dato, del_diseno = html.split("<h3>Las demás")
+        self.assertIn("Lo que el diseño no puede quitar hoy (2)", del_dato)
+        self.assertIn("t1 sobre la placa", del_dato)
+        self.assertIn("se quita declarando en su ficha el agujero de paso, medido", del_dato)
+        self.assertIn("<p>Ninguna.</p>", del_diseno)
+
     def test_explica_que_es_un_recibo_y_nunca_dice_listo_para_imprimir_ni_verificado(self):
         P = base(self.raiz, simula_a_mirar=False, se_imprime_a_mirar=False)
         rc, html, _, _ = self.correr(P)

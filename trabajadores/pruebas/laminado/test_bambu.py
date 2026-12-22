@@ -118,7 +118,9 @@ class Aislamiento(ConCarpeta):
 class Marcas(ConCarpeta):
     def test_ejecutar_apunta_pid_arranque_y_ejecutable_en_la_marca_y_la_quita(self):
         falso = self.t / "falso.sh"
-        falso.write_text(f'#!/bin/bash\ncat "{self.t}"/.bambu_grupo_* > "{self.t}/visto"\n')
+        # la marca se escribe con el programa ya arrancado: con el equipo cargado, él llega antes. Si no sale, el plazo lo para
+        falso.write_text(f'#!/bin/bash\nuntil cat "{self.t}"/.bambu_grupo_* > "{self.t}/visto" 2>/dev/null && '
+                         f'[ -s "{self.t}/visto" ]; do sleep 0.02; done\n')
         falso.chmod(0o755)
         rc, _ = bambu.ejecutar([str(falso)], dict(os.environ), self.t, 30)
         marca = json.loads((self.t / "visto").read_text())
