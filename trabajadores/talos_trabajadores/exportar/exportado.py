@@ -100,8 +100,8 @@ NO_CUBRE_USD = {
         "simule tiene que poner la suya, en el `damping` de cada motor (N·m·s por grado)",
     "el choque de verdad de las piezas:":
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
-        "(`piezas[].envolvente_entre_solido` dice cuánto). Newton 1.0.0 e Isaac Sim 5.1 la dejan en 64 vértices como mucho: a "
-        "una pieza de 172 le faltaron 1,5 mm en Newton",
+        "(`piezas[].envolvente_entre_solido` dice cuánto). Los simuladores la simplifican: a una de 172 vértices, Newton 1.0.0 le "
+        "dejó 64 y le faltaban 1,5 mm; Isaac Sim 5.1, 28",
     "otros programas:":
         "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
         "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "

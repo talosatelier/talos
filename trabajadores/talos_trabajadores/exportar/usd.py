@@ -171,8 +171,8 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):
 def _malla(etapa, ruta: str, triangulos: np.ndarray) -> UsdGeom.Mesh:
     """La de un STL ((n, 3, 3), en m): cada vértice una vez, y una normal por cara para que se vean sus aristas.
 
-    Los vértices, en el orden del STL, que es como se probó: Newton e Isaac Sim recortan cada envolvente a 64 vértices, y a
-    Newton lo que le queda fuera le cambia con el orden (en una pieza de 119, de 0,5 a 3 mm)."""
+    Los vértices, en el orden del STL, que es como se probó: Newton 1.0.0 deja cada envolvente en 64, y lo que le queda fuera
+    cambia con el orden (en una de 119, de 0,5 a 3 mm)."""
     puntos, primera, cual = np.unique(triangulos.reshape(-1, 3), axis=0, return_index=True, return_inverse=True)
     orden = np.argsort(primera)
     puntos, caras = puntos[orden], np.argsort(orden)[cual.reshape(-1)]

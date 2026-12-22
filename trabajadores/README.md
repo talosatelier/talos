@@ -644,10 +644,11 @@ python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--
 python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
 ```
 
-`que-se-puede` answers in one line, per format, `se_puede` and, if not, `motivo`; it only looks whether `usd-core` is there,
-without loading it. `hacer` answers and exits like `generar`'s (what they share is in `comun/demostracion.py`) and leaves in one go
-`exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
-`exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
+`que-se-puede` answers in one line, per format, `se_puede` and, if not, `motivo`; it only looks whether `usd-core` is
+there, without loading it. `hacer` answers and exits like `generar`'s (what they share is in `comun/demostracion.py`)
+and leaves in one go `exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with
+one STL per part, and `exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does
+not cover.
 
 It starts from the assembly's last `simula` receipt with everything as today. It builds the model again with `simula`'s
 own functions, and if its bytes are not the ones the receipt weighed, it stops and asks to run it again.
@@ -733,12 +734,27 @@ Python; the MJCF does not need it. From the source code, `probar.sh` already put
 
 **USD does not carry the time step**: it is in `exportado.json` (`paso`) and has to be set by hand.
 
-**Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is read
-back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal axes,
-joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity; and each shape also with its placed
-OCCT solid (the corners of a box and the rims of a cylinder have to be on its surface: a tilted box has the same bounding box
-and volume as its mirror image). Nothing may be missing and nothing may be extra. Of 27 files broken on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot
-see is whether a simulator reads a correct file in its own way: that was tried by hand.
+**Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is
+read back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal
+axes, joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity; and each shape also with
+its placed OCCT solid (the corners of a box and the rims of a cylinder have to be on its surface: a tilted box has the
+same bounding box and volume as its mirror image). Nothing may be missing and nothing may be extra. Of 27 files broken
+on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot see is whether a simulator reads a
+correct file in its own way: that was tried by hand.
+
+**In the simulators.** On 22-12-2026, with a knee and a three-servo leg, hanging and standing. Masses, centres, inertias,
+axes, limits, motors, pairs, gravity and the fixed base arrive the same as in MuJoCo with the MJCF, and the joints rest in the
+same place holding a pose. Unlike with the MJCF, there is nothing to correct after opening it, except the time step.
+
+| Simulator | Opened with | What to know |
+|---|---|---|
+| Newton 1.0.0 (`SolverMuJoCo`) | what the command leaves | It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm |
+| Isaac Sim 5.1 (PhysX, on the CPU) | a prototype that wrote the same layout | It simplifies the hulls more: 28 vertices in that foot, 1.7 % less volume. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
+| Isaac Lab (package 0.47.2) | the same prototype | The same as Isaac Sim. It takes the file as it is, without giving it gains |
+
+Newer versions were not tried, nor PhysX on the GPU, nor a base that is not fixed. **For MuJoCo, use the MJCF**: MuJoCo
+opening this USD was not tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that
+the part is good.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 
