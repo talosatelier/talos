@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from types import SimpleNamespace as N
 
 import numpy as np
 from shapely.geometry import Point, Polygon, box
@@ -15,6 +16,7 @@ from talos_trabajadores.aguanta import concentracion as CO
 from talos_trabajadores.aguanta import geometria as GA
 from talos_trabajadores.aguanta import junto as JU
 from talos_trabajadores.aguanta import marco as MC
+from talos_trabajadores.aguanta import operacion as O
 from talos_trabajadores.aguanta import secciones as SE
 
 
@@ -293,6 +295,27 @@ class Marco(unittest.TestCase):
                 self.assertLess(sigma.max(), 1.75 * ef)
             compuesta = 1 / (2 * oblicuo)
             self.assertLess(compuesta, 0.2 * en)
+
+    def test_lo_que_retuerce_un_lado_torcido_va_con_la_torsion_de_su_seccion(self):
+        """La flexión a lo fino de un lado torcido: τ = M·tan/k, con la k de cada sección y no con la de otra."""
+        def con(ks):
+            n, s = np.array([0.0, 0, 1]), np.linspace(0.0, 8.0, len(ks))
+            cortes, filas = [], []
+            for x, k in zip(s, ks):
+                caras = [box(sg * (3 + x) - 1.5, -2, sg * (3 + x) + 1.5, 2) for sg in (-1, 1)]
+                rama = O._rama_geo(caras, None, None)
+                rama.k_torsion_maciza = k
+                p = np.array([0.0, 0, x])
+                cortes.append(JU.Corte(N(s=x), 0, rama, p, n, np.eye(3)[0], np.eye(3)[1], False, n, p))
+                campo = (0.0, np.array([0.0, 0.5]), 0.0, np.zeros(2), np.zeros(2), np.zeros(2))
+                fila = {"campos": [campo], "area_mm2": 24.0, "sigma_mpa": 1.0, "corte": cortes[-1]}
+                filas.append({**fila, "maciza": fila})
+            lados = [tuple(np.array(v) for v in zip(*[(sg * (3 + x), 12.0, 9.0, 1.5) for x in s])) for sg in (-1, 1)]
+            MC.dudas(filas, [MC.Hueco(cortes, np.array([1.0, 0.0]), lados)])
+            return [f["duda_tau_mpa"] for f in filas]
+        ks = [40.0, 50.0, 80.0, 100.0, 160.0]
+        # los dos lados a 45°: el momento a lo fino (J·g = 32 mm⁴ · 0,5 MPa/mm) retuerce entero
+        np.testing.assert_allclose(con(ks), [32 * 0.5 / k for k in ks])
 
     def test_un_agujero_redondo_entero_o_a_medias_no_va_por_marco(self):
         """Con piezas de verdad: una tira de 20 × 3 con cada hueco, cortada por las alturas que se dicen, también con el

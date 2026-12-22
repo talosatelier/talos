@@ -127,17 +127,19 @@ class SiNoCabe(C.ConCarpeta):
             self.assertEqual(d[k], e[k], k)
 
     def test_uno_de_30_servos_cabe_en_el_tope_de_verdad(self):
-        """Con las filas de este repetidas hasta lo que tiene un robot de 30 servos: el doble de lo medido en uno de 15 (80
-        uniones con 160 filas cada una, 16 piezas en 30 casos, 32 cortes por caso, 234 cosas a mirar y 47 zonas)."""
+        """Con las filas de este repetidas hasta lo que tiene un robot de 30 servos: el doble de lo medido en uno de 15 (120
+        uniones con de 80 a 150 filas cada una, 16 piezas en 30 casos, hasta 30 cortes por caso, 234 cosas a mirar y 47 zonas); y en cada
+        caso, la postura de sus 30 juntas, que crece con el cuadrado."""
         rec, salida = self.con(C.sana()[0])
         d = rec["datos"]
 
         def hasta(n, filas, **cambia):
             return [{**filas[i % len(filas)], **{k: v.format(i) for k, v in cambia.items()}} for i in range(n)]
-        uniones = [{**f, "filas": 640} for f in hasta(160, d["uniones"], union="tornillo_de_la_pieza_{}")]
+        uniones = [{**f, "filas": 300} for f in hasta(240, d["uniones"], union="tornillo_de_la_pieza_{}")]
         secciones = [f for i in range(32) for f in hasta(60, [x for x in d["secciones"] if x["coeficiente"] is not None],
                                                          pieza=f"pieza_del_robot_{i}", caso="caso_{}")]
-        casos = [{**c, "cortes": hasta(64, c["cortes"])} for c in hasta(60, d["casos"], id="caso_{}")]
+        casos = [{**c, "cortes": hasta(60, c["cortes"]), "postura": {f"cadera_balanceo_{i}": -12.345678 for i in range(30)}}
+                 for c in hasta(60, d["casos"], id="caso_{}")]
         mirar = hasta(468, d["a_mirar"], pieza="pieza_del_robot_{}")
         zona = {"pieza": "", "desde_mm": 12.345678, "hasta_mm": 23.456789, "motivo": "m" * 160, "cota": 0.123456, "caso": "caso_1"}
         rec["datos"] = {**d, "uniones": uniones, "secciones": secciones, "casos": casos, "a_mirar": mirar,

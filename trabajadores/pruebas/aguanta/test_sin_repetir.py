@@ -8,6 +8,7 @@ import json
 import math
 import unittest
 from collections import Counter
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
@@ -17,12 +18,15 @@ from talos_trabajadores.aguanta import concentracion as CO
 from talos_trabajadores.aguanta import geometria as GA
 from talos_trabajadores.aguanta import junto as JU
 from talos_trabajadores.aguanta import operacion as O
+from talos_trabajadores.aguanta import ramales as RA
 from talos_trabajadores.aguanta import secciones as SE
+from talos_trabajadores.puerta.comun import _num
 
 from . import _comun as C
 from ._comun import PA, R
 
 from probetas import _aguanta_formas as F  # noqa: E402 — tras _comun, que pone la raíz del repo en sys.path
+from probetas import _pata_dos_servos as P2  # noqa: E402
 
 
 def sin_tapa() -> dict:
@@ -91,6 +95,72 @@ class LosMismosBits(C.ConCarpeta):
                 vistos.add((len(grupo), int(g.max()) + 1))
         self.assertEqual(vistos, {(1, 1), (2, 2), (1, 2), (0, 1)})
         self.assertFalse(red.grupos().any())
+        # el mismo plano con otros ejes
+        for ejes in ((Z, X), (X, Z)):
+            plano = np.array([0, 20.0, 0]), Y, *ejes
+            caras = GA.cortes(red.malla, *plano, [0.0])[0]
+            self.assertTrue(np.array_equal(red.grupos(plano, caras), de_una_vez(plano, caras)))
+        # y caras que nadie más guarda: la siguiente suele nacer en el sitio de la que se acaba de tirar
+        for k in range(6):
+            self.assertEqual(int(red.grupos(plano, [shapely.box(-40, -40, 40, 40) if k % 2 else shapely.box(90, 90, 99, 99)]).max()), k % 2)
+
+    def test_la_seccion_compuesta_de_una_rama_con_cada_companera(self):
+        """De una horquilla, la que hace un brazo macizo con el otro entero no es la que hace con la cáscara del otro."""
+        import shapely
+        una = SE.RamaCalc(shapely.box(0, 0, 4, 4))
+        for otra in (shapely.box(10, 0, 14, 4), shapely.box(10, 0, 14, 4).difference(shapely.box(11, 1, 13, 3))):
+            ramas = [una, SE.RamaCalc(otra)]
+            self.assertAlmostEqual(una.compuesta(ramas).area, 16 + otra.area)
+            self.assertIs(una.compuesta(ramas), una.compuesta(list(ramas)))
+
+    def test_las_secciones_que_pasan_por_un_punto_tambien_las_que_se_meten_despues(self):
+        """Lo mismo que mirándolas todas cada vez; y por dentro de un tubo también se pasa."""
+        import shapely
+        X, Y, Z = np.eye(3)
+        tubo, lejos = shapely.box(-6, -6, 6, 6).difference(shapely.box(-5, -5, 5, 5)), shapely.box(20, 0, 30, 9)
+        filas = [(np.array([0, y, 0.0]), Y, Z, X, forma, fiable) for y, forma, fiable in (
+            (0.0, lejos, True), (0.5, tubo, True), (9.0, tubo, True), (1.0, lejos, True), (-1.0, tubo, False), (0.2, tubo, True))]
+        q = np.zeros(3)
+        poco_a_poco = RA.Secciones(filas[:2])
+        self.assertEqual(poco_a_poco.con(q), [(filas[1][1], 44.0, True)])
+        for n in range(3, len(filas) + 1):
+            poco_a_poco.filas.append(filas[n - 1])
+            de_una_vez = [(f[1], f[4].area, f[5]) for f in filas[:n] if f[4] is tubo and abs(f[0][1]) <= RA.CERCA_MM]
+            self.assertEqual(poco_a_poco.con(q), de_una_vez)
+            self.assertEqual(RA.Secciones(filas[:n]).con(q), de_una_vez)
+        self.assertEqual(len(de_una_vez), 3)
+
+    def test_cada_arista_con_los_cortes_que_le_tocan_vaya_cada_uno_hacia_donde_vaya(self):
+        """El rincón de una L, con cortes de tres direcciones junto a él: el que va de través a la arista no le toca, ni el
+        primero ni a un lado que se quede sin otro."""
+        import cadquery as cq
+        malla = GA.malla(cq.Workplane("XY").polyline([(0, 0), (40, 0), (40, 6), (6, 6), (6, 40), (0, 40)]).close().extrude(5)
+                         .val().wrapped)
+        aristas = CO.aristas(malla)
+        [rincon] = [j for j in range(len(aristas)) if not np.isfinite(aristas.radio[j])]
+
+        def corte(n, a):
+            """La sección de través a n, `a` mm más allá de la mitad del rincón."""
+            n, p = np.array(n, dtype=float), np.array([6.0, 6.0, 2.5]) + a * np.array(n, dtype=float)
+            e1, e2 = GA.base(n)
+            [g] = GA.cortes(malla, p, n, e1, e2, [0.0])[0]
+            return JU.Corte(SimpleNamespace(s=a, cota=False, derechas=None, suelto=None), 0, SimpleNamespace(maciza=g), p, n, e1, e2,
+                            False, n, p)
+        for lejos in ((0.2, 0.4, 0.6), (0.6, 0.2, 0.4), (-0.6, 0.4, 0.2)):
+            cortes = [corte(n, a) for n, a in zip(((0, 0, 1), (1, 0, 0), (0, 1, 0)), lejos)]
+            pares = JU.Junto(malla, aristas, cortes, []).pares
+            suyos = {q for j, q in pares if j == rincon}
+            self.assertEqual(suyos, {min((1, 2), key=lambda q: lejos[q])}, lejos)
+
+    def test_las_puntas_de_una_arista_desde_cada_centro(self):
+        """La misma sección tiene un centro maciza y otro con relleno."""
+        X, Y, Z = np.eye(3)
+        j = JU.Junto.__new__(JU.Junto)
+        j.a, j._puntas_de = SimpleNamespace(p0=[np.array([1.0, 0, 2])], p1=[np.array([1.0, 0, 5])]), {}
+        c = JU.Corte(None, 0, None, np.zeros(3), Y, Z, X, False, Y, np.zeros(3))
+        for centro in (np.zeros(2), np.array([1.0, 0.5])):
+            for _ in range(2):
+                np.testing.assert_array_equal(j._puntas(0, c, centro), np.array([[2.0, 1.0], [5.0, 1.0]]) - centro)
 
     def test_las_estaciones_escritas_una_a_una(self):
         filas = [{"pieza": "biela «ñ»", "punto_mm": [1.0, -0.0, 1e-7], "cota": False, "concentracion": None},
@@ -145,6 +215,11 @@ class SinRepetir(C.ConCarpeta):
             rec, _ = self.con(sin_tapa(), nombre="falla_una_seccion")
             self.assertEqual(rec["codigo"], "seccion_no_aguanta", rec["mensaje"])
             self.assertGreater(len({f["pieza"] for f in rec["datos"]["secciones"]}), 1)
+            # y lo que se propone sale de su peor fila, que no es la primera
+            otra, peor = [f for f in rec["datos"]["secciones"] if f["coeficiente"] is not None]
+            self.assertLess(peor["coeficiente"], otra["coeficiente"])
+            self.assertIn(f"{_num(round(1 / peor['coeficiente'], 3))} veces menos tensión en esa sección (hoy σ = "
+                          f"{_num(round(peor['sigma_mpa'], 3))} MPa", rec["mensaje"])
             rec, _ = self.con(C.sana(r=C.R.replace(PA.SANA, rebaje_r=(8.5, 13.5), rebaje_z1=7.0))[0], nombre="falla_una_union")
             self.assertEqual(rec["codigo"], "union_no_aguanta", rec["mensaje"])
         self.assertEqual(vistos, [({}, {"tibia": str}), ({}, {})])
@@ -170,6 +245,45 @@ class QueSeccion(C.ConCarpeta):
         self.assertIn("en PETG: coeficiente", suelto["mensaje"])            # el 100 %, que va antes, se ha descartado
         self.assertEqual((suelto["mensaje"], json.dumps(suelto["datos"])), (con_todo["mensaje"], json.dumps(con_todo["datos"])))
         self.assertLess(pocas, todas)
+
+    def test_si_lo_que_se_mide_depende_de_lo_ya_medido_se_mira_todo_y_en_el_mismo_orden(self):
+        """Dos casos y tres cambios. El primero ya no llega sin los cambios de forma; el segundo, con ellos, en el primer caso;
+        el tercero llega. Sin depender, lo que no hace falta no se mide."""
+        def fila():
+            return {"concentracion": None, "cascara": False, "nz": 0.5, "sigma_mpa": 1.0, "tau_mpa": 0.0, "adm_tau": 9.0,
+                    "coef": 0.1, "cota": False, "si": None, "s_mm": 0.0}
+        propio = mock.Mock(clave="PLA", traccion=lambda nz: 0.5)
+        otros = [mock.Mock(clave=c, traccion=lambda nz, x=x: x, cortante_capas=9.0) for c, x in (("PETG", 2.0), ("ABS", 3.0))]
+        props = {c: (mock.Mock(factor=1.0, id=c), [fila()]) for c in "ab"}
+
+        def con(depende):
+            miradas = []
+
+            class Falso:
+                def sin_memoria(self):
+                    return not depende
+
+                def mirar(self, filas, minimo):
+                    adm = filas[0]["adm"]
+                    miradas.append(adm)
+                    return [{**filas[0], "coef": 0.6 if adm < 3 else 1.5}], []
+            ctx = mock.Mock(piezas={"p": mock.Mock(material=propio)}, junto={"p": Falso()}, zonas=[],
+                            materiales={m.clave: m for m in (propio, *otros)})
+            return O._que_seccion(ctx, "p", props, 1.0, {"coeficiente": 0.1}), miradas
+        self.assertEqual(con(False), ("p en ABS: coeficiente 1,5", [2.0, 3.0, 3.0]))
+        self.assertEqual(con(True), ("p en ABS: coeficiente 1,5", [0.5, 0.5, 2.0, 2.0, 3.0, 3.0]))
+
+    def test_con_dos_piezas_empatadas_manda_la_primera_y_se_dice_que_la_arregla(self):
+        """Un robot simétrico: el mismo coeficiente, a millonésimas, en las dos patas."""
+        lanzar, fila = self.t / "lanzar", O._fila_seccion
+        self.dejar(P2.ficheros("aguanta"), lanzar)
+        entradas, extra = C.entradas_de(P2.PETICION_AGUANTA)
+        with mock.patch.object(O, "_fila_seccion", lambda *a: {**fila(*a), "coeficiente": 0.05}):
+            rec, _, _ = self.correr(entradas, {**extra, "paso_seccion_mm": 5}, lanzar=lanzar)
+        self.assertEqual({f["pieza"] for f in rec["datos"]["secciones"] if f["coeficiente"]}, {"muslo", "tibia"})
+        self.assertEqual(rec["codigo"], "seccion_no_aguanta")
+        self.assertIn("La pieza muslo no aguanta", rec["mensaje"])
+        self.assertIn("Aguantaría con 20 veces menos tensión en esa sección", rec["mensaje"])
 
     def test_depende_de_lo_medido_si_no_caben_o_si_dos_direcciones_casi_iguales_se_guardan_juntas(self):
         def junto(*normales):
