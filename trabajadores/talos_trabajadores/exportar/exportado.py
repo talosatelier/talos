@@ -79,10 +79,11 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
         "avisos": [*gruesas, *(f"MuJoCo avisa: {a}" for a in avisos)],
         "comprobado": [
             "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
-            f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas",
-            f"cada malla contra el sólido de su STEP ya colocado: que cierre, y la caja, el volumen y {juez.MUESTRA} de sus "
-            "vértices, a su tolerancia; cada caja y cada cilindro, contra los de su ficha o su unión",
-            "con las juntas a cero no se empuja nada"],
+            f"inercias, juntas, actuadores, gravedad, opciones y el par que pide cada junta en {juez.POSTURAS} posturas",
+            "cada pieza, contra su STEP leído y colocado otra vez, que es el que se pesó: que la malla cierre; la caja, el volumen y "
+            f"{juez.MUESTRA} de sus vértices, a su tolerancia; y que sea la que da OCCT con esa tolerancia y ese ángulo",
+            "cada caja y cada cilindro, contra los de su ficha o su unión: las esquinas o los bordes, en su superficie, y el volumen",
+            "los pares que no se empujan son los de `excluidos`, y con las juntas a cero no se empuja nada"],
         "malla_de_serie": {"tolerancia_mm": TOLERANCIA_MM, "angulo_rad": ANGULO_RAD},
         "herramientas": herramientas(), "supuestos": SUPUESTOS, "no_cubre": NO_CUBRE}
 

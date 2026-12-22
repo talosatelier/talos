@@ -101,7 +101,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
         r.excluidos, r.paso_s = [tuple(x["cuerpos"]) for x in excluidos], paso.paso_s(modelo)
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
         _fase("comprobando")
-        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas)
+        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
     medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(nueva / mjcf.MALLAS / f"{p}.stl")["vertices"]))
                for p, m in hechas.items()}

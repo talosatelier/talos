@@ -68,6 +68,42 @@ def cambiado(nombre: str, cambiar=None, tension_v: float | None = None) -> dict:
         return {**f, **PA.simulacion(f, PETICIONES[nombre])}
 
 
+def gemelas() -> dict:
+    """La cadena con la misma pieza en dos sitios: la tibia, del STEP del muslo y debajo de él."""
+    f, _ = PC._ficheros()
+    c = json.loads(f[CONJUNTO])
+    [tibia] = [p for p in c["piezas"] if p["id"] == "tibia"]
+    tibia.update(solido=PC.STEPS["muslo"], colocacion={"posicion_mm": [0, 0, -80]})
+    f[CONJUNTO] = R.texto_json(c)
+    fuera = {x["tibia"] for x in (PC.STEPS, PC.MEDIDAS, PC.IMPRESIONES)}
+    f = {k: v for k, v in f.items() if k not in fuera}
+    peticion = {**PETICIONES["cadena"], **{k: [x for x in PC.PETICION[k] if x not in fuera] for k in ("solidos", "medidas")}}
+    return {**f, **PA.simulacion(f, peticion)}
+
+
+def girar(c: dict, eje: list, grados: float):
+    """Gira el conjunto entero alrededor de su origen, en su sitio: el mismo robot, con todo torcido."""
+    giro = Rotation.from_rotvec(np.radians(grados) * np.array(eje) / np.linalg.norm(eje))
+
+    def v(p) -> list:
+        return [float(x) for x in giro.apply(p)]
+    for x in c["piezas"] + c["componentes"]:
+        g = x["colocacion"].get("giro", {"eje": [0, 0, 1], "grados": 0})
+        r = (giro * Rotation.from_rotvec(np.radians(g["grados"]) * np.array(g["eje"]))).as_rotvec()
+        n = float(np.linalg.norm(r))
+        x["colocacion"] = {"posicion_mm": v(x["colocacion"]["posicion_mm"]),
+                           "giro": {"eje": [float(q) for q in r / n], "grados": float(np.degrees(n))}}
+    for u in c.get("uniones", []):
+        u["posicion_mm"], u["eje"] = v(u["posicion_mm"]), v(u["eje"])
+    for j in c["juntas"]:
+        j["eje"] = {"punto_mm": v(j["eje"]["punto_mm"]), "direccion": v(j["eje"]["direccion"])}
+    for k in c.get("cargas", []):
+        k["posicion_mm"] = v(k["posicion_mm"])
+    for m in c.get("montaje", []):
+        m["direccion"] = v(m["direccion"])
+    c["gravedad"] = v(c["gravedad"])
+
+
 class ConProyecto(unittest.TestCase):
     def setUp(self):
         self.t = Path(tempfile.mkdtemp(prefix="exportar_"))
