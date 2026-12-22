@@ -479,7 +479,8 @@ fn sin_saber_con_que_python_lo_dice_y_sale_con_3() {
 /// `python -m` pone la carpeta actual en `sys.path`: lanzado desde el proyecto, correría lo que hubiera dentro.
 #[test]
 fn no_corre_un_programa_que_haya_en_la_carpeta_actual() {
-    let argv = json!(["python3", "-m", "talos_trabajadores.simula"]);
+    // `-S`: sin lo que ese Python tenga instalado, que con el .venv en el PATH es el programa de verdad.
+    let argv = json!(["python3", "-S", "-m", "talos_trabajadores.simula"]);
     let b = Banco::con("exportar-plantado", ejecutores(argv));
     let plantado = b.dir.join("talos_trabajadores/exportar");
     std::fs::create_dir_all(&plantado).unwrap();
