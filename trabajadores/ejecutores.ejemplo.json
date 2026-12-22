@@ -5,7 +5,7 @@
                "medir": { "version": "0.2.0",
                           "argv": ["python", "-m", "talos_trabajadores.medir"],
                           "memoria_max_mb": 1024, "tiempo_max_s": 300 },
-               "encaja": { "version": "0.5.1",
+               "encaja": { "version": "0.5.2",
                            "argv": ["python", "-m", "talos_trabajadores.encaja"],
                            "memoria_max_mb": 2560, "tiempo_max_s": 300 },
                "simula": { "version": "0.2.2",
