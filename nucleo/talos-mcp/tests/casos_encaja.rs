@@ -5,7 +5,7 @@
 //!
 //! La base de cada caso: lo que deja `<python> probetas/<probeta>.py --salida <base>` (sin auxiliares): el conjunto,
 //! sus STEP y la ficha del servo. La petición base es la de la rodilla (`probetas/_rodilla.py`, `PETICION`); cada caso
-//! cambia lo suyo. Ningún caso necesita Bambu Studio: con o sin él, corren los 23.
+//! cambia lo suyo. Ningún caso necesita Bambu Studio: con o sin él, corren todos.
 
 mod comun;
 mod con_trabajadores;

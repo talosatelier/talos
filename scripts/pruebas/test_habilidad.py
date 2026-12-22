@@ -77,7 +77,8 @@ RUTAS_DEL_RECIBO = {
 # Tipos de datos.a_mirar[].tipo que la habilidad nombra (los que el diseño no quita y los que sí): se buscan en el
 # código de los trabajadores.
 TIPOS_A_MIRAR = ("ficha_sin_medir", "masa_supuesta", "rosca_sin_dato", "material_sin_contrastar",
-                 "pieza_sin_sujecion", "union_con_hueco", "paso_justo", "zona_supuesta_invadida", "hueco_sin_medir")
+                 "pieza_sin_sujecion", "union_con_hueco", "paso_justo", "zona_supuesta_invadida", "hueco_sin_medir",
+                 "agujero_sin_comprobar")
 
 # Campos del recibo que la habilidad manda leer.
 CAMPOS_DEL_RECIBO = ("veredicto", "codigo", "mensaje", "completo", "alcance", "umbrales", "entradas", "datos",

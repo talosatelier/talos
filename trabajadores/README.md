@@ -408,7 +408,9 @@ fits. What is common (the request by roles, the stop with its code, the process,
   through a hole of each part it
   crosses (16 rays around the axis: the axis surrounded by the part's material, or an open slot with material on the two
   opposite sides, which is left to review), with the head that does not slip through the
-  hole and rests on the first part (≤ 0.05 mm), within ≤ 0.1 mm of its fixing's line; its length: with a fixing, what
+  hole and rests on the first part (≤ 0.05 mm), within ≤ 0.1 mm of its fixing's line (a bought component it presses or
+  crosses never counts as held, since its datasheet does not say its holes: to review, or a failure if it is measured
+  that the head does not rest, the axis does not go through it or the screw does not reach it); its length: with a fixing, what
   goes into the component between its free length and free length + useful depth; with a nut, the thickness crossed plus
   the assumed nut (0.8·d); in plastic, metal or insert, the tip past the entry face of the part where it threads (if it
   sticks out the other
@@ -419,7 +421,7 @@ fits. What is common (the request by roles, the stop with its code, the process,
   backwards in 0.5 mm segments with the clearance of what is moved in each segment and, at the end of each path, the box
   of what is moved against the shape of what stays in place (what does not go into any step, except the base, goes in
   `datos.fuera_de_montaje`). A common volume > 0.01 mm³ is a clash (faces that touch give 0). To review: datasheet values
-  used unmeasured (one per component), datasheet thread without a metric size, length not checked, countersunk head,
+  used unmeasured (one per component), datasheet thread without a metric size, length not checked, countersunk head, the hole of a bought component,
   open slot, tip that sticks out, bodies without a connection, pairs of different groups less than 0.2 mm apart without
   a declared clearance
   (assembled or on rotating), common volume between 1e-6 and 0.01 mm³, assembly steps less than 0.2 mm apart and a sweep

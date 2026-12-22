@@ -153,6 +153,24 @@
       }
     },
     {
+      "id": "cabeza-sobre-un-componente",
+      "que_prueba": "Dos tornillos con la cabeza apoyada en un componente comprado: su ficha da formas macizas y no dice los agujeros, así que no se puede decir que sujetan y queda «a mirar» (hasta 0.5.0, la orden se caía)",
+      "probeta": "probetas/conjunto_cabeza_sobre_componente.py",
+      "peticion": {
+        "solidos": [
+          "piezas/base.step"
+        ],
+        "fichas": [
+          "fichas/controladora.json"
+        ]
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "encaja_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
       "id": "rodilla-sin-montaje",
       "que_prueba": "Sin `montaje` no hay «pasa»: no chocar montado no es poderse montar",
       "probeta": "probetas/conjunto_rodilla_sin_montaje.py",

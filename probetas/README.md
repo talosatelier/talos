@@ -170,9 +170,9 @@ gives `proyecto_invalido` (checked in `test_bambu_real`).
 
 One per case in `contratos/casos/encaja.json`. Each one leaves in the folder the assembly (`conjunto.json`), its STEPs
 (`piezas/`, in each part's print coordinate system) and the servo's datasheet (`fichas/xl330-m288-t.json`, the repo's
-bytes): what its case's request names (the base is `_rodilla.PETICION`; `dos-piezas-sanas` and `solido-sin-pasar`
-change `solidos`/`fichas`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters fixed
-(`_solido.texto_step`): same bytes on every run.
+bytes): what its case's request names (the base is `_rodilla.PETICION`; `dos-piezas-sanas`, `cabeza-sobre-un-componente`
+and `solido-sin-pasar` change `solidos`/`fichas`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters
+fixed (`_solido.texto_step`): same bytes on every run.
 
 `_rodilla.py` is the parametric knee: each dimension is a named field of `Rodilla` (thigh, tibia, screws), with the
 assembly that mounts it (`conjunto(r)`) and the files (`ficheros(r, c, sin=, ficha=, cambiar=)`). The broken variants
@@ -210,6 +210,10 @@ the specimen's geometry. **This knee is not a finished design**; what is left, f
 - `conjunto_rodilla_cabeza_en_el_aire.py` (case `rodilla-cabeza-en-el-aire`, C3-A): `plato_1` is an M2x8 with its head
   2 mm above the front arm; counted from there it goes in the 3 mm that fit, but does not hold:
   `tornillo_no_sujeta` («la cabeza queda a 2 mm de ella: no apoya», the head is 2 mm from it: it does not rest).
+- `conjunto_cabeza_sobre_componente.py` (case `cabeza-sobre-un-componente`, since `encaja` 0.5.1) is not a knee: an
+  invented 44 × 24 × 1.6 mm controller board with a synthetic datasheet, all «medido», screwed onto a printed base by two
+  M2x6 whose heads rest on it. «a mirar» with two `agujero_sin_comprobar` and nothing else: the datasheet does not say its
+  holes.
 - `contratos/ejemplos/conjunto_rodilla.json` is the minimal knee of the operation's tests
   (`trabajadores/pruebas/encaja/_comun.py`), not this one.
 

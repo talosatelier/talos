@@ -9,8 +9,8 @@
 | `conjunto.schema.json` | The **assembly** (`talos-conjunto/1`): printed parts, bought components, connections, joints (v0.10: `actuador_cuerpo_en`), clearances, assembly steps and loads |
 | `ejemplos/conjunto_rodilla.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
 | `ficha.schema.json` | The **datasheet** of a bought component (`talos-ficha/1`, D-051): each value with its provenance, the envelope as simple shapes, fixings, actuator and (v0.9) the `zonas` it needs kept free. The datasheets live in `fichas/` (today, `xl330-m288-t.json`) |
-| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2 and 0.4.1 since D5b; `simula` and `aguanta` 0.2.0 since D2; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
-| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 24, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
+| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b and 0.5.1 since brief 4; `simula` and `aguanta` 0.2.0 since D2; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
+| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 25, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `cargas.schema.json` | The **loads file** (`talos-cargas/1`): what `simula` leaves in `salida/cargas.json` for `aguanta` |
 | `ejemplos/cargas_rodilla.json` | The loads file of the knee from `probetas/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
 | `materiales.schema.json` | The **materials table** (`talos-materiales/1`) of `aguanta`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`fuente` or `probeta`) and its source, and whether it is confirmed with a test specimen. The default one ships with the command (`trabajadores/talos_trabajadores/aguanta/materiales.json`: PLA and PETG from the Bambu Lab datasheets) |
@@ -586,6 +586,23 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 - **Fields:** `entre_capas` in `concentracion`, only in those rows; in them, `alto_mm` is how far the wide side touching
   the corner rises. None changes name or place.
 - **What it still does not answer:** D-174 (1) changes with D-202; what remains, in D-203.
+
+## What v0.18 fixes (brief 4: a whole robot; `encaja` 0.5.1)
+
+- **A screw with its head on a bought component gives a receipt.** 0.5.0 crashed (`caida`, no receipt from the command)
+  if the first of `une` was a component. A datasheet gives solid shapes and does not say where the component has its
+  holes, so `datos.uniones[].sujeta` is never true there: it is null, with the reason in `no_sujeta`, and
+  `agujero_sin_comprobar` goes to `datos.a_mirar` (`union`, `componente` and `metida_mm`, how deep the head sits in those
+  shapes: a recess the datasheet does not draw, or a clash). `cabeza.a_la_pieza_mm` is measured against those shapes, and
+  what can be measured does fail (`tornillo_no_sujeta`): the head does not rest, the axis does not go through the
+  component or the screw does not reach it.
+- **The same for a component in the middle of `une`:** 0.5.0 gave `sujeta` true, and even «pasa», without having looked at
+  its hole and without saying so. A 0.5.0 «pasa» of such an assembly is «a mirar» today. **For the last one, without
+  `fijacion`,** `sujeta` is null for the reason `largo_sin_comprobar` already gave.
+- **A fixing in a part its datasheet does not draw** (a servo's output without a shape) also crashed `encaja`:
+  `hueco_mm` is null and `hueco_sin_medir` says which part is missing.
+- An assembly without any of this gets the same 0.5.0 receipt, with the new version.
+- **New case:** `cabeza-sobre-un-componente`.
 
 ## Rules
 

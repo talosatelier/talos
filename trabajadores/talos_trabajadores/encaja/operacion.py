@@ -114,6 +114,7 @@ class Modelo:
     perfiles: dict = field(default_factory=dict)         # (unión, pieza) → lo que hay de la pieza a lo largo del eje
     roces: dict = field(default_factory=dict)            # (a, b, dónde) → interferencia pequeña (a mirar)
     dudas: dict = field(default_factory=dict)            # (a, b, dónde) → choque que el teselado no deja decidir
+    sin_agujero: list = field(default_factory=list)      # componentes que un tornillo aprieta o atraviesa (a mirar)
     cercanos_giro: dict = field(default_factory=dict)    # (a, b) → {distancia_mm, junta, angulo} al girar, < CERCA
     distancias_giro: dict = field(default_factory=dict)  # (junta, ángulo, x, y) → G.distancia medida en el barrido
     #                                                    (None: demostrado que no baja la holgura, _CribaHolgura)
@@ -758,11 +759,11 @@ def _uniones(G, m: Modelo, datos: dict):
 
 def _cuerpos_de_une(m: Modelo, u: dict, x: str) -> list:
     """Los cuerpos de un elemento de `une`: la pieza; de un componente, la parte de su fijación si la unión rosca en
-    él con fijación, y si no, todas sus partes."""
+    él con fijación (ninguno si su ficha no dibuja esa parte), y si no, todas sus partes."""
     if x not in m.fichas:
         return [x]
     if "fijacion" in u and x == u["une"][-1]:
-        return [f"{x}.{_fijacion(m.fichas, u)['en']}"]
+        return [n for n in _de(m, x) if n == f"{x}.{_fijacion(m.fichas, u)['en']}"]
     return [n for n in _de(m, x)]
 
 
@@ -777,7 +778,8 @@ def _hueco(G, m: Modelo, ident: str) -> tuple:
     del eje, el hueco entre dos caras paralelas no cambia si el tornillo va inclinado. Dos sólidos seguidos del mismo
     elemento no suman (es la misma pieza); un elemento que el tornillo atraviesa dos veces con otro en medio (una
     horquilla) suma sus dos huecos. Un elemento sin material en el cilindro (un espaciador con el agujero mayor que la
-    cabeza) deja el hueco sin medir: (None, [], [los elementos], 0). La incertidumbre, la suma de las de cada distancia
+    cabeza, o la parte de un componente que su ficha no dibuja) deja el hueco sin medir: (None, [], [los elementos], 0).
+    La incertidumbre, la suma de las de cada distancia
     (G.incertidumbre: con un trozo de OCCT teselado frente a una malla)."""
     u = m.uniones[ident]
     d, largo, p, eje = m.tornillos[ident]
@@ -902,18 +904,20 @@ def _sujeta(G, m: Modelo, ident: str, fila: dict):
     pieza, en el orden de `une`, el eje por dentro de un agujero suyo; en la primera, además, el agujero menor que la
     cabeza y la cabeza apoyada (a no más de ASIENTO_MAX). La primera que falla da el motivo. Si la distancia de la
     cabeza a la pieza se mide con la malla teselada y con su incertidumbre (G.incertidumbre) puede pasar de ASIENTO_MAX
-    y puede no, no se decide: `sujeta` None, el porqué en `no_sujeta` y a mirar (salvo que otra pieza falle)."""
+    y puede no, no se decide: `sujeta` None, el porqué en `no_sujeta` y a mirar (salvo que otra pieza falle). Con un
+    componente comprado bajo la cabeza, en medio o al final sin fijación, nunca True (_componentes_sin_agujero)."""
     u = m.uniones[ident]
     tipo, cd, ch = m.cabezas[ident]
     primera = u["une"][0]
     cab = {"tipo": tipo, "diametro_mm": None if cd is None else G.r(cd), "alto_mm": None if ch is None else G.r(ch),
            "pieza": primera, "a_la_pieza_mm": None, "a_la_pieza_incertidumbre_mm": 0.0}
-    if cd is not None and m.cuerpos[primera].tipo == "pieza":
-        cabeza, pieza = m.cuerpos[ident].cabeza, m.cuerpos[primera].forma
-        cab["a_la_pieza_mm"] = G.r(G.distancia(cabeza, pieza))
-        cab["a_la_pieza_incertidumbre_mm"] = G.incertidumbre(cabeza, pieza)
+    if cd is not None:
+        cabeza, partes = m.cuerpos[ident].cabeza, [m.cuerpos[n].forma for n in _de(m, primera)]
+        cab["a_la_pieza_mm"] = G.r(min(G.distancia(cabeza, x) for x in partes))
+        cab["a_la_pieza_incertidumbre_mm"] = max(G.incertidumbre(cabeza, x) for x in partes)
     fila["cabeza"] = cab
     fila["sujeta"], fila["no_sujeta"] = True, None
+    componentes = _componentes_sin_agujero(G, m, ident, fila["largo"])
     inc = cab["a_la_pieza_incertidumbre_mm"]
     for h in fila["agujeros"]:
         motivo = None
@@ -935,6 +939,59 @@ def _sujeta(G, m: Modelo, ident: str, fila: dict):
         if motivo:
             fila["sujeta"], fila["no_sujeta"] = False, {"pieza": h["pieza"], "motivo": motivo}
             return
+    if componentes["sujeta"] is False or (componentes["sujeta"] is None and fila["sujeta"]):
+        fila.update(componentes)
+
+
+def _componentes_sin_agujero(G, m: Modelo, ident: str, largo_: dict) -> dict:
+    """Los componentes comprados de `une` donde el tornillo no rosca con fijación. La ficha da sus formas macizas, sin
+    sus agujeros: que el tornillo los sujeta no se puede decir. Que no, sí, midiendo contra esas formas: no hay nada
+    suyo a menos del radio de la cabeza alrededor del eje, el tornillo no llega o, bajo la cabeza, lo primero suyo queda
+    a más de ASIENTO_MAX de ella. → {sujeta: True (no hay ninguno), None o False, no_sujeta: el primero que falla o, si
+    ninguno, el primero sin comprobar}; los que quedan a mirar, en `m.sin_agujero` (el último sin fijación no: ya lo
+    dice `largo_sin_comprobar`)."""
+    u = m.uniones[ident]
+    d, largo, p, eje = m.tornillos[ident]
+    _, cd, ch = m.cabezas[ident]
+    marco = G.marco(p, eje)
+    falla = falta = None
+    for k, x in enumerate(dict.fromkeys(u["une"])):
+        if x not in m.fichas or (k > 0 and "fijacion" in u and x == u["une"][-1]):
+            continue
+        formas = [m.cuerpos[n].forma for n in _de(m, x)]
+        eje_a = G.r(min(G.distancia_a_segmento(f, p - eje * ((ch or 0) + 0.5), p + eje * (largo + 100)) for f in formas))
+        tramos = [t for f in formas for t in G.tramos_en_eje(
+            G.mover(f, marco), (cd if cd is not None else recibo.CABEZA_D * d) / 2, -(ch or 0), largo + 100)]
+        desde = min((t[0] for t in tramos), default=None)      # lo primero suyo a lo largo del eje, desde la cabeza
+        motivo = None
+        if desde is None:
+            motivo = f"no pasa por ella: el eje queda a {_num(eje_a)} mm de las formas de su ficha"
+        elif k == 0 and cd is not None and desde > recibo.ASIENTO_MAX + EPS:
+            motivo = f"la cabeza queda a {_num(desde)} mm de las formas de su ficha: no apoya"
+        elif desde > largo - EPS:
+            motivo = f"no llega a ella: le faltan {_num(G.r(desde - largo))} mm"
+        if motivo:
+            falla = falla or {"pieza": x, "motivo": motivo}
+            continue
+        if k > 0 and x == u["une"][-1]:
+            falta = falta or {"pieza": x, "motivo": largo_["sin_medir"]}
+            continue
+        metida = G.r(max(-desde, 0.0)) if k == 0 and cd is not None else None
+        motivo = "las formas de su ficha son macizas y no dicen si ahí tiene un agujero ni de qué tamaño"
+        if metida is not None:
+            motivo += ("; la cabeza apoya en ellas" if metida <= recibo.ASIENTO_MAX else
+                       f"; la cabeza queda metida {_num(metida)} mm en ellas: o ahí hay un rebaje que la ficha no dibuja, "
+                       "o choca")
+        if eje_a > EPS:
+            motivo += f"; el eje queda a {_num(eje_a)} mm de ellas"
+        falta = falta or {"pieza": x, "motivo": motivo}
+        cabeza = "" if k > 0 else " y que la cabeza " + (f"(Ø{_num(G.r(cd))} mm) no se cuele" if cd is not None
+                                                         else "asiente")
+        m.sin_agujero.append({
+            "tipo": "agujero_sin_comprobar", "union": ident, "componente": x, "metida_mm": metida,
+            "texto": f"no se ha comprobado que el tornillo {ident} sujete {x}: {motivo}. A mirar en el componente: que "
+                     f"el M{_num(d)} pase{cabeza}"})
+    return {"sujeta": False if falla else None if falta else True, "no_sujeta": falla or falta}
 
 
 METRICA = re.compile(r"(?<![A-Za-z0-9])M(\d+(?:[.,]\d+)?)(?![\d.,])")
@@ -1558,6 +1615,7 @@ def _a_mirar(G, m: Modelo, datos: dict):
                 "tipo": "cabeza_sin_modelar", "union": u["union"], "cabeza": u["cabeza"]["tipo"],
                 "texto": f"la cabeza {u['cabeza']['tipo']} del tornillo {u['union']} no se modela: ni su asiento ni si "
                          "se cuela por el agujero se han mirado"})
+    datos["a_mirar"].extend(m.sin_agujero)
     for u in datos["uniones"]:
         rosca = u.get("rosca")
         if rosca is not None and rosca["sin_metrica"]:
@@ -1601,16 +1659,22 @@ def _a_mirar(G, m: Modelo, datos: dict):
                          "tensión"})
         elif u["hueco_sin_material"]:
             sin = u["hueco_sin_material"]
+            sin_dibujar = [x for x in sin if not _cuerpos_de_une(m, m.uniones[u["union"]], x)]
+            sin_nada = [x for x in sin if x not in sin_dibujar]
             cd = u["cabeza"]["diametro_mm"]
             disco = (f"el cilindro de Ø{_num(cd)} de su cabeza" if cd is not None else
                      f"el cilindro de Ø{_num(G.r(recibo.CABEZA_D * m.tornillos[u['union']][0]))} (el de una cabeza "
                      "supuesta)")
+            porque = []
+            if sin_nada:
+                porque.append(f"{' ni '.join(sin_nada)} no {'queda' if len(sin_nada) == 1 else 'quedan'} bajo la cabeza "
+                              f"del tornillo {u['union']}: no {'tiene' if len(sin_nada) == 1 else 'tienen'} material en "
+                              f"{disco} alrededor de su eje (un agujero mayor que la cabeza)")
+            porque += [f"la ficha de {x} no dibuja su {_fijacion(m.fichas, m.uniones[u['union']])['en']}, donde rosca el "
+                       f"tornillo {u['union']}" for x in sin_dibujar]
             datos["a_mirar"].append({
                 "tipo": "hueco_sin_medir", "union": u["union"], "piezas": list(u["une"]), "sin_material": list(sin),
-                "texto": f"{' ni '.join(sin)} no {'queda' if len(sin) == 1 else 'quedan'} bajo la cabeza del tornillo "
-                         f"{u['union']}: no {'tiene' if len(sin) == 1 else 'tienen'} material en {disco} alrededor "
-                         "de su eje (un agujero mayor que la cabeza), así que no se ha medido el hueco que cierra el "
-                         "tornillo al apretar"})
+                "texto": f"{' y '.join(porque)}, así que no se ha medido el hueco que cierra el tornillo al apretar"})
     for z in datos["zonas"]:
         if z["invadida"] and z["estado"] == "supuesto":
             x, donde = _peor_invasion(z)
@@ -1699,7 +1763,7 @@ def _a_mirar_de_lo_medido(G, m: Modelo, datos: dict):
                      + ("si el vástago pasa por su agujero" if x["donde"] == "vastago" else
                         "si la invade" if x["donde"] == "zona" else "si chocan") + ")"})
     for u in datos["uniones"]:
-        if u["sujeta"] is None:
+        if u["sujeta"] is None and u["no_sujeta"]["pieza"] not in m.fichas:
             datos["a_mirar"].append({
                 "tipo": "asiento_sin_decidir", "union": u["union"], "pieza": u["no_sujeta"]["pieza"],
                 "a_la_pieza_mm": u["cabeza"]["a_la_pieza_mm"],

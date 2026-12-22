@@ -45,14 +45,15 @@ talos encaja args/conjunto.encaja.json --hasta-acabar > recibos/conjunto.encaja.
 ## What stays `a_mirar`
 
 - **Today `aguanta` never gives `pasa`**: without printed, broken test specimens, `a_mirar` at best
-  (`aguanta_sin_contrastar`). `encaja` and `simula`, the same until the datasheet is measured on the real component.
+  (`aguanta_sin_contrastar`). `encaja` and `simula`, the same until the real component is measured
+  and its holes seen (`agujero_sin_comprobar`).
 - **The face a screw clamps sits flush:** `union_con_hueco` is always removed (`hueco_mm` at 0). If it then rubs
-  going in, you get `paso_justo` with `aprieta_luego`: leave it, say so.
-- A datasheet zone (`zona_invadida`, `zona_supuesta_invadida`: connector, cable) is cleared by moving the part
-  away or with a window; `datos.zonas[].aire_min_mm` says the room left.
+  going in (`paso_justo` with `aprieta_luego`), leave it, say so.
+- Moving the part away, or a window, clears a datasheet zone (`zona_invadida`, `zona_supuesta_invadida`: connector,
+  cable); `datos.zonas[].aire_min_mm`: room left.
 - `zona_sin_calcular`: a zone that may govern, not computed (`datos.zonas_sin_calcular`); `datos.lo_calculado` **is not
   the part's coefficient**. Change the shape or say so.
-- `hueco_sin_medir`: put material of each part under the screw head.
+- `hueco_sin_medir`: put material of each part under the head.
 
 ## With a mesh part
 
