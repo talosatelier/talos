@@ -222,6 +222,37 @@ class Rejilla(unittest.TestCase):
             self.assertTrue(r["muestreo"])
             self.assertTrue(np.array_equal(r["Q"], esperada))
 
+    def test_con_justo_20000_posturas_las_mira_todas_y_con_una_mas_por_junta_toma_la_muestra(self):
+        juntas, ms = modelo_de([(f"j{i}", (0, 0, -10 * i), (1, 0, 0)) for i in range(4)], {"j3": [(5, (0, 3, -40))]})
+        for j, hasta in zip(juntas, (45, 45, 45, 95)):          # de 5 en 5 grados: 10 · 10 · 10 · 20 posturas
+            j["limites_grados"] = [0.0, float(hasta)]
+        B = buscador(juntas, ms, [0, 0, -1], 5.0)
+        B.tau = lambda q: np.zeros(4)
+        r = B._rejilla(tuple(B.ids))
+        self.assertEqual((r["muestreo"], r["paso"], len(r["Q"])), (False, 5.0, P.POSTURAS_MAX))
+        self.assertTrue(np.array_equal(r["Q"], np.radians(np.array(self.lista_entera(B, 5.0), dtype=float))))
+        self.assertTrue(np.array_equal(np.array(P._cuales([2, 10000], 20000)).T,
+                                       list(itertools.product(range(2), range(10000)))))
+        numeros = np.sort(np.random.default_rng(0).choice(20002, P.POSTURAS_MAX, replace=False))
+        self.assertTrue(np.array_equal(np.array(P._cuales([2, 10001], 20002)).T, [divmod(int(x), 10001) for x in numeros]))
+
+    def test_mientras_quepan_en_64_bits_la_muestra_son_sus_numeros_descifrados(self):
+        for juntas in (20, 39):             # 3³⁹ es la mayor potencia de 3 que cuenta un entero de 64 bits
+            elegidas = np.random.default_rng(0).choice(3 ** juntas, P.POSTURAS_MAX, replace=False)
+            esperada = []
+            for x in sorted(int(e) for e in elegidas):
+                cifras = []
+                for _ in range(juntas):
+                    x, cifra = divmod(x, 3)
+                    cifras.append(cifra)
+                esperada.append(cifras[::-1])
+            self.assertTrue(np.array_equal(np.array(P._cuales([3] * juntas, 3 ** juntas)).T, esperada), juntas)
+
+    def test_con_mas_de_64_bits_la_muestra_tambien_es_siempre_la_misma(self):
+        una, otra = (np.array(P._cuales([3] * 41, 3 ** 41)) for _ in range(2))
+        self.assertEqual(una.shape, (41, P.POSTURAS_MAX))
+        self.assertTrue(np.array_equal(una, otra))
+
     def test_con_20_y_con_45_juntas_la_muestra_no_pide_la_lista_entera(self):
         for n in (20, 45):              # 3²⁰ son 3.487 millones de posturas; 3⁴⁵ no cabe en un entero de 64 bits
             B = self.buscador_de(n)

@@ -114,7 +114,7 @@
         }
       },
       "juntas": {
-        "description": "Cada junta: `par_max_nm` que pide sostenerla quieta en la peor postura encontrada, `postura` (el ángulo de todas las juntas en ella) y `angulo_grados` (el de la junta), `par_cota_nm` (cota segura: g·Σ m·distancia más larga al eje, en cualquier postura) y `margen_cota`, `busqueda` (`metodo`: `cerrado`, exacto con una junta sola, o `rejilla_y_ascenso`; `juntas` que influyen; `posturas` evaluadas; `pasos_grados`), `par_bloqueo_nm` de su actuador a `tension_v`, de qué fila sale (`bloqueo_origen`, `bloqueo_estado`) y `margen` = bloqueo / par máximo (null si no pide par). Con `no_sostiene`, la junta más justa lleva `arreglo` (comprobado volviendo a buscar).",
+        "description": "Cada junta: `par_max_nm` que pide sostenerla quieta en la peor postura encontrada, `postura` (el ángulo de todas las juntas en ella) y `angulo_grados` (el de la junta), `par_cota_nm` (cota segura: g·Σ m·distancia más larga al eje, en cualquier postura) y `margen_cota`, `busqueda` (`metodo`: `cerrado`, exacto con una junta sola, o `rejilla_y_ascenso`; `juntas` que influyen; `posturas` evaluadas; `pasos_grados`; con una sola cadena muy larga puede no acabar en el tope de tiempo del ejecutor, 30 s de serie, y entonces la orden da `tiempo_agotado`: 20 juntas en serie, 8 s de CPU; 40, 59 s), `par_bloqueo_nm` de su actuador a `tension_v`, de qué fila sale (`bloqueo_origen`, `bloqueo_estado`) y `margen` = bloqueo / par máximo (null si no pide par). Con `no_sostiene`, la junta más justa lleva `arreglo` (comprobado volviendo a buscar).",
         "type": "array",
         "items": {
           "type": "object"
