@@ -316,6 +316,39 @@ class Informe(unittest.TestCase):
             self.assertIn("unión u_1", html)
             self.assertEqual("de cada unión, solo el peor" in html, dice)
 
+    def _aguanta(self, P, datos: dict, **recibo) -> str:
+        P.recibo("conjunto.aguanta.json", "aguanta", entradas=[("conjunto", "conjunto.json"), ("cargas", "cargas.json")],
+                 datos={"todas_las_filas": {"ruta": "salida/filas.json", "sha256": "0" * 64}, **datos},
+                 **{"codigo": "aguanta", "mensaje": "Aguanta.", **recibo})
+        return self.correr(P)[1]
+
+    def test_dice_que_faltan_secciones_y_donde_estan_todas(self):
+        """Encargo 5b, B1: con un robot entero, `aguanta` 0.7.0 recorta también las secciones (una por pieza, con `filas`)."""
+        P = base(self.raiz)
+        union = {"union": "u_1", "caso": "bloqueo", "modo": "aplastamiento", "pieza": "pata", "coeficiente": 1.25, "filas": 8}
+        seccion = {"pieza": "pata", "caso": "bloqueo", "coeficiente": 1.5}
+        for s, dice in (({**seccion, "filas": 30}, True), (seccion, False)):
+            html = self._aguanta(P, {"coeficiente_min": 1.25, "donde": "u_1", "uniones": [union], "secciones": [s]})
+            self.assertEqual("de cada unión y de cada pieza, solo el peor" in html, dice)
+            self.assertEqual("de cada unión, solo el peor" in html, not dice)
+            self.assertIn("todos, en <code>salida/filas.json</code>", html)
+
+    def test_un_recibo_que_no_cabe_dice_lo_que_falta_en_el_y_donde_esta(self):
+        """Encargo 5b, B2: las listas van vacías, y no es que no haya ni secciones ni zonas sin calcular."""
+        P = base(self.raiz)
+        vacias = {k: [] for k in ("uniones", "secciones", "casos", "a_mirar", "zonas_sin_calcular")}
+        html = self._aguanta(P, {"coeficiente_min": 0.025, "donde": "la sección de pata", **vacias}, veredicto="no_evaluable",
+                             codigo="recibo_demasiado_grande", mensaje="El recibo ocuparía 1100 KiB y el tope es 1024.")
+        self.assertIn("Coeficiente mínimo: <b>0,025</b>", html)
+        self.assertIn("ni las uniones, ni las secciones, ni lo que queda a mirar, ni las zonas que pueden mandar y no se saben "
+                      "calcular", html)
+        self.assertIn("<code>salida/filas.json</code>", html)
+        self.assertNotIn("El recibo no trae coeficientes", html)
+        # el que cabe y no trae ninguna no dice eso
+        html = self._aguanta(P, {"coeficiente_min": None, "donde": None, **vacias})
+        self.assertNotIn("ni las uniones, ni las secciones", html)
+        self.assertIn("El recibo no trae coeficientes", html)
+
     # -- Veredicto ------------------------------------------------------------------------------------------------
     def test_un_recibo_con_falla_sale_1_y_no_vale_como_esta(self):
         P = base(self.raiz)
