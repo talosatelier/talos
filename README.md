@@ -17,6 +17,8 @@ Design parts with an AI agent, and get receipts that they print, fit and hold.
 
 <!-- DEMO VIDEO: the GitHub player goes on the line below (the uploaded video's URL, alone in its paragraph). -->
 
+https://github.com/user-attachments/assets/35d33023-94fe-4cf6-ac37-08710d00cc99
+
 <p align="center"><sub><b>Product in development: some of what you see is not built yet.</b> <a href="#what-the-video-shows-and-what-is-real">What is real in the video</a></sub></p>
 
 ---
