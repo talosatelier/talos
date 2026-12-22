@@ -24,7 +24,7 @@ from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import mallas, mjcf, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 
-from ._comun import SIMULA, ConProyecto
+from ._comun import SIMULA, ConProyecto, cambiado
 from ._comun import proyecto as ficheros
 
 ID = "conjunto_mjcf"
@@ -69,6 +69,7 @@ class Orden(ConProyecto):
 
     # -- de qué recibo -----------------------------------------------------------------------------------------------
     def falla(self, codigo: str, *dice):
+        shutil.rmtree(self.todas, ignore_errors=True)                # lo que haya dejado otra que debía fallar
         with self.assertRaises(Fallo) as e:
             self.exportar()
         self.assertEqual(codigo, e.exception.codigo, e.exception.texto)
@@ -97,6 +98,13 @@ class Orden(ConProyecto):
     def test_un_recibo_a_otra_tension_no_vale(self):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
         self.falla("modelo_no_cuadra", "ásala otra vez")
+
+    def test_una_junta_que_no_puede_girar_no_se_exporta_y_dice_cual(self):
+        # MuJoCo lee `range="0 0"` como «sin límites»: la rodilla bloqueada daría vueltas enteras
+        self.poner(cambiado("pata", lambda c: c["juntas"][1].update(limites_grados=[0, 0])))
+        self.falla("junta_sin_giro", "junta rodilla", "sin límites")
+        with mock.patch.object(proyecto, "con_giro", lambda L: None):                # y si llegara al juez
+            self.falla("no_cuadra", "la junta rodilla no tiene límites")
 
     # -- lo que cambia mientras se exporta ---------------------------------------------------------------------------
     def test_si_algo_de_lo_que_usa_cambia_a_medias_no_se_exporta_y_dice_que(self):
@@ -172,6 +180,9 @@ class Orden(ConProyecto):
             "un eje al revés": ("no gira en su eje", por(r' axis="[^"]*"', lambda t: ' axis="0 -1 0"')),
             "un punto de junta": ("no pasa por su punto", suma("joint", "pos", 0, 1e-6)),
             "un límite": ("jnt_range", suma("joint", "range", 1, 1e-6)),
+            "la junta sin límites": ("jnt_limited", por("<joint ", lambda t: t + 'limited="false" ')),
+            "la consigna sin límites": ("la consigna de rodilla no tiene límites", por(
+                "<position ", lambda t: t + 'ctrllimited="false" ')),
             "amortiguación": ("dof_damping", por("<joint ", lambda t: t + 'damping="0.01" ')),
             "un muelle": ("el mismo par", por("<joint ", lambda t: t + 'stiffness="0.01" springref="1" ')),
             "otra postura de partida": ("el mismo par", por("<joint ", lambda t: t + 'ref="0.1" ')),

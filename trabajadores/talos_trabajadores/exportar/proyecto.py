@@ -65,6 +65,16 @@ def _ha_cambiado(ruta: str) -> Fallo:
     return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: pasa otra vez «{SIMULA}» y vuelve a exportar.")
 
 
+def con_giro(L: SO.Lectura):
+    """Para si una junta no puede girar. `simula` la admite; MuJoCo lee dos límites iguales como que no los tiene."""
+    for j in L.c["juntas"]:
+        a, b = j["limites_grados"]
+        if not a < b:
+            raise Fallo("junta_sin_giro", f"La junta {j['id']} no puede girar: sus límites son {a:g}° y {b:g}°. MuJoCo lo lee "
+                                          "como «sin límites» y daría vueltas enteras. Dale algo de recorrido o, si va fija, "
+                                          "pon una unión en vez de la junta.")
+
+
 def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     ruta, _ = PR.leer_conjunto(carpeta, conjunto)
     ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
@@ -78,6 +88,7 @@ def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
         pet = peticion.leer(trabajo, carpeta.raiz)
         L = SO._leer(S, G, pet)
         masas = SO._masas(L)
+        con_giro(L)
     except SO.SinDependencia as e:
         raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
     except PeticionMal:
