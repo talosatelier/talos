@@ -14,6 +14,7 @@ cómo lo entiende otro simulador."""
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import replace
 
 import mujoco as mj
@@ -37,7 +38,7 @@ from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..simula import modelo as MO
 from . import choques
-from .mjcf import CHOQUE
+from .robot import CHOQUE
 
 # Medido el 22-12-2026 en una rodilla y una pata, giradas 90° y con y sin cargas: lo más que se aparta algo es 9e-15 en una
 # inercia y 5e-16 en lo demás.
@@ -210,28 +211,33 @@ def solidos(G, L, mallas: dict) -> dict:
     return out
 
 
-def en_su_sitio(S, robot, giro, esperado: dict, cargas: dict):
+def en_su_sitio(S, robot, giro, esperado: dict, cargas: list):
     """Cada forma de `robot`, deshecho el giro, en su cuerpo y donde y como dice OCCT (`esperado`, el de `solidos`); chocan las
-    piezas y las de las fichas, y nada más. `cargas`: nombre → (cuerpo, punto m) de las que se ven."""
+    piezas y las de las fichas, y nada más. `cargas`: [(id, cuerpo, punto m)] de las que se ven; puede haber dos con el mismo id."""
     datos = mj.MjData(robot)
     mj.mj_kinematics(robot, datos)
     nombres = [robot.geom(g).name for g in range(robot.ngeom)]
-    if sorted(nombres) != sorted([*esperado, *cargas, *(n + CHOQUE for n, x in esperado.items() if x[3])]):
+    suyos, faltan = {*esperado, *(n + CHOQUE for n, x in esperado.items() if x[3])}, list(cargas)
+    if not suyos <= set(nombres) or len(nombres) != len(suyos) + len(cargas):
         raise _mal("no están todas las formas, o sobra alguna")
     medidas = {n: S.medidas(x[1]) for n, x in esperado.items()}
     for g, nombre in enumerate(nombres):
-        choca = nombre.endswith(CHOQUE)
-        n = nombre.removesuffix(CHOQUE)
-        cuerpo = (cargas if n in cargas else esperado)[n][0]
-        if robot.body(robot.geom_bodyid[g]).name != cuerpo:
-            raise _mal(f"{nombre} no va en {cuerpo}")
+        cuerpo = robot.body(robot.geom_bodyid[g]).name
+        n = nombre if nombre in esperado else nombre.removesuffix(CHOQUE)
+        choca = nombre in suyos and n != nombre
         if (robot.geom_contype[g], robot.geom_conaffinity[g]) != ((1, 1) if choca else (0, 0)):
             raise _mal(f"{nombre} {'no choca' if choca else 'choca'}")
         centro, R = giro.T @ datos.geom_xpos[g], giro.T @ datos.geom_xmat[g].reshape(3, 3)      # en el conjunto
-        if n in cargas:
-            if np.abs(centro - cargas[n][1]).max() > CENTRO_M:
-                raise _mal(f"la carga {n} no está en su sitio")
-        elif esperado[n][2] is not None:
+        if nombre not in suyos:
+            es = [i for i, (k, en, p) in enumerate(faltan) if re.fullmatch(rf"carga\.{k}(\.\d+)?", nombre) and en == cuerpo
+                  and np.abs(centro - p).max() <= CENTRO_M]
+            if not es:
+                raise _mal(f"{nombre} no está en su sitio")
+            del faltan[es[0]]
+            continue
+        if cuerpo != esperado[n][0]:
+            raise _mal(f"{nombre} no va en {esperado[n][0]}")
+        if esperado[n][2] is not None:
             _malla(S, robot, g, centro, R, nombre, esperado[n], medidas[n])
         else:
             _primitiva(S, robot, g, centro, R, nombre, esperado[n][1], medidas[n])
@@ -362,7 +368,7 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluid
                 [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in cargas] if sin_cargas else [])
     suyas = piezas(o, mallas)
     en_su_sitio(o.S, robot, R, solidos(o.G, o.L, suyas),
-                {} if sin_cargas else {m.id: (m.cuerpo, m.centro_mm / 1000) for m in cargas})
+                [] if sin_cargas else [(m.id, m.cuerpo, m.centro_mm / 1000) for m in cargas])
     como_se_mallo(o.S, robot, suyas, giro)
     no_se_empujan(robot, o.L, excluidos)
     tocan = choques.montado(robot)

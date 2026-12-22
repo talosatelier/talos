@@ -23,6 +23,7 @@ from ..simula import modelo as MO
 
 ABAJO = (0.0, 0.0, -1.0)
 CARGA_R_MM = 3.0                   # la bolita con que se ve una carga, que es un punto
+CHOQUE = ".choque"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
 
 
 @dataclass
@@ -121,7 +122,8 @@ def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
         junta = None if cu.junta is None else Junta(cu.junta["id"], *MO.eje_y_limites(cu.junta),
                                                     L.bloqueos[cu.junta["id"]]["par"])
         cuerpos[cu.nombre] = Cuerpo(cu.nombre, cu.padre, junta, MO.inercia(por_cuerpo[cu.nombre]))
-    for cuerpo, forma in _formas(L, masas):
+    formas = list(_formas(L))
+    for cuerpo, forma in [*formas, *_cargas(masas, [f.nombre for _, f in formas])]:
         cuerpos[cuerpo].formas.append(forma)
     if giro is not None:                                           # sin giro, ni un bit distinto de los de `simula`
         _girar(cuerpos, giro)
@@ -143,8 +145,8 @@ def _girar(cuerpos: dict, giro: dict):
                     f.giro = _por(q, f.giro)
 
 
-def _formas(L, masas: list):
-    """(cuerpo, Forma) de cada pieza, componente, tornillo y carga, en el orden del conjunto."""
+def _formas(L):
+    """(cuerpo, Forma) de cada pieza, componente y tornillo, en el orden del conjunto."""
     for p in L.c["piezas"]:
         yield L.cuerpo(p["id"]), Forma(p["id"], "malla", "pieza", True, np.zeros(3), (1.0, 0.0, 0.0, 0.0),
                                        malla=p["id"])
@@ -160,9 +162,20 @@ def _formas(L, masas: list):
         yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.vastago", "tornillo", False, p, e, d / 2, largo)
         if cabeza_d is not None:                                   # la avellanada no se modela (encaja)
             yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.cabeza", "tornillo", False, p, -e, cabeza_d / 2, cabeza_h)
+
+
+def _cargas(masas: list, nombres: list):
+    """(cuerpo, Forma) de cada carga: `carga.<id>`, con un número detrás si ese nombre ya está cogido (`nombres`, los de las
+    demás formas). Al id de una carga el conjunto no le pide que sea único."""
+    cogidos = {*nombres, *(n + CHOQUE for n in nombres)}
     for m in masas:
         if m.tipo == "carga":
-            yield m.cuerpo, Forma(m.id, "esfera", "carga", False, m.centro_mm / 1000, (1.0, 0.0, 0.0, 0.0),
+            nombre, n = f"carga.{m.id}", 1
+            while nombre in cogidos:
+                n += 1
+                nombre = f"carga.{m.id}.{n}"
+            cogidos.add(nombre)
+            yield m.cuerpo, Forma(nombre, "esfera", "carga", False, m.centro_mm / 1000, (1.0, 0.0, 0.0, 0.0),
                                   (CARGA_R_MM / 1000,))
 
 

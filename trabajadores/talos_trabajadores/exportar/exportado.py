@@ -33,7 +33,7 @@ SUPUESTOS = [
     "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
     "la base, fija al mundo",
     "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
-    f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm: es un peso en un punto, sin forma",
+    f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm, `carga.<id>`: es un peso en un punto, sin forma",
 ]
 NO_CUBRE = [
     "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "

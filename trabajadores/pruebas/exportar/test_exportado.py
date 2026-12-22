@@ -162,13 +162,13 @@ class EnSuSitio(ConProyecto):
         # plato_1: M2x6 alomado, bajo la cabeza en (6, 0, 9.5) y hacia -Z
         np.testing.assert_allclose(e.caja("plato_1.vastago"), [[5, -1, 3.5], [7, 1, 9.5]], atol=1e-6)
         np.testing.assert_allclose(e.caja("plato_1.cabeza"), [[4, -2, 9.5], [8, 2, 11.1]], atol=1e-6)
-        np.testing.assert_allclose(e.puntos("pie").mean(axis=0), [0, 42, -8], atol=1e-6)
+        np.testing.assert_allclose(e.puntos("carga.pie").mean(axis=0), [0, 42, -8], atol=1e-6)
 
     def test_en_el_servo_al_reves_cada_parte_va_en_su_lado_y_gira_con_el(self):
         e = self.exportar(ficheros("pata"))
         esperado = {"servo_cadera.cuerpo.0": "muslo", "servo_cadera.salida.1": "cadera", "servo_rodilla.cuerpo.0": "muslo",
                     "servo_rodilla.salida.1": "tibia", "muslo_a_1.vastago": "muslo", "cadera_a_1.vastago": "cadera",
-                    "tibia_b_1.cabeza": "tibia", "pie": "tibia"}
+                    "tibia_b_1.cabeza": "tibia", "carga.pie": "tibia"}
         self.assertEqual(esperado, {n: e.cuerpo_de(n) for n in esperado})
         # montada: el cuerpo, caja x −5…15, y −5…5, z −10…0 del servo girada −90° en X, y la salida, y = 0…4
         np.testing.assert_allclose(e.caja("servo_cadera.cuerpo.0"), [[-5, -10, -5], [15, 0, 5]], atol=1e-6)
@@ -322,8 +322,36 @@ class Cargas(ConProyecto):
                     for ident, _, g in lista:
                         self.assertIn(f"{ident} ({g} g)", e.json["cargas"]["texto"])
                 formas = [{x.modelo.geom(i).name for i in range(x.modelo.ngeom)} for x in (con, sin)]
-                self.assertEqual({k for k, _, _ in lista}, formas[0] - formas[1])
+                self.assertEqual({f"carga.{k}" for k, _, _ in lista}, formas[0] - formas[1])
                 self.assertEqual(set(), formas[1] - formas[0])
+
+    def test_una_carga_con_el_id_repetido_o_que_se_llama_como_otra_cosa_se_exporta(self):
+        # `simula` no mira los ids de las cargas entre sí ni con los de lo demás; MuJoCo no admite dos formas con el mismo nombre
+        def con(cargas, de="", a=""):
+            def cambiar(c):
+                x = json.loads(json.dumps(c).replace(f'"{de}"', f'"{a}"')) if de else dict(c)
+                [pie] = x["cargas"]
+                x["cargas"] = [{**pie, "id": k, "masa_g": 10 + i, "posicion_mm": [i, 2 * i, -30 - i]} for i, k in enumerate(cargas)]
+                c.clear()
+                c.update(x)
+            return cambiar
+        for de, cargas, nombres, *cambio in (
+                ("pata", ["pie", "pie", "pie"], ["carga.pie", "carga.pie.2", "carga.pie.3"]),
+                ("pata", ["muslo", "servo_rodilla"], ["carga.muslo", "carga.servo_rodilla"]),      # una pieza y un componente
+                # y lo demás, llamándose «carga»: lo que choca de una pieza, los cilindros de un tornillo y la parte de un componente
+                ("pata", ["choque"], ["carga.choque.2"], "cadera", "carga"),
+                ("pata", ["vastago", "cabeza"], ["carga.vastago.2", "carga.cabeza.2"], "muslo_a_1", "carga"),
+                ("rodilla", ["apoyo", "apoyo"], ["carga.apoyo", "carga.apoyo.3"], "servo_rodilla", "carga")):
+            with self.subTest(nombres):
+                shutil.rmtree(self.p, ignore_errors=True)
+                e = self.exportar(cambiado(de, con(cargas, *cambio)))
+                bolas = [g for g in range(e.modelo.ngeom) if e.modelo.geom_type[g] == mj.mjtGeom.mjGEOM_SPHERE]
+                self.assertEqual(nombres, [e.modelo.geom(g).name for g in bolas])
+                for i, n in enumerate(nombres):
+                    np.testing.assert_allclose(e.puntos(n).mean(axis=0), [i, 2 * i, -30 - i], atol=1e-6)
+                    self.assertEqual("tibia", e.cuerpo_de(n))
+                self.assertEqual(cargas, [k["id"] for k in e.json["cargas"]["lista"]])
+                self.assertEqual(sum(10 + i for i in range(len(cargas))), e.json["cargas"]["masa_g"])
 
 
 class Mallas(ConProyecto):

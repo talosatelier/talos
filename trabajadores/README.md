@@ -687,7 +687,8 @@ frequency times the step, up to 1; MuJoCo diverges from 2). In another simulator
 torque: let go from 20°, that leg gained 27 % of energy in 2 s. A shorter step does not replace damping.
 
 **The loads** (what the robot carries) go in by default, because they were in what `simula` weighed; `exportado.json` says
-which and how many grams. `--sin-cargas` leaves them out.
+which and how many grams. Each one is seen as a small ball, `carga.<id>` (with a number behind if that name is taken: the
+assembly may repeat a load's id). `--sin-cargas` leaves them out.
 
 **The judge.** Nothing is left in the project unless MuJoCo loads it from disk and it matches `simula`'s `modelo.xml` with
 the turn applied (masses, centres, inertias, joints, limits, actuators, and the torque each joint asks for in 7 poses) and

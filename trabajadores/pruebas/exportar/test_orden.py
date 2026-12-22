@@ -167,6 +167,13 @@ class Orden(ConProyecto):
                 return trozo.replace(v[0], f' {atributo}="{" ".join(repr(n) for n in ns)}"')
             return por(rf"<{etiqueta} [^>]*>", hacer, cual)
 
+        def mover(forma, junto_a):
+            """La que se ve, al cuerpo de la otra."""
+            def cambio(xml):
+                linea = re.search(rf' *<geom name="{forma}" .*\n', xml)[0]
+                return por(rf' *<geom name="{junto_a}" ', lambda t: linea + t)(xml.replace(linea, ""))
+            return cambio
+
         def girar_inercia(trozo):
             """El tensor sin girar: los ejes Y y Z, cambiados (como si la gravedad no hubiera ido en +Y)."""
             v = re.search(r'fullinertia="([^"]*)"', trozo)[1].split()
@@ -201,15 +208,15 @@ class Orden(ConProyecto):
             "un cuerpo de otro nombre": ("los cuerpos no son los mismos", lambda xml: xml.replace(
                 'body name="tibia"', 'body name="otra"').replace('body2="tibia"', 'body2="otra"')),
             "una forma de menos": ("no están todas", por(r' *<geom name="plato_1.cabeza".*\n', lambda t: "")),
-            "una forma en otro cuerpo": ("no va en servo_rodilla", lambda xml: por(
-                r'(?=        <geom name="tibia")', lambda t: re.search(r' *<geom name="muslo" .*\n', xml)[0])(
-                    re.sub(r' *<geom name="muslo" .*\n', "", xml))),
+            "una forma en otro cuerpo": ("no va en servo_rodilla", mover("muslo", "tibia")),
             "una caja movida": ("servo_rodilla.cuerpo.0", suma(servo, "pos", 0, 1e-6)),
             "una caja más grande": ("servo_rodilla.cuerpo.0", suma(servo, "size", 0, 1e-6)),
             "un cilindro torcido": ("servo_rodilla.salida.1", por(
                 r'<geom name="servo_rodilla.salida.1" [^>]*quat="[^"]*"', lambda t: re.sub(
                     'quat=.*', 'quat="0.7 0.71 0 0"', t))),
-            "la carga movida": ("la carga pie", suma('geom name="pie"', "pos", 0, 1e-6)),
+            "la carga movida": ("carga.pie no está en su sitio", suma('geom name="carga.pie"', "pos", 0, 1e-6)),
+            "la carga en otro cuerpo": ("carga.pie no está en su sitio", mover("carga.pie", "muslo")),
+            "la carga con otro nombre": ("carga.mano no está en su sitio", lambda xml: xml.replace("carga.pie", "carga.mano")),
             "un tornillo que choca": ("plato_1.cabeza choca", por(
                 r'<geom name="plato_1.cabeza"', lambda t: t + ' contype="1"')),
             "una malla que no choca": ("tibia.choque no choca", por(
