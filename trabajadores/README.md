@@ -4,7 +4,8 @@ Python package `talos_trabajadores`: the calculation the core launches as a sepa
 CI's (`ubuntu-22.04`). Dependencies: numpy, shapely, scipy, trimesh, and networkx and rtree (trimesh uses them when
 cutting the mesh into layers), cadquery (with OCP, the Python OCCT: ≈ 1.1 GB) which only `medir`, `encaja`, `simula` and
 `se_imprime` import when a part arrives in STEP, mujoco 3.17.0 (≈ 71 MB, since C4) which only `simula` and `exportar`
-import, and scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra.
+import, and scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra,
+and usd-core only with the `usd` one (*Export*, below).
 
 ## Environment
 
@@ -26,7 +27,7 @@ The second line asks for the whole version (3.10.x): with `3.10`, a Python downl
 folder that the agent's sandbox does not mount (D-279). Without `uv`, `probar.sh` uses `python3.10 -m venv` and `pip`
 (it is the CI's path). `requirements-pruebas.lock` is what the tests need and the package does not: `jsonschema` (and
 its dependencies, with the versions in `contratos/pruebas/requisitos.txt`), to validate each `se_imprime` receipt
-against `contratos/`.
+against `contratos/`, and `usd-core`, so that the tests write and read real USD.
 
 `requirements.lock` are the exact versions for Python 3.10. It is rebuilt with
 `uv pip compile trabajadores/pyproject.toml --python-version 3.10 -o trabajadores/requirements.lock`.
@@ -633,11 +634,12 @@ Times on Ale's machine [A]: the tibia of the c9 knee, 27 s (57 000 tetrahedra, 2
 
 ## Export (`talos_trabajadores.exportar`)
 
-Writes an assembly as a robot for a simulator, with the shapes of its parts: today, MJCF (MuJoCo's format). Like
-`generar`, it is not a core command and what it leaves is a «demonstration»: no receipt and no verdict (D-083, D-309).
+Writes an assembly as a robot for a simulator, with the shapes of its parts: as MJCF (MuJoCo's format), or as USD with
+physics (`--formato usd`, below). Like `generar`, it is not a core command and what it leaves is a «demonstration»: no
+receipt and no verdict (D-083, D-309).
 
 ```
-python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--sin-cargas]
+python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
 python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
 ```
 
@@ -657,6 +659,7 @@ own functions, and if its bytes are not the ones the receipt weighed, it stops a
 | `choques.py` | What touches what in MuJoCo, assembled and while each joint turns |
 | `paso.py` | The time step the robot can be simulated with |
 | `juez.py` | Reads `robot.xml` back from disk and compares it, before it is put in place |
+| `usd.py`, `juez_usd.py` | `robot.usdc`, and who reads it back and compares it |
 | `exportado.py`, `__main__.py` | `exportado.json` and the command |
 
 **Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
@@ -700,6 +703,38 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 
 What it does not cover: friction, play and flexing; the actuator's gain, which is assumed; real contact between parts; a
 base that is not fixed to the world, and the ground.
+
+### USD (`--formato usd`)
+
+It leaves `exportado/<conjunto>_usd/`: `robot.usdc`, with the meshes inside, and `exportado.json`. It is written from
+`robot.py`, not converted from the MJCF; everything above holds for it too, except what is said here.
+
+It needs `usd-core` 26.8 (218 MB; the last one for Python 3.10), which TALOS neither bundles nor downloads
+([licence](../docs/licencias-python.md)). Without it the command stops with `sin_usd` and says how to put it in TALOS's
+Python; the MJCF does not need it. From the source code, `probar.sh` already puts it in `.venv`; elsewhere:
+
+```
+~/.local/share/talos/…/bin/python -m pip install usd-core==26.8      # the exact path, in the message of `sin_usd`
+```
+
+| In the file | How |
+|---|---|
+| Units | Metres, kilograms, Z up. Angles and motor stiffness in degrees (N·m per degree), as USD asks |
+| Robot | One `Xform`, the default prim, with the articulation root; the base, fixed to it by a joint: move the `Xform` and the whole robot moves |
+| Bodies | Siblings, without pose or scale. Mass, centre, principal inertias and their axes, always the four: what is missing, each simulator makes up |
+| Joints and motors | Both limits; position motor of type `force`, without damping |
+| Shapes | `visual/` is what is seen; `choque/` what collides, not drawn (`purpose = guide`), each mesh by its convex hull |
+| Pairs that do not push each other | `FilteredPairsAPI`, the same as in the MJCF |
+| Gravity | In a scene next to the robot: brought into another scene by reference, the robot does not bring its own |
+| Names | Only `A-Z a-z 0-9 _`; the real one, in `displayName` |
+
+**USD does not carry the time step**: it is in `exportado.json` (`paso`) and has to be set by hand.
+
+**Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is read
+back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal axes,
+joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity. Nothing may be missing and
+nothing may be extra. Of 27 files broken on purpose, OpenUSD's own validators notice 1; this judge, the 27. What it cannot
+see is whether a simulator reads a correct file in its own way: that was tried by hand.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 
