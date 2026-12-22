@@ -35,7 +35,8 @@ function banco(como: string, env: Record<string, string> = {}) {
     hayConjunto: async (c) => c === 'banco',
     avisar: (e) => vistos.push(structuredClone(e)),
     ensenar: (ruta) => { ensenados.push(ruta) },
-    plazoParar: 400,
+    // Al que ya guarda no se le mata: se le deja acabar.
+    plazoParar: como === 'guardando' ? 10_000 : 400,
   })
   const apuntado = () => readFileSync(registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { pid: number; nieto?: number; orden?: string; args?: string[] })
   const hechas = () => apuntado().filter((a) => a.orden === 'hacer')
