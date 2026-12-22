@@ -17,7 +17,9 @@ import numpy as np
 
 from generar._comun import ocultas
 
+from talos_trabajadores.comun import demostracion as D
 from talos_trabajadores.comun.demostracion import Fallo
+from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import mallas, mjcf
 from talos_trabajadores.generar.proyecto import Carpeta
 
@@ -254,6 +256,15 @@ class Orden(ConProyecto):
             self.exportar()
         self.assertEqual("carpeta_mala", e.exception.codigo)
         self.assertEqual([], os.listdir(fuera))
+
+    def test_mientras_otra_se_guarda_se_espera_y_no_para_siempre(self):
+        self.todas.mkdir()
+        with D.turno(self.todas, 1, ""), mock.patch.object(X, "TURNO_S", 0.2), self.assertRaises(Fallo) as e:
+            self.exportar()
+        self.assertEqual("ocupado", e.exception.codigo)
+        self.assertEqual([], os.listdir(self.todas))
+        self.exportar()
+        self.assertEqual([ID], os.listdir(self.todas))
 
     def test_quien_lee_el_proyecto_no_se_mete_en_lo_exportado(self):
         antes = Carpeta(self.p).jsons()

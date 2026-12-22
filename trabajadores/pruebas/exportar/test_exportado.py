@@ -16,7 +16,7 @@ import numpy as np
 
 from generar._comun import huella
 
-from talos_trabajadores.exportar import choques, mallas, proyecto
+from talos_trabajadores.exportar import choques, mallas, paso, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 from talos_trabajadores.simula import modelo as MO
 
@@ -208,21 +208,37 @@ class EnSuSitio(ConProyecto):
 class Suelto(ConProyecto):
     def test_simulado_dos_segundos_aguanta_en_su_sitio_y_no_sale_despedido(self):
         # la pata: un servo muy rígido para lo que pesa; a los 2 ms de serie de MuJoCo daba vueltas enteras
-        for nombre, paso in (("pata", 0.0005), ("cadena", 0.002), ("rodilla", 0.002)):
+        for nombre, paso_s in (("pata", 0.0005), ("cadena", 0.002), ("rodilla", 0.002)):
             with self.subTest(nombre):
                 shutil.rmtree(self.p, ignore_errors=True)
                 e = self.exportar(ficheros(nombre))
                 m, d = e.modelo, e.datos()
-                self.assertEqual((paso, paso), (m.opt.timestep, e.json["paso"]["s"]))
+                self.assertEqual((paso_s, paso_s), (m.opt.timestep, e.json["paso"]["s"]))
                 # quieto, cada servo cede par / kp; suelto y sin nada que frene, oscila entre 0 y el doble (y algo más si se
                 # juntan dos juntas)
                 cede = -pares(m, e.datos()) / m.actuator_gainprm[:, 0]
                 q = []
-                for _ in range(round(2 / paso)):
+                for _ in range(round(2 / paso_s)):
                     mj.mj_step(m, d)
                     q.append(d.qpos.copy())
                 self.assertLess(np.abs(q).max(), 3 * np.abs(cede).max() + 1e-6)
                 np.testing.assert_allclose(np.mean(q, axis=0), cede, atol=0.1 * np.abs(cede).max() + 1e-6)
+
+    def test_la_frecuencia_es_la_de_la_peor_postura_y_no_la_de_cero(self):
+        m = self.exportar(ficheros("cadena")).modelo                 # doblada mueve mucho menos que estirada
+        rigidez = np.diag(m.actuator_gainprm[:, 0])
+
+        def frecuencia(q) -> float:
+            """Con la matriz de masas columna a columna: el par que pide acelerar cada junta, sin el del peso."""
+            d = mj.MjData(m)
+            d.qpos[:] = q
+            peso = pares(m, d)
+            masas = np.array([pares(m, d, acel=a) - peso for a in np.eye(m.nv)])
+            return float(np.sqrt(np.linalg.eigvals(np.linalg.solve(masas, rigidez)).real.max()))
+        lo, hi = m.jnt_range.T
+        peor = max(frecuencia((a, b)) for a in np.linspace(lo[0], hi[0], 5) for b in np.linspace(lo[1], hi[1], 37))
+        self.assertGreater(peor, 2 * frecuencia((0, 0)))
+        self.assertAlmostEqual(1, paso.frecuencia(m) / peor, delta=0.02)
 
 
 class Empujones(ConProyecto):
