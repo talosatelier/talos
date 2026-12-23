@@ -39,10 +39,11 @@ def frecuencia(modelo) -> float:
         rigidez[dof, dof] = modelo.actuator_gainprm[i, 0]
     if not rigidez.any():
         return 0.0
-    lo, hi = modelo.jnt_range.T
+    giran = modelo.jnt_type == mj.mjtJoint.mjJNT_HINGE             # con la base suelta hay otra, que no tiene límites
+    (lo, hi), donde = modelo.jnt_range[giran].T, modelo.jnt_qposadr[giran]
     datos, x, mayor, ritmo = mj.MjData(modelo), np.zeros_like(rigidez), 0.0, 0.0
-    for q in [np.zeros(modelo.nq), *np.random.default_rng(0).uniform(lo, hi, (POSTURAS, modelo.nq))]:
-        datos.qpos[:] = q
+    for q in [np.zeros(len(donde)), *np.random.default_rng(0).uniform(lo, hi, (POSTURAS, len(donde)))]:
+        datos.qpos[donde] = q
         mj.mj_fwdPosition(modelo, datos)
         mj.mj_solveM(modelo, datos, x, rigidez)
         mayor = max(mayor, float(np.linalg.eigvals(x).real.max()))

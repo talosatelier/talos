@@ -94,6 +94,57 @@ def gemelas() -> dict:
     return {**f, **PA.simulacion(f, peticion)}
 
 
+# Un robot de dos patas: cada una, con tobillo y cadera. Está de pie en el suelo (z = 0) y mira a +X
+BIPEDO = {"pie_i": (-15, 7, 0, 20, 23, 4), "pata_i": (-4, 11, 12, 4, 19, 48), "torso": (-12, -25, 56, 12, 25, 76),
+          "pata_d": (-4, -19, 12, 4, -11, 48), "pie_d": (-15, -23, 0, 20, -7, 4)}
+
+
+def conjunto_bipedo() -> dict:
+    """La base es un pie, que es como se declara en TALOS un robot de pie: de ahí al otro van las cuatro juntas."""
+    def servo(ident, pos, giro):
+        return {"id": ident, "ficha": PC.FICHA_SERVO, "colocacion": {"posicion_mm": pos, "giro": giro}}
+
+    def junta(ident, padre, hijo, punto, direccion, limites):
+        return {"id": ident, "tipo": "giro", "padre": padre, "hijo": hijo, "actuador": f"s_{ident}",
+                "eje": {"punto_mm": punto, "direccion": direccion}, "limites_grados": limites}
+    en_x, en_y = {"eje": [0, 1, 0], "grados": 90}, {"eje": [1, 0, 0], "grados": -90}
+    return {"formato": "talos-conjunto/1", "nombre": "bípedo", "base": "pie_i", "gravedad": [0, 0, -1],
+            "piezas": [{"id": k, "solido": f"piezas/{k}.step", "colocacion": {"posicion_mm": [0, 0, c[2]]}}
+                       for k, c in BIPEDO.items()],
+            "componentes": [servo("s_tobillo_i", [0, 15, 9], en_y), servo("s_cadera_i", [0, 15, 52], en_x),
+                            servo("s_cadera_d", [0, -15, 52], en_x), servo("s_tobillo_d", [0, -15, 9], en_y)],
+            "juntas": [junta("tobillo_i", "pie_i", "pata_i", [0, 15, 9], [0, 1, 0], [-30, 40]),
+                       junta("cadera_i", "pata_i", "torso", [0, 15, 52], [1, 0, 0], [-20, 25]),
+                       junta("cadera_d", "torso", "pata_d", [0, -15, 52], [1, 0, 0], [-25, 20]),
+                       junta("tobillo_d", "pata_d", "pie_d", [0, -15, 9], [0, 1, 0], [-40, 30])],
+            "cargas": [{"id": "pila", "masa_g": 30, "en": "torso", "posicion_mm": [5, 0, 66]}]}
+
+
+def bipedo(cambiar=None) -> dict:
+    c, f = conjunto_bipedo(), {PC.FICHA_SERVO: R.texto_json(PC.ficha_servo())}
+    if cambiar is not None:
+        cambiar(c)
+    for p in c["piezas"]:
+        k, caja = p["id"], BIPEDO[p["id"]]
+        step = SO.texto_step(SO.caja(*(v - (caja[2] if i in (2, 5) else 0) for i, v in enumerate(caja))))
+        gramos = (caja[3] - caja[0]) * (caja[4] - caja[1]) * (caja[5] - caja[2]) / 1000
+        f[p["solido"]] = step
+        f[f"recibos/{k}.se_imprime.json"] = SO.recibo_sintetico(p["solido"], step, gramos)
+        f[f"medidas/{k}.medir.json"] = PS.recibo_de_medir(p["solido"], step, f[f"recibos/{k}.se_imprime.json"])
+    f[CONJUNTO] = R.texto_json(c)
+    return {**f, **PA.simulacion(f, {**PS.PETICION, "solidos": [p["solido"] for p in c["piezas"]], "fichas": [PC.FICHA_SERVO],
+                                     "medidas": [f"medidas/{k}.medir.json" for k in BIPEDO]})}
+
+
+def declaracion() -> dict:
+    """Lo que la persona dice de `bipedo` para entrenarlo."""
+    return {"formato": "talos-para-entrenar/1", "base": "torso", "delante": [1, 0, 0], "pies": {"izq": "pie_i", "der": "pie_d"},
+            "juntas": [{"id": "cadera_i", "grupo": "pata_izq", "postura_grados": 0},
+                       {"id": "tobillo_i", "grupo": "pata_izq", "postura_grados": 0},
+                       {"id": "cadera_d", "grupo": "pata_der", "postura_grados": 0},
+                       {"id": "tobillo_d", "grupo": "pata_der", "postura_grados": 0}]}
+
+
 def girar(c: dict, eje: list, grados: float):
     """Gira el conjunto entero alrededor de su origen, en su sitio: el mismo robot, con todo torcido."""
     giro = Rotation.from_rotvec(np.radians(grados) * np.array(eje) / np.linalg.norm(eje))
@@ -131,16 +182,16 @@ class ConProyecto(unittest.TestCase):
     def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False, **al_decir) -> "Exportado":
         return Exportado(self.hacer(ficheros, sin_cargas, "mjcf", **al_decir))
 
-    def hacer(self, ficheros: dict | None, sin_cargas: bool, formato: str, **al_decir) -> Path:
+    def hacer(self, ficheros: dict | None, sin_cargas: bool, formato: str, opciones: dict | None = None, **al_decir) -> Path:
         """La carpeta que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto. `al_decir`: fase → lo
-        que pasa en el proyecto justo cuando la dice."""
+        que pasa en el proyecto justo cuando la dice; `opciones`: las demás de `hacer`."""
         if ficheros is not None:
             self.poner(ficheros)
 
         def decir(x):
             al_decir.get(x.get("fase"), lambda: None)()
         with mock.patch.object(X, "decir", decir), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas, formato)
+            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas, formato, **(opciones or {}))
         return self.p / "exportado" / self.hecho["id"]
 
 

@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from ..comun.demostracion import Fallo
 from ..encaja import conjunto as K
@@ -40,6 +41,7 @@ class Forma:
     giro: tuple                    # del sistema de la forma (el cilindro, a lo largo de su Z) al del cuerpo
     medidas: tuple = ()            # m: caja, sus tres semilados; cilindro, radio y medio largo; esfera, radio
     malla: str | None = None       # la pieza de `Robot.mallas`; sus vértices van ya en el sistema del cuerpo
+    ligera: np.ndarray | None = None                       # lo que choca de ella, si no es entera ((n, 3, 3), m; libre.ligera)
 
 
 class Dinamica(NamedTuple):
@@ -68,6 +70,7 @@ class Cuerpo:
     junta: Junta | None
     inercia: tuple                 # (kg, centro m, tensor kg·m² respecto a su centro y en los ejes del cuerpo)
     formas: list = field(default_factory=list)
+    origen: np.ndarray | None = None                       # m: el de su sistema, si no es el de todos (libre.suelta)
 
 
 @dataclass
@@ -79,6 +82,7 @@ class Robot:
     giro: dict | None              # el de `hacia_abajo`, ya hecho en todo lo demás
     excluidos: list = field(default_factory=list)          # [(cuerpo, cuerpo)] que no se empujan
     paso_s: float = 0.002                                  # el de la simulación (paso.py)
+    suelto: bool = False                                   # la base no está fija al mundo (libre.suelta)
 
 
 def giro_entre(a, b) -> tuple:
@@ -106,6 +110,16 @@ def hacia_abajo(gravedad) -> dict | None:
     if seno < 1e-12:
         return None if g[2] < 0 else {"eje": [1.0, 0.0, 0.0], "grados": 180.0}
     return {"eje": [float(v) for v in eje / seno], "grados": math.degrees(math.atan2(seno, float(g @ ABAJO)))}
+
+
+def mirando(gravedad, delante) -> dict | None:
+    """El giro, como el de `hacia_abajo`, que lleva esa gravedad a −Z y `delante`, sin lo que tenga de subir o bajar, a +X."""
+    z = -np.asarray(gravedad, dtype=float) / np.linalg.norm(gravedad)
+    x = np.asarray(delante, dtype=float) - (np.asarray(delante, dtype=float) @ z) * z
+    x = x / np.linalg.norm(x)
+    v = Rotation.from_matrix(np.array([x, np.cross(z, x), z])).as_rotvec()
+    n = float(np.linalg.norm(v))
+    return None if n < 1e-12 else {"eje": [float(a) for a in v / n], "grados": math.degrees(n)}
 
 
 def _por(a: tuple, b: tuple) -> tuple:

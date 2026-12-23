@@ -437,6 +437,8 @@ POR_POCO = {
 
 
 class ConUnoBueno(ConProyecto):
+    OPCIONES: dict = {}                                            # las de `hacer`, además del formato
+
     @staticmethod
     def ficheros() -> dict:
         raise NotImplementedError
@@ -448,18 +450,18 @@ class ConUnoBueno(ConProyecto):
         cls.bueno = cls.donde / "bueno.usdc"
         juzgar = juez_usd.juzgar
 
-        def apuntar(camino, r, o, hechas):
+        def apuntar(camino, r, o, hechas, *suelta):
             shutil.copyfile(camino, cls.bueno)
             # la orden borra su copia del proyecto al acabar, y el juez lee otra vez los STEP
             suyos = {ruta: replace(e, camino=shutil.copyfile(e.camino, cls.donde / f"{n}.step"))
                      for n, (ruta, e) in enumerate(o.solidos.items())}
-            cls.resto = r, replace(o, solidos=suyos), hechas
-            return juzgar(camino, r, o, hechas)
+            cls.resto = r, replace(o, solidos=suyos), hechas, *suelta
+            return juzgar(camino, r, o, hechas, *suelta)
         p = cls.donde / "proyecto"
         cls("poner").poner(cls.ficheros(), p)
         with mock.patch.object(juez_usd, "juzgar", apuntar), mock.patch.object(X, "decir", lambda x: None), \
                 mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            X.hacer(str(p), "conjunto", False, "usd")
+            X.hacer(str(p), "conjunto", False, "usd", **cls.OPCIONES)
 
     def juzgar(self, camino: Path):
         juez_usd.juzgar(camino, *self.resto)
@@ -473,12 +475,6 @@ class ConUnoBueno(ConProyecto):
         self.assertTrue(s.GetRootLayer().Export(str(camino)))
         return camino
 
-
-class Juez(ConUnoBueno):
-    @staticmethod
-    def ficheros() -> dict:
-        return cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5]))
-
     def cazarlas(self, roturas: dict):
         for que, (romper, dice) in roturas.items():
             with self.subTest(que):
@@ -487,6 +483,12 @@ class Juez(ConUnoBueno):
                     self.juzgar(camino)
                 self.assertEqual("no_cuadra", e.exception.codigo)
                 self.assertIn(dice, e.exception.texto)
+
+
+class Juez(ConUnoBueno):
+    @staticmethod
+    def ficheros() -> dict:
+        return cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5]))
 
     def test_el_bueno_pasa_aunque_se_vuelva_a_escribir(self):
         self.juzgar(self.bueno)
