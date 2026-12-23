@@ -122,12 +122,12 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
         &*sitio.to_string_lossy(),
         "-m mujoco.viewer --mjcf=",
         "robot.xml",
-        "Cargas: Dentro: pie (100 g).",
-        "2 avisos",
+        "Loads: Dentro: pie (100 g).",
+        "2 warnings",
         "la malla va gruesa",
-        "No lleva 2 cosas",
+        "Left out: 2 things",
         "no_cubre",
-        "no es una prueba",
+        "it is not a test",
     ] {
         assert!(t.contains(dice), "falta «{dice}» en:\n{t}");
     }
@@ -135,7 +135,7 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
     // Por dónde va, en la de errores; el ruido del programa, en ninguna.
     let e = errores(&s);
     assert!(
-        e.contains("Leyendo el conjunto") && e.contains("Guardando"),
+        e.contains("Reading the assembly (1 of 5)…") && e.contains("Saving"),
         "{e}"
     );
     assert!(!e.contains("ruido") && !t.contains("ruido"), "{e}");
@@ -172,7 +172,7 @@ fn usd_sin_cargas_y_la_anterior_apartada() {
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert!(t.contains("robot.usdc") && t.contains("Isaac Sim"), "{t}");
-    assert!(!t.contains("mujoco.viewer") && !t.contains("Cargas"), "{t}");
+    assert!(!t.contains("mujoco.viewer") && !t.contains("Loads"), "{t}");
     assert!(t.contains("exportado/apartada_usd_1"), "{t}");
     let a = llamada(&b)["args"].as_array().unwrap().clone();
     assert!(
@@ -300,7 +300,7 @@ fn ctrl_c_deja_al_programa_recoger_y_no_queda_nadie() {
         assert!(b.dir.join("limpio").exists(), "no le ha dejado recoger");
         // El hijo del programa no hace caso de SIGTERM: se le mata en cuanto sale su padre.
         assert_eq!(vivos(&l), Vec::<i64>::new());
-        assert!(errores(&r).contains("Parado"), "{}", errores(&r));
+        assert!(errores(&r).contains("Stopped"), "{}", errores(&r));
         assert_eq!(salida(&r), "");
     }
 }
@@ -324,7 +324,7 @@ fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
         ultima["fallo"]["texto"]
             .as_str()
             .unwrap()
-            .contains("a la fuerza"),
+            .contains("by force"),
         "{ultima}"
     );
 }
@@ -357,7 +357,7 @@ fn una_senal_que_ya_venia_ignorada_se_sigue_ignorando() {
     senal(&h, libc::SIGHUP);
     let s = acabar(h, PRONTO);
     assert_eq!(s.status.code(), Some(0));
-    assert!(!errores(&s).contains("Parando"), "{}", errores(&s));
+    assert!(!errores(&s).contains("Stopping"), "{}", errores(&s));
 }
 
 #[test]
@@ -434,15 +434,11 @@ fn una_respuesta_que_no_se_entiende_sale_con_3() {
 fn los_avisos_van_con_tope_y_si_no_se_leen_se_dice() {
     let b = banco("muchos");
     let t = salida(&correr(&b, &["exportar", ".", "muchos"]));
-    assert!(t.contains("25 avisos") && t.contains("aviso 19"), "{t}");
-    assert!(!t.contains("aviso 20") && t.contains("5 más"), "{t}");
+    assert!(t.contains("25 warnings") && t.contains("aviso 19"), "{t}");
+    assert!(!t.contains("aviso 20") && t.contains("5 more"), "{t}");
     let s = correr(&b, &["exportar", ".", "ilegible"]);
     assert_eq!(s.status.code(), Some(0));
-    assert!(
-        salida(&s).contains("No se han podido leer"),
-        "{}",
-        salida(&s)
-    );
+    assert!(salida(&s).contains("could not be read"), "{}", salida(&s));
 }
 
 #[test]
@@ -530,11 +526,11 @@ fn what_is_not_an_answer_of_the_program_is_not_passed_on() {
     let s = correr(&b, &["exportar", ".", "aside-outside"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
-    assert!(!t.contains("../x") && t.contains("otro nombre"), "{t}");
+    assert!(!t.contains("../x") && t.contains("another name"), "{t}");
     let s = correr(&b, &["exportar", ".", "other-format"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
-    assert!(t.contains("No se han podido leer"), "{t}");
+    assert!(t.contains("could not be read"), "{t}");
 }
 
 #[test]

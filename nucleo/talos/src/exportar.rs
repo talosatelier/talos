@@ -105,7 +105,7 @@ pub fn orden(args: &[OsString]) -> i32 {
 }
 
 fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
-    let uso = || mal("uso_incorrecto", format!("uso: {USO}"));
+    let uso = || mal("uso_incorrecto", format!("usage: {USO}"));
     let (mut sueltos, mut formato, mut sin_cargas) = (vec![], None, false);
     let mut resto = args.iter();
     while let Some(a) = resto.next() {
@@ -151,8 +151,8 @@ fn trabajadores() -> Result<Trabajadores, String> {
         Err(e) => match Paquete::propio() {
             Ok(Some(p)) => del_path(&p).ok_or(e),
             Ok(None) => Err(
-                "no se sabe con qué Python. Este «talos» está compilado en el repo: ponle TALOS_EJECUTORES y el .venv en \
-                 el PATH, como dice README.md («From source»)"
+                "it is not known which Python to use. This `talos` was built in the repository: set TALOS_EJECUTORES and \
+                 put the .venv in the PATH, as README.md says (“From source”)"
                     .into(),
             ),
             Err(_) => Err(e),
@@ -192,7 +192,7 @@ fn del_ejecutor(bytes: &[u8]) -> Result<Trabajadores, String> {
             carpeta: c.into(),
         }),
         None => Err(
-            "del fichero de ejecutores no se saca con qué Python se lanza «simula», que es el que exporta".into(),
+            "the executors file does not say which Python runs `simula`, and that is the one that exports".into(),
         ),
     }
 }
@@ -305,7 +305,7 @@ impl Fin {
             self.fallo = Some(x["fallo"].clone());
         } else if let (Some(f), false) = (x["fase"].as_str(), json) {
             let cuenta = match (x["hecho"].as_u64(), x["total"].as_u64()) {
-                (Some(n), Some(t)) if n < t => format!(" ({} de {t})", n + 1),
+                (Some(n), Some(t)) if n < t => format!(" ({} of {t})", n + 1),
                 _ => String::new(),
             };
             let _ = writeln!(std::io::stderr(), "{}{cuenta}…", fase(f));
@@ -315,11 +315,11 @@ impl Fin {
 
 fn fase(f: &str) -> String {
     match f {
-        "leyendo" => "Leyendo el conjunto".into(),
-        "mallando" => "Sacando la forma de cada pieza".into(),
-        "escribiendo" => "Escribiendo el robot".into(),
-        "comprobando" => "Repasando lo escrito".into(),
-        "guardando" => "Guardando".into(),
+        "leyendo" => "Reading the assembly".into(),
+        "mallando" => "Getting the shape of each part".into(),
+        "escribiendo" => "Writing the robot".into(),
+        "comprobando" => "Going over what was written".into(),
+        "guardando" => "Saving".into(),
         otra => llano(otra, 40),
     }
 }
@@ -340,7 +340,7 @@ fn seguir(mut hijo: Child, lineas: Receiver<Leido>, senales: &mut Signals, json:
         if let (None, Some(s)) = (fin.parado, senales.pending().next()) {
             fin.parado = Some(s);
             if !json {
-                let _ = writeln!(std::io::stderr(), "Parando…");
+                let _ = writeln!(std::io::stderr(), "Stopping…");
             }
         }
         match limite {
@@ -370,9 +370,9 @@ fn seguir(mut hijo: Child, lineas: Receiver<Leido>, senales: &mut Signals, json:
 
 fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
     let t =
-        trabajadores().map_err(|e| mal("sin_programa", format!("No se puede exportar: {e}.")))?;
+        trabajadores().map_err(|e| mal("sin_programa", format!("It cannot be exported: {e}.")))?;
     let mut senales =
-        senales().map_err(|e| mal("interno", format!("No se pueden atender las señales: {e}.")))?;
+        senales().map_err(|e| mal("interno", format!("Signals cannot be handled: {e}.")))?;
     let pegado = |opcion: &str, valor: &OsStr| {
         let mut a = OsString::from(opcion);
         a.push(valor);
@@ -403,14 +403,14 @@ fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
                 return Err(std::io::Error::last_os_error());
             }
             if libc::getppid() != yo {
-                return Err(std::io::Error::other("«talos exportar» ya no está"));
+                return Err(std::io::Error::other("`talos exportar` is gone"));
             }
             Ok(())
         });
     }
     let python = t.python[0].to_string_lossy().into_owned();
     let mut hijo = c.spawn().map_err(|e| {
-        let texto = format!("El programa que exporta no arranca con «{python}»: {e}.");
+        let texto = format!("The export program does not start with “{python}”: {e}.");
         mal("sin_programa", texto)
     })?;
 
@@ -482,19 +482,19 @@ fn contar(
         }
         let mas = match codigo {
             "faltan_cargas" | "cargas_viejas" => {
-                "\n«Se sostiene» es la orden «simula»: pásala con «talos simula» y guarda su recibo en recibos/, o pídeselo a \
-                 tu agente."
+                "\nThat check is the `simula` command: run it with `talos simula` and keep its receipt in recibos/, or ask \
+                 your agent to."
             }
             "conjunto_no_existe" => {
-                "\nEl conjunto se nombra como su fichero, el que está en la carpeta del proyecto, sin «.json».\n\
-                 In that name only plain letters (A-Z, a-z), digits, “_” and “-” are valid."
+                "\nAn assembly goes by the name of its file, the one in the project's folder, without “.json”. In that name \
+                 only plain letters (A-Z, a-z), digits, “_” and “-” are valid."
             }
             _ => "",
         };
-        let porque = f["texto"].as_str().unwrap_or("no se sabe por qué.");
+        let porque = f["texto"].as_str().unwrap_or("it is not known why.");
         return Err(Fallo {
             codigo: codigo.into(),
-            texto: format!("No se ha exportado: {}{mas}", llano(porque, FALLO_LARGO)),
+            texto: format!("It was not exported: {}{mas}", llano(porque, FALLO_LARGO)),
             dicho: true,
             sale,
         });
@@ -502,10 +502,10 @@ fn contar(
     if let Some(s) = fin.parado {
         let matado = fin.estado.and_then(|e| e.signal()) == Some(libc::SIGKILL);
         let texto = if fin.a_la_fuerza || matado {
-            "Parado a la fuerza: no hacía caso. En exportado/ puede quedar una carpeta oculta a medias; la quita la siguiente \
-             exportación."
+            "Stopped by force: it did not respond. A half-written hidden folder may be left in exportado/; the next export \
+             removes it."
         } else {
-            "Parado: no se ha exportado y no queda nada a medias."
+            "Stopped: nothing was exported and nothing is left half done."
         };
         return Err(Fallo {
             sale: 128 + s,
@@ -517,20 +517,20 @@ fn contar(
         return Err(mal(
             "sin_programa",
             format!(
-                "Con «{python}» no se encuentra el programa que exporta. Desde el código fuente, el .venv de TALOS va delante en \
-                 el PATH: README.md, «From source»."
+                "With “{python}” the export program is not found. From source, the .venv of TALOS goes first in the PATH: \
+                 README.md, “From source”."
             ),
         ));
     }
     ensenar(&registro);
     let como = match fin.estado.map(|e| (e.code(), e.signal())) {
-        Some((Some(c), _)) => format!("salida {c}"),
-        Some((_, Some(s))) => format!("señal {s}"),
-        _ => "sin salida".into(),
+        Some((Some(c), _)) => format!("exit {c}"),
+        Some((_, Some(s))) => format!("signal {s}"),
+        _ => "no exit code".into(),
     };
     Err(mal(
         "cortado",
-        format!("No se ha exportado: el programa se ha cortado sin decir por qué ({como})."),
+        format!("It was not exported: the program was cut off without saying why ({como})."),
     ))
 }
 
@@ -545,7 +545,7 @@ fn program_missing(log: &str) -> bool {
 fn no_se_entiende() -> Fallo {
     mal(
         "no_se_entiende",
-        "No se entiende lo que ha contestado el programa que exporta.",
+        "What the export program answered cannot be understood.",
     )
 }
 
@@ -559,20 +559,20 @@ fn es_carpeta(n: &str) -> bool {
 /// `apartada`: la de antes, si no estaba como se dejó, con su nombre de ahora si se entiende.
 fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<String>>) -> String {
     let sitio = p.proyecto.join("exportado").join(ident);
-    let mut d = vec![format!("Exportado en {}", clean(&sitio.to_string_lossy()))];
+    let mut d = vec![format!("Exported to {}", clean(&sitio.to_string_lossy()))];
     match p.formato.as_str() {
         "mjcf" => {
             let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
             d.push(format!(
-                "Se abre en MuJoCo:  env -C {} {} -I -m mujoco.viewer --mjcf={}",
+                "To open it in MuJoCo:  env -C {} {} -I -m mujoco.viewer --mjcf={}",
                 from_where(&p.proyecto),
                 python.join(" "),
                 entre_comillas(sitio.join("robot.xml").as_os_str())
             ));
         }
         "usd" => d.push(
-            "Se abre robot.usdc en Isaac Sim, Isaac Lab o Newton. El paso de tiempo y el integrador se ponen a mano: están en \
-             exportado.json, «paso»."
+            "Open robot.usdc in Isaac Sim, Isaac Lab or Newton. The time step and the integrator are set by hand: they are in \
+             exportado.json, `paso`."
                 .into(),
         ),
         _ => {}
@@ -584,37 +584,37 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
             no_cubre,
         }) => {
             if let Some(cargas) = cargas {
-                d.push(format!("Cargas: {}", llano(&cargas, AVISO_LARGO)));
+                d.push(format!("Loads: {}", llano(&cargas, AVISO_LARGO)));
             }
             if !avisos.is_empty() {
-                d.push(format!("{}:", cuantos(avisos.len(), "aviso", "avisos")));
+                d.push(format!("{}:", cuantos(avisos.len(), "warning", "warnings")));
                 let caben = avisos.iter().take(AVISOS_MAX);
                 d.extend(caben.map(|a| format!("  - {}", llano(a, AVISO_LARGO))));
                 if avisos.len() > AVISOS_MAX {
                     let mas = avisos.len() - AVISOS_MAX;
-                    d.push(format!("  y {mas} más, en exportado.json"));
+                    d.push(format!("  and {mas} more, in exportado.json"));
                 }
             }
             if !no_cubre.is_empty() {
-                let n = cuantos(no_cubre.len(), "cosa", "cosas");
+                let n = cuantos(no_cubre.len(), "thing", "things");
                 d.push(format!(
-                    "No lleva {n}: están en exportado.json, «no_cubre»."
+                    "Left out: {n}, listed in exportado.json, `no_cubre`."
                 ));
             }
         }
         None => {
-            d.push("No se han podido leer sus avisos ni lo que no lleva (exportado.json).".into())
+            d.push("Its warnings and what it leaves out could not be read (exportado.json).".into())
         }
     }
     if let Some(nombre) = apartada {
-        let donde = nombre.map_or("al lado, con otro nombre".into(), |n| {
-            format!("en exportado/{n}")
+        let donde = nombre.map_or("next to this one, under another name".into(), |n| {
+            format!("in exportado/{n}")
         });
         d.push(format!(
-            "La anterior no estaba como se dejó: está guardada {donde}."
+            "The previous one was not as it had been left: it is kept {donde}."
         ));
     }
-    d.push("Es para mirarlo y simularlo: no es una prueba.".into());
+    d.push("It is for viewing and simulating: it is not a test.".into());
     d.join("\n")
 }
 
