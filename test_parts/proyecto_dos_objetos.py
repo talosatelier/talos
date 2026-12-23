@@ -4,7 +4,7 @@ con fecha fija: mismos bytes cada vez) con dos <item> en 3D/3dmodel.model y dos 
 Metadata/model_settings.config. Se abre, pero la orden mete la pieza en el único objeto del proyecto: con dos, no se
 admite (antes de lanzar Bambu Studio).
 
-Uso: python test_parts/proyecto_dos_objetos.py --salida DIR"""
+Uso: python test_parts/proyecto_dos_objetos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ OBJETOS = 2
 FECHA_ZIP = (1980, 1, 1, 0, 0, 0)
 
 FICHA = {
-    "nombre": "proyecto_dos_objetos",
-    "que_prueba": "A project that opens but has two objects on the plate: it is not of an accepted type.",
-    "cotas": {"objetos": OBJETOS, "items": OBJETOS},
-    "caso": "proyecto-de-dos-objetos",
+    "name": "proyecto_dos_objetos",
+    "what_it_tests": "A project that opens but has two objects on the plate: it is not of an accepted type.",
+    "upper_bounds": {"objetos": OBJETOS, "items": OBJETOS},
+    "case": "proyecto-de-dos-objetos",
 }
 
 

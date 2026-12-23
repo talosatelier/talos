@@ -7,7 +7,7 @@ la laminada. Disco de Ø16 × 3 mm de 2048 lados con:
   vértices de una versión caen sobre las paredes de la otra.
 Por defecto, `rendija_0_1`.
 
-Uso: python test_parts/otra_version.py --salida DIR [--version rendija_0_1]"""
+Uso: python test_parts/otra_version.py --output DIR [--version rendija_0_1]"""
 
 from __future__ import annotations
 
@@ -32,11 +32,11 @@ def ficha(version: str = VERSION) -> dict:
         raise _malla.ErrorProbeta(f"unknown version «{version}»: one of {', '.join(VERSIONES)}")
     ancho = 0.0 if version == "sin_rendija" else float(version.rsplit("_", 2)[1] + "." + version.rsplit("_", 1)[1])
     return {
-        "nombre": "otra_version",
-        "que_prueba": "Versions of a disc with the same box and another shape: slit, inner slot or nothing.",
-        "cotas": {"version": version, "ancho_mm": ancho, "largo_mm": 0.0 if not ancho else 3.0,
-                  "diametro_mm": 2 * RADIO, "lados": LADOS, "alto_mm": ALTO},
-        "caso": None,
+        "name": "otra_version",
+        "what_it_tests": "Versions of a disc with the same box and another shape: slit, inner slot or nothing.",
+        "upper_bounds": {"version": version, "width_mm": ancho, "length_mm": 0.0 if not ancho else 3.0,
+                  "diameter_mm": 2 * RADIO, "lados": LADOS, "height_mm": ALTO},
+        "case": None,
     }
 
 
@@ -44,7 +44,7 @@ FICHA = ficha()
 
 
 def generar(carpeta: Path, version: str = VERSION) -> list[Path]:
-    w = ficha(version)["cotas"]["ancho_mm"]
+    w = ficha(version)["upper_bounds"]["width_mm"]
     disco = Polygon([(RADIO + RADIO * math.cos(2 * math.pi * k / LADOS), RADIO + RADIO * math.sin(2 * math.pi * k / LADOS))
                      for k in range(LADOS)])
     if version.startswith("rendija"):

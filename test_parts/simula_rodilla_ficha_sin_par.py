@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probeta de simula (rodilla-ficha-sin-par): la rodilla de serie con la ficha del servo como `pasivo`, sin bloque `actuador` (cumple
-`talos-ficha/1`), y medidas sin laminado (se para antes).
+"""Probeta de simula (rodilla-ficha-sin-par): la rodilla de serie con la ficha del servo como `passive`, sin bloque `actuator` (cumple
+`talos-datasheet/1`), y medidas sin laminado (se para antes).
 
-Uso: python test_parts/simula_rodilla_ficha_sin_par.py --salida DIR"""
+Uso: python test_parts/simula_rodilla_ficha_sin_par.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,20 +24,20 @@ else:
 
 def _ficha() -> bytes:
     f = json.loads(R.texto_ficha())
-    f["tipo"] = "pasivo"
-    del f["actuador"]
+    f["type"] = "passive"
+    del f["actuator"]
     return R.texto_json(f)
 
 FICHA = {
-    "nombre": "simula_rodilla_ficha_sin_par",
-    "que_prueba": "The joint's actuator is a datasheet without torque.",
-    "cotas": {"tipo_de_la_ficha": "pasivo"},
-    "caso": "rodilla-ficha-sin-par",
+    "name": "simula_rodilla_ficha_sin_par",
+    "what_it_tests": "The joint's actuator is a datasheet without torque.",
+    "upper_bounds": {"tipo_de_la_ficha": "passive"},
+    "case": "rodilla-ficha-sin-par",
 }
 
 
 def generar(carpeta: Path) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(ficha=_ficha(), modo="sin_masa"))
+    return PS.generar(carpeta, lambda: PS.ficheros(ficha=_ficha(), modo="no_mass"))
 
 
 if __name__ == "__main__":

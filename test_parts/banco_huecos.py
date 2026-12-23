@@ -6,14 +6,14 @@
   x = 22 + 3·k;
 - `anillos_partidos`: dos anillos de Ø7 y pared 0,5 partidos por una rendija de 0,20 (centro x = 38) y de 0,15
   (x = 47), con la rendija en y = 0,5…1;
-- `agujeros`: placa 14 × 6 × 2 con agujeros pasantes de Ø0,2, Ø0,3 y Ø0,35 (64 lados), un cuadrado de 0,3 y un
+- `holes`: placa 14 × 6 × 2 con agujeros pasantes de Ø0,2, Ø0,3 y Ø0,35 (64 lados), un cuadrado de 0,3 y un
   ranurado de 0,2 × 2, todos en y = 15 (x = 2; 4,5; 7; 9,5; 12);
 - `holgura`: dos bloques de 10 × 5 × 1,2 a 0,02 el uno del otro a lo largo de 5 mm;
 - `eje_casquillo`: eje de Ø3 dentro de un casquillo de Ø3,4 por dentro y Ø6 por fuera (256 lados), centro (48, 15).
 
 Las mismas formas que la revisión adversarial del análisis del G-code, juntas en un banco.
 
-Uso: python test_parts/banco_huecos.py --salida DIR"""
+Uso: python test_parts/banco_huecos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -38,13 +38,13 @@ EJE, CASQUILLO, CASQUILLO_FUERA = 3.0, 3.4, 6.0
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "banco_huecos",
-    "que_prueba": "Notches, slits in a thin wall, through holes, a 0.02 clearance and a shaft in its bushing.",
-    "cotas": {"ranuras_mm": [list(r) for r in RANURAS], "ranuras_someras_mm": [list(r) for r in SOMERAS],
+    "name": "banco_huecos",
+    "what_it_tests": "Notches, slits in a thin wall, through holes, a 0.02 clearance and a shaft in its bushing.",
+    "upper_bounds": {"ranuras_mm": [list(r) for r in RANURAS], "ranuras_someras_mm": [list(r) for r in SOMERAS],
               "rendijas_mm": list(RENDIJAS), "agujeros_mm": list(AGUJEROS), "agujero_cuadrado_mm": 0.3,
               "ranurado_mm": [0.2, 2.0], "holgura_mm": HOLGURA, "holgura_eje_mm": (CASQUILLO - EJE) / 2,
-              "alto_mm": ALTO},
-    "caso": None,
+              "height_mm": ALTO},
+    "case": None,
 }
 
 
@@ -79,8 +79,8 @@ def partes() -> dict:
         "ranuras": _malla.extruir(p, ALTO),
         "ranuras_someras": _malla.extruir(s, ALTO),
         "anillos_partidos": _malla.extruir(shapely.union_all(anillos), ALTO),
-        "agujeros": _malla.extruir(placa, 2.0),
-        "holgura": _malla.extruir(holgura, 1.2),
+        "holes": _malla.extruir(placa, 2.0),
+        "clearance": _malla.extruir(holgura, 1.2),
         "eje_casquillo": _malla.extruir(eje, ALTO),
     }
 

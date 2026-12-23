@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step` y, con Bambu Studio, en `recibos/pieza.se_imprime.json` el
+"""Probeta de medir: el cubo de 20 mm en `pieza.step` y, con Bambu Studio, en `receipts/pieza.prints.json` el
 recibo de `se_imprime` de verdad de ese mismo STEP con el proyecto neutro (`_solido.recibo_real`). Sin Bambu Studio (ni
-`--appimage` ni BAMBU_APPIMAGE) deja solo el STEP y dice el recibo en `no_generados`. El recibo no sale igual en cada
+`--appimage` ni BAMBU_APPIMAGE) deja solo el STEP y dice el recibo en `not_generated`. El recibo no sale igual en cada
 pasada (el laminado no es determinista); el STEP, sí.
 
-Uso: python test_parts/solido_cubo_20_laminado.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/solido_cubo_20_laminado.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_cubo_20_laminado",
-    "que_prueba": "The 20 mm cube with the receipt of really slicing that same STEP.",
-    "cotas": {"lado_mm": 20.0, "volumen_mm3": 8000.0},
-    "caso": "cubo-con-laminado",
+    "name": "solido_cubo_20_laminado",
+    "what_it_tests": "The 20 mm cube with the receipt of really slicing that same STEP.",
+    "upper_bounds": {"lado_mm": 20.0, "volume_mm3": 8000.0},
+    "case": "cubo-con-laminado",
 }
 
 

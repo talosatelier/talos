@@ -1,4 +1,4 @@
-"""Las probetas de contracts/casos/encaja.json (ENCAJA): una por caso, con su ficha; dejan lo que nombra la petición de
+"""Las probetas de contracts/cases/fits.json (ENCAJA): una por caso, con su ficha; dejan lo que nombra la petición de
 su caso y nada más, con los mismos bytes en cada pasada y nada a medias; los conjuntos cumplen su esquema, los STEP son
 un sólido cerrado (salvo el cortado a propósito) y la ficha es la del repo (salvo la rota a propósito). Y la geometría
 de la rodilla de serie comprobada a mano: la caja de cada pieza ya colocada y su volumen contra la cuenta por fórmula."""
@@ -18,17 +18,17 @@ from test_parts import ENCAJA, LAMINAN, MEDIR, PROBETAS, SOLIDOS
 from test_parts import _rodilla as R
 from test_parts.pruebas.test_probetas import RAIZ, ConCarpeta, arbol, cargar, sha
 
-CASOS = RAIZ / "contracts" / "casos" / "encaja.json"
-ESQUEMA_CONJUNTO = RAIZ / "contracts" / "conjunto.schema.json"
+CASOS = RAIZ / "contracts" / "cases" / "fits.json"
+ESQUEMA_CONJUNTO = RAIZ / "contracts" / "assembly.schema.json"
 
 
 def casos() -> dict:
-    return {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["casos"]}
+    return {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["cases"]}
 
 
 def nombrados(caso: dict) -> set:
-    pet = {**R.PETICION, **caso["peticion"]}
-    return {pet["conjunto"], *pet["solidos"], *pet.get("fichas", [])}
+    pet = {**R.PETICION, **caso["request"]}
+    return {pet["assembly"], *pet["solids"], *pet.get("datasheets", [])}
 
 
 class ProbetasDeEncaja(ConCarpeta):
@@ -39,26 +39,26 @@ class ProbetasDeEncaja(ConCarpeta):
         cs = casos()
         # El del paso que pone quien pide es el de la rodilla con otro argumento: no necesita probeta propia.
         con_la_suya = {i: c for i, c in cs.items() if i != "paso-de-quien-pide"}
-        self.assertEqual(cs["paso-de-quien-pide"]["probeta"], "test_parts/conjunto_rodilla.py")
-        self.assertEqual(sorted(c["probeta"] for c in con_la_suya.values()), sorted(f"test_parts/{n}.py" for n in ENCAJA))
+        self.assertEqual(cs["paso-de-quien-pide"]["test_part"], "test_parts/conjunto_rodilla.py")
+        self.assertEqual(sorted(c["test_part"] for c in con_la_suya.values()), sorted(f"test_parts/{n}.py" for n in ENCAJA))
         self.assertEqual(set(ENCAJA) & (set(PROBETAS) | set(SOLIDOS) | set(MEDIR) | set(LAMINAN)), set())
         for nombre in ENCAJA:
             with self.subTest(probeta=nombre):
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                self.assertIsInstance(ficha["que_prueba"], str)
-                self.assertTrue(ficha["que_prueba"])
-                self.assertIsInstance(ficha["cotas"], dict)
-                self.assertTrue(ficha["cotas"])
-                primero = next((i for i, c in cs.items() if c["probeta"] == f"test_parts/{nombre}.py"), None)
-                self.assertEqual(ficha["caso"], primero)
+                self.assertEqual(ficha["name"], nombre)
+                self.assertIsInstance(ficha["what_it_tests"], str)
+                self.assertTrue(ficha["what_it_tests"])
+                self.assertIsInstance(ficha["upper_bounds"], dict)
+                self.assertTrue(ficha["upper_bounds"])
+                primero = next((i for i, c in cs.items() if c["test_part"] == f"test_parts/{nombre}.py"), None)
+                self.assertEqual(ficha["case"], primero)
 
     def test_cada_una_deja_lo_que_nombra_su_caso_con_los_mismos_bytes_en_dos_pasadas_y_sin_parciales(self):
         cs = casos()
         for nombre in ENCAJA:
             with self.subTest(probeta=nombre):
                 mod = cargar(nombre)
-                caso = cs[mod.FICHA["caso"]]
+                caso = cs[mod.FICHA["case"]]
                 a, b = Path(tempfile.mkdtemp(dir=self.tmp)), Path(tempfile.mkdtemp(dir=self.tmp))
                 escritos = mod.generar(a)
                 mod.generar(b)
@@ -82,20 +82,20 @@ class ProbetasDeEncaja(ConCarpeta):
                 cargar(nombre).generar(d)
                 c = json.loads((d / R.CONJUNTO).read_text(encoding="utf-8"))
                 self.assertEqual([e.message for e in validar.iter_errors(c)], [])
-                for p in c["piezas"]:
-                    ruta = d / p["solido"]
+                for p in c["parts"]:
+                    ruta = d / p["solid"]
                     if not ruta.exists():
-                        self.assertEqual((nombre, p["solido"]), ("conjunto_rodilla_falta_solido", R.TIBIA))
-                    elif nombre == "conjunto_rodilla_step_truncado" and p["solido"] == R.TIBIA:
+                        self.assertEqual((nombre, p["solid"]), ("conjunto_rodilla_falta_solido", R.TIBIA))
+                    elif nombre == "conjunto_rodilla_step_truncado" and p["solid"] == R.TIBIA:
                         with self.assertRaises(Parada):
                             S.leer_step(ruta)
-                    elif nombre == "conjunto_rodilla_stl_abierto" and p["solido"] == "piezas/muslo.stl":
+                    elif nombre == "conjunto_rodilla_stl_abierto" and p["solid"] == "parts/muslo.stl":
                         with self.assertRaises(Parada) as e:
                             M.leer(ruta)
-                        self.assertEqual(e.exception.codigo, "solido_no_cerrado")
+                        self.assertEqual(e.exception.codigo, "solid_not_closed")
                     elif ruta.suffix == ".stl":       # encaja 0.5.0 (F2b): la malla que saca medir del STEP
                         P = M.leer(ruta)
-                        self.assertGreater(M.propiedades(P.vertices, P.caras)["volumen"], 0)
+                        self.assertGreater(M.propiedades(P.vertices, P.caras)["volume"], 0)
                     else:
                         S.un_solido(S.leer_step(ruta))
                 if (d / R.FICHA).exists():
@@ -113,22 +113,22 @@ class ProbetasDeEncaja(ConCarpeta):
             with self.subTest(probeta=nombre):
                 guion = str(RAIZ / "test_parts" / f"{nombre}.py")
                 salida = Path(tempfile.mkdtemp(dir=self.tmp))
-                r = self.correr(guion, "--salida", str(salida))
+                r = self.correr(guion, "--output", str(salida))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
-                self.assertEqual(sorted(str(Path(f).relative_to(salida)) for f in res["ficheros"]),
+                self.assertEqual((res["test_part"], res["datasheet"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
+                self.assertEqual(sorted(str(Path(f).relative_to(salida)) for f in res["files"]),
                                  sorted(arbol(salida)))
-                self.assertEqual({f: sha(Path(f)) for f in res["ficheros"]}, res["sha256"])
-                self.assertNotIn("no_generados", res)
-                r = self.correr(guion, "--salida", str(self.tmp / "no_existe"))
+                self.assertEqual({f: sha(Path(f)) for f in res["files"]}, res["sha256"])
+                self.assertNotIn("not_generated", res)
+                r = self.correr(guion, "--output", str(self.tmp / "no_existe"))
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
                 self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 if os.geteuid() != 0:
                     carpeta = Path(tempfile.mkdtemp(dir=self.tmp))
                     os.chmod(carpeta, 0o500)
-                    r = self.correr(guion, "--salida", str(carpeta))
+                    r = self.correr(guion, "--output", str(carpeta))
                     self.assertEqual(r.returncode, 2)
                     self.assertIn("cannot write", r.stderr)
                     self.assertNotIn("Traceback", r.stderr)
@@ -176,9 +176,9 @@ class GeometriaDeLaRodilla(ConCarpeta):
         cargar("conjunto_rodilla").generar(d)
         c = json.loads((d / R.CONJUNTO).read_text(encoding="utf-8"))
         out = {}
-        for p in c["piezas"]:
-            propio = S.un_solido(S.leer_step(d / p["solido"]))
-            out[p["id"]] = (propio, colocar(propio, p["colocacion"]))
+        for p in c["parts"]:
+            propio = S.un_solido(S.leer_step(d / p["solid"]))
+            out[p["id"]] = (propio, colocar(propio, p["placement"]))
         return out
 
     def test_la_caja_de_cada_pieza_colocada_es_la_del_diseno_y_en_su_sistema_apoya_en_z_0(self):

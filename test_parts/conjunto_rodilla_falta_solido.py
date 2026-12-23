@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Probeta de encaja (solido-sin-pasar): la rodilla de serie sin piezas/tibia.step; el caso pasa solo el muslo en `solidos`.
+"""Probeta de encaja (solido-sin-pasar): la rodilla de serie sin parts/tibia.step; el caso pasa solo el muslo en `solidos`.
 
-Uso: python test_parts/conjunto_rodilla_falta_solido.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_falta_solido.py --output DIR"""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ else:
     import _rodilla as R
 
 FICHA = {
-    "nombre": "conjunto_rodilla_falta_solido",
-    "que_prueba": "The assembly names a STEP (piezas/tibia.step) that does not arrive in `solidos`.",
-    "cotas": {"falta": R.TIBIA},
-    "caso": "solido-sin-pasar",
+    "name": "conjunto_rodilla_falta_solido",
+    "what_it_tests": "The assembly names a STEP (parts/tibia.step) that does not arrive in `solids`.",
+    "upper_bounds": {"missing": R.TIBIA},
+    "case": "solido-sin-pasar",
 }
 
 

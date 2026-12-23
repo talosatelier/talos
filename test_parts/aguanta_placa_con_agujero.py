@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de aguanta (placa-con-agujero): una placa de 20 × 3 mm con un agujero de Ø8 de la que tiran 9 kg.
 
-Uso: python test_parts/aguanta_placa_con_agujero.py --salida DIR"""
+Uso: python test_parts/aguanta_placa_con_agujero.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ else:
     import _malla
 
 FICHA = {
-    "nombre": "aguanta_placa_con_agujero",
-    "que_prueba": "The plate does not hold at the edge of the hole: the net section gives 2.45 MPa and the hole "
+    "name": "aguanta_placa_con_agujero",
+    "what_it_tests": "The plate does not hold at the edge of the hole: the net section gives 2.45 MPa and the hole "
                   "raises it 2.24 times.",
-    "cotas": {"placa_mm": [20.0, 80.0, 3.0], "agujero_d_mm": 8.0, "masa_g": 9000.0},
-    "caso": "placa-con-agujero",
+    "upper_bounds": {"placa_mm": [20.0, 80.0, 3.0], "hole_d_mm": 8.0, "mass_g": 9000.0},
+    "case": "placa-con-agujero",
 }
 
 

@@ -4,7 +4,7 @@
 Misma forma que la pared de 1,0 de las pruebas anteriores del G-code y misma colocación relativa respecto de
 `cubo_20` y `hueco_0_20`.
 
-Uso: python test_parts/pared_1_0.py --salida DIR"""
+Uso: python test_parts/pared_1_0.py --output DIR"""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ LARGO = 20.0
 ALTO = 4.0
 
 FICHA = {
-    "nombre": "pared_1_0",
-    "que_prueba": "A wall 1.0 mm thick: only a few perimeters fit in it.",
-    "cotas": {"grosor_pared_mm": GROSOR, "largo_pared_mm": LARGO, "alto_mm": ALTO},
-    "caso": None,
+    "name": "pared_1_0",
+    "what_it_tests": "A wall 1.0 mm thick: only a few perimeters fit in it.",
+    "upper_bounds": {"grosor_pared_mm": GROSOR, "largo_pared_mm": LARGO, "height_mm": ALTO},
+    "case": None,
 }
 
 

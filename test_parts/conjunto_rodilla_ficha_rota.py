@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probeta de encaja (ficha-rota): la rodilla de serie con la ficha del servo de `tipo` «motor», que `talos-ficha/1` no
+"""Probeta de encaja (ficha-rota): la rodilla de serie con la ficha del servo de `type` «motor», que `talos-datasheet/1` no
 admite (actuador o pasivo).
 
-Uso: python test_parts/conjunto_rodilla_ficha_rota.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_ficha_rota.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ else:
 
 def _ficha() -> bytes:
     f = json.loads(R.texto_ficha())
-    f["tipo"] = "motor"
+    f["type"] = "engine"
     return R.texto_json(f)
 
 
 FICHA = {
-    "nombre": "conjunto_rodilla_ficha_rota",
-    "que_prueba": "A datasheet that does not meet its contract: type «motor».",
-    "cotas": {"tipo_de_la_ficha": "motor"},
-    "caso": "ficha-rota",
+    "name": "conjunto_rodilla_ficha_rota",
+    "what_it_tests": "A datasheet that does not meet its contract: type «engine».",
+    "upper_bounds": {"tipo_de_la_ficha": "engine"},
+    "case": "ficha-rota",
 }
 
 

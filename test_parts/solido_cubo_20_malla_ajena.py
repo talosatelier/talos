@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step` y, en `mallas/pieza.stl`, la malla que saca `medir` del cubo de
+"""Probeta de medir: el cubo de 20 mm en `pieza.step` y, en `meshes/pieza.stl`, la malla que saca `medir` del cubo de
 21 mm (otro sólido).
 
-Uso: python test_parts/solido_cubo_20_malla_ajena.py --salida DIR"""
+Uso: python test_parts/solido_cubo_20_malla_ajena.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 LADO_MALLA = 21.0
 
 FICHA = {
-    "nombre": "solido_cubo_20_malla_ajena",
-    "que_prueba": "The mesh of a 21 mm cube next to the STEP of the 20 mm one: it does not belong to this solid.",
-    "cotas": {"lado_mm": 20.0, "lado_malla_mm": LADO_MALLA},
-    "caso": "malla-de-otro-solido",
+    "name": "solido_cubo_20_malla_ajena",
+    "what_it_tests": "The mesh of a 21 mm cube next to the STEP of the 20 mm one: it does not belong to this solid.",
+    "upper_bounds": {"lado_mm": 20.0, "lado_malla_mm": LADO_MALLA},
+    "case": "malla-de-otro-solido",
 }
 
 

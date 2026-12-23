@@ -3,7 +3,7 @@
 en STL (la malla que saca `medir` de cada STEP: 0,01 mm de cuerda, 0,1 rad). Mismo conjunto, mismo veredicto que en
 STEP: «pasa», ahora por el motor de malla.
 
-Uso: python test_parts/conjunto_dos_piezas_stl.py --salida DIR"""
+Uso: python test_parts/conjunto_dos_piezas_stl.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,15 +21,15 @@ else:
     import _solido as S
     import conjunto_dos_piezas as D
 
-BASE = "piezas/base.stl"
-TAPA = "piezas/tapa.stl"
-PETICION = {"solidos": [BASE, TAPA], "fichas": []}       # lo que cambia el caso de la petición de la rodilla
+BASE = "parts/base.stl"
+TAPA = "parts/tapa.stl"
+PETICION = {"solids": [BASE, TAPA], "datasheets": []}       # lo que cambia el caso de la petición de la rodilla
 
 FICHA = {
-    "nombre": "conjunto_dos_piezas_stl",
-    "que_prueba": "The two screwed plates, in STL: a clean fit through the mesh engine, as in STEP.",
-    "cotas": {**D.FICHA["cotas"], "malla": "the one from medir: 0.01 mm chord and 0.1 rad"},
-    "caso": "dos-piezas-en-stl",
+    "name": "conjunto_dos_piezas_stl",
+    "what_it_tests": "The two screwed plates, in STL: a clean fit through the mesh engine, as in STEP.",
+    "upper_bounds": {**D.FICHA["upper_bounds"], "mesh": "the one from measure: 0.01 mm chord and 0.1 rad"},
+    "case": "dos-piezas-en-stl",
 }
 
 

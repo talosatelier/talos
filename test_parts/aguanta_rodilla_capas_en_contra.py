@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-capas-en-contra): la tibia de la rodilla sana impresa de pie (la colocación de serie: su +Z a lo largo de la
 barra), maciza: tumbada aguanta (`rodilla-sana`) y de pie no, porque la barra trabaja a tracción entre capas.
 
-Uso: python test_parts/aguanta_rodilla_capas_en_contra.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_capas_en_contra.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_capas_en_contra",
-    "que_prueba": "The same tibia does not hold standing and does hold lying down: the proposal says to lay it down, "
+    "name": "aguanta_rodilla_capas_en_contra",
+    "what_it_tests": "The same tibia does not hold standing and does hold lying down: the proposal says to lay it down, "
                   "with its safety factor.",
-    "cotas": dict(R.cotas(PA.SANA), tibia="standing and solid"),
-    "caso": "rodilla-capas-en-contra",
+    "upper_bounds": dict(R.cotas(PA.SANA), tibia="standing and solid"),
+    "case": "rodilla-capas-en-contra",
 }
 
 

@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-cargas-ajenas): la rodilla sana con el fichero de cargas de otro conjunto: el mismo con el pie de 200 g
 (simula corrido sobre él), así su huella de conjunto no es la del que llega.
 
-Uso: python test_parts/aguanta_rodilla_cargas_ajenas.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_cargas_ajenas.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_cargas_ajenas",
-    "que_prueba": "The loads file belongs to another assembly (another fingerprint).",
-    "cotas": dict(R.cotas(PA.SANA), pie_de_las_cargas_g=200),
-    "caso": "rodilla-cargas-ajenas",
+    "name": "aguanta_rodilla_cargas_ajenas",
+    "what_it_tests": "The loads file belongs to another assembly (another fingerprint).",
+    "upper_bounds": dict(R.cotas(PA.SANA), pie_de_las_cargas_g=200),
+    "case": "rodilla-cargas-ajenas",
 }
 
 
@@ -33,7 +33,7 @@ def _ficheros() -> tuple:
     hechos, no = PA.ficheros(PA.SANA, c=PA.conjunto_sano(), colocaciones={"tibia": PA.TUMBADA},
                              ajustes={R.TIBIA: {**PA.AJUSTES, **PA.MACIZA}})
     otro = PA.conjunto_sano()
-    otro["cargas"][0]["masa_g"] = 200
+    otro["payloads"][0]["mass_g"] = 200
     return {**hechos, **PA.simulacion({**hechos, R.CONJUNTO: R.texto_json(otro)})}, no
 
 

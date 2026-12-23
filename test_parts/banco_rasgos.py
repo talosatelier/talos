@@ -7,7 +7,7 @@ la punta abajo; un puente de 20 mm; un voladizo de 10 mm; una cuña que acaba en
 Las mismas formas que el banco sintético con el que se probó el análisis del G-code (pared, hueco, pasador, cono,
 puente, voladizo), más la cuña y la muesca. Las caras de cada hueco van en x = 0 y x = ancho, junto al origen.
 
-Uso: python test_parts/banco_rasgos.py --salida DIR"""
+Uso: python test_parts/banco_rasgos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -31,12 +31,12 @@ LADOS = 64
 MUESCA = (0.01, 0.1)        # ancho, hondo
 
 FICHA = {
-    "nombre": "banco_rasgos",
-    "que_prueba": "Walls, gaps, pins, cone, bridge, overhang, wedge and a noise notch, each in its own STL.",
-    "cotas": {"grosor_paredes_mm": [0.6, 1.0, 2.0], "ancho_huecos_mm": [0.1, 0.2, 0.6],
+    "name": "banco_rasgos",
+    "what_it_tests": "Walls, gaps, pins, cone, bridge, overhang, wedge and a noise notch, each in its own STL.",
+    "upper_bounds": {"grosor_paredes_mm": [0.6, 1.0, 2.0], "ancho_huecos_mm": [0.1, 0.2, 0.6],
               "diametro_pasadores_mm": [0.3, 1.2], "semiangulo_cono_grados": ANGULO_CONO, "luz_puente_mm": 20.0,
-              "voladizo_mm": 10.0, "muesca_mm": list(MUESCA), "alto_mm": ALTO_PARED},
-    "caso": None,
+              "voladizo_mm": 10.0, "muesca_mm": list(MUESCA), "height_mm": ALTO_PARED},
+    "case": None,
 }
 
 

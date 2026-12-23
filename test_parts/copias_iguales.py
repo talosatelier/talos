@@ -2,7 +2,7 @@
 """Probeta: dos copias iguales de un bloque de 10 × 10 × 3 mm, cada una en su STL (`copia_1` en y = 0…10, `copia_2`
 en y = 15…25), partes de un mismo objeto. Un STL de cualquiera de las dos casa con las dos.
 
-Uso: python test_parts/copias_iguales.py --salida DIR"""
+Uso: python test_parts/copias_iguales.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,11 +19,11 @@ else:
 LADO, ALTO, SEPARACION = 10.0, 3.0, 5.0
 
 FICHA = {
-    "nombre": "copias_iguales",
-    "que_prueba": "Two identical copies of a block as parts of one object: the receipt says which one each finding "
+    "name": "copias_iguales",
+    "what_it_tests": "Two identical copies of a block as parts of one object: the receipt says which one each finding "
                   "is in.",
-    "cotas": {"lado_mm": LADO, "alto_mm": ALTO, "separacion_mm": SEPARACION},
-    "caso": None,
+    "upper_bounds": {"lado_mm": LADO, "height_mm": ALTO, "separacion_mm": SEPARACION},
+    "case": None,
 }
 
 

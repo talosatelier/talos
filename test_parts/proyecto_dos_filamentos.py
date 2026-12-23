@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Auxiliar: proyecto neutro con dos filamentos iguales (`dos_filamentos.3mf`): el de `proyecto_neutro` (mismos
-perfiles de serie) con el filamento cargado dos veces (`--filamentos 2`). Lo escribe Bambu Studio (`--appimage` o
+perfiles de serie) con el filamento cargado dos veces (`--filaments 2`). Lo escribe Bambu Studio (`--appimage` o
 BAMBU_APPIMAGE); mismos bytes cada vez con el mismo Bambu Studio. Con más de un filamento, la diferencia de
 `filament_prime_volume` (proyecto 30, cabecera 45) queda sin causa conocida.
 
-Uso: python test_parts/proyecto_dos_filamentos.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/proyecto_dos_filamentos.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ else:
 FILAMENTOS = 2
 
 FICHA = {
-    "nombre": "proyecto_dos_filamentos",
-    "que_prueba": "The neutral project with two filaments: what can only be explained with one is left without a "
+    "name": "proyecto_dos_filamentos",
+    "what_it_tests": "The neutral project with two filaments: what can only be explained with one is left without a "
                   "cause.",
-    "cotas": {"filamentos": FILAMENTOS},
-    "caso": "dos-filamentos-purga-sin-causa",
+    "upper_bounds": {"filaments": FILAMENTOS},
+    "case": "dos-filamentos-purga-sin-causa",
 }
 
 

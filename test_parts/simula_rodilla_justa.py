@@ -3,7 +3,7 @@
 entre 0,42 y 0,52 N·m, los pares de bloqueo del XL330 a 3,7 y a 5 V) y las medidas con el laminado de verdad.
 La usan los casos rodilla-justa (5 V) y rodilla-a-menos-tension (3,7 V).
 
-Uso: python test_parts/simula_rodilla_justa.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/simula_rodilla_justa.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -24,19 +24,19 @@ else:
 
 def _conjunto() -> dict:
     c = R.conjunto()
-    c["cargas"][0]["masa_g"] = 1100
+    c["payloads"][0]["mass_g"] = 1100
     return c
 
 FICHA = {
-    "nombre": "simula_rodilla_justa",
-    "que_prueba": "Enough torque at 5 V with less margin than asked for; not enough at 3.7 V.",
-    "cotas": dict(R.cotas(), pie_g=1100, pie_mm=42),
-    "caso": "rodilla-justa",
+    "name": "simula_rodilla_justa",
+    "what_it_tests": "Enough torque at 5 V with less margin than asked for; not enough at 3.7 V.",
+    "upper_bounds": dict(R.cotas(), pie_g=1100, pie_mm=42),
+    "case": "rodilla-justa",
 }
 
 
 def generar(carpeta: Path, appimage: Path | None = None) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="laminado", appimage=appimage))
+    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="slicing", appimage=appimage))
 
 
 def no_generados(appimage: Path | None = None) -> dict:

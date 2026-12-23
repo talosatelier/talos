@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de simula (rodilla-pieza-sin-masa): la rodilla de serie con las medidas de `medir` sin laminado (sin masa).
 
-Uso: python test_parts/simula_rodilla_medida_sin_masa.py --salida DIR"""
+Uso: python test_parts/simula_rodilla_medida_sin_masa.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "simula_rodilla_medida_sin_masa",
-    "que_prueba": "A measurement without slicing gives no mass: it is rejected, not estimated.",
-    "cotas": R.cotas(),
-    "caso": "rodilla-pieza-sin-masa",
+    "name": "simula_rodilla_medida_sin_masa",
+    "what_it_tests": "A measurement without slicing gives no mass: it is rejected, not estimated.",
+    "upper_bounds": R.cotas(),
+    "case": "rodilla-pieza-sin-masa",
 }
 
 
 def generar(carpeta: Path) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(modo="sin_masa"))
+    return PS.generar(carpeta, lambda: PS.ficheros(modo="no_mass"))
 
 
 if __name__ == "__main__":

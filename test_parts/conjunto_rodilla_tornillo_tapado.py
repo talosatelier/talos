@@ -3,7 +3,7 @@
 las cabezas de frente_1 y frente_2 con 0,5 mm de aire (rebaje hasta z = 8,1, cabezas hasta 7,6), así que montada no
 choca, pero esos tornillos, que van después de la tibia, no tienen por dónde entrar.
 
-Uso: python test_parts/conjunto_rodilla_tornillo_tapado.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_tornillo_tapado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ else:
 RODILLA = R.replace(R.SERIE, barra_ancho_delantera=21.0)
 
 FICHA = {
-    "nombre": "conjunto_rodilla_tornillo_tapado",
-    "que_prueba": "A screw has no way in: the tibia covers its head.",
-    "cotas": {**R.cotas(RODILLA), "barra_ancho_delantera_mm": RODILLA.barra_ancho_delantera},
-    "caso": "rodilla-tornillo-tapado",
+    "name": "conjunto_rodilla_tornillo_tapado",
+    "what_it_tests": "A screw has no way in: the tibia covers its head.",
+    "upper_bounds": {**R.cotas(RODILLA), "barra_ancho_delantera_mm": RODILLA.barra_ancho_delantera},
+    "case": "rodilla-tornillo-tapado",
 }
 
 

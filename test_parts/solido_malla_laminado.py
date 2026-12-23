@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Probeta de medir: la caja con agujero en `pieza.stl` y, con Bambu Studio, en
-`recibos/pieza.se_imprime.json` el recibo de `se_imprime` de verdad de ese mismo STL con el proyecto neutro
+`receipts/pieza.prints.json` el recibo de `se_imprime` de verdad de ese mismo STL con el proyecto neutro
 (`_solido.recibo_real`): la cadena se_imprime(STL) → medir(STL, impresion). Sin Bambu Studio (ni `--appimage` ni
-BAMBU_APPIMAGE) deja el STL y dice el recibo en `no_generados`. El recibo no sale igual en cada pasada.
+BAMBU_APPIMAGE) deja el STL y dice el recibo en `not_generated`. El recibo no sale igual en cada pasada.
 
-Uso: python test_parts/solido_malla_laminado.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/solido_malla_laminado.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -19,11 +19,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_malla_laminado",
-    "que_prueba": "A part in STL with the receipt of really slicing that same STL.",
-    "cotas": {"caja_mm": [30.0, 20.0, 10.0], "agujero_d_mm": 6.0,
-              "volumen_mm3": round(S.volumen_caja_agujero(), 6)},
-    "caso": "malla-stl-con-laminado",
+    "name": "solido_malla_laminado",
+    "what_it_tests": "A part in STL with the receipt of really slicing that same STL.",
+    "upper_bounds": {"box_mm": [30.0, 20.0, 10.0], "hole_d_mm": 6.0,
+              "volume_mm3": round(S.volumen_caja_agujero(), 6)},
+    "case": "malla-stl-con-laminado",
 }
 
 def generar(carpeta: Path, appimage: Path | None = None) -> list[Path]:

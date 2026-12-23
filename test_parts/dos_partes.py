@@ -5,7 +5,7 @@ recto de 0,38 mm a lo largo de 10 mm.
 Son dos partes de un mismo objeto: se laminan juntas, cada una en su sitio relativo. Caras del hueco en x = 0 y
 x = 0,38, como en `hueco_0_38`.
 
-Uso: python test_parts/dos_partes.py --salida DIR"""
+Uso: python test_parts/dos_partes.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ LARGO = 10.0
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "dos_partes",
-    "que_prueba": "Two STLs that are parts of the same object, separated by a 0.38 mm gap.",
-    "cotas": {"hueco_min_mm": HUECO, "largo_hueco_mm": LARGO, "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
-    "caso": "dos-partes-de-un-objeto",
+    "name": "dos_partes",
+    "what_it_tests": "Two STLs that are parts of the same object, separated by a 0.38 mm gap.",
+    "upper_bounds": {"min_gap_mm": HUECO, "largo_hueco_mm": LARGO, "height_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
+    "case": "dos-partes-de-un-objeto",
 }
 
 

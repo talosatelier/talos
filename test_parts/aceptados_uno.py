@@ -4,7 +4,7 @@ le da (Bambu Studio: `--appimage` o BAMBU_APPIMAGE), lo mira con la puerta y ace
 su familia, si el hueco sale en varios grupos), como haría `python -m talos_trabajadores.puerta aceptar`. La aceptación
 guarda la huella de esa pieza, ese proyecto y las reglas de serie: vale para el caso que lamina lo mismo.
 
-Uso: python test_parts/aceptados_uno.py --salida DIR --proyecto PROYECTO.3mf [--appimage RUTA]"""
+Uso: python test_parts/aceptados_uno.py --output DIR --project PROYECTO.3mf [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ MOTIVO = ("test part hueco_0_38: a uniform 0.38 mm gap that is left to review; a
 HORA = datetime(2026, 11, 28, 12, 0, tzinfo=ZoneInfo("Europe/Madrid"))
 
 FICHA = {
-    "nombre": "aceptados_uno",
-    "que_prueba": "A file of accepted findings with one real entry: the 0.38 mm gap of hueco_0_38.",
-    "cotas": {"hueco_mm": hueco_0_38.HUECO, "aceptados": 1},
-    "caso": "aceptados-cambian-el-id",
+    "name": "aceptados_uno",
+    "what_it_tests": "A file of accepted findings with one real entry: the 0.38 mm gap of hueco_0_38.",
+    "upper_bounds": {"gap_mm": hueco_0_38.HUECO, "accepted": 1},
+    "case": "aceptados-cambian-el-id",
 }
 
 
@@ -43,20 +43,20 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
 
     carpeta = _malla.carpeta_de_salida(carpeta)
     if proyecto is None:
-        raise _malla.ErrorProbeta("--proyecto is required: the 3MF project the case will be sliced with")
+        raise _malla.ErrorProbeta("--project is required: the 3MF project the case will be sliced with")
     with tempfile.TemporaryDirectory(prefix="aceptados_uno_") as d:
         d = Path(d)
         (d / "stl").mkdir()
         stls = hueco_0_38.generar(d / "stl")
-        tmf = d / "laminado" / "laminado.3mf"
+        tmf = d / "slicing" / "sliced.3mf"
         try:
-            laminar_proyecto(Path(proyecto), tmf, d / "laminado", {}, stls, appimage=appimage, tiempo_max=600)
+            laminar_proyecto(Path(proyecto), tmf, d / "slicing", {}, stls, appimage=appimage, tiempo_max=600)
         except ErrorLaminado as e:
             raise _malla.ErrorProbeta(f"hueco_0_38 could not be sliced: {e}") from e
         res = PU.mirar(tmf, stls, base=d, reloj=_reloj)
-        rec = PU.guardar(res, d / "puerta", base=d, reloj=_reloj)
-        c = res["comprobaciones"]["huecos"]
-        grupos, familias = c.get("grupos", []), c.get("familias", [])
+        rec = PU.guardar(res, d / "gate", base=d, reloj=_reloj)
+        c = res["checks"]["gaps"]
+        grupos, familias = c.get("groups", []), c.get("families", [])
         if len(grupos) == 1:
             ident = grupos[0]["id"]
         elif len(familias) == 1:
@@ -71,5 +71,5 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
 
 if __name__ == "__main__":
     sys.exit(_malla.principal("aceptados_uno", generar, FICHA, argumentos=(
-        ("--proyecto", Path, None, "3MF project it is sliced with (the case's)"),
+        ("--project", Path, None, "3MF project it is sliced with (the case's)"),
         ("--appimage", Path, None, "Bambu Studio (if not given, the BAMBU_APPIMAGE variable)"))))

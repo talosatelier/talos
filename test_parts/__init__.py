@@ -30,11 +30,11 @@ SOLIDOS = (
     "bloque_sano_step",
 )
 
-# Probetas de contracts/casos/medir.json (una por caso, con lo común en _solido.py): mismo contrato, pero cada una deja
-# en la carpeta lo que necesita su caso con las rutas de su petición (pieza.step y, si las pide, mallas/pieza.stl y
-# recibos/pieza.se_imprime.json; las solido_malla_*, la pieza en pieza.stl), y la `caso` de su ficha es de esa tabla.
+# Probetas de contracts/cases/measure.json (una por caso, con lo común en _solido.py): mismo contrato, pero cada una deja
+# en la carpeta lo que necesita su caso con las rutas de su petición (pieza.step y, si las pide, meshes/pieza.stl y
+# receipts/pieza.prints.json; las solido_malla_*, la pieza en pieza.stl), y la `caso` de su ficha es de esa tabla.
 # Las cuatro que laminan de verdad (solido_cubo_20_laminado, solido_cubo_20_laminado_de_stl, solido_cubo_20_macizo y
-# solido_malla_laminado) necesitan Bambu Studio para el recibo: sin él lo dicen en `no_generados`.
+# solido_malla_laminado) necesitan Bambu Studio para el recibo: sin él lo dicen en `not_generated`.
 MEDIR = (
     "solido_cubo_20",
     "solido_cubo_20_laminado",
@@ -59,9 +59,9 @@ MEDIR = (
 LAMINAN = ("solido_cubo_20_laminado", "solido_cubo_20_laminado_de_stl", "solido_cubo_20_macizo",
            "solido_malla_laminado")
 
-# Probetas de contracts/casos/encaja.json (una por caso; la rodilla paramétrica en _rodilla.py): mismo contrato, pero
-# cada una deja en la carpeta el conjunto (conjunto.json), sus STEP (piezas/) y la ficha del servo
-# (fichas/xl330-m288-t.json) que nombra la petición de su caso (la base, _rodilla.PETICION, con lo que cambia el caso).
+# Probetas de contracts/cases/fits.json (una por caso; la rodilla paramétrica en _rodilla.py): mismo contrato, pero
+# cada una deja en la carpeta el conjunto (assembly.json), sus STEP (parts/) y la ficha del servo
+# (datasheets/xl330-m288-t.json) que nombra la petición de su caso (la base, _rodilla.PETICION, con lo que cambia el caso).
 # Ninguna necesita Bambu Studio. conjunto_rodilla_horquilla es otra rodilla (_rodilla_horquilla.py, encargo D1) y
 # conjunto_rodilla_zona_invadida deja una ficha de prueba (las zonas de cable como «fuente»), no la del repo.
 ENCAJA = (
@@ -94,10 +94,10 @@ ENCAJA = (
     "conjunto_rodilla_stl_abierto",
 )
 
-# Probetas de contracts/casos/simula.json (una por caso, salvo rodilla-justa y rodilla-a-menos-tension, que comparten
+# Probetas de contracts/cases/simulate.json (una por caso, salvo rodilla-justa y rodilla-a-menos-tension, que comparten
 # la suya; lo común en _simula.py): dejan el conjunto, sus STEP, la ficha y las medidas de `medir` que nombra la
 # petición de su caso (la base, _simula.PETICION). Las de SIMULA_LAMINAN sacan la masa de un laminado de verdad: sin
-# Bambu Studio no dejan las medidas y lo dicen en `no_generados`.
+# Bambu Studio no dejan las medidas y lo dicen en `not_generated`.
 SIMULA = (
     "simula_rodilla",
     "simula_rodilla_todo_medido",
@@ -114,11 +114,11 @@ SIMULA = (
 )
 SIMULA_LAMINAN = ("simula_rodilla", "simula_rodilla_todo_medido", "simula_rodilla_brazo_largo", "simula_rodilla_justa")
 
-# Probetas de contracts/casos/aguanta.json (una por caso, salvo rodilla-pieza-sin-impresion y solido-sin-pasar, que
+# Probetas de contracts/cases/holds.json (una por caso, salvo rodilla-pieza-sin-impresion y solido-sin-pasar, que
 # usan la sintética; lo común en _aguanta.py): dejan el conjunto, sus STEP, la ficha, los recibos de se_imprime y de
 # medir y el fichero de cargas de simula que nombra la petición de su caso (la base, _aguanta.PETICION). Las de
 # AGUANTA_LAMINAN laminan de verdad: sin Bambu Studio no dejan impresiones, medidas ni cargas y lo dicen en
-# `no_generados`.
+# `not_generated`.
 AGUANTA = (
     "aguanta_rodilla_sana",
     "aguanta_rodilla_sintetica",
@@ -144,24 +144,24 @@ AGUANTA = (
 )
 AGUANTA_LAMINAN = ("aguanta_rodilla_sana",)
 
-# Ficheros auxiliares que nombran los casos de contracts/casos/se_imprime.json (ruta relativa a la carpeta base →
+# Ficheros auxiliares que nombran los casos de contracts/cases/prints.json (ruta relativa a la carpeta base →
 # guion que lo genera); no son STL. aceptados_uno y proyecto_dos_filamentos necesitan Bambu Studio (el primero, también
-# el proyecto del caso); proyecto_truncado corta el proyecto que se le da (--origen) o uno mínimo. Todos de una vez, y
+# el proyecto del caso); proyecto_truncado corta el proyecto que se le da (--origin) o uno mínimo. Todos de una vez, y
 # el proyecto neutro: ficheros_de_casos.py.
 AUXILIARES = {
-    "reglas/incoherentes.json": "reglas_incoherentes",
-    "reglas/hueco_min_relajado.json": "reglas_hueco_min_relajado",
-    "aceptados/uno.json": "aceptados_uno",
-    "proyectos/truncado.3mf": "proyecto_truncado",
+    "rules/incoherentes.json": "reglas_incoherentes",
+    "rules/hueco_min_relajado.json": "reglas_hueco_min_relajado",
+    "accepted/uno.json": "aceptados_uno",
+    "projects/truncado.3mf": "proyecto_truncado",
     "pieza.step": "pieza_step",
     "pieza.obj": "pieza_obj",
-    "proyectos/dos_objetos.3mf": "proyecto_dos_objetos",
-    "aceptados/a_medias.json": "aceptados_a_medias",
-    "proyectos/dos_filamentos.3mf": "proyecto_dos_filamentos",
-    "proyectos/escalado.3mf": "proyecto_escalado",
+    "projects/dos_objetos.3mf": "proyecto_dos_objetos",
+    "accepted/a_medias.json": "aceptados_a_medias",
+    "projects/dos_filamentos.3mf": "proyecto_dos_filamentos",
+    "projects/escalado.3mf": "proyecto_escalado",
 }
 
 # Auxiliares de los casos propuestos a la ventana A: mismo contrato que AUXILIARES y ficheros_de_casos.py los deja
-# también, pero ningún caso de la tabla los nombra todavía (su FICHA lleva "caso": null). Cuando sus casos entren en
-# contracts/casos/se_imprime.json, pasan a AUXILIARES con su caso en la ficha.
+# también, pero ningún caso de la tabla los nombra todavía (su FICHA lleva "case": null). Cuando sus casos entren en
+# contracts/cases/prints.json, pasan a AUXILIARES con su caso en la ficha.
 PROPUESTOS = {}

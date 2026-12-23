@@ -2,7 +2,7 @@
 """Probeta de medir: cinco de las seis caras del cubo de 20 mm cosidas en una cáscara, sin la sexta (en `pieza.step`):
 no hay ningún sólido.
 
-Uso: python test_parts/solido_cascara_abierta.py --salida DIR"""
+Uso: python test_parts/solido_cascara_abierta.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 CARAS = 5
 
 FICHA = {
-    "nombre": "solido_cascara_abierta",
-    "que_prueba": "A shell that is not closed: no solid and no volume.",
-    "cotas": {"lado_mm": 20.0, "caras": CARAS, "solidos": 0},
-    "caso": "superficie-abierta",
+    "name": "solido_cascara_abierta",
+    "what_it_tests": "A shell that is not closed: no solid and no volume.",
+    "upper_bounds": {"lado_mm": 20.0, "faces": CARAS, "solids": 0},
+    "case": "superficie-abierta",
 }
 
 

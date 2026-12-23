@@ -5,7 +5,7 @@ Misma forma que el hueco de 0,2 de las pruebas anteriores del G-code; las caras 
 que el STL (float32) guarde el ancho con error < 1e-7 mm. Con `cubo_20` y `pared_1_0` conserva la colocación relativa
 de aquellas pruebas: se pueden laminar juntas como partes de un objeto sin solaparse.
 
-Uso: python test_parts/hueco_0_20.py --salida DIR"""
+Uso: python test_parts/hueco_0_20.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ LARGO = 5.0
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "hueco_0_20",
-    "que_prueba": "A uniform 0.20 mm gap between two bodies, narrower than the gap minimum.",
-    "cotas": {"hueco_min_mm": HUECO, "largo_hueco_mm": LARGO, "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
-    "caso": "hueco-0-20",
+    "name": "hueco_0_20",
+    "what_it_tests": "A uniform 0.20 mm gap between two bodies, narrower than the gap minimum.",
+    "upper_bounds": {"min_gap_mm": HUECO, "largo_hueco_mm": LARGO, "height_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
+    "case": "hueco-0-20",
 }
 
 

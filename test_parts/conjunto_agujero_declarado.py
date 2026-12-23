@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Probeta de encaja (agujero-de-paso-declarado): la de conjunto_cabeza_sobre_componente con los dos agujeros de la placa
-comprada declarados en su ficha, medidos: dos fijaciones con rosca de tipo `paso` y Ø2,4, por las que pasan los M2x6 sin
+comprada declarados en su ficha, medidos: dos fijaciones con rosca de tipo `through` y Ø2,4, por las que pasan los M2x6 sin
 que se cuele su cabeza (Ø4, supuesta). Lo que quedaba «a mirar» se quita con motivo y el conjunto pasa.
 
-Uso: python test_parts/conjunto_agujero_declarado.py --salida DIR"""
+Uso: python test_parts/conjunto_agujero_declarado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -29,20 +29,20 @@ def ficha_placa() -> dict:
     f = P.ficha_placa()
 
     def dato(valor):
-        return {"valor": valor, "estado": "medido", "nota": P.NOTA}
-    f["fijaciones"] = [{"id": f"esquina_{i}", "en": "cuerpo", "posicion_mm": dato([x, y, P.ALTO_PLACA]), "eje": [0, 0, -1],
-                        "rosca": {"tipo": "paso", "designacion": dato("clearance hole for M2"),
-                                  "profundidad_util_mm": dato(P.ALTO_PLACA), "diametro_agujero_mm": dato(PASO_D)}}
+        return {"value": valor, "status": "measured", "note": P.NOTA}
+    f["mounting_holes"] = [{"id": f"esquina_{i}", "on": "body", "position_mm": dato([x, y, P.ALTO_PLACA]), "axis": [0, 0, -1],
+                        "thread": {"type": "through", "designation": dato("clearance hole for M2"),
+                                  "usable_depth_mm": dato(P.ALTO_PLACA), "hole_diameter_mm": dato(PASO_D)}}
                        for i, (x, y) in enumerate(P.AGUJEROS, 1)]
     return f
 
 
 FICHA = {
-    "nombre": "conjunto_agujero_declarado",
-    "que_prueba": "Two screws with the head on a bought board whose datasheet declares its clearance holes: they "
+    "name": "conjunto_agujero_declarado",
+    "what_it_tests": "Two screws with the head on a bought board whose datasheet declares its clearance holes: they "
                   "hold it down.",
-    "cotas": {**P.FICHA["cotas"], "paso_d_mm": PASO_D},
-    "caso": "agujero-de-paso-declarado",
+    "upper_bounds": {**P.FICHA["upper_bounds"], "paso_d_mm": PASO_D},
+    "case": "agujero-de-paso-declarado",
 }
 
 

@@ -8,9 +8,9 @@ barra da en ellas. Hasta `encaja` 0.5.0 un tornillo no se miraba contra ninguna 
   y una barra de 4 mm de ancho que llega a y = 16 (z = 10,5 a 12,5). `brazo`: una placa impresa que sigue la barra.
 - Dos M2x6 en plástico (cabeza de Ø4, z = 10 a 11,6). La esquina de la barra, a √(16² + 2²) = 16,1 mm del eje, pasa de
   los 10 mm donde empiezan las cabezas; su costado (a 2 mm del eje) las toca cuando 12 · cos θ = 2 + 2: θ = 70,5°.
-- Lo que gira no va atornillado (`cuerpo_sin_union`): solo cuenta el barrido.
+- Lo que gira no va atornillado (`body_without_connection`): solo cuenta el barrido.
 
-Uso: python test_parts/conjunto_servo_por_las_orejas.py --salida DIR"""
+Uso: python test_parts/conjunto_servo_por_las_orejas.py --output DIR"""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ else:
     import _rodilla as R
     import _solido as S
 
-BASE, BRAZO, FICHA_SERVO = "piezas/base.step", "piezas/brazo.step", "fichas/servo_de_orejas.json"
-PETICION = {"solidos": [BASE, BRAZO], "fichas": [FICHA_SERVO]}
+BASE, BRAZO, FICHA_SERVO = "parts/base.step", "parts/brazo.step", "datasheets/servo_de_orejas.json"
+PETICION = {"solids": [BASE, BRAZO], "datasheets": [FICHA_SERVO]}
 ALTO_BASE, ALTO_OREJA, OREJA_X, ALTO_BRAZO = 8.0, 2.0, 12.0, 2.0
 Z_BARRA = 2.5                     # sobre la cara de abajo de las orejas; las cabezas van de 2 a 3,6
 NOTA = "SYNTHETIC, for testing (test_parts/conjunto_servo_por_las_orejas.py): not a real servo and not a measurement"
@@ -46,52 +46,52 @@ def brazo():
 
 def ficha_servo() -> dict:
     def dato(valor):
-        return {"valor": valor, "estado": "medido", "nota": NOTA}
+        return {"value": valor, "status": "measured", "note": NOTA}
 
     def caja(parte, minimo, maximo):
-        return {"tipo": "caja", "parte": parte, "min": minimo, "max": maximo, "estado": "medido", "nota": NOTA}
-    return {"formato": "talos-ficha/1", "nombre": "servo de orejas (prueba)", "fabricante": "prueba", "tipo": "actuador",
-            "nota": NOTA,
-            "fuentes": [{"id": "hoja", "titulo": "Synthetic value of the test part", "url": "https://example.com/hoja",
-                         "leida": "2026-12-22"}],
-            "masa_g": dato(10.0), "caja_mm": {"x": dato(32), "y": dato(22), "z": dato(4.5)},
-            "formas": [caja("cuerpo", [-16, -6, 0], [16, 6, ALTO_OREJA]),
-                       caja("salida", [-2, -2, 2.1], [2, 2, Z_BARRA + 2]),
-                       caja("salida", [-2, -2, Z_BARRA], [2, 16, Z_BARRA + 2])],
-            "fijaciones": [{"id": f"oreja_{i}", "en": "cuerpo", "posicion_mm": dato([x, 0, ALTO_OREJA]), "eje": [0, 0, -1],
-                            "rosca": {"tipo": "paso", "designacion": dato("clearance hole for M2"),
-                                      "profundidad_util_mm": dato(ALTO_OREJA), "diametro_agujero_mm": dato(2.4)}}
+        return {"type": "box", "component_part": parte, "min": minimo, "max": maximo, "status": "measured", "note": NOTA}
+    return {"format": "talos-datasheet/1", "name": "servo de orejas (prueba)", "manufacturer": "prueba", "type": "actuator",
+            "note": NOTA,
+            "sources": [{"id": "hoja", "title": "Synthetic value of the test part", "url": "https://example.com/hoja",
+                         "read_on": "2026-12-22"}],
+            "mass_g": dato(10.0), "box_mm": {"x": dato(32), "y": dato(22), "z": dato(4.5)},
+            "shapes": [caja("body", [-16, -6, 0], [16, 6, ALTO_OREJA]),
+                       caja("output", [-2, -2, 2.1], [2, 2, Z_BARRA + 2]),
+                       caja("output", [-2, -2, Z_BARRA], [2, 16, Z_BARRA + 2])],
+            "mounting_holes": [{"id": f"oreja_{i}", "on": "body", "position_mm": dato([x, 0, ALTO_OREJA]), "axis": [0, 0, -1],
+                            "thread": {"type": "through", "designation": dato("clearance hole for M2"),
+                                      "usable_depth_mm": dato(ALTO_OREJA), "hole_diameter_mm": dato(2.4)}}
                            for i, x in enumerate((-OREJA_X, OREJA_X), 1)],
-            "actuador": {"eje": {"punto_mm": dato([0, 0, 0]), "direccion": [0, 0, 1]},
-                         "tension_v": {"min": dato(4.0), "max": dato(6.0), "recomendada": dato(5.0)},
-                         "par_bloqueo": [{"tension_v": 5.0, "par_nm": dato(0.5)}]}}
+            "actuator": {"axis": {"point_mm": dato([0, 0, 0]), "direction": [0, 0, 1]},
+                         "voltage_v": {"min": dato(4.0), "max": dato(6.0), "recommended": dato(5.0)},
+                         "stall_torque": [{"voltage_v": 5.0, "torque_nm": dato(0.5)}]}}
 
 
 def conjunto() -> dict:
     def baja(paso, *mueve):
-        return {"paso": paso, "mueve": list(mueve), "direccion": [0, 0, -1], "recorrido_mm": 20}
+        return {"step": paso, "moves": list(mueve), "direction": [0, 0, -1], "travel_mm": 20}
     return {
-        "formato": "talos-conjunto/1", "nombre": "servo_por_las_orejas", "base": "base",
-        "piezas": [{"id": "base", "solido": BASE, "colocacion": {"posicion_mm": [0, 0, 0]}},
-                   {"id": "brazo", "solido": BRAZO, "colocacion": {"posicion_mm": [0, 0, ALTO_BASE + Z_BARRA]}}],
-        "componentes": [{"id": "servo", "ficha": FICHA_SERVO, "colocacion": {"posicion_mm": [0, 0, ALTO_BASE]}}],
-        "uniones": [{"id": f"t{i}", "tipo": "tornillo", "une": ["servo", "base"],
-                     "tornillo": {"designacion": "M2x6", "cabeza": "alomada", "rosca_en": "plastico"},
-                     "posicion_mm": [x, 0, ALTO_BASE + ALTO_OREJA], "eje": [0, 0, -1]}
+        "format": "talos-assembly/1", "name": "servo_por_las_orejas", "base": "base",
+        "parts": [{"id": "base", "solid": BASE, "placement": {"position_mm": [0, 0, 0]}},
+                   {"id": "brazo", "solid": BRAZO, "placement": {"position_mm": [0, 0, ALTO_BASE + Z_BARRA]}}],
+        "components": [{"id": "servo", "datasheet": FICHA_SERVO, "placement": {"position_mm": [0, 0, ALTO_BASE]}}],
+        "connections": [{"id": f"t{i}", "type": "screw", "joins": ["servo", "base"],
+                     "screw": {"designation": "M2x6", "head": "button_head", "threads_into": "plastic"},
+                     "position_mm": [x, 0, ALTO_BASE + ALTO_OREJA], "axis": [0, 0, -1]}
                     for i, x in enumerate((-OREJA_X, OREJA_X), 1)],
-        "juntas": [{"id": "giro", "tipo": "giro", "padre": "base", "hijo": "brazo", "actuador": "servo",
-                    "eje": {"punto_mm": [0, 0, ALTO_BASE], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90],
-                    "origen": "TALOS test part: test limits."}],
-        "montaje": [baja("poner_servo", "servo"), baja("atornillar", "t1", "t2"), baja("poner_brazo", "brazo")],
+        "joints": [{"id": "giro", "type": "revolute", "parent": "base", "child": "brazo", "actuator": "servo",
+                    "axis": {"point_mm": [0, 0, ALTO_BASE], "direction": [0, 0, 1]}, "limits_deg": [-90, 90],
+                    "origin": "TALOS test part: test limits."}],
+        "assembly_steps": [baja("poner_servo", "servo"), baja("atornillar", "t1", "t2"), baja("poner_brazo", "brazo")],
     }
 
 
 FICHA = {
-    "nombre": "conjunto_servo_por_las_orejas",
-    "que_prueba": "A bar on the servo's own output hits the heads of the screws in its ears: a collision when turning.",
-    "cotas": {"orejas_mm": [32, 12, 2], "barra_mm": [4, 18, 2],
-              "tornillos": "2 × M2x6 at (±12, 0)", "toca_a_grados": 70.5},
-    "caso": "salida-del-servo-contra-sus-tornillos",
+    "name": "conjunto_servo_por_las_orejas",
+    "what_it_tests": "A bar on the servo's own output hits the heads of the screws in its ears: a collision when turning.",
+    "upper_bounds": {"orejas_mm": [32, 12, 2], "barra_mm": [4, 18, 2],
+              "screws": "2 × M2x6 at (±12, 0)", "toca_a_grados": 70.5},
+    "case": "salida-del-servo-contra-sus-tornillos",
 }
 
 
