@@ -20,7 +20,7 @@ const decir = (x, salida) => {
   process.exit(salida)
 }
 const error = (codigo, mensaje) => decir({ format: 'talos-status/1', status: 'error', job_id: null, code: codigo, message: mensaje, what_would_work: 'x' }, 3)
-const enCurso = (id, orden) => ({ format: 'talos-status/1', status: 'running', job_id: id, command: orden, command_version: '0.1.0', submitted_at: 'x', heartbeat: null, slot: null, without_limit: false, progress: null, cancel_requested: false, folder: join(trabajos, id) })
+const enCurso = (id, orden) => ({ format: 'talos-status/1', status: 'running', job_id: id, command: orden, command_version: '0.1.0', submitted_at: 'x', heartbeat_at: null, slot: null, without_limit: false, progress: null, cancel_requested: false, folder: join(trabajos, id) })
 
 if (que === 'submit') {
   const p = JSON.parse(readFileSync(0, 'utf8'))

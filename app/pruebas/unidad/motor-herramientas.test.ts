@@ -44,7 +44,7 @@ test('permisos: leer dentro del proyecto y del estado sin preguntar; fuera, nega
   assert.deepEqual(decidir('leer', { ruta: '../fuera/secreto.txt' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera })
   assert.deepEqual(decidir('leer', { ruta: 'enlace.txt' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera }, 'el enlace sale fuera')
   assert.deepEqual(decidir('buscar', { patron: 'x', ruta: '/etc' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera })
-  assert.deepEqual(decidir('mcp__talos__probar', { carpeta_base: '/' }, m.ctx), { como: 'si' }, 'TALOS por MCP: sin preguntar (talos-mcp mira su raíz)')
+  assert.deepEqual(decidir('mcp__talos__probar', { base_folder: '/' }, m.ctx), { como: 'si' }, 'TALOS por MCP: sin preguntar (talos-mcp mira su raíz)')
   assert.deepEqual(decidir('Bash', {}, m.ctx), { como: 'no', motivo: MOTIVOS.desconocida })
 })
 

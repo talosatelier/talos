@@ -74,12 +74,12 @@ export function cargar(json: unknown): Proveedor[] {
     const p = x as Proveedor
     if (typeof p?.id !== 'string' || !/^[a-z][a-z0-9_]{1,30}$/.test(p.id) || vistos.has(p.id)) throw new Error('proveedores.json: repeated or malformed id')
     vistos.add(p.id)
-    if (typeof p.nombre !== 'string' || !['nube', 'equipo', 'otro'].includes(p.grupo)) throw new Error(`proveedores.json: ${p.id} without \`name\` or \`group\``)
+    if (typeof p.nombre !== 'string' || !['nube', 'equipo', 'otro'].includes(p.grupo)) throw new Error(`proveedores.json: ${p.id} without \`nombre\` or \`grupo\``)
     if (p.protocolo !== null && p.protocolo !== 'anthropic' && p.protocolo !== 'openai') throw new Error(`proveedores.json: ${p.id} protocolo`)
     if (!CABECERAS.includes(p.cabecera)) throw new Error(`proveedores.json: ${p.id} cabecera`)
     if (!Array.isArray(p.campos) || p.campos.some((c) => !CAMPOS.includes(c))) throw new Error(`proveedores.json: ${p.id} campos`)
     if (p.comprobado !== false && p.comprobado !== true) throw new Error(`proveedores.json: ${p.id} comprobado`)
-    if (typeof p.fuente !== 'string' || typeof p.datos !== 'string') throw new Error(`proveedores.json: ${p.id} without \`source\` or \`data\``)
+    if (typeof p.fuente !== 'string' || typeof p.datos !== 'string') throw new Error(`proveedores.json: ${p.id} without \`fuente\` or \`datos\``)
     comprobacion(p.comprobar, p.id)
     if (p.url !== null) new URL(p.url)
     if (p.accesos !== undefined) {
@@ -87,7 +87,7 @@ export function cargar(json: unknown): Proveedor[] {
       for (const a of p.accesos) {
         if (typeof a.id !== 'string' || typeof a.nombre !== 'string' || typeof a.url !== 'string' || typeof a.fuente !== 'string') throw new Error(`proveedores.json: ${p.id} malformed access`)
         comprobacion(a.comprobar, `${p.id}/${a.id}`)
-        if (a.url.includes('{espacio}') && !p.campos.includes('espacio')) throw new Error(`proveedores.json: ${p.id} asks for \`space\` without the field`)
+        if (a.url.includes('{espacio}') && !p.campos.includes('espacio')) throw new Error(`proveedores.json: ${p.id} asks for \`espacio\` without the field`)
       }
     } else if (p.url === null && p.id !== 'compatible') throw new Error(`proveedores.json: ${p.id} without \`url\` or \`accesos\``)
     if (!Array.isArray(p.modelos)) throw new Error(`proveedores.json: ${p.id} modelos`)
