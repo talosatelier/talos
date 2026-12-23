@@ -9,7 +9,7 @@ de verdad), soltados desde 2, 10, 20 y 40° de la consigna, 10 s, sin contactos.
 cuando el servo llega a su par máximo (el peor pasó de 0,165 a 1,21 J), y con `implicit` revienta. Con RK4 la energía nunca pasó
 en más de un 4 % de la que tenía al soltarlo, y a los 10 s, en un 1,1 % como mucho. RK4 cuesta unas cuatro veces más por paso.
 
-No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo. Del servo no hay ninguna medida."""
+No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo. La ficha del servo no la trae."""
 
 from __future__ import annotations
 

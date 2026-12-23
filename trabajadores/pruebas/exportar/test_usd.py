@@ -407,7 +407,7 @@ class Orden(ConUsd):
                          json.loads(una["exportado.json"])["ficheros"])
         self.exportar_usd()
         self.assertEqual({"id": ID}, self.hecho)
-        etapa = abrir(limpia / "robot.usdc")                         # con su amortiguación, como dice exportado.json
+        etapa = abrir(limpia / "robot.usdc")                         # con algo cambiado por quien simula
         [motor] = [p for p in etapa.Traverse() if p.IsA(UsdPhysics.RevoluteJoint)]
         UsdPhysics.DriveAPI(motor, "angular").GetDampingAttr().Set(0.001)
         etapa.GetRootLayer().Export(str(limpia / "robot.usdc"))

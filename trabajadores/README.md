@@ -721,9 +721,11 @@ added to a joint is its actuator's maximum torque. On a knee and a leg, the larg
 the mesh, the one OCCT gives for it with the published tolerance and angle. The boxes and cylinders are compared by their
 corners and edges, and the pairs that do not push each other, with `excluidos`.
 
-**No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
+**No damping.** The servo's datasheet does not give it, and a made-up number does not go in. For the Dynamixel XL330 there is a
+measurement published by others ([BAM](https://github.com/Rhoban/bam), by Rhoban) that TALOS does not use yet. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
-simulates has to add their own, with `damping` in each `<joint>` of their copy.
+simulates has to add their own, with `damping` in each `<joint>` of their copy, and not in the motor: there it counts inside the
+maximum torque, and with the motor flat out it brakes nothing (measured in MuJoCo on 23-12-2026).
 
 **Warnings** (`avisos`): `simula` said «falla» (it is exported all the same), a mesh coarser than usual, a time step under
 0.1 ms, and whatever MuJoCo warns about.
@@ -739,8 +741,8 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 | Isaac Sim 5.1 (its MJCF importer) | The base comes in floating, held to the world by a separate joint: `fixed_base` is false, and it drifted up to 0.06 mm in 2 s | Take it into account when asking for a fixed base |
 | Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
 
-What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: nobody
-has measured it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
+What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: the
+datasheet does not give it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
 contact between parts; a base that is not fixed to the world, and the ground.
 
 ### USD (`--formato usd`)
@@ -825,16 +827,17 @@ pairs nor the filters from shape to shape have been tried**: what they opened ha
 |---|---|
 | Newton 1.0.0 (`SolverMuJoCo`) | `integrator="rk4"`, as above. It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm |
 | Newton 1.0.0, its contacts | Use those of `SolverMuJoCo`, its default. `model.collide()` makes up contacts between two hulls: in the hanging leg, 17 mm deep between two parts that are 20 mm apart, and simulating with them (`use_mujoco_contacts=False`) the leg told to stay at 0 swung to 162° in half a second. With MuJoCo's, 0.7° |
+| Newton 1.9.0, tried on 23-12-2026, on the CPU | It also reads the pairs from body to body. In the hanging leg its `CollisionPipeline` made up no contact: every distance within 0.02 mm of the real one. Its default integrator still gains energy (×2.4 in 4 s, let go from 20°, without contacts; with RK4, ×1.00). Nothing else was tried in it |
 | Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
-| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file |
+| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Its `main` branch brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver: not tried with this file |
 
 **Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
 hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
 vertices would lose 0.04–0.11 mm in those parts, and Newton would trim nothing; for now it is not done.
 
-Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Newer versions were not
-tried, nor PhysX on the GPU, nor a base that is not fixed. **For MuJoCo, use the MJCF**: MuJoCo opening this USD was not
-tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
+Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Of newer versions,
+only Newton 1.9.0 was tried, for what the table says. PhysX on the GPU was not tried, nor a base that is not fixed. **For
+MuJoCo, use the MJCF**: MuJoCo opening this USD was not tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 
