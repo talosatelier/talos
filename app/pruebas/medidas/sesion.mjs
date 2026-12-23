@@ -162,7 +162,7 @@ async function elegirPieza(v, id) {
 const ESTADOS = {
   reposo: async () => {},
   // Sin --part, la primera pieza dibujada del conjunto.
-  pieza: async (v) => elegirPieza(v, a.pieza ?? (await v.evaluate(() => window.__talosPruebas.dibujable.entrada.piezas[0]?.id))),
+  pieza: async (v) => elegirPieza(v, a.part ?? (await v.evaluate(() => window.__talosPruebas.dibujable.entrada.piezas[0]?.id))),
   resultado: async (v) => {
     // El primer resultado de una prueba del conjunto (o el primero que haya).
     const delConjunto = v.locator('button[data-recibo][data-pieza=""]')
@@ -170,7 +170,7 @@ const ESTADOS = {
     await v.locator('[data-recibo-abierto]').waitFor()
   },
   corte: async (v) => {
-    await v.getByRole('button', { name: `Cortar con un plano perpendicular a ${(a.corte ?? 'z').toUpperCase()}` }).click()
+    await v.getByRole('button', { name: `Cortar con un plano perpendicular a ${(a.cut ?? 'z').toUpperCase()}` }).click()
   },
   despiece: async (v) => {
     const s = v.getByRole('slider', { name: 'Despiece' })
