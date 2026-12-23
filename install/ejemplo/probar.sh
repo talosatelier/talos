@@ -26,7 +26,7 @@ correr tibia prints
 correr muslo measure
 correr tibia measure
 correr assembly fits
-# The loads simula calculates and its receipt are inputs of aguanta: the loads are in the folder of its job.
+# The loads that simulate calculates and its receipt are inputs of holds: the loads are in the folder of its job.
 correr assembly simulate && cp "$(campo receipts/assembly.simulate.json detail_path '    ')/output/loads.json" loads.json
 correr assembly holds
 if [ "$mal" -eq 0 ]; then echo "The five checks have run and none fails."; else echo "Something has failed: see above and in receipts/." >&2; fi

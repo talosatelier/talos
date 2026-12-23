@@ -1,4 +1,4 @@
-//! What goes wrong is in the short receipt. For every list that a declaration of `contratos/commands/` shortens, a row
+//! What goes wrong is in the short receipt. For every list that a declaration of `contracts/commands/` shortens, a row
 //! that fails for each of the reasons there are stays whole, and the ones that pass go out. The names are written by hand:
 //! if a declaration, or the words of a verdict, changed on one side only, a failure would go out as one more that passes.
 

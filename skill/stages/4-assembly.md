@@ -35,7 +35,7 @@ talos fits args/assembly.fits.json --until-done > receipts/assembly.fits.json; e
 
 - `fits`: `data.collisions`, `data.clearances`, `data.connections` (with `gap_mm`), `data.zones` and `data.assembly_steps`.
 - `holds`: rows with `safety_factor` < minimum (connection, `mode`, part, `case`) in `data.sections` and
-  `data.connections` (each one's worst; all: `output/rows.json`). «Borde»: edge, also a hole's. Cases per joint:
+  `data.connections` (each one's worst; all: `output/rows.json`). Edge: also a hole's. Cases per joint:
   `hold_<joint>` (weight) and `stall_<joint>` (full locking torque; usually rules).
 - **Removing a fillet to raise the safety factor does not fix the part**: the sharp corner is checked at 1 mm or more and
   the fillet at its edge. More radius or more material.
@@ -61,7 +61,7 @@ talos fits args/assembly.fits.json --until-done > receipts/assembly.fits.json; e
 `fits` with the `.stl` in the assembly and in `solids` (pairs with a mesh, on meshes: `data.mesh_engine`). If it
 cannot measure, it gives `mesh_not_evaluable` with the bodies and the step: pass them through `measure`; if it accepts
 them, a TALOS bug: to the report. Mesh against curved STEP is measured to ± 0.01 mm: right at a threshold, to
-review (`…_sin_decidir`); leave that margin. **`simulate` and `holds` do not read meshes** (`unreadable_solid`).
+review (`…_undecided`); leave that margin. **`simulate` and `holds` do not read meshes** (`unreadable_solid`).
 
 **What TALOS cannot check** (`cannot_be_checked` in `talos stages`: that mesh, an assembly without joints) is not
 fixed by redesigning: the stage stays pending and the report says so.

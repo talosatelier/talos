@@ -163,6 +163,13 @@ test('--apparmor-profile se pide con la bandera exacta, en cualquier sitio de la
   for (const a of ['--apparmor-profile=1', '-perfil-apparmor', '--perfil', 'perfil-apparmor']) assert.equal(pidePerfilApparmor(['/t/talos', a]), false, a)
 })
 
+test('the flags of the AppImage that the README names are the ones it understands', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+  const flags = [...readme.matchAll(/`TALOS….AppImage (--[a-z-]+)`/g)].map((m) => m[1]!)
+  assert.ok(flags.length > 0)
+  for (const f of flags) assert.equal(pidePerfilApparmor(['/t/talos', f]), true, f)
+})
+
 test('el perfil del AppImage lleva su ruta y solo da permiso de crear espacios de nombres, con un nombre propio de esa ruta', () => {
   const r = perfilApparmor(APPIMAGE)
   assert.ok(!('error' in r), JSON.stringify(r))

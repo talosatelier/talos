@@ -117,7 +117,7 @@ class TablaSinBambu(SinLaminar):
 
 
 # Propuestos a la ventana A; cuando entren en la tabla, pasar sus auxiliares de test_parts.PROPUESTOS a AUXILIARES y
-# quitar de aquí. La fila, en el formato de contracts/cases/se_imprime.json.
+# quitar de aquí. La fila, en el formato de contracts/cases/prints.json.
 # proyecto-escalado entró en la tabla (A17, 29-11-2026): su mensaje se mira en TablaSinBambu.
 PROPUESTOS = []
 

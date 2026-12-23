@@ -132,7 +132,7 @@
       "code": "invalid_executors",
       "verdict": "error",
       "sentence": "The executors file is missing, cannot be read or does not comply with talos-executors/1; or, in the MCP server, the file itself or something it tells it to run (the program, an argument of its argv or a variable of its environment) has no absolute path or names something inside an allowed root.",
-      "what_would_work": "Give its path with TALOS_EXECUTORS or --executors and fix it according to the message and contracts/core/ejecutores.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
+      "what_would_work": "Give its path with TALOS_EXECUTORS or --executors and fix it according to the message and contracts/core/executors.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
       "retry": false
     },
     {
