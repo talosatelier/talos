@@ -60,13 +60,13 @@ Those in `probetas/pruebas/test_proyecto_neutro.py` and the `test_bambu_real.py`
 (laminado, gcode_fino, puerta and se_imprime) launch Bambu Studio and only run with the AppImage's path in the variable:
 
 ```
-BAMBU_APPIMAGE=<ruta del AppImage> trabajadores/probar.sh
+BAMBU_APPIMAGE=<path of the AppImage> trabajadores/probar.sh
 ```
 
 Without it they are skipped with the reason «falta la variable BAMBU_APPIMAGE…» (the BAMBU_APPIMAGE variable is
 missing), and the script ends with a summary (total tests, how many ran, how many were skipped) and, if any did not run
 for that reason, the line
-«ATENCIÓN: N pruebas no corrieron: falta BAMBU_APPIMAGE»; the exit code does not change because of it. The same with
+`WARNING: N tests did not run: BAMBU_APPIMAGE is missing`; the exit code does not change because of it. The same with
 those that launch the worker through the core without the `talos` binary («falta el binario talos…»), with those that
 need gmsh without it (`montar_gmsh.sh`) and with the expected failures. Bambu Studio is launched
 isolated (HOME, XDG_*, TMPDIR and `--datadir` in a temporary folder, without DISPLAY): it does not read or write the
@@ -321,10 +321,10 @@ starts the worker with cwd = `salida/` and a clean environment, so `python` come
 
 ```
 export PATH=<repo>/.venv/bin:$PATH TALOS_EJECUTORES=<repo>/trabajadores/ejecutores.ejemplo.json
-export BAMBU_APPIMAGE=<ruta del AppImage>           # pasa al trabajador por "entorno"
-talos lanzar peticion.json                          # → estado en_cola y su id_trabajo
-talos estado <id> --esperar 30                      # → el recibo (salida 0/1/2), o 75 si aún no hay
-talos se-imprime argumentos.json --hasta-acabar     # lo mismo con los argumentos de la declaración (la cara de un agente)
+export BAMBU_APPIMAGE=<path of the AppImage>           # reaches the worker through "entorno"
+talos lanzar peticion.json                          # → state en_cola and its id_trabajo
+talos estado <id> --esperar 30                      # → the receipt (exit 0/1/2), or 75 if there is none yet
+talos se-imprime argumentos.json --hasta-acabar     # the same with the arguments of the declaration (an agent's side)
 ```
 
 (`BAMBU_APPIMAGE` reaches the worker through `entorno`; `talos lanzar` gives state `en_cola` and the `id_trabajo`;

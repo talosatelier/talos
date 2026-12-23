@@ -12,7 +12,7 @@ marca="$destino/.talos-requirements.sha256"
 quiere="$(sha256sum < "$bloqueo" | cut -d' ' -f1)"
 
 if [ ! -x "$destino/gmsh" ] || [ "$(cat "$marca" 2>/dev/null || true)" != "$quiere" ]; then
-    echo "== montando $destino (gmsh, programa aparte)"
+    echo "== setting up $destino (gmsh, a separate program)"
     if command -v uv >/dev/null 2>&1; then
         uv venv --allow-existing --python 3.10 "$destino"
         uv pip sync --python "$destino/bin/python" "$bloqueo"
@@ -25,9 +25,9 @@ if [ ! -x "$destino/gmsh" ] || [ "$(cat "$marca" 2>/dev/null || true)" != "$quie
     chmod +x "$destino/gmsh"
     echo "$quiere" > "$marca"
 fi
-version="$("$destino/gmsh" -version 2>&1)" || { echo "gmsh no arranca: $version" >&2; exit 1; }
+version="$("$destino/gmsh" -version 2>&1)" || { echo "gmsh does not start: $version" >&2; exit 1; }
 if ! grep -qxF "gmsh==$version" "$bloqueo"; then
-    echo "gmsh contesta «$version» y no es la versión de $bloqueo" >&2
+    echo "gmsh answers “$version” and that is not the version in $bloqueo" >&2
     exit 1
 fi
-echo "== gmsh $version en $destino"
+echo "== gmsh $version in $destino"

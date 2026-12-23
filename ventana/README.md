@@ -17,15 +17,15 @@ each other is in the `ventana-api-v1` contract (responses validated with the sch
 
 ```bash
 cd ventana
-npm ci                      # una vez (Node ≥ 22.18)
-npm run construir           # página en dist/pagina, proceso principal en dist/electron
-npx electron . --proyecto <carpeta del proyecto> [--estado <carpeta de estado>] --servidor <ruta de talos-ventana>
+npm ci                      # once (Node ≥ 22.18)
+npm run construir           # page in dist/pagina, main process in dist/electron
+npx electron . --proyecto <project folder> [--estado <state folder>] --servidor <path of talos-ventana>
 ```
 
 (`npm ci` once, with Node ≥ 22.18; `construir` builds the page into `dist/pagina` and the main process into
 `dist/electron`.)
 
-- The service can also be given with `TALOS_VENTANA_BIN=<ruta>` instead of `--servidor`.
+- The service can also be given with `TALOS_VENTANA_BIN=<path>` instead of `--servidor`.
 - Without `--estado` everything is seen, but nothing is checked against the original («no state folder»).
 - `--tamano 1920x1080` sets the size of the window's content (for screenshots and measurements).
 - If the service is not there, does not start or crashes, the window says so with what the service wrote; if it crashes
@@ -176,11 +176,11 @@ Each one adds what is its own (`simulador.ts`, `exportador.ts`).
 
 ```bash
 cd ventana
-npm ci                                       # una vez
+npm ci                                       # once
 bash empaquetar.sh                           # AppImage y .deb en salidas/paquete/
-bash empaquetar.sh --probar                  # y después las pruebas sobre el paquete (pruebas/paquete/)
-bash empaquetar.sh --instalar-local [--prefijo <carpeta>]     # sin administrador, bajo ~/.local (o <carpeta>)
-bash empaquetar.sh --desinstalar-local [--prefijo <carpeta>]  # lo quita; ajustes y recientes se quedan
+bash empaquetar.sh --probar                  # and then the tests on the package (pruebas/paquete/)
+bash empaquetar.sh --instalar-local [--prefijo <folder>]     # without administrator, under ~/.local (or <folder>)
+bash empaquetar.sh --desinstalar-local [--prefijo <folder>]  # removes it; settings and recent projects stay
 ```
 
 (`npm ci` once; `empaquetar.sh` makes the AppImage and the .deb in `salidas/paquete/`; `--probar` then runs the tests on
@@ -292,7 +292,7 @@ Without the real service, the fake server (Node) does the same on any project:
 ## Testing
 
 ```bash
-bash probar.sh               # npm ci, tipos, unitarias, construir, Chromium y Electron sin pantalla
+bash probar.sh               # npm ci, types, unit tests, build, Chromium and Electron without a screen
 bash probar.sh --sin-instalar
 ```
 
@@ -326,7 +326,7 @@ It exits with the code of the first step that fails. Nothing opens windows on th
   inside, the sandbox, paths with ñ, installing and uninstalling with a temporary prefix, and
   `pruebas/electron/app.spec.ts` against the package.
   `real.spec.ts` runs only with `TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=…] TALOS_REAL_CONJUNTO=<id>
-  [TALOS_REAL_SIMULACION=<conjunto>/<id>] [TALOS_CAPTURAS=<carpeta>]`.
+  [TALOS_REAL_SIMULACION=<assembly>/<id>] [TALOS_CAPTURAS=<folder>]`.
 
 Tools (their outputs do **not** go into the repo):
 

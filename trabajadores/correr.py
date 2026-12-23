@@ -53,7 +53,7 @@ def revisar_bambu(ruta: str) -> dict:
     if rc == 0 and m:
         return {"version": m.group(1)}
     lineas = [ln.strip() for ln in dicho.splitlines() if ln.strip()]
-    return {"error": f"código {rc}: {' · '.join(lineas[-3:])}"}
+    return {"error": f"code {rc}: {' · '.join(lineas[-3:])}"}
 
 
 def main(argv: list[str]) -> None:
@@ -69,7 +69,7 @@ def main(argv: list[str]) -> None:
                           "bambu": revisar_bambu(ruta) if ruta else None}, ensure_ascii=False))
         return
     if not argv or argv[0] not in ORDENES:
-        sys.exit(f"correr.py: se esperaba una de {', '.join(ORDENES)}")
+        sys.exit(f"correr.py: expected one of {', '.join(ORDENES)}")
     sys.argv = argv
     runpy.run_module(f"talos_trabajadores.{argv[0]}", run_name="__main__", alter_sys=True)
 
