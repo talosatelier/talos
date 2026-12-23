@@ -236,11 +236,17 @@ class JuezEntrenable(ConEntrenable):
                 juzgar(guardado["carpeta"], *mal)
             self.assertIn(dice, e.exception.texto)
 
-    def test_mira_hacia_atras(self):
-        """Con `delante` al revés, el pie izquierdo queda a la derecha."""
-        with self.assertRaises(Fallo) as e:
+    def test_los_pies_cambiados_o_delante_al_reves_son_de_la_declaracion(self):
+        """El izquierdo queda a la derecha: lo ha dicho mal la persona, y no es un fallo de TALOS."""
+        for que, cambiar in (("delante", lambda d: d.update(delante=[-1, 0, 0])),
+                             ("los pies", lambda d: d.update(pies={"izq": d["pies"]["der"], "der": d["pies"]["izq"]}))):
+            with self.subTest(que), self.assertRaises(PeticionMala) as e:
+                self.entrenar(con(cambiar))
+            self.assertEqual("declaracion_mala", e.exception.codigo)
+            self.assertIn("el pie izquierdo no queda a la izquierda del derecho", e.exception.texto)
+        with mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:       # y si se escapara, el juez
             self.entrenar(con(lambda d: d.update(delante=[-1, 0, 0])))
-        self.assertIn("izquierd", e.exception.texto)
+        self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
 
 
 if __name__ == "__main__":

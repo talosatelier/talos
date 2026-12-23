@@ -873,7 +873,8 @@ JSON of the project (its path, relative to it), with the assembly's names, axes 
 ```
 
 Every joint of the assembly has to be in `juntas`, in the order the network will move them; `grupo` is `pata_izq`, `pata_der`, `cuello`
-or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2).
+or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2). The same
+if the left foot ends up on the right: the feet are swapped, or `delante` points backwards.
 Nor is it if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them
 (`no_de_pie`).
 

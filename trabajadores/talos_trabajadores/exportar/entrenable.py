@@ -118,9 +118,9 @@ def leer(carpeta, ruta: str) -> Dicho:
 
 
 # ---- de pie --------------------------------------------------------------------------------------------------------
-def de_pie(r: Robot, postura: dict) -> dict:
-    """{cuerpo: la z (m) de lo más bajo que choca de él} con las juntas de `r` en esa `postura` (rad) y la base donde está."""
-    puestos, out = {}, {}
+def _puestos(r: Robot, postura: dict) -> dict:
+    """{cuerpo: (giro, traslación)} con las juntas de `r` en esa `postura` (rad) y la base donde está."""
+    puestos = {}
     for n, cu in r.cuerpos.items():
         R, t = np.eye(3), np.zeros(3)
         if cu.junta is not None:
@@ -131,8 +131,20 @@ def de_pie(r: Robot, postura: dict) -> dict:
             giro = m.reshape(3, 3)
             R, t = Rp @ giro, Rp @ (cu.junta.punto - giro @ cu.junta.punto) + tp
         puestos[n] = R, t
-        out[n] = min((_bajo(f, R, t) for f in cu.formas if f.choca), default=math.inf)
-    return out
+    return puestos
+
+
+def de_pie(r: Robot, postura: dict) -> dict:
+    """{cuerpo: la z (m) de lo más bajo que choca de él} en esa postura."""
+    return {n: min((_bajo(f, R, t) for f in r.cuerpos[n].formas if f.choca), default=math.inf) for n, (R, t) in _puestos(r, postura).items()}
+
+
+def _a_su_lado(r: Robot, dicho: Dicho):
+    """+X es delante: si el pie izquierdo no queda en +Y del derecho, algo se ha dicho al revés."""
+    puestos = _puestos(r, dicho.postura)
+    izq, der = (float((R @ r.cuerpos[n].origen + t)[1]) for n in (dicho.pies[k] for k in PIES) for R, t in (puestos[n],))
+    if izq <= der:
+        _para(dicho.ruta, ["el pie izquierdo no queda a la izquierda del derecho: o están cambiados en «pies», o «delante» va hacia atrás"])
 
 
 def _bajo(f: Forma, R, t) -> float:
@@ -176,6 +188,7 @@ def _se_empujan(modelo, postura: dict) -> list:
 def componer(o, r: Robot, dicho: Dicho, rutas: dict, modelo, cargas: str) -> dict:
     """`o`: proyecto.Origen; `r`: el robot suelto; `rutas`: cuerpo o junta → su prim, desde el robot; `modelo`: el de MuJoCo; `cargas`: la
     frase de las cargas de exportado.json."""
+    _a_su_lado(r, dicho)
     de = {cu.junta.nombre: cu.junta for cu in r.cuerpos.values() if cu.junta is not None}
     motor = {j["id"]: o.L.fichas[j["actuador"]]["nombre"] for j in o.L.c["juntas"]}
     voltios = sorted({b["tension_v"] for b in o.L.bloqueos.values()})
