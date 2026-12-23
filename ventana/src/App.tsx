@@ -19,10 +19,12 @@ import {
   IconoMicro, IconoNotas, IconoPanelDer, IconoPanelIzq, IconoRotulo, IconoServicio,
 } from './componentes/iconos.tsx'
 import { ApartadoSimulaciones } from './componentes/ApartadoSimulaciones.tsx'
+import { BotonExportar } from './componentes/Exportar.tsx'
 import type { CargaSimulacion } from './componentes/Simulaciones.tsx'
 import { filasDeSimulaciones, sinGenerador } from './dominio/filas-simulaciones.ts'
 import type { Mirando } from './dominio/notas.ts'
 import type { Notas } from './notas.ts'
+import type { Exportador } from './exportador.ts'
 import type { Simulador } from './simulador.ts'
 import { claveDeSobre, queNoCoinciden } from './dominio/pruebas.ts'
 import { avisoDeReescalado, leerReescalado } from './dominio/reescalado.ts'
@@ -63,7 +65,7 @@ interface Columnas {
   alternarDer: () => void
 }
 
-function BarraTitulo({ d, alElegirConjunto, columnas, alAbrirAjustes }: { d: EstadoDatos | null; alElegirConjunto: (id: string) => void; columnas: Columnas; alAbrirAjustes: () => void }): ReactElement {
+function BarraTitulo({ d, alElegirConjunto, columnas, exportar, alAbrirAjustes }: { d: EstadoDatos | null; alElegirConjunto: (id: string) => void; columnas: Columnas; exportar: ReactElement; alAbrirAjustes: () => void }): ReactElement {
   const conjuntos = d?.proyecto?.conjuntos ?? []
   const c = d?.conjunto?.conjunto
   const nombreProyecto = d?.proyecto?.nombre ?? d?.salud?.proyecto.nombre ?? (d?.proyecto ? t('app.proyectoSinNombre') : t('app.sinProyecto'))
@@ -130,6 +132,7 @@ function BarraTitulo({ d, alElegirConjunto, columnas, alAbrirAjustes }: { d: Est
             {(id) => <button type="button" role="tab" className="pestana" aria-selected="false" disabled aria-disabled="true" aria-describedby={id}>{t('app.modo.extenso')}</button>}
           </Luego>
         </span>
+        {exportar}
         <BotonAjustes alAbrir={alAbrirAjustes} />
         <button type="button" className="boton-icono" aria-pressed={!columnas.der} aria-label={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} title={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} onClick={columnas.alternarDer} data-alternar="derecha" data-hace="alternar-columna">
           <IconoPanelDer />
@@ -312,7 +315,7 @@ function PantallaArrancando(): ReactElement {
 
 const NADA = () => () => undefined
 
-export function App({ arranque, datos, agentes, notas, simulador, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; guardado: Guardado; pruebas: boolean }): ReactElement {
+export function App({ arranque, datos, agentes, notas, simulador, exportador, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; exportador: Exportador | null; guardado: Guardado; pruebas: boolean }): ReactElement {
   const suscribir = useMemo(() => datos?.suscribir ?? (() => () => undefined), [datos])
   const d = useSyncExternalStore(suscribir, () => datos?.estado ?? null)
   const generador = useSyncExternalStore(simulador?.suscribir ?? NADA, () => simulador?.estado ?? sinGenerador())
@@ -587,12 +590,23 @@ export function App({ arranque, datos, agentes, notas, simulador, guardado, prue
     conjunto: d?.conjuntoId ?? null, piezas: (c?.conjunto.piezas ?? []).flatMap((p) => (p.id === null ? [] : [p.id])),
     elegida: piezaElegida, abierta: simId, simulador: generador,
   })
+  const sinExportar = d === null
+    ? (arranque.tipo !== 'sin_servicio' ? t('exportar.arrancando') : arranque.codigo === 'sin_proyecto' ? t('app.sinLista.abreProyecto') : t('app.sinLista.caido'))
+    : d.servicio === 'caido' || d.servicio === 'clave_rechazada' ? t('app.sinLista.caido')
+      : d.conjuntoId !== null ? null : d.proyecto === null ? t('exportar.arrancando') : t('app.sinLista.sinConjunto')
+  const exportar = (
+    <BotonExportar
+      exportador={exportador} conjunto={d?.conjuntoId ?? null} impide={sinExportar} encima={hoja.abierta}
+      cargas={d?.conjunto?.conjunto.cargas ?? null}
+      nombreDe={(id) => d?.proyecto?.conjuntos.find((x) => x.id === id)?.nombre ?? id}
+    />
+  )
   const reintentar = () => datos?.reintentarYa()
   const columnas: Columnas = { izq, der, alternarIzq: () => setIzq(!izq), alternarDer: () => setDer(!der) }
 
   return (
     <div className="ventana" data-sin-izq={izq ? undefined : ''} data-sin-der={der ? undefined : ''} inert={hoja.abierta}>
-      <BarraTitulo d={d} columnas={columnas} alAbrirAjustes={hoja.abrir} alElegirConjunto={(id) => { setElegido(null); setAbierto(null); setSimId(null); setCamara(null); datos?.elegirConjunto(id) }} />
+      <BarraTitulo d={d} columnas={columnas} exportar={exportar} alAbrirAjustes={hoja.abrir} alElegirConjunto={(id) => { setElegido(null); setAbierto(null); setSimId(null); setCamara(null); datos?.elegirConjunto(id) }} />
       <div className="cuerpo">
         {izq && <ColumnaIzquierda agentes={agentes} notas={notas} alAbrirFotos={abrirFotos} alApuntar={apuntar} />}
         <main className="centro">

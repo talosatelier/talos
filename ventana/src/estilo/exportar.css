@@ -1,0 +1,36 @@
+/* «Exportar»: el botón de la barra de título con su punto y el panel que cuelga de él (Exportar.tsx). El panel está fuera
+   de la barra: con marco, ella tiene sus propias tintas. Nada en verde: exportar no es una prueba (D-083). */
+.exportar-boton { position: relative; }
+.boton-icono.exportar-boton.es-activa { background: var(--fondo-encima); }
+.exportar-boton .punto { position: absolute; top: 0.125rem; right: 0.125rem; }
+.exportar-boton .punto--trabajando { background: var(--acento-texto); }
+.exportar-boton .punto--mirar { background: var(--letra-mirar, var(--mirar)); }
+.exportar { position: fixed; z-index: 40; width: 19rem; max-width: calc(100vw - var(--esp-4)); max-height: calc(100vh - var(--alto-barra-titulo) - var(--alto-barra-estado) - var(--esp-4));
+  margin-top: var(--esp-15); padding-bottom: var(--esp-3); overflow-y: auto; font-size: var(--letra-base); }
+.exportar:focus { outline: none; }
+.exportar > .flotante__cabecera { padding-bottom: var(--esp-2); }
+.exportar__formatos { min-width: 0; margin: 0; padding: 0 var(--esp-1); border: 0; }
+.exportar__formatos > legend { padding: 0 var(--esp-2); }
+.exportar__formatos .opcion { cursor: pointer; gap: var(--esp-2); min-height: 0; }
+.exportar__formatos .opcion.es-apagada { cursor: default; }
+/* El motivo de un formato que no se puede está a la vista, debajo de él: no espera a que pase el ratón. */
+.exportar .todavia { flex-direction: column; align-items: stretch; }
+.exportar .todavia__globo { position: static; visibility: visible; width: auto; max-width: none; padding: 0 var(--esp-2) var(--esp-1) calc(0.875rem + var(--esp-2) * 2); background: none;
+  color: var(--tinta-3); font-size: var(--letra-peq); line-height: var(--interlineado-peq); overflow-wrap: anywhere; pointer-events: auto; user-select: text; }
+.exportar__cargas { display: flex; align-items: flex-start; gap: var(--esp-2); margin: var(--esp-1) var(--esp-1) 0; padding: var(--esp-15) var(--esp-2); border-top: 1px solid var(--raya-tabla); cursor: pointer; }
+.exportar__cargas > span { min-width: 0; overflow-wrap: anywhere; }
+/* A la altura de la primera línea: con varios pesos, el texto ocupa dos o tres. */
+.exportar__cargas input { flex: 0 0 auto; accent-color: var(--acento); margin: calc((1lh - 0.875rem) / 2) 0 0; width: 0.875rem; height: 0.875rem; }
+.exportar__pie { padding: var(--esp-1) var(--esp-3) 0; }
+.exportar__final { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-15); margin-top: var(--esp-3); padding: var(--esp-3) var(--esp-3) 0; border-top: 1px solid var(--raya-suave); }
+.exportar__final > .avance { align-self: stretch; margin: var(--esp-05) 0 var(--esp-1); }
+.exportar__que { margin: 0; overflow-wrap: anywhere; font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.exportar__que > strong { display: block; font-size: var(--letra-base); font-weight: var(--peso-fuerte); }
+.exportar__texto { margin: 0; font-size: var(--letra-peq); line-height: var(--interlineado-peq); overflow-wrap: anywhere; white-space: pre-line; user-select: text; }
+.exportar > .exportar__texto { padding: 0 var(--esp-3); }
+.exportar__avisos { margin: var(--esp-05) 0 0; padding-left: 1.1rem; font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); overflow-wrap: anywhere; user-select: text; }
+/* Lo que no lleva, plegado: al ancho del panel, que las líneas ya traen su sangría. */
+.exportar__no-lleva { align-self: stretch; margin: 0 calc(var(--esp-2) * -1); font-size: var(--letra-peq); line-height: var(--interlineado-peq); }
+.exportar__no-lleva > .exportar__texto { padding-left: calc(var(--guia-fila) + var(--esp-2)); }
+.exportar .ruta { margin: 0; user-select: text; }
+.exportar__final > .boton { margin-top: var(--esp-05); }

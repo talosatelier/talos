@@ -30,6 +30,10 @@ CODIGOS = {
     "material_desconocido": ("no_evaluable", "No hay propiedades para el material {material} de la pieza {pieza}.",
                              "Dar una tabla en `materiales` con ese material y su fuente, o imprimir con uno de los de "
                              "serie (PLA o PETG)."),
+    "recibo_demasiado_grande": ("no_evaluable", "El cálculo está hecho, pero su recibo no cabe: ocuparía {ocupa} KiB y el "
+                                                "tope es {tope}. Está entero en {ruta}, y lo que ha salido es: {resultado}.",
+                                "Leer ese fichero, que lleva todas las filas; o comprobar el robot por partes, con un "
+                                "conjunto para cada una."),
     "cargas_de_otro_conjunto": ("rechazado", "El fichero de cargas es de otro conjunto (huella {huella}).",
                                 "Repetir `simula` con este conjunto y pasar sus cargas."),
     "cargas_invalidas": ("rechazado", "El fichero de cargas no vale: {motivo}.",
@@ -53,12 +57,13 @@ CODIGOS = {
 
 # El orden en que se miran. Lo de simula, por su orden (el conjunto solo, sus referencias, las fichas, los sólidos y
 # las medidas); después el recibo de simula, el fichero de cargas (forma, conjunto, cotejo y que sea el suyo), la tabla de materiales y las impresiones; al
-# final, el veredicto.
+# final, ya calculado, si el recibo no cabe, y el veredicto.
 PRECEDENCIA = ("conjunto_invalido", "sin_juntas", "referencia_sin_entrada", "ficha_invalida", "ficha_sin_actuador",
                "solido_ilegible", "medida_invalida", "medida_de_otro_solido", "pieza_sin_masa", "ficha_incompleta",
                "simulacion_invalida", "cargas_invalidas", "cargas_de_otro_conjunto", "cargas_de_otra_simula",
                "materiales_invalidos", "impresion_invalida", "pieza_sin_impresion", "material_desconocido",
-               "union_no_aguanta", "seccion_no_aguanta", "zona_sin_calcular", "aguanta_sin_contrastar", "aguanta")
+               "recibo_demasiado_grande", "union_no_aguanta", "seccion_no_aguanta", "zona_sin_calcular", "aguanta_sin_contrastar",
+               "aguanta")
 
 __all__ = ["CODIGOS", "ORDEN", "PRECEDENCIA", "Parada", "mensaje"]
 

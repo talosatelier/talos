@@ -809,6 +809,12 @@ def seccion_numeros(P) -> list:
         minimo = g(r.d, "umbrales", "coeficiente_min", "valor")
         H.append(f"<p>Coeficiente mínimo: <b>{num(g(D, 'coeficiente_min'), 3)}</b> en {e(g(D, 'donde', defecto=RAYA))}"
                  f" (exigido: {num(minimo, 2)}).</p>")
+        entero = f"<code>{e(g(D, 'todas_las_filas', 'ruta', defecto=RAYA))}</code>"
+        if g(r.d, "codigo") == "recibo_demasiado_grande":
+            H.append("<p>El recibo no cabe entero y aquí no están ni las uniones, ni las secciones, ni lo que queda a mirar, ni las "
+                     "zonas que pueden mandar y no se saben calcular (ese coeficiente no las cuenta). Todo está en "
+                     f"{entero}, en la salida de su trabajo.</p>")
+            continue
         zonas = lista(g(D, "zonas_sin_calcular"))
         if zonas:
             H.append("<p>Zonas que pueden mandar y no se saben calcular: los coeficientes de abajo no las cuentan.</p><ul>"
@@ -826,8 +832,12 @@ def seccion_numeros(P) -> list:
                                                     e(g(s, "seccion", defecto=RAYA)), e(g(s, "pieza", defecto=RAYA)),
                                                     e(g(s, "caso", defecto=RAYA))]))
         filas.sort(key=lambda x: x[0])
+        # desde aguanta 0.7.0, la peor de cada unión y, si no caben, también la de cada pieza, con cuántas tenía
+        cortas = [cual for k, cual in (("uniones", "de cada unión"), ("secciones", "de cada pieza"))
+                  if any("filas" in x for x in lista(g(D, k)) if isinstance(x, dict))]
         H.append("<p class=\"suave peq\">Los diez coeficientes más bajos de uniones y secciones (cuántas veces cabe "
-                 "la carga en lo que aguanta el material o el tornillo):</p>")
+                 "la carga en lo que aguanta el material o el tornillo)"
+                 + (f"; {' y '.join(cortas)}, solo el peor (todos, en {entero})" if cortas else "") + ":</p>")
         H.append(tabla("coeficientes", ["#", "Qué", "Modo", "Pieza", "Caso", "Coeficiente"],
                        [[str(i)] + f + [num(c, 3)] for i, (c, f) in enumerate(filas[:10], 1)], (0, 5))
                  if filas else "<p>El recibo no trae coeficientes.</p>")

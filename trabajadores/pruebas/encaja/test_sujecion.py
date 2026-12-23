@@ -3,12 +3,14 @@ pasa por un agujero de cada pieza que atraviesa, la cabeza no se cuela por el ag
 largo se mide también sin fijación de ficha (con tuerca, el grueso más la tuerca supuesta; en plástico, la punta dentro
 de la pieza donde rosca); y la rosca de la ficha se lee entera (nula, ilegible, de paso, varias métricas). Un componente
 comprado bajo la cabeza o en medio (encargo 4) no da «sujeta» si su ficha no declara el agujero; y su cabeza se mide
-contra él montada, al girar y al montar (revisión 4). Cada recibo, validado contra contratos/."""
+contra él montada, al girar y al montar (revisión 4), y contra la pieza impresa donde rosca, montada y al montar
+(encargo 6). Cada recibo, validado contra contratos/."""
 
 from __future__ import annotations
 
 import math
 import unittest
+from pathlib import Path
 
 from . import _comun as C
 
@@ -817,6 +819,147 @@ class CabezaContraElComponente(C.ConCarpeta):
         self.assertIs(p["libre"], True, rec["mensaje"])
         x = una(rec["datos"]["a_mirar"], tipo="agujero_sin_comprobar")
         self.assertEqual((x["metida_mm"], x["pisa_mm"]), (0.0, 0.0))
+
+
+class CabezaContraLaPiezaDondeRosca(C.ConCarpeta):
+    """La cabeza de un tornillo contra la pieza impresa en la que rosca (la última de `une`, sin tuerca), montada y al
+    montar: el STEP es su forma de verdad, así que falla como contra cualquier otra. El vástago no: rosca en ella."""
+
+    PARED = 1.5                    # mm del eje a la pared de la pieza: 0,5 mm dentro de la cabeza (Ø4)
+    AREA = 4 * math.acos(PARED / 2) - PARED * math.sqrt(4 - PARED ** 2)     # lo que la pared corta del disco de Ø4
+
+    def con(self, sobre=None, *, quita=None, arriba=None, z: float = 8, designacion: str = "M2x6", guia: float = 1.6,
+            cabeza: str = "alomada", rosca_en: str = "plastico", recorrido: float = 20, eje=(0, 0, -1), formato="step",
+            gira=None, mas: dict | None = None, nombre: str = "trabajo", **resto) -> tuple:
+        """(recibo, paso del tornillo): `t1` une `arriba` (de serie, una placa de z = 6 a 8 que acaba en x = 1,4) a `bloque`
+        (20 × 20 × 6), en el que rosca, con lo que se le añade (`sobre`) y lo que se le `quita`, dibujado ya en el
+        conjunto. `gira`: grados alrededor de X de todo el conjunto. `mas`: otras piezas, {ruta: sólido}."""
+        bloque = C.caja(-10, -10, 0, 10, 10, 6)
+        bloque = bloque if sobre is None else bloque.union(sobre)
+        bloque = (bloque if quita is None else bloque.cut(quita)).cut(C.cilindro(0, 0, -1, 6, guia / 2))
+        arriba = arriba or C.con_agujeros(C.caja(-10, -10, 6, 1.4, 10, 8), [(0, 0)], C.AGUJERO)
+        donde = (0, 0, z)
+        if gira:
+            a = math.radians(gira)
+            bloque, arriba = (x.rotate((0, 0, 0), (1, 0, 0), gira) for x in (bloque, arriba))
+            donde, eje = (0, -z * math.sin(a), z * math.cos(a)), (0, math.sin(a), -math.cos(a))
+        t = C.tornillo("t1", ["arriba", "bloque"], designacion, donde, eje, rosca_en=rosca_en)
+        t["tornillo"]["cabeza"] = cabeza
+        solidos = {f"piezas/bloque.{formato}": bloque.val(), "piezas/arriba.step": arriba.val(), **(mas or {})}
+        c = C.conjunto([C.pieza(Path(ruta).stem, solido=ruta) for ruta in solidos], uniones=[t],
+                       montaje=[{"paso": f"poner_{x}", "mueve": [x], "direccion": list(eje), "recorrido_mm": r}
+                                for x, r in (("arriba", 20), ("t1", recorrido))], **{"base": "bloque", **resto})
+        rec = self.encaja(c, solidos, nombre=nombre)
+        return rec, una(rec["datos"]["montaje"], paso="poner_t1")
+
+    def pared(self, x: float, z0: float = 6, z1: float = 12):
+        """Una pared del bloque desde `x`; si no empieza en su cara (z = 6), colgada de una columna que no toca la cabeza."""
+        pared = C.caja(x, -5, z0, 8, 5, z1)
+        return pared if z0 == 6 else pared.union(C.caja(5, -5, 6, 8, 5, z1))
+
+    def test_una_pared_de_la_pieza_donde_rosca_metida_en_la_cabeza_es_choque_montado(self):
+        for formato in ("step", "stl"):
+            with self.subTest(formato):
+                rec, p = self.con(self.pared(self.PARED), formato=formato, nombre=formato)
+                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_montado"), rec["mensaje"])
+                ch = una(rec["datos"]["choques"], donde="montado")
+                self.assertEqual((ch["a"], ch["b"]), ("bloque", "t1"))
+                self.assertAlmostEqual(ch["volumen_mm3"], self.AREA * 1.6, places=3 if formato == "step" else 1)
+                self.assertIs(p["libre"], False)
+                self.assertEqual({(x["a"], x["b"], x["mm"]) for x in p["choques"]}, {("t1", "bloque", 0.5)})
+
+    def test_lo_que_la_pieza_donde_rosca_tiene_en_el_camino_de_la_cabeza_no_la_deja_entrar(self):
+        """Montada tiene 2,4 mm libres encima (de z = 9,6 a 12); al sacarla, a 2,5 mm entra 0,1 en lo que cuelga."""
+        for formato in ("step", "stl"):
+            with self.subTest(formato):
+                rec, p = self.con(self.pared(self.PARED, 12, 14), formato=formato, nombre=formato)
+                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "no_se_puede_montar"), rec["mensaje"])
+                self.assertEqual(rec["mensaje"], "No se puede montar en el orden declarado: en el paso poner_t1, t1 choca "
+                                                 "con bloque a 2,5 mm de su sitio.")
+                [ch] = rec["datos"]["choques"]
+                self.assertEqual((ch["donde"], ch["a"], ch["b"], ch["mm"]), ("montaje", "t1", "bloque", 2.5))
+                self.assertAlmostEqual(ch["volumen_mm3"], self.AREA * 0.1, places=3 if formato == "step" else 1)
+                self.assertIs(p["libre"], False)
+
+    def nada_del_tornillo(self, rec: dict, p: dict, *tambien: str):
+        """Ni un choque ni nada a mirar del tornillo (salvo los tipos de `tambien`); su paso, libre."""
+        self.assertEqual(rec["datos"]["choques"], [], rec["mensaje"])
+        self.assertIn(rec["codigo"], ("encaja", "encaja_con_a_mirar"), rec["mensaje"])
+        self.assertIs(p["libre"], True)
+        raros = [a for a in rec["datos"]["a_mirar"] if not (a["tipo"] == "paso_justo" and a["a"] == "arriba")]
+        self.assertEqual([a["tipo"] for a in raros], list(tambien))
+
+    def test_la_cabeza_que_solo_toca_la_pieza_donde_rosca_no_choca(self):
+        """A 0 mm de una pared, y apoyada a la vez en la arandela y en la cara de la pieza que la rodea."""
+        self.nada_del_tornillo(*self.con(self.pared(2), nombre="pared_a_0"))
+        hueco = C.cilindro(0, 0, 4, 6, 1.75)
+        arandela = C.con_agujeros(C.cilindro(0, 0, 4, 6, 1.7), [(0, 0)], C.AGUJERO)
+        for rosca_en in ("plastico", "inserto", "metal"):
+            with self.subTest(rosca_en):
+                self.nada_del_tornillo(*self.con(quita=hueco, arriba=arandela, z=6, rosca_en=rosca_en, nombre=rosca_en))
+        self.nada_del_tornillo(*self.con(guia=3.2, rosca_en="inserto", nombre="agujero_del_inserto"))
+
+    def test_en_el_fondo_de_un_cajeado_con_el_aire_que_sea_ni_choca_ni_deja_de_entrar(self):
+        """La cabeza al fondo de un pozo de la propia pieza (de z = 8 a 14), del mismo diámetro que ella o mayor."""
+        for formato, gira, cabeza, designacion, d, aire in (
+                ("step", None, "alomada", "M2x6", 4, 0), ("step", None, "cilindrica", "M3x6", 6, 0.01),
+                ("step", 30, "alomada", "M2x6", 4, 0), ("step", 30, "cilindrica", "M3x6", 6, 0.5),
+                ("stl", None, "alomada", "M2x6", 4, 0.05)):
+            nombre = f"{formato}_{gira}_{designacion}_{aire}"
+            with self.subTest(nombre):
+                rec, p = self.con(C.caja(-10, -10, 6, 10, 10, 14), quita=C.cilindro(0, 0, 6, 15, d / 2 + aire),
+                                  arriba=C.con_agujeros(C.cilindro(0, 0, 6, 8, d / 2 - 0.2), [(0, 0)], d / 2 + 0.4),
+                                  guia=d * 0.4, cabeza=cabeza, designacion=designacion, gira=gira, formato=formato,
+                                  nombre=nombre)
+                self.nada_del_tornillo(rec, p)
+
+    def test_un_roce_por_debajo_de_la_tolerancia_queda_a_mirar_como_con_las_demas_piezas(self):
+        rec, p = self.con(self.pared(1.99))                         # 0,0043 mm³
+        self.assertEqual((rec["codigo"], rec["datos"]["choques"], p["libre"]), ("encaja_con_a_mirar", [], True), rec["mensaje"])
+        roces = [a for a in rec["datos"]["a_mirar"] if a["tipo"] == "interferencia_pequena"]
+        self.assertEqual({(a["a"], a["b"], a["donde"]) for a in roces}, {("bloque", "t1", "montado"), ("t1", "bloque", "montaje")})
+
+    def test_si_al_final_de_su_paso_la_cabeza_sigue_dentro_de_la_pieza_el_recorrido_es_corto(self):
+        """En un pozo de 8 mm de hondo desde la cara de la cabeza: a 7 mm sigue dentro; a 9, ya no. El vástago, 6 mm más
+        abajo, sigue en el pozo en los dos casos y no cuenta."""
+        for recorrido, codigo in ((7, "no_se_puede_montar"), (9, "encaja_con_a_mirar")):
+            with self.subTest(recorrido=recorrido):
+                rec, p = self.con(C.caja(-10, -10, 6, 10, 10, 16), quita=C.cilindro(0, 0, 6, 17, 2.1),
+                                  arriba=C.con_agujeros(C.cilindro(0, 0, 6, 8, 2), [(0, 0)], C.AGUJERO),
+                                  recorrido=recorrido, nombre=f"r{recorrido}")
+                self.assertEqual(rec["codigo"], codigo, rec["mensaje"])
+                self.assertIs(p["recorrido_corto"], recorrido == 7)
+                if recorrido == 7:
+                    self.assertIn("al final de sus 7 mm la caja que envuelve a la cabeza de t1 todavía se mete en bloque",
+                                  rec["mensaje"])
+                else:
+                    self.nada_del_tornillo(rec, p)
+        with self.subTest("si solo la atraviesa, se mira entero y una vez"):
+            _, p = self.con(C.caja(-10, -10, 6, 10, 10, 16), quita=C.cilindro(0, 0, 6, 17, 2.1), rosca_en="tuerca", guia=2.4,
+                            arriba=C.con_agujeros(C.cilindro(0, 0, 6, 8, 2), [(0, 0)], C.AGUJERO), recorrido=7, nombre="t")
+            [ch] = p["choques"]
+            self.assertIn("la caja que envuelve a t1 todavía se mete en bloque", ch["motivo"])
+
+    def test_la_cabeza_avellanada_no_se_modela_y_no_choca(self):
+        rec, p = self.con(self.pared(self.PARED), cabeza="avellanada")
+        self.nada_del_tornillo(rec, p, "cabeza_sin_modelar")
+
+    def test_el_vastago_por_dentro_de_la_pieza_donde_rosca_no_es_choque_y_no_cubre_lo_dice(self):
+        rec, p = self.con(guia=0.5)                                  # el M2 no cabe en Ø0,5: es de `aguanta`, no de aquí
+        self.nada_del_tornillo(rec, p)
+        [x] = [x for x in rec["alcance"]["no_cubre"] if "vástago" in x and "pieza impresa donde rosca" in x]
+        self.assertIn("se mira la cabeza (montada y al montar)", x)
+
+    def test_al_girar_van_juntos_y_la_pared_solo_choca_montada(self):
+        """Una junta mueve el bloque sobre un suelo: el tornillo que rosca en él va en su mismo grupo; nada que barrer."""
+        suelo = {"piezas/suelo.step": C.caja(-10, -10, -5, 10, 10, -1).val()}
+        rec, _ = self.con(self.pared(self.PARED), mas=suelo, base="suelo",
+                          juntas=[{"id": "giro", "tipo": "giro", "padre": "suelo", "hijo": "bloque", "limites_grados": [-20, 20],
+                                   "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 1]}}])
+        self.assertEqual(rec["codigo"], "choque_montado", rec["mensaje"])
+        self.assertEqual([ch["donde"] for ch in rec["datos"]["choques"]], ["montado"])     # el bloque no entra en ningún paso
+        [b] = rec["datos"]["barrido"]
+        self.assertEqual((b["mueven"], b["libre_desde_grados"], b["libre_hasta_grados"]), (["bloque", "arriba", "t1"], -20, 20))
 
 
 if __name__ == "__main__":

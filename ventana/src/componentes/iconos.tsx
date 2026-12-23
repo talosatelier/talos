@@ -42,6 +42,7 @@ export const IconoDespiece = (p: P) => <Base {...p}><rect x="2.5" y="9" width="4
 /** Hecho con una versión anterior de la prueba: un reloj que mira atrás. */
 export const IconoDeAntes = (p: P) => <Base {...p}><path d="M3 8a5 5 0 1 0 1.6-3.7" /><path d="M3 2.8v2.4h2.4" /><path d="M8 5.5V8l1.8 1.2" /></Base>
 export const IconoCarpeta = (p: P) => <Base {...p}><path d="M2.5 4.5h4l1.3 1.5h5.7v6.5h-11z" /></Base>
+export const IconoExportar = (p: P) => <Base {...p}><path d="M8 9.5V2.25M5.25 5L8 2.25 10.75 5" /><path d="M4.75 7.5H3v6h10v-6h-1.75" /></Base>
 export const IconoServicio = (p: P) => <Base {...p}><path d="M2 8h2.5l1.5-3.5 2.5 7 1.8-4.5.9 1H14" /></Base>
 export const IconoNotas = (p: P) => <Base {...p}><path d="M3 6v4M5.5 4v8M8 6.5v3M10.5 3.5v9M13 6v4" /></Base>
 export const IconoFotos = (p: P) => <Base {...p}><rect x="2.5" y="3.5" width="11" height="9" rx="1" /><path d="M2.5 10.5l3-3 3 3 2-2 3 3" /><circle cx="10.5" cy="6" r=".9" /></Base>

@@ -1,6 +1,7 @@
 """La operación «aguanta»: lo que recibe el trabajador (`talos-trabajo/1`) → su recibo (`talos-recibo/1` sin
 `id_trabajo`, `contexto` ni `entradas`, que pone el núcleo). Deja en `salida/secciones.json` cada estación calculada
-de cada pieza en cada caso; en el recibo va con su ruta relativa a `contexto.ruta_detalle` y su huella.
+de cada pieza en cada caso, y en `salida/filas.json`, enteras, las listas del recibo, que de cada unión solo lleva la peor
+fila; en el recibo van con su ruta relativa a `contexto.ruta_detalle` y su huella.
 
 Paran, por este orden (los rechazos no concurren):
 1. Forma de la petición: PeticionMal, sin recibo. Sin cadquery, trimesh o shapely: SinDependencia, sin recibo.
@@ -33,6 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from ..comun.peticion import SALIDA
+from ..comun.trabajador import TOPE_RECIBO
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..encaja import recibo as ER
@@ -57,6 +59,8 @@ from .codigos import CODIGOS, PRECEDENCIA, Parada, mensaje
 
 ETAPAS = 7
 SECCIONES = "secciones.json"
+FILAS = "filas.json"
+LISTAS = ("uniones", "secciones", "casos", "a_mirar", "zonas_sin_calcular")        # las del recibo que crecen con el conjunto
 COTEJO_MM = 0.001                  # el centro de las uniones de un corte frente a su punto_mm
 EQUILIBRIO = 0.02                  # |ΣF| (|ΣM|) frente a la mayor fuerza (momento) de la pieza
 AGRUPA_MM = 4.0                    # caras a menos de esto y unidas a menos de esto del plano: una rama (un agujero)
@@ -195,7 +199,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos = {"uniones": [], "secciones": [], "a_mirar": [], "coeficiente_min": None, "donde": None,
              "lo_calculado": None, "zonas_sin_calcular": [],
              "materiales": [], "contrastado_con_probeta": False, "casos": [], "estaciones": None,
-             "secciones_por_pieza": None}
+             "todas_las_filas": None, "secciones_por_pieza": None}
     try:
         avisa(2, ETAPAS, "leer el conjunto, las fichas, los sólidos y las medidas")
         pet.tension_v = _tension_de_cargas(pet.cargas.camino)
@@ -232,11 +236,12 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     filas_u, medido_u = _uniones(ctx, G, casos)
     datos["uniones"] = filas_u
     avisa(6, ETAPAS, "secciones de cada pieza")
-    filas_s, estaciones, medido_s, alternativas = _secciones(ctx, casos)
+    menor_u = _menor(datos)
+    with _Estaciones(salida) as estaciones:
+        filas_s, _, medido_s, arreglos = _secciones(ctx, casos, estaciones, math.inf if menor_u is None else menor_u[0])
     datos["secciones"] = filas_s
     datos["secciones_por_pieza"] = _por_pieza(ctx, filas_s)
-    datos["estaciones"] = _escribir(salida, SECCIONES, (json.dumps({"estaciones": estaciones}, ensure_ascii=False,
-                                                                   indent=1, allow_nan=False) + "\n").encode())
+    datos["estaciones"] = estaciones.escrito
     avisa(7, ETAPAS, "componer el recibo")
     usados = {}
     for pz in piezas.values():
@@ -249,10 +254,13 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     datos["materiales"] = [{"material": m.clave, **m.fila} for m in usados.values()]
     datos["contrastado_con_probeta"] = bool(usados) and all(m.contrastado for m in usados.values())
     datos["a_mirar"] = ctx.a_mirar
-    codigo, valores = _codigo(ctx, datos, alternativas)
+    codigo, valores = _codigo(ctx, datos, arreglos)
     medido = {"casos": len(casos), "cortes": medido_u["cortes"], "tornillos": medido_u["tornillos"],
               "piezas": medido_s["piezas"], "estaciones": medido_s["estaciones"], "no_cubre": ctx.no_cubre}
-    return _recibo(trabajo, pet, codigo, valores, datos, ctx, medido)
+    datos["todas_las_filas"] = _escribir(salida, FILAS, _en_json({k: datos[k] for k in LISTAS}))
+    datos["uniones"] = _la_peor_de_cada(filas_u, "union")
+    return _que_quepa(_recibo(trabajo, pet, codigo, valores, datos, ctx, medido),
+                      lambda valores, datos: _recibo(trabajo, pet, "recibo_demasiado_grande", valores, datos, ctx, medido))
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -659,6 +667,7 @@ def _uniones(ctx: Contexto, G, casos: list) -> tuple:
                     tornillos.add(uid)
                     filas += _filas_tornillo(ctx, G, cache, caso, k, i["parte"], uid, rep.cortante[n_],
                                              rep.axil[n_])
+    _traccion_de_las_roscas(ctx, filas)
     return filas, {"cortes": len(cortes_vistos), "tornillos": len(tornillos)}
 
 
@@ -732,9 +741,22 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
                                                                   "coeficiente": None}, None,
                            componente=comp, **geo))
         ctx.mirar("rosca_sin_dato", uid, f"{uid} rosca en {comp} y su ficha no da el material de la carcasa: el "
-                  "arrancamiento no se calcula (fila con la tracción que tiene que aguantar)", union=uid,
-                  componente=comp)
+                  "arrancamiento no se calcula", union=uid, componente=comp)       # la tracción, `_traccion_de_las_roscas`
     return filas
+
+
+def _traccion_de_las_roscas(ctx: Contexto, filas: list):
+    """En cada aviso `rosca_sin_dato`, lo que esa rosca tiene que aguantar: la mayor tracción de todos los casos. Sus filas
+    van sin coeficiente, así que de esa unión el recibo suele llevar otra (encargo 5b, M1)."""
+    mayor: dict = {}
+    for f in filas:
+        if f.get("componente") and f["solicitacion"] > mayor.get(f["union"], (0.0, None))[0]:
+            mayor[f["union"]] = f["solicitacion"], f["caso"]
+    for x in ctx.a_mirar:
+        if x["tipo"] == "rosca_sin_dato":
+            x["axil_n"], x["caso"] = mayor.get(x["union"], (0.0, None))
+            x["texto"] += (f"; en el peor caso tiene que aguantar {_num(round(x['axil_n'], 3))} N de tracción ({x['caso']})"
+                           if x["axil_n"] else "; en los casos calculados no le llega tracción")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -898,10 +920,17 @@ class RamaGeo:
     _calc: SE.RamaCalc | None = None
     _calc_maciza: SE.RamaCalc | None = None
     _props_caras: list | None = None
+    _casco: object = None
+
+    def casco(self):
+        """Lo que ocupa, sin entrantes."""
+        if self._casco is None:
+            self._casco = self.maciza.convex_hull
+        return self._casco
 
     def centro(self) -> np.ndarray:
         """El centro de su contorno, sin que un agujero lo mueva."""
-        c = self.maciza.convex_hull.centroid
+        c = self.casco().centroid
         return np.array([c.x, c.y])
 
     def calc(self) -> SE.RamaCalc:
@@ -945,7 +974,7 @@ def _rama_geo(grupo: list, piel: SE.Piel | None, b) -> RamaGeo:
     calculo = unary_union(cuenta) if cuenta else None
     if calculo is not None and (calculo.is_empty or calculo.area <= 1e-9):
         calculo = None
-    k = None if calculo is None else SE.k_torsion_cascara(partes, calculo, piel, b)
+    k = None if calculo is None else SE.k_torsion_cascara(partes, calculo, piel, b, (maciza, k_mac))
     return RamaGeo(maciza, calculo, True, partes, k, k_mac, list(grupo))
 
 
@@ -1273,9 +1302,13 @@ def _equilibrio(cargas: list, centro) -> bool:
         float(np.linalg.norm(M)) <= EQUILIBRIO * m_max + 1e-12
 
 
-def _secciones(ctx: Contexto, casos: list) -> tuple:
+def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | None = None) -> tuple:
+    """(filas, estaciones, medido, por pieza sus casos con todo lo calculado). Con `menor` (el coeficiente más bajo de lo ya
+    calculado), en vez de lo último, qué arreglaría la pieza que manda si no llega al mínimo ({pieza: `_que_seccion`}), y
+    `ctx.junto` se queda vacío: con un robot entero, guardar lo de todas las piezas no cabe en memoria."""
     L = ctx.L
-    filas, estaciones_json, alternativas = [], [], {}
+    filas, alternativas = [], {}
+    estaciones_json = [] if estaciones_json is None else estaciones_json
     n_estaciones, n_piezas = 0, 0
     for p in L.c["piezas"]:
         pid = p["id"]
@@ -1382,11 +1415,12 @@ def _secciones(ctx: Contexto, casos: list) -> tuple:
                     nuevas = []
                     for g in juntos:
                         adm, nz = MA.admisible(pz.material, g[0].n, pz.normal, caso.factor)
+                        hecho: dict = {}
 
-                        def filas_de(ramas, g=g, adm=adm):
+                        def filas_de(ramas, g=g, adm=adm, hecho=hecho):
                             return SE.en_estacion(suyas, t.origen, t.u, e.s, t.e1, t.e2, ramas, eje=eje, plano=g[0].plano,
                                                   delante=g[0].delante, deltas=deltas,
-                                                  peso_tau=(adm / adm_tau) ** 2, **kw_e) if ramas else []
+                                                  peso_tau=(adm / adm_tau) ** 2, hecho=hecho, **kw_e) if ramas else []
                         macizas = filas_de([c.rama.calc_maciza() for c in g])
                         con_area = [c for c in g if c.rama.calculo is not None]
                         if len(con_area) == len(g) and all(c.rama.calc() is c.rama.calc_maciza() for c in g):
@@ -1479,7 +1513,15 @@ def _secciones(ctx: Contexto, casos: list) -> tuple:
                       fuerza_n=_r(f), caso_fuerza=cf, momento_nm=_r(m), caso_momento=cm, casos=sujecion["casos"])
             ctx.no_cubre_mas(_no_cubre_base(pid))
         n_piezas += 1 if mirada else 0
-        alternativas[pid] = props
+        if menor is None:
+            alternativas[pid] = props
+            continue
+        suya = min((f for f in filas if f["pieza"] == pid and f["coeficiente"] is not None), key=lambda f: f["coeficiente"],
+                   default=None)
+        if suya is not None and suya["coeficiente"] < menor:                # la primera de menor coeficiente, como en `_menor`
+            menor = suya["coeficiente"]
+            alternativas = {pid: _que_seccion(ctx, pid, props, ctx.coef_min, suya)} if menor < ctx.coef_min else {}
+        del ctx.junto[pid]
     _zonas_en_filas(ctx, filas)
     return filas, estaciones_json, {"piezas": n_piezas, "estaciones": n_estaciones}, alternativas
 
@@ -1989,9 +2031,10 @@ def _zona_en_mensaje(z: dict) -> str:
     return f"{donde}: {z['motivo']}{cota}"
 
 
-def _codigo(ctx: Contexto, datos: dict, alternativas: dict) -> tuple:
+def _codigo(ctx: Contexto, datos: dict, arreglos: dict) -> tuple:
     """El menor coeficiente manda si no llega al mínimo. Si llega, pero queda una zona que puede mandar y no se sabe
-    calcular, no es el de la pieza: zona_sin_calcular, sin `coeficiente_min` (D-173)."""
+    calcular, no es el de la pieza: zona_sin_calcular, sin `coeficiente_min` (D-173). `arreglos`: {pieza: qué la
+    arreglaría}, de la que manda."""
     menor = _menor(datos)
     minimo = ctx.coef_min
     piezas = _piezas_en_mensaje(datos)
@@ -2024,9 +2067,8 @@ def _codigo(ctx: Contexto, datos: dict, alternativas: dict) -> tuple:
             return "union_no_aguanta", {"union": f["union"], "modo": f["modo"].replace("_", " ") + (
                 f" en {f['pieza']}" if f.get("pieza") else ""), "caso": f["caso"], "coeficiente": _num(round(coef, 3)),
                 "minimo": _num(minimo), "que": que, "piezas": piezas}
-        que = _que_seccion(ctx, f["pieza"], alternativas.get(f["pieza"], {}), minimo, f)
         return "seccion_no_aguanta", {"pieza": f["pieza"], "donde": datos["donde"],
-                                      "coeficiente": _num(round(coef, 3)), "minimo": _num(minimo), "que": que,
+                                      "coeficiente": _num(round(coef, 3)), "minimo": _num(minimo), "que": arreglos[f["pieza"]],
                                       "piezas": piezas}
     if ctx.a_mirar:
         return "aguanta_sin_contrastar", {"coeficiente": _num(round(coef, 3)), "donde": datos["donde"],
@@ -2097,18 +2139,38 @@ def _que_seccion(ctx: Contexto, pid: str, props: dict, minimo: float, f: dict) -
     solas = {c: (caso, [x for x in filas if x["concentracion"] is None]) for c, (caso, filas) in props.items()}
     sin_ver = next((z for z in ctx.zonas if z["pieza"] == pid and z["cota"] is None), None)
 
+    # un cambio que no llega al mínimo no se propone, valga lo que valga: con el primer caso que lo diga, basta. Lo que mide
+    # `junto` puede depender de lo ya medido: entonces lo saltado se mira antes de mirar otro
+    sueltos = junto is None or junto.sin_memoria()
+    saltados: list = []
+
+    def con_el_cambio(cambio, caso, filas):
+        otras = [{**x, **cambio(x, caso)} for x in filas]
+        for x in otras:
+            x["coef"] = SE.coeficiente(x["sigma_mpa"], x["tau_mpa"], x["adm"], x["adm_tau"])
+        return otras
+
     def peor(cambio):
         """El menor coeficiente de la pieza si cada sección fuera `cambio(sección, caso)`, con sus cambios de forma y con
-        lo que solo se sabe acotar (encargo C13, H8)."""
+        lo que solo se sabe acotar (encargo C13, H8). Si no llega al mínimo, uno que tampoco llega."""
         coefs = [math.inf]
+        for caso, filas in solas.values():                 # primero, sin los cambios de forma
+            coefs += [x["coef"] for x in con_el_cambio(cambio, caso, filas) if x["coef"] is not None]
+            if min(coefs) < minimo:
+                saltados.append(cambio)
+                return min(coefs)
+        while saltados and not sueltos:
+            antes = saltados.pop(0)
+            for caso, filas in solas.values():
+                junto.mirar(con_el_cambio(antes, caso, filas), minimo)
         for caso, filas in solas.values():
-            otras = [{**x, **cambio(x, caso)} for x in filas]
-            for x in otras:
-                x["coef"] = SE.coeficiente(x["sigma_mpa"], x["tau_mpa"], x["adm"], x["adm_tau"])
+            otras = con_el_cambio(cambio, caso, filas)
             nuevas, zonas = junto.mirar(otras, minimo) if junto is not None else ([], [])
             coefs += [0.0] if zonas else []
             coefs += [x["coef"] for x in otras + nuevas if x["coef"] is not None]
             coefs += [c for _, _, c in CB.dudosas(otras + nuevas, minimo)]
+            if sueltos and min(coefs) < minimo:
+                break
         return min(coefs)
 
     def con(que, c):
@@ -2166,11 +2228,89 @@ def _por_que_sube(f: dict) -> str:
     return f", {veces}por {que.format(**n)}"
 
 
+def _la_peor_de_cada(filas: list, campo: str) -> list:
+    """De cada `campo` (una unión, una pieza), por el orden en que salen, su fila de menor coeficiente (de iguales, la
+    primera, como en `_menor`) y cuántas tiene, en `filas`. En una unión, si alguna tiene algo que aguantar y va sin
+    coeficiente, cuántas, en `sin_calcular`: la peor con número no las tapa (encargo 5b, M1)."""
+    suyas: dict = {}
+    for f in filas:
+        suyas.setdefault(f[campo], []).append(f)
+    out = []
+    for x in suyas.values():
+        sin = sum(f["coeficiente"] is None and bool(f.get("solicitacion")) for f in x)
+        out.append({**min(x, key=lambda f: math.inf if f["coeficiente"] is None else f["coeficiente"]), "filas": len(x),
+                    **({"sin_calcular": sin} if sin else {})})
+    return out
+
+
+def _ocupa(rec: dict) -> int:
+    """Los bytes del recibo como lo escribe el trabajador (comun/trabajador.py)."""
+    return len(json.dumps(rec, ensure_ascii=False, allow_nan=False, indent=1).encode())
+
+
+def _que_quepa(rec: dict, no_cabe) -> dict:
+    """El recibo, si cabe en TOPE_RECIBO. Si no, con la peor sección de cada pieza y los casos sin sus cortes; y si ni así,
+    `no_cabe(valores, datos)`, que dice lo que ha salido y dónde está. Todo está ya en `salida/filas.json`."""
+    if _ocupa(rec) <= TOPE_RECIBO:
+        return rec
+    d = rec["datos"]
+    corto = {**rec, "datos": {**d, "secciones": _la_peor_de_cada(d["secciones"], "pieza"),
+                              "casos": [{k: v for k, v in c.items() if k != "cortes"} for c in d["casos"]]}}
+    ocupa = _ocupa(corto)
+    if ocupa <= TOPE_RECIBO:
+        return corto
+    return no_cabe({"ocupa": _num(math.ceil(ocupa / 1024)), "tope": _num(TOPE_RECIBO // 1024),
+                    "ruta": d["todas_las_filas"]["ruta"], "resultado": rec["mensaje"]}, {**d, **{k: [] for k in LISTAS}})
+
+
+def _en_json(x: dict) -> bytes:
+    """Un fichero de detalle."""
+    return (json.dumps(x, ensure_ascii=False, indent=1, allow_nan=False) + "\n").encode()
+
+
+class _Estaciones:
+    """`secciones.json`, escrito fila a fila según salen: con un robot entero son cientos de miles. Los mismos bytes que
+    `_en_json({"estaciones": [las filas]})`."""
+
+    def __init__(self, salida: Path):
+        self.destino, self.tmp = salida / SECCIONES, salida / f".{SECCIONES}.tmp"
+        self.huella, self.filas, self.escrito = hashlib.sha256(), 0, None
+
+    def _pon(self, texto: str):
+        x = texto.encode()
+        self.f.write(x)
+        self.huella.update(x)
+
+    def append(self, fila: dict):
+        self._pon((",\n  " if self.filas else "\n  ") +
+                  json.dumps(fila, ensure_ascii=False, indent=1, allow_nan=False).replace("\n", "\n  "))
+        self.filas += 1
+
+    def __enter__(self):
+        self.f = open(self.tmp, "wb")
+        self._pon('{\n "estaciones": [')
+        return self
+
+    def __exit__(self, mal, *_):
+        try:
+            with self.f:                            # con el disco lleno, también falla al cerrar
+                if mal is None:
+                    self._pon("\n ]\n}\n" if self.filas else "]\n}\n")
+            if mal is None:
+                os.replace(self.tmp, self.destino)
+                self.escrito = {"ruta": f"{SALIDA}/{SECCIONES}", "sha256": self.huella.hexdigest()}
+        finally:
+            self.tmp.unlink(missing_ok=True)
+
+
 def _escribir(salida: Path, nombre: str, contenido: bytes) -> dict:
     destino = salida / nombre
     tmp = salida / f".{nombre}.tmp"
-    tmp.write_bytes(contenido)
-    os.replace(tmp, destino)
+    try:
+        tmp.write_bytes(contenido)
+        os.replace(tmp, destino)
+    finally:
+        tmp.unlink(missing_ok=True)                 # el disco lleno: no queda ocupando
     return {"ruta": f"{SALIDA}/{nombre}", "sha256": hashlib.sha256(contenido).hexdigest()}
 
 

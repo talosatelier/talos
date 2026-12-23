@@ -3,7 +3,8 @@
 - La rodilla de probetas/_aguanta.py con sus recibos de se_imprime (sintéticos sin Bambu Studio), de medir, el
   fichero de cargas y el recibo de simula corrido en el proceso.
 - La petición del trabajador montada como la monta el núcleo y el recibo validado contra contratos/ (lo de
-  se_imprime/_comun, con la declaración de aguanta), y la ruta de detalle (`secciones.json`) con su huella."""
+  se_imprime/_comun, con la declaración de aguanta), y las rutas de detalle (`secciones.json`, `filas.json`) con su
+  huella."""
 
 from __future__ import annotations
 
@@ -54,13 +55,15 @@ def entradas_de(peticion: dict) -> tuple:
 
 def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
     out = SC.errores_de_contrato(recibo, trabajo, salida, DECLARACION)
-    x = (recibo.get("datos") or {}).get("estaciones")
-    if x is not None:
+    for campo in ("estaciones", "todas_las_filas"):
+        x = (recibo.get("datos") or {}).get(campo)
+        if x is None:
+            continue
         f = Path(salida).parent / x["ruta"]
         if not x["ruta"].startswith("salida/") or not f.is_file():
-            out.append(f"datos.estaciones.ruta {x['ruta']} no lleva a un fichero desde contexto.ruta_detalle")
+            out.append(f"datos.{campo}.ruta {x['ruta']} no lleva a un fichero desde contexto.ruta_detalle")
         elif hashlib.sha256(f.read_bytes()).hexdigest() != x["sha256"]:
-            out.append(f"datos.estaciones.sha256 no es la huella de {x['ruta']}")
+            out.append(f"datos.{campo}.sha256 no es la huella de {x['ruta']}")
     return out
 
 
@@ -118,3 +121,8 @@ class ConCarpeta(SC.ConCarpeta):
 def estaciones(rec: dict, salida: Path) -> list:
     return json.loads((Path(salida).parent / rec["datos"]["estaciones"]["ruta"]).read_text(encoding="utf-8"))[
         "estaciones"]
+
+
+def filas(rec: dict, salida: Path) -> dict:
+    """Las listas del recibo enteras: `uniones` (todas sus filas), `secciones`, `casos`, `a_mirar` y `zonas_sin_calcular`."""
+    return json.loads((Path(salida).parent / rec["datos"]["todas_las_filas"]["ruta"]).read_text(encoding="utf-8"))

@@ -208,6 +208,23 @@
       }
     },
     {
+      "id": "cabeza-contra-la-pieza-donde-rosca",
+      "que_prueba": "El reborde de una bandeja impresa queda 0,2 mm dentro de la cabeza de un tornillo que rosca en ella: la cabeza se mira también contra la pieza donde rosca (hasta 0.5.1, encajaba)",
+      "probeta": "probetas/conjunto_cabeza_contra_el_reborde.py",
+      "peticion": {
+        "solidos": [
+          "piezas/base.step",
+          "piezas/tapa.step"
+        ],
+        "fichas": []
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "choque_montado",
+        "salida": 1
+      }
+    },
+    {
       "id": "rodilla-sin-montaje",
       "que_prueba": "Sin `montaje` no hay «pasa»: no chocar montado no es poderse montar",
       "probeta": "probetas/conjunto_rodilla_sin_montaje.py",
