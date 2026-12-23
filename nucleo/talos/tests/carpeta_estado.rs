@@ -28,7 +28,7 @@ fn talos_estado_relativa_se_rechaza_en_todas_las_ordenes_y_no_crea_nada() {
     ] {
         let m = error_de_carpeta(&b.talos(&args));
         assert!(
-            m.contains("est-relativa") && m.contains("ruta absoluta"),
+            m.contains("est-relativa") && m.contains("absolute path"),
             "{args:?}: {m}"
         );
     }
@@ -52,9 +52,9 @@ fn una_carpeta_de_estado_que_es_un_fichero_un_enlace_roto_o_sin_permiso_lo_dice_
 
     let id = "a".repeat(64);
     for (carpeta, pista, tambien_estado) in [
-        (&fichero, "es un fichero", true),
-        (&roto, "enlace simbólico roto", true),
-        (&sin_permiso, "permiso de escritura", false),
+        (&fichero, "is a file", true),
+        (&roto, "broken symbolic link", true),
+        (&sin_permiso, "write permission", false),
     ] {
         b.env_extra = vec![("TALOS_ESTADO".into(), carpeta.display().to_string())];
         let m = error_de_carpeta(&b.talos(&["lanzar", p.to_str().unwrap()]));

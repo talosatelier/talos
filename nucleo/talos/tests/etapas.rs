@@ -422,7 +422,7 @@ fn un_proyecto_entero_se_cierra_etapa_a_etapa_y_solo_con_vales_y_recibos() {
         v["no_comprobado"][0]
             .as_str()
             .unwrap()
-            .contains("no puede distinguir"),
+            .contains("cannot tell"),
         "{v:#}"
     );
 }
@@ -906,7 +906,7 @@ fn un_conjunto_que_no_cuenta_por_su_sitio_su_extension_o_su_formato_se_avisa() {
     let v = p.etapas();
     assert_eq!(v["avisos"].as_array().unwrap().len(), 1, "{v:#}");
     let t = v["avisos"][0]["texto"].as_str().unwrap();
-    assert!(t.contains("y 20 más") && t.len() < 600, "{t}");
+    assert!(t.contains("and 20 more") && t.len() < 600, "{t}");
 }
 
 #[test]
@@ -1284,7 +1284,7 @@ fn lo_que_se_lee_del_encargo_tiene_un_tope_y_se_dice() {
     }
     let v = p.etapas();
     assert_eq!(motivos(&v, 1)[0], "no_se_lee", "{}", textos(&v, 1));
-    assert!(textos(&v, 1).contains("1000 ficheros"), "{}", textos(&v, 1));
+    assert!(textos(&v, 1).contains("1000 files"), "{}", textos(&v, 1));
 }
 
 #[test]
@@ -1317,10 +1317,10 @@ fn una_pagina_que_no_se_lee_no_es_un_proyecto_sin_pagina() {
     mira("1 MiB");
     std::fs::rename(&ruta, p.b.dir.join("PROYECTO.md")).unwrap();
     std::os::unix::fs::symlink(p.b.dir.join("PROYECTO.md"), &ruta).unwrap();
-    mira("enlace");
+    mira("link");
     std::fs::remove_file(&ruta).unwrap();
     std::fs::create_dir(&ruta).unwrap();
-    mira("fichero regular");
+    mira("regular file");
 }
 
 #[test]
@@ -1478,20 +1478,20 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
         (
             "recibos/muslo.se_imprime.json",
             vec![
-                "`cambios` wall_loops: 3 (del proyecto, 2)",
-                "`reglas` reglas.json (de serie, las de la orden): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
-                "`aceptados` aceptados.json (de serie, ninguno)",
+                "`cambios` wall_loops: 3 (the project's, 2)",
+                "`reglas` reglas.json (default, las de la orden): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
+                "`aceptados` aceptados.json (default, ninguno)",
             ],
         ),
         (
             "recibos/conjunto.simula.json",
-            vec!["`margen_minimo` 1,5 (de serie, 2)"],
+            vec!["`margen_minimo` 1.5 (default, 2)"],
         ),
         (
             "recibos/conjunto.aguanta.json",
             vec![
-                "`coeficiente_min` 0,1 (de serie, 1)",
-                "`materiales` materiales.json (de serie, la de la orden",
+                "`coeficiente_min` 0.1 (default, 1)",
+                "`materiales` materiales.json (default, la de la orden",
             ],
         ),
     ] {

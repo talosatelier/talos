@@ -160,5 +160,5 @@ rm -f "$D/relleno"
         ("75", Some("sin_espacio")),
         "{v}"
     );
-    assert!(v["mensaje"].as_str().unwrap().contains("lleno"), "{v}");
+    assert!(v["mensaje"].as_str().unwrap().contains("is full"), "{v}");
 }

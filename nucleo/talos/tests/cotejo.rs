@@ -100,7 +100,7 @@ fn un_recibo_retocado_no_entra_y_el_publicado_si() {
     cambiar(&b, "r.json", "forjado.json", |v| {
         v["datos"]["parametros"]["etiqueta"] = json!("b")
     });
-    let dice = ["«forjado.json»", "retocado", "Repite `primera`"];
+    let dice = ["“forjado.json”", "tampered with", "Repeat `primera`"];
     rechaza(
         &b,
         "segunda",
@@ -152,7 +152,7 @@ fn lo_que_se_hizo_antes_con_un_recibo_retocado_no_se_sirve_ni_vale_para_la_sigui
         "segunda",
         json!({ "recibo": "forjado.json" }),
         "recibo_retocado",
-        &["«forjado.json»"],
+        &["“forjado.json”"],
     );
     // En cadena (D-121): el recibo de `segunda` es el publicado, pero se hizo con uno que no.
     rechaza(
@@ -161,9 +161,9 @@ fn lo_que_se_hizo_antes_con_un_recibo_retocado_no_se_sirve_ni_vale_para_la_sigui
         json!({ "recibos": ["s_de_antes.json"] }),
         "recibo_retocado",
         &[
-            "«s_de_antes.json» se hizo con otro que no vale",
-            "«forjado.json» está retocado",
-            "Repite `primera` y después `segunda`",
+            "“s_de_antes.json” was made with another one that is not valid",
+            "“forjado.json” has been tampered with",
+            "Repeat `primera` and then `segunda`",
         ],
     );
     // Con la cadena buena, sí: y repetir un recibo en la lista no molesta.
@@ -179,7 +179,7 @@ fn lo_que_se_hizo_antes_con_un_recibo_retocado_no_se_sirve_ni_vale_para_la_sigui
         "tercera",
         json!({ "recibos": ["s.json", "s_forjado.json"] }),
         "recibo_retocado",
-        &["«s_forjado.json»", "Repite `segunda`,"],
+        &["“s_forjado.json”", "Repeat `segunda`,"],
     );
 }
 
@@ -190,9 +190,9 @@ fn un_recibo_de_otro_equipo_no_se_llama_retocado() {
     guardar(&otro, "primera", json!({ "etiqueta": "x" }), "r.json");
     std::fs::copy(otro.dir.join("r.json"), aqui.dir.join("de_otro.json")).unwrap();
     let dice = [
-        "no está en la carpeta de estado de aquí",
-        "No quiere decir que esté retocado",
-        "Repite `primera`",
+        "is not in this state folder",
+        "This does not mean it was tampered with",
+        "Repeat `primera`",
     ];
     rechaza(
         &aqui,
@@ -213,7 +213,7 @@ fn un_recibo_de_otro_equipo_no_se_llama_retocado() {
             "segunda",
             json!({ "recibo": f }),
             "recibo_sin_trabajo",
-            &["no es un recibo publicado por TALOS"],
+            &["is not a receipt published by TALOS"],
         );
     }
 }
@@ -230,7 +230,7 @@ fn si_el_estado_no_se_lee_no_se_da_por_bueno_ni_por_retocado() {
     let recibo = std::fs::read(dir.join("recibo.json")).unwrap();
     let args = json!({ "recibo": "r.json" });
     let no_se_sabe = |dice: &str| {
-        let dice = [dice, "No se sabe si está bien o mal"];
+        let dice = [dice, "There is no way to know whether it is right or wrong"];
         rechaza(&b, "segunda", args.clone(), "recibo_sin_contrastar", &dice)
     };
     let poner = |nombre: &str, bytes: &[u8]| {
@@ -238,7 +238,7 @@ fn si_el_estado_no_se_lee_no_se_da_por_bueno_ni_por_retocado() {
         std::fs::write(dir.join(nombre), bytes).unwrap();
     };
     poner("estado.json", b"{roto");
-    no_se_sabe("el estado de su trabajo no se lee");
+    no_se_sabe("the state of its job cannot be read");
     let mut v: Value = serde_json::from_slice(&estado).unwrap();
     v["formato"] = json!("talos-estado-interno/1");
     poner("estado.json", v.to_string().as_bytes());
@@ -246,16 +246,16 @@ fn si_el_estado_no_se_lee_no_se_da_por_bueno_ni_por_retocado() {
     v = serde_json::from_slice(&estado).unwrap();
     v["recibo_sha256"] = Value::Null;
     poner("estado.json", v.to_string().as_bytes());
-    no_se_sabe("no ha publicado todavía");
+    no_se_sabe("has not published any receipt yet");
     poner("estado.json", &estado);
     // Un `recibo.json` del trabajo que no es el que publicó el núcleo no vale de referencia, aunque sea igual al dado.
     let mut v: Value = serde_json::from_slice(&recibo).unwrap();
     v["mensaje"] = json!("Otro.");
     poner("recibo.json", v.to_string().as_bytes());
     std::fs::write(b.dir.join("r.json"), v.to_string()).unwrap();
-    no_se_sabe("no es el que publicó el núcleo");
+    no_se_sabe("is not the one the core published");
     std::fs::remove_file(dir.join("recibo.json")).unwrap();
-    no_se_sabe("no se lee");
+    no_se_sabe("cannot be read");
     poner("recibo.json", &recibo);
     std::fs::write(b.dir.join("r.json"), &recibo).unwrap();
     assert_eq!(pedir(&b, "segunda", args.clone()).0.codigo, 0);
@@ -273,7 +273,7 @@ fn un_recibo_que_no_cabe_lo_dice() {
         "segunda",
         json!({ "recibo": "r.json" }),
         "recibo_no_cabe",
-        &["«r.json»", "32 MiB"],
+        &["“r.json”", "32 MiB"],
     );
 }
 

@@ -334,7 +334,7 @@ class PorElNucleo(unittest.TestCase):
         self.assertEqual((rc2, otra), (rc1, rec1), "la segunda vez tiene que devolver el recibo guardado")
         self.assertEqual([p.name for p in (self.estado / "trabajos").iterdir()], [s["id_trabajo"]])
         registro = (self.estado / "trabajos" / s["id_trabajo"] / "registro.log").read_text(encoding="utf-8")
-        self.assertEqual(registro.count("arrancado en el turno"), 1, registro)
+        self.assertEqual(registro.count("started in slot"), 1, registro)
 
 
 @requiere_talos

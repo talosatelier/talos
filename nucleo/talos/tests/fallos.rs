@@ -71,7 +71,7 @@ fn recibo_del_trabajador_que_no_cumple_el_esquema_da_recibo_invalido() {
         assert_codigo(&r, "no_evaluable", "recibo_invalido");
         // El detalle técnico va al registro, no al recibo.
         assert!(
-            b.registro(&id).contains("recibo del trabajador:"),
+            b.registro(&id).contains("worker's receipt:"),
             "{variante}: sin detalle en el registro"
         );
     }
@@ -144,7 +144,7 @@ fn un_recibo_valido_con_salida_distinta_de_0_no_se_acepta() {
             r.json["mensaje"]
                 .as_str()
                 .unwrap()
-                .contains(&format!("código {rc}")),
+                .contains(&format!("code {rc}")),
             "{}",
             r.json
         );
@@ -194,7 +194,7 @@ fn una_orden_que_no_esta_en_los_ejecutores_da_orden_desconocida_sin_correr_nada(
     assert_codigo(&s, "rechazado", "orden_desconocida");
     assert_eq!(s.json["version_orden"], "0.0.0");
     let id = s.json["id_trabajo"].as_str().unwrap();
-    assert!(!b.registro(id).contains("arrancado"));
+    assert!(!b.registro(id).contains(" started in slot "));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn sin_systemd_run_no_hay_tope_y_el_trabajo_se_rechaza_salvo_que_se_permita_corr
     let r = b.esperar_recibo(&id, ESPERA_LARGA);
     assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
     assert_eq!(b.estado_interno(&id)["sin_tope"], true);
-    assert!(b.registro(&id).contains("sin tope"));
+    assert!(b.registro(&id).contains("no memory limit"));
 }
 
 #[test]
@@ -297,7 +297,7 @@ fn dos_estados_a_la_vez_sobre_un_supervisor_muerto_cierran_el_trabajo_una_sola_v
             recibos.windows(2).all(|w| w[0] == w[1]),
             "recibos distintos: {recibos:?}"
         );
-        let publicados = b.registro(&id).matches("recibo publicado").count();
+        let publicados = b.registro(&id).matches("receipt published").count();
         assert_eq!(
             publicados, 1,
             "ronda {ronda}: el trabajo se cerró {publicados} veces"
@@ -552,7 +552,7 @@ fn un_montaje_fuse_que_deja_el_trabajador_se_desmonta_al_cerrar_el_trabajo() {
     );
     std::fs::read_dir(punto.trim()).expect("la carpeta del montaje no se puede recorrer");
     assert!(
-        !b.registro(&id).contains("queda montado"),
+        !b.registro(&id).contains("still mounted"),
         "{}",
         b.registro(&id)
     );
@@ -581,7 +581,7 @@ fn sin_fusermount_el_cierre_no_falla_y_el_registro_dice_como_desmontar() {
     esperar_cierre(&b, &id);
     let registro = b.registro(&id);
     assert!(
-        registro.contains(&format!("queda montado {}", punto.trim()))
+        registro.contains(&format!("still mounted: {}", punto.trim()))
             && registro.contains(&format!("fusermount3 -u -z '{}'", punto.trim())),
         "{registro}"
     );
@@ -866,7 +866,7 @@ fn la_peticion_y_los_ejecutores_se_leen_con_tope_y_solo_de_ficheros_regulares() 
     let _ = escritor.join();
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["codigo"], "peticion_invalida", "{v}");
-    assert!(v["mensaje"].as_str().unwrap().contains("pasa de"), "{v}");
+    assert!(v["mensaje"].as_str().unwrap().contains("is over"), "{v}");
 }
 
 /// Un `systemd-run` falso delante en PATH: con `guion` como cuerpo.
@@ -939,7 +939,7 @@ fn un_recibo_json_que_no_publico_el_nucleo_no_vale_ni_aunque_llegue_primero() {
     assert_codigo(&r, "no_evaluable", "caida");
     assert_ne!(r.json["contexto"]["generado"], "1999-01-01T00:00:00+00:00");
     assert!(
-        b.registro(&id).contains("no lo publicó el núcleo"),
+        b.registro(&id).contains("the core did not publish it"),
         "{}",
         b.registro(&id)
     );
@@ -1075,7 +1075,7 @@ fn registro_log_tiene_tope_y_guarda_el_principio_el_final_y_cuanto_se_corto() {
     assert!(texto.contains("PRINCIPIO"), "falta el principio");
     assert!(texto.contains("FINAL"), "falta el final");
     assert!(
-        texto.contains("bytes de la salida del trabajador"),
+        texto.contains("bytes of the worker's output"),
         "no dice cuánto se cortó"
     );
     assert!(
@@ -1158,7 +1158,7 @@ fn estado_no_mata_un_grupo_de_control_ajeno_aunque_lo_diga_estado_json() {
     let _ = victima.kill();
     let _ = victima.wait();
     assert!(viva, "estado mató el ámbito ajeno {grupo}");
-    assert!(b.registro(&id).contains("se ignora"), "{}", b.registro(&id));
+    assert!(b.registro(&id).contains("ignored"), "{}", b.registro(&id));
 }
 
 #[test]

@@ -218,7 +218,7 @@ fn orden_desconocida_se_arregla_declarandola_y_volviendo_a_lanzar() {
     );
     let r = lanzar_p(&b, &p, false).json;
     assert_eq!(r["codigo"], "orden_desconocida", "{r}");
-    assert!(consejo(&r).contains("fichero de ejecutores"), "{r}");
+    assert!(consejo(&r).contains("executors file"), "{r}");
     e["ordenes"]["nueva"] = e["ordenes"]["operacion_falsa"].clone();
     b.poner_ejecutores(&e);
     let s = lanzar_p(&b, &p, false);

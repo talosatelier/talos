@@ -450,7 +450,7 @@ fn explicar_da_los_campos_del_conjunto_en_las_ordenes_que_lo_leen() {
         assert!(s.json["conjunto"]["piezas"][0]["colocacion"]["posicion_mm"].is_string());
         // Y se dice que se puede pedir, solo donde se puede.
         let mas = b.talos(&["explicar", orden]).json["mas"].to_string();
-        assert!(mas.contains("«conjunto»"), "{orden}: {mas}");
+        assert!(mas.contains("`conjunto`"), "{orden}: {mas}");
     }
     let s = b.talos(&["explicar", "medir", "--detalle", "conjunto"]);
     assert_eq!(
@@ -460,13 +460,13 @@ fn explicar_da_los_campos_del_conjunto_en_las_ordenes_que_lo_leen() {
     let m = s.json["mensaje"].as_str().unwrap();
     assert!(m.contains("aguanta, encaja, simula"), "{m}");
     let mas = b.talos(&["explicar", "medir"]).json["mas"].to_string();
-    assert!(!mas.contains("«conjunto»"), "{mas}");
+    assert!(!mas.contains("`conjunto`"), "{mas}");
     let s = b.talos(&["explicar", "--detalle", "conjunto"]);
     assert!(
         s.json["mensaje"]
             .as_str()
             .unwrap()
-            .contains("falta «orden»"),
+            .contains("`orden` is missing"),
         "{}",
         s.json
     );
