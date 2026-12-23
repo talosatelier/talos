@@ -672,3 +672,73 @@ fn ctrl_c_also_stops_the_loop_that_was_running_it() {
     assert_eq!(s.status.signal(), Some(libc::SIGINT));
     assert_eq!(vivos(&l), Vec::<i64>::new());
 }
+
+/// What could move, paint or reorder a terminal: none of it may be printed as it is.
+fn raw_controls(t: &str) -> String {
+    t.chars()
+        .filter(|c| (c.is_control() && *c != '\n') || "\u{2028}\u{202c}\u{202e}".contains(*c))
+        .collect()
+}
+
+#[test]
+fn with_json_an_unfinished_line_does_not_swallow_the_next_one() {
+    let b = banco("unfinished");
+    let s = correr(&b, &["exportar", ".", "unfinished", "--json"]);
+    assert_eq!(s.status.code(), Some(3));
+    let l = lineas(&s);
+    assert_eq!(l[l.len() - 2]["fase"], "mallando");
+    assert_eq!(l[l.len() - 1]["fallo"]["codigo"], "cortado");
+}
+
+#[test]
+fn nothing_it_prints_can_move_or_paint_the_terminal() {
+    let b = banco("paints");
+    let s = correr(&b, &["exportar", ".", "paints"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let (t, e) = (salida(&s), errores(&s));
+    assert!(t.contains("Inside:") && t.contains("drawkcab"), "{t}");
+    assert!(e.contains("drawkcab"), "{e}");
+    assert_eq!(raw_controls(&t), "", "{t:?}");
+    assert_eq!(raw_controls(&e), "", "{e:?}");
+    let s = correr(&b, &["exportar", ".", "fails-painting"]);
+    assert_eq!(s.status.code(), Some(2));
+    assert!(errores(&s).contains("drawkcab"), "{}", errores(&s));
+    assert_eq!(raw_controls(&errores(&s)), "", "{:?}", errores(&s));
+
+    // With --json, the same text written another way.
+    let s = correr(&b, &["exportar", ".", "fails-painting", "--json"]);
+    assert_eq!(raw_controls(&salida(&s)), "", "{:?}", salida(&s));
+    assert_eq!(
+        lineas(&s).pop().unwrap()["fallo"]["texto"],
+        "No room: \x1b[31mred\u{9b}1m \u{202e}drawkcab\u{202c}\u{2028}."
+    );
+}
+
+/// The project's folder and the Python can also be called anything.
+#[test]
+fn a_path_that_paints_is_shown_clean_and_the_line_that_opens_it_still_opens_it() {
+    let b = banco("folder");
+    let name = "a\x1b[31mred\u{9b}1m \u{202e}drawkcab\u{2028}\nit's \\ here";
+    std::fs::create_dir(b.dir.join(name)).unwrap();
+    let s = correr(&b, &["exportar", name, "hecho"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let t = salida(&s);
+    assert_eq!(raw_controls(&t), "", "{t:?}");
+    assert!(t.lines().next().unwrap().contains("it's"), "{t}");
+    let file = format!("--mjcf={}", robot(&b.dir.join(name), "hecho_mjcf"));
+    assert_eq!(pasted(&t).pop(), Some(file));
+
+    let argv = json!([
+        "/no/\u{9b}31m\u{202e}python",
+        "-m",
+        "talos_trabajadores.simula"
+    ]);
+    let b = Banco::con("exportar-painted-python", ejecutores(argv));
+    for json in [&["--json"][..], &[]] {
+        let s = correr(&b, &[&["exportar", ".", "hecho"], json].concat());
+        assert_eq!(s.status.code(), Some(3));
+        let all = salida(&s) + &errores(&s);
+        assert!(all.contains("python"), "{all}");
+        assert_eq!(raw_controls(&all), "", "{all:?}");
+    }
+}

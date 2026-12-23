@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 FASES = ("leyendo", "mallando", "escribiendo", "comprobando", "guardando")
-PAINT = "\x1b[31mred\x9b1m \u202edrawkcab\u202c"       # C0, C1 and direction: the real one also prints them as they are
+PAINT = "\x1b[31mred\x9b1m \u202edrawkcab\u202c\u2028"       # C0, C1, direction and line: the real one also prints them as they are
 
 
 def decir(x):
@@ -81,7 +81,7 @@ def main():
         sys.stdout.write('{"fase": "mallando"}')
         sys.exit(1)
     if como == "fails-painting":
-        decir({"fallo": {"codigo": "sin_sitio", "texto": f"No room: {PAINT}."}})
+        print('{"fallo":\r', json.dumps({"codigo": "sin_sitio", "texto": f"No room: {PAINT}."}, ensure_ascii=False), "}", flush=True)
         sys.exit(1)
     if como == "paints":
         decir({"fase": PAINT})

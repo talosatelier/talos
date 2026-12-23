@@ -55,7 +55,7 @@ struct Fallo {
 fn mal(codigo: &str, texto: impl Into<String>) -> Fallo {
     Fallo {
         codigo: codigo.into(),
-        texto: texto.into(),
+        texto: clean(&texto.into()),
         dicho: false,
         sale: 3,
     }
@@ -287,7 +287,9 @@ impl Fin {
         }
         if json {
             let mut salida = std::io::stdout();
-            let _ = salida.write_all(l).and_then(|()| salida.flush());
+            let _ = salida
+                .write_all(one_json_line(l).as_bytes())
+                .and_then(|()| salida.flush());
         }
         if x["hecho"].is_object() {
             self.hecho = Some(x["hecho"].clone());
@@ -548,7 +550,7 @@ fn es_carpeta(n: &str) -> bool {
 /// `apartada`: la de antes, si no estaba como se dejó, con su nombre de ahora si se entiende.
 fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<String>>) -> String {
     let sitio = p.proyecto.join("exportado").join(ident);
-    let mut d = vec![format!("Exportado en {}", sitio.display())];
+    let mut d = vec![format!("Exportado en {}", clean(&sitio.to_string_lossy()))];
     match p.formato.as_str() {
         "mjcf" => {
             let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
@@ -651,14 +653,35 @@ fn cuantos(n: usize, uno: &str, varios: &str) -> String {
     format!("{n} {}", if n == 1 { uno } else { varios })
 }
 
-/// Un texto que viene del proyecto, para la terminal: sin caracteres de control, que podrían moverla o pintarla, y con tope.
+/// Could move the terminal, paint it, start a line, or show a text in another order (the marks for text from right to left).
+fn disturbs(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+fn clean(t: &str) -> String {
+    t.replace(disturbs, " ")
+}
+
+/// One of the program's answers, which is valid JSON, alone in its line even if it was cut off. What could disturb the
+/// terminal goes as `\uXXXX`, which inside a text says the same; outside of one there can only be blanks.
+fn one_json_line(l: &[u8]) -> String {
+    let mut out = String::new();
+    for c in String::from_utf8_lossy(l).trim_ascii_end().chars() {
+        match c {
+            _ if !disturbs(c) => out.push(c),
+            _ if c.is_ascii_whitespace() => out.push(' '),
+            _ => out += &format!("\\u{:04x}", c as u32),
+        }
+    }
+    out + "\n"
+}
+
+/// Un texto que viene del proyecto, para la terminal: limpio y con tope.
 fn llano(t: &str, max: usize) -> String {
-    let limpio = t
-        .trim_end()
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c });
-    let mut corto: String = limpio.clone().take(max).collect();
-    if limpio.count() > max {
+    let limpio = clean(t.trim_end());
+    let mut corto: String = limpio.chars().take(max).collect();
+    if limpio.chars().count() > max {
         corto.push('…');
     }
     corto
@@ -670,6 +693,17 @@ fn entre_comillas(a: &OsStr) -> String {
     let simple = |c: char| c.is_ascii_alphanumeric() || "/._-+:@%".contains(c);
     if !t.is_empty() && t.chars().all(simple) {
         t.into_owned()
+    } else if t.contains(disturbs) {
+        // `$'…'`, which names by their bytes the characters that cannot be shown.
+        let mut out = String::new();
+        for c in t.chars() {
+            match c {
+                _ if disturbs(c) => out.extend(c.to_string().bytes().map(|b| format!("\\{b:03o}"))),
+                '\'' | '\\' => out.extend(['\\', c]),
+                _ => out.push(c),
+            }
+        }
+        format!("$'{out}'")
     } else {
         format!("'{}'", t.replace('\'', r"'\''"))
     }
