@@ -1,0 +1,676 @@
+{
+  "format": "talos-command/1",
+  "name": "prints",
+  "version": "0.6.0",
+  "description": "Slices a part with the slicer project it is given and looks at the G-code in fine detail (walls, gaps, detail, excess, widths). It answers whether the part prints as it is, with the receipt of what it measured.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "parts",
+      "project"
+    ],
+    "properties": {
+      "parts": {
+        "description": "Paths of the parts, relative to the base folder: STL, or STEP with a single closed solid. Several = pieces of the same object.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "part"
+      },
+      "project": {
+        "description": "Path of the slicer's 3MF project: printer, material and settings come from it. It is never modified.",
+        "type": "string",
+        "x-role": "project"
+      },
+      "rules": {
+        "description": "Path of a file of process rules. If missing, the default ones of the command.",
+        "type": "string",
+        "x-role": "rules"
+      },
+      "accepted": {
+        "description": "Path of the file of findings accepted with a reason. It changes the verdict: it counts as an input, with its fingerprint.",
+        "type": "string",
+        "x-role": "accepted"
+      },
+      "overrides": {
+        "description": "Slicer settings requested to be different from those of the project, key → value.",
+        "type": "object"
+      },
+      "layers": {
+        "description": "Look only at these layers [from, to]. The receipt comes out with `complete: false` and never “passes”.",
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    }
+  },
+  "data": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "slicing",
+      "gate"
+    ],
+    "properties": {
+      "slicing": {
+        "description": "Receipt of the slicing. If the slicer failed, an object with `error`, `reason` and `log`. null if slicing was not even attempted. Open: it is closed with the migration inventory. Its paths (`3mf`, `log`, `result`, `input`) are relative to `context.detail_path` (they start with `output/`), like those of `gate` and `meshes` (0.6.0). `filament_density_g_cm3` and `filament_diameter_mm` are still here (`measure` reads them) and are the same as `print_settings.material`. `support_g` includes the raft.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "gate": {
+        "description": "Small receipt of the G-code gate, or null if it was not looked at. Every file path it names (`receipt`, `process`, `input.3mf`, those of the commands in `next_commands` and the rules file of `changed_rules`) is relative to `context.detail_path` and starts with `output/`; a bare name of a part or a project is that of the input; `process` is null if the analysis stopped before reading the rules. Open in v0.1.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "meshes": {
+        "description": "For each part that came in STEP, the mesh taken from it with OCCT, which is the one that was sliced and looked at: `part` (its input path), `path` (relative to `context.detail_path`), `sha256`, `triangles` and `tolerance_mm`. Not there if every part is an STL.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "print_settings": {
+        "description": "The settings that govern the mass and the strength of the part, as they were applied to the part: the settings block of the G-code (“; key = value”, the global ones) with what the object and the plate of the sliced 3MF put on top (an object with wall_loops 6 leaves the header at 2), not as the project asked for them. It is there whenever there is slicing. Fixed units: mm, %, °C, g/cm³. With several filaments, what is per filament (material, temperatures) is a list, in the order of the header. `keys`: which header key each field comes from (dotted field → key); what the header does not have is null and its field goes to `missing`. `orientation` is fixed: the part is sliced as it is in its file.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "material",
+          "layer_height_mm",
+          "perimeters",
+          "infill_pct",
+          "top_solid_layers",
+          "bottom_solid_layers",
+          "supports",
+          "raft",
+          "orientation",
+          "origin",
+          "keys",
+          "derived",
+          "sources",
+          "unresolved",
+          "missing"
+        ],
+        "properties": {
+          "material": {
+            "description": "`type` (filament_type), `profile` (filament_settings_id), `density_g_cm3` (filament_density), `diameter_mm` (filament_diameter).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "profile": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "density_g_cm3": {
+                "type": [
+                  "number",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                }
+              },
+              "diameter_mm": {
+                "type": [
+                  "number",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "nozzle_mm": {
+            "description": "nozzle_diameter.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "layer_height_mm": {
+            "description": "layer_height.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "first_layer_height_mm": {
+            "description": "initial_layer_print_height.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "line_width_mm": {
+            "description": "Line widths in mm (those the header gives in % of the nozzle, already converted to mm): general (line_width), first_layer (initial_layer_line_width), outer_wall (outer_wall_line_width), inner_wall (inner_wall_line_width), infill (sparse_infill_line_width), solid_infill (internal_solid_infill_line_width), top_surface (top_surface_line_width), support (support_line_width).",
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "perimeters": {
+            "description": "Number of walls (wall_loops).",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "infill_pct": {
+            "description": "sparse_infill_density, in %.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "infill_pattern": {
+            "description": "sparse_infill_pattern.",
+            "type": [
+              "string",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "top_solid_layers": {
+            "description": "top_shell_layers.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bottom_solid_layers": {
+            "description": "bottom_shell_layers.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "min_top_solid_thickness_mm": {
+            "description": "top_shell_thickness (0: it does not govern).",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_bottom_solid_thickness_mm": {
+            "description": "bottom_shell_thickness (0: it does not govern).",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "vase_mode": {
+            "description": "spiral_mode.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "supports": {
+            "description": "`enabled` (enable_support), `type` (support_type), `from_bed_only` (support_on_build_plate_only).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "from_bed_only": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          },
+          "brim": {
+            "description": "Brim: `type` (brim_type) and `width_mm` (brim_width).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": [
+                  "string",
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "width_mm": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "raft": {
+            "description": "Raft: `layers` (raft_layers).",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "layers": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "nozzle_temperature_c": {
+            "description": "nozzle_temperature.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "first_layer_nozzle_temperature_c": {
+            "description": "nozzle_temperature_initial_layer.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "bed": {
+            "description": "curr_bed_type.",
+            "type": [
+              "string",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "bed_temperature_c": {
+            "description": "That of the bed in `bed` (textured_plate_temp, hot_plate_temp, cool_plate_temp, eng_plate_temp, supertack_plate_temp or textured_cool_plate_temp); null if the bed is not one of those.",
+            "type": [
+              "number",
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            }
+          },
+          "orientation": {
+            "description": "Always “as in the part file: +Z up”: the command does not turn the part; it is the same one `holds` uses for the layers.",
+            "const": "as in the part file: +Z up"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "derived": {
+            "type": "object",
+            "description": "Fields that are not the setting as it is but what the slicer does with it, and how they are calculated (e.g. `top_solid_layers`: with top_shell_thickness, the thickness governs). Their key in `keys` is the main one.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "sources": {
+            "type": "object",
+            "description": "Where each field comes from (dotted field → “header”: the settings block of the G-code, the global ones; “object” or “plate”: what the object or the plate of the sliced 3MF put on top, which is what was applied to the part).",
+            "additionalProperties": {
+              "enum": [
+                "header",
+                "object",
+                "plate"
+              ]
+            }
+          },
+          "unresolved": {
+            "type": "object",
+            "description": "Fields for which it is not known for certain which setting was applied to the part (a piece of the object changes it only for itself, or the objects on the plate have it different), with the reason: they are null and go to `missing`, and the verdict is not “passes” (check_not_done).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "skins": {
+        "description": "Top and bottom layers and infill checked in the G-code against the mesh (not in the settings): `faces_without_skin` (faces up or down wider than the walls with less than `thresholds.min_skin_coverage` of their interior under plastic of the part in their layer; the first 20, worst first, and how many there are in `n_faces_without_skin`), `faces_checked`, `empty_layers` (layers with the interior below `thresholds.min_infill_coverage`; the first 20 and `n_empty_layers`), `layers_with_interior`, `walls_width_mm` (with the walls counted in the G-code if they could be counted; if not, with wall_loops), `no_solid_layers` (sides where the applied setting leaves 0 solid layers and the mesh has at least 2 mm² of faces toward that side, at the bottom not counting those resting on the bed: `side`, `setting`, `mesh_area_mm2` and `lines` = runs of Top surface or Bottom surface of the part in the G-code; with 0 lines missing_skin applies, with any, check_not_done), `perimeters` (`setting`: the wall_loops applied to the part; `in_gcode`: walls crossed by a ray going inward from the longest side of the cut, median of `layers_counted` layers in the middle of the part, or null) and `thresholds`. With `checked` false, `reason` (and `partial` if it was because of `layers`). Not there if the G-code was not looked at.",
+        "type": "object",
+        "required": [
+          "checked"
+        ],
+        "properties": {
+          "checked": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "short": {
+    "to_detail": [
+      "print_settings.keys",
+      "print_settings.sources",
+      "print_settings.derived",
+      "print_settings.origin",
+      "print_settings.orientation",
+      "slicing.3mf",
+      "slicing.settings.header_keys",
+      "slicing.settings.project_keys",
+      "slicing.settings.explained_by_reason",
+      "slicing.settings.equal",
+      "slicing.settings.n_only_in_header",
+      "slicing.object_settings",
+      "slicing.appimage",
+      "slicing.box_on_bed",
+      "slicing.layers_counted",
+      "slicing.offset",
+      "slicing.input",
+      "slicing.filament_density_g_cm3",
+      "slicing.filament_diameter_mm",
+      "slicing.filament_total_g",
+      "slicing.filament_mm_by_category",
+      "slicing.filament_mm_by_type",
+      "slicing.filament_total_mm",
+      "slicing.filaments",
+      "slicing.custom_g",
+      "slicing.grams_by_category",
+      "slicing.tool",
+      "slicing.parts",
+      "slicing.project",
+      "slicing.relative_M83",
+      "slicing.result",
+      "slicing.slicing_seconds",
+      "slicing.support_used",
+      "slicing.model_time",
+      "slicing.time_s",
+      "slicing.slicer_version",
+      "slicing.gcode_max_z",
+      "gate.accepted_file",
+      "gate.level_criteria",
+      "gate.input",
+      "gate.fingerprint",
+      "gate.process",
+      "gate.next_commands",
+      "meshes"
+    ],
+    "thresholds": {
+      "walls": [
+        "min_lines",
+        "wall_min_perimeters_level"
+      ],
+      "gaps": [
+        "min_gap",
+        "min_printable_gap"
+      ],
+      "detail": [
+        "min_detail",
+        "detail_tolerance"
+      ],
+      "detail_z": [
+        "min_detail",
+        "detail_tolerance"
+      ],
+      "excess": [
+        "min_detail",
+        "excess_tolerance"
+      ],
+      "widths": [
+        "min_width"
+      ],
+      "missing_skin": [
+        "min_skin_coverage"
+      ],
+      "empty_infill": [
+        "min_infill_coverage"
+      ],
+      "part_larger_than_bed": [
+        "bed_xy",
+        "print_height"
+      ]
+    },
+    "yardstick": {
+      "accepted": {
+        "default": "none",
+        "at": "gate.accepted"
+      },
+      "overrides": {
+        "default": "the settings of the 3MF project",
+        "at": "slicing.overrides"
+      },
+      "rules": {
+        "default": "those of the command",
+        "at": "gate.changed_rules"
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "ready",
+      "verdict": "passes",
+      "sentence": "It prints: {layers} layers, {grams} g, {time}. No findings."
+    },
+    {
+      "code": "ready_with_items_to_review",
+      "verdict": "to_review",
+      "sentence": "It prints, with {n} findings to review."
+    },
+    {
+      "code": "empty_infill",
+      "verdict": "to_review",
+      "sentence": "It prints, but it is empty inside in {n} of {total} layers: it does not spread the mass or hold like the solid of the CAD."
+    },
+    {
+      "code": "body_only_on_support",
+      "verdict": "to_review",
+      "sentence": "It prints, but {parts} sits entirely on support: it rests neither on the bed nor on another piece; check that the support holds it and that it can be removed."
+    },
+    {
+      "code": "unexplained_settings",
+      "verdict": "to_review",
+      "sentence": "Sliced, but {n} settings of the G-code differ from the project with no known cause."
+    },
+    {
+      "code": "failures_in_gcode",
+      "verdict": "fails",
+      "sentence": "It does not print as it is: {n_zones} zones with failures. The worst: {worst}."
+    },
+    {
+      "code": "relaxed_rule_not_accepted",
+      "verdict": "fails",
+      "sentence": "The rules {rules} are relaxed compared with the default ones and nobody has accepted it."
+    },
+    {
+      "code": "part_larger_than_bed",
+      "verdict": "fails",
+      "sentence": "The part does not fit on the project's bed."
+    },
+    {
+      "code": "part_not_on_bed",
+      "verdict": "fails",
+      "sentence": "The part does not rest on the bed: {reason}."
+    },
+    {
+      "code": "no_layers",
+      "verdict": "fails",
+      "sentence": "The slicer produces no layers for the part: {reason}."
+    },
+    {
+      "code": "setting_not_applied",
+      "verdict": "fails",
+      "sentence": "Sliced, but {n} settings of the project did not reach the G-code."
+    },
+    {
+      "code": "missing_skin",
+      "verdict": "fails",
+      "sentence": "The solid layer is missing on {n} faces of the part (the worst: {worst}): it is sliced open, not like the solid of the CAD."
+    },
+    {
+      "code": "partial_with_failures",
+      "verdict": "fails",
+      "sentence": "Only a portion was checked and there are already {n_zones} zones with failures."
+    },
+    {
+      "code": "partial_without_failures",
+      "verdict": "not_evaluable",
+      "sentence": "Only a portion was checked, with no failures in it.",
+      "what_would_work": "Run it again without `layers` to check the whole part."
+    },
+    {
+      "code": "check_not_done",
+      "verdict": "not_evaluable",
+      "sentence": "Could not be checked: {what}.",
+      "what_would_work": "Slice with a project whose G-code has the data missing from the header."
+    },
+    {
+      "code": "unknown_line_type",
+      "verdict": "not_evaluable",
+      "sentence": "The G-code has a line type that the command does not know: {type}.",
+      "what_would_work": "Use a supported version of the slicer, or a version of the command that knows that type."
+    },
+    {
+      "code": "slicing_failed",
+      "verdict": "not_evaluable",
+      "sentence": "The slicer did not finish: {reason}.",
+      "what_would_work": "Open the slicing log in the detail folder."
+    },
+    {
+      "code": "slicer_warning",
+      "verdict": "not_evaluable",
+      "sentence": "The slicer warns about something this command does not check: {warnings}.",
+      "what_would_work": "Fix what the warning says (for example, rest the part on the bed or turn on supports in the project) and run it again; the command does not check overhangs or regions in mid-air."
+    },
+    {
+      "code": "invalid_project",
+      "verdict": "rejected",
+      "sentence": "The project cannot be read: {reason}.",
+      "what_would_work": "A complete project 3MF saved by the slicer."
+    },
+    {
+      "code": "unsupported_project",
+      "verdict": "rejected",
+      "sentence": "The project is not of a supported type: {reason}.",
+      "what_would_work": "A project of one of the types that `explain` lists."
+    },
+    {
+      "code": "part_not_found",
+      "verdict": "rejected",
+      "sentence": "The part {path} does not exist.",
+      "what_would_work": "An existing path relative to the base folder.",
+      "retired": true
+    },
+    {
+      "code": "unsupported_format",
+      "verdict": "rejected",
+      "sentence": "The part {path} is neither an STL nor a STEP.",
+      "what_would_work": "Export the part to STEP (one solid) or to STL."
+    },
+    {
+      "code": "invalid_solid",
+      "verdict": "rejected",
+      "sentence": "The part {path} is not a valid STEP solid: {reason}.",
+      "what_would_work": "A STEP with a single closed solid per file; `measure` says what is wrong with this one."
+    },
+    {
+      "code": "invalid_rules",
+      "verdict": "rejected",
+      "sentence": "The rules are not valid: {reason}.",
+      "what_would_work": "A rules file with known names and consistent values (`explain` lists them)."
+    },
+    {
+      "code": "unknown_setting",
+      "verdict": "rejected",
+      "sentence": "The setting {key} does not exist in the slicer.",
+      "what_would_work": "A setting key that exists in the project."
+    },
+    {
+      "code": "invalid_override",
+      "verdict": "rejected",
+      "sentence": "The change {key} = {value} is not valid.",
+      "what_would_work": "A value of the type and range that setting accepts."
+    },
+    {
+      "code": "invalid_layers",
+      "verdict": "rejected",
+      "sentence": "The requested layers are not valid: {reason}.",
+      "what_would_work": "`layers` as [from, to] with from ≤ to, or without `layers` to check the whole part."
+    },
+    {
+      "code": "invalid_accepted",
+      "verdict": "rejected",
+      "sentence": "The file of accepted findings cannot be read: {reason}.",
+      "what_would_work": "A file of accepted findings written by `accept`."
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "format": "talos-cases/1",
+  "command": "holds",
+  "note": "Block C6 (30-11-2026). The base of each case is left by its test_part (test_parts/aguanta_*.py, the common part in _aguanta.py): the assembly, its STEP files, the datasheet, the receipts of prints and measure and the loads file of simulate run on them; the base request is _aguanta.PETICION. The last four, from brief C12 (20-12-2026): parts where a hole, a corner or an opening governs (_aguanta_formas.py). Only rodilla-sana really slices: without Bambu Studio it is left “NO CORRIDO” by the terminal and by MCP and, against the operation, it runs with the synthetic prints. No case expects “passes”: the default table is not verified with test parts printed and broken (D-048).",
+  "cases": [
+    {
+      "id": "rodilla-sana",
+      "what_it_tests": "The sound knee (without the top screws of the thigh, Ø18 discs, tibia lying down and solid), with its real prints, holds by calculation and comes out “to review”: material not verified",
+      "test_part": "test_parts/aguanta_rodilla_sana.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "holds_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-sana-sintetica",
+      "what_it_tests": "The same sound knee with synthetic prints (runs without Bambu Studio): “to review”",
+      "test_part": "test_parts/aguanta_rodilla_sintetica.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "holds_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-de-serie",
+      "what_it_tests": "The default knee (the one of fits and simulate) does not hold: the front arm of the tibia, standing and with 1.4 mm in the recess, with the stall torque",
+      "test_part": "test_parts/aguanta_rodilla_de_serie.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-pared-fina",
+      "what_it_tests": "The sound tibia with a 1.4 mm wall in the recess does not hold the stall torque even though it is lying down and solid",
+      "test_part": "test_parts/aguanta_rodilla_pared_fina.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-capas-en-contra",
+      "what_it_tests": "The same tibia does not hold printed standing and does lying down: the bar works in tension between layers and the proposal is to lay it down",
+      "test_part": "test_parts/aguanta_rodilla_capas_en_contra.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-al-borde",
+      "what_it_tests": "A screw of the thigh 1.5 mm from the edge, less than 1.5·d: it does not hold, by rule",
+      "test_part": "test_parts/aguanta_rodilla_tornillo_al_borde.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "connection_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-material-desconocido",
+      "what_it_tests": "The print receipt of the tibia names a material that is not in the table",
+      "test_part": "test_parts/aguanta_rodilla_material_raro.py",
+      "request": {},
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "unknown_material",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "rodilla-cargas-ajenas",
+      "what_it_tests": "The loads are from another assembly (the same one with another foot)",
+      "test_part": "test_parts/aguanta_rodilla_cargas_ajenas.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "loads_of_another_assembly",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "cargas-rotas",
+      "what_it_tests": "A half-written loads file",
+      "test_part": "test_parts/aguanta_rodilla_cargas_rotas.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_loads",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "cargas-que-no-cuadran",
+      "what_it_tests": "A cut point moved 0.01 mm: holds's own kinematics does not put it at the center of its connections",
+      "test_part": "test_parts/aguanta_rodilla_cargas_movidas.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_loads",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "rodilla-pieza-sin-impresion",
+      "what_it_tests": "The print receipt of the tibia is missing",
+      "test_part": "test_parts/aguanta_rodilla_sintetica.py",
+      "request": {
+        "print_receipts": [
+          "receipts/muslo.prints.json"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "part_without_print_receipt",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "materiales-sin-fuente",
+      "what_it_tests": "A table of materials with a value without a source",
+      "test_part": "test_parts/aguanta_rodilla_materiales_rotos.py",
+      "request": {
+        "materials": "materials/rotos.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_materials",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "solido-sin-pasar",
+      "what_it_tests": "The assembly names a STEP that does not arrive in `solids`",
+      "test_part": "test_parts/aguanta_rodilla_sintetica.py",
+      "request": {
+        "solids": [
+          "parts/muslo.step"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "reference_without_input",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "pata-dos-servos",
+      "what_it_tests": "The leg with the hip servo the other way round runs whole; in stall_rodilla the added torque goes through every cut up to the hip (D-062). Since 0.4.0 the tibia between its two screws governs (0.116: each one carries 83 N), which was not calculated before; the 2.5 mm plate of the hip does not hold the crushing under cadera_a_1 either (0.266)",
+      "test_part": "test_parts/aguanta_pata_dos_servos.py",
+      "request": {
+        "solids": [
+          "parts/pata2_cadera.step",
+          "parts/pata2_muslo.step",
+          "parts/pata2_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_pata.json"
+        ],
+        "measure_receipts": [
+          "medidas/pata2_cadera.measure.json",
+          "medidas/pata2_muslo.measure.json",
+          "medidas/pata2_tibia.measure.json"
+        ],
+        "print_receipts": [
+          "receipts/pata2_cadera.prints.json",
+          "receipts/pata2_muslo.prints.json",
+          "receipts/pata2_tibia.prints.json"
+        ],
+        "loads": "loads.json"
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "materiales-de-quien-pide",
+      "what_it_tests": "The part of `rodilla-capas-en-contra`, which does not hold with the default table, holds with a table from the requester that gives it ten times the strength: the short receipt has the whole table",
+      "test_part": "test_parts/aguanta_rodilla_materiales_propios.py",
+      "request": {
+        "materials": "materials/propios.json"
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "holds_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "coeficiente-de-quien-pide",
+      "what_it_tests": "The same part with the minimum safety factor (0.1 instead of 1) and the section step (2 mm instead of 1) set by the requester: it no longer fails, and the short receipt says so",
+      "test_part": "test_parts/aguanta_rodilla_capas_en_contra.py",
+      "request": {
+        "min_safety_factor": 0.1,
+        "section_step_mm": 2
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "holds_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "cargas-retocadas",
+      "what_it_tests": "The loads of the default knee at one fifth (probe h2 of C8, D-065): they follow their schema and are of their assembly, but are not the ones the simulation published (D-142)",
+      "test_part": "test_parts/aguanta_rodilla_cargas_retocadas.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "loads_of_another_simulation",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "simulacion-de-otra-orden",
+      "what_it_tests": "A receipt that is not from `simulate` does not say which loads are the right ones",
+      "test_part": "test_parts/aguanta_rodilla_sintetica.py",
+      "request": {
+        "simulate_receipt": "receipts/tibia.prints.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_simulate_receipt",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "impresion-retocada",
+      "what_it_tests": "The `prints` receipt of the tibia with more walls than it has, changed by hand, does not get to calculate (D-140)",
+      "test_part": "test_parts/aguanta_rodilla_sintetica.py",
+      "request": {},
+      "edits": {
+        "receipts/tibia.prints.json": {
+          "data.print_settings.perimeters": 12
+        }
+      },
+      "expected": {
+        "error": "edited_receipt",
+        "exit_code": 3
+      }
+    },
+    {
+      "id": "brazos-estrechos",
+      "what_it_tests": "The sound knee with 10.6 mm arms: 0.3.0 gave it 1.03 and by finite elements it has 0.97; it does not hold at the start of the arm, next to the screws of the output plate",
+      "test_part": "test_parts/aguanta_brazos_estrechos.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "lengueta-entre-tornillos",
+      "what_it_tests": "An 18 × 2 mm tongue with a hub and 1 kg: 0.3.0 gave it 1.5 without calculating the tongue; by finite elements it has 0.20",
+      "test_part": "test_parts/aguanta_lengueta.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "placa-con-agujero",
+      "what_it_tests": "A plate with a Ø8 hole in tension: at the edge of the hole the stress is 2.24 times that of the net section (textbook case)",
+      "test_part": "test_parts/aguanta_placa_con_agujero.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "hueco-de-lados-torcidos",
+      "what_it_tests": "An opening with skewed sides: what is calculated gives 1.5 and by finite elements it has 0.61; it cannot be calculated, the zone is named and no safety factor is given",
+      "test_part": "test_parts/aguanta_hueco_torcido.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "zone_not_calculated",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-puente-fino",
+      "what_it_tests": "The sound knee with a 4 mm bridge between the two arms: 0.4.0 gave it 1.15 without looking at the bridge; it does not hold the stall torque across the layers (by finite elements, 0.94)",
+      "test_part": "test_parts/aguanta_rodilla_puente_fino.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "brazo-de-lado",
+      "what_it_tests": "An arm with 1 kg at one side of the part: 0.4.0 gave it 2.01 because it is not on the straight line between the output plate and the tip; by finite elements it has 0.30",
+      "test_part": "test_parts/aguanta_brazo_de_lado.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "ranura-atravesada",
+      "what_it_tests": "A 13 × 5 mm adjustment slot across the load: 0.4.0 took it for a notch and gave it 1.03; by finite elements it has 0.61",
+      "test_part": "test_parts/aguanta_ranura_atravesada.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "section_does_not_hold",
+        "exit_code": 1
+      }
+    }
+  ]
+}

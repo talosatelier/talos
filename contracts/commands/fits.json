@@ -1,0 +1,504 @@
+{
+  "format": "talos-command/1",
+  "name": "fits",
+  "version": "0.5.2",
+  "description": "Checks that an assembly (STEP or STL parts) fits: collisions as assembled and when turning, named clearances, each screw through its holes, holding what it joins, lined up with its fixing and with a length that fits, and the assembly sequence gone through step by step with its clearance, the gap each screw closes between what it joins and the zones each component needs free (connectors, cables).",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "assembly",
+      "solids"
+    ],
+    "properties": {
+      "assembly": {
+        "description": "Path of the assembly (`talos-assembly/1`).",
+        "type": "string",
+        "x-role": "assembly"
+      },
+      "solids": {
+        "description": "Paths of all the STEP files the assembly and its datasheets name, and of the parts that come as STL (told apart by the extension `.stl`: a closed, oriented mesh with a single body, in millimeters). What the assembly names and is not here is rejected.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "solid"
+      },
+      "datasheets": {
+        "description": "Paths of the datasheets of the bought components the assembly names.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-role": "datasheet"
+      },
+      "step_deg": {
+        "description": "Step of the sweep of the joints. If missing, the default one of each joint: the largest, in tenths of a degree between 0.5° and 5°, with which the point of what turns farthest from the axis travels 1 mm at most between two angles looked at. A requested step that goes over it is left to review (`coarse_sweep`).",
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    }
+  },
+  "data": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "collisions",
+      "clearances",
+      "connections",
+      "sweep",
+      "assembly_steps",
+      "to_review",
+      "not_in_assembly_steps",
+      "zones"
+    ],
+    "properties": {
+      "collisions": {
+        "description": "Each collision (common volume > 0.01 mm³): the two bodies, the common volume, between which values that of the real bodies lies (`volume_between_mm3`, since revision F2b-R: the same one twice without a mesh; with an OCCT body tessellated against a mesh, its bounds, and it is only a collision if the lower one goes over 0.01) and where it came up (`assembled`, `sweep` with joint and angle, `assembly_steps` with step and millimeters). Of a screw against a component in its `joins`, since 0.5.1, only the head counts, when turning and during assembly: the shank is not checked, because the datasheet does not draw its hole. Against the printed part it threads into (the last one in `joins`, without a nut), since 0.5.2, also the head, as assembled and during assembly: the shank is not checked, because it has to go into it.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "clearances": {
+        "description": "Each declared clearance: measurement, minimum, `uncertainty_mm` (since revision F2b-R: how far the measurement may be from the real one, 0 without a mesh; with an OCCT body with curved faces tessellated against a mesh, the tolerance of the tessellation) and whether it is met (`met`: true if measurement − uncertainty reaches the minimum, false if measurement + uncertainty does not, null in between: it cannot be decided, to review `clearance_undecided`).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "connections": {
+        "description": "Each connection: how far the screw is off its fixing (`deviation_mm`); `holes`, one row per part it goes through with the common volume of the shank (and `volume_between_mm3`, as in `collisions`; `goes_through` null if it cannot be decided with the tessellated mesh), whether the axis goes through a hole of the part (`inside`: surrounded by material, or with material on the two opposite sides in an open slot, `open`), the minimum chord of the closed hole (`hole_d_mm`) or the width of the open slot (`width_mm`) or, if it does not go through, how far away the axis is (`axis_to_mm`), how far off the center of the nearest hole is and its Ø (`deviation_mm`, `diameter_mm`; null if there is none) and, with the part in STL, `opening_not_round` true if what it steps on is an opening that is not a circle (a slot: on a mesh how far off it is cannot be measured); `head` (type, assumed Ø and height, the first part and its distance to it, `to_part_mm`, with `to_part_uncertainty_mm`; if it is a bought component, since 0.5.1, to the shapes of its datasheet); `clamped` and `not_clamped` (part and reason; `clamped` null if it cannot be decided, with the reason in `not_clamped`: with the tessellated mesh, whether the head rests on it, to review `seating_undecided`; and, since 0.5.1, if the screw clamps or goes through a bought component whose datasheet does not declare the hole, because its shapes are solid, to review `hole_not_checked`, or, if it is the last one and the connection does not name its fixing, `length_not_checked`; against those shapes it is indeed measured that it does not hold: the axis does not go through it, nothing of it is left under the head, the head does not rest on it or the screw does not reach it); `datasheet_holes` (since 0.5.1, only if one is used): the holes that the datasheet of a component declares there, a fixing with a thread of type `through` lined up with the screw (`max_connection_deviation_mm`; it is valid from both sides), with `component`, `mounting_hole` and `diameter_mm` (null if the datasheet does not give it): smaller than the screw, it does not go through; under the head, not smaller than the head, it slips through; in between, if it covers all the solid material it goes through and the head rests on it, `clamped` is true; `length` always: with a fixing, how far it goes into the component against its free stretch and its usable depth; with a nut, what it goes through (`goes_through_mm`), the assumed nut (`nut_height_mm`) and `needed_mm`; in plastic, metal or an insert, where it enters the part it threads into (`goes_through_mm`), what stays inside it (`grip_mm`), its exit face (`output_mm`) and what sticks out on the other side (`sticks_out_mm`, not a fail); and `thread` with a fixing: the metric size of the screw against those of the datasheet (`datasheet_metrics`, `no_metric`) and the thread type of the datasheet (`through` needs a nut); `gap_mm` (since 0.3.0; measured this way since 0.4.1): what the screw closes when tightened: what it joins, cut by the cylinder with the radius of the head around its axis (from the head to the tip), ordered by the geometry from the head (not by the order of `joins`); between every two in a row from different elements, the minimum distance (0 if they touch or overlap), in `gaps` (`between` in that order and `gap_mm`), and `gap_mm` is the sum, with `gap_uncertainty_mm` (the sum of those of each distance; 0 without a mesh); null if something in `joins` has no material in that cylinder (`gap_without_material`, the list: a hole larger than the head, or the part of the component it threads into if its datasheet does not draw it) and then it is left to review, `gap_not_measured` (`length.goes_through_mm` still counts the gap in it).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "sweep": {
+        "description": "Each joint: range covered, step (`step_deg`, `requested_step`), upper bound of the distance to the axis of what turns (`max_radius_mm`, the farthest corner of its box) and what that point travels between two angles looked at (`max_arc_mm`), angles looked at, what turns, first collision on each side and how far it is free (the free stretch ends before the first angle with a collision that the tessellated mesh does not let be decided, which is left to review, `volume_undecided`).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "assembly_steps": {
+        "description": "Each declared step, in its order: whether it goes in free (`free`: null if in some stretch there is a collision that the tessellated mesh does not let be decided, to review `volume_undecided`, or, since 0.5.1, if as assembled the head of a screw is already inside the shapes of a component in its `joins`, to review `hole_not_checked`) and, if not, what it collides with and at how many millimeters, or whether the travel is too short (at the end, the box of what moves against the shape of what is still in place, `box_overlap_mm3`; of a screw against the printed part it threads into, since 0.5.2, that of its head); the minimum clearance from what moves to what is still in place from the first stretch on (`min_air_gap_mm` with `air_gap_uncertainty_mm`, `air_gap_of`, `air_gap_against`, `air_gap_at_mm`; a screw against the parts it joins does not count; above 0.2 mm it may be the distance between boxes, a lower bound). What is not in any step goes in `not_in_assembly_steps`.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "not_in_assembly_steps": {
+        "description": "Identifiers of the bodies (parts and components) and of the connections that are not in any step of `assembly_steps`, except the base; without `assembly_steps`, all of them. With any, `assembly_steps_not_declared`. Empty if the request was stopped before measuring.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "zones": {
+        "description": "Each zone of the datasheets (`zones`: places a component needs free; they are not material), in the order of the components of the assembly: `component`, `zone`, `type`, `component_part`, `purpose`, `status` (and `note`); `invaded` and its `invasions` (each one with the `body` that takes it up, common `volume_mm3` and `volume_between_mm3`, `where` —`assembled` or `sweep`— and `joint` and `angle`): as assembled, all the bodies that take it up; when turning, those of the first invaded angle on each side of each joint. `sweep`: per joint, the first invaded angle on each side (`first_positive`, `first_negative`) and the free stretch (`free_from_deg`, `free_to_deg`; 0 and 0 if it is invaded as assembled; it ends before an angle with an invasion that the tessellated mesh does not let be decided, to review `volume_undecided`). `min_air_gap_mm` (with `air_gap_uncertainty_mm`): the minimum distance from the zone to the nearest body (`air_gap_against`) in what was looked at, as assembled and at the angles of the sweep (`air_gap_joint`, `air_gap_angle`; null as assembled), 0 if it is invaded. It is checked against every body that is not of its component; of a screw that goes through it or threads into it, only the head. A `source` or `measured` zone that is invaded gives `zone_invaded`; an `assumed` one, `to_review`.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "to_review": {
+        "description": "What is not a fail but cannot be taken as good, each one with its `type` and a plain `text`: `datasheet_not_measured` (datasheet dimensions used without being verified), `thread_without_metric` (the thread of the datasheet does not name a metric size that can be read), `length_not_checked` (screw in a component without a fixing), `head_not_modelled` (countersunk head), `hole_not_checked` (since 0.5.1: it has not been checked that the screw holds a bought component in its `joins`: its datasheet does not declare the hole it goes through —a fixing with a thread of type `through`, its diameter and, as depth, what it measures from one face to the other— or it is not known whether its head has room or seats on it; with `connection`, `component`, `inserted_mm` —how far the component's material that reaches the lower face of the head rises above that face: a recess the datasheet does not draw, a connector next to it or a collision— and `overlaps_mm` —how far another part of the component goes into the head from above—, both 0 if the head has its room —up to 0.05 mm is taken as resting on it— and null if it is not modeled, countersunk; `text` says how to make it go away), `open_hole` (the screw goes through an open slot narrower than its head, with `part` and `width_mm`: it may come out sideways), `tip_sticks_out` (the tip of a screw in plastic, metal or an insert sticks out on the other side of the part it threads into, with `part` and `sticks_out_mm`), `body_without_connection`, `close_pair_without_clearance` (two bodies from different groups less than 0.2 mm apart without a declared clearance, as assembled or when turning, with `joint`, `angle` and `uncertainty_mm`: with the tessellated mesh, also if the distance minus the uncertainty goes below 0.2), `small_interference` (common volume between 1e-6 and 0.01 mm³, with where), `tight_step` (an assembly step that passes less than 0.2 mm away, with `uncertainty_mm` like the close pair; `tightens_later`, since 0.3.0: the connection of a later step that joins what passes to what it passes, when the step slides normal to its axis (|cos| < 0.1), or null: if there is one, it is the face that a screw clamps later and light contact there is to be expected), `coarse_sweep` (arc between two angles looked at of more than 1 mm), `connection_with_gap` (the screw closes more than 0.05 mm of gap between what it joins, or maybe more with the tessellated mesh, with `connection`, `parts`, `gap_mm`, `uncertainty_mm` and `gaps`: tightening it bends the part and that stress is not calculated), `gap_not_measured` (since 0.4.1: something in `joins` has no material under the head, or the datasheet of a component does not draw the part it threads into, with `connection`, `parts` and `without_material`: the gap the screw closes has not been measured), `clearance_undecided`, `volume_undecided` and `seating_undecided` (since revision F2b-R: with an OCCT body tessellated against a mesh, a clearance, a collision —as assembled, when turning, in a step, the shank through its hole or a zone— or the seat of a head that, with the uncertainty of the tessellation, may fall on either side of the threshold: the measurement, the uncertainty or the bounds of the volume and what is missing to decide) and `assumed_zone_invaded` (a body takes up a datasheet zone with assumed values, with `zone`, `component`, `zone_type`, `purpose`, `body`, `volume_mm3`, `where`, `joint`, `angle` and the `note` of the assumption).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "mesh_engine": {
+        "description": "Only if some part comes as STL (since 0.5.0): the mesh engine (`engine`, manifold3d and its version), the rule of what is measured with it (`rule`: every pair with a mesh in it; the pairs with only STEP parts, datasheets and screws, with OCCT), the mesh parts (`parts`: part, path, triangles and format of the STL), the tolerance and the angle used to tessellate what comes from OCCT and is paired with a mesh (`tessellation_tolerance_mm`, `tessellation_angle_rad`: `measure`'s defaults), what was tessellated and has a name (`tessellations`: body and triangles), how many unnamed pieces were tessellated (`other_tessellations`), the sides of the cylinder used to look at the material around the axis of a screw (`shaft_cylinder_sides`) and what was tessellated and OCCT does not say how far off it is, so it was measured by sampling (`sampled_deviation`, since revision F2b-R2: `body`, `step_mm` of the tessellation, `occt_deviation_mm` —its measure, which did not go down when refining—, `measured_deviation_mm` —the farthest a point of the sample is off its face, accepted up to half the tolerance— and `points`; empty if OCCT gave it within tolerance). An assembly with only STEP parts does not have it.",
+        "type": "object",
+        "required": [
+          "engine",
+          "rule",
+          "parts",
+          "tessellation_tolerance_mm",
+          "tessellation_angle_rad",
+          "tessellations",
+          "other_tessellations",
+          "shaft_cylinder_sides",
+          "sampled_deviation"
+        ],
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "part",
+                "path",
+                "triangles",
+                "format"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "triangles": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "format": {
+                  "enum": [
+                    "binary",
+                    "ascii"
+                  ]
+                }
+              }
+            }
+          },
+          "tessellation_tolerance_mm": {
+            "type": "number"
+          },
+          "tessellation_angle_rad": {
+            "type": "number"
+          },
+          "tessellations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "body",
+                "triangles"
+              ]
+            }
+          },
+          "other_tessellations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shaft_cylinder_sides": {
+            "type": "integer"
+          },
+          "sampled_deviation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "body",
+                "step_mm",
+                "occt_deviation_mm",
+                "measured_deviation_mm",
+                "points"
+              ],
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "step_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "occt_deviation_mm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "measured_deviation_mm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "short": {
+    "rows": {
+      "connections": {
+        "passes_if": [
+          {
+            "schema": {
+              "type": "object",
+              "required": [
+                "clamped",
+                "aligned",
+                "holes"
+              ],
+              "properties": {
+                "clamped": {
+                  "const": true
+                },
+                "aligned": {
+                  "const": true
+                },
+                "holes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "goes_through"
+                    ],
+                    "properties": {
+                      "goes_through": {
+                        "const": true
+                      }
+                    }
+                  }
+                },
+                "length": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "goes_in": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "goes_in"
+                      ]
+                    }
+                  ]
+                },
+                "thread": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "goes_in": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "goes_in"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "because": "the screw goes through its holes, holds what it joins, is lined up with its fixing and fits",
+        "condensed": [
+          "connection",
+          "gap_mm"
+        ]
+      },
+      "assembly_steps": {
+        "passes_if": [
+          {
+            "schema": {
+              "type": "object",
+              "required": [
+                "free"
+              ],
+              "properties": {
+                "free": {
+                  "const": true
+                }
+              }
+            }
+          }
+        ],
+        "because": "the step goes in free",
+        "condensed": [
+          "step",
+          "min_air_gap_mm",
+          "air_gap_of",
+          "air_gap_against"
+        ]
+      }
+    },
+    "thresholds": {
+      "collision_when_assembled": [
+        "collision_tolerance_mm3"
+      ],
+      "collision_when_turning": [
+        "collision_tolerance_mm3"
+      ],
+      "zone_invaded": [
+        "collision_tolerance_mm3"
+      ],
+      "cannot_be_assembled": [
+        "collision_tolerance_mm3"
+      ],
+      "volume_undecided": [
+        "collision_tolerance_mm3"
+      ],
+      "small_interference": [
+        "collision_tolerance_mm3",
+        "contact_tolerance_mm3"
+      ],
+      "misaligned_connection": [
+        "max_connection_deviation_mm"
+      ],
+      "screw_does_not_clamp": [
+        "max_seating_mm"
+      ],
+      "seating_undecided": [
+        "max_seating_mm"
+      ],
+      "close_pair_without_clearance": [
+        "near_without_clearance_mm"
+      ],
+      "tight_step": [
+        "near_without_clearance_mm"
+      ],
+      "connection_with_gap": [
+        "max_connection_gap_mm"
+      ],
+      "coarse_sweep": [
+        "max_arc_mm"
+      ],
+      "open_hole": [
+        "screw_head_diameter"
+      ],
+      "not_enough_clearance": [
+        "clearance_*"
+      ],
+      "clearance_undecided": [
+        "clearance_*"
+      ],
+      "assumed_zone_invaded": [
+        "collision_tolerance_mm3"
+      ],
+      "screw_does_not_go_in": [
+        "nut_height"
+      ],
+      "head_not_modelled": [
+        "screw_head_height",
+        "screw_head_diameter"
+      ],
+      "gap_not_measured": [
+        "screw_head_diameter"
+      ],
+      "hole_not_checked": [
+        "max_seating_mm",
+        "screw_head_diameter",
+        "max_connection_deviation_mm"
+      ]
+    },
+    "yardstick": {
+      "step_deg": {
+        "default": "that of each joint, between 0.5° and 5°"
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "fits",
+      "verdict": "passes",
+      "sentence": "It fits: no collisions as assembled or when turning; free assembly steps: {n_steps}; clearances met: {n_clearances}."
+    },
+    {
+      "code": "fits_with_items_to_review",
+      "verdict": "to_review",
+      "sentence": "It fits, with things to review: {n}. The first: {first}."
+    },
+    {
+      "code": "collision_when_assembled",
+      "verdict": "fails",
+      "sentence": "Collision as assembled: {a} with {b}, {volume} mm³ in common."
+    },
+    {
+      "code": "collision_when_turning",
+      "verdict": "fails",
+      "sentence": "Collision when turning {joint}: {a} with {b} at {angle}°. Free from {from}° to {until}°."
+    },
+    {
+      "code": "zone_invaded",
+      "verdict": "fails",
+      "sentence": "{body} takes up zone {zone} of {component} ({purpose}): {volume} mm³ {where}.",
+      "what_would_work": "Move the part away from that zone, or open a window in the part. Do not remove the zone from the datasheet: it is what the component needs free."
+    },
+    {
+      "code": "cannot_be_assembled",
+      "verdict": "fails",
+      "sentence": "It cannot be assembled in the declared order: at step {step}, {reason}."
+    },
+    {
+      "code": "not_enough_clearance",
+      "verdict": "fails",
+      "sentence": "Clearance {name} measures {measurement} mm ({where}) and its minimum is {minimum} mm."
+    },
+    {
+      "code": "misaligned_connection",
+      "verdict": "fails",
+      "sentence": "Screw {connection} does not line up with its hole: {reason}."
+    },
+    {
+      "code": "screw_does_not_clamp",
+      "verdict": "fails",
+      "sentence": "Screw {connection} does not hold {part}: {reason}."
+    },
+    {
+      "code": "screw_does_not_go_in",
+      "verdict": "fails",
+      "sentence": "Screw {connection} ({designation}) does not fit: {reason}."
+    },
+    {
+      "code": "assembly_steps_not_declared",
+      "verdict": "not_evaluable",
+      "sentence": "No collisions as assembled or when turning, but the assembly does not declare how it is put together.",
+      "what_would_work": "Add `assembly_steps` to the assembly: one step for each body and each group of screws, with its direction and its travel."
+    },
+    {
+      "code": "incomplete_datasheet",
+      "verdict": "not_evaluable",
+      "sentence": "The datasheet of {component} is missing a value this command needs: {datum}.",
+      "what_would_work": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “measured”."
+    },
+    {
+      "code": "mesh_not_evaluable",
+      "verdict": "not_evaluable",
+      "sentence": "The mesh engine could not measure {bodies} while checking {step}: {reason}.",
+      "what_would_work": "Run `measure` on the STL parts it names: if any of them is not a solid, fix it; if they all are, it is a fault of TALOS with that geometry: keep this receipt and report it. What was measured before that step is in `data`."
+    },
+    {
+      "code": "invalid_assembly",
+      "verdict": "rejected",
+      "sentence": "The assembly is not valid: {reason}.",
+      "what_would_work": "An assembly that follows `talos-assembly/1`, with unique identifiers and references to bodies that exist."
+    },
+    {
+      "code": "reference_without_input",
+      "verdict": "rejected",
+      "sentence": "The assembly names {path} and that file has not come in as an input.",
+      "what_would_work": "Pass that file in `solids`, `datasheets` or the argument it belongs to, with the same path the assembly uses."
+    },
+    {
+      "code": "unreadable_solid",
+      "verdict": "rejected",
+      "sentence": "The solid {path} cannot be read: {reason}.",
+      "what_would_work": "A STEP with a single closed solid per part; `measure` says whether it is one."
+    },
+    {
+      "code": "invalid_datasheet",
+      "verdict": "rejected",
+      "sentence": "The datasheet {path} is not valid: {reason}.",
+      "what_would_work": "A datasheet that follows `talos-datasheet/1`."
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+{
+  "format": "talos-assembly/1",
+  "name": "rodilla",
+  "note": "Example of the form for the contract: the knee of slice 2. The assembly's coordinate system is the servo's (origin on the output axis, +Z towards the output plate); the thigh hangs towards -Y and gravity points towards +Y. The fixings, their positions and the output plate's screws come from the XL330 datasheet (`datasheets/xl330-m288-t.json`): thigh plate of 2.5 mm on the front face (z = 3.5 to 6.0) and tibia arm of 3 mm on the output plate (z = 6.5 to 9.5). The thigh and the tibia ARE NOT DESIGNED: their solids, their placement, the length of the thigh's screws and the assembly sequence are examples. The 42 mm to the load are the knee-to-ankle distance of MicroDuck (MJCF, Apache-2.0).",
+  "base": "muslo",
+  "gravity": [
+    0,
+    1,
+    0
+  ],
+  "parts": [
+    {
+      "id": "muslo",
+      "solid": "parts/muslo.step",
+      "placement": {
+        "position_mm": [
+          0,
+          -24.5,
+          3.5
+        ]
+      }
+    },
+    {
+      "id": "tibia",
+      "solid": "parts/tibia.step",
+      "placement": {
+        "position_mm": [
+          0,
+          0,
+          6.5
+        ]
+      }
+    }
+  ],
+  "components": [
+    {
+      "id": "servo_rodilla",
+      "datasheet": "datasheets/xl330-m288-t.json",
+      "placement": {
+        "position_mm": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "muslo_servo_1",
+      "type": "screw",
+      "joins": [
+        "muslo",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "frente_1",
+      "screw": {
+        "designation": "M2x10",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        8,
+        7.5,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "muslo_servo_2",
+      "type": "screw",
+      "joins": [
+        "muslo",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "frente_2",
+      "screw": {
+        "designation": "M2x10",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        -8,
+        7.5,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "muslo_servo_3",
+      "type": "screw",
+      "joins": [
+        "muslo",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "frente_3",
+      "screw": {
+        "designation": "M2x10",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        -8,
+        -22.5,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "muslo_servo_4",
+      "type": "screw",
+      "joins": [
+        "muslo",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "frente_4",
+      "screw": {
+        "designation": "M2x10",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        8,
+        -22.5,
+        6.0
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "tibia_plato_1",
+      "type": "screw",
+      "joins": [
+        "tibia",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "plato_1",
+      "screw": {
+        "designation": "M2x6",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        6,
+        0,
+        9.5
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "tibia_plato_2",
+      "type": "screw",
+      "joins": [
+        "tibia",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "plato_2",
+      "screw": {
+        "designation": "M2x6",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        0,
+        6,
+        9.5
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "tibia_plato_3",
+      "type": "screw",
+      "joins": [
+        "tibia",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "plato_3",
+      "screw": {
+        "designation": "M2x6",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        -6,
+        0,
+        9.5
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "id": "tibia_plato_4",
+      "type": "screw",
+      "joins": [
+        "tibia",
+        "servo_rodilla"
+      ],
+      "mounting_hole": "plato_4",
+      "screw": {
+        "designation": "M2x6",
+        "head": "button_head",
+        "threads_into": "plastic"
+      },
+      "position_mm": [
+        0,
+        -6,
+        9.5
+      ],
+      "axis": [
+        0,
+        0,
+        -1
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "id": "rodilla",
+      "type": "revolute",
+      "parent": "muslo",
+      "child": "tibia",
+      "axis": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "limits_deg": [
+        -90,
+        90
+      ],
+      "actuator": "servo_rodilla",
+      "origin": "Limits of the MicroDuck knee (`left_knee`, robot_walk.xml, Apache-2.0). The axis is the servo's output axis (datasheet)."
+    }
+  ],
+  "clearances": [
+    {
+      "name": "muslo_tibia",
+      "between": [
+        "muslo",
+        "tibia"
+      ],
+      "min_mm": 0.5,
+      "origin": "house_rule",
+      "origin_detail": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a test part"
+    }
+  ],
+  "assembly_steps": [
+    {
+      "step": "muslo_al_servo",
+      "moves": [
+        "servo_rodilla"
+      ],
+      "direction": [
+        0,
+        0,
+        1
+      ],
+      "travel_mm": 30
+    },
+    {
+      "step": "tornillos_del_muslo",
+      "moves": [
+        "muslo_servo_1",
+        "muslo_servo_2",
+        "muslo_servo_3",
+        "muslo_servo_4"
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "travel_mm": 15
+    },
+    {
+      "step": "tibia_al_plato",
+      "moves": [
+        "tibia"
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "travel_mm": 20
+    },
+    {
+      "step": "tornillos_del_plato",
+      "moves": [
+        "tibia_plato_1",
+        "tibia_plato_2",
+        "tibia_plato_3",
+        "tibia_plato_4"
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "travel_mm": 15
+    }
+  ],
+  "payloads": [
+    {
+      "id": "lo_que_levanta",
+      "mass_g": 100,
+      "on": "tibia",
+      "position_mm": [
+        0,
+        42,
+        8
+      ]
+    }
+  ]
+}

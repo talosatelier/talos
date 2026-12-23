@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-simulation/1",
+  "title": "simulations/<id>/simulation.json: a finished simulation (§9.2)",
+  "description": "Written by whoever simulates. The server shows it only if it complies with this and also with what a schema cannot say: each file exists in the same folder (without leaving through a link) and is exactly the size its numbers say; the part is in the assembly; a PNG starts with the PNG signature. Extra fields are accepted and not served.",
+  "type": "object",
+  "required": ["format", "id", "type", "title", "assembly", "assumptions", "does_not_cover"],
+  "properties": {
+    "format": { "const": "talos-simulation/1" },
+    "id": { "description": "The name of its folder.", "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+    "type": { "description": "finite_elements | fluids | heat | any other text (the app shows it unchanged).", "type": "string" },
+    "title": { "type": "string" },
+    "assembly": { "description": "Id of an assembly (§4.2).", "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "part": { "description": "Id of a part of the assembly (§4.3). If missing, the simulation is of the assembly or of the air around it.", "type": "string" },
+    "part_sha256": { "description": "Fingerprint of the solid of the part that was simulated.", "$ref": "#/$defs/sha256" },
+    "generated_at": { "type": "string" },
+    "inputs": {
+      "description": "§9.9: everything that would change the result (the solid, the assembly, the loads, the datasheets…), with the fingerprint it was made with. If any is no longer today's, the simulation is not up to date. A path that leaves the project is well formed, but is never today's.",
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "description": "From the project root.", "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    },
+    "programs": { "description": "Unchanged; usually [{name, version, license}].", "type": "array" },
+    "assumptions": { "type": "array", "items": { "type": "string" } },
+    "does_not_cover": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "check": { "description": "Unchanged; usually {text, error_pct}.", "type": "object" },
+    "numbers": { "description": "Unchanged; usually [{name, value, unit, note}].", "type": "array" },
+    "mesh": {
+      "description": "Surface with one value per vertex; all little-endian.",
+      "type": "object",
+      "required": ["frame", "unit", "n_vertices", "n_triangles", "vertices", "triangles"],
+      "properties": {
+        "frame": { "description": "part: that of the part's solid (the app applies its placement); assembly: already placed.", "enum": ["part", "assembly"] },
+        "unit": { "const": "mm" },
+        "n_vertices": { "$ref": "#/$defs/how_many" },
+        "n_triangles": { "$ref": "#/$defs/how_many" },
+        "vertices": { "description": "n_vertices × 3 float32.", "$ref": "#/$defs/file" },
+        "triangles": { "description": "n_triangles × 3 uint32, indices from 0 (the server does not check them: the app does).", "$ref": "#/$defs/file" }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "unit", "components", "file", "min", "max"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string" },
+          "unit": { "type": "string" },
+          "components": { "description": "The file has n_vertices × components float32.", "enum": [1, 3] },
+          "file": { "$ref": "#/$defs/file" },
+          "min": { "description": "Of the magnitude.", "type": "number" },
+          "max": { "description": "Of the magnitude.", "type": "number" },
+          "scale_cap": { "description": "Where whoever simulated proposes to cut the color scale.", "type": "number" }
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "title"],
+        "properties": {
+          "file": { "description": "A PNG of at most 16 MiB.", "$ref": "#/$defs/file" },
+          "title": { "type": "string" }
+        }
+      }
+    },
+    "presentation": {
+      "description": "§9.8: how whoever simulated showed the simulation. Besides this, the server requires the named fields to be in `fields`, the one of the deformed shape to have 3 components and a unit of length (mm, m, um or µm), and `from` and `up` to be neither zero vectors nor parallel.",
+      "type": "object",
+      "properties": {
+        "field": { "description": "The field that is colored (id from `fields`).", "type": "string" },
+        "deformed": {
+          "type": "object",
+          "required": ["field", "factor"],
+          "properties": {
+            "field": { "description": "Id of a 3-component field with a unit of length.", "type": "string" },
+            "factor": { "description": "How many times the displacement is exaggerated.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+            "undeformed_outline": { "type": "boolean" }
+          }
+        },
+        "view": {
+          "type": "object",
+          "required": ["from", "up"],
+          "properties": {
+            "from": { "description": "Where it is viewed from, in the mesh's system.", "$ref": "#/$defs/three" },
+            "up": { "description": "What points up.", "$ref": "#/$defs/three" }
+          }
+        },
+        "edges": { "type": "boolean" },
+        "lights": { "type": "boolean" }
+      }
+    },
+    "loads": {
+      "description": "§9.8: each one in the system and the unit of the mesh; the vector cannot be zero.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["type", "point", "vector", "unit"],
+        "properties": {
+          "type": { "description": "force. The app sets aside a whole simulation with any other (§9.9); the server does not.", "type": "string" },
+          "point": { "$ref": "#/$defs/three" },
+          "vector": { "$ref": "#/$defs/three" },
+          "unit": { "description": "That of the vector (N for a force).", "type": "string" },
+          "text": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "support_points": {
+      "description": "§9.8: held areas, marked by vertex.",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["type", "vertices"],
+        "properties": {
+          "type": { "description": "Usually fixed.", "type": "string" },
+          "vertices": { "description": "n_vertices bytes, each one 0 or 1 (1 = held).", "$ref": "#/$defs/file" },
+          "text": { "type": "string", "maxLength": 200 }
+        }
+      }
+    }
+  },
+  "dependentRequired": {
+    "part": ["part_sha256"],
+    "part_sha256": ["part"],
+    "fields": ["mesh"],
+    "presentation": ["mesh"],
+    "loads": ["mesh"],
+    "support_points": ["mesh"]
+  },
+  "if": {
+    "required": ["mesh"],
+    "properties": { "mesh": { "required": ["frame"], "properties": { "frame": { "const": "part" } } } }
+  },
+  "then": { "required": ["part"] },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "how_many": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+    "three": { "description": "Three finite numbers.", "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "file": {
+      "description": "A file name in the same folder: no “/”, “\\”, “..” or null byte.",
+      "type": "string",
+      "pattern": "^[^/\\\\\u0000]+$",
+      "allOf": [{ "not": { "pattern": "\\.\\." } }, { "not": { "const": "." } }]
+    }
+  }
+}

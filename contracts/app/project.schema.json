@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-project/1",
+  "title": "GET /api/v1/project (§4.2)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "name", "folder", "assemblies", "warnings"],
+  "properties": {
+    "format": { "const": "talos-app-project/1" },
+    "name": { "type": "string" },
+    "folder": { "type": "string" },
+    "assemblies": {
+      "description": "Each *.json at the project root with format talos-assembly/1 and a valid name, sorted by id.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "name", "sha256", "parts", "components", "joints", "connections"],
+        "properties": {
+          "id": { "description": "File name without .json.", "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+          "path": { "type": "string" },
+          "name": { "description": "The assembly's name field, unchanged (null if it has none)." },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "parts": { "type": "integer", "minimum": 0 },
+          "components": { "type": "integer", "minimum": 0 },
+          "joints": { "type": "integer", "minimum": 0 },
+          "connections": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path", "text"],
+      "properties": {
+        "code": { "enum": ["unreadable_json", "invalid_name", "too_large"] },
+        "path": { "type": "string" },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

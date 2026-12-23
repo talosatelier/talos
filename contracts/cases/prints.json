@@ -1,0 +1,657 @@
+{
+  "format": "talos-cases/1",
+  "command": "prints",
+  "note": "Draft v0.4. The cases of gaps and fin repeat those that were verified on gate 2.5.0 on 28-11-2026; the rest come from the real messages read in saved receipts. Run against the operation in Python with the stock neutral 3MF project (measured by window B on 29-11-2026, not repeated); against the command and the MCP, not yet. With the stock profiles `bloque_sano` passes cleanly; the “to review” for two perimeters only comes up in thin walls. A case with `expected.error` is an error without a job (D-027): the core gives it before starting the operation, so it is only run against the command and the MCP. The cases from `bloque-hundido` on come from the adversarial review of B4 and from block B12 of window B (29-11-2026): measured by an agent with Bambu Studio 02.08.02.61 and the neutral project, three identical passes; `planchado-de-soporte`, `modo-jarron`, `extrusion-absoluta`, `cambio-fuera-de-rango` and `dos-filamentos-purga-sin-causa` depend on that version of the slicer and on its stock profiles. With 0.5.0 (C2c, 29-11-2026) the part can be a STEP: `pieza-en-step` becomes `invalid_solid`, and `pieza-en-obj` and `bloque-sano-en-step` come in. With 0.6.0 (C7, 29-11-2026) the cases from `voladizo-con-soporte-normal` on come in: supports and raft do not give failures (B14), top and bottom shells and infill are looked at in the G-code (B13) and `data.print_settings` carries the settings that reached the G-code; measured with Bambu Studio 02.08.02.61 and the neutral project.",
+  "cases": [
+    {
+      "id": "hueco-0-20",
+      "what_it_tests": "A 0.20 mm gap is a failure even if the G-code leaves it open",
+      "test_part": "test_parts/hueco_0_20.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "hueco-0-38-con-tramo-0-20",
+      "what_it_tests": "The minimum width of the gap decides, not the average one: a 0.38 mm gap with a 0.20 mm stretch is a failure",
+      "test_part": "test_parts/hueco_0_38_tramo_0_20.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "hueco-0-38-uniforme",
+      "what_it_tests": "A uniform 0.38 mm gap is not a failure: it is left to review",
+      "test_part": "test_parts/hueco_0_38.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "ready_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "aleta-0-09",
+      "what_it_tests": "A 0.09 mm fin without any bead is a failure",
+      "test_part": "test_parts/aleta_0_09.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "reglas-incoherentes",
+      "what_it_tests": "A minimum printable size greater than the minimum gap is rejected before slicing",
+      "test_part": "test_parts/hueco_0_38.py",
+      "request": {
+        "rules": "rules/incoherentes.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_rules",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "proyecto-truncado",
+      "what_it_tests": "A 3MF cut off halfway is rejected with its code, without a traceback",
+      "test_part": "test_parts/hueco_0_38.py",
+      "request": {
+        "project": "projects/truncado.3mf"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_project",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "pieza-no-existe",
+      "what_it_tests": "A part path that does not exist is an error without a job (D-027): there is no receipt and it says what would work",
+      "test_part": null,
+      "request": {
+        "parts": [
+          "no/existe.stl"
+        ]
+      },
+      "expected": {
+        "error": "unreadable_input",
+        "exit_code": 3
+      }
+    },
+    {
+      "id": "pieza-no-cabe",
+      "what_it_tests": "A part larger than the bed is a failure, not an error",
+      "test_part": "test_parts/bloque_mayor_que_la_cama.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "part_larger_than_bed",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "parcial-sin-fallas",
+      "what_it_tests": "Looking at only some layers never gives “passes”",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "layers": [
+          0,
+          5
+        ]
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "partial_without_failures",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "capas-al-reves",
+      "what_it_tests": "Layers with from > until are rejected with their code, they do not end in a crashed job",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "layers": [
+          5,
+          2
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_layers",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "ajuste-desconocido",
+      "what_it_tests": "Asking for a setting that the slicer does not have is rejected",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "ajuste_que_no_existe": 1
+        }
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "unknown_setting",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "aceptados-cambian-el-id",
+      "what_it_tests": "The same part with another file of accepted findings is another job: the identifier changes",
+      "test_part": "test_parts/hueco_0_38.py",
+      "request": {
+        "accepted": "accepted/uno.json"
+      },
+      "expected": {
+        "id_other_than": "hueco-0-38-uniforme"
+      }
+    },
+    {
+      "id": "misma-peticion-mismo-recibo",
+      "what_it_tests": "Repeating the request returns the saved job: same identifier and same receipt, without slicing again",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {},
+      "expected": {
+        "on_repeat": {
+          "same_id": true,
+          "relaunched": false
+        }
+      }
+    },
+    {
+      "id": "regla-relajada-sin-aceptar",
+      "what_it_tests": "Relaxing a rule without accepting it is a failure even if there is no zone with a failure",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "rules": "rules/hueco_min_relajado.json"
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "relaxed_rule_not_accepted",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "pieza-en-step",
+      "what_it_tests": "A part in STEP without any solid is rejected before slicing and says what would work",
+      "test_part": null,
+      "request": {
+        "parts": [
+          "pieza.step"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "pieza-en-obj",
+      "what_it_tests": "A part that is neither an STL nor a STEP (an OBJ) is rejected and says to export it to STEP or to STL",
+      "test_part": null,
+      "request": {
+        "parts": [
+          "pieza.obj"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "unsupported_format",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "dos-partes-de-un-objeto",
+      "what_it_tests": "Two STLs that are pieces of the same object are sliced and looked at together",
+      "test_part": "test_parts/dos_partes.py",
+      "request": {
+        "parts": [
+          "parte_a.stl",
+          "parte_b.stl"
+        ]
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "ready_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "bloque-hundido",
+      "what_it_tests": "A part with its lowest point below the bed (z from −2 to 2) is a failure without slicing: the slicer would print only the upper half",
+      "test_part": "test_parts/bloque_hundido.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "part_not_on_bed",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "bloque-sano-listo",
+      "what_it_tests": "A block with nothing thin and the neutral project prints: it passes, with layers, grams and time",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {},
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "bloque-sano-en-step",
+      "what_it_tests": "The same block in STEP is sliced as the mesh made from it and gives the same as in STL: it passes",
+      "test_part": "test_parts/bloque_sano_step.py",
+      "request": {},
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "cambio-de-tipo-que-no-vale",
+      "what_it_tests": "A change that is not a text, a number or a list is rejected before slicing",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "layer_height": null
+        }
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_override",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "cambio-fuera-de-rango",
+      "what_it_tests": "A change that the slicer says is out of its range is rejected with its key and its value",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "sparse_infill_density": "200%"
+        }
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_override",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "aceptados-a-medias",
+      "what_it_tests": "A file of accepted findings cut off halfway is rejected before slicing, it is never “no accepted findings”",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "accepted": "accepted/a_medias.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_accepted",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "proyecto-de-dos-objetos",
+      "what_it_tests": "A project with two objects on the plate is rejected: the part goes in the only object of the project",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "project": "projects/dos_objetos.3mf"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "unsupported_project",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "parcial-con-fallas",
+      "what_it_tests": "Looking at only some layers and already finding a failure is a failure, even if not everything has been looked at",
+      "test_part": "test_parts/hueco_0_20.py",
+      "request": {
+        "layers": [
+          0,
+          5
+        ]
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "partial_with_failures",
+        "exit_code": 1,
+        "complete": false
+      }
+    },
+    {
+      "id": "extrusion-absoluta",
+      "what_it_tests": "A G-code with absolute extrusion cannot be looked at: not evaluable, with what is missing",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "use_relative_e_distances": "0"
+        }
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "check_not_done",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "modo-jarron",
+      "what_it_tests": "Vase mode changes other settings of the project (walls, infill, top): they did not reach the G-code",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "spiral_mode": "1"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "setting_not_applied",
+        "exit_code": 1,
+        "complete": false
+      }
+    },
+    {
+      "id": "planchado-de-soporte",
+      "what_it_tests": "A line type that the command does not know (“Support ironing”) gives not evaluable, it never passes",
+      "test_part": "test_parts/voladizo_10.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "enable_support_ironing": "1"
+        }
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "unknown_line_type",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "dos-filamentos-purga-sin-causa",
+      "what_it_tests": "With two filaments, the purge that the header changes is left without a known cause: to review, it does not pass",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "project": "projects/dos_filamentos.3mf",
+        "overrides": {
+          "filament_volume_map": [
+            "0",
+            "0"
+          ]
+        }
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "unexplained_settings",
+        "exit_code": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "pasador-que-no-se-lamina",
+      "what_it_tests": "A thin pin above the last layer of the G-code is not sliced: a failure, it does not pass",
+      "test_part": "test_parts/pasador_arriba.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "cambio-que-afloja-el-ruido",
+      "what_it_tests": "A change of resolution cannot raise the noise threshold and hide a 0.20 gap",
+      "test_part": "test_parts/hueco_0_20.py",
+      "request": {
+        "overrides": {
+          "resolution": "0.5"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "lamina-mas-fina-que-una-capa",
+      "what_it_tests": "A part from which the slicer gets no layer (20 × 20 × 0.05) does not print: a failure, not an error",
+      "test_part": "test_parts/lamina_0_05.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "no_layers",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "voladizo-sin-soportes",
+      "what_it_tests": "If the slicer warns of an overhang in the air, which the command does not look at, it cannot come out as passes",
+      "test_part": "test_parts/voladizo_10.py",
+      "request": {},
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "slicer_warning",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "proyecto-escalado",
+      "what_it_tests": "A project whose object is scaled (the transform of its <item> at scale 2) is rejected before slicing: the parts are put where the object is, only moved",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "project": "projects/escalado.3mf"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "unsupported_project",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "voladizo-con-soporte-normal",
+      "what_it_tests": "With normal support (support layers in between, independent_support_layer_height = 1 of the neutral one) the overhang is judged by the part: before, it gave a detail failure in the support-only layers",
+      "test_part": "test_parts/voladizo_10.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "support_type": "normal(auto)"
+        }
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "voladizo-con-balsa",
+      "what_it_tests": "With a raft the G-code raises the part: it is compared with the CAD after lowering it to its floor; before, a detail failure in the raft and the top shifted by 0.9 mm",
+      "test_part": "test_parts/voladizo_10.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "raft_layers": "3"
+        }
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "voladizo-con-soporte-normal-y-balsa",
+      "what_it_tests": "Raft and normal support at the same time: support-only layers inside the raft and above it",
+      "test_part": "test_parts/voladizo_10.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "support_type": "normal(auto)",
+          "raft_layers": "3"
+        }
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "bloque-sano-con-balsa",
+      "what_it_tests": "A block with nothing thin on a raft passes (before, a failure in the layers of the raft)",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "raft_layers": "3"
+        }
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "voladizo-con-aleta-y-soporte",
+      "what_it_tests": "A 0.09 wall next to the support still fails: the support does not count as plastic of the part",
+      "test_part": "test_parts/voladizo_aleta.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "support_type": "normal(auto)"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "voladizo-con-aleta-soporte-y-balsa",
+      "what_it_tests": "The same thin wall with support and raft still fails",
+      "test_part": "test_parts/voladizo_aleta.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1",
+          "raft_layers": "3"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "failures_in_gcode",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "parte-entera-sobre-soporte",
+      "what_it_tests": "A whole piece in the air held only by support does not simply pass: to review, with the piece (before, “it prints” without a warning; without support, the slicer warns)",
+      "test_part": "test_parts/parte_en_el_aire.py",
+      "request": {
+        "overrides": {
+          "enable_support": "1"
+        }
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "body_only_on_support",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "bloque-sin-tapa-arriba",
+      "what_it_tests": "A solid block sliced with top_shell_layers 0 comes out without a top: it is not the part of the CAD",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "top_shell_layers": "0"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "missing_skin",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "bloque-sin-tapas-ni-relleno",
+      "what_it_tests": "Without top or bottom shells and with 0 % infill it does not pass (B13)",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "top_shell_layers": "0",
+          "bottom_shell_layers": "0",
+          "sparse_infill_density": "0%"
+        }
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "missing_skin",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "bloque-relleno-0",
+      "what_it_tests": "With top and bottom shells and 0 % infill it prints but it is hollow inside: to review",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "sparse_infill_density": "0%"
+        }
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "empty_infill",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "cambios-en-datos-impresion",
+      "what_it_tests": "What is changed with `overrides` (3 perimeters, 40 % infill) is seen in data.print_settings, read from the G-code",
+      "test_part": "test_parts/bloque_sano.py",
+      "request": {
+        "overrides": {
+          "wall_loops": "3",
+          "sparse_infill_density": "40%"
+        }
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "ready",
+        "exit_code": 0,
+        "data_contains": {
+          "print_settings": {
+            "perimeters": 3,
+            "infill_pct": 40.0,
+            "top_solid_layers": 5,
+            "orientation": "as in the part file: +Z up"
+          }
+        }
+      }
+    }
+  ]
+}

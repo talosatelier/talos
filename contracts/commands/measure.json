@@ -1,0 +1,187 @@
+{
+  "format": "talos-command/1",
+  "name": "measure",
+  "version": "0.2.0",
+  "description": "Measures the solid of a part (STEP, or a closed STL mesh since 0.2.0): volume, box, center of mass and inertia, and writes its mesh with a fingerprint (for an STL, the mesh is the file itself). With the `prints` receipt of this same STEP (or of a mesh of it, giving that mesh) or of this same STL, it gives the mass of the printed part.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "solid"
+    ],
+    "properties": {
+      "solid": {
+        "description": "Path of the part: a STEP (`.step`, `.stp`) with a single closed solid, or an STL (`.stl`, binary or ASCII, in mm) that is a solid: closed (each edge in two triangles), facing outward, with a single body and no degenerate triangles. In its print orientation (+Z up, resting on z = 0). They are told apart by the extension.",
+        "type": "string",
+        "x-role": "solid"
+      },
+      "mesh": {
+        "description": "Path of an STL of this part (the one an earlier measurement wrote). If given, no other is generated: it is checked that it is of this solid. For a part in STL, only that same file is valid (the same fingerprint).",
+        "type": "string",
+        "x-role": "mesh"
+      },
+      "print_receipt": {
+        "description": "Path of the receipt of `prints` for this part. The grams come from it. If it sliced this same STEP, this is enough; if it sliced an STL, `mesh` has to be given too. For a part in STL, the receipt has to be of that same STL (its fingerprint).",
+        "type": "string",
+        "x-role": "print_receipt",
+        "x-receipt-of": "prints"
+      },
+      "mesh_tolerance_mm": {
+        "description": "Maximum deviation between the mesh and the solid. If missing, the default of the command. Not accepted for a part in STL: the mesh is the part.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    }
+  },
+  "data": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "solid",
+      "volume_mm3",
+      "box_mm",
+      "center_mm",
+      "inertia_per_mass_mm2",
+      "mass",
+      "mesh"
+    ],
+    "properties": {
+      "solid": {
+        "description": "What was read: number of solids, faces, whether it is closed. For an STL, also `geometry: mesh`, `triangles`, `format` (`binary` or `ascii`) and `shells` (1 plus the closed voids inside); its faces are its triangles.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "volume_mm3": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "box_mm": {
+        "description": "`min` and `max`, in the coordinate system of the solid.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "center_mm": {
+        "description": "Center of mass with uniform density.",
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "inertia_per_mass_mm2": {
+        "description": "Inertia tensor about the center of mass divided by the mass (3 × 3, mm²), with uniform density: multiplied by the mass, it gives the inertia.",
+        "type": [
+          "array",
+          "null"
+        ]
+      },
+      "mass": {
+        "description": "`value_g` (null without slicing), `origin` (`slicing` or `not_sliced`), `support_g`, and the fingerprint of the print receipt it comes from.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "mesh": {
+        "description": "`path`, `sha256`, `triangles`, `tolerance_mm` and `generated`. The mesh written by this measurement has its `path` relative to `context.detail_path` (`output/mesh/…`); the one given in `mesh`, that of the input, relative to the base folder. For a part in STL, the part itself, with `is_the_part: true` and `tolerance_mm: null`.",
+        "type": [
+          "object",
+          "null"
+        ]
+      }
+    }
+  },
+  "short": {
+    "thresholds": {
+      "inconsistent_mass": [
+        "solid_mass_tolerance"
+      ],
+      "mesh_of_another_solid": [
+        "mesh_tolerance_mm",
+        "mesh_volume_tolerance_mm3",
+        "mesh_vertex_sample"
+      ]
+    },
+    "yardstick": {
+      "mesh_tolerance_mm": {
+        "default": 0.01
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "measured",
+      "verdict": "passes",
+      "sentence": "Measured: {volume} mm³, {mass} g from the slicing, center of mass at {center} mm."
+    },
+    {
+      "code": "measured_without_mass",
+      "verdict": "to_review",
+      "sentence": "Measured: {volume} mm³. No mass: the slicing of the mesh is missing."
+    },
+    {
+      "code": "inconsistent_mass",
+      "verdict": "not_evaluable",
+      "sentence": "The slicing gives {grams} g and the fully solid part would weigh {solid_grams} g at most.",
+      "what_would_work": "Run `prints` again with the mesh of this measurement and the right material; if the slicing has supports or raft, check that the receipt separates them."
+    },
+    {
+      "code": "unreadable_solid",
+      "verdict": "rejected",
+      "sentence": "The solid cannot be read: {reason}.",
+      "what_would_work": "A STEP or an STL exported in full, with its extension (`.step` or `.stp`, `.stl`)."
+    },
+    {
+      "code": "unsupported_format",
+      "verdict": "rejected",
+      "sentence": "{path} is neither a STEP nor an STL.",
+      "what_would_work": "Export the part to STEP (`.step` or `.stp`) or to STL (`.stl`)."
+    },
+    {
+      "code": "solid_not_closed",
+      "verdict": "rejected",
+      "sentence": "The {file} does not have a closed solid: {reason}.",
+      "what_would_work": "Sew the surfaces in the CAD until there is a solid with volume."
+    },
+    {
+      "code": "several_solids",
+      "verdict": "rejected",
+      "sentence": "The {file} has {n} solids and a part is just one.",
+      "what_would_work": "Join them in the CAD if they are the same part, or one file (STEP or STL) per part."
+    },
+    {
+      "code": "mesh_of_another_solid",
+      "verdict": "rejected",
+      "sentence": "The mesh is not of this solid: {reason}.",
+      "what_would_work": "The mesh that `measure` made for this same STEP, or run it again without `mesh`."
+    },
+    {
+      "code": "print_receipt_without_mesh",
+      "verdict": "rejected",
+      "sentence": "The print receipt sliced a mesh and `mesh` was not given.",
+      "what_would_work": "Pass the mesh that was sliced too, or slice this same STEP with `prints` and give only its receipt."
+    },
+    {
+      "code": "print_receipt_of_another_mesh",
+      "verdict": "rejected",
+      "sentence": "The print receipt sliced another mesh (fingerprint {fingerprint}).",
+      "what_would_work": "The `prints` receipt of this same mesh."
+    },
+    {
+      "code": "invalid_print_receipt",
+      "verdict": "rejected",
+      "sentence": "The print receipt is not valid: {reason}.",
+      "what_would_work": "A `prints` receipt whose slicing finished (it has the grams)."
+    }
+  ]
+}

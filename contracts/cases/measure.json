@@ -1,0 +1,295 @@
+{
+  "format": "talos-cases/1",
+  "command": "measure",
+  "note": "The part of each case is `pieza.step` (the base request, `solid`), except in the malla-stl-* ones, which change it for `pieza.stl` (since measure 0.2.0); each test part leaves in the base folder what its request names. The four «measured» cases need a real slicing (Bambu Studio): of the same STEP (without `mesh`), of its mesh (with `mesh`) or of the same STL; without it, they are left «NO CORRIDO». The rejections and `inconsistent_mass` use a synthetic receipt with the shape of the real one (test_parts/_solido.py).",
+  "cases": [
+    {
+      "id": "cubo-sin-laminar",
+      "what_it_tests": "A 20 mm cube measures 8,000 mm³ with its centre at its centre; without a slicing there is no mass and it is not a “passes”",
+      "test_part": "test_parts/solido_cubo_20.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "measured_without_mass",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "cubo-con-laminado",
+      "what_it_tests": "With the `prints` receipt of this same STEP, without a mesh, the mass is that of the slicing: the chain prints(STEP) → measure(STEP, print_receipt)",
+      "test_part": "test_parts/solido_cubo_20_laminado.py",
+      "request": {
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "measured",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "cubo-con-laminado-de-stl",
+      "what_it_tests": "With the mesh that `measure` wrote and the receipt of its slicing, the mass is that of the slicing: the chain measure(STEP) → prints(STL) → measure(STEP, mesh, print_receipt)",
+      "test_part": "test_parts/solido_cubo_20_laminado_de_stl.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "measured",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "cubo-macizo-masa-cuadra",
+      "what_it_tests": "Sliced at 100 % infill, the grams agree with volume times density within the declared tolerance",
+      "test_part": "test_parts/solido_cubo_20_macizo.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "measured",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "pieza-en-ele-centro-fuera",
+      "what_it_tests": "An L: the centre of mass and the inertia are those of the formula, not those of the box",
+      "test_part": "test_parts/solido_ele.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "measured_without_mass",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "laminado-pesa-mas-que-macizo",
+      "what_it_tests": "A receipt whose grams are more than those of the solid part gives no mass",
+      "test_part": "test_parts/solido_cubo_20_recibo_gordo.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "inconsistent_mass",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "step-truncado",
+      "what_it_tests": "A STEP cut off halfway is rejected, it does not crash",
+      "test_part": "test_parts/solido_truncado.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "unreadable_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "stl-como-solido",
+      "what_it_tests": "An STL with a STEP extension in `solid` is rejected saying that it is an STL (since the review F2b-R, M4; before, unsupported_format, “it is neither a STEP nor an STL”)",
+      "test_part": "test_parts/solido_stl.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "unreadable_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "ni-step-ni-stl",
+      "what_it_tests": "A file that is neither a STEP nor an STL in `solid` is rejected with its reason (since the review F2b-R, M4)",
+      "test_part": "test_parts/solido_sin_formato.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "unsupported_format",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "superficie-abierta",
+      "what_it_tests": "A shell that is not closed has no volume",
+      "test_part": "test_parts/solido_cascara_abierta.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "solid_not_closed",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "dos-solidos",
+      "what_it_tests": "Two solids in one STEP are not one part",
+      "test_part": "test_parts/solido_dos_cuerpos.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "several_solids",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "malla-de-otro-solido",
+      "what_it_tests": "The mesh of a 21 mm cube is not valid for the 20 mm one",
+      "test_part": "test_parts/solido_cubo_20_malla_ajena.py",
+      "request": {
+        "mesh": "meshes/pieza.stl"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "mesh_of_another_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "impresion-sin-malla",
+      "what_it_tests": "The receipt of a mesh (not of this STEP) without `mesh` is rejected with its code, not with a crashed job",
+      "test_part": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "request": {
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "print_receipt_without_mesh",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "impresion-de-otra-malla",
+      "what_it_tests": "The receipt of another slicing does not give the mass of this part",
+      "test_part": "test_parts/solido_cubo_20_recibo_ajeno.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "print_receipt_of_another_mesh",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "recibo-de-otra-orden",
+      "what_it_tests": "A receipt that is not from `prints` is not valid as a print",
+      "test_part": "test_parts/solido_cubo_20_recibo_de_medir.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_print_receipt",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "malla-stl-sin-laminar",
+      "what_it_tests": "A part in STL (the 30 × 20 × 10 box with a hole of 64 sides): the exact polyhedron is measured, without going through OCCT, and without a slicing there is no mass",
+      "test_part": "test_parts/solido_malla_caja.py",
+      "request": {
+        "solid": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "measured_without_mass",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "malla-stl-con-laminado",
+      "what_it_tests": "With the `prints` receipt of that same STL, the mass is that of the slicing: the chain prints(STL) → measure(STL, print_receipt)",
+      "test_part": "test_parts/solido_malla_laminado.py",
+      "request": {
+        "solid": "pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "measured",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "malla-stl-abierta",
+      "what_it_tests": "A mesh with a triangle missing is not a solid: it is rejected with the code of the STEP and how many edges are left open",
+      "test_part": "test_parts/solido_malla_abierta.py",
+      "request": {
+        "solid": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "solid_not_closed",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "malla-stl-dos-cuerpos",
+      "what_it_tests": "Two bodies in one STL are not one part",
+      "test_part": "test_parts/solido_malla_dos_cuerpos.py",
+      "request": {
+        "solid": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "several_solids",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "tolerancia-de-quien-pide",
+      "what_it_tests": "The tolerance of the mesh is set by whoever asks (0.05 mm instead of 0.01) and the short answer says so",
+      "test_part": "test_parts/solido_cubo_20.py",
+      "request": {
+        "mesh_tolerance_mm": 0.05
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "measured_without_mass",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "impresion-retocada",
+      "what_it_tests": "The `prints` receipt with its grams changed by hand, 1 instead of those it measured (probe h2 of C8, D-065), does not get to measure",
+      "test_part": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "edits": {
+        "receipts/pieza.prints.json": {
+          "data.slicing.part_g": 1.0
+        }
+      },
+      "expected": {
+        "error": "edited_receipt",
+        "exit_code": 3
+      }
+    },
+    {
+      "id": "impresion-de-otro-equipo",
+      "what_it_tests": "A receipt whose job is not in this state folder is not taken as good, and it is not called tampered with either",
+      "test_part": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "request": {
+        "mesh": "meshes/pieza.stl",
+        "print_receipt": "receipts/pieza.prints.json"
+      },
+      "edits": {
+        "receipts/pieza.prints.json": {
+          "job_id": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expected": {
+        "error": "receipt_without_job",
+        "exit_code": 3
+      }
+    }
+  ]
+}

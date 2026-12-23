@@ -1,0 +1,627 @@
+{
+  "format": "talos-command/1",
+  "name": "holds",
+  "version": "0.7.0",
+  "description": "With the loads from `simulate` it checks that the assembly holds: each connection by formula (shear, tension, crushing, edge and pull-out) and each printed part as a beam, along the path of each load to where the part is held and with how much the stress rises next to holes, steps and corners; the material, reduced by the load factor and the layers. Without broken test parts, “to review” at best.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "assembly",
+      "solids",
+      "measure_receipts",
+      "print_receipts",
+      "loads",
+      "simulate_receipt"
+    ],
+    "properties": {
+      "assembly": {
+        "description": "Path of the assembly (`talos-assembly/1`).",
+        "type": "string",
+        "x-role": "assembly"
+      },
+      "solids": {
+        "description": "Paths of every STEP named by the assembly and its datasheets. What the assembly names and is not here is rejected.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "solid"
+      },
+      "datasheets": {
+        "description": "Paths of the datasheets of the bought components the assembly names.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-role": "datasheet"
+      },
+      "measure_receipts": {
+        "description": "Receipts of `measure` of the printed parts, with the mass from the slicing (the same ones `simulate` used).",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "measure_receipt",
+        "x-receipt-of": "measure"
+      },
+      "print_receipts": {
+        "description": "Receipts of `prints` of each printed part (its STEP), matched by the fingerprint of the STEP: the material, the walls, the top and bottom, the layer height and the infill come from them.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "print_receipt",
+        "x-receipt-of": "prints"
+      },
+      "loads": {
+        "description": "Path of the loads file that `simulate` wrote for this same assembly.",
+        "type": "string",
+        "x-role": "loads"
+      },
+      "simulate_receipt": {
+        "description": "Path of the receipt of `simulate` that wrote that loads file: the fingerprint of `loads` has to be the one it published (`data.loads.sha256`).",
+        "type": "string",
+        "x-role": "simulate_receipt",
+        "x-receipt-of": "simulate"
+      },
+      "materials": {
+        "description": "`talos-materials/1` table with the properties of each material and their source. If missing, the default one of the command (PLA and PETG from the Bambu Lab datasheets, not verified).",
+        "type": "string",
+        "x-role": "materials"
+      },
+      "min_safety_factor": {
+        "description": "Minimum safety factor on the allowable already reduced by the load factor. If missing, 1.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "section_step_mm": {
+        "description": "Distance between stations along each part. If missing, 1 mm.",
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 5
+      }
+    }
+  },
+  "data": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "connections",
+      "sections",
+      "to_review",
+      "min_safety_factor",
+      "where",
+      "calculated_only",
+      "zones_not_calculated",
+      "materials",
+      "verified_with_test_part",
+      "cases",
+      "stations",
+      "all_rows",
+      "sections_by_part"
+    ],
+    "properties": {
+      "connections": {
+        "description": "Since 0.7.0, of each connection only its worst row (the one with the lowest `safety_factor`; if equal, the first), with how many it has in `rows` and, if any has something to hold and has no `safety_factor`, how many in `not_calculated` (if not, without that field); all of them, in the file of `all_rows`. Up to 0.6.0, all here and without those two fields. There is one per screw, case and mode (`screw_shear`, `screw_tension`, `bearing` and `edge_distance` in each printed part it goes through, `pull_out`): `connection`, `case`, `cut`, `interface`, `mode`, `by` (`formula` or `rule`), `unit`, `demand`, `allowable`, `safety_factor`, `safety_factor_on_datasheet` (without the load factor) and what was used (d, shear, axial, part, thickness, distance, nz, direction). With the thread in a component, `allowable` and `safety_factor` are null.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "connection",
+            "case",
+            "mode",
+            "demand",
+            "allowable",
+            "safety_factor"
+          ]
+        }
+      },
+      "sections": {
+        "description": "By part and case, the worst station (since 0.7.0, if the receipt does not fit in 1 MiB, only the worst of each part, with how many it has in `rows`; all of them, in the file of `all_rows`): `status` (`calculated`, `no_length`, `not_in_equilibrium`, `not_held` —since 0.2.1, the base with two or more load points: the assembly does not declare where it is held—, `no_settings`, `no_stations`, `not_calculated` —since 0.4.0, all that is known of it is a bound that does not reach the minimum—, `outside_the_material` —since 0.2.1, the stretch to a load leaves the part—), `stations` looked at, `s_mm` and `point_mm` (coordinate system of the assembly with the joints at zero), `u` (the direction of the section: that of the material, if it goes at an angle to the straight line between its loads), `area_mm2`, `branches`, N, V, M and T, `sigma_mpa`, `tau_mpa`, `sigma_eq_mpa`, `nz`, `material`, `allowable_mpa`, `allowable_tau_mpa`, `safety_factor` (1/√((σ/adm)² + (τ/adm_τ)²)), `safety_factor_on_datasheet`, `section` (`shell` or `solid`), `discarded_branches`, `zone_not_calculated_mm` ([from, to] of each zone of the part not calculated), `upper_bound` and, since 0.4.0, `stress_concentration`: null if the section as a beam governs; if a shape change governs, `type` (`hole`, `step_change`, `notch` or `sharp_corner`), `between_layers` (since 0.6.0, only if true: the row is what goes from layer to layer at mid-depth in the wall next to a corner of a plate, with `sigma_mpa` 0, and `k` and `sigma_beam_mpa` are of the τ of the section), `k` (times the stress of the beam; null if the beam alone has almost no stress there), `sigma_beam_mpa`, `radius_mm` (of a hole that is not round, half its width), `round` (since 0.5.0; null if it is not a hole), `height_mm`, `thin_mm`, `width_mm`, `a_mm` (at what distance from the edge the stress is: at a sharp corner, half a wall and 1 mm at least; at the hole of a screw, the edge of the head) and `screw`; in `no_length`, `weight_n`, `force_n`, `moment_nm` and `text`.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "part",
+            "status",
+            "safety_factor"
+          ]
+        }
+      },
+      "to_review": {
+        "description": "What prevents giving “holds”: the material not verified with test parts, cuts without forces, connections without a lever arm, edges between 1.5·d and 3·d, threads in components (since 0.7.0, with `axial_n`, the largest tension they have to hold, and its `case`), open holes, parts not held anywhere (`part_not_held_anywhere`: the base, or a part with a single load point through which more than its weight goes, like the stall torque; with the force and the torque that go through and in which case), parts whose loads do not balance, without print settings or with the path off the axis, stretches outside the material (`stretch_outside_material`, since 0.2.1: the point of a load is outside the part), print receipts that do not pass… Each one with `type` and `text`.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ]
+        }
+      },
+      "min_safety_factor": {
+        "description": "The lowest safety factor of all the rows: that of the assembly. null if none was calculated or, since 0.4.0, if what was calculated reaches the minimum but there is a zone left that may govern and cannot be calculated (`zones_not_calculated`): then the lowest of what was calculated is in `calculated_only`.",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "where": {
+        "description": "Where the lowest safety factor is; null if `min_safety_factor` is null.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "calculated_only": {
+        "description": "Since 0.4.0: the lowest safety factor of what could be calculated and where it is. With zones not calculated it is not that of the part. null if nothing was calculated.",
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "safety_factor",
+              "where"
+            ],
+            "properties": {
+              "safety_factor": {
+                "type": "number"
+              },
+              "where": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "zones_not_calculated": {
+        "description": "Since 0.4.0: the zones that may govern and cannot be calculated: `part`, `from_mm` and `to_mm` along the stretch (null: the whole part), `reason`, `upper_bound` (how low its safety factor can go; null if not known) and `case`. With any of them, and if nothing calculated fails, the code is `zone_not_calculated`. The base with no declared place where it is held and the parts with a single load point are not here: that is data missing from the assembly, and it goes in `to_review` and in `sections_by_part`.",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "part",
+            "from_mm",
+            "to_mm",
+            "reason",
+            "upper_bound",
+            "case"
+          ],
+          "properties": {
+            "part": {
+              "type": "string"
+            },
+            "from_mm": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "to_mm": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "upper_bound": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "case": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "materials": {
+        "description": "The materials used, with their values and their sources (those of the table).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "verified_with_test_part": {
+        "description": "True only if all the materials used come from test parts printed and broken with this process.",
+        "type": "boolean"
+      },
+      "cases": {
+        "description": "The cases of the loads file that were looked at, with their load factor and their cuts; in `stall_<joint>`, `delta_nm` (the added torque) and the cuts built with it (`built`). Since 0.7.0, if the receipt does not fit in 1 MiB, without `cuts`: they are in the file of `all_rows`.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "all_rows": {
+        "description": "Since 0.7.0: the file (`output/rows.json`) with the complete lists of the receipt —`connections`, with all its rows, `sections`, `cases`, `to_review` and `zones_not_calculated`—, with its fingerprint. With the code `result_too_large` those lists are empty in the receipt and are only there. null if nothing was calculated.",
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        ]
+      },
+      "sections_by_part": {
+        "description": "Since 0.2.1: for which parts sections were calculated (`calculated`: some row `calculated`) and for which not, with the reason (`not_calculated`: `part` and `reason`); the message says it (“sections calculated in 1 of 4 parts; not calculated: …”). null if nothing was calculated.",
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "calculated",
+              "not_calculated"
+            ],
+            "properties": {
+              "calculated": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "not_calculated": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "part",
+                    "reason"
+                  ],
+                  "properties": {
+                    "part": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "stations": {
+        "description": "The file with each station of each part in each case (`output/sections.json`), with its fingerprint; since 0.5.0, each one with `u`, the direction of its section; null if nothing was calculated.",
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "short": {
+    "to_detail": [
+      "materials"
+    ],
+    "rows": {
+      "connections": {
+        "passes_if": [
+          {
+            "schema": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "not_calculated"
+                ]
+              }
+            },
+            "at_least": {
+              "safety_factor": "min_safety_factor"
+            }
+          },
+          {
+            "schema": {
+              "type": "object",
+              "required": [
+                "demand"
+              ],
+              "properties": {
+                "demand": {
+                  "const": 0
+                }
+              },
+              "not": {
+                "required": [
+                  "not_calculated"
+                ]
+              }
+            }
+          }
+        ],
+        "because": "none of its rows is left not calculated, and its safety factor is not less than min_safety_factor or there is nothing to hold (demand 0)",
+        "tightest": {
+          "field": "safety_factor",
+          "keep": [
+            "connection",
+            "mode",
+            "part",
+            "case",
+            "safety_factor"
+          ]
+        }
+      },
+      "sections": {
+        "passes_if": [
+          {
+            "at_least": {
+              "safety_factor": "min_safety_factor"
+            }
+          }
+        ],
+        "because": "safety factor not less than min_safety_factor",
+        "condensed": [
+          "part",
+          "case",
+          "safety_factor"
+        ]
+      },
+      "cases": {
+        "passes_if": [
+          {
+            "schema": {
+              "type": "object",
+              "required": [
+                "id"
+              ]
+            }
+          }
+        ],
+        "because": "they are the loads it was checked with, not a result",
+        "condensed": [
+          "id",
+          "type",
+          "pose",
+          "load_factor"
+        ]
+      }
+    },
+    "thresholds": {
+      "holds": [
+        "min_safety_factor"
+      ],
+      "holds_unverified": [
+        "min_safety_factor"
+      ],
+      "connection_does_not_hold": [
+        "min_safety_factor"
+      ],
+      "section_does_not_hold": [
+        "min_safety_factor"
+      ],
+      "zone_not_calculated": [
+        "min_safety_factor"
+      ],
+      "edge_too_close": [
+        "edge_to_review",
+        "edge_rule"
+      ],
+      "stretch_outside_material": [
+        "min_section_area_mm2"
+      ],
+      "part_not_in_equilibrium": [
+        "equilibrium"
+      ],
+      "edge_distance": [
+        "edge_rule"
+      ],
+      "screw_tension": [
+        "screw_yield_strength_mpa"
+      ],
+      "screw_shear": [
+        "screw_yield_strength_mpa",
+        "shear_to_tensile_ratio"
+      ]
+    },
+    "yardstick": {
+      "min_safety_factor": {
+        "default": 1
+      },
+      "materials": {
+        "default": "that of the command: PLA and PETG from the Bambu Lab datasheets, not verified",
+        "at": "materials"
+      },
+      "section_step_mm": {
+        "default": 1
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "holds",
+      "verdict": "passes",
+      "sentence": "It holds: lowest safety factor {safety_factor} in {where} (minimum {minimum}), with properties verified with test parts; {parts}."
+    },
+    {
+      "code": "holds_unverified",
+      "verdict": "to_review",
+      "sentence": "By calculation it holds: lowest safety factor {safety_factor} in {where} (minimum {minimum}); {parts}; things to review: {n}; the first: {first}."
+    },
+    {
+      "code": "connection_does_not_hold",
+      "verdict": "fails",
+      "sentence": "Connection {connection} does not hold because of {mode} in {case}: safety factor {safety_factor}, minimum {minimum}. It would hold with {what}. ({parts}.)"
+    },
+    {
+      "code": "section_does_not_hold",
+      "verdict": "fails",
+      "sentence": "Part {part} does not hold in {where}: safety factor {safety_factor}, minimum {minimum}. It would hold with {what}. ({parts}.)"
+    },
+    {
+      "code": "zone_not_calculated",
+      "verdict": "to_review",
+      "sentence": "It is not known whether it holds: {zone}. The lowest safety factor of what can be calculated is {safety_factor} in {where} (minimum {minimum}), and it is not the safety factor of the part. ({parts}.)"
+    },
+    {
+      "code": "unknown_material",
+      "verdict": "not_evaluable",
+      "sentence": "There are no properties for the material {material} of part {part}.",
+      "what_would_work": "Give a table in `materials` with that material and its source, or print with one of the default ones (PLA or PETG)."
+    },
+    {
+      "code": "result_too_large",
+      "verdict": "not_evaluable",
+      "sentence": "The calculation is done, but its receipt does not fit: it would take {takes} KiB and the limit is {limit}. It is complete in {path}, and the result is: {result}.",
+      "what_would_work": "Read that file, which has every row; or check the robot in pieces, with one assembly for each."
+    },
+    {
+      "code": "incomplete_datasheet",
+      "verdict": "not_evaluable",
+      "sentence": "The datasheet of {component} is missing a value this command needs: {datum}.",
+      "what_would_work": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “measured”."
+    },
+    {
+      "code": "loads_of_another_assembly",
+      "verdict": "rejected",
+      "sentence": "The loads file is from another assembly (fingerprint {fingerprint}).",
+      "what_would_work": "Run `simulate` again with this assembly and pass its loads."
+    },
+    {
+      "code": "invalid_loads",
+      "verdict": "rejected",
+      "sentence": "The loads file is not valid: {reason}.",
+      "what_would_work": "The `talos-loads/1` file that `simulate` writes, untouched."
+    },
+    {
+      "code": "invalid_simulate_receipt",
+      "verdict": "rejected",
+      "sentence": "The simulation receipt {path} is not valid: {reason}.",
+      "what_would_work": "The receipt of `simulate` exactly as the core publishes it, from a simulation that wrote its loads file."
+    },
+    {
+      "code": "loads_of_another_simulation",
+      "verdict": "rejected",
+      "sentence": "The loads file {path} is not the one written by the simulation {simulate_receipt}: its fingerprint is {fingerprint} and the simulation published {published}.",
+      "what_would_work": "The loads file and the receipt of the same simulation, untouched; if you do not have both, run `simulate` again and pass what it writes."
+    },
+    {
+      "code": "part_without_print_receipt",
+      "verdict": "rejected",
+      "sentence": "Part {part} has no print receipt.",
+      "what_would_work": "Run `prints` on its STEP and give its receipt in `print_receipts`."
+    },
+    {
+      "code": "invalid_print_receipt",
+      "verdict": "rejected",
+      "sentence": "The print receipt {path} is not valid: {reason}.",
+      "what_would_work": "The receipt of `prints` exactly as the core publishes it (with `inputs`), of a part of the assembly in STEP, one per part."
+    },
+    {
+      "code": "invalid_materials",
+      "verdict": "rejected",
+      "sentence": "The table of materials is not valid: {reason}.",
+      "what_would_work": "A `talos-materials/1` table with each property, its value > 0 and its source."
+    },
+    {
+      "code": "invalid_assembly",
+      "verdict": "rejected",
+      "sentence": "The assembly is not valid: {reason}.",
+      "what_would_work": "An assembly that follows `talos-assembly/1`, with unique identifiers and references to bodies that exist."
+    },
+    {
+      "code": "no_joints",
+      "verdict": "rejected",
+      "sentence": "The assembly has no joints: there is nothing to simulate.",
+      "what_would_work": "An assembly with at least one joint and its actuator."
+    },
+    {
+      "code": "reference_without_input",
+      "verdict": "rejected",
+      "sentence": "The assembly names {path} and that file has not come in as an input.",
+      "what_would_work": "Pass that file in `solids`, `datasheets` or the argument it belongs to, with the same path the assembly uses."
+    },
+    {
+      "code": "unreadable_solid",
+      "verdict": "rejected",
+      "sentence": "The solid {path} cannot be read: {reason}.",
+      "what_would_work": "A STEP with a single closed solid per part; `measure` says whether it is one."
+    },
+    {
+      "code": "invalid_datasheet",
+      "verdict": "rejected",
+      "sentence": "The datasheet {path} is not valid: {reason}.",
+      "what_would_work": "A datasheet that follows `talos-datasheet/1`."
+    },
+    {
+      "code": "datasheet_without_actuator",
+      "verdict": "rejected",
+      "sentence": "The datasheet of {component} gives neither torque nor output axis, and it is the actuator of {joint}.",
+      "what_would_work": "An actuator datasheet with stall torque by voltage and output axis."
+    },
+    {
+      "code": "invalid_measure_receipt",
+      "verdict": "rejected",
+      "sentence": "The measurement {path} is not valid: {reason}.",
+      "what_would_work": "The receipt of `measure` exactly as the core publishes it (with `inputs`), of a part of the assembly and with its mass from the slicing."
+    },
+    {
+      "code": "measure_receipt_of_another_solid",
+      "verdict": "rejected",
+      "sentence": "The measurement {path} is not of any solid of the assembly.",
+      "what_would_work": "The receipt of `measure` of the same STEP the assembly names."
+    },
+    {
+      "code": "part_without_mass",
+      "verdict": "rejected",
+      "sentence": "Part {part} has no measurement with the mass from the slicing.",
+      "what_would_work": "Run `measure`, `prints` and `measure` again with `mesh` and `print_receipt`, and give that receipt in `measure_receipts`."
+    }
+  ]
+}

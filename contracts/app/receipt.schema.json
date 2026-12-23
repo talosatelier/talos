@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-receipt/1",
+  "title": "GET /api/v1/receipts/{id} (§4.5)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "path", "up_to_date", "cross_check", "receipt"],
+  "properties": {
+    "format": { "const": "talos-app-receipt/1" },
+    "id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": { "type": "string" },
+    "up_to_date": { "type": "boolean" },
+    "cross_check": { "enum": ["published", "different", "no_job", "no_state_folder", "too_large"] },
+    "receipt": { "description": "The whole JSON of the receipt, unchanged (talos-receipt/1).", "type": "object" }
+  }
+}
