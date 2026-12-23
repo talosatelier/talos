@@ -310,7 +310,7 @@ fn bajar_todo(
         voz.avance(hecho, total);
     }
     voz.paso(
-        "bajado",
+        "downloaded",
         &format!(
             "{}Downloaded and checked: {}.",
             if voz.json { "" } else { "\r" },
@@ -362,7 +362,7 @@ fn montar(datos: &Datos, que: &str, c: &mut Command) -> Result<(), Fallo> {
 
 fn montar_python(voz: &mut Voz, datos: &Datos, entorno: &Entorno) -> Result<(), Fallo> {
     voz.paso(
-        "montar",
+        "build",
         "Setting up (one or two minutes; longer on a slow disk)…",
         json!({}),
     );
@@ -498,10 +498,7 @@ fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Re
         )
     })?;
     // Mientras se cambia, no hay nada listo: un corte aquí no deja los ejecutores de uno con la ficha de otro.
-    match std::fs::remove_file(datos.instalado()) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(disco(e)),
-        _ => {}
-    }
+    delete(&datos.instalado()).map_err(disco)?;
     let json = |v: &Value| {
         serde_json::to_vec_pretty(v)
             .map(|mut b| {
@@ -537,9 +534,11 @@ fn recoger(datos: &Datos, nuevo: &Instalado) {
             .map(|e| e.path())
             .collect()
     };
+    let beta = datos.beta_leftovers();
     let (en_marcha, programas): (Vec<PathBuf>, Vec<PathBuf>) =
         otros(datos.programas(), &nuevo.paquete)
             .into_iter()
+            .chain(beta.iter().filter(|p| p.is_dir()).cloned())
             .partition(|p| !en_uso(p).is_empty());
     // Un talos-mcp viejo en marcha lanzará más trabajos con su Python, aunque ahora no tenga ninguno.
     let pythones = if en_marcha.is_empty() {
@@ -551,6 +550,28 @@ fn recoger(datos: &Datos, nuevo: &Instalado) {
         if en_uso(&p).is_empty() {
             let _ = std::fs::remove_dir_all(p);
         }
+    }
+    // The mark of the beta stays while something of the beta does: without it, nobody would know whose that is.
+    if let Some((mark, rest)) = beta.split_last() {
+        for p in rest {
+            let _ = std::fs::remove_file(p);
+        }
+        if rest.iter().all(|p| p.symlink_metadata().is_err()) {
+            let _ = std::fs::remove_file(mark);
+        }
+    }
+}
+
+/// Deletes a file, a link (not what it points to) or a folder. What is not there is already deleted.
+fn delete(p: &Path) -> std::io::Result<()> {
+    let done = match p.symlink_metadata() {
+        Ok(m) if m.is_dir() => std::fs::remove_dir_all(p),
+        Ok(_) => std::fs::remove_file(p),
+        Err(e) => Err(e),
+    };
+    match done {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }
 
@@ -564,7 +585,7 @@ pub fn quitar() -> Result<String, Fallo> {
             datos.raiz.display()
         ));
     }
-    if !datos.marca().is_file() {
+    if !datos.is_ours() {
         return Err(datos.no_es_de_talos());
     }
     let disco = |e: std::io::Error| {
@@ -602,28 +623,26 @@ pub fn quitar() -> Result<String, Fallo> {
     }
     // `installed.json` lo primero: un corte a medias no deja nada que parezca listo. La marca, lo último.
     let enlaces = datos.enlaces().map(|(enlace, _)| enlace);
-    for f in [datos.instalado(), datos.ejecutores()]
-        .into_iter()
-        .chain(enlaces)
-    {
-        match std::fs::remove_file(f) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(disco(e)),
-            _ => {}
-        }
-    }
-    for d in [
+    let mut beta = datos.beta_leftovers();
+    let beta_mark = beta.pop();
+    let carpetas = [
         datos.programas(),
         datos.pythones(),
         datos.descargas(),
         datos.bin(),
-    ] {
-        match std::fs::remove_dir_all(d) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(disco(e)),
-            _ => {}
-        }
+    ];
+    for p in [datos.instalado(), datos.ejecutores()]
+        .into_iter()
+        .chain(enlaces)
+        .chain(beta)
+        .chain(carpetas)
+    {
+        delete(&p).map_err(disco)?;
     }
     let _ = std::fs::remove_file(datos.cerrojo());
-    std::fs::remove_file(datos.marca()).map_err(disco)?;
+    for mark in beta_mark.into_iter().chain([datos.marca()]) {
+        delete(&mark).map_err(disco)?;
+    }
     let resto = match std::fs::remove_dir(&datos.raiz) {
         Ok(()) => String::new(),
         Err(_) => {

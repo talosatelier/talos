@@ -1,7 +1,7 @@
 // De dónde salen los programas de TALOS (encargo U5d, punto 6): un solo sitio, en desarrollo del repo y empaquetada de sus
 // recursos, con los nombres que pone el instalador.
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -33,17 +33,17 @@ test('empaquetada: todo sale de sus recursos, y las variables no lo cambian; sin
   poner('resources/workers/talos_trabajadores/__init__.py', 0o644)
   // El Python llega con «talos setup»: hasta entonces no hay generador.
   assert.deepEqual(buscarProgramas(q), { talos, talosMcp: mcp, habilidad, ejecutores: null, python: null, trabajadores: null, path: [en.recursos] })
+  // The `installed.json` is the example of the contracts, not one written here: `talos setup` is checked against that same file
+  // (core/talos/tests/instalar.rs, `installed_json_is_the_one_of_the_contracts`).
+  const example = JSON.parse(readFileSync(new URL('../../../contracts/examples/installed.json', import.meta.url), 'utf8')) as Record<string, string>
   const datos = 'casa/.local/share/talos'
-  const py = poner(`${datos}/python/ent1/python/bin/python3.10`)
-  poner(`${datos}/program/paq1/workers/correr.py`, 0o644)
+  const py = poner(`${datos}/python/${example.environment}/python/bin/python3.10`)
+  poner(`${datos}/program/${example.package}/workers/correr.py`, 0o644)
   const instalado = join(raiz, datos, 'installed.json')
-  writeFileSync(instalado, JSON.stringify({ format: 'talos-installed/1', package: 'paq1', version: '1', commit: 'c', environment: 'ent1' }))
-  assert.deepEqual([buscarProgramas(q).python, buscarProgramas(q).trabajadores], [py, join(raiz, datos, 'program', 'paq1', 'workers')])
-  // What a TALOS from before the folders were renamed prepared still works until `talos setup` runs again.
-  renameSync(join(raiz, datos, 'program', 'paq1', 'workers'), join(raiz, datos, 'program', 'paq1', 'trabajadores'))
-  assert.equal(buscarProgramas(q).trabajadores, join(raiz, datos, 'program', 'paq1', 'trabajadores'))
+  writeFileSync(instalado, JSON.stringify(example))
+  assert.deepEqual([buscarProgramas(q).python, buscarProgramas(q).trabajadores], [py, join(raiz, datos, 'program', example.package!, 'workers')])
   // Un id que no es un nombre de carpeta no sale de la de datos.
-  writeFileSync(instalado, JSON.stringify({ format: 'talos-installed/1', package: '../x', version: '1', commit: 'c', environment: 'ent1' }))
+  writeFileSync(instalado, JSON.stringify({ ...example, package: '../x' }))
   assert.equal(buscarProgramas(q).python, null)
   assert.equal(buscarProgramas({ ...q, recursos: '' }).talosMcp, null)
 })

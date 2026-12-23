@@ -144,6 +144,35 @@ impl Banco {
         assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     }
 
+    /// The data folder as `talos preparar` of v0.1.0-beta leaves it (its nucleo/talos-instalacion/src/datos.rs).
+    fn beta(&self) -> PathBuf {
+        let d = self.datos();
+        let (paquete, entorno) = ("00000000000000be", "00000000000000ee");
+        let programa = d.join("programa").join(paquete);
+        let suelto = Path::new("/bin/sleep");
+        std::fs::create_dir_all(&programa).unwrap();
+        std::fs::copy(suelto, programa.join("talos-mcp")).unwrap();
+        escribir(&programa.join("talos"), "#!/bin/sh\n", 0o755);
+        escribir(&programa.join("habilidad/SKILL.md"), "", 0o644);
+        let python = d.join("python").join(entorno);
+        escribir(&python.join("python/bin/python3.10"), PYTHON, 0o755);
+        std::fs::create_dir(d.join("bin")).unwrap();
+        for (enlace, dentro) in [
+            ("bin/talos", "talos"),
+            ("bin/talos-mcp", "talos-mcp"),
+            ("habilidad", "habilidad"),
+        ] {
+            std::os::unix::fs::symlink(programa.join(dentro), d.join(enlace)).unwrap();
+        }
+        let instalado = json!({"formato": "talos-instalado/1", "paquete": paquete, "version": "0.1.0-beta",
+                               "commit": "f81ce1ac0d4ffc11", "entorno": entorno, "bambu": null});
+        escribir(&d.join("ejecutores.json"), "{}", 0o644);
+        escribir(&d.join("instalado.json"), &instalado.to_string(), 0o644);
+        escribir(&d.join("cerrojo"), "", 0o644);
+        escribir(&d.join("DE-TALOS.txt"), "Esta carpeta es de TALOS\n", 0o644);
+        d
+    }
+
     fn llamadas(&self) -> usize {
         std::fs::read_to_string(self.dir.join("llamadas"))
             .map(|t| t.lines().count())
@@ -207,9 +236,24 @@ fn preparar_deja_todo_listo_y_la_segunda_vez_no_toca_la_red() {
     let b = Banco::nuevo("ready");
     let s = b.talos(&["setup", "--yes", "--json"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
-    for l in String::from_utf8_lossy(&s.stdout).lines() {
-        serde_json::from_str::<Value>(l).unwrap();
-    }
+    let mut steps: Vec<String> = String::from_utf8_lossy(&s.stdout)
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .map(|v| v["step"].as_str().unwrap().to_string())
+        .collect();
+    steps.dedup();
+    steps.retain(|p| p != "downloading");
+    assert_eq!(
+        steps,
+        [
+            "plan",
+            "download",
+            "downloaded",
+            "build",
+            "program",
+            "ready"
+        ]
+    );
     assert_eq!(ultima(&s)["step"], "ready");
     let datos = b.datos();
     assert!(!datos.join("downloads").exists());
@@ -413,6 +457,111 @@ fn quitar_borra_lo_suyo_y_no_toca_una_carpeta_ajena() {
         assert_eq!(ultima(&s)["error"], "folder_not_ours");
     }
     assert!(mio.is_file());
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn what_the_beta_set_up_is_brought_up_to_date_without_emptying_anything_by_hand() {
+    let b = Banco::nuevo("beta");
+    let d = b.beta();
+    assert_eq!(b.cosa("setup")["condition"], "missing");
+    b.preparar();
+    assert_eq!(b.cosa("setup")["condition"], "ok");
+    // Only what a setup from scratch leaves: nothing of the beta's.
+    let clean = Banco::nuevo("beta-clean");
+    clean.preparar();
+    assert_eq!(names(&d), names(&clean.datos()));
+    for dir in ["bin", "program"] {
+        assert_eq!(
+            names(&d.join(dir)),
+            names(&clean.datos().join(dir)),
+            "{dir}"
+        );
+    }
+    // The Python of each package has its own id: here, only that the beta's is gone.
+    assert_eq!(names(&d.join("python")).len(), 1);
+    assert!(!d.join("python/00000000000000ee").exists());
+    assert!(std::fs::canonicalize(d.join("habilidad"))
+        .unwrap()
+        .starts_with(d.join("program")));
+}
+
+#[test]
+fn a_beta_program_that_is_running_stays_and_goes_with_the_next_uninstall() {
+    let b = Banco::nuevo("beta-in-use");
+    let d = b.beta();
+    let mut old = Command::new(d.join("bin/talos-mcp"))
+        .arg("120")
+        .spawn()
+        .unwrap();
+    let s = b.talos(&["setup", "--yes"]);
+    let left = names(&d);
+    let pythons = names(&d.join("python")).len();
+    let refused = b.talos(&["uninstall", "--json"]);
+    old.kill().unwrap();
+    old.wait().unwrap();
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    // It will launch more jobs with its Python; and its mark still says whose that is.
+    assert!(left.contains(&"programa".into()) && left.contains(&"DE-TALOS.txt".into()));
+    assert_eq!(pythons, 2);
+    assert_eq!(ultima(&refused)["error"], "in_use");
+    assert_eq!(b.talos(&["uninstall"]).status.code(), Some(0));
+    assert!(!d.exists());
+}
+
+#[test]
+fn uninstall_removes_what_the_beta_set_up_and_nothing_else() {
+    let b = Banco::nuevo("beta-uninstall");
+    let d = b.beta();
+    let s = b.talos(&["uninstall"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    assert!(!d.exists());
+
+    let mine = b.beta().join("mine.txt");
+    escribir(&mine, "mine", 0o644);
+    assert_eq!(b.talos(&["uninstall"]).status.code(), Some(0));
+    assert_eq!(names(&d), ["mine.txt"]);
+
+    // The beta's names without its mark are somebody else's.
+    let theirs = d.join("programa/x.txt");
+    escribir(&theirs, "x", 0o644);
+    for orden in [
+        &["uninstall", "--json"][..],
+        &["setup", "--yes", "--json"][..],
+    ] {
+        let s = b.talos(orden);
+        assert_eq!(ultima(&s)["error"], "folder_not_ours");
+    }
+    assert!(theirs.is_file() && mine.is_file());
+}
+
+/// contracts/examples/installed.json is what the app reads in its own test (app/pruebas/unidad/programas.test.ts): here,
+/// that `talos setup` really writes that, and that the folders it names are where the app looks for them.
+#[test]
+fn installed_json_is_the_one_of_the_contracts() {
+    let b = Banco::nuevo("installed");
+    b.preparar();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |r: PathBuf| serde_json::from_slice::<Value>(&std::fs::read(r).unwrap()).unwrap();
+    let example = read(repo.join("contracts/examples/installed.json"));
+    let real = read(b.datos().join("installed.json"));
+    let keys = |v: &Value| -> Vec<String> { v.as_object().unwrap().keys().cloned().collect() };
+    assert_eq!(keys(&real), keys(&example));
+    assert_eq!(real["format"], example["format"]);
+    let of = |k: &str| real[k].as_str().unwrap().to_string();
+    let d = b.datos();
+    let python = d.join("python").join(of("environment"));
+    assert!(python.join("python/bin/python3.10").is_file());
+    let program = d.join("program").join(of("package"));
+    assert!(program.join("workers/correr.py").is_file());
 }
 
 #[test]

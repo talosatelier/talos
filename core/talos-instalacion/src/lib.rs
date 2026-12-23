@@ -12,6 +12,9 @@
 //!   installed.json              lo último que se escribe: si está y casa, está listo
 //!   downloads/                  lo bajado, mientras se prepara
 //! ```
+//! A folder set up by the beta (v0.1.0-beta) has `DE-TALOS.txt`, `programa/`, `descargas/`, `ejecutores.json` and
+//! `instalado.json`: `talos setup` sets up over it and then deletes those; `talos uninstall` deletes them too.
+//!
 //! Todo se hace con nombre `.parcial` y se renombra acabado: un corte no deja nada que parezca listo.
 
 pub mod bajar;

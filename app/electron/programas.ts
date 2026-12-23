@@ -70,10 +70,8 @@ function loInstalado(env: Entorno, home: string): { python: string; trabajadores
     const simple = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9]+$/.test(x)
     if (i.format !== 'talos-installed/1' || !simple(i.package) || !simple(i.environment)) return null
     const python = join(datos, 'python', i.environment, 'python', 'bin', 'python3.10')
-    // `trabajadores`: its name in what a TALOS from before the folders were renamed left prepared.
-    const programa = join(datos, 'program', i.package)
-    const trabajadores = ['workers', 'trabajadores'].map((c) => join(programa, c)).find((c) => existsSync(c))
-    return ejecutable(python) && trabajadores ? { python, trabajadores } : null
+    const trabajadores = join(datos, 'program', i.package, 'workers')
+    return ejecutable(python) && existsSync(trabajadores) ? { python, trabajadores } : null
   } catch {
     return null
   }
