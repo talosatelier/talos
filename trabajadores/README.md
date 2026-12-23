@@ -932,13 +932,15 @@ And the same if, in that pose and with the trunk upright, the feet are more than
   pose, group), feet, the voltage `simula` took the stall torque at, and, in `origen.supuestos`, what was declared and which bodies
   would push each other in that pose. The paths are relative to the robot.
 
-**Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
-round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
-is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing. `juez_entrenable.py` reads
-`entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints: the left foot has to be on the left, and the lowest
-point of each foot on the ground, both of what collides and of what is seen of it (a stud missing from what collides would sink). What is
-seen may stick out up to 0.5 mm, or 5 % of the diagonal of the part's two short sides if that is more: a good hull of 64 vertices leaves
-out up to 3.7 % of a very long and round part. A stud smaller than that could be missing and not be seen: in a Ø20 leg, 1.4 mm. What they do not see: whether what the person declared is true, or whether the robot keeps its balance.
+**Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the
+other way round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices
+of the mesh that is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing.
+`juez_entrenable.py` reads `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's
+joints: the left foot has to be on the left, and the lowest point of each foot on the ground, both of what collides and of what is
+seen of it (a stud missing from what collides would sink). What is seen may stick out up to 0.5 mm, or 5 % of the diagonal of the
+part's two short sides if that is more: a good hull of 64 vertices leaves out up to 3.7 % of a very long and round part. A stud
+smaller than that could be missing and not be seen: in a Ø20 leg, 1.4 mm. What they do not see: whether what the person declared is
+true, or whether the robot keeps its balance.
 
 **In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
 and a three-servo leg, standing and hanging:
@@ -952,8 +954,8 @@ and a three-servo leg, standing and hanging:
 **In Isaac Lab 3.0.0** (its Newton, on the CPU, two robots at a time, same day), the 15-servo robot is loaded the usual way (`UsdFileCfg`), with its
 joints, limits and mass; `fix_root_link` holds it still, and with the base fixed Isaac Lab refuses («Cannot fix non-rigid articulation root»).
 Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which the file carries if the motor's
-datasheet has them), it lands on its
-feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it had tipped over by 2 s. Two things to know:
+datasheet has them), it lands on its feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it
+had tipped over by 2 s. Two things to know:
 
 - It takes for a contact whatever is within 10 mm: standing, 166; with `contactGap` 0, 16.
 - **MicroDuck's task reserves 16 contacts per robot (`nconmax`), and here they are not enough**: it lands with 24, Isaac Lab drops the ones that do
@@ -964,7 +966,8 @@ contacts (its default), or a robot with damping and `implicitfast`. **RK4 with N
 energy when it lands**: let go from 20 mm, the 15-servo robot, without damping, bounced more than 80 mm, with 2.6 times the energy it had.
 
 **Free and without damping, RK4 is not enough either.** That RK4 gains no energy was measured with the base fixed. In MuJoCo, on
-23-12-2026, with the USD read back, at its own step, let go 20 mm above the ground:
+23-12-2026, with the USD read back, at its own step, let go 20 mm above the ground, with the joints turned all the same way or
+alternately (the worse of the two):
 
 | Robot | Joints away from the setpoint | Energy, at the start → the most in 3 s |
 |---|---|---|
