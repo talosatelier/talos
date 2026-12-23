@@ -1,0 +1,4 @@
+# El mallador de `generar`: gmsh, GPL-2.0 o posterior con excepción de enlace. Es un PROGRAMA APARTE (D-006): va en su
+# propio entorno (`.gmsh/`, lo monta workers/montar_gmsh.sh), nunca en `.venv` ni importado por código de TALOS.
+# Su rueda no pide ninguna otra.
+gmsh==4.15.2

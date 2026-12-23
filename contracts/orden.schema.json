@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-orden/1",
+  "title": "Contract of a TALOS command (v0, draft)",
+  "description": "A command is declared once, here, and from this declaration come the terminal command and the MCP tool. The rules live in the operation, not in the adapters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "nombre",
+    "version",
+    "descripcion",
+    "marcas",
+    "entrada",
+    "datos",
+    "codigos"
+  ],
+  "properties": {
+    "formato": {
+      "const": "talos-orden/1"
+    },
+    "nombre": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "descripcion": {
+      "description": "One or two sentences. It is what the agent reads in the list of tools.",
+      "type": "string",
+      "maxLength": 400
+    },
+    "marcas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "solo_lectura",
+        "idempotente",
+        "larga"
+      ],
+      "properties": {
+        "solo_lectura": {
+          "description": "It modifies nothing outside its job folder.",
+          "type": "boolean"
+        },
+        "idempotente": {
+          "description": "The same request returns the same saved job (same identifier, same receipt). It does not promise that running it again from scratch gives the same numbers: a slicer does not repeat to the second or to the hundredth of a gram.",
+          "type": "boolean"
+        },
+        "larga": {
+          "description": "It may take more than 30 s: it always goes through the core's queue.",
+          "type": "boolean"
+        }
+      }
+    },
+    "entrada": {
+      "description": "JSON schema of the command's arguments. It is a closed object (`additionalProperties: false`, without `patternProperties`): what is not declared does not reach the worker through any interface. A first-level field marked with `x-papel` is a file path (`type: string`) or a list of paths (`type: array` with `items.type: string`), relative to the base folder: it goes to `entradas` with that role, and the core copies it and takes its size and fingerprint. `x-papel` is not valid anywhere else (`$defs`, `additionalProperties`, `patternProperties`, `items`, combinators) nor in a field with `$ref`; the core checks it when it loads the declaration (D-032). If that file is the receipt of another command, the field also carries `x-recibo-de` with its name: it is only valid next to `x-papel` (D-140). No field can be called `carpeta_base`, `esperar_s` or `reintentar` (D-028).",
+      "type": "object",
+      "required": [
+        "type",
+        "additionalProperties",
+        "properties"
+      ],
+      "properties": {
+        "type": {
+          "const": "object"
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "properties": {
+          "type": "object",
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "carpeta_base",
+                "esperar_s",
+                "reintentar"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "x-papel": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "x-recibo-de": {
+                "description": "The file is a receipt published by that command. Before starting the worker, the core compares it with the one it published itself (by `id_trabajo`, in its state folder) and does not start it if it is not the same (D-140).",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "patternProperties": false
+      }
+    },
+    "datos": {
+      "description": "JSON schema of the receipt's `datos` field.",
+      "type": "object"
+    },
+    "corto": {
+      "description": "How the receipt of this command is shown in short form (`talos-recibo-corto/1`, D-098), over MCP. It says what is TAKEN OUT of `datos`, never what stays: a field that is not here goes whole. The paths use dots, inside `datos` (`laminado.filamentos`). What is taken out is noted in `al_detalle` of the short receipt and is asked for with `estado`; a part that holds a text «a_mirar», «falla», «no_evaluable» or «rechazado» is not taken out even if it is here. The receipt does not change, so neither does the version of the command. Without `corto`, `datos` goes whole.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "al_detalle": {
+          "description": "Fields that never say whether something is wrong: how it was done, with which settings, with which version.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+          },
+          "uniqueItems": true
+        },
+        "filas": {
+          "description": "Path of a list → which rows pass. The ones that do not pass stay whole; one that is not known, too.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pasa_si",
+              "porque"
+            ],
+            "properties": {
+              "pasa_si": {
+                "description": "The row is taken out if it meets any of these conditions; each one asks for everything it holds.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "esquema": {
+                      "description": "The row meets this JSON schema. Ask with `required` for what is looked at: a missing field is not a «pasa».",
+                      "type": "object"
+                    },
+                    "al_menos": {
+                      "description": "Field of the row → name of a threshold of the receipt: the field is a number not lower than its value.",
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "porque": {
+                "description": "What the ones taken out have in common, in one plain sentence.",
+                "type": "string",
+                "minLength": 1
+              },
+              "en_breve": {
+                "description": "The fields that are kept of each one taken out.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "mas_justa": {
+                "description": "What is said of the one that passes most narrowly among those taken out: the one with the lowest number in `campo`, with only the fields in `deja`.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["campo", "deja"],
+                "properties": {
+                  "campo": { "type": "string", "minLength": 1 },
+                  "deja": { "type": "array", "minItems": 1, "items": { "type": "string" }, "uniqueItems": true }
+                }
+              }
+            }
+          }
+        },
+        "umbrales": {
+          "description": "A code of the command, or a text that appears in what stays (the `tipo` of something to review, a check) → the thresholds that decide it (`holgura_*`: all the ones that start like that). A threshold whose name appears as it is in what stays goes without being noted here.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "vara": {
+          "description": "Optional argument that moves the verdict without being what is checked → what it is worth if nobody asks for it (D-120). With one asked for, the short receipt says so in `no_de_serie` and «talos etapas», in a notice. For an argument that is a file, what is looked at is whether it arrived (its `x-papel`); for the others, the threshold with its same name with origin `peticion` or, if there is none, that the part `en` is not empty. Every optional argument goes here or in the list of the ones that do not move it in `contracts/pruebas/test_contratos.py`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["de_serie"],
+            "properties": {
+              "de_serie": {
+                "description": "The value, if it is a number (the same as in the command's code); if not, where it comes from, in one sentence.",
+                "type": ["number", "string"],
+                "minLength": 1
+              },
+              "en": {
+                "description": "Path with dots, inside `datos`, of the part that says what was asked for. When something was asked for, it is not moved out to the detail.",
+                "type": "string",
+                "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "codigos": {
+      "description": "Closed list. A code is not reused with another meaning; one that is retired is marked, not deleted.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codigo",
+          "veredicto",
+          "frase"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "veredicto": {
+            "enum": [
+              "pasa",
+              "a_mirar",
+              "falla",
+              "no_evaluable",
+              "rechazado"
+            ]
+          },
+          "frase": {
+            "description": "Fixed sentence; the measured values go in between braces.",
+            "type": "string"
+          },
+          "que_si_funcionaria": {
+            "type": "string"
+          },
+          "retirado": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "veredicto": {
+                  "enum": [
+                    "rechazado",
+                    "no_evaluable"
+                  ]
+                }
+              },
+              "required": [
+                "veredicto"
+              ]
+            },
+            "then": {
+              "required": [
+                "que_si_funcionaria"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "sustituye_a": {
+      "description": "Old names of this command: they still answer, with the code `orden_retirada` and this name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

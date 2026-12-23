@@ -24,7 +24,7 @@ import subprocess
 import sys
 
 EXCEPCIONES = "scripts/prohibidos-permitidos.txt"
-DECISIONES = "DECISIONES.md"
+DECISIONES = "DECISIONS.md"
 LIMITE_BYTES = 1024 * 1024
 MUESTRA_BINARIO = 8000
 

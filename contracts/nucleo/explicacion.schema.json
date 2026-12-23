@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-explicacion/2",
+  "title": "What `talos explicar` (and the MCP tool explicar) returns",
+  "description": "Everything comes from the contract files: the declarations in contracts/ordenes/ (and TALOS_ORDENES_EXTRA) and contracts/nucleo/codigos.json. Without orden: the list of the ones that can be called (declared and with an executor of the same version). With orden: what is needed to call it and to understand its answer; with `detalle`, one whole part. Exit code 0; an error comes out as talos-estado/1 (3). In version 1, the one for a command always carried all the codes, those of the core and the description of each field twice (D-099).",
+  "oneOf": [
+    { "$ref": "#/$defs/lista" },
+    { "$ref": "#/$defs/una" },
+    { "$ref": "#/$defs/detalle_de_una" },
+    { "$ref": "#/$defs/codigos_nucleo" }
+  ],
+  "$defs": {
+    "nombre": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "lista": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "ordenes", "sin_ejecutor", "mas"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "ordenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["nombre", "version", "descripcion", "marcas"],
+            "properties": {
+              "nombre": { "$ref": "#/$defs/nombre" },
+              "version": { "$ref": "#/$defs/version" },
+              "descripcion": { "type": "string" },
+              "marcas": { "type": "object" }
+            }
+          }
+        },
+        "sin_ejecutor": {
+          "description": "Declared commands that the executors file does not have: they cannot be called here.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "mas": { "description": "How to ask for the manual of one command and for the core's codes.", "type": "string" }
+      }
+    },
+    "una": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "orden", "mas"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "orden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nombre", "version", "descripcion", "marcas", "disponible", "campos", "codigos"],
+          "properties": {
+            "nombre": { "$ref": "#/$defs/nombre" },
+            "version": { "$ref": "#/$defs/version" },
+            "descripcion": { "type": "string" },
+            "marcas": { "type": "object" },
+            "disponible": { "description": "It has an executor of its same version: it can be called.", "type": "boolean" },
+            "campos": {
+              "description": "The first-level fields of its input, by name.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["campo", "descripcion", "obligatorio", "fichero", "esquema"],
+                "properties": {
+                  "campo": { "type": "string" },
+                  "descripcion": { "type": ["string", "null"] },
+                  "obligatorio": { "type": "boolean" },
+                  "fichero": { "description": "It is a path (or a list of paths) relative to the base folder (x-papel).", "type": "boolean" },
+                  "esquema": { "description": "The schema of the field in the declaration, without its description or x-papel.", "type": "object" }
+                }
+              }
+            },
+            "codigos": {
+              "description": "Verdict → the codes it can end with (without the retired ones). Its sentence arrives in the receipt's `mensaje`; all of them, with `detalle` `codigos`.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^(pasa|a_mirar|falla|no_evaluable|rechazado)$": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "mas": { "description": "What else there is and how to ask for it: the full codes, the fields of `datos` and the core's codes.", "type": "string" }
+      }
+    },
+    "detalle_de_una": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "orden"],
+      "minProperties": 3,
+      "maxProperties": 3,
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "orden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nombre", "version"],
+          "properties": { "nombre": { "$ref": "#/$defs/nombre" }, "version": { "$ref": "#/$defs/version" } }
+        },
+        "codigos": {
+          "description": "With `detalle` `codigos`: those of the declaration, unchanged (verdict, sentence and what would make it work).",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "datos": { "description": "With `detalle` `datos`: the schema of the receipt's `datos`, unchanged.", "type": "object" },
+        "conjunto": { "description": "With `detalle` `conjunto`, if the command reads one: the fields of that file, taken from `contracts/conjunto.schema.json`. Those that are not required end in “?”; each value, with its type and what it is (D-123).", "type": "object" }
+      }
+    },
+    "codigos_nucleo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["formato", "codigos_nucleo"],
+      "properties": {
+        "formato": { "const": "talos-explicacion/2" },
+        "codigos_nucleo": {
+          "description": "The codes of contracts/nucleo/codigos.json, unchanged, common to all commands.",
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    }
+  }
+}

@@ -12,13 +12,13 @@
 > | A3 | D-031: `talos-estado-interno/2`; state from another version → `estado_de_otra_version` without touching anything | Probe `s17` repeated: the receipt stays in place | Damaged state with and without a receipt. **Does not cover** a binary older than this fix: that one still sets the receipt aside |
 > | M1 | D-034: 64 inputs, cap on the sum, the same path once | — | `s04`: 40.3 s → 0.8 s |
 > | M2 | D-035: `recibo_invalido` retryable; new texts | Texts in `codigos.json` written by Claude | `s08` |
-> | M3, M4 | D-032: `entrada` closed, `x-papel` only at the top level | `contratos/orden.schema.json` written by Claude | `s09`, 12 + 11 mutated declarations |
+> | M3, M4 | D-032: `entrada` closed, `x-papel` only at the top level | `contracts/orden.schema.json` written by Claude | `s09`, 12 + 11 mutated declarations |
 > | M5 | D-033: executors and declarations read at start, outside the roots | Code of `servidor.rs` read | `s19`, `s07` |
 > | B2 | Texts in `codigos.json`; `explicar` of a command that does not exist → `argumentos_invalidos` | Texts written by Claude | Tests through both faces |
 > | B1, B3, B4, P1 | Pending (A19) | — | — |
 >
 > The four CI commands, run by Claude on `05e1680`: `scripts/check.sh` 0 (157 tests, none ignored),
-> `prohibidos.py` 0, `scripts/` tests 0, `contratos/` tests 0 (37). The fixes get their own adversarial
+> `prohibidos.py` 0, `scripts/` tests 0, `contracts/` tests 0 (37). The fixes get their own adversarial
 > review before integrating.
 >
 > From the «Not covered» section: GitHub's CI did run on this branch (PR #20, `e94403e`): 147 tests, none
@@ -55,7 +55,7 @@ State: finished. Verdict: **BLOCKED** (3 high: A1, A2, A3). No `talos-*` process
 ### A2 [high] [CONFIRMED] Over MCP, `carpeta_base` can be `/`: D-023 has no effect
 `talos-contrato/src/declaracion.rs:359-377` (`comprobar_carpeta_base`: only «absolute and existing») · `talos-mcp/src/servidor.rs:288`.
 Through the terminal the base is the current folder; over MCP it is one more argument the agent writes, and the server runs outside
-the agent's sandbox (commit `ad81191`, `experimentos/mcp-tarea-larga/INFORME.md`: «the MCP server outside … opens the scope»).
+the agent's sandbox (commit `ad81191`, `experiments/mcp-tarea-larga/INFORME.md`: «the MCP server outside … opens the scope»).
 
 Input and observed (`s15_carpeta_base_raiz.py`):
 ```
@@ -71,7 +71,7 @@ configuration (e.g. `raices` in the executors file, or the folder where `talos-m
 `/sys` and `/dev`; with its test over MCP.
 
 ### A1 [high] [CONFIRMED] D-023 broken: symbolic link race when copying the inputs
-`nucleo/talos-nucleo/src/lanzar.rs:335` (`canonicalize(cwd.join(ruta))` and `starts_with(&base)`) · `lanzar.rs:354`
+`core/talos-nucleo/src/lanzar.rs:335` (`canonicalize(cwd.join(ruta))` and `starts_with(&base)`) · `lanzar.rs:354`
 (`abrir_regular(&real, false)`: `O_NOFOLLOW` only applies to the last component; the intermediate ones are resolved again).
 Code older than this stretch, but now it arrives through the MCP tool: the one copying is `talos-mcp`, which runs outside the
 agent's sandbox (the client starts it).
@@ -85,7 +85,7 @@ Already on attempt 1: `entradas: [{'ruta': 'sub/x.stl', 'sha256': '454fe93d…',
 Over MCP (`s10c_carrera_mcp.py`): on attempt 1, a `pasa` receipt with the fingerprint of `fuera/secreto.txt`, and
 `trabajos/<id>/entradas/sub/secreto.txt` = `solid clave-privada-de-mentira`.
 
-Should: reject «before reading anything» every input whose resolution leaves the base (D-023; `nucleo/README.md` «symbolic
+Should: reject «before reading anything» every input whose resolution leaves the base (D-023; `core/README.md` «symbolic
 links that resolve outside … are rejected»). An agent with a sandboxed `bash` that can write to its project but cannot
 read `~/.ssh` gets the MCP server (not sandboxed) to copy that file to the job and pass it to the worker; the receipt
 publishes its fingerprint and its size.
@@ -110,10 +110,10 @@ Observed:
     segunda vez: 2 no_evaluable caida
 ```
 With the job still running, the same field gives `estado_ilegible` until the supervisor rewrites `estado.json`.
-Should: a published receipt is not overwritten (D-021, «that the result of an operation cannot be overwritten»; `nucleo/README.md`
+Should: a published receipt is not overwritten (D-021, «that the result of an operation cannot be overwritten»; `core/README.md`
 «the first one wins, it is never replaced»); and a binary that does not understand the state must not «fix» it (Ale's rule for
 their apps: «do not start if the database has unknown migrations»).
-Why it is likely: `nucleo/README.md` asks to use the same `TALOS_ESTADO` in the terminal and in the MCP, the default folder is
+Why it is likely: `core/README.md` asks to use the same `TALOS_ESTADO` in the terminal and in the MCP, the default folder is
 the same for everyone (`~/.local/state/talos`), and today two trees live side by side (the repo and a worktree) with binaries from different
 commits; the MCP registered in Claude Code is the debug binary, which is recompiled often.
 Suggestion: version `estado.json` (`formato` with a number) and, facing an unknown format or field, answer an error
@@ -127,18 +127,18 @@ weighs it again) · `ordenes.rs:155,196-199` (the deadline counts from the start
 
 Input: `grande.bin` of 64 MiB in the base; `{"modo":"tarda","segundos":0,"extras":["grande.bin"] ×45,"carpeta_base":…,"esperar_s":0}`.
 Observed (`s04_copia_lenta.py 64 45`): `64 MiB × 45 (misma ruta): llamada MCP con esperar_s 0 tardó 35.5 s → … 'estado': 'corriendo'`.
-With 1 input of 64 MiB, 0.8 s (≈ 80 MB/s: the binary registered in the client is the debug one, `nucleo/README.md`, and
+With 1 input of 64 MiB, 0.8 s (≈ 80 MB/s: the binary registered in the client is the debug one, `core/README.md`, and
 `sha2` runs unoptimised); with the default per-input cap (512 MiB), 5 inputs are enough to go over 30 s, and each
 repetition reserves 512 MiB in the server.
 
 Should: D-025 «No tool blocks for more than 30 s»; with `esperar_s: 0` the call should return right away.
-`nucleo/README.md` («What it does NOT cover») admits it for «very large inputs»; here a 64 MiB file named 45 times is enough
+`core/README.md` («What it does NOT cover») admits it for «very large inputs»; here a 64 MiB file named 45 times is enough
 (or a 512 MiB one five times) and there is no cap that prevents it.
 Suggestion: a cap on total bytes per request and on the number of inputs; weigh once per copy path (store the fingerprint
 instead of rereading); in the medium term, copy inside the supervisor (the state would say `copiando`).
 
 ### M2 [medium] [CONFIRMED] Following `que_si_funcionaria` of `recibo_invalido` leads to `orden_sin_ejecutor`, and there is no way out
-`contratos/nucleo/codigos.json` (`recibo_invalido`, `reintentar_no_permitido`: «bump its version in the executors
+`contracts/nucleo/codigos.json` (`recibo_invalido`, `reintentar_no_permitido`: «bump its version in the executors
 file») against `talos-nucleo/src/ordenes.rs:45-64` (new: the executor's version has to be **the declaration's**)
 and `talos-mcp/src/servidor.rs:73` (with another version the server does not start).
 
@@ -149,7 +149,7 @@ Steps (`s08_consejo_version.py`, worker `s08w/malo.py` that writes one field too
 4. `--reintentar` → `reintentar_no_permitido`, and its `que_si_funcionaria` again says «bump its version in the executors file».
 
 Should: advice that works (D-012; `docs/arquitectura.md` §4 «what would work»). For `se_imprime`, whose
-declaration is embedded in the binary (`build.rs`), the only way out is to change `contratos/ordenes/se_imprime.json` and
+declaration is embedded in the binary (`build.rs`), the only way out is to change `contracts/ordenes/se_imprime.json` and
 recompile TALOS, or to delete `trabajos/<id>/`, and no message says either of them.
 Suggestion: have the version that goes into the id be the declaration's + the executor's (or a `revision` field of the
 executor that does not have to match), or allow `--reintentar` for `recibo_invalido`; and rewrite the two texts.
@@ -166,7 +166,7 @@ Inputs (`s09_declaraciones.py`, declarations in `TALOS_ORDENES_EXTRA`):
 - `entrada.patternProperties = {"^f_": {"type":"string","x-papel":"pf"}}`: the declaration loads with no error.
 (`type: ["string","null"]` and `oneOf` with `x-papel` do give `declaraciones_invalidas`.)
 
-Should: `nucleo/README.md` «puts `x-papel` on something that is not a path or a list of top-level paths:
+Should: `core/README.md` «puts `x-papel` on something that is not a path or a list of top-level paths:
 `declaraciones_invalidas`». Today the declaration passes, and the command receives a path that is not copied, has no fingerprint (C1 of
 review 1 comes back: a receipt stored forever with other content) and skips the D-023 check.
 Suggestion: look for `x-papel` in the whole `entrada` (also `$defs`, `definitions`, `additionalProperties`,
@@ -182,13 +182,13 @@ Input (`s09_declaraciones.py`, declaration `op_abierta` = `operacion_falsa` with
 Observed: terminal id `a71c12ee8269`, `parametros: {'esperar_s': 5, 'modo': 'tarda', 'reintentar': True}` (the
 worker receives the adapter's fields and there is no retry); MCP id `ce86de101dd7`, `parametros: {'modo': 'tarda'}`.
 Also `{"_meta":{"x":1},"id_trabajo":"x"}` inside `arguments` reaches the worker.
-Should: D-007 «it is served the same in terminal and in MCP»; `contratos/orden.schema.json` does not require `additionalProperties: false`.
+Should: D-007 «it is served the same in terminal and in MCP»; `contracts/orden.schema.json` does not require `additionalProperties: false`.
 Suggestion: require `additionalProperties: false` in `entrada` (or reject on both faces the adapter's three fields
 as arguments of the command).
 
 ### M5 [medium] [mechanism CONFIRMED, abuse PLAUSIBLE] Rereading the executors on every call without checking where they are
 `talos-mcp/src/servidor.rs:56-61,101-105,285,309` (path as is, relative included; reread on every call) ·
-`nucleo/README.md` («The executors file is read again on every call»).
+`core/README.md` («The executors file is read again on every call»).
 
 Input (`s19_ejecutores_en_vivo.py`): `TALOS_EJECUTORES` = `<carpeta_base>/ejecutores.json`; server started; in the file only
 `argv` is changed (same version) to another script, plus `permitir_sin_tope: true`.
@@ -239,7 +239,7 @@ Input (`s11_tiempos.py`, case a): a 30 s job, SIGKILL to its supervisor at 2 s (
 `talos estado` 15 s later. Observed: `{'segundos': 17.0, 'en_cola': 0.022, 'codigo': 'caida'}`.
 The schema defines it that way («until the receipt is published»), but the number does not say how long it ran: a job that crashed on a
 Friday and was looked at on Monday comes out with 3 days. The same with `cierre_pendiente` (disk full): the `segundos` recorded by the supervisor
-(`trabajo.rs:136`) is no longer used and the one at publishing wins. `nucleo/README.md` also says that after restarting the machine
+(`trabajo.rs:136`) is no longer used and the one at publishing wins. `core/README.md` also says that after restarting the machine
 «both times come out 0»: with `max(0)` it only comes out 0 if the new monotonic clock is lower than the recorded one; if the machine has been
 on for longer than before, a meaningless subtraction comes out (PLAUSIBLE, nothing was restarted).
 Suggestion: for closes with no supervisor, take the last recorded heartbeat as the end (or the `segundos` of `cierre_pendiente`);
@@ -254,11 +254,11 @@ Input (`s13_hasta_acabar.py`, inside `unshare -m` with a 4 MiB tmpfs as the stat
 Observed: «still not back after 75 s, without writing anything»; `talos estado` → 75 `sin_espacio`; it only returns when the
 filler is deleted. A first failed attempt of the probe left a `talos … --hasta-acabar` alive in its namespace with the tmpfs
 full: it would never have finished (I killed it after 1 min 36 s).
-Should: `--hasta-acabar` is «for people and tests» (`nucleo/README.md`); a person does not see the reason and a test hangs
+Should: `--hasta-acabar` is «for people and tests» (`core/README.md`); a person does not see the reason and a test hangs
 until its deadline. Suggestion: with `sin_espacio`, return the state (or write the warning to stderr) instead of carrying on.
 
 ### B2 [low] [CONFIRMED] Texts that send you to something impossible over MCP or with the generic command
-`contratos/nucleo/codigos.json` and `ordenes.rs:118-133`.
+`contracts/nucleo/codigos.json` and `ordenes.rs:118-133`.
 - All the core's retryable codes (`memoria`, `caida`, `tiempo_agotado`, `cancelado`, `tope_no_disponible`,
   `trabajo_danado`, `sin_espacio`): «run it again with «talos lanzar --reintentar» and the same request». With the generic
   command it does not work in the terminal either: `talos lanzar --reintentar args.json` → `peticion_invalida` «unknown field `modo`»
@@ -266,7 +266,7 @@ until its deadline. Suggestion: with `sin_espacio`, return the state (or write t
 - `explicar` over MCP with a command that does not exist → `uso_incorrecto` with «Usage: talos <orden> <argumentos.json | -> [--esperar S] …»
   and `que_si_funcionaria` «Follow the usage the message gives (talos <orden> | explicar | lanzar | estado | cancelar)» (`s03b`).
 - Paths of file fields that are a folder, FIFO, device or a link that leaves the base → `peticion_invalida` with
-  «Fix the request according to … contratos/nucleo/peticion.schema.json» (`s10_rutas.py`: `"."`, `"sub"`, `"fifo.stl"`, `"cero"`):
+  «Fix the request according to … contracts/nucleo/peticion.schema.json» (`s10_rutas.py`: `"."`, `"sub"`, `"fifo.stl"`, `"cero"`):
   the caller did not write any request; the right code is `argumentos_invalidos`.
 - `entrada_ilegible`: «inside the folder it is launched from» (over MCP it is `carpeta_base`).
 - `id_invalido`: «the id_trabajo that «talos lanzar» returned».
@@ -300,7 +300,7 @@ No «Read the message.» appears (all the error codes in the code are in `codigo
 | Odd terminal use | `talos <orden>` alone, file `--x.json`, `explicar --ejecutores` with no value, `--esperar` with no value, `nan`, `inf` → `uso_incorrecto` 3; `-x.json` is read as a file | `s10` |
 | D-009 (network) | `strace -f -e trace=socket,connect,bind,sendto` of a session with one job: only `AF_UNIX` (the systemd bus and `socketpair`); no `AF_INET`. `jsonschema` goes without default features (no `$ref` over the network). `mio`/`socket2` come in with `tokio` and are not used | `s14_red.py` |
 | Licences of the 47 new dependencies | MIT, Apache-2.0, Zlib, Unicode-3.0 or dual with MIT (`jiff`: Unlicense OR MIT). None outside the list. Read from `~/.cargo/registry/src/*/<crate>/Cargo.toml` and from which licence files each one carries | — |
-| D-020 in the binaries | `strings`: no path from `build.rs` (`include_str!` leaves no path); there remain `$HOME/.cargo/registry/src/…` (362 in `talos`, 680 in `talos-mcp`: panic locations of dependencies) and one `<carpeta del repo>/nucleo` (build directory of the line tables). None of that reaches a receipt | — |
+| D-020 in the binaries | `strings`: no path from `build.rs` (`include_str!` leaves no path); there remain `$HOME/.cargo/registry/src/…` (362 in `talos`, 680 in `talos-mcp`: panic locations of dependencies) and one `<carpeta del repo>/core` (build directory of the line tables). None of that reaches a receipt | — |
 | `build.rs` (reasoned, not compiled) | `cargo:rerun-if-changed=<carpeta>` makes Cargo watch the whole folder: adding, removing or changing a `.json` reruns the script; each absolute-path `include_str!` goes into rustc's dep-info. `codigos.json` and `orden.schema.json` go with relative `include_str!`, also tracked | — |
 | Regular expressions in a declaration | `jsonschema` uses `fancy-regex` with a backtracking cap: a pathological `pattern` does not hang the call (reasoned) | — |
 

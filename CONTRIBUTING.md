@@ -50,7 +50,7 @@ Linux x86_64. You need `git`, a C compiler and linker (on Ubuntu, `build-essenti
 by itself), Python 3.10, Node ≥ 22.18 and `bubblewrap` (`bwrap`: the agent engine does not start without it).
 [`uv`](https://docs.astral.sh/uv/) is optional; with it, the Python environment is built with `uv venv --python 3.10`,
 which can download Python 3.10 (Ubuntu 24.04 does not ship it); without it, with `python3.10 -m venv`. Bambu Studio
-(AppImage) is needed only for `se_imprime`, and gmsh only for simulations (`bash trabajadores/montar_gmsh.sh`). The
+(AppImage) is needed only for `se_imprime`, and gmsh only for simulations (`bash workers/montar_gmsh.sh`). The
 [README](README.md) (section *From source*) shows how to build and run from source.
 
 Without a desktop, Ubuntu also needs the libraries the README names (`libgl1 libxrender1` for the checks' tests).
@@ -68,27 +68,27 @@ aa-exec -p talos-electron -- bash scripts/check.sh
 
 - One task per pull request, linked to its issue if it has one (`Closes #123`).
 - Run the same checks as CI before opening it, from the repository root and in this order (the Python environment
-  that `trabajadores/probar.sh` sets up in `.venv/` is needed by `scripts/check.sh`, and the checks' tests use the
+  that `workers/probar.sh` sets up in `.venv/` is needed by `scripts/check.sh`, and the checks' tests use the
   `talos` binary that `scripts/check.sh` builds):
 
   ```sh
   python3 scripts/prohibidos.py                       # after committing: it checks HEAD
   python3 -m unittest discover -s scripts/pruebas
-  bash trabajadores/probar.sh --solo-montar           # sets up .venv/ (Python 3.10 and the pinned libraries)
-  .venv/bin/python -m unittest discover -s contratos/pruebas   # .venv/ already has jsonschema
+  bash workers/probar.sh --solo-montar                # sets up .venv/ (Python 3.10 and the pinned libraries)
+  .venv/bin/python -m unittest discover -s contracts/pruebas   # .venv/ already has jsonschema
   bash scripts/check.sh                               # Rust core: cargo fmt, clippy and tests
-  bash trabajadores/probar.sh                         # Python checks' tests
-  cd ventana && npm ci                                # the browser tests also need, once: npx playwright install chromium
+  bash workers/probar.sh                              # Python checks' tests
+  cd app && npm ci                                    # the browser tests also need, once: npx playwright install chromium
   bash probar.sh --sin-instalar                       # desktop app (includes browser and Electron tests)
   ```
 
-- **The browser and Electron tests of the app do not run in CI.** If your change touches `ventana/`, paste the result
+- **The browser and Electron tests of the app do not run in CI.** If your change touches `app/`, paste the result
   of `bash probar.sh --sin-instalar` in the pull request.
 - If you add a time limit to a test, measure it on two cores (`taskset -c 2,3 <command>`) and leave a wide margin:
   CI runners have been about twice as slow as that.
 - Say in the description what you could **not** test.
 - Nothing goes directly to `main`; every change goes through a pull request.
-- Design decisions are recorded in [`DECISIONES.md`](DECISIONES.md) with their reason. If your change makes one, say
+- Design decisions are recorded in [`DECISIONS.md`](DECISIONS.md) with their reason. If your change makes one, say
   so in the pull request description, with the reason; it will be added there.
 
 ## What never goes into the repository

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-ventana-salud/1",
+  "title": "GET /api/v1/salud (§4.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["formato", "version", "proyecto", "estado", "ordenes"],
+  "properties": {
+    "formato": { "const": "talos-ventana-salud/1" },
+    "version": { "description": "Server version.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "proyecto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nombre", "carpeta"],
+      "properties": {
+        "nombre": { "description": "Name of the folder.", "type": "string" },
+        "carpeta": { "description": "Absolute path, resolved on start.", "type": "string" }
+      }
+    },
+    "estado": {
+      "description": "null without --estado.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["carpeta"],
+          "properties": { "carpeta": { "type": "string" } }
+        }
+      ]
+    },
+    "ordenes": {
+      "description": "The commands declared in this TALOS (contracts/ordenes/) with today's version. Empty if they could not be read (and the log says so).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orden", "version"],
+        "properties": {
+          "orden": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+        }
+      }
+    }
+  }
+}

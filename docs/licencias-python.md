@@ -10,10 +10,10 @@ neither modifies it nor hosts a copy:
 
 | What | Who downloads it | List |
 |---|---|---|
-| Python and the wheels of the checks | `talos preparar`; from the source code, `trabajadores/probar.sh` (the wheels) | `instalacion/entorno.json`, `trabajadores/requirements.lock` |
-| gmsh, a separate program | whoever wants simulations: `trabajadores/montar_gmsh.sh`, or on their own | `trabajadores/requirements-gmsh.lock` |
-| The wheels of the tests | only whoever develops TALOS | `trabajadores/requirements-pruebas.lock`, `contratos/pruebas/requisitos.txt` |
-| `usd-core` (218 MB), to export USD | whoever wants USD puts it in by hand (`trabajadores/README.md`, *Export*); it is also among the wheels of the tests | `trabajadores/pyproject.toml`, extra `usd` |
+| Python and the wheels of the checks | `talos preparar`; from the source code, `workers/probar.sh` (the wheels) | `install/entorno.json`, `workers/requirements.lock` |
+| gmsh, a separate program | whoever wants simulations: `workers/montar_gmsh.sh`, or on their own | `workers/requirements-gmsh.lock` |
+| The wheels of the tests | only whoever develops TALOS | `workers/requirements-pruebas.lock`, `contracts/pruebas/requisitos.txt` |
+| `usd-core` (218 MB), to export USD | whoever wants USD puts it in by hand (`workers/README.md`, *Export*); it is also among the wheels of the tests | `workers/pyproject.toml`, extra `usd` |
 
 If one day a TALOS package carries any of these inside, that changes: the licence texts have to go along, and for the
 copyleft ones, their source code too. Do not do it without going through the next table again.
