@@ -38,6 +38,9 @@ COMENTARIO_MEDIDO = ("Exportado por TALOS: una demostración, no una prueba (exp
                      "conjunto, girado para que la gravedad vaya hacia -Z. No lleva el paso de tiempo: en exportado.json («paso»). "
                      "Cada junta lleva la inercia, el rozamiento y la amortiguación de su motor (exportado.json, «motores»), para "
                      "Newton y para PhysX: un simulador que ponga los suyos encima no tiene que sumarlos.")
+# with only some of them measured, the first comment and this
+SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; exportado.json, «motores»): a simulator that "
+                 "puts its own on those must not add them.")
 
 
 def version() -> str:
@@ -68,8 +71,8 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     UsdGeom.SetStageUpAxis(etapa, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(etapa, 1.0)
     UsdPhysics.SetStageKilogramsPerUnit(etapa, 1.0)
-    medidos = all(cu.junta.dinamica is not None for cu in r.cuerpos.values() if cu.junta is not None)
-    etapa.GetRootLayer().comment = COMENTARIO_MEDIDO if medidos and len(r.cuerpos) > 1 else COMENTARIO
+    medidos = [cu.junta.dinamica is not None for cu in r.cuerpos.values() if cu.junta is not None]
+    etapa.GetRootLayer().comment = COMENTARIO_MEDIDO if medidos and all(medidos) else COMENTARIO + SOME_MEASURED * any(medidos)
     raiz = f"/{_nombre({'escena'}, r.nombre)}"
     robot = UsdGeom.Xform.Define(etapa, raiz).GetPrim()
     robot.SetDisplayName(r.nombre)

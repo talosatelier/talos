@@ -265,6 +265,8 @@ class Dice(ConProyecto):
             s = Sdf.Layer.OpenAsAnonymous(str(self.hacer(f, False, "usd") / "robot.usdc"))
             self.assertEqual(pide, "ganó energía ella sola" in s.comment)
             self.assertIn("una demostración, no una prueba", s.comment)
+            # with some motors measured and others not, whoever adds their own numbers has to know that some joints carry theirs
+            self.assertEqual(pide, "Only some joints carry the numbers of their motor" in s.comment)
             shutil.rmtree(self.p)
 
 
