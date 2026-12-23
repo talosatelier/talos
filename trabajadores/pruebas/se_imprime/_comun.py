@@ -98,29 +98,29 @@ def completar(recibo: dict, trabajo: dict, salida: Path) -> dict:
 def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path, declaracion: dict = DECLARACION) -> list:
     """Lo que el núcleo y contratos/ rechazarían de este recibo de la orden de `declaracion` (vacía = vale)."""
     declarados = {c["codigo"]: c for c in declaracion["codigos"]}
-    out = [f"el trabajador escribió «{k}»" for k in ("id_trabajo", "contexto", "entradas") if k in recibo]
+    out = [f"the worker wrote `{k}`" for k in ("id_trabajo", "contexto", "entradas") if k in recibo]
     entero = completar(recibo, trabajo, salida)
-    out += [f"{'/'.join(map(str, e.absolute_path)) or '(raíz)'}: {e.message}"
+    out += [f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"
             for e in Draft202012Validator(ESQUEMA_RECIBO).iter_errors(entero)]
     out += [f"datos/{'/'.join(map(str, e.absolute_path))}: {e.message}"
             for e in Draft202012Validator(declaracion["datos"]).iter_errors(recibo.get("datos"))]
     c = declarados.get(recibo.get("codigo"))
     if c is None:
-        out.append(f"código no declarado: {recibo.get('codigo')}")
+        out.append(f"code not declared: {recibo.get('codigo')}")
     elif c["veredicto"] != recibo.get("veredicto"):
-        out.append(f"{recibo['codigo']} es {c['veredicto']} en la declaración y el recibo dice "
+        out.append(f"{recibo['codigo']} is {c['veredicto']} in the declaration and the receipt says "
                    f"{recibo.get('veredicto')}")
     elif c.get("que_si_funcionaria") and recibo.get("que_si_funcionaria") != c["que_si_funcionaria"]:
-        out.append("que_si_funcionaria distinto del declarado")
+        out.append("que_si_funcionaria differs from the declared one")
     if (recibo.get("orden"), recibo.get("version_orden")) != (trabajo["orden"], trabajo["version_orden"]):
-        out.append("orden o version_orden distintas de las de la petición")
+        out.append("orden or version_orden differ from the ones in the request")
     for k, u in trabajo["umbrales"].items():
         if (recibo.get("umbrales") or {}).get(k) != u:
-            out.append(f"el umbral pedido {k} no vuelve igual")
+            out.append(f"the requested threshold {k} does not come back the same")
     detalle = Path(salida).parent                 # contexto.ruta_detalle: la carpeta del trabajo, encima de salida/
     for ruta in rutas_de_detalle(recibo):
         if not ruta.startswith("salida/") or not (detalle / ruta).is_file():
-            out.append(f"la ruta de detalle {ruta} no lleva a un fichero desde contexto.ruta_detalle")
+            out.append(f"the detail path {ruta} does not lead to a file from contexto.ruta_detalle")
     entradas = {e["ruta"] for e in trabajo.get("entradas", [])}
     # un nombre suelto (sin «/») de una entrada o de un fichero de salida/ es el nombre de la pieza o del proyecto
     nombres = {Path(e).name for e in entradas} | {f.name for f in Path(salida).rglob("*") if f.is_file()}
@@ -128,14 +128,14 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path, declaracion: 
         if ruta in entradas or ("/" not in ruta and ruta in nombres) or donde.startswith("/datos/laminado/avisos/"):
             continue                              # una entrada, un nombre, o lo que el laminador dijo tal cual
         if not ruta.startswith("salida/") or not (detalle / ruta).is_file():
-            out.append(f"{donde}: «{ruta}» parece una ruta de fichero y no es una entrada ni lleva a un fichero desde "
+            out.append(f"{donde}: “{ruta}” looks like a file path and is neither an input nor leads to a file from "
                        "contexto.ruta_detalle (salida/…)")
     texto = json.dumps(recibo, ensure_ascii=False)
     if len(texto.encode()) > 1 << 20:
-        out.append(f"el recibo ocupa {len(texto.encode())} bytes (> 1 MiB)")
+        out.append(f"the receipt is {len(texto.encode())} bytes (> 1 MiB)")
     for ruta in {trabajo["carpeta_base"], str(salida), str(Path.home()), str(RAIZ), tempfile.gettempdir() + os.sep}:
         if ruta and ruta in texto:
-            out.append(f"el recibo lleva la ruta del equipo {ruta}")
+            out.append(f"the receipt carries the path of this computer {ruta}")
     return out
 
 

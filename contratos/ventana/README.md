@@ -103,7 +103,7 @@ assemblies]. `id` = file name without `.json`; only `[A-Za-z0-9_-]+` is accepted
              "triangulos":4448,"bytes":222484,"tolerancia_mm":0.01,"recibo":"<id del recibo de medir>"}},
    {"id":"otra",
     "solido":{"ruta":"piezas/otra.step","tipo":"step","existe":true,"sha256":"…","bytes":1},
-    "malla":{"disponible":false,"motivo":"sin_medir","texto":"Esta pieza no tiene todavía un resultado de «medir» al día: sin él no hay malla que enseñar."}}],
+    "malla":{"disponible":false,"motivo":"sin_medir","texto":"This part has no up-to-date `medir` result yet: without it there is no mesh to show."}}],
  "fichas":{"fichas/xl330-m288-t.json":{"sha256":"…","ficha":{ "…tal cual…" }}},
  "avisos":[]}
 ```
@@ -317,18 +317,18 @@ them.
 
 ```json
 {"formato":"talos-simulacion/1","id":"garra_central_tensiones","tipo":"elementos_finitos",
- "titulo":"Tensiones en la garra central","conjunto":"pie_garras","pieza":"garra_central",
+ "titulo":"Stresses in the central claw","conjunto":"pie_garras","pieza":"garra_central",
  "pieza_sha256":"…","generado":"2026-12-04T22:26:49+01:00",
  "programas":[{"nombre":"gmsh","version":"4.15.2","licencia":"GPL-2.0-or-later"}],
- "supuestos":["10 N hacia arriba en la punta (supuesto)","raíz empotrada (supuesto)","PLA macizo e isótropo, E = 3500 MPa (supuesto)"],
- "no_cubre":["Una pieza impresa por capas no es maciza ni isótropa.","…"],
- "comprobacion":{"texto":"Voladizo contra su fórmula","error_pct":0.26},
- "numeros":[{"nombre":"von Mises máximo","valor":9.84,"unidad":"MPa","nota":"en la zona de carga; depende de la malla"}],
+ "supuestos":["10 N upwards at the tip (assumption)","root fixed (assumption)","Solid, isotropic PLA, E = 3500 MPa (assumption)"],
+ "no_cubre":["A part printed in layers is neither solid nor isotropic.","…"],
+ "comprobacion":{"texto":"Cantilever against its formula","error_pct":0.26},
+ "numeros":[{"nombre":"maximum von Mises","valor":9.84,"unidad":"MPa","nota":"in the load zone; depends on the mesh"}],
  "malla":{"sistema":"pieza","unidad":"mm","n_vertices":4280,"n_triangulos":8556,
           "vertices":"vertices.f32","triangulos":"triangulos.u32"},
- "campos":[{"id":"von_mises","nombre":"Tensión de von Mises","unidad":"MPa","componentes":1,
+ "campos":[{"id":"von_mises","nombre":"von Mises stress","unidad":"MPa","componentes":1,
             "fichero":"von_mises.f32","min":0.0098,"max":9.843,"tope_escala":3.5},
-           {"id":"desplazamiento","nombre":"Desplazamiento","unidad":"mm","componentes":3,
+           {"id":"desplazamiento","nombre":"Displacement","unidad":"mm","componentes":3,
             "fichero":"desplazamiento_xyz.f32","min":0.0,"max":0.0105}],
  "imagenes":[{"fichero":"vista.png","titulo":"…"}]}
 ```
@@ -472,8 +472,8 @@ does not say how to show it»):
                  "vista":{"desde":[0,-1,0],"arriba":[0,0,1]},
                  "aristas":true,"luces":true},
 "cargas": [{"tipo":"fuerza","punto":[97.8,0.0,0.0],"vector":[0,0,10],"unidad":"N",
-            "texto":"10 N hacia arriba en la punta (supuesto)"}],
-"apoyos": [{"tipo":"empotrado","vertices":"empotrado.u8","texto":"raíz empotrada (supuesto)"}]
+            "texto":"10 N upwards at the tip (assumption)"}],
+"apoyos": [{"tipo":"empotrado","vertices":"empotrado.u8","texto":"root fixed (assumption)"}]
 ```
 
 - `vista.desde`: where it is viewed from, in the mesh's coordinate system; `arriba`: which axis points up.
