@@ -33,18 +33,20 @@ AL_GIRAR = ("Pares que se meten uno en otro al girar una junta por sus límites,
             "una junta no se miran: MuJoCo no los choca, salvo con la base. Puede ser un choque de verdad o la envolvente, que "
             "rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [
-    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
+    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error. La del servo de verdad depende de su ajuste y "
+    "puede ser mucho más blanda: la de fábrica del Dynamixel XL330, unas diez veces, según su modelo publicado (BAM, de Rhoban)",
     "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
     "la base, fija al mundo",
     "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
     f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm, `carga.<id>`: es un peso en un punto, sin forma",
 ]
 NO_CUBRE = [
-    "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
-    "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
-    "poner la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
-    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: no hay ninguna medida, y en un servo con "
-    "mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
+    "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de Rhoban) "
+    "que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna (en una rodilla tumbada, 0,84° de pico a pico, igual "
+    "en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner la suya, con "
+    "`damping` en cada `<joint>`, en una copia de esta carpeta",
+    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: la ficha del motor no la trae (del XL330 hay "
+    "la misma medida publicada), y en un servo con mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
@@ -104,6 +106,63 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
     if sin_cargas:
         return f"Fuera: {gramos}. Pesa eso menos que en «Se sostiene»."
     return f"Dentro, como en «Se sostiene»: {gramos}. No son parte de lo que se fabrica: sin ellas, con --sin-cargas."
+
+
+# ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
+PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni el integrador: hay que ponerlos a mano, y el paso "
+            "está elegido para RK4. Con los dos, en MuJoCo, el MJCF del mismo robot no se descontrola ni gana energía él solo (en "
+            "cinco robots soltados desde hasta 40° de la consigna, no pasó en más de un 4 % de la que tenían). En Newton 1.0.0, "
+            "`SolverMuJoCo(model, integrator=\"rk4\")`: con el de serie (`implicitfast`) y este mismo paso, una pata de tres "
+            "servos soltada sin contactos gana energía ella sola, en 8 s hasta 21 veces la que tenía; y ese mismo modelo, "
+            "integrado por MuJoCo, acaba por reventar. Con RK4 no pasó en más de un 3 %. Isaac Sim e Isaac Lab integran con PhysX, "
+            "que es otro: ahí la energía está sin medir. Medido el 22-12-2026.")
+# las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
+NO_CUBRE_USD = {
+    "amortiguación:":
+        "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de "
+        "Rhoban) que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna; en Isaac Sim e Isaac Lab "
+        "esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien simule tiene "
+        "que poner la suya en la junta, con lo que tenga su simulador, y no en el `damping` del motor: ahí cuenta dentro del par máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)",
+    "el choque de verdad de las piezas:":
+        "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
+        "(`piezas[].envolvente_entre_solido` dice cuánto). Los simuladores la simplifican: a una de 172 vértices, Newton 1.0.0 le "
+        "dejó 64 y le faltaban 1,5 mm; Isaac Sim 5.1, 28",
+    "los pares de `excluidos`":
+        "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad (`al_girar` dice cuáles y cuánto). "
+        "Van dos veces: de cuerpo a cuerpo y de cada forma que choca de uno a cada una del otro, que es lo único que lee Newton "
+        "1.0.0. Visto allí el 22-12-2026 con un robot de 15 servos: con las juntas a cero no se toca nada. En Isaac Sim e Isaac "
+        "Lab, los filtros de forma a forma y los pares que no une una junta están sin probar",
+    "otros programas:":
+        "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él se probó en "
+        "Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2: lo que hay que saber de cada uno, en trabajadores/README.md, «Export». "
+        "Para MuJoCo, el MJCF, no este",
+}
+
+
+def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
+    """Lo de `componer`, dicho para `robot.usdc`. `rutas`: pieza → su malla dentro del USD; `usd_core`: la versión."""
+    def sus_formas(pares: list) -> list:
+        """Con el nombre que tienen en el USD: allí las que chocan van en `choque/`, y no lo llevan detrás."""
+        return [{**p, "formas": [f.removesuffix(robot.CHOQUE) for f in p["formas"]]} for p in pares]
+    return {**x, "fichero": "robot.usdc", "paso": {**x["paso"], "que_es": PASO_USD},
+            "piezas": [{**p, "malla": rutas[p["id"]]} for p in x["piezas"]],
+            "excluidos": sus_formas(x["excluidos"]),
+            "al_girar": {**x["al_girar"], "se_tocan": sus_formas(x["al_girar"]["se_tocan"])},
+            "comprobado": [
+                "el mismo robot, escrito en MJCF, con MuJoCo contra el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
+                f"inercias, juntas, actuadores, gravedad y el par que pide cada junta en {juez.POSTURAS} posturas; y cada malla, "
+                "que sea la que da OCCT con su tolerancia y su ángulo",
+                "el USD, leído del disco con usd-core, contra ese robot: unidades, cuerpos, inercias, juntas (por sus dos lados), "
+                "motores, formas, pares que no chocan (de cuerpo a cuerpo y de forma a forma) y gravedad; que no lleve nada más, "
+                "y que todo lo escrito se lea: nada apagado, sin definir ni en otro fichero",
+                "cada malla del USD contra su STEP leído y colocado otra vez, que es el que se pesó: que cierre; la caja, el "
+                f"volumen y {juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT con esa tolerancia y "
+                "ese ángulo",
+                "cada caja y cada cilindro del USD contra el sólido de su ficha o de su tornillo ya colocado: sus esquinas o sus "
+                "bordes en la superficie, y el volumen",
+                "con las juntas a cero no se empuja nada, en MuJoCo"],
+            "herramientas": [*x["herramientas"], {"nombre": "usd-core", "version": usd_core}],
+            "no_cubre": [next((t for como, t in NO_CUBRE_USD.items() if n.startswith(como)), n) for n in x["no_cubre"]]}
 
 
 # ------------------------------------------------------------------------------------------------------------------

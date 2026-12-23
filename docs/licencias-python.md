@@ -13,6 +13,7 @@ neither modifies it nor hosts a copy:
 | Python and the wheels of the checks | `talos preparar`; from the source code, `trabajadores/probar.sh` (the wheels) | `instalacion/entorno.json`, `trabajadores/requirements.lock` |
 | gmsh, a separate program | whoever wants simulations: `trabajadores/montar_gmsh.sh`, or on their own | `trabajadores/requirements-gmsh.lock` |
 | The wheels of the tests | only whoever develops TALOS | `trabajadores/requirements-pruebas.lock`, `contratos/pruebas/requisitos.txt` |
+| `usd-core` (218 MB), to export USD | whoever wants USD puts it in by hand (`trabajadores/README.md`, *Export*); it is also among the wheels of the tests | `trabajadores/pyproject.toml`, extra `usd` |
 
 If one day a TALOS package carries any of these inside, that changes: the licence texts have to go along, and for the
 copyleft ones, their source code too. Do not do it without going through the next table again.
@@ -149,6 +150,14 @@ They also use `attrs` and `typing-extensions`, from the table above.
 | `jsonschema-specifications` | 2025.9.1 | MIT | `licenses/COPYING` |
 | `referencing` | 0.37.0 | MIT | `licenses/COPYING` |
 | `rpds-py` | 0.30.0 | MIT; the Rust crates inside, not verified | `licenses/LICENSE` |
+| `usd-core` | 26.8 | TOST-1.0; the libraries inside that its file lists, permissive; TBB 2020.3 inside, not listed, Apache-2.0 | `licenses/LICENSE.txt` |
+
+**`usd-core`** is the only one here that TALOS itself imports, and only with `exportar --formato usd`. The *Tomorrow Open
+Source Technology License 1.0* is Apache-2.0 with another section 6 (trademarks): it drops the permission to use the
+names in the customary way to say where the work comes from. It is not copyleft. TALOS does not distribute it, and says
+«USD» only as the name of a file format. A TALOS package that carried it would have to bring that text and the
+`NOTICE.txt` of its repo, which the wheel leaves out. TBB is `usd_core.libs/libtbb-….so.2`: its version is the one the
+file itself gives, and its licence, the one of its repo; the wheel does not carry that text.
 
 ## Not verified
 
