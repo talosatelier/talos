@@ -56,6 +56,24 @@ class Programa(unittest.TestCase):
                     for n in re.findall(r"\b[_a-z]\w*", re.sub(r" as \w+", "", linea))}
             self.assertLessEqual(pide, dentro, f)
 
+    def test_the_clean_machine_script_only_uses_names_that_exist(self):
+        """install/probar-en-limpio.sh is run by hand, with administrator rights and hours after the change: a name it no longer
+        finds would look like a broken installation. Its folders and files are the ones of core/talos-instalacion/src/datos.rs."""
+        script = (RAIZ / "install" / "probar-en-limpio.sh").read_text(encoding="utf-8")
+        doctor = json.loads((RAIZ / "contracts" / "core" / "doctor.schema.json").read_text(encoding="utf-8"))
+        asked = re.findall(r"json\.load\(.*?\)\)?\['(\w+)'\]", script)
+        self.assertTrue(asked)
+        self.assertLessEqual(set(asked), set(doctor["required"]))
+        folder = (RAIZ / "core" / "talos-instalacion" / "src" / "datos.rs").read_text(encoding="utf-8")
+        used = set(re.findall(r'(?:\$DATOS"?|/tmp/chico/talos)/([\w.-]+)', script))
+        self.assertGreaterEqual(used, {"installed.json", "executors.json", "downloads", "program", "python", "bin"})
+        self.assertEqual({u for u in used if f'join("{u}")' not in folder}, set())
+        with open(RAIZ / "core" / "talos" / "src" / "main.rs", encoding="utf-8") as f:
+            usage = f.read()
+        orders = set(re.findall(r'"\$TALOS" (\w+)', script))
+        self.assertGreaterEqual(orders, {"setup", "doctor", "uninstall", "example", "measure"})
+        self.assertEqual({o for o in orders - {"measure"} if f'"{o}"' not in usage}, set())
+
     def test_correr_py_conoce_las_ordenes_de_la_plantilla_de_ejecutores(self):
         texto = (RAIZ / "workers" / "correr.py").read_text(encoding="utf-8")
         ordenes = re.findall(r'"(\w+)"', re.search(r"^ORDENES = \((.*)\)$", texto, re.MULTILINE).group(1))

@@ -142,7 +142,7 @@ fn sigint_al_servidor_a_mitad_del_trabajo_no_lo_para_y_otro_servidor_devuelve_el
     );
     assert!(r.en_curso(), "{}", r.json);
     let id = r.json["job_id"].as_str().unwrap().to_string();
-    // Lo que hace Claude Code al acabar (experiments/mcp-tarea-larga/REPORT.md §2).
+    // Lo que hace Claude Code al acabar (experiments/mcp-tarea-larga/INFORME.md §2).
     s.senal(libc::SIGINT);
     let st = s
         .esperar_salida(Duration::from_secs(10))

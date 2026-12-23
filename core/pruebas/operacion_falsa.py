@@ -312,7 +312,7 @@ def otros_modos(trabajo, salida, p, modo):
     elif modo == "tmpdir":
         with tempfile.NamedTemporaryFile(delete=False) as f:
             for _ in range(int(p.get("mb", 1))):
-                f.write(b"time" * (1 << 20))
+                f.write(b"t" * (1 << 20))
         for i in range(int(p.get("files", 0))):
             open(os.path.join(tempfile.gettempdir(), f"vacio-{i}"), "wb").close()
         escribir_recibo(salida, recibo(trabajo, "passes", "done", "Hecho.", {"tmpdir": tempfile.gettempdir()}))

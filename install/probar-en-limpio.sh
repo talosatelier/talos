@@ -90,7 +90,7 @@ for _ in 1 2 3; do
   "$TALOS" doctor | tee /tmp/revisar.txt
 done
 orden 0 "doctor: the five checks can be run" "$TALOS" doctor
-"$TALOS" doctor --json > /tmp/revision.json; exigir "and as JSON" python3 -c "import json; assert json.load(open('/tmp/revision.json'))['all']"
+"$TALOS" doctor --json > /tmp/revision.json; exigir "and as JSON" python3 -c "import json; assert json.load(open('/tmp/revision.json'))['all_possible']"
 
 paso "the example through the terminal"
 P="$HOME/projects ñ/mi rodilla"

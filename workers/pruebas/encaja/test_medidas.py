@@ -111,6 +111,16 @@ class Tornillos(C.ConCarpeta):
         largo = rec["data"]["connections"][0]["length"]
         self.assertEqual((largo["goes_through_mm"], largo["goes_in_mm"], largo["goes_in"]), (3.0, 3.0, True))
 
+    def test_a_thread_type_that_does_not_exist_is_refused_and_not_taken_as_a_thread(self):
+        """With `through` it needs a nut, and fails; `step` (what a warning of `fits` once asked for) gave `passes`."""
+        self.assertEqual(self.bloque("M2x6", cambiar=lambda r: r.update(type="through"))["code"], "screw_does_not_go_in")
+        admitted = C.ESQUEMA_FICHA["$defs"]["mounting_hole"]["properties"]["thread"]["properties"]["type"]["enum"]
+        for name, change in (("step", lambda r: r.update(type="step")), ("missing", lambda r: r.pop("type"))):
+            with self.subTest(name):
+                rec = self.bloque("M2x6", cambiar=change, validar=False)
+                self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "invalid_datasheet"), rec["message"])
+                self.assertIn(f"is not one of {', '.join(admitted)}", rec["message"])
+
     def test_un_m2x8_que_entra_5_mm_donde_caben_3_no_cabe(self):
         rec = self.bloque("M2x8")
         self.assertEqual((rec["verdict"], rec["code"]), ("fails", "screw_does_not_go_in"))

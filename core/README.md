@@ -148,7 +148,7 @@ does not suit; the same one the terminal uses, so that `talos status` sees the j
 isolation: an isolated agent speaks only over MCP and the server's state folder stays outside what its isolation lets it
 write, D-037.) The binary, the state folder and what the executors run go outside the roots: with the example,
 `/path/core` cannot be inside `/path/to/project`. With real Claude Code (2.1.332) a single short call was tested
-with `claude -p` (`core/PROGRESS.md`): the model receives the JSON of `structuredContent`, not the text block. The long
+with `claude -p` (`core/AVANCE.md`): the model receives the JSON of `structuredContent`, not the text block. The long
 cases (more than 30 s, `status`, SIGINT halfway) are only tested with the tests' MCP client.
 
 - Tools, fixed for the server's lifetime (D-007): one per declared command **and** with an executor of its same version

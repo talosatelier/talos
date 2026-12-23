@@ -253,7 +253,7 @@ def componer(o, r: Robot, dicho: Dicho, rutas: dict, modelo, cargas: str) -> dic
     voltios = sorted({b["voltage_v"] for b in o.L.bloqueos.values()})
     x = {"format": FORMATO, "usd": "robot.usdc", "mass_kg": float(sum(cu.inercia[0] for cu in r.cuerpos.values())),
          "base": {"body": rutas["bodies"][dicho.base], "free": True, "initial_height_m": _altura(r, dicho)},
-         "joints": [{"name": j["id"], "prim": rutas["joints"][j["id"]], "engine": motor[j["id"]],
+         "joints": [{"name": j["id"], "prim": rutas["joints"][j["id"]], "actuator": motor[j["id"]],
                      "limit_rad": [float(a) for a in de[j["id"]].limites], "pose_rad": math.radians(j["pose_deg"]),
                      "group": j["group"]} for j in dicho.juntas],
          "feet": {k: rutas["bodies"][dicho.pies[k]] for k in PIES}}

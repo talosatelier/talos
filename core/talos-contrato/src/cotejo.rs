@@ -90,7 +90,7 @@ impl Lector<'_> {
                 escribir_texto(h, &t);
                 Some(())
             }
-            b't' => self.palabra(b"true").map(|()| h.update(b"time")),
+            b't' => self.palabra(b"true").map(|()| h.update(b"t")),
             b'f' => self.palabra(b"false").map(|()| h.update(b"f")),
             b'n' => self.palabra(b"null").map(|()| h.update(b"n")),
             b'-' | b'0'..=b'9' => self.numero(h),

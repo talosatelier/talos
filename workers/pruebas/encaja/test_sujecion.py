@@ -8,9 +8,13 @@ contra él montada, al girar y al montar (revisión 4), y contra la pieza impres
 
 from __future__ import annotations
 
+import copy
+import functools
 import math
 import unittest
 from pathlib import Path
+
+from jsonschema import Draft202012Validator
 
 from . import _comun as C
 
@@ -18,6 +22,14 @@ from . import _comun as C
 def una(lista: list, **claves) -> dict:
     [x] = [e for e in lista if all(e.get(k) == v for k, v in claves.items())]
     return x
+
+
+def textos(x, path: tuple = ()) -> list:
+    """The path of every text inside `x`."""
+    if isinstance(x, str):
+        return [path]
+    pairs = x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ()
+    return [p for k, v in pairs for p in textos(v, (*path, k))]
 
 
 def placas(diametro: float = C.AGUJERO, grosor_arriba: float = 3) -> dict:
@@ -356,7 +368,10 @@ class SobreUnComponente(C.ConCarpeta):
                                      "the component's shapes. To review on the component: that the M2 passes and that "
                                      "the head (Ø4 mm) does not slip through. The warning goes away by declaring that "
                                      "hole in its datasheet, with its measured diameter (a fixing with a thread of "
-                                     "type `step`)")
+                                     "type `through`)")
+        # What it asks for is something the datasheet admits.
+        thread = C.ESQUEMA_FICHA["$defs"]["mounting_hole"]["properties"]["thread"]["properties"]["type"]
+        self.assertIn(x["text"].split("type `")[1].split("`")[0], thread["enum"])
         self.assertEqual([a["type"] for a in rec["data"]["to_review"]], ["hole_not_checked"])
 
     def test_la_cabeza_2_mm_por_encima_de_la_placa_comprada_no_apoya(self):
@@ -610,7 +625,7 @@ class SobreUnComponente(C.ConCarpeta):
 
 
 class AgujeroDeclarado(C.ConCarpeta):
-    """El agujero de paso que la ficha declara (una fijación con rosca de tipo `paso`), alineado con el tornillo: se usa
+    """El agujero de paso que la ficha declara (una fijación con rosca de tipo `through`), alineado con el tornillo: se usa
     para decir si el tornillo pasa, si la cabeza se cuela y, con la cabeza apoyada, que sujeta (revisión 4, H2)."""
 
     PASO = {"id": "esquina_1", "posicion": (0, 0, 2), "profundidad": 2, "type": "through", "diametro": 2.4}
@@ -629,6 +644,35 @@ class AgujeroDeclarado(C.ConCarpeta):
                          rec["message"])
         self.assertEqual(rec["data"]["to_review"], [])
         self.assertEqual(u["datasheet_holes"], [{"component": "placa", "mounting_hole": "esquina_1", "diameter_mm": 2.4}])
+
+    def test_no_value_outside_a_closed_list_of_the_schemas_ends_in_passes(self):
+        """Every field of the datasheet and of the assembly that only admits the values of a list, with one that is not in it:
+        whatever is said, never `passes`. Only the status of what `fits` does not
+        weigh by its status can say anything: there, `source` or `assumed` do not change its verdict either."""
+        zone = {"id": "plug", "type": "connector", "component_part": "body", "purpose": "its cable", "status": "measured",
+                "note": "measured with a caliper", "shape": {"type": "box", "min": [8, 8, 2], "max": [9, 9, 3]}}
+        c, solids, sheets = con_componente(ficha={**placa_comprada(fijaciones=[self.PASO]), "zones": [zone]})
+        files = {"assembly": (c, C.ESQUEMA_CONJUNTO), **{k: (v, C.ESQUEMA_FICHA) for k, v in sheets.items()}}
+        self.assertEqual(self.encaja(c, solids, sheets)["verdict"], "passes")
+        tried, passed = set(), set()
+        for name, (whole, schema) in files.items():
+            for path in textos(whole):
+                other = copy.deepcopy(whole)
+                functools.reduce(lambda o, k: o[k], path[:-1], other)[path[-1]] = "nonsense"
+                if not {e.validator for e in Draft202012Validator(schema).iter_errors(other)} & {"enum", "const", "oneOf"}:
+                    continue
+                field = ".".join(str(k) for k in path if not isinstance(k, int))
+                tried.add(field)
+                rec = self.encaja(other if name == "assembly" else c, solids,
+                                  sheets if name == "assembly" else {**sheets, name: other}, validar=False,
+                                  nombre=f"closed{len(list(self.t.iterdir()))}")
+                if rec["verdict"] == "passes":
+                    passed.add(field)
+        self.assertEqual({"mass_g.status", "box_mm.x.status", "box_mm.y.status", "box_mm.z.status",
+                          "mounting_holes.thread.designation.status", "mounting_holes.tightening_torque_nm.status"}, passed)
+        self.assertLessEqual({"type", "mounting_holes.on", "mounting_holes.thread.type", "mounting_holes.position_mm.status",
+                              "shapes.type", "shapes.component_part", "zones.type", "zones.status", "connections.type",
+                              "connections.screw.head", "connections.screw.threads_into"}, tried)
 
     def test_un_agujero_menor_que_el_tornillo_no_lo_deja_pasar_y_uno_como_la_cabeza_la_deja_colar(self):
         for diametro, sujeta, motivo in (

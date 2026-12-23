@@ -70,6 +70,26 @@ def said_by(path):
             yield call.lineno, call.args[2].value, {k.value for k in call.args[3].keys}
 
 
+class FilesNamedInATextOrAComment(unittest.TestCase):
+    def test_every_contract_file_that_is_named_exists(self):
+        """Whoever reads «fix it according to contracts/core/….json» has to find that file: in the sentences of the codes, the
+        schemas, the documents and the code."""
+        looked_at, lost = 0, []
+        for top in ("contracts", "core", "workers", "test_parts", "app", "skill", "scripts", "install"):
+            for path in sorted((RAIZ / top).rglob("*")):
+                inside = path.relative_to(RAIZ)
+                if (path.suffix not in {".json", ".md", ".rs", ".py", ".ts", ".tsx", ".mjs", ".sh"} or path.is_symlink()
+                        or {"node_modules", "target", ".venv", "salidas"} & set(inside.parts)
+                        or path.name == "AVANCE.md"):    # what was done, with the names of then
+                    continue
+                for named in re.findall(r"(?<![\w/.])(?:contracts|contratos)/[\w./-]+\.json\b", read(path)):
+                    looked_at += 1
+                    if not (RAIZ / named).is_file():
+                        lost.append(f"{inside}: {named}")
+        self.assertEqual([], lost)
+        self.assertGreater(looked_at, 100)
+
+
 class CodesOfEachCommand(unittest.TestCase):
     def test_every_code_it_gives_is_declared_and_brings_the_values_its_sentence_needs(self):
         for command, files in GIVES_CODES.items():

@@ -68,6 +68,18 @@ test('guardar: sin permiso de escribir se dice, y no queda ni la carpeta', (t) =
   assert.deepEqual(readdirSync(p), [])
 })
 
+test('read: the photos of a conversation saved by the beta (v0.1.0-beta) are still seen, by the path it wrote', (t) => {
+  const p = carpeta(t)
+  for (const ruta of [`encargo/fotos-${CUANDO}/foto-1.png`, `encargo/fotos-${CUANDO}-2/foto-1.jpg`, `fotos/${CUANDO}/foto-3.webp`]) {
+    mkdirSync(join(p, ruta, '..'), { recursive: true })
+    writeFileSync(join(p, ruta), 'beta')
+    const foto = { ruta, tipo: 'image/png' as const, comentario: '', huella: huellaDe(Buffer.from('beta')) }
+    assert.deepEqual(leerFoto(p, foto, MAXIMO), { tipo: 'image/png', datos: base64('beta') }, ruta)
+  }
+  // Nothing new is written with those names.
+  assert.deepEqual([true, false].map((e) => bien(guardarFotos(p, TRES, e, CUANDO)).creadas[0]), ['brief', 'photos'])
+})
+
 test('quitar: solo lo que puso ese envío; lo que ha entrado después, y lo de antes, se quedan', (t) => {
   const p = carpeta(t)
   const uno = bien(guardarFotos(p, TRES, false, CUANDO))

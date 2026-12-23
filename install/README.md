@@ -28,6 +28,9 @@ TALOS uninstall                                              # removes what «se
 - `setup` also copies the TALOS programs to that folder: the AppImage is mounted at a different path each time, and a
   job can finish after it is closed. With a new TALOS and the old one set up, the checks do not run and `doctor` says so;
   running `setup` again fixes it, and it only downloads what has changed.
+- What the beta (v0.1.0-beta) set up is brought up to date in the same way, with nothing to empty by hand: `setup` puts this version
+  in the same folder, with its own Python (a whole download), and then removes the beta's. Bambu Studio has to be pointed to again
+  with `--bambu`.
 - The **jobs** folder (`TALOS_STATE`, `~/.local/state/talos`) cannot contain spaces, quotes or accented letters or «ñ» if
   Bambu Studio is used: it does not start with them in its temporary folder. The project folders and the data folder can.
 

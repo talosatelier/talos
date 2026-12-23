@@ -66,6 +66,7 @@ MARGEN_TUBO = 0.01                 # mm: lo que el tubo de _Cotas.lejos_siempre 
 DESLIZA_MAX = 0.1                  # |cos| entre un paso y el eje de un tornillo: por debajo, el paso desliza por la cara
 #                                    que aprieta (≈ 84° o más entre los dos)
 TIPOS_DE_ZONA = ("connector", "cable", "access", "ventilation")
+THREAD_TYPES = ("thread_forming_in_plastic", "metric", "through")
 ESTADOS_DE_ZONA = ("source", "measured", "assumed")
 
 
@@ -242,6 +243,8 @@ def _validar_ficha(f: dict, ruta: str):
         rosca = x.get("thread")
         if not isinstance(rosca, dict):
             raise _ficha_mal(ruta, f"{d}.thread is not an object")
+        if rosca.get("type") not in THREAD_TYPES:
+            raise _ficha_mal(ruta, f"{d}.thread.type “{rosca.get('type')!s:.40}” is not one of {', '.join(THREAD_TYPES)}")
         _dato(rosca.get("usable_depth_mm"), f"{d}.thread.usable_depth_mm", ruta, "positivo")
         if "free_length_mm" in rosca:
             _dato(rosca["free_length_mm"], f"{d}.thread.free_length_mm", ruta, "no_negativo")
@@ -1023,7 +1026,7 @@ def _componentes(G, m: Modelo, ident: str, largo_: dict) -> dict:
             que.append(f"that {nombre} seats")
         elif k == 0:
             que.append(f"that {nombre} does not slip through")
-        declarar = "its datasheet, with its measured diameter (a fixing with a thread of type `step`)"
+        declarar = "its datasheet, with its measured diameter (a fixing with a thread of type `through`)"
         quitar = [f"by declaring that hole in {declarar}"] if agujero else []
         if any(estorba):
             quitar.append("by drawing the place of the head in the shapes of its datasheet")
@@ -1111,7 +1114,7 @@ def _formas_en_el_eje(G, m: Modelo, ident: str, x: str, primera: bool) -> tuple:
 
 def _agujero_declarado(G, m: Modelo, ident: str, x: str, primera: bool, hueco) -> tuple:
     """(motivo, pendiente) del agujero del componente x por el que pasa el tornillo: el que declara su ficha, una fijación
-    con rosca de tipo `paso` alineada con él (DESVIO_MAX, como la fijación donde rosca; un agujero pasante vale por sus
+    con rosca de tipo `through` alineada con él (DESVIO_MAX, como la fijación donde rosca; un agujero pasante vale por sus
     dos lados) en lo que recorre su vástago. Falla (motivo) si es menor que el tornillo o, bajo la cabeza, si no es menor
     que ella. Queda pendiente si no hay ninguno, si a su dato le falta el diámetro o el largo, si no cubre todo lo macizo
     que atraviesa el vástago o si con su desvío no le queda aire."""

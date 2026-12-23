@@ -166,7 +166,7 @@ sets them): `inicio` {modelo, herramientas, mcp}, `texto_parcial`, `texto`, `usa
   (`invalid_state_folder`).
 - **Programs in the shell (D-276):** the folders in `encierro.programas.montar` go read only and those in `path`, ahead of
   the system PATH: that way the shell has the TALOS `python3` (with CadQuery) to write the parts and the `talos` command
-  (`talos stages .`). `TALOS_STATE` inside is the state folder (read only), so that `etapas` checks the receipts like the
+  (`talos stages .`). `TALOS_STATE` inside is the state folder (read only), so that `stages` checks the receipts like the
   desktop app. If `bwrap` does not start with them and does without them, the engine keeps the ones that start, one by
   one, says so with an `error` `aviso` and the agent's instructions explain it (D-278); if it does not start without them
   either, `sin_encierro` as always.

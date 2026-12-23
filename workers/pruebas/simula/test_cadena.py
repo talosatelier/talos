@@ -43,7 +43,7 @@ def ficha_servo(masa_g: float = 10.0, par_nm: float = 1.0, fijaciones=()) -> dic
 
 class ConPiezas(C.ConCarpeta):
     def piezas(self, cajas: dict, gramos: dict) -> list:
-        """Escribe en time/submit cada pieza (caja en el conjunto, (x0, y0, z0, x1, y1, z1)) en su sistema propio (z = 0
+        """Escribe en t/submit cada pieza (caja en el conjunto, (x0, y0, z0, x1, y1, z1)) en su sistema propio (z = 0
         abajo) y su medida; → las piezas del conjunto."""
         out = []
         for ident, k in cajas.items():

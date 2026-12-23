@@ -1,6 +1,6 @@
 """Lo común de las probetas en STEP (`SOLIDOS` y `MEDIR` en test_parts/__init__.py): los sólidos con CadQuery (el de
 `talos_trabajadores.comun.solido`), el STEP con la cabecera fijada, la malla que saca `medir` y los recibos que nombran
-los casos de contracts/cases/medir.json.
+los casos de contracts/cases/measure.json.
 
 - STEP: OCCT pone la hora de exportarlo y un contador por proceso; se fijan los dos y salen los mismos bytes en cada
   pasada (en un proceso nuevo o en el mismo).

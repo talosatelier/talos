@@ -68,7 +68,7 @@ async function recorrido(protocolo: 'openai' | 'anthropic', t: { after: (f: () =
   })
   mandar({
     tipo: 'mensaje', fotos: [],
-    texto: `Haz estas dos cosas, en orden:\n1. Con la herramienta escribir, crea el fichero parts/base.step con exactamente este contenido:\n${STEP}\n2. Con la herramienta mcp__talos__probar, prueba esa pieza: base_folder = "${proyecto}", pieza = "parts/base.step".\nAl final, di en una línea el veredicto y el identificador del recibo.`,
+    texto: `Haz estas dos cosas, en orden:\n1. Con la herramienta escribir, crea el fichero parts/base.step con exactamente este contenido:\n${STEP}\n2. Con la herramienta mcp__talos__probar, prueba esa pieza: base_folder = "${proyecto}", part = "parts/base.step".\nAl final, di en una línea el veredicto y el identificador del recibo.`,
   })
   const inicio = Date.now()
   while (!eventos.some((e) => e.tipo === 'fin_respuesta' || (e.tipo === 'estado' && e.estado === 'muerto'))) {

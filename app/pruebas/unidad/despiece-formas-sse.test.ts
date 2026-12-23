@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { avanceDePasos, desplazamientos, ErrorDespiece, motivoSinDespiece, type PasoMontaje } from '../../src/dominio/despiece.ts'
 import { cilindroDeTornillo, formasDeFicha, leerDesignacion } from '../../src/dominio/formas.ts'
+import { Cliente } from '../../src/api/cliente.ts'
 import { LectorSse } from '../../src/api/sse.ts'
 
 const montaje: PasoMontaje[] = [
@@ -99,8 +101,8 @@ test('las formas de una ficha se leen y lo que no cuadra se dice', () => {
 
 test('el lector de eventos junta líneas data, respeta event y sigue entre trozos', () => {
   const l = new LectorSse()
-  assert.deepEqual(l.meter('event: change\ndata: {"rutas":'), [])
-  assert.deepEqual(l.meter('["a.json"]}\n\n'), [{ evento: 'change', datos: '{"rutas":["a.json"]}' }])
+  assert.deepEqual(l.meter('event: change\ndata: {"paths":'), [])
+  assert.deepEqual(l.meter('["a.json"]}\n\n'), [{ evento: 'change', datos: '{"paths":["a.json"]}' }])
   assert.deepEqual(l.meter(': comentario\r\nevent: latido\r\ndata: {}\r\n\r\n'), [{ evento: 'latido', datos: '{}' }])
   assert.deepEqual(l.meter('data: uno\ndata: dos\n\n'), [{ evento: 'message', datos: 'uno\ndos' }])
 })
@@ -115,4 +117,19 @@ test('un CRLF partido entre dos trozos no crea una línea en blanco de más', ()
 test('un evento sin datos no se emite', () => {
   const l = new LectorSse()
   assert.deepEqual(l.meter('event: change\n\n'), [])
+})
+
+test('the event of a change, as the contract of the service writes it, gives the client its paths', async () => {
+  const contract = readFileSync(new URL('../../../contracts/app/README.md', import.meta.url), 'utf8')
+  const data = /^- `event: change` · `(data: \{.*?\})`/m.exec(contract)?.[1]
+  assert.ok(data, 'the contract no longer writes the event like that')
+  const real = globalThis.fetch
+  globalThis.fetch = async () => new Response(`event: change\n${data}\n\n`)
+  try {
+    const seen: string[][] = []
+    await new Cliente({ url: 'http://127.0.0.1:1', clave: 'k', version: '1' }).eventos(() => undefined, (paths) => seen.push(paths), new AbortController().signal)
+    assert.deepEqual(seen, [['parts/muslo.step', 'receipts/pata_colgando/fits.json']])
+  } finally {
+    globalThis.fetch = real
+  }
 })

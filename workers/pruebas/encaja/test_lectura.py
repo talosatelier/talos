@@ -141,6 +141,16 @@ class ConjuntoInvalido(C.ConCarpeta):
             with self.subTest(palabras=palabras):
                 self.invalido(d, palabras)
 
+    def test_a_type_that_does_not_exist_is_refused_naming_the_one_that_does(self):
+        c, _ = C.dos_piezas()
+        joint = {"id": "j", "type": "revolute", "parent": "abajo", "child": "arriba",
+                 "axis": {"point_mm": [0, 0, 0], "direction": [0, 0, 1]}, "limits_deg": [-10, 10]}
+        for kind, row, schema in (("joints", joint, "joint"), ("connections", c["connections"][0], "connection")):
+            with self.subTest(kind):
+                says = C.ESQUEMA_CONJUNTO["$defs"][schema]["properties"]["type"]
+                [admitted] = says.get("enum") or [says["const"]]
+                self.invalido({**copy.deepcopy(c), kind: [{**row, "type": "welded"}]}, ["welded", f"is not `{admitted}`"])
+
     def test_una_designacion_que_no_es_metrica_por_largo_se_rechaza(self):
         c, _ = C.dos_piezas()
         for designacion in ("M2", "screw", "Mx6", "M2x0"):

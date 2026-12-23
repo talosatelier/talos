@@ -81,7 +81,7 @@ class Contrato(ConEntrenable):
             self.assertEqual(en_usd.primPath, robot.GetPath().AppendPath(j["prim"]))
             np.testing.assert_allclose(j["limit_rad"], e.modelo.joint(j["name"]).range, atol=1e-12)
             np.testing.assert_allclose(np.degrees(j["limit_rad"]), [en_usd.limit.lower, en_usd.limit.upper], atol=1e-5)
-            self.assertEqual((suya["group"], 0.0, "servo de prueba"), (j["group"], j["pose_rad"], j["engine"]))
+            self.assertEqual((suya["group"], 0.0, "servo de prueba"), (j["group"], j["pose_rad"], j["actuator"]))
         self.assertEqual(5.0, x["supply"]["nominal_V"])
         self.assertIn(FICHERO, x["origin"]["assumptions"][0])
         self.assertEqual(FICHERO, u.json["trainable"]["path"])
@@ -351,9 +351,9 @@ class JuezEntrenable(ConEntrenable):
                                                    "the limits of cadera_i"),
             "la postura, en grados": (j(0, pose_rad=5), "the pose of cadera_i"),
             "la postura, al revés": (j(1, pose_rad=-math.radians(3)), "the pose of tobillo_i"),
-            "otro grupo": (j(0, group="right_leg"), "the group or the motor of cadera_i"),
-            "otro motor": (j(0, engine="XL430"), "the group or the motor of cadera_i"),
-            "sin motor": (lambda x: x["joints"][0].pop("engine"), "engine"),
+            "otro grupo": (j(0, group="right_leg"), "the group or the actuator of cadera_i"),
+            "otro motor": (j(0, actuator="XL430"), "the group or the actuator of cadera_i"),
+            "sin motor": (lambda x: x["joints"][0].pop("actuator"), "actuator"),
             "otra tensión": (lambda x: x["supply"].update(nominal_V=7.4), "supply voltage"),
             "sin tensión": (lambda x: x.pop("supply"), "supply voltage")}
         for que, (romper, dice) in roturas.items():

@@ -18,8 +18,11 @@ export type FotoLeida = { tipo: Foto['tipo']; datos: string } | { falta: 'no_est
 
 const EXTENSION: Record<Foto['tipo'], string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 const COMENTARIOS = 'comments.txt'
-/** Lo único que se lee por aquí: lo que escribe `guardarFotos`. */
-const RUTA = /^(?:brief\/photos-|photos\/)\d{4}-\d{2}-\d{2}-\d{4}(?:-\d{1,3})?\/foto-[1-8]\.(?:png|jpg|webp)$/
+/**
+ * Lo único que se lee por aquí: lo que escribe `guardarFotos`. `encargo/fotos-…` and `fotos/…` are the names of the beta (v0.1.0-beta):
+ * conversations saved then still name them. They are only read; nothing writes them any more.
+ */
+const RUTA = /^(?:brief\/photos-|photos\/|encargo\/fotos-|fotos\/)\d{4}-\d{2}-\d{2}-\d{4}(?:-\d{1,3})?\/foto-[1-8]\.(?:png|jpg|webp)$/
 
 export const huellaDe = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
 

@@ -37,7 +37,7 @@ MODOS = ("slicing", "sintetico", "no_mass")
 
 def recibo_de_medir(ruta: str, step: bytes, impresion: bytes | None = None) -> bytes:
     """El recibo de `medir` de verdad del STEP `step` (en `ruta`) con, si se da, el recibo de `se_imprime` que lo
-    laminó, completado como lo publica el núcleo y validado contra contracts/commands/medir.json."""
+    laminó, completado como lo publica el núcleo y validado contra contracts/commands/measure.json."""
     MC = S._pruebas_de_medir()
     with tempfile.TemporaryDirectory(prefix="probeta_medir_") as t:
         lanzar, base, salida = Path(t) / "lanzar", Path(t) / "inputs", Path(t) / "output"

@@ -447,9 +447,10 @@ def unir_nodos(v: np.ndarray) -> tuple:
     return v[primero], grupo
 
 
-def _del_motor(f):
+def _del_motor(f, *, meshes: bool = False):
     """Lo que falla dentro de una medida con una malla (o al teselar) sale como MallaRota con los cuerpos que se
-    medían; lo que falla con dos cuerpos de OCCT sale tal cual (es de geometria, no del motor de malla)."""
+    medían; lo que falla con dos cuerpos de OCCT sale tal cual (es de geometria, no del motor de malla).
+    `meshes`: the function is the one that makes the mesh, so what fails in it is always of the mesh engine."""
     @functools.wraps(f)
     def medida(self, *args, **kw):
         try:
@@ -459,7 +460,7 @@ def _del_motor(f):
                 e.cuerpos = self._cuerpos(args)
             raise
         except Exception as e:
-            if f.__name__ != "mesh" and not any(isinstance(x, Malla) for x in args):
+            if not meshes and not any(isinstance(x, Malla) for x in args):
                 raise
             raise MallaRota(f"{type(e).__name__}: {e}", self._cuerpos(args)) from e
     return medida
@@ -512,7 +513,7 @@ class Mixto:
         return trozo
 
     # -------------------------------------------------------------------------------- mallas de lo que es de OCCT
-    @_del_motor
+    @functools.partial(_del_motor, meshes=True)
     def malla(self, x) -> Malla:
         if isinstance(x, Malla):
             return x

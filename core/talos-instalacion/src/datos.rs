@@ -10,6 +10,10 @@ use crate::{del_disco, Fallo};
 
 pub const FORMATO_INSTALADO: &str = "talos-installed/1";
 pub const MARCA: &str = "FROM-TALOS.txt";
+/// The mark of the beta (v0.1.0-beta), with the names of before: such a folder is TALOS's too, or nobody could update.
+const BETA_MARK: &str = "DE-TALOS.txt";
+/// What the beta wrote with another name. `python/`, `bin/`, `habilidad` and `cerrojo` have the same one today.
+const BETA_LEFTOVERS: [&str; 4] = ["instalado.json", "ejecutores.json", "programa", "descargas"];
 const TEXTO_MARCA: &str =
     "This folder belongs to TALOS: `talos setup` fills it and `talos uninstall` deletes it.\n\
      Do not keep anything of yours here.\n";
@@ -62,7 +66,7 @@ pub struct Instalado {
     pub version: String,
     pub commit: String,
     /// `id` del entorno: `python/<id>`.
-    #[serde(rename = "env")]
+    #[serde(rename = "environment")]
     pub entorno: String,
     /// Bambu Studio, si se dio con `--bambu`.
     #[serde(default)]
@@ -124,6 +128,21 @@ impl Datos {
         self.raiz.join(MARCA)
     }
 
+    /// What the beta left here and has another name today, `instalado.json` first and its mark last. Nothing without its
+    /// mark: then those names are not from TALOS.
+    pub fn beta_leftovers(&self) -> Vec<PathBuf> {
+        let mark = self.raiz.join(BETA_MARK);
+        if !mark.is_file() {
+            return vec![];
+        }
+        let names = BETA_LEFTOVERS.iter().map(|n| self.raiz.join(n));
+        names.chain([mark]).collect()
+    }
+    /// Is this folder TALOS's? With today's mark or with the beta's.
+    pub fn is_ours(&self) -> bool {
+        self.marca().is_file() || self.raiz.join(BETA_MARK).is_file()
+    }
+
     /// Lo instalado, o `None` si no hay nada (o no se puede leer: es lo mismo, hay que preparar).
     pub fn leer_instalado(&self) -> Option<Instalado> {
         let bytes = leer_acotado(&self.instalado(), 1 << 20, false).ok()?;
@@ -146,7 +165,8 @@ impl Datos {
         if self.marca().is_file() {
             return Ok(());
         }
-        if std::fs::read_dir(&self.raiz).map_err(mal)?.next().is_some() {
+        // Over a beta's folder, today's mark goes in next to the old one.
+        if !self.is_ours() && std::fs::read_dir(&self.raiz).map_err(mal)?.next().is_some() {
             return Err(self.no_es_de_talos());
         }
         escribir_atomico(&self.marca(), TEXTO_MARCA.as_bytes()).map_err(mal)

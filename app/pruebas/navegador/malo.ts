@@ -144,7 +144,7 @@ export async function servidorMalo(esc: Escenario): Promise<Malo> {
   return {
     url: `http://127.0.0.1:${dir.port}`, clave, cuenta, esc,
     emitir: (rutas = ['receipts/x.json']) => {
-      for (const c of clientes) c.write(`event: change\ndata: ${JSON.stringify({ rutas })}\n\n`)
+      for (const c of clientes) c.write(`event: change\ndata: ${JSON.stringify({ paths: rutas })}\n\n`)
     },
     cortarEventos: () => {
       for (const c of clientes) c.destroy()

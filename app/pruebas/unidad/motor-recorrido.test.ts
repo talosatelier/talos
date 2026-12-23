@@ -120,7 +120,7 @@ test('recorrido (Anthropic): encargo → escribe el STEP con permiso → prueba 
   const m = await montar(t)
   m.pega.meter(
     { trozos: anthropic({ texto: 'Escribo la base.', herramientas: [{ id: 'toolu_e', nombre: 'escribir', entrada: { ruta: 'parts/base.step', contenido: STEP } }], uso: { entrada: 1000, salida: 200 } }) },
-    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { carpeta_base: m.proyecto, pieza: 'parts/base.step' } }], uso: { entrada: 1300, salida: 60 } }) },
+    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { base_folder: m.proyecto, part: 'parts/base.step' } }], uso: { entrada: 1300, salida: 60 } }) },
     { trozos: anthropic({ texto: 'La base pasa la prueba (recibo rec_1).', uso: { entrada: 1500, salida: 30 } }) },
   )
   const mo = m.lanzar()
@@ -179,8 +179,8 @@ test('recorrido (OpenAI): argumentos mal formados → error al modelo, que lo re
   const m = await montar(t, 'openai')
   writeFileSync(join(m.proyecto, 'base.step'), STEP)
   m.pega.meter(
-    { trozos: openai({ llamadas: [{ id: 'call_1', nombre: 'mcp__talos__probar', args: `{"carpeta_base": "${m.proyecto}", "pieza": ` }] }) },
-    { trozos: openai({ llamadas: [{ id: 'call_2', nombre: 'mcp__talos__probar', args: JSON.stringify({ carpeta_base: m.proyecto, pieza: 'base.step' }) }] }) },
+    { trozos: openai({ llamadas: [{ id: 'call_1', nombre: 'mcp__talos__probar', args: `{"base_folder": "${m.proyecto}", "part": ` }] }) },
+    { trozos: openai({ llamadas: [{ id: 'call_2', nombre: 'mcp__talos__probar', args: JSON.stringify({ base_folder: m.proyecto, part: 'base.step' }) }] }) },
     { trozos: openai({ texto: 'Pasa.', uso: { entrada: 500, salida: 5, coste: 0.002 } }) },
   )
   const mo = m.lanzar()
@@ -483,7 +483,7 @@ test('imágenes de TALOS: con la carpeta de datos detrás de un enlace (p. ej. ~
   writeFileSync(join(m.proyecto, 'base.step'), STEP)
   const talos = m.empezar().herramientas_talos as { env: Record<string, string> }
   m.pega.meter(
-    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { carpeta_base: m.proyecto, pieza: 'base.step' } }] }) },
+    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { base_folder: m.proyecto, part: 'base.step' } }] }) },
     { trozos: anthropic({ texto: 'Veo el render.' }) },
   )
   const mo = m.lanzar({ datos, herramientas_talos: { ...talos, env: { ...talos.env, TALOS_FAKE_IMAGE: '1' } } })
