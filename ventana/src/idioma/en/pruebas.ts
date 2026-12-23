@@ -56,7 +56,7 @@ export const PRUEBAS: Traduccion<typeof ES> = {
   'pruebas.sinConjunto': 'No assembly open: no checks to show.',
   'pruebas.dePieza': 'Checks on this part',
   'pruebas.dePieza.ninguna': 'TALOS has no check on this part alone.',
-  'pruebas.enLasQueEntra': 'Assembly checks that include it',
+  'pruebas.enLasQueEntra': 'Assembly checks using it',
   'pruebas.enLasQueEntra.ninguna': 'No assembly check has it among its inputs.',
   'pruebas.sinElla': { one: "{n} assembly check doesn't have it among its inputs: it shows when you go back to the assembly.", other: "{n} assembly checks don't have it among their inputs: they show when you go back to the assembly." },
   'pruebas.porSeparado.tornillo': "TALOS doesn't check a screw on its own: here are the assembly's.",
