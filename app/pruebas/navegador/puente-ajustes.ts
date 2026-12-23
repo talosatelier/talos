@@ -8,7 +8,9 @@ export interface PuenteFalso {
   ajustes?: { ajustes: unknown; aviso: string | null } | null
   espacio?: unknown
   /** Lo que contesta «Abrir otro…», «Cambiar…» o un reciente (de serie: cancelado). */
-  respuesta?: { ok: boolean; texto: string | null }
+  respuesta?: { ok: boolean; texto: string | null; convert?: string }
+  /** The app converts copies: `window.__converting(yes)` says whether there is one in progress and `window.__converted(answer)` ends it. */
+  converts?: boolean
   /** Si se da, guardar los ajustes falla con este texto (de serie: se guarda). */
   guardarFalla?: string
   /** Da `alRecientes`: la prueba manda los recientes de después con `window.__mandarRecientes(lista)`. */
@@ -38,6 +40,11 @@ export async function ponerPuenteFalso(page: Page, o: PuenteFalso = {}): Promise
       nuevoProyecto: async (...args: unknown[]) => { llamadas.push(['nuevoProyecto', ...args]); return r },
       cambiarEstado: async (...args: unknown[]) => { llamadas.push(['cambiarEstado', ...args]); return r },
       abrirReciente: async (id: unknown) => { llamadas.push(['abrirReciente', id]); return r },
+      ...(o.converts ? {
+        convertProject: (id: unknown) => { llamadas.push(['convertProject', id]); return new Promise((ready) => { w.__converted = ready }) },
+        stopConverting: async () => { llamadas.push(['stopConverting']) },
+        onConverting: (f: unknown) => { w.__converting = f },
+      } : {}),
       ...(o.recientesDespues ? { alRecientes: (f: unknown) => { w.__mandarRecientes = f } } : {}),
     })
   }, o)

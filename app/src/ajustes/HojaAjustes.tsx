@@ -14,6 +14,7 @@ import { ATAJOS_AGENTES, ATAJOS_RATON, ATAJOS_TECLADO, textoDeTecla, type Atajo 
 import { cambioDeEstilo, type Acento, type Ambiente, type Estilo, type Letra, type Marco, type Tema } from './forma.ts'
 import { HARA, Luego } from '../componentes/Apagado.tsx'
 import { IconoAjustes, IconoBuscar, IconoCarpetaHoja, IconoInfo, IconoMarca, IconoPaleta, IconoRegenerar, IconoTeclado } from './iconos.tsx'
+import { Converting, useConvertCopy, useConverting, WithCopy } from './ConvertCopy.tsx'
 import { licenciasDe } from './licencias.ts'
 import { UsarDesdeTuAgente } from './UsarDesdeTuAgente.tsx'
 import { puenteDeAgentes } from '../agentes.ts'
@@ -114,9 +115,12 @@ export function AvisoAjustesBarra(): ReactElement | null {
  */
 export function AbrirDesdePantalla(): ReactElement | null {
   const p = puente()
-  const aviso = useSyncExternalStore(almacenAjustes().suscribir, () => almacenAjustes().leer().avisoEspacio)?.texto ?? null
-  const [resultado, setResultado] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
+  const aviso = useSyncExternalStore(almacenAjustes().suscribir, () => almacenAjustes().leer().avisoEspacio)
+  const [resultado, setResultado] = useState<Dicho | null>(null)
+  const [abriendo, setOcupado] = useState(false)
+  const converting = useConverting()
+  const ocupado = abriendo || converting
+  const convert = useConvertCopy(setOcupado, setResultado)
   const abrir = p?.abrirProyecto
   if (typeof abrir !== 'function') return null
   const pedir = async () => {
@@ -125,25 +129,28 @@ export function AbrirDesdePantalla(): ReactElement | null {
     setResultado(null)
     try {
       const r = await abrir()
-      if (r && !r.ok && typeof r.texto === 'string') setResultado(r.texto)
+      if (r && !r.ok && typeof r.texto === 'string') setResultado({ ...r, texto: r.texto })
     } catch (err) {
       console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
-      setResultado(t('ajustes.noContesta'))
+      setResultado({ texto: t('ajustes.noContesta') })
     } finally {
       setOcupado(false)
     }
   }
   return (
     <>
-      {aviso && resultado === null && <span className="ajustes-aviso estado--mirar" data-espacio-aviso data-aviso-de="principal">{aviso}</span>}
+      {aviso && resultado === null && <span className="ajustes-aviso estado--mirar" data-espacio-aviso data-aviso-de="principal"><WithCopy r={aviso} busy={ocupado} onConvert={convert}>{aviso.texto}</WithCopy></span>}
       <button type="button" className="boton" disabled={ocupado} aria-describedby={ocupado ? 'por-que-ocupado-pantalla' : undefined} onClick={() => void pedir()} data-hace="abrir-proyecto">
         <IconoCarpetaHoja />{t('ajustes.abrirProyecto')}
       </button>
-      {ocupado && <span className="texto-peq" role="status" id="por-que-ocupado-pantalla">{t('ajustes.abriendoRecarga')}</span>}
-      {resultado && <span className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="pantalla">{resultado}</span>}
+      {ocupado && <span className="texto-peq" role={converting ? undefined : 'status'} id="por-que-ocupado-pantalla">{converting ? <Converting /> : t('ajustes.abriendoRecarga')}</span>}
+      {resultado && <span className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="pantalla"><WithCopy r={resultado} busy={ocupado} onConvert={convert}>{resultado.texto}</WithCopy></span>}
     </>
   )
 }
+
+/** Lo que contestó la aplicación, para enseñarlo. */
+type Dicho = { texto: string; convert?: string }
 
 /** Cómo se nombra un reciente: las dos últimas carpetas de su ruta (como en la hoja). */
 const nombreDeReciente = (proyecto: string) => proyecto.split('/').slice(-2).join('/')
@@ -158,8 +165,11 @@ export function RecientesDesdePantalla(): ReactElement | null {
   const p = puente()
   const [recientes] = useState(() => leerEspacio(p?.espacio)?.recientes ?? [])
   const enDisco = useSyncExternalStore(almacenAjustes().suscribir, () => almacenAjustes().leer().enDisco)
-  const [resultado, setResultado] = useState<{ id: string; texto: string } | null>(null)
+  const [resultado, setResultado] = useState<Dicho & { id: string } | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
+  const converting = useConverting()
+  const [asking, setAsking] = useState(false)
+  const convert = useConvertCopy(setAsking, (r) => setResultado((x) => (x ? { ...r, id: x.id } : x)))
   const abrir = p?.abrirReciente
   if (recientes.length === 0 || typeof abrir !== 'function') return null
   const pedir = async (id: string) => {
@@ -168,7 +178,7 @@ export function RecientesDesdePantalla(): ReactElement | null {
     setResultado(null)
     try {
       const r = await abrir(id)
-      if (r && !r.ok && typeof r.texto === 'string') setResultado({ id, texto: r.texto })
+      if (r && !r.ok && typeof r.texto === 'string') setResultado({ ...r, id, texto: r.texto })
     } catch (err) {
       console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
       setResultado({ id, texto: t('ajustes.noContesta') })
@@ -185,7 +195,7 @@ export function RecientesDesdePantalla(): ReactElement | null {
           <li key={r.id} data-reciente-pantalla={r.id} {...(r.existe === false ? { 'data-falta': '' } : {})} {...(r.existe === 'no_contesta' ? { 'data-no-contesta': '' } : {})}>
             {r.existe !== false
               ? (
-                <button type="button" className="fila fila--doble" disabled={ocupado !== null} onClick={() => void pedir(r.id)} data-hace="abrir-reciente" data-reciente={r.id}>
+                <button type="button" className="fila fila--doble" disabled={ocupado !== null || asking || converting} onClick={() => void pedir(r.id)} data-hace="abrir-reciente" data-reciente={r.id}>
                   <span className="fila__guia"><IconoCarpetaHoja /></span>
                   <span className="fila__cuerpo">
                     <span className="fila__nombre">{nombreDeReciente(r.proyecto)}</span>
@@ -205,7 +215,7 @@ export function RecientesDesdePantalla(): ReactElement | null {
                   </span>
                 </div>
               )}
-            {resultado?.id === r.id && <span className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="pantalla">{resultado.texto}</span>}
+            {resultado?.id === r.id && <span className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="pantalla"><WithCopy r={resultado} busy={asking || converting || ocupado !== null} onConvert={convert}>{resultado.texto}</WithCopy></span>}
           </li>
         ))}
       </ul>
@@ -331,8 +341,10 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
   const [busca, setBusca] = useState('')
   const [espacio] = useState<Espacio | null>(() => leerEspacio(puente()?.espacio))
   /** Lo que contestó la aplicación a un botón del espacio de trabajo, y cuál (se enseña junto a él). */
-  const [resultado, setResultado] = useState<{ donde: string; texto: string } | null>(null)
-  const [ocupado, setOcupado] = useState(false)
+  const [resultado, setResultado] = useState<Dicho & { donde: string } | null>(null)
+  const [abriendo, setOcupado] = useState(false)
+  const ocupado = abriendo || a.converting
+  const convert = useConvertCopy(setOcupado, (r) => setResultado((x) => ({ ...r, donde: x?.donde ?? 'proyecto' })))
   const caja = useRef<HTMLDivElement>(null)
   const buscador = useRef<HTMLInputElement>(null)
   // Guardar una cuenta no se cancela a medias: hasta que acabe (como mucho, su plazo), la hoja no se cierra.
@@ -395,7 +407,7 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
     try {
       const r = await f()
       // Si se abrió, la ventana se recarga con el nuevo; si no, se dice por qué (cancelar no dice nada).
-      if (r && !r.ok && typeof r.texto === 'string') setResultado({ donde, texto: r.texto })
+      if (r && !r.ok && typeof r.texto === 'string') setResultado({ ...r, donde, texto: r.texto })
     } catch (err) {
       console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
       setResultado({ donde, texto: t('ajustes.noContesta') })
@@ -406,10 +418,10 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
   const puedeAbrir = typeof p?.abrirProyecto === 'function'
   /** El resultado de un botón, justo debajo de su fila (se vea la sección entera o solo ese bloque con el buscador). */
   const resultadoDe = (donde: string) => resultado?.donde === donde
-    ? <p className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de={donde}>{resultado.texto}</p>
+    ? <p className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de={donde}><WithCopy r={resultado} busy={ocupado} onConvert={convert}>{resultado.texto}</WithCopy></p>
     : null
   // El aviso que trae el proceso principal al cargar o después (no se pudo abrir otro proyecto), en el bloque del proyecto.
-  const avisoPrincipal = resultado ? null : (a.avisoEspacio?.texto ?? null)
+  const avisoPrincipal = resultado ? null : a.avisoEspacio
   /** Por qué está apagado un botón del espacio de trabajo (D-081: un control apagado lo dice). */
   const porQue = ocupado ? 'por-que-ocupado' : undefined
 
@@ -581,7 +593,7 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
           {puedeAbrir && !espacio?.proyecto && <p className="ajustes-nota" id="por-que-sin-proyecto">{t('ajustes.proyecto.antesProyecto')}</p>}
           {resultadoDe('estado')}
           {!puedeAbrir && <p className="ajustes-nota" data-sin-app>{t('ajustes.proyecto.sinApp')}</p>}
-          {avisoPrincipal && <p className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="principal">{avisoPrincipal}</p>}
+          {avisoPrincipal && <p className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="principal"><WithCopy r={avisoPrincipal} busy={ocupado} onConvert={convert}>{avisoPrincipal.texto}</WithCopy></p>}
         </BloqueAjustes>
       ),
     },
@@ -686,7 +698,7 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
           </div>
           <button type="button" className="boton-icono hoja__cerrar" aria-label={t('ajustes.hoja.cerrar.aria')} title={t('ajustes.hoja.cerrar.titulo')} disabled={guardando} onClick={salir} data-hace="cerrar-ajustes"><IconoCerrar /></button>
           <div className="hoja-cuerpo__ancho">
-            {ocupado && <p className="ajustes-nota" role="status" id="por-que-ocupado">{t('ajustes.abriendoRecarga')}</p>}
+            {ocupado && <p className="ajustes-nota" role={a.converting ? undefined : 'status'} id="por-que-ocupado">{a.converting ? <Converting /> : t('ajustes.abriendoRecarga')}</p>}
             {a.aviso && <p className="ajustes-aviso estado--mirar" role="status" data-ajustes-aviso>{a.aviso}</p>}
             {a.errorGuardar && <p className="ajustes-aviso estado--falla" role="alert" data-ajustes-error>{a.errorGuardar}</p>}
             {!a.guardables && seccion === 'apariencia' && !q.length && <p className="ajustes-nota" data-sin-guardar>{t('ajustes.hoja.sinGuardar')}</p>}
