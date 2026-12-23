@@ -320,7 +320,7 @@ fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
     let tardo = inicio.elapsed();
     assert_eq!(s.status.code(), Some(130));
     assert!(tardo >= Duration::from_millis(4900), "{tardo:?}");
-    assert!(tardo < Duration::from_secs(20), "{tardo:?}");
+    assert!(tardo < Duration::from_secs(12), "{tardo:?}");
     assert_eq!(vivos(&l), Vec::<i64>::new());
     let ultima = lineas(&s).pop().unwrap();
     assert_eq!(ultima["fallo"]["codigo"], "parado");
@@ -501,4 +501,53 @@ fn no_corre_un_programa_que_haya_en_la_carpeta_actual() {
 #[test]
 fn exportar_es_un_nombre_reservado() {
     assert!(talos_contrato::declaracion::NOMBRES_RESERVADOS.contains(&"exportar"));
+}
+
+#[test]
+fn after_two_dashes_json_is_a_name_and_not_an_option() {
+    let b = banco("dashes");
+    let s = correr(&b, &["exportar", "--", ".", "--json"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    assert!(salida(&s).contains("exportado/--json_mjcf"), "{s:?}");
+}
+
+/// Neither the terminal's input nor a Python that is not the one of the jobs.
+#[test]
+fn the_program_does_not_get_the_terminal_or_another_python() {
+    let b = banco("environment");
+    let mut c = b.orden(&["exportar", ".", "hecho"]);
+    c.env("PYTHONHOME", &b.dir)
+        .env("PYTHONPATH", &b.dir)
+        .stdin(Stdio::piped());
+    let s = acabar(lanzar(c), PRONTO);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let l = llamada(&b);
+    assert_eq!(l["stdin"], "/dev/null");
+    for v in ["PYTHONHOME", "PYTHONPATH"] {
+        assert!(!l["entorno"].as_array().unwrap().contains(&json!(v)), "{v}");
+    }
+}
+
+#[test]
+fn what_is_not_an_answer_of_the_program_is_not_passed_on() {
+    let b = banco("aside");
+    let s = correr(&b, &["exportar", ".", "aside-outside"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let t = salida(&s);
+    assert!(!t.contains("../x") && t.contains("otro nombre"), "{t}");
+    let s = correr(&b, &["exportar", ".", "other-format"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let t = salida(&s);
+    assert!(t.contains("No se han podido leer"), "{t}");
+}
+
+#[test]
+fn stopping_it_tells_everything_the_program_launched_not_only_the_program() {
+    let b = banco("together");
+    let h = lanzar(b.orden(&["exportar", ".", "together"]));
+    let l = llamada(&b);
+    senal(&h, libc::SIGINT);
+    let s = acabar(h, PRONTO);
+    assert!(b.dir.join("told").exists(), "{}", errores(&s));
+    assert_eq!(vivos(&l), Vec::<i64>::new());
 }

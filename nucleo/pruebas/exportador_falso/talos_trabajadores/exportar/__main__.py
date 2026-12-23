@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 FASES = ("leyendo", "mallando", "escribiendo", "comprobando", "guardando")
+PAINT = "\x1b[31mred\x9b1m \u202edrawkcab\u202c"       # C0, C1 and direction: the real one also prints them as they are
 
 
 def decir(x):
@@ -47,7 +48,22 @@ def main():
         hijo()
     if como == "suelta":
         hijo(start_new_session=True)
-    llamada = {"args": sys.argv[1:], "carpeta": os.getcwd(), "pids": pids, "entorno": sorted(os.environ)}
+    if como == "together":
+        # A child that takes SIGTERM and says so; the program waits for it, and does not pass it on.
+        orden = "import signal, sys, time; signal.signal(signal.SIGTERM, lambda *_: sys.exit(open(sys.argv[1], 'w').close())); " \
+                "print(flush=True); time.sleep(120)"
+        child = subprocess.Popen([sys.executable, "-c", orden, str(x.proyecto / "told")], stdout=subprocess.PIPE)
+        child.stdout.readline()
+        pids.append(child.pid)
+
+        def wait_for_it(_s, _m):
+            try:
+                child.wait(4)
+            finally:
+                os._exit(143)
+        signal.signal(signal.SIGTERM, wait_for_it)
+    llamada = {"args": sys.argv[1:], "carpeta": os.getcwd(), "pids": pids, "entorno": sorted(os.environ),
+               "stdin": os.readlink("/proc/self/fd/0")}
     (x.proyecto / "llamada.parcial").write_text(json.dumps(llamada), encoding="utf-8")
     os.rename(x.proyecto / "llamada.parcial", x.proyecto / "llamada.json")
 
@@ -59,7 +75,17 @@ def main():
     if como == "muere":
         print("Traceback: se ha roto por aquí", file=sys.stderr)
         sys.exit(1)
-    if como in ("espera", "sordo"):
+    if como == "no-library":
+        import a_library_that_is_not_there  # noqa: F401
+    if como == "unfinished":
+        sys.stdout.write('{"fase": "mallando"}')
+        sys.exit(1)
+    if como == "fails-painting":
+        decir({"fallo": {"codigo": "sin_sitio", "texto": f"No room: {PAINT}."}})
+        sys.exit(1)
+    if como == "paints":
+        decir({"fase": PAINT})
+    if como in ("espera", "sordo", "together"):
         time.sleep(120)
     if como == "sinfin":
         while True:
@@ -75,8 +101,13 @@ def main():
     muchos = [f"aviso {n}" for n in range(25)] if como == "muchos" else []
     datos = {"formato": "talos-exportado/1", "avisos": avisos + muchos, "no_cubre": ["amortiguación: no lleva", "cables"],
              "cargas": {"lista": ["pie"] if como == "avisos" else [], "texto": "Dentro: pie (100 g)."}}
+    if como == "paints":
+        datos["cargas"] = {"lista": ["foot"], "texto": f"Inside: {PAINT}."}
+    if como == "other-format":
+        datos["formato"] = "something-else/1"
     (sitio / "exportado.json").write_text("{" if como == "ilegible" else json.dumps(datos), encoding="utf-8")
-    decir({"hecho": {"id": ident, **({"apartada": f"{ident}_1"} if como == "apartada" else {})}})
+    apartada = {"apartada": f"{ident}_1", "aside-outside": "../x"}.get(como)
+    decir({"hecho": {"id": ident, **({"apartada": apartada} if apartada else {})}})
     if como == "miente":
         sys.exit(1)
 
