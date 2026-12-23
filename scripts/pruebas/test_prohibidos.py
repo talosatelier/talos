@@ -18,6 +18,7 @@ GUION = RAIZ / "scripts" / "prohibidos.py"
 DECISIONES = RAIZ / "DECISIONS.md"
 LIMITE = 1024 * 1024
 VARIABLE = "TALOS_PRIVATE_TERMS"
+VARIABLE_OF_BEFORE = "TALOS_TERMINOS_PRIVADOS"
 # Partidas en dos para que este fichero no contenga las rutas que las reglas prohíben (el CI lo mira como a los demás).
 CASA_DE_ALGUIEN = "/home/" + "mariana"
 TILDE = "~" + "/"
@@ -34,6 +35,7 @@ def entorno_git_aislado(techo):
     entorno.pop("GIT_INDEX_FILE", None)
     entorno.pop("GIT_WORK_TREE", None)
     entorno.pop(VARIABLE, None)
+    entorno.pop(VARIABLE_OF_BEFORE, None)
     return entorno
 
 
@@ -200,6 +202,26 @@ class ListaPrivada(RepoTemporal):
         r = self.correr("--json", entorno=self.con_lista())
         self.sin_el_termino(r)
         self.assertEqual(json.loads(r.stdout)["private_list"], 2)
+
+    def test_with_only_the_variable_of_before_it_is_not_checked(self):
+        """Whoever still has it set believes that the private list is looked at."""
+        self.escribir("docs/a.md", "zarzaparrilla\n")
+        self.registrar("docs/a.md")
+        with_list = self.con_lista()
+        before = {**self.entorno, VARIABLE_OF_BEFORE: with_list[VARIABLE]}
+        for args in ((), ("--index",), ("--require-private",)):
+            with self.subTest(args=args):
+                r = self.correr(*args, entorno=before)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn(VARIABLE_OF_BEFORE, r.stderr)
+                self.assertIn(VARIABLE, r.stderr)
+                self.assertNotIn("Clean", r.stdout)
+                self.sin_el_termino(r)
+        r = self.correr("--json", entorno=before)
+        self.assertEqual((r.returncode, json.loads(r.stdout)["code"]), (2, 2))
+        # With the new one, it looks at the list; the other does not matter.
+        self.assert_hallazgo(self.correr(entorno={**before, **with_list}), "docs/a.md", "D-003")
+        self.assertEqual(self.correr(entorno={**self.entorno, VARIABLE_OF_BEFORE: ""}).returncode, 0)
 
     def test_la_lista_respeta_los_limites_de_palabra_y_no_distingue_mayusculas(self):
         entorno = self.con_lista()

@@ -36,6 +36,8 @@ NOMBRES = (
     ("ref-visual", "D-004"),
 )
 VARIABLE_TERMINOS = "TALOS_PRIVATE_TERMS"
+# Its name until 23-12-2026: nobody reads it any more, and whoever has it set believes that the list is looked at.
+VARIABLE_OF_BEFORE = "TALOS_TERMINOS_PRIVADOS"
 DECISION_TERMINOS = "D-003, D-004"
 TAPADO = "***"
 CONFIG_BAMBU = re.compile(r"bambu[\s_.-]*studio", re.IGNORECASE)
@@ -186,6 +188,9 @@ def leer_terminos(entorno=None):
     entorno = os.environ if entorno is None else entorno
     ruta = entorno.get(VARIABLE_TERMINOS, "")
     if not ruta:
+        if entorno.get(VARIABLE_OF_BEFORE):
+            raise NoSePudoComprobar(f"{VARIABLE_OF_BEFORE} is set, and that variable is now called {VARIABLE_TERMINOS}: the private "
+                                    "list has not been looked at. Set it with its new name")
         return None
     try:
         with open(ruta, encoding="utf-8") as f:
