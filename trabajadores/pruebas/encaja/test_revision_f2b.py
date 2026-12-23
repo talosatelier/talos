@@ -534,7 +534,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
         # todo STEP: mide 0,2 exactos y falla; placa en STL y pasador en STEP (teselado): antes medía 0,203108 y
         # cumplía; ahora 0,203108 ± 0,01 no decide frente a 0,202 → a mirar; todo STL: la malla es la pieza (lo que se
         # fabrica), sin incertidumbre del teselado: decide su propia medida
-        from talos_trabajadores.puerta.comun import _num
+        from talos_trabajadores.puerta.comun import _fmt as _num
 
         recs = {forma: self.encaja(*pasador_sobre_placa(0.2, placa, pasa, minimo=0.202), nombre=forma)
                 for forma, placa, pasa in (("step", "step", "step"), ("mezcla", "stl", "step"),
