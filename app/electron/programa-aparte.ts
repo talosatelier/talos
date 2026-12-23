@@ -45,7 +45,7 @@ const MAX_LINEA = 1024 * 1024
 export const opcion = (nombre: string, valor: string): string[] => (valor.startsWith('-') ? [`${nombre}=${valor}`] : [nombre, valor])
 
 /** Para un programa y todo lo que cuelgue de él (va en su propio grupo): SIGTERM y, si no hace caso, SIGKILL. */
-function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
+export function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
   const senal = (s: NodeJS.Signals) => {
     try {
       if (h.pid) process.kill(-h.pid, s)

@@ -8,6 +8,8 @@
 //   arranca, se vuelve al de antes y se dice por qué.
 // - Otra instancia de la app (con la misma carpeta de datos) no abre ventana: le pasa a esta su --project, que se
 //   abre por el mismo camino que «Abrir otro…» (con sus comprobaciones), o se dice por qué no.
+// - A project from an earlier TALOS is not opened, and the answer carries an id: with it the page can ask for a converted copy
+//   (`converter.ts`). Where to leave it, the system dialog asks; the copy is opened by the same path as any other project.
 // - Aquí no se toca el disco de un proyecto: lo mira otro proceso, con plazo (`comprobacion.ts`). Un disco que no contesta
 //   no puede parar este proceso (la ventana dejaría de responder, y Chromium lo mata si otra instancia le habla entonces).
 // - «Como el sistema» lo decide el proceso principal (`nativeTheme`): con eso sirve la página y pinta el fondo de la
@@ -22,7 +24,10 @@ import { idiomaDelEquipo } from './idioma.ts'
 import { cargarAjustes, FICHERO_AJUSTES, fondoDeVentana, guardarCambio, textoDeErrorAlGuardar } from './ajustes.ts'
 import { crearComprobador, type Comprobacion } from './comprobacion.ts'
 import { barrerTemporales } from './fichero.ts'
-import { apuntarReciente, buscarReciente, cargarRecientes, FICHERO_RECIENTES, mirarCarpeta, type EnDisco, type Reciente } from './proyectos.ts'
+import { Converter, freeName, shortList } from './converter.ts'
+import { cerrarConLaApp } from './programa-aparte-canal.ts'
+import type { Programas } from './programas.ts'
+import { apuntarReciente, buscarReciente, cargarRecientes, FICHERO_RECIENTES, idDeReciente, mirarCarpeta, type EnDisco, type Reciente } from './proyectos.ts'
 
 /** Cuánto se espera a que un disco diga si la carpeta de un reciente sigue ahí; después, «no contesta». */
 const PLAZO_DISCO_MS = 3000
@@ -46,11 +51,13 @@ export interface Motor {
   pararTodos: () => Promise<void>
   /** La carpeta de estado de serie de TALOS, para un encargo nuevo sin otra. */
   estadoDeSerie: () => string
+  programas: () => Programas
   /** Pone proyecto y estado, arranca el servicio y carga la página. Devuelve por qué no arrancó, o null. */
   abrir: (proyecto: string, estado: string | null) => Promise<string | null>
 }
 
-export type Respuesta = { ok: true } | { ok: false; texto: string | null }
+/** `convert`: it is a project from an earlier TALOS; with this id the page can ask for a converted copy. */
+export type Respuesta = { ok: true } | { ok: false; texto: string | null; convert?: string }
 
 /** Lo que la página ve del espacio de trabajo (por el puente, al cargar). */
 export interface VistaEspacio {
@@ -60,7 +67,7 @@ export interface VistaEspacio {
   /** `existe`: null mientras no se sabe (se mira aparte, `mirarCarpeta`); lo que se sepa después llega por `talos:recientes`. */
   recientes: (Reciente & { existe: EnDisco | null })[]
   /** Lo que pasó al intentar abrir otro proyecto, con un número para enseñarlo una sola vez. */
-  aviso: { n: number; texto: string } | null
+  aviso: { n: number; texto: string; convert?: string } | null
 }
 
 /** `carpeta`: la de datos, si no es la de siempre (la temporal del aviso de «sin aislamiento»). */
@@ -136,7 +143,24 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     return { proyecto: a.proyecto, estado: a.estado, origenEstado, recientes: recientesDeLaVista(), aviso }
   }
 
-  const yaSeAbre = (): string => t('principal.esp.yaSeAbre')
+  const converter = new Converter({
+    programs: motor.programas, env: process.env,
+    tell: (converting) => {
+      const v = motor.ventana()
+      if (v && !v.isDestroyed()) v.webContents.send('talos:converting', converting)
+    },
+  })
+  cerrarConLaApp(converter)
+  /** The projects from an earlier TALOS somebody has tried to open, by the id the page gets: it never sends a path. */
+  const earlier = new Map<string, string>()
+  const convertible = (c: { earlier?: string }): { convert?: string } => {
+    if (c.earlier === undefined) return {}
+    const id = idDeReciente(c.earlier, null)
+    earlier.set(id, c.earlier)
+    return { convert: id }
+  }
+
+  const yaSeAbre = (): string => t(converter.hayVivos() ? 'convert.busy' : 'principal.esp.yaSeAbre')
   /** Por qué no se puede cambiar de proyecto (o de carpeta de estado) con agentes trabajando; null si no hay ninguno. */
   const porLosAgentes = (): string | null => {
     const n = motor.agentesTrabajando()
@@ -187,7 +211,9 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
   }
 
   const noDeLaPagina: Respuesta = { ok: false, texto: null }
-  const noVale = (c: Comprobacion & { ok: false }, sigue = t('principal.esp.siguesAntes')): Respuesta => ({ ok: false, texto: `${c.texto} ${sigue}`.trim() })
+  /** Without a project open there is no previous one to go on with. */
+  const goesOn = (): string => (motor.actual().proyecto ? t('principal.esp.siguesAntes') : '')
+  const noVale = (c: Comprobacion & { ok: false }, sigue = goesOn()): Respuesta => ({ ok: false, texto: `${c.texto} ${sigue}`.trim(), ...convertible(c) })
 
   /**
    * La carpeta en la que se abre el diálogo: la que tiene dentro el proyecto, si su disco contesta (el diálogo la mira
@@ -268,7 +294,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     return deUnaEnUna(async () => {
       const serie = motor.estadoDeSerie()
       const c = await comprobar({ que: 'nuevo', proyecto: elegida, serie, home: app.getPath('home') })
-      if (!c.ok) return noVale(c, motor.actual().proyecto ? undefined : '')
+      if (!c.ok) return noVale(c)
       // El mismo que ya está abierto: no hay nada que cambiar, y el encargo sigue ahí.
       if (motor.actual().proyecto === c.proyecto) return { ok: true }
       return cambiar(c.proyecto, c.estado, c.estado === serie ? 'serie' : 'convencion')
@@ -301,12 +327,49 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     })
   })
 
+  /** The converted copy of a project from an earlier TALOS: where, the system dialog asks. If it ends well, it is opened. */
+  async function convertCopy(project: string, id: string, v: BrowserWindow): Promise<Respuesta> {
+    const agents = porLosAgentes()
+    if (agents) return { ok: false, texto: agents, convert: id }
+    const beside = (await dondeEmpezar(project)) !== undefined
+    const r = await dialog.showSaveDialog(v, {
+      title: t('convert.dialog.title'), buttonLabel: t('convert.dialog.accept'), properties: ['createDirectory', 'dontAddToRecent'],
+      ...(beside ? { defaultPath: await freeName(project, (path) => mirarCarpeta(path, PLAZO_DISCO_MS)) } : {}),
+    })
+    if (r.canceled || !r.filePath) return { ok: false, texto: null }
+    const folder = resolve(r.filePath)
+    const done = await converter.convert(project, folder)
+    if (!done.done) return done.stopped ? { ok: false, texto: null } : { ok: false, texto: t('convert.failed', { project, why: done.why }), convert: id }
+    const notOpened = (why: string): Respuesta => ({ ok: false, texto: t('convert.notOpened', { folder, why }) })
+    if (done.stopped) return notOpened(t('convert.stopped'))
+    const c = await comprobar({ que: 'proyecto', proyecto: folder, estado: null, convencion: true })
+    if (!c.ok) return notOpened(c.texto)
+    const cannot = porLosAgentes() ?? (motor.ocupado() ? yaSeAbre() : null)
+    if (cannot) return notOpened(cannot)
+    // The page reads it when it loads with the copy open; if it does not start, `cambiar` puts its own.
+    const n = done.links.length
+    if (n > 0) aviso = { n: ++avisos, texto: t('convert.links', { n, folder, list: shortList(done.links) }) }
+    return cambiar(c.proyecto, c.estado, c.estado ? 'convencion' : null)
+  }
+  ipcMain.handle('talos:project:convert', async (e, id: unknown): Promise<Respuesta> => {
+    const v = motor.ventana()
+    if (!motor.deLaPagina(e) || !v) return noDeLaPagina
+    const project = typeof id === 'string' ? earlier.get(id) : undefined
+    if (project === undefined) return { ok: false, texto: t('convert.unknown') }
+    // The dialog too goes inside: while it is there, nothing else is opened and there is no second one.
+    return deUnaEnUna(() => convertCopy(project, id as string, v))
+  })
+  ipcMain.handle('talos:project:stop-converting', async (e): Promise<void> => {
+    if (motor.deLaPagina(e)) await converter.parar()
+  })
+  ipcMain.handle('talos:project:converting', (e): boolean => motor.deLaPagina(e) && converter.hayVivos())
+
   /**
    * Un aviso para la página fuera de una petición suya (otra instancia pidió algo): se le manda sin recargar (lo que
    * tiene abierto sigue abierto). Si la página no lo recibe (se está cargando), lo lee al cargar, con la vista.
    */
-  const avisar = (texto: string) => {
-    aviso = { n: ++avisos, texto }
+  const avisar = (texto: string, more: { convert?: string } = {}) => {
+    aviso = { n: ++avisos, texto, ...more }
     const v = motor.ventana()
     if (v && !v.isDestroyed()) v.webContents.send('talos:aviso', aviso)
   }
@@ -330,7 +393,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     if (comprobando) return avisar(texto)
     await deUnaEnUna(async () => {
       const c = await comprobar({ que: 'proyecto', proyecto, estado, convencion: estado === null })
-      if (!c.ok) avisar(`${c.texto} ${t('principal.esp.siguesAntes')}`)
+      if (!c.ok) avisar(`${c.texto} ${goesOn()}`.trim(), convertible(c))
       else if (esElDeAhora(c.proyecto, c.estado)) return { ok: true }
       // Mientras se comprobaba, el servicio se cayó y está volviendo a arrancar.
       else if (motor.ocupado()) aviso = { n: ++avisos, texto }

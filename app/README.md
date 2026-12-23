@@ -281,6 +281,11 @@ size, the open project with «Open another…» and its recent projects, the sho
   be opened. Whether the folder is still there is checked separately (`test -d` in another process, 3 s timeout),
   without waiting for the disks: meanwhile, no mark; a disk that does not answer is shown with «not known whether it is
   still on the disk» and clicking it says so, without hanging.
+- A project from an earlier TALOS (Spanish names in its files) is not opened: the notice says so and offers «Convert a copy…».
+  The system dialog asks where to leave it, and it proposes a free name next to the project; the app launches `talos convert`
+  (`electron/converter.ts`), one at a time, and opens the copy. The project is not touched, and the results of the checks, the
+  sign-offs and what was exported do not go to the copy: the notice says it before starting. It can be stopped, and closing the
+  app stops it too and waits for it to tidy up. The page only sends the id its notice came with, never a path.
 - The folder about to be opened (recent, «Open another…», state, or another instance with `--project`) is checked whole
   by another process (`electron/comprobacion.ts`) with a 5 s timeout: if the disk does not answer it says which and
   carries on with the previous one. The main process does not touch the project's disk: if it hung, the window would not
@@ -317,6 +322,9 @@ It exits with the code of the first step that fails. Nothing opens windows on th
 - To export without the real exporter, `pruebas/exportador-pega.mjs` (process) and `pruebas/puente-exportar-pega.ts`
   (page). The last test of `pruebas/electron/exportar.spec.ts` uses the real one, on the example's knee, if TALOS's
   Python is there (`bash workers/probar.sh --setup-only`).
+- To convert without the real converter, `pruebas/convert-fake.mjs`. The last test of `pruebas/electron/convert.spec.ts` uses
+  the real one, if it is given a `talos` and a project from before the English names (`TALOS_REAL_TALOS`,
+  `TALOS_EARLIER_PROJECT`).
 - `pruebas/electron/recorrido.spec.ts` is the whole first use with the fake engine (`pruebas/motor-pega.mjs`, speaks
   `talos-motor/1`): empty folder, brief, permissions, part with its tests, close and resume; and what is said without an
   account and without `bubblewrap`. The launcher with the engine, without a display:
@@ -340,15 +348,15 @@ Tools (their outputs do **not** go into the repo):
 
 Page served from `talos://ventana` with a CSP without `unsafe-*`; context isolation, sandbox, no Node; the preload only
 gives `{url, key, version}`, the settings (validated on saving) and the open project with its recent ones (opening
-another carries no path: system dialog or the id of a recent one); the session cuts every request that does not go to the
+another, or converting a copy of an earlier one, carries no path: system dialog or an id the app gave); the session cuts every request that does not go to the
 package or the service (127.0.0.1 on its port); no new windows or navigation outside; no spellchecker or permissions.
 
 ## What it does not do yet
 
 - Without the agents bridge (`window.talosAgentes`) there are no agents: the left column and the input box are greyed
   out and say what is wrong. Choosing an agent's role, instructions and skills is not possible with it either.
-- Except for generating simulations (and first repeating their stale checks) and exporting, the desktop app changes
-  nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
+- Except for generating simulations (and first repeating their stale checks), exporting and converting a copy of a project from
+  an earlier TALOS, the desktop app changes nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
   sent (D-190); the notes, in the app's data (D-194).
 - More than two agents at once: still to do (D-160 says what is missing).
 - The cap of an agent already launched cannot be changed (contract `AGENTES.md` §4): it is chosen before sending.

@@ -31,6 +31,7 @@ import { avisoDeReescalado, leerReescalado } from './dominio/reescalado.ts'
 import { ErrorSimulacion } from './dominio/simulacion.ts'
 import { nombreDePrueba, textoViejo } from './dominio/veredictos.ts'
 import { AbrirDesdePantalla, AvisoAjustesBarra, BotonAjustes, HojaAjustes, RecientesDesdePantalla, useHojaAjustes } from './ajustes/HojaAjustes.tsx'
+import { ConvertingInBar } from './ajustes/ConvertCopy.tsx'
 import icono from '../../brand/talos-icono.jpeg'
 import { lista, t, type ClaveSimple } from './idioma/idioma.ts'
 import { tituloSinServicio } from './conexion.ts'
@@ -259,6 +260,7 @@ function BarraEstado({ d, arranque, alReintentar, agentes }: { d: EstadoDatos | 
         )}
         {d?.problema && <span className="barra-estado__dato barra-estado__dato--aviso" role="alert" data-problema>{d.problema}</span>}
         <AvisoAjustesBarra />
+        <ConvertingInBar />
         {d?.viejos && <span className="barra-estado__dato barra-estado__dato--aviso" data-viejos-barra>{t('app.viejos', { viejo: textoViejo() })}</span>}
         {puedeReintentar && (
           <span className="barra-estado__dato" title={textoReintento(d)}>

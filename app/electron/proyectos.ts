@@ -22,7 +22,8 @@ const MAX_BYTES_RECIENTES = 256 * 1024
 /** Lo que se lee de cada .json de la raíz para ver si es un conjunto (el campo `formato` va al principio). */
 const LEER_BYTES = 256 * 1024
 
-export type Comprobado = { ok: true; carpeta: string } | { ok: false; texto: string }
+/** `earlier`: it is a project from an earlier TALOS, and this is its real folder: a copy of it can be converted. */
+export type Comprobado = { ok: true; carpeta: string } | { ok: false; texto: string; earlier?: string }
 
 function carpetaDeVerdad(ruta: string, que: QueCarpeta): Comprobado {
   const carpeta = t(CARPETA[que])
@@ -76,7 +77,8 @@ export function comprobarProyecto(ruta: string): Comprobado {
     return { ok: false, texto: t('principal.carpeta.noSeLee', { carpeta: t('principal.carpeta.proyecto'), ruta }) }
   }
   if (!nombres.some((n) => esConjunto(join(c.carpeta, n)))) {
-    return { ok: false, texto: t(esDeAntes(c.carpeta, nombres) ? 'principal.carpeta.proyectoViejo' : 'principal.carpeta.noEsProyecto', { ruta }) }
+    if (esDeAntes(c.carpeta, nombres)) return { ok: false, texto: t('principal.carpeta.proyectoViejo', { ruta }), earlier: c.carpeta }
+    return { ok: false, texto: t('principal.carpeta.noEsProyecto', { ruta }) }
   }
   return c
 }

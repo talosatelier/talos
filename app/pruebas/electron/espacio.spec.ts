@@ -409,6 +409,8 @@ test('sin proyecto, una segunda app con una carpeta que no es un proyecto lo dic
     const otra = await lanzarSuelta(['--project', mala, '--server', PEGA], { TALOS_APP_DATA: datos })
     expect(otra.codigo, otra.salida).toBe(0)
     await expect(pantalla.locator('[data-espacio-aviso][data-aviso-de="principal"]')).toContainText('no es un proyecto de TALOS', { timeout: 60_000 })
+    // There is no previous one to go on with.
+    await expect(pantalla.locator('[data-espacio-aviso]')).not.toContainText('Sigues con')
     expect(await ventana.evaluate(() => performance.timeOrigin)).toBe(pagina)
   } finally {
     await app.close()

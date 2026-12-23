@@ -154,3 +154,27 @@ test('lo que se sabe después de si sigue en el disco llega por el puente y se g
   mandar('raro')
   assert.deepEqual(almacen.leer().enDisco, {})
 })
+
+test('a notice about a project from an earlier TALOS keeps the id its copy is asked with; anything else in its place is left out', () => {
+  const notice = (convert: unknown) => leerEspacio({ aviso: { n: 1, texto: 'x', convert } })!.aviso
+  assert.deepEqual(notice('0123456789abcdef'), { n: 1, texto: 'x', convert: '0123456789abcdef' })
+  for (const bad of [3, null, undefined, {}]) assert.deepEqual(notice(bad), { n: 1, texto: 'x' })
+})
+
+test('converting: the store follows what the main process says, and keeps the answer whoever asked is no longer there to read', () => {
+  let tell: ((x: unknown) => void) | null = null
+  const al = new AlmacenAjustes({ onConverting: (f) => { tell = f } }, raiz(), null)
+  assert.equal(al.estado.converting, false)
+  tell!(true)
+  assert.equal(al.estado.converting, true)
+  tell!('yes')
+  assert.equal(al.estado.converting, false)
+  al.notify({ ok: false, texto: 'It could not be converted', convert: '0123456789abcdef' })
+  const first = al.estado.avisoEspacio!
+  assert.deepEqual([first.texto, first.convert], ['It could not be converted', '0123456789abcdef'])
+  al.notify({ ok: false, texto: 'Again' })
+  assert.notEqual(al.estado.avisoEspacio!.n, first.n, 'each one is a new notice')
+  al.notify({ ok: false, texto: null })
+  al.notify({ ok: true, texto: null })
+  assert.equal(al.estado.avisoEspacio!.texto, 'Again', 'nothing to say, nothing changes')
+})
