@@ -399,7 +399,7 @@ test('--perfil-apparmor con la tubería o la salida cerradas sale con 1 y una l�
       env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_DATOS: datos }, encoding: 'utf8', timeout: 60_000,
     })
     expect(r.status, `${nombre}: ${r.stderr}`).toBe(1)
-    expect(r.stderr, nombre).toContain('[talos] No se ha podido escribir el perfil')
+    expect(r.stderr, nombre).toContain('[talos] The profile could not be written')
     expect(r.stderr, nombre).not.toMatch(/JavaScript error|Uncaught|at writeSync/)
     expect(existsSync(datos), nombre).toBe(false)
   }
@@ -566,11 +566,11 @@ test('la autocomprobación no da por bueno un paquete cuyo servicio no es el rec
     env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', XDG_CONFIG_HOME: join(carpeta, 'config'), TMPDIR: carpeta },
   })
   expect(r.status, `${r.stdout}${r.stderr}`).toBe(1)
-  for (const f of ['AppImage: sha256 del servicio de dentro', '.deb: sha256 del servicio de dentro', 'AppImage: sha256 del servicio que corre', '.deb: sha256 del servicio que corre']) {
-    expect(r.stdout, f).toContain(`NO CASA: ${f}`)
+  for (const f of ['AppImage: sha256 of the service inside', '.deb: sha256 of the service inside', 'AppImage: sha256 of the running service', '.deb: sha256 of the running service']) {
+    expect(r.stdout, f).toContain(`MISMATCH: ${f}`)
   }
   // Lo demás sí casa: solo falla por las huellas.
-  expect(r.stdout.split('\n').filter((l) => l.includes('NO CASA'))).toHaveLength(4)
+  expect(r.stdout.split('\n').filter((l) => l.includes('MISMATCH'))).toHaveLength(4)
 })
 
 test('el aislamiento de Chromium está activo en el paquete: la página corre con seccomp y sin poder ganar privilegios', async () => {

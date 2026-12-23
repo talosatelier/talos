@@ -74,7 +74,7 @@ test('desinstalar quita solo lo que puso: ni otras entradas de menú ni los ajus
   expect(ficheros(join(carpeta, 'casa'))).toEqual(['.config/TALOS/ajustes.json'])
   const otra = guion(carpeta, '--desinstalar-local', '--prefijo', p)
   expect(otra.codigo, otra.salida).toBe(0)
-  expect(otra.salida).toContain('no había nada de TALOS instalado')
+  expect(otra.salida).toContain('nothing from TALOS was installed')
 })
 
 test('una entrada talos.desktop que no puso el guion no se desinstala: sale con 1 y no toca nada', async ({ carpeta }) => {
@@ -85,7 +85,7 @@ test('una entrada talos.desktop que no puso el guion no se desinstala: sale con 
   const antes = ficheros(p)
   const r = guion(carpeta, '--desinstalar-local', '--prefijo', p)
   expect(r.codigo, r.salida).toBe(1)
-  expect(r.salida).toContain('no lo puso este guion')
+  expect(r.salida).toContain('was not put there by this script')
   expect(ficheros(p)).toEqual(antes)
 })
 
@@ -97,7 +97,7 @@ test('una entrada talos.desktop que no puso el guion no se pisa al instalar: sal
   writeFileSync(escritorio, ajena)
   const r = guion(carpeta, '--instalar-local', '--prefijo', p)
   expect(r.codigo, r.salida).toBe(1)
-  expect(r.salida).toContain('no lo puso este guion')
+  expect(r.salida).toContain('was not put there by this script')
   expect(readFileSync(escritorio, 'utf8')).toBe(ajena)
   expect(ficheros(p)).toEqual(['share/applications/talos.desktop'])
 })

@@ -25,7 +25,7 @@ const TEXTOS = join(dirname(fileURLToPath(import.meta.url)), 'textos-de-licencia
 
 const [nucleo, salida, ...programas] = process.argv.slice(2)
 if (!nucleo || !salida || !programas.length) {
-  console.error('uso: node paquete/licencias-servicio.mjs <carpeta nucleo/> <fichero de salida> <programa>…')
+  console.error('usage: node paquete/licencias-servicio.mjs <nucleo/ folder> <output file> <program>…')
   process.exit(2)
 }
 const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--locked', '--offline', '--filter-platform', 'x86_64-unknown-linux-gnu'], { cwd: nucleo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
@@ -33,7 +33,7 @@ const paquetes = new Map(meta.packages.map((p) => [p.id, p]))
 const nodos = new Map(meta.resolve.nodes.map((n) => [n.id, n]))
 const raices = programas.map((n) => meta.packages.find((p) => p.name === n && meta.workspace_members.includes(p.id))?.id)
 if (raices.includes(undefined)) {
-  console.error(`licencias: alguno de ${programas.join(', ')} no está en el workspace`)
+  console.error(`licences: one or more of ${programas.join(', ')} is not in the workspace`)
   process.exit(1)
 }
 const vistos = new Set(raices)
@@ -59,7 +59,7 @@ for (const p of lista) {
   const ficheros = readdirSync(dir).filter((f) => ES_LICENCIA.test(f)).sort()
   const leida = ficheros.length === 0 ? LEIDAS[`${p.name} ${p.version}`] : undefined
   if (ficheros.length === 0 && !leida) {
-    sinFichero.push(`${p.name} ${p.version} (${p.license ?? 'sin campo license'}; ${p.repository ?? 'sin repositorio'})`)
+    sinFichero.push(`${p.name} ${p.version} (${p.license ?? 'no license field'}; ${p.repository ?? 'no repository'})`)
     continue
   }
   partes.push([
@@ -75,7 +75,7 @@ for (const p of lista) {
   ].join('\n'))
 }
 if (sinFichero.length) {
-  console.error(`licencias: sin texto de licencia en su paquete, no se puede repartir (léelo en su repositorio y apúntalo en LEIDAS): ${sinFichero.join('; ')}`)
+  console.error(`licences: no licence text in its package, it cannot be distributed (read it in its repository and add it to LEIDAS): ${sinFichero.join('; ')}`)
   process.exit(1)
 }
 const propios = lista.filter((p) => DEL_REPO.has(p.id)).map((p) => `${p.name} ${p.version}`)
@@ -86,4 +86,4 @@ const cabecera = [
   '',
 ].join('\n')
 writeFileSync(salida, `${cabecera}\n${partes.join('\n')}\n`)
-console.log(`licencias del servicio: ${lista.length - propios.length} crates de fuera en ${salida}`)
+console.log(`service licences: ${lista.length - propios.length} third-party crates in ${salida}`)

@@ -68,7 +68,7 @@ export function configuracion({ raiz, obra, servicio, iconos, licencias, program
   const version = JSON.parse(readFileSync(join(raiz, 'node_modules', 'electron', 'package.json'), 'utf8')).version
   const sumas = JSON.parse(readFileSync(join(raiz, 'node_modules', 'electron', 'checksums.json'), 'utf8'))
   const zip = `electron-v${version}-linux-x64.zip`
-  if (!sumas[zip]) throw new Error(`node_modules/electron/checksums.json no trae la huella de ${zip}`)
+  if (!sumas[zip]) throw new Error(`node_modules/electron/checksums.json does not have the fingerprint of ${zip}`)
   return {
     // Configuration.productName: el nombre que se ve (ventana, menú, nombre del fichero).
     productName: 'TALOS',
