@@ -212,7 +212,7 @@ fn sin_systemd_run_no_hay_tope_y_el_trabajo_se_rechaza_salvo_que_se_permita_corr
     let r = b.esperar_recibo(&id, ESPERA_LARGA);
     assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
     assert_eq!(b.estado_interno(&id)["sin_tope"], true);
-    assert!(b.registro(&id).contains("no memory limit"));
+    assert!(b.registro(&id).contains("without a memory limit"));
 }
 
 #[test]
@@ -939,7 +939,7 @@ fn un_recibo_json_que_no_publico_el_nucleo_no_vale_ni_aunque_llegue_primero() {
     assert_codigo(&r, "no_evaluable", "caida");
     assert_ne!(r.json["contexto"]["generado"], "1999-01-01T00:00:00+00:00");
     assert!(
-        b.registro(&id).contains("the core did not publish it"),
+        b.registro(&id).contains("that the core did not publish"),
         "{}",
         b.registro(&id)
     );
