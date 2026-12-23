@@ -617,6 +617,8 @@ const HACE_EN_OTRAS_PRUEBAS = new Set([
   'generar-simulacion', 'regenerar-simulacion', 'reintentar-generar', 'ver-motivo-simulacion', 'parar-simulacion',
   // Los del panel de «Exportar»: los pulsa exportar.spec.ts.
   'formato-exportar', 'cargas-exportar', 'exportar', 'parar-exportar', 'reintentar-exportar', 'ensenar-carpeta', 'ver-no-lleva',
+  // Only in the notice of a project from an earlier TALOS: convert.spec.ts presses them.
+  'convert-copy', 'stop-converting',
 ])
 
 /** Lo que tiene que cumplir un control apagado: lo dice, no reacciona al ratón y no cambia nada al pulsarlo. */

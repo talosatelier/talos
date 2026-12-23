@@ -211,7 +211,9 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
   }
 
   const noDeLaPagina: Respuesta = { ok: false, texto: null }
-  const noVale = (c: Comprobacion & { ok: false }, sigue = t('principal.esp.siguesAntes')): Respuesta => ({ ok: false, texto: `${c.texto} ${sigue}`.trim(), ...convertible(c) })
+  /** Without a project open there is no previous one to go on with. */
+  const goesOn = (): string => (motor.actual().proyecto ? t('principal.esp.siguesAntes') : '')
+  const noVale = (c: Comprobacion & { ok: false }, sigue = goesOn()): Respuesta => ({ ok: false, texto: `${c.texto} ${sigue}`.trim(), ...convertible(c) })
 
   /**
    * La carpeta en la que se abre el diálogo: la que tiene dentro el proyecto, si su disco contesta (el diálogo la mira
@@ -292,7 +294,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     return deUnaEnUna(async () => {
       const serie = motor.estadoDeSerie()
       const c = await comprobar({ que: 'nuevo', proyecto: elegida, serie, home: app.getPath('home') })
-      if (!c.ok) return noVale(c, motor.actual().proyecto ? undefined : '')
+      if (!c.ok) return noVale(c)
       // El mismo que ya está abierto: no hay nada que cambiar, y el encargo sigue ahí.
       if (motor.actual().proyecto === c.proyecto) return { ok: true }
       return cambiar(c.proyecto, c.estado, c.estado === serie ? 'serie' : 'convencion')
@@ -391,7 +393,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     if (comprobando) return avisar(texto)
     await deUnaEnUna(async () => {
       const c = await comprobar({ que: 'proyecto', proyecto, estado, convencion: estado === null })
-      if (!c.ok) avisar(`${c.texto} ${t('principal.esp.siguesAntes')}`, convertible(c))
+      if (!c.ok) avisar(`${c.texto} ${goesOn()}`.trim(), convertible(c))
       else if (esElDeAhora(c.proyecto, c.estado)) return { ok: true }
       // Mientras se comprobaba, el servicio se cayó y está volviendo a arrancar.
       else if (motor.ocupado()) aviso = { n: ++avisos, texto }

@@ -53,7 +53,7 @@ export function WithCopy({ r, busy, onConvert, children }: {
   )
 }
 
-/** That it is being converted, and how to stop it. */
+/** That it is being converted, and how to stop it: two pieces, for whoever puts them in place. */
 export function Converting(): ReactElement {
   const [stopping, setStopping] = useState(false)
   const stop = () => {
@@ -61,10 +61,10 @@ export function Converting(): ReactElement {
     void bridge()?.stopConverting?.().catch(() => setStopping(false))
   }
   return (
-    <span data-converting>
-      <span role="status">{t(stopping ? 'convert.stopping' : 'convert.running')}</span>{' '}
+    <>
+      <span className="texto-peq" role="status">{t(stopping ? 'convert.stopping' : 'convert.running')}</span>{' '}
       <button type="button" className="boton boton--secundario boton--peq" disabled={stopping} onClick={stop} data-hace="stop-converting">{t('convert.stop')}</button>
-    </span>
+    </>
   )
 }
 

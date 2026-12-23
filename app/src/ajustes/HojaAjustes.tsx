@@ -143,7 +143,9 @@ export function AbrirDesdePantalla(): ReactElement | null {
       <button type="button" className="boton" disabled={ocupado} aria-describedby={ocupado ? 'por-que-ocupado-pantalla' : undefined} onClick={() => void pedir()} data-hace="abrir-proyecto">
         <IconoCarpetaHoja />{t('ajustes.abrirProyecto')}
       </button>
-      {ocupado && <span className="texto-peq" role={converting ? undefined : 'status'} id="por-que-ocupado-pantalla">{converting ? <Converting /> : t('ajustes.abriendoRecarga')}</span>}
+      {converting
+        ? <span id="por-que-ocupado-pantalla" data-converting><Converting /></span>
+        : ocupado && <span className="texto-peq" role="status" id="por-que-ocupado-pantalla">{t('ajustes.abriendoRecarga')}</span>}
       {resultado && <span className="ajustes-aviso estado--mirar" role="alert" data-espacio-aviso data-aviso-de="pantalla"><WithCopy r={resultado} busy={ocupado} onConvert={convert}>{resultado.texto}</WithCopy></span>}
     </>
   )
@@ -698,7 +700,9 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
           </div>
           <button type="button" className="boton-icono hoja__cerrar" aria-label={t('ajustes.hoja.cerrar.aria')} title={t('ajustes.hoja.cerrar.titulo')} disabled={guardando} onClick={salir} data-hace="cerrar-ajustes"><IconoCerrar /></button>
           <div className="hoja-cuerpo__ancho">
-            {ocupado && <p className="ajustes-nota" role={a.converting ? undefined : 'status'} id="por-que-ocupado">{a.converting ? <Converting /> : t('ajustes.abriendoRecarga')}</p>}
+            {a.converting
+              ? <div className="ajuste" id="por-que-ocupado" data-converting><Converting /></div>
+              : ocupado && <p className="ajustes-nota" role="status" id="por-que-ocupado">{t('ajustes.abriendoRecarga')}</p>}
             {a.aviso && <p className="ajustes-aviso estado--mirar" role="status" data-ajustes-aviso>{a.aviso}</p>}
             {a.errorGuardar && <p className="ajustes-aviso estado--falla" role="alert" data-ajustes-error>{a.errorGuardar}</p>}
             {!a.guardables && seccion === 'apariencia' && !q.length && <p className="ajustes-nota" data-sin-guardar>{t('ajustes.hoja.sinGuardar')}</p>}

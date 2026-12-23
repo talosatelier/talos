@@ -19,7 +19,7 @@ export type Converted =
 const FORMAT = 'talos-convert/1'
 /** More than this is not an answer of its own. */
 const MAX_ANSWER = 8 * 1024 * 1024
-/** `talos` gives its Python 5 s to tidy up; with less, it would be killed before it had. */
+/** Time to undo what it had half copied: killed, it would leave its hidden folder next to the copy. */
 const GRACE = 8000
 /** Of a list (what it does not understand, the links it leaves out), those that are named; the rest are counted. */
 const MAX_NAMED = 3
