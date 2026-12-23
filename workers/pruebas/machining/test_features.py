@@ -1,8 +1,11 @@
 """What `features.find` says of solids whose answer is known by construction."""
 import unittest
 
+from OCP.BRepBuilderAPI import BRepBuilderAPI_NurbsConvert
+
 from talos_trabajadores.comun.solido import cq
 from talos_trabajadores.machining import features as F
+from talos_trabajadores.machining import library
 from talos_trabajadores.machining import model as M
 
 
@@ -133,15 +136,49 @@ class Holes(unittest.TestCase):
         self.assertEqual(sorted(ids[0]), ["h1", "h2", "h3", "h4"])
 
 
+class Nurbs(unittest.TestCase):
+    """Some CADs export every face as a NURBS: a round hole is still a round hole."""
+
+    def test_the_same_as_with_planes_and_cylinders(self):
+        w = box(40, 30, 10).faces(">Z").workplane(origin=(10, 12, 10)).cskHole(4, 8, 90)
+        w = w.faces(">Z").workplane(origin=(28, 12, 10)).cboreHole(4, 8, 3).edges("|Z and >X").fillet(3)
+        w = w.cut(box(10, 10, 4).translate((14, 20, 6)).edges("|Z").fillet(2)).translate((3, 2, 1))
+        nurbs = cq.Workplane(cq.Shape.cast(BRepBuilderAPI_NurbsConvert(w.val().wrapped, True).Shape()))
+        self.assertEqual({f.geomType() for f in nurbs.faces().vals()}, {"BSPLINE"})
+        a, b = find(w), find(nurbs)
+        self.assertEqual(len(a.holes), 3)
+        for x, y in zip(a.holes, b.holes, strict=True):
+            self.assertEqual((x.id, x.bottom, x.through, x.stack), (y.id, y.bottom, y.through, y.stack))
+            for p, q in zip((x.d_mm, x.depth_mm, *x.position, *x.axis), (y.d_mm, y.depth_mm, *y.position, *y.axis)):
+                self.assertAlmostEqual(p, q, places=3)
+        self.assertEqual(b.warnings, a.warnings)
+        for x, y in zip(a.views, b.views):
+            self.assertEqual([s["z"] for s in x.floors], [s["z"] for s in y.floors])
+            self.assertEqual(x.chamfers, y.chamfers)
+            self.assertEqual(x.min_corner_radius_mm, y.min_corner_radius_mm)
+            self.assertAlmostEqual(x.freeform_mm2, y.freeform_mm2, delta=0.5)
+
+    def test_the_walls_of_a_pocket_are_upright(self):
+        """The mesh of a NURBS cylinder has slivers that lean: they are not freeform, nor out of reach."""
+        f = F.find(BRepBuilderAPI_NurbsConvert(library.make("cover", {})[0], True).Shape())
+        self.assertEqual(f.warnings, [])
+        self.assertEqual(view(f, TOP).freeform_mm2, 0)
+        self.assertEqual(view(f, TOP).min_corner_radius_mm, 4)
+
+    def test_what_is_not_round_is_not_taken_for_a_hole(self):
+        w = box(60, 40, 12).cut(cq.Workplane("XY").center(30, 20).ellipse(10.1, 10).extrude(12))
+        self.assertEqual(find(w).holes, [])
+
+
 class Threads(unittest.TestCase):
-    def setUp(self):
-        self.plate = box(40, 30, 6).cut(cyl(2.5, -1, 7, 10, 12)).cut(cyl(22, 3, 7, 25, 15))
+    @classmethod
+    def setUpClass(cls):
+        cls.plate = box(40, 30, 6).cut(cyl(2.5, -1, 7, 10, 12)).cut(cyl(22, 3, 7, 25, 15))
+        cls.small, cls.big = sorted(find(cls.plate).holes, key=lambda h: h.d_mm)
 
     def test_suggested_and_never_taken_for_granted(self):
-        h = min(find(self.plate).holes, key=lambda h: h.d_mm)
-        self.assertEqual((h.thread, h.suggests), (None, "M3"))
-        h = max(find(self.plate).holes, key=lambda h: h.d_mm)
-        self.assertIsNone(h.suggests)
+        self.assertEqual((self.small.thread, self.small.suggests), (None, "M3"))
+        self.assertIsNone(self.big.suggests)
 
     def test_declared_by_the_part_from_either_end(self):
         f = find(self.plate, declared={(10.1, 12, 0): {"thread": "M3"}, (25, 15, 6): {"fit": "H7"}})
@@ -155,15 +192,13 @@ class Threads(unittest.TestCase):
 
     def test_the_person_decides(self):
         declared = {(10, 12, 6): {"thread": "M3"}}
-        small = min(find(self.plate).holes, key=lambda h: h.d_mm).id
-        big = max(find(self.plate).holes, key=lambda h: h.d_mm).id
+        small, big = self.small.id, self.big.id
         f = find(self.plate, declared, {small: {"plain": True}, big: {"fit": "H7"}})
         by = {h.id: h for h in f.holes}
         self.assertEqual((by[small].thread, by[small].suggests, by[big].fit), (None, None, "H7"))
 
     def test_annotation_that_makes_no_sense_is_said(self):
-        big = max(find(self.plate).holes, key=lambda h: h.d_mm).id
-        codes = [w.code for w in find(self.plate, {}, {big: {"thread": "M3"}, "h99": {"fit": "H7"}}).warnings]
+        codes = [w.code for w in find(self.plate, {}, {self.big.id: {"thread": "M3"}, "h99": {"fit": "H7"}}).warnings]
         self.assertIn("thread_does_not_fit", codes)
         self.assertIn("annotation_without_hole", codes)
 
@@ -184,13 +219,14 @@ class Views(unittest.TestCase):
 
     def test_pocket(self):
         w = box(60, 40, 12).cut(cq.Workplane("XY").workplane(offset=5).center(30, 20).rect(30, 16).extrude(7).edges("|Z").fillet(2.5))
-        v = view(find(w), TOP)
+        f = find(w)
+        v = view(f, TOP)
         self.assertEqual([s["z"] for s in v.floors], [12, 5])
         self.assertAlmostEqual(v.floors[1]["area_mm2"], 480 - (4 - 3.14159) * 2.5 ** 2, delta=0.1)
         self.assertAlmostEqual(v.min_corner_radius_mm, 2.5, places=3)
         self.assertAlmostEqual(v.min_gap_mm, 16, delta=0.02)
         self.assertAlmostEqual(v.hidden_mm2, 2400, delta=0.5)
-        self.assertIsNone(view(find(w), (1.0, 0.0, 0.0)).min_corner_radius_mm)
+        self.assertIsNone(view(f, (1.0, 0.0, 0.0)).min_corner_radius_mm)
 
     def test_square_corner_is_radius_zero(self):
         self.assertEqual(view(find(box(60, 40, 12).cut(box(20, 10, 7).translate((20, 15, 5)))), TOP).min_corner_radius_mm, 0)
@@ -232,14 +268,15 @@ class Views(unittest.TestCase):
 
     def test_chamfer(self):
         w = box(40, 30, 10).edges(">Z").chamfer(1)
-        v = view(find(w), TOP)
+        f = find(w)
+        v = view(f, TOP)
         self.assertEqual(len(v.chamfers), 1)
         c = v.chamfers[0]
         self.assertAlmostEqual(c["width_mm"], 1, places=3)
         self.assertAlmostEqual(c["angle_deg"], 45, places=2)
         self.assertAlmostEqual(c["length_mm"], 136, delta=0.1)
         self.assertGreater(v.freeform_mm2, 0)
-        self.assertEqual(view(find(w), BOTTOM).chamfers, [])
+        self.assertEqual(view(f, BOTTOM).chamfers, [])
 
     def test_countersink_is_a_chamfer(self):
         w = box(40, 30, 10).faces(">Z").workplane(origin=(20, 15, 10)).cskHole(4, 8, 90)

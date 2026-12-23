@@ -11,7 +11,7 @@ import numpy as np
 from talos_trabajadores.comun import solido as S
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.machining import part as P
-from talos_trabajadores.machining.model import PartRef
+from talos_trabajadores.machining.model import Notice, PartRef
 
 cq = S.cq
 
@@ -79,6 +79,22 @@ class FromAssembly(Project):
         self.fails("peticion_mala", P.load, PartRef("assembly", assembly="brazo", id="tibia"), self.project)
         self.fails("peticion_mala", P.load, PartRef("assembly", id="tibia"), self.project)
         self.fails("peticion_mala", P.load, PartRef("other", id="tibia"), self.project)
+
+    def test_a_name_the_schema_does_not_let_through(self):
+        """The names of an assembly of someone else end up in the comments of the G-code."""
+        self.step(plate(), self.project / "piezas/femur.step")
+        for bad in ("femur) M3 (", "Femur", "femur\n", "1femur", "", "fémur"):
+            with self.subTest(bad):
+                self.fails("peticion_mala", P.load, self.assembly("piezas/femur.step", part=bad), self.project)
+        self.assertEqual(P.load(self.assembly("piezas/femur.step", part="femur_2"), self.project).name.en, "femur_2")
+
+    def test_hash_changes_only_with_the_part(self):
+        self.step(plate(), self.project / "piezas/femur.step")
+        ref = self.assembly("piezas/femur.step")
+        looked = P.load(ref, self.project).sha256
+        self.assertEqual(P.load(ref, self.project).sha256, looked)
+        self.step(plate().edges("|Z").chamfer(1), self.project / "piezas/femur.step")
+        self.assertNotEqual(P.load(ref, self.project).sha256, looked)
 
 
 class Imported(Project):
@@ -159,6 +175,107 @@ class Imported(Project):
         self.assertAlmostEqual(self.volume(self.dxf(draw, "inch.dxf", units=1), 1), 25.4 ** 2, places=3)
         x = P.load(PartRef("imported", id=self.dxf(draw, "none.dxf", units=0), thickness_mm=1), self.project)
         self.assertEqual([n.code for n in x.notices], ["dxf_without_units"])
+
+    def rectangle(self, m, **attribs):
+        m.add_lwpolyline([(0, 0), (40, 0), (40, 30), (0, 30)], close=True, dxfattribs=attribs)
+
+    def left_out(self, draw, name="placa.dxf") -> Notice:
+        """Reads it, checks that it is the rectangle with its Ø5 and gives back what it says of the rest."""
+        x = P.load(PartRef("imported", id=self.dxf(draw, name), thickness_mm=6), self.project)
+        self.assertAlmostEqual(S.medidas(x.shape)["volumen_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
+        self.assertEqual([n.code for n in x.notices], ["dxf_ignored"])
+        return x.notices[0]
+
+    def test_dxf_layers_that_are_not_seen(self):
+        def draw(m, doc):
+            self.rectangle(m)
+            m.add_circle((10, 12), 2.5)
+            doc.layers.add("FROZEN").freeze()
+            doc.layers.add("OFF").off()
+            doc.layers.add("NOT_PRINTED").dxf.plot = 0
+            for k, layer in enumerate(("FROZEN", "off", "NOT_PRINTED", "Defpoints")):                   # their names have no case
+                m.add_circle((20 + 5 * k, 20), 2, dxfattribs={"layer": layer})
+            m.add_circle((30, 5), 2, dxfattribs={"invisible": 1})
+            block = doc.blocks.new("H")
+            block.add_circle((0, 0), 1)                                     # on "0": it is where the block is put
+            m.add_blockref("H", (20, 5), dxfattribs={"layer": "FROZEN"})
+            m.add_blockref("H", (25, 5), dxfattribs={"layer": "OFF"})
+            doc.blocks.new("G").add_circle((0, 0), 1, dxfattribs={"layer": "OFF"})
+            m.add_blockref("G", (35, 5))
+        text = self.left_out(draw).text
+        self.assertIn("8", text.en)
+        self.assertIn("8", text.es)
+
+    def test_dxf_with_everything_hidden_says_so(self):
+        def draw(m, doc):
+            doc.layers.add("CUT").off()
+            self.rectangle(m, layer="CUT")
+        e = self.fails("part_unreadable", P.load, PartRef("imported", id=self.dxf(draw), thickness_mm=6), self.project)
+        self.assertIn("layers", e.text.en)
+
+    def test_dxf_dimensions_and_leaders(self):
+        def draw(m, doc):
+            self.rectangle(m)
+            m.add_circle((10, 12), 2.5)
+            m.add_linear_dim(base=(0, -8), p1=(0, 0), p2=(40, 0)).render()
+            m.add_diameter_dim(center=(10, 12), radius=2.5, angle=45).render()
+            m.add_leader([(10, 14.5), (20, 40), (25, 40)])
+        self.assertIn("3", self.left_out(draw).text.en)
+
+    def test_dxf_centre_lines(self):
+        def draw(m, doc):
+            doc.linetypes.add("CENTER", [2.0, 1.25, -0.25, 0.25, -0.25])
+            doc.layers.add("FINE", linetype="CENTER")
+            m.add_circle((10, 12), 2.5, dxfattribs={"layer": "FINE"})                                    # closed: it is a contour
+            self.rectangle(m)
+            m.add_line((5, 12), (15, 12), dxfattribs={"linetype": "center"})
+            m.add_line((10, 7), (10, 17), dxfattribs={"layer": "FINE"})
+            m.add_line((0, 15), (40, 15), dxfattribs={"layer": "Ejes"})                                  # touches the contour
+            m.add_line((0, 0), (40, 30), dxfattribs={"layer": "01-CENTRELINES"})                         # and this one, at its corners
+        self.assertIn("4", self.left_out(draw).text.en)
+
+    def test_dxf_open_contour_says_its_layer(self):
+        def draw(m, doc):
+            self.rectangle(m)
+            m.add_lwpolyline([(10, 10), (20, 10), (20, 20)], dxfattribs={"layer": "GRABADO"})
+        e = self.fails("part_unreadable", P.load, PartRef("imported", id=self.dxf(draw), thickness_mm=6), self.project)
+        self.assertIn("GRABADO", e.text.en)
+        self.assertIn("GRABADO", e.text.es)
+
+    def test_dxf_arc_of_a_whole_turn(self):
+        for name, start, end in (("a", 0, 360), ("b", 90, 90), ("c", 30, 390)):
+            def draw(m, _):
+                self.rectangle(m)
+                m.add_arc((10, 12), 2.5, start, end)
+            with self.subTest(name):
+                self.assertAlmostEqual(self.volume(self.dxf(draw, f"{name}.dxf"), 6), 7200 - np.pi * 6.25 * 6, places=2)
+
+    def test_dxf_points_drawn_as_curves_are_nothing(self):
+        def draw(m, _):
+            self.rectangle(m)
+            m.add_circle((10, 12), 0), m.add_arc((10, 12), 0, 0, 90), m.add_line((5, 5), (5, 5))
+        self.assertAlmostEqual(self.volume(self.dxf(draw), 6), 7200, places=2)
+
+    def test_dxf_that_makes_occt_fail(self):
+        """Whatever it raises has to say that it is the drawing, not the program."""
+        for name, odd in (("not_a_number", lambda m: m.add_circle((float("nan"), 12), 2)),
+                          ("huge", lambda m: m.add_circle((1e300, 12), 1e300)),
+                          ("flat_spline", lambda m: m.add_spline([(5, 5), (5, 5), (5, 5)])),
+                          ("crossed", lambda m: m.add_lwpolyline([(2, 2), (30, 24), (30, 2), (2, 24)], close=True))):
+            def draw(m, _):
+                self.rectangle(m)
+                odd(m)
+            with self.subTest(name):
+                e = self.fails("part_unreadable", P.load, PartRef("imported", id=self.dxf(draw, f"{name}.dxf"), thickness_mm=6), self.project)
+                self.assertNotIn("CAD", e.text.en)
+
+    def test_hash_of_a_drawing_is_that_of_its_file(self):
+        """The app looks at the file to say whether the part of a plan has changed; the thickness goes apart, in the request."""
+        name = self.dxf(lambda m, _: self.rectangle(m))
+        whole = hashlib.sha256((self.project / P.IMPORTED / name).read_bytes()).hexdigest()
+        for thickness in (6, 6.0, 8):
+            x = P.load(PartRef("imported", id=name, thickness_mm=thickness), self.project)
+            self.assertEqual((x.solid, x.sha256), (f"{P.IMPORTED}/{name}", whole))
 
     def test_dxf_that_cannot_be(self):
         def square(m, _):

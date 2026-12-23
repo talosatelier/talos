@@ -12,7 +12,8 @@ RASPBERRY = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-d
 
 
 def _p(ident, en, es, default, low, high, step) -> dict:
-    return {"id": ident, "name": Text(en, es), "default": default, "min": low, "max": high, "step": step}
+    return {"id": ident, "name": Text(en, es), "unit": None if ident == "teeth" else "mm", "default": default, "min": low, "max": high,
+            "step": step}
 
 
 def _thickness(default, low, high) -> dict:

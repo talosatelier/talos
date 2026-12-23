@@ -2,9 +2,11 @@
 import itertools
 import json
 import math
+import multiprocessing
 import subprocess
 import sys
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from talos_trabajadores.comun.demostracion import PeticionMala
@@ -48,6 +50,7 @@ class Catalog(unittest.TestCase):
                     self.assertTrue(t.en and t.es)
                 for p in e["params"]:
                     self.assertTrue(p["min"] <= p["default"] <= p["max"] and p["step"] > 0)
+                    self.assertEqual(p["unit"], None if p["id"] == "teeth" else "mm")
         self.assertEqual({e["subsystem"] for e in entries}, SUBSYSTEMS)
         self.assertLess(len(json.dumps(to_json(entries), ensure_ascii=False)), 100_000)
 
@@ -66,34 +69,45 @@ class Catalog(unittest.TestCase):
         self.assertRaises(PeticionMala, library.make, "nothing", {})
 
 
+def look_at(ident: str, params: dict, look: bool):
+    """In a process of its own: it raises what is wrong."""
+    t = unittest.TestCase()
+    shape, declared = library.make(ident, params)                                    # one solid, closed and valid, or it raises
+    if not look:
+        return
+    f = features.find(shape, declared)
+    t.assertEqual([w.code for w in f.warnings], [])
+    got = sorted(str(h.thread or h.fit) for h in f.holes if h.thread or h.fit)
+    t.assertEqual(got, sorted(str(d.get("thread") or d["fit"]) for d in declared.values()))
+    if params == defaults(library.entry(ident)):
+        t.assertEqual([h for h in f.holes if h.suggests], [])                        # none looks like a thread nobody declared
+    t.assertGreaterEqual(f.min_wall_mm, 0.95)
+    if library.needs(ident, params) == "router3":
+        for v in f.views[4:]:
+            t.assertTrue(v.min_corner_radius_mm is None or v.min_corner_radius_mm >= 1.6, v)
+            t.assertTrue(v.min_gap_mm is None or v.min_gap_mm > 3.05, v)
+
+
 class Shapes(unittest.TestCase):
-    def check(self, part, params, look: bool):
-        with self.subTest(part["id"], **params):
-            shape, declared = library.make(part["id"], params)                       # one solid, closed and valid, or it raises
-            if not look:
-                return
-            f = features.find(shape, declared)
-            self.assertEqual([w.code for w in f.warnings], [])
-            got = sorted(str(h.thread or h.fit) for h in f.holes if h.thread or h.fit)
-            self.assertEqual(got, sorted(str(d.get("thread") or d["fit"]) for d in declared.values()))
-            if params == defaults(part):
-                self.assertEqual([h for h in f.holes if h.suggests], [])                 # none looks like a thread nobody declared
-            self.assertGreaterEqual(f.min_wall_mm, 0.95)
-            if library.needs(part["id"], params) == "router3":
-                for v in f.views[4:]:
-                    self.assertTrue(v.min_corner_radius_mm is None or v.min_corner_radius_mm >= 1.6, v)
-                    self.assertTrue(v.min_gap_mm is None or v.min_gap_mm > 3.05, v)
+    @classmethod
+    def setUpClass(cls):
+        """Two at a time: they are most of the time of these tests. New processes, not copies of this one, where OCCT may have threads."""
+        cls.pool = ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn"))
+        cls.addClassCleanup(cls.pool.shutdown, cancel_futures=True)
+
+    def check(self, cases: list):
+        for ident, params, done in [(i, p, self.pool.submit(look_at, i, p, look)) for i, p, look in cases]:
+            with self.subTest(ident, **params):
+                done.result()
 
     def test_default_measures(self):
-        for part in catalog.PARTS:
-            self.check(part, defaults(part), True)
+        self.check([(part["id"], defaults(part), True) for part in catalog.PARTS])
 
     def test_extreme_measures(self):
         """All of them are made; what they have is looked at in the largest (the 132 took over three minutes)."""
-        for part in catalog.PARTS:
-            cases = extremes(part)
-            for i, params in enumerate(cases):
-                self.check(part, params, i == len(cases) - 1)
+        every = [(part["id"], extremes(part)) for part in catalog.PARTS]
+        self.assertEqual(sum(len(e) for _, e in every), 132)
+        self.check([(i, params, k == len(e) - 1) for i, e in every for k, params in enumerate(e)])
 
 
 class Gear(unittest.TestCase):

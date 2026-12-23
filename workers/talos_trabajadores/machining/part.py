@@ -29,6 +29,9 @@ TOLERANCE, ANGLE = 0.01, 0.1       # mm and rad the mesh may stray from the soli
 IMPORTED = "machining/imported"
 TYPES = {".step": ".step", ".stp": ".step", ".dxf": ".dxf"}
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}\.(step|dxf)")
+PART_ID = re.compile(r"[a-z][a-z0-9_]*")             # as the schema of the assemblies: it ends up in the comments of the G-code
+CENTRE_LINE = re.compile(r"cent(er|re)|dashdot|iso(04|10)w", re.IGNORECASE)                      # names of line types
+CENTRE_LAYER = re.compile(r"(?<![a-z])(ax[ei]s|ejes?|cent(er|re)[-_ ]?(lines?)?|mittellinien?)(?![a-z])", re.IGNORECASE)
 MAX_BYTES = 100 << 20
 JOIN = 1e-3                        # mm: ends of DXF lines closer than this are the same point
 SOLID_CODES = {
@@ -47,7 +50,7 @@ class Loaded:
     shape: object                  # TopoDS_Solid
     name: Text
     solid: str | None              # its file, from the project's root; None if it is of the library
-    sha256: str                    # of the file; of the library: of id, parameters and version
+    sha256: str                    # of its file as it is: the app compares it with the one there. Of the library: of id, parameters and version
     declared: dict = field(default_factory=dict)     # {(x, y, z): {"thread": "M3"} | {"fit": "H7"}}
     notices: list = field(default_factory=list)      # [Notice] what had to be decided to read it
 
@@ -72,6 +75,8 @@ def load(ref: PartRef, project: Path) -> Loaded:
 
 # ------------------------------------------------------------------------------------------------------------------ the three sources
 def _of_assembly(ref: PartRef, project: Path) -> Loaded:
+    if not isinstance(ref.id, str) or not PART_ID.fullmatch(ref.id):
+        raise fail("peticion_mala", "That is not the name of a part of an assembly.", "Ese no es el nombre de una pieza de un conjunto.")
     folder = Carpeta(project)
     try:
         _, assembly = leer_conjunto(folder, ref.assembly)
@@ -93,9 +98,12 @@ def _of_library(ref: PartRef) -> Loaded:
     entry = library.entry(ref.id)
     params = library.checked(ref.id, ref.params)
     shape, declared = library.make(ref.id, params)
-    what = json.dumps({"id": ref.id, "params": params, "version": library.VERSION}, sort_keys=True)
-    return Loaded(shape=shape, sha256=hashlib.sha256(what.encode()).hexdigest(), name=entry["name"], solid=None, declared=declared,
-                  notices=library.notices(ref.id, params))
+    return Loaded(shape=shape, sha256=_print({"id": ref.id, "params": params, "version": library.VERSION}), name=entry["name"], solid=None,
+                  declared=declared, notices=library.notices(ref.id, params))
+
+
+def _print(what: dict) -> str:
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
 
 def _imported(ref: PartRef, project: Path) -> Loaded:
@@ -105,9 +113,9 @@ def _imported(ref: PartRef, project: Path) -> Loaded:
     notices: list = []
     if ref.id.endswith(".dxf") and not (ref.thickness_mm and 0 < ref.thickness_mm <= 1000):
         raise fail("peticion_mala", "A DXF is flat: say how thick the part is.", "Un DXF es plano: di qué grosor tiene la pieza.")
-    reader = (lambda f: _dxf(f, ref.thickness_mm, notices)) if ref.id.endswith(".dxf") else _step
-    stem = ref.id.rsplit(".", 1)[0]
-    return Loaded(**_read(Carpeta(project), path, reader), solid=path, name=Text(stem, stem), notices=notices)
+    stem, kind = ref.id.rsplit(".", 1)
+    read = _read(Carpeta(project), path, (lambda f: _dxf(f, ref.thickness_mm, notices)) if kind == "dxf" else _step)
+    return Loaded(**read, solid=path, name=Text(stem, stem), notices=notices)
 
 
 def _read(folder: Carpeta, path: str, reader) -> dict:
@@ -139,83 +147,160 @@ def _step(path: Path):
 
 
 # ------------------------------------------------------------------------------------------------------------------ DXF
-def _edges(entities) -> tuple:
-    """(edges, how many drawn things are not contours). Arcs stay arcs: a hole has to be round afterwards."""
+class _Drawing:
+    """What a DXF has that can be a contour, and how much is left out because it is not or because nobody sees it."""
+
+    def __init__(self, doc):
+        self.doc, self.others, self.hidden = doc, 0, 0
+        self.edges: list = []      # [(cadquery edge, its layer, whether it is drawn as a centre line)]
+        self._add(doc.modelspace())
+
+    def _state(self, layer: str) -> str:
+        """"frozen" hides a whole block that is put on it; "off" (or not printed), only what is drawn on it."""
+        if not self.doc.layers.has_entry(layer):
+            return ""
+        x = self.doc.layers.get(layer)
+        return "frozen" if x.is_frozen() else "off" if x.is_off() or not x.dxf.plot or layer.lower() == "defpoints" else ""
+
+    def _line_type(self, entity, layer: str, block: str) -> str:
+        own = entity.dxf.linetype
+        if own.lower() == "byblock":
+            return block
+        if own.lower() != "bylayer":
+            return own
+        return self.doc.layers.get(layer).dxf.linetype if self.doc.layers.has_entry(layer) else ""
+
+    def _add(self, entities, block: tuple | None = None):
+        """`block`: layer and line type of the block they are in, for what takes them from it."""
+        for e in entities:
+            kind = e.dxftype()
+            layer = block[0] if block and e.dxf.layer == "0" else e.dxf.layer
+            state, style = self._state(layer), self._line_type(e, layer, block[1] if block else "")
+            if e.dxf.invisible or state == "frozen" or state and kind != "INSERT":
+                self.hidden += 1
+            elif kind == "INSERT":
+                self.others += len(e.attribs)
+                for one in e.multi_insert() if e.mcount > 1 else (e,):
+                    self._add(one.virtual_entities(), (layer, style))
+            elif kind in ("LWPOLYLINE", "POLYLINE", "MLINE"):
+                self._draw(e.virtual_entities(), layer, style)
+            else:
+                self._draw((e,), layer, style)
+
+    def _draw(self, entities, layer: str, style: str):
+        centre = bool(CENTRE_LINE.search(style) or CENTRE_LAYER.search(layer))
+        for e in entities:
+            try:
+                made = _curve(e)
+            except Exception:  # noqa: BLE001 — each curve fails in OCCT in its own way
+                raise fail("part_unreadable", f"The drawing has a curve that cannot be read, on the layer “{layer[:60]}”: export it with "
+                                              "arcs and lines.",
+                           f"El dibujo lleva una curva que no se puede leer, en la capa «{layer[:60]}»: expórtalo con arcos y "
+                           "líneas.") from None
+            if made is None:
+                self.others += 1
+            else:
+                self.edges += [(x, layer, centre) for x in made]
+
+
+def _curve(e) -> list | None:
+    """The edges of a drawn thing; None if it is no line (texts, dimensions, hatches…).
+    Arcs stay arcs: a hole has to be round afterwards."""
     from cadquery.occ_impl.importers.dxf import DXF_CONVERTERS
-    cq, edges, others = S.cq, [], 0
-    for e in entities:
-        kind = e.dxftype()
-        if kind in ("LWPOLYLINE", "POLYLINE"):
-            more, skipped = _edges(e.virtual_entities())
-            edges, others = edges + more, others + skipped
-        elif kind == "LINE":
-            a, b = cq.Vector(e.dxf.start.xyz), cq.Vector(e.dxf.end.xyz)
-            if (b - a).Length > 1e-6:
-                edges.append(cq.Edge.makeLine(a, b))
-        elif kind == "CIRCLE":
-            edges.append(cq.Edge.makeCircle(e.dxf.radius, cq.Vector(e.ocs().to_wcs(e.dxf.center).xyz)))
-        elif kind == "ARC":
-            turn = (e.dxf.end_angle - e.dxf.start_angle) % 360
-            middle = next(iter(e.vertices([e.dxf.start_angle + turn / 2])))
-            edges.append(cq.Edge.makeThreePointArc(*(cq.Vector(p.xyz) for p in (e.start_point, middle, e.end_point))))
-        elif kind in ("SPLINE", "ELLIPSE"):
-            made = list(DXF_CONVERTERS[kind](e))
-            if not made:
-                raise fail("part_unreadable", "The drawing has a curve that cannot be read: export it with arcs and lines.",
-                           "El dibujo lleva una curva que no se puede leer: expórtalo con arcos y líneas.")
-            edges += made
-        else:
-            others += 1
-    return edges, others
+    cq, kind = S.cq, e.dxftype()
+    if kind == "LINE":
+        a, b = cq.Vector(e.dxf.start.xyz), cq.Vector(e.dxf.end.xyz)
+        return [cq.Edge.makeLine(a, b)] if (b - a).Length > 1e-6 else []
+    if kind in ("CIRCLE", "ARC") and e.dxf.radius <= 1e-6:
+        return []
+    turn = 0.0 if kind != "ARC" else (e.dxf.end_angle - e.dxf.start_angle) % 360
+    if kind == "CIRCLE" or kind == "ARC" and min(turn, 360 - turn) < 1e-6:
+        return [cq.Edge.makeCircle(e.dxf.radius, cq.Vector(e.ocs().to_wcs(e.dxf.center).xyz))]
+    if kind == "ARC":
+        middle = next(iter(e.vertices([e.dxf.start_angle + turn / 2])))
+        return [cq.Edge.makeThreePointArc(*(cq.Vector(p.xyz) for p in (e.start_point, middle, e.end_point)))]
+    if kind in ("SPLINE", "ELLIPSE"):
+        made = list(DXF_CONVERTERS[kind](e))
+        if not made:
+            raise ValueError(kind)
+        return made
+    return None
 
 
-def _dxf(path: Path, thickness: float, notices: list):
-    import ezdxf
-    from ezdxf import recover, units
-    from ezdxf.disassemble import recursive_decompose
+def _wires(edges: list, join: float) -> list:
+    """The edges joined by their ends."""
     from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
     from OCP.TopTools import TopTools_HSequenceOfShape
-    from cadquery.occ_impl.shapes import sortWiresByBuildOrder
-    cq = S.cq
-    try:
-        doc, _ = recover.readfile(str(path))
-        edges, others = _edges(recursive_decompose(doc.modelspace()))
-        unit = int(doc.units)
-        scale = units.conversion_factor(unit, units.MM) if unit else 1.0
-    except Fallo:
-        raise
-    except (ezdxf.DXFError, OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
-        raise fail("part_unreadable", "It cannot be read as a DXF drawing.", "No se puede leer como dibujo DXF.") from None
-    if not edges:
-        raise fail("part_unreadable", "The drawing has no contours.", "El dibujo no tiene contornos.")
-    if any(abs(e.BoundingBox().zmin) > JOIN or abs(e.BoundingBox().zmax) > JOIN for e in edges):
-        raise fail("part_unreadable", "The drawing is not flat: it has lines at other heights.",
-                   "El dibujo no es plano: tiene líneas a otras alturas.")
     given, joined = TopTools_HSequenceOfShape(), TopTools_HSequenceOfShape()
     for e in edges:
         given.Append(e.wrapped)
-    ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(given, JOIN / scale, False, joined)
-    wires = [cq.Shape.cast(w) for w in joined]
+    if edges:
+        ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(given, join, False, joined)
+    return [S.cq.Shape.cast(w) for w in joined]
+
+
+def _dxf(path: Path, thickness: float, notices: list):
+    from ezdxf import recover, units
+    try:
+        doc, _ = recover.readfile(str(path))
+        drawing, unit = _Drawing(doc), int(doc.units)
+        scale = units.conversion_factor(unit, units.MM) if unit else 1.0
+    except Fallo:
+        raise
+    except Exception:  # noqa: BLE001 — a damaged drawing fails anywhere in the reader
+        raise fail("part_unreadable", "It cannot be read as a DXF drawing.", "No se puede leer como dibujo DXF.") from None
+    try:
+        solid = _extruded(drawing, scale, thickness)
+    except Fallo:
+        raise
+    except Exception:  # noqa: BLE001 — whatever OCCT raises here is a contour that crosses itself or another
+        raise fail("part_unreadable", "The contours cross each other.", "Los contornos se cruzan.") from None
+    if not unit:
+        notices.append(Notice("dxf_without_units", "warning", Text("The drawing does not say its units: it has been read in millimetres.",
+                                                                   "El dibujo no dice en qué unidades está: se ha leído en milímetros.")))
+    out = [t for n, t in (
+        (drawing.others, Text(f"{drawing.others} texts, dimensions, centre lines and the like",
+                              f"{drawing.others} entre textos, cotas, líneas de eje y demás")),
+        (drawing.hidden, Text(f"{drawing.hidden} hidden or on layers that are off, frozen or not printed",
+                              f"{drawing.hidden} ocultos o en capas apagadas, congeladas o que no se imprimen"))) if n]
+    if out:
+        notices.append(Notice("dxf_ignored", "info", Text(f"Left out of the drawing: {'; '.join(t.en for t in out)}.",
+                                                          f"Se deja fuera del dibujo: {'; '.join(t.es for t in out)}.")))
+    return solid
+
+
+def _extruded(drawing: _Drawing, scale: float, thickness: float):
+    from cadquery.occ_impl.shapes import sortWiresByBuildOrder
+    cq, join = S.cq, JOIN / scale
+    centre = _wires([e for e, _, c in drawing.edges if c], join)
+    drawing.others += sum(not w.IsClosed() for w in centre)                 # on their own, so that none is taken for a piece of contour
+    edges = [(e, layer) for e, layer, c in drawing.edges if not c]
+    wires = [w for w in centre if w.IsClosed()] + _wires([e for e, _ in edges], join)
+    if not wires:
+        if drawing.hidden:
+            raise fail("part_unreadable", "The drawing has no contours that can be seen: its layers are off, frozen or not printed.",
+                       "El dibujo no tiene contornos a la vista: sus capas están apagadas, congeladas o no se imprimen.")
+        raise fail("part_unreadable", "The drawing has no contours.", "El dibujo no tiene contornos.")
+    if any(abs(b.zmin) > JOIN or abs(b.zmax) > JOIN for b in (w.BoundingBox() for w in wires)):
+        raise fail("part_unreadable", "The drawing is not flat: it has lines at other heights.",
+                   "El dibujo no es plano: tiene líneas a otras alturas.")
     for w in wires:
         if not w.IsClosed():
-            p = w.startPoint() * scale
-            raise fail("part_unreadable", f"There is a contour that does not close, at x = {p.x:.1f}, y = {p.y:.1f} mm.",
-                       f"Hay un contorno que no cierra, en x = {p.x:.1f}, y = {p.y:.1f} mm.")
+            p = w.startPoint()
+            layer = min(edges, key=lambda x: min((x[0].startPoint() - p).Length, (x[0].endPoint() - p).Length))[1][:60]
+            p = p * scale
+            raise fail("part_unreadable",
+                       f"There is a contour that does not close, on the layer “{layer}”, at x = {p.x:.1f}, y = {p.y:.1f} mm.",
+                       f"Hay un contorno que no cierra, en la capa «{layer}», en x = {p.x:.1f}, y = {p.y:.1f} mm.")
     sets = sortWiresByBuildOrder([w.scale(scale) for w in wires] if scale != 1 else wires)
     if len(sets) != 1:
         raise fail("part_unreadable", f"The drawing has {len(sets)} separate parts: leave only one.",
                    f"El dibujo tiene {len(sets)} piezas sueltas: deja solo una.")
-    if not unit:
-        notices.append(Notice("dxf_without_units", "warning", Text("The drawing does not say its units: it has been read in millimetres.",
-                                                                   "El dibujo no dice en qué unidades está: se ha leído en milímetros.")))
-    if others:
-        notices.append(Notice("dxf_ignored", "info", Text(f"Texts, dimensions and the like are left out ({others}).",
-                                                          f"Los textos, las cotas y demás se dejan fuera ({others}).")))
     try:
-        solid = cq.Solid.extrudeLinear(sets[0][0], sets[0][1:], cq.Vector(0, 0, thickness))
-    except Exception:  # noqa: BLE001 — whatever OCCT raises here is a contour that crosses itself
-        raise fail("part_unreadable", "The contours cross each other.", "Los contornos se cruzan.") from None
-    return _solid(solid.wrapped)
+        return _solid(cq.Solid.extrudeLinear(sets[0][0], sets[0][1:], cq.Vector(0, 0, thickness)).wrapped)
+    except Fallo:                                                           # what it says is of a solid, and the person has a drawing
+        raise fail("part_unreadable", "The contours of the drawing cross each other, or one is inside a hole: leave one outline and its holes.",
+                   "Los contornos del dibujo se cruzan, o hay uno dentro de un agujero: deja un contorno y sus agujeros.") from None
 
 
 # ------------------------------------------------------------------------------------------------------------------ importing

@@ -88,4 +88,4 @@ def make(ident: str, params: dict) -> tuple:
     from ...comun.solido import un_solido
     from .shapes import MAKERS
     part = MAKERS[ident](**p)
-    return un_solido(part.w.val().wrapped), part.declared
+    return un_solido(part.made().wrapped), part.declared

@@ -24,7 +24,9 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from OCP.BRepLProp import BRepLProp_SLProps
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
-from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane
+from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus
+from OCP.gp import gp_Cone, gp_Cylinder, gp_Pln
+from OCP.ShapeAnalysis import ShapeAnalysis_CanonicalRecognition
 from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
@@ -51,11 +53,42 @@ PITCH = {"M2": 0.4, "M2.5": 0.45, "M3": 0.5, "M4": 0.7, "M5": 0.8, "M6": 1.0}
 
 # ------------------------------------------------------------------------------------------------------------------ the mesh, by faces
 class _Face:
+    """A face and what it is: some CADs write everything as NURBS, and a cylinder written so is still a cylinder."""
+
     def __init__(self, face):
         self.face = face
         self.surface = BRepAdaptor_Surface(face)
         self.type = self.surface.GetType()
         self.reversed = face.Orientation() == TopAbs_REVERSED
+        self.exact, self.recognised = None, False                           # gp_Cylinder or gp_Cone, if it is one
+        if self.type == GeomAbs_Cylinder:
+            self.exact = self.surface.Cylinder()
+        elif self.type == GeomAbs_Cone:
+            self.exact = self.surface.Cone()
+        elif self.type not in (GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus):
+            self._recognise()
+
+    def _recognise(self):
+        look, best = ShapeAnalysis_CanonicalRecognition(self.face), SAME
+        for kind, asks, made in ((GeomAbs_Plane, look.IsPlane, gp_Pln()), (GeomAbs_Cylinder, look.IsCylinder, gp_Cylinder()),
+                                 (GeomAbs_Cone, look.IsCone, gp_Cone())):
+            look.ClearStatus()
+            if asks(SAME, made) and look.GetGap() < best - 1e-9:                                 # a narrow strip of cylinder is almost flat
+                self.type, self.exact, self.recognised, best = kind, made, True, look.GetGap()
+
+    def normals(self, points: np.ndarray, n: np.ndarray) -> np.ndarray:
+        """Those of the surface where its triangles, of normals n, have their middle: the mesh of a NURBS has slivers that lean."""
+        axis = np.array(self.exact.Axis().Direction().Coord())
+        if self.type == GeomAbs_Plane:
+            out = np.broadcast_to(axis, n.shape)
+        else:
+            out = points - np.array(self.exact.Axis().Location().Coord())
+            out = out - np.outer(out @ axis, axis)
+            out /= np.linalg.norm(out, axis=1)[:, None]
+            if self.type == GeomAbs_Cone:
+                half = self.exact.SemiAngle()
+                out = out * math.cos(half) - axis * math.sin(half)
+        return np.where((np.einsum("ij,ij->i", out, n) < 0)[:, None], -out, out)
 
 
 class _Body:
@@ -83,6 +116,10 @@ class _Body:
         size = np.linalg.norm(cross, axis=1)
         good = size > 1e-12
         self.tri, self.owner, self.area, self.n = tri[good], self.owner[good], size[good] / 2, cross[good] / size[good, None]
+        for k, f in enumerate(self.faces):
+            if f.recognised:
+                mine = self.owner == k
+                self.n[mine] = f.normals(v[self.tri[mine]].mean(axis=1), self.n[mine])
         self.plane = np.array([f.type == GeomAbs_Plane for f in self.faces])[self.owner]
         self.solid = manifold(shape)
         self.lo, self.hi = v.min(axis=0), v.max(axis=0)
@@ -148,9 +185,12 @@ class _Body:
         out = np.full(len(p), np.inf)
         for i in self.few:
             d = side * n[i]
-            hits = self.solid.ray_cast(p[i] + OFF * d, p[i] + (OFF + self.far) * d)
-            if hits and -side * float(np.dot(hits[0].normal, d)) > FACING:
-                out[i] = hits[0].distance * self.far + OFF
+            for reach in (self.far / 16, self.far / 4, self.far):                                # a slanted long ray costs six short ones
+                hits = self.solid.ray_cast(p[i] + OFF * d, p[i] + (OFF + reach) * d)
+                if hits:
+                    if -side * float(np.dot(hits[0].normal, d)) > FACING:
+                        out[i] = hits[0].distance * reach + OFF
+                    break
         return out
 
     @functools.cached_property
@@ -246,7 +286,7 @@ def _cylinders(body: _Body) -> tuple:
     for k, f in enumerate(body.faces):
         if f.type != GeomAbs_Cylinder:
             continue
-        c = f.surface.Cylinder()
+        c = f.exact
         axis = _canonical(c.Axis().Direction().Coord())
         p = np.array(c.Axis().Location().Coord())
         tris = np.flatnonzero(body.owner == k)
@@ -283,7 +323,7 @@ def _stacks(body: _Body, rounds: list) -> list:
     cones = []
     for k, f in enumerate(body.faces):
         if f.type == GeomAbs_Cone:
-            c = f.surface.Cone()
+            c = f.exact
             axis, p = _canonical(c.Axis().Direction().Coord()), np.array(c.Axis().Location().Coord())
             h = body.v[body.tri[body.owner == k]] @ axis
             if h.size:
@@ -491,7 +531,7 @@ def _corners(body: _Body, up, seen: np.ndarray, in_holes: np.ndarray) -> float |
         if f.type == GeomAbs_Plane or not mine.any() or not walls[mine].all() or in_holes[mine].any() or not seen[mine[of]].any():
             continue
         if f.type == GeomAbs_Cylinder:
-            c = f.surface.Cylinder()
+            c = f.exact
             t = np.flatnonzero(mine)[0]
             if (body.v[body.tri[t]].mean(axis=0) - np.array(c.Axis().Location().Coord())) @ body.n[t] < 0:
                 radii.append(c.Radius())
@@ -521,18 +561,18 @@ def _chamfers(body: _Body, up, seen: np.ndarray, drilled: np.ndarray) -> list:
         mine = body.owner == k
         if not mine.any() or drilled[mine].any() or not seen[mine[of]].any():
             continue
-        slope, h = body.n[mine] @ up, body.v[body.tri[mine]] @ up
-        if slope.min() < 0.08 or slope.max() > 0.997 or np.ptp(slope) > 0.02:
+        h, slope = body.v[body.tri[mine]] @ up, float(np.average(body.n[mine] @ up, weights=body.area[mine]))
+        tilt = math.acos(min(max(slope, -1.0), 1.0))                                              # from the horizontal
+        if f.type == GeomAbs_Cone:
+            if slope < 0 or abs(np.asarray(f.exact.Axis().Direction().Coord()) @ up) < 1 - 1e-6:
+                continue
+            tilt = math.pi / 2 - abs(f.exact.SemiAngle())
+        if not 0.08 <= math.cos(tilt) <= 0.997:
             continue
         e, i, j = body.edges
         rim = body.v[e[(body.owner[i] == k) | (body.owner[j] == k)]] @ up
         if np.minimum(rim - h.min(), h.max() - rim).max() > SAME:                                 # its edges are not level
             continue
-        if f.type == GeomAbs_Cone and abs(np.asarray(f.surface.Cone().Axis().Direction().Coord()) @ up) < 1 - 1e-6:
-            continue
-        tilt = math.acos(float(np.average(slope, weights=body.area[mine])))                       # from the horizontal
-        if f.type == GeomAbs_Cone:
-            tilt = math.pi / 2 - abs(f.surface.Cone().SemiAngle())
         width = float(np.ptp(h)) / math.tan(tilt)
         length = float(body.area[mine].sum()) / (float(np.ptp(h)) / math.sin(tilt))
         if width > CHAMFER_MAX or (f.type == GeomAbs_Plane and length < width):
@@ -612,7 +652,7 @@ def _points(body: _Body, rounds: list) -> np.ndarray:
     for k, f in enumerate(body.faces):
         if f.type != GeomAbs_Cone:
             continue
-        c, mine = f.surface.Cone(), body.owner == k
+        c, mine = f.exact, body.owner == k
         if not mine.any():
             continue
         axis, apex, h = _canonical(c.Axis().Direction().Coord()), np.array(c.Apex().Coord()), body.v[body.tri[mine]]

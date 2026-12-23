@@ -19,13 +19,16 @@ B608, B6800 = (22.0, 7.0, 17.0), (19.0, 5.0, 15.0)
 
 
 class Part:
-    """A solid that is cut little by little, writing down its threads and fits."""
+    """A solid and what is cut from it, all at once at the end (one by one takes half as long again), with its threads and fits."""
 
     def __init__(self, solid):
-        self.w, self.declared = solid, {}
+        self.solid, self.tools, self.declared = solid, [], {}
 
     def cut(self, tool):
-        self.w = self.w.cut(tool)
+        self.tools += tool.vals()
+
+    def made(self):
+        return self.solid.val().cut(*self.tools).clean()
 
     def bore(self, at, d, depth, up=(0, 0, 1), **what):
         """A cylinder that goes in at `at`, against `up`."""
