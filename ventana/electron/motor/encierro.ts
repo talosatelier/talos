@@ -214,7 +214,7 @@ export function correrEncerrado(e: Encierro, orden: string[], o: { plazoMs: numb
       h = spawn(e.programa, [...argumentosBwrap(e, { soloLectura: o.soloLectura, copia: o.copia }), '--info-fd', '3', '--', ...orden], { stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: {} })
     } catch (err) {
       // E2BIG y parecidos salen aquí, no en «error»: sin esto el turno acabaría en «Error del motor».
-      ok({ codigo: null, senal: null, salida: `No se ha podido lanzar el encierro: ${(err as Error).message}`, recortada: false, porPlazo: false, parada: false })
+      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${(err as Error).message}`, recortada: false, porPlazo: false, parada: false })
       return
     }
     let cabeza = ''
@@ -267,12 +267,12 @@ export function correrEncerrado(e: Encierro, orden: string[], o: { plazoMs: numb
     h.on('error', (err) => {
       clearTimeout(plazo)
       o.senal?.removeEventListener('abort', alParar)
-      ok({ codigo: null, senal: null, salida: `No se ha podido lanzar el encierro: ${err.message}`, recortada: false, porPlazo: false, parada })
+      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${err.message}`, recortada: false, porPlazo: false, parada })
     })
     h.on('close', (codigo, senal) => {
       clearTimeout(plazo)
       o.senal?.removeEventListener('abort', alParar)
-      const salida = recortada || cola !== '' ? `${cabeza}${recortada ? '\n…(recortado)…\n' : ''}${cola}` : cabeza
+      const salida = recortada || cola !== '' ? `${cabeza}${recortada ? '\n…(cut short)…\n' : ''}${cola}` : cabeza
       const d = dentro as { pid: number; arranque: string } | null
       void (d === null || d.arranque === '' ? Promise.resolve(true) : esperarFin(d.pid, d.arranque)).then((fin) =>
         ok({ codigo, senal, salida, recortada, porPlazo, parada, ...(fin ? {} : { quedaVivo: true as const }), ...(d ? { dentro: d.pid } : {}) }),

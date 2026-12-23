@@ -66,7 +66,7 @@ function terminar(texto: string, trozos: Map<number, Trozo>, fin: unknown, uso: 
   for (const [, t] of [...trozos.entries()].sort((a, b) => a[0] - b[0])) {
     const id = idDeLlamada(t.id, ++n)
     const a = leerArgumentos(t.args)
-    if (t.nombre === '') llamadas.push({ id, nombre: '', entrada: null, malformada: 'la llamada no dice qué herramienta' })
+    if (t.nombre === '') llamadas.push({ id, nombre: '', entrada: null, malformada: 'the call does not say which tool' })
     else llamadas.push('entrada' in a ? { id, nombre: t.nombre, entrada: a.entrada } : { id, nombre: t.nombre, entrada: null, malformada: a.malformada })
   }
   const p = llamadas.length > 0 && parada(fin) !== 'salida_max' ? 'herramientas' : parada(fin)
@@ -112,7 +112,7 @@ export async function llamarOpenAI(l: LlamadaModelo): Promise<Respuesta> {
   try {
     await leer()
   } catch (e) {
-    if (e instanceof ErrorProveedor && e.clase === 'parado' && empezado) throw new ErrorProveedor('parado', 'Parado.', { cobrado: true, parcial: hastaAhora() })
+    if (e instanceof ErrorProveedor && e.clase === 'parado' && empezado) throw new ErrorProveedor('parado', 'Stopped.', { cobrado: true, parcial: hastaAhora() })
     throw e
   }
   // Sin `[DONE]` pero con el motivo de fin, la respuesta está entera (algún compatible no lo manda).

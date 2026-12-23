@@ -58,7 +58,7 @@ export class ClienteMcp {
   }
 
   private pedir(method: string, params: unknown, senal?: AbortSignal, plazoMs?: number): Promise<unknown> {
-    if (this.estado === 'caido' || this.estado === 'fallido' || !this.h) return Promise.reject(new Error(`talos-mcp no está (${this.motivo || this.estado})`))
+    if (this.estado === 'caido' || this.estado === 'fallido' || !this.h) return Promise.reject(new Error(`talos-mcp is not available (${this.motivo || this.estado})`))
     const id = this.sigId++
     return new Promise((ok, mal) => {
       let reloj: ReturnType<typeof setTimeout> | undefined
@@ -69,14 +69,14 @@ export class ClienteMcp {
         this.enviar({ method: 'notifications/cancelled', params: { requestId: id, reason: motivo } })
         mal(e)
       }
-      const alParar = () => dejar('parado', new Error('Parado.'))
+      const alParar = () => dejar('parado', new Error('Stopped.'))
       if (senal?.aborted) {
-        mal(new Error('Parado.'))
+        mal(new Error('Stopped.'))
         return
       }
       senal?.addEventListener('abort', alParar, { once: true })
       if (plazoMs !== undefined) {
-        reloj = setTimeout(() => dejar('plazo', new Error(`talos-mcp no ha contestado en ${Math.round(plazoMs / 1000)} s (o lo que ha contestado no se entiende): no se sabe si esa orden de TALOS se ha hecho. Mira el estado antes de repetirla.`)), plazoMs)
+        reloj = setTimeout(() => dejar('plazo', new Error(`talos-mcp did not reply in ${Math.round(plazoMs / 1000)} s (or its reply cannot be understood): it is not known whether that TALOS command was done. Check the state before repeating it.`)), plazoMs)
       }
       this.esperando.set(id, {
         ok: (r) => { clearTimeout(reloj); senal?.removeEventListener('abort', alParar); ok(r) },
@@ -97,14 +97,14 @@ export class ClienteMcp {
       const e = this.esperando.get(m.id)
       if (!e) return
       this.esperando.delete(m.id)
-      if (m.error) e.mal(new Error(typeof m.error.message === 'string' ? m.error.message.slice(0, 500) : 'error de talos-mcp'))
+      if (m.error) e.mal(new Error(typeof m.error.message === 'string' ? m.error.message.slice(0, 500) : 'talos-mcp error'))
       else e.ok(m.result)
       return
     }
     // Una petición del servidor (ping, roots…): se contesta lo mínimo, no se le da nada.
     if (m.id !== undefined && typeof m.method === 'string') {
       if (m.method === 'ping') this.enviar({ id: m.id, result: {} })
-      else this.enviar({ id: m.id, error: { code: -32601, message: 'no disponible' } })
+      else this.enviar({ id: m.id, error: { code: -32601, message: 'not available' } })
     }
   }
 
@@ -112,7 +112,7 @@ export class ClienteMcp {
     if (this.estado === 'caido' || this.estado === 'fallido') return
     this.estado = this.estado === 'arrancando' ? 'fallido' : 'caido'
     this.motivo = motivo
-    for (const e of this.esperando.values()) e.mal(new Error(`talos-mcp se ha caído (${motivo})`))
+    for (const e of this.esperando.values()) e.mal(new Error(`talos-mcp has crashed (${motivo})`))
     this.esperando.clear()
   }
 

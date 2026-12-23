@@ -109,7 +109,7 @@ test('anthropic: argumentos que no son JSON → la llamada sale «malformada» y
   const r = await llamarAnthropic(llamada(p, 'anthropic'))
   assert.equal(r.llamadas.length, 1)
   assert.equal(r.llamadas[0]!.entrada, null)
-  assert.match(r.llamadas[0]!.malformada ?? '', /no son JSON válido/)
+  assert.match(r.llamadas[0]!.malformada ?? '', /are not valid JSON/)
 })
 
 test('anthropic: 401 → la clave no vale (sin repetir la clave aunque el proveedor la devuelva); 429 con retry-after y 529 → se puede reintentar; 400 → no', async (t) => {
@@ -225,7 +225,7 @@ test('openai: resultados como mensajes «tool» y la imagen de un resultado detr
   await llamarOpenAI({ ...llamada(p, 'openai'), historial, paso: { imagenes: false, leer: () => ({ falta: 'no' }) } })
   const sin = p.peticiones[1]!.cuerpo.messages as Record<string, unknown>[]
   assert.equal(typeof sin[4]!.content, 'string')
-  assert.match(sin[4]!.content as string, /no ve imágenes/)
+  assert.match(sin[4]!.content as string, /does not see images/)
 })
 
 test('openai: argumentos mal formados → «malformada»; sin usage → se estima y se dice; «length» → salida máxima; corte antes del fin → reintentable', async (t) => {

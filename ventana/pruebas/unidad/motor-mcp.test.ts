@@ -39,7 +39,7 @@ test('mcp: una llamada sin respuesta (colgada o rota) acaba por plazo y lo dice;
     const inicio = Date.now()
     const r = await c.llamar(nombre, {}, senal, 300)
     assert.equal(r.error, true, nombre)
-    assert.match(r.texto, /talos-mcp no ha contestado en 0 s/, nombre)
+    assert.match(r.texto, /talos-mcp did not reply in 0 s/, nombre)
     assert.ok(Date.now() - inicio < 5000, `${nombre}: ${Date.now() - inicio} ms`)
   }
   assert.deepEqual(await c.llamar('bien', {}, senal, 300), { error: false, texto: 'hecho', imagenes: [] })
