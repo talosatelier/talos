@@ -137,16 +137,20 @@ def juzgar(camino, r, o, hechas: dict, suelta: str | None = None) -> dict:
     if not robot:
         raise _mal("el USD no dice cuál es el robot")
     escena = _hijos(etapa.GetPseudoRoot(), (robot.GetName(), "escena"), Usd.Prim.GetName)["escena"]
-    _solo(robot, "Xform", () if suelta else ("PhysicsArticulationRootAPI",), ())
+    _solo(robot, "Xform", () if suelta else ("PhysicsArticulationRootAPI",), ("xformOpOrder", "xformOp:translate") if suelta else ())
     if Usd.ModelAPI(robot).GetKind() != "component":
         raise _mal("el robot no es un componente")
     _gravedad(escena, r)
     dentro = _hijos(robot, (*r.cuerpos, ""))                       # sin nombre de verdad, solo la carpeta de las juntas
     juntas = dentro.pop("")
     mundo = UsdGeom.XformCache()
+    if suelta:
+        _se_coloca(robot)
     for n, cu in r.cuerpos.items():
         _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos), mundo, suelta)
     _juntas(juntas, robot, dentro, r, mundo, suelta)
+    if suelta and np.any(np.array(mundo.GetLocalToWorldTransform(robot)) != np.array(mundo.GetLocalToWorldTransform(dentro[suelta]))):
+        raise _mal(f"el robot no está puesto en {suelta}: quien lo colocara dejaría la base en otro sitio")
     suyas = piezas(o, hechas)
     cortas = _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo, suelta)
     _pares(dentro, r)
@@ -173,8 +177,8 @@ def _cuerpo(prim, cu, filtra: bool, mundo, suelta: str | None):
     n = cu.nombre
     _solo(prim, "Xform", (*CUERPO, *("PhysicsArticulationRootAPI",) * (n == suelta), *(FILTRO,) * filtra),
           (*MASA, *("xformOpOrder", "xformOp:translate") * bool(suelta), *(FILTRADOS,) * filtra))
-    if suelta and list(_valor(prim, "xformOpOrder")) != ["xformOp:translate"]:
-        raise _mal(f"{n} no se coloca como toca")                    # con `!resetXformStack!` no seguiría a quien lo mueva
+    if suelta:
+        _se_coloca(prim)
     kg, centro, tensor = cu.inercia
     pesa, c, momentos, q = (_valor(prim, a) for a in MASA)
     c = np.array(c, dtype=float) + np.array(mundo.GetLocalToWorldTransform(prim))[3, :3]     # sin giro: lo dice su xformOpOrder
@@ -243,6 +247,11 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo, suelta: str | None):
         (p0, ejes0), (p1, ejes1) = marcos
         if not (_cerca(p0, p1, PUNTO_M) and _cerca(ejes0, ejes1, GIRO)):
             raise _mal(f"el cero de {nombre} no es el del conjunto" if nombre else "la junta fija mueve la base")
+
+
+def _se_coloca(prim):
+    if list(_valor(prim, "xformOpOrder")) != ["xformOp:translate"]:
+        raise _mal(f"{prim.GetDisplayName()} no se coloca como toca")          # con `!resetXformStack!` no seguiría a quien lo mueva
 
 
 def _en_su_origen(prim, nombre: str, punto, mundo):

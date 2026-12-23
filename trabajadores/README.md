@@ -900,7 +900,7 @@ and a three-servo leg, standing and hanging:
 - Isaac Lab takes for a contact whatever is within 10 mm. Standing, the 15-servo robot gave 166; with `contactGap` 0, 16. On its side, 36:
   a task that reserves 16 per robot, like MicroDuck's, would lose some.
 
-**Which contacts with which integrator.** With this file's motors, which nothing damps, either `integrator="rk4"` with the solver's own
+**Which contacts with which integrator.** If the file's motors carry no damping, either `integrator="rk4"` with the solver's own
 contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains
 energy when it lands**: let go from 20 mm, the 15-servo robot bounced more than 80 mm, with 2.6 times the energy it had.
 

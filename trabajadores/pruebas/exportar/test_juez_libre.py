@@ -65,6 +65,15 @@ def otro_origen(s, nombre, d=(0.01, 0, 0)):
                 mas(f, "xformOp:translate", -d)
 
 
+def robot_aparte(s, d):
+    """El prim del robot corrido `d` y sus cuerpos corridos al revés: todo sigue donde estaba, pero la base ya no está en él."""
+    robot, d = s.GetDefaultPrim(), Gf.Vec3d(*d)
+    mas(robot, "xformOp:translate", d)
+    for p in robot.GetChildren():
+        if p.HasAPI(P.RigidBodyAPI):
+            mas(p, "xformOp:translate", -d)
+
+
 def correr(prim, d):
     m = UsdGeom.Mesh(prim)
     m.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy((np.array(m.GetPointsAttr().Get(), dtype=float) + d).astype("f4")))
@@ -109,6 +118,11 @@ DEL_ARBOL = {
     "un cuerpo corrido, y nada más": (lambda s: mas(cuerpo(s, "pata_d"), "xformOp:translate", Gf.Vec3d(1e-4, 0, 0)), "el centro de masas de pata_d"),
     "el origen de un cuerpo, en otro sitio": (lambda s: otro_origen(s, "pata_i"), "el origen de pata_i"),
     "el origen de la base, en otro sitio": (lambda s: otro_origen(s, "torso", (0, 0, -0.143)), "el origen de torso"),
+    "la base, aparte del robot": (lambda s: robot_aparte(s, (0, 0, -0.01)), "el robot no está puesto en torso"),
+    "el robot sin su sitio": (lambda s: fuera(s.GetDefaultPrim(), "xformOp:translate", "xformOpOrder"), "le falta xformOp"),
+    "el robot girado": (lambda s: UsdGeom.Xformable(s.GetDefaultPrim()).AddOrientOp().Set(Gf.Quatf(1)), "le sobra xformOp:orient"),
+    "un robot que no sigue a quien lo mueva": (lambda s: UsdGeom.Xformable(s.GetDefaultPrim()).SetResetXformStack(True),
+                                               "bípedo no se coloca como toca"),
     "un cuerpo girado": (lambda s: UsdGeom.Xformable(cuerpo(s, "pata_i")).AddOrientOp().Set(Gf.Quatf(1)), "pata_i le sobra xformOp:orient"),
     "un cuerpo sin su sitio": (lambda s: fuera(cuerpo(s, "pata_i"), "xformOp:translate", "xformOpOrder"), "pata_i le falta xformOp"),
     "un cuerpo que no sigue a quien mueva el robot": (lambda s: UsdGeom.Xformable(cuerpo(s, "pata_i")).SetResetXformStack(True),

@@ -9,8 +9,10 @@ de las juntas, en grados, y la rigidez de los motores, en N·m por grado, que es
     /escena             la gravedad, fuera del robot: quien lo mete por referencia en su escena no se trae otra
 
 Con la base suelta (`Robot.suelto`, de libre.py) no hay junta fija, la raíz de la articulación es el cuerpo base (Isaac Lab solo sabe
-sujetarlo si es un cuerpo), cada cuerpo lleva la posición de su origen y las mallas que chocan van ya reducidas. Y a cada forma que
-choca se le escribe `newton:contactGap` 0, como en el MicroDuck de NVIDIA: Isaac Lab da por contacto lo que está a menos de 10 mm, y al
+sujetarlo si es un cuerpo) y las mallas que chocan van ya reducidas. El robot va puesto en el origen de su base y cada cuerpo lleva el
+suyo visto desde ella: al meterlo en una escena, Isaac Lab le cambia el sitio al robot y no a la base, y si no coincidieran quedaría a
+doble altura hasta que la tarea lo colocara (medido el 23-12-2026: a 306 mm en vez de a 163). Y a cada forma que choca se le escribe
+`newton:contactGap` 0. Las dos cosas, como en el MicroDuck de NVIDIA: Isaac Lab da por contacto lo que está a menos de 10 mm, y al
 entrenar se reserva sitio para pocos.
 
 Cada punto está probado en Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2 (22-12-2026). Pide usd-core, que no va con TALOS: este
@@ -77,14 +79,18 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     robot.SetDisplayName(r.nombre)
     etapa.SetDefaultPrim(robot)
     Usd.ModelAPI(robot).SetKind("component")
+    base = None
     if not r.suelto:
         UsdPhysics.ArticulationRootAPI.Apply(robot)
+    else:                                                          # el sitio de la base, en el robot: es lo que Isaac Lab cambia
+        base = next(cu.origen for cu in r.cuerpos.values() if cu.junta is None)
+        UsdGeom.Xform(robot).AddTranslateOp().Set(Gf.Vec3d(*base.tolist()))
     usados = {"juntas"}
     rutas = {n: f"{raiz}/{_nombre(usados, n)}" for n in r.cuerpos}
     piezas: dict = {}
     chocan: dict = {n: [] for n in r.cuerpos}
     for cu in r.cuerpos.values():
-        _cuerpo(etapa, rutas[cu.nombre], cu)
+        _cuerpo(etapa, rutas[cu.nombre], cu, base)
         if r.suelto and cu.junta is None:
             UsdPhysics.ArticulationRootAPI.Apply(etapa.GetPrimAtPath(rutas[cu.nombre]))
         for scope, formas in (("visual", cu.formas), ("choque", [f for f in cu.formas if f.choca])):
@@ -127,10 +133,10 @@ def prims(camino: Path) -> dict:
                   if p.GetDisplayName()} for que, de in (("cuerpos", robot), ("juntas", robot.GetChild("juntas")))}
 
 
-def _cuerpo(etapa, ruta: str, cu: Cuerpo):
+def _cuerpo(etapa, ruta: str, cu: Cuerpo, base):
     p = UsdGeom.Xform.Define(etapa, ruta).GetPrim()
     if cu.origen is not None:
-        UsdGeom.Xform(p).AddTranslateOp().Set(Gf.Vec3d(*cu.origen.tolist()))
+        UsdGeom.Xform(p).AddTranslateOp().Set(Gf.Vec3d(*_desde(cu.origen, base).tolist()))
     p.SetDisplayName(cu.nombre)
     UsdPhysics.RigidBodyAPI.Apply(p)
     kg, centro, tensor = cu.inercia

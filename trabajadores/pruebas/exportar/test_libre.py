@@ -9,7 +9,7 @@ from unittest import mock
 
 import mujoco as mj
 import numpy as np
-from pxr import UsdPhysics
+from pxr import UsdGeom, UsdPhysics
 from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
 
@@ -120,8 +120,17 @@ class BaseLibre(ConLibre):
                 reducidas += len(ConvexHull(v).vertices) > libre.VERTICES
         self.assertGreater(reducidas, 0, "ninguna pieza tenía más de 64: esta prueba no mira nada")
 
+    def test_quien_lo_coloca_coloca_la_base(self):
+        """Isaac Lab pone donde se le diga el prim del robot, no el de su base: si la base estuviera aparte, saldría a doble altura."""
+        fija, suelta = self.exportar_usd(bipedo()), self.exportar_libre()
+        donde = lambda u, prim: np.array(UsdGeom.Xformable(prim).GetLocalTransformation())[3, :3]  # noqa: E731
+        robot = suelta.etapa.GetDefaultPrim()
+        np.testing.assert_allclose(donde(suelta, robot), suelta.json["base"]["origen_m"], atol=1e-12)
+        np.testing.assert_array_equal(donde(suelta, robot.GetChild(suelta.json["base"]["prim"])), 0)
+        self.assertFalse(fija.etapa.GetDefaultPrim().GetAttribute("xformOp:translate"))
+
     def test_newton_no_busca_contactos_de_lejos(self):
-        """Isaac Lab da por contacto lo que está a menos de 10 mm: en el robot de 15 servos, de pie, 166 en vez de 8. Con la base fija no
+        """Isaac Lab da por contacto lo que está a menos de 10 mm: en el robot de 15 servos, de pie, 166 en vez de 16. Con la base fija no
         se escribe."""
         fija, suelta = self.exportar_usd(bipedo()), self.exportar_libre()
         for u, hay in ((fija, None), (suelta, 0.0)):
