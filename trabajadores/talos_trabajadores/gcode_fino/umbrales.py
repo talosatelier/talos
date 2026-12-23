@@ -69,7 +69,7 @@ def umbrales(cab: dict, op: dict) -> tuple:
     no_ev = {}
     nl = op.get("umbral_lineas") or 3
     u["umbral_lineas"] = _umbral(nl, "cordones", "--umbral-lineas" if op.get("umbral_lineas") else
-                                 "the owner's rule: “every detail < 3 line widths”")
+                                 "house rule: “every detail < 3 line widths”")
     u["ancho_linea"] = _umbral(ancho, "mm", "header line_width" + (" (% of nozzle_diameter)"
                                                                       if "%" in cab.get("line_width", "") else ""))
     if op.get("zona_pared"):
@@ -95,7 +95,7 @@ def umbrales(cab: dict, op: dict) -> tuple:
                                    "--largo-pared-min" if op.get("largo_pared_min") else
                                    "gcode_fino decision: minimum stretch of wall to report")
     u["hueco_min"] = _umbral(op.get("hueco_min") or 0.4, "mm", "--hueco-min" if op.get("hueco_min") else
-                             "the owner's rule: “every gap < 0.4 mm”")
+                             "house rule: “every gap < 0.4 mm”")
     u["tolerancia_detalle"] = _umbral(op.get("tolerancia_detalle") or 0.1, "mm",
                                       "--tolerancia-detalle" if op.get("tolerancia_detalle") else
                                       "gcode_fino decision: CAD further than this from the plastic = not extruded")

@@ -41,7 +41,7 @@ class Explicar(unittest.TestCase):
         linea = next(x for x in txt.splitlines() if x.startswith("hueco_min_imprimible"))
         self.assertIn("0.3 mm", linea)
         self.assertIn("higher", linea)
-        self.assertIn("the owner's rule 24-11-2026", linea)
+        self.assertIn("house rule 24-11-2026", linea)
         linea = next(x for x in txt.splitlines() if x.startswith("nivel_hueco_no_imprimible"))
         self.assertIn("falla > a_mirar", linea)
         for n in ("astilla_cobertura_min", "cobertura_ventana", "zona_distancia"):

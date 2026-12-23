@@ -29,12 +29,12 @@ UNITS = {
 ORIGINS = {
     " (no está en la cabecera)": " (not in the header)",
     "regla de Ale 24-11-2026: todo detalle < 3 anchos de línea y todo hueco < 0,4 mm":
-        "the owner's rule 24-11-2026: every detail < 3 line widths and every gap < 0.4 mm",
+        "house rule 24-11-2026: every detail < 3 line widths and every gap < 0.4 mm",
     " (paredes: perímetros completos que cruzan cada transversal)":
         " (paredes: full perimeters that cross each cross line)",
     "regla de Ale 24-11-2026 (huecos < 0,3 mm no se imprimen como en el CAD); nivel propuesto por Claude 28-11-2026, "
     "sin confirmar por Ale":
-        "the owner's rule 24-11-2026 (gaps < 0.3 mm do not print like in the CAD); level proposed by Claude "
+        "house rule 24-11-2026 (gaps < 0.3 mm do not print like in the CAD); level proposed by Claude "
         "28-11-2026, not confirmed by the owner",
     "propuesta de Claude 27-11-2026, sin confirmar por Ale": "Claude's proposal 27-11-2026, not confirmed by the owner",
     "propuesta de Claude 28-11-2026, sin confirmar por Ale": "Claude's proposal 28-11-2026, not confirmed by the owner",
@@ -56,7 +56,7 @@ ORIGINS = {
     "que no se imprime (regla de Ale 24-11: biseles, puntas y huecos < 0,3 mm no se imprimen como en el CAD) → "
     "nivel_detalle":
         ": loss of a right-angle corner with the radius of the bead, k = 1.5; above it and in 2 or more layers it is a "
-        "feature of the CAD that does not print (the owner's rule 24-11: bevels, tips and gaps < 0.3 mm do not print "
+        "feature of the CAD that does not print (house rule 24-11: bevels, tips and gaps < 0.3 mm do not print "
         "like in the CAD) → nivel_detalle",
     ": un rasgo que sale en capas alternas sigue siendo el mismo rasgo":
         ": a feature that shows up in alternate layers is still the same feature",
