@@ -70,6 +70,8 @@ class ComoSimula(ConProyecto):
         """El par de cada junta en varias posturas, quieta y moviéndose, el mismo que en `modelo.xml`: un dato sin girar, o
         girado de más, lo cambia. `vertical`: los ejes lo son, y quietas no piden nada."""
         modelo = MO.cargar(proyecto.reunir(Carpeta(self.p), "conjunto").xml)
+        # lo que no es del conjunto sino del motor, que `modelo.xml` no lleva: test_dinamica lo mira contra la ficha
+        modelo.dof_armature[:], modelo.dof_damping[:] = e.modelo.dof_armature, e.modelo.dof_damping
         rng = np.random.default_rng(5)
         lo, hi = np.degrees(modelo.jnt_range).T
         mayor = 0.0

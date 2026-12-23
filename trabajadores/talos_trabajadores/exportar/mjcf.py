@@ -61,17 +61,25 @@ def escribir(r: Robot) -> str:
         lineas += ["  <!-- Los pares que no se empujan; el motivo de cada uno, en exportado.json. -->", "  <contact>"]
         lineas += [f"    <exclude body1={quoteattr(a)} body2={quoteattr(b)}/>" for a, b in r.excluidos]
         lineas.append("  </contact>")
-    lineas += [f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; kp (supuesto) da ese par a {MO.KP_GRADOS:g}° "
-               "de error. -->", "  <actuator>"]
-    lineas += [f"    {MO.actuador(cu.junta.nombre, cu.junta.par, cu.junta.limites)}" for cu in r.cuerpos.values()
-               if cu.junta is not None]
+    juntas = [cu.junta for cu in r.cuerpos.values() if cu.junta is not None]
+    kp = [f"kp (supuesto) da ese par a {MO.KP_GRADOS:g}° de error"] if any(j.dinamica is None for j in juntas) else []
+    if any(j.dinamica is not None for j in juntas):
+        kp.append("kp es el de fábrica en los que su ficha trae cómo se mueven (exportado.json, «motores»)")
+    lineas += [f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; {'; '.join(kp)}. -->", "  <actuator>"]
+    lineas += [f"    {MO.actuador(j.nombre, j.par, j.limites, j.dinamica.grados if j.dinamica else MO.KP_GRADOS)}" for j in juntas]
     return "\n".join([*lineas, "  </actuator>", "</mujoco>"]) + "\n"
 
 
 def _junta(j: Junta) -> str:
-    """La de `modelo.xml` y, además, su par máximo: Newton 1.0.0 pierde el `forcerange` del actuador y respeta este."""
+    """La de `modelo.xml` y, además, su par máximo (Newton 1.0.0 pierde el `forcerange` del actuador y respeta este) y, si se sabe,
+    cómo se mueve su motor."""
     texto = MO.articulacion(j.nombre, j.punto, j.eje, j.limites)
-    return f'{texto.removesuffix("/>")} actuatorfrcrange="{_n(-j.par)} {_n(j.par)}"/>'
+    x = f'{texto.removesuffix("/>")} actuatorfrcrange="{_n(-j.par)} {_n(j.par)}"'
+    if j.dinamica is not None:
+        d = j.dinamica
+        x += f' armature="{_n(d.inercia)}" frictionloss="{_n(d.seco)}" damping="{_n(d.amortigua)}"'
+    return x + "/>"
+
 
 
 def _forma(f: Forma, clase: str) -> str:

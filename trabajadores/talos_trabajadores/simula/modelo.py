@@ -105,9 +105,9 @@ def articulacion(nombre: str, punto, eje, limites: tuple) -> str:
             f'range="{_n(limites[0])} {_n(limites[1])}"/>')
 
 
-def actuador(nombre: str, par: float, limites: tuple) -> str:
-    """El de posición de la junta `nombre`, con su par de bloqueo (N·m)."""
-    return (f'<position name={quoteattr(nombre)} joint={quoteattr(nombre)} kp="{_n(par / math.radians(KP_GRADOS))}" '
+def actuador(nombre: str, par: float, limites: tuple, grados: float = KP_GRADOS) -> str:
+    """El de posición de la junta `nombre`, con su par de bloqueo (N·m), que da a `grados` de error."""
+    return (f'<position name={quoteattr(nombre)} joint={quoteattr(nombre)} kp="{_n(par / math.radians(grados))}" '
             f'forcerange="{_n(-par)} {_n(par)}" ctrlrange="{_n(limites[0])} {_n(limites[1])}"/>')
 
 
