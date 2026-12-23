@@ -10,7 +10,8 @@ const ESQUEMA_CONJUNTO: &str = include_str!("../../../contratos/conjunto.schema.
 /// Los campos de un conjunto.
 pub fn conjunto() -> Value {
     forma(
-        &serde_json::from_str(ESQUEMA_CONJUNTO).expect("contratos/conjunto.schema.json no es JSON"),
+        &serde_json::from_str(ESQUEMA_CONJUNTO)
+            .expect("contratos/conjunto.schema.json is not JSON"),
     )
 }
 
@@ -89,10 +90,10 @@ fn dato(s: &Value, e: &Value, defs: &Value) -> String {
         };
     }
     match (s["$ref"].as_str(), e["type"].as_str()) {
-        (Some("#/$defs/ruta"), _) => "ruta".into(),
+        (Some("#/$defs/ruta"), _) => "path".into(),
         (_, Some("string")) if *e == defs["id"] => "id".into(),
-        (_, Some("number")) => "número".into(),
-        (_, Some("string")) => "texto".into(),
+        (_, Some("number")) => "number".into(),
+        (_, Some("string")) => "text".into(),
         (_, otro) => otro.unwrap_or("?").into(),
     }
 }
@@ -151,7 +152,7 @@ mod pruebas {
         assert!(f["piezas"][0]["colocacion"]["giro?"].is_object());
         assert_eq!(
             f["uniones?"][0]["tornillo"]["designacion"],
-            "texto: Métrica por largo bajo cabeza, p. ej. «M2x8»."
+            "text: Métrica por largo bajo cabeza, p. ej. «M2x8»."
         );
         assert!(f["gravedad?"].as_str().unwrap().contains("[0, 0, -1]"));
         assert!(f["piezas"][0]["id"]
@@ -166,7 +167,7 @@ mod pruebas {
     #[test]
     fn una_lista_de_numeros_se_dice_por_sus_topes() {
         let l = |min: u64, max: Value| json!({ "type": "array", "items": { "type": "number" }, "minItems": min, "maxItems": max });
-        assert_eq!(forma(&l(2, json!(2))), "[número, número]");
-        assert_eq!(forma(&l(1, Value::Null)), "[número, …]");
+        assert_eq!(forma(&l(2, json!(2))), "[number, number]");
+        assert_eq!(forma(&l(1, Value::Null)), "[number, …]");
     }
 }
