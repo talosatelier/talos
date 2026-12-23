@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from .calculo import CONVERGE_PCT, Final, lo_apartado, margenes
 from .caso import Planteo
 from .fallos import Fallo
@@ -27,8 +27,8 @@ def rigidez(material: str) -> dict:
     tabla = json.loads(RIGIDEZ.read_text(encoding="utf-8"))["materiales"]
     x = next((v for k, v in tabla.items() if k.lower() == material.strip().lower()), None)
     if x is None:
-        raise Fallo("material_sin_rigidez", f"TALOS no sabe cómo de rígido es el {material}: solo tiene "
-                                            f"{' y '.join(tabla)}.")
+        raise Fallo("material_sin_rigidez", f"TALOS does not know how stiff {material} is: it only has "
+                                            f"{' and '.join(tabla)}.")
     return x
 
 
@@ -109,17 +109,17 @@ def guardar(carpeta: Path, ident: str, datos: Datos, p: Planteo, pieza_sha256: s
     for i, (nombre, gira, v) in enumerate(r.zonas):
         fichero = f"apoyo_{i}.u8"
         (carpeta / fichero).write_bytes(v[vertices].astype(np.uint8).tobytes())
-        texto = f"atornillada a la rueda loca de {nombre}: gira libre" if gira else f"atornillada a {nombre}"
+        texto = f"screwed to the idler of {nombre}: it turns freely" if gira else f"screwed to {nombre}"
         apoyos.append({"tipo": "gira" if gira else "empotrado", "vertices": fichero, "texto": _corto(texto)})
     modulo = np.linalg.norm(u.astype(float), axis=1)
     lado = float(np.ptp(x, axis=0).max())
-    tension = {"id": "von_mises", "nombre": "Tensión de von Mises", "unidad": "MPa", "componentes": 1,
+    tension = {"id": "von_mises", "nombre": "Von Mises stress", "unidad": "MPa", "componentes": 1,
                "fichero": "von_mises.f32", "min": float(vm.min()), "max": float(vm.max())}
     aviso = lo_apartado(r)         # con él, la escala de color llega hasta lo más alto: el máximo del resto no manda
     if aviso is None and float(vm.min()) < r.maximo < float(vm.max()):
         tension["tope_escala"] = _v(r.maximo)
     if len(p.flechas) > CARGAS_MAX:
-        raise Fallo("demasiadas_cargas", f"A {p.pieza} le llegan más de {CARGAS_MAX} fuerzas: no se pueden enseñar.")
+        raise Fallo("demasiadas_cargas", f"More than {CARGAS_MAX} forces reach {p.pieza}: they cannot be shown.")
     sim = {
         "formato": "talos-simulacion/1", "id": ident, "tipo": "elementos_finitos", "titulo": _titulo(p, aviso),
         "conjunto": datos.conjunto_id, "pieza": p.pieza, "pieza_sha256": pieza_sha256,
@@ -132,7 +132,7 @@ def guardar(carpeta: Path, ident: str, datos: Datos, p: Planteo, pieza_sha256: s
         "numeros": _numeros(p, f),
         "malla": {"sistema": "pieza", "unidad": "mm", "n_vertices": len(x), "n_triangulos": len(tri),
                   "vertices": "vertices.f32", "triangulos": "triangulos.u32"},
-        "campos": [tension, {"id": "desplazamiento", "nombre": "Desplazamiento", "unidad": "mm", "componentes": 3,
+        "campos": [tension, {"id": "desplazamiento", "nombre": "Displacement", "unidad": "mm", "componentes": 3,
                              "fichero": "desplazamiento.f32", "min": float(modulo.min()), "max": float(modulo.max())}],
         "presentacion": {"campo": "von_mises",
                          "deformada": {"campo": "desplazamiento", "factor": factor(lado, float(modulo.max())),
@@ -151,74 +151,74 @@ def guardar(carpeta: Path, ident: str, datos: Datos, p: Planteo, pieza_sha256: s
 def _titulo(p: Planteo, aviso: tuple | None) -> str:
     """Lo que la ventana enseña siempre, encima de la pieza: si lo apartado manda, se dice aquí."""
     if aviso is None:
-        return f"Tensiones en {p.pieza}"
-    return f"Tensiones en {p.pieza} · OJO: {_n(aviso[0])} MPa {aviso[1]}, {_veces(aviso[2])} el máximo del resto"
+        return f"Stress in {p.pieza}"
+    return f"Stress in {p.pieza} · WARNING: {_n(aviso[0])} MPa {aviso[1]}, {_veces(aviso[2])} the maximum elsewhere"
 
 
 def _veces(x: float) -> str:
-    return f"×{_n(x, 2)}" if math.isfinite(x) else "muy por encima de"
+    return f"×{_n(x, 2)}" if math.isfinite(x) else "far above"
 
 
 def _supuestos(p: Planteo, material: dict, poisson: float) -> list:
-    impresa = "La impresa no lo es"
+    impresa = "The printed part is not"
     if p.plastico is not None:
-        impresa = f"La impresa lleva el {round(100 * p.plastico)} % de ese plástico"
+        impresa = f"The printed part has {round(100 * p.plastico)}% of that plastic"
     if p.seccion is not None and p.seccion["sigma_maciza_mpa"] > 0:
         veces = p.seccion["sigma_mpa"] / p.seccion["sigma_maciza_mpa"]
-        impresa += f": en su sección peor la tensión sube ×{_n(veces)} (cuenta de «Aguanta»)"
+        impresa += f": in its worst section the stress goes up ×{_n(veces)} (worked out by “Holds”)"
     else:
-        impresa += ": la tensión sube, sin calcular cuánto"
-    return [f"Maciza e igual en todas direcciones, de {p.material} con E {_num(material['young_xy_mpa'])} MPa "
-            f"({material['fuente'].split(':')[0]}) y ν {_num(poisson)}. {impresa}.",
-            f"Pesa {_n(float(np.linalg.norm(p.peso)))} N, repartidos en todo su volumen; deformaciones pequeñas y lineales."]
+        impresa += ": the stress goes up, by how much is not calculated"
+    return [f"Solid and equal in every direction, made of {p.material} with E {_num(material['young_xy_mpa'])} MPa "
+            f"({material['fuente'].split(':')[0]}) and ν {_num(poisson)}. {impresa}.",
+            f"It weighs {_n(float(np.linalg.norm(p.peso)))} N, spread over its whole volume; small and linear deformations."]
 
 
 def _no_cubre(p: Planteo, material: dict) -> list:
-    return ["No dice si aguanta: eso lo contesta «Aguanta», que mira también los tornillos y el aplastamiento.",
-            f"Las capas: entre ellas el {p.material} cede antes (E {_num(material['young_z_mpa'])} MPa y no "
-            f"{_num(material['young_xy_mpa'])}) y se rompe con menos.",
-            "Golpes, vibración, cansancio y calor.",
-            "Los demás casos de «Aguanta»: aquí solo está el peor." if not p.sin_mirar else
-            "Los demás casos. Este es el peor de los que «Aguanta» ha calculado, pero ha dejado cosas de esta pieza sin "
-            "calcular: puede haber uno peor."]
+    return ["It does not say whether it holds: “Holds” answers that, and it also looks at the screws and the bearing.",
+            f"The layers: between them {p.material} gives sooner (E {_num(material['young_z_mpa'])} MPa and not "
+            f"{_num(material['young_xy_mpa'])}) and breaks with less.",
+            "Impacts, vibration, fatigue and heat.",
+            "The other cases of “Holds”: only the worst one is here." if not p.sin_mirar else
+            "The other cases. This is the worst of those “Holds” has calculated, but it has left things of this part not "
+            "calculated: there may be a worse one."]
 
 
 def _comprobacion(p: Planteo, f: Final) -> dict:
     def miles(n: int) -> str:
-        return f"{n:,}".replace(",", " ")
+        return f"{n:,}"
     a, b = len(f.gruesa.modelo.volumenes), len(f.fina.modelo.volumenes)
-    texto = (f"Dos mallas, de {miles(a)} y {miles(b)} tetraedros: la tensión máxima cambia un {_n(f.cambio_pct, 2)} % y lo "
-             f"que se mueve, un {_n(f.cambio_movimiento_pct, 2)} %")
-    texto += "." if f.converge else f". Más del {_num(CONVERGE_PCT)} %: NO converge, los números no son de fiar."
-    texto += (f" Los apoyos hacen {_n(np.linalg.norm(f.fina.fuerza))} N y {_n(np.linalg.norm(f.fina.momento) / 1000)} N·m, "
-              "iguales y contrarios a las cargas.")
+    texto = (f"Two meshes, of {miles(a)} and {miles(b)} tetrahedra: the maximum stress changes by {_n(f.cambio_pct, 2)}% and the "
+             f"displacement, by {_n(f.cambio_movimiento_pct, 2)}%")
+    texto += "." if f.converge else f". More than {_num(CONVERGE_PCT)}%: it does NOT converge, the numbers are not reliable."
+    texto += (f" The supports make {_n(np.linalg.norm(f.fina.fuerza))} N and {_n(np.linalg.norm(f.fina.momento) / 1000)} N·m, "
+              "equal and opposite to the loads.")
     return {"texto": texto, "error_pct": _v(f.cambio_pct, 2)}
 
 
 def _numeros(p: Planteo, f: Final) -> list:
     r, (menor, mayor) = f.fina, margenes(p)
-    aparte = "tornillos y cargas" if r.esquina is None else "tornillos, cargas y esquinas vivas"
-    donde = f"a más de {_n(menor, 2)} mm de {aparte}"
+    aparte = "screws and loads" if r.esquina is None else "screws, loads and sharp corners"
+    donde = f"more than {_n(menor, 2)} mm away from {aparte}"
     if _n(menor, 2) != _n(mayor, 2):
-        donde += f" (hasta {_n(mayor, 2)} mm, según el sitio)"
+        donde += f" (up to {_n(mayor, 2)} mm, depending on the place)"
     aviso, out = lo_apartado(r), []
     if aviso is not None:
-        out.append({"nombre": f"OJO: lo más cargado está {aviso[1]}", "valor": _v(aviso[0]), "unidad": "MPa",
-                    "nota": f"{_veces(aviso[2])} la tensión máxima del resto. Ese número cambia con la malla, pero la pieza trabaja "
-                            "ahí: no te quedes con el de abajo"})
-    out += [{"nombre": "Tensión máxima" if aviso is None else "Tensión máxima del resto", "valor": _v(r.maximo),
-             "unidad": "MPa", "nota": donde + ("" if f.converge else "; NO converge")},
-            {"nombre": "Pico junto a tornillos y cargas", "valor": _v(r.pico), "unidad": "MPa",
-             "nota": "no es de fiar: se toman rígidos y ahí la tensión sube con cada malla"}]
+        out.append({"nombre": f"WARNING: the highest stress is {aviso[1]}", "valor": _v(aviso[0]), "unidad": "MPa",
+                    "nota": f"{_veces(aviso[2])} the maximum stress elsewhere. That number changes with the mesh, but the part does work "
+                            "there: do not settle for the one below"})
+    out += [{"nombre": "Maximum stress" if aviso is None else "Maximum stress elsewhere", "valor": _v(r.maximo),
+             "unidad": "MPa", "nota": donde + ("" if f.converge else "; it does NOT converge")},
+            {"nombre": "Peak next to screws and loads", "valor": _v(r.pico), "unidad": "MPa",
+             "nota": "not reliable: they are taken as rigid and the stress there goes up with each mesh"}]
     if r.esquina is not None:
-        cambia = f" (aquí, un {_n(f.cambio_esquina_pct, 2)} %)" if f.cambio_esquina_pct is not None else ""
-        out.append({"nombre": "Pico en esquinas vivas", "valor": _v(r.esquina), "unidad": "MPa",
-                    "nota": f"sin redondeo no hay un número fijo: cambia con la malla{cambia}"})
-    out.append({"nombre": "Se mueve como mucho", "valor": _v(r.movimiento), "unidad": "mm",
-                "nota": "maciza; la impresa, más" + ("" if f.converge else "; NO converge")})
+        cambia = f" (here, by {_n(f.cambio_esquina_pct, 2)}%)" if f.cambio_esquina_pct is not None else ""
+        out.append({"nombre": "Peak at sharp corners", "valor": _v(r.esquina), "unidad": "MPa",
+                    "nota": f"without a rounding there is no fixed number: it changes with the mesh{cambia}"})
+    out.append({"nombre": "Largest displacement", "valor": _v(r.movimiento), "unidad": "mm",
+                "nota": "solid; the printed part, more" + ("" if f.converge else "; it does NOT converge")})
     out += _de_aguanta(p, f.seccion)
     # La ventana solo dibuja fuerzas, y aparta entera la simulación que traiga otra cosa en `cargas` (§9.9).
-    out += [{"nombre": "Par aplicado (sin flecha)", "valor": _v(float(np.linalg.norm(c.vector))), "unidad": c.unidad,
+    out += [{"nombre": "Applied torque (no arrow)", "valor": _v(float(np.linalg.norm(c.vector))), "unidad": c.unidad,
              "nota": c.texto.split(": ", 1)[1]} for c in p.flechas if c.tipo == "par"]
     return out
 
@@ -229,13 +229,13 @@ def _de_aguanta(p: Planteo, aqui: dict | None) -> list:
     s = p.seccion
     if s is None:
         return []
-    nota = f"por su fórmula{s['sube']}; aquí no se compara: es justo donde entra la carga"
+    nota = f"by its formula{s['sube']}; not compared here: it is right where the load enters"
     if aqui is not None:
         rama = aqui["ramas"][0]
-        nota = (f"por su fórmula{s['sube']}; aquí, la viga con las fuerzas de ese corte, {_n(rama['sigma_formula_mpa'])}, y en "
-                f"su punto peor, de von Mises, {_n(rama['von_mises_max_mpa'])}")
-    de_quien = "; no es el de la pieza: queda algo sin calcular" if p.sin_mirar else ""
-    return [{"nombre": "Sección peor de «Aguanta», maciza", "valor": _v(s["sigma_maciza_mpa"]), "unidad": "MPa",
+        nota = (f"by its formula{s['sube']}; here, the beam with the forces of that cut, {_n(rama['sigma_formula_mpa'])}, and at "
+                f"its worst point, von Mises, {_n(rama['von_mises_max_mpa'])}")
+    de_quien = "; not the one of the part: something is left not calculated" if p.sin_mirar else ""
+    return [{"nombre": "Worst section of “Holds”, solid", "valor": _v(s["sigma_maciza_mpa"]), "unidad": "MPa",
              "nota": nota},
-            {"nombre": "Esa sección, impresa", "valor": _v(s["sigma_mpa"]), "unidad": "MPa",
-             "nota": f"la que usa «Aguanta», coeficiente {_n(s['coeficiente'])}{de_quien}"}]
+            {"nombre": "That section, printed", "valor": _v(s["sigma_mpa"]), "unidad": "MPa",
+             "nota": f"the one “Holds” uses, safety factor {_n(s['coeficiente'])}{de_quien}"}]
