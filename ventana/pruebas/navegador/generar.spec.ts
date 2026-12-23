@@ -477,7 +477,7 @@ test.describe('tan poco texto como en el boceto C', () => {
       await expect(page.locator('[data-gasto]').first()).toBeVisible()
       await expect(page.locator('.panel--derecha [data-marca="version-anterior"]')).toHaveCount(4)
       await expect(page.locator('[data-leyenda-antes]')).toHaveText('hecho con una versión anterior de la prueba')
-      await expect(page.locator('.panel--derecha button[data-orden="encaja"] .fila__sub')).toHaveAttribute('title', /sin medir en el componente/)
+      await expect(page.locator('.panel--derecha button[data-orden="encaja"] .fila__sub')).toHaveAttribute('title', /without measuring them on the component/)
     } finally {
       await a.cerrar()
     }
