@@ -37,8 +37,8 @@ class Peticion:
 def _numero(nombre: str, v, minimo: float, maximo):
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= minimo or (
             maximo is not None and v > maximo):
-        rango = f"> {minimo:g}" + ("" if maximo is None else f" y ≤ {maximo:g}")
-        raise PeticionMal(f"«{nombre}» tiene que ser un número {rango} (llegó {v!r:.40})")
+        rango = f"> {minimo:g}" + ("" if maximo is None else f" and ≤ {maximo:g}")
+        raise PeticionMal(f"“{nombre}” has to be a number {rango} (got {v!r:.40})")
     return float(v)
 
 
@@ -46,13 +46,13 @@ def leer(trabajo: dict, carpeta_base) -> Peticion:
     por_papel, umbrales, parametros = entradas_por_papel(trabajo, carpeta_base, ORDEN, PAPELES)
     desconocidos = sorted(set(parametros) - set(PARAMETROS))
     if desconocidos:
-        raise PeticionMal(f"parámetros desconocidos: {', '.join(desconocidos)} (la orden admite "
+        raise PeticionMal(f"unknown parameters: {', '.join(desconocidos)} (the command accepts "
                           f"{', '.join(PARAMETROS)})")
     valores = {k: (None if parametros.get(k) is None else _numero(k, parametros[k], *PARAMETROS[k]))
                for k in PARAMETROS}
     if umbrales:
-        raise PeticionMal("la petición trae umbrales (" + ", ".join(sorted(umbrales)) + "); esta orden no los "
-                          "admite: el coeficiente va en el parámetro coeficiente_min")
+        raise PeticionMal("the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this command does not "
+                          "accept them: the safety factor goes in the parameter coeficiente_min")
     return Peticion(conjunto=por_papel["conjunto"][0], solidos=por_papel["solido"], fichas=por_papel["ficha"],
                     medidas=por_papel["medida"], impresiones=por_papel["impresion"], cargas=por_papel["cargas"][0],
                     simulacion=por_papel["simulacion"][0], materiales=(por_papel["materiales"] or [None])[0],

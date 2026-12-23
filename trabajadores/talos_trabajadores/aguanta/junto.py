@@ -24,11 +24,11 @@ ACABA_MM = 0.5                     # la tira no sale por el otro lado de lo anch
 TOPE_CAPAS = 10.0                  # lo mismo, para lo que va de capa a capa junto a una esquina (D-202)
 PERFIL_GRADOS = 5.0                # el corte casi de través a la tira: la esquina, de perfil en su plano (D-292)
 CAPAS_GRADOS = 15.0                # un corte vale para una tira si su normal va a menos de esto de ella (D-202, D-292)
-DEMASIADOS = f"tiene más de {MAX_SITIOS} cambios de forma que podrían mandar y no se miden todos"
-FUERA = "hay un hueco tan alargado o con la punta tan afilada que se sale de lo que vale su fórmula"
-SIN_SECCION = "hay un cambio de forma que podría mandar y no tiene al lado ninguna sección calculada de través"
-SIN_TIRA = ("hay una esquina viva sin ninguna sección de través a sus dos tiras: lo que va de capa a capa junto a ella no se "
-            "calcula")
+DEMASIADOS = f"it has more than {MAX_SITIOS} shape changes that could govern and not all are measured"
+FUERA = "there is an opening so long or with such a sharp tip that it is outside the range of its formula"
+SIN_SECCION = "there is a shape change that could govern and has no section calculated straight across next to it"
+SIN_TIRA = ("there is a sharp corner with no section straight across either of its two strips: what goes from layer to layer next "
+            "to it is not calculated")
 LEJOS_MM = 5.0                     # la sección con la que se juzga un cambio de forma que no tiene ninguna al lado
 JUSTO_MM = 1e-4                    # una sección a menos de esto de una arista no está a ninguno de sus dos lados
 TOCA_MM = 0.25                     # el punto está en la sección si cae a esto o menos de ella

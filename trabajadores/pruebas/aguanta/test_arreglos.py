@@ -33,7 +33,7 @@ class Base(C.ConCarpeta):
         self.assertEqual(fila["estado"], "sin_tramo")
         # sosteniendo, su corte solo lleva su peso; en bloqueo pasa además el par de bloqueo camino del servo (encargo
         # D5b, H4: antes decía «solo lleva el peso»): pieza_sin_sujecion por el par (test_revision_d5)
-        self.assertNotIn("solo lleva el peso", fila["texto"])
+        self.assertNotIn("only carries the weight", fila["texto"])
         # su corte con el servo lleva su peso: el de su nodo (el muslo y sus dos tornillos), contra la masa de medir
         medida = json.loads(f[PA.PS.MEDIDAS[R.MUSLO]])
         m_muslo = medida["datos"]["masa"]["valor_g"]
@@ -60,8 +60,8 @@ class Base(C.ConCarpeta):
         self.assertAlmostEqual(a["fuerza_n"], 1.21, delta=0.01)                   # el servo, la tibia y el pie
         par = next(j for j in cargas["juntas"] if j["id"] == "rodilla")["par_bloqueo_nm"]
         self.assertAlmostEqual(a["par_bloqueo_nm"], par, places=6)
-        self.assertIn("no declara dónde se sujeta", a["texto"])
-        self.assertTrue(any("la base del conjunto (muslo)" in x and "dónde se sujeta al mundo" in x
+        self.assertIn("does not declare where it is held", a["texto"])
+        self.assertTrue(any("the base of the assembly (muslo)" in x and "where it is held to the world" in x
                             for x in rec["alcance"]["no_cubre"]))
         self.assertNotEqual(rec["codigo"], "aguanta")
 
@@ -84,8 +84,8 @@ class CargasCompletas(C.ConCarpeta):
                         if k["momento_eje_nm"] is not None:
                             k["momento_eje_nm"] /= 4
             return json.dumps(c).encode()
-        for nombre, cambio, palabra in (("sin_bloqueo", sin_bloqueo, "falta el caso bloqueo_rodilla"),
-                                        ("par4", par_entre_4, "par de bloqueo de la junta es 0,52")):
+        for nombre, cambio, palabra in (("sin_bloqueo", sin_bloqueo, "case bloqueo_rodilla of joint rodilla is missing"),
+                                        ("par4", par_entre_4, "the stall torque of the joint is 0.52")):
             with self.subTest(nombre):
                 f, _ = C.sana(cambiar={PA.CARGAS: cambio})
                 rec = self.con(f, nombre=nombre)[0]
@@ -318,7 +318,7 @@ class SinCamino(C.ConCarpeta):
         zonas = rec["datos"]["zonas_sin_calcular"]
         self.assertEqual({z["pieza"] for z in zonas}, {"tibia"})
         # una por cada punto de carga que deja de estar mirado: el pie, por el brazo del plato, y la rueda loca, por el otro
-        for z, entra in zip(zonas, ("carga pie", "(apoyo)")):
+        for z, entra in zip(zonas, ("load pie", "(apoyo)")):
             self.assertIn(entra, z["motivo"])
             self.assertTrue(20 < z["desde_mm"] < 23 and 22.5 < z["hasta_mm"] < 25, z)
         self.assertEqual(len(zonas), 2)
@@ -342,7 +342,7 @@ class ParDeLaJuntaEnHorquilla(C.ConCarpeta):
             rec, salida = self.con(f, nombre="par_junta")
         # y lo que el reparto entre los dos brazos no ve llega a quien decide las zonas
         self.assertLessEqual({("tibia", c, "horquilla") for c in ("sostener_rodilla", "bloqueo_rodilla")}, visto)
-        self.assertTrue(any("se carga entero al brazo de la salida" in x for x in rec["alcance"]["no_cubre"]))
+        self.assertTrue(any("is put entirely on the arm of the output" in x for x in rec["alcance"]["no_cubre"]))
         est = [x for x in C.estaciones(rec, salida) if x["pieza"] == "tibia" and abs(x["s_mm"] - 9.0) < 1e-6]
         # brazo de 12 × 3 flexado por el par a lo largo del eje de la junta (3 mm en la dirección del eje):
         # σ = M·c/I = M·1000·6/(3·12³/12) = M·6/(3·12²)·1000 MPa

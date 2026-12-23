@@ -140,12 +140,12 @@ class LoQueNoSeMira(ConPieza):
         """0.4.0, de pie: «impresa tumbada: coeficiente 1,418»; tumbada, no se sabe (la cota del hueco baja de 1)."""
         de_pie, _, _ = self.de(F.marco(lado=5.0, abre=8.0, alto=17.16, de_pie=True), "de_pie")
         self.assertEqual(de_pie["codigo"], "seccion_no_aguanta", de_pie["mensaje"])
-        self.assertNotIn("coeficiente 1,", de_pie["mensaje"])
+        self.assertNotIn("safety factor 1.", de_pie["mensaje"])
         zonas = de_pie["datos"]["zonas_sin_calcular"]
         self.assertEqual({z["pieza"] for z in zonas}, {"tibia"})
         # la del hueco y, desde D-292, la de sus cuatro esquinas a 115°, que no tienen ningún corte de través a sus tiras
-        self.assertTrue(any("los dos lados del hueco" in z["motivo"] for z in zonas), zonas)
-        self.assertTrue(all("los dos lados del hueco" in z["motivo"] or z["motivo"] == JU.SIN_TIRA for z in zonas), zonas)
+        self.assertTrue(any("the two sides of the opening" in z["motivo"] for z in zonas), zonas)
+        self.assertTrue(all("the two sides of the opening" in z["motivo"] or z["motivo"] == JU.SIN_TIRA for z in zonas), zonas)
 
     def test_sin_material_en_una_seccion_o_sin_equilibrio_no_hay_coeficiente(self):
         """D-173, tres de los sitios que ninguna prueba miraba."""
@@ -157,15 +157,15 @@ class LoQueNoSeMira(ConPieza):
             return geo
         with unittest.mock.patch.object(O, "_geometria_de_estaciones", con_un_hueco):
             rec, _, _ = self.de(hecha, "vacia")
-        self.assertTrue(any("no hay material en la recta" in m for _, m in self.zonas(rec)))
+        self.assertTrue(any("there is no material on the straight line" in m for _, m in self.zonas(rec)))
         self.assertIsNone(rec["datos"]["coeficiente_min"])
         with unittest.mock.patch.object(O, "AREA_MIN_MM2", 200.0):
             rec, _, _ = self.de(hecha, "sin_material")
-        self.assertIn(("tibia", "el camino recto entre sus cargas se sale del material"), self.zonas(rec))
+        self.assertIn(("tibia", "the straight path between its loads leaves the material"), self.zonas(rec))
         self.assertIsNone(rec["datos"]["coeficiente_min"])
         with unittest.mock.patch.object(O, "_equilibrio", lambda *a: False):
             rec, _, _ = self.de(hecha, "sin_equilibrio")
-        self.assertEqual(self.zonas(rec), {("tibia", "sus cargas no se equilibran")})
+        self.assertEqual(self.zonas(rec), {("tibia", "its loads do not balance")})
         self.assertIsNone(rec["datos"]["coeficiente_min"])
 
     def test_lo_que_solo_es_una_cota_deja_zona_y_no_se_da_como_coeficiente(self):
@@ -174,7 +174,7 @@ class LoQueNoSeMira(ConPieza):
         forma = F._con_plato(cajas(5.0, (-10, -9, 10, 60), (9, 34, 30, 38)), 5.0)
         c = F._conjunto(100.0, (0, 57, F.Z0 + 2.5), (0, 1, 0), 5.0, quieta=True, mas=((20.0, (27, 36, F.Z0 + 2.5)),))
         rec, peor, est = self.de(F._ficheros(forma, c))
-        [cota] = [z["cota"] for z in rec["datos"]["zonas_sin_calcular"] if "traba" in z["motivo"]]
+        [cota] = [z["cota"] for z in rec["datos"]["zonas_sin_calcular"] if "if what jams" in z["motivo"]]
         self.assertLess(cota, 1.0)
         self.assertAlmostEqual(min(e["coeficiente"] for e in est if e["caso"] == BLOQUEO), cota, places=3)
         self.assertGreater(peor[BLOQUEO]["coeficiente"], 1.0)
@@ -190,13 +190,13 @@ class LoQueNoSeMira(ConPieza):
             return self.de(F._ficheros(F._con_plato(forma, 5.0), c), f"x{x}")
         pegado, peor, _ = con(3.8)
         self.assertGreater(peor[SOSTENER]["coeficiente"], 1.0)
-        [cota] = [z["cota"] for z in pegado["datos"]["zonas_sin_calcular"] if "hueco justo detrás" in z["motivo"] and
+        [cota] = [z["cota"] for z in pegado["datos"]["zonas_sin_calcular"] if "opening right behind" in z["motivo"] and
                   z["caso"] == SOSTENER]
         self.assertLess(cota, 0.74)
         self.assertEqual(pegado["codigo"], "zona_sin_calcular", pegado["mensaje"])
         for x in (None, -4.0):
             rec, peor, _ = con(x)
-            self.assertFalse([m for _, m in self.zonas(rec) if "hueco justo detrás" in m], x)
+            self.assertFalse([m for _, m in self.zonas(rec) if "opening right behind" in m], x)
             self.assertGreater(peor[SOSTENER]["coeficiente"], 1.0)
 
     def test_cada_motivo_de_una_duda_deja_zona_si_con_el_no_llega_al_minimo(self):

@@ -20,10 +20,10 @@ from . import secciones as SE
 def de_los_caminos(ctx, t, arb, cortes: list):
     """1: lo que ningún corte mira del camino de cada carga."""
     if arb is None:
-        ctx.sin_calcular(t.pieza, None, None, "es tan fina que no se ve por dónde va la carga por dentro de ella")
+        ctx.sin_calcular(t.pieza, None, None, "it is so thin that it cannot be seen which way the load goes inside it")
         return
     for i in arb.sueltas:
-        ctx.sin_calcular(t.pieza, None, None, f"no se ve por dónde va por dentro del material lo que entra por {arb.nombres[i]}")
+        ctx.sin_calcular(t.pieza, None, None, f"it cannot be seen which way what enters through {arb.nombres[i]} goes inside the material")
     malla = arb.red.malla
     secciones = RA.Secciones([(c.punto, c.n, c.e1, c.e2, c.rama.maciza, c.fiable) for c in cortes])
     for c in arb.caminos:
@@ -35,9 +35,9 @@ def de_los_caminos(ctx, t, arb, cortes: list):
             s = (q - t.origen) @ t.u
             p = q[len(q) // 2]
             ctx.sin_calcular(t.pieza, float(s.min()), float(s.max()),
-                             f"por ahí pasa, camino de la sujeción, lo que entra por {c.nombre} (junto a "
-                             f"{', '.join(str(round(float(x), 1)).replace('.', ',') for x in p)} mm) y no se ha podido cortar "
-                             "de través")
+                             f"what enters through {c.nombre} goes that way to where the part is held (next to "
+                             f"{', '.join(str(round(float(x), 1)) for x in p)} mm) and it could not be cut "
+                             "straight across")
 
 
 def _seguidos(indices: list, cada: int) -> list:
@@ -54,16 +54,16 @@ def _seguidos(indices: list, cada: int) -> list:
 # 2 y 3: los cambios de forma y lo que solo se sabe acotar
 # ------------------------------------------------------------------------------------------------------------------
 DUDAS = {
-    "cota": "el material va de lado y por varias ramas, y solo se sabe que no pasa de lo que daría cada una con toda la "
-            "carga",
-    "traba": "si lo que se traba no es lo más lejano, el par de bloqueo sale por ahí y no llega; el conjunto no dice qué se "
-             "traba",
-    "apoyo": "no se sabe cuánto empuja ahí el eje de la rueda loca cuando algo se traba",
-    "horquilla": "entre los brazos, el reparto de la carga depende de cuánto cede cada uno y de lo que los junta",
-    "marco": "los dos lados del hueco flexan cada uno por su cuenta, y solo se sabe que no pasa de lo que da calcularlos "
-             "como un marco",
-    "detras": "tiene un hueco justo detrás de donde se une al resto de la pieza, y solo se sabe que la tensión en su borde no "
-              "pasa de la del peor sitio"}
+    "cota": "the material goes sideways and through several branches, and all that is known is that the stress is not above what each "
+            "one would have with the whole load",
+    "traba": "if what jams is not the farthest thing, the stall torque leaves through there and it does not reach the minimum; the "
+             "assembly does not say what jams",
+    "apoyo": "it is not known how hard the axis of the idler pushes there when something jams",
+    "horquilla": "between the arms, how the load is shared depends on how much each one gives and on what joins them",
+    "marco": "the two sides of the opening bend each on its own, and all that is known is that the stress is not above what "
+             "calculating them as a frame gives",
+    "detras": "it has an opening right behind where it joins the rest of the part, and all that is known is that the stress at its "
+              "edge is not above that of the worst place"}
 
 
 def dudosas(filas: list, minimo: float) -> list:

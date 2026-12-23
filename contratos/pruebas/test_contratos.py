@@ -248,7 +248,7 @@ class DeclaracionesDeOrden(unittest.TestCase):
         marcados = {}
         for fichero, declaracion in ordenes().items():
             for campo, esquema in declaracion["entrada"]["properties"].items():
-                dice = re.search(r"\b[Rr]ecibos? de `(\w+)`", esquema.get("description", "").split(".")[0])
+                dice = re.search(r"\b(?:[Rr]ecibos? de|[Rr]eceipts? of) `(\w+)`", esquema.get("description", "").split(".")[0])
                 with self.subTest(orden=fichero, campo=campo):
                     self.assertEqual(dice and dice.group(1), esquema.get("x-recibo-de"))
                 if "x-recibo-de" in esquema:

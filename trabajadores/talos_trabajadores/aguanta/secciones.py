@@ -89,7 +89,7 @@ def propiedades(g) -> Propiedades:
             vertices.append(np.asarray(h.coords))
     a, sx, sy, ixx, iyy, ixy = tot
     if a <= 0:
-        raise ValueError("cara sin área")
+        raise ValueError("face without area")
     c = np.array([sx / a, sy / a])
     cxx = iyy - a * c[0] ** 2                     # ∫x'²
     cyy = ixx - a * c[1] ** 2                     # ∫y'²
@@ -280,6 +280,7 @@ class Carga:
     par_eje: tuple | None = None   # (dirección, N·m): el par de una junta que entra aquí (va a la rama más cercana)
     extra: dict = field(default_factory=dict)
     tornillos: list = field(default_factory=list)    # [EnTornillo]: la misma carga, repartida donde entra
+    masa: str | None = None        # if it is a weight, the id of its mass; None: what a cut brings
 
 
 @dataclass

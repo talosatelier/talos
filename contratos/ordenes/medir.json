@@ -2,7 +2,7 @@
   "formato": "talos-orden/1",
   "nombre": "medir",
   "version": "0.2.0",
-  "descripcion": "Mide el sólido de una pieza (STEP, o malla STL cerrada desde la 0.2.0): volumen, caja, centro de masas e inercia, y saca su malla con huella (de un STL, la malla es el propio fichero). Con el recibo de `se_imprime` de este mismo STEP (o de una malla suya, dándola) o de este mismo STL, da la masa de la pieza impresa.",
+  "descripcion": "Measures the solid of a part (STEP, or a closed STL mesh since 0.2.0): volume, box, center of mass and inertia, and writes its mesh with a fingerprint (for an STL, the mesh is the file itself). With the `se_imprime` receipt of this same STEP (or of a mesh of it, giving that mesh) or of this same STL, it gives the mass of the printed part.",
   "marcas": {
     "solo_lectura": true,
     "idempotente": true,
@@ -16,23 +16,23 @@
     ],
     "properties": {
       "solido": {
-        "description": "Ruta de la pieza: un STEP (`.step`, `.stp`) con un solo sólido cerrado, o un STL (`.stl`, binario o ASCII, en mm) que sea un sólido: cerrado (cada arista en dos triángulos), orientado hacia fuera, de un solo cuerpo y sin triángulos degenerados. En su orientación de impresión (+Z arriba, apoyado en z = 0). Se distingue por la extensión.",
+        "description": "Path of the part: a STEP (`.step`, `.stp`) with a single closed solid, or an STL (`.stl`, binary or ASCII, in mm) that is a solid: closed (each edge in two triangles), facing outward, with a single body and no degenerate triangles. In its print orientation (+Z up, resting on z = 0). They are told apart by the extension.",
         "type": "string",
         "x-papel": "solido"
       },
       "malla": {
-        "description": "Ruta de un STL de esta pieza (el que sacó una medida anterior). Si se da, no se genera otro: se comprueba que es de este sólido. Con una pieza en STL, solo vale ese mismo fichero (la misma huella).",
+        "description": "Path of an STL of this part (the one an earlier measurement wrote). If given, no other is generated: it is checked that it is of this solid. For a part in STL, only that same file is valid (the same fingerprint).",
         "type": "string",
         "x-papel": "malla"
       },
       "impresion": {
-        "description": "Ruta del recibo de `se_imprime` de esta pieza. De él salen los gramos. Si laminó este mismo STEP, basta con esto; si laminó un STL, hay que dar también `malla`. Con una pieza en STL, el recibo tiene que ser de ese mismo STL (su huella).",
+        "description": "Path of the receipt of `se_imprime` for this part. The grams come from it. If it sliced this same STEP, this is enough; if it sliced an STL, `malla` has to be given too. For a part in STL, the receipt has to be of that same STL (its fingerprint).",
         "type": "string",
         "x-papel": "impresion",
         "x-recibo-de": "se_imprime"
       },
       "tolerancia_malla_mm": {
-        "description": "Desvío máximo entre la malla y el sólido. Si falta, el de serie de la orden. Con una pieza en STL no se admite: la malla es la pieza.",
+        "description": "Maximum deviation between the mesh and the solid. If missing, the default of the command. Not accepted for a part in STL: the mesh is the part.",
         "type": "number",
         "exclusiveMinimum": 0
       }
@@ -52,7 +52,7 @@
     ],
     "properties": {
       "solido": {
-        "description": "Qué se leyó: número de sólidos, caras, si está cerrado. De un STL, además `geometria: malla`, `triangulos`, `formato` (`binario` o `ascii`) y `cascaras` (1 más los huecos cerrados de dentro); sus caras son sus triángulos.",
+        "description": "What was read: number of solids, faces, whether it is closed. For an STL, also `geometria: malla`, `triangulos`, `formato` (`binario` or `ascii`) and `cascaras` (1 plus the closed voids inside); its faces are its triangles.",
         "type": [
           "object",
           "null"
@@ -65,35 +65,35 @@
         ]
       },
       "caja_mm": {
-        "description": "`min` y `max`, en el sistema del sólido.",
+        "description": "`min` and `max`, in the coordinate system of the solid.",
         "type": [
           "object",
           "null"
         ]
       },
       "centro_mm": {
-        "description": "Centro de masas con densidad uniforme.",
+        "description": "Center of mass with uniform density.",
         "type": [
           "array",
           "null"
         ]
       },
       "giro2_mm2": {
-        "description": "Tensor de inercia respecto al centro de masas dividido por la masa (3 × 3, mm²), con densidad uniforme: por la masa da la inercia.",
+        "description": "Inertia tensor about the center of mass divided by the mass (3 × 3, mm²), with uniform density: multiplied by the mass, it gives the inertia.",
         "type": [
           "array",
           "null"
         ]
       },
       "masa": {
-        "description": "`valor_g` (null sin laminado), `origen` (`laminado` o `sin_laminar`), `gramos_soporte`, y la huella del recibo de impresión del que sale.",
+        "description": "`valor_g` (null without slicing), `origen` (`laminado` or `sin_laminar`), `gramos_soporte`, and the fingerprint of the print receipt it comes from.",
         "type": [
           "object",
           "null"
         ]
       },
       "malla": {
-        "description": "`ruta`, `sha256`, `triangulos`, `tolerancia_mm` y `generada`. La malla que saca esta medida tiene la `ruta` relativa a `contexto.ruta_detalle` (`salida/malla/…`); la dada en `malla`, la de esa entrada, relativa a la carpeta base. De una pieza en STL, la propia pieza, con `es_la_pieza: true` y `tolerancia_mm: null`.",
+        "description": "`ruta`, `sha256`, `triangulos`, `tolerancia_mm` and `generada`. The mesh written by this measurement has its `ruta` relative to `contexto.ruta_detalle` (`salida/malla/…`); the one given in `malla`, that of the input, relative to the base folder. For a part in STL, the part itself, with `es_la_pieza: true` and `tolerancia_mm: null`.",
         "type": [
           "object",
           "null"

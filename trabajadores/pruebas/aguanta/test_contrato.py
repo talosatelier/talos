@@ -22,31 +22,32 @@ from ._comun import PA
 
 # Lo que tiene que nombrar el mensaje de cada caso
 NOMBRA = {
-    "rodilla-sana": ("Por cálculo aguanta", "tibia"),
-    "rodilla-sana-sintetica": ("Por cálculo aguanta", "tibia"),
-    "rodilla-de-serie": ("La pieza tibia no aguanta", "bloqueo_rodilla"),
-    "rodilla-pared-fina": ("La pieza tibia no aguanta", "ni el relleno 100 %, ni tumbarla"),
-    "rodilla-capas-en-contra": ("La pieza tibia no aguanta", "tumbada", "coeficiente 1,1"),
-    "rodilla-tornillo-al-borde": ("frente_3", "distancia al borde", "a 3 mm del borde"),
+    "rodilla-sana": ("By calculation it holds", "tibia"),
+    "rodilla-sana-sintetica": ("By calculation it holds", "tibia"),
+    "rodilla-de-serie": ("Part tibia does not hold", "bloqueo_rodilla"),
+    "rodilla-pared-fina": ("Part tibia does not hold", "neither 100% infill, nor printing it lying down"),
+    "rodilla-capas-en-contra": ("Part tibia does not hold", "lying down", "safety factor 1.1"),
+    "rodilla-tornillo-al-borde": ("frente_3", "distancia al borde", "3 mm from the edge"),
     "rodilla-material-desconocido": ("ABS", "tibia"),
-    "rodilla-cargas-ajenas": ("otro conjunto",),
-    "cargas-rotas": ("no se lee como JSON",),
-    "cargas-que-no-cuadran": ("tibia–servo_rodilla", "sostener_rodilla", "no cuadra"),
+    "rodilla-cargas-ajenas": ("another assembly",),
+    "cargas-rotas": ("it cannot be read as JSON",),
+    "cargas-que-no-cuadran": ("tibia–servo_rodilla", "sostener_rodilla", "is not at the center of its connections"),
     "rodilla-pieza-sin-impresion": ("tibia",),
     "materiales-sin-fuente": ("fuente",),
     "solido-sin-pasar": ("piezas/tibia.step",),
-    "pata-dos-servos": ("La pieza tibia no aguanta", "bloqueo_rodilla"),
-    "materiales-de-quien-pide": ("Por cálculo aguanta", "coeficiente mínimo 5,7", "tibia"),
+    "pata-dos-servos": ("Part tibia does not hold", "bloqueo_rodilla"),
+    "materiales-de-quien-pide": ("By calculation it holds", "lowest safety factor 5.7", "tibia"),
     "cargas-retocadas": ("cargas.json", "recibos/simula.json"),
-    "simulacion-de-otra-orden": ("recibos/tibia.se_imprime.json", "no de simula"),
-    "coeficiente-de-quien-pide": ("Por cálculo aguanta", "coeficiente mínimo 0,57", "(mínimo 0,1)"),
-    "brazos-estrechos": ("La pieza tibia no aguanta", "bloqueo_rodilla", "tibia en PETG"),
-    "lengueta-entre-tornillos": ("La pieza tibia no aguanta", "sostener_rodilla", "veces la de la viga por el agujero de 2,4 mm"),
-    "placa-con-agujero": ("La pieza tibia no aguanta", "2,23 veces la de la viga por el agujero de 8 mm"),
-    "hueco-de-lados-torcidos": ("No se sabe si aguanta", "los dos lados del hueco", "podría bajar hasta 0,5", "no es el de la pieza"),
-    "rodilla-puente-fino": ("La pieza tibia no aguanta", "bloqueo_rodilla"),
-    "brazo-de-lado": ("La pieza tibia no aguanta", "sostener_rodilla"),
-    "ranura-atravesada": ("La pieza tibia no aguanta", "veces la de la viga por el hueco de 13 mm de ancho"),
+    "simulacion-de-otra-orden": ("recibos/tibia.se_imprime.json", "not of simula"),
+    "coeficiente-de-quien-pide": ("By calculation it holds", "lowest safety factor 0.57", "(minimum 0.1)"),
+    "brazos-estrechos": ("Part tibia does not hold", "bloqueo_rodilla", "tibia en PETG"),
+    "lengueta-entre-tornillos": ("Part tibia does not hold", "sostener_rodilla", "times that of the beam because of the 2.4 mm hole"),
+    "placa-con-agujero": ("Part tibia does not hold", "2.23 times that of the beam because of the 8 mm hole"),
+    "hueco-de-lados-torcidos": ("It is not known whether it holds", "the two sides of the opening", "it could go down to 0.5",
+                                "it is not the one of the part"),
+    "rodilla-puente-fino": ("Part tibia does not hold", "bloqueo_rodilla"),
+    "brazo-de-lado": ("Part tibia does not hold", "sostener_rodilla"),
+    "ranura-atravesada": ("Part tibia does not hold", "times that of the beam because of the 13 mm wide opening"),
 }
 
 # Un caso que espera un error sin trabajo lo da el núcleo antes de llamar a la operación (contratos/README.md)
@@ -76,13 +77,14 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
     def test_el_alcance_dice_lo_que_la_concentracion_no_cubre(self):
         """D-174: lo que sigue sin cubrir va en cada recibo, también en los que se paran antes de calcular."""
         from talos_trabajadores.aguanta import recibo as RB
-        for que in ("cortante y la torsión junto a un cambio de forma se toman sin concentrar", "dos cambios de forma cercanos no se suman",
-                    "lo que va de capa a capa a media hondura junto a la esquina", "Un resalte en el grueso",
-                    "en sus cantos, a media hondura, es de 2,3 a 4,6 veces eso",
-                    "la parte de la pieza por la que no va el camino de ninguna carga declarada no se mira",
-                    "se traba donde el conjunto no declara ninguna carga no se mira", "entra por lo que tiene más cerca",
-                    "se mira desde el borde de su cabeza", "los dos lados de un hueco que no es redondo",
-                    "una esquina viva: en el papel su tensión no tiene límite", "sin probetas con agujeros"):
+        for que in ("the shear and the torsion next to a shape change are taken without concentration",
+                    "two shape changes close to each other are not added up",
+                    "what goes from layer to layer at mid-depth next to the corner", "A raised area in the thickness",
+                    "at its edges, at mid-depth, it is 2.3 to 4.6 times that",
+                    "the area of the part that the path of no declared load goes through is not looked at",
+                    "jams where the assembly declares no load is not looked at", "enters through the material it has nearest",
+                    "is looked at from the edge of its head", "the two sides of an opening that is not round",
+                    "a sharp corner: on paper its stress has no limit", "without test parts with holes"):
             with self.subTest(que=que):
                 self.assertTrue(any(que in x for x in RB.alcance(None)["no_cubre"]))
 
