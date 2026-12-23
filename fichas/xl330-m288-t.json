@@ -3,7 +3,7 @@
   "nombre": "XL330-M288-T",
   "fabricante": "ROBOTIS",
   "tipo": "actuador",
-  "nota": "Sistema del componente = el del STEP oficial: origen en el eje de salida, +Z hacia el plato, +Y hacia el lado corto (el eje queda a 9,5 mm del borde de arriba). El cuerpo va de z = -19,5 a z = 3,5; el plato, hasta z = 6,5. Las posiciones del plato son con el plato como viene dibujado (a cero). La rueda loca trasera («X330 IDLER») es un accesorio: el plano la dibuja aparte. Todo sale de documentos de ROBOTIS, menos cómo se mueve (`actuador.dinamica`), que lo midió Rhoban con un servo de verdad y lo publicó. TALOS NO HA MEDIDO NINGUNO (ningún dato está en «medido»). Que MicroDuck use la variante M288 es deducción; la carcasa es común a la familia XL330. Zonas (encargo D1, 1-12-2026): las dos regletas de los conectores se midieron en el STEP oficial; el sitio del cable por detrás del cuerpo es un supuesto (ver cada zona).",
+  "nota": "The component's coordinate system = that of the official STEP: origin on the output axis, +Z towards the output plate, +Y towards the short side (the axis is 9.5 mm from the top edge). The body goes from z = -19.5 to z = 3.5; the output plate, up to z = 6.5. The positions of the output plate are with the plate as it comes drawn (at zero). The rear idler (“X330 IDLER”) is an accessory: the drawing shows it separately. Everything comes from ROBOTIS documents, except how it moves (`actuador.dinamica`), which Rhoban measured with a real servo and published. TALOS HAS NOT MEASURED ANY (no value is in “medido”). That MicroDuck uses the M288 variant is a deduction; the casing is common to the XL330 family. Zones (brief D1, 1-12-2026): the two connector headers were measured in the official STEP; the room for the cable behind the body is an assumption (see each zone).",
   "fuentes": [
     {
       "id": "emanual",
@@ -11,30 +11,30 @@
       "url": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/",
       "leida": "2026-11-28",
       "sha256": "a336b9e3333295355870c48ccd99736596d175e61cf9b52f5b4602b0f67806b7",
-      "nota": "Tabla de especificaciones y las imágenes de «How to Assemble»."
+      "nota": "Table of specifications and the images of “How to Assemble”."
     },
     {
       "id": "plano",
-      "titulo": "ROBOTIS, plano X330 (XL,XC-330.pdf, 28-May-20, «for reference only»)",
+      "titulo": "ROBOTIS, X330 drawing (XL,XC-330.pdf, 28-May-20, “for reference only”)",
       "url": "https://www.robotis.com/service/download.php?no=1986",
       "leida": "2026-11-29",
       "sha256": "948b707cb26a64501c03fc45b1a9557b69a554dd5d6934f02e8e6f86cf2b46c2"
     },
     {
       "id": "step",
-      "titulo": "ROBOTIS, sólido X330 (XL,XC-330.stp)",
+      "titulo": "ROBOTIS, X330 solid (XL,XC-330.stp)",
       "url": "https://www.robotis.com/service/download.php?no=1987",
       "leida": "2026-11-29",
       "sha256": "e2f7b060801a1d6a21f23bca2554f29a402f7d73b8498cb201c9e6adf3139eb6",
-      "nota": "15 sólidos; medido con CadQuery (cajas y cilindros). No entra en el repo: no dice con qué licencia se puede redistribuir (D-004)."
+      "nota": "15 solids; measured with CadQuery (boxes and cylinders). It does not go into the repo: it does not say under which licence it can be redistributed (D-004)."
     },
     {
       "id": "bam",
-      "titulo": "Rhoban, BAM: modelo m1 ajustado sobre un Dynamixel XL330-M288-T (bam/params/xl330/m1.json, Apache-2.0)",
+      "titulo": "Rhoban, BAM: model m1 fitted on a Dynamixel XL330-M288-T (bam/params/xl330/m1.json, Apache-2.0)",
       "url": "https://github.com/Rhoban/bam/blob/a3d02daa3d97c0af5736bc9f47b3209537db7141/bam/params/xl330/m1.json",
       "leida": "2026-12-23",
       "sha256": "3774df0ea9e329b9e1ae6b1debb18d701d674a84006def89e23f90e38883acf2",
-      "nota": "Medido por un tercero, no por el fabricante ni por TALOS. Sus ensayos son a 7,5 V nominales y con la ganancia P entre 50 y 300: a los 5 V recomendados y con la de fábrica (400) no hay ensayo, es la misma ley eléctrica llevada fuera de lo medido. No dice cuántos servos se midieron. No lleva el rozamiento que crece con la carga."
+      "nota": "Measured by a third party, not by the manufacturer or by TALOS. Its tests are at a nominal 7.5 V and with the P gain between 50 and 300: at the recommended 5 V and with the factory gain (400) there is no test, it is the same electrical law taken outside what was measured. It does not say how many servos were measured. It does not include the friction that grows with the load."
     }
   ],
   "masa_g": {
@@ -59,7 +59,7 @@
       "valor": 26.0,
       "estado": "fuente",
       "fuente": "emanual",
-      "nota": "D: 23 de cuerpo + 3 de plato (plano). Con rueda loca, 29."
+      "nota": "D: 23 of body + 3 of output plate (drawing). With the idler, 29."
     }
   },
   "temperatura_c": {
@@ -78,7 +78,7 @@
     "valor": "Engineering Plastic",
     "estado": "fuente",
     "fuente": "emanual",
-    "nota": "No dice qué plástico: no hay propiedades para calcular el arrancamiento de la rosca."
+    "nota": "It does not say which plastic: there are no properties to calculate the pull-out of the thread."
   },
   "formas": [
     {
@@ -96,7 +96,7 @@
       ],
       "estado": "fuente",
       "fuente": "step",
-      "nota": "20 × 34 × 23 del plano; la caja del STEP da lo mismo."
+      "nota": "20 × 34 × 23 from the drawing; the box of the STEP gives the same."
     },
     {
       "tipo": "cilindro",
@@ -115,7 +115,7 @@
       "largo": 3,
       "estado": "fuente",
       "fuente": "plano",
-      "nota": "Plato de Ø16 que sobresale 3 mm (plano); en el STEP llega a z = 6,5."
+      "nota": "Output plate of Ø16 that sticks out 3 mm (drawing); in the STEP it reaches z = 6.5."
     },
     {
       "tipo": "cilindro",
@@ -134,7 +134,7 @@
       "largo": 3,
       "estado": "fuente",
       "fuente": "plano",
-      "nota": "Rueda loca de Ø16 y 3 mm (plano, «X330 IDLER»): accesorio."
+      "nota": "Idler of Ø16 and 3 mm (drawing, “X330 IDLER”): an accessory."
     }
   ],
   "fijaciones": [
@@ -149,7 +149,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -159,16 +159,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -179,13 +179,13 @@
           "valor": 3.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -199,7 +199,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -209,16 +209,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -229,13 +229,13 @@
           "valor": 3.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -249,7 +249,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -259,16 +259,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -279,13 +279,13 @@
           "valor": 3.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -299,7 +299,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -309,16 +309,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -329,13 +329,13 @@
           "valor": 3.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -349,7 +349,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -359,16 +359,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -379,13 +379,13 @@
           "valor": 4.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -399,7 +399,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -409,16 +409,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -429,13 +429,13 @@
           "valor": 4.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -449,7 +449,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -459,16 +459,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -479,13 +479,13 @@
           "valor": 4.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -499,7 +499,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -509,16 +509,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 15.0,
           "estado": "fuente",
           "fuente": "step",
-          "nota": "El agujero de Ø1,6 atraviesa el cuerpo (15 mm) y lo comparten el tornillo de delante y el de detrás: si se usan los dos, se reparten ese largo."
+          "nota": "The Ø1.6 hole goes through the body (15 mm) and is shared by the front screw and the rear one: if both are used, they split that length between them."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -529,13 +529,13 @@
           "valor": 4.5,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Entrada de Ø2 antes del agujero de Ø1,6 (detalle del plano; medido igual en el STEP)."
+          "nota": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -549,7 +549,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -559,16 +559,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», plato. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -579,7 +579,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -593,7 +593,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -603,16 +603,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», plato. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -623,7 +623,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -637,7 +637,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -647,16 +647,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», plato. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -667,7 +667,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -681,7 +681,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -691,16 +691,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», plato. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -711,7 +711,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -725,7 +725,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -735,16 +735,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», rueda loca. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -755,7 +755,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -769,7 +769,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -779,16 +779,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», rueda loca. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -799,7 +799,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -813,7 +813,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -823,16 +823,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», rueda loca. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -843,7 +843,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     },
     {
@@ -857,7 +857,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Medido en el STEP oficial; coincide con las cotas del plano."
+        "nota": "Measured in the official STEP; it matches the dimensions of the drawing."
       },
       "eje": [
         0,
@@ -867,16 +867,16 @@
       "rosca": {
         "tipo": "forma_rosca_en_plastico",
         "designacion": {
-          "valor": "M2 autorroscante",
+          "valor": "M2 self-tapping",
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «Using M2 Tapping Screw». El largo depende del grosor de lo que se atornilla."
+          "nota": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "profundidad_util_mm": {
           "valor": 3.0,
           "estado": "fuente",
           "fuente": "plano",
-          "nota": "Plano: «4-Ø1.6 HOLE DP3.0 (Max.)», rueda loca. En el STEP el agujero mide 2,9. El e-manual da por bueno un M2x6 con bastidor de 3 mm y avisa de que un M2x8 choca con la carcasa."
+          "nota": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "diametro_agujero_mm": {
           "valor": 1.6,
@@ -887,7 +887,7 @@
       "par_apriete_nm": {
         "valor": null,
         "estado": "no_publicado",
-        "nota": "ROBOTIS no da par de apriete ni en el e-manual ni en el plano."
+        "nota": "ROBOTIS gives no tightening torque, neither in the e-manual nor in the drawing."
       }
     }
   ],
@@ -909,10 +909,10 @@
           -19.5
         ]
       },
-      "para": "clavija de tres pines enchufada y su cable saliendo por la cara trasera",
+      "para": "three-pin plug, plugged in, and its cable coming out through the rear face",
       "estado": "supuesto",
       "fuente": "step",
-      "nota": "SUPUESTO sin fuente: sitio para doblar un cable de ≈ 1,3 mm de diámetro al salir de la clavija; nadie ha medido la clavija ni el cable; medir con un servo real. Lo de fuente: x, y y la cara z = -19,5 salen del STEP oficial (medido por la sesión principal el 1-12-2026: regleta de tres pines en x 6,1 a 9,9, y -14 a -4, z -16,4 a -7,2, con la boca hacia -Z; entre la boca y la cara trasera del cuerpo, z -16,4 a -19,5, está libre y la clavija sale por esa cara). La profundidad de 4 mm por detrás de la cara trasera (z -23,5) es el supuesto: por eso la zona entera va como «supuesto»."
+      "nota": "ASSUMED with no source: room to bend a cable ≈ 1.3 mm in diameter as it comes out of the plug; nobody has measured the plug or the cable; measure with a real servo. What comes from a source: x, y and the face z = -19.5 come from the official STEP (measured by the main session on 1-12-2026: three-pin header at x 6.1 to 9.9, y -14 to -4, z -16.4 to -7.2, with its opening towards -Z; between the opening and the rear face of the body, z -16.4 to -19.5, it is clear and the plug comes out through that face). The depth of 4 mm behind the rear face (z -23.5) is the assumption: that is why the whole zone goes as “supuesto”."
     },
     {
       "id": "cable_2",
@@ -931,10 +931,10 @@
           -19.5
         ]
       },
-      "para": "clavija de tres pines enchufada y su cable saliendo por la cara trasera",
+      "para": "three-pin plug, plugged in, and its cable coming out through the rear face",
       "estado": "supuesto",
       "fuente": "step",
-      "nota": "SUPUESTO sin fuente: sitio para doblar un cable de ≈ 1,3 mm de diámetro al salir de la clavija; nadie ha medido la clavija ni el cable; medir con un servo real. Lo de fuente: x, y y la cara z = -19,5 salen del STEP oficial (medido por la sesión principal el 1-12-2026: regleta de tres pines en x -9,9 a -6,1, y -14 a -4, z -16,4 a -7,2, con la boca hacia -Z; entre la boca y la cara trasera del cuerpo, z -16,4 a -19,5, está libre y la clavija sale por esa cara). La profundidad de 4 mm por detrás de la cara trasera (z -23,5) es el supuesto: por eso la zona entera va como «supuesto»."
+      "nota": "ASSUMED with no source: room to bend a cable ≈ 1.3 mm in diameter as it comes out of the plug; nobody has measured the plug or the cable; measure with a real servo. What comes from a source: x, y and the face z = -19.5 come from the official STEP (measured by the main session on 1-12-2026: three-pin header at x -9.9 to -6.1, y -14 to -4, z -16.4 to -7.2, with its opening towards -Z; between the opening and the rear face of the body, z -16.4 to -19.5, it is clear and the plug comes out through that face). The depth of 4 mm behind the rear face (z -23.5) is the assumption: that is why the whole zone goes as “supuesto”."
     }
   ],
   "actuador": {
@@ -947,7 +947,7 @@
         ],
         "estado": "fuente",
         "fuente": "step",
-        "nota": "Plano: a 9,5 mm del borde de arriba y centrado en los 20 mm."
+        "nota": "Drawing: 9.5 mm from the top edge and centered in the 20 mm."
       },
       "direccion": [
         0,
@@ -1048,49 +1048,49 @@
     "carga_radial_n": {
       "valor": null,
       "estado": "no_publicado",
-      "nota": "Ni el e-manual ni el plano dan carga admisible en el eje."
+      "nota": "Neither the e-manual nor the drawing gives an allowable load on the shaft."
     },
     "carga_axial_n": {
       "valor": null,
       "estado": "no_publicado",
-      "nota": "Ni el e-manual ni el plano dan carga admisible en el eje."
+      "nota": "Neither the e-manual nor the drawing gives an allowable load on the shaft."
     },
     "dinamica": {
       "inercia_rotor_kgm2": {
         "valor": 0.001609,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "armature = 0,001609112."
+        "nota": "armature = 0.001609112."
       },
       "rozamiento_seco_nm": {
         "valor": 0.01909,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "friction_base = 0,019093597."
+        "nota": "friction_base = 0.019093597."
       },
       "rozamiento_viscoso_nms_rad": {
         "valor": 0.003924,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "friction_viscous = 0,003923501."
+        "nota": "friction_viscous = 0.003923501."
       },
       "kt_nm_a": {
         "valor": 0.3706,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "kt = 0,370623075."
+        "nota": "kt = 0.370623075."
       },
       "resistencia_ohm": {
         "valor": 3.452,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "R = 3,452252367."
+        "nota": "R = 3.452252367."
       },
       "error_a_par_maximo_grados": {
         "valor": 49.8,
         "estado": "fuente",
         "fuente": "bam",
-        "nota": "Calculado: con la ganancia P de fábrica, 400 (e-Manual, Position P Gain), y la ley del firmware que usa BAM, 256·885/(400·4096) vueltas = 49,78°. No depende de la tensión. Con otra P, es otro."
+        "nota": "Calculated: with the factory P gain, 400 (e-Manual, Position P Gain), and the law of the firmware that BAM uses, 256·885/(400·4096) turns = 49.78°. It does not depend on the voltage. With another P, it is another."
       }
     }
   }

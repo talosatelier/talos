@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-ficha/1",
-  "title": "Ficha de un componente comprado (v0, borrador)",
-  "description": "Lo que TALOS sabe de un componente que no se imprime: cotas, masa, fijaciones y, si es un actuador, eje y par. Cada dato dice de dónde sale: `fuente` (leído en un documento del fabricante, o en una medida publicada por un tercero, que la ficha lista en `fuentes` con su huella), `medido` (con el componente en la mano; la nota dice con qué y cuándo), `supuesto` (la nota dice por qué), `no_publicado` (el fabricante no lo da) o `sin_leer` (publicado, pero nadie lo ha leído todavía). Solo `medido` deja a `encaja` decir «pasa» (D-048); un dato sin valor que una orden necesita la deja en «no evaluable». Milímetros, gramos, grados y N·m, en el sistema propio del componente (el de su sólido).",
+  "title": "Datasheet of a bought component (v0, draft)",
+  "description": "What TALOS knows about a component that is not printed: dimensions, mass, fixings and, if it is an actuator, axis and torque. Each value says where it comes from: `fuente` (read in a document of the manufacturer, or in a measurement published by a third party, which the datasheet lists in `fuentes` with its fingerprint), `medido` (with the component in hand; the note says with what and when), `supuesto` (the note says why), `no_publicado` (the manufacturer does not give it) or `sin_leer` (published, but nobody has read it yet). Only `medido` lets `encaja` say «pasa» (D-048); a value that is missing and that a command needs leaves it at «no evaluable». Millimetres, grams, degrees and N·m, in the component's own coordinate system (that of its solid).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -48,11 +48,11 @@
       "$ref": "#/$defs/positivo"
     },
     "centro_de_masas_mm": {
-      "description": "Centro de masas del componente entero, en su sistema propio. Lo usa `simula`; si falta (o no tiene valor), toma el centro de volumen de sus `formas` con densidad uniforme y lo da por supuesto.",
+      "description": "Center of mass of the whole component, in its own coordinate system. `simula` uses it; if it is missing (or has no value), it takes the center of volume of its `formas` with uniform density and treats it as assumed.",
       "$ref": "#/$defs/punto"
     },
     "caja_mm": {
-      "description": "Medidas exteriores, en los ejes del componente.",
+      "description": "Outer dimensions, along the component's axes.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -73,7 +73,7 @@
       }
     },
     "formas": {
-      "description": "La envolvente del componente como suma de formas simples, en su propio sistema. Es el sólido que usan `encaja` y `simula`: lo construye la orden, no hay fichero de CAD (el del fabricante no entra si no se puede redistribuir). Cada forma dice a qué parte pertenece: lo de `salida` y `apoyo` gira con el eje.",
+      "description": "The envelope of the component as a sum of simple shapes, in its own coordinate system. It is the solid that `encaja` and `simula` use: the command builds it, there is no CAD file (the manufacturer's does not go in if it cannot be redistributed). Each shape says which part it belongs to: what is `salida` or `apoyo` turns with the axis.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -100,14 +100,14 @@
       "$ref": "#/$defs/texto"
     },
     "fijaciones": {
-      "description": "Dónde se atornilla. Puede estar vacía.",
+      "description": "Where it is screwed. It can be empty.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/fijacion"
       }
     },
     "zonas": {
-      "description": "Sitios que el componente necesita libres de todo lo demás del conjunto: la boca de un conector y su cable, el paso de una herramienta, la salida de aire. No son material: no entran en choques, masas, `simula` ni `aguanta`; solo `encaja` mira que ningún otro cuerpo (piezas, otros componentes, tornillos) las ocupe, montado y al girar cada junta. Pueden solaparse con las `formas` de su propio componente (un conector está dentro del cuerpo) y entre sí.",
+      "description": "Places the component needs clear of everything else in the assembly: the opening of a connector and its cable, the way in for a tool, the air outlet. They are not material: they do not count in collisions, masses, `simula` or `aguanta`; only `encaja` checks that no other body (parts, other components, screws) takes them up, assembled and when turning each joint. They can overlap the `formas` of their own component (a connector is inside the body) and each other.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/zona"
@@ -171,7 +171,7 @@
           "pattern": "^https://"
         },
         "leida": {
-          "description": "Fecha de lectura, AAAA-MM-DD, o null si todavía no se ha leído.",
+          "description": "Date it was read, YYYY-MM-DD, or null if it has not been read yet.",
           "type": [
             "string",
             "null"
@@ -179,7 +179,7 @@
           "pattern": "^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$"
         },
         "sha256": {
-          "description": "Huella de la copia leída (la copia no entra en el repo, D-004).",
+          "description": "Fingerprint of the copy that was read (the copy does not go into the repo, D-004).",
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         },
@@ -189,7 +189,7 @@
       }
     },
     "numero": {
-      "description": "Un número con su procedencia.",
+      "description": "A number with its provenance.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -317,7 +317,7 @@
       ]
     },
     "positivo": {
-      "description": "Un número mayor que cero con su procedencia.",
+      "description": "A number greater than zero with its provenance.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -446,7 +446,7 @@
       ]
     },
     "punto": {
-      "description": "Un punto con su procedencia.",
+      "description": "A point with its provenance.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -583,7 +583,7 @@
       ]
     },
     "texto": {
-      "description": "Un texto con su procedencia.",
+      "description": "A text with its provenance.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -711,7 +711,7 @@
       ]
     },
     "parte": {
-      "description": "`cuerpo`: la parte fija. `salida`: lo que gira con el eje (el plato). `apoyo`: gira libre en el lado opuesto al eje.",
+      "description": "`cuerpo`: the fixed part. `salida`: what turns with the axis (the output plate). `apoyo`: turns freely on the side opposite the axis.",
       "enum": [
         "cuerpo",
         "salida",
@@ -719,7 +719,7 @@
       ]
     },
     "forma": {
-      "description": "Una caja alineada con los ejes (`min`, `max`) o un cilindro (`centro` de una base, `eje`, `radio`, `largo`). `estado` y `fuente` dicen de dónde salen sus cotas, como en cualquier dato.",
+      "description": "A box aligned with the axes (`min`, `max`) or a cylinder (`centro` of one base, `eje`, `radio`, `largo`). `estado` and `fuente` say where its dimensions come from, as in any value.",
       "type": "object",
       "required": [
         "tipo",
@@ -828,7 +828,7 @@
           "$ref": "#/$defs/punto"
         },
         "eje": {
-          "description": "Dirección en la que entra el tornillo.",
+          "description": "Direction in which the screw goes in.",
           "$ref": "#/$defs/vec3"
         },
         "rosca": {
@@ -841,7 +841,7 @@
           ],
           "properties": {
             "tipo": {
-              "description": "`forma_rosca_en_plastico`: el tornillo autorroscante hace la rosca en el plástico del componente. `metrica`: rosca ya hecha. `paso`: agujero pasante, sin rosca.",
+              "description": "`forma_rosca_en_plastico`: the self-tapping screw makes the thread in the plastic of the component. `metrica`: a thread already made. `paso`: a through hole, without a thread.",
               "enum": [
                 "forma_rosca_en_plastico",
                 "metrica",
@@ -852,15 +852,15 @@
               "$ref": "#/$defs/texto"
             },
             "profundidad_util_mm": {
-              "description": "Largo de agujero en el que el tornillo puede agarrar, contado desde el final del tramo libre; en uno de `paso`, lo que mide de una cara a la otra.",
+              "description": "Length of hole in which the screw can grip, counted from the end of the clear stretch; in a `paso` one, what it measures from one face to the other.",
               "$ref": "#/$defs/positivo"
             },
             "diametro_agujero_mm": {
-              "description": "Diámetro del agujero donde agarra el tornillo; en uno de `paso`, del agujero por el que pasa (`encaja` lo compara con el tornillo y con su cabeza).",
+              "description": "Diameter of the hole where the screw grips; in a `paso` one, of the hole it goes through (`encaja` compares it with the screw and with its head).",
               "$ref": "#/$defs/positivo"
             },
             "tramo_libre_mm": {
-              "description": "Largo de entrada más ancho, en el que el tornillo no agarra, contado desde la cara del componente.",
+              "description": "Length of the wider entry, in which the screw does not grip, counted from the face of the component.",
               "$ref": "#/$defs/numero"
             }
           }
@@ -896,7 +896,7 @@
           }
         },
         "rango_grados": {
-          "description": "[mínimo, máximo] mecánico, o null si gira sin tope.",
+          "description": "[minimum, maximum] mechanical, or null if it turns without a stop.",
           "type": [
             "array",
             "null"
@@ -928,7 +928,7 @@
           }
         },
         "par_bloqueo": {
-          "description": "Par con el eje parado, por tensión. No es par continuo.",
+          "description": "Torque with the axis stopped, by voltage. It is not continuous torque.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -987,7 +987,7 @@
       }
     },
     "dinamica": {
-      "description": "Cómo se mueve el servo, medido en uno de verdad. Va entero o no va. Lo usa quien exporta a un simulador (`talos_trabajadores.exportar`); ningún veredicto depende de él.",
+      "description": "How the servo moves, measured on a real one. It goes whole or not at all. Whoever exports to a simulator uses it (`talos_trabajadores.exportar`); no verdict depends on it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1000,33 +1000,33 @@
       ],
       "properties": {
         "inercia_rotor_kgm2": {
-          "description": "La del rotor y los engranajes, vista en el eje de salida (la `armature` de un simulador).",
+          "description": "That of the rotor and the gears, seen at the output shaft (the `armature` of a simulator).",
           "$ref": "#/$defs/positivo_con_valor"
         },
         "rozamiento_seco_nm": {
-          "description": "El que no depende ni de la velocidad ni de la carga.",
+          "description": "The friction that depends neither on the speed nor on the load.",
           "$ref": "#/$defs/positivo_con_valor"
         },
         "rozamiento_viscoso_nms_rad": {
-          "description": "El que crece con la velocidad, sin el freno eléctrico.",
+          "description": "The friction that grows with the speed, without the electrical braking.",
           "$ref": "#/$defs/positivo_con_valor"
         },
         "kt_nm_a": {
-          "description": "Par por amperio, en el eje de salida.",
+          "description": "Torque per ampere, at the output shaft.",
           "$ref": "#/$defs/positivo_con_valor"
         },
         "resistencia_ohm": {
-          "description": "La del motor. Con `kt_nm_a` da el freno eléctrico, kt²/R, que se suma al rozamiento viscoso.",
+          "description": "That of the motor. With `kt_nm_a` it gives the electrical braking, kt²/R, which is added to the viscous friction.",
           "$ref": "#/$defs/positivo_con_valor"
         },
         "error_a_par_maximo_grados": {
-          "description": "Error de posición con el que da su par de bloqueo, con la ganancia de fábrica.",
+          "description": "Position error at which it gives its stall torque, with the factory gain.",
           "$ref": "#/$defs/positivo_con_valor"
         }
       }
     },
     "positivo_con_valor": {
-      "description": "Como `positivo`, y con número: sin él no se puede usar.",
+      "description": "Like `positivo`, and with a number: without it, it cannot be used.",
       "allOf": [
         {
           "$ref": "#/$defs/positivo"
@@ -1041,7 +1041,7 @@
       ]
     },
     "geometria": {
-      "description": "Una caja alineada con los ejes (`min`, `max`) o un cilindro (`centro` de una base, `eje`, `radio`, `largo`): las mismas cotas que una forma, sin parte ni estado.",
+      "description": "A box aligned with the axes (`min`, `max`) or a cylinder (`centro` of one base, `eje`, `radio`, `largo`): the same dimensions as a shape, without part or state.",
       "type": "object",
       "required": [
         "tipo"
@@ -1096,7 +1096,7 @@
       ]
     },
     "zona": {
-      "description": "Un sitio que tiene que quedar libre. `parte`: con qué parte del componente se mueve (como en `formas`). `estado` es el de todas sus cotas: si alguna es `supuesto`, la zona entera va como `supuesto` y la nota dice qué cota sale de fuente y cuál no; `encaja` da `falla` (`zona_invadida`) si se invade una zona `fuente` o `medido` y «a mirar» (`zona_supuesta_invadida`) si se invade una `supuesto`.",
+      "description": "A place that has to stay clear. `parte`: which part of the component it moves with (as in `formas`). `estado` is that of all its dimensions: if any of them is `supuesto`, the whole zone goes as `supuesto` and the note says which dimension comes from a source and which does not; `encaja` gives `falla` (`zona_invadida`) if a `fuente` or `medido` zone is invaded and «a mirar» (`zona_supuesta_invadida`) if a `supuesto` one is.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -1126,7 +1126,7 @@
           "$ref": "#/$defs/geometria"
         },
         "para": {
-          "description": "Qué necesita ese sitio, en palabras llanas.",
+          "description": "What that place needs, in plain words.",
           "type": "string",
           "minLength": 1
         },

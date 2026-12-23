@@ -417,7 +417,7 @@ fits. What is common (the request by roles, the stop with its code, the process,
   the assumed nut (0.8·d); in plastic, metal or insert, the tip past the entry face of the part where it threads (if it
   sticks out the other
   side, it is left to review); and the metric size
-  the datasheet's thread names («M2 autorroscante» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
+  the datasheet's thread names («M2 self-tapping» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
   each joint swept from one limit to the other (the child's group, with the actuator's output and bearing) with the
   clearance to what does not rotate; a screw's head is also checked against the components of its own `une` (its shank is
   not: the datasheet does not draw the hole) and, assembled and along its step, against the printed part it threads into

@@ -57,7 +57,7 @@ class RodillaHorquilla(C.ConCarpeta):
             self.assertEqual(z["aire_min_mm"], 0)
             mirar = una(d["a_mirar"], tipo="zona_supuesta_invadida", zona=zona)
             self.assertEqual((mirar["cuerpo"], mirar["donde"]), ("tibia", "as assembled"))
-            self.assertIn("SUPUESTO sin fuente", mirar["texto"])
+            self.assertIn("ASSUMED with no source", mirar["texto"])
         self.assertFalse(any(i["cuerpo"] == "muslo" for z in d["zonas"] for i in z["invasiones"]))
         self.assertEqual(sum(x["tipo"] == "zona_supuesta_invadida" for x in d["a_mirar"]), 2)
         self.assertNotIn("paso_justo", [x["tipo"] for x in d["a_mirar"]])        # 0,25 de aire al deslizar
