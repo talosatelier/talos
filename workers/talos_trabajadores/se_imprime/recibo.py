@@ -140,7 +140,7 @@ def laminado_para_datos(d: dict) -> dict:
     """El resultado del laminado sin lo voluminoso: de `settings`, `differences` y `unexplained` (las primeras
     TOPE_LISTA, con cuántas son en n_differences y n_unexplained) y, de las explicadas y las que solo trae la cabecera,
     cuántas (por motivo); de los `warnings` de Bambu Studio, los primeros TOPE_LISTA y cuántos son (n_warnings). Así un
-    proyecto con miles de claves no deja el recibo sin sitio: lo entero, en slicing/resultado.json."""
+    proyecto con miles de claves no deja el recibo sin sitio: lo entero, en slicing/result.json."""
     a = d["settings"]
     por_motivo: dict = {}
     for m in a["explained"].values():
@@ -155,5 +155,5 @@ def laminado_para_datos(d: dict) -> dict:
         out["warnings"], out["n_warnings"] = _primeros(d["warnings"]), len(d["warnings"])
     if any(len(x) > TOPE_LISTA for x in (a["differences"], a["unexplained"], d.get("warnings") or [])):
         out["trimmed"] = (f"differences, unexplained and warnings: the first {TOPE_LISTA} of each; the full lists are "
-                            f"in {d.get('result', 'laminado/resultado.json')}")
+                            f"in {d.get('result', 'slicing/result.json')}")
     return out

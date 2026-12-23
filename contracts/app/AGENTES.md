@@ -42,7 +42,7 @@ message. (Voice: outside this contract, §9.)
   sends and receives the messages of §4 and §5 through a channel of the Electron bridge.
 - The contract is written as **messages**, as if the launcher were another process: that way it can leave Electron later
   (agents that outlive the window) without touching the page.
-- **TALOS reaches the agent as an MCP server per launch** (`talos mcp`, the repo's), with the project folder and the
+- **TALOS reaches the agent as an MCP server per launch** (`talos-mcp`, the repo's), with the project folder and the
   state folder the desktop app has open. The desktop app keeps reading the results through the v1 server: what the agent
   does appears in the columns through the usual events.
 
@@ -314,6 +314,6 @@ See `MOTOR.md` §1: **the Claude subscription is not offered to launch with**; C
 Done in U5a inside Electron: launching, permissions, TALOS over MCP, stopping, isolation (see its report). Still
 unverified: the real API and prices (what was measured of the spend is against a fake API); two accounts at once; which
 account `claude` uses if there is an API key and a subscription session at once; saving the key with the desktop's
-keyring; network isolation; the packaged app; that the plugin folder really limits the skills; `talos mcp` launched by the
+keyring; network isolation; the packaged app; that the plugin folder really limits the skills; `talos-mcp` launched by the
 `claude` program with this project; the behaviour with the mode that `claude -p` announces as the future default (no
 longer loading things on its own): that is why everything is passed explicitly.
