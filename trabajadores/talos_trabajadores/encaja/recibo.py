@@ -50,6 +50,9 @@ NO_CUBRE = [
     "el vástago de un tornillo contra el componente que aprieta o atraviesa: la ficha no dibuja sus agujeros, así que no "
     "se mira si choca con él ni si al final de su paso ha salido de él; se mira la cabeza (montada, al girar y al "
     "montar) y, si la ficha declara el agujero de paso, su diámetro",
+    "el vástago de un tornillo contra la pieza impresa donde rosca (la última de `une`, sin tuerca): tiene que meterse "
+    "en su material, así que no se mira si choca con ella ni si al final de su paso ha salido de ella; se mira la cabeza "
+    "(montada y al montar)",
     "las cabezas avellanadas: no se modelan (ni su asiento cónico ni si se cuelan por el agujero); su tornillo queda a "
     "mirar",
     "las juntas de una en una: cada junta se barre con las demás a cero",

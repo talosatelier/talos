@@ -74,6 +74,13 @@ def cambiado(nombre: str, cambiar=None, tension_v: float | None = None, gramos: 
         return {**f, **PA.simulacion(f, PETICIONES[nombre])}
 
 
+def con_cajas(**cajas) -> dict:
+    """La cadena con esas cajas por piezas y su `simula`."""
+    with mock.patch.dict(PC.CAJAS, cajas):
+        f, _ = PC._ficheros()
+    return {**f, **PA.simulacion(f, PETICIONES["cadena"])}
+
+
 def gemelas() -> dict:
     """La cadena con la misma pieza en dos sitios: la tibia, del STEP del muslo y debajo de él."""
     f, _ = PC._ficheros()
@@ -122,16 +129,19 @@ class ConProyecto(unittest.TestCase):
             ((p or self.p) / ruta).write_bytes(datos)
 
     def exportar(self, ficheros: dict | None = None, sin_cargas: bool = False, **al_decir) -> "Exportado":
-        """Lo que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto. `al_decir`: fase → lo que
-        pasa en el proyecto justo cuando la dice."""
+        return Exportado(self.hacer(ficheros, sin_cargas, "mjcf", **al_decir))
+
+    def hacer(self, ficheros: dict | None, sin_cargas: bool, formato: str, **al_decir) -> Path:
+        """La carpeta que deja la orden, corrida aquí mismo, con `ficheros` puestos antes en el proyecto. `al_decir`: fase → lo
+        que pasa en el proyecto justo cuando la dice."""
         if ficheros is not None:
             self.poner(ficheros)
 
         def decir(x):
             al_decir.get(x.get("fase"), lambda: None)()
         with mock.patch.object(X, "decir", decir), mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas)
-        return Exportado(self.p / "exportado" / self.hecho["id"])
+            self.hecho = X.hacer(str(self.p), "conjunto", sin_cargas, formato)
+        return self.p / "exportado" / self.hecho["id"]
 
 
 class Exportado:

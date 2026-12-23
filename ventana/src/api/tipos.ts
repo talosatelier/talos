@@ -71,6 +71,13 @@ export interface UnionDelConjunto {
   eje: unknown
 }
 
+/** Un peso que lleva el conjunto y que no es un cuerpo (lo que levanta). El id puede repetirse. */
+export interface CargaDelConjunto {
+  id: string | null
+  /** null si no es un número de gramos. */
+  masa_g: number | null
+}
+
 /** El fichero del conjunto (§4.3 `conjunto`), con lo que la página usa comprobado. */
 export interface ConjuntoLeido {
   nombre: string | null
@@ -78,11 +85,12 @@ export interface ConjuntoLeido {
   piezas: PiezaDelConjunto[]
   componentes: ComponenteDelConjunto[]
   uniones: UnionDelConjunto[]
+  cargas: CargaDelConjunto[]
   /** Tal cual: lo comprueba `motivoSinDespiece` antes de usarlo. */
   montaje: unknown
   /** Partes del fichero que no se entienden («piezas[3].colocacion»…). */
   raros: string[]
-  /** Cuáles de `piezas`, `componentes` y `uniones` vienen y no son una lista (no se cuentan como 0: se dice). */
+  /** Cuáles de `piezas`, `componentes`, `uniones` y `cargas` vienen y no son una lista (no se cuentan como 0: se dice). */
   listasRaras: string[]
 }
 

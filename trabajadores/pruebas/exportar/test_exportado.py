@@ -20,7 +20,7 @@ from talos_trabajadores.exportar import choques, mallas, paso, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 from talos_trabajadores.simula import modelo as MO
 
-from ._comun import CONJUNTO, G, PA, PC, PETICIONES, R, SIMULA, ConProyecto, Exportado, cambiado, recibo
+from ._comun import CONJUNTO, G, PA, PC, R, SIMULA, ConProyecto, Exportado, cambiado, con_cajas, recibo
 from ._comun import proyecto as ficheros
 
 ETIQUETAS = re.compile(r'<(?:joint|inertial|position)(?: \w+="[^"]*")+/>')
@@ -282,15 +282,9 @@ class Empujones(ConProyecto):
         self.assertEqual((["servo_rodilla", "tibia"], "los une la junta rodilla"), (x["cuerpos"], x["motivo"]))
         self.assertGreater(x["penetracion_mm"], 1)
 
-    def con_cajas(self, **cajas) -> dict:
-        """La cadena con esas cajas por piezas y su `simula`."""
-        with mock.patch.dict(PC.CAJAS, cajas):
-            f, _ = PC._ficheros()
-        return {**f, **PA.simulacion(f, PETICIONES["cadena"])}
-
     def test_lo_que_se_toca_montado_sin_unirlo_una_junta_se_excluye_y_se_dice(self):
         # la tibia de la cadena, alargada hacia arriba (z hasta −1): se mete 4 mm en la pelvis (z desde −5)
-        e = self.exportar(self.con_cajas(tibia=(-2, 0, -42, 2, 60, -1)))
+        e = self.exportar(con_cajas(tibia=(-2, 0, -42, 2, 60, -1)))
         self.assertEqual(0, e.datos().ncon)
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}
         self.assertEqual([("pelvis", "muslo"), ("muslo", "tibia"), ("pelvis", "tibia")], list(x))
@@ -315,7 +309,7 @@ class Empujones(ConProyecto):
 
     def test_si_se_tocan_en_los_dos_extremos_son_dos_tramos(self):
         # la tibia, 45 mm a cada lado de la rodilla: da en la pelvis (y ±20, z desde −5) girada hacia los dos lados, y en medio no
-        e = self.exportar(self.con_cajas(pelvis=(-10, -20, -5, 10, 20, 5), tibia=(-2, -45, -42, 2, 45, -38)))
+        e = self.exportar(con_cajas(pelvis=(-10, -20, -5, 10, 20, 5), tibia=(-2, -45, -42, 2, 45, -38)))
         t = [t for t in e.json["al_girar"]["se_tocan"] if (t["junta"], t["cuerpos"]) == ("rodilla", ["pelvis", "tibia"])]
         # la esquina de la pelvis, a atan2(35, 20) del eje; la tibia, 2 mm más gruesa por lado
         desde = np.degrees(np.arctan2(35, 20) - np.arcsin(2 / np.hypot(35, 20)))
@@ -326,7 +320,7 @@ class Empujones(ConProyecto):
 
     def test_un_par_excluido_que_choca_al_girar_se_dice(self):
         # la tibia roza la pelvis montada (0,01 mm): no se empujan nunca, y al girar la rodilla se mete más de un centímetro
-        e = self.exportar(self.con_cajas(tibia=(-2, 0, -42, 2, 60, -4.99)))
+        e = self.exportar(con_cajas(tibia=(-2, 0, -42, 2, 60, -4.99)))
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}["pelvis", "tibia"]
         self.assertAlmostEqual(0.01, x["penetracion_mm"], delta=0.002)
         t = {(t["junta"], *t["cuerpos"]): t for t in e.json["al_girar"]["se_tocan"]}

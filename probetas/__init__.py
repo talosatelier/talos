@@ -81,6 +81,7 @@ ENCAJA = (
     "conjunto_cabeza_sobre_componente",
     "conjunto_agujero_declarado",
     "conjunto_servo_por_las_orejas",
+    "conjunto_cabeza_contra_el_reborde",
     "conjunto_rodilla_sin_montaje",
     "conjunto_id_repetido",
     "conjunto_junta_huerfana",

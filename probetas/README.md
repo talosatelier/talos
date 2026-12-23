@@ -171,7 +171,8 @@ gives `proyecto_invalido` (checked in `test_bambu_real`).
 One per case in `contratos/casos/encaja.json`. Each one leaves in the folder the assembly (`conjunto.json`), its STEPs
 (`piezas/`, in each part's print coordinate system) and the servo's datasheet (`fichas/xl330-m288-t.json`, the repo's
 bytes): what its case's request names (the base is `_rodilla.PETICION`; `dos-piezas-sanas`, `cabeza-sobre-un-componente`,
-`agujero-de-paso-declarado`, `salida-del-servo-contra-sus-tornillos` and `solido-sin-pasar` change `solidos`/`fichas`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters
+`agujero-de-paso-declarado`, `salida-del-servo-contra-sus-tornillos`, `cabeza-contra-la-pieza-donde-rosca` and
+`solido-sin-pasar` change `solidos`/`fichas`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters
 fixed (`_solido.texto_step`): same bytes on every run.
 
 `_rodilla.py` is the parametric knee: each dimension is a named field of `Rodilla` (thigh, tibia, screws), with the
@@ -219,6 +220,10 @@ the specimen's geometry. **This knee is not a finished design**; what is left, f
   screwed by its two ears, whose datasheet draws a bar on its output at the height of the screw heads. `choque_al_girar`
   between 69° and 71.3°; by hand, the bar's side (2 mm from the axis) reaches the Ø4 head at x = 12 when 12·cos θ = 4,
   θ = 70.5°.
+- `conjunto_cabeza_contra_el_reborde.py` (case `cabeza-contra-la-pieza-donde-rosca`, since `encaja` 0.5.2): an invented tray
+  with a lid screwed inside it by two M2x6 that thread into the plastic. The tray's rim is 1.8 mm from the axis of `t1`,
+  0.2 mm inside its Ø4 head: `choque_montado`, 0.3758 mm³. By hand, the segment of the disc beyond 1.8 mm,
+  4·acos(0.9) − 1.8·√(4 − 1.8²) = 0.2349 mm², times 1.6 of height. Until 0.5.1 it gave «encaja».
 - `contratos/ejemplos/conjunto_rodilla.json` is the minimal knee of the operation's tests
   (`trabajadores/pruebas/encaja/_comun.py`), not this one.
 

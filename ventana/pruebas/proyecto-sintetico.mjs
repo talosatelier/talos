@@ -17,6 +17,9 @@ import { cajaEnRejilla, desplazamientoSintetico, f32, pngDegradado, tensionSinte
 const sha = (b) => createHash('sha256').update(b).digest('hex')
 const enc = (t) => Buffer.from(t, 'utf8')
 
+/** La versión de hoy de una orden, la de su contrato: un resultado «al día» lleva esta, y no una escrita a mano que se queda vieja. */
+const deHoy = (orden) => JSON.parse(readFileSync(new URL(`../../contratos/ordenes/${orden}.json`, import.meta.url), 'utf8')).version
+
 function escribir(f, bytes) {
   mkdirSync(path.dirname(f), { recursive: true })
   writeFileSync(f, bytes)
@@ -125,7 +128,7 @@ export function crearProyecto(carpeta, variante = 'completo') {
   const t1 = idT(1)
   escribir(path.join(estado, 'trabajos', t1, 'salida/malla/tapa.stl'), tapaMalla)
   recibos.medirTapa = reciboSintetico({
-    orden: 'medir', version: '0.2.0', veredicto: 'pasa', codigo: 'medido',
+    orden: 'medir', version: deHoy('medir'), veredicto: 'pasa', codigo: 'medido',
     mensaje: 'Medido: 4800 mm³, 6,05 g, centro de masas en (0; 0; 2) mm.',
     entradas: [ent('solido', 'piezas/tapa.step', tapaStep)],
     datos: {
@@ -138,7 +141,7 @@ export function crearProyecto(carpeta, variante = 'completo') {
   // 2. se_imprime de la base: caducado (la base ha cambiado desde entonces).
   const t2 = idT(2)
   recibos.imprimeBase = reciboSintetico({
-    orden: 'se_imprime', version: '0.6.0', veredicto: 'pasa', codigo: 'listo',
+    orden: 'se_imprime', version: deHoy('se_imprime'), veredicto: 'pasa', codigo: 'listo',
     mensaje: 'Se imprime sin soportes en 12 min.',
     entradas: [{ papel: 'pieza', ruta: 'piezas/base.stl', sha256: sha(enc('una base anterior')), bytes: 1234 }],
     datos: { impresion: { minutos: 12, gramos: 9.5 } },
@@ -165,7 +168,7 @@ export function crearProyecto(carpeta, variante = 'completo') {
   // 4. simula del conjunto: falla, al día y publicado.
   const t4 = idT(4)
   recibos.simula = reciboSintetico({
-    orden: 'simula', version: '0.2.1', veredicto: 'falla', codigo: 'no_sostiene',
+    orden: 'simula', version: deHoy('simula'), veredicto: 'falla', codigo: 'no_sostiene',
     mensaje: 'No se sostiene: la bisagra pide 0,8 N·m y el motor da 0,5 N·m.',
     entradas: [ent('conjunto', 'banco.json', conjuntoBytes), ent('solido', 'piezas/base.stl', baseStl), ent('solido', 'piezas/tapa.step', tapaStep)],
     datos: { juntas: [{ id: 'bisagra', par_nm: 0.8, par_disponible_nm: 0.5 }] },

@@ -496,7 +496,7 @@ class Orden(ConProyecto):
         self.assertEqual(antes, self.bytes_de(self.todas))
         self.assertEqual([ID], os.listdir(self.todas))
 
-    def al_importar(self, senal, modulo: str) -> tuple:
+    def al_importar(self, senal, modulo: str, *mas) -> tuple:
         """Corre la orden mandándose `senal` justo cuando va a cargar ese módulo. → (código, líneas, señales que tenía bloqueadas
         cada proceso lanzado mientras tanto)"""
         guion = f"""if True:
@@ -515,16 +515,17 @@ class Orden(ConProyecto):
             sys.addaudithook(gancho)
             sys.argv[0] = "exportar"
             runpy.run_module("talos_trabajadores.exportar", run_name="__main__", alter_sys=True)"""
-        rc, x, err = self.correr([sys.executable, "-c", guion, *self.args()[3:]])
+        rc, x, err = self.correr([sys.executable, "-c", guion, *self.args(*mas)[3:]])
         return rc, x, re.findall(r"bloqueadas .*SigBlk:\\t(\w+)", err)
 
     def test_parada_mientras_cargan_las_bibliotecas_sale_como_cualquier_otra(self):
         # dentro de un `import`, networkx se tragaba la parada y seguía hasta el final; con vtk salía «falta una dependencia», y con
         # trimesh, un fallo nuestro
-        for senal, modulo in ((signal.SIGTERM, "networkx.classes.multigraph"), (signal.SIGINT, "vtkmodules.vtkRenderingLabel"),
-                              (signal.SIGTERM, "trimesh.exchange.ply"), (signal.SIGTERM, "mujoco")):
+        for senal, modulo, *mas in ((signal.SIGTERM, "networkx.classes.multigraph"), (signal.SIGINT, "vtkmodules.vtkRenderingLabel"),
+                                    (signal.SIGTERM, "trimesh.exchange.ply"), (signal.SIGTERM, "mujoco"),
+                                    (signal.SIGTERM, "pxr.UsdPhysics", "--formato", "usd")):
             with self.subTest(modulo):
-                rc, x, bloqueadas = self.al_importar(senal, modulo)
+                rc, x, bloqueadas = self.al_importar(senal, modulo, *mas)
                 self.assertEqual((128 + senal, [{"fase": "leyendo", "hecho": 0, "total": 5}]), (rc, x))
                 self.assertFalse(self.todas.exists())
                 # mujoco lanza un proceso al cargarse (glfw): se le puede parar como a cualquiera
@@ -547,8 +548,11 @@ class Orden(ConProyecto):
             rc = X.main(sys.argv[1:])
             activo.clear()
             print(rc, tarde)"""
-        p = subprocess.run([sys.executable, "-c", guion, *self.args()[3:]], capture_output=True, text=True, timeout=300)
-        self.assertEqual("0 []", p.stdout.splitlines()[-1], p.stderr)
+        for formato in X.FORMATOS:
+            with self.subTest(formato):
+                p = subprocess.run([sys.executable, "-c", guion, *self.args("--formato", formato)[3:]], capture_output=True,
+                                   text=True, timeout=300)
+                self.assertEqual("0 []", p.stdout.splitlines()[-1], p.stderr)
 
     def test_una_parada_cuando_ya_se_esta_poniendo_no_la_corta(self):
         # decir «parado» con la carpeta ya cambiada sería mentira; y entre los dos cambios de nombre de `apartar`, un hueco

@@ -1,0 +1,349 @@
+"""El juez de cada `robot.usdc`: lo lee del disco con usd-core y lo compara con el `robot.Robot` del que salió, sin usar nada de
+quien lo escribe (`usd.py`), y cada forma, además, con su sólido de OCCT, que lee y coloca `juez.py` y no quien malla. Que las
+masas, las juntas y los motores de ese Robot son los de «Se sostiene» lo mira antes `juez.py`, con MuJoCo.
+
+Primero, que lo escrito sea lo que se lee: nada apagado, sin definir, con variantes o con otro valor en otro instante, ni nada de
+otro fichero. Luego va de arriba abajo y no deja nada sin nombrar: cada cosa tiene que ser del tipo que toca, con los esquemas y
+los atributos que tocan, ni uno menos ni uno más. Muchos fallos de un USD son un atributo que falta (el simulador pone otro sin
+decirlo) o uno de sobra (una escala, una junta apagada). Después, los números, puestos en el mundo como los pone USD.
+
+No ve lo que valen los colores y las normales, ni lo que dice el comentario de cabecera, ni si un simulador entiende el fichero de
+otra manera: eso se probó a mano (README)."""
+
+from __future__ import annotations
+
+import numpy as np
+import trimesh
+from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics
+
+from ..comun.codigos import Parada
+from ..comun.demostracion import Fallo
+from ..simula import modelo as MO
+from .juez import (BORDES, ESQUINAS, FORMA_MM, MUESTRA, _a_la_superficie, _cierra, _mal, _matriz, es_la_de_occt, matriz_del_giro,
+                   piezas, solidos)
+
+# USD guarda casi todo en números de 32 bits, que redondean como mucho a 6e-8 de su valor (2⁻²⁴)
+REDONDEO = 2.0 ** -23
+PUNTO_M = 1e-7                     # un punto llevado al mundo, además del redondeo de su propio tamaño y del largo de su forma
+GIRO = 1e-6                        # un eje o un marco, por componente; y un tensor de inercia, sobre su traza
+
+# Lo que puede llevar escrito cada cosa. Lo demás cambia lo que se lee sin que falte ni sobre ningún atributo: `active`,
+# `instanceable`, las variantes, `references`, `payload`, `subLayers`, `timeSamples`…
+CAMPOS = {Sdf.PseudoRootSpec: {"comment", "defaultPrim", "metersPerUnit", "kilogramsPerUnit", "upAxis"},
+          Sdf.PrimSpec: {"specifier", "typeName", "displayName", "apiSchemas", "kind"},
+          Sdf.AttributeSpec: {"typeName", "custom", "variability", "default", "interpolation"},
+          Sdf.RelationshipSpec: {"custom", "variability", "targetPaths"}}
+
+FILTRO, FILTRADOS = "PhysicsFilteredPairsAPI", "physics:filteredPairs"
+CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
+MASA = ("physics:mass", "physics:centerOfMass", "physics:diagonalInertia", "physics:principalAxes")
+MARCOS = ("physics:body0", "physics:body1", "physics:localPos0", "physics:localPos1", "physics:localRot0", "physics:localRot1")
+MOTOR = tuple(f"drive:angular:physics:{a}" for a in ("type", "targetPosition", "stiffness", "damping", "maxForce"))
+SITIO = ("xformOpOrder", "xformOp:translate", "xformOp:orient")
+FORMA = ("extent", "primvars:displayColor")
+TIPOS = {"malla": ("Mesh", ("points", "faceVertexCounts", "faceVertexIndices", "subdivisionScheme", "orientation", "normals")),
+         "caja": ("Cube", ("size", *SITIO, "xformOp:scale")),
+         "cilindro": ("Cylinder", ("axis", "radius", "height", *SITIO)),
+         "esfera": ("Sphere", ("radius", *SITIO))}
+
+
+def _cerca(a, b, margen: float = 0.0) -> bool:
+    """Si `a`, lo leído, es `b` redondeado a 32 bits, con `margen` de más. Un NaN no está cerca de nada."""
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    return a.shape == b.shape and bool((np.abs(a - b) <= margen + REDONDEO * np.abs(b)).all())
+
+
+def _solo(prim, tipo: str, esquemas: tuple, atributos: tuple):
+    """`prim` es de ese tipo y lleva esos esquemas y esos atributos, y ninguno más."""
+    n = prim.GetDisplayName() or prim.GetName()
+    if prim.GetTypeName() != tipo:
+        raise _mal(f"{n} es {prim.GetTypeName() or 'nada'} y no {tipo}")
+    for tiene, toca in ((prim.GetAppliedSchemas(), esquemas), (prim.GetAuthoredPropertyNames(), atributos)):
+        for x in toca:
+            if x not in tiene:
+                raise _mal(f"a {n} le falta {x}")
+        for x in tiene:
+            if x not in toca:
+                raise _mal(f"a {n} le sobra {x}")
+
+
+def _hijos(prim, quiere, nombre=Usd.Prim.GetDisplayName) -> dict:
+    """{nombre: prim} de lo que cuelga de `prim`, que tiene que ser justo lo que se `quiere`."""
+    todos = prim.GetAllChildren()
+    out = {nombre(p): p for p in todos}
+    for x in quiere:
+        if x not in out:
+            raise _mal(f"en {prim.GetPath()} falta {x}")
+    for x in out:
+        if x not in quiere:
+            raise _mal(f"en {prim.GetPath()} sobra {x or 'algo sin nombre'}")
+    if len(out) != len(todos):
+        raise _mal(f"en {prim.GetPath()} hay dos cosas con el mismo nombre")
+    return out
+
+
+def _ejes(q) -> np.ndarray:
+    """La matriz de un cuaternión leído: por filas, adónde lleva cada eje. Sin pasar por Gf.Rotation, que guarda el ángulo por su
+    coseno: con el redondeo a 32 bits, un giro pequeño se le va hasta 2e-4 rad."""
+    q = Gf.Quatd(q)
+    if not abs(q.GetLength() - 1) < GIRO:
+        raise _mal(f"en el USD hay un cuaternión que no es un giro: {q}")
+    return np.array(Gf.Matrix3d(q.GetNormalized()))
+
+
+def _valor(prim, atributo: str):
+    return prim.GetAttribute(atributo).Get()
+
+
+def _tal_cual(capa):
+    """Lo escrito en `capa` es lo que se lee de ella: todo definido, y sin nada que no esté en CAMPOS."""
+    def mira(ruta):
+        x = capa.GetObjectAtPath(ruta)
+        if x is None and ruta.IsTargetPath():                      # adónde apunta una relación: no es una cosa
+            return
+        if type(x) not in CAMPOS:
+            raise _mal(f"en el USD sobra {ruta}")
+        for campo in x.ListInfoKeys():
+            if campo not in CAMPOS[type(x)]:
+                raise _mal(f"a {ruta} le sobra {campo}")
+        if type(x) is Sdf.PrimSpec and x.specifier != Sdf.SpecifierDef:
+            raise _mal(f"{ruta} no está definido: no se leería")
+    capa.Traverse(Sdf.Path.absoluteRootPath, mira)
+
+
+def juzgar(camino, r, o, hechas: dict):
+    """Para con un Fallo si `camino` no es `r` (robot.Robot) o sus formas no son las del conjunto. `o`: proyecto.Origen;
+    `hechas`: pieza → mallas.Malla."""
+    try:
+        # sin dejarlo en la memoria de USD, que guarda por su ruta lo que abre: tiene que ser el del disco
+        etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))
+    except Tf.ErrorException as e:
+        motivo = " ".join(str(e).split())
+        raise Fallo("modelo_no_carga", f"USD no abre lo exportado: {motivo[-300:]}.") from None
+    _tal_cual(etapa.GetRootLayer())
+    _unidades(etapa)
+    robot = etapa.GetDefaultPrim()
+    if not robot:
+        raise _mal("el USD no dice cuál es el robot")
+    escena = _hijos(etapa.GetPseudoRoot(), (robot.GetName(), "escena"), Usd.Prim.GetName)["escena"]
+    _solo(robot, "Xform", ("PhysicsArticulationRootAPI",), ())
+    if Usd.ModelAPI(robot).GetKind() != "component":
+        raise _mal("el robot no es un componente")
+    _gravedad(escena, r)
+    dentro = _hijos(robot, (*r.cuerpos, ""))                       # sin nombre de verdad, solo la carpeta de las juntas
+    juntas = dentro.pop("")
+    mundo = UsdGeom.XformCache()
+    for n, cu in r.cuerpos.items():
+        _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos))
+    _juntas(juntas, robot, dentro, r, mundo)
+    suyas = piezas(o, hechas)
+    _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo)
+    _pares(dentro, r)
+
+
+def _unidades(etapa):
+    if UsdGeom.GetStageMetersPerUnit(etapa) != 1:
+        raise _mal("el USD no va en metros")
+    if UsdPhysics.GetStageKilogramsPerUnit(etapa) != 1:
+        raise _mal("el USD no va en kilos")
+    if UsdGeom.GetStageUpAxis(etapa) != "Z":
+        raise _mal("en el USD su vertical no es Z")
+
+
+def _gravedad(escena, r):
+    _solo(escena, "PhysicsScene", (), ("physics:gravityDirection", "physics:gravityMagnitude"))
+    g = np.array(_valor(escena, "physics:gravityDirection")) * _valor(escena, "physics:gravityMagnitude")
+    if not _cerca(g, r.gravedad):
+        raise _mal("la gravedad del USD no es la del robot")
+
+
+def _cuerpo(prim, cu, filtra: bool):
+    n = cu.nombre
+    _solo(prim, "Xform", (*CUERPO, *(FILTRO,) * filtra), (*MASA, *(FILTRADOS,) * filtra))
+    kg, centro, tensor = cu.inercia
+    pesa, c, momentos, q = (_valor(prim, a) for a in MASA)
+    if not _cerca(pesa, kg):
+        raise _mal(f"{n} pesa {pesa * 1000:.6g} g y tiene que pesar {kg * 1000:.6g} g")
+    if not _cerca(c, centro, 1e-9):
+        raise _mal(f"el centro de masas de {n} se aparta {np.abs(np.array(c) - centro).max() * 1000:.3g} mm")
+    ejes = _ejes(q)                                                # los principales, en los del cuerpo
+    if not np.abs(ejes.T @ np.diag(momentos) @ ejes - tensor).max() <= GIRO * np.trace(tensor):
+        raise _mal(f"la inercia de {n} no es la suya")
+
+
+def _marco(prim, lado: int, cuerpo, mundo) -> tuple:
+    """(punto, ejes por filas) en el mundo del marco de la junta `prim` por ese lado, que va en el sistema de `cuerpo`."""
+    m = np.array(mundo.GetLocalToWorldTransform(cuerpo))
+    return (np.array(_valor(prim, f"physics:localPos{lado}"), dtype=float) @ m[:3, :3] + m[3, :3],
+            _ejes(_valor(prim, f"physics:localRot{lado}")) @ m[:3, :3])
+
+
+def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
+    if carpeta.GetName() != "juntas":
+        raise _mal(f"en el USD sobra {carpeta.GetPath()}")
+    _solo(carpeta, "Scope", (), ())
+    con = {cu.junta.nombre: cu for cu in r.cuerpos.values() if cu.junta is not None}
+    [base] = [n for n, cu in r.cuerpos.items() if cu.junta is None]
+    if sorted(p.GetDisplayName() for p in carpeta.GetAllChildren()) != sorted(["", *con]):       # la fija va sin nombre
+        raise _mal("las juntas del USD no son las del robot")
+    for prim in carpeta.GetAllChildren():
+        nombre = prim.GetDisplayName()
+        if nombre:
+            cu = con[nombre]
+            _giro(prim, cu.junta)
+            quien, lados = f"la junta {nombre}", (cuerpos[cu.padre], cuerpos[cu.nombre])
+            no_une = f"{quien} no une {cu.padre} con {cu.nombre}"
+        else:
+            _solo(prim, "PhysicsFixedJoint", (), MARCOS)
+            quien, lados, no_une = "la junta fija", (robot, cuerpos[base]), f"la junta fija no sujeta {base}"
+        for k, cuerpo in enumerate(lados):
+            if prim.GetRelationship(f"physics:body{k}").GetTargets() != [cuerpo.GetPath()]:
+                raise _mal(no_une)
+        marcos = [_marco(prim, k, cuerpo, mundo) for k, cuerpo in enumerate(lados)]
+        if nombre:
+            eje = "XYZ".index(_valor(prim, "physics:axis"))
+            for p, ejes in marcos:
+                if not _cerca(p, cu.junta.punto, PUNTO_M):
+                    raise _mal(f"{quien} no pasa por su punto")
+                if not _cerca(ejes[eje], cu.junta.eje, GIRO):
+                    raise _mal(f"{quien} no gira en su eje")
+        (p0, ejes0), (p1, ejes1) = marcos
+        if not (_cerca(p0, p1, PUNTO_M) and _cerca(ejes0, ejes1, GIRO)):
+            raise _mal(f"el cero de {nombre} no es el del conjunto" if nombre else "la junta fija mueve la base")
+
+
+def _giro(prim, j):
+    _solo(prim, "PhysicsRevoluteJoint", ("PhysicsDriveAPI:angular",),
+          (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR))
+    limites = [_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")]
+    if not limites[0] < limites[1]:
+        raise _mal(f"los límites de {j.nombre} no la dejan girar")
+    if not _cerca(np.radians(limites), j.limites):
+        raise _mal(f"los límites de {j.nombre} no son los suyos")
+    tipo, consigna, rigidez, amortigua, par = (_valor(prim, a) for a in MOTOR)
+    if (tipo, consigna, amortigua) != ("force", 0, 0):
+        raise _mal(f"el motor de {j.nombre} no es de par, a cero y sin amortiguar")
+    if not _cerca(np.degrees(rigidez), j.par / np.radians(MO.KP_GRADOS)):                # de N·m/grado a N·m/rad
+        raise _mal(f"la rigidez de {j.nombre} no es la suya")
+    if not _cerca(par, j.par):
+        raise _mal(f"el par máximo de {j.nombre} no es el suyo")
+
+
+def _pares(cuerpos: dict, r):
+    """Los filtros, de cuerpo a cuerpo y otra vez de cada forma que choca de uno a cada una del otro: Newton solo lee estos."""
+    formas = {n: p.GetChild("choque").GetChildren() if _chocan(r.cuerpos[n]) else [] for n, p in cuerpos.items()}
+    toca = {frozenset((x.GetPath(), y.GetPath())) for a, b in r.excluidos
+            for unas, otras in (([cuerpos[a]], [cuerpos[b]]), (formas[a], formas[b])) for x in unas for y in otras}
+    hay = {frozenset((x.GetPath(), y)) for x in (*cuerpos.values(), *(f for fs in formas.values() for f in fs))
+           for y in x.GetRelationship(FILTRADOS).GetTargets()}
+    if hay != toca:
+        raise _mal("los pares que no chocan no son los del robot")
+
+
+def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo):
+    """`suyos`: el sólido de cada forma, como los da `juez.solidos`."""
+    giro, vistas = matriz_del_giro(r.giro), {}
+    for cu in r.cuerpos.values():
+        filtra = any(a == cu.nombre and _chocan(r.cuerpos[b]) for a, b in r.excluidos)
+        for carpeta, formas in _hijos(cuerpos[cu.nombre], _carpetas(cu), Usd.Prim.GetName).items():
+            _solo(formas, "Scope", (), ())
+            choca = carpeta == "choque"
+            suyas = {f.nombre: f for f in cu.formas if f.choca or not choca}
+            for n, prim in _hijos(formas, suyas).items():
+                f = suyas[n]
+                tipo, atributos = TIPOS[f.tipo]
+                esquemas = ("PhysicsCollisionAPI",) if choca else ()
+                if choca:
+                    atributos = (*atributos, "purpose")
+                    if f.tipo == "malla":
+                        esquemas, atributos = (*esquemas, "PhysicsMeshCollisionAPI"), (*atributos, "physics:approximation")
+                    if filtra:
+                        esquemas, atributos = (*esquemas, FILTRO), (*atributos, FILTRADOS)
+                _solo(prim, tipo, esquemas, (*atributos, *FORMA))
+                if choca and _valor(prim, "purpose") != "guide":
+                    raise _mal(f"lo que choca de {n} se dibuja")
+                if choca and f.tipo == "malla" and _valor(prim, "physics:approximation") != "convexHull":
+                    raise _mal(f"cómo choca {n} no es por su envolvente")
+                m = np.array(mundo.GetLocalToWorldTransform(prim))
+                if f.tipo == "malla":
+                    _malla(S, prim, m, hechas[f.malla], r.giro, giro, vistas)
+                else:
+                    lee = _primitiva(prim, m, f)
+                    if f.tipo != "esfera":                         # una carga: un punto, sin sólido
+                        _en_su_solido(S, n, f.tipo, lee, m, giro, suyos[n][1])
+
+
+def _chocan(cu) -> bool:
+    return any(f.choca for f in cu.formas)
+
+
+def _carpetas(cu) -> tuple:
+    return ("visual",) * bool(cu.formas) + ("choque",) * _chocan(cu)
+
+
+def _del_giro(puntos) -> float:
+    """Lo que puede mover uno de los `puntos` de una forma, los de sus puntas, el redondeo a 32 bits de su giro y de sus medidas:
+    menos que `REDONDEO` por lo que va de una a la de enfrente. En una de 4 m, medio micrómetro."""
+    return REDONDEO * 2 * float(np.linalg.norm(puntos - puntos.mean(axis=0), axis=1).max())
+
+
+def _primitiva(prim, m, f) -> list:
+    """Las ocho esquinas de la caja, o de la que envuelve al cilindro o a la esfera, una a una. → sus tres semilados (m)"""
+    if f.tipo == "caja":
+        lee = [_valor(prim, "size") / 2] * 3
+    else:
+        radio = _valor(prim, "radius")
+        lee = [radio, radio, _valor(prim, "height") / 2 if f.tipo == "cilindro" else radio]
+    if list(_valor(prim, "xformOpOrder")) != [a for a in TIPOS[f.tipo][1] if a.startswith("xformOp:")]:
+        raise _mal(f"{f.nombre} no se coloca como toca")             # con `!resetXformStack!` no seguiría a quien lo mueva
+    if f.tipo == "cilindro" and _valor(prim, "axis") != "Z":
+        raise _mal(f"{f.nombre} no va a lo largo de su eje")
+    es = f.medidas if len(f.medidas) == 3 else (f.medidas[0], *f.medidas) if len(f.medidas) == 2 else f.medidas * 3
+    puntos = f.centro + (ESQUINAS * es) @ _matriz(f.giro).T
+    if not _cerca((ESQUINAS * lee) @ m[:3, :3] + m[3, :3], puntos, PUNTO_M + _del_giro(puntos)):
+        raise _mal(f"{f.nombre} no está donde o como dice el robot")
+    if not _cerca(_valor(prim, "extent"), [-np.array(lee), lee]):
+        raise _mal(f"la caja escrita de {f.nombre} no la envuelve")
+    return lee
+
+
+def _en_su_solido(S, nombre: str, tipo: str, lee: list, m, giro, solido):
+    """La caja o el cilindro de semilados `lee` puesto por `m`, deshecho el giro del conjunto, contra el sólido de OCCT de su ficha
+    o su tornillo: las esquinas, o los bordes, en su superficie, y el mismo volumen. Dentro de él y con su volumen, es él. La caja
+    que lo envuelve no basta: la de una forma inclinada es también la de su espejo."""
+    puntos = (((ESQUINAS if tipo == "caja" else BORDES) * lee) @ m[:3, :3] + m[3, :3]) @ giro * 1000
+    volumen = (8 if tipo == "caja" else 2 * np.pi) * np.prod(lee) * abs(np.linalg.det(m[:3, :3])) * 1e9
+    lejos, med, margen = _a_la_superficie(S, solido, puntos), S.medidas(solido), FORMA_MM + _del_giro(puntos)
+    if not (lejos <= margen and abs(volumen - med["volumen_mm3"]) <= margen * med["area_mm2"]):
+        raise _mal(f"{nombre} no es el sólido de su ficha o de su tornillo: se aparta {lejos:.3g} mm")
+
+
+def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
+    """La malla, deshecho el giro del conjunto (`giro`, la matriz de `del_conjunto`), contra el sólido de OCCT de su pieza; y todos
+    sus vértices, contra los que da OCCT al mallarlo otra vez."""
+    n = hecha.pieza
+    puntos = np.array(_valor(prim, "points"), dtype=float)
+    cuantos, caras = (np.array(_valor(prim, f"faceVertex{x}")) for x in ("Counts", "Indices"))
+    if (_valor(prim, "subdivisionScheme"), _valor(prim, "orientation")) != ("none", "rightHanded"):
+        raise _mal(f"la malla de {n} no se lee tal cual")
+    if (cuantos != 3).any() or len(caras) != cuantos.sum() or not (0 <= caras).all() or not (caras < len(puntos)).all():
+        raise _mal(f"la malla de {n} no es de triángulos")
+    if len(np.unique(caras)) != len(puntos):                       # no se ven, y la envolvente se hace con todos
+        raise _mal(f"en la malla de {n} hay puntos que no usa ninguna cara")
+    caras = caras.reshape(-1, 3)
+    if len(caras) != hecha.triangulos or not _cierra(caras):
+        raise _mal(f"la malla de {n} no cierra")
+    if not _cerca(_valor(prim, "extent"), [puntos.min(axis=0), puntos.max(axis=0)]):
+        raise _mal(f"la caja escrita de {n} no la envuelve")
+    puestos = (puntos @ m[:3, :3] + m[3, :3]) * 1000
+    en_mm = puestos @ giro
+    igual = (en_mm.tobytes(), caras.tobytes())
+    if vistas.get(n) == igual:                                     # la que choca es la misma que la que se ve
+        return
+    try:
+        S.comparar_malla(hecha.solido, S.medidas(hecha.solido), trimesh.Trimesh(en_mm, caras, process=False),
+                         hecha.tolerancia_mm, MUESTRA)
+    except Parada as p:
+        raise _mal(f"la malla de {n} no es la de su pieza: {p.valores['motivo']}") from None
+    es_la_de_occt(S, hecha, del_conjunto, puestos, caras)
+    vistas[n] = igual

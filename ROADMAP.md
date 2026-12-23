@@ -21,7 +21,7 @@ None of this is finished. Most of it has an open issue that says what is missing
 | **Voice notes**: talk instead of typing, in the message box and in the notes | The button is there, disabled | [`area/app`](https://github.com/talosatelier/talos/labels/area%2Fapp) |
 | **More simulations of a part**: heat, vibration, fluids | Only stresses | [`area/simulators`](https://github.com/talosatelier/talos/labels/area%2Fsimulators) |
 | **Motion of the assembly**: see it move, and how much each joint is loaded | `simula` checks the worst pose, without animation | same |
-| **Robot simulators launched from TALOS**: MuJoCo, Newton, Isaac Sim and Isaac Lab | TALOS exports the assembly with its shapes as MJCF, MuJoCo's format, from the terminal. USD, and launching them from the app, are missing | same |
+| **Robot simulators launched from TALOS**: MuJoCo, Newton, Isaac Sim and Isaac Lab | TALOS exports the assembly with its shapes, from the app or the terminal, as MJCF (MuJoCo's format) or as USD with physics (USD needs `usd-core`, which the packages do not carry yet: D-322). Launching them from the app is missing | same |
 | **Parts list** of a project: what to print, what to buy, how many screws | Not designed | [`area/catalog`](https://github.com/talosatelier/talos/labels/area%2Fcatalog) |
 | **More datasheets** of motors, bearings, screws and boards | One servo | same |
 | **More providers and other agents tried for real** | Two providers and Claude Code | [`area/engine`](https://github.com/talosatelier/talos/labels/area%2Fengine), [`area/mcp`](https://github.com/talosatelier/talos/labels/area%2Fmcp) |
@@ -183,16 +183,17 @@ exploit is a normal issue with the `security` label.
   include), in the worst case that `aguanta` finds, shown as *demo* and never counted as proof (D-083, D-115–D-118,
   D-150). Tested against the formulas of a cantilever beam.
 - The force can be rescaled in the viewer when the calculation declares itself linear (D-186).
-- Exporting the assembly as MJCF with the shapes of its parts, its joints, masses and motors, and comparing it with what
-  `simula` weighed before leaving it ([`trabajadores/README.md`](trabajadores/README.md), section *Export*).
+- Exporting the assembly as MJCF, or as USD with physics, with the shapes of its parts, its joints, masses and motors, and
+  comparing it with what `simula` weighed before leaving it ([`trabajadores/README.md`](trabajadores/README.md), section
+  *Export*).
 
 **Missing**
 - More cases with a known solution, before finite elements can become a method of `aguanta`
   ([`docs/esquema.md`](docs/esquema.md), section 5).
 - Heat, vibration and motion: listed in the app as *Coming soon*; TALOS cannot compute them yet. Each has its issue.
   Fluids too, but which program would calculate them is not decided: start with an idea issue.
-- Exporting it as USD too, and opening it from the app in MuJoCo, Newton, Isaac Sim and Isaac Lab. They are separate
-  programs that each person installs; what comes out of them is a *demo*, never a check (D-309).
+- Opening it from the app in MuJoCo, Newton, Isaac Sim and Isaac Lab. They are separate programs that each person
+  installs; what comes out of them is a *demo*, never a check (D-309).
 
 **How to start:** [`trabajadores/README.md`](trabajadores/README.md) (sections *Generate* and *Export*), then
 `bash trabajadores/montar_gmsh.sh` and `bash trabajadores/probar.sh`.
