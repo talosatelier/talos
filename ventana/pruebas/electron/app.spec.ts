@@ -173,7 +173,7 @@ test.describe('sin servicio: la ventana lo dice, nunca en blanco', () => {
   test('el servicio no arranca: se ve lo que dijo', async ({ carpeta }) => {
     const { app, ventana } = await lanzarApp(['--proyecto', `${carpeta}/no-existe`, '--servidor', PEGA])
     await expect(ventana.locator('[data-sin-servicio="no_arranca"]')).toContainText('no ha arrancado')
-    await expect(ventana.locator('[data-sin-servicio] .dice')).toContainText('La carpeta del proyecto no existe')
+    await expect(ventana.locator('[data-sin-servicio] .dice')).toContainText('The project folder does not exist')
     await app.close()
   })
 })

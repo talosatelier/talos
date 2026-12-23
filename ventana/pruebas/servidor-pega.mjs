@@ -27,7 +27,7 @@ function argumentos(argv) {
     else if (k === '--origen') { a.origenes.push(v); i++ }
     else if (k === '--puerto') { a.puerto = Number(v); i++ }
     else if (k === '--instantanea') { a.instantanea = v; i++ }
-    else { a.error = `argumento desconocido: ${k}` }
+    else { a.error = `unknown argument: ${k}` }
   }
   return a
 }
@@ -39,21 +39,21 @@ function salirMal(texto) {
 
 const a = argumentos(process.argv.slice(2))
 if (a.error) salirMal(a.error)
-if (!Number.isInteger(a.puerto) || a.puerto < 0 || a.puerto > 65535) salirMal('El puerto no es válido.')
+if (!Number.isInteger(a.puerto) || a.puerto < 0 || a.puerto > 65535) salirMal('The port is not valid.')
 
 let cfg = null
 let foto = null
 if (a.instantanea) {
-  if (!existsSync(path.join(a.instantanea, 'salud.json'))) salirMal('La carpeta de la instantánea no tiene salud.json.')
+  if (!existsSync(path.join(a.instantanea, 'salud.json'))) salirMal('The snapshot folder has no salud.json.')
   foto = a.instantanea
 } else {
-  if (!a.proyecto) salirMal('Falta --proyecto <carpeta>.')
+  if (!a.proyecto) salirMal('`--proyecto <folder>` is missing.')
   const dirOk = (d) => { try { return statSync(d).isDirectory() } catch { return false } }
-  if (!dirOk(a.proyecto)) salirMal(`La carpeta del proyecto no existe: ${a.proyecto}`)
-  if (a.estado !== undefined && !dirOk(a.estado)) salirMal(`La carpeta de estado no existe: ${a.estado}`)
+  if (!dirOk(a.proyecto)) salirMal(`The project folder does not exist: ${a.proyecto}`)
+  if (a.estado !== undefined && !dirOk(a.estado)) salirMal(`The state folder does not exist: ${a.estado}`)
   const p = path.resolve(a.proyecto)
   const e = a.estado ? path.resolve(a.estado) : null
-  if (e && (e.startsWith(p + path.sep) || p.startsWith(e + path.sep) || e === p)) salirMal('La carpeta de estado no puede estar dentro del proyecto ni al revés.')
+  if (e && (e.startsWith(p + path.sep) || p.startsWith(e + path.sep) || e === p)) salirMal('The state folder cannot be inside the project, or the other way round.')
   cfg = { proyecto: p, estado: e, ordenes: lector.ordenesDeclaradas(path.resolve(AQUI, '../../contratos/ordenes')) }
 }
 
@@ -85,20 +85,20 @@ async function deFoto(rel) {
   try {
     return JSON.parse(await fs.readFile(path.join(foto, rel), 'utf8'))
   } catch {
-    throw new lector.ErrorContrato(404, 'no_existe', 'No está en la instantánea.')
+    throw new lector.ErrorContrato(404, 'no_existe', 'It is not in the snapshot.')
   }
 }
 
 const servidor = http.createServer(async (req, res) => {
   const puerto = servidor.address().port
   const url = new URL(req.url, 'http://x')
-  if (!url.pathname.startsWith('/api/')) return error(res, 404, 'no_existe', 'No existe.')
+  if (!url.pathname.startsWith('/api/')) return error(res, 404, 'no_existe', 'It does not exist.')
   const host = req.headers.host
-  if (host !== `127.0.0.1:${puerto}` && host !== `localhost:${puerto}`) return error(res, 403, 'host_no_permitido', 'Petición no permitida.')
+  if (host !== `127.0.0.1:${puerto}` && host !== `localhost:${puerto}`) return error(res, 403, 'host_no_permitido', 'Request not allowed.')
   const origen = req.headers.origin
   const cors = {}
   if (origen !== undefined) {
-    if (!a.origenes.includes(origen)) return error(res, 403, 'origen_no_permitido', 'Petición no permitida.')
+    if (!a.origenes.includes(origen)) return error(res, 403, 'origen_no_permitido', 'Request not allowed.')
     cors['Access-Control-Allow-Origin'] = origen
     cors.Vary = 'Origin'
   }
@@ -106,8 +106,8 @@ const servidor = http.createServer(async (req, res) => {
     res.writeHead(204, { ...cors, 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Allow-Methods': 'GET', Vary: 'Origin' })
     return res.end()
   }
-  if (!claveBuena(req.headers.authorization)) return error(res, 401, 'sin_clave', 'Falta la clave o no es la buena.', cors)
-  if (req.method !== 'GET') return error(res, 405, 'metodo_no_permitido', 'Esta versión solo lee.', cors)
+  if (!claveBuena(req.headers.authorization)) return error(res, 401, 'sin_clave', 'The key is missing or wrong.', cors)
+  if (req.method !== 'GET') return error(res, 405, 'metodo_no_permitido', 'This version only reads.', cors)
   const p = url.pathname
   try {
     let m
@@ -120,7 +120,7 @@ const servidor = http.createServer(async (req, res) => {
     if ((m = /^\/api\/v1\/conjuntos\/([^/]+)$/.exec(p))) {
       const id = decodeURIComponent(m[1])
       if (foto) {
-        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new lector.ErrorContrato(404, 'no_existe', 'Ese conjunto no existe.')
+        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new lector.ErrorContrato(404, 'no_existe', 'That assembly does not exist.')
         const c = await deFoto(`conjuntos/${id}.json`)
         for (const pz of c.piezas) if (pz.malla.disponible) mallas.set(pz.malla.id, path.join(foto, 'mallas', `${pz.malla.id}.stl`))
         return json(res, 200, c, cors)
@@ -130,7 +130,7 @@ const servidor = http.createServer(async (req, res) => {
     if (p === '/api/v1/recibos') {
       const id = url.searchParams.get('conjunto') ?? ''
       if (foto) {
-        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new lector.ErrorContrato(404, 'no_existe', 'Ese conjunto no existe.')
+        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new lector.ErrorContrato(404, 'no_existe', 'That assembly does not exist.')
         const r = await deFoto(`recibos-de/${id}.json`)
         for (const x of r.recibos) recibosDados.add(x.id)
         return json(res, 200, r, cors)
@@ -138,17 +138,17 @@ const servidor = http.createServer(async (req, res) => {
       return json(res, 200, await lector.recibosDe(cfg, id, recibosDados), cors)
     }
     if ((m = /^\/api\/v1\/recibos\/([0-9a-f]{64})$/.exec(p))) {
-      if (!recibosDados.has(m[1])) throw new lector.ErrorContrato(404, 'no_existe', 'Ese resultado no existe.')
+      if (!recibosDados.has(m[1])) throw new lector.ErrorContrato(404, 'no_existe', 'That result does not exist.')
       return json(res, 200, foto ? await deFoto(`recibos/${m[1]}.json`) : await lector.recibo(cfg, m[1]), cors)
     }
     if ((m = /^\/api\/v1\/mallas\/([0-9a-f]{64})$/.exec(p))) {
       const f = mallas.get(m[1])
-      if (!f) throw new lector.ErrorContrato(404, 'no_existe', 'Esa malla no existe.')
+      if (!f) throw new lector.ErrorContrato(404, 'no_existe', 'That mesh does not exist.')
       let st
       try {
         st = await fs.stat(f)
       } catch {
-        throw new lector.ErrorContrato(404, 'no_existe', 'Esa malla ya no está.')
+        throw new lector.ErrorContrato(404, 'no_existe', 'That mesh is no longer there.')
       }
       res.writeHead(200, {
         ...cors, 'Content-Type': 'model/stl', 'Content-Length': st.size, ETag: `"${m[1]}"`,
@@ -158,19 +158,19 @@ const servidor = http.createServer(async (req, res) => {
     }
     // §9. Con --instantanea no hay simulaciones guardadas: 404, como un servidor sin estas rutas (§9.5).
     if (p === '/api/v1/simulaciones') {
-      if (foto) throw new lector.ErrorContrato(404, 'no_existe', 'No está en la instantánea.')
+      if (foto) throw new lector.ErrorContrato(404, 'no_existe', 'It is not in the snapshot.')
       return json(res, 200, await lector.simulacionesDe(cfg, url.searchParams.get('conjunto') ?? '', datosDados), cors)
     }
     if ((m = /^\/api\/v1\/datos\/([0-9a-f]{64})$/.exec(p))) {
       const f = datosDados.get(m[1])
-      if (!f) throw new lector.ErrorContrato(404, 'no_existe', 'Ese dato no existe.')
+      if (!f) throw new lector.ErrorContrato(404, 'no_existe', 'That data does not exist.')
       let b
       try {
         b = await fs.readFile(f)
       } catch {
-        throw new lector.ErrorContrato(404, 'no_existe', 'Ese dato ya no está.')
+        throw new lector.ErrorContrato(404, 'no_existe', 'That data is no longer there.')
       }
-      if (lector.sha256(b) !== m[1]) throw new lector.ErrorContrato(404, 'no_existe', 'Ese dato ha cambiado: vuelve a pedir la lista.')
+      if (lector.sha256(b) !== m[1]) throw new lector.ErrorContrato(404, 'no_existe', 'That data has changed: ask for the list again.')
       res.writeHead(200, {
         ...cors, 'Content-Type': b.subarray(0, 4).toString('latin1') === '\x89PNG' ? 'image/png' : 'application/octet-stream',
         'Content-Length': b.byteLength, 'Cache-Control': 'private, max-age=31536000, immutable',
@@ -184,11 +184,11 @@ const servidor = http.createServer(async (req, res) => {
       req.on('close', () => clientes.delete(res))
       return
     }
-    return error(res, 404, 'no_existe', 'No existe.', cors)
+    return error(res, 404, 'no_existe', 'It does not exist.', cors)
   } catch (e) {
     if (e instanceof lector.ErrorContrato) return error(res, e.estado, e.codigo, e.texto ?? e.message, cors)
-    process.stderr.write(`interno: ${e?.stack ?? e}\n`)
-    return error(res, 500, 'interno', 'Algo ha fallado dentro del servicio.', cors)
+    process.stderr.write(`internal: ${e?.stack ?? e}\n`)
+    return error(res, 500, 'interno', 'Something failed inside the server.', cors)
   }
 })
 
@@ -234,7 +234,7 @@ if (cfg) {
   })
 }
 
-servidor.on('error', (e) => salirMal(`No se pudo escuchar: ${e.message}`))
+servidor.on('error', (e) => salirMal(`Cannot listen: ${e.message}`))
 servidor.listen(a.puerto, '127.0.0.1', () => {
   const puerto = servidor.address().port
   process.stdout.write(JSON.stringify({ formato: 'talos-ventana-arranque/1', url: `http://127.0.0.1:${puerto}`, clave, version: VERSION, pid: process.pid }) + '\n')

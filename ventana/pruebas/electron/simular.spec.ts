@@ -45,7 +45,7 @@ test('generar: la fila dice por dónde va y acaba con la fecha de la simulación
     // Lo que no se puede calcular lo dice el programa, no la ventana.
     await expect(apartado.locator('[data-linea="calor"]')).toHaveAttribute('data-accion', 'luego')
     await expect(apartado.locator('[data-linea="calor"] [role="tooltip"]')).toHaveText('Coming soon. Cuánto se calienta, y dónde.')
-    await expect(apartado.locator('[data-linea="vibracion"] [role="tooltip"]')).toHaveText('Ahora no se puede: Falta el programa de vibraciones.')
+    await expect(apartado.locator('[data-linea="vibracion"] [role="tooltip"]')).toHaveText('Ahora no se puede: The vibration program is missing.')
     // Desde la página no se puede pedir otra cosa: ni rutas ni ids que no están.
     const malas = await ventana.evaluate(async () => {
       const p = (window as any).talosSimulaciones
@@ -132,7 +132,7 @@ test('si falla, «Reintentar», con su motivo al pulsar la fila', async ({ carpe
     await linea(apartado, 'soporte').locator('[data-hace="generar-simulacion"]').click()
     await expect(linea(apartado, 'soporte').locator('[data-hace="reintentar-generar"]')).toHaveText('Reintentar')
     await linea(apartado, 'soporte').locator('[data-hace="ver-motivo-simulacion"]').click()
-    await expect(apartado.locator('[data-motivo-simulacion]')).toHaveText('No se pudo generar: Primero pasa «Se sostiene».')
+    await expect(apartado.locator('[data-motivo-simulacion]')).toHaveText('No se pudo generar: First run “Stands”.')
   } finally {
     await app.close().catch(() => undefined)
   }

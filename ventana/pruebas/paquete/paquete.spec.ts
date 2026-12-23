@@ -219,7 +219,7 @@ test('sin aislamiento de Chromium no se abre: con --no-sandbox o ELECTRON_DISABL
     const r = await lanzarSuelta(['--proyecto', a.proyecto, ...args], { TALOS_VENTANA_DATOS: join(carpeta, 'datos'), ...env }, 60_000)
     expect(r.codigo, r.salida).toBe(1)
     expect(r.salida).toContain(TEXTO_SIN_AISLAMIENTO)
-    expect(r.salida).not.toContain('escuchando en')
+    expect(r.salida).not.toContain('listening on http://127.0.0.1')
   }
 })
 
@@ -369,7 +369,7 @@ test('cuando el lanzador del AppImage ve que `unshare -Ur true` falla (como en U
   expect(r.salida.includes('sudo apt install ./TALOS-0.1.0-amd64.deb'), 'orden del .deb').toBe(existsSync('/usr/bin/apt'))
   expect(r.salida.includes(ordenPerfilAppImage(realpathSync(EJECUTABLE!))!), 'orden del perfil').toBe(restringe && parser)
   expect(r.salida.includes('AppArmor no se lo deja'), 'culpa a AppArmor').toBe(restringe)
-  expect(r.salida).not.toContain('escuchando en')
+  expect(r.salida).not.toContain('listening on http://127.0.0.1')
 })
 
 test('--perfil-apparmor escribe en la salida solo el perfil para la ruta del AppImage y sale con 0, sin ventana ni carpeta de datos (también con el lanzador poniendo --no-sandbox)', async ({ carpeta }) => {

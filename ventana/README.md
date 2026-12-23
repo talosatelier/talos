@@ -26,7 +26,7 @@ npx electron . --proyecto <carpeta del proyecto> [--estado <carpeta de estado>] 
 `dist/electron`.)
 
 - The service can also be given with `TALOS_VENTANA_BIN=<ruta>` instead of `--servidor`.
-- Without `--estado` everything is seen, but nothing is checked against the original («sin carpeta de estado»).
+- Without `--estado` everything is seen, but nothing is checked against the original («no state folder»).
 - `--tamano 1920x1080` sets the size of the window's content (for screenshots and measurements).
 - If the service is not there, does not start or crashes, the window says so with what the service wrote; if it crashes
   with the app open, the app starts it again (up to 3 times per minute) and the page recovers assembly, part and camera.
@@ -448,5 +448,5 @@ With k ≠ 1, always in view and in amber: «rescaled from 10 N · not a new cal
 nor another place, nor other supports) comes out in a tooltip on hovering the control or entering it with the keyboard.
 The choice lasts while the simulation is open. Without the key, malformed, with more than one load or with the simulated
 force outside `min`…`max`: there is no control and everything is as before; the reason goes to the console
-(`[talos] la simulación «…» no deja cambiar la fuerza: …`).
+(`[talos] the simulation “…” does not allow changing the force: …`).
 The calculations, in `src/dominio/reescalado.ts`.

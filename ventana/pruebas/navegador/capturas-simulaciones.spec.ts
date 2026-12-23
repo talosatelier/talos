@@ -14,7 +14,7 @@ import { pegaSim, ponerPuenteSimulaciones } from './puente-simulaciones.ts'
 const salida = process.env.TALOS_CAPTURAS
 const boceto = process.env.TALOS_BOCETO
 /** Lo que contesta hoy el generador de verdad: tensiones sí, lo demás todavía no. */
-const SOLO_TENSIONES = { tipos: [{ tipo: 'elementos_finitos', se_puede: true }, ...['fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => ({ tipo, se_puede: false, motivo: 'TALOS aún no sabe calcularlo.' }))] }
+const SOLO_TENSIONES = { tipos: [{ tipo: 'elementos_finitos', se_puede: true }, ...['fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => ({ tipo, se_puede: false, motivo: 'TALOS cannot do it yet.' }))] }
 const COLUMNAS = ['.panel--izquierda', '.panel--derecha', '.muelle']
 
 async function cuenta(page: Page, nombre: string): Promise<void> {
@@ -96,7 +96,7 @@ test.describe('como el boceto C', () => {
         await marcha('tapa')
         await foto('3_marcha', '[data-fase]')
         con(['tapa', true], ['soporte', true])
-        await marcha('', { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base', texto: 'Primero pasa «Se sostiene».' })
+        await marcha('', { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base', texto: 'First run “Stands”.' })
         await foto('4_fallo', '[data-hace="reintentar-generar"]')
         con(['tapa', true], ['soporte', true], ['base', true])
         await foto('5_hechas', '.sim-linea[data-grupo] [data-fecha-sim]')

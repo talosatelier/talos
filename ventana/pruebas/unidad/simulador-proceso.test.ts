@@ -76,7 +76,7 @@ test('si falla, el motivo del programa; si se rompe sin decir nada, se dice que 
   const f = banco('falla')
   await f.g.generar(TAPA)
   await hasta(() => f.g.ahora().estado === null, 'que acabe')
-  assert.deepEqual(f.g.ahora().fallo, { ...TAPA, texto: 'Primero pasa «Se sostiene».' })
+  assert.deepEqual(f.g.ahora().fallo, { ...TAPA, texto: 'First run “Stands”.' })
   assert.deepEqual(await f.g.generar(TAPA), { ok: true })
   assert.equal(f.g.ahora().fallo, null)
   await f.g.parar()

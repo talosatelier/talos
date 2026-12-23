@@ -33,7 +33,7 @@ export function ordenesDeclaradas(carpetaContratos) {
       .filter((d) => typeof d.nombre === 'string' && typeof d.version === 'string')
       .map((d) => ({ orden: d.nombre, version: d.version }))
   } catch (e) {
-    process.stderr.write(`aviso: no se pudieron leer las órdenes de ${carpetaContratos}: ${e}\n`)
+    process.stderr.write(`warning: the declared commands in ${carpetaContratos} cannot be read: ${e}\n`)
     return []
   }
 }
@@ -95,7 +95,7 @@ export async function proyecto(cfg) {
   try {
     nombres = await fs.readdir(cfg.proyecto, { withFileTypes: true })
   } catch {
-    throw new ErrorContrato(500, 'proyecto_ilegible', 'La carpeta del proyecto ha dejado de poder leerse.')
+    throw new ErrorContrato(500, 'proyecto_ilegible', 'The project folder can no longer be read.')
   }
   const conjuntos = []
   const avisos = []
@@ -105,13 +105,13 @@ export async function proyecto(cfg) {
     try {
       j = (await leerJson(f)).json
     } catch {
-      avisos.push({ codigo: 'json_ilegible', ruta: d.name, texto: `«${d.name}» no se puede leer como JSON.` })
+      avisos.push({ codigo: 'json_ilegible', ruta: d.name, texto: `“${d.name}” cannot be read as JSON.` })
       continue
     }
     if (j?.formato !== 'talos-conjunto/1') continue
     const id = d.name.slice(0, -5)
     if (!RE_ID_CONJUNTO.test(id)) {
-      avisos.push({ codigo: 'nombre_no_valido', ruta: d.name, texto: `«${d.name}» es un conjunto, pero su nombre solo puede llevar letras sin acentos, números, «_» y «-».` })
+      avisos.push({ codigo: 'nombre_no_valido', ruta: d.name, texto: `“${d.name}” is an assembly, but its name can only have letters without accents, digits, “-” and “_”.` })
       continue
     }
     const b = await fs.readFile(f)
@@ -126,15 +126,15 @@ export async function proyecto(cfg) {
 }
 
 async function leerConjuntoJson(cfg, id) {
-  if (!RE_ID_CONJUNTO.test(id)) throw new ErrorContrato(404, 'no_existe', 'Ese conjunto no existe.')
+  if (!RE_ID_CONJUNTO.test(id)) throw new ErrorContrato(404, 'no_existe', 'That assembly does not exist.')
   const f = path.join(cfg.proyecto, `${id}.json`)
   let bytes, json
   try {
     ;({ bytes, json } = await leerJson(f))
   } catch {
-    throw new ErrorContrato(404, 'no_existe', 'Ese conjunto no existe o ya no se puede leer.')
+    throw new ErrorContrato(404, 'no_existe', 'That assembly does not exist or can no longer be read.')
   }
-  if (json?.formato !== 'talos-conjunto/1') throw new ErrorContrato(404, 'no_existe', 'Ese fichero ya no es un conjunto.')
+  if (json?.formato !== 'talos-conjunto/1') throw new ErrorContrato(404, 'no_existe', 'That file is no longer an assembly.')
   return { ruta: `${id}.json`, bytes, json }
 }
 
@@ -158,7 +158,7 @@ export async function todosLosRecibos(cfg) {
           if (json?.formato !== 'talos-recibo/1' || !Array.isArray(json.entradas)) continue
           salida.push({ ruta: path.relative(cfg.proyecto, f).split(path.sep).join('/'), bytes, json, id: sha256(bytes) })
         } catch {
-          process.stderr.write(`aviso: ${f} no se puede leer como recibo; se salta\n`)
+          process.stderr.write(`warning: ${f} cannot be read as a receipt; skipped\n`)
         }
       }
     }
@@ -182,7 +182,7 @@ async function cotejo(cfg, r) {
 /** La malla de una pieza (§4.3), con el fichero que hay detrás si está disponible. */
 async function mallaDePieza(cfg, pieza, solido, recibos, cotejos) {
   if (!solido.existe) {
-    return { malla: { disponible: false, motivo: 'solido_no_existe', texto: 'El fichero del sólido de esta pieza no existe.' } }
+    return { malla: { disponible: false, motivo: 'solido_no_existe', texto: 'The file with this part\'s solid does not exist.' } }
   }
   if (solido.tipo === 'stl') {
     const st = await fs.stat(solido.fichero)
@@ -195,7 +195,7 @@ async function mallaDePieza(cfg, pieza, solido, recibos, cotejos) {
     }
     const n = cab.readUInt32LE(0)
     if (st.size < 84 || 84 + 50 * n !== st.size) {
-      return { malla: { disponible: false, motivo: 'stl_no_binario', texto: 'El sólido es un STL, pero no un STL binario bien formado: no se puede enseñar.' } }
+      return { malla: { disponible: false, motivo: 'stl_no_binario', texto: 'The solid is an STL, but not a well-formed binary STL: it cannot be shown.' } }
     }
     return {
       fichero: solido.fichero,
@@ -203,10 +203,10 @@ async function mallaDePieza(cfg, pieza, solido, recibos, cotejos) {
     }
   }
   if (solido.tipo !== 'step') {
-    return { malla: { disponible: false, motivo: 'tipo_desconocido', texto: 'El sólido no es ni STEP ni STL: no se sabe enseñar.' } }
+    return { malla: { disponible: false, motivo: 'tipo_desconocido', texto: 'The solid is neither STEP nor STL: there is no known way to show it.' } }
   }
   if (!cfg.estado) {
-    return { malla: { disponible: false, motivo: 'sin_estado', texto: 'TALOS se abrió sin la carpeta de estado: sin ella no hay malla que enseñar de un STEP.' } }
+    return { malla: { disponible: false, motivo: 'sin_estado', texto: 'TALOS was opened without the state folder: without it there is no mesh to show for a STEP.' } }
   }
   const candidatos = recibos.filter((r) =>
     r.json.orden === 'medir' &&
@@ -215,7 +215,7 @@ async function mallaDePieza(cfg, pieza, solido, recibos, cotejos) {
     r.json.datos?.malla?.generada === true,
   )
   if (candidatos.length === 0) {
-    return { malla: { disponible: false, motivo: 'sin_medir', texto: 'Esta pieza no tiene todavía un resultado de «medir» al día: sin él no hay malla que enseñar.' } }
+    return { malla: { disponible: false, motivo: 'sin_medir', texto: 'This part has no up-to-date `medir` result yet: without it there is no mesh to show.' } }
   }
   candidatos.sort((a, b) => Date.parse(b.json.contexto?.generado ?? '') - Date.parse(a.json.contexto?.generado ?? ''))
   const r = candidatos[0]
@@ -227,15 +227,15 @@ async function mallaDePieza(cfg, pieza, solido, recibos, cotejos) {
     if (!f) throw new Error('ruta')
     bytes = await fs.readFile(f)
   } catch {
-    return { malla: { disponible: false, motivo: 'malla_borrada', texto: 'La malla que sacó «medir» ya no está en la carpeta de estado.' } }
+    return { malla: { disponible: false, motivo: 'malla_borrada', texto: 'The mesh that `medir` made is no longer in the state folder.' } }
   }
   const h = sha256(bytes)
   if (h !== m.sha256) {
-    return { malla: { disponible: false, motivo: 'malla_distinta', texto: 'La malla de la carpeta de estado no es la que dice el resultado de «medir».' } }
+    return { malla: { disponible: false, motivo: 'malla_distinta', texto: 'The mesh in the state folder is not the one the `medir` result names.' } }
   }
   const n = bytes.byteLength >= 84 ? bytes.readUInt32LE(80) : -1
   if (84 + 50 * n !== bytes.byteLength) {
-    return { malla: { disponible: false, motivo: 'stl_no_binario', texto: 'La malla de «medir» no es un STL binario bien formado.' } }
+    return { malla: { disponible: false, motivo: 'stl_no_binario', texto: 'The mesh from `medir` is not a well-formed binary STL.' } }
   }
   return {
     fichero: f,
@@ -273,20 +273,20 @@ export async function conjunto(cfg, id, mallas) {
     if (typeof comp.ficha !== 'string' || comp.ficha in fichas) continue
     const f = await rutaSegura(cfg.proyecto, comp.ficha)
     if (!f) {
-      fichas[comp.ficha] = { error: { codigo: 'ruta_no_valida', texto: 'La ruta de la ficha no es válida: tiene que ir dentro del proyecto.' } }
+      fichas[comp.ficha] = { error: { codigo: 'ruta_no_valida', texto: 'The path of the datasheet is not valid: it has to be inside the project.' } }
       continue
     }
     let bytes
     try {
       bytes = await fs.readFile(f)
     } catch {
-      fichas[comp.ficha] = { error: { codigo: 'no_existe', texto: 'La ficha no existe.' } }
+      fichas[comp.ficha] = { error: { codigo: 'no_existe', texto: 'The datasheet does not exist.' } }
       continue
     }
     try {
       fichas[comp.ficha] = { sha256: sha256(bytes), ficha: JSON.parse(bytes.toString('utf8')) }
     } catch {
-      fichas[comp.ficha] = { error: { codigo: 'json_ilegible', texto: 'La ficha no se puede leer como JSON.' } }
+      fichas[comp.ficha] = { error: { codigo: 'json_ilegible', texto: 'The datasheet cannot be read as JSON.' } }
     }
   }
   return { formato: 'talos-ventana-conjunto/1', id, ruta: c.ruta, sha256: sha256(c.bytes), conjunto: c.json, piezas, fichas, avisos: [] }
@@ -364,10 +364,10 @@ export async function recibosDe(cfg, id, dados) {
 
 /** Un recibo entero por su huella (§4.5). Si el fichero cambió, ya no existe con ese id. */
 export async function recibo(cfg, id) {
-  if (!RE_HEX64.test(id)) throw new ErrorContrato(404, 'no_existe', 'Ese resultado no existe.')
+  if (!RE_HEX64.test(id)) throw new ErrorContrato(404, 'no_existe', 'That result does not exist.')
   const recibos = await todosLosRecibos(cfg)
   const r = recibos.find((x) => x.id === id)
-  if (!r) throw new ErrorContrato(404, 'no_existe', 'Ese resultado ya no existe o ha cambiado: vuelve a pedir la lista.')
+  if (!r) throw new ErrorContrato(404, 'no_existe', 'That result no longer exists or has changed: ask for the list again.')
   let alDia = true
   for (const e of r.json.entradas) {
     const h = (await huellaDe(cfg.proyecto, e.ruta)).sha256
@@ -405,11 +405,11 @@ export async function simulacionesDe(cfg, id, datos) {
     try {
       j = (await leerJson(path.join(dir, 'simulacion.json'))).json
     } catch {
-      ilegible('«simulacion.json» no se puede leer como JSON: no se enseña.')
+      ilegible('`simulacion.json` cannot be read as JSON: it is not shown.')
       continue
     }
     if (!RE_ID_SIMULACION.test(nombre) || j?.formato !== 'talos-simulacion/1' || typeof j.conjunto !== 'string') {
-      ilegible('No es una simulación de TALOS que se pueda leer: no se enseña.')
+      ilegible('It is not a TALOS simulation that can be read: it is not shown.')
       continue
     }
     if (j.conjunto !== id) continue
@@ -426,14 +426,14 @@ export async function simulacionesDe(cfg, id, datos) {
 
 async function motivoSimulacion(cfg, dir, nombre, j, piezas) {
   const textos = (x) => Array.isArray(x) && x.every((t) => typeof t === 'string')
-  if (j.id !== nombre) return 'Su «id» no es el nombre de su carpeta: no se enseña.'
-  if (typeof j.tipo !== 'string' || typeof j.titulo !== 'string') return '«tipo» y «titulo» tienen que ser textos: no se enseña.'
-  if (!textos(j.supuestos) || !textos(j.no_cubre) || j.no_cubre.length === 0) return '«supuestos» y «no_cubre» (con al menos uno) tienen que ser listas de textos: no se enseña.'
+  if (j.id !== nombre) return 'Its `id` is not the name of its folder: it is not shown.'
+  if (typeof j.tipo !== 'string' || typeof j.titulo !== 'string') return '`tipo` and `titulo` have to be texts: it is not shown.'
+  if (!textos(j.supuestos) || !textos(j.no_cubre) || j.no_cubre.length === 0) return '`supuestos` and `no_cubre` (with at least one) have to be lists of texts: it is not shown.'
   const conPieza = 'pieza' in j || 'pieza_sha256' in j
   if (conPieza && (typeof j.pieza !== 'string' || typeof j.pieza_sha256 !== 'string' || !RE_HEX64.test(j.pieza_sha256))) {
-    return '«pieza» y «pieza_sha256» van juntas o no va ninguna: no se enseña.'
+    return '`pieza` and `pieza_sha256` go together or not at all: it is not shown.'
   }
-  if (conPieza && !piezas.has(j.pieza)) return `La pieza «${j.pieza}» no está en el conjunto: no se enseña.`
+  if (conPieza && !piezas.has(j.pieza)) return `The part “${j.pieza}” is not in the assembly: it is not shown.`
   const ficheros = new Map()
   const fichero = async (n, bytes) => {
     if (typeof n !== 'string' || n === '' || n.includes('/') || n.includes('\\') || n.includes('..')) return null
@@ -455,27 +455,27 @@ async function motivoSimulacion(cfg, dir, nombre, j, piezas) {
   if (j.malla !== undefined && j.malla !== null) {
     const m = j.malla
     const n = (x) => Number.isInteger(x) && x >= 1 && x <= 4_000_000
-    if (m.sistema !== 'pieza' && m.sistema !== 'conjunto') return '«malla.sistema» tiene que ser «pieza» o «conjunto»: no se enseña.'
-    if (m.sistema === 'pieza' && !conPieza) return '«malla.sistema» es «pieza», pero la simulación no dice de qué pieza: no se enseña.'
-    if (m.unidad !== 'mm') return '«malla.unidad» tiene que ser «mm»: no se enseña.'
-    if (!n(m.n_vertices) || !n(m.n_triangulos)) return '«n_vertices» y «n_triangulos» tienen que ser enteros de 1 a 4 000 000: no se enseña.'
+    if (m.sistema !== 'pieza' && m.sistema !== 'conjunto') return '`malla.sistema` has to be `pieza` or `conjunto`: it is not shown.'
+    if (m.sistema === 'pieza' && !conPieza) return '`malla.sistema` is `pieza`, but the simulation does not say which part: it is not shown.'
+    if (m.unidad !== 'mm') return '`malla.unidad` has to be `mm`: it is not shown.'
+    if (!n(m.n_vertices) || !n(m.n_triangulos)) return '`n_vertices` and `n_triangulos` have to be whole numbers from 1 to 4,000,000: it is not shown.'
     const v = await fichero(m.vertices, m.n_vertices * 12)
     const t = await fichero(m.triangulos, m.n_triangulos * 12)
-    if (!v || !t) return 'Los ficheros de la malla faltan o no miden lo que dicen sus números: no se enseña.'
+    if (!v || !t) return 'The files of the mesh are missing or are not the size their numbers say: it is not shown.'
     malla = { sistema: m.sistema, unidad: 'mm', n_vertices: m.n_vertices, n_triangulos: m.n_triangulos, vertices: { id: v.id, bytes: v.bytes }, triangulos: { id: t.id, bytes: t.bytes } }
     for (const c of Array.isArray(j.campos) ? j.campos : []) {
       if (typeof c?.id !== 'string' || typeof c.nombre !== 'string' || typeof c.unidad !== 'string' || ![1, 3].includes(c.componentes) ||
-        typeof c.min !== 'number' || typeof c.max !== 'number') return 'Un campo no tiene la forma de §9.2: no se enseña.'
+        typeof c.min !== 'number' || typeof c.max !== 'number') return 'A field does not have the form of §9.2: it is not shown.'
       const d = await fichero(c.fichero, m.n_vertices * c.componentes * 4)
-      if (!d) return `El fichero del campo «${c.id}» falta o no mide lo que dicen sus números: no se enseña.`
+      if (!d) return `The file of the field “${c.id}” is missing or is not the size its numbers say: it is not shown.`
       campos.push({ id: c.id, nombre: c.nombre, unidad: c.unidad, componentes: c.componentes, min: c.min, max: c.max, tope_escala: c.tope_escala ?? null, datos: { id: d.id, bytes: d.bytes } })
     }
-  } else if (Array.isArray(j.campos) && j.campos.length > 0) return '«campos» pide «malla»: no se enseña.'
+  } else if (Array.isArray(j.campos) && j.campos.length > 0) return '`campos` needs `malla`: it is not shown.'
   const imagenes = []
   for (const im of Array.isArray(j.imagenes) ? j.imagenes : []) {
-    if (typeof im?.titulo !== 'string') return 'Una imagen no tiene «titulo»: no se enseña.'
+    if (typeof im?.titulo !== 'string') return 'An image has no `titulo`: it is not shown.'
     const d = await fichero(im.fichero, null)
-    if (!d || d.bytes > 16 * 1024 * 1024 || !d.b.subarray(0, 8).equals(FIRMA_PNG)) return `La imagen «${im.titulo}» falta o no es un PNG de hasta 16 MiB: no se enseña.`
+    if (!d || d.bytes > 16 * 1024 * 1024 || !d.b.subarray(0, 8).equals(FIRMA_PNG)) return `The image “${im.titulo}” is missing or is not a PNG of up to 16 MiB: it is not shown.`
     imagenes.push({ titulo: im.titulo, datos: { id: d.id, bytes: d.bytes } })
   }
   // §9.8 (la simulación «tal cual»): opcionales; si están, con sus reglas o la simulación no se enseña. `presentacion`
@@ -492,12 +492,12 @@ async function motivoSimulacion(cfg, dir, nombre, j, piezas) {
     tal.cargas = j.cargas
   }
   if (j.apoyos !== undefined && j.apoyos !== null) {
-    if (!Array.isArray(j.apoyos) || j.apoyos.length > 16 || (j.apoyos.length > 0 && !malla)) return '«apoyos» tiene que ser una lista de hasta 16, con malla: no se enseña.'
+    if (!Array.isArray(j.apoyos) || j.apoyos.length > 16 || (j.apoyos.length > 0 && !malla)) return '`apoyos` has to be a list of up to 16, with a mesh: it is not shown.'
     tal.apoyos = []
     for (const a of j.apoyos) {
-      if (typeof a?.tipo !== 'string' || a.tipo === '' || !textoCorto(a.texto)) return 'Un apoyo no tiene la forma de §9.8: no se enseña.'
+      if (typeof a?.tipo !== 'string' || a.tipo === '' || !textoCorto(a.texto)) return 'A support does not have the form of §9.8: it is not shown.'
       const d = await fichero(a.vertices, malla.n_vertices)
-      if (!d || d.b.some((x) => x > 1)) return `El fichero del apoyo «${a.texto}» falta, no mide «n_vertices» bytes o no es solo 0 y 1: no se enseña.`
+      if (!d || d.b.some((x) => x > 1)) return `The file of the support “${a.texto}” is missing, is not \`n_vertices\` bytes long or is not only 0 and 1: it is not shown.`
       tal.apoyos.push({ tipo: a.tipo, vertices: { id: d.id, bytes: d.bytes }, texto: a.texto })
     }
   }
@@ -520,7 +520,7 @@ const LONGITUDES = new Set(['mm', 'm', 'um', '\u00b5m'])
 
 /** §9.8: por qué una `presentacion` no vale, o null. */
 function motivoPresentacion(p, campos) {
-  const no = (que) => `«presentacion${que ? `.${que}` : ''}» no cumple §9.8: no se enseña.`
+  const no = (que) => `\`presentacion${que ? `.${que}` : ''}\` does not follow §9.8: it is not shown.`
   if (typeof p !== 'object' || Array.isArray(p)) return no('')
   if (!campos.some((c) => c.id === p.campo)) return no('campo')
   const v = p.vista
@@ -542,10 +542,10 @@ function motivoPresentacion(p, campos) {
 
 /** §9.8: por qué unas `cargas` no valen, o null. */
 function motivoCargas(cs, malla) {
-  if (!Array.isArray(cs) || cs.length > 64 || (cs.length > 0 && !malla)) return '«cargas» tiene que ser una lista de hasta 64, con malla: no se enseña.'
+  if (!Array.isArray(cs) || cs.length > 64 || (cs.length > 0 && !malla)) return '`cargas` has to be a list of up to 64, with a mesh: it is not shown.'
   for (const c of cs) {
     if (c?.tipo !== 'fuerza' || !tresFinitos(c.punto) || !tresFinitos(c.vector) || esNulo(c.vector) || typeof c.unidad !== 'string' || !textoCorto(c.texto)) {
-      return 'Una carga no tiene la forma de §9.8: no se enseña.'
+      return 'A load does not have the form of §9.8: it is not shown.'
     }
   }
   return null
