@@ -282,7 +282,7 @@ fn cortado_a_medias_no_parece_listo_y_se_retoma() {
     b.preparar();
     let pedido = std::fs::read_to_string(b.dir.join("llamadas")).unwrap();
     let bajadas: Vec<&str> = pedido.lines().filter(|l| !l.contains("--head")).collect();
-    assert_eq!(bajadas.len(), 1, "solo lo que faltaba: {pedido}");
+    assert_eq!(bajadas.len(), 1, "only what was missing: {pedido}");
     assert_eq!(b.cosa("preparado")["como"], "bien");
 }
 
@@ -304,7 +304,7 @@ fn un_paquete_nuevo_con_lo_viejo_preparado_se_nota_y_se_pone_al_dia_sin_red() {
     let programas = std::fs::read_dir(b.datos().join("programa"))
         .unwrap()
         .count();
-    assert_eq!(programas, 1, "el viejo se borra");
+    assert_eq!(programas, 1, "the old one is deleted");
 }
 
 #[test]

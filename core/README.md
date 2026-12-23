@@ -82,7 +82,7 @@ what can be exported, and why not, is up to that program (`workers/README.md`, *
 its file, without `.json` (only plain letters, digits, `_` and `-`); one named like an option goes after `--`.
 
 - **What it says:** the phases, on standard error; on standard output, where it is, how to open it, the loads, the warnings
-  and that it is not a test. The line that opens it can be pasted in the project's folder and runs nothing from it.
+  and that it is not a check. The line that opens it can be pasted in the project's folder and runs nothing from it.
   With `--json`, the program's lines as they are, on standard output; if it leaves without saying how it ended, or was
   never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`. Characters that could move or
   paint the terminal, or turn a text around, come out as spaces; with `--json`, as `\uXXXX`.

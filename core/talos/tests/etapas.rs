@@ -110,7 +110,7 @@ impl Proyecto {
 
     fn cambiar(&self, rel: &str, de: &str, a: &str) {
         let t = self.leer(rel);
-        assert!(t.contains(de), "{rel} no tiene {de:?}");
+        assert!(t.contains(de), "{rel} does not have {de:?}");
         self.escribir(rel, &t.replacen(de, a, 1));
     }
 
@@ -304,7 +304,7 @@ impl Proyecto {
         let v = self.etapas();
         let linea = etapa(&v, numero)["apunta"]
             .as_str()
-            .unwrap_or_else(|| panic!("sin línea que apuntar: {v:#}"))
+            .unwrap_or_else(|| panic!("no line to write down: {v:#}"))
             .replace("<quién>", "Ale")
             .replace("<AAAA-MM-DD>", "2026-12-19");
         let t = self.leer("PROYECTO.md");
@@ -325,7 +325,7 @@ fn etapa(v: &Value, numero: i64) -> &Value {
         .unwrap()
         .iter()
         .find(|e| e["numero"] == numero)
-        .unwrap_or_else(|| panic!("sin la etapa {numero}: {v:#}"))
+        .unwrap_or_else(|| panic!("without stage {numero}: {v:#}"))
 }
 
 /// Los números de las etapas hechas.
@@ -485,10 +485,14 @@ fn cambiar_un_fichero_devuelve_a_pendiente_lo_que_depende_de_el_y_solo_eso() {
         assert_eq!(
             (hechas(&v), toca(&v).0),
             (siguen, le_toca),
-            "al cambiar {ruta} ({de} → {a}): {v:#}"
+            "on changing {ruta} ({de} → {a}): {v:#}"
         );
         p.escribir(ruta, &antes);
-        assert_eq!(hechas(&p.etapas()), [1, 2, 3, 4, 5], "al volver {ruta}");
+        assert_eq!(
+            hechas(&p.etapas()),
+            [1, 2, 3, 4, 5],
+            "on putting {ruta} back"
+        );
     }
     // Al cambiar un sólido, el vale de la forma caduca, pero no frena las etapas de recibos: se pide otra vez al final.
     p.cambiar("piezas/muslo.step", "muslo", "muslo v2");
@@ -1022,7 +1026,7 @@ fn una_plantilla_sin_rellenar_o_un_vale_mal_escrito_no_cierran_nada() {
     assert_eq!(toca(&v), (1, "agente"));
     assert!(
         etapa(&v, 1).get("apunta").is_none(),
-        "no se pide un vale de un encargo a medias"
+        "no approval is asked for on a half-written brief"
     );
     let p = Proyecto::con_pagina("etapas-vales");
     let huella = etapa(&p.etapas(), 1)["huella"]
@@ -1498,9 +1502,9 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
         let texto = avisos
             .iter()
             .find(|t| t.starts_with(recibo))
-            .unwrap_or_else(|| panic!("sin aviso de {recibo}: {avisos:#?}"));
+            .unwrap_or_else(|| panic!("no warning about {recibo}: {avisos:#?}"));
         for x in dice {
-            assert!(texto.contains(x), "{texto:?} no dice {x:?}");
+            assert!(texto.contains(x), "{texto:?} does not say {x:?}");
         }
         assert!(!texto.contains("paso_grados"), "{texto}");
     }

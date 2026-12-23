@@ -74,12 +74,16 @@ fn sin_esperar_vuelve_enseguida_con_el_estado_y_sale_con_cero() {
     let b = banco("generica_sin_esperar");
     let a = argumentos(&b, &json!({ "modo": "tarda", "segundos": 3 }));
     let s = b.talos(&["operacion_falsa", &a]);
-    assert_eq!(s.codigo, 0, "aceptado y sin recibo: 0 (D-022): {}", s.json);
+    assert_eq!(
+        s.codigo, 0,
+        "accepted and without a receipt: 0 (D-022): {}",
+        s.json
+    );
     assert_eq!(s.json["formato"], "talos-estado/1");
-    eprintln!("medida: orden genérica sin esperar {:?}", s.duracion);
+    eprintln!("measured: generic command without waiting {:?}", s.duracion);
     assert!(
         s.duracion < umbral(ORDEN_SIN_ESPERAR_MAX),
-        "tardó {:?} (umbral {:?})",
+        "it took {:?} (threshold {:?})",
         s.duracion,
         umbral(ORDEN_SIN_ESPERAR_MAX)
     );
@@ -193,7 +197,7 @@ fn argumentos_malos_se_rechazan_con_codigo_y_que_si_funcionaria_sin_lanzar_nada(
             s.json
         );
     }
-    assert_eq!(trabajos(&b), 0, "se lanzó algo con argumentos malos");
+    assert_eq!(trabajos(&b), 0, "something was launched with bad arguments");
     // Un fichero que no existe lo dice el núcleo al lanzar, igual que con `talos lanzar`.
     let a = argumentos(&b, &json!({ "modo": "tarda", "probeta": "no/existe.stl" }));
     let s = b.talos(&["operacion_falsa", &a]);
@@ -340,7 +344,7 @@ fn comprobar_explicar(b: &Banco, decl: &Value) {
     ] {
         assert!(
             mas.contains(parte),
-            "«{parte}» no se dice cómo pedirlo: {mas}"
+            "it is not said how to ask for “{parte}”: {mas}"
         );
         let d = b.talos(&["explicar", "operacion-falsa", "--detalle", parte]);
         assert_eq!(d.codigo, 0, "{}", d.json);

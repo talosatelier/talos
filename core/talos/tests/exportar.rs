@@ -45,7 +45,7 @@ fn acabar(mut h: Child, maximo: Duration) -> Output {
     while h.try_wait().unwrap().is_none() {
         if inicio.elapsed() > maximo {
             let _ = h.kill();
-            panic!("talos exportar no ha acabado en {maximo:?}");
+            panic!("talos exportar has not finished in {maximo:?}");
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -74,7 +74,7 @@ fn llamada(b: &Banco) -> Value {
     let ruta = b.dir.join("llamada.json");
     let inicio = Instant::now();
     while !ruta.exists() {
-        assert!(inicio.elapsed() < PRONTO, "el programa no ha empezado");
+        assert!(inicio.elapsed() < PRONTO, "the program has not started");
         std::thread::sleep(Duration::from_millis(10));
     }
     serde_json::from_slice(&std::fs::read(ruta).unwrap()).unwrap()
@@ -127,9 +127,9 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
         "la malla va gruesa",
         "Left out: 2 things",
         "no_cubre",
-        "it is not a test",
+        "it is not a check",
     ] {
-        assert!(t.contains(dice), "falta «{dice}» en:\n{t}");
+        assert!(t.contains(dice), "“{dice}” is missing in:\n{t}");
     }
     assert!(!t.contains('\x1b') && !t.contains('\x07'), "{t:?}");
     // Por dónde va, en la de errores; el ruido del programa, en ninguna.
@@ -371,7 +371,7 @@ fn si_matan_a_talos_el_programa_se_entera_y_recoge() {
     while !b.dir.join("limpio").exists() {
         assert!(
             inicio.elapsed() < Duration::from_secs(20),
-            "no se ha enterado"
+            "it did not notice"
         );
         std::thread::sleep(Duration::from_millis(20));
     }

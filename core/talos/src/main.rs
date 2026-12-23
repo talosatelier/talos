@@ -42,7 +42,7 @@ use talos_nucleo::{Nucleo, EJECUTORES_MAX, PETICION_MAX};
 use talos_ventana::arranque::{abrir_carpetas, Config};
 use talos_ventana::proyecto::{vaciar_registro, Proyecto};
 
-const USO: &str = "uso: talos <orden> <argumentos.json | -> [--esperar S] [--hasta-acabar] [--reintentar] \
+const USO: &str = "usage: talos <orden> <argumentos.json | -> [--esperar S] [--hasta-acabar] [--reintentar] \
                    [--ejecutores <ruta>] · talos explicar [<orden>] [--detalle <parte>] · talos lanzar [--reintentar] \
                    <peticion.json | -> [--ejecutores <ruta>] · talos estado <id> [--esperar S] · talos cancelar <id> · talos etapas \
                    <proyecto> · talos preparar [--bambu <ruta>] [--si] [--json] · talos revisar [--json] · talos ejemplo \
@@ -60,7 +60,7 @@ fn main() {
     serie::pasar_a_lo_instalado("talos");
     let respuesta = ejecutar(&args);
     let texto = serde_json::to_string_pretty(&respuesta.a_json())
-        .expect("la respuesta siempre se pasa a JSON");
+        .expect("the answer can always be turned into JSON");
     println!("{texto}");
     // D-022: `lanzar` y la orden genérica salen con 0 al aceptar el trabajo; `estado` y `cancelar`, con 75. Con
     // `--hasta-acabar` no hay «aceptado»: un estado ahí es `sin_espacio` (B4) y sale con 75, como `estado`.
@@ -79,7 +79,7 @@ fn main() {
 
 fn texto(a: &OsString) -> Result<&str, Respuesta> {
     a.to_str()
-        .ok_or_else(|| Respuesta::error("uso_incorrecto", "Un argumento no es texto UTF-8."))
+        .ok_or_else(|| Respuesta::error("uso_incorrecto", "One argument is not UTF-8 text."))
 }
 
 fn nucleo() -> Result<Nucleo, Respuesta> {
@@ -173,7 +173,7 @@ fn leer_ejecutores(ruta: Option<PathBuf>) -> Result<Vec<u8>, String> {
         None => serie::ejecutores()?,
     };
     leer_acotado(&r, EJECUTORES_MAX, true)
-        .map_err(|e| format!("no se pudo leer {}: {e}", r.display()))
+        .map_err(|e| format!("{} could not be read: {e}", r.display()))
 }
 
 /// Las declaraciones de serie más las de `TALOS_ORDENES_EXTRA`.
@@ -190,23 +190,23 @@ fn leer_argumentos(ruta: &OsString) -> Result<serde_json::Value, Respuesta> {
     let bytes = if ruta == "-" {
         leer_hasta(std::io::stdin(), PETICION_MAX).map_err(|e| {
             invalidos(format!(
-                "No se pudieron leer los argumentos de la entrada estándar: {e}"
+                "The arguments could not be read from standard input: {e}"
             ))
         })?
     } else {
         leer_acotado(std::path::Path::new(ruta), PETICION_MAX, true).map_err(|e| {
             invalidos(format!(
-                "No se pudieron leer los argumentos {}: {e}",
+                "The arguments {} could not be read: {e}",
                 PathBuf::from(ruta).display()
             ))
         })?
     };
     let texto = std::str::from_utf8(&bytes)
-        .map_err(|_| invalidos("Los argumentos no son texto UTF-8.".into()))?;
+        .map_err(|_| invalidos("The arguments are not UTF-8 text.".into()))?;
     let valor = serde_json::from_str(texto)
-        .map_err(|e| invalidos(format!("Los argumentos no son un JSON válido: {e}")))?;
+        .map_err(|e| invalidos(format!("The arguments are not valid JSON: {e}")))?;
     talos_contrato::estricto::comprobar(texto)
-        .map_err(|e| invalidos(format!("En los argumentos, {e}.")))?;
+        .map_err(|e| invalidos(format!("In the arguments, {e}.")))?;
     Ok(valor)
 }
 
@@ -240,7 +240,7 @@ fn orden_generica(args: &[OsString]) -> Result<Respuesta, Respuesta> {
     if con_esperar && hasta_acabar {
         return Err(Respuesta::error(
             "uso_incorrecto",
-            "--esperar y --hasta-acabar no van juntas: una espera como mucho S segundos, la otra hasta el recibo.",
+            "--esperar and --hasta-acabar do not go together: one waits at most S seconds, the other until the receipt.",
         ));
     }
     let argumentos = argumentos.ok_or_else(uso)?;
@@ -251,8 +251,9 @@ fn orden_generica(args: &[OsString]) -> Result<Respuesta, Respuesta> {
     }
     let valor = leer_argumentos(argumentos)?;
     let n = nucleo()?;
-    let cwd = std::env::current_dir()
-        .map_err(|e| Respuesta::error("fallo_interno", format!("Sin carpeta actual: {e}")))?;
+    let cwd = std::env::current_dir().map_err(|e| {
+        Respuesta::error("fallo_interno", format!("There is no current folder: {e}"))
+    })?;
     Ok(ordenes::llamar(
         &n,
         &cat,
@@ -293,7 +294,7 @@ fn etapas(proyecto: PathBuf) -> Result<Respuesta, Respuesta> {
     r.map(Respuesta::Explicacion).map_err(|f| {
         Respuesta::error(
             "fallo_interno",
-            format!("La carpeta del proyecto no se puede leer ({f:?})."),
+            format!("The project folder cannot be read ({f:?})."),
         )
     })
 }
@@ -306,7 +307,7 @@ fn leer_espera(a: &OsString) -> Result<Duration, Respuesta> {
     if !(0.0..=ESPERA_MAX.as_secs_f64()).contains(&segundos) {
         return Err(Respuesta::error(
             "uso_incorrecto",
-            "--esperar va de 0 a 30 segundos.",
+            "--esperar goes from 0 to 30 seconds.",
         ));
     }
     Ok(Duration::from_secs_f64(segundos))
@@ -344,7 +345,7 @@ fn intentar(args: &[OsString]) -> Result<Respuesta, Respuesta> {
                 leer_hasta(std::io::stdin(), PETICION_MAX).map_err(|e| {
                     Respuesta::error(
                         "peticion_invalida",
-                        format!("No se pudo leer la petición de la entrada estándar: {e}"),
+                        format!("The request could not be read from standard input: {e}"),
                     )
                 })?
             } else {
@@ -352,7 +353,7 @@ fn intentar(args: &[OsString]) -> Result<Respuesta, Respuesta> {
                     Respuesta::error(
                         "peticion_invalida",
                         format!(
-                            "No se pudo leer la petición {}: {e}",
+                            "The request {} could not be read: {e}",
                             PathBuf::from(peticion).display()
                         ),
                     )
@@ -361,7 +362,7 @@ fn intentar(args: &[OsString]) -> Result<Respuesta, Respuesta> {
             let ejecutores = leer_ejecutores(ejecutores);
             let n = nucleo()?;
             let cwd = std::env::current_dir().map_err(|e| {
-                Respuesta::error("fallo_interno", format!("Sin carpeta actual: {e}"))
+                Respuesta::error("fallo_interno", format!("There is no current folder: {e}"))
             })?;
             Ok(lanzar(
                 &n,
@@ -387,7 +388,7 @@ fn intentar(args: &[OsString]) -> Result<Respuesta, Respuesta> {
                     if !(0.0..=ESPERA_MAX.as_secs_f64()).contains(&segundos) {
                         return Err(Respuesta::error(
                             "uso_incorrecto",
-                            "--esperar va de 0 a 30 segundos.",
+                            "--esperar goes from 0 to 30 seconds.",
                         ));
                     }
                     esperar = Duration::from_secs_f64(segundos);

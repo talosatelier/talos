@@ -40,7 +40,7 @@ fn el_trabajador_lee_la_copia_que_peso_el_nucleo_aunque_la_entrada_cambie_despue
     assert_eq!(
         r["datos"]["sha_leido"],
         a.as_str(),
-        "el trabajador no leyó lo que se pesó: {r}"
+        "the worker did not read what was measured: {r}"
     );
     // La copia vive en el trabajo, de solo lectura, y es la carpeta base del trabajador.
     let copia = b.carpeta_trabajo(&id).join("entradas/pieza.stl");
@@ -98,7 +98,7 @@ fn una_entrada_que_no_es_un_fichero_regular_o_pasa_del_tope_se_rechaza_sin_colga
         );
         assert!(
             s.json["mensaje"].as_str().unwrap().contains(ruta),
-            "el mensaje no dice qué entrada: {}",
+            "the message does not say which input: {}",
             s.json
         );
     }
@@ -212,7 +212,7 @@ fn la_carrera_de_un_enlace_cambiado_por_una_carpeta_no_cuela_un_fichero_de_fuera
             assert_ne!(
                 t["entradas"][0]["sha256"],
                 sha_fuera.as_str(),
-                "copió el fichero de fuera"
+                "it copied the file from outside"
             );
         }
         let clave = s.json["codigo"]
@@ -224,7 +224,7 @@ fn la_carrera_de_un_enlace_cambiado_por_una_carpeta_no_cuela_un_fichero_de_fuera
     }
     parar.store(true, Ordering::Relaxed);
     hilo.join().unwrap();
-    eprintln!("300 intentos con la carrera: {vistos:?}");
+    eprintln!("300 attempts with the race: {vistos:?}");
     // Los dos estados se vieron: la carrera pasó de verdad.
     assert!(vistos.contains_key("entrada_no_admitida"), "{vistos:?}");
     assert!(vistos.len() > 1, "{vistos:?}");
@@ -252,8 +252,8 @@ fn las_entradas_tienen_tope_de_numero_y_de_suma_y_una_ruta_repetida_cuenta_una_v
     };
     for (rutas, que) in [
         (vec!["p.stl"; 65], "65 entradas"),
-        (vec!["a.bin", "b.bin"], "1,2 MiB entre dos"),
-        (vec!["a.bin", "./b.bin"], "1,2 MiB con ./"),
+        (vec!["a.bin", "b.bin"], "1.2 MiB between two"),
+        (vec!["a.bin", "./b.bin"], "1.2 MiB with ./"),
     ] {
         let s = b.talos(&["lanzar", con(rutas).to_str().unwrap()]);
         assert_eq!(
@@ -269,7 +269,7 @@ fn las_entradas_tienen_tope_de_numero_y_de_suma_y_una_ruta_repetida_cuenta_una_v
                 .unwrap()
                 .flatten()
                 .all(|t| t.file_name().to_string_lossy().starts_with('.')),
-        "se creó un trabajo"
+        "a job was created"
     );
     for (rutas, n) in [
         (vec!["p.stl"; 64], 64),

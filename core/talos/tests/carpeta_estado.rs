@@ -34,7 +34,7 @@ fn talos_estado_relativa_se_rechaza_en_todas_las_ordenes_y_no_crea_nada() {
     }
     assert!(
         !b.dir.join("est-relativa").exists(),
-        "se creó la carpeta relativa"
+        "the relative folder was created"
     );
 }
 
@@ -63,7 +63,10 @@ fn una_carpeta_de_estado_que_es_un_fichero_un_enlace_roto_o_sin_permiso_lo_dice_
             "{}: {m}",
             carpeta.display()
         );
-        assert!(m.contains("TALOS_ESTADO"), "no dice qué hacer: {m}");
+        assert!(
+            m.contains("TALOS_ESTADO"),
+            "it does not say what to do: {m}"
+        );
         let s = b.talos(&["estado", &id]);
         if tambien_estado {
             let m = error_de_carpeta(&s);

@@ -87,9 +87,9 @@ fn rechaza(b: &Banco, orden: &str, args: Value, codigo: &str, dice: &[&str]) {
     );
     let mensaje = s.json["mensaje"].as_str().unwrap();
     for d in dice {
-        assert!(mensaje.contains(d), "falta «{d}» en: {mensaje}");
+        assert!(mensaje.contains(d), "“{d}” is missing in: {mensaje}");
     }
-    assert_eq!(trabajos(b), antes, "dejó un trabajo a medias");
+    assert_eq!(trabajos(b), antes, "it left a half-done job");
 }
 
 #[test]
@@ -341,18 +341,18 @@ fn cambiar_el_fichero_mientras_se_pide_no_cuela_el_retocado() {
             Some("hecho") => {
                 assert_eq!(
                     s.json["id_trabajo"], bueno["id_trabajo"],
-                    "coló el retocado"
+                    "the tampered one got through"
                 );
                 "hecho"
             }
             Some("recibo_retocado") => "recibo_retocado",
-            _ => panic!("lanzó otro trabajo: {}", s.json),
+            _ => panic!("it launched another job: {}", s.json),
         };
         *vistos.entry(que).or_insert(0) += 1;
     }
     parar.store(true, Ordering::Relaxed);
     hilo.join().unwrap();
-    assert_eq!(vistos.len(), 2, "la carrera no pasó: {vistos:?}");
+    assert_eq!(vistos.len(), 2, "the race did not happen: {vistos:?}");
 }
 
 /// `x-recibo-de` se comprueba al cargar la declaración: un campo mal marcado no se cotejaría y nadie lo vería.
@@ -368,7 +368,7 @@ fn una_declaracion_que_marca_mal_un_recibo_no_se_carga() {
         let s = b.talos(&["explicar"]);
         assert_eq!(s.json["codigo"], "declaraciones_invalidas", "{}", s.json);
         let m = s.json["mensaje"].as_str().unwrap();
-        assert!(m.contains(dice), "falta «{dice}» en {m}");
+        assert!(m.contains(dice), "“{dice}” is missing in {m}");
     };
     // Sola en la carpeta: `primera` no está declarada.
     mal(&buena, "not a declared command");
