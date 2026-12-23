@@ -1,11 +1,11 @@
 {
   "formato": "talos-casos/1",
   "orden": "aguanta",
-  "nota": "Block C6 (30-11-2026). The base of each case is left by its probeta (probetas/aguanta_*.py, the common part in _aguanta.py): the assembly, its STEP files, the datasheet, the receipts of se_imprime and medir and the loads file of simula run on them; the base request is _aguanta.PETICION. The last four, from encargo C12 (20-12-2026): parts where a hole, a corner or an opening governs (_aguanta_formas.py). Only rodilla-sana really slices: without Bambu Studio it is left “NO CORRIDO” by the terminal and by MCP and, against the operation, it runs with the synthetic prints. No case expects “passes”: the default table is not verified with test parts printed and broken (D-048).",
+  "nota": "Block C6 (30-11-2026). The base of each case is left by its probeta (probetas/aguanta_*.py, the common part in _aguanta.py): the assembly, its STEP files, the datasheet, the receipts of se_imprime and medir and the loads file of simula run on them; the base request is _aguanta.PETICION. The last four, from brief C12 (20-12-2026): parts where a hole, a corner or an opening governs (_aguanta_formas.py). Only rodilla-sana really slices: without Bambu Studio it is left “NO CORRIDO” by the terminal and by MCP and, against the operation, it runs with the synthetic prints. No case expects “passes”: the default table is not verified with test parts printed and broken (D-048).",
   "casos": [
     {
       "id": "rodilla-sana",
-      "que_prueba": "The sound knee (without the top screws of the thigh, Ø18 discs, shin lying down and solid), with its real prints, holds by calculation and comes out “to review”: material not verified",
+      "que_prueba": "The sound knee (without the top screws of the thigh, Ø18 discs, tibia lying down and solid), with its real prints, holds by calculation and comes out “to review”: material not verified",
       "probeta": "probetas/aguanta_rodilla_sana.py",
       "peticion": {},
       "espera": {
@@ -27,7 +27,7 @@
     },
     {
       "id": "rodilla-de-serie",
-      "que_prueba": "The default knee (the one of encaja and simula) does not hold: the front arm of the shin, standing and with 1.4 mm in the recess, with the stall torque",
+      "que_prueba": "The default knee (the one of encaja and simula) does not hold: the front arm of the tibia, standing and with 1.4 mm in the recess, with the stall torque",
       "probeta": "probetas/aguanta_rodilla_de_serie.py",
       "peticion": {},
       "espera": {
@@ -38,7 +38,7 @@
     },
     {
       "id": "rodilla-pared-fina",
-      "que_prueba": "The sound shin with a 1.4 mm wall in the recess does not hold the stall torque even though it is lying down and solid",
+      "que_prueba": "The sound tibia with a 1.4 mm wall in the recess does not hold the stall torque even though it is lying down and solid",
       "probeta": "probetas/aguanta_rodilla_pared_fina.py",
       "peticion": {},
       "espera": {
@@ -49,7 +49,7 @@
     },
     {
       "id": "rodilla-capas-en-contra",
-      "que_prueba": "The same shin does not hold printed standing and does lying down: the bar works in tension between layers and the proposal is to lay it down",
+      "que_prueba": "The same tibia does not hold printed standing and does lying down: the bar works in tension between layers and the proposal is to lay it down",
       "probeta": "probetas/aguanta_rodilla_capas_en_contra.py",
       "peticion": {},
       "espera": {
@@ -71,7 +71,7 @@
     },
     {
       "id": "rodilla-material-desconocido",
-      "que_prueba": "The print receipt of the shin names a material that is not in the table",
+      "que_prueba": "The print receipt of the tibia names a material that is not in the table",
       "probeta": "probetas/aguanta_rodilla_material_raro.py",
       "peticion": {},
       "espera": {
@@ -115,7 +115,7 @@
     },
     {
       "id": "rodilla-pieza-sin-impresion",
-      "que_prueba": "The print receipt of the shin is missing",
+      "que_prueba": "The print receipt of the tibia is missing",
       "probeta": "probetas/aguanta_rodilla_sintetica.py",
       "peticion": {
         "impresiones": [
@@ -158,7 +158,7 @@
     },
     {
       "id": "pata-dos-servos",
-      "que_prueba": "The leg with the hip servo the other way round runs whole; in bloqueo_rodilla the added torque goes through every cut up to the hip (D-062). Since 0.4.0 the shin between its two screws governs (0.116: each one carries 83 N), which was not calculated before; the 2.5 mm plate of the hip does not hold the crushing under cadera_a_1 either (0.266)",
+      "que_prueba": "The leg with the hip servo the other way round runs whole; in bloqueo_rodilla the added torque goes through every cut up to the hip (D-062). Since 0.4.0 the tibia between its two screws governs (0.116: each one carries 83 N), which was not calculated before; the 2.5 mm plate of the hip does not hold the crushing under cadera_a_1 either (0.266)",
       "probeta": "probetas/aguanta_pata_dos_servos.py",
       "peticion": {
         "solidos": [
@@ -240,7 +240,7 @@
     },
     {
       "id": "impresion-retocada",
-      "que_prueba": "The `se_imprime` receipt of the shin with more walls than it has, changed by hand, does not get to calculate (D-140)",
+      "que_prueba": "The `se_imprime` receipt of the tibia with more walls than it has, changed by hand, does not get to calculate (D-140)",
       "probeta": "probetas/aguanta_rodilla_sintetica.py",
       "peticion": {},
       "retoca": {

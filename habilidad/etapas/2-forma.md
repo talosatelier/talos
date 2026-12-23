@@ -5,7 +5,7 @@
 
 1. First look at what the person gave in `encargo/`: the shape looks like their reference, not like whatever is easiest for you.
 2. Make the first version of each part with what the person has to decide: the outside, the sizes, where each component
-   goes and how it is assembled. No tests yet: do not spend calls on parts they may not want.
+   goes and how it is assembled. No checks yet: do not spend calls on parts they may not want.
 3. Each part, **one STEP** (or an STL, if it comes from a mesh) with a single closed solid, **in its print
    orientation**: +Z up, resting on z = 0. That is the orientation that is sliced and from which the layers are worked
    out. The script that generates it, in `cad/`. TALOS does not run your code: it reads the file. With the TALOS app, the

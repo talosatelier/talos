@@ -60,7 +60,7 @@ export const DEFINICIONES: Record<string, DefHerramienta> = {
   },
   terminal: {
     nombre: 'terminal',
-    descripcion: 'Runs a shell command (/bin/sh -c) in the project folder, sandboxed: no network, no home folder, with the state folder read-only. Asks the person for permission. The TALOS tests do not go here: use its tools (mcp__talos__…).',
+    descripcion: 'Runs a shell command (/bin/sh -c) in the project folder, sandboxed: no network, no home folder, with the state folder read-only. Asks the person for permission. The TALOS checks do not go here: use its tools (mcp__talos__…).',
     esquema: { type: 'object', properties: { orden: { type: 'string' }, plazo_s: { type: 'integer', minimum: 1, maximum: PLAZO_TERMINAL_MAX_S, description: `Seconds before it is cut off (${PLAZO_TERMINAL_S} if not given)` } }, required: ['orden'], additionalProperties: false },
   },
   ver_imagen: {

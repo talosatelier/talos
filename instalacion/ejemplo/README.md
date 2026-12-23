@@ -10,8 +10,8 @@ M2 screws (`conjunto.json`). `proyecto.3mf` comes from the default profiles of y
 
 | Test | On | Verdict |
 |---|---|---|
-| `se_imprime` | the thigh and the shin (the shin printed solid and with supports) | `a_mirar` |
-| `medir` | the thigh and the shin | `pasa` |
+| `se_imprime` | the thigh and the tibia (the tibia printed solid and with supports) | `a_mirar` |
+| `medir` | the thigh and the tibia | `pasa` |
 | `encaja` | the assembly | `a_mirar` |
 | `simula` | the assembly | `a_mirar` |
 | `aguanta` | the assembly | `a_mirar` |

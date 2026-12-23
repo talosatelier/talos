@@ -25,6 +25,9 @@ UNITS = {
     "fracción": "fraction", "nivel": "level",
 }
 
+# The state of a fine gap (`detalle.estado`)
+STATES = {"abierto": "open", "soldado": "fused", "soldado_parcial": "partly fused"}
+
 # Phrases the origins are made of (each one is replaced whole)
 ORIGINS = {
     " (no está en la cabecera)": " (not in the header)",
@@ -44,7 +47,7 @@ ORIGINS = {
     "pendiente de Ale (R2.7); por defecto lo conservador: no cuenta":
         "pending from the owner (R2.7); by default the conservative one: it does not count",
     " (encargo: falla = pared con menos de 2 perímetros)":
-        " (assignment: falla = wall with fewer than 2 perimeters)",
+        " (brief: falla = wall with fewer than 2 perimeters)",
     "medido el 26–28-11-2026 en una pieza real grande": "measured on 26–28-11-2026 on a large real part",
     " (casi todos sus trozos sin extruir, muescas y puntas, quedan por debajo)":
         " (almost all of its patches not extruded, notches and tips, are below it)",
@@ -60,7 +63,7 @@ ORIGINS = {
         "like in the CAD) → nivel_detalle",
     ": un rasgo que sale en capas alternas sigue siendo el mismo rasgo":
         ": a feature that shows up in alternate layers is still the same feature",
-    "(ronda 5b; el encargo proponía 0,95)": "(round 5b; the assignment proposed 0.95)",
+    "(ronda 5b; el encargo proponía 0,95)": "(round 5b; the brief proposed 0.95)",
     "(ronda 5b)": "(round 5b)",
     ", con la banda de contorno": ", with the contour band",
     ": la misma zona en planta que ya usa la agrupación (gcode_fino.agrupar, 2 mm)":

@@ -273,7 +273,7 @@ class Motor {
       '- Writing, changing files and every terminal command ask the person for permission; if they say no, do not insist on the same thing: ask what they prefer.',
       '- The terminal is sandboxed: no network (nothing gets installed), no home folder, and what you write outside the project is lost.',
       ...(this.sinProgramas.length > 0 ? ['- In this session some TALOS program folders could not be mounted in the terminal: if `python3` does not have CadQuery or `talos` is not there, tell the person instead of looking for them.'] : []),
-      ...(this.mcp?.estado === 'conectado' ? ['- The TALOS tests are requested with the `mcp__talos__…` tools (they are the only ones that leave receipts that count).'] : []),
+      ...(this.mcp?.estado === 'conectado' ? ['- The TALOS checks (the app calls them tests) are requested with the `mcp__talos__…` tools (they are the only ones that leave receipts that count).'] : []),
     ].join('\n')
   }
 

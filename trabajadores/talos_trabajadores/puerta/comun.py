@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from .. import __version__
 from ..gcode_fino import ruta_para_recibo
+from ..gcode_fino.rule_texts import STATES
 
 VERSION = __version__
 VERSION_ORIGEN = "puerta 2.5.0"
@@ -69,8 +70,8 @@ def _fmt(v) -> str:
 # Values the receipt stores in Spanish because they are keys (they are compared, or they go into an id or a fingerprint)
 # → how they are written inside a sentence
 _EN = {"rasgo": "feature", "pared": "wall", "alargado (línea media)": "elongated (centerline)",
-       "compacto (círculo inscrito)": "compact (inscribed circle)", "abierto": "open", "soldado": "fused",
-       "soldado_parcial": "partly fused", "cama": "bed", "opción": "option", "más exigente": "stricter",
+       "compacto (círculo inscrito)": "compact (inscribed circle)", **STATES,
+       "cama": "bed", "opción": "option", "más exigente": "stricter",
        "relajada": "relaxed", "aceptada": "accepted", "sin aceptar": "not accepted", "grupo": "group",
        "familia": "family", "regla": "rule", "geometría": "geometry", "proceso": "process",
        "ajustes de laminado": "slicing settings", NO_EVALUABLE_PARCIAL: "not evaluable (partial analysis)",

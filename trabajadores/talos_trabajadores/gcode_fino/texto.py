@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from .metodo import REGLAS
+from .rule_texts import STATES
 
 
 def agrupar(hs: list, dist: float = 2.0, max_dif_capas: int = 1) -> list:
@@ -73,7 +74,7 @@ def texto(res: dict, limite: int = 10) -> str:
             if r == "paredes":
                 q = f"{h0['medido']} beads (threshold {h0['umbral']}), CAD thickness {_fmt(d['grosor_cad_mm'])} mm"
             elif r == "huecos":
-                q = (f"fine gap in the CAD, {d['estado']}: width {_fmt(d['ancho_hueco_mm'])} mm, fused up to "
+                q = (f"fine gap in the CAD, {STATES.get(d['estado'], d['estado'])}: width {_fmt(d['ancho_hueco_mm'])} mm, fused up to "
                      f"{_fmt(h0['medido'])} of {_fmt(d['largo_linea_media_mm'])} mm")
             elif r == "detalle":
                 q = (f"CAD not extruded: up to {_fmt(h0['medido'])} mm from the plastic, patch of "

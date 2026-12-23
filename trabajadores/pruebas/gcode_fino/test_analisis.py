@@ -107,7 +107,9 @@ class Recibo(C.ConCarpeta):
                                        ("soldado", [dos_bloques()[0] + sold] * 3, "soldado")):
             with self.subTest(nombre):
                 f = C.tmf(self.t / f"{nombre}.3mf", [{"partes": [("bloques", malla)]}], C.gcode(lineas))
-                hs = analizar(f, [])["comprobaciones"]["huecos"]["hallazgos"]
+                r = analizar(f, [])
+                hs = r["comprobaciones"]["huecos"]["hallazgos"]
+                self.assertIn(f"fine gap in the CAD, { {'abierto': 'open', 'soldado': 'fused'}[estado] }: width", texto(r))
                 self.assertEqual(len(hs), 3)
                 self.assertTrue(all(h["detalle"]["estado"] == estado for h in hs), hs[0]["detalle"])
                 self.assertAlmostEqual(hs[0]["detalle"]["ancho_hueco_mm"], 0.2, delta=0.005)

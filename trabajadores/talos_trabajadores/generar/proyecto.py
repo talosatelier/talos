@@ -219,7 +219,7 @@ def _cargas(carpeta: Carpeta, recibos: list, simula: tuple) -> str:
     for r in [e.get("ruta") for _, x in recibos for e in entradas(x, "cargas")] + carpeta.jsons():
         if (carpeta.huella(r) or (None,))[0] == huella and (carpeta.json(r) or {}).get("formato") == CARGAS:
             return r
-    raise Fallo("cargas_perdidas", f"The load file of “{ROTULO['simula']}” is not in the project: run it again and "
+    raise Fallo("cargas_perdidas", f"The loads file of “{ROTULO['simula']}” is not in the project: run it again and "
                                    "copy the file to its folder.")
 
 

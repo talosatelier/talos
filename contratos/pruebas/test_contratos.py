@@ -156,6 +156,13 @@ def salidas_de_arquitectura():
     return tabla
 
 
+def promised_receipt(description):
+    """The command whose receipt the first sentence of the description says the field is, or None: “receipt(s) of `medir`” or
+    “the `medir` receipt(s)” (and the Spanish “recibo(s) de `medir`”)."""
+    said = re.search(r"\b(?:recibos? de|receipts? of) `(\w+)`|`(\w+)` receipts?\b", description.split(".")[0], re.IGNORECASE)
+    return said and (said.group(1) or said.group(2))
+
+
 def valor_minimo(esquema, donde):
     """El valor más pequeño que cumple `esquema`; los objetos solo llevan sus `required`."""
     if "const" in esquema:
@@ -248,14 +255,21 @@ class DeclaracionesDeOrden(unittest.TestCase):
         marcados = {}
         for fichero, declaracion in ordenes().items():
             for campo, esquema in declaracion["entrada"]["properties"].items():
-                dice = re.search(r"\b(?:[Rr]ecibos? de|[Rr]eceipts? of) `(\w+)`", esquema.get("description", "").split(".")[0])
+                dice = promised_receipt(esquema.get("description", ""))
                 with self.subTest(orden=fichero, campo=campo):
-                    self.assertEqual(dice and dice.group(1), esquema.get("x-recibo-de"))
+                    self.assertEqual(dice, esquema.get("x-recibo-de"))
                 if "x-recibo-de" in esquema:
                     self.assertIn(esquema["x-recibo-de"], nombres)
                     marcados[f"{fichero}.{campo}"] = esquema["x-recibo-de"]
         self.assertEqual({"medir.impresion": "se_imprime", "simula.medidas": "medir", "aguanta.medidas": "medir",
                           "aguanta.impresiones": "se_imprime", "aguanta.simulacion": "simula"}, marcados)
+
+    def test_a_field_that_promises_a_receipt_is_caught_in_either_word_order(self):
+        for text, command in (("Receipt of `medir` of each part.", "medir"), ("The `medir` receipt of each part.", "medir"),
+                              ("The `se_imprime` receipts.", "se_imprime"), ("Recibos de `medir`.", "medir"),
+                              ("The loads file. The receipt of `simula` says where.", None), ("Any receipt.", None)):
+            with self.subTest(text):
+                self.assertEqual(command, promised_receipt(text))
 
     def test_una_declaracion_mutada_contra_d032_se_rechaza_por_su_motivo(self):
         def con_defs(e):

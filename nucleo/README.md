@@ -112,11 +112,11 @@ claude mcp add --scope user talos -e TALOS_EJECUTORES=/path/ejecutores.json -- /
     --raiz /path/to/project          # repeatable; without --raiz, the folder the server starts in
 ```
 
-(`--raiz` can be repeated; without it, the folder the server starts in. `-e TALOS_ESTADO=/ruta/absoluta` if the default
+(`--raiz` can be repeated; without it, the folder the server starts in. `-e TALOS_ESTADO=/absolute/path` if the default
 does not suit; the same one the terminal uses, so that `talos estado` sees the jobs launched over MCP, but only without
 isolation: an isolated agent speaks only over MCP and the server's state folder stays outside what its isolation lets it
 write, D-037.) The binary, the state folder and what the executors run go outside the roots: with the example,
-`/ruta/nucleo` cannot be inside `/path/to/project`. With real Claude Code (2.1.332) a single short call was tested
+`/path/nucleo` cannot be inside `/path/to/project`. With real Claude Code (2.1.332) a single short call was tested
 with `claude -p` (`nucleo/AVANCE.md`): the model receives the JSON of `structuredContent`, not the text block. The long
 cases (more than 30 s, `estado`, SIGINT halfway) are only tested with the tests' MCP client.
 
@@ -259,7 +259,7 @@ nothing:
 
 ```json
 { "formato": "talos-ejecutores/1", "turnos": 2, "permitir_sin_tope": false,
-  "ordenes": { "operacion_falsa": { "version": "0.1.0", "argv": ["python3", "/ruta/operacion_falsa.py"],
+  "ordenes": { "operacion_falsa": { "version": "0.1.0", "argv": ["python3", "/path/operacion_falsa.py"],
                                     "memoria_max_mb": 512, "tiempo_max_s": 600 } } }
 ```
 
