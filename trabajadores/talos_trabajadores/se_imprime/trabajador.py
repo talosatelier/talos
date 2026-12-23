@@ -22,5 +22,5 @@ def main(argv=None) -> int:
     return correr(argv, ORDEN, lambda trabajo, base, salida, progreso: se_imprime(trabajo, base, salida,
                                                                                     progreso=progreso),
                   sin_recibo=(PeticionMal, SinLaminador, SinCadquery),
-                  pasajeros={LaminadoPasajero: "fallo pasajero del laminador"},
-                  al_interrumpir="Bambu Studio parado")
+                  pasajeros={LaminadoPasajero: "temporary slicer failure"},
+                  al_interrumpir="Bambu Studio stopped")

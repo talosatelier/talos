@@ -8,8 +8,9 @@ from pathlib import Path
 
 from ..gcode_fino import analizar
 from ..gcode_fino import proceso as PR
+from ..gcode_fino import rule_texts as RT
 from .aceptados import anadir_aceptado, leer_aceptados
-from .comun import NO_EVALUABLE_PARCIAL, ORDEN, REGLAS, VERSION, VERSION_ORIGEN, Error, _fmt, _num, hoy, mostrar
+from .comun import NO_EVALUABLE_PARCIAL, ORDEN, REGLAS, VERSION, VERSION_ORIGEN, Error, _en, _fmt, _num, hoy, mostrar
 from .grupos import ESTADOS_HUECO, enriquecer
 from .niveles import SIN_ANCHO_MIN, _cab, _completas
 from .recibo import leer_recibo
@@ -139,50 +140,50 @@ def evaluar(res: dict, aceptados: list, ruta_aceptados=None, *, base: Path | Non
                   if (h.get("detalle") or {}).get("estado") == "abierto"
                   and "ancho_hueco_min_mm" not in (h.get("detalle") or {}))
     if res.get("codigo") == 2:
-        codigo, que = 2, "NO EVALUABLE"
+        codigo, que = 2, "NOT EVALUABLE"
     elif sin_min:
-        codigo, que = 2, "NO EVALUABLE"
+        codigo, que = 2, "NOT EVALUABLE"
     elif sin_mirar:
-        codigo, que = 2, "NO EVALUABLE"
+        codigo, que = 2, "NOT EVALUABLE"
     elif n_falla["grupos"] or relajadas:
-        codigo, que = 1, "FALLA"
+        codigo, que = 1, "FAILS"
     elif not completo:
-        codigo, que = 2, "NO EVALUABLE (PARCIAL: sin fallas en lo mirado, pero no se miró todo)"
+        codigo, que = 2, "NOT EVALUABLE (PARTIAL: no failures in what was checked, but not everything was checked)"
     else:
-        codigo, que = 0, "PASA"
+        codigo, que = 0, "PASSES"
     n_mirar = sum(f["cuentan"] for f in tabla if f["nivel"] == "a_mirar")
     if codigo == 0 and n_mirar:
-        que = f"PASA CON {n_mirar} A MIRAR"
+        que = f"PASSES WITH {n_mirar} TO REVIEW"
     if codigo == 2 and res.get("codigo") == 2:
         detalle = res.get("mensaje", "")
     else:
-        detalle = (f"{len(n_falla['familias'])} familias / {n_falla['grupos']} grupos / {n_falla['hallazgos']} "
-                   f"hallazgos con falla sin aceptar; {n_zonas} zonas con falla; {n_mirar} hallazgos a mirar; {len(acept_vistos)} aceptados; "
-                   f"{len(cad_vistos)} aceptados caducados")
+        detalle = (f"failures not accepted: {len(n_falla['familias'])} families / {n_falla['grupos']} groups / "
+                   f"{n_falla['hallazgos']} findings; zones with failures: {n_zonas}; findings to review: {n_mirar}; "
+                   f"accepted: {len(acept_vistos)}; accepted but expired: {len(cad_vistos)}")
         if nuevos:
-            detalle += f"; {len(nuevos)} nuevos en familia aceptada (no cubiertos)"
+            detalle += f"; new in an accepted family (not covered): {len(nuevos)}"
         if empeorados:
-            detalle += f"; {len(empeorados)} grupos aceptados que han empeorado (no cubiertos)"
+            detalle += f"; accepted groups that have got worse (not covered): {len(empeorados)}"
         if no_eval:
-            detalle += f"; {len(no_eval)} aceptados {NO_EVALUABLE_PARCIAL}: no cuentan"
+            detalle += f"; accepted but not evaluable (partial analysis), they do not count: {len(no_eval)}"
         if relajadas:
-            detalle = f"regla relajada sin aceptar: {', '.join(relajadas)}; " + detalle
+            detalle = f"relaxed rule not accepted: {', '.join(relajadas)}; " + detalle
         if sin_mirar:
-            detalle = ("no se pudieron mirar: " + "; ".join(
-                f"{r} ({len(e)} capas: {', '.join(map(str, list(e)[:5]))})" if e else f"{r} (sin mirar)"
-                for r, e in sin_mirar.items()) + "; además " + detalle)
+            detalle = ("could not be checked: " + "; ".join(
+                f"{r} ({len(e)} layers: {', '.join(map(str, list(e)[:5]))})" if e else f"{r} (not checked)"
+                for r, e in sin_mirar.items()) + "; also " + detalle)
         if sin_min:
-            detalle = (f"{SIN_ANCHO_MIN} ({sin_min} hallazgos de huecos abiertos sin él); además " + detalle)
+            detalle = (f"{SIN_ANCHO_MIN} ({sin_min} findings of open gaps without it); also " + detalle)
     parcial = ""
     m = (res.get("capas") or {}).get("miradas")
     if isinstance(m, list) and m:
-        parcial += f" — PARCIAL: capas {m[0]}–{m[-1]} de {res['capas']['total']}"
+        parcial += f" — PARTIAL: layers {m[0]}–{m[-1]} of {res['capas']['total']}"
     psm = res.get("partes_sin_mirar") or []
     if psm:
-        parcial += (" — PARCIAL: partes sin mirar: " + ", ".join(f"{x!s:.60}" for x in psm[:5]) +
-                    (f" y {len(psm) - 5} más" if len(psm) > 5 else ""))
+        parcial += (" — PARTIAL: pieces not checked: " + ", ".join(f"{x!s:.60}" for x in psm[:5]) +
+                    (f" and {len(psm) - 5} more" if len(psm) > 5 else ""))
     P.update({"codigo": codigo, "veredicto": "pasa" if codigo == 0 else "falla" if codigo == 1 else "no_evaluable",
-              "linea": f"PUERTA gcode_fino {VERSION}: {que} [rc {codigo}] — {detalle}{parcial}",
+              "linea": f"GATE gcode_fino {VERSION}: {que} [rc {codigo}] — {detalle}{parcial}",
               "tabla": tabla, "falla_sin_aceptar": {**n_falla, "familias": len(n_falla["familias"])},
               "n_zonas_falla": n_zonas,
               "reglas_cambiadas": cambios, "relajadas_sin_aceptar": relajadas,
@@ -197,19 +198,19 @@ def evaluar(res: dict, aceptados: list, ruta_aceptados=None, *, base: Path | Non
 def _empeora(regla: str, antes: dict | None, ahora: dict) -> list:
     """Motivos por los que `ahora` es peor que `antes` más allá de TOL_EMPEORA (lista vacía = no empeora)."""
     if not antes:
-        return ["aceptado sin medida guardada"]
+        return ["accepted without a stored measurement"]
     out = []
     if ahora.get("capas", 0) > antes.get("capas", 0) + TOL_EMPEORA["capas"]:
-        out.append(f"más capas ({antes.get('capas')} → {ahora['capas']})")
+        out.append(f"more layers ({antes.get('capas')} → {ahora['capas']})")
     a, b = antes.get("medido"), ahora.get("medido")
     if a is not None and b is not None:
         tol = TOL_EMPEORA["perimetros"] if regla == "paredes" else TOL_EMPEORA["mm"]
         if (b < a - tol) if regla in ("paredes", "anchos") else (b > a + tol):
-            out.append(f"medida {_fmt(a)} → {_fmt(b)}")
+            out.append(f"measurement {_fmt(a)} → {_fmt(b)}")
     if ESTADOS_HUECO.get(ahora.get("estado"), 0) > ESTADOS_HUECO.get(antes.get("estado"), 0):
-        out.append(f"{antes.get('estado')} → {ahora.get('estado')}")
+        out.append(f"{_en(antes.get('estado'))} → {_en(ahora.get('estado'))}")
     if (ahora.get("area_mm2") or 0) > (antes.get("area_mm2") or 0) * (1 + TOL_EMPEORA["fraccion_area"]) + 1e-9:
-        out.append(f"área {_fmt(antes.get('area_mm2'))} → {_fmt(ahora.get('area_mm2'))} mm²")
+        out.append(f"area {_fmt(antes.get('area_mm2'))} → {_fmt(ahora.get('area_mm2'))} mm²")
     return out
 
 
@@ -232,11 +233,11 @@ def _caducidad(e: dict, hu: dict, ahora: dict) -> tuple:
     por = _caduca_por(e, hu)
     det = []
     if "geometría" in por:
-        det.append("geometría: la malla o la orientación de alguna parte")
+        det.append("geometry: the mesh or the orientation of some part")
     if "proceso" in por:
         antes = e.get("reglas")
         if not isinstance(antes, dict):
-            det.append("proceso: sin detalle (aceptación anterior a 2.3.0, sin los valores de las reglas)")
+            det.append("process: no detail (accepted before 2.3.0, without the values of the rules)")
         else:
             uni = {r["regla"]: r["unidad"] for r in PR.generar({})}
             cs = []
@@ -244,15 +245,15 @@ def _caducidad(e: dict, hu: dict, ahora: dict) -> tuple:
                 u = uni.get(n, "")
                 u = f" {u}" if u not in ("", "nivel", "sí/no") and isinstance(ahora.get(n), (int, float)) else ""
                 if n not in ahora:
-                    cs.append(f"{n} quitada (era {_num(antes[n])})")
+                    cs.append(f"{n} removed (was {_fmt(antes[n])})")
                 elif n not in antes:
-                    cs.append(f"{n} nueva = {_num(ahora[n])}{u}")
+                    cs.append(f"{n} new = {_fmt(ahora[n])}{u}")
                 elif antes[n] != ahora[n]:
-                    cs.append(f"{n} {_num(antes[n])} → {_num(ahora[n])}{u}")
-            det.append("proceso: " + ("; ".join(cs[:5]) + (f" y {len(cs) - 5} más" if len(cs) > 5 else "") if cs else
-                                      "ninguna regla cambió de valor (cambió su descripción, unidad o referencia)"))
+                    cs.append(f"{n} {_fmt(antes[n])} → {_fmt(ahora[n])}{u}")
+            det.append("process: " + ("; ".join(cs[:5]) + (f" and {len(cs) - 5} more" if len(cs) > 5 else "") if cs else
+                                      "no rule changed its value (its description, unit or reference changed)"))
     if "ajustes de laminado" in por:
-        det.append("ajustes de laminado: cabecera del G-code, ajustes por objeto o perfil de capas")
+        det.append("slicing settings: G-code header, per-object settings or layer profile")
     return por, det
 
 
@@ -262,17 +263,17 @@ def aceptar(recibo: Path, ident: str, motivo: str, ruta_aceptados: Path | None =
     regla relajada (regla:NOMBRE) del recibo guardado `recibo`, con su huella. Escribe en `ruta_aceptados` (por
     defecto, el fichero que usó mirar, relativo a `base`). → una línea con lo hecho. Error si no se puede."""
     if not motivo or not motivo.strip():
-        raise Error("el motivo es obligatorio y no puede estar vacío")
+        raise Error("the reason is required and cannot be empty")
     res = leer_recibo(recibo, base)
     nombre_r = res["_ruta_recibo"]
     hu = res.get("huella")
     if not hu or not hu.get("geometria") or not hu.get("ajustes"):
-        raise Error(f"el recibo {nombre_r} no tiene la huella completa (¿no evaluable?): no se puede aceptar nada "
-                    f"contra él; vuelve a mirar con {ORDEN} mirar")
+        raise Error(f"the receipt {nombre_r} does not have the complete fingerprint (not evaluable?): nothing can be "
+                    f"accepted against it; check again with {ORDEN} mirar")
     if ruta_aceptados is None:
         guardada = (res.get("puerta") or {}).get("aceptados_fichero")
         if not guardada:
-            raise Error("no sé dónde está el fichero de aceptados: pásalo con --aceptados")
+            raise Error("the file of accepted findings is unknown: pass it with --aceptados")
         ruta_aceptados = Path(base or ".") / guardada
     ruta_aceptados = Path(ruta_aceptados)
     nombre_a = mostrar(ruta_aceptados, base)
@@ -281,10 +282,10 @@ def aceptar(recibo: Path, ident: str, motivo: str, ruta_aceptados: Path | None =
         evaluar(res, [], reloj=reloj)
         cb = next((x for x in res["puerta"].get("reglas_cambiadas", []) if f"regla:{x['regla']}" == ident), None)
         if cb is None or cb["sentido"] != "relajada":
-            raise Error(f"«{ident}» no es una regla relajada en el recibo {nombre_r} (relajadas: "
-                        f"{', '.join(res['puerta'].get('relajadas_sin_aceptar') or []) or 'ninguna'})")
+            raise Error(f"“{ident}” is not a relaxed rule in the receipt {nombre_r} (relaxed: "
+                        f"{', '.join(res['puerta'].get('relajadas_sin_aceptar') or []) or 'none'})")
         obj = ("regla", cb["regla"], "relajada", 0, 0, f"{cb['regla']} {_fmt(cb['defecto'])} → {_fmt(cb['usado'])} "
-                                                       f"{cb['unidad']} ({cb['fuente']})")
+                                                       f"{RT.unit_text(cb['unidad'])} ({_en(cb['fuente'])})")
         extra = {"defecto": cb["defecto"], "usado": cb["usado"], "unidad": cb["unidad"]}
     for c in res["comprobaciones"].values():
         for g in c.get("grupos", []):
@@ -299,14 +300,14 @@ def aceptar(recibo: Path, ident: str, motivo: str, ruta_aceptados: Path | None =
                 extra = {"grupos_aceptados": list(f["grupos"]),
                          "peores": {i: gs[i].get("peor_medida") for i in f["grupos"]}}
     if obj is None:
-        raise Error(f"«{ident}» no está en el recibo {nombre_r} (ni como grupo, ni como familia, ni como regla "
-                    "relajada)")
+        raise Error(f"“{ident}” is not in the receipt {nombre_r} (neither as a group, nor as a family, nor as a "
+                    "relaxed rule)")
     e = {"id": ident, "tipo": obj[0], "regla": obj[1], "nivel": obj[2], "grupos": obj[3], "hallazgos": obj[4],
          "descripcion": obj[5], **extra, "motivo": motivo.strip(), "fecha": hoy(reloj),
          "huella": {k: hu[k] for k in ("geometria", "proceso", "ajustes")}, "reglas": _valores_reglas(res),
          "recibo": nombre_r}
     previo = anadir_aceptado(ruta_aceptados, e, nombre_a)
-    que = (f"regla relajada {obj[5]}" if obj[0] == "regla" else
-           f"{obj[0]} de {obj[1]}, nivel {obj[2]}, {obj[3]} grupos, {obj[4]} hallazgos")
-    return (f"{'reaceptado (sustituye al de ' + previo[0]['fecha'] + ')' if previo else 'aceptado'} {ident} ({que}) "
-            f"con motivo «{e['motivo'][:200]}» → {nombre_a}. Ver la puerta: {ORDEN} resumen {nombre_r}")
+    que = (f"relaxed rule {obj[5]}" if obj[0] == "regla" else
+           f"{_en(obj[0])} of {obj[1]}, level {obj[2]}, groups: {obj[3]}, findings: {obj[4]}")
+    return (f"{'accepted again (replaces the one of ' + previo[0]['fecha'] + ')' if previo else 'accepted'} {ident} "
+            f"({que}) with the reason “{e['motivo'][:200]}” → {nombre_a}. See the gate: {ORDEN} resumen {nombre_r}")

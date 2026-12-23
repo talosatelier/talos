@@ -8,6 +8,7 @@ import platform
 
 from .. import __version__
 from ..gcode_fino import proceso as PR
+from ..gcode_fino import rule_texts as RT
 
 # Umbrales del análisis (gcode_fino.umbrales) que no salen de una regla de proceso → origen. Si la cabecera no traía la
 # clave, el análisis pone un valor supuesto y lo dice en su texto: entonces es decision_herramienta.
@@ -18,29 +19,30 @@ ORIGEN_DEL_ANALISIS = {
     "compensacion_xy": "derivado", "tolerancia_efectiva_detalle": "derivado", "tolerancia_sobra": "derivado",
     "ancho_hueco_ruido": "derivado", "simplifica_contorno": "derivado", "largo_hueco_ruido": "derivado",
 }
-SUPUESTO = ("supuesto", "no está en la cabecera", "la cabecera no trae")
+SUPUESTO = ("(assumed", "not in the header", "the header has no")
 # Umbrales en mm que salen de una regla con factor (× ancho de línea, × boquilla): derivados de la regla
 CON_FACTOR = ("zona_pared", "ancho_min")
 BIBLIOTECAS = ("numpy", "shapely", "scipy", "trimesh", "networkx", "rtree")
 NO_CUBRE = [
-    "la pieza impresa: todo se mide sobre el G-code y la malla, nada se ha impreso",
-    "tapas: se mira que cada cara de arriba y de abajo más ancha que las paredes lleve una capa con plástico en "
-    "≥ 80 % de su interior; no cuántas capas macizas lleva ni su grosor. Las caras inclinadas o curvas cuyo escalón "
-    "por capa es más estrecho que las paredes no se miran capa a capa: solo se mira que, si el ajuste aplicado a la "
-    "pieza deja 0 capas macizas arriba o abajo, el G-code traiga alguna línea de superficie (si no trae ninguna, "
-    "falta_tapa; si trae, sin mirar). Con 1 o más capas macizas, que cubran bien una cara inclinada no se mira",
-    "relleno: se mira que el interior de cada capa no vaya vacío (< 2 % de plástico), contando el relleno ralo de las "
-    "capas a menos de un diámetro de boquilla (relleno combinado); no su densidad ni su patrón (los pedidos van en "
-    "datos.impresion); un relleno de rayo (lightning) deja capas vacías y sale a mirar",
-    "balsa y soporte: no se comparan con el CAD (ni su forma ni si sostienen); sus gramos van en gramos_soporte, la "
-    "balsa incluida",
-    "huecos inclinados en Z o curvos: sin probar",
-    "voladizos, puentes y partes en el aire: no se mira si debajo de cada cordón hay algo que lo sostenga; una parte "
-    "entera que no apoya en la cama ni en otra parte sale a mirar (parte_sobre_soporte), pero no si el soporte la "
-    "aguanta",
-    "más de un objeto en el proyecto: no admitido (las piezas se meten en su único objeto)",
-    "extrusores con desplazamientos distintos: no admitido",
-    "laminar otra vez no da los mismos números: el laminador no es determinista (tiempo y gramos)",
+    "the printed part: everything is measured on the G-code and the mesh, nothing has been printed",
+    "covers: it is checked that every top and bottom face wider than the walls has a layer with plastic in ≥ 80% "
+    "of its interior; not how many solid layers it has or their thickness. Sloped or curved faces whose step per "
+    "layer is narrower than the walls are not checked layer by layer: it is only checked that, if the setting "
+    "applied to the part leaves 0 solid layers at the top or the bottom, the G-code has some surface line (if it "
+    "has none, falta_tapa; if it has, not checked). With 1 or more solid layers, whether they cover a sloped face "
+    "properly is not checked",
+    "infill: it is checked that the interior of each layer is not empty (< 2% plastic), counting the sparse infill "
+    "of the layers less than one nozzle diameter away (combined infill); not its density or its pattern (the "
+    "requested ones are in datos.impresion); a lightning infill leaves empty layers and comes out as to review",
+    "raft and support: they are not compared with the CAD (neither their shape nor whether they hold); their grams "
+    "go in gramos_soporte, raft included",
+    "gaps that are sloped in Z or curved: untested",
+    "overhangs, bridges and regions in mid-air: it is not checked whether there is anything under each bead to hold "
+    "it up; a whole piece that rests neither on the bed nor on another piece comes out as to review "
+    "(parte_sobre_soporte), but not whether the support holds it",
+    "more than one object in the project: not supported (the parts go inside its single object)",
+    "extruders with different offsets: not supported",
+    "slicing again does not give the same numbers: the slicer is not deterministic (time and grams)",
 ]
 
 
@@ -80,20 +82,20 @@ def umbrales(res: dict, cama: dict | None) -> dict:
         else:
             origen = ORIGEN_DEL_ANALISIS[nombre]
         out[nombre] = {"valor": u["valor"], **({"unidad": u["unidad"]} if u.get("unidad") is not None else {}),
-                       "origen": origen, "detalle_origen": texto, **({"regla": regla} if regla else {})}
+                       "origen": origen, "detalle_origen": RT.origin_text(texto), **({"regla": regla} if regla else {})}
     ya = set(out) | {u["regla"] for u in out.values() if "regla" in u}
     for nombre, r in sorted(reglas.items()):
         if nombre in ya:
             continue
         out[nombre] = {"valor": r["valor"], "unidad": r["unidad"], "origen": origen_de_regla(r, cambiadas),
-                       "detalle_origen": f"{r['origen']} (estado {r.get('estado')})", "regla": nombre}
+                       "detalle_origen": f"{RT.origin_text(r['origen'])} (estado {r.get('estado')})", "regla": nombre}
     if cama:
         x0, x1, y0, y1 = cama["cama_xy"]
         out["cama_xy"] = {"valor": [x0, x1, y0, y1], "unidad": "mm", "origen": "proyecto",
-                          "detalle_origen": "printable_area del proyecto: [x mín, x máx, y mín, y máx]; las piezas, "
-                                            "donde está el objeto del proyecto (no se recolocan)"}
+                          "detalle_origen": "printable_area of the project: [x min, x max, y min, y max]; the "
+                                            "parts, where the project's object is (they are not moved)"}
         out["alto_impresion"] = {"valor": cama["alto"], "unidad": "mm", "origen": "proyecto",
-                                 "detalle_origen": "printable_height del proyecto"}
+                                 "detalle_origen": "printable_height of the project"}
     return out
 
 
@@ -101,15 +103,15 @@ def umbrales_tapas() -> dict:
     """Los umbrales de tapas y relleno (gcode_fino.tapas): decisión de la herramienta, medidos con Bambu Studio."""
     from ..gcode_fino import tapas as TA
 
-    medido = " (medido con Bambu Studio 02.08.02.61 en el bloque 20 × 20 × 4: "
+    medido = " (measured with Bambu Studio 02.08.02.61 on the 20 × 20 × 4 block: "
     return {
         "tapa_cubierta_min": {"valor": TA.TAPA_CUBIERTA_MIN, "unidad": "fracción", "origen": "decision_herramienta",
-                              "detalle_origen": "una cara de arriba o de abajo sin esta fracción de su interior bajo "
-                                                "plástico de pieza no tiene tapa" + medido + "tapa ≈ 1, sin tapa 0)"},
+                              "detalle_origen": "a top or bottom face without this fraction of its interior under "
+                                                "plastic of the part has no cover" + medido + "cover ≈ 1, no cover 0)"},
         "relleno_cubierta_min": {"valor": TA.RELLENO_CUBIERTA_MIN, "unidad": "fracción",
                                  "origen": "decision_herramienta",
-                                 "detalle_origen": "una capa con menos de esta fracción de su interior bajo plástico de "
-                                                   "pieza va vacía" + medido + "relleno 15 % ≥ 0,12, 0 % da 0)"},
+                                 "detalle_origen": "a layer with less than this fraction of its interior under "
+                                                   "plastic of the part is empty" + medido + "15% infill ≥ 0.12, 0% gives 0)"},
     }
 
 
@@ -153,6 +155,6 @@ def laminado_para_datos(d: dict) -> dict:
     if isinstance(d.get("avisos"), list):
         out["avisos"], out["n_avisos"] = _primeros(d["avisos"]), len(d["avisos"])
     if any(len(x) > TOPE_LISTA for x in (a["diferencias"], a["sin_causa"], d.get("avisos") or [])):
-        out["recortado"] = (f"diferencias, sin_causa y avisos: las primeras {TOPE_LISTA} de cada una; enteras en "
-                            f"{d.get('resultado', 'laminado/resultado.json')}")
+        out["recortado"] = (f"diferencias, sin_causa and avisos: the first {TOPE_LISTA} of each; the full lists are "
+                            f"in {d.get('resultado', 'laminado/resultado.json')}")
     return out

@@ -339,7 +339,7 @@ class ProbetasDeMedir(ConCarpeta):
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_abierta"))
         self.assertEqual(cm.exception.codigo, "solido_no_cerrado")
-        self.assertIn("3 aristas con un solo triángulo", cm.exception.valores["motivo"])
+        self.assertIn("3 edges with only one triangle", cm.exception.valores["motivo"])
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_dos_cuerpos"))
         self.assertEqual((cm.exception.codigo, cm.exception.valores["n"]), ("varios_solidos", 2))

@@ -58,22 +58,21 @@ def leer(trabajo: dict, carpeta_base: Path) -> Peticion:
             raise Parada("formato_no_admitido", ruta=e.ruta)
     desconocidos = sorted(set(parametros) - set(PARAMETROS))
     if desconocidos:
-        raise PeticionMal(f"parámetros desconocidos: {', '.join(desconocidos)} (la orden admite "
-                          f"{', '.join(PARAMETROS)})")
+        raise PeticionMal(f"unknown parameters: {', '.join(desconocidos)} (the command takes {', '.join(PARAMETROS)})")
     cambios = parametros.get("cambios", {})
     if not isinstance(cambios, dict):
-        raise PeticionMal("«cambios» tiene que ser un objeto clave → valor")
+        raise PeticionMal("`cambios` has to be an object of key → value")
     capas = parametros.get("capas")
     if capas is not None:
         if not (isinstance(capas, list) and len(capas) == 2
                 and all(isinstance(c, int) and not isinstance(c, bool) and c >= 0 for c in capas)):
-            raise PeticionMal(f"«capas» tiene que ser [desde, hasta], enteros ≥ 0 (llegó {capas!r:.60})")
+            raise PeticionMal(f"`capas` has to be [from, to], integers ≥ 0 (got {capas!r:.60})")
         if capas[0] > capas[1]:
-            raise Parada("capas_invalidas", motivo=f"desde ({capas[0]}) es mayor que hasta ({capas[1]})")
+            raise Parada("capas_invalidas", motivo=f"from ({capas[0]}) is greater than to ({capas[1]})")
         capas = (capas[0], capas[1])
     if umbrales:
-        raise Parada("reglas_invalidas", motivo="la petición trae umbrales (" + ", ".join(sorted(umbrales)) + "); esta "
-                      "orden toma las reglas de su fichero `reglas`")
+        raise Parada("reglas_invalidas", motivo="the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this "
+                      "command takes its rules from its `reglas` file")
 
     return Peticion(piezas=por_papel["pieza"], proyecto=por_papel["proyecto"][0],
                     reglas=(por_papel["reglas"] or [None])[0], aceptados=(por_papel["aceptados"] or [None])[0],

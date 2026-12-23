@@ -186,17 +186,17 @@ class SondasDeLaRevision(ConNeutro):
                 pared = [z["caja"]["z"] for z in zs if "paredes" in z["comprobaciones"]]
                 self.assertTrue(pared, zs)
                 self.assertTrue(all(1.0 - 1e-6 <= a and b <= 5.0 + 1e-6 for a, b in pared), pared)
-                self.assertIn("en un hueco entre capas de pieza del G-code", rec["mensaje"])
+                self.assertIn("in a gap between part layers of the G-code", rec["mensaje"])
 
     def test_s3_con_balsa_el_suelo_sale_de_la_balsa_no_de_una_capa_de_soporte(self):
         # antes: suelo 2,0 (casaba con el soporte de z 1,8): «sobra» de 9,9 mm y «capas 19–23 no están en el G-code»
         rec = self.x["s3_balsa_c02"]["rec"]
-        self.assertNotIn("(z 2–3 mm) no están en el G-code", rec["mensaje"])
+        self.assertNotIn("(z 2–3 mm) are not in the G-code", rec["mensaje"])
         if rec["veredicto"] != "no_evaluable":
             self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "fallas_en_gcode"), rec["mensaje"])
             self.assertEqual(self.x["s3_balsa_c02"]["puerta"]["capas"]["no_pieza"]["suelo_pieza_gcode_mm"], 1.0)
             self.assertFalse([z for z in self.zonas("s3_balsa_c02") if "sobra" in z["comprobaciones"]])
-            self.assertIn("(z 0–1 mm) no están en el G-code", rec["mensaje"])      # el pie fino, que no se lamina
+            self.assertIn("(z 0–1 mm) are not in the G-code", rec["mensaje"])      # el pie fino, que no se lamina
 
     def test_s4_lo_que_el_objeto_anula_es_lo_que_se_aplica_y_da_lo_mismo_que_el_global(self):
         # antes: pasa/listo con perimetros 2 y relleno_pct 15 (la cabecera); el G-code es el de 6 paredes y 0 %

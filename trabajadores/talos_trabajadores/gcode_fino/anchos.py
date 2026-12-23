@@ -30,7 +30,7 @@ def comprobar_anchos(capa: dict, piezas_capa: list, cajas: list) -> list:
         j = k[np.argmin(T[k, 4])]
         p = shapely.Point(xm[j], ym[j])
         pz = min(piezas_capa, key=lambda q: q[1].distance(p))[0] if piezas_capa else None
-        out.append(_recibo("anchos", amin, round(float(T[j, 4]), 4), "mm de ancho de línea", capa, pz, xm[j], ym[j], ti,
+        out.append(_recibo("anchos", amin, round(float(T[j, 4]), 4), "mm of line width", capa, pz, xm[j], ym[j], ti,
                            {"n_tramos": int(len(k)), "largo_mm": round(float(largo[k].sum()), 3),
                             "caja_cama": [round(float(v), 2) for v in (xm[k].min(), ym[k].min(), xm[k].max(),
                                                                        ym[k].max())]}))

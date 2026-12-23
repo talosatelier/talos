@@ -26,20 +26,20 @@ def leer_laminado(ruta: Path, mostrar: str | None = None) -> dict:
     equipo); si falta, la ruta tal cual."""
     ruta = Path(ruta)
     if not ruta.is_file():
-        raise NoEvaluable(f"no existe el 3MF {mostrar if mostrar is not None else ruta}")
+        raise NoEvaluable(f"the 3MF {mostrar if mostrar is not None else ruta} does not exist")
     crudo = ruta.read_bytes()
     try:
         with zipfile.ZipFile(ruta) as z:
             nombres = z.namelist()
             gs = sorted(n for n in nombres if re.fullmatch(r"Metadata/plate_\d+\.gcode", n))
             if not gs:
-                raise NoEvaluable(f"{ruta.name} no lleva G-code (Metadata/plate_N.gcode): no está laminado")
+                raise NoEvaluable(f"{ruta.name} has no G-code (Metadata/plate_N.gcode): it is not sliced")
             if len(gs) > 1:
-                raise NoEvaluable(f"{ruta.name} lleva {len(gs)} placas laminadas ({', '.join(gs)}); se mira una sola")
+                raise NoEvaluable(f"{ruta.name} has {len(gs)} sliced plates ({', '.join(gs)}); only one is checked")
             gb = z.read(gs[0])
             md5 = z.read(gs[0] + ".md5").decode().strip() if gs[0] + ".md5" in nombres else None
             if "3D/3dmodel.model" not in nombres:
-                raise NoEvaluable(f"{ruta.name} no lleva 3D/3dmodel.model: no se pueden casar las piezas")
+                raise NoEvaluable(f"{ruta.name} has no 3D/3dmodel.model: the parts cannot be matched")
             modelos = {n: z.read(n).decode(errors="replace") for n in nombres
                        if n.startswith("3D/") and n.endswith(".model")}
             ajustes_modelo = (z.read("Metadata/model_settings.config").decode(errors="replace")
@@ -49,11 +49,11 @@ def leer_laminado(ruta: Path, mostrar: str | None = None) -> dict:
     except NoEvaluable:
         raise
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, KeyError, ValueError) as e:
-        raise NoEvaluable(f"{ruta.name} está dañado o truncado: no se abre como 3MF ({type(e).__name__}: {e})") from e
+        raise NoEvaluable(f"{ruta.name} is damaged or truncated: it does not open as a 3MF ({type(e).__name__}: {e})") from e
     try:
         g = gb.decode("utf-8")
     except UnicodeDecodeError as e:
-        raise NoEvaluable(f"el G-code de {ruta.name} no es texto UTF-8 ({e})") from e
+        raise NoEvaluable(f"the G-code of {ruta.name} is not UTF-8 text ({e})") from e
     return {"ruta": ruta, "sha256": sha256(crudo), "gcode": g, "gcode_nombre": gs[0], "gcode_sha256": sha256(gb),
             "gcode_bytes": len(gb), "md5_3mf": md5,
             "md5_coincide": None if md5 is None else md5.lower() == hashlib.md5(gb).hexdigest(),
@@ -78,12 +78,13 @@ def objetos_placa(lam: dict, cab: dict) -> dict:
     if len(out) > 1:
         alturas = sorted({v["altura_capa"] for v in out.values()}, key=lambda x: (x is None, x))
         if len(alturas) > 1:
-            raise NoEvaluable("altura de capa distinta por objeto (" + ", ".join(
-                f"objeto {o}: {v['altura_capa']}" for o, v in out.items()) + "): no admitido todavía (las capas se "
-                "intercalan y «; LAYER_HEIGHT:» ya no es la de cada pieza)")
+            raise NoEvaluable("different layer height per object (" + ", ".join(
+                f"object {o}: {v['altura_capa']}" for o, v in out.items()) + "): not supported yet (the layers "
+                                                                             "interleave and “; LAYER_HEIGHT:” is no "
+                                                                             "longer that of each part)")
         if lam.get("perfil_capas") and lam["perfil_capas"].strip():
-            raise NoEvaluable(f"perfil de altura de capa variable con {len(out)} objetos en la placa: no admitido "
-                              "todavía (las capas se intercalan)")
+            raise NoEvaluable(f"variable layer height profile with {len(out)} objects on the plate: not supported "
+                              "yet (the layers interleave)")
     return out
 
 
@@ -117,13 +118,13 @@ def ajustes_de_la_pieza(cab: dict, ajustes_modelo: str) -> tuple:
             meta = dict(_META.findall(mp.group(1)))
             for k in meta:
                 if k in cab and k != "name":
-                    dudosas.setdefault(k, f"la parte «{html.unescape(meta.get('name', '?'))}» lo cambia solo para "
-                                          f"ella ({html.unescape(meta[k])}): ajuste por parte, no admitido todavía")
+                    dudosas.setdefault(k, f"the piece “{html.unescape(meta.get('name', '?'))}” changes it just for "
+                                          f"itself ({html.unescape(meta[k])}): per-piece setting, not supported yet")
     for k in sorted(set().union(*objetos) if objetos else ()):
         valores = {o.get(k) for o in objetos}
         if len(valores) > 1:
-            dudosas.setdefault(k, "los objetos de la placa lo llevan distinto (" + ", ".join(
-                str(o.get(k, "el de la placa o la cabecera")) for o in objetos) + ")")
+            dudosas.setdefault(k, "the objects on the plate have different values for it (" + ", ".join(
+                str(o.get(k, "that of the plate or the header")) for o in objetos) + ")")
         else:
             out[k], fuentes[k] = valores.pop(), "objeto"
     for k in dudosas:
@@ -160,7 +161,7 @@ def cabecera(g: str) -> dict:
     i0 = g.find("; CONFIG_BLOCK_START")
     i1 = g.find("; CONFIG_BLOCK_END", i0 + 1)
     if i0 < 0 or i1 < 0:
-        raise NoEvaluable("el G-code no lleva el bloque de ajustes (; CONFIG_BLOCK_START … ; CONFIG_BLOCK_END)")
+        raise NoEvaluable("the G-code does not have the settings block (; CONFIG_BLOCK_START … ; CONFIG_BLOCK_END)")
     cab = dict(re.findall(r"^; ([A-Za-z0-9_]+) = (.*)$", g[i0:i1], re.M))
     m = re.search(r"^; total layer number: (\d+)", g[:i0], re.M)
     cab["_total_layer_number"] = m.group(1) if m else None
@@ -198,10 +199,10 @@ def desplazamiento_extrusor(cab: dict) -> tuple | None:
                 raise ValueError(p)
             pares.add((float(xy[0]), float(xy[1])))
         except ValueError as e:
-            raise NoEvaluable(f"extruder_offset ilegible en la cabecera («{v.strip()}»)") from e
+            raise NoEvaluable(f"unreadable extruder_offset in the header (“{v.strip()}”)") from e
     if len(pares) > 1:
-        raise NoEvaluable(f"extrusores con distinto extruder_offset («{v.strip()}»): no admitido todavía (no se sabe "
-                          "qué extrusor imprime cada tramo)")
+        raise NoEvaluable(f"extruders with different extruder_offset (“{v.strip()}”): not supported yet (there is no "
+                          "way to know which extruder prints each segment)")
     return pares.pop()
 
 
@@ -209,24 +210,24 @@ def leer_capas(g: str, cab: dict) -> list:
     """[{n, z, h, zmid}] en el orden del G-code: «; CHANGE_LAYER» seguido de «; Z_HEIGHT:» y «; LAYER_HEIGHT:»."""
     pos = [m.start() for m in re.finditer(r"^; CHANGE_LAYER\s*$", g, re.M)]
     if not pos:
-        raise NoEvaluable("el G-code no lleva «; CHANGE_LAYER»: no se pueden separar las capas")
+        raise NoEvaluable("the G-code has no “; CHANGE_LAYER”: the layers cannot be separated")
     capas = []
     for k, p in enumerate(pos):
         trozo = g[p:p + 600]
         mz = re.search(r"^; Z_HEIGHT: ([-+\d.eE]+)", trozo, re.M)
         mh = re.search(r"^; LAYER_HEIGHT: ([-+\d.eE]+)", trozo, re.M)
         if not mz or not mh:
-            raise NoEvaluable(f"capa {k + 1}: falta «; Z_HEIGHT:» o «; LAYER_HEIGHT:» tras «; CHANGE_LAYER»")
+            raise NoEvaluable(f"layer {k + 1}: “; Z_HEIGHT:” or “; LAYER_HEIGHT:” is missing after “; CHANGE_LAYER”")
         z, h = float(mz.group(1)), float(mh.group(1))
         if h <= 0:
-            raise NoEvaluable(f"capa {k + 1}: altura de capa {h}")
+            raise NoEvaluable(f"layer {k + 1}: layer height {h}")
         capas.append({"n": k + 1, "z": round(z, 3), "h": h, "zmid": z - h / 2})
     if len({c["z"] for c in capas}) != len(capas):
-        raise NoEvaluable("dos capas con la misma «; Z_HEIGHT:»")
+        raise NoEvaluable("two layers with the same “; Z_HEIGHT:”")
     tot = cab.get("_total_layer_number")
     if tot is not None and int(tot) != len(capas):
-        raise NoEvaluable(f"la cabecera dice {tot} capas y el G-code trae {len(capas)} «; CHANGE_LAYER» "
-                          "(G-code cortado o editado)")
+        raise NoEvaluable(f"the header says {tot} layers and the G-code has {len(capas)} “; CHANGE_LAYER” (G-code "
+                          "cut short or edited)")
     return capas
 
 
@@ -354,7 +355,7 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
     try:
         balsa = int(float(str(cab.get("raft_layers") or "0").strip()))
     except ValueError as e:
-        raise NoEvaluable(f"raft_layers ilegible en la cabecera («{cab.get('raft_layers')}»)") from e
+        raise NoEvaluable(f"unreadable raft_layers in the header (“{cab.get('raft_layers')}”)") from e
     if altos is None:
         altos = {c["z"]: {t: c["h"] for t in tipos.get(c["z"], set())} for c in capas}
     info = {"balsa": [], "solo_soporte": [], "suelo_pieza_gcode_mm": 0.0}
@@ -366,8 +367,9 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
     def alto_de(c):
         h = _alto_pieza(altos.get(c["z"], {}))
         if h is None or h <= 0:
-            raise NoEvaluable(f"capa {c['n']} (z {c['z']:g} del G-code): viene tras capas que no son de la pieza y "
-                              "el G-code no dice con qué alto extruye la pieza (solo puentes o ningún «; LAYER_HEIGHT:»)")
+            raise NoEvaluable(f"layer {c['n']} (z {c['z']:g} of the G-code): it comes after layers that are not of "
+                              "the part and the G-code does not say at what height it extrudes the part (only "
+                              "bridges or no “; LAYER_HEIGHT:”)")
         return h
 
     i0 = next((i for i, c in enumerate(capas) if _de_pieza(tipos.get(c["z"], set()))), None)
@@ -379,8 +381,8 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
             contacto = float(str(cab["raft_contact_distance"]).strip())
             alto = float(str(cab["layer_height"]).strip())
         except (KeyError, ValueError) as e:
-            raise NoEvaluable("con balsa (raft_layers > 0) hace falta raft_contact_distance y layer_height en la "
-                              "cabecera para saber dónde empieza la pieza") from e
+            raise NoEvaluable("with a raft (raft_layers > 0), raft_contact_distance and layer_height are needed in "
+                              "the header to know where the part starts") from e
         fondo = capas[i0]["z"] - alto_de(capas[i0])
         cimas = sorted(_cimas_de_balsa(capas[:i0], altos, balsa))
         casan = [c for c in cimas if abs(c + contacto - fondo) < 1e-3]
@@ -391,10 +393,10 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
             suelo = round(cimas[0] + contacto, 4)
         else:
             raise NoEvaluable(
-                f"con balsa: el suelo de la pieza (z {capas[i0]['z']:g} − alto de su capa = {fondo:g}) no casa con la "
-                f"capa de arriba de la balsa + raft_contact_distance ({contacto:g}); capas que pueden ser la de arriba "
-                f"de una balsa de {balsa}: {', '.join(f'{c:g}' for c in cimas) or 'ninguna'}: no se sabe dónde "
-                "empieza la pieza")
+                f"with a raft: the bottom of the part (z {capas[i0]['z']:g} − height of its layer = {fondo:g}) does "
+                f"not match the top layer of the raft + raft_contact_distance ({contacto:g}); layers that could be "
+                f"the top one of a raft of {balsa}: {', '.join(f'{c:g}' for c in cimas) or 'none'}: there is no way "
+                "to know where the part starts")
         info["balsa"] = [c["n"] for c in capas[:i0]]
         info["suelo_pieza_gcode_mm"] = suelo
         previas, abajo = [], None
@@ -411,8 +413,8 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
             z = round(c["z"] - suelo, 3)
             h = round(alto_de(c), 6) if saltada else c["h"]
             if abajo is not None and h > c["z"] - abajo + 1e-3:
-                raise NoEvaluable(f"capa {c['n']}: el G-code la extruye con alto {h:g} y la capa de pieza anterior "
-                                  f"está a {c['z'] - abajo:g} por debajo")
+                raise NoEvaluable(f"layer {c['n']}: the G-code extrudes it with height {h:g} and the previous part "
+                                  f"layer is {c['z'] - abajo:g} below")
             if (z, h) != (c["z"], c["h"]):
                 c = {**c, "z": z, "h": h, "zmid": z - h / 2, "z_gcode": c["z"]}
         out.append(c)
@@ -424,28 +426,29 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
 def validar_etiquetas(g: str, cab: dict, capas: list):
     nombres = set(x.strip() for x in re.findall(r"^; FEATURE: (.*)$", g, re.M))
     if not nombres:
-        raise NoEvaluable("el G-code no lleva «; FEATURE:»: no se sabe qué es pieza, soporte o borde")
+        raise NoEvaluable("the G-code has no “; FEATURE:”: there is no way to know what is part, support or brim")
     raras = sorted(nombres - TIPOS_CONOCIDOS)
     if raras:
-        raise NoEvaluable("etiquetas «; FEATURE:» desconocidas: " + ", ".join(f"«{x}»" for x in raras))
+        raise NoEvaluable("unknown “; FEATURE:” labels: " + ", ".join(f"“{x}”" for x in raras))
     if "; LINE_WIDTH:" not in g:
-        raise NoEvaluable("el G-code no lleva «; LINE_WIDTH:»: no se sabe el ancho de los cordones")
+        raise NoEvaluable("the G-code has no “; LINE_WIDTH:”: the width of the beads is unknown")
     if cab.get("use_relative_e_distances", "1").strip() != "1":
-        raise NoEvaluable("extrusión absoluta (use_relative_e_distances = 0): gcode_fino lee E relativa")
+        raise NoEvaluable("absolute extrusion (use_relative_e_distances = 0): gcode_fino reads relative E")
     p0 = g.find("; CHANGE_LAYER")
     modos = re.findall(r"^(M8[23])\b", g[:p0], re.M)
     if modos and modos[-1] == "M82":
-        raise NoEvaluable("el G-code pasa a extrusión absoluta (M82) antes de la primera capa: gcode_fino lee E relativa")
+        raise NoEvaluable("the G-code switches to absolute extrusion (M82) before the first layer: gcode_fino reads "
+                          "relative E")
     m82 = re.search(r"^M82\b", g[p0:], re.M)
     if m82:
         n = g.count("\n", 0, p0 + m82.start()) + 1
-        raise NoEvaluable(f"«M82» (extrusión absoluta) en la línea {n} del G-code, dentro de las capas: gcode_fino lee "
-                          "E relativa")
+        raise NoEvaluable(f"“M82” (absolute extrusion) in line {n} of the G-code, within the layers: gcode_fino "
+                          "reads relative E")
     me = re.search(r"^G[123] [^;\n]*[XY][^;\n]*E\.?\d|^G[123] [^;\n]*E\.?\d[^;\n]*[XY]", g[p0:], re.M)
     if me:
         antes = g[:p0 + me.start()]
         if antes.rfind("; LINE_WIDTH:") < 0 or antes.rfind("; FEATURE:") < 0:
-            raise NoEvaluable("hay extrusión antes de la primera «; LINE_WIDTH:» o «; FEATURE:»")
+            raise NoEvaluable("there is extrusion before the first “; LINE_WIDTH:” or “; FEATURE:”")
 
 
 def tramos(gcode: str, capas_pedidas: set | None = None) -> dict:

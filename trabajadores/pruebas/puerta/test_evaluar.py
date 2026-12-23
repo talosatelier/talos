@@ -19,30 +19,30 @@ class Codigos(unittest.TestCase):
         r = C.puerta(*[C.pared(c, 2, 2) for c in range(1, 4)], *[C.hueco(c, 7, 7) for c in range(1, 3)])
         self.assertEqual(r["codigo"], 1, "el análisis crudo sigue diciendo «hay hallazgos»")
         self.assertEqual((r["puerta"]["codigo"], r["puerta"]["veredicto"]), (0, "pasa"))
-        self.assertIn(": PASA CON 5 A MIRAR [rc 0]", r["puerta"]["linea"])
+        self.assertIn(": PASSES WITH 5 TO REVIEW [rc 0]", r["puerta"]["linea"])
 
     def test_sin_hallazgos_la_linea_dice_pasa_a_secas(self):
-        self.assertIn(": PASA [rc 0] — ", C.puerta()["puerta"]["linea"])
+        self.assertIn(": PASSES [rc 0] — ", C.puerta()["puerta"]["linea"])
 
     def test_una_falla_da_1_y_la_cabecera_cuenta_familias_grupos_hallazgos_y_zonas(self):
         r = C.puerta(*[C.hueco(c, 5, 5, ancho=0.2) for c in range(1, 4)], C.pared(1, 1, 1))
         self.assertEqual((r["puerta"]["codigo"], r["puerta"]["veredicto"]), (1, "falla"))
-        self.assertIn("FALLA [rc 1] — 1 familias / 1 grupos / 3 hallazgos con falla sin aceptar; 1 zonas con falla; "
-                      "1 hallazgos a mirar; 0 aceptados; 0 aceptados caducados", r["puerta"]["linea"])
+        self.assertIn("FAILS [rc 1] — failures not accepted: 1 families / 1 groups / 3 findings; zones with "
+                      "failures: 1; findings to review: 1; accepted: 0; accepted but expired: 0", r["puerta"]["linea"])
 
     def test_analisis_no_evaluable_da_2_aunque_el_recibo_diga_completo(self):
         r = C.recibo(C.hueco(1, 5, 5))
         r["codigo"], r["mensaje"] = 2, "No evaluable: simulado."
         x = PU.evaluar(PU.enriquecer(r), [], reloj=C.reloj)
         self.assertEqual((x["puerta"]["codigo"], x["puerta"]["veredicto"]), (2, "no_evaluable"))
-        self.assertIn("NO EVALUABLE [rc 2] — No evaluable: simulado.", x["puerta"]["linea"])
+        self.assertIn("NOT EVALUABLE [rc 2] — No evaluable: simulado.", x["puerta"]["linea"])
 
     def test_capa_que_no_se_pudo_mirar_da_2_aunque_lo_demas_sea_a_mirar(self):
         r = C.recibo(C.hueco(1, 5, 5))
         r["comprobaciones"]["huecos"].update(capas_con_error={6: "RuntimeError: simulado"}, veredicto="falla")
         x = PU.evaluar(PU.enriquecer(r), [], reloj=C.reloj)
         self.assertEqual(x["puerta"]["codigo"], 2)
-        self.assertIn("no se pudieron mirar: huecos (1 capas: 6)", x["puerta"]["linea"])
+        self.assertIn("could not be checked: huecos (1 layers: 6)", x["puerta"]["linea"])
 
     def test_hueco_abierto_sin_ancho_minimo_da_2_y_dice_que_hay_que_volver_a_mirar(self):
         hs = [C.hueco(c, 5, 5) for c in range(1, 4)]
@@ -51,7 +51,7 @@ class Codigos(unittest.TestCase):
             h["detalle"].pop("largo_bajo_imprimible_mm")
         x = C.puerta(*hs)
         self.assertEqual(x["puerta"]["codigo"], 2)
-        self.assertIn("recibo anterior a 2.5.0: falta el ancho mínimo de los huecos; vuelve a mirar", x["puerta"]["linea"])
+        self.assertIn("receipt earlier than 2.5.0: the minimum width of the gaps is missing; check again", x["puerta"]["linea"])
         self.assertEqual(C.puerta()["puerta"]["codigo"], 0)          # sin huecos abiertos no hace falta el dato
 
 
@@ -60,11 +60,12 @@ class Parcial(unittest.TestCase):
     def test_parcial_sin_fallas_da_2_y_con_fallas_1_y_nunca_0(self):
         sin = C.puerta(C.pared(1, 2, 2), completo=False)
         self.assertEqual(sin["puerta"]["codigo"], 2)
-        self.assertIn("NO EVALUABLE (PARCIAL: sin fallas en lo mirado, pero no se miró todo) [rc 2]", sin["puerta"]["linea"])
-        self.assertIn("PARCIAL: capas 1–3 de", sin["puerta"]["linea"])
+        self.assertIn("NOT EVALUABLE (PARTIAL: no failures in what was checked, but not everything was checked) [rc "
+                      "2]", sin["puerta"]["linea"])
+        self.assertIn("PARTIAL: layers 1–3 of", sin["puerta"]["linea"])
         con = C.puerta(C.hueco(1, 5, 5, ancho=0.2), completo=False)
         self.assertEqual(con["puerta"]["codigo"], 1)
-        self.assertIn("PARCIAL", con["puerta"]["linea"])
+        self.assertIn("PARTIAL", con["puerta"]["linea"])
         self.assertEqual(C.puerta(completo=False)["puerta"]["codigo"], 2)
 
     def test_partes_sin_mirar_es_parcial_y_las_nombra(self):
@@ -72,7 +73,7 @@ class Parcial(unittest.TestCase):
         r["completo"], r["partes_sin_mirar"] = False, [f"parte_{i}" for i in range(7)]
         x = PU.evaluar(PU.enriquecer(r), [], reloj=C.reloj)
         self.assertEqual(x["puerta"]["codigo"], 2)
-        self.assertIn("PARCIAL: partes sin mirar: parte_0, parte_1, parte_2, parte_3, parte_4 y 2 más",
+        self.assertIn("PARTIAL: pieces not checked: parte_0, parte_1, parte_2, parte_3, parte_4 and 2 more",
                       x["puerta"]["linea"])
 
 
@@ -89,7 +90,7 @@ class Tabla(unittest.TestCase):
              "peores": {g["id"]: g["peor_medida"] for g in r["comprobaciones"]["huecos"]["grupos"]},
              "reglas": {x["regla"]: x["valor"] for x in r["proceso"]["reglas"]}}
         x = PU.evaluar(r, [e], reloj=C.reloj)
-        n = int(re.search(r"/ (\d+) hallazgos con falla sin aceptar", x["puerta"]["linea"]).group(1))
+        n = int(re.search(r"failures not accepted: .* / (\d+) findings", x["puerta"]["linea"]).group(1))
         falla = [f for f in x["puerta"]["tabla"] if f["nivel"] == "falla"]
         self.assertEqual(sum(f["cuentan"] for f in falla), n)
         self.assertGreater(n, 0)
@@ -103,7 +104,7 @@ class Tabla(unittest.TestCase):
              "grupos_aceptados": f["grupos"],
              "peores": {g["id"]: g["peor_medida"] for g in r["comprobaciones"]["paredes"]["grupos"]}}
         x = PU.evaluar(r, [e], reloj=C.reloj)
-        self.assertIn(f"PASA CON {5 - f['n_hallazgos']} A MIRAR [rc 0]", x["puerta"]["linea"])
+        self.assertIn(f"PASSES WITH {5 - f['n_hallazgos']} TO REVIEW [rc 0]", x["puerta"]["linea"])
 
 
 @C.requiere_corte
@@ -112,7 +113,7 @@ class VersionYHora(unittest.TestCase):
         r = C.puerta()
         self.assertEqual((r["puerta"]["version"], r["puerta"]["procede_de"]),
                          (talos_trabajadores.__version__, "puerta 2.5.0"))
-        self.assertTrue(r["puerta"]["linea"].startswith(f"PUERTA gcode_fino {talos_trabajadores.__version__}: "))
+        self.assertTrue(r["puerta"]["linea"].startswith(f"GATE gcode_fino {talos_trabajadores.__version__}: "))
 
     def test_la_hora_sale_del_reloj_que_se_le_da_con_su_zona(self):
         self.assertEqual(C.puerta()["puerta"]["evaluado"], "2026-11-28T12:00:00+01:00")

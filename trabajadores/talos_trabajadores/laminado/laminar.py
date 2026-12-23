@@ -76,7 +76,7 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
                 c["proyecto_efectivo"] = sobre[donde][k]          # el objeto va después: manda sobre la placa
     falta = [s.name for _, s in piezas if not s.is_file()]
     if falta:
-        raise PiezaNoExiste("no existe la pieza " + ", ".join(falta))
+        raise PiezaNoExiste("the part does not exist: " + ", ".join(falta))
     for _, s in piezas:
         leer_malla(s)
     colocada = {}
@@ -87,9 +87,9 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
     app = bambu.ruta_programa(appimage)
     malo = bambu.ruta_que_no_arranca(trabajo.resolve()) if bambu.es_appimage(app) else None
     if malo:
-        raise LaminadorNoDisponible(f"la carpeta de trabajo tiene {malo} y el AppImage de Bambu Studio no arranca "
-                                    "desde ahí (su AppRun no lo aguanta en la ruta de su montaje): usar una carpeta de "
-                                    "trabajo sin ellos")
+        raise LaminadorNoDisponible(f"the work folder has {malo} and the Bambu Studio AppImage does not start from "
+                                    "there (its AppRun cannot handle it in its mount path): use a work folder "
+                                    "without them")
 
     trabajo.mkdir(parents=True, exist_ok=True)
     entrada = proyecto
@@ -115,17 +115,17 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
         codigo, texto = bambu.ejecutar(orden, aislado.entorno(), trabajo, tiempo_max)
     except OSError as e:
         log.write_text(" ".join(orden) + f"\n\n{e!r}\n", encoding="utf-8")
-        raise LaminadoFallido(f"no se puede lanzar Bambu Studio ({app.name}): {e.strerror or e}", log) from e
+        raise LaminadoFallido(f"cannot launch Bambu Studio ({app.name}): {e.strerror or e}", log) from e
     finally:
         aislado.borrar()
     seg = time.time() - t0
     log.write_text(" ".join(orden) + "\n\n" + texto, encoding="utf-8")
     if codigo == "timeout":
-        raise LaminadoFallido(f"tiempo agotado: Bambu Studio no acabó {proyecto.name} en {tiempo_max:g} s", log)
+        raise LaminadoFallido(f"time limit reached: Bambu Studio did not finish {proyecto.name} in {tiempo_max:g} s", log)
     if codigo in (126, 127):          # el programa no arranca: la instalación, no la petición
-        raise LaminadorNoDisponible(f"Bambu Studio ({app.name}) no arrancó: código {codigo} ("
-                                    + ("no se puede ejecutar" if codigo == 126 else "no encuentra su programa o sus "
-                                       "bibliotecas") + f"); su salida, en {ruta_para_resultado(log, trabajo)}")
+        raise LaminadorNoDisponible(f"Bambu Studio ({app.name}) did not start: code {codigo} ("
+                                    + ("it cannot be run" if codigo == 126 else "it does not find its program or its "
+                                                                                    "libraries") + f"); its output, in {ruta_para_resultado(log, trabajo)}")
     # «sin sitio» solo en lo que escribe Bambu Studio, sin las rutas conocidas (una carpeta llamada ENOSPC no es eso)
     escrito = texto
     for r in sorted({str(p) for x in (trabajo, proyecto, entrada, destino, app) for p in (x, x.resolve())}, key=len,
@@ -133,25 +133,26 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
         escrito = escrito.replace(r, "")
     if codigo != 0 and (codigo < 0 or SIN_SITIO.search(escrito)):
         try:
-            que = f"murió por la señal {signal.Signals(-codigo).name}" if codigo < 0 else "se quedó sin sitio en disco"
+            que = f"was killed by signal {signal.Signals(-codigo).name}" if codigo < 0 else "ran out of disk space"
         except ValueError:
-            que = "murió por una señal"
-        raise LaminadorCaido(f"laminado de {proyecto.name}: Bambu Studio {que} (código {codigo})", log)
+            que = "was killed by a signal"
+        raise LaminadorCaido(f"slicing of {proyecto.name}: Bambu Studio {que} (code {codigo})", log)
     if codigo != 0:
-        raise LaminadoFallido(f"laminado de {proyecto.name}: Bambu Studio salió con código {codigo}"
+        raise LaminadoFallido(f"slicing of {proyecto.name}: Bambu Studio exited with code {codigo}"
                               + _ajuste_rechazado(escrito), log)
     if not destino.exists():
-        raise LaminadoFallido(f"laminado de {proyecto.name}: Bambu Studio salió con código 0 sin dejar el 3MF", log)
+        raise LaminadoFallido(f"slicing of {proyecto.name}: Bambu Studio exited with code 0 without leaving the 3MF", log)
     try:
         d = leer_3mf(destino)
         cab = cabecera_gcode(destino)
     except (zipfile.BadZipFile, KeyError, OSError) as e:
         if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EFBIG):
-            raise LaminadorCaido(f"laminado de {proyecto.name}: sin sitio en disco al leer el 3MF de salida ({e.strerror})",
+            raise LaminadorCaido(f"slicing of {proyecto.name}: no disk space when reading the output 3MF "
+                                 f"({e.strerror})",
                                  log) from e
-        raise LaminadoFallido(f"laminado de {proyecto.name}: el 3MF de salida no se puede leer ({e})", log) from e
+        raise LaminadoFallido(f"slicing of {proyecto.name}: the output 3MF cannot be read ({e})", log) from e
     if not d.get("ok"):
-        raise LaminadoFallido(f"laminado de {proyecto.name}: el 3MF de salida va sin G-code", log)
+        raise LaminadoFallido(f"slicing of {proyecto.name}: the output 3MF has no G-code", log)
     d.pop("slice_info", None)
 
     def rel(p):
@@ -185,4 +186,4 @@ def _ajuste_rechazado(texto: str) -> str:
         lineas.append(ln.replace("%%", "%")[:200])
         if len(lineas) == 3:
             break
-    return (": el laminador rechaza un ajuste: " + "; ".join(lineas)) if lineas else ""
+    return (": the slicer rejects a setting: " + "; ".join(lineas)) if lineas else ""

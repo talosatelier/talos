@@ -519,158 +519,158 @@
     {
       "codigo": "listo",
       "veredicto": "pasa",
-      "frase": "Se imprime: {capas} capas, {gramos} g, {tiempo}. Ningún hallazgo."
+      "frase": "It prints: {capas} layers, {gramos} g, {tiempo}. No findings."
     },
     {
       "codigo": "listo_con_a_mirar",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, con {n} hallazgos a mirar."
+      "frase": "It prints, with {n} findings to review."
     },
     {
       "codigo": "relleno_vacio",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, pero va vacía por dentro en {n} de {de} capas: no reparte la masa ni aguanta como el sólido del CAD."
+      "frase": "It prints, but it is empty inside in {n} of {de} layers: it does not spread the mass or hold like the solid of the CAD."
     },
     {
       "codigo": "parte_sobre_soporte",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, pero {partes} va entera sobre soporte: no apoya en la cama ni en otra parte; mira que el soporte la aguante y que se pueda quitar."
+      "frase": "It prints, but {partes} sits entirely on support: it rests neither on the bed nor on another piece; check that the support holds it and that it can be removed."
     },
     {
       "codigo": "ajustes_sin_causa",
       "veredicto": "a_mirar",
-      "frase": "Laminado hecho, pero {n} ajustes del G-code difieren del proyecto sin causa conocida."
+      "frase": "Sliced, but {n} settings of the G-code differ from the project with no known cause."
     },
     {
       "codigo": "fallas_en_gcode",
       "veredicto": "falla",
-      "frase": "No se imprime como está: {n_zonas} zonas con falla. La peor: {peor}."
+      "frase": "It does not print as it is: {n_zonas} zones with failures. The worst: {peor}."
     },
     {
       "codigo": "regla_relajada_sin_aceptar",
       "veredicto": "falla",
-      "frase": "Las reglas {reglas} están relajadas respecto a las de serie y nadie lo ha aceptado."
+      "frase": "The rules {reglas} are relaxed compared with the default ones and nobody has accepted it."
     },
     {
       "codigo": "pieza_no_cabe",
       "veredicto": "falla",
-      "frase": "La pieza no cabe en la cama del proyecto."
+      "frase": "The part does not fit on the project's bed."
     },
     {
       "codigo": "pieza_no_apoya",
       "veredicto": "falla",
-      "frase": "La pieza no apoya en la cama: {motivo}."
+      "frase": "The part does not rest on the bed: {motivo}."
     },
     {
       "codigo": "sin_capas",
       "veredicto": "falla",
-      "frase": "El laminador no saca ninguna capa de la pieza: {motivo}."
+      "frase": "The slicer produces no layers for the part: {motivo}."
     },
     {
       "codigo": "ajuste_no_llego",
       "veredicto": "falla",
-      "frase": "Laminado hecho, pero {n} ajustes del proyecto no llegaron al G-code."
+      "frase": "Sliced, but {n} settings of the project did not reach the G-code."
     },
     {
       "codigo": "falta_tapa",
       "veredicto": "falla",
-      "frase": "Falta la capa maciza en {n} caras de la pieza (la peor: {peor}): se lamina abierta, no como el sólido del CAD."
+      "frase": "The solid layer is missing on {n} faces of the part (the worst: {peor}): it is sliced open, not like the solid of the CAD."
     },
     {
       "codigo": "parcial_con_fallas",
       "veredicto": "falla",
-      "frase": "Solo se miró una parte y ya hay {n_zonas} zonas con falla."
+      "frase": "Only a portion was checked and there are already {n_zonas} zones with failures."
     },
     {
       "codigo": "parcial_sin_fallas",
       "veredicto": "no_evaluable",
-      "frase": "Solo se miró una parte, sin fallas en ella.",
-      "que_si_funcionaria": "Repetir sin `capas` para mirar la pieza entera."
+      "frase": "Only a portion was checked, with no failures in it.",
+      "que_si_funcionaria": "Run it again without `capas` to check the whole part."
     },
     {
       "codigo": "comprobacion_sin_mirar",
       "veredicto": "no_evaluable",
-      "frase": "No se pudo mirar: {que}.",
-      "que_si_funcionaria": "Laminar con un proyecto cuyo G-code traiga los datos que faltan en la cabecera."
+      "frase": "Could not be checked: {que}.",
+      "que_si_funcionaria": "Slice with a project whose G-code has the data missing from the header."
     },
     {
       "codigo": "tipo_de_linea_desconocido",
       "veredicto": "no_evaluable",
-      "frase": "El G-code trae un tipo de línea que la orden no conoce: {tipo}.",
-      "que_si_funcionaria": "Usar una versión del laminador admitida, o una versión de la orden que conozca ese tipo."
+      "frase": "The G-code has a line type that the command does not know: {tipo}.",
+      "que_si_funcionaria": "Use a supported version of the slicer, or a version of the command that knows that type."
     },
     {
       "codigo": "laminado_fallido",
       "veredicto": "no_evaluable",
-      "frase": "El laminador no terminó: {motivo}.",
-      "que_si_funcionaria": "Abrir el registro del laminado en la carpeta de detalle."
+      "frase": "The slicer did not finish: {motivo}.",
+      "que_si_funcionaria": "Open the slicing log in the detail folder."
     },
     {
       "codigo": "aviso_del_laminador",
       "veredicto": "no_evaluable",
-      "frase": "El laminador avisa de algo que esta orden no mira: {avisos}.",
-      "que_si_funcionaria": "Corregir lo que dice el aviso (por ejemplo, apoyar la pieza o activar soportes en el proyecto) y repetir; la orden no mira voladizos ni partes en el aire."
+      "frase": "The slicer warns about something this command does not check: {avisos}.",
+      "que_si_funcionaria": "Fix what the warning says (for example, rest the part on the bed or turn on supports in the project) and run it again; the command does not check overhangs or regions in mid-air."
     },
     {
       "codigo": "proyecto_invalido",
       "veredicto": "rechazado",
-      "frase": "El proyecto no se puede leer: {motivo}.",
-      "que_si_funcionaria": "Un 3MF de proyecto guardado por el laminador, completo."
+      "frase": "The project cannot be read: {motivo}.",
+      "que_si_funcionaria": "A complete project 3MF saved by the slicer."
     },
     {
       "codigo": "proyecto_no_admitido",
       "veredicto": "rechazado",
-      "frase": "El proyecto no es de un tipo admitido: {motivo}.",
-      "que_si_funcionaria": "Un proyecto de los tipos que lista `explicar`."
+      "frase": "The project is not of a supported type: {motivo}.",
+      "que_si_funcionaria": "A project of one of the types that `explicar` lists."
     },
     {
       "codigo": "pieza_no_existe",
       "veredicto": "rechazado",
-      "frase": "No existe la pieza {ruta}.",
-      "que_si_funcionaria": "Una ruta relativa a la carpeta base que exista.",
+      "frase": "The part {ruta} does not exist.",
+      "que_si_funcionaria": "An existing path relative to the base folder.",
       "retirado": true
     },
     {
       "codigo": "formato_no_admitido",
       "veredicto": "rechazado",
-      "frase": "La pieza {ruta} no es un STL ni un STEP.",
-      "que_si_funcionaria": "Exportar la pieza a STEP (un sólido) o a STL."
+      "frase": "The part {ruta} is neither an STL nor a STEP.",
+      "que_si_funcionaria": "Export the part to STEP (one solid) or to STL."
     },
     {
       "codigo": "solido_no_valido",
       "veredicto": "rechazado",
-      "frase": "La pieza {ruta} no es un sólido STEP válido: {motivo}.",
-      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por fichero; `medir` dice qué le pasa a este."
+      "frase": "The part {ruta} is not a valid STEP solid: {motivo}.",
+      "que_si_funcionaria": "A STEP with a single closed solid per file; `medir` says what is wrong with this one."
     },
     {
       "codigo": "reglas_invalidas",
       "veredicto": "rechazado",
-      "frase": "Las reglas no valen: {motivo}.",
-      "que_si_funcionaria": "Un fichero de reglas con nombres conocidos y valores coherentes (`explicar` los lista)."
+      "frase": "The rules are not valid: {motivo}.",
+      "que_si_funcionaria": "A rules file with known names and consistent values (`explicar` lists them)."
     },
     {
       "codigo": "ajuste_desconocido",
       "veredicto": "rechazado",
-      "frase": "El ajuste {clave} no existe en el laminador.",
-      "que_si_funcionaria": "Una clave de ajuste que exista en el proyecto."
+      "frase": "The setting {clave} does not exist in the slicer.",
+      "que_si_funcionaria": "A setting key that exists in the project."
     },
     {
       "codigo": "cambio_invalido",
       "veredicto": "rechazado",
-      "frase": "El cambio {clave} = {valor} no es válido.",
-      "que_si_funcionaria": "Un valor del tipo y rango que admite ese ajuste."
+      "frase": "The change {clave} = {valor} is not valid.",
+      "que_si_funcionaria": "A value of the type and range that setting accepts."
     },
     {
       "codigo": "capas_invalidas",
       "veredicto": "rechazado",
-      "frase": "Las capas pedidas no valen: {motivo}.",
-      "que_si_funcionaria": "`capas` como [desde, hasta] con desde ≤ hasta, o sin `capas` para mirar la pieza entera."
+      "frase": "The requested layers are not valid: {motivo}.",
+      "que_si_funcionaria": "`capas` as [from, to] with from ≤ to, or without `capas` to check the whole part."
     },
     {
       "codigo": "aceptados_invalido",
       "veredicto": "rechazado",
-      "frase": "El fichero de aceptados no se puede leer: {motivo}.",
-      "que_si_funcionaria": "Un fichero de aceptados escrito por la orden de aceptar."
+      "frase": "The file of accepted findings cannot be read: {motivo}.",
+      "que_si_funcionaria": "A file of accepted findings written by the accept command."
     }
   ]
 }

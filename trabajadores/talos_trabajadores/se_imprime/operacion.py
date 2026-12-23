@@ -51,7 +51,7 @@ from ..laminado.orden import escribir_atomico
 from ..laminado.proyecto import CLAVES_DE_MAQUINA, ajustes_proyecto, aplicar_cambios, leer_malla, volumen_util
 from ..medir import recibo as MR
 from ..medir.operacion import CABECERA_STEP, SinCadquery, _solido
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from . import peticion, recibo
 from .impresion import impresion as _impresion
 from .codigos import CODIGOS, Parada, ganador, mensaje
@@ -60,8 +60,9 @@ ETAPAS = 4
 LAMINADO = "laminado"                  # subcarpetas de `salida`
 PUERTA = "puerta"
 MALLA = "malla"
+_LADO = {"arriba": "top", "abajo": "bottom"}      # the `lado` of a cover, in words
 FUERA_DE_RANGO = re.compile(r"Param values in 3mf/config error:\s*(\w+): (?:(.*?) not in range|invalid value (.*))")
-TIPOS_DESCONOCIDOS = re.compile(r"etiquetas «; FEATURE:» desconocidas: (.*?)\.?$")
+TIPOS_DESCONOCIDOS = re.compile(r"unknown “; FEATURE:” labels: (.*?)\.?$")
 # Bambu Studio 02.08.02.61 sin ninguna capa (medido por la ventana B el 29-11-2026: sale con 156 y result.json dice
 # return_code -100; igual con una lámina de 0,05 mm, lamina_0_05, que con un STL con un vértice NaN)
 SIN_CAPAS = re.compile(r"No layers were detected\.?[^\n]*")
@@ -95,21 +96,21 @@ def se_imprime(trabajo: dict, carpeta_base: Path, salida: Path, *, appimage=None
               "mallas": None, "impresion": None,
               "raices": sorted({str(r) for c in (Path(carpeta_base), salida) for r in (c, c.resolve())}, key=len,
                                reverse=True)}
-    avisa(1, ETAPAS, "validar la petición")
+    avisa(1, ETAPAS, "checking the request")
     try:
         try:
             estado["pet"] = pet = peticion.leer(trabajo, Path(carpeta_base))
             _validar_reglas_y_aceptados(pet)
             _mallas_de_step(pet, salida, estado)
-            avisa(2, ETAPAS, "laminar con Bambu Studio")
+            avisa(2, ETAPAS, "slicing with Bambu Studio")
             _laminar(pet, salida, appimage, tiempo_max_laminado, estado)
-            avisa(3, ETAPAS, "mirar el G-code")
+            avisa(3, ETAPAS, "checking the G-code")
             _mirar(pet, salida, estado, reloj, procesos)
         except Parada as p:
-            avisa(4, ETAPAS, "componer el recibo")
+            avisa(4, ETAPAS, "writing the receipt")
             return _recibo(trabajo, {p.codigo: p.valores}, False, estado)
         aplican, completo = _codigos(estado)
-        avisa(4, ETAPAS, "componer el recibo")
+        avisa(4, ETAPAS, "writing the receipt")
         return _recibo(trabajo, aplican, completo, estado)
     except KeyboardInterrupt:
         _borrar_a_medias(salida)
@@ -165,10 +166,10 @@ def _solido_de(S, p):
         cabeza = f.read(64).lstrip(b"\xef\xbb\xbf \t\r\n")
     try:
         if not cabeza.startswith(CABECERA_STEP):
-            raise Parada("solido_ilegible", motivo="no empieza por la cabecera «ISO-10303-21» de un fichero STEP")
+            raise Parada("solido_ilegible", motivo="it does not start with the “ISO-10303-21” header of a STEP file")
         return S.un_solido(S.leer_step(p.camino))
     except Parada as e:
-        motivo = f"trae {e.valores['n']} sólidos" if e.codigo == "varios_solidos" else e.valores["motivo"]
+        motivo = f"it has {e.valores['n']} solids" if e.codigo == "varios_solidos" else e.valores["motivo"]
         raise Parada("solido_no_valido", ruta=p.ruta, motivo=motivo) from e
 
 
@@ -213,7 +214,7 @@ def _laminar(pet, salida: Path, appimage, tiempo_max: float, estado: dict):
         raise _parada_del_laminado(e, pet, log, estado) from e
     if d["entrada"] != d["proyecto"]:
         (carpeta / d["entrada"]).unlink(missing_ok=True)          # copia de trabajo del proyecto: voluminosa
-        d["entrada"] += " (borrada)"
+        d["entrada"] += " (deleted)"
     d.update({k: f"{SALIDA}/{LAMINADO}/{d[k]}" for k in ("3mf", "log", "entrada")})
     d.update(proyecto=pet.proyecto.ruta, piezas=[p.ruta for p in pet.piezas],
              resultado=f"{SALIDA}/{LAMINADO}/resultado.json")
@@ -240,9 +241,9 @@ def _parada_del_laminado(e: ErrorLaminado, pet, log, estado: dict) -> Parada:
         return Parada("pieza_no_cabe")
     if isinstance(e, LE.PiezaNoApoya):
         estado["cama"] = _cama(pet)
-        return Parada("pieza_no_apoya", motivo=str(e).partition("(no se recoloca): ")[2] or str(e))
+        return Parada("pieza_no_apoya", motivo=str(e).partition("(it is not moved): ")[2] or str(e))
     if isinstance(e, LE.PiezaNoExiste):          # peticion.leer ya miró que estén: la copia desapareció después
-        raise ErrorInterno(f"una pieza desapareció de la carpeta de entradas a mitad del trabajo: {e}") from e
+        raise ErrorInterno(f"a part disappeared from the input folder halfway through the job: {e}") from e
     if isinstance(e, LE.FormatoNoAdmitido):
         return Parada("formato_no_admitido", ruta=_pieza_ilegible(pet, estado["stl"]) or str(e))
     if isinstance(e, LE.ProyectoNoAdmitido):
@@ -261,10 +262,10 @@ def _parada_del_laminado(e: ErrorLaminado, pet, log, estado: dict) -> Parada:
         return Parada("cambio_invalido", clave=m.group(1), valor=_texto(pet.cambios[m.group(1)]))
     capas = SIN_CAPAS.search(texto)
     if capas:
-        return Parada("sin_capas", motivo=f"Bambu Studio dice «{capas.group(0).strip()}» (pasa igual con una pieza más "
-                                         "fina que una capa que con una malla rota)")
-    return Parada("laminado_fallido", motivo=str(e) + (f" («{m.group(1)}: {m.group(2) or m.group(3)} fuera de rango» "
-                                                      "según Bambu Studio)" if m else ""))
+        return Parada("sin_capas", motivo=f"Bambu Studio says “{capas.group(0).strip()}” (it does the same with a "
+                                          "part thinner than one layer and with a broken mesh)")
+    return Parada("laminado_fallido", motivo=str(e) + (f" (“{m.group(1)}: {m.group(2) or m.group(3)} out of range” "
+                                                       "according to Bambu Studio)" if m else ""))
 
 
 def _pieza_ilegible(pet, stl: list) -> str | None:
@@ -294,7 +295,7 @@ def _mirar(pet, salida: Path, estado: dict, reloj, procesos: int):
     except PU.Error as e:                     # aceptados que se rompen entre la validación y aquí
         raise Parada("aceptados_invalido", motivo=str(e)) from e
     if res.get("traza"):
-        raise ErrorInterno(f"el análisis del G-code acabó con un error inesperado: {res['mensaje']}\n{res['traza']}")
+        raise ErrorInterno(f"the G-code analysis ended with an unexpected error: {res['mensaje']}\n{res['traza']}")
     PU.guardar(res, salida / PUERTA, base=salida, reloj=reloj)
     estado["res"], estado["resumen"] = res, json.loads(PU.resumen_json(res))
     _rutas_con_salida(estado["resumen"], salida)
@@ -332,17 +333,17 @@ def _sin_mirar(res: dict) -> list:
     for r in REGLAS:
         c = res["comprobaciones"][r]
         if c.get("veredicto") == "no_evaluado":
-            out.append(f"{r} ({c.get('motivo') or 'sin motivo'})")
+            out.append(f"{r} ({c.get('motivo') or 'no reason given'})")
         elif c.get("capas_con_error"):
-            out.append(f"{r} ({len(c['capas_con_error'])} capas con error)")
+            out.append(f"{r} ({len(c['capas_con_error'])} layers with an error)")
     sin_min = sum(1 for h in res["comprobaciones"]["huecos"].get("hallazgos", [])
                   if (h.get("detalle") or {}).get("estado") == "abierto"
                   and "ancho_hueco_min_mm" not in (h.get("detalle") or {}))
     if sin_min:
-        out.append(f"huecos ({sin_min} huecos abiertos sin ancho mínimo)")
+        out.append(f"huecos ({sin_min} open gaps with no minimum width)")
     t = res.get("tapas")
     if t is not None and not t.get("mirado") and not t.get("parcial"):
-        out.append(f"tapas y relleno ({t.get('motivo') or 'sin motivo'})")
+        out.append(f"covers and infill ({t.get('motivo') or 'no reason given'})")
     return out
 
 
@@ -357,8 +358,9 @@ def _aviso_del_laminador(avisos: list) -> str:
         if not m:
             continue
         texto = m.group(1).strip()
-        out.append(f"«{texto}» (" + ("voladizo o parte en el aire sin soporte" if bambu.AVISOS_VOLADIZO.search(texto)
-                                     else "un aviso que esta orden no conoce") + ")")
+        out.append(f"“{texto}” (" + ("overhang or region in mid-air without support"
+                                     if bambu.AVISOS_VOLADIZO.search(texto)
+                                     else "a warning this command does not know") + ")")
     return "; ".join(out)
 
 
@@ -372,34 +374,35 @@ def _con_aviso(aplican: dict, aviso: str) -> dict:
 def _peor(resumen: dict) -> str:
     p = next((x for x in resumen.get("peores") or [] if x.get("nivel") == "falla"), None)
     if p is not None:
-        return f"{p['comprobacion']} en las capas {p['capas']}: {p['medida']}"
+        return f"{p['comprobacion']} in layers {p['capas']}: {p['medida']}"
     z = (resumen.get("zonas") or [None])[0]
-    return f"zona {z['id']} en las capas {z['capas']}" if z else "ver datos.puerta"
+    return f"zone {z['id']} in layers {z['capas']}" if z else "see datos.puerta"
 
 
 def _sin_gcode(res: dict) -> str:
     """Lo que el CAD pasa de la primera o la última capa del G-code, mirado como capas sin plástico (o "")."""
     c = res["capas"]
-    return "".join(f"; el CAD sigue {donde_sin_gcode(s['lado'])} (de {c['total']}): las capas {s['capas'][0]}–{s['capas'][1]} (z {_num(s['z'][0])}–"
-                   f"{_num(s['z'][1])} mm) no están en el G-code" for s in c.get("sin_gcode", []))
+    return "".join(f"; the CAD goes on {donde_sin_gcode(s['lado'])} (out of {c['total']}): layers "
+                   f"{s['capas'][0]}–{s['capas'][1]} (z {_num(s['z'][0])}–{_num(s['z'][1])} mm) are not in the G-code"
+                   for s in c.get("sin_gcode", []))
 
 
 def _sin_macizas(m: dict) -> str:
-    sup = "superior" if m["lado"] == "arriba" else "inferior"
-    return (f"las caras de la malla que miran hacia {m['lado']} ({_num(m['area_malla_mm2'])} mm²): con {m['ajuste']} "
-            f"no lleva ninguna capa maciza {m['lado']}" + ("" if m["lineas"] else f" y el G-code no trae ninguna línea "
-                                                                                  f"de superficie {sup}"))
+    lado = _LADO[m["lado"]]
+    return (f"the mesh faces that point {'up' if lado == 'top' else 'down'} ({_num(m['area_malla_mm2'])} mm²): with "
+            f"{m['ajuste']} it gets no solid layers at the {lado}"
+            + ("" if m["lineas"] else f" and the G-code has no {lado} surface lines"))
 
 
 def _cara(c: dict) -> str:
     """La cara sin tapa como va en el mensaje."""
-    return (f"la de {c['lado']} en la capa {c['capa']}, {_num(c['area_mm2'])} mm² con {_num(round(c['cubierta'] * 100))} "
-            "% de plástico")
+    return (f"the {_LADO[c['lado']]} one in layer {c['capa']}, {_num(c['area_mm2'])} mm² with "
+            f"{_num(round(c['cubierta'] * 100))}% plastic")
 
 
 def _tiempo(s) -> str:
     if s is None:
-        return "tiempo —"
+        return "time —"
     s = int(round(s))
     return f"{s // 3600} h {s % 3600 // 60:02d} min" if s >= 3600 else f"{s // 60} min {s % 60:02d} s"
 
@@ -419,16 +422,17 @@ def _codigos(estado: dict) -> tuple:
         if m:
             aplican["tipo_de_linea_desconocido"] = {"tipo": m.group(1)}
         else:
-            aplican["comprobacion_sin_mirar"] = {"que": res["mensaje"].removeprefix("No evaluable: ")}
+            aplican["comprobacion_sin_mirar"] = {"que": res["mensaje"].removeprefix("Not evaluable: ")}
         return _con_aviso(aplican, aviso), False
     sin_mirar = _sin_mirar(res)
     t = res.get("tapas") or {}
     macizas = (t.get("sin_capas_macizas") or []) if t.get("mirado") else []
-    sin_mirar += [f"tapas de las caras inclinadas o curvas ({_sin_macizas(m)}, pero el G-code trae {m['lineas']} "
-                  f"tramos de superficie {m['lado']}: no se sabe si las cierran)" for m in macizas if m["lineas"]]
+    sin_mirar += [f"covers of the sloped or curved faces ({_sin_macizas(m)}, but the G-code has {m['lineas']} "
+                  f"{_LADO[m['lado']]} surface segments: there is no way to know whether they close them)"
+                  for m in macizas if m["lineas"]]
     sin_resolver = (estado.get("impresion") or {}).get("sin_resolver") or {}
     if sin_resolver:              # no se sabe qué ajuste se aplicó a la pieza: nunca «pasa»
-        sin_mirar.append("ajustes de la pieza sin resolver: " + "; ".join(
+        sin_mirar.append("settings of the part left unresolved: " + "; ".join(
             f"{estado['impresion']['claves'][c]} ({m})" for c, m in sin_resolver.items()))
     # con `capas` el recibo es parcial siempre, aunque el rango cubra todo el G-code (lo promete la declaración)
     pidio_capas = estado["pet"].capas is not None
@@ -448,7 +452,7 @@ def _codigos(estado: dict) -> tuple:
     aire = res.get("partes_en_el_aire") or []
     if aire:
         aplican["parte_sobre_soporte"] = {"partes": ", ".join(
-            f"la parte «{a['parte']}» (desde z {_num(a['z_min'])} mm)" for a in aire)}
+            f"the piece “{a['parte']}” (from z {_num(a['z_min'])} mm)" for a in aire)}
     if P["relajadas_sin_aceptar"]:
         aplican["regla_relajada_sin_aceptar"] = {"reglas": ", ".join(P["relajadas_sin_aceptar"])}
     if sin_mirar:
@@ -473,70 +477,72 @@ def _alcance(estado: dict, codigo: str) -> dict:
     pet, lam, res = estado["pet"], estado["lam"], estado["res"]
     if lam is None:
         if codigo == "sin_capas":
-            return {"medido_sobre": "lo que dice el laminador al laminar las piezas con el proyecto: no sacó ninguna "
-                                    "capa" + _de_step(estado, "se laminó"),
-                    "no_cubre": ["el G-code: el laminador no sacó ninguna capa",
-                                 "por qué: el laminador no distingue una pieza más fina que una capa de una malla "
-                                 "rota"]}
+            return {"medido_sobre": "what the slicer says when slicing the parts with the project: it produced no "
+                                    "layers" + _de_step(estado, "was sliced"),
+                    "no_cubre": ["the G-code: the slicer produced no layers",
+                                 "why: the slicer does not tell a part thinner than one layer from a broken mesh"]}
         if codigo == "pieza_no_apoya":
-            return {"medido_sobre": "el punto más bajo de las piezas frente a la cama del proyecto (z = 0), con las "
-                                    "piezas donde está su objeto; no se laminó" + _de_step(estado, "se miró"),
-                    "no_cubre": ["el G-code: con la pieza que no apoya en la cama no se lamina"]}
+            return {"medido_sobre": "the lowest point of the parts against the project's print bed (z = 0), with "
+                                    "the parts where its object is; nothing was sliced"
+                                    + _de_step(estado, "was checked"),
+                    "no_cubre": ["the G-code: with a part that does not rest on the bed, nothing is sliced"]}
         if codigo == "pieza_no_cabe":
-            return {"medido_sobre": "la caja de las piezas frente a la cama del proyecto, con las piezas donde está su "
-                                    "objeto; no se laminó" + _de_step(estado, "se miró"),
-                    "no_cubre": ["el G-code: con la pieza fuera de la cama no se lamina"]}
-        return {"medido_sobre": "nada: la petición se paró antes de tener un G-code",
-                "no_cubre": ["el laminado y el G-code: no se llegó a laminar"]}
-    sobre = (f"G-code de BambuStudio {lam.get('version_laminador') or '(versión no leída)'} laminado con el proyecto "
-             f"{pet.proyecto.ruta}, contra la malla de {len(pet.piezas)} "
-             f"{'piezas' if estado['mallas'] else 'STL'} ({', '.join(p.ruta for p in pet.piezas)})")
+            return {"medido_sobre": "the bounding box of the parts against the project's print bed, with the parts "
+                                    "where its object is; nothing was sliced" + _de_step(estado, "was checked"),
+                    "no_cubre": ["the G-code: with a part outside the bed, nothing is sliced"]}
+        return {"medido_sobre": "nothing: the request was stopped before there was any G-code",
+                "no_cubre": ["the slicing and the G-code: it never got to slicing"]}
+    sobre = (f"BambuStudio {lam.get('version_laminador') or '(version not read)'} G-code sliced with the project "
+             f"{pet.proyecto.ruta}, against the mesh of {len(pet.piezas)} {'part(s)' if estado['mallas'] else 'STL'} "
+             f"({', '.join(p.ruta for p in pet.piezas)})")
     sobre += _de_step(estado)
     if "capas" not in res:
-        return {"medido_sobre": sobre + ": no se pudo mirar",
-                "no_cubre": ["las seis comprobaciones del G-code: no se pudieron mirar", *recibo.NO_CUBRE,
+        return {"medido_sobre": sobre + ": it could not be checked",
+                "no_cubre": ["the six G-code checks: they could not be run", *recibo.NO_CUBRE,
                              *_no_cubre_step(estado)]}
     no_cubre = list(recibo.NO_CUBRE) + _no_cubre_step(estado)
     c = res["capas"]
     fuera_de_capas = c.get("sin_gcode_fuera_de_capas", [])
 
     def sin_gcode(s):
-        return f"las capas {s['capas'][0]}–{s['capas'][1]} sin G-code (el CAD sigue {donde_sin_gcode(s['lado'])})"
+        return f"layers {s['capas'][0]}–{s['capas'][1]} with no G-code (the CAD goes on {donde_sin_gcode(s['lado'])})"
     if isinstance(c["miradas"], list):
         m = c["miradas"]
-        del_gcode = " del G-code" if c.get("sin_gcode") or fuera_de_capas else ""
-        no_cubre.append(f"las capas{del_gcode} fuera de {m[0]}–{m[-1]} (de {c['total']}): no se miraron")
+        del_gcode = " of the G-code" if c.get("sin_gcode") or fuera_de_capas else ""
+        no_cubre.append(f"the layers{del_gcode} outside {m[0]}–{m[-1]} (out of {c['total']}): they were not checked")
     elif pet.capas is not None:
-        no_cubre.append(f"la pieza entera: con `capas` el recibo es parcial aunque {pet.capas[0]}–{pet.capas[1]} cubra "
-                        f"las {c['total']} capas del G-code")
+        no_cubre.append(f"the whole part: with `capas` the receipt is partial even if {pet.capas[0]}–{pet.capas[1]} "
+                        f"covers the {c['total']} layers of the G-code")
     if pet.capas is not None:
-        no_cubre += [f"{sin_gcode(s)}: se miraron, como capas sin ningún cordón" for s in c.get("sin_gcode", [])]
+        no_cubre += [f"{sin_gcode(s)}: they were checked, as layers with no beads" for s in c.get("sin_gcode", [])]
     if (res.get("tapas") or {}).get("parcial"):
-        no_cubre.append("tapas y relleno: con `capas` no se miran")
-    no_cubre += [f"{sin_gcode(s)}: no se miraron (fuera de `capas`)" for s in fuera_de_capas]
+        no_cubre.append("covers and infill: not checked with `capas`")
+    no_cubre += [f"{sin_gcode(s)}: they were not checked (outside `capas`)" for s in fuera_de_capas]
     if res.get("partes_sin_mirar"):
-        no_cubre.append("partes sin mirar: " + ", ".join(map(str, res["partes_sin_mirar"])))
-    no_cubre += [f"comprobación sin mirar: {s}" for s in _sin_mirar(res)]
+        no_cubre.append("pieces not checked: " + ", ".join(map(str, res["partes_sin_mirar"])))
+    no_cubre += [f"not checked: {s}" for s in _sin_mirar(res)]
     aviso = _aviso_del_laminador(lam.get("avisos"))
     if aviso:
-        no_cubre.append(f"lo que avisa el laminador, {aviso}: esta orden no mira voladizos ni partes en el aire")
-    no_cubre += [f"lo que el CAD pasa {f['lado']} de la {'última' if f['lado'] == 'encima' else 'primera'} capa del "
-                 f"G-code ({_num(f['mm'])} mm, menos de media capa): por debajo de la resolución en z, no se mira"
+        no_cubre.append(f"what the slicer warns about, {aviso}: this command does not check overhangs or regions in "
+                        "mid-air")
+    no_cubre += [f"what the CAD extends {'above the last' if f['lado'] == 'encima' else 'below the first'} layer of "
+                 f"the G-code ({_num(f['mm'])} mm, less than half a layer): below the resolution in z, it is not "
+                 "checked"
                  for f in res["capas"].get("fuera_bajo_resolucion", [])]
     return {"medido_sobre": sobre, "no_cubre": no_cubre}
 
 
-def _de_step(estado: dict, que: str = "se laminó y se miró") -> str:
+def _de_step(estado: dict, que: str = "was sliced and checked") -> str:
     """Lo que dice `medido_sobre` de las piezas que llegaron en STEP (o "")."""
     if not estado["mallas"]:
         return ""
-    return (f"; de {', '.join(m['pieza'] for m in estado['mallas'])} {que} la malla sacada del STEP con "
-            f"OCCT (tolerancia {_num(MR.TOLERANCIA_MALLA)} mm, ángulo {_num(MR.ANGULAR_MALLA)} rad), no el sólido")
+    return (f"; for {', '.join(m['pieza'] for m in estado['mallas'])}, the mesh made from the STEP with OCCT {que} "
+            f"(tolerance {_num(MR.TOLERANCIA_MALLA)} mm, angle {_num(MR.ANGULAR_MALLA)} rad), not the solid")
 
 
 def _no_cubre_step(estado: dict) -> list:
-    return (["la pieza entre la malla y el STEP: se lamina la malla, que se aparta del sólido hasta la tolerancia de "
-             "la malla"] if estado["mallas"] else [])
+    return (["the part between the mesh and the STEP: what is sliced is the mesh, which is off the solid by up to "
+             "the mesh tolerance"] if estado["mallas"] else [])
 
 
 def _sin_rutas(texto: str, raices: list) -> str:

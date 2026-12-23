@@ -20,8 +20,7 @@ TOPE = 8000                       # caracteres de la salida estándar (resumen y
 ABREV = {"paredes": "pa", "huecos": "hu", "detalle": "de", "detalle_z": "dz", "sobra": "so", "anchos": "an"}
 REGLAS = tuple(ABREV)
 NO_EVALUABLE_PARCIAL = "no evaluable (análisis parcial)"
-CADUCA_SI = ("caduca si cambia la geometría u orientación de alguna parte, cualquier regla de proceso o cualquier "
-             "ajuste de laminado")
+CADUCA_SI = ("expires if the geometry or orientation of any part, any process rule or any slicing setting changes")
 
 
 class Error(Exception):
@@ -38,7 +37,7 @@ def hoy(reloj=None) -> str:
     datetime con zona (por defecto, reloj_local); uno sin zona es un error."""
     t = (reloj or reloj_local)()
     if t.tzinfo is None or t.utcoffset() is None:
-        raise ValueError("el reloj de la puerta tiene que dar la hora con zona horaria")
+        raise ValueError("the clock of the gate has to give the time with a time zone")
     return t.isoformat(timespec="seconds")
 
 
@@ -65,6 +64,25 @@ def _fmt(v) -> str:
     if isinstance(v, float):
         return f"{v:.3f}".rstrip("0").rstrip(".")
     return str(v)
+
+
+# Values the receipt stores in Spanish because they are keys (they are compared, or they go into an id or a fingerprint)
+# → how they are written inside a sentence
+_EN = {"rasgo": "feature", "pared": "wall", "alargado (línea media)": "elongated (centerline)",
+       "compacto (círculo inscrito)": "compact (inscribed circle)", "abierto": "open", "soldado": "fused",
+       "soldado_parcial": "partly fused", "cama": "bed", "opción": "option", "más exigente": "stricter",
+       "relajada": "relaxed", "aceptada": "accepted", "sin aceptar": "not accepted", "grupo": "group",
+       "familia": "family", "regla": "rule", "geometría": "geometry", "proceso": "process",
+       "ajustes de laminado": "slicing settings", NO_EVALUABLE_PARCIAL: "not evaluable (partial analysis)",
+       "aceptada caducada (otro valor)": "accepted but expired (another value)"}
+_CADUCADA = "aceptada caducada ("
+
+
+def _en(v):
+    """The stored value in English, for a sentence; what is not in the table stays as it is."""
+    if isinstance(v, str) and v not in _EN and v.startswith(_CADUCADA):
+        return "accepted but expired (" + " and ".join(_en(x) for x in v[len(_CADUCADA):-1].split(" y ")) + ")"
+    return _EN.get(v, v) if isinstance(v, str) else v
 
 
 def _num(v) -> str:

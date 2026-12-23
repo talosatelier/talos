@@ -96,7 +96,7 @@ class Orden(ConProyecto):
         (self.p / SIMULA).unlink()
         rc, x, _ = self.correr(self.args(), TALOS_GMSH=self.falso(""))
         self.assertEqual(1, rc)
-        self.assertIn("Primero pasa «Se sostiene»", x[-1]["fallo"]["texto"])
+        self.assertIn("First run “Stands”", x[-1]["fallo"]["texto"])
 
     def test_un_material_del_que_no_se_sabe_la_rigidez_para(self):
         with self.assertRaises(Fallo) as e:

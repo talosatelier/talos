@@ -29,25 +29,26 @@ from .texto import texto
 def _rango(t: str) -> tuple:
     m = re.fullmatch(r"(\d+)(?:-(\d+))?", t.strip())
     if not m:
-        raise argparse.ArgumentTypeError(f"«{t}»: se espera A-B (capas desde 1)")
+        raise argparse.ArgumentTypeError(f"“{t}”: A-B expected (layers from 1)")
     a = int(m.group(1))
     b = int(m.group(2) or a)
     if b < a or a < 1:
-        raise argparse.ArgumentTypeError(f"«{t}»: rango vacío")
+        raise argparse.ArgumentTypeError(f"“{t}”: empty range")
     return a, b
 
 
 def argumentos(argv=None):
     p = argparse.ArgumentParser(prog="python -m talos_trabajadores.gcode_fino",
-                                description="Análisis CRUDO del G-code (rc 1 = hay algún hallazgo, sin niveles): mira "
-                                "el G-code de un 3MF laminado capa a capa contra el CAD. Los niveles, los aceptados y "
-                                "la salida acotada son de la puerta, que va encima de este análisis.")
+                                description="RAW analysis of the G-code (rc 1 = there is some finding, without "
+                                            "levels): it checks the G-code of a sliced 3MF layer by layer against "
+                                            "the CAD. The levels, the accepted findings and the bounded output "
+                                            "belong to the gate (puerta), which sits on top of this analysis.")
     p.add_argument("--3mf", dest="tmf", required=True, type=Path)
     p.add_argument("--stl", action="append", type=Path, default=[])
     p.add_argument("--json", action="store_true")
     p.add_argument("--salida", type=Path)
-    p.add_argument("--base", type=Path, help="carpeta a la que van relativas las rutas del recibo (por defecto, "
-                                             "--salida; sin ninguna, la carpeta actual)")
+    p.add_argument("--base", type=Path, help="folder that the paths in the receipt are relative to (by default, "
+                                             "--salida; with neither, the current folder)")
     p.add_argument("--umbral-lineas", type=int)
     p.add_argument("--hueco-min", type=float)
     p.add_argument("--ancho-min", type=float)
@@ -60,9 +61,9 @@ def argumentos(argv=None):
     p.add_argument("--procesos", type=int, default=1)
     p.add_argument("--extraer-stl", type=Path)
     p.add_argument("--relleno-cuenta", action="store_true",
-                   help="un relleno de hueco (Gap infill) de ancho ≥ min_bead_width cuenta como cordón en paredes")
+                   help="a gap infill of width ≥ min_bead_width counts as a bead in paredes")
     p.add_argument("--solo-stl", action="store_true",
-                   help="mira solo las partes que casan con los --stl dados (resultado PARCIAL si quedan otras)")
+                   help="check only the pieces that match the given --stl files (PARTIAL result if others are left)")
     return p.parse_args(argv)
 
 
@@ -76,7 +77,7 @@ def main(argv=None) -> int:
         try:
             fs = extraer_stl(leer_laminado(a.tmf, ruta_para_recibo(a.tmf, base)), a.extraer_stl)
         except NoEvaluable as e:
-            print(f"No evaluable: {e}.", file=sys.stderr)
+            print(f"Not evaluable: {e}.", file=sys.stderr)
             return 2
         print("\n".join(fs))
         return 0

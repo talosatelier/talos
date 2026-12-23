@@ -15,8 +15,8 @@ from ._comun import GC
 
 ORIGEN_IMPRIMIBLE = ("regla de Ale 24-11-2026 (huecos < 0,3 mm no se imprimen como en el CAD); nivel propuesto por "
                      "Claude 28-11-2026, sin confirmar por Ale")
-PARCIAL = ("mirado solo en parte (--solo-stl o --capas): rc 1 si en lo mirado ya hay alguna falla (la 1.ª línea dice "
-           "PARCIAL), rc 2 si no hay ninguna; nunca rc 0")
+PARCIAL = ("checked only in part (--solo-stl or --capas): rc 1 if there is already some failure in what was checked "
+           "(the 1st line says PARTIAL), rc 2 if there is none; never rc 0")
 
 
 @C.requiere_corte
@@ -53,7 +53,7 @@ class Mirar(C.ConCarpeta):
             self.assertIn(k, h)
         rc, txt, _ = self.mirar(f, salida="t", json_=False)
         self.assertEqual(rc, 1)
-        self.assertTrue(txt.splitlines()[0].startswith("PUERTA "))
+        self.assertTrue(txt.splitlines()[0].startswith("GATE "))
         self.assertIn("consultar", txt)
 
     def test_sin_salida_deja_el_recibo_junto_al_3mf_y_dice_donde(self):
@@ -61,8 +61,8 @@ class Mirar(C.ConCarpeta):
         rc, txt = C.orden("mirar", "--3mf", f, "--base", self.t)
         self.assertEqual(rc, 0, txt)
         self.assertTrue((self.t / "gcode_fino_base" / "gcode_fino.json").is_file())
-        self.assertIn("Recibo completo: gcode_fino_base/gcode_fino.json", txt)
-        self.assertIn("aceptados: base.aceptados.json", txt)
+        self.assertIn("Complete receipt: gcode_fino_base/gcode_fino.json", txt)
+        self.assertIn("accepted findings: base.aceptados.json", txt)
 
     def test_3mf_truncado_da_2_y_lo_dice_en_la_primera_linea(self):
         f, _ = C.cubo_3mf(self.t)
@@ -70,17 +70,17 @@ class Mirar(C.ConCarpeta):
         t.write_bytes(f.read_bytes()[: f.stat().st_size * 6 // 10])
         rc, txt, _ = self.mirar(t, json_=False)
         self.assertEqual(rc, 2)
-        self.assertIn("no evaluable", txt.splitlines()[0].lower())
+        self.assertIn("not evaluable", txt.splitlines()[0].lower())
 
     def test_rango_de_capas_no_da_nunca_0(self):
         f, s = C.bloques_3mf(self.t, 0.35, capas=4)
         rc, txt, _ = self.mirar(f, "--capas", "2-3", json_=False)
         self.assertEqual(rc, 2, txt[:400])
-        self.assertIn("PARCIAL", txt.splitlines()[0])
+        self.assertIn("PARTIAL", txt.splitlines()[0])
         f, s = C.bloques_3mf(self.t, 0.35, capas=4, soldar_capas=(2,), nombre="sold")
         rc, txt, _ = self.mirar(f, "--capas", "2-2", json_=False)
         self.assertEqual(rc, 1, txt[:400])
-        self.assertIn("PARCIAL", txt.splitlines()[0])
+        self.assertIn("PARTIAL", txt.splitlines()[0])
 
     def test_parcial_con_solo_stl_da_1_si_hay_fallas_y_2_si_no_y_la_ayuda_lo_dice(self):
         malla_h = GC._malla.unir(GC.caja(100, 100, 110, 105, 0.6), GC.caja(110.2, 100, 120.2, 105, 0.6))
@@ -91,11 +91,11 @@ class Mirar(C.ConCarpeta):
         sc = GC.stl(self.t / "c.stl", GC.caja(0, 0, 10, 10, 0.6))
         rc, txt, _ = self.mirar(f, "--stl", sh, "--solo-stl", json_=False)
         self.assertEqual(rc, 1)
-        self.assertIn("FALLA", txt.splitlines()[0])
-        self.assertIn("PARCIAL", txt.splitlines()[0])
+        self.assertIn("FAILS", txt.splitlines()[0])
+        self.assertIn("PARTIAL", txt.splitlines()[0])
         rc, txt, _ = self.mirar(f, "--stl", sc, "--solo-stl", json_=False)
         self.assertEqual(rc, 2)
-        self.assertIn("PARCIAL", txt.splitlines()[0])
+        self.assertIn("PARTIAL", txt.splitlines()[0])
         for args in (["--help"], ["mirar", "--help"]):
             self.assertIn(PARCIAL, " ".join(C.orden(*args)[1].split()))
 
@@ -103,10 +103,10 @@ class Mirar(C.ConCarpeta):
         f, s = C.bloques_3mf(self.t, 0.35, capas=3)
         rc, txt, _ = self.mirar(f, "--stl", s, json_=False)
         self.assertEqual(rc, 0)
-        self.assertIn("PASA CON 3 A MIRAR [rc 0]", txt.splitlines()[0])
+        self.assertIn("PASSES WITH 3 TO REVIEW [rc 0]", txt.splitlines()[0])
         for args in (["--help"], ["mirar", "--help"], ["resumen", "--help"]):
             txt = " ".join(C.orden(*args)[1].split())
-            for x in ("a_mirar no bloquea", "listo para imprimir", "leído"):
+            for x in ("a_mirar does not block", "ready to print", "has read them"):
                 self.assertIn(x, txt, args)
 
     def test_proceso_json_tiene_reglas_con_nombre_origen_y_estado(self):
@@ -129,7 +129,7 @@ class Mirar(C.ConCarpeta):
         vals = {k: v["valor"] for k, v in rec["umbrales"].items()}
         self.assertEqual((vals["umbral_lineas"], vals["hueco_min"], vals["zona_pared"], vals["ancho_min"],
                           vals["tolerancia_detalle"], vals["largo_pared_min"]), (3, 0.4, 2.52, 0.2, 0.1, 1.0))
-        self.assertTrue(rec["proceso"]["fuente"].startswith("generado del 3MF"))
+        self.assertTrue(rec["proceso"]["fuente"].startswith("generated from the 3MF"))
 
     def test_proceso_editado_cambia_el_veredicto_y_la_opcion_de_la_orden_sobrescribe_anotado(self):
         f, s = C.bloques_3mf(self.t, 0.35, capas=3)
@@ -157,8 +157,8 @@ class Mirar(C.ConCarpeta):
             rc, out, j = self.mirar(f, "--proceso", self.t / "p.json")
             self.assertEqual(rc, 2)
             self.assertIn(palabra, j["veredicto"])
-        casos = {"unidad": {"zona_pared": {"valor": 1.0, "unidad": "mm"}}, "valor": {"hueco_min": {"valor": -0.4}},
-                 "valor no válido": {"nivel_sobra": {"valor": 3}}, "falta": {"detalle_min": "quitar"}}
+        casos = {"unidad": {"zona_pared": {"valor": 1.0, "unidad": "mm"}}, "invalid value in “hueco_min”": {"hueco_min": {"valor": -0.4}},
+                 "invalid value": {"nivel_sobra": {"valor": 3}}, "is missing": {"detalle_min": "quitar"}}
         for palabra, cambio in casos.items():
             with self.subTest(palabra=palabra):
                 rc, out, j = self.mirar(f, "--proceso", self.proceso_con(**cambio))
@@ -170,11 +170,11 @@ class Mirar(C.ConCarpeta):
         f, s = C.bloques_3mf(self.t, 0.35, capas=3)
         rc, out, j = self.mirar(f, "--proceso", self.proceso_con(hueco_min_imprimible={"valor": 0.5}))
         self.assertEqual(rc, 2)
-        self.assertIn("hueco_min_imprimible (0.5) no puede superar hueco_min (0.4): los huecos de 0.4 o más no se "
-                      "buscan", j["veredicto"])
+        self.assertIn("hueco_min_imprimible (0.5) cannot exceed hueco_min (0.4): gaps of 0.4 or more are not looked "
+                      "for", j["veredicto"])
         rc, out, j = self.mirar(f, "--hueco-min", "0.25")
         self.assertEqual(rc, 2)
-        self.assertIn("hueco_min_imprimible (0.3) no puede superar hueco_min (0.25)", j["veredicto"])
+        self.assertIn("hueco_min_imprimible (0.3) cannot exceed hueco_min (0.25)", j["veredicto"])
         rc, out, j = self.mirar(f, "--proceso", self.proceso_con(hueco_min_imprimible={"valor": 0.4}))
         self.assertEqual(rc, 1, j["veredicto"])        # igual a hueco_min vale (más exigente): el hueco de 0,35 falla
 
@@ -184,34 +184,34 @@ class Mirar(C.ConCarpeta):
         rc, out, _ = self.mirar(f, "--proceso", p0, "--hueco-min", "0.1", json_=False)
         L = out.splitlines()
         self.assertEqual(rc, 1)
-        self.assertIn("regla relajada sin aceptar", L[0])
-        self.assertTrue(L[1].startswith("REGLAS CAMBIADAS:"), L[1])
-        self.assertIn("hueco_min 0,4 → 0,1 mm (opción", L[1])
+        self.assertIn("relaxed rule not accepted", L[0])
+        self.assertTrue(L[1].startswith("CHANGED RULES:"), L[1])
+        self.assertIn("hueco_min 0.4 → 0.1 mm (option", L[1])
         rec = self.t / "s" / "gcode_fino.json"
         for n in ("regla:hueco_min", "regla:hueco_min_imprimible"):
             rc, txt = self.aceptar(n, rec, "prueba: hueco decorativo")
             self.assertEqual(rc, 0, txt)
         rc, out, _ = self.mirar(f, "--proceso", p0, "--hueco-min", "0.1", json_=False)
         self.assertEqual(rc, 0, out[:500])
-        self.assertTrue(out.splitlines()[1].startswith("REGLAS CAMBIADAS:"))
+        self.assertTrue(out.splitlines()[1].startswith("CHANGED RULES:"))
         rc, out, _ = self.mirar(f, "--proceso", p0, "--hueco-min", "0.05", json_=False)
         self.assertEqual(rc, 1)
-        self.assertIn("relajada", out.splitlines()[0])                 # otro valor: la aceptación ya no vale
+        self.assertIn("relaxed", out.splitlines()[0])                 # otro valor: la aceptación ya no vale
         p = self.proceso_con("p.json", hueco_min={"valor": 0.1}, hueco_min_imprimible={"valor": 0.1})
         rc, out, _ = self.mirar(f, "--proceso", p, salida="s2", aceptados="b.json", json_=False)
         self.assertEqual(rc, 1)
-        self.assertIn("hueco_min 0,4 → 0,1 mm (proceso.json;", out.splitlines()[1])
+        self.assertIn("hueco_min 0.4 → 0.1 mm (proceso.json;", out.splitlines()[1])
         rc, out, _ = self.mirar(f, "--umbral-lineas", "1", salida="s3", aceptados="b.json", json_=False)
         self.assertEqual(rc, 1)
         self.assertIn("pared_min_lineas 3 → 1", out.splitlines()[1])
         rc, out, _ = self.mirar(f, "--hueco-min", "0.5", salida="s4", aceptados="b.json", json_=False)
         L = out.splitlines()
         self.assertEqual(rc, 0)
-        self.assertIn("más exigente", L[1])
-        self.assertNotIn("relajada", L[0])
+        self.assertIn("stricter", L[1])
+        self.assertNotIn("relaxed", L[0])
         rc, txt = self.aceptar("regla:no_existe", rec)
         self.assertEqual(rc, 2)
-        self.assertIn("no es una regla relajada", txt)
+        self.assertIn("is not a relaxed rule", txt)
 
     def test_regla_de_nivel_cambiada_se_ve_por_valor_aunque_el_origen_diga_propuesta(self):
         f, s = C.cubo_3mf(self.t)
@@ -228,15 +228,15 @@ class Mirar(C.ConCarpeta):
         self.assertEqual((nv["valor"], nv["unidad"], nv["origen"]), ("falla", "nivel", ORIGEN_IMPRIMIBLE))
         self.assertEqual((PR.EXIGENCIA["hueco_min_imprimible"], PR.EXIGENCIA["nivel_hueco_no_imprimible"]),
                          ("mayor", "nivel"))
-        casos = ((dict(hueco_min_imprimible={"valor": 0.2}), "hueco_min_imprimible 0,3 → 0,2 mm (proceso.json; relajada"),
+        casos = ((dict(hueco_min_imprimible={"valor": 0.2}), "hueco_min_imprimible 0.3 → 0.2 mm (proceso.json; relaxed"),
                  (dict(nivel_hueco_no_imprimible={"valor": "a_mirar"}),
-                  "nivel_hueco_no_imprimible falla → a_mirar (proceso.json; relajada"))
+                  "nivel_hueco_no_imprimible falla → a_mirar (proceso.json; relaxed"))
         for cambio, texto in casos:
             pj = self.proceso_con(**cambio)
             rc, out, _ = self.mirar(f, "--stl", s, "--proceso", pj, json_=False)
             L = out.splitlines()
             self.assertEqual(rc, 1)
-            self.assertIn("regla relajada sin aceptar", L[0])
+            self.assertIn("relaxed rule not accepted", L[0])
             self.assertIn(texto, L[1])
         rc, txt = self.aceptar("regla:nivel_hueco_no_imprimible", self.t / "s" / "gcode_fino.json", "prueba")
         self.assertEqual(rc, 0, txt)
@@ -245,13 +245,13 @@ class Mirar(C.ConCarpeta):
         rc, out, _ = self.mirar(f, "--stl", s, "--proceso", pj, salida="e", aceptados="b.json", json_=False)
         L = out.splitlines()
         self.assertEqual(rc, 1)
-        self.assertIn("más exigente", L[1])
-        self.assertNotIn("relajada", L[0])
+        self.assertIn("stricter", L[1])
+        self.assertNotIn("relaxed", L[0])
         self.assertIn("nivel_hueco_no_imprimible", out)
         for falta in ("hueco_min_imprimible", "nivel_hueco_no_imprimible"):
             rc, out, j = self.mirar(f, "--proceso", self.proceso_con(**{falta: "quitar"}))
             self.assertEqual(rc, 2)
-            self.assertIn("falta", j["veredicto"])
+            self.assertIn("is missing", j["veredicto"])
             self.assertIn(falta, j["veredicto"])
 
     def test_astilla_cobertura_min_relajada_da_1_y_una_fraccion_mayor_que_1_da_2(self):
@@ -274,7 +274,7 @@ class Mirar(C.ConCarpeta):
         with mock.patch.object(analisis, "comprobar_huecos", roto):
             rc, out, _ = self.mirar(f, "--stl", s, json_=False)
         self.assertEqual(rc, 2, out[:400])
-        self.assertIn("no se pudieron mirar", out.splitlines()[0])
+        self.assertIn("could not be checked", out.splitlines()[0])
 
     def test_sin_min_bead_width_en_la_cabecera_no_es_evaluable(self):
         f, _ = C.cubo_3mf(self.t, quitar=("min_bead_width",))
@@ -290,7 +290,7 @@ class Mirar(C.ConCarpeta):
                             side_effect=AssertionError("no debía analizar")):
                 rc, out = C.orden("mirar", "--3mf", f, "--salida", ro / "sal", "--json", "--base", self.t)
                 self.assertEqual(rc, 2)
-                self.assertIn("escribir", json.loads(out)["veredicto"])
+                self.assertIn("cannot write to the output folder", json.loads(out)["veredicto"])
                 self.assertNotIn(str(self.t), out)
                 rc, txt = C.orden("mirar", "--3mf", f, "--salida", ro / "sal", "--base", self.t)
                 self.assertEqual(rc, 2)
@@ -317,10 +317,10 @@ class Ayuda(C.ConCarpeta):
                      ["consultar", "--help"]):
             rc, txt = C.orden(*args)
             self.assertEqual(rc, 0)
-            for x in ("rc 0", "rc 2", "Ejemplo", "python -m talos_trabajadores.puerta"):
+            for x in ("rc 0", "rc 2", "Example", "python -m talos_trabajadores.puerta"):
                 self.assertIn(x, txt, args)
         rc, txt = C.orden("mirar", "--help")
-        for x in ("gcode_fino_", ".aceptados.json", "relaja", "--base"):
+        for x in ("gcode_fino_", ".aceptados.json", "relaxes", "--base"):
             self.assertIn(x, txt)
         from talos_trabajadores.gcode_fino import orden as GO
         import contextlib
@@ -328,8 +328,8 @@ class Ayuda(C.ConCarpeta):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             GO.main(["--help"])
-        self.assertIn("CRUDO", buf.getvalue())
-        self.assertIn("puerta", buf.getvalue())
+        self.assertIn("RAW", buf.getvalue())
+        self.assertIn("gate (puerta)", buf.getvalue())
 
     def test_argumento_desconocido_da_2_sin_traza(self):
         r = C.proceso("mirar", "--no-existe")
@@ -360,5 +360,5 @@ class ComoProceso(C.ConCarpeta):
                          ("s_mal/gcode_fino.json", "mal.3mf", "mal.aceptados.json"))
         r = C.proceso("consultar", "s_mal/gcode_fino.json", "--grupo", "G-hu-0000000000", "--json", cwd=self.t)
         self.assertEqual(r.returncode, 2)
-        self.assertTrue(r.stdout.startswith("error: el grupo «G-hu-0000000000» no existe"), r.stdout)
+        self.assertTrue(r.stdout.startswith("error: the group “G-hu-0000000000” is not in the receipt"), r.stdout)
         self.assertEqual(len(r.stdout.strip().splitlines()), 1)

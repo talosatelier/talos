@@ -35,7 +35,7 @@ class Voladizo(unittest.TestCase):
             cq.exporters.export(w, str(paso))
             (Path(t) / "t").mkdir()
             f = calculo.calcular(p, paso, mallador.localizar(), Path(t) / "t", E, 0.3, fases.append)
-        self.assertEqual(["mallando", "calculando", "mallando más fino", "calculando más fino"], fases)
+        self.assertEqual(["meshing", "solving", "meshing finer", "solving finer"], fases)
         return f
 
     def test_una_barra_empotrada_da_la_flecha_la_tension_y_las_reacciones_de_la_formula(self):
@@ -149,8 +149,8 @@ class Maximos(unittest.TestCase):
         with self.assertRaises(Fallo) as e:
             calculo.resolver(p, x, t, E, 0.3, 2.0)
         self.assertEqual("malla_mala", e.exception.codigo)
-        self.assertIn("ocupa un 2,9 % menos que barra, y se admite un 1 %", e.exception.texto)
-        self.assertIn("redondas", e.exception.texto)
+        self.assertIn("takes up 2.9% less than barra, and 1% is allowed", e.exception.texto)
+        self.assertIn("round parts", e.exception.texto)
 
     def test_un_corte_que_no_toca_la_pieza_no_da_nada(self):
         from talos_trabajadores.generar import elasticidad as EL

@@ -529,7 +529,7 @@ class Orden(ConUsd):
                 return escribir(*a)
             finally:
                 resource.setrlimit(resource.RLIMIT_FSIZE, antes)
-        for libre, falla, dice in ((100_000, Fallo, "No queda sitio en el disco"), (10 ** 12, Tf.ErrorException, "")):
+        for libre, falla, dice in ((100_000, Fallo, "There is no room left on the disk"), (10 ** 12, Tf.ErrorException, "")):
             hay = mock.Mock(return_value=mock.Mock(free=libre))
             with self.subTest(libre), mock.patch.object(usd, "escribir", sin_que_quepa), \
                     mock.patch.object(shutil, "disk_usage", hay), self.assertRaisesRegex(falla, dice):

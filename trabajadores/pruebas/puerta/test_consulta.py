@@ -60,7 +60,7 @@ class Consulta(C.ConCarpeta):
         total = sum(c["n_hallazgos"] for c in self.r["comprobaciones"].values())
         self.assertLess(len(out), 8000)
         self.assertEqual((j["siguiente"], j["total"]), (len(j["filas"]), total))
-        self.assertIn("tope de 8000 caracteres", j["nota"])
+        self.assertIn("limit of 8000 characters", j["nota"])
 
     def test_paginacion_rechaza_limite_0_y_desde_negativo(self):
         self.assertEqual(self.q("--limite", "0")[0], 2)
@@ -70,7 +70,7 @@ class Consulta(C.ConCarpeta):
         for o in ("--familia", "--grupo", "--zona"):
             rc, txt = self.q(o, "F-hu-0000000000")
             self.assertEqual(rc, 2, txt)
-            self.assertIn("no existe", txt)
+            self.assertIn("is not in the receipt", txt)
             self.assertTrue(txt.startswith("error:") and len(txt.strip().splitlines()) == 1, txt)
 
     def test_consultar_zonas_y_lo_de_una_zona(self):
@@ -146,7 +146,7 @@ class ZonaQueNoCabe(C.ConCarpeta):
         self.assertEqual(rc, 0)
         self.assertLess(len(txt), 8000)
         self.assertIn(self.grande["id"], txt)
-        self.assertIn("no hay más", txt.splitlines()[0])
+        self.assertIn("there are no more", txt.splitlines()[0])
 
 
 @C.requiere_corte
@@ -213,13 +213,13 @@ class Vistas(C.ConCarpeta):
         q = json.loads(C.orden("consultar", rec, "--tipo", "detalle", "--json")[1])
         self.assertIsNone(q["filas"][0]["cobertura"])
         self.assertNotIn("falta_grosor_mm", q["filas"][0])
-        self.assertIn("sin cobertura", q["cobertura_motivo"])
+        self.assertIn("without coverage", q["cobertura_motivo"])
         q = json.loads(C.orden("consultar", rec, "--que", "grupos", "--json")[1])
         self.assertIsNone(q["filas"][0]["cobertura_min"])
-        self.assertIn("sin cobertura", q["cobertura_motivo"])
+        self.assertIn("without coverage", q["cobertura_motivo"])
         rc, txt = C.orden("resumen", rec)
-        self.assertIn("Cobertura: recibo anterior a 2.4.0, sin cobertura", txt)
-        self.assertIn("cubre ≥ —", txt)
+        self.assertIn("Coverage: receipt earlier than 2.4.0, without coverage", txt)
+        self.assertIn("covers ≥ —", txt)
 
 
 @C.requiere_corte
@@ -234,12 +234,12 @@ class OtroRecibo(C.ConCarpeta):
         for orden in (("consultar", rec), ("resumen", rec), ("explicar", "reglas", "--recibo", rec)):
             rc, txt = C.orden(*orden, "--base", self.t)
             self.assertEqual(rc, 2, (orden, txt))
-            self.assertIn("vuelve a mirar con «python -m talos_trabajadores.puerta mirar»", txt)
+            self.assertIn("check again with `python -m talos_trabajadores.puerta mirar`", txt)
             self.assertNotIn(str(self.t), txt)
 
     def test_un_fichero_que_no_es_un_recibo_o_no_existe_da_2_con_una_linea(self):
         (self.t / "x.json").write_text('{"modulo": "otro"}')
-        for f, palabra in ((self.t / "x.json", "no es un recibo"), (self.t / "no.json", "no se lee")):
+        for f, palabra in ((self.t / "x.json", "is not a gcode_fino receipt"), (self.t / "no.json", "cannot be read")):
             rc, txt = C.orden("consultar", f, "--base", self.t)
             self.assertEqual(rc, 2)
             self.assertIn(palabra, txt)

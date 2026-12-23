@@ -50,7 +50,7 @@ class Acotado(C.ConCarpeta):
         txt, js = PU.resumen_texto(r), PU.resumen_json(r)
         self.assertLess(len(txt), 8000)
         self.assertLess(len(js), 8000)
-        self.assertTrue(txt.startswith("PUERTA ") and "[rc 1]" in txt.splitlines()[0], txt.splitlines()[0])
+        self.assertTrue(txt.startswith("GATE ") and "[rc 1]" in txt.splitlines()[0], txt.splitlines()[0])
         j = json.loads(js)
         self.assertEqual(list(j)[0], "veredicto")
         n_fam = sum(len(c["familias"]) for c in r["comprobaciones"].values())
@@ -99,12 +99,12 @@ class Acotado(C.ConCarpeta):
         self.assertLess(len(js), 8000)
         self.assertEqual(json.loads(js)["recibo"], r["_ruta_recibo"])
         txt = PU.resumen_texto(r)
-        self.assertIn("Recibo completo", txt)
+        self.assertIn("Complete receipt", txt)
         self.assertLess(len(txt), 8000)
         r["puerta"]["linea"] = "PUERTA " + "w" * 20000
         js = PU.resumen_json(r)
         self.assertLess(len(js), 8000)
-        self.assertIn("(cadenas largas recortadas para caber en 8000 caracteres)", json.loads(js)["veredicto"])
+        self.assertIn("(long strings cut short to fit in 8000 characters)", json.loads(js)["veredicto"])
 
     def test_un_valor_enorme_en_proceso_json_da_2_con_json_valido_que_lleva_el_recibo(self):
         f, s = C.cubo_3mf(self.t)
@@ -115,7 +115,7 @@ class Acotado(C.ConCarpeta):
         self.assertEqual(j["recibo"], "s/gcode_fino.json")
         rc, txt, _ = self.mirar(f, "--proceso", self.t / "p.json", json_=False)
         self.assertEqual(rc, 2)
-        self.assertIn("Recibo completo: s/gcode_fino.json", txt)
+        self.assertIn("Complete receipt: s/gcode_fino.json", txt)
         self.assertLess(len(txt), 8000)
 
 
@@ -135,34 +135,34 @@ class Contenido(C.ConCarpeta):
     def test_tabla_de_texto_sin_columna_del_analisis_y_en_json_veredicto_crudo(self):
         r = C.puerta(C.pared(1, 2, 2))
         txt = PU.resumen_texto(r)
-        self.assertNotIn("(análisis)", txt)
-        cab = next(x for x in txt.splitlines() if x.startswith("comprobación"))
-        self.assertRegex(cab, r"hallazgos\s+aceptados\s+cuentan")
+        self.assertNotIn("(analysis)", txt)
+        cab = next(x for x in txt.splitlines() if x.startswith("check "))
+        self.assertRegex(cab, r"findings\s+accepted\s+count")
         tabla = json.loads(PU.resumen_json(r))["tabla"]
         self.assertTrue(tabla and all("veredicto_crudo" in f and "veredicto_analisis" not in f for f in tabla))
 
     def test_linea_de_niveles_corta_y_umbrales_solo_en_json_y_recibo(self):
         r = C.puerta(C.pared(1, 2, 2))
         txt = PU.resumen_texto(r)
-        L = [x for x in txt.splitlines() if x.startswith("Niveles:")]
-        self.assertEqual(L, ["Niveles: propuesta de Claude, sin confirmar por Ale (detalle: python -m "
+        L = [x for x in txt.splitlines() if x.startswith("Levels:")]
+        self.assertEqual(L, ["Levels: Claude's proposal, not confirmed by the owner (detail: python -m "
                              "talos_trabajadores.puerta explicar reglas)"])
-        self.assertNotIn("umbrales {", txt)
+        self.assertNotIn("thresholds {", txt)
         self.assertNotIn("resolucion_cordon_esquina", txt)
         self.assertTrue(json.loads(PU.resumen_json(r))["criterio_niveles"]["umbrales_mm"]["resolucion_cordon_esquina"])
         self.assertTrue(r["puerta"]["criterio_niveles"]["umbrales_mm"])
 
     def test_las_tres_partes_de_la_huella_a_la_vista_y_sin_huella_si_no_es_evaluable(self):
         txt = PU.resumen_texto(C.puerta())
-        self.assertRegex(txt, r"huella geometría [0-9a-f]{12} proceso [0-9a-f]{12} ajustes [0-9a-f]{12}")
+        self.assertRegex(txt, r"fingerprint: geometry [0-9a-f]{12} process [0-9a-f]{12} settings [0-9a-f]{12}")
         lineas = [GC_loop for GC_loop in C.GC.loop(100, 100, 110, 110)]
         lineas[0] = "; FEATURE: Flush"
         f, _ = C.cubo_3mf(self.t, capas=3, lineas_capa=lambda n: lineas)
         rc, out, _ = self.mirar(f, json_=False)
         l3 = next(x for x in out.splitlines() if x.startswith("3MF:"))
         self.assertEqual(rc, 2)
-        self.assertIn("sin huella (no evaluable)", l3)
-        self.assertNotIn("anterior a 2.2.0", out)
+        self.assertIn("no fingerprint (not evaluable)", l3)
+        self.assertNotIn("earlier than 2.2.0", out)
 
     def test_ni_el_recibo_ni_el_resumen_llevan_rutas_del_equipo(self):
         f, s = C.bloques_3mf(self.t, 0.2, capas=3)

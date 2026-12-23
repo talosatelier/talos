@@ -80,7 +80,8 @@ def huella(mallas: list, reglas: list, ajustes: dict | None = None) -> dict:
             "ajustes": huella_ajustes(aj.get("cabecera") or {}, aj.get("modelo") or "", aj.get("perfil_capas")),
             "laminador": (aj.get("cabecera") or {}).get("_laminador"), "partes": dict(pares),
             "ajustes_excluidos": list(EXCLUIDOS_CABECERA) + [f"model_settings:{k}" for k in EXCLUIDOS_MODELO],
-            "metodo": f"malla canónica en la cama sin traslado en XY (vértices a {CUANTO} mm, triángulos girados al "
-                      "vértice menor y ordenados) + reglas de proceso.json (proceso, regla, parametro, valor, unidad, "
-                      "referencia) + ajustes de laminado (cabecera del G-code, model_settings.config, perfil de capas, "
-                      "versión del laminador; sin los volátiles de ajustes_excluidos)"}
+            "metodo": f"canonical mesh on the bed without its XY translation (vertices to {CUANTO} mm, triangles "
+                      "rotated to their lowest vertex and sorted) + rules of proceso.json (proceso, regla, "
+                      "parametro, valor, unidad, referencia) + slicing settings (G-code header, "
+                      "model_settings.config, layer profile, slicer version; without the volatile ones in "
+                      "ajustes_excluidos)"}

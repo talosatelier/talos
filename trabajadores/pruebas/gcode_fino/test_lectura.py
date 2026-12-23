@@ -36,10 +36,10 @@ class Cabecera(unittest.TestCase):
             self.assertIsNone(L.desplazamiento_extrusor(cab), cab)
 
     def test_extruder_offset_distinto_por_extrusor_o_ilegible_es_no_evaluable(self):
-        with self.assertRaisesRegex(NoEvaluable, "distinto extruder_offset"):
+        with self.assertRaisesRegex(NoEvaluable, "different extruder_offset"):
             L.desplazamiento_extrusor({"extruder_offset": "0x0,0x2"})
         for v in ("0x2x3", "dos", "0;2"):
-            with self.assertRaisesRegex(NoEvaluable, "extruder_offset ilegible"):
+            with self.assertRaisesRegex(NoEvaluable, "unreadable extruder_offset"):
                 L.desplazamiento_extrusor({"extruder_offset": v})
 
 
@@ -55,7 +55,7 @@ class Capas(unittest.TestCase):
         with self.assertRaisesRegex(NoEvaluable, "CHANGE_LAYER"):
             L.leer_capas("; nada\n", {})
         g = C.gcode([[], []], alto=0.0001)
-        with self.assertRaisesRegex(NoEvaluable, "misma «; Z_HEIGHT:»"):
+        with self.assertRaisesRegex(NoEvaluable, "same “; Z_HEIGHT:”"):
             L.leer_capas(g, {})
 
 
@@ -136,7 +136,7 @@ class CapasDePieza(unittest.TestCase):
     def test_balsa_cuyo_suelo_no_cuadra_con_ninguna_capa_de_balsa_es_no_evaluable(self):
         cps = _capas([0.2, 0.5, 0.8, 1.15])
         tipos = {0.2: {"Support"}, 0.5: {"Support"}, 0.8: {"Support"}, 1.15: PIEZA}
-        with self.assertRaisesRegex(NoEvaluable, "balsa"):
+        with self.assertRaisesRegex(NoEvaluable, "raft"):
             L.capas_de_pieza(cps, tipos, {"raft_layers": "3", "raft_contact_distance": "0.1", "layer_height": "0.2"})
 
     def test_balsa_sin_raft_contact_distance_o_ilegible_es_no_evaluable(self):
@@ -183,10 +183,10 @@ class CapasDePieza(unittest.TestCase):
     def test_tras_un_hueco_una_capa_de_pieza_sin_alto_propio_o_mas_alta_que_el_hueco_es_no_evaluable(self):
         cps = _capas([0.2, 0.4, 0.8])
         tipos = {0.2: PIEZA, 0.4: {"Support"}, 0.8: {"Bridge"}}
-        with self.assertRaisesRegex(NoEvaluable, "capa 3.*alto"):
+        with self.assertRaisesRegex(NoEvaluable, "layer 3.*height"):
             L.capas_de_pieza(cps, tipos, {"raft_layers": "0"}, _altos(cps, tipos, pieza=0.4))
         tipos[0.8] = PIEZA
-        with self.assertRaisesRegex(NoEvaluable, "capa 3.*alto 0.7"):
+        with self.assertRaisesRegex(NoEvaluable, "layer 3.*height 0.7"):
             L.capas_de_pieza(cps, tipos, {"raft_layers": "0"}, _altos(cps, tipos, pieza=0.7))
 
     def test_con_balsa_el_suelo_solo_casa_con_la_capa_de_arriba_de_la_balsa(self):
@@ -202,7 +202,7 @@ class CapasDePieza(unittest.TestCase):
         # fuera de la rejilla de layer_height por encima de la balsa: no se adivina
         cps = _capas([0.2, 0.5, 0.8, 1.0, 2.25])
         tipos = {0.2: {"Support"}, 0.5: {"Support"}, 0.8: {"Support"}, 1.0: {"Support"}, 2.25: PIEZA}
-        with self.assertRaisesRegex(NoEvaluable, "balsa"):
+        with self.assertRaisesRegex(NoEvaluable, "raft"):
             L.capas_de_pieza(cps, tipos, cab, _altos(cps, tipos))
 
     def test_con_balsa_y_soporte_metido_en_ella_si_hay_dos_cimas_posibles_el_suelo_tiene_que_casar_con_una(self):
@@ -330,10 +330,10 @@ class AjustesDeLaPieza(unittest.TestCase):
         cab, info = L.ajustes_de_la_pieza(self.CAB, _ms(_meta(extruder="1") + parte))
         self.assertEqual(cab["wall_loops"], "")
         self.assertIn("wall_loops", info["dudosas"])
-        self.assertIn("parte", info["dudosas"]["wall_loops"])
+        self.assertIn("piece", info["dudosas"]["wall_loops"])
         cab, info = L.ajustes_de_la_pieza(self.CAB, _ms(_meta(wall_loops="6"), _meta(extruder="1")))
         self.assertEqual(cab["wall_loops"], "")
-        self.assertIn("objetos", info["dudosas"]["wall_loops"])
+        self.assertIn("objects", info["dudosas"]["wall_loops"])
         cab, info = L.ajustes_de_la_pieza(self.CAB, _ms(_meta(wall_loops="6"), _meta(wall_loops="6")))
         self.assertEqual((cab["wall_loops"], info["fuentes"], info["dudosas"]), ("6", {"wall_loops": "objeto"}, {}))
 

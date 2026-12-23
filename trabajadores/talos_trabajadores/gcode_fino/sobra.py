@@ -46,7 +46,7 @@ def comprobar_sobra(capa: dict, piezas_capa: list, S_cad, finos) -> list:
         pz = min(piezas_capa, key=lambda q: q[1].distance(comp))[0] if piezas_capa else None
         mic = shapely.maximum_inscribed_circle(comp, 0.005)
         rp = comp.representative_point()
-        out.append(_recibo("sobra", tol, round(dmax, 3), "mm de plástico fuera del CAD", capa, pz, rp.x, rp.y,
+        out.append(_recibo("sobra", tol, round(dmax, 3), "mm of plastic outside the CAD", capa, pz, rp.x, rp.y,
                            tipo[jn], {"area_mm2": round(comp.area, 4), "ancho_trozo_mm": round(2 * mic.length, 3),
                                       "tolerancia_aplicada_mm": round(tol, 3),
                                       "caja_cama": [round(v, 2) for v in comp.bounds]}))

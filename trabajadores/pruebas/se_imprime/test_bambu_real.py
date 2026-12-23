@@ -108,7 +108,7 @@ class TablaDeCasos(ConNeutro):
     def test_el_cambio_fuera_de_rango_lo_dice_bambu_studio_y_el_mensaje_lleva_la_clave_y_el_valor(self):
         x = self.r["cambio-fuera-de-rango"]
         rec = x["rec"]
-        self.assertEqual(rec["mensaje"], "El cambio sparse_infill_density = 200% no es válido.")
+        self.assertEqual(rec["mensaje"], "The change sparse_infill_density = 200% is not valid.")
         log = (x["salida"].parent / rec["datos"]["laminado"]["log"]).read_text(encoding="utf-8", errors="replace")
         self.assertIn("sparse_infill_density: 200% not in range", log)
 
@@ -119,7 +119,7 @@ class TablaDeCasos(ConNeutro):
         log = (x["salida"].parent / lam["log"]).read_text(encoding="utf-8", errors="replace")
         self.assertIn("No layers were detected", log)
         self.assertIsNone(rec["datos"]["puerta"])
-        self.assertIn("Bambu Studio dice «No layers were detected", rec["mensaje"])
+        self.assertIn("Bambu Studio says “No layers were detected", rec["mensaje"])
         for ruta in (str(x["salida"]), str(x["trabajo"]["carpeta_base"]), str(Path.home())):
             self.assertNotIn(ruta, rec["mensaje"])
 
@@ -198,7 +198,7 @@ class TablaDeCasos(ConNeutro):
 
     def test_el_bloque_hundido_dice_su_punto_mas_bajo(self):
         rec = self.r["bloque-hundido"]["rec"]
-        self.assertIn("el punto más bajo está en z = −2,00 mm", rec["mensaje"])
+        self.assertIn("the lowest point is at z = −2.00 mm", rec["mensaje"])
 
     def test_otro_fichero_de_aceptados_es_otra_entrada_y_su_aceptado_vale_contra_el_laminado_nuevo(self):
         otro = POR_CASO["aceptados-cambian-el-id"]["espera"]["id_distinto_de"]
@@ -296,7 +296,7 @@ class LoQueNoSeImprime(ConNeutro):
         rec = self.x["pasador"]["rec"]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "fallas_en_gcode", True))
         self.assertEqual(rec["datos"]["laminado"]["capas"], 20)
-        self.assertIn("las capas 21–35 (z 4–7 mm) no están en el G-code", rec["mensaje"])
+        self.assertIn("layers 21–35 (z 4–7 mm) are not in the G-code", rec["mensaje"])
 
     def test_un_voladizo_o_una_parte_en_el_aire_sin_soporte_que_bambu_studio_avisa_nunca_pasa(self):
         for nombre in ("voladizo", "flotando"):
@@ -305,13 +305,13 @@ class LoQueNoSeImprime(ConNeutro):
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                                  ("no_evaluable", "aviso_del_laminador", False), rec["mensaje"])
                 self.assertIn("has floating cantilever", rec["mensaje"])
-                self.assertIn("(voladizo o parte en el aire sin soporte)", rec["mensaje"])
+                self.assertIn("(overhang or region in mid-air without support)", rec["mensaje"])
 
     def test_un_relieve_de_menos_de_media_capa_no_es_falla_y_el_alcance_lo_dice(self):
         rec = self.x["relieve"]["rec"]
         self.assertEqual(rec["veredicto"], "pasa", rec["mensaje"])
-        self.assertIn("lo que el CAD pasa encima de la última capa del G-code (0,09 mm, menos de media capa): por "
-                      "debajo de la resolución en z, no se mira", rec["alcance"]["no_cubre"])
+        self.assertIn("what the CAD extends above the last layer of the G-code (0.09 mm, less than half a layer): below "
+                      "the resolution in z, it is not checked", rec["alcance"]["no_cubre"])
 
     def test_resolution_0_5_no_tira_como_ruido_el_hueco_de_0_20(self):
         rec = self.x["resolucion"]["rec"]

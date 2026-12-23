@@ -122,66 +122,66 @@
     {
       "codigo": "medido",
       "veredicto": "pasa",
-      "frase": "Medido: {volumen} mm³, {masa} g del laminado, centro de masas en {centro} mm."
+      "frase": "Measured: {volumen} mm³, {masa} g from the slicing, center of mass at {centro} mm."
     },
     {
       "codigo": "medido_sin_masa",
       "veredicto": "a_mirar",
-      "frase": "Medido: {volumen} mm³. Sin masa: falta el laminado de la malla."
+      "frase": "Measured: {volumen} mm³. No mass: the slicing of the mesh is missing."
     },
     {
       "codigo": "masa_incoherente",
       "veredicto": "no_evaluable",
-      "frase": "El laminado da {gramos} g y la pieza maciza pesaría {macizo} g como mucho.",
-      "que_si_funcionaria": "Repetir `se_imprime` con la malla de esta medida y el material que toca; si el laminado lleva soportes o balsa, mirar que el recibo los separe."
+      "frase": "The slicing gives {gramos} g and the fully solid part would weigh {macizo} g at most.",
+      "que_si_funcionaria": "Run `se_imprime` again with the mesh of this measurement and the right material; if the slicing has supports or raft, check that the receipt separates them."
     },
     {
       "codigo": "solido_ilegible",
       "veredicto": "rechazado",
-      "frase": "No se puede leer el sólido: {motivo}.",
-      "que_si_funcionaria": "Un STEP o un STL exportado entero, con su extensión (`.step` o `.stp`, `.stl`)."
+      "frase": "The solid cannot be read: {motivo}.",
+      "que_si_funcionaria": "A STEP or an STL exported in full, with its extension (`.step` or `.stp`, `.stl`)."
     },
     {
       "codigo": "formato_no_admitido",
       "veredicto": "rechazado",
-      "frase": "{ruta} no es un STEP ni un STL.",
-      "que_si_funcionaria": "Exportar la pieza a STEP (`.step` o `.stp`) o a STL (`.stl`)."
+      "frase": "{ruta} is neither a STEP nor an STL.",
+      "que_si_funcionaria": "Export the part to STEP (`.step` or `.stp`) or to STL (`.stl`)."
     },
     {
       "codigo": "solido_no_cerrado",
       "veredicto": "rechazado",
-      "frase": "El {fichero} no trae un sólido cerrado: {motivo}.",
-      "que_si_funcionaria": "Coser las superficies en el CAD hasta tener un sólido con volumen."
+      "frase": "The {fichero} does not have a closed solid: {motivo}.",
+      "que_si_funcionaria": "Sew the surfaces in the CAD until there is a solid with volume."
     },
     {
       "codigo": "varios_solidos",
       "veredicto": "rechazado",
-      "frase": "El {fichero} trae {n} sólidos y una pieza es uno solo.",
-      "que_si_funcionaria": "Unirlos en el CAD si son la misma pieza, o un fichero (STEP o STL) por pieza."
+      "frase": "The {fichero} has {n} solids and a part is just one.",
+      "que_si_funcionaria": "Join them in the CAD if they are the same part, or one file (STEP or STL) per part."
     },
     {
       "codigo": "malla_de_otro_solido",
       "veredicto": "rechazado",
-      "frase": "La malla no es de este sólido: {motivo}.",
-      "que_si_funcionaria": "La malla que sacó `medir` para este mismo STEP, o repetir sin `malla`."
+      "frase": "The mesh is not of this solid: {motivo}.",
+      "que_si_funcionaria": "The mesh that `medir` made for this same STEP, or run it again without `malla`."
     },
     {
       "codigo": "impresion_sin_malla",
       "veredicto": "rechazado",
-      "frase": "El recibo de impresión laminó una malla y no se dio `malla`.",
-      "que_si_funcionaria": "Pasar también la malla que se laminó, o laminar este mismo STEP con `se_imprime` y dar solo su recibo."
+      "frase": "The print receipt sliced a mesh and `malla` was not given.",
+      "que_si_funcionaria": "Pass the mesh that was sliced too, or slice this same STEP with `se_imprime` and give only its receipt."
     },
     {
       "codigo": "impresion_de_otra_malla",
       "veredicto": "rechazado",
-      "frase": "El recibo de impresión laminó otra malla (huella {huella}).",
-      "que_si_funcionaria": "El recibo de `se_imprime` de esta misma malla."
+      "frase": "The print receipt sliced another mesh (fingerprint {huella}).",
+      "que_si_funcionaria": "The `se_imprime` receipt of this same mesh."
     },
     {
       "codigo": "impresion_invalida",
       "veredicto": "rechazado",
-      "frase": "El recibo de impresión no vale: {motivo}.",
-      "que_si_funcionaria": "Un recibo de `se_imprime` con laminado terminado (trae los gramos)."
+      "frase": "The print receipt is not valid: {motivo}.",
+      "que_si_funcionaria": "A `se_imprime` receipt whose slicing finished (it has the grams)."
     }
   ]
 }

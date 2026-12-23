@@ -108,7 +108,7 @@ class Trio(C.ConLaminado):
         self.assertEqual((r["codigo"], r["completo"]), (0, True), r["mensaje"])
         r = analizar(self.lam["3mf"], [self.stl["cubo_20"]], solo_stl=True)
         self.assertEqual((r["codigo"], r["completo"]), (0, False), r["mensaje"])
-        self.assertIn("PARCIAL: partes sin mirar: pared_1_0, hueco_0_20", r["mensaje"])
+        self.assertIn("PARTIAL: pieces not checked: pared_1_0, hueco_0_20", r["mensaje"])
         self.assertIn("partes sin mirar", texto(r))
 
     def test_la_pieza_va_desplazada_del_stl_a_la_cama_y_el_recibo_dice_cuanto(self):
@@ -124,7 +124,7 @@ class Trio(C.ConLaminado):
         r = analizar(self.lam["3mf"], [self.stl["cubo_20"]])
         partes = {p["nombre"]: p for p in r["entradas"]["partes"]}
         self.assertEqual(set(partes), {"cubo_20", "pared_1_0", "hueco_0_20"})
-        self.assertTrue(partes["hueco_0_20"]["cad"].startswith("malla del 3MF"))
+        self.assertTrue(partes["hueco_0_20"]["cad"].startswith("mesh from the 3MF"))
         self.assertTrue(partes["cubo_20"]["cad"].startswith("STL"))
         self.assertEqual((r["codigo"], r["completo"]), (1, True), r["mensaje"])
         self.assertTrue(de(r, "paredes", "pared_1_0") and de(r, "huecos", "hueco_0_20"))
@@ -274,7 +274,7 @@ class ExtrusorDeSerie(C.ConLaminado):
                     self.assertEqual(r["ajustes_leidos"]["extruder_offset"], self.DE_SERIE[k])
                     u = r["umbrales"]["desplazamiento_extrusor"]
                     self.assertEqual(u["valor"], [0.0, 2.0] if self.DE_SERIE[k] == "0x2" else [0.0, 0.0])
-                    self.assertTrue(u["origen"].startswith("cabecera extruder_offset"), u["origen"])
+                    self.assertTrue(u["origen"].startswith("header extruder_offset"), u["origen"])
                     self.assertEqual(r["codigo"], 1 if esperado else 0, r["mensaje"])
                     self.assertEqual({c: v["n_hallazgos"] for c, v in r["comprobaciones"].items()},
                                      {c: esperado.get(c, 0) for c in r["comprobaciones"]})
@@ -376,7 +376,7 @@ class BancoRasgos(C.ConLaminado):
                 self.assertFalse([h for h in c["hallazgos"] if h["detalle"]["ancho_max_mm"] < 0.024
                                   and h["detalle"]["largo_linea_media_mm"] < 0.12])
                 self.assertTrue(any(h["detalle"]["ancho_hueco_mm"] < 0.15 for h in c["hallazgos"]))
-        self.assertIn("descartados por ruido de teselación", texto(self.res["clasico"]))
+        self.assertIn("discarded as tessellation noise", texto(self.res["clasico"]))
 
 
 @C.requiere_bambu
@@ -538,7 +538,7 @@ class OtraVersion(C.ConLaminado):
         lam = self.laminar((("otra_version", {"version": "rendija_0_1"}),))
         r = analizar(lam["3mf"], [self.stl("rendija_0_5")])
         self.assertEqual(r["codigo"], 2)
-        self.assertIn("no es la versión laminada", r["mensaje"])
+        self.assertIn("is not the sliced version", r["mensaje"])
         self.assertRegex(r["mensaje"], r"0[.,]2\d* mm")
         self.assertEqual(analizar(lam["3mf"], [self.stl("sin_rendija")])["codigo"], 2)
         bueno = analizar(lam["3mf"], lam["stl"])
@@ -551,7 +551,7 @@ class OtraVersion(C.ConLaminado):
         r = analizar(lam["3mf"], [self.stl("ranura_0_5")])
         self.assertLess(time.time() - t0, 20)
         self.assertEqual(r["codigo"], 2)
-        self.assertIn("no es la versión laminada", r["mensaje"])
+        self.assertIn("is not the sliced version", r["mensaje"])
         self.assertIn("volumen", r["mensaje"])
         self.assertEqual(analizar(lam["3mf"], lam["stl"])["codigo"], 1)
 

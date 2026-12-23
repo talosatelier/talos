@@ -39,9 +39,9 @@ class Explicar(unittest.TestCase):
         for r in PR.generar({}):
             self.assertRegex(txt, rf"(?m)^{r['regla']}\b")
         linea = next(x for x in txt.splitlines() if x.startswith("hueco_min_imprimible"))
-        self.assertIn("0,3 mm", linea)
-        self.assertIn("mayor", linea)
-        self.assertIn("Ale 24-11-2026", linea)
+        self.assertIn("0.3 mm", linea)
+        self.assertIn("higher", linea)
+        self.assertIn("the owner's rule 24-11-2026", linea)
         linea = next(x for x in txt.splitlines() if x.startswith("nivel_hueco_no_imprimible"))
         self.assertIn("falla > a_mirar", linea)
         for n in ("astilla_cobertura_min", "cobertura_ventana", "zona_distancia"):
@@ -55,19 +55,19 @@ class Explicar(unittest.TestCase):
     def test_las_reglas_de_zona_no_vienen_del_3mf_ni_deciden(self):
         for n in ("zona_distancia", "zona_isla_distancia"):
             ln = next(x for x in PU.explicar("reglas").splitlines() if x.startswith(n + " ="))
-            self.assertIn("más exigente: no decide", ln)
+            self.assertIn("stricter: does not decide", ln)
 
     def test_codigos_dice_los_tres_y_que_parcial_nunca_es_0(self):
         txt = PU.explicar("codigos")
-        for x in ("rc 0", "rc 1", "rc 2", "PARCIAL", "a_mirar no bloquea", "nunca rc 0"):
+        for x in ("rc 0", "rc 1", "rc 2", "PARTIAL", "a_mirar does not block", "never rc 0"):
             self.assertIn(x, txt)
-        self.assertNotIn("convertir", txt)
-        self.assertNotIn("ver:", txt)
+        self.assertNotIn("convert", txt)
+        self.assertNotIn("see:", txt)
 
     def test_campos_explica_cada_campo_de_las_vistas_y_las_rutas(self):
         txt = PU.explicar("campos")
-        for x in ("cad_encogido_mm", "xy_cama", "A@B", "veredicto_crudo", "antes de aplicar niveles", "cuentan",
-                  "cobertura", "falta_grosor_mm", "zona", "dura_capas", "repeticion", "rutas", "--base"):
+        for x in ("cad_encogido_mm", "xy_cama", "A@B", "veredicto_crudo", "before applying levels", "cuentan",
+                  "cobertura", "falta_grosor_mm", "zona", "dura_capas", "repeticion", "paths", "--base"):
             self.assertIn(x, txt)
 
     def test_ningun_texto_de_ayuda_lleva_el_interprete_ni_un_guion_con_ruta(self):
@@ -91,6 +91,6 @@ class ExplicarConRecibo(C.ConCarpeta):
         rec = self.guardado(PU.evaluar(PU.enriquecer(r), [], reloj=C.reloj))
         rc, txt = C.orden("explicar", "reglas", "--recibo", rec, "--base", self.t)
         self.assertEqual(rc, 0)
-        self.assertIn("el del recibo", txt)
+        self.assertIn("that of the receipt", txt)
         linea = next(x for x in txt.splitlines() if x.startswith("nivel_anchos"))
-        self.assertTrue(linea.startswith("nivel_anchos = falla nivel (por defecto a_mirar"), linea)
+        self.assertTrue(linea.startswith("nivel_anchos = falla level (default a_mirar"), linea)

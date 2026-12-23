@@ -22,15 +22,16 @@ def leer_aceptados(ruta: Path | None, nombre: str | None = None) -> list:
         d = json.loads(Path(ruta).read_text())
     except (OSError, ValueError) as e:
         que = e.strerror if isinstance(e, OSError) and e.strerror else e
-        raise Error(f"fichero de aceptados {nombre} roto o a medias ({type(e).__name__}: {que})") from e
+        raise Error(f"file of accepted findings {nombre} damaged or incomplete ({type(e).__name__}: {que})") from e
     if not isinstance(d, dict) or d.get("formato") != FORMATO_ACEPTADOS or not isinstance(d.get("aceptados"), list):
-        raise Error(f"fichero de aceptados {nombre} roto: se espera {{\"formato\": \"{FORMATO_ACEPTADOS}\", "
-                    "\"aceptados\": [...]}")
+        raise Error(f"file of accepted findings {nombre} damaged: {{\"formato\": \"{FORMATO_ACEPTADOS}\", "
+                    f"\"aceptados\": [...]}} expected")
     for e in d["aceptados"]:
         if not (isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("motivo"), str)
                 and e["motivo"].strip() and isinstance(e.get("fecha"), str) and isinstance(e.get("huella"), dict)
                 and e["huella"].get("geometria") and e["huella"].get("proceso")):
-            raise Error(f"fichero de aceptados {nombre} roto: entrada sin id, motivo, fecha o huella: {e!r:.120}")
+            raise Error(f"file of accepted findings {nombre} damaged: entry without id, motivo, fecha or huella: "
+                        f"{e!r:.120}")
     return d["aceptados"]
 
 

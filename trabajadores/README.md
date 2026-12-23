@@ -197,7 +197,7 @@ python -m talos_trabajadores.puerta resumen|consultar RECIBO … ; aceptar ID --
 ```
 
 Code of `mirar` and `resumen`: 0 = everything was looked at and no `falla` or unaccepted relaxed rule is left (with
-`a_mirar` findings, «PASA CON n A MIRAR»); 1 = one is left; 2 = not evaluable. Looked at in part (`--capas`): 1 if there
+`a_mirar` findings, “PASSES WITH n TO REVIEW”); 1 = one is left; 2 = not evaluable. Looked at in part (`--capas`): 1 if there
 are already failures, 2 if not; never 0. The other commands: 0 done, 2 error. A `consultar` page never exceeds 8000
 characters: a zone that does not fit on its own (on the 12 × 10 cell plate, one of 567 groups) comes out trimmed, with
 its counters and how to ask for its groups and families (`--zona Z-… --que grupos`), and the page moves on.
@@ -267,8 +267,7 @@ checks the G-code with the gate. It joins `laminado` and `puerta`; the rules sta
   - a_mirar: `relleno_vacio`, `parte_sobre_soporte`, `listo_con_a_mirar`, `ajustes_sin_causa`; pasa: `listo`.
 
   The rest is seen in `datos`. All the rejections, `pieza_no_cabe` and `pieza_no_apoya` (the lowest point of the parts
-  is not at z = 0, with the reason in plain words: «el punto más bajo está en z = −2,00 mm…», the lowest point is at
-  z = −2.00 mm) come out before launching Bambu
+  is not at z = 0, with the reason in plain words: “the lowest point is at z = −2.00 mm…”) come out before launching Bambu
   Studio. `capas_invalidas`: `capas` with from > to. `sin_capas`: Bambu Studio says «No layers were detected» (a sheet
   thinner than a layer and a broken mesh give the same); `laminado_fallido` is left for anything else that does not
   finish. With `capas` the receipt is always partial, even if the range covers the whole G-code.

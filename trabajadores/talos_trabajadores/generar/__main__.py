@@ -28,7 +28,7 @@ from .fallos import Fallo, PeticionMala
 from .proyecto import Carpeta, leer_conjunto
 
 TIPOS = ("elementos_finitos", "fluidos", "calor", "movimiento", "vibracion")
-TODAVIA = "TALOS aún no sabe hacerla."
+TODAVIA = "TALOS cannot do it yet."
 ID_MAX = 64
 SIMULACIONES = "simulaciones"
 TURNO_S = 20                       # lo que se espera a que otro acabe de poner la suya (es un cambio de nombre)
@@ -53,7 +53,7 @@ def que_se_puede() -> list:
 def _gmsh() -> str:
     from importlib.util import find_spec
     if find_spec("skfem") is None:
-        raise Fallo("sin_calculo", "Falta scikit-fem, con lo que se calcula.")
+        raise Fallo("sin_calculo", "scikit-fem, which does the calculation, is missing.")
     exe = mallador.localizar()
     if exe is None:
         raise Fallo("sin_gmsh", mallador.SIN_GMSH)
@@ -77,12 +77,12 @@ def elegir_id(raiz: Path, conjunto: str, pieza: str, tipo: str) -> str:
             continue
         if isinstance(x, dict) and (x.get("conjunto"), x.get("pieza"), x.get("tipo")) == (conjunto, pieza, tipo):
             return ident
-    raise Fallo("sin_nombre", f"No hay un nombre libre para la simulación de {pieza} en «{SIMULACIONES}»: quita o cambia "
-                              "de nombre la que lo ocupa.")
+    raise Fallo("sin_nombre", f"There is no free name for the simulation of {pieza} in “{SIMULACIONES}”: remove or "
+                              "rename the one that takes it.")
 
 
 def _turno(todas: Path):
-    return D.turno(todas, TURNO_S, "Otra simulación de este proyecto se está guardando y no acaba: prueba otra vez.")
+    return D.turno(todas, TURNO_S, "Another simulation of this project is being saved and does not finish: try again.")
 
 
 def _llamar(nueva: Path, ident: str):
@@ -104,16 +104,16 @@ def poner(nueva: Path, sitio: Path):
 def hacer(tipo: str, proyecto: str, conjunto: str, pieza: str | None) -> str:
     """Calcula y deja la simulación; contesta su id."""
     if tipo not in TIPOS:
-        raise PeticionMala("tipo_desconocido", f"TALOS no conoce la simulación «{tipo}».")
+        raise PeticionMala("tipo_desconocido", f"TALOS does not know the simulation “{tipo}”.")
     if tipo != "elementos_finitos":
         raise Fallo("todavia_no", TODAVIA)
     carpeta = Carpeta(Path(proyecto))
     _, c = leer_conjunto(carpeta, conjunto)
     if pieza is None:
-        raise PeticionMala("falta_pieza", "Elige una pieza: las tensiones se calculan de una en una.")
+        raise PeticionMala("falta_pieza", "Choose a part: stresses are calculated one part at a time.")
     piezas = c.get("piezas") if isinstance(c.get("piezas"), list) else []
     if pieza not in [p.get("id") for p in piezas if isinstance(p, dict)]:
-        raise PeticionMala("pieza_no_existe", f"La pieza {pieza} no está en ese conjunto.")
+        raise PeticionMala("pieza_no_existe", f"The part {pieza} is not in that assembly.")
     exe = _gmsh()
     raiz = carpeta.raiz.resolve()
     with D.nueva(raiz, SIMULACIONES, MARCA) as (todas, nueva):
@@ -168,7 +168,7 @@ def _hijo(args: list):
             p.wait()
             p.stdout.close()
     if fin is None or (p.returncode != 0 and "fallo" not in fin):
-        raise Fallo("cortado", "El cálculo se ha cortado a medias: puede que falte memoria.")
+        raise Fallo("cortado", "The calculation stopped halfway: there may not be enough memory.")
     if "fallo" in fin:
         tipo = PeticionMala if p.returncode == 2 else Fallo
         raise tipo(fin["fallo"]["codigo"], fin["fallo"]["texto"])
@@ -176,10 +176,10 @@ def _hijo(args: list):
 
 def main(argv=None) -> int:
     def atender():
-        a = D.Argumentos(prog="python -m talos_trabajadores.generar", description="Genera una simulación del proyecto.")
+        a = D.Argumentos(prog="python -m talos_trabajadores.generar", description="Generates a simulation of the project.")
         ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
-        ordenes.add_parser("que-se-puede", help="qué tipos se pueden generar aquí")
-        h = ordenes.add_parser("hacer", help="calcula una y la deja en el proyecto")
+        ordenes.add_parser("que-se-puede", help="which types can be generated here")
+        h = ordenes.add_parser("hacer", help="calculates one and leaves it in the project")
         h.add_argument("--tipo", required=True)
         h.add_argument("--proyecto", required=True)
         h.add_argument("--conjunto", required=True)

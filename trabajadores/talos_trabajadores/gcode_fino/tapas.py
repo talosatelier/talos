@@ -189,7 +189,7 @@ def mirar(capas: list, cab: dict) -> dict:
     perimetros = {"ajuste": _paredes_ajuste(cab), "en_gcode": en_gcode, "capas_contadas": len(cuentas)}
     w = ancho_paredes(cab, en_gcode) if perimetros["ajuste"] is not None else None
     if w is None:
-        return {"mirado": False, "motivo": "la cabecera no trae wall_loops y los anchos de línea de las paredes",
+        return {"mirado": False, "motivo": "the header does not have wall_loops and the line widths of the walls",
                 "perimetros": perimetros}
     boq = _mm(cab, "nozzle_diameter", None) or 0.4
     retiro = w + boq / 2

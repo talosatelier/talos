@@ -84,16 +84,16 @@ class Orden(ConProyecto):
 
     def test_sin_recibo_de_simula_dice_cual_pasar(self):
         (self.p / SIMULA).unlink()
-        self.falla("faltan_cargas", "Primero pasa «Se sostiene»", "las masas y las juntas")
+        self.falla("faltan_cargas", "First run “Stands”", "las masas y las juntas")
 
     def test_un_recibo_viejo_no_vale(self):
         with open(self.p / "piezas" / "muslo.step", "ab") as f:
             f.write(b"\n")
-        self.falla("cargas_viejas", "Ha cambiado piezas/muslo.step", "pasa otra vez «Se sostiene»")
+        self.falla("cargas_viejas", "piezas/muslo.step changed", "run “Stands” again")
 
     def test_un_recibo_de_otro_modelo_no_vale(self):
         self.cambiar_recibo(lambda r: r["datos"]["mjcf"].update(sha256="0" * 64))
-        self.falla("modelo_no_cuadra", "«Se sostiene»", "pásala otra vez")
+        self.falla("modelo_no_cuadra", "«Stands»", "pásala otra vez")
 
     def test_un_recibo_a_otra_tension_no_vale(self):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
@@ -110,14 +110,14 @@ class Orden(ConProyecto):
             with self.subTest(que):
                 (self.p / SIMULA).write_bytes(bueno)
                 self.cambiar_recibo(cambio)
-                self.falla("recibo_malo", "«Se sostiene» no se entiende", "pásala otra vez")
+                self.falla("recibo_malo", "«Stands» no se entiende", "pásala otra vez")
         r = json.loads(medida.read_bytes())                          # y el de `medir`: `simula` no le pide el volumen
         del r["datos"]["volumen_mm3"]
         medida.write_text(json.dumps(r), encoding="utf-8")
         (self.p / SIMULA).write_bytes(bueno)
         self.cambiar_recibo(lambda r: [e.update(sha256=huella(medida.read_bytes()), bytes=medida.stat().st_size)
                                        for e in r["entradas"] if e["ruta"] == MEDIDA_TIBIA])
-        self.falla("recibo_malo", MEDIDA_TIBIA, "«Medidas y masa»")
+        self.falla("recibo_malo", MEDIDA_TIBIA, "«Size and mass»")
 
     def test_si_no_hay_paso_de_tiempo_que_valga_no_se_exporta(self):
         with mock.patch.object(paso, "frecuencia", lambda _: 1.1e6):
@@ -131,7 +131,7 @@ class Orden(ConProyecto):
             with self.subTest(libre), mock.patch("talos_trabajadores.comun.solido.exportar_stl", no_escribe), \
                     mock.patch.object(shutil, "disk_usage", lambda _: mock.Mock(free=libre)):
                 if codigo:
-                    self.falla(codigo, "No queda sitio en el disco")
+                    self.falla(codigo, "There is no room left on the disk")
                 else:
                     with self.assertRaisesRegex(OSError, "OCCT no escribió"):
                         self.exportar()
@@ -172,7 +172,7 @@ class Orden(ConProyecto):
                     proyecto.sin_cambios(carpeta, copia)
                 f.write_bytes(datos)
         (self.p / "piezas" / "tibia.step").write_bytes(b"otra")       # entre elegir el recibo y copiarla
-        with self.assertRaisesRegex(Fallo, "Ha cambiado piezas/tibia.step"):
+        with self.assertRaisesRegex(Fallo, "piezas/tibia.step changed"):
             proyecto.reunir(proyecto.copiar(carpeta, "conjunto", self.t / "otra"), "conjunto")
 
     def test_un_step_que_cambia_y_vuelve_a_su_sitio_no_se_cuela(self):

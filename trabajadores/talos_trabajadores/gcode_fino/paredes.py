@@ -60,7 +60,7 @@ def _recibo_pared(capa, pieza, forma, k, kk, m, t, L, cnt, ii, jj) -> dict:
     en = np.isin(ii, k)
     aqui = ii == kk
     return _recibo(
-        "paredes", U["umbral_lineas"]["valor"], int(np.median(cnt["full"][k])), "cordones", capa, pieza,
+        "paredes", U["umbral_lineas"]["valor"], int(np.median(cnt["full"][k])), "beads", capa, pieza,
         m[kk, 0], m[kk, 1], sorted(set(tipo[jj[en]].tolist())),
         {"forma": forma, "grosor_cad_mm": round(float(np.median(t[k])), 3), "largo_mm": round(float(L), 2),
          "perimetros_completos": int(np.median(cnt["full"][k])), "rellenos": int(np.median(cnt["rell"][k])),
