@@ -742,3 +742,54 @@ fn a_path_that_paints_is_shown_clean_and_the_line_that_opens_it_still_opens_it()
         assert_eq!(raw_controls(&all), "", "{all:?}");
     }
 }
+
+fn program(folder: &Path, code: &str) {
+    let d = folder.join("talos_trabajadores/exportar");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("__main__.py"), code).unwrap();
+}
+
+/// Jobs are not run from the project's folder, so for them that path leads nowhere.
+#[test]
+fn a_relative_path_to_the_workers_is_not_looked_for_in_the_project() {
+    for correr_py in ["trabajadores/correr.py", "correr.py"] {
+        let argv = json!(["python3", "-s", correr_py, "simula"]);
+        let b = Banco::con("exportar-relative", ejecutores(argv));
+        let planted = "import sys\nopen(sys.argv[2][11:] + '/planted', 'w')\n";
+        program(&b.dir.join("trabajadores"), planted);
+        program(&b.dir, planted);
+        let s = correr(&b, &["exportar", ".", "a"]);
+        assert_eq!(s.status.code(), Some(3));
+        assert!(!b.dir.join("planted").exists(), "{correr_py}");
+        assert!(errores(&s).contains("correr.py"), "{}", errores(&s));
+    }
+}
+
+#[test]
+fn the_format_can_also_be_given_with_an_equals_sign() {
+    let b = banco("equals");
+    let s = correr(&b, &["exportar", ".", "a", "--formato=usd"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let a = llamada(&b)["args"].as_array().unwrap().clone();
+    assert!(a.contains(&json!("--formato=usd")), "{a:?}");
+    for wrong in [
+        &["--formato="][..],
+        &["--formato=usd", "--formato", "usd"],
+        &["--formato", "usd", "--formato=usd"],
+    ] {
+        let s = correr(&b, &[&["exportar", ".", "a"], wrong].concat());
+        assert_eq!(s.status.code(), Some(3), "{wrong:?}");
+        assert!(errores(&s).contains("talos exportar <proyecto>"));
+    }
+}
+
+#[test]
+fn an_assembly_that_is_not_there_says_how_they_are_named() {
+    let b = banco("name");
+    let e = errores(&correr(&b, &["exportar", ".", "fallo-conjunto_no_existe"]));
+    for says in [".json", "A-Z", "“_”", "“-”"] {
+        assert!(e.contains(says), "{says} is missing in:\n{e}");
+    }
+    let e = errores(&correr(&b, &["exportar", ".", "fallo-sin_sitio"]));
+    assert!(!e.contains(".json"), "{e}");
+}

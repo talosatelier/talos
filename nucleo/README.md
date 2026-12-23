@@ -79,7 +79,7 @@ talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json
 Not a core command: no job, no receipt, no verdict (D-083, D-309), and it is not over MCP. It launches
 `python -m talos_trabajadores.exportar hacer`, the same program as the button of the desktop app, and says what it answers;
 what can be exported, and why not, is up to that program (`trabajadores/README.md`, *Export*). `<conjunto>` is the name of
-its file, without `.json`; one named like an option goes after `--`.
+its file, without `.json` (only plain letters, digits, `_` and `-`); one named like an option goes after `--`.
 
 - **What it says:** the phases, on standard error; on standard output, where it is, how to open it, the loads, the warnings
   and that it is not a test. The line that opens it can be pasted in the project's folder and runs nothing from it.

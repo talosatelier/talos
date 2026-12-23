@@ -222,6 +222,8 @@ talos etapas .                                  # which stage of the project com
 talos exportar . conjunto                       # conjunto.json as a robot for MuJoCo (USD: --formato usd); a demo, not a check
 ```
 
+In the last two, `.` is the folder of a project: run them from there, not from the repository.
+
 ## Repository layout
 
 | Folder | What |

@@ -119,6 +119,10 @@ fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
                 let f = resto.next().and_then(|f| f.to_str());
                 formato = Some(f.filter(|f| !f.starts_with('-')).ok_or_else(uso)?);
             }
+            Some(t) if formato.is_none() && t.starts_with("--formato=") => {
+                formato = t.split_once('=').map(|(_, f)| f).filter(|f| !f.is_empty());
+                formato.ok_or_else(uso)?;
+            }
             // Un conjunto puede llamarse «-x»; si se llama como una opción, va detrás de «--».
             Some(t) if t.starts_with("--") => return Err(uso()),
             _ => sueltos.push(a),
@@ -179,6 +183,10 @@ fn del_ejecutor(bytes: &[u8]) -> Result<Trabajadores, String> {
         }
     };
     match carpeta.filter(|_| !python.is_empty()) {
+        // From here it would be looked for in the project. Jobs do not run from it: for them it leads nowhere.
+        Some(c) if c.is_relative() => Err(
+            "the executors file gives `correr.py` with a relative path, and it has to be the full one".into(),
+        ),
         Some(c) => Ok(Trabajadores {
             python: python.iter().map(OsString::from).collect(),
             carpeta: c.into(),
@@ -478,7 +486,8 @@ fn contar(
                  tu agente."
             }
             "conjunto_no_existe" => {
-                "\nEl conjunto se nombra como su fichero, el que está en la carpeta del proyecto, sin «.json»."
+                "\nEl conjunto se nombra como su fichero, el que está en la carpeta del proyecto, sin «.json».\n\
+                 In that name only plain letters (A-Z, a-z), digits, “_” and “-” are valid."
             }
             _ => "",
         };
