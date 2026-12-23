@@ -62,6 +62,7 @@ export const APP: Traduccion<typeof ES> = {
   'app.visor': 'Viewer',
   'app.rearrancar': 'Restart the service',
   'app.arrancarCon': 'You can also start TALOS with the design folder: ',
+  'app.startOptions': '--project <folder> [--state <folder>]',
   'app.arrancando.titulo': 'Starting the TALOS service…',
   'app.arrancando.texto': 'It reads the project and prepares the meshes. If it takes too long, this window will say so.',
   'app.sinSitio': 'part “{pieza}” has no valid placement in the assembly: where it goes is unknown.',

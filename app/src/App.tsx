@@ -296,7 +296,7 @@ function PantallaSinServicio({ a }: { a: Extract<Arranque, { tipo: 'sin_servicio
           {a.codigo !== 'sin_puente' && <AbrirDesdePantalla />}
           {a.codigo === 'sin_proyecto' && <RecientesDesdePantalla />}
           {a.codigo === 'sin_proyecto' && (
-            <span className="texto-peq texto-3">{t('app.arrancarCon')}<span className="codigo-linea">--project &lt;carpeta&gt; [--state &lt;carpeta&gt;]</span></span>
+            <span className="texto-peq texto-3">{t('app.arrancarCon')}<span className="codigo-linea">{t('app.startOptions')}</span></span>
           )}
         </div>
       </div>

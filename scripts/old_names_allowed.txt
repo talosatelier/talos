@@ -22,6 +22,7 @@ contracts/pruebas/test_names.py | AVANCE.md | A log that keeps its name.
 workers/talos_trabajadores/convert/* workers/pruebas/convert/* core/talos-nucleo/src/old_project.rs core/talos/tests/old_project.rs | * | What reads a project of before, and its tests: they are about the old names.
 core/talos-mcp/tests/mcp.rs | conjunto.json formato talos-conjunto modo | A project of before, to see its notice over MCP.
 core/talos-ventana/tests/servidor.rs | etapas PROYECTO.md | A project of before, to see its notice in the app's server.
+app/pruebas/convert-fake.mjs app/pruebas/electron/convert.spec.ts | exportado PROYECTO.md talos-conjunto | A project of before, to convert it from the app.
 
 # The code, by its name: modules, functions and their arguments
 workers/talos_trabajadores/__init__.py workers/pruebas/se_imprime/test_step.py workers/README.md | se_imprime carpeta_base relleno_cuenta | Modules, functions and arguments of the workers.

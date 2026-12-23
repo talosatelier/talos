@@ -60,6 +60,7 @@ export const APP = {
   'app.visor': 'Visor',
   'app.rearrancar': 'Volver a arrancar el servicio',
   'app.arrancarCon': 'También se puede arrancar TALOS con la carpeta del diseño: ',
+  'app.startOptions': '--project <carpeta> [--state <carpeta>]',
   'app.arrancando.titulo': 'Arrancando el servicio de TALOS…',
   'app.arrancando.texto': 'Lee el proyecto y prepara las mallas. Si tarda más de la cuenta, esta ventana lo dirá.',
   'app.sinSitio': 'la pieza «{pieza}» no tiene una colocación válida en el conjunto: no se sabe dónde va.',
