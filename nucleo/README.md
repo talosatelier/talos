@@ -82,8 +82,9 @@ what can be exported, and why not, is up to that program (`trabajadores/README.m
 its file, without `.json`; one named like an option goes after `--`.
 
 - **What it says:** the phases, on standard error; on standard output, where it is, how to open it, the loads, the warnings
-  and that it is not a test. With `--json`, the program's lines as they are, on standard output; if it leaves without
-  saying how it ended, or was never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`.
+  and that it is not a test. The line that opens it can be pasted in the project's folder and runs nothing from it.
+  With `--json`, the program's lines as they are, on standard output; if it leaves without saying how it ended, or was
+  never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`.
 - **It exits with** 0 done · 2 it cannot be done, and why (no `simula` receipt or an old one, no `usd-core`, no such
   assembly) · 3 wrong use, or something failed · 128 + the signal if it was stopped (130 with Ctrl+C). Never 1, which is a
   test's `falla`.

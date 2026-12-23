@@ -665,8 +665,11 @@ From the terminal, `talos exportar <proyecto> <conjunto>` launches it and says i
 ```
 python -m talos_trabajadores.exportar que-se-puede
 python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
-python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
+env -C / python -I -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml     # CARPETA: here, its full path
 ```
+
+The last one starts from `/` because `python -m` runs what is in the current folder, and so does the second Python that the
+viewer's window library launches, whatever the options of the first: from the project, that would be the project's code.
 
 `que-se-puede` answers in one line, per format, `se_puede` and, if not, `motivo`; it only looks whether `usd-core` is
 there, without loading it: if it is there and broken, it is `hacer` that says so. `hacer` answers and exits like

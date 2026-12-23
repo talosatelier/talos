@@ -4,7 +4,7 @@
 mod comun;
 
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
@@ -550,4 +550,53 @@ fn stopping_it_tells_everything_the_program_launched_not_only_the_program() {
     let s = acabar(h, PRONTO);
     assert!(b.dir.join("told").exists(), "{}", errores(&s));
     assert_eq!(vivos(&l), Vec::<i64>::new());
+}
+
+/// The words a shell makes of the line that opens it.
+fn pasted(out: &str) -> Vec<String> {
+    let line = out
+        .lines()
+        .find_map(|l| l.split_once("MuJoCo:"))
+        .unwrap_or_else(|| panic!("{out}"))
+        .1;
+    let s = Command::new("bash")
+        .args(["-c", &format!("printf '%s\\0' {line}")])
+        .output()
+        .unwrap();
+    let mut words: Vec<String> = salida(&s).split('\0').map(str::to_string).collect();
+    assert_eq!(words.pop().as_deref(), Some(""), "{line}");
+    words
+}
+
+fn robot(project: &Path, id: &str) -> String {
+    let p = std::fs::canonicalize(project).unwrap();
+    p.join("exportado")
+        .join(id)
+        .join("robot.xml")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Not from the project's folder, where `python -m` and the Python that glfw launches would run what is there. That it
+/// really runs nothing of the project's: `test_terminal.py`.
+#[test]
+fn the_line_that_opens_it_is_not_run_from_the_project_and_can_be_pasted() {
+    let b = banco("paste");
+    let name = "it's a \"robot\"; $HOME";
+    std::fs::create_dir(b.dir.join(name)).unwrap();
+    let s = correr(&b, &["exportar", name, "hecho"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let file = format!("--mjcf={}", robot(&b.dir.join(name), "hecho_mjcf"));
+    let words = [
+        "env",
+        "-C",
+        "/",
+        "python3",
+        "-s",
+        "-I",
+        "-m",
+        "mujoco.viewer",
+        &file,
+    ];
+    assert_eq!(pasted(&salida(&s)), words);
 }

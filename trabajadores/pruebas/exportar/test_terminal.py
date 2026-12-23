@@ -61,6 +61,23 @@ class Terminal(ConProyecto):
         mirar = [*python, "-c", f"import importlib.util as u; assert u.find_spec({visor!r})"]
         subprocess.run(mirar, check=True, cwd=RAIZ, env={**os.environ, "PATH": f"{bin_del_entorno()}:{os.environ['PATH']}"})
 
+    def test_the_line_that_opens_it_runs_nothing_from_the_project(self):
+        """Pasted where the person is, in the project's folder, with programs planted there."""
+        rc, out, err = self.correr()
+        self.assertEqual(0, rc, err)
+        ran = self.t / "ran"
+        ran.mkdir()
+        (self.p / "mujoco").mkdir()
+        # `ctypes`: to load its library glfw launches another Python, which does not inherit the options of the first one
+        for name in ("mujoco/__init__.py", "mujoco/viewer.py", "glfw.py", "ctypes.py"):
+            (self.p / name).write_text(f"open({str(ran / name.replace('/', '.'))!r}, 'w')\n", encoding="utf-8")
+        [line] = [x for x in out.splitlines() if "mujoco.viewer" in x]
+        no_screen = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+        p = subprocess.run(line.split(":", 1)[1], shell=True, cwd=self.p, text=True, capture_output=True, timeout=120,
+                           env={**no_screen, "PATH": f"{bin_del_entorno()}:{os.environ['PATH']}"})
+        self.assertEqual([], os.listdir(ran), p.stderr)
+        self.assertIn("could not initialize GLFW", p.stdout + p.stderr)            # it reached the viewer; only the screen is missing
+
     def test_en_usd_y_sin_cargas(self):
         rc, out, err = self.correr("--formato", "usd", "--sin-cargas")
         self.assertEqual(0, rc, err)

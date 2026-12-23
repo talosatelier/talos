@@ -538,8 +538,10 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
     match p.formato.as_str() {
         "mjcf" => {
             let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
+            // From `/`, not from the project where it will be pasted: `python -m` runs what is in the current folder, and so
+            // does the other Python that glfw launches to load its library, which does not inherit `-I`.
             d.push(format!(
-                "Se abre en MuJoCo:  {} -m mujoco.viewer --mjcf={}",
+                "Se abre en MuJoCo:  env -C / {} -I -m mujoco.viewer --mjcf={}",
                 python.join(" "),
                 entre_comillas(sitio.join("robot.xml").as_os_str())
             ));
