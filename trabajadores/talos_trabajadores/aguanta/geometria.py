@@ -64,6 +64,7 @@ class _Aristas:
 
     def __init__(self, m):
         self.v, f = np.asarray(m.vertices, dtype=float), np.asarray(m.faces)
+        self.f0, self.f1, self.f2 = f.T.copy()
         self.de = f[:, [0, 1, 2]]                      # cada lado del triángulo, en su sentido: de[:, k] → a[:, k]
         self.a = f[:, [1, 2, 0]]
         pares = np.sort(np.stack([self.de, self.a], axis=2).reshape(-1, 2), axis=1)
@@ -74,11 +75,12 @@ class _Aristas:
         """Las líneas cerradas (puntos 3D) de la malla donde z = 0, con el material a un lado siempre el mismo; None si alguna
         no cierra."""
         arriba = z >= 0
-        sube, baja = ~arriba[self.de] & arriba[self.a], arriba[self.de] & ~arriba[self.a]
-        hay = np.nonzero(sube.any(axis=1))[0]
+        uno = arriba[self.f0]
+        hay = np.nonzero((uno != arriba[self.f1]) | (uno != arriba[self.f2]))[0]       # los triángulos que cruza el plano
         if not len(hay):
             return []
-        entra, sale = self.lados[hay, sube[hay].argmax(axis=1)], self.lados[hay, baja[hay].argmax(axis=1)]
+        de, a = arriba[self.de[hay]], arriba[self.a[hay]]
+        entra, sale = self.lados[hay, (~de & a).argmax(axis=1)], self.lados[hay, (de & ~a).argmax(axis=1)]
         ids = np.unique(entra)
         if len(ids) != len(entra) or not np.array_equal(ids, np.unique(sale)):
             return None
@@ -110,11 +112,12 @@ def _poligonos(anillos: list, mano: float) -> list:
     """Los polígonos de unas líneas cerradas: por el sentido en que giran, contornos o agujeros."""
     fuera, dentro = [], []
     for q in anillos:
-        q = q[np.linalg.norm(q - np.roll(q, 1, axis=0), axis=1) > 1e-9]
+        q = q[np.linalg.norm(q - np.concatenate([q[-1:], q[:-1]]), axis=1) > 1e-9]
         if len(q) < 3:
             continue
         r = q - q[0]
-        area = float(np.sum(r[:, 0] * np.roll(r[:, 1], -1) - np.roll(r[:, 0], -1) * r[:, 1])) / -2 * mano
+        s = np.concatenate([r[1:], r[:1]])
+        area = float(np.sum(r[:, 0] * s[:, 1] - s[:, 0] * r[:, 1])) / -2 * mano
         if abs(area) > 1e-9:
             (fuera if area > 0 else dentro).append((abs(area), q))
     fuera.sort(key=lambda x: x[0])

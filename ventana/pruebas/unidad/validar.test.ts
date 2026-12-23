@@ -116,6 +116,17 @@ test('N-4: verde solo con completo true, al día de verdad, publicado y pasa; ca
   for (const [nombre, cambia] of casos) assert.equal(verde(cambia), false, nombre)
 })
 
+test('las cargas del conjunto: cada una con su id y lo que pesa; lo que no se entiende no se inventa', () => {
+  const j = copia(real.conjunto)
+  assert.deepEqual(leerConjunto(j).conjunto.cargas, [], 'sin ellas, ninguna')
+  j.conjunto.cargas = [{ id: 'pie', masa_g: 100, en: 'tapa', posicion_mm: [0, 0, 5] }, { id: 'pie', masa_g: 0.5 }, { id: 'mal', masa_g: '3' }, { masa_g: -1 }, 7]
+  const c = leerConjunto(j).conjunto
+  assert.deepEqual(c.cargas, [{ id: 'pie', masa_g: 100 }, { id: 'pie', masa_g: 0.5 }, { id: 'mal', masa_g: null }, { id: null, masa_g: null }, { id: null, masa_g: null }])
+  assert.ok(c.raros.includes('cargas[4] no es un objeto'))
+  j.conjunto.cargas = { pie: 100 }
+  assert.deepEqual([leerConjunto(j).conjunto.cargas, leerConjunto(j).conjunto.raros], [[], ['cargas no es una lista']])
+})
+
 test('N-5: listas del conjunto que no son listas se dicen (no se cuentan como 0) y van a «raros»', () => {
   const j = copia(real.conjunto)
   j.conjunto.componentes = { motor: j.conjunto.componentes[0] }

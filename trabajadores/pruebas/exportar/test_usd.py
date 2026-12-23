@@ -407,7 +407,7 @@ class Orden(ConUsd):
                          json.loads(una["exportado.json"])["ficheros"])
         self.exportar_usd()
         self.assertEqual({"id": ID}, self.hecho)
-        etapa = abrir(limpia / "robot.usdc")                         # con su amortiguación, como dice exportado.json
+        etapa = abrir(limpia / "robot.usdc")                         # con algo cambiado por quien simula
         [motor] = [p for p in etapa.Traverse() if p.IsA(UsdPhysics.RevoluteJoint)]
         UsdPhysics.DriveAPI(motor, "angular").GetDampingAttr().Set(0.001)
         etapa.GetRootLayer().Export(str(limpia / "robot.usdc"))
@@ -454,9 +454,17 @@ class Orden(ConUsd):
     def test_usd_core_que_esta_y_no_carga_dice_que_se_ponga_otra_vez_y_deja_por_que(self):
         self.poner(ficheros("rodilla"))
         porque = "libusd_ms.so: cannot open shared object file"
+        # con un plugInfo.json roto se importa, y no falla hasta la primera escena
+        a_la_primera = dedent(f"""
+            import pxr
+            class Usd:
+                class Stage:
+                    def CreateInMemory():
+                        raise RuntimeError({porque!r})
+            pxr.Usd = Usd""")
         for que, init, fisica, dice in (("sin sus bibliotecas", f"raise ImportError({porque!r})", None, porque),
                                         ("sin una de sus partes", "", None, "No module named 'pxr.UsdPhysics'"),
-                                        ("con un fichero suyo estropeado", "", f"raise RuntimeError({porque!r})", porque)):
+                                        ("con un fichero suyo estropeado", "", a_la_primera, porque)):
             with self.subTest(que):
                 rota = self.t / que / "pxr"
                 rota.mkdir(parents=True)
@@ -669,7 +677,7 @@ class Json(ConUsd):
         with mock.patch.object(solido, "comparar_malla", wraps=solido.comparar_malla) as medir, \
                 mock.patch.object(usd, "version", lambda: "1.2.3"):
             u = self.exportar_usd(ficheros("rodilla"))
-        self.assertEqual({juez.MUESTRA}, {a.args[4] for a in medir.call_args_list})
+        self.assertEqual({(p["tolerancia_mm"], juez.MUESTRA) for p in u.json["piezas"]}, {a.args[3:] for a in medir.call_args_list})
         [mallas_] = [t for t in u.json["comprobado"] if t.startswith("cada malla del USD")]
         self.assertRegex(mallas_, rf"{juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT")
         self.assertIn({"nombre": "usd-core", "version": "1.2.3"}, u.json["herramientas"])

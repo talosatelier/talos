@@ -1,7 +1,7 @@
 // Proceso principal de la ventana de TALOS. Arranca el servicio `talos-ventana`, abre la página por
 // talos://ventana y corta toda petición que no vaya al paquete o al servicio. Solo lectura.
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, protocol, session } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, protocol, session, type IpcMainInvokeEvent } from 'electron'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { accessSync, constants as fsc, existsSync, mkdirSync, readFileSync, rmSync, writeSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -18,6 +18,7 @@ import { conAtributos } from './ajustes.ts'
 import { prepararEspacio } from './espacio.ts'
 import { buscarProgramas, estadoDeSerie } from './programas.ts'
 import { carpetaDeAviso } from './fichero.ts'
+import { registrarExportador } from './exportador-canal.ts'
 import { registrarSimulador } from './simulador-canal.ts'
 import { registrarLanzador } from './lanzador/electron.ts'
 import type { Lanzador } from './lanzador/lanzador.ts'
@@ -173,7 +174,7 @@ const espacio = prepararEspacio({
     // Ya no es «el servicio»: que salga no es una caída y no se vuelve a lanzar solo.
     servidor = null
     conexion = null
-    await Promise.all([...[...hijos].map(parar), simulador.parar()])
+    await Promise.all([...[...hijos].map(parar), simulador.parar(), exportador.parar()])
   },
   abrir: async (proyecto, estado) => {
     turno++
@@ -190,14 +191,16 @@ const espacio = prepararEspacio({
 const programas = () => buscarProgramas({ env: process.env, home: homedir(), empaquetada: app.isPackaged, recursos: process.resourcesPath ?? '', repo: resolve(__dirname, '..', '..', '..') })
 /** La elegida o, sin ninguna, la de serie: la misma que usan `talos` y `talos-mcp`. */
 const carpetaDeEstado = () => (opciones.estado ? resolve(opciones.estado) : estadoDeSerie(process.env, homedir()))
-const simulador = registrarSimulador({
+const paraLosProgramas = {
   programas,
   proyecto: () => (opciones.proyecto ? resolve(opciones.proyecto) : null),
-  estado: carpetaDeEstado,
   servicio: () => conexion,
   ventana: () => ventana,
-  deLaPagina: (e) => deLaPagina(e),
-})
+  deLaPagina: (e: IpcMainInvokeEvent) => deLaPagina(e),
+}
+const simulador = registrarSimulador({ ...paraLosProgramas, estado: carpetaDeEstado })
+/** Exporta para los simuladores: otro programa aparte, con el mismo trato. */
+const exportador = registrarExportador(paraLosProgramas)
 
 /** Sale con 1 tras el aviso, sin dejar su carpeta temporal (con `app.exit` no llega a correr `process.on('exit')`). */
 function salirTrasAviso(): void {

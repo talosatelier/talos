@@ -33,18 +33,20 @@ AL_GIRAR = ("Pares que se meten uno en otro al girar una junta por sus límites,
             "una junta no se miran: MuJoCo no los choca, salvo con la base. Puede ser un choque de verdad o la envolvente, que "
             "rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
 SUPUESTOS = [
-    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
+    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error. La del servo de verdad depende de su ajuste y "
+    "puede ser mucho más blanda: la de fábrica del Dynamixel XL330, unas diez veces, según su modelo publicado (BAM, de Rhoban)",
     "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
     "la base, fija al mundo",
     "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
     f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm, `carga.<id>`: es un peso en un punto, sin forma",
 ]
 NO_CUBRE = [
-    "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
-    "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
-    "poner la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
-    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: no hay ninguna medida, y en un servo con "
-    "mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
+    "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de Rhoban) "
+    "que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna (en una rodilla tumbada, 0,84° de pico a pico, igual "
+    "en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner la suya, con "
+    "`damping` en cada `<joint>`, en una copia de esta carpeta",
+    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: la ficha del motor no la trae (del XL330 hay "
+    "la misma medida publicada), y en un servo con mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
     "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
     "(`piezas[].envolvente_entre_solido` dice cuánto)",
@@ -117,9 +119,10 @@ PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni 
 # las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
 NO_CUBRE_USD = {
     "amortiguación:":
-        "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna; en "
-        "Isaac Sim e Isaac Lab esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien "
-        "simule tiene que poner la suya, en el `damping` de cada motor (N·m·s por grado)",
+        "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de "
+        "Rhoban) que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna; en Isaac Sim e Isaac Lab "
+        "esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien simule tiene "
+        "que poner la suya en la junta, con lo que tenga su simulador, y no en el `damping` del motor: ahí cuenta dentro del par máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)",
     "el choque de verdad de las piezas:":
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
         "(`piezas[].envolvente_entre_solido` dice cuánto). Los simuladores la simplifican: a una de 172 vértices, Newton 1.0.0 le "

@@ -421,7 +421,8 @@ fits. What is common (the request by roles, the stop with its code, the process,
   the datasheet's thread names («M2 autorroscante» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
   each joint swept from one limit to the other (the child's group, with the actuator's output and bearing) with the
   clearance to what does not rotate; a screw's head is also checked against the components of its own `une` (its shank is
-  not: the datasheet does not draw the hole); each declared clearance, assembled and in the sweep; the assembly travelled
+  not: the datasheet does not draw the hole) and, assembled and along its step, against the printed part it threads into
+  (its shank is not: it goes into the material on purpose); each declared clearance, assembled and in the sweep; the assembly travelled
   backwards in 0.5 mm segments with the clearance of what is moved in each segment and, at the end of each path, the box
   of what is moved against the shape of what stays in place (what does not go into any step, except the base, goes in
   `datos.fuera_de_montaje`). A common volume > 0.01 mm³ is a clash (faces that touch give 0). To review: datasheet values
@@ -521,7 +522,7 @@ room for the CI runner, about 3 times slower).
 
 ## Withstands (`talos_trabajadores.aguanta`)
 
-The command of the contract `contratos/ordenes/aguanta.json` (0.6.0): with the loads from `simula`, each connection by
+The command of the contract `contratos/ordenes/aguanta.json` (0.7.0): with the loads from `simula`, each connection by
 formula and each printed part as a beam, cut across wherever each load goes on its way to the support. The underlying
 method, in D-060 to D-063; here, what C12 (D-170 to D-174), C13 (D-183, D-184 and D-196 to D-201) and C14 (D-202, D-203
 and D-292 to D-294) add. It uses no network or gmsh.
@@ -560,6 +561,10 @@ and D-292 to D-294) add. It uses no network or gmsh.
 - **A hole behind an arm** (`detras.py`, D-200): where an arm joins the part with a hole right behind it, the wall
   between the two bends and no flat section sees it. A table from a plane calculation of our own gives the bound; if it
   does not reach, a zone.
+- **What the receipt carries** (`operacion._que_quepa`, 0.7.0): of each connection, its worst row, how many it has and how
+  many of them have something to withstand and no number (`sin_calcular`); all of them, in `salida/filas.json`. If it still
+  goes over 1 MiB, of each part its worst section and the cases without their cuts; and if not even so,
+  `recibo_demasiado_grande`, with the calculation published in that file.
 - **The rule** (`operacion._codigo`, D-173): if something calculated does not withstand, «falla»; if not, with an
   uncalculated zone that may govern, `zona_sin_calcular` (to review) and `coeficiente_min` null.
 
@@ -576,6 +581,16 @@ Measured on 20-12-2026 pinned to two slow cores (`taskset -c 12,13`, the lowest 
 the tongue, which was not calculated before, 0.5 → 3.9 s. Peak memory, 0.6 GB. And pinned to `taskset -c 2,3` (the
 lowest of three), 0.4.0 → 0.5.0: the sound knee, 1.7 → 2.3 s; the default one, 4.0 → 4.1 s; the tongue, 1.9 → 1.4 s;
 with the same memory.
+
+Measured on 22-12-2026 on robot parts that are not in the repo, also pinned to `taskset -c 2,3`, with the machine loaded
+(so, CPU time), 0.6.0 → 0.7.0, one after the other and with the same numbers to the last bit: a thigh, 105 → 61 s; a leg
+with 3 servos, 188 → 91 s; with 5, 217 → 89 s, and its receipt, 962 → 139 KB. A robot with 15, both at the same time,
+1433 → 769 s (0.7.0 on its own, 662 s): it fits in the worker's memory (4.9 → 1.4 GB, of the 1.5) and its receipt in the
+1 MiB (7.6 → 0.9 MB), but it is far from fitting in the time limit.
+
+**The time limit is not CPU time.** The 120 s of `ejecutores.ejemplo.json` are on the clock, and with the machine busy the
+same calculation takes longer. That 5-servo leg took 91 s on the clock (89 of CPU) with a load of 44, and 183 s (109 of
+CPU) with a load of 62: there the core would have stopped it with `tiempo_agotado`.
 
 ## Generate (`talos_trabajadores.generar`)
 
@@ -724,9 +739,11 @@ added to a joint is its actuator's maximum torque. On a knee and a leg, the larg
 the mesh, the one OCCT gives for it with the published tolerance and angle. The boxes and cylinders are compared by their
 corners and edges, and the pairs that do not push each other, with `excluidos`.
 
-**No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
+**No damping.** The servo's datasheet does not give it, and a made-up number does not go in. For the Dynamixel XL330 there is a
+measurement published by others ([BAM](https://github.com/Rhoban/bam), by Rhoban) that TALOS does not use yet. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
-simulates has to add their own, with `damping` in each `<joint>` of their copy.
+simulates has to add their own, with `damping` in each `<joint>` of their copy, and not in the motor: there it counts inside the
+maximum torque, and with the motor flat out it brakes nothing (measured in MuJoCo on 23-12-2026).
 
 **Warnings** (`avisos`): `simula` said «falla» (it is exported all the same), a mesh coarser than usual, a time step under
 0.1 ms, and whatever MuJoCo warns about.
@@ -742,8 +759,8 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 | Isaac Sim 5.1 (its MJCF importer) | The base comes in floating, held to the world by a separate joint: `fixed_base` is false, and it drifted up to 0.06 mm in 2 s | Take it into account when asking for a fixed base |
 | Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
 
-What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: nobody
-has measured it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
+What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: the
+datasheet does not give it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
 contact between parts; a base that is not fixed to the world, and the ground.
 
 ### USD (`--formato usd`)
@@ -828,16 +845,17 @@ pairs nor the filters from shape to shape have been tried**: what they opened ha
 |---|---|
 | Newton 1.0.0 (`SolverMuJoCo`) | `integrator="rk4"`, as above. It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm |
 | Newton 1.0.0, its contacts | Use those of `SolverMuJoCo`, its default. `model.collide()` makes up contacts between two hulls: in the hanging leg, 17 mm deep between two parts that are 20 mm apart, and simulating with them (`use_mujoco_contacts=False`) the leg told to stay at 0 swung to 162° in half a second. With MuJoCo's, 0.7° |
+| Newton 1.9.0, tried on 23-12-2026, on the CPU | It also reads the pairs from body to body. In the hanging leg its `CollisionPipeline` made up no contact: every distance within 0.02 mm of the real one. Its default integrator still gains energy (×2.4 in 4 s, let go from 20°, without contacts; with RK4, ×1.00). Nothing else was tried in it |
 | Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
-| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file |
+| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Its `main` branch brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver: not tried with this file |
 
 **Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
 hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
 vertices would lose 0.04–0.11 mm in those parts, and Newton would trim nothing; for now it is not done.
 
-Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Newer versions were not
-tried, nor PhysX on the GPU, nor a base that is not fixed. **For MuJoCo, use the MJCF**: MuJoCo opening this USD was not
-tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
+Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Of newer versions,
+only Newton 1.9.0 was tried, for what the table says. PhysX on the GPU was not tried, nor a base that is not fixed. **For
+MuJoCo, use the MJCF**: MuJoCo opening this USD was not tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

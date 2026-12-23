@@ -14,6 +14,7 @@ export const RESTO: Traduccion<typeof ES> = {
   'resto.sim.yaNoEsta': "That's no longer in the open project.",
   'resto.sim.noCalcula': "It couldn't be calculated.",
   'resto.sim.cortado': 'The calculation stopped without saying why (exit {codigo}).',
+  'resto.sim.noSeEntiende': "The calculation program's answer couldn't be understood.",
   'resto.sim.soloVentana': 'Only the window can ask for this.',
   'resto.cadena.fueraProyecto': "{ruta} can't be written: it's outside the project folder.",
   'resto.cadena.noEscribe': "{ruta} can't be written in the project: {codigo}.",
