@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import stat
 from pathlib import Path
@@ -209,6 +210,78 @@ def para_entrenar(x: dict, dicho) -> dict:
     sistema = {**x["sistema"], "que_es": f"{x['sistema']['que_es']} Mira hacia +X, según «delante» de {dicho.ruta}."}
     return {**x, "sistema": sistema, "entrenable": {"ruta": dicho.ruta, "sha256": dicho.sha256},
             "comprobado": [*x["comprobado"], DE_ENTRENAR]}
+
+
+# ---- los motores que traen en su ficha cómo se mueven (`actuador.dinamica`) ------------------------------------------
+QUE_MOTORES = ("Los números con que va cada motor que trae en su ficha cómo se mueve, vistos en su eje de salida. Van en la junta y ya "
+               "están en el fichero: un simulador con su propio modelo del motor no tiene que sumarlos a los suyos. La "
+               "amortiguación es el rozamiento viscoso más el freno eléctrico (kt²/R). `fuentes`: quién los midió y en qué condiciones.")
+# Medido el 23-12-2026 con los números del XL330 en todas las juntas
+PASO_MEDIDO = ("El paso de tiempo {donde}. Con la inercia y la amortiguación de los motores (`motores`), la simulación no gana energía "
+               "ella sola: en cinco robots con los números del XL330, soltados sin contactos desde hasta 40° de la consigna, con ningún "
+               "paso hasta 10 ms (medido en MuJoCo el 23-12-2026). {rk4}")
+RK4_MEDIDO = {"mjcf": "`robot.xml` se integra con RK4, que cuesta unas cuatro veces más por paso y con esos números no hace "
+                      "falta: con `implicitfast` el ángulo se apartó 0,4° como mucho, a 2 ms.",
+              "usd": "Con esos números RK4 no hace falta: vale el integrador de serie de Newton (`SolverMuJoCo`). En Isaac Sim e "
+                     "Isaac Lab, que integran con PhysX, está sin medir."}
+
+
+def _y(nombres: list) -> str:
+    return " y ".join(filter(None, (", ".join(nombres[:-1]), *nombres[-1:])))
+
+
+def _motores(o, r) -> list:
+    """Uno por junta con datos, con lo que se ha puesto y de dónde sale."""
+    de = {j["id"]: j["actuador"] for j in o.L.c["juntas"]}
+    out = []
+    for cu in r.cuerpos.values():
+        if cu.junta is None or cu.junta.dinamica is None:
+            continue
+        j, d, ficha = cu.junta, cu.junta.dinamica, o.L.fichas[de[cu.junta.nombre]]
+        bloque = ficha["actuador"]["dinamica"]
+        citadas = {x["fuente"] for x in bloque.values() if "fuente" in x}
+        out.append({"junta": j.nombre, "componente": de[j.nombre], "ficha": ficha.get("nombre"),
+                    "inercia_rotor_kgm2": d.inercia, "rozamiento_seco_nm": d.seco, "amortiguacion_nms_rad": d.amortigua,
+                    "ganancia_nm_rad": j.par / math.radians(d.grados), "error_a_par_maximo_grados": d.grados,
+                    "estados": sorted({x["estado"] for x in bloque.values() if "estado" in x}),
+                    "fuentes": [{k: f[k] for k in ("titulo", "url", "sha256", "nota") if k in f}
+                                for f in ficha.get("fuentes", []) if f.get("id") in citadas]})
+    return out
+
+
+def con_motores(x: dict, o, r, formato: str) -> dict:
+    """`x` (lo de `componer`, o lo de `en_usd`), dicho para lo que se sabe de los motores de ese robot. Sin ninguno medido, el mismo."""
+    motores = _motores(o, r)
+    if not motores:
+        return x
+    sin = [cu.junta.nombre for cu in r.cuerpos.values() if cu.junta is not None and cu.junta.dinamica is None]
+    con = _y([m["junta"] for m in motores])
+    cambios = {
+        "la ganancia de cada actuador": [
+            f"la ganancia de {con}: la que trae el servo de fábrica, según su ficha (`motores`). Si en el tuyo la cambias, cámbiala "
+            "también aquí", *([f"la ganancia de {_y(sin)}: da su par de bloqueo a {MO.KP_GRADOS:g}° de error, porque su ficha no dice cómo "
+                              "se mueve. La de verdad depende de su ajuste y puede ser mucho más blanda"] if sin else [])],
+        "amortiguación:": [
+            f"amortiguación de {_y(sin)}: no lleva, porque la ficha de su motor no la trae, y oscila alrededor de la consigna. Quien "
+            "simule tiene que poner la suya en la junta, y no en el motor: ahí cuenta dentro del par máximo, y con el motor a tope no "
+            "frena nada (medido en MuJoCo el 23-12-2026)"] if sin else [],
+        "la inercia del rotor": [
+            f"la inercia del rotor y los engranajes de {_y(sin)}, que va a cero: la ficha de su motor no la trae"] if sin else [],
+        "rozamiento, holgura": [
+            "el rozamiento que crece con la carga, la holgura y la elasticidad de juntas, reductoras y piezas"
+            + (f"; y en {_y(sin)}, ningún rozamiento" if sin else ""),
+            f"si los números de {con} son los de tu servo: TALOS no lo ha comprobado. Quién los midió y en qué condiciones, en "
+            "`motores`; dos servos del mismo modelo no son iguales, y con el servo apagado no hay freno eléctrico"]}
+
+    def cambiar(lineas: list) -> list:
+        return [n for t in lineas for n in next((c for como, c in cambios.items() if t.startswith(como)), [t])]
+    donde = {"mjcf": "de `robot.xml`", "usd": "con que simularlo, que el USD no lleva: hay que ponerlo a mano"}[formato]
+    paso_ = x["paso"] if sin else {**x["paso"], "que_es": PASO_MEDIDO.format(donde=donde, rk4=RK4_MEDIDO[formato])}
+    y = {**x, "paso": paso_, "supuestos": cambiar(x["supuestos"]), "no_cubre": cambiar(x["no_cubre"]),
+         "comprobado": [*x["comprobado"], "la inercia, los rozamientos, la amortiguación y la ganancia de cada motor de `motores`, "
+                                          "contra su ficha"]}
+    return {k: v for clave, valor in y.items() for k, v in
+            (((clave, valor), ("motores", {"que_es": QUE_MOTORES, "lista": motores})) if clave == "paso" else ((clave, valor),))}
 
 
 # ------------------------------------------------------------------------------------------------------------------

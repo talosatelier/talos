@@ -220,7 +220,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             juez_entrenable.juzgar(nueva, o, dicho, giro)
             x = exportado.para_entrenar(x, dicho)
         shutil.rmtree(sitio)
-    exportado.guardar(nueva, x)
+    exportado.guardar(nueva, exportado.con_motores(x, o, r, formato))
 
 
 def _excluir(r, tocan: dict) -> list:
