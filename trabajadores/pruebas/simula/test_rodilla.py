@@ -292,7 +292,7 @@ class Rechazos(C.ConCarpeta):
         del c["juntas"][0]["actuador"]
         rec, _ = self.rodilla(c=c, nombre="sin_actuador")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("actuador", rec["mensaje"])
+        self.assertIn("has no actuator", rec["mensaje"])
         c = R.conjunto()
         c["juntas"] = []
         rec, _ = self.rodilla(c=c, nombre="sin_juntas")
@@ -303,7 +303,7 @@ class Rechazos(C.ConCarpeta):
         c["gravedad"] = [0, 0, 0]
         rec, _ = self.rodilla(c=c, nombre="sin_gravedad")
         self.assertEqual((rec["codigo"], rec["veredicto"]), ("conjunto_invalido", "rechazado"))
-        self.assertIn("gravedad", rec["mensaje"])
+        self.assertIn("gravity", rec["mensaje"])
 
     def test_ficha_sin_bloque_actuador_y_sin_masa(self):
         f = json.loads(R.texto_ficha())
@@ -316,7 +316,7 @@ class Rechazos(C.ConCarpeta):
         f["masa_g"] = {"valor": None, "estado": "no_publicado"}
         rec, _ = self.rodilla(ficha=R.texto_json(f), nombre="sin_masa")
         self.assertEqual((rec["codigo"], rec["veredicto"]), ("ficha_incompleta", "no_evaluable"))
-        self.assertIn("masa", rec["mensaje"])
+        self.assertIn("the mass", rec["mensaje"])
 
 
 class ModeloRoto(C.ConCarpeta):
