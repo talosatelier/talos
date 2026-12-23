@@ -59,7 +59,7 @@ class Auxiliares(ConCarpeta):
                 self.assertEqual(reglas, {**serie, **cambio})
 
     def test_las_incoherentes_no_pasan_y_las_relajadas_si(self):
-        with self.assertRaisesRegex(PR.ProcesoRoto, "no puede superar hueco_min"):
+        with self.assertRaisesRegex(PR.ProcesoRoto, "cannot exceed hueco_min"):
             PR.efectivas({}, self.generar("reglas_incoherentes")[0], None)
         reglas, _ = PR.efectivas({}, self.generar("reglas_hueco_min_relajado")[0], None)
         self.assertEqual(PR.valor(reglas, "hueco_min"), 0.35)
@@ -100,7 +100,7 @@ class Auxiliares(ConCarpeta):
         ruta = self.generar("proyecto_dos_objetos")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         self.assertIsInstance(ajustes_proyecto(ruta), dict)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> y 2 objetos"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> and 2 objects"):
             ajustes_objeto_proyecto(ruta)
 
     def test_los_aceptados_a_medias_no_se_leen_y_son_la_mitad_de_un_fichero_que_si(self):
@@ -108,7 +108,7 @@ class Auxiliares(ConCarpeta):
 
         mod = cargar("aceptados_a_medias")
         ruta = self.generar("aceptados_a_medias")[0]
-        with self.assertRaisesRegex(PU.Error, "roto o a medias"):
+        with self.assertRaisesRegex(PU.Error, "damaged or incomplete"):
             PU.leer_aceptados(ruta, ruta.name)
         entero = self.tmp / "entero.json"
         entero.write_text(json.dumps(mod.ENTERO, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -175,7 +175,7 @@ class Propuestos(ConCarpeta):
         ruta = self.generar("proyecto_escalado")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         ajustes_objeto_proyecto(ruta)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "el objeto del proyecto está escalado"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "the object of the project is scaled"):
             minimo_objeto_proyecto(ruta)
         # a escala 1 el mismo 3MF sí se admite: lo que se rechaza es la escala, no otra cosa del proyecto mínimo
         with mock.patch.object(mod, "ESCALA", 1):

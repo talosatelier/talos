@@ -231,14 +231,14 @@ class Rechazos(C.ConCarpeta):
         v, f = placa_stl(z0=0, z1=3)
         a = MC.stl_binario(v, f)
         casos = {
-            "abierta": (MC.stl_binario(v, f[1:]), "3 aristas con un solo triángulo"),
+            "abierta": (MC.stl_binario(v, f[1:]), "3 edges with only one triangle"),
             "dos_cuerpos": (MC.stl_binario(*MC.juntar((v, f), MC.mover(v, f, (30, 0, 0)))),
                             "trae 2 sólidos y una pieza es uno solo"),
-            "al_reves": (MC.stl_binario(*MC.al_reves(v, f)), "hacia dentro"),
-            "degenerado": (MC.stl_binario(v, np.vstack([[f[0, 0], f[0, 0], f[0, 2]], f[1:]])), "degenerados"),
-            "vacio": (a[:80] + (0).to_bytes(4, "little"), "no trae ningún triángulo"),
-            "cabecera_miente": (a[:80] + (13).to_bytes(4, "little") + a[84:], "la cabecera dice 13 triángulos"),
-            "step_con_extension_stl": (b"ISO-10303-21;\nHEADER;\n", "es un STEP"),
+            "al_reves": (MC.stl_binario(*MC.al_reves(v, f)), "point inwards"),
+            "degenerado": (MC.stl_binario(v, np.vstack([[f[0, 0], f[0, 0], f[0, 2]], f[1:]])), "degenerate triangles"),
+            "vacio": (a[:80] + (0).to_bytes(4, "little"), "it has no triangles"),
+            "cabecera_miente": (a[:80] + (13).to_bytes(4, "little") + a[84:], "the header says 13 triangles"),
+            "step_con_extension_stl": (b"ISO-10303-21;\nHEADER;\n", "it is a STEP"),
         }
         for nombre, (datos, motivo) in casos.items():
             with self.subTest(caso=nombre):

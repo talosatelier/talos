@@ -108,7 +108,7 @@ class TablaDeCasos(ConNeutro):
     def test_el_cambio_fuera_de_rango_lo_dice_bambu_studio_y_el_mensaje_lleva_la_clave_y_el_valor(self):
         x = self.r["cambio-fuera-de-rango"]
         rec = x["rec"]
-        self.assertEqual(rec["mensaje"], "El cambio sparse_infill_density = 200% no es válido.")
+        self.assertEqual(rec["mensaje"], "The change sparse_infill_density = 200% is not valid.")
         log = (x["salida"].parent / rec["datos"]["laminado"]["log"]).read_text(encoding="utf-8", errors="replace")
         self.assertIn("sparse_infill_density: 200% not in range", log)
 

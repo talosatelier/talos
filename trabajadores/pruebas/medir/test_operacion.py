@@ -42,7 +42,7 @@ class Medidas(C.ConCarpeta):
     def test_el_cubo_de_20_mide_8000_mm3_con_el_centro_en_su_centro_y_sin_laminado_es_a_mirar(self):
         rec, _, salida = self.correr([("solido", self.solido(C.cubo()))])
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("a_mirar", "medido_sin_masa", True))
-        self.assertEqual(rec["mensaje"], "Medido: 8000 mm³. Sin masa: falta el laminado de la malla.")
+        self.assertEqual(rec["mensaje"], "Measured: 8000 mm³. No mass: the slicing of the mesh is missing.")
         d = rec["datos"]
         self.assertAlmostEqual(d["volumen_mm3"], 8000.0, places=6)
         self.assertEqual(d["solido"], {"solidos": 1, "caras": 6, "cerrado": True})
@@ -129,7 +129,7 @@ class MallaDada(C.ConCarpeta):
     def test_la_malla_del_cubo_de_21_no_vale_para_el_de_20(self):
         rec = self.con_malla(C.cubo(21))
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "malla_de_otro_solido"))
-        self.assertIn("la malla no es de este sólido", rec["mensaje"].lower())
+        self.assertIn("the mesh is not of this solid", rec["mensaje"].lower())
         self.assertAlmostEqual(rec["datos"]["volumen_mm3"], 8000.0, places=6)   # el sólido sí se midió
 
     def test_la_malla_del_mismo_cubo_movida_medio_milimetro_no_vale(self):
@@ -185,7 +185,7 @@ class Rechazos(C.ConCarpeta):
         C.stl(C.cubo(), self.lanzar / "pieza.step")
         rec = self.correr([("solido", "pieza.step")])[0]
         self.assertRechazo(rec, "solido_ilegible")
-        self.assertEqual(rec["mensaje"], "No se puede leer el sólido: it is an STL with a STEP extension.")
+        self.assertEqual(rec["mensaje"], "The solid cannot be read: it is an STL with a STEP extension.")
         self.assertIsNone(rec["datos"]["volumen_mm3"])
 
     def test_un_step_con_extension_stl_o_sin_extension_no_se_admite(self):
@@ -210,7 +210,7 @@ class Rechazos(C.ConCarpeta):
                 rec = self.correr([("solido", f"corte_{n}.step")], nombre=f"corte_{n}")[0]
                 self.assertRechazo(rec, "formato_no_admitido" if n < cabecera else "solido_ilegible")
                 if n >= cabecera:
-                    self.assertTrue(rec["mensaje"].startswith("No se puede leer el sólido: "), rec["mensaje"])
+                    self.assertTrue(rec["mensaje"].startswith("The solid cannot be read: "), rec["mensaje"])
 
     def test_un_step_al_que_le_falta_un_trozo_pero_acaba_bien_tampoco_se_cae(self):
         # Con el final de un STEP puesto a mano lo lee OCCT: o no lo lee (RetFail) o saca solo parte de las caras
@@ -230,7 +230,7 @@ class Rechazos(C.ConCarpeta):
         dos = C.cq.Compound.makeCompound([C.cubo(), C.caja(30, 0, 0, 40, 10, 10)])
         rec = self.correr([("solido", self.solido(dos))])[0]
         self.assertRechazo(rec, "varios_solidos")
-        self.assertEqual(rec["mensaje"], "El STEP trae 2 sólidos y una pieza es uno solo.")
+        self.assertEqual(rec["mensaje"], "The STEP has 2 solids and a part is just one.")
         self.assertEqual(rec["datos"]["solido"]["solidos"], 2)
 
     def test_una_cascara_abierta_no_es_un_solido_cerrado(self):
@@ -255,7 +255,7 @@ class Rechazos(C.ConCarpeta):
         imp = self.impresion(self.malla(C.cubo()))
         rec = self.correr([("solido", pieza), ("impresion", imp)])[0]
         self.assertRechazo(rec, "impresion_sin_malla")
-        self.assertEqual(rec["mensaje"], "El recibo de impresión laminó una malla y no se dio `malla`.")
+        self.assertEqual(rec["mensaje"], "The print receipt sliced a mesh and `malla` was not given.")
         self.assertIsNone(rec["datos"]["masa"])
 
     def test_el_recibo_de_otro_step_sin_malla_tambien_es_impresion_sin_malla(self):
@@ -284,7 +284,7 @@ class Masa(C.ConCarpeta):
                                                 "gramos_borde": laminado["gramos_borde"],
                                                 "impresion_sha256": huella(self.lanzar / imp)})
         self.assertEqual(laminado["gramos_pieza"], 9.5)
-        self.assertEqual(rec["mensaje"], "Medido: 8000 mm³, 9.5 g del laminado, centro de masas en (0; 0; 10) mm.")
+        self.assertEqual(rec["mensaje"], "Measured: 8000 mm³, 9.5 g from the slicing, center of mass at (0; 0; 10) mm.")
 
     def test_sin_malla_vale_el_recibo_que_lamino_este_mismo_step_y_la_masa_son_sus_gramos(self):
         imp = self.impresion(self.pieza, gramos=9.5)
@@ -372,7 +372,7 @@ class Masa(C.ConCarpeta):
                 rec = self.con_impresion(imp, nombre=nombre)
                 self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "impresion_invalida"),
                                  rec["mensaje"])
-                self.assertTrue(rec["mensaje"].startswith("El recibo de impresión no vale: "), rec["mensaje"])
+                self.assertTrue(rec["mensaje"].startswith("The print receipt is not valid: "), rec["mensaje"])
 
     def test_un_recibo_de_varias_piezas_no_vale_y_dice_por_que(self):
         def dos_piezas(r):
@@ -388,7 +388,7 @@ class Masa(C.ConCarpeta):
         self.assertEqual((laminado["filamento_densidad_g_cm3"], laminado["gramos_pieza"]), (1.26, 1000.0))
         rec = self.con_impresion(imp)
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("no_evaluable", "masa_incoherente", False))
-        self.assertEqual(rec["mensaje"], "El laminado da 1000 g y la pieza maciza pesaría 10.08 g como mucho.")
+        self.assertEqual(rec["mensaje"], "The slicing gives 1000 g and the fully solid part would weigh 10.08 g at most.")
         self.assertEqual(rec["que_si_funcionaria"], C.DECLARADOS["masa_incoherente"]["que_si_funcionaria"])
         self.assertIsNone(rec["datos"]["masa"])
         self.assertAlmostEqual(rec["datos"]["volumen_mm3"], 8000.0, places=6)

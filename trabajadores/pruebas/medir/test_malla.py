@@ -40,7 +40,7 @@ class Medidas(ConMalla):
         v, f = MC.mover(*MC.caja(-a / 2, -b / 2, 0, a / 2, b / 2, c), (40, 30, 0), (0, 0, 1), 30)
         rec, _, salida = self.correr([("solido", self.stl(v, f))])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "medido_sin_masa"))
-        self.assertEqual(rec["mensaje"], "Medido: 6000 mm³. Sin masa: falta el laminado de la malla.")
+        self.assertEqual(rec["mensaje"], "Measured: 6000 mm³. No mass: the slicing of the mesh is missing.")
         d = rec["datos"]
         self.assertEqual(d["solido"], {"solidos": 1, "caras": 12, "cerrado": True, "geometria": "malla",
                                        "triangulos": 12, "formato": "binario", "cascaras": 1})
@@ -133,11 +133,11 @@ class Rechazos(ConMalla):
         v, f = MC.caja(0, 0, 0, 10, 10, 10)
         rec = self.correr([("solido", self.stl(v, f[1:], "abierta.stl"))], nombre="abierta")[0]
         self.assertEqual(rec["codigo"], "solido_no_cerrado")
-        self.assertTrue(rec["mensaje"].startswith("El STL no trae un sólido cerrado: 3 edges with only one triangle"))
+        self.assertTrue(rec["mensaje"].startswith("The STL does not have a closed solid: 3 edges with only one triangle"))
         rec = self.correr([("solido", self.stl(*MC.juntar((v, f), MC.caja(20, 0, 0, 21, 1, 1)), "dos.stl"))],
                           nombre="dos")[0]
-        self.assertEqual((rec["codigo"], rec["mensaje"]), ("varios_solidos", "El STL trae 2 sólidos y una pieza es "
-                                                                             "uno solo."))
+        self.assertEqual((rec["codigo"], rec["mensaje"]), ("varios_solidos", "The STL has 2 solids and a part is "
+                                                                             "just one."))
         rec = self.correr([("solido", self.stl(*MC.al_reves(v, f), "reves.stl"))], nombre="reves")[0]
         self.assertEqual(rec["codigo"], "solido_no_cerrado")
         self.assertIn("inwards", rec["mensaje"])
@@ -148,8 +148,8 @@ class Rechazos(ConMalla):
         for nombre in ("pieza.obj", "pieza.3mf"):
             (self.lanzar / nombre).write_bytes(MC.stl_binario(*MC.caja(0, 0, 0, 1, 1, 1)))
             rec = self.correr([("solido", nombre)], nombre=nombre)[0]
-            self.assertEqual((rec["codigo"], rec["mensaje"]), ("formato_no_admitido", f"{nombre} no es un STEP ni "
-                                                                                      "un STL."))
+            self.assertEqual((rec["codigo"], rec["mensaje"]), ("formato_no_admitido", f"{nombre} is neither a STEP "
+                                                                             "nor an STL."))
 
     def test_un_stl_rechazado_no_pide_un_step_y_uno_con_extension_de_step_dice_que_es_un_stl(self):
         # revisión F2b-R, M4: un STL binario llamado .step decía «no es un STEP ni un STL» (sí es un STL), y el
@@ -159,7 +159,7 @@ class Rechazos(ConMalla):
             with self.subTest(fichero=nombre):
                 rec = self.correr([("solido", self.stl(v, f, nombre, ascii_))], nombre=nombre)[0]
                 self.assertEqual((rec["codigo"], rec["mensaje"]),
-                                 ("solido_ilegible", "No se puede leer el sólido: it is an STL with a STEP extension."))
+                                 ("solido_ilegible", "The solid cannot be read: it is an STL with a STEP extension."))
                 self.assertIn("STL", rec["que_si_funcionaria"])
         rec = self.correr([("solido", self.stl(*MC.juntar((v, f), MC.caja(20, 0, 0, 21, 1, 1)), "dos.stl"))],
                           nombre="dos")[0]
@@ -173,7 +173,7 @@ class Rechazos(ConMalla):
         """Un STEP de dos sólidos dice lo mismo que antes de admitir mallas."""
         dos = cq.Compound.makeCompound([C.caja(0, 0, 0, 1, 1, 1), C.caja(5, 0, 0, 6, 1, 1)])
         rec = self.correr([("solido", self.solido(dos))])[0]
-        self.assertEqual(rec["mensaje"], "El STEP trae 2 sólidos y una pieza es uno solo.")
+        self.assertEqual(rec["mensaje"], "The STEP has 2 solids and a part is just one.")
 
 
 class CrucesYHuecos(ConMalla):

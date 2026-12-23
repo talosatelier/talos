@@ -110,7 +110,7 @@ class Step(ConHecho):
             with self.subTest(pieza=ruta):
                 rec = self.sin_laminar([("pieza", ruta), ("proyecto", "proyecto.3mf")], nombre=ruta)
                 self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_no_valido"), rec["mensaje"])
-                self.assertTrue(rec["mensaje"].startswith(f"La pieza {ruta} no es un sólido STEP válido: "),
+                self.assertTrue(rec["mensaje"].startswith(f"The part {ruta} is not a valid STEP solid: "),
                                 rec["mensaje"])
                 self.assertIn(motivo, rec["mensaje"])
                 self.assertEqual(rec["que_si_funcionaria"], MC.SC.DECLARADOS["solido_no_valido"]["que_si_funcionaria"])
@@ -124,8 +124,8 @@ class Step(ConHecho):
                 (self.lanzar / ruta).write_bytes(b"v 0 0 0\n")
                 rec = self.sin_laminar([("pieza", ruta), ("proyecto", "proyecto.3mf")], nombre=ruta.replace(".", "_"))
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["mensaje"]),
-                                 ("rechazado", "formato_no_admitido", f"La pieza {ruta} no es un STL ni un STEP."))
-                self.assertEqual(rec["que_si_funcionaria"], "Exportar la pieza a STEP (un sólido) o a STL.")
+                                 ("rechazado", "formato_no_admitido", f"The part {ruta} is neither an STL nor a STEP."))
+                self.assertEqual(rec["que_si_funcionaria"], "Export the part to STEP (one solid) or to STL.")
 
     def test_un_stl_y_dos_step_del_mismo_nombre_son_partes_y_cada_step_lleva_su_malla(self):
         hecho = self.hecho()
