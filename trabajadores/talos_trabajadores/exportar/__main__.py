@@ -112,7 +112,7 @@ def _bibliotecas(formato: str, suelto: bool = False):
     with D.sin_parar():
         from .proyecto import dependencias
         dependencias()
-        from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+        from . import exportado, judge_exported, juez, mallas, mjcf, paso  # noqa: F401
         if formato == "usd":
             _con_usd()
             from . import juez_usd, usd  # noqa: F401
