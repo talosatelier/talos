@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import test, { after } from 'node:test'
+import test, { after, afterEach } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Converter, freeName } from '../../electron/converter.ts'
 import type { Programas } from '../../electron/programas.ts'
@@ -12,6 +12,9 @@ import type { Programas } from '../../electron/programas.ts'
 const FAKE = fileURLToPath(new URL('../convert-fake.mjs', import.meta.url))
 const base = mkdtempSync(join(tmpdir(), 'talos-convert-'))
 after(() => rmSync(base, { recursive: true, force: true }))
+// A test that fails halfway leaves its fake `talos` waiting to be stopped, and the file would never end.
+const launched: Converter[] = []
+afterEach(() => Promise.all(launched.splice(0).map((c) => c.parar())))
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
 const until = async (f: () => boolean, what: string) => {
   for (let i = 0; i < 400; i++) {
@@ -33,6 +36,7 @@ function bench(how = 'ok', o: { programs?: Partial<Programas>; env?: Record<stri
   const c = new Converter({
     programs: () => programs, env: { ...process.env, FAKE_CONVERT: how, FAKE_LOG: log, ...o.env }, tell: (x) => { said.push(x) }, grace: o.grace ?? 3000,
   })
+  launched.push(c)
   return {
     c, project, target: join(folder, 'new one'), said, programs,
     calls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { pid: number; args: string[]; executors: string | null }),
