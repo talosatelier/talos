@@ -713,10 +713,10 @@ with their source:
 - A simulator with its own motor model must not add its numbers to these.
 - `simula` uses none of them: its verdict does not depend on them.
 
-A motor whose datasheet does not carry it is exported as before, byte by byte: no inertia, no friction, no damping, and all its
-torque at 5° of error, which is assumed. It swings around where it is told to stay: 0.84° peak to peak on a knee lying flat, the
-same in MuJoCo and in Newton. Whoever simulates has to add their own `damping` in that `<joint>` of their copy. A block with a
-number missing is not exported (`ficha_invalida`).
+A motor whose datasheet does not carry it goes in `robot.xml` and in `robot.usdc` as before, byte by byte: no inertia, no friction, no
+damping, and all its torque at 5° of error, which is assumed. It swings around where it is told to stay: 0.84° peak to peak on a knee
+lying flat, the same in MuJoCo and in Newton. Whoever simulates has to add their own `damping` in that `<joint>` of their copy. A block
+with a number missing is not exported (`ficha_invalida`).
 
 **The time step and the integrator.** Without those data, a servo that gives all its torque at 5° of error is a very stiff spring
 for links of a few grams, and nothing damps it. With MuJoCo's default 2 ms, a three-servo leg spun out of control. So `<option timestep>` is
@@ -816,7 +816,8 @@ had when let go. «In C» is the model Newton 1.0.0 makes from the USD, integrat
 The motion is chaotic: from one program to another the figure changes, not that it grows. With contacts, `implicitfast` in
 Newton gives ×4.9 from 20° and ×2.0 from 40°.
 
-PhysX (Isaac Sim, Isaac Lab) has its own integrator: there the energy was not measured, and nothing is promised.
+PhysX (Isaac Sim's, and Isaac Lab's unless it is given Newton) has its own integrator: there the energy was not measured, and
+nothing is promised.
 
 **With the XL330's data**, on 23-12-2026, on the CPU, the two-servo leg let go from 40° for 2 s at 2 ms (nothing touches on the
 way). In all of them the four numbers arrive once and as in the datasheet; in Newton, changing PhysX's names does nothing:

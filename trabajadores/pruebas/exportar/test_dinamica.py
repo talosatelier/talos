@@ -32,6 +32,20 @@ USD = {"newton:armature": 0.001609, "newton:friction": 0.01909, "newton:damping"
        "physxJointAxis:angular:staticFrictionEffort": 0.01909, "physxJointAxis:angular:dynamicFrictionEffort": 0.01909,
        "physxJointAxis:angular:viscousFrictionCoefficient": AMORTIGUA / 57.29577951}
 
+# Lo que decía de un robot sin ningún motor medido el código de 4575d67, y ya no es verdad: TALOS usa esa medida desde que la trae la
+# ficha del XL330, e Isaac Lab 3.0.0 también integra con Newton
+AMORTIGUACION_ANTES = {
+    "mjcf": "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de Rhoban) "
+            "que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna (en una rodilla tumbada, 0,84° de pico a pico, igual "
+            "en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner la suya, con "
+            "`damping` en cada `<joint>`, en una copia de esta carpeta",
+    "usd": "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de "
+           "Rhoban) que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna; en Isaac Sim e Isaac Lab "
+           "esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien simule tiene "
+           "que poner la suya en la junta, con lo que tenga su simulador, y no en el `damping` del motor: ahí cuenta dentro del par "
+           "máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)"}
+PHYSX_ANTES = "Isaac Sim e Isaac Lab integran con PhysX, que es otro: ahí la energía está sin medir."
+
 
 def huella(datos: bytes) -> str:
     return hashlib.sha256(datos).hexdigest()
@@ -102,13 +116,34 @@ class SinDatos(ConProyecto):
                               "cd6f44e6a1782a66954f16be77d17afaa3a3c1bc55fc5d097237120bde7f054b"), (huella(mjcf.escribir(a_mano()).encode()),
                                                huella((Path(t) / "robot.usdc").read_bytes())))
 
-    def test_lo_que_dice_exportado_json_es_lo_de_antes(self):
+    def textos(self, formato: str) -> list:
+        x = json.loads((self.hacer(ficheros("pata"), False, formato) / "exportado.json").read_bytes())
+        return [list(x), x["paso"]["que_es"], x["comprobado"], x["supuestos"], x["no_cubre"], x["avisos"]]
+
+    def test_lo_que_dice_exportado_json_es_lo_de_antes_menos_lo_que_dejo_de_ser_verdad(self):
+        """La huella es la de entonces en cuanto se ponen otra vez las frases de entonces: no cambia nada más."""
         for formato, es in (("mjcf", "ea972388c50f54f79032386fd3f9d079335f131146c6ecd7c89591b821645abf"),
                             ("usd", "0239b79e42f1922fb2c4031dbba01b8e3b3fb7ca5866855e4484c6d7e46cd062")):
             with self.subTest(formato):
-                x = json.loads((self.hacer(ficheros("pata"), False, formato) / "exportado.json").read_bytes())
-                textos = [list(x), x["paso"]["que_es"], x["comprobado"], x["supuestos"], x["no_cubre"], x["avisos"]]
+                claves, paso, comprobado, supuestos, no_cubre, avisos = self.textos(formato)
+                [i] = [i for i, t in enumerate(no_cubre) if t.startswith("amortiguación:")]
+                no_cubre[i] = AMORTIGUACION_ANTES[formato]
+                if formato == "usd":
+                    paso, veces = re.subn(r"PhysX \(.*sin medir\.", PHYSX_ANTES, paso)
+                    self.assertEqual(1, veces)
+                textos = [claves, paso, comprobado, supuestos, no_cubre, avisos]
                 self.assertEqual(es, huella(json.dumps(textos, ensure_ascii=False).encode()))
+
+    def test_sin_datos_no_dice_que_talos_no_use_la_medida_del_xl330_ni_que_isaac_lab_sea_siempre_physx(self):
+        """La ficha del XL330 que viene con TALOS la trae y se usa: a este robot le falta porque la de SU motor no la trae."""
+        self.assertIn("dinamica", json.loads(R.texto_ficha())["actuador"])
+        for formato in ("mjcf", "usd"):
+            with self.subTest(formato):
+                _, paso, _, _, no_cubre, _ = self.textos(formato)
+                [dice] = [t for t in no_cubre if t.startswith("amortiguación:")]
+                self.assertNotIn("aún no usa", dice)
+                self.assertRegex(dice, "ningún motor de este robot trae en su ficha.*`actuador.dinamica`.*XL330 que viene con TALOS sí")
+                self.assertNotRegex(f"{paso} {dice}", "Isaac Sim e Isaac Lab( integran|,? que integran| esa)")
 
     def test_la_rodilla_sin_el_bloque_no_lleva_nada_de_el(self):
         e = self.exportar(con_ficha("rodilla", lambda x: x["actuador"].pop("dinamica")))
@@ -215,6 +250,7 @@ class Dice(ConProyecto):
             self.assertRegex(" ".join(x["supuestos"]), "de fábrica.*cámbiala")
             self.assertRegex(" ".join(x["no_cubre"]), "crece con la carga.*TALOS no lo ha comprobado")
             self.assertRegex(x["paso"]["que_es"], "RK4.*no hace falta")
+            self.assertNotIn("Isaac Sim e Isaac Lab, que integran con PhysX", x["paso"]["que_es"])       # el 3.0.0, también con Newton
 
     def test_con_unos_si_y_otros_no(self):
         for x in self.los_dos(mezcla()):
