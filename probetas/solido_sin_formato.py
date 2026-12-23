@@ -18,7 +18,7 @@ else:
 
 FICHA = {
     "nombre": "solido_sin_formato",
-    "que_prueba": "Un fichero que no es ni STEP ni STL donde va el STEP: no se admite.",
+    "que_prueba": "A file that is neither STEP nor STL where the STEP should be: it is not accepted.",
     "cotas": {"bytes": 43},
     "caso": "ni-step-ni-stl",
 }

@@ -29,7 +29,7 @@ _NS = ('xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
 
 FICHA = {
     "nombre": "proyecto_escalado",
-    "que_prueba": "Un proyecto que se abre pero tiene su objeto escalado: no es de un tipo admitido.",
+    "que_prueba": "A project that opens but has its object scaled: it is not of an accepted type.",
     "cotas": {"escala": ESCALA, "items": 1, "objetos": 1},
     "caso": "proyecto-escalado",
 }

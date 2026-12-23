@@ -22,7 +22,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_pared_fina",
-    "que_prueba": "La tibia con 1,4 mm de pared en el rebaje no aguanta el par de bloqueo aunque vaya tumbada y maciza.",
+    "que_prueba": "The tibia with a 1.4 mm wall in the recess does not hold the stall torque even lying down and "
+                  "solid.",
     "cotas": dict(R.cotas(PA.SANA), rebaje_grosor_mm=1.4),
     "caso": "rodilla-pared-fina",
 }

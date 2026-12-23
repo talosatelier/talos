@@ -24,7 +24,7 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_id_repetido",
-    "que_prueba": "Dos cuerpos con el mismo identificador: el conjunto no vale.",
+    "que_prueba": "Two bodies with the same identifier: the assembly is not valid.",
     "cotas": {"identificador_repetido": "muslo"},
     "caso": "conjunto-id-repetido",
 }

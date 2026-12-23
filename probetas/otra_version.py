@@ -29,11 +29,11 @@ RADIO, LADOS, ALTO = 8.0, 2048, 3.0
 
 def ficha(version: str = VERSION) -> dict:
     if version not in VERSIONES:
-        raise _malla.ErrorProbeta(f"versión desconocida «{version}»: una de {', '.join(VERSIONES)}")
+        raise _malla.ErrorProbeta(f"unknown version «{version}»: one of {', '.join(VERSIONES)}")
     ancho = 0.0 if version == "sin_rendija" else float(version.rsplit("_", 2)[1] + "." + version.rsplit("_", 1)[1])
     return {
         "nombre": "otra_version",
-        "que_prueba": "Versiones de un disco con la misma caja y otra forma: rendija, ranura interior o nada.",
+        "que_prueba": "Versions of a disc with the same box and another shape: slit, inner slot or nothing.",
         "cotas": {"version": version, "ancho_mm": ancho, "largo_mm": 0.0 if not ancho else 3.0,
                   "diametro_mm": 2 * RADIO, "lados": LADOS, "alto_mm": ALTO},
         "caso": None,
@@ -56,4 +56,4 @@ def generar(carpeta: Path, version: str = VERSION) -> list[Path]:
 
 if __name__ == "__main__":
     sys.exit(_malla.principal("otra_version", generar, ficha, argumentos=(
-        ("--version", str, VERSION, "una de " + ", ".join(VERSIONES)),)))
+        ("--version", str, VERSION, "one of " + ", ".join(VERSIONES)),)))

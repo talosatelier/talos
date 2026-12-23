@@ -17,7 +17,7 @@ else:
 
 FICHA = {
     "nombre": "conjunto_rodilla_step_truncado",
-    "que_prueba": "Un sólido del conjunto cortado a medias.",
+    "que_prueba": "A solid of the assembly cut halfway.",
     "cotas": {"cortado": R.TIBIA, "fraccion": 0.5},
     "caso": "step-truncado",
 }

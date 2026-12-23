@@ -22,7 +22,7 @@ ALTO = 0.05
 
 FICHA = {
     "nombre": "lamina_0_05",
-    "que_prueba": "Una pieza más fina que la primera capa: el laminador no saca ninguna capa de ella.",
+    "que_prueba": "A part thinner than the first layer: the slicer produces no layer from it.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
     "caso": "lamina-mas-fina-que-una-capa",
 }

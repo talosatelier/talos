@@ -32,7 +32,8 @@ def conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_rodilla_cabeza_en_el_aire",
-    "que_prueba": "Un M2x8 en plato_1 con la cabeza 2 mm por encima de la tibia: no sujeta (la cabeza no apoya).",
+    "que_prueba": "An M2x8 at plato_1 with its head 2 mm above the tibia: it does not hold the part (the head rests "
+                  "on nothing).",
     "cotas": {**R.cotas(RODILLA), "tornillo_plato_1": "M2x8", "cabeza_en_el_aire_mm": EN_EL_AIRE},
     "caso": "rodilla-cabeza-en-el-aire",
 }

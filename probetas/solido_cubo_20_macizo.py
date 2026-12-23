@@ -21,7 +21,7 @@ CAMBIOS = {"sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}
 
 FICHA = {
     "nombre": "solido_cubo_20_macizo",
-    "que_prueba": "El cubo de 20 mm con el recibo de su malla laminada al 100 % de relleno.",
+    "que_prueba": "The 20 mm cube with the receipt of its mesh sliced at 100 % infill.",
     "cotas": {"lado_mm": 20.0, "volumen_mm3": 8000.0, "relleno_pct": 100},
     "caso": "cubo-macizo-masa-cuadra",
 }

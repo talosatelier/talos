@@ -39,7 +39,7 @@ ALTO = 3.0
 
 FICHA = {
     "nombre": "banco_huecos",
-    "que_prueba": "Muescas, rendijas en pared fina, agujeros pasantes, una holgura de 0,02 y un eje en su casquillo.",
+    "que_prueba": "Notches, slits in a thin wall, through holes, a 0.02 clearance and a shaft in its bushing.",
     "cotas": {"ranuras_mm": [list(r) for r in RANURAS], "ranuras_someras_mm": [list(r) for r in SOMERAS],
               "rendijas_mm": list(RENDIJAS), "agujeros_mm": list(AGUJEROS), "agujero_cuadrado_mm": 0.3,
               "ranurado_mm": [0.2, 2.0], "holgura_mm": HOLGURA, "holgura_eje_mm": (CASQUILLO - EJE) / 2,

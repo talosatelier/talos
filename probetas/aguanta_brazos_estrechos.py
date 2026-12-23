@@ -19,7 +19,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_brazos_estrechos",
-    "que_prueba": "Los brazos no aguantan en su arranque, junto al disco del plato: la viga da 9,26 MPa y la esquina la sube.",
+    "que_prueba": "The arms do not hold at their root, next to the disc of the plate: the beam gives 9.26 MPa and "
+                  "the corner raises it.",
     "cotas": {"barra_ancho_mm": 10.6, "barra_grueso_mm": 3.0, "disco_d_mm": 18.0},
     "caso": "brazos-estrechos",
 }

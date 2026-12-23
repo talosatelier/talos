@@ -22,8 +22,9 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_de_serie",
-    "que_prueba": "La rodilla de serie no aguanta: el brazo delantero de la tibia, de pie y con 1,4 mm en el rebaje, con el par de bloqueo.",
-    "cotas": dict(R.cotas(), rebaje_grosor_mm=1.4, tibia="de pie, relleno 15 %"),
+    "que_prueba": "The default knee does not hold: the front arm of the tibia, standing and with 1.4 mm in the "
+                  "recess, at the stall torque.",
+    "cotas": dict(R.cotas(), rebaje_grosor_mm=1.4, tibia="standing, 15 % infill"),
     "caso": "rodilla-de-serie",
 }
 

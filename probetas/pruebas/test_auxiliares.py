@@ -38,7 +38,8 @@ class Auxiliares(ConCarpeta):
                 self.assertIn(ruta, [*pet.get("piezas", []), *[pet.get(k) for k in ("proyecto", "reglas", "aceptados")]])
                 primero = next(i for i, c in casos.items() if ruta in [*c["peticion"].get("piezas", []), *[
                     c["peticion"].get(k) for k in ("proyecto", "reglas", "aceptados")]])
-                self.assertEqual(ficha["caso"], primero, "la ficha lleva el primer caso de la tabla que la nombra")
+                self.assertEqual(ficha["caso"], primero, "the datasheet carries the first case of the table that "
+                                                         "names it")
                 if nombre in SIN_BAMBU:
                     self.assertEqual([p.name for p in self.generar(nombre)], [Path(ruta).name])
 
@@ -86,7 +87,7 @@ class Auxiliares(ConCarpeta):
                 self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
 
     def test_aceptados_uno_sin_proyecto_es_error_llano(self):
-        with self.assertRaisesRegex(_malla.ErrorProbeta, "hace falta --proyecto"):
+        with self.assertRaisesRegex(_malla.ErrorProbeta, "--proyecto is required"):
             self.generar("aceptados_uno")
         r = subprocess.run([sys.executable, str(RAIZ / "probetas" / "aceptados_uno.py"), "--salida", str(self.tmp)],
                            capture_output=True, text=True, timeout=120)
@@ -119,7 +120,7 @@ class Auxiliares(ConCarpeta):
     def test_proyecto_dos_filamentos_sin_bambu_es_error_llano(self):
         env = {k: v for k, v in os.environ.items() if k != "BAMBU_APPIMAGE"}
         with mock.patch.dict(os.environ, env, clear=True):
-            with self.assertRaisesRegex(_malla.ErrorProbeta, "no se generó el proyecto de dos filamentos"):
+            with self.assertRaisesRegex(_malla.ErrorProbeta, "the two-filament project was not generated"):
                 self.generar("proyecto_dos_filamentos")
         salida = self.tmp / "vacia"
         salida.mkdir()

@@ -17,7 +17,7 @@ else:
 
 FICHA = {
     "nombre": "solido_malla_dos_cuerpos",
-    "que_prueba": "Dos cuerpos en un STL no son una pieza.",
+    "que_prueba": "Two bodies in one STL are not one part.",
     "cotas": {"solidos": 2, "separacion_mm": 10.0},
     "caso": "malla-stl-dos-cuerpos",
 }

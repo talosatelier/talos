@@ -105,8 +105,8 @@ def impresion_sintetica(ruta: str, step: bytes, ajustes: dict | None = None) -> 
     puestos = set(_hojas(cambios))
     vacios = {c for c in _hojas(cambios) if _valor(cambios, c) is None}
     imp["faltan"] = sorted((set(imp["faltan"]) - puestos) | vacios)
-    imp["origen"] = ("SINTÉTICO (probetas/_aguanta.py): el laminador falso no da estos ajustes; se completan con los "
-                     "del recibo de verdad de Bambu Studio 02.08.02.61 con el proyecto neutro. " + imp["origen"])
+    imp["origen"] = ("SYNTHETIC (probetas/_aguanta.py): the fake slicer does not give these settings; they are filled in "
+                     "with those of the real receipt from Bambu Studio 02.08.02.61 with the neutral project. " + imp["origen"])
     return S._json(rec)
 
 
@@ -133,7 +133,7 @@ def simulacion(ficheros: dict, peticion: dict | None = None) -> dict:
         trabajo = MC.SC.montar(lanzar, base, entradas, None, None, orden="simula", version=_version("simula"))
         rec = simula(trabajo, base, salida)
         if rec["datos"].get("cargas") is None:
-            raise _malla.ErrorProbeta(f"simula no dejó el fichero de cargas: {rec['codigo']}: {rec['mensaje']}")
+            raise _malla.ErrorProbeta(f"simula did not leave the loads file: {rec['codigo']}: {rec['mensaje']}")
         rec = MC.SC.completar(rec, trabajo, salida)
         rec["contexto"].update(S.CONTEXTO)
         return {CARGAS: (salida / CARGAS).read_bytes(), SIMULACION: S._json(rec)}
@@ -164,14 +164,14 @@ def impresiones_reales(steps: dict, appimage: Path, cambios: dict | None = None)
         try:
             proyecto_neutro.generar(appimage, lanzar / "proyecto.3mf", trabajo=str(Path(t) / "neutro"))
         except (proyecto_neutro.ErrorNeutro, OSError) as e:
-            raise _malla.ErrorProbeta(f"no se generó el proyecto neutro: {e}") from e
+            raise _malla.ErrorProbeta(f"the neutral project was not generated: {e}") from e
         for i, (ruta, step) in enumerate(steps.items()):
             (lanzar / ruta).parent.mkdir(parents=True, exist_ok=True)
             (lanzar / ruta).write_bytes(step)
             x = MC.se_imprime_de_verdad(Path(t) / f"imp{i}", lanzar, ruta, (cambios or {}).get(ruta, {}), appimage)
             lam = (x["rec"].get("datos") or {}).get("laminado")
             if not isinstance(lam, dict) or "error" in lam:
-                raise _malla.ErrorProbeta(f"se_imprime no laminó {ruta}: {x['rec']['mensaje']}")
+                raise _malla.ErrorProbeta(f"se_imprime did not slice {ruta}: {x['rec']['mensaje']}")
             out[ruta] = S._json(x["rec"])
     return out
 
@@ -194,7 +194,7 @@ def ficheros(r: R.Rodilla = R.SERIE, c: dict | None = None, *, modo: str = "sint
     elif modo == "sintetico":
         imp = {r_: impresion_sintetica(r_, b, (ajustes or {}).get(r_)) for r_, b in steps.items()}
     else:
-        raise _malla.ErrorProbeta(f"modo desconocido: {modo}")
+        raise _malla.ErrorProbeta(f"unknown mode: {modo}")
     for r_, b in steps.items():
         out[IMPRESIONES[r_]] = imp[r_]
         out[PS.MEDIDAS[r_]] = PS.recibo_de_medir(r_, b, imp[r_])

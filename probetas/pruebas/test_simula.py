@@ -109,7 +109,7 @@ class ProbetasDeSimula(ConCarpeta):
         f = json.loads(PS.ficha_toda_medida())
         self.assertEqual(errores(f, ESQUEMA_FICHA), [])
         self.assertEqual(f["actuador"]["par_bloqueo"][1]["par_nm"]["estado"], "medido")
-        self.assertIn("SINTÉTICO", f["actuador"]["par_bloqueo"][1]["par_nm"]["nota"])
+        self.assertIn("SYNTHETIC", f["actuador"]["par_bloqueo"][1]["par_nm"]["nota"])
         self.assertEqual(f["centro_de_masas_mm"]["estado"], "medido")
 
     @mock.patch.dict(os.environ, SIN_BAMBU, clear=True)

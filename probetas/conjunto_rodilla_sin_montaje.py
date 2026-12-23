@@ -24,7 +24,8 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_rodilla_sin_montaje",
-    "que_prueba": "Sin montaje no hay «pasa»: no chocar montado no es poderse montar.",
+    "que_prueba": "Without assembly steps there is no «pasa»: not colliding once assembled does not mean it can be "
+                  "assembled.",
     "cotas": {**R.cotas(R.SERIE), "pasos_de_montaje": 0},
     "caso": "rodilla-sin-montaje",
 }

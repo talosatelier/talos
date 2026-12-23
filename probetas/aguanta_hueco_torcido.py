@@ -19,7 +19,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_hueco_torcido",
-    "que_prueba": "Los dos lados flexan cada uno por su cuenta y con secciones de viga no se sabe cuánto: no se da coeficiente.",
+    "que_prueba": "The two sides bend each on its own, and beam sections cannot tell by how much: no coefficient is "
+                  "given.",
     "cotas": {"lado_mm": 4.0, "grueso_mm": 5.0, "abre_mm": 16.0, "masa_g": 1000.0},
     "caso": "hueco-de-lados-torcidos",
 }

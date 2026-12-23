@@ -21,7 +21,7 @@ else:
 
 FICHA = {
     "nombre": "conjunto_rodilla_zona_invadida",
-    "que_prueba": "Una zona de ficha de fuente ocupada por la tibia montada.",
+    "que_prueba": "A datasheet zone with status `fuente`, occupied by the assembled tibia.",
     "cotas": {**R.cotas(R.SERIE), "zonas_como": "fuente"},
     "caso": "rodilla-zona-invadida",
 }
@@ -31,7 +31,7 @@ def ficha_con_zonas_de_fuente() -> bytes:
     f = json.loads(R.texto_ficha())
     for z in f["zonas"]:
         z["estado"] = "fuente"
-        z["nota"] = "PRUEBA: la zona entera como fuente para provocar zona_invadida; en la ficha de verdad es supuesto."
+        z["nota"] = "TEST: the whole zone as `fuente` to trigger zona_invadida; in the real datasheet it is an assumption."
     return R.texto_json(f)
 
 

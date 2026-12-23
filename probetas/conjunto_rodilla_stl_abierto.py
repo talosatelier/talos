@@ -23,7 +23,7 @@ PETICION = {"solidos": [MUSLO, R.TIBIA]}                  # lo que cambia el cas
 
 FICHA = {
     "nombre": "conjunto_rodilla_stl_abierto",
-    "que_prueba": "Una pieza en STL a la que le falta un triángulo: rechazo con solido_ilegible, sin reparar.",
+    "que_prueba": "A part in STL with one triangle missing: rejected with solido_ilegible, without repairing it.",
     "cotas": {"abierta": MUSLO, "triangulos_quitados": 1},
     "caso": "stl-abierto",
 }

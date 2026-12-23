@@ -20,7 +20,7 @@ else:
 
 FICHA = {
     "nombre": "solido_cubo_20_laminado_de_stl",
-    "que_prueba": "El cubo de 20 mm con su malla y el recibo del laminado de verdad de esa malla.",
+    "que_prueba": "The 20 mm cube with its mesh and the receipt of really slicing that mesh.",
     "cotas": {"lado_mm": 20.0, "volumen_mm3": 8000.0},
     "caso": "cubo-con-laminado-de-stl",
 }

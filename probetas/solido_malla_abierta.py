@@ -18,7 +18,7 @@ else:
 
 FICHA = {
     "nombre": "solido_malla_abierta",
-    "que_prueba": "Una malla a la que le falta un triángulo no es un sólido.",
+    "que_prueba": "A mesh with one triangle missing is not a solid.",
     "cotas": {"triangulos_quitados": 1, "aristas_abiertas": 3},
     "caso": "malla-stl-abierta",
 }

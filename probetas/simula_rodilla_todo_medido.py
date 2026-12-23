@@ -22,7 +22,8 @@ else:
 
 FICHA = {
     "nombre": "simula_rodilla_todo_medido",
-    "que_prueba": "Con todo dato de ficha medido y las masas de los tornillos declaradas, sostiene y pasa.",
+    "que_prueba": "With every datasheet value measured and the screw masses declared, there is enough torque and it "
+                  "passes.",
     "cotas": dict(R.cotas(), pie_g=100, pie_mm=42, tornillo_g=0.3),
     "caso": "todo-medido-sostiene",
 }

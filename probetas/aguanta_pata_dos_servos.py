@@ -19,8 +19,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_pata_dos_servos",
-    "que_prueba": "La misma pata: corre con el servo de la cadera al revés y, en bloqueo_rodilla, el par añadido "
-                  "pasa por todos los cortes hasta la cadera (D-062).",
+    "que_prueba": "The same leg: it runs with the hip servo the other way round and, in bloqueo_rodilla, the added "
+                  "torque goes through every cut up to the hip (D-062).",
     "cotas": {"entre_ejes_mm": P2.RODILLA_X, "carga_g": P2.CARGA_G, "carga_a_la_cadera_mm": P2.CARGA_X,
               "par_bloqueo_nm": P2.PAR_BLOQUEO_NM},
     "caso": "pata-dos-servos",
