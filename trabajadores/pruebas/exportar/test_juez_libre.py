@@ -4,15 +4,19 @@ orígenes y las envolventes reducidas). Lo demás lo mira igual que con la base 
 from __future__ import annotations
 
 import math
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
-from pxr import Gf, UsdGeom, Vt
+from pxr import Gf, Usd, UsdGeom, Vt
 from pxr import UsdPhysics as P
 from scipy.spatial import ConvexHull
 
+from talos_trabajadores.comun import solido as S
 from talos_trabajadores.comun.demostracion import Fallo
-from talos_trabajadores.exportar import juez_usd
+from talos_trabajadores.comun.solido import cq
+from talos_trabajadores.exportar import juez_usd, libre, mallas, usd
 
 from ._comun import R, bipedo, declaracion
 from ._comun import proyecto as ficheros
@@ -210,7 +214,31 @@ def apinados(s):
     envolver(s, v[ConvexHull(v.astype(float)).vertices])
 
 
+def nudge(s):
+    """One vertex of what collides, moved to the next 32-bit number."""
+    v, faces = leer(s)
+    v[7, 1] = np.nextafter(v[7, 1], np.float32(1))
+    poner(s, v, faces)
+
+
+def flip(s):
+    v, faces = leer(s)
+    faces[3] = faces[3][::-1]
+    poner(s, v, faces)
+
+
+def cover_twice(s):
+    """Its largest face once more, from the front and from behind: every edge still has its opposite one."""
+    v, faces = leer(s)
+    a, b, c = v[faces].astype(float).transpose(1, 0, 2)
+    largest = faces[np.argmax(np.linalg.norm(np.cross(b - a, c - a), axis=1))]
+    poner(s, v, np.vstack([faces, largest, largest[::-1]]))
+
+
 DE_LO_QUE_CHOCA = {
+    "a vertex moved as little as can be written": (nudge, "vértices que no son de su malla"),
+    "a face turned over": (flip, "no cierra"),
+    "a face twice more, front and back": (cover_twice, "no es una envolvente"),
     "la malla entera": (lambda s: poner(s, *leer(s, "visual")), "y caben 64"),
     "un vértice menos": (lambda s: envolver(s, np.delete(leer(s)[0], 5, axis=0)), "le faltan vértices que sí caben"),
     "solo 16 vértices": (lambda s: envolver(s, leer(s)[0][:16]), "le faltan vértices que sí caben"),
@@ -247,6 +275,93 @@ class LoQueChoca(ConUnoBueno):
                 with self.assertRaisesRegex(Fallo, dice) as e:
                     self.juzgar(camino)
                 self.assertEqual("no_cuadra", e.exception.codigo)
+
+
+# ---- what collides of one part, without the rest of the robot --------------------------------------------------------
+def mesh(solid, placed: dict | None = None) -> np.ndarray:
+    """The triangles (n, 3, 3), in metres, the command makes for that solid placed there."""
+    with tempfile.TemporaryDirectory() as t:
+        mallas.hacer(S, "p", solid.val().wrapped, placed or {"posicion_mm": [0, 0, 0]}, None, Path(t))
+        return mallas.leer(Path(t) / "p.stl")["vertices"].copy()
+
+
+def hull_of(triangles: np.ndarray) -> np.ndarray:
+    return libre.ligera(triangles.reshape(-1, 3))
+
+
+def judge(seen: np.ndarray, collides: np.ndarray, origin=(0, 0, 0)) -> float:
+    """What the judge says of `collides`, written as the command writes it, with its body's origin at `origin`: the mm it falls short."""
+    stage, prims = Usd.Stage.CreateInMemory(), []
+    for name, triangles in (("visual", seen), ("choque", collides)):
+        g = usd._malla(stage, f"/{name}", triangles, np.asarray(origin, dtype=float))
+        g.CreateExtentAttr(UsdGeom.Boundable.ComputeExtentFromPlugins(g, Usd.TimeCode.Default()))
+        prims.append(g.GetPrim())
+    return juez_usd._reducida(prims[1], prims[0], "p")
+
+
+def falls_short(seen: np.ndarray, collides: np.ndarray) -> float:
+    """The mm from `collides` to the vertex of `seen` farthest from it, not the way the judge does it: the foot of the perpendicular on each
+    corner, edge and face of its hull, by least squares, when it falls inside."""
+    v, points = (np.unique(t.reshape(-1, 3), axis=0).astype(float) * 1000 for t in (collides, seen))
+    points, faces = points[ConvexHull(points).vertices], ConvexHull(v).simplices
+    near = np.full(len(points), np.inf)
+    for start, others in ((v[faces[:, 0]], np.zeros((len(faces), 0, 3))),                     # a corner; every one starts some face
+                          (v[faces].reshape(-1, 3), v[np.roll(faces, -1, axis=1)].reshape(-1, 1, 3)),
+                          (v[faces[:, 0]], v[faces[:, 1:]])):
+        sides, away = others - start[:, None], points[:, None] - start
+        weights = np.einsum("ijk,jkl->ijl", away, np.linalg.pinv(sides))
+        distance = np.linalg.norm(away - np.einsum("ijl,jlk->ijk", weights, sides), axis=2)
+        inside = (weights >= 0).all(axis=2) & (weights.sum(axis=2) <= 1)
+        near = np.minimum(near, np.where(inside, distance, np.inf).min(axis=1))
+    return float(near.max())
+
+
+W = cq.Workplane
+ROUNDED = {"cylinder": W().circle(10).extrude(50), "disc": W().circle(20).extrude(3), "cone": W(obj=cq.Solid.makeCone(10, 5, 30)),
+           "rounded box": W().box(40, 20, 8).edges("|Z").fillet(4), "oval foot": W().ellipse(25, 12).extrude(5)}
+SMALL = {"6 × 6 × 3 pad": W().box(6, 6, 3).edges().fillet(1), "Ø4 ball": W().sphere(2),
+         "Ø5 button": W().circle(2.5).extrude(2).edges(">Z").fillet(1),
+         "pointed Ø2 pin": W().circle(1).extrude(10).faces(">Z").chamfer(0.5),
+         "Ø2 hook": W("XZ").circle(1).revolve(180, (6, 0, 0), (6, 1, 0)),
+         "40 × 20 × 8 box, edges of 1": W().box(40, 20, 8).edges().fillet(1)}
+AT_AN_ANGLE = {"posicion_mm": [0, 15, 60], "giro": {"eje": [1, 2, 3], "grados": 35}}
+
+
+class PartByPart(unittest.TestCase):
+    def test_a_rounded_part_at_an_angle_is_good(self):
+        """Its hull splits each flat end into triangles a few microns wide, and rounding to 32 bits tilts them: that is no fault."""
+        for name, solid in ROUNDED.items():
+            for degrees in (35, 50, 65):
+                with self.subTest(name, degrees=degrees):
+                    seen = mesh(solid, {**AT_AN_ANGLE, "giro": {"eje": [1, 2, 3], "grados": degrees}})
+                    self.assertLess(judge(seen, hull_of(seen), [0, 0, 0.12]), 0.3)
+
+    def test_what_is_missing_is_the_true_distance_also_in_parts_of_a_few_millimetres(self):
+        for name, solid in SMALL.items():
+            with self.subTest(name):
+                seen = mesh(solid)
+                collides = hull_of(seen)
+                short = falls_short(seen, collides)
+                self.assertGreater(short, 0.01, "if nothing is missing, this looks at nothing")
+                self.assertAlmostEqual(short, judge(seen, collides), delta=1e-6)
+
+    def test_a_vertex_pushed_inwards_is_seen(self):
+        """Even if the mesh that is seen had it in the same place, which another check looks at. 2 µm are enough, at an angle too."""
+        seen = mesh(ROUNDED["cylinder"], AT_AN_ANGLE)
+        collides = hull_of(seen)
+        which = collides[0, 0].copy()
+        inwards = seen.reshape(-1, 3).mean(axis=0) - which
+        for t in (seen, collides):
+            t[(t == which).all(axis=2)] += (inwards / np.linalg.norm(inwards) * 2e-6).astype(np.float32)
+        with self.assertRaisesRegex(Fallo, "no es una envolvente"):
+            judge(seen, collides, [0, 0, 0.12])
+
+    def test_all_in_one_plane_is_not_a_hull(self):
+        seen = mesh(W().box(40, 20, 8))
+        v = np.unique(seen.reshape(-1, 3), axis=0)
+        a, b, c, d = v[v[:, 2] == v[:, 2].min()][[0, 1, 3, 2]]
+        with self.assertRaisesRegex(Fallo, "no es una envolvente"):
+            judge(seen, np.array([(a, b, c), (a, c, d), (a, c, b), (a, d, c)]))
 
 
 if __name__ == "__main__":

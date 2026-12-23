@@ -14,13 +14,15 @@ from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
+from talos_trabajadores.comun.solido import cq
 from talos_trabajadores.exportar import juez, libre, paso, usd
 
-from ._comun import bipedo, cambiado, girar
+from ._comun import BIPEDO, SO, bipedo, cambiado, girar
 from ._comun import proyecto as ficheros
 from .test_usd import ConUsd, Usado, a_mundo, abrir
 
 LIBRE = {"base_libre": True}
+W = cq.Workplane
 
 
 def movido(u: Usado, base: str, grados: dict) -> dict:
@@ -136,6 +138,22 @@ class BaseLibre(ConLibre):
         for u, hay in ((fija, None), (suelta, 0.0)):
             for ruta in u.que_chocan:
                 self.assertEqual(hay, u.etapa.GetPrimAtPath(ruta).GetAttribute("newton:contactGap").Get(), ruta)
+
+    def test_with_rounded_parts_at_an_angle_and_feet_of_a_few_millimetres(self):
+        """Legs with rounded edges opened 6°, and pads with rounded edges for feet: not the shapes that come out of boxes."""
+        def rounded(x0, y0, z0, x1, y1, z1):
+            box = W(origin=((x0 + x1) / 2, (y0 + y1) / 2, z0)).box(x1 - x0, y1 - y0, z1 - z0, centered=(True, True, False))
+            return (box.edges().fillet(1) if z1 - z0 < 5 else box.edges("|Z").fillet(3.99)).val()
+
+        def open_legs(c):
+            for p, degrees in zip(c["piezas"], (0, -6, 0, 6, 0), strict=True):
+                if degrees:
+                    p["colocacion"]["giro"] = {"eje": [1, 0.4, 0], "grados": degrees}
+        with mock.patch.object(SO, "caja", rounded), mock.patch.dict(BIPEDO, pie_i=(-3, 12, 0, 3, 18, 3), pie_d=(-3, -18, 0, 3, -12, 3)):
+            u = self.exportar_libre(bipedo(open_legs))
+        short = {p["id"]: p["envolvente_corta_mm"] for p in u.json["piezas"]}
+        self.assertGreater(short["pie_i"], 0.01)
+        self.assertLess(max(short.values()), 0.15)
 
     def test_solo_en_usd(self):
         with self.assertRaises(PeticionMala) as e:

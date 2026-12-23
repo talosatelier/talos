@@ -19,7 +19,7 @@ from __future__ import annotations
 import numpy as np
 import trimesh
 from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics
-from scipy.spatial import ConvexHull
+from scipy.spatial import ConvexHull, QhullError
 
 from ..comun.codigos import Parada
 from ..comun.demostracion import Fallo
@@ -40,10 +40,10 @@ CAMPOS = {Sdf.PseudoRootSpec: {"comment", "defaultPrim", "metersPerUnit", "kilog
           Sdf.RelationshipSpec: {"custom", "variability", "targetPaths"}}
 
 # Lo que choca con la base suelta: los vértices con que se quedan Newton 1.6.1 y MuJoCo Warp de cada envolvente, y lo que puede
-# faltarle, sobre la diagonal de su pieza (una esfera, repartidos por igual, se queda en un 1 %)
+# faltarle, sobre la diagonal de su pieza (lo más, medido el 23-12-2026 en 400 bolas y elipsoides: un 1,9 %)
 VERTICES = 64
-CORTA = 0.02
-EN_EL_PLANO_M = 1e-7
+CORTA = 0.025
+EN_EL_PLANO_M = 1e-7               # y, además, lo que mueve los vértices el redondeo a 32 bits
 
 FILTRO, FILTRADOS = "PhysicsFilteredPairsAPI", "physics:filteredPairs"
 CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
@@ -420,20 +420,54 @@ def _reducida(prim, entera, n: str) -> float:
         raise _mal(f"lo que choca de {n} tiene {len(puntos)} vértices, y caben {VERTICES}")
     if not {tuple(p) for p in puntos} <= {tuple(p) for p in todos}:
         raise _mal(f"lo que choca de {n} tiene vértices que no son de su malla")
-    a, b, c = puntos[caras].transpose(1, 0, 2)
-    normales = np.cross(b - a, c - a)
-    largo = np.linalg.norm(normales, axis=1, keepdims=True)
-    normales = (normales / np.where(largo > 0, largo, 1)).T
-    if (puntos @ normales - (a * normales.T).sum(axis=1)).max() > EN_EL_PLANO_M or len(ConvexHull(puntos).vertices) != len(puntos):
+    margen = EN_EL_PLANO_M + 2 * REDONDEO * np.abs(todos).max()
+    try:
+        suya = ConvexHull(puntos)
+    except QhullError:                                             # todos en un plano
+        suya = None
+    if suya is None or not _is_the_hull(puntos, caras, suya, margen):
         raise _mal(f"lo que choca de {n} no es una envolvente")
-    fuera = todos[(todos @ normales - (a * normales.T).sum(axis=1)).max(axis=1) > EN_EL_PLANO_M]
-    falta = max((float(np.linalg.norm(trimesh.triangles.closest_point(puntos[caras], np.tile(p, (len(caras), 1))) - p,
-                                      axis=1).min()) for p in fuera), default=0.0)
-    if falta > EN_EL_PLANO_M and len(puntos) < VERTICES:
+    todos = todos[ConvexHull(todos).vertices]                      # el que más lejos queda es uno de estos
+    sobresale = todos @ suya.equations[:, :3].T + suya.equations[:, 3]
+    if sobresale.max() > margen and len(puntos) < VERTICES:
         raise _mal(f"a lo que choca de {n} le faltan vértices que sí caben")
+    falta = _farthest(todos, suya, sobresale)
     if falta > CORTA * np.linalg.norm(np.ptp(todos, axis=0)):
         raise _mal(f"lo que choca de {n} se queda a {falta * 1000:.3g} mm de su pieza")
     return falta * 1000
+
+
+def _is_the_hull(points, faces, hull, margin: float) -> bool:
+    """Whether `faces`, which close, are the surface of `hull`, the one made here from their `points`: every vertex and the centre of
+    every face lie on it, and the volume and the area are the same, so they cover it once and look outwards. The plane of each written
+    face is of no use: rounding to 32 bits tilts that of a face a few microns wide, and another vertex sticks out of it with nothing
+    wrong. How deep a point lies in the hull, instead, changes no more than twice what the vertices move."""
+    corners = points[faces]
+    depth = -(np.vstack([points, corners.mean(axis=1)]) @ hull.equations[:, :3].T + hull.equations[:, 3]).max(axis=1)
+    a, b, c = corners.transpose(1, 0, 2)
+    normals = np.cross(b - a, c - a)
+    volume, area = np.einsum("ij,ij", a, normals) / 6, np.linalg.norm(normals, axis=1).sum() / 2
+    outline = np.linalg.norm(corners - np.roll(corners, 1, axis=1), axis=2).sum()
+    return bool(np.abs(depth).max() <= margin and abs(volume - hull.volume) <= margin * hull.area
+                and abs(area - hull.area) <= margin * outline)
+
+
+def _farthest(points, hull, above) -> float:
+    """Metres from `hull` to the farthest of `points`. `above`: how far each one is above the plane of each face; the nearest face is one of
+    those it is above. No tolerances: in metres, `trimesh.triangles.closest_point` takes a triangle of 1 mm² for a point."""
+    i, j = np.nonzero(above > 0)
+    if not len(i):
+        return 0.0
+    p, corners = points[i], hull.points[hull.simplices[j]].transpose(1, 0, 2)
+    normals = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+    near, over = np.full(len(i), np.inf), np.ones(len(i), dtype=bool)          # over: its foot falls inside the three edges
+    for k in range(3):
+        away, edge = p - corners[k], corners[(k + 1) % 3] - corners[k]
+        along = np.clip((away * edge).sum(axis=1) / (edge * edge).sum(axis=1), 0, 1)
+        near = np.minimum(near, np.linalg.norm(away - along[:, None] * edge, axis=1))
+        over &= (np.cross(edge, away) * normals).sum(axis=1) >= 0
+    near[over] = np.minimum(near, above[i, j])[over]
+    return float(np.minimum.reduceat(near, np.flatnonzero(np.diff(i, prepend=-1))).max())
 
 
 def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
