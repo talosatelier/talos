@@ -496,7 +496,7 @@ fn contar(
         });
     }
     let registro = registro();
-    if registro.contains("No module named") && registro.contains("talos_trabajadores") {
+    if program_missing(&registro) {
         return Err(mal(
             "sin_programa",
             format!(
@@ -515,6 +515,14 @@ fn contar(
         "cortado",
         format!("No se ha exportado: el programa se ha cortado sin decir por qué ({como})."),
     ))
+}
+
+/// Whether what Python does not find is the program itself. If it is one of its libraries, that is the cause to show.
+fn program_missing(log: &str) -> bool {
+    log.split("No module named ").skip(1).any(|after| {
+        let name = after.split_whitespace().next().unwrap_or_default();
+        ["talos_trabajadores", MODULO].contains(&name.trim_matches(['\'', ')']))
+    })
 }
 
 fn no_se_entiende() -> Fallo {

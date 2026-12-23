@@ -600,3 +600,37 @@ fn the_line_that_opens_it_is_not_run_from_the_project_and_can_be_pasted() {
     ];
     assert_eq!(pasted(&salida(&s)), words);
 }
+
+#[test]
+fn a_missing_library_is_not_taken_for_a_missing_program() {
+    let b = banco("library");
+    let s = correr(&b, &["exportar", ".", "no-library"]);
+    assert_eq!(s.status.code(), Some(3));
+    let e = errores(&s);
+    assert!(
+        e.contains("No module named 'a_library_that_is_not_there'"),
+        "{e}"
+    );
+    assert!(!e.contains("README.md"), "{e}");
+    let s = correr(&b, &["exportar", ".", "no-library", "--json"]);
+    assert_eq!(
+        lineas(&s).pop().unwrap()["fallo"]["codigo"],
+        "cortado",
+        "{e}"
+    );
+
+    // A TALOS from before it could export: there the program is what is missing.
+    let old = b.dir.join("old");
+    std::fs::create_dir_all(old.join("talos_trabajadores")).unwrap();
+    std::fs::write(old.join("talos_trabajadores/__init__.py"), "").unwrap();
+    let argv = json!(["python3", "-S", old.join("correr.py"), "simula"]);
+    let b = Banco::con("exportar-old", ejecutores(argv));
+    let s = correr(&b, &["exportar", ".", "hecho", "--json"]);
+    assert_eq!(s.status.code(), Some(3));
+    assert_eq!(
+        lineas(&s)[0]["fallo"]["codigo"],
+        "sin_programa",
+        "{}",
+        errores(&s)
+    );
+}
