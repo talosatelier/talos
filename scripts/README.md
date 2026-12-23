@@ -196,9 +196,10 @@ The quoted verdict phrases below are the script's literal output, in Spanish.
   even before that, with the cross-check wrong, «EXPEDIENTE NO FIABLE: …», in red);
   the cross-check, and a line with how many things the receipts declare they do not cover and a link to the end; the
   first sheet; table of receipts (in chain order); numbers (mass from `medir`; torque, locking, margin and posture from
-  `simula`; minimum coefficient and the ten lowest from `aguanta`; clearances, sweep, clearance at each step, maximum
-  `hueco_mm` and `zonas` from `encaja` —«—» if the receipt does not carry them, like `encaja` 0.2.0—; slicing findings
-  from `se_imprime`); the «to review» items in the skill's two blocks; «Más láminas» (more sheets: those of the other
+  `simula`; minimum coefficient and the ten lowest from `aguanta` —since 0.7.0, of each connection only its worst and, with
+  a whole robot, of each part too; if the lists do not fit in the receipt, it says what is missing; both point to
+  `salida/filas.json`—; clearances, sweep, clearance at each step, maximum `hueco_mm` and `zonas` from `encaja` —«—» if the
+  receipt does not carry them, like `encaja` 0.2.0—; slicing findings from `se_imprime`); the «to review» items in the skill's two blocks; «Más láminas» (more sheets: those of the other
   angles, if there is more than one); what TALOS does not check (the de-duplicated union of `alcance.no_cubre`,
   complete, folded in `<details>` and open when printed with `::details-content`); design files with their fingerprint
   and the receipt-by-receipt cross-check; the log; the footer (date, versions, folders and the command it was generated

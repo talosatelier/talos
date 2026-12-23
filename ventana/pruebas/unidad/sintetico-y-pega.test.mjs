@@ -83,7 +83,7 @@ test('los recibos salen en el orden del contrato, con caducado, cotejo y versió
   assert.equal(r.recibos.find((x) => x.orden === 'se_imprime' && x.sobre.pieza === 'tapa').generado, null)
   const encaja = r.recibos.find((x) => x.orden === 'encaja')
   assert.equal(encaja.version_orden, '0.4.0')
-  assert.equal(encaja.version_hoy, '0.5.1')
+  assert.equal(encaja.version_hoy, '0.5.2')
   assert.deepEqual(r.faltan.map((f) => `${f.orden}:${f.sobre.pieza ?? 'conjunto'}`), [
     'se_imprime:base', 'se_imprime:soporte', 'medir:base', 'medir:soporte',
   ])

@@ -1,7 +1,7 @@
 {
   "formato": "talos-orden/1",
   "nombre": "encaja",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "descripcion": "Comprueba que un conjunto (piezas STEP o STL) encaja: choques montado y al girar, holguras con nombre, cada tornillo por sus agujeros, sujetando lo que une, alineado con su fijación y con un largo que cabe, y la secuencia de montaje recorrida paso a paso con su aire, el hueco que cierra cada tornillo entre lo que une y las zonas que cada componente necesita libres (conectores, cables).",
   "marcas": {
     "solo_lectura": true,
@@ -60,7 +60,7 @@
     ],
     "properties": {
       "choques": {
-        "description": "Cada choque (volumen común > 0,01 mm³): los dos cuerpos, el volumen común, entre qué valores queda el de los cuerpos de verdad (`volumen_entre_mm3`, desde la revisión F2b-R: el mismo dos veces sin malla; con un cuerpo de OCCT teselado frente a una malla, sus cotas, y solo es choque si la de abajo pasa de 0,01) y dónde salió (`montado`, `barrido` con junta y ángulo, `montaje` con paso y milímetros). De un tornillo contra un componente de su `une`, desde 0.5.1, solo cuenta la cabeza, al girar y al montar: el vástago no se mira, porque la ficha no dibuja su agujero.",
+        "description": "Cada choque (volumen común > 0,01 mm³): los dos cuerpos, el volumen común, entre qué valores queda el de los cuerpos de verdad (`volumen_entre_mm3`, desde la revisión F2b-R: el mismo dos veces sin malla; con un cuerpo de OCCT teselado frente a una malla, sus cotas, y solo es choque si la de abajo pasa de 0,01) y dónde salió (`montado`, `barrido` con junta y ángulo, `montaje` con paso y milímetros). De un tornillo contra un componente de su `une`, desde 0.5.1, solo cuenta la cabeza, al girar y al montar: el vástago no se mira, porque la ficha no dibuja su agujero. Contra la pieza impresa donde rosca (la última de `une`, sin tuerca), desde 0.5.2, también la cabeza, montada y al montar: el vástago no se mira, porque tiene que meterse en ella.",
         "type": "array",
         "items": {
           "type": "object"
@@ -88,7 +88,7 @@
         }
       },
       "montaje": {
-        "description": "Cada paso declarado, en su orden: si entra libre (`libre`: null si en algún tramo hay un choque que la malla teselada no deja decidir, a mirar `volumen_sin_decidir`, o, desde 0.5.1, si montada la cabeza de un tornillo ya está metida en las formas de un componente de su `une`, a mirar `agujero_sin_comprobar`) y, si no, contra qué choca y a cuántos milímetros o si el recorrido es corto (al final, la caja de lo movido contra la forma de lo que sigue puesto, `comun_caja_mm3`); el aire mínimo de lo movido a lo que sigue puesto desde el primer tramo (`aire_min_mm` con `aire_incertidumbre_mm`, `aire_de`, `aire_contra`, `aire_en_mm`; un tornillo contra las piezas que une no cuenta; por encima de 0,2 mm puede ser la distancia entre cajas, una cota inferior). Lo que no entra en ningún paso va en `fuera_de_montaje`.",
+        "description": "Cada paso declarado, en su orden: si entra libre (`libre`: null si en algún tramo hay un choque que la malla teselada no deja decidir, a mirar `volumen_sin_decidir`, o, desde 0.5.1, si montada la cabeza de un tornillo ya está metida en las formas de un componente de su `une`, a mirar `agujero_sin_comprobar`) y, si no, contra qué choca y a cuántos milímetros o si el recorrido es corto (al final, la caja de lo movido contra la forma de lo que sigue puesto, `comun_caja_mm3`; de un tornillo contra la pieza impresa donde rosca, desde 0.5.2, la de su cabeza); el aire mínimo de lo movido a lo que sigue puesto desde el primer tramo (`aire_min_mm` con `aire_incertidumbre_mm`, `aire_de`, `aire_contra`, `aire_en_mm`; un tornillo contra las piezas que une no cuenta; por encima de 0,2 mm puede ser la distancia entre cajas, una cota inferior). Lo que no entra en ningún paso va en `fuera_de_montaje`.",
         "type": "array",
         "items": {
           "type": "object"

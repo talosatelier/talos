@@ -70,6 +70,25 @@ contextBridge.exposeInMainWorld(
   }),
 )
 
+// Exportar para los simuladores (contratos/ventana §9.10), con el mismo trato. `ensenar` no lleva nada: la carpeta la sabe el
+// proceso principal.
+const exportado = ipcRenderer.invoke('talos:exportar:ahora') as Promise<{ turno?: number }>
+contextBridge.exposeInMainWorld(
+  'talosExportar',
+  Object.freeze({
+    quePuede: () => ipcRenderer.invoke('talos:exportar:que-puede'),
+    hacer: async (p: unknown) => ipcRenderer.invoke('talos:exportar:hacer', p, (await exportado).turno ?? null),
+    cancelar: () => ipcRenderer.invoke('talos:exportar:cancelar'),
+    ensenar: () => ipcRenderer.invoke('talos:exportar:ensenar'),
+    alCambiar: (f: unknown) => {
+      if (typeof f !== 'function') return
+      const g = f as (x: unknown) => void
+      ipcRenderer.on('talos:exportar:estado', (_e, x: unknown) => g(x))
+      void ipcRenderer.invoke('talos:exportar:ahora').then(g)
+    },
+  }),
+)
+
 // El lanzador valida cada petición (contrato ventana-agentes-v3 §4); aquí solo se pasa. Al oyente no le llega el
 // objeto de Electron, solo el dato.
 contextBridge.exposeInMainWorld(

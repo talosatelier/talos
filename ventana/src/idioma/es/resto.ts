@@ -12,6 +12,7 @@ export const RESTO = {
   'resto.sim.yaNoEsta': 'Eso ya no está en el proyecto abierto.',
   'resto.sim.noCalcula': 'No se ha podido calcular.',
   'resto.sim.cortado': 'El cálculo se ha cortado sin decir por qué (salida {codigo}).',
+  'resto.sim.noSeEntiende': 'No se entiende lo que ha contestado el programa que calcula.',
   'resto.sim.soloVentana': 'Esto solo lo puede pedir la ventana.',
   'resto.cadena.fueraProyecto': 'No se puede escribir {ruta}: sale de la carpeta del proyecto.',
   'resto.cadena.noEscribe': 'No se puede escribir {ruta} en el proyecto: {codigo}.',
