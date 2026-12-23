@@ -18,10 +18,10 @@ from .juez_usd import _cerca, _ejes, _valor
 
 M, RAD, KG = 1e-6, 1e-6, 1e-6
 NIVEL_M = 0.0005
-# Lo que puede asomar por debajo de lo que choca, que son 64 vértices suyos como mucho, lo que se ve de un pie: sobre la diagonal de sus
-# dos lados cortos. En 25 piezas en cualquier postura, la que más, un 2,9 % (un elipsoide de 200 × 90 × 60); una pata de Ø20 a la que le
-# falta un taco de 1 mm, un 3,5 % (23-12-2026)
-ASOMA = 0.034
+# How far what is seen of a foot may stick out below what collides, which is 64 of its vertices at most: over the diagonal of its two short
+# sides. In any posture, the most is 2.9 % in 25 parts and 3.7 % in a sweep of rounded shapes, up to 40 times as long as they are wide; a
+# Ø20 leg missing a 2 mm stud, 7 % (23-12-2026)
+ASOMA = 0.05
 CLAVES = {"formato", "usd", "masa_kg", "base", "juntas", "pies", "origen"}
 DE_BASE, DE_ORIGEN = {"cuerpo", "libre", "altura_inicial_m"}, {"herramienta", "version", "supuestos"}
 DE_JUNTA = {"nombre", "prim", "motor", "limite_rad", "postura_rad", "grupo"}

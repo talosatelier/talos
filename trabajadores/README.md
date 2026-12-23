@@ -937,8 +937,8 @@ round, that they make a tree that hangs from the base, and where each origin has
 is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing. `juez_entrenable.py` reads
 `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints: the left foot has to be on the left, and the lowest
 point of each foot on the ground, both of what collides and of what is seen of it (a stud missing from what collides would sink). What is
-seen may stick out up to 0.5 mm, or 3.4 % of the diagonal of the part's two short sides if that is more: a good hull of 64 vertices leaves
-out up to 2.9 % of a very round part. What they do not see: whether what the person declared is true, or whether the robot keeps its balance.
+seen may stick out up to 0.5 mm, or 5 % of the diagonal of the part's two short sides if that is more: a good hull of 64 vertices leaves
+out up to 3.7 % of a very long and round part. A stud smaller than that could be missing and not be seen: in a Ø20 leg, 1.4 mm. What they do not see: whether what the person declared is true, or whether the robot keeps its balance.
 
 **In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
 and a three-servo leg, standing and hanging:
