@@ -51,7 +51,7 @@ impl Entorno {
             Fallo::new(
                 "paquete_danado",
                 format!(
-                    "{} no vale ({por}): vuelve a descargar TALOS.",
+                    "{} is not valid ({por}): download TALOS again.",
                     ruta.display()
                 ),
             )
@@ -59,7 +59,7 @@ impl Entorno {
         let bytes = leer_acotado(&ruta, 4 << 20, false).map_err(|e| mal(e.to_string()))?;
         let f: Forma = serde_json::from_slice(&bytes).map_err(|e| mal(e.to_string()))?;
         if f.formato != "talos-entorno/1" {
-            return Err(mal(format!("formato «{}»", f.formato)));
+            return Err(mal(format!("format “{}”", f.formato)));
         }
         let e = Entorno {
             id: hexadecimal(Sha256::digest(&bytes))[..16].to_string(),
@@ -71,7 +71,10 @@ impl Entorno {
         for d in e.descargas() {
             let huella_ok = d.sha256.len() == 64 && d.sha256.bytes().all(|b| b.is_ascii_hexdigit());
             if !huella_ok || d.fichero.contains('/') || d.fichero.starts_with('.') {
-                return Err(mal(format!("«{}» sin huella o con mal nombre", d.fichero)));
+                return Err(mal(format!(
+                    "“{}” has no fingerprint or a bad name",
+                    d.fichero
+                )));
             }
         }
         Ok(e)

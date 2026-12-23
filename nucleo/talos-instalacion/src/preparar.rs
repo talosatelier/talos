@@ -60,7 +60,7 @@ impl Voz {
         {
             return;
         }
-        let texto = format!("  {} de {}", mb(hecho), mb(de));
+        let texto = format!("  {} of {}", mb(hecho), mb(de));
         if self.json {
             self.paso("bajando", &texto, json!({"hecho": hecho, "de": de}));
         } else if std::io::stderr().is_terminal() {
@@ -74,7 +74,7 @@ impl Voz {
 /// Megas o gigas de mil, como los cuentan el navegador y el gestor de ficheros.
 pub fn mb(b: u64) -> String {
     if b >= 1_000_000_000 {
-        format!("{:.1} GB", b as f64 / 1e9).replace('.', ",")
+        format!("{:.1} GB", b as f64 / 1e9)
     } else {
         format!("{} MB", b.div_ceil(1_000_000))
     }
@@ -93,8 +93,8 @@ pub fn paquete_propio() -> Result<Paquete, Fallo> {
     Paquete::propio()?.ok_or_else(|| {
         Fallo::new(
             "sin_paquete",
-            "Este programa está suelto (compilado en el repo), no viene en un paquete de TALOS: no hay nada que \
-             preparar. En el repo el entorno se monta con «bash trabajadores/probar.sh --solo-montar».",
+            "This program is standalone (built in the repo), it does not come in a TALOS package: there is nothing \
+             to set up. In the repo, the environment is set up with `bash trabajadores/probar.sh --solo-montar`.",
         )
     })
 }
@@ -103,21 +103,21 @@ fn comprobar_bambu(ruta: &Path) -> Result<String, Fallo> {
     let mal = |por: &str| {
         Fallo::new(
             "bambu_no_vale",
-            format!("Bambu Studio en {}: {por}", ruta.display()),
+            format!("Bambu Studio at {}: {por}", ruta.display()),
         )
     };
     let texto = ruta
         .to_str()
-        .ok_or_else(|| mal("la ruta no es texto UTF-8."))?;
+        .ok_or_else(|| mal("the path is not UTF-8 text."))?;
     if !ruta.is_absolute() {
-        return Err(mal("hace falta la ruta entera, desde «/»."));
+        return Err(mal("the full path is needed, starting from “/”."));
     }
     if !ruta.is_file() {
-        return Err(mal("no hay ningún fichero ahí."));
+        return Err(mal("there is no file there."));
     }
     if !es_ejecutable(ruta) {
         return Err(mal(&format!(
-            "no tiene permiso de ejecución. Dáselo con: chmod +x '{texto}'"
+            "it has no execute permission. Give it with: chmod +x '{texto}'"
         )));
     }
     Ok(texto.to_string())
@@ -130,19 +130,19 @@ fn permiso(voz: &Voz, si: bool) -> Result<(), Fallo> {
     if voz.json || !std::io::stdin().is_terminal() {
         return Err(Fallo::new(
             "falta_permiso",
-            "No se ha bajado ni cambiado nada: para seguir, repite la orden con --si.",
+            "Nothing has been downloaded or changed: to go on, repeat the command with --si.",
         ));
     }
-    eprint!("¿Seguir? [s/N] ");
+    eprint!("Continue? [y/N] ");
     let _ = std::io::stderr().flush();
     let mut r = String::new();
     let _ = std::io::stdin().lock().read_line(&mut r);
-    if ["s", "si", "sí"].contains(&r.trim().to_lowercase().as_str()) {
+    if ["y", "yes", "s", "si", "sí"].contains(&r.trim().to_lowercase().as_str()) {
         Ok(())
     } else {
         Err(Fallo::new(
             "falta_permiso",
-            "De acuerdo: no se ha bajado ni cambiado nada.",
+            "All right: nothing has been downloaded or changed.",
         ))
     }
 }
@@ -167,7 +167,7 @@ pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
     if !falta_python && !falta_programa && antes.as_ref() == Some(&nuevo) {
         voz.paso(
             "nada",
-            "TALOS ya está preparado: no hay nada que bajar.",
+            "TALOS is already set up: there is nothing to download.",
             json!({}),
         );
         return Ok(nuevo);
@@ -178,11 +178,11 @@ pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
 
     datos.crear()?;
     let cerrojo = abrir_para_cerrojo(&datos.cerrojo())
-        .map_err(|e| del_disco("No se puede usar la carpeta de datos", &e))?;
-    if !intentar_cerrojo(&cerrojo).map_err(|e| del_disco("No se puede coger el cerrojo", &e))? {
+        .map_err(|e| del_disco("The data folder cannot be used", &e))?;
+    if !intentar_cerrojo(&cerrojo).map_err(|e| del_disco("The lock cannot be taken", &e))? {
         return Err(Fallo::new(
             "ya_en_marcha",
-            "Ya hay otro «talos preparar» en marcha: espera a que acabe.",
+            "Another `talos preparar` is already running: wait for it to finish.",
         ));
     }
     // Por si lo acabó el otro mientras se contestaba.
@@ -211,7 +211,7 @@ fn pedir_y_mirar(
         return Err(Fallo::new(
             "equipo_no_vale",
             format!(
-                "Este Linux es demasiado antiguo: hace falta glibc {}.{} o posterior (Ubuntu 22.04 o posterior).",
+                "This Linux is too old: it needs glibc {}.{} or later (Ubuntu 22.04 or later).",
                 entorno.glibc_min[0], entorno.glibc_min[1]
             ),
         ));
@@ -225,17 +225,18 @@ fn pedir_y_mirar(
         .sum();
     let (baja, ocupa) = (entorno.bytes() - bajado, entorno.ocupa_bytes);
     let hace_falta = baja + ocupa + MARGEN;
-    let hay = libre(&datos.raiz).map_err(|e| del_disco("No se puede mirar el disco", &e))?;
+    let hay = libre(&datos.raiz).map_err(|e| del_disco("The disk cannot be checked", &e))?;
     let mut texto = format!(
-        "TALOS necesita {} Python con sus bibliotecas de cálculo (Python {} y {} paquetes, de {} y {}).\n\
-         \x20 Se bajan:  {}{}\n\
-         \x20 Ocupan:    {} en {}\n\
-         \x20 Hace falta tener libres {} mientras se monta; hay {}.\n\
-         No pide administrador, no toca el Python del equipo y se quita con «talos quitar».",
+        "TALOS needs {} Python with its calculation libraries (Python {} and {} packages, from {} and {}).\n\
+         \x20 Download:  {}{}\n\
+         \x20 On disk:   {} in {}\n\
+         \x20 It needs {} free while it is being set up; there is {}.\n\
+         It does not ask for administrator rights, does not touch the computer's Python and is removed with `talos \
+         quitar`.",
         if actualiza {
-            "otra versión de su"
+            "another version of its"
         } else {
-            "su propio"
+            "its own"
         },
         entorno.python.version,
         entorno.ruedas.len(),
@@ -247,7 +248,7 @@ fn pedir_y_mirar(
             .unwrap_or("-"),
         mb(baja),
         if bajado > 0 {
-            format!(" (ya hay {} de antes)", mb(bajado))
+            format!(" ({} already there from before)", mb(bajado))
         } else {
             String::new()
         },
@@ -257,7 +258,7 @@ fn pedir_y_mirar(
         mb(hay),
     );
     if hay < hace_falta {
-        texto.push_str("\nNo cabe.");
+        texto.push_str("\nIt does not fit.");
     }
     voz.paso(
         "plan",
@@ -269,8 +270,8 @@ fn pedir_y_mirar(
         return Err(Fallo::new(
             "sin_sitio",
             format!(
-                "No se ha empezado: faltan {} en el disco de {}. Haz sitio, o pon TALOS_DATOS en otro disco (y déjala \
-                 puesta siempre).",
+                "Nothing has started: {} are missing on the disk of {}. Make room, or set TALOS_DATOS to another \
+                 disk (and leave it set for good).",
                 mb(hace_falta - hay),
                 datos.raiz.display()
             ),
@@ -297,9 +298,9 @@ fn bajar_todo(
 ) -> Result<(), Fallo> {
     let carpeta = datos.descargas();
     std::fs::create_dir_all(&carpeta)
-        .map_err(|e| del_disco("No se puede guardar lo bajado", &e))?;
+        .map_err(|e| del_disco("What is downloaded cannot be saved", &e))?;
     let total = entorno.bytes();
-    voz.paso("bajar", "Bajando…", json!({"de": total}));
+    voz.paso("bajar", "Downloading…", json!({"de": total}));
     let mut hecho = 0;
     for d in entorno.descargas() {
         if !es_la_fijada(d, &carpeta.join(&d.fichero)) {
@@ -311,7 +312,7 @@ fn bajar_todo(
     voz.paso(
         "bajado",
         &format!(
-            "{}Bajado y comprobado: {}.",
+            "{}Downloaded and checked: {}.",
             if voz.json { "" } else { "\r" },
             mb(total)
         ),
@@ -327,16 +328,16 @@ fn parcial(final_: &Path) -> Result<PathBuf, Fallo> {
     let p = PathBuf::from(nombre);
     if p.exists() {
         std::fs::remove_dir_all(&p)
-            .map_err(|e| del_disco("No se puede borrar un intento anterior", &e))?;
+            .map_err(|e| del_disco("A previous attempt cannot be deleted", &e))?;
     }
-    std::fs::create_dir_all(&p).map_err(|e| del_disco("No se puede crear la carpeta", &e))?;
+    std::fs::create_dir_all(&p).map_err(|e| del_disco("The folder cannot be created", &e))?;
     Ok(p)
 }
 
 fn publicar(parcial: &Path, final_: &Path) -> Result<(), Fallo> {
     al_disco(parcial);
     std::fs::rename(parcial, final_)
-        .map_err(|e| del_disco("No se pudo dar su nombre a lo montado", &e))?;
+        .map_err(|e| del_disco("What was set up could not be given its final name", &e))?;
     sincronizar_carpeta(final_);
     Ok(())
 }
@@ -351,7 +352,8 @@ fn montar(datos: &Datos, que: &str, c: &mut Command) -> Result<(), Fallo> {
     if libre(&datos.raiz).is_ok_and(|l| l < 16 << 20) || dicho.contains("No space left") {
         return Err(Fallo::new(
             "sin_sitio",
-            format!("{que}: el disco se ha llenado. Haz sitio y repite la orden: lo que ya estaba bajado se aprovecha."),
+            format!("{que}: the disk filled up. Make room and repeat the command: what was already downloaded is \
+                     reused."),
         ));
     }
     Err(Fallo::new("no_se_monta", format!("{que}: {dicho}")))
@@ -360,16 +362,16 @@ fn montar(datos: &Datos, que: &str, c: &mut Command) -> Result<(), Fallo> {
 fn montar_python(voz: &mut Voz, datos: &Datos, entorno: &Entorno) -> Result<(), Fallo> {
     voz.paso(
         "montar",
-        "Montando (uno o dos minutos; en un disco lento, más)…",
+        "Setting up (one or two minutes; longer on a slow disk)…",
         json!({}),
     );
-    let disco = |e: std::io::Error| del_disco("Montando el entorno", &e);
+    let disco = |e: std::io::Error| del_disco("Setting up the environment", &e);
     let final_ = datos.python(&entorno.id);
     let p = parcial(&final_)?;
     let descargas = datos.descargas();
     montar(
         datos,
-        "No se pudo abrir el Python bajado",
+        "The downloaded Python could not be opened",
         Command::new("tar")
             .arg("-xzf")
             .arg(descargas.join(&entorno.python.fichero))
@@ -384,7 +386,7 @@ fn montar_python(voz: &mut Voz, datos: &Datos, entorno: &Entorno) -> Result<(), 
     // persona (PIP_*, PYTHON*, ~/.config/pip).
     montar(
         datos,
-        "No se pudieron poner las bibliotecas",
+        "The libraries could not be installed",
         Command::new(interprete_en(&p))
             .args([
                 "-I",
@@ -432,14 +434,14 @@ fn montar_programa(
     paquete: &Paquete,
     entorno: &Entorno,
 ) -> Result<(), Fallo> {
-    voz.paso("programa", "Copiando los programas de TALOS…", json!({}));
+    voz.paso("programa", "Copying the TALOS programs…", json!({}));
     let final_ = datos.programa(&paquete.ficha.id);
     let p = parcial(&final_)?;
     paquete.copiar_a(&p)?;
     // Los .pyc, ya hechos: si no, los escribiría el primer trabajo.
     montar(
         datos,
-        "No se pudieron preparar los trabajadores",
+        "The workers could not be set up",
         Command::new(datos.interprete(&entorno.id))
             .args(["-I", "-m", "compileall", "-q"])
             .arg(p.join("trabajadores/talos_trabajadores"))
@@ -457,7 +459,7 @@ fn ejecutores(
     bambu: Option<&str>,
 ) -> Result<Value, String> {
     let mut v: Value = serde_json::from_slice(plantilla).map_err(|e| e.to_string())?;
-    let ordenes = v["ordenes"].as_object_mut().ok_or("sin «ordenes»")?;
+    let ordenes = v["ordenes"].as_object_mut().ok_or("`ordenes` is missing")?;
     for (orden, e) in ordenes {
         let mut argv = vec![python, "-s", correr];
         if orden == "se_imprime" {
@@ -473,7 +475,7 @@ fn ejecutores(
 }
 
 fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Result<(), Fallo> {
-    let disco = |e: std::io::Error| del_disco("No se pudo apuntar lo instalado", &e);
+    let disco = |e: std::io::Error| del_disco("What was installed could not be recorded", &e);
     let programa = datos.programa(&nuevo.paquete);
     let texto = |r: &Path| r.to_string_lossy().into_owned();
     let plantilla = std::fs::read(programa.join(PLANTILLA_EJECUTORES)).map_err(disco)?;
@@ -487,7 +489,7 @@ fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Re
         Fallo::new(
             "paquete_danado",
             format!(
-                "{} no vale ({e})",
+                "{} is not valid ({e})",
                 paquete.dir.join(PLANTILLA_EJECUTORES).display()
             ),
         )
@@ -503,7 +505,7 @@ fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Re
                 b.push(b'\n');
                 b
             })
-            .expect("un Value siempre se pasa a JSON")
+            .expect("a Value always converts to JSON")
     };
     escribir_atomico(&datos.ejecutores(), &json(&ej)).map_err(disco)?;
     std::fs::create_dir_all(datos.bin()).map_err(disco)?;
@@ -514,7 +516,7 @@ fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Re
             .and_then(|()| std::fs::rename(&tmp, &enlace))
             .map_err(disco)?;
     }
-    let ficha = serde_json::to_value(nuevo).expect("un Instalado siempre se pasa a JSON");
+    let ficha = serde_json::to_value(nuevo).expect("an Instalado always converts to JSON");
     escribir_atomico(&datos.instalado(), &json(&ficha)).map_err(disco)?;
     al_disco(&datos.raiz);
     Ok(())
@@ -552,23 +554,27 @@ fn recoger(datos: &Datos, nuevo: &Instalado) {
 /// `talos quitar`: lo que puso `preparar` y nada más. Devuelve lo que se ha quitado, en llano.
 pub fn quitar() -> Result<String, Fallo> {
     let datos = Datos::del_entorno()?;
-    let quedan = "Tus proyectos, los trabajos guardados (~/.local/state/talos) y los ajustes de la ventana no se tocan.";
+    let quedan = "Your projects, the stored jobs (~/.local/state/talos) and the app's settings are not touched.";
     if !datos.raiz.exists() {
         return Ok(format!(
-            "No había nada que quitar en {}. {quedan}",
+            "There was nothing to remove in {}. {quedan}",
             datos.raiz.display()
         ));
     }
     if !datos.marca().is_file() {
         return Err(datos.no_es_de_talos());
     }
-    let disco =
-        |e: std::io::Error| del_disco(&format!("No se pudo quitar {}", datos.raiz.display()), &e);
+    let disco = |e: std::io::Error| {
+        del_disco(
+            &format!("{} could not be removed", datos.raiz.display()),
+            &e,
+        )
+    };
     let cerrojo = abrir_para_cerrojo(&datos.cerrojo()).map_err(disco)?;
     if !intentar_cerrojo(&cerrojo).map_err(disco)? {
         return Err(Fallo::new(
             "ya_en_marcha",
-            "Hay un «talos preparar» en marcha: espera a que acabe, o córtalo.",
+            "A `talos preparar` is running: wait for it to finish, or stop it.",
         ));
     }
     let usan = en_uso(&datos.raiz);
@@ -585,7 +591,8 @@ pub fn quitar() -> Result<String, Fallo> {
         return Err(Fallo::new(
             "en_uso",
             format!(
-                "Hay algo de TALOS en marcha: {}. Espera a que acabe, o cierra el agente que lo usa, y repite.",
+                "Something from TALOS is running: {}. Wait for it to finish, or close the agent that uses it, and \
+                 repeat.",
                 quien.join(", ")
             ),
         ));
@@ -616,10 +623,12 @@ pub fn quitar() -> Result<String, Fallo> {
     std::fs::remove_file(datos.marca()).map_err(disco)?;
     let resto = match std::fs::remove_dir(&datos.raiz) {
         Ok(()) => String::new(),
-        Err(_) => " Dentro queda algo que no es de TALOS: no se ha tocado.".into(),
+        Err(_) => {
+            " Something that is not from TALOS is left inside: it has not been touched.".into()
+        }
     };
     Ok(format!(
-        "Quitado: {}.{resto} {quedan}",
+        "Removed: {}.{resto} {quedan}",
         datos.raiz.display()
     ))
 }
@@ -634,7 +643,7 @@ pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
         .ok_or_else(|| {
             Fallo::new(
                 "sin_preparar",
-                "Antes hay que preparar TALOS en este equipo: «talos preparar».",
+                "TALOS has to be set up on this computer first: `talos preparar`.",
             )
         })?;
     let mut c = Command::new(datos.interprete(&i.entorno));
@@ -653,7 +662,7 @@ pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
     } else {
         Err(Fallo::new(
             "ejemplo",
-            format!("No se ha hecho el ejemplo: {}", final_de(&d.errores)),
+            format!("The example was not made: {}", final_de(&d.errores)),
         ))
     }
 }
@@ -662,12 +671,12 @@ pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
 pub fn despues(datos: &Datos, i: &Instalado) -> String {
     let bin = datos.bin().display().to_string();
     format!(
-        "Listo: TALOS {} ({}).\n\
-         \x20 Para llamarlo «talos» desde cualquier terminal:  export PATH='{bin}':\"$PATH\"\n\
-         \x20 Para un agente, por MCP:  claude mcp add talos -- '{bin}/talos-mcp' --raiz '<carpeta del proyecto>'\n\
-         \x20 y enlaza su habilidad, '{}/habilidad', como .claude/skills/talos dentro del proyecto\n\
-         \x20 Qué se puede hacer ya y qué falta:  talos revisar\n\
-         \x20 Un proyecto de ejemplo:  talos ejemplo '<carpeta nueva>'",
+        "Ready: TALOS {} ({}).\n\
+         \x20 To call it `talos` from any terminal:  export PATH='{bin}':\"$PATH\"\n\
+         \x20 For an agent, over MCP:  claude mcp add talos -- '{bin}/talos-mcp' --raiz '<project folder>'\n\
+         \x20 and link its skill, '{}/habilidad', as .claude/skills/talos inside the project\n\
+         \x20 What can be done now and what is missing:  talos revisar\n\
+         \x20 An example project:  talos ejemplo '<new folder>'",
         i.version,
         corto(&i.commit),
         datos.raiz.display(),
@@ -726,7 +735,7 @@ mod pruebas {
     #[test]
     fn los_megas_se_dicen_en_llano() {
         assert_eq!(mb(415_749_477), "416 MB");
-        assert_eq!(mb(1_480_000_000), "1,5 GB");
+        assert_eq!(mb(1_480_000_000), "1.5 GB");
         assert_eq!(mb(1), "1 MB");
     }
 }
