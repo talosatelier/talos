@@ -151,7 +151,7 @@ class BaseLibre(ConLibre):
         self.assertNotIn("base", fija.json)
         self.assertTrue(any("suelo" in x for x in suelta.json["no_cubre"]))
         [probado] = [x for x in suelta.json["no_cubre"] if x.startswith("los simuladores:")]
-        self.assertIn("ni en Isaac Sim ni en Isaac Lab", probado)
+        self.assertIn("en Isaac Lab 3.0.0 (con Newton), en el procesador; en Isaac Sim, no", probado)
 
     def test_el_paso_de_tiempo_vale_con_la_base_suelta(self):
         """Suelta, la base también se mueve y el muelle del servo tiene menos masa que mover: en la cadena, oscila seis veces más deprisa."""

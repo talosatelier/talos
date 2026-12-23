@@ -178,8 +178,8 @@ SUELTA = {
         "por fuera le falta lo que dice `piezas[].envolvente_corta_mm`",
     "los simuladores:":
         "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él, con la base suelta, se "
-        "probó el 23-12-2026 en Newton 1.6.1 y 1.9.0, en el procesador; ni en Isaac Sim ni en Isaac Lab. Lo que hay que saber, en "
-        "trabajadores/README.md, «Export». Para MuJoCo, el MJCF, no este",
+        "probó el 23-12-2026 en Newton 1.6.1 y 1.9.0 y en Isaac Lab 3.0.0 (con Newton), en el procesador; en Isaac Sim, no. Lo que hay "
+        "que saber, en trabajadores/README.md, «Export». Para MuJoCo, el MJCF, no este",
 }
 SUELTA_USD = [
     "con la base suelta: que no la sujeta ninguna junta; que el árbol cuelga de ella y cada junta, también la que va del revés, gira en el "

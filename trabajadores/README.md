@@ -853,6 +853,7 @@ friction: whoever simulates puts them. What is different in `robot.usdc`:
 |---|---|---|
 | Base | Held to the robot's `Xform` by a fixed joint | No joint. The articulation root is the base body itself: Isaac Lab can only hold a robot still (`fix_root_link`) if its root is a body |
 | Origin of each body | The assembly's, the same for all | In the joint that moves it; the base's, in its centre of mass. Isaac Lab reads «the height of the foot» or «the speed of the trunk» at the body's origin: with a shared one, that would be a point outside it |
+| Place | Each body at the origin | The robot's `Xform` is put at the base's origin, and the bodies hang from there. Isaac Lab moves the robot, not its base: with the base apart, it started at 306 mm instead of 163 until the task placed it |
 | What collides of each mesh | The whole mesh | The hull of up to 64 of its own vertices, chosen one by one, each time the one that sticks out most |
 | `newton:contactGap` | Not written | 0 in every shape that collides, as in NVIDIA's MicroDuck |
 | Time step (`paso`) | For the base fixed | Also for the base free, which swings faster: up to 25 times shorter in the test leg |
@@ -897,14 +898,21 @@ and a three-servo leg, standing and hanging:
 - With no ground, the centre of mass falls as in theory. Let go from 20 mm, the feet are the first thing to touch, and it sinks as much as in
   MuJoCo (5.3 mm: the default contact is that soft) and comes back up.
 - Of the hull of a foot with 172 vertices, Newton loses 1.53 mm if it gets the whole mesh, and 0.11 mm if it gets the reduced one.
-- Isaac Lab takes for a contact whatever is within 10 mm. Standing, the 15-servo robot gave 166; with `contactGap` 0, 16. On its side, 36:
-  a task that reserves 16 per robot, like MicroDuck's, would lose some.
+
+**In Isaac Lab 3.0.0** (its Newton, on the CPU, two robots at a time, same day), the 15-servo robot is loaded the usual way (`UsdFileCfg`), with its
+joints, limits and mass; `fix_root_link` holds it still, and with the base fixed Isaac Lab refuses («Cannot fix non-rigid articulation root»).
+Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which this file does not carry), it lands on its
+feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it had tipped over by 2 s. Two things to know:
+
+- It takes for a contact whatever is within 10 mm: standing, 166; with `contactGap` 0, 16.
+- **MicroDuck's task reserves 16 contacts per robot (`nconmax`), and here they are not enough**: it lands with 24, Isaac Lab drops the ones that do
+  not fit, and the robot sinks to the ground. With 48 none is lost standing.
 
 **Which contacts with which integrator.** If the file's motors carry no damping, either `integrator="rk4"` with the solver's own
 contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains
 energy when it lands**: let go from 20 mm, the 15-servo robot bounced more than 80 mm, with 2.6 times the energy it had.
 
-Not tried: Isaac Lab opening these files, PhysX, the GPU, a robot trained with them.
+Not tried: PhysX, the GPU, a robot trained with them.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 
