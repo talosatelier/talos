@@ -521,7 +521,7 @@ room for the CI runner, about 3 times slower).
 
 ## Withstands (`talos_trabajadores.aguanta`)
 
-The command of the contract `contracts/commands/holds.json` (0.7.0): with the loads from `simulate`, each connection by
+The command of the contract `contracts/commands/holds.json` (0.8.0): with the loads from `simulate`, each connection by
 formula and each printed part as a beam, cut across wherever each load goes on its way to the support. The underlying
 method, in D-060 to D-063; here, what C12 (D-170 to D-174), C13 (D-183, D-184 and D-196 to D-201) and C14 (D-202, D-203
 and D-292 to D-294) add. It uses no network or gmsh.

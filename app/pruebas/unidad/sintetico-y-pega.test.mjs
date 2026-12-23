@@ -83,7 +83,7 @@ test('los recibos salen en el orden del contrato, con caducado, cotejo y versió
   assert.equal(r.receipts.find((x) => x.command === 'prints' && x.target.part === 'tapa').generated_at, null)
   const encaja = r.receipts.find((x) => x.command === 'fits')
   assert.equal(encaja.command_version, '0.4.0')
-  assert.equal(encaja.version_now, '0.5.2')
+  assert.equal(encaja.version_now, '0.6.0')
   assert.deepEqual(r.missing.map((f) => `${f.command}:${f.target.part ?? 'assembly'}`), [
     'prints:base', 'prints:soporte', 'measure:base', 'measure:soporte',
   ])

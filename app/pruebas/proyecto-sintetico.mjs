@@ -212,7 +212,7 @@ export function crearProyecto(carpeta, variante = 'completo') {
   // 8. se_imprime de la tapa sin `contexto.generado` (fuera del esquema a propósito): «sin fecha», el más antiguo.
   const t8 = idT(8)
   recibos.imprimeTapaSinFecha = reciboSintetico({
-    command: 'prints', version: '0.6.0', verdict: 'to_review', code: 'voladizo',
+    command: 'prints', version: deHoy('prints'), verdict: 'to_review', code: 'voladizo',
     message: 'Se imprime con un voladizo a mirar.',
     inputs: [ent('part', 'parts/tapa.step', tapaStep)], data: { print_receipt: { minutos: 9 } },
     noCubre: ['la impresora real'], idTrabajo: t8, generated_at: undefined, seconds: 12,

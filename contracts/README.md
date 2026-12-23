@@ -1,15 +1,15 @@
-# Contracts — v0.17 (draft, 20-12-2026)
+# Contracts — v0.21 (draft, 23-12-2026)
 
 | File | What it fixes |
 |---|---|
 | `receipt.schema.json` | The common envelope of every receipt |
 | `command.schema.json` | How a command is declared: input, `data`, codes, marks |
-| `commands/prints.json` | The «does it print?» command (0.6.0): arguments, `data` and 27 codes, one retired |
+| `commands/prints.json` | The «does it print?» command (0.7.0): arguments, `data` and 27 codes, one retired |
 | `cases/prints.json` | Its 45 cases |
 | `assembly.schema.json` | The **assembly** (`talos-assembly/1`): printed parts, bought components, connections, joints (v0.10: `actuator_body_on`), clearances, assembly steps and loads |
 | `examples/assembly_knee.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
 | `datasheet.schema.json` | The **datasheet** of a bought component (`talos-datasheet/1`, D-051): each value with its provenance (a document of the manufacturer or a measurement published by a third party, with its fingerprint: D-365), the envelope as simple shapes, fixings, actuator (with an optional `dynamics`: how the servo moves; only the export to simulators uses it) and (v0.9) the `zones` it needs kept free. The datasheets live in `datasheets/` (today, `xl330-m288-t.json`) |
-| `commands/{measure,fits,simulate,holds}.json` | The four commands of slice 2 (0.1.0; `fits` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b, 0.5.1 since brief 4 and 0.5.2 since brief 6; `simulate` and `holds` 0.2.0 since D2; `simulate` 0.2.1 since F2b and 0.2.2 since brief 4; `holds` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13, 0.6.0 since C14 and 0.7.0 since brief 5), all four implemented (`holds` in C6) |
+| `commands/{measure,fits,simulate,holds}.json` | The four commands of slice 2 (0.1.0; `fits` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b, 0.5.1 since brief 4 and 0.5.2 since brief 6; `simulate` and `holds` 0.2.0 since D2; `simulate` 0.2.1 since F2b and 0.2.2 since brief 4; `holds` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13, 0.6.0 since C14 and 0.7.0 since brief 5; with the English names, `measure` 0.3.0, `fits` 0.6.0, `simulate` 0.3.0 and `holds` 0.8.0), all four implemented (`holds` in C6) |
 | `cases/{measure,fits,simulate,holds}.json` | Their tables: 22, 28, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `loads.schema.json` | The **loads file** (`talos-loads/1`): what `simulate` leaves in `output/loads.json` for `holds` |
 | `examples/loads_knee.json` | The loads file of the knee from `test_parts/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
@@ -665,6 +665,14 @@ The caller (terminal or MCP) gives the arguments that `input` describes. With th
   one of 15 and every joint in the posture of every case). It is tested with the limit lowered
   (`workers/pruebas/aguanta/test_recibo_grande.py`). That receipt, without lists, is not measured again: with
   thousands of parts it would not fit either, and it would end in `crashed`.
+
+## What v0.21 changes (the names in English; `prints` 0.7.0, `measure` 0.3.0, `fits` 0.6.0, `simulate` 0.3.0, `holds` 0.8.0)
+
+- **Every name that others read or write is in English** (D-371): commands, fields, values, codes, formats and files. The formats start again
+  at `/1` with their new name, and those of before are not read: `talos convert` makes a copy of the project (D-373, D-375, D-378).
+- **A kind of thread that is not in the list is an `invalid_datasheet`** (`fits`, `simulate` and `holds`, D-379). It used to be read as a
+  thread that holds, and could end in `passes`.
+- **What each check calculates does not change:** the receipts of before and of now give the same numbers.
 
 ## Rules
 

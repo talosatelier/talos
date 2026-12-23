@@ -74,7 +74,7 @@ hexadecimal digits.
 {"format":"talos-app-health/1","version":"0.1.0",
  "project":{"name":"project","folder":"/home/…/proyecto"},
  "status":{"folder":"/home/…/estado"} ,
- "commands":[{"command":"fits","version":"0.5.2"}]}
+ "commands":[{"command":"fits","version":"0.6.0"}]}
 ```
 `state` is `null` without `--state`. `commands`: the commands this TALOS has declared and their version today, by the
 same path through which the core knows them (declarations in `contracts/commands/`); if they cannot be read, an empty
@@ -145,7 +145,7 @@ A datasheet's `shapes` (`box` with `min`/`max`; `cylinder` with `center`, `axis`
 {"format":"talos-app-receipts/1","assembly":"pata_colgando",
  "receipts":[
    {"id":"<sha256 del fichero del recibo>","path":"receipts/pata_colgando/fits.json",
-    "command":"fits","command_version":"0.4.0","version_now":"0.5.2",
+    "command":"fits","command_version":"0.4.0","version_now":"0.6.0",
     "verdict":"to_review","code":"fits_with_items_to_review","message":"…","complete":true,
     "generated_at":"2026-12-01T21:08:47.838+01:00","seconds":128.237,"job_id":"<64 hex>",
     "target":{"type":"assembly"},

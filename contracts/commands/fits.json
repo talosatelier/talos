@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "fits",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Checks that an assembly (STEP or STL parts) fits: collisions as assembled and when turning, named clearances, each screw through its holes, holding what it joins, lined up with its fixing and with a length that fits, and the assembly sequence gone through step by step with its clearance, the gap each screw closes between what it joins and the zones each component needs free (connectors, cables).",
   "flags": {
     "read_only": true,

@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "holds",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "With the loads from `simulate` it checks that the assembly holds: each connection by formula (shear, tension, crushing, edge and pull-out) and each printed part as a beam, along the path of each load to where the part is held and with how much the stress rises next to holes, steps and corners; the material, reduced by the load factor and the layers. Without broken test parts, “to review” at best.",
   "flags": {
     "read_only": true,

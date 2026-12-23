@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "prints",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Slices a part with the slicer project it is given and looks at the G-code in fine detail (walls, gaps, detail, excess, widths). It answers whether the part prints as it is, with the receipt of what it measured.",
   "flags": {
     "read_only": true,

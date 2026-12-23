@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "measure",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Measures the solid of a part (STEP, or a closed STL mesh since 0.2.0): volume, box, center of mass and inertia, and writes its mesh with a fingerprint (for an STL, the mesh is the file itself). With the `prints` receipt of this same STEP (or of a mesh of it, giving that mesh) or of this same STL, it gives the mass of the printed part.",
   "flags": {
     "read_only": true,
