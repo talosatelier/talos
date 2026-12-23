@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""El proyecto de ejemplo de `talos ejemplo <carpeta>`: una rodilla de robot (muslo, tibia y un servo comprado) que
+"""El proyecto de ejemplo de `talos example <carpeta>`: una rodilla de robot (muslo, tibia y un servo comprado) que
 recorre las cinco pruebas. Las piezas se dibujan aquí mismo y el 3MF sale de los perfiles de serie del Bambu Studio de la
 persona: en el repo no se guarda ni un STEP ni un 3MF (D-003).
 
-    python hacer.py --salida CARPETA [--bambu RUTA]
+    python hacer.py --output FOLDER [--bambu PATH]
 
 La carpeta no existe o está vacía. Es la rodilla «sana» de las pruebas de `aguanta` (test_parts/_aguanta.py). Sin Bambu
-Studio deja todo menos `proyecto.3mf`, y lo dice. Escribe en llano lo que ha dejado; sale con 2 si no puede."""
+Studio deja todo menos `project.3mf`, y lo dice. Escribe en llano lo que ha dejado; sale con 2 si no puede."""
 
 from __future__ import annotations
 
@@ -26,25 +26,25 @@ from test_parts import _aguanta as PA  # noqa: E402
 from test_parts import _rodilla as R  # noqa: E402
 from test_parts import proyecto_neutro  # noqa: E402
 
-PROYECTO = "proyecto.3mf"
+PROYECTO = "project.3mf"
 PIEZAS = {"muslo": R.MUSLO, "tibia": R.TIBIA}
 
 
 def argumentos() -> dict:
     """{ruta: argumentos} de cada llamada, en el orden en que se corren."""
-    comunes = {"conjunto": R.CONJUNTO, "solidos": list(PIEZAS.values()), "fichas": [R.FICHA]}
-    medidas = [f"recibos/{p}.medir.json" for p in PIEZAS]
+    comunes = {"assembly": R.CONJUNTO, "solids": list(PIEZAS.values()), "datasheets": [R.FICHA]}
+    medidas = [f"receipts/{p}.measure.json" for p in PIEZAS]
     impresiones = [PA.IMPRESIONES[s] for s in PIEZAS.values()]
-    imprimir = {p: {"piezas": [s], "proyecto": PROYECTO} for p, s in PIEZAS.items()}
+    imprimir = {p: {"parts": [s], "project": PROYECTO} for p, s in PIEZAS.items()}
     # La tibia va maciza (con el relleno de serie no aguanta) y con soportes: tumbada, un brazo queda en el aire.
-    imprimir["tibia"]["cambios"] = {**PA.CAMBIOS_MACIZA, "enable_support": "1"}
-    return {**{f"args/{p}.se_imprime.json": a for p, a in imprimir.items()},
-            **{f"args/{p}.medir.json": {"solido": s, "impresion": PA.IMPRESIONES[s]} for p, s in PIEZAS.items()},
-            "args/conjunto.encaja.json": comunes,
-            "args/conjunto.simula.json": {**comunes, "medidas": medidas},
-            "args/conjunto.aguanta.json": {**comunes, "medidas": medidas, "impresiones": impresiones,
-                                           "cargas": PA.CARGAS,
-                                           "simulacion": "recibos/conjunto.simula.json"}}
+    imprimir["tibia"]["overrides"] = {**PA.CAMBIOS_MACIZA, "enable_support": "1"}
+    return {**{f"args/{p}.prints.json": a for p, a in imprimir.items()},
+            **{f"args/{p}.measure.json": {"solid": s, "print_receipt": PA.IMPRESIONES[s]} for p, s in PIEZAS.items()},
+            "args/assembly.fits.json": comunes,
+            "args/assembly.simulate.json": {**comunes, "measure_receipts": medidas},
+            "args/assembly.holds.json": {**comunes, "measure_receipts": medidas, "print_receipts": impresiones,
+                                           "loads": PA.CARGAS,
+                                           "simulate_receipt": "receipts/assembly.simulate.json"}}
 
 
 def hacer(salida: Path, bambu: str | None) -> list[str]:
@@ -54,13 +54,13 @@ def hacer(salida: Path, bambu: str | None) -> list[str]:
     for ruta, datos in ficheros.items():
         (salida / ruta).parent.mkdir(parents=True, exist_ok=True)
         (salida / ruta).write_bytes(datos)
-    (salida / "recibos").mkdir()
+    (salida / "receipts").mkdir()
     for nombre in ("README.md", "probar.sh"):
         shutil.copy(AQUI / nombre, salida / nombre)
     (salida / "probar.sh").chmod(0o755)
     if not bambu:
         return [f"{PROYECTO} is missing: it comes from Bambu Studio, and TALOS has not been told where that is. "
-                "«talos revisar» says how to set it up; then make the example again in a new folder."]
+                "«talos doctor» says how to set it up; then make the example again in a new folder."]
     # La carpeta de trabajo, en la temporal del sistema: Bambu Studio no arranca con espacios ni eñes en la suya.
     with tempfile.TemporaryDirectory(prefix="talos_ejemplo_") as t:
         proyecto_neutro.generar(Path(bambu), Path(t) / PROYECTO, trabajo=str(Path(t) / "trabajo"))
@@ -70,7 +70,7 @@ def hacer(salida: Path, bambu: str | None) -> list[str]:
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Puts the TALOS example project in a new folder.")
-    p.add_argument("--salida", type=Path, required=True)
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", type=Path, required=True)
     p.add_argument("--bambu", default=os.environ.get("BAMBU_APPIMAGE") or None)
     a = p.parse_args()
     salida = a.salida.absolute()

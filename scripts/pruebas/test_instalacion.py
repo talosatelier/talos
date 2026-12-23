@@ -1,4 +1,4 @@
-"""Lo que va en el paquete y lo que baja `talos preparar` (install/), sin red ni binarios."""
+"""Lo que va en el paquete y lo que baja `talos setup` (install/), sin red ni binarios."""
 
 import importlib.util
 import json
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-ENTORNO = json.loads((RAIZ / "install" / "entorno.json").read_text(encoding="utf-8"))
+ENTORNO = json.loads((RAIZ / "install" / "environment.json").read_text(encoding="utf-8"))
 
 
 def modulo(nombre):
@@ -23,11 +23,11 @@ class Entorno(unittest.TestCase):
         lock = (RAIZ / "workers" / "requirements.lock").read_text(encoding="utf-8")
         fijadas = re.findall(r"^([a-z0-9][a-z0-9.-]*)==(\S+)$", lock, re.MULTILINE)
         self.assertGreater(len(fijadas), 50)
-        self.assertEqual([(r["nombre"], r["version"]) for r in ENTORNO["ruedas"]], fijadas,
+        self.assertEqual([(r["name"], r["version"]) for r in ENTORNO["wheels"]], fijadas,
                          "run install/fijar_entorno.py")
 
     def test_cada_descarga_es_por_https_y_de_un_sitio_conocido(self):
-        for d in [ENTORNO["python"], *ENTORNO["ruedas"]]:
+        for d in [ENTORNO["python"], *ENTORNO["wheels"]]:
             self.assertRegex(d["url"], r"^https://(files\.pythonhosted\.org|github\.com/astral-sh/python-build-standalone)/")
             self.assertRegex(d["sha256"], r"^[0-9a-f]{64}$")
             self.assertGreater(d["bytes"], 0)
@@ -39,11 +39,11 @@ class Programa(unittest.TestCase):
 
     def test_entra_lo_que_hace_falta_y_nada_de_desarrollo(self):
         f = self.M.ficheros()
-        for hace_falta in ("workers/correr.py", "workers/talos_trabajadores/aguanta/materiales.json",
-                           "install/ejemplo/hacer.py", "skill/SKILL.md", "skill/plantilla/PROYECTO.md",
-                           "datasheets/xl330-m288-t.json", "contracts/conjunto.schema.json"):
+        for hace_falta in ("workers/correr.py", "workers/talos_trabajadores/aguanta/materials.json",
+                           "install/ejemplo/hacer.py", "skill/SKILL.md", "skill/template/PROJECT.md",
+                           "datasheets/xl330-m288-t.json", "contracts/assembly.schema.json"):
             self.assertIn(hace_falta, f)
-        self.assertEqual([x for x in f if "/pruebas/" in x or x.startswith(("contracts/ventana", "contracts/casos"))], [])
+        self.assertEqual([x for x in f if "/pruebas/" in x or x.startswith(("contracts/app", "contracts/cases"))], [])
 
     def test_ningun_fichero_nombra_una_ruta_de_persona(self):
         self.assertEqual({f: r for f in self.M.ficheros() if (r := self.M.rutas_de_aqui((RAIZ / f).read_bytes()))}, {})
@@ -60,7 +60,7 @@ class Programa(unittest.TestCase):
         texto = (RAIZ / "workers" / "correr.py").read_text(encoding="utf-8")
         ordenes = re.findall(r'"(\w+)"', re.search(r"^ORDENES = \((.*)\)$", texto, re.MULTILINE).group(1))
         plantilla = json.loads((RAIZ / "workers" / "ejecutores.ejemplo.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(ordenes), plantilla["ordenes"].keys())
+        self.assertEqual(set(ordenes), plantilla["commands"].keys())
 
 
 if __name__ == "__main__":

@@ -43,7 +43,7 @@ jobs:
           if [ -n "$TERMINOS_PRIVADOS" ]; then
             lista="$RUNNER_TEMP/terminos-privados.txt"
             (umask 077 && printf '%s\n' "$TERMINOS_PRIVADOS" > "$lista")
-            export TALOS_TERMINOS_PRIVADOS="$lista"
+            export TALOS_PRIVATE_TERMS="$lista"
           fi
           python3 scripts/prohibidos.py
 
@@ -120,13 +120,13 @@ jobs:
       # Bambu Studio in the CI, so only the cases that do not need it run there; the others come out as «NO CORRIDO»
       # (not run).
       - name: Environment of the checks (.venv, without tests)
-        run: bash workers/probar.sh --solo-montar
+        run: bash workers/probar.sh --setup-only
 
       # The drawing tests (scripts/dibujar_conjunto.py, scripts/rasterizar.py) need numpy, matplotlib and cadquery: in
       # `basico`, with the system's python3 and no .venv, they are skipped. Here they run with the Python of .venv.
       - name: Tests of the assembly drawing (with .venv)
         env:
-          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+          TALOS_TESTS_TIME_FACTOR: "5"
         run: .venv/bin/python -m unittest discover -s scripts/pruebas -p 'test_dibujar*.py' -v
 
       - name: scripts/check.sh
@@ -134,7 +134,7 @@ jobs:
           # The shared runner is up to 20 times slower than a laptop in the millisecond measurements (29-11-2026:
           # launching 335 ms and cancelling 896 ms, against 18–54 ms locally). The «has to be fast» thresholds of the
           # tests are multiplied by this factor; locally they hold as they are.
-          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+          TALOS_TESTS_TIME_FACTOR: "5"
         run: bash scripts/check.sh
 
       # Without BAMBU_APPIMAGE, the tests that launch Bambu Studio are skipped and the final summary says how many. It
@@ -191,7 +191,7 @@ jobs:
       - name: Environment of the checks (.venv) and the talos program
         working-directory: .
         run: |
-          bash workers/probar.sh --solo-montar
+          bash workers/probar.sh --setup-only
           cargo build --locked -p talos --manifest-path core/Cargo.toml
 
       # `shell: bash` adds pipefail: if a test fails, so does the step. And a skipped test fails it too, except the two

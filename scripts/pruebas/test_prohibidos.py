@@ -17,7 +17,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 GUION = RAIZ / "scripts" / "prohibidos.py"
 DECISIONES = RAIZ / "DECISIONS.md"
 LIMITE = 1024 * 1024
-VARIABLE = "TALOS_TERMINOS_PRIVADOS"
+VARIABLE = "TALOS_PRIVATE_TERMS"
 # Partidas en dos para que este fichero no contenga las rutas que las reglas prohíben (el CI lo mira como a los demás).
 CASA_DE_ALGUIEN = "/home/" + "mariana"
 TILDE = "~" + "/"
@@ -107,7 +107,7 @@ class RepoLimpio(RepoTemporal):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Private list: not set up", r.stdout)
         r, datos = self.correr_json()
-        self.assertIsNone(datos["lista_privada"])
+        self.assertIsNone(datos["private_list"])
 
     def test_nombre_limpio_con_espacios_y_no_ascii_sale_con_0(self):
         self.escribir("docs/año diseño ñandú.md", "texto\n")
@@ -133,14 +133,14 @@ class Extensiones(RepoTemporal):
         self.assert_hallazgo(self.correr(), "test_parts/PIEZA.STL", "D-004")
 
     def test_gcode_3mf_se_nombra_como_gcode_3mf(self):
-        self.escribir("salida/placa.gcode.3mf", "x\n")
-        self.git("add", "-f", "--", "salida/placa.gcode.3mf")
+        self.escribir("output/placa.gcode.3mf", "x\n")
+        self.git("add", "-f", "--", "output/placa.gcode.3mf")
         self.registrar()
         r, datos = self.correr_json()
         self.assertEqual(r.returncode, 1)
-        (h,) = datos["hallazgos"]
-        self.assertEqual(h["fichero"], "salida/placa.gcode.3mf")
-        self.assertIn(".gcode.3mf", h["regla"])
+        (h,) = datos["findings"]
+        self.assertEqual(h["file"], "output/placa.gcode.3mf")
+        self.assertIn(".gcode.3mf", h["rule"])
 
 
 class Nombres(RepoTemporal):
@@ -160,7 +160,7 @@ class Nombres(RepoTemporal):
                 self.git("commit", "-q", "--no-verify", "-m", "quita")
 
     def test_nombre_prohibido_con_espacios_y_no_ascii_se_nombra_entero(self):
-        ruta = "piezas/año ñandú/mi ref-visual v2.txt"
+        ruta = "parts/año ñandú/mi ref-visual v2.txt"
         self.escribir(ruta, "texto\n")
         self.registrar(ruta)
         self.assert_hallazgo(self.correr(), ruta, "D-004")
@@ -199,7 +199,7 @@ class ListaPrivada(RepoTemporal):
         self.sin_el_termino(r)
         r = self.correr("--json", entorno=self.con_lista())
         self.sin_el_termino(r)
-        self.assertEqual(json.loads(r.stdout)["lista_privada"], 2)
+        self.assertEqual(json.loads(r.stdout)["private_list"], 2)
 
     def test_la_lista_respeta_los_limites_de_palabra_y_no_distingue_mayusculas(self):
         entorno = self.con_lista()
@@ -231,9 +231,9 @@ class ListaPrivada(RepoTemporal):
 
     def test_exigir_la_lista_sin_ella_sale_con_2_y_con_ella_mira(self):
         self.registrar()
-        r = self.correr("--exigir-privados")
+        r = self.correr("--require-private")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        r = self.correr("--exigir-privados", entorno=self.con_lista())
+        r = self.correr("--require-private", entorno=self.con_lista())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_un_binario_de_la_lista_de_permitidos_no_se_mira_por_dentro(self):
@@ -332,7 +332,7 @@ class RutasPersonales(RepoTemporal):
 
     def test_una_carpeta_personal_con_virgulilla_falla(self):
         self.uno_a_uno([
-            ("docs/a.md", f"primera\nver {TILDE}talos-copia/notas/INFORME.md\n"),
+            ("docs/a.md", f"primera\nver {TILDE}talos-copia/notas/REPORT.md\n"),
             ("docs/b.ts", "primera\nconst d = '$HOME/" + "talos_d3/proyecto'\n"),
             ("docs/c.rs", "primera\n// ${HOME}/" + "backups/2026-12-01/\n"),
             ("docs/d.md", f"primera\nregla de {TILDE}.claude/rules/apps.md\n"),
@@ -372,7 +372,7 @@ class Excepciones(RepoTemporal):
         self.registrar("scripts/prohibidos-permitidos.txt")
         r, datos = self.correr_json()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue(any("brand/ya-no-existe.jpeg" in a for a in datos["avisos"]), datos)
+        self.assertTrue(any("brand/ya-no-existe.jpeg" in a for a in datos["warnings"]), datos)
         r = self.correr()
         self.assertIn("brand/ya-no-existe.jpeg", r.stdout + r.stderr)
 
@@ -395,21 +395,21 @@ class FuentesDeFicheros(RepoTemporal):
     def test_repo_sin_commits_sale_con_2_salvo_con_la_opcion_de_indice(self):
         self.git("add", "--", "DECISIONS.md", "README.md")
         self.assertEqual(self.correr().returncode, 2)
-        self.assertEqual(self.correr("--indice").returncode, 0)
+        self.assertEqual(self.correr("--index").returncode, 0)
 
     def test_fichero_prohibido_solo_en_el_indice(self):
         self.registrar()
         self.escribir("test_parts/nueva.stl", "solid\n")
         self.git("add", "--", "test_parts/nueva.stl")
         self.assertEqual(self.correr().returncode, 0, "without the option it checks what is in HEAD")
-        self.assert_hallazgo(self.correr("--indice"), "test_parts/nueva.stl", "D-004")
+        self.assert_hallazgo(self.correr("--index"), "test_parts/nueva.stl", "D-004")
 
     def test_fichero_borrado_del_arbol_pero_aun_registrado_sigue_contando(self):
         self.escribir("test_parts/vieja.stl", "solid\n")
         self.registrar("test_parts/vieja.stl")
         (self.repo / "test_parts/vieja.stl").unlink()
         self.assert_hallazgo(self.correr(), "test_parts/vieja.stl", "D-004")
-        self.assert_hallazgo(self.correr("--indice"), "test_parts/vieja.stl", "D-004")
+        self.assert_hallazgo(self.correr("--index"), "test_parts/vieja.stl", "D-004")
 
     def test_submodulo_registrado_falla_sin_romper_la_lectura(self):
         self.git("update-index", "--add", "--cacheinfo",
@@ -428,11 +428,11 @@ class FuentesDeFicheros(RepoTemporal):
         self.registrar("a.stl", "b/ref-visual.txt")
         r, datos = self.correr_json()
         self.assertEqual(r.returncode, 1)
-        self.assertEqual(datos["codigo"], 1)
-        ficheros = sorted(h["fichero"] for h in datos["hallazgos"])
+        self.assertEqual(datos["code"], 1)
+        ficheros = sorted(h["file"] for h in datos["findings"])
         self.assertEqual(ficheros, ["a.stl", "b/ref-visual.txt"])
-        for h in datos["hallazgos"]:
-            self.assertTrue(h["regla"])
+        for h in datos["findings"]:
+            self.assertTrue(h["rule"])
             self.assertRegex(h["decision"], r"D-\d{3}")
 
 

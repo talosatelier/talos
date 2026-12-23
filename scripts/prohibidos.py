@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Checks that the repo holds none of what «never goes in» (D-003, D-004, D-020).
 
-Mira los ficheros registrados en HEAD o, con --indice, los del índice (lo que
+Mira los ficheros registrados en HEAD o, con --index, los del índice (lo que
 iría en el próximo commit). Lee el contenido de git, no de la carpeta de
 trabajo: un fichero borrado del disco pero aún registrado sigue contando.
 
 Los nombres privados que no pueden salir (D-298) no están en este guion ni en
 el repo: se leen de una lista fuera del árbol, cuya ruta da la variable
-TALOS_TERMINOS_PRIVADOS (una expresión regular de Python por línea, sin
+TALOS_PRIVATE_TERMS (una expresión regular de Python por línea, sin
 distinguir mayúsculas). Sin la variable corren solo las reglas públicas y el
 guion lo dice. Ningún mensaje escribe un término de la lista: se cita por su
 número de línea, y en las rutas que se enseñan lo que casa sale tapado.
@@ -35,7 +35,7 @@ DECISION_EXTENSION = "D-003, D-004"
 NOMBRES = (
     ("ref-visual", "D-004"),
 )
-VARIABLE_TERMINOS = "TALOS_TERMINOS_PRIVADOS"
+VARIABLE_TERMINOS = "TALOS_PRIVATE_TERMS"
 DECISION_TERMINOS = "D-003, D-004"
 TAPADO = "***"
 CONFIG_BAMBU = re.compile(r"bambu[\s_.-]*studio", re.IGNORECASE)
@@ -109,7 +109,7 @@ def entradas(repo, indice):
         git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     except NoSePudoComprobar as e:
         raise NoSePudoComprobar(
-            "the repo has no commits (HEAD does not exist); to check what is about to go in, use --indice"
+            "the repo has no commits (HEAD does not exist); to check what is about to go in, use --index"
         ) from e
     for registro in git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD").split(b"\0"):
         if not registro:
@@ -301,7 +301,7 @@ def comprobar(directorio, indice, exigir_privados=False):
             if (ruta, regla) in vistos:
                 continue
             vistos.add((ruta, regla))
-            hallazgos.append({"fichero": tapar(visible(ruta), terminos), "regla": regla, "decision": decision})
+            hallazgos.append({"file": tapar(visible(ruta), terminos), "rule": regla, "decision": decision})
 
     avisos = [
         f"orphan exception: {tapar(visible(ruta), terminos)} ({decision}) matches no file; "
@@ -309,14 +309,14 @@ def comprobar(directorio, indice, exigir_privados=False):
         for ruta, decision in excepciones.items() if ruta not in usadas
     ]
     return {
-        "modo": "indice" if indice else "HEAD",
-        "ficheros": len({ruta for _, _, ruta in lista}),
-        "excepciones": len(excepciones),
-        "lista_privada": len(terminos) if terminos else None,
-        "hallazgos": hallazgos,
-        "avisos": avisos,
-        "errores": [],
-        "codigo": 1 if hallazgos else 0,
+        "mode": "index" if indice else "HEAD",
+        "files": len({ruta for _, _, ruta in lista}),
+        "exceptions": len(excepciones),
+        "private_list": len(terminos) if terminos else None,
+        "findings": hallazgos,
+        "warnings": avisos,
+        "errors": [],
+        "code": 1 if hallazgos else 0,
     }
 
 
@@ -324,33 +324,33 @@ def imprimir(informe, como_json):
     if como_json:
         print(json.dumps(informe, ensure_ascii=False, indent=2))
         return
-    for error in informe["errores"]:
+    for error in informe["errors"]:
         print(f"ERROR     {error}", file=sys.stderr)
-    for aviso in informe["avisos"]:
+    for aviso in informe["warnings"]:
         print(f"WARNING   {aviso}")
-    for h in informe["hallazgos"]:
-        print(f"FORBIDDEN {h['fichero']}: {h['regla']} ({h['decision']})")
-    if informe["codigo"] == 2:
+    for h in informe["findings"]:
+        print(f"FORBIDDEN {h['file']}: {h['rule']} ({h['decision']})")
+    if informe["code"] == 2:
         print("NOT CHECKED: the repo could not be read; this does not mean it is clean.", file=sys.stderr)
         return
-    if informe["codigo"] == 1:
-        print(f"{len(informe['hallazgos'])} finding(s) in {informe['ficheros']} files ({informe['modo']}).")
+    if informe["code"] == 1:
+        print(f"{len(informe['findings'])} finding(s) in {informe['files']} files ({informe['mode']}).")
     else:
-        print(f"Clean: {informe['ficheros']} files checked ({informe['modo']}), "
-              f"{informe['excepciones']} exception(s).")
-    if informe.get("lista_privada"):
-        print(f"Private list: {informe['lista_privada']} term(s) searched for in paths and content.")
+        print(f"Clean: {informe['files']} files checked ({informe['mode']}), "
+              f"{informe['exceptions']} exception(s).")
+    if informe.get("private_list"):
+        print(f"Private list: {informe['private_list']} term(s) searched for in paths and content.")
     else:
         print(f"Private list: not set up ({VARIABLE_TERMINOS}); only the public rules are checked.")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--indice", action="store_true",
+    p.add_argument("--index", dest="indice", action="store_true",
                    help="check the index (what would go in the next commit) instead of HEAD")
     p.add_argument("--json", action="store_true", help="output as JSON")
     p.add_argument("--repo", default=".", help="folder inside the repo (by default, the current one)")
-    p.add_argument("--exigir-privados", action="store_true",
+    p.add_argument("--require-private", dest="exigir_privados", action="store_true",
                    help=f"exit with 2 if {VARIABLE_TERMINOS} is not set (to check before publishing)")
     args = p.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -359,10 +359,10 @@ def main(argv=None):
         informe = comprobar(args.repo, args.indice, args.exigir_privados)
     except Exception as e:  # cualquier fallo es «no comprobado», nunca «limpio» ni «prohibido»
         mensaje = str(e) if isinstance(e, NoSePudoComprobar) else f"unexpected failure: {type(e).__name__}: {e}"
-        informe = {"modo": "indice" if args.indice else "HEAD", "ficheros": 0, "excepciones": 0,
-                   "lista_privada": None, "hallazgos": [], "avisos": [], "errores": [mensaje], "codigo": 2}
+        informe = {"mode": "index" if args.indice else "HEAD", "files": 0, "exceptions": 0,
+                   "private_list": None, "findings": [], "warnings": [], "errors": [mensaje], "code": 2}
     imprimir(informe, args.json)
-    return informe["codigo"]
+    return informe["code"]
 
 
 if __name__ == "__main__":

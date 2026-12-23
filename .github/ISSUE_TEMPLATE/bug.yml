@@ -25,11 +25,11 @@ body:
       options:
         - Desktop app (viewer, columns, settings)
         - Agent engine, providers or sandbox
-        - A check (se_imprime, medir, encaja, simula, aguanta)
+        - A check (prints, measure, fits, simulate, holds)
         - talos CLI or the core
         - talos-mcp (using TALOS from my own agent)
         - Simulations
-        - Package (AppImage, .deb, talos preparar)
+        - Package (AppImage, .deb, talos setup)
         - Datasheets (datasheets/)
         - Documentation
         - I don't know
@@ -53,7 +53,7 @@ body:
     id: receipt
     attributes:
       label: Receipt or log
-      description: The receipt JSON (`recibos/…`) or the error output, if there is one.
+      description: The receipt JSON (`receipts/…`) or the error output, if there is one.
       render: shell
   - type: input
     id: version
