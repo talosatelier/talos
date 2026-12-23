@@ -35,7 +35,7 @@ def mallas_3mf(lam: dict) -> list:
         if n != "3D/3dmodel.model":
             objs.update({(n, k): v for k, v in _objetos(t).items()})
     nombres, subtipos = {}, {}
-    for mo in re.finditer(r'<object id="(\d+)">(.*?)</object>', lam["ajustes_modelo"], re.S):
+    for mo in re.finditer(r'<object id="(\d+)">(.*?)</object>', lam["model_settings"], re.S):
         for mp in re.finditer(r'<part id="(\d+)" subtype="([^"]+)"[^>]*>(.*?)</part>', mo.group(2), re.S):
             mn = re.search(r'<metadata key="name" value="([^"]*)"', mp.group(3))
             nombres[(mo.group(1), mp.group(1))] = mn.group(1) if mn else None
@@ -49,8 +49,8 @@ def mallas_3mf(lam: dict) -> list:
         if "<mesh>" in cuerpo:
             vs = np.array(re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', cuerpo), float)
             fs = np.array(re.findall(r'<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"', cuerpo), np.int64)
-            out.append({"objeto": item_oid, "parte": oid, "nombre": nombres.get((item_oid, oid)),
-                        "subtipo": subtipos.get((item_oid, oid), "normal_part"), "A": A, "V_loc": vs, "F": fs})
+            out.append({"object": item_oid, "component_part": oid, "name": nombres.get((item_oid, oid)),
+                        "subtype": subtipos.get((item_oid, oid), "normal_part"), "A": A, "V_loc": vs, "F": fs})
         for mc in re.finditer(r"<component\b([^>]*)/>", cuerpo):
             at = mc.group(1)
             ruta = re.search(r'p:path="([^"]+)"', at)
@@ -91,7 +91,7 @@ def _casa(m_stl, V: np.ndarray, F: np.ndarray, d: np.ndarray, arboles: dict, cla
     m3 = trimesh.Trimesh(V, F, process=False) if len(F) else None
     vol_s, vol_3 = abs(float(m_stl.volume)), (abs(float(m3.volume)) if m3 is not None else 0.0)
     ar_s, ar_3 = float(m_stl.area), (float(m3.area) if m3 is not None else 0.0)
-    info = {"volumen_stl_mm3": round(vol_s, 4), "volumen_3mf_mm3": round(vol_3, 4), "area_stl_mm2": round(ar_s, 4),
+    info = {"volume_stl_mm3": round(vol_s, 4), "volume_3mf_mm3": round(vol_3, 4), "area_stl_mm2": round(ar_s, 4),
             "area_3mf_mm2": round(ar_3, 4)}
     distinto = (abs(vol_s - vol_3) > TOL_VOLUMEN * max(vol_s, vol_3) or
                 abs(ar_s - ar_3) > TOL_VOLUMEN * max(ar_s, ar_3))
@@ -101,7 +101,7 @@ def _casa(m_stl, V: np.ndarray, F: np.ndarray, d: np.ndarray, arboles: dict, cla
     elif not len(F) or distinto:
         # volumen o área distintos: no es la misma pieza (antes de mirar superficies, que es lo caro)
         como, peor, donde = None, float(max(d_pv.max(), d_vp.max())), P[iv] - d
-        info["volumen_distinto"] = distinto
+        info["different_volume"] = distinto
     else:
         # otra teselación: cada punto que no tiene un vértice/centroide igual enfrente, contra la otra superficie;
         # primero los vértices (si alguno se separa, no hace falta mirar los centroides)
@@ -118,9 +118,9 @@ def _casa(m_stl, V: np.ndarray, F: np.ndarray, d: np.ndarray, arboles: dict, cla
                     peor, donde = float(s[i]), q[i] - d
             if peor >= TOL_MALLA:
                 break
-        como = "superficie" if peor < TOL_MALLA else None
-    info["distancia_max_mm"] = round(peor, 4)
-    info["donde_stl"] = None if donde is None else [round(float(x), 3) for x in donde]
+        como = "surface" if peor < TOL_MALLA else None
+    info["max_distance_mm"] = round(peor, 4)
+    info["where_stl"] = None if donde is None else [round(float(x), 3) for x in donde]
     return como, info
 
 
@@ -145,10 +145,10 @@ def colocar(stl: Path, mallas: list, arboles: dict, mostrar: str | None = None) 
     lo, hi = P.min(0), P.max(0)
     cands, casi = [], []
     for k, mk in enumerate(mallas):
-        if mk["subtipo"] != "normal_part" or not len(mk["V_loc"]):
+        if mk["subtype"] != "normal_part" or not len(mk["V_loc"]):
             continue
-        for marco in ("cama", "local"):
-            V = mk["V_cama"] if marco == "cama" else mk["V_loc"]
+        for marco in ("bed", "local"):
+            V = mk["V_cama"] if marco == "bed" else mk["V_loc"]
             if np.abs((V.max(0) - V.min(0)) - (hi - lo)).max() > TOL_MALLA:
                 continue
             d = V.min(0) - lo
@@ -162,29 +162,29 @@ def colocar(stl: Path, mallas: list, arboles: dict, mostrar: str | None = None) 
                 break
             casi.append((k, info))
     if not cands and casi:
-        k, info = min(casi, key=lambda c: c[1]["distancia_max_mm"])
-        dv = (f"; volume {info['volumen_stl_mm3']} against {info['volumen_3mf_mm3']} mm³, area "
+        k, info = min(casi, key=lambda c: c[1]["max_distance_mm"])
+        dv = (f"; volume {info['volume_stl_mm3']} against {info['volume_3mf_mm3']} mm³, area "
               f"{info['area_stl_mm2']} against {info['area_3mf_mm2']} mm² (tolerance {TOL_VOLUMEN:.1%})"
-              if info.get("volumen_distinto") or info["distancia_max_mm"] < TOL_MALLA else "")
-        que = "the furthest vertices are off by" if info.get("volumen_distinto") else "the surfaces are apart by up to"
+              if info.get("different_volume") or info["max_distance_mm"] < TOL_MALLA else "")
+        que = "the furthest vertices are off by" if info.get("different_volume") else "the surfaces are apart by up to"
         raise NoEvaluable(f"the STL {stl.name} is not the sliced version: it has the bounding box of the piece "
-                          f"“{mallas[k]['nombre']}” of the 3MF, but {que} {info['distancia_max_mm']} mm (tolerance "
-                          f"{TOL_MALLA}) at {info['donde_stl']} of the STL{dv}")
+                          f"“{mallas[k]['name']}” of the 3MF, but {que} {info['max_distance_mm']} mm (tolerance "
+                          f"{TOL_MALLA}) at {info['where_stl']} of the STL{dv}")
     if not cands:
         raise NoEvaluable(f"the part {stl.name} (bounding box {np.round(hi - lo, 3).tolist()} mm) does not match any "
                           "mesh of the sliced 3MF: is it the STL of another part or of another version? (if the "
-                          "object was rotated in Bambu Studio, get the meshes with --extraer-stl)")
+                          "object was rotated in Bambu Studio, get the meshes with --extract-stl)")
     out = []
     for k, marco, T, como, info in cands:
         mc = m.copy()
         mc.apply_transform(T)
         giro = not np.allclose(T[:3, :3], np.eye(3), atol=1e-9)
-        out.append({"k": k, "ruta": mostrar, "nombre": stl.stem, "malla": mc, "T": T, "giro": giro,
-                    "desplazamiento_a_cama": [round(float(x), 4) for x in T[:3, 3]] if not giro else None,
-                    "malla_3mf": {"objeto": mallas[k]["objeto"], "parte": mallas[k]["parte"],
-                                  "nombre": mallas[k]["nombre"], "marco": marco, "casa_por": como, **info},
-                    "estanca": bool(m.is_watertight), "medidas_stl": [float(x) for x in hi - lo],
-                    "caja_cama": [np.round(mc.bounds[0], 4).tolist(), np.round(mc.bounds[1], 4).tolist()]})
+        out.append({"k": k, "path": mostrar, "name": stl.stem, "mesh": mc, "T": T, "rotation": giro,
+                    "offset_to_bed": [round(float(x), 4) for x in T[:3, 3]] if not giro else None,
+                    "mesh_3mf": {"object": mallas[k]["object"], "component_part": mallas[k]["component_part"],
+                                  "name": mallas[k]["name"], "frame": marco, "matched_by": como, **info},
+                    "watertight": bool(m.is_watertight), "stl_size": [float(x) for x in hi - lo],
+                    "bed_box": [np.round(mc.bounds[0], 4).tolist(), np.round(mc.bounds[1], 4).tolist()]})
     return out
 
 
@@ -192,12 +192,12 @@ def pieza_de_malla(mk: dict, k: int) -> dict:
     """Parte del 3MF sin STL: se compara con su propia malla (la que laminó Bambu Studio), ya en la cama."""
     import trimesh
     m = trimesh.Trimesh(mk["V_cama"], mk["F"], process=True)
-    return {"k": k, "ruta": None, "nombre": mk["nombre"] or f"objeto{mk['objeto']}_parte{mk['parte']}", "malla": m,
-            "T": np.eye(4), "giro": False, "desplazamiento_a_cama": [0.0, 0.0, 0.0],
-            "malla_3mf": {"objeto": mk["objeto"], "parte": mk["parte"], "nombre": mk["nombre"], "marco": "cama",
-                          "casa_por": "it is the mesh of the 3MF"},
-            "estanca": bool(m.is_watertight),
-            "caja_cama": [np.round(m.bounds[0], 4).tolist(), np.round(m.bounds[1], 4).tolist()]}
+    return {"k": k, "path": None, "name": mk["name"] or f"object{mk['object']}_part{mk['component_part']}", "mesh": m,
+            "T": np.eye(4), "rotation": False, "offset_to_bed": [0.0, 0.0, 0.0],
+            "mesh_3mf": {"object": mk["object"], "component_part": mk["component_part"], "name": mk["name"], "frame": "bed",
+                          "matched_by": "it is the mesh of the 3MF"},
+            "watertight": bool(m.is_watertight),
+            "bed_box": [np.round(m.bounds[0], 4).tolist(), np.round(m.bounds[1], 4).tolist()]}
 
 
 def extraer_stl(lam: dict, destino: Path) -> list:
@@ -205,9 +205,9 @@ def extraer_stl(lam: dict, destino: Path) -> list:
     destino.mkdir(parents=True, exist_ok=True)
     out = []
     for mk in mallas_3mf(lam):
-        if mk["subtipo"] != "normal_part" or not len(mk["F"]):
+        if mk["subtype"] != "normal_part" or not len(mk["F"]):
             continue
-        n = re.sub(r"[^\w.\-]+", "_", mk["nombre"] or f"objeto{mk['objeto']}_parte{mk['parte']}")
+        n = re.sub(r"[^\w.\-]+", "_", mk["name"] or f"object{mk['object']}_part{mk['component_part']}")
         f = destino / f"{n}.stl"
         trimesh.Trimesh(mk["V_cama"], mk["F"], process=False).export(f)
         out.append(str(f))
@@ -220,14 +220,14 @@ def partes_en_el_aire(piezas: list, tol: float = 0.02, muestras: int = 400) -> l
     con soporte, Bambu Studio no avisa). Dos cuerpos se tocan si un vértice o un punto de la superficie de uno (muestra
     fija de `muestras`) está a menos de `tol` de la superficie del otro o dentro de él (mirado en los dos sentidos: una
     mesa cuya columna toca el tablero en medio de su cara de abajo, o un pasador metido en un bloque).
-    → [{"parte", "z_min"}], uno por parte (el cuerpo más bajo de los que flotan)."""
+    → [{"component_part", "z_min"}], uno por parte (el cuerpo más bajo de los que flotan)."""
     import trimesh
 
     cuerpos = []
     for p in piezas:
-        m = p["malla"]
+        m = p["mesh"]
         trozos = m.split(only_watertight=False) if len(m.faces) else []
-        cuerpos += [(p["nombre"], c) for c in trozos if len(c.faces)]
+        cuerpos += [(p["name"], c) for c in trozos if len(c.faces)]
     if len(cuerpos) < 2:
         return []
     zcama = min(float(c.bounds[0][2]) for _, c in cuerpos)
@@ -270,4 +270,4 @@ def partes_en_el_aire(piezas: list, tol: float = 0.02, muestras: int = 400) -> l
         z0 = float(c.bounds[0][2])
         if nombre not in out or z0 < out[nombre]:
             out[nombre] = z0
-    return [{"parte": n, "z_min": round(z, 4)} for n, z in out.items()]
+    return [{"component_part": n, "z_min": round(z, 4)} for n, z in out.items()]

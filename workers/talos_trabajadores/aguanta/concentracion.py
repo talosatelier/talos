@@ -417,7 +417,7 @@ def medir(corte, p, normal, t, e, radio: float) -> Sitio | None:
     otro = max(sube(x, lambda a, b: -a - fino) for x in lados)
     alto = max(subes)
     if alto < 2 * pelo:
-        return Sitio("liso", radio, hacia=w, fino=fino)
+        return Sitio("plain", radio, hacia=w, fino=fino)
     sg = -1.0 if subes[0] >= subes[1] else 1.0
 
     ee = np.asarray(e, dtype=float)
@@ -434,7 +434,7 @@ def medir(corte, p, normal, t, e, radio: float) -> Sitio | None:
     # de serie, metido un pelo por la bisectriz de la esquina: el plano de la cara, en un corte oblicuo, roza la pared
     hondo = min(a_lo_largo_de_la_arista(p - 2 * pelo * np.asarray(normal, dtype=float), np.asarray(normal, dtype=float)),
                 default=0.0)
-    tipo = "entalla" if min(subes) > 0.25 * alto else "escalon"
+    tipo = "notch" if min(subes) > 0.25 * alto else "step_change"
     alli = pelo if viva else min(radio + pelo, 0.9 * alto)         # justo por encima de la esquina (o de su curva)
 
     desde = pelo if viva else 0.0
@@ -450,7 +450,7 @@ def medir(corte, p, normal, t, e, radio: float) -> Sitio | None:
     k = 0 if lado < 0 else 1
     sube_lado = subes[k]
     enfrente = min((paso for paso, a, b in lados[1 - k] if b >= PENDIENTE_MIN * paso), default=math.inf)
-    ranura = tipo == "entalla" and enfrente <= 2 * hondo
+    ranura = tipo == "notch" and enfrente <= 2 * hondo
     # lo que sigue la tira, por su mitad, contado desde donde empieza lo ancho, como `fondo` (con radio, lo ancho empieza
     # después de la curva: contado desde la esquina, un radio de más daba por seguida una L, D-293); más que `fondo`, sale
     # por el otro lado
@@ -480,7 +480,7 @@ def _hueco(perfil, cual, radio: float, p, w, fino: float, alto: float, dist: flo
     sube = descentrado(x.a, x.a + x.cerca, x.ancho) if x.cerca <= x.lejos else 1.0
     sube = max([sube, *(con_vecino(x.a, separa, de_lado) * neta for separa, de_lado, neta in x.vecinos)])
     queda = x.detras / max(min(x.cerca, x.lejos), 1e-6)
-    return Sitio("agujero", x.a, alto, fino, distancia=dist, ancho=x.ancho, centro=p + x.al_centro * w, hacia=w,
+    return Sitio("hole", x.a, alto, fino, distancia=dist, ancho=x.ancho, centro=p + x.al_centro * w, hacia=w,
                  k=x.k, lados=x.lados, sube=sube, redondo=x.redondo, vale=x.vale,
                  con_pasador=ojo(2 * x.a / x.ancho, queda))
 
@@ -489,9 +489,9 @@ def en_el_sitio(x: Sitio, sigma_p: float, sigma_media: float, g_hacia: float) ->
     """(σ, K) junto a un escalón o una entalla: `sigma_p`, la de la viga en el punto; `sigma_media`, a medio grueso de la
     parte fina; `g_hacia`, lo que cambia (MPa/mm) hacia fuera. Escalón igual a los dos lados: la tracción y la flexión
     cada una con su K. De un solo lado, el de tracción sobre la tensión en el punto (queda por encima: D-170)."""
-    if x.tipo == "liso":
+    if x.tipo == "plain":
         return abs(sigma_p), 1.0
-    if x.tipo == "entalla":
+    if x.tipo == "notch":
         k = entalla(x.alto, x.radio, x.fino / 2)
         return k * abs(sigma_p), k
     h_r, d = x.alto / x.radio, x.fino

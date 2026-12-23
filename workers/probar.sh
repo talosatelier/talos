@@ -8,12 +8,12 @@
 # verdad necesitan gmsh (workers/montar_gmsh.sh): igual.
 # Sale con 0 si todo pasa y con el código del primer grupo de pruebas que falle; un grupo que no corre ninguna prueba
 # (carpeta vacía o que unittest no encuentra) también falla, con 5.
-# --solo-montar: deja .venv al día y sale con 0, sin correr pruebas (lo usa el CI antes de scripts/check.sh).
+# --setup-only: deja .venv al día y sale con 0, sin correr pruebas (lo usa el CI antes de scripts/check.sh).
 set -euo pipefail
 
 case "${1:-}" in
-    ""|--solo-montar) ;;
-    *) echo "usage: workers/probar.sh [--solo-montar]" >&2; exit 2 ;;
+    ""|--setup-only) ;;
+    *) echo "usage: workers/probar.sh [--setup-only]" >&2; exit 2 ;;
 esac
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -44,8 +44,8 @@ montar() {
 if [ ! -x "$py" ] || [ "$(cat "$marca" 2>/dev/null || true)" != "$quiere" ]; then
     montar
 fi
-if [ "${1:-}" = "--solo-montar" ]; then
-    echo "== $venv up to date; no tests (--solo-montar)"
+if [ "${1:-}" = "--setup-only" ]; then
+    echo "== $venv up to date; no tests (--setup-only)"
     exit 0
 fi
 

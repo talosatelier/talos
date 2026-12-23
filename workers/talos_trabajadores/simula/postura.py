@@ -82,7 +82,7 @@ class Resultado:
     postura: dict                  # junta → grados (todas las del conjunto)
     par: float                     # N·m, con su signo, en esa postura (mj_inverse)
     cota: float                    # N·m, cota segura de |par| en cualquier postura
-    metodo: str                    # cerrado | rejilla_y_ascenso
+    metodo: str                    # cerrado | grid_and_climb
     juntas: list                   # las que influyen (en el orden del conjunto)
     posturas: int                  # evaluaciones de mj_inverse
     pasos: dict                    # junta → paso de la rejilla (grados); vacío con «cerrado»
@@ -99,7 +99,7 @@ class Buscador:
         m = sim.model
         self.qadr = np.array([m.joint(j).qposadr[0] for j in self.ids])
         self.dadr = np.array([m.joint(j).dofadr[0] for j in self.ids])
-        self.lim = [tuple(math.radians(x) for x in j["limites_grados"]) for j in self.juntas]
+        self.lim = [tuple(math.radians(x) for x in j["limits_deg"]) for j in self.juntas]
         self.cuerpo_de = {cu.junta["id"]: cu.nombre for cu in cuerpos.values() if cu.junta is not None}
         self.masas = masas
         self._rejillas: dict = {}
@@ -155,7 +155,7 @@ class Buscador:
             return self._rejillas[juego]
         paso = self.paso
         while True:
-            listas = [MO.angulos(self.juntas[self.pos[j]]["limites_grados"], paso) for j in juego]
+            listas = [MO.angulos(self.juntas[self.pos[j]]["limits_deg"], paso) for j in juego]
             n = math.prod(len(x) for x in listas)
             minimo = all(len(x) <= 3 for x in listas)
             if n <= POSTURAS_MAX or minimo:
@@ -166,7 +166,7 @@ class Buscador:
         for j, lista, cual in zip(juego, listas, _cuales([len(x) for x in listas], n)):
             Q[:, self.pos[j]] = np.radians(np.asarray(lista, dtype=float))[cual]
         T = np.array([self.tau(q) for q in Q])
-        r = {"Q": Q, "T": T, "paso": paso, "muestreo": muestreo}
+        r = {"Q": Q, "T": T, "step": paso, "sampling": muestreo}
         self._rejillas[juego] = r
         return r
 
@@ -177,7 +177,7 @@ class Buscador:
         if influyen == [junta]:
             q = np.zeros(len(self.ids))
             q[k], _ = self._coordenada(q, k, k)
-            return self._resultado(junta, q, cota, "cerrado", influyen, 3, {}, False)
+            return self._resultado(junta, q, cota, "closed_form", influyen, 3, {}, False)
         juego = tuple(influyen)
         r = self._rejilla(juego)
         Q, T = r["Q"], r["T"]
@@ -199,8 +199,8 @@ class Buscador:
                     break
             if mejor is None or valor > mejor[1]:
                 mejor = (q, valor)
-        pasos = {j: r["paso"] for j in influyen}
-        return self._resultado(junta, mejor[0], cota, "rejilla_y_ascenso", influyen, evaluaciones, pasos, r["muestreo"])
+        pasos = {j: r["step"] for j in influyen}
+        return self._resultado(junta, mejor[0], cota, "grid_and_climb", influyen, evaluaciones, pasos, r["sampling"])
 
     def _resultado(self, junta, q, cota, metodo, influyen, evaluaciones, pasos, muestreo) -> Resultado:
         postura = {j: round(math.degrees(float(x)), 6) + 0.0 for j, x in zip(self.ids, q)}
@@ -215,8 +215,8 @@ class Buscador:
         entre los puntos de los ejes de la cadena hasta el cuerpo de la masa + distancia del centro de la masa al punto
         de su última junta; en el propio cuerpo de `junta`, la distancia de su centro a la recta."""
         j = self.juntas[self.pos[junta]]
-        p0 = np.asarray(j["eje"]["punto_mm"], dtype=float)
-        e0 = np.asarray(j["eje"]["direccion"], dtype=float)
+        p0 = np.asarray(j["axis"]["point_mm"], dtype=float)
+        e0 = np.asarray(j["axis"]["direction"], dtype=float)
         e0 = e0 / np.linalg.norm(e0)
 
         def a_recta(x):
@@ -230,7 +230,7 @@ class Buscador:
             n, acum = pila.pop()
             largo[n] = acum
             for h in self.cuerpos[n].hijos:
-                ph = np.asarray(self.cuerpos[h].junta["eje"]["punto_mm"], dtype=float)
+                ph = np.asarray(self.cuerpos[h].junta["axis"]["point_mm"], dtype=float)
                 if acum is None:
                     nuevo = (a_recta(ph), ph)
                 else:

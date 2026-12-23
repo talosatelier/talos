@@ -19,40 +19,40 @@ NOTA = "dato de la prueba (workers/pruebas/simula/test_cadena.py), no de un serv
 
 
 def dato(valor):
-    return {"valor": valor, "estado": "medido", "nota": NOTA}
+    return {"value": valor, "status": "measured", "note": NOTA}
 
 
 def ficha_servo(masa_g: float = 10.0, par_nm: float = 1.0, fijaciones=()) -> dict:
     """Un servo de prueba: cubo de 10 mm centrado en su eje (Z por el origen), todo medido; `fijaciones`: [(id, parte,
     (x, y, z))] con el tornillo entrando a −Z."""
-    fij = [{"id": i, "en": parte, "posicion_mm": dato(list(p)), "eje": [0, 0, -1],
-            "rosca": {"tipo": "metrica", "designacion": dato("M2"), "profundidad_util_mm": dato(4)}}
+    fij = [{"id": i, "on": parte, "position_mm": dato(list(p)), "axis": [0, 0, -1],
+            "thread": {"type": "metric", "designation": dato("M2"), "usable_depth_mm": dato(4)}}
            for i, parte, p in fijaciones]
-    return {"formato": "talos-ficha/1", "nombre": "servo de prueba", "fabricante": "prueba", "tipo": "actuador",
-            "fuentes": [{"id": "hoja", "titulo": "Hoja de la prueba", "url": "https://example.com/hoja",
-                         "leida": "2026-11-30"}],
-            "masa_g": dato(masa_g), "centro_de_masas_mm": dato([0, 0, 0]),
-            "caja_mm": {"x": dato(10), "y": dato(10), "z": dato(10)},
-            "formas": [{"tipo": "caja", "parte": "cuerpo", "min": [-5, -5, -5], "max": [5, 5, 5], "estado": "medido",
-                        "nota": NOTA}],
-            "fijaciones": fij,
-            "actuador": {"eje": {"punto_mm": dato([0, 0, 0]), "direccion": [0, 0, 1]},
-                         "tension_v": {"min": dato(4.0), "max": dato(6.0), "recomendada": dato(5.0)},
-                         "par_bloqueo": [{"tension_v": 5.0, "par_nm": dato(par_nm)}]}}
+    return {"format": "talos-datasheet/1", "name": "servo de prueba", "manufacturer": "prueba", "type": "actuator",
+            "sources": [{"id": "hoja", "title": "Hoja de la prueba", "url": "https://example.com/hoja",
+                         "read_on": "2026-11-30"}],
+            "mass_g": dato(masa_g), "center_of_mass_mm": dato([0, 0, 0]),
+            "box_mm": {"x": dato(10), "y": dato(10), "z": dato(10)},
+            "shapes": [{"type": "box", "component_part": "body", "min": [-5, -5, -5], "max": [5, 5, 5], "status": "measured",
+                        "note": NOTA}],
+            "mounting_holes": fij,
+            "actuator": {"axis": {"point_mm": dato([0, 0, 0]), "direction": [0, 0, 1]},
+                         "voltage_v": {"min": dato(4.0), "max": dato(6.0), "recommended": dato(5.0)},
+                         "stall_torque": [{"voltage_v": 5.0, "torque_nm": dato(par_nm)}]}}
 
 
 class ConPiezas(C.ConCarpeta):
     def piezas(self, cajas: dict, gramos: dict) -> list:
-        """Escribe en t/lanzar cada pieza (caja en el conjunto, (x0, y0, z0, x1, y1, z1)) en su sistema propio (z = 0
+        """Escribe en time/submit cada pieza (caja en el conjunto, (x0, y0, z0, x1, y1, z1)) en su sistema propio (z = 0
         abajo) y su medida; → las piezas del conjunto."""
         out = []
         for ident, k in cajas.items():
             posicion = (0, 0, k[2])
             step = S.texto_step(EC.a_su_sistema(EC.caja(*k), posicion))
-            ruta = f"piezas/{ident}.step"
+            ruta = f"parts/{ident}.step"
             self.dejar({ruta: step, f"medidas/{ident}.json":
                         PS.recibo_de_medir(ruta, step, S.recibo_sintetico(ruta, step, gramos[ident]))})
-            out.append({"id": ident, "solido": ruta, "colocacion": {"posicion_mm": list(posicion)}})
+            out.append({"id": ident, "solid": ruta, "placement": {"position_mm": list(posicion)}})
         return out
 
     def correr_conjunto(self, c: dict, fichas: dict, parametros: dict | None = None, nombre: str = "trabajo",
@@ -63,48 +63,48 @@ class ConPiezas(C.ConCarpeta):
             if esquema:
                 self.assertEqual([], C.errores_de_esquema(f, EC.ESQUEMA_FICHA))
             self.dejar({ruta: json.dumps(f).encode()})
-        self.dejar({"conjunto.json": json.dumps(c).encode()})
-        pet = {"conjunto": "conjunto.json", "solidos": [p["solido"] for p in c["piezas"]], "fichas": list(fichas),
-               "medidas": [f"medidas/{p['id']}.json" for p in c["piezas"]]}
+        self.dejar({"assembly.json": json.dumps(c).encode()})
+        pet = {"assembly": "assembly.json", "solids": [p["solid"] for p in c["parts"]], "datasheets": list(fichas),
+               "measure_receipts": [f"medidas/{p['id']}.json" for p in c["parts"]]}
         entradas, _ = C.entradas_de(pet)
         rec, _, salida = self.correr(entradas, parametros, nombre=nombre)
         return rec, salida
 
     @staticmethod
     def masa(rec: dict, ident: str) -> float:
-        return next(m["masa_g"] for m in rec["datos"]["masas"] if m["id"] == ident)
+        return next(m["mass_g"] for m in rec["data"]["masses"] if m["id"] == ident)
 
 
 def junta(ident, padre, hijo, actuador, y):
-    return {"id": ident, "tipo": "giro", "padre": padre, "hijo": hijo, "actuador": actuador,
-            "eje": {"punto_mm": [0, y, 0], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90]}
+    return {"id": ident, "type": "revolute", "parent": padre, "child": hijo, "actuator": actuador,
+            "axis": {"point_mm": [0, y, 0], "direction": [0, 0, 1]}, "limits_deg": [-90, 90]}
 
 
 def servo(ident, y):
-    return {"id": ident, "ficha": "fichas/servo.json", "colocacion": {"posicion_mm": [0, y, 0]}}
+    return {"id": ident, "datasheet": "datasheets/servo.json", "placement": {"position_mm": [0, y, 0]}}
 
 
 class BarraConCarga(ConPiezas):
     def test_par_es_g_por_m1_r1_mas_m2_r2_y_pasa_con_todo_medido(self):
         piezas = self.piezas({"base": (-10, 0, -5, 10, 10, 5), "barra": (-2, -40, -2, 2, 0, 2)},
                              {"base": 2.0, "barra": 0.8})
-        c = {"formato": "talos-conjunto/1", "nombre": "barra", "base": "base", "gravedad": [0, -1, 0],
-             "piezas": piezas, "componentes": [servo("servo", 0)],
-             "juntas": [junta("codo", "base", "barra", "servo", 0)],
-             "cargas": [{"id": "peso", "masa_g": 30, "en": "barra", "posicion_mm": [0, -40, 0]}]}
-        rec, _ = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo()})
+        c = {"format": "talos-assembly/1", "name": "barra", "base": "base", "gravity": [0, -1, 0],
+             "parts": piezas, "components": [servo("servo", 0)],
+             "joints": [junta("codo", "base", "barra", "servo", 0)],
+             "payloads": [{"id": "peso", "mass_g": 30, "on": "barra", "position_mm": [0, -40, 0]}]}
+        rec, _ = self.correr_conjunto(c, {"datasheets/servo.json": ficha_servo()})
         m1 = self.masa(rec, "barra")
         self.assertAlmostEqual(m1, 0.8, delta=0.005)
         esperado = G * (m1 * 20 + 30 * 40) * 1e-6           # r1 = 20 mm (centro de la barra), r2 = 40 mm
-        [j] = rec["datos"]["juntas"]
-        self.assertAlmostEqual(j["par_max_nm"], esperado, delta=1e-7)
-        self.assertEqual(abs(j["angulo_grados"]), 90.0)
+        [j] = rec["data"]["joints"]
+        self.assertAlmostEqual(j["max_torque_nm"], esperado, delta=1e-7)
+        self.assertEqual(abs(j["angle_deg"]), 90.0)
         # sin tornillos entre el servo y la base ni entre el servo y la barra, el fichero de cargas no tiene esos
         # cortes: no pasa (con todo lo demás medido, solo por eso)
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "sostiene_sin_contrastar"))
-        self.assertEqual([(x["tipo"], x["junta"], x["lado"]) for x in rec["datos"]["a_mirar"]],
-                         [("actuador_sin_uniones", "codo", "padre"), ("actuador_sin_uniones", "codo", "hijo")])
-        self.assertEqual(j["busqueda"]["metodo"], "cerrado")
+        self.assertEqual((rec["verdict"], rec["code"]), ("to_review", "enough_torque_unverified"))
+        self.assertEqual([(x["type"], x["joint"], x["side"]) for x in rec["data"]["to_review"]],
+                         [("actuator_without_connections", "codo", "parent"), ("actuator_without_connections", "codo", "child")])
+        self.assertEqual(j["search"]["method"], "closed_form")
 
 
 class SeCaeriaDeLado(ConPiezas):
@@ -112,16 +112,16 @@ class SeCaeriaDeLado(ConPiezas):
         # una base de 20 mm posada en el suelo (x de −10 a 10) con un brazo tumbado y 30 g a x = 60: el centro de masas de
         # todo queda fuera de la base, y de verdad se caería. El modelo tiene la base fija al mundo.
         piezas = self.piezas({"base": (-10, -10, -5, 10, 10, 5), "brazo": (0, -2, 5, 60, 2, 7)}, {"base": 4.0, "brazo": 0.5})
-        c = {"formato": "talos-conjunto/1", "nombre": "brazo tumbado", "base": "base", "gravedad": [0, -1, 0],
-             "piezas": piezas, "componentes": [servo("servo", 0)],
-             "juntas": [{**junta("hombro", "base", "brazo", "servo", 0), "limites_grados": [-10, 10]}],
-             "cargas": [{"id": "peso", "masa_g": 30, "en": "brazo", "posicion_mm": [60, 0, 6]}]}
-        rec, _ = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo()})
-        masas = {m["id"]: m["masa_g"] for m in rec["datos"]["masas"]}
+        c = {"format": "talos-assembly/1", "name": "brazo tumbado", "base": "base", "gravity": [0, -1, 0],
+             "parts": piezas, "components": [servo("servo", 0)],
+             "joints": [{**junta("hombro", "base", "brazo", "servo", 0), "limits_deg": [-10, 10]}],
+             "payloads": [{"id": "peso", "mass_g": 30, "on": "brazo", "position_mm": [60, 0, 6]}]}
+        rec, _ = self.correr_conjunto(c, {"datasheets/servo.json": ficha_servo()})
+        masas = {m["id"]: m["mass_g"] for m in rec["data"]["masses"]}
         x = (masas["brazo"] * 30 + 30 * 60) / sum(masas.values())
         self.assertGreater(x, 10)
-        self.assertEqual(rec["codigo"], "sostiene_sin_contrastar", rec["mensaje"])
-        [dice] = [t for t in rec["alcance"]["no_cubre"] if "tips over" in t]
+        self.assertEqual(rec["code"], "enough_torque_unverified", rec["message"])
+        [dice] = [t for t in rec["scope"]["does_not_cover"] if "tips over" in t]
         self.assertIn("the base is fixed to the world", dice)
 
 
@@ -129,31 +129,31 @@ class CaderaYRodilla(ConPiezas):
     def test_el_par_de_la_cadera_incluye_lo_que_cuelga_de_la_rodilla(self):
         piezas = self.piezas({"pelvis": (-10, 0, -5, 10, 10, 5), "muslo": (-3, -40, -3, 3, -6, 3),
                               "tibia": (-3, -80, -3, 3, -52, 3)}, {"pelvis": 2.0, "muslo": 1.5, "tibia": 1.2})
-        c = {"formato": "talos-conjunto/1", "nombre": "pata", "base": "pelvis", "gravedad": [0, -1, 0],
-             "piezas": piezas, "componentes": [servo("servo_cadera", 0), servo("servo_rodilla", -46)],
-             "juntas": [junta("cadera", "pelvis", "muslo", "servo_cadera", 0),
+        c = {"format": "talos-assembly/1", "name": "pata", "base": "pelvis", "gravity": [0, -1, 0],
+             "parts": piezas, "components": [servo("servo_cadera", 0), servo("servo_rodilla", -46)],
+             "joints": [junta("cadera", "pelvis", "muslo", "servo_cadera", 0),
                         junta("rodilla", "muslo", "tibia", "servo_rodilla", -46)],
-             "cargas": [{"id": "pie", "masa_g": 20, "en": "tibia", "posicion_mm": [0, -80, 0]}]}
-        rec, salida = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo()})
+             "payloads": [{"id": "pie", "mass_g": 20, "on": "tibia", "position_mm": [0, -80, 0]}]}
+        rec, salida = self.correr_conjunto(c, {"datasheets/servo.json": ficha_servo()})
         mm, mt = self.masa(rec, "muslo"), self.masa(rec, "tibia")
         # muslo centro y = −23; servo de la rodilla (10 g) en y = −46, con el muslo; tibia y = −66; pie y = −80
         cadera = G * (mm * 23 + 10 * 46 + mt * 66 + 20 * 80) * 1e-6
         rodilla = G * (mt * (66 - 46) + 20 * (80 - 46)) * 1e-6
-        juntas = {j["id"]: j for j in rec["datos"]["juntas"]}
-        self.assertAlmostEqual(juntas["cadera"]["par_max_nm"], cadera, delta=1e-7)
-        self.assertAlmostEqual(juntas["rodilla"]["par_max_nm"], rodilla, delta=1e-7)
+        juntas = {j["id"]: j for j in rec["data"]["joints"]}
+        self.assertAlmostEqual(juntas["cadera"]["max_torque_nm"], cadera, delta=1e-7)
+        self.assertAlmostEqual(juntas["rodilla"]["max_torque_nm"], rodilla, delta=1e-7)
         self.assertGreater(cadera, rodilla)
-        mueve = {m["id"]: m["mueve"] for m in rec["datos"]["masas"]}
+        mueve = {m["id"]: m["moves"] for m in rec["data"]["masses"]}
         self.assertEqual(mueve, {"pelvis": False, "muslo": True, "tibia": True, "servo_cadera": False,
                                  "servo_rodilla": True, "pie": True})
-        # sin uniones entre los servos y las piezas: actuador_sin_uniones por cada lado de cada junta
-        self.assertEqual(rec["codigo"], "sostiene_sin_contrastar")
-        self.assertEqual({x["tipo"] for x in rec["datos"]["a_mirar"]}, {"actuador_sin_uniones"})
-        self.assertEqual(len(rec["datos"]["a_mirar"]), 4)
+        # sin uniones entre los servos y las piezas: actuator_without_connections por cada lado de cada junta
+        self.assertEqual(rec["code"], "enough_torque_unverified")
+        self.assertEqual({x["type"] for x in rec["data"]["to_review"]}, {"actuator_without_connections"})
+        self.assertEqual(len(rec["data"]["to_review"]), 4)
         # la cota de la cadera (g·Σ m·distancia más larga al eje) es la pata estirada: el máximo
-        self.assertAlmostEqual(juntas["cadera"]["par_cota_nm"], cadera, delta=1e-7)
+        self.assertAlmostEqual(juntas["cadera"]["torque_bound_nm"], cadera, delta=1e-7)
         # el MJCF anida la tibia dentro del muslo, y el muslo dentro de la pelvis
-        xml = (salida.parent / rec["datos"]["mjcf"]["ruta"]).read_text(encoding="utf-8")
+        xml = (salida.parent / rec["data"]["mjcf"]["path"]).read_text(encoding="utf-8")
         self.assertLess(xml.index('name="pelvis"'), xml.index('name="muslo"'))
         self.assertLess(xml.index('name="muslo"'), xml.index('name="tibia"'))
         self.assertEqual(xml.count("</body>"), 3)
@@ -161,16 +161,16 @@ class CaderaYRodilla(ConPiezas):
     def test_un_servo_de_la_rodilla_flojo_falla_y_dice_cuanto_pie_aguanta(self):
         piezas = self.piezas({"pelvis": (-10, 0, -5, 10, 10, 5), "muslo": (-3, -40, -3, 3, -6, 3),
                               "tibia": (-3, -80, -3, 3, -52, 3)}, {"pelvis": 2.0, "muslo": 1.5, "tibia": 1.2})
-        c = {"formato": "talos-conjunto/1", "nombre": "pata", "base": "pelvis", "gravedad": [0, -1, 0],
-             "piezas": piezas, "componentes": [servo("servo_cadera", 0), servo("servo_rodilla", -46)],
-             "juntas": [junta("cadera", "pelvis", "muslo", "servo_cadera", 0),
+        c = {"format": "talos-assembly/1", "name": "pata", "base": "pelvis", "gravity": [0, -1, 0],
+             "parts": piezas, "components": [servo("servo_cadera", 0), servo("servo_rodilla", -46)],
+             "joints": [junta("cadera", "pelvis", "muslo", "servo_cadera", 0),
                         junta("rodilla", "muslo", "tibia", "servo_rodilla", -46)],
-             "cargas": [{"id": "pie", "masa_g": 20, "en": "tibia", "posicion_mm": [0, -80, 0]}]}
+             "payloads": [{"id": "pie", "mass_g": 20, "on": "tibia", "position_mm": [0, -80, 0]}]}
         f = ficha_servo(par_nm=0.005)            # la rodilla pide ~0,0069 N·m: 0,005 no basta
-        rec, _ = self.correr_conjunto(c, {"fichas/servo.json": f})
-        self.assertEqual(rec["codigo"], "no_sostiene")
+        rec, _ = self.correr_conjunto(c, {"datasheets/servo.json": f})
+        self.assertEqual(rec["code"], "not_enough_torque")
         # la junta más justa es la de menos margen; aquí las dos fallan y la cadera, que pide más, es la peor
-        self.assertTrue(rec["mensaje"].startswith("The motor of cadera cannot hold the pose"))
+        self.assertTrue(rec["message"].startswith("The motor of cadera cannot hold the pose"))
 
 
 if __name__ == "__main__":
@@ -185,27 +185,27 @@ class CorteHiperestatico(ConPiezas):
                               "tirante": (-6, -10, 7, 6, -6, 9)}, {"base": 2.0, "barra": 0.1, "tirante": 0.1})
 
         def tornillo(ident, une, pos, fijacion=None):
-            u = {"id": ident, "tipo": "tornillo", "une": une, "posicion_mm": list(pos), "eje": [0, 0, -1],
-                 "tornillo": {"designacion": "M2x4", "rosca_en": "metal", "masa_g": 0.2}}
+            u = {"id": ident, "type": "screw", "joins": une, "position_mm": list(pos), "axis": [0, 0, -1],
+                 "screw": {"designation": "M2x4", "threads_into": "metal", "mass_g": 0.2}}
             if fijacion:
-                u["fijacion"] = fijacion
+                u["mounting_hole"] = fijacion
             return u
-        c = {"formato": "talos-conjunto/1", "nombre": "lazo", "base": "base", "gravedad": [0, -1, 0],
-             "piezas": piezas, "componentes": [servo("servo", 0)],
-             "uniones": [tornillo("u1", ["barra", "servo"], (3, -3, 7), "s1"),
+        c = {"format": "talos-assembly/1", "name": "lazo", "base": "base", "gravity": [0, -1, 0],
+             "parts": piezas, "components": [servo("servo", 0)],
+             "connections": [tornillo("u1", ["barra", "servo"], (3, -3, 7), "s1"),
                          tornillo("u2", ["tirante", "barra"], (0, -8, 9)),
                          tornillo("u3", ["tirante", "servo"], (-3, -8, 9), "s2")],
-             "juntas": [junta("codo", "base", "barra", "servo", 0)]}
-        f = ficha_servo(fijaciones=[("s1", "salida", (3, -3, 5)), ("s2", "salida", (-3, -8, 5))])
-        rec, salida = self.correr_conjunto(c, {"fichas/servo.json": f})
+             "joints": [junta("codo", "base", "barra", "servo", 0)]}
+        f = ficha_servo(fijaciones=[("s1", "output", (3, -3, 5)), ("s2", "output", (-3, -8, 5))])
+        rec, salida = self.correr_conjunto(c, {"datasheets/servo.json": f})
         k = C.cargas_de(rec, salida)
-        sostener = next(x for x in k["casos"] if x["id"] == "sostener_codo")
-        self.assertEqual(sorted(tuple(x["entre"]) for x in sostener["cortes"]),
+        sostener = next(x for x in k["cases"] if x["id"] == "hold_codo")
+        self.assertEqual(sorted(tuple(x["between"]) for x in sostener["cuts"]),
                          [("barra", "servo"), ("tirante", "barra"), ("tirante", "servo")])
-        for corte in sostener["cortes"]:
-            self.assertTrue(corte["hiperestatico"], corte["entre"])
-            self.assertEqual((corte["fuerza_n"], corte["momento_nm"], corte["momento_eje_nm"], corte["sobre"]),
+        for corte in sostener["cuts"]:
+            self.assertTrue(corte["statically_indeterminate"], corte["between"])
+            self.assertEqual((corte["force_n"], corte["moment_nm"], corte["axis_moment_nm"], corte["on_body"]),
                              (None, None, None, None))
-        bloqueo = next(x for x in k["casos"] if x["id"] == "bloqueo_codo")
-        self.assertEqual(sorted(tuple(x["entre"]) for x in bloqueo["cortes"]), [("barra", "servo"), ("tirante", "servo")])
-        self.assertGreater(rec["datos"]["juntas"][0]["par_max_nm"], 0)
+        bloqueo = next(x for x in k["cases"] if x["id"] == "stall_codo")
+        self.assertEqual(sorted(tuple(x["between"]) for x in bloqueo["cuts"]), [("barra", "servo"), ("tirante", "servo")])
+        self.assertGreater(rec["data"]["joints"][0]["max_torque_nm"], 0)

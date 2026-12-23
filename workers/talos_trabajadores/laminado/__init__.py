@@ -1,6 +1,6 @@
 """Laminado con Bambu Studio por línea de órdenes (sin interfaz, sin sesión, sin red, sin la configuración del usuario).
 
-Se lamina un proyecto 3MF con SUS ajustes, opcionalmente con cambios `clave=valor` y con piezas STL metidas en su
+Se lamina un proyecto 3MF con SUS ajustes, opcionalmente con cambios `key=value` y con piezas STL metidas en su
 único objeto, y se dice si los ajustes llegaron a la cabecera del G-code. Módulos:
 - `bambu`: lanzar Bambu Studio aislado (HOME, XDG_*, TMPDIR, --datadir por llamada) y pararlo con su grupo.
 - `proyecto`: leer y escribir el proyecto 3MF con las piezas.

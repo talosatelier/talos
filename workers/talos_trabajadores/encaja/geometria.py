@@ -303,8 +303,8 @@ def mover_caja(b: Bnd_Box, t: gp_Trsf) -> Bnd_Box:
 # ------------------------------------------------------------------------------------------------------------------
 def agujero(pieza, vastago, punto, eje, d: float) -> dict:
     """El agujero de la pieza más cercano a la recta del vástago que lo pisa: corta la pieza con el plano normal al eje
-    que pasa por el centro de lo que tienen en común y busca las circunferencias de eje paralelo. → {desvio_mm:
-    distancia del centro del agujero a la recta del vástago, diametro_mm} o, si no hay ninguna a menos de 3·d, los dos
+    que pasa por el centro de lo que tienen en común y busca las circunferencias de eje paralelo. → {deviation_mm:
+    distancia del centro del agujero a la recta del vástago, diameter_mm} o, si no hay ninguna a menos de 3·d, los dos
     None."""
     u = unitario(eje)
     c = centro(forma_comun(pieza, vastago))
@@ -325,8 +325,8 @@ def agujero(pieza, vastago, punto, eje, d: float) -> dict:
                         mejor = (desvio, 2 * circ.Radius())
             e.Next()
     if mejor is None:
-        return {"desvio_mm": None, "diametro_mm": None}
-    return {"desvio_mm": r(mejor[0]), "diametro_mm": r(mejor[1])}
+        return {"deviation_mm": None, "diameter_mm": None}
+    return {"deviation_mm": r(mejor[0]), "diameter_mm": r(mejor[1])}
 
 
 # ------------------------------------------------------------------------------------------------------------------

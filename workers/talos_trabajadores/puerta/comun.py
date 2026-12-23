@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 
 from .. import __version__
 from ..gcode_fino import ruta_para_recibo
-from ..gcode_fino.rule_texts import STATES
 
 VERSION = __version__
 VERSION_ORIGEN = "puerta 2.5.0"
@@ -18,9 +17,9 @@ ORDEN = "python -m talos_trabajadores.puerta"
 ORDEN_ANALISIS = "python -m talos_trabajadores.gcode_fino"
 ZONA = ZoneInfo("Europe/Madrid")
 TOPE = 8000                       # caracteres de la salida estándar (resumen y consulta)
-ABREV = {"paredes": "pa", "huecos": "hu", "detalle": "de", "detalle_z": "dz", "sobra": "so", "anchos": "an"}
+ABREV = {"walls": "pa", "gaps": "hu", "detail": "de", "detail_z": "dz", "excess": "so", "widths": "an"}
 REGLAS = tuple(ABREV)
-NO_EVALUABLE_PARCIAL = "no evaluable (análisis parcial)"
+NO_EVALUABLE_PARCIAL = "not evaluable (partial analysis)"
 CADUCA_SI = ("expires if the geometry or orientation of any piece, any process rule or any slicing setting changes")
 
 
@@ -65,25 +64,6 @@ def _fmt(v) -> str:
     if isinstance(v, float):
         return f"{v:.3f}".rstrip("0").rstrip(".")
     return str(v)
-
-
-# Values the receipt stores in Spanish because they are keys (they are compared, or they go into an id or a fingerprint)
-# → how they are written inside a sentence
-_EN = {"rasgo": "feature", "pared": "wall", "alargado (línea media)": "elongated (centerline)",
-       "compacto (círculo inscrito)": "compact (inscribed circle)", **STATES,
-       "cama": "bed", "opción": "option", "más exigente": "stricter",
-       "relajada": "relaxed", "aceptada": "accepted", "sin aceptar": "not accepted", "grupo": "group",
-       "familia": "family", "regla": "rule", "geometría": "geometry", "proceso": "process",
-       "ajustes de laminado": "slicing settings", NO_EVALUABLE_PARCIAL: "not evaluable (partial analysis)",
-       "aceptada caducada (otro valor)": "accepted but expired (another value)"}
-_CADUCADA = "aceptada caducada ("
-
-
-def _en(v):
-    """The stored value in English, for a sentence; what is not in the table stays as it is."""
-    if isinstance(v, str) and v not in _EN and v.startswith(_CADUCADA):
-        return "accepted but expired (" + " and ".join(_en(x) for x in v[len(_CADUCADA):-1].split(" y ")) + ")"
-    return _EN.get(v, v) if isinstance(v, str) else v
 
 
 def _num(v) -> str:

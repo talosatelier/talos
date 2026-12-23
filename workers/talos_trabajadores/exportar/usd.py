@@ -2,11 +2,11 @@
 de las juntas, en grados, y la rigidez de los motores, en N·m por grado, que es como los quiere USD.
 
     /<robot>            defaultPrim y raíz de la articulación
-    /<robot>/<cuerpo>   los cuerpos rígidos, todos hermanos y sin pose ni escala: con las juntas a cero, el sistema de todos
+    /<robot>/<body>   los cuerpos rígidos, todos hermanos y sin pose ni escala: con las juntas a cero, el sistema de todos
         /visual/*       lo que se ve
-        /choque/*       lo que choca, que no se dibuja (`purpose = guide`); de cada malla, su envolvente convexa
-    /<robot>/juntas/*   la fija de la base y las de giro, con su motor
-    /escena             la gravedad, fuera del robot: quien lo mete por referencia en su escena no se trae otra
+        /collision/*       lo que choca, que no se dibuja (`purpose = guide`); de cada malla, su envolvente convexa
+    /<robot>/joints/*   la fija de la base y las de giro, con su motor
+    /scene             la gravedad, fuera del robot: quien lo mete por referencia en su escena no se trae otra
 
 Con la base suelta (`Robot.suelto`, de libre.py) no hay junta fija, la raíz de la articulación es el cuerpo base (Isaac Lab solo sabe
 sujetarlo si es un cuerpo) y las mallas que chocan van ya reducidas. El robot va puesto en el origen de su base y cada cuerpo lleva el
@@ -36,18 +36,18 @@ from . import mallas
 from .mjcf import COLORES
 from .robot import Cuerpo, Forma, Robot, giro_entre
 
-COMENTARIO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does "
+COMENTARIO = ("Exported by TALOS: a demonstration, not a check (export.json says what it assumes and what it does "
               "not cover). The assembly, turned so that gravity points to -Z. It carries neither the time step nor the "
-              "integrator: the step is in exportado.json (`paso`); in Newton, SolverMuJoCo(model, integrator=\"rk4\"): "
+              "integrator: the step is in export.json (`step`); in Newton, SolverMuJoCo(model, integrator=\"rk4\"): "
               "with the default one, a leg that was let go gained energy by itself, up to 21 times what it had.")
 # con todos los motores medidos (`actuador.dinamica` en su ficha), el integrador da igual
-COMENTARIO_MEDIDO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does not "
+COMENTARIO_MEDIDO = ("Exported by TALOS: a demonstration, not a check (export.json says what it assumes and what it does not "
                      "cover). The assembly, turned so that gravity points to -Z. It does not carry the time step: it is in "
-                     "exportado.json (`paso`). Each joint carries the inertia, the friction and the damping of its motor "
-                     "(exportado.json, `motores`), for Newton and for PhysX: a simulator that puts its own on top must not add them.")
+                     "export.json (`step`). Each joint carries the inertia, the friction and the damping of its motor "
+                     "(export.json, `motors`), for Newton and for PhysX: a simulator that puts its own on top must not add them.")
 # with only some of them measured, the first comment and this
 SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; "
-                 "exportado.json, `motores`): a simulator that puts its own on those must not add them.")
+                 "export.json, `motors`): a simulator that puts its own on those must not add them.")
 
 
 HUECO = "newton:contactGap"        # m: a qué distancia da Newton dos formas por tocándose, sin que se empujen aún
@@ -86,7 +86,7 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     UsdPhysics.SetStageKilogramsPerUnit(etapa, 1.0)
     medidos = [cu.junta.dinamica is not None for cu in r.cuerpos.values() if cu.junta is not None]
     etapa.GetRootLayer().comment = COMENTARIO_MEDIDO if medidos and all(medidos) else COMENTARIO + SOME_MEASURED * any(medidos)
-    raiz = f"/{_nombre({'escena'}, r.nombre)}"
+    raiz = f"/{_nombre({'scene'}, r.nombre)}"
     robot = UsdGeom.Xform.Define(etapa, raiz).GetPrim()
     robot.SetDisplayName(r.nombre)
     etapa.SetDefaultPrim(robot)
@@ -97,7 +97,7 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     else:                                                          # el sitio de la base, en el robot: es lo que Isaac Lab cambia
         base = next(cu.origen for cu in r.cuerpos.values() if cu.junta is None)
         UsdGeom.Xform(robot).AddTranslateOp().Set(Gf.Vec3d(*base.tolist()))
-    usados = {"juntas"}
+    usados = {"joints"}
     rutas = {n: f"{raiz}/{_nombre(usados, n)}" for n in r.cuerpos}
     piezas: dict = {}
     chocan: dict = {n: [] for n in r.cuerpos}
@@ -105,14 +105,14 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
         _cuerpo(etapa, rutas[cu.nombre], cu, base)
         if r.suelto and cu.junta is None:
             UsdPhysics.ArticulationRootAPI.Apply(etapa.GetPrimAtPath(rutas[cu.nombre]))
-        for scope, formas in (("visual", cu.formas), ("choque", [f for f in cu.formas if f.choca])):
+        for scope, formas in (("visual", cu.formas), ("collision", [f for f in cu.formas if f.choca])):
             if formas:
                 UsdGeom.Scope.Define(etapa, f"{rutas[cu.nombre]}/{scope}")
             suyos: set = set()
             for f in formas:
                 ruta = f"{rutas[cu.nombre]}/{scope}/{_nombre(suyos, f.nombre)}"
-                _forma(etapa, ruta, f, carpeta, scope == "choque", cu.origen)
-                if scope == "choque":
+                _forma(etapa, ruta, f, carpeta, scope == "collision", cu.origen)
+                if scope == "collision":
                     chocan[cu.nombre].append(ruta)
                 if f.malla is not None:
                     piezas.setdefault(f.malla, ruta)
@@ -125,7 +125,7 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
                     rel.AddTarget(otra)
     _juntas(etapa, raiz, rutas, r)
     g = float(np.linalg.norm(r.gravedad))
-    escena = UsdPhysics.Scene.Define(etapa, "/escena")
+    escena = UsdPhysics.Scene.Define(etapa, "/scene")
     escena.CreateGravityDirectionAttr(Gf.Vec3f(*(r.gravedad / g).tolist()))
     escena.CreateGravityMagnitudeAttr(g)
     try:
@@ -138,11 +138,11 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
 
 
 def prims(camino: Path) -> dict:
-    """{"cuerpos": …, "juntas": …} de un USD de aquí: el nombre de verdad de cada cosa → su ruta, desde el robot."""
+    """{"bodies": …, "joints": …} de un USD de aquí: el nombre de verdad de cada cosa → su ruta, desde el robot."""
     etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))      # con nombre: sin él, se cierra y sus cosas caducan
     robot = etapa.GetDefaultPrim()
     return {que: {p.GetDisplayName(): str(p.GetPath().MakeRelativePath(robot.GetPath())) for p in de.GetChildren()
-                  if p.GetDisplayName()} for que, de in (("cuerpos", robot), ("juntas", robot.GetChild("juntas")))}
+                  if p.GetDisplayName()} for que, de in (("bodies", robot), ("joints", robot.GetChild("joints")))}
 
 
 def _cuerpo(etapa, ruta: str, cu: Cuerpo, base):
@@ -165,7 +165,7 @@ def _cuerpo(etapa, ruta: str, cu: Cuerpo, base):
 
 
 def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
-    UsdGeom.Scope.Define(etapa, f"{raiz}/juntas")
+    UsdGeom.Scope.Define(etapa, f"{raiz}/joints")
     usados: set = set()
 
     def unir(j, de: str, a: str, punto, giro, origenes=(None, None)):
@@ -182,10 +182,10 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
             continue
         if j is None:
             # del robot y no del mundo: si alguien lo mueve en su escena, la base va con él
-            fija = UsdPhysics.FixedJoint.Define(etapa, f"{raiz}/juntas/{_nombre(usados, 'base_fija')}")
+            fija = UsdPhysics.FixedJoint.Define(etapa, f"{raiz}/joints/{_nombre(usados, 'fixed_base')}")
             unir(fija, raiz, rutas[cu.nombre], (0, 0, 0), (1, 0, 0, 0))
             continue
-        giro = UsdPhysics.RevoluteJoint.Define(etapa, f"{raiz}/juntas/{_nombre(usados, j.nombre)}")
+        giro = UsdPhysics.RevoluteJoint.Define(etapa, f"{raiz}/joints/{_nombre(usados, j.nombre)}")
         giro.GetPrim().SetDisplayName(j.nombre)
         unir(giro, rutas[cu.padre], rutas[cu.nombre], j.punto, giro_entre((0, 0, 1), j.eje),
              (r.cuerpos[cu.padre].origen, cu.origen))
@@ -231,10 +231,10 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool, origen=None):
         g = _malla(etapa, ruta, f.ligera if choca and f.ligera is not None else mallas.leer(carpeta / f"{f.malla}.stl")["vertices"],
                    origen)
     else:
-        if f.tipo == "caja":
+        if f.tipo == "box":
             g = UsdGeom.Cube.Define(etapa, ruta)
             g.CreateSizeAttr(2.0)
-        elif f.tipo == "cilindro":
+        elif f.tipo == "cylinder":
             g = UsdGeom.Cylinder.Define(etapa, ruta)
             g.CreateAxisAttr("Z")
             g.CreateRadiusAttr(float(f.medidas[0]))
@@ -244,7 +244,7 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool, origen=None):
             g.CreateRadiusAttr(float(f.medidas[0]))
         g.AddTranslateOp().Set(Gf.Vec3d(*_desde(f.centro, origen).tolist()))
         g.AddOrientOp().Set(_cuaternion(f.giro))
-        if f.tipo == "caja":                                       # Cube solo tiene una arista: los tres semilados, en su escala
+        if f.tipo == "box":                                       # Cube solo tiene una arista: los tres semilados, en su escala
             g.AddScaleOp().Set(Gf.Vec3f(*(float(m) for m in f.medidas)))
     g.CreateExtentAttr(UsdGeom.Boundable.ComputeExtentFromPlugins(g, Usd.TimeCode.Default()))
     g.CreateDisplayColorAttr([Gf.Vec3f(*(float(c) for c in COLORES[f.de].split()[:3]))])

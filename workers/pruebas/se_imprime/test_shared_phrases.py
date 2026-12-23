@@ -14,6 +14,7 @@ from unittest import mock
 import numpy as np
 from laminado import _comun as LC
 from talos_trabajadores.gcode_fino import analisis, lectura, umbrales
+from talos_trabajadores.gcode_fino import proceso as PR
 from talos_trabajadores.gcode_fino.lectura import NoEvaluable
 from talos_trabajadores.laminado import errores as LE
 from talos_trabajadores.laminado import proyecto as LP
@@ -27,8 +28,8 @@ HEADER = {"nozzle_diameter": "0.4", "line_width": "0.42", "outer_wall_line_width
 
 def codes_of_a_stopped_analysis(message: str) -> dict:
     """What `se_imprime` decides with the message of an analysis that stopped before looking at any layer."""
-    lam = {"ajustes": {"diferencias": [], "sin_causa": []}, "avisos": []}
-    return OP._codigos({"lam": lam, "res": {"mensaje": message, "puerta": {}}, "resumen": None})[0]
+    lam = {"settings": {"differences": [], "unexplained": []}, "warnings": []}
+    return OP._codigos({"lam": lam, "res": {"message": message, "gate": {}}, "summary": None})[0]
 
 
 class SharedPhrases(unittest.TestCase):
@@ -36,15 +37,15 @@ class SharedPhrases(unittest.TestCase):
         with self.assertRaises(NoEvaluable) as e:
             lectura.validar_etiquetas("; FEATURE: Outer wall\n; FEATURE: Odd one\n", {}, [])
         with mock.patch.object(analisis, "leer_laminado", side_effect=e.exception):
-            message = analisis.analizar("does-not-matter.3mf", [])["mensaje"]
-        self.assertEqual(codes_of_a_stopped_analysis(message), {"tipo_de_linea_desconocido": {"tipo": "“Odd one”"}})
+            message = analisis.analizar("does-not-matter.3mf", [])["message"]
+        self.assertEqual(codes_of_a_stopped_analysis(message), {"unknown_line_type": {"type": "“Odd one”"}})
 
     def test_the_prefix_of_a_stopped_analysis_is_removed(self):
         for error, start in ((NoEvaluable("some reason"), "some reason"), (ValueError("some reason"), "unexpected")):
             with self.subTest(error=type(error).__name__), \
                     mock.patch.object(analisis, "leer_laminado", side_effect=error):
-                message = analisis.analizar("does-not-matter.3mf", [])["mensaje"]
-                que = codes_of_a_stopped_analysis(message)["comprobacion_sin_mirar"]["que"]
+                message = analisis.analizar("does-not-matter.3mf", [])["message"]
+                que = codes_of_a_stopped_analysis(message)["check_not_done"]["what"]
                 self.assertTrue(que.startswith(start), que)
 
     def test_a_part_off_the_bed_gives_only_the_reason(self):
@@ -55,8 +56,8 @@ class SharedPhrases(unittest.TestCase):
                 LP.caja_en_cama(cfg, [("part", stl)], np.array([50.0, 50.0, 0.0]))
         with mock.patch.object(OP, "_cama", return_value=None):
             stop = OP._parada_del_laminado(e.exception, None, None, {})
-        self.assertEqual(stop.codigo, "pieza_no_apoya")
-        self.assertTrue(stop.valores["motivo"].startswith("the lowest point is at z = −2.00 mm"), stop.valores)
+        self.assertEqual(stop.codigo, "part_not_on_bed")
+        self.assertTrue(stop.valores["reason"].startswith("the lowest point is at z = −2.00 mm"), stop.valores)
 
     def test_a_rejected_change_names_its_key(self):
         cfg = {"layer_height": "0.2", "speeds": ["1", "2"]}
@@ -67,30 +68,29 @@ class SharedPhrases(unittest.TestCase):
             with self.subTest(key=key, fixed=fixed), self.assertRaises(LE.CambioInvalido) as e:
                 LP.aplicar_cambios(cfg, changes, fixed)
             stop = OP._parada_del_laminado(e.exception, types.SimpleNamespace(cambios=changes), None, {})
-            self.assertEqual((stop.codigo, stop.valores["clave"]), ("cambio_invalido", key), str(e.exception))
+            self.assertEqual((stop.codigo, stop.valores["key"]), ("invalid_override", key), str(e.exception))
 
     def test_a_value_that_is_not_in_the_header_is_never_said_to_come_from_it(self):
-        names = ("capas_pata_elefante", "ancho_hueco_ruido", "simplifica_contorno", "largo_hueco_ruido",
-                 "desplazamiento_extrusor")
+        names = ("elephant_foot_layers", "noise_gap_width", "simplify_outline", "noise_gap_length",
+                 "extruder_offset")
 
         def sources(**more):
             u, _ = umbrales.umbrales({**HEADER, **more}, {})
-            return {k: v["origen"] for k, v in SR.umbrales({"umbrales": {k: u[k] for k in names}}, None).items()}
-        self.assertEqual(sources(), dict.fromkeys(names, "decision_herramienta"))
-        self.assertEqual(sources(elefant_foot_compensation_layers="x")["capas_pata_elefante"], "decision_herramienta")
+            return {k: v["origin"] for k, v in SR.umbrales({"thresholds": {k: u[k] for k in names}}, None).items()}
+        self.assertEqual(sources(), dict.fromkeys(names, "tool_decision"))
+        self.assertEqual(sources(elefant_foot_compensation_layers="x")["elephant_foot_layers"], "tool_decision")
         self.assertEqual(sources(elefant_foot_compensation_layers="1", resolution="0.012", extruder_offset="0x0"),
                          {k: SR.ORIGEN_DEL_ANALISIS[k] for k in names})
 
     def test_with_an_stl_the_limits_do_not_talk_about_a_step(self):
-        scope = MR.alcance("part.stl", {"ruta": "part.stl"}, None, "medido_sin_masa", True, es_stl=True)
-        self.assertFalse([x for x in scope["no_cubre"] if "STEP" in x], scope["no_cubre"])
+        scope = MR.alcance("part.stl", {"path": "part.stl"}, None, "measured_without_mass", True, es_stl=True)
+        self.assertFalse([x for x in scope["does_not_cover"] if "STEP" in x], scope["does_not_cover"])
 
-    def test_the_stored_states_of_a_relaxed_rule_are_written_in_english(self):
-        for reasons in (["geometría"], ["proceso", "ajustes de laminado"], ["geometría", "proceso", "otro valor"]):
-            stored = f"aceptada caducada ({' y '.join(reasons)})"
-            self.assertTrue(PC._en(stored).startswith("accepted but expired ("), PC._en(stored))
-        for stored in ("sin aceptar", "aceptada", PC.NO_EVALUABLE_PARCIAL, "más exigente", "relajada", "opción"):
-            self.assertNotEqual(PC._en(stored), stored)
+    def test_what_is_stored_about_a_changed_rule_is_in_english(self):
+        rules = [{**r, "value": {"min_gap": 0.3, "wall_min_lines": 4}.get(r["rule"], r["value"])} for r in PR.generar(HEADER)]
+        changed = {c["rule"]: (c["direction"], c["source"]) for c in PR.cambiadas(rules, HEADER, [{"rule": "min_gap"}])}
+        self.assertEqual(changed, {"min_gap": ("relaxed", "option"), "wall_min_lines": ("stricter", "process.json")})
+        self.assertEqual(PC.NO_EVALUABLE_PARCIAL, "not evaluable (partial analysis)")
 
 
 if __name__ == "__main__":

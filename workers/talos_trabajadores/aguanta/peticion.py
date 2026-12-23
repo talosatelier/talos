@@ -1,5 +1,5 @@
-"""Leer y validar lo que recibe el trabajador de «aguanta» (`talos-trabajo/1`): entradas por papel (`conjunto`, una;
-`solido`, una o más; `ficha`, cero o más; `medida`, una o más; `impresion`, una o más; `cargas`, una; `simulacion`,
+"""Leer y validar lo que recibe el trabajador de «aguanta» (`talos-job/1`): entradas por papel (`conjunto`, una;
+`solid`, una o más; `datasheet`, cero o más; `measure_receipt`, una o más; `print_receipt`, una o más; `cargas`, una; `simulacion`,
 una: el recibo de simula que las sacó; `materiales`, cero o una) con su huella, y los parámetros `coeficiente_min` (> 0) y `paso_seccion_mm` (> 0 y ≤ 5).
 
 Lo que no tiene la forma de la orden (papel o parámetro desconocido, un número fuera de su rango, umbrales en la
@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from ..comun.peticion import Entrada, PeticionMal, entradas_por_papel
 from .codigos import ORDEN
 
-PAPELES = {"conjunto": (1, 1), "solido": (1, None), "ficha": (0, None), "medida": (1, None),
-           "impresion": (1, None), "cargas": (1, 1), "simulacion": (1, 1), "materiales": (0, 1)}
-PARAMETROS = {"coeficiente_min": (0.0, None), "paso_seccion_mm": (0.0, 5.0)}      # (> mínimo, ≤ máximo)
+PAPELES = {"assembly": (1, 1), "solid": (1, None), "datasheet": (0, None), "measure_receipt": (1, None),
+           "print_receipt": (1, None), "loads": (1, 1), "simulate_receipt": (1, 1), "materials": (0, 1)}
+PARAMETROS = {"min_safety_factor": (0.0, None), "section_step_mm": (0.0, 5.0)}      # (> mínimo, ≤ máximo)
 
 
 @dataclass
@@ -51,9 +51,9 @@ def leer(trabajo: dict, carpeta_base) -> Peticion:
     valores = {k: (None if parametros.get(k) is None else _numero(k, parametros[k], *PARAMETROS[k]))
                for k in PARAMETROS}
     if umbrales:
-        raise PeticionMal("the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this command does not "
-                          "accept them: the safety factor goes in the parameter coeficiente_min")
-    return Peticion(conjunto=por_papel["conjunto"][0], solidos=por_papel["solido"], fichas=por_papel["ficha"],
-                    medidas=por_papel["medida"], impresiones=por_papel["impresion"], cargas=por_papel["cargas"][0],
-                    simulacion=por_papel["simulacion"][0], materiales=(por_papel["materiales"] or [None])[0],
-                    coeficiente_min=valores["coeficiente_min"], paso_seccion_mm=valores["paso_seccion_mm"])
+        raise PeticionMal("the request has thresholds (" + ", ".join(sorted(umbrales)) + "); this command does not "
+                          "accept them: the safety factor goes in the parameter min_safety_factor")
+    return Peticion(conjunto=por_papel["assembly"][0], solidos=por_papel["solid"], fichas=por_papel["datasheet"],
+                    medidas=por_papel["measure_receipt"], impresiones=por_papel["print_receipt"], cargas=por_papel["loads"][0],
+                    simulacion=por_papel["simulate_receipt"][0], materiales=(por_papel["materials"] or [None])[0],
+                    coeficiente_min=valores["min_safety_factor"], paso_seccion_mm=valores["section_step_mm"])

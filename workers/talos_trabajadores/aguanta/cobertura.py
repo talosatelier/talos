@@ -54,15 +54,15 @@ def _seguidos(indices: list, cada: int) -> list:
 # 2 y 3: los cambios de forma y lo que solo se sabe acotar
 # ------------------------------------------------------------------------------------------------------------------
 DUDAS = {
-    "cota": "the material goes sideways and through several branches, and all that is known is that the stress is not above what each "
+    "upper_bound": "the material goes sideways and through several branches, and all that is known is that the stress is not above what each "
             "one would have with the whole load",
-    "traba": "if what jams is not the farthest thing, the stall torque leaves through there and it does not reach the minimum; the "
+    "locks": "if what jams is not the farthest thing, the stall torque leaves through there and it does not reach the minimum; the "
              "assembly does not say what jams",
-    "apoyo": "it is not known how hard the shaft of the idler pushes there when something jams",
-    "horquilla": "between the arms, how the load is shared depends on how much each one gives and on what joins them",
-    "marco": "the two sides of the opening bend each on its own, and all that is known is that the stress is not above what "
+    "idler": "it is not known how hard the shaft of the idler pushes there when something jams",
+    "fork": "between the arms, how the load is shared depends on how much each one gives and on what joins them",
+    "frame": "the two sides of the opening bend each on its own, and all that is known is that the stress is not above what "
              "calculating them as a frame gives",
-    "detras": "it has an opening right behind where it joins the rest of the part, and all that is known is that the stress at its "
+    "behind": "it has an opening right behind where it joins the rest of the part, and all that is known is that the stress at its "
               "edge is not above that of the worst place"}
 
 
@@ -71,13 +71,13 @@ def dudosas(filas: list, minimo: float) -> list:
     llegan al mínimo (D-173)."""
     out = []
     for f in filas:
-        if f["coef"] is None or f["sigma_mpa"] is None:
+        if f["factor"] is None or f["sigma_mpa"] is None:
             continue
-        if f["cota"] or f["si"]:
-            que, c = "cota" if f["cota"] else f["si"], f["coef"]
-        elif f.get("duda_de") and f["concentracion"] is None and f["coef"] >= minimo:
-            que, c = f["duda_de"], SE.coeficiente(f["sigma_mpa"] + f.get("duda_mpa", 0.0),
-                                                  f["tau_mpa"] + f.get("duda_tau_mpa", 0.0), f["adm"], f["adm_tau"])
+        if f["upper_bound"] or f["si"]:
+            que, c = "upper_bound" if f["upper_bound"] else f["si"], f["factor"]
+        elif f.get("doubt_about") and f["stress_concentration"] is None and f["factor"] >= minimo:
+            que, c = f["doubt_about"], SE.coeficiente(f["sigma_mpa"] + f.get("doubt_mpa", 0.0),
+                                                  f["tau_mpa"] + f.get("tau_doubt_mpa", 0.0), f["allowable"], f["allowable_tau"])
         else:
             continue
         if c < minimo:
@@ -99,5 +99,5 @@ def _por_motivo(ctx, pid: str, caso, zonas: list):
     for motivo in dict.fromkeys(m for _, m, _ in zonas):
         suyas = [(s, c) for s, m, c in zonas if m == motivo]
         cota = min((c for _, c in suyas if c is not None), default=None)
-        ctx.sin_calcular(pid, min(s for s, _ in suyas), max(s for s, _ in suyas), motivo, caso=caso.id,
-                         cota=None if cota is None else round(float(cota), 6) + 0.0)
+        ctx.sin_calcular(pid, min(s for s, _ in suyas), max(s for s, _ in suyas), motivo, case=caso.id,
+                         upper_bound=None if cota is None else round(float(cota), 6) + 0.0)

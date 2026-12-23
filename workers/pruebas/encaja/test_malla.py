@@ -37,7 +37,7 @@ def una(lista: list, **claves) -> dict:
 
 
 def tipos(rec: dict) -> list:
-    return [x["tipo"] for x in rec["datos"]["a_mirar"]]
+    return [x["type"] for x in rec["data"]["to_review"]]
 
 
 def flecha(radio: float, angular: float = FINA[1]) -> float:
@@ -55,14 +55,14 @@ def control(radio_pasador: float = 2.5, stl=("caja", "pasador")) -> tuple:
     arriba."""
     caja = C.con_agujeros(C.caja(*CAJA_CONTROL), [(15, 10)], AGUJERO_CONTROL)
     pasador = C.cilindro(0, 0, 0, 16, radio_pasador)
-    c = C.conjunto([C.pieza("caja", solido="piezas/caja." + ("stl" if "caja" in stl else "step")),
-                    C.pieza("pasador", (15, 10, -3), solido="piezas/pasador." + ("stl" if "pasador" in stl else "step"))],
+    c = C.conjunto([C.pieza("caja", solido="parts/caja." + ("stl" if "caja" in stl else "step")),
+                    C.pieza("pasador", (15, 10, -3), solido="parts/pasador." + ("stl" if "pasador" in stl else "step"))],
                    base="caja",
-                   holguras=[{"nombre": "pasador_agujero", "entre": ["caja", "pasador"], "minimo_mm": 0.3,
-                              "origen": "propuesta", "detalle_origen": "control F2a"}],
-                   montaje=[{"paso": "meter_pasador", "mueve": ["pasador"], "direccion": [0, 0, -1],
-                             "recorrido_mm": 20}])
-    return c, {c["piezas"][0]["solido"]: caja.val(), c["piezas"][1]["solido"]: pasador.val()}
+                   clearances=[{"name": "pasador_agujero", "between": ["caja", "pasador"], "min_mm": 0.3,
+                              "origin": "proposal", "origin_detail": "control F2a"}],
+                   assembly_steps=[{"step": "meter_pasador", "moves": ["pasador"], "direction": [0, 0, -1],
+                             "travel_mm": 20}])
+    return c, {c["parts"][0]["solid"]: caja.val(), c["parts"][1]["solid"]: pasador.val()}
 
 
 class Control(C.ConCarpeta):
@@ -72,30 +72,30 @@ class Control(C.ConCarpeta):
             with self.subTest(piezas=nombre):
                 rec = self.encaja(*control(stl=stl), nombre=nombre)
                 recibos[nombre] = rec
-                self.assertEqual(rec["datos"]["choques"], [])
-                h = una(rec["datos"]["holguras"], nombre="pasador_agujero")
-                self.assertAlmostEqual(h["medida_mm"], 0.5, delta=0.005 if stl else 1e-6)
-                self.assertTrue(h["cumple"])
-                self.assertEqual([p["libre"] for p in rec["datos"]["montaje"]], [True])
-                self.assertEqual("motor_de_malla" in rec["datos"], bool(stl))
-        self.assertEqual({(r["veredicto"], r["codigo"]) for r in recibos.values()},
-                         {("a_mirar", "encaja_con_a_mirar")})
-        self.assertEqual({tuple(tipos(r)) for r in recibos.values()}, {("cuerpo_sin_union", "cuerpo_sin_union")})
-        mallas = recibos["mezcla"]["datos"]["motor_de_malla"]
-        self.assertEqual([p["pieza"] for p in mallas["piezas"]], ["caja"])
-        self.assertEqual((mallas["tolerancia_teselado_mm"], mallas["angular_teselado_rad"]), FINA)
-        self.assertIn("pasador", [t["cuerpo"] for t in mallas["teselados"]])
+                self.assertEqual(rec["data"]["collisions"], [])
+                h = una(rec["data"]["clearances"], name="pasador_agujero")
+                self.assertAlmostEqual(h["measured_mm"], 0.5, delta=0.005 if stl else 1e-6)
+                self.assertTrue(h["met"])
+                self.assertEqual([p["free"] for p in rec["data"]["assembly_steps"]], [True])
+                self.assertEqual("mesh_engine" in rec["data"], bool(stl))
+        self.assertEqual({(r["verdict"], r["code"]) for r in recibos.values()},
+                         {("to_review", "fits_with_items_to_review")})
+        self.assertEqual({tuple(tipos(r)) for r in recibos.values()}, {("body_without_connection", "body_without_connection")})
+        mallas = recibos["mezcla"]["data"]["mesh_engine"]
+        self.assertEqual([p["part"] for p in mallas["parts"]], ["caja"])
+        self.assertEqual((mallas["tessellation_tolerance_mm"], mallas["tessellation_angle_rad"]), FINA)
+        self.assertIn("pasador", [t["body"] for t in mallas["tessellations"]])
 
     def test_el_volumen_de_la_caja_en_stl_fino_se_aparta_del_exacto_lo_que_da_la_cuerda(self):
         from talos_trabajadores.comun import malla as M
 
         c, solidos = control()
         self.escribir(c, solidos)
-        med = M.medidas(M.leer(self.lanzar / "piezas" / "caja.stl"))
+        med = M.medidas(M.leer(self.lanzar / "parts" / "caja.stl"))
         # el agujero facetado es un polígono inscrito: le falta a lo sumo el área entre la circunferencia y la cuerda
         tope = 2 * math.pi * 3 * flecha(3) * 10
-        self.assertGreater(med["volumen_mm3"], VOLUMEN_CAJA)
-        self.assertLess(med["volumen_mm3"] - VOLUMEN_CAJA, tope)
+        self.assertGreater(med["volume_mm3"], VOLUMEN_CAJA)
+        self.assertLess(med["volume_mm3"] - VOLUMEN_CAJA, tope)
 
     def test_un_pasador_de_6_2_choca_con_el_volumen_comun_de_la_cuenta_a_mano(self):
         exacto = math.pi * (3.1 ** 2 - 3 ** 2) * 10          # el anillo de 0,1 mm a lo alto de la caja: 19,164 mm³
@@ -104,9 +104,9 @@ class Control(C.ConCarpeta):
         for nombre, stl in (("step", ()), ("stl", ("caja", "pasador")), ("mezcla", ("pasador",))):
             with self.subTest(piezas=nombre):
                 rec = self.encaja(*control(3.1, stl=stl), nombre=nombre)
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_montado"), rec["mensaje"])
-                [ch] = [x for x in rec["datos"]["choques"] if x["donde"] == "montado"]
-                self.assertAlmostEqual(ch["volumen_mm3"], exacto, delta=tope if stl else 1e-3)
+                self.assertEqual((rec["verdict"], rec["code"]), ("fails", "collision_when_assembled"), rec["message"])
+                [ch] = [x for x in rec["data"]["collisions"] if x["where"] == "assembled"]
+                self.assertAlmostEqual(ch["volume_mm3"], exacto, delta=tope if stl else 1e-3)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -120,10 +120,10 @@ def esferas(d: float, r: float = 10.0, subdivisiones: int = 4) -> tuple:
     normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     normal /= np.linalg.norm(normal, axis=1)[:, None]
     inscrita = float(np.min(np.einsum("ij,ij->i", tri[:, 0] - (0, 0, r), normal)))
-    c = C.conjunto([C.pieza("a", solido="piezas/a.stl"), C.pieza("b", (d, 0, 0), solido="piezas/b.stl")], base="a",
-                   holguras=[{"nombre": "entre", "entre": ["a", "b"], "minimo_mm": 0, "origen": "propuesta"}],
-                   montaje=[{"paso": "poner_b", "mueve": ["b"], "direccion": [-1, 0, 0], "recorrido_mm": 3 * r}])
-    return c, {"piezas/a.stl": (v, f), "piezas/b.stl": (v, f)}, inscrita
+    c = C.conjunto([C.pieza("a", solido="parts/a.stl"), C.pieza("b", (d, 0, 0), solido="parts/b.stl")], base="a",
+                   clearances=[{"name": "between", "between": ["a", "b"], "min_mm": 0, "origin": "proposal"}],
+                   assembly_steps=[{"step": "poner_b", "moves": ["b"], "direction": [-1, 0, 0], "travel_mm": 3 * r}])
+    return c, {"parts/a.stl": (v, f), "parts/b.stl": (v, f)}, inscrita
 
 
 def caja_hueca(hueco_min, hueco_max) -> tuple:
@@ -138,18 +138,18 @@ class Analiticas(C.ConCarpeta):
     def test_dos_esferas_que_se_pisan_tienen_en_comun_la_lente(self):
         c, solidos, inscrita = esferas(15.0)
         rec = self.encaja(c, solidos)
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_montado"), rec["mensaje"])
-        [ch] = [x for x in rec["datos"]["choques"] if x["donde"] == "montado"]
+        self.assertEqual((rec["verdict"], rec["code"]), ("fails", "collision_when_assembled"), rec["message"])
+        [ch] = [x for x in rec["data"]["collisions"] if x["where"] == "assembled"]
         # la malla queda entre la esfera inscrita y la circunscrita: la lente también
-        self.assertGreater(ch["volumen_mm3"], MC.lente(inscrita, inscrita, 15.0))
-        self.assertLess(ch["volumen_mm3"], MC.lente(10, 10, 15.0))
-        self.assertAlmostEqual(una(rec["datos"]["holguras"], nombre="entre")["medida_mm"], 0.0, places=9)
+        self.assertGreater(ch["volume_mm3"], MC.lente(inscrita, inscrita, 15.0))
+        self.assertLess(ch["volume_mm3"], MC.lente(10, 10, 15.0))
+        self.assertAlmostEqual(una(rec["data"]["clearances"], name="between")["measured_mm"], 0.0, places=9)
 
     def test_dos_esferas_separadas_dan_su_distancia(self):
         c, solidos, inscrita = esferas(23.0)
         rec = self.encaja(c, solidos)
-        self.assertEqual(rec["datos"]["choques"], [])
-        d = una(rec["datos"]["holguras"], nombre="entre")["medida_mm"]
+        self.assertEqual(rec["data"]["collisions"], [])
+        d = una(rec["data"]["clearances"], name="between")["measured_mm"]
         self.assertGreaterEqual(d, 23.0 - 20.0 - 1e-6)
         self.assertLessEqual(d, 23.0 - 2 * inscrita + 1e-6)
 
@@ -163,17 +163,17 @@ class Analiticas(C.ConCarpeta):
                 corre = np.zeros(3)
                 corre[eje] = signo * (0.5 - g)
                 caja = MC.mover(*MC.caja(-10, -10, 5, 10, 10, 25), corre)
-                c = C.conjunto([C.pieza("fuera", solido="piezas/fuera.stl"),
-                                C.pieza("dentro", solido="piezas/dentro.stl")], base="fuera",
-                               holguras=[{"nombre": "aire", "entre": ["fuera", "dentro"], "minimo_mm": 0.1,
-                                          "origen": "propuesta"}],
-                               montaje=[{"paso": "meter_dentro", "mueve": ["dentro"], "direccion": [0, 0, -1],
-                                         "recorrido_mm": 40}])
-                rec = self.encaja(c, {"piezas/fuera.stl": hueco, "piezas/dentro.stl": caja}, nombre=f"cara{k}")
-                self.assertAlmostEqual(una(rec["datos"]["holguras"], nombre="aire")["medida_mm"], g, places=5)
-                self.assertEqual([x for x in rec["datos"]["choques"] if x["donde"] == "montado"], [])
+                c = C.conjunto([C.pieza("fuera", solido="parts/fuera.stl"),
+                                C.pieza("dentro", solido="parts/dentro.stl")], base="fuera",
+                               clearances=[{"name": "aire", "between": ["fuera", "dentro"], "min_mm": 0.1,
+                                          "origin": "proposal"}],
+                               assembly_steps=[{"step": "meter_dentro", "moves": ["dentro"], "direction": [0, 0, -1],
+                                         "travel_mm": 40}])
+                rec = self.encaja(c, {"parts/fuera.stl": hueco, "parts/dentro.stl": caja}, nombre=f"cara{k}")
+                self.assertAlmostEqual(una(rec["data"]["clearances"], name="aire")["measured_mm"], g, places=5)
+                self.assertEqual([x for x in rec["data"]["collisions"] if x["where"] == "assembled"], [])
                 # encerrada: al sacarla choca con la tapa del hueco
-                self.assertEqual(rec["codigo"], "no_se_puede_montar", rec["mensaje"])
+                self.assertEqual(rec["code"], "cannot_be_assembled", rec["message"])
 
     def test_un_brazo_que_gira_choca_con_el_pilar_en_el_primer_angulo_pasado_el_de_la_cuenta(self):
         # brazo de 30 × 2 a lo largo de +x desde el eje z; pilar de radio 1 a 20 mm del eje, a 40°: tocan cuando
@@ -182,25 +182,25 @@ class Analiticas(C.ConCarpeta):
         cx, cy = 20 * math.cos(math.radians(40)), 20 * math.sin(math.radians(40))
         brazo = MC.caja(0, -1, 0, 30, 1, 2)
         pilar = MC.cilindro_z(cx, cy, -1, 3, 1.0, lados=256)
-        for nombre, solidos in (("stl", {"piezas/brazo.stl": brazo, "piezas/pilar.stl": pilar}),
-                                ("step", {"piezas/brazo.step": C.caja(0, -1, 0, 30, 1, 2).val(),
-                                          "piezas/pilar.step": C.cilindro(cx, cy, -1, 3, 1.0).val()})):
+        for nombre, solidos in (("stl", {"parts/brazo.stl": brazo, "parts/pilar.stl": pilar}),
+                                ("step", {"parts/brazo.step": C.caja(0, -1, 0, 30, 1, 2).val(),
+                                          "parts/pilar.step": C.cilindro(cx, cy, -1, 3, 1.0).val()})):
             with self.subTest(piezas=nombre):
                 ext = "stl" if nombre == "stl" else "step"
-                c = C.conjunto([C.pieza("pilar", solido=f"piezas/pilar.{ext}"),
-                                C.pieza("brazo", solido=f"piezas/brazo.{ext}")], base="pilar",
-                               juntas=[{"id": "giro", "tipo": "giro", "padre": "pilar", "hijo": "brazo",
-                                        "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 1]},
-                                        "limites_grados": [0, 90]}],
-                               montaje=[{"paso": "poner_brazo", "mueve": ["brazo"], "direccion": [0, 0, -1],
-                                         "recorrido_mm": 10}])
+                c = C.conjunto([C.pieza("pilar", solido=f"parts/pilar.{ext}"),
+                                C.pieza("brazo", solido=f"parts/brazo.{ext}")], base="pilar",
+                               joints=[{"id": "giro", "type": "revolute", "parent": "pilar", "child": "brazo",
+                                        "axis": {"point_mm": [0, 0, 0], "direction": [0, 0, 1]},
+                                        "limits_deg": [0, 90]}],
+                               assembly_steps=[{"step": "poner_brazo", "moves": ["brazo"], "direction": [0, 0, -1],
+                                         "travel_mm": 10}])
                 rec = self.encaja(c, solidos, nombre=nombre)
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_al_girar"), rec["mensaje"])
-                [b] = rec["datos"]["barrido"]
-                self.assertEqual(b["paso_grados"], 1.9)
-                self.assertEqual(b["primer_choque_positivo"]["angulo"], 36.1)
-                self.assertLess(b["libre_hasta_grados"], contacto)
-                self.assertEqual(b["libre_hasta_grados"], 34.2)
+                self.assertEqual((rec["verdict"], rec["code"]), ("fails", "collision_when_turning"), rec["message"])
+                [b] = rec["data"]["sweep"]
+                self.assertEqual(b["step_deg"], 1.9)
+                self.assertEqual(b["first_positive_collision"]["angle"], 36.1)
+                self.assertLess(b["free_to_deg"], contacto)
+                self.assertEqual(b["free_to_deg"], 34.2)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -213,18 +213,18 @@ def placa_stl(x0=-10, y0=-10, z0=0, x1=10, y1=10, z1=3) -> tuple:
 def dos_placas_stl(arriba, abajo=None) -> tuple:
     """dos_piezas (C) con las dos placas en STL: las mallas dadas en coordenadas del conjunto."""
     c, _ = C.dos_piezas()
-    c["piezas"][0]["solido"] = "piezas/abajo.stl"
-    c["piezas"][1]["solido"] = "piezas/arriba.stl"
-    return c, {"piezas/abajo.stl": abajo if abajo is not None else placa_stl(),
-               "piezas/arriba.stl": arriba}
+    c["parts"][0]["solid"] = "parts/abajo.stl"
+    c["parts"][1]["solid"] = "parts/arriba.stl"
+    return c, {"parts/abajo.stl": abajo if abajo is not None else placa_stl(),
+               "parts/arriba.stl": arriba}
 
 
 class Rechazos(C.ConCarpeta):
     def rechazo(self, datos, nombre: str) -> dict:
         c, solidos = dos_placas_stl(datos)
         rec = self.encaja(c, solidos, nombre=nombre)
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_ilegible"), rec["mensaje"])
-        self.assertTrue(rec["mensaje"].startswith("The solid piezas/arriba.stl cannot be read: "), rec["mensaje"])
+        self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "unreadable_solid"), rec["message"])
+        self.assertTrue(rec["message"].startswith("The solid parts/arriba.stl cannot be read: "), rec["message"])
         return rec
 
     def test_cada_malla_que_no_es_un_solido_se_rechaza_con_su_motivo(self):
@@ -243,10 +243,10 @@ class Rechazos(C.ConCarpeta):
         for nombre, (datos, motivo) in casos.items():
             with self.subTest(caso=nombre):
                 rec = self.rechazo(datos, nombre)
-                self.assertIn(motivo, rec["mensaje"])
+                self.assertIn(motivo, rec["message"])
 
     def test_una_malla_que_manifold3d_no_acepta_se_rechaza_al_leerla_sin_caer(self):
-        # comun/malla y manifold3d piden casi lo mismo (aristas en dos triángulos, orientación coherente); una malla
+        # comun/mesh y manifold3d piden casi lo mismo (aristas en dos triángulos, orientación coherente); una malla
         # que pase la primera y no la segunda (p. ej. un vértice pellizcado) se rechaza al leer la pieza, no a media
         # orden. Aquí manifold3d la rechaza por un doble: no se ha construido una malla real que lo haga.
         from unittest import mock
@@ -260,33 +260,33 @@ class Rechazos(C.ConCarpeta):
             return original(v, f)
         with mock.patch.object(EM, "_manifold", doble):
             rec = self.rechazo(MC.stl_binario(*MC.esfera((0, 0, 12), 5, 2)), "manifold3d_no_la_acepta")
-        self.assertIn("manifold3d does not accept it as a closed solid (NotManifold)", rec["mensaje"])
+        self.assertIn("manifold3d does not accept it as a closed solid (NotManifold)", rec["message"])
 
     def test_el_stl_ascii_da_el_mismo_recibo_que_el_binario(self):
         placa = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], C.AGUJERO)
         v, f = malla_de(placa, (0, 0, 0))
         recs = []
-        for nombre, escribir in (("binario", MC.stl_binario), ("ascii", MC.stl_ascii)):
+        for nombre, escribir in (("binary", MC.stl_binario), ("ascii", MC.stl_ascii)):
             c, _ = dos_placas_stl(None)
-            c["piezas"][0]["solido"] = "piezas/abajo.step"
-            recs.append(self.encaja(c, {"piezas/abajo.step": placa.val(), "piezas/arriba.stl": escribir(v, f)},
+            c["parts"][0]["solid"] = "parts/abajo.step"
+            recs.append(self.encaja(c, {"parts/abajo.step": placa.val(), "parts/arriba.stl": escribir(v, f)},
                                     nombre=nombre))
         a, b = recs
-        self.assertEqual(a["datos"]["motor_de_malla"]["piezas"][0]["formato"], "binario")
-        self.assertEqual(b["datos"]["motor_de_malla"]["piezas"][0]["formato"], "ascii")
+        self.assertEqual(a["data"]["mesh_engine"]["parts"][0]["format"], "binary")
+        self.assertEqual(b["data"]["mesh_engine"]["parts"][0]["format"], "ascii")
         for r in (a, b):
-            r["datos"]["motor_de_malla"]["piezas"][0].pop("formato")
-        self.assertEqual(a["datos"], b["datos"])
-        self.assertEqual((a["veredicto"], a["codigo"]), (b["veredicto"], b["codigo"]))
+            r["data"]["mesh_engine"]["parts"][0].pop("format")
+        self.assertEqual(a["data"], b["data"])
+        self.assertEqual((a["verdict"], a["code"]), (b["verdict"], b["code"]))
 
     def test_lectura_hostil_cabecera_contador_y_primer_triangulo_nunca_pasa_ni_cae(self):
         # lo exhaustivo (cada byte de los 134 primeros con 0x00, 0x7F, 0x80 y 0xFF, y cada recorte) está en
-        # malla/test_lectura.py contra el lector; aquí, por la orden entera, un byte de cada parte del fichero
+        # mesh/test_lectura.py contra el lector; aquí, por la orden entera, un byte de cada parte del fichero
         placa = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], C.AGUJERO)
         abajo = MC.stl_binario(*malla_de(placa, (0, 0, 0)))
         bueno = abajo
         base = self.encaja(*dos_placas_stl(bueno, abajo), nombre="base")
-        self.assertEqual(base["codigo"], "encaja", base["mensaje"])
+        self.assertEqual(base["code"], "fits", base["message"])
         k = 0
         for i in (0, 80, 83, 84, 96, 100, 132):
             for byte in (0x00, 0xFF):
@@ -298,15 +298,15 @@ class Rechazos(C.ConCarpeta):
                 with self.subTest(byte=i, valor=byte):
                     rec = self.encaja(*dos_placas_stl(bytes(datos), abajo), nombre=f"h{k}")
                     if 80 <= i < 84 or 96 <= i < 132:    # contador y vértices: deja de ser el sólido o no se lee
-                        self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_ilegible"),
-                                         rec["mensaje"])
+                        self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "unreadable_solid"),
+                                         rec["message"])
                     else:                                # cabecera, normal y atributo: no definen el sólido
-                        self.assertEqual((rec["codigo"], rec["datos"]["uniones"]),
-                                         (base["codigo"], base["datos"]["uniones"]))
+                        self.assertEqual((rec["code"], rec["data"]["connections"]),
+                                         (base["code"], base["data"]["connections"]))
         for corte in (0, 83, 84, 133, len(bueno) - 1):
             with self.subTest(corte=corte):
                 rec = self.encaja(*dos_placas_stl(bueno[:corte], abajo), nombre=f"c{corte}")
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_ilegible"))
+                self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "unreadable_solid"))
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -327,68 +327,68 @@ def tornillo_en_malla(agujero_arriba=C.AGUJERO, agujero_abajo=C.AGUJERO, hueco: 
     """dos_piezas con las placas en STL (o en STEP) y el M2 de x mm del centro: el agujero de cada placa (None: tapado)
     y la placa de arriba levantada `hueco` mm."""
     c, _ = C.dos_piezas()
-    c["piezas"][1]["colocacion"]["posicion_mm"] = [0, 0, 3 + hueco]
-    c["uniones"][0]["posicion_mm"] = [x, 0, 6 + hueco]
-    c["uniones"][0]["tornillo"]["designacion"] = "M2x10" if hueco else "M2x8"
+    c["parts"][1]["placement"]["position_mm"] = [0, 0, 3 + hueco]
+    c["connections"][0]["position_mm"] = [x, 0, 6 + hueco]
+    c["connections"][0]["screw"]["designation"] = "M2x10" if hueco else "M2x8"
 
     def placa(d):
         p = C.caja(-10, -10, 0, 10, 10, 3)
         return p if d is None else C.con_agujeros(p, [(0, 0)], d)
     abajo, arriba = placa(agujero_abajo), placa(agujero_arriba)
     if not stl:
-        return c, {"piezas/abajo.step": abajo.val(), "piezas/arriba.step": arriba.val()}
-    c["piezas"][0]["solido"] = "piezas/abajo.stl"
-    c["piezas"][1]["solido"] = "piezas/arriba.stl"
-    return c, {"piezas/abajo.stl": malla_de(abajo, (0, 0, 0)), "piezas/arriba.stl": malla_de(arriba, (0, 0, 0))}
+        return c, {"parts/abajo.step": abajo.val(), "parts/arriba.step": arriba.val()}
+    c["parts"][0]["solid"] = "parts/abajo.stl"
+    c["parts"][1]["solid"] = "parts/arriba.stl"
+    return c, {"parts/abajo.stl": malla_de(abajo, (0, 0, 0)), "parts/arriba.stl": malla_de(arriba, (0, 0, 0))}
 
 
 class Tornillos(C.ConCarpeta):
     def gemelos(self, **k) -> tuple:
         """(recibo en malla, recibo en STEP) del mismo tornillo; los dos con el mismo veredicto y código."""
-        malla = self.encaja(*tornillo_en_malla(**k), nombre="malla")
+        malla = self.encaja(*tornillo_en_malla(**k), nombre="mesh")
         step = self.encaja(*tornillo_en_malla(stl=False, **k), nombre="step")
-        self.assertEqual((malla["veredicto"], malla["codigo"]), (step["veredicto"], step["codigo"]),
-                         (malla["mensaje"], step["mensaje"]))
+        self.assertEqual((malla["verdict"], malla["code"]), (step["verdict"], step["code"]),
+                         (malla["message"], step["message"]))
         return malla, step
 
     def test_agujero_centrado_pasa_sujeta_y_cabe(self):
         malla, step = self.gemelos()
-        self.assertEqual(malla["codigo"], "encaja", malla["mensaje"])
-        u, s = (una(r["datos"]["uniones"], union="t1") for r in (malla, step))
-        self.assertTrue(u["alineada"] and u["sujeta"] and u["largo"]["cabe"])
-        for h, hs in zip(u["agujeros"], s["agujeros"]):
-            self.assertTrue(h["pasa"] and h["por_dentro"])
-            self.assertAlmostEqual(h["agujero_d_mm"], hs["agujero_d_mm"], delta=0.01)
-        self.assertAlmostEqual(u["hueco_mm"], 0.0, places=6)
-        self.assertAlmostEqual(u["largo"]["atraviesa_mm"], s["largo"]["atraviesa_mm"], places=5)
+        self.assertEqual(malla["code"], "fits", malla["message"])
+        u, s = (una(r["data"]["connections"], connection="t1") for r in (malla, step))
+        self.assertTrue(u["aligned"] and u["clamped"] and u["length"]["goes_in"])
+        for h, hs in zip(u["holes"], s["holes"]):
+            self.assertTrue(h["goes_through"] and h["inside"])
+            self.assertAlmostEqual(h["hole_d_mm"], hs["hole_d_mm"], delta=0.01)
+        self.assertAlmostEqual(u["gap_mm"], 0.0, places=6)
+        self.assertAlmostEqual(u["length"]["goes_through_mm"], s["length"]["goes_through_mm"], places=5)
 
     def test_desplazado_0_3_mm_no_coincide_con_su_agujero_y_dice_el_desvio(self):
         malla, _ = self.gemelos(x=0.3)
-        self.assertEqual(malla["codigo"], "union_desalineada", malla["mensaje"])
-        h = una(malla["datos"]["uniones"], union="t1")["agujeros"][0]
-        self.assertFalse(h["pasa"])
-        self.assertAlmostEqual(h["desvio_mm"], 0.3, delta=0.002)
-        self.assertAlmostEqual(h["diametro_mm"], C.AGUJERO, delta=0.01)
-        self.assertIn("0.3 mm off the center of the hole of arriba", malla["mensaje"])
+        self.assertEqual(malla["code"], "misaligned_connection", malla["message"])
+        h = una(malla["data"]["connections"], connection="t1")["holes"][0]
+        self.assertFalse(h["goes_through"])
+        self.assertAlmostEqual(h["deviation_mm"], 0.3, delta=0.002)
+        self.assertAlmostEqual(h["diameter_mm"], C.AGUJERO, delta=0.01)
+        self.assertIn("0.3 mm off the center of the hole of arriba", malla["message"])
 
     def test_tapado_no_pasa(self):
         malla, _ = self.gemelos(agujero_abajo=None)
-        self.assertEqual(malla["codigo"], "union_desalineada", malla["mensaje"])
-        h = una(una(malla["datos"]["uniones"], union="t1")["agujeros"], pieza="abajo")
-        self.assertFalse(h["pasa"])
-        self.assertIn("there is no hole in abajo for it to go through", malla["mensaje"])
+        self.assertEqual(malla["code"], "misaligned_connection", malla["message"])
+        h = una(una(malla["data"]["connections"], connection="t1")["holes"], part="abajo")
+        self.assertFalse(h["goes_through"])
+        self.assertIn("there is no hole in abajo for it to go through", malla["message"])
 
     def test_cabeza_sin_material_debajo_no_sujeta(self):
         malla, _ = self.gemelos(agujero_arriba=5.0)
-        self.assertEqual(malla["codigo"], "tornillo_no_sujeta", malla["mensaje"])
-        self.assertIn("the head (Ø4) slips through its hole of Ø", malla["mensaje"])
-        self.assertIn("hueco_sin_medir", tipos(malla))
+        self.assertEqual(malla["code"], "screw_does_not_clamp", malla["message"])
+        self.assertIn("the head (Ø4) slips through its hole of Ø", malla["message"])
+        self.assertIn("gap_not_measured", tipos(malla))
 
     def test_un_hueco_de_0_25_entre_lo_que_une_queda_a_mirar(self):
         malla, _ = self.gemelos(hueco=0.25)
-        u = una(malla["datos"]["uniones"], union="t1")
-        self.assertAlmostEqual(u["hueco_mm"], 0.25, places=5)
-        self.assertIn("union_con_hueco", tipos(malla))
+        u = una(malla["data"]["connections"], connection="t1")
+        self.assertAlmostEqual(u["gap_mm"], 0.25, places=5)
+        self.assertIn("connection_with_gap", tipos(malla))
 
 
 class SegmentoYSolido(unittest.TestCase):
@@ -400,7 +400,7 @@ class SegmentoYSolido(unittest.TestCase):
 
         malla = Malla(Base(*MC.caja(-10, -10, -10, 10, 10, 10)))
         solido = C.caja(-10, -10, -10, 10, 10, 10).val().wrapped
-        casos = {"dentro": ((0, 0, -5), (0, 0, 5), 0.0), "cruza": ((0, 0, -15), (0, 0, 15), 0.0),
+        casos = {"inside": ((0, 0, -5), (0, 0, 5), 0.0), "cruza": ((0, 0, -15), (0, 0, 15), 0.0),
                  "fuera": ((15, 0, -5), (15, 0, 5), 5.0),
                  "fuera_en_diagonal": ((13, 14, 12), (20, 20, 20), math.sqrt(3 ** 2 + 4 ** 2 + 2 ** 2))}   # a la esquina
         for nombre, (a, b, esperado) in casos.items():
@@ -432,42 +432,42 @@ class MezclaYSoloStep(C.ConCarpeta):
     def test_la_rodilla_con_el_muslo_en_stl_da_lo_mismo_que_en_step(self):
         step = self.rodilla(nombre="step")
         c = C.rodilla()
-        muslo = next(p for p in c["piezas"] if p["id"] == "muslo")
-        muslo["solido"] = "piezas/muslo.stl"
+        muslo = next(p for p in c["parts"] if p["id"] == "muslo")
+        muslo["solid"] = "parts/muslo.stl"
         tibia = C.a_su_sistema(C.tibia(), C.posicion_de(c, "tibia"))
-        solidos = {"piezas/muslo.stl": malla_de(C.muslo(), C.posicion_de(c, "muslo")),
-                   "piezas/tibia.step": tibia}
-        malla = self.encaja(c, solidos, {C.FICHA_XL330_RUTA: C.FICHA_XL330}, nombre="malla")
-        self.assertEqual((malla["veredicto"], malla["codigo"]), (step["veredicto"], step["codigo"]), malla["mensaje"])
+        solidos = {"parts/muslo.stl": malla_de(C.muslo(), C.posicion_de(c, "muslo")),
+                   "parts/tibia.step": tibia}
+        malla = self.encaja(c, solidos, {C.FICHA_XL330_RUTA: C.FICHA_XL330}, nombre="mesh")
+        self.assertEqual((malla["verdict"], malla["code"]), (step["verdict"], step["code"]), malla["message"])
         # revisión F2b-R, H5: la holgura muslo_tibia mide 0,5 justos (su mínimo) entre la cara de arriba del muslo y
         # la de abajo del disco de la tibia; con el muslo en STL, la tibia (con caras curvas) se tesela y la medida
         # lleva ± 0,01: no se puede decidir si cumple y queda a mirar (en STEP cumple)
-        self.assertEqual(tipos(malla), tipos(step) + ["holgura_sin_decidir"])
-        [hs], [hm] = step["datos"]["holguras"], malla["datos"]["holguras"]
-        self.assertEqual((hs["medida_mm"], hs["incertidumbre_mm"], hs["cumple"]), (0.5, 0.0, True))
-        self.assertEqual((hm["incertidumbre_mm"], hm["cumple"]), (FINA[0], None))
-        self.assertEqual([(x["a"], x["b"], x["donde"]) for x in malla["datos"]["choques"]],
-                         [(x["a"], x["b"], x["donde"]) for x in step["datos"]["choques"]])
-        for um, us in zip(malla["datos"]["uniones"], step["datos"]["uniones"]):
-            self.assertEqual((um["union"], um["alineada"], um["sujeta"]), (us["union"], us["alineada"], us["sujeta"]))
-        for hm, hs in zip(malla["datos"]["holguras"], step["datos"]["holguras"]):
-            self.assertAlmostEqual(hm["medida_mm"], hs["medida_mm"], delta=0.01)
-        self.assertEqual([p["pieza"] for p in malla["datos"]["motor_de_malla"]["piezas"]], ["muslo"])
+        self.assertEqual(tipos(malla), tipos(step) + ["clearance_undecided"])
+        [hs], [hm] = step["data"]["clearances"], malla["data"]["clearances"]
+        self.assertEqual((hs["measured_mm"], hs["uncertainty_mm"], hs["met"]), (0.5, 0.0, True))
+        self.assertEqual((hm["uncertainty_mm"], hm["met"]), (FINA[0], None))
+        self.assertEqual([(x["a"], x["b"], x["where"]) for x in malla["data"]["collisions"]],
+                         [(x["a"], x["b"], x["where"]) for x in step["data"]["collisions"]])
+        for um, us in zip(malla["data"]["connections"], step["data"]["connections"]):
+            self.assertEqual((um["connection"], um["aligned"], um["clamped"]), (us["connection"], us["aligned"], us["clamped"]))
+        for hm, hs in zip(malla["data"]["clearances"], step["data"]["clearances"]):
+            self.assertAlmostEqual(hm["measured_mm"], hs["measured_mm"], delta=0.01)
+        self.assertEqual([p["part"] for p in malla["data"]["mesh_engine"]["parts"]], ["muslo"])
 
     def test_un_conjunto_de_solo_step_no_lleva_nada_de_malla_en_el_recibo(self):
         rec = self.encaja(*C.dos_piezas())
-        self.assertNotIn("motor_de_malla", rec["datos"])
-        self.assertNotIn("manifold3d", [h["nombre"] for h in rec["herramientas"]])
-        self.assertNotIn("tolerancia_teselado_mm", rec["umbrales"])
-        self.assertIn("STEP read with OCCT", rec["alcance"]["medido_sobre"])
+        self.assertNotIn("mesh_engine", rec["data"])
+        self.assertNotIn("manifold3d", [h["name"] for h in rec["tools"]])
+        self.assertNotIn("tessellation_tolerance_mm", rec["thresholds"])
+        self.assertIn("STEP read with OCCT", rec["scope"]["measured_on"])
 
     def test_con_una_malla_el_recibo_dice_el_motor_y_la_tolerancia(self):
         rec = self.encaja(*tornillo_en_malla())
-        self.assertIn("manifold3d", [h["nombre"] for h in rec["herramientas"]])
-        self.assertEqual(rec["umbrales"]["tolerancia_teselado_mm"]["valor"], FINA[0])
-        self.assertEqual(rec["umbrales"]["angular_teselado_rad"]["valor"], FINA[1])
-        self.assertIn("meshes", rec["alcance"]["medido_sobre"])
-        self.assertIn("manifold3d", rec["datos"]["motor_de_malla"]["motor"])
+        self.assertIn("manifold3d", [h["name"] for h in rec["tools"]])
+        self.assertEqual(rec["thresholds"]["tessellation_tolerance_mm"]["value"], FINA[0])
+        self.assertEqual(rec["thresholds"]["tessellation_angle_rad"]["value"], FINA[1])
+        self.assertIn("meshes", rec["scope"]["measured_on"])
+        self.assertIn("manifold3d", rec["data"]["mesh_engine"]["engine"])
 
 
 if __name__ == "__main__":

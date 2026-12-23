@@ -1,12 +1,12 @@
 """Orden de terminal del análisis crudo (código 1 = hay algún hallazgo, sin niveles).
 
-Uso:  python -m talos_trabajadores.gcode_fino --3mf LAMINADO.3mf [--stl PIEZA.stl …] [--solo-stl] [--json]
-          [--salida DIR] [--base DIR] [--umbral-lineas 3] [--hueco-min 0.4] [--ancho-min MM]
-          [--tolerancia-detalle 0.1] [--detalle-min 0.1] [--largo-pared-min 1.0] [--zona-pared MM] [--relleno-cuenta]
-          [--capas A-B] [--limite 10] [--procesos N]
-      … --extraer-stl DIR   escribe las mallas del 3MF (partes normales, en el marco de la cama) como STL y sale.
-Salida: el recibo en texto (o en JSON con --json) por stdout; con --salida, también DIR/gcode_fino.json y
-DIR/gcode_fino.txt. Rutas del recibo relativas a --base (por defecto, --salida; sin ninguna, la carpeta actual) si caen
+Uso:  python -m talos_trabajadores.gcode_fino --3mf LAMINADO.3mf [--stl PIEZA.stl …] [--only-stl] [--json]
+          [--output DIR] [--base DIR] [--min-lines 3] [--min-gap 0.4] [--min-width MM]
+          [--detail-tolerance 0.1] [--min-detail 0.1] [--min-wall-length 1.0] [--wall-zone MM] [--infill-counts]
+          [--layers A-B] [--limit 10] [--processes N]
+      … --extract-stl DIR   escribe las mallas del 3MF (partes normales, en el marco de la cama) como STL y sale.
+Salida: el recibo en texto (o en JSON con --json) por stdout; con --output, también DIR/fine_gcode.json y
+DIR/gcode_fino.txt. Rutas del recibo relativas a --base (por defecto, --output; sin ninguna, la carpeta actual) si caen
 dentro; si no, solo el nombre del fichero.
 Código: 0 = miradas todas las comprobaciones en las capas pedidas, sin hallazgos; 1 = hay hallazgos; 2 = no evaluable
 (entrada mala o alguna comprobación sin mirar; el motivo, también en stderr).
@@ -46,23 +46,23 @@ def argumentos(argv=None):
     p.add_argument("--3mf", dest="tmf", required=True, type=Path)
     p.add_argument("--stl", action="append", type=Path, default=[])
     p.add_argument("--json", action="store_true")
-    p.add_argument("--salida", type=Path)
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", type=Path)
     p.add_argument("--base", type=Path, help="folder that the paths in the receipt are relative to (by default, "
-                                             "--salida; with neither, the current folder)")
-    p.add_argument("--umbral-lineas", type=int)
-    p.add_argument("--hueco-min", type=float)
-    p.add_argument("--ancho-min", type=float)
-    p.add_argument("--tolerancia-detalle", type=float)
-    p.add_argument("--detalle-min", type=float)
-    p.add_argument("--largo-pared-min", type=float)
-    p.add_argument("--zona-pared", type=float)
-    p.add_argument("--capas", type=_rango)
-    p.add_argument("--limite", type=int, default=10)
-    p.add_argument("--procesos", type=int, default=1)
-    p.add_argument("--extraer-stl", type=Path)
-    p.add_argument("--relleno-cuenta", action="store_true",
-                   help="a gap infill of width ≥ min_bead_width counts as a bead in paredes")
-    p.add_argument("--solo-stl", action="store_true",
+                                             "--output; with neither, the current folder)")
+    p.add_argument("--min-lines", dest="umbral_lineas", metavar="MIN_LINES", type=int)
+    p.add_argument("--min-gap", dest="hueco_min", metavar="MIN_GAP", type=float)
+    p.add_argument("--min-width", dest="ancho_min", metavar="MIN_WIDTH", type=float)
+    p.add_argument("--detail-tolerance", dest="tolerancia_detalle", metavar="DETAIL_TOLERANCE", type=float)
+    p.add_argument("--min-detail", dest="detalle_min", metavar="MIN_DETAIL", type=float)
+    p.add_argument("--min-wall-length", dest="largo_pared_min", metavar="MIN_WALL_LENGTH", type=float)
+    p.add_argument("--wall-zone", dest="zona_pared", metavar="WALL_ZONE", type=float)
+    p.add_argument("--layers", dest="capas", metavar="LAYERS", type=_rango)
+    p.add_argument("--limit", dest="limite", metavar="LIMIT", type=int, default=10)
+    p.add_argument("--processes", dest="procesos", metavar="PROCESSES", type=int, default=1)
+    p.add_argument("--extract-stl", dest="extraer_stl", metavar="EXTRACT_STL", type=Path)
+    p.add_argument("--infill-counts", dest="relleno_cuenta", action="store_true",
+                   help="a gap infill of width ≥ min_bead_width counts as a bead in walls")
+    p.add_argument("--only-stl", dest="solo_stl", action="store_true",
                    help="check only the pieces that match the given --stl files (PARTIAL result if others are left)")
     return p.parse_args(argv)
 
@@ -81,18 +81,18 @@ def main(argv=None) -> int:
             return 2
         print("\n".join(fs))
         return 0
-    op = {"umbral_lineas": a.umbral_lineas, "hueco_min": a.hueco_min, "ancho_min": a.ancho_min,
-          "tolerancia_detalle": a.tolerancia_detalle, "detalle_min": a.detalle_min,
-          "largo_pared_min": a.largo_pared_min, "zona_pared": a.zona_pared}
+    op = {"min_lines": a.umbral_lineas, "min_gap": a.hueco_min, "min_width": a.ancho_min,
+          "detail_tolerance": a.tolerancia_detalle, "min_detail": a.detalle_min,
+          "min_wall_length": a.largo_pared_min, "wall_zone": a.zona_pared}
     res = analizar(a.tmf, a.stl, op, capas=a.capas, procesos=max(1, a.procesos), solo_stl=a.solo_stl,
                    relleno_cuenta=a.relleno_cuenta, base=base)
     txt = texto(res, a.limite)
     js = json.dumps(res, indent=1, ensure_ascii=False, default=str)
     if a.salida:
         a.salida.mkdir(parents=True, exist_ok=True)
-        (a.salida / "gcode_fino.json").write_text(js, encoding="utf-8")
-        (a.salida / "gcode_fino.txt").write_text(txt, encoding="utf-8")
+        (a.salida / "fine_gcode.json").write_text(js, encoding="utf-8")
+        (a.salida / "fine_gcode.txt").write_text(txt, encoding="utf-8")
     print(js if a.json else txt)
-    if res["codigo"] == 2:
-        print(res["mensaje"], file=sys.stderr)
-    return res["codigo"]
+    if res["code"] == 2:
+        print(res["message"], file=sys.stderr)
+    return res["code"]

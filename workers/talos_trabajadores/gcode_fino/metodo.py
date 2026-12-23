@@ -6,7 +6,7 @@ from __future__ import annotations
 VERSION_ORIGEN = "gcode_fino 2.5.0"
 
 # Las seis comprobaciones, en el orden del recibo
-REGLAS = ("paredes", "huecos", "detalle", "detalle_z", "sobra", "anchos")
+REGLAS = ("walls", "gaps", "detail", "detail_z", "excess", "widths")
 
 # Tipos de línea de Bambu Studio 02.08 (`; FEATURE:`); cualquier otro nombre → no evaluable
 TIPOS_CONOCIDOS = {
@@ -28,7 +28,7 @@ ANGULO_CUNA = 125.0         # °: a ≤ 55°, hueco solo si la punta está abier
                             # cuña de 48° y 0,05 en la punta); cerrada = relleno de esquina (los rincones de 45° de una
                             # pieza real grande daban cientos de «huecos» falsos)
 AREA_MIN = 1e-4             # mm²: por debajo, ruido numérico
-EPS_Z = 0.005               # mm: cortes de detalle_z a esto del suelo y del techo de la capa (≤ h/10)
+EPS_Z = 0.005               # mm: cortes de detail_z a esto del suelo y del techo de la capa (≤ h/10)
 TOL_MALLA = 0.01            # mm: STL frente a la malla del 3MF
 TOL_VOLUMEN = 1e-3          # fracción: volumen y área del STL frente a la malla del 3MF (otra teselación del mismo CAD
                             # queda un orden de magnitud por debajo; una ranura interior de otra versión, por encima)

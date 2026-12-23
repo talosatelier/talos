@@ -80,37 +80,37 @@ SOLICITACION_MIN = 1e-9            # por debajo, ruido: sin coeficiente (B2)
 
 def _fila(solicitacion: float, admisible: float, unidad: str, **extra) -> dict:
     coef = None if solicitacion < SOLICITACION_MIN else admisible / solicitacion
-    return {f"solicitacion_{unidad}": solicitacion, f"admisible_{unidad}": admisible, "coeficiente": coef, **extra}
+    return {f"demand_{unidad}": solicitacion, f"allowable_{unidad}": admisible, "safety_factor": coef, **extra}
 
 
 def cizalla_tornillo(v: float, d: float) -> dict:
     a_s = MA.area_resistente(d)
-    return _fila(v, MA.CIZALLA_SOBRE_RM * MA.RE_ACERO_MPA * a_s, "n", area_resistente_mm2=a_s)
+    return _fila(v, MA.CIZALLA_SOBRE_RM * MA.RE_ACERO_MPA * a_s, "n", stress_area_mm2=a_s)
 
 
 def traccion_tornillo(n: float, d: float) -> dict:
     a_s = MA.area_resistente(d)
-    return _fila(n, MA.RE_ACERO_MPA * a_s, "n", area_resistente_mm2=a_s)
+    return _fila(n, MA.RE_ACERO_MPA * a_s, "n", stress_area_mm2=a_s)
 
 
 def aplastamiento(v: float, d: float, t: float, adm: float) -> dict:
     """σ = V/(d·t) frente al admisible a tracción en la dirección del cortante."""
-    return _fila(v / (d * t), adm, "mpa", grosor_mm=t)
+    return _fila(v / (d * t), adm, "mpa", thickness_mm=t)
 
 
 def borde(e: float, d: float, v: float, t: float, adm: float, holgura: float = 0.0) -> dict:
     """e < 1,5·d → no aguanta por regla (coeficiente e/(1,5·d)); si no, desgarro τ = V/(2·e·t) ≤ adm/√3 y, con
-    e < 3·d, `cerca` (a mirar). `holgura`: lo que puede errar la medida de e (la malla): e a menos de ella de un umbral
+    e < 3·d, `near` (a mirar). `holgura`: lo que puede errar la medida de e (la malla): e a menos de ella de un umbral
     cuenta como el umbral."""
     if e < 1.5 * d - holgura:
-        return {"por": "regla", "solicitacion_mm": 1.5 * d, "admisible_mm": e, "coeficiente": e / (1.5 * d),
-                "cerca": False, "distancia_mm": e, "grosor_mm": t}
-    f = _fila(v / (2 * e * t), adm / math.sqrt(3), "mpa", distancia_mm=e, grosor_mm=t)
-    return {"por": "formula", **f, "cerca": e < 3 * d - holgura}
+        return {"by": "rule", "demand_mm": 1.5 * d, "allowable_mm": e, "safety_factor": e / (1.5 * d),
+                "near": False, "distance_mm": e, "thickness_mm": t}
+    f = _fila(v / (2 * e * t), adm / math.sqrt(3), "mpa", distance_mm=e, thickness_mm=t)
+    return {"by": "formula", **f, "near": e < 3 * d - holgura}
 
 
 def arrancamiento(n: float, d: float, largo: float, z_estrella: float, factor: float) -> dict:
     """F = (Z*/√3)·π·Dp·L (DuPont p. 78 con τ = σ/√3), admisible = F·factor."""
     dp = d - MA.K_DP * MA.paso(d)
     f = z_estrella / math.sqrt(3) * math.pi * dp * largo
-    return {**_fila(n, f * factor, "n"), "sobre_ficha_n": f, "diametro_medio_mm": dp, "largo_roscado_mm": largo}
+    return {**_fila(n, f * factor, "n"), "over_datasheet_n": f, "mean_diameter_mm": dp, "threaded_length_mm": largo}

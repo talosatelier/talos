@@ -1,4 +1,4 @@
-"""laminar_proyecto: lamina un proyecto 3MF de Bambu Studio con SUS ajustes, con cambios `clave=valor` y con piezas STL
+"""laminar_proyecto: lamina un proyecto 3MF de Bambu Studio con SUS ajustes, con cambios `key=value` y con piezas STL
 metidas en su objeto, y compara lo pedido con la cabecera del G-code."""
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from .proyecto import PERFIL_CAPAS, ajustes_objeto_proyecto, ajustes_proyecto, a
     copia_proyecto, desplazamiento_plantilla, leer_malla, proyecto_con_piezas
 from .resultado import leer_3mf
 
-HERRAMIENTA = {"nombre": "talos_trabajadores.laminado", "version": talos_trabajadores.__version__}
+HERRAMIENTA = {"name": "talos_trabajadores.laminado", "version": talos_trabajadores.__version__}
 TIEMPO_MAX = 1800
 SIN_SITIO = re.compile(r"No space left on device|File too large|\bENOSPC\b|\bEFBIG\b")
 
@@ -70,10 +70,10 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
     sobre = ajustes_objeto_proyecto(proyecto, cfg)
     esperado, detalle = aplicar_cambios(cfg, cambios, fijas)
     for k, c in detalle.items():
-        for donde in ("placa", "objeto"):
+        for donde in ("plate", "object"):
             if k in sobre[donde]:
-                c[donde] = {"proyecto": sobre[donde][k], "nuevo": c["nuevo"]}
-                c["proyecto_efectivo"] = sobre[donde][k]          # el objeto va después: manda sobre la placa
+                c[donde] = {"project": sobre[donde][k], "new": c["new"]}
+                c["effective_project"] = sobre[donde][k]          # el objeto va después: manda sobre la placa
     falta = [s.name for _, s in piezas if not s.is_file()]
     if falta:
         raise PiezaNoExiste("the part does not exist: " + ", ".join(falta))
@@ -82,8 +82,8 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
     colocada = {}
     if piezas:
         d = desplazamiento_plantilla(proyecto, [s for _, s in piezas])
-        colocada = {"desplazamiento": [round(float(x), 6) for x in d],
-                    "caja_en_cama": caja_en_cama(esperado, piezas, d)}
+        colocada = {"offset": [round(float(x), 6) for x in d],
+                    "box_on_bed": caja_en_cama(esperado, piezas, d)}
     app = bambu.ruta_programa(appimage)
     malo = bambu.ruta_que_no_arranca(trabajo.resolve()) if bambu.es_appimage(app) else None
     if malo:
@@ -94,14 +94,14 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
     trabajo.mkdir(parents=True, exist_ok=True)
     entrada = proyecto
     if piezas:
-        entrada = proyecto_con_piezas(proyecto, piezas, trabajo / f"{destino.stem}__entrada.3mf",
-                                      colocada["desplazamiento"], cambios, sin_perfil_capas)
+        entrada = proyecto_con_piezas(proyecto, piezas, trabajo / f"{destino.stem}__input.3mf",
+                                      colocada["offset"], cambios, sin_perfil_capas)
     else:
         with zipfile.ZipFile(proyecto) as z:
             sobra = [n for n in z.namelist() if n.endswith((".gcode", ".md5")) or
                      (sin_perfil_capas and n == PERFIL_CAPAS)]
         if cambios or sobra:
-            entrada = copia_proyecto(proyecto, trabajo / f"{destino.stem}__entrada.3mf",
+            entrada = copia_proyecto(proyecto, trabajo / f"{destino.stem}__input.3mf",
                                      esperado if cambios else None, sin_perfil_capas, cambios)
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.unlink(missing_ok=True)
@@ -159,15 +159,15 @@ def laminar_proyecto(proyecto, destino, trabajo, cambios: dict | None = None, pi
         return ruta_para_resultado(p, trabajo)
 
     dentro = str(trabajo.resolve()) + os.sep
-    d["avisos"] = [x.replace(dentro, "") for x in bambu.avisos_de_salida(texto) if not bambu.RUIDO.search(x)]
+    d["warnings"] = [x.replace(dentro, "") for x in bambu.avisos_de_salida(texto) if not bambu.RUIDO.search(x)]
     d["3mf"] = rel(destino)
-    d.update({"herramienta": dict(HERRAMIENTA), "origen_ajustes": "proyecto", "proyecto": rel(proyecto),
-              "perfil": {"proceso": esperado.get("print_settings_id"), "impresora": esperado.get("printer_settings_id"),
-                         "filamento": esperado.get("filament_settings_id")},
-              "cambios": detalle, "ajustes_objeto": sobre, "piezas": [rel(s) for _, s in piezas],
-              "entrada": rel(entrada), "appimage": app.name, "log": rel(log), "segundos_laminado": round(seg, 1),
+    d.update({"tool": dict(HERRAMIENTA), "settings_origin": "project", "project": rel(proyecto),
+              "profile": {"process": esperado.get("print_settings_id"), "printer": esperado.get("printer_settings_id"),
+                         "filament": esperado.get("filament_settings_id")},
+              "overrides": detalle, "object_settings": sobre, "parts": [rel(s) for _, s in piezas],
+              "input": rel(entrada), "appimage": app.name, "log": rel(log), "slicing_seconds": round(seg, 1),
               **colocada})
-    d["ajustes"] = comparar_ajustes(esperado, cab, set(cambios or {}))
+    d["settings"] = comparar_ajustes(esperado, cab, set(cambios or {}))
     return d
 
 

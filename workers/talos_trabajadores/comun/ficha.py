@@ -1,9 +1,9 @@
-"""La ficha de un componente comprado (`talos-ficha/1`, contracts/ficha.schema.json) y su sólido: leerla, construir con
-OCCT un sólido por parte (`cuerpo`, `salida`, `apoyo`: la unión de sus formas, en el sistema del componente) y colocar
+"""La ficha de un componente comprado (`talos-datasheet/1`, contracts/datasheet.schema.json) y su sólido: leerla, construir con
+OCCT un sólido por parte (`body`, `output`, `idler`: la unión de sus formas, en el sistema del componente) y colocar
 un sólido con una `colocacion` del conjunto. Lo usarán encaja, simula y aguanta.
 
 El paquete no lee el repo, así que el esquema no llega aquí: `leer_ficha` comprueba a mano la forma de lo que usa este
-módulo (formato y formas) y para con `ficha_invalida` (el código de las tres órdenes) y un motivo llano. El resto de la
+módulo (formato y formas) y para con `invalid_datasheet` (el código de las tres órdenes) y un motivo llano. El resto de la
 ficha lo valida el esquema en las pruebas de contracts/. OCCT se importa solo al construir o colocar: leer una ficha no
 paga su arranque."""
 
@@ -15,12 +15,12 @@ from pathlib import Path
 
 from .codigos import Parada
 
-FORMATO = "talos-ficha/1"
-PARTES = ("cuerpo", "salida", "apoyo")
+FORMATO = "talos-datasheet/1"
+PARTES = ("body", "output", "idler")
 
 
 def _mal(ruta: str, motivo: str) -> Parada:
-    return Parada("ficha_invalida", ruta=ruta, motivo=motivo)
+    return Parada("invalid_datasheet", path=ruta, reason=motivo)
 
 
 def _numero(x) -> bool:
@@ -38,31 +38,31 @@ def _motivo_de_forma(forma, donde: str) -> str | None:
     """Por qué la forma no vale para construirla, o None."""
     if not isinstance(forma, dict):
         return f"{donde} is not an object"
-    if forma.get("parte") not in PARTES:
-        return f"{donde}.parte “{forma.get('parte')!s:.40}” is not one of {', '.join(PARTES)}"
-    tipo = forma.get("tipo")
-    if tipo == "caja":
+    if forma.get("component_part") not in PARTES:
+        return f"{donde}.component_part “{forma.get('component_part')!s:.40}” is not one of {', '.join(PARTES)}"
+    tipo = forma.get("type")
+    if tipo == "box":
         motivo = _vec3(forma, "min", donde) or _vec3(forma, "max", donde)
         if motivo:
             return motivo
         if not all(a < b for a, b in zip(forma["min"], forma["max"])):
             return f"{donde}: the box does not have min < max on all three axes"
         return None
-    if tipo == "cilindro":
-        motivo = _vec3(forma, "centro", donde) or _vec3(forma, "eje", donde)
+    if tipo == "cylinder":
+        motivo = _vec3(forma, "center", donde) or _vec3(forma, "axis", donde)
         if motivo:
             return motivo
-        if not any(forma["eje"]):
-            return f"{donde}.eje is the zero vector"
-        for clave in ("radio", "largo"):
+        if not any(forma["axis"]):
+            return f"{donde}.axis is the zero vector"
+        for clave in ("radius", "length"):
             if not (_numero(forma.get(clave)) and forma[clave] > 0):
                 return f"{donde}.{clave} is not a number greater than 0"
         return None
-    return f"{donde}.tipo “{tipo!s:.40}” is neither caja nor cilindro"
+    return f"{donde}.type “{tipo!s:.40}” is neither box nor cylinder"
 
 
 def leer_ficha(camino, ruta: str | None = None) -> dict:
-    """La ficha de `camino`, o Parada("ficha_invalida", ruta, motivo) si no se lee o no tiene la forma que usa este
+    """La ficha de `camino`, o Parada("invalid_datasheet", ruta, motivo) si no se lee o no tiene la forma que usa este
     módulo. `ruta`: cómo se nombra en el mensaje (la de la petición); sin ella, solo el nombre del fichero, para no
     llevar al recibo una ruta del equipo."""
     camino = Path(camino)
@@ -79,14 +79,14 @@ def leer_ficha(camino, ruta: str | None = None) -> dict:
         raise _mal(ruta, "it is not UTF-8 text") from None
     except json.JSONDecodeError as e:
         raise _mal(ruta, f"it is not JSON (line {e.lineno}, column {e.colno}: {e.msg})") from None
-    if not isinstance(ficha, dict) or ficha.get("formato") != FORMATO:
-        formato = ficha.get("formato") if isinstance(ficha, dict) else None
-        raise _mal(ruta, f"it is not a {FORMATO} (formato “{formato!s:.40}”)")
-    formas = ficha.get("formas")
+    if not isinstance(ficha, dict) or ficha.get("format") != FORMATO:
+        formato = ficha.get("format") if isinstance(ficha, dict) else None
+        raise _mal(ruta, f"it is not a {FORMATO} (format “{formato!s:.40}”)")
+    formas = ficha.get("shapes")
     if not isinstance(formas, list) or not formas:
-        raise _mal(ruta, "it has no formas (a list with at least one is needed)")
+        raise _mal(ruta, "it has no shapes (a list with at least one is needed)")
     for i, forma in enumerate(formas):
-        motivo = _motivo_de_forma(forma, f"formas[{i}]")
+        motivo = _motivo_de_forma(forma, f"shapes[{i}]")
         if motivo:
             raise _mal(ruta, motivo)
     return ficha
@@ -96,10 +96,10 @@ def _solido_de_forma(forma: dict):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 
-    if forma["tipo"] == "caja":
+    if forma["type"] == "box":
         return BRepPrimAPI_MakeBox(gp_Pnt(*map(float, forma["min"])), gp_Pnt(*map(float, forma["max"]))).Shape()
-    ejes = gp_Ax2(gp_Pnt(*map(float, forma["centro"])), gp_Dir(*map(float, forma["eje"])))
-    return BRepPrimAPI_MakeCylinder(ejes, float(forma["radio"]), float(forma["largo"])).Shape()
+    ejes = gp_Ax2(gp_Pnt(*map(float, forma["center"])), gp_Dir(*map(float, forma["axis"])))
+    return BRepPrimAPI_MakeCylinder(ejes, float(forma["radius"]), float(forma["length"])).Shape()
 
 
 def _unir(formas: list):
@@ -127,26 +127,26 @@ def solidos_de_ficha(ficha: dict) -> dict:
     sistema del componente. Cada parte es la unión de sus formas."""
     partes = {}
     for parte in PARTES:
-        formas = [_solido_de_forma(f) for f in ficha["formas"] if f["parte"] == parte]
+        formas = [_solido_de_forma(f) for f in ficha["shapes"] if f["component_part"] == parte]
         if formas:
             partes[parte] = _unir(formas)
     return partes
 
 
 def transformacion(colocacion: dict):
-    """La gp_Trsf de `colocacion` (conjunto.schema.json): primero el giro (`eje`, `grados`, mano derecha) alrededor del
-    origen del cuerpo, después el traslado `posicion_mm`. ValueError si el eje del giro es nulo. La misma para un
+    """La gp_Trsf de `colocacion` (assembly.schema.json): primero el giro (`axis`, `degrees`, mano derecha) alrededor del
+    origen del cuerpo, después el traslado `position_mm`. ValueError si el eje del giro es nulo. La misma para un
     sólido (`colocar`) y para una pieza en malla (encaja/malla.py)."""
     from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
     traslado = gp_Trsf()
-    traslado.SetTranslation(gp_Vec(*map(float, colocacion["posicion_mm"])))
-    giro = colocacion.get("giro")
+    traslado.SetTranslation(gp_Vec(*map(float, colocacion["position_mm"])))
+    giro = colocacion.get("rotation")
     if giro:
-        if not any(giro["eje"]):
+        if not any(giro["axis"]):
             raise ValueError("the rotation axis of the placement is the zero vector")
         rotacion = gp_Trsf()
-        rotacion.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(*map(float, giro["eje"]))), math.radians(giro["grados"]))
+        rotacion.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(*map(float, giro["axis"]))), math.radians(giro["degrees"]))
         traslado = traslado.Multiplied(rotacion)          # traslado ∘ giro: el giro se aplica primero
     return traslado
 

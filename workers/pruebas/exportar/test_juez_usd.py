@@ -171,14 +171,14 @@ def mover_malla(s, ruta, d):
 
 
 def del_reves(s):
-    m = UsdGeom.Mesh(forma(s, "tibia/choque/tibia"))
+    m = UsdGeom.Mesh(forma(s, "tibia/collision/tibia"))
     i = np.array(m.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)[:, ::-1]
     m.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(i.reshape(-1).copy()))
 
 
 def las_dos_mallas(s, cambiar):
     """La malla de la tibia que se ve y la que choca, cambiadas igual por `cambiar(puntos, caras)` → (puntos, caras)."""
-    for donde in ("visual", "choque"):
+    for donde in ("visual", "collision"):
         m = UsdGeom.Mesh(forma(s, f"tibia/{donde}/tibia"))
         p, i = np.array(m.GetPointsAttr().Get()), np.array(m.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
         q, j = cambiar(p.copy(), i.copy())
@@ -241,7 +241,7 @@ def filtrar(s, ruta, otra):
 
 
 def un_filtro_menos(s):
-    r = P.FilteredPairsAPI(forma(s, "cadera/choque/cadera")).GetFilteredPairsRel()
+    r = P.FilteredPairsAPI(forma(s, "cadera/collision/cadera")).GetFilteredPairsRel()
     assert len(r.GetTargets()) > 1
     r.SetTargets(r.GetTargets()[1:])
 
@@ -253,7 +253,7 @@ def quitar_unidades(s, *cuales):
 
 
 NAN = float("nan")
-CUBO, CILINDRO = "muslo/visual/servo_rodilla_cuerpo_0", "tibia/choque/servo_rodilla_salida_1"
+CUBO, CILINDRO = "muslo/visual/servo_rodilla_body_0", "tibia/collision/servo_rodilla_output_1"
 
 # qué se rompe: (cómo, lo que tiene que decir el juez)
 DE_LOS_SIMULADORES = {
@@ -278,13 +278,13 @@ DE_LOS_SIMULADORES = {
     "centímetros diciendo metros": (lambda s: longitudes(s, 100), "center of mass"),
     "centímetros, y dicho": (lambda s: (longitudes(s, 100), UsdGeom.SetStageMetersPerUnit(s, .01)), "is not in meters"),
     "sin unidades ni eje vertical": (lambda s: quitar_unidades(s, "metersPerUnit", "upAxis"), "is not in meters"),
-    "sin escena": (lambda s: s.RemovePrim(de(s, P.Scene)[0].GetPath()), ", escena is missing"),
+    "sin escena": (lambda s: s.RemovePrim(de(s, P.Scene)[0].GetPath()), ", scene is missing"),
     "base suelta": (lambda s: s.RemovePrim(de(s, P.FixedJoint)[0].GetPath()), "the joints"),
     "articulación en el cuerpo de la base": (lambda s: raiz_en(s, cuerpo(s, "cadera")), "is missing PhysicsArticulationRootAPI"),
     "sin articulación": (lambda s: s.GetDefaultPrim().RemoveAPI(P.ArticulationRootAPI), "is missing PhysicsArticulationRootAPI"),
     "un cuerpo dentro de otro": (anidar, ", tibia is missing"),
-    "lo que se ve, chocando": (lambda s: P.CollisionAPI.Apply(forma(s, CUBO)), "servo_rodilla.cuerpo.0 has PhysicsCollisionAPI"),
-    "malla de choque sin decir cómo": (lambda s: fuera(forma(s, "tibia/choque/tibia"), "physics:approximation"),
+    "lo que se ve, chocando": (lambda s: P.CollisionAPI.Apply(forma(s, CUBO)), "servo_rodilla.body.0 has PhysicsCollisionAPI"),
+    "malla de choque sin decir cómo": (lambda s: fuera(forma(s, "tibia/collision/tibia"), "physics:approximation"),
                                        "tibia is missing physics:approximation"),
     "escala 1000 en un cuerpo": (lambda s: UsdGeom.Xformable(cuerpo(s)).AddScaleOp().Set(Gf.Vec3f(1000)),
                                  "tibia has xformOp"),
@@ -321,32 +321,32 @@ DE_OTRAS_CAUSAS = {
     "la base corrida": (lambda s: mas(de(s, P.FixedJoint)[0], "physics:localPos0", Gf.Vec3f(0, 0, .01)), "the fixed joint"),
     "una junta apagada": (lambda s: P.Joint(junta(s)).CreateJointEnabledAttr(False), "rodilla has physics:jointEnabled"),
     "una junta fuera de la articulación": (lambda s: P.Joint(junta(s)).CreateExcludeFromArticulationAttr(True), ", which should not be there"),
-    "una junta de más": (lambda s: P.FixedJoint.Define(s, "/pata_dos_servos/juntas/otra"), "the joints"),
+    "una junta de más": (lambda s: P.FixedJoint.Define(s, "/pata_dos_servos/joints/otra"), "the joints"),
     "la base fuera de la articulación": (lambda s: P.Joint(de(s, P.FixedJoint)[0]).CreateExcludeFromArticulationAttr(True),
                                          "has physics:excludeFromArticulation"),
-    "las juntas en otra carpeta": (lambda s: llevar(s, Sdf.Path("/pata_dos_servos/juntas"), Sdf.Path("/pata_dos_servos/otra")),
+    "las juntas en otra carpeta": (lambda s: llevar(s, Sdf.Path("/pata_dos_servos/joints"), Sdf.Path("/pata_dos_servos/otra")),
                                    ", /pata_dos_servos/otra should not be there"),
-    "la carpeta de las juntas escondida": (lambda s: esconder(s, "juntas"), "juntas has visibility"),
+    "la carpeta de las juntas escondida": (lambda s: esconder(s, "joints"), "joints has visibility"),
     "una consigna": (lambda s: pon(junta(s), motor("targetPosition"), 10.0), "the motor of rodilla"),
     "amortiguación inventada": (lambda s: pon(junta(s), motor("damping"), 0.01), "the motor of rodilla"),
     "la mitad de par": (lambda s: por(junta(s), motor("maxForce"), 0.5), "the maximum torque of rodilla"),
     # formas
-    "una caja movida": (lambda s: mas(forma(s, CUBO), "xformOp:translate", Gf.Vec3d(1e-6, 0, 0)), "servo_rodilla.cuerpo.0"),
-    "una caja más grande": (lambda s: por(forma(s, CUBO), "xformOp:scale", 1.0001), "servo_rodilla.cuerpo.0"),
-    "una caja del doble": (lambda s: pon(forma(s, CUBO), "size", 4.0), "servo_rodilla.cuerpo.0"),
-    "una caja sin girar": (lambda s: pon(forma(s, CUBO), "xformOp:orient", Gf.Quatf(1)), "servo_rodilla.cuerpo.0"),
-    "un cilindro con el diámetro por radio": (lambda s: por(forma(s, CILINDRO), "radius", 2), "servo_rodilla.salida.1"),
-    "un cilindro tumbado": (lambda s: pon(forma(s, CILINDRO), "axis", "X"), "servo_rodilla.salida.1"),
-    "un cilindro que era una caja": (lambda s: s.DefinePrim(forma(s, CILINDRO).GetPath(), "Cube"), "servo_rodilla.salida.1"),
-    "la carga movida": (lambda s: mas(forma(s, "tibia/visual/carga_pie"), "xformOp:translate", Gf.Vec3d(0, 1e-6, 0)), "carga.pie"),
-    "la carga chocando": (lambda s: llevar(s, forma(s, "tibia/visual/carga_pie").GetPath(), Sdf.Path(
-        "/pata_dos_servos/tibia/choque/carga_pie")), ", carga.pie is missing"),
-    "una forma de menos": (lambda s: s.RemovePrim(forma(s, CILINDRO).GetPath()), ", servo_rodilla.salida.1 is missing"),
+    "una caja movida": (lambda s: mas(forma(s, CUBO), "xformOp:translate", Gf.Vec3d(1e-6, 0, 0)), "servo_rodilla.body.0"),
+    "una caja más grande": (lambda s: por(forma(s, CUBO), "xformOp:scale", 1.0001), "servo_rodilla.body.0"),
+    "una caja del doble": (lambda s: pon(forma(s, CUBO), "size", 4.0), "servo_rodilla.body.0"),
+    "una caja sin girar": (lambda s: pon(forma(s, CUBO), "xformOp:orient", Gf.Quatf(1)), "servo_rodilla.body.0"),
+    "un cilindro con el diámetro por radio": (lambda s: por(forma(s, CILINDRO), "radius", 2), "servo_rodilla.output.1"),
+    "un cilindro tumbado": (lambda s: pon(forma(s, CILINDRO), "axis", "X"), "servo_rodilla.output.1"),
+    "un cilindro que era una caja": (lambda s: s.DefinePrim(forma(s, CILINDRO).GetPath(), "Cube"), "servo_rodilla.output.1"),
+    "la carga movida": (lambda s: mas(forma(s, "tibia/visual/payload_pie"), "xformOp:translate", Gf.Vec3d(0, 1e-6, 0)), "payload.pie"),
+    "la carga chocando": (lambda s: llevar(s, forma(s, "tibia/visual/payload_pie").GetPath(), Sdf.Path(
+        "/pata_dos_servos/tibia/collision/payload_pie")), ", payload.pie is missing"),
+    "una forma de menos": (lambda s: s.RemovePrim(forma(s, CILINDRO).GetPath()), ", servo_rodilla.output.1 is missing"),
     "una forma en otro cuerpo": (lambda s: llevar(s, forma(s, CILINDRO).GetPath(), Sdf.Path(
-        "/pata_dos_servos/muslo/choque/servo_rodilla_salida_1")), ", servo_rodilla.salida.1 should not be there"),
+        "/pata_dos_servos/muslo/collision/servo_rodilla_output_1")), ", servo_rodilla.output.1 should not be there"),
     "una forma que choca apagada": (lambda s: P.CollisionAPI(forma(s, CILINDRO)).CreateCollisionEnabledAttr(False),
-                                    "servo_rodilla.salida.1 has physics:collisionEnabled"),
-    "lo de chocar, a la vista": (lambda s: pon(forma(s, CILINDRO), "purpose", "default"), "servo_rodilla.salida.1"),
+                                    "servo_rodilla.output.1 has physics:collisionEnabled"),
+    "lo de chocar, a la vista": (lambda s: pon(forma(s, CILINDRO), "purpose", "default"), "servo_rodilla.output.1"),
     "los huecos de la caja escondidos": (lambda s: pon(forma(s, CUBO), "extent", [Gf.Vec3f(0), Gf.Vec3f(1)]), "the box written"),
     "lo que se ve, escondido": (lambda s: esconder(s, "tibia/visual"), "visual has visibility"),
     "una malla que se suaviza": (lambda s: pon(forma(s, "tibia/visual/tibia"), "subdivisionScheme", "catmullClark"), "as it is"),
@@ -356,11 +356,11 @@ DE_OTRAS_CAUSAS = {
     "un vértice que no está": (lambda s: caras(s, indice=lambda n: n + 1), "is not made of triangles"),
     "la caja de una malla, mal": (lambda s: pon(forma(s, "tibia/visual/tibia"), "extent", [Gf.Vec3f(0), Gf.Vec3f(1)]),
                                   "the box written for tibia"),
-    "una malla con descomposición": (lambda s: pon(forma(s, "tibia/choque/tibia"), "physics:approximation", "convexDecomposition"),
+    "una malla con descomposición": (lambda s: pon(forma(s, "tibia/collision/tibia"), "physics:approximation", "convexDecomposition"),
                                      "tibia does not collide by"),
     "una malla en milímetros": (lambda s: [pon(forma(s, "tibia/visual/tibia"), a, type(v)([x * 1000 for x in v])) for a in (
         "points", "extent") for v in [forma(s, "tibia/visual/tibia").GetAttribute(a).Get()]], "the mesh of tibia is not"),
-    "la malla de choque movida": (lambda s: mover_malla(s, "tibia/choque/tibia", (0, 1e-4, 0)), "the mesh of tibia is not"),
+    "la malla de choque movida": (lambda s: mover_malla(s, "tibia/collision/tibia", (0, 1e-4, 0)), "the mesh of tibia is not"),
     "una malla sin una cara": (lambda s: sin_caras(s, 1), "the mesh of tibia is not closed"),
     "una malla del revés": (del_reves, "the mesh of tibia is not"),
     "un vértice corrido una milésima de milímetro": (lambda s: las_dos_mallas(s, un_vertice(1e-6)),
@@ -381,10 +381,10 @@ DE_OTRAS_CAUSAS = {
                                                     for p in con(s, P.FilteredPairsAPI) if p.HasAPI(P.CollisionAPI)],
                                          "is missing PhysicsFilteredPairsAPI"),
     "una forma sin filtrar con una del otro cuerpo": (un_filtro_menos, "the pairs that do not collide"),
-    "una forma filtrada con una de un cuerpo que sí choca": (lambda s: filtrar(s, "cadera/choque/cadera", "tibia/choque/tibia"),
+    "una forma filtrada con una de un cuerpo que sí choca": (lambda s: filtrar(s, "cadera/collision/cadera", "tibia/collision/tibia"),
                                                              "the pairs that do not collide"),
-    "una forma filtrada con el cuerpo entero": (lambda s: filtrar(s, "cadera/choque/cadera", "tibia"), "the pairs that do not collide"),
-    "un filtro en una forma que no lo lleva": (lambda s: filtrar(s, "tibia/choque/tibia", "cadera/choque/cadera"),
+    "una forma filtrada con el cuerpo entero": (lambda s: filtrar(s, "cadera/collision/cadera", "tibia"), "the pairs that do not collide"),
+    "un filtro en una forma que no lo lleva": (lambda s: filtrar(s, "tibia/collision/tibia", "cadera/collision/cadera"),
                                                "tibia has PhysicsFilteredPairsAPI"),
     # gravedad
     "otra gravedad": (lambda s: pon(de(s, P.Scene)[0], "physics:gravityMagnitude", 9.81), "the gravity"),
@@ -393,8 +393,8 @@ DE_OTRAS_CAUSAS = {
     "dos escenas": (lambda s: P.Scene.Define(s, "/otra"), ", otra should not be there"),
 }
 # lo que está escrito y OpenUSD no lee, o lee de otra manera, sin que falte ni sobre ningún atributo
-COSAS = {"el robot": "", "la escena": "/escena", "la rodilla": "juntas/rodilla", "la junta fija": "juntas/base_fija",
-         "la tibia": "tibia", "una forma que choca": "tibia/choque/tibia", "una que se ve": "tibia/visual/tibia"}
+COSAS = {"el robot": "", "la escena": "/scene", "la rodilla": "joints/rodilla", "la junta fija": "joints/fixed_base",
+         "la tibia": "tibia", "una forma que choca": "tibia/collision/tibia", "una que se ve": "tibia/visual/tibia"}
 SIN_QUE_SE_VEA = {
     **{f"{que}: apagado": (lambda s, x=x: cosa(s, x).SetActive(False), "has active") for que, x in COSAS.items()},
     **{f"{que}: {como.displayName}": (lambda s, x=x, como=como: cosa(s, x).SetSpecifier(como), "is not defined")
@@ -413,8 +413,8 @@ SIN_QUE_SE_VEA = {
     "un límite tomado de otro": (lambda s: junta(s).GetAttribute("physics:upperLimit").AddConnection(
         junta(s).GetAttribute("physics:lowerLimit").GetPath()), "physics:upperLimit has connectionPaths"),
     "una caja que no se mueve con el robot": (lambda s: UsdGeom.Xformable(forma(s, CUBO)).SetResetXformStack(True),
-                                              "servo_rodilla.cuerpo.0 is not placed the way it should be"),
-    "una nota": (lambda s: cuerpo(s).SetCustomDataByKey("nota", "x"), "tibia has customData"),
+                                              "servo_rodilla.body.0 is not placed the way it should be"),
+    "una nota": (lambda s: cuerpo(s).SetCustomDataByKey("note", "x"), "tibia has customData"),
     "sin decir que es un componente": (lambda s: s.GetDefaultPrim().ClearMetadata("kind"), "is not a component"),
 }
 
@@ -432,7 +432,7 @@ POR_POCO = {
     "una junta corrida 0,3 µm": (lambda s, r: [mas(junta(s), f"physics:localPos{k}", Gf.Vec3f(3e-7, 0, 0)) for k in "01"],
                                  "rodilla does not go through its point"),
     "una caja corrida 0,15 µm": (lambda s, r: mas(forma(s, CUBO), "xformOp:translate", Gf.Vec3d(1.5e-7, 0, 0)),
-                                 "servo_rodilla.cuerpo.0 is not where"),
+                                 "servo_rodilla.body.0 is not where"),
 }
 
 
@@ -461,7 +461,7 @@ class ConUnoBueno(ConProyecto):
         cls("poner").poner(cls.ficheros(), p)
         with mock.patch.object(juez_usd, "juzgar", apuntar), mock.patch.object(X, "decir", lambda x: None), \
                 mock.patch.object(X.D, "ya_no_se_para", lambda: None):
-            X.hacer(str(p), "conjunto", False, "usd", **cls.OPCIONES)
+            X.hacer(str(p), "assembly", False, "usd", **cls.OPCIONES)
 
     def juzgar(self, camino: Path):
         juez_usd.juzgar(camino, *self.resto)
@@ -481,14 +481,14 @@ class ConUnoBueno(ConProyecto):
                 camino = self.roto(romper)
                 with self.assertRaises(Fallo) as e:
                     self.juzgar(camino)
-                self.assertEqual("no_cuadra", e.exception.codigo)
+                self.assertEqual("mismatch", e.exception.codigo)
                 self.assertIn(dice, e.exception.texto)
 
 
 class Juez(ConUnoBueno):
     @staticmethod
     def ficheros() -> dict:
-        return cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5]))
+        return cambiado("pata", lambda c: c.update(gravity=[1, -2, 0.5]))
 
     def test_el_bueno_pasa_aunque_se_vuelva_a_escribir(self):
         self.juzgar(self.bueno)
@@ -501,7 +501,7 @@ class Juez(ConUnoBueno):
         """Uno de más no llega aquí desde un USD, porque antes se ve que no lo usa ninguna cara; pero quien compara no lo sabe."""
         r, o, hechas = self.resto
         m = juez.piezas(o, hechas)["tibia"]
-        suyos = juez._nodos(o.S, colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": r.giro}), m.tolerancia_mm, m.angulo_rad)
+        suyos = juez._nodos(o.S, colocar(m.solido, {"position_mm": [0, 0, 0], "rotation": r.giro}), m.tolerancia_mm, m.angulo_rad)
         caras = np.zeros((m.triangulos, 3), int)
         juez.es_la_de_occt(o.S, m, r.giro, suyos, caras)
         sin_uno = suyos[np.linalg.norm(suyos - suyos[0], axis=1) > 1e-6]                         # cada cara tiene el suyo
@@ -538,9 +538,9 @@ class Juez(ConUnoBueno):
     def test_una_pieza_corrida_en_su_malla_y_en_lo_que_dice_quien_malla(self):
         r, o, hechas = self.resto
         corrida = {**hechas, "tibia": replace(hechas["tibia"], solido=colocar(
-            hechas["tibia"].solido, {"posicion_mm": [5, 0, 0], "giro": {"eje": [0, 0, 1], "grados": 0}}))}
+            hechas["tibia"].solido, {"position_mm": [5, 0, 0], "rotation": {"axis": [0, 0, 1], "degrees": 0}}))}
         d = matriz_del_giro(r.giro) @ [0.005, 0, 0]
-        camino = self.roto(lambda s: [mover_malla(s, f"tibia/{donde}/tibia", d) for donde in ("visual", "choque")])
+        camino = self.roto(lambda s: [mover_malla(s, f"tibia/{donde}/tibia", d) for donde in ("visual", "collision")])
         with self.assertRaisesRegex(Fallo, "the mesh of tibia is not that of its part"):
             juez_usd.juzgar(camino, r, o, corrida)
 
@@ -561,19 +561,19 @@ class Juez(ConUnoBueno):
                 (self.donde / "malo.usdc").write_bytes(datos)
                 with self.assertRaises(Fallo) as e:
                     self.juzgar(self.donde / "malo.usdc")
-                self.assertEqual("modelo_no_carga", e.exception.codigo)
+                self.assertEqual("model_does_not_load", e.exception.codigo)
 
 
 def girar_componentes(c, grados=30):
     """Gira los componentes de la rodilla alrededor del eje de su junta: siguen alineados con ella."""
-    j = c["juntas"][0]["eje"]
-    eje, punto = np.array(j["direccion"], float) / np.linalg.norm(j["direccion"]), np.array(j["punto_mm"], float)
+    j = c["joints"][0]["axis"]
+    eje, punto = np.array(j["direction"], float) / np.linalg.norm(j["direction"]), np.array(j["point_mm"], float)
     q = Rotation.from_rotvec(np.radians(grados) * eje)
-    for k in (comp["colocacion"] for comp in c["componentes"]):
-        g = k.get("giro") or {"eje": [0, 0, 1], "grados": 0}
-        r = (q * Rotation.from_rotvec(np.radians(g["grados"]) * np.array(g["eje"], float) / np.linalg.norm(g["eje"]))).as_rotvec()
-        k["posicion_mm"] = (q.apply(np.array(k["posicion_mm"], float) - punto) + punto).tolist()
-        k["giro"] = {"eje": (r / np.linalg.norm(r)).tolist(), "grados": float(np.degrees(np.linalg.norm(r)))}
+    for k in (comp["placement"] for comp in c["components"]):
+        g = k.get("rotation") or {"axis": [0, 0, 1], "degrees": 0}
+        r = (q * Rotation.from_rotvec(np.radians(g["degrees"]) * np.array(g["axis"], float) / np.linalg.norm(g["axis"]))).as_rotvec()
+        k["position_mm"] = (q.apply(np.array(k["position_mm"], float) - punto) + punto).tolist()
+        k["rotation"] = {"axis": (r / np.linalg.norm(r)).tolist(), "degrees": float(np.degrees(np.linalg.norm(r)))}
 
 
 class ConElServoLadeado(ConUnoBueno):
@@ -591,17 +591,17 @@ class ConElServoLadeado(ConUnoBueno):
         cambiar(f)
 
         def romper(s):
-            for donde in ("visual", "choque"):
+            for donde in ("visual", "collision"):
                 p = forma(s, f"{cuerpo}/{donde}/{nombre.replace('.', '_')}")
                 pon(p, "xformOp:translate", Gf.Vec3d(*map(float, f.centro)))
                 pon(p, "xformOp:orient", Gf.Quatf(*map(float, f.giro)))
         return self.roto(romper), r
 
     def test_una_caja_cambiada_por_su_espejo(self):
-        nombre, (bueno, *resto) = "servo_rodilla.cuerpo.0", self.resto
+        nombre, (bueno, *resto) = "servo_rodilla.body.0", self.resto
         [f] = [f for cu in bueno.cuerpos.values() for f in cu.formas if f.nombre == nombre]
         del_conjunto = matriz_del_giro(bueno.giro).T
-        eje = np.array(json.loads(self.ficheros()[CONJUNTO])["juntas"][0]["eje"]["direccion"], float)
+        eje = np.array(json.loads(self.ficheros()[CONJUNTO])["joints"][0]["axis"]["direction"], float)
         eje = matriz_del_giro(bueno.giro) @ eje / np.linalg.norm(eje)
 
         def al_reves(f):
@@ -614,25 +614,25 @@ class ConElServoLadeado(ConUnoBueno):
         a, b = esquinas(f), esquinas(g)
         np.testing.assert_allclose([a.min(axis=0), a.max(axis=0)], [b.min(axis=0), b.max(axis=0)], atol=1e-6)      # la misma caja
         self.assertGreater(max(np.linalg.norm(a - p, axis=1).min() for p in b), 10)                                # y está a 1 cm
-        with self.assertRaisesRegex(Fallo, "servo_rodilla.cuerpo.0 is not the solid"):
+        with self.assertRaisesRegex(Fallo, "servo_rodilla.body.0 is not the solid"):
             juez_usd.juzgar(camino, malo, *resto)
 
     def test_un_cilindro_ladeado(self):
         def ladear(f):
             f.giro = tuple(np.roll((Rotation.from_quat(np.roll(f.giro, -1)) * Rotation.from_rotvec([0.01, 0, 0])).as_quat(), 1))
-        camino, malo = self.mal_en_los_dos("servo_rodilla.salida.1", ladear)
-        with self.assertRaisesRegex(Fallo, "servo_rodilla.salida.1 is not the solid"):
+        camino, malo = self.mal_en_los_dos("servo_rodilla.output.1", ladear)
+        with self.assertRaisesRegex(Fallo, "servo_rodilla.output.1 is not the solid"):
             juez_usd.juzgar(camino, malo, *self.resto[1:])
 
     def test_un_cilindro_cambiado_por_su_espejo_o_por_otro_del_mismo_volumen(self):
         S, eje = self.resto[1].S, np.array([0, math.sin(math.radians(30)), math.cos(math.radians(30))])
-        solido = _solido_de_forma({"tipo": "cilindro", "centro": [1, 2, 3], "eje": eje.tolist(), "radio": 4, "largo": 20})
+        solido = _solido_de_forma({"type": "cylinder", "center": [1, 2, 3], "axis": eje.tolist(), "radius": 4, "length": 20})
 
         def ver(eje, radio, largo, centro=(1, 2, 3)):
             m = np.eye(4)
             m[:3, :3] = Rotation.align_vectors([eje], [[0, 0, 1]])[0].as_matrix().T                                # por filas, como USD
             m[3, :3] = (np.array(centro) + np.array([0, *eje[1:]]) * 10) / 1000
-            juez_usd._en_su_solido(S, "x", "cilindro", [radio / 1000, radio / 1000, largo / 2000], m, np.eye(3), solido)
+            juez_usd._en_su_solido(S, "x", "cylinder", [radio / 1000, radio / 1000, largo / 2000], m, np.eye(3), solido)
         ver(eje, 4, 20)
         for que, mal in {"el espejo": (eje * [1, -1, 1], 4, 20, np.array([1, 2, 3]) + [0, 10, 0]),
                          "más corto y más ancho": (eje, 5, 12.8), "más ancho": (eje, 4.001, 20),
@@ -640,12 +640,12 @@ class ConElServoLadeado(ConUnoBueno):
                          "corrido una milésima de milímetro": (eje, 4, 20, (1.001, 2, 3))}.items():
             with self.subTest(que), self.assertRaisesRegex(Fallo, "x is not the solid"):
                 ver(*mal)
-        caja = _solido_de_forma({"tipo": "caja", "min": [-10, -20, -30], "max": [10, 20, 30]})
+        caja = _solido_de_forma({"type": "box", "min": [-10, -20, -30], "max": [10, 20, 30]})
         for mm, vale in ((5e-5, True), (2e-4, False)):              # el margen es el de su tamaño, no el de una de metros
             m = np.diag([0.01, 0.02, 0.03, 1])                      # la de un Cube: el lado, 2, y sus semilados en la escala
             m[3, 0] = mm / 1000
             with self.subTest(caja_corrida_mm=mm), nullcontext() if vale else self.assertRaisesRegex(Fallo, "x is not the solid"):
-                juez_usd._en_su_solido(S, "x", "caja", [1, 1, 1], m, np.eye(3), caja)
+                juez_usd._en_su_solido(S, "x", "box", [1, 1, 1], m, np.eye(3), caja)
         en_el_eje, en_la_tapa = np.array([1, 2, 3]) + eje * 10, [1, 2, 3]                       # dentro no es en la superficie
         self.assertAlmostEqual(4, juez_usd._a_la_superficie(S, solido, [en_el_eje, en_la_tapa]))
 

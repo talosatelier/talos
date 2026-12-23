@@ -54,7 +54,7 @@ class FormulasDeHuecos(unittest.TestCase):
         antes = 0.0
         for entre in (0.0, 0.4, 0.6, 1.0, 2.0, 4.0, 8.0):
             x = medir(atravesada(entre, 2.5), (0.0, -entre / 2 - 2.5), (0, 1, 0), 2.5)
-            self.assertEqual(x.tipo, "agujero")
+            self.assertEqual(x.tipo, "hole")
             neta = 26 - 5 - entre
             s = CO.borde_de_agujero(26 / neta, 0, 0, 0, x.radio, x.ancho, 3.0, k=x.k, lados=x.lados, sube=x.sube)
             self.assertGreater(s, 0.995 * antes, entre)
@@ -121,15 +121,15 @@ class LoQueSeMide(unittest.TestCase):
 
     def test_un_escalon_de_medio_milimetro_no_es_liso(self):
         x = medir(unary_union([box(-50, -6, 0, 6.5), box(0, -6, 50, 6)]), (0.0, 6.0), (1, 1, 0), math.nan)
-        self.assertEqual(x.tipo, "escalon")
+        self.assertEqual(x.tipo, "step_change")
         self.assertAlmostEqual(x.alto, 0.5, delta=0.01)
 
     def test_un_escalon_de_un_solo_lado_a_flexion_lleva_la_k_de_traccion_sobre_la_tension_en_el_punto(self):
-        x = CO.Sitio("escalon", 8.0, 8.0, 13.0, 0.0, 1.0)
+        x = CO.Sitio("step_change", 8.0, 8.0, 13.0, 0.0, 1.0)
         s, k = CO.en_el_sitio(x, 8.0, 0.0, 16.0 / 13.0)
         self.assertGreater(k, 1.2)
         self.assertAlmostEqual(s, 8.0 * k)
-        dos, _ = CO.en_el_sitio(CO.Sitio("escalon", 8.0, 8.0, 13.0, 8.0, 1.0), 8.0, 0.0, 16.0 / 13.0)
+        dos, _ = CO.en_el_sitio(CO.Sitio("step_change", 8.0, 8.0, 13.0, 8.0, 1.0), 8.0, 0.0, 16.0 / 13.0)
         self.assertLess(dos, s)                                                                  # igual a los dos lados, menos
 
     def _junto(self, forma, corte_en, arista, normal):

@@ -1,35 +1,35 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "talos-cargas/1",
+  "$id": "talos-loads/1",
   "title": "TALOS loads file (v0, draft)",
-  "description": "What `simula` leaves in `salida/cargas.json` and `aguanta` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the coordinate system of the assembly, in the pose of the case. Force and moment are what `sobre` (the body on the side of the cut that hangs, seen from the base) receives from `de`, with the moment about `punto_mm`.",
+  "description": "What `simulate` leaves in `output/loads.json` and `holds` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the coordinate system of the assembly, in the pose of the case. Force and moment are what `on_body` (the body on the side of the cut that hangs, seen from the base) receives from `from_body`, with the moment about `point_mm`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "formato",
-    "conjunto",
-    "gravedad",
-    "tension_v",
-    "margen_minimo",
-    "uso",
-    "juntas",
-    "casos",
-    "no_cubre"
+    "format",
+    "assembly",
+    "gravity",
+    "voltage_v",
+    "min_margin",
+    "usage",
+    "joints",
+    "cases",
+    "does_not_cover"
   ],
   "properties": {
-    "formato": {
-      "const": "talos-cargas/1"
+    "format": {
+      "const": "talos-loads/1"
     },
-    "conjunto": {
+    "assembly": {
       "description": "The assembly it comes from, with its fingerprint.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "ruta",
+        "path",
         "sha256"
       ],
       "properties": {
-        "ruta": {
+        "path": {
           "type": "string"
         },
         "sha256": {
@@ -38,15 +38,15 @@
         }
       }
     },
-    "gravedad": {
+    "gravity": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "direccion",
+        "direction",
         "m_s2"
       ],
       "properties": {
-        "direccion": {
+        "direction": {
           "description": "Unit vector.",
           "$ref": "#/$defs/vec3"
         },
@@ -56,7 +56,7 @@
         }
       }
     },
-    "tension_v": {
+    "voltage_v": {
       "description": "The voltage requested, or the recommended one of the datasheet (one per joint if they differ).",
       "anyOf": [
         {
@@ -70,67 +70,67 @@
         }
       ]
     },
-    "margen_minimo": {
+    "min_margin": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "uso": {
-      "description": "What the request says about the use, for `aguanta`; what it does not say is null and is listed in `sin_declarar`.",
+    "usage": {
+      "description": "What the request says about the use, for `holds`; what it does not say is null and is listed in `undeclared`.",
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "temperatura_c",
-        "horas_sosteniendo",
-        "ciclos",
-        "sin_declarar"
+        "temperature_c",
+        "holding_hours",
+        "cycles",
+        "undeclared"
       ],
       "properties": {
-        "temperatura_c": {
+        "temperature_c": {
           "type": [
             "number",
             "null"
           ]
         },
-        "horas_sosteniendo": {
+        "holding_hours": {
           "type": [
             "number",
             "null"
           ],
           "minimum": 0
         },
-        "ciclos": {
+        "cycles": {
           "type": [
             "integer",
             "null"
           ],
           "minimum": 0
         },
-        "sin_declarar": {
+        "undeclared": {
           "type": "array",
           "items": {
             "enum": [
-              "temperatura_c",
-              "horas_sosteniendo",
-              "ciclos"
+              "temperature_c",
+              "holding_hours",
+              "cycles"
             ]
           }
         }
       }
     },
-    "juntas": {
+    "joints": {
       "type": "array",
       "minItems": 1,
       "items": {
-        "$ref": "#/$defs/junta"
+        "$ref": "#/$defs/joint"
       }
     },
-    "casos": {
+    "cases": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/caso"
+        "$ref": "#/$defs/case"
       }
     },
-    "no_cubre": {
+    "does_not_cover": {
       "type": "array",
       "items": {
         "type": "string"
@@ -150,44 +150,44 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
     },
-    "junta": {
+    "joint": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "id",
-        "actuador",
-        "eje",
-        "limites_grados",
-        "par_bloqueo_nm",
-        "tension_v",
-        "par_max_nm",
-        "angulo_grados",
-        "par_por_angulo"
+        "actuator",
+        "axis",
+        "limits_deg",
+        "stall_torque_nm",
+        "voltage_v",
+        "max_torque_nm",
+        "angle_deg",
+        "torque_by_angle"
       ],
       "properties": {
         "id": {
           "$ref": "#/$defs/id"
         },
-        "actuador": {
+        "actuator": {
           "$ref": "#/$defs/id"
         },
-        "eje": {
+        "axis": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "punto_mm",
-            "direccion"
+            "point_mm",
+            "direction"
           ],
           "properties": {
-            "punto_mm": {
+            "point_mm": {
               "$ref": "#/$defs/vec3"
             },
-            "direccion": {
+            "direction": {
               "$ref": "#/$defs/vec3"
             }
           }
         },
-        "limites_grados": {
+        "limits_deg": {
           "type": "array",
           "items": {
             "type": "number"
@@ -195,39 +195,39 @@
           "minItems": 2,
           "maxItems": 2
         },
-        "par_bloqueo_nm": {
+        "stall_torque_nm": {
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "tension_v": {
+        "voltage_v": {
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "par_max_nm": {
+        "max_torque_nm": {
           "type": "number",
           "minimum": 0,
-          "description": "The torque of the worst pose that simula found (that of `sostener_<junta>`)."
+          "description": "The torque of the worst pose that simulate found (that of `hold_<joint>`)."
         },
-        "angulo_grados": {
+        "angle_deg": {
           "type": "number",
           "description": "The angle of the joint in that pose."
         },
-        "par_por_angulo": {
-          "description": "The torque the actuator makes at each angle of the sweep of the joint (limits, zero and `paso_grados`) with the other joints in the worst pose found (the `postura` of `sostener_<junta>`), with its sign (right hand around the axis). Its maximum may be a little below `par_max_nm`, which is that of the worst pose.",
+        "torque_by_angle": {
+          "description": "The torque the actuator makes at each angle of the sweep of the joint (limits, zero and `step_deg`) with the other joints in the worst pose found (the `pose` of `hold_<joint>`), with its sign (right hand around the axis). Its maximum may be a little below `max_torque_nm`, which is that of the worst pose.",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "angulo_grados",
-              "par_nm"
+              "angle_deg",
+              "torque_nm"
             ],
             "properties": {
-              "angulo_grados": {
+              "angle_deg": {
                 "type": "number"
               },
-              "par_nm": {
+              "torque_nm": {
                 "type": "number"
               }
             }
@@ -235,70 +235,70 @@
         }
       }
     },
-    "caso": {
+    "case": {
       "type": "object",
       "additionalProperties": false,
       "required": [
         "id",
-        "tipo",
-        "junta",
-        "postura",
-        "nota",
-        "cortes"
+        "type",
+        "joint",
+        "pose",
+        "note",
+        "cuts"
       ],
       "properties": {
         "id": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
-        "tipo": {
-          "description": "`mantenida`: it holds still (hours); `breve`: a push of a few seconds; `repetida`: cycles; `golpe`: impact. simula 0.1.0 only gives `mantenida` (sostener_<junta>) and `breve` (bloqueo_<junta>).",
+        "type": {
+          "description": "`sustained`: it holds still (hours); `short_term`: a push of a few seconds; `cyclic`: cycles; `impact`: impact. simulate 0.1.0 only gives `sustained` (hold_<joint>) and `short_term` (stall_<joint>).",
           "enum": [
-            "mantenida",
-            "breve",
-            "repetida",
-            "golpe"
+            "sustained",
+            "short_term",
+            "cyclic",
+            "impact"
           ]
         },
-        "junta": {
+        "joint": {
           "$ref": "#/$defs/id"
         },
-        "postura": {
+        "pose": {
           "description": "Degrees of each joint.",
           "type": "object",
           "additionalProperties": {
             "type": "number"
           }
         },
-        "nota": {
+        "note": {
           "type": "string"
         },
-        "cortes": {
+        "cuts": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/corte"
+            "$ref": "#/$defs/cut"
           }
         }
       }
     },
-    "corte": {
+    "cut": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "entre",
-        "sobre",
-        "de",
+        "between",
+        "on_body",
+        "from_body",
         "interfaces",
-        "punto_mm",
-        "hiperestatico",
-        "fuerza_n",
-        "momento_nm",
-        "junta",
-        "momento_eje_nm",
-        "cuelgan"
+        "point_mm",
+        "statically_indeterminate",
+        "force_n",
+        "moment_nm",
+        "joint",
+        "axis_moment_nm",
+        "hanging"
       ],
       "properties": {
-        "entre": {
+        "between": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/id"
@@ -306,7 +306,7 @@
           "minItems": 2,
           "maxItems": 2
         },
-        "sobre": {
+        "on_body": {
           "description": "The body that receives the force and the moment (the one on the hanging side); null if it is statically indeterminate.",
           "anyOf": [
             {
@@ -317,7 +317,7 @@
             }
           ]
         },
-        "de": {
+        "from_body": {
           "anyOf": [
             {
               "$ref": "#/$defs/id"
@@ -328,26 +328,26 @@
           ]
         },
         "interfaces": {
-          "description": "The connections of the cut, by the part of the component they grip (`cuerpo`, `salida`, `apoyo`; null if neither of the two is a component).",
+          "description": "The connections of the cut, by the part of the component they grip (`body`, `output`, `idler`; null if neither of the two is a component).",
           "type": "array",
           "minItems": 1,
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "parte",
-              "uniones"
+              "component_part",
+              "connections"
             ],
             "properties": {
-              "parte": {
+              "component_part": {
                 "enum": [
-                  "cuerpo",
-                  "salida",
-                  "apoyo",
+                  "body",
+                  "output",
+                  "idler",
                   null
                 ]
               },
-              "uniones": {
+              "connections": {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/id"
@@ -357,15 +357,15 @@
             }
           }
         },
-        "punto_mm": {
+        "point_mm": {
           "description": "Center of the positions of the connections of the cut, in the pose.",
           "$ref": "#/$defs/vec3"
         },
-        "hiperestatico": {
+        "statically_indeterminate": {
           "description": "Removing the cut leaves nothing hanging (there is another path to the base): it is not calculated.",
           "type": "boolean"
         },
-        "fuerza_n": {
+        "force_n": {
           "anyOf": [
             {
               "$ref": "#/$defs/vec3"
@@ -375,7 +375,7 @@
             }
           ]
         },
-        "momento_nm": {
+        "moment_nm": {
           "anyOf": [
             {
               "$ref": "#/$defs/vec3"
@@ -385,7 +385,7 @@
             }
           ]
         },
-        "junta": {
+        "joint": {
           "description": "The joint whose actuator grips by its output in this cut, or null.",
           "anyOf": [
             {
@@ -396,14 +396,14 @@
             }
           ]
         },
-        "momento_eje_nm": {
-          "description": "With `junta`: the moment along its axis about the line of the axis, the one that goes entirely through the output: in `sostener_<junta>`, the torque of `mj_inverse`; in `bloqueo_<junta>`, only the stall torque with the sign it holds with (the stop takes that of the weight). In `bloqueo_<junta>` the reaction of the stop is missing (stall torque divided by the arm of the stop): `fuerza_n` is only that of the weight.",
+        "axis_moment_nm": {
+          "description": "With `joint`: the moment along its axis about the line of the axis, the one that goes entirely through the output: in `hold_<joint>`, the torque of `mj_inverse`; in `stall_<joint>`, only the stall torque with the sign it holds with (the stop takes that of the weight). In `stall_<joint>` the reaction of the stop is missing (stall torque divided by the arm of the stop): `force_n` is only that of the weight.",
           "type": [
             "number",
             "null"
           ]
         },
-        "cuelgan": {
+        "hanging": {
           "description": "The masses on the hanging side.",
           "type": "array",
           "items": {

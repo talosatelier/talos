@@ -1,7 +1,7 @@
-"""La tabla de materiales (`talos-materiales/1`) y los admisibles que salen de ella (encargo C6, 3.2 y 3.3).
+"""La tabla de materiales (`talos-materials/1`) y los admisibles que salen de ella (encargo C6, 3.2 y 3.3).
 
-- Tabla: la que llega en `materiales` o la de serie (`materiales.json`, junto al código). Que no valide contra su
-  esquema, que traiga dos claves iguales sin mirar mayúsculas o que no se lea → MaterialesMal (materiales_invalidos).
+- Tabla: la que llega en `materials` o la de serie (`materials.json`, junto al código). Que no valide contra su
+  esquema, que traiga dos claves iguales sin mirar mayúsculas o que no se lea → MaterialesMal (invalid_materials).
 - Resistencia entre capas Z* = min(Z, 0,5·XY) (propuesta: las fichas dan Z/XY de 0,33 a 0,90; sin probeta propia, 0,5
   como mucho).
 - Admisible a tracción en la dirección unitaria n (sistema del conjunto), con la normal a las capas k: Tsai-Hill con
@@ -18,11 +18,11 @@ from importlib import resources
 
 from . import esquema
 
-FORMATO = "talos-materiales/1"
-ESQUEMA = "materiales.schema.json"
-SERIE = "materiales.json"
+FORMATO = "talos-materials/1"
+ESQUEMA = "materials.schema.json"
+SERIE = "materials.json"
 Z_SOBRE_XY_MAX = 0.5               # Z* ≤ 0,5·XY (propuesta)
-FACTOR_CARGA = {"breve": 0.25, "mantenida": 0.10}     # Ticona, tabla 7.01 (extremo bajo de «fallo no crítico»)
+FACTOR_CARGA = {"short_term": 0.25, "sustained": 0.10}     # Ticona, tabla 7.01 (extremo bajo de «fallo no crítico»)
 RM_ACERO_MPA = 400.0               # supuesto: clase 4.8 (el conjunto no declara la clase)
 RE_SOBRE_RM = 0.8                  # clase 4.8: el límite elástico es 0,8 × Rm (el «8» de la designación, ISO 898-1)
 RE_ACERO_MPA = RE_SOBRE_RM * RM_ACERO_MPA      # 320 MPa: el tornillo se mira contra el límite elástico (C6-A 3.8)
@@ -77,12 +77,12 @@ def leer(contenido: bytes | None) -> tuple:
     if errs:
         raise MaterialesMal(f"it does not follow {FORMATO}: {'; '.join(errs[:3])}")
     out = {}
-    for clave, m in tabla["materiales"].items():
+    for clave, m in tabla["materials"].items():
         k = clave.strip().lower()
         if k in out:
             raise MaterialesMal(f"two materials have the same key, ignoring upper and lower case: {out[k].clave} and {clave}")
-        out[k] = Material(clave, float(m["traccion_xy_mpa"]["valor"]), float(m["traccion_z_mpa"]["valor"]),
-                          float(m["alargamiento_rotura_z_pct"]["valor"]), bool(m["contrastado_con_probeta"]), m)
+        out[k] = Material(clave, float(m["tensile_strength_xy_mpa"]["value"]), float(m["tensile_strength_z_mpa"]["value"]),
+                          float(m["elongation_at_break_z_pct"]["value"]), bool(m["verified_with_test_part"]), m)
     return out, tabla
 
 

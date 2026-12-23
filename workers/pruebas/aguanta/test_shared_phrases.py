@@ -27,11 +27,11 @@ class OneLoadPoint(unittest.TestCase):
     def setUp(self):
         link = types.SimpleNamespace(junta=None)
         L = types.SimpleNamespace(
-            c={"base": "servo", "piezas": [{"id": "arm"}],
-               "cargas": [{"id": "foot", "en": "arm", "posicion_mm": [0, 50, 0]}]},
+            c={"base": "servo", "parts": [{"id": "arm"}],
+               "payloads": [{"id": "foot", "on": "arm", "position_mm": [0, 50, 0]}]},
             cuerpos={"link": link}, cuerpo=lambda pid: "link")
-        self.ctx = O.Contexto(None, L, None, [mass("arm", "pieza", ARM, (0, 20, 0)), mass("foot", "carga", FOOT, (0, 50, 0))],
-                              {"casos": [], "juntas": []}, {}, {}, {}, G, 1.0, 1.0)
+        self.ctx = O.Contexto(None, L, None, [mass("arm", "part", ARM, (0, 20, 0)), mass("foot", "payload", FOOT, (0, 50, 0))],
+                              {"cases": [], "joints": []}, {}, {}, {}, G, 1.0, 1.0)
         self.P = CI.Postura(L.cuerpos, {})
         for name, value in (("_cuerpo_del_corte", "link"), ("_en_tornillos", [])):
             p = mock.patch.object(O, name, lambda *a, value=value: value)
@@ -42,9 +42,9 @@ class OneLoadPoint(unittest.TestCase):
         """The cut that holds the part, `times` the force it takes to balance its weight."""
         kg = (ARM + FOOT) / 1000
         moment = -sum(np.cross(np.array([0, y, 0]) / 1000, g / 1000 * G) for g, y in ((ARM, 20), (FOOT, 50)))
-        return {"entre": ["servo", "arm"], "sobre": "arm", "de": "servo", "hiperestatico": False, "junta": None,
-                "punto_mm": [0, 0, 0], "fuerza_n": list(-times * kg * G), "momento_nm": list(times * moment),
-                "interfaces": [{"parte": None, "uniones": []}]}
+        return {"between": ["servo", "arm"], "on_body": "arm", "from_body": "servo", "statically_indeterminate": False, "joint": None,
+                "point_mm": [0, 0, 0], "force_n": list(-times * kg * G), "moment_nm": list(times * moment),
+                "interfaces": [{"component_part": None, "connections": []}]}
 
     def loads(self, times: float = 1.0) -> list:
         return O._cargas_de_pieza(self.ctx, None, "arm", self.P, [self.cut(times)])
@@ -65,7 +65,7 @@ class OneLoadPoint(unittest.TestCase):
 
     def test_a_declared_load_that_enters_through_two_branches_is_shared_between_them(self):
         [point] = O._puntos_de_carga(self.ctx, "arm")
-        point["entra"] = [np.array([-5.0, 50.0, 0.0]), np.array([5.0, 50.0, 0.0])]
+        point["goes_in"] = [np.array([-5.0, 50.0, 0.0]), np.array([5.0, 50.0, 0.0])]
         loads = self.loads()
         O._repartir_cargas(types.SimpleNamespace(puntos=[point]), loads)
         self.assertEqual([len(k.tornillos) for k in loads], [0, 0, 2])
@@ -79,11 +79,11 @@ class OneLoadPoint(unittest.TestCase):
                 self.ctx.vistos.clear()
                 row = O._sin_tramo(self.ctx, [types.SimpleNamespace(id="hold", postura={}, delta=None)], "arm")
                 # the force is that of the cut, not that of a weight
-                self.assertAlmostEqual(row["fuerza_n"], times * (ARM + FOOT) / 1000 * 9.80665, places=5)
-                self.assertEqual([x["tipo"] for x in self.ctx.a_mirar], [] if only_weight else ["pieza_sin_sujecion"])
-                [without] = O._por_pieza(self.ctx, [row])["sin_calcular"]
-                self.assertEqual("only carries its weight" in without["motivo"], only_weight, without)
-                self.assertEqual("(pieza_sin_sujecion)" in without["motivo"], not only_weight, without)
+                self.assertAlmostEqual(row["force_n"], times * (ARM + FOOT) / 1000 * 9.80665, places=5)
+                self.assertEqual([x["type"] for x in self.ctx.a_mirar], [] if only_weight else ["part_not_held_anywhere"])
+                [without] = O._por_pieza(self.ctx, [row])["not_calculated"]
+                self.assertEqual("only carries its weight" in without["reason"], only_weight, without)
+                self.assertEqual("(part_not_held_anywhere)" in without["reason"], not only_weight, without)
 
 
 if __name__ == "__main__":

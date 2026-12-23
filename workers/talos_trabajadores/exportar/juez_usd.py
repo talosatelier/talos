@@ -65,10 +65,10 @@ DINAMICA = {"newton:armature": ("dof_armature", False), "newton:friction": ("dof
             "physxJointAxis:angular:viscousFrictionCoefficient": ("dof_damping", True)}
 SITIO = ("xformOpOrder", "xformOp:translate", "xformOp:orient")
 FORMA = ("extent", "primvars:displayColor")
-TIPOS = {"malla": ("Mesh", ("points", "faceVertexCounts", "faceVertexIndices", "subdivisionScheme", "orientation", "normals")),
-         "caja": ("Cube", ("size", *SITIO, "xformOp:scale")),
-         "cilindro": ("Cylinder", ("axis", "radius", "height", *SITIO)),
-         "esfera": ("Sphere", ("radius", *SITIO))}
+TIPOS = {"mesh": ("Mesh", ("points", "faceVertexCounts", "faceVertexIndices", "subdivisionScheme", "orientation", "normals")),
+         "box": ("Cube", ("size", *SITIO, "xformOp:scale")),
+         "cylinder": ("Cylinder", ("axis", "radius", "height", *SITIO)),
+         "sphere": ("Sphere", ("radius", *SITIO))}
 
 
 def _cerca(a, b, margen: float = 0.0) -> bool:
@@ -151,13 +151,13 @@ def juzgar(camino, r, o, hechas: dict, suelta: str | None = None) -> dict:
         etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))
     except Tf.ErrorException as e:
         motivo = " ".join(str(e).split())
-        raise Fallo("modelo_no_carga", f"USD does not open what was exported: {motivo[-300:]}.") from None
+        raise Fallo("model_does_not_load", f"USD does not open what was exported: {motivo[-300:]}.") from None
     _tal_cual(etapa.GetRootLayer())
     _unidades(etapa)
     robot = etapa.GetDefaultPrim()
     if not robot:
         raise _mal("the USD does not say which one is the robot")
-    escena = _hijos(etapa.GetPseudoRoot(), (robot.GetName(), "escena"), Usd.Prim.GetName)["escena"]
+    escena = _hijos(etapa.GetPseudoRoot(), (robot.GetName(), "scene"), Usd.Prim.GetName)["scene"]
     _solo(robot, "Xform", () if suelta else ("PhysicsArticulationRootAPI",), ("xformOpOrder", "xformOp:translate") if suelta else ())
     if Usd.ModelAPI(robot).GetKind() != "component":
         raise _mal("the robot is not a component")
@@ -232,7 +232,7 @@ def _del_reves(carpeta, cuerpos: dict, r, base: str) -> set:
 
 
 def _juntas(carpeta, robot, cuerpos: dict, r, mundo, suelta: str | None, suyos: dict):
-    if carpeta.GetName() != "juntas":
+    if carpeta.GetName() != "joints":
         raise _mal(f"in the USD, {carpeta.GetPath()} should not be there")
     _solo(carpeta, "Scope", (), ())
     con = {cu.junta.nombre: cu for cu in r.cuerpos.values() if cu.junta is not None}
@@ -308,7 +308,7 @@ def _giro(prim, j, motor: dict | None, suelta: bool):
 
 def _pares(cuerpos: dict, r):
     """Los filtros, de cuerpo a cuerpo y otra vez de cada forma que choca de uno a cada una del otro: Newton solo lee estos."""
-    formas = {n: p.GetChild("choque").GetChildren() if _chocan(r.cuerpos[n]) else [] for n, p in cuerpos.items()}
+    formas = {n: p.GetChild("collision").GetChildren() if _chocan(r.cuerpos[n]) else [] for n, p in cuerpos.items()}
     toca = {frozenset((x.GetPath(), y.GetPath())) for a, b in r.excluidos
             for unas, otras in (([cuerpos[a]], [cuerpos[b]]), (formas[a], formas[b])) for x in unas for y in otras}
     hay = {frozenset((x.GetPath(), y)) for x in (*cuerpos.values(), *(f for fs in formas.values() for f in fs))
@@ -325,7 +325,7 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str |
         vistas_de: dict = {}                                       # nombre → lo que se ve, que se mira antes que lo que choca
         for carpeta, formas in _hijos(cuerpos[cu.nombre], _carpetas(cu), Usd.Prim.GetName).items():
             _solo(formas, "Scope", (), ())
-            choca = carpeta == "choque"
+            choca = carpeta == "collision"
             suyas = {f.nombre: f for f in cu.formas if f.choca or not choca}
             for n, prim in _hijos(formas, suyas).items():
                 f = suyas[n]
@@ -333,7 +333,7 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str |
                 esquemas = ("PhysicsCollisionAPI",) if choca else ()
                 if choca:
                     atributos = (*atributos, "purpose", *("newton:contactGap",) * bool(suelta))
-                    if f.tipo == "malla":
+                    if f.tipo == "mesh":
                         esquemas, atributos = (*esquemas, "PhysicsMeshCollisionAPI"), (*atributos, "physics:approximation")
                     if filtra:
                         esquemas, atributos = (*esquemas, FILTRO), (*atributos, FILTRADOS)
@@ -342,17 +342,17 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str |
                     raise _mal(f"what collides of {n} is drawn")
                 if choca and suelta and _valor(prim, "newton:contactGap") != 0:
                     raise _mal(f"{n} would give Newton contacts from a distance")
-                if choca and f.tipo == "malla" and _valor(prim, "physics:approximation") != "convexHull":
+                if choca and f.tipo == "mesh" and _valor(prim, "physics:approximation") != "convexHull":
                     raise _mal(f"{n} does not collide by its convex hull")
                 vistas_de.setdefault(n, prim)
                 m = np.array(mundo.GetLocalToWorldTransform(prim))
-                if f.tipo == "malla" and choca and suelta:
+                if f.tipo == "mesh" and choca and suelta:
                     cortas[f.malla] = _reducida(prim, vistas_de[n], f.malla)
-                elif f.tipo == "malla":
+                elif f.tipo == "mesh":
                     _malla(S, prim, m, hechas[f.malla], r.giro, giro, vistas)
                 else:
                     lee = _primitiva(prim, m, f)
-                    if f.tipo != "esfera":                         # una carga: un punto, sin sólido
+                    if f.tipo != "sphere":                         # una carga: un punto, sin sólido
                         _en_su_solido(S, n, f.tipo, lee, m, giro, suyos[n][1])
     return cortas
 
@@ -362,7 +362,7 @@ def _chocan(cu) -> bool:
 
 
 def _carpetas(cu) -> tuple:
-    return ("visual",) * bool(cu.formas) + ("choque",) * _chocan(cu)
+    return ("visual",) * bool(cu.formas) + ("collision",) * _chocan(cu)
 
 
 def _del_giro(puntos) -> float:
@@ -373,14 +373,14 @@ def _del_giro(puntos) -> float:
 
 def _primitiva(prim, m, f) -> list:
     """Las ocho esquinas de la caja, o de la que envuelve al cilindro o a la esfera, una a una. → sus tres semilados (m)"""
-    if f.tipo == "caja":
+    if f.tipo == "box":
         lee = [_valor(prim, "size") / 2] * 3
     else:
         radio = _valor(prim, "radius")
-        lee = [radio, radio, _valor(prim, "height") / 2 if f.tipo == "cilindro" else radio]
+        lee = [radio, radio, _valor(prim, "height") / 2 if f.tipo == "cylinder" else radio]
     if list(_valor(prim, "xformOpOrder")) != [a for a in TIPOS[f.tipo][1] if a.startswith("xformOp:")]:
         raise _mal(f"{f.nombre} is not placed the way it should be")             # con `!resetXformStack!` no seguiría a quien lo mueva
-    if f.tipo == "cilindro" and _valor(prim, "axis") != "Z":
+    if f.tipo == "cylinder" and _valor(prim, "axis") != "Z":
         raise _mal(f"{f.nombre} does not run along its axis")
     es = f.medidas if len(f.medidas) == 3 else (f.medidas[0], *f.medidas) if len(f.medidas) == 2 else f.medidas * 3
     puntos = f.centro + (ESQUINAS * es) @ _matriz(f.giro).T
@@ -395,10 +395,10 @@ def _en_su_solido(S, nombre: str, tipo: str, lee: list, m, giro, solido):
     """La caja o el cilindro de semilados `lee` puesto por `m`, deshecho el giro del conjunto, contra el sólido de OCCT de su ficha
     o su tornillo: las esquinas, o los bordes, en su superficie, y el mismo volumen. Dentro de él y con su volumen, es él. La caja
     que lo envuelve no basta: la de una forma inclinada es también la de su espejo."""
-    puntos = (((ESQUINAS if tipo == "caja" else BORDES) * lee) @ m[:3, :3] + m[3, :3]) @ giro * 1000
-    volumen = (8 if tipo == "caja" else 2 * np.pi) * np.prod(lee) * abs(np.linalg.det(m[:3, :3])) * 1e9
+    puntos = (((ESQUINAS if tipo == "box" else BORDES) * lee) @ m[:3, :3] + m[3, :3]) @ giro * 1000
+    volumen = (8 if tipo == "box" else 2 * np.pi) * np.prod(lee) * abs(np.linalg.det(m[:3, :3])) * 1e9
     lejos, med, margen = _a_la_superficie(S, solido, puntos), S.medidas(solido), FORMA_MM + _del_giro(puntos)
-    if not (lejos <= margen and abs(volumen - med["volumen_mm3"]) <= margen * med["area_mm2"]):
+    if not (lejos <= margen and abs(volumen - med["volume_mm3"]) <= margen * med["area_mm2"]):
         raise _mal(f"{nombre} is not the solid of its datasheet or of its screw: it is off by {lejos:.3g} mm")
 
 
@@ -497,6 +497,6 @@ def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
         S.comparar_malla(hecha.solido, S.medidas(hecha.solido), trimesh.Trimesh(en_mm, caras, process=False),
                          hecha.tolerancia_mm, MUESTRA)
     except Parada as p:
-        raise _mal(f"the mesh of {n} is not that of its part: {p.valores['motivo']}") from None
+        raise _mal(f"the mesh of {n} is not that of its part: {p.valores['reason']}") from None
     es_la_de_occt(S, hecha, del_conjunto, puestos, caras)
     vistas[n] = igual

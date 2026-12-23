@@ -30,8 +30,8 @@ class Juez(ConProyecto):
         finally:
             for c in cambios:
                 c.stop()
-            shutil.rmtree(self.p / "exportado", ignore_errors=True)
-        self.assertEqual("no_cuadra", e.exception.codigo, e.exception.texto)
+            shutil.rmtree(self.p / "exported", ignore_errors=True)
+        self.assertEqual("mismatch", e.exception.codigo, e.exception.texto)
         self.assertRegex(e.exception.texto, motivo)
 
     def al_mallar(self, cambiar) -> mock.mock._patch:
@@ -48,9 +48,9 @@ class Juez(ConProyecto):
             with self.subTest(nombre, que="sitio"):
                 self.no_pasa("the mesh of (muslo|tibia)", self.al_mallar(
                     lambda p, s, c: (s, vistas.setdefault("sitio", c))))              # todas, donde la primera
-            with self.subTest(nombre, que="forma"):
+            with self.subTest(nombre, que="shape"):
                 self.no_pasa("the mesh of (muslo|tibia)", self.al_mallar(
-                    lambda p, s, c: (vistas.setdefault("forma", s), c)))
+                    lambda p, s, c: (vistas.setdefault("shape", s), c)))
 
     def test_la_misma_pieza_en_dos_sitios(self):
         e = self.exportar(gemelas())
@@ -66,8 +66,8 @@ class Juez(ConProyecto):
         self.exportar(ficheros("rodilla"))
         from talos_trabajadores.exportar import juez
         colocar = juez.colocar
-        for que, malo in (("sitio", lambda s, c: colocar(s, {**c, "posicion_mm": [0, 0, 6.001]})),
-                          ("giro", lambda s, c: colocar(s, {**c, "giro": {"eje": [0, 0, 1], "grados": 0.01}}))):
+        for que, malo in (("sitio", lambda s, c: colocar(s, {**c, "position_mm": [0, 0, 6.001]})),
+                          ("rotation", lambda s, c: colocar(s, {**c, "rotation": {"axis": [0, 0, 1], "degrees": 0.01}}))):
             with self.subTest(que):
                 self.no_pasa("(muslo|tibia) is not the solid that was weighed", mock.patch.object(juez, "colocar", malo))
 
@@ -80,7 +80,7 @@ class Juez(ConProyecto):
             f = de_ficha(*a)
             f.giro = tuple(np.array(f.giro) * (1, -1, -1, -1))
             return f
-        self.no_pasa("servo_rodilla.cuerpo.0", mock.patch.object(robot, "_de_ficha", al_reves))
+        self.no_pasa("servo_rodilla.body.0", mock.patch.object(robot, "_de_ficha", al_reves))
         shutil.rmtree(self.p)
         self.exportar(cambiado("rodilla", lambda c: girar(c, [1, 2, 3], 40)))
         self.no_pasa(r"(frente_3|servo_rodilla)\.", mock.patch.object(
@@ -92,24 +92,24 @@ class Juez(ConProyecto):
 
         def fina(nombre, f, colocacion):
             """Una placa que toca las mismas esquinas de arriba y no llega abajo."""
-            return de_ficha(nombre, {**f, "min": [f["min"][0], f["min"][1], f["max"][2] - 1]} if f["tipo"] == "caja" else f,
+            return de_ficha(nombre, {**f, "min": [f["min"][0], f["min"][1], f["max"][2] - 1]} if f["type"] == "box" else f,
                             colocacion)
-        self.no_pasa("servo_rodilla.cuerpo.0", mock.patch.object(robot, "_de_ficha", fina))
-        self.no_pasa("servo_rodilla.salida.1", mock.patch.object(
-            robot, "_cilindro", lambda n, de, *a: cilindro(n, de, *a[:-1], a[-1] - (0.01 if de == "componente" else 0))))
+        self.no_pasa("servo_rodilla.body.0", mock.patch.object(robot, "_de_ficha", fina))
+        self.no_pasa("servo_rodilla.output.1", mock.patch.object(
+            robot, "_cilindro", lambda n, de, *a: cilindro(n, de, *a[:-1], a[-1] - (0.01 if de == "component" else 0))))
 
     def test_dos_cargas_con_el_mismo_id_en_el_mismo_sitio(self):
         def dos(c):
-            [pie] = c["cargas"]
-            c["cargas"] = [pie, {**pie, "posicion_mm": [0, 0, -30]}]
+            [pie] = c["payloads"]
+            c["payloads"] = [pie, {**pie, "position_mm": [0, 0, -30]}]
         self.exportar(cambiado("pata", dos))
         cargas = robot._cargas
 
         def juntas(masas, nombres):
             suyas = list(cargas(masas, nombres))
-            self.assertEqual(["carga.pie", "carga.pie.2"], [f.nombre for _, f in suyas])
+            self.assertEqual(["payload.pie", "payload.pie.2"], [f.nombre for _, f in suyas])
             return [(cuerpo, replace(f, centro=suyas[0][1].centro)) for cuerpo, f in suyas]
-        self.no_pasa("carga.pie.2 is not in its place", mock.patch.object(robot, "_cargas", juntas))
+        self.no_pasa("payload.pie.2 is not in its place", mock.patch.object(robot, "_cargas", juntas))
 
     def test_lo_que_no_se_empuja(self):
         self.exportar(ficheros("pata"))
@@ -118,9 +118,9 @@ class Juez(ConProyecto):
         def todos(r, tocan):
             suyos = excluir(r, tocan)
             n = list(r.cuerpos)
-            faltan = [[a, b] for i, a in enumerate(n) for b in n[i + 1:] if [a, b] not in [x["cuerpos"] for x in suyos]]
+            faltan = [[a, b] for i, a in enumerate(n) for b in n[i + 1:] if [a, b] not in [x["bodies"] for x in suyos]]
             self.assertTrue(faltan)
-            return suyos + [{**suyos[0], "cuerpos": par} for par in faltan]
+            return suyos + [{**suyos[0], "bodies": par} for par in faltan]
         self.no_pasa("the pairs that do not push each other", mock.patch.object(X, "_excluir", todos))
         self.no_pasa("the pairs that do not push each other", mock.patch.object(X, "_excluir", lambda r, tocan: excluir(r, tocan)[1:]))
         # escritos los que son, y publicado uno de menos
@@ -128,7 +128,7 @@ class Juez(ConProyecto):
 
         def con_todos(r):
             if r.excluidos:
-                r.excluidos = [tuple(x["cuerpos"]) for x in excluir(r, {})]
+                r.excluidos = [tuple(x["bodies"]) for x in excluir(r, {})]
             return escribir(r)
         self.no_pasa("the pairs that do not push each other", mock.patch.object(mjcf, "escribir", con_todos),
                      mock.patch.object(X, "_excluir", lambda r, tocan: excluir(r, tocan)[:1]))
@@ -136,8 +136,8 @@ class Juez(ConProyecto):
     def test_nada_apagado_ni_cambiado_en_las_opciones(self):
         self.exportar(ficheros("rodilla"))
         escribir = mjcf.escribir
-        for que, opcion in {"contactos": '<flag contact="disable"/>', "motores": '<flag actuation="disable"/>',
-                            "gravedad": '<flag gravity="disable"/>', "límites": '<flag limit="disable"/>'}.items():
+        for que, opcion in {"contactos": '<flag contact="disable"/>', "motors": '<flag actuation="disable"/>',
+                            "gravity": '<flag gravity="disable"/>', "límites": '<flag limit="disable"/>'}.items():
             with self.subTest(que):
                 self.no_pasa("disableflags", mock.patch.object(mjcf, "escribir", lambda r: escribir(r).replace(
                     "  <default>\n", f"  <option>{opcion}</option>\n  <default>\n", 1)))

@@ -59,30 +59,30 @@ LA_DERIVA_EL_LAMINADOR = {
                             "not always set it)",
 }
 # Claves que difieren y cuya causa no se conoce: NO cambian el código de salida (no consta que sea un ajuste perdido),
-# pero se nombran siempre (resultado `ajustes.sin_causa`, mensaje y stderr de la orden).
+# pero se nombran siempre (resultado `settings.unexplained`, mensaje y stderr de la orden).
 SIN_CAUSA = {
     "filament_prime_volume": "project 30 (default filament profile) → header 45 (default value of the program), "
                              "also with the extruder set by hand. With more than one filament, or without knowing "
-                             "how many, cause not verified (with one: la_ignora_la_linea_de_ordenes)",
+                             "how many, cause not verified (with one: ignored_by_command_line)",
 }
 # Claves cuyo valor del proyecto la línea de órdenes no usa y que, en lo medido, no cambian el G-code: {clave: valor
 # que escribe siempre en la cabecera}. Solo con UN filamento en el proyecto (filament_settings_id de un elemento).
 LA_IGNORA_LA_LINEA_DE_ORDENES = {"filament_prime_volume": "45"}
 MOTIVOS = {
-    "escrito_distinto": "same value written the way Bambu writes the header: line breaks as \\n, lists of texts "
+    "written_differently": "same value written the way Bambu writes the header: line breaks as \\n, lists of texts "
                         "with “;” and quotation marks, groups of points with “#”",
-    "recorte_por_boquilla": "list with one value per nozzle variant cut down to the variant each extruder or "
+    "trimmed_by_nozzle": "list with one value per nozzle variant cut down to the variant each extruder or "
                             "filament uses according to print_extruder_variant / printer_extruder_variant / "
                             "filament_extruder_variant in the header",
-    "recorte_por_boquilla_en_pares": "like recorte_por_boquilla with two values per variant (machine limits: normal "
+    "trimmed_by_nozzle_in_pairs": "like trimmed_by_nozzle with two values per variant (machine limits: normal "
                                      "and silent); the order of the pairs could not be measured: not verified",
     "nil": "list of “nil” = the filament has no value of its own and that of the printer wins: Bambu does not write it",
-    "nil_en_la_variante": "list by nozzle variant whose value for the variant in use is “nil”: the filament has no "
+    "nil_in_variant": "list by nozzle variant whose value for the variant in use is “nil”: the filament has no "
                           "value of its own for it and the printer wins; Bambu does not write it (measured: "
                           "filament_retraction_length [nil, 0.4] with “Direct Drive Standard” → the header has "
                           "retraction_length 0.8 from the printer and the G-code retracts 0.8)",
-    "lista_vacia": "empty list [] in the project that the header does not have: there is no value that could arrive",
-    "la_ignora_la_linea_de_ordenes": "filament_prime_volume (purge in the tower when changing filament) with a "
+    "empty_list": "empty list [] in the project that the header does not have: there is no value that could arrive",
+    "ignored_by_command_line": "filament_prime_volume (purge in the tower when changing filament) with a "
                                      "single filament: Bambu Studio 02.08.02.61 from the command line writes 45 "
                                      "whatever the value in the project (measured with 15, 30, 60 and 500 in the "
                                      "neutral X1C project: settings block of the G-code identical byte for byte and "
@@ -90,11 +90,11 @@ MOTIVOS = {
                                      "validate it) and the G-code does not change (the same variants as without "
                                      "touching it, without “; FEATURE: Prime tower”: with one filament there is no "
                                      "tower)",
-    "mismo_numero": "key requested in `cambios` with the same number written in another way: “0.10” = “0.1”, 3.0 = "
+    "same_number": "key requested in `overrides` with the same number written in another way: “0.10” = “0.1”, 3.0 = "
                     "“3”, “03” = “3”, “20.0%” = “20%”, “15” = “15%” in a percentage key, also in “a,b” lists",
-    "la_deriva_el_laminador": "see LA_DERIVA_EL_LAMINADOR",
-    "sin_cabecera": "see SIN_CABECERA",
-    "la_pone_el_laminador": "see LAS_PONE_EL_LAMINADOR",
+    "derived_by_the_slicer": "see LA_DERIVA_EL_LAMINADOR",
+    "not_in_header": "see SIN_CABECERA",
+    "set_by_slicer": "see LAS_PONE_EL_LAMINADOR",
 }
 
 
@@ -191,16 +191,16 @@ def _corto(v):
 def _motivo_sin_cabecera(k: str, v, variantes: list) -> str | None:
     """Por qué una clave del proyecto que la cabecera no trae no es un ajuste perdido, o None."""
     if k in SIN_CABECERA:
-        return "sin_cabecera"
+        return "not_in_header"
     if not isinstance(v, list):
         return None
     if not v:
-        return "lista_vacia"
+        return "empty_list"
     if all(x == "nil" for x in v):
         return "nil"
     for n, pos in variantes:
         if len(v) == n and all(v[i] == "nil" for i in pos):
-            return "nil_en_la_variante"
+            return "nil_in_variant"
     return None
 
 
@@ -210,7 +210,7 @@ def comparar_ajustes(cfg: dict, cab: dict, pedidas=()) -> dict:
     cómo se escriben, que pone el laminador, que la línea de órdenes ignora sin efecto medido o que no tienen valor que
     pudiera llegar (MOTIVOS, SIN_CABECERA, LAS_PONE_EL_LAMINADOR, LA_IGNORA_LA_LINEA_DE_ORDENES); `sin_causa` = las de
     SIN_CAUSA que difieren (no son `diferencias`, pero hay que decirlas). `pedidas`: las claves de `cambios`; en ellas,
-    dos valores que son los mismos números (numeros()) son el mismo valor (mismo_numero)."""
+    dos valores que son los mismos números (numeros()) son el mismo valor (same_number)."""
     variantes = _variantes(cfg, cab)
     iguales, explicadas, diferencias = 0, {}, {}
     for k in sorted(cfg):
@@ -220,57 +220,57 @@ def comparar_ajustes(cfg: dict, cab: dict, pedidas=()) -> dict:
             if motivo:
                 explicadas[k] = motivo
             else:
-                diferencias[k] = {"proyecto": _corto(v), "cabecera": None}
+                diferencias[k] = {"project": _corto(v), "header": None}
             continue
         h = cab[k]
         if k in LAS_PONE_EL_LAMINADOR:
-            explicadas[k] = "la_pone_el_laminador"
+            explicadas[k] = "set_by_slicer"
             continue
         if _deriva(k, v, cab):
-            explicadas[k] = "la_deriva_el_laminador"
+            explicadas[k] = "derived_by_the_slicer"
             continue
         if isinstance(v, str):
             if h == v:
                 iguales += 1
             elif _desescapa(h) == v or _textos(h) == [v]:
-                explicadas[k] = "escrito_distinto"
+                explicadas[k] = "written_differently"
             elif k in pedidas and numeros(v) is not None and numeros(v) == numeros(h):
-                explicadas[k] = "mismo_numero"
+                explicadas[k] = "same_number"
             else:
-                diferencias[k] = {"proyecto": _corto(v), "cabecera": _corto(h)}
+                diferencias[k] = {"project": _corto(v), "header": _corto(h)}
             continue
         e = [str(x) for x in v] if isinstance(v, list) else [json.dumps(v)]
         if h == ",".join(e):
             iguales += 1
             continue
         if _misma_lista(e, h):
-            explicadas[k] = "escrito_distinto"
+            explicadas[k] = "written_differently"
             continue
         if k in pedidas and numeros(e) is not None and numeros(e) == numeros(h):
-            explicadas[k] = "mismo_numero"
+            explicadas[k] = "same_number"
             continue
         motivo = None
         for n, pos in variantes:
             if len(e) == n and _misma_lista([e[i] for i in pos], h):
-                motivo = "recorte_por_boquilla"
+                motivo = "trimmed_by_nozzle"
             elif len(e) == 2 * n and _misma_lista([e[j] for i in pos for j in (2 * i, 2 * i + 1)], h):
-                motivo = "recorte_por_boquilla_en_pares"
+                motivo = "trimmed_by_nozzle_in_pairs"
             if motivo:
                 break
         if motivo:
             explicadas[k] = motivo
         else:
-            diferencias[k] = {"proyecto": _corto(v), "cabecera": _corto(h)}
+            diferencias[k] = {"project": _corto(v), "header": _corto(h)}
     un_filamento = isinstance(cfg.get("filament_settings_id"), list) and len(cfg["filament_settings_id"]) == 1
     for k in [k for k in diferencias if k in LA_IGNORA_LA_LINEA_DE_ORDENES]:
         if un_filamento and cab.get(k) == LA_IGNORA_LA_LINEA_DE_ORDENES[k]:
             del diferencias[k]
-            explicadas[k] = "la_ignora_la_linea_de_ordenes"
-    sin_causa = {k: dict(diferencias.pop(k), motivo=SIN_CAUSA[k]) for k in list(diferencias) if k in SIN_CAUSA}
-    return {"claves_proyecto": len(cfg), "claves_cabecera": len(cab), "iguales": iguales,
-            "diferencias": diferencias, "sin_causa": sin_causa, "explicadas": explicadas,
-            "motivos": {m: MOTIVOS[m] for m in sorted(set(explicadas.values()))},
-            "las_pone_el_laminador": {k: LAS_PONE_EL_LAMINADOR[k] for k in explicadas if k in LAS_PONE_EL_LAMINADOR},
-            "las_deriva_el_laminador": {k: LA_DERIVA_EL_LAMINADOR[k] for k, m in explicadas.items()
-                                        if m == "la_deriva_el_laminador"},
-            "solo_en_cabecera": sorted(set(cab) - set(cfg))}
+            explicadas[k] = "ignored_by_command_line"
+    sin_causa = {k: dict(diferencias.pop(k), reason=SIN_CAUSA[k]) for k in list(diferencias) if k in SIN_CAUSA}
+    return {"project_keys": len(cfg), "header_keys": len(cab), "equal": iguales,
+            "differences": diferencias, "unexplained": sin_causa, "explained": explicadas,
+            "reasons": {m: MOTIVOS[m] for m in sorted(set(explicadas.values()))},
+            "set_by_the_slicer": {k: LAS_PONE_EL_LAMINADOR[k] for k in explicadas if k in LAS_PONE_EL_LAMINADOR},
+            "derived_by_the_slicer": {k: LA_DERIVA_EL_LAMINADOR[k] for k, m in explicadas.items()
+                                        if m == "derived_by_the_slicer"},
+            "only_in_header": sorted(set(cab) - set(cfg))}

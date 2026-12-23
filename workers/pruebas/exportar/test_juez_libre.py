@@ -24,7 +24,7 @@ from .test_juez_usd import ConUnoBueno, cuerpo, forma, fuera, mas, pon
 
 
 def j(s, nombre):
-    return forma(s, f"juntas/{nombre}")
+    return forma(s, f"joints/{nombre}")
 
 
 def lados(s, nombre):
@@ -61,7 +61,7 @@ def otro_origen(s, nombre, d=(0.01, 0, 0)):
             r = x.GetRelationship(f"physics:body{k}")
             if r and r.GetTargets() == [p.GetPath()]:
                 mas(x, f"physics:localPos{k}", Gf.Vec3f(-d))
-    for carpeta in ("visual", "choque"):
+    for carpeta in ("visual", "collision"):
         for f in p.GetChild(carpeta).GetChildren():
             if f.IsA(UsdGeom.Mesh):
                 correr(f, -np.array(d))
@@ -85,7 +85,7 @@ def correr(prim, d):
 
 
 def sujeta(s):
-    f = P.FixedJoint.Define(s, s.GetDefaultPrim().GetPath().AppendPath("juntas/base_fija"))
+    f = P.FixedJoint.Define(s, s.GetDefaultPrim().GetPath().AppendPath("joints/fixed_base"))
     f.CreateBody0Rel().SetTargets([s.GetDefaultPrim().GetPath()])
     f.CreateBody1Rel().SetTargets([cuerpo(s, "torso").GetPath()])
     for a in (f.CreateLocalPos0Attr, f.CreateLocalPos1Attr):
@@ -156,11 +156,11 @@ class Arbol(ConUnoBueno):
     def ficheros() -> dict:
         """Los ejes, torcidos: que ninguno caiga sobre los de coordenadas."""
         def torcer(c):
-            for k, (x, servo) in enumerate(zip(c["juntas"], c["componentes"], strict=True)):
-                eje = np.array([v + 0.1 * (k + i + 1) for i, v in enumerate(x["eje"]["direccion"])])
-                x["eje"]["direccion"] = eje.tolist()
-                servo["colocacion"]["giro"] = {"eje": np.cross([0, 0, 1], eje).tolist(),
-                                               "grados": math.degrees(math.acos(eje[2] / np.linalg.norm(eje)))}
+            for k, (x, servo) in enumerate(zip(c["joints"], c["components"], strict=True)):
+                eje = np.array([v + 0.1 * (k + i + 1) for i, v in enumerate(x["axis"]["direction"])])
+                x["axis"]["direction"] = eje.tolist()
+                servo["placement"]["rotation"] = {"axis": np.cross([0, 0, 1], eje).tolist(),
+                                               "degrees": math.degrees(math.acos(eje[2] / np.linalg.norm(eje)))}
         return {**bipedo(torcer), "para.json": R.texto_json(declaracion())}
 
     def test_el_bueno_pasa(self):
@@ -181,7 +181,7 @@ PIEZA = "tibia"
 
 
 def poner(s, vertices, caras):
-    m = UsdGeom.Mesh(forma(s, f"{PIEZA}/choque/{PIEZA}"))
+    m = UsdGeom.Mesh(forma(s, f"{PIEZA}/collision/{PIEZA}"))
     usados, caras = np.unique(caras, return_inverse=True)
     v, caras = np.asarray(vertices, dtype="f4")[usados], caras.reshape(-1, 3)
     m.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(v))
@@ -191,7 +191,7 @@ def poner(s, vertices, caras):
     m.GetExtentAttr().Set(UsdGeom.PointBased.ComputeExtent(m.GetPointsAttr().Get()))
 
 
-def leer(s, carpeta="choque"):
+def leer(s, carpeta="collision"):
     m = UsdGeom.Mesh(forma(s, f"{PIEZA}/{carpeta}/{PIEZA}"))
     return np.array(m.GetPointsAttr().Get()), np.array(m.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
 
@@ -257,16 +257,16 @@ DE_LO_QUE_CHOCA = {
     "la malla entera": (lambda s: poner(s, *leer(s, "visual")), "and 64 fit"),
     "un vértice menos": (lambda s: envolver(s, np.delete(leer(s)[0], 5, axis=0)), "is missing vertices that do fit"),
     "solo 16 vértices": (lambda s: envolver(s, leer(s)[0][:16]), "is missing vertices that do fit"),
-    "corrida 1 µm": (lambda s: correr(forma(s, f"{PIEZA}/choque/{PIEZA}"), [1e-6, 0, 0]), "vertices that are not from its mesh"),
+    "corrida 1 µm": (lambda s: correr(forma(s, f"{PIEZA}/collision/{PIEZA}"), [1e-6, 0, 0]), "vertices that are not from its mesh"),
     "un poco más grande": (lambda s: envolver(s, leer(s)[0] * np.float32(1.01)), "vertices that are not from its mesh"),
     "con las caras del revés": (lambda s: poner(s, leer(s)[0], leer(s)[1][:, ::-1]), "is not a convex hull"),
     "hundida": (hundir, "is not a convex hull"),
     "abierta": (lambda s: poner(s, leer(s)[0], leer(s)[1][1:]), "is not closed"),
-    "sin decir que es por su envolvente": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "physics:approximation", "none"),
+    "sin decir que es por su envolvente": (lambda s: pon(forma(s, f"{PIEZA}/collision/{PIEZA}"), "physics:approximation", "none"),
                                            "does not collide by its convex hull"),
-    "sin decir a Newton que no busque contactos de lejos": (lambda s: fuera(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap"),
+    "sin decir a Newton que no busque contactos de lejos": (lambda s: fuera(forma(s, f"{PIEZA}/collision/{PIEZA}"), "newton:contactGap"),
                                                             "is missing newton:contactGap"),
-    "contactos a 10 mm": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap", 0.01), "contacts from a distance"),
+    "contactos a 10 mm": (lambda s: pon(forma(s, f"{PIEZA}/collision/{PIEZA}"), "newton:contactGap", 0.01), "contacts from a distance"),
     "los vértices, todos de una punta": (apinados, "mm short of its part|is missing vertices that do fit"),
 }
 
@@ -289,14 +289,14 @@ class LoQueChoca(ConUnoBueno):
                 camino = self.roto(romper)
                 with self.assertRaisesRegex(Fallo, dice) as e:
                     self.juzgar(camino)
-                self.assertEqual("no_cuadra", e.exception.codigo)
+                self.assertEqual("mismatch", e.exception.codigo)
 
 
 # ---- what collides of one part, without the rest of the robot --------------------------------------------------------
 def mesh(solid, placed: dict | None = None) -> np.ndarray:
     """The triangles (n, 3, 3), in metres, the command makes for that solid placed there."""
     with tempfile.TemporaryDirectory() as t:
-        mallas.hacer(S, "p", solid.val().wrapped, placed or {"posicion_mm": [0, 0, 0]}, None, Path(t))
+        mallas.hacer(S, "p", solid.val().wrapped, placed or {"position_mm": [0, 0, 0]}, None, Path(t))
         return mallas.leer(Path(t) / "p.stl")["vertices"].copy()
 
 
@@ -307,7 +307,7 @@ def hull_of(triangles: np.ndarray) -> np.ndarray:
 def judge(seen: np.ndarray, collides: np.ndarray, origin=(0, 0, 0)) -> float:
     """What the judge says of `collides`, written as the command writes it, with its body's origin at `origin`: the mm it falls short."""
     stage, prims = Usd.Stage.CreateInMemory(), []
-    for name, triangles in (("visual", seen), ("choque", collides)):
+    for name, triangles in (("visual", seen), ("collision", collides)):
         g = usd._malla(stage, f"/{name}", triangles, np.asarray(origin, dtype=float))
         g.CreateExtentAttr(UsdGeom.Boundable.ComputeExtentFromPlugins(g, Usd.TimeCode.Default()))
         prims.append(g.GetPrim())
@@ -339,7 +339,7 @@ SMALL = {"6 × 6 × 3 pad": W().box(6, 6, 3).edges().fillet(1), "Ø4 ball": W().
          "pointed Ø2 pin": W().circle(1).extrude(10).faces(">Z").chamfer(0.5),
          "Ø2 hook": W("XZ").circle(1).revolve(180, (6, 0, 0), (6, 1, 0)),
          "40 × 20 × 8 box, edges of 1": W().box(40, 20, 8).edges().fillet(1)}
-AT_AN_ANGLE = {"posicion_mm": [0, 15, 60], "giro": {"eje": [1, 2, 3], "grados": 35}}
+AT_AN_ANGLE = {"position_mm": [0, 15, 60], "rotation": {"axis": [1, 2, 3], "degrees": 35}}
 
 
 class PartByPart(unittest.TestCase):
@@ -348,7 +348,7 @@ class PartByPart(unittest.TestCase):
         for name, solid in ROUNDED.items():
             for degrees in (35, 50, 65):
                 with self.subTest(name, degrees=degrees):
-                    seen = mesh(solid, {**AT_AN_ANGLE, "giro": {"eje": [1, 2, 3], "grados": degrees}})
+                    seen = mesh(solid, {**AT_AN_ANGLE, "rotation": {"axis": [1, 2, 3], "degrees": degrees}})
                     self.assertLess(judge(seen, hull_of(seen), [0, 0, 0.12]), 0.3)
 
     def test_what_is_missing_is_the_true_distance_also_in_parts_of_a_few_millimetres(self):
@@ -363,9 +363,9 @@ class PartByPart(unittest.TestCase):
     def test_without_the_pad_underneath_it_is_no_good_at_an_angle_either(self):
         """The pad sticks out 2 mm of a 120 mm leg: less than what a hull may fall short, and it is what steps on the ground."""
         leg = W().circle(10).extrude(120).edges().fillet(3)
-        for turn in (None, {"eje": [1, 0, 0], "grados": 25}, {"eje": [2, 1, 0], "grados": 37}, {"eje": [1, 2, 3], "grados": 100}):
+        for turn in (None, {"axis": [1, 0, 0], "degrees": 25}, {"axis": [2, 1, 0], "degrees": 37}, {"axis": [1, 2, 3], "degrees": 100}):
             with self.subTest(turn=turn):
-                seen = mesh(leg.union(W().circle(4).extrude(-2)), {"posicion_mm": [0, 0, 0], **({"giro": turn} if turn else {})})
+                seen = mesh(leg.union(W().circle(4).extrude(-2)), {"position_mm": [0, 0, 0], **({"rotation": turn} if turn else {})})
                 self.assertLess(judge(seen, hull_of(seen), [0, 0, 0.05]), 1)
                 v = seen.reshape(-1, 3)                            # the origin is where the pad meets the leg
                 along = v[np.linalg.norm(v, axis=1) > 0.1].mean(axis=0)

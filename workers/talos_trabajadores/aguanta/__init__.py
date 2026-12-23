@@ -1,4 +1,4 @@
-"""La orden «aguanta» (contracts/ordenes/aguanta.json): con el fichero de cargas de `simula` (`talos-cargas/1`), el
+"""La orden «aguanta» (contracts/commands/holds.json): con el fichero de cargas de `simula` (`talos-loads/1`), el
 conjunto, las medidas y los recibos de impresión, comprueba cada unión por fórmula (reparto entre tornillos, cizalla y
 tracción del tornillo, aplastamiento, distancia al borde, arrancamiento) y las secciones de cada pieza impresa como
 viga, con el material rebajado por el factor de carga y la orientación de las capas.

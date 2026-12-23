@@ -1,7 +1,7 @@
 """El juez de cada exportación: lee `robot.xml` del disco con MuJoCo y lo compara con lo que tiene que ser, sin mirar cómo se
-escribió. De `modelo.xml` (el de `simula`, compilado), con el giro que se publica: cuerpos, juntas, actuadores, masas, centros,
+escribió. De `model.xml` (el de `simula`, compilado), con el giro que se publica: cuerpos, juntas, actuadores, masas, centros,
 inercias, gravedad, opciones y el par que pide cada junta en varias posturas. De la ficha de cada motor, si trae cómo se mueve, su
-inercia, sus rozamientos y su ganancia, que `modelo.xml` no lleva. De OCCT, dónde está cada forma y cuánto ocupa: lee
+inercia, sus rozamientos y su ganancia, que `model.xml` no lleva. De OCCT, dónde está cada forma y cuánto ocupa: lee
 y coloca él cada sólido, mira que sea el que pesó `medir` y vuelve a sacar su malla. Y por su cuenta, qué pares no se tienen que
 empujar y a qué ritmo oscila el robot.
 
@@ -9,7 +9,7 @@ Sin las cargas, lo que falta en cada cuerpo tiene que ser justo la masa puntual 
 
 No ve un fallo de lo que también usa: cómo `simula` y `encaja` leen el conjunto (qué mueve cada junta, la cabeza supuesta de cada
 tornillo), `comun.ficha.colocar` en una forma de ficha, ni MuJoCo y OCCT. Tampoco mira cuánto se aparta cada malla de su sólido
-más allá de lo que OCCT promete, el rozamiento y lo blando de cada contacto, los colores, los textos de `exportado.json`, ni
+más allá de lo que OCCT promete, el rozamiento y lo blando de cada contacto, los colores, los textos de `export.json`, ni
 cómo lo entiende otro simulador."""
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ BORDES = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in np.arange
 
 
 def _mal(que: str) -> Fallo:
-    return Fallo("no_cuadra", f"What was exported does not match “Stands”: {que}. No export "
+    return Fallo("mismatch", f"What was exported does not match “Stands”: {que}. No export "
                               "was saved; it is a fault in TALOS, not in the assembly.")
 
 
@@ -74,7 +74,7 @@ def matriz_del_giro(giro: dict | None) -> np.ndarray:
     """Del sistema del conjunto al de lo exportado, hecha con MuJoCo y no como quien lo giró (`masas.rotacion`)."""
     q = np.array([1.0, 0, 0, 0])
     if giro is not None:
-        mj.mju_axisAngle2Quat(q, np.asarray(giro["eje"], dtype=float), np.radians(giro["grados"]))
+        mj.mju_axisAngle2Quat(q, np.asarray(giro["axis"], dtype=float), np.radians(giro["degrees"]))
     return _matriz(q)
 
 
@@ -103,19 +103,19 @@ def motores(L) -> dict:
     """junta → {campo del modelo de MuJoCo: lo que tiene que valer} de cada motor que trae en su ficha cómo se mueve. Sacado aquí de
     la ficha, sin mirar cómo lo hace quien escribe (`robot.dinamica_de`)."""
     out = {}
-    for j in L.c["juntas"]:
-        d = L.fichas[j["actuador"]]["actuador"].get("dinamica")
+    for j in L.c["joints"]:
+        d = L.fichas[j["actuator"]]["actuator"].get("dynamics")
         if d is not None:
-            inercia, seco, viscoso, kt, ohmios, grados = (float(d[campo]["valor"]) for campo in (
-                "inercia_rotor_kgm2", "rozamiento_seco_nm", "rozamiento_viscoso_nms_rad", "kt_nm_a", "resistencia_ohm",
-                "error_a_par_maximo_grados"))
+            inercia, seco, viscoso, kt, ohmios, grados = (float(d[campo]["value"]) for campo in (
+                "rotor_inertia_kgm2", "dry_friction_nm", "viscous_friction_nms_rad", "kt_nm_a", "resistance_ohm",
+                "error_at_max_torque_deg"))
             out[j["id"]] = {"dof_armature": inercia, "dof_frictionloss": seco, "dof_damping": viscoso + kt * kt / ohmios,
-                            "kp": L.bloqueos[j["id"]]["par"] * 180 / np.pi / grados}
+                            "kp": L.bloqueos[j["id"]]["torque"] * 180 / np.pi / grados}
     return out
 
 
 def _con_motores(modelo, suyos: dict) -> dict:
-    """campo → (lo que tiene que valer en todo el modelo, el margen de cada número): lo de `modelo.xml`, exacto, menos lo de los
+    """campo → (lo que tiene que valer en todo el modelo, el margen de cada número): lo de `model.xml`, exacto, menos lo de los
     `motores`, que tiene que ser lo de su ficha."""
     campos = ("dof_armature", "dof_frictionloss", "dof_damping", "actuator_gainprm", "actuator_biasprm")
     out = {c: (getattr(modelo, c).copy(), np.zeros_like(getattr(modelo, c))) for c in campos}
@@ -128,7 +128,7 @@ def _con_motores(modelo, suyos: dict) -> dict:
 
 
 def como_simula(robot, modelo, giro, quitadas: list, suyos: dict):
-    """`robot` (lo exportado) contra `modelo` (modelo.xml) girado por la matriz `giro`. `quitadas`: [(cuerpo, kg, punto m)] de
+    """`robot` (lo exportado) contra `modelo` (model.xml) girado por la matriz `giro`. `quitadas`: [(cuerpo, kg, punto m)] de
     las cargas que se han dejado fuera. `suyos`: lo de `motores`."""
     a, b = _cuerpos(robot), _cuerpos(modelo)
     if [(n, x[0]) for n, x in a.items()] != [(n, x[0]) for n, x in b.items()]:
@@ -159,7 +159,7 @@ def como_simula(robot, modelo, giro, quitadas: list, suyos: dict):
             if not (np.array_equal(hay, es) if margen is None else (np.abs(hay - es) <= margen).all()):
                 raise _mal(f"{que} differ ({campo})")
     for j in range(modelo.njnt):
-        # MuJoCo entiende unos límites [0, 0] como ninguno, y en modelo.xml le pasa lo mismo
+        # MuJoCo entiende unos límites [0, 0] como ninguno, y en model.xml le pasa lo mismo
         if not robot.jnt_limited[j]:
             raise _mal(f"joint {modelo.joint(j).name} has no limits")
         if np.abs(robot.jnt_pos[j] - giro @ modelo.jnt_pos[j]).max() > CENTRO_M:
@@ -216,13 +216,13 @@ def pares(modelo, q, quitadas: list = ()) -> np.ndarray:
 def piezas(o, mallas: dict) -> dict:
     """Las mallas (pieza → mallas.Malla), cada una con el sólido que se lee y se coloca aquí. Tiene que ser el que pesó `medir`, de
     donde `simula` saca la masa de esa pieza: mismo volumen, mismo centro en el conjunto y mismos momentos."""
-    masas, out = {m.id: m for m in o.masas if m.tipo == "pieza"}, {}
-    for p in o.L.c["piezas"]:
-        solido = colocar(E._leer_step(o.S, o.solidos[K.normal(p["solido"])], p["solido"]), p["colocacion"])
-        hay, m, volumen = o.S.medidas(solido), masas[p["id"]], o.L.medidas[p["id"]][0]["volumen_mm3"]
-        if (abs(hay["volumen_mm3"] - volumen) > PESADO_MM * hay["area_mm2"]
-                or np.abs(hay["centro_mm"] - m.centro_mm).max() > PESADO_MM
-                or np.abs(hay["giro2_mm2"] - m.inercia_g_mm2 / m.masa_g).max() > PESADO_MM * np.sqrt(np.trace(hay["giro2_mm2"]))):
+    masas, out = {m.id: m for m in o.masas if m.tipo == "part"}, {}
+    for p in o.L.c["parts"]:
+        solido = colocar(E._leer_step(o.S, o.solidos[K.normal(p["solid"])], p["solid"]), p["placement"])
+        hay, m, volumen = o.S.medidas(solido), masas[p["id"]], o.L.medidas[p["id"]][0]["volume_mm3"]
+        if (abs(hay["volume_mm3"] - volumen) > PESADO_MM * hay["area_mm2"]
+                or np.abs(hay["center_mm"] - m.centro_mm).max() > PESADO_MM
+                or np.abs(hay["inertia_per_mass_mm2"] - m.inercia_g_mm2 / m.masa_g).max() > PESADO_MM * np.sqrt(np.trace(hay["inertia_per_mass_mm2"]))):
             raise _mal(f"{p['id']} is not the solid that was weighed, or it is not in its place")
         out[p["id"]] = replace(mallas[p["id"]], solido=solido)
     return out
@@ -231,15 +231,15 @@ def piezas(o, mallas: dict) -> dict:
 def solidos(G, L, mallas: dict) -> dict:
     """nombre de forma → (cuerpo, sólido de OCCT en el conjunto, tolerancia de su malla o None, si choca): lo que tiene que
     haber."""
-    out = {p["id"]: (L.cuerpo(p["id"]), mallas[p["id"]].solido, mallas[p["id"]].tolerancia_mm, True) for p in L.c["piezas"]}
-    for comp in L.c.get("componentes", []):
-        for i, f in enumerate(L.fichas[comp["id"]]["formas"]):
-            out[f"{comp['id']}.{f['parte']}.{i}"] = (L.cuerpo(f"{comp['id']}.{f['parte']}"),
-                                                     colocar(_solido_de_forma(f), comp["colocacion"]), None, True)
-    for u in L.c.get("uniones", []):
-        d, largo = K.designacion(u["tornillo"]["designacion"])
-        cabeza, vastago, _ = G.tornillo(d, largo, u["posicion_mm"], u["eje"], *E._cabeza(u, d)[1:])
-        for parte, solido in (("cabeza", cabeza), ("vastago", vastago)):
+    out = {p["id"]: (L.cuerpo(p["id"]), mallas[p["id"]].solido, mallas[p["id"]].tolerancia_mm, True) for p in L.c["parts"]}
+    for comp in L.c.get("components", []):
+        for i, f in enumerate(L.fichas[comp["id"]]["shapes"]):
+            out[f"{comp['id']}.{f['component_part']}.{i}"] = (L.cuerpo(f"{comp['id']}.{f['component_part']}"),
+                                                     colocar(_solido_de_forma(f), comp["placement"]), None, True)
+    for u in L.c.get("connections", []):
+        d, largo = K.designacion(u["screw"]["designation"])
+        cabeza, vastago, _ = G.tornillo(d, largo, u["position_mm"], u["axis"], *E._cabeza(u, d)[1:])
+        for parte, solido in (("head", cabeza), ("shank", vastago)):
             if solido is not None:
                 out[f"{u['id']}.{parte}"] = (L.cuerpo(u["id"]), solido, None, False)
     return out
@@ -263,7 +263,7 @@ def en_su_sitio(S, robot, giro, esperado: dict, cargas: list):
             raise _mal(f"{nombre} {'does not collide' if choca else 'collides'}")
         centro, R = giro.T @ datos.geom_xpos[g], giro.T @ datos.geom_xmat[g].reshape(3, 3)      # en el conjunto
         if nombre not in suyos:
-            es = [i for i, (k, en, p) in enumerate(faltan) if re.fullmatch(rf"carga\.{k}(\.\d+)?", nombre) and en == cuerpo
+            es = [i for i, (k, en, p) in enumerate(faltan) if re.fullmatch(rf"payload\.{k}(\.\d+)?", nombre) and en == cuerpo
                   and np.abs(centro - p).max() <= CENTRO_M]
             if not es:
                 raise _mal(f"{nombre} is not in its place")
@@ -295,7 +295,7 @@ def _malla(S, robot, g: int, centro, R, nombre: str, esperado: tuple, med: dict)
     try:
         S.comparar_malla(esperado[1], med, malla, esperado[2], MUESTRA)
     except Parada as p:
-        raise _mal(f"the mesh of {nombre} is not that of its part: {p.valores['motivo']}") from None
+        raise _mal(f"the mesh of {nombre} is not that of its part: {p.valores['reason']}") from None
 
 
 def _puntos(robot, g: int, centro, R) -> tuple:
@@ -316,9 +316,9 @@ def _primitiva(S, robot, g: int, centro, R, nombre: str, solido, med: dict):
     else:
         raise _mal(f"{nombre} is neither a box nor a cylinder")
     lejos = _a_la_superficie(S, solido, puntos @ R.T + centro * 1000)
-    if lejos > FORMA_MM or abs(volumen - med["volumen_mm3"]) > FORMA_MM * med["area_mm2"]:
+    if lejos > FORMA_MM or abs(volumen - med["volume_mm3"]) > FORMA_MM * med["area_mm2"]:
         raise _mal(f"{nombre} is not where or how its datasheet or its connection says (it is off by "
-                   f"{lejos:.3g} mm; it takes up {volumen:.6g} mm³ and it should be {med['volumen_mm3']:.6g})")
+                   f"{lejos:.3g} mm; it takes up {volumen:.6g} mm³ and it should be {med['volume_mm3']:.6g})")
 
 
 def _a_la_superficie(S, solido, puntos) -> float:
@@ -345,7 +345,7 @@ def como_se_mallo(S, robot, piezas: dict, giro: dict | None):
 def es_la_de_occt(S, m, giro: dict | None, hay: np.ndarray, caras: np.ndarray):
     """Vuelve a mallar el sólido de `m` (mallas.Malla, de `piezas`), y salen los mismos vértices que `hay` (mm, en lo exportado):
     todos, en los dos sentidos. Se gira antes, como al escribirla: OCCT reparte los puntos en los ejes que le dan."""
-    solido = m.solido if giro is None else colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": giro})
+    solido = m.solido if giro is None else colocar(m.solido, {"position_mm": [0, 0, 0], "rotation": giro})
     toca = _nodos(S, solido, m.tolerancia_mm, m.angulo_rad)
     lejos = max(cKDTree(a).query(b)[0].max() for a, b in ((toca, hay), (hay, toca)))
     if len(caras) != m.triangulos or lejos > 1e-5 + 1e-6 * np.abs(toca).max():
@@ -414,7 +414,7 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluid
     """El modelo de `camino`, si es lo que tiene que ser. `o`: proyecto.Origen; `mallas`: pieza → mallas.Malla; `giro` y
     `excluidos` ([(cuerpo, cuerpo)]): los que se publican."""
     robot, R = choques.cargar(camino), matriz_del_giro(giro)
-    cargas = [m for m in o.masas if m.tipo == "carga"]
+    cargas = [m for m in o.masas if m.tipo == "payload"]
     como_simula(robot, MO.cargar(o.xml), R,
                 [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in cargas] if sin_cargas else [], motores(o.L))
     suyas = piezas(o, mallas)

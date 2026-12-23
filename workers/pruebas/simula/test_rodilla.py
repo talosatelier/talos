@@ -38,285 +38,285 @@ def por_id(lista: list) -> dict:
 class Rodilla(C.ConCarpeta):
     def test_masas_centros_par_maximo_a_90_y_margen_con_la_ficha_de_verdad(self):
         rec, salida = self.rodilla()
-        masas = por_id(rec["datos"]["masas"])
+        masas = por_id(rec["data"]["masses"])
         # las masas de los recibos de medir: las del laminado sintético
-        self.assertAlmostEqual(masas["muslo"]["masa_g"], 2.41, delta=0.005)
-        self.assertAlmostEqual(masas["tibia"]["masa_g"], 4.64, delta=0.005)
+        self.assertAlmostEqual(masas["muslo"]["mass_g"], 2.41, delta=0.005)
+        self.assertAlmostEqual(masas["tibia"]["mass_g"], 4.64, delta=0.005)
         # el centro de cada pieza en el conjunto: el de CadQuery de la pieza dibujada en el conjunto
         for ident, forma in (("muslo", R.muslo()), ("tibia", R.tibia())):
-            for a, b in zip(masas[ident]["centro_mm"], centro_cq(forma)):
+            for a, b in zip(masas[ident]["center_mm"], centro_cq(forma)):
                 self.assertAlmostEqual(a, b, delta=1e-4, msg=ident)
-        self.assertAlmostEqual(masas["plato_1"]["masa_g"], M_PLATO, delta=1e-6)
-        self.assertEqual(masas["plato_1"]["masa_estado"], "supuesto")
-        self.assertEqual(masas["pie"]["masa_g"], 100)
-        self.assertEqual(masas["servo_rodilla"]["masa_g"], 18)
-        total = sum(m["masa_g"] for m in rec["datos"]["masas"])
-        self.assertAlmostEqual(rec["datos"]["masa_total_g"], total, delta=1e-5)
-        self.assertAlmostEqual(total, masas["muslo"]["masa_g"] + masas["tibia"]["masa_g"] + 18 + 100
+        self.assertAlmostEqual(masas["plato_1"]["mass_g"], M_PLATO, delta=1e-6)
+        self.assertEqual(masas["plato_1"]["mass_status"], "assumed")
+        self.assertEqual(masas["pie"]["mass_g"], 100)
+        self.assertEqual(masas["servo_rodilla"]["mass_g"], 18)
+        total = sum(m["mass_g"] for m in rec["data"]["masses"])
+        self.assertAlmostEqual(rec["data"]["total_mass_g"], total, delta=1e-5)
+        self.assertAlmostEqual(total, masas["muslo"]["mass_g"] + masas["tibia"]["mass_g"] + 18 + 100
                                + 4 * M_MUSLO_T + 8 * M_PLATO, delta=1e-5)
         # lo que cuelga de la rodilla: tibia, sus 8 tornillos (y = 0, 6, 0, −6 en el plato y en la rueda loca) y el pie
-        cuelga = masas["tibia"]["masa_g"] * centro_cq(R.tibia())[1] + 100 * 42 + 2 * M_PLATO * (0 + 6 + 0 - 6)
+        cuelga = masas["tibia"]["mass_g"] * centro_cq(R.tibia())[1] + 100 * 42 + 2 * M_PLATO * (0 + 6 + 0 - 6)
         esperado = G * cuelga * 1e-6
-        [j] = rec["datos"]["juntas"]
-        self.assertAlmostEqual(j["par_max_nm"], esperado, delta=1e-6)
-        self.assertIn(j["angulo_grados"], (-90.0, 90.0))
-        self.assertEqual((j["par_bloqueo_nm"], j["tension_v"], j["bloqueo_estado"]), (0.52, 5.0, "fuente"))
-        self.assertAlmostEqual(j["margen"], 0.52 / esperado, delta=1e-4)
+        [j] = rec["data"]["joints"]
+        self.assertAlmostEqual(j["max_torque_nm"], esperado, delta=1e-6)
+        self.assertIn(j["angle_deg"], (-90.0, 90.0))
+        self.assertEqual((j["stall_torque_nm"], j["voltage_v"], j["stall_status"]), (0.52, 5.0, "source"))
+        self.assertAlmostEqual(j["margin"], 0.52 / esperado, delta=1e-4)
         # con la ficha de verdad (par de bloqueo y masa «fuente»): no pasa
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "sostiene_sin_contrastar"))
-        self.assertIn("rodilla", rec["mensaje"])
-        tipos = [(x["tipo"], x.get("dato")) for x in rec["datos"]["a_mirar"]]
-        self.assertEqual(tipos[:3], [("ficha_sin_medir", "par_bloqueo"), ("ficha_sin_medir", "masa_g"),
-                                     ("ficha_sin_medir", "centro_de_masas_mm")])
-        self.assertEqual(sorted(x["masa"] for x in rec["datos"]["a_mirar"][3:]),
+        self.assertEqual((rec["verdict"], rec["code"]), ("to_review", "enough_torque_unverified"))
+        self.assertIn("rodilla", rec["message"])
+        tipos = [(x["type"], x.get("datum")) for x in rec["data"]["to_review"]]
+        self.assertEqual(tipos[:3], [("datasheet_not_measured", "stall_torque"), ("datasheet_not_measured", "mass_g"),
+                                     ("datasheet_not_measured", "center_of_mass_mm")])
+        self.assertEqual(sorted(x["mass"] for x in rec["data"]["to_review"][3:]),
                          sorted([f"plato_{i}" for i in range(1, 5)] + [f"apoyo_{i}" for i in range(1, 5)]))
-        self.assertEqual(rec["umbrales"]["margen_minimo"]["origen"], "propuesta")
-        self.assertTrue(rec["completo"])
+        self.assertEqual(rec["thresholds"]["min_margin"]["origin"], "proposal")
+        self.assertTrue(rec["complete"])
 
     def test_a_3_7_v_usa_0_42_y_a_4_5_v_la_fila_de_3_7_y_lo_dice_y_a_3_v_ficha_incompleta(self):
-        rec37, _ = self.rodilla(parametros={"tension_v": 3.7}, nombre="t37")
-        [j] = rec37["datos"]["juntas"]
-        self.assertEqual((j["par_bloqueo_nm"], j["tension_v"]), (0.42, 3.7))
-        self.assertAlmostEqual(j["margen"], 0.42 / j["par_max_nm"], delta=1e-4)
-        rec45, _ = self.rodilla(parametros={"tension_v": 4.5}, nombre="t45")
-        [j] = rec45["datos"]["juntas"]
-        self.assertEqual((j["par_bloqueo_nm"], j["tension_v"]), (0.42, 4.5))
+        rec37, _ = self.rodilla(parametros={"voltage_v": 3.7}, nombre="t37")
+        [j] = rec37["data"]["joints"]
+        self.assertEqual((j["stall_torque_nm"], j["voltage_v"]), (0.42, 3.7))
+        self.assertAlmostEqual(j["margin"], 0.42 / j["max_torque_nm"], delta=1e-4)
+        rec45, _ = self.rodilla(parametros={"voltage_v": 4.5}, nombre="t45")
+        [j] = rec45["data"]["joints"]
+        self.assertEqual((j["stall_torque_nm"], j["voltage_v"]), (0.42, 4.5))
         self.assertIn("there is no row for 4.5 V: the lower torque of the two rows around it (3.7 and 5 V), that of "
                       "3.7 V",
-                      j["bloqueo_origen"])
-        rec3, _ = self.rodilla(parametros={"tension_v": 3.0}, nombre="t3")
-        self.assertEqual((rec3["veredicto"], rec3["codigo"]), ("no_evaluable", "ficha_incompleta"))
-        self.assertIn("3 V", rec3["mensaje"])
-        self.assertIn("3.7 V", rec3["mensaje"])
-        self.assertIsNone(rec3["datos"]["mjcf"])
+                      j["stall_origin"])
+        rec3, _ = self.rodilla(parametros={"voltage_v": 3.0}, nombre="t3")
+        self.assertEqual((rec3["verdict"], rec3["code"]), ("not_evaluable", "incomplete_datasheet"))
+        self.assertIn("3 V", rec3["message"])
+        self.assertIn("3.7 V", rec3["message"])
+        self.assertIsNone(rec3["data"]["mjcf"])
 
     def test_los_cortes_a_90_llevan_el_peso_de_lo_que_cuelga_y_el_par_de_mj_inverse(self):
         rec, salida = self.rodilla()
-        masas = por_id(rec["datos"]["masas"])
+        masas = por_id(rec["data"]["masses"])
         k = C.cargas_de(rec, salida)
-        [j] = k["juntas"]
-        caso = next(x for x in k["casos"] if x["id"] == "sostener_rodilla")
-        self.assertEqual(caso["tipo"], "mantenida")
-        angulo = caso["postura"]["rodilla"]
+        [j] = k["joints"]
+        caso = next(x for x in k["cases"] if x["id"] == "hold_rodilla")
+        self.assertEqual(caso["type"], "sustained")
+        angulo = caso["pose"]["rodilla"]
         self.assertIn(angulo, (-90.0, 90.0))
-        cortes = {tuple(c["entre"]): c for c in caso["cortes"]}
+        cortes = {tuple(c["between"]): c for c in caso["cuts"]}
         tibia = cortes[("tibia", "servo_rodilla")]
-        self.assertEqual((tibia["sobre"], tibia["de"], tibia["junta"]), ("tibia", "servo_rodilla", "rodilla"))
-        self.assertEqual(tibia["interfaces"], [{"parte": "salida", "uniones": [f"plato_{i}" for i in range(1, 5)]},
-                                               {"parte": "apoyo", "uniones": [f"apoyo_{i}" for i in range(1, 5)]}])
-        peso = G * (masas["tibia"]["masa_g"] + 8 * M_PLATO + 100) / 1000
-        for a, b in zip(tibia["fuerza_n"], (0, -peso, 0)):      # recibe del servo lo que equilibra el peso (+Y)
+        self.assertEqual((tibia["on_body"], tibia["from_body"], tibia["joint"]), ("tibia", "servo_rodilla", "rodilla"))
+        self.assertEqual(tibia["interfaces"], [{"component_part": "output", "connections": [f"plato_{i}" for i in range(1, 5)]},
+                                               {"component_part": "idler", "connections": [f"apoyo_{i}" for i in range(1, 5)]}])
+        peso = G * (masas["tibia"]["mass_g"] + 8 * M_PLATO + 100) / 1000
+        for a, b in zip(tibia["force_n"], (0, -peso, 0)):      # recibe del servo lo que equilibra el peso (+Y)
             self.assertAlmostEqual(a, b, delta=1e-6)
-        par = next(p["par_nm"] for p in j["par_por_angulo"] if p["angulo_grados"] == angulo)
-        self.assertAlmostEqual(tibia["momento_eje_nm"], par, delta=1e-6)
-        self.assertAlmostEqual(abs(par), rec["datos"]["juntas"][0]["par_max_nm"], delta=1e-6)
-        self.assertEqual(sorted(tibia["cuelgan"]), sorted(["tibia", "pie"] + [f"plato_{i}" for i in range(1, 5)]
+        par = next(p["torque_nm"] for p in j["torque_by_angle"] if p["angle_deg"] == angulo)
+        self.assertAlmostEqual(tibia["axis_moment_nm"], par, delta=1e-6)
+        self.assertAlmostEqual(abs(par), rec["data"]["joints"][0]["max_torque_nm"], delta=1e-6)
+        self.assertEqual(sorted(tibia["hanging"]), sorted(["tibia", "pie"] + [f"plato_{i}" for i in range(1, 5)]
                                                           + [f"apoyo_{i}" for i in range(1, 5)]))
         muslo = cortes[("muslo", "servo_rodilla")]
-        self.assertEqual((muslo["sobre"], muslo["junta"], muslo["momento_eje_nm"]), ("muslo", None, None))
-        peso_muslo = G * (masas["muslo"]["masa_g"] + 4 * M_MUSLO_T) / 1000
-        for a, b in zip(muslo["fuerza_n"], (0, -peso_muslo, 0)):
+        self.assertEqual((muslo["on_body"], muslo["joint"], muslo["axis_moment_nm"]), ("muslo", None, None))
+        peso_muslo = G * (masas["muslo"]["mass_g"] + 4 * M_MUSLO_T) / 1000
+        for a, b in zip(muslo["force_n"], (0, -peso_muslo, 0)):
             self.assertAlmostEqual(a, b, delta=1e-6)
         # el bloqueo: el mismo corte, y a lo largo del eje solo el par de bloqueo en el sentido en que sostiene (el
         # del peso lo toma el tope): ±0,52 exacto, también el vector momento llevado a la recta del eje (Z por el origen)
-        bloqueo = next(x for x in k["casos"] if x["id"] == "bloqueo_rodilla")
-        self.assertEqual((bloqueo["tipo"], bloqueo["postura"]), ("breve", caso["postura"]))
-        [b] = bloqueo["cortes"]
-        self.assertEqual(b["entre"], ["tibia", "servo_rodilla"])
-        self.assertEqual(b["momento_eje_nm"], math.copysign(0.52, par))
-        p0, F = np.asarray(b["punto_mm"]) / 1000, np.asarray(b["fuerza_n"])
-        self.assertAlmostEqual(float(np.asarray(b["momento_nm"]) @ (0, 0, 1) + np.cross(p0, F)[2]),
+        bloqueo = next(x for x in k["cases"] if x["id"] == "stall_rodilla")
+        self.assertEqual((bloqueo["type"], bloqueo["pose"]), ("short_term", caso["pose"]))
+        [b] = bloqueo["cuts"]
+        self.assertEqual(b["between"], ["tibia", "servo_rodilla"])
+        self.assertEqual(b["axis_moment_nm"], math.copysign(0.52, par))
+        p0, F = np.asarray(b["point_mm"]) / 1000, np.asarray(b["force_n"])
+        self.assertAlmostEqual(float(np.asarray(b["moment_nm"]) @ (0, 0, 1) + np.cross(p0, F)[2]),
                                math.copysign(0.52, par), delta=1e-9)
         # fuera del eje, el momento es el del peso, como en sostener
         for i in (0, 1):
-            self.assertAlmostEqual(b["momento_nm"][i], tibia["momento_nm"][i], delta=1e-12)
-        self.assertEqual(b["fuerza_n"], tibia["fuerza_n"])
-        self.assertIn("The reaction of the stop is MISSING", bloqueo["nota"])
-        self.assertEqual(k["uso"], {"temperatura_c": None, "horas_sosteniendo": None, "ciclos": None,
-                                    "sin_declarar": ["temperatura_c", "horas_sosteniendo", "ciclos"]})
-        self.assertEqual(k["conjunto"]["ruta"], "conjunto.json")
+            self.assertAlmostEqual(b["moment_nm"][i], tibia["moment_nm"][i], delta=1e-12)
+        self.assertEqual(b["force_n"], tibia["force_n"])
+        self.assertIn("The reaction of the stop is MISSING", bloqueo["note"])
+        self.assertEqual(k["usage"], {"temperature_c": None, "holding_hours": None, "cycles": None,
+                                    "undeclared": ["temperature_c", "holding_hours", "cycles"]})
+        self.assertEqual(k["assembly"]["path"], "assembly.json")
 
     def test_la_misma_peticion_da_los_mismos_bytes_de_modelo_y_cargas(self):
         a, sa = self.rodilla(nombre="a")
         b, sb = self.rodilla(nombre="b")
-        for clave in ("mjcf", "cargas"):
-            self.assertEqual(a["datos"][clave], b["datos"][clave])
-            self.assertEqual((sa.parent / a["datos"][clave]["ruta"]).read_bytes(),
-                             (sb.parent / b["datos"][clave]["ruta"]).read_bytes())
+        for clave in ("mjcf", "loads"):
+            self.assertEqual(a["data"][clave], b["data"][clave])
+            self.assertEqual((sa.parent / a["data"][clave]["path"]).read_bytes(),
+                             (sb.parent / b["data"][clave]["path"]).read_bytes())
 
     def test_el_uso_pedido_va_al_fichero_de_cargas(self):
-        rec, salida = self.rodilla(parametros={"temperatura_c": 35, "ciclos": 1000})
-        self.assertEqual(C.cargas_de(rec, salida)["uso"], {"temperatura_c": 35.0, "horas_sosteniendo": None,
-                                                           "ciclos": 1000, "sin_declarar": ["horas_sosteniendo"]})
+        rec, salida = self.rodilla(parametros={"temperature_c": 35, "cycles": 1000})
+        self.assertEqual(C.cargas_de(rec, salida)["usage"], {"temperature_c": 35.0, "holding_hours": None,
+                                                           "cycles": 1000, "undeclared": ["holding_hours"]})
 
 
 class TodoMedido(C.ConCarpeta):
     def test_con_la_ficha_toda_medida_y_la_masa_de_cada_tornillo_pasa(self):
         c = PS.con_masa_de_tornillos(R.conjunto())
         rec, _ = self.rodilla(c=c, ficha=PS.ficha_toda_medida())
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("pasa", "sostiene"), rec["mensaje"])
-        self.assertEqual(rec["datos"]["a_mirar"], [])
-        self.assertIn("rodilla", rec["mensaje"])
+        self.assertEqual((rec["verdict"], rec["code"]), ("passes", "enough_torque"), rec["message"])
+        self.assertEqual(rec["data"]["to_review"], [])
+        self.assertIn("rodilla", rec["message"])
 
     def test_sin_la_masa_de_un_tornillo_que_se_mueve_no_pasa(self):
         c = PS.con_masa_de_tornillos(R.conjunto())
-        del next(u for u in c["uniones"] if u["id"] == "plato_3")["tornillo"]["masa_g"]
+        del next(u for u in c["connections"] if u["id"] == "plato_3")["screw"]["mass_g"]
         rec, _ = self.rodilla(c=c, ficha=PS.ficha_toda_medida())
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "sostiene_sin_contrastar"))
-        self.assertEqual([(x["tipo"], x.get("masa")) for x in rec["datos"]["a_mirar"]], [("masa_supuesta", "plato_3")])
+        self.assertEqual((rec["verdict"], rec["code"]), ("to_review", "enough_torque_unverified"))
+        self.assertEqual([(x["type"], x.get("mass")) for x in rec["data"]["to_review"]], [("assumed_mass", "plato_3")])
 
     def test_sin_la_masa_de_un_tornillo_fijo_pasa(self):
         # frente_1 rosca el muslo al servo, la base: su masa supuesta no entra en ningún par
         c = PS.con_masa_de_tornillos(R.conjunto())
-        del next(u for u in c["uniones"] if u["id"] == "frente_1")["tornillo"]["masa_g"]
+        del next(u for u in c["connections"] if u["id"] == "frente_1")["screw"]["mass_g"]
         rec, _ = self.rodilla(c=c, ficha=PS.ficha_toda_medida())
-        self.assertEqual(rec["codigo"], "sostiene")
+        self.assertEqual(rec["code"], "enough_torque")
 
     def test_un_dato_de_ficha_fuente_impide_pasar(self):
         f = json.loads(PS.ficha_toda_medida())
-        f["actuador"]["par_bloqueo"][1]["par_nm"] = {"valor": 0.52, "estado": "fuente", "fuente": "emanual"}
+        f["actuator"]["stall_torque"][1]["torque_nm"] = {"value": 0.52, "status": "source", "source": "emanual"}
         c = PS.con_masa_de_tornillos(R.conjunto())
         rec, _ = self.rodilla(c=c, ficha=R.texto_json(f))
-        self.assertEqual(rec["codigo"], "sostiene_sin_contrastar")
-        self.assertEqual(rec["datos"]["a_mirar"][0]["dato"], "par_bloqueo")
+        self.assertEqual(rec["code"], "enough_torque_unverified")
+        self.assertEqual(rec["data"]["to_review"][0]["datum"], "stall_torque")
 
 
 class NoSostiene(C.ConCarpeta):
     def test_lo_que_dice_que_lo_arreglaria_sostiene_al_volver_a_correr(self):
         c = R.conjunto()
-        c["cargas"][0].update(masa_g=500, posicion_mm=[0, 120, -8])
-        rec, _ = self.rodilla(c=c, nombre="larga")
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "no_sostiene"))
-        [j] = rec["datos"]["juntas"]
-        a = j["arreglo"]
-        self.assertEqual((a["carga"], a["distancia_mm"]), ("pie", 120.0))
+        c["payloads"][0].update(mass_g=500, position_mm=[0, 120, -8])
+        rec, _ = self.rodilla(c=c, nombre="long_running")
+        self.assertEqual((rec["verdict"], rec["code"]), ("fails", "not_enough_torque"))
+        [j] = rec["data"]["joints"]
+        a = j["fix"]
+        self.assertEqual((a["load"], a["distance_mm"]), ("pie", 120.0))
         # el par que pide con 500 g a 120 mm (tibia y tornillos aparte): g·0,5·0,12 = 0,588 N·m > 0,52
-        self.assertGreater(j["par_max_nm"], G * 0.5 * 0.12)
-        self.assertLess(j["margen"], 1)
-        for palabra in ("The motor of rodilla cannot hold the pose", "0.52 N·m at 5 V", f"{a['masa_max_g']:g}", "pie"):
-            self.assertIn(palabra, rec["mensaje"])
+        self.assertGreater(j["max_torque_nm"], G * 0.5 * 0.12)
+        self.assertLess(j["margin"], 1)
+        for palabra in ("The motor of rodilla cannot hold the pose", "0.52 N·m at 5 V", f"{a['max_mass_g']:g}", "pie"):
+            self.assertIn(palabra, rec["message"])
         con_menos = copy.deepcopy(c)
-        con_menos["cargas"][0]["masa_g"] = a["masa_max_g"]
+        con_menos["payloads"][0]["mass_g"] = a["max_mass_g"]
         rec_m, _ = self.rodilla(c=con_menos, nombre="menos")
-        self.assertIn(rec_m["codigo"], ("sostiene_justo", "sostiene_sin_contrastar", "sostiene"), rec_m["mensaje"])
-        self.assertGreaterEqual(rec_m["datos"]["juntas"][0]["margen"], 1)
+        self.assertIn(rec_m["code"], ("low_torque_margin", "enough_torque_unverified", "enough_torque"), rec_m["message"])
+        self.assertGreaterEqual(rec_m["data"]["joints"][0]["margin"], 1)
         mas_cerca = copy.deepcopy(c)
-        mas_cerca["cargas"][0]["posicion_mm"] = [0, a["distancia_max_mm"], -8]
-        rec_c, _ = self.rodilla(c=mas_cerca, nombre="cerca")
-        self.assertGreaterEqual(rec_c["datos"]["juntas"][0]["margen"], 1)
-        self.assertNotEqual(rec_c["codigo"], "no_sostiene")
+        mas_cerca["payloads"][0]["position_mm"] = [0, a["max_distance_mm"], -8]
+        rec_c, _ = self.rodilla(c=mas_cerca, nombre="near")
+        self.assertGreaterEqual(rec_c["data"]["joints"][0]["margin"], 1)
+        self.assertNotEqual(rec_c["code"], "not_enough_torque")
         # y una décima más que lo dicho ya no sostiene: el número es el justo, no uno cualquiera
         de_mas = copy.deepcopy(c)
-        de_mas["cargas"][0]["masa_g"] = a["masa_max_g"] + 1
+        de_mas["payloads"][0]["mass_g"] = a["max_mass_g"] + 1
         rec_d, _ = self.rodilla(c=de_mas, nombre="de_mas")
-        self.assertEqual(rec_d["codigo"], "no_sostiene")
+        self.assertEqual(rec_d["code"], "not_enough_torque")
 
     def test_con_un_contrapeso_corto_dice_cuanto_hace_falta_entre_dos_valores(self):
         # el pie (100 g a 42 mm) y un contrapeso de 50 g al otro lado, a −120 mm: g·(0,1·0,042 − 0,05·0,12) ≈ −0,018 N·m;
         # con 0,015 N·m de bloqueo (ficha de prueba) no sostiene, y el contrapeso que lo arregla está entre dos masas
         c = R.conjunto()
-        c["cargas"].append({"id": "contrapeso", "masa_g": 50, "en": "tibia", "posicion_mm": [0, -120, -8]})
+        c["payloads"].append({"id": "contrapeso", "mass_g": 50, "on": "tibia", "position_mm": [0, -120, -8]})
         f = json.loads(R.texto_ficha())
-        for fila in f["actuador"]["par_bloqueo"]:
-            fila["par_nm"]["valor"] = 0.015
+        for fila in f["actuator"]["stall_torque"]:
+            fila["torque_nm"]["value"] = 0.015
         rec, _ = self.rodilla(c=c, ficha=R.texto_json(f), nombre="contrapeso")
-        self.assertEqual(rec["codigo"], "no_sostiene")
-        a = rec["datos"]["juntas"][0]["arreglo"]
+        self.assertEqual(rec["code"], "not_enough_torque")
+        a = rec["data"]["joints"][0]["fix"]
         # pie: 100 g → hay que subirlo (o bajar el contrapeso); el intervalo no contiene la masa de hoy
-        i = next(n for n, k in enumerate(c["cargas"]) if k["id"] == a["carga"])
-        hoy = c["cargas"][i]["masa_g"]
-        self.assertIn("between", rec["mensaje"])
-        self.assertGreater(a["masa_min_g"], 0)
-        self.assertFalse(a["masa_min_g"] <= hoy <= a["masa_max_g"], a)
-        for masa in (a["masa_min_g"], a["masa_max_g"]):
+        i = next(n for n, k in enumerate(c["payloads"]) if k["id"] == a["load"])
+        hoy = c["payloads"][i]["mass_g"]
+        self.assertIn("between", rec["message"])
+        self.assertGreater(a["min_mass_g"], 0)
+        self.assertFalse(a["min_mass_g"] <= hoy <= a["max_mass_g"], a)
+        for masa in (a["min_mass_g"], a["max_mass_g"]):
             c2 = copy.deepcopy(c)
-            c2["cargas"][i]["masa_g"] = masa
+            c2["payloads"][i]["mass_g"] = masa
             r2, _ = self.rodilla(c=c2, ficha=R.texto_json(f), nombre=f"contrapeso_{masa}")
-            self.assertNotEqual(r2["codigo"], "no_sostiene", (masa, r2["mensaje"]))
+            self.assertNotEqual(r2["code"], "not_enough_torque", (masa, r2["message"]))
 
     def test_margen_entre_1_y_el_minimo_da_sostiene_justo_y_el_minimo_se_puede_pedir(self):
         c = R.conjunto()
-        c["cargas"][0]["masa_g"] = 1100
+        c["payloads"][0]["mass_g"] = 1100
         rec, _ = self.rodilla(c=c, nombre="justa")
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "sostiene_justo"))
-        m = rec["datos"]["juntas"][0]["margen"]
+        self.assertEqual((rec["verdict"], rec["code"]), ("to_review", "low_torque_margin"))
+        m = rec["data"]["joints"][0]["margin"]
         self.assertTrue(1 <= m < 2, m)
-        rec2, _ = self.rodilla(c=c, parametros={"margen_minimo": m * 0.99}, nombre="pedido")
-        self.assertEqual(rec2["codigo"], "sostiene_sin_contrastar")
-        self.assertEqual(rec2["umbrales"]["margen_minimo"]["origen"], "peticion")
+        rec2, _ = self.rodilla(c=c, parametros={"min_margin": m * 0.99}, nombre="requested")
+        self.assertEqual(rec2["code"], "enough_torque_unverified")
+        self.assertEqual(rec2["thresholds"]["min_margin"]["origin"], "request")
 
 
 class Rechazos(C.ConCarpeta):
     def test_una_medida_sin_laminado_da_pieza_sin_masa_y_no_se_estima(self):
-        rec, _ = self.rodilla(modo="sin_masa")
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "pieza_sin_masa"))
-        self.assertIn("muslo", rec["mensaje"])
-        self.assertEqual((rec["datos"]["masas"], rec["datos"]["mjcf"], rec["datos"]["cargas"]), ([], None, None))
-        self.assertFalse(rec["completo"])
+        rec, _ = self.rodilla(modo="no_mass")
+        self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "part_without_mass"))
+        self.assertIn("muslo", rec["message"])
+        self.assertEqual((rec["data"]["masses"], rec["data"]["mjcf"], rec["data"]["loads"]), ([], None, None))
+        self.assertFalse(rec["complete"])
 
     def test_la_medida_de_otro_solido(self):
         otra = R.ficheros(R.replace(R.SERIE, tobillo_y=40.0))[R.TIBIA]
         rec, _ = self.rodilla(medidas_de={R.TIBIA: otra})
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "medida_de_otro_solido"))
-        self.assertIn("medidas/tibia.medir.json", rec["mensaje"])
+        self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "measure_receipt_of_another_solid"))
+        self.assertIn("medidas/tibia.measure.json", rec["message"])
 
     def test_una_medida_que_no_es_un_recibo_de_medir(self):
         lanzar = self.t / "l"
         lanzar.mkdir()
-        ficheros, _ = PS.ficheros(modo="sin_masa")
-        ficheros["medidas/tibia.medir.json"] = b'{"formato": "talos-recibo/1", "orden": "se_imprime"}'
+        ficheros, _ = PS.ficheros(modo="no_mass")
+        ficheros["medidas/tibia.measure.json"] = b'{"format": "talos-receipt/1", "command": "prints"}'
         self.dejar(ficheros, lanzar)
         entradas, _ = C.entradas_de(PS.PETICION)
         rec = self.correr(entradas, lanzar=lanzar)[0]
-        self.assertEqual((rec["codigo"], rec["veredicto"]), ("medida_invalida", "rechazado"))
-        self.assertIn("se_imprime", rec["mensaje"])
+        self.assertEqual((rec["code"], rec["verdict"]), ("invalid_measure_receipt", "rejected"))
+        self.assertIn("prints", rec["message"])
 
     def test_dos_medidas_del_mismo_solido(self):
         lanzar = self.t / "l"
         lanzar.mkdir()
-        ficheros, _ = PS.ficheros(modo="sin_masa")
-        ficheros["medidas/otra.medir.json"] = ficheros["medidas/tibia.medir.json"]
+        ficheros, _ = PS.ficheros(modo="no_mass")
+        ficheros["medidas/otra.measure.json"] = ficheros["medidas/tibia.measure.json"]
         self.dejar(ficheros, lanzar)
-        entradas, _ = C.entradas_de({**PS.PETICION, "medidas": [*PS.PETICION["medidas"], "medidas/otra.medir.json"]})
+        entradas, _ = C.entradas_de({**PS.PETICION, "measure_receipts": [*PS.PETICION["measure_receipts"], "medidas/otra.measure.json"]})
         rec = self.correr(entradas, lanzar=lanzar)[0]
-        self.assertEqual(rec["codigo"], "medida_invalida")
-        self.assertIn("two measurements of the same solid", rec["mensaje"])
+        self.assertEqual(rec["code"], "invalid_measure_receipt")
+        self.assertIn("two measurements of the same solid", rec["message"])
 
     def test_sin_base_sin_actuador_y_sin_juntas(self):
         c = R.conjunto()
         del c["base"]
         rec, _ = self.rodilla(c=c, nombre="sin_base")
-        self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("base", rec["mensaje"])
+        self.assertEqual(rec["code"], "invalid_assembly")
+        self.assertIn("base", rec["message"])
         c = R.conjunto()
-        del c["juntas"][0]["actuador"]
+        del c["joints"][0]["actuator"]
         rec, _ = self.rodilla(c=c, nombre="sin_actuador")
-        self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("has no actuator", rec["mensaje"])
+        self.assertEqual(rec["code"], "invalid_assembly")
+        self.assertIn("has no actuator", rec["message"])
         c = R.conjunto()
-        c["juntas"] = []
-        rec, _ = self.rodilla(c=c, nombre="sin_juntas")
-        self.assertEqual((rec["codigo"], rec["veredicto"]), ("sin_juntas", "rechazado"))
+        c["joints"] = []
+        rec, _ = self.rodilla(c=c, nombre="no_joints")
+        self.assertEqual((rec["code"], rec["verdict"]), ("no_joints", "rejected"))
 
     def test_una_gravedad_nula_es_conjunto_invalido_y_no_un_trabajo_caido(self):
         c = R.conjunto()
-        c["gravedad"] = [0, 0, 0]
+        c["gravity"] = [0, 0, 0]
         rec, _ = self.rodilla(c=c, nombre="sin_gravedad")
-        self.assertEqual((rec["codigo"], rec["veredicto"]), ("conjunto_invalido", "rechazado"))
-        self.assertIn("gravity", rec["mensaje"])
+        self.assertEqual((rec["code"], rec["verdict"]), ("invalid_assembly", "rejected"))
+        self.assertIn("gravity", rec["message"])
 
     def test_ficha_sin_bloque_actuador_y_sin_masa(self):
         f = json.loads(R.texto_ficha())
-        f["tipo"] = "pasivo"
-        del f["actuador"]
-        rec, _ = self.rodilla(ficha=R.texto_json(f), nombre="pasivo")
-        self.assertEqual((rec["codigo"], rec["veredicto"]), ("ficha_sin_actuador", "rechazado"))
-        self.assertIn("servo_rodilla", rec["mensaje"])
+        f["type"] = "passive"
+        del f["actuator"]
+        rec, _ = self.rodilla(ficha=R.texto_json(f), nombre="passive")
+        self.assertEqual((rec["code"], rec["verdict"]), ("datasheet_without_actuator", "rejected"))
+        self.assertIn("servo_rodilla", rec["message"])
         f = json.loads(R.texto_ficha())
-        f["masa_g"] = {"valor": None, "estado": "no_publicado"}
-        rec, _ = self.rodilla(ficha=R.texto_json(f), nombre="sin_masa")
-        self.assertEqual((rec["codigo"], rec["veredicto"]), ("ficha_incompleta", "no_evaluable"))
-        self.assertIn("the mass", rec["mensaje"])
+        f["mass_g"] = {"value": None, "status": "not_published"}
+        rec, _ = self.rodilla(ficha=R.texto_json(f), nombre="no_mass")
+        self.assertEqual((rec["code"], rec["verdict"]), ("incomplete_datasheet", "not_evaluable"))
+        self.assertIn("the mass", rec["message"])
 
 
 class ModeloRoto(C.ConCarpeta):
@@ -326,21 +326,21 @@ class ModeloRoto(C.ConCarpeta):
 
         def roto(lista):
             t = real(lista)
-            return t.replace('mass="', 'mass="-') if t and any(m.tipo == "pieza" and m.id == "tibia" for m in lista) \
+            return t.replace('mass="', 'mass="-') if t and any(m.tipo == "part" and m.id == "tibia" for m in lista) \
                 else t
         with mock.patch.object(MO, "inercial", roto):
             rec, salida = self.rodilla()
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "modelo_no_carga"))
-        self.assertTrue((salida.parent / rec["datos"]["mjcf"]["ruta"]).is_file())
-        self.assertIsNone(rec["datos"]["cargas"])
-        self.assertEqual(rec["datos"]["juntas"], [])
+        self.assertEqual((rec["verdict"], rec["code"]), ("not_evaluable", "model_does_not_load"))
+        self.assertTrue((salida.parent / rec["data"]["mjcf"]["path"]).is_file())
+        self.assertIsNone(rec["data"]["loads"])
+        self.assertEqual(rec["data"]["joints"], [])
 
     def test_una_masa_del_modelo_que_no_es_la_suma_da_masa_no_cuadra(self):
         from talos_trabajadores.simula import modelo as MO
         real = MO.masa_g
         with mock.patch.object(MO, "masa_g", lambda model: real(model) * (1 + 1e-5)):
             rec, _ = self.rodilla()
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "masa_no_cuadra"))
+        self.assertEqual((rec["verdict"], rec["code"]), ("not_evaluable", "mass_mismatch"))
 
 
 if __name__ == "__main__":

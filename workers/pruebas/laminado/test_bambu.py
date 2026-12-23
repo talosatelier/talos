@@ -125,8 +125,8 @@ class Marcas(ConCarpeta):
         rc, _ = bambu.ejecutar([str(falso)], dict(os.environ), self.t, 30)
         marca = json.loads((self.t / "visto").read_text())
         self.assertEqual(rc, 0)
-        self.assertEqual(marca["ejecutable"], str(falso))
-        self.assertIsInstance(marca["arranque"], int)
+        self.assertEqual(marca["executable"], str(falso))
+        self.assertIsInstance(marca["start"], int)
         self.assertEqual(list(self.t.glob(".bambu_grupo_*")), [])
 
     def test_ejecutar_mata_el_grupo_entero_si_se_pasa_de_tiempo(self):
@@ -144,7 +144,7 @@ class Marcas(ConCarpeta):
             arranque = bambu._arranque(ajeno.pid)
             self.assertIsNotNone(arranque)
             (self.t / f".bambu_grupo_{ajeno.pid}").write_text(json.dumps(
-                {"pid": ajeno.pid, "arranque": arranque + 1, "ejecutable": "BambuStudio.AppImage"}))
+                {"pid": ajeno.pid, "start": arranque + 1, "executable": "BambuStudio.AppImage"}))
             (self.t / ".bambu_grupo_viejo").write_text(str(ajeno.pid))          # marca sin hora de arranque
             hecho = bambu.limpiar_restos(self.t)
             self.assertIsNone(ajeno.poll(), "mató un proceso cuya hora de arranque no es la de la marca")
@@ -170,8 +170,8 @@ class Marcas(ConCarpeta):
                 propio.wait()
         muerto = subprocess.Popen(["true"])
         muerto.wait()
-        (self.t / f".bambu_grupo_{muerto.pid}").write_text(json.dumps({"pid": muerto.pid, "arranque": 1,
-                                                                        "ejecutable": "true"}))
+        (self.t / f".bambu_grupo_{muerto.pid}").write_text(json.dumps({"pid": muerto.pid, "start": 1,
+                                                                        "executable": "true"}))
         (self.t / ".bambu_grupo_roto").write_text("{no es json")
         self.assertEqual(bambu.limpiar_restos(self.t), ["expired mark: not touched"] * 2)
         self.assertEqual(list(self.t.glob(".bambu_grupo_*")), [])

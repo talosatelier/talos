@@ -11,7 +11,7 @@ Solo numpy y scipy: ni OCCT ni trimesh. Lo usan `medir` (una pieza en STL) y `en
   sentido), sin triángulos con dos vértices en el mismo punto, con volumen positivo y un solo cuerpo: una cáscara de
   volumen positivo y, si acaso, huecos enteros dentro de ella (cáscaras de volumen negativo), sin tocarla, sin
   pisarse ni ir uno dentro de otro, y sin cruces entre triángulos (una curva de cruce de más de CRUCE_TOLERADO: la
-  malla se corta a sí misma). Si no, Parada con el código de `medir` (`solido_no_cerrado`, `varios_solidos`) y un
+  malla se corta a sí misma). Si no, Parada con el código de `medir` (`solid_not_closed`, `several_solids`) y un
   motivo que dice qué y dónde. No se repara nada. Los cruces se buscan por todos los pares de triángulos cuyas cajas
   se tocan, con una rejilla por niveles (revisión F2b-R, H1 y H2; coste medido en D-074): los que no tienen vértices
   en común y los que tienen uno solo cuya estrella no se ve llana (revisión F2b-R2, R1; ver _sin_cruces).
@@ -51,7 +51,7 @@ class Poliedro:
     vertices: np.ndarray
     caras: np.ndarray
     cascaras: int = 1
-    formato: str = "binario"
+    formato: str = "binary"
 
     @property
     def triangulos(self) -> int:
@@ -59,7 +59,7 @@ class Poliedro:
 
 
 def _ilegible(motivo: str) -> Parada:
-    return Parada("solido_ilegible", motivo=motivo)
+    return Parada("unreadable_solid", reason=motivo)
 
 
 def _num(x: float) -> str:
@@ -74,7 +74,7 @@ def _punto(p) -> str:
 # Leer
 # ------------------------------------------------------------------------------------------------------------------
 def leer_stl(camino: Path) -> tuple:
-    """(triángulos m × 3 × 3 en float32, «binario» o «ascii») del STL, o Parada("solido_ilegible")."""
+    """(triángulos m × 3 × 3 en float32, «binario» o «ascii») del STL, o Parada("unreadable_solid")."""
     try:
         datos = Path(camino).read_bytes()
     except OSError as e:
@@ -85,7 +85,7 @@ def leer_stl(camino: Path) -> tuple:
             if n == 0:
                 raise _ilegible("it has no triangles (empty STL)")
             tri = np.frombuffer(datos, dtype=REGISTRO, count=n, offset=CABECERA + 4)["v"].copy()
-            return _finitos(tri), "binario"
+            return _finitos(tri), "binary"
     else:
         n = None
     if datos.startswith(BOM):           # el que pone algún editor delante de «solid» (revisión F2b-R2, R5)
@@ -162,8 +162,8 @@ def unir_vertices(tri: np.ndarray) -> tuple:
     return v[orden][nuevo].astype(np.float64), inversa.reshape(-1, 3)
 
 
-def poliedro(tri: np.ndarray, formato: str = "binario") -> Poliedro:
-    """El sólido de los triángulos leídos, o Parada (solido_no_cerrado, varios_solidos) con el motivo."""
+def poliedro(tri: np.ndarray, formato: str = "binary") -> Poliedro:
+    """El sólido de los triángulos leídos, o Parada (solid_not_closed, several_solids) con el motivo."""
     vertices, caras = unir_vertices(tri)
     return validar(vertices, caras, formato)
 
@@ -181,14 +181,14 @@ def _aristas(caras: np.ndarray, nv: int) -> tuple:
     return lo.astype(np.int64) * nv + hi, a < b
 
 
-def validar(vertices: np.ndarray, caras: np.ndarray, formato: str = "binario") -> Poliedro:
+def validar(vertices: np.ndarray, caras: np.ndarray, formato: str = "binary") -> Poliedro:
     nv, m = len(vertices), len(caras)
     if m == 0:
-        raise Parada("solido_ilegible", motivo="it has no triangles (empty STL)")
+        raise Parada("unreadable_solid", reason="it has no triangles (empty STL)")
     degenerado = (caras[:, 0] == caras[:, 1]) | (caras[:, 1] == caras[:, 2]) | (caras[:, 0] == caras[:, 2])
     if degenerado.any():
         i = int(np.argmax(degenerado))
-        raise Parada("solido_no_cerrado", motivo=f"{int(degenerado.sum())} degenerate triangles (two of their "
+        raise Parada("solid_not_closed", reason=f"{int(degenerado.sum())} degenerate triangles (two of their "
                                                  f"vertices at the same point); the first one, no. {i + 1}, at "
                                                  f"{_punto(vertices[caras[i, 0]])}")
     clave, avanza = _aristas(caras, nv)
@@ -213,7 +213,7 @@ def validar(vertices: np.ndarray, caras: np.ndarray, formato: str = "binario") -
         fallos.append(f"{int(cruzada.sum())} edges between two triangles with opposite orientation (normals flipped in "
                       f"part of the mesh), {donde(cruzada)}")
     if fallos:
-        raise Parada("solido_no_cerrado", motivo="; ".join(fallos))
+        raise Parada("solid_not_closed", reason="; ".join(fallos))
     # cáscaras: triángulos unidos por sus aristas (cada una en dos triángulos)
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -233,16 +233,16 @@ def validar(vertices: np.ndarray, caras: np.ndarray, formato: str = "binario") -
     planas = np.flatnonzero(np.abs(por_cascara) <= nulo)
     if len(planas):
         c = int(planas[0])
-        raise Parada("solido_no_cerrado", motivo=f"{len(planas)} shells with no volume (flat closed surfaces); the "
+        raise Parada("solid_not_closed", reason=f"{len(planas)} shells with no volume (flat closed surfaces); the "
                                                  f"first one, at {_punto(vertices[caras[etiqueta == c][0, 0]])}")
     if len(positivas) == 0:
-        raise Parada("solido_no_cerrado", motivo="the normals point inwards: the volume comes out as "
+        raise Parada("solid_not_closed", reason="the normals point inwards: the volume comes out as "
                                                  f"{_num(por_cascara.sum())} mm³")
     if len(positivas) > 1:
-        raise Parada("varios_solidos", n=int(len(positivas)))
+        raise Parada("several_solids", n=int(len(positivas)))
     total = float(por_cascara.sum())
     if total <= nulo:
-        raise Parada("solido_no_cerrado", motivo=f"the total volume comes out as {_num(total)} mm³: the cavities "
+        raise Parada("solid_not_closed", reason=f"the total volume comes out as {_num(total)} mm³: the cavities "
                                                  "take up more than the outer shell")
     del p, vol, g, pares, t, orden, ks, clave, avanza, inicio, cuantas, adelante      # memoria para los cruces
     _sin_cruces(vertices, caras, etiqueta, int(positivas[0]))
@@ -253,13 +253,13 @@ def validar(vertices: np.ndarray, caras: np.ndarray, formato: str = "binario") -
     for c in negativas:
         punto = vertices[caras[etiqueta == c][0, 0]]
         if abs(numero_de_vueltas(vertices, fuera, punto) - 1.0) > 0.5:
-            raise Parada("solido_no_cerrado", motivo="a body with its normals pointing inwards "
+            raise Parada("solid_not_closed", reason="a body with its normals pointing inwards "
                                                      f"({_num(por_cascara[c])} mm³) that is not a cavity of the "
                                                      f"other one, at {_punto(punto)}")
         for otro, (lo, hi) in cajas.items():
             if otro != c and (lo <= punto).all() and (punto <= hi).all() \
                     and abs(numero_de_vueltas(vertices, caras[etiqueta == otro], punto)) > 0.5:
-                raise Parada("solido_no_cerrado", motivo=f"a cavity ({_num(por_cascara[c])} mm³) is inside another "
+                raise Parada("solid_not_closed", reason=f"a cavity ({_num(por_cascara[c])} mm³) is inside another "
                                                          f"cavity, at {_punto(punto)}")
     return Poliedro(vertices, caras, int(n_cascaras), formato)
 
@@ -278,7 +278,7 @@ def _sin_cruces(vertices: np.ndarray, caras: np.ndarray, etiqueta: np.ndarray, d
     def donde(c1: int, c2: int, punto) -> Parada:
         quien =("a cavity touches or crosses the outer shell" if de_fuera in (c1, c2)
                  else "two cavities touch or cross each other")
-        return Parada("solido_no_cerrado", motivo=f"{quien} near {_punto(punto)}: a cavity has to be entirely "
+        return Parada("solid_not_closed", reason=f"{quien} near {_punto(punto)}: a cavity has to be entirely "
                                                   "inside, without touching the wall or another cavity")
     k = int(etiqueta.max()) + 1
     if k > 1:                                              # un vértice de dos cáscaras: se tocan ahí
@@ -332,7 +332,7 @@ def _sin_cruces(vertices: np.ndarray, caras: np.ndarray, etiqueta: np.ndarray, d
 
 
 def _se_corta(punto, medida: float) -> Parada:
-    return Parada("solido_no_cerrado", motivo=f"the mesh cuts through itself near {_punto(punto)} (the crossing "
+    return Parada("solid_not_closed", reason=f"the mesh cuts through itself near {_punto(punto)} (the crossing "
                                               f"spans up to {_num(medida)} mm; {_num(CRUCE_TOLERADO)} is tolerated): "
                                               "the volume, the bounding box and the center would not be those of "
                                               "the part")
@@ -631,7 +631,7 @@ def propiedades(vertices: np.ndarray, caras: np.ndarray) -> dict:
     seg /= 20
     C = seg - V * np.outer(centro_rel, centro_rel)
     area = float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2)
-    return {"volumen": V, "centro": centro_rel + ref, "C": C, "min": vertices.min(axis=0),
+    return {"volume": V, "center": centro_rel + ref, "C": C, "min": vertices.min(axis=0),
             "max": vertices.max(axis=0), "area": area}
 
 
@@ -639,8 +639,8 @@ def medidas(P: Poliedro) -> dict:
     """Las de `comun.solido.medidas`, del poliedro: volumen (mm³), caja exacta (mm), centro de masas (mm), giro² (mm²,
     tensor de inercia respecto al centro / volumen, con los productos con su signo) y área (mm²)."""
     x = propiedades(P.vertices, P.caras)
-    V, C = x["volumen"], x["C"]
+    V, C = x["volume"], x["C"]
     inercia = np.trace(C) * np.eye(3) - C
-    return {"volumen_mm3": _r(V), "caja_mm": {"min": [_r(v) for v in x["min"]], "max": [_r(v) for v in x["max"]]},
-            "centro_mm": [_r(v) for v in x["centro"]],
-            "giro2_mm2": [[_r(inercia[i, j] / V) for j in range(3)] for i in range(3)], "area_mm2": _r(x["area"])}
+    return {"volume_mm3": _r(V), "box_mm": {"min": [_r(v) for v in x["min"]], "max": [_r(v) for v in x["max"]]},
+            "center_mm": [_r(v) for v in x["center"]],
+            "inertia_per_mass_mm2": [[_r(inercia[i, j] / V) for j in range(3)] for i in range(3)], "area_mm2": _r(x["area"])}

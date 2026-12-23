@@ -1,5 +1,5 @@
 """El trabajador ensamblado, como proceso y con el entorno limpio que le da el núcleo (PATH, HOME, LANG, TZ, TMPDIR y
-BAMBU_APPIMAGE): petición + salida → recibo.json y progreso.jsonl y código 0 (también con falla o rechazado); sin
+BAMBU_APPIMAGE): petición + salida → receipt.json y progress.jsonl y código 0 (también con falla o rechazado); sin
 recibo y código ≠ 0 si la petición no vale, si no hay laminador o si falla algo nuestro; con SIGTERM a mitad, Bambu
 Studio parado, sin procesos vivos, sin carpetas .bambu_* y sin nada a medias. Laminadores falsos: no hace falta Bambu
 Studio."""
@@ -27,15 +27,15 @@ class Trabajador(C.ConCarpeta):
         d.mkdir()
         self.hecho, stl = PC.cubo_3mf(d)
         (self.lanzar / stl.name).write_bytes(stl.read_bytes())
-        self.entradas = [("pieza", stl.name), ("proyecto", self.proyecto())]
+        self.entradas = [("part", stl.name), ("project", self.proyecto())]
         self.dir = self.t / "trabajo"
-        self.base, self.salida = self.dir / "entradas", self.dir / "salida"
+        self.base, self.salida = self.dir / "inputs", self.dir / "output"
         self.base.mkdir(parents=True)
         (self.dir / "tmp").mkdir()
         (self.t / "home").mkdir()
 
     def orden(self, trabajo: dict | str | None = None, falso: Path | None = None) -> list:
-        peticion = self.dir / "peticion.json"
+        peticion = self.dir / "request.json"
         if trabajo is None:
             trabajo = C.montar(self.lanzar, self.base, self.entradas)
         peticion.write_text(trabajo if isinstance(trabajo, str) else json.dumps(trabajo))
@@ -50,57 +50,57 @@ class Trabajador(C.ConCarpeta):
         return subprocess.run(args, env=env, capture_output=True, text=True, timeout=300, cwd=str(self.dir))
 
     def progreso(self) -> list:
-        return [json.loads(x) for x in (self.salida / "progreso.jsonl").read_text().splitlines()]
+        return [json.loads(x) for x in (self.salida / "progress.jsonl").read_text().splitlines()]
 
     def test_peticion_y_salida_dan_recibo_valido_progreso_por_etapas_y_codigo_0(self):
         trabajo = C.montar(self.lanzar, self.base, self.entradas)
         r = self.correr_proceso(trabajo, C.falso_que_deja(self.t, self.hecho))
         self.assertEqual(r.returncode, 0, r.stderr)
-        rec = json.loads((self.salida / "recibo.json").read_text())
+        rec = json.loads((self.salida / "receipt.json").read_text())
         self.assertEqual([], C.errores_de_contrato(rec, trabajo, self.salida))
-        self.assertEqual(rec["codigo"], "listo")
+        self.assertEqual(rec["code"], "ready")
         lineas = self.progreso()
-        self.assertTrue(all(set(x) == {"etapa", "de", "texto"} for x in lineas), lineas)
-        self.assertEqual([(x["etapa"], x["de"]) for x in lineas], [(1, 4), (2, 4), (3, 4), (4, 4)])
+        self.assertTrue(all(set(x) == {"stage", "total", "text"} for x in lineas), lineas)
+        self.assertEqual([(x["stage"], x["total"]) for x in lineas], [(1, 4), (2, 4), (3, 4), (4, 4)])
         self.assertEqual([p.name for p in self.salida.iterdir() if p.name.startswith(".")], [])
         self.assertEqual(list((self.t / "home").iterdir()), [])
 
     def test_falla_y_rechazado_tambien_salen_con_0_y_su_recibo(self):
-        trabajo = C.montar(self.lanzar, self.base, self.entradas, {"capas": [5, 2]})
+        trabajo = C.montar(self.lanzar, self.base, self.entradas, {"layers": [5, 2]})
         r = self.correr_proceso(trabajo, LC.falso_que_lamina(self.t))
         self.assertEqual(r.returncode, 0, r.stderr)
-        rec = json.loads((self.salida / "recibo.json").read_text())
-        self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "capas_invalidas"))
-        self.assertEqual([(x["etapa"], x["de"]) for x in self.progreso()], [(1, 4), (4, 4)])
+        rec = json.loads((self.salida / "receipt.json").read_text())
+        self.assertEqual((rec["verdict"], rec["code"]), ("rejected", "invalid_layers"))
+        self.assertEqual([(x["stage"], x["total"]) for x in self.progreso()], [(1, 4), (4, 4)])
 
     def test_una_entrada_sin_copia_en_la_carpeta_de_entradas_no_deja_recibo_y_sale_con_2_y_una_linea(self):
-        # pieza_no_existe está retirado: por el núcleo no pasa (entrada_ilegible antes de arrancar); llamado a mano, es
+        # part_not_found está retirado: por el núcleo no pasa (unreadable_input antes de arrancar); llamado a mano, es
         # un fallo interno
-        self.entradas = [("pieza", "no/existe.stl"), ("proyecto", "proyecto.3mf")]
+        self.entradas = [("part", "no/existe.stl"), ("project", "project.3mf")]
         trabajo = C.montar(self.lanzar, self.base, self.entradas)
         r = self.correr_proceso(trabajo, LC.falso_que_lamina(self.t))
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
         self.assertIn("internal failure: the copy of the input no/existe.stl", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
-        self.assertFalse((self.salida / "recibo.json").exists())
+        self.assertFalse((self.salida / "receipt.json").exists())
 
     def test_peticion_rota_u_otra_orden_no_dejan_recibo_y_salen_con_2(self):
-        otra = {**C.montar(self.lanzar, self.base, self.entradas), "orden": "otra_orden"}
-        for trabajo, palabra in (('{"formato": "talos-trabajo/1", ', "cannot be read"), (otra, "otra_orden")):
+        otra = {**C.montar(self.lanzar, self.base, self.entradas), "command": "otra_orden"}
+        for trabajo, palabra in (('{"format": "talos-job/1", ', "cannot be read"), (otra, "otra_orden")):
             with self.subTest(palabra=palabra):
                 r = self.correr_proceso(trabajo, LC.falso_que_lamina(self.t))
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(palabra, r.stderr)
-                self.assertFalse((self.salida / "recibo.json").exists())
+                self.assertFalse((self.salida / "receipt.json").exists())
 
     def test_sin_laminador_no_hay_recibo_y_sale_con_2(self):
         r = self.correr_proceso(None, None)
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("BAMBU_APPIMAGE", r.stderr)
-        self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)        # lo que queda en registro.log
+        self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)        # lo que queda en log.txt
         self.assertNotIn("Traceback", r.stderr)
-        self.assertFalse((self.salida / "recibo.json").exists())
+        self.assertFalse((self.salida / "receipt.json").exists())
 
     def test_bambu_muerto_por_una_senal_no_deja_recibo_y_sale_con_2_y_una_linea(self):
         trabajo = C.montar(self.lanzar, self.base, self.entradas)
@@ -111,20 +111,20 @@ class Trabajador(C.ConCarpeta):
         self.assertIn("SIGSEGV", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
-        self.assertFalse((self.salida / "recibo.json").exists())
+        self.assertFalse((self.salida / "receipt.json").exists())
 
     def test_un_fallo_nuestro_no_deja_recibo_sale_con_1_y_deja_la_traza_en_stderr(self):
         trabajo = C.montar(self.lanzar, self.base, self.entradas)
         solo_lectura = self.t / "solo_lectura"
         solo_lectura.mkdir(mode=0o500)                      # no se puede crear la carpeta de salida
-        self.salida = solo_lectura / "salida"
+        self.salida = solo_lectura / "output"
         try:
             r = self.correr_proceso(trabajo, C.falso_que_deja(self.t, self.hecho))
         finally:
             solo_lectura.chmod(0o700)
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertIn("Traceback", r.stderr)
-        self.assertFalse((self.salida / "recibo.json").exists())
+        self.assertFalse((self.salida / "receipt.json").exists())
 
     def test_sigterm_a_mitad_para_bambu_y_no_deja_recibo_procesos_ni_carpetas(self):
         f = self.t / "falso"
@@ -144,12 +144,12 @@ class Trabajador(C.ConCarpeta):
         self.assertEqual(p.returncode, 128 + signal.SIGTERM, err)
         self.assertIn("interrupted", err)
         self.assertTrue(LC.esperar(lambda: not LC.vivo(bambu) and not LC.vivo(hijo), 10), (bambu, hijo))
-        self.assertFalse((self.salida / "recibo.json").exists())
+        self.assertFalse((self.salida / "receipt.json").exists())
         self.assertEqual([str(x) for x in self.salida.rglob(".bambu_*")], [])
         self.assertEqual([x.name for x in self.salida.rglob("*.3mf")], [])
         self.assertEqual([x.name for x in self.salida.rglob(".*.tmp")], [])
         self.assertFalse((f / "acabo").exists())
-        self.assertEqual([(x["etapa"], x["de"]) for x in self.progreso()], [(1, 4), (2, 4)])
+        self.assertEqual([(x["stage"], x["total"]) for x in self.progreso()], [(1, 4), (2, 4)])
 
 
 if __name__ == "__main__":

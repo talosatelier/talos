@@ -19,7 +19,7 @@ NO_CUBRE = [
     "material somewhere along the stretch); a branch that does not join load points (a stub, a fin) is not counted",
     "which way each load goes: its path is followed inside the material to where the part is held, and it is cut straight across; "
     "the area of the part that the path of no declared load goes through is not looked at, and if a piece of the path cannot be "
-    "cut straight across, the zone is left uncalculated (zonas_sin_calcular)",
+    "cut straight across, the zone is left uncalculated (zones_not_calculated)",
     "the two sides of an opening that is not round bend each on its own: this is bounded as a frame with two sides, without "
     "the torsion that goes through them, and only if they are seen apart when the part is cut",
     "a section oblique to the material: up to 15° between the stretch and the line of centers of each branch, it is calculated with "
@@ -28,7 +28,7 @@ NO_CUBRE = [
     "calculated as if it carried the whole cut on its own (except the moment along the axis of the joint, which goes entirely through "
     "the output in every case, also the stall torque of another joint on its way to the base: the idler turns freely; "
     "if the axes are not parallel, only the component along the axis of the joint), and the screws as a rigid body",
-    "in `bloqueo_<junta>`, the reaction of the stop (the assembly does not declare it): the added torque goes whole through the cuts "
+    "in `stall_<joint>`, the reaction of the stop (the assembly does not declare it): the added torque goes whole through the cuts "
     "of the path and constant through every section of its parts, when in fact it goes down to zero at the stop. It is assumed that "
     "what jams is the load farthest from the joint; if with another of the declared ones it does not reach the minimum, it is a zone "
     "not calculated; something that jams where the assembly declares no load is not looked at",
@@ -69,7 +69,7 @@ def herramientas() -> list:
     out = _herramientas()
     for nombre in ("shapely",):
         try:
-            out.append({"nombre": nombre, "version": md.version(nombre)})
+            out.append({"name": nombre, "version": md.version(nombre)})
         except md.PackageNotFoundError:
             pass
     return out
@@ -77,98 +77,98 @@ def herramientas() -> list:
 
 def umbrales(pet, ctx) -> dict:
     from . import operacion as O
-    coef = ({"valor": pet.coeficiente_min, "unidad": "×", "origen": "peticion",
-             "detalle_origen": "coeficiente_min of the request: allowable, already reduced / demand"}
+    coef = ({"value": pet.coeficiente_min, "unit": "×", "origin": "request",
+             "origin_detail": "min_safety_factor of the request: allowable, already reduced / demand"}
             if pet.coeficiente_min is not None else
-            {"valor": O.COEFICIENTE_MIN, "unidad": "×", "origen": "propuesta",
-             "detalle_origen": "proposal: 1 on the allowable already reduced by the load factor"})
-    paso = ({"valor": pet.paso_seccion_mm, "unidad": "mm", "origen": "peticion",
-             "detalle_origen": "paso_seccion_mm of the request: distance between stations"}
+            {"value": O.COEFICIENTE_MIN, "unit": "×", "origin": "proposal",
+             "origin_detail": "proposal: 1 on the allowable already reduced by the load factor"})
+    paso = ({"value": pet.paso_seccion_mm, "unit": "mm", "origin": "request",
+             "origin_detail": "section_step_mm of the request: distance between stations"}
             if pet.paso_seccion_mm is not None else
-            {"valor": O.PASO_SECCION_MM, "unidad": "mm", "origen": "decision_herramienta",
-             "detalle_origen": "default distance between stations"})
+            {"value": O.PASO_SECCION_MM, "unit": "mm", "origin": "tool_decision",
+             "origin_detail": "default distance between stations"})
     return {
-        "coeficiente_min": coef,
-        "paso_seccion_mm": paso,
-        "factor_carga_breve": {"valor": MA.FACTOR_CARGA["breve"], "unidad": "×", "origen": "propuesta",
-                               "detalle_origen": "Ticona, Designing With Plastic, table 7.01: low end of "
+        "min_safety_factor": coef,
+        "section_step_mm": paso,
+        "short_term_load_factor": {"value": MA.FACTOR_CARGA["short_term"], "unit": "×", "origin": "proposal",
+                               "origin_detail": "Ticona, Designing With Plastic, table 7.01: low end of "
                                                  "“intermittent, non-critical failure” (25–50%)"},
-        "factor_carga_mantenida": {"valor": MA.FACTOR_CARGA["mantenida"], "unidad": "×", "origen": "propuesta",
-                                   "detalle_origen": "Ticona, Designing With Plastic, table 7.01: low end of "
+        "sustained_load_factor": {"value": MA.FACTOR_CARGA["sustained"], "unit": "×", "origin": "proposal",
+                                   "origin_detail": "Ticona, Designing With Plastic, table 7.01: low end of "
                                                      "“continuous, non-critical failure” (10–25%)"},
-        "z_sobre_xy_max": {"valor": MA.Z_SOBRE_XY_MAX, "unidad": "×", "origen": "propuesta",
-                           "detalle_origen": "Z* = min(Z, 0.5·XY): the datasheets give Z/XY between 0.33 and 0.90 "
+        "max_z_to_xy": {"value": MA.Z_SOBRE_XY_MAX, "unit": "×", "origin": "proposal",
+                           "origin_detail": "Z* = min(Z, 0.5·XY): the datasheets give Z/XY between 0.33 and 0.90 "
                                              "depending on filament and machine; without our own test part, 0.5 at most"},
-        "rm_tornillo_mpa": {"valor": MA.RM_ACERO_MPA, "unidad": "MPa", "origen": "propuesta",
-                            "detalle_origen": "ASSUMED: class 4.8 (the assembly does not declare the class of the screw)"},
-        "re_tornillo_mpa": {"valor": MA.RE_ACERO_MPA, "unidad": "MPa", "origen": "fuente",
-                            "detalle_origen": "yield strength of the assumed class 4.8 = 0.8 × Rm (ISO 898-1: the “8” "
+        "screw_tensile_strength_mpa": {"value": MA.RM_ACERO_MPA, "unit": "MPa", "origin": "proposal",
+                            "origin_detail": "ASSUMED: class 4.8 (the assembly does not declare the class of the screw)"},
+        "screw_yield_strength_mpa": {"value": MA.RE_ACERO_MPA, "unit": "MPa", "origin": "source",
+                            "origin_detail": "yield strength of the assumed class 4.8 = 0.8 × Rm (ISO 898-1: the “8” "
                                               "of the designation): the screw is checked against it, tension Re·As and "
                                               "shear 0.6·Re·As"},
-        "cizalla_sobre_rm": {"valor": MA.CIZALLA_SOBRE_RM, "unidad": "×", "origen": "propuesta",
-                             "detalle_origen": "NASA RP-1228, Fastener Design Manual (1990), p. 21: ultimate shear of "
+        "shear_to_tensile_ratio": {"value": MA.CIZALLA_SOBRE_RM, "unit": "×", "origin": "proposal",
+                             "origin_detail": "NASA RP-1228, Fastener Design Manual (1990), p. 21: ultimate shear of "
                                                "carbon steel = 0.6 × ultimate tension; here, 0.6 × Re (proposal)"},
-        "admisible_oblicuo": {"valor": "Tsai-Hill", "unidad": "", "origen": "propuesta",
-                              "detalle_origen": "1/adm² = c⁴/X² + s⁴/Z² + s²c²·(1/S² − 1/X²) with X = XY, Z = Z*, "
+        "oblique_allowable": {"value": "Tsai-Hill", "unit": "", "origin": "proposal",
+                              "origin_detail": "1/adm² = c⁴/X² + s⁴/Z² + s²c²·(1/S² − 1/X²) with X = XY, Z = Z*, "
                                                 "S = Z*/√3, s = nz, c² = 1 − nz²; × load factor"},
-        "criterio_seccion": {"valor": "σ–τ", "unidad": "", "origen": "propuesta",
-                             "detalle_origen": "safety factor = 1/√((σ/adm_σ)² + (τ/adm_τ)²), adm_σ the oblique one along "
+        "section_criterion": {"value": "σ–τ", "unit": "", "origin": "proposal",
+                             "origin_detail": "safety factor = 1/√((σ/adm_σ)² + (τ/adm_τ)²), adm_σ the oblique one along "
                                                "the stretch and adm_τ = Z*·factor/√3 always (the shear against the bond "
                                                "between layers, on the safe side)"},
-        "cortante_cascara": {"valor": 3.0, "unidad": "× V/A", "origen": "propuesta",
-                             "detalle_origen": "in a shell τ = 3·V/A (thin wall, approximate); solid, 1.5·V/A"},
-        "borde_regla": {"valor": 1.5, "unidad": "× d", "origen": "fuente",
-                        "detalle_origen": "NASA RP-1228 p. 21: edge distance never less than 1.5·D from the center "
+        "shell_shear": {"value": 3.0, "unit": "× V/A", "origin": "proposal",
+                             "origin_detail": "in a shell τ = 3·V/A (thin wall, approximate); solid, 1.5·V/A"},
+        "edge_rule": {"value": 1.5, "unit": "× d", "origin": "source",
+                        "origin_detail": "NASA RP-1228 p. 21: edge distance never less than 1.5·D from the center "
                                           "of the hole; below that, it does not hold, by rule"},
-        "borde_a_mirar": {"valor": 3.0, "unidad": "× d", "origen": "propuesta",
-                          "detalle_origen": "in a printed part, a hole near the edge breaks sooner: below 3·d, to "
+        "edge_to_review": {"value": 3.0, "unit": "× d", "origin": "proposal",
+                          "origin_detail": "in a printed part, a hole near the edge breaks sooner: below 3·d, to "
                                             "review"},
-        "equilibrio": {"valor": O.EQUILIBRIO, "unidad": "relativa", "origen": "decision_herramienta",
-                       "detalle_origen": "|ΣF| and |ΣM| of the loads of a part against the largest force or moment: "
+        "equilibrium": {"value": O.EQUILIBRIO, "unit": "relative", "origin": "tool_decision",
+                       "origin_detail": "|ΣF| and |ΣM| of the loads of a part against the largest force or moment: "
                                          "above it, the part is not checked in that case"},
-        "cotejo_mm": {"valor": O.COTEJO_MM, "unidad": "mm", "origen": "decision_herramienta",
-                      "detalle_origen": "the center of the connections of each cut, with our own kinematics, against "
-                                        "punto_mm of the loads file"},
-        "area_min_seccion_mm2": {"valor": O.AREA_MIN_MM2, "unidad": "mm²", "origen": "decision_herramienta",
-                                 "detalle_origen": "a station with less solid section than one extrusion line "
+        "cross_check_mm": {"value": O.COTEJO_MM, "unit": "mm", "origin": "tool_decision",
+                      "origin_detail": "the center of the connections of each cut, with our own kinematics, against "
+                                        "point_mm of the loads file"},
+        "min_section_area_mm2": {"value": O.AREA_MIN_MM2, "unit": "mm²", "origin": "tool_decision",
+                                 "origin_detail": "a station with less solid section than one extrusion line "
                                                    "(0.4 × 0.2 mm) is not a section that fails: the stretch leaves the "
                                                    "material; it is not calculated and is left to review "
-                                                   "(`tramo_fuera_del_material`)"},
-        "concentracion": {"valor": "plate formulas", "unidad": "", "origen": "fuente",
-                          "detalle_origen": "hole, and step with radius: Pilkey, Formulas for Stress, Strain, and Structural "
+                                                   "(`stretch_outside_material`)"},
+        "stress_concentration": {"value": "plate formulas", "unit": "", "origin": "source",
+                          "origin_detail": "hole, and step with radius: Pilkey, Formulas for Stress, Strain, and Structural "
                                             "Matrices (2005), 0 ≤ d/W ≤ 1 and 0.1 ≤ h/r ≤ 20; field of the hole: Kirsch (1898); "
                                             "notch: Noda, Takase and Monda (1996), error ≤ 7%. Checked against a plane "
                                             "calculation: from −6% to +26%; hole with shear, from −12% to +41%; sharp slot, "
                                             "up to +55% (D-170)"},
-        "concentracion_hueco": {"valor": "equivalent ellipse", "unidad": "", "origen": "fuente",
-                                "detalle_origen": "long opening, off-center opening and eye with a pin: Pilkey (2005), 0.5 ≤ a/b ≤ 10; "
+        "gap_stress_concentration": {"value": "equivalent ellipse", "unit": "", "origin": "source",
+                                "origin_detail": "long opening, off-center opening and eye with a pin: Pilkey (2005), 0.5 ≤ a/b ≤ 10; "
                                                   "outside that, zone not calculated. Against a plane calculation: long, from −3% to "
                                                   "+6%; window with round corners, from −2% to +22%; next to the edge, from 0 to "
                                                   "+35%; with another hole next to it, from −1% to +28% (D-196)"},
-        "distancia_esquina_viva_mm": {"valor": CO.VIVA_MIN_MM, "unidad": "mm", "origen": "propuesta",
-                                      "detalle_origen": "the stress next to a sharp corner is given at half a wall from it, "
+        "sharp_corner_distance_mm": {"value": CO.VIVA_MIN_MM, "unit": "mm", "origin": "proposal",
+                                      "origin_detail": "the stress next to a sharp corner is given at half a wall from it, "
                                                         "this at least (D-151, D-171): that of a notch with a radius 8 times "
                                                         "that distance (Creager and Paris, 1967)"},
-        "separa_estaciones_mm": {"valor": O.SEPARA_MM, "unidad": "mm", "origen": "decision_herramienta",
-                                 "detalle_origen": "between two stations of a curve, this at least: half a printed line "
+        "station_spacing_mm": {"value": O.SEPARA_MM, "unit": "mm", "origin": "tool_decision",
+                                 "origin_detail": "between two stations of a curve, this at least: half a printed line "
                                                    "(0.4 mm). With 0.05 the safety factors change by 0.3% at most"},
-        "agrupa_mm": {"valor": O.AGRUPA_MM, "unidad": "mm", "origen": "decision_herramienta",
-                      "detalle_origen": "two faces of a station closer than this, joined by material closer than "
+        "group_within_mm": {"value": O.AGRUPA_MM, "unit": "mm", "origin": "tool_decision",
+                      "origin_detail": "two faces of a station closer than this, joined by material closer than "
                                         "this to the plane, are a single branch (a hole separates them)"},
     }
 
 
 def alcance(medido: dict | None) -> dict:
     if medido is None:
-        return {"medido_sobre": "nothing: the request stopped before calculating (the assembly, what it names, its "
+        return {"measured_on": "nothing: the request stopped before calculating (the assembly, what it names, its "
                                 "measurements, the loads, the materials or the prints)",
-                "no_cubre": ["the whole assembly: nothing was calculated", *NO_CUBRE]}
-    return {"medido_sobre": f"cases of the loads file: {medido['casos']}; cuts with forces: {medido['cortes']}; "
-                            f"screws: {medido['tornillos']}; printed parts: {medido['piezas']}, with "
-                            f"{medido['estaciones']} stations per case in all (connection and beam formulas on "
+                "does_not_cover": ["the whole assembly: nothing was calculated", *NO_CUBRE]}
+    return {"measured_on": f"cases of the loads file: {medido['cases']}; cuts with forces: {medido['cuts']}; "
+                            f"screws: {medido['screws']}; printed parts: {medido['parts']}, with "
+                            f"{medido['stations']} stations per case in all (connection and beam formulas on "
                             "the CAD solid, with the concentration of its holes, steps and corners, and the shell "
                             "of the print settings)",
-            "no_cubre": list(NO_CUBRE) + list(medido.get("no_cubre", []))}
+            "does_not_cover": list(NO_CUBRE) + list(medido.get("does_not_cover", []))}
 
 
 __all__ = ["herramientas", "umbrales", "alcance", "NO_CUBRE", "_num"]

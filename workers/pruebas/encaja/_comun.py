@@ -2,12 +2,12 @@
 
 - Sólidos hechos en la prueba con CadQuery (cajas, cajas con agujeros, discos) y escritos a STEP; ninguno entra en el
   repo. Cada pieza se dibuja en coordenadas del conjunto y se lleva a su sistema propio (el de impresión, z = 0 abajo)
-  restando su `colocacion`: así las cotas de la prueba se leen en un solo sistema.
-- Conjuntos y fichas sintéticos con la forma real: validados contra contracts/conjunto.schema.json y
-  contracts/ficha.schema.json antes de usarlos (salvo los que una prueba rompe a propósito).
+  restando su `placement`: así las cotas de la prueba se leen en un solo sistema.
+- Conjuntos y fichas sintéticos con la forma real: validados contra contracts/assembly.schema.json y
+  contracts/datasheet.schema.json antes de usarlos (salvo los que una prueba rompe a propósito).
 - La petición del trabajador montada como la monta el núcleo y el recibo validado contra contracts/ (lo de
   se_imprime/_comun, con la declaración de encaja).
-- La rodilla mínima: el conjunto de contracts/ejemplos/conjunto_rodilla.json con la ficha del XL330 de datasheets/, y un
+- La rodilla mínima: el conjunto de contracts/examples/assembly_knee.json con la ficha del XL330 de datasheets/, y un
   muslo (placa con sus cuatro agujeros y el paso del plato) y una tibia (disco sobre el plato y brazo) hechos aquí.
 
 Sin cadquery estas pruebas no se saltan, fallan: está en workers/pyproject.toml."""
@@ -27,15 +27,15 @@ from talos_trabajadores.encaja import encaja
 
 RAIZ = SC.RAIZ
 CONTRATOS = SC.CONTRATOS
-DECLARACION = json.loads((CONTRATOS / "ordenes" / "encaja.json").read_text(encoding="utf-8"))
-CASOS = json.loads((CONTRATOS / "casos" / "encaja.json").read_text(encoding="utf-8"))["casos"]
+DECLARACION = json.loads((CONTRATOS / "commands" / "fits.json").read_text(encoding="utf-8"))
+CASOS = json.loads((CONTRATOS / "cases" / "fits.json").read_text(encoding="utf-8"))["cases"]
 VERSION = DECLARACION["version"]
-DECLARADOS = {c["codigo"]: c for c in DECLARACION["codigos"]}
-SALIDA = {"pasa": 0, "a_mirar": 0, "falla": 1, "no_evaluable": 2, "rechazado": 2}       # docs/arquitectura.md §4
-ESQUEMA_CONJUNTO = json.loads((CONTRATOS / "conjunto.schema.json").read_text(encoding="utf-8"))
-ESQUEMA_FICHA = json.loads((CONTRATOS / "ficha.schema.json").read_text(encoding="utf-8"))
-EJEMPLO = json.loads((CONTRATOS / "ejemplos" / "conjunto_rodilla.json").read_text(encoding="utf-8"))
-FICHA_XL330_RUTA = "fichas/xl330-m288-t.json"
+DECLARADOS = {c["code"]: c for c in DECLARACION["codes"]}
+SALIDA = {"passes": 0, "to_review": 0, "fails": 1, "not_evaluable": 2, "rejected": 2}       # docs/arquitectura.md §4
+ESQUEMA_CONJUNTO = json.loads((CONTRATOS / "assembly.schema.json").read_text(encoding="utf-8"))
+ESQUEMA_FICHA = json.loads((CONTRATOS / "datasheet.schema.json").read_text(encoding="utf-8"))
+EJEMPLO = json.loads((CONTRATOS / "examples" / "assembly_knee.json").read_text(encoding="utf-8"))
+FICHA_XL330_RUTA = "datasheets/xl330-m288-t.json"
 FICHA_XL330 = json.loads((RAIZ / "datasheets" / Path(FICHA_XL330_RUTA).name).read_text(encoding="utf-8"))
 
 
@@ -63,7 +63,7 @@ def con_agujeros(solido: cq.Workplane, puntos, diametro: float) -> cq.Workplane:
 
 
 def a_su_sistema(solido: cq.Workplane, posicion) -> cq.Shape:
-    """El sólido dibujado en el conjunto, llevado a su sistema propio: menos la posición de su `colocacion`."""
+    """El sólido dibujado en el conjunto, llevado a su sistema propio: menos la posición de su `placement`."""
     return solido.translate(tuple(-p for p in posicion)).val()
 
 
@@ -96,44 +96,44 @@ def stl(forma, destino: Path, tolerancia: float = 0.01, angular: float = 0.1) ->
 # Conjuntos y fichas sintéticos
 # ------------------------------------------------------------------------------------------------------------------
 def pieza(ident: str, posicion=(0, 0, 0), solido: str | None = None) -> dict:
-    return {"id": ident, "solido": solido or f"piezas/{ident}.step", "colocacion": {"posicion_mm": list(posicion)}}
+    return {"id": ident, "solid": solido or f"parts/{ident}.step", "placement": {"position_mm": list(posicion)}}
 
 
 def tornillo(ident: str, une: list, designacion: str, posicion, eje=(0, 0, -1), *, fijacion: str | None = None,
-             rosca_en: str = "tuerca") -> dict:
-    u = {"id": ident, "tipo": "tornillo", "une": list(une),
-         "tornillo": {"designacion": designacion, "cabeza": "alomada", "rosca_en": rosca_en},
-         "posicion_mm": list(posicion), "eje": list(eje)}
+             rosca_en: str = "nut") -> dict:
+    u = {"id": ident, "type": "screw", "joins": list(une),
+         "screw": {"designation": designacion, "head": "button_head", "threads_into": rosca_en},
+         "position_mm": list(posicion), "axis": list(eje)}
     if fijacion:
-        u["fijacion"] = fijacion
+        u["mounting_hole"] = fijacion
     return u
 
 
 def conjunto(piezas: list, **resto) -> dict:
-    return {"formato": "talos-conjunto/1", "nombre": "prueba", "piezas": piezas, **resto}
+    return {"format": "talos-assembly/1", "name": "prueba", "parts": piezas, **resto}
 
 
-def ficha_bloque(caja_min=(-5, -5, -10), caja_max=(5, 5, 0), fijaciones=(), estado: str = "medido") -> dict:
-    """Una ficha `pasivo` de un bloque, con las fijaciones dadas y todos sus datos en `estado`."""
-    nota = {"nota": "medido con calibre en la prueba"} if estado in ("medido", "supuesto") else {}
-    fuente = {"fuente": "hoja"} if estado == "fuente" else {}
+def ficha_bloque(caja_min=(-5, -5, -10), caja_max=(5, 5, 0), fijaciones=(), estado: str = "measured") -> dict:
+    """Una ficha `passive` de un bloque, con las fijaciones dadas y todos sus datos en `estado`."""
+    nota = {"note": "medido con calibre en la prueba"} if estado in ("measured", "assumed") else {}
+    fuente = {"source": "hoja"} if estado == "source" else {}
 
     def dato(valor):
-        return {"valor": valor, "estado": estado, **fuente, **nota}
+        return {"value": valor, "status": estado, **fuente, **nota}
     x, y, z = (b - a for a, b in zip(caja_min, caja_max))
-    return {"formato": "talos-ficha/1", "nombre": "bloque", "fabricante": "prueba", "tipo": "pasivo",
-            "fuentes": [{"id": "hoja", "titulo": "Hoja de la prueba", "url": "https://example.com/hoja",
-                         "leida": "2026-11-29"}],
-            "masa_g": dato(10), "caja_mm": {"x": dato(x), "y": dato(y), "z": dato(z)},
-            "formas": [{"tipo": "caja", "parte": "cuerpo", "min": list(caja_min), "max": list(caja_max),
-                        "estado": estado, **fuente, **nota}],
-            "fijaciones": [{"id": f["id"], "en": f.get("en", "cuerpo"), "posicion_mm": dato(list(f["posicion"])),
-                            "eje": list(f.get("eje", (0, 0, -1))),
-                            "rosca": {"tipo": f.get("tipo", "metrica"), "designacion": dato("M2"),
-                                      "profundidad_util_mm": dato(f["profundidad"]),
-                                      **({"tramo_libre_mm": dato(f["tramo_libre"])} if "tramo_libre" in f else {}),
-                                      **({"diametro_agujero_mm": dato(f["diametro"])} if "diametro" in f else {})},
-                            "par_apriete_nm": dato(0.2)} for f in fijaciones]}
+    return {"format": "talos-datasheet/1", "name": "bloque", "manufacturer": "prueba", "type": "passive",
+            "sources": [{"id": "hoja", "title": "Hoja de la prueba", "url": "https://example.com/hoja",
+                         "read_on": "2026-11-29"}],
+            "mass_g": dato(10), "box_mm": {"x": dato(x), "y": dato(y), "z": dato(z)},
+            "shapes": [{"type": "box", "component_part": "body", "min": list(caja_min), "max": list(caja_max),
+                        "status": estado, **fuente, **nota}],
+            "mounting_holes": [{"id": f["id"], "on": f.get("on", "body"), "position_mm": dato(list(f["posicion"])),
+                            "axis": list(f.get("axis", (0, 0, -1))),
+                            "thread": {"type": f.get("type", "metric"), "designation": dato("M2"),
+                                      "usable_depth_mm": dato(f["profundidad"]),
+                                      **({"free_length_mm": dato(f["tramo_libre"])} if "tramo_libre" in f else {}),
+                                      **({"hole_diameter_mm": dato(f["diametro"])} if "diametro" in f else {})},
+                            "tightening_torque_nm": dato(0.2)} for f in fijaciones]}
 
 
 def dos_piezas(**cambios) -> tuple:
@@ -143,12 +143,12 @@ def dos_piezas(**cambios) -> tuple:
     10 mm. Holgura «placas» de 0 mm entre las dos. Pasa limpio. `cambios` sustituye claves del conjunto."""
     placa = con_agujeros(caja(-10, -10, 0, 10, 10, 3), [(0, 0)], AGUJERO)
     c = conjunto([pieza("abajo"), pieza("arriba", (0, 0, 3))], base="abajo",
-                 uniones=[tornillo("t1", ["arriba", "abajo"], "M2x8", (0, 0, 6))],
-                 holguras=[{"nombre": "placas", "entre": ["arriba", "abajo"], "minimo_mm": 0, "origen": "propuesta"}],
-                 montaje=[{"paso": "placa_de_arriba", "mueve": ["arriba"], "direccion": [0, 0, -1], "recorrido_mm": 10},
-                          {"paso": "tornillo", "mueve": ["t1"], "direccion": [0, 0, -1], "recorrido_mm": 10}])
+                 connections=[tornillo("t1", ["arriba", "abajo"], "M2x8", (0, 0, 6))],
+                 clearances=[{"name": "placas", "between": ["arriba", "abajo"], "min_mm": 0, "origin": "proposal"}],
+                 assembly_steps=[{"step": "placa_de_arriba", "moves": ["arriba"], "direction": [0, 0, -1], "travel_mm": 10},
+                          {"step": "screw", "moves": ["t1"], "direction": [0, 0, -1], "travel_mm": 10}])
     c.update(cambios)
-    return c, {"piezas/abajo.step": placa.val(), "piezas/arriba.step": placa.val()}
+    return c, {"parts/abajo.step": placa.val(), "parts/arriba.step": placa.val()}
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -179,18 +179,18 @@ def rodilla(plato: str = "M2x5") -> dict:
     """El conjunto del ejemplo con los tornillos del plato en `plato` (el ejemplo lleva M2x6, que entra justo los
     3 mm de agujero que da el plano)."""
     c = copy.deepcopy(EJEMPLO)
-    for u in c["uniones"]:
+    for u in c["connections"]:
         if u["id"].startswith("tibia_plato"):
-            u["tornillo"]["designacion"] = plato
+            u["screw"]["designation"] = plato
     return c
 
 
 def posicion_de(c: dict, ident: str):
-    return next(p for p in c["piezas"] if p["id"] == ident)["colocacion"]["posicion_mm"]
+    return next(p for p in c["parts"] if p["id"] == ident)["placement"]["position_mm"]
 
 
 def probeta(guion: str, carpeta: Path) -> dict:
-    """El JSON de `<python> <guion> --salida <carpeta>` (la probeta de un caso, por su orden, como el corredor de
+    """El JSON de `<python> <guion> --output <carpeta>` (la probeta de un caso, por su orden, como el corredor de
     casos del núcleo): el mismo camino que medir/_comun.probeta."""
     return SC._orden(SC.RAIZ / guion, carpeta)
 
@@ -200,7 +200,7 @@ def probeta(guion: str, carpeta: Path) -> dict:
 # ------------------------------------------------------------------------------------------------------------------
 def montar(lanzar: Path, base: Path, entradas: list, parametros: dict | None = None,
            umbrales: dict | None = None) -> dict:
-    return SC.montar(lanzar, base, entradas, parametros, umbrales, orden="encaja", version=VERSION)
+    return SC.montar(lanzar, base, entradas, parametros, umbrales, orden="fits", version=VERSION)
 
 
 def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
@@ -208,11 +208,11 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
 
 
 class ConCarpeta(SC.ConCarpeta):
-    """t/lanzar (lo que da quien lanza), t/<nombre>/entradas (la carpeta base de copias) y t/<nombre>/salida."""
+    """time/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
 
     def escribir(self, c: dict, solidos: dict, fichas: dict | None = None, *, validar: bool = True,
-                 nombre_conjunto: str = "conjunto.json") -> list:
-        """Escribe en t/lanzar el conjunto, los STEP de `solidos` ({ruta: forma de CadQuery en su sistema}; con ruta
+                 nombre_conjunto: str = "assembly.json") -> list:
+        """Escribe en time/submit el conjunto, los STEP de `solidos` ({ruta: forma de CadQuery en su sistema}; con ruta
         `.stl`, la pieza en STL: `stl`) y las fichas ({ruta: dict}); → las entradas [(papel, ruta)]. Con `validar`, el
         conjunto y las fichas tienen que cumplir su esquema."""
         fichas = fichas or {}
@@ -227,13 +227,13 @@ class ConCarpeta(SC.ConCarpeta):
         for ruta, f in fichas.items():
             (self.lanzar / ruta).parent.mkdir(parents=True, exist_ok=True)
             (self.lanzar / ruta).write_text(json.dumps(f, ensure_ascii=False, indent=1), encoding="utf-8")
-        return [("conjunto", nombre_conjunto), *(("solido", r) for r in solidos), *(("ficha", r) for r in fichas)]
+        return [("assembly", nombre_conjunto), *(("solid", r) for r in solidos), *(("datasheet", r) for r in fichas)]
 
     def correr(self, entradas: list, parametros: dict | None = None, umbrales: dict | None = None, *,
                nombre: str = "trabajo", lanzar: Path | None = None) -> tuple:
-        """(recibo, trabajo, salida) de encaja sobre las entradas de `lanzar` (por defecto t/lanzar); el recibo ya
+        """(recibo, trabajo, salida) de encaja sobre las entradas de `lanzar` (por defecto time/submit); el recibo ya
         validado contra el contrato, con las etapas de la primera a la última."""
-        base, salida = self.t / nombre / "entradas", self.t / nombre / "salida"
+        base, salida = self.t / nombre / "inputs", self.t / nombre / "output"
         base.mkdir(parents=True)
         trabajo = montar(lanzar or self.lanzar, base, entradas, parametros, umbrales)
         etapas = []
@@ -241,7 +241,7 @@ class ConCarpeta(SC.ConCarpeta):
         self.assertEqual([], errores_de_contrato(rec, trabajo, salida), json.dumps(rec, ensure_ascii=False)[:3000])
         self.assertEqual(etapas[0][0], 1)
         self.assertEqual(etapas[-1][0], etapas[-1][1])
-        self.assertEqual(SALIDA[rec["veredicto"]], SALIDA[DECLARADOS[rec["codigo"]]["veredicto"]])
+        self.assertEqual(SALIDA[rec["verdict"]], SALIDA[DECLARADOS[rec["code"]]["verdict"]])
         return rec, trabajo, salida
 
     def encaja(self, c: dict, solidos: dict, fichas: dict | None = None, parametros: dict | None = None, *,
@@ -257,7 +257,7 @@ class ConCarpeta(SC.ConCarpeta):
         c = c or rodilla()
         m = muslo_ if muslo_ is not None else muslo()
         t = tibia_ if tibia_ is not None else tibia()
-        solidos = {"piezas/muslo.step": a_su_sistema(m, posicion_de(c, "muslo")),
-                   "piezas/tibia.step": a_su_sistema(t, posicion_de(c, "tibia"))}
+        solidos = {"parts/muslo.step": a_su_sistema(m, posicion_de(c, "muslo")),
+                   "parts/tibia.step": a_su_sistema(t, posicion_de(c, "tibia"))}
         return self.encaja(c, solidos, fichas if fichas is not None else {FICHA_XL330_RUTA: FICHA_XL330}, parametros,
                            validar=validar, nombre=nombre)
