@@ -41,7 +41,8 @@ This is a small team: an answer can take some days. A short reminder in the issu
 - **Documentation** is in English.
 - **Code:** new code is in English, names and comments, also in a file that is still in Spanish. Most of the
   codebase is: do not translate it in the same pull request as another change. The names that others use (commands,
-  fields and codes of the contracts, file names) are all in English: a Spanish one is a mistake.
+  fields and codes of the contracts, file names) are all in English: a Spanish one is a mistake, and
+  `scripts/old_names.py` fails if one of the old ones comes back.
 - **New text that a person reads** (terminal, receipts, app) is in English too, even next to messages still in Spanish.
   In the app, add it in both languages.
 - **Commit messages, branch names and new rows of [`DECISIONS.md`](DECISIONS.md)** are in English.
@@ -76,6 +77,7 @@ aa-exec -p talos-electron -- bash scripts/check.sh
 
   ```sh
   python3 scripts/prohibidos.py                       # after committing: it checks HEAD
+  python3 scripts/old_names.py                        # the same: no Spanish name of the old ones comes back
   python3 -m unittest discover -s scripts/pruebas
   bash workers/probar.sh --setup-only                 # sets up .venv/ (Python 3.10 and the pinned libraries)
   .venv/bin/python -m unittest discover -s contracts/pruebas   # .venv/ already has jsonschema

@@ -62,7 +62,7 @@ class Recibo(C.ConCarpeta):
         self.assertEqual((r["inputs"]["3mf"]["path"], r["inputs"]["stl"][0]["path"]), ("cubo.3mf", "cubo.stl"))
         r = analizar(f, [s])
         self.assertEqual(C.rutas_absolutas(r, (str(self.t), str(Path.home()))), [])
-        self.assertNotIn("ruta_absoluta", r["inputs"]["3mf"])
+        self.assertEqual(set(r["inputs"]["3mf"]), {"path", "sha256"})              # and no other path
 
     def test_un_fallo_inesperado_es_no_evaluable_con_traza_sin_rutas_del_equipo(self):
         f, s = self.cubo()

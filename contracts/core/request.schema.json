@@ -39,7 +39,7 @@
   },
   "$defs": {
     "threshold": {
-      "description": "The same threshold as in contracts/recibo.schema.json.",
+      "description": "The same threshold as in contracts/receipt.schema.json.",
       "type": "object",
       "additionalProperties": false,
       "required": ["value", "origin"],

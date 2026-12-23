@@ -205,7 +205,7 @@ the package (`pruebas/paquete/`); `--install-local` installs without administrat
   recommended one is to install the .deb. The other gives the AppImage an AppArmor profile for its path:
   `printf '%s\n' '<línea 1 del perfil>' … | sudo sh -c '…'` (the warning gives the whole command). It carries the
   profile's text inside (`talos-appimage-<10 hex>`): what the administrator loads is what is pasted, without running the
-  AppImage. `TALOS….AppImage --perfil-apparmor` writes that same profile, only for reading. Drawback: the file is in a
+  AppImage. `TALOS….AppImage --apparmor-profile` writes that same profile, only for reading. Drawback: the file is in a
   user folder, so any program of theirs could put itself in its place and use the permission; if the AppImage is moved,
   it has to be repeated. Each way out appears only if it works on that machine (the .deb if there is `apt`; the profile
   if what restricts is AppArmor). To remove it:

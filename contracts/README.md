@@ -14,7 +14,7 @@
 | `loads.schema.json` | The **loads file** (`talos-loads/1`): what `simulate` leaves in `output/loads.json` for `holds` |
 | `examples/loads_knee.json` | The loads file of the knee from `test_parts/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
 | `materials.schema.json` | The **materials table** (`talos-materials/1`) of `holds`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`source` or `test_part`) and its source, and whether it is confirmed with a test part. The default one ships with the command (`workers/talos_trabajadores/aguanta/materials.json`: PLA and PETG from the Bambu Lab datasheets) |
-| `nucleo/` | Formats of the core (request, job, state, executors, explanation, stages, machine check) and their codes (`codes.json`) |
+| `core/` | Formats of the core (request, job, state, executors, explanation, stages, machine check) and their codes (`codes.json`) |
 
 ## Where v0.2 comes from
 
@@ -425,7 +425,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   datasheet not confirmed with one in hand (that is why the healthy knee gives «to_review»), the shape of the screw heads
   (assumed) and what happens between two angles of the sweep or off the straight path of each assembly step.
 - **The part in STL (v0.12)** [C, 2-12-2026]. Through the tables, the seven new cases (four of `measure`, three of
-  `fits`) through the three faces, in the counts above. Against the operation, 58 tests (`mesh/test_lectura.py` 22,
+  `fits`) through the three faces, in the counts above. Against the operation, 58 tests (`malla/test_lectura.py` 22,
   `medir/test_malla.py` 13, `encaja/test_malla.py` 21, `simula/test_malla.py` 2): hostile reading, each rejection, exact
   measurements, the F2a control (30 × 20 × 10 box with a Ø6 hole: 5 717.3738 mm³ in fine STL against 5 717.2567 exact;
   clearance of the Ø5 pin, 0.499844 against 0.5; with Ø6.2, 19.1558 mm³ in common against 19.1637 by calculation),

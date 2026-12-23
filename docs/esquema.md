@@ -104,7 +104,7 @@ has already been checked stays in view.
 | **View** a zone | «Show me where it fails» | Slot 10 | Nothing |
 | **Receipt cross-check** (C11) | «Is this receipt really the one that came out?» | Done (D-140): in the core, before giving a receipt as input to another command. A new command that receives receipts only marks them in its declaration (`x-receipt-of`) | Nothing. It does not protect against whoever writes in the state folder |
 
-Cost in time: each new check lengthens the CI's `engine` job (~37 min on 19-12; its cap is now 75 min), and the month's
+Cost in time: each new check lengthens the CI's `motor` job (~37 min on 19-12; its cap is now 75 min), and the month's
 minutes are limited. That is why D-094 goes **before** the first one, and each new command says in its PR how many minutes it adds.
 
 ## 6. Order
