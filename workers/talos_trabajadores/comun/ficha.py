@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 
 from .codigos import Parada
@@ -24,7 +25,7 @@ def _mal(ruta: str, motivo: str) -> Parada:
 
 
 def _numero(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) <= sys.float_info.max   # math.isfinite fails with a huge int
 
 
 def _vec3(forma: dict, clave: str, donde: str) -> str | None:

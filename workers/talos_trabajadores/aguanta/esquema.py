@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 from importlib import resources
 
 IGNORADAS = {"$schema", "$id", "title", "description", "$defs"}
@@ -35,7 +36,7 @@ def _tipo(v, t: str) -> bool:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return False
     if t == "number":
-        return math.isfinite(v)
+        return abs(v) <= sys.float_info.max                        # math.isfinite fails with a huge int
     if t == "integer":
         return isinstance(v, int) or (math.isfinite(v) and float(v).is_integer())
     raise ValueError(f"tipo de esquema desconocido: {t}")
