@@ -163,7 +163,9 @@ class SinDatos(ConProyecto):
                     paso, veces = re.subn(r"PhysX \(.*has not been measured\.", PHYSX_ANTES, paso)
                     self.assertEqual(1, veces)
                 textos = [claves, paso, comprobado, supuestos, no_cubre, avisos]
-                self.assertEqual(es, huella(json.dumps(textos, ensure_ascii=False).encode()))
+                # The folder of that README had another name then (D-370).
+                dicho = json.dumps(textos, ensure_ascii=False).replace("workers/README.md", "trabajadores/README.md")
+                self.assertEqual(es, huella(dicho.encode()))
 
     def test_sin_datos_no_dice_que_talos_no_use_la_medida_del_xl330_ni_que_isaac_lab_sea_siempre_physx(self):
         """La ficha del XL330 que viene con TALOS la trae y se usa: a este robot le falta porque la de SU motor no la trae."""
