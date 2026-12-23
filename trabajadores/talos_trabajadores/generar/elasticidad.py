@@ -137,7 +137,7 @@ class Modelo:
         F, Mo = self.resultante(f.ravel(), punto)
         error = np.linalg.norm(F - fuerza) + np.linalg.norm(Mo - momento) / max(1.0, float(np.abs(r).max()))
         if error > 1e-6 * (np.linalg.norm(fuerza) + np.linalg.norm(momento) / max(1.0, float(np.abs(r).max()))) + 1e-12:
-            raise NoSeResuelve("una carga no se puede repartir en su zona (sus nodos están en línea)")
+            raise NoSeResuelve("a load cannot be spread over its area (its nodes are in a line)")
         return f.ravel()
 
 
@@ -173,7 +173,7 @@ def _union(modelo: Modelo, rigidos: list) -> tuple:
     atado = np.zeros(n, dtype=bool)
     for r in rigidos:
         if atado[r.nodos].any():
-            raise NoSeResuelve("dos zonas rígidas comparten nodos")
+            raise NoSeResuelve("two rigid areas share nodes")
         atado[r.nodos] = True
     libres = np.nonzero(~atado)[0]
     filas, cols, vals = [], [], []
@@ -216,7 +216,7 @@ class Solucion:
 def resolver(modelo: Modelo, f: np.ndarray, rigidos: list, *, avisa=None) -> Solucion:
     """K·u = f con las partes rígidas. `f`: fuerzas en los nodos (las de un rígido suelto, en los suyos)."""
     if not any(r.sujeto for r in rigidos):
-        raise NoSeResuelve("la pieza no está sujeta por ningún sitio")
+        raise NoSeResuelve("the part is not held anywhere")
     K = modelo.K
     T, libres = _union(modelo, rigidos)
     A = (T.T @ (K @ T)).tocsr()
@@ -230,7 +230,7 @@ def resolver(modelo: Modelo, f: np.ndarray, rigidos: list, *, avisa=None) -> Sol
     norma = float(np.linalg.norm(b))
     residuo = float(np.linalg.norm(A @ x - b)) / norma if norma > 0 else 0.0
     if info != 0 or not np.isfinite(x).all() or residuo > 100 * RESIDUO:
-        raise NoSeResuelve(f"el cálculo no converge (residuo {residuo:.1e} tras {cuenta[0]} vueltas)")
+        raise NoSeResuelve(f"the calculation does not converge (residual {residuo:.1e} after {cuenta[0]} iterations)")
     u = T @ x
     r = K @ u - f
     atados = np.zeros(modelo.n, dtype=bool)
@@ -273,7 +273,7 @@ class _DosNiveles:
         try:
             self.lu = spl.splu(Ac, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
         except RuntimeError as e:
-            raise NoSeResuelve("la pieza no está bien sujeta: el sistema es singular") from e
+            raise NoSeResuelve("the part is not held well: the system is singular") from e
         self.d = 1.0 / A.diagonal()
         self.lmax = 1.1 * self._lambda()
 
@@ -357,7 +357,7 @@ def _orden_aristas(modelo: Modelo) -> list:
                 if np.allclose(x[d[k]], (p[t[i]] + p[t[j]]) / 2, atol=1e-9 * (1 + np.abs(p).max())):
                     pares.append((i, j))
     if len(pares) != 6:
-        raise RuntimeError("no se reconoce el orden de las aristas de scikit-fem")
+        raise RuntimeError("the edge order of scikit-fem is not recognized")
     return pares
 
 
