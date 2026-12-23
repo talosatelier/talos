@@ -6,7 +6,7 @@
 
 import { motivoColocacionNoValida, type Colocacion, type Vec3 } from '../dominio/colocacion.ts'
 import type {
-  ApoyoSimulacion, Aviso, CampoSimulacion, CargaAplicada, ComponenteDelConjunto, ConjuntoEnLista, ConjuntoLeido, ConjuntoServido, DatosRef,
+  ApoyoSimulacion, Aviso, CampoSimulacion, CargaAplicada, CargaDelConjunto, ComponenteDelConjunto, ConjuntoEnLista, ConjuntoLeido, ConjuntoServido, DatosRef,
   EntradaResumen, Falta, FichaServida, MallaDePieza, MallaSimulacion, PiezaDelConjunto, PiezaServida, PresentacionSimulacion, Proyecto,
   ReciboEntero, ReciboRaro, ReciboResumen, Recibos, Salud, Simulacion, SimulacionRara, Simulaciones, Sobre, Umbral, UnionDelConjunto,
 } from './tipos.ts'
@@ -148,6 +148,14 @@ function leerConjuntoJson(v: unknown): ConjuntoLeido {
       posicion_mm: campo(u, 'posicion_mm'), eje: campo(u, 'eje'),
     }
   })
+  const cargas: CargaDelConjunto[] = deLista('cargas').map((c, i) => {
+    if (!esObjeto(c)) {
+      raros.push(`cargas[${i}] ${t('datos.que.objeto')}`)
+      return { id: null, masa_g: null }
+    }
+    const masa = campo(c, 'masa_g')
+    return { id: idDe(c), masa_g: typeof masa === 'number' && Number.isFinite(masa) && masa > 0 ? masa : null }
+  })
   const g = campo(v, 'gravedad')
   let gravedad: Vec3 | null = null
   if (g !== undefined && g !== null) {
@@ -155,7 +163,7 @@ function leerConjuntoJson(v: unknown): ConjuntoLeido {
     else raros.push(`gravedad ${t('datos.que.gravedad')}`)
   }
   const nombre = texto(campo(v, 'nombre'))
-  return { nombre: nombre !== null && nombre.trim() !== '' ? nombre : null, gravedad, piezas, componentes, uniones, montaje: campo(v, 'montaje'), raros, listasRaras }
+  return { nombre: nombre !== null && nombre.trim() !== '' ? nombre : null, gravedad, piezas, componentes, uniones, cargas, montaje: campo(v, 'montaje'), raros, listasRaras }
 }
 
 function mallaDePieza(m: unknown, donde: string): MallaDePieza {
