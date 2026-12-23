@@ -72,7 +72,7 @@ test('la conversación: dos voces, herramienta con su resultado, trozos sustitui
   assert.equal(c.escribiendo, '')
   c.aplicar(ev(7, { tipo: 'agente.usa_herramienta', id: 'h1', nombre: 'Read', entrada: '{"file_path":"/p/servo.json"}' }))
   c.aplicar(ev(8, { tipo: 'agente.resultado', id: 'h1', error: false, contenido: '22 mm', recortado: false }))
-  c.aplicar(ev(9, { tipo: 'agente.error', codigo: 'reintento', texto: 'Trying again (1 of 10)' }))
+  c.aplicar(ev(9, { tipo: 'agente.error', codigo: 'reintento', texto: 'Reintentando (1 de 10)' }))
   assert.deepEqual(c.lineas.map((l) => l.clase), ['persona', 'agente', 'herramienta', 'error'])
   const h = c.lineas[2]!
   assert.deepEqual(h.clase === 'herramienta' && h.resultado, { error: false, contenido: '22 mm', recortado: false })

@@ -79,6 +79,7 @@ export const MOTOR: Traduccion<typeof ES> = {
   'motor.copia.porque.ENOTEMPTY': 'something appeared inside while it was being brought back',
   'motor.copia.porque.ENOTDIR': 'there is a file on the way where a folder should be',
   'motor.copia.porque.EBUSY': 'it is in use',
+  'motor.copia.porque.movido': 'the project has moved',
   'motor.copia.porque.otro': 'system error',
   'motor.copia.por.carpetaNoTraida': '{ruta} was not brought back',
   'motor.copia.por.carpetaQuitada': 'you removed or moved {ruta} while the command was running',

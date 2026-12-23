@@ -161,6 +161,8 @@ export interface Corrida {
   quedaVivo?: true
   /** El pid (de fuera) del proceso 1 del encierro, si bwrap lo ha dicho: ya ha acabado, y con él todo lo de dentro. */
   dentro?: number
+  /** The sandbox program could not even be started: the system's error (what the person reads goes through the dictionary). */
+  sinLanzar?: string
 }
 
 /** El estado (campo 3) y el arranque (campo 22) de un proceso, o null si ya no está. */
@@ -214,7 +216,7 @@ export function correrEncerrado(e: Encierro, orden: string[], o: { plazoMs: numb
       h = spawn(e.programa, [...argumentosBwrap(e, { soloLectura: o.soloLectura, copia: o.copia }), '--info-fd', '3', '--', ...orden], { stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: {} })
     } catch (err) {
       // E2BIG y parecidos salen aquí, no en «error»: sin esto el turno acabaría en «Error del motor».
-      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${(err as Error).message}`, recortada: false, porPlazo: false, parada: false })
+      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${(err as Error).message}`, recortada: false, porPlazo: false, parada: false, sinLanzar: (err as Error).message })
       return
     }
     let cabeza = ''
@@ -267,7 +269,7 @@ export function correrEncerrado(e: Encierro, orden: string[], o: { plazoMs: numb
     h.on('error', (err) => {
       clearTimeout(plazo)
       o.senal?.removeEventListener('abort', alParar)
-      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${err.message}`, recortada: false, porPlazo: false, parada })
+      ok({ codigo: null, senal: null, salida: `The sandbox could not be started: ${err.message}`, recortada: false, porPlazo: false, parada, sinLanzar: err.message })
     })
     h.on('close', (codigo, senal) => {
       clearTimeout(plazo)
@@ -286,7 +288,7 @@ export async function probarEncierro(e: Encierro): Promise<string | null> {
   if (!existsSync(e.programa)) return tr('resto.encierro.noEsta', { programa: e.programa })
   const r = await correrEncerrado(e, ['/bin/sh', '-c', 'exit 0'], { plazoMs: 10_000, soloLectura: true })
   if (r.codigo === 0) return null
-  return r.porPlazo ? tr('resto.noContesta', { s: 10 }) : tr('resto.saleCon', { codigo: String(r.codigo ?? r.senal), salida: r.salida.trim().slice(0, 300) })
+  return r.porPlazo ? tr('resto.noContesta', { s: 10 }) : tr('resto.saleCon', { codigo: String(r.codigo ?? r.senal), salida: (r.sinLanzar === undefined ? r.salida : tr('resto.encierro.noLanza', { error: r.sinLanzar })).trim().slice(0, 300) })
 }
 
 /**

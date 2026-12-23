@@ -100,6 +100,10 @@ test('encierro: bwrap funciona aquí; los argumentos llevan sin red, sin entorno
   const ro = (p: string) => a.some((x, i) => x === '--ro-bind' && a[i + 1] === p)
   assert.ok(ro(m.estado) && ro(join(m.proyecto, '.git')))
   assert.equal(await probarEncierro({ ...m.ent.encierro, programa: '/no/esta/bwrap' }), 'no está /no/esta/bwrap')
+  // A program that is there but cannot be started (a file without permission to run).
+  const sinPermiso = join(m.proyecto, 'bwrap')
+  writeFileSync(sinPermiso, '', { mode: 0o600 })
+  assert.match((await probarEncierro({ ...m.ent.encierro, programa: sinPermiso })) ?? '', /No se ha podido lanzar el encierro: spawn .*EACCES/)
 })
 
 test('encierro: la orden escribe en el proyecto, lee el estado y no lo escribe, no toca los hooks de git, no ve el entorno ni la red', { skip: sinBwrap }, async (t) => {

@@ -144,11 +144,11 @@ export function crearPega(o: OpcionesPega = {}): Pega {
   /** Lo que la persona mandó, con cada foto y su comentario, como lo cuenta el lanzador. */
   const dijo = (a: AgentePega, texto: string, fotos: { tipo: string; datos: Uint8Array; comentario?: string }[] = []) => {
     if (texto.trim() === '' && fotos.length === 0) throw new Fallo('mensaje_no_valido', 'the message is empty')
-    if (fotos.length > 8) throw new Fallo('tope', 'At most 8 photos per message.')
+    if (fotos.length > 8) throw new Fallo('tope', 'Como mucho 8 fotos por mensaje.')
     const de = `fotos/2026-12-20-1433${a.fotos ? `-${Object.keys(a.fotos).length}` : ''}`
     const adjuntas = fotos.map((f, i) => {
       if (!(f.datos instanceof Uint8Array)) throw new Fallo('mensaje_no_valido', 'photo: `datos` is not bytes')
-      if (f.datos.length > 5 * 1024 * 1024) throw new Fallo('tope', 'Each photo, at most 5 MiB.')
+      if (f.datos.length > 5 * 1024 * 1024) throw new Fallo('tope', 'Cada foto, como mucho 5 MiB.')
       const ruta = `${de}/foto-${i + 1}.${f.tipo === 'image/png' ? 'png' : f.tipo === 'image/webp' ? 'webp' : 'jpg'}`
       ;(a.fotos ??= {})[ruta] = f.datos
       return { ruta, tipo: f.tipo, comentario: f.comentario ?? '', huella: '0'.repeat(64) }
@@ -216,7 +216,7 @@ export function crearPega(o: OpcionesPega = {}): Pega {
       case 'permiso.responder':
       case 'pregunta.responder': {
         if (!agentes.some((a) => a.pendientes.some((x) => x.peticion === p.peticion))) throw new Fallo('no_existe', 'Esa petición ya no está pendiente.')
-        retirar(p.peticion, p.tipo === 'pregunta.responder' ? 'Answered.' : p.decision === 'no' ? 'Contestado: no.' : p.recordar_en_sesion ? 'Contestado: sí (y recordado en esta sesión para esta herramienta).' : 'Contestado: sí.')
+        retirar(p.peticion, p.tipo === 'pregunta.responder' ? 'Contestada.' : p.decision === 'no' ? 'Contestado: no.' : p.recordar_en_sesion ? 'Contestado: sí (y recordado en esta sesión para esta herramienta).' : 'Contestado: sí.')
         return null
       }
       case 'cuentas.listar': return o.cuentas ?? [{ id: 'suscripcion', nombre: 'Tu sesión de Claude Code', tipo: 'suscripcion' }]

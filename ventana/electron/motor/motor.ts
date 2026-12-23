@@ -244,7 +244,7 @@ class Motor {
       await this.mcp.arrancar(30_000)
       if (this.saliendo) return
       mcp.push({ nombre: 'talos', estado: this.mcp.estado })
-      if (this.mcp.estado !== 'conectado') emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinOrdenes', { motivo: String(this.mcp.motivo) }) })
+      if (this.mcp.estado !== 'conectado') emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinOrdenes', { motivo: this.mcp.motivoPersona }) })
     } else emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinTalosMcp') })
     const propias = Object.values(DEFINICIONES).filter((d) => {
       if (c.permisos === 'estricto' && (d.nombre === 'escribir' || d.nombre === 'editar' || d.nombre === 'terminal')) return false

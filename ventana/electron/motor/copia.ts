@@ -391,6 +391,7 @@ const PORQUE: Record<string, string> = {
   ENOTEMPTY: 'something appeared inside while it was being brought back',
   ENOTDIR: 'there is a file on the way where a folder should be',
   EBUSY: 'it is in use',
+  PROYECTO_MOVIDO: 'the project has moved',
 }
 export const porque = (e: unknown): string => PORQUE[(e as NodeJS.ErrnoException | null)?.code ?? ''] ?? 'system error'
 /** Lo mismo, para la persona (en su idioma). */
@@ -411,6 +412,7 @@ const PORQUE_PERSONA: Readonly<Record<string, ClaveSimple>> = {
   ENOTEMPTY: 'motor.copia.porque.ENOTEMPTY',
   ENOTDIR: 'motor.copia.porque.ENOTDIR',
   EBUSY: 'motor.copia.porque.EBUSY',
+  PROYECTO_MOVIDO: 'motor.copia.porque.movido',
 }
 export const porqueParaPersona = (e: unknown): string => tr(PORQUE_PERSONA[(e as NodeJS.ErrnoException | null)?.code ?? ''] ?? 'motor.copia.porque.otro')
 /** Un tamaño en MiB o GiB, para la persona. */
@@ -430,7 +432,7 @@ class Carpetas {
     const fd = openSync(proyecto, K.O_RDONLY | K.O_DIRECTORY)
     if (rutaAbierta(fd) !== proyecto) {
       closeSync(fd)
-      throw new Error('the project has moved')
+      throw Object.assign(new Error('the project has moved'), { code: 'PROYECTO_MOVIDO' })
     }
     this.raiz = fd
     this.pila = [{ nombre: '', fd, ruta: proyecto }]

@@ -2396,7 +2396,7 @@ export class Lanzador {
     const { a, p } = this.buscarPendiente(peticion)
     if (!p.pregunta) fallo('mensaje_no_valido', tr('lz.esPermiso'))
     this.contestarVia(a, p, { behavior: 'allow', updatedInput: { questions: p.entrada.questions ?? [], answers: { ...respuesta } } })
-    this.quitarPendiente(a, p, 'Answered.')
+    this.quitarPendiente(a, p, tr('lz.contestada'))
     return null
   }
 }

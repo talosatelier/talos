@@ -77,6 +77,7 @@ export const MOTOR = {
   'motor.copia.porque.ENOTEMPTY': 'ha aparecido algo dentro mientras se traía',
   'motor.copia.porque.ENOTDIR': 'en el camino hay un fichero donde iba una carpeta',
   'motor.copia.porque.EBUSY': 'está en uso',
+  'motor.copia.porque.movido': 'el proyecto ha cambiado de sitio',
   'motor.copia.porque.otro': 'error del sistema',
   'motor.copia.por.carpetaNoTraida': 'no se ha traído {ruta}',
   'motor.copia.por.carpetaQuitada': 'has quitado o movido {ruta} mientras corría la orden',

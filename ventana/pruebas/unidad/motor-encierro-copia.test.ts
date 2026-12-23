@@ -608,6 +608,17 @@ test('sin copia posible (las copias caerían dentro del proyecto, p. ej. con la 
   assert.equal(existsSync(join(m.proyecto, '.config')), false, 'no se crea nada en el proyecto')
 })
 
+test('the project folder is swapped for a link while the command runs: nothing is brought back, and the person reads why in their language', { skip: sinHerramientas }, (t) => {
+  const m = montar(t)
+  const p = preparar(m.proyecto, m.copias)
+  assert.ok(!('no' in p))
+  renameSync(m.proyecto, `${m.proyecto}-otro`)
+  symlinkSync(`${m.proyecto}-otro`, m.proyecto)
+  const v = traer(p)
+  assert.deepEqual(v.errores, ['the project could not be opened (the project has moved); nothing was brought back'])
+  assert.deepEqual(v.persona.errores, ['no se ha podido abrir el proyecto (el proyecto ha cambiado de sitio); no se ha traído nada'])
+})
+
 test('muchos repositorios anidados que ya estaban (6000): la orden corre (no hay un --ro-bind por repositorio, K10/K11)', { skip: sinHerramientas, timeout: 120_000 }, async (t) => {
   const m = montar(t)
   m.repo(m.proyecto)

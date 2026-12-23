@@ -3,9 +3,11 @@
 // `mensaje_no_valido`; un tamaño o un número por encima de su tope → `tope`. No hay campo para la carpeta, el
 // ejecutable, el entorno, los servidores MCP fuera del catálogo, los hooks sueltos ni el modo de permisos: lo fija
 // el lanzador. Sin efectos: solo mira el valor que le dan.
+// What the person can cause by typing or attaching goes through the dictionary; the rest is a fault of the page, in English.
 
 import type { Esfuerzo, Foto, Funcion, NivelPermisos, OpcionesCuenta, Perfil, Peticion, Topes } from '../../src/api/agentes.ts'
 import { RE_ID_MODELO } from './proveedores.ts'
+import { t as tr } from '../../src/idioma/idioma.ts'
 
 export const LIMITES = {
   /** §2.5: texto de un mensaje o encargo (bytes en UTF-8). Entra entero en una llamada, que no se puede partir al tope. */
@@ -81,18 +83,18 @@ export function tipoDeFoto(b: Uint8Array): Foto['tipo'] | null {
 function fotos(v: unknown): Foto[] | Fallo {
   if (v === undefined) return []
   if (!Array.isArray(v)) return malo('`fotos` is not a list')
-  if (v.length > LIMITES.fotos) return tope(`At most ${LIMITES.fotos} photos per message.`)
+  if (v.length > LIMITES.fotos) return tope(tr('lz.validar.fotos', { n: LIMITES.fotos }))
   const r: Foto[] = []
   for (const f of v) {
     const o = objeto(f, ['tipo', 'datos'], ['comentario'])
     if (typeof o === 'string') return malo(`photo: ${o}`)
     if (!(o.datos instanceof Uint8Array)) return malo('photo: `datos` is not bytes')
-    if (o.datos.byteLength > LIMITES.fotoBytes) return tope(`Each photo, at most ${LIMITES.fotoBytes / 1024 / 1024} MiB.`)
+    if (o.datos.byteLength > LIMITES.fotoBytes) return tope(tr('lz.validar.fotoGrande', { n: LIMITES.fotoBytes / 1024 / 1024 }))
     if (o.tipo !== 'image/png' && o.tipo !== 'image/jpeg' && o.tipo !== 'image/webp') return malo('photo: only PNG, JPEG or WebP')
     const visto = tipoDeFoto(o.datos)
     if (visto !== o.tipo) return malo('photo: its first bytes are not those of an image of that type')
     if (o.comentario !== undefined && !texto(o.comentario, LIMITES.comentario, true)) {
-      return typeof o.comentario === 'string' && o.comentario.length > LIMITES.comentario ? tope(`The comment on each photo, at most ${LIMITES.comentario} characters.`) : malo('photo: invalid comment')
+      return typeof o.comentario === 'string' && o.comentario.length > LIMITES.comentario ? tope(tr('lz.validar.comentario', { n: LIMITES.comentario })) : malo('photo: invalid comment')
     }
     r.push({ tipo: visto, datos: o.datos, comentario: (o.comentario as string | undefined) ?? '' })
   }
@@ -102,7 +104,7 @@ function fotos(v: unknown): Foto[] | Fallo {
 /** El texto y los comentarios entran en la misma llamada: el tope de tamaño es de todo junto (§2.5). */
 function cabeConSusComentarios(t: string, fs: Foto[]): Fallo | null {
   const bytes = fs.reduce((s, f) => s + bytesUtf8(f.comentario ?? ''), bytesUtf8(t))
-  return bytes > LIMITES.textoBytes ? tope(`The text and the photo comments together are over ${LIMITES.textoBytes / 1024} KiB. Leave part of it in a project file and tell the agent to read it.`) : null
+  return bytes > LIMITES.textoBytes ? tope(tr('lz.validar.todoJunto', { n: LIMITES.textoBytes / 1024 })) : null
 }
 
 /**
@@ -111,11 +113,11 @@ function cabeConSusComentarios(t: string, fs: Foto[]): Fallo | null {
  */
 export const esOrden = (s: string): boolean => /^\s*\/[^\s/]+(\s|$)/.test(s)
 
-function textoDeMensaje(v: unknown, campo: string): string | Fallo {
+function textoDeMensaje(v: unknown, campo: 'task' | 'message'): string | Fallo {
   if (typeof v !== 'string') return malo(`the ${campo} is not text`)
-  if (bytesUtf8(v) > LIMITES.textoBytes) return tope(`The ${campo} is over ${LIMITES.textoBytes / 1024} KiB. Leave it in a project file and tell the agent to read it.`)
+  if (bytesUtf8(v) > LIMITES.textoBytes) return tope(tr(campo === 'task' ? 'lz.validar.encargoLargo' : 'lz.validar.mensajeLargo', { n: LIMITES.textoBytes / 1024 }))
   if (v.includes('\u0000')) return malo(`the ${campo} has a null character`)
-  if (esOrden(v)) return malo(`The ${campo} starts with “${v.trim().split(/\s/)[0]!.slice(0, 40)}”, which is a Claude Code command and not a message: it is not sent. If it is text for the agent, put a word in front.`)
+  if (esOrden(v)) return malo(tr(campo === 'task' ? 'lz.validar.encargoOrden' : 'lz.validar.mensajeOrden', { orden: v.trim().split(/\s/)[0]!.slice(0, 40) }))
   return v
 }
 
@@ -203,7 +205,7 @@ function proveedorYClave(o: Record<string, unknown>): { proveedor: string; clave
   if (typeof o.proveedor !== 'string' || !RE_PROVEEDOR.test(o.proveedor)) return malo('invalid provider')
   const r: { proveedor: string; clave?: string; opciones?: OpcionesCuenta } = { proveedor: o.proveedor }
   if (o.clave !== undefined) {
-    if (typeof o.clave !== 'string' || !RE_CLAVE.test(o.clave)) return malo('the key does not look like a key (8 to 400 characters, no spaces)')
+    if (typeof o.clave !== 'string' || !RE_CLAVE.test(o.clave)) return malo(tr('lz.validar.clave'))
     r.clave = o.clave
   }
   if (o.opciones !== undefined) {
@@ -381,7 +383,7 @@ export function validarPeticion(v: unknown): Resultado<Peticion> {
       const o = forma(['nombre', 'clave_api'])
       if (typeof o === 'string') return malo(o)
       if (!texto(o.nombre, 60) || o.nombre.trim() === '') return malo('invalid account name')
-      if (typeof o.clave_api !== 'string' || !/^[A-Za-z0-9_-]{20,400}$/.test(o.clave_api)) return malo('the API key does not look like a key')
+      if (typeof o.clave_api !== 'string' || !/^[A-Za-z0-9_-]{20,400}$/.test(o.clave_api)) return malo(tr('lz.validar.claveApi'))
       return { ok: true, peticion: { id, tipo, nombre: o.nombre, clave_api: o.clave_api } }
     }
     case 'perfil.guardar': {
