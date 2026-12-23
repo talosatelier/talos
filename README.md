@@ -219,7 +219,10 @@ talos explicar                                  # which checks can run here
 talos explicar se-imprime                       # what it needs: fields, files, codes
 talos medir args.json --hasta-acabar            # run a check and wait for its receipt (se-imprime also needs BAMBU_APPIMAGE)
 talos etapas .                                  # which stage of the project comes next
+talos exportar . conjunto                       # conjunto.json as a robot for MuJoCo (USD: --formato usd); a demo, not a check
 ```
+
+In the last two, `.` is the folder of a project: run them from there, not from the repository.
 
 ## Repository layout
 
