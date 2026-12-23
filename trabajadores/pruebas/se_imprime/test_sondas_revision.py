@@ -252,8 +252,8 @@ class SondasDeLaRevision(ConNeutro):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
                 self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "parte_sobre_soporte"), rec["mensaje"])
-                self.assertIn("«flotante»", rec["mensaje"])
-                self.assertIn("va entera sobre soporte", rec["mensaje"])
+                self.assertIn("“flotante”", rec["mensaje"])
+                self.assertIn("sits entirely on support", rec["mensaje"])
         rec = self.x["voladizo_soporte"]["rec"]
         self.assertNotEqual(rec["codigo"], "parte_sobre_soporte", rec["mensaje"])
         self.assertIn(rec["veredicto"], ("pasa", "a_mirar"), rec["mensaje"])

@@ -177,10 +177,10 @@ class Pasa(ConPuerta):
     def test_rango_de_capas_no_da_nunca_0(self):
         rc, txt, _ = self.mirar(self.lam["3mf"], (), "--capas", "3-4", json_=False)
         self.assertEqual(rc, 2)
-        self.assertIn("PARCIAL", txt)
+        self.assertIn("PARTIAL", txt)
         rc, txt, _ = self.mirar(self.soldado("s6"), (), "--capas", "6-6", salida="p", json_=False)
         self.assertEqual(rc, 1)
-        self.assertIn("PARCIAL", txt)
+        self.assertIn("PARTIAL", txt)
 
     def test_sin_salida_deja_el_recibo_junto_al_3mf_y_dice_donde(self):
         tmf = self.t / "base.3mf"
@@ -236,11 +236,11 @@ class Trio(ConPuerta):
     def test_parcial_con_solo_stl_da_1_si_hay_fallas_y_2_si_no(self):
         rc, out, _ = self.mirar(self.lam["3mf"], [self.stl["hueco_0_20"]], "--solo-stl", json_=False)
         self.assertEqual(rc, 1)
-        self.assertIn("FALLA", out.splitlines()[0])
-        self.assertIn("PARCIAL", out.splitlines()[0])
+        self.assertIn("FAILS", out.splitlines()[0])
+        self.assertIn("PARTIAL", out.splitlines()[0])
         rc, out, _ = self.mirar(self.lam["3mf"], [self.stl["pared_1_0"]], "--solo-stl", salida="p", json_=False)
         self.assertEqual(rc, 2)
-        self.assertIn("PARCIAL", out.splitlines()[0])
+        self.assertIn("PARTIAL", out.splitlines()[0])
 
     def test_contorno_borrado_y_capa_corrida_son_falla_y_un_ancho_bajado_a_mirar(self):
         cubo = self.stl["cubo_20"]
@@ -276,7 +276,7 @@ class HuecosYAleta(ConPuerta):
         self.assertTrue(all(h["detalle"]["largo_bajo_imprimible_mm"] >= 2.5 for h in hs))
         self.assertEqual({round(h["detalle"]["ancho_hueco_mm"], 2) for h in hs}, {0.38})
         self.assertEqual(C.niveles(r, "huecos"), {("falla", "nivel_hueco_no_imprimible")})
-        self.assertIn("no se imprime abierto", r["comprobaciones"]["huecos"]["grupos"][0]["texto"])
+        self.assertIn("it does not print open", r["comprobaciones"]["huecos"]["grupos"][0]["texto"])
         lam = self.laminar(("hueco_0_38",))
         u = PU.mirar(lam["3mf"], lam["stl"], base=self.t)
         hs = u["comprobaciones"]["huecos"]["hallazgos"]
@@ -486,4 +486,4 @@ class Placa(ConPuerta):
         self.assertGreater(zona["repeticion"]["islas"], 100)
         rc, txt = C.orden("consultar", self.rec, "--zona", "Z-0000000000")
         self.assertEqual(rc, 2)
-        self.assertIn("no existe", txt)
+        self.assertIn("is not in the receipt", txt)

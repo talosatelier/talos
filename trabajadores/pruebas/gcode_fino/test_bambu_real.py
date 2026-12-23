@@ -109,7 +109,7 @@ class Trio(C.ConLaminado):
         r = analizar(self.lam["3mf"], [self.stl["cubo_20"]], solo_stl=True)
         self.assertEqual((r["codigo"], r["completo"]), (0, False), r["mensaje"])
         self.assertIn("PARTIAL: pieces not checked: pared_1_0, hueco_0_20", r["mensaje"])
-        self.assertIn("partes sin mirar", texto(r))
+        self.assertIn("PARTIAL: pieces not checked", texto(r))
 
     def test_la_pieza_va_desplazada_del_stl_a_la_cama_y_el_recibo_dice_cuanto(self):
         r = analizar(self.lam["3mf"], [self.stl["cubo_20"]], solo_colocar=True)
@@ -185,7 +185,7 @@ class Trio(C.ConLaminado):
         r = analizar(m, self.lam["stl"])
         self.assertEqual(r["comprobaciones"]["paredes"]["veredicto"], "no_evaluado")
         self.assertEqual(r["codigo"], 2)
-        self.assertIn("paredes sin mirar", r["mensaje"])
+        self.assertIn("paredes not checked", r["mensaje"])
 
     def test_m82_tras_el_primer_cambio_de_capa_es_no_evaluable(self):
         m = self.mutado("m82", lambda g: g.replace("; CHANGE_LAYER\n", "; CHANGE_LAYER\nM82\n", 1))
@@ -465,7 +465,7 @@ class BancoHuecos(C.ConLaminado):
         self.assertEqual({h["capa"] for h in hs}, set(range(1, 7)))
         self.assertTrue(all(h["detalle"]["largo_linea_media_mm"] > 4.5 and h["detalle"]["estado"] != "abierto"
                             for h in hs), hs[:2])
-        self.assertIn("descartados", texto(self.res))
+        self.assertIn("discarded as tessellation noise", texto(self.res))
 
     def test_el_recibo_de_un_hueco_soldado_en_parte_cae_sobre_lo_soldado(self):
         sold = self.soldar("eje", [9], [((46.0, 15.0), (46.8, 15.0))])
@@ -552,7 +552,7 @@ class OtraVersion(C.ConLaminado):
         self.assertLess(time.time() - t0, 20)
         self.assertEqual(r["codigo"], 2)
         self.assertIn("is not the sliced version", r["mensaje"])
-        self.assertIn("volumen", r["mensaje"])
+        self.assertIn("; volume ", r["mensaje"])
         self.assertEqual(analizar(lam["3mf"], lam["stl"])["codigo"], 1)
 
 
