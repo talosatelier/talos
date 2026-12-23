@@ -44,6 +44,9 @@ CAMPOS = {Sdf.PseudoRootSpec: {"comment", "defaultPrim", "metersPerUnit", "kilog
 VERTICES = 64
 CORTA = 0.025
 EN_EL_PLANO_M = 1e-7               # y, además, lo que mueve los vértices el redondeo a 32 bits
+# In these it may not fall short at all: a pad under a foot is less than CORTA of a long leg
+DIRECTIONS = np.array([d for d in np.ndindex(3, 3, 3) if d != (1, 1, 1)]) - 1.0
+DIRECTIONS /= np.linalg.norm(DIRECTIONS, axis=1, keepdims=True)
 
 FILTRO, FILTRADOS = "PhysicsFilteredPairsAPI", "physics:filteredPairs"
 CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
@@ -432,7 +435,8 @@ def _reducida(prim, entera, n: str) -> float:
     if sobresale.max() > margen and len(puntos) < VERTICES:
         raise _mal(f"a lo que choca de {n} le faltan vértices que sí caben")
     falta = _farthest(todos, suya, sobresale)
-    if falta > CORTA * np.linalg.norm(np.ptp(todos, axis=0)):
+    llega = (todos @ DIRECTIONS.T).max(axis=0) - (puntos @ DIRECTIONS.T).max(axis=0) <= margen
+    if falta > CORTA * np.linalg.norm(np.ptp(todos, axis=0)) or not llega.all():
         raise _mal(f"lo que choca de {n} se queda a {falta * 1000:.3g} mm de su pieza")
     return falta * 1000
 

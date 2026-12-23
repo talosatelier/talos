@@ -345,6 +345,20 @@ class PartByPart(unittest.TestCase):
                 self.assertGreater(short, 0.01, "if nothing is missing, this looks at nothing")
                 self.assertAlmostEqual(short, judge(seen, collides), delta=1e-6)
 
+    def test_without_the_pad_underneath_it_is_no_good_at_an_angle_either(self):
+        """The pad sticks out 2 mm of a 120 mm leg: less than what a hull may fall short, and it is what steps on the ground."""
+        leg = W().circle(10).extrude(120).edges().fillet(3)
+        for turn in (None, {"eje": [1, 0, 0], "grados": 25}, {"eje": [2, 1, 0], "grados": 37}, {"eje": [1, 2, 3], "grados": 100}):
+            with self.subTest(turn=turn):
+                seen = mesh(leg.union(W().circle(4).extrude(-2)), {"posicion_mm": [0, 0, 0], **({"giro": turn} if turn else {})})
+                self.assertLess(judge(seen, hull_of(seen), [0, 0, 0.05]), 1)
+                v = seen.reshape(-1, 3)                            # the origin is where the pad meets the leg
+                along = v[np.linalg.norm(v, axis=1) > 0.1].mean(axis=0)
+                without = hull_of(v[v @ (along / np.linalg.norm(along)) > -1e-6])
+                self.assertLess(falls_short(seen, without), juez_usd.CORTA * 120)
+                with self.assertRaisesRegex(Fallo, "mm de su pieza"):
+                    judge(seen, without, [0, 0, 0.05])
+
     def test_a_vertex_pushed_inwards_is_seen(self):
         """Even if the mesh that is seen had it in the same place, which another check looks at. 2 µm are enough, at an angle too."""
         seen = mesh(ROUNDED["cylinder"], AT_AN_ANGLE)

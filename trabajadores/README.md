@@ -891,12 +891,13 @@ friction: whoever simulates puts them. What is different in `robot.usdc`:
 | Base | Held to the robot's `Xform` by a fixed joint | No joint. The articulation root is the base body itself: Isaac Lab can only hold a robot still (`fix_root_link`) if its root is a body |
 | Origin of each body | The assembly's, the same for all | In the joint that moves it; the base's, in its centre of mass. Isaac Lab reads «the height of the foot» or «the speed of the trunk» at the body's origin: with a shared one, that would be a point outside it |
 | Place | Each body at the origin | The robot's `Xform` is put at the base's origin, and the bodies hang from there. Isaac Lab moves the robot, not its base: with the base apart, it started at 306 mm instead of 163 until the task placed it |
-| What collides of each mesh | The whole mesh | The hull of up to 64 of its own vertices, chosen one by one, each time the one that sticks out most |
+| What collides of each mesh | The whole mesh | The hull of up to 64 of its own vertices: the ones that reach farthest in 26 directions (the faces, edges and corners of a cube) and then, one by one, the one that sticks out most |
 | `newton:contactGap` | Not written | 0 in every shape that collides, as in NVIDIA's MicroDuck |
 | Time step (`paso`) | For the base fixed | Also for the base free, which swings faster: up to 25 times shorter in the test leg |
 
 `exportado.json` adds `base` (which body, its prim, its origin) and, per part, `envolvente_corta_mm`: how far the reduced hull falls
-short of the mesh.
+short of the mesh (the distance from the hull to the vertex left farthest out). In those 26 directions, −Z among them, it falls short
+of nothing.
 
 **`--entrenable FICHERO`** is for teaching the robot to walk. It leaves `exportado/<conjunto>_entrenable/`, with that same free
 robot and `entrenable.json` (`robot_entrenable/1`) next to it, which is what a training task reads. TALOS does not know which body is
@@ -924,9 +925,12 @@ Nor is it if, in that pose and with the trunk upright, the feet are more than 0.
 
 **Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
 round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
-is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing. `juez_entrenable.py` reads
+is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing, and reach as far as the part in
+those 26 directions. It makes the hull again and looks at how deep the written faces lie in it: measured on 36 parts, it always sees a
+surface that sinks 0.5 µm or more, and never one that sinks less than 0.1 µm. `juez_entrenable.py` reads
 `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints. What they do not see:
-whether what the person declared is true, or whether the robot keeps its balance.
+whether what the person declared is true, whether the robot keeps its balance, or a hull that lost a pad which none of the 26 directions
+picks out (one of Ø8 × 2 mm under a leg is seen at any angle; one of Ø8 × 1 mm, at an angle, about half the time).
 
 **In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
 and a three-servo leg, standing and hanging:

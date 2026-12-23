@@ -23,6 +23,8 @@ from .robot import Robot
 
 VERTICES = 64
 SOBRA_M = 1e-7                     # si lo que falta es menos, no hacen falta más vértices
+# The faces, edges and corners of a cube: in all of them what collides reaches as far as its part, so a pad under a foot is not lost
+DIRECTIONS = np.array([(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if a or b or c])
 
 
 def suelta(r: Robot, base: str | None = None) -> Robot:
@@ -59,7 +61,7 @@ def aligerar(r: Robot, carpeta: Path):
 
 def ligera(puntos: np.ndarray) -> np.ndarray:
     """La envolvente de `puntos` (m) con VERTICES como mucho, que son de ellos: (n, 3, 3), con las caras hacia fuera. Empieza por los
-    extremos de cada eje y añade cada vez el que más sobresale: queda siempre por dentro."""
+    que más lejos llegan en DIRECTIONS y añade cada vez el que más sobresale: queda siempre por dentro."""
     v = np.unique(puntos, axis=0)
     v = v[np.sort(ConvexHull(v.astype(float)).vertices)]
     p = v.astype(float)
@@ -79,8 +81,9 @@ def ligera(puntos: np.ndarray) -> np.ndarray:
 
 
 def _primeros(p: np.ndarray) -> list:
-    """Cuatro o más que no están en un plano: los extremos de cada eje y, si no llegan, el que más se aparta de ellos."""
-    out = sorted({int(k) for i in range(3) for k in (np.argmin(p[:, i]), np.argmax(p[:, i]))})
+    """Cuatro o más que no están en un plano: el que más lejos llega en cada una de DIRECTIONS y, si no bastan, el que más se aparta
+    de ellos."""
+    out = sorted({int(k) for k in (p @ DIRECTIONS.T).argmax(axis=0)})
     while True:
         _, s, ejes = np.linalg.svd(p[out] - p[out].mean(axis=0))
         llenos = int((s > 1e-6 * np.ptp(p, axis=0).max()).sum())
