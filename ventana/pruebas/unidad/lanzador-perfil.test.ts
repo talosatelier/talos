@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { catalogoParaPagina, leerCatalogo, problemaDeSkill } from '../../electron/lanzador/catalogo.ts'
-import { entornoDelAgente, HERRAMIENTA_PERMISOS, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
+import { entornoDelAgente, HERRAMIENTA_PERMISOS, IDIOMA_DE_LA_RESPUESTA, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
 import type { Perfil } from '../../src/api/agentes.ts'
 
 function montar(t: { after: (f: () => void) => void }) {
@@ -113,6 +113,8 @@ test('§2.6 aislado: sin fuentes de ajustes, MCP estrictos, permisos por la herr
   // Las instrucciones: función, cómo actúa; nada de la persona si no se marca.
   const instr = l.ficheros.get(valor(a, '--append-system-prompt-file')!)!
   assert.match(instr, /Role: diseñar/)
+  assert.match(IDIOMA_DE_LA_RESPUESTA, /^Reply to the person in the language they write in\. The project files that TALOS reads keep the form the TALOS skill asks for\.$/)
+  assert.equal(instr.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   assert.match(instr, /Primero mide, luego dibuja\./)
   assert.doesNotMatch(instr, /No hagas X|Nada de push/)
   assert.equal(l.plugin, null)
@@ -303,6 +305,7 @@ test('motor (D-279): las instrucciones dicen en una línea si la terminal encerr
     return r.texto
   }
   const con = texto({ orden: true, python: true })
+  assert.equal(con.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   const lineas = con.split('\n').filter((l) => l.includes('`python3`'))
   assert.equal(lineas.length, 1)
   assert.match(lineas[0]!, /CadQuery/)

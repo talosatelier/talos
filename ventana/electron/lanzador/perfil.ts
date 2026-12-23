@@ -130,11 +130,15 @@ function leerFijas(perfil: Perfil, cat: CatalogoInterno): { r: CatalogoInterno['
   return fijas
 }
 
+/** In every agent's instructions, with either engine: they are in English and the person may not be. */
+export const IDIOMA_DE_LA_RESPUESTA = 'Reply to the person in the language they write in. The project files that TALOS reads keep the form the TALOS skill asks for.'
+
 /** Las instrucciones que van detrás de las del programa: quién es, cómo actúa, TALOS en este proyecto y sus instrucciones fijas. */
 function textoDeInstrucciones(perfil: Perfil, c: Pick<Contexto, 'proyecto' | 'estado' | 'orden' | 'python'> & { conTalos: boolean }, fijas: { r: { nombre: string; origen: string }; texto: string }[]): string[] {
   return [
     `# TALOS agent: ${perfil.nombre}`,
     `Role: ${funcionEnTexto(perfil.funcion)}`,
+    IDIOMA_DE_LA_RESPUESTA,
     '',
     '## How it acts',
     perfil.como_actua.trim() === '' ? '(no directions)' : perfil.como_actua,

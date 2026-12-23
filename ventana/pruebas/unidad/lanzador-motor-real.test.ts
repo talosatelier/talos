@@ -429,5 +429,7 @@ test('D-279: sin el Python de TALOS el agente arranca igual, la persona recibe u
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
   const sistema = JSON.stringify(m.pv.mensajes()[0]!.cuerpo?.system)
   assert.match(sistema, /does not have the TALOS Python/)
+  // What reaches the provider: in which language to answer (the instructions are in English and the person may not write in it).
+  assert.match(sistema, /Reply to the person in the language they write in\. The project files that TALOS reads keep the form the TALOS skill asks for\./)
   assert.match(sistema, /does not have the .talos. command/)
 })
