@@ -127,15 +127,24 @@ def _op():
 
 
 def _apart(a, b, cell: float) -> tuple | None:
-    """Where one has material and the other has not, in a patch wider than two cells: the first one from below. None if nowhere."""
+    """Where one has material and the other has not, in a patch wider than two cells: the first one from below. None if nowhere. The patch
+    has to be there half a cell higher or lower too: a floor that is a hundredth off is no difference, even if a slice falls on it."""
     boxes = np.array([a.bounding_box(), b.bounding_box()])
     low, high = boxes[:, 2].min(), boxes[:, 5].max()
+
+    def patches(z: float) -> tuple:
+        one, other = a.slice(z), b.slice(z)
+        return (one - other).offset(-cell), (other - one).offset(-cell)
     for k in range(SLICES):
         z = low + (high - low) * (k + 0.5) / SLICES
-        one, other = a.slice(z), b.slice(z)
-        for patch in ((one - other).offset(-cell), (other - one).offset(-cell)):
-            if patch.area() > SPECK:
-                widest = max(patch.decompose(), key=lambda p: p.area()).bounds()
+        here = patches(z)
+        if all(p.area() <= SPECK for p in here):
+            continue
+        beside = [patches(z + d) for d in (-cell / 2, cell / 2)]
+        for i, patch in enumerate(here):
+            thick = [x for x in (patch ^ other[i] for other in beside) if x.area() > SPECK]
+            if thick:
+                widest = max(thick[0].decompose(), key=lambda p: p.area()).bounds()
                 return (widest[0] + widest[2]) / 2, (widest[1] + widest[3]) / 2, z
     return None
 

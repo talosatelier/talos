@@ -180,6 +180,22 @@ class StandIn(unittest.TestCase):
             self.assertEqual(os.listdir(t), [])
 
 
+class Apart(unittest.TestCase):
+    """Whether two solids differ, where a slice falls just on a floor: there are 40, at 0.125, 0.375… of a block 10 mm high."""
+    def left(self, floor: float) -> Manifold:
+        return Manifold.cube((40, 30, 10)) - Manifold.cube((20, 20, 10)).translate((10, 5, floor))
+
+    def test_a_floor_a_hundredth_off_is_no_difference(self):
+        self.assertIsNone(C._apart(self.left(3.13), self.left(3.12), 0.5))
+        self.assertIsNone(C._apart(self.left(3.12), self.left(3.13), 0.5))
+
+    def test_a_floor_that_is_really_higher_is(self):
+        for a, b in ((3.7, 3.1), (3.1, 3.7)):
+            x, y, z = C._apart(self.left(a), self.left(b), 0.5)
+            self.assertEqual((round(x), round(y)), (20, 15))
+            self.assertTrue(3.1 < z < 3.7)
+
+
 class NotThere(unittest.TestCase):
     def test_without_it_the_plan_goes_on(self):
         for where in ("/nowhere/camsim", ""):

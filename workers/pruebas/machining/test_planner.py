@@ -1,0 +1,626 @@
+"""planner.py: that the order, the tool, the coolant, the changes and the measures of each step are the ones a careful machinist would
+choose, and that whatever is missing is said. Whether the moves are right is seen in test_pipeline.py, with the simulation."""
+import itertools
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import cadquery as cq
+
+from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
+from talos_trabajadores.machining import cutting, features, pipeline, planner, setups
+from talos_trabajadores.machining.library.catalog import PARTS
+from talos_trabajadores.machining.model import OP_KINDS, Hole, Machine, PartRef, Request, Stock, Tool
+
+from .test_cutting import outside
+from .test_setups import box_part, catalogue, knee
+
+DATA = Path(planner.__file__).parent / "data"
+UP, DOWN = (0, 0, 1), (0, 0, -1)
+ROUTER = Machine("grbl", "router", travel_mm=(800, 800, 120), rpm_min=8000, rpm_max=24000, feed_max_mm_min=3000, plunge_max_mm_min=800,
+                 spindle_w=700)
+CENTRE = Machine("linuxcnc", "mill", travel_mm=(500, 400, 400), rpm_min=100, rpm_max=10000, feed_max_mm_min=5000, plunge_max_mm_min=3000,
+                 spindle_w=1500, rigidity="high", coolant=["flood", "mist", "air"], atc=True, rigid_tapping=True)
+
+
+def magazine(*but: str) -> list:
+    known, tools = Tool.__dataclass_fields__, json.loads((DATA / "tools.json").read_text(encoding="utf-8"))["tools"]
+    return [Tool(**{k: v for k, v in t.items() if k in known}) for t in tools if t["id"] not in but]
+
+
+def hole(ident="h1", at=(20, 20, 10), d=2.5, depth=10, **more) -> Hole:
+    """From the top of the 60 × 40 × 10 block and through it, unless told otherwise."""
+    return Hole(ident, at, UP, d, depth, **{"through": depth == 10, "bottom": "open" if depth == 10 else "cone", **more})
+
+
+def made(f, material="al6061", machine=ROUTER, tools=None, held="vise", mode="final", stock=None, **more) -> tuple:
+    tools = magazine() if tools is None else tools
+    request = Request(PartRef("library", id="x"), material, machine, tools, stock or Stock(), held, mode, **more)
+    places = setups.choose(f, request.stock, machine, held)
+    return (*planner.plan(f, request, places), places)
+
+
+def seen(work) -> tuple:
+    """(features, solid) of a drawing."""
+    shape = work.val().Solids()[0].wrapped
+    return features.find(shape, {}, {}), shape
+
+
+def planned(f, shape, tools=None, held="vise", material="al6061") -> tuple:
+    """With the solid: what is around each hole is known."""
+    request = Request(PartRef("library", id="x"), material, ROUTER, magazine() if tools is None else tools, Stock(), held)
+    places = setups.choose(f, request.stock, ROUTER, held, shape)
+    return (*planner.plan(f, request, places), places)
+
+
+def whole(shape, material="al6061", held="vise", tools=None) -> dict:
+    """The plan as the person gets it: with its moves, simulated."""
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "machining/imported/part.step"
+        file.parent.mkdir(parents=True)
+        cq.exporters.export(cq.Workplane(cq.Shape.cast(shape)), str(file))
+        request = Request(PartRef("imported", id="part.step"), material, ROUTER, magazine() if tools is None else tools, Stock(), held)
+        return pipeline.run(request, Path(folder))[0]
+
+
+def errors(plan: dict) -> list:
+    return [(c["code"], c["op"], c["text"]["en"]) for c in plan["simulation"]["checks"] if c["level"] == "error"]
+
+
+def by_wall(high: float, away=2.5, deep=6.0) -> tuple:
+    """A 50 × 30 plate, 10 mm thick, with a wall `high` mm over it, and a blind Ø2.5 hole at `away` mm from its foot."""
+    return seen(cq.Workplane().box(50, 30, 10, centered=False).union(cq.Workplane().box(5, 30, 10 + high, centered=False))
+                .cut(cq.Workplane(origin=(5 + away, 15, 10 - deep)).circle(1.25).extrude(deep + 1))
+                .cut(cq.Workplane(cq.Solid.makeCone(0, 1.25, 0.455, cq.Vector(5 + away, 15, 10 - deep - 0.455)))))
+
+
+def kinds(operations, setup=None) -> list:
+    return [o.kind for o in operations if setup in (None, o.setup)]
+
+
+def codes(notices) -> set:
+    return {n.code for n in notices}
+
+
+def said(texts, lang="en") -> str:
+    return " ".join(getattr(t, lang) for t in texts)
+
+
+class Order(unittest.TestCase):
+    def test_heavy_before_fine_and_what_needs_the_hole_after_the_hole(self):
+        ops, tools, notices, _ = made(box_part(holes=[hole(thread="M3")], floors={UP: [5]}))
+        for s in ("s1", "s2"):
+            got = kinds(ops, s)
+            self.assertEqual(got, sorted(got, key=["face", "rough", "floor_finish", "contour_finish", "spot", "drill", "tap"].index), s)
+            self.assertEqual(got[0], "face")
+        self.assertEqual([o.n for o in ops], list(range(1, len(ops) + 1)))
+        self.assertEqual({t.id for t in tools}, {o.tool for o in ops})
+        self.assertEqual([n.code for n in notices if n.level != "info"], [])
+
+    def test_the_first_setup_makes_the_outline_and_the_second_leaves_it_alone(self):
+        ops, _, _, places = made(box_part(floors={UP: [5], DOWN: [-2]}))
+        heavy = [o for o in ops if o.kind in ("rough", "contour_finish")]
+        self.assertEqual([planner.inside(o, ops) for o in heavy if o.setup == "s1"], [False, False])
+        self.assertEqual({planner.inside(o, ops) for o in heavy if o.setup == "s2"}, {True})
+        first = next(o for o in heavy if o.setup == "s1")
+        self.assertGreaterEqual(first.z_bottom, -places[0].stock_mm[2] + places[0].grip_mm)      # never into the jaws
+
+    def test_the_same_request_gives_the_same_plan_and_no_id_twice(self):
+        a, b = (made(box_part(holes=[hole(), hole("h2", (40, 20, 10))], floors={UP: [5]}))[0] for _ in range(2))
+        self.assertEqual([(o.id, o.tool, o.rpm) for o in a], [(o.id, o.tool, o.rpm) for o in b])
+        self.assertEqual(len({o.id for o in a}), len(a))
+
+    def test_a_tool_is_not_put_in_twice_in_a_setup(self):
+        holes = [hole(d=2.5), hole("h2", (40, 20, 10), 3.3), hole("h3", (30, 10, 10), 2.05, 6), hole("h4", (30, 30, 10), 8.0)]
+        ops, _, _, _ = made(box_part(holes=holes, floors={UP: [5]}))
+        for s in ("s1", "s2"):
+            put = [o.tool for o in ops if o.setup == s and o.change != "none"]
+            self.assertEqual(len(put), len(set(put)), put)
+
+    def test_a_part_from_a_sheet_is_cut_out_at_the_end_and_held_by_tabs(self):
+        ops, _, notices, places = made(box_part((60, 40, 4), [hole(at=(20, 20, 4), depth=4, through=True, bottom="open")]), held="tabs")
+        self.assertEqual(ops[-1].kind, "cutout")
+        self.assertGreaterEqual(ops[-1].tabs["count"], 3)
+        self.assertLess(ops[-1].tabs["height_mm"], 4)
+        self.assertLess(ops[-1].z_bottom, -places[-1].stock_mm[2])                               # through it, and hardly into the board
+        self.assertGreater(ops[-1].z_bottom, -places[-1].stock_mm[2] - 1)
+        self.assertNotIn("face", kinds(ops))                                                     # the clamps are on top of it
+
+    def test_every_step_says_what_for_and_why_there_in_both_languages(self):
+        for o in made(box_part(holes=[hole(thread="M3"), hole("h2", (40, 20, 10), 22, fit="H7")], floors={UP: [5]}))[0]:
+            for words in (o.title, o.goal, o.why_here):
+                self.assertTrue(words.en and words.es and "{" not in words.en + words.es, (o.id, words))
+            self.assertIn(o.kind, OP_KINDS)
+
+
+class Tools(unittest.TestCase):
+    def test_the_widest_roughs_and_one_that_gets_into_the_corner_finishes(self):
+        f = box_part((60, 40, 7), floors={UP: [5]})
+        for v in f.views:
+            v.min_corner_radius_mm = 1.5 if v.up == UP else None
+        ops = made(f)[0]
+        plan = [(o.kind, o.tool) for o in ops if o.setup == "s1"]
+        self.assertIn(("rough", "flat-6-3f"), plan)
+        self.assertIn(("rough", "flat-3-2f"), plan)
+        self.assertIn(("contour_finish", "flat-3-2f"), plan)
+
+    def test_a_thin_tool_that_does_not_reach_the_outline_still_goes_into_the_corners_of_the_pocket(self):
+        f = box_part((60, 40, 14), floors={UP: [9]})
+        next(v for v in f.views if v.up == UP).min_corner_radius_mm = 1.5
+        ops, _, notices, _ = made(f)
+        thin = [o for o in ops if o.tool == "flat-3-2f"]
+        self.assertEqual({o.kind for o in thin}, {"rough", "floor_finish", "contour_finish"})
+        self.assertEqual({(o.z_bottom, planner.inside(o, ops)) for o in thin if o.kind != "floor_finish"}, {(-6.0, True)})
+        self.assertIn("corner_not_to_the_end", codes(notices))
+
+    def test_curved_faces_are_roughed_in_steps_and_then_gone_over_with_a_ball(self):
+        f = box_part(floors={DOWN: [-2]})
+        next(v for v in f.views if v.up == UP).freeform_mm2 = 900
+        ops, _, _, places = made(f)
+        s = next(s.id for s in places if tuple(s.up) == UP)
+        own = {o.kind: o for o in ops if o.setup == s}
+        self.assertEqual(own["surface_finish"].tool, "ball-6-2f")
+        self.assertLessEqual(own["rough"].z_bottom, own["surface_finish"].z_top - 4)             # not only the flat top
+        self.assertLessEqual(own["surface_finish"].z_bottom, own["surface_finish"].z_top - 4)
+        self.assertIn("no_ball", codes(made(f, tools=magazine("ball-6-2f"))[2]))
+
+    def test_a_corner_that_nothing_gets_into_is_said(self):
+        f = box_part(floors={UP: [5]})
+        next(v for v in f.views if v.up == UP).min_corner_radius_mm = 0.4
+        self.assertIn("corner_too_tight", codes(made(f)[2]))
+
+    def test_if_nothing_reaches_the_bottom_it_says_which_tool_is_missing(self):
+        with self.assertRaises(Fallo) as e:
+            made(box_part((60, 40, 60)), stock=Stock(auto=False, size_mm=(66, 46, 70)))
+        self.assertEqual(e.exception.codigo, "no_tool")
+        self.assertRegex(e.exception.text.en, r"flat end mill with \d")
+
+    def test_the_drill_is_that_of_the_hole_and_without_it_the_hole_is_opened_in_a_helix(self):
+        by = {}
+        for o in made(box_part(holes=[hole(d=2.5), hole("h2", (40, 20, 10), 8.0)]))[0]:
+            for h in o.holes:
+                by.setdefault(h["id"], []).append((o.kind, o.tool))
+        self.assertIn(("drill", "drill-2-5"), by["h1"])
+        self.assertIn(("bore", "flat-6-3f"), by["h2"])
+
+    def test_a_hole_that_no_tool_makes_is_said_with_the_drill_it_asks_for_and_the_rest_goes_on(self):
+        ops, _, notices, _ = made(box_part(holes=[hole(d=1.4)]))
+        told = next(n for n in notices if n.code == "no_tool_for_hole")
+        self.assertIn("1.4 mm drill", told.text.en)
+        self.assertIn("broca de 1,4 mm", told.text.es)
+        self.assertTrue(ops)
+        self.assertFalse([o for o in ops if o.kind in ("drill", "bore")])
+
+    def test_a_blind_hole_is_made_from_its_mouth_even_if_its_bottom_is_open(self):
+        f = box_part(holes=[Hole("h1", (20, 20, 0), DOWN, 2.5, 6, through=False, bottom="open")])
+        ops, _, _, places = made(f)
+        o = next(o for o in ops if o.kind == "drill")
+        self.assertEqual(tuple(next(s for s in places if s.id == o.setup).up), DOWN)
+        self.assertTrue(o.holes[0]["through"])                                                   # its tip may come out
+
+    def test_only_a_flat_bottom_keeps_the_drill_away(self):
+        self.assertIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="flat")]))[0]))
+        self.assertNotIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="cone")]))[0]))
+
+
+class Fits(unittest.TestCase):
+    def test_a_seat_is_left_small_and_finished_to_the_middle_of_its_limits(self):
+        ops = made(box_part(holes=[hole(d=22, fit="H7")]))[0]
+        last = next(o for o in ops if o.id.endswith("bore-fit-1"))
+        self.assertAlmostEqual(last.holes[0]["d_mm"] - 2 * last.leave_side_mm, 22 + 0.021 / 2)   # H7 at 22 mm: +0.021 / 0
+        self.assertEqual((last.holes[0]["d_mm"], last.editable["leave_side_mm"]["min"]), (22.021, 0))      # and it cannot go over
+        self.assertEqual((last.quality[0]["nominal_mm"], last.quality[0]["plus_mm"], last.quality[0]["minus_mm"]), (22, 0.021, 0.0))
+        same = [o for o in ops if o.setup == last.setup and o.kind == "contour_finish"]
+        self.assertTrue(all("h1" in [h["id"] for h in o.holes] for o in same))                   # nobody takes that skin off before
+        self.assertIn("measure_before_unloading", codes(last.notices))
+
+    def test_a_seat_with_a_hole_behind_leaves_no_walls_for_anybody_else(self):
+        f = box_part(holes=[Hole("h1", (30, 20, 10), UP, 22, 7, False, "flat", "k", fit="H7"),
+                            Hole("h2", (30, 20, 3), UP, 17, 3, True, "open", "k")],
+                     floors={UP: [3]})
+        f.views[4].floors[1]["area_mm2"] = 153.1
+        ops = made(f, held="tabs")[0]
+        self.assertFalse([o.id for o in ops if o.kind == "contour_finish"])
+        self.assertEqual([o.holes[0]["id"] for o in ops if o.kind == "bore" and o.holes[0]["id"] in ("h1", "h2")], ["h2", "h1"])
+
+    def test_the_floor_of_a_wide_seat_is_finished_with_the_other_floors_and_not_in_rings(self):
+        f = box_part(holes=[Hole("h1", (30, 20, 10), UP, 22, 7, False, "flat", fit="H7")], floors={UP: [3]})
+        ops = made(f)[0]
+        seat = next(o for o in ops if "bore-fit" in o.id)
+        self.assertIn(seat.z_bottom, next(o for o in ops if o.kind == "floor_finish" and o.setup == seat.setup).levels)
+
+    def test_a_narrow_one_is_first_opened_leaving_a_little(self):
+        ops = [o for o in made(box_part(holes=[hole(d=8, fit="H7")]))[0] if o.kind == "bore"]
+        self.assertEqual([o.id.split("-", 1)[1] for o in ops], ["bore-1", "bore-fit-1"])
+        self.assertGreater(ops[0].leave_side_mm, 0.04)
+        self.assertGreater(ops[1].holes[0]["d_mm"] - 2 * ops[1].leave_side_mm, 8)
+
+    def test_with_its_reamer_and_a_spindle_slow_enough_it_is_reamed(self):
+        reamer = Tool("reamer-8", 20, "reamer", 8, 6, 25, 35, 8, material="hss_e")
+        ops = made(box_part(holes=[hole(d=8, fit="H7")]), machine=CENTRE, tools=[*magazine(), reamer])[0]
+        self.assertEqual([o.kind for o in ops if o.holes and o.kind in ("bore", "ream")], ["bore", "ream"])
+        self.assertNotIn("ream", kinds(made(box_part(holes=[hole(d=8, fit="H7")]), tools=[*magazine(), reamer])[0]))      # too fast
+
+    def test_only_a_fit_of_the_table_carries_limits(self):
+        for o in made(box_part(holes=[hole(d=2.5), hole("h2", (40, 20, 10), 22, fit="H7")]))[0]:
+            for q in o.quality:
+                self.assertEqual(q["plus_mm"] is not None, o.id.endswith("bore-fit-1"))
+
+
+class Around(unittest.TestCase):
+    """What the simulation would refuse is not asked for: the whole tool is looked at, with its shank and its holder."""
+    def test_a_hole_that_goes_through_is_made_from_the_side_with_nothing_around_it(self):
+        ops, _, notices, places = planned(*knee("muslo"))
+        up = {s.id: tuple(int(x) for x in s.up) for s in places}
+        for kind in ("spot", "drill"):
+            o = [o for o in ops if o.kind == kind]
+            self.assertEqual([(up[x.setup], len(x.holes)) for x in o], [((0, 0, -1), 4)], kind)          # and not inside the L
+        self.assertFalse(codes(notices) & {"no_tool_for_hole", "not_spotted"})
+
+    def test_if_the_spot_drill_does_not_fit_but_the_drill_does_it_goes_in_slowly_and_says_so(self):
+        f, shape = by_wall(8)
+        ops, _, _, _ = planned(f, shape)
+        self.assertFalse([o for o in ops if o.kind == "spot"])
+        o = next(o for o in ops if o.kind == "drill")
+        told = next(n for n in o.notices if n.code == "not_spotted")
+        self.assertEqual(told.level, "warning")
+        self.assertIn("puntear", told.text.es)
+        clear = next(o for o in planned(*by_wall(8, away=20))[0] if o.kind == "drill")
+        self.assertLessEqual(o.feed_mm_min, clear.feed_mm_min)
+        self.assertAlmostEqual(o.fz_mm, o.ranges["fz_mm"][0], delta=1e-4)                       # and never less: it would rub
+        self.assertEqual(errors(whole(shape)), [])
+
+    def test_a_hole_nothing_gets_to_is_left_out_with_what_it_takes_and_the_rest_comes_whole(self):
+        f, shape = by_wall(20)
+        f.holes[0].thread = "M3"
+        ops, _, notices, _ = planned(f, shape)
+        self.assertFalse([o for o in ops if o.kind in ("spot", "drill", "bore", "tap")])
+        told = next(n for n in notices if n.code == "no_tool_for_hole")
+        self.assertIn(f.holes[0].id, told.text.en)
+        self.assertIn("stick out 28 mm", told.text.en)                          # 20 of wall, 6 of hole, its point, and 1 to spare
+        self.assertIn("a mano", told.text.es)
+        long = [*magazine("drill-2-5"), Tool("long", 30, "drill", 2.5, 2, 30, 34, 2.5, 34, tip_angle_deg=140)]
+        self.assertIn("drill", kinds(planned(f, shape, long)[0]))
+        plan = whole(shape)
+        self.assertEqual(errors(plan), [])
+        self.assertTrue(plan["gcode"]["files"])
+
+    def test_a_pocket_deeper_than_the_tools_is_left_unfinished_and_said(self):
+        f, shape = seen(cq.Workplane().box(50, 40, 36, centered=False).cut(
+            cq.Workplane(origin=(10, 10, 6)).box(30, 20, 40, centered=False).edges("|Z").fillet(4)))
+        ops, _, notices, places = planned(f, shape)
+        told = next(n for n in notices if n.code == "floor_too_deep")
+        self.assertIn("31", told.text.en)                                                       # it has to stick out 30 + 1
+        s = next(s for s in places if s.up[2] > 0)
+        top = setups.placed(f, s)[1][2]
+        for o in ops:
+            if o.setup == s.id:
+                self.assertGreaterEqual(o.z_bottom, top - 23.01, o.id)
+        self.assertEqual(errors(whole(shape)), [])
+
+    def test_a_floor_is_roughed_down_to_it_before_its_last_pass(self):
+        """The flange of the L is 23 mm high: 1 more than what the tool cuts, but its shank is no wider."""
+        ops = planned(*knee("muslo"))[0]
+        rough, floor, wall = (next(o for o in ops if o.setup == "s1" and o.kind == k) for k in ("rough", "floor_finish", "contour_finish"))
+        self.assertEqual(rough.z_bottom, floor.z_bottom)
+        self.assertGreaterEqual(wall.z_bottom, wall.z_top - 22.4)
+
+    def test_a_sharp_inner_corner_is_said(self):
+        f, shape = seen(cq.Workplane().box(50, 40, 12, centered=False).cut(cq.Workplane(origin=(10, 10, 6)).box(30, 20, 9, centered=False)))
+        ops, _, notices, _ = planned(f, shape)
+        told = next(n for n in notices if n.code == "corner_rounder")
+        self.assertIn("3 mm", told.text.en)
+        self.assertIn("contour_finish", kinds(ops))
+        self.assertNotIn("corner_too_tight", codes(notices))
+
+
+class Knee(unittest.TestCase):
+    """The two parts of the knee of the repository. Nobody drew them to be milled: they are whole, or the plan says what is not."""
+    def check(self, name: str, material: str) -> dict:
+        plan = whole(knee(name)[1], material)
+        self.assertEqual(errors(plan), [])
+        self.assertEqual(plan["simulation"]["gouge_max_mm"], 0)
+        self.assertTrue(plan["gcode"]["files"])
+        made_ = {h["id"] for o in plan["operations"] for h in o["holes"]}
+        self.assertEqual({h["id"] for h in plan["features"]["holes"] if h["d_mm"] < 10} - made_, set())
+        self.assertFalse({n["code"] for n in plan["notices"]} & {"hole_not_whole", "low_grip", "no_tool_for_hole", "hard_to_hold"})
+        return plan
+
+    def test_the_thigh(self):
+        plan = self.check("muslo", "al6061")
+        told = [(o["id"], n["text"]["es"]) for o in plan["operations"] for n in o["notices"] if n["code"] == "wall_foot"]
+        self.assertEqual([i for i, _ in told], ["s1-contour_finish-1"])                      # a wall 23 mm deep, a cutting length of 22
+        self.assertIn("0,6 mm", told[0][1])
+
+    def test_with_a_marked_face_on_top_z_is_measured_from_it_whatever_the_block_measures(self):
+        """The holes of the sides were placed from that same face: to add there what the block has over would move everything else."""
+        ops, tools, _, places = planned(*knee("tibia"))
+        touch = {"x": 5, "y": 5, "z_mm": 0.0, "flat_mm": 20.0, "measure_mm": 25.0}
+        steps = {s.id: said(planner.zero_steps(s, tools[0], ROUTER, touch), "es") for s in places}
+        self.assertEqual({i for i, t in steps.items() if "lo que alza el bloque" in t}, {"s2", "s4"})
+        self.assertEqual({i for i, t in steps.items() if "Altura:" in t}, {"s2", "s4"})
+
+    def test_a_round_edge_on_top_is_not_a_flat_face_to_finish(self):
+        """From its sides the shin shows its discs edge on: nothing flat at the height where it begins."""
+        levels = {o.setup: o.levels for o in planned(*knee("tibia"))[0] if o.kind == "floor_finish"}
+        self.assertEqual(levels, {"s3": [-4.0], "s4": [-9.0]})
+
+    def test_the_shin(self):
+        """A fork: its holes go first, with the block whole."""
+        plan = self.check("tibia", "pom")
+        self.assertEqual([o["setup"] for o in plan["operations"] if o["kind"] == "drill"], ["s1", "s2"])
+        for o in plan["operations"]:
+            if o["setup"] in ("s1", "s2"):
+                self.assertIn("todavía entero" if o["kind"] == "drill" else "", o["why_here"]["es"])
+
+    def test_if_there_is_hardly_anything_to_hold_it_by_it_is_the_first_thing_said(self):
+        f, shape = knee("tibia")
+        places = setups.choose(f, Stock(), ROUTER, "vise", shape)
+        places[-1].grip_mm = 0.5
+        notices = planner.plan(f, Request(PartRef("library", id="x"), "pom", ROUTER, magazine()), places)[2]
+        self.assertEqual(notices[0].code, "hard_to_hold")
+        self.assertIn("imprimir", notices[0].text.es)
+
+
+class Threads(unittest.TestCase):
+    def test_a_router_leaves_the_tap_for_the_hand_with_its_steps(self):
+        ops, _, _, _ = made(box_part(holes=[hole(thread="M3")]))
+        o = next(o for o in ops if o.kind == "tap")
+        self.assertTrue(o.manual)
+        self.assertEqual((o.change, o.rpm, o.tool), ("none", 0, "tap-m3"))
+        self.assertGreaterEqual(len(o.change_steps), 3)
+        self.assertIn("0,5 mm por vuelta", said(o.change_steps, "es"))
+        self.assertGreater(o.time["manual"], 0)
+        self.assertIn("tap_breaks", codes(o.notices))
+        self.assertGreater(o.n, next(o.n for o in ops if o.kind == "drill"))
+
+    def test_only_linuxcnc_with_a_spindle_that_follows_the_pitch_taps_by_machine(self):
+        f = box_part(holes=[hole(thread="M3")])
+        o = next(o for o in made(f, machine=CENTRE)[0] if o.kind == "tap")
+        self.assertFalse(o.manual)
+        self.assertAlmostEqual(o.feed_mm_min, o.rpm * 0.5, delta=0.5)
+        other = Machine(**{**CENTRE.__dict__, "controller": "grblhal", "atc": False})
+        self.assertTrue(next(o for o in made(f, machine=other)[0] if o.kind == "tap").manual)
+
+    def test_the_bevel_of_the_thread_is_made_when_spotting(self):
+        o = next(o for o in made(box_part(holes=[hole(thread="M3")]))[0] if o.kind == "spot")
+        self.assertGreater(2 * o.chamfer_mm + 2.5, 3.0)
+
+    def test_without_the_tap_the_plan_says_that_one_is_needed(self):
+        ops, tools, notices, _ = made(box_part(holes=[hole(thread="M3")]), tools=magazine("tap-m3"))
+        self.assertIn("no_tap", codes(notices))
+        self.assertIn(next(o.tool for o in ops if o.kind == "tap"), {t.id for t in tools})
+
+    def test_mdf_is_neither_drilled_nor_tapped(self):
+        ops, _, notices, _ = made(box_part(holes=[hole(d=4.0, depth=6, thread="M3")]), "mdf")
+        self.assertFalse({"drill", "spot", "tap"} & set(kinds(ops)))
+        self.assertIn("bore", kinds(ops))
+        self.assertIn("no_thread_here", codes(notices))
+        self.assertTrue(all(o.power_w is None for o in ops))
+
+
+class Coolant(unittest.TestCase):
+    def test_dust_is_always_sucked_and_never_wetted(self):
+        for material in ("mdf", "cfrp"):
+            wet = Machine(**{**CENTRE.__dict__, "coolant": ["flood", "mist"]})
+            ops, _, notices, _ = made(box_part(), material, wet)
+            self.assertEqual({(o.coolant, tuple(o.coolant_codes)) for o in ops}, {("vacuum", ())}, material)
+            self.assertIn("needs_extraction", codes(notices))
+
+    def test_a_router_is_never_flooded(self):
+        wet = Machine(**{**ROUTER.__dict__, "coolant": ["flood"]})
+        self.assertNotIn("flood", {o.coolant for o in made(box_part(holes=[hole(thread="M3")]), machine=wet)[0]})
+
+    def test_the_code_is_one_the_control_knows(self):
+        f = box_part(holes=[hole()])
+        for control, code in (("grbl", []), ("grblhal", ["M7"]), ("linuxcnc", ["M7"])):
+            m = Machine(**{**ROUTER.__dict__, "controller": control, "coolant": ["mist"]})
+            wet = [o for o in made(f, machine=m)[0] if o.coolant == "mist"]
+            self.assertTrue(wet)
+            self.assertEqual([o.coolant_codes for o in wet], [code] * len(wet), control)
+        by_hand = next(o for o in made(f, machine=Machine(**{**ROUTER.__dict__, "coolant": ["mist"]}))[0] if o.coolant == "mist")
+        self.assertIn("by hand", by_hand.coolant_why.en)
+        mill = [o for o in made(f, machine=CENTRE)[0] if o.coolant == "flood"]
+        self.assertTrue(mill)
+        self.assertEqual({tuple(o.coolant_codes) for o in mill}, {("M8",)})
+
+    def test_every_material_gets_one_that_exists(self):
+        for material in cutting.data()["materials"]:
+            for m in (ROUTER, CENTRE):
+                for o in made(box_part(), material, m)[0]:
+                    self.assertTrue(o.coolant in ("dry", "vacuum", *m.coolant), (material, o.id, o.coolant))
+
+
+class Changes(unittest.TestCase):
+    TOUCH = {"x": 10.0, "y": 30.0, "z_mm": -1.0, "flat_mm": 12.0}
+
+    def setUp(self):
+        self.ops, tools, _, self.places = made(box_part(holes=[hole()]))
+        self.tools = {t.id: t for t in tools}
+        self.second = next(o for a, o in zip(self.ops, self.ops[1:]) if o.change != "none" and a.setup == o.setup)
+        self.before = self.ops[self.second.n - 2]
+
+    def steps(self, touch, machine=ROUTER, o=None, before="same"):
+        o = o or self.second
+        place = next(s for s in self.places if s.id == o.setup)
+        return planner.change_steps(o, self.before if before == "same" else before, place, self.tools[o.tool], machine, touch)
+
+    def test_a_change_is_marked_only_when_the_tool_is_another(self):
+        before = None
+        for o in (o for o in self.ops if not o.manual):
+            self.assertEqual(o.change != "none", before != o.tool, o.id)
+            self.assertEqual(bool(o.change_steps), before != o.tool, o.id)
+            before = o.tool
+
+    def test_it_says_which_z_to_write_and_not_to_touch_x_nor_y(self):
+        en, es = said(self.steps(self.TOUCH)), said(self.steps(self.TOUCH), "es")
+        self.assertIn("there write Z = -1.000, not 0", en)
+        self.assertIn("escribe ahí Z = -1.000, no 0", es)
+        self.assertIn("No toques X ni Y", es)
+        self.assertNotRegex(en + es, r"M0|M6|G28|G53|probe")
+
+    def test_on_a_top_that_nobody_has_cut_z_is_zero(self):
+        self.assertIn("write Z = 0.000. ", said(self.steps({**self.TOUCH, "z_mm": 0.0})))
+
+    def test_a_touch_plate_only_where_it_fits(self):
+        probe = Machine(**{**ROUTER.__dict__, "probe": True})
+        self.assertIn("too small for a touch plate", said(self.steps(self.TOUCH, probe)))
+        self.assertIn("put the touch plate there", said(self.steps({**self.TOUCH, "flat_mm": 30.0}, probe)))
+
+    def test_with_nowhere_to_touch_it_does_not_make_one_up(self):
+        en = said(self.steps(None))
+        self.assertIn("tool setter", en)
+        self.assertNotIn("write Z", en)
+
+    def test_the_first_of_a_setup_sends_to_its_zero_which_has_x_y_and_z(self):
+        for s in self.places:
+            first = next(o for o in self.ops if o.setup == s.id)
+            self.assertIn("«zero» of this setup", said(self.steps(self.TOUCH, o=first, before=None)))
+            again = planner.zero_steps(s, self.tools[first.tool], ROUTER, self.TOUCH)
+            for axis in "XYZ":
+                self.assertRegex(said(again), axis + " = -?\\d", s.id)
+            s.zero = again
+            self.assertEqual(planner.zero_steps(s, self.tools[first.tool], ROUTER, self.TOUCH), again)
+
+    def test_with_a_tool_table_nothing_is_touched_off_in_the_middle(self):
+        ops, tools, _, places = made(box_part(holes=[hole()]), machine=CENTRE)
+        changed = [o for o in ops if o.change != "none"]
+        self.assertEqual({o.change for o in changed}, {"atc"})
+        for o in changed:
+            self.assertIn("tool table", said(o.change_steps))
+            self.assertNotIn("paper", said(o.change_steps))
+        self.assertTrue(all("tool table" in said(s.zero) for s in places))
+
+    def test_a_hundredth_over_the_face_is_not_told_as_a_face_that_is_cut(self):
+        for z in (0.01, -0.01, 0.3):
+            es = said(self.steps({**self.TOUCH, "z_mm": z}), "es")
+            self.assertIn(f"escribe ahí Z = {z:.3f}. ", es)
+            self.assertNotIn("de más hondo", es)
+
+    def test_with_one_file_for_all_nothing_is_said_of_blocks_paper_or_files_even_without_a_changer(self):
+        by_hand = Machine(**{**CENTRE.__dict__, "atc": False})
+        ops, tools, _, places = made(box_part(holes=[hole()]), machine=by_hand, tool_change="m6")
+        for o in ops:
+            if o.change_steps:
+                words = said(planner.change_steps(o, None, places[0], next(t for t in tools if t.id == o.tool), by_hand, None, "m6"), "es")
+                self.assertEqual(words, said(o.change_steps, "es"))
+                for no in ("taco", "papel", "Carga el fichero"):
+                    self.assertNotIn(no, words)
+        for s in places:
+            z = [t.es for t in s.zero if t.es.startswith("Z:")]
+            self.assertTrue(z)
+            self.assertNotRegex(" ".join(z), "taco|papel")
+        self.assertIn("− 16,5)", " ".join(t.es for t in places[1].zero))           # turned over, with the table too: how high the block is
+
+    def test_after_touching_off_on_a_gauge_block_the_tool_goes_up_and_the_block_is_taken_away(self):
+        """The file begins by going to Z = 5, which may be lower than the block."""
+        for steps in (self.steps(None), planner.zero_steps(self.places[0], self.tools["flat-6-3f"], ROUTER, None)):
+            words = [t.es for t in steps]
+            on, up, away = (next(i for i, w in enumerate(words) if x in w) for x in ("pon un taco", "por encima del taco", "quita el taco"))
+            self.assertTrue(on < up < away)
+            self.assertTrue(all(words[i].startswith("Z:") for i in (on, up, away)))
+            self.assertFalse([w for w in words[:away] if "fichero" in w and "Carga" in w])
+
+    def test_on_a_raw_face_after_turning_it_over_what_the_block_measures_is_added_with_an_example(self):
+        s = self.places[1]
+        touch = {"x": 5, "y": 5, "z_mm": 0.0, "flat_mm": 20.0, "measure_mm": s.stock_mm[2]}
+        for lang, high in (("es", "Altura:"), ("en", "Height:")):
+            steps = [getattr(t, lang) for t in planner.zero_steps(s, self.tools["flat-6-3f"], ROUTER, touch)]
+            self.assertEqual(sum(t.startswith(high) for t in steps), 1)
+            z = next(t for t in steps if "Z = 0.000 + (" in t)
+            self.assertIn(f"− {s.stock_mm[2]:g})", z.replace(",", "."))
+            self.assertIn("Z = 0.400", z)
+            self.assertGreater(steps.index(z), next(i for i, t in enumerate(steps) if t.startswith(high)))
+            self.assertNotRegex(" ".join(steps), r"Z = 0\.000\.|\{")                        # never a bare number that contradicts it
+        for other in ({**touch, "measure_mm": None}, {k: v for k, v in touch.items() if k != "measure_mm"}, None):
+            self.assertNotIn("Height:", said(planner.zero_steps(s, self.tools["flat-6-3f"], ROUTER, other)))
+
+
+class Asked(unittest.TestCase):
+    def test_a_change_of_the_person_rules_and_says_what_it_would_have_been(self):
+        f = box_part()
+        was = next(o for o in made(f)[0] if o.id == "s1-rough-1")
+        o = next(o for o in made(f, overrides={"s1-rough-1": {"rpm": 12000, "leave_side_mm": 0.2}})[0] if o.id == "s1-rough-1")
+        self.assertEqual((o.rpm, o.leave_side_mm), (12000, 0.2))
+        self.assertIn("override", o.limited_by)
+        self.assertEqual(o.editable["rpm"]["calculated"], was.rpm)
+        self.assertEqual(o.editable["leave_side_mm"]["calculated"], was.leave_side_mm)
+
+    def test_a_dangerous_one_is_said_and_an_impossible_one_refused(self):
+        f = box_part()
+        edge = next(o for o in made(f)[0] if o.id == "s1-rough-1").editable["ap_mm"]
+        o = next(o for o in made(f, overrides={"s1-rough-1": {"ap_mm": edge["max"]}})[0] if o.id == "s1-rough-1")
+        self.assertIn("dangerous_value", codes(o.notices))
+        for bad in ({"rpm": 60000}, {"rpm": -1}, {"leave_side_mm": 4}, {"no_such_thing": 1}):
+            with self.assertRaises(PeticionMala):
+                made(f, overrides={"s1-rough-1": bad})
+
+    def test_one_for_a_step_that_is_gone_is_said(self):
+        self.assertIn("change_not_used", codes(made(box_part(), overrides={"s7-rough-9": {"rpm": 12000}})[2]))
+
+    def test_quick_and_good_are_two_plans(self):
+        f = box_part(holes=[hole()], floors={UP: [5]})
+        quick, good = (made(f, mode=m)[0] for m in ("fast", "final"))
+        self.assertIn("floor_finish", kinds(good))
+        self.assertNotIn("floor_finish", kinds(quick))
+        self.assertGreater(len([q for o in good for q in o.quality]), len([q for o in quick for q in o.quality]))
+
+
+class Catalogue(unittest.TestCase):
+    def test_every_part_has_a_plan_in_every_way_of_holding_it(self):
+        """Or says which tool is missing. And no hole is forgotten: it is made, or the plan says why not."""
+        for part in (p["id"] for p in PARTS):
+            f, _ = catalogue(part)
+            for held in ("vise", "tabs", "clamps", "vacuum", "fixture_plate"):
+                with self.subTest(part=part, held=held):
+                    try:
+                        ops, tools, notices, places = made(f, held=held)
+                    except Fallo as e:
+                        self.assertIn(e.codigo, ("no_tool", "too_big"))
+                        continue
+                    self.assertEqual(len({o.id for o in ops}), len(ops))
+                    self.assertTrue({o.setup for o in ops} <= {s.id for s in places})
+                    for o in ops:
+                        self.assertGreaterEqual(o.z_top, o.z_bottom)
+                        self.assertNotIn("{", said([o.title, o.goal, o.why_here, *o.change_steps]))
+
+    def test_what_is_proposed_is_among_what_is_published_or_the_machine_is_the_reason(self):
+        """Every part in every material, each time in three of the machines of reference; `test_cutting` tries every tool in all of them."""
+        machines = [Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]]
+        tried = 0
+        for i, (part, material) in enumerate(itertools.product((p["id"] for p in PARTS), cutting.data()["materials"])):
+            f, _ = catalogue(part)
+            for machine in (machines[(i + j) % len(machines)] for j in (0, 3, 5)):
+                try:
+                    ops = made(f, material, machine, mode="fast" if i % 2 else "final")[0]
+                except Fallo as e:
+                    self.assertIn(e.codigo, ("no_tool", "too_big"))
+                    continue
+                for o in (o for o in ops if not o.manual):
+                    tried += 1
+                    self.assertEqual(outside(o.__dict__), [], (part, material, machine.kind, o.id, o.tool))
+        self.assertGreater(tried, 1000)
+
+    def test_the_servo_bracket_changes_tools_as_little_as_it_can(self):
+        f, _ = catalogue("servo_bracket")
+        ops = made(f)[0]
+        self.assertEqual(sum(o.change != "none" for o in ops), 6)                                # mill, spot, drill; mill; spot, drill
+        self.assertEqual([o.id for o in ops if o.manual], ["s3-tap-1"])
+
+    def test_the_machines_and_tools_of_reference_are_what_the_program_reads(self):
+        machines = json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]
+        f = box_part(holes=[hole(thread="M3")])
+        for m in machines:
+            with self.subTest(machine=m["id"]):
+                self.assertTrue(m["source"] is None or m["source"].startswith("https://"))
+                if m["source"] is None:
+                    self.assertTrue(m["assumed"])
+                machine = Machine(**m["machine"])
+                ops = made(f, machine=machine)[0]
+                self.assertTrue(all(machine.rpm_min <= o.rpm <= machine.rpm_max for o in ops if not o.manual))
+        self.assertEqual(len({t.number for t in magazine()}), len(magazine()))
+
+
+if __name__ == "__main__":
+    unittest.main()

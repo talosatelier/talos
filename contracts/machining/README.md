@@ -54,6 +54,12 @@ Codes of `fallo`: `peticion_mala`, `part_unreadable`, `part_changed` (it is not 
 `not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`, `carpeta_mala`, `ocupado`, `interno`. Besides `texto`, in Spanish, a `fallo` may carry `text` (Text, both languages): the window shows
 that one in its language, and `texto` if it is missing.
 
+Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, `leftover`, `shank_hit` (or its holder),
+`fixture_hit`, `too_deep`, `out_of_travel`, `plunge`, `falls_fast`, `stock_differs`, `tabs_left`, `shank_unknown`, `holder_unknown`; from
+the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way_in`, `held_below`, `not_through`, `not_spotted`, `cone_left`, `clamp_in_the_way`,
+`something_in_the_way`, `nothing_to_cut`, `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
+`gcode_differs` and those of the linter. The window shows their text and never decides by a code it does not know: it goes by `level`.
+
 A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file.
 `fallo` is for when there is no plan to show.
 
