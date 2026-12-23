@@ -3,7 +3,7 @@ name = "tarea-larga"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Experimento B3: servidor MCP por stdio con una herramienta larga en dos caras (D-008)"
+description = "Experiment B3: MCP server over stdio with one long tool in two faces (D-008)"
 
 [[bin]]
 name = "tarea-larga"

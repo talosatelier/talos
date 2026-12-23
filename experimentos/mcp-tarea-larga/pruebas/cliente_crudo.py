@@ -102,9 +102,9 @@ class Servidor:
         while True:
             mensaje = self._tomar(limite - time.monotonic())
             if mensaje is None:
-                raise SinRespuesta(f"sin respuesta a la petición {id_peticion} en {plazo} s")
+                raise SinRespuesta(f"no answer to request {id_peticion} in {plazo} s")
             if mensaje is FIN:
-                raise SinRespuesta(f"stdout cerrado sin respuesta a la petición {id_peticion}")
+                raise SinRespuesta(f"stdout closed with no answer to request {id_peticion}")
             if "id" in mensaje and "method" not in mensaje:
                 if mensaje["id"] == id_peticion:
                     return mensaje, notificaciones
@@ -162,7 +162,7 @@ class Sesion:
             }, plazo=plazo)
             self.servidor.notificar("notifications/initialized")
         if "error" in respuesta:
-            raise AssertionError(f"el saludo falló: {respuesta}")
+            raise AssertionError(f"the handshake failed: {respuesta}")
         return respuesta["result"]
 
     def meta(self, tareas=False, token=None):

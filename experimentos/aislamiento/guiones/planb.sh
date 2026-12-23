@@ -20,7 +20,7 @@ case "$AISL" in
     DENTRO_SRT=$RUN/srt-ajustes.json
     printf '{"network":{"allowedDomains":[],"deniedDomains":[]},"filesystem":{"denyRead":["%s"],"allowWrite":[%s],"denyWrite":[]}%s}\n' \
       "$B5/secreto" "$W" "$(srt_rg)" > "$DENTRO_SRT" ;;
-  *) echo "aislamiento desconocido" >&2; exit 64 ;;
+  *) echo "unknown isolation" >&2; exit 64 ;;
 esac
 { echo "planb aislamiento=$AISL estado=$MODO inicio=$(date -Iseconds)";
   if [ -n "$DENTRO_SRT" ]; then cat "$DENTRO_SRT"; else printf '%q ' "${DENTRO[@]}"; echo; fi; } > "$L/orden.txt"

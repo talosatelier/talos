@@ -33,19 +33,19 @@ fn por_defecto_paso_s() -> u64 {
 
 #[derive(Debug, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
 pub struct ArgsDuracion {
-    /// Duración total del trabajo falso, en segundos.
+    /// Total length of the fake job, in seconds.
     #[serde(default = "por_defecto_segundos")]
     pub segundos: u64,
-    /// Cada cuántos segundos se da un paso (aviso de progreso o estado nuevo).
+    /// How many seconds between steps (progress notification or new state).
     #[serde(default = "por_defecto_paso_s")]
     pub paso_s: u64,
 }
 
 #[derive(Debug, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
 pub struct ArgsEstado {
-    /// Identificador que devolvió `lanzar`.
+    /// Identifier returned by `lanzar`.
     pub id: String,
-    /// Segundos que se espera a que acabe si aún no ha acabado; más de 30 se recorta a 30.
+    /// Seconds to wait for it to finish if it has not finished yet; more than 30 is cut to 30.
     #[serde(default)]
     pub esperar_s: u64,
 }
@@ -95,9 +95,9 @@ impl TareaLarga {
 
     /// Camino bloqueante de la cara A: cuando el cliente no declaró la extensión de tareas.
     #[tool(
-        description = "Trabajo falso que vive dentro del servidor. Tarda `segundos` y da un paso cada `paso_s`. \
-                       Si el cliente declara la extensión de tareas se ejecuta como tarea MCP; si no, \
-                       la llamada bloquea hasta acabar y avisa del progreso si recibió progressToken."
+        description = "Fake job that lives inside the server. It takes `segundos` and makes a step every `paso_s`. \
+                       If the client declares the tasks extension, it runs as an MCP task; if not, \
+                       the call blocks until it finishes and reports progress if it received a progressToken."
     )]
     async fn tarea_falsa(
         &self,
@@ -119,11 +119,11 @@ impl TareaLarga {
                     self.registro.anotar("llamada_cancelada", json!({
                         "cara": "A", "modo": "bloqueante", "id": ctx.id, "paso": i, "pasos": pasos,
                     }));
-                    return Err(McpError::internal_error("llamada cancelada", None));
+                    return Err(McpError::internal_error("call cancelled", None));
                 }
                 _ = tokio::time::sleep_until(arranque + Duration::from_secs(*fin_del_paso)) => {}
             }
-            let mensaje = format!("paso {paso} de {pasos}");
+            let mensaje = format!("step {paso} of {pasos}");
             match &token {
                 Some(token) => {
                     let aviso = ProgressNotificationParam::new(token.clone(), paso as f64)
@@ -146,8 +146,8 @@ impl TareaLarga {
     }
 
     #[tool(
-        description = "Cara B: suelta un trabajo falso de `segundos` en un proceso aparte que sobrevive al servidor \
-                       y devuelve al momento su `id`. El avance se consulta con `estado`."
+        description = "Face B: starts a fake job of `segundos` in a separate process that outlives the server \
+                       and returns its `id` at once. Its progress is read with `estado`."
     )]
     async fn lanzar(&self, Parameters(args): Parameters<ArgsDuracion>) -> Result<CallToolResult, McpError> {
         let Some(estado) = self.estado.clone() else {
@@ -169,8 +169,8 @@ impl TareaLarga {
     }
 
     #[tool(
-        description = "Cara B: estado del trabajo `id`. Si no ha acabado espera hasta `esperar_s` segundos \
-                       (máximo 30) a que acabe y devuelve el estado de ese momento."
+        description = "Face B: state of the job `id`. If it has not finished, it waits up to `esperar_s` seconds \
+                       (30 at most) for it to finish and returns the state at that moment."
     )]
     async fn estado(&self, Parameters(args): Parameters<ArgsEstado>) -> Result<CallToolResult, McpError> {
         let Some(carpeta) = self.estado.clone() else {
@@ -208,9 +208,9 @@ impl TareaLarga {
     }
 
     #[tool(
-        description = "B10: lo que ve el proceso del servidor (pid, padre, seccomp, namespaces, cgroup, bus de \
-                       usuario, `systemd-run --user --scope`, escritura en la carpeta de estado y en /tmp) y suelta \
-                       un `setsid sleep 30` para mirar desde fuera si sobrevive."
+        description = "B10: what the server process sees (pid, parent, seccomp, namespaces, cgroup, user \
+                       bus, `systemd-run --user --scope`, writing in the state folder and in /tmp), and it starts \
+                       a `setsid sleep 30` to check from outside whether it survives."
     )]
     async fn diagnostico(&self) -> Result<CallToolResult, McpError> {
         let estado = self.estado.clone();
@@ -237,7 +237,7 @@ impl TareaLarga {
         let ttl_ms = (args.segundos + MARGEN_TTL_S) * 1000;
         let opciones = TaskOptions::new()
             .with_ttl_ms(ttl_ms)
-            .with_status_message(format!("paso 0 de {pasos}"));
+            .with_status_message(format!("step 0 of {pasos}"));
         let registro = self.registro.clone();
         let segundos = args.segundos;
         let tarea = self.tareas.spawn(opciones, move |ctx| {
@@ -255,7 +255,7 @@ impl TareaLarga {
                         }
                         _ = tokio::time::sleep_until(arranque + Duration::from_secs(*fin_del_paso)) => {}
                     }
-                    ctx.set_status_message(format!("paso {paso} de {pasos}"));
+                    ctx.set_status_message(format!("step {paso} of {pasos}"));
                     registro.anotar("paso", json!({
                         "cara": "A", "modo": "tarea", "id_tarea": ctx.task_id(), "paso": paso, "pasos": pasos,
                         "via": "estado_tarea", "envio_ok": null,
@@ -328,8 +328,8 @@ impl ServerHandler for TareaLarga {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_tasks().build())
             .with_server_info(Implementation::new("tarea-larga", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Experimento B3 de TALOS: una herramienta larga en dos caras. `tarea_falsa` vive en este \
-                 proceso; `lanzar` + `estado` sobreviven a que se cierre.",
+                "TALOS experiment B3: one long tool in two faces. `tarea_falsa` lives in this \
+                 process; `lanzar` + `estado` survive it being closed.",
             )
     }
 }
