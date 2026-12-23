@@ -80,7 +80,8 @@ class FilesNamedInATextOrAComment(unittest.TestCase):
                 inside = path.relative_to(RAIZ)
                 if (path.suffix not in {".json", ".md", ".rs", ".py", ".ts", ".tsx", ".mjs", ".sh"} or path.is_symlink()
                         or {"node_modules", "target", ".venv", "salidas"} & set(inside.parts)
-                        or path.name == "AVANCE.md"):    # what was done, with the names of then
+                        # what was done, with the names of then; and the made-up files of the test of old names
+                        or path.name in {"AVANCE.md", "test_old_names.py"}):
                     continue
                 for named in re.findall(r"(?<![\w/.])(?:contracts|contratos)/[\w./-]+\.json\b", read(path)):
                     looked_at += 1
