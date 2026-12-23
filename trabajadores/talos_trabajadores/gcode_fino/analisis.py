@@ -148,20 +148,20 @@ def _piezas(mallas: list, stls: list, solo_stl: bool, res: dict) -> tuple:
             # es lo que se imprime (no se fía de que el laminado haya rechazado ese proyecto)
             m3, ms = np.ptp(mallas[c["k"]]["V_cama"], axis=0), np.array(c["medidas_stl"])
             if np.abs(m3 - ms).max() > TOL_MALLA:
-                raise NoEvaluable(f"la parte «{mallas[c['k']]['nombre']}» mide {' × '.join(f'{x:.3f}' for x in m3)} mm "
-                                  f"en el 3MF laminado y el STL pedido {Path(s).name} "
-                                  f"{' × '.join(f'{x:.3f}' for x in ms)} mm (tolerancia {TOL_MALLA}): lo laminado no "
-                                  "es el STL (¿objeto escalado o girado en el proyecto?)")
+                raise NoEvaluable(f"the piece “{mallas[c['k']]['nombre']}” measures "
+                                  f"{' × '.join(f'{x:.3f}' for x in m3)} mm in the sliced 3MF and the requested STL "
+                                  f"{Path(s).name} {' × '.join(f'{x:.3f}' for x in ms)} mm (tolerance {TOL_MALLA}): "
+                                  "what was sliced is not the STL (object scaled or rotated in the project?)")
         e.update({"sha256": sha256(Path(s).read_bytes()), "partes_3mf": [mallas[c["k"]]["nombre"] for c in cs],
                   "casa_por": cs[0]["malla_3mf"]["casa_por"], "giro": cs[0]["giro"],
                   "desplazamiento_a_cama": cs[0]["desplazamiento_a_cama"], "estanca": cs[0]["estanca"]})
         if len(cs) > 1:
-            res["avisos"].append(f"{Path(s).stem}: casa con {len(cs)} partes iguales del 3MF "
-                                 f"({', '.join(e['partes_3mf'])}); se miran todas")
+            res["avisos"].append(f"{Path(s).stem}: it matches {len(cs)} identical pieces of the 3MF "
+                                 f"({', '.join(e['partes_3mf'])}); all of them are checked")
         for c in cs:
             if c["k"] in usadas:
-                res["avisos"].append(f"{Path(s).stem}: la parte «{mallas[c['k']]['nombre']}» ya se mira con "
-                                     f"{usadas[c['k']]}; no se repite")
+                res["avisos"].append(f"{Path(s).stem}: the piece “{mallas[c['k']]['nombre']}” is already checked "
+                                     f"with {usadas[c['k']]}; it is not repeated")
                 continue
             if len(cs) > 1:
                 c["nombre"] = f"{c['nombre']}@{mallas[c['k']]['nombre']}"
@@ -184,18 +184,18 @@ def _piezas(mallas: list, stls: list, solo_stl: bool, res: dict) -> tuple:
     for p in piezas:
         p["parte_3mf"] = mallas[p["k"]]["nombre"]
         if not p["estanca"]:
-            res["avisos"].append(f"{p['nombre']}: la malla no es estanca; los cortes pueden perder contornos")
+            res["avisos"].append(f"{p['nombre']}: the mesh is not watertight; the cross sections may lose contours")
         if p["giro"]:
-            res["avisos"].append(f"{p['nombre']}: la pieza va girada en la cama; «xy» se da en el marco del STL")
+            res["avisos"].append(f"{p['nombre']}: the part is rotated on the bed; `xy` is given in the STL's frame")
     res["entradas"]["partes"] = [
         {"nombre": p["nombre"], "parte_3mf": p["parte_3mf"], "objeto": p["malla_3mf"]["objeto"],
          "parte": p["malla_3mf"]["parte"],
-         "cad": f"STL {p['ruta']}" if p["ruta"] else "malla del 3MF, no un STL aparte",
+         "cad": f"STL {p['ruta']}" if p["ruta"] else "mesh from the 3MF, not a separate STL",
          "malla_3mf": p["malla_3mf"], "caja_cama": p["caja_cama"]} for p in piezas] + [
-        {"nombre": n, "cad": "sin mirar (--solo-stl)"} for n in sin_mirar]
+        {"nombre": n, "cad": "not checked (--solo-stl)"} for n in sin_mirar]
     if not piezas:
-        raise NoEvaluable("ninguna parte que mirar" + (" (--solo-stl sin --stl)" if solo_stl else
-                                                       ": el 3MF no lleva partes normales con malla"))
+        raise NoEvaluable("no piece to check" + (" (--solo-stl without --stl)" if solo_stl else
+                                                       ": the 3MF has no normal pieces with a mesh"))
     return piezas, sin_mirar
 
 
@@ -247,8 +247,8 @@ def _capas_sin_gcode(cps: list, zmin_cad: float, zmax_cad: float, hay_cad=None) 
 def donde_sin_gcode(lado: str) -> str:
     """Dónde sigue el CAD sin G-code, en palabras: «encima de la última capa del G-code», «debajo de la primera…» o
     «en un hueco entre capas de pieza del G-code»."""
-    return {"encima": "encima de la última capa del G-code", "debajo": "debajo de la primera capa del G-code"}.get(
-        lado, "en un hueco entre capas de pieza del G-code")
+    return {"encima": "above the last layer of the G-code", "debajo": "below the first layer of the G-code"}.get(
+        lado, "in a gap between part layers of the G-code")
 
 
 def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | None = None, procesos: int = 1,
@@ -275,19 +275,19 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
     cambios.append((str(PAQUETE.parent.parent) + os.sep, ""))
     try:
         if solo_stl and not stls:
-            raise NoEvaluable("--solo-stl sin ningún --stl")
+            raise NoEvaluable("--solo-stl without any --stl")
         lam = leer_laminado(Path(ruta_3mf), mostrar_3mf)
         res["entradas"]["3mf"]["sha256"] = lam["sha256"]
         res["gcode"] = {"nombre": lam["gcode_nombre"], "sha256": lam["gcode_sha256"], "bytes": lam["gcode_bytes"],
                         "md5_3mf": lam["md5_3mf"], "md5_coincide": lam["md5_coincide"]}
         if lam["md5_coincide"] is False:
-            res["avisos"].append("el .md5 del 3MF no coincide con el G-code (¿editado después de laminar?)")
+            res["avisos"].append("the .md5 of the 3MF does not match the G-code (edited after slicing?)")
         g = lam["gcode"]
         cab, ajustes_pieza = ajustes_de_la_pieza(cabecera(g), lam["ajustes_modelo"])
         if ajustes_pieza["fuentes"] or ajustes_pieza["dudosas"]:
             # lo que el objeto o la placa del 3MF ponen por encima de la cabecera (los globales): manda en la pieza
             res["ajustes_pieza"] = ajustes_pieza
-            res["avisos"] += [f"ajuste {k} sin resolver: {v}" for k, v in ajustes_pieza["dudosas"].items()]
+            res["avisos"] += [f"setting {k} left unresolved: {v}" for k, v in ajustes_pieza["dudosas"].items()]
         res["ajustes_leidos"] = {k: cab.get(k) for k in CLAVES_LEIDAS}
         res["ajustes_leidos"]["laminador"] = cab.get("_laminador")
         misma_boquilla(cab)
@@ -302,12 +302,12 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
             raise NoEvaluable(str(e)) from e
         u, no_ev = umbrales(cab, PR.opciones_de(reglas, cab))
         PR.anotar_umbrales(u, reglas)
-        res["avisos"] += [f"umbral {k}: la cabecera daba {v['pedido']:g} {v['unidad']} y se usa el tope de la herramienta "
-                          f"{v['valor']:g} (la cabecera puede hacer las comprobaciones más exigentes, nunca menos)"
+        res["avisos"] += [f"threshold {k}: the header gave {v['pedido']:g} {v['unidad']} and the tool's limit "
+                          f"{v['valor']:g} is used (the header can make the checks stricter, never looser)"
                           for k, v in u.items() if "pedido" in v]
         if desplazamiento_extrusor(cab) is None:
-            res["avisos"].append("la cabecera no trae extruder_offset: el G-code se compara con el CAD sin desplazar "
-                                 "(si el laminador lo desplazó, todo sale corrido)")
+            res["avisos"].append("the header has no extruder_offset: the G-code is compared with the CAD without "
+                                 "shifting it (if the slicer shifted it, everything comes out displaced)")
         res["proceso"] = {**info_p, "reglas": reglas}
         res["avisos"] += info_p["avisos"]
         res["umbrales"] = u
@@ -317,19 +317,20 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                          "punta_abierta_min_mm": "ancho_hueco_ruido (2 × resolution)",
                          "area_min_mm2": AREA_MIN, "tol_volumen_fraccion": TOL_VOLUMEN, "eps_z_mm": EPS_Z,
                          "tol_malla_mm": TOL_MALLA,
-                         "seccion": "corte del STL a media altura de cada capa (Z_HEIGHT − LAYER_HEIGHT/2)",
-                         "cobertura": "paredes y detalle: ventana cuadrada de semilado cobertura_ventana centrada en "
-                                      "xy_cama; CAD que cuenta = contorno del corte de la parte (a ≤ banda_contorno del "
-                                      "borde; el relleno del interior no cuenta); plástico = cordones de pieza con su "
-                                      "ancho; falta = trozos del CAD sin plástico a menos de COBERTURA_CERCA del punto",
-                         "cobertura_rasgo": "paredes «rasgo»: el CAD de la ventana más fino que tolerancia_detalle "
-                                            "(corte menos su apertura de radio tolerancia_detalle/2), trozos a menos de "
-                                            "COBERTURA_CERCA del punto; cubierta = su área bajo cordones de pieza de la "
-                                            "misma parte / su área",
-                         "ancho_hueco_min": "huecos: 2 × distancia al CAD a lo largo de la línea media (crestas del eje "
-                                            "medio entre dos paredes del CAD; compacto: la mediana entre paredes), mínimo sin "
-                                            "redondear; largo_bajo_imprimible_mm = largo de línea media con ese ancho < "
-                                            "hueco_min_imprimible",
+                         "seccion": "cross section of the STL halfway up each layer (Z_HEIGHT − LAYER_HEIGHT/2)",
+                         "cobertura": "paredes and detalle: square window with half side cobertura_ventana centered "
+                                      "on xy_cama; CAD that counts = contour of the piece's cross section (≤ "
+                                      "banda_contorno from the edge; the infill inside does not count); plastic = "
+                                      "beads of the part with their width; missing = patches of the CAD with no "
+                                      "plastic less than COBERTURA_CERCA from the point",
+                         "cobertura_rasgo": "paredes “rasgo”: the CAD in the window that is thinner than "
+                                            "tolerancia_detalle (cross section minus its opening of radius "
+                                            "tolerancia_detalle/2), patches less than COBERTURA_CERCA from the "
+                                            "point; covered = their area under beads of the same piece / their area",
+                         "ancho_hueco_min": "huecos: 2 × distance to the CAD along the centerline (ridges of the "
+                                            "medial axis between two CAD walls; compact: the median between walls), "
+                                            "minimum not rounded; largo_bajo_imprimible_mm = length of centerline "
+                                            "with that width < hueco_min_imprimible",
                          "cobertura_cerca_mm": COBERTURA_CERCA}
         mallas = mallas_3mf(lam)
         objs = objetos_placa(lam, cab)
@@ -340,14 +341,14 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                                    "perfil_capas": lam["perfil_capas"]})
         if solo_colocar:
             res["codigo"] = 0
-            res["mensaje"] = "solo colocación"
+            res["mensaje"] = "placement only"
             return res
         if capas:
             a, b = capas
             pedidas = [c for c in cps if a <= c["n"] <= b]
             if not pedidas:
-                raise NoEvaluable(f"--capas {a}-{b}: el G-code tiene {n_tot} capas" +
-                                  (f", {len(cps)} de la pieza" if len(cps) < n_tot else ""))
+                raise NoEvaluable(f"--capas {a}-{b}: the G-code has {n_tot} layers" +
+                                  (f", {len(cps)} of them of the part" if len(cps) < n_tot else ""))
         else:
             pedidas = cps
         t1 = time.time()
@@ -357,7 +358,7 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
         del g_t
         tipos_nulos = sum(1 for lst in brutos.values() for t in lst if t[5] is None or t[5].startswith(SEP_OBJ))
         if tipos_nulos:
-            raise NoEvaluable(f"{tipos_nulos} tramos con extrusión sin «; FEATURE:» antes")
+            raise NoEvaluable(f"{tipos_nulos} segments with extrusion and no “; FEATURE:” before them")
         por_z = {c.get("z_gcode", c["z"]): c["n"] for c in cps}
         dx, dy = u["desplazamiento_extrusor"]["valor"]      # G-code = cama − extruder_offset → a la cama
         tramos = {}
@@ -376,10 +377,10 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
         res["gcode"]["objetos_distinguidos"] = distingue
         res["gcode"]["objetos_placa"] = objs
         res["gcode"]["cordones_por_pieza"] = (
-            "detalle, detalle_z y paredes usan solo los cordones del objeto de cada pieza («; start printing object, "
-            "unique label id»); las partes de un mismo objeto no se distinguen" if distingue else
-            "el G-code no distingue objetos (un solo objeto en la placa): detalle, detalle_z y paredes usan los "
-            "cordones de pieza de todas las partes")
+            "detalle, detalle_z and paredes only use the beads of each part's object (“; start printing object, "
+            "unique label id”); the pieces of one same object are not told apart" if distingue else
+            "the G-code does not tell objects apart (a single object on the plate): detalle, detalle_z and paredes "
+            "use the part beads of all the pieces")
         for p in piezas:
             p["etiqueta"] = objs.get(str(p["malla_3mf"]["objeto"]), {}).get("etiqueta") if distingue else None
         res["segundos_lectura_gcode"] = round(time.time() - t1, 2)
@@ -393,8 +394,9 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
         sueltas = [p for p in piezas if not any(p["zmin"] < c["zmid"] < p["zmax"] for c in cps)]
         if sueltas:
             raise NoEvaluable("; ".join(
-                f"{p['nombre']}: ninguna capa del G-code corta esta parte (z {p['zmin']:.3f}…{p['zmax']:.3f}; las capas "
-                f"del G-code van de z {cps[0]['z'] - cps[0]['h']:.3f} a {cps[-1]['z']:.3f}): no se imprime"
+                f"{p['nombre']}: no layer of the G-code cuts this piece (z {p['zmin']:.3f}…{p['zmax']:.3f}; the "
+                f"layers of the G-code go from z {cps[0]['z'] - cps[0]['h']:.3f} to {cps[-1]['z']:.3f}): it is not "
+                "printed"
                 for p in sueltas))
         sin_gcode, fuera = _capas_sin_gcode(cps, min(p["zmin"] for p in piezas), max(p["zmax"] for p in piezas),
                                             lambda z: any(p["zmin"] < z < p["zmax"] and
@@ -436,7 +438,7 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
         t3 = time.time()
         if capas:
             res["tapas"] = {"mirado": False, "parcial": True,
-                            "motivo": "con `capas` solo se mira una parte de la pieza"}
+                            "motivo": "with `capas` only a portion of the part is checked"}
         else:
             try:
                 res["tapas"] = TA.mirar(cps, cab)
@@ -451,8 +453,8 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                 e["capas_sin_gcode_con_corte"] = sum(r.get("cortes_sin_gcode", {}).get(p["nombre"], 0)
                                                      for r in resultados)
             if e["capas_con_corte"] and not e["tramos_dentro"]:
-                raise NoEvaluable(f"ningún cordón del G-code cae dentro de {p['nombre']} en {e['capas_con_corte']} "
-                                  "capas con corte: la pieza no casa con el G-code")
+                raise NoEvaluable(f"no bead of the G-code falls inside {p['nombre']} in {e['capas_con_corte']} "
+                                  "layers with a cross section: the part does not match the G-code")
         errores = {}
         for rg in REGLAS:
             c = res["comprobaciones"][rg]
@@ -474,7 +476,7 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                 errores[rg] = err
                 c["capas_con_error"] = {k: v.split(" | ")[0] for k, v in err.items()}
                 c["veredicto"] = "falla" if c["hallazgos"] else "no_evaluado"
-                c["motivo"] = f"{len(err)} capas no se pudieron mirar"
+                c["motivo"] = f"{len(err)} layers could not be checked"
             else:
                 c["veredicto"] = "falla" if c["hallazgos"] else "pasa"
         if errores:
@@ -488,8 +490,8 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
             # hallazgo van en el sistema del CAD (el G-code las lleva subidas suelo_pieza_gcode_mm)
             res["capas"]["no_pieza"] = no_pieza
             res["avisos"].append(
-                f"{len(no_pieza['balsa'])} capas de balsa y {len(no_pieza['solo_soporte'])} de solo soporte no se "
-                "comparan con el CAD" + (f"; la pieza empieza en z {no_pieza['suelo_pieza_gcode_mm']:g} del G-code"
+                f"{len(no_pieza['balsa'])} raft layers and {len(no_pieza['solo_soporte'])} support-only layers are "
+                "not compared with the CAD" + (f"; the part starts at z {no_pieza['suelo_pieza_gcode_mm']:g} of the G-code"
                                          if no_pieza["suelo_pieza_gcode_mm"] else ""))
         res["completo"] = len(ns) == len(cps) and not sin_mirar
         tramos_sin = {}                        # (lado, hueco): capas seguidas sin G-code
@@ -505,8 +507,8 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                 z_ = (f"{cps[-1]['z']:.3f}" if lado == "encima" else f"{cps[0]['z'] - cps[0]['h']:.3f}"
                       if lado == "debajo" else f"{d['z'][0]:.3f}–{d['z'][1]:.3f}")
                 res["avisos"].append(
-                    f"el CAD sigue {donde_sin_gcode(lado)} (z {z_}): las capas "
-                    f"{d['capas'][0]}–{d['capas'][1]} que faltarían se miran como capas sin ningún cordón")
+                    f"the CAD goes on {donde_sin_gcode(lado)} (z {z_}): the missing layers "
+                    f"{d['capas'][0]}–{d['capas'][1]} are checked as layers with no beads")
             cs = [c for c in cs if c not in sin_gcode]
             for i, c in enumerate(cs):         # tramos seguidos (`capas` puede dejar fuera las de los dos extremos)
                 if i == 0 or c["n"] != cs[i - 1]["n"] + 1:
@@ -516,8 +518,9 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
                 tramo["capas"][1], tramo["z"][1] = c["n"], c["z"]
         if fuera:
             res["capas"]["fuera_bajo_resolucion"] = fuera
-            res["avisos"] += [f"el CAD pasa {f['mm']} mm {f['lado']} de la capa del G-code más cercana (z {f['z_capa']}): "
-                              "menos de media capa, por debajo de la resolución en z: no se mira" for f in fuera]
+            res["avisos"] += [f"the CAD goes {f['mm']} mm {'above' if f['lado'] == 'encima' else 'below'} the "
+                              f"nearest layer of the G-code (z {f['z_capa']}): less than half a layer, below the "
+                              "resolution in z: it is not checked" for f in fuera]
         ver = [res["comprobaciones"][r]["veredicto"] for r in REGLAS]
         n_h = sum(res["comprobaciones"][r]["n_hallazgos"] for r in REGLAS)
         if "no_evaluado" in ver:
@@ -529,10 +532,10 @@ def analizar(ruta_3mf, stls, umbrales_op: dict | None = None, capas: tuple | Non
         res["mensaje"] = _mensaje(res)
     except NoEvaluable as e:
         res["codigo"] = 2
-        res["mensaje"] = _sin_rutas(f"No evaluable: {e}.", cambios)
+        res["mensaje"] = _sin_rutas(f"Not evaluable: {e}.", cambios)
     except Exception as e:  # noqa: BLE001 — fallo nuestro: no evaluable, con el detalle
         res["codigo"] = 2
-        res["mensaje"] = _sin_rutas(f"No evaluable: error inesperado ({type(e).__name__}: {e}).", cambios)
+        res["mensaje"] = _sin_rutas(f"Not evaluable: unexpected error ({type(e).__name__}: {e}).", cambios)
         res["traza"] = _sin_rutas(_traza(e), cambios)
     res["segundos_total"] = round(time.time() - t0, 2)
     return res
@@ -543,19 +546,19 @@ def _mensaje(res: dict) -> str:
     for r in REGLAS:
         c = res["comprobaciones"][r]
         partes.append(f"{r} {c['veredicto']} ({c['n_hallazgos']})")
-    pre = {0: "Sin hallazgos", 1: "Hay hallazgos", 2: "No evaluable"}[res["codigo"]]
+    pre = {0: "No findings", 1: "There are findings", 2: "Not evaluable"}[res["codigo"]]
     sin = [r for r in REGLAS if res["comprobaciones"][r]["veredicto"] == "no_evaluado"]
     if sin:
         n_h = sum(res["comprobaciones"][r]["n_hallazgos"] for r in REGLAS)
-        pre += (": " + ", ".join(f"{r} sin mirar ({res['comprobaciones'][r].get('motivo', '')})" for r in sin) +
-                (f"; además {n_h} hallazgos en las demás" if n_h else "") + ". Detalle")
+        pre += (": " + ", ".join(f"{r} not checked ({res['comprobaciones'][r].get('motivo', '')})" for r in sin) +
+                (f"; also {n_h} findings in the others" if n_h else "") + ". Details")
     parcial = ""
     m = res["capas"]["miradas"]
     if isinstance(m, list):
-        parcial += f" — PARCIAL: capas {m[0]}–{m[-1]} de {res['capas']['total']}"
+        parcial += f" — PARTIAL: layers {m[0]}–{m[-1]} of {res['capas']['total']}"
     if res.get("partes_sin_mirar"):
-        parcial += " — PARCIAL: partes sin mirar: " + ", ".join(res["partes_sin_mirar"])
+        parcial += " — PARTIAL: pieces not checked: " + ", ".join(res["partes_sin_mirar"])
     for s in res["capas"].get("sin_gcode", []):
-        parcial += (f" — CAD {donde_sin_gcode(s['lado'])}: capas {s['capas'][0]}–{s['capas'][1]} sin G-code (z {s['z'][0]}–"
-                    f"{s['z'][1]}), miradas sin ningún cordón")
+        parcial += (f" — CAD {donde_sin_gcode(s['lado'])}: layers {s['capas'][0]}–{s['capas'][1]} with no G-code (z "
+                    f"{s['z'][0]}–{s['z'][1]}), checked with no beads")
     return f"{pre}: " + ", ".join(partes) + parcial + "."

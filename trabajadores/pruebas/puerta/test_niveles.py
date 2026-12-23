@@ -26,7 +26,7 @@ class Paredes(unittest.TestCase):
         self.assertEqual(C.niveles(uno, "paredes"), {("falla", "nivel_pared_perimetros_min")})
         punta = C.puerta(C.pared(5, 5, 5, perimetros=0, forma="rasgo", grosor=0.455))
         self.assertEqual(C.niveles(punta, "paredes"), {("a_mirar", "resolucion_cordon_rasgo")})
-        self.assertIn("rasgo más fino que 0.68 mm (resolucion_cordon_rasgo_grosor) en 1 capa: a_mirar",
+        self.assertIn("the feature is thinner than 0.68 mm (resolucion_cordon_rasgo_grosor) in 1 layer: a_mirar",
                       punta["comprobaciones"]["paredes"]["grupos"][0]["texto"])
         tres = C.puerta(*[C.pared(5 + i, 5, 5, perimetros=0, forma="rasgo", grosor=0.455) for i in range(3)])
         self.assertEqual(C.niveles(tres, "paredes"), {("falla", "nivel_pared_perimetros_min")})
@@ -44,9 +44,9 @@ class Paredes(unittest.TestCase):
         r = C.puerta(C.pared(1, 5, 1), C.pared(1, 5, 8, perimetros=1, grosor=0.5))
         g = {x["nivel"]: x for x in r["comprobaciones"]["paredes"]["grupos"]}
         self.assertTrue(g["a_mirar"]["texto"].startswith(
-            "2 perímetros: cumple el mínimo (falla con < 2) pero no la regla de 3 líneas (pared_min_lineas 3)"),
+            "2 perimeters: meets the minimum (fails with < 2) but not the rule of 3 lines (pared_min_lineas 3)"),
             g["a_mirar"]["texto"])
-        self.assertTrue(g["falla"]["texto"].startswith("1 perímetro: por debajo del mínimo (falla con < 2)"),
+        self.assertTrue(g["falla"]["texto"].startswith("1 perimeter: below the minimum (fails with < 2)"),
                         g["falla"]["texto"])
 
 
@@ -126,7 +126,7 @@ class Huecos(unittest.TestCase):
     def test_hueco_con_un_tramo_mas_estrecho_que_hueco_min_imprimible_falla_por_su_ancho_minimo(self):
         r = C.puerta(*[C.hueco(c, 5, 5, ancho=0.38, ancho_min=0.2, largo_bajo=3.0) for c in range(1, 4)])
         self.assertEqual(C.niveles(r, "huecos"), {("falla", "nivel_hueco_no_imprimible")})
-        self.assertIn("no se imprime abierto", r["comprobaciones"]["huecos"]["grupos"][0]["texto"])
+        self.assertIn("does not print open", r["comprobaciones"]["huecos"]["grupos"][0]["texto"])
         u = C.puerta(*[C.hueco(c, 5, 5, ancho=0.38, ancho_min=0.38, largo_bajo=0.0) for c in range(1, 4)])
         self.assertEqual(C.niveles(u, "huecos"), {("a_mirar", "nivel_hueco_abierto")})
         self.assertEqual(u["puerta"]["codigo"], 0)
@@ -203,4 +203,4 @@ class Resolucion(unittest.TestCase):
         self.assertEqual(reglas["resolucion_cordon_detalle"]["referencia"], "outer_wall_line_width")
         self.assertEqual(reglas["resolucion_cordon_rasgo_capas"]["unidad"], "altos de capa")
         self.assertEqual(r["puerta"]["criterio_niveles"]["umbrales_mm"]["resolucion_cordon_detalle"], 0.21)
-        self.assertEqual(r["puerta"]["criterio_niveles"]["origen"], "propuesta de Claude 27-11-2026, sin confirmar por Ale")
+        self.assertEqual(r["puerta"]["criterio_niveles"]["origen"], "Claude's proposal 27-11-2026, not confirmed by the owner")

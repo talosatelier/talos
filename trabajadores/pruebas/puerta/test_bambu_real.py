@@ -111,10 +111,10 @@ class Pasa(ConPuerta):
         self.assertEqual(C.niveles(r, "huecos"), {("a_mirar", "nivel_hueco_abierto")})
         self.assertEqual(r["codigo"], 1)
         self.assertEqual((r["puerta"]["codigo"], r["puerta"]["veredicto"]), (0, "pasa"))
-        self.assertIn("PASA CON 35 A MIRAR [rc 0]", r["puerta"]["linea"])
+        self.assertIn("PASSES WITH 35 TO REVIEW [rc 0]", r["puerta"]["linea"])
         g = r["comprobaciones"]["paredes"]["grupos"][0]
-        self.assertTrue(g["texto"].startswith("2 perímetros: cumple el mínimo (falla con < 2) pero no la regla de 3 "
-                                              "líneas (pared_min_lineas 3)"), g["texto"])
+        self.assertTrue(g["texto"].startswith("2 perimeters: meets the minimum (fails with < 2) but not the rule of "
+                                              "3 lines (pared_min_lineas 3)"), g["texto"])
         hs = r["comprobaciones"]["huecos"]["hallazgos"]
         self.assertTrue(all(abs(h["detalle"]["ancho_hueco_mm"] - 0.38) <= 0.02 for h in hs))
         self.assertMismaForma(C.pared(1, 0, 0, grosor=1.0), r["comprobaciones"]["paredes"]["hallazgos"][0])
@@ -158,7 +158,7 @@ class Pasa(ConPuerta):
         dos = MU.soldar(uno, self.t / "dos.3mf", 12, (0.19, 4.0), (0.19, 5.0), ancho=0.5, desplaza=self.d)
         rc, out, _ = self.mirar(dos, json_=False)
         self.assertEqual(rc, 1, out[:600])
-        self.assertIn("1 nuevos en familia aceptada (no cubiertos)", out.splitlines()[0])
+        self.assertIn("new in an accepted family (not covered): 1", out.splitlines()[0])
 
     def test_grupo_aceptado_que_empeora_ya_no_cubre(self):
         corto = self.soldado("c", capas=(3,), desde=(0.19, 4.5), hasta=(0.19, 5.5))
@@ -188,7 +188,7 @@ class Pasa(ConPuerta):
         rc, txt = C.orden("mirar", "--3mf", tmf, "--base", self.t)
         self.assertEqual(rc, 0, txt)
         self.assertTrue((self.t / "gcode_fino_base" / "gcode_fino.json").is_file())
-        self.assertIn("Recibo completo: gcode_fino_base/gcode_fino.json", txt)
+        self.assertIn("Complete receipt: gcode_fino_base/gcode_fino.json", txt)
 
 
 @C.requiere_bambu
@@ -376,7 +376,7 @@ class Trasladar(ConPuerta):
                 rc, out, _ = self.mirar(tmf, stls, salida=f"m{k}", json_=False)
                 r = self.recibo(f"m{k}")
                 self.assertEqual(rc, 0, out.splitlines()[0])
-                self.assertIn("; 0 zonas con falla;", out.splitlines()[0])
+                self.assertIn("; zones with failures: 0;", out.splitlines()[0])
                 ids = {k2: sorted(v) for k2, v in C.ids(r).items() if k2 != "hallazgos"}
                 for k2 in falla0:
                     self.assertLessEqual(set(falla0[k2]) - {i for i in falla0[k2] if i.startswith("G-an")},

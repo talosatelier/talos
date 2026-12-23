@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import PurePosixPath
 
-from .comun import NO_EVALUABLE_PARCIAL, ORDEN, TOPE, _fmt, _num
+from .comun import ORDEN, TOPE, _en, _fmt
 from .evaluacion import evaluar
 from .niveles import CAMPOS_PEORES, CRITERIO_LINEA, UMBRALES_PAREDES
 
@@ -55,11 +55,16 @@ def _seguir(recibo: str, aceptados: str | None) -> list:
                                                                      else "")]
 
 
+def _sentido(c: dict) -> str:
+    """Which way the rule changes and, if it is relaxed, whether that is accepted (the receipt keeps the stored values)."""
+    return _en(c["sentido"]) if c["sentido"] != "relajada" else "relaxed, " + _en(c.get("estado", "sin aceptar"))
+
+
 def _linea_cambios(cambios: list) -> str:
-    return "REGLAS CAMBIADAS: " + " · ".join(
-        f"{c['regla']} {_num(c['defecto'])} → {_num(c['usado'])}"
-        f"{' ' + c['unidad'] if c['unidad'] not in ('nivel', 'sí/no') else ''} ({c['fuente']}; "
-        f"{c['sentido'] if c['sentido'] != 'relajada' else 'relajada ' + c.get('estado', 'sin aceptar')})"
+    return "CHANGED RULES: " + " · ".join(
+        f"{c['regla']} {_fmt(c['defecto'])} → "
+        f"{_fmt(c['usado'])}{' ' + c['unidad'] if c['unidad'] not in ('nivel', 'sí/no') else ''} "
+        f"({_en(c['fuente'])}; {_sentido(c)})"
         for c in cambios)
 
 
@@ -127,83 +132,82 @@ def _texto(d: dict, res: dict) -> str:
     if d.get("reglas_cambiadas"):
         L.append(d["reglas_cambiadas"])
     e = d["entrada"]
-    L.append(f"3MF: {e['3mf']} · partes: {e['partes']} · capas: {e['capas']} · {e['segundos']} s · huella geometría "
-             f"{d['huella']['geometria'] or '— (sin huella)'} proceso {d['huella']['proceso'] or '—'} ajustes "
-             f"{d['huella']['ajustes'] or '— (sin huella (no evaluable))'}")
+    L.append(f"3MF: {e['3mf']} · pieces: {e['partes']} · layers: {e['capas']} · {e['segundos']} s · fingerprint: "
+             f"geometry {d['huella']['geometria'] or '— (no fingerprint)'} process {d['huella']['proceso'] or '—'} "
+             f"settings {d['huella']['ajustes'] or '— (no fingerprint (not evaluable))'}")
     c = d["criterio_niveles"]
-    L.append(CRITERIO_LINEA + (" (cambiadas: ver REGLAS CAMBIADAS)" if c.get("editadas") else ""))
+    L.append(CRITERIO_LINEA + (" (changed: see CHANGED RULES)" if c.get("editadas") else ""))
     for a in d["avisos"]:
-        L.append(f"  aviso: {a}")
+        L.append(f"  warning: {a}")
     if d["n_avisos"] > len(d["avisos"]):
-        L.append(f"  … {d['n_avisos'] - len(d['avisos'])} avisos más en el recibo")
+        L.append(f"  … {d['n_avisos'] - len(d['avisos'])} more warnings in the receipt")
     if d["tabla"]:
-        L.append("\ncomprobación  nivel     hallazgos  aceptados  cuentan  grupos  familias  caducados   (hallazgos; "
-                 "cuentan = hallazgos − aceptados vigentes)")
+        L.append("\ncheck         level      findings   accepted    count  groups  families    expired   (in "
+                 "findings; count = findings − accepted ones still valid)")
         for f in d["tabla"]:
             L.append(f"{f['comprobacion']:<13} {f['nivel']:<9} {f['hallazgos']:>9} {f['aceptados']:>10} "
                      f"{f['cuentan']:>8} {f['grupos']:>7} {f['familias']:>9} {f['caducados']:>10}")
     if d["zonas"]:
         fuera = d["n_zonas_falla"] - len(d["zonas"])
-        L.append(f"\nZonas con falla ({d['n_zonas_falla']}; un sitio de la pieza: grupos a ≤ zona_distancia en planta y "
-                 "capas contiguas; de más a menos hallazgos de falla sin aceptar)" +
-                 (f"; {fuera} más: {ORDEN} consultar RECIBO --que zonas --nivel falla" if fuera else "") + ":")
+        L.append(f"\nZones with failures ({d['n_zonas_falla']}; a place on the part: groups ≤ zona_distancia apart "
+                 "in plan and in contiguous layers; from more to fewer failure findings not accepted)" +
+                 (f"; {fuera} more: {ORDEN} consultar RECIBO --que zonas --nivel falla" if fuera else "") + ":")
         for i, z in enumerate(d["zonas"], 1):
             t, c = z["tamano_mm"], z["caja"]
-            L.append(f"{i:>2}. {z['id']} capas {z['capas']} · {z['marco']} x {_fmt(c['x'][0])}–"
-                     f"{_fmt(c['x'][1])} y {_fmt(c['y'][0])}–{_fmt(c['y'][1])} z {_fmt(c['z'][0])}–{_fmt(c['z'][1])} · "
-                     f"{_fmt(t['largo'])} × {_fmt(t['ancho'])} × {_fmt(t['alto'])} mm · {', '.join(z['comprobaciones'])}"
-                     f" · {z['n_grupos']} grupos / {z['n_familias']} familias · falla {z['falla_sin_aceptar']} sin "
-                     f"aceptar, a_mirar {z['hallazgos']['a_mirar']} · cubre ≥ {_fmt(z['cobertura_min'])} · "
-                     f"{z['repeticion']}")
+            L.append(f"{i:>2}. {z['id']} layers {z['capas']} · {_en(z['marco'])} x "
+                     f"{_fmt(c['x'][0])}–{_fmt(c['x'][1])} y {_fmt(c['y'][0])}–{_fmt(c['y'][1])} z "
+                     f"{_fmt(c['z'][0])}–{_fmt(c['z'][1])} · {_fmt(t['largo'])} × {_fmt(t['ancho'])} × "
+                     f"{_fmt(t['alto'])} mm · {', '.join(z['comprobaciones'])} · groups: {z['n_grupos']} / families: "
+                     f"{z['n_familias']} · falla {z['falla_sin_aceptar']} not accepted, a_mirar "
+                     f"{z['hallazgos']['a_mirar']} · covers ≥ {_fmt(z['cobertura_min'])} · {z['repeticion']}")
     if d.get("cobertura_motivo"):
-        L.append(f"Cobertura: {d['cobertura_motivo']}")
+        L.append(f"Coverage: {d['cobertura_motivo']}")
     if d["peores"]:
         una = d["entrada"]["partes"] == 1
-        L.append(f"\nPeores {len(d['peores'])} familias (la peor con falla de cada comprobación, luego por gravedad y "
-                 f"nº de hallazgos)" + (f"; {d['peores_fuera']} más en el recibo" if d["peores_fuera"] else "") +
-                 (f"; parte: {d['peores'][0]['pieza']}" if una else "") + ":")
+        L.append(f"\nWorst families: {len(d['peores'])} (the worst failure of each check, then by severity and "
+                 "number of findings)" + (f"; {d['peores_fuera']} more in the receipt" if d["peores_fuera"] else "") +
+                 (f"; piece: {d['peores'][0]['pieza']}" if una else "") + ":")
         for i, p in enumerate(d["peores"], 1):
             xy = f"{p['xy'][0]:.2f},{p['xy'][1]:.2f}" if p["xy"] else "—"
             nv = p.get("nuevos_en_familia_aceptada")
-            L.append(f"{i:>2}. {p['familia']} × {p['n_grupos']} ({p['n_hallazgos']} hall.) {p['comprobacion']} "
-                     f"{p['nivel'].upper() if p['nivel'] == 'falla' else p['nivel']}"
-                     f"{' (ACEPTADO CADUCADO)' if p.get('caducado') else ''}"
-                     f"{f' ({nv} NUEVOS en familia aceptada)' if nv else ''} [{p['regla_nivel']}] — rep. {p['grupo']} "
-                     f"capas {p['capas']} xy {xy}{'' if una else ' ' + str(p['pieza'])}: {p['medida']}")
+            L.append(f"{i:>2}. {p['familia']} × {p['n_grupos']} (findings: {p['n_hallazgos']}) {p['comprobacion']} "
+                     f"{p['nivel'].upper() if p['nivel'] == 'falla' else p['nivel']}{' (ACCEPTED BUT EXPIRED)' if p.get('caducado') else ''}{f' ({nv} NEW in an accepted family)' if nv else ''} "
+                     f"[{p['regla_nivel']}] — rep. {p['grupo']} layers {p['capas']} xy "
+                     f"{xy}{'' if una else ' ' + str(p['pieza'])}: {p['medida']}")
     if d["n_empeorados"]:
-        L.append(f"\n{d['n_empeorados']} grupos aceptados que han empeorado (vuelven a contar):")
+        L.append(f"\nAccepted groups that have got worse (they count again): {d['n_empeorados']}")
         for x in d["empeorados"]:
-            L.append(f"  {x['grupo']} (aceptado en {x['aceptado']}): {', '.join(x['empeora'])}")
+            L.append(f"  {x['grupo']} (accepted in {x['aceptado']}): {', '.join(x['empeora'])}")
     if d["n_aceptados"]:
-        L.append(f"\nAceptados vigentes ({d['n_aceptados']}; no hacen fallar la puerta):")
+        L.append(f"\nAccepted and still valid ({d['n_aceptados']}; they do not make the gate fail):")
         for a in d["aceptados"]:
-            L.append(f"  {a['id']} ({a['regla']}, {a['grupos']} grupos, {a['hallazgos']} hall.) — «{a['motivo'][:150]}» "
-                     f"({a['fecha'][:10]})")
+            L.append(f"  {a['id']} ({a['regla']}, groups: {a['grupos']}, findings: {a['hallazgos']}) — "
+                     f"“{a['motivo'][:150]}” ({a['fecha'][:10]})")
         if d["n_aceptados"] > len(d["aceptados"]):
-            L.append(f"  … {d['n_aceptados'] - len(d['aceptados'])} más: {ORDEN} aceptados --recibo RECIBO")
+            L.append(f"  … {d['n_aceptados'] - len(d['aceptados'])} more: {ORDEN} aceptados --recibo RECIBO")
     if d["n_caducados"]:
-        L.append(f"\n{d['n_caducados']} aceptados caducados (vuelven a contar):")
+        L.append(f"\nAccepted but expired (they count again): {d['n_caducados']}")
         for a in d["caducados"]:
-            L.append(f"  {a['id']} caducado por cambio de {' y '.join(a['por'])} — {'; '.join(a.get('detalle') or [])}"
-                     f" — era «{a['motivo'][:120]}»")
+            L.append(f"  {a['id']} expired because of a change in {' and '.join(map(_en, a['por']))} — "
+                     f"{'; '.join(a.get('detalle') or [])} — it was “{a['motivo'][:120]}”")
     if d["n_no_evaluados"]:
-        L.append(f"\n{d['n_no_evaluados']} aceptados {NO_EVALUABLE_PARCIAL}: no cuentan (se evalúan al mirar la pieza "
-                 "entera):")
+        L.append(f"\nAccepted but not evaluable (partial analysis): {d['n_no_evaluados']}; they do not count (they "
+                 "are evaluated when the whole part is checked):")
         for a in d["no_evaluados"]:
-            L.append(f"  {a['id']} ({a['regla']}) — «{a['motivo'][:120]}» ({a['fecha'][:10]})")
+            L.append(f"  {a['id']} ({a['regla']}) — “{a['motivo'][:120]}” ({a['fecha'][:10]})")
     if d["aceptados_sin_hallazgo"]:
-        L.append(f"\n{d['aceptados_sin_hallazgo']} aceptados del fichero sin hallazgo en este recibo")
+        L.append(f"\nAccepted in the file with no finding in this receipt: {d['aceptados_sin_hallazgo']}")
     if d["recibo"]:
-        L.append(f"\nRecibo completo: {d['recibo']}\nproceso.json: {d['proceso']}\naceptados: "
+        L.append(f"\nComplete receipt: {d['recibo']}\nproceso.json: {d['proceso']}\naccepted findings: "
                  f"{d['aceptados_fichero'] or '—'}")
-        L.append("Seguir: " + " | ".join(d["seguir"]))
+        L.append("Next: " + " | ".join(d["seguir"]))
     return "\n".join(L) + "\n"
 
 
 def _recorta(x, n: int, guardar=("recibo",)):
     """Cadenas de más de n caracteres cortadas con «… (+k car.)»; las claves de `guardar` no se tocan."""
     if isinstance(x, str):
-        return x if len(x) <= n else x[:n] + f"… (+{len(x) - n} car.)"
+        return x if len(x) <= n else x[:n] + f"… (+{len(x) - n} char.)"
     if isinstance(x, list):
         return [_recorta(y, n, guardar) for y in x]
     if isinstance(x, dict):
@@ -232,17 +236,17 @@ def _acotado(res: dict, peores: int, como_json: bool) -> str:
             d = _datos_resumen(res, p, a, z)
             if lim is not None:
                 d = _recorta(d, lim)
-                d["veredicto"] += " (cadenas largas recortadas para caber en 8000 caracteres)"
+                d["veredicto"] += " (long strings cut short to fit in 8000 characters)"
             s = ser(d)
             if len(s) < TOPE - 200:
                 return s
     P = res["puerta"]
     rec = res.get("_ruta_recibo") or P.get("recibo")
-    m = {"veredicto": _recorta(P["linea"], 600) + " (resumen mínimo: no cabe más en 8000 caracteres)",
+    m = {"veredicto": _recorta(P["linea"], 600) + " (minimal summary: no more fits in 8000 characters)",
          "codigo": P["codigo"], "recibo": _recorta(rec, 2000) if rec else None,
-         "nota": f"todo lo demás está en el recibo: {ORDEN} consultar RECIBO"}
+         "nota": f"everything else is in the receipt: {ORDEN} consultar RECIBO"}
     return json.dumps(m, ensure_ascii=False) if como_json else (
-        f"{m['veredicto']}\n\nRecibo completo: {m['recibo']}\n{m['nota']}\n")
+        f"{m['veredicto']}\n\nComplete receipt: {m['recibo']}\n{m['nota']}\n")
 
 
 def resumen_texto(res: dict, peores: int = 10) -> str:

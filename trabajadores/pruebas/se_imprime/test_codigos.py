@@ -60,7 +60,7 @@ class Pasa(ConHecho):
     def test_cubo_limpio_es_listo_con_capas_gramos_y_tiempo_y_completo(self):
         rec, _, salida = self.lamina(self.hecho())
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("pasa", "listo", True))
-        self.assertEqual(rec["mensaje"], "Se imprime: 12 capas, 1,5 g, 10 min 00 s. Ningún hallazgo.")
+        self.assertEqual(rec["mensaje"], "Se imprime: 12 capas, 1.5 g, 10 min 00 s. Ningún hallazgo.")
         self.assertNotIn("que_si_funcionaria", rec)
 
     def test_deja_el_3mf_laminado_y_el_recibo_completo_de_la_puerta_en_salida_con_nombres_relativos(self):
@@ -80,7 +80,7 @@ class Pasa(ConHecho):
         self.assertTrue(any("puerta/gcode_fino.json" in e for e in C.errores_de_contrato(roto, trabajo, salida)))
         for f in (lam["3mf"], lam["log"], lam["resultado"], pu["recibo"], pu["proceso"]):
             self.assertTrue((salida.parent / f).is_file(), f)
-        self.assertEqual(lam["entrada"], "salida/laminado/laminado__entrada.3mf (borrada)")
+        self.assertEqual(lam["entrada"], "salida/laminado/laminado__entrada.3mf (deleted)")
         self.assertFalse((salida / "laminado" / "laminado__entrada.3mf").exists())
         self.assertEqual([p.name for p in salida.rglob(".bambu_*")], [])
         self.assertEqual((lam["proyecto"], lam["piezas"]), ("proyecto.3mf", ["cubo.stl"]))
@@ -134,26 +134,26 @@ class Pasa(ConHecho):
         nombres = {h["nombre"]: h["version"] for h in rec["herramientas"]}
         self.assertLessEqual({"talos_trabajadores", "python", "numpy", "shapely", "scipy", "trimesh"}, set(nombres))
         self.assertEqual(nombres["BambuStudio"], "02.08.02.61")
-        self.assertIn("G-code de BambuStudio 02.08.02.61", rec["alcance"]["medido_sobre"])
+        self.assertIn("BambuStudio 02.08.02.61 G-code", rec["alcance"]["medido_sobre"])
         self.assertIn("cubo.stl", rec["alcance"]["medido_sobre"])
         no_cubre = " | ".join(rec["alcance"]["no_cubre"])
-        for palabra in ("nada se ha impreso", "inclinados en Z", "más de un objeto", "desplazamientos distintos"):
+        for palabra in ("nothing has been printed", "sloped in Z", "more than one object", "different offsets"):
             self.assertIn(palabra, no_cubre)
 
 
     def test_el_alcance_dice_lo_que_no_se_mira_de_tapas_relleno_balsa_y_soporte(self):
         rec = self.lamina(self.hecho())[0]
         no_cubre = " | ".join(rec["alcance"]["no_cubre"])
-        self.assertIn("tapas: se mira que cada cara de arriba y de abajo más ancha que las paredes lleve una capa",
+        self.assertIn("covers: it is checked that every top and bottom face wider than the walls has a layer",
                       no_cubre)
-        self.assertIn("no cuántas capas macizas lleva ni su grosor", no_cubre)
-        self.assertIn("relleno: se mira que el interior de cada capa no vaya vacío", no_cubre)
-        self.assertIn("balsa y soporte: no se comparan con el CAD", no_cubre)
-        self.assertNotIn("0 % de relleno pasa", no_cubre)
+        self.assertIn("not how many solid layers it has or their thickness", no_cubre)
+        self.assertIn("infill: it is checked that the interior of each layer is not empty", no_cubre)
+        self.assertIn("raft and support: they are not compared with the CAD", no_cubre)
+        self.assertNotIn("0% infill passes", no_cubre)
         self.assertTrue(rec["datos"]["tapas"]["mirado"])
-        self.assertIn("voladizos, puentes y partes en el aire: no se mira si debajo de cada cordón hay algo que lo "
-                      "sostenga; una parte entera que no apoya en la cama ni en otra parte sale a mirar "
-                      "(parte_sobre_soporte), pero no si el soporte la aguanta", rec["alcance"]["no_cubre"])
+        self.assertIn("overhangs, bridges and regions in mid-air: it is not checked whether there is anything under "
+                      "each bead to hold it up; a whole piece that rests neither on the bed nor on another piece "
+                      "comes out as to review (parte_sobre_soporte), but not whether the support holds it", rec["alcance"]["no_cubre"])
 
 
 # Líneas de Bambu Studio 02.08.02.61 tal cual (medidas con el proyecto neutro: voladizo_10, banco_rasgos)
@@ -173,11 +173,11 @@ class AvisosDelLaminador(ConHecho):
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                                  ("no_evaluable", "aviso_del_laminador", False), rec["mensaje"])
                 texto = linea.split("slicing warnings: ")[1]
-                self.assertEqual(rec["mensaje"], f"El laminador avisa de algo que esta orden no mira: «{texto}» "
-                                                 "(voladizo o parte en el aire sin soporte).")
+                self.assertEqual(rec["mensaje"], f"El laminador avisa de algo que esta orden no mira: “{texto}” "
+                                                 "(overhang or region in mid-air without support).")
                 self.assertEqual(rec["que_si_funcionaria"], C.DECLARADOS["aviso_del_laminador"]["que_si_funcionaria"])
-                self.assertIn(f"lo que avisa el laminador, «{texto}» (voladizo o parte en el aire sin soporte): esta "
-                              "orden no mira voladizos ni partes en el aire", rec["alcance"]["no_cubre"])
+                self.assertIn(f"what the slicer warns about, “{texto}” (overhang or region in mid-air without support): "
+                              "this command does not check overhangs or regions in mid-air", rec["alcance"]["no_cubre"])
                 shutil.rmtree(self.t / "trabajo")
 
     def test_un_aviso_de_laminado_que_la_orden_no_conoce_tampoco_pasa_y_va_tal_cual(self):
@@ -188,8 +188,8 @@ class AvisosDelLaminador(ConHecho):
                 rec = self.lamina(self.hecho(), antes=self.aviso(linea))[0]
                 self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "aviso_del_laminador"))
                 texto = linea.split("slicing warnings: ")[1]
-                self.assertEqual(rec["mensaje"], f"El laminador avisa de algo que esta orden no mira: «{texto}» (un "
-                                                 "aviso que esta orden no conoce).")
+                self.assertEqual(rec["mensaje"], f"El laminador avisa de algo que esta orden no mira: “{texto}” (a "
+                                                 "warning this command does not know).")
                 shutil.rmtree(self.t / "trabajo")
 
     def test_dos_avisos_van_los_dos_en_el_mensaje(self):
@@ -232,8 +232,8 @@ class AMirarYFalla(ConHecho):
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "fallas_en_gcode", True))
         n = rec["datos"]["puerta"]["n_zonas_falla"]
         self.assertGreater(n, 0)
-        self.assertTrue(rec["mensaje"].startswith(f"No se imprime como está: {n} zonas con falla. La peor: huecos en "
-                                                  "las capas "), rec["mensaje"])
+        self.assertTrue(rec["mensaje"].startswith(f"No se imprime como está: {n} zonas con falla. La peor: huecos in "
+                                                  "layers "), rec["mensaje"])
 
     def test_un_cambio_de_resolution_no_afloja_el_umbral_de_ruido_y_el_hueco_de_0_20_sigue_en_falla(self):
         rec = self.lamina(self.hecho("bloques", hueco=0.2), ajustes={**LC.AJUSTES, "resolution": "0.012"},
@@ -241,8 +241,8 @@ class AMirarYFalla(ConHecho):
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "fallas_en_gcode", True))
         u = rec["umbrales"]["ancho_hueco_ruido"]
         self.assertEqual((u["valor"], u["origen"]), (0.05, "decision_herramienta"))
-        self.assertIn("la cabecera daba 1 y se usa 0.05", u["detalle_origen"])
-        self.assertTrue(any("tope de la herramienta" in a for a in rec["datos"]["puerta"]["avisos"]))
+        self.assertIn("the header gave 1 and 0.05 is used", u["detalle_origen"])
+        self.assertTrue(any("tool's limit" in a for a in rec["datos"]["puerta"]["avisos"]))
 
     def test_regla_relajada_sin_aceptar_es_falla_y_su_umbral_viene_de_la_peticion(self):
         (self.lanzar / "reglas").mkdir()
@@ -269,7 +269,7 @@ class AMirarYFalla(ConHecho):
         self.assertEqual(rec["mensaje"], "Laminado hecho, pero 4000 ajustes del proyecto no llegaron al G-code.")
         a = rec["datos"]["laminado"]["ajustes"]
         self.assertEqual((len(a["diferencias"]), a["n_diferencias"]), (50, 4000))
-        self.assertIn("enteras en salida/laminado/resultado.json", rec["datos"]["laminado"]["recortado"])
+        self.assertIn("the full lists are in salida/laminado/resultado.json", rec["datos"]["laminado"]["recortado"])
         entero = json.loads((salida / "laminado" / "resultado.json").read_text())
         self.assertEqual(len(entero["ajustes"]["diferencias"]), 4000)
 
@@ -292,13 +292,13 @@ class Parcial(ConHecho):
         rec = self.lamina(self.hecho(), parametros={"capas": [1, 3]})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "parcial_sin_fallas", False))
-        self.assertIn("las capas fuera de 1–3 (de 12): no se miraron", rec["alcance"]["no_cubre"])
+        self.assertIn("the layers outside 1–3 (out of 12): they were not checked", rec["alcance"]["no_cubre"])
 
     def test_capas_que_cubren_todo_el_g_code_tambien_son_parcial_y_nunca_pasa(self):
         rec = self.lamina(self.hecho(), parametros={"capas": [0, 1000000]})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "parcial_sin_fallas", False))
-        self.assertIn("la pieza entera: con `capas` el recibo es parcial aunque 0–1000000 cubra las 12 capas del G-code",
+        self.assertIn("the whole part: with `capas` the receipt is partial even if 0–1000000 covers the 12 layers of the G-code",
                       rec["alcance"]["no_cubre"])
 
     def test_capas_justas_del_g_code_con_algo_a_mirar_tampoco_es_listo_con_a_mirar(self):
@@ -314,8 +314,8 @@ class Parcial(ConHecho):
         rec = self.lamina(self.hecho(), cabecera={"line_width": None})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "comprobacion_sin_mirar", False))
-        self.assertEqual(rec["mensaje"], "No se pudo mirar: paredes (la cabecera no trae line_width).")
-        self.assertIn("comprobación sin mirar: paredes (la cabecera no trae line_width)", rec["alcance"]["no_cubre"])
+        self.assertEqual(rec["mensaje"], "No se pudo mirar: paredes (the header has no line_width).")
+        self.assertIn("not checked: paredes (the header has no line_width)", rec["alcance"]["no_cubre"])
 
     def test_una_capa_que_no_se_pudo_mirar_con_hallazgos_a_mirar_en_las_demas_es_comprobacion_sin_mirar(self):
         from talos_trabajadores.gcode_fino import analisis
@@ -330,7 +330,7 @@ class Parcial(ConHecho):
             rec = self.lamina(self.hecho("bloques", hueco=0.38))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "comprobacion_sin_mirar", False))
-        self.assertEqual(rec["mensaje"], "No se pudo mirar: huecos (1 capas con error).")
+        self.assertEqual(rec["mensaje"], "No se pudo mirar: huecos (1 layers with an error).")
 
     def test_huecos_abiertos_sin_ancho_minimo_son_comprobacion_sin_mirar(self):
         from talos_trabajadores.gcode_fino import analisis
@@ -346,20 +346,20 @@ class Parcial(ConHecho):
             rec = self.lamina(self.hecho("bloques", hueco=0.38))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "comprobacion_sin_mirar", False))
-        self.assertEqual(rec["mensaje"], "No se pudo mirar: huecos (3 huecos abiertos sin ancho mínimo).")
+        self.assertEqual(rec["mensaje"], "No se pudo mirar: huecos (3 open gaps with no minimum width).")
 
     def test_un_g_code_que_no_se_puede_mirar_es_comprobacion_sin_mirar(self):
         sin_ancho = ["; FEATURE: Outer wall", "G1 X100.2 Y100.2 F30000", "G1 X109.8 Y100.2 E0.05"]
         rec = self.lamina(self.hecho(lineas_capa=lambda n: sin_ancho))[0]
         self.assertEqual((rec["codigo"], rec["completo"]), ("comprobacion_sin_mirar", False))
-        self.assertEqual(rec["mensaje"], "No se pudo mirar: el G-code no lleva «; LINE_WIDTH:»: no se sabe el ancho de "
-                                         "los cordones.")
-        self.assertIn("no se pudo mirar", rec["alcance"]["medido_sobre"])
+        self.assertEqual(rec["mensaje"], "No se pudo mirar: the G-code has no “; LINE_WIDTH:”: the width of the "
+                                         "beads is unknown.")
+        self.assertIn("it could not be checked", rec["alcance"]["medido_sobre"])
 
     def test_un_tipo_de_linea_desconocido_es_tipo_de_linea_desconocido(self):
         rec = self.lamina(self.hecho(lineas_capa=lambda n: GC.loop(100, 100, 110, 110, tipo="Rara")))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "tipo_de_linea_desconocido"))
-        self.assertEqual(rec["mensaje"], "El G-code trae un tipo de línea que la orden no conoce: «Rara».")
+        self.assertEqual(rec["mensaje"], "El G-code trae un tipo de línea que la orden no conoce: “Rara”.")
 
 
 class CadFueraDelGcode(ConHecho):
@@ -381,8 +381,8 @@ class CadFueraDelGcode(ConHecho):
     def test_un_pasador_por_encima_de_la_ultima_capa_es_falla_y_el_mensaje_dice_las_capas_que_faltan(self):
         rec = self.lamina(self.con_encima("pasador", (4.875, 4.875, 5.125, 5.125, 0.6)))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "fallas_en_gcode", True))
-        self.assertIn("el CAD sigue encima de la última capa del G-code (de 12): las capas 13–15 (z 2,4–3 mm) no están "
-                      "en el G-code", rec["mensaje"])
+        self.assertIn("the CAD goes on above the last layer of the G-code (out of 12): layers 13–15 (z 2.4–3 mm) are "
+                      "not in the G-code", rec["mensaje"])
 
     def test_con_capas_el_alcance_dice_que_capas_sin_g_code_se_miraron_y_cuales_no(self):
         hecho = self.con_encima("pasador", (4.875, 4.875, 5.125, 5.125, 0.6))
@@ -390,23 +390,23 @@ class CadFueraDelGcode(ConHecho):
         rec = self.lamina(hecho, parametros={"capas": [12, 13]})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "parcial_con_fallas"))
         no_cubre = rec["alcance"]["no_cubre"]
-        self.assertIn("las capas del G-code fuera de 12–12 (de 12): no se miraron", no_cubre)
-        self.assertIn("las capas 13–13 sin G-code (el CAD sigue encima de la última capa del G-code): se miraron, como "
-                      "capas sin ningún cordón", no_cubre)
-        self.assertIn("las capas 14–15 sin G-code (el CAD sigue encima de la última capa del G-code): no se miraron "
-                      "(fuera de `capas`)", no_cubre)
+        self.assertIn("the layers of the G-code outside 12–12 (out of 12): they were not checked", no_cubre)
+        self.assertIn("layers 13–13 with no G-code (the CAD goes on above the last layer of the G-code): they were "
+                      "checked, as layers with no beads", no_cubre)
+        self.assertIn("layers 14–15 with no G-code (the CAD goes on above the last layer of the G-code): they were not checked "
+                      "(outside `capas`)", no_cubre)
         shutil.rmtree(self.t / "trabajo")
         # todas las del G-code y ninguna sin G-code: la falla del pasador queda fuera, y se dice
         rec = self.lamina(hecho, parametros={"capas": [0, 12]})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "parcial_sin_fallas"), rec["mensaje"])
-        self.assertIn("las capas 13–15 sin G-code (el CAD sigue encima de la última capa del G-code): no se miraron "
-                      "(fuera de `capas`)", rec["alcance"]["no_cubre"])
+        self.assertIn("layers 13–15 with no G-code (the CAD goes on above the last layer of the G-code): they were not checked "
+                      "(outside `capas`)", rec["alcance"]["no_cubre"])
 
     def test_un_relieve_de_menos_de_media_capa_encima_pasa_y_el_alcance_dice_que_no_se_mira(self):
         rec = self.lamina(self.con_encima("relieve", (2.5, 2.5, 7.5, 7.5, 0.09)))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("pasa", "listo"))
-        self.assertIn("lo que el CAD pasa encima de la última capa del G-code (0,09 mm, menos de media capa): por "
-                      "debajo de la resolución en z, no se mira", rec["alcance"]["no_cubre"])
+        self.assertIn("what the CAD extends above the last layer of the G-code (0.09 mm, less than half a layer): "
+                      "below the resolution in z, it is not checked", rec["alcance"]["no_cubre"])
 
     def test_una_parte_que_no_corta_ninguna_capa_del_g_code_nunca_pasa(self):
         # las dos piezas de la petición apoyan en la cama; el 3MF que deja el laminador trae la b entera bajo ella
@@ -423,7 +423,7 @@ class CadFueraDelGcode(ConHecho):
                           appimage=C.falso_que_deja(self.t, f))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "comprobacion_sin_mirar", False))
-        self.assertIn("b: ninguna capa del G-code corta esta parte", rec["mensaje"])
+        self.assertIn("b: no layer of the G-code cuts this piece", rec["mensaje"])
 
 
 class Laminado(ConHecho):
@@ -433,8 +433,8 @@ class Laminado(ConHecho):
         rec, _, salida = self.correr([("pieza", cubo[1]), ("proyecto", proy)], appimage=LC.falso_que_falla(self.t))
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "laminado_fallido", False))
-        self.assertEqual(rec["mensaje"], "El laminador no terminó: laminado de proyecto.3mf: Bambu Studio salió con "
-                                         "código 3.")
+        self.assertEqual(rec["mensaje"], "El laminador no terminó: slicing of proyecto.3mf: Bambu Studio exited "
+                                         "with code 3.")
         self.assertEqual(rec["datos"]["laminado"]["error"], "LaminadoFallido")
         self.assertTrue((salida.parent / rec["datos"]["laminado"]["log"]).is_file())
         self.assertIsNone(rec["datos"]["puerta"])
@@ -483,13 +483,14 @@ class Laminado(ConHecho):
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["mensaje"]),
                                  ("rechazado", "cambio_invalido", f"El cambio {clave} = {valor} no es válido."))
                 self.assertEqual(rec["datos"]["laminado"]["motivo"],
-                                 f"{clave} es un ajuste de la impresora del proyecto: no se cambia desde la petición")
+                                 f"{clave} is a setting of the project's printer: it cannot be changed from the "
+                                 "request")
 
     def test_un_g_code_para_otra_boquilla_que_la_de_la_impresora_nunca_pasa(self):
         rec = self.lamina(self.hecho(), cabecera={"printer_variant": "0.4", "nozzle_diameter": "0.2"})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "comprobacion_sin_mirar"))
-        self.assertEqual(rec["mensaje"], "No se pudo mirar: el G-code dice boquilla 0,2 y la impresora del proyecto es "
-                                         "de 0,4 (printer_variant): no se imprime así en ella.")
+        self.assertEqual(rec["mensaje"], "No se pudo mirar: the G-code says nozzle 0.2 and the project's printer "
+                                         "has 0.4 (printer_variant): it cannot be printed like that on it.")
 
     def test_bambu_que_dice_que_un_valor_pedido_esta_fuera_de_rango_es_cambio_invalido(self):
         cubo = self.hecho()
@@ -507,18 +508,18 @@ class Laminado(ConHecho):
         self.assertEqual(rec["mensaje"], "La pieza no cabe en la cama del proyecto.")
         self.assertEqual(rec["umbrales"]["cama_xy"]["valor"], [0.0, 200.0, 0.0, 200.0])
         self.assertEqual(rec["datos"]["laminado"]["error"], "PiezaNoCabe")
-        self.assertIn("cama 0…200", rec["datos"]["laminado"]["motivo"])
+        self.assertIn("bed 0…200", rec["datos"]["laminado"]["motivo"])
 
     def test_pieza_medio_hundida_bajo_la_cama_es_falla_sin_laminar_con_su_punto_mas_bajo(self):
         bloque_hundido.generar(self.lanzar)
         rec = self.sin_laminar([("pieza", "bloque_hundido.stl"), ("proyecto", self.proyecto())])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "pieza_no_apoya"))
-        self.assertEqual(rec["mensaje"], "La pieza no apoya en la cama: el punto más bajo está en z = −2,00 mm y la "
-                                         "cama en z = 0 (hundida: solo se laminaría lo de encima).")
+        self.assertEqual(rec["mensaje"], "La pieza no apoya en la cama: the lowest point is at z = −2.00 mm and the "
+                                         "bed at z = 0 (sunk: only what is above would be sliced).")
         lam = rec["datos"]["laminado"]
         self.assertEqual(lam["error"], "PiezaNoApoya")
-        self.assertIn("el punto más bajo está en z = −2,00 mm", lam["motivo"])
-        self.assertIn("no apoya en la cama", " ".join(rec["alcance"]["no_cubre"]))
+        self.assertIn("the lowest point is at z = −2.00 mm", lam["motivo"])
+        self.assertIn("does not rest on the bed", " ".join(rec["alcance"]["no_cubre"]))
         self.assertEqual(rec["umbrales"]["cama_xy"]["valor"], [0.0, 200.0, 0.0, 200.0])
 
     def test_una_parte_entera_bajo_la_cama_tampoco_apoya_aunque_la_otra_si(self):
@@ -526,7 +527,7 @@ class Laminado(ConHecho):
         LC.stl_caja(self.lanzar / "b.stl", 10.38, 0, -5, 10, 10, 4)
         rec = self.sin_laminar([("pieza", "a.stl"), ("pieza", "b.stl"), ("proyecto", self.proyecto())])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "pieza_no_apoya"))
-        self.assertIn("z = −5,00 mm", rec["mensaje"])
+        self.assertIn("z = −5.00 mm", rec["mensaje"])
         self.assertNotIn("a.stl", rec["mensaje"])
 
     def test_bambu_que_no_saca_ninguna_capa_es_sin_capas_con_el_registro_en_datos(self):
@@ -537,13 +538,13 @@ class Laminado(ConHecho):
         falso = LC.falso(self.t, f'echo "[2026-11-29 10:00:00.000000] [0x1] [error]   {aviso}"; exit 156')
         rec, _, salida = self.correr([("pieza", cubo[1]), ("proyecto", proy)], appimage=falso)
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "sin_capas", False))
-        self.assertEqual(rec["mensaje"], f"El laminador no saca ninguna capa de la pieza: Bambu Studio dice «{aviso}» "
-                                         "(pasa igual con una pieza más fina que una capa que con una malla rota).")
+        self.assertEqual(rec["mensaje"], f"El laminador no saca ninguna capa de la pieza: Bambu Studio says “{aviso}” "
+                                         "(it does the same with a part thinner than one layer and with a broken mesh).")
         lam = rec["datos"]["laminado"]
         self.assertEqual(lam["error"], "LaminadoFallido")
         self.assertTrue((salida.parent / lam["log"]).is_file())
         self.assertIsNone(rec["datos"]["puerta"])
-        self.assertIn("el G-code: el laminador no sacó ninguna capa", rec["alcance"]["no_cubre"])
+        self.assertIn("the G-code: the slicer produced no layers", rec["alcance"]["no_cubre"])
 
     def test_un_error_del_laminado_con_la_ruta_del_equipo_sale_sin_ella(self):
         cubo = self.hecho()
@@ -567,9 +568,9 @@ class Laminado(ConHecho):
         app.chmod(0o755)
         (self.t / "f").mkdir()
         for nombre, carpeta, programa, texto in (
-                ("espacio", "a b", app, "la carpeta de trabajo tiene espacios y el AppImage de Bambu Studio no arranca "
-                                        "desde ahí"),
-                ("127", "x", LC.falso(self.t / "f", "exit 127"), r"no arrancó: código 127")):
+                ("espacio", "a b", app, "the work folder has spaces and the Bambu Studio AppImage does not start "
+                                        "from there"),
+                ("127", "x", LC.falso(self.t / "f", "exit 127"), r"did not start: code 127")):
             with self.subTest(nombre):
                 base, salida = self.t / nombre / "entradas", self.t / nombre / carpeta / "salida"
                 base.mkdir(parents=True)
@@ -607,7 +608,7 @@ class Rechazos(ConHecho):
                 base, salida = self.t / f"f{k}" / "entradas", self.t / f"f{k}" / "salida"
                 base.mkdir(parents=True)
                 trabajo = C.montar(self.lanzar, base, entradas)
-                with self.assertRaisesRegex(PeticionMal, "fallo interno: falta la copia de la entrada"):
+                with self.assertRaisesRegex(PeticionMal, "internal failure: the copy of the input"):
                     se_imprime(trabajo, base, salida, appimage=LC.falso_que_lamina(self.t))
                 self.assertFalse((salida / "recibo.json").exists())
         self.assertEqual(LC.llamadas(self.t), [])
@@ -617,7 +618,7 @@ class Rechazos(ConHecho):
         rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", self.proyecto())], {"capas": [5, 1]})
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["mensaje"]),
                          ("rechazado", "capas_invalidas",
-                          "Las capas pedidas no valen: desde (5) es mayor que hasta (1)."))
+                          "Las capas pedidas no valen: from (5) is greater than to (1)."))
         self.assertEqual(rec["que_si_funcionaria"], C.DECLARADOS["capas_invalidas"]["que_si_funcionaria"])
         self.assertEqual(rec["datos"], {"laminado": None, "puerta": None})
 
@@ -641,7 +642,7 @@ class Rechazos(ConHecho):
         proyecto_truncado.generar(self.lanzar / "proyectos", origen=self.lanzar / self.proyecto())
         rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", "proyectos/truncado.3mf")])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "proyecto_invalido"))
-        self.assertTrue(rec["mensaje"].startswith("El proyecto no se puede leer: truncado.3mf está dañado o truncado"))
+        self.assertTrue(rec["mensaje"].startswith("El proyecto no se puede leer: truncado.3mf is damaged or truncated"))
 
     def test_proyecto_de_dos_objetos_es_proyecto_no_admitido(self):
         cubo = self.hecho()
@@ -650,14 +651,14 @@ class Rechazos(ConHecho):
 
     def test_proyecto_con_su_objeto_escalado_o_girado_es_proyecto_no_admitido_sin_laminar(self):
         cubo = self.hecho()
-        for k, (item, que) in enumerate((("2 0 0 0 2 0 0 0 2 95 95 0", "escalado"),
-                                         ("1 0 0 0 0 1 0 -1 0 95 95 0", "girado"))):
+        for k, (item, que) in enumerate((("2 0 0 0 2 0 0 0 2 95 95 0", "scaled"),
+                                         ("1 0 0 0 0 1 0 -1 0 95 95 0", "rotated"))):
             with self.subTest(que):
                 modelo = LC.MODELO.replace("{items}", LC.ITEM.replace("1 0 0 0 1 0 0 0 1 95 95 0", item))
                 proy = self.proyecto(f"p{k}.3mf", extra={"3D/3dmodel.model": modelo})
                 rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", proy)], nombre=f"t{k}")
                 self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "proyecto_no_admitido"))
-                self.assertIn(f"el objeto del proyecto está {que}", rec["mensaje"])
+                self.assertIn(f"the object of the project is {que}", rec["mensaje"])
 
     def test_reglas_incoherentes_y_umbrales_en_la_peticion_son_reglas_invalidas(self):
         cubo = self.hecho()
@@ -666,7 +667,7 @@ class Rechazos(ConHecho):
         rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", self.proyecto()),
                                 ("reglas", "reglas/incoherentes.json")])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "reglas_invalidas"))
-        self.assertIn("hueco_min_imprimible (0.5) no puede superar hueco_min (0.4)", rec["mensaje"])
+        self.assertIn("hueco_min_imprimible (0.5) cannot exceed hueco_min (0.4)", rec["mensaje"])
         pedido = {"hueco_min": {"valor": 0.3, "unidad": "mm", "origen": "peticion", "detalle_origen": "lo pide"}}
         rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", self.proyecto())], umbrales=pedido, nombre="otro")
         self.assertEqual(rec["codigo"], "reglas_invalidas")
@@ -695,11 +696,11 @@ class Rechazos(ConHecho):
         lista = json.dumps(["1"] * 50_000)
         for k, (cambios, mensaje) in enumerate((
                 ({"print_flow_ratio": "abc"}, "El cambio print_flow_ratio = abc no es válido."),
-                ({"wall_loops": largo}, f"El cambio wall_loops = {'a' * 300}… (1100000 caracteres) no es válido."),
-                ({"wall_loops": {"x": largo}}, f"El cambio wall_loops = {enorme[:300]}… ({len(enorme)} caracteres) no "
+                ({"wall_loops": largo}, f"El cambio wall_loops = {'a' * 300}… (1100000 characters) no es válido."),
+                ({"wall_loops": {"x": largo}}, f"El cambio wall_loops = {enorme[:300]}… ({len(enorme)} characters) no "
                                                "es válido."),
                 ({"sparse_infill_speed": ["1"] * 50_000}, f"El cambio sparse_infill_speed = {lista[:300]}… "
-                                                          f"({len(lista)} caracteres) no es válido."))):
+                                                          f"({len(lista)} characters) no es válido."))):
             with self.subTest(clave=list(cambios)[0]):
                 rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", proy)], {"cambios": cambios}, nombre=f"g{k}")
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["mensaje"]),
@@ -711,8 +712,8 @@ class Rechazos(ConHecho):
         (self.lanzar / "aceptados.json").write_text("{")
         rec = self.sin_laminar([("pieza", cubo[1]), ("proyecto", self.proyecto()), ("aceptados", "aceptados.json")])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "aceptados_invalido"))
-        self.assertTrue(rec["mensaje"].startswith("El fichero de aceptados no se puede leer: fichero de aceptados "
-                                                  "aceptados.json roto o a medias"), rec["mensaje"])
+        self.assertTrue(rec["mensaje"].startswith("El fichero de aceptados no se puede leer: file of accepted "
+                                                  "findings aceptados.json damaged or incomplete"), rec["mensaje"])
 
     def test_una_peticion_sin_la_forma_de_la_orden_no_da_recibo(self):
         cubo = self.hecho()
@@ -739,7 +740,7 @@ class Rechazos(ConHecho):
         (base / cubo[1]).chmod(0o600)
         with open(base / cubo[1], "ab") as f:
             f.write(b"\0")
-        with self.assertRaisesRegex(PeticionMal, "huella"):
+        with self.assertRaisesRegex(PeticionMal, "fingerprint"):
             se_imprime(trabajo, base, self.t / "x" / "salida", appimage=LC.falso_que_lamina(self.t))
         self.assertEqual(LC.llamadas(self.t), [])
 
@@ -764,7 +765,7 @@ class Precedencia(ConHecho):
     def test_fallas_con_una_comprobacion_sin_mirar_son_parcial_con_fallas(self):
         rec = self.lamina(self.hecho("bloques", hueco=0.2), cabecera={"line_width": None})[0]
         self.assertEqual((rec["codigo"], rec["completo"]), ("parcial_con_fallas", False))
-        self.assertIn("comprobación sin mirar: paredes (la cabecera no trae line_width)", rec["alcance"]["no_cubre"])
+        self.assertIn("not checked: paredes (the header has no line_width)", rec["alcance"]["no_cubre"])
 
 
 if __name__ == "__main__":
@@ -798,7 +799,7 @@ class TapasYRelleno(ConHecho):
     def test_sin_tapa_arriba_es_falta_tapa_con_la_cara_la_capa_y_lo_cubierto(self):
         rec = self.lamina(self.hecho(lineas_capa=lambda n: _capa(n, tapa=False)))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "falta_tapa", True))
-        self.assertIn("Falta la capa maciza en 1 caras de la pieza (la peor: la de arriba en la capa 12", rec["mensaje"])
+        self.assertIn("Falta la capa maciza en 1 caras de la pieza (la peor: the top one in layer 12", rec["mensaje"])
         [c] = rec["datos"]["tapas"]["caras_sin_tapa"]
         self.assertEqual((c["lado"], c["capa"], c["cubierta"]), ("arriba", 12, 0.0))
         self.assertGreater(c["area_mm2"], 50)
@@ -843,7 +844,7 @@ class TapasYRelleno(ConHecho):
         rec = self.lamina(self.hecho(lineas_capa=lambda n: _capa(n, tapa=False)),
                           antes=AvisosDelLaminador.aviso(None, VOLADIZO))[0]
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("falla", "falta_tapa", False))
-        self.assertIn("voladizo", " ".join(rec["alcance"]["no_cubre"]))
+        self.assertIn("overhang", " ".join(rec["alcance"]["no_cubre"]))
 
     def test_un_ajuste_que_no_llego_gana_a_la_tapa_que_falta(self):
         # el modo jarrón, por ejemplo: la causa (el ajuste) va primero; la tapa que falta sigue en datos.tapas
@@ -857,7 +858,7 @@ class TapasYRelleno(ConHecho):
         self.assertEqual(rec["codigo"], "parcial_sin_fallas")
         self.assertEqual(rec["datos"]["tapas"]["mirado"], False)
         self.assertTrue(rec["datos"]["tapas"]["parcial"])
-        self.assertIn("tapas y relleno: con `capas` no se miran", rec["alcance"]["no_cubre"])
+        self.assertIn("covers and infill: not checked with `capas`", rec["alcance"]["no_cubre"])
 
     def test_las_paredes_se_cuentan_en_el_g_code_y_mandan_sobre_el_ajuste(self):
         # C7-R hallazgo 4: con el ancho de 2 paredes del ajuste, las paredes 3 a 6 del G-code contaban como relleno
@@ -891,7 +892,7 @@ class TapasYRelleno(ConHecho):
         rec = self.lamina(self.hecho(), ajustes={k: v for k, v in LC.AJUSTES.items() if k != "wall_loops"},
                           cabecera={"wall_loops": None})[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "comprobacion_sin_mirar"))
-        self.assertIn("tapas y relleno (la cabecera no trae wall_loops", rec["mensaje"])
+        self.assertIn("covers and infill (the header does not have wall_loops", rec["mensaje"])
 
 
 class Impresion(ConHecho):
@@ -961,7 +962,7 @@ class Impresion(ConHecho):
         self.assertEqual((i["fuentes"]["perimetros"], i["fuentes"]["relleno_pct"], i["fuentes"]["altura_capa_mm"]),
                          ("objeto", "objeto", "cabecera"))
         self.assertEqual(i["sin_resolver"], {})
-        self.assertIn("objeto", i["origen"])
+        self.assertIn("object", i["origen"])
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "relleno_vacio"))
 
     def test_un_ajuste_por_parte_que_no_se_resuelve_va_a_null_a_faltan_y_no_pasa(self):
@@ -969,7 +970,7 @@ class Impresion(ConHecho):
         i = rec["datos"]["impresion"]
         self.assertIsNone(i["perimetros"])
         self.assertIn("perimetros", i["faltan"])
-        self.assertIn("parte", i["sin_resolver"]["perimetros"])
+        self.assertIn("piece", i["sin_resolver"]["perimetros"])
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "comprobacion_sin_mirar", False))
         self.assertIn("wall_loops", rec["mensaje"])

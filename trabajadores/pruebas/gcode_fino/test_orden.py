@@ -20,7 +20,7 @@ class Orden(C.ConCarpeta):
     def test_3mf_que_no_existe_sale_con_2_y_el_motivo_en_stderr(self):
         r = self.correr("--3mf", "no.3mf", "--json")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("No evaluable: no existe el 3MF no.3mf.", r.stderr)
+        self.assertIn("Not evaluable: the 3MF no.3mf does not exist.", r.stderr)
         self.assertEqual(json.loads(r.stdout)["codigo"], 2)
         self.assertNotIn("Traceback", r.stderr)
 
@@ -38,7 +38,7 @@ class Orden(C.ConCarpeta):
         f, s = self.cubo(nombre="b", lineas_capa=lambda n: [] if n == 2 else C.loop(100, 100, 110, 110))
         r = self.correr("--3mf", f, "--stl", s)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("[detalle] falla — 1 hallazgos en 3 capas", r.stdout)
+        self.assertIn("[detalle] falla — 1 findings in 3 layers", r.stdout)
 
     @C.requiere_corte
     def test_con_salida_deja_json_y_texto_sin_rutas_del_equipo_relativas_a_la_salida(self):
@@ -69,7 +69,7 @@ class Orden(C.ConCarpeta):
         self.assertTrue((self.t / "mallas" / "cubo.stl").is_file())
         r = self.correr("--3mf", self.t / "no.3mf", "--extraer-stl", self.t / "mallas")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no existe el 3MF no.3mf", r.stderr)
+        self.assertIn("the 3MF no.3mf does not exist", r.stderr)
 
 
 if __name__ == "__main__":

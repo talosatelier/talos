@@ -48,13 +48,13 @@ class RutaDelPrograma(ConCarpeta):
                 bambu.ruta_programa()
 
     def test_programa_que_no_existe_o_no_se_puede_ejecutar(self):
-        with self.assertRaisesRegex(LaminadorNoDisponible, r"no existe el programa laminador nada\.AppImage"):
+        with self.assertRaisesRegex(LaminadorNoDisponible, r"the slicer program nada\.AppImage does not exist"):
             bambu.ruta_programa(self.t / "nada.AppImage")
         quieto = self.t / "quieto.AppImage"
         quieto.write_text("#!/bin/bash\n")
         quieto.chmod(0o644)
         if os.geteuid() != 0:
-            with self.assertRaisesRegex(LaminadorNoDisponible, r"no se puede ejecutar"):
+            with self.assertRaisesRegex(LaminadorNoDisponible, r"cannot be run"):
                 bambu.ruta_programa(quieto)
 
 
@@ -148,7 +148,7 @@ class Marcas(ConCarpeta):
             (self.t / ".bambu_grupo_viejo").write_text(str(ajeno.pid))          # marca sin hora de arranque
             hecho = bambu.limpiar_restos(self.t)
             self.assertIsNone(ajeno.poll(), "mató un proceso cuya hora de arranque no es la de la marca")
-            self.assertEqual(hecho.count("marca caducada: no se toca"), 2)
+            self.assertEqual(hecho.count("expired mark: not touched"), 2)
             self.assertEqual(list(self.t.glob(".bambu_grupo_*")), [])
         finally:
             ajeno.kill()
@@ -162,7 +162,7 @@ class Marcas(ConCarpeta):
                 (self.t / d).mkdir()
             hecho = bambu.limpiar_restos(self.t)
             self.assertEqual(propio.wait(timeout=10), -9)
-            self.assertEqual(hecho[0], f"grupo {propio.pid} parado")
+            self.assertEqual(hecho[0], f"group {propio.pid} stopped")
             self.assertEqual(sorted(p.name for p in self.t.iterdir()), ["home"])
         finally:
             if propio.poll() is None:
@@ -173,7 +173,7 @@ class Marcas(ConCarpeta):
         (self.t / f".bambu_grupo_{muerto.pid}").write_text(json.dumps({"pid": muerto.pid, "arranque": 1,
                                                                         "ejecutable": "true"}))
         (self.t / ".bambu_grupo_roto").write_text("{no es json")
-        self.assertEqual(bambu.limpiar_restos(self.t), ["marca caducada: no se toca"] * 2)
+        self.assertEqual(bambu.limpiar_restos(self.t), ["expired mark: not touched"] * 2)
         self.assertEqual(list(self.t.glob(".bambu_grupo_*")), [])
 
 

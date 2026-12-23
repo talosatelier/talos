@@ -18,13 +18,13 @@ def leer_recibo(ruta: Path, base: Path | None = None) -> dict:
         res = json.loads(Path(ruta).read_text())
     except (OSError, ValueError) as e:
         que = e.strerror if isinstance(e, OSError) and e.strerror else e
-        raise Error(f"el recibo {nombre} no se lee ({type(e).__name__}: {que})") from e
+        raise Error(f"the receipt {nombre} cannot be read ({type(e).__name__}: {que})") from e
     if not isinstance(res, dict) or res.get("modulo") != "gcode_fino":
-        raise Error(f"{nombre} no es un recibo de gcode_fino")
+        raise Error(f"{nombre} is not a gcode_fino receipt")
     vp = (res.get("puerta") or {}).get("version") if isinstance(res.get("puerta"), dict) else None
     if res.get("version") != VERSION or vp != VERSION:
-        raise Error(f"el recibo {nombre} es de la versión {res.get('version')} (puerta {vp}) y esta orden solo lee "
-                    f"recibos {VERSION}: vuelve a mirar con «{ORDEN} mirar»")
+        raise Error(f"the receipt {nombre} is of version {res.get('version')} (gate {vp}) and this command only "
+                    f"reads {VERSION} receipts: check again with `{ORDEN} mirar`")
     res["_ruta_recibo"] = nombre
     return res
 

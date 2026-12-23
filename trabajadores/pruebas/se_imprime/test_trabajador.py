@@ -81,13 +81,13 @@ class Trabajador(C.ConCarpeta):
         r = self.correr_proceso(trabajo, LC.falso_que_lamina(self.t))
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
-        self.assertIn("fallo interno: falta la copia de la entrada no/existe.stl", r.stderr)
+        self.assertIn("internal failure: the copy of the input no/existe.stl", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse((self.salida / "recibo.json").exists())
 
     def test_peticion_rota_u_otra_orden_no_dejan_recibo_y_salen_con_2(self):
         otra = {**C.montar(self.lanzar, self.base, self.entradas), "orden": "otra_orden"}
-        for trabajo, palabra in (('{"formato": "talos-trabajo/1", ', "no se lee"), (otra, "otra_orden")):
+        for trabajo, palabra in (('{"formato": "talos-trabajo/1", ', "cannot be read"), (otra, "otra_orden")):
             with self.subTest(palabra=palabra):
                 r = self.correr_proceso(trabajo, LC.falso_que_lamina(self.t))
                 self.assertEqual(r.returncode, 2, r.stderr)
@@ -107,7 +107,7 @@ class Trabajador(C.ConCarpeta):
         (self.t / "segv").mkdir()
         r = self.correr_proceso(trabajo, LC.falso(self.t / "segv", "kill -SEGV $$"))
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("fallo pasajero del laminador", r.stderr)
+        self.assertIn("temporary slicer failure", r.stderr)
         self.assertIn("SIGSEGV", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
@@ -142,7 +142,7 @@ class Trabajador(C.ConCarpeta):
                 p.kill()
                 p.wait()
         self.assertEqual(p.returncode, 128 + signal.SIGTERM, err)
-        self.assertIn("interrumpido", err)
+        self.assertIn("interrupted", err)
         self.assertTrue(LC.esperar(lambda: not LC.vivo(bambu) and not LC.vivo(hijo), 10), (bambu, hijo))
         self.assertFalse((self.salida / "recibo.json").exists())
         self.assertEqual([str(x) for x in self.salida.rglob(".bambu_*")], [])

@@ -188,7 +188,7 @@ def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
             xy = ps_[int(np.argmin(np.linalg.norm(ps_ - ps_.mean(0), axis=1)))]   # sobre lo soldado
         else:
             xy = c0
-        h = _recibo("huecos", hmin, mm_sold, "mm de línea media soldados", capa, pz, xy[0], xy[1], tipos,
+        h = _recibo("huecos", hmin, mm_sold, "mm of fused centerline", capa, pz, xy[0], xy[1], tipos,
                     {"estado": estado, "ancho_hueco_mm": round(ancho, 3), "ancho_hueco_min_mm": amin,
                      "largo_bajo_imprimible_mm": None if bajo is None else round(bajo, 3),
                      "ancho_max_mm": round(float(max(2 * hw.max(), 2 * r_ins)), 3),

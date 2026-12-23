@@ -140,12 +140,12 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path, declaracion: 
 
 
 RUTA = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*[\w.-]+\.(?:3mf|json|log|stl|step|stp|obj|gcode|txt|png))(?![\w/])"
-                  r"(?! \(borrada\))")
+                  r"(?! \(deleted\))")
 
 
 def rutas_en_cadenas(recibo, donde: str = "") -> list:
     """[(dónde, ruta)]: TODAS las cadenas del recibo que nombran un fichero (algo con extensión de fichero: 3mf, json,
-    log, stl, step, obj, gcode, txt, png), también dentro de frases y de órdenes (`seguir`). Lo que dice «(borrada)»
+    log, stl, step, obj, gcode, txt, png), también dentro de frases y de órdenes (`seguir`). Lo que dice «(deleted)»
     detrás no cuenta (el fichero ya no está, y se dice)."""
     out = []
     if isinstance(recibo, dict):
@@ -161,12 +161,12 @@ def rutas_en_cadenas(recibo, donde: str = "") -> list:
 
 def rutas_de_detalle(recibo: dict) -> list:
     """Las rutas de ficheros de detalle que nombra el recibo (relativas a contexto.ruta_detalle): las de
-    datos.laminado (3mf, log, resultado; `entrada` solo si no dice «(borrada)»), las de datos.puerta (recibo, proceso)
+    datos.laminado (3mf, log, resultado; `entrada` solo si no dice «(deleted)»), las de datos.puerta (recibo, proceso)
     y las de datos.mallas."""
     datos = recibo.get("datos") or {}
     lam, pu = datos.get("laminado") or {}, datos.get("puerta") or {}
     out = [lam[k] for k in ("3mf", "log", "resultado") if isinstance(lam.get(k), str)]
-    if isinstance(lam.get("entrada"), str) and not lam["entrada"].endswith(" (borrada)"):
+    if isinstance(lam.get("entrada"), str) and not lam["entrada"].endswith(" (deleted)"):
         out.append(lam["entrada"])
     out += [pu[k] for k in ("recibo", "proceso") if isinstance(pu.get(k), str)]
     out += [m["ruta"] for m in datos.get("mallas") or []]

@@ -56,13 +56,13 @@ def escribir_atomico(ruta: Path, texto: str):
 def _clave_valor(t: str) -> tuple:
     k, igual, v = t.partition("=")
     if not igual or not k.strip():
-        raise argparse.ArgumentTypeError(f"«{t}»: hace falta clave=valor")
+        raise argparse.ArgumentTypeError(f"“{t}”: clave=valor is needed")
     return k.strip(), v
 
 
 def argumentos(argv=None):
     p = argparse.ArgumentParser(prog="python -m talos_trabajadores.laminado",
-                                description="Lamina un proyecto 3MF de Bambu Studio con sus ajustes.")
+                                description="Slices a Bambu Studio 3MF project with its settings.")
     p.add_argument("--proyecto", required=True, type=Path)
     p.add_argument("--pieza", action="append", type=Path, default=[])
     p.add_argument("--set", action="append", type=_clave_valor, default=[], dest="cambios")
@@ -84,21 +84,20 @@ def _interrumpir(signum, frame):
     carpetas antes de salir. Una segunda señal se ignora para que esa limpieza no se corte."""
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
-    raise KeyboardInterrupt(f"señal {signal.Signals(signum).name}")
+    raise KeyboardInterrupt(f"signal {signal.Signals(signum).name}")
 
 
 def _mensaje(r: dict) -> str:
     dif = r["ajustes"]["diferencias"]
     if dif:
-        return (f"Laminado, pero {len(dif)} ajuste(s) del proyecto no llegan al G-code: "
-                + "; ".join(f"{k} (proyecto {v['proyecto']!r} → G-code {v['cabecera']!r})" for k, v in dif.items())
+        return (f"Sliced, but project settings that do not reach the G-code: {len(dif)}: "
+                + "; ".join(f"{k} (project {v['proyecto']!r} → G-code {v['cabecera']!r})" for k, v in dif.items())
                 + ".")
     pone = sorted(r["ajustes"]["las_pone_el_laminador"])
-    return (f"Laminado con los ajustes del proyecto ({r['perfil']['proceso']}), salvo "
-            f"{len(pone)} claves que pone el laminador ({', '.join(pone) or 'ninguna'}): "
-            f"{_horas(r.get('tiempo_s'))} ({r.get('tiempo_s')} s), {r.get('gramos_total')} g "
-            f"({r.get('gramos_pieza')} de pieza, {r.get('gramos_soporte')} de soporte), "
-            f"{r.get('capas')} capas, {len(r['avisos'])} avisos del laminador.")
+    return (f"Sliced with the settings of the project ({r['perfil']['proceso']}), except for the keys that the "
+            f"slicer sets ({len(pone)}: {', '.join(pone) or 'none'}): {_horas(r.get('tiempo_s'))} "
+            f"({r.get('tiempo_s')} s), {r.get('gramos_total')} g ({r.get('gramos_pieza')} of part, "
+            f"{r.get('gramos_soporte')} of support), layers: {r.get('capas')}, slicer warnings: {len(r['avisos'])}.")
 
 
 def main(argv=None) -> int:
@@ -107,7 +106,7 @@ def main(argv=None) -> int:
     try:
         salida.mkdir(parents=True, exist_ok=True)
     except OSError as e:
-        print(f"No se puede evaluar: no se puede crear la carpeta de salida {a.salida} ({e.strerror or e}).",
+        print(f"Cannot be evaluated: the output folder {a.salida} cannot be created ({e.strerror or e}).",
               file=sys.stderr)
         return 2
     log = salida / "laminar.log"
@@ -123,13 +122,13 @@ def main(argv=None) -> int:
     try:
         repetidas = sorted({k for k, _ in a.cambios if [c for c, _ in a.cambios].count(k) > 1})
         if repetidas:
-            raise CambioInvalido("una clave va dos veces en --set: " + ", ".join(repetidas))
+            raise CambioInvalido("a key is given twice in --set: " + ", ".join(repetidas))
         destino = salida / f"{a.proyecto.stem}__laminado.3mf"
         r = laminar_proyecto(a.proyecto, destino, salida, dict(a.cambios), a.pieza,
                              appimage=a.appimage, tiempo_max=a.tiempo_max, sin_perfil_capas=a.sin_perfil_capas)
         if r["entrada"] != r["proyecto"]:
             (salida / r["entrada"]).unlink(missing_ok=True)       # copia de trabajo del proyecto
-            r["entrada"] += " (borrada)"
+            r["entrada"] += " (deleted)"
         r["avisos"] = r.get("avisos", []) + [" ".join(f"{k}={v}" for k, v in w.items()) for w in r.get("avisos_3mf", [])]
         res.update(r)
         dif = r["ajustes"]["diferencias"]
@@ -138,23 +137,22 @@ def main(argv=None) -> int:
         res["mensaje"] = _mensaje(r)
         sin_causa = r["ajustes"]["sin_causa"]
         if sin_causa:
-            res["mensaje"] += (" Difiere(n) sin causa verificada (no cambia el código): "
-                               + "; ".join(f"{k} (proyecto {v['proyecto']!r} → G-code {v['cabecera']!r})"
+            res["mensaje"] += (" Different with no verified cause (it does not change the code): "
+                               + "; ".join(f"{k} (project {v['proyecto']!r} → G-code {v['cabecera']!r})"
                                            for k, v in sin_causa.items()) + ".")
     except ErrorLaminado as e:
-        res["mensaje"] = f"No se puede evaluar: {e}."
+        res["mensaje"] = f"Cannot be evaluated: {e}."
         res["error"] = type(e).__name__
         if getattr(e, "log", None):
             res["log"] = rel(e.log)
-            res["mensaje"] += f" Salida de Bambu Studio en {res['log']}."
+            res["mensaje"] += f" Bambu Studio output in {res['log']}."
         detalle = traceback.format_exc()
     except KeyboardInterrupt as e:               # SIGINT / SIGTERM: Bambu Studio ya está parado y sus carpetas borradas
         res.update(codigo=2, ok=False, error="Interrumpido",
-                   mensaje=f"No se puede evaluar: interrumpido ({e}); Bambu Studio parado y sus carpetas borradas.")
+                   mensaje=f"Cannot be evaluated: interrupted ({e}); Bambu Studio stopped and its folders deleted.")
         detalle = traceback.format_exc()
     except Exception as e:                       # fallo nuestro: no evaluable, con el detalle en el log
-        res["mensaje"] = (f"No se puede evaluar: error inesperado ({type(e).__name__}: {e}). "
-                          f"Detalle en {rel(log)}.")
+        res["mensaje"] = (f"Cannot be evaluated: unexpected error ({type(e).__name__}: {e}). Detail in {rel(log)}.")
         res["error"] = type(e).__name__
         detalle = traceback.format_exc()
     for s in (signal.SIGINT, signal.SIGTERM):    # que una señal tardía no deje el resultado sin escribir

@@ -29,13 +29,13 @@ def ruta_programa(appimage: Path | str | None = None) -> Path:
     LaminadorNoDisponible."""
     dada = appimage or os.environ.get(VARIABLE)
     if not dada:
-        raise LaminadorNoDisponible(f"falta la ruta de Bambu Studio: pásala como argumento (--appimage) o en la "
-                                    f"variable {VARIABLE}")
+        raise LaminadorNoDisponible("the path of Bambu Studio is missing: pass it as an argument (--appimage) or in "
+                                    f"the variable {VARIABLE}")
     ruta = Path(dada)
     if not ruta.is_file():
-        raise LaminadorNoDisponible(f"no existe el programa laminador {ruta.name}")
+        raise LaminadorNoDisponible(f"the slicer program {ruta.name} does not exist")
     if not os.access(ruta, os.X_OK):
-        raise LaminadorNoDisponible(f"el programa laminador {ruta.name} no se puede ejecutar (falta el permiso)")
+        raise LaminadorNoDisponible(f"the slicer program {ruta.name} cannot be run (it has no execute permission)")
     return ruta
 
 
@@ -53,14 +53,14 @@ def es_appimage(ruta: Path) -> bool:
 # para con comillas y barras invertidas), `LD_LIBRARY_PATH="$DIR/bin"` (se parte por «:» y «;») y `LC_ALL=C` (Bambu
 # Studio aborta, SIGABRT, con una letra fuera de ASCII en la ruta). Medido el 29-11-2026 con `--help` y laminando:
 # espacio, tabulador, ', ", \, : y ; → código 127; «ñ» → SIGABRT; $ * & ( # % = sí arrancan.
-NO_AGUANTA = ((r"\s", "espacios"), (r"['\"]", "comillas"), (r"\\", "barras invertidas"), (r"[:;]", "«:» o «;»"),
-              (r"[^\x00-\x7f]", "letras fuera de ASCII"))
+NO_AGUANTA = ((r"\s", "spaces"), (r"['\"]", "quotation marks"), (r"\\", "backslashes"), (r"[:;]", "“:” or “;”"),
+              (r"[^\x00-\x7f]", "non-ASCII letters"))
 
 
 def ruta_que_no_arranca(ruta: Path) -> str | None:
     """Lo que tiene `ruta` que el AppRun del AppImage no aguanta (NO_AGUANTA), en llano, o None."""
     malos = [que for patron, que in NO_AGUANTA if re.search(patron, str(ruta))]
-    return " y ".join(malos) if malos else None
+    return " and ".join(malos) if malos else None
 
 
 class Aislamiento:
@@ -187,14 +187,14 @@ def limpiar_restos(carpeta: Path) -> list:
         return hecho
     for f in sorted(carpeta.glob(".bambu_grupo_*")):
         if _matar_si_es_el_mismo(f):
-            hecho.append(f"grupo {f.name.removeprefix('.bambu_grupo_')} parado")
+            hecho.append(f"group {f.name.removeprefix('.bambu_grupo_')} stopped")
         else:
-            hecho.append("marca caducada: no se toca")
+            hecho.append("expired mark: not touched")
         f.unlink(missing_ok=True)
     for prefijo in PREFIJOS:
         for d in sorted(carpeta.glob(prefijo + "*")):
             shutil.rmtree(d, ignore_errors=True)
-            hecho.append(f"{d.name} borrada")
+            hecho.append(f"{d.name} deleted")
     return hecho
 
 

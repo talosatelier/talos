@@ -69,8 +69,8 @@ class Step(ConHecho):
         self.assertNotIn("tolerancia_malla_mm", stl["umbrales"])
         sobre = rec["alcance"]["medido_sobre"]
         self.assertIn("cubo.step", sobre)
-        self.assertIn("la malla sacada del STEP con OCCT (tolerancia 0,01 mm", sobre)
-        self.assertTrue(any(x.startswith("la pieza entre la malla y el STEP") for x in rec["alcance"]["no_cubre"]))
+        self.assertIn("the mesh made from the STEP with OCCT was sliced and checked (tolerance 0.01 mm", sobre)
+        self.assertTrue(any(x.startswith("the part between the mesh and the STEP") for x in rec["alcance"]["no_cubre"]))
         self.assertEqual(trabajo["entradas"][0]["papel"], "pieza")
 
     def test_la_malla_es_la_que_saca_medir_del_mismo_step_byte_a_byte(self):
@@ -104,8 +104,8 @@ class Step(ConHecho):
         MC.stl(MC.cubo(), self.lanzar / "stl_con_otro_nombre.step")
         MC.step(MC.cq.Shell.makeShell(MC.cubo().Faces()[:5]), self.lanzar / "abierto.step")
         MC.step(MC.cq.Compound.makeCompound([MC.cubo(), MC.caja(30, 0, 0, 40, 10, 10)]), self.lanzar / "dos.STEP")
-        motivos = {"pieza.step": "OCCT", "cortado.step": "está cortado", "stl_con_otro_nombre.step": "cabecera",
-                   "abierto.step": "no trae ningún sólido", "dos.STEP": "trae 2 sólidos"}
+        motivos = {"pieza.step": "OCCT", "cortado.step": "cut short", "stl_con_otro_nombre.step": "header",
+                   "abierto.step": "it has no solid", "dos.STEP": "it has 2 solids"}
         for ruta, motivo in motivos.items():
             with self.subTest(pieza=ruta):
                 rec = self.sin_laminar([("pieza", ruta), ("proyecto", "proyecto.3mf")], nombre=ruta)
@@ -175,7 +175,7 @@ class Cadquery(ConHecho):
                            timeout=300, env=env)
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
-        self.assertIn("falta cadquery", r.stderr)
+        self.assertIn("cadquery is missing", r.stderr)
         self.assertFalse((salida / "recibo.json").exists())
         self.assertEqual(LC.llamadas(self.t), [])
 

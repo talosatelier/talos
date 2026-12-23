@@ -7,31 +7,34 @@ from __future__ import annotations
 import statistics
 
 from ..gcode_fino import proceso as PR
-from .comun import ORDEN, _fmt, _redondea
+from .comun import ORDEN, _en, _fmt, _redondea
 
-CRITERIO_LINEA = f"Niveles: propuesta de Claude, sin confirmar por Ale (detalle: {ORDEN} explicar reglas)"
+CRITERIO_LINEA = f"Levels: Claude's proposal, not confirmed by the owner (detail: {ORDEN} explicar reglas)"
 CAMPOS_VISTA = ("umbral_falla", "umbral_aviso", "ancho_mm", "hueco_min_mm", "hueco_min_imprimible_mm", "soldado_mm",
                 "largo_mm", "cobertura_min", "cobertura_mediana", "falta_grosor_max_mm", "cobertura_motivo",
                 "cobertura_rasgo_min", "ancho_min_mm", "zona")
 CAMPOS_PEORES = CAMPOS_VISTA[:7] + ("cobertura_min", "zona")       # el motivo sin cobertura, una vez por resumen
 CON_COBERTURA = ("paredes", "detalle")
-SIN_COBERTURA = f"recibo anterior a 2.4.0, sin cobertura: vuelve a mirar con {ORDEN} mirar"
-SIN_ANCHO_MIN = "recibo anterior a 2.5.0: falta el ancho mínimo de los huecos; vuelve a mirar"
+SIN_COBERTURA = f"receipt earlier than 2.4.0, without coverage: check again with {ORDEN} mirar"
+SIN_ANCHO_MIN = "receipt earlier than 2.5.0: the minimum width of the gaps is missing; check again"
 REGLAS_PUERTA = ("astilla_cobertura_min", "cobertura_ventana", "zona_distancia", "zona_isla_distancia")
 ASTILLA_ACTIVA = False            # regla astilla_cubierta DESACTIVADA (puerta 2.5.0, ronda 6): medida la cobertura del
 #                                   propio rasgo, en una pieza real grande el labio de una ranura cubierto daba 0 como
 #                                   las aletas que no se imprimen: no hay umbral que los separe
-CRITERIO_ORIGEN = "propuesta de Claude 27-11-2026, sin confirmar por Ale"
+CRITERIO_ORIGEN = "Claude's proposal 27-11-2026, not confirmed by the owner"
 CRITERIO_TEXTO = (
-    "falla: hueco del CAD soldado (o en parte) o con un tramo más estrecho que hueco_min_imprimible (ancho mínimo a lo largo de la línea media; abierto o soldado); detalle o detalle_z sin extruir de área > resolucion_cordon_esquina, "
-    "salvo rasgo en una sola capa más estrecho que resolucion_cordon_detalle y de área < "
-    "resolucion_cordon_detalle_area; plástico de sobra; pared o rasgo con menos de nivel_pared_perimetros_min "
-    "perímetros, salvo rasgo más fino que resolucion_cordon_rasgo_grosor y en no más de resolucion_cordon_rasgo_capas "
-    "capas, o astilla (rasgo con grosor del CAD < tolerancia_detalle en todos sus hallazgos, cobertura ≥ "
-    "astilla_cobertura_min y lo que falta más fino que tolerancia_detalle: astilla_cubierta, desactivada en 2.5.0). Las capas se cuentan sobre el rasgo (misma zona en planta), con hasta rasgo_salto_capas_max capas sin "
-    "hallazgo entre medias. a_mirar: el resto (pared de 2 perímetros con o sin relleno de hueco, que sigue sin contar "
-    "como línea; hueco abierto no más estrecho que hueco_min_imprimible; línea fina; esquina viva que el radio del cordón no llena; trozo de una capa bajo la "
-    "resolución). Degradar a a_mirar no borra: todo sigue en el recibo.")
+    "falla: gap of the CAD fused (or partly fused) or with a stretch narrower than hueco_min_imprimible (minimum "
+    "width along the centerline; open or fused); detalle or detalle_z not extruded with area > "
+    "resolucion_cordon_esquina, except for a feature in a single layer narrower than resolucion_cordon_detalle and "
+    "with area < resolucion_cordon_detalle_area; excess plastic; wall or feature with fewer than "
+    "nivel_pared_perimetros_min perimeters, except for a feature thinner than resolucion_cordon_rasgo_grosor and in "
+    "no more than resolucion_cordon_rasgo_capas layers, or a sliver (feature with CAD thickness < "
+    "tolerancia_detalle in all its findings, coverage ≥ astilla_cobertura_min and what is missing thinner than "
+    "tolerancia_detalle: astilla_cubierta, disabled in 2.5.0). The layers are counted on the feature (same area in "
+    "plan), with up to rasgo_salto_capas_max layers without a finding in between. a_mirar: the rest (wall of 2 "
+    "perimeters with or without gap infill, which still does not count as a line; open gap no narrower than "
+    "hueco_min_imprimible; thin line; sharp corner that the radius of the bead does not fill; patch in one layer "
+    "below the resolution). Lowering to a_mirar does not delete anything: everything stays in the receipt.")
 UMBRALES_PAREDES = {"umbral_falla": "nivel_pared_perimetros_min", "umbral_aviso": "pared_min_lineas"}
 
 
@@ -156,7 +159,7 @@ def _cob(h: dict) -> tuple:
     if not isinstance(c, dict):
         return None, None, None, SIN_COBERTURA
     if c.get("cubierta") is None:
-        return None, None, None, f"no se pudo medir: {c.get('motivo') or 'sin motivo'}"
+        return None, None, None, f"could not be measured: {c.get('motivo') or 'no reason given'}"
     return c["cubierta"], c.get("falta_mm2"), c.get("falta_grosor_mm"), None
 
 
@@ -180,7 +183,7 @@ def _cob_agregada(hs: list) -> dict:
     if len(cu) < len(v):
         mot = sorted({x[3] for x in v if x[0] is None})
         out["cobertura_motivo"] = (mot[0] if not cu and len(mot) == 1 else
-                                   (f"{len(v) - len(cu)} de {len(v)} hallazgos sin cobertura: " + "; ".join(mot))[:200])
+                                   (f"{len(v) - len(cu)} of {len(v)} findings without coverage: " + "; ".join(mot))[:200])
     return out
 
 
@@ -233,43 +236,44 @@ def _texto_medida(regla: str, h: dict, U: dict, R: dict, g: dict, rn: str | None
     if regla == "paredes":
         v = _vista(regla, h, U, R)
         n, nmin, lin = d.get("perimetros_completos", h["medido"]), v["umbral_falla"], v["umbral_aviso"]
-        per = f"{n} perímetro{'' if n == 1 else 's'}"
+        per = f"{n} perimeter{'' if n == 1 else 's'}"
         if n >= nmin:
-            q = (f"{per}: cumple el mínimo (falla con < {nmin}) pero no la regla de {lin} líneas "
-                 f"(pared_min_lineas {lin})")
+            q = (f"{per}: meets the minimum (fails with < {nmin}) but not the rule of {lin} lines (pared_min_lineas "
+                 f"{lin})")
         elif rn == "resolucion_cordon_rasgo":
-            q = (f"{per}: por debajo del mínimo (falla con < {nmin}), pero rasgo más fino que "
-                 f"{_fmt(U['resolucion_cordon_rasgo_grosor'])} mm (resolucion_cordon_rasgo_grosor) en "
-                 f"{_n_capas(g)} capa{'' if _n_capas(g) == 1 else 's'}: a_mirar")
+            q = (f"{per}: below the minimum (fails with < {nmin}), but the feature is thinner than "
+                 f"{_fmt(U['resolucion_cordon_rasgo_grosor'])} mm (resolucion_cordon_rasgo_grosor) in {_n_capas(g)} "
+                 f"layer{'' if _n_capas(g) == 1 else 's'}: a_mirar")
         elif rn == "astilla_cubierta":
-            q = (f"{per}: por debajo del mínimo (falla con < {nmin}), pero astilla más fina que tolerancia_detalle "
-                 f"{_fmt(R['tolerancia_detalle'])} mm, cubierta ≥ {_fmt(R['astilla_cobertura_min'])} y lo que falta "
-                 "más fino que esa tolerancia en todas sus capas (astilla_cubierta): a_mirar")
+            q = (f"{per}: below the minimum (fails with < {nmin}), but it is a sliver thinner than "
+                 f"tolerancia_detalle {_fmt(R['tolerancia_detalle'])} mm, covered ≥ "
+                 f"{_fmt(R['astilla_cobertura_min'])}, and what is missing is thinner than that tolerance in all its "
+                 "layers (astilla_cubierta): a_mirar")
         else:
-            q = f"{per}: por debajo del mínimo (falla con < {nmin})"
-        return (f"{q}, grosor CAD {_fmt(d.get('grosor_cad_mm'))} mm, eje {_fmt(d.get('largo_mm'))} mm, "
-                f"{d.get('forma')}{_texto_cob(h)}")
+            q = f"{per}: below the minimum (fails with < {nmin})"
+        return (f"{q}, CAD thickness {_fmt(d.get('grosor_cad_mm'))} mm, axis {_fmt(d.get('largo_mm'))} mm, "
+                f"{_en(d.get('forma'))}{_texto_cob(h)}")
     if regla == "huecos":
         v = _vista(regla, h, U, R)
-        lim = (f" < hueco_min_imprimible {_fmt(v['hueco_min_imprimible_mm'])} mm (no se imprime abierto)"
+        lim = (f" < hueco_min_imprimible {_fmt(v['hueco_min_imprimible_mm'])} mm (it does not print open)"
                if _no_imprimible(h, U) else f" (hueco_min {_fmt(v['hueco_min_mm'])})")
-        mn = (f", mínimo {_fmt(v['ancho_min_mm'])} mm en {_fmt(d.get('largo_bajo_imprimible_mm'))} mm"
+        mn = (f", minimum {_fmt(v['ancho_min_mm'])} mm over {_fmt(d.get('largo_bajo_imprimible_mm'))} mm"
               if v.get("ancho_min_mm") is not None else "")
-        return (f"{d.get('estado')}: ancho del CAD {_fmt(v['ancho_mm'])} mm{mn}{lim}; soldado "
-                f"{_fmt(v['soldado_mm'])} de {_fmt(v['largo_mm'])} mm")
+        return (f"{_en(d.get('estado'))}: CAD width {_fmt(v['ancho_mm'])} mm{mn}{lim}; fused {_fmt(v['soldado_mm'])} "
+                f"of {_fmt(v['largo_mm'])} mm")
     if regla in ("detalle", "detalle_z"):
-        return (f"trozo de {_fmt(d.get('ancho_trozo_mm'))} mm y {_fmt(d.get('area_mm2'))} mm² (resolución < "
-                f"{_fmt(U['resolucion_cordon_detalle'])} mm y < {_fmt(U['resolucion_cordon_detalle_area'])} mm²), a "
-                f"{_fmt(h['medido'])} mm del plástico (tol. {_fmt(h['umbral'])})"
-                f"{_texto_cob(h) if regla == 'detalle' else ''}")
+        return (f"patch of {_fmt(d.get('ancho_trozo_mm'))} mm and {_fmt(d.get('area_mm2'))} mm² (resolution < "
+                f"{_fmt(U['resolucion_cordon_detalle'])} mm and < {_fmt(U['resolucion_cordon_detalle_area'])} mm²), "
+                f"{_fmt(h['medido'])} mm from the plastic (tol. "
+                f"{_fmt(h['umbral'])}){_texto_cob(h) if regla == 'detalle' else ''}")
     if regla == "sobra":
-        return (f"plástico a {_fmt(h['medido'])} mm fuera del CAD (tol. {_fmt(h['umbral'])}), trozo de "
+        return (f"plastic {_fmt(h['medido'])} mm outside the CAD (tol. {_fmt(h['umbral'])}), patch of "
                 f"{_fmt(d.get('ancho_trozo_mm'))} mm")
-    return f"{h['tipo_de_linea']} de {_fmt(h['medido'])} mm (mín. {_fmt(h['umbral'])}), {d.get('n_tramos')} tramos"
+    return f"{h['tipo_de_linea']} of {_fmt(h['medido'])} mm (min. {_fmt(h['umbral'])}), segments: {d.get('n_tramos')}"
 
 
 def _texto_cob(h: dict) -> str:
     cu, _, fg, _ = _cob(h)
-    rasgo = (f"; rasgo cubierto {_fmt(_cob_rasgo(h))} (cobertura_rasgo, la que manda en astilla_cubierta)"
+    rasgo = (f"; feature covered {_fmt(_cob_rasgo(h))} (cobertura_rasgo, the one that decides in astilla_cubierta)"
              if h.get("regla") == "paredes" and (h.get("detalle") or {}).get("forma") == "rasgo" else "")
-    return "" if cu is None else f"{rasgo}; ventana cubre {_fmt(cu)}, falta {_fmt(fg)} mm"
+    return "" if cu is None else f"{rasgo}; window covers {_fmt(cu)}, missing {_fmt(fg)} mm"
