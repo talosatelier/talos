@@ -47,9 +47,9 @@ exigir "and sends the person to preparar" tiene "$DICHO" "talos preparar"
 
 paso "preparar: without permission, without network, without space"
 orden 2 "without --si it does nothing" "$TALOS" preparar
-exigir "it says how much it downloads and how much space it takes" tiene "$DICHO" "Ocupan:"
+exigir "it says how much it downloads and how much space it takes" tiene "$DICHO" "On disk:"
 orden 2 "in a terminal it asks, and with «n» it does nothing" bash -c 'printf "n\n" | script -qec "\"$1\" preparar" /dev/null' _ "$TALOS"
-exigir "it asked" tiene "$DICHO" "De acuerdo"
+exigir "it asked" tiene "$DICHO" "All right"
 "$TALOS" revisar 2> /tmp/roto.txt | true; exigir "with the pipe closed it does not crash" no grep -q panicked /tmp/roto.txt
 orden 3 "without network it says so" sin_red "$TALOS" preparar --si
 exigir "and it leaves nothing" [ ! -e "$DATOS" ]
@@ -65,7 +65,7 @@ pkill -KILL -x talos; wait; sleep 1
 echo "downloaded when cut: $(du -sh "$DATOS/descargas" | cut -f1) in $(ls "$DATOS/descargas" | wc -l) files"
 exigir "cut: nothing is still downloading" no pgrep -x 'curl|wget'
 orden 1 "cut: revisar says something is missing" "$TALOS" revisar
-exigir "cut: it does not look ready" tiene "$DICHO" "FALTA  Python de TALOS"
+exigir "cut: it does not look ready" tiene "$DICHO" "MISSING  TALOS Python"
 "$TALOS" preparar --si > /tmp/cortado.txt 2>&1 < /dev/null &
 for _ in $(seq 1 1200); do ls -d "$DATOS"/python/*.parcial/python/lib/python3.10/site-packages/numpy > /dev/null 2>&1 && break; sleep 0.1; done
 pkill -KILL -x talos; wait; sleep 1
@@ -74,7 +74,7 @@ exigir "cut while setting up: nobody is still writing" no pgrep -f "$DATOS/pytho
 orden 1 "cut while setting up: revisar says something is missing" "$TALOS" revisar
 t0=$SECONDS
 orden 0 "preparar again finishes" "$TALOS" preparar --si --bambu "$BAMBU"
-exigir "it uses what was already downloaded" tiene "$DICHO" "de antes"
+exigir "it uses what was already downloaded" tiene "$DICHO" "from before"
 exigir "nothing is left half done" [ -z "$(find "$DATOS" -maxdepth 2 -name '*.parcial')" ]
 echo "preparar (what was missing): $((SECONDS - t0)) s; takes $(du -sm "$DATOS" | cut -f1) MB ($(du -s --block-size=1 "$DATOS"/python | cut -f1) bytes for Python)"
 exigir "the downloads are deleted" [ ! -e "$DATOS/descargas" ]
@@ -114,7 +114,7 @@ I="$DATOS/instalado.json"; cp "$I" /tmp/instalado.json
 ID=$(sed -n 's/.*"paquete": "\(.*\)".*/\1/p' "$I")
 sed -i "s/\"paquete\": \"$ID\"/\"paquete\": \"00000000000000ff\"/" "$I"; mv "$DATOS/programa/$ID" "$DATOS/programa/00000000000000ff"
 orden 1 "revisar notices it" "$TALOS" revisar
-exigir "and says so" tiene "$DICHO" "Lo preparado es de otro TALOS"
+exigir "and says so" tiene "$DICHO" "What is set up is from another TALOS"
 orden 3 "and the checks do not run mixed" bash -c 'cd "$1" && "$2" medir args/muslo.medir.json --hasta-acabar' _ "$P" "$TALOS"
 orden 0 "updating it does not touch the network" sin_red "$TALOS" preparar --si
 orden 0 "and everything is there again" "$TALOS" revisar
@@ -129,7 +129,7 @@ exigir "disk full: exits with 4 (it exited with $c)" [ "$c" -eq 4 ]
 orden 1 "disk full: it does not look ready" env TALOS_DATOS=/tmp/chico/talos "$TALOS" revisar
 rm /tmp/chico/relleno
 TALOS_DATOS=/tmp/chico/talos "$TALOS" preparar --si > /tmp/lleno.txt 2>&1 < /dev/null & pid=$!
-for _ in $(seq 1 1200); do grep -q Montando /tmp/lleno.txt && break; sleep 0.1; done
+for _ in $(seq 1 1200); do grep -q "Setting up" /tmp/lleno.txt && break; sleep 0.1; done
 fallocate -l "$(($(df --output=avail -B1 /tmp/chico | tail -1) - 300000000))" /tmp/chico/relleno
 wait $pid; c=$?; tail -2 /tmp/lleno.txt
 exigir "disk full while setting up: exits with 4 (it exited with $c)" [ "$c" -eq 4 ]
