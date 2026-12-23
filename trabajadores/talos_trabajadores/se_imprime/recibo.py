@@ -8,6 +8,7 @@ import platform
 
 from .. import __version__
 from ..gcode_fino import proceso as PR
+from ..gcode_fino import rule_texts as RT
 
 # Umbrales del análisis (gcode_fino.umbrales) que no salen de una regla de proceso → origen. Si la cabecera no traía la
 # clave, el análisis pone un valor supuesto y lo dice en su texto: entonces es decision_herramienta.
@@ -81,13 +82,13 @@ def umbrales(res: dict, cama: dict | None) -> dict:
         else:
             origen = ORIGEN_DEL_ANALISIS[nombre]
         out[nombre] = {"valor": u["valor"], **({"unidad": u["unidad"]} if u.get("unidad") is not None else {}),
-                       "origen": origen, "detalle_origen": texto, **({"regla": regla} if regla else {})}
+                       "origen": origen, "detalle_origen": RT.origin_text(texto), **({"regla": regla} if regla else {})}
     ya = set(out) | {u["regla"] for u in out.values() if "regla" in u}
     for nombre, r in sorted(reglas.items()):
         if nombre in ya:
             continue
         out[nombre] = {"valor": r["valor"], "unidad": r["unidad"], "origen": origen_de_regla(r, cambiadas),
-                       "detalle_origen": f"{r['origen']} (estado {r.get('estado')})", "regla": nombre}
+                       "detalle_origen": f"{RT.origin_text(r['origen'])} (estado {r.get('estado')})", "regla": nombre}
     if cama:
         x0, x1, y0, y1 = cama["cama_xy"]
         out["cama_xy"] = {"valor": [x0, x1, y0, y1], "unidad": "mm", "origen": "proyecto",

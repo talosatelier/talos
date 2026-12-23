@@ -41,7 +41,7 @@ class Explicar(unittest.TestCase):
         linea = next(x for x in txt.splitlines() if x.startswith("hueco_min_imprimible"))
         self.assertIn("0.3 mm", linea)
         self.assertIn("higher", linea)
-        self.assertIn("Ale 24-11-2026", linea)
+        self.assertIn("the owner's rule 24-11-2026", linea)
         linea = next(x for x in txt.splitlines() if x.startswith("nivel_hueco_no_imprimible"))
         self.assertIn("falla > a_mirar", linea)
         for n in ("astilla_cobertura_min", "cobertura_ventana", "zona_distancia"):
@@ -93,4 +93,4 @@ class ExplicarConRecibo(C.ConCarpeta):
         self.assertEqual(rc, 0)
         self.assertIn("that of the receipt", txt)
         linea = next(x for x in txt.splitlines() if x.startswith("nivel_anchos"))
-        self.assertTrue(linea.startswith("nivel_anchos = falla nivel (default a_mirar"), linea)
+        self.assertTrue(linea.startswith("nivel_anchos = falla level (default a_mirar"), linea)

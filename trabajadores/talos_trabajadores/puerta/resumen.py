@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import PurePosixPath
 
+from ..gcode_fino import rule_texts as RT
 from .comun import ORDEN, TOPE, _en, _fmt
 from .evaluacion import evaluar
 from .niveles import CAMPOS_PEORES, CRITERIO_LINEA, UMBRALES_PAREDES
@@ -63,7 +64,7 @@ def _sentido(c: dict) -> str:
 def _linea_cambios(cambios: list) -> str:
     return "CHANGED RULES: " + " · ".join(
         f"{c['regla']} {_fmt(c['defecto'])} → "
-        f"{_fmt(c['usado'])}{' ' + c['unidad'] if c['unidad'] not in ('nivel', 'sí/no') else ''} "
+        f"{_fmt(c['usado'])}{' ' + RT.unit_text(c['unidad']) if c['unidad'] not in ('nivel', 'sí/no') else ''} "
         f"({_en(c['fuente'])}; {_sentido(c)})"
         for c in cambios)
 

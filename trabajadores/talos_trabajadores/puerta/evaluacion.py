@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ..gcode_fino import analizar
 from ..gcode_fino import proceso as PR
+from ..gcode_fino import rule_texts as RT
 from .aceptados import anadir_aceptado, leer_aceptados
 from .comun import NO_EVALUABLE_PARCIAL, ORDEN, REGLAS, VERSION, VERSION_ORIGEN, Error, _en, _fmt, _num, hoy, mostrar
 from .grupos import ESTADOS_HUECO, enriquecer
@@ -284,7 +285,7 @@ def aceptar(recibo: Path, ident: str, motivo: str, ruta_aceptados: Path | None =
             raise Error(f"“{ident}” is not a relaxed rule in the receipt {nombre_r} (relaxed: "
                         f"{', '.join(res['puerta'].get('relajadas_sin_aceptar') or []) or 'none'})")
         obj = ("regla", cb["regla"], "relajada", 0, 0, f"{cb['regla']} {_fmt(cb['defecto'])} → {_fmt(cb['usado'])} "
-                                                       f"{cb['unidad']} ({_en(cb['fuente'])})")
+                                                       f"{RT.unit_text(cb['unidad'])} ({_en(cb['fuente'])})")
         extra = {"defecto": cb["defecto"], "usado": cb["usado"], "unidad": cb["unidad"]}
     for c in res["comprobaciones"].values():
         for g in c.get("grupos", []):

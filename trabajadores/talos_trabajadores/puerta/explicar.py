@@ -5,6 +5,7 @@ gcode_fino.proceso, no de un texto fijo."""
 from __future__ import annotations
 
 from ..gcode_fino import proceso as PR
+from ..gcode_fino import rule_texts as RT
 from .comun import CADUCA_SI, ORDEN, ORDEN_ANALISIS, TOPE, _fmt
 from .niveles import _cab, _completas
 
@@ -132,11 +133,11 @@ def _explicar_reglas(res: dict | None) -> str:
             n = r["regla"]
             e = ahora.get(n, r)
             v = e.get("sobrescrita_mm") if e.get("sobrescrita_mm") is not None else e["valor"]
-            u = "mm" if e.get("sobrescrita_mm") is not None else r["unidad"]
+            u = "mm" if e.get("sobrescrita_mm") is not None else RT.unit_text(r["unidad"])
             dv = "from the 3MF" if n in PR.DEL_3MF and r["valor"] is None else _fmt(r["valor"])
             vv, u = ("from the 3MF", "") if v is None else (_fmt(v), u)
-            o = e["origen"] if res is not None or n not in PR.DEL_3MF else \
-                f"3MF: “{PR.DEL_3MF[n][0]}” in the G-code header ({PR.DEL_3MF[n][1]})"
+            o = RT.origin_text(e["origen"]) if res is not None or n not in PR.DEL_3MF else \
+                f"3MF: “{PR.DEL_3MF[n][0]}” in the G-code header ({RT.parameter_text(PR.DEL_3MF[n][1])})"
             o = o if len(o) <= corte else o[:corte] + "…"
             L.append(f"{n} = {vv}{' ' + u if u else ''} (default {dv}; stricter: "
                      f"{exig.get(PR.EXIGENCIA.get(n), '—') if n in PR.EXIGENCIA or n in PR.DEL_3MF else 'does not decide'}; "
