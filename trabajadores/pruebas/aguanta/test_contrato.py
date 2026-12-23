@@ -40,7 +40,7 @@ NOMBRA = {
     "cargas-retocadas": ("cargas.json", "recibos/simula.json"),
     "simulacion-de-otra-orden": ("recibos/tibia.se_imprime.json", "not of simula"),
     "coeficiente-de-quien-pide": ("By calculation it holds", "lowest safety factor 0.57", "(minimum 0.1)"),
-    "brazos-estrechos": ("Part tibia does not hold", "bloqueo_rodilla", "tibia en PETG"),
+    "brazos-estrechos": ("Part tibia does not hold", "bloqueo_rodilla", "tibia in PETG"),
     "lengueta-entre-tornillos": ("Part tibia does not hold", "sostener_rodilla", "times that of the beam because of the 2.4 mm hole"),
     "placa-con-agujero": ("Part tibia does not hold", "2.23 times that of the beam because of the 8 mm hole"),
     "hueco-de-lados-torcidos": ("It is not known whether it holds", "the two sides of the opening", "it could go down to 0.5",
