@@ -243,6 +243,10 @@ and the comments of the older code are still in Spanish, and they change little 
 inside the folders: `talos-nucleo` = core, `talos-contrato` = contracts, `talos-ventana` = server of the desktop app,
 `talos_trabajadores` = the checks, `pruebas` = tests.
 
+**A project from before 23-12-2026** has its files and fields in Spanish, and this version does not read them.
+`talos convert <project> <new folder>` makes a copy with today's names and does not touch yours. The receipts and the
+sign-offs do not pass: run the checks again and sign off again.
+
 ## Contributing
 
 TALOS is open source and contributions are welcome: code, checks, datasheets of components, tests on your machine,

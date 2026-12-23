@@ -5,21 +5,24 @@
 | `prohibidos.py` | Fails if the repo holds anything of what «never goes in» (D-003, D-004, D-020, D-298). Standard library only, Python 3.10 |
 | `prohibidos-permitidos.txt` | Exceptions to `prohibidos.py`, each with its decision |
 | `pruebas/test_prohibidos.py` | Tests of `prohibidos.py`: each one sets up a temporary git repo and runs the script as a process |
+| `old_names.py` | Fails if one of the Spanish names of before 23-12-2026 comes back to a place that others read (D-377). Standard library only, Python 3.10 |
+| `old_names_allowed.txt` | Exceptions to `old_names.py`, each with its reason |
+| `pruebas/test_old_names.py` | Tests of `old_names.py`: an old name put on purpose in a file of each kind |
 | `check.sh` | Format, lint and tests of the Rust core; the CI runs it |
 | `ci_que_correr.py` | Which long CI jobs are needed according to the files that change (D-094). When in doubt, all of them |
-| `humo_se_imprime.sh` | Smoke test of `prints` for people, from the terminal with Bambu Studio (`core/README.md`, «The `se_imprime` table») |
+| `humo_se_imprime.sh` | Smoke test of `prints` for people, from the terminal with Bambu Studio (`core/README.md`, «The `prints` table») |
 | `informe_proyecto.py` | A design's dossier in a single HTML: receipts cross-checked with the state folder, numbers, «to review» items and reference sheets |
 | `pruebas/test_informe_proyecto.py` | Its tests, with synthetic projects and state folders (standard library only) |
 
 The CI (`.github/workflows/ci.yml`) has three jobs:
 
-- `basico` (shown as «Basic checks»), always: `prohibidos.py`, the tests of `scripts/` and those of `contracts/`; at
-  the end it decides whether the others are needed.
-- `engine` («Core and checks»): Python environment, assembly drawing, `check.sh` and `workers/probar.sh`.
+- `basico` (shown as «Basic checks»), always: `prohibidos.py`, `old_names.py`, the tests of `scripts/` and those of
+  `contracts/`; at the end it decides whether the others are needed.
+- `motor` («Core and checks»): Python environment, assembly drawing, `check.sh` and `workers/probar.sh`.
 - `ventana` («Desktop app»): types and unit tests. The browser and Electron ones do not run there:
   `app/probar.sh`, locally.
 
-A PR that only touches documents runs `basico`. The `push` to `main` does not repeat `engine` or `ventana` if the PR
+A PR that only touches documents runs `basico`. The `push` to `main` does not repeat `motor` or `ventana` if the PR
 already passed with that same exact content. A new folder at the root makes `test_ci_que_correr.py` fail until it is
 classified.
 
@@ -31,7 +34,7 @@ The contract tests are not here: `contracts/pruebas/test_contratos.py` (needs `j
 ```
 python3 scripts/prohibidos.py            # what is committed in HEAD
 python3 scripts/prohibidos.py --index    # what is in the index: what would go in the next commit
-python3 scripts/prohibidos.py --json     # the same list in JSON (findings, warnings, errors, lista_privada, code)
+python3 scripts/prohibidos.py --json     # the same list in JSON (findings, warnings, errors, private_list, code)
 TALOS_PRIVATE_TERMS=/path/outside/the/repo/terms.txt python3 scripts/prohibidos.py --require-private
 ```
 
@@ -73,9 +76,11 @@ out in seconds.
 - Without the variable, only the public rules run, it exits with 0 if there is nothing else and says so on the last line
   («Private list: not set up»). With `--require-private`, without the variable it exits with 2: that is what is used
   before publishing.
+- With `TALOS_TERMINOS_PRIVADOS` set, its name until 23-12-2026, and not the new one, it exits with 2: the list would be
+  left without looking at.
 - In the CI (`.github/workflows/ci.yml`, job `basico`) the list arrives through the repo secret
-  `TALOS_PRIVATE_TERMS` (the file's content), which the step writes to a temporary file. PRs that come from a fork
-  do not receive secrets: there only the public rules run.
+  `TALOS_TERMINOS_PRIVADOS` (the file's content; the secret keeps its name of before), which the step writes to a
+  temporary file. PRs that come from a fork do not receive secrets: there only the public rules run.
 
 ## Adding an exception
 
@@ -108,6 +113,32 @@ brand/talos-icono.jpeg  # D-014
 - **Uncommitted files**: what is on the disk and not in git is not checked. To stop before committing, `--index` has to
   be run by hand or from a `pre-commit` hook (not installed).
 - `.gitignore` avoids committing some formats, but `git add -f` skips it; this check is what stops it in the CI.
+
+# old_names.py
+
+```
+python3 scripts/old_names.py            # looks at HEAD: after the commit
+python3 scripts/old_names.py --index    # looks at what would go in the next commit
+```
+
+Until 23-12-2026 the commands, fields, codes, options and files of TALOS had Spanish names (D-371). A single one that
+comes back is not seen by anyone: whoever reads it finds nothing and says so as if it were true. The script looks for
+them in what crosses to a file, a contract, the terminal or another program, and says the new name of each one. The
+names come from the table of the converter, `workers/talos_trabajadores/convert/data.json`. There is no other list.
+
+- **A name that can be nothing else** counts anywhere outside comments: a variable, an option, a format, a file, a
+  folder with its `/`, a name with `_`, a command after `talos`.
+- **A plain word** is also everyday Spanish, and the code inside and the data of many tests are still in Spanish: it
+  only counts by its place (the key of an object, the value of a field that had it, a comparison, a field of a Rust
+  struct that is written without `rename`, alone between backticks). In the desktop app it does not count (D-376).
+- **An exception** is a line in `old_names_allowed.txt`: paths, names and the reason. One that is no longer needed
+  fails too.
+
+What it does NOT cover: a new Spanish name that TALOS never had; comments; words that are the same in both languages
+(`error`, `material`, `base`…) or shorter than three letters outside JSON; plain words that travel in a variable or in a
+list (`for name in ["…", "…"]`); and, in the app, a plain word read from outside, which only its types look at. Run on
+the version from before the change, it marks 79 % of the lines that the change touched (comments and sentences
+included) [A]: it catches one that comes back, it does not prove that there is none.
 
 # dibujar_conjunto.py
 
