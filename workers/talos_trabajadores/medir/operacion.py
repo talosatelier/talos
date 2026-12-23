@@ -29,8 +29,8 @@ Orden de las comprobaciones (la primera que para, para; los rechazos no concurre
 from __future__ import annotations
 
 import json
-import math
 import re
+import sys
 from pathlib import Path
 
 from ..comun.peticion import SALIDA, sha256
@@ -168,7 +168,7 @@ def _malla(S, solido, pet, salida: Path, estado: dict):
 
 
 def _numero(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) <= sys.float_info.max   # math.isfinite fails with a huge int
 
 
 def _masa(pet, malla: dict, es_stl: bool = False) -> tuple:

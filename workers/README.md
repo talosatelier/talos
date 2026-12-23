@@ -598,8 +598,8 @@ project and without AI. Today, one: the **stresses of a part** by finite element
 app starts it, it gives no receipt or verdict and what it leaves is a «demonstration» (D-083, D-115).
 
 ```
-python -m talos_trabajadores.generar que-se-puede
-python -m talos_trabajadores.generar hacer --tipo elementos_finitos --proyecto CARPETA --conjunto ID --pieza ID
+python -I -m talos_trabajadores.generar que-se-puede
+python -I -m talos_trabajadores.generar hacer --tipo elementos_finitos --proyecto CARPETA --conjunto ID --pieza ID
 ```
 
 `que-se-puede` answers, per type, `se_puede` and, if not, `motivo`; with `todavia` if TALOS does not yet have anything to
@@ -662,13 +662,14 @@ From the terminal, `talos exportar <proyecto> <conjunto>` launches it and says i
 ([`core/README.md`](../core/README.md), *Exporting to a simulator*). By hand:
 
 ```
-python -m talos_trabajadores.exportar que-se-puede
-python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
-                                            [--base-libre | --entrenable FICHERO]
+python -I -m talos_trabajadores.exportar que-se-puede
+python -I -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
+                                               [--base-libre | --entrenable FICHERO]
 env -C ~ python -I -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml     # CARPETA: here, its full path
 ```
 
-The last one starts from the home folder because `python -m` runs what is in the current one, and so does the second Python
+With `-I`, the first two run nothing of the folder they are launched from: without it, `python -m` would run what is in it. The
+last one starts from the home folder because `python -m` runs what is in the current one, and so does the second Python
 that the viewer's window library launches, whatever the options of the first: from the project, that would be the project's
 code. The viewer saves its screenshots there, and closes if it cannot (from `/`, for example).
 
@@ -676,7 +677,8 @@ code. The viewer saves its screenshots there, and closes if it cannot (from `/`,
 there, without loading it: if it is there and broken, it is `hacer` that says so. `hacer` answers and exits like
 `generar`'s (what they share is in `comun/demostracion.py`) and leaves in one go `exportado/<conjunto>_mjcf/`, which can
 be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and `exportado.json` (`talos-exportado/1`),
-with where it comes from, what is assumed and what it does not cover.
+with where it comes from, what is assumed and what it does not cover. If the path of the project has a backslash or bytes that are
+not UTF-8, it is exported all the same, but MuJoCo does not open a file there: move the folder first.
 
 **Work on a copy of the folder.** The next export takes its place. `exportado.json` carries the fingerprint of every file
 (`ficheros`, and `huella` for its own text without that key), so if anything in the folder was changed, added or removed
