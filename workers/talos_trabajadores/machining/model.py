@@ -112,7 +112,7 @@ class Hole:
     axis: Vec3                               # part frame, unit, from the bottom to the opening (against the tool)
     d_mm: float
     depth_mm: float
-    through: bool                            # open at both ends: it can be made from either
+    through: bool                            # it can be made from either end. Open but covered at one: false, with bottom "open"
     bottom: str = "open"                     # "open" | "flat" | "cone"
     stack: str | None = None
     thread: str | None = None                # "M3": declared by the library part or by the person, never guessed
@@ -126,7 +126,7 @@ class DirectionView:
     """What a tool sees coming from one direction (one of ±X, ±Y, ±Z of the part frame)."""
     up: Vec3                                 # towards the spindle
     floors: list                             # [{"z": height along `up` in the part frame, "area_mm2"}], from top to bottom
-    hidden_mm2: float                        # surface no vertical tool can touch from here (undercuts, and what is under others)
+    hidden_mm2: float                        # surface no vertical tool can touch from here (undercuts, what is under others, and the base)
     freeform_mm2: float                      # neither horizontal nor vertical seen from here: ball nose or chamfer
     min_corner_radius_mm: float | None       # smallest vertical internal corner; None if there is none
     min_gap_mm: float | None                 # narrowest slot or pocket; None if there is none

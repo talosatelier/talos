@@ -38,7 +38,8 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 `{"do": "inspect", "part": {…}}`: looks at a part before asking anything. Leaves in the `--preview` folder (the app's own,
 outside the project) `part.stl` and `inspect.json`:
 `{"format": "talos-machining-inspect/1", "name": Text, "sha256", "features": Features, "mass_g": {material id: g},
-"drawing": {…}, "holes": {hole id: [x, y]}}` (`holes`: where each one is on the drawing, to point at it).
+"drawing": {…}, "holes": {hole id: [x, y]}}` (`holes`: where each one is on the drawing, to point at it;
+a slanted hole has no place there and is left out).
 Answers `{"hecho": {"id": "preview"}}`.
 
 `{"do": "plan", …Request}`: leaves `<project>/machining/<id>/` in one go. Answers `{"hecho": {"id": "<id>", "apartada": null}}`;
@@ -49,7 +50,8 @@ Answers `{"hecho": {"id": "preview"}}`.
 
 Phases (`fase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
 Codes of `fallo`: `peticion_mala`, `part_unreadable`, `not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`,
-`carpeta_mala`, `ocupado`, `interno`.
+`carpeta_mala`, `ocupado`, `interno`. Besides `texto`, in Spanish, a `fallo` may carry `text` (Text, both languages): the window shows
+that one in its language, and `texto` if it is missing.
 
 A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file.
 `fallo` is for when there is no plan to show.
