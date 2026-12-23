@@ -100,7 +100,7 @@ G0 X10.000 Y10.000
 G0 Z2.000
 G1 Z-1.000 F120.0
 G1 X20.000 F600.0
-G2 X20.000 Y10.000 I5.000 J0.000
+G2 X30.000 Y10.000 I5.000 J0.000
 G0 Z15.000
 M5
 M9
@@ -245,9 +245,93 @@ class Text_(unittest.TestCase):
     def test_with_nowhere_to_touch_it_does_not_make_up_a_number(self):
         text = write()[1].text
         self.assertNotIn("Z = ", text)
-        self.assertIn("reference of the process sheet", text)
-        self.assertIn("referencia de la hoja", text)
-        self.assertIn("Z stays as it is", next(x.text for x in write() if x.file.endswith("s1-finish-1.nc")))
+        self.assertIn("nothing flat is left on top", text)
+        self.assertIn("arriba ya no queda donde tocar", text)
+
+    def test_with_the_lengths_in_the_table_z_is_still_to_be_set_in_each_setup(self):
+        for x in write("linuxcnc", atc=True):
+            self.assertIn("(Zero of X, Y and Z of ", x.text)
+            self.assertIn("(Cero de X, Y y Z de ", x.text)
+        self.assertNotIn("X, Y and Z of ", "".join(x.text for x in write()))
+
+    def test_z_stays_only_after_a_file_with_the_same_tool_in_the_same_setup(self):
+        """A new setup may begin with the tool the one before ended with: the part has been turned over, and nothing stays."""
+        setups, ops, paths, tools = job()
+        for o in ops:
+            o.change = "none"
+        self.assertNotIn("Z stays as it is", "".join(x.text for x in write(what=(setups, ops, paths, tools))))
+        ops[1:1] = [op("s1-tap-1", TAP, 2, "tap", manual=True)]
+        for n, o in enumerate(ops, 1):
+            o.n = n
+        paths["s1-tap-1"] = Toolpath("s1-tap-1", [])
+        files = runs(write(what=(setups, ops, paths, tools)))
+        self.assertEqual(["Z stays as it is" in x.text for x in files], [False, True, False, False], [x.file for x in files])
+
+    def test_the_first_file_of_a_setup_says_how_its_z_is_set_and_to_clear_the_way(self):
+        """After touching on a gauge block, going to the safe height is a rapid down into it."""
+        setups, ops, paths, tools = job()
+        setups[1].zero = [Text("X: the left side.", "X: el lado izquierdo."),
+                          Text("Z: put a gauge block beside it.", "Z: pon un taco al lado."),
+                          Text("Z: raise the tool over the block.", "Z: sube la herramienta por encima del taco.")]
+        x = next(x for x in runs(write(what=(setups, ops, paths, tools))) if x.setup == "s2")
+        for said in ("Z: put a gauge block beside it.", "Z: raise the tool over the block.", "Z: pon un taco al lado."):
+            self.assertIn(said, x.text)
+        for x in write():                                           # no place to touch in any of them
+            self.assertRegex(x.text, r"take away what it touched")
+            self.assertRegex(x.text, r"quita lo que ha tocado")
+
+    def test_a_step_on_its_own_says_its_own_z_and_what_comes_before(self):
+        setups, ops, paths, tools = job()
+        spot = {"x": 40.0, "y": 30.0, "flat_mm": 60.0}
+        alone = {"s1-rough-1": {**spot, "z_mm": 0.0}, "s1-finish-1": {**spot, "z_mm": -1.0}, "s1-drill-1": None,
+                 "s2-rough-1": {**spot, "z_mm": 0.0}}
+        files = {x.operations[0]: x for x in P.write(setups, ops, paths, tools, machine(), "auto", "x", alone) if x.kind == "operation"}
+        self.assertIn("(Z = -1.000)\n", files["s1-finish-1"].text)
+        for ident, x in files.items():
+            self.assertNotIn("Z stays as it is", x.text)
+            self.assertNotIn("The file before", x.text)
+            self.assertEqual(P.compare(x, "grbl", ops, paths), [])
+        self.assertNotIn("have to be done", files["s1-rough-1"].text)
+        self.assertIn("(Step 1 of the plan has to be done before.)", files["s1-finish-1"].text)
+        self.assertIn("(Steps 1 to 3 of the plan have to be done before.)", files["s2-rough-1"].text)
+        self.assertIn("(Antes tienen que estar hechos los pasos 1 a 3 del plan.)", files["s2-rough-1"].text)
+        self.assertIn("38.000", files["s1-drill-1"].text, "a 50 mm gauge block beside a block of 12")
+
+    def test_over_a_raw_face_the_z_is_a_sum_and_not_a_number(self):
+        setups, ops, paths, tools = job()
+        ops[3].touch = {"x": 40.0, "y": 30.0, "z_mm": 0.0, "flat_mm": 60.0, "measure_mm": 26.0}
+        alone = {o.id: o.touch for o in ops}
+        for x in P.write(setups, ops, paths, tools, machine(), "auto", "x", alone):
+            if x.setup == "s2":
+                self.assertNotIn("(Z = 0.000)", x.text)
+                self.assertIn("(Z = 0.000 + what the block measures - 26.000)\n", x.text)
+                self.assertIn("(Z = 0.000 + lo que mide el bloque - 26.000)\n", x.text)
+                self.assertIn("26.400, write 0.400", x.text)
+                self.assertIn("26.400, escribe 0.400", x.text)
+                self.assertEqual(P.lint(x.text, "grbl", machine()), [])
+                self.assertEqual(P.compare(x, "grbl", ops, paths), [])
+                x.text = x.text.replace("- 26.000)", "- 25.000)")
+                self.assertEqual(codes(P.compare(x, "grbl", ops, paths)), {"gcode_differs"})
+
+    def test_coming_from_the_changer_it_goes_across_before_going_down(self):
+        words = blocks(write("linuxcnc", atc=True)[0].text)
+        for t in ("T1 M6", "T2 M6"):
+            i = words.index(t)
+            first = [w for w in words[i:] if w.startswith("G0")][:2]
+            self.assertRegex(first[0], r"^G0 X\S+ Y\S+$")
+            self.assertRegex(first[1], r"^G0 Z\S+$")
+        words = blocks(write("linuxcnc", "m6")[0].text)                    # by hand, over the part: up first
+        self.assertEqual(words[words.index("T1 M6") + 2], "G0 Z5.000")
+
+    def test_no_part_of_a_comment_is_an_order_of_linuxcnc(self):
+        for word in ("logopen,/tmp/x", "py,import os", "abort,x", "MSG,x", "print,x", "debug,x", "l og,x", "probeopen x", "logclose"):
+            for k in range(0, 70, 3):
+                text = P.write(*job(), machine("linuxcnc"), "auto", "x" * k + " " + word)[0].text
+                for line in text.splitlines():
+                    if line.startswith("("):
+                        self.assertNotRegex(line.lower().replace(" ", ""), 
+                                            r"^\((logopen|py,|abort|msg|print|debug|log,|probeopen|logclose)")
+                self.assertEqual(P.lint(text, "linuxcnc", machine("linuxcnc")), [])
 
     def test_linuxcnc_split_has_no_tool_word(self):
         """A T that is not in its tool table is an error there."""
@@ -290,8 +374,18 @@ class Text_(unittest.TestCase):
         self.assertNotRegex(x.text, r"G[23] ")
         self.assertEqual(P.compare(x, "grbl", [o], {o.id: Toolpath(o.id, moves)}), [])
 
-    def test_a_whole_turn_stays_a_whole_turn(self):
-        self.assertIn("G3 X33.000 Y20.000 I-3.000 J0.000 F900.0", blocks(write()[0].text))
+    def test_a_whole_turn_goes_in_two_halves(self):
+        """grbl works in single precision and with the coordinates of the machine: an arc that ends where it begins may turn nothing."""
+        words = blocks(write()[0].text)
+        i = words.index("G3 X27.000 Y20.000 I-3.000 J0.000 F900.0")
+        self.assertEqual(words[i + 1], "G3 X33.000 Y20.000 I3.000 J0.000")
+        moves = [r(33, 20, SAFE), f(33, 20, 0), Move("cw", 33.0, 20.0, -1.0, 900.0, -3.0, 0.0), f(40, 20, -1), r(40, 20, SAFE)]
+        o = op("s1-rough-1", FLAT)
+        x = P.write([setup()], [o], {o.id: Toolpath(o.id, moves)}, [FLAT], machine())[0]
+        self.assertIn("G2 X27.000 Y20.000 Z-0.500 I-3.000 J0.000", x.text)
+        self.assertEqual(P.compare(x, "grbl", [o], {o.id: Toolpath(o.id, moves)}), [])
+        x.text = x.text.replace("G2 X33.000 Y20.000 Z-1.000 I3.000 J0.000\n", "G1 X33.000 Y20.000 Z-1.000\n")
+        self.assertEqual(codes(P.compare(x, "grbl", [o], {o.id: Toolpath(o.id, moves)})), {"gcode_differs"})
 
     def test_many_random_arcs_stay_under_the_error_the_controllers_allow(self):
         import random
@@ -381,19 +475,22 @@ class Lint(unittest.TestCase):
         self.wrong("unused_word", "G0 Z2.000", "Z2.000")
 
     def test_arcs(self):
-        bad = GOOD.replace("G2 X20.000 Y10.000 I5.000 J0.000", "G2 X30.004 Y10.000 I5.000 J0.000")
+        bad = GOOD.replace("G2 X30.000 Y10.000 I5.000 J0.000", "G2 X30.004 Y10.000 I5.000 J0.000")
         self.assertIn("arc_radius", codes(P.lint(bad, "grbl")))
-        good = GOOD.replace("G2 X20.000 Y10.000 I5.000 J0.000", "G2 X30.002 Y10.000 I5.000 J0.000")
+        good = GOOD.replace("G2 X30.000 Y10.000 I5.000 J0.000", "G2 X30.002 Y10.000 I5.000 J0.000")
         self.assertEqual(P.lint(good, "grbl"), [])
+        self.wrong("arc_whole_turn", "G2 X30.000 Y10.000 I5.000 J0.000", "G2 X20.000 Y10.000 I5.000 J0.000")
         self.wrong("arc_form", "I5.000 J0.000", "R5.000")
         self.wrong("arc_form", "I5.000 J0.000", "I5.000")
-        self.wrong("arc_form", "G2 X20.000 Y10.000 I5.000 J0.000", "G2 X20.000 I5.000 J0.000")
+        self.wrong("arc_form", "G2 X30.000 Y10.000 I5.000 J0.000", "G2 X20.000 I5.000 J0.000")
 
     def test_how_it_is_written(self):
         self.wrong("line_too_long", "(TALOS)", "(" + "a" * 70 + ")")
         self.wrong("bad_comment", "(TALOS)", "(TALOS (nested))")
         self.wrong("bad_comment", "(TALOS)", "(for metric thread M06)")
         self.wrong("bad_comment", "(TALOS)", "(stop!)")
+        for word in ("logopen,/tmp/x", "  PY,import os", "abort,x", "L o g,x", "MSG,x", "logclose"):
+            self.wrong("bad_comment", "(TALOS)", f"({word})")
         self.wrong("bad_comment", "G17", "G17 (plane)")
         self.wrong("bad_comment", "G17", "G17 ; plane")
         self.wrong("bad_character", "(TALOS)", "(está)")
@@ -413,6 +510,11 @@ class Lint(unittest.TestCase):
         self.wrong("first_move", "G0 Z15.000\nS12000", "S12000")
         self.wrong("state_not_set", "G21\n", "")
         self.wrong("state_not_set", "G54\n", "")
+        self.wrong("state_not_set", "T1\nM5\n", "T1\n")
+        self.wrong("state_not_set", "G40\n", "")
+        self.wrong("state_not_set", "G49\n", "")
+        self.wrong("second_wcs", "M8\n", "M8\nG55\n")
+        self.wrong("second_wcs", "M8\n", "M8\nG54\n")
         self.wrong("no_end", "M30\n", "")
         self.wrong("after_end", "M30\n", "M30\nG0 Z15.000\n")
         self.wrong("not_stopped", "M5\nM9\nM30", "M9\nM30")
@@ -433,6 +535,12 @@ class Lint(unittest.TestCase):
         self.wrong("no_length", "G43 H1\n", "", "linuxcnc", text, m)
         self.wrong("no_length", "G43 H2\n", "G43 H1\n", "linuxcnc", text, m)
         self.wrong("not_stopped", "M5\nM9\nT2 M6", "M9\nT2 M6", "linuxcnc", text, m)
+        self.wrong("length_left_on", "G49\nM30", "M30", "linuxcnc", text, m)
+        self.wrong("path_tolerance", "G64 P0.010", "G64 P0.100", "linuxcnc", text, m)
+        self.wrong("first_move", "G0 X33.000 Y20.000\nG0 Z5.000", "G0 Z5.000\nG0 X33.000 Y20.000", "linuxcnc", text, m)
+        self.wrong("first_move", "G0 X33.000 Y20.000\nG0 Z5.000", "G0 X33.000 Y20.000\nG1 Z1.000 F100.0", "linuxcnc", text, m)
+        by_hand = runs(write("linuxcnc", "m6"))[0].text
+        self.wrong("first_move", "G43 H1\nG0 Z5.000", "G43 H1\nG0 X0.000 Y0.000", "linuxcnc", by_hand, machine("linuxcnc"))
 
     def test_the_same_fault_a_thousand_times_is_said_once(self):
         found = P.lint(GOOD.replace("G1 X20.000 F600.0", "\n".join(["G1 X20.000 F9999.0"] * 1000)), "grbl", machine())
@@ -469,8 +577,8 @@ class ReadBack(unittest.TestCase):
         self.differs("G0 Z1.000", "G0 Z0.990")
         self.differs("G0 Z1.000", "G1 Z1.000 F900.0")
         self.differs("G1 X40.000", "G0 X40.000")
-        self.differs("G3 X33.000 Y20.000 I-3.000 J0.000 F900.0\n", "")
-        self.differs("G3 X33.000 Y20.000 I-3.000 J0.000", "G2 X33.000 Y20.000 I-3.000 J0.000")
+        self.differs("G3 X27.000 Y20.000 I-3.000 J0.000 F900.0\nG3 X33.000 Y20.000 I3.000 J0.000\n", "")
+        self.differs("G3 X27.000 Y20.000 I-3.000 J0.000", "G2 X27.000 Y20.000 I-3.000 J0.000")
         self.differs("G2 X42.571", "G3 X42.571")
         self.differs("F900.0", "F950.0")
         self.differs("S18000", "S17000")
@@ -487,11 +595,100 @@ class ReadBack(unittest.TestCase):
         x.text = x.text.replace("G1 X0.000", "G3 X10.000 Y210.001 I0.000 J-200.000\nG1 X0.000")
         self.assertEqual(codes(P.compare(x, "grbl", [o], path)), {"gcode_differs"})
 
+    def test_a_file_is_only_as_good_as_its_tools(self):
+        """The mill drilling, because nobody split the file: the coordinates are all right."""
+        setups, ops, paths, tools = job()
+        x = write()[0]
+        x.text = P._program(setups[0], ops[:3], paths, {t.id: t for t in tools}, machine(), "split", SAFE, [], NONE)
+        x.operations = [o.id for o in ops[:3]]
+        self.assertEqual(codes(P.compare(x, "grbl", ops, paths)), {"gcode_differs"})
+
+    def test_the_z_of_the_header_is_the_one_of_the_step(self):
+        setups, ops, paths, tools = job()
+        ops[0].touch = {"x": 40.0, "y": 30.0, "z_mm": -1.0, "flat_mm": 60.0}
+        for old, new in (("(Z = -1.000)", "(Z = 1.000)"), ("(Z = -1.000)\n", "")):
+            x = write(what=(setups, ops, paths, tools))[0]
+            self.assertEqual(P.compare(x, "grbl", ops, paths), [])
+            self.assertIn(old, x.text)
+            x.text = x.text.replace(old, new)
+            self.assertEqual(codes(P.compare(x, "grbl", ops, paths)), {"gcode_differs"}, new)
+        x = write()[0]
+        x.text = "(Z = 3.000)\n" + x.text
+        self.assertEqual(codes(P.compare(x, *("grbl", *job()[1:3]))), {"gcode_differs"}, "a number where there was none")
+
     def test_a_dropped_step_is_noticed(self):
         setups, ops, paths, tools = job()
         x = write()[0]
         x.operations = x.operations + ["s1-drill-1"]
         self.assertEqual(codes(P.compare(x, "grbl", ops, paths)), {"gcode_differs"})
+
+
+def _sub(old, new, count=0):
+    return lambda t: re.sub(old, new, t, count=count, flags=re.M)
+
+
+def _once(old, new):
+    return lambda t: t.replace(old, new, 1)
+
+
+class Mutants(unittest.TestCase):
+    """What a fault of the writer would put on the machine. Each one, on the files as they come out: `lint` or `compare` has to see it."""
+    ALL = {
+        "another zero": _sub("^G54$", "G55"),
+        "another zero half way": _sub(r"^(S\d+ M3)$", r"\1\nG55", 1),
+        "no wait": _sub(r"^G4 P.*\n", ""),
+        "a wait of nothing": _sub(r"^G4 P.*$", "G4 P0.0"),
+        "it waits, and then starts": _sub(r"^(S\d+ M3)\n(G4 P.*)$", r"\2\n\1"),
+        "a short wait after a new speed": _sub(r"(?<=^S20000 M3\n)G4 P4\.0$", "G4 P1.0"),
+        "no coolant": _sub(r"^M8\n", ""),
+        "coolant when it is over": _sub(r"^M8\n((?:.*\n)*?)(M5\nM9)", r"\1M8\n\2"),
+        "no first M5": _sub(r"^M5\n", "", 1),
+        "no G49": _sub(r"^G49$\n", ""),
+        "no G40": _sub(r"^G40$\n", ""),
+        "off the table": _once("S20000 M3\n", "S20000 M3\nG0 X-900.000 Y-900.000\n"),
+        "off the table before starting": _once("S18000 M3\n", "G0 X-900.000 Y-900.000\nS18000 M3\n"),
+        "up to 500 between steps": _once("S20000 M3\n", "S20000 M3\nG0 Z500.000\n"),
+        "up to 500 at the end": _sub(r"^G0 Z5\.000\nM5\nM9\n(?=(G49\n)?M30)", "G0 Z500.000\nM5\nM9\n"),
+        "another tool named": _sub(r"^\(Tool 1:", "(Tool 2:"),
+        "another tool named in Spanish": _sub(r"^\(Herramienta 1:", "(Herramienta 2:"),
+        "Z + 1": _sub(r"Z(-?\d+\.\d+)", lambda m: f"Z{float(m[1]) + 1:.3f}"),
+        "I the other way": _sub(r" I(-?)(\d)", lambda m: f" I{'' if m[1] else '-'}{m[2]}"),
+        "J the other way": _sub(r" J(-?)(\d)", lambda m: f" J{'' if m[1] else '-'}{m[2]}"),
+        "G2 for G3": _sub(r"^G([23]) ", lambda m: f"G{5 - int(m[1])} "),
+        "X for Y": lambda t: "\n".join(x if x.startswith("(") else x.translate(str.maketrans("XYIJ", "YXJI")) for x in t.split("\n")),
+        "two decimals": _sub(r"([XYZIJ]-?\d+\.\d\d)[3-9]", r"\1"),
+        "no feed": _sub(r" F[\d.]+$", ""),
+        "ten times the feed": _sub(r"F(\d+)\.", r"F\g<1>0."),
+        "another speed": _sub(r"^S\d+", "S10001"),
+        "no retract at the end": _sub(r"^G0 Z5\.000\n(?=M5\nM9\n(G49\n)?M30)", ""),
+        "low between steps": _sub(r"^G0 Z5\.000$", "G0 Z1.000"),
+    }
+    SPLIT = {"another T": _sub("^T1$", "T2"), "no T": _sub(r"^T\d+$\n", "")}
+    LINUXCNC = {
+        "the tool of before": _sub(r"^T2 M6\nG43 H2$", "T1 M6\nG43 H1"),
+        "the second change, forgotten": _sub(r"^T2 M6\nG43 H2$\n", ""),
+        **{f"no {w}": _sub(rf"^{re.escape(w)}.*\n", "") for w in ("G91.1", "G97", "G80", "G64")},
+        "corners 5 mm round": _sub(r"^G64 .*$", "G64 P5.000"),
+        "corners as round as it likes": _sub(r"^G64 .*$", "G64"),
+        "the length left on": _sub(r"^G49\nM30", "M30"),
+    }
+
+    def test_every_one_is_caught(self):
+        setups, ops, paths, tools = job()
+        state = {k: self.LINUXCNC[k] for k in ("no G91.1", "no G97", "no G80", "no G64")}
+        for controller, more, extra in (("grbl", {}, self.SPLIT), ("grblhal", {}, self.SPLIT), ("fluidnc", {}, self.SPLIT),
+                                        ("linuxcnc", {}, state), ("linuxcnc", {"atc": True}, self.LINUXCNC)):
+            m = machine(controller, **more)
+            for name, change in {**self.ALL, **extra}.items():
+                with self.subTest(name, controller=controller, **more):
+                    changed = caught = 0
+                    for x in write(controller, **more):
+                        was, x.text = x.text, change(x.text)
+                        if x.text != was:
+                            changed += 1
+                            caught += bool(P.lint(x.text, controller, m) or P.compare(x, controller, ops, paths))
+                    self.assertGreater(changed, 0, "it changes nothing: this proves nothing")
+                    self.assertEqual(caught, changed)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,7 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
   "tools":       [],
   "threads":     ["M2", "M2.5", "M3"],
   "library":     [{"id": "servo_bracket", "name": {"en": "", "es": ""}, "subsystem": "servo_mounts", "description": {"en": "", "es": ""},
-                   "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "default": 4, "min": 3, "max": 12, "step": 0.5}],
+                   "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "unit": "mm", "default": 4, "min": 3, "max": 12, "step": 0.5}],
                    "material": "al6061", "difficulty": 1, "needs": "router3", "minutes": 12.5,
                    "critical": [{"en": "", "es": ""}], "thumb": {}}],
   "programs":    {"camotics": {"available": false, "version": null, "why": {"en": "", "es": ""}},
@@ -30,8 +30,9 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 ```
 
 - `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
-  `plates`, `gears`, `pulleys`, `covers`. `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the
-  reference machine and tools, or null. `thumb`: a drawing (below) of at most 6 KB, without texts.
+  `plates`, `gears`, `pulleys`, `covers`. `unit` of a parameter: `"mm"`, or null if it is a count (teeth).
+  `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `thumb`: a
+  drawing (below) of at most 6 KB, without texts.
 
 ## `hacer --proyecto FOLDER --request JSON [--preview FOLDER]`
 
@@ -49,8 +50,8 @@ Answers `{"hecho": {"id": "preview"}}`.
 `<project>/machining/imported/`. Answers `{"hecho": {"id": "<file name>"}}`.
 
 Phases (`fase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
-Codes of `fallo`: `peticion_mala`, `part_unreadable`, `not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`,
-`carpeta_mala`, `ocupado`, `interno`. Besides `texto`, in Spanish, a `fallo` may carry `text` (Text, both languages): the window shows
+Codes of `fallo`: `peticion_mala`, `part_unreadable`, `part_changed` (it is not the one that was looked at: `part.sha256`),
+`not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`, `carpeta_mala`, `ocupado`, `interno`. Besides `texto`, in Spanish, a `fallo` may carry `text` (Text, both languages): the window shows
 that one in its language, and `texto` if it is missing.
 
 A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file.

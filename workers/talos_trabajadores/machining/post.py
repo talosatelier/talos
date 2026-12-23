@@ -15,11 +15,11 @@ import math
 import re
 import textwrap
 import unicodedata
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..comun.demostracion import PeticionMala
-from .model import Check, Move, Notice, Text
+from .model import Check, Machine, Move, Notice, Setup, Text
 
 DATA = Path(__file__).with_name("data")
 SAME = 0.002                       # mm between what was asked for and what is read
@@ -29,6 +29,17 @@ KIND_NAMES = {"flat": ("flat end mill", "fresa plana"), "o_flute": ("single flut
               "ball": ("ball end mill", "fresa de bola"), "drill": ("drill", "broca"), "spot": ("spot drill", "broca de puntear"),
               "tap": ("tap", "macho"), "chamfer": ("chamfer mill", "fresa de chaflán"), "face_mill": ("face mill", "plato de planear"),
               "reamer": ("reamer", "escariador")}
+ORDERS = re.compile(r"(?i)^(msg|debug|print|log,|logopen|logappend|logclose|probeopen|probeclose|py,|abort|active_)")  # for LinuxCNC
+
+
+@dataclass
+class MadeFrom:
+    """What a file has to say besides its moves: what `compare` holds it against."""
+    setup: Setup
+    tools: dict                    # {tool id: Tool}
+    machine: Machine
+    how: str                       # "split" | "m6"
+    touch: dict | None             # where Z is set with its first tool; None: nowhere, or it stays
 
 
 @dataclass
@@ -41,10 +52,11 @@ class GcodeFile:
     lines: int
     minutes: float
     text: str
+    made_from: MadeFrom | None = None
 
     def entry(self) -> dict:
         """As it goes in plan.json."""
-        return {k: v for k, v in asdict(self).items() if k != "text"}
+        return {k: getattr(self, k) for k in ("file", "kind", "setup", "tool", "operations", "lines", "minutes")}
 
 
 class Unreadable(ValueError):
@@ -131,7 +143,10 @@ class _Writer:
         self.lines += lines
 
     def say(self, text: str, lang: str = "en"):
-        self.lines += [f"({x})" for x in textwrap.wrap(_plain(text, lang), self.width - 2, subsequent_indent="   ")]
+        """What goes on in the next line begins with «- »: LinuxCNC acts on a comment that begins with one of its words."""
+        text = _plain(text, lang)
+        self.lines += [f"({x})" for x in textwrap.wrap(text, self.width - 2, subsequent_indent="- ",
+                                                       initial_indent="- " if ORDERS.match(text.replace(" ", "")) else "")]
 
     def both(self, text: Text, en: str = "", es: str = ""):
         self.say(en + text.en, "en")
@@ -165,8 +180,13 @@ class _Writer:
             self.put("G1" + w + self._feed(f))
 
     def arc(self, at: Move, m: Move):
-        """`at`: where it starts, as it was asked for. What rounding would turn into another arc goes as a line."""
+        """`at`: where it starts, as it was asked for. What rounding would turn into another arc goes as a line, and a whole turn in two
+        halves: with both ends on one point, grbl may turn nothing."""
         cx, cy, ccw = at.x + m.i, at.y + m.j, m.kind == "ccw"
+        if (_n(m.x), _n(m.y)) == (self.x, self.y) and _turn(at.x, at.y, m.x, m.y, cx, cy, ccw) > math.pi:
+            half = Move(m.kind, cx + m.i, cy + m.j, (at.z + m.z) / 2, m.f, m.i, m.j)
+            self.arc(at, half)
+            return self.arc(half, Move(m.kind, m.x, m.y, m.z, m.f, cx - half.x, cy - half.y))
         x0, y0, x1, y1 = float(self.x), float(self.y), float(_n(m.x)), float(_n(m.y))
         i, j = float(_n(cx - x0)), float(_n(cy - y0))
         r = math.hypot(m.i, m.j)
@@ -237,20 +257,35 @@ class _Writer:
         self.rapid(z=safe)
 
 
-def _touch(w: _Writer, op, setup):
-    """The Z to write with the tool that has just been put in: the number that does most harm if it is wrong, so it goes on its own line."""
-    if op.touch is None and op.change == "none":
-        w.both(Text("Z stays as it is: the tool is the one of the step before.",
-                    "Z se queda como esta: la herramienta es la del paso anterior."))
+def _touch(w: _Writer, setup, touch: dict | None, stays: bool, steps: list):
+    """The Z to write with the tool that has just been put in: the number that does most harm if it is wrong, so it goes on its own line.
+    `steps`: how to do it where there is nowhere to touch."""
+    if touch is None and stays:
+        w.both(Text("Z stays as it is: the tool is the one of the file before.",
+                    "Z se queda como esta: la herramienta es la del fichero anterior."))
         return
-    if op.touch is None:
-        w.both(Text(f"Z with this tool, {setup.wcs}: nothing flat is left on top to touch. Use the reference of the process sheet.",
-                    f"Z con esta herramienta, {setup.wcs}: arriba ya no queda donde tocar. Usa la referencia de la hoja de proceso."))
+    if touch is None:
+        for t in steps:
+            w.both(t)
+        high = setup.stock_mm[2]
+        if not steps:
+            w.both(Text(f"Z with this tool, {setup.wcs}: nothing flat is left on top to touch. Put a gauge block beside the part, on what "
+                        f"the part rests on: its top is its height - {_n(high)}. With one of 50 mm, write {_n(50 - high)}.",
+                        f"Z con esta herramienta, {setup.wcs}: arriba ya no queda donde tocar. Pon un taco de altura conocida junto a la "
+                        f"pieza, sobre lo mismo en que ella apoya: su cara es su altura - {_n(high)}. Con uno de 50 mm, "
+                        f"escribe {_n(50 - high)}."))
+        w.both(Text("Before starting, raise the tool well over it.", "Antes de lanzar, sube la herramienta bien por encima."))
+        w.both(Text("Then take away what it touched.", "Luego quita lo que ha tocado."))
         return
-    at = f"X{_n(op.touch['x'])} Y{_n(op.touch['y'])}"
+    at, z, high = f"X{_n(touch['x'])} Y{_n(touch['y'])}", touch["z_mm"], touch.get("measure_mm")
     w.both(Text(f"Z with this tool, {setup.wcs}: touch at {at} and write there:",
                 f"Z con esta herramienta, {setup.wcs}: toca en {at} y escribe ahi:"))
-    w.say(f"Z = {_n(op.touch['z_mm'])}")
+    if high is None:
+        w.say(f"Z = {_n(z)}")
+        return
+    w.both(Text(f"Z = {_n(z)} + what the block measures - {_n(high)}", f"Z = {_n(z)} + lo que mide el bloque - {_n(high)}"))
+    w.both(Text(f"For example: if it measures {_n(high + 0.4)}, write {_n(z + 0.4)}.",
+                f"Por ejemplo: si mide {_n(high + 0.4)}, escribe {_n(z + 0.4)}."))
 
 
 def _state(controller: str, wcs: str) -> list:
@@ -259,8 +294,10 @@ def _state(controller: str, wcs: str) -> list:
     return ["G21", "G90", "G17", "G94", "G40", "G49", wcs]
 
 
-def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, safe: float, about: list, xy: Text) -> str:
-    """`ops`: consecutive ones; with "split", all of the same tool. `about`, `xy`: what is said above, and of the zero of X and Y."""
+def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, safe: float, about: list, xy: Text, steps: list = (),
+             touch: dict | None = None, stays: bool = False, high: list = ()) -> str:
+    """`ops`: consecutive ones; with "split", all of the same tool. `about`, `steps`, `xy`: what is said above, to put the tool in, and of
+    the zero of X and Y. `touch`, `stays`, `high`: of the zero of Z, as in `_touch`."""
     w = _Writer(machine)
     for t in about:
         w.both(t)
@@ -271,11 +308,11 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
         w.both(Text("These tools have to be in the tool table with their length.",
                     "Estas herramientas tienen que estar en la tabla, con su longitud."))
     else:
-        for n, step in enumerate(ops[0].change_steps, 1):
+        for n, step in enumerate(steps, 1):
             w.both(step, f"{n}. ", f"{n}. ")
     w.both(xy)
     if how == "split":
-        _touch(w, ops[0], setup)
+        _touch(w, setup, touch, stays, high)
     w.both(Text("Starting values: adjust them on your machine.", "Valores de partida: ajustalos en tu maquina."))
     w.put(*_state(machine.controller, setup.wcs))
     if how == "m6":
@@ -293,7 +330,8 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
                 w.stop(safe)
             w.put(f"T{t.number} M6", f"G43 H{t.number}")
             w.lost()
-            w.rapid(z=safe)
+            if not machine.atc:                                     # a changer leaves it high and far: down only once over the part
+                w.rapid(z=safe)
             held = o.tool
         w.cut(o, toolpaths[o.id], safe, t)
     w.stop(safe)
@@ -303,9 +341,10 @@ def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, 
     return "\n".join(w.lines) + "\n"
 
 
-def write(setups: list, operations: list, toolpaths: dict, tools: list, machine, tool_change: str = "auto", name: str = "") -> list:
+def write(setups: list, operations: list, toolpaths: dict, tools: list, machine, tool_change: str = "auto", name: str = "",
+          alone: dict | None = None) -> list:
     """[GcodeFile]: first what is run, in order; then each step on its own. `toolpaths`: {operation id: Toolpath}. A step done by hand
-    ends the file before it, and one with nothing to cut has none."""
+    ends the file before it, and one with nothing to cut has none. `alone`: {operation id: where to touch off if it is run on its own}."""
     how, by_id = mode(machine, tool_change), {t.id: t for t in tools}
     for o in operations:
         if o.kind == "tap" and not o.manual and not (machine.controller == "linuxcnc" and machine.rigid_tapping):
@@ -326,32 +365,49 @@ def write(setups: list, operations: list, toolpaths: dict, tools: list, machine,
                 runs[-1].append(o)
                 broken = False
     end = ".ngc" if machine.controller == "linuxcnc" else ".nc"
-    out = []
+    out, axes = [], Text("X, Y and Z", "X, Y y Z") if how == "m6" else Text("X and Y", "X e Y")
 
-    def add(file: str, kind: str, ops: list, what: Text, xy: Text):
+    def add(file: str, kind: str, ops: list, about: list, xy: Text, steps: list, touch: dict | None, stays: bool = False,
+            high: list = ()):
         s = order[ops[0].setup]
-        safe = max([0.0, *(box[5] + 1.0 for box in s.keepout),
-                    *(m.z for o in operations if o.setup == s.id and o.id in toolpaths for m in toolpaths[o.id].moves)])
+        safe = _highest(s, operations, toolpaths)
         used = list(dict.fromkeys(o.tool for o in ops))
-        text = _program(s, ops, toolpaths, by_id, machine, how, safe, [Text(f"TALOS: {name}", f"TALOS: {name}"), what], xy)
+        text = _program(s, ops, toolpaths, by_id, machine, how, safe, [Text(f"TALOS: {name}", f"TALOS: {name}"), *about], xy,
+                        steps, touch, stays, high)
         speeds = len(re.findall(r"^G4 ", text, re.M))
         minutes = sum(o.time.get("cut", 0.0) + o.time.get("rapid", 0.0) for o in ops) + speeds * machine.spinup_s / 60
-        out.append(GcodeFile(file, kind, s.id, used[0] if len(used) == 1 else None, [o.id for o in ops], text.count("\n"), minutes, text))
+        out.append(GcodeFile(file, kind, s.id, used[0] if len(used) == 1 else None, [o.id for o in ops], text.count("\n"), minutes, text,
+                             MadeFrom(s, by_id, machine, how, touch if how == "split" else None)))
 
     for k, ops in enumerate(runs, 1):
         s = order[ops[0].setup]
         begins = k == 1 or runs[k - 2][0].setup != s.id
-        first = Text(f"Zero of X and Y of this setup, {s.wcs}, as the process sheet says.",
-                     f"Cero de X e Y de este montaje, {s.wcs}, como dice la hoja de proceso.")
+        first = Text(f"Zero of {axes.en} of this setup, {s.wcs}, as the process sheet says.",
+                     f"Cero de {axes.es} de este montaje, {s.wcs}, como dice la hoja de proceso.")
         add(f"gcode/{k:02d}_{s.id}{f'_{ops[0].tool}' if how == 'split' else ''}{end}", "run", ops,
-            Text(f"Setup {s.n} of {len(order)}, file {k} of {len(runs)}", f"Montaje {s.n} de {len(order)}, fichero {k} de {len(runs)}"),
-            first if begins or how == "m6" else Text("X and Y stay as they are.", "X e Y se quedan como estan."))
+            [Text(f"Setup {s.n} of {len(order)}, file {k} of {len(runs)}", f"Montaje {s.n} de {len(order)}, fichero {k} de {len(runs)}")],
+            first if begins or how == "m6" else Text("X and Y stay as they are.", "X e Y se quedan como estan."),
+            ops[0].change_steps, ops[0].touch, not begins and runs[k - 2][-1].tool == ops[0].tool,
+            [t for t in s.zero if t.en.startswith("Z:")] if begins else [])
     for o in (o for ops in runs for o in ops):
-        wcs = order[o.setup].wcs
-        add(f"gcode/by_operation/{o.id}{end}", "operation", [o], Text(f"Only step {o.n}, on its own", f"Solo el paso {o.n}, suelto"),
-            Text(f"Zero of X and Y of its setup, {wcs}, as the process sheet says.",
-                 f"Cero de X e Y de su montaje, {wcs}, como dice la hoja de proceso."))
+        wcs, about = order[o.setup].wcs, [Text(f"Only step {o.n}, on its own", f"Solo el paso {o.n}, suelto")]
+        if o.n == 2:
+            about.append(Text("Step 1 of the plan has to be done before.", "Antes tiene que estar hecho el paso 1 del plan."))
+        elif o.n > 2:
+            about.append(Text(f"Steps 1 to {o.n - 1} of the plan have to be done before.",
+                              f"Antes tienen que estar hechos los pasos 1 a {o.n - 1} del plan."))
+        add(f"gcode/by_operation/{o.id}{end}", "operation", [o], about,
+            Text(f"Zero of {axes.en} of its setup, {wcs}, as the process sheet says.",
+                 f"Cero de {axes.es} de su montaje, {wcs}, como dice la hoja de proceso."),
+            [Text("With the spindle stopped, put this tool in.", "Con el husillo parado, pon esta herramienta.")],
+            o.touch if alone is None else alone.get(o.id))
     return out
+
+
+def _highest(setup, operations: list, toolpaths: dict) -> float:
+    """Over everything that is asked for in this setup, and over what holds the part."""
+    return max([0.0, *(box[5] + 1.0 for box in setup.keepout),
+                *(m.z for o in operations if o.setup == setup.id and o.id in toolpaths for m in toolpaths[o.id].moves)])
 
 
 # ---------------------------------------------------------------------------------------------------- the linter
@@ -364,7 +420,10 @@ OURS_LINUXCNC = {"G33.1", "G43", "G64", "G80", "G91.1", "G97", "M6"}
 NEEDS = {"I": {"G2", "G3"}, "J": {"G2", "G3"}, "P": {"G4", "G64"}, "K": {"G33.1"}, "H": {"G43"},
          **dict.fromkeys("XYZ", {"G0", "G1", "G2", "G3", "G33.1"}), "F": {"G1", "G2", "G3"}}
 WORD = re.compile(r"([A-Z])(-?\d+(?:\.\d+)?)")
-STATE = (("G21", {"G21"}), ("G90", {"G90"}), ("G17", {"G17"}), ("G94", {"G94"}), ("G54", {f"G{n}" for n in range(54, 60)}))
+ZEROS = {f"G{n}" for n in range(54, 60)}
+STATE = (("G21", {"G21"}), ("G90", {"G90"}), ("G17", {"G17"}), ("G94", {"G94"}), ("G54", ZEROS), ("G40", {"G40"}), ("G49", {"G49", "G43"}),
+         ("M5", {"M5"}))
+STATE_LINUXCNC = tuple((g, {g}) for g in ("G91.1", "G97", "G80", "G64"))
 
 
 def _takes(word: str, dialect: str, machine=None) -> bool:
@@ -386,7 +445,8 @@ class _Lint:
         self.known = set()                                          # words already found, for the state
         self.at = {"X": None, "Y": None, "Z": None}
         self.s = self.f = 0.0
-        self.on = self.wet = self.ended = self.moved = self.length = False
+        self.on = self.ended = self.length = False
+        self.moves = 0                                              # since it began, or since the last change of tool
         self.cut_since = {"M5": True, "M9": True}                   # has it cut, or been switched on, since that word?
         self.low = False                                            # the last thing it did was to cut
         self.tool = None
@@ -402,7 +462,8 @@ class _Lint:
 
     def comment(self, k: int, line: str):
         whole, inside = line.startswith("(") and line.endswith(")"), line[1:-1]
-        if not whole or re.search(r"[!~?%\[\]();#]", inside) or re.search(self.emit["comment_forbidden_regex"], inside):
+        if not whole or re.search(r"[!~?%\[\]();#]", inside) or re.search(self.emit["comment_forbidden_regex"], inside) or \
+                ORDERS.match(inside.replace(" ", "")):
             self.no("bad_comment", k, f"a comment that a controller or a sender may act on: {line[:40]}",
                     f"un comentario que un control o un emisor puede tomar por una orden: {line[:40]}")
 
@@ -463,6 +524,11 @@ class _Lint:
             self.no("coolant_alone", k, "the coolant word goes alone in its line.", "la palabra del refrigerante va sola en su línea.")
         if "G4" in codes and len(codes) > 1 or "G4" in codes and "P" not in values:
             self.no("unused_word", k, "a wait goes alone and with its time.", "una espera va sola y con su tiempo.")
+        if ZEROS & set(codes) and ZEROS & self.known:
+            self.no("second_wcs", k, "a second work zero: a file has only one.", "un segundo cero de pieza: un fichero tiene solo uno.")
+        if "G64" in codes and not 0 < values.get("P", 0) <= 0.01:
+            self.no("path_tolerance", k, "G64 without a P of 0.01 mm or less rounds the corners.",
+                    "un G64 sin una P de 0,01 mm o menos redondea las esquinas.")
         self.known |= set(codes)
         self.act(k, codes, values)
 
@@ -496,11 +562,16 @@ class _Lint:
             self.no("no_retract", k, "the tool is still down.", "la herramienta sigue abajo.")
         if "M6" in codes:
             self.length, self.at = False, dict.fromkeys("XYZ")
-            self.moved = self.low = False
+            self.moves, self.low = 0, False
         if "G43" in codes:
             self.length = v.get("H") == self.tool
+        elif "G49" in codes:
+            self.length = False
         if "M30" in codes:
             self.ended = True
+            if self.length:
+                self.no("length_left_on", k, "the length of the tool stays on (G49).",
+                        "se queda puesta la longitud de la herramienta (G49).")
         motion = {"G0", "G1", "G2", "G3", "G33.1"} & set(codes)
         if len(motion) == 1:
             self.move(k, motion.pop(), v)
@@ -510,15 +581,21 @@ class _Lint:
         if not axes:
             self.no("unused_word", k, f"{g} goes nowhere.", f"{g} no va a ninguna parte.")
             return
-        for name, any_of in STATE:
+        for name, any_of in STATE + (STATE_LINUXCNC if self.dialect == "linuxcnc" else ()):
             if not any_of & self.known:
                 self.no("state_not_set", k, f"it moves before {name}.", f"se mueve antes de {name}.")
-        if not self.moved and (g != "G0" or set(axes) != {"Z"}):
-            self.no("first_move", k, "the first move has to be to go up, only in Z.",
-                    "el primer movimiento tiene que ser subir, solo en Z.")
+        changer = "M6" in self.known and self.machine is not None and self.machine.atc
+        begin = ({"X", "Y"}, {"Z"}) if changer else ({"Z"},)
+        if self.moves < len(begin) and (g != "G0" or set(axes) != begin[self.moves]):
+            if changer:
+                self.no("first_move", k, "coming from the changer, first X and Y and then Z, in rapid.",
+                        "al venir del cambiador, primero X e Y y luego Z, en rápido.")
+            else:
+                self.no("first_move", k, "the first move has to be to go up, only in Z.",
+                        "el primer movimiento tiene que ser subir, solo en Z.")
         if "M6" in self.known and not self.length:
             self.no("no_length", k, "it moves without the length of its tool (G43).", "se mueve sin la longitud de su herramienta (G43).")
-        self.moved = True
+        self.moves += 1
         if g != "G0":
             if not self.on or self.s <= 0:
                 self.no("spindle_stopped", k, "it cuts with the spindle stopped.", "corta con el husillo parado.")
@@ -539,6 +616,9 @@ class _Lint:
         if not {"X", "Y"} <= set(axes) or "I" not in v or "J" not in v or None in (self.at["X"], self.at["Y"]):
             self.no("arc_form", k, "an arc needs X, Y, I and J.", "un arco necesita X, Y, I y J.")
             return
+        if (axes["X"], axes["Y"]) == (self.at["X"], self.at["Y"]):
+            self.no("arc_whole_turn", k, "an arc that ends where it begins: grbl may turn nothing.",
+                    "un arco que acaba donde empieza: grbl puede no girar nada.")
         r0 = math.hypot(v["I"], v["J"])
         r1 = math.hypot(axes["X"] - self.at["X"] - v["I"], axes["Y"] - self.at["Y"] - v["J"])
         if abs(r1 - r0) > self.emit["arc_max_dr_mm"] + 1e-9 or r0 == 0:
@@ -567,21 +647,24 @@ class Read(Move):
     line: int = 0
     rpm: float = 0.0               # 0: stopped
     tool: int | None = None
+    wcs: str | None = None
+    waited: float = 0.0            # seconds, since the spindle was last told to turn or how fast
+    coolant: frozenset = frozenset()
 
 
-STILL = {"G17", "G21", "G40", "G49", "G64", "G80", "G90", "G91.1", "G94", "G97", "M7", "M8", "M9", *(f"G{n}" for n in range(54, 60))}
+STILL = {"G17", "G21", "G40", "G49", "G64", "G80", "G90", "G91.1", "G94", "G97"}
 
 
 def read(text: str, dialect: str) -> list:
     """The moves a file orders, one by one: [Read]. Fails with anything whose effect it does not know."""
     out, line = [], 0
     x = y = z = math.nan
-    speed = f = 0.0
-    turning, tool, ended = False, None, False
+    speed = f = waited = 0.0
+    turning, tool, called, wcs, wet, ended = False, None, None, None, frozenset(), False
 
     def go(kind, nx, ny, nz, i=0.0, j=0.0, feed=None):
         pace = 0.0 if kind == "rapid" else f if feed is None else feed
-        out.append(Read(kind, nx, ny, nz, pace, i, j, line, speed if turning else 0.0, tool))
+        out.append(Read(kind, nx, ny, nz, pace, i, j, line, speed if turning else 0.0, tool, wcs, waited, wet))
 
     for line, raw in enumerate(text.splitlines(), 1):
         code = re.sub(r"\([^()]*\)", "", raw).replace(" ", "")
@@ -595,7 +678,11 @@ def read(text: str, dialect: str) -> list:
         v = {a: b for a, b in words if a not in "GM"}
         if len(v) + len(orders) != len(words) or set(v) - set("XYZIJKFSTPH"):
             raise Unreadable(f"line {line}: {raw[:40]}")
-        speed, f, tool = v.get("S", speed), v.get("F", f), int(v["T"]) if "T" in v else tool
+        speed, f, called = v.get("S", speed), v.get("F", f), int(v["T"]) if "T" in v else called
+        if "S" in v or "M3" in orders:
+            waited = 0.0
+        if dialect != "linuxcnc" or "M6" in orders:                 # there, a T only gets the tool ready
+            tool = called
         moves = 0
         for o in orders:
             if o == "M3":
@@ -604,6 +691,14 @@ def read(text: str, dialect: str) -> list:
                 turning = False
             elif o == "M30":
                 ended, turning = True, False
+            elif o in ("M7", "M8"):
+                wet |= {o}
+            elif o == "M9":
+                wet = frozenset()
+            elif re.fullmatch("G5[4-9]", o):
+                wcs = o
+            elif o == "G4" and "P" in v:
+                waited += v["P"]
             elif o == "M6" and dialect == "linuxcnc":
                 x = y = z = math.nan
                 turning = False
@@ -623,7 +718,7 @@ def read(text: str, dialect: str) -> list:
                 else:
                     go("rapid" if o == "G0" else "feed", nx, ny, nz)
                 x, y, z = nx, ny, nz
-            elif not (o == "G4" and "P" in v or o == "G43" and "H" in v and dialect == "linuxcnc" or o in STILL):
+            elif not (o == "G43" and "H" in v and dialect == "linuxcnc" or o in STILL):
                 raise Unreadable(f"line {line}: {raw[:40]}")
         if moves > 1 or not moves and set(v) & set("XYZIJK"):
             raise Unreadable(f"line {line}: {raw[:40]}")
@@ -661,19 +756,25 @@ def _same_arc(at, m, was, got) -> bool:
 
 
 def compare(file: GcodeFile, dialect: str, operations: list, toolpaths: dict) -> list:
-    """[Check] with `gcode_differs` if what the file orders is not, move by move, what it was made from. Between steps only rapids are
-    allowed, over everything that was asked for in rapid at the ends of those steps."""
-    by_id = {o.id: o for o in operations}
+    """[Check] with `gcode_differs` if what the file orders is not, move by move, what it was made from; or if it does it with another tool,
+    from another zero, without waiting for the spindle or without its coolant. Between steps only rapids are allowed: across, over
+    everything that was asked for in rapid at the ends of those steps; and never out of what lies between them."""
+    by_id, made = {o.id: o for o in operations}, file.made_from
     try:
         try:
             got = read(file.text, dialect)
         except Unreadable as e:
             raise _Differs(f"The file cannot be read back: {e}.", f"El fichero no se puede volver a leer: {e}.") from None
-        k, was = 0, None
+        _header(file.text, [by_id[i] for i in file.operations], made)
+        for m in got:
+            if m.wcs != made.setup.wcs:
+                raise _Differs(f"Line {m.line} moves with the zero {m.wcs} and not {made.setup.wcs}.",
+                               f"La línea {m.line} se mueve con el cero {m.wcs} y no {made.setup.wcs}.", m)
+        k, was, top = 0, None, _highest(made.setup, operations, toolpaths) + SAME
         for ident in file.operations:
-            k, was = _follow(got, k, was, by_id[ident], toolpaths[ident].moves)
+            k, was = _follow(got, k, was, by_id[ident], toolpaths[ident].moves, made, top)
         for m in got[k:]:
-            if m.kind != "rapid" or was is not None and (max(abs(m.x - was.x), abs(m.y - was.y)) > SAME or m.z < was.z - SAME):
+            if m.kind != "rapid" or max(abs(m.x - was.x), abs(m.y - was.y)) > SAME or not was.z - SAME <= m.z <= top:
                 raise _Differs(f"Line {m.line} moves after the last step.", f"La línea {m.line} se mueve después del último paso.", m)
     except _Differs as e:
         at = None if e.at is None or math.isnan(e.at.x + e.at.y + e.at.z) else (e.at.x, e.at.y, e.at.z)
@@ -682,23 +783,85 @@ def compare(file: GcodeFile, dialect: str, operations: list, toolpaths: dict) ->
     return []
 
 
-def _follow(got: list, k: int, was, op, asked: list) -> tuple:
-    """Goes through a step from got[k] on. Returns (the next one, the last one read)."""
-    first = asked[0]
-    before = -math.inf if was is None else was.z
+def _halves(asked: list):
+    """The moves after the first one, with each whole turn in two."""
+    for at, m in zip(asked, asked[1:]):
+        if m.kind in ("cw", "ccw") and max(abs(m.x - at.x), abs(m.y - at.y)) < 0.001 and _swept(at, m) > math.pi:
+            yield Move(m.kind, at.x + 2 * m.i, at.y + 2 * m.j, (at.z + m.z) / 2, m.f, m.i, m.j)
+            yield Move(m.kind, m.x, m.y, m.z, m.f, -m.i, -m.j)
+        else:
+            yield m
+
+
+def _header(text: str, ops: list, made: MadeFrom):
+    """What the person does by hand because the file says so: which tool goes in, and the Z that is written with it."""
+    numbers = {made.tools[o.tool].number for o in ops}
+    if made.how == "split" and len({o.tool for o in ops}) > 1:
+        raise _Differs("It needs more than one tool, and nobody changes it.", "Necesita más de una herramienta, y nadie la cambia.")
+    for word in ("Tool", "Herramienta"):
+        said = {int(n) for n in re.findall(rf"^\({word} (\d+): ", text, re.M)}
+        if said != numbers:
+            raise _Differs(f"It names the tools {sorted(said)} and not {sorted(numbers)}.",
+                           f"Nombra las herramientas {sorted(said)} y no {sorted(numbers)}.")
+    touch, lines = made.touch, re.findall(r"^\(Z = (.*)\)$", text, re.M)
+    if touch is None:
+        good = not lines
+    elif touch.get("measure_mm") is None:
+        good = len(lines) == 1 and _sum(lines[0]) == (round(touch["z_mm"], 3), None)
+    else:
+        good = len(lines) == 2 and {_sum(x) for x in lines} == {(round(touch["z_mm"], 3), round(touch["measure_mm"], 3))}
+    if not good:
+        raise _Differs("The Z it says to write is not the one of the step.", "La Z que manda escribir no es la del paso.")
+
+
+def _sum(said: str) -> tuple | None:
+    m = re.fullmatch(r"(-?\d+\.\d+)(?: \+ (?:what the block measures|lo que mide el bloque) - (\d+\.\d+))?", said)
+    return m and (float(m[1]), m[2] and float(m[2]))
+
+
+def _ready(g: Read, op, made: MadeFrom):
+    """The state in which it cuts: the tool, the speed, the wait and the coolant of the step."""
+    tool = made.tools[op.tool].number
+    if g.tool != tool and not (made.how == "split" and made.machine.controller == "linuxcnc" and g.tool is None):
+        raise _Differs(f"Line {g.line} cuts with the tool {g.tool} and not with {tool}.",
+                       f"La línea {g.line} corta con la herramienta {g.tool} y no con la {tool}.", g, op=op.id)
+    if abs(g.rpm - op.rpm) > 0.51:
+        raise _Differs(f"Line {g.line} cuts at {g.rpm:g} rpm and not at {op.rpm:g}.",
+                       f"La línea {g.line} corta a {g.rpm:g} rpm y no a {op.rpm:g}.", g, op=op.id)
+    if g.waited < made.machine.spinup_s - 0.051:                    # it is written with one decimal
+        raise _Differs(f"Line {g.line} cuts {g.waited:g} s after starting the spindle, which needs {made.machine.spinup_s:g}.",
+                       f"La línea {g.line} corta {g.waited:g} s después de arrancar el husillo, que necesita {made.machine.spinup_s:g}.",
+                       g, op=op.id)
+    if g.coolant != {c for c in op.coolant_codes if _takes(c, made.machine.controller, made.machine)}:
+        raise _Differs(f"Line {g.line} does not cut with the coolant of its step.",
+                       f"La línea {g.line} no corta con el refrigerante de su paso.", g, op=op.id)
+
+
+def _between(v: float, a: float, b: float) -> bool:
+    """`v` may not be known yet; `a`, where it comes from, neither."""
+    a = b if math.isnan(a) else a
+    return math.isnan(v) or min(a, b) - SAME <= v <= max(a, b) + SAME
+
+
+def _follow(got: list, k: int, was, op, asked: list, made: MadeFrom, top: float) -> tuple:
+    """Goes through a step from got[k] on. `top`: no rapid between steps goes higher. Returns (the next one, the last one read)."""
+    first, left = asked[0], was
+    x, y, before = (math.nan, math.nan, first.z) if left is None else (left.x, left.y, left.z)
     while True:                                                     # how it gets to where the step begins
         if k == len(got):
             raise _Differs("A step is missing.", "Falta un paso.", op=op.id)
         m = got[k]
         there = _far(m, first) <= SAME
-        if m.kind != "rapid" or m.z < min(first.z, before if was is not None else first.z) - SAME:
-            raise _Differs(f"Line {m.line} does not go in rapid, up high, to where the step begins.",
-                           f"La línea {m.line} no va en rápido y por arriba a donde empieza el paso.", m, op=op.id)
+        across = was is not None and max(abs(m.x - was.x), abs(m.y - was.y)) > SAME
+        low = m.z < (max if across else min)(first.z, before) - SAME
+        if m.kind != "rapid" or low or m.z > top or not _between(m.x, x, first.x) or not _between(m.y, y, first.y):
+            raise _Differs(f"Line {m.line} does not go in rapid, up high and without straying, to where the step begins.",
+                           f"La línea {m.line} no va en rápido, por arriba y sin desviarse a donde empieza el paso.", m, op=op.id)
         k, was = k + 1, m
         if there:
             break
     at = first
-    for m in asked[1:]:
+    for m in _halves(asked):
         g = got[k] if k < len(got) else None
         near = g is not None and _far(m, g) <= SAME
         if near and (m.kind == g.kind or m.kind in ("cw", "ccw")) and (m.kind in ("rapid", "feed") or _same_arc(at, m, was, g)):
@@ -706,9 +869,7 @@ def _follow(got: list, k: int, was, op, asked: list) -> tuple:
                 if abs(g.f - m.f) > (0.01 * m.f if op.kind == "tap" else 0.11):
                     raise _Differs(f"Line {g.line} goes at F{g.f:g} and not at F{m.f:g}.",
                                    f"La línea {g.line} va a F{g.f:g} y no a F{m.f:g}.", g, op=op.id)
-                if abs(g.rpm - op.rpm) > 0.51:
-                    raise _Differs(f"Line {g.line} cuts at {g.rpm:g} rpm and not at {op.rpm:g}.",
-                                   f"La línea {g.line} corta a {g.rpm:g} rpm y no a {op.rpm:g}.", g, op=op.id)
+                _ready(g, op, made)
             k, was = k + 1, g
         elif _far(m, was) > SAME or m.kind in ("cw", "ccw") and _swept(at, m) * math.hypot(m.i, m.j) > 5 * SAME:
             line = f"{g.line}" if g is not None else "?"

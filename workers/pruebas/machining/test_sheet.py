@@ -151,9 +151,47 @@ class Page(unittest.TestCase):
         self.assertEqual(r.text.count("(como en el paso 1)"), 3)
         self.assertEqual(r.text.count("1000·Vc/(π·D)"), 1)
         self.assertIn("Pasos 1, 2, 3, 4: n = ", r.text)
+        self.assertEqual(r.text.count("Montaje 1 de 2 · Cara de arriba"), 1)
+
+    def test_a_setup_begins_with_its_zero_even_with_the_same_tool(self):
         p = plan()
-        p["setups"][0]["title"] = {"en": "Setup 1 of 2: top", "es": "Montaje 1 de 2: arriba"}
-        self.assertNotIn("Montaje 1: Montaje", S.html(p, "es"))
+        p["operations"][3].update(change="none", touch=None, change_steps=[])
+        page = S.html(p, "es")
+        self.assertEqual(re.findall(r"<div class=z>.*?<b>(.*?)</b>", page), ["0.000", "-1.000", "?"])
+        self.assertIn("04_s2_flat-6.nc", page[page.rindex("<div class=change>"):])
+
+    def test_every_file_is_asked_for_somewhere(self):
+        """After a step by hand, the next file goes on with the tool that was in."""
+        p = plan()
+        p["operations"][3].update(change="none", touch=None, setup="s1", tool="spot", change_steps=[])
+        p["gcode"]["files"][2].update(file="gcode/03_s1_spot.nc", setup="s1", tool="spot")
+        page = S.html(p, "es")
+        self.assertEqual(len(re.findall("Después lanza <code>", page)), 3)
+        self.assertEqual(re.findall(r"<div class=z>.*?<b>(.*?)</b>", page), ["0.000", "-1.000"], "that Z stays")
+
+    def test_over_a_raw_face_it_gives_the_sum_and_an_example(self):
+        p = plan()
+        p["operations"][3]["touch"] = {"x": 20.0, "y": 15.0, "z_mm": 0.0, "flat_mm": 30.0, "measure_mm": 26.0}
+        r = self.both(p)
+        self.assertIn("Z que se escribe 0.000 + (lo que mide el bloque − 26.000)", r["es"].text)
+        self.assertIn("si mide 26.40, escribe 0.400", r["es"].text)
+        self.assertIn("0.000 + (what the block measures − 26.000)", r["en"].text)
+        self.assertEqual(re.findall(r"<div class=z>.*?<b>(.*?)</b>", S.html(p, "es"))[:2], ["0.000", "-1.000"])
+
+    def test_only_a_face_that_is_lower_is_said_to_be_cut(self):
+        p = plan()
+        p["operations"][1]["touch"]["z_mm"] = 0.01
+        self.assertNotIn("ya está cortada", S.html(p, "es"))
+        self.assertIn("ya está cortada", S.html(plan(), "es"))
+
+    def test_with_the_lengths_in_the_table_there_is_no_z_to_write(self):
+        """LinuxCNC with M6 and the tool put in by hand."""
+        p = plan("linuxcnc", "m6")
+        for o in p["operations"]:
+            o["touch"] = None
+        page = S.html(p, "es")
+        self.assertNotIn("<div class=z>", page)
+        self.assertIn("tabla de herramientas", page)
 
     def test_the_machine_that_changes_by_itself_has_no_z_to_write(self):
         p = plan("linuxcnc", "m6", atc=True)
@@ -166,6 +204,7 @@ class Page(unittest.TestCase):
     def test_the_same_tool_as_before_asks_for_nothing(self):
         p = plan()
         p["operations"][1].update(change="none", touch=None, tool="flat-6")
+        p["gcode"]["files"] = [f for f in p["gcode"]["files"] if f["operations"] != ["s1-spot-1"]]
         self.assertEqual(S.html(p, "es").count("<div class=change>"), 3)
 
     def test_a_plan_without_gcode_says_so_first_and_lists_no_file(self):

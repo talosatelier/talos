@@ -39,6 +39,7 @@ class PartRef:
     id: str = ""                             # id of the part (assembly), of the library part, or file name inside machining/imported/
     params: dict = field(default_factory=dict)       # library: {parameter: mm}
     thickness_mm: float | None = None        # imported DXF: how much it is extruded
+    sha256: str | None = None                # of what was looked at (`inspect.json`): if it is another by now, there is no plan
 
 
 @dataclass
@@ -57,7 +58,7 @@ class Machine:
     homing: bool = False                     # has limit switches and is homed: only then its soft limits protect. G53 and G28 are never written
     probe: bool = False                      # Z touch plate or tool length sensor
     coolant: list = field(default_factory=list)      # of "air", "mist", "flood", "vacuum" (dust extraction)
-    spinup_s: float = 5.0
+    spinup_s: float = 5.0                    # at least 1: no controller waits for the spindle by itself
     rigid_tapping: bool = False              # spindle with encoder
     name: str = ""
 
@@ -217,7 +218,8 @@ class Operation:
     change: str = "none"                     # "atc" | "manual" | "none" (same tool as the previous step)
     change_steps: list = field(default_factory=list)         # [Text]
     # where to set Z again with the new tool, and the Z to write there: it is not 0 once the top has been faced. From the simulated
-    # material when this step begins (pipeline), never supposed: {"x", "y", "z_mm", "flat_mm": diameter of flat surface around}
+    # material when this step begins (pipeline), never supposed: {"x", "y", "z_mm", "flat_mm": diameter of flat surface around}.
+    # With "measure_mm" (raw face on top after a flip): write z_mm + (height of the block, measured, - measure_mm)
     touch: dict | None = None
     quality: list = field(default_factory=list)      # [{"what": Text, "nominal_mm", "plus_mm", "minus_mm", "with": Text}]
     notices: list = field(default_factory=list)      # [Notice]

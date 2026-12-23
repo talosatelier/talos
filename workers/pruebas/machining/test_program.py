@@ -66,16 +66,30 @@ class Asked(unittest.TestCase):
                 "extra": 1, "machine.extra": 1, "tools.0.extra": 1, "stock.extra": 1, "cost.extra": 1, "annotations.h1.extra": 1,
                 "material": "wood", "material ": None, "part.id": "", "part.source": "web", "machine.controller": KeyError,
                 "machine.travel_mm": [1, 2], "machine.travel_mm ": [0, 1, 1], "machine.rpm_max": "24000", "machine.rpm_max ": 0,
-                "machine.rpm_max  ": True, "machine.rpm_min": 99999, "machine.spinup_s": 61, "machine.atc": 1, "machine.coolant": "air",
+                "machine.rpm_max  ": True, "machine.rpm_min": 99999, "machine.spinup_s": 61, "machine.spinup_s ": 0, "machine.atc": 1,
+                "machine.coolant": "air",
                 "tools": [], "tools ": KeyError, "tools.0.d_mm": -1, "tools.0.d_mm ": 0, "tools.0.number": 1.5, "tools.0.number ": 2,
                 "tools.1.id": "flat-6", "tools.0.id": "Flat 6", "tools.0.kind": "saw", "tools.1.thread": "M99",
                 "annotations.h1.thread": "M3x9", "stock.size_mm": None, "stock.size_mm ": [1, 2, None], "holding": "tape",
                 "tool_change": "m0", "mode": "", "overrides.s1-face-1.rpm": "a", "overrides.S1": {}, "cost.machine_eur_h": -1,
-                "cost.tool_eur.flat-6": None, "part.params.thickness": [4], "machine.name": "a\nM3"}.items():
+                "cost.tool_eur.flat-6": None, "part.params.thickness": [4], "machine.name": "a\nM3",
+                "machine.name ": "half \ud800", "part.id ": "\udfff", "part.sha256": "abc", "part.sha256 ": "A" * 64,
+                "tools.0.corner_radius_mm": 3.1}.items():
             with self.subTest(path, value=value):
                 clean = path.strip()
                 said = self.wrong(but(clean, value))
                 self.assertIn(clean.split(".")[0], said)
+
+    def test_a_tool_that_cannot_be(self):
+        self.assertIn("tools[0].corner_radius_mm", self.wrong(but("tools.0.corner_radius_mm", 50)))
+        long = but("tools.0.flute_length_mm", 30)
+        P.request(json.dumps(long))                                 # how much sticks out is not known: nothing to say
+        long["tools"][0]["stickout_mm"] = 4
+        self.assertIn("tools[0].flute_length_mm", self.wrong(long))
+
+    def test_the_part_that_was_looked_at(self):
+        self.assertEqual(P.request(json.dumps(but("part.sha256", "a" * 64)))[1].part.sha256, "a" * 64)
+        self.assertIsNone(P.request(json.dumps(but("part.sha256", None)))[1].part.sha256)
 
     def test_numbers_json_does_not_have(self):
         for bad in ("NaN", "Infinity", "-Infinity", "1e999", str(10 ** 400)):

@@ -19,6 +19,7 @@ from . import model as M
 VERSION = "0.1.0"
 DATA = Path(__file__).with_name("data")
 ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 SAID = {k: M.Text(*v) for k, v in {                                 # those of `comun`, which only speak Spanish
     "sin_permiso": ("The folder of the project cannot be written.", "No se puede escribir en la carpeta del proyecto."),
     "sin_sitio": ("The disk is full.", "No queda sitio en el disco."),
@@ -63,7 +64,7 @@ def _one_of(*known):
 
 def _words(longest=200, pattern=None, empty=False):
     def read(x, at):
-        if not isinstance(x, str) or len(x) > longest or (not x and not empty) or any(ord(c) < 32 for c in x):
+        if not isinstance(x, str) or len(x) > longest or (not x and not empty) or any(ord(c) < 32 or 0xD800 <= ord(c) < 0xE000 for c in x):
             raise _wrong(at, f"a text of up to {longest} characters is needed", f"hace falta un texto de hasta {longest} caracteres")
         if pattern and not pattern.fullmatch(x):
             raise _wrong(at, "only small letters, numbers, - and _", "solo minúsculas, números, - y _")
@@ -125,12 +126,13 @@ def _thread(x, at):
 
 _part = _object(
     M.PartRef, ("source", "id"), source=_one_of("assembly", "library", "imported"), assembly=_maybe(_words(255)), id=_words(200),
-    params=_by_name(_words(100), _number(), 100), thickness_mm=_maybe(_number(0, 1000, above=True)))
+    params=_by_name(_words(100), _number(), 100), thickness_mm=_maybe(_number(0, 1000, above=True)),
+    sha256=_maybe(_words(64, SHA256)))
 _machine = _object(
     M.Machine, ("controller",), controller=_one_of(*M.CONTROLLERS), kind=_one_of("router", "mill"), travel_mm=_VEC,
     rpm_min=_number(0, 500_000), rpm_max=_number(0, 500_000, above=True), feed_max_mm_min=_FAST, plunge_max_mm_min=_FAST,
     rapid_mm_min=_FAST, spindle_w=_number(0, 200_000, above=True), rigidity=_one_of("low", "medium", "high"),
-    atc=_yes_no, homing=_yes_no, probe=_yes_no, coolant=_list(_one_of("air", "mist", "flood", "vacuum"), 0, 4), spinup_s=_number(0, 60),
+    atc=_yes_no, homing=_yes_no, probe=_yes_no, coolant=_list(_one_of("air", "mist", "flood", "vacuum"), 0, 4), spinup_s=_number(1, 60),
     rigid_tapping=_yes_no, name=_words(200, empty=True))
 _tool = _object(
     M.Tool, ("id", "number", "kind", "d_mm"), id=_words(64, ID), number=_number(1, 999, whole=True), kind=_one_of(*M.TOOL_KINDS),
@@ -171,6 +173,11 @@ def request(text: str):
             if getattr(t, key) in seen:
                 raise _wrong(f"tools[{i}].{what}", "another tool has it already", "ya lo tiene otra herramienta")
             seen.add(getattr(t, key))
+    for i, t in enumerate(r.tools):
+        if t.corner_radius_mm > t.d_mm / 2:
+            raise _wrong(f"tools[{i}].corner_radius_mm", "it is over half the diameter", "es más que medio diámetro")
+        if t.stickout_mm and t.flute_length_mm > t.stickout_mm:     # 0: not known
+            raise _wrong(f"tools[{i}].flute_length_mm", "it is longer than what sticks out", "es más largo que lo que sobresale")
     if not r.stock.auto and r.stock.size_mm is None:
         raise _wrong("stock.size_mm", "it is missing: the block is not automatic", "falta: el bloque no es automático")
     return do, r

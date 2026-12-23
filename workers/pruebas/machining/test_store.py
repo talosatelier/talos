@@ -1,4 +1,5 @@
 """What is left in the project: whole, in one go, and without losing what the person wrote in it."""
+import hashlib
 import json
 import os
 import re
@@ -73,10 +74,48 @@ class Store(unittest.TestCase):
                 self.assertEqual(sorted(x.relative_to(aside).as_posix() for x in aside.rglob("*")), was)
                 self.assertTrue(store.untouched(folder))
 
-    def test_the_printed_sheets_are_not_a_change(self):
+    def printed(self, data=b"%PDF", said=None):
+        folder = self.all / "servo_plate-al6061"
+        (folder / "sheet.es.pdf").write_bytes(data)
+        if said is not None:
+            (folder / "printed.json").write_text(json.dumps({"sheet.es.pdf": hashlib.sha256(said).hexdigest()}))
+
+    def test_a_sheet_the_app_printed_is_not_a_change(self):
         self.save()
-        (self.all / "servo_plate-al6061/sheet.es.pdf").write_bytes(b"%PDF")
+        self.printed(said=b"%PDF")
         self.assertIsNone(self.save()["apartada"])
+
+    def test_a_printed_sheet_somebody_wrote_on_is_kept(self):
+        for name, said in (("written on", b"%PDF before"), ("nobody knows whose", None)):
+            with self.subTest(name):
+                self.save()
+                self.printed(b"%PDF with my measures", said)
+                aside = self.save()["apartada"]
+                self.assertEqual((self.all / aside / "sheet.es.pdf").read_bytes(), b"%PDF with my measures")
+        for text in ("", "[]", '{"sheet.es.pdf": 3}', '{"notes.txt": "x"}'):
+            with self.subTest(text):
+                self.save()
+                self.printed()
+                (self.all / "servo_plate-al6061/printed.json").write_text(text)
+                self.assertIsNotNone(self.save()["apartada"])
+
+    def test_a_change_saved_while_it_is_being_replaced_is_kept(self):
+        for exchange in (D.cambiar, lambda a, b: False):
+            with self.subTest(exchange=exchange):
+                self.save()
+                gcode, looked = self.all / "servo_plate-al6061/gcode/01_s1_flat-6.nc", store.untouched
+
+                def and_then_the_person_saves(folder, first=[True]):
+                    good = looked(folder)
+                    if first.pop() if first else False:
+                        gcode.write_text("mine")
+                    return good
+                and_then_the_person_saves.__defaults__[0][:] = [True]
+                with mock.patch.object(store, "untouched", and_then_the_person_saves), mock.patch.object(D, "cambiar", exchange):
+                    aside = self.save()["apartada"]
+                self.assertIsNotNone(aside)
+                self.assertEqual((self.all / aside / "gcode/01_s1_flat-6.nc").read_text(), "mine")
+                self.assertTrue(store.untouched(self.all / "servo_plate-al6061"))
 
     def test_another_part_material_controller_or_measure_is_another_plan(self):
         ids = [self.save()["id"]]

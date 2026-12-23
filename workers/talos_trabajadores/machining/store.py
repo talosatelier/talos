@@ -22,7 +22,8 @@ from .part import fail
 FOLDER, NAME, FORMAT = "machining", "machining.json", "talos-machining-files/1"
 MARK = "talos-machining"
 TURN_S = 20.0
-PRINTED = {"sheet.en.pdf", "sheet.es.pdf"}                          # the app makes them afterwards, from the sheets
+PRINTED = ("sheet.en.pdf", "sheet.es.pdf")                          # the app makes them afterwards, from the sheets…
+PRINTS = "printed.json"                                            # …and says here how each one was: {"sheet.es.pdf": sha256}
 LONGEST = 48                                                        # of the 64 an id may have: room for «-12» and «_3»
 
 
@@ -46,12 +47,29 @@ def save(plan: dict, files: dict, project) -> dict:
                 _write(hidden / f"sheet.{lang}.html", sheet.html(whole, lang, files.get("part.stl")).encode("utf-8"))
             _sign(hidden, {"format": FORMAT, "id": ident, "made_at": made, "of": who})
             D.ya_no_se_para()                                       # from here on only names change
-            place, aside = everything / ident, None
-            if os.path.lexists(place) and not untouched(place):
-                aside = D.apartar(hidden, place)
-            else:
-                D.poner(hidden, place)
+            aside = _put(hidden, everything / ident)
     return {"id": ident, "apartada": aside}
+
+
+def _put(hidden: Path, place: Path) -> str | None:
+    """`hidden` becomes `place`. The name that what was there has now, or None if it was as we left it: then it goes. It is looked at again
+    once it is out of the way, because a person may save something in between."""
+    if not os.path.lexists(place):
+        os.rename(hidden, place)
+        return None
+    if untouched(place) and D.cambiar(hidden, place):
+        if untouched(hidden):
+            return None                                             # `nueva` throws it away
+        n = 1
+        while os.path.lexists(aside := place.with_name(f"{place.name}_{n}")):
+            n += 1
+        os.rename(hidden, aside)
+        return aside.name
+    aside = D.apartar(hidden, place)
+    if untouched(place.with_name(aside)):
+        D.quitar(place.with_name(aside))
+        return None
+    return aside
 
 
 def _who(plan: dict) -> dict:
@@ -93,13 +111,20 @@ def _said(folder: Path) -> dict:
 
 
 def untouched(folder: Path) -> bool:
-    """Whether what is in it is what `save` left, byte by byte, and nothing else; the printed sheets do not count."""
+    """Whether what is in it is what `save` left, byte by byte, and nothing else but the sheets as the app printed them."""
     x = _said(folder)
     try:
         signed = x.pop("fingerprint")
-        return signed == hashlib.sha256(_text(x)).hexdigest() and x["files"] == _files(folder)
-    except (OSError, KeyError, ValueError, TypeError):
+        return signed == hashlib.sha256(_text(x)).hexdigest() and x["files"] == _files(folder) and _as_printed(folder)
+    except (OSError, KeyError, ValueError, TypeError, RecursionError):
         return False
+
+
+def _as_printed(folder: Path) -> bool:
+    """A PDF that is not the one the app made has something of the person in it: a measure, a signature."""
+    there = [f for f in PRINTED if (folder / f).exists()]
+    made = json.loads((folder / PRINTS).read_bytes()) if there else {}
+    return all(made[f] == hashlib.sha256((folder / f).read_bytes()).hexdigest() for f in there)
 
 
 def _sign(folder: Path, x: dict):
@@ -115,7 +140,7 @@ def _files(folder: Path) -> list:
         for f in (Path(where, n) for n in (*names, *folders)):
             mode, name = f.lstat().st_mode, f.relative_to(folder).as_posix()
             if stat.S_ISREG(mode):
-                if name != NAME and name not in PRINTED:
+                if name not in (NAME, PRINTS, *PRINTED):
                     data = f.read_bytes()
                     out.append({"file": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
             elif not stat.S_ISDIR(mode) or not any(f.iterdir()):    # a link or an empty folder: we leave none

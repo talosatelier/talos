@@ -24,7 +24,8 @@ W = {k: Text(*v) for k, v in {
     "material": ("Material", "Material"), "machine": ("Machine", "Máquina"), "block": ("Block", "Bloque"), "part": ("Part", "Pieza"),
     "time": ("Time", "Tiempo"), "cost": ("Cost", "Coste"), "made": ("Made", "Hecha"), "changes": ("Tool changes", "Cambios de herramienta"),
     "safety": ("Before pressing start", "Antes de darle a empezar"), "hazards": ("With this material", "Con este material"),
-    "setup": ("Setup", "Montaje"), "above": ("Seen from above", "Desde arriba"), "front": ("Seen from the front", "Desde delante"),
+    "setup": ("Setup {} of {}", "Montaje {} de {}"), "above": ("Seen from above", "Desde arriba"),
+    "front": ("Seen from the front", "Desde delante"),
     "hold": ("Hold it", "Sujétala"), "zero": ("Set the zero", "Pon el cero"), "reference": ("Reference faces", "Caras de referencia"),
     "grip": ("held by the bottom {} mm", "sujeta por los {} mm de abajo"), "holding": ("Work holding", "Sujeción"),
     "files": ("Files, in the order they are run", "Ficheros, en el orden en que se lanzan"), "file": ("File", "Fichero"),
@@ -36,11 +37,16 @@ W = {k: Text(*v) for k, v in {
     "change": ("Put in", "Pon"), "first": ("Begin with", "Empieza con"), "write": ("Z to write", "Z que se escribe"),
     "touchat": ("touching with the tool at", "tocando con la herramienta en"),
     "nozero": ("It is not 0: the top has already been cut.", "No es 0: la cara de arriba ya está cortada."),
+    "sum": ("{} + (what the block measures − {})", "{} + (lo que mide el bloque − {})"),
+    "example": ("For example: if it measures {}, write {}", "Por ejemplo: si mide {}, escribe {}"),
+    "stays": ("Z stays as it is: the tool is the same one.", "Z se queda como está: la herramienta es la misma."),
     "as": ("as in step {}", "como en el paso {}"),
     "notouch": ("Nothing flat is left on top to touch: use the reference of the setup.",
                 "Arriba ya no queda dónde tocar: usa la referencia del montaje."),
     "atc": ("The machine changes it by itself: its length has to be in the tool table.",
             "La cambia la máquina: su longitud tiene que estar en la tabla de herramientas."),
+    "table": ("No Z is written: its length has to be in the tool table.",
+              "No se escribe Z: su longitud tiene que estar en la tabla de herramientas."),
     "load": ("Then run", "Después lanza"), "check": ("Check", "Comprueba"), "with": ("With", "Con"), "nominal": ("Size", "Medida"),
     "measured": ("Measured", "Medido"), "limited": ("Limited by", "Limitado por"), "and": ("and", "y"),
     "numbers": ("Where the figures come from", "De dónde salen las cifras"),
@@ -285,9 +291,8 @@ class _Page:
         about = [f"<p><b>{self.w('block')}:</b> {self.size(s['stock_mm'])}. <b>{self.w('holding')}:</b> {hold}.</p>"]
         if s.get("reference"):
             about.append(f"<p><b>{self.w('reference')}:</b> {self.t(s['reference'])}</p>")
-        title = self.t(s["title"])
-        title = title if title.startswith(self.w("setup")) else f"{self.w('setup')} {s['n']}: {title}"
-        out = f"<section class=setup><h2>{title}</h2>"
+        n = self.w("setup").format(s["n"], len(self.plan["setups"]))
+        out = f"<section class=setup><h2>{n} · {self.t(s['title'])}</h2>"
         out += svg(sketch(self.plan, s, self.solid), self.lang) + "".join(about)
         if s["clamping"]:
             out += f"<h3>{self.w('hold')}</h3>{self.list(s['clamping'])}"
@@ -298,19 +303,30 @@ class _Page:
     def change(self, o: dict, begins: bool) -> str:
         """The tool that goes in and the Z to write with it, big: it is the number that does most harm if it is wrong."""
         tool, touch = self.tools[o["tool"]], o.get("touch")
-        if o["change"] == "none" and not (begins and touch):
+        run = next((f["file"] for f in self.plan["gcode"]["files"] if f["kind"] == "run" and f["operations"][:1] == [o["id"]]), None)
+        stays = o["change"] == "none" and not begins
+        if stays and run is None:
             return ""
         z, more = "", ""
         if o["change"] == "atc":
             more = f"<p>{self.w('atc')}</p>"
-        elif not o["manual"] and touch is None:
+        elif o["manual"]:
+            pass
+        elif self.plan["gcode"]["mode"] == "m6":
+            more = f"<p>{self.w('table')}</p>"
+        elif stays:
+            more = f"<p>{self.w('stays')}</p>"
+        elif touch is None:
             z = f"<div class=z><span>{self.w('write')}</span><b>?</b><span>{self.w('notouch')}</span></div>"
-        elif not o["manual"]:
-            at = f"X{_plain(touch['x'], 2)} Y{_plain(touch['y'], 2)}"
-            z = (f"<div class=z><span>{self.w('write')}</span><b>{_plain(touch['z_mm'], 3)}</b><span>{self.w('touchat')}</span>"
+        else:
+            at, value, high = f"X{_plain(touch['x'], 2)} Y{_plain(touch['y'], 2)}", touch["z_mm"], touch.get("measure_mm")
+            what, example = f"<b>{_plain(value, 3)}</b>", ""
+            if high is not None:                                    # a raw face: it is as high as the block of each one
+                what = f"<b class=sum>{self.w('sum').format(_plain(value, 3), _plain(high, 3))}</b>"
+                example = f"<span>{self.w('example').format(_plain(high + 0.4, 2), _plain(value + 0.4, 3))}</span>"
+            z = (f"<div class=z><span>{self.w('write')}</span>{what}{example}<span>{self.w('touchat')}</span>"
                  f"<span>{at}</span></div>")
-            more = f"<p class=not0>{self.w('nozero')}</p>" if abs(touch["z_mm"]) > 5e-4 else ""
-        run = next((f["file"] for f in self.plan["gcode"]["files"] if f["kind"] == "run" and f["operations"][:1] == [o["id"]]), None)
+            more = f"<p class=not0>{self.w('nozero')}</p>" if value < -5e-4 else ""
         load = f"<p>{self.w('load')} {self.code(run)}</p>" if run else ""
         return (f"<div class=change><div><h3>{self.w('first' if begins else 'change')} T{tool['number']}: {self.t(_tool(tool))}</h3>"
                 f"{self.list(o['change_steps'])}{more}{load}</div>{z}</div>")
@@ -583,6 +599,7 @@ padding: 2mm 3mm; border: 0.4mm solid #16181d }
 .change h3 { margin-top: 0 } .change ol { font-size: 9pt } .not0 { font-weight: 700; color: #b3261e }
 .z { flex: 0 0 44mm; text-align: center; align-self: center }
 .z b { display: block; font: 700 25pt/1.15 "JetBrains Mono", "Liberation Mono", monospace; white-space: nowrap }
+.z b.sum { font-size: 11pt; line-height: 1.3; white-space: normal; margin: 1mm 0 }
 .z span { display: block; font-size: 8.4pt }
 .sources { font-size: 7.8pt } .sources small { font-size: 7pt; overflow-wrap: anywhere } .sources li { margin-bottom: 0.3mm }
 """
