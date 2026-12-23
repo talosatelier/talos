@@ -39,9 +39,12 @@ This is a small team: an answer can take some days. A short reminder in the issu
 
 - **Issues, pull requests and reviews are written in English**, so that everyone can follow them.
 - **Documentation** is in English.
-- **Code:** identifiers and comments are in Spanish for now, like the rest of the codebase. Follow the language of the
-  file you are editing; a new file follows its neighbours.
-- **Commit messages:** English or Spanish.
+- **Code:** new code is in English, names and comments, also in a file that is still in Spanish. Most of the
+  codebase is: do not translate it in the same pull request as another change. The names that others already use
+  (commands, fields and codes of the contracts, file names) stay as they are until they are renamed all at once.
+- **New text that a person reads** (terminal, receipts, app) is in English too, even next to messages still in Spanish.
+  In the app, add it in both languages.
+- **Commit messages, branch names and new rows of [`DECISIONS.md`](DECISIONS.md)** are in English.
 
 ## Setting up
 
