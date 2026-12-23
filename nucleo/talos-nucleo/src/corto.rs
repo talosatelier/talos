@@ -20,7 +20,7 @@ fn guardado(n: &Nucleo, recibo: &Recibo) -> Option<Value> {
 }
 
 fn a_json(recibo: &Recibo) -> Value {
-    serde_json::to_value(recibo).expect("un recibo siempre se pasa a JSON")
+    serde_json::to_value(recibo).expect("a receipt always converts to JSON")
 }
 
 /// `talos-recibo-corto/1`. Si no se puede decir dónde está el entero, va el entero.
@@ -38,13 +38,12 @@ pub fn detalle(n: &Nucleo, recibo: &Recibo, pedidas: &[String]) -> Result<Value,
     if pedidas.iter().any(|p| p == TODO) {
         return Ok(entero);
     }
-    let partes = corto::partes(&entero, pedidas).map_err(|e| {
-        Respuesta::error("argumentos_invalidos", format!("El campo «detalle»: {e}"))
-    })?;
+    let partes = corto::partes(&entero, pedidas)
+        .map_err(|e| Respuesta::error("argumentos_invalidos", format!("Field `detalle`: {e}")))?;
     let guardado = guardado(n, recibo).ok_or_else(|| {
         Respuesta::error(
             "fallo_interno",
-            "No se puede leer el recibo guardado.".to_string(),
+            "The stored receipt cannot be read.".to_string(),
         )
     })?;
     Ok(

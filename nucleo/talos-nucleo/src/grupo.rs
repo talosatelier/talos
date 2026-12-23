@@ -27,14 +27,16 @@ pub fn grupo_propio() -> io::Result<PathBuf> {
         .lines()
         .find_map(|l| l.strip_prefix("0::"))
         .ok_or_else(|| {
-            io::Error::other("no hay grupo de control v2 (falta la línea 0:: en /proc/self/cgroup)")
+            io::Error::other(
+                "there is no control group v2 (the 0:: line is missing from /proc/self/cgroup)",
+            )
         })?;
     Ok(PathBuf::from(RAIZ_CGROUP).join(ruta.trim_start_matches('/')))
 }
 
 fn escribir(ruta: &Path, texto: &str) -> Result<(), String> {
     std::fs::write(ruta, texto)
-        .map_err(|e| format!("no se pudo escribir «{texto}» en {}: {e}", ruta.display()))
+        .map_err(|e| format!("could not write “{texto}” to {}: {e}", ruta.display()))
 }
 
 impl Grupo {
@@ -48,16 +50,21 @@ impl Grupo {
             .unwrap_or_default();
         if !(nombre.starts_with("talos-") && nombre.ends_with(".scope")) {
             return Err(format!(
-                "el supervisor no está en un ámbito talos-*.scope sino en {}",
+                "the supervisor is not in a talos-*.scope scope but in {}",
                 ambito.display()
             ));
         }
-        let controladores = std::fs::read_to_string(ambito.join("cgroup.controllers"))
-            .map_err(|e| format!("no se leen los controladores de {}: {e}", ambito.display()))?;
+        let controladores =
+            std::fs::read_to_string(ambito.join("cgroup.controllers")).map_err(|e| {
+                format!(
+                    "the controllers of {} cannot be read: {e}",
+                    ambito.display()
+                )
+            })?;
         for c in ["memory", "pids"] {
             if !controladores.split_whitespace().any(|x| x == c) {
                 return Err(format!(
-                    "el controlador «{c}» no está delegado en {}",
+                    "the controller “{c}” is not delegated in {}",
                     ambito.display()
                 ));
             }
@@ -68,7 +75,7 @@ impl Grupo {
             match std::fs::create_dir(d) {
                 Ok(()) => {}
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(format!("no se pudo crear {}: {e}", d.display())),
+                Err(e) => return Err(format!("could not create {}: {e}", d.display())),
             }
         }
         escribir(&sup.join("cgroup.procs"), &std::process::id().to_string())?;
@@ -87,7 +94,7 @@ impl Grupo {
     /// Ruta de `trabajo/cgroup.procs`, lista para el hijo: escribir «0» ahí mete al que escribe.
     pub fn procs_trabajo(&self) -> CString {
         CString::new(self.trabajo.join("cgroup.procs").as_os_str().as_bytes())
-            .expect("ruta sin bytes nulos")
+            .expect("path with no null bytes")
     }
 
     /// Cuántos procesos del trabajo ha matado el sistema por memoria.
@@ -109,7 +116,7 @@ impl Grupo {
         while poblado(&self.trabajo) {
             if Instant::now() > fin {
                 return Err(format!(
-                    "{} sigue con procesos tras matarlos",
+                    "{} still has processes after killing them",
                     self.trabajo.display()
                 ));
             }

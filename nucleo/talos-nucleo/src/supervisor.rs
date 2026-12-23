@@ -49,7 +49,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
             n.registrar(
                 &rt,
                 "aviso",
-                "otro proceso tiene el cerrojo de cierre: este supervisor sobra y sale",
+                "another process holds the closing lock: this supervisor is not needed and exits",
             );
             return 3;
         }
@@ -57,7 +57,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
             n.registrar(
                 &rt,
                 "error",
-                &format!("supervisor sin cerrojo de cierre: {e}"),
+                &format!("supervisor without the closing lock: {e}"),
             );
             return 3;
         }
@@ -68,7 +68,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
             n.registrar(
                 &rt,
                 "error",
-                &format!("estado.json ilegible al arrancar el supervisor: {e}"),
+                &format!("estado.json unreadable when the supervisor started: {e}"),
             );
             return 3;
         }
@@ -80,7 +80,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
         n.registrar(
             &rt,
             "aviso",
-            &format!("no se pudo reservar cierre.reserva: {e}"),
+            &format!("could not reserve cierre.reserva: {e}"),
         );
     }
     let pid = std::process::id() as i32;
@@ -91,11 +91,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
     estado.latido_ms = Some(n.reloj.ahora().unix_ms);
     estado.latido_monotono_ms = Some(n.reloj.monotono_ms());
     if let Err(e) = n.guardar_estado(&rt, &estado) {
-        n.registrar(
-            &rt,
-            "error",
-            &format!("no se pudo escribir estado.json: {e}"),
-        );
+        n.registrar(&rt, "error", &format!("could not write estado.json: {e}"));
     }
     let mut s = Supervisor {
         n,
@@ -159,7 +155,7 @@ impl Supervisor<'_> {
         match self.n.guardar_estado(&self.rt, &self.estado) {
             Ok(()) => self.quitar_sin_espacio(),
             Err(e) if es_sin_espacio(&e) => self.marcar_sin_espacio(),
-            Err(e) => self.registrar("aviso", &format!("no se pudo escribir estado.json: {e}")),
+            Err(e) => self.registrar("aviso", &format!("could not write estado.json: {e}")),
         }
     }
 
@@ -177,7 +173,7 @@ impl Supervisor<'_> {
 
     fn quitar_sin_espacio(&mut self) {
         if self.espacio.take().is_some() {
-            self.registrar("info", "vuelve a haber sitio en el disco");
+            self.registrar("info", "there is room on the disk again");
         }
     }
 
@@ -221,17 +217,17 @@ impl Supervisor<'_> {
         // Primero en el hueco reservado, que no necesita sitio: si el disco está lleno y la espera vence (o alguien
         // mata al supervisor mientras espera), quien cierre después lo encuentra ahí.
         if let Err(e) = escribir_cierre_reservado(&self.rt, &cp) {
-            self.registrar("aviso", &format!("no se pudo escribir cierre.reserva: {e}"));
+            self.registrar("aviso", &format!("could not write cierre.reserva: {e}"));
         }
         self.estado.cierre_pendiente = Some(cp.clone());
         if let Err(e) = self.con_espacio(|s| s.n.guardar_estado(&s.rt, &s.estado)) {
-            self.registrar("error", &format!("no se pudo anotar el cierre: {e}"));
+            self.registrar("error", &format!("could not record how the job ended: {e}"));
         }
         let recibo = self
             .n
             .recibo_pendiente(&self.rt, &self.estado, trabajo, &cp);
         if let Err(e) = self.con_espacio(|s| s.n.cerrar(&s.rt, &mut s.estado, &recibo, None)) {
-            self.registrar("error", &format!("no se pudo publicar el recibo: {e}"));
+            self.registrar("error", &format!("could not publish the receipt: {e}"));
         }
     }
 
@@ -239,17 +235,17 @@ impl Supervisor<'_> {
         let trabajo = match leer_trabajo(&self.rt) {
             Ok(t) if t.id_trabajo == self.estado.id_trabajo => t,
             Ok(_) => {
-                self.registrar("error", "peticion.json es de otro trabajo");
+                self.registrar("error", "peticion.json belongs to another job");
                 return self.cerrar_sin_trabajo();
             }
             Err(e) => {
-                self.registrar("error", &format!("peticion.json ilegible: {e}"));
+                self.registrar("error", &format!("peticion.json unreadable: {e}"));
                 return self.cerrar_sin_trabajo();
             }
         };
         let Some(ejecutor) = self.estado.ejecutor.clone() else {
             let m = format!(
-                "La orden «{}» no está en el fichero de ejecutores.",
+                "The command `{}` is not in the executors file.",
                 self.estado.orden
             );
             return self.cerrar_con(&trabajo, CodigoNucleo::OrdenDesconocida, m);
@@ -264,25 +260,22 @@ impl Supervisor<'_> {
                     if let Err(e) =
                         escribir_atomico(&self.rt.ambito, g.ambito.as_os_str().as_bytes())
                     {
-                        self.registrar("aviso", &format!("no se pudo escribir ambito: {e}"));
+                        self.registrar("aviso", &format!("could not write ambito: {e}"));
                     }
                     Some(g)
                 }
                 Err(e) if self.estado.permitir_sin_tope => {
                     self.registrar(
                         "aviso",
-                        &format!("sin tope de memoria (permitir_sin_tope): {e}"),
+                        &format!("no memory limit (permitir_sin_tope): {e}"),
                     );
                     self.estado.sin_tope = true;
                     None
                 }
                 Err(e) => {
-                    self.registrar(
-                        "error",
-                        &format!("no se pudo poner el tope de memoria: {e}"),
-                    );
+                    self.registrar("error", &format!("could not set the memory limit: {e}"));
                     let m = format!(
-                        "No se pudo poner el tope de memoria de {} MiB en este equipo.",
+                        "The memory limit of {} MiB could not be set on this computer.",
                         ejecutor.memoria_max_mb
                     );
                     return self.cerrar_con(&trabajo, CodigoNucleo::TopeNoDisponible, m);
@@ -297,13 +290,13 @@ impl Supervisor<'_> {
                 return self.cerrar_con(
                     &trabajo,
                     CodigoNucleo::Cancelado,
-                    "Se canceló antes de empezar.".into(),
+                    "It was cancelled before starting.".into(),
                 );
             }
             match self.buscar_turno() {
                 Ok(Some(t)) => break t,
                 Ok(None) => {}
-                Err(e) => self.registrar("aviso", &format!("no se pudo mirar los turnos: {e}")),
+                Err(e) => self.registrar("aviso", &format!("could not check the slots: {e}")),
             }
             self.latir();
             std::thread::sleep(PASO);
@@ -329,10 +322,10 @@ impl Supervisor<'_> {
                 Err(e) => {
                     self.registrar(
                         "error",
-                        &format!("no se pudo arrancar {:?}: {e}", ejecutor.argv),
+                        &format!("could not start {:?}: {e}", ejecutor.argv),
                     );
                     let m = format!(
-                        "No se pudo arrancar el trabajador de la orden «{}».",
+                        "The worker of the command `{}` could not be started.",
                         self.estado.orden
                     );
                     return self.cerrar_con(&trabajo, CodigoNucleo::Caida, m);
@@ -343,10 +336,7 @@ impl Supervisor<'_> {
         self.estado.arranque_trabajador = arranque_de(pid);
         self.estado.fase = Fase::Corriendo;
         self.guardar();
-        self.registrar(
-            "info",
-            &format!("trabajador {pid} arrancado en el turno {turno}"),
-        );
+        self.registrar("info", &format!("worker {pid} started in slot {turno}"));
 
         let mut relevo = Relevo::new(self.rt.salida_progreso(), self.rt.progreso.clone());
         let limite = Duration::from_secs(ejecutor.tiempo_max_s);
@@ -370,7 +360,7 @@ impl Supervisor<'_> {
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    self.registrar("error", &format!("no se pudo esperar al trabajador: {e}"));
+                    self.registrar("error", &format!("could not wait for the worker: {e}"));
                     self.matar(pid, grupo.as_ref());
                     break esperar(&mut hijo);
                 }
@@ -394,7 +384,7 @@ impl Supervisor<'_> {
                 self.registrar(
                     "aviso",
                     &format!(
-                        "el trabajador sigue vivo tras {} s de gracia: se le mata",
+                        "the worker is still alive after {} s of grace: killing it",
                         self.n.gracia.as_secs()
                     ),
                 );
@@ -437,50 +427,47 @@ impl Supervisor<'_> {
         drop(cerrojo_turno);
         self.registrar(
             "info",
-            &format!("trabajador {pid} acabó: {}", describir(salida)),
+            &format!("worker {pid} ended: {}", describir(salida)),
         );
 
         let (codigo, mensaje) = match (motivo, salida) {
             (Some(Motivo::Tiempo), _) => (
                 CodigoNucleo::TiempoAgotado,
                 format!(
-                    "El trabajo pasó de su tiempo máximo de {} s y se paró.",
+                    "The job went over its maximum time of {} s and was stopped.",
                     ejecutor.tiempo_max_s
                 ),
             ),
             (Some(Motivo::Cancelado), _) => (
                 CodigoNucleo::Cancelado,
-                "Se canceló mientras corría.".into(),
+                "It was cancelled while running.".into(),
             ),
             (None, Some(st)) if self.rt.cancelar.exists() && !st.success() => (
                 CodigoNucleo::Cancelado,
-                "Se canceló mientras corría.".into(),
+                "It was cancelled while running.".into(),
             ),
             _ if muertes_memoria > 0 => (
                 CodigoNucleo::Memoria,
                 format!(
-                    "El trabajo pasó del tope de memoria de {} MiB y el sistema lo paró.",
+                    "The job went over the memory limit of {} MiB and the system stopped it.",
                     ejecutor.memoria_max_mb
                 ),
             ),
             (None, Some(st)) if st.signal().is_some() => (
                 CodigoNucleo::Caida,
                 format!(
-                    "El trabajador murió por la señal {} sin recibo.",
+                    "The worker was killed by signal {} without a receipt.",
                     st.signal().unwrap_or(0)
                 ),
             ),
             (None, Some(st)) if !st.success() => (
                 CodigoNucleo::Caida,
                 format!(
-                    "El trabajador salió con código {} sin recibo válido.",
+                    "The worker exited with code {} without a valid receipt.",
                     st.code().unwrap_or(-1)
                 ),
             ),
-            (None, None) => (
-                CodigoNucleo::Caida,
-                "Se perdió la pista del trabajador.".into(),
-            ),
+            (None, None) => (CodigoNucleo::Caida, "The worker was lost track of.".into()),
             (None, Some(_)) => {
                 let datos = self.estado.datos_cierre(&trabajo, &self.rt.dir);
                 match self.n.recibo_del_trabajador(&self.rt, &datos, segundos) {
@@ -501,9 +488,9 @@ impl Supervisor<'_> {
                 (
                     CodigoNucleo::SinEspacio,
                     format!(
-                    "El disco de la carpeta de estado se llenó mientras corría el trabajo ({}).",
-                    mensaje.trim_end_matches('.')
-                ),
+                        "The disk of the state folder filled up while the job was running ({}).",
+                        mensaje.trim_end_matches('.')
+                    ),
                 )
             } else {
                 (codigo, mensaje)
@@ -523,7 +510,7 @@ impl Supervisor<'_> {
             umbrales: Default::default(),
             parametros: Default::default(),
         };
-        let m = "La petición guardada del trabajo está dañada y no se puede leer.".to_string();
+        let m = "The job's stored request is damaged and cannot be read.".to_string();
         self.cerrar_con(&vacio, CodigoNucleo::TrabajoDanado, m);
     }
 
@@ -565,7 +552,7 @@ impl Supervisor<'_> {
         match cmd.spawn() {
             Ok(h) => Some((h, escritura)),
             Err(e) => {
-                self.registrar("aviso", &format!("no arrancó la guardia del turno: {e}"));
+                self.registrar("aviso", &format!("the slot's guard did not start: {e}"));
                 None
             }
         }
@@ -618,7 +605,7 @@ impl Supervisor<'_> {
                     return Err(io::Error::last_os_error());
                 }
                 if libc::getppid() != supervisor {
-                    return Err(io::Error::other("el supervisor ya no está"));
+                    return Err(io::Error::other("the supervisor is gone"));
                 }
                 Ok(())
             });
@@ -662,10 +649,7 @@ impl Supervisor<'_> {
         match grupo {
             Some(g) => {
                 if let Err(e) = matar_grupo(&g.trabajo) {
-                    self.registrar(
-                        "error",
-                        &format!("no se pudo matar el grupo del trabajo: {e}"),
-                    );
+                    self.registrar("error", &format!("could not kill the job's group: {e}"));
                 }
             }
             // Sin grupo de control solo se llega al grupo de procesos: un nieto con `setsid` se escapa.
@@ -684,11 +668,11 @@ fn esperar(hijo: &mut Child) -> Option<ExitStatus> {
 fn describir(st: Option<ExitStatus>) -> String {
     match st {
         Some(st) => match (st.code(), st.signal()) {
-            (Some(c), _) => format!("código {c}"),
-            (_, Some(s)) => format!("señal {s}"),
-            _ => "sin código".into(),
+            (Some(c), _) => format!("code {c}"),
+            (_, Some(s)) => format!("signal {s}"),
+            _ => "no code".into(),
         },
-        None => "sin estado de salida".into(),
+        None => "no exit status".into(),
     }
 }
 
@@ -727,7 +711,7 @@ impl Relevo {
                 n.registrar(
                     rt,
                     "aviso",
-                    &format!("salida/progreso.jsonl no se lee: {e}"),
+                    &format!("salida/progreso.jsonl cannot be read: {e}"),
                 );
                 self.descartado = true;
                 return;
@@ -752,16 +736,16 @@ impl Relevo {
                 Ok(mut p) => {
                     p.t = Some(n.reloj.ahora().iso8601());
                     let texto =
-                        serde_json::to_string(&p).expect("el progreso siempre se pasa a JSON");
+                        serde_json::to_string(&p).expect("the progress always converts to JSON");
                     if let Err(e) = anadir_linea(&self.destino, &texto) {
-                        n.registrar(rt, "aviso", &format!("no se pudo copiar el progreso: {e}"));
+                        n.registrar(rt, "aviso", &format!("could not copy the progress: {e}"));
                     }
                 }
-                Err(e) => n.registrar(rt, "aviso", &format!("línea de progreso ignorada: {e}")),
+                Err(e) => n.registrar(rt, "aviso", &format!("progress line ignored: {e}")),
             }
         }
         if self.pendiente.len() > LINEA_PROGRESO_MAX {
-            n.registrar(rt, "aviso", "línea de progreso de más de 64 KiB ignorada");
+            n.registrar(rt, "aviso", "progress line over 64 KiB ignored");
             self.pendiente.clear();
             self.saltar_hasta_linea = true;
         }
@@ -787,7 +771,7 @@ impl Relevo {
                     rt,
                     "aviso",
                     &format!(
-                        "progreso: se saltan {} bytes para copiar solo el final",
+                        "progress: skipping {} bytes to copy only the end",
                         desde - self.leido
                     ),
                 );
@@ -981,8 +965,8 @@ impl Volcado {
         if cortados > 0 {
             let _ = writeln!(
                 r,
-                "\n[talos] se cortaron {cortados} bytes de la salida del trabajador (tope registro_max_mb = {} MiB); \
-                 sigue el final:",
+                "\n[talos] {cortados} bytes of the worker's output were cut (limit registro_max_mb = {} MiB); the \
+                 end follows:",
                 self.tope >> 20
             );
         }
