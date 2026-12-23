@@ -26,10 +26,10 @@ class Planteo(ConProyecto):
         uno = Uno()
         uno.setUp()
         self.addCleanup(uno.doCleanups)
-        rec, _ = uno.con(proyecto())
+        todas = AC.filas(*uno.con(proyecto()))
         lec = self.lectura()
         for pid in ("muslo", "tibia"):
-            filas = [f for f in rec["datos"]["uniones"] + rec["datos"]["secciones"]
+            filas = [f for f in todas["uniones"] + todas["secciones"]
                      if f.get("pieza") == pid and f.get("coeficiente") is not None and f.get("por") != "regla"]
             peor = min(filas, key=lambda f: f["coeficiente"])
             mio = lec.ordenados(pid)[0]

@@ -62,6 +62,7 @@ NOMBRA = {
     "rodilla-cabeza-en-el-aire": ("plato_1", "tibia", "a 2 mm", "no apoya"),
     "cabeza-sobre-un-componente": ("con 2 cosas a mirar", "t1", "controladora", "no declara el agujero por el que pasa"),
     "salida-del-servo-contra-sus-tornillos": ("giro", "servo.salida", "t1", "a 71,3°", "-69° a 69°"),     # toca a 70,5°
+    "cabeza-contra-la-pieza-donde-rosca": ("base con t1", "0,376 mm³"),       # a mano, 0,2349 mm² × 1,6 = 0,3758
     "conjunto-id-repetido": ("muslo", "repetido"),
     "junta-a-cuerpo-que-no-existe": ("rodilla", "pie"),
     "solido-sin-pasar": ("piezas/tibia.step",),
@@ -83,7 +84,7 @@ class TablaDeCasos(C.ConCarpeta):
                 *(("ficha", f) for f in pet.get("fichas", []))]
 
     def test_cada_caso_de_la_tabla_da_el_veredicto_el_codigo_y_la_salida_que_espera(self):
-        self.assertEqual(len(C.CASOS), 27)
+        self.assertEqual(len(C.CASOS), 28)
         t0 = time.monotonic()
         for caso in C.CASOS:
             with self.subTest(caso=caso["id"]):

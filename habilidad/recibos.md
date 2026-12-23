@@ -14,11 +14,11 @@ Always read, in this order: `veredicto`, `codigo`, `mensaje`, `completo`, `alcan
 
 - `umbrales`: each rule applied, its value and its source. `entradas`: each file used, with its fingerprint.
 - **Over MCP it comes short**: what does not pass, in full; `al_detalle` counts the rest. In a cut list, `filas` are
-  the failing ones and `mas_justa`, the narrowest pass. `no_de_serie`, if present: what the requester changed from the
-  defaults. Ask for the rest by name: `estado` with its `id_trabajo` and
+  the failing ones (in an `aguanta` row, how many) and `mas_justa`, the narrowest pass. `no_de_serie`: what the
+  requester changed from the defaults. Ask for the rest by name: `estado` with its `id_trabajo` and
   `detalle: "datos.uniones"`, several or a range (`"datos.uniones.0-39"`); `"todo"`, all of it.
-- **`mensaje` names only the worst.** Before changing anything, take every failure from `datos` and fix them together
-  (where to look: its stage's file).
+- **`mensaje` names only the worst.** Before changing anything, take every failure (its stage's file says where) and fix
+  them together.
 
 ## Calling
 

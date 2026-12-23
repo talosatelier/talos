@@ -21,7 +21,7 @@ None of this is finished. Most of it has an open issue that says what is missing
 | **Voice notes**: talk instead of typing, in the message box and in the notes | The button is there, disabled | [`area/app`](https://github.com/talosatelier/talos/labels/area%2Fapp) |
 | **More simulations of a part**: heat, vibration, fluids | Only stresses | [`area/simulators`](https://github.com/talosatelier/talos/labels/area%2Fsimulators) |
 | **Motion of the assembly**: see it move, and how much each joint is loaded | `simula` checks the worst pose, without animation | same |
-| **Robot simulators launched from TALOS**: MuJoCo, Newton, Isaac Sim and Isaac Lab | TALOS exports the assembly with its shapes, from the terminal, as MJCF (MuJoCo's format) or as USD with physics. Launching them from the app is missing | same |
+| **Robot simulators launched from TALOS**: MuJoCo, Newton, Isaac Sim and Isaac Lab | TALOS exports the assembly with its shapes, from the app or the terminal, as MJCF (MuJoCo's format) or as USD with physics (USD needs `usd-core`, which the packages do not carry yet: D-322). Launching them from the app is missing | same |
 | **Parts list** of a project: what to print, what to buy, how many screws | Not designed | [`area/catalog`](https://github.com/talosatelier/talos/labels/area%2Fcatalog) |
 | **More datasheets** of motors, bearings, screws and boards | One servo | same |
 | **More providers and other agents tried for real** | Two providers and Claude Code | [`area/engine`](https://github.com/talosatelier/talos/labels/area%2Fengine), [`area/mcp`](https://github.com/talosatelier/talos/labels/area%2Fmcp) |

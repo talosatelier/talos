@@ -188,7 +188,7 @@ const SUELTOS: readonly (readonly [string, string, string])[] = [
   ['electron/preload.ts', 'alEvento espera una función', 'error del programa'],
   ['electron/lanzador/proveedores.ts', 'comprobación mal formada en ', 'error del programa: proveedores.json del repo mal formado (lo mira proveedores.test.ts)'],
   ['electron/lanzador/proveedores.ts', ' sin url ni accesos', 'error del programa: proveedores.json del repo mal formado (lo mira proveedores.test.ts)'],
-  ['electron/simulador-canal.ts', 'el servicio contestó', 'error interno: se recoge y se dice con resto.sim.noLee'],
+  ['electron/programa-aparte-canal.ts', 'el servicio contestó', 'error interno: se recoge y se dice con resto.sim.noLee'],
 ]
 
 // Español: una letra o un signo suyo, o dos palabras suyas distintas, en un texto de dos palabras o más.
