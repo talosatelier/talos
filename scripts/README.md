@@ -176,7 +176,7 @@ The quoted phrases below are the script's literal output.
   its role: an input that is a `talos-recibo/1` must be, with `--estado`, equal to the one published with its
   `id_trabajo` («<command> used as <role> a receipt that is not the published one (<path>)») and, with or without state, the one
   the dossier shows for that command and part: the same file or one with the same content (decision: an exact copy in
-  another folder is fine and the detail says so); if the dossier shows none for that command and part, «note» (covered by
+  another folder is fine and the detail says so); if the dossier shows none for that command and part, «to review» (covered by
   «INCOMPLETE»). An input that is a `talos-cargas/1` (whatever it is called) must have the fingerprint
   `datos.cargas.sha256` of a `simula` receipt of the dossier and, with `--estado`, be equal to its `salida/cargas.json`.
   Whatever does not comply: «DOSSIER NOT RELIABLE».
@@ -192,7 +192,7 @@ The quoted phrases below are the script's literal output.
   «DOSSIER NOT RELIABLE: …», in red);
   the cross-check, and a line with how many things the receipts declare they do not cover and a link to the end; the
   first sheet; table of receipts (in chain order); numbers (mass from `medir`; torque, locking, margin and posture from
-  `simula`; minimum coefficient and the ten lowest from `aguanta` —since 0.7.0, of each connection only its worst and, with
+  `simula`; lowest safety factor and the ten lowest from `aguanta` —since 0.7.0, of each connection only its worst and, with
   a whole robot, of each part too; if the lists do not fit in the receipt, it says what is missing; both point to
   `salida/filas.json`—; clearances, sweep, clearance at each step, maximum `hueco_mm` and `zonas` from `encaja` —«—» if the
   receipt does not carry them, like `encaja` 0.2.0—; slicing findings from `se_imprime`); the «to review» items in the skill's two blocks; «More sheets» (those of the other

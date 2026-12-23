@@ -58,7 +58,7 @@ DUDAS = {
             "one would have with the whole load",
     "traba": "if what jams is not the farthest thing, the stall torque leaves through there and it does not reach the minimum; the "
              "assembly does not say what jams",
-    "apoyo": "it is not known how hard the axis of the idler pushes there when something jams",
+    "apoyo": "it is not known how hard the shaft of the idler pushes there when something jams",
     "horquilla": "between the arms, how the load is shared depends on how much each one gives and on what joins them",
     "marco": "the two sides of the opening bend each on its own, and all that is known is that the stress is not above what "
              "calculating them as a frame gives",

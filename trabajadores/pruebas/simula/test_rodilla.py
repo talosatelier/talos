@@ -193,7 +193,7 @@ class NoSostiene(C.ConCarpeta):
         # el par que pide con 500 g a 120 mm (tibia y tornillos aparte): g·0,5·0,12 = 0,588 N·m > 0,52
         self.assertGreater(j["par_max_nm"], G * 0.5 * 0.12)
         self.assertLess(j["margen"], 1)
-        for palabra in ("rodilla does not hold", "0.52 N·m at 5 V", f"{a['masa_max_g']:g}", "pie"):
+        for palabra in ("The motor of rodilla cannot hold the pose", "0.52 N·m at 5 V", f"{a['masa_max_g']:g}", "pie"):
             self.assertIn(palabra, rec["mensaje"])
         con_menos = copy.deepcopy(c)
         con_menos["cargas"][0]["masa_g"] = a["masa_max_g"]

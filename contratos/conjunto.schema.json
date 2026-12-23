@@ -306,11 +306,11 @@
           "maxItems": 2
         },
         "actuador": {
-          "description": "The component that moves the joint. Its body goes with the side given by `actuador_cuerpo_en` (by default, the parent), and its output and its support point with the other. A component moves one joint at most.",
+          "description": "The component that moves the joint. Its body goes with the side given by `actuador_cuerpo_en` (by default, the parent), and its output and its idler (`apoyo`) with the other. A component moves one joint at most.",
           "$ref": "#/$defs/id"
         },
         "actuador_cuerpo_en": {
-          "description": "Which side of the joint the actuator's body goes with (its shapes, its `en: cuerpo` fixings, its zones on that part and its mass): `padre` (the default: the servo screwed to the fixed part and the output plate to the one that turns) or `hijo` (the servo mounted the other way round: its body turns with the child, and its output and its support point stay with the parent). The axis, the zero and the sign of the joint do not change: the angle is that of the child relative to the parent about `eje.direccion`. A connection to a fixing on the body has to connect a part on that side, and one to the output or the support point, a part on the other; if not, `conjunto_invalido` saying which one. Only in a joint with `actuador` (without it, `conjunto_invalido`).",
+          "description": "Which side of the joint the actuator's body goes with (its shapes, its `en: cuerpo` fixings, its zones on that part and its mass): `padre` (the default: the servo screwed to the fixed part and the output plate to the one that turns) or `hijo` (the servo mounted the other way round: its body turns with the child, and its output and its idler (`apoyo`) stay with the parent). The axis, the zero and the sign of the joint do not change: the angle is that of the child relative to the parent about `eje.direccion`. A connection to a fixing on the body has to connect a part on that side, and one to the output or the idler, a part on the other; if not, `conjunto_invalido` saying which one. Only in a joint with `actuador` (without it, `conjunto_invalido`).",
           "enum": [
             "padre",
             "hijo"

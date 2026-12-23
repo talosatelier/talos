@@ -174,7 +174,8 @@ def _supuestos(p: Planteo, material: dict, poisson: float) -> list:
 
 
 def _no_cubre(p: Planteo, material: dict) -> list:
-    return ["It does not say whether it holds: “Holds” answers that, and it also looks at the screws and the bearing.",
+    return ["It does not say whether it holds: “Holds” answers that, and it also looks at the screws "
+            "and at the plastic crushed under them.",
             f"The layers: between them {p.material} gives sooner (E {_num(material['young_z_mpa'])} MPa and not "
             f"{_num(material['young_xy_mpa'])}) and breaks with less.",
             "Impacts, vibration, fatigue and heat.",
@@ -234,7 +235,7 @@ def _de_aguanta(p: Planteo, aqui: dict | None) -> list:
         rama = aqui["ramas"][0]
         nota = (f"by its formula{s['sube']}; here, the beam with the forces of that cut, {_n(rama['sigma_formula_mpa'])}, and at "
                 f"its worst point, von Mises, {_n(rama['von_mises_max_mpa'])}")
-    de_quien = "; not the one of the part: something is left not calculated" if p.sin_mirar else ""
+    de_quien = "; not the safety factor of the part: something is left not calculated" if p.sin_mirar else ""
     return [{"nombre": "Worst section of “Holds”, solid", "valor": _v(s["sigma_maciza_mpa"]), "unidad": "MPa",
              "nota": nota},
             {"nombre": "That section, printed", "valor": _v(s["sigma_mpa"]), "unidad": "MPa",

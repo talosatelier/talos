@@ -24,7 +24,7 @@ NO_CUBRE = [
     "the torsion that goes through them, and only if they are seen apart when the part is cut",
     "a section oblique to the material: up to 15° between the stretch and the line of centers of each branch, it is calculated with "
     "the section straight across the stretch (accepted error ≈ 7%); beyond that, with the one perpendicular to the material",
-    "the real sharing between the interfaces of a cut (output and idler) and between the screws: each interface is "
+    "the real sharing between the interfaces of a cut (output plate and idler) and between the screws: each interface is "
     "calculated as if it carried the whole cut on its own (except the moment along the axis of the joint, which goes entirely through "
     "the output in every case, also the stall torque of another joint on its way to the base: the idler turns freely; "
     "if the axes are not parallel, only the component along the axis of the joint), and the screws as a rigid body",

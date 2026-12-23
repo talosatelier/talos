@@ -135,7 +135,7 @@ tops and infill. `se_imprime` 0.6.0:
 
 - **`simula` implemented.** New inputs: `margen_minimo` (default 2, «proposal, no source»: ROBOTIS does not say what
   fraction of the stall torque to use) and `temperatura_c`, `horas_sosteniendo`, `ciclos`, which are only carried over to
-  the loads file (`uso`). New `datos.a_mirar`. New codes: `sostiene_sin_contrastar` (a mirar: it holds with margin, but
+  the loads file (`uso`). New `datos.a_mirar`. New codes: `sostiene_sin_contrastar` (a mirar: the motors hold the pose with margin, but
   with unmeasured datasheet values or assumed masses of what moves; with the real XL330 datasheet, the knee gives this)
   and `medida_invalida` (rechazado: what arrives in `medidas` is not a `medir` receipt as the core publishes it, or there
   are two for the same solid; without it, a broken JSON had no code).
@@ -185,7 +185,7 @@ tops and infill. `se_imprime` 0.6.0:
   schemas use, compared with jsonschema in the tests), their assembly fingerprint is that of the one that arrives, and
   its own kinematics (without MuJoCo) puts the centre of the connections of each cut at its `punto_mm` (≤ 0.001 mm).
 - **Connections** by formula, each screw and case a row: shear and tension of the screw (4.8 steel assumed, against its
-  yield strength; NASA RP-1228), bearing and edge distance in each printed part (1.5·d rule; a mirar below 3·d) and
+  yield strength; NASA RP-1228), crushing under the screw and edge distance in each printed part (1.5·d rule; a mirar below 3·d) and
   pull-out of the thread formed in plastic (DuPont). A thread in a component is not calculated (`rosca_sin_dato`).
 - **Sections** of each printed part as a beam between its two furthest load points, with the shell of its print
   settings, the allowable reduced by the load factor (Ticona, table 7.01) and by the layer orientation
@@ -197,7 +197,7 @@ tops and infill. `se_imprime` 0.6.0:
   the section changes (mesh vertices) and the edge at every height of the screw's stretch; several branches as a
   composite section (the joint torque and Δ whole to its branch; branches without a path between loads discarded,
   `rama_sin_camino`; torsion as a couple of forces, `torsion_en_ramas`); stations more than 15° off the material, not
-  calculated (`camino_fuera_del_eje`); oblique allowable by Tsai-Hill, σ–τ coefficient with adm_τ = Z*·factor/√3,
+  calculated (`camino_fuera_del_eje`); oblique allowable by Tsai-Hill, σ–τ safety factor with adm_τ = Z*·factor/√3,
   torsion with the inscribed circle or Bredt, 3·V/A in the shell and the screw against Re = 320 MPa. Each section row
   carries `zona_sin_calcular_mm` and `ramas_descartadas`.
 - **`bloqueo_<junta>`:** the added torque Δ goes through the output cut, through the cuts whose `cuelgan` contains its
@@ -541,14 +541,14 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 
 - **The sections carry the concentration of their shape (D-170):** holes, steps, slots and sharp corners, taken from the
   mesh. `datos.secciones[].concentracion` (null if none governs) gives `tipo`, `k`, `radio_mm` and the beam stress
-  without it. With the same files, a 0.3.0 coefficient can drop: the healthy knee goes from 1.33 to 1.15.
+  without it. With the same files, a 0.3.0 safety factor can drop: the healthy knee goes from 1.33 to 1.15.
 - **It calculates where it did not before:** between the screws of a connection the load enters screw by screw
   (`zona_sin_calcular_mm` empty where it said «from 0 to 8 mm»), and where the material goes sideways the section is the
   one perpendicular to it (D-172).
 - **`zona_sin_calcular` (a mirar, exit code 0, D-173):** nothing calculated fails, but a zone that may govern cannot be
   calculated. `datos.coeficiente_min` is null, not that of what was calculated.
 - **Two new fields, always present:** `datos.zonas_sin_calcular` (part, from where to where, reason, how low it could go
-  and in which case) and `datos.lo_calculado` (the lowest coefficient of what was calculated, and where).
+  and in which case) and `datos.lo_calculado` (the lowest safety factor of what was calculated, and where).
 - **New cases:** `brazos-estrechos`, `lengueta-entre-tornillos`, `placa-con-agujero` and `hueco-de-lados-torcidos`.
   `pata-dos-servos` stays at «falla» and changes code: `seccion_no_aguanta` (the tibia, 0.116) for `union_no_aguanta` (the
   hip, 0.266).
@@ -559,11 +559,11 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 
 - **Each declared load, with its path to the support (D-183).** Up to 0.4.0 the straight line between the two furthest
   loads was checked, and an arm off to one side was not checked. Now it is followed inside the material and cut across;
-  the piece that cannot be cut is a zone in `datos.zonas_sin_calcular`, and then there is no coefficient for the part.
+  the piece that cannot be cut is a zone in `datos.zonas_sin_calcular`, and then there is no safety factor for the part.
 - **The stall torque goes out through the furthest load (D-184).** If with another of the declared ones locked the part
   does not reach the minimum, it is a zone not calculated: the assembly does not say what is locked.
 - **An arm that joins the part right in front of a hole** is a zone not calculated if it could govern (D-200).
-- **A 0.4.0 coefficient can drop:** elongated holes, windows, holes next to an edge or next to another, sloping walls
+- **A 0.4.0 safety factor can drop:** elongated holes, windows, holes next to an edge or next to another, sloping walls
   (D-196, D-197). And rise: an eye with the load at its centre, a light arm, screws almost in line, the torsion of a
   rectangle (D-184, D-198, D-199). Rotating or mirroring the part with its loads does not change it.
 - **Fields:** in `concentracion`, `redondo` (null if it is not a hole) and `k` null if the beam alone has almost no stress
@@ -581,7 +581,7 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
   calculation gives 0.63 to 0.8). Each step, slot or sharp corner of a plate now carries, besides its usual row, another
   with only that τ; the worse one governs. It goes in `secciones` with `concentracion.entre_capas` true and `sigma_mpa` 0.
   A sharp corner without any cross-section across its two strips is a zone not calculated (D-292), with its reason.
-- **A 0.5.0 coefficient can drop** in parts loaded face-on to the plate with an arm, an L, a shoulder or a slot; loaded in
+- **A 0.5.0 safety factor can drop** in parts loaded face-on to the plate with an arm, an L, a shoulder or a slot; loaded in
   their plane, it hardly changes. A boss on the thickness (a hub) does not carry that row.
 - **Fields:** `entre_capas` in `concentracion`, only in those rows; in them, `alto_mm` is how far the wide side touching
   the corner rises. None changes name or place.

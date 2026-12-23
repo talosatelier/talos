@@ -16,7 +16,7 @@
     },
     {
       "id": "todo-medido-sostiene",
-      "que_prueba": "With a test datasheet with everything “medido” and the mass of each screw declared, it holds and passes",
+      "que_prueba": "With a test datasheet with everything “medido” and the mass of each screw declared, the motors hold the pose and it passes",
       "probeta": "probetas/simula_rodilla_todo_medido.py",
       "peticion": {},
       "espera": {
@@ -38,7 +38,7 @@
     },
     {
       "id": "rodilla-justa",
-      "que_prueba": "It holds with less margin than asked for",
+      "que_prueba": "The motors hold the pose with less margin than asked for",
       "probeta": "probetas/simula_rodilla_justa.py",
       "peticion": {},
       "espera": {

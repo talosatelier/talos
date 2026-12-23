@@ -387,7 +387,7 @@
  "no_cubre": [
   "impacts, starts and stops: it is not integrated over time; there are only cases of holding still (`mantenida`) and of pushing while jammed (`breve`), and none `repetida` or `golpe`",
   "the worst pose of a joint that others influence is searched for, not proved (the simula receipt says whether its safe bound proves it); `par_por_angulo` is the sweep of the joint with the others in the pose found, and its maximum may end up slightly below `par_max_nm`",
-  "the split between two interfaces of the same cut (a servo's output plate and idler wheel): it is statically indeterminate; the sum over the whole cut is given, and the torque along the axis goes whole through the output (the idler wheel turns freely)",
+  "the split between two interfaces of the same cut (a servo's output plate and idler): it is statically indeterminate; the sum over the whole cut is given, and the torque along the axis goes whole through the output (the idler turns freely)",
   "the split between the connections of one interface (each screw)",
   "in `bloqueo_<junta>`, only the cut with the actuator's output, and the reaction of the stop is MISSING (stall torque divided by the lever arm of the stop), which the assembly does not declare: its force is only that of the weight; what goes through the other cuts is not calculated",
   "an actuator without connections to its parent or its child: on that side there is no cut (it goes in the receipt's `a_mirar`)",

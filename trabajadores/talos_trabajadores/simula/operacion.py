@@ -150,7 +150,7 @@ def _leer(S, G, pet) -> Lectura:
     if "base" not in c:
         raise K.mal("it has no base: simula needs the body that stays fixed to the world")
     if "gravedad" in c and not any(c["gravedad"]):
-        raise K.mal("gravity is a null vector: simula needs its direction")
+        raise K.mal("gravity is the zero vector: simula needs its direction")
     if not c.get("juntas"):
         raise Parada("sin_juntas")
     for j in c["juntas"]:

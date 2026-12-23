@@ -53,7 +53,7 @@ test.describe('con el navegador en inglés', () => {
     // Columna de pruebas
     const columna = page.getByRole('complementary', { name: 'Tests and notes' })
     for (const x of ['Assembly tests', 'Per part', 'Fits and assembles', 'Stands', 'Holds', 'Prints', 'Size and mass', 'Simulations', 'Notes']) await expect(columna).toContainText(x)
-    await expect(columna).toContainText(/\d+ pass · \d+ to check · \d+ fail/)
+    await expect(columna).toContainText(/\d+ pass · \d+ to review · \d+ fail/)
     // Caja de agentes
     const agentes = page.getByRole('complementary', { name: 'Agents and accounts' })
     await expect(agentes.getByRole('button', { name: 'New agent' })).toBeVisible()

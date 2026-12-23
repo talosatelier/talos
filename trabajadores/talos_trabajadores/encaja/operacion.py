@@ -238,7 +238,7 @@ def _validar_ficha(f: dict, ruta: str):
             raise _ficha_mal(ruta, f"{d}.en “{x.get('en')!s:.40}” is not one of {', '.join(PARTES)}")
         _dato(x.get("posicion_mm"), f"{d}.posicion_mm", ruta, "vec3")
         if not K.es_vec3(x.get("eje")) or not any(x["eje"]):
-            raise _ficha_mal(ruta, f"{d}.eje is not three numbers or is null")
+            raise _ficha_mal(ruta, f"{d}.eje is not three numbers, or is the zero vector")
         rosca = x.get("rosca")
         if not isinstance(rosca, dict):
             raise _ficha_mal(ruta, f"{d}.rosca is not an object")
@@ -255,7 +255,7 @@ def _validar_ficha(f: dict, ruta: str):
             raise _ficha_mal(ruta, "it is an actuator and has no actuador.eje")
         _dato(eje.get("punto_mm"), "actuador.eje.punto_mm", ruta, "vec3")
         if not K.es_vec3(eje.get("direccion")) or not any(eje["direccion"]):
-            raise _ficha_mal(ruta, "actuador.eje.direccion is not three numbers or is null")
+            raise _ficha_mal(ruta, "actuador.eje.direccion is not three numbers, or is the zero vector")
 
 
 def _validar_zonas(f: dict, ruta: str):
@@ -301,8 +301,8 @@ def _nodo(c: dict, fichas: dict, x: str, u: dict | None = None) -> str:
     return f"{x}.cuerpo"
 
 
-DE_PARTE = {"cuerpo": "of the body", "salida": "of the output", "apoyo": "of the support point"}
-A_PARTE = {"cuerpo": "to the body", "salida": "to the output", "apoyo": "to the support point"}
+DE_PARTE = {"cuerpo": "of the body", "salida": "of the output", "apoyo": "of the idler (`apoyo`)"}
+A_PARTE = {"cuerpo": "to the body", "salida": "to the output", "apoyo": "to the idler (`apoyo`)"}
 
 
 def _coherencia(c: dict, fichas: dict, actuadores: dict):
@@ -363,10 +363,10 @@ def _coherencia(c: dict, fichas: dict, actuadores: dict):
         texto = (f"joint {j['id']} moves nothing: connection {u['id']} {une}, and {x} goes with the `{mal}` of the "
                  f"joint ({j[mal]}). With `actuador_cuerpo_en: "
                  f"{cuerpo_en}`{'' if 'actuador_cuerpo_en' in j else ' (the default)'} the body of {comp} goes with "
-                 f"the `{cuerpo_en}` ({j[cuerpo_en]}), and its output and its support point with the `{otro}` "
+                 f"the `{cuerpo_en}` ({j[cuerpo_en]}), and its output and its idler (`apoyo`) with the `{otro}` "
                  f"({j[otro]})")
         if not con_fijacion:
-            texto += (f"; if {u['id']} grips the output or the support point of {comp}, declare its `fijacion` (the "
+            texto += (f"; if {u['id']} grips the output or the idler of {comp}, declare its `fijacion` (the "
                       f"one in the datasheet of {comp})")
         if con_el_otro is None:
             texto += f"; if the body is screwed to the `{otro}`, it is `actuador_cuerpo_en: {otro}`"

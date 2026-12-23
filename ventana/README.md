@@ -419,7 +419,7 @@ the colour bar and the axes have the desktop app's form.
   the force has been changed) and how many assumptions and limits there are. The check goes whole: it is where whoever
   simulated says whether their numbers are not to be trusted.
 - **A number that is not valid says so without clicking:** if its note carries “not reliable”, “does NOT converge”, “changes with
-  the mesh” or “not the one of the part”, that comes out below, in amber and in the language of the app
+  the mesh” or “not the safety factor of the part”, that comes out below, in amber and in the language of the app
   (`src/dominio/avisos-numero.ts`, with its phrases in the dictionary); the whole note, on clicking. A name that starts with
   “WARNING:” is not trimmed. They are the words of «Generate» (in English, as it writes them):
   `pruebas/unidad/avisos-numero.test.ts` reads them from `simulacion.py` and fails if they change there and not here.

@@ -15,7 +15,7 @@ the person, with their sign-off.
    - **The slicer's 3MF project**, at the root. You are given it. Printer, material and settings come from it. It is never modified.
    - Photos, sketches or reference sheets, in `encargo/`.
    If one is missing, ask for it: without a datasheet there is no `encaja`, and without a 3MF there is no `se_imprime`.
-4. The rules, thresholds and coefficients are the defaults unless the person asks for others: then they go here, written down.
+4. The rules, thresholds and safety factors are the defaults unless the person asks for others: then they go here, written down.
 5. Show them the brief. If they accept it, the person writes in «Vales» the `apunta` line from `talos etapas .` (stage 1).
 
 The sign-off covers the text up to «Vales», the files it names, `fichas/` and `encargo/` with their subfolders (up to

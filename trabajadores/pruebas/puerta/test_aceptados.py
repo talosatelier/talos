@@ -178,7 +178,7 @@ class Aceptar(C.ConCarpeta):
         for x in (fid, "still valid", "soldadura de prueba", e["fecha"], *(e["huella"][k][:12] for k in
                                                                          ("geometria", "proceso", "ajustes"))):
             self.assertIn(x, txt)
-        self.assertIn("expires if the geometry or orientation of any part, any process rule or any slicing setting "
+        self.assertIn("expires if the geometry or orientation of any piece, any process rule or any slicing setting "
                       "changes", " ".join(txt.split()))
         self.assertIn("accepted in a.json", txt)
 

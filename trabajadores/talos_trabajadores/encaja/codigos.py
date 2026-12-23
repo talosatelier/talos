@@ -21,8 +21,8 @@ CODIGOS = {
     "holgura_insuficiente": ("falla", "Clearance {nombre} measures {medida} mm ({donde}) and its minimum is {minimo} "
                              "mm.", None),
     "zona_invadida": ("falla", "{cuerpo} takes up zone {zona} of {componente} ({para}): {volumen} mm³ {donde}.",
-                      "Move the part away from that zone or open a window in it; the zone is not removed from the "
-                      "datasheet: it is what the component needs free."),
+                      "Move the part away from that zone, or open a window in the part. Do not remove the zone from "
+                      "the datasheet: it is what the component needs free."),
     "union_desalineada": ("falla", "Screw {union} does not line up with its hole: {motivo}.", None),
     "tornillo_no_sujeta": ("falla", "Screw {union} does not hold {pieza}: {motivo}.", None),
     "tornillo_no_cabe": ("falla", "Screw {union} ({designacion}) does not fit: {motivo}.", None),

@@ -3,7 +3,7 @@ import type { Traduccion } from '../tipos.ts'
 
 export const PRUEBAS: Traduccion<typeof ES> = {
   'veredicto.bien': 'pass',
-  'veredicto.a_mirar': 'to check',
+  'veredicto.a_mirar': 'to review',
   'veredicto.falla': 'fail',
   'veredicto.no_evaluable': "couldn't evaluate",
   'veredicto.rechazado': 'rejected',

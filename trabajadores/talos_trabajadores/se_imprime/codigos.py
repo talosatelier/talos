@@ -60,7 +60,7 @@ CODIGOS = {
     "capas_invalidas": ("rechazado", "The requested layers are not valid: {motivo}.",
                         "`capas` as [from, to] with from ≤ to, or without `capas` to check the whole part."),
     "aceptados_invalido": ("rechazado", "The file of accepted findings cannot be read: {motivo}.",
-                           "A file of accepted findings written by the accept command."),
+                           "A file of accepted findings written by `aceptar`."),
 }
 
 # Cuando aplican varios gana el primero de esta lista. Primero el veredicto peor: rechazado (la petición no vale y no

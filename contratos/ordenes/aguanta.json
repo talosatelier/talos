@@ -2,7 +2,7 @@
   "formato": "talos-orden/1",
   "nombre": "aguanta",
   "version": "0.7.0",
-  "descripcion": "With the loads from `simula` it checks that the assembly holds: each connection by formula (shear, tension, bearing, edge and pull-out) and each printed part as a beam, along the path of each load to where the part is held and with how much the stress rises next to holes, steps and corners; the material, reduced by the load factor and the layers. Without broken test parts, “to review” at best.",
+  "descripcion": "With the loads from `simula` it checks that the assembly holds: each connection by formula (shear, tension, crushing, edge and pull-out) and each printed part as a beam, along the path of each load to where the part is held and with how much the stress rises next to holes, steps and corners; the material, reduced by the load factor and the layers. Without broken test parts, “to review” at best.",
   "marcas": {
     "solo_lectura": true,
     "idempotente": true,
@@ -507,7 +507,7 @@
     {
       "codigo": "zona_sin_calcular",
       "veredicto": "a_mirar",
-      "frase": "It is not known whether it holds: {zona}. The lowest safety factor of what can be calculated is {coeficiente} in {donde} (minimum {minimo}), and it is not the one of the part. ({piezas}.)"
+      "frase": "It is not known whether it holds: {zona}. The lowest safety factor of what can be calculated is {coeficiente} in {donde} (minimum {minimo}), and it is not the safety factor of the part. ({piezas}.)"
     },
     {
       "codigo": "material_desconocido",

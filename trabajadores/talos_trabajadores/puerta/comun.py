@@ -20,7 +20,7 @@ TOPE = 8000                       # caracteres de la salida estándar (resumen y
 ABREV = {"paredes": "pa", "huecos": "hu", "detalle": "de", "detalle_z": "dz", "sobra": "so", "anchos": "an"}
 REGLAS = tuple(ABREV)
 NO_EVALUABLE_PARCIAL = "no evaluable (análisis parcial)"
-CADUCA_SI = ("expires if the geometry or orientation of any part, any process rule or any slicing setting changes")
+CADUCA_SI = ("expires if the geometry or orientation of any piece, any process rule or any slicing setting changes")
 
 
 class Error(Exception):

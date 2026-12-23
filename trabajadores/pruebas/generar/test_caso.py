@@ -143,7 +143,7 @@ class ConUnaZonaSinCalcular(ConProyecto):
 
     def test_el_coeficiente_de_lo_calculado_no_se_da_como_el_de_la_pieza(self):
         self.assertIn("the worst of those that “Holds” could calculate in this part", self.p_.supuestos[0])
-        self.assertIn("not the one of the part: something is left not calculated", simulacion._de_aguanta(self.p_, None)[1]["nota"])
+        self.assertIn("not the safety factor of the part: something is left not calculated", simulacion._de_aguanta(self.p_, None)[1]["nota"])
 
 
 class JuntoAUnAgujero(ConProyecto):
@@ -154,7 +154,7 @@ class JuntoAUnAgujero(ConProyecto):
         p = caso.plantear(caso.Lectura(reunir(self.p, "conjunto", "tibia")), "tibia")
         maciza, impresa = simulacion._de_aguanta(p, None)
         self.assertRegex(maciza["nota"], r"^by its formula, \d\.\d+ times that of the beam because of the 8 mm hole;")
-        self.assertNotIn("not the one of the part", impresa["nota"])
+        self.assertNotIn("not the safety factor of the part", impresa["nota"])
 
 
 class LaBase(ConProyecto):

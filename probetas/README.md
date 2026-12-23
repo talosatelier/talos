@@ -239,8 +239,8 @@ Same verdict and code («a mirar», `encaja_con_a_mirar`).
 - `conjunto_rodilla_horquilla.py` (case `rodilla-con-hueco`) comes from **another knee**, `_rodilla_horquilla.py`: the one
   an outside agent designed with TALOS on 1-12-2026, rebuilt with its parameters (named fields of `Horquilla`). A U-shaped
   thigh that hugs the end of the servo (3.5 mm plates at `aire_muslo` from its faces, screws frente_3/4 and trasera_3/4)
-  and a fork tibia over the plate and the idler wheel (3.5 mm arms at `aire_tibia`, chamfer |x| − y ≤ 14.6). With its
-  0.25 mm clearance: twelve `union_con_hueco` of 0.25 mm and the two cable zones invaded by the idler wheel's arm
+  and a fork tibia over the plate and the idler (3.5 mm arms at `aire_tibia`, chamfer |x| − y ≤ 14.6). With its
+  0.25 mm clearance: twelve `union_con_hueco` of 0.25 mm and the two cable zones invaded by the idler's arm
   (z = −26.25 to −22.75: 0.75 mm inside; ∫(10.6 − x) dx from 6.1 to 9.9 = 9.88 mm² × 0.75 = 7.41 mm³ each); the thigh
   does not touch them (it ends at y = −16). `A_TOPE` (clearance 0, only in the tests): gap 0, two `paso_justo` against
   the face a screw later tightens and 9.88 mm³ per zone.
@@ -312,7 +312,7 @@ the receipt (`recibos/simula.json`) of `simula`
 
 - **The default knee does not withstand it** (`aguanta_rodilla_de_serie`, case `rodilla-de-serie`): with the locking
   torque (0.52 N·m) the tibia's front arm, standing (the layers across the bar: allowable 4.875 MPa) and with 1.4 mm in
-  the annular recess, reaches ~15.5 MPa (0.52 N·m over 12 × 1.4 mm: coefficient 0.31 with the synthetic prints; with
+  the annular recess, reaches ~15.5 MPa (0.52 N·m over 12 × 1.4 mm: safety factor 0.31 with the synthetic prints; with
   Bambu Studio's, not repeated since C6-A2). Also frente_1 and
   frente_2 are 2 mm from the edge of the thigh and 2.47 mm from the plate's step (< 1.5·d = 3 mm), and the plate's holes
   2.5 mm from the edge of the Ø17 disc.
@@ -322,7 +322,7 @@ the receipt (`recibos/simula.json`) of `simula`
   between the two arms
   is 6 mm (4 in the default one): with 4, the locking torque breaks it between layers (0.80; it is
   `aguanta_rodilla_puente_fino`), and up to `aguanta` 0.4.0 nobody looked at it. It gives «a mirar» with
-  coefficient 1.15 (synthetic; 1.33 up to `aguanta` 0.3.0, without counting the corner of the arm with the disc; the
+  safety factor 1.15 (synthetic; 1.33 up to `aguanta` 0.3.0, without counting the corner of the arm with the disc; the
   joint's torque goes whole through the output arm: C6-A2). It has not been run through `encaja` in the table (without
   the recess and without the two upper screws, the heads that required it are no longer there).
 - Prints: `sintetico` (a `se_imprime` receipt with the fake slicer and the `impresion` block completed with the settings
@@ -334,8 +334,8 @@ the receipt (`recibos/simula.json`) of `simula`
 - **Since `aguanta` 0.2.1 (brief D5b)**: the thigh of the default knee (and of the sound one) has a single load point and
   the locking torque passes through it on its way to the servo (the base): it no longer «only carries its weight», it is
   `pieza_sin_sujecion` with 0.478 N·m in `bloqueo_rodilla` (before, 0.000147 N·m of holding). The message also says
-  «sections calculated in 1 of 2 parts; not calculated: muslo» (the thigh) and `datos.secciones_por_pieza` the reason. Verdict, code and coefficients of the connections and of the tibia,
-  the same (compared receipt by receipt on 1-12-2026).
+  «sections calculated in 1 of 2 parts; not calculated: muslo» (the thigh) and `datos.secciones_por_pieza` the reason.
+  Verdict, code and safety factors of the connections and of the tibia, the same (compared receipt by receipt on 1-12-2026).
 
 | Test part | What changes | Case |
 |---|---|---|
@@ -381,7 +381,7 @@ each: 0.116, calculated since 0.4.0; the torque also reaches, by D-062, the hip'
 child) for the invariance tests.
 Since `aguanta` 0.2.1 (brief D5b), the hip (the base, a single load point) says it is the base and the torque that
 passes through its section (0.547 N·m in `bloqueo_rodilla`; before it said 0.089 N·m, the holding one), and the message,
-«sections calculated in 2 of 3 parts; not calculated: cadera». Same verdict, code and coefficient (0.266).
+«sections calculated in 2 of 3 parts; not calculated: cadera». Same verdict, code and safety factor (0.266).
 
 ## Neutral project
 

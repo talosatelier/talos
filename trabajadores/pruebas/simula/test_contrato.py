@@ -20,14 +20,14 @@ from ._comun import PS
 NOMBRA = {
     "rodilla-sana": ("rodilla", "the stall torque of servo_rodilla at 5 V is “fuente”"),
     "todo-medido-sostiene": ("rodilla",),
-    "rodilla-brazo-largo": ("rodilla does not hold", "0.52 N·m at 5 V", "the load pie weighing"),
+    "rodilla-brazo-largo": ("The motor of rodilla cannot hold the pose", "0.52 N·m at 5 V", "the load pie weighing"),
     "rodilla-justa": ("rodilla", "2× is asked for"),
-    "rodilla-a-menos-tension": ("rodilla does not hold", "0.42 N·m at 3.7 V"),
+    "rodilla-a-menos-tension": ("The motor of rodilla cannot hold the pose", "0.42 N·m at 3.7 V"),
     "rodilla-pieza-sin-masa": ("muslo",),
     "rodilla-medida-ajena": ("medidas/tibia.medir.json",),
     "rodilla-sin-base": ("base",),
     "pata-en-cadena": ("cadera is left with a margin of 1.6", "2× is asked for"),
-    "margen-de-quien-pide": ("It holds with a margin of 1.6", "cadera"),
+    "margen-de-quien-pide": ("The motors hold the pose with a margin of 1.6", "cadera"),
     "rodilla-ficha-sin-par": ("servo_rodilla", "rodilla"),
     "solido-sin-pasar": ("piezas/tibia.step",),
 }

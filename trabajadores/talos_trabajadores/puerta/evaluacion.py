@@ -233,7 +233,7 @@ def _caducidad(e: dict, hu: dict, ahora: dict) -> tuple:
     por = _caduca_por(e, hu)
     det = []
     if "geometría" in por:
-        det.append("geometry: the mesh or the orientation of some part")
+        det.append("geometry: the mesh or the orientation of some piece")
     if "proceso" in por:
         antes = e.get("reglas")
         if not isinstance(antes, dict):

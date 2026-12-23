@@ -268,7 +268,7 @@ class Habilidad(unittest.TestCase):
         """D-171: la esquina viva sale con más coeficiente que el mismo rincón redondeado. Se dice donde se lee qué falla en
         `aguanta`, que es cuando a un agente se le ocurre quitar el redondeo, y qué hacer en su lugar."""
         donde = " ".join(seccion(self.manuales["etapas/4-conjunto.md"], "Where the failures are").split())
-        self.assertRegex(donde, r"\*\*Removing a fillet to raise the coefficient does not fix the part\*\*: "
+        self.assertRegex(donde, r"\*\*Removing a fillet to raise the safety factor does not fix the part\*\*: "
                                 r"[^.]*sharp corner[^.]*\. More radius or more material\.")
 
     def test_la_entrada_manda_leer_los_avisos_de_etapas(self):

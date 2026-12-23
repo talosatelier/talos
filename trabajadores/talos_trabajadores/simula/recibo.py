@@ -15,8 +15,8 @@ MARGEN_MINIMO = 2.0                # el margen de serie: par de bloqueo / par m�
 TOLERANCIA_MASA = 1e-6             # relativa: la masa del modelo frente a la suma de las masas
 
 NO_CUBRE = [
-    "whether the assembly tips over or falls: the base is fixed to the world, not resting on the ground; “it holds” "
-    "says that the motors hold the pose, not that the assembly stays standing",
+    "whether the assembly tips over or falls: the base is fixed to the world, not resting on the ground; “the "
+    "motors hold the pose” does not say that the assembly stays standing",
     "it is not integrated over time: no start, no braking, no impacts against the ground; only holding still and "
     "pushing while jammed",
     "the worst pose of a joint that others influence (those of its chain, upstream and downstream) is searched for (a "
@@ -25,7 +25,7 @@ NO_CUBRE = [
     "margin asked for, it goes to `a_mirar` (`peor_postura_sin_demostrar`) and the verdict is not `pasa`. With a "
     "single joint, the maximum is exact",
     "friction, backlash and elasticity of the gearbox and of the parts",
-    "the split of the load between two interfaces of the same cut (output plate and idler wheel) and between the "
+    "the split of the load between two interfaces of the same cut (output plate and idler) and between the "
     "screws of one interface: the loads file gives the sum over the cut",
     "the heat of the motor while holding: the stall torque is instantaneous, not a torque it can keep up",
     "nothing is assembled or weighed for real: the mass of a part is that from slicing, that of a component is the "
@@ -33,7 +33,7 @@ NO_CUBRE = [
     "the center of mass and the inertia of a printed part are those of the solid with uniform density: perimeters and "
     "infill do not spread the mass that way",
     "a component goes whole with its body (with the parent of its joint): what turns with its output (output plate, "
-    "gears, idler wheel) is not separated; if it is coaxial with the joint it does not change its torque, but it does "
+    "gears, idler) is not separated; if it is coaxial with the joint it does not change its torque, but it does "
     "change, slightly, the weight that goes through the cut of the child",
     "inertia (that of the datasheets, assumed): it does not count for holding still",
     "the center of each screw comes from its position, its axis and its designation with the head encaja assumes: it "
@@ -58,7 +58,7 @@ def umbrales(pet, tension: dict | None) -> dict:
                            "detalle_origen": "margen_minimo from the request"} if pet.margen_minimo is not None else
                           {"valor": MARGEN_MINIMO, "unidad": "×", "origen": "propuesta",
                            "detalle_origen": "proposal, without a source: stall torque / maximum torque asked for to "
-                                             "say “it holds”. The ROBOTIS page of the XL330 gives no rule about what "
+                                             "say “the motors hold the pose”. The ROBOTIS page of the XL330 gives no rule about what "
                                              "fraction of the stall torque to use (checked on 30-11-2026)"}),
         "paso_grados": ({"valor": pet.paso_grados, "unidad": "°", "origen": "peticion",
                          "detalle_origen": "paso_grados from the request: the step of the grid for the worst pose "

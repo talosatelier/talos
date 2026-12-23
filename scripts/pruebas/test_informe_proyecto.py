@@ -131,7 +131,7 @@ def base(raiz: Path, medir=None, simula_a_mirar=True, se_imprime_a_mirar=True, c
         P.recibo("conjunto.encaja.json", "encaja", codigo="encaja", mensaje="It fits.",
                  entradas=[("conjunto", "conjunto.json"), ("solido", "piezas/pata.step")],
                  datos={"holguras": [], "uniones": [], "zonas": []}, no_cubre=("the printed part",))
-        P.recibo("conjunto.aguanta.json", "aguanta", codigo="aguanta", mensaje="It holds: coefficient 7.78.",
+        P.recibo("conjunto.aguanta.json", "aguanta", codigo="aguanta", mensaje="It holds: lowest safety factor 7.78.",
                  entradas=[("cargas", "cargas.json"), ("conjunto", "conjunto.json"),
                            ("impresion", "recibos/pata.se_imprime.json"), ("medida", "recibos/pata.medir.json"),
                            ("simulacion", "recibos/conjunto.simula.json"), ("solido", "piezas/pata.step")],
@@ -301,7 +301,7 @@ class Informe(unittest.TestCase):
                         "zonas_sin_calcular": [{"pieza": "pata", "desde_mm": 16.2, "hasta_mm": None,
                                                 "motivo": "both sides of the gap", "cota": 0.5, "caso": "sostener"}]})
         _, html, _, _ = self.correr(P)
-        self.assertIn("the coefficients below do not count them", html)
+        self.assertIn("the safety factors below do not count them", html)
         self.assertIn("pata, from 16.2 to — mm: both sides of the gap", html)
 
     def test_dice_si_de_cada_union_solo_se_ve_la_peor(self):
@@ -339,21 +339,21 @@ class Informe(unittest.TestCase):
         vacias = {k: [] for k in ("uniones", "secciones", "casos", "a_mirar", "zonas_sin_calcular")}
         html = self._aguanta(P, {"coeficiente_min": 0.025, "donde": "the section of pata", **vacias}, veredicto="no_evaluable",
                              codigo="recibo_demasiado_grande", mensaje="The receipt would take 1100 KiB and the limit is 1024.")
-        self.assertIn("Minimum coefficient: <b>0.025</b>", html)
+        self.assertIn("Lowest safety factor: <b>0.025</b>", html)
         self.assertIn("does not show the connections, the sections, what is left to review, or the zones that may govern and "
                       "cannot be calculated", html)
         self.assertIn("<code>salida/filas.json</code>", html)
-        self.assertNotIn("The receipt carries no coefficients", html)
+        self.assertNotIn("The receipt carries no safety factors", html)
         # el que cabe y no trae ninguna no dice eso
         html = self._aguanta(P, {"coeficiente_min": None, "donde": None, **vacias})
         self.assertNotIn("does not show the connections, the sections", html)
-        self.assertIn("The receipt carries no coefficients", html)
+        self.assertIn("The receipt carries no safety factors", html)
 
     # -- Veredicto ------------------------------------------------------------------------------------------------
     def test_un_recibo_con_falla_sale_1_y_no_vale_como_esta(self):
         P = base(self.raiz)
         P.recibo("conjunto.aguanta.json", "aguanta", veredicto="falla", codigo="no_aguanta",
-                 mensaje="It does not hold: coefficient 0.315.", entradas=[("conjunto", "conjunto.json"),
+                 mensaje="It does not hold: safety factor 0.315.", entradas=[("conjunto", "conjunto.json"),
                                                                      ("cargas", "cargas.json")],
                  datos={"coeficiente_min": 0.315, "donde": "the section of pata"})
         rc, html, out, _ = self.correr(P)

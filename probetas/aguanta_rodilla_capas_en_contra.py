@@ -23,7 +23,7 @@ else:
 FICHA = {
     "nombre": "aguanta_rodilla_capas_en_contra",
     "que_prueba": "The same tibia does not hold standing and does hold lying down: the proposal says to lay it down, "
-                  "with its coefficient.",
+                  "with its safety factor.",
     "cotas": dict(R.cotas(PA.SANA), tibia="standing and solid"),
     "caso": "rodilla-capas-en-contra",
 }

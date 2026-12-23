@@ -710,7 +710,7 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
         gu = _geo_union(ctx, G, cache, uid, x)
         if gu.tramo is None or not gu.t:
             ctx.mirar("tornillo_sin_tramo", (uid, x), f"the axis of {uid} does not go through material of {x}: neither "
-                      "bearing nor the edge is checked (encaja says whether it clamps)", union=uid, pieza=x)
+                      "the crushing under the screw nor the edge is checked (encaja says whether it clamps)", union=uid, pieza=x)
             continue
         adm, nz = MA.admisible(pz.material, direccion, pz.normal, caso.factor)
         extra = {"pieza": x, "material": pz.material.clave, "nz": nz, "direccion": _rv(direccion),

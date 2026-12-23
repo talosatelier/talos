@@ -11,7 +11,7 @@ const WARNINGS: readonly (readonly [pattern: RegExp, key: ClaveSimple])[] = [
   [/\bnot reliable\b/i, 'sim.number.notReliable'],
   [/\bdoes not converge\b/i, 'sim.number.doesNotConverge'],
   [/(?<!\bno longer )\bchanges with the mesh\b/i, 'sim.number.changesWithTheMesh'],
-  [/\bnot the one of the part\b/i, 'sim.number.notTheOneOfThePart'],
+  [/\bnot the safety factor of the part\b/i, 'sim.number.notTheOneOfThePart'],
 ]
 
 /** The warnings in the note, in the order they come in it and each one once, in the language of the window. */

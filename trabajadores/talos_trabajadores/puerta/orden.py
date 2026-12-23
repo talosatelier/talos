@@ -84,7 +84,7 @@ def argumentos(argv=None):
                           "3MF>/<name of the 3MF>.aceptados.json.", AYUDA_RC,
              "mirar --3mf pieza__laminado.3mf --stl pieza.stl --salida trabajo/pieza --json")
     m.add_argument("--3mf", dest="tmf", required=True, type=Path, help="sliced 3MF (with Metadata/plate_1.gcode)")
-    m.add_argument("--stl", action="append", type=Path, default=[], help="CAD of one part (repeatable)")
+    m.add_argument("--stl", action="append", type=Path, default=[], help="CAD of one piece (repeatable)")
     m.add_argument("--solo-stl", action="store_true", help="check only the pieces of the --stl files: PARTIAL "
                                                            "result (rc 1 if there are already failures in what was "
                                                            "checked, rc 2 if not; never rc 0)")

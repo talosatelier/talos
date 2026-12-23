@@ -53,7 +53,7 @@ def _motivo_de_forma(forma, donde: str) -> str | None:
         if motivo:
             return motivo
         if not any(forma["eje"]):
-            return f"{donde}.eje is null"
+            return f"{donde}.eje is the zero vector"
         for clave in ("radio", "largo"):
             if not (_numero(forma.get(clave)) and forma[clave] > 0):
                 return f"{donde}.{clave} is not a number greater than 0"
@@ -144,7 +144,7 @@ def transformacion(colocacion: dict):
     giro = colocacion.get("giro")
     if giro:
         if not any(giro["eje"]):
-            raise ValueError("the rotation axis of the placement is null")
+            raise ValueError("the rotation axis of the placement is the zero vector")
         rotacion = gp_Trsf()
         rotacion.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(*map(float, giro["eje"]))), math.radians(giro["grados"]))
         traslado = traslado.Multiplied(rotacion)          # traslado ∘ giro: el giro se aplica primero

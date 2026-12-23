@@ -754,7 +754,7 @@ def et(v) -> str:
 def marca(est) -> str:
     """Una frase de cotejo con su señal en texto (no solo color)."""
     cls = {"bien": "pasa", "mal": "mal", "sin": "mirar", "ojo": "mirar"}.get(est[0], "gris")
-    signo = {"bien": "ok", "mal": "WRONG", "sin": "note", "ojo": "note"}.get(est[0], "")
+    signo = {"bien": "ok", "mal": "WRONG", "sin": "to review", "ojo": "to review"}.get(est[0], "")
     return f'<span class="et {cls}">{signo}</span> {e(est[1])}'
 
 
@@ -808,17 +808,17 @@ def seccion_numeros(P) -> list:
     for r in por["aguanta"]:
         D = datos(r)
         minimo = g(r.d, "umbrales", "coeficiente_min", "valor")
-        H.append(f"<p>Minimum coefficient: <b>{num(g(D, 'coeficiente_min'), 3)}</b> at {e(g(D, 'donde', defecto=RAYA))}"
+        H.append(f"<p>Lowest safety factor: <b>{num(g(D, 'coeficiente_min'), 3)}</b> at {e(g(D, 'donde', defecto=RAYA))}"
                  f" (required: {num(minimo, 2)}).</p>")
         entero = f"<code>{e(g(D, 'todas_las_filas', 'ruta', defecto=RAYA))}</code>"
         if g(r.d, "codigo") == "recibo_demasiado_grande":
             H.append("<p>The receipt does not fit whole, so this page does not show the connections, the sections, what is left to "
-                     "review, or the zones that may govern and cannot be calculated (that coefficient does not count them). "
+                     "review, or the zones that may govern and cannot be calculated (that safety factor does not count them). "
                      f"Everything is in {entero}, in the output of its job.</p>")
             continue
         zonas = lista(g(D, "zonas_sin_calcular"))
         if zonas:
-            H.append("<p>Zones that may govern and cannot be calculated: the coefficients below do not count them.</p><ul>"
+            H.append("<p>Zones that may govern and cannot be calculated: the safety factors below do not count them.</p><ul>"
                      + "".join(f"<li>{e(g(z, 'pieza', defecto=RAYA))}, from {num(g(z, 'desde_mm'), 1)} to "
                                f"{num(g(z, 'hasta_mm'), 1)} mm: {e(g(z, 'motivo', defecto=RAYA))}</li>" for z in zonas) + "</ul>")
         filas = []
@@ -836,12 +836,12 @@ def seccion_numeros(P) -> list:
         # desde aguanta 0.7.0, la peor de cada unión y, si no caben, también la de cada pieza, con cuántas tenía
         cortas = [cual for k, cual in (("uniones", "of each connection"), ("secciones", "of each part"))
                   if any("filas" in x for x in lista(g(D, k)) if isinstance(x, dict))]
-        H.append("<p class=\"suave peq\">The ten lowest coefficients of connections and sections (how many times the "
+        H.append("<p class=\"suave peq\">The ten lowest safety factors of connections and sections (how many times the "
                  "load fits in what the material or the screw can take)"
                  + (f"; {' and '.join(cortas)}, only the worst (all of them, in {entero})" if cortas else "") + ":</p>")
-        H.append(tabla("coeficientes", ["#", "What", "Mode", "Part", "Case", "Coefficient"],
+        H.append(tabla("coeficientes", ["#", "What", "Mode", "Part", "Case", "Safety factor"],
                        [[str(i)] + f + [num(c, 3)] for i, (c, f) in enumerate(filas[:10], 1)], (0, 5))
-                 if filas else "<p>The receipt carries no coefficients.</p>")
+                 if filas else "<p>The receipt carries no safety factors.</p>")
     if not por["aguanta"]:
         H.append("<p>No aguanta receipt.</p>")
     # encaja
@@ -1009,7 +1009,7 @@ def escribir_html(P, a, cot, cosas, ver, lams, motivo_lams, orden_txt) -> str:
                  f"<td>{e(quien(r))}</td><td>{et(r.veredicto)}</td>"
                  f'<td class="nw">{e(r.d.get("version_orden", RAYA))}</td>'
                  f'<td class="nw"><code>{e(idt[:12] if isinstance(idt, str) else RAYA)}</code></td>'
-                 f'<td><span class="et {cls}">{ {"mal": "WRONG", "mirar": "note", "pasa": "ok"}[cls] }</span> '
+                 f'<td><span class="et {cls}">{ {"mal": "WRONG", "mirar": "to review", "pasa": "ok"}[cls] }</span> '
                  f"{cot_txt}</td><td class=\"n\">{e(fecha_corta(g(r.d, 'contexto', 'generado')))}</td></tr>"
                  f'<tr class="mensaje"><td colspan="7"><code>{e(r.d.get("codigo", RAYA))}</code> · '
                  f'{e(r.d.get("mensaje", RAYA))} <span class="peq">({e(r.nombre)})</span></td></tr></tbody>')

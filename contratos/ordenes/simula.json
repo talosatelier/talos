@@ -61,7 +61,7 @@
         "maximum": 30
       },
       "margen_minimo": {
-        "description": "Stall torque divided by the maximum torque that is asked for to say “it holds”. If missing, 2 (a proposal, without a source).",
+        "description": "Stall torque divided by the maximum torque that is asked for to say “the motors hold the pose”. If missing, 2 (a proposal, without a source).",
         "type": "number",
         "exclusiveMinimum": 0
       },
@@ -128,7 +128,7 @@
         ]
       },
       "a_mirar": {
-        "description": "What does not let it say “it holds”: the worst pose of a joint that is not proved (`peor_postura_sin_demostrar`), an actuator without connections to its parent or its child (`actuador_sin_uniones`), datasheet values that are used and not measured, assumed masses of bodies that move, a voltage above the maximum and the warnings of MuJoCo. Each one with `tipo` and `texto`.",
+        "description": "What does not let it say “the motors hold the pose” without reservations: the worst pose of a joint that is not proved (`peor_postura_sin_demostrar`), an actuator without connections to its parent or its child (`actuador_sin_uniones`), datasheet values that are used and not measured, assumed masses of bodies that move, a voltage above the maximum and the warnings of MuJoCo. Each one with `tipo` and `texto`.",
         "type": "array",
         "items": {
           "type": "object"
@@ -209,17 +209,17 @@
     {
       "codigo": "sostiene_justo",
       "veredicto": "a_mirar",
-      "frase": "It holds, but {junta} is left with a margin of {margen}× and {minimo}× is asked for."
+      "frase": "The motors hold the pose, but {junta} is left with a margin of {margen}× and {minimo}× is asked for."
     },
     {
       "codigo": "sostiene_sin_contrastar",
       "veredicto": "a_mirar",
-      "frase": "It holds with a margin of {margen}× ({junta}); things not verified: {n}; the first: {primero}."
+      "frase": "The motors hold the pose with a margin of {margen}× ({junta}); things not verified: {n}; the first: {primero}."
     },
     {
       "codigo": "no_sostiene",
       "veredicto": "falla",
-      "frase": "{junta} does not hold: it needs {par} N·m at {angulo}° and the actuator gives {bloqueo} N·m at {tension} V. It would hold with {que}."
+      "frase": "The motor of {junta} cannot hold the pose: it needs {par} N·m at {angulo}° and it gives {bloqueo} N·m at {tension} V. It would hold it with {que}."
     },
     {
       "codigo": "masa_no_cuadra",

@@ -535,7 +535,7 @@ and D-292 to D-294) add. It uses no network or gmsh.
   section, every change of shape one beside it and within its formula, and every bound has to reach the minimum. What
   does not, an uncalculated zone.
 - **The locking torque** (`operacion._salidas_del_par`, `apoyo.py`, D-184): it goes out through the farthest load;
-  through another, it is a doubt. The idler wheel's axle pushes whatever it takes not to move (a bent beam, by energy).
+  through another, it is a doubt. The idler's shaft pushes whatever it takes not to move (a bent beam, by energy).
 
 - **Between the screws** (`secciones.en_tornillos`): the force and the torque of a section are shared among its screws
   (the force in equal parts; the torque, by their distance to the centre), and a station carries what belongs to those
@@ -556,7 +556,7 @@ and D-292 to D-294) add. It uses no network or gmsh.
   `ramales.trozos_rectos`).
 - **Holes that are not round** (`marco.py`): the two sides each bend on their own, and the composite section falls up to
   20 times short. They are calculated as a two-sided frame and that counts as a bound: if the bound does not reach the
-  minimum, no coefficient is given.
+  minimum, no safety factor is given.
 - **A hole behind an arm** (`detras.py`, D-200): where an arm joins the part with a hole right behind it, the wall
   between the two bends and no flat section sees it. A table from a plane calculation of our own gives the bound; if it
   does not reach, a zone.
@@ -639,14 +639,14 @@ why; this section's is the beam alone.
 
 **What `aguanta` has not been able to calculate (D-180).** If it leaves in the part a zone that may govern
 (`zonas_sin_calcular`, D-173), the case shown is the worst of those calculated and it says there may be a worse one,
-also next to the coefficient. On the crooked-sided hole specimen, `aguanta` calculates 6.3 MPa in the arm and here 16
+also next to the safety factor. On the crooked-sided hole specimen, `aguanta` calculates 6.3 MPa in the arm and here 16
 come out on the sides of the hole.
 
 What it does not cover: a printed part is not solid or isotropic (that is declared, and how much the worst section goes
 up is said); contact, bearing and threads (`aguanta` checks them); materials other than PLA or PETG; parts in STL
 (`simula` and `aguanta` ask for STEP); a part held by two paths at once (statically indeterminate: it is said and not
 calculated); solid round ones (bars, balls: the mesh gives them flat sides and takes up more than 1 % less; it is said
-and not calculated). With an idler wheel, the result assumes it has no play: on the c9 tibia, without it the maximum
+and not calculated). With an idler, the result assumes it has no play: on the c9 tibia, without it the maximum
 goes from 3.9 to 4.8 MPa and what moves, from 0.20 to 0.30 mm. The project's receipts are not cross-checked with
 TALOS's (D-065).
 

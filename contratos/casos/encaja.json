@@ -33,7 +33,7 @@
     },
     {
       "id": "rodilla-con-hueco",
-      "que_prueba": "The fork knee of the agent (assignment D1, case A): twelve screws that close a 0.25 mm gap and the idler wheel arm in the assumed cable zones of the servo: to review",
+      "que_prueba": "The fork knee of the agent (assignment D1, case A): twelve screws that close a 0.25 mm gap and the idler arm in the assumed cable zones of the servo: to review",
       "probeta": "probetas/conjunto_rodilla_horquilla.py",
       "peticion": {},
       "espera": {

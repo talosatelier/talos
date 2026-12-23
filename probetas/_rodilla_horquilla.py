@@ -152,7 +152,7 @@ def conjunto(h: Horquilla = SERIE) -> dict:
         "formato": "talos-conjunto/1",
         "nombre": "rodilla_horquilla",
         "nota": "The fork knee of brief D1 (probetas/_rodilla_horquilla.py): a U-shaped thigh that wraps around the end "
-                "of the servo, and a fork-shaped tibia over the output plate and the idler wheel.",
+                "of the servo, and a fork-shaped tibia over the output plate and the idler.",
         "base": "muslo",
         "gravedad": [0, 1, 0],
         "piezas": [{"id": "muslo", "solido": R.MUSLO, "colocacion": copy.deepcopy(col["muslo"])},

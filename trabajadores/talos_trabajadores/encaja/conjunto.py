@@ -113,7 +113,7 @@ def _vec(v, donde: str, no_nulo: bool = False):
     if not es_vec3(v):
         raise mal(f"{donde} is not three numbers")
     if no_nulo and not any(v):
-        raise mal(f"{donde} is a null vector")
+        raise mal(f"{donde} is the zero vector")
 
 
 def _lista(o: dict, clave: str, donde: str) -> list:

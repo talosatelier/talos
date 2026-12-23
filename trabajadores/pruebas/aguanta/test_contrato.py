@@ -44,7 +44,7 @@ NOMBRA = {
     "lengueta-entre-tornillos": ("Part tibia does not hold", "sostener_rodilla", "times that of the beam because of the 2.4 mm hole"),
     "placa-con-agujero": ("Part tibia does not hold", "2.23 times that of the beam because of the 8 mm hole"),
     "hueco-de-lados-torcidos": ("It is not known whether it holds", "the two sides of the opening", "it could go down to 0.5",
-                                "it is not the one of the part"),
+                                "it is not the safety factor of the part"),
     "rodilla-puente-fino": ("Part tibia does not hold", "bloqueo_rodilla"),
     "brazo-de-lado": ("Part tibia does not hold", "sostener_rodilla"),
     "ranura-atravesada": ("Part tibia does not hold", "times that of the beam because of the 13 mm wide opening"),

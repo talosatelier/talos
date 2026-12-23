@@ -42,7 +42,7 @@ import rasterizar as R  # noqa: E402
 
 COLORES_PIEZAS = ("#4C78A8", "#E45756", "#54A24B", "#B279A2", "#9D755D", "#72B7B2")
 COLORES_PARTES = {"cuerpo": "#3B3B3B", "salida": "#F58518", "apoyo": "#EECA3B"}
-NOMBRE_PARTE = {"cuerpo": "body", "salida": "plate (output)", "apoyo": "idler wheel (support)"}
+NOMBRE_PARTE = {"cuerpo": "body", "salida": "output plate", "apoyo": "idler"}
 COLOR_TORNILLO = "#BAB0AC"
 COLOR_ZONA = "#D6249F"      # magenta: no lo usa ninguna pieza ni parte
 ALFA_ZONA = 0.45            # lo que tapa la zona del color de debajo (fuera de las rayas)

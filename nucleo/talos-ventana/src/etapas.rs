@@ -438,7 +438,7 @@ fn marcar_lo_que_no_se_puede(comprobaciones: &mut [Comprobacion], con_malla: boo
         c.motivo = Some(motivo(
             NO_SE_PUEDE_COMPROBAR,
             format!(
-                "TALOS cannot check it {porque} It is stated in {INFORME} and is not taken as done."
+                "TALOS cannot check it {porque} Say so in {INFORME}, and do not take it as done."
             ),
         ));
     }

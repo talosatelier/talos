@@ -28,7 +28,7 @@ CODIGOS = {
                            "{minimo}. It would hold with {que}. ({piezas}.)", None),
     "zona_sin_calcular": ("a_mirar", "It is not known whether it holds: {zona}. The lowest safety factor of what "
                           "can be calculated is {coeficiente} in {donde} (minimum {minimo}), and it is not the "
-                          "one of the part. ({piezas}.)", None),
+                          "safety factor of the part. ({piezas}.)", None),
     "material_desconocido": ("no_evaluable", "There are no properties for the material {material} of part "
                              "{pieza}.",
                              "Give a table in `materiales` with that material and its source, or print with one "

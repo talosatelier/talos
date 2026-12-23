@@ -170,7 +170,7 @@ class CaderaYRodilla(ConPiezas):
         rec, _ = self.correr_conjunto(c, {"fichas/servo.json": f})
         self.assertEqual(rec["codigo"], "no_sostiene")
         # la junta más justa es la de menos margen; aquí las dos fallan y la cadera, que pide más, es la peor
-        self.assertTrue(rec["mensaje"].startswith("cadera does not hold"))
+        self.assertTrue(rec["mensaje"].startswith("The motor of cadera cannot hold the pose"))
 
 
 if __name__ == "__main__":

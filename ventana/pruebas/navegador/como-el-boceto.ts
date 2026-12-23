@@ -22,7 +22,7 @@ export const dosAgentes = (): OpcionesPega => ({
 
 const PRUEBAS: [string, string | null, string, string, boolean][] = [
   ['encaja', null, 'a_mirar', 'It fits, with things to review: 9. The first: the datasheet of motor has 26 data this command uses without measuring them on the component (fuente, supuesto).', true],
-  ['simula', null, 'a_mirar', 'It holds with a margin of 7.561× (bisagra); things not verified: 29; the first: the stall torque of motor at 5 V is «fuente» (not measured).', true],
+  ['simula', null, 'a_mirar', 'The motors hold the pose with a margin of 7.561× (bisagra); things not verified: 29; the first: the stall torque of motor at 5 V is «fuente» (not measured).', true],
   ['aguanta', null, 'a_mirar', 'By calculation it holds: lowest safety factor 1.249 in the connection tornillo_1 (aplastamiento in base, caida) (minimum 1); things to review: 41.', true],
   ['se_imprime', 'base', 'a_mirar', 'It prints, with 4 findings to review.', false],
   ['se_imprime', 'tapa', 'a_mirar', 'It prints, with 4 findings to review.', false],

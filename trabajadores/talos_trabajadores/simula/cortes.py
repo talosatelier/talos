@@ -27,9 +27,9 @@ NO_CUBRE = [
     "the worst pose of a joint that others influence is searched for, not proved (the simula receipt says whether its "
     "safe bound proves it); `par_por_angulo` is the sweep of the joint with the others in the pose found, and its "
     "maximum may end up slightly below `par_max_nm`",
-    "the split between two interfaces of the same cut (a servo's output plate and idler wheel): it is statically "
+    "the split between two interfaces of the same cut (a servo's output plate and idler): it is statically "
     "indeterminate; the sum over the whole cut is given, and the torque along the axis goes whole through the output "
-    "(the idler wheel turns freely)",
+    "(the idler turns freely)",
     "the split between the connections of one interface (each screw)",
     "in `bloqueo_<junta>`, only the cut with the actuator's output, and the reaction of the stop is MISSING (stall "
     "torque divided by the lever arm of the stop), which the assembly does not declare: its force is only that of the "

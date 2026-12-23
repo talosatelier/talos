@@ -670,7 +670,7 @@
       "codigo": "aceptados_invalido",
       "veredicto": "rechazado",
       "frase": "The file of accepted findings cannot be read: {motivo}.",
-      "que_si_funcionaria": "A file of accepted findings written by the accept command."
+      "que_si_funcionaria": "A file of accepted findings written by `aceptar`."
     }
   ]
 }

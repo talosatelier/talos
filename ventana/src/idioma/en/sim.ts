@@ -86,7 +86,7 @@ export const SIM: Traduccion<typeof ES> = {
   'sim.number.notReliable': 'not reliable',
   'sim.number.doesNotConverge': 'does NOT converge',
   'sim.number.changesWithTheMesh': 'changes with the mesh',
-  'sim.number.notTheOneOfThePart': 'not the one of the part',
+  'sim.number.notTheOneOfThePart': 'not the safety factor of the part',
   'sim.supuestos': 'Assumptions',
   'sim.noDeclara': 'No assumptions declared.',
   'sim.noCubre': 'Not covered',
