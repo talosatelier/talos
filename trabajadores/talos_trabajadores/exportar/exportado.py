@@ -42,10 +42,10 @@ SUPUESTOS = [
     f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm, `carga.<id>`: es un peso en un punto, sin forma",
 ]
 NO_CUBRE = [
-    "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de Rhoban) "
-    "que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna (en una rodilla tumbada, 0,84° de pico a pico, igual "
-    "en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner la suya, con "
-    "`damping` en cada `<joint>`, en una copia de esta carpeta",
+    "amortiguación: no lleva, porque ningún motor de este robot trae en su ficha cómo se mueve (`actuador.dinamica`); la del Dynamixel "
+    "XL330 que viene con TALOS sí, de una medida publicada (BAM, de Rhoban). Sin amortiguación el motor oscila alrededor de la consigna "
+    "(en una rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner "
+    "la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
     "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: la ficha del motor no la trae (del XL330 hay "
     "la misma medida publicada), y en un servo con mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
     "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
@@ -115,15 +115,16 @@ PASO_USD = ("El paso de tiempo con que simularlo. El USD no lleva ni el paso ni 
             "cinco robots soltados desde hasta 40° de la consigna, no pasó en más de un 4 % de la que tenían). En Newton 1.0.0, "
             "`SolverMuJoCo(model, integrator=\"rk4\")`: con el de serie (`implicitfast`) y este mismo paso, una pata de tres "
             "servos soltada sin contactos gana energía ella sola, en 8 s hasta 21 veces la que tenía; y ese mismo modelo, "
-            "integrado por MuJoCo, acaba por reventar. Con RK4 no pasó en más de un 3 %. Isaac Sim e Isaac Lab integran con PhysX, "
-            "que es otro: ahí la energía está sin medir. Medido el 22-12-2026.")
+            "integrado por MuJoCo, acaba por reventar. Con RK4 no pasó en más de un 3 %. PhysX (el de Isaac Sim, y el de Isaac "
+            "Lab si no se le pone Newton) es otro: ahí la energía está sin medir. Medido el 22-12-2026.")
 # las líneas de NO_CUBRE que en el USD se dicen de otra manera, por cómo empiezan
 NO_CUBRE_USD = {
     "amortiguación:":
-        "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de "
-        "Rhoban) que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna; en Isaac Sim e Isaac Lab "
-        "esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien simule tiene "
-        "que poner la suya en la junta, con lo que tenga su simulador, y no en el `damping` del motor: ahí cuenta dentro del par máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)",
+        "amortiguación: no lleva, porque ningún motor de este robot trae en su ficha cómo se mueve (`actuador.dinamica`); la del "
+        "Dynamixel XL330 que viene con TALOS sí, de una medida publicada (BAM, de Rhoban). Sin amortiguación el motor oscila alrededor de "
+        "la consigna; con PhysX (Isaac Sim 5.1 e Isaac Lab 0.47.2) esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no "
+        "(medido el 22-12-2026). Quien simule tiene que poner la suya en la junta, con lo que tenga su simulador, y no en el "
+        "`damping` del motor: ahí cuenta dentro del par máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)",
     "el choque de verdad de las piezas:":
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
         "(`piezas[].envolvente_entre_solido` dice cuánto). Los simuladores la simplifican: a una de 172 vértices, Newton 1.0.0 le "
@@ -222,8 +223,8 @@ PASO_MEDIDO = ("El paso de tiempo {donde}. Con la inercia y la amortiguación de
                "paso hasta 10 ms (medido en MuJoCo el 23-12-2026). {rk4}")
 RK4_MEDIDO = {"mjcf": "`robot.xml` se integra con RK4, que cuesta unas cuatro veces más por paso y con esos números no hace "
                       "falta: con `implicitfast` el ángulo se apartó 0,4° como mucho, a 2 ms.",
-              "usd": "Con esos números RK4 no hace falta: vale el integrador de serie de Newton (`SolverMuJoCo`). En Isaac Sim e "
-                     "Isaac Lab, que integran con PhysX, está sin medir."}
+              "usd": "Con esos números RK4 no hace falta: vale el integrador de serie de Newton (`SolverMuJoCo`). Con PhysX (el "
+                     "de Isaac Sim, y el de Isaac Lab si no se le pone Newton) está sin medir."}
 
 
 def _y(nombres: list) -> str:
