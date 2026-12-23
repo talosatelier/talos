@@ -103,7 +103,7 @@ test('un encargo con tres fotos comentadas: cada comentario sale con su foto, y 
   await expect(ventana(page)).toContainText('De esta, nada')
   await expect(ventana(page).locator('textarea')).toHaveCount(0)
   await page.keyboard.press('ArrowRight')
-  await expect(ventana(page)).toContainText('fotos/2026-12-20-1433/foto-3.png')
+  await expect(ventana(page)).toContainText('photos/2026-12-20-1433/foto-3.png')
   await page.keyboard.press('Escape')
   await expect(ventana(page)).toHaveCount(0)
   await expect(page.locator('[data-conversacion]'), 'Esc cierra solo la ventana de fotos').toBeVisible()
@@ -283,7 +283,7 @@ test('solo fotos, sin texto, también se manda; mientras se preparan no se enví
 })
 
 test('al reabrir: la foto que ya no está (o no es la misma) se dice, con su comentario; no se enseña otra', async ({ page, abrir }) => {
-  const adjuntas = [1, 2].map((i) => ({ ruta: `fotos/2026-12-20-0900/foto-${i}.png`, tipo: 'image/png', comentario: `comentario ${i}`, huella: 'a'.repeat(64) }))
+  const adjuntas = [1, 2].map((i) => ({ ruta: `photos/2026-12-20-0900/foto-${i}.png`, tipo: 'image/png', comentario: `comentario ${i}`, huella: 'a'.repeat(64) }))
   await abrirCon(page, abrir, { semilla: [{ sueltos: [{ tipo: 'persona.mensaje', texto: 'Mira', fotos: 2, adjuntas }] }] })
   await page.locator('[data-hace="abrir-conversacion"]').click()
   await expect(page.locator('[data-foto-mandada="falta"]')).toHaveCount(2)

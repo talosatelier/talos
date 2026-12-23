@@ -14,7 +14,7 @@ async function banco(o: OpcionesPegaExportar = {}) {
   return { p, s, x }
 }
 const P: Pedido = { conjunto: 'banco', formato: 'mjcf', cargas: true }
-const HECHO = { ...P, carpeta: 'exportado/banco_mjcf', avisos: [], mas: 0, noCubre: ['El rozamiento.'], masNoCubre: 0, leido: true, apartada: null }
+const HECHO = { ...P, carpeta: 'exported/banco_mjcf', avisos: [], mas: 0, noCubre: ['El rozamiento.'], masNoCubre: 0, leido: true, apartada: null }
 
 test('sin puente, o con uno a medias, no se exporta', () => {
   for (const x of [undefined, null, {}, { hacer: () => 1 }, 'x']) assert.equal(puenteDeExportar(x), null)
@@ -85,7 +85,7 @@ test('si la aplicación dice que no o no contesta, se dice y no se queda exporta
   // «Ocupado»: lo que de verdad está en marcha sigue en marcha.
   const ocupada = await banco({ niega: { ok: false, codigo: 'ocupado', texto: 'Se está exportando otro.' } })
   const g = ocupada.s.hacer(P)
-  ocupada.p.poner({ estado: { ...P, conjunto: 'otro', fase: 'mallando', hecho: 1, total: 5 } })
+  ocupada.p.poner({ estado: { ...P, conjunto: 'otro', fase: 'meshing', hecho: 1, total: 5 } })
   await g
   assert.deepEqual([ocupada.s.estado.enMarcha?.conjunto, ocupada.s.estado.fallo], ['otro', null])
 })
@@ -135,15 +135,15 @@ test('parar cuando la aplicación ya la hacía: no se da por parada hasta que lo
   p.puente.cancelar = () => Promise.resolve({ ok: true })
   await s.parar()
   assert.ok(s.estado.enMarcha)
-  p.poner({ hecho: { ...HECHO, apartada: 'exportado/banco_mjcf_1' } })
-  assert.deepEqual([s.estado.enMarcha, s.estado.hecho?.apartada], [null, 'exportado/banco_mjcf_1'])
+  p.poner({ hecho: { ...HECHO, apartada: 'exported/banco_mjcf_1' } })
+  assert.deepEqual([s.estado.enMarcha, s.estado.hecho?.apartada], [null, 'exported/banco_mjcf_1'])
 })
 
 test('al recargar a medias, la página nueva sabe lo que hay: en marcha, hecho o fallido', async () => {
-  assert.deepEqual((await banco({ estado: { ...P, fase: 'mallando', hecho: 1, total: 5 } })).s.estado.enMarcha, { ...P, fase: 'mallando', hecho: 1, total: 5 })
+  assert.deepEqual((await banco({ estado: { ...P, fase: 'meshing', hecho: 1, total: 5 } })).s.estado.enMarcha, { ...P, fase: 'meshing', hecho: 1, total: 5 })
   assert.deepEqual((await banco({ hecho: HECHO })).s.estado.hecho, HECHO)
   assert.deepEqual((await banco({ fallo: { ...P, texto: 'No.' } })).s.estado.fallo, { ...P, texto: 'No.' })
-  assert.deepEqual((await banco({ fallo: { ...P, codigo: 'faltan_cargas', texto: 'No.' } })).s.estado.fallo, { ...P, codigo: 'faltan_cargas', texto: 'No.' })
+  assert.deepEqual((await banco({ fallo: { ...P, codigo: 'missing_loads', texto: 'No.' } })).s.estado.fallo, { ...P, codigo: 'missing_loads', texto: 'No.' })
   assert.deepEqual((await banco({ fallo: { ...P, codigo: 3, texto: 'No.' } })).s.estado.fallo, { ...P, texto: 'No.' })
 })
 

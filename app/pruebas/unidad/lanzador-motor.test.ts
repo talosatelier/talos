@@ -41,7 +41,7 @@ let contador = 0
 async function montar(t: TestContext, o: Ajustes = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'lanzador-motor-'))
   const proyecto = join(raiz, 'proyecto')
-  const estado = join(raiz, 'estado')
+  const estado = join(raiz, 'state')
   const home = join(raiz, 'home')
   const datos = join(raiz, 'datos')
   const temporal = join(raiz, 'tmp')
@@ -57,7 +57,7 @@ async function montar(t: TestContext, o: Ajustes = {}) {
   writeFileSync(registro, '')
   const conf = join(raiz, 'pega.json')
   writeFileSync(conf, JSON.stringify({ registro, entradas: o.entradas ?? {}, terco: o.terco ?? false, sinTalos: o.sinTalos ?? false }))
-  const motor: Orden = { orden: process.execPath, args: [PEGA, '--pega-config', conf], env: { TALOS_MOTOR_PEGA: '1' } }
+  const motor: Orden = { orden: process.execPath, args: [PEGA, '--pega-config', conf], env: { TALOS_ENGINE_FAKE: '1' } }
   const abierto = { carpeta: proyecto as string | null, estado: estado as string | null }
   const todos: Lanzador[] = []
   const nuevo = async () => {
@@ -139,16 +139,16 @@ test('lanza el motor con lo de §3: la clave solo por su entrada, TALOS con la r
   // La clave no va en el entorno ni en los argumentos del motor, ni nada heredado de quien arranca la aplicación.
   assert.ok(!JSON.stringify(a!.env).includes(CLAVE) && !JSON.stringify(a!.argv).includes(CLAVE))
   assert.ok(!Object.keys(a!.env).some((k) => /ANTHROPIC|OPENAI|NODE_OPTIONS/.test(k)), Object.keys(a!.env).join(','))
-  assert.equal(a!.env.TALOS_MOTOR_PEGA, '1')
+  assert.equal(a!.env.TALOS_ENGINE_FAKE, '1')
   assert.equal(a!.cwd, m.proyecto)
-  assert.deepEqual(a!.herramientas_talos.args.slice(-2), ['--raiz', m.proyecto])
-  assert.equal(a!.herramientas_talos.env.TALOS_ESTADO, m.estado)
+  assert.deepEqual(a!.herramientas_talos.args.slice(-2), ['--root', m.proyecto])
+  assert.equal(a!.herramientas_talos.env.TALOS_STATE, m.estado)
   assert.deepEqual(a!.topes, { vueltas: 10, gasto_usd: 2 })
   assert.equal(a!.permisos, 'normal')
   assert.deepEqual(a!.encierro, { programa: '/usr/bin/bwrap-de-pega' })
   // Las instrucciones: el perfil, TALOS en este proyecto y la habilidad entera (el motor no carga skills).
   assert.match(a!.instrucciones, /# TALOS agent: Diseñadora/)
-  assert.match(a!.instrucciones, /carpeta_base/)
+  assert.match(a!.instrucciones, /base_folder/)
   assert.ok(a!.instrucciones.includes(readFileSync(HABILIDAD, 'utf8').trim().slice(0, 200)), 'lleva la habilidad')
   const inicio = await m.hasta((e) => e.tipo === 'agente.inicio')
   assert.equal(inicio.tipo === 'agente.inicio' && inicio.modelo, 'caro-1')
@@ -227,7 +227,7 @@ test('permisos por la misma tarjeta: fuera del proyecto y escribir en el estado 
   // La primera respuesta acaba después de escribir: se espera a ella para no confundirla con la segunda.
   await m.hasta(estadoDe(agente, 'espera_mensaje'))
   const n = m.eventos.length
-  dato(await m.pedir('agente.mensaje', { agente, texto: 'Otro [pega:permiso dos.txt] y [pega:fuera /etc/talos-pega.txt] y [pega:permiso ' + join(m.estado, 'recibo.json') + '] y [pega:malo]' }))
+  dato(await m.pedir('agente.mensaje', { agente, texto: 'Otro [pega:permiso dos.txt] y [pega:fuera /etc/talos-pega.txt] y [pega:permiso ' + join(m.estado, 'receipt.json') + '] y [pega:malo]' }))
   await esperar(() => existsSync(join(m.proyecto, 'dos.txt')), 8000, 'lo recordado pasa sin preguntar')
   await m.hasta((e) => e.tipo === 'agente.fin_respuesta' && m.eventos.indexOf(e) > n)
   // El mal formado se dice y se le contesta que no.
@@ -236,7 +236,7 @@ test('permisos por la misma tarjeta: fuera del proyecto y escribir en el estado 
   const negados = m.pega().filter((x) => x.que === 'permiso_contestado' && (x.d as { decision: string }).decision === 'no').map((x) => (x.d as { motivo: string }).motivo)
   assert.deepEqual(negados, ['Outside the project folder: not allowed.', 'The TALOS state folder is read, not written: only the TALOS commands change it.', 'Malformed permission request.'])
   assert.equal(existsSync('/etc/talos-pega.txt'), false)
-  assert.equal(existsSync(join(m.estado, 'recibo.json')), false)
+  assert.equal(existsSync(join(m.estado, 'receipt.json')), false)
 })
 
 test('una orden de terminal se pregunta siempre que nombre la carpeta de estado, aunque la terminal esté recordada; un no llega con su motivo', async (t) => {
@@ -362,7 +362,7 @@ test('fotos: se guardan en el proyecto y el motor recibe dónde está cada una y
   await lanzar(m, 'Como esta', { fotos: [{ tipo: 'image/png', datos: PNG, comentario: 'La curva' }], preparar: true })
   await m.hasta((e) => e.tipo === 'agente.fin_respuesta')
   const msj = m.pega().find((x) => x.que === 'mensaje') as { bloques: { texto?: string; imagen?: string; huella?: string }[] }
-  const ruta = /saved in (encargo\/fotos-[^/]+\/foto-1\.png)/.exec(msj.bloques[0]!.texto!)![1]!
+  const ruta = /saved in (brief\/photos-[^/]+\/foto-1\.png)/.exec(msj.bloques[0]!.texto!)![1]!
   assert.match(msj.bloques[0]!.texto!, /“La curva”/)
   assert.equal(msj.bloques[1]!.huella, createHash('sha256').update(PNG).digest('hex'))
   assert.match(msj.bloques[2]!.texto!, /Como esta/)

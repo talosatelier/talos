@@ -261,7 +261,7 @@ export class Datos {
         errorConjunto = textoDe(c.reason)
         if (esPasajero(c.reason)) pasajero = true
         // El conjunto desapareció entre una petición y otra: se vuelve a pedir la lista (una vez).
-        if (c.reason instanceof ErrorServicio && c.reason.codigo === 'no_existe' && !this.tras404) {
+        if (c.reason instanceof ErrorServicio && c.reason.codigo === 'not_found' && !this.tras404) {
           this.tras404 = true
           this.otraCarga = true
         }

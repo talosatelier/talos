@@ -24,26 +24,26 @@ function montar(t: TestContext) {
 test('empaquetada: todo sale de sus recursos, y las variables no lo cambian; sin recursos, nada', (t) => {
   const { raiz, poner, en } = montar(t)
   const otro = poner('otro/talos-mcp')
-  const env = { TALOS_MCP_BIN: otro, TALOS_BIN: otro, TALOS_HABILIDAD: otro, TALOS_EJECUTORES: otro }
+  const env = { TALOS_MCP_BIN: otro, TALOS_BIN: otro, TALOS_SKILL: otro, TALOS_EXECUTORS: otro }
   const q = { env, empaquetada: true, ...en }
   assert.deepEqual(buscarProgramas(q), { talos: null, talosMcp: null, habilidad: null, ejecutores: null, python: null, trabajadores: null, path: [] })
   const talos = poner('resources/talos')
   const mcp = poner('resources/talos-mcp')
   const habilidad = poner('resources/skill/SKILL.md', 0o644)
   poner('resources/workers/talos_trabajadores/__init__.py', 0o644)
-  // El Python llega con «talos preparar»: hasta entonces no hay generador.
+  // El Python llega con «talos setup»: hasta entonces no hay generador.
   assert.deepEqual(buscarProgramas(q), { talos, talosMcp: mcp, habilidad, ejecutores: null, python: null, trabajadores: null, path: [en.recursos] })
   const datos = 'casa/.local/share/talos'
   const py = poner(`${datos}/python/ent1/python/bin/python3.10`)
-  poner(`${datos}/programa/paq1/workers/correr.py`, 0o644)
-  const instalado = join(raiz, datos, 'instalado.json')
-  writeFileSync(instalado, JSON.stringify({ formato: 'talos-instalado/1', paquete: 'paq1', version: '1', commit: 'c', entorno: 'ent1' }))
-  assert.deepEqual([buscarProgramas(q).python, buscarProgramas(q).trabajadores], [py, join(raiz, datos, 'programa', 'paq1', 'workers')])
-  // What a TALOS from before the folders were renamed prepared still works until `talos preparar` runs again.
-  renameSync(join(raiz, datos, 'programa', 'paq1', 'workers'), join(raiz, datos, 'programa', 'paq1', 'trabajadores'))
-  assert.equal(buscarProgramas(q).trabajadores, join(raiz, datos, 'programa', 'paq1', 'trabajadores'))
+  poner(`${datos}/program/paq1/workers/correr.py`, 0o644)
+  const instalado = join(raiz, datos, 'installed.json')
+  writeFileSync(instalado, JSON.stringify({ format: 'talos-installed/1', package: 'paq1', version: '1', commit: 'c', environment: 'ent1' }))
+  assert.deepEqual([buscarProgramas(q).python, buscarProgramas(q).trabajadores], [py, join(raiz, datos, 'program', 'paq1', 'workers')])
+  // What a TALOS from before the folders were renamed prepared still works until `talos setup` runs again.
+  renameSync(join(raiz, datos, 'program', 'paq1', 'workers'), join(raiz, datos, 'program', 'paq1', 'trabajadores'))
+  assert.equal(buscarProgramas(q).trabajadores, join(raiz, datos, 'program', 'paq1', 'trabajadores'))
   // Un id que no es un nombre de carpeta no sale de la de datos.
-  writeFileSync(instalado, JSON.stringify({ formato: 'talos-instalado/1', paquete: '../x', version: '1', commit: 'c', entorno: 'ent1' }))
+  writeFileSync(instalado, JSON.stringify({ format: 'talos-installed/1', package: '../x', version: '1', commit: 'c', environment: 'ent1' }))
   assert.equal(buscarProgramas(q).python, null)
   assert.equal(buscarProgramas({ ...q, recursos: '' }).talosMcp, null)
 })
@@ -89,7 +89,7 @@ test('la carpeta de estado de serie es la misma que usa `talos` (core/talos-nucl
   assert.equal(estadoDeSerie({}, '/casa'), '/casa/.local/state/talos')
   assert.equal(estadoDeSerie({ XDG_STATE_HOME: '/x' }, '/casa'), '/x/talos')
   assert.equal(estadoDeSerie({ XDG_STATE_HOME: 'relativa' }, '/casa'), '/casa/.local/state/talos')
-  assert.equal(estadoDeSerie({ TALOS_ESTADO: '/e', XDG_STATE_HOME: '/x' }, '/casa'), '/e')
+  assert.equal(estadoDeSerie({ TALOS_STATE: '/e', XDG_STATE_HOME: '/x' }, '/casa'), '/e')
   assert.equal(conDelante(['/a'], '/b:/c'), '/a:/b:/c')
   assert.equal(conDelante(['/a'], undefined), '/a')
 })

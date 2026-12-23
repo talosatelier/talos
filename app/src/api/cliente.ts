@@ -56,8 +56,8 @@ export class Cliente {
         const j = (await r.json()) as unknown
         if (j && typeof j === 'object' && !Array.isArray(j)) {
           const o = j as Record<string, unknown>
-          if (typeof o.codigo === 'string') codigo = o.codigo
-          if (typeof o.texto === 'string') texto = o.texto
+          if (typeof o.code === 'string') codigo = o.code
+          if (typeof o.text === 'string') texto = o.text
         }
       } catch (e) {
         if (esAbortado(e)) throw e
@@ -81,22 +81,22 @@ export class Cliente {
   }
 
   salud(señal?: AbortSignal): Promise<Salud> {
-    return this.json('/api/v1/salud', leerSalud, señal)
+    return this.json('/api/v1/health', leerSalud, señal)
   }
   proyecto(señal?: AbortSignal): Promise<Proyecto> {
-    return this.json('/api/v1/proyecto', leerProyecto, señal)
+    return this.json('/api/v1/project', leerProyecto, señal)
   }
   conjunto(id: string, señal?: AbortSignal): Promise<ConjuntoServido> {
-    return this.json(`/api/v1/conjuntos/${encodeURIComponent(id)}`, leerConjunto, señal)
+    return this.json(`/api/v1/assemblies/${encodeURIComponent(id)}`, leerConjunto, señal)
   }
   recibos(conjunto: string, señal?: AbortSignal): Promise<Recibos> {
-    return this.json(`/api/v1/recibos?conjunto=${encodeURIComponent(conjunto)}`, leerRecibos, señal)
+    return this.json(`/api/v1/receipts?assembly=${encodeURIComponent(conjunto)}`, leerRecibos, señal)
   }
   recibo(id: string, señal?: AbortSignal): Promise<ReciboEntero> {
-    return this.json(`/api/v1/recibos/${encodeURIComponent(id)}`, leerRecibo, señal)
+    return this.json(`/api/v1/receipts/${encodeURIComponent(id)}`, leerRecibo, señal)
   }
   async malla(id: string, señal?: AbortSignal): Promise<ArrayBuffer> {
-    const r = await this.pedir(`/api/v1/mallas/${encodeURIComponent(id)}`, señal)
+    const r = await this.pedir(`/api/v1/meshes/${encodeURIComponent(id)}`, señal)
     try {
       return await r.arrayBuffer()
     } catch (e) {
@@ -104,13 +104,13 @@ export class Cliente {
       throw new MallaCortada(t('datos.mallaCortada'))
     }
   }
-  /** §9.3. Un servicio sin esta ruta (o un conjunto que ya no existe) da 404 `no_existe`. */
+  /** §9.3. Un servicio sin esta ruta (o un conjunto que ya no existe) da 404 `not_found`. */
   simulaciones(conjunto: string, señal?: AbortSignal): Promise<Simulaciones> {
-    return this.json(`/api/v1/simulaciones?conjunto=${encodeURIComponent(conjunto)}`, (j) => leerSimulaciones(j, conjunto), señal)
+    return this.json(`/api/v1/simulations?assembly=${encodeURIComponent(conjunto)}`, (j) => leerSimulaciones(j, conjunto), señal)
   }
   /** §9.4: los bytes de un fichero de datos de una simulación (se cortan si no son los de su huella, como las mallas). */
   async datos(id: string, señal?: AbortSignal): Promise<ArrayBuffer> {
-    const r = await this.pedir(`/api/v1/datos/${encodeURIComponent(id)}`, señal)
+    const r = await this.pedir(`/api/v1/data/${encodeURIComponent(id)}`, señal)
     try {
       return await r.arrayBuffer()
     } catch (e) {
@@ -125,7 +125,7 @@ export class Cliente {
    * Devuelve cuando el flujo se cierra; lanza SinServicio si no se pudo abrir.
    */
   async eventos(alConectar: () => void, alCambio: (rutas: string[]) => void, señal: AbortSignal): Promise<void> {
-    const r = await this.pedir('/api/v1/eventos', señal)
+    const r = await this.pedir('/api/v1/events', señal)
     if (!r.body) throw new SinServicio(t('datos.sinFlujo'))
     const lector = r.body.pipeThrough(new TextDecoderStream()).getReader()
     const sse = new LectorSse()
@@ -135,7 +135,7 @@ export class Cliente {
         const { value, done } = await lector.read()
         if (done) return
         for (const e of sse.meter(value)) {
-          if (e.evento !== 'cambio') continue
+          if (e.evento !== 'change') continue
           try {
             const d = JSON.parse(e.datos) as { rutas?: unknown }
             alCambio(Array.isArray(d?.rutas) ? d.rutas.filter((x): x is string => typeof x === 'string') : [])

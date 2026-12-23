@@ -77,7 +77,7 @@ export class Aparte {
         decir(new SinRespuesta(tr('resto.disco.noContesta')))
         return
       }
-      const h = spawn(this.orden.orden, this.orden.args, { env: { ...this.orden.env, TALOS_VENTANA_IDIOMA: idioma() }, stdio: ['pipe', 'pipe', 'pipe'] })
+      const h = spawn(this.orden.orden, this.orden.args, { env: { ...this.orden.env, TALOS_APP_LANGUAGE: idioma() }, stdio: ['pipe', 'pipe', 'pipe'] })
       this.vivos.add(h)
       let salida = ''
       let dijo = ''

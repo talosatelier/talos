@@ -53,7 +53,7 @@ export function CajonResultado({ resumen, entero, error, viejo, noCoinciden, alV
           <span className="insignia" data-veredicto={resumen.veredicto ?? ''} data-tono={e.tono}>{e.palabra}</span>
         </div>
         {resumen.mensaje !== null && <p className="mensaje">{resumen.mensaje}</p>}
-        {(e.caducado || e.versionAnterior || e.cotejo || e.incompleta || viejo || resumen.veredicto === 'pasa' || e.noCoinciden > 0 || e.contradicho || e.versionDesconocida || e.completoDesconocido) && (
+        {(e.caducado || e.versionAnterior || e.cotejo || e.incompleta || viejo || resumen.veredicto === 'passes' || e.noCoinciden > 0 || e.contradicho || e.versionDesconocida || e.completoDesconocido) && (
           <div className="cajon__marcas">
             {e.noCoinciden > 0 && <span className="insignia insignia--mirar" data-marca="no-coinciden">{t('cajon.noCoinciden', { texto: textoNoCoinciden(e.noCoinciden) })}</span>}
             {e.caducado && <span className="insignia insignia--mirar" data-marca="caducado">{t('cajon.caducado', { texto: textoCaducado() })}</span>}
@@ -64,7 +64,7 @@ export function CajonResultado({ resumen, entero, error, viejo, noCoinciden, alV
             {e.incompleta && <span className="insignia insignia--mirar" data-marca="incompleta">{textoIncompleta()}</span>}
             {e.completoDesconocido && <span className="insignia insignia--mirar" data-marca="completo-desconocido">{textoCompletoDesconocido()}</span>}
             {viejo && <span className="insignia insignia--mirar" data-marca="viejo">{textoViejo()}</span>}
-            {resumen.veredicto === 'pasa' && e.tono !== 'bien' && (
+            {resumen.veredicto === 'passes' && e.tono !== 'bien' && (
               <span className="insignia insignia--contorno" data-marca="sin-confirmar">{t('cajon.sinConfirmar')}</span>
             )}
           </div>

@@ -3,7 +3,7 @@
 # Electron (las dos sin pantalla). Sale con el código del primer paso que falle.
 #
 #   bash probar.sh                 todo
-#   bash probar.sh --sin-instalar  sin `npm ci` (con node_modules ya puesto)
+#   bash probar.sh --no-install  sin `npm ci` (con node_modules ya puesto)
 #
 # El CI solo corre los tipos y las unitarias: esto se corre en el equipo y su resultado se escribe en la PR (D-094).
 set -u
@@ -12,7 +12,7 @@ cd "$(dirname "$0")"
 instalar=1
 for a in "$@"; do
   case "$a" in
-    --sin-instalar) instalar=0 ;;
+    --no-install) instalar=0 ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done

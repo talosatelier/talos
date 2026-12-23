@@ -1,4 +1,4 @@
-// El motor de TALOS (`talos-motor/1`, contracts/ventana/MOTOR.md §3 y §4; D-230): el bucle de un agente con cualquier modelo de
+// El motor de TALOS (`talos-motor/1`, contracts/app/MOTOR.md §3 y §4; D-230): el bucle de un agente con cualquier modelo de
 // la lista, sin Claude Code. Habla con el lanzador por stdin/stdout (una línea JSON por mensaje; stderr es registro), con el
 // modelo por HTTP (API de mensajes de Anthropic o chat completions), ejecuta sus herramientas encerradas, pide permiso, lleva
 // vueltas, gasto y contexto, y guarda la sesión en disco. No enseña nada, no lee `cuentas.json` y no elige carpeta, proveedor
@@ -630,7 +630,7 @@ class Motor {
 }
 
 // Los textos que ve la persona, en el idioma de la app (se lo pasa el lanzador).
-const idiomaDado = process.env.TALOS_VENTANA_IDIOMA
+const idiomaDado = process.env.TALOS_APP_LANGUAGE
 if (esIdioma(idiomaDado)) ponerIdioma(idiomaDado)
 const motor = new Motor()
 let resto = ''

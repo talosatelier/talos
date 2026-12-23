@@ -40,22 +40,22 @@ function vec3(v: unknown): v is Vec3 {
 export function formasDeFicha(ficha: unknown): FormasLeidas {
   const primitivas: Primitiva[] = []
   const descartadas: string[] = []
-  const formas = (ficha as { formas?: unknown } | null)?.formas
+  const formas = (ficha as { shapes?: unknown } | null)?.shapes
   if (!Array.isArray(formas) || formas.length === 0) {
     return { primitivas, descartadas: [t('formas.sinFormas')] }
   }
   formas.forEach((f: Record<string, unknown>, i: number) => {
-    const parte = typeof f?.parte === 'string' ? f.parte : 'no part'
-    if (f?.tipo === 'caja' && vec3(f.min) && vec3(f.max) && f.min.every((x, k) => x < (f.max as Vec3)[k]!)) {
+    const parte = typeof f?.component_part === 'string' ? f.component_part : 'no part'
+    if (f?.type === 'box' && vec3(f.min) && vec3(f.max) && f.min.every((x, k) => x < (f.max as Vec3)[k]!)) {
       primitivas.push({ tipo: 'caja', parte, min: f.min, max: f.max })
     } else if (
-      f?.tipo === 'cilindro' && vec3(f.centro) && vec3(f.eje) && Math.hypot(...f.eje) > 0 &&
-      typeof f.radio === 'number' && f.radio > 0 && typeof f.largo === 'number' && f.largo > 0
+      f?.type === 'cylinder' && vec3(f.center) && vec3(f.axis) && Math.hypot(...f.axis) > 0 &&
+      typeof f.radius === 'number' && f.radius > 0 && typeof f.length === 'number' && f.length > 0
     ) {
-      const l = Math.hypot(...f.eje)
-      primitivas.push({ tipo: 'cilindro', parte, base: f.centro, eje: [f.eje[0] / l, f.eje[1] / l, f.eje[2] / l], radio: f.radio, largo: f.largo })
+      const l = Math.hypot(...f.axis)
+      primitivas.push({ tipo: 'cilindro', parte, base: f.center, eje: [f.axis[0] / l, f.axis[1] / l, f.axis[2] / l], radio: f.radius, largo: f.length })
     } else {
-      descartadas.push(t('formas.formaMala', { i: i + 1, tipo: String(f?.tipo) }))
+      descartadas.push(t('formas.formaMala', { i: i + 1, tipo: String(f?.type) }))
     }
   })
   return { primitivas, descartadas }

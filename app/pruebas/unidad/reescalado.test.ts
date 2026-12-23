@@ -1,5 +1,5 @@
 // Cambiar la fuerza de una simulación ya hecha (F1), sin pantalla: qué simulación se deja reescalar (la clave
-// `presentacion.reescalar_carga`, pasada tal cual por la puerta de la lista) y por qué no; k = F′/F; el paso del
+// `presentation.rescale_load`, pasada tal cual por la puerta de la lista) y por qué no; k = F′/F; el paso del
 // deslizador; lo que se escribe en la casilla; y los textos que lo dicen. Fixture: la garra de E0 con la forma de la
 // lista del servicio de verdad (registros de F1: `lista_con_clave.json`), con los textos largos recortados.
 import test from 'node:test'
@@ -18,32 +18,32 @@ const H = (c: string) => c.repeat(64)
 /** La lista de «pie_garras» como la sirve talos-ventana con la clave añadida (números de verdad; textos recortados). */
 function lista(): J {
   return {
-    avisos: [], conjunto: 'pie_garras', formato: 'talos-ventana-simulaciones/1',
-    simulaciones: [{
-      id: 'garra_central_tensiones', tipo: 'elementos_finitos', titulo: 'Tensiones en la garra central', pieza: 'garra_central',
-      generado: '2026-12-04T22:26:45+01:00', al_dia: true,
-      programas: [{ nombre: 'gmsh', version: '4.15.2', licencia: 'GPL-2.0-or-later' }],
-      supuestos: ['Fuerza: 10 N hacia +z ([0.0, 0.0, 10.0] N) (supuesto)'],
-      no_cubre: ['Elasticidad lineal: sin contacto, sin pandeo.'],
-      comprobacion: { texto: 'Voladizo contra su fórmula', error_pct: 0.2582499205282224 },
-      numeros: [{ nombre: 'von Mises máximo', valor: 9.843, unidad: 'MPa', nota: 'en la punta' }],
-      malla: { sistema: 'pieza', unidad: 'mm', n_vertices: 4280, n_triangulos: 8556, vertices: { bytes: 51360, id: H('a') }, triangulos: { bytes: 102672, id: H('b') } },
-      campos: [
-        { id: 'von_mises', nombre: 'Tensión de von Mises', unidad: 'MPa', componentes: 1, min: 0.00975936558097601, max: 9.843033790588379, tope_escala: 3.5, datos: { bytes: 17120, id: H('c') } },
-        { id: 'desplazamiento', nombre: 'Desplazamiento', unidad: 'mm', componentes: 3, min: 0.0, max: 0.010531879961490631, tope_escala: null, datos: { bytes: 51360, id: H('d') } },
+    warnings: [], assembly: 'pie_garras', format: 'talos-app-simulations/1',
+    simulations: [{
+      id: 'garra_central_tensiones', type: 'finite_elements', title: 'Tensiones en la garra central', part: 'garra_central',
+      generated_at: '2026-12-04T22:26:45+01:00', up_to_date: true,
+      programs: [{ name: 'gmsh', version: '4.15.2', license: 'GPL-2.0-or-later' }],
+      assumptions: ['Fuerza: 10 N hacia +z ([0.0, 0.0, 10.0] N) (supuesto)'],
+      does_not_cover: ['Elasticidad lineal: sin contacto, sin pandeo.'],
+      check: { text: 'Voladizo contra su fórmula', error_pct: 0.2582499205282224 },
+      numbers: [{ name: 'von Mises máximo', value: 9.843, unit: 'MPa', note: 'en la punta' }],
+      mesh: { frame: 'part', unit: 'mm', n_vertices: 4280, n_triangles: 8556, vertices: { bytes: 51360, id: H('a') }, triangles: { bytes: 102672, id: H('b') } },
+      fields: [
+        { id: 'von_mises', name: 'Tensión de von Mises', unit: 'MPa', components: 1, min: 0.00975936558097601, max: 9.843033790588379, scale_cap: 3.5, data: { bytes: 17120, id: H('c') } },
+        { id: 'desplazamiento', name: 'Desplazamiento', unit: 'mm', components: 3, min: 0.0, max: 0.010531879961490631, scale_cap: null, data: { bytes: 51360, id: H('d') } },
       ],
-      imagenes: [],
-      presentacion: {
-        campo: 'von_mises', deformada: { campo: 'desplazamiento', factor: 140, contorno_sin_deformar: true },
-        vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, aristas: false, luces: true,
-        reescalar_carga: { lineal: true, min: 1, max: 50 },
+      images: [],
+      presentation: {
+        field: 'von_mises', deformed: { field: 'desplazamiento', factor: 140, undeformed_outline: true },
+        view: { from: [0, -1, 0], up: [0, 0, 1] }, edges: false, lights: true,
+        rescale_load: { linear: true, min: 1, max: 50 },
       },
-      cargas: [{ tipo: 'fuerza', punto: [97.84372810764768, 0.04453102779550892, 6.089838833561421], vector: [0.0, 0.0, 10.0], unidad: 'N', texto: '10 N hacia arriba en la punta (supuesto)' }],
-      apoyos: [{ tipo: 'empotrado', texto: 'raíz empotrada (supuesto)', vertices: { bytes: 4280, id: H('e') } }],
+      loads: [{ type: 'force', point: [97.84372810764768, 0.04453102779550892, 6.089838833561421], vector: [0.0, 0.0, 10.0], unit: 'N', text: '10 N hacia arriba en la punta (supuesto)' }],
+      support_points: [{ type: 'fixed', text: 'raíz empotrada (supuesto)', vertices: { bytes: 4280, id: H('e') } }],
     }],
   }
 }
-const sim = (j: J) => j.simulaciones[0] as J
+const sim = (j: J) => j.simulations[0] as J
 /** La simulación tras la puerta de la lista (validar.ts), como la usa la página. */
 function porLaPuerta(j: J): Simulacion {
   const r = leerSimulaciones(j, 'pie_garras')
@@ -54,7 +54,7 @@ const GARRA: Reescalable = { fuerza: 10, unidad: 'N', min: 1, max: 50 }
 
 test('la clave pasa tal cual por la puerta de la lista y la garra se deja reescalar de 1 a 50 N desde 10 N', () => {
   const s = porLaPuerta(lista())
-  assert.deepEqual(s.presentacion!.reescalar_carga, { lineal: true, min: 1, max: 50 })
+  assert.deepEqual(s.presentacion!.reescalar_carga, { linear: true, min: 1, max: 50 })
   assert.deepEqual(leerReescalado(s), { reescalable: GARRA, motivo: null })
   // Lo demás de la presentación, como siempre.
   assert.equal(s.presentacion!.deformada!.factor, 140)
@@ -62,36 +62,36 @@ test('la clave pasa tal cual por la puerta de la lista y la garra se deja reesca
 
 test('sin la clave (o con null) no hay reescalado ni motivo: todo como hoy, y la presentación sale sin ella', () => {
   const j = lista()
-  delete sim(j).presentacion.reescalar_carga
+  delete sim(j).presentation.rescale_load
   const s = porLaPuerta(j)
-  assert.equal('reescalar_carga' in s.presentacion!, false)
+  assert.equal('rescale_load' in s.presentacion!, false)
   assert.deepEqual(leerReescalado(s), { reescalable: null, motivo: null })
-  sim(j).presentacion.reescalar_carga = null
+  sim(j).presentation.rescale_load = null
   assert.deepEqual(leerReescalado(porLaPuerta(j)), { reescalable: null, motivo: null })
   // Sin presentación tampoco.
   const k = lista()
-  delete sim(k).presentacion
+  delete sim(k).presentation
   assert.deepEqual(leerReescalado(porLaPuerta(k)), { reescalable: null, motivo: null })
 })
 
 test('una clave mal formada no aparta la simulación: sale entera, sin reescalado y con el motivo en llano', () => {
   const casos: [string, (s: J) => void, RegExp][] = [
-    ['min > max', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 60, max: 50 } }, /«min» \(60\) no es menor que «max» \(50\)/],
-    ['min = max', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 10, max: 10 } }, /no es menor que «max»/],
-    ['negativos', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: -50, max: -1 } }, /«min» tiene que ser mayor que 0/],
-    ['min 0', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 0, max: 50 } }, /«min» tiene que ser mayor que 0/],
-    ['lineal: false', (s) => { s.presentacion.reescalar_carga = { lineal: false, min: 1, max: 50 } }, /«lineal» no es true/],
-    ['sin lineal', (s) => { s.presentacion.reescalar_carga = { min: 1, max: 50 } }, /«lineal» no es true/],
-    ['texto', (s) => { s.presentacion.reescalar_carga = 'de 1 a 50 N' }, /«reescalar_carga» no es un objeto/],
-    ['lista', (s) => { s.presentacion.reescalar_carga = [1, 50] }, /«reescalar_carga» no es un objeto/],
-    ['min en texto', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: '1', max: 50 } }, /«min» no es un número/],
-    ['1e999', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 1, max: Infinity } }, /«max» no es un número finito/],
-    ['NaN', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: Number.NaN, max: 50 } }, /«min» no es un número finito/],
-    ['falta max', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 1 } }, /falta «max»/],
-    ['dos cargas', (s) => { s.cargas = [s.cargas[0], { ...s.cargas[0], punto: [90, 0, 6] }] }, /tiene 2 cargas: solo se reescala con una/],
-    ['ninguna carga', (s) => { s.cargas = [] }, /no tiene ninguna carga/],
-    ['fuerza simulada fuera', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 20, max: 50 } }, /la fuerza simulada \(10 N\) no está entre «min» y «max» \(de 20 a 50 N\)/],
-    ['k de más de un millón', (s) => { s.presentacion.reescalar_carga = { lineal: true, min: 1, max: 1e8 } }, /más de un millón/],
+    ['min > max', (s) => { s.presentation.rescale_load = { linear: true, min: 60, max: 50 } }, /«min» \(60\) no es menor que «max» \(50\)/],
+    ['min = max', (s) => { s.presentation.rescale_load = { linear: true, min: 10, max: 10 } }, /no es menor que «max»/],
+    ['negativos', (s) => { s.presentation.rescale_load = { linear: true, min: -50, max: -1 } }, /«min» tiene que ser mayor que 0/],
+    ['min 0', (s) => { s.presentation.rescale_load = { linear: true, min: 0, max: 50 } }, /«min» tiene que ser mayor que 0/],
+    ['lineal: false', (s) => { s.presentation.rescale_load = { linear: false, min: 1, max: 50 } }, /«linear» no es true/],
+    ['sin lineal', (s) => { s.presentation.rescale_load = { min: 1, max: 50 } }, /«linear» no es true/],
+    ['text', (s) => { s.presentation.rescale_load = 'de 1 a 50 N' }, /«rescale_load» no es un objeto/],
+    ['lista', (s) => { s.presentation.rescale_load = [1, 50] }, /«rescale_load» no es un objeto/],
+    ['min en texto', (s) => { s.presentation.rescale_load = { linear: true, min: '1', max: 50 } }, /«min» no es un número/],
+    ['1e999', (s) => { s.presentation.rescale_load = { linear: true, min: 1, max: Infinity } }, /«max» no es un número finito/],
+    ['NaN', (s) => { s.presentation.rescale_load = { linear: true, min: Number.NaN, max: 50 } }, /«min» no es un número finito/],
+    ['falta max', (s) => { s.presentation.rescale_load = { linear: true, min: 1 } }, /falta «max»/],
+    ['dos cargas', (s) => { s.loads = [s.loads[0], { ...s.loads[0], point: [90, 0, 6] }] }, /tiene 2 cargas: solo se reescala con una/],
+    ['ninguna carga', (s) => { s.loads = [] }, /no tiene ninguna carga/],
+    ['fuerza simulada fuera', (s) => { s.presentation.rescale_load = { linear: true, min: 20, max: 50 } }, /la fuerza simulada \(10 N\) no está entre «min» y «max» \(de 20 a 50 N\)/],
+    ['k de más de un millón', (s) => { s.presentation.rescale_load = { linear: true, min: 1, max: 1e8 } }, /más de un millón/],
   ]
   for (const [nombre, romper, motivo] of casos) {
     const j = lista()
@@ -106,12 +106,12 @@ test('una clave mal formada no aparta la simulación: sale entera, sin reescalad
 
 test('una carga que no es una fuerza no se reescala (la puerta de la lista ya aparta la simulación entera)', () => {
   const j = lista()
-  sim(j).cargas[0].tipo = 'par'
-  assert.deepEqual(leerSimulaciones(j, 'pie_garras').raras.map((x) => x.campo), ['cargas[0].tipo'])
+  sim(j).loads[0].type = 'torque'
+  assert.deepEqual(leerSimulaciones(j, 'pie_garras').raras.map((x) => x.campo), ['loads[0].type'])
   // Si llegara (otra puerta), el motivo.
   const s = porLaPuerta(lista())
-  const otra = { ...s, cargas: [{ ...s.cargas[0]!, tipo: 'par' as 'fuerza' }] }
-  assert.deepEqual(leerReescalado(otra), { reescalable: null, motivo: 'la carga es «par», no una fuerza' })
+  const otra = { ...s, cargas: [{ ...s.cargas[0]!, tipo: 'torque' as 'fuerza' }] }
+  assert.deepEqual(leerReescalado(otra), { reescalable: null, motivo: 'la carga es «torque», no una fuerza' })
 })
 
 test('k = F′/F, exactamente 1 a la fuerza con que se simuló', () => {

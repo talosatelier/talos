@@ -1,25 +1,25 @@
 // «Abrir otro proyecto» y el tema oscuro con el servidor de verdad (talos-ventana, en Rust) sobre dos proyectos de
 // verdad. Solo corre si se le dan:
 //
-//   TALOS_REAL_SERVIDOR=<talos-ventana> TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=<carpeta>] \
-//   TALOS_REAL_PROYECTO_2=<otra carpeta> [TALOS_REAL_ESTADO_2=<carpeta>] \
+//   TALOS_REAL_SERVER=<talos-ventana> TALOS_REAL_PROJECT=<carpeta> [TALOS_REAL_STATE=<carpeta>] \
+//   TALOS_REAL_PROJECT_2=<otra carpeta> [TALOS_REAL_STATE_2=<carpeta>] \
 //     npx playwright test --config pruebas/electron/playwright.config.ts ajustes-real
 //
-// Con TALOS_CAPTURAS=<carpeta> deja la app entera en oscuro con cada proyecto, a 1920×1080 y a 1440×900.
+// Con TALOS_SCREENSHOTS=<carpeta> deja la app entera en oscuro con cada proyecto, a 1920×1080 y a 1440×900.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { esperarDibujo, expect, lanzarApp, test, vivo } from './ayuda.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const servidor = process.env.TALOS_REAL_SERVIDOR ?? ''
-const p1 = process.env.TALOS_REAL_PROYECTO ?? ''
-const e1 = process.env.TALOS_REAL_ESTADO ?? ''
-const p2 = process.env.TALOS_REAL_PROYECTO_2 ?? ''
-const e2 = process.env.TALOS_REAL_ESTADO_2 ?? ''
-const capturas = process.env.TALOS_CAPTURAS ?? ''
+const servidor = process.env.TALOS_REAL_SERVER ?? ''
+const p1 = process.env.TALOS_REAL_PROJECT ?? ''
+const e1 = process.env.TALOS_REAL_STATE ?? ''
+const p2 = process.env.TALOS_REAL_PROJECT_2 ?? ''
+const e2 = process.env.TALOS_REAL_STATE_2 ?? ''
+const capturas = process.env.TALOS_SCREENSHOTS ?? ''
 
-test.skip(servidor === '' || p1 === '' || p2 === '', 'sin TALOS_REAL_SERVIDOR, TALOS_REAL_PROYECTO y TALOS_REAL_PROYECTO_2')
+test.skip(servidor === '' || p1 === '' || p2 === '', 'sin TALOS_REAL_SERVER, TALOS_REAL_PROJECT y TALOS_REAL_PROJECT_2')
 
 const nombre = (p: string) => basename(dirname(p))
 
@@ -29,9 +29,9 @@ for (const tamano of ['1920x1080', '1440x900']) {
     const datos = mkdtempSync(join(tmpdir(), 'talos-ventana-datos-real-'))
     mkdirSync(datos, { recursive: true })
     writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'oscuro', acento: 'azul', letra: 'normal' }))
-    const args = ['--proyecto', p1, '--servidor', servidor, '--tamano', tamano]
-    if (e1 !== '') args.push('--estado', e1)
-    const { app, ventana, errores } = await lanzarApp(args, { TALOS_VENTANA_DATOS: datos })
+    const args = ['--project', p1, '--server', servidor, '--size', tamano]
+    if (e1 !== '') args.push('--state', e1)
+    const { app, ventana, errores } = await lanzarApp(args, { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 60_000 })

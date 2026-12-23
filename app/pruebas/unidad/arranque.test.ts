@@ -8,24 +8,24 @@ import {
 const CLAVE = 'c'.repeat(64)
 
 test('opciones: con espacio, con = y el programa de la variable', () => {
-  const o = leerOpciones(['.', '--proyecto', '/p', '--estado=/e', '--tamano', '1920x1080', '--inspect=0'], { TALOS_VENTANA_BIN: '/bin/tv' })
+  const o = leerOpciones(['.', '--project', '/p', '--state=/e', '--size', '1920x1080', '--inspect=0'], { TALOS_APP_BIN: '/bin/tv' })
   assert.deepEqual(o, { proyecto: '/p', estado: '/e', servidor: '/bin/tv', tamano: { ancho: 1920, alto: 1080 } })
-  assert.equal(leerOpciones(['--servidor', '/a', '--proyecto', '/p'], { TALOS_VENTANA_BIN: '/b' }).servidor, '/a')
-  assert.deepEqual(leerOpciones(['--proyecto', '--estado', '/e'], {}), { proyecto: null, estado: '/e', servidor: null, tamano: null })
-  assert.equal(leerOpciones(['--tamano', 'grande'], {}).tamano, null)
+  assert.equal(leerOpciones(['--server', '/a', '--project', '/p'], { TALOS_APP_BIN: '/b' }).servidor, '/a')
+  assert.deepEqual(leerOpciones(['--project', '--state', '/e'], {}), { proyecto: null, estado: '/e', servidor: null, tamano: null })
+  assert.equal(leerOpciones(['--size', 'grande'], {}).tamano, null)
 })
 
 test('línea de arranque: válida y las que no', () => {
-  const buena = { formato: 'talos-ventana-arranque/1', url: 'http://127.0.0.1:41234', clave: CLAVE, version: '0.1.0', pid: 77 }
+  const buena = { format: 'talos-app-start/1', url: 'http://127.0.0.1:41234', key: CLAVE, version: '0.1.0', pid: 77 }
   assert.deepEqual(leerLineaArranque(JSON.stringify(buena)), { url: buena.url, clave: CLAVE, version: '0.1.0', pid: 77, puerto: 41234 })
   for (const mala of [
     'no json',
-    JSON.stringify({ ...buena, formato: 'otro/1' }),
+    JSON.stringify({ ...buena, format: 'otro/1' }),
     JSON.stringify({ ...buena, url: 'http://localhost:41234' }),
     JSON.stringify({ ...buena, url: 'http://127.0.0.1:0' }),
     JSON.stringify({ ...buena, url: 'http://127.0.0.1:99999' }),
-    JSON.stringify({ ...buena, clave: 'C'.repeat(64) }),
-    JSON.stringify({ ...buena, clave: 'c'.repeat(63) }),
+    JSON.stringify({ ...buena, key: 'C'.repeat(64) }),
+    JSON.stringify({ ...buena, key: 'c'.repeat(63) }),
     JSON.stringify({ ...buena, version: '' }),
     JSON.stringify({ ...buena, pid: 0 }),
     JSON.stringify({ ...buena, pid: 1.5 }),
@@ -38,8 +38,8 @@ test('línea de arranque: válida y las que no', () => {
 test('red: solo el paquete y el servicio en su puerto', () => {
   assert.equal(peticionPermitida('talos://ventana/index.html', 4000), true)
   assert.equal(peticionPermitida('talos://otra/index.html', 4000), false)
-  assert.equal(peticionPermitida('http://127.0.0.1:4000/api/v1/salud', 4000), true)
-  assert.equal(peticionPermitida('http://127.0.0.1:4001/api/v1/salud', 4000), false)
+  assert.equal(peticionPermitida('http://127.0.0.1:4000/api/v1/health', 4000), true)
+  assert.equal(peticionPermitida('http://127.0.0.1:4001/api/v1/health', 4000), false)
   assert.equal(peticionPermitida('http://127.0.0.1:4000/', null), false)
   assert.equal(peticionPermitida('http://localhost:4000/', 4000), false)
   assert.equal(peticionPermitida('https://127.0.0.1:4000/', 4000), false)

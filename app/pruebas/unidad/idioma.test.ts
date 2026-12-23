@@ -45,7 +45,7 @@ test('cada texto tiene en inglés los mismos huecos que en español, y es plural
 
 test('el inglés no lleva letras ni comillas del español', () => {
   // Lo que se nombra tal cual (una orden, un fichero del proyecto) va en su idioma: son nombres, no texto.
-  const NOMBRES = /talos preparar|PROYECTO\.md|perfiles\.json|Español/g
+  const NOMBRES = /talos setup|PROJECT\.md|perfiles\.json|Español/g
   for (const en of Object.values(GRUPOS_EN as Record<string, Grupo>)) {
     for (const [k, v] of Object.entries(en)) {
       for (const s of typeof v === 'string' ? [v] : [v.one, v.other]) {

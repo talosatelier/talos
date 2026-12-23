@@ -10,7 +10,7 @@ import { clave, limpiarSitio, limpiarTemporal, mirarSitios, verRaiz } from './si
 import { esIdioma, ponerIdioma } from '../../src/idioma/idioma.ts'
 
 // Lo que dice a la persona (por qué no se quita algo, por qué no se prepara el proyecto), en el idioma de la app.
-const idiomaDado = process.env.TALOS_VENTANA_IDIOMA
+const idiomaDado = process.env.TALOS_APP_LANGUAGE
 if (esIdioma(idiomaDado)) ponerIdioma(idiomaDado)
 
 const real = (r: string | null): string | null => {

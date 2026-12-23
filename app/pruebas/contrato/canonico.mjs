@@ -28,7 +28,7 @@ function leer(texto) {
     if (texto[i] === '}') { i++; return { t: 'o', v: pares } }
     for (;;) {
       espacios()
-      if (texto[i] !== '"') throw new ErrorJson('clave')
+      if (texto[i] !== '"') throw new ErrorJson('key')
       const k = cadena().v
       espacios()
       if (texto[i] !== ':') throw new ErrorJson(':')
@@ -38,7 +38,7 @@ function leer(texto) {
       espacios()
       if (texto[i] === ',') { i++; continue }
       if (texto[i] === '}') { i++; return { t: 'o', v: pares } }
-      throw new ErrorJson('objeto')
+      throw new ErrorJson('object')
     }
   }
   const lista = () => {
@@ -62,7 +62,7 @@ function leer(texto) {
   }
   const numero = () => {
     const m = /^-?(?:0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(texto.slice(i))
-    if (!m) throw new ErrorJson('valor')
+    if (!m) throw new ErrorJson('value')
     i += m[0].length
     if (m[1] === undefined && m[2] === undefined) return { t: 'i', v: BigInt(m[0]).toString() }
     const x = Number(m[0])

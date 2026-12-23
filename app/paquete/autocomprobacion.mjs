@@ -1,12 +1,12 @@
 // Autocomprobación de lo que acaba de construir empaquetar.sh, antes de darle su nombre final. Arranca cada paquete
 // sin pantalla (el AppImage tal cual, montado; el .deb desempaquetado con dpkg-deb) sobre un proyecto sintético y
 // exige: la barra dice las versiones que tocan, en el idioma del sistema (el AppImage se arranca en un sistema en inglés y
-// el .deb en uno en español: no depende del de quien empaqueta, y se ven los dos); /api/v1/salud del servicio de dentro contesta con la
+// el .deb en uno en español: no depende del de quien empaqueta, y se ven los dos); /api/v1/health del servicio de dentro contesta con la
 // versión esperada; el servicio que corre es el de dentro (/proc/<pid>/exe) y su sha256 es el del recién compilado.
 // Se entra por el puerto de depuración de la página (CDP): el del proceso principal (`--inspect`), por el que entra
 // `_electron` de Playwright, está apagado en el paquete (fusibles de Electron, que también se comprueban).
 //
-//   node paquete/autocomprobacion.mjs --appimage <f> --deb <f> --sha <sha256> --version <v> --version-servicio <v>
+//   node paquete/autocomprobacion.mjs --appimage <f> --deb <f> --sha <sha256> --version <v> --service-version <v>
 //
 // Sale con 0 si todo casa; con 1 y lo que no casa, si no. Nada en ~/.config: datos y XDG_CONFIG_HOME temporales.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
@@ -58,19 +58,19 @@ function mirarAsar(nombre, fichero) {
   exigir(version === o.version, `${nombre}: the package.json inside says ${version} (expected ${o.version})`)
 }
 
-/** Los programas que junta install/montar_programa.py: todos los de paquete.json, con su huella, y `talos` contesta. */
+/** Los programas que junta install/montar_programa.py: todos los de talos-package.json, con su huella, y `talos` contesta. */
 function mirarProgramas(nombre, recursos) {
-  const ficha = JSON.parse(readFileSync(join(recursos, 'paquete.json'), 'utf8'))
-  const malos = Object.entries(ficha.ficheros).filter(([f, h]) => !existsSync(join(recursos, f)) || sha256(join(recursos, f)) !== h)
-  exigir(malos.length === 0, `${nombre}: the ${Object.keys(ficha.ficheros).length} files of paquete.json, with their fingerprint${malos.length ? ` (wrong: ${malos.slice(0, 5).map(([f]) => f).join(', ')})` : ''}`)
-  const r = spawnSync(join(recursos, 'talos'), ['revisar', '--json'], { encoding: 'utf8', env: { ...process.env, TALOS_DATOS: join(tmp, 'sin-preparar') } })
+  const ficha = JSON.parse(readFileSync(join(recursos, 'talos-package.json'), 'utf8'))
+  const malos = Object.entries(ficha.files).filter(([f, h]) => !existsSync(join(recursos, f)) || sha256(join(recursos, f)) !== h)
+  exigir(malos.length === 0, `${nombre}: the ${Object.keys(ficha.files).length} files of talos-package.json, with their fingerprint${malos.length ? ` (wrong: ${malos.slice(0, 5).map(([f]) => f).join(', ')})` : ''}`)
+  const r = spawnSync(join(recursos, 'talos'), ['doctor', '--json'], { encoding: 'utf8', env: { ...process.env, TALOS_DATA: join(tmp, 'sin-preparar') } })
   let v = {}
   try {
     v = JSON.parse(r.stdout)
   } catch {
     // se dice abajo
   }
-  exigir(v.version === o.version && v.commit === ficha.commit && r.status === 1, `${nombre}: “talos revisar” says ${v.version} ${v.commit?.slice(0, 8)} and that it still has to be prepared (exits with ${r.status})`)
+  exigir(v.version === o.version && v.commit === ficha.commit && r.status === 1, `${nombre}: “talos doctor” says ${v.version} ${v.commit?.slice(0, 8)} and that it still has to be prepared (exits with ${r.status})`)
 }
 
 /**
@@ -112,7 +112,7 @@ function servicioDe(proyecto) {
     if (!/^\d+$/.test(d)) continue
     try {
       const argv = readFileSync(`/proc/${d}/cmdline`, 'utf8').split('\0')
-      if (!argv[0].endsWith('/talos-ventana') || argv[argv.indexOf('--proyecto') + 1] !== proyecto) continue
+      if (!argv[0].endsWith('/talos-ventana') || argv[argv.indexOf('--project') + 1] !== proyecto) continue
       const stat = readFileSync(`/proc/${d}/stat`, 'utf8')
       return { pid: Number(d), padre: Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]) }
     } catch {
@@ -124,15 +124,15 @@ function servicioDe(proyecto) {
 
 /** Lo que mira Electron para saber el idioma del sistema, puesto entero (lo que traiga quien empaqueta no cuenta). */
 const SISTEMA = { en: 'C.UTF-8', es: 'es_ES.UTF-8' }
-const enIdioma = (idioma) => ({ TALOS_VENTANA_IDIOMA: '', LANGUAGE: '', LC_ALL: '', LC_MESSAGES: '', LANG: SISTEMA[idioma] })
+const enIdioma = (idioma) => ({ TALOS_APP_LANGUAGE: '', LANGUAGE: '', LC_ALL: '', LC_MESSAGES: '', LANG: SISTEMA[idioma] })
 
-/** Arranca el ejecutable sin pantalla con un proyecto sintético y sin --servidor: debe usar el servicio de dentro. */
+/** Arranca el ejecutable sin pantalla con un proyecto sintético y sin --server: debe usar el servicio de dentro. */
 async function arrancar(nombre, ejecutable, idioma, env = {}) {
   const c = mkdtempSync(join(tmp, 'arranque-'))
   const { proyecto, estado } = crearProyecto(join(c, 'banco'), 'completo')
-  const app = spawn(ejecutable, [...SIN_PANTALLA, '--remote-debugging-port=0', '--proyecto', proyecto, '--estado', estado], {
+  const app = spawn(ejecutable, [...SIN_PANTALLA, '--remote-debugging-port=0', '--project', proyecto, '--state', estado], {
     stdio: ['ignore', 'ignore', 'pipe'],
-    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_BIN: '', TALOS_VENTANA_DATOS: join(c, 'datos'), XDG_CONFIG_HOME: join(c, 'config'), ...enIdioma(idioma), ...env },
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_BIN: '', TALOS_APP_DATA: join(c, 'datos'), XDG_CONFIG_HOME: join(c, 'config'), ...enIdioma(idioma), ...env },
   })
   const salida = new Promise((listo) => app.once('exit', listo))
   let dicho = ''
@@ -166,8 +166,8 @@ async function arrancar(nombre, ejecutable, idioma, env = {}) {
     // Las dos frases, con los textos de la propia app.
     const esperadas = tEn(idioma, 'app.versiones', { ventana: o.version }) + tEn(idioma, 'app.versiones.servicio', { servicio: o['version-servicio'] })
     exigir(versiones === esperadas, `${nombre}: with the system in “${idioma}”, the bar says “${versiones}” (expected “${esperadas}”)`)
-    const salud = await fetch(`${puente.url}/api/v1/salud`, { headers: { Authorization: `Bearer ${puente.clave}` } }).then((x) => x.json())
-    exigir(salud.version === o['version-servicio'], `${nombre}: /api/v1/salud of the service inside says version ${salud.version} (expected ${o['version-servicio']})`)
+    const salud = await fetch(`${puente.url}/api/v1/health`, { headers: { Authorization: `Bearer ${puente.clave}` } }).then((x) => x.json())
+    exigir(salud.version === o['version-servicio'], `${nombre}: /api/v1/health of the service inside says version ${salud.version} (expected ${o['version-servicio']})`)
     servicio = servicioDe(proyecto)
     const exe = servicio ? readlinkSync(`/proc/${servicio.pid}/exe`) : null
     const dentro = servicio ? join(dirname(readlinkSync(`/proc/${servicio.padre}/exe`)), 'resources', 'talos-ventana') : null

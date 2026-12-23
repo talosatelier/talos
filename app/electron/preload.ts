@@ -70,7 +70,7 @@ contextBridge.exposeInMainWorld(
   }),
 )
 
-// Exportar para los simuladores (contracts/ventana §9.10), con el mismo trato. `ensenar` no lleva nada: la carpeta la sabe el
+// Exportar para los simuladores (contracts/app §9.10), con el mismo trato. `ensenar` no lleva nada: la carpeta la sabe el
 // proceso principal.
 const exportado = ipcRenderer.invoke('talos:exportar:ahora') as Promise<{ turno?: number }>
 contextBridge.exposeInMainWorld(

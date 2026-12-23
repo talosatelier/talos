@@ -3,7 +3,7 @@
 // no arranca nada ni toca el disco.
 //
 // Empaquetada, el `talos-mcp` del paquete no vale: el AppImage se monta en una ruta distinta cada vez. Vale la copia que deja
-// «preparar» en la carpeta de datos (`<datos>/bin/talos-mcp`, lo mismo que dice `talos preparar` al acabar).
+// «preparar» en la carpeta de datos (`<data>/bin/talos-mcp`, lo mismo que dice `talos setup` al acabar).
 
 import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
@@ -30,7 +30,7 @@ export interface DeDondeConexion {
   /** El proyecto abierto y su carpeta de estado. */
   proyecto: string | null
   estado: string | null
-  /** La orden con la que se prepara TALOS, para decirla si falta (`'<AppImage>' preparar` o `talos preparar`). */
+  /** La orden con la que se prepara TALOS, para decirla si falta (`'<AppImage>' preparar` o `talos setup`). */
   preparar: string
 }
 
@@ -45,7 +45,7 @@ const ejecutable = (r: string): boolean => {
 
 /** La orden que prepara TALOS en este equipo, para pegarla en una terminal: el AppImage, escapado para sh (H9), o `talos`. */
 export function ordenPreparar(appimage: string | undefined): string {
-  return appimage ? `${paraTerminal(appimage)} preparar` : 'talos preparar'
+  return appimage ? `${paraTerminal(appimage)} setup` : 'talos setup'
 }
 
 export function conexionParaFuera(d: DeDondeConexion): { ok: ConexionMcp } | { error: { codigo: 'no_existe' | 'sin_talos'; texto: string } } {
@@ -59,9 +59,9 @@ export function conexionParaFuera(d: DeDondeConexion): { ok: ConexionMcp } | { e
   } else {
     orden = d.talosMcp && isAbsolute(d.talosMcp) && ejecutable(d.talosMcp) ? d.talosMcp : null
     if (!orden) return { error: { codigo: 'sin_talos', texto: tr('resto.mcp.sinMcp') } }
-    if (d.ejecutores) args.push('--ejecutores', d.ejecutores)
+    if (d.ejecutores) args.push('--executors', d.ejecutores)
   }
-  args.push('--raiz', d.proyecto)
+  args.push('--root', d.proyecto)
   // La misma carpeta de estado que la ventana: si no, los trabajos de tu agente no saldrían en ella.
-  return { ok: { orden, args, env: d.estado ? { TALOS_ESTADO: d.estado } : {}, proyecto: d.proyecto } }
+  return { ok: { orden, args, env: d.estado ? { TALOS_STATE: d.estado } : {}, proyecto: d.proyecto } }
 }

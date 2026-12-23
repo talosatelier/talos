@@ -6,7 +6,7 @@
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { escribirDeGolpe, leerFicheroNormal } from './fichero.ts'
 import { t } from '../src/idioma/idioma.ts'
@@ -41,7 +41,7 @@ function carpetaDeVerdad(ruta: string, que: QueCarpeta): Comprobado {
   return { ok: true, carpeta: real }
 }
 
-/** ¿Es un conjunto de TALOS? Se mira solo el principio del fichero: `"formato": "talos-conjunto/1"`. */
+/** ¿Es un conjunto de TALOS? Se mira solo el principio del fichero: `"format": "talos-assembly/1"`. */
 function esConjunto(f: string): boolean {
   let fd: number | null = null
   try {
@@ -50,10 +50,10 @@ function esConjunto(f: string): boolean {
     const n = readSync(fd, b, 0, LEER_BYTES, 0)
     const texto = b.subarray(0, n).toString('utf8')
     if (n < LEER_BYTES) {
-      const j = JSON.parse(texto) as { formato?: unknown } | null
-      return !!j && typeof j === 'object' && j.formato === 'talos-conjunto/1'
+      const j = JSON.parse(texto) as { format?: unknown } | null
+      return !!j && typeof j === 'object' && j.format === 'talos-assembly/1'
     }
-    return /"formato"\s*:\s*"talos-conjunto\/1"/.test(texto)
+    return /"format"\s*:\s*"talos-assembly\/1"/.test(texto)
   } catch {
     return false
   } finally {
@@ -62,8 +62,8 @@ function esConjunto(f: string): boolean {
 }
 
 /**
- * Una carpeta vale como proyecto si existe y tiene en su raíz algún `.json` con formato `talos-conjunto/1`, o la hoja que
- * pone «Encargo nuevo» (`PROYECTO.md` con `etapas/`): a un diseño empezado todavía le falta su conjunto.
+ * Una carpeta vale como proyecto si existe y tiene en su raíz algún `.json` con formato `talos-assembly/1`, o la hoja que
+ * pone «Encargo nuevo» (`PROJECT.md` con `stages/`): a un diseño empezado todavía le falta su conjunto.
  */
 export function comprobarProyecto(ruta: string): Comprobado {
   const c = carpetaDeVerdad(ruta, 'proyecto')
@@ -76,14 +76,23 @@ export function comprobarProyecto(ruta: string): Comprobado {
     return { ok: false, texto: t('principal.carpeta.noSeLee', { carpeta: t('principal.carpeta.proyecto'), ruta }) }
   }
   if (!nombres.some((n) => esConjunto(join(c.carpeta, n)))) {
-    return { ok: false, texto: t('principal.carpeta.noEsProyecto', { ruta }) }
+    return { ok: false, texto: t(esDeAntes(c.carpeta, nombres) ? 'principal.carpeta.proyectoViejo' : 'principal.carpeta.noEsProyecto', { ruta }) }
   }
   return c
 }
 
+/** Was it made before the files of TALOS had their names in English? It is a project, but it has to be converted. */
+function esDeAntes(carpeta: string, nombres: string[]): boolean {
+  if (existsSync(join(carpeta, 'PROYECTO.md')) && existsSync(join(carpeta, 'etapas'))) return true // old names
+  return nombres.some((n) => {
+    const l = leerFicheroNormal(join(carpeta, n), LEER_BYTES)
+    return l.tipo === 'texto' && /"formato"\s*:\s*"talos-conjunto\/1"/.test(l.texto) // old names
+  })
+}
+
 function empezadoConEncargo(carpeta: string): boolean {
   try {
-    return statSync(join(carpeta, 'PROYECTO.md')).isFile() && statSync(join(carpeta, 'etapas')).isDirectory()
+    return statSync(join(carpeta, 'PROJECT.md')).isFile() && statSync(join(carpeta, 'stages')).isDirectory()
   } catch {
     return false
   }
@@ -118,7 +127,7 @@ export function comprobarNuevo(ruta: string, home: string): Comprobado {
 /** La carpeta de estado de serie de TALOS, creada si falta. */
 export function estadoDeSerieListo(serie: string, proyecto: string): Comprobado {
   try {
-    mkdirSync(join(serie, 'trabajos'), { recursive: true, mode: 0o700 })
+    mkdirSync(join(serie, 'jobs'), { recursive: true, mode: 0o700 })
   } catch {
     return { ok: false, texto: t('principal.carpeta.noCreaEstado', { ruta: serie }) }
   }
@@ -134,7 +143,7 @@ const dentro = (a: string, b: string) => {
   return r === '' || (r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r))
 }
 
-/** Una carpeta vale como estado si existe, tiene `trabajos/` y no está dentro del proyecto (ni al revés). */
+/** Una carpeta vale como estado si existe, tiene `jobs/` y no está dentro del proyecto (ni al revés). */
 export function comprobarEstado(estado: string, proyecto: string): Comprobado {
   const c = carpetaDeVerdad(estado, 'estado')
   if (!c.ok) return c
@@ -146,16 +155,16 @@ export function comprobarEstado(estado: string, proyecto: string): Comprobado {
   }
   if (dentro(c.carpeta, p) || dentro(p, c.carpeta)) return { ok: false, texto: t('principal.carpeta.dentro') }
   try {
-    if (!statSync(join(c.carpeta, 'trabajos')).isDirectory()) throw new Error()
+    if (!statSync(join(c.carpeta, 'jobs')).isDirectory()) throw new Error()
   } catch {
     return { ok: false, texto: t('principal.carpeta.noEsEstado', { ruta: estado }) }
   }
   return c
 }
 
-/** La carpeta `estado` junto al proyecto (`<padre>/estado`), si vale; si no, ninguna. */
+/** La carpeta `estado` junto al proyecto (`<parent>/state`), si vale; si no, ninguna. */
 export function estadoPorConvencion(proyecto: string): string | null {
-  const r = comprobarEstado(join(dirname(proyecto), 'estado'), proyecto)
+  const r = comprobarEstado(join(dirname(proyecto), 'state'), proyecto)
   return r.ok ? r.carpeta : null
 }
 

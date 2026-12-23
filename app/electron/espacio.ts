@@ -6,7 +6,7 @@
 //   solo nombra una entrada por su id. Antes de cambiar se comprueba la carpeta; si no vale, se dice y no se toca
 //   nada. Al cambiar se paran todos los servicios (y se espera a que salgan) antes de arrancar el nuevo; si el nuevo no
 //   arranca, se vuelve al de antes y se dice por qué.
-// - Otra instancia de la app (con la misma carpeta de datos) no abre ventana: le pasa a esta su --proyecto, que se
+// - Otra instancia de la app (con la misma carpeta de datos) no abre ventana: le pasa a esta su --project, que se
 //   abre por el mismo camino que «Abrir otro…» (con sus comprobaciones), o se dice por qué no.
 // - Aquí no se toca el disco de un proyecto: lo mira otro proceso, con plazo (`comprobacion.ts`). Un disco que no contesta
 //   no puede parar este proceso (la ventana dejaría de responder, y Chromium lo mata si otra instancia le habla entonces).
@@ -65,8 +65,8 @@ export interface VistaEspacio {
 
 /** `carpeta`: la de datos, si no es la de siempre (la temporal del aviso de «sin aislamiento»). */
 export function prepararEspacio(motor: Motor, carpeta: string | null) {
-  // En pruebas (y para quien quiera otra carpeta), la carpeta de datos se da con TALOS_VENTANA_DATOS.
-  const otra = carpeta ?? process.env.TALOS_VENTANA_DATOS
+  // En pruebas (y para quien quiera otra carpeta), la carpeta de datos se da con TALOS_APP_DATA.
+  const otra = carpeta ?? process.env.TALOS_APP_DATA
   if (otra) {
     mkdirSync(otra, { recursive: true })
     app.setPath('userData', resolve(otra))
@@ -89,7 +89,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
   let comprobando = false
 
   const comprobar = crearComprobador((pedido) => {
-    const h = utilityProcess.fork(join(__dirname, 'comprobar.cjs'), [pedido], { stdio: ['ignore', 'pipe', 'ignore'], serviceName: 'TALOS check folder', env: { ...process.env, TALOS_VENTANA_IDIOMA: idioma() } })
+    const h = utilityProcess.fork(join(__dirname, 'comprobar.cjs'), [pedido], { stdio: ['ignore', 'pipe', 'ignore'], serviceName: 'TALOS check folder', env: { ...process.env, TALOS_APP_LANGUAGE: idioma() } })
     h.on('error', () => undefined) // sale después: lo dice `alSalir`
     return {
       salida: h.stdout!,
@@ -312,7 +312,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
   }
 
   /**
-   * Otra instancia de la app pidió abrir un proyecto (su --proyecto, y su --estado si lo dio): por el mismo camino que
+   * Otra instancia de la app pidió abrir un proyecto (su --project, y su --state si lo dio): por el mismo camino que
    * «Abrir otro…», con las mismas comprobaciones. Si es el que ya está abierto, nada.
    */
   async function abrirDeFuera(proyecto: string, estado: string | null): Promise<void> {

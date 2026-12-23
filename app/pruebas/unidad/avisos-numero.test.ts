@@ -20,8 +20,8 @@ function numerosDe(funcion: string): { nombre: string; nota: string }[] {
   const cuerpo = new RegExp(`^def ${funcion}\\(.*?\\n(?=\\S|$(?![\\s\\S]))`, 'ms').exec(FUENTE)?.[0]
   assert.ok(cuerpo, `\`${funcion}\` ya no está en simulacion.py`)
   const deQuien = textos(/^ *de_quien = (.*)$/m.exec(cuerpo)?.[1] ?? '').join('')
-  return cuerpo.split('"nombre":').slice(1).map((trozo) => {
-    const [antes, ...resto] = trozo.split('"nota":')
+  return cuerpo.split('"name":').slice(1).map((trozo) => {
+    const [antes, ...resto] = trozo.split('"note":')
     return { nombre: textos(antes!)[0]!, nota: textos(resto.join('')).join('').replace('{de_quien}', deQuien) }
   })
 }

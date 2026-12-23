@@ -20,22 +20,22 @@ test('siempre las cinco del contrato y en su orden, también sin nada; las que n
 test('de una pieza: sin hacer, generar; al día, la fecha; cambiada, regenerar; si no se puede, por qué; y si no existe, se dice aparte', () => {
   const p = { elegida: 'tapa' }
   assert.deepEqual(que(p), [['tapa', null, 'generar']])
-  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'elementos_finitos', 'tapa', true)) }), [['tapa', 'a', 'fecha']])
-  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'elementos_finitos', 'tapa', false)) }), [['tapa', 'a', 'regenerar']])
+  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'finite_elements', 'tapa', true)) }), [['tapa', 'a', 'fecha']])
+  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'finite_elements', 'tapa', false)) }), [['tapa', 'a', 'regenerar']])
   // La de otra pieza no cuenta: la tapa sigue sin hacer.
-  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'elementos_finitos', 'base', true)) }), [['tapa', null, 'generar']])
-  const no = listo({ tipos: new Map([['elementos_finitos', { sePuede: false, motivo: 'Falta el mallador.' }]]) })
+  assert.deepEqual(que({ ...p, simulaciones: lista(sim('a', 'finite_elements', 'base', true)) }), [['tapa', null, 'generar']])
+  const no = listo({ tipos: new Map([['finite_elements', { sePuede: false, motivo: 'Falta el mallador.' }]]) })
   assert.deepEqual(filas({ ...p, simulador: no })[0]!.lineas[0]!.accion, { que: 'no_se_puede', motivo: 'Falta el mallador.' })
   // Un tipo del que el generador no dice nada tampoco se ofrece, y no se promete: solo el que dice que aún no existe.
   assert.equal(filas({ ...p, simulador: no })[1]!.lineas[0]!.accion.que, 'no_se_puede')
-  const aun = listo({ tipos: new Map([['fluidos', { sePuede: false, todavia: true, motivo: 'TALOS aún no sabe hacerla.' }]]) })
+  const aun = listo({ tipos: new Map([['fluids', { sePuede: false, todavia: true, motivo: 'TALOS aún no sabe hacerla.' }]]) })
   assert.deepEqual(filas({ ...p, simulador: aun })[1]!.lineas[0]!.accion, { que: 'luego' })
   // Cambiada y sin poder regenerarla: se dice que es de antes, no se ofrece un botón muerto.
-  assert.equal(filas({ ...p, simulador: no, simulaciones: lista(sim('a', 'elementos_finitos', 'tapa', false)) })[0]!.lineas[0]!.accion.que, 'de_antes')
+  assert.equal(filas({ ...p, simulador: no, simulaciones: lista(sim('a', 'finite_elements', 'tapa', false)) })[0]!.lineas[0]!.accion.que, 'de_antes')
 })
 
 test('no saber si está al día no es estarlo ni pide regenerar: la fecha, y se dice', () => {
-  const a = filas({ simulaciones: lista(sim('a', 'fluidos', null, null)) })[1]!.lineas[0]!.accion
+  const a = filas({ simulaciones: lista(sim('a', 'fluids', null, null)) })[1]!.lineas[0]!.accion
   assert.deepEqual(a, { que: 'fecha', generado: '2026-12-04T22:26:00Z', alDia: null })
 })
 
@@ -43,32 +43,32 @@ test('con el conjunto elegido, las tensiones van pieza a pieza; los demás tipos
   assert.deepEqual(que({}), [['base', null, 'generar'], ['tapa', null, 'generar']])
   assert.deepEqual(que({}, 1), [[null, null, 'generar']])
   // Dos simulaciones de la misma pieza: las dos, y la pieza que falta se puede generar.
-  const dos = lista(sim('a', 'elementos_finitos', 'tapa', true), sim('b', 'elementos_finitos', 'tapa', true))
+  const dos = lista(sim('a', 'finite_elements', 'tapa', true), sim('b', 'finite_elements', 'tapa', true))
   assert.deepEqual(que({ simulaciones: dos }), [['base', null, 'generar'], ['tapa', 'a', 'fecha'], ['tapa', 'b', 'fecha']])
   // Sin generador, solo lo que hay: nada de una lista de «no se puede» por pieza.
   assert.deepEqual(que({ simulaciones: dos, simulador: sinGenerador() }), [['tapa', 'a', 'fecha'], ['tapa', 'b', 'fecha']])
   assert.deepEqual(que({ simulador: sinGenerador() }), [[null, null, 'no_se_puede']])
   // Una de una pieza que ya no está en el conjunto no se pierde, y no se ofrece regenerar lo que no está.
-  assert.deepEqual(que({ simulaciones: lista(sim('v', 'elementos_finitos', 'quitada', false)), piezas: ['base'] }), [['base', null, 'generar'], ['quitada', 'v', 'de_antes']])
+  assert.deepEqual(que({ simulaciones: lista(sim('v', 'finite_elements', 'quitada', false)), piezas: ['base'] }), [['base', null, 'generar'], ['quitada', 'v', 'de_antes']])
   // Una del conjunto entero de un tipo de pieza, igual.
-  assert.deepEqual(que({ simulaciones: lista(sim('v', 'elementos_finitos', null, null)), piezas: ['base'] }), [['base', null, 'generar'], [null, 'v', 'fecha']])
+  assert.deepEqual(que({ simulaciones: lista(sim('v', 'finite_elements', null, null)), piezas: ['base'] }), [['base', null, 'generar'], [null, 'v', 'fecha']])
 })
 
 test('la que se ve en el visor no se pierde al elegir otra pieza', () => {
-  const s = lista(sim('a', 'elementos_finitos', 'tapa', true))
+  const s = lista(sim('a', 'finite_elements', 'tapa', true))
   assert.deepEqual(que({ elegida: 'base', simulaciones: s }), [['base', null, 'generar']])
   assert.deepEqual(que({ elegida: 'base', abierta: 'a', simulaciones: s }), [['base', null, 'generar'], ['tapa', 'a', 'fecha']])
 })
 
 test('si ya hay otra al día de lo mismo, la vieja no pide regenerarse', () => {
-  const s = lista(sim('vieja', 'elementos_finitos', 'tapa', false), sim('nueva', 'elementos_finitos', 'tapa', true))
+  const s = lista(sim('vieja', 'finite_elements', 'tapa', false), sim('nueva', 'finite_elements', 'tapa', true))
   assert.deepEqual(que({ elegida: 'tapa', simulaciones: s }), [['tapa', 'vieja', 'de_antes'], ['tapa', 'nueva', 'fecha']])
 })
 
 test('generando: su fila dice la fase y las demás esperan; otra pieza del mismo tipo también se ve para poder pararla', () => {
-  const enMarcha = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', fase: 'mallando', hecho: 2, total: 5 }
+  const enMarcha = { tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa', fase: 'meshing', hecho: 2, total: 5 }
   const f = filas({ elegida: 'tapa', simulador: listo({ enMarcha }) })
-  assert.deepEqual(f[0]!.lineas[0]!.accion, { que: 'marcha', fase: 'mallando', hecho: 2, total: 5, esperan: 0 })
+  assert.deepEqual(f[0]!.lineas[0]!.accion, { que: 'marcha', fase: 'meshing', hecho: 2, total: 5, esperan: 0 })
   assert.deepEqual(f[1]!.lineas[0]!.accion, { que: 'generar', espera: 'Espera a que acabe la de ahora, o párala.' })
   const otra = filas({ elegida: 'base', simulador: listo({ enMarcha }) })[0]!
   assert.deepEqual(otra.lineas.map((l) => [l.pieza, l.accion.que]), [['base', 'generar'], ['tapa', 'marcha']])
@@ -79,7 +79,7 @@ test('generando: su fila dice la fase y las demás esperan; otra pieza del mismo
 })
 
 test('si falló, reintentar con su motivo; solo en lo que falló', () => {
-  const fallo = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands”.' }
+  const fallo = { tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands”.' }
   const f = filas({ simulador: listo({ fallos: [fallo] }) })[0]!
   assert.deepEqual(f.lineas.map((l) => l.accion.que), ['generar', 'reintentar'])
   assert.deepEqual(f.lineas[1]!.accion, { que: 'reintentar', motivo: 'First run “Stands”.', espera: null })
@@ -91,20 +91,21 @@ test('sin la lista no se sabe qué está hecho: no se ofrece generar, se dice po
   }
   for (const f of filas({ simulaciones: null })) assert.deepEqual(f.lineas.map((l) => l.accion.que), ['mirando'])
   // Se perdió la conexión: lo que había se sigue viendo, pero no se lanza nada sobre lo que puede no estar al día.
-  const f = filas({ elegida: 'tapa', parado: 'Sin conexión.', simulaciones: lista(sim('a', 'elementos_finitos', 'tapa', false)) })
+  const f = filas({ elegida: 'tapa', parado: 'Sin conexión.', simulaciones: lista(sim('a', 'finite_elements', 'tapa', false)) })
   assert.deepEqual(f[0]!.lineas[0]!.accion, { que: 'regenerar', espera: 'Sin conexión.' })
 })
 
 test('la fase se dice corta, con cuánto lleva si lo dice', () => {
-  assert.equal(textoDeFase('mallando', 2, 5), 'mallando 2/5')
-  assert.equal(textoDeFase('resolviendo', null, null), 'resolviendo')
+  assert.equal(textoDeFase('meshing', 2, 5), 'mallando 2/5')
+  assert.equal(textoDeFase('solving finer', null, null), 'calculando más fino')
+  assert.equal(textoDeFase('Se sostiene', 0, 1), 'Se sostiene 0/1')
   assert.equal(textoDeFase('', null, null), 'empezando')
 })
 
 test('la fila plegada: regenerar solo las caducadas; si no hay, generar las que faltan; si no, reintentar; todas hechas, la última fecha', () => {
   const piezas = ['base', 'tapa', 'soporte']
   const g = (x: Partial<DatosDeFilas>) => filas({ piezas, ...x })[0]!.grupo
-  const tipo = 'elementos_finitos'
+  const tipo = 'finite_elements'
   const tapa = sim('t', tipo, 'tapa', false)
   assert.deepEqual(g({}), { que: 'generar', piezas, espera: null })
   assert.deepEqual(g({ simulaciones: lista(tapa) }), { que: 'regenerar', piezas: ['tapa'], espera: null })
@@ -121,7 +122,7 @@ test('la fila plegada: regenerar solo las caducadas; si no hay, generar las que 
 })
 
 test('con cola: la de ahora dice cuántas esperan, las que esperan lo dicen y las demás no se pueden pulsar', () => {
-  const p = (pieza: string) => ({ tipo: 'elementos_finitos', conjunto: 'banco', pieza })
+  const p = (pieza: string) => ({ tipo: 'finite_elements', conjunto: 'banco', pieza })
   const simulador = listo({ enMarcha: { ...p('tapa'), fase: '', hecho: null, total: null }, cola: [p('base')], fallos: [{ ...p('soporte'), texto: 'x' }] })
   const f = filas({ piezas: ['base', 'tapa', 'soporte'], simulador })
   assert.deepEqual(f[0]!.lineas.map((l) => l.accion.que), ['cola', 'marcha', 'reintentar'])

@@ -29,7 +29,7 @@ function copia(): Respuestas {
   return r
 }
 const banco = (r: Respuestas) => r.conjuntos.banco
-const pieza = (r: Respuestas, id: string) => banco(r).conjunto.piezas.find((p: any) => p.id === id)
+const pieza = (r: Respuestas, id: string) => banco(r).assembly.parts.find((p: any) => p.id === id)
 
 async function abrirCon(page: Page, cambia: (r: Respuestas) => void = () => {}, o: { gancho?: Escenario['gancho']; pruebas?: boolean } = {}) {
   const r = copia()
@@ -42,42 +42,42 @@ async function abrirCon(page: Page, cambia: (r: Respuestas) => void = () => {}, 
 // ------------------------------------------------------------------ A. la ventana nunca en blanco (H-1, H-2, H-12, H-14)
 
 const casosRaros: [string, (r: Respuestas) => void, (page: Page) => Promise<void>][] = [
-  ['generado null (H-2)', (r) => { for (const x of r.recibos.banco.recibos) x.generado = null }, async (page) => {
+  ['generado null (H-2)', (r) => { for (const x of r.recibos.banco.receipts) x.generated_at = null }, async (page) => {
     await expect(columna(page).locator('button[data-recibo]').first()).toBeVisible()
     await columna(page).locator('button[data-recibo]').first().click()
     await expect(columna(page).locator('[data-recibo-abierto]')).toContainText('sin fecha')
   }],
-  ['no_cubre null al abrir (H-2)', (r) => { for (const x of r.recibos.banco.recibos) x.no_cubre = null }, async (page) => {
+  ['does_not_cover null al abrir (H-2)', (r) => { for (const x of r.recibos.banco.receipts) x.does_not_cover = null }, async (page) => {
     await columna(page).locator('button[data-recibo]').first().click()
     await expect(columna(page).locator('[data-no-cubre-falta]')).toContainText('no se sabe')
   }],
-  ['orden __proto__ (H-2)', (r) => { r.recibos.banco.recibos[0].orden = '__proto__' }, async (page) => {
+  ['orden __proto__ (H-2)', (r) => { r.recibos.banco.receipts[0].command = '__proto__' }, async (page) => {
     await expect(columna(page).locator('button[data-orden="__proto__"]')).toContainText('Proto')
   }],
-  ['veredicto __proto__ y constructor (H-2)', (r) => { r.recibos.banco.recibos[0].veredicto = '__proto__'; r.recibos.banco.recibos[4].veredicto = 'constructor' }, async (page) => {
+  ['veredicto __proto__ y constructor (H-2)', (r) => { r.recibos.banco.receipts[0].verdict = '__proto__'; r.recibos.banco.receipts[4].verdict = 'constructor' }, async (page) => {
     await expect(columna(page).locator('[data-veredicto="__proto__"]').first()).toContainText('veredicto desconocido «__proto__»')
     await expect(columna(page).locator('[data-veredicto="constructor"]').first()).toContainText('veredicto desconocido «constructor»')
   }],
-  ['veredicto null', (r) => { r.recibos.banco.recibos[0].veredicto = null }, async (page) => {
+  ['veredicto null', (r) => { r.recibos.banco.receipts[0].verdict = null }, async (page) => {
     await expect(columna(page).locator('[data-veredicto=""]').first()).toContainText('sin veredicto')
   }],
-  ['papel __proto__ al abrir (H-2)', (r) => { for (const x of r.recibos.banco.recibos) x.entradas[0].papel = '__proto__' }, async (page) => {
+  ['papel __proto__ al abrir (H-2)', (r) => { for (const x of r.recibos.banco.receipts) x.inputs[0].role = '__proto__' }, async (page) => {
     await columna(page).locator('button[data-recibo]').first().click()
     await expect(columna(page).locator('[data-recibo-abierto] .tabla').first()).toContainText('__proto__')
   }],
-  ['recibo sin umbrales al abrir (H-2)', (r) => { for (const k in r.recibo) delete r.recibo[k].recibo.umbrales }, async (page) => {
+  ['recibo sin umbrales al abrir (H-2)', (r) => { for (const k in r.recibo) delete r.recibo[k].receipt.thresholds }, async (page) => {
     await columna(page).locator('button[data-recibo]').first().click()
     await expect(columna(page).locator('[data-sin-umbrales]')).toBeVisible()
   }],
-  ['unión sin une (H-2)', (r) => { delete banco(r).conjunto.uniones[0].une }, async (page) => {
+  ['unión sin une (H-2)', (r) => { delete banco(r).assembly.connections[0].joins }, async (page) => {
     await visorListo(page)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('tornillo_1'))).not.toBeNull()
   }],
-  ['proyecto sin avisos (H-2)', (r) => { delete r.proyecto.avisos }, async (page) => {
+  ['proyecto sin avisos (H-2)', (r) => { delete r.proyecto.warnings }, async (page) => {
     await visorListo(page)
     await expect(page.locator('[data-avisos]')).toHaveCount(0)
   }],
-  ['colocación con eje cero (H-1)', (r) => { pieza(r, 'base').colocacion = { posicion_mm: [0, 0, 0], giro: { eje: [0, 0, 0], grados: 90 } } }, async (page) => {
+  ['colocación con eje cero (H-1)', (r) => { pieza(r, 'base').placement = { position_mm: [0, 0, 0], rotation: { axis: [0, 0, 0], degrees: 90 } } }, async (page) => {
     await visorListo(page)
     // Con la lista plegada ya se ve que falta algo; al abrirla, qué y por qué.
     // (el sintético ya trae una: `soporte`, en STEP sin malla)
@@ -87,21 +87,21 @@ const casosRaros: [string, (r: Respuestas) => void, (page: Page) => Promise<void
     expect(await page.evaluate(() => (window as any).__talosPruebas.dibujable.sinDibujo.find((s: any) => s.nombre === 'base').motivo)).toMatch(/Colocación no válida: el eje del giro es nulo/)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('tapa'))).not.toBeNull()
   }],
-  ['colocación con giro sin grados (H-1)', (r) => { pieza(r, 'base').colocacion = { posicion_mm: [0, 0, 0], giro: { eje: [0, 0, 1] } } }, async (page) => {
+  ['colocación con giro sin grados (H-1)', (r) => { pieza(r, 'base').placement = { position_mm: [0, 0, 0], rotation: { axis: [0, 0, 1] } } }, async (page) => {
     await visorListo(page)
-    expect(await page.evaluate(() => (window as any).__talosPruebas.dibujable.sinDibujo.find((s: any) => s.nombre === 'base').motivo)).toMatch(/faltan los «grados»/)
+    expect(await page.evaluate(() => (window as any).__talosPruebas.dibujable.sinDibujo.find((s: any) => s.nombre === 'base').motivo)).toMatch(/faltan los «degrees»/)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('motor'))).not.toBeNull()
   }],
-  ['colocación con grados en texto (H-1)', (r) => { banco(r).conjunto.componentes[0].colocacion.giro.grados = '90' }, async (page) => {
+  ['colocación con grados en texto (H-1)', (r) => { banco(r).assembly.components[0].placement.rotation.degrees = '90' }, async (page) => {
     await visorListo(page)
     expect(await page.evaluate(() => (window as any).__talosPruebas.dibujable.sinDibujo.find((s: any) => s.nombre === 'motor').motivo)).toMatch(/no son un número/)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('base'))).not.toBeNull()
   }],
-  ['nombre del conjunto null: el selector enseña el id (H-12)', (r) => { r.proyecto.conjuntos[0].nombre = null }, async (page) => {
+  ['nombre del conjunto null: el selector enseña el id (H-12)', (r) => { r.proyecto.assemblies[0].name = null }, async (page) => {
     await expect(page.getByRole('combobox', { name: 'Conjunto' }).locator('option:checked')).toHaveText('banco')
   }],
   ['pieza con id null', (r) => {
-    const p = banco(r).piezas.find((x: any) => x.id === 'soporte')
+    const p = banco(r).parts.find((x: any) => x.id === 'soporte')
     p.id = null
     pieza(r, 'soporte').id = 7
   }, async (page) => {
@@ -109,7 +109,7 @@ const casosRaros: [string, (r: Respuestas) => void, (page: Page) => Promise<void
     expect(await page.evaluate(() => (window as any).__talosPruebas.dibujable.sinDibujo.map((s: any) => s.nombre))).toContain('pieza 3 (sin identificador)')
   }],
   ['STL de 0 triángulos: «malla vacía» (H-14)', (r) => {
-    const id = banco(r).piezas.find((x: any) => x.id === 'base').malla.id
+    const id = banco(r).parts.find((x: any) => x.id === 'base').mesh.id
     const vacia = Buffer.alloc(84)
     r.mallas = { ...r.mallas, [id]: vacia }
   }, async (page) => {
@@ -118,20 +118,20 @@ const casosRaros: [string, (r: Respuestas) => void, (page: Page) => Promise<void
   }],
   ['HTML en los textos se enseña como texto', (r) => {
     const xss = '<img src=x onerror="window.__xss=1">'
-    for (const x of r.recibos.banco.recibos) { x.mensaje = xss; x.no_cubre = [xss] }
-    r.proyecto.conjuntos[0].nombre = xss
+    for (const x of r.recibos.banco.receipts) { x.message = xss; x.does_not_cover = [xss] }
+    r.proyecto.assemblies[0].name = xss
   }, async (page) => {
     await columna(page).locator('button[data-recibo]').first().click()
     await dormir(300)
     expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined()
   }],
-  ['la lista de pruebas no tiene la forma del contrato: se dice en la columna, el visor sigue', (r) => { r.recibos.banco = { formato: 'x' } }, async (page) => {
+  ['la lista de pruebas no tiene la forma del contrato: se dice en la columna, el visor sigue', (r) => { r.recibos.banco = { format: 'x' } }, async (page) => {
     await visorListo(page)
-    await expect(columna(page).locator('[data-error-recibos]')).toContainText('«recibos» falta')
+    await expect(columna(page).locator('[data-error-recibos]')).toContainText('«receipts» falta')
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('base'))).not.toBeNull()
   }],
-  ['una fila sin lo esencial se dice como «respuesta que no se entiende» y las demás siguen', (r) => { delete r.recibos.banco.recibos[0].sobre }, async (page) => {
-    await expect(columna(page).locator('[data-recibo-raro="sobre"]')).toContainText('no tiene la forma del contrato')
+  ['una fila sin lo esencial se dice como «respuesta que no se entiende» y las demás siguen', (r) => { delete r.recibos.banco.receipts[0].target }, async (page) => {
+    await expect(columna(page).locator('[data-recibo-raro="target"]')).toContainText('no tiene la forma del contrato')
     await expect(columna(page).locator('button[data-recibo]').first()).toBeVisible()
   }],
 ]
@@ -152,11 +152,11 @@ for (const [nombre, cambia, comprobar] of casosRaros) {
 
 test('H-1: con una colocación rota y luego arreglada, la pieza aparece sola al avisar el cambio', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirCon(page, (r) => { pieza(r, 'base').colocacion = { posicion_mm: [0, 0, 0], giro: { eje: [0, 0, 1] } } })
+  const a = await abrirCon(page, (r) => { pieza(r, 'base').placement = { position_mm: [0, 0, 0], rotation: { axis: [0, 0, 1] } } })
   try {
     await visorListo(page)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('base'))).toBeNull()
-    pieza(a.esc.r, 'base').colocacion = { posicion_mm: [0, 0, 0] }
+    pieza(a.esc.r, 'base').placement = { position_mm: [0, 0, 0] }
     a.malo.emitir(['banco.json'])
     await expect.poll(() => page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('base')), { timeout: 10_000 }).not.toBeNull()
   } finally {
@@ -169,7 +169,7 @@ test('límites por zona: si el visor o la columna caen al pintarse, lo dicen, el
   const a = await abrirCon(page)
   // Cada recarga pide el proyecto al empezar y, al llegar, sube en uno la versión de los datos: con una recarga nueva
   // desde `desde` y las dos cuentas iguales, no queda ninguna en camino.
-  const empezadas = () => a.malo.cuenta['/api/v1/proyecto'] ?? 0
+  const empezadas = () => a.malo.cuenta['/api/v1/project'] ?? 0
   const recargasAlDia = (desde: number) => expect.poll(async () => empezadas() > desde
     && Number(await page.locator('.visor-host').getAttribute('data-version-dibujada')) === empezadas()).toBe(true)
   try {
@@ -216,11 +216,11 @@ test('límites por zona: si el visor o la columna caen al pintarse, lo dicen, el
 
 // ------------------------------------------------------------------ B. la regla de verdad (H-4, H-10, H-11)
 
-test('H-4: dos «aguanta» al día: va delante el «falla» publicado, en rojo, con el aviso del más nuevo sin contrastar', async ({ page, vigilancia }) => {
+test('H-4: dos «holds» al día: va delante el «fails» publicado, en rojo, con el aviso del más nuevo sin contrastar', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirCon(page)
   try {
-    const f = columna(page).locator('button[data-orden="aguanta"]').first()
+    const f = columna(page).locator('button[data-orden="holds"]').first()
     await expect(f.locator('[data-veredicto]')).toHaveText('falla')
     await expect(f).toHaveAttribute('data-tono', 'falla')
     await expect(f).toContainText('hay un resultado más nuevo sin contrastar')
@@ -235,11 +235,11 @@ test('H-4: dos «aguanta» al día: va delante el «falla» publicado, en rojo, 
   }
 })
 
-test('H-11: un «pasa» con completo:false no es verde y dice «incompleta»', async ({ page, vigilancia }) => {
+test('H-11: un «passes» con completo:false no es verde y dice «incompleta»', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirCon(page, (r) => { for (const x of r.recibos.banco.recibos) if (x.orden === 'medir' && x.al_dia) x.completo = false })
+  const a = await abrirCon(page, (r) => { for (const x of r.recibos.banco.receipts) if (x.command === 'measure' && x.up_to_date) x.complete = false })
   try {
-    const f = columna(page).locator('button[data-orden="medir"]').first()
+    const f = columna(page).locator('button[data-orden="measure"]').first()
     await expect(f).toContainText('incompleta')
     await expect(f).not.toHaveAttribute('data-tono', 'bien')
     await expect(columna(page).locator('[data-recuento]')).not.toContainText(/\d bien/)
@@ -253,7 +253,7 @@ test('H-10: si la recarga se corta, lo que hay se marca «de antes de perder la 
   let cortar = false
   const a = await abrirCon(page, () => {}, {
     gancho: (u, res) => {
-      if (cortar && u.pathname === '/api/v1/recibos') { res.destroy(); return true }
+      if (cortar && u.pathname === '/api/v1/receipts') { res.destroy(); return true }
       return false
     },
   })
@@ -295,14 +295,14 @@ test('una caída con una carga en vuelo cuenta un solo intento: la barra enseña
   const a = await abrirCon(page, () => {}, {
     gancho: (u, res, json) => {
       if (s.caido) {
-        if (u.pathname === '/api/v1/salud' && !s.salud) {
+        if (u.pathname === '/api/v1/health' && !s.salud) {
           s.salud = () => json(base.salud)
           return true
         }
         res.destroy()
         return true
       }
-      if (s.colgar && u.pathname === '/api/v1/recibos') {
+      if (s.colgar && u.pathname === '/api/v1/receipts') {
         s.enVuelo = res
         return true
       }
@@ -361,14 +361,14 @@ test('los resultados anteriores van detrás de UNA etiqueta por sección, y al d
 test('con miles de resultados anteriores se pintan de 200 en 200 (sin congelar la ventana)', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirCon(page, (r) => {
-    const l = r.recibos.banco.recibos
-    const medir = l.find((x: any) => x.orden === 'medir' && x.al_dia)
+    const l = r.recibos.banco.receipts
+    const medir = l.find((x: any) => x.command === 'measure' && x.up_to_date)
     for (let i = 0; i < 450; i++) {
       const y = structuredClone(medir)
       y.id = i.toString(16).padStart(64, '0')
-      y.ruta = `recibos/historial/muchos/${i}.json`
-      y.al_dia = false
-      y.generado = `2026-11-${String(1 + (i % 28)).padStart(2, '0')}T10:00:00.000+01:00`
+      y.path = `receipts/historial/muchos/${i}.json`
+      y.up_to_date = false
+      y.generated_at = `2026-11-${String(1 + (i % 28)).padStart(2, '0')}T10:00:00.000+01:00`
       l.push(y)
     }
   })
@@ -398,17 +398,17 @@ test('H-3: si la primera carga falla, se dice el motivo, se reintenta solo y con
   let fallar = true
   const a = await abrirCon(page, () => {}, {
     gancho: (u, _res, json) => {
-      if (fallar && u.pathname === '/api/v1/proyecto') { json({ formato: 'talos-ventana-error/1', codigo: 'proyecto_ilegible', texto: 'No se puede leer la carpeta del proyecto.' }, 500); return true }
+      if (fallar && u.pathname === '/api/v1/project') { json({ format: 'talos-app-error/1', code: 'unreadable_project', text: 'No se puede leer la carpeta del proyecto.' }, 500); return true }
       return false
     },
   })
   try {
     await expect(page.locator('[data-vacio="fallo_carga"]')).toContainText('No se puede leer la carpeta del proyecto.')
     await expect(page.locator('[data-problema]')).toContainText('No se puede leer la carpeta del proyecto.')
-    const antes = a.malo.cuenta['/api/v1/proyecto'] ?? 0
-    await expect.poll(() => a.malo.cuenta['/api/v1/proyecto'] ?? 0, { timeout: 30_000 }).toBeGreaterThan(antes)
+    const antes = a.malo.cuenta['/api/v1/project'] ?? 0
+    await expect.poll(() => a.malo.cuenta['/api/v1/project'] ?? 0, { timeout: 30_000 }).toBeGreaterThan(antes)
     // Se escucha el flujo de eventos aunque la primera carga haya fallado.
-    expect(a.malo.cuenta['/api/v1/eventos'] ?? 0).toBeGreaterThan(0)
+    expect(a.malo.cuenta['/api/v1/events'] ?? 0).toBeGreaterThan(0)
     fallar = false
     await page.locator('[data-vacio="fallo_carga"] button').click()
     await visorListo(page)
@@ -423,7 +423,7 @@ test('H-6: elegir otro conjunto con una recarga en vuelo: gana lo que eligió la
   let lento = false
   const a = await abrirCon(page, () => {}, {
     gancho: async (u) => {
-      if (lento && u.pathname === '/api/v1/recibos' && u.searchParams.get('conjunto') === 'banco') await dormir(3000)
+      if (lento && u.pathname === '/api/v1/receipts' && u.searchParams.get('assembly') === 'banco') await dormir(3000)
       return false
     },
   })
@@ -446,12 +446,12 @@ test('H-7: al cambiar de conjunto el visor se vacía enseguida; si el nuevo da 5
   let modo: 'lento' | '500' = 'lento'
   const a = await abrirCon(page, () => {}, {
     gancho: async (u, _res, json) => {
-      if (u.pathname === '/api/v1/conjuntos/sin_piezas') {
+      if (u.pathname === '/api/v1/assemblies/sin_piezas') {
         // 8 s: bajo carga, la página sin GPU (SwiftShader) llega a quedarse congelada ~5 s al cambiar de conjunto
         // (visto 3 de 12 veces con probar.sh y otros agentes en la máquina); con 3 s la carga acababa dentro del
         // congelado y no se veía el «Abriendo…».
         if (modo === 'lento') await dormir(8000)
-        else { json({ formato: 'talos-ventana-error/1', codigo: 'conjunto_ilegible', texto: 'The assembly cannot be read.' }, 500); return true }
+        else { json({ format: 'talos-app-error/1', code: 'conjunto_ilegible', text: 'The assembly cannot be read.' }, 500); return true }
       }
       return false
     },
@@ -520,12 +520,12 @@ test('volver al conjunto anterior vacía el visor pero no vuelve a bajar sus mal
     const sel = page.getByRole('combobox', { name: 'Conjunto' })
     await sel.selectOption('sin_piezas')
     await expect(page.locator('[data-vacio="conjunto_sin_piezas"]')).toBeVisible()
-    const antes = a.malo.cuenta['/api/v1/mallas/{id}'] ?? 0
+    const antes = a.malo.cuenta['/api/v1/meshes/{id}'] ?? 0
     expect(antes).toBeGreaterThan(0)
     await sel.selectOption('banco')
     await expect.poll(() => page.evaluate(() => (window as any).__talosPruebas?.visor.idsDeCuerpos().length ?? 0)).toBeGreaterThan(0)
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.puntoParaPulsar('base'))).not.toBeNull()
-    expect(a.malo.cuenta['/api/v1/mallas/{id}'] ?? 0).toBe(antes)
+    expect(a.malo.cuenta['/api/v1/meshes/{id}'] ?? 0).toBe(antes)
   } finally {
     await a.cerrar()
   }
@@ -538,12 +538,12 @@ test('H-16: al conectar el flujo de eventos se vuelve a pedir lo abierto (un cam
   let esc: Escenario | null = null
   const a = await abrirCon(page, () => {}, {
     gancho: async (u) => {
-      if (u.pathname === '/api/v1/eventos' && primera) {
+      if (u.pathname === '/api/v1/events' && primera) {
         primera = false
         // La primera carga ya ha respondido; el cambio cae justo antes de que se abra el flujo: no se avisa nunca.
         await dormir(2500)
-        const simula = esc!.r.recibos.banco.recibos.find((x: any) => x.orden === 'simula')
-        simula.mensaje = 'Cambiado antes de conectar.'
+        const simula = esc!.r.recibos.banco.receipts.find((x: any) => x.command === 'simulate')
+        simula.message = 'Cambiado antes de conectar.'
       }
       return false
     },
@@ -551,11 +551,11 @@ test('H-16: al conectar el flujo de eventos se vuelve a pedir lo abierto (un cam
   esc = a.esc
   try {
     await visorListo(page)
-    await expect(columna(page).locator('button[data-orden="simula"]').first()).toContainText('Cambiado antes de conectar', { timeout: 30_000 })
+    await expect(columna(page).locator('button[data-orden="simulate"]').first()).toContainText('Cambiado antes de conectar', { timeout: 30_000 })
     // Y si el flujo se corta y vuelve, también se vuelve a pedir.
-    const antes = a.malo.cuenta['/api/v1/proyecto'] ?? 0
+    const antes = a.malo.cuenta['/api/v1/project'] ?? 0
     a.malo.cortarEventos()
-    await expect.poll(() => a.malo.cuenta['/api/v1/proyecto'] ?? 0, { timeout: 15_000 }).toBeGreaterThan(antes)
+    await expect.poll(() => a.malo.cuenta['/api/v1/project'] ?? 0, { timeout: 15_000 }).toBeGreaterThan(antes)
   } finally {
     await a.cerrar()
   }
@@ -567,18 +567,18 @@ test('H-9: si el resultado abierto ya no existe (404), se vuelve a pedir la list
   try {
     await visorListo(page)
     // Las dos cargas del principio (la primera y la de al conectar los eventos) ya han pedido la lista.
-    await expect.poll(() => a.malo.cuenta['/api/v1/recibos?'] ?? 0).toBe(2)
+    await expect.poll(() => a.malo.cuenta['/api/v1/receipts?'] ?? 0).toBe(2)
     const antes = 2
-    await columna(page).locator('button[data-orden="encaja"]').first().click()
+    await columna(page).locator('button[data-orden="fits"]').first().click()
     await expect(columna(page).locator('[data-recibo-abierto] [role="alert"]')).toContainText(/se vuelve a pedir la lista|ya no se puede leer/)
-    await expect.poll(() => a.malo.cuenta['/api/v1/recibos?'] ?? 0).toBeGreaterThan(antes)
+    await expect.poll(() => a.malo.cuenta['/api/v1/receipts?'] ?? 0).toBeGreaterThan(antes)
     // La lista nueva sigue trayéndolo y sigue sin existir: se dice, y no se pide la lista otra vez (sin bucle; la
     // sonda s05 del revisor contó 50 peticiones en 6 s antes de este arreglo).
     await expect(columna(page).locator('[data-recibo-abierto] [role="alert"]')).toContainText('ya no se puede leer')
-    const detalle = a.malo.cuenta['/api/v1/recibos/{id}'] ?? 0
+    const detalle = a.malo.cuenta['/api/v1/receipts/{id}'] ?? 0
     await dormir(3000)
-    expect(a.malo.cuenta['/api/v1/recibos?'] ?? 0).toBe(antes + 1)
-    expect(a.malo.cuenta['/api/v1/recibos/{id}'] ?? 0).toBe(detalle)
+    expect(a.malo.cuenta['/api/v1/receipts?'] ?? 0).toBe(antes + 1)
+    expect(a.malo.cuenta['/api/v1/receipts/{id}'] ?? 0).toBe(detalle)
     expect(detalle).toBeLessThanOrEqual(3)
   } finally {
     await a.cerrar()
@@ -614,21 +614,21 @@ for (const [ancho, alto] of [[1920, 1080], [1366, 768]] as const) {
     // Umbrales con textos largos sin espacios, como los de la pata real («cabecera gcode: 3MF: layer_height…»).
     const a = await abrirCon(page, (r) => {
       for (const x of Object.values(r.recibo) as any[]) {
-        if (x.recibo.orden !== 'encaja') continue
-        x.recibo.umbrales = {
-          arco_max_mm: { valor: 1, unidad: 'mm', origen: 'decision_herramienta', detalle_origen: 'lo más que recorre entre dos ángulos mirados; datos.barrido[].arco_max_mm' },
-          alto_capa: { valor: 0.2, unidad: 'mm', origen: 'cabecera_gcode', detalle_origen: '3MF: Metadata/process_settings_1.config:layer_height=«0.2»(estado/trabajos/de0617411e4281a10b7224005e46a231f834749c1b1cd0989b43048aca05b19d)' },
-          perfil: { valor: '0.20mm Standard @BBL X1C con perímetros y relleno del proyecto real', unidad: '', origen: 'proyecto', detalle_origen: 'proyecto' },
+        if (x.receipt.command !== 'fits') continue
+        x.receipt.thresholds = {
+          max_arc_mm: { value: 1, unit: 'mm', origin: 'tool_decision', origin_detail: 'lo más que recorre entre dos ángulos mirados; data.sweep[].max_arc_mm' },
+          layer_height: { value: 0.2, unit: 'mm', origin: 'gcode_header', origin_detail: '3MF: Metadata/process_settings_1.config:layer_height=«0.2»(estado/jobs/de0617411e4281a10b7224005e46a231f834749c1b1cd0989b43048aca05b19d)' },
+          profile: { value: '0.20mm Standard @BBL X1C con perímetros y relleno del proyecto real', unit: '', origin: 'project', origin_detail: 'project' },
         }
-        x.recibo.datos = { ...x.recibo.datos, nota_larga: 'ficha fichas/xl330-m288-t.json: masa_g; par_bloqueo_nm; '.repeat(8) }
-        x.recibo.alcance = { ...x.recibo.alcance, medido_sobre: 'la masa, de los gramos del recibo de impresión recibos/pata_colgando/espinilla.se_imprime.json/estado/trabajos/de0617411e4281a10b7224005e46a231f834749c1b1cd0989b43048aca05b19d, que laminó este STEP' }
+        x.receipt.data = { ...x.receipt.data, nota_larga: 'ficha datasheets/xl330-m288-t.json: mass_g; stall_torque_nm; '.repeat(8) }
+        x.receipt.scope = { ...x.receipt.scope, measured_on: 'la masa, de los gramos del recibo de impresión receipts/pata_colgando/espinilla.prints.json/estado/jobs/de0617411e4281a10b7224005e46a231f834749c1b1cd0989b43048aca05b19d, que laminó este STEP' }
       }
     })
     try {
       await visorListo(page)
       const lienzo = page.locator('canvas.visor-lienzo')
       const antes = await lienzo.boundingBox()
-      await columna(page).locator('button[data-orden="encaja"]').first().click()
+      await columna(page).locator('button[data-orden="fits"]').first().click()
       const resultado = columna(page).locator('[data-recibo-abierto]')
       await expect(resultado).toBeVisible()
       expect(await lienzo.boundingBox()).toEqual(antes)
@@ -687,7 +687,7 @@ test('M10: un cambio avisado mientras hay una carga en vuelo no se pierde: se vu
   let esc: Escenario | null = null
   const a = await abrirCon(page, () => {}, {
     gancho: async (u, _res, json) => {
-      if (lento && u.pathname === '/api/v1/recibos') {
+      if (lento && u.pathname === '/api/v1/receipts') {
         // Responde lo que había al llegar la petición (una foto), aunque cambie mientras tanto.
         const foto = JSON.stringify(esc!.r.recibos.banco)
         await dormir(2500)
@@ -701,17 +701,17 @@ test('M10: un cambio avisado mientras hay una carga en vuelo no se pierde: se vu
   try {
     await visorListo(page)
     // La carga del principio y la de al conectar el flujo de eventos (§7.5) piden la lista una vez cada una.
-    await expect.poll(() => a.malo.cuenta['/api/v1/recibos?'] ?? 0).toBe(2)
+    await expect.poll(() => a.malo.cuenta['/api/v1/receipts?'] ?? 0).toBe(2)
     await dormir(300)
     lento = true
     a.malo.emitir()
     // La recarga por este aviso está en vuelo (recibos tarda 2,5 s): ahora cambia el proyecto y se avisa otra vez.
-    await expect.poll(() => a.malo.cuenta['/api/v1/recibos?'] ?? 0).toBe(3)
+    await expect.poll(() => a.malo.cuenta['/api/v1/receipts?'] ?? 0).toBe(3)
     lento = false
-    const simula = a.esc.r.recibos.banco.recibos.find((x: any) => x.orden === 'simula')
-    simula.mensaje = 'Cambio que llegó durante una carga.'
+    const simula = a.esc.r.recibos.banco.receipts.find((x: any) => x.command === 'simulate')
+    simula.message = 'Cambio que llegó durante una carga.'
     a.malo.emitir()
-    await expect(columna(page).locator('button[data-orden="simula"]').first()).toContainText('Cambio que llegó durante una carga', { timeout: 10_000 })
+    await expect(columna(page).locator('button[data-orden="simulate"]').first()).toContainText('Cambio que llegó durante una carga', { timeout: 10_000 })
   } finally {
     await a.cerrar()
   }
@@ -719,7 +719,7 @@ test('M10: un cambio avisado mientras hay una carga en vuelo no se pierde: se vu
 
 // ------------------------------------------------------------------ U2p-arreglos-2: N-1 … N-12 de la segunda revisión
 
-const OCUPADO = { formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'The server is handling too many connections: try again in a moment.' }
+const OCUPADO = { format: 'talos-app-error/1', code: 'busy', text: 'The server is handling too many connections: try again in a moment.' }
 const ID_TAPA_NUEVA = 'e'.repeat(64)
 /** Lo que dice la barra y el visor en cada momento, para ver que nunca se dijo «sin conexión» con el servicio vivo. */
 async function vigilarServicio(page: Page): Promise<() => Promise<string[]>> {
@@ -738,9 +738,9 @@ async function vigilarServicio(page: Page): Promise<() => Promise<string[]>> {
 }
 /** La malla de la tapa cambia de id (como cuando el STL cambia): así se vuelve a pedir. */
 function tapaConOtroId(r: Respuestas): void {
-  const p = banco(r).piezas.find((x: any) => x.id === 'tapa')
-  r.mallas = { ...r.mallas, [ID_TAPA_NUEVA]: r.mallas[p.malla.id]! }
-  p.malla.id = ID_TAPA_NUEVA
+  const p = banco(r).parts.find((x: any) => x.id === 'tapa')
+  r.mallas = { ...r.mallas, [ID_TAPA_NUEVA]: r.mallas[p.mesh.id]! }
+  p.mesh.id = ID_TAPA_NUEVA
 }
 /** Escribe la mitad de una malla con su Content-Length entero y corta (§8.3). */
 function cortarMalla(res: import('node:http').ServerResponse, b: Buffer): void {
@@ -750,13 +750,13 @@ function cortarMalla(res: import('node:http').ServerResponse, b: Buffer): void {
 }
 const dibujado = (page: Page, id: string) => page.evaluate((i) => (window as any).__talosPruebas.visor.puntoParaPulsar(i), id)
 
-test('N-1: un 503 «ocupado» en el conjunto se reintenta solo con espera creciente, con botón, y el texto lo dice', async ({ page, vigilancia }) => {
+test('N-1: un 503 «busy» en el conjunto se reintenta solo con espera creciente, con botón, y el texto lo dice', async ({ page, vigilancia }) => {
   vigilancia.permitidos.push(/status of 503/)
   let fallos = 0
   const pedidos: number[] = []
   const a = await abrirCon(page, () => {}, {
     gancho: (u, _res, json) => {
-      if (u.pathname !== '/api/v1/conjuntos/banco' || fallos <= 0) return false
+      if (u.pathname !== '/api/v1/assemblies/banco' || fallos <= 0) return false
       fallos--
       pedidos.push(Date.now())
       json(OCUPADO, 503)
@@ -808,7 +808,7 @@ test('N-1: un 503 una vez en las pruebas o en una malla se reintenta solo y vuel
   })
   try {
     await visorListo(page)
-    ruta = '/api/v1/recibos'
+    ruta = '/api/v1/receipts'
     fallos = 2
     a.malo.emitir()
     await expect(columna(page).locator('[data-error-recibos]')).toContainText('Se vuelve a intentar solo', { timeout: 30_000 })
@@ -816,7 +816,7 @@ test('N-1: un 503 una vez en las pruebas o en una malla se reintenta solo y vuel
     await expect(columna(page).locator('button[data-recibo]').first()).toBeVisible()
     // Una malla: la de la tapa cambia y su nueva malla da 503 dos veces.
     await page.locator('.lista-cuerpos__cabecera').click()
-    ruta = '/api/v1/mallas/'
+    ruta = '/api/v1/meshes/'
     fallos = 2
     tapaConOtroId(a.esc.r)
     a.malo.emitir()
@@ -833,7 +833,7 @@ test('N-2: una malla cortada es un fallo de esa pieza: lo dice, lo demás se ve,
   let cortes = 0
   const a = await abrirCon(page, () => {}, {
     gancho: (u, res) => {
-      if (cortes <= 0 || u.pathname !== `/api/v1/mallas/${ID_TAPA_NUEVA}`) return false
+      if (cortes <= 0 || u.pathname !== `/api/v1/meshes/${ID_TAPA_NUEVA}`) return false
       cortes--
       cortarMalla(res, a.esc.r.mallas[ID_TAPA_NUEVA]!)
       return true
@@ -863,11 +863,11 @@ test('N-2: una malla siempre cortada desde la primera carga: se ve todo lo demá
   let idTapa = ''
   let bytesTapa: Buffer = Buffer.alloc(0)
   const a = await abrirCon(page, (r) => {
-    idTapa = banco(r).piezas.find((x: any) => x.id === 'tapa').malla.id
+    idTapa = banco(r).parts.find((x: any) => x.id === 'tapa').mesh.id
     bytesTapa = r.mallas[idTapa]!
   }, {
     gancho: (u, res) => {
-      if (u.pathname !== `/api/v1/mallas/${idTapa}`) return false
+      if (u.pathname !== `/api/v1/meshes/${idTapa}`) return false
       cortarMalla(res, bytesTapa)
       return true
     },
@@ -880,9 +880,9 @@ test('N-2: una malla siempre cortada desde la primera carga: se ve todo lo demá
     await expect(page.locator('[data-sin-malla="tapa"]')).toContainText('cortada')
     expect(await dibujado(page, 'base')).not.toBeNull()
     const t0 = Date.now()
-    const antes = a.malo.cuenta['/api/v1/mallas/{id}'] ?? 0
+    const antes = a.malo.cuenta['/api/v1/meshes/{id}'] ?? 0
     await dormir(10_000)
-    const pedidas = (a.malo.cuenta['/api/v1/mallas/{id}'] ?? 0) - antes
+    const pedidas = (a.malo.cuenta['/api/v1/meshes/{id}'] ?? 0) - antes
     // Espera creciente hasta 15 s: en 10 s, unas pocas veces (no un bucle).
     expect(pedidas, `${pedidas} mallas en ${Date.now() - t0} ms`).toBeLessThanOrEqual(5)
     const v = await vistos()
@@ -899,7 +899,7 @@ test('N-3: si el flujo de eventos se corta y se elige otro conjunto antes del re
   let sinEventos = false
   const a = await abrirCon(page, () => {}, {
     gancho: (u, _res, json) => {
-      if (sinEventos && u.pathname === '/api/v1/eventos') { json(OCUPADO, 503); return true }
+      if (sinEventos && u.pathname === '/api/v1/events') { json(OCUPADO, 503); return true }
       return false
     },
   })
@@ -913,31 +913,31 @@ test('N-3: si el flujo de eventos se corta y se elige otro conjunto antes del re
     const estado = page.locator('[role="status"][data-servicio]')
     await expect(estado).toHaveAttribute('data-servicio', 'sin_avisos', { timeout: 30_000 })
     await expect(estado).not.toContainText('conectado')
-    const antes = a.malo.cuenta['/api/v1/eventos'] ?? 0
+    const antes = a.malo.cuenta['/api/v1/events'] ?? 0
     sinEventos = false
-    await expect.poll(() => a.malo.cuenta['/api/v1/eventos'] ?? 0, { timeout: 30_000 }).toBeGreaterThan(antes)
+    await expect.poll(() => a.malo.cuenta['/api/v1/events'] ?? 0, { timeout: 30_000 }).toBeGreaterThan(antes)
     await expect(estado).toHaveAttribute('data-servicio', 'conectado', { timeout: 30_000 })
     // Y un cambio que llega por el flujo nuevo se ve.
     await page.getByRole('combobox', { name: 'Conjunto' }).selectOption('banco')
     await visorListo(page)
     await expect.poll(() => dibujado(page, 'base'), { timeout: 30_000 }).not.toBeNull()
-    a.esc.r.recibos.banco.recibos.find((x: any) => x.orden === 'simula').mensaje = 'Cambio tras volver el flujo.'
+    a.esc.r.recibos.banco.receipts.find((x: any) => x.command === 'simulate').message = 'Cambio tras volver el flujo.'
     a.malo.emitir()
-    await expect(columna(page).locator('button[data-orden="simula"]').first()).toContainText('Cambio tras volver el flujo', { timeout: 30_000 })
+    await expect(columna(page).locator('button[data-orden="simulate"]').first()).toContainText('Cambio tras volver el flujo', { timeout: 30_000 })
   } finally {
     await a.cerrar()
   }
 })
 
 const verdes = (page: Page) => columna(page).locator('[data-recibo][data-tono="bien"]')
-const medirTapa = (r: Respuestas) => r.recibos.banco.recibos.find((x: any) => x.orden === 'medir' && x.al_dia)
+const medirTapa = (r: Respuestas) => r.recibos.banco.receipts.find((x: any) => x.command === 'measure' && x.up_to_date)
 
-test('el proyecto sintético tiene un solo «bien» en verde: «Medidas y masa» de la tapa (base de las pruebas de abajo)', async ({ page, vigilancia }) => {
+test('el proyecto sintético tiene un solo «ok» en verde: «Medidas y masa» de la tapa (base de las pruebas de abajo)', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirCon(page)
   try {
     await expect(verdes(page)).toHaveCount(1, { timeout: 30_000 })
-    await expect(verdes(page)).toHaveAttribute('data-orden', 'medir')
+    await expect(verdes(page)).toHaveAttribute('data-orden', 'measure')
     await expect(columna(page).locator('[data-recuento]')).toContainText('1 bien')
   } finally {
     await a.cerrar()
@@ -945,19 +945,19 @@ test('el proyecto sintético tiene un solo «bien» en verde: «Medidas y masa»
 })
 
 const casosN4: [string, (r: Respuestas) => void, string][] = [
-  ['completo "false"', (r) => { medirTapa(r).completo = 'false' }, 'completo-desconocido'],
-  ['completo ausente', (r) => { delete medirTapa(r).completo }, 'completo-desconocido'],
-  ['completo 0', (r) => { medirTapa(r).completo = 0 }, 'completo-desconocido'],
-  ['al_dia true con todas sus entradas caducadas', (r) => { for (const e of medirTapa(r).entradas) e.al_dia = false }, 'contradicho'],
-  ['al_dia true sin entradas', (r) => { medirTapa(r).entradas = [] }, 'contradicho'],
-  ['hecho con una versión anterior de la prueba', (r) => { medirTapa(r).version_hoy = '9.9.9' }, 'version-anterior'],
+  ['completo "false"', (r) => { medirTapa(r).complete = 'false' }, 'completo-desconocido'],
+  ['completo ausente', (r) => { delete medirTapa(r).complete }, 'completo-desconocido'],
+  ['completo 0', (r) => { medirTapa(r).complete = 0 }, 'completo-desconocido'],
+  ['up_to_date true con todas sus entradas caducadas', (r) => { for (const e of medirTapa(r).inputs) e.up_to_date = false }, 'contradicho'],
+  ['up_to_date true sin entradas', (r) => { medirTapa(r).inputs = [] }, 'contradicho'],
+  ['hecho con una versión anterior de la prueba', (r) => { medirTapa(r).version_now = '9.9.9' }, 'version-anterior'],
 ]
 for (const [nombre, cambia, marca] of casosN4) {
-  test(`N-4: ${nombre}: ni la fila, ni el recuento, ni el cajón dicen «bien»; el cajón dice por qué`, async ({ page, vigilancia }) => {
+  test(`N-4: ${nombre}: ni la fila, ni el recuento, ni el cajón dicen «ok»; el cajón dice por qué`, async ({ page, vigilancia }) => {
     void vigilancia
     const a = await abrirCon(page, cambia)
     try {
-      const f = columna(page).locator('button[data-orden="medir"]').first()
+      const f = columna(page).locator('button[data-orden="measure"]').first()
       await expect(f).toBeVisible({ timeout: 30_000 })
       await expect(verdes(page)).toHaveCount(0)
       await expect(f.locator('[data-veredicto]')).toHaveText('sin confirmar')
@@ -976,8 +976,8 @@ for (const [nombre, cambia, marca] of casosN4) {
 test('N-5: componentes o uniones que no son lista se dicen («dato que no se entiende»), no «0 comprados»', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirCon(page, (r) => {
-    banco(r).conjunto.componentes = { motor: banco(r).conjunto.componentes[0] }
-    banco(r).conjunto.uniones = 4
+    banco(r).assembly.components = { engine: banco(r).assembly.components[0] }
+    banco(r).assembly.connections = 4
   })
   try {
     const cuenta = page.locator('[data-cuenta]')
@@ -986,8 +986,8 @@ test('N-5: componentes o uniones que no son lista se dicen («dato que no se ent
     await expect(cuenta).not.toContainText('0 tornillos')
     await expect(cuenta.locator('[data-cuenta-rara="componentes"]')).toHaveText('comprados: dato que no se entiende')
     await expect(cuenta.locator('[data-cuenta-rara="uniones"]')).toHaveText('tornillos: dato que no se entiende')
-    await expect(page.locator('[data-conjunto-raros]')).toContainText('componentes no es una lista')
-    await expect(page.locator('[data-conjunto-raros]')).toContainText('uniones no es una lista')
+    await expect(page.locator('[data-conjunto-raros]')).toContainText('components no es una lista')
+    await expect(page.locator('[data-conjunto-raros]')).toContainText('connections no es una lista')
   } finally {
     await a.cerrar()
   }
@@ -998,12 +998,12 @@ test('N-7: dos resultados publicados y al día que no coinciden: la fila no es v
   const otroId = 'c'.repeat(64)
   const a = await abrirCon(page, (r) => {
     const pasa = medirTapa(r)
-    const falla = { ...structuredClone(pasa), id: otroId, ruta: 'recibos/banco/tapa.medir.otro.json', veredicto: 'falla', mensaje: 'La masa no cuadra.', generado: '2026-12-03T09:00:00.000+01:00' }
-    r.recibos.banco.recibos.push(falla)
+    const falla = { ...structuredClone(pasa), id: otroId, path: 'receipts/banco/tapa.measure.otro.json', verdict: 'fails', message: 'La masa no cuadra.', generated_at: '2026-12-03T09:00:00.000+01:00' }
+    r.recibos.banco.receipts.push(falla)
     r.recibo[otroId] = { ...structuredClone(r.recibo[pasa.id]), id: otroId }
   })
   try {
-    const f = columna(page).locator('button[data-orden="medir"][data-pieza="tapa"]').first()
+    const f = columna(page).locator('button[data-orden="measure"][data-pieza="tapa"]').first()
     await expect(f).toHaveAttribute('data-no-coinciden', '2', { timeout: 30_000 })
     await expect(f).not.toHaveAttribute('data-tono', 'bien')
     await expect(f).toContainText('hay 2 resultados al día que no coinciden')
@@ -1026,12 +1026,12 @@ test('N-7: dos resultados publicados y al día que no coinciden: la fila no es v
 
 test('N-8: lo que falta no repite una prueba que ya tiene fila (caducada) ni sale dos veces', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirCon(page, (r) => { r.recibos.banco.faltan.push({ orden: 'medir', sobre: { tipo: 'pieza', pieza: 'base' } }) })
+  const a = await abrirCon(page, (r) => { r.recibos.banco.missing.push({ command: 'measure', target: { type: 'part', part: 'base' } }) })
   try {
-    await expect(columna(page).locator('button[data-orden="se_imprime"][data-pieza="base"]')).toBeVisible({ timeout: 30_000 })
+    await expect(columna(page).locator('button[data-orden="prints"][data-pieza="base"]')).toBeVisible({ timeout: 30_000 })
     // «se_imprime · base» tiene fila (caducada): no sale también como «sin hacer».
-    await expect(columna(page).locator('[data-falta="se_imprime"]')).toHaveCount(1)
-    await expect(columna(page).locator('[data-falta="medir"]')).toHaveCount(2)
+    await expect(columna(page).locator('[data-falta="prints"]')).toHaveCount(1)
+    await expect(columna(page).locator('[data-falta="measure"]')).toHaveCount(2)
     const textos = await columna(page).locator('[data-falta]').allInnerTexts()
     expect(new Set(textos).size, textos.join(' | ')).toBe(textos.length)
   } finally {
@@ -1041,7 +1041,7 @@ test('N-8: lo que falta no repite una prueba que ya tiene fila (caducada) ni sal
 
 test('N-9: la columna enseña los triángulos de la malla cargada, no el número que dice el servicio', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirCon(page, (r) => { banco(r).piezas.find((x: any) => x.id === 'tapa').malla.triangulos = 1e15 })
+  const a = await abrirCon(page, (r) => { banco(r).parts.find((x: any) => x.id === 'tapa').mesh.triangles = 1e15 })
   try {
     await visorListo(page)
     await page.locator('.lista-cuerpos__cabecera').click()
@@ -1055,13 +1055,13 @@ test('N-9: la columna enseña los triángulos de la malla cargada, no el número
 })
 
 for (const [nombre, colocacion, motivo] of [
-  ['grados 1e308', { posicion_mm: [0, 0, 0], giro: { eje: [0, 0, 1], grados: 1e308 } }, /Colocación no válida/],
-  ['posición a 10 km', { posicion_mm: [1e7, 0, 0] }, /fuera de escala/],
-  ['posición 1e39', { posicion_mm: [1e39, 0, 0] }, /fuera de escala/],
+  ['grados 1e308', { position_mm: [0, 0, 0], rotation: { axis: [0, 0, 1], degrees: 1e308 } }, /Colocación no válida/],
+  ['posición a 10 km', { position_mm: [1e7, 0, 0] }, /fuera de escala/],
+  ['posición 1e39', { position_mm: [1e39, 0, 0] }, /fuera de escala/],
 ] as const) {
   test(`N-6: una pieza con ${nombre} se lista como tal y no vacía el visor`, async ({ page, vigilancia }) => {
     void vigilancia
-    const a = await abrirCon(page, (r) => { pieza(r, 'tapa').colocacion = colocacion })
+    const a = await abrirCon(page, (r) => { pieza(r, 'tapa').placement = colocacion })
     try {
       await visorListo(page)
       await page.locator('.lista-cuerpos__cabecera').click()
@@ -1078,7 +1078,7 @@ for (const [nombre, colocacion, motivo] of [
 test('N-12: una malla con todos sus triángulos de área cero se dice «sin superficie», no se da por dibujada', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirCon(page, (r) => {
-    const id = banco(r).piezas.find((x: any) => x.id === 'tapa').malla.id
+    const id = banco(r).parts.find((x: any) => x.id === 'tapa').mesh.id
     r.mallas = { ...r.mallas, [id]: Buffer.from(stlBinario([[[1, 1, 1], [1, 1, 1], [1, 1, 1]], [[0, 0, 0], [1, 1, 1], [2, 2, 2]]])) }
   })
   try {

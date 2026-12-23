@@ -198,9 +198,9 @@ test('con la simulación abierta, cambiar tema, estilo, ambiente, intensidad o a
   await expect(hoja(page)).toHaveCount(0)
   expect(await abierta(page)).toEqual(estado)
   expect(await compararConReferencia(page, 'deSerie'), 'tras cerrar Ajustes').toEqual({ tamano: '', simCambiados: 0, marcasCambiadas: 0, fondoCambiados: 0, peor: 0 })
-  if (process.env.TALOS_CAPTURAS) {
+  if (process.env.TALOS_SCREENSHOTS) {
     const { writeFileSync } = await import('node:fs')
-    writeFileSync(`${process.env.TALOS_CAPTURAS}/simulacion-y-aspecto.json`, JSON.stringify({ refs, vistos }, null, 1))
+    writeFileSync(`${process.env.TALOS_SCREENSHOTS}/simulacion-y-aspecto.json`, JSON.stringify({ refs, vistos }, null, 1))
   }
 })
 

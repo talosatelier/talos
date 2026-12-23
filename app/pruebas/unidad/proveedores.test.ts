@@ -35,7 +35,7 @@ type Respuesta = { estado: number; cuerpo?: unknown; esperaMs?: number; cabecera
 
 /**
  * Un servidor que hace de todos los proveedores: la red de la prueba le manda cada dirección de la lista como
- * `/<host>/<ruta>`. Lo que contesta lo decide `responder` de cada prueba; por defecto, 401 con la clave en el cuerpo.
+ * `/<host>/<path>`. Lo que contesta lo decide `responder` de cada prueba; por defecto, 401 con la clave en el cuerpo.
  */
 async function pega(t: TestContext, responder: (p: Pedido) => Respuesta | undefined = () => undefined) {
   const pedidos: Pedido[] = []

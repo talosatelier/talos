@@ -25,7 +25,7 @@ test('si el servicio se cae y se abre otro proyecto mientras espera para rearran
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   // La espera del rearranque, larga: el proyecto nuevo ya ha arrancado cuando la espera acaba.
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', CAE], { TALOS_VENTANA_REARRANQUE_MS: '15000' })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', CAE], { TALOS_APP_RESTART_MS: '15000' })
   try {
     await esperarDibujo(ventana)
     await dialogoDevuelve(app, b.proyecto)
@@ -54,25 +54,25 @@ test('una segunda app con la misma carpeta de datos no abre ventana: la que hay 
   const mala = join(carpeta, 'mala')
   mkdirSync(mala)
   const datos = join(carpeta, 'datos')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     await esperarDibujo(ventana)
     const pidA = (await servicio(app))!
     // 1) Sin proyecto: sale sin abrir nada; la primera sigue igual.
-    const sinNada = await lanzarSuelta(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const sinNada = await lanzarSuelta(['--server', PEGA], { TALOS_APP_DATA: datos })
     expect(sinNada.codigo, sinNada.salida).toBe(0)
     await expect.poll(() => app.evaluate(() => (globalThis as any).__talos.otrasInstancias().length)).toBe(1)
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
     expect(await servicio(app)).toBe(pidA)
     // 2) Con una carpeta que no es un proyecto: no se cambia nada y la ventana lo dice.
-    const conMala = await lanzarSuelta(['--proyecto', mala, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const conMala = await lanzarSuelta(['--project', mala, '--server', PEGA], { TALOS_APP_DATA: datos })
     expect(conMala.codigo, conMala.salida).toBe(0)
     await expect(hoja(ventana).locator('[data-espacio-aviso]')).toContainText('no es un proyecto de TALOS', { timeout: 60_000 })
     expect(await servicio(app)).toBe(pidA)
     expect((await espacioDeLaPagina(ventana)).proyecto).toBe(a.proyecto)
     await ventana.keyboard.press('Escape')
     // 3) Con otro proyecto bueno: la primera lo abre (un solo servicio, el viejo muerto) y sigue con una sola ventana.
-    const conB = await lanzarSuelta(['--proyecto', b.proyecto, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const conB = await lanzarSuelta(['--project', b.proyecto, '--server', PEGA], { TALOS_APP_DATA: datos })
     expect(conB.codigo, conB.salida).toBe(0)
     await esperarProyecto(ventana, b.proyecto)
     await esperarMuerto(pidA)
@@ -94,7 +94,7 @@ test('una segunda app que pide una carpeta que no es un proyecto, o una carpeta 
   mkdirSync(mala)
   mkdirSync(join(b.proyecto, 'sub'))
   const datos = join(carpeta, 'datos')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   // Lo que una recarga perdería: la página misma (su origen de tiempo), la simulación y el resultado abiertos, la cámara.
   const vista = () => ventana.evaluate(() => {
     const p = (window as any).__talosPruebas
@@ -124,14 +124,14 @@ test('una segunda app que pide una carpeta que no es un proyecto, o una carpeta 
         await ventana.mouse.move(lienzo.x + lienzo.width * 0.45, lienzo.y + lienzo.height * 0.5, { steps: 8 })
         await ventana.mouse.up()
       } else {
-        await ventana.locator('.panel--derecha button[data-orden="encaja"]').first().click()
+        await ventana.locator('.panel--derecha button[data-orden="fits"]').first().click()
         await expect(ventana.locator('[data-recibo-abierto]')).toBeVisible()
       }
       const antes = await vista()
       expect(antes.simulacion ?? antes.resultado, caso).not.toBe(null)
-      const args = caso.startsWith('simulación') ? ['--proyecto', mala] : ['--proyecto', b.proyecto, '--estado', join(b.proyecto, 'sub')]
+      const args = caso.startsWith('simulación') ? ['--project', mala] : ['--project', b.proyecto, '--state', join(b.proyecto, 'sub')]
       const dice = caso.startsWith('simulación') ? 'no es un proyecto de TALOS' : 'La carpeta de estado no puede estar dentro del proyecto'
-      const otra = await lanzarSuelta([...args, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+      const otra = await lanzarSuelta([...args, '--server', PEGA], { TALOS_APP_DATA: datos })
       expect(otra.codigo, otra.salida).toBe(0)
       // El aviso de siempre: la hoja se abre en «Espacio de trabajo» y lo dice, con «Sigues con el de antes».
       const aviso = hoja(ventana).locator('[data-espacio-aviso][data-aviso-de="principal"]')
@@ -154,9 +154,9 @@ test('dos apps con carpetas de datos distintas no se estorban: cada una con su v
   test.setTimeout(180_000)
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const uno = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const uno = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   try {
-    const dos = await lanzarApp(['--proyecto', b.proyecto, '--estado', b.estado, '--servidor', PEGA])
+    const dos = await lanzarApp(['--project', b.proyecto, '--state', b.estado, '--server', PEGA])
     try {
       await esperarDibujo(uno.ventana)
       await esperarDibujo(dos.ventana)
@@ -179,7 +179,7 @@ test('al arrancar se borran los temporales que dejó un cierre a mitad de guarda
   writeFileSync(join(datos, 'ajustes.json.4242.7.tmp'), '{"formato":"talos-ventana-aj')
   writeFileSync(join(datos, 'recientes.json.4242.8.tmp'), '')
   writeFileSync(join(datos, 'otra-cosa.json.1.2.tmp'), 'de otro')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     await esperarDibujo(ventana)
     const quedan = readdirSync(datos).filter((n) => n.endsWith('.tmp'))
@@ -192,7 +192,7 @@ test('al arrancar se borran los temporales que dejó un cierre a mitad de guarda
 test('guardar un ajuste no pisa lo que se cambió por fuera en el fichero (solo cambia ese ajuste)', async ({ carpeta }) => {
   const a = crearProyecto(carpeta, 'completo')
   const datos = join(carpeta, 'datos')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     await esperarDibujo(ventana)
     writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'oscuro', acento: 'teja', letra: 'normal' }))
@@ -209,7 +209,7 @@ test('«Abrir» de un reciente que ya no existe dice por qué junto a su botón,
   test.setTimeout(240_000)
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   try {
     await esperarDibujo(ventana)
     await dialogoDevuelve(app, b.proyecto)
@@ -245,7 +245,7 @@ test('si el nuevo no arranca y el de antes tampoco, la ventana lo dice tal cual 
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   writeFileSync(join(b.proyecto, 'NO_ARRANCA'), '')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', QUISQUILLOSO])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', QUISQUILLOSO])
   try {
     await esperarDibujo(ventana)
     // El de antes deja de poder arrancar (con su servicio vivo todavía).
@@ -268,7 +268,7 @@ test('si la carpeta de datos deja de poderse escribir: el error de guardar se di
   const datos = join(carpeta, 'datos')
   mkdirSync(datos)
   writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'oscuro', acento: 'teja', letra: 'normal' }))
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   const registro: string[] = []
   app.process().stderr?.on('data', (b) => registro.push(String(b)))
   try {
@@ -302,7 +302,7 @@ test('con la carpeta de datos de solo lectura, el error de guardar se ve entero 
   for (const tamano of ['1366x768', '1920x1080']) {
     const datos = join(carpeta, `datos-${tamano}`)
     mkdirSync(datos)
-    const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA, '--tamano', tamano], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA, '--size', tamano], { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       await ventana.locator('[data-hace="abrir-ajustes"]').click()
@@ -347,7 +347,7 @@ test('con la carpeta de datos de solo lectura desde el principio la app arranca 
   chmodSync(datos, 0o555)
   try {
     // Sin proyecto (no arranca ningún servicio): a los 15 s sigue viva; con el cerrojo fallido habría salido sola.
-    const r = await lanzarSuelta(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos }, 15_000)
+    const r = await lanzarSuelta(['--server', PEGA], { TALOS_APP_DATA: datos }, 15_000)
     expect(r.codigo, r.salida).toBe(null)
     expect(r.salida).toContain('no single-instance lock')
   } finally {
@@ -361,7 +361,7 @@ test('«como el sistema» lo decide el sistema del proceso principal: página se
   const datos = join(carpeta, 'datos')
   mkdirSync(datos)
   writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'sistema', acento: 'teja', letra: 'normal' }))
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
   const servida = () => app.evaluate(async ({ session }) => (await session.defaultSession.fetch('talos://ventana/index.html')).text())
   try {
     await esperarDibujo(ventana)
@@ -383,7 +383,7 @@ test('«como el sistema» lo decide el sistema del proceso principal: página se
 test('sin proyecto, la pantalla ofrece abrir uno; con el diálogo se abre y arranca', async ({ carpeta }) => {
   test.setTimeout(180_000)
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const { app, ventana } = await lanzarApp(['--servidor', PEGA])
+  const { app, ventana } = await lanzarApp(['--server', PEGA])
   try {
     const pantalla = ventana.locator('[data-sin-servicio="sin_proyecto"]')
     await expect(pantalla).toBeVisible({ timeout: 60_000 })
@@ -401,12 +401,12 @@ test('sin proyecto, una segunda app con una carpeta que no es un proyecto lo dic
   const mala = join(carpeta, 'mala')
   mkdirSync(mala)
   const datos = join(carpeta, 'datos')
-  const { app, ventana } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     const pantalla = ventana.locator('[data-sin-servicio="sin_proyecto"]')
     await expect(pantalla).toBeVisible({ timeout: 60_000 })
     const pagina = await ventana.evaluate(() => performance.timeOrigin)
-    const otra = await lanzarSuelta(['--proyecto', mala, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const otra = await lanzarSuelta(['--project', mala, '--server', PEGA], { TALOS_APP_DATA: datos })
     expect(otra.codigo, otra.salida).toBe(0)
     await expect(pantalla.locator('[data-espacio-aviso][data-aviso-de="principal"]')).toContainText('no es un proyecto de TALOS', { timeout: 60_000 })
     expect(await ventana.evaluate(() => performance.timeOrigin)).toBe(pagina)
@@ -435,7 +435,7 @@ test('sin proyecto y con recientes, la pantalla vacía los enseña como Ajustes 
   test.setTimeout(180_000)
   const datos = join(carpeta, 'datos')
   const proyectos = conRecientes(carpeta, datos, 3)
-  const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana, errores } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     await expect(ventana.locator('[data-sin-servicio="sin_proyecto"]')).toBeVisible({ timeout: 60_000 })
     const filas = recientesDeLaPantalla(ventana)
@@ -461,7 +461,7 @@ test('los recientes de la pantalla vacía se abren con el teclado (Tab hasta uno
   test.setTimeout(180_000)
   const datos = join(carpeta, 'datos')
   const proyectos = conRecientes(carpeta, datos, 2)
-  const { app, ventana } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     const filas = recientesDeLaPantalla(ventana)
     await expect(filas).toHaveCount(2, { timeout: 60_000 })
@@ -480,7 +480,7 @@ test('con 8 recientes y uno cuya carpeta ya no está: se ven los 8, ese dice que
   const datos = join(carpeta, 'datos')
   const proyectos = conRecientes(carpeta, datos, 8)
   rmSync(join(proyectos[3]!, '..'), { recursive: true, force: true })
-  const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana, errores } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
   try {
     const filas = recientesDeLaPantalla(ventana)
     await expect(filas).toHaveCount(8, { timeout: 60_000 })
@@ -529,7 +529,7 @@ test.describe('un disco que no contesta (FUSE de verdad, pruebas/herramientas/di
     const parado = join(carpeta, 'disco parado')
     disco = await discoParado(parado, 'nada')
     guardarRecientes(datos, anadirReciente(cargarRecientes(datos), parado, null, '2026-12-19T10:00:00.000Z'))
-    const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
     try {
       const filas = recientesDeLaPantalla(ventana)
       await expect(filas).toHaveCount(3, { timeout: 60_000 })
@@ -560,7 +560,7 @@ test.describe('un disco que no contesta (FUSE de verdad, pruebas/herramientas/di
     const parado = join(carpeta, 'disco parado')
     disco = await discoParado(parado, 'raiz')
     guardarRecientes(datos, anadirReciente(cargarRecientes(datos), parado, null, '2026-12-19T10:00:00.000Z'))
-    const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
     try {
       const filas = recientesDeLaPantalla(ventana)
       await expect(filas).toHaveCount(2, { timeout: 60_000 })
@@ -587,7 +587,7 @@ test.describe('un disco que no contesta (FUSE de verdad, pruebas/herramientas/di
     const a = crearProyecto(join(carpeta, 'a'), 'completo')
     const parado = join(carpeta, 'disco parado')
     disco = await discoParado(parado, 'raiz', true)
-    const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+    const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
     let cerrada = false
     let colgados: number[] = []
     try {
@@ -626,7 +626,7 @@ test.describe('un disco que no contesta (FUSE de verdad, pruebas/herramientas/di
     test.setTimeout(120_000)
     const parado = join(carpeta, 'disco parado')
     disco = await discoParado(parado, 'nada')
-    const { app, ventana } = await lanzarApp(['--proyecto', join(parado, 'proyecto'), '--servidor', PEGA], { TALOS_VENTANA_ESPERA_MS: '1500' })
+    const { app, ventana } = await lanzarApp(['--project', join(parado, 'proyecto'), '--server', PEGA], { TALOS_APP_WAIT_MS: '1500' })
     try {
       await expect(ventana.locator('[data-sin-servicio="no_arranca"]')).toBeVisible({ timeout: 30_000 })
       await app.evaluate(({ dialog }) => {
@@ -650,14 +650,14 @@ test.describe('un disco que no contesta (FUSE de verdad, pruebas/herramientas/di
     const datos = join(carpeta, 'datos')
     const parado = join(carpeta, 'disco parado')
     disco = await discoParado(parado, 'raiz')
-    const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA], { TALOS_APP_DATA: datos })
     const principal = await app.evaluate(() => process.pid)
     try {
       await esperarDibujo(ventana)
       const pid = (await servicio(app))!
       const t0 = Date.now()
       // Con el principal colgado, la segunda espera 20 s (el plazo de ProcessSingleton de Chromium) y mata a la primera.
-      const segunda = await lanzarSuelta(['--proyecto', parado], { TALOS_VENTANA_DATOS: datos }, 40_000)
+      const segunda = await lanzarSuelta(['--project', parado], { TALOS_APP_DATA: datos }, 40_000)
       const tardo = Date.now() - t0
       console.log(`[talos] la segunda instancia salió con ${segunda.codigo} a los ${tardo} ms; la primera ${vivo(principal) ? 'sigue viva' : 'HA MUERTO'}`)
       expect(vivo(principal), `la primera (${principal}) ha muerto`).toBe(true)
@@ -681,7 +681,7 @@ for (const [caso, preparar] of [
   test(`${caso}: la pantalla vacía es la de siempre, sin lista de recientes`, async ({ carpeta }) => {
     const datos = join(carpeta, 'datos')
     preparar(datos)
-    const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(['--server', PEGA], { TALOS_APP_DATA: datos })
     try {
       const pantalla = ventana.locator('[data-sin-servicio="sin_proyecto"]')
       await expect(pantalla).toContainText('No se ha abierto ningún proyecto.', { timeout: 60_000 })
@@ -694,8 +694,8 @@ for (const [caso, preparar] of [
   })
 }
 
-test('capturas de los recientes en la pantalla vacía, en los 4 estilos en claro y en oscuro (solo con TALOS_CAPTURAS)', async ({ carpeta }) => {
-  test.skip(!process.env.TALOS_CAPTURAS, 'sin TALOS_CAPTURAS=<carpeta>')
+test('capturas de los recientes en la pantalla vacía, en los 4 estilos en claro y en oscuro (solo con TALOS_SCREENSHOTS)', async ({ carpeta }) => {
+  test.skip(!process.env.TALOS_SCREENSHOTS, 'sin TALOS_SCREENSHOTS=<carpeta>')
   test.setTimeout(600_000)
   const datos = join(carpeta, 'datos')
   conRecientes(carpeta, datos, 4)
@@ -703,10 +703,10 @@ test('capturas de los recientes en la pantalla vacía, en los 4 estilos en claro
   for (const estilo of ['hoy', 'marco', 'piezas', 'mesa']) {
     for (const tema of ['claro', 'oscuro']) {
       writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema, estilo }))
-      const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA, '--tamano', '1600x960'], { TALOS_VENTANA_DATOS: datos })
+      const { app, ventana, errores } = await lanzarApp(['--server', PEGA, '--size', '1600x960'], { TALOS_APP_DATA: datos })
       try {
         await expect(recientesDeLaPantalla(ventana)).toHaveCount(4, { timeout: 60_000 })
-        await ventana.screenshot({ path: join(process.env.TALOS_CAPTURAS!, `recientes_${estilo}_${tema}.png`) })
+        await ventana.screenshot({ path: join(process.env.TALOS_SCREENSHOTS!, `recientes_${estilo}_${tema}.png`) })
         expect(errores).toEqual([])
       } finally {
         await app.close()
@@ -720,7 +720,7 @@ test('al cambiar de proyecto el nuevo servicio no arranca hasta que el viejo ha 
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   // Un servicio que no hace caso ni de cerrarle la entrada ni de SIGTERM: solo sale con SIGKILL, a los 2 s.
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', LENTO], { LENTO_MS: '0', LENTO_TERCO: '1' })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', LENTO], { LENTO_MS: '0', LENTO_TERCO: '1' })
   try {
     await esperarDibujo(ventana)
     const pidA = (await servicio(app))!
@@ -738,7 +738,7 @@ test('al abrir otro proyecto no se cuela la vista del de antes: la pieza elegida
   test.setTimeout(240_000)
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const { app, ventana: v } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const { app, ventana: v } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   const elegido = () => v.evaluate(() => (window as any).__talosPruebas?.visor?.idElegido ?? null)
   try {
     await esperarDibujo(v)

@@ -41,7 +41,7 @@ export interface EntradaSimulacion {
   id: string
   /** La pieza que sustituye (y en cuyo sitio va), o null. */
   pieza: string | null
-  sistema: 'pieza' | 'conjunto'
+  sistema: 'part' | 'assembly'
   /** La colocación de la pieza según el conjunto, por si su cuerpo no está dibujado. */
   colocacion: Colocacion | null
   armada: SimulacionArmada
@@ -1660,10 +1660,10 @@ export class Visor {
     }
     const c = s.e.pieza !== null ? this.porId.get(s.e.pieza) : undefined
     if (c) {
-      s.sujeto.matrix.copy(s.e.sistema === 'pieza' ? new THREE.Matrix4() : c.base.clone().invert())
+      s.sujeto.matrix.copy(s.e.sistema === 'part' ? new THREE.Matrix4() : c.base.clone().invert())
       c.grupo.add(s.sujeto)
     } else {
-      s.sujeto.matrix.copy(s.e.sistema === 'pieza' && s.e.colocacion ? new THREE.Matrix4().fromArray(matrizColocacion(s.e.colocacion)) : new THREE.Matrix4())
+      s.sujeto.matrix.copy(s.e.sistema === 'part' && s.e.colocacion ? new THREE.Matrix4().fromArray(matrizColocacion(s.e.colocacion)) : new THREE.Matrix4())
       this.raiz.add(s.sujeto)
     }
     s.sujeto.matrixWorldNeedsUpdate = true

@@ -55,7 +55,7 @@ async function abrir(carpeta: string, conf: Record<string, unknown> = {}, arranq
   writeFileSync(bwrap, '#!/bin/sh\nexit 0\n')
   chmodSync(bwrap, 0o755)
   const lanzarLaApp = async () => {
-    const r = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { HOME: home, TMPDIR: temporal, TALOS_MOTOR_BIN: bin, TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: talos, TALOS_AGENTES_DATOS: datos })
+    const r = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { HOME: home, TMPDIR: temporal, TALOS_ENGINE_BIN: bin, TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: talos, TALOS_AGENTS_DATA: datos })
     await r.ventana.waitForFunction(() => typeof (window as any).talosAgentes === 'object', undefined, { timeout: 30_000 })
     // La página junta los eventos que le llegan por el puente.
     await r.ventana.evaluate(() => {
@@ -204,7 +204,7 @@ test('con un agente trabajando no se cambia de proyecto (seguiría gastando sin 
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   const otra = async () => {
     const datosApp = await app.evaluate(({ app: a }) => a.getPath('userData'))
-    const r = await lanzarSuelta(['--proyecto', b.proyecto, '--estado', b.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datosApp })
+    const r = await lanzarSuelta(['--project', b.proyecto, '--state', b.estado, '--server', PEGA], { TALOS_APP_DATA: datosApp })
     expect(r.codigo, r.salida).toBe(0)
   }
   try {

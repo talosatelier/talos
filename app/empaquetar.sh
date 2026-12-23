@@ -3,12 +3,12 @@
 # los programas de TALOS (talos, talos-mcp, los trabajadores, la habilidad…: install/montar_programa.py) dentro.
 #
 #   bash empaquetar.sh                    construye, se autocomprueba y deja los dos en salidas/paquete/
-#   bash empaquetar.sh --probar           lo mismo y después las pruebas sobre el paquete (pruebas/paquete/)
-#   bash empaquetar.sh --instalar-local [--prefijo <carpeta>]
+#   bash empaquetar.sh --test           lo mismo y después las pruebas sobre el paquete (pruebas/paquete/)
+#   bash empaquetar.sh --install-local [--prefix <carpeta>]
 #                                         copia el AppImage ya construido y escribe la entrada de menú y el icono
 #                                         bajo ~/.local (o bajo <carpeta>); sin permisos de administrador
-#   bash empaquetar.sh --desinstalar-local [--prefijo <carpeta>]
-#                                         quita lo que puso --instalar-local; los ajustes (~/.config/TALOS) se quedan
+#   bash empaquetar.sh --uninstall-local [--prefix <carpeta>]
+#                                         quita lo que puso --install-local; los ajustes (~/.config/TALOS) se quedan
 #
 # Los paquetes se construyen con nombre .parcial y solo se renombran si la autocomprobación casa; si algo falla o se corta,
 # los .parcial se borran y se dice (lo que llevan dentro queda en salidas/paquete/obra/linux-unpacked). La primera vez
@@ -24,11 +24,11 @@ probar=0
 prefijo=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --probar) probar=1 ;;
-    --instalar-local) modo=instalar ;;
-    --desinstalar-local) modo=desinstalar ;;
-    --prefijo)
-      [ $# -ge 2 ] || { echo "--prefijo needs a folder" >&2; exit 2; }
+    --test) probar=1 ;;
+    --install-local) modo=instalar ;;
+    --uninstall-local) modo=desinstalar ;;
+    --prefix)
+      [ $# -ge 2 ] || { echo "--prefix needs a folder" >&2; exit 2; }
       prefijo="$2"
       shift
       ;;
@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -n "$prefijo" ] && [ "$modo" = construir ]; then
-  echo "--prefijo only works with --instalar-local or --desinstalar-local" >&2
+  echo "--prefix only works with --install-local or --uninstall-local" >&2
   exit 2
 fi
 
@@ -183,8 +183,8 @@ SHA=$(sha256sum "$SERVICIO" | cut -d' ' -f1)
 VERSION_SERVICIO=$(cargo metadata --format-version 1 --no-deps --locked --offline --manifest-path ../core/Cargo.toml | node -e "const m=JSON.parse(require('fs').readFileSync(0));console.log(m.packages.find((p)=>p.name==='talos-ventana').version)")
 echo "   $(cargo --version); talos-ventana ${VERSION_SERVICIO}; sha256 ${SHA}"
 
-paso "programs (install/montar_programa.py)" python3 ../install/montar_programa.py --binarios ../core/target/release \
-  --version "$VERSION" --salida "$OBRA/programa"
+paso "programs (install/montar_programa.py)" python3 ../install/montar_programa.py --binaries ../core/target/release \
+  --version "$VERSION" --output "$OBRA/program"
 
 paso "licences of the service and the commands" node paquete/licencias-servicio.mjs ../core "$OBRA/licencias/servicio-talos-ventana-crates.txt" \
   talos-ventana talos talos-mcp
@@ -204,7 +204,7 @@ node -e "require('electron')" > /dev/null || falla "the Electron binary could no
 ELECTRON=$(node -p "require('electron')")
 [ -x "$ELECTRON" ] || falla "the Electron binary is not there: $ELECTRON"
 paso "icons" env XDG_CONFIG_HOME="$OBRA/config" "$ELECTRON" paquete/iconos.cjs --ozone-platform=headless --disable-gpu ../brand/talos-icono.jpeg "$OBRA/iconos"
-paso "packages (electron-builder)" timeout 1800 node paquete/construir.mjs "$OBRA" "$SERVICIO" "$OBRA/iconos" "$OBRA/licencias" "$OBRA/programa"
+paso "packages (electron-builder)" timeout 1800 node paquete/construir.mjs "$OBRA" "$SERVICIO" "$OBRA/iconos" "$OBRA/licencias" "$OBRA/program"
 
 for f in "$OBRA/$(basename "$APPIMAGE")" "$OBRA/$(basename "$DEB")"; do
   [ -f "$f" ] || falla "electron-builder did not leave $f."
@@ -213,7 +213,7 @@ mv "$OBRA/$(basename "$APPIMAGE")" "$APPIMAGE.parcial"
 mv "$OBRA/$(basename "$DEB")" "$DEB.parcial"
 
 paso "self-check (starts what was built, without a screen)" env XDG_CONFIG_HOME="$OBRA/config" node paquete/autocomprobacion.mjs \
-  --appimage "$APPIMAGE.parcial" --deb "$DEB.parcial" --sha "$SHA" --version "$VERSION" --version-servicio "$VERSION_SERVICIO"
+  --appimage "$APPIMAGE.parcial" --deb "$DEB.parcial" --sha "$SHA" --version "$VERSION" --service-version "$VERSION_SERVICIO"
 
 mv "$APPIMAGE.parcial" "$APPIMAGE"
 mv "$DEB.parcial" "$DEB"
@@ -228,8 +228,8 @@ if [ "$probar" -eq 1 ]; then
   # Playwright entra en la app por --inspect, apagado en el paquete: esas pruebas van sobre un gemelo con solo eso distinto.
   GEMELO="$(pwd)/$OBRA/gemelo-de-pruebas.AppImage"
   paso "twin of the AppImage for the tests (only the --inspect fuse changes)" node paquete/gemelo-de-pruebas.mjs "$APPIMAGE" "$GEMELO"
-  paso "tests on the package (pruebas/paquete)" env XDG_CONFIG_HOME="$OBRA/config" TALOS_PAQUETE_EJECUTABLE="$(pwd)/$APPIMAGE" \
-    TALOS_PAQUETE_GEMELO="$GEMELO" TALOS_PAQUETE_SERVICIO_SHA="$SHA" npx playwright test --config pruebas/paquete/playwright.config.ts
+  paso "tests on the package (pruebas/paquete)" env XDG_CONFIG_HOME="$OBRA/config" TALOS_PACKAGE_EXECUTABLE="$(pwd)/$APPIMAGE" \
+    TALOS_PACKAGE_TWIN="$GEMELO" TALOS_PACKAGE_SERVICE_SHA="$SHA" npx playwright test --config pruebas/paquete/playwright.config.ts
   rm -f "$GEMELO"
   echo "== empaquetar and tests: $((SECONDS - t_inicio)) s"
 fi

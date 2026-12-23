@@ -18,9 +18,9 @@ const QUISQUILLOSO = join(RAIZ, 'pruebas', 'electron', 'servidor-quisquilloso.mj
 test('el tema se guarda y el siguiente arranque sale ya con él: página servida con su tema y fondo de la ventana', async ({ carpeta }) => {
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
   const datos = join(carpeta, 'datos')
-  const args = ['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA]
+  const args = ['--project', proyecto, '--state', estado, '--server', PEGA]
   {
-    const { app, ventana } = await lanzarApp(args, { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana } = await lanzarApp(args, { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       expect(await ventana.evaluate(() => document.documentElement.dataset.tema)).toBe('claro')
@@ -35,7 +35,7 @@ test('el tema se guarda y el siguiente arranque sale ya con él: página servida
       await app.close()
     }
   }
-  const { app, ventana, errores } = await lanzarApp(args, { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana, errores } = await lanzarApp(args, { TALOS_APP_DATA: datos })
   try {
     // Antes de que corra nada de la página: la ventana ya es oscura y el HTML servido ya trae el tema.
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBackgroundColor())).toBe('#060607')
@@ -62,7 +62,7 @@ for (const [caso, contenido, dice] of [
     const datos = join(carpeta, 'datos')
     mkdirSync(datos, { recursive: true })
     writeFileSync(join(datos, 'ajustes.json'), contenido)
-    const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible()
@@ -85,13 +85,13 @@ test('abrir otro proyecto con el diálogo y volver por los recientes: el servici
   test.setTimeout(180_000)
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   // Al irse la página vieja, Chromium apunta como error el flujo de eventos cortado a medias (lo mismo pasa al
   // recargar): se admite solo ese, del flujo de eventos y como mucho uno por cambio. Cualquier otro error, falla.
   const errores: string[] = []
   ventana.on('console', (m) => {
     if (m.type() !== 'error') return
-    const cortado = m.text() === 'Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING' && /^http:\/\/127\.0\.0\.1:\d+\/api\/v1\/eventos$/.test(m.location().url)
+    const cortado = m.text() === 'Failed to load resource: net::ERR_INCOMPLETE_CHUNKED_ENCODING' && /^http:\/\/127\.0\.0\.1:\d+\/api\/v1\/events$/.test(m.location().url)
     errores.push(cortado ? 'flujo de eventos cortado al irse la página' : `${m.text()} (${m.location().url})`)
   })
   try {
@@ -136,7 +136,7 @@ test('una carpeta que no es un proyecto se dice y sigue el mismo servicio, sin r
   const mala = join(carpeta, 'mala')
   mkdirSync(mala)
   writeFileSync(join(mala, 'algo.json'), '{"formato": "otra-cosa/1"}')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   try {
     await esperarDibujo(ventana)
     const pid = await servicio(app)
@@ -166,7 +166,7 @@ test('si el proyecto nuevo no arranca se vuelve al de antes, se dice y no queda 
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   writeFileSync(join(b.proyecto, 'NO_ARRANCA'), '')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', QUISQUILLOSO])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', QUISQUILLOSO])
   try {
     await esperarDibujo(ventana)
     const pidA = (await servicio(app))!
@@ -193,7 +193,7 @@ test('si el proyecto nuevo no arranca se vuelve al de antes, se dice y no queda 
 test('la página no puede mandar una ruta: ni a «Abrir otro…» ni a los recientes', async ({ carpeta }) => {
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, '--servidor', PEGA])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, '--server', PEGA])
   try {
     await esperarDibujo(ventana)
     const pid = await servicio(app)

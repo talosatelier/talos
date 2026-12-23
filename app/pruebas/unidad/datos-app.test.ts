@@ -250,14 +250,14 @@ test('la carpeta de estado no puede estar dentro del proyecto ni al revés, como
   try {
     const proyecto = join(base, 'p')
     mkdirSync(proyecto)
-    for (const d of ['..estado', '...', 'sub/..x']) mkdirSync(join(proyecto, d, 'trabajos'), { recursive: true })
+    for (const d of ['..estado', '...', 'sub/..x']) mkdirSync(join(proyecto, d, 'jobs'), { recursive: true })
     for (const d of ['..estado', '...', 'sub/..x']) {
       const r = comprobarEstado(join(proyecto, d), proyecto)
       assert.equal(r.ok, false, d)
       if (!r.ok) assert.match(r.texto, /dentro/, d)
     }
     // Una hermana que empieza por puntos sí vale (está fuera).
-    mkdirSync(join(base, '..hermana', 'trabajos'), { recursive: true })
+    mkdirSync(join(base, '..hermana', 'jobs'), { recursive: true })
     assert.equal(comprobarEstado(join(base, '..hermana'), proyecto).ok, true)
   } finally {
     rmSync(base, { recursive: true, force: true })

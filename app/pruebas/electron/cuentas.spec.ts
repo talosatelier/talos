@@ -27,7 +27,7 @@ const BUENA = 'sk-pega-electron-buena-0123456789abcdef'
 const MALA = 'sk-pega-electron-mala-fedcba9876543210'
 const MOTOR_PEGA = join(RAIZ, 'pruebas', 'motor-pega.mjs')
 const TALOS_PEGA = join(RAIZ, 'pruebas', 'talos-mcp-pega.mjs')
-const CAPTURAS = process.env.TALOS_CAPTURAS_CUENTAS_ELECTRON || null
+const CAPTURAS = process.env.TALOS_SCREENSHOTS_ACCOUNTS_ELECTRON || null
 const ELECTRON = join(RAIZ, 'node_modules', 'electron', 'dist', 'electron')
 
 const hay = (programa: string) => (process.env.PATH ?? '').split(delimiter).some((d) => d && existsSync(join(d, programa)))
@@ -127,7 +127,7 @@ function banco(carpeta: string, env: Record<string, string>): Banco {
   for (const f of [motor, talos, bwrap]) chmodSync(f, 0o755)
   return {
     carpeta, datosApp, datosAgentes, registro, vigilar: [home, temporal, datosApp, datosAgentes], salida: [],
-    env: { ...env, HOME: home, TMPDIR: temporal, TALOS_VENTANA_DATOS: datosApp, TALOS_AGENTES_DATOS: datosAgentes, TALOS_MOTOR_BIN: motor, TALOS_MCP_BIN: talos, TALOS_BWRAP_BIN: bwrap },
+    env: { ...env, HOME: home, TMPDIR: temporal, TALOS_APP_DATA: datosApp, TALOS_AGENTS_DATA: datosAgentes, TALOS_ENGINE_BIN: motor, TALOS_MCP_BIN: talos, TALOS_BWRAP_BIN: bwrap },
   }
 }
 
@@ -140,9 +140,9 @@ interface Abierta { ventana: Page; errores: string[]; cerrar: () => Promise<void
  * la app sin empaquetar (las demás pruebas igual).
  */
 async function abrir(b: Banco, idioma: 'es' | 'en' = 'es', args: string[] = []): Promise<Abierta> {
-  const { proyecto, estado } = existsSync(join(b.carpeta, 'proyecto')) ? { proyecto: join(b.carpeta, 'proyecto'), estado: join(b.carpeta, 'estado') } : crearProyecto(b.carpeta, 'completo')
-  const p = spawn(ELECTRON, [RAIZ, ...SIN_PANTALLA, '--no-sandbox', '--remote-debugging-port=0', ...args, '--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], {
-    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_PRUEBAS: '1', ...b.env, TALOS_VENTANA_IDIOMA: idioma },
+  const { proyecto, estado } = existsSync(join(b.carpeta, 'proyecto')) ? { proyecto: join(b.carpeta, 'proyecto'), estado: join(b.carpeta, 'state') } : crearProyecto(b.carpeta, 'completo')
+  const p = spawn(ELECTRON, [RAIZ, ...SIN_PANTALLA, '--no-sandbox', '--remote-debugging-port=0', ...args, '--project', proyecto, '--state', estado, '--server', PEGA], {
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_TESTS: '1', ...b.env, TALOS_APP_LANGUAGE: idioma },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   p.stdout!.on('data', (d) => b.salida.push(String(d)))

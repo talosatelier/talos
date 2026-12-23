@@ -36,7 +36,7 @@ export interface Escenario {
 export interface Malo {
   url: string
   clave: string
-  /** Peticiones por ruta («/api/v1/recibos/{id}», «/api/v1/recibos?»…), sin contar OPTIONS. */
+  /** Peticiones por ruta («/api/v1/receipts/{id}», «/api/v1/receipts?»…), sin contar OPTIONS. */
   cuenta: Record<string, number>
   esc: Escenario
   emitir: (rutas?: string[]) => void
@@ -49,7 +49,7 @@ export interface Malo {
 export async function respuestasBase(): Promise<{ r: Respuestas; carpeta: string; proyecto: string; estado: string }> {
   const carpeta = mkdtempSync(join(tmpdir(), 'talos-malo-'))
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
-  const cfg = { proyecto, estado, ordenes: lector.ordenesDeclaradas(join(RAIZ, '../contracts/ordenes')) }
+  const cfg = { proyecto, estado, ordenes: lector.ordenesDeclaradas(join(RAIZ, '../contracts/commands')) }
   const mallas = new Map<string, string>()
   const dados = new Set<string>()
   const conjuntos: Record<string, any> = {}
@@ -57,7 +57,7 @@ export async function respuestasBase(): Promise<{ r: Respuestas; carpeta: string
   const simulaciones: Record<string, any> = {}
   const datos = new Map<string, string>()
   const pr = await lector.proyecto(cfg)
-  for (const c of pr.conjuntos) {
+  for (const c of pr.assemblies) {
     conjuntos[c.id] = await lector.conjunto(cfg, c.id, mallas)
     recibos[c.id] = await lector.recibosDe(cfg, c.id, dados)
     simulaciones[c.id] = await lector.simulacionesDe(cfg, c.id, datos)
@@ -87,43 +87,43 @@ export async function servidorMalo(esc: Escenario): Promise<Malo> {
       res.writeHead(st, { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       res.end(typeof o === 'string' ? o : JSON.stringify(o))
     }
-    if (req.headers.authorization !== `Bearer ${clave}`) return json({ codigo: 'sin_clave', texto: 'Falta la clave.' }, 401)
-    const no = () => json({ formato: 'talos-ventana-error/1', codigo: 'no_existe', texto: 'No existe.' }, 404)
+    if (req.headers.authorization !== `Bearer ${clave}`) return json({ code: 'no_key', text: 'Falta la clave.' }, 401)
+    const no = () => json({ format: 'talos-app-error/1', code: 'not_found', text: 'No existe.' }, 404)
     try {
       if (esc.gancho && (await esc.gancho(u, res, json))) return
       const p = u.pathname
       const r = esc.r
       let m: RegExpExecArray | null
-      if (p === '/api/v1/salud') return json(r.salud)
-      if (p === '/api/v1/proyecto') return json(r.proyecto)
-      if ((m = /^\/api\/v1\/conjuntos\/(.+)$/.exec(p))) {
+      if (p === '/api/v1/health') return json(r.salud)
+      if (p === '/api/v1/project') return json(r.proyecto)
+      if ((m = /^\/api\/v1\/assemblies\/(.+)$/.exec(p))) {
         const c = r.conjuntos[decodeURIComponent(m[1]!)]
         return c ? json(c) : no()
       }
-      if (p === '/api/v1/recibos') {
-        const x = r.recibos[u.searchParams.get('conjunto') ?? '']
+      if (p === '/api/v1/receipts') {
+        const x = r.recibos[u.searchParams.get('assembly') ?? '']
         return x ? json(x) : no()
       }
-      if ((m = /^\/api\/v1\/recibos\/(.+)$/.exec(p))) return r.recibo[m[1]!] ? json(r.recibo[m[1]!]) : no()
-      if ((m = /^\/api\/v1\/mallas\/(.+)$/.exec(p))) {
+      if ((m = /^\/api\/v1\/receipts\/(.+)$/.exec(p))) return r.recibo[m[1]!] ? json(r.recibo[m[1]!]) : no()
+      if ((m = /^\/api\/v1\/meshes\/(.+)$/.exec(p))) {
         const b = r.mallas[m[1]!]
         if (!b) return no()
         res.writeHead(200, { ...cors, 'Content-Type': 'model/stl', 'Content-Length': b.length })
         res.end(b)
         return
       }
-      if (p === '/api/v1/simulaciones') {
-        const x = r.simulaciones?.[u.searchParams.get('conjunto') ?? '']
+      if (p === '/api/v1/simulations') {
+        const x = r.simulaciones?.[u.searchParams.get('assembly') ?? '']
         return x ? json(x) : no()
       }
-      if ((m = /^\/api\/v1\/datos\/(.+)$/.exec(p))) {
+      if ((m = /^\/api\/v1\/data\/(.+)$/.exec(p))) {
         const b = r.datos?.[m[1]!]
         if (!b) return no()
         res.writeHead(200, { ...cors, 'Content-Type': 'application/octet-stream', 'Content-Length': b.length })
         res.end(b)
         return
       }
-      if (p === '/api/v1/eventos') {
+      if (p === '/api/v1/events') {
         res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
         res.write(': talos-ventana\n\n')
         clientes.add(res)
@@ -133,7 +133,7 @@ export async function servidorMalo(esc: Escenario): Promise<Malo> {
       return no()
     } catch (e) {
       try {
-        json({ codigo: 'interno', texto: String(e) }, 500)
+        json({ code: 'internal', text: String(e) }, 500)
       } catch {
         // ya respondida
       }
@@ -143,8 +143,8 @@ export async function servidorMalo(esc: Escenario): Promise<Malo> {
   const dir = srv.address() as { port: number }
   return {
     url: `http://127.0.0.1:${dir.port}`, clave, cuenta, esc,
-    emitir: (rutas = ['recibos/x.json']) => {
-      for (const c of clientes) c.write(`event: cambio\ndata: ${JSON.stringify({ rutas })}\n\n`)
+    emitir: (rutas = ['receipts/x.json']) => {
+      for (const c of clientes) c.write(`event: change\ndata: ${JSON.stringify({ rutas })}\n\n`)
     },
     cortarEventos: () => {
       for (const c of clientes) c.destroy()

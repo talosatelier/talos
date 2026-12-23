@@ -2,8 +2,8 @@
 // mirarlas (no para comparar), y mientras corre mira con `ss` que ningún proceso de la app tenga una conexión que no
 // sea de 127.0.0.1 (D-009). Solo corre si se le dan:
 //
-//   TALOS_PAQUETE_EJECUTABLE=<AppImage> TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=<carpeta>]
-//   TALOS_REAL_CONJUNTO=<id> [TALOS_REAL_SIMULACION=<conjunto>/<simulación>] [TALOS_CAPTURAS=<carpeta>]
+//   TALOS_PACKAGE_EXECUTABLE=<AppImage> TALOS_REAL_PROJECT=<carpeta> [TALOS_REAL_STATE=<carpeta>]
+//   TALOS_REAL_ASSEMBLY=<id> [TALOS_REAL_SIMULATION=<assembly>/<simulación>] [TALOS_SCREENSHOTS=<carpeta>]
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -11,13 +11,13 @@ import { servicio } from '../electron/ayuda-espacio.ts'
 import { EJECUTABLE, esperarDibujo, expect, lanzarApp, test, vivo } from '../electron/ayuda.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const proyecto = process.env.TALOS_REAL_PROYECTO ?? ''
-const estado = process.env.TALOS_REAL_ESTADO ?? ''
-const conjunto = process.env.TALOS_REAL_CONJUNTO ?? ''
-const [simConjunto, simId] = (process.env.TALOS_REAL_SIMULACION ?? '/').split('/')
-const capturas = process.env.TALOS_CAPTURAS ?? ''
+const proyecto = process.env.TALOS_REAL_PROJECT ?? ''
+const estado = process.env.TALOS_REAL_STATE ?? ''
+const conjunto = process.env.TALOS_REAL_ASSEMBLY ?? ''
+const [simConjunto, simId] = (process.env.TALOS_REAL_SIMULATION ?? '/').split('/')
+const capturas = process.env.TALOS_SCREENSHOTS ?? ''
 
-test.skip(!EJECUTABLE || proyecto === '' || conjunto === '', 'sin TALOS_PAQUETE_EJECUTABLE, TALOS_REAL_PROYECTO y TALOS_REAL_CONJUNTO')
+test.skip(!EJECUTABLE || proyecto === '' || conjunto === '', 'sin TALOS_PACKAGE_EXECUTABLE, TALOS_REAL_PROJECT y TALOS_REAL_ASSEMBLY')
 
 /** Los pid vivos de la app: los que corren desde la carpeta del paquete (exe o línea de órdenes) y el servicio. */
 function pidsDeLaApp(raiz: string): Set<number> {
@@ -46,8 +46,8 @@ const OTRO_LADO = /^(127\.\d+\.\d+\.\d+|\[::1\]|\[::ffff:127\.\d+\.\d+\.\d+\]|\*
 
 test('con un proyecto de verdad: dibuja el conjunto, abre la simulación y nada habla fuera de 127.0.0.1', async () => {
   test.setTimeout(600_000)
-  const args = ['--proyecto', proyecto, '--tamano', '1920x1080']
-  if (estado !== '') args.push('--estado', estado)
+  const args = ['--project', proyecto, '--size', '1920x1080']
+  if (estado !== '') args.push('--state', estado)
   const { app, ventana, errores } = await lanzarApp(args)
   const raiz = dirname(await app.evaluate(() => process.resourcesPath))
   const vistos = new Set<string>()

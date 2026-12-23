@@ -268,7 +268,7 @@ test('pantalla vacía: mientras no se sabe si la carpeta sigue en el disco, sin 
   await expect(filas.nth(0).locator('.estado--mirar')).toHaveCount(0)
 })
 
-test('los recientes de la pantalla vacía se leen en los 4 estilos, en claro y en oscuro: «ya no está», «no se sabe», nombres y rutas con contraste AA (capturas en TALOS_CAPTURAS si se pide)', async ({ page, abrir }) => {
+test('los recientes de la pantalla vacía se leen en los 4 estilos, en claro y en oscuro: «ya no está», «no se sabe», nombres y rutas con contraste AA (capturas en TALOS_SCREENSHOTS si se pide)', async ({ page, abrir }) => {
   test.setTimeout(240_000)
   const espacio = {
     ...ESPACIO_FALSO, proyecto: null, estado: null, origenEstado: null,
@@ -297,7 +297,7 @@ test('los recientes de la pantalla vacía se leen en los 4 estilos, en claro y e
         expect(cs.length, `${estilo} ${tema} ${que}`).toBeGreaterThan(0)
         for (const c of cs) if (c < 4.5) bajos.push(`${estilo} ${tema} ${que}: ${c}`)
       }
-      if (process.env.TALOS_CAPTURAS) await page.screenshot({ path: `${process.env.TALOS_CAPTURAS}/recientes_${estilo}_${tema}.png` })
+      if (process.env.TALOS_SCREENSHOTS) await page.screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/recientes_${estilo}_${tema}.png` })
     }
   }
   expect(bajos).toEqual([])
@@ -400,7 +400,7 @@ const CONTROLES: [string, string, string][] = [
   ['--tinta-3', '--fondo', 'icono de un botón'],
 ]
 
-test('contraste AA medido en claro y en oscuro, con los tres acentos (tabla en TALOS_CAPTURAS si se pide)', async ({ page, abrir }) => {
+test('contraste AA medido en claro y en oscuro, con los tres acentos (tabla en TALOS_SCREENSHOTS si se pide)', async ({ page, abrir }) => {
   test.setTimeout(180_000)
   await abrir(page)
   await abrirHoja(page)
@@ -422,7 +422,7 @@ test('contraste AA medido en claro y en oscuro, con los tres acentos (tabla en T
       }
     }
   }
-  if (process.env.TALOS_CAPTURAS) writeFileSync(`${process.env.TALOS_CAPTURAS}/contraste.md`, `${tabla.join('\n')}\n`)
+  if (process.env.TALOS_SCREENSHOTS) writeFileSync(`${process.env.TALOS_SCREENSHOTS}/contraste.md`, `${tabla.join('\n')}\n`)
   // El tema oscuro es nuevo: todo su texto cumple AA (4,5) con los tres acentos.
   expect(fallanOscuro).toEqual([])
   // Los grises (terciario y metadatos) llegan a AA también en claro (#5f6572 desde U10-2; antes #737a88 y #a3aab6).

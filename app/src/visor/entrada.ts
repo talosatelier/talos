@@ -79,11 +79,11 @@ export function construirDibujable(c: ConjuntoServido, mallas: Map<string, Malla
     if (!m) return void no(t('entrada.mallaNoLlego'))
     if (!decl) return void no(t('entrada.noLaDeclara'))
     if (!decl.colocacion) return void no(t('colocacion.noValida', { motivo: decl.motivoColocacion ?? t('colocacion.noSeSabe') }))
-    if (fuera(alcanceColocado(decl.colocacion.posicion_mm, m.alcance))) return void no(fueraDeEscala())
+    if (fuera(alcanceColocado(decl.colocacion.position_mm, m.alcance))) return void no(fueraDeEscala())
     const motivoId = reservar(p.id)
     if (motivoId) return void no(motivoId)
     entrada.piezas.push({ id: p.id!, malla: m, colocacion: decl.colocacion })
-    const origen = malla.origen === 'medir' ? t('entrada.origen.medir') : malla.origen === 'solido_stl' ? t('entrada.origen.stl') : t('entrada.origen.otro', { origen: malla.origen })
+    const origen = malla.origen === 'measure' ? t('entrada.origen.medir') : malla.origen === 'stl_solid' ? t('entrada.origen.stl') : t('entrada.origen.otro', { origen: malla.origen })
     lista.push({ id: p.id!, tipo: 'pieza', nombre: p.id!, meta: t('entrada.triangulos', { n: miles(m.triangulos) }), detalle: `${t('entrada.triangulos', { n: miles(m.triangulos) })} · ${origen}` })
   })
 
@@ -96,20 +96,20 @@ export function construirDibujable(c: ConjuntoServido, mallas: Map<string, Malla
     if (!comp.colocacion) return void no(t('colocacion.noValida', { motivo: comp.motivoColocacion ?? t('colocacion.noSeSabe') }))
     const f = formasDeFicha(fs.ficha)
     if (f.primitivas.length === 0) return void no(f.descartadas.join(' '))
-    if (fuera(alcanceColocado(comp.colocacion.posicion_mm, Math.max(...f.primitivas.map(alcanceDePrimitiva))))) return void no(fueraDeEscala())
+    if (fuera(alcanceColocado(comp.colocacion.position_mm, Math.max(...f.primitivas.map(alcanceDePrimitiva))))) return void no(fueraDeEscala())
     const motivoId = reservar(comp.id)
     if (motivoId) return void no(motivoId)
     for (const d of f.descartadas) notas.push(`${comp.id}: ${d}`)
     entrada.componentes.push({ id: comp.id!, colocacion: comp.colocacion, primitivas: f.primitivas })
-    const ficha = fs.ficha as { nombre?: unknown } | null
-    const nombreFicha = ficha && typeof ficha === 'object' && typeof ficha.nombre === 'string' ? ficha.nombre : comp.ficha!
+    const ficha = fs.ficha as { name?: unknown } | null
+    const nombreFicha = ficha && typeof ficha === 'object' && typeof ficha.name === 'string' ? ficha.name : comp.ficha!
     lista.push({ id: comp.id!, tipo: 'componente', nombre: comp.id!, meta: '', detalle: nombreFicha })
   })
 
   c.conjunto.uniones.forEach((u, i) => {
     const nombre = u.id ?? t('entrada.union', { i: i + 1 })
     const no = (motivo: string) => sinDibujo.push({ nombre, tipo: 'tornillo', motivo })
-    if (u.tipo !== 'tornillo') return void no(t('entrada.tipoUnion', { tipo: u.tipo ?? t('entrada.sinTipo') }))
+    if (u.tipo !== 'screw') return void no(t('entrada.tipoUnion', { tipo: u.tipo ?? t('entrada.sinTipo') }))
     const r = cilindroDeTornillo({ posicion_mm: u.posicion_mm, eje: u.eje, tornillo: { designacion: u.designacion } })
     if ('motivo' in r) return void no(t('entrada.tornilloCon', { motivo: r.motivo }))
     if (fuera(alcanceDePrimitiva(r.primitiva))) return void no(fueraDeEscala())

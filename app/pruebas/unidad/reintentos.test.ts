@@ -15,7 +15,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const tmp = mkdtempSync(path.join(tmpdir(), 'talos-reintentos-'))
 test.after(() => rmSync(tmp, { recursive: true, force: true }))
 const p = crearProyecto(path.join(tmp, 'a'), 'completo')
-const cfg = { proyecto: p.proyecto, estado: p.estado, ordenes: lector.ordenesDeclaradas(path.resolve(AQUI, '../../../contracts/ordenes')) }
+const cfg = { proyecto: p.proyecto, estado: p.estado, ordenes: lector.ordenesDeclaradas(path.resolve(AQUI, '../../../contracts/commands')) }
 const ficherosMalla = new Map<string, string>()
 const real = {
   salud: lector.salud(cfg, '9.9.9'),
@@ -82,7 +82,7 @@ class Servicio {
       if (señal?.aborted) return mal(abortado())
       señal?.addEventListener('abort', () => mal(abortado()))
       if (this.caido) return mal(new TypeError('fetch failed'))
-      if (u.pathname === '/api/v1/eventos') {
+      if (u.pathname === '/api/v1/events') {
         let ctl!: ReadableStreamDefaultController<Uint8Array>
         const cuerpo = new ReadableStream<Uint8Array>({ start: (c) => { ctl = c } })
         this.flujos.push(ctl)
@@ -96,19 +96,19 @@ class Servicio {
 
   private respuesta(u: URL): Response {
     const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } })
-    if (u.pathname === '/api/v1/salud') return json(this.r.salud)
-    if (u.pathname === '/api/v1/proyecto') return json(this.r.proyecto)
-    if (u.pathname === '/api/v1/conjuntos/banco') return json(this.r.conjunto)
-    if (u.pathname === '/api/v1/recibos') return json(this.r.recibos)
-    const m = /^\/api\/v1\/mallas\/(.+)$/.exec(u.pathname)
+    if (u.pathname === '/api/v1/health') return json(this.r.salud)
+    if (u.pathname === '/api/v1/project') return json(this.r.proyecto)
+    if (u.pathname === '/api/v1/assemblies/banco') return json(this.r.conjunto)
+    if (u.pathname === '/api/v1/receipts') return json(this.r.recibos)
+    const m = /^\/api\/v1\/meshes\/(.+)$/.exec(u.pathname)
     const b = m ? mallas.get(m[1]!) : undefined
     if (b) return new Response(b)
-    return new Response(JSON.stringify({ codigo: 'no_existe', texto: 'No existe.' }), { status: 404 })
+    return new Response(JSON.stringify({ code: 'not_found', text: 'No existe.' }), { status: 404 })
   }
 
   /** Un cambio en el proyecto, por el flujo de eventos. */
   avisar(): void {
-    const evento = new TextEncoder().encode('event: cambio\ndata: {"rutas":["recibos/x.json"]}\n\n')
+    const evento = new TextEncoder().encode('event: change\ndata: {"rutas":["receipts/x.json"]}\n\n')
     for (const c of this.flujos) {
       try {
         c.enqueue(evento)
@@ -163,7 +163,7 @@ function acabar(d: Datos): void {
 
 /** Un aviso cuya recarga se queda en vuelo esperando las pruebas. */
 async function cargaEnVuelo(s: Servicio): Promise<void> {
-  s.colgar.add('/api/v1/recibos')
+  s.colgar.add('/api/v1/receipts')
   s.avisar()
   await avanzar(200)
   assert.equal(s.colgadas.length, 1)
@@ -189,13 +189,13 @@ test('una caída del servicio con una carga en vuelo cuenta un solo intento y re
     assert.equal(d.estado.reintentos, 1, 'la misma caída no cuenta otro intento')
     assert.equal(d.estado.reintentoEn, caida + 2000, 'el reintento sigue a su hora')
     // A su hora (ni antes ni después) vuelve a preguntar; el servicio ha vuelto y se conecta.
-    const salud = s.cuenta('/api/v1/salud')
+    const salud = s.cuenta('/api/v1/health')
     await avanzar(990)
-    assert.equal(s.cuenta('/api/v1/salud'), salud, 'no reintenta antes de su hora')
+    assert.equal(s.cuenta('/api/v1/health'), salud, 'no reintenta antes de su hora')
     s.caido = false
     s.colgar.clear()
     await avanzar(20)
-    assert.ok(s.cuenta('/api/v1/salud') > salud, 'reintenta a su hora')
+    assert.ok(s.cuenta('/api/v1/health') > salud, 'reintenta a su hora')
     await avanzar(300)
     assert.equal(d.estado.servicio, 'conectado')
     assert.equal(d.estado.reintentos, 0)
@@ -270,7 +270,7 @@ test('un aviso que llegó con una carga en vuelo no se pierde aunque el servicio
   try {
     await cargaEnVuelo(s)
     // Otro cambio mientras la carga está en vuelo: queda otra carga pendiente.
-    s.r.recibos.recibos.find((x: { orden: string }) => x.orden === 'simula').mensaje = 'Cambio que llegó con una carga en vuelo.'
+    s.r.recibos.receipts.find((x: { command: string }) => x.command === 'simulate').message = 'Cambio que llegó con una carga en vuelo.'
     s.avisar()
     await avanzar(200)
     s.caido = true
@@ -281,7 +281,7 @@ test('un aviso que llegó con una carga en vuelo no se pierde aunque el servicio
     s.colgar.clear()
     await avanzar(5000)
     assert.equal(d.estado.servicio, 'conectado')
-    const simula = d.estado.recibos?.recibos.find((x) => x.orden === 'simula')
+    const simula = d.estado.recibos?.recibos.find((x) => x.orden === 'simulate')
     assert.equal(simula?.mensaje, 'Cambio que llegó con una carga en vuelo.')
   } finally {
     acabar(d)

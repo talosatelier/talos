@@ -4,7 +4,7 @@ import type { Traduccion } from '../tipos.ts'
 export const LANZADOR: Traduccion<typeof ES> = {
   'lz.sinPrecio': "This model has no price in the list: what it spends can't be counted, so the spending limit doesn't apply. It only stops by turns.",
   'lz.terminado.clave': "Finished: the key isn't valid (see above). Add the account again, with a key that works, and start another agent.",
-  'lz.terminado.contexto': "Finished: the model's context is full (see above). To continue, start another agent: it will read PROYECTO.md.",
+  'lz.terminado.contexto': "Finished: the model's context is full (see above). To continue, start another agent: it will read PROJECT.md.",
   'lz.terminado': "Finished: the TALOS engine can't continue (see above). It can be resumed.",
   'lz.sinEncierro': "bubblewrap doesn't work on this computer: it's the program the TALOS engine uses to sandbox each of the agent's terminal commands (no network and, of your files, only the project's), and without it the agent doesn't start. Nothing was spent. On Ubuntu 24.04 AppArmor blocks it: allow only bubblewrap, with the profile Ubuntu ships, taken from its package without installing it (that would turn others on), in a terminal: `cd \"$(mktemp -d)\" && apt-get download apparmor-profiles && dpkg-deb -x apparmor-profiles_*.deb . && sudo install -m 644 usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict`. Check that `bwrap --unshare-all --ro-bind / / true` exits without error; then try again.",
   'lz.contextoSupuesto': "It's unknown how much context this model has: 32,768 tokens is assumed (not checked) and the agent stops at 85%. If the model has less, it may silently lose the start of the conversation.",

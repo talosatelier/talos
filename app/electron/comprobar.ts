@@ -6,7 +6,7 @@ import { comprobarPedido, type Linea, type Pedido } from './comprobacion.ts'
 import { esIdioma, ponerIdioma } from '../src/idioma/idioma.ts'
 
 // Los textos, en el idioma que tiene la app ahora (se lo pasa quien lo lanza).
-const idioma = process.env.TALOS_VENTANA_IDIOMA
+const idioma = process.env.TALOS_APP_LANGUAGE
 if (esIdioma(idioma)) ponerIdioma(idioma)
 
 // De golpe (writeSync): lo que se está mirando tiene que haber salido antes de tocar el disco.

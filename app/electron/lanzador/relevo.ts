@@ -20,12 +20,12 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 
-const SOCKET = process.env.TALOS_RELEVO_SOCKET ?? ''
-const FICHA = process.env.TALOS_RELEVO_FICHA ?? ''
+const SOCKET = process.env.TALOS_RELAY_SOCKET ?? ''
+const FICHA = process.env.TALOS_RELAY_TOKEN ?? ''
 /** Dónde se deja dicho que se paró al agente por falta de latido (el lanzador lo lee al volver). */
-const PARADA = process.env.TALOS_RELEVO_PARADA ?? ''
+const PARADA = process.env.TALOS_RELAY_STOP ?? ''
 /** Cada cuánto da señales el lanzador, cuántos tics sin ninguna se aguantan y cuánto se espera tras interrumpir. */
-const LATIDO_MS = Number(process.env.TALOS_RELEVO_LATIDO_MS) || 1000
+const LATIDO_MS = Number(process.env.TALOS_RELAY_HEARTBEAT_MS) || 1000
 const TICS_SIN_LATIDO = 5
 const TICS_TRAS_INTERRUMPIR = 2
 const MAX_LINEA = 64 * 1024 * 1024

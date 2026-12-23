@@ -37,8 +37,8 @@ function sesionReal(): Mensaje[] {
   const resultado = (id: string, texto: string, error = false): Mensaje => ({ rol: 'herramientas', resultados: [{ id, nombre: 'terminal', error, texto, imagenes: [] }], partes: [] })
   return [
     { rol: 'persona', partes: [{ texto: 'Quiero un brazo pequeño de sobremesa que levante un gancho.' }] },
-    modelo('toolu_01', 'ls -la; cat PROYECTO.md', 1), resultado('toolu_01', 'total 88'),
-    modelo('toolu_02', 'cat .claude/skills/talos/etapas/1-encargo.md', null), resultado('toolu_02', '# Etapa 1'),
+    modelo('toolu_01', 'ls -la; cat PROJECT.md', 1), resultado('toolu_01', 'total 88'),
+    modelo('toolu_02', 'cat .claude/skills/talos/stages/1-brief.md', null), resultado('toolu_02', '# Etapa 1'),
     modelo('toolu_03', 'python3 -c "import json"', 2), resultado('toolu_03', 'frente_1 cuerpo'),
     modelo('toolu_04', 'python3 -c "import OCP"', 3), resultado('toolu_04', 'Traceback (most recent call last):'),
     modelo('toolu_05', 'ls /home', null), resultado('toolu_05', 'Not done: the person stopped the agent.', true),
@@ -53,7 +53,7 @@ test('D-280, la sesión real: al retomar (instrucciones cambiadas, una línea nu
     'user[text]', 'assistant[tool_use]', 'user[tool_result]', 'assistant[tool_use]', 'user[tool_result]', 'assistant[tool_use]', 'user[tool_result]',
     'assistant[tool_use]', 'user[tool_result]', 'assistant[tool_use]', 'user[tool_result,text]',
   ].join(' > '))
-  assert.deepEqual(ms[1]!.content[0], { type: 'tool_use', id: 'toolu_01', name: 'terminal', input: { orden: 'ls -la; cat PROYECTO.md' } })
+  assert.deepEqual(ms[1]!.content[0], { type: 'tool_use', id: 'toolu_01', name: 'terminal', input: { orden: 'ls -la; cat PROJECT.md' } })
 })
 
 /** Un mensaje del modelo con su razonamiento, hecho con la llamada `l` (lleva su `origen`). */

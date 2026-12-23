@@ -17,7 +17,7 @@ const CUANDO = '2026-12-20-1433'
 const MAXIMO = 5 * 1024 * 1024
 
 function carpeta(t: TestContext): string {
-  const d = mkdtempSync(join(tmpdir(), 'fotos-'))
+  const d = mkdtempSync(join(tmpdir(), 'photos-'))
   t.after(() => rmSync(d, { recursive: true, force: true }))
   return d
 }
@@ -30,33 +30,33 @@ test('guardar: cada foto en su fichero, en orden, y lo que se dijo de cada una a
   const p = carpeta(t)
   const r = bien(guardarFotos(p, TRES, false, CUANDO))
   assert.deepEqual(r.fotos.map((f) => [f.ruta, f.comentario]), [
-    [`fotos/${CUANDO}/foto-1.jpg`, 'La curva de arriba me gusta'], [`fotos/${CUANDO}/foto-2.png`, ''], [`fotos/${CUANDO}/foto-3.webp`, 'Más «fino»\nque este'],
+    [`photos/${CUANDO}/foto-1.jpg`, 'La curva de arriba me gusta'], [`photos/${CUANDO}/foto-2.png`, ''], [`photos/${CUANDO}/foto-3.webp`, 'Más «fino»\nque este'],
   ])
   assert.equal(readFileSync(join(p, r.fotos[2]!.ruta), 'utf8'), 'tres')
-  assert.equal(readFileSync(join(p, 'fotos', CUANDO, 'comentarios.txt'), 'utf8'), 'foto-1.jpg\nLa curva de arriba me gusta\n\nfoto-2.png\n(no comment)\n\nfoto-3.webp\nMás «fino»\nque este\n')
-  assert.deepEqual(readdirSync(join(p, 'fotos')), [CUANDO], 'queda algo a medias')
+  assert.equal(readFileSync(join(p, 'photos', CUANDO, 'comments.txt'), 'utf8'), 'foto-1.jpg\nLa curva de arriba me gusta\n\nfoto-2.png\n(no comment)\n\nfoto-3.webp\nMás «fino»\nque este\n')
+  assert.deepEqual(readdirSync(join(p, 'photos')), [CUANDO], 'queda algo a medias')
 })
 
-test('guardar: las del encargo van a `encargo/`, y dos envíos en el mismo minuto no se pisan', (t) => {
+test('guardar: las del encargo van a `brief/`, y dos envíos en el mismo minuto no se pisan', (t) => {
   const p = carpeta(t)
-  mkdirSync(join(p, 'encargo'))
-  writeFileSync(join(p, 'encargo', 'croquis.txt'), 'de la persona')
+  mkdirSync(join(p, 'brief'))
+  writeFileSync(join(p, 'brief', 'croquis.txt'), 'de la persona')
   const rutas = [0, 1, 2].map(() => bien(guardarFotos(p, TRES.slice(0, 1), true, CUANDO)).fotos[0]!.ruta)
-  assert.deepEqual(rutas, [`encargo/fotos-${CUANDO}/foto-1.jpg`, `encargo/fotos-${CUANDO}-2/foto-1.jpg`, `encargo/fotos-${CUANDO}-3/foto-1.jpg`])
-  assert.equal(readFileSync(join(p, 'encargo', 'croquis.txt'), 'utf8'), 'de la persona')
+  assert.deepEqual(rutas, [`brief/photos-${CUANDO}/foto-1.jpg`, `brief/photos-${CUANDO}-2/foto-1.jpg`, `brief/photos-${CUANDO}-3/foto-1.jpg`])
+  assert.equal(readFileSync(join(p, 'brief', 'croquis.txt'), 'utf8'), 'de la persona')
 })
 
 test('guardar: `fotos` que es un enlace (o un fichero) no se sigue ni se pisa; nada sale del proyecto', (t) => {
   const p = carpeta(t)
   const fuera = carpeta(t)
-  symlinkSync(fuera, join(p, 'fotos'))
+  symlinkSync(fuera, join(p, 'photos'))
   const r = guardarFotos(p, TRES, false, CUANDO)
-  assert.match('error' in r ? r.error : '', /«fotos» no es una carpeta \(o es un enlace\)/)
+  assert.match('error' in r ? r.error : '', /«photos» no es una carpeta \(o es un enlace\)/)
   assert.deepEqual(readdirSync(fuera), [])
-  rmSync(join(p, 'fotos'))
-  writeFileSync(join(p, 'fotos'), 'apuntes')
+  rmSync(join(p, 'photos'))
+  writeFileSync(join(p, 'photos'), 'apuntes')
   assert.ok('error' in guardarFotos(p, TRES, false, CUANDO))
-  assert.equal(readFileSync(join(p, 'fotos'), 'utf8'), 'apuntes')
+  assert.equal(readFileSync(join(p, 'photos'), 'utf8'), 'apuntes')
 })
 
 test('guardar: sin permiso de escribir se dice, y no queda ni la carpeta', (t) => {
@@ -73,14 +73,14 @@ test('quitar: solo lo que puso ese envío; lo que ha entrado después, y lo de a
   const uno = bien(guardarFotos(p, TRES, false, CUANDO))
   const dos = bien(guardarFotos(p, TRES, false, CUANDO))
   quitarFotos(p, dos.creadas, dos.fotos.map((f) => f.ruta))
-  assert.deepEqual(readdirSync(join(p, 'fotos')), [CUANDO])
-  writeFileSync(join(p, 'fotos', CUANDO, 'mio.txt'), 'de la persona')
+  assert.deepEqual(readdirSync(join(p, 'photos')), [CUANDO])
+  writeFileSync(join(p, 'photos', CUANDO, 'mio.txt'), 'de la persona')
   quitarFotos(p, uno.creadas, uno.fotos.map((f) => f.ruta))
-  assert.deepEqual(readdirSync(join(p, 'fotos', CUANDO)), ['mio.txt'])
+  assert.deepEqual(readdirSync(join(p, 'photos', CUANDO)), ['mio.txt'])
   const otro = carpeta(t)
   const solo = bien(guardarFotos(otro, TRES, false, CUANDO))
   quitarFotos(otro, solo.creadas, solo.fotos.map((f) => f.ruta))
-  assert.equal(existsSync(join(otro, 'fotos')), false, 'queda la carpeta vacía')
+  assert.equal(existsSync(join(otro, 'photos')), false, 'queda la carpeta vacía')
 })
 
 test('leer: la que se guardó; si la han quitado, cambiado, o puesto un enlace en su sitio, se dice', (t) => {
@@ -102,8 +102,8 @@ test('leer: la que se guardó; si la han quitado, cambiado, o puesto un enlace e
 test('leer: una ruta que no es de las que escribe la aplicación no se abre, aunque la huella sea la suya', (t) => {
   const p = carpeta(t)
   writeFileSync(join(p, 'secreto.png'), 'uno')
-  mkdirSync(join(p, 'fotos', CUANDO), { recursive: true })
-  for (const ruta of ['secreto.png', '../secreto.png', `fotos/${CUANDO}/../../secreto.png`, `fotos/${CUANDO}/foto-9.png`, '/etc/hostname']) {
+  mkdirSync(join(p, 'photos', CUANDO), { recursive: true })
+  for (const ruta of ['secreto.png', '../secreto.png', `photos/${CUANDO}/../../secreto.png`, `photos/${CUANDO}/foto-9.png`, '/etc/hostname']) {
     assert.deepEqual(leerFoto(p, { ruta, tipo: 'image/png', comentario: '', huella: huellaDe(Buffer.from('uno')) }, MAXIMO), { falta: 'no_esta' }, ruta)
   }
 })

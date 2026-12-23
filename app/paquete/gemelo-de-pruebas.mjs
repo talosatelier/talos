@@ -1,6 +1,6 @@
 // El gemelo del AppImage para las pruebas que entran en el proceso principal: los mismos bytes dentro, salvo un fusible de
 // Electron. Playwright (`_electron`) entra por `--inspect`, que en el paquete está apagado (configuracion.mjs): aquí se
-// enciende solo ese. No se publica ni se instala; lo llama `empaquetar.sh --probar`:
+// enciende solo ese. No se publica ni se instala; lo llama `empaquetar.sh --test`:
 //
 //   node paquete/gemelo-de-pruebas.mjs <AppImage> <gemelo que se escribe>
 //

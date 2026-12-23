@@ -1,4 +1,4 @@
-// `talos-motor/1` (contracts/ventana/MOTOR.md §3): lo que el lanzador manda al motor y lo que el motor le contesta, una línea
+// `talos-motor/1` (contracts/app/MOTOR.md §3): lo que el lanzador manda al motor y lo que el motor le contesta, una línea
 // JSON por mensaje. Aquí solo la forma y su comprobación; sin efectos (las carpetas de programas del encierro se miran en el
 // disco, sin cambiarlo). Lo que no cuadra se rechaza entero (`mensaje_no_valido`): el motor no adivina. Los campos que no conoce
 // se ignoran (el lanzador puede ir por delante).

@@ -17,9 +17,9 @@ export type Guardadas = { fotos: FotoGuardada[]; creadas: string[] } | { error: 
 export type FotoLeida = { tipo: Foto['tipo']; datos: string } | { falta: 'no_esta' | 'cambiada' }
 
 const EXTENSION: Record<Foto['tipo'], string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
-const COMENTARIOS = 'comentarios.txt'
+const COMENTARIOS = 'comments.txt'
 /** Lo único que se lee por aquí: lo que escribe `guardarFotos`. */
-const RUTA = /^(?:encargo\/fotos-|fotos\/)\d{4}-\d{2}-\d{2}-\d{4}(?:-\d{1,3})?\/foto-[1-8]\.(?:png|jpg|webp)$/
+const RUTA = /^(?:brief\/photos-|photos\/)\d{4}-\d{2}-\d{2}-\d{4}(?:-\d{1,3})?\/foto-[1-8]\.(?:png|jpg|webp)$/
 
 export const huellaDe = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
 
@@ -29,10 +29,10 @@ export function cuandoEs(d: Date): string {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}-${dos(d.getHours())}${dos(d.getMinutes())}`
 }
 
-/** `encargo`: son las del encargo nuevo y van con él (`encargo/`, que cubre su vale); si no, en `fotos/`. */
+/** `encargo`: son las del encargo nuevo y van con él (`brief/`, que cubre su vale); si no, en `photos/`. */
 export function guardarFotos(proyecto: string, fotos: FotoPedida[], encargo: boolean, cuando: string): Guardadas {
   const creadas: string[] = []
-  const raiz = encargo ? 'encargo' : 'fotos'
+  const raiz = encargo ? 'brief' : 'photos'
   try {
     const faltaba = !hay(join(proyecto, raiz))
     const dentro = carpeta(proyecto, [raiz])
@@ -52,7 +52,7 @@ export function guardarFotos(proyecto: string, fotos: FotoPedida[], encargo: boo
         guardadas.push({ tipo: f.tipo, comentario: f.comentario, huella: huellaDe(datos) })
       }
       writeFileSync(join(temporal, COMENTARIOS), notas.join('\n'), { flag: 'wx' })
-      const base = encargo ? `fotos-${cuando}` : cuando
+      const base = encargo ? `photos-${cuando}` : cuando
       let nombre = base
       for (let n = 2; hay(join(dentro, nombre)); n++) nombre = `${base}-${n}`
       renameSync(temporal, join(dentro, nombre))

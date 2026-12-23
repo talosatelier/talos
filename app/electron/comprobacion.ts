@@ -13,7 +13,7 @@ import { t } from '../src/idioma/idioma.ts'
 import { comprobarEstado, comprobarNuevo, comprobarProyecto, estadoDeSerieListo, estadoPorConvencion, estaVacia } from './proyectos.ts'
 
 /**
- * Qué se comprueba. `convencion`: si no se da estado, se busca `<padre>/estado` (`estadoPorConvencion`). `reciente`: ya se
+ * Qué se comprueba. `convencion`: si no se da estado, se busca `<parent>/state` (`estadoPorConvencion`). `reciente`: ya se
  * abrió una vez, así que vale también si sigue vacía (un encargo cuyo agente aún no ha escrito nada). `nuevo`: la carpeta de un
  * encargo nuevo; su estado es el de al lado o, si no hay, el de serie (`serie`), que se crea.
  */

@@ -15,27 +15,27 @@ import { tEn } from '../../src/idioma/idioma.ts'
 
 const RECURSOS = '/tmp/.mount_TALOS a ñ/resources'
 
-test('empaquetada y sin --servidor ni TALOS_VENTANA_BIN, lanza el servicio que va en sus recursos', () => {
+test('empaquetada y sin --server ni TALOS_APP_BIN, lanza el servicio que va en sus recursos', () => {
   assert.deepEqual(elegirServicio(null, true, RECURSOS), { ruta: join(RECURSOS, 'talos-ventana'), deLaApp: true })
 })
 
-test('--servidor (o la variable, que ya viene en el mismo campo) sigue mandando aunque la app esté empaquetada', () => {
+test('--server (o la variable, que ya viene en el mismo campo) sigue mandando aunque la app esté empaquetada', () => {
   assert.deepEqual(elegirServicio('/otro/talos-ventana', true, RECURSOS), { ruta: '/otro/talos-ventana', deLaApp: false })
   assert.deepEqual(elegirServicio('/otro/talos-ventana', false, RECURSOS), { ruta: '/otro/talos-ventana', deLaApp: false })
 })
 
-test('sin empaquetar y sin --servidor no se inventa ningún servicio (como hasta ahora: la ventana pide la ruta)', () => {
+test('sin empaquetar y sin --server no se inventa ningún servicio (como hasta ahora: la ventana pide la ruta)', () => {
   assert.equal(elegirServicio(null, false, RECURSOS), null)
   // Una carpeta de recursos vacía (no debería pasar en Electron) tampoco da una ruta relativa.
   assert.equal(elegirServicio(null, true, ''), null)
 })
 
 test('en el paquete, una palabra suelta al principio es una orden de la terminal; lo demás abre la ventana', () => {
-  assert.deepEqual(ordenDeTerminal(['/x/talos', 'preparar', '--si'], true), ['preparar', '--si'])
+  assert.deepEqual(ordenDeTerminal(['/x/talos', 'preparar', '--yes'], true), ['preparar', '--yes'])
   // El lanzador del AppImage añade --no-sandbox donde `unshare` no va.
   assert.deepEqual(ordenDeTerminal(['/x/talos', '--no-sandbox', 'revisar'], true), ['revisar'])
-  assert.deepEqual(ordenDeTerminal(['/x/talos', 'se_imprime', 'a.json'], true), ['se_imprime', 'a.json'])
-  for (const a of [[], ['--proyecto', '/p'], ['/un/proyecto'], ['--perfil-apparmor']]) assert.equal(ordenDeTerminal(['/x/talos', ...a], true), null, a.join(' '))
+  assert.deepEqual(ordenDeTerminal(['/x/talos', 'prints', 'a.json'], true), ['prints', 'a.json'])
+  for (const a of [[], ['--project', '/p'], ['/un/proyecto'], ['--apparmor-profile']]) assert.equal(ordenDeTerminal(['/x/talos', ...a], true), null, a.join(' '))
   assert.equal(ordenDeTerminal(['electron', '.', 'preparar'], false), null)
 })
 
@@ -76,7 +76,7 @@ test('--no-sandbox (como lo lee Chromium: uno o dos guiones, con o sin valor) o 
   for (const a of ['--no-sandbox', '-no-sandbox', '--no-sandbox=1', '--no-sandbox=']) assert.equal(pideSinAislamiento(['/opt/TALOS/talos', a], {}), true, a)
   assert.equal(pideSinAislamiento(['/opt/TALOS/talos'], { ELECTRON_DISABLE_SANDBOX: '1' }), true)
   assert.equal(pideSinAislamiento(['/opt/TALOS/talos'], { ELECTRON_DISABLE_SANDBOX: '' }), false)
-  for (const a of ['--no-sandboxes', '--sandbox', '--proyecto', '/p/--no-sandbox', 'no-sandbox']) assert.equal(pideSinAislamiento(['/opt/TALOS/talos', a], {}), false, a)
+  for (const a of ['--no-sandboxes', '--sandbox', '--project', '/p/--no-sandbox', 'no-sandbox']) assert.equal(pideSinAislamiento(['/opt/TALOS/talos', a], {}), false, a)
   assert.equal(pideSinAislamiento([], {}), false)
 })
 
@@ -91,7 +91,7 @@ test('la lista de banderas y variables que quitan o rebajan el aislamiento es es
 })
 
 test('cada bandera de Chromium que quita o rebaja el aislamiento se dice por su nombre; sin ninguna, nada', () => {
-  const sinNada = queQuitaElAislamiento(() => false, ['/opt/TALOS/talos', '--proyecto', '/p'], {})
+  const sinNada = queQuitaElAislamiento(() => false, ['/opt/TALOS/talos', '--project', '/p'], {})
   assert.deepEqual(sinNada, [])
   for (const b of BANDERAS_SIN_AISLAMIENTO) {
     assert.deepEqual(queQuitaElAislamiento((x) => x === b, ['/opt/TALOS/talos'], {}), [`--${b}`], b)
@@ -158,9 +158,9 @@ const APPIMAGE = '/home/ana/Descargas/TALOS-0.1.0-x86_64.AppImage'
 /** Ubuntu 24.04 de serie, como lo ve el aviso (probado en la máquina: `unshare -Ur true` falla, sysctl a 1). */
 const UBUNTU_24: Equipo = { espaciosDeNombres: false, appArmorRestringe: true, apt: true, apparmorParser: true }
 
-test('--perfil-apparmor se pide con la bandera exacta, en cualquier sitio de la línea de órdenes', () => {
-  assert.equal(pidePerfilApparmor(['/tmp/.mount_TALOS/talos', '--no-sandbox', '--perfil-apparmor']), true)
-  for (const a of ['--perfil-apparmor=1', '-perfil-apparmor', '--perfil', 'perfil-apparmor']) assert.equal(pidePerfilApparmor(['/t/talos', a]), false, a)
+test('--apparmor-profile se pide con la bandera exacta, en cualquier sitio de la línea de órdenes', () => {
+  assert.equal(pidePerfilApparmor(['/tmp/.mount_TALOS/talos', '--no-sandbox', '--apparmor-profile']), true)
+  for (const a of ['--apparmor-profile=1', '-perfil-apparmor', '--perfil', 'perfil-apparmor']) assert.equal(pidePerfilApparmor(['/t/talos', a]), false, a)
 })
 
 test('el perfil del AppImage lleva su ruta y solo da permiso de crear espacios de nombres, con un nombre propio de esa ruta', () => {
@@ -217,7 +217,7 @@ test('la orden del perfil es una línea con sudo que lleva dentro el perfil: lo 
       const orden = ordenPerfilAppImage(ruta)!
       assert.ok(!orden.includes('\n'), 'una sola línea')
       assert.ok(orden.startsWith("printf '%s\\n' 'abi <abi/4.0>,' "), orden.slice(0, 80))
-      assert.ok(!orden.includes('--perfil-apparmor'), 'no ejecuta el AppImage')
+      assert.ok(!orden.includes('--apparmor-profile'), 'no ejecuta el AppImage')
       const r = spawnSync('bash', ['-c', orden], { cwd: carpeta, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' })
       assert.equal(r.status, 0, `${JSON.stringify(ruta)}: ${r.stderr}`)
       assert.equal(readFileSync(join(carpeta, 'leido'), 'utf8'), perfil.texto, JSON.stringify(ruta))

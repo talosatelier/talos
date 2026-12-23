@@ -3,7 +3,7 @@
 // página con datos de verdad sin el servidor de verdad (`servidor-pega.mjs --instantanea <carpeta>`) y para
 // contrastar el servidor de verdad contra ellas. Solo lee el proyecto y el estado.
 //
-//   node pruebas/instantanea.mjs --proyecto <carpeta> [--estado <carpeta>] --salida <carpeta>
+//   node pruebas/instantanea.mjs --project <carpeta> [--state <carpeta>] --output <carpeta>
 //
 // La salida NO va al repo (datos reales: D-003, D-004).
 
@@ -18,25 +18,25 @@ function argumentos(argv) {
   const a = {}
   for (let i = 0; i < argv.length; i += 2) {
     const k = argv[i]
-    if (!['--proyecto', '--estado', '--salida'].includes(k) || argv[i + 1] === undefined) {
-      process.stderr.write(`argumento no válido: ${k}\nuso: node pruebas/instantanea.mjs --proyecto <carpeta> [--estado <carpeta>] --salida <carpeta>\n`)
+    if (!['--project', '--state', '--output'].includes(k) || argv[i + 1] === undefined) {
+      process.stderr.write(`argumento no válido: ${k}\nuso: node pruebas/instantanea.mjs --project <carpeta> [--state <carpeta>] --output <carpeta>\n`)
       process.exit(2)
     }
     a[k.slice(2)] = argv[i + 1]
   }
-  if (!a.proyecto || !a.salida) {
-    process.stderr.write('faltan --proyecto y --salida\n')
+  if (!a.project || !a.output) {
+    process.stderr.write('faltan --project y --output\n')
     process.exit(2)
   }
   return a
 }
 
 const a = argumentos(process.argv.slice(2))
-const salida = path.resolve(a.salida)
+const salida = path.resolve(a.output)
 const cfg = {
-  proyecto: path.resolve(a.proyecto),
-  estado: a.estado ? path.resolve(a.estado) : null,
-  ordenes: lector.ordenesDeclaradas(path.resolve(AQUI, '../../contracts/ordenes')),
+  proyecto: path.resolve(a.project),
+  estado: a.state ? path.resolve(a.state) : null,
+  ordenes: lector.ordenesDeclaradas(path.resolve(AQUI, '../../contracts/commands')),
 }
 const escribir = (rel, obj) => {
   const f = path.join(salida, rel)
@@ -50,21 +50,21 @@ const proyecto = await lector.proyecto(cfg)
 escribir('proyecto.json', proyecto)
 const mallas = new Map()
 const dados = new Set()
-for (const c of proyecto.conjuntos) {
+for (const c of proyecto.assemblies) {
   const conj = await lector.conjunto(cfg, c.id, mallas)
-  escribir(`conjuntos/${c.id}.json`, conj)
+  escribir(`assemblies/${c.id}.json`, conj)
   resumen.conjuntos++
-  for (const p of conj.piezas) if (!p.malla.disponible) resumen.sinMalla.push(`${c.id}/${p.id}: ${p.malla.motivo}`)
+  for (const p of conj.parts) if (!p.mesh.available) resumen.sinMalla.push(`${c.id}/${p.id}: ${p.mesh.reason}`)
   const recibos = await lector.recibosDe(cfg, c.id, dados)
   escribir(`recibos-de/${c.id}.json`, recibos)
 }
 for (const id of dados) {
-  escribir(`recibos/${id}.json`, await lector.recibo(cfg, id))
+  escribir(`receipts/${id}.json`, await lector.recibo(cfg, id))
   resumen.recibos++
 }
-mkdirSync(path.join(salida, 'mallas'), { recursive: true })
+mkdirSync(path.join(salida, 'meshes'), { recursive: true })
 for (const [id, fichero] of mallas) {
-  copyFileSync(fichero, path.join(salida, 'mallas', `${id}.stl`))
+  copyFileSync(fichero, path.join(salida, 'meshes', `${id}.stl`))
   resumen.mallas++
 }
 process.stdout.write(JSON.stringify({ salida, ...resumen }) + '\n')

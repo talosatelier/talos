@@ -11,16 +11,16 @@ export const RAIZ = join(AQUI, '..', '..')
 export const PEGA = join(RAIZ, 'pruebas', 'servidor-pega.mjs')
 export const SIN_PANTALLA = ['--ozone-platform=headless', '--ozone-override-screen-size=2560,1440', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 /**
- * Con TALOS_PAQUETE_EJECUTABLE=<AppImage o ejecutable del paquete> estas mismas pruebas van contra la app empaquetada
- * (pruebas/paquete/, `empaquetar.sh --probar`). Entonces se pide a Playwright que no quite el aislamiento de Chromium
+ * Con TALOS_PACKAGE_EXECUTABLE=<AppImage o ejecutable del paquete> estas mismas pruebas van contra la app empaquetada
+ * (pruebas/paquete/, `empaquetar.sh --test`). Entonces se pide a Playwright que no quite el aislamiento de Chromium
  * (en Linux pone --no-sandbox salvo con `chromiumSandbox`): la app empaquetada no se abre sin él.
  */
-export const EJECUTABLE = process.env.TALOS_PAQUETE_EJECUTABLE || null
+export const EJECUTABLE = process.env.TALOS_PACKAGE_EXECUTABLE || null
 /**
  * Lo que lanza Playwright: entra en el proceso principal por `--inspect`, que en el paquete está apagado. Va sobre el gemelo
  * de paquete/gemelo-de-pruebas.mjs (el mismo paquete con ese fusible encendido y nada más); lo demás, sobre el de verdad.
  */
-export const GEMELO = process.env.TALOS_PAQUETE_GEMELO || EJECUTABLE
+export const GEMELO = process.env.TALOS_PACKAGE_TWIN || EJECUTABLE
 
 export interface App {
   app: ElectronApplication
@@ -32,14 +32,14 @@ export interface App {
 
 export async function lanzarApp(args: string[], env: Record<string, string> = {}): Promise<{ app: ElectronApplication; ventana: Page; errores: string[] }> {
   // Ajustes y recientes en una carpeta de datos propia de la prueba (nunca la de quien usa el equipo), salvo que la
-  // prueba dé la suya en TALOS_VENTANA_DATOS; la propia se borra al cerrar la app.
-  const datos = env.TALOS_VENTANA_DATOS ? null : mkdtempSync(join(tmpdir(), 'talos-ventana-datos-'))
+  // prueba dé la suya en TALOS_APP_DATA; la propia se borra al cerrar la app.
+  const datos = env.TALOS_APP_DATA ? null : mkdtempSync(join(tmpdir(), 'talos-ventana-datos-'))
   const app = await _electron.launch({
     ...(GEMELO ? { executablePath: GEMELO, chromiumSandbox: true } : {}),
     args: [...(EJECUTABLE ? [] : [RAIZ]), ...SIN_PANTALLA, ...args],
     // Para pruebas (deja `globalThis.__talos` y `window.__talosPruebas`), salvo que la prueba diga otra cosa.
     // En español (las pruebas leen sus textos), salvo que la prueba pida otro idioma.
-    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_PRUEBAS: '1', TALOS_VENTANA_IDIOMA: 'es', ...(datos ? { TALOS_VENTANA_DATOS: datos } : {}), ...env } as Record<string, string>,
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_TESTS: '1', TALOS_APP_LANGUAGE: 'es', ...(datos ? { TALOS_APP_DATA: datos } : {}), ...env } as Record<string, string>,
     timeout: 30_000,
   })
   if (datos) app.on('close', () => rmSync(datos, { recursive: true, force: true }))
@@ -58,7 +58,7 @@ export const test = base.extend<{ banco: App; carpeta: string }>({
   },
   banco: async ({ carpeta }, usar) => {
     const { proyecto, estado } = crearProyecto(carpeta, 'completo')
-    const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA])
+    const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA])
     await usar({ app, ventana, proyecto, estado, errores })
     await app.close().catch(() => undefined)
   },

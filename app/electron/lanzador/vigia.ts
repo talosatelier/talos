@@ -7,7 +7,7 @@
 //   Si se cierra (el lanzador ha muerto), mata el grupo del motor (el motor es jefe de su grupo: lo arranca así el lanzador),
 //   con todo lo que haya lanzado: `talos-mcp` y las órdenes encerradas.
 // - Por esa conexión llega el latido. Si deja de llegar (la aplicación congelada, nadie lee lo que gasta), deja dicho en
-//   `TALOS_RELEVO_PARADA` que lo paró por eso, manda SIGINT al motor (que debe cortar, guardar su sesión y salir: `DUDAS.md` de
+//   `TALOS_RELAY_STOP` que lo paró por eso, manda SIGINT al motor (que debe cortar, guardar su sesión y salir: `DUDAS.md` de
 //   M3) y, dos tics después, mata el grupo entero.
 // - Se va solo cuando el motor ya no está.
 //
@@ -18,12 +18,12 @@ import { writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { leerInicioProceso } from './procesos.ts'
 
-const SOCKET = process.env.TALOS_RELEVO_SOCKET ?? ''
-const FICHA = process.env.TALOS_RELEVO_FICHA ?? ''
-const PARADA = process.env.TALOS_RELEVO_PARADA ?? ''
-const LATIDO_MS = Number(process.env.TALOS_RELEVO_LATIDO_MS) || 1000
-const PID = Number(process.env.TALOS_VIGIA_PID)
-const INICIO = process.env.TALOS_VIGIA_INICIO ?? ''
+const SOCKET = process.env.TALOS_RELAY_SOCKET ?? ''
+const FICHA = process.env.TALOS_RELAY_TOKEN ?? ''
+const PARADA = process.env.TALOS_RELAY_STOP ?? ''
+const LATIDO_MS = Number(process.env.TALOS_RELAY_HEARTBEAT_MS) || 1000
+const PID = Number(process.env.TALOS_WATCHER_PID)
+const INICIO = process.env.TALOS_WATCHER_START ?? ''
 const TICS_SIN_LATIDO = 5
 const TICS_TRAS_INTERRUMPIR = 2
 

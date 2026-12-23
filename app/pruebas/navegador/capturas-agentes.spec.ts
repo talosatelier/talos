@@ -1,17 +1,17 @@
 // Capturas de los agentes en vivo para comparar con el boceto C («agente lanzado»). Solo cuando se piden:
-//   TALOS_CAPTURAS=<carpeta> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-agentes
+//   TALOS_SCREENSHOTS=<carpeta> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-agentes
 import { test, trasPrimeraImagen } from './ayuda.ts'
 import { emitir, permiso, ponerPuenteAgentes } from './puente-agentes.ts'
 import { ESPACIO_FALSO, ponerPuenteFalso } from './puente-ajustes.ts'
 import type { OpcionesPega } from '../puente-agentes-pega.ts'
 import type { Page } from '@playwright/test'
 
-const salida = process.env.TALOS_CAPTURAS
+const salida = process.env.TALOS_SCREENSHOTS
 const USO = { limite: { utilizacion: 0.39, se_reinicia: 1, ventana: 'seven_day', estado: 'allowed' }, gasto_estimado_usd: 0.42, nota: '' }
 const CHARLA = [
   { tipo: 'persona.mensaje', texto: 'Hazme un soporte para este servo: que se atornille a la base.', fotos: 0 },
   { tipo: 'agente.inicio', modelo: 'claude-opus-5-5', herramientas: [], mcp: [], skills: [] },
-  { tipo: 'agente.usa_herramienta', id: 'a', nombre: 'Read', entrada: '{"file_path":"fichas/servo_demo.json"}' },
+  { tipo: 'agente.usa_herramienta', id: 'a', nombre: 'Read', entrada: '{"file_path":"datasheets/servo_demo.json"}' },
   { tipo: 'agente.resultado', id: 'a', error: false, contenido: '{"ancho_mm": 22.8}', recortado: false },
   { tipo: 'agente.texto', texto: 'El servo mide 22,8 × 12,2 mm y lleva dos orejas con taladro de 2 mm.\n\nHago el soporte con pared de 2,4 mm, abierto por arriba para poder sacarlo sin desmontar la base.' },
   { tipo: 'agente.usa_herramienta', id: 'b', nombre: 'Write', entrada: '{"file_path":"cad/soporte.py","content":"…"}' },
@@ -37,7 +37,7 @@ async function abrirCon(page: Page, abrir: (p: Page) => Promise<unknown>, tema: 
 }
 
 test.describe('capturas de los agentes', () => {
-  test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+  test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
   for (const [ancho, alto] of [[1920, 1080], [1366, 768], [1100, 640]] as const) {
     test(`a ${ancho}×${alto}, con una orden larga y una pregunta`, async ({ page, abrir }) => {
       await abrirCon(page, abrir, 'claro', { ...VIVOS(), cuentas: [{ id: 'suscripcion', nombre: 'Tu sesión de Claude Code', tipo: 'suscripcion' }, { id: 'api_1', nombre: 'Clave de la empresa', tipo: 'clave_api' }] })
@@ -46,7 +46,7 @@ test.describe('capturas de los agentes', () => {
       await page.locator('[data-permiso]').waitFor()
       await page.waitForTimeout(500)
       await page.screenshot({ path: `${salida}/permiso_${ancho}x${alto}.png` })
-      await permiso(page, 1, 'Bash', { command: `for f in a b c; do\n  python3 cad/$f.py --salida out/$f.stl\ndone\n${'echo hecho\n'.repeat(8)}` })
+      await permiso(page, 1, 'Bash', { command: `for f in a b c; do\n  python3 cad/$f.py --output out/$f.stl\ndone\n${'echo hecho\n'.repeat(8)}` })
       await page.evaluate(() => { const p = (window as any).__pegaAgentes; p.pregunta(p.agentes[1].sesion, [{ pregunta: '¿Qué tornillo usa la base?', opciones: ['M2 con tuerca', 'M3 a la rosca'], varias: false }]) })
       await page.getByLabel('A quién se le escribe').selectOption('')
       await page.getByLabel('Escribir al agente').fill('Hazme un soporte para este servo:\n- que se atornille a la base\n- abierto por arriba')

@@ -1,4 +1,4 @@
-// Lo que el lanzador y el motor de TALOS se dicen (`talos-motor/1`, `contracts/ventana/MOTOR.md` §3): una línea JSON por
+// Lo que el lanzador y el motor de TALOS se dicen (`talos-motor/1`, `contracts/app/MOTOR.md` §3): una línea JSON por
 // mensaje, por stdin y stdout. Aquí, sin efectos: qué se le escribe al motor y cómo se lee lo que escribe. Lo que llega del
 // motor lo ha escrito un modelo y puede intentar dar órdenes: como en `flujo.ts`, solo se sacan los campos conocidos, a texto
 // llano y recortado; nada se copia tal cual a un objeto que vaya a la página.

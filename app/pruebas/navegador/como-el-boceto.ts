@@ -21,14 +21,14 @@ export const dosAgentes = (): OpcionesPega => ({
 })
 
 const PRUEBAS: [string, string | null, string, string, boolean][] = [
-  ['encaja', null, 'a_mirar', 'It fits, with things to review: 9. The first: the datasheet of motor has 26 data this command uses without measuring them on the component (fuente, supuesto).', true],
-  ['simula', null, 'a_mirar', 'The motors hold the pose with a margin of 7.561× (bisagra); things not verified: 29; the first: the stall torque of motor at 5 V is «fuente» (not measured).', true],
-  ['aguanta', null, 'a_mirar', 'By calculation it holds: lowest safety factor 1.249 in the connection tornillo_1 (aplastamiento in base, caida) (minimum 1); things to review: 41.', true],
-  ['se_imprime', 'base', 'a_mirar', 'It prints, with 4 findings to review.', false],
-  ['se_imprime', 'tapa', 'a_mirar', 'It prints, with 4 findings to review.', false],
-  ['se_imprime', 'soporte', 'a_mirar', 'It prints, with 5 findings to review.', false],
-  ['se_imprime', 'brazo', 'a_mirar', 'It prints, with 3 findings to review.', false],
-  ['medir', 'tapa', 'pasa', 'Measured: 10,477.077 mm³, 6.42 g from the slicing, center of mass at (-1.982, 0, 6.848) mm.', true],
+  ['fits', null, 'to_review', 'It fits, with things to review: 9. The first: the datasheet of motor has 26 data this command uses without measuring them on the component (source, assumed).', true],
+  ['simulate', null, 'to_review', 'The motors hold the pose with a margin of 7.561× (bisagra); things not verified: 29; the first: the stall torque of motor at 5 V is «source» (not measured).', true],
+  ['holds', null, 'to_review', 'By calculation it holds: lowest safety factor 1.249 in the connection tornillo_1 (bearing in base, crashed) (minimum 1); things to review: 41.', true],
+  ['prints', 'base', 'to_review', 'It prints, with 4 findings to review.', false],
+  ['prints', 'tapa', 'to_review', 'It prints, with 4 findings to review.', false],
+  ['prints', 'soporte', 'to_review', 'It prints, with 5 findings to review.', false],
+  ['prints', 'brazo', 'to_review', 'It prints, with 3 findings to review.', false],
+  ['measure', 'tapa', 'passes', 'Measured: 10,477.077 mm³, 6.42 g from the slicing, center of mass at (-1.982, 0, 6.848) mm.', true],
 ]
 
 /** Las respuestas del proyecto sintético con esas ocho pruebas en lugar de las suyas. */
@@ -36,13 +36,13 @@ export function comoElBoceto(base: Respuestas): Respuestas {
   const r = structuredClone({ ...base, mallas: {}, datos: {} }) as Respuestas
   r.mallas = base.mallas
   r.datos = base.datos
-  const lista = r.recibos.banco.recibos as any[]
-  const molde = lista.find((x) => x.orden === 'simula' && x.al_dia === true)
-  r.recibos.banco.recibos = PRUEBAS.map(([orden, pieza, veredicto, mensaje, vieja], i) => ({
-    ...structuredClone(molde), id: i.toString(16).padStart(64, 'a'), ruta: `recibos/banco/${pieza ?? 'conjunto'}.${orden}.json`, orden, veredicto, mensaje,
-    version_orden: vieja ? '0.1.0' : '0.9.0', version_hoy: '0.9.0', sobre: pieza ? { tipo: 'pieza', pieza } : { tipo: 'conjunto' },
+  const lista = r.recibos.banco.receipts as any[]
+  const molde = lista.find((x) => x.command === 'simulate' && x.up_to_date === true)
+  r.recibos.banco.receipts = PRUEBAS.map(([orden, pieza, veredicto, mensaje, vieja], i) => ({
+    ...structuredClone(molde), id: i.toString(16).padStart(64, 'a'), path: `receipts/banco/${pieza ?? 'assembly'}.${orden}.json`, command: orden, verdict: veredicto, message: mensaje,
+    command_version: vieja ? '0.1.0' : '0.9.0', version_now: '0.9.0', target: pieza ? { type: 'part', part: pieza } : { type: 'assembly' },
   }))
-  r.recibos.banco.faltan = []
-  r.proyecto.avisos = []
+  r.recibos.banco.missing = []
+  r.proyecto.warnings = []
   return r
 }

@@ -123,8 +123,8 @@ test('lo que no se entiende del puente, o un fallo al guardar, se dice; la venta
 
 test('espacio de trabajo: lo que manda el proceso principal se comprueba campo a campo', () => {
   const bueno = {
-    proyecto: '/a/proyecto', estado: '/a/estado', origenEstado: 'convencion',
-    recientes: [{ id: '0123456789abcdef', proyecto: '/a/proyecto', estado: '/a/estado', abierto: '2026-12-05T10:00:00Z', existe: true }, { id: 3 }],
+    proyecto: '/a/project', estado: '/a/status', origenEstado: 'convencion',
+    recientes: [{ id: '0123456789abcdef', proyecto: '/a/project', estado: '/a/status', abierto: '2026-12-05T10:00:00Z', existe: true }, { id: 3 }],
     aviso: { n: 2, texto: 'No se pudo abrir' },
   }
   assert.deepEqual(leerEspacio(bueno), { ...bueno, recientes: [bueno.recientes[0]] })
@@ -134,7 +134,7 @@ test('espacio de trabajo: lo que manda el proceso principal se comprueba campo a
 })
 
 test('espacio de trabajo: si la carpeta de un reciente sigue en el disco llega tal cual (sí, no, no contesta); sin el dato (o raro), no se sabe', () => {
-  const r = { id: '0123456789abcdef', proyecto: '/a/proyecto', estado: null, abierto: '2026-12-05T10:00:00Z' }
+  const r = { id: '0123456789abcdef', proyecto: '/a/project', estado: null, abierto: '2026-12-05T10:00:00Z' }
   const leidos = leerEspacio({
     recientes: [{ ...r, existe: false }, { ...r, id: '1', existe: true }, { ...r, id: '2', existe: 'no_contesta' }, { ...r, id: '3' }, { ...r, id: '4', existe: 'no' }, { ...r, id: '5', existe: null }],
   })!.recientes
@@ -142,7 +142,7 @@ test('espacio de trabajo: si la carpeta de un reciente sigue en el disco llega t
 })
 
 test('lo que se sabe después de si sigue en el disco llega por el puente y se guarda por id; lo de antes se queda hasta entonces', () => {
-  const r = { id: '0123456789abcdef', proyecto: '/a/proyecto', estado: null, abierto: '2026-12-05T10:00:00Z' }
+  const r = { id: '0123456789abcdef', proyecto: '/a/project', estado: null, abierto: '2026-12-05T10:00:00Z' }
   let mandar: (x: unknown) => void = () => undefined
   const almacen = new AlmacenAjustes({ espacio: { recientes: [{ ...r, existe: null }] }, alRecientes: (f) => { mandar = f } }, { setAttribute: () => undefined }, null)
   assert.deepEqual(almacen.leer().enDisco, { [r.id]: null })
