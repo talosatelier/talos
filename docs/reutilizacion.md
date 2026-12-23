@@ -3,7 +3,7 @@
 Block B1 (window B), 28-11-2026. Ale's request: «check what we're going to reuse from Nous Research, from Hermes Agent and
 the rest». In this block **no third-party code is copied into the repo**: it is only decided (D-004).
 
-Marks, those of `DECISIONES.md`: **[C]** read, run or measured by Claude (window B) on 28-11-2026 ·
+Marks, those of `DECISIONS.md`: **[C]** read, run or measured by Claude (window B) on 28-11-2026 ·
 **[A]** measured by an agent in an earlier session, not repeated · **[SV]** unverified, with what is missing.
 
 `RN/` = the folder of the earlier research (outside the repo; the clones and the test programs are there).
@@ -16,10 +16,10 @@ we have on a measurement made on this machine, (4) it leaves a receipt. If one f
 | Piece | Way in | Licence read [C] | What is missing to accept it |
 |---|---|---|---|
 | `rmcp` 3.12.0 (MCP SDK in Rust) | Dependency of the MCP adapter, exact version pinned | Apache-2.0, with a part still MIT (see §3.2) | Compile it and test tasks against real clients: block B3. Nothing run today |
-| CadQuery 2.7.0 + `cadquery-ocp` 7.8.1.1 (OCCT) | Python dependency of the workers | Apache-2.0 (CadQuery and OCP); OCCT LGPL-2.1 with exception | Pin versions in the `trabajadores/` package (B4). Legal reading of the LGPL when distributing: [SV] |
+| CadQuery 2.7.0 + `cadquery-ocp` 7.8.1.1 (OCCT) | Python dependency of the workers | Apache-2.0 (CadQuery and OCP); OCCT LGPL-2.1 with exception | Pin versions in the `workers/` package (B4). Legal reading of the LGPL when distributing: [SV] |
 | Manifold (`manifold3d` 3.5.5) | Python dependency (assembly: Manifold sweeps, OCCT judges) | Apache-2.0 | Comes in with the assembly slice, not with the first one («does it print?») |
 | Bambu Studio 02.08.02.61 | **Separate executable** provided by the user (D-006). Nothing of it in the repo | AGPL-3.0 | Path of the executable as configuration data, not written by hand (B2/B4) |
-| Pascal Editor patterns | **Pattern rewritten**, without copying text: contract → operation → executor, shared case table, rejections with a stable code, «what really changed» receipt, deterministic identifiers | MIT | They belong to window A's paths (`contratos/`, `nucleo/`). See §2.5 |
+| Pascal Editor patterns | **Pattern rewritten**, without copying text: contract → operation → executor, shared case table, rejections with a stable code, «what really changed» receipt, deterministic identifiers | MIT | They belong to window A's paths (`contracts/`, `core/`). See §2.5 |
 | vcad receipts pattern | **Pattern rewritten**: claim, limit, measured value, fingerprint, current / expired / breached state | Apache-2.0 in the repo (see §3.1) | Already covered in D-012 |
 
 Candidate for v1, **undecided** because there is no measurement: sandboxing the code the agent writes with `bwrap` directly
@@ -67,9 +67,9 @@ Licence: **Apache-2.0** read in the official package's `LICENSE` [C]; the GitHub
 
 | Piece | Where | Way in | v1? | What it needs on our side | Verified |
 |---|---|---|---|---|---|
-| State declared by the program (OSC 7501: `idle`, `working`, `done`, `blocked`, `error`, with `progress`) | `descargas/status.rs` | Pattern: the same state names in the job receipt; emitting the OSC line is optional | Names yes; emission later | Job `estado` field in `contratos/` (A's path) | Fields read in `status.rs` [C]. It shows in the Herdr app [A]; its TUI ignores it [A] |
+| State declared by the program (OSC 7501: `idle`, `working`, `done`, `blocked`, `error`, with `progress`) | `descargas/status.rs` | Pattern: the same state names in the job receipt; emitting the OSC line is optional | Names yes; emission later | Job `estado` field in `contracts/` (A's path) | Fields read in `status.rs` [C]. It shows in the Herdr app [A]; its TUI ignores it [A] |
 | `herdr-core` as a job queue | binary `hc` | **Does not go in as a dependency.** Optional as a separate executable for whoever already uses it | No | — | Does not tell a memory cut from a `kill -9` [A]; loses output beyond ~1 000 lines [A] |
-| Memory cap per job with `systemd-run --wait` in service mode | — (not Herdr's) | Pattern for the core's queue | Yes, A decides | Test it inside `nucleo/` | Gives an explicit `oom-kill` [A] |
+| Memory cap per job with `systemd-run --wait` in service mode | — (not Herdr's) | Pattern for the core's queue | Yes, A decides | Test it inside `core/` | Gives an explicit `oom-kill` [A] |
 | Window and «mods» | — | Does not go in | — | — | A mod cannot draw 3D [A] |
 
 ### 2.3 SolidCraft
@@ -102,12 +102,12 @@ It is all TypeScript about buildings: **nothing goes in as a dependency or as co
 
 | Piece | File under `repos/editor/` (lines [C]) | v1? | What it needs on our side | Verified |
 |---|---|---|---|---|
-| Contract → operation → executor («written once and registered twice») | `wiki/architecture/agent-surfaces.md` (165), `packages/core/src/agent-tools/contract.ts` (88), `packages/mcp/src/tools/shared-tools.ts` (941) | Yes (D-007) | A `Contrato` type in `contratos/` from which the command and the MCP tool come | Sentence read on line 36 [C] |
+| Contract → operation → executor («written once and registered twice») | `wiki/architecture/agent-surfaces.md` (165), `packages/core/src/agent-tools/contract.ts` (88), `packages/mcp/src/tools/shared-tools.ts` (941) | Yes (D-007) | A `Contrato` type in `contracts/` from which the command and the MCP tool come | Sentence read on line 36 [C] |
 | Shared case table run by each layer | `packages/core/src/agent-operations/__fixtures__/cases.ts` (1 003) | Yes (D-007) | Table in JSON run by worker, command and MCP with a real client | Exists [C]; that three executors run it [A] |
 | Rejections as an answer, with a stable code | `agent-surfaces.md` line 28, `packages/mcp/src/tools/errors.ts` (44) | Yes | Closed list of codes per command, with «what would work instead» | Text read [C] |
 | «What really changed» receipt and `unchanged` | `packages/core/src/agent-operations/achieved.ts` (62) | Yes | Compare before and after in every command that modifies | `unchanged: true` read on lines 44 and 60 [C] |
 | Deterministic identifiers per effect (SHA-256 of `efecto:n`) | `packages/core/src/runtime/ids.ts` (84) | Yes, for parts and jobs; not for faces | Define what «effect» is (fingerprint of code + parameters + order) | `effectIds` read on line 76 [C]. Only stable if the creation order does not change [A] |
-| Decisions format | `DECISIONS.md` (87) | Already used in `DECISIONES.md` | — | [C] |
+| Decisions format | `DECISIONS.md` (87) | Already used in `DECISIONS.md` | — | [C] |
 | Retiring a tool without breaking the agents (`tool_retired`) | `packages/core/src/agent-tools/retired.ts` (44) | Later | Map old name → replacement | Read [C] |
 | Saving with expected version + fingerprint + emptying guard | `packages/mcp/src/storage/types.ts` (198) | Later | With the persistent document | Exists [C]; behaviour [A] |
 | Decoupled scene with patch and dependencies; «point and ask»; capture with pose; verified installer | several | Later (desktop app, distribution) | — | [A] |
@@ -211,7 +211,7 @@ Ideas without code, which are only rewritten (none read by me in its source; all
 5. **Two repos moved**: `sandbox-runtime` is in `anthropics/`, OrcaSlicer in `OrcaSlicer/`.
 6. SolidCraft's brand licence, which note `10` took as checked, **is confirmed** by reading it in full.
 
-## 4. Proposals for `DECISIONES.md` (window A numbers them)
+## 4. Proposals for `DECISIONS.md` (window A numbers them)
 
 - **P1.** In the dependency inventory, the licence is copied from the licence file, not from the registry field
   (cases vcad and `rmcp`). Checkable rule: `cargo deny` or `cargo about` for Rust and reading `licenses/` for Python.

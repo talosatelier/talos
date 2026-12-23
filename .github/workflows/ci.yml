@@ -50,10 +50,10 @@ jobs:
       - name: Tests of scripts/
         run: python3 -m unittest discover -s scripts/pruebas -v
 
-      - name: Tests of contratos/ (D-007, D-012)
+      - name: Tests of contracts/ (D-007, D-012)
         run: |
-          python3 -m pip install -r contratos/pruebas/requisitos.txt
-          python3 -m unittest discover -s contratos/pruebas -v
+          python3 -m pip install -r contracts/pruebas/requisitos.txt
+          python3 -m unittest discover -s contracts/pruebas -v
 
       - name: What else needs to run
         id: que
@@ -98,7 +98,7 @@ jobs:
     # 60 since encaja 0.2.0: the CI of PR #29 took 23 min 40 s with the 0.1.0 table (245 s on the same computer) and
     # the GitHub runner has fewer cores; the knee takes 25 s on the computer and 37 s tied to two cores.
     # With C3-A3 (same receipts), tied to two cores (taskset -c 2,3) on the same computer: the knee 6.1 s;
-    # scripts/check.sh 418 s (the `encaja` table through terminal and MCP, 190 s) and trabajadores/probar.sh 297 s
+    # scripts/check.sh 418 s (the `encaja` table through terminal and MCP, 190 s) and workers/probar.sh 297 s
     # (the table against the operation, 96 s). With all threads: 333 s and 268 s.
     # 75 since aguanta 0.5.0 (C13): with 60, the estimate (53-54 min, not measured on GitHub) left very little margin.
     # 90 since 22-12-2026: the slowest run on GitHub so far took 54 min (20-12-2026) and two runs of the same commit
@@ -113,14 +113,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-py310-${{ hashFiles('trabajadores/requirements.lock', 'trabajadores/requirements-pruebas.lock', 'contratos/pruebas/requisitos.txt') }}
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
 
-      # The case table of se_imprime (nucleo/talos-mcp/tests/casos_se_imprime.rs) launches the check and the test
+      # The case table of se_imprime (core/talos-mcp/tests/casos_se_imprime.rs) launches the check and the test
       # parts with the Python of .venv: it has to be set up before check.sh (without it, that test fails). There is no
       # Bambu Studio in the CI, so only the cases that do not need it run there; the others come out as «NO CORRIDO»
       # (not run).
       - name: Environment of the checks (.venv, without tests)
-        run: bash trabajadores/probar.sh --solo-montar
+        run: bash workers/probar.sh --solo-montar
 
       # The drawing tests (scripts/dibujar_conjunto.py, scripts/rasterizar.py) need numpy, matplotlib and cadquery: in
       # `basico`, with the system's python3 and no .venv, they are skipped. Here they run with the Python of .venv.
@@ -139,12 +139,12 @@ jobs:
 
       # Without BAMBU_APPIMAGE, the tests that launch Bambu Studio are skipped and the final summary says how many. It
       # goes after check.sh so that those that start a check through the core have the binary just built.
-      - name: Tests of trabajadores/ and probetas/ (without Bambu Studio)
+      - name: Tests of workers/ and test_parts/ (without Bambu Studio)
         env:
-          TALOS_BIN: nucleo/target/debug/talos
-        run: bash trabajadores/probar.sh
+          TALOS_BIN: core/target/debug/talos
+        run: bash workers/probar.sh
 
-  # The desktop app (ventana/): types and unit tests, without browsers or Electron (those are in ventana/probar.sh).
+  # The desktop app (app/): types and unit tests, without browsers or Electron (those are in app/probar.sh).
   ventana:
     name: Desktop app (types and unit tests)
     needs: basico
@@ -156,7 +156,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: ventana
+        working-directory: app
     env:
       # npm ci downloads neither the Electron binary nor browsers: they are not launched here.
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -169,7 +169,7 @@ jobs:
         with:
           node-version: "22.22.1"
           cache: npm
-          cache-dependency-path: ventana/package-lock.json
+          cache-dependency-path: app/package-lock.json
       - name: Install (npm ci)
         run: npm ci --no-audit --no-fund
       - name: Types
@@ -187,12 +187,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-py310-${{ hashFiles('trabajadores/requirements.lock', 'trabajadores/requirements-pruebas.lock', 'contratos/pruebas/requisitos.txt') }}
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
       - name: Environment of the checks (.venv) and the talos program
         working-directory: .
         run: |
-          bash trabajadores/probar.sh --solo-montar
-          cargo build --locked -p talos --manifest-path nucleo/Cargo.toml
+          bash workers/probar.sh --solo-montar
+          cargo build --locked -p talos --manifest-path core/Cargo.toml
 
       # `shell: bash` adds pipefail: if a test fails, so does the step. And a skipped test fails it too, except the two
       # that skip themselves when chance (a reused inode, a race) does not give them their case.

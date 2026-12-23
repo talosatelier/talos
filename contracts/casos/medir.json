@@ -1,0 +1,295 @@
+{
+  "formato": "talos-casos/1",
+  "orden": "medir",
+  "nota": "La pieza de cada caso es `pieza.step` (la petición base, `solido`), salvo en los malla-stl-*, que la cambian por `pieza.stl` (desde medir 0.2.0); cada probeta deja en la carpeta base lo que nombra su petición. Los cuatro casos «medido» necesitan un laminado de verdad (Bambu Studio): del mismo STEP (sin `malla`), de su malla (con `malla`) o del mismo STL; sin él, quedan «NO CORRIDO». Los rechazos y `masa_incoherente` usan un recibo sintético con la forma del real (test_parts/_solido.py).",
+  "casos": [
+    {
+      "id": "cubo-sin-laminar",
+      "que_prueba": "Un cubo de 20 mm mide 8 000 mm³ con el centro en su centro; sin laminado no hay masa y no es «pasa»",
+      "probeta": "test_parts/solido_cubo_20.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "medido_sin_masa",
+        "salida": 0
+      }
+    },
+    {
+      "id": "cubo-con-laminado",
+      "que_prueba": "Con el recibo de `se_imprime` de este mismo STEP, sin malla, la masa es la del laminado: la cadena se_imprime(STEP) → medir(STEP, impresion)",
+      "probeta": "test_parts/solido_cubo_20_laminado.py",
+      "peticion": {
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "medido",
+        "salida": 0
+      }
+    },
+    {
+      "id": "cubo-con-laminado-de-stl",
+      "que_prueba": "Con la malla que sacó `medir` y el recibo de su laminado, la masa es la del laminado: la cadena medir(STEP) → se_imprime(STL) → medir(STEP, malla, impresion)",
+      "probeta": "test_parts/solido_cubo_20_laminado_de_stl.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "medido",
+        "salida": 0
+      }
+    },
+    {
+      "id": "cubo-macizo-masa-cuadra",
+      "que_prueba": "Laminado al 100 % de relleno, los gramos coinciden con volumen por densidad dentro de la tolerancia declarada",
+      "probeta": "test_parts/solido_cubo_20_macizo.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "medido",
+        "salida": 0
+      }
+    },
+    {
+      "id": "pieza-en-ele-centro-fuera",
+      "que_prueba": "Una L: el centro de masas y la inercia son los de la fórmula, no los de la caja",
+      "probeta": "test_parts/solido_ele.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "medido_sin_masa",
+        "salida": 0
+      }
+    },
+    {
+      "id": "laminado-pesa-mas-que-macizo",
+      "que_prueba": "Un recibo cuyos gramos pasan de los de la pieza maciza no da masa",
+      "probeta": "test_parts/solido_cubo_20_recibo_gordo.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "masa_incoherente",
+        "salida": 2
+      }
+    },
+    {
+      "id": "step-truncado",
+      "que_prueba": "Un STEP cortado a medias se rechaza, no se cae",
+      "probeta": "test_parts/solido_truncado.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_ilegible",
+        "salida": 2
+      }
+    },
+    {
+      "id": "stl-como-solido",
+      "que_prueba": "Un STL con extensión de STEP en `solido` se rechaza diciendo que es un STL (desde la revisión F2b-R, M4; antes formato_no_admitido, «no es un STEP ni un STL»)",
+      "probeta": "test_parts/solido_stl.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_ilegible",
+        "salida": 2
+      }
+    },
+    {
+      "id": "ni-step-ni-stl",
+      "que_prueba": "Un fichero que no es ni STEP ni STL en `solido` se rechaza con su motivo (desde la revisión F2b-R, M4)",
+      "probeta": "test_parts/solido_sin_formato.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "formato_no_admitido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "superficie-abierta",
+      "que_prueba": "Una cáscara sin cerrar no tiene volumen",
+      "probeta": "test_parts/solido_cascara_abierta.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_no_cerrado",
+        "salida": 2
+      }
+    },
+    {
+      "id": "dos-solidos",
+      "que_prueba": "Dos sólidos en un STEP no son una pieza",
+      "probeta": "test_parts/solido_dos_cuerpos.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "varios_solidos",
+        "salida": 2
+      }
+    },
+    {
+      "id": "malla-de-otro-solido",
+      "que_prueba": "La malla de un cubo de 21 mm no vale para el de 20",
+      "probeta": "test_parts/solido_cubo_20_malla_ajena.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "malla_de_otro_solido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "impresion-sin-malla",
+      "que_prueba": "El recibo de una malla (no de este STEP) sin `malla` se rechaza con su código, no con un trabajo caído",
+      "probeta": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "peticion": {
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "impresion_sin_malla",
+        "salida": 2
+      }
+    },
+    {
+      "id": "impresion-de-otra-malla",
+      "que_prueba": "El recibo de otro laminado no da la masa de esta pieza",
+      "probeta": "test_parts/solido_cubo_20_recibo_ajeno.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "impresion_de_otra_malla",
+        "salida": 2
+      }
+    },
+    {
+      "id": "recibo-de-otra-orden",
+      "que_prueba": "Un recibo que no es de `se_imprime` no vale como impresión",
+      "probeta": "test_parts/solido_cubo_20_recibo_de_medir.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "impresion_invalida",
+        "salida": 2
+      }
+    },
+    {
+      "id": "malla-stl-sin-laminar",
+      "que_prueba": "Una pieza en STL (la caja de 30 × 20 × 10 con un agujero de 64 lados): se mide el poliedro exacto, sin pasar por OCCT, y sin laminado no hay masa",
+      "probeta": "test_parts/solido_malla_caja.py",
+      "peticion": {
+        "solido": "pieza.stl"
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "medido_sin_masa",
+        "salida": 0
+      }
+    },
+    {
+      "id": "malla-stl-con-laminado",
+      "que_prueba": "Con el recibo de `se_imprime` de ese mismo STL, la masa es la del laminado: la cadena se_imprime(STL) → medir(STL, impresion)",
+      "probeta": "test_parts/solido_malla_laminado.py",
+      "peticion": {
+        "solido": "pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "medido",
+        "salida": 0
+      }
+    },
+    {
+      "id": "malla-stl-abierta",
+      "que_prueba": "Una malla a la que le falta un triángulo no es un sólido: se rechaza con el código del STEP y cuántas aristas quedan abiertas",
+      "probeta": "test_parts/solido_malla_abierta.py",
+      "peticion": {
+        "solido": "pieza.stl"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_no_cerrado",
+        "salida": 2
+      }
+    },
+    {
+      "id": "malla-stl-dos-cuerpos",
+      "que_prueba": "Dos cuerpos en un STL no son una pieza",
+      "probeta": "test_parts/solido_malla_dos_cuerpos.py",
+      "peticion": {
+        "solido": "pieza.stl"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "varios_solidos",
+        "salida": 2
+      }
+    },
+    {
+      "id": "tolerancia-de-quien-pide",
+      "que_prueba": "La tolerancia de la malla la pone quien pide (0,05 mm en vez de 0,01) y el corto lo dice",
+      "probeta": "test_parts/solido_cubo_20.py",
+      "peticion": {
+        "tolerancia_malla_mm": 0.05
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "medido_sin_masa",
+        "salida": 0
+      }
+    },
+    {
+      "id": "impresion-retocada",
+      "que_prueba": "El recibo de `se_imprime` con los gramos cambiados a mano, 1 en vez de los que midió (sonda h2 de C8, D-065), no llega a medir",
+      "probeta": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "retoca": {
+        "recibos/pieza.se_imprime.json": {
+          "datos.laminado.gramos_pieza": 1.0
+        }
+      },
+      "espera": {
+        "error": "recibo_retocado",
+        "salida": 3
+      }
+    },
+    {
+      "id": "impresion-de-otro-equipo",
+      "que_prueba": "Un recibo cuyo trabajo no está en esta carpeta de estado no se da por bueno, y tampoco se llama retocado",
+      "probeta": "test_parts/solido_cubo_20_recibo_de_malla.py",
+      "peticion": {
+        "malla": "mallas/pieza.stl",
+        "impresion": "recibos/pieza.se_imprime.json"
+      },
+      "retoca": {
+        "recibos/pieza.se_imprime.json": {
+          "id_trabajo": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "espera": {
+        "error": "recibo_sin_trabajo",
+        "salida": 3
+      }
+    }
+  ]
+}

@@ -21,21 +21,21 @@ VENTANA = frozenset({"ventana"})
 # Carpeta de primer nivel → trabajos que la prueban.
 CARPETAS = {
     # También la ventana: dos de sus pruebas usan, dentro del encierro del agente, el entorno de probar.sh y el `talos` compilado.
-    "nucleo": TODO,
-    "trabajadores": TODO,
-    "probetas": MOTOR,
-    "instalacion": MOTOR,  # talos/tests/instalar.rs; scripts/pruebas/test_instalacion.py corre siempre
-    "contratos": TODO,
-    "fichas": TODO,
-    "ventana": VENTANA,
-    "marca": VENTANA,  # la página lleva el icono
+    "core": TODO,
+    "workers": TODO,
+    "test_parts": MOTOR,
+    "install": MOTOR,  # talos/tests/instalar.rs; scripts/pruebas/test_instalacion.py corre siempre
+    "contracts": TODO,
+    "datasheets": TODO,
+    "app": VENTANA,
+    "brand": VENTANA,  # la página lleva el icono
     "docs": NADA,
-    "experimentos": NADA,
-    "habilidad": NADA,  # la prueba scripts/pruebas/test_habilidad.py, que corre siempre
+    "experiments": NADA,
+    "skill": NADA,  # la prueba scripts/pruebas/test_habilidad.py, que corre siempre
     "scripts": NADA,  # sus pruebas corren siempre, salvo las de abajo
 }
 SUELTOS = {
-    "rust-toolchain.toml": TODO,  # la versión de Rust con la que se compila y se prueba nucleo/
+    "rust-toolchain.toml": TODO,  # la versión de Rust con la que se compila y se prueba core/
     "scripts/check.sh": MOTOR,
     "scripts/dibujar_conjunto.py": MOTOR,  # sus pruebas piden el entorno de trabajadores
     "scripts/rasterizar.py": MOTOR,
@@ -52,7 +52,7 @@ SUELTOS = {
     ".github/pull_request_template.md": NADA,
     ".github/CODEOWNERS": NADA,
     ".github/labels.yml": NADA,
-    "DECISIONES.md": NADA,
+    "DECISIONS.md": NADA,
 }
 # Carpetas de .github/ enteras que son solo texto: las plantillas de issues (sus nombres cambian a menudo).
 PREFIJOS = {
@@ -69,7 +69,7 @@ def de_un_fichero(ruta):
     carpeta, _, resto = ruta.partition("/")
     if not resto or carpeta not in CARPETAS:
         return TODO
-    if carpeta == "contratos" and ruta.endswith(".md"):
+    if carpeta == "contracts" and ruta.endswith(".md"):
         return NADA
     return CARPETAS[carpeta]
 

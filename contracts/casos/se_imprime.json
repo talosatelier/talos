@@ -1,0 +1,657 @@
+{
+  "formato": "talos-casos/1",
+  "orden": "se_imprime",
+  "nota": "Borrador v0.4. Los casos de huecos y aleta repiten los que se verificaron sobre la puerta 2.5.0 el 28-11-2026; el resto sale de los mensajes reales leídos en recibos guardados. Corridos contra la operación en Python con el proyecto 3MF neutro de serie (medido por la ventana B el 29-11-2026, sin repetir); contra la orden y el MCP, todavía no. Con los perfiles de serie `bloque_sano` pasa limpio; el «a mirar» por dos perímetros solo salta en paredes finas. Un caso con `espera.error` es un error sin trabajo (D-027): lo da el núcleo antes de arrancar la operación, así que solo se corre contra la orden y el MCP. Los casos desde `bloque-hundido` salen de la revisión adversarial de B4 y del bloque B12 de la ventana B (29-11-2026): medidos por un agente con Bambu Studio 02.08.02.61 y el proyecto neutro, tres pasadas iguales; `planchado-de-soporte`, `modo-jarron`, `extrusion-absoluta`, `cambio-fuera-de-rango` y `dos-filamentos-purga-sin-causa` dependen de esa versión del laminador y de sus perfiles de serie. Con la 0.5.0 (C2c, 29-11-2026) la pieza puede ser un STEP: `pieza-en-step` pasa a `solido_no_valido` y entran `pieza-en-obj` y `bloque-sano-en-step`. Con la 0.6.0 (C7, 29-11-2026) entran los casos desde `voladizo-con-soporte-normal`: soportes y balsa no dan fallas (B14), tapas y relleno se miran en el G-code (B13) y `datos.impresion` trae los ajustes que llegaron al G-code; medidos con Bambu Studio 02.08.02.61 y el proyecto neutro.",
+  "casos": [
+    {
+      "id": "hueco-0-20",
+      "que_prueba": "Un hueco de 0,20 mm es falla aunque el G-code lo deje abierto",
+      "probeta": "test_parts/hueco_0_20.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "hueco-0-38-con-tramo-0-20",
+      "que_prueba": "Manda el ancho mínimo del hueco, no el medio: un hueco de 0,38 mm con un tramo de 0,20 mm es falla",
+      "probeta": "test_parts/hueco_0_38_tramo_0_20.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "hueco-0-38-uniforme",
+      "que_prueba": "Un hueco uniforme de 0,38 mm no es falla: queda a mirar",
+      "probeta": "test_parts/hueco_0_38.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "listo_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "aleta-0-09",
+      "que_prueba": "Una aleta de 0,09 mm sin ningún cordón es falla",
+      "probeta": "test_parts/aleta_0_09.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "reglas-incoherentes",
+      "que_prueba": "Un mínimo imprimible mayor que el mínimo de hueco se rechaza antes de laminar",
+      "probeta": "test_parts/hueco_0_38.py",
+      "peticion": {
+        "reglas": "reglas/incoherentes.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "reglas_invalidas",
+        "salida": 2
+      }
+    },
+    {
+      "id": "proyecto-truncado",
+      "que_prueba": "Un 3MF cortado a medias se rechaza con su código, sin traza",
+      "probeta": "test_parts/hueco_0_38.py",
+      "peticion": {
+        "proyecto": "proyectos/truncado.3mf"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "proyecto_invalido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "pieza-no-existe",
+      "que_prueba": "Una ruta de pieza que no existe es un error sin trabajo (D-027): no hay recibo y dice qué sí funcionaría",
+      "probeta": null,
+      "peticion": {
+        "piezas": [
+          "no/existe.stl"
+        ]
+      },
+      "espera": {
+        "error": "entrada_ilegible",
+        "salida": 3
+      }
+    },
+    {
+      "id": "pieza-no-cabe",
+      "que_prueba": "Una pieza mayor que la cama es falla, no un error",
+      "probeta": "test_parts/bloque_mayor_que_la_cama.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "pieza_no_cabe",
+        "salida": 1
+      }
+    },
+    {
+      "id": "parcial-sin-fallas",
+      "que_prueba": "Mirar solo unas capas nunca da «pasa»",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "capas": [
+          0,
+          5
+        ]
+      },
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "parcial_sin_fallas",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "capas-al-reves",
+      "que_prueba": "Unas capas con desde > hasta se rechazan con su código, no acaban en un trabajo caído",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "capas": [
+          5,
+          2
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "capas_invalidas",
+        "salida": 2
+      }
+    },
+    {
+      "id": "ajuste-desconocido",
+      "que_prueba": "Pedir un ajuste que el laminador no tiene se rechaza",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "ajuste_que_no_existe": 1
+        }
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "ajuste_desconocido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "aceptados-cambian-el-id",
+      "que_prueba": "La misma pieza con otro fichero de aceptados es otro trabajo: el identificador cambia",
+      "probeta": "test_parts/hueco_0_38.py",
+      "peticion": {
+        "aceptados": "aceptados/uno.json"
+      },
+      "espera": {
+        "id_distinto_de": "hueco-0-38-uniforme"
+      }
+    },
+    {
+      "id": "misma-peticion-mismo-recibo",
+      "que_prueba": "Repetir la petición devuelve el trabajo guardado: mismo identificador y mismo recibo, sin volver a laminar",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {},
+      "espera": {
+        "al_repetir": {
+          "mismo_id": true,
+          "relanzado": false
+        }
+      }
+    },
+    {
+      "id": "regla-relajada-sin-aceptar",
+      "que_prueba": "Relajar una regla sin aceptarlo es falla aunque no haya ninguna zona con falla",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "reglas": "reglas/hueco_min_relajado.json"
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "regla_relajada_sin_aceptar",
+        "salida": 1
+      }
+    },
+    {
+      "id": "pieza-en-step",
+      "que_prueba": "Una pieza en STEP sin ningún sólido se rechaza antes de laminar y dice qué sí funcionaría",
+      "probeta": null,
+      "peticion": {
+        "piezas": [
+          "pieza.step"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "solido_no_valido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "pieza-en-obj",
+      "que_prueba": "Una pieza que no es STL ni STEP (un OBJ) se rechaza y dice que se exporte a STEP o a STL",
+      "probeta": null,
+      "peticion": {
+        "piezas": [
+          "pieza.obj"
+        ]
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "formato_no_admitido",
+        "salida": 2
+      }
+    },
+    {
+      "id": "dos-partes-de-un-objeto",
+      "que_prueba": "Dos STL que son partes del mismo objeto se laminan y se miran juntos",
+      "probeta": "test_parts/dos_partes.py",
+      "peticion": {
+        "piezas": [
+          "parte_a.stl",
+          "parte_b.stl"
+        ]
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "listo_con_a_mirar",
+        "salida": 0
+      }
+    },
+    {
+      "id": "bloque-hundido",
+      "que_prueba": "Una pieza con el punto más bajo por debajo de la cama (z de −2 a 2) es falla sin laminar: el laminador imprimiría solo la mitad de arriba",
+      "probeta": "test_parts/bloque_hundido.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "pieza_no_apoya",
+        "salida": 1
+      }
+    },
+    {
+      "id": "bloque-sano-listo",
+      "que_prueba": "Un bloque sin nada fino con el proyecto neutro se imprime: pasa, con capas, gramos y tiempo",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0,
+        "completo": true
+      }
+    },
+    {
+      "id": "bloque-sano-en-step",
+      "que_prueba": "El mismo bloque en STEP se lamina como la malla que se saca de él y da lo mismo que en STL: pasa",
+      "probeta": "test_parts/bloque_sano_step.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0,
+        "completo": true
+      }
+    },
+    {
+      "id": "cambio-de-tipo-que-no-vale",
+      "que_prueba": "Un cambio que no es texto, número ni lista se rechaza antes de laminar",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "layer_height": null
+        }
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cambio_invalido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "cambio-fuera-de-rango",
+      "que_prueba": "Un cambio que el laminador dice fuera de su rango se rechaza con su clave y su valor",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "sparse_infill_density": "200%"
+        }
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "cambio_invalido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "aceptados-a-medias",
+      "que_prueba": "Un fichero de aceptados cortado a medias se rechaza antes de laminar, nunca es «sin aceptados»",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "aceptados": "aceptados/a_medias.json"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "aceptados_invalido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "proyecto-de-dos-objetos",
+      "que_prueba": "Un proyecto con dos objetos en la placa se rechaza: la pieza va en el único objeto del proyecto",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "proyecto": "proyectos/dos_objetos.3mf"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "proyecto_no_admitido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "parcial-con-fallas",
+      "que_prueba": "Mirar solo unas capas y encontrar ya una falla es falla, aunque no se haya mirado todo",
+      "probeta": "test_parts/hueco_0_20.py",
+      "peticion": {
+        "capas": [
+          0,
+          5
+        ]
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "parcial_con_fallas",
+        "salida": 1,
+        "completo": false
+      }
+    },
+    {
+      "id": "extrusion-absoluta",
+      "que_prueba": "Un G-code con extrusión absoluta no se puede mirar: no evaluable, con lo que falta",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "use_relative_e_distances": "0"
+        }
+      },
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "comprobacion_sin_mirar",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "modo-jarron",
+      "que_prueba": "El modo jarrón cambia otros ajustes del proyecto (paredes, relleno, techo): no llegaron al G-code",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "spiral_mode": "1"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "ajuste_no_llego",
+        "salida": 1,
+        "completo": false
+      }
+    },
+    {
+      "id": "planchado-de-soporte",
+      "que_prueba": "Un tipo de línea que la orden no conoce («Support ironing») da no evaluable, nunca pasa",
+      "probeta": "test_parts/voladizo_10.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "enable_support_ironing": "1"
+        }
+      },
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "tipo_de_linea_desconocido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "dos-filamentos-purga-sin-causa",
+      "que_prueba": "Con dos filamentos, la purga que la cabecera cambia queda sin causa conocida: a mirar, no pasa",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "proyecto": "proyectos/dos_filamentos.3mf",
+        "cambios": {
+          "filament_volume_map": [
+            "0",
+            "0"
+          ]
+        }
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "ajustes_sin_causa",
+        "salida": 0,
+        "completo": true
+      }
+    },
+    {
+      "id": "pasador-que-no-se-lamina",
+      "que_prueba": "Un pasador fino por encima de la última capa del G-code no se lamina: falla, no pasa",
+      "probeta": "test_parts/pasador_arriba.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "cambio-que-afloja-el-ruido",
+      "que_prueba": "Un cambio de resolution no puede subir el umbral de ruido y tapar un hueco de 0,20",
+      "probeta": "test_parts/hueco_0_20.py",
+      "peticion": {
+        "cambios": {
+          "resolution": "0.5"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "lamina-mas-fina-que-una-capa",
+      "que_prueba": "Una pieza de la que el laminador no saca ninguna capa (20 × 20 × 0,05) no se imprime: falla, no un error",
+      "probeta": "test_parts/lamina_0_05.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "sin_capas",
+        "salida": 1
+      }
+    },
+    {
+      "id": "voladizo-sin-soportes",
+      "que_prueba": "Si el laminador avisa de un voladizo en el aire, que la orden no mira, no puede salir pasa",
+      "probeta": "test_parts/voladizo_10.py",
+      "peticion": {},
+      "espera": {
+        "veredicto": "no_evaluable",
+        "codigo": "aviso_del_laminador",
+        "salida": 2
+      }
+    },
+    {
+      "id": "proyecto-escalado",
+      "que_prueba": "Un proyecto cuyo objeto está escalado (el transform de su <item> a escala 2) se rechaza antes de laminar: las piezas se meten donde está el objeto, solo trasladadas",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "proyecto": "proyectos/escalado.3mf"
+      },
+      "espera": {
+        "veredicto": "rechazado",
+        "codigo": "proyecto_no_admitido",
+        "salida": 2,
+        "completo": false
+      }
+    },
+    {
+      "id": "voladizo-con-soporte-normal",
+      "que_prueba": "Con soporte normal (capas de soporte intercaladas, independent_support_layer_height = 1 del neutro) el voladizo se juzga por la pieza: antes daba falla de detalle en las capas de solo soporte",
+      "probeta": "test_parts/voladizo_10.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "support_type": "normal(auto)"
+        }
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0
+      }
+    },
+    {
+      "id": "voladizo-con-balsa",
+      "que_prueba": "Con balsa el G-code sube la pieza: se compara con el CAD bajada a su suelo; antes, falla de detalle en la balsa y el techo corrido 0,9 mm",
+      "probeta": "test_parts/voladizo_10.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "raft_layers": "3"
+        }
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0
+      }
+    },
+    {
+      "id": "voladizo-con-soporte-normal-y-balsa",
+      "que_prueba": "Balsa y soporte normal a la vez: capas de solo soporte dentro de la balsa y encima",
+      "probeta": "test_parts/voladizo_10.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "support_type": "normal(auto)",
+          "raft_layers": "3"
+        }
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0
+      }
+    },
+    {
+      "id": "bloque-sano-con-balsa",
+      "que_prueba": "Un bloque sin nada fino sobre balsa pasa (antes, falla en las capas de la balsa)",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "raft_layers": "3"
+        }
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0
+      }
+    },
+    {
+      "id": "voladizo-con-aleta-y-soporte",
+      "que_prueba": "Una pared de 0,09 junto al soporte sigue fallando: el soporte no cuenta como plástico de la pieza",
+      "probeta": "test_parts/voladizo_aleta.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "support_type": "normal(auto)"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "voladizo-con-aleta-soporte-y-balsa",
+      "que_prueba": "La misma pared fina con soporte y balsa sigue fallando",
+      "probeta": "test_parts/voladizo_aleta.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1",
+          "raft_layers": "3"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "fallas_en_gcode",
+        "salida": 1
+      }
+    },
+    {
+      "id": "parte-entera-sobre-soporte",
+      "que_prueba": "Una parte entera en el aire sostenida solo por soporte no pasa sin más: a mirar, con la parte (antes «se imprime» sin aviso; sin soporte, el laminador avisa)",
+      "probeta": "test_parts/parte_en_el_aire.py",
+      "peticion": {
+        "cambios": {
+          "enable_support": "1"
+        }
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "parte_sobre_soporte",
+        "salida": 0
+      }
+    },
+    {
+      "id": "bloque-sin-tapa-arriba",
+      "que_prueba": "Un bloque macizo laminado con top_shell_layers 0 sale sin tapa: no es la pieza del CAD",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "top_shell_layers": "0"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "falta_tapa",
+        "salida": 1
+      }
+    },
+    {
+      "id": "bloque-sin-tapas-ni-relleno",
+      "que_prueba": "Sin tapas (arriba y abajo) y con relleno 0 % no pasa (B13)",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "top_shell_layers": "0",
+          "bottom_shell_layers": "0",
+          "sparse_infill_density": "0%"
+        }
+      },
+      "espera": {
+        "veredicto": "falla",
+        "codigo": "falta_tapa",
+        "salida": 1
+      }
+    },
+    {
+      "id": "bloque-relleno-0",
+      "que_prueba": "Con tapas y relleno 0 % se imprime pero va vacío por dentro: a mirar",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "sparse_infill_density": "0%"
+        }
+      },
+      "espera": {
+        "veredicto": "a_mirar",
+        "codigo": "relleno_vacio",
+        "salida": 0
+      }
+    },
+    {
+      "id": "cambios-en-datos-impresion",
+      "que_prueba": "Lo que se cambia con `cambios` (3 perímetros, 40 % de relleno) se ve en datos.impresion, leído del G-code",
+      "probeta": "test_parts/bloque_sano.py",
+      "peticion": {
+        "cambios": {
+          "wall_loops": "3",
+          "sparse_infill_density": "40%"
+        }
+      },
+      "espera": {
+        "veredicto": "pasa",
+        "codigo": "listo",
+        "salida": 0,
+        "datos_contiene": {
+          "impresion": {
+            "perimetros": 3,
+            "relleno_pct": 40.0,
+            "capas_macizas_arriba": 5,
+            "orientacion": "la del fichero de la pieza: +Z hacia arriba"
+          }
+        }
+      }
+    }
+  ]
+}

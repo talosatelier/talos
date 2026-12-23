@@ -225,7 +225,7 @@ print(json.dumps(out))
 """
 
 
-@unittest.skipUnless(PYTHON.is_file(), "falta .venv: bash trabajadores/probar.sh --solo-montar")
+@unittest.skipUnless(PYTHON.is_file(), "falta .venv: bash workers/probar.sh --solo-montar")
 class DibujarConjunto(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="talos-dibujar-"))
@@ -236,7 +236,7 @@ class DibujarConjunto(unittest.TestCase):
     def probeta(self, nombre: str) -> Path:
         base = self.tmp / nombre
         base.mkdir()
-        r = subprocess.run([str(PYTHON), str(RAIZ / "probetas" / f"{nombre}.py"), "--salida", str(base)],
+        r = subprocess.run([str(PYTHON), str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(base)],
                            capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stderr)
         return base

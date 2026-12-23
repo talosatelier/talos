@@ -1,0 +1,272 @@
+//! Petición que recibe `talos lanzar` (`talos-peticion/1`) y lo que el núcleo deja al trabajador
+//! (`talos-trabajo/1`). Ninguna de las dos está todavía en `contracts/`: ver `core/README.md`.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::estricto;
+use crate::recibo::{Entrada, Umbral};
+
+pub const FORMATO_PETICION: &str = "talos-peticion/1";
+pub const FORMATO_TRABAJO: &str = "talos-trabajo/1";
+pub const FORMATO_PROGRESO: &str = "talos-progreso/1";
+
+/// Una entrada tal y como la pide quien lanza: el núcleo calcula su huella.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EntradaPedida {
+    pub papel: String,
+    pub ruta: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Peticion {
+    pub formato: String,
+    pub orden: String,
+    #[serde(default)]
+    pub entradas: Vec<EntradaPedida>,
+    #[serde(default)]
+    pub umbrales: BTreeMap<String, Umbral>,
+    #[serde(default)]
+    pub parametros: Map<String, Value>,
+}
+
+/// Lo que el trabajador lee: la petición con las entradas ya resueltas (huella y tamaño) y la carpeta base.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trabajo {
+    pub formato: String,
+    pub id_trabajo: String,
+    /// Carpeta absoluta desde la que se lanzó: las rutas de `entradas` son relativas a ella.
+    pub carpeta_base: String,
+    pub orden: String,
+    pub version_orden: String,
+    pub entradas: Vec<Entrada>,
+    pub umbrales: BTreeMap<String, Umbral>,
+    pub parametros: Map<String, Value>,
+}
+
+/// Una línea de progreso del trabajador. El núcleo le añade la hora (`t`) al copiarla.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Progreso {
+    pub etapa: u64,
+    pub de: u64,
+    pub texto: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t: Option<String>,
+}
+
+/// `^[a-z][a-z0-9_]*$`, el patrón de `orden` y `codigo` en el esquema del recibo.
+pub fn es_nombre_valido(nombre: &str) -> bool {
+    let mut letras = nombre.chars();
+    matches!(letras.next(), Some('a'..='z'))
+        && letras.all(|c| matches!(c, 'a'..='z' | '0'..='9' | '_'))
+}
+
+/// `^(?!/)(?![A-Za-z]:)`, el patrón de `entradas[].ruta`: ni `/…` ni `C:…`.
+pub fn es_ruta_relativa(ruta: &str) -> bool {
+    let b = ruta.as_bytes();
+    !(b.first() == Some(&b'/') || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':'))
+}
+
+/// El patrón de `entradas[].ruta` del esquema del recibo (D-023): relativa y dentro de la carpeta base. Ni barra
+/// inicial, ni `~`, ni unidad o esquema (`C:`, `file:`), ni barras invertidas, ni componentes `..`. Los enlaces
+/// simbólicos que salen de la carpeta base los mira el núcleo al resolver la ruta.
+pub fn es_ruta_de_entrada(ruta: &str) -> bool {
+    let con_esquema = {
+        let mut c = ruta.chars();
+        matches!(c.next(), Some(l) if l.is_ascii_alphabetic())
+            && c.take_while(|&x| x != ':')
+                .all(|x| x.is_ascii_alphanumeric() || matches!(x, '+' | '.' | '-'))
+            && ruta.contains(':')
+    };
+    !ruta.is_empty()
+        && !ruta.starts_with('/')
+        && !ruta.starts_with('~')
+        && !con_esquema
+        && !ruta.contains('\\')
+        && !ruta.split('/').any(|c| c == "..")
+}
+
+/// `^[0-9]+\.[0-9]+\.[0-9]+$`, el patrón de `version_orden`.
+pub fn es_version_valida(version: &str) -> bool {
+    let partes: Vec<&str> = version.split('.').collect();
+    partes.len() == 3
+        && partes
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeticionInvalida(pub String);
+
+impl std::fmt::Display for PeticionInvalida {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Peticion {
+    /// Lee una petición de bytes cualesquiera. Nunca entra en pánico: bytes basura o JSON truncado dan error.
+    pub fn leer(bytes: &[u8]) -> Result<Peticion, PeticionInvalida> {
+        let texto = std::str::from_utf8(bytes).map_err(|e| {
+            PeticionInvalida(format!(
+                "la petición no es texto UTF-8 (byte {})",
+                e.valid_up_to()
+            ))
+        })?;
+        let mut peticion: Peticion = serde_json::from_str(texto).map_err(|e| {
+            PeticionInvalida(format!(
+                "la petición no es un JSON válido de talos-peticion/1: {e}"
+            ))
+        })?;
+        // B6: sin claves repetidas en ningún nivel ni números con pérdida; `1`, `1.0` y `1e0` llegan como `1`.
+        estricto::comprobar(texto).map_err(|e| PeticionInvalida(format!("en la petición, {e}")))?;
+        for u in peticion.umbrales.values_mut() {
+            estricto::normalizar_numeros(&mut u.valor);
+        }
+        for v in peticion.parametros.values_mut() {
+            estricto::normalizar_numeros(v);
+        }
+        if peticion.formato != FORMATO_PETICION {
+            return Err(PeticionInvalida(format!(
+                "formato «{}» desconocido: se esperaba «{FORMATO_PETICION}»",
+                peticion.formato
+            )));
+        }
+        if !es_nombre_valido(&peticion.orden) {
+            return Err(PeticionInvalida(format!(
+                "el nombre de orden «{}» no cumple ^[a-z][a-z0-9_]*$",
+                peticion.orden
+            )));
+        }
+        for entrada in &peticion.entradas {
+            if entrada.papel.is_empty() || entrada.ruta.is_empty() {
+                return Err(PeticionInvalida(
+                    "una entrada tiene el papel o la ruta vacíos".into(),
+                ));
+            }
+            if !es_ruta_de_entrada(&entrada.ruta) {
+                return Err(PeticionInvalida(format!(
+                    "la ruta «{}» no vale: las rutas de las entradas van relativas a la carpeta desde la que \
+                     se lanza y no pueden salir de ella (sin barra inicial, «~», «C:», «\\» ni «..»)",
+                    entrada.ruta
+                )));
+            }
+        }
+        if let Some(k) = peticion.umbrales.keys().find(|k| k.starts_with("nucleo_")) {
+            return Err(PeticionInvalida(format!(
+                "el umbral «{k}» empieza por «nucleo_»: ese prefijo es de los topes que pone el núcleo"
+            )));
+        }
+        Ok(peticion)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn una_peticion_minima_se_lee_con_valores_por_defecto() {
+        let p =
+            Peticion::leer(br#"{"formato":"talos-peticion/1","orden":"operacion_falsa"}"#).unwrap();
+        assert!(p.entradas.is_empty() && p.umbrales.is_empty() && p.parametros.is_empty());
+    }
+
+    #[test]
+    fn bytes_basura_truncados_o_campos_de_mas_dan_error_sin_panico() {
+        let casos: &[&[u8]] = &[
+            b"",
+            b"\x00\x7f\x80\xff",
+            br#"{"formato":"talos-peticion/1","orden":"operacion_fal"#,
+            br#"{"formato":"talos-peticion/1","orden":"operacion_falsa","sobra":1}"#,
+            br#"{"formato":"talos-peticion/2","orden":"operacion_falsa"}"#,
+            br#"{"formato":"talos-peticion/1","orden":"Operacion"}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","parametros":[]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","umbrales":{"a":{"valor":1,"origen":"intuicion"}}}"#,
+            br#"[]"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"/tmp/a.stl"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"C:\\a.stl"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"c:/a.stl"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"../a.stl"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"b/../../a"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"~/a.stl"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"file:a"}]}"#,
+            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"a\\b"}]}"#,
+        ];
+        for caso in casos {
+            assert!(
+                Peticion::leer(caso).is_err(),
+                "aceptó {:?}",
+                String::from_utf8_lossy(caso)
+            );
+        }
+    }
+
+    #[test]
+    fn cada_byte_suelto_o_corte_de_una_peticion_valida_da_error_o_peticion_sin_panico() {
+        let buena = br#"{"formato":"talos-peticion/1","orden":"a","parametros":{"modo":"tarda","segundos":1}}"#;
+        for corte in 0..buena.len() {
+            let _ = Peticion::leer(&buena[..corte]);
+            for byte in [0x00u8, 0x7f, 0x80, 0xff] {
+                let mut mala = buena.to_vec();
+                mala[corte] = byte;
+                let _ = Peticion::leer(&mala);
+            }
+        }
+    }
+
+    #[test]
+    fn la_ruta_de_entrada_sigue_el_patron_del_esquema() {
+        for buena in [
+            "a",
+            "probetas/ñ 1.stl",
+            "./a",
+            "a/./b",
+            "..a",
+            "a..",
+            "x/y:z",
+            "a.b/..c",
+        ] {
+            assert!(es_ruta_de_entrada(buena), "rechazó {buena}");
+        }
+        for mala in [
+            "", "/a", "~/a", "~", "C:a", "file:a", "a+b.c:d", "a\\b", "..", "../a", "a/..",
+            "a/../b",
+        ] {
+            assert!(!es_ruta_de_entrada(mala), "aceptó {mala}");
+        }
+    }
+
+    #[test]
+    fn las_rutas_relativas_de_las_entradas_se_aceptan() {
+        let p = Peticion::leer(
+            r#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"probetas/ñ 1.stl"}]}"#
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(p.entradas[0].ruta, "probetas/ñ 1.stl");
+    }
+
+    #[test]
+    fn nombres_y_versiones_siguen_los_patrones_del_esquema() {
+        assert!(es_nombre_valido("se_imprime") && es_nombre_valido("a") && es_nombre_valido("a1_"));
+        assert!(
+            !es_nombre_valido("")
+                && !es_nombre_valido("1a")
+                && !es_nombre_valido("a-b")
+                && !es_nombre_valido("ñ")
+        );
+        assert!(es_version_valida("0.1.0") && es_version_valida("10.20.30"));
+        assert!(
+            !es_version_valida("1.0")
+                && !es_version_valida("1..0")
+                && !es_version_valida("1.0.0-rc")
+        );
+    }
+}

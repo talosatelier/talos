@@ -8,9 +8,9 @@ __pycache__/
 .ruff_cache/
 .env
 
-# DECISIONES.md D-003 y D-004: no entra nunca.
+# DECISIONS.md D-003 y D-004: no entra nunca.
 # Una probeta sintética que necesite uno de estos formatos entra con una
-# excepción escrita aquí y su decisión en DECISIONES.md, no quitando la regla.
+# excepción escrita aquí y su decisión en DECISIONS.md, no quitando la regla.
 *.3mf
 *.gcode
 *.gcode.3mf
