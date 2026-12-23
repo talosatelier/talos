@@ -139,7 +139,7 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
         _libre(todas / ident, conjunto)
         from . import proyecto as P
         from .exportado import como_se_dejo
-        copia = P.copiar(carpeta, conjunto, Path(aparte))
+        copia = P.copiar(carpeta, conjunto, Path(aparte) / "project")
         dicho = None
         if entrenable is not None:
             from .entrenable import leer
@@ -157,13 +157,30 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
     return {"id": ident}
 
 
-def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, formato: str, suelto: bool = False, dicho=None):
+def _bring(made: Path, place: Path):
+    """What was written and judged in `made`, to `place`, in the project; and there, byte by byte, it is still what was judged. It is not
+    written in the project because the libraries do not take every path: OCCT does not write in one with ^ or |, MuJoCo does not open one
+    with a backslash, and neither takes bytes that are not UTF-8."""
+    from .exportado import como_se_dejo
+    for f in sorted(made.rglob("*")):
+        to = place / f.relative_to(made)
+        if f.is_dir():
+            to.mkdir()
+        else:
+            shutil.copyfile(f, to)
+    if not como_se_dejo(place):
+        raise OSError(f"what reached {place.name} is not what was judged")
+
+
+def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, place: Path, formato: str, suelto: bool = False, dicho=None):
     """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar. El USD sale del mismo robot
     que el MJCF, que se escribe igual, aparte y para tirarlo: con él se mira en MuJoCo qué se toca, el paso de tiempo y que el
     robot sea el de `simula`. `suelto`: sin sujetar la base; `dicho`: lo de entrenable.leer."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, judge_exported, juez, mallas, mjcf, paso, proyecto, robot
+    nueva = carpeta.raiz.with_name("made")                              # outside the project; at the end, _bring copies it to `place`
+    nueva.mkdir()
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
     if dicho is not None:
@@ -224,6 +241,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
         shutil.rmtree(sitio)
     exportado.guardar(nueva, exportado.read_back(x))
     judge_exported.judge(nueva, o, modelo, cortas, dicho, carpeta)
+    _bring(nueva, place)
 
 
 def _excluir(r, tocan: dict) -> list:
