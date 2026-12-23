@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../idioma/idioma.ts'
 
 /** Las zonas con límite. El nombre es también su marca (`data-zona-caida`, las pruebas); el texto sale del diccionario. */
-export type Zona = 'los agentes' | 'el resultado' | 'el visor' | 'la caja de los agentes' | 'la columna de pruebas' | 'las simulaciones' | 'las notas'
+export type Zona = 'los agentes' | 'el resultado' | 'el visor' | 'la caja de los agentes' | 'la columna de pruebas' | 'las simulaciones' | 'las notas' | 'machining'
 
 interface Props {
   /** Qué zona es («el visor», «la columna de pruebas»…), para el texto. */

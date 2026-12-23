@@ -7,7 +7,7 @@ import {
 } from '../dominio/veredictos.ts'
 import { t } from '../idioma/idioma.ts'
 import type { Elegido } from './PanelVisor.tsx'
-import { claseDeTono, Ficha, IconoCubo, IconoDeAntes, IconoPruebas, IconoRotulo, IconoVeredicto, IconoVolver } from './iconos.tsx'
+import { claseDeTono, Ficha, IconMachining, IconoCubo, IconoDeAntes, IconoPruebas, IconoRotulo, IconoVeredicto, IconoVolver } from './iconos.tsx'
 
 interface Props {
   recibos: Recibos | null
@@ -24,6 +24,8 @@ interface Props {
   alAbrir: (r: ReciboResumen) => void
   alSoltar: () => void
   cargando: boolean
+  /** Enters «Machining» with the chosen part; null if it is not a part or the app does not offer it. */
+  alMecanizar?: (() => void) | null
 }
 
 export const mismoResultado = (a: ReciboResumen, b: ReciboResumen): boolean =>
@@ -230,7 +232,7 @@ function ultimoDia(recibos: ReciboResumen[]): string | null {
 }
 
 /** Lo que se desplaza de la columna derecha: las pruebas. Las simulaciones y las notas van debajo, fijas (App.tsx). */
-export function ColumnaPruebas({ recibos, error, viejo, elegido, rutaSolido, queEs, abierto, alAbrir, alSoltar, cargando }: Props): ReactElement {
+export function ColumnaPruebas({ recibos, error, viejo, elegido, rutaSolido, queEs, abierto, alAbrir, alSoltar, cargando, alMecanizar = null }: Props): ReactElement {
   let cuerpo: ReactElement
   const fecha = recibos ? ultimoDia(recibos.recibos) : null
   const comun = { abierto, alAbrir, viejo }
@@ -308,6 +310,7 @@ export function ColumnaPruebas({ recibos, error, viejo, elegido, rutaSolido, que
             <span className="rotulo"><IconoRotulo />{elegido.tipo === 'pieza' ? t('pruebas.elegida.pieza') : elegido.tipo === 'tornillo' ? t('pruebas.elegida.tornillo') : t('pruebas.elegida.componente')}</span>
             <h2 className="pieza-elegida__titulo">{elegido.id}</h2>
             {queEs && <div className="texto-peq texto-3">{queEs}</div>}
+            {alMecanizar && <button type="button" className="boton boton--contorno boton--peq pieza-elegida__machining" onClick={alMecanizar} data-hace="machine-this-part"><IconMachining />{t('machining.part.machine')}</button>}
           </div>
         )}
         {cuerpo}

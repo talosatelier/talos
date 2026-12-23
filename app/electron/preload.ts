@@ -89,6 +89,29 @@ contextBridge.exposeInMainWorld(
   }),
 )
 
+// Machining (contracts/machining), treated the same way. Files are asked for by the name of the plan and theirs in the contract; `importar`
+// takes nothing: the file is chosen with the dialog of the system.
+const machining = ipcRenderer.invoke('talos:machining:ahora') as Promise<{ turno?: number }>
+contextBridge.exposeInMainWorld(
+  'talosMachining',
+  Object.freeze({
+    quePuede: () => ipcRenderer.invoke('talos:machining:que-puede'),
+    hacer: async (p: unknown) => ipcRenderer.invoke('talos:machining:hacer', p, (await machining).turno ?? null),
+    cancelar: () => ipcRenderer.invoke('talos:machining:cancelar'),
+    alCambiar: (f: unknown) => {
+      if (typeof f !== 'function') return
+      const g = f as (x: unknown) => void
+      ipcRenderer.on('talos:machining:estado', (_e, x: unknown) => g(x))
+      void ipcRenderer.invoke('talos:machining:ahora').then(g)
+    },
+    leer: (x: unknown) => ipcRenderer.invoke('talos:machining:leer', x),
+    lista: () => ipcRenderer.invoke('talos:machining:lista'),
+    importar: async () => ipcRenderer.invoke('talos:machining:importar', (await machining).turno ?? null),
+    ensenar: (x: unknown) => ipcRenderer.invoke('talos:machining:ensenar', x),
+    pdf: (x: unknown) => ipcRenderer.invoke('talos:machining:pdf', x),
+  }),
+)
+
 // El lanzador valida cada petición (contrato ventana-agentes-v3 §4); aquí solo se pasa. Al oyente no le llega el
 // objeto de Electron, solo el dato.
 contextBridge.exposeInMainWorld(

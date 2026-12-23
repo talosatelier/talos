@@ -1,0 +1,340 @@
+// The plan on screen (src/machining/PlanView.tsx): its operations, the viewer, the values changed by hand, «Simulate» and «Export».
+import type { Page } from '@playwright/test'
+import { expect, test, trasPrimeraImagen } from './ayuda.ts'
+import { comoElBoceto } from './como-el-boceto.ts'
+import { abrirContraMalo, borrarCarpeta, respuestasBase } from './malo.ts'
+import { onMachining, putMachiningBridge } from './puente-machining.ts'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const hace = (page: Page, x: string) => page.locator(`[data-hace="${x}"]`)
+const viewer = (page: Page) => page.evaluate(() => (window as any).__planViewer.state())
+const op = (page: Page, id: string) => page.locator(`[data-op="${id}"]`)
+
+/** Opens the app, goes through the wizard and generates the plan. `twist` changes each plan before it reaches the page. */
+async function withPlan(page: Page, how: 'clean' | 'blocked' | 'big', body: () => Promise<void>, twist: (plan: any) => void = () => {}): Promise<void> {
+  const b = await respuestasBase()
+  const server = await putMachiningBridge(page, {}, how)
+  const keep = server.plans.set.bind(server.plans)
+  server.plans.set = (id, made) => {
+    twist(made.plan)
+    made.files.set('plan.json', Buffer.from(JSON.stringify(made.plan)))
+    return keep(id, made)
+  }
+  const a = await abrirContraMalo(page, { r: comoElBoceto(b.r) })
+  try {
+    await trasPrimeraImagen(page)
+    await hace(page, 'machining').click()
+    await page.locator('[data-value="library"]').click()
+    await page.locator('[data-part="servo_bracket"]').click()
+    await expect(page.locator('[data-part-shown]')).toBeVisible()
+    for (const step of ['stock', 'machine']) {
+      await hace(page, 'machining-next').click()
+      await expect(page.locator(`[data-machining="${step}"]`)).toBeVisible()
+    }
+    await hace(page, 'machining-machine').first().check()
+    await hace(page, 'machining-next').click()
+    await hace(page, 'machining-next').click()
+    await hace(page, 'machining-generate').click()
+    await expect(page.locator('[data-plan]')).toBeVisible()
+    await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible({ timeout: 60_000 })
+    await body()
+  } finally {
+    await a.cerrar()
+    borrarCarpeta(b.carpeta)
+  }
+}
+
+test('the operations in order, with the tool changes between them; the arrows and the viewer go together', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await expect(page.locator('[data-op]')).toHaveCount(8)
+    // Steps 1 and 2 share the tool: there is no change between them.
+    expect(await page.locator('[data-plan-ops] [data-op], [data-plan-ops] [data-plan-change]').evaluateAll((all) => all.slice(0, 5).map((x) => (x as HTMLElement).dataset.op ?? 'change'))).toEqual(['change', 's1-face-1', 's1-rough-1', 'change', 's1-contour_finish-1'])
+    await op(page, 's1-face-1').click()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect(op(page, 's1-contour_finish-1')).toBeFocused()
+    await expect(page.locator('[data-plan-detail="s1-contour_finish-1"]')).toBeVisible()
+    expect((await viewer(page)).chosen).toBe('s1-contour_finish-1')
+    // The eight points, always all of them.
+    await expect(page.locator('[data-plan-point]')).toHaveCount(8)
+    // The last one is of the other setup: other block, other paths.
+    await page.keyboard.press('End')
+    await expect(page.locator('[data-plan-setup="s2"]')).toBeVisible()
+    await expect.poll(async () => (await viewer(page)).paths).toEqual(['s2-face-1'])
+    // A step by hand has no path to run.
+    await page.keyboard.press('ArrowUp')
+    await expect(page.locator('[data-plan-transport="none"]')).toBeVisible()
+    // Nor is it «dry», when its steps ask for a drop of oil, nor held in a collet.
+    await expect(page.locator('[data-plan-point="4"]')).toContainText('A mano')
+    await expect(page.locator('[data-plan-point="4"]')).not.toContainText('En seco')
+    await expect(page.locator('[data-plan-point="2"]')).toContainText('Macho')
+    await expect(page.locator('[data-plan-point="2"]')).not.toContainText('pinza')
+  })
+})
+
+test('the tool goes along its path: dragging, with the arrows and by itself', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await op(page, 's1-rough-1').click()
+    await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible()
+    // Not started: the whole path is seen as one.
+    const whole = await viewer(page)
+    expect(whole.rest).toBe(0)
+    const bar = hace(page, 'plan-recorrido')
+    await bar.focus()
+    await page.keyboard.press('ArrowRight')
+    const start = await viewer(page)
+    for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+    const later = await viewer(page)
+    expect(later.tool).not.toEqual(start.tool)
+    expect(later.done).toBeGreaterThan(start.done)
+    for (const x of [start, later]) expect(x.done + x.rest).toBe(whole.done)
+    const before = Number(await bar.inputValue())
+    await page.locator('[data-hace="plan-velocidad"]').last().click()
+    await hace(page, 'plan-reproducir').click()
+    await expect.poll(async () => Number(await bar.inputValue())).toBeGreaterThan(before)
+    await hace(page, 'plan-reproducir').click()
+  })
+})
+
+test('a value by hand: warned outside what is published, more if dangerous, refused if impossible; and the way back', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await op(page, 's1-rough-1').click()
+    const fz = page.locator('[data-campo="fz_mm"]')
+    const says = page.locator('[data-plan-value="fz_mm"] + tr [data-plan-says]')
+    const was = await fz.inputValue()
+    await fz.fill('0,1')
+    await expect(says).toHaveAttribute('data-plan-says', 'outside')
+    await fz.fill('0,15')
+    await expect(says).toHaveAttribute('data-plan-says', 'danger')
+    await fz.fill('9')
+    await expect(says).toHaveAttribute('data-plan-says', 'impossible')
+    await expect(fz).toHaveAttribute('aria-invalid', 'true')
+    // Impossible: it is not taken, and what there was stays.
+    await fz.press('Enter')
+    await expect(fz).toHaveValue(was)
+    await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
+    // Escape undoes what is being typed, and «Machining» stays open.
+    await fz.fill('0,1')
+    await fz.press('Escape')
+    await expect(fz).toHaveValue(was)
+    await expect(page.locator('[data-plan]')).toBeVisible()
+
+    await fz.fill('0,1')
+    await fz.press('Enter')
+    await expect(page.locator('[data-plan-changes="1"]')).toBeVisible()
+    await expect(op(page, 's1-rough-1').locator('[data-plan-touched]')).toBeVisible()
+    await page.locator('[data-machining-bar="pending"] [data-hace="machining-generate"]').click()
+    await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
+    expect(await onMachining(page, (s) => s.asked.at(-1).overrides)).toEqual({ 's1-rough-1': { fz_mm: 0.1 } })
+    // It is in the new plan, marked as put by hand, and it can go back.
+    await op(page, 's1-rough-1').click()
+    await expect(page.locator('[data-plan-state="mine"]')).toBeVisible()
+    await expect(page.locator('[data-plan-calculated]')).toHaveText('Calculado: 0,05 mm.')
+    await hace(page, 'plan-volver-al-calculado').click()
+    await expect(page.locator('[data-plan-state="back"]')).toBeVisible()
+    await expect(fz).toHaveValue(was)
+    await page.locator('[data-machining-bar="pending"] [data-hace="machining-generate"]').click()
+    await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
+    expect(await onMachining(page, (s) => s.asked.at(-1).overrides)).toEqual({})
+  })
+})
+
+for (const { locale, notZero, nowhere, zeroBefore, formula, measured, far, stays, again, oldFiles, past, less, below } of [
+  { locale: 'es-ES', notZero: 'No escribas 0', nowhere: 'No queda dónde tocar arriba con T2', zeroBefore: 'ahora no se repite', formula: 'Z = lo que mide el bloque − 13 mm', measured: '13,42', far: 'Mide otra vez', stays: 'Sigue T2 · cero de X, Y y Z', again: 'se ponen otra vez X, Y y Z', oldFiles: 'son de antes de tus cambios', past: 'Corta 0,005 mm por encima de la medida, al centro de la tolerancia.', less: '-0,01', below: 'queda por debajo de lo publicado (150 a 400 m/min): tu husillo no pasa de 24' },
+  { locale: 'en-US', notZero: "Don't write 0", nowhere: 'There is nowhere left to touch the top with T2', zeroBefore: 'not done again now', formula: 'Z = what the block measures − 13 mm', measured: '13.42', far: 'Measure again', stays: 'T2 stays · zero of X, Y and Z', again: 'X, Y and Z are set again', oldFiles: 'are from before your changes', past: 'Cuts 0.005 mm past the size, to the middle of the tolerance.', less: '-0.01', below: 'is below what is published (150 to 400 m/min): your spindle does not go over 24' },
+]) {
+  test.describe(locale, () => {
+    test.use({ locale })
+    test('after a tool change: where to touch, and the Z to write there, in the step, in the viewer and between the files', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        // On the raw block it is 0, and nothing warns of it.
+        const mine = page.locator('[data-plan-detail] [data-plan-touch]')
+        await expect(mine).toHaveAttribute('data-plan-touch', '0.000')
+        await expect(mine).not.toContainText(notZero)
+        // Once faced, it is not: with 0 the next file would cut 1 mm too deep.
+        await op(page, 's1-contour_finish-1').click()
+        await expect(mine).toHaveAttribute('data-plan-touch', '-1.000')
+        await expect(mine).toContainText('X12.000 Y33.000')
+        await expect(mine).toContainText(notZero)
+        expect((await viewer(page)).touch).toEqual([12, 33, -1])
+        await expect(page.locator('.plan-axis--touch')).toHaveText('Z -1.000')
+        await expect(page.locator('[data-plan-point="6"]')).toContainText(zeroBefore)
+        // What is copied is what the machine takes, in either language: a plain minus sign and a point.
+        await mine.locator('[data-hace="plan-copiar-z"]').click()
+        const field = page.locator('[data-campo="fz_mm"]')
+        await field.fill('')
+        await field.press('Control+v')
+        await expect(field).toHaveValue('-1.000')
+        await field.press('Escape')
+        // The same tool goes on: there is nothing to touch off.
+        await op(page, 's1-rough-1').click()
+        await expect(mine).toHaveCount(0)
+        expect((await viewer(page)).touch).toBeNull()
+
+        await page.locator('[data-step="simulate"] button').click()
+        await page.locator('[data-step="export"] button').click()
+        expect(await page.locator('[data-plan-before] [data-plan-touch]').evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.planTouch))).toEqual(['0.000', '-1.000', '-1.000', '-1.000', '-1.000', 'measure'])
+      })
+    })
+    test('nowhere left to touch: it is said, and no number is given', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'big', async () => {
+        await op(page, 's1-contour_finish-1').click()
+        const mine = page.locator('[data-plan-detail] [data-plan-touch]')
+        await expect(mine).toHaveAttribute('data-plan-touch', 'nowhere')
+        await expect(mine).toContainText(nowhere)
+        await expect(page.locator('[data-plan-detail] [data-hace="plan-copiar-z"]')).toHaveCount(0)
+        expect((await viewer(page)).touch).toBeNull()
+        await page.locator('[data-step="export"] button').click()
+        await expect(page.locator('[data-plan-before] [data-plan-touch="nowhere"]')).toContainText(nowhere)
+      })
+    })
+    test('turned over, the face on top is raw: without what the block measures there is no Z to copy', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        await op(page, 's2-face-1').click()
+        for (const where of ['[data-plan-detail]', '[data-plan-before][data-plan-zero="xyz"]:has([data-plan-formula])']) {
+          const mine = page.locator(`${where} [data-plan-touch]`)
+          await expect(mine).toHaveAttribute('data-plan-touch', 'measure')
+          await expect(mine.locator('[data-plan-formula]')).toHaveText(formula)
+          const copy = mine.locator('[data-hace="plan-copiar-z"]')
+          await expect(copy).toHaveCount(0)
+          const box = mine.locator('[data-campo="measured"]')
+          await box.fill(measured)
+          await expect(mine).toHaveAttribute('data-plan-touch', '0.420')
+          await expect(copy).toBeVisible()
+          // 1.342 for 13.42: that Z would send the tool through the block.
+          await box.fill(measured.replace(/[.,]/, '').replace('1', '1.'))
+          await expect(mine).toContainText(far)
+          await expect(copy).toHaveCount(0)
+          await box.press('Escape')
+          await expect(box).toHaveValue('')
+          if (where !== '[data-plan-detail]') break
+          await expect(page.locator('.plan-axis--touch')).toHaveText(formula)
+          await page.locator('[data-step="export"] button').click()
+        }
+      })
+    })
+    test('a new setup with the tool that was in: its X, Y and Z are asked for in the list, in the step and between the files', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        await expect(page.locator('[data-plan-begins="s2"]')).toContainText(stays)
+        await op(page, 's2-face-1').click()
+        await expect(page.locator('[data-plan-point="5"]')).toContainText(again)
+        await expect(page.locator('[data-plan-detail] [data-plan-touch]')).toHaveAttribute('data-plan-touch', 'nowhere')
+        await page.locator('[data-step="export"] button').click()
+        const last = page.locator('[data-plan-before]').last()
+        await expect(last).toHaveAttribute('data-plan-zero', 'xyz')
+        await expect(last.locator('[data-plan-touch]')).toHaveAttribute('data-plan-touch', 'nowhere')
+      }, (plan) => {
+        // The tool of the last file is that of the one before, and there is no place to touch.
+        Object.assign(plan.operations.at(-1), { tool: 'flat-3-2f', change: 'none', change_steps: [], touch: null })
+        for (const f of plan.gcode.files) if (f.setup === 's2') f.tool = 'flat-3-2f'
+      })
+    })
+    test('what TALOS leaves outside what is published says why, quietly; what the person puts, warned; and what is cut past the size', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        await op(page, 's1-contour_finish-1').click()
+        const says = page.locator('[data-plan-value="rpm"] + tr [data-plan-says]')
+        await expect(says).toHaveAttribute('data-tone', 'quiet')
+        await expect(says).toContainText(below)
+        await expect(page.locator('[data-plan-past]')).toHaveText(past)
+        const left = page.locator('[data-campo="leave_side_mm"]')
+        await left.fill(less)
+        await left.press('Enter')
+        await expect(page.locator('[data-plan-changes="1"]')).toBeVisible()
+        const rpm = page.locator('[data-campo="rpm"]')
+        await rpm.fill('14000')
+        await expect(says).toHaveAttribute('data-tone', 'warn')
+        await rpm.press('Enter')
+        // The files are still those of before: it is said beside the button that shows them.
+        await page.locator('[data-step="simulate"] button').click()
+        await page.locator('[data-step="export"] button').click()
+        await expect(page.locator('[data-plan-files-before]')).toContainText(oldFiles)
+      }, (plan) => {
+        const o = plan.operations.find((x: any) => x.id === 's1-contour_finish-1')
+        Object.assign(o, { rpm: 15000, vc_m_min: 141.4, leave_side_mm: -0.005 })
+        o.editable.rpm.calculated = 15000
+        o.editable.leave_side_mm = { min: -0.1, max: 1, danger_above: null, danger_below: null, step: 0.005, calculated: -0.005 }
+      })
+    })
+  })
+}
+
+test('a fault of the simulation: it goes to its operation, puts the tool there and leaves no files', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'blocked', async () => {
+    await page.locator('[data-step="simulate"] button').click()
+    await expect(page.locator('[data-plan-simulation="faults"]')).toBeVisible()
+    await page.locator('[data-plan-check="gouge"]').click()
+    await expect(op(page, 's1-contour_finish-1')).toHaveAttribute('aria-current', 'true')
+    await expect.poll(async () => (await viewer(page)).marked).toEqual([22.5, 33, -7])
+    await expect.poll(async () => { const [x, y] = (await viewer(page)).tool; return Math.hypot(x - 22.5, y - 33) }).toBeLessThan(0.5)
+    // The other one is of another operation.
+    await page.locator('[data-plan-check="fixture_hit"]').click()
+    await expect(op(page, 's1-rough-1')).toHaveAttribute('aria-current', 'true')
+    await expect.poll(async () => (await viewer(page)).marked).toEqual([40, -0.3, -7])
+
+    await page.locator('[data-step="export"] button').click()
+    await expect(page.locator('[data-plan-no-files="simulation"]')).toBeVisible()
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+    await expect(page.locator('[data-plan-safe]').first()).toBeDisabled()
+  })
+})
+
+test('the files, only with the safety list gone through whole; in order, with what is done by hand', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await page.locator('[data-step="simulate"] button').click()
+    await expect(page.locator('[data-plan-simulation="clean"]')).toBeVisible()
+    await page.locator('[data-step="export"] button').click()
+    const show = hace(page, 'plan-ensenar-ficheros')
+    const boxes = page.locator('[data-plan-safe]')
+    const n = await boxes.count()
+    expect(n).toBeGreaterThan(1)
+    for (let i = 0; i < n; i++) {
+      await expect(show).toBeDisabled()
+      await boxes.nth(i).check()
+    }
+    await expect(page.locator('[data-plan-files-before]')).toHaveCount(0)
+    await show.click()
+    expect(await onMachining(page, (s) => s.shown.at(-1).confirmed)).toBe(true)
+    await boxes.first().uncheck()
+    await expect(show).toBeDisabled()
+    const rows = await page.locator('[data-plan-files]').first().locator('tbody tr').evaluateAll((all) => all.map((x) => ((d) => d.planByHand ?? (d.planBefore ? `before ${d.planZero}` : 'file'))((x as HTMLElement).dataset)))
+    expect(rows).toEqual(['before xyz', 'file', 'before z', 'file', 'before z', 'file', 'before z', 'file', 'before z', 'file', 's1-tap-1', 'before xyz', 'file'])
+    // Nothing is held yet: there is nothing to release.
+    await expect(page.locator('[data-plan-before]').first()).toContainText('Sujeta el bloque como dice el montaje 1.')
+    await expect(page.locator('[data-plan-before]').last()).toContainText('Suelta la pieza')
+    await hace(page, 'plan-hacer-pdf').click()
+    await expect(page.locator('[data-plan-said="pdf"]')).toContainText('sheet.es.pdf')
+  })
+})
+
+test('300 000 moves: the page answers, still it draws nothing, and on leaving it gives the memory back', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'big', async () => {
+    await op(page, 's1-contour_finish-1').click()
+    await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible({ timeout: 60_000 })
+    const shown = await viewer(page)
+    expect(shown.done + shown.rest).toBe(300_000)
+    const frames = () => page.evaluate(() => (window as any).__planViewer.frames as number)
+    await page.evaluate(() => { (window as any).__planViewer.drawNow() })
+    await page.waitForTimeout(500)
+    const still = await frames()
+    await page.waitForTimeout(1500)
+    expect(await frames()).toBe(still)
+    // Asking for the moment of the path is a search, not a walk: 200 places well under a drawing.
+    const ms = await page.evaluate(() => { const v = (window as any).__planViewer; const t = performance.now(); for (let i = 0; i < 200; i++) v.goTo(i / 100); return performance.now() - t })
+    expect(ms).toBeLessThan(500)
+    await page.evaluate(() => { (window as any).__gl = (window as any).__planViewer.canvas.getContext('webgl2') })
+    await hace(page, 'machining-leave').click()
+    await expect(page.locator('[data-plan]')).toHaveCount(0)
+    expect(await page.evaluate(() => [(window as any).__planViewer === undefined, (window as any).__gl.isContextLost()])).toEqual([true, true])
+  })
+})

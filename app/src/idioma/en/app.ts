@@ -93,6 +93,7 @@ export const APP: Traduccion<typeof ES> = {
   'limite.zona.la columna de pruebas': 'the test column',
   'limite.zona.las simulaciones': 'the simulations',
   'limite.zona.las notas': 'the notes',
+  'limite.zona.machining': 'machining',
   'limite.titulo': "Couldn't show {zona}.",
   'limite.texto': "What the service sent has something this window can't draw: {error}",
   'limite.sigue': 'The rest of the window keeps working. It tries again by itself when new data arrives.',

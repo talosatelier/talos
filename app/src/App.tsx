@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { flushSync } from 'react-dom'
 import type { ReciboEntero, ReciboResumen } from './api/tipos.ts'
 import { ErrorServicio } from './api/cliente.ts'
 import type { Arranque } from './conexion.ts'
@@ -15,9 +16,11 @@ import { useFotos, useRecogerFotos, VentanaFotos } from './componentes/VentanaFo
 import { enfocarNota, PanelNotas, useNotas } from './componentes/PanelNotas.tsx'
 import { miles, PanelVisor, textoReintento } from './componentes/PanelVisor.tsx'
 import {
-  Ficha, IconoAbajo, IconoAgente, IconoAviso, IconoCarpeta, IconoEncargo, IconoEnviar, IconoFotos, IconoLlave, IconoMas,
+  Ficha, IconMachining, IconoAbajo, IconoAgente, IconoAviso, IconoCarpeta, IconoEncargo, IconoEnviar, IconoFotos, IconoLlave, IconoMas,
   IconoMicro, IconoNotas, IconoPanelDer, IconoPanelIzq, IconoRotulo, IconoServicio,
 } from './componentes/iconos.tsx'
+import { MachiningPage, useMachining } from './machining/MachiningPage.tsx'
+import type { Machining } from './machining/store.ts'
 import { ApartadoSimulaciones } from './componentes/ApartadoSimulaciones.tsx'
 import { BotonExportar } from './componentes/Exportar.tsx'
 import type { CargaSimulacion } from './componentes/Simulaciones.tsx'
@@ -63,6 +66,8 @@ interface Columnas {
   der: boolean
   alternarIzq: () => void
   alternarDer: () => void
+  /** Why the right one cannot be shown or hidden now, or null. */
+  sinDer: string | null
 }
 
 function BarraTitulo({ d, alElegirConjunto, columnas, exportar, alAbrirAjustes }: { d: EstadoDatos | null; alElegirConjunto: (id: string) => void; columnas: Columnas; exportar: ReactElement; alAbrirAjustes: () => void }): ReactElement {
@@ -134,9 +139,13 @@ function BarraTitulo({ d, alElegirConjunto, columnas, exportar, alAbrirAjustes }
         </span>
         {exportar}
         <BotonAjustes alAbrir={alAbrirAjustes} />
-        <button type="button" className="boton-icono" aria-pressed={!columnas.der} aria-label={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} title={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} onClick={columnas.alternarDer} data-alternar="derecha" data-hace="alternar-columna">
+        {columnas.sinDer !== null ? (
+          <Apagado texto={columnas.sinDer} lado="izquierda">
+            {(id) => <button type="button" className="boton-icono" disabled aria-disabled="true" aria-describedby={id} aria-label={t('app.ocultarDer')}><IconoPanelDer /></button>}
+          </Apagado>
+        ) : <button type="button" className="boton-icono" aria-pressed={!columnas.der} aria-label={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} title={columnas.der ? t('app.ocultarDer') : t('app.ensenarDer')} onClick={columnas.alternarDer} data-alternar="derecha" data-hace="alternar-columna">
           <IconoPanelDer />
-        </button>
+        </button>}
       </div>
     </header>
   )
@@ -168,10 +177,11 @@ function CuantasFotos({ agentes }: { agentes: Agentes }): ReactElement | null {
   return n > 0 ? <span className="texto-mini texto-3">{n}</span> : null
 }
 
-function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar }: { agentes: Agentes | null; notas: Notas; alAbrirFotos: () => void; alApuntar: () => void }): ReactElement {
+function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar, machining, alVolver }: { agentes: Agentes | null; notas: Notas; alAbrirFotos: () => void; alApuntar: () => void; machining: Machining | null; /** Leaves «Machining»: the box of the agents is in the place it takes. */ alVolver: () => void }): ReactElement {
+  const mecanizado = useMachining(machining)
   const cuantas = useNotas(notas).notas.filter((n) => n.texto.trim() !== '').length
-  const apagada = (Icono: (p: object) => ReactElement, texto: string, sec: string) => (
-    <Apagado texto={sinAgentes()} bloque>
+  const apagada = (Icono: (p: object) => ReactElement, texto: string, sec: string, porQue = sinAgentes()) => (
+    <Apagado texto={porQue} bloque>
       {(id) => (
         <div className="fila es-apagada" data-sec={sec} aria-disabled="true" aria-describedby={id}>
           <span className="fila__guia"><Icono /></span>
@@ -180,8 +190,8 @@ function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar }: { agentes
       )}
     </Apagado>
   )
-  const activa = (Icono: (p: object) => ReactElement, texto: string, hace: string, sec: string, alPulsar: () => void, fin?: ReactElement) => (
-    <button type="button" className="fila" data-sec={sec} onClick={alPulsar} data-hace={hace}>
+  const activa = (Icono: (p: object) => ReactElement, texto: string, hace: string, sec: string, alPulsar: () => void, fin?: ReactElement, actual = false) => (
+    <button type="button" className={actual ? 'fila es-elegida' : 'fila'} aria-current={actual ? 'true' : undefined} data-sec={sec} onClick={alPulsar} data-hace={hace}>
       <span className="fila__guia"><Icono /></span>
       <span className="fila__texto">{texto}</span>
       {fin && <span className="fila__fin">{fin}</span>}
@@ -191,13 +201,19 @@ function ColumnaIzquierda({ agentes, notas, alAbrirFotos, alApuntar }: { agentes
     <aside className="panel panel--izquierda" aria-label={t('app.columnaIzq')}>
       <div className="panel__cuerpo">
         <div className="lista seccion">
-          {agentes ? activa(IconoAgente, t('app.nuevoAgente'), 'nuevo-agente', 'agentes', () => { agentes.elegir(null); enfocarCaja() }) : apagada(IconoAgente, t('app.nuevoAgente'), 'agentes')}
-          {agentes ? activa(IconoEncargo, t('app.encargoNuevo'), 'encargo-nuevo', 'encargo', () => { agentes.nuevoEncargo(); enfocarCaja() }) : apagada(IconoEncargo, t('app.encargoNuevo'), 'encargo')}
+          {agentes ? activa(IconoAgente, t('app.nuevoAgente'), 'nuevo-agente', 'agentes', () => { alVolver(); agentes.elegir(null); enfocarCaja() }) : apagada(IconoAgente, t('app.nuevoAgente'), 'agentes')}
+          {agentes ? activa(IconoEncargo, t('app.encargoNuevo'), 'encargo-nuevo', 'encargo', () => { alVolver(); agentes.nuevoEncargo(); enfocarCaja() }) : apagada(IconoEncargo, t('app.encargoNuevo'), 'encargo')}
           {activa(IconoNotas, t('app.notas'), 'notas', 'notas', alApuntar, <>{cuantas > 0 && <span className="texto-mini texto-3">{cuantas}</span>}<span className="tecla">Ctrl N</span></>)}
           {agentes ? activa(IconoFotos, t('app.fotosMensaje'), 'abrir-fotos', 'fotos', alAbrirFotos, <CuantasFotos agentes={agentes} />) : apagada(IconoFotos, t('app.fotosMensaje'), 'fotos')}
+          {machining && mecanizado
+            ? activa(IconMachining, t('machining.title'), 'machining', 'encargo', () => machining.enter(), mecanizado.running?.do === 'plan' ? <span className="punto punto--trabajando" role="img" aria-label={t('machining.row.running')} /> : undefined, mecanizado.open)
+            : apagada(IconMachining, t('machining.title'), 'encargo', t('sim.ahoraNo', { motivo: t('machining.noBridge') }))}
         </div>
         {agentes ? (
-          <Limite zona="los agentes" clave={agentes} accion={{ texto: t('limite.reintentar') }}><ApartadosAgentes agentes={agentes} /></Limite>
+          <Limite zona="los agentes" clave={agentes} accion={{ texto: t('limite.reintentar') }}>
+            {/* The conversation of the one chosen is in the place «Machining» takes. */}
+            <div onClick={(e) => { if ((e.target as Element).closest('[data-hace="elegir-agente"]')) alVolver() }}><ApartadosAgentes agentes={agentes} /></div>
+          </Limite>
         ) : <ApartadosApagados />}
       </div>
     </aside>
@@ -315,7 +331,8 @@ function PantallaArrancando(): ReactElement {
 
 const NADA = () => () => undefined
 
-export function App({ arranque, datos, agentes, notas, simulador, exportador, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; exportador: Exportador | null; guardado: Guardado; pruebas: boolean }): ReactElement {
+export function App({ arranque, datos, agentes, notas, simulador, exportador, machining, guardado, pruebas }: { arranque: Arranque; datos: Datos | null; agentes: Agentes | null; notas: Notas; simulador: Simulador | null; exportador: Exportador | null; machining: Machining | null; guardado: Guardado; pruebas: boolean }): ReactElement {
+  const mecanizado = useMachining(machining)
   const suscribir = useMemo(() => datos?.suscribir ?? (() => () => undefined), [datos])
   const d = useSyncExternalStore(suscribir, () => datos?.estado ?? null)
   const generador = useSyncExternalStore(simulador?.suscribir ?? NADA, () => simulador?.estado ?? sinGenerador())
@@ -508,8 +525,11 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
     conjunto: d?.conjuntoId ?? null, elegido: elegido && { tipo: elegido.tipo, id: elegido.id },
     simulacion: sim ? { id: sim.id, titulo: sim.titulo } : null,
   }
+  /** Out of «Machining», already painted: whoever calls goes on with what is under it. */
+  const volverAl3D = () => { if (machining?.state.open) flushSync(() => machining.leave()) }
   /** Una nota en blanco, mirando lo que se mire: el botón, la columna izquierda y Ctrl N. Si la columna está escondida, sale. */
   const apuntar = () => {
+    volverAl3D()
     setDer(true)
     if (notas.nueva(mirando)) enfocarNota()
   }
@@ -530,13 +550,14 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
     const tecla = (e: KeyboardEvent) => {
       // Con la hoja de ajustes abierta, Esc es suyo (lo coge antes, en captura); aquí, por si acaso, nada.
       if (e.key !== 'Escape' || hojaAbierta.current) return
-      if (simId) setSimId(null)
+      if (machining?.state.open) machining.leave()
+      else if (simId) setSimId(null)
       else if (abierto) setAbierto(null)
       else setElegido(null)
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [abierto, simId])
+  }, [abierto, simId, machining])
 
   const c = d?.conjunto
   const decl = elegido?.tipo === 'pieza' ? c?.conjunto.piezas.find((p) => p.id === elegido.id) : undefined
@@ -602,13 +623,18 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
     />
   )
   const reintentar = () => datos?.reintentarYa()
-  const columnas: Columnas = { izq, der, alternarIzq: () => setIzq(!izq), alternarDer: () => setDer(!der) }
+  const columnas: Columnas = { izq, der, alternarIzq: () => setIzq(!izq), alternarDer: () => setDer(!der), sinDer: mecanizado?.open ? t('sim.ahoraNo', { motivo: t('machining.takesColumn') }) : null }
 
   return (
     <div className="ventana" data-sin-izq={izq ? undefined : ''} data-sin-der={der ? undefined : ''} inert={hoja.abierta}>
       <BarraTitulo d={d} columnas={columnas} exportar={exportar} alAbrirAjustes={hoja.abrir} alElegirConjunto={(id) => { setElegido(null); setAbierto(null); setSimId(null); setCamara(null); datos?.elegirConjunto(id) }} />
       <div className="cuerpo">
-        {izq && <ColumnaIzquierda agentes={agentes} notas={notas} alAbrirFotos={abrirFotos} alApuntar={apuntar} />}
+        {izq && <ColumnaIzquierda agentes={agentes} notas={notas} alAbrirFotos={abrirFotos} alApuntar={apuntar} machining={machining} alVolver={volverAl3D} />}
+        {machining && mecanizado?.open ? (
+          <Limite zona="machining" clave={`${mecanizado.step}:${mecanizado.plan?.made_at ?? ''}`} accion={{ texto: t('machining.back'), alVolver: volverAl3D }}>
+            <MachiningPage store={machining} state={mecanizado} assembly={c && d?.conjuntoId ? { id: d.conjuntoId, parts: c.conjunto.piezas.flatMap((p) => (p.id === null ? [] : [p.id])) } : null} />
+          </Limite>
+        ) : (<>
         <main className="centro">
           {arranque.tipo === 'ok' && d ? (
             <Limite zona="el visor" clave={`${d.version}:${d.conjuntoId}`}>
@@ -650,6 +676,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
                   alAbrir={(r) => setAbierto(abierto && mismoResultado(abierto, r) ? null : r)}
                   alSoltar={() => setElegido(null)}
                   cargando={d?.cargando ?? false}
+                  alMecanizar={machining && piezaElegida !== null && d?.conjuntoId ? () => machining.enter({ source: 'assembly', assembly: d.conjuntoId, id: piezaElegida, params: {}, thickness_mm: null }) : null}
                 />
               )}
             </Limite>
@@ -668,6 +695,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
             <Limite zona="las notas" clave={notas} accion={{ texto: t('limite.reintentar') }}><PanelNotas notas={notas} agentes={agentes} mirando={mirando} /></Limite>
           </aside>
         )}
+        </>)}
       </div>
       <BarraEstado d={d} arranque={arranque} alReintentar={reintentar} agentes={agentes} />
       {agentes && fotosAbiertas && <VentanaFotos agentes={agentes} soltando={soltando} alCerrar={() => setFotosAbiertas(false)} />}

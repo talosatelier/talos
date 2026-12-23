@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readWhatCan } from '../../src/machining/read.ts'
+import type { Hole } from '../../src/machining/types.ts'
+import { annotationOf, carryOver, defaultsOf, filterLibrary, newTool, NO_FILTER, readNumber, saidOf, threadsFor, undecided, withKind } from '../../src/machining/wizard.ts'
+import { inspectOf, whatCan } from '../machining-plan.mjs'
+
+const can = readWhatCan(whatCan())
+
+test('a number box: both decimal marks; «24.000» rpm is twenty-four thousand and «3.175» mm is not three thousand', () => {
+  for (const s of ['24000', '24.000', '24,000', '24 000', ' 24000 ']) assert.equal(readNumber(s, 0, 0, 60000), 24000, s)
+  for (const s of ['3.175', '3,175']) assert.equal(readNumber(s, 3, 0, 5000), 3.175, s)
+  assert.equal(readNumber('1.500.000', 0, 0, 1e7), 1500000)
+  assert.equal(readNumber('0,12345', 3, 0, 1), 0.123)
+  assert.equal(readNumber('-5', 0, -10, 10), -5)
+  for (const s of ['', 'abc', '1e5', '1,2,3', '--1', '12 mm', '0x10', '.', 'Infinity']) assert.equal(readNumber(s, 3, -1e9, 1e9), null, s)
+  assert.deepEqual([readNumber('5', 0, 6, 20), readNumber('21', 0, 6, 20), readNumber('6', 0, 6, 20)], [null, null, 6])
+})
+
+test('the filters of the library: a better machine also does what a simpler one does; an unknown time fits in none', () => {
+  const ids = (f: Partial<typeof NO_FILTER>) => filterLibrary(can.library, { ...NO_FILTER, ...f }).map((p) => p.id)
+  assert.equal(ids({}).length, 9)
+  assert.ok(!ids({ machine: 'router3' }).includes('motor_mount'))
+  assert.ok(ids({ machine: 'mill3' }).includes('motor_mount') && ids({ machine: 'mill3' }).includes('servo_bracket') && !ids({ machine: 'mill3' }).includes('spur_gear'))
+  assert.equal(ids({ machine: 'axis4' }).length, 9)
+  assert.deepEqual(ids({ minutes: 15 }), ['bearing_608', 'chassis_plate'])
+  assert.deepEqual(ids({ material: 'pom', difficulty: 1 }), ['bearing_608'])
+  assert.deepEqual(defaultsOf(can.library[0]!), { thickness: 12, bore: 22 })
+})
+
+test('the holes: the threads that fit, with the proposed one first; and the question, until someone says', () => {
+  const [h1, , , , h5] = inspectOf({ source: 'assembly', assembly: 'bank', id: 'cover' }).features.holes as Hole[]
+  assert.deepEqual(threadsFor(h1!, can.threads), ['M3'])
+  assert.deepEqual(threadsFor({ ...h1!, d_mm: 2.05, suggests: 'M2.5' }, ['M2', 'M2.5', 'M3']), ['M2.5'])
+  assert.deepEqual(threadsFor(h5!, can.threads), [])
+  const holes = [h1!, h5!]
+  assert.deepEqual(undecided(holes, {}).map((h) => h.id), ['h1'])
+  assert.deepEqual(undecided(holes, { h1: { plain: true } }), [])
+  assert.deepEqual(undecided([{ ...h1!, thread: 'M3' }], {}), [], 'what the part already says is not asked')
+  for (const a of [{ thread: 'M2.5' }, { fit: 'H7' }, { plain: true }]) assert.deepEqual(annotationOf(saidOf(a)), a)
+  assert.deepEqual([saidOf(undefined), annotationOf('')], ['', null])
+})
+
+test('what was said of a hole goes to the one that is in its place, whatever its name is; if there is none, to no other', () => {
+  const LEG = { source: 'assembly', assembly: 'bank', id: 'cover' }
+  const before = inspectOf(LEG).features.holes as Hole[]
+  const now = inspectOf(LEG, { moved: true }).features.holes as Hole[]
+  const said = { h1: { plain: true }, h2: { thread: 'M3' }, h5: { fit: 'H7' } }
+  assert.deepEqual(carryOver(said, before, now), { said: { h2: { plain: true }, h3: { thread: 'M3' }, h6: { fit: 'H7' } }, lost: 0 })
+  assert.deepEqual(carryOver({ h1: { plain: true } }, now, before), { said: {}, lost: 1 })
+  const thicker = before.map((h) => ({ ...h, position: [h.position[0], h.position[1], h.position[2] + 5] as Hole['position'], depth_mm: h.depth_mm + 5 }))
+  assert.deepEqual(carryOver(said, before, thicker), { said, lost: 0 }, 'the same hole in a thicker part')
+  assert.deepEqual(carryOver(said, before, before.map((h) => (h.id === 'h1' ? { ...h, d_mm: 3 } : h))).lost, 1, 'another diameter is another hole')
+  const facing = [{ ...before[0]!, id: 'a' }, { ...before[0]!, id: 'b', position: [8, 8, 0] as Hole['position'], axis: [0, 0, -1] as Hole['axis'] }]
+  assert.deepEqual(carryOver({ b: { plain: true } }, facing, facing), { said: { b: { plain: true } }, lost: 0 }, 'two on the same axis')
+  assert.deepEqual(carryOver({ gone: { plain: true } }, before, now), { said: {}, lost: 1 })
+})
+
+test('the magazine: a new tool takes the first free number and a name of its own; a tap has the diameter of its thread', () => {
+  const x = newTool(can.tools)
+  assert.deepEqual([x.number, x.id], [6, 'tool-6'])
+  const holed = can.tools.filter((y) => y.number !== 3)
+  assert.equal(newTool(holed).number, 3)
+  assert.equal(newTool([{ ...x, number: 1 }]).id, 'tool-2')
+  assert.equal(newTool([{ ...x, id: 'tool-2', number: 1 }]).id, 'tool-3', 'the name does not repeat even if the number is another')
+  const tap = withKind({ ...x, corner_radius_mm: 1 }, 'tap', ['M4'])
+  assert.deepEqual([tap.thread, tap.d_mm, tap.corner_radius_mm], ['M4', 4, 0])
+  assert.deepEqual([withKind({ ...tap, tip_angle_deg: 90 }, 'flat', []).thread, withKind({ ...tap, tip_angle_deg: 90 }, 'flat', []).tip_angle_deg], [null, null])
+})

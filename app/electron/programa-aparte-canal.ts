@@ -25,13 +25,20 @@ interface Programa {
 
 /** Los ids de las piezas de ese conjunto del proyecto abierto, o null si no hay tal conjunto. */
 export async function piezasDe(s: { url: string; clave: string } | null, conjunto: string): Promise<string[] | null> {
+  const solidos = await solidosDe(s, conjunto)
+  return solidos && [...solidos.keys()]
+}
+
+/** The same, each with its solid as the assembly says it (null if it does not). */
+export async function solidosDe(s: { url: string; clave: string } | null, conjunto: string): Promise<Map<string, string | null> | null> {
   if (!s) throw new Error('sin servicio')
   const r = await fetch(`${s.url}/api/v1/conjuntos/${encodeURIComponent(conjunto)}`, { headers: { Authorization: `Bearer ${s.clave}` }, signal: AbortSignal.timeout(20_000) })
   if (r.status === 404 || r.status === 400) return null
   if (!r.ok) throw new Error(`el servicio contestó ${r.status}`)
   const c = (await r.json()) as { id?: unknown; conjunto?: { piezas?: unknown } }
   if (c.id !== conjunto) return null
-  return Array.isArray(c.conjunto?.piezas) ? c.conjunto.piezas.flatMap((p: unknown) => (typeof (p as { id?: unknown } | null)?.id === 'string' ? [(p as { id: string }).id] : [])) : []
+  const piezas = (Array.isArray(c.conjunto?.piezas) ? c.conjunto.piezas : []) as ({ id?: unknown; solido?: unknown } | null)[]
+  return new Map(piezas.flatMap((p) => (typeof p?.id === 'string' ? [[p.id, typeof p.solido === 'string' ? p.solido : null]] : [])))
 }
 
 /** `crear` recibe con qué avisar de cada cambio; `ordenes`, lo que se le puede pedir además de lo de todos. */

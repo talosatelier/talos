@@ -19,6 +19,7 @@ import { prepararEspacio } from './espacio.ts'
 import { buscarProgramas, estadoDeSerie } from './programas.ts'
 import { carpetaDeAviso } from './fichero.ts'
 import { registrarExportador } from './exportador-canal.ts'
+import { registerMachining } from './machining-canal.ts'
 import { registrarSimulador } from './simulador-canal.ts'
 import { registrarLanzador } from './lanzador/electron.ts'
 import type { Lanzador } from './lanzador/lanzador.ts'
@@ -174,7 +175,7 @@ const espacio = prepararEspacio({
     // Ya no es «el servicio»: que salga no es una caída y no se vuelve a lanzar solo.
     servidor = null
     conexion = null
-    await Promise.all([...[...hijos].map(parar), simulador.parar(), exportador.parar()])
+    await Promise.all([...[...hijos].map(parar), simulador.parar(), exportador.parar(), machining.parar()])
   },
   abrir: async (proyecto, estado) => {
     turno++
@@ -201,6 +202,8 @@ const paraLosProgramas = {
 const simulador = registrarSimulador({ ...paraLosProgramas, estado: carpetaDeEstado })
 /** Exporta para los simuladores: otro programa aparte, con el mismo trato. */
 const exportador = registrarExportador(paraLosProgramas)
+/** Machining: another one, with the same treatment. */
+const machining = registerMachining({ ...paraLosProgramas, previewFolder: join(espacio.datos, 'machining-preview') })
 
 /** Sale con 1 tras el aviso, sin dejar su carpeta temporal (con `app.exit` no llega a correr `process.on('exit')`). */
 function salirTrasAviso(): void {
