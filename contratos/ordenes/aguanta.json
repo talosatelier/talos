@@ -524,8 +524,8 @@
     {
       "codigo": "ficha_incompleta",
       "veredicto": "no_evaluable",
-      "frase": "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
-      "que_si_funcionaria": "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como «medido»."
+      "frase": "The datasheet of {componente} is missing a value this command needs: {dato}.",
+      "que_si_funcionaria": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “medido”."
     },
     {
       "codigo": "cargas_de_otro_conjunto",
@@ -572,56 +572,56 @@
     {
       "codigo": "conjunto_invalido",
       "veredicto": "rechazado",
-      "frase": "El conjunto no vale: {motivo}.",
-      "que_si_funcionaria": "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a cuerpos que existen."
+      "frase": "The assembly is not valid: {motivo}.",
+      "que_si_funcionaria": "An assembly that follows `talos-conjunto/1`, with unique identifiers and references to bodies that exist."
     },
     {
       "codigo": "sin_juntas",
       "veredicto": "rechazado",
-      "frase": "El conjunto no tiene ninguna junta: no hay nada que simular.",
-      "que_si_funcionaria": "Un conjunto con al menos una junta y su actuador."
+      "frase": "The assembly has no joints: there is nothing to simulate.",
+      "que_si_funcionaria": "An assembly with at least one joint and its actuator."
     },
     {
       "codigo": "referencia_sin_entrada",
       "veredicto": "rechazado",
-      "frase": "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
-      "que_si_funcionaria": "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma ruta que usa el conjunto."
+      "frase": "The assembly names {ruta} and that file has not come in as an input.",
+      "que_si_funcionaria": "Pass that file in `solidos`, `fichas` or the argument it belongs to, with the same path the assembly uses."
     },
     {
       "codigo": "solido_ilegible",
       "veredicto": "rechazado",
-      "frase": "No se puede leer el sólido {ruta}: {motivo}.",
-      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."
+      "frase": "The solid {ruta} cannot be read: {motivo}.",
+      "que_si_funcionaria": "A STEP with a single closed solid per part; `medir` says whether it is one."
     },
     {
       "codigo": "ficha_invalida",
       "veredicto": "rechazado",
-      "frase": "La ficha {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "Una ficha que cumpla `talos-ficha/1`."
+      "frase": "The datasheet {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "A datasheet that follows `talos-ficha/1`."
     },
     {
       "codigo": "ficha_sin_actuador",
       "veredicto": "rechazado",
-      "frase": "La ficha de {componente} no trae par ni eje de salida y es el actuador de {junta}.",
-      "que_si_funcionaria": "Una ficha de actuador con par de bloqueo por tensión y eje de salida."
+      "frase": "The datasheet of {componente} gives neither torque nor output axis, and it is the actuator of {junta}.",
+      "que_si_funcionaria": "An actuator datasheet with stall torque by voltage and output axis."
     },
     {
       "codigo": "medida_invalida",
       "veredicto": "rechazado",
-      "frase": "La medida {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "El recibo de `medir` tal como lo publica el núcleo (con `entradas`), de una pieza del conjunto y con su masa del laminado."
+      "frase": "The measurement {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "The receipt of `medir` exactly as the core publishes it (with `entradas`), of a part of the assembly and with its mass from the slicing."
     },
     {
       "codigo": "medida_de_otro_solido",
       "veredicto": "rechazado",
-      "frase": "La medida {ruta} no es de ningún sólido del conjunto.",
-      "que_si_funcionaria": "El recibo de `medir` del mismo STEP que nombra el conjunto."
+      "frase": "The measurement {ruta} is not of any solid of the assembly.",
+      "que_si_funcionaria": "The receipt of `medir` of the same STEP the assembly names."
     },
     {
       "codigo": "pieza_sin_masa",
       "veredicto": "rechazado",
-      "frase": "La pieza {pieza} no tiene una medida con masa del laminado.",
-      "que_si_funcionaria": "Pasar por `medir`, `se_imprime` y otra vez `medir` con `malla` e `impresion`, y dar ese recibo en `medidas`."
+      "frase": "Part {pieza} has no measurement with the mass from the slicing.",
+      "que_si_funcionaria": "Run `medir`, `se_imprime` and `medir` again with `malla` and `impresion`, and give that receipt in `medidas`."
     }
   ]
 }
