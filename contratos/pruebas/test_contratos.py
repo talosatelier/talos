@@ -560,7 +560,7 @@ def recibo_de_ejemplo():
         "id_trabajo": "3f9c0a7d5b21e8c4",
         "veredicto": "falla",
         "codigo": "fallas_en_gcode",
-        "mensaje": "No se imprime como está: 29 zonas con falla. La peor: hueco de 0,20 mm en la capa 41.",
+        "mensaje": "It does not print as it is: 29 zones with failures. The worst: gap of 0.20 mm in layer 41.",
         "completo": True,
         "entradas": [
             {"papel": "pieza", "ruta": "piezas/hueco_0_20.stl", "sha256": "0" * 64, "bytes": 68484},
@@ -574,12 +574,12 @@ def recibo_de_ejemplo():
         ],
         "umbrales": {
             "hueco_min": {"valor": 0.3, "unidad": "mm", "origen": "regla_de_ale",
-                          "detalle_origen": "regla de Ale 24-11-2026", "regla": "hueco_min"},
+                          "detalle_origen": "house rule 24-11-2026", "regla": "hueco_min"},
             "ancho_linea": {"valor": 0.45, "unidad": "mm", "origen": "cabecera_gcode",
-                            "detalle_origen": "cabecera line_width"},
-            "tol": {"valor": 0.1, "unidad": "mm", "origen": "derivado", "detalle_origen": "2 × cabecera resolution"},
+                            "detalle_origen": "header line_width"},
+            "tol": {"valor": 0.1, "unidad": "mm", "origen": "derivado", "detalle_origen": "2 × header resolution"},
         },
-        "alcance": {"medido_sobre": "G-code", "no_cubre": ["la pieza impresa", "la adherencia a la cama"]},
+        "alcance": {"medido_sobre": "G-code", "no_cubre": ["the printed part", "the adhesion to the bed"]},
         "contexto": {"generado": "2026-11-28T20:30:00+01:00", "segundos": 188.0, "procesos": 4,
                      "equipo": "portatil", "carpeta_base": "/ejemplo/base", "ruta_detalle": "/ejemplo/base/trabajo"},
         "datos": {"laminado": {"tiempo_s": 9457.0, "gramos": 56.73}, "puerta": {"n_zonas_falla": 29}},
@@ -614,7 +614,7 @@ class SobreDelRecibo(unittest.TestCase):
             with self.subTest(veredicto=veredicto):
                 recibo = recibo_de_ejemplo()
                 recibo["veredicto"] = veredicto
-                recibo["que_si_funcionaria"] = "Repetir sin `capas` para mirar la pieza entera."
+                recibo["que_si_funcionaria"] = "Run it again without `capas` to check the whole part."
                 self.assertEqual([], [describir(e) for e in errores(esquema_recibo(), recibo)])
 
     def test_una_falla_con_analisis_parcial_valida(self):

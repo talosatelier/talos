@@ -301,7 +301,7 @@ No new or retired code; the case tables do not change (same verdicts and codes).
   moment along that joint's axis goes entirely through the output **in all cases** (also the stall torque of another
   joint on its way to the base); with non-parallel axes, only its component along that axis (H15).
   **`datos.secciones_por_pieza`** (`calculadas` and `sin_calcular` with its reason) and the message of the four verdicts
-  with «secciones calculadas en N de M piezas; sin calcular: …» (H16).
+  with «sections calculated in N of M parts; not calculated: …» (H16).
 - Changes in the receipts of the default test parts (with numbers in `probetas/README.md`): `encaja`, only the text of
   the gap threshold; `aguanta`, the thigh of the default knee becomes `pieza_sin_sujecion` (0.478 N·m in
   `bloqueo_rodilla`), the hip of the two-servo leg says it is the base and the torque that passes (0.547 N·m), and the
@@ -329,9 +329,9 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   fingerprinted mesh is the part itself (`datos.malla.es_la_pieza`; with a `malla` from another file,
   `malla_de_otro_solido`; `tolerancia_malla_mm` is not valid); the mass, from a `se_imprime` receipt that sliced **that
   same STL** (`impresion_de_otra_malla` if not). `datos.solido` says `geometria: malla`, `formato` and `triangulos`. A
-  STEP gives the same as with 0.1.x except the version and the text of `formato_no_admitido` («no es un STEP ni un
-  STL»); an STL with a STEP extension is no longer `formato_no_admitido` but `solido_ilegible` («es un STL con extensión
-  de STEP», like the STEP with an STL extension), and the «what would work» of `solido_ilegible` and `varios_solidos`
+  STEP gives the same as with 0.1.x except the version and the text of `formato_no_admitido` («is neither a STEP
+  nor an STL»); an STL with a STEP extension is no longer `formato_no_admitido` but `solido_ilegible` («it is an STL with a
+  STEP extension», like the STEP with an STL extension), and the «what would work» of `solido_ilegible` and `varios_solidos`
   holds for both (review F2b-R, M4; case `stl-como-solido`). Four new cases: `malla-stl-sin-laminar`,
   `malla-stl-con-laminado`, `malla-stl-abierta`, `malla-stl-dos-cuerpos`.
 - **`encaja` 0.5.0.** A part of the assembly can be an STL. Every pair that includes a mesh is measured on meshes with

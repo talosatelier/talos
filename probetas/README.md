@@ -334,8 +334,7 @@ the receipt (`recibos/simula.json`) of `simula`
 - **Since `aguanta` 0.2.1 (brief D5b)**: the thigh of the default knee (and of the sound one) has a single load point and
   the locking torque passes through it on its way to the servo (the base): it no longer «only carries its weight», it is
   `pieza_sin_sujecion` with 0.478 N·m in `bloqueo_rodilla` (before, 0.000147 N·m of holding). The message also says
-  «secciones calculadas en 1 de 2 piezas; sin calcular: muslo» (sections calculated in 1 of 2 parts; not calculated:
-  thigh) and `datos.secciones_por_pieza` the reason. Verdict, code and coefficients of the connections and of the tibia,
+  «sections calculated in 1 of 2 parts; not calculated: muslo» (the thigh) and `datos.secciones_por_pieza` the reason. Verdict, code and coefficients of the connections and of the tibia,
   the same (compared receipt by receipt on 1-12-2026).
 
 | Test part | What changes | Case |
@@ -382,7 +381,7 @@ each: 0.116, calculated since 0.4.0; the torque also reaches, by D-062, the hip'
 child) for the invariance tests.
 Since `aguanta` 0.2.1 (brief D5b), the hip (the base, a single load point) says it is the base and the torque that
 passes through its section (0.547 N·m in `bloqueo_rodilla`; before it said 0.089 N·m, the holding one), and the message,
-«secciones calculadas en 2 de 3 piezas; sin calcular: cadera». Same verdict, code and coefficient (0.266).
+«sections calculated in 2 of 3 parts; not calculated: cadera». Same verdict, code and coefficient (0.266).
 
 ## Neutral project
 
