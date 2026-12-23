@@ -25,7 +25,7 @@ CONJUNTO, CARGAS, RECIBO = "talos-conjunto/1", "talos-cargas/1", "talos-recibo/1
 TOPE_JSON = 16 << 20               # bytes: un recibo o un conjunto mayor no se lee
 FICHEROS_MAX = 2000                # los *.json que se miran buscando las cargas
 # Cómo se llama cada prueba en la ventana (ventana/src/dominio/pruebas.ts)
-ROTULO = {"se_imprime": "Prints", "medir": "Size and mass", "simula": "Stands", "aguanta": "Aguanta"}
+ROTULO = {"se_imprime": "Prints", "medir": "Size and mass", "simula": "Stands", "aguanta": "Holds"}
 
 
 @dataclass

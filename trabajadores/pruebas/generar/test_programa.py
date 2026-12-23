@@ -53,7 +53,7 @@ class Barra(ConPrograma):
         return 1.26e-6 * G * self.B * self.T * self.plastico()
 
     def plastico(self) -> float:
-        return float(next(x for x in self.h.s["supuestos"] if "lleva el" in x).split("lleva el ")[1].split(" %")[0]) / 100
+        return float(next(x for x in self.h.s["supuestos"] if "printed part has" in x).split("printed part has ")[1].split("%")[0]) / 100
 
     def test_la_tension_en_cada_punto_es_la_de_la_formula(self):
         for y in (20.0, 35.0, 50.0):
@@ -61,10 +61,10 @@ class Barra(ConPrograma):
             self.cerca(self.sigma(y), self.h.vm[aqui].max(), 0.03)
 
     def test_la_tension_maxima_es_la_de_junto_a_las_cabezas(self):
-        n = self.h.numero("Tensión máxima")
+        n = self.h.numero("Maximum stress")
         self.assertEqual("MPa", n["unidad"])
         self.cerca(self.sigma(self.CABEZA + 2), n["valor"], 0.06)
-        self.assertEqual("Tensiones en tibia", self.h.s["titulo"])
+        self.assertEqual("Stress in tibia", self.h.s["titulo"])
 
     def test_lo_que_se_mueve_es_la_flecha_con_el_material_de_la_pieza_y_en_milimetros(self):
         a, fuera = self.LEJOS - self.CABEZA, self.PUNTA - self.LEJOS
@@ -73,7 +73,7 @@ class Barra(ConPrograma):
         w = 0.1 * G * (a ** 3 / 3 + a ** 2 / 2 * fuera) / (E * debil) + self.peso() * largo ** 4 / (8 * E * debil)
         v = PAR * (a ** 2 / 2 + a * fuera) / (E * fuerte)                   # el par entra en la carga
         flecha = float(np.hypot(w, v))
-        n = self.h.numero("Se mueve como mucho")
+        n = self.h.numero("Largest displacement")
         self.assertEqual("mm", n["unidad"])
         self.cerca(flecha, n["valor"], 0.1)        # entre las cabezas la barra aún cede algo: sale un 7 % más
         campo = next(k for k in self.h.s["campos"] if k["id"] == "desplazamiento")
@@ -83,7 +83,7 @@ class Barra(ConPrograma):
         self.cerca(modulo, campo["max"], 1e-6)
 
     def test_dice_el_material_con_que_se_ha_hecho(self):
-        self.assertTrue(any("de PLA con E 2680 MPa" in x for x in self.h.s["supuestos"]), self.h.s["supuestos"])
+        self.assertTrue(any("made of PLA with E 2680 MPa" in x for x in self.h.s["supuestos"]), self.h.s["supuestos"])
 
 
 class Horquilla(ConPrograma):
@@ -95,8 +95,8 @@ class Horquilla(ConPrograma):
     pasos = [[(FIN, 1.5)], [(FIN, 1.5)], [(-22.5, 1.5), (6.5, 4.0), (FIN, 1.5)]]
 
     def test_la_rueda_loca_sujeta_y_deja_girar(self):
-        self.cerca(0.2274, self.h.numero("Se mueve como mucho")["valor"], 0.03)
-        self.cerca(3.83, self.h.numero("Tensión máxima")["valor"], 0.18)
+        self.cerca(0.2274, self.h.numero("Largest displacement")["valor"], 0.03)
+        self.cerca(3.83, self.h.numero("Maximum stress")["valor"], 0.18)
 
     def test_atras_gira_alrededor_del_eje_del_servo_y_delante_no_se_mueve(self):
         s = self.h.s
@@ -114,7 +114,7 @@ class Horquilla(ConPrograma):
             np.testing.assert_allclose(u[:, 0], -angulo.mean() * x[:, 1], atol=1e-5)
 
     def test_dice_que_cuenta_con_que_la_rueda_loca_no_tiene_juego(self):
-        self.assertTrue(any("La rueda loca se toma sin juego" in x for x in self.h.s["supuestos"]))
+        self.assertTrue(any("The idler is taken without play" in x for x in self.h.s["supuestos"]))
 
 
 class Lengueta(ConPrograma):
@@ -126,10 +126,10 @@ class Lengueta(ConPrograma):
 
     def test_el_numero_grande_es_el_de_la_lengueta(self):
         sigma = 6 * 0.5 * G * (33 - 10) / (18 * 2 ** 2) + 6 * PAR / (2 * 18 ** 2)       # en y = 10, donde acaba lo apartado
-        self.cerca(sigma, self.h.numero("Tensión máxima")["valor"], 0.2)
-        donde = self.h.x[np.isclose(self.h.vm, self.h.numero("Tensión máxima")["valor"], rtol=1e-3)]
+        self.cerca(sigma, self.h.numero("Maximum stress")["valor"], 0.2)
+        donde = self.h.x[np.isclose(self.h.vm, self.h.numero("Maximum stress")["valor"], rtol=1e-3)]
         self.assertTrue((donde[:, 1] < 13).any(), donde)
-        self.assertEqual("Tensiones en tibia", self.h.s["titulo"])
+        self.assertEqual("Stress in tibia", self.h.s["titulo"])
         self.assertIn("tope_escala", next(k for k in self.h.s["campos"] if k["id"] == "von_mises"))
 
 
@@ -147,10 +147,10 @@ class LoCargadoApartado(Lengueta):
     def test_va_en_el_titulo_y_en_el_primer_numero_y_la_escala_no_se_corta(self):
         s = self.h.s
         primero, segundo, pico = s["numeros"][:3]
-        self.assertRegex(s["titulo"], r"^Tensiones en tibia · OJO: \d+(,\d+)? MPa junto a tornillos y cargas, ×1(,\d)? el máximo "
-                                      "del resto$")
-        self.assertEqual("OJO: lo más cargado está junto a tornillos y cargas", primero["nombre"])
-        self.assertEqual("Tensión máxima del resto", segundo["nombre"])
+        self.assertRegex(s["titulo"], r"^Stress in tibia · WARNING: \d+(\.\d+)? MPa next to screws and loads, ×1(\.\d)? the "
+                                      "maximum elsewhere$")
+        self.assertEqual("WARNING: the highest stress is next to screws and loads", primero["nombre"])
+        self.assertEqual("Maximum stress elsewhere", segundo["nombre"])
         self.assertEqual(pico["valor"], primero["valor"])
         self.assertNotIn("tope_escala", next(k for k in s["campos"] if k["id"] == "von_mises"))
 

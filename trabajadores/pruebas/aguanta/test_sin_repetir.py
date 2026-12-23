@@ -20,7 +20,7 @@ from talos_trabajadores.aguanta import junto as JU
 from talos_trabajadores.aguanta import operacion as O
 from talos_trabajadores.aguanta import ramales as RA
 from talos_trabajadores.aguanta import secciones as SE
-from talos_trabajadores.puerta.comun import _num
+from talos_trabajadores.puerta.comun import _fmt as _num
 
 from . import _comun as C
 from ._comun import PA, R
@@ -218,7 +218,7 @@ class SinRepetir(C.ConCarpeta):
             # y lo que se propone sale de su peor fila, que no es la primera
             otra, peor = [f for f in rec["datos"]["secciones"] if f["coeficiente"] is not None]
             self.assertLess(peor["coeficiente"], otra["coeficiente"])
-            self.assertIn(f"{_num(round(1 / peor['coeficiente'], 3))} veces menos tensión en esa sección (hoy σ = "
+            self.assertIn(f"{_num(round(1 / peor['coeficiente'], 3))} times less stress in that section (now σ = "
                           f"{_num(round(peor['sigma_mpa'], 3))} MPa", rec["mensaje"])
             rec, _ = self.con(C.sana(r=C.R.replace(PA.SANA, rebaje_r=(8.5, 13.5), rebaje_z1=7.0))[0], nombre="falla_una_union")
             self.assertEqual(rec["codigo"], "union_no_aguanta", rec["mensaje"])
@@ -242,7 +242,7 @@ class QueSeccion(C.ConCarpeta):
     def test_lo_que_se_mide_antes_no_cambia_lo_que_se_propone(self):
         (suelto, pocas), (con_todo, todas) = self.con_memoria(False), self.con_memoria(True)
         self.assertEqual(suelto["codigo"], "seccion_no_aguanta", suelto["mensaje"])
-        self.assertIn("en PETG: coeficiente", suelto["mensaje"])            # el 100 %, que va antes, se ha descartado
+        self.assertIn("in PETG: safety factor", suelto["mensaje"])            # el 100 %, que va antes, se ha descartado
         self.assertEqual((suelto["mensaje"], json.dumps(suelto["datos"])), (con_todo["mensaje"], json.dumps(con_todo["datos"])))
         self.assertLess(pocas, todas)
 
@@ -270,8 +270,8 @@ class QueSeccion(C.ConCarpeta):
             ctx = mock.Mock(piezas={"p": mock.Mock(material=propio)}, junto={"p": Falso()}, zonas=[],
                             materiales={m.clave: m for m in (propio, *otros)})
             return O._que_seccion(ctx, "p", props, 1.0, {"coeficiente": 0.1}), miradas
-        self.assertEqual(con(False), ("p en ABS: coeficiente 1,5", [2.0, 3.0, 3.0]))
-        self.assertEqual(con(True), ("p en ABS: coeficiente 1,5", [0.5, 0.5, 2.0, 2.0, 3.0, 3.0]))
+        self.assertEqual(con(False), ("p in ABS: safety factor 1.5", [2.0, 3.0, 3.0]))
+        self.assertEqual(con(True), ("p in ABS: safety factor 1.5", [0.5, 0.5, 2.0, 2.0, 3.0, 3.0]))
 
     def test_con_dos_piezas_empatadas_manda_la_primera_y_se_dice_que_la_arregla(self):
         """Un robot simétrico: el mismo coeficiente, a millonésimas, en las dos patas."""
@@ -282,8 +282,8 @@ class QueSeccion(C.ConCarpeta):
             rec, _, _ = self.correr(entradas, {**extra, "paso_seccion_mm": 5}, lanzar=lanzar)
         self.assertEqual({f["pieza"] for f in rec["datos"]["secciones"] if f["coeficiente"]}, {"muslo", "tibia"})
         self.assertEqual(rec["codigo"], "seccion_no_aguanta")
-        self.assertIn("La pieza muslo no aguanta", rec["mensaje"])
-        self.assertIn("Aguantaría con 20 veces menos tensión en esa sección", rec["mensaje"])
+        self.assertIn("Part muslo does not hold", rec["mensaje"])
+        self.assertIn("It would hold with 20 times less stress in that section", rec["mensaje"])
 
     def test_depende_de_lo_medido_si_no_caben_o_si_dos_direcciones_casi_iguales_se_guardan_juntas(self):
         def junto(*normales):

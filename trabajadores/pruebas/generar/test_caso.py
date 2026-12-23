@@ -37,7 +37,7 @@ class Planteo(ConProyecto):
             self.assertEqual(peor["caso"], mio[1].id)
         p = caso.plantear(lec, "tibia")
         self.assertEqual("bloqueo_rodilla", p.caso)
-        self.assertIn("rodilla trabada y su motor empujando a tope, 0,52 N·m (bloqueo_rodilla", p.supuestos[0])
+        self.assertIn("rodilla jammed and its motor pushing as hard as it can, 0.52 N·m (bloqueo_rodilla", p.supuestos[0])
 
     def test_la_tibia_cuelga_de_los_ocho_tornillos_del_servo_y_la_rueda_loca_gira(self):
         p = caso.plantear(self.lectura(), "tibia")
@@ -59,8 +59,8 @@ class Planteo(ConProyecto):
     def test_el_tope_que_traba_la_rodilla_no_esta_en_el_proyecto_y_se_dice(self):
         p = caso.plantear(self.lectura(), "tibia")
         self.assertTrue(p.caso.startswith("bloqueo"), p.caso)
-        self.assertTrue(any("El tope que la traba no está en el proyecto" in x for x in p.supuestos), p.supuestos)
-        self.assertEqual(1, sum(f.tipo == "par" and "supuesto" in f.texto for f in p.flechas))
+        self.assertTrue(any("The stop that jams it is not in the project" in x for x in p.supuestos), p.supuestos)
+        self.assertEqual(1, sum(f.tipo == "par" and "assumed" in f.texto for f in p.flechas))
 
     def test_si_el_peor_caso_no_se_puede_plantear_no_hay_simulacion_y_se_dice_que_falta(self):
         # el muslo cuelga del servo por un lado y por el otro no hay nada: el proyecto no dice contra qué topa. Antes iba el
@@ -71,12 +71,12 @@ class Planteo(ConProyecto):
         with self.assertRaises(Fallo) as e:
             caso.plantear(lec, "muslo")
         self.assertEqual(("tope_desconocido", 1), (e.exception.codigo, e.exception.salida))
-        for trozo in ("No se puede calcular muslo en su peor caso, rodilla trabada", "no dice contra qué topa muslo",
-                      "Falta en el conjunto lo que va unido a muslo por su otro lado", "no se enseña ninguno"):
+        for trozo in ("muslo cannot be calculated in its worst case, rodilla jammed", "does not say what muslo hits",
+                      "The assembly is missing what is attached to muslo at its other side", "none is shown"):
             self.assertIn(trozo, e.exception.texto)
 
     def test_solo_dice_que_este_es_el_peor_si_aguanta_lo_ha_calculado_todo(self):
-        solo = "Los demás casos de «Aguanta»: aquí solo está el peor."
+        solo = "The other cases of “Holds”: only the worst one is here."
         lec = self.lectura()
         for tipo, quita in ((None, False), ("camino_fuera_del_eje", True), ("bloqueo_sin_salida", True), ("borde_cerca", False)):
             with self.subTest(tipo):
@@ -84,7 +84,7 @@ class Planteo(ConProyecto):
                 p = caso.plantear(lec, "tibia")
                 dice = simulacion._no_cubre(p, simulacion.rigidez("PLA"))
                 self.assertEqual(quita, solo not in dice)
-                self.assertEqual(quita, any("puede haber uno peor" in x for x in dice))
+                self.assertEqual(quita, any("there may be a worse one" in x for x in dice))
         lec.ctx.a_mirar[:] = [{"tipo": "camino_fuera_del_eje", "texto": "", "pieza": "muslo"}]        # de otra pieza
         self.assertFalse(lec.sin_mirar("tibia"))
 
@@ -133,8 +133,8 @@ class ConUnaZonaSinCalcular(ConProyecto):
         self.assertFalse([x for x in self.lec.ctx.a_mirar if x["tipo"] in caso.SIN_CALCULAR and x.get("pieza") == "tibia"])
         self.assertTrue(self.lec.sin_mirar("tibia"))
         dice = simulacion._no_cubre(self.p_, simulacion.rigidez("PLA"))
-        self.assertNotIn("Los demás casos de «Aguanta»: aquí solo está el peor.", dice)
-        self.assertTrue(any("puede haber uno peor" in x for x in dice), dice)
+        self.assertNotIn("The other cases of “Holds”: only the worst one is here.", dice)
+        self.assertTrue(any("there may be a worse one" in x for x in dice), dice)
 
     def test_una_zona_de_otra_pieza_no_cuenta(self):
         for z in self.lec.ctx.zonas:
@@ -142,8 +142,8 @@ class ConUnaZonaSinCalcular(ConProyecto):
         self.assertFalse(self.lec.sin_mirar("tibia"))
 
     def test_el_coeficiente_de_lo_calculado_no_se_da_como_el_de_la_pieza(self):
-        self.assertIn("el peor de los que «Aguanta» ha podido calcular en esta pieza", self.p_.supuestos[0])
-        self.assertIn("no es el de la pieza: queda algo sin calcular", simulacion._de_aguanta(self.p_, None)[1]["nota"])
+        self.assertIn("the worst of those that “Holds” could calculate in this part", self.p_.supuestos[0])
+        self.assertIn("not the one of the part: something is left not calculated", simulacion._de_aguanta(self.p_, None)[1]["nota"])
 
 
 class JuntoAUnAgujero(ConProyecto):
@@ -153,8 +153,8 @@ class JuntoAUnAgujero(ConProyecto):
         # 5,47 MPa frente a los 4,04 de N/A + M·c/I aquí: sin decir que lleva el agujero, parece que las cuentas no cuadran
         p = caso.plantear(caso.Lectura(reunir(self.p, "conjunto", "tibia")), "tibia")
         maciza, impresa = simulacion._de_aguanta(p, None)
-        self.assertRegex(maciza["nota"], r"^por su fórmula, \d,\d+ veces la de la viga por el agujero de 8 mm;")
-        self.assertNotIn("no es el de la pieza", impresa["nota"])
+        self.assertRegex(maciza["nota"], r"^by its formula, \d\.\d+ times that of the beam because of the 8 mm hole;")
+        self.assertNotIn("not the one of the part", impresa["nota"])
 
 
 class LaBase(ConProyecto):
@@ -164,8 +164,8 @@ class LaBase(ConProyecto):
         with self.assertRaises(Fallo) as e:
             caso.plantear(caso.Lectura(reunir(self.p, "conjunto", "muslo")), "muslo")
         self.assertEqual(("pieza_sin_sujecion", 1), (e.exception.codigo, e.exception.salida))
-        self.assertIn("no dice por dónde se sujeta", e.exception.texto)
-        self.assertIn("pon eso como base", e.exception.texto)
+        self.assertIn("does not say where it is held", e.exception.texto)
+        self.assertIn("make that the base", e.exception.texto)
 
 
 class ColgadoDeLaBase(ConProyecto):
@@ -180,7 +180,7 @@ class ColgadoDeLaBase(ConProyecto):
         llega, = p.empujan
         self.assertEqual(["frente_3", "frente_4"], sorted(x.id for x in llega.tornillos))
         self.assertAlmostEqual(520, float(np.linalg.norm(llega.momento)), delta=520 * 0.02)        # N·mm
-        self.assertFalse(any("El tope" in x for x in p.supuestos), p.supuestos)
+        self.assertFalse(any("The stop" in x for x in p.supuestos), p.supuestos)
 
 
 if __name__ == "__main__":

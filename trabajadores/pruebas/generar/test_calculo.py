@@ -125,8 +125,8 @@ class Maximos(unittest.TestCase):
             return calculo.Resultado(None, None, None, None, None, [], maximo, pico, esquina, None, 0, None, None, 0, None, 1)
         for x in (r(3.61, 7.07, 5.23), r(3.0, 9.0, None), r(0.0, 0.0, None)):
             self.assertIsNone(calculo.lo_apartado(x))
-        self.assertEqual((23.0, "junto a tornillos y cargas", 25.0), calculo.lo_apartado(r(0.92, 23.0, 13.0)))
-        self.assertEqual("en las esquinas vivas", calculo.lo_apartado(r(1.0, 2.0, 4.0))[1])
+        self.assertEqual((23.0, "next to screws and loads", 25.0), calculo.lo_apartado(r(0.92, 23.0, 13.0)))
+        self.assertEqual("at the sharp corners", calculo.lo_apartado(r(1.0, 2.0, 4.0))[1])
 
     def test_lo_que_empuja_por_un_tornillo_entra_con_su_par_y_su_fuerza(self):
         # una placa con una cabeza en cada punta, sin gmsh: los apoyos devuelven justo lo que entra por la otra

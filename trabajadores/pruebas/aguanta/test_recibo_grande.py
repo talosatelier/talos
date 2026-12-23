@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 from talos_trabajadores.aguanta import operacion as O
-from talos_trabajadores.puerta.comun import _num
+from talos_trabajadores.puerta.comun import _fmt as _num
 
 from . import _comun as C
 from ._comun import PA
@@ -62,16 +62,16 @@ class PeorFilaDeCadaUnion(C.ConCarpeta):
         for u in d["uniones"]:
             roscas = [f for f in todas if f["union"] == u["union"] and f.get("componente")]
             mayor, aviso = max(roscas, key=lambda f: f["solicitacion"]), avisos[u["union"]]
-            self.assertNotIn("fila", aviso["texto"])
+            self.assertNotIn("row", aviso["texto"])
             if mayor["solicitacion"]:
                 con.add(u["union"])
                 self.assertEqual((aviso["axil_n"], aviso["caso"]), (mayor["solicitacion"], mayor["caso"]))
-                self.assertIn(f"{_num(round(mayor['solicitacion'], 3))} N de tracción ({mayor['caso']})", aviso["texto"])
+                self.assertIn(f"{_num(round(mayor['solicitacion'], 3))} N of tension ({mayor['caso']})", aviso["texto"])
                 self.assertEqual(u["sin_calcular"], sum(f["solicitacion"] > 0 for f in roscas))
             else:                                           # nada que aguantar no es algo sin calcular
                 sin.add(u["union"])
                 self.assertEqual((aviso["axil_n"], aviso["caso"]), (0, None))
-                self.assertIn("no le llega tracción", aviso["texto"])
+                self.assertIn("no tension reaches it", aviso["texto"])
                 self.assertNotIn("sin_calcular", u)
         self.assertTrue(con and sin)
 
@@ -88,7 +88,7 @@ class PeorFilaDeCadaUnion(C.ConCarpeta):
         O._traccion_de_las_roscas(ctx, filas)
         [aviso] = ctx.a_mirar
         self.assertEqual((aviso["axil_n"], aviso["caso"]), (7.12345, "bloqueo"))
-        self.assertIn("7,123 N de tracción (bloqueo)", aviso["texto"])
+        self.assertIn("7.123 N of tension (bloqueo)", aviso["texto"])
         [u] = O._la_peor_de_cada(filas, "union")
         self.assertEqual((u["filas"], u["sin_calcular"], u["modo"], u["caso"]), (9, 3, "traccion_tornillo", "bloqueo"))
 
@@ -154,7 +154,7 @@ class SiNoCabe(C.ConCarpeta):
         """Un byte de más en `recibo.json` y el trabajador no lo publica (`caida`): justo cabe; con uno menos, ya no. Y lo que
         se dice que ocupa es siempre más que el tope (encargo 5b, B6: «ocuparía 1024 KiB y el tope es 1024»)."""
         seccion = {"pieza": "tibia", "coeficiente": 1.5, "caso": "ñ" * 40}
-        rec = {"mensaje": "Aguanta.", "datos": {
+        rec = {"mensaje": "It holds.", "datos": {
             "secciones": [seccion] * 200, "casos": [{"id": "c", "cortes": [1] * 50}], "uniones": [], "a_mirar": [],
             "zonas_sin_calcular": [], "todas_las_filas": {"ruta": "salida/filas.json"}}}
         corto = {**rec, "datos": {**rec["datos"], "secciones": [{**seccion, "filas": 200}], "casos": [{"id": "c"}]}}

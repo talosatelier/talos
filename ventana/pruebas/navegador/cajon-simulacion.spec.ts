@@ -14,12 +14,12 @@ const NUMEROS = [
 ]
 /** Los de una pieza que no converge, como los escribe «Generar» (`_numeros`): los cuatro avisos y dos notas que no avisan. */
 const CON_AVISOS = [
-  { nombre: 'OJO: lo más cargado está junto a un tornillo y sube al afinar la malla', valor: 48.21, unidad: 'MPa', nota: '3,1 veces la tensión máxima del resto. Ese número cambia con la malla, pero la pieza trabaja ahí: no te quedes con el de abajo' },
-  { nombre: 'Tensión máxima del resto', valor: 15.6, unidad: 'MPa', nota: 'a más de 1,5 mm de tornillos, cargas y esquinas vivas; NO converge' },
-  { nombre: 'Pico junto a tornillos y cargas', valor: 61.2, unidad: 'MPa', nota: 'no es de fiar: se toman rígidos y ahí la tensión sube con cada malla' },
-  { nombre: 'Pico en esquinas vivas', valor: 48.21, unidad: 'MPa', nota: 'sin redondeo no hay un número fijo: cambia con la malla (aquí, un 22 %)' },
-  { nombre: 'Sección peor de «Aguanta», maciza', valor: 12.4, unidad: 'MPa', nota: 'por su fórmula; aquí no se compara: es justo donde entra la carga' },
-  { nombre: 'Par aplicado (sin flecha)', valor: 250, unidad: 'N·mm', nota: 'el de apriete' },
+  { nombre: 'WARNING: the highest stress is next to a screw and it goes up with a finer mesh', valor: 48.21, unidad: 'MPa', nota: '×3.1 the maximum stress elsewhere. That number changes with the mesh, but the part does work there: do not settle for the one below' },
+  { nombre: 'Maximum stress elsewhere', valor: 15.6, unidad: 'MPa', nota: 'more than 1.5 mm away from screws, loads and sharp corners; it does NOT converge' },
+  { nombre: 'Peak next to screws and loads', valor: 61.2, unidad: 'MPa', nota: 'not reliable: they are taken as rigid and the stress there goes up with each mesh' },
+  { nombre: 'Peak at sharp corners', valor: 48.21, unidad: 'MPa', nota: 'without a rounding there is no fixed number: it changes with the mesh (here, by 22%)' },
+  { nombre: 'Worst section of “Holds”, solid', valor: 12.4, unidad: 'MPa', nota: 'by its formula; not compared here: it is right where the load enters' },
+  { nombre: 'Applied torque (no arrow)', valor: 250, unidad: 'N·mm', nota: 'the tightening one' },
 ]
 const AVISOS = ['cambia con la malla', 'NO converge', 'no es de fiar', 'cambia con la malla', null, null]
 const SUPUESTOS = [
@@ -34,7 +34,7 @@ const NO_CUBRE = [
   'Elasticidad lineal: sin contacto, sin pandeo, sin fatiga, sin fluencia del plástico, sin impacto ni temperatura.',
   'Golpes.',
 ]
-const COMPROBACION = 'Dos mallas, de 20 000 y 56 603 tetraedros: la tensión máxima cambia un 9 %. Más del 5 %: NO converge, los números no son de fiar.'
+const COMPROBACION = 'Two meshes, of 20,000 and 56,603 tetrahedra: the maximum stress changes by 9%. More than 5%: it does NOT converge, the numbers are not reliable.'
 
 let base: Respuestas
 let carpeta = ''
@@ -289,7 +289,7 @@ test('al cambiar el ancho de la ventana o el tamaño de la letra se vuelve a mir
 })
 
 for (const [ancho, alto] of [[1600, 960], [1100, 640]] as const) {
-  test(`si la nota de un número dice que no vale, eso se ve sin pulsar, en ámbar y debajo; «OJO:» no se recorta; las demás notas siguen plegadas (${ancho}×${alto}, claro y oscuro)`, async ({ page, vigilancia }) => {
+  test(`si la nota de un número dice que no vale, eso se ve sin pulsar, en ámbar y debajo; «WARNING:» no se recorta; las demás notas siguen plegadas (${ancho}×${alto}, claro y oscuro)`, async ({ page, vigilancia }) => {
     void vigilancia
     test.setTimeout(240_000)
     await ponerPuenteFalso(page, { ajustes: null })
@@ -328,7 +328,7 @@ for (const [ancho, alto] of [[1600, 960], [1100, 640]] as const) {
         // El nombre que avisa se lee entero; el de los demás sigue en una línea.
         const ojo = n.first().locator('.linea-sim__texto')
         await expect(ojo).toHaveText(CON_AVISOS[0]!.nombre)
-        expect(await ojo.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = e.getBoundingClientRect(); return [...r.getClientRects()].every((x) => x.right <= c.right + 0.5 && x.bottom <= c.bottom + 2) && e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'normal' }), `${tema}: «OJO:» entero`).toBe(true)
+        expect(await ojo.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = e.getBoundingClientRect(); return [...r.getClientRects()].every((x) => x.right <= c.right + 0.5 && x.bottom <= c.bottom + 2) && e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'normal' }), `${tema}: «WARNING:» entero`).toBe(true)
         expect((await renglones(page)).every((r) => r === 1)).toBe(true)
       }
       // La nota entera, al pulsarla; el aviso no se quita.

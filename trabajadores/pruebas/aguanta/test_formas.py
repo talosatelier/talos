@@ -98,8 +98,8 @@ class Formas(C.ConCarpeta):
         self.assertLess(z["cota"], 0.61)
         self.assertGreater(z["cota"], 0.3)
         self.assertTrue(15 < z["desde_mm"] < 20 and 44 < z["hasta_mm"] < 49, z)        # el hueco va de 16 a 48 mm
-        self.assertIn("tibia de ", rec["mensaje"])
-        self.assertIn("no es el de la pieza", rec["mensaje"])
+        self.assertIn("tibia from ", rec["mensaje"])
+        self.assertIn("it is not the one of the part", rec["mensaje"])
 
 
 if __name__ == "__main__":

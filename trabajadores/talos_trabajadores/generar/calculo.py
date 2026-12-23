@@ -70,7 +70,7 @@ class Final:
 
 def lo_apartado(r: Resultado) -> tuple | None:
     """(MPa, dónde, cuántas veces el máximo) de lo más alto que se ha apartado, si pasa de VECES_NORMAL; None si no."""
-    alto, donde = max((r.pico, "junto a tornillos y cargas"), (r.esquina or 0.0, "en las esquinas vivas"))
+    alto, donde = max((r.pico, "next to screws and loads"), (r.esquina or 0.0, "at the sharp corners"))
     if alto <= VECES_NORMAL * r.maximo:
         return None
     return alto, donde, alto / r.maximo if r.maximo > 0 else float("inf")

@@ -46,7 +46,7 @@ class ParDeBloqueoPorUnSoloPunto(C.ConCarpeta):
     def comprobar_muslo(self, rec: dict):
         [fila] = [x for x in rec["datos"]["secciones"] if x["pieza"] == "muslo"]
         self.assertEqual(fila["estado"], "sin_tramo")
-        self.assertNotIn("solo lleva el peso", fila["texto"])
+        self.assertNotIn("only carries the weight", fila["texto"])
         [a] = mirar(rec, "pieza_sin_sujecion", "muslo")
         d = delta(rec)
         self.assertGreater(d, 0.4)
@@ -55,14 +55,14 @@ class ParDeBloqueoPorUnSoloPunto(C.ConCarpeta):
         self.assertEqual(a["caso_momento"], "bloqueo_rodilla")
         self.assertGreaterEqual(a["momento_nm"], d - 0.01)               # lo que sostiene ± el Δ: no menos que Δ
         self.assertIn("bloqueo_rodilla", a["texto"])
-        self.assertIn("par de bloqueo", a["texto"])
+        self.assertIn("stall torque", a["texto"])
         return a
 
     def test_h4_de_pie_el_muslo_del_extremo_lleva_el_par_de_bloqueo(self):
         f, _ = C.sana(c=de_pie())
         rec = self.con(f, nombre="pie")[0]
         a = self.comprobar_muslo(rec)
-        self.assertNotIn("es la base", a["texto"])
+        self.assertNotIn("is the base", a["texto"])
 
     def test_h4_de_serie_el_muslo_por_el_que_pasa_el_par_hasta_el_servo_tambien(self):
         f, _ = C.sana()
@@ -73,7 +73,7 @@ class ParDeBloqueoPorUnSoloPunto(C.ConCarpeta):
         f, _ = C.sana(c=colgando())
         rec = self.con(f, nombre="colgando")[0]
         a = self.comprobar_muslo(rec)
-        self.assertIn("es la base", a["texto"])
+        self.assertIn("is the base", a["texto"])
 
 
 class BaseSinSujecion(C.ConCarpeta):
@@ -81,18 +81,18 @@ class BaseSinSujecion(C.ConCarpeta):
         f, _ = C.sana(c=de_pie())
         rec = self.con(f, nombre="pie")[0]
         self.assertEqual(mirar(rec, "pieza_sin_equilibrio", "tibia"), [])
-        self.assertNotIn("hiperestático", json.dumps(rec["datos"]["a_mirar"], ensure_ascii=False))
+        self.assertNotIn("statically indeterminate", json.dumps(rec["datos"]["a_mirar"], ensure_ascii=False))
         [a] = mirar(rec, "pieza_sin_sujecion", "tibia")
-        self.assertIn("es la base", a["texto"])
-        self.assertIn("no declara dónde se sujeta", a["texto"])
-        self.assertIn("no se comprueban", a["texto"])
+        self.assertIn("is the base", a["texto"])
+        self.assertIn("does not declare where it is held", a["texto"])
+        self.assertIn("are not checked", a["texto"])
         self.assertGreater(a["fuerza_n"], 0)
         self.assertIn(a["caso_fuerza"], ("sostener_rodilla", "bloqueo_rodilla"))
         # en bloqueo le llega el par de bloqueo entero por el plato (0,52 N·m): sale por la sujeción que no está
         self.assertEqual(a["caso_momento"], "bloqueo_rodilla")
         self.assertAlmostEqual(a["momento_nm"], 0.52, delta=0.01)
         self.assertEqual({x["estado"] for x in rec["datos"]["secciones"] if x["pieza"] == "tibia"}, {"sin_sujecion"})
-        self.assertTrue(any("tibia" in x and "base" in x and "no se comprueban" in x
+        self.assertTrue(any("tibia" in x and "base" in x and "are not checked" in x
                             for x in rec["alcance"]["no_cubre"]), rec["alcance"]["no_cubre"])
 
 
@@ -115,8 +115,8 @@ class MismoObjetoColgandoYDePie(C.ConCarpeta):
         self.assertEqual(claves(rp), (claves(rc) - {sin_brazo}) | {("pieza_sin_sujecion", "tibia")})
         for rec in (rc, rp):
             textos = json.dumps([*rec["datos"]["a_mirar"], *rec["datos"]["secciones"]], ensure_ascii=False)
-            self.assertNotIn("solo lleva el peso", textos)
-            self.assertNotIn("hiperestático", textos)
+            self.assertNotIn("only carries the weight", textos)
+            self.assertNotIn("statically indeterminate", textos)
 
         def minimos(rec, salida):      # el menor coeficiente de cada unión en bloqueo (el que manda: el del par)
             out = {}
@@ -165,8 +165,8 @@ class CargaFueraDeLaPieza(C.ConCarpeta):
         rec = self.con(f, nombre="fuera")[0]
         self.assertNotEqual(rec["veredicto"], "no_evaluable", rec["mensaje"])
         [a] = mirar(rec, "tramo_fuera_del_material", "tibia")
-        self.assertEqual(a["carga"], "carga pie")
-        self.assertIn("está fuera de tibia", a["texto"])
+        self.assertEqual(a["carga"], "load pie")
+        self.assertIn("is outside tibia", a["texto"])
         self.assertGreater(a["s_mm"], 40)
         self.assertEqual([x["estado"] for x in rec["datos"]["secciones"] if x["pieza"] == "tibia"],
                          ["fuera_del_material"])
@@ -256,17 +256,17 @@ class PiezasCalculadas(C.ConCarpeta):
         x = rc["datos"]["secciones_por_pieza"]
         self.assertEqual(x["calculadas"], ["tibia"])
         self.assertEqual([s["pieza"] for s in x["sin_calcular"]], ["muslo"])
-        self.assertEqual(x["sin_calcular"][0]["motivo"], "es la base, con un solo punto de carga, y el conjunto no "
-                                                         "declara dónde se sujeta (pieza_sin_sujecion)")
-        self.assertIn("secciones calculadas en 1 de 2 piezas; sin calcular: muslo", rc["mensaje"])
+        self.assertEqual(x["sin_calcular"][0]["motivo"], "it is the base, with a single load point, and the assembly "
+                                                         "does not declare where it is held (pieza_sin_sujecion)")
+        self.assertIn("sections calculated in 1 of 2 parts; not calculated: muslo", rc["mensaje"])
         rp = self.con(C.sana(c=de_pie())[0], nombre="pie")[0]
         x = rp["datos"]["secciones_por_pieza"]
         self.assertEqual(x["calculadas"], [])
         self.assertEqual({s["pieza"]: s["motivo"] for s in x["sin_calcular"]}["tibia"],
-                         "es la base y el conjunto no declara dónde se sujeta (pieza_sin_sujecion)")
-        self.assertIn("secciones calculadas en 0 de 2 piezas; sin calcular: muslo, tibia", rp["mensaje"])
+                         "it is the base and the assembly does not declare where it is held (pieza_sin_sujecion)")
+        self.assertIn("sections calculated in 0 of 2 parts; not calculated: muslo, tibia", rp["mensaje"])
         self.assertEqual({s["pieza"]: s["motivo"] for s in x["sin_calcular"]}["muslo"],
-                         "un solo punto de carga por el que pasa más que su peso (pieza_sin_sujecion)")
+                         "a single load point through which more than its weight goes (pieza_sin_sujecion)")
 
 
 if __name__ == "__main__":
