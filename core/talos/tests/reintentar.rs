@@ -397,7 +397,7 @@ fn parar_del_todo(pid: i32) {
         let parado = estado
             .rfind(')')
             .and_then(|i| estado[i + 1..].split_whitespace().next())
-            .is_some_and(|e| e == "T" || e == "time");
+            .is_some_and(|e| e == "T" || e == "t");
         if parado {
             return;
         }

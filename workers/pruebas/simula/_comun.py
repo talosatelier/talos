@@ -71,7 +71,7 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
 
 
 class ConCarpeta(SC.ConCarpeta):
-    """time/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
+    """t/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
 
     def correr(self, entradas: list, parametros: dict | None = None, *, nombre: str = "trabajo",
                lanzar: Path | None = None) -> tuple:

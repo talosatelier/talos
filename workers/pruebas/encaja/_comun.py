@@ -208,11 +208,11 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
 
 
 class ConCarpeta(SC.ConCarpeta):
-    """time/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
+    """t/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
 
     def escribir(self, c: dict, solidos: dict, fichas: dict | None = None, *, validar: bool = True,
                  nombre_conjunto: str = "assembly.json") -> list:
-        """Escribe en time/submit el conjunto, los STEP de `solidos` ({ruta: forma de CadQuery en su sistema}; con ruta
+        """Escribe en t/submit el conjunto, los STEP de `solidos` ({ruta: forma de CadQuery en su sistema}; con ruta
         `.stl`, la pieza en STL: `stl`) y las fichas ({ruta: dict}); → las entradas [(papel, ruta)]. Con `validar`, el
         conjunto y las fichas tienen que cumplir su esquema."""
         fichas = fichas or {}
@@ -231,7 +231,7 @@ class ConCarpeta(SC.ConCarpeta):
 
     def correr(self, entradas: list, parametros: dict | None = None, umbrales: dict | None = None, *,
                nombre: str = "trabajo", lanzar: Path | None = None) -> tuple:
-        """(recibo, trabajo, salida) de encaja sobre las entradas de `lanzar` (por defecto time/submit); el recibo ya
+        """(recibo, trabajo, salida) de encaja sobre las entradas de `lanzar` (por defecto t/submit); el recibo ya
         validado contra el contrato, con las etapas de la primera a la última."""
         base, salida = self.t / nombre / "inputs", self.t / nombre / "output"
         base.mkdir(parents=True)
