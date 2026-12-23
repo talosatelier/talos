@@ -61,8 +61,8 @@ def _libre(sitio: Path, conjunto: str):
     except (OSError, ValueError, RecursionError, KeyError, TypeError):
         suyo = False
     if not suyo:
-        raise Fallo("sin_nombre", f"«{EXPORTADO}/{sitio.name}» ya existe y no es de este conjunto: quítala o cámbiale el "
-                                  "nombre.")
+        raise Fallo("sin_nombre", f"“{EXPORTADO}/{sitio.name}” already exists and is "
+                                  "not from this assembly: remove it or rename it.")
 
 
 def que_se_puede() -> list:
@@ -90,10 +90,10 @@ def _sin_usd() -> str:
     pip, py = find_spec("pip"), shlex.quote(sys.executable)
     orden = f"{py} -m pip install" if pip else f"uv pip install --python {py}"
     if _esta() or _apuntada():
-        return ("usd-core, que hace falta para exportar en USD, está en el Python de TALOS pero no carga. Ponla otra vez con "
-                f"«{orden} {'--force-reinstall' if pip else '--reinstall'} {USD_CORE}». El MJCF sale sin ella.")
-    return (f"Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python con «{orden} {USD_CORE}». "
-            "El MJCF sale sin ella.")
+        return ("usd-core, which is needed to export to USD, is in TALOS's Python but does not load. Install it again "
+                f"with “{orden} {'--force-reinstall' if pip else '--reinstall'} {USD_CORE}”. The MJCF comes out without it.")
+    return ("Exporting to USD needs usd-core (218 MB), which does not come with TALOS. Install "
+            f"it in its Python with “{orden} {USD_CORE}”. The MJCF comes out without it.")
 
 
 def _con_usd():
@@ -126,7 +126,7 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
     "apartada"."""
     suelto = base_libre or entrenable is not None
     if suelto and formato != "usd":
-        raise D.PeticionMala("peticion_mala", f"--{'base-libre' if entrenable is None else 'entrenable'} solo vale con --formato usd.")
+        raise D.PeticionMala("peticion_mala", f"--{'base-libre' if entrenable is None else 'entrenable'} only works with --formato usd.")
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
     raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_{formato}" if not suelto else \
@@ -146,7 +146,7 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
             dicho = leer(carpeta, entrenable, copia)
         _escribir(copia, conjunto, sin_cargas, nueva, formato, suelto, dicho)
         _fase("guardando")
-        with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
+        with D.turno(todas, TURNO_S, "Another export of this project is being saved and does not finish: try again."):
             P.sin_cambios(carpeta, copia, None if dicho is None else dicho.ruta)
             _libre(todas / ident, conjunto)
             tocada = os.path.lexists(todas / ident) and not como_se_dejo(todas / ident)
@@ -231,10 +231,10 @@ def _excluir(r, tocan: dict) -> list:
     MuJoCo da en contacto montado (`tocan`, choques.montado)."""
     out = []
     juntas = {(cu.padre, cu.nombre): cu.junta.nombre for cu in r.cuerpos.values() if cu.junta is not None}
-    pares = [(par, f"los une la junta {j}") for par, j in juntas.items()]
+    pares = [(par, f"joint {j} connects them") for par, j in juntas.items()]
     unidos = {frozenset(par) for par in juntas}
-    pares += [(par, "se tocan montados: sus formas de choque (la envolvente de cada pieza, las cajas y los cilindros de cada "
-                    "ficha) se meten una en otra") for par in sorted(tocan) if frozenset(par) not in unidos]
+    pares += [(par, "they touch when assembled: their collision shapes (the convex hull "
+                    "of each part, the boxes and cylinders of each datasheet) overlap") for par in sorted(tocan) if frozenset(par) not in unidos]
     for par, motivo in pares:
         mete, *formas = tocan.get(tuple(sorted(par)), (None,))
         out.append({"cuerpos": list(par), "motivo": motivo, "penetracion_mm": None if mete is None else round(mete, 3),
@@ -244,10 +244,10 @@ def _excluir(r, tocan: dict) -> list:
 
 def main(argv=None) -> int:
     def atender():
-        a = D.Argumentos(prog="python -m talos_trabajadores.exportar", description="Exporta un conjunto con sus formas.")
+        a = D.Argumentos(prog="python -m talos_trabajadores.exportar", description="Exports an assembly with its shapes.")
         ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
-        ordenes.add_parser("que-se-puede", help="en qué formatos se puede exportar aquí")
-        h = ordenes.add_parser("hacer", help="exporta uno y lo deja en el proyecto")
+        ordenes.add_parser("que-se-puede", help="which formats can be exported here")
+        h = ordenes.add_parser("hacer", help="exports one and leaves it in the project")
         h.add_argument("--proyecto", required=True)
         h.add_argument("--conjunto", required=True)
         h.add_argument("--formato", choices=FORMATOS, default="mjcf")
@@ -265,7 +265,7 @@ def main(argv=None) -> int:
             raise
         except Exception:  # noqa: BLE001 — fallo nuestro: la traza al registro, y a quien llama su línea
             traceback.print_exc()
-            raise Fallo("interno", "TALOS ha fallado al exportar. El detalle está en el registro.") from None
+            raise Fallo("interno", "TALOS failed while exporting. The details are in the log.") from None
         decir({"hecho": hecho})
     return D.correr("exportar", atender)
 

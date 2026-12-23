@@ -20,7 +20,7 @@ from ..simula.codigos import Parada, mensaje
 SIMULA = PR.ROTULO["simula"]
 PAPELES = ("conjunto", "solido", "ficha", "medida")
 TEXTOS = ("version_orden", "veredicto", "codigo", "mensaje")        # lo del recibo que se copia a exportado.json
-PARA = "de ahí salen las masas y las juntas"
+PARA = "the masses and the joints come from it"
 
 
 @dataclass
@@ -60,11 +60,11 @@ def sin_cambios(carpeta: PR.Carpeta, copia: PR.Carpeta, declared: str | None = N
     for f in sorted(copia.raiz.rglob("*")):
         ruta = str(f.relative_to(copia.raiz))
         if f.is_file() and hoy.huella(ruta) != copia.huella(ruta):
-            raise _ha_cambiado(ruta, "" if ruta == declared else f"pasa otra vez «{SIMULA}» y ")
+            raise _ha_cambiado(ruta, "" if ruta == declared else f"run “{SIMULA}” again and ")
 
 
-def _ha_cambiado(ruta: str, first: str = f"pasa otra vez «{SIMULA}» y ") -> Fallo:
-    return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: {first}vuelve a exportar.")
+def _ha_cambiado(ruta: str, first: str = f"run “{SIMULA}” again and ") -> Fallo:
+    return Fallo("cargas_viejas", f"{ruta} changed during the export: {first}export again.")
 
 
 def dependencias() -> tuple:
@@ -72,7 +72,7 @@ def dependencias() -> tuple:
     try:
         return SO._dependencias()
     except SO.SinDependencia as e:
-        raise Fallo("sin_programa", f"No se puede exportar: {e}.") from None
+        raise Fallo("sin_programa", f"Cannot export: {e}.") from None
 
 
 def con_giro(L: SO.Lectura):
@@ -80,15 +80,15 @@ def con_giro(L: SO.Lectura):
     for j in L.c["juntas"]:
         a, b = j["limites_grados"]
         if not a < b:
-            raise Fallo("junta_sin_giro", f"La junta {j['id']} no puede girar: sus límites son {a:g}° y {b:g}°. MuJoCo lo lee "
-                                          "como «sin límites» y daría vueltas enteras. Dale algo de recorrido o, si va fija, "
-                                          "pon una unión en vez de la junta.")
+            raise Fallo("junta_sin_giro", f"Joint {j['id']} cannot turn: its limits are {a:g}° and {b:g}°. MuJoCo reads "
+                                          "that as “no limits”, and it would spin all the way round. Give it some "
+                                          "travel or, if it is meant to be fixed, use a connection instead of the joint.")
 
 
 def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     ruta, _ = PR.leer_conjunto(carpeta, conjunto)
     ruta_recibo, r = PR._simula(carpeta, carpeta.recibos(), ruta, PARA)
-    malo = Fallo("recibo_malo", f"El recibo de «{SIMULA}» no se entiende: pásala otra vez.")
+    malo = Fallo("recibo_malo", f"The receipt of “{SIMULA}” cannot be understood: run it again.")
     try:
         tension = (r.get("umbrales") or {}).get("tension_v") or {}
         parametros = {"tension_v": tension["valor"]} if tension.get("origen") == "peticion" else {}
@@ -110,16 +110,16 @@ def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     except PeticionMal:
         raise malo from None
     except Parada as p:
-        raise Fallo("modelo_no_cuadra", f"Con lo de hoy, «{SIMULA}» ya no da lo mismo: {mensaje(p.codigo, p.valores)} "
-                                        "Pásala otra vez.") from None
+        raise Fallo("modelo_no_cuadra", f"With today's files, “{SIMULA}” no longer gives the same "
+                                        f"result: {mensaje(p.codigo, p.valores)} Run it again.") from None
     for datos, medida in L.medidas.values():                        # `simula` no le pide el volumen, y el juez sí
         if not numero(datos.get("volumen_mm3")):
-            raise Fallo("recibo_malo", f"{medida} no dice el volumen de su pieza: pasa otra vez «{PR.ROTULO['medir']}», y después "
-                                       f"«{SIMULA}».")
+            raise Fallo("recibo_malo", f"{medida} does not give the volume of its part: run "
+                                       f"“{PR.ROTULO['medir']}” again, and then “{SIMULA}”.")
     xml = MO.mjcf(L.c["nombre"], L.cuerpos, masas, L.c.get("gravedad", [0, 0, -1]),
                   {j: b["par"] for j, b in L.bloqueos.items()})
     if hashlib.sha256(xml.encode("utf-8")).hexdigest() != huella_xml:
-        raise Fallo("modelo_no_cuadra", f"El modelo que sale hoy no es el del recibo de «{SIMULA}», aunque sus ficheros "
-                                        "sean los mismos (será de otra versión de TALOS): pásala otra vez.")
+        raise Fallo("modelo_no_cuadra", f"The model that comes out today is not the one in the receipt of “{SIMULA}”, even though "
+                                        "its files are the same (it is probably from another version of TALOS): run it again.")
     return Origen(ruta, ruta_recibo, carpeta.huella(ruta_recibo)[0], r, S, G, L, masas, xml, {normal(e.ruta): e for e in pet.solidos},
                   pet.conjunto.sha256)

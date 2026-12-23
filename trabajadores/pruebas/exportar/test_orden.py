@@ -84,7 +84,7 @@ class Orden(ConProyecto):
 
     def test_sin_recibo_de_simula_dice_cual_pasar(self):
         (self.p / SIMULA).unlink()
-        self.falla("faltan_cargas", "Primero pasa «Se sostiene»", "las masas y las juntas")
+        self.falla("faltan_cargas", "Primero pasa «Se sostiene»", "the masses and the joints")
 
     def test_un_recibo_viejo_no_vale(self):
         with open(self.p / "piezas" / "muslo.step", "ab") as f:
@@ -93,11 +93,11 @@ class Orden(ConProyecto):
 
     def test_un_recibo_de_otro_modelo_no_vale(self):
         self.cambiar_recibo(lambda r: r["datos"]["mjcf"].update(sha256="0" * 64))
-        self.falla("modelo_no_cuadra", "«Se sostiene»", "pásala otra vez")
+        self.falla("modelo_no_cuadra", f"“{proyecto.SIMULA}”", "run it again")
 
     def test_un_recibo_a_otra_tension_no_vale(self):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
-        self.falla("modelo_no_cuadra", "ásala otra vez")
+        self.falla("modelo_no_cuadra", "un it again")
 
     def test_un_recibo_retocado_a_mano_no_se_entiende(self):
         bueno, medida = (self.p / SIMULA).read_bytes(), self.p / MEDIDA_TIBIA
@@ -110,18 +110,18 @@ class Orden(ConProyecto):
             with self.subTest(que):
                 (self.p / SIMULA).write_bytes(bueno)
                 self.cambiar_recibo(cambio)
-                self.falla("recibo_malo", "«Se sostiene» no se entiende", "pásala otra vez")
+                self.falla("recibo_malo", f"“{proyecto.SIMULA}” cannot be understood", "run it again")
         r = json.loads(medida.read_bytes())                          # y el de `medir`: `simula` no le pide el volumen
         del r["datos"]["volumen_mm3"]
         medida.write_text(json.dumps(r), encoding="utf-8")
         (self.p / SIMULA).write_bytes(bueno)
         self.cambiar_recibo(lambda r: [e.update(sha256=huella(medida.read_bytes()), bytes=medida.stat().st_size)
                                        for e in r["entradas"] if e["ruta"] == MEDIDA_TIBIA])
-        self.falla("recibo_malo", MEDIDA_TIBIA, "«Medidas y masa»")
+        self.falla("recibo_malo", MEDIDA_TIBIA, f"“{proyecto.PR.ROTULO['medir']}”")
 
     def test_si_no_hay_paso_de_tiempo_que_valga_no_se_exporta(self):
         with mock.patch.object(paso, "frecuencia", lambda _: 1.1e6):
-            self.falla("paso_imposible", "muy ligero", "1e-06 s")
+            self.falla("paso_imposible", "too light", "1e-06 s")
 
     def test_sin_sitio_en_el_disco_al_mallar_lo_dice(self):
         # OCCT solo dice que no ha escrito, no por qué
@@ -139,9 +139,9 @@ class Orden(ConProyecto):
     def test_una_junta_que_no_puede_girar_no_se_exporta_y_dice_cual(self):
         # MuJoCo lee `range="0 0"` como «sin límites»: la rodilla bloqueada daría vueltas enteras
         self.poner(cambiado("pata", lambda c: c["juntas"][1].update(limites_grados=[0, 0])))
-        self.falla("junta_sin_giro", "junta rodilla", "sin límites")
+        self.falla("junta_sin_giro", "Joint rodilla", "no limits")
         with mock.patch.object(proyecto, "con_giro", lambda L: None):                # y si llegara al juez
-            self.falla("no_cuadra", "la junta rodilla no tiene límites")
+            self.falla("no_cuadra", "joint rodilla has no limits")
 
     # -- lo que cambia mientras se exporta ---------------------------------------------------------------------------
     def test_si_algo_de_lo_que_usa_cambia_a_medias_no_se_exporta_y_dice_que(self):
@@ -153,7 +153,7 @@ class Orden(ConProyecto):
                 with self.assertRaises(Fallo) as e:
                     self.exportar(**{fase: cambio})
                 self.assertEqual("cargas_viejas", e.exception.codigo)
-                self.assertIn("Ha cambiado piezas/tibia.step mientras se exportaba", e.exception.texto)
+                self.assertIn("piezas/tibia.step changed during the export", e.exception.texto)
                 self.assertEqual(antes, self.bytes_de(self.todas))
                 tibia.write_bytes(buena)
 
@@ -168,7 +168,7 @@ class Orden(ConProyecto):
                 f = self.p / ruta
                 datos = f.read_bytes()
                 f.write_bytes(datos + b"\n")
-                with self.assertRaisesRegex(Fallo, f"Ha cambiado {re.escape(ruta)} mientras"):
+                with self.assertRaisesRegex(Fallo, f"{re.escape(ruta)} changed during"):
                     proyecto.sin_cambios(carpeta, copia)
                 f.write_bytes(datos)
         (self.p / "piezas" / "tibia.step").write_bytes(b"otra")       # entre elegir el recibo y copiarla
@@ -217,55 +217,55 @@ class Orden(ConProyecto):
             return trozo.replace(" ".join(v), " ".join([v[0], v[2], v[1], *v[3:]]))
         servo = 'geom name="servo_rodilla.cuerpo.0"'
         cambios = {
-            "una masa": ("pesa", suma("inertial", "mass", 0, 1e-8)),
-            "un centro": ("centro de masas", suma("inertial", "pos", 1, 1e-7)),
-            "una inercia": ("la inercia de tibia", suma("inertial", "fullinertia", 1, 1e-12, 1)),
-            "una inercia sin girar": ("la inercia de tibia", por(r"<inertial [^>]*>", girar_inercia, 1)),
-            "un eje al revés": ("no gira en su eje", por(r' axis="[^"]*"', lambda t: ' axis="0 -1 0"')),
-            "un punto de junta": ("no pasa por su punto", suma("joint", "pos", 0, 1e-6)),
+            "una masa": ("servo_rodilla weighs", suma("inertial", "mass", 0, 1e-8)),
+            "un centro": ("center of mass", suma("inertial", "pos", 1, 1e-7)),
+            "una inercia": ("the inertia of tibia", suma("inertial", "fullinertia", 1, 1e-12, 1)),
+            "una inercia sin girar": ("the inertia of tibia", por(r"<inertial [^>]*>", girar_inercia, 1)),
+            "un eje al revés": ("does not turn about its axis", por(r' axis="[^"]*"', lambda t: ' axis="0 -1 0"')),
+            "un punto de junta": ("does not go through its point", suma("joint", "pos", 0, 1e-6)),
             "un límite": ("jnt_range", suma("joint", "range", 1, 1e-6)),
             "la junta sin límites": ("jnt_limited", por("<joint ", lambda t: t + 'limited="false" ')),
-            "la consigna sin límites": ("la consigna de rodilla no tiene límites", por(
+            "la consigna sin límites": ("the target of rodilla has no limits", por(
                 "<position ", lambda t: t + 'ctrllimited="false" ')),
             "amortiguación": ("dof_damping", suma("joint", "damping", 0, 1e-6)),
-            "un muelle": ("el mismo par", por("<joint ", lambda t: t + 'stiffness="0.01" springref="1" ')),
-            "otra postura de partida": ("el mismo par", por("<joint ", lambda t: t + 'ref="0.1" ')),
+            "un muelle": ("the same torque", por("<joint ", lambda t: t + 'stiffness="0.01" springref="1" ')),
+            "otra postura de partida": ("the same torque", por("<joint ", lambda t: t + 'ref="0.1" ')),
             "un par": ("actuator_forcerange", suma("position", "forcerange", 1, 1e-6)),
             "la ganancia": ("actuator_gainprm", suma("position", "kp", 0, 1e-6)),
-            "la junta sin su par máximo": ("par máximo", por(r' actuatorfrcrange="[^"]*"', lambda t: "")),
-            "la junta con otro par máximo": ("par máximo", suma("joint", "actuatorfrcrange", 1, 1e-6)),
-            "la junta sin nombre": ("las juntas no coinciden", lambda xml: re.sub(
+            "la junta sin su par máximo": ("maximum torque", por(r' actuatorfrcrange="[^"]*"', lambda t: "")),
+            "la junta con otro par máximo": ("maximum torque", suma("joint", "actuatorfrcrange", 1, 1e-6)),
+            "la junta sin nombre": ("the joints do not match", lambda xml: re.sub(
                 r'joint( name)?="rodilla"', lambda m: f'joint{m[1] or ""}="otra"', xml)),
             "otro integrador": ("RK4", por(' integrator="RK4"', lambda t: "")),
-            "un paso largo": ("es largo", suma("option", "timestep", 0, 0.098)),
-            "la gravedad": ("la gravedad no va hacia -Z", suma("option", "gravity", 2, 1e-3)),
-            "la gravedad en otro eje": ("la gravedad no va hacia -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
-            "la gravedad ladeada": ("la gravedad no va hacia -Z", suma("option", "gravity", 0, 1e-6)),
-            "un cuerpo corrido": ("el sistema de todos", suma("body", "pos", 1, 1e-6)),
-            "un giro en la base": ("el sistema de todos", por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"')),
-            "un cuerpo de otro nombre": ("los cuerpos no son los mismos", lambda xml: xml.replace(
+            "un paso largo": ("is long for", suma("option", "timestep", 0, 0.098)),
+            "la gravedad": ("gravity does not point to -Z", suma("option", "gravity", 2, 1e-3)),
+            "la gravedad en otro eje": ("gravity does not point to -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
+            "la gravedad ladeada": ("gravity does not point to -Z", suma("option", "gravity", 0, 1e-6)),
+            "un cuerpo corrido": ("everyone's coordinate system", suma("body", "pos", 1, 1e-6)),
+            "un giro en la base": ("everyone's coordinate system", por(r"<body [^>]*", lambda t: t + ' quat="0 0 0 1"')),
+            "un cuerpo de otro nombre": ("the bodies are not the same", lambda xml: xml.replace(
                 'body name="tibia"', 'body name="otra"').replace('body2="tibia"', 'body2="otra"')),
-            "una forma de menos": ("no están todas", por(r' *<geom name="plato_1.cabeza".*\n', lambda t: "")),
-            "una forma en otro cuerpo": ("no va en servo_rodilla", mover("muslo", "tibia")),
+            "una forma de menos": ("some shape is missing", por(r' *<geom name="plato_1.cabeza".*\n', lambda t: "")),
+            "una forma en otro cuerpo": ("does not go in servo_rodilla", mover("muslo", "tibia")),
             "una caja movida": ("servo_rodilla.cuerpo.0", suma(servo, "pos", 0, 1e-6)),
             "una caja más grande": ("servo_rodilla.cuerpo.0", suma(servo, "size", 0, 1e-6)),
             "un cilindro torcido": ("servo_rodilla.salida.1", por(
                 r'<geom name="servo_rodilla.salida.1" [^>]*quat="[^"]*"', lambda t: re.sub(
                     'quat=.*', 'quat="0.7 0.71 0 0"', t))),
-            "la carga movida": ("carga.pie no está en su sitio", suma('geom name="carga.pie"', "pos", 0, 1e-6)),
-            "la carga en otro cuerpo": ("carga.pie no está en su sitio", mover("carga.pie", "muslo")),
-            "la carga con otro nombre": ("carga.mano no está en su sitio", lambda xml: xml.replace("carga.pie", "carga.mano")),
-            "un tornillo que choca": ("plato_1.cabeza choca", por(
+            "la carga movida": ("carga.pie is not in its place", suma('geom name="carga.pie"', "pos", 0, 1e-6)),
+            "la carga en otro cuerpo": ("carga.pie is not in its place", mover("carga.pie", "muslo")),
+            "la carga con otro nombre": ("carga.mano is not in its place", lambda xml: xml.replace("carga.pie", "carga.mano")),
+            "un tornillo que choca": ("plato_1.cabeza collides", por(
                 r'<geom name="plato_1.cabeza"', lambda t: t + ' contype="1"')),
-            "una malla que no choca": ("tibia.choque no choca", por(
+            "una malla que no choca": ("tibia.choque does not collide", por(
                 r'<geom name="tibia.choque"', lambda t: t + ' contype="0"')),
-            "la malla de otra pieza": ("la malla de muslo no es", por(r'mesh="muslo"', lambda t: 'mesh="tibia"')),
-            "una malla en milímetros": ("la malla de tibia no es", por(
+            "la malla de otra pieza": ("the mesh of muslo is not", por(r'mesh="muslo"', lambda t: 'mesh="tibia"')),
+            "una malla en milímetros": ("the mesh of tibia is not", por(
                 r'<mesh name="tibia"', lambda t: t + ' scale="1000 1000 1000"')),
-            "una malla movida": ("la malla de tibia no es", por(r'<geom name="tibia" ', lambda t: t + 'pos="0 0.0001 0" ')),
-            "una malla sin girar": ("la malla de tibia no es", por(
+            "una malla movida": ("the mesh of tibia is not", por(r'<geom name="tibia" ', lambda t: t + 'pos="0 0.0001 0" ')),
+            "una malla sin girar": ("the mesh of tibia is not", por(
                 r'<geom name="tibia" ', lambda t: t + 'quat="0.7071067811865476 0.7071067811865476 0 0" ')),
-            "un par sin excluir": ("se empujan", por(r" *<exclude .*\n", lambda t: "")),
+            "un par sin excluir": ("push each other", por(r" *<exclude .*\n", lambda t: "")),
         }
         escribir = mjcf.escribir
         for que, (motivo, cambio) in cambios.items():
@@ -279,7 +279,7 @@ class Orden(ConProyecto):
                     antes.append(xml != cambio(xml))
                     return cambio(xml)
                 with mock.patch.object(mjcf, "escribir", cambiado):
-                    self.falla("no_cuadra", "no es lo de «Se sostiene»", motivo)
+                    self.falla("no_cuadra", "does not match “Stands”", motivo)
                 self.assertEqual([True], antes)
 
     def test_el_juez_no_deja_pasar_un_stl_que_no_es_el_de_su_pieza(self):
@@ -298,9 +298,9 @@ class Orden(ConProyecto):
             t["vertices"][..., 1] += 1e-4
             return t
         for que, (motivo, cambio) in {
-                "movido 0,1 mm": ("la malla de tibia no es", mover),
-                "con caras de menos": ("la malla de tibia no cierra", lambda t: t[: len(t) * 3 // 4]),
-                "con una cara de menos": ("la malla de tibia no cierra", lambda t: t[1:])}.items():
+                "movido 0,1 mm": ("the mesh of tibia is not", mover),
+                "con caras de menos": ("the mesh of tibia is not closed", lambda t: t[: len(t) * 3 // 4]),
+                "con una cara de menos": ("the mesh of tibia is not closed", lambda t: t[1:])}.items():
             with self.subTest(que), estropear(cambio):
                 self.falla("no_cuadra", motivo)
 
@@ -308,7 +308,7 @@ class Orden(ConProyecto):
         from talos_trabajadores.exportar import robot
         for giro in ({"eje": [-1.0, 0.0, 0.0], "grados": -90.0}, {"eje": [-1.0, 0.0, 0.0], "grados": 89.999}, None):
             with self.subTest(giro), mock.patch.object(robot, "hacia_abajo", lambda g: giro):
-                self.falla("no_cuadra", "gravedad")
+                self.falla("no_cuadra", "the turn does not take the gravity of the assembly to -Z")
 
     # -- lo que deja -------------------------------------------------------------------------------------------------
     def test_lo_mismo_da_los_mismos_bytes_tambien_en_otro_sitio(self):

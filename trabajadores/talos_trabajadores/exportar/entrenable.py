@@ -56,27 +56,27 @@ class Dicho:
     def cuadra(self, L):
         """Para si lo dicho no es de ese conjunto (simula.operacion.Lectura), con todo lo que falla."""
         piezas = {p["id"] for p in L.c["piezas"]}
-        mal = [f"«{x}», que hace de {de}, no es una pieza del conjunto" for de, x in
-               (("base", self.base), *((f"pie {k}", self.pies[k]) for k in PIES)) if x not in piezas]
+        mal = [f"“{x}”, given as {de}, is not a part of the assembly" for de, x in
+               (("base", self.base), *((f"foot {k}", self.pies[k]) for k in PIES)) if x not in piezas]
         if not mal:
             self.base, self.pies = L.cuerpo(self.base), {k: L.cuerpo(x) for k, x in self.pies.items()}
             if len({self.base, *self.pies.values()}) < 3:
-                mal.append("la base y los dos pies tienen que ser tres cuerpos distintos, y alguno va unido a otro")
+                mal.append("the base and the two feet have to be three different bodies, and one of them is connected to another")
         hay = {j["id"]: j for j in L.c["juntas"]}
         dichas = [j["id"] for j in self.juntas]
-        mal += [f"no hay ninguna junta «{x}»" for x in dict.fromkeys(dichas) if x not in hay]
-        mal += [f"la junta «{x}» está dos veces" for x in dict.fromkeys(dichas) if dichas.count(x) > 1]
+        mal += [f"there is no joint “{x}”" for x in dict.fromkeys(dichas) if x not in hay]
+        mal += [f"joint “{x}” appears twice" for x in dict.fromkeys(dichas) if dichas.count(x) > 1]
         sin = [x for x in hay if x not in dichas]
         if sin:
-            mal.append(f"falta{'n' * (len(sin) > 1)} en «juntas»: {', '.join(sin)}")
+            mal.append(f"joint{'s' * (len(sin) > 1)} missing from `juntas`: {', '.join(sin)}")
         for j in self.juntas:
             if j["id"] in hay:
                 a, b = hay[j["id"]]["limites_grados"]
                 if not a <= j["postura_grados"] <= b:
-                    mal.append(f"la postura de «{j['id']}», {j['postura_grados']:g}°, se sale de sus límites ({a:g}° a {b:g}°)")
+                    mal.append(f"the pose of “{j['id']}”, {j['postura_grados']:g}°, is outside its limits ({a:g}° to {b:g}°)")
         g = np.asarray(L.c.get("gravedad", [0, 0, -1]), dtype=float)
         if np.linalg.norm(np.cross(self.delante, g)) < 1e-6 * np.linalg.norm(self.delante) * np.linalg.norm(g):
-            mal.append("«delante» va hacia arriba o hacia abajo, y tiene que ir hacia donde anda")
+            mal.append("`delante` points up or down, and it has to point where the robot walks")
         _para(self.ruta, mal)
 
 
@@ -87,7 +87,7 @@ def _bad_declaration(text: str) -> PeticionMala:
 
 def _para(ruta: str, mal: list):
     if mal:
-        raise _bad_declaration(f"Con {ruta} no se puede preparar el robot para entrenar: {'; '.join(mal)}.")
+        raise _bad_declaration(f"With {ruta} the robot cannot be prepared for training: {'; '.join(mal)}.")
 
 
 def _read(folder, path: str) -> bytes | None:
@@ -105,58 +105,58 @@ def _parse(path: str, data: bytes) -> tuple:
 
     def no_repeats(pairs: list) -> dict:
         x = dict(pairs)
-        where = f" en la junta «{x['id']}»" if isinstance(x.get("id"), str) else ""
-        repeated.extend(f"«{k}» está dos veces{where}" for k, n in Counter(k for k, _ in pairs).items() if n > 1)
+        where = f" in joint “{x['id']}”" if isinstance(x.get("id"), str) else ""
+        repeated.extend(f"`{k}` appears twice{where}" for k, n in Counter(k for k, _ in pairs).items() if n > 1)
         return x
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=no_repeats, parse_int=float), repeated
     except UnicodeDecodeError:
-        wrong = "no es texto UTF-8"
+        wrong = "it is not UTF-8 text"
     except json.JSONDecodeError as e:
-        wrong = f"no es JSON (línea {e.lineno}, columna {e.colno}: {e.msg})"
+        wrong = f"it is not JSON (line {e.lineno}, column {e.colno}: {e.msg})"
     except RecursionError:
-        wrong = "tiene demasiados niveles, uno dentro de otro"
-    raise _bad_declaration(f"Con {path} no se puede preparar el robot para entrenar: {wrong}.")
+        wrong = "it has too many levels, one inside another"
+    raise _bad_declaration(f"With {path} the robot cannot be prepared for training: {wrong}.")
 
 
 def leer(carpeta, ruta: str, copy) -> Dicho:
     """El fichero del proyecto (generar.proyecto.Carpeta), si dice todo lo que tiene que decir. It is read once and left in `copy`, with
     the other inputs: if it changes afterwards, proyecto.sin_cambios sees it."""
     if ruta.encode("utf-8", "replace").decode("utf-8") != ruta:
-        raise _bad_declaration(f"The name «{ruta}» cannot be written in UTF-8: rename the file.")
+        raise _bad_declaration(f"The name “{ruta}” cannot be written in UTF-8: rename the file.")
     data = _read(carpeta, ruta)
     if data is None:
-        raise _bad_declaration(f"No está o no se puede leer {ruta}: tiene que ser un JSON del proyecto con lo que TALOS no sabe del robot "
-                               f"({', '.join(sorted(CAMPOS))}). Cómo es: trabajadores/README.md, «Export».")
+        raise _bad_declaration(f"{ruta} is missing or cannot be read: it has to be a JSON file of the project with what TALOS does not "
+                               f"know about the robot ({', '.join(sorted(CAMPOS))}). What it looks like: trabajadores/README.md, “Export”.")
     x, mal = _parse(ruta, data)
     if not isinstance(x, dict):
-        _para(ruta, ["no es un objeto, { … }"])
+        _para(ruta, ["it is not an object, { … }"])
     if x.get("formato") != DICHO:
-        _para(ruta, [f"su «formato» no es {DICHO}"])
-    mal += [f"no dice «{k}»" for k in ("base", "delante", "pies", "juntas") if k not in x]
-    mal += [f"sobra «{k}»" for k in x if k not in CAMPOS]
+        _para(ruta, [f"its `formato` is not {DICHO}"])
+    mal += [f"it does not say `{k}`" for k in ("base", "delante", "pies", "juntas") if k not in x]
+    mal += [f"`{k}` should not be there" for k in x if k not in CAMPOS]
     if "base" in x and not isinstance(x["base"], str):
-        mal.append("«base» no es el nombre de una pieza")
+        mal.append("`base` is not the name of a part")
     v = x.get("delante", [1, 0, 0])
     if not (isinstance(v, list) and len(v) == 3 and all(numero(a) for a in v) and any(v)):
-        mal.append("«delante» no es una dirección, [x, y, z]")
+        mal.append("`delante` is not a direction, [x, y, z]")
     pies = x.get("pies", dict.fromkeys(PIES, ""))
     if not (isinstance(pies, dict) and set(pies) == set(PIES) and all(isinstance(p, str) for p in pies.values())):
-        mal.append("«pies» no dice cuál es «izq» y cuál es «der», y nada más")
+        mal.append("`pies` does not say which one is `izq` and which one is `der`, and nothing else")
     juntas = x.get("juntas", [])
     if not isinstance(juntas, list):
-        mal.append("«juntas» no es una lista")
+        mal.append("`juntas` is not a list")
         juntas = []
     for i, j in enumerate(juntas):
         if not (isinstance(j, dict) and isinstance(j.get("id"), str)):
-            mal.append(f"la junta {i + 1} de la lista no tiene «id»")
+            mal.append(f"joint {i + 1} of the list has no `id`")
             continue
-        mal += [f"la junta «{j['id']}» no dice «{k}»" for k in ("grupo", "postura_grados") if k not in j]
-        mal += [f"a la junta «{j['id']}» le sobra «{k}»" for k in j if k not in DE_JUNTA]
+        mal += [f"joint “{j['id']}” does not say `{k}`" for k in ("grupo", "postura_grados") if k not in j]
+        mal += [f"joint “{j['id']}” has `{k}`, which should not be there" for k in j if k not in DE_JUNTA]
         if "grupo" in j and j["grupo"] not in GRUPOS:
-            mal.append(f"el grupo de «{j['id']}» no es {', '.join(GRUPOS[:-1])} ni {GRUPOS[-1]}")
+            mal.append(f"the group of “{j['id']}” is not {', '.join(GRUPOS[:-1])} or {GRUPOS[-1]}")
         if "postura_grados" in j and not numero(j["postura_grados"]):
-            mal.append(f"la postura de «{j['id']}» no es un número")
+            mal.append(f"the pose of “{j['id']}” is not a number")
     _para(ruta, mal)
     copied = copy.raiz / normal(ruta)
     copied.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +196,8 @@ def _a_su_lado(r: Robot, dicho: Dicho):
         return (_desde(r.cuerpos[n], *puestos[n], IZQUIERDA) - _desde(r.cuerpos[n], *puestos[n], -IZQUIERDA)) / 2
     izq, der = (lado(dicho.pies[k]) for k in PIES)
     if not izq - der > NIVEL_M:
-        _para(dicho.ruta, ["el pie izquierdo no queda a la izquierda del derecho: o están cambiados en «pies», o «delante» va hacia atrás"])
+        _para(dicho.ruta, ["the left foot is not to the left of the right one: either "
+                           "they are swapped in `pies`, or `delante` points backwards"])
 
 
 def _desde(cu, R, t, eje) -> float:
@@ -223,14 +224,14 @@ def _altura(r: Robot, dicho: Dicho) -> float:
     bajos = de_pie(r, dicho.postura)
     izq, der = (bajos[dicho.pies[k]] for k in PIES)
     if abs(izq - der) > NIVEL_M:
-        alto = "izquierdo" if izq > der else "derecho"
-        raise _bad_declaration(f"En la postura de {dicho.ruta}, con {dicho.base} derecho, el pie {alto} queda "
-                               f"{abs(izq - der) * 1000:.1f} mm más alto que el otro: no está de pie. Cambia «postura_grados».")
+        alto = "left" if izq > der else "right"
+        raise _bad_declaration(f"In the pose of {dicho.ruta}, with {dicho.base} upright, the {alto} foot is "
+                               f"{abs(izq - der) * 1000:.1f} mm higher than the other: it is not standing. Change `postura_grados`.")
     suelo = min(izq, der)
     n = min(bajos, key=bajos.get)
     if bajos[n] < suelo:
-        raise _bad_declaration(f"En la postura de {dicho.ruta}, {n} queda {(suelo - bajos[n]) * 1000:.1f} mm por debajo de los pies: no "
-                               "está de pie. Cambia «postura_grados» o mira cuáles son los pies.")
+        raise _bad_declaration(f"In the pose of {dicho.ruta}, {n} is {(suelo - bajos[n]) * 1000:.1f} mm below the "
+                               "feet: it is not standing. Change `postura_grados` or check which ones are the feet.")
     return float(r.cuerpos[dicho.base].origen[2] - suelo)
 
 
@@ -239,7 +240,7 @@ def _se_empujan(modelo, postura: dict) -> list:
     datos = mj.MjData(modelo)
     for n, q in postura.items():
         datos.qpos[modelo.joint(n).qposadr[0]] = q
-    return [f"{a} y {b} se tocan en la postura de pie y se empujan ({x[0]:.2f} mm)" for (a, b), x in
+    return [f"{a} and {b} touch in the standing pose and push each other ({x[0]:.2f} mm)" for (a, b), x in
             sorted(choques._tocan(modelo, datos).items())]
 
 
@@ -257,10 +258,11 @@ def componer(o, r: Robot, dicho: Dicho, rutas: dict, modelo, cargas: str) -> dic
                      "grupo": j["grupo"]} for j in dicho.juntas],
          "pies": {k: rutas["cuerpos"][dicho.pies[k]] for k in PIES}}
     if len(voltios) == 1:                                          # con dos motores a tensiones distintas no hay una del robot
-        x["alimentacion"] = {"nominal_V": voltios[0], "origen": "la tensión con que «Se sostiene» eligió el par de bloqueo"}
+        x["alimentacion"] = {"nominal_V": voltios[0], "origen": "the voltage at which “Stands” took the stall torque"}
     x["origen"] = {"herramienta": "talos_trabajadores.exportar", "version": __version__, "supuestos": [
-        f"la base, hacia dónde mira, los pies, la postura y el orden y el grupo de las juntas: lo dice {dicho.ruta} (sha256 {dicho.sha256})",
-        cargas, "masas, motores y lo que no cubre: lo de exportado.json, en esta misma carpeta",
+        "the base, which way it faces, the feet, the pose and the order and "
+        f"group of the joints: {dicho.ruta} says so (sha256 {dicho.sha256})",
+        cargas, "masses, motors and what it does not cover: what exportado.json says, in this same folder",
         *_se_empujan(modelo, dicho.postura)]}
     return x
 

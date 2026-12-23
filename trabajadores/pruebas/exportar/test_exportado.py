@@ -281,7 +281,7 @@ class Empujones(ConProyecto):
         self.assertEqual(0, e.datos().ncon)
         self.assertEqual({("servo_rodilla", "tibia")}, set(choques.montado(self.sin_excluir(e, "servo_rodilla", "tibia"))))
         [x] = e.json["excluidos"]
-        self.assertEqual((["servo_rodilla", "tibia"], "los une la junta rodilla"), (x["cuerpos"], x["motivo"]))
+        self.assertEqual((["servo_rodilla", "tibia"], "joint rodilla connects them"), (x["cuerpos"], x["motivo"]))
         self.assertGreater(x["penetracion_mm"], 1)
 
     def test_lo_que_se_toca_montado_sin_unirlo_una_junta_se_excluye_y_se_dice(self):
@@ -290,7 +290,7 @@ class Empujones(ConProyecto):
         self.assertEqual(0, e.datos().ncon)
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}
         self.assertEqual([("pelvis", "muslo"), ("muslo", "tibia"), ("pelvis", "tibia")], list(x))
-        self.assertIn("se tocan montados", x["pelvis", "tibia"]["motivo"])
+        self.assertIn("touch when assembled", x["pelvis", "tibia"]["motivo"])
         self.assertAlmostEqual(4, x["pelvis", "tibia"]["penetracion_mm"], delta=0.05)
         self.assertIn("tibia.choque", x["pelvis", "tibia"]["formas"])
         self.assertEqual({("pelvis", "tibia")}, set(choques.montado(self.sin_excluir(e, "pelvis", "tibia"))))
@@ -404,7 +404,7 @@ class Avisos(ConProyecto):
         # con 50 kg en el pie: se puede querer ver cómo cae, pero no por sorpresa
         e = self.exportar(cambiado("rodilla", lambda c: c["cargas"][0].update(masa_g=50_000)))
         self.assertEqual(("falla", "no_sostiene"), (e.json["simula"]["veredicto"], e.json["simula"]["codigo"]))
-        self.assertEqual([f"«Se sostiene» da «falla»: {e.json['simula']['mensaje']}"], e.json["avisos"])
+        self.assertEqual([f"“Stands” says “fails”: {e.json['simula']['mensaje']}"], e.json["avisos"])
 
     def test_un_paso_de_tiempo_muy_corto_se_avisa(self):
         self.assertEqual([], self.exportar(ficheros("pata")).json["avisos"])          # 0,5 ms
@@ -412,7 +412,7 @@ class Avisos(ConProyecto):
         e = self.exportar(cambiado("cadena", lambda c: c.update(cargas=[]), gramos={PC.MEDIDAS["tibia"]: 0.001}))
         self.assertEqual(2e-5, e.json["paso"]["s"])
         [aviso] = e.json["avisos"]
-        self.assertIn("2e-05 s, 50000 pasos por cada segundo", aviso)
+        self.assertIn("2e-05 s, 50000 steps for each second", aviso)
 
     def test_lo_que_avisa_mujoco_se_dice(self):
         montado = choques.montado
@@ -424,7 +424,7 @@ class Avisos(ConProyecto):
             return montado(modelo, **k)
         with mock.patch.object(choques, "montado", con_susto):
             [aviso] = self.exportar(ficheros("rodilla")).json["avisos"]
-        self.assertRegex(aviso, "^MuJoCo avisa: .*QPOS")
+        self.assertRegex(aviso, "^MuJoCo warns: .*QPOS")
 
 
 class Mallas(ConProyecto):
@@ -438,7 +438,7 @@ class Mallas(ConProyecto):
         self.assertEqual(fina["muslo"], p["muslo"])
         self.assertGreater(p["tibia"]["tolerancia_mm"], 0.05)
         self.assertLessEqual(p["tibia"]["triangulos"], tope)
-        self.assertEqual([f"tibia: la malla va a {p['tibia']['tolerancia_mm']:g} mm y no a 0.05, para que MuJoCo la lea"],
+        self.assertEqual([f"tibia: the mesh is at {p['tibia']['tolerancia_mm']:g} mm and not at 0.05, so that MuJoCo can read it"],
                          e.json["avisos"])
 
     def test_la_envolvente_dice_cuanto_rellena(self):
@@ -470,7 +470,7 @@ class Carpetas(ConProyecto):
                           "nombre": "rodilla"}, x["conjunto"])
         self.assertEqual((SIMULA, huella(ficheros("rodilla")[SIMULA]), r["codigo"], r["veredicto"], r["version_orden"]),
                          tuple(x["simula"][k] for k in ("ruta", "sha256", "codigo", "veredicto", "version_orden")))
-        self.assertIn("demostración", x["que_es"])
+        self.assertIn("demonstration", x["que_es"])
         self.assertIn("mujoco", [h["nombre"] for h in x["herramientas"]])
         self.assertTrue(x["supuestos"] and x["no_cubre"])
 
