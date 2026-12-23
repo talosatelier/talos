@@ -882,8 +882,8 @@ fn un_conjunto_que_no_cuenta_por_su_sitio_su_extension_o_su_formato_se_avisa() {
     let otro = entero.replace("talos-conjunto/1", "talos-conjunto/2");
     assert!(sin_formato != entero && otro != entero);
     for (rel, texto, dice) in [
-        ("conjuntos/de_pie.json", &entero, "raíz"),
-        ("conjuntos/2026/v2/de_pie.json", &entero, "raíz"),
+        ("conjuntos/de_pie.json", &entero, "project root"),
+        ("conjuntos/2026/v2/de_pie.json", &entero, "project root"),
         ("de_pie.JSON", &entero, ".json"),
         ("de_pie.json", &sin_formato, "talos-conjunto/1"),
         ("de_pie.json", &otro, "talos-conjunto/2"),
