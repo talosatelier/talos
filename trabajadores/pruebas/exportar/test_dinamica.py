@@ -20,7 +20,7 @@ from pxr import Sdf, Usd, UsdPhysics
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.exportar import juez, juez_usd, mjcf, robot, usd
 
-from ._comun import CONJUNTO, G, P2, PA, PETICIONES, SIMULA, ConProyecto, R
+from ._comun import CONJUNTO, G, P2, PA, PETICIONES, SIMULA, ConProyecto, R, bipedo, declaracion
 from ._comun import proyecto as ficheros
 
 # Las de la ficha del XL330 (BAM m1) a mano, sin pasar por el código: par de 0,52 N·m a 49,8° y kt²/R + viscoso
@@ -266,6 +266,53 @@ class Dice(ConProyecto):
             self.assertEqual(pide, "ganó energía ella sola" in s.comment)
             self.assertIn("una demostración, no una prueba", s.comment)
             shutil.rmtree(self.p)
+
+
+class MotorsAndBase(ConProyecto):
+    """What is said about the motors and what is said about the base, together: three kinds of robot by three ways of exporting it."""
+    WAYS = {"fixed": None, "free": {"base_libre": True}, "trainable": {"entrenable": "para_entrenar.json"}}
+
+    @staticmethod
+    def biped(measured: tuple) -> dict:
+        """The biped of the tests, with those servos measured."""
+        f = {k: v for k, v in bipedo().items() if k not in (SIMULA, PA.CARGAS)}
+        c = json.loads(f[CONJUNTO])
+        datasheet = json.loads(f[c["componentes"][0]["ficha"]])
+        datasheet["actuador"]["dinamica"] = dinamica()
+        datasheet["fuentes"].append(next(x for x in json.loads(R.texto_ficha())["fuentes"] if x["id"] == "bam"))
+        f["fichas/measured.json"] = R.texto_json(datasheet)
+        for x in c["componentes"]:
+            if x["id"] in measured:
+                x["ficha"] = "fichas/measured.json"
+        f[CONJUNTO] = R.texto_json(c)
+        ask = {**PETICIONES["cadena"], "solidos": [p["solido"] for p in c["piezas"]], "fichas": sorted({x["ficha"] for x in c["componentes"]}),
+               "medidas": [k for k in f if k.startswith("medidas/")]}
+        return {**f, **PA.simulacion(f, ask), "para_entrenar.json": R.texto_json(declaracion())}
+
+    def test_both_things_are_said_whatever_the_motors_and_the_base(self):
+        servos = ("s_cadera_i", "s_cadera_d", "s_tobillo_i", "s_tobillo_d")
+        for motors, measured in (("all", servos), ("some", servos[:1]), ("none", ())):
+            shutil.rmtree(self.p, ignore_errors=True)
+            self.poner(self.biped(measured))
+            for base, options in self.WAYS.items():
+                with self.subTest(motors=motors, base=base):
+                    x = json.loads((self.hacer(None, False, "usd", options) / "exportado.json").read_bytes())
+                    step, free = x["paso"]["que_es"], base != "fixed"
+                    self.assertEqual(motors == "all", "con los números del XL330" in step)
+                    self.assertEqual(motors != "all", "está elegido para RK4" in step)
+                    self.assertEqual(motors == "all", "RK4 no hace falta" in step)
+                    self.assertEqual(free, "Con la base suelta, ese paso ya cuenta" in step)
+                    self.assertEqual(free, "`use_mujoco_contacts=False`" in step)
+                    # without damping and with the base free it can gain energy; with every motor measured, it did not
+                    self.assertEqual(free and motors != "all", "de 134 a 691 mJ" in step)
+                    self.assertEqual(free and motors == "all", "Con la base suelta, tampoco" in step)
+                    self.assertEqual(motors != "none", "motores" in x)
+                    limits = " ".join(x["no_cubre"])
+                    self.assertEqual({"all": 0, "some": 3, "none": 0}[motors], len(re.findall(
+                        "cadera_d|tobillo_i|tobillo_d", next((t for t in x["no_cubre"] if t.startswith("amortiguación")), ""))))
+                    self.assertEqual(motors != "none", "TALOS no lo ha comprobado" in limits)
+                    self.assertEqual(free, "la base, suelta" in " ".join(x["supuestos"]))
+                    self.assertEqual(free, "el suelo: no lo lleva" in limits)
 
 
 class LosJueces(ConProyecto):

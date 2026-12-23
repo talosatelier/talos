@@ -944,7 +944,8 @@ and a three-servo leg, standing and hanging:
 
 **In Isaac Lab 3.0.0** (its Newton, on the CPU, two robots at a time, same day), the 15-servo robot is loaded the usual way (`UsdFileCfg`), with its
 joints, limits and mass; `fix_root_link` holds it still, and with the base fixed Isaac Lab refuses («Cannot fix non-rigid articulation root»).
-Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which this file does not carry), it lands on its
+Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which the file carries if the motor's
+datasheet has them), it lands on its
 feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it had tipped over by 2 s. Two things to know:
 
 - It takes for a contact whatever is within 10 mm: standing, 166; with `contactGap` 0, 16.
@@ -953,7 +954,22 @@ feet and is still standing at 5 s, with all of its weight on them; without the d
 
 **Which contacts with which integrator.** If the file's motors carry no damping, either `integrator="rk4"` with the solver's own
 contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains
-energy when it lands**: let go from 20 mm, the 15-servo robot bounced more than 80 mm, with 2.6 times the energy it had.
+energy when it lands**: let go from 20 mm, the 15-servo robot, without damping, bounced more than 80 mm, with 2.6 times the energy it had.
+
+**Free and without damping, RK4 is not enough either.** That RK4 gains no energy was measured with the base fixed. In MuJoCo, on
+23-12-2026, with the USD read back, at its own step, let go 20 mm above the ground:
+
+| Robot | Joints away from the setpoint | Energy, at the start → the most in 3 s |
+|---|---|---|
+| Four servos, none with damping | 0° and 2° | does not gain |
+| the same | 5° | 95 → 99 mJ |
+| the same | 10° | 134 → 691 mJ; with a step 16 times shorter, 134 → 291 mJ in 1.5 s |
+| Four servos, two with damping | 5° | does not gain |
+| the same | 10° | 106 → 147 mJ; floating, with no gravity or contacts, 7.5 % |
+| Four servos, all with the XL330's numbers | 10° | does not gain (0.3 %); floating, nothing, with any integrator up to 10 ms |
+
+With `implicitfast` and some motor without damping, floating, the simulation blows up. So a robot that is going to be let go needs damping
+in every motor: from its datasheet, or put there by whoever simulates it. `exportado.json` says which of the two cases it is.
 
 Not tried: PhysX, the GPU, a robot trained with them.
 

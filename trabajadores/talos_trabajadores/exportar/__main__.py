@@ -211,6 +211,8 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     x = exportado.componer(o, conjunto, sin_cargas, r, hechas, medidas, excluidos, al_girar, list(dict.fromkeys(avisos)))
     if formato == "usd":
         x = exportado.en_usd(x, rutas, usd.version())
+    x = exportado.con_motores(x, o, r, formato)                        # before the base: it replaces what is said about the step
+    if formato == "usd":
         if suelto:
             prims = usd.prims(nueva / "robot.usdc")
             x = exportado.sin_sujetar(x, base, prims["cuerpos"][base], escrito, cortas)
@@ -220,7 +222,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             juez_entrenable.juzgar(nueva, o, dicho, giro)
             x = exportado.para_entrenar(x, dicho)
         shutil.rmtree(sitio)
-    exportado.guardar(nueva, exportado.con_motores(x, o, r, formato))
+    exportado.guardar(nueva, x)
 
 
 def _excluir(r, tocan: dict) -> list:

@@ -189,19 +189,30 @@ SUELTA_USD = [
     "centro de masas; y que lo que choca de cada malla son vértices suyos, 64 como mucho, y cuánto le falta",
     "el paso de tiempo, también con la base suelta, en MuJoCo"]
 PASO_SUELTO = (" Con la base suelta, ese paso ya cuenta con que ella también se mueve. Y al caer importan los contactos: RK4, con los del "
-               "propio `SolverMuJoCo`, que son los de serie. Con los de Newton (`use_mujoco_contacts=False`) y RK4, un robot de 15 servos soltado "
-               "de 20 mm rebotó más de 80 mm y acabó con más del doble de energía; con ellos y `implicitfast`, no, pero ahí los motores necesitan "
-               "amortiguación. Medido el 23-12-2026 en Newton 1.6.1.")
+               "propio `SolverMuJoCo`, que son los de serie. Con los de Newton (`use_mujoco_contacts=False`) y RK4, un robot de 15 servos sin "
+               "amortiguación, soltado de 20 mm, rebotó más de 80 mm y acabó con más del doble de energía; con ellos y `implicitfast`, no, pero "
+               "ahí los motores necesitan amortiguación. Medido el 23-12-2026 en Newton 1.6.1.")
+# measured in MuJoCo, with the USD read back: the four-servo biped and the three-body chain of the tests
+SUELTO_SIN_AMORTIGUAR = (" Lo de que no gana energía es con la base fija. Suelta, un robot con algún motor sin amortiguación sí puede ganarla él "
+                         "solo, también con RK4 y su paso: uno de cuatro servos, soltado de 20 mm con las juntas a 10° de la consigna, pasó de "
+                         "134 a 691 mJ en 3 s; con dos de los cuatro amortiguados, de 106 a 147. Con ellas a 2° o menos, el primero no ganó. "
+                         "Hay que ponerle la amortiguación que le falta. Medido el 23-12-2026 en MuJoCo.")
+SUELTO_AMORTIGUADO = (" Con la base suelta, tampoco: dos robots con esos números, de cuatro servos y de dos, no ganaron nada flotando, sin "
+                      "gravedad ni contactos, desde hasta 40° de la consigna, ni a 10 ms. Al caer al suelo desde 20 mm, el choque sí da algo: "
+                      "con RK4, un 0,3 % como mucho de lo que cuesta subirlos 100 mm; con `implicitfast`, un 1 % a 2 ms y un 5 % a 10 ms. "
+                      "Medido el 23-12-2026 en MuJoCo.")
 DE_ENTRENAR = ("`entrenable.json`, leído del disco, contra el USD, el conjunto y lo declarado: masa, base, pies, juntas (orden, límites, motor "
                "y postura), que mire hacia +X y que de pie los dos pies estén en el suelo y nada lo atraviese")
 
 
 def sin_sujetar(x: dict, base: str, prim: str, r, cortas: dict) -> dict:
-    """Lo de `en_usd`, con la base suelta. `r`: el robot ya suelto; `cortas`: pieza → mm que le faltan a lo que choca de ella."""
+    """Lo de `en_usd` (ya con_motores), con la base suelta. `r`: el robot ya suelto; `cortas`: pieza → mm que le faltan a lo que choca de ella."""
     def otra(lineas: list) -> list:
         return [next((t for como, t in SUELTA.items() if n.startswith(como)), n) for n in lineas]
+    undamped = [cu.junta.dinamica is None for cu in r.cuerpos.values() if cu.junta is not None]
+    energy = "" if not undamped else SUELTO_SIN_AMORTIGUAR if any(undamped) else SUELTO_AMORTIGUADO
     return {**x, "base": {"cuerpo": base, "prim": prim, "libre": True, "origen_m": [float(v) for v in r.cuerpos[base].origen]},
-            "paso": {**x["paso"], "que_es": x["paso"]["que_es"] + PASO_SUELTO},
+            "paso": {**x["paso"], "que_es": x["paso"]["que_es"] + energy + PASO_SUELTO},
             "piezas": [{**p, "envolvente_corta_mm": round(cortas[p["id"]], 4)} for p in x["piezas"]],
             "comprobado": [*x["comprobado"], *SUELTA_USD], "supuestos": otra(x["supuestos"]), "no_cubre": otra(x["no_cubre"])}
 
