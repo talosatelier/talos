@@ -42,7 +42,7 @@ class Servidor:
                 if "error" in r:
                     sys.exit(f"{metodo}: {r['error']}")
                 return r["result"]
-        sys.exit(f"{metodo}: el servidor se ha cerrado (código {self.p.wait()})")
+        sys.exit(f"{metodo}: the server has closed (code {self.p.wait()})")
 
     def herramienta(self, nombre: str, argumentos: dict) -> dict:
         return self.pedir("tools/call", {"name": nombre, "arguments": argumentos})["structuredContent"]
@@ -55,7 +55,7 @@ def main() -> int:
     a = p.parse_args()
     base = a.proyecto.resolve()
     s = Servidor([a.servidor, "--raiz", str(base)])
-    print("herramientas:", ", ".join(h["name"] for h in s.pedir("tools/list", {})["tools"]))
+    print("tools:", ", ".join(h["name"] for h in s.pedir("tools/list", {})["tools"]))
     mal = 0
     for que, orden in CADENA:
         t0 = time.monotonic()
@@ -76,7 +76,7 @@ def main() -> int:
             shutil.copyfile(ruta.parent / "salida" / "cargas.json", base / "cargas.json")
     s.p.stdin.close()
     codigo = s.p.wait(30)
-    print("Las cinco pruebas han corrido por MCP y ninguna falla." if not mal else "Algo ha fallado.", f"(servidor: {codigo})")
+    print("The five checks have run through MCP and none fails." if not mal else "Something has failed.", f"(server: {codigo})")
     return mal
 
 
