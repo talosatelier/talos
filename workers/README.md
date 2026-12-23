@@ -951,8 +951,8 @@ And the same if, in that pose and with the trunk upright, the feet are more than
 - The robot is turned so that `forward` goes to +X; its left is +Y.
 - It hangs from the declared trunk. In an assembly that stands, the base is a foot (`simulate` needs something still), so some joints end
   up the other way round: their axis is reversed, and every angle and limit means the same as in the assembly.
-- `trainable.json`, in metres, kilograms and radians: mass, base (with the height of its origin when it stands), joints (prim, motor, limits,
-  pose, group), feet, the voltage `simulate` took the stall torque at, and, in `origin.assumptions`, what was declared and which bodies
+- `trainable.json`, in metres, kilograms and radians: mass, base (with the height of its origin when it stands), joints (prim, `actuator`: the
+  name of its datasheet, limits, pose, group), feet, the voltage `simulate` took the stall torque at, and, in `origin.assumptions`, what was declared and which bodies
   would push each other in that pose. The paths are relative to the robot.
 
 **Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the

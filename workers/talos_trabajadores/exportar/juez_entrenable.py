@@ -24,7 +24,7 @@ NIVEL_M = 0.0005
 ASOMA = 0.05
 CLAVES = {"format", "usd", "mass_kg", "base", "joints", "feet", "origin"}
 DE_BASE, DE_ORIGEN = {"body", "free", "initial_height_m"}, {"tool", "version", "assumptions"}
-DE_JUNTA = {"name", "prim", "engine", "limit_rad", "pose_rad", "group"}
+DE_JUNTA = {"name", "prim", "actuator", "limit_rad", "pose_rad", "group"}
 VUELTA = np.linspace(0, 2 * np.pi, 1440, endpoint=False)
 BORDE = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in VUELTA])
 
@@ -83,8 +83,8 @@ def _juntas(juntas: list, L, dicho, es):
             raise _mal(f"the limits of {n} in trainable.json are not its own")
         if abs(j["pose_rad"] - np.radians(suya["pose_deg"])) > RAD:
             raise _mal(f"the pose of {n} is not the declared one")
-        if j["group"] != suya["group"] or j["engine"] != L.fichas[del_conjunto[n]["actuator"]]["name"]:
-            raise _mal(f"the group or the motor of {n} are not its own")
+        if j["group"] != suya["group"] or j["actuator"] != L.fichas[del_conjunto[n]["actuator"]]["name"]:
+            raise _mal(f"the group or the actuator of {n} are not its own")
 
 
 def _de_pie(robot, cuerpos: dict, base, pies: dict, x: dict):
