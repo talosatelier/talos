@@ -1560,6 +1560,38 @@
             "$ref": "#/$defs/text"
           }
         },
+        "touch": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "z_mm",
+                "flat_mm"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "z_mm": {
+                  "type": "number"
+                },
+                "flat_mm": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "quality": {
           "type": "array",
           "items": {
@@ -1652,6 +1684,9 @@
                 ]
               },
               "step": {
+                "type": "number"
+              },
+              "calculated": {
                 "type": "number"
               }
             }

@@ -185,7 +185,8 @@ class Operation:
     # what is cut (for toolpath/); heights in the setup frame
     z_top: float
     z_bottom: float
-    holes: list = field(default_factory=list)        # [{"id", "x", "y", "z_top", "z_bottom", "d_mm", "through"}]
+    holes: list = field(default_factory=list)        # [{"id", "x", "y", "z_top", "z_bottom", "d_mm", "through"}]; in `rough` and
+    #                                                  `contour_finish`, those that have their own steps: not touched there
     levels: list = field(default_factory=list)       # Z of the floors it finishes
     # spindle and feeds
     rpm: float = 0.0
@@ -214,9 +215,12 @@ class Operation:
     coolant_why: Text | None = None
     change: str = "none"                     # "atc" | "manual" | "none" (same tool as the previous step)
     change_steps: list = field(default_factory=list)         # [Text]
+    # where to set Z again with the new tool, and the Z to write there: it is not 0 once the top has been faced. From the simulated
+    # material when this step begins (pipeline), never supposed: {"x", "y", "z_mm", "flat_mm": diameter of flat surface around}
+    touch: dict | None = None
     quality: list = field(default_factory=list)      # [{"what": Text, "nominal_mm", "plus_mm", "minus_mm", "with": Text}]
     notices: list = field(default_factory=list)      # [Notice]
-    editable: dict = field(default_factory=dict)     # {"rpm": {"min", "max", "danger_above", "danger_below", "step"}}
+    editable: dict = field(default_factory=dict)     # {"rpm": {"min", "max", "danger_above", "danger_below", "step", "calculated"}}
     manual: bool = False                     # done by hand (hand tapping): no G-code, but with its step in the plan
     time: dict = field(default_factory=dict)         # {"cut", "rapid", "change", "total"}: filled in by the pipeline
     files: list = field(default_factory=list)        # G-code files where it is, relative to the plan's folder
