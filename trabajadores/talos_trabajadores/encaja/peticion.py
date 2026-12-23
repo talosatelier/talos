@@ -29,14 +29,14 @@ def leer(trabajo: dict, carpeta_base) -> Peticion:
     por_papel, umbrales, parametros = entradas_por_papel(trabajo, carpeta_base, ORDEN, PAPELES)
     desconocidos = sorted(set(parametros) - set(PARAMETROS))
     if desconocidos:
-        raise PeticionMal(f"parámetros desconocidos: {', '.join(desconocidos)} (la orden admite "
+        raise PeticionMal(f"unknown parameters: {', '.join(desconocidos)} (the command accepts "
                           f"{', '.join(PARAMETROS)})")
     paso = parametros.get("paso_grados")
     if paso is not None and (isinstance(paso, bool) or not isinstance(paso, (int, float)) or not math.isfinite(paso)
                              or paso <= 0):
-        raise PeticionMal(f"«paso_grados» tiene que ser un número > 0 (llegó {paso!r:.40})")
+        raise PeticionMal(f"“paso_grados” has to be a number greater than 0 (got {paso!r:.40})")
     if umbrales:
-        raise PeticionMal("la petición trae umbrales (" + ", ".join(sorted(umbrales)) + "); esta orden no los "
-                          "admite: el paso del barrido va en el parámetro paso_grados")
+        raise PeticionMal("the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this command does not "
+                          "accept them: the step of the sweep goes in the parameter paso_grados")
     return Peticion(conjunto=por_papel["conjunto"][0], solidos=por_papel["solido"], fichas=por_papel["ficha"],
                     paso_grados=None if paso is None else float(paso))

@@ -151,7 +151,7 @@ class Rechazos(ConFicheros):
         del c["juntas"][0]["actuador_cuerpo_en"]
         rec = self.probeta(c, "sin_campo")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("la junta rodilla no mueve nada", rec["mensaje"])
+        self.assertIn("joint rodilla moves nothing", rec["mensaje"])
         self.assertIn("frente_1", rec["mensaje"])
         self.assertIn("muslo", rec["mensaje"])
         self.assertIn("actuador_cuerpo_en", rec["mensaje"])
@@ -162,7 +162,7 @@ class Rechazos(ConFicheros):
         rec = self.probeta(c, "hijo_mal")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
         self.assertIn("frente_1", rec["mensaje"])
-        self.assertIn("del cuerpo de servo_rodilla", rec["mensaje"])
+        self.assertIn("of the body of servo_rodilla", rec["mensaje"])
 
     def test_el_plato_atornillado_al_lado_del_cuerpo_dice_cual(self):
         c = R.desde_la_tibia(R.conjunto())
@@ -171,7 +171,7 @@ class Rechazos(ConFicheros):
         rec = self.probeta(c, "plato_mal")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
         self.assertIn("plato_1", rec["mensaje"])
-        self.assertIn("de la salida de servo_rodilla", rec["mensaje"])
+        self.assertIn("of the output of servo_rodilla", rec["mensaje"])
 
     def test_un_valor_desconocido_lo_rechazan_el_esquema_y_la_orden(self):
         c = R.conjunto()
@@ -179,7 +179,7 @@ class Rechazos(ConFicheros):
         self.assertNotEqual([], C.errores_de_esquema(c, C.ESQUEMA_CONJUNTO))
         rec = self.con(R.ficheros(R.SERIE, c), R.PETICION, "valor")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("actuador_cuerpo_en «al_reves» no es padre ni hijo", rec["mensaje"])
+        self.assertIn("actuador_cuerpo_en “al_reves” is neither padre nor hijo", rec["mensaje"])
 
     def test_explicito_padre_da_lo_mismo_que_sin_el_campo(self):
         a = self.probeta(R.conjunto(), "sin")

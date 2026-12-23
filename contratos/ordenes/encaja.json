@@ -2,7 +2,7 @@
   "formato": "talos-orden/1",
   "nombre": "encaja",
   "version": "0.5.2",
-  "descripcion": "Comprueba que un conjunto (piezas STEP o STL) encaja: choques montado y al girar, holguras con nombre, cada tornillo por sus agujeros, sujetando lo que une, alineado con su fijación y con un largo que cabe, y la secuencia de montaje recorrida paso a paso con su aire, el hueco que cierra cada tornillo entre lo que une y las zonas que cada componente necesita libres (conectores, cables).",
+  "descripcion": "Checks that an assembly (STEP or STL parts) fits: collisions as assembled and when turning, named clearances, each screw through its holes, holding what it joins, lined up with its fixing and with a length that fits, and the assembly sequence gone through step by step with its clearance, the gap each screw closes between what it joins and the zones each component needs free (connectors, cables).",
   "marcas": {
     "solo_lectura": true,
     "idempotente": true,
@@ -17,12 +17,12 @@
     ],
     "properties": {
       "conjunto": {
-        "description": "Ruta del conjunto (`talos-conjunto/1`).",
+        "description": "Path of the assembly (`talos-conjunto/1`).",
         "type": "string",
         "x-papel": "conjunto"
       },
       "solidos": {
-        "description": "Rutas de todos los STEP que nombran el conjunto y sus fichas, y de las piezas que llegan en STL (se distinguen por la extensión `.stl`: una malla cerrada, orientada y de un solo cuerpo, en milímetros). Lo que el conjunto nombra y no está aquí se rechaza.",
+        "description": "Paths of all the STEP files the assembly and its datasheets name, and of the parts that come as STL (told apart by the extension `.stl`: a closed, oriented mesh with a single body, in millimeters). What the assembly names and is not here is rejected.",
         "type": "array",
         "items": {
           "type": "string"
@@ -31,7 +31,7 @@
         "x-papel": "solido"
       },
       "fichas": {
-        "description": "Rutas de las fichas de los componentes comprados que nombra el conjunto.",
+        "description": "Paths of the datasheets of the bought components the assembly names.",
         "type": "array",
         "items": {
           "type": "string"
@@ -39,7 +39,7 @@
         "x-papel": "ficha"
       },
       "paso_grados": {
-        "description": "Paso del barrido de las juntas. Si falta, el de serie de cada junta: el mayor, en décimas de grado entre 0,5° y 5°, con el que el punto de lo que gira más alejado del eje recorre como mucho 1 mm entre dos ángulos mirados. Un paso pedido que lo pasa queda a mirar (`barrido_grueso`).",
+        "description": "Step of the sweep of the joints. If missing, the default one of each joint: the largest, in tenths of a degree between 0.5° and 5°, with which the point of what turns farthest from the axis travels 1 mm at most between two angles looked at. A requested step that goes over it is left to review (`barrido_grueso`).",
         "type": "number",
         "exclusiveMinimum": 0
       }
@@ -60,63 +60,63 @@
     ],
     "properties": {
       "choques": {
-        "description": "Cada choque (volumen común > 0,01 mm³): los dos cuerpos, el volumen común, entre qué valores queda el de los cuerpos de verdad (`volumen_entre_mm3`, desde la revisión F2b-R: el mismo dos veces sin malla; con un cuerpo de OCCT teselado frente a una malla, sus cotas, y solo es choque si la de abajo pasa de 0,01) y dónde salió (`montado`, `barrido` con junta y ángulo, `montaje` con paso y milímetros). De un tornillo contra un componente de su `une`, desde 0.5.1, solo cuenta la cabeza, al girar y al montar: el vástago no se mira, porque la ficha no dibuja su agujero. Contra la pieza impresa donde rosca (la última de `une`, sin tuerca), desde 0.5.2, también la cabeza, montada y al montar: el vástago no se mira, porque tiene que meterse en ella.",
+        "description": "Each collision (common volume > 0.01 mm³): the two bodies, the common volume, between which values that of the real bodies lies (`volumen_entre_mm3`, since revision F2b-R: the same one twice without a mesh; with an OCCT body tessellated against a mesh, its bounds, and it is only a collision if the lower one goes over 0.01) and where it came up (`montado`, `barrido` with joint and angle, `montaje` with step and millimeters). Of a screw against a component in its `une`, since 0.5.1, only the head counts, when turning and during assembly: the shank is not checked, because the datasheet does not draw its hole. Against the printed part it threads into (the last one in `une`, without a nut), since 0.5.2, also the head, as assembled and during assembly: the shank is not checked, because it has to go into it.",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "holguras": {
-        "description": "Cada holgura declarada: medida, mínimo, `incertidumbre_mm` (desde la revisión F2b-R: lo que la medida puede apartarse de la de verdad, 0 sin malla; con un cuerpo de OCCT con caras curvas teselado frente a una malla, la tolerancia del teselado) y si cumple (`cumple`: true si medida − incertidumbre llega al mínimo, false si medida + incertidumbre no llega, null en medio: no se puede decidir, a mirar `holgura_sin_decidir`).",
+        "description": "Each declared clearance: measurement, minimum, `incertidumbre_mm` (since revision F2b-R: how far the measurement may be from the real one, 0 without a mesh; with an OCCT body with curved faces tessellated against a mesh, the tolerance of the tessellation) and whether it is met (`cumple`: true if measurement − uncertainty reaches the minimum, false if measurement + uncertainty does not, null in between: it cannot be decided, to review `holgura_sin_decidir`).",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "uniones": {
-        "description": "Cada unión: desvío entre el tornillo y su fijación (`desvio_mm`); `agujeros`, una fila por pieza que atraviesa con el volumen común del vástago (y `volumen_entre_mm3`, como en `choques`; `pasa` null si con la malla teselada no se puede decidir), si el eje pasa por un agujero suyo (`por_dentro`: rodeado de material, o con material a los dos lados opuestos en una ranura abierta, `abierto`), la cuerda mínima del agujero cerrado (`agujero_d_mm`) o el ancho de la ranura abierta (`ancho_mm`) o, si no pasa, a cuánto queda el eje (`eje_a_mm`), el desvío del centro del agujero más cercano y su Ø (`desvio_mm`, `diametro_mm`; null si no hay) y, con la pieza en STL, `abertura_no_redonda` true si lo que pisa es una abertura que no es una circunferencia (una ranura: en malla no se mide su desvío); `cabeza` (tipo, Ø y alto supuestos, la primera pieza y su distancia a ella, `a_la_pieza_mm`, con `a_la_pieza_incertidumbre_mm`; si es un componente comprado, desde 0.5.1, a las formas de su ficha); `sujeta` y `no_sujeta` (pieza y motivo; `sujeta` null si no se puede decidir, con el porqué en `no_sujeta`: con la malla teselada, si la cabeza apoya, a mirar `asiento_sin_decidir`; y, desde 0.5.1, si el tornillo aprieta o atraviesa un componente comprado cuya ficha no declara el agujero, porque sus formas son macizas, a mirar `agujero_sin_comprobar`, o, si es el último y la unión no nombra su fijación, `largo_sin_comprobar`; contra esas formas sí se mide que no sujeta: el eje no pasa por él, debajo de la cabeza no queda nada suyo, la cabeza no apoya o el tornillo no llega); `agujeros_de_ficha` (desde 0.5.1, solo si se usa alguno): los agujeros que la ficha de un componente declara ahí, una fijación con rosca de tipo `paso` alineada con el tornillo (`desvio_max_union_mm`; vale por sus dos lados), con `componente`, `fijacion` y `diametro_mm` (null si la ficha no lo da): menor que el tornillo, no pasa; bajo la cabeza, no menor que ella, se cuela; entre medias, si cubre todo lo macizo que atraviesa y la cabeza apoya, `sujeta` es true; `largo` siempre: con fijación, lo que entra en el componente frente a su tramo libre y su profundidad útil; con tuerca, lo atravesado (`atraviesa_mm`), la tuerca supuesta (`tuerca_alto_mm`) y `hace_falta_mm`; en plástico, metal o inserto, la entrada en la pieza donde rosca (`atraviesa_mm`), lo que queda dentro de ella (`agarre_mm`), su cara de salida (`salida_mm`) y lo que asoma por el otro lado (`asoma_mm`, sin falla); y `rosca` con fijación: la métrica del tornillo frente a las de la ficha (`metricas_ficha`, `sin_metrica`) y el tipo de rosca de la ficha (`paso` pide tuerca); `hueco_mm` (desde 0.3.0; medido así desde 0.4.1): lo que el tornillo cierra al apretar: lo que une, recortado por el cilindro del radio de la cabeza alrededor de su eje (de la cabeza a la punta), ordenado por la geometría desde la cabeza (no por el orden de `une`); entre cada dos seguidos de elementos distintos, la distancia mínima (0 si se tocan o se solapan), en `huecos` (`entre` en ese orden y `hueco_mm`), y `hueco_mm` es la suma, con `hueco_incertidumbre_mm` (la suma de las de cada distancia; 0 sin malla); null si algo de `une` no tiene material en ese cilindro (`hueco_sin_material`, la lista: un agujero mayor que la cabeza, o la parte del componente donde rosca si su ficha no la dibuja) y entonces queda a mirar `hueco_sin_medir` (`largo.atraviesa_mm` sigue contando el hueco dentro).",
+        "description": "Each connection: how far the screw is off its fixing (`desvio_mm`); `agujeros`, one row per part it goes through with the common volume of the shank (and `volumen_entre_mm3`, as in `choques`; `pasa` null if it cannot be decided with the tessellated mesh), whether the axis goes through a hole of the part (`por_dentro`: surrounded by material, or with material on the two opposite sides in an open slot, `abierto`), the minimum chord of the closed hole (`agujero_d_mm`) or the width of the open slot (`ancho_mm`) or, if it does not go through, how far away the axis is (`eje_a_mm`), how far off the center of the nearest hole is and its Ø (`desvio_mm`, `diametro_mm`; null if there is none) and, with the part in STL, `abertura_no_redonda` true if what it steps on is an opening that is not a circle (a slot: on a mesh how far off it is cannot be measured); `cabeza` (type, assumed Ø and height, the first part and its distance to it, `a_la_pieza_mm`, with `a_la_pieza_incertidumbre_mm`; if it is a bought component, since 0.5.1, to the shapes of its datasheet); `sujeta` and `no_sujeta` (part and reason; `sujeta` null if it cannot be decided, with the reason in `no_sujeta`: with the tessellated mesh, whether the head rests on it, to review `asiento_sin_decidir`; and, since 0.5.1, if the screw clamps or goes through a bought component whose datasheet does not declare the hole, because its shapes are solid, to review `agujero_sin_comprobar`, or, if it is the last one and the connection does not name its fixing, `largo_sin_comprobar`; against those shapes it is indeed measured that it does not hold: the axis does not go through it, nothing of it is left under the head, the head does not rest on it or the screw does not reach it); `agujeros_de_ficha` (since 0.5.1, only if one is used): the holes that the datasheet of a component declares there, a fixing with a thread of type `paso` lined up with the screw (`desvio_max_union_mm`; it is valid from both sides), with `componente`, `fijacion` and `diametro_mm` (null if the datasheet does not give it): smaller than the screw, it does not go through; under the head, not smaller than the head, it slips through; in between, if it covers all the solid material it goes through and the head rests on it, `sujeta` is true; `largo` always: with a fixing, how far it goes into the component against its free stretch and its usable depth; with a nut, what it goes through (`atraviesa_mm`), the assumed nut (`tuerca_alto_mm`) and `hace_falta_mm`; in plastic, metal or an insert, where it enters the part it threads into (`atraviesa_mm`), what stays inside it (`agarre_mm`), its exit face (`salida_mm`) and what sticks out on the other side (`asoma_mm`, not a fail); and `rosca` with a fixing: the metric size of the screw against those of the datasheet (`metricas_ficha`, `sin_metrica`) and the thread type of the datasheet (`paso` needs a nut); `hueco_mm` (since 0.3.0; measured this way since 0.4.1): what the screw closes when tightened: what it joins, cut by the cylinder with the radius of the head around its axis (from the head to the tip), ordered by the geometry from the head (not by the order of `une`); between every two in a row from different elements, the minimum distance (0 if they touch or overlap), in `huecos` (`entre` in that order and `hueco_mm`), and `hueco_mm` is the sum, with `hueco_incertidumbre_mm` (the sum of those of each distance; 0 without a mesh); null if something in `une` has no material in that cylinder (`hueco_sin_material`, the list: a hole larger than the head, or the part of the component it threads into if its datasheet does not draw it) and then it is left to review, `hueco_sin_medir` (`largo.atraviesa_mm` still counts the gap in it).",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "barrido": {
-        "description": "Cada junta: rango recorrido, paso (`paso_grados`, `paso_pedido`), cota superior de la distancia al eje de lo que gira (`radio_max_mm`, la esquina más lejana de su caja) y lo que recorre ese punto entre dos ángulos mirados (`arco_max_mm`), ángulos mirados, lo que gira, primer choque a cada lado y hasta dónde está libre (el tramo libre acaba antes del primer ángulo con un choque que la malla teselada no deja decidir, que queda a mirar `volumen_sin_decidir`).",
+        "description": "Each joint: range covered, step (`paso_grados`, `paso_pedido`), upper bound of the distance to the axis of what turns (`radio_max_mm`, the farthest corner of its box) and what that point travels between two angles looked at (`arco_max_mm`), angles looked at, what turns, first collision on each side and how far it is free (the free stretch ends before the first angle with a collision that the tessellated mesh does not let be decided, which is left to review, `volumen_sin_decidir`).",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "montaje": {
-        "description": "Cada paso declarado, en su orden: si entra libre (`libre`: null si en algún tramo hay un choque que la malla teselada no deja decidir, a mirar `volumen_sin_decidir`, o, desde 0.5.1, si montada la cabeza de un tornillo ya está metida en las formas de un componente de su `une`, a mirar `agujero_sin_comprobar`) y, si no, contra qué choca y a cuántos milímetros o si el recorrido es corto (al final, la caja de lo movido contra la forma de lo que sigue puesto, `comun_caja_mm3`; de un tornillo contra la pieza impresa donde rosca, desde 0.5.2, la de su cabeza); el aire mínimo de lo movido a lo que sigue puesto desde el primer tramo (`aire_min_mm` con `aire_incertidumbre_mm`, `aire_de`, `aire_contra`, `aire_en_mm`; un tornillo contra las piezas que une no cuenta; por encima de 0,2 mm puede ser la distancia entre cajas, una cota inferior). Lo que no entra en ningún paso va en `fuera_de_montaje`.",
+        "description": "Each declared step, in its order: whether it goes in free (`libre`: null if in some stretch there is a collision that the tessellated mesh does not let be decided, to review `volumen_sin_decidir`, or, since 0.5.1, if as assembled the head of a screw is already inside the shapes of a component in its `une`, to review `agujero_sin_comprobar`) and, if not, what it collides with and at how many millimeters, or whether the travel is too short (at the end, the box of what moves against the shape of what is still in place, `comun_caja_mm3`; of a screw against the printed part it threads into, since 0.5.2, that of its head); the minimum clearance from what moves to what is still in place from the first stretch on (`aire_min_mm` with `aire_incertidumbre_mm`, `aire_de`, `aire_contra`, `aire_en_mm`; a screw against the parts it joins does not count; above 0.2 mm it may be the distance between boxes, a lower bound). What is not in any step goes in `fuera_de_montaje`.",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "fuera_de_montaje": {
-        "description": "Identificadores de los cuerpos (piezas y componentes) y de las uniones que no entran en ningún paso de `montaje`, salvo la base; sin `montaje`, todos ellos. Con alguno, `montaje_sin_declarar`. Vacía si la petición se paró antes de medir.",
+        "description": "Identifiers of the bodies (parts and components) and of the connections that are not in any step of `montaje`, except the base; without `montaje`, all of them. With any, `montaje_sin_declarar`. Empty if the request was stopped before measuring.",
         "type": "array",
         "items": {
           "type": "string"
         }
       },
       "zonas": {
-        "description": "Cada zona de las fichas (`zonas`: sitios que un componente necesita libres; no son material), en el orden de los componentes del conjunto: `componente`, `zona`, `tipo`, `parte`, `para`, `estado` (y `nota`); `invadida` y sus `invasiones` (cada una con el `cuerpo` que la ocupa, `volumen_mm3` común y `volumen_entre_mm3`, `donde` —`montado` o `barrido`— y `junta` y `angulo`): montado, todos los cuerpos que la ocupan; al girar, los del primer ángulo invadido de cada lado de cada junta. `barrido`: por junta, el primer ángulo invadido a cada lado (`primera_positiva`, `primera_negativa`) y el tramo libre (`libre_desde_grados`, `libre_hasta_grados`; 0 y 0 si está invadida montada; acaba antes de un ángulo con una invasión que la malla teselada no deja decidir, a mirar `volumen_sin_decidir`). `aire_min_mm` (con `aire_incertidumbre_mm`): la distancia mínima de la zona al cuerpo más cercano (`aire_contra`) en lo mirado, montado y en los ángulos del barrido (`aire_junta`, `aire_angulo`; null montada), 0 si está invadida. Se mira contra todo cuerpo que no es de su componente; de un tornillo que lo atraviesa o rosca en él, solo la cabeza. Una zona de `fuente` o `medido` invadida da `zona_invadida`; una `supuesto`, «a mirar».",
+        "description": "Each zone of the datasheets (`zonas`: places a component needs free; they are not material), in the order of the components of the assembly: `componente`, `zona`, `tipo`, `parte`, `para`, `estado` (and `nota`); `invadida` and its `invasiones` (each one with the `cuerpo` that takes it up, common `volumen_mm3` and `volumen_entre_mm3`, `donde` —`montado` or `barrido`— and `junta` and `angulo`): as assembled, all the bodies that take it up; when turning, those of the first invaded angle on each side of each joint. `barrido`: per joint, the first invaded angle on each side (`primera_positiva`, `primera_negativa`) and the free stretch (`libre_desde_grados`, `libre_hasta_grados`; 0 and 0 if it is invaded as assembled; it ends before an angle with an invasion that the tessellated mesh does not let be decided, to review `volumen_sin_decidir`). `aire_min_mm` (with `aire_incertidumbre_mm`): the minimum distance from the zone to the nearest body (`aire_contra`) in what was looked at, as assembled and at the angles of the sweep (`aire_junta`, `aire_angulo`; null as assembled), 0 if it is invaded. It is checked against every body that is not of its component; of a screw that goes through it or threads into it, only the head. A `fuente` or `medido` zone that is invaded gives `zona_invadida`; a `supuesto` one, `a_mirar`.",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "a_mirar": {
-        "description": "Lo que no es falla pero no se puede dar por bueno, cada uno con su `tipo` y un `texto` llano: `ficha_sin_medir` (cotas de ficha usadas sin verificar), `rosca_sin_metrica` (la rosca de la ficha no nombra una métrica legible), `largo_sin_comprobar` (tornillo en un componente sin fijación), `cabeza_sin_modelar` (cabeza avellanada), `agujero_sin_comprobar` (desde 0.5.1: no se ha comprobado que el tornillo sujete un componente comprado de su `une`: su ficha no declara el agujero por el que pasa —una fijación con rosca de tipo `paso`, su diámetro y, de profundidad, lo que mide de una cara a la otra— o no se sabe si su cabeza tiene sitio o asienta en él; con `union`, `componente`, `metida_mm` —lo que el material suyo que llega a la cara de abajo de la cabeza sube por encima de ella: un rebaje que la ficha no dibuja, un conector al lado o un choque— y `pisa_mm` —lo que otra parte suya entra en la cabeza por arriba—, los dos 0 si la cabeza tiene su sitio —hasta 0,05 mm se toma por apoyada— y null si no se modela, avellanada; el `texto` dice cómo se quita), `agujero_abierto` (el tornillo pasa por una ranura abierta más estrecha que su cabeza, con `pieza` y `ancho_mm`: puede salirse de lado), `punta_sale` (la punta de un tornillo en plástico, metal o inserto asoma por el otro lado de la pieza donde rosca, con `pieza` y `asoma_mm`), `cuerpo_sin_union`, `par_cercano_sin_holgura` (dos cuerpos de grupos distintos a menos de 0,2 mm sin holgura declarada, montados o al girar, con `junta`, `angulo` e `incertidumbre_mm`: con la malla teselada, también si la distancia menos la incertidumbre baja de 0,2), `interferencia_pequena` (volumen común entre 1e-6 y 0,01 mm³, con dónde), `paso_justo` (un paso de montaje que pasa a menos de 0,2 mm, con `incertidumbre_mm` como el par cercano; `aprieta_luego`, desde 0.3.0: la unión de un paso posterior que une lo que pasa con aquello contra lo que pasa, cuando el paso desliza normal a su eje (|cos| < 0,1), o null: si la hay, es la cara que luego aprieta un tornillo y el roce ahí es lo esperable), `barrido_grueso` (arco entre dos ángulos mirados de más de 1 mm), `union_con_hueco` (el tornillo cierra más de 0,05 mm de hueco entre lo que une, o puede que más con la malla teselada, con `union`, `piezas`, `hueco_mm`, `incertidumbre_mm` y `huecos`: al apretar dobla la pieza y no se calcula esa tensión), `hueco_sin_medir` (desde 0.4.1: algo de `une` no tiene material bajo la cabeza, o la ficha de un componente no dibuja la parte donde rosca, con `union`, `piezas` y `sin_material`: el hueco que cierra el tornillo no se ha medido), `holgura_sin_decidir`, `volumen_sin_decidir` y `asiento_sin_decidir` (desde la revisión F2b-R: con un cuerpo de OCCT teselado frente a una malla, una holgura, un choque —montado, al girar, en un paso, el vástago por su agujero o una zona— o el apoyo de una cabeza que con la incertidumbre del teselado puede ir a un lado y al otro del umbral: la medida, la incertidumbre o las cotas del volumen y lo que falta para decidir) y `zona_supuesta_invadida` (un cuerpo ocupa una zona de ficha con datos supuestos, con `zona`, `componente`, `tipo_zona`, `para`, `cuerpo`, `volumen_mm3`, `donde`, `junta`, `angulo` y la `nota` del supuesto).",
+        "description": "What is not a fail but cannot be taken as good, each one with its `tipo` and a plain `texto`: `ficha_sin_medir` (datasheet dimensions used without being verified), `rosca_sin_metrica` (the thread of the datasheet does not name a metric size that can be read), `largo_sin_comprobar` (screw in a component without a fixing), `cabeza_sin_modelar` (countersunk head), `agujero_sin_comprobar` (since 0.5.1: it has not been checked that the screw holds a bought component in its `une`: its datasheet does not declare the hole it goes through —a fixing with a thread of type `paso`, its diameter and, as depth, what it measures from one face to the other— or it is not known whether its head has room or seats on it; with `union`, `componente`, `metida_mm` —how far the component's material that reaches the lower face of the head rises above that face: a recess the datasheet does not draw, a connector next to it or a collision— and `pisa_mm` —how far another part of the component goes into the head from above—, both 0 if the head has its room —up to 0.05 mm is taken as resting on it— and null if it is not modeled, countersunk; `texto` says how to make it go away), `agujero_abierto` (the screw goes through an open slot narrower than its head, with `pieza` and `ancho_mm`: it may come out sideways), `punta_sale` (the tip of a screw in plastic, metal or an insert sticks out on the other side of the part it threads into, with `pieza` and `asoma_mm`), `cuerpo_sin_union`, `par_cercano_sin_holgura` (two bodies from different groups less than 0.2 mm apart without a declared clearance, as assembled or when turning, with `junta`, `angulo` and `incertidumbre_mm`: with the tessellated mesh, also if the distance minus the uncertainty goes below 0.2), `interferencia_pequena` (common volume between 1e-6 and 0.01 mm³, with where), `paso_justo` (an assembly step that passes less than 0.2 mm away, with `incertidumbre_mm` like the close pair; `aprieta_luego`, since 0.3.0: the connection of a later step that joins what passes to what it passes, when the step slides normal to its axis (|cos| < 0.1), or null: if there is one, it is the face that a screw clamps later and light contact there is to be expected), `barrido_grueso` (arc between two angles looked at of more than 1 mm), `union_con_hueco` (the screw closes more than 0.05 mm of gap between what it joins, or maybe more with the tessellated mesh, with `union`, `piezas`, `hueco_mm`, `incertidumbre_mm` and `huecos`: tightening it bends the part and that stress is not calculated), `hueco_sin_medir` (since 0.4.1: something in `une` has no material under the head, or the datasheet of a component does not draw the part it threads into, with `union`, `piezas` and `sin_material`: the gap the screw closes has not been measured), `holgura_sin_decidir`, `volumen_sin_decidir` and `asiento_sin_decidir` (since revision F2b-R: with an OCCT body tessellated against a mesh, a clearance, a collision —as assembled, when turning, in a step, the shank through its hole or a zone— or the seat of a head that, with the uncertainty of the tessellation, may fall on either side of the threshold: the measurement, the uncertainty or the bounds of the volume and what is missing to decide) and `zona_supuesta_invadida` (a body takes up a datasheet zone with assumed values, with `zona`, `componente`, `tipo_zona`, `para`, `cuerpo`, `volumen_mm3`, `donde`, `junta`, `angulo` and the `nota` of the assumption).",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "motor_de_malla": {
-        "description": "Solo si alguna pieza llega en STL (desde 0.5.0): el motor de malla (`motor`, manifold3d y su versión), la regla de qué se mide con él (`regla`: todo par en el que hay una malla; los pares de solo STEP, fichas y tornillos, con OCCT), las piezas en malla (`piezas`: pieza, ruta, triángulos y formato del STL), la tolerancia y el ángulo con que se tesela lo de OCCT que hace pareja con una malla (`tolerancia_teselado_mm`, `angular_teselado_rad`: los de serie de `medir`), lo teselado con nombre (`teselados`: cuerpo y triángulos), cuántos trozos sin nombre se teselaron (`otros_teselados`), los lados del cilindro con que se mira el material alrededor del eje de un tornillo (`lados_cilindro_eje`) y lo teselado cuyo desvío no lo da OCCT y se midió por muestreo (`desvio_por_muestreo`, desde la revisión F2b-R2: `cuerpo`, `paso_mm` del teselado, `desvio_occt_mm` —su medida, que no bajó al refinar—, `desvio_medido_mm` —lo más que se aparta de su cara un punto de la muestra, aceptado hasta la mitad de la tolerancia— y `puntos`; vacío si OCCT lo dio dentro). Un conjunto de solo STEP no lo lleva.",
+        "description": "Only if some part comes as STL (since 0.5.0): the mesh engine (`motor`, manifold3d and its version), the rule of what is measured with it (`regla`: every pair with a mesh in it; the pairs with only STEP parts, datasheets and screws, with OCCT), the mesh parts (`piezas`: part, path, triangles and format of the STL), the tolerance and the angle used to tessellate what comes from OCCT and is paired with a mesh (`tolerancia_teselado_mm`, `angular_teselado_rad`: `medir`'s defaults), what was tessellated and has a name (`teselados`: body and triangles), how many unnamed pieces were tessellated (`otros_teselados`), the sides of the cylinder used to look at the material around the axis of a screw (`lados_cilindro_eje`) and what was tessellated and OCCT does not say how far off it is, so it was measured by sampling (`desvio_por_muestreo`, since revision F2b-R2: `cuerpo`, `paso_mm` of the tessellation, `desvio_occt_mm` —its measure, which did not go down when refining—, `desvio_medido_mm` —the farthest a point of the sample is off its face, accepted up to half the tolerance— and `puntos`; empty if OCCT gave it within tolerance). An assembly with only STEP parts does not have it.",
         "type": "object",
         "required": [
           "motor",
@@ -300,7 +300,7 @@
             }
           }
         ],
-        "porque": "el tornillo pasa por sus agujeros, sujeta lo que une, va alineado con su fijación y cabe",
+        "porque": "the screw goes through its holes, holds what it joins, is lined up with its fixing and fits",
         "en_breve": [
           "union",
           "hueco_mm"
@@ -322,7 +322,7 @@
             }
           }
         ],
-        "porque": "el paso entra libre",
+        "porque": "the step goes in free",
         "en_breve": [
           "paso",
           "aire_min_mm",
@@ -402,7 +402,7 @@
     },
     "vara": {
       "paso_grados": {
-        "de_serie": "el de cada junta, entre 0,5° y 5°"
+        "de_serie": "that of each joint, between 0.5° and 5°"
       }
     }
   },
@@ -410,95 +410,95 @@
     {
       "codigo": "encaja",
       "veredicto": "pasa",
-      "frase": "Encaja: sin choques montado ni al girar, {n_pasos} pasos de montaje libres, {n_holguras} holguras cumplen."
+      "frase": "It fits: no collisions as assembled or when turning; free assembly steps: {n_pasos}; clearances met: {n_holguras}."
     },
     {
       "codigo": "encaja_con_a_mirar",
       "veredicto": "a_mirar",
-      "frase": "Encaja, con {n} cosas a mirar. La primera: {primera}."
+      "frase": "It fits, with things to review: {n}. The first: {primera}."
     },
     {
       "codigo": "choque_montado",
       "veredicto": "falla",
-      "frase": "Choca en posición montada: {a} con {b}, {volumen} mm³ en común."
+      "frase": "Collision as assembled: {a} with {b}, {volumen} mm³ in common."
     },
     {
       "codigo": "choque_al_girar",
       "veredicto": "falla",
-      "frase": "Choca al girar {junta}: {a} con {b} a {angulo}°. Libre de {desde}° a {hasta}°."
+      "frase": "Collision when turning {junta}: {a} with {b} at {angulo}°. Free from {desde}° to {hasta}°."
     },
     {
       "codigo": "zona_invadida",
       "veredicto": "falla",
-      "frase": "{cuerpo} ocupa la zona {zona} de {componente} ({para}): {volumen} mm³ {donde}.",
-      "que_si_funcionaria": "Apartar la pieza de esa zona o abrirle una ventana; la zona no se quita de la ficha: es lo que el componente necesita libre."
+      "frase": "{cuerpo} takes up zone {zona} of {componente} ({para}): {volumen} mm³ {donde}.",
+      "que_si_funcionaria": "Move the part away from that zone or open a window in it; the zone is not removed from the datasheet: it is what the component needs free."
     },
     {
       "codigo": "no_se_puede_montar",
       "veredicto": "falla",
-      "frase": "No se puede montar en el orden declarado: en el paso {paso}, {motivo}."
+      "frase": "It cannot be assembled in the declared order: at step {paso}, {motivo}."
     },
     {
       "codigo": "holgura_insuficiente",
       "veredicto": "falla",
-      "frase": "La holgura {nombre} mide {medida} mm ({donde}) y su mínimo es {minimo} mm."
+      "frase": "Clearance {nombre} measures {medida} mm ({donde}) and its minimum is {minimo} mm."
     },
     {
       "codigo": "union_desalineada",
       "veredicto": "falla",
-      "frase": "El tornillo {union} no coincide con su agujero: {motivo}."
+      "frase": "Screw {union} does not line up with its hole: {motivo}."
     },
     {
       "codigo": "tornillo_no_sujeta",
       "veredicto": "falla",
-      "frase": "El tornillo {union} no sujeta {pieza}: {motivo}."
+      "frase": "Screw {union} does not hold {pieza}: {motivo}."
     },
     {
       "codigo": "tornillo_no_cabe",
       "veredicto": "falla",
-      "frase": "El tornillo {union} ({designacion}) no cabe: {motivo}."
+      "frase": "Screw {union} ({designacion}) does not fit: {motivo}."
     },
     {
       "codigo": "montaje_sin_declarar",
       "veredicto": "no_evaluable",
-      "frase": "Sin choques montado ni al girar, pero el conjunto no declara cómo se monta.",
-      "que_si_funcionaria": "Añadir `montaje` al conjunto: un paso por cada cuerpo y cada grupo de tornillos, con su dirección y su recorrido."
+      "frase": "No collisions as assembled or when turning, but the assembly does not declare how it is put together.",
+      "que_si_funcionaria": "Add `montaje` to the assembly: one step for each body and each group of screws, with its direction and its travel."
     },
     {
       "codigo": "ficha_incompleta",
       "veredicto": "no_evaluable",
-      "frase": "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
-      "que_si_funcionaria": "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como «medido»."
+      "frase": "The datasheet of {componente} is missing a value this command needs: {dato}.",
+      "que_si_funcionaria": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “medido”."
     },
     {
       "codigo": "malla_no_evaluable",
       "veredicto": "no_evaluable",
-      "frase": "El motor de malla no pudo medir {cuerpos} al mirar {paso}: {motivo}.",
-      "que_si_funcionaria": "Pasar por `medir` las piezas en STL que nombra: si alguna no es un sólido, arreglarla; si todas lo son, es un fallo de TALOS con esa geometría: guardar este recibo y avisar. Lo medido antes de ese paso está en `datos`."
+      "frase": "The mesh engine could not measure {cuerpos} while checking {paso}: {motivo}.",
+      "que_si_funcionaria": "Run `medir` on the STL parts it names: if any of them is not a solid, fix it; if they all are, it is a fault of TALOS with that geometry: keep this receipt and report it. What was measured before that step is in `datos`."
     },
     {
       "codigo": "conjunto_invalido",
       "veredicto": "rechazado",
-      "frase": "El conjunto no vale: {motivo}.",
-      "que_si_funcionaria": "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a cuerpos que existen."
+      "frase": "The assembly is not valid: {motivo}.",
+      "que_si_funcionaria": "An assembly that follows `talos-conjunto/1`, with unique identifiers and references to bodies that exist."
     },
     {
       "codigo": "referencia_sin_entrada",
       "veredicto": "rechazado",
-      "frase": "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
-      "que_si_funcionaria": "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma ruta que usa el conjunto."
+      "frase": "The assembly names {ruta} and that file has not come in as an input.",
+      "que_si_funcionaria": "Pass that file in `solidos`, `fichas` or the argument it belongs to, with the same path the assembly uses."
     },
     {
       "codigo": "solido_ilegible",
       "veredicto": "rechazado",
-      "frase": "No se puede leer el sólido {ruta}: {motivo}.",
-      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."
+      "frase": "The solid {ruta} cannot be read: {motivo}.",
+      "que_si_funcionaria": "A STEP with a single closed solid per part; `medir` says whether it is one."
     },
     {
       "codigo": "ficha_invalida",
       "veredicto": "rechazado",
-      "frase": "La ficha {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "Una ficha que cumpla `talos-ficha/1`."
+      "frase": "The datasheet {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "A datasheet that follows `talos-ficha/1`."
     }
   ]
 }

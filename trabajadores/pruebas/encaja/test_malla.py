@@ -224,7 +224,7 @@ class Rechazos(C.ConCarpeta):
         c, solidos = dos_placas_stl(datos)
         rec = self.encaja(c, solidos, nombre=nombre)
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_ilegible"), rec["mensaje"])
-        self.assertTrue(rec["mensaje"].startswith("No se puede leer el sólido piezas/arriba.stl: "), rec["mensaje"])
+        self.assertTrue(rec["mensaje"].startswith("The solid piezas/arriba.stl cannot be read: "), rec["mensaje"])
         return rec
 
     def test_cada_malla_que_no_es_un_solido_se_rechaza_con_su_motivo(self):
@@ -233,7 +233,7 @@ class Rechazos(C.ConCarpeta):
         casos = {
             "abierta": (MC.stl_binario(v, f[1:]), "3 edges with only one triangle"),
             "dos_cuerpos": (MC.stl_binario(*MC.juntar((v, f), MC.mover(v, f, (30, 0, 0)))),
-                            "trae 2 sólidos y una pieza es uno solo"),
+                            "it has 2 solids and a part is a single one"),
             "al_reves": (MC.stl_binario(*MC.al_reves(v, f)), "point inwards"),
             "degenerado": (MC.stl_binario(v, np.vstack([[f[0, 0], f[0, 0], f[0, 2]], f[1:]])), "degenerate triangles"),
             "vacio": (a[:80] + (0).to_bytes(4, "little"), "it has no triangles"),
@@ -256,11 +256,11 @@ class Rechazos(C.ConCarpeta):
 
         def doble(v, f):
             if len(f) != 12:                                  # la esfera (arriba); las placas de 12 pasan
-                raise EM.MallaRota("manifold3d no la acepta como sólido cerrado (NotManifold)")
+                raise EM.MallaRota("manifold3d does not accept it as a closed solid (NotManifold)")
             return original(v, f)
         with mock.patch.object(EM, "_manifold", doble):
             rec = self.rechazo(MC.stl_binario(*MC.esfera((0, 0, 12), 5, 2)), "manifold3d_no_la_acepta")
-        self.assertIn("manifold3d no la acepta como sólido cerrado (NotManifold)", rec["mensaje"])
+        self.assertIn("manifold3d does not accept it as a closed solid (NotManifold)", rec["mensaje"])
 
     def test_el_stl_ascii_da_el_mismo_recibo_que_el_binario(self):
         placa = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], C.AGUJERO)
@@ -369,19 +369,19 @@ class Tornillos(C.ConCarpeta):
         self.assertFalse(h["pasa"])
         self.assertAlmostEqual(h["desvio_mm"], 0.3, delta=0.002)
         self.assertAlmostEqual(h["diametro_mm"], C.AGUJERO, delta=0.01)
-        self.assertIn("0,3 mm de desvío del centro del agujero de arriba", malla["mensaje"])
+        self.assertIn("0.3 mm off the center of the hole of arriba", malla["mensaje"])
 
     def test_tapado_no_pasa(self):
         malla, _ = self.gemelos(agujero_abajo=None)
         self.assertEqual(malla["codigo"], "union_desalineada", malla["mensaje"])
         h = una(una(malla["datos"]["uniones"], union="t1")["agujeros"], pieza="abajo")
         self.assertFalse(h["pasa"])
-        self.assertIn("no hay agujero en abajo por donde pasa", malla["mensaje"])
+        self.assertIn("there is no hole in abajo for it to go through", malla["mensaje"])
 
     def test_cabeza_sin_material_debajo_no_sujeta(self):
         malla, _ = self.gemelos(agujero_arriba=5.0)
         self.assertEqual(malla["codigo"], "tornillo_no_sujeta", malla["mensaje"])
-        self.assertIn("la cabeza (Ø4) se cuela por su agujero de Ø", malla["mensaje"])
+        self.assertIn("the head (Ø4) slips through its hole of Ø", malla["mensaje"])
         self.assertIn("hueco_sin_medir", tipos(malla))
 
     def test_un_hueco_de_0_25_entre_lo_que_une_queda_a_mirar(self):
@@ -459,14 +459,14 @@ class MezclaYSoloStep(C.ConCarpeta):
         self.assertNotIn("motor_de_malla", rec["datos"])
         self.assertNotIn("manifold3d", [h["nombre"] for h in rec["herramientas"]])
         self.assertNotIn("tolerancia_teselado_mm", rec["umbrales"])
-        self.assertIn("STEP leído con OCCT", rec["alcance"]["medido_sobre"])
+        self.assertIn("STEP read with OCCT", rec["alcance"]["medido_sobre"])
 
     def test_con_una_malla_el_recibo_dice_el_motor_y_la_tolerancia(self):
         rec = self.encaja(*tornillo_en_malla())
         self.assertIn("manifold3d", [h["nombre"] for h in rec["herramientas"]])
         self.assertEqual(rec["umbrales"]["tolerancia_teselado_mm"]["valor"], FINA[0])
         self.assertEqual(rec["umbrales"]["angular_teselado_rad"]["valor"], FINA[1])
-        self.assertIn("malla", rec["alcance"]["medido_sobre"])
+        self.assertIn("meshes", rec["alcance"]["medido_sobre"])
         self.assertIn("manifold3d", rec["datos"]["motor_de_malla"]["motor"])
 
 

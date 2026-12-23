@@ -84,9 +84,9 @@ class SinUniones(ConPiezas):
         k = C.cargas_de(rec, salida)
         b = next(x for x in k["casos"] if x["id"] == "bloqueo_codo")
         self.assertEqual(b["cortes"], [])
-        self.assertIn("no tiene uniones con su hijo (barra): por ese lado no hay corte que calcular", b["nota"])
+        self.assertIn("has no connections with its `hijo` (barra): on that side there is no cut to calculate", b["nota"])
         s = next(x for x in k["casos"] if x["id"] == "sostener_codo")
-        self.assertIn("no hay corte que calcular", s["nota"])
+        self.assertIn("there is no cut to calculate", s["nota"])
 
 
 class Barra(ConPiezas):
@@ -111,21 +111,21 @@ class Barra(ConPiezas):
         for n, filas in enumerate((((5.0, 1.0), (5.0, 0.1)), ((5.0, 0.1), (5.0, 1.0)))):
             rec, _ = self.correr_conjunto(self.conjunto(), {"fichas/servo.json": self.ficha(filas)}, nombre=f"f{n}")
             self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "ficha_invalida"))
-            self.assertIn("misma tensión (5 V)", rec["mensaje"])
+            self.assertIn("same voltage (5 V)", rec["mensaje"])
 
     def test_entre_dos_filas_usa_el_menor_par_de_las_dos_y_lo_dice(self):
         rec, _ = self.correr_conjunto(self.conjunto(), {"fichas/servo.json": self.ficha(((3.7, 1.0), (6.0, 0.25)))},
                                       {"tension_v": 5.0})
         [j] = rec["datos"]["juntas"]
         self.assertEqual((j["par_bloqueo_nm"], j["tension_v"]), (min(1.0, 0.25), 5.0))
-        self.assertIn("el menor par de las dos filas que la rodean (3,7 y 6 V), el de 6 V", j["bloqueo_origen"])
-        self.assertNotIn("lado seguro", j["bloqueo_origen"])
+        self.assertIn("the lower torque of the two rows around it (3.7 and 6 V), that of 6 V", j["bloqueo_origen"])
+        self.assertNotIn("safe side", j["bloqueo_origen"])
         # por encima de la fila más alta, esa fila, y dice que por encima el par no está en la ficha
         rec, _ = self.correr_conjunto(self.conjunto(), {"fichas/servo.json": self.ficha(((3.7, 1.0), (6.0, 0.25)))},
                                       {"tension_v": 7.0}, nombre="t7")
         [j] = rec["datos"]["juntas"]
         self.assertEqual(j["par_bloqueo_nm"], 0.25)
-        self.assertIn("la más alta de la ficha (por encima de ella el par no está en la ficha)", j["bloqueo_origen"])
+        self.assertIn("the highest in the datasheet (above it, the torque is not in the datasheet)", j["bloqueo_origen"])
 
     def test_limites_cero_cero_una_postura_y_los_que_no_contienen_el_cero_o_invertidos_conjunto_invalido(self):
         rec, _ = self.correr_conjunto(self.conjunto(limites=(0, 0)), {"fichas/servo.json": ficha_servo()})
@@ -138,7 +138,7 @@ class Barra(ConPiezas):
             rec, _ = self.correr_conjunto(self.conjunto(limites=lim), {"fichas/servo.json": ficha_servo()},
                                           nombre=f"l{n}")
             self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "conjunto_invalido"))
-            self.assertIn("no contienen el cero", rec["mensaje"])
+            self.assertIn("do not contain zero", rec["mensaje"])
 
     def test_una_medida_con_masa_cero_o_negativa_es_medida_invalida(self):
         for n, masa in enumerate((0, -1.5)):
@@ -159,7 +159,7 @@ class Barra(ConPiezas):
     def test_un_cuerpo_llamado_world_es_conjunto_invalido_y_no_modelo_no_carga(self):
         rec, _ = self.correr_conjunto(self.conjunto("world"), {"fichas/servo.json": ficha_servo()})
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "conjunto_invalido"))
-        self.assertIn("«world»", rec["mensaje"])
+        self.assertIn("“world”", rec["mensaje"])
         self.assertIsNone(rec["datos"]["mjcf"])
 
 
@@ -173,7 +173,7 @@ class Precedencia(ConPiezas):
         del c["componentes"]
         rec, _ = self.correr_conjunto(c, {})
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("no tiene base", rec["mensaje"])
+        self.assertIn("it has no base", rec["mensaje"])
         self.assertLess(PRECEDENCIA.index("conjunto_invalido"), PRECEDENCIA.index("sin_juntas"))
 
     def test_ficha_con_tipo_mal_y_sin_actuador_da_ficha_invalida_que_va_antes(self):

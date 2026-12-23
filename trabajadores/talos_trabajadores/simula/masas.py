@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 
 ACERO_G_MM3 = 7.85e-3              # g/mm³ (7,85 g/cm³): acero al carbono, supuesto para los tornillos sin masa_g
 ESTADOS = ("medido", "fuente", "declarado", "supuesto")
@@ -73,7 +73,8 @@ def pieza(ident: str, nodo: str, cuerpo: str, colocacion: dict, medida: dict, ru
     centro = colocar_punto(colocacion, medida["centro_mm"])
     inercia = m * (R @ np.asarray(medida["giro2_mm2"], dtype=float) @ R.T)
     return Masa(ident, "pieza", nodo, cuerpo, m, centro, inercia, "medido", "medido", "medido",
-                f"recibo de medir {ruta_medida}: gramos del laminado; centro e inercia del sólido con densidad uniforme")
+                f"receipt of medir {ruta_medida}: grams from slicing; center and inertia of the solid with uniform "
+                "density")
 
 
 def componente(ident: str, nodo: str, cuerpo: str, colocacion: dict, ficha: dict, ruta_ficha: str,
@@ -85,14 +86,14 @@ def componente(ident: str, nodo: str, cuerpo: str, colocacion: dict, ficha: dict
     declarado = ficha.get("centro_de_masas_mm")
     if isinstance(declarado, dict) and declarado.get("valor") is not None:
         centro_propio, centro_estado = declarado["valor"], declarado["estado"]
-        de_centro = "centro_de_masas_mm de la ficha"
+        de_centro = "centro_de_masas_mm of the datasheet"
     else:
         centro_propio, centro_estado = formas["centro_mm"], "supuesto"
-        de_centro = "centro de volumen de sus formas (la ficha no da centro_de_masas_mm)"
+        de_centro = "center of volume of its shapes (the datasheet does not give centro_de_masas_mm)"
     inercia = m * (R @ np.asarray(formas["giro2_mm2"], dtype=float) @ R.T)
     return Masa(ident, "componente", nodo, cuerpo, m, colocar_punto(colocacion, centro_propio), inercia,
                 masa["estado"], centro_estado, "supuesto",
-                f"ficha {ruta_ficha}: masa_g; {de_centro}; inercia de sus formas con densidad uniforme")
+                f"datasheet {ruta_ficha}: masa_g; {de_centro}; inertia of its shapes with uniform density")
 
 
 def _cilindro(m: float, r: float, h: float, eje: np.ndarray) -> np.ndarray:
@@ -120,19 +121,21 @@ def tornillo(u: dict, nodo: str, cuerpo: str, d: float, largo: float, cabeza: tu
     centro = (mv * c_vastago + mc * c_cabeza) / m
     inercia = (_cilindro(mv, d / 2, largo, e) + _paralelo(mv, c_vastago - centro)
                + _cilindro(mc, cd / 2, ch, e) + _paralelo(mc, c_cabeza - centro))
-    forma = (f"vástago Ø{_num(d)} × {_num(largo)} mm y cabeza "
-             f"{'alomada supuesta (la avellanada no se modela)' if sin_cabeza else tipo} Ø{_num(cd)} × {_num(ch)} mm")
+    forma = (f"shank Ø{_num(d)} × {_num(largo)} mm and "
+             f"{'assumed `alomada` (the `avellanada` one is not modeled)' if sin_cabeza else f'`{tipo}`'} head "
+             f"Ø{_num(cd)} × {_num(ch)} mm")
     if declarada is not None:
         return Masa(u["id"], "tornillo", nodo, cuerpo, m, centro, inercia, "declarado", "supuesto", "supuesto",
-                    f"tornillo.masa_g del conjunto; centro e inercia del {forma} con densidad uniforme")
+                    f"tornillo.masa_g of the assembly; center and inertia of the {forma} with uniform density")
     return Masa(u["id"], "tornillo", nodo, cuerpo, m, centro, inercia, "supuesto", "supuesto", "supuesto",
-                f"acero {_num(ACERO_G_MM3 * 1000)} g/cm³ sobre el {forma} (supuesto: el conjunto no da tornillo.masa_g)")
+                f"steel, {_num(ACERO_G_MM3 * 1000)} g/cm³, over the {forma} (assumed: the assembly does not give "
+                "tornillo.masa_g)")
 
 
 def carga(k: dict, nodo: str, cuerpo: str) -> Masa:
     return Masa(k["id"], "carga", nodo, cuerpo, float(k["masa_g"]), np.asarray(k["posicion_mm"], dtype=float),
                 np.zeros((3, 3)), "declarado", "declarado", "declarado",
-                f"carga {k['id']} del conjunto, puntual en {k['en']}")
+                f"load {k['id']} of the assembly, a point mass on {k['en']}")
 
 
 def _paralelo(m: float, d: np.ndarray) -> np.ndarray:

@@ -32,7 +32,7 @@ class RodillaSana(C.ConCarpeta):
         self.assertEqual((mirar["tipo"], mirar["componente"]), ("ficha_sin_medir", "servo_rodilla"))
         self.assertIn("fijaciones.plato_1.posicion_mm", mirar["datos"])
         self.assertIn("actuador.eje.punto_mm", mirar["datos"])
-        self.assertEqual(rec["mensaje"], "Encaja, con 1 cosas a mirar. La primera: " + mirar["texto"] + ".")
+        self.assertEqual(rec["mensaje"], "It fits, with things to review: 1. The first: " + mirar["texto"] + ".")
         self.assertEqual(d["choques"], [])
         self.assertEqual([p["libre"] for p in d["montaje"]], [True] * 4)
         self.assertTrue(all(u["alineada"] and u["largo"]["cabe"] for u in d["uniones"]))
@@ -85,8 +85,8 @@ class RodillaRota(C.ConCarpeta):
         c["montaje"][0]["direccion"] = [0, 0, -1]
         rec = self.rodilla(c)
         self.assertEqual(rec["codigo"], "no_se_puede_montar")
-        self.assertEqual(rec["mensaje"], "No se puede montar en el orden declarado: en el paso muslo_al_servo, "
-                                         "servo_rodilla.cuerpo choca con muslo a 0,5 mm de su sitio.")
+        self.assertEqual(rec["mensaje"], "It cannot be assembled in the declared order: at step muslo_al_servo, "
+                                         "servo_rodilla.cuerpo collides with muslo 0.5 mm from its place.")
 
     def test_un_tornillo_del_muslo_tapado_por_la_tibia_no_se_puede_montar(self):
         c = C.rodilla()
@@ -104,19 +104,20 @@ class RodillaRota(C.ConCarpeta):
                 u["posicion_mm"][2] = 6.2
         rec = self.rodilla(c, muslo_=C.muslo(caja_muslo=(-10, -50, 3.5, 10, 10, 6.2)))
         self.assertEqual(rec["codigo"], "holgura_insuficiente")
-        self.assertEqual(rec["mensaje"], "La holgura muslo_tibia mide 0,3 mm (montado) y su mínimo es 0,5 mm.")
+        self.assertEqual(rec["mensaje"], "Clearance muslo_tibia measures 0.3 mm (as assembled) and its minimum is 0.5 "
+                                         "mm.")
 
     def test_un_agujero_del_muslo_a_1_mm_de_su_fijacion_desalinea_el_tornillo(self):
         agujeros = ((9, 7.5),) + C.AGUJEROS_MUSLO[1:]
         rec = self.rodilla(muslo_=C.muslo(agujeros=agujeros))
         self.assertEqual(rec["codigo"], "union_desalineada")
-        self.assertEqual(rec["mensaje"], "El tornillo muslo_servo_1 no coincide con su agujero: 1 mm de desvío del "
-                                         "centro del agujero de muslo.")
+        self.assertEqual(rec["mensaje"], "Screw muslo_servo_1 does not line up with its hole: it is 1 mm off the "
+                                         "center of the hole of muslo.")
 
     def test_un_m2x8_en_el_plato_no_cabe(self):
         rec = self.rodilla(C.rodilla("M2x8"))
-        self.assertEqual(rec["mensaje"], "El tornillo tibia_plato_1 (M2x8) no cabe: entra 5 mm en servo_rodilla y "
-                                         "caben 3 mm.")
+        self.assertEqual(rec["mensaje"], "Screw tibia_plato_1 (M2x8) does not fit: it goes 5 mm into servo_rodilla "
+                                         "and 3 mm fit.")
 
     def test_un_m2x6_en_el_muslo_se_queda_en_el_tramo_libre(self):
         c = C.rodilla()
@@ -125,8 +126,9 @@ class RodillaRota(C.ConCarpeta):
                 u["tornillo"]["designacion"] = "M2x6"
         rec = self.rodilla(c)
         self.assertEqual(rec["codigo"], "tornillo_no_cabe")
-        self.assertEqual(rec["mensaje"], "El tornillo muslo_servo_1 (M2x6) no cabe: entra 3,5 mm en servo_rodilla y no "
-                                         "pasa de los 3,5 mm de tramo libre: no llega a donde agarra.")
+        self.assertEqual(rec["mensaje"], "Screw muslo_servo_1 (M2x6) does not fit: it goes 3.5 mm into servo_rodilla "
+                                         "and does not get past the 3.5 mm of free stretch: it does not reach where "
+                                         "it grips.")
 
     def test_sin_montaje_es_no_evaluable(self):
         c = C.rodilla()
@@ -140,7 +142,7 @@ class RodillaRota(C.ConCarpeta):
         c["juntas"][0]["eje"]["punto_mm"] = [1, 0, 0]
         rec = self.rodilla(c)
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("eje de su actuador servo_rodilla", rec["mensaje"])
+        self.assertIn("the axis of its actuator servo_rodilla", rec["mensaje"])
 
     def test_la_tibia_atornillada_tambien_al_cuerpo_del_servo_deja_la_junta_sin_mover_nada(self):
         c = C.rodilla()
@@ -149,7 +151,7 @@ class RodillaRota(C.ConCarpeta):
         c["uniones"].append(extra)
         rec = self.rodilla(c)
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("la junta rodilla no mueve nada", rec["mensaje"])
+        self.assertIn("joint rodilla moves nothing", rec["mensaje"])
 
 
 if __name__ == "__main__":
