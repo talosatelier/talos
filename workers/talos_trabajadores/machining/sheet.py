@@ -342,7 +342,7 @@ class _Page:
                f"<p>{self.t(o['goal'])} <b>{self.w('why')}</b> {self.t(o['why_here'])}</p>"]
         if not o["manual"]:
             out.append(f"<p class=values>{self.values(o)}</p>")
-        out.append(f"<p>{coolant}</p>")
+            out.append(f"<p>{coolant}</p>")
         out.append(self.notices(o["notices"]))
         if o["quality"]:
             rows = [[self.t(q["what"]), self.measure(q), self.t(q["with"]), ""] for q in o["quality"]]

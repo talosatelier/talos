@@ -108,16 +108,17 @@ def tibia(length, thickness, ankle_pin):
     return p
 
 
-def ankle_bracket(width, depth, height, thickness):
-    base = cq.Workplane("XY").box(depth, width, thickness, centered=(False, True, False)).edges("|Z and >X").fillet(5)
-    p = Part(base.union(cq.Workplane("XY").box(thickness, width, height, centered=(False, True, False))))
-    for x in (thickness + 10, depth - 7):
-        for y in (width / 2 - 8, 8 - width / 2):
-            p.bore((x, y, thickness), CLEAR["M4"], thickness + 1)
-    z = height - 18
-    p.bearing((0, 0, z), B6800, thickness, up=(-1, 0, 0))
-    for y, dz in around(13, 4):
-        p.thread((0, y, z + dz), "M3", thickness + 1, up=(-1, 0, 0))
+def ankle_bracket(width, axis, foot, thickness):
+    """Lying on its outer face, where the bearing goes in, so that no inner wall is deeper than `foot`: the short end mill reaches it all.
+    The foot is at y = −axis; its two screws are as far apart as two of the threads of `foot_sole`."""
+    plate = block(width, axis + 18, thickness).edges("|Z and >Y").fillet(8).translate((0, (18 - axis) / 2, 0))
+    base = cq.Workplane("XY").box(width, 6, thickness + foot, centered=(True, False, False)).translate((0, -axis, 0))
+    p = Part(plate.union(base))
+    p.bearing((0, 0, 0), B6800, thickness, up=(0, 0, -1))
+    for x, y in around(13, 4):
+        p.thread((x, y, 0), "M3", thickness + 1, up=(0, 0, -1))
+    for s in (1, -1):
+        p.bore((s * 12, -axis, thickness + foot - 5.5), CLEAR["M4"], 7, up=(0, -1, 0))
     return p
 
 

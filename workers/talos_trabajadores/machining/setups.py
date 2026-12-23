@@ -202,21 +202,23 @@ def _across(up) -> list:
     return [tuple(float(i == k) for i in range(3)) for k in range(3) if k != _k(up)]
 
 
-def _longer(up, size, machine: Machine, extra: float) -> tuple:
-    """The axis of the part that goes along the X of the machine: the longer one, unless it only fits the other way."""
+def _longer(up, size, machine: Machine, extra: float, over: float = 5.0) -> tuple:
+    """The axis of the part that goes along the X of the machine: the longer one, unless it only fits the other way. `over`: mm that the
+    tool goes up over the block, and down under it."""
     a, b = sorted(_across(up), key=lambda e: (-round(size[_k(e)], 3), _k(e)))
     need = [size[_k(a)] + extra, size[_k(b)] + extra]
     high, (tx, ty, tz) = size[_k(up)], machine.travel_mm
-    if high + 5 <= tz + 1e-6:
+    if high + over <= tz + 1e-6:
         if need[0] <= tx + 1e-6 and need[1] <= ty + 1e-6:
             return a
         if need[1] <= tx + 1e-6 and need[0] <= ty + 1e-6:
             return b
     raise fail("too_big",
-               "It does not fit in this machine: the block is {a} × {b} × {c} mm, the tool needs {e} mm more around it and 5 mm over it, "
+               "It does not fit in this machine: the block is {a} × {b} × {c} mm, the tool needs {e} mm more around it and {h} mm over it, "
                "and the machine moves {x} × {y} × {z} mm.",
-               "No cabe en esta máquina: el bloque es de {a} × {b} × {c} mm, la herramienta necesita {e} mm más alrededor y 5 mm por "
-               "encima, y la máquina se mueve {x} × {y} × {z} mm.", a=need[0] - extra, b=need[1] - extra, c=high, e=extra, x=tx, y=ty, z=tz)
+               "No cabe en esta máquina: el bloque es de {a} × {b} × {c} mm, la herramienta necesita {e} mm más alrededor y {h} mm por "
+               "encima, y la máquina se mueve {x} × {y} × {z} mm.", a=need[0] - extra, b=need[1] - extra, c=high, e=extra, x=tx, y=ty,
+               z=tz, h=over)
 
 
 def _given(f: Features, stock: Stock) -> tuple:
@@ -381,7 +383,7 @@ def _sheet(f: Features, stock: Stock, machine: Machine, holding: str, up, shape)
     below = worked(f, plain) < top - low - 0.01 or bool(view(f, plain).chamfers) or view(f, plain).freeform_mm2 > 1
     ups = [plain, full] if spare > 0.01 or below else [full]
     size = hi - lo
-    x = _longer(full, size, machine, 0.0)
+    x = _longer(full, size, machine, 0.0, 6.0 + (0.0 if holding == "vacuum" else over))              # over the clamps, and into the board
     out = []
     for n, u in enumerate(ups, 1):
         s = _setup(n, u, _matrix(u, x, lo, hi), (abs(size @ x), abs(size @ np.cross(u, x)), size[k]), holding)

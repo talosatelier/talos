@@ -12,7 +12,7 @@ from ...comun.demostracion import PeticionMala
 from ..model import Notice, Text
 from .catalog import PARTS
 
-VERSION = 1                        # goes up when a shape changes: the fingerprints of the plans made with it stop matching
+VERSION = 2                        # goes up when a shape changes: the fingerprints of the plans made with it stop matching
 COMPUTED = Path(__file__).with_name("computed.json")
 WHOLE = {"teeth"}                  # parameters that only take whole numbers
 

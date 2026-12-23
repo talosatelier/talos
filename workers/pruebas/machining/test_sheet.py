@@ -148,10 +148,15 @@ class Page(unittest.TestCase):
     def test_what_repeats_is_said_once(self):
         r = self.both(plan())["es"]
         self.assertEqual(r.text.count("El aire saca la viruta."), 1)
-        self.assertEqual(r.text.count("(como en el paso 1)"), 3)
+        self.assertEqual(r.text.count("(como en el paso 1)"), 2)              # step 3 is by hand
         self.assertEqual(r.text.count("1000·Vc/(π·D)"), 1)
         self.assertIn("Pasos 1, 2, 3, 4: n = ", r.text)
         self.assertEqual(r.text.count("Montaje 1 de 2 · Cara de arriba"), 1)
+
+    def test_a_step_by_hand_is_not_said_to_be_dry(self):
+        """Its own steps may ask for a drop of oil."""
+        for lang, word in (("en", "Coolant:"), ("es", "Refrigerante:")):
+            self.assertEqual(self.both(plan())[lang].text.count(word), 3)             # of 4 steps, one of them by hand
 
     def test_a_setup_begins_with_its_zero_even_with_the_same_tool(self):
         p = plan()

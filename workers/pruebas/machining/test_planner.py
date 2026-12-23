@@ -2,6 +2,7 @@
 choose, and that whatever is missing is said. Whether the moves are right is seen in test_pipeline.py, with the simulation."""
 import itertools
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,6 +63,38 @@ def whole(shape, material="al6061", held="vise", tools=None) -> dict:
         cq.exporters.export(cq.Workplane(cq.Shape.cast(shape)), str(file))
         request = Request(PartRef("imported", id="part.step"), material, ROUTER, magazine() if tools is None else tools, Stock(), held)
         return pipeline.run(request, Path(folder))[0]
+
+
+def refused(f, ops: list, tools: list, places: list, machine: Machine, shape=None) -> list:
+    """What the simulation would refuse, worked out on its own: how low each tool gets with what `toolpath` adds, and whether there its
+    shank, if it is wider than its edges, or its holder are under the top of something."""
+    out, by_id, before = [], {t.id: t for t in tools}, []
+    for s in places:
+        p = planner.Place(f, s, before)
+        before.append(p)
+        p.around = setups.around(s, None) if shape is not None else None
+        lowest = 0.0
+        for o in (o for o in ops if o.setup == s.id and not o.manual):
+            t = by_id[o.tool]
+            shank, stick, flute = t.shank_d_mm / 2, t.stickout_mm or 1e9, t.flute_length_mm or 1e9
+            tip = t.d_mm / 2 / math.tan(math.radians((t.tip_angle_deg or 118) / 2)) if o.kind == "drill" else 0.0
+            for q in o.holes if o.kind in ("spot", "drill", "bore", "ream", "tap") else []:
+                low = o.z_bottom if o.kind == "spot" else q["z_bottom"] - tip - (0.3 if q["through"] else 0.0)
+                wide = (q["d_mm"] - t.d_mm) / 2 if o.kind == "bore" else 0.0
+                for name, r, up in (("shank", shank + wide, flute), ("holder", t.holder_d_mm / 2 + wide, stick)):
+                    top = q["z_top"] + p.above(q, r) if r > q["d_mm"] / 2 + 0.01 else -1e9
+                    if low + up < top - 0.02:
+                        out.append((o.id, name, round(top - low - up, 2)))
+                lowest = min(lowest, low)
+            if o.kind not in ("spot", "drill", "bore", "ream", "tap"):
+                over = 0.0 if p.sheet or o.kind == "face" else p.top
+                for name, up in (("holder", stick), *([("shank", flute)] if shank > t.d_mm / 2 + 1e-6 else [])):
+                    if o.z_bottom + up < over - 0.02:
+                        out.append((o.id, name, round(over - o.z_bottom - up, 2)))
+                lowest = min(lowest, o.z_bottom)
+        lowest = max(lowest, -s.stock_mm[2] - 1.05)
+        out += [(s.id, "travel")] if max([0.0, *(k[5] for k in s.keepout)]) + 5 - lowest > machine.travel_mm[2] else []
+    return out
 
 
 def errors(plan: dict) -> list:
@@ -387,6 +420,44 @@ class Threads(unittest.TestCase):
         o = next(o for o in made(box_part(holes=[hole(thread="M3")]))[0] if o.kind == "spot")
         self.assertGreater(2 * o.chamfer_mm + 2.5, 3.0)
 
+    def test_a_thread_stops_before_the_shank_of_its_tap_touches_the_part(self):
+        """Ø2.5 right through 10 mm, and a tap with 10 mm of thread and a shank of 3.5: it does not go in to the end."""
+        f = box_part(holes=[hole(thread="M3")])
+        for machine in (CENTRE, ROUTER):
+            ops, tools, _, places = made(f, machine=machine)
+            o = next(o for o in ops if o.kind == "tap")
+            self.assertEqual(o.manual, machine is ROUTER)
+            q = o.holes[0]
+            self.assertAlmostEqual(q["z_top"] - q["z_bottom"], 9.5, delta=0.01)
+            self.assertFalse(q["through"])                                                      # it does not come out below
+            self.assertEqual(o.z_bottom, q["z_bottom"])
+            told = next(n for n in o.notices if n.code == "thread_short")
+            self.assertEqual(told.level, "info")
+            self.assertIn("9,5 de los 10 mm", told.text.es)
+            self.assertIn("M3", told.text.es)
+            self.assertIn("9,5 mm", said([o.goal], "es") + said([o.quality[0]["with"]], "es"))
+            self.assertNotIn("hasta el final", said(o.change_steps, "es"))
+            self.assertTrue(next(o for o in ops if o.kind == "drill").holes[0]["through"])
+
+    def test_a_thread_too_short_to_hold_says_which_tap_it_takes_and_the_plan_goes_on(self):
+        short = next(t for t in magazine() if t.id == "tap-m3")
+        short.flute_length_mm = 4
+        for machine in (CENTRE, ROUTER):
+            ops = made(box_part(holes=[hole(thread="M3")]), machine=machine, tools=[*magazine("tap-m3"), short])[0]
+            o = next(o for o in ops if o.kind == "tap")
+            told = next(n for n in o.notices if n.code == "thread_short")
+            self.assertEqual(told.level, "warning")
+            self.assertIn("3,5", told.text.es)
+            self.assertIn("10,5 mm", told.text.es)                                              # the tap that would do
+
+    def test_a_tap_with_a_thin_shank_threads_the_whole_hole(self):
+        thin = next(t for t in magazine() if t.id == "tap-m3")
+        thin.shank_d_mm = 2.2
+        ops = made(box_part(holes=[hole(thread="M3")]), machine=CENTRE, tools=[*magazine("tap-m3"), thin])[0]
+        o = next(o for o in ops if o.kind == "tap")
+        self.assertNotIn("thread_short", codes(o.notices))
+        self.assertTrue(o.holes[0]["through"])
+
     def test_without_the_tap_the_plan_says_that_one_is_needed(self):
         ops, tools, notices, _ = made(box_part(holes=[hole(thread="M3")]), tools=magazine("tap-m3"))
         self.assertIn("no_tap", codes(notices))
@@ -601,6 +672,23 @@ class Catalogue(unittest.TestCase):
                     tried += 1
                     self.assertEqual(outside(o.__dict__), [], (part, material, machine.kind, o.id, o.tool))
         self.assertGreater(tried, 1000)
+
+    def test_nothing_is_asked_for_that_the_simulation_would_refuse(self):
+        """Every part and material in four machines: how low each tool gets, its shank, its holder, and the travel in Z."""
+        machines = {m["id"]: Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]}
+        tried = 0
+        for part, name in itertools.product((p["id"] for p in PARTS), ("tormach-1100mx", "sherline-5410", "generic-3018",
+                                                                       "longmill-mk2-30x30")):
+            f, _ = catalogue(part)
+            for material in cutting.data()["materials"]:
+                try:
+                    ops, tools, _, places = made(f, material, machines[name])
+                except Fallo as e:
+                    self.assertIn(e.codigo, ("no_tool", "too_big"))
+                    continue
+                tried += len(ops)
+                self.assertEqual(refused(f, ops, tools, places, machines[name]), [], (part, name, material))
+        self.assertGreater(tried, 2000)
 
     def test_the_servo_bracket_changes_tools_as_little_as_it_can(self):
         f, _ = catalogue("servo_bracket")

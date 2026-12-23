@@ -1,4 +1,5 @@
 """The library: every part, at its default and extreme measures, is one valid solid and has what it says it has."""
+import functools
 import itertools
 import json
 import math
@@ -10,9 +11,9 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from talos_trabajadores.comun.demostracion import PeticionMala
-from talos_trabajadores.machining import features, library
+from talos_trabajadores.machining import features, library, planner, setups
 from talos_trabajadores.machining.library import catalog, gear, shapes
-from talos_trabajadores.machining.model import MATERIALS, Text, to_json
+from talos_trabajadores.machining.model import MATERIALS, Machine, PartRef, Request, Text, Tool, to_json
 
 SUBSYSTEMS = {"structure", "servo_mounts", "motor_mounts", "bearing_housings", "plates", "gears", "pulleys", "covers"}
 WORKERS = Path(library.__file__).resolve().parents[3]
@@ -69,6 +70,37 @@ class Catalog(unittest.TestCase):
         self.assertRaises(PeticionMala, library.make, "nothing", {})
 
 
+@functools.lru_cache(maxsize=1)
+def workshop() -> tuple:
+    """(the machine the minutes are given with, the tools the program brings)."""
+    data = Path(library.__file__).resolve().parents[1] / "data"
+    machines = json.loads((data / "machines.json").read_text(encoding="utf-8"))["machines"]
+    tools = json.loads((data / "tools.json").read_text(encoding="utf-8"))["tools"]
+    return (Machine(**next(m["machine"] for m in machines if m["id"] == "longmill-mk2-30x30")),
+            [Tool(**{k: v for k, v in t.items() if k in Tool.__dataclass_fields__}) for t in tools])
+
+
+def apart(f, *args):
+    """f, in another process: a Fallo cannot travel back as it is, and would take the other parts down with it."""
+    try:
+        return f(*args)
+    except Exception as e:  # noqa: BLE001 — whatever it is, it is what the test has to show
+        raise AssertionError(f"{type(e).__name__}: {getattr(e, 'text', e)}") from None
+
+
+def left_unmade(ident: str, params: dict) -> list:
+    """What the plan says it does not make, without moving the tool; a Fallo if there is no plan at all."""
+    machine, tools = workshop()
+    request = Request(PartRef("library", id=ident, params=params), library.entry(ident)["material"], machine, tools)
+    shape, declared = library.make(ident, params)
+    found = features.find(shape, declared)
+    places = setups.choose(found, request.stock, machine, request.holding, shape)
+    operations, _, notices = planner.plan(found, request, places)
+    if {s.id for s in places} != {o.setup for o in operations}:
+        raise AssertionError("a setup without steps")
+    return [n.code for n in notices if n.level != "info"]
+
+
 def look_at(ident: str, params: dict, look: bool):
     """In a process of its own: it raises what is wrong."""
     t = unittest.TestCase()
@@ -95,8 +127,23 @@ class Shapes(unittest.TestCase):
         cls.pool = ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn"))
         cls.addClassCleanup(cls.pool.shutdown, cancel_futures=True)
 
+    def test_whoever_picks_one_gets_a_plan(self):
+        """With the tools and the machine the program brings, and everything made: `no_tool` would stop them at their first part."""
+        ankle = next(p for p in catalog.PARTS if p["id"] == "ankle_bracket")
+        cases = [(p["id"], defaults(p)) for p in catalog.PARTS] + [("ankle_bracket", e) for e in (extremes(ankle)[0], extremes(ankle)[-1])]
+        for ident, params, done in [(i, p, self.pool.submit(apart, left_unmade, i, p)) for i, p in cases]:
+            with self.subTest(ident, **params):
+                self.assertEqual(done.result(), [])
+
+    def test_the_ankle_brackets_go_on_the_foot_sole(self):
+        """The screws of two of them, face to face, are the threads of the sole."""
+        sole = {(round(x, 3), round(y, 3)) for x, y, _ in library.make("foot_sole", {})[1]}
+        shape, _ = library.make("ankle_bracket", {})
+        screws = {round(h.position[0], 3) for h in features.find(shape).holes if abs(h.axis[1]) == 1}
+        self.assertEqual({(s * x, y) for x in screws for y in (14, -14) for s in (1, -1)}, sole)
+
     def check(self, cases: list):
-        for ident, params, done in [(i, p, self.pool.submit(look_at, i, p, look)) for i, p, look in cases]:
+        for ident, params, done in [(i, p, self.pool.submit(apart, look_at, i, p, look)) for i, p, look in cases]:
             with self.subTest(ident, **params):
                 done.result()
 

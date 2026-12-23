@@ -40,6 +40,8 @@ DRY = ("pom", "cfrp")       # tapped without oil
 AIR = 0.15                  # mm between a tool and a wall, which may still have the last pass on it
 HOLDER = 34.0               # mm of holder that are supposed if the tool does not say
 HIGH = 500.0                # mm: over anything
+TAP_OUT = 0.5               # mm of the thread of a tap that stay out of the hole, when its shank does not fit in it
+ENOUGH = 1.5                # x its diameter: this much thread is taken as enough for a screw
 RANK = {"face": 0, "rough": 1, "floor_finish": 3, "contour_finish": 4, "surface_finish": 5, "bore": 6, "spot": 7, "drill": 8, "chamfer": 10,
         "ream": 11, "tap": 12, "cutout": 14}
 
@@ -50,9 +52,9 @@ def dialects() -> dict:
 
 
 def reach(tool: Tool) -> float:
-    """How deep under what is around it a tool cuts."""
+    """How deep under what is around it a tool cuts. A shank no wider than the edges may go a little under."""
     out = tool.stickout_mm - 1 if tool.stickout_mm else math.inf
-    return min(tool.flute_length_mm + 0.4 if tool.flute_length_mm else 3 * tool.d_mm, out)
+    return min(tool.flute_length_mm + (0.4 if tool.shank_d_mm <= tool.d_mm else 0.0) if tool.flute_length_mm else 3 * tool.d_mm, out)
 
 
 def deep(tool: Tool) -> float:
@@ -60,6 +62,12 @@ def deep(tool: Tool) -> float:
     if tool.stickout_mm and tool.shank_d_mm and tool.shank_d_mm <= tool.d_mm + 1e-6:
         return max(reach(tool), tool.stickout_mm - 1)
     return reach(tool)
+
+
+def low_for(tool: Tool) -> float:
+    """How deep the foot of a bevel may be: its tool goes up to 1 mm under it."""
+    flute = tool.flute_length_mm if tool.flute_length_mm and tool.shank_d_mm > tool.d_mm else math.inf
+    return min(tool.stickout_mm - 1 if tool.stickout_mm else math.inf, flute) - 1
 
 
 def inside(op: Operation, operations: list) -> bool:
@@ -105,9 +113,12 @@ class Place:
 
     def fits(self, tool: Tool, q: dict, tip: float, round_: float = 0.0) -> bool:
         """Whether a tool gets down to the height `tip` in that hole, going round at `round_` mm of its middle: over the mouth of the hole
-        there is nothing where its edges, its shank or its holder will be."""
+        there is nothing where its edges, its shank or its holder will be, and what is wider than the hole stays out of it."""
         if q["z_top"] < self.covered - 0.01:
             return False
+        for wide, up in ((tool.shank_d_mm, tool.flute_length_mm), (tool.holder_d_mm or HOLDER, tool.stickout_mm)):
+            if up and wide / 2 + round_ > q["d_mm"] / 2 + 0.01 and tip + up < q["z_top"]:
+                return False
         if self.around is None:
             return True
         x, y, r = q["x"], q["y"], tool.d_mm / 2 + round_ + (0.05 if tool.kind == "drill" else AIR)
@@ -309,7 +320,7 @@ class Planner:
 
     def reamer_for(self, h, place: Place, q: dict) -> Tool | None:
         able = [t for t in self.tools if t.kind == "reamer" and abs(t.d_mm - h.d_mm) < 0.005 and reach(t) >= q["z_top"] - q["z_bottom"]]
-        return next((t for t in able if place.fits(t, q, q["z_bottom"])
+        return next((t for t in able if place.fits(t, q, q["z_bottom"] - 0.3 * q["through"])
                      and cutting.parameters("ream", t, self.material, self.machine) is not None), None)
 
     # ------------------------------------------------------------------------------------------------ all of it
@@ -616,14 +627,22 @@ class Planner:
         view = place.view
         for angle in sorted({round(c["angle_deg"]) for c in view.chamfers}):
             tool = next((t for t in self.tools if t.kind in ("chamfer", "spot") and abs((t.tip_angle_deg or 90) / 2 - angle) <= 1), None)
-            wide = max(c["width_mm"] for c in view.chamfers if round(c["angle_deg"]) == angle)
+            wide, foot = max(c["width_mm"] for c in view.chamfers if round(c["angle_deg"]) == angle), max(place.bottom, place.limit)
+            if tool and over - low_for(tool) > foot + 0.01:
+                foot = over - low_for(tool)
+                self.notices.append(notice(
+                    "bevel_too_deep", "info",
+                    "In setup {n}, if there is a bevel lower than {z}, it is left as a sharp edge: the bevelling tool does not reach "
+                    "there. With a file.",
+                    "En el montaje {n}, si hay algún chaflán más abajo de {z}, se queda en canto vivo: la herramienta de achaflanar no "
+                    "llega ahí. A lima.", n=place.setup.n, z=_z(foot)))
             made = tool and self.step(
                 place, "chamfer", tool, text("Cut the bevels", "Hacer los chaflanes"),
                 text("Goes along the bevels of the part, up to {w} mm wide, with a tool of their same angle.",
                      "Recorre los chaflanes de la pieza, de hasta {w} mm de ancho, con una herramienta de su mismo ángulo.", w=wide),
                 text("With the walls finished: a bevel cut before would change width when they are.",
                      "Con las paredes acabadas: un chaflán hecho antes cambiaría de ancho al acabarlas."),
-                place.top, max(place.bottom, place.limit), {"ap_mm": wide, "ae_mm": wide}, entry="outside", after=done[-1:])
+                place.top, foot, {"ap_mm": wide, "ae_mm": wide}, entry="outside", after=done[-1:])
             if not made:
                 self.notices.append(notice("no_bevel_tool", "warning",
                                            "A chamfer tool of {a}° is missing for the bevels: they are left as sharp edges.",
@@ -867,23 +886,80 @@ class Planner:
             if t is None or self.data["tapping"]["cutting"] is None:
                 continue
             tap = next((x for x in self.tools if x.kind == "tap" and x.thread == name), None)
-            top, low = max(q["z_top"] for _, q in some), min(q["z_bottom"] for _, q in some)
-            deep, what, holes = max(q["z_top"] - q["z_bottom"] for _, q in some), f"{len(some)} × {name}", [q for _, q in some]
+            m = self.machine
+            turned = m.controller == "linuxcnc" and m.rigid_tapping and tap is not None
+            cut = self.threaded(place, tap, some, turned)
+            if turned and any(got < min(full, ENOUGH * t["nominal_mm"]) - 1e-6 for _, got, full in cut):
+                loose = self.threaded(place, tap, some, False)                    # by hand there is no holder in the way
+                if sum(got for _, got, _ in loose) > sum(got for _, got, _ in cut) + 0.01:
+                    turned, cut = False, loose
+            kept = [c for c in cut if c[1] >= 2 * t["pitch_mm"]]
+            said = self.short_thread(place, tap, name, t, cut, some)
+            if not kept:
+                self.notices += said
+                continue
+            holes = [q for q, _, _ in kept]
+            top, low, deep = max(q["z_top"] for q in holes), min(q["z_bottom"] for q in holes), max(got for _, got, _ in kept)
+            what, stop = f"{len(kept)} × {name}", min((got for _, got, full in kept if got < full - 0.01), default=None)
             ready = [o for o in after if o.kind in ("drill", "bore")] or after
             try_ = [_measure(text("The thread", "La rosca"), None, text("a {name} screw: it has to go in by hand down to the bottom",
                                                                       "un tornillo {name}: tiene que entrar a mano hasta el fondo",
-                                                                      name=name))]
-            m = self.machine
-            if m.controller == "linuxcnc" and m.rigid_tapping and tap and reach(tap) >= deep:
+                                                                      name=name) if stop is None else
+                             text("a {name} screw: it has to go in {l} mm by hand", "un tornillo {name}: tiene que entrar {l} mm a mano",
+                                  name=name, l=stop))]
+            if turned:
                 if self.step(place, "tap", tap, text("Tap {what}", "Roscar {what}", what=what),
-                             text("The spindle and Z turn and go down together, {p} mm per turn, and come back out the same way.",
-                                  "El husillo y Z giran y bajan a la vez, {p} mm por vuelta, y salen igual.", p=t["pitch_mm"]),
+                             text("The spindle and Z turn and go down together, {p} mm per turn, and come back out the same way. The "
+                                  "thread is {l} mm deep.",
+                                  "El husillo y Z giran y bajan a la vez, {p} mm por vuelta, y salen igual. La rosca queda de {l} mm de "
+                                  "fondo.", p=t["pitch_mm"], l=deep),
                              text("When the holes are drilled and bevelled. At the end: a tap that breaks inside spoils the part.",
                                   "Con los agujeros taladrados y achaflanados. Al final: un macho que se parte dentro estropea la pieza."),
                              top, low, {"pitch_mm": t["pitch_mm"], "depth_mm": deep}, holes=holes, entry="none", after=ready, quality=try_,
-                             notices=[self.breaks()]):
+                             notices=[self.breaks(), *said]):
                     continue
-            self.by_hand(place, name, t, tap, some, what, holes, top, low, ready, try_)
+            self.by_hand(place, name, t, tap, what, holes, top, low, ready, try_, said, stop)
+
+    def threaded(self, place: Place, tap: Tool | None, some: list, turned: bool) -> list:
+        """[(the hole as far as the tap goes, mm of thread, mm asked for)]: what is wider than the hole, its shank and its holder if it is
+        in the spindle (`turned`), stays out."""
+        out = []
+        for _, q in some:
+            low, full = q["z_bottom"] - 0.3 * q["through"], q["z_top"] - q["z_bottom"]
+            for wide, up, room in self.over_tap(tap, turned):
+                if wide / 2 > q["d_mm"] / 2 - 0.05:
+                    low = max(low, q["z_top"] + place.above(q, wide / 2 + AIR) + room - up)
+            if low > q["z_bottom"] - 0.3 * q["through"] + 1e-6:
+                q = {**q, "z_bottom": round(low, 4), "through": False}
+            out.append((q, min(round(q["z_top"] - low, 3), full), full))
+        return out
+
+    def over_tap(self, tap: Tool | None, turned: bool) -> list:
+        """[(diameter, height over its tip where it begins, mm it stays away)]"""
+        if tap is None:
+            return []
+        out = [(tap.shank_d_mm, tap.flute_length_mm, TAP_OUT)] if tap.shank_d_mm and tap.flute_length_mm else []
+        return out + ([(tap.holder_d_mm or HOLDER, tap.stickout_mm, 1.0)] if turned and tap.stickout_mm else [])
+
+    def short_thread(self, place: Place, tap: Tool | None, name: str, t: dict, cut: list, some: list) -> list:
+        """What is said if the tap does not get to the end of a hole."""
+        short = [(got, full, q) for (_, got, full), (_, q) in zip(cut, some) if got < full - 0.01]
+        if not short:
+            return []
+        got, full, q = min(short, key=lambda x: x[0])
+        if got >= ENOUGH * t["nominal_mm"] - 1e-6:
+            return [notice("thread_short", "info",
+                           "The thread gets to {a} of the {b} mm: plenty for an {name}. Any deeper, the shank of the tap, which is wider "
+                           "than the hole, would hit the part.",
+                           "La rosca llega a {a} de los {b} mm: para un {name} sobra. Más hondo, el mango del macho, que es más ancho que "
+                           "el agujero, chocaría con la pieza.", a=got, b=full, name=name)]
+        long = math.ceil(2 * (full + place.above(q, tap.shank_d_mm / 2 + AIR) + TAP_OUT)) / 2
+        return [notice("thread_short", "warning",
+                       "The thread only gets to {a} of the {b} mm, and an {name} asks for {c} at least. To make it whole it takes a tap "
+                       "with {l} mm of thread, or with a shank under {d} mm, which goes into the hole.",
+                       "La rosca solo llega a {a} de los {b} mm, y un {name} pide al menos {c}. Para hacerla entera hace falta un "
+                       "macho con {l} mm de rosca, o con el mango de menos de {d} mm, que entra por el agujero.", a=max(got, 0.0), b=full,
+                       name=name, c=ENOUGH * t["nominal_mm"], l=long, d=q["d_mm"])]
 
     def breaks(self):
         oil = self.material not in DRY
@@ -892,8 +968,8 @@ class Planner:
                       "Un macho se parte con facilidad: {es_}agujeros limpios y, si deja de girar suelto, atrás; nunca lo fuerces.",
                       en_="cutting oil, " if oil else "", es_="aceite de corte, " if oil else "")
 
-    def by_hand(self, place: Place, name: str, t: dict, tap, some: list, what: str, holes: list, top: float, low: float, ready: list,
-                try_: list) -> None:
+    def by_hand(self, place: Place, name: str, t: dict, tap, what: str, holes: list, top: float, low: float, ready: list, try_: list,
+                said: list, stop: float | None) -> None:
         if tap is None:
             tap = next((x for x in self.hand if x.thread == name), None)
         if tap is None:
@@ -903,7 +979,7 @@ class Planner:
             self.notices.append(notice("no_tap", "info", "Your magazine has no {name} tap: you will need one, and its wrench.",
                                        "Tu almacén no tiene macho de {name}: hará falta uno, y su giramachos.", name=name))
         k = 1 + sum(o.setup == place.setup.id and o.kind == "tap" for o in self.operations)
-        blind = any(h.bottom != "open" for h, _ in some)
+        blind = stop is None and not all(q["through"] for q in holes)
         why_not = text("Your spindle cannot follow the pitch of a thread: by machine, the tap would break or strip it.",
                        "Tu husillo no puede seguir el paso de una rosca: a máquina, el macho se partiría o la arrancaría.") if not (
             self.machine.controller == "linuxcnc" and self.machine.rigid_tapping) else \
@@ -918,6 +994,12 @@ class Planner:
                  name=name),
             text("Half a turn in, a quarter back to break the chip, all the way. It goes down {p} mm per turn.",
                  "Media vuelta adentro y un cuarto atrás para partir la viruta, hasta el final. Baja {p} mm por vuelta.", p=t["pitch_mm"])]
+        if stop is not None:
+            steps[2] = text("Half a turn in, a quarter back to break the chip, until it is {l} mm deep: some {n} turns. It goes down {p} "
+                            "mm per turn. Stop there: any deeper, the shank of the tap hits the part and it breaks.",
+                            "Media vuelta adentro y un cuarto atrás para partir la viruta, hasta {l} mm de fondo: unas {n} vueltas. Baja "
+                            "{p} mm por vuelta. Para ahí: más hondo, el mango del macho choca con la pieza y se parte.", l=stop,
+                            n=math.floor(stop / t["pitch_mm"]), p=t["pitch_mm"])
         if self.material in DRY:
             steps[1] = text("Put the {name} tap in its wrench, without oil. Start it square to the face: look at it from the front and "
                             "from the side.",
@@ -936,7 +1018,7 @@ class Planner:
                       Text(why_not.en + " With the part still held, the tap goes in square more easily.",
                            why_not.es + " Con la pieza aún sujeta es más fácil que el macho entre a escuadra."),
                       tap.id, round(top, 4), round(low, 4), holes=holes, strategy="none", change_steps=steps, quality=try_,
-                      notices=[self.breaks()],
+                      notices=[self.breaks(), *said],
                       manual=True, coolant="dry", time={"manual": HAND_MIN[0] + HAND_MIN[1] * len(holes)},
                       sources=[s for s in cutting.ids(cutting.data()["rules"]["tapping"]["source"])])
         o.rank, o.after = 13, ready
