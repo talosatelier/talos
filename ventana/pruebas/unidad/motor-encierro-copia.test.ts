@@ -612,6 +612,7 @@ test('the project folder is swapped for a link while the command runs: nothing i
   const m = montar(t)
   const p = preparar(m.proyecto, m.copias)
   assert.ok(!('no' in p))
+  writeFileSync(join(p.copia, 'nuevo.txt'), 'x')
   renameSync(m.proyecto, `${m.proyecto}-otro`)
   symlinkSync(`${m.proyecto}-otro`, m.proyecto)
   const v = traer(p)
@@ -1724,7 +1725,7 @@ test('se deshace la vuelta (otro fichero en conflicto) y la persona ha editado e
     const [tr] = readdirSync(m.proyecto).filter((n) => n.startsWith('.talos-vuelta-'))
     assert.ok(tr, `${e.n}: ${salida}`)
     assert.deepEqual(readdirSync(join(m.proyecto, tr!)).map((n) => readFileSync(join(m.proyecto, tr!, n), 'utf8')), ['c1 original\n'], e.n)
-    assert.match(salida, new RegExp(`${tr}/a\\d+ \\(era c1\\.txt`), e.n)
+    assert.match(salida, new RegExp(`${tr}/a\\d+ \\(was c1\\.txt`), e.n)
     assert.match(salida, /what was brought back was undone, except what was changed in the project meanwhile, which stays as it is: c1\.txt/, e.n)
     assert.doesNotMatch(salida, /was changed or deleted|not changed: c1/, e.n)
   }
