@@ -197,6 +197,9 @@ pub fn principal() -> i32 {
     let preparado = leer_argumentos(&args).and_then(|c| {
         let latido = latido(std::env::var_os(VARIABLE_LATIDO))?;
         let (proyecto, estado) = abrir_carpetas(&c)?;
+        if let Some(said) = proyecto.old_project() {
+            return Err(said);
+        }
         let escucha = TcpListener::bind((Ipv4Addr::LOCALHOST, c.puerto)).map_err(|e| {
             format!(
                 "Cannot listen on 127.0.0.1:{} ({e}): is it in use?",

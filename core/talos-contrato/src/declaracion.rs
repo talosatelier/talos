@@ -43,7 +43,7 @@ pub const ESQUEMA_ORDEN: &str = include_str!("../../../contracts/command.schema.
 pub const DECLARACIONES_DE_SERIE: &[(&str, &str)] =
     include!(concat!(env!("OUT_DIR"), "/declaraciones.rs"));
 /// Nombres que no puede llevar una orden: son subórdenes de `talos` o herramientas fijas del adaptador MCP.
-pub const NOMBRES_RESERVADOS: [&str; 13] = [
+pub const NOMBRES_RESERVADOS: [&str; 14] = [
     "submit",
     "status",
     "cancel",
@@ -57,6 +57,7 @@ pub const NOMBRES_RESERVADOS: [&str; 13] = [
     "uninstall",
     "example",
     "export",
+    "convert",
 ];
 /// Campos que el adaptador MCP añade a la entrada de cada orden: ninguna declaración puede usarlos.
 pub const CAMPOS_DEL_ADAPTADOR: [&str; 3] = ["base_folder", "wait_s", "retry"];
@@ -749,6 +750,7 @@ mod pruebas {
         };
         con(&|v| v["excess"] = json!(1), "command.schema.json");
         con(&|v| v["name"] = json!("status"), "is reserved");
+        con(&|v| v["name"] = json!("convert"), "is reserved");
         con(&|v| v["name"] = json!("Mal"), "command.schema.json");
         // Desde command.schema.json v0.4 (D-032), entrada.type es const «object»: lo rechaza el esquema.
         con(&|v| v["input"]["type"] = json!("array"), "/input/type");

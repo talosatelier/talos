@@ -40,6 +40,7 @@ class Programa(unittest.TestCase):
     def test_entra_lo_que_hace_falta_y_nada_de_desarrollo(self):
         f = self.M.ficheros()
         for hace_falta in ("workers/correr.py", "workers/talos_trabajadores/aguanta/materials.json",
+                           "workers/talos_trabajadores/convert/data.json",
                            "install/ejemplo/hacer.py", "skill/SKILL.md", "skill/template/PROJECT.md",
                            "datasheets/xl330-m288-t.json", "contracts/assembly.schema.json"):
             self.assertIn(hace_falta, f)

@@ -24,6 +24,9 @@ use talos_instalacion::paquete::Paquete;
 use talos_instalacion::sistema::es_ejecutable;
 use talos_nucleo::disco::leer_acotado;
 use talos_nucleo::ejecutores::Ejecutores;
+use talos_nucleo::lanzar::CarpetaBase;
+use talos_nucleo::old_project;
+use talos_nucleo::shell::{disturbs, quoted};
 
 pub const USO: &str =
     "talos export <project> <assembly> [--format mjcf|usd] [--without-payloads] [--json]";
@@ -69,9 +72,9 @@ struct Pedido {
 }
 
 /// Con qué se lanza: el Python con sus opciones, y la carpeta desde la que encuentra a los trabajadores.
-struct Trabajadores {
-    python: Vec<OsString>,
-    carpeta: PathBuf,
+pub(crate) struct Trabajadores {
+    pub(crate) python: Vec<OsString>,
+    pub(crate) carpeta: PathBuf,
 }
 
 pub fn orden(args: &[OsString]) -> i32 {
@@ -141,13 +144,16 @@ fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
 
 // ---- con qué Python ----------------------------------------------------------------------------------------------
 
+pub(crate) fn executors_given() -> bool {
+    std::env::var_os("TALOS_EXECUTORS").is_some_and(|v| !v.is_empty())
+}
+
 /// El mismo Python que usan las órdenes del núcleo: el que dice el fichero de ejecutores para `simulate` (`TALOS_EXECUTORS`
 /// o, en el paquete, el que generó `talos setup`).
-fn trabajadores() -> Result<Trabajadores, String> {
-    let dado = std::env::var_os("TALOS_EXECUTORS").is_some_and(|v| !v.is_empty());
+pub(crate) fn trabajadores() -> Result<Trabajadores, String> {
     match crate::leer_ejecutores(None) {
         Ok(bytes) => del_ejecutor(&bytes),
-        Err(e) if dado => Err(e),
+        Err(e) if executors_given() => Err(e),
         Err(e) => match Paquete::propio() {
             Ok(Some(p)) => del_path(&p).ok_or(e),
             Ok(None) => Err(
@@ -369,6 +375,15 @@ fn seguir(mut hijo: Child, lineas: Receiver<Leido>, senales: &mut Signals, json:
 }
 
 fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
+    if let Some(said) = CarpetaBase::abrir(&p.proyecto)
+        .ok()
+        .and_then(|b| b.old_project())
+    {
+        return Err(Fallo {
+            sale: 2,
+            ..mal(old_project::CODE, format!("It was not exported: {said}"))
+        });
+    }
     let t =
         trabajadores().map_err(|e| mal("no_program", format!("It cannot be exported: {e}.")))?;
     let mut senales =
@@ -562,12 +577,12 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
     let mut d = vec![format!("Exported to {}", clean(&sitio.to_string_lossy()))];
     match p.formato.as_str() {
         "mjcf" => {
-            let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
+            let python: Vec<String> = t.python.iter().map(|a| quoted(a)).collect();
             d.push(format!(
                 "To open it in MuJoCo:  env -C {} {} -I -m mujoco.viewer --mjcf={}",
                 from_where(&p.proyecto),
                 python.join(" "),
-                entre_comillas(sitio.join("robot.xml").as_os_str())
+                quoted(sitio.join("robot.xml").as_os_str())
             ));
         }
         "usd" => d.push(
@@ -662,13 +677,7 @@ fn cuantos(n: usize, uno: &str, varios: &str) -> String {
     format!("{n} {}", if n == 1 { uno } else { varios })
 }
 
-/// Could move the terminal, paint it, start a line, or show a text in another order (the marks for text from right to left).
-fn disturbs(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-}
-
-fn clean(t: &str) -> String {
+pub(crate) fn clean(t: &str) -> String {
     t.replace(disturbs, " ")
 }
 
@@ -694,26 +703,4 @@ fn llano(t: &str, max: usize) -> String {
         corto.push('…');
     }
     corto
-}
-
-/// Para copiarlo y pegarlo en la terminal.
-fn entre_comillas(a: &OsStr) -> String {
-    let t = a.to_string_lossy();
-    let simple = |c: char| c.is_ascii_alphanumeric() || "/._-+:@%".contains(c);
-    if !t.is_empty() && t.chars().all(simple) {
-        t.into_owned()
-    } else if t.contains(disturbs) {
-        // `$'…'`, which names by their bytes the characters that cannot be shown.
-        let mut out = String::new();
-        for c in t.chars() {
-            match c {
-                _ if disturbs(c) => out.extend(c.to_string().bytes().map(|b| format!("\\{b:03o}"))),
-                '\'' | '\\' => out.extend(['\\', c]),
-                _ => out.push(c),
-            }
-        }
-        format!("$'{out}'")
-    } else {
-        format!("'{}'", t.replace('\'', r"'\''"))
-    }
 }

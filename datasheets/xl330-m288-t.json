@@ -14,7 +14,7 @@
       "note": "Table of specifications and the images of “How to Assemble”."
     },
     {
-      "id": "plano",
+      "id": "drawing",
       "title": "ROBOTIS, X330 drawing (XL,XC-330.pdf, 28-May-20, “for reference only”)",
       "url": "https://www.robotis.com/service/download.php?no=1986",
       "read_on": "2026-11-29",
@@ -114,7 +114,7 @@
       "radius": 8,
       "length": 3,
       "status": "source",
-      "source": "plano",
+      "source": "drawing",
       "note": "Output plate of Ø16 that sticks out 3 mm (drawing); in the STEP it reaches z = 6.5."
     },
     {
@@ -133,13 +133,13 @@
       "radius": 8,
       "length": 3,
       "status": "source",
-      "source": "plano",
+      "source": "drawing",
       "note": "Idler of Ø16 and 3 mm (drawing, “X330 IDLER”): an accessory."
     }
   ],
   "mounting_holes": [
     {
-      "id": "frente_1",
+      "id": "front_1",
       "on": "body",
       "position_mm": {
         "value": [
@@ -161,7 +161,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -173,12 +173,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 3.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -189,7 +189,7 @@
       }
     },
     {
-      "id": "frente_2",
+      "id": "front_2",
       "on": "body",
       "position_mm": {
         "value": [
@@ -211,7 +211,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -223,12 +223,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 3.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -239,7 +239,7 @@
       }
     },
     {
-      "id": "frente_3",
+      "id": "front_3",
       "on": "body",
       "position_mm": {
         "value": [
@@ -261,7 +261,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -273,12 +273,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 3.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -289,7 +289,7 @@
       }
     },
     {
-      "id": "frente_4",
+      "id": "front_4",
       "on": "body",
       "position_mm": {
         "value": [
@@ -311,7 +311,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -323,12 +323,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 3.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -339,7 +339,7 @@
       }
     },
     {
-      "id": "trasera_1",
+      "id": "rear_1",
       "on": "body",
       "position_mm": {
         "value": [
@@ -361,7 +361,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -373,12 +373,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 4.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -389,7 +389,7 @@
       }
     },
     {
-      "id": "trasera_2",
+      "id": "rear_2",
       "on": "body",
       "position_mm": {
         "value": [
@@ -411,7 +411,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -423,12 +423,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 4.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -439,7 +439,7 @@
       }
     },
     {
-      "id": "trasera_3",
+      "id": "rear_3",
       "on": "body",
       "position_mm": {
         "value": [
@@ -461,7 +461,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -473,12 +473,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 4.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -489,7 +489,7 @@
       }
     },
     {
-      "id": "trasera_4",
+      "id": "rear_4",
       "on": "body",
       "position_mm": {
         "value": [
@@ -511,7 +511,7 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
@@ -523,12 +523,12 @@
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         },
         "free_length_mm": {
           "value": 4.5,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Ø2 entry before the Ø1.6 hole (detail of the drawing; measured the same in the STEP)."
         }
       },
@@ -539,7 +539,7 @@
       }
     },
     {
-      "id": "plato_1",
+      "id": "output_1",
       "on": "output",
       "position_mm": {
         "value": [
@@ -561,19 +561,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -583,7 +583,7 @@
       }
     },
     {
-      "id": "plato_2",
+      "id": "output_2",
       "on": "output",
       "position_mm": {
         "value": [
@@ -605,19 +605,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -627,7 +627,7 @@
       }
     },
     {
-      "id": "plato_3",
+      "id": "output_3",
       "on": "output",
       "position_mm": {
         "value": [
@@ -649,19 +649,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -671,7 +671,7 @@
       }
     },
     {
-      "id": "plato_4",
+      "id": "output_4",
       "on": "output",
       "position_mm": {
         "value": [
@@ -693,19 +693,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, output plate. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -715,7 +715,7 @@
       }
     },
     {
-      "id": "apoyo_1",
+      "id": "idler_1",
       "on": "idler",
       "position_mm": {
         "value": [
@@ -737,19 +737,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -759,7 +759,7 @@
       }
     },
     {
-      "id": "apoyo_2",
+      "id": "idler_2",
       "on": "idler",
       "position_mm": {
         "value": [
@@ -781,19 +781,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -803,7 +803,7 @@
       }
     },
     {
-      "id": "apoyo_3",
+      "id": "idler_3",
       "on": "idler",
       "position_mm": {
         "value": [
@@ -825,19 +825,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {
@@ -847,7 +847,7 @@
       }
     },
     {
-      "id": "apoyo_4",
+      "id": "idler_4",
       "on": "idler",
       "position_mm": {
         "value": [
@@ -869,19 +869,19 @@
         "designation": {
           "value": "M2 self-tapping",
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “Using M2 Tapping Screw”. The length depends on the thickness of what is screwed on."
         },
         "usable_depth_mm": {
           "value": 3.0,
           "status": "source",
-          "source": "plano",
+          "source": "drawing",
           "note": "Drawing: “4-Ø1.6 HOLE DP3.0 (Max.)”, idler. In the STEP the hole measures 2.9. The e-manual accepts an M2x6 with a 3 mm frame and warns that an M2x8 collides with the casing."
         },
         "hole_diameter_mm": {
           "value": 1.6,
           "status": "source",
-          "source": "plano"
+          "source": "drawing"
         }
       },
       "tightening_torque_nm": {

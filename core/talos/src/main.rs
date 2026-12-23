@@ -11,19 +11,21 @@
 //! talos doctor [--json]                               qué está, qué falta y qué se puede hacer
 //! talos example <folder> [--json]                     un proyecto que recorre las cinco pruebas
 //! talos export <project> <assembly> [--format mjcf|usd] [--without-payloads] [--json]   para un simulador (`exportar.rs`)
+//! talos convert <project> <new folder> [--check] [--json]   a copy of a project of before, with today's names (`convert.rs`)
 //! ```
-//! Las cinco últimas son para una persona: hablan en llano y, con `--json`, en JSON.
+//! Las seis últimas son para una persona: hablan en llano y, con `--json`, en JSON.
 //! En las demás la salida estándar es siempre un JSON: un recibo (`talos-receipt/1`), un estado (`talos-status/1`), una
 //! explicación (`talos-explanation/2`) o las etapas de un proyecto (`talos-stages/1`). `<command>` es una de las
 //! declaradas en `contracts/commands/` (o en `TALOS_EXTRA_COMMANDS`); `operacion-falsa` y `operacion_falsa` son la misma.
 //! Código de salida: 0 pasa o to_review · 1 falla · 2 not_evaluable o rechazado · 3 error sin trabajo · 75 sin recibo todavía
 //! (`lanzar` que acepta el trabajo y aún no tiene recibo sale con 0, D-022).
 
+mod convert;
 mod exportar;
 
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use talos_instalacion::datos::Datos;
@@ -32,7 +34,8 @@ use talos_instalacion::revisar::revisar;
 use talos_instalacion::{serie, Fallo};
 use talos_nucleo::consulta::{self, ESPERA_MAX};
 use talos_nucleo::disco::{leer_acotado, leer_hasta};
-use talos_nucleo::lanzar::{lanzar, Lanzamiento};
+use talos_nucleo::lanzar::{lanzar, or_old_project, CarpetaBase, Lanzamiento};
+use talos_nucleo::old_project;
 use talos_nucleo::ordenes::{self, Llamada};
 use talos_nucleo::reloj::RelojSistema;
 use talos_nucleo::rutas::{carpeta_estado, Rutas};
@@ -47,7 +50,7 @@ const USO: &str = "usage: talos <command> <arguments.json | -> [--wait S] [--unt
                    <request.json | -> [--executors <path>] · talos status <id> [--wait S] · talos cancel <id> · talos stages \
                    <project> · talos setup [--bambu <path>] [--yes] [--json] · talos doctor [--json] · talos example \
                    <folder> [--json] · talos export <project> <assembly> [--format mjcf|usd] [--without-payloads] [--json] \
-                   · talos uninstall [--json]";
+                   · talos convert <project> <new folder> [--check] [--json] · talos uninstall [--json]";
 
 fn main() {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -97,6 +100,9 @@ fn del_equipo(args: &[OsString]) -> Option<i32> {
     let orden = args.first()?.to_str()?;
     if orden == "export" {
         return Some(exportar::orden(&args[1..]));
+    }
+    if orden == "convert" {
+        return Some(convert::order(&args[1..]));
     }
     if !["setup", "doctor", "uninstall", "example"].contains(&orden) {
         return None;
@@ -241,7 +247,11 @@ fn orden_generica(args: &[OsString]) -> Result<Respuesta, Respuesta> {
     let cat = catalogo()?;
     if cat.buscar(nombre).is_none() {
         // El mismo error que da `llamar`, sin leer antes los argumentos.
-        return Ok(ordenes::no_declarada(&cat, nombre));
+        let here = CarpetaBase::abrir(Path::new(".")).ok();
+        return Ok(or_old_project(
+            ordenes::no_declarada(&cat, nombre),
+            here.as_ref(),
+        ));
     }
     let valor = leer_argumentos(argumentos)?;
     let n = nucleo()?;
@@ -279,6 +289,9 @@ fn etapas(proyecto: PathBuf) -> Result<Respuesta, Respuesta> {
         puerto: 0,
     })
     .map_err(|m| Respuesta::error("incorrect_usage", m))?;
+    if let Some(said) = carpeta.old_project() {
+        return Err(old_project::answer(said));
+    }
     let catalogo = catalogo()?;
     let versiones = catalogo
         .ordenes()

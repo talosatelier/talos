@@ -1,5 +1,5 @@
 {
- "about": "The names TALOS had in Spanish, until December 2026, and the ones it has now: {kind: {Spanish: [[English, [contract#path where it is that one]]]}}. The places are only given when one Spanish name has several English ones. `schemas` and `commands`: the contracts as they were then, without their descriptions. What `talos convert` reads, and the only table of names of the repository.",
+ "about": "The names TALOS had in Spanish, until TALOS 0.1.0-beta, and the ones it has now: {kind: {Spanish: [[English, [contract#path where it is that one]]]}}. The places are only given when one Spanish name has several English ones. `schemas` and `commands`: the contracts as they were then, without their descriptions. `servo_ids`: the names inside the servo's datasheet. What `talos convert` reads, and the only table of names of the repository.",
  "schemas": {
   "conjunto": {
    "type": "object",
@@ -4788,6 +4788,30 @@
    "z_corte": [["z_section", []]],
    "z_primera": [["z_first", []]],
    "z_ultima": [["z_last", []]]
+  }
+ },
+ "servo_ids": {
+  "datasheet": "XL330-M288-T",
+  "mounting_hole": {
+   "frente_1": "front_1",
+   "frente_2": "front_2",
+   "frente_3": "front_3",
+   "frente_4": "front_4",
+   "trasera_1": "rear_1",
+   "trasera_2": "rear_2",
+   "trasera_3": "rear_3",
+   "trasera_4": "rear_4",
+   "plato_1": "output_1",
+   "plato_2": "output_2",
+   "plato_3": "output_3",
+   "plato_4": "output_4",
+   "apoyo_1": "idler_1",
+   "apoyo_2": "idler_2",
+   "apoyo_3": "idler_3",
+   "apoyo_4": "idler_4"
+  },
+  "source": {
+   "plano": "drawing"
   }
  }
 }

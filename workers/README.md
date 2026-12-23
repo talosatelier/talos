@@ -1022,6 +1022,34 @@ in every motor: from its datasheet, or put there by whoever simulates it. `expor
 
 Not tried: PhysX, the GPU, a robot trained with them.
 
+## Convert (`talos_trabajadores.convert`)
+
+Makes a copy, with today's names, of a project made with TALOS 0.1.0-beta or earlier, whose files, fields and formats were in
+Spanish. From the terminal, `talos convert <project> <new folder>` ([`core/README.md`](../core/README.md), *Projects of
+before*). By hand, and also the way back:
+
+```
+python -m talos_trabajadores.convert PROJECT NEW_FOLDER [--check] [--json] [--undo]
+```
+
+It needs nothing but Python. `data.json` is the table of names, the only one there is: `names` (`{kind: {before: [[today,
+[where]]]}}`, with `where` only when a name of before has several of today) and the contracts of before (`schemas`, `commands`),
+which say, field by field, what is a name of TALOS and what is a word of the person. An unknown field or value stops the whole
+conversion, and all of them are said at once.
+
+- **What changes:** the assembly, the datasheets, the loads, the materials, what is declared for training, the simulations, the
+  arguments files (`args/`), the pages (`PROJECT.md`, `stages/`, `REPORT.md`) and the names of files and folders, with the paths
+  that lead to them. The rest is copied byte by byte: whatever mentions a name of before is said, and not touched.
+- **The names inside the servo's datasheet** (`servo_ids.py`: `plato_1` is now `output_1`) change in a datasheet called
+  `XL330-M288-T` and in the screws of the assembly that go into a component with it. Those of any other datasheet are the person's.
+- **What does not go over**, said before starting and at the end: receipts and sign-offs, because they carry the fingerprints of the
+  files of before; the state folder; what was exported; the G-code gate's accepted findings; links.
+- **It is written** in a hidden folder next to the new one (`.talos-convert-…`), which takes its name when it is whole. If it
+  fails, is stopped or the disk fills up, nothing is left; after a SIGKILL that folder stays, and the next conversion there removes it.
+
+With `--json`, one line at the end (`talos-convert/1`): `done`, `code` and `text` (null when all is well), `project`, `new_folder`, how
+many `converted`, `copied`, `receipts` and `sign_offs`, and three lists of `{code, path, text}`: `left_out`, `warnings`, `problems`.
+
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 
 The solid of a bought component from its datasheet (`talos-datasheet/1`, `contracts/datasheet.schema.json`; the datasheets, in

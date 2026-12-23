@@ -2,7 +2,6 @@
 # a path can have `*`, and `*` alone as a name frees the whole file. A path or a name that is not needed also fails.
 
 # What stays, by decision
-workers/talos_trabajadores/convert/data.json | * | The table of names itself.
 docs/revisiones/* experiments/* core/AVANCE.md | * | Dated reports: they stay as they were said that day.
 app/* contracts/app/AGENTES.md contracts/app/MOTOR.md DECISIONS.md ROADMAP.md | cuentas.json ajustes.json proveedores.json sesion.jsonl talos-agentes-registro talos-agentes-restos talos-cuentas talos-motor talos-motor-sesion talos-perfiles talos-proveedores talos-ventana-ajustes talos-ventana-proyecto talos-ventana-recientes | What the app keeps in its own folder: whoever has the beta would lose accounts and conversations (D-376).
 app/* contracts/app/AGENTES.md | no_existe sin_programa peticion_mala stl_no_binario sin_usd | Codes between the page, the launcher and the engine (D-376).
@@ -18,6 +17,11 @@ core/talos-instalacion/src/datos.rs | DE-TALOS.txt ejecutores.json instalado.jso
 core/talos/tests/instalar.rs | programa formato talos-instalado entorno ejecutores.json instalado.json DE-TALOS.txt | The data folder as the beta leaves it.
 app/pruebas/unidad/lanzador-fotos.test.ts | encargo fotos | The photos of the conversations that the beta saved.
 contracts/pruebas/test_names.py | AVANCE.md | A log that keeps its name.
+
+# The converter, and the notice about a project of before
+workers/talos_trabajadores/convert/* workers/pruebas/convert/* core/talos-nucleo/src/old_project.rs core/talos/tests/old_project.rs | * | What reads a project of before, and its tests: they are about the old names.
+core/talos-mcp/tests/mcp.rs | conjunto.json formato talos-conjunto modo | A project of before, to see its notice over MCP.
+core/talos-ventana/tests/servidor.rs | etapas PROYECTO.md | A project of before, to see its notice in the app's server.
 
 # The code, by its name: modules, functions and their arguments
 workers/talos_trabajadores/__init__.py workers/pruebas/se_imprime/test_step.py workers/README.md | se_imprime carpeta_base relleno_cuenta | Modules, functions and arguments of the workers.

@@ -199,6 +199,13 @@
       "retry": false
     },
     {
+      "code": "old_project",
+      "verdict": "error",
+      "sentence": "The project, or a file given as an input, was made with TALOS 0.1.0-beta or earlier, when its files, fields and formats had Spanish names: this TALOS does not read them. Nothing is launched and nothing of it is touched.",
+      "what_would_work": "Make a copy with today's names with the order the message gives (`talos convert <project> <new folder>`, in a terminal; the original stays as it is) and work in the copy. Receipts and sign-offs do not go over: the checks are run again.",
+      "retry": false
+    },
+    {
       "code": "command_without_executor",
       "verdict": "error",
       "sentence": "The command is declared, but the executors file does not have it or has it with a version other than the one in its declaration.",

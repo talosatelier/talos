@@ -9,7 +9,7 @@ use talos_contrato::{forma, Catalogo, Orden};
 
 use crate::consulta::{self, ESPERA_MAX};
 use crate::ejecutores::{Ejecutor, Ejecutores};
-use crate::lanzar::{lanzar, CarpetaBase, Lanzamiento, Raiz};
+use crate::lanzar::{lanzar, or_old_project, CarpetaBase, Lanzamiento, Raiz};
 use crate::trabajo::{codigos_nucleo, Respuesta};
 use crate::Nucleo;
 
@@ -240,7 +240,9 @@ pub fn llamar(n: &Nucleo, cat: &Catalogo, l: Llamada<'_>) -> Respuesta {
     };
     let peticion = match orden.armar_peticion(l.argumentos, l.carpeta_base) {
         Ok(p) => p,
-        Err(e) => return Respuesta::error("invalid_arguments", e.motivo),
+        Err(e) => {
+            return or_old_project(Respuesta::error("invalid_arguments", e.motivo), Some(&base))
+        }
     };
     let bytes = serde_json::to_vec(&peticion).expect("a request always converts to JSON");
     let r = lanzar(
