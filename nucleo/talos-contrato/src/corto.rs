@@ -251,16 +251,16 @@ fn sin_las_que_pasan(
     let Some(lista) = m[campo].as_array() else {
         return;
     };
-    let condiciones: Vec<_> =
-        f.pasa_si
-            .iter()
-            .map(|c| {
-                let esquema = c.esquema.as_ref().map(|e| {
-                    jsonschema::validator_for(e).expect("it was checked when the declaration was read")
-                });
-                (esquema, &c.al_menos)
-            })
-            .collect();
+    let condiciones: Vec<_> = f
+        .pasa_si
+        .iter()
+        .map(|c| {
+            let esquema = c.esquema.as_ref().map(|e| {
+                jsonschema::validator_for(e).expect("it was checked when the declaration was read")
+            });
+            (esquema, &c.al_menos)
+        })
+        .collect();
     let pasa = |fila: &Value| {
         !lleva_algo_que_mirar(fila)
             && condiciones.iter().any(|(esquema, al_menos)| {
