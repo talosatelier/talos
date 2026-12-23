@@ -112,7 +112,7 @@ test('parar no es un fallo; recargar a medias no pierde por dónde va, y con el 
 
 for (const [como, idioma, dice, fallo] of [
   ['falla', 'es', /^MuJoCo no carga lo exportado: .+ fin\.$/],
-  ['falla', 'en', /^The “Stands” test is missing: .+ Ask the agent to run it\.$/, { codigo: 'faltan_cargas', texto: 'Primero pasa «Se sostiene»: de ahí salen las masas y las juntas.' }],
+  ['falla', 'en', /^The “Stands” check is missing: .+ Ask the agent to run it\.$/, { codigo: 'faltan_cargas', texto: 'Primero pasa «Se sostiene»: de ahí salen las masas y las juntas.' }],
   ['basura', 'es', /^Se ha cortado sin decir por qué \(salida 7\)\.$/],
   ['basura', 'en', /^It stopped without saying why \(exit 7\)\.$/],
 ] as [string, string, RegExp, object?][]) {

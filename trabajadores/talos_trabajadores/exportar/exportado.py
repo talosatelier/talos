@@ -19,7 +19,7 @@ from .mallas import ANGULO_RAD, TOLERANCIA_MM
 
 FORMATO = "talos-exportado/1"
 NOMBRE = "exportado.json"
-QUE_ES = ("A demonstration: the assembly with its shapes, to open it in a simulator. It is not a TALOS test: "
+QUE_ES = ("A demonstration: the assembly with its shapes, to open it in a simulator. It is not a TALOS check: "
           "it carries no verdict, and what is seen in the simulator does not say that the part is good.")
 DEL_GIRO = ("The turn given to everything in the assembly, about its origin, so that its gravity points to -Z (right-hand rule, like the "
             "one of a `colocacion`). To go back to the assembly's coordinate system, the same turn with the sign of the degrees changed.")

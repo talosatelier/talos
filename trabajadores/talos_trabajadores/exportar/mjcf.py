@@ -21,7 +21,7 @@ SIN_GIRO = (1.0, 0.0, 0.0, 0.0)
 
 def escribir(r: Robot) -> str:
     lineas = [f"<mujoco model={quoteattr(f'talos-exportado {r.nombre}')}>",
-              "  <!-- Exported by TALOS: a demonstration, not a test (exportado.json says what it assumes and "
+              "  <!-- Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and "
               "what it does not cover). m, kg, N·m, rad; the assembly, turned so that gravity points to -Z. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}" integrator="RK4"/>',

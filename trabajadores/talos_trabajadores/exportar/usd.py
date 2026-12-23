@@ -36,12 +36,12 @@ from . import mallas
 from .mjcf import COLORES
 from .robot import Cuerpo, Forma, Robot, giro_entre
 
-COMENTARIO = ("Exported by TALOS: a demonstration, not a test (exportado.json says what it assumes and what it does "
+COMENTARIO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does "
               "not cover). The assembly, turned so that gravity points to -Z. It carries neither the time step nor the "
               "integrator: the step is in exportado.json (`paso`); in Newton, SolverMuJoCo(model, integrator=\"rk4\"): "
               "with the default one, a leg that was let go gained energy by itself, up to 21 times what it had.")
 # con todos los motores medidos (`actuador.dinamica` en su ficha), el integrador da igual
-COMENTARIO_MEDIDO = ("Exported by TALOS: a demonstration, not a test (exportado.json says what it assumes and what it does not "
+COMENTARIO_MEDIDO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does not "
                      "cover). The assembly, turned so that gravity points to -Z. It does not carry the time step: it is in "
                      "exportado.json (`paso`). Each joint carries the inertia, the friction and the damping of its motor "
                      "(exportado.json, `motores`), for Newton and for PhysX: a simulator that puts its own on top must not add them.")

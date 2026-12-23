@@ -138,8 +138,8 @@ class SinDatos(ConProyecto):
     def test_el_mjcf_y_el_usd_son_los_de_antes_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(a_mano(), Path(t), Path(t) / "robot.usdc")
-            self.assertEqual(("0b2554f7c924aa0b8bc3d121fa639bcadbf6b1923d72a150ec4ae073555fc0ee",
-                              "df38388fd8331efb56a9486de882e9482d992a646583b5eca707ae6dc75ddd8c"), (huella(mjcf.escribir(a_mano()).encode()),
+            self.assertEqual(("93e1872ecb05ba76620306ef7f7f1e169b453194b60ec07a5876f8acc6aff150",
+                              "8945d169604030ee72d08b67926b97771f43c192b2f76d39f675e9f08ea4dc49"), (huella(mjcf.escribir(a_mano()).encode()),
                                                huella((Path(t) / "robot.usdc").read_bytes())))
 
     SAID: dict = {}                                                    # format → its exportado.json: exported once for the whole class
@@ -295,7 +295,7 @@ class Dice(ConProyecto):
         for f, pide in ((ficheros("rodilla"), False), (mezcla(), True)):
             s = Sdf.Layer.OpenAsAnonymous(str(self.hacer(f, False, "usd") / "robot.usdc"))
             self.assertEqual(pide, "gained energy by itself" in s.comment)
-            self.assertIn("a demonstration, not a test", s.comment)
+            self.assertIn("a demonstration, not a check", s.comment)
             # with some motors measured and others not, whoever adds their own numbers has to know that some joints carry theirs
             self.assertEqual(pide, "Only some joints carry the numbers of their motor" in s.comment)
             shutil.rmtree(self.p)

@@ -683,7 +683,7 @@ class Json(ConUsd):
         self.assertIn({"nombre": "usd-core", "version": "1.2.3"}, u.json["herramientas"])
         self.assertEqual(metadata.version("usd-core"), usd.version())
         dice = u.etapa.GetRootLayer().comment
-        self.assertIn("a demonstration, not a test", dice)
+        self.assertIn("a demonstration, not a check", dice)
         self.assertRegex(dice, r'Newton, SolverMuJoCo\(model, integrator="rk4"\).*gained energy by itself')
 
 
