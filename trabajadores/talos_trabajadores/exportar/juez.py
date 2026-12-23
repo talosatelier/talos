@@ -60,8 +60,8 @@ BORDES = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in np.arange
 
 
 def _mal(que: str) -> Fallo:
-    return Fallo("no_cuadra", f"What was exported does not match “Stands”: {que}. Nothing "
-                              "is left; it is a fault in TALOS, not in the assembly.")
+    return Fallo("no_cuadra", f"What was exported does not match “Stands”: {que}. No export "
+                              "was saved; it is a fault in TALOS, not in the assembly.")
 
 
 def _matriz(quat) -> np.ndarray:

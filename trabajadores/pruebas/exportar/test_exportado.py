@@ -405,7 +405,7 @@ class Avisos(ConProyecto):
         # con 50 kg en el pie: se puede querer ver cómo cae, pero no por sorpresa
         e = self.exportar(cambiado("rodilla", lambda c: c["cargas"][0].update(masa_g=50_000)))
         self.assertEqual(("falla", "no_sostiene"), (e.json["simula"]["veredicto"], e.json["simula"]["codigo"]))
-        self.assertEqual([f"“Stands” says “fails”: {e.json['simula']['mensaje']}"], e.json["avisos"])
+        self.assertEqual([f"TALOS's check that the motors hold the robot (“Stands”) fails: {e.json['simula']['mensaje']}"], e.json["avisos"])
 
     def test_un_paso_de_tiempo_muy_corto_se_avisa(self):
         self.assertEqual([], self.exportar(ficheros("pata")).json["avisos"])          # 0,5 ms

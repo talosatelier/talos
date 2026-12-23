@@ -99,6 +99,10 @@ class Orden(ConProyecto):
         self.cambiar_recibo(lambda r: r["umbrales"].update(tension_v={"valor": 3.7, "origen": "peticion"}))
         self.falla("modelo_no_cuadra", "un it again")
 
+    def test_when_simula_stops_today_with_the_same_files_the_files_are_not_blamed(self):
+        with mock.patch.object(proyecto.SO, "_masas", side_effect=proyecto.Parada("sin_juntas")):
+            self.falla("modelo_no_cuadra", f"Run today, “{proyecto.SIMULA}” no longer gives the same result: ", " Run it again.")
+
     def test_un_recibo_retocado_a_mano_no_se_entiende(self):
         bueno, medida = (self.p / SIMULA).read_bytes(), self.p / MEDIDA_TIBIA
         for que, cambio in {
@@ -279,7 +283,7 @@ class Orden(ConProyecto):
                     antes.append(xml != cambio(xml))
                     return cambio(xml)
                 with mock.patch.object(mjcf, "escribir", cambiado):
-                    self.falla("no_cuadra", "does not match “Stands”", motivo)
+                    self.falla("no_cuadra", "does not match “Stands”", motivo, "No export was saved")
                 self.assertEqual([True], antes)
 
     def test_el_juez_no_deja_pasar_un_stl_que_no_es_el_de_su_pieza(self):

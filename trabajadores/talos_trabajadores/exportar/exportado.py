@@ -32,13 +32,13 @@ PASO = ("The time step of `robot.xml`, which is integrated with RK4. With both, 
 AL_GIRAR = ("Pairs that overlap when one joint turns through its limits, with the others at zero: one entry per run of consecutive "
             "angles. With `excluido: false`, in MuJoCo they push each other; with `excluido: true`, they do not, and they go "
             "through each other. Two bodies connected by a joint are not looked at: MuJoCo does not collide them, except with the "
-            "base. It may be a real collision or the convex hull, which fills a gap: “Fits” measures it with the real parts.")
+            "base. It may be a real collision or the convex hull, which fills a gap: TALOS's “Fits” check measures it with the real parts.")
 SUPUESTOS = [
     f"the gain of each actuator: it gives its stall torque at {MO.KP_GRADOS:g}° of error. That of the real servo depends on its settings "
     "and may be much softer: the factory one of the Dynamixel XL330, about ten times, according to its published model (BAM, by Rhoban)",
-    "what “Stands” assumes about each mass, its center and its inertia (in `datos.masas` of its receipt)",
+    "what TALOS's “Stands” check assumes about each mass, its center and its inertia (in `datos.masas` of its receipt)",
     "the base, fixed to the world",
-    "the screws are shown with the head that “Fits” assumes; a countersunk one is not drawn",
+    "the screws are shown with the head that TALOS's “Fits” check assumes; a countersunk one is not drawn",
     f"each load is shown as a small ball of {robot.CARGA_R_MM:g} mm, `carga.<id>`: it is a weight at a point, without a shape",
 ]
 NO_CUBRE = [
@@ -71,7 +71,7 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
                for m in mallas.values() if m.tolerancia_mm != TOLERANCIA_MM]
     corto = [f"the time step is {r.paso_s:g} s, {1 / r.paso_s:.0f} steps for each second: "
              "simulating it is slow. What some servo moves is very light for its torque"] if r.paso_s < paso.CORTO_S else []
-    falla = [f"“Stands” says “fails”: {o.recibo['mensaje']}"] if o.recibo["veredicto"] == "falla" else []
+    falla = [f"TALOS's check that the motors hold the robot (“Stands”) fails: {o.recibo['mensaje']}"] if o.recibo["veredicto"] == "falla" else []
     donde = {f.malla: cu.nombre for cu in r.cuerpos.values() for f in cu.formas if f.malla is not None}
     return {
         "formato": FORMATO, "que_es": QUE_ES, "fichero": "robot.xml",
@@ -91,8 +91,8 @@ def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict,
         "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar},
         "avisos": [*falla, *gruesas, *corto, *(f"MuJoCo warns: {a}" for a in avisos)],
         "comprobado": [
-            "read from disk with MuJoCo and compared with the model of “Stands”, turned: bodies, masses, centers, "
-            f"inertias, joints, actuators, gravity, options and the torque each joint asks for in {juez.POSTURAS} poses",
+            "read from disk with MuJoCo and compared with the model of TALOS's “Stands” check, turned: bodies, masses, "
+            f"centers, inertias, joints, actuators, gravity, options and the torque each joint asks for in {juez.POSTURAS} poses",
             "each part, against its STEP read and placed again, which is the one that was weighed: that the mesh is closed; the box, the volume "
             f"and {juez.MUESTRA} of its vertices, within its tolerance; and that it is the one OCCT gives with that tolerance and that angle",
             "each box and each cylinder, against those of its datasheet or its "
@@ -107,8 +107,8 @@ def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
         return "The assembly has no loads."
     gramos = ", ".join(f"{m.id} ({m.masa_g:g} g)" for m in cargas)
     if sin_cargas:
-        return f"Left out: {gramos}. It weighs that much less than in “Stands”."
-    return f"Included, as in “Stands”: {gramos}. They are not part of what is manufactured: to leave them out, --sin-cargas."
+        return f"Left out: {gramos}. It weighs that much less than in TALOS's “Stands” check."
+    return f"Included, as in TALOS's “Stands” check: {gramos}. They are not part of what is manufactured: to leave them out, --sin-cargas."
 
 
 # ---- lo que cambia en el USD ---------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ NO_CUBRE_USD = {
     "the real collision of the parts:":
         "the real collision of the parts: each one collides by its convex hull, which fills gaps "
         "and holes (`piezas[].envolvente_entre_solido` says how much). The simulators simplify it: "
-        "Newton 1.0.0 left 64 vertices of one with 172, and it was 1.5 mm short; Isaac Sim 5.1, 28",
+        "Newton 1.0.0 left 64 vertices of one with 172, and it was 1.5 mm short; Isaac Sim 5.1 left 28",
     "the pairs in `excluidos`":
         "the pairs in `excluidos` never push each other, not even if they really collide when turning (`al_girar` says which ones and "
         "how much). They are written twice: from body to body, and from each shape of one that collides to each one of the other's, "
@@ -154,8 +154,8 @@ def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
             "excluidos": sus_formas(x["excluidos"]),
             "al_girar": {**x["al_girar"], "se_tocan": sus_formas(x["al_girar"]["se_tocan"])},
             "comprobado": [
-                "the same robot, written as MJCF, with MuJoCo against the model of “Stands”, turned: bodies, masses, "
-                f"centers, inertias, joints, actuators, gravity and the torque each joint asks for in {juez.POSTURAS} "
+                "the same robot, written as MJCF, with MuJoCo against the model of TALOS's “Stands” check, turned: bodies, "
+                f"masses, centers, inertias, joints, actuators, gravity and the torque each joint asks for in {juez.POSTURAS} "
                 "poses; and each mesh, that it is the one OCCT gives with its tolerance and its angle",
                 "the USD, read from disk with usd-core, against that robot: units, bodies, inertias, joints (from both sides), "
                 "motors, shapes, pairs that do not collide (from body to body and from shape to shape) and gravity; that it "

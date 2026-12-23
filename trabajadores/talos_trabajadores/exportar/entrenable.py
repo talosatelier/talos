@@ -258,7 +258,7 @@ def componer(o, r: Robot, dicho: Dicho, rutas: dict, modelo, cargas: str) -> dic
                      "grupo": j["grupo"]} for j in dicho.juntas],
          "pies": {k: rutas["cuerpos"][dicho.pies[k]] for k in PIES}}
     if len(voltios) == 1:                                          # con dos motores a tensiones distintas no hay una del robot
-        x["alimentacion"] = {"nominal_V": voltios[0], "origen": "the voltage at which “Stands” took the stall torque"}
+        x["alimentacion"] = {"nominal_V": voltios[0], "origen": "the voltage at which TALOS's “Stands” check took the stall torque"}
     x["origen"] = {"herramienta": "talos_trabajadores.exportar", "version": __version__, "supuestos": [
         "the base, which way it faces, the feet, the pose and the order and "
         f"group of the joints: {dicho.ruta} says so (sha256 {dicho.sha256})",

@@ -110,7 +110,7 @@ def reunir(carpeta: PR.Carpeta, conjunto: str) -> Origen:
     except PeticionMal:
         raise malo from None
     except Parada as p:
-        raise Fallo("modelo_no_cuadra", f"With today's files, “{SIMULA}” no longer gives the same "
+        raise Fallo("modelo_no_cuadra", f"Run today, “{SIMULA}” no longer gives the same "
                                         f"result: {mensaje(p.codigo, p.valores)} Run it again.") from None
     for datos, medida in L.medidas.values():                        # `simula` no le pide el volumen, y el juez sí
         if not numero(datos.get("volumen_mm3")):

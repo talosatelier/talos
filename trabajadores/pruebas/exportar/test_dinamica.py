@@ -153,8 +153,8 @@ class SinDatos(ConProyecto):
     # The two fingerprints are those of the same sentences, in the same order, in English
     def test_lo_que_dice_exportado_json_es_lo_de_antes_menos_lo_que_dejo_de_ser_verdad(self):
         """La huella es la de entonces en cuanto se ponen otra vez las frases de entonces: no cambia nada más."""
-        for formato, es in (("mjcf", "abbf9215f54cb220d237933f008171ff8b6b3b21879dc0318ce2726ab6535212"),
-                            ("usd", "ba087944ee52cd75c40e36a9788aac5c23b640a0b828a9f613a9599ce42c6e80")):
+        for formato, es in (("mjcf", "146b9863ebe18eb95b1d97a3f4641ceb44482398cca8e44714f7ce96558295f5"),
+                            ("usd", "25175f7aaf4333b22f090f28492ce48e9e8be3459e98c9c58a46d15c255182bd")):
             with self.subTest(formato):
                 claves, paso, comprobado, supuestos, no_cubre, avisos = self.textos(formato)
                 [i] = [i for i, t in enumerate(no_cubre) if t.startswith("damping:")]
