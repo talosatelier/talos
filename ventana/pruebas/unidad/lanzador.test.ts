@@ -2002,7 +2002,7 @@ test('§2.5 J3 una orden de `claude` no llega como orden, ni en el encargo ni en
   const m = await montar(t)
   const orden = await m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: '/clear' })
   assert.equal(error(orden), 'mensaje_no_valido')
-  assert.match(textoDe(orden), /«\/clear».*orden de Claude Code/)
+  assert.match(textoDe(orden), /“\/clear”.*Claude Code command/)
   const { agente } = await lanzar(m, '/home/ana/pieza.step mídela')
   await m.hasta(fin(agente))
   for (const texto of ['/new', '/reset ', ' /clear', '/compact resume', '/talos-perfil:medir a']) assert.equal(error(await m.pedir('agente.mensaje', { agente, texto })), 'mensaje_no_valido', texto)

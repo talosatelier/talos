@@ -112,7 +112,7 @@ test('§2.1 el puente: la página ve solo pedir y alEvento, congelados; sin Node
     expect(visto).toEqual({ claves: ['alEvento', 'pedir'], congelado: true, require: 'undefined', process: 'undefined', ipc: 'undefined' })
     const r = await ventana.evaluate(() => (window as any).talosAgentes.pedir({ id: '1', tipo: 'agente.lanzar', cuenta: 'cta_local', perfil: 'x', encargo: 'x', carpeta: '/' }))
     expect(r).toMatchObject({ id: '1', ok: false, error: { codigo: 'mensaje_no_valido' } })
-    expect(await ventana.evaluate(() => { try { (window as any).talosAgentes.alEvento('no') ; return 'sin error' } catch (e) { return String(e) } })).toContain('función')
+    expect(await ventana.evaluate(() => { try { (window as any).talosAgentes.alEvento('no') ; return 'sin error' } catch (e) { return String(e) } })).toContain('expects a function')
     const c = await ventana.evaluate(() => (window as any).talosAgentes.pedir({ id: '2', tipo: 'cuentas.listar' }))
     // La sesión de Claude Code no se ofrece para lanzar (D-243): solo las cuentas del motor, con lo que dice M2 de cada una (D-241).
     expect(c).toEqual({ id: '2', ok: true, dato: [{ id: CUENTA, nombre: 'Ollama de casa', tipo: 'proveedor', proveedor: 'ollama', modelo: 'qwen-pega', para_lanzar: true, comprobada: true }] })
