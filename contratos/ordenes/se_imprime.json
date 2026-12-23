@@ -502,7 +502,7 @@
     },
     "vara": {
       "aceptados": {
-        "de_serie": "ninguno",
+        "de_serie": "none",
         "en": "puerta.aceptados"
       },
       "cambios": {

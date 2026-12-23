@@ -1479,8 +1479,8 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
             "recibos/muslo.se_imprime.json",
             vec![
                 "`cambios` wall_loops: 3 (the project's, 2)",
-                "`reglas` reglas.json (default, las de la orden): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
-                "`aceptados` aceptados.json (default, ninguno)",
+                "`reglas` reglas.json (default, those of the command): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
+                "`aceptados` aceptados.json (default, none)",
             ],
         ),
         (
@@ -1491,7 +1491,7 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
             "recibos/conjunto.aguanta.json",
             vec![
                 "`coeficiente_min` 0.1 (default, 1)",
-                "`materiales` materiales.json (default, la de la orden",
+                "`materiales` materiales.json (default, that of the command: PLA and PETG",
             ],
         ),
     ] {
