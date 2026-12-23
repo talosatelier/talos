@@ -353,7 +353,7 @@ fn exportar_usa_lo_del_paquete_tambien_donde_no_se_ve_la_carpeta_de_datos() {
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let (donde, args) = apuntado(&b.dir.join("casa")).unwrap();
     assert!(donde.starts_with(b.datos().join("programa")), "{donde:?}");
-    assert!(donde.ends_with("trabajadores"), "{donde:?}");
+    assert!(donde.ends_with("workers"), "{donde:?}");
     assert!(
         args.starts_with("-s -m talos_trabajadores.exportar hacer "),
         "{args}"
