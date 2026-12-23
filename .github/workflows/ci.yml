@@ -132,6 +132,14 @@ jobs:
           TALOS_TESTS_TIME_FACTOR: "5"
         run: .venv/bin/python -m unittest discover -s scripts/pruebas -p 'test_dibujar*.py' -v
 
+      # The runner sometimes brings this version of Rust half installed, and rustup cannot finish it («detected conflict:
+      # 'bin/cargo-clippy'», three times on 23 and 24-12-2026): then it is removed and installed from scratch.
+      - name: Rust, whole
+        run: |
+          v=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          cargo --version || { rustup toolchain uninstall "$v"; cargo --version; }
+          cargo clippy --version
+
       - name: scripts/check.sh
         env:
           # The shared runner is up to 20 times slower than a laptop in the millisecond measurements (29-11-2026:
@@ -191,6 +199,14 @@ jobs:
         with:
           path: ~/.cache/pip
           key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
+      # As in `motor`: from scratch if the runner brings it half installed.
+      - name: Rust, whole
+        working-directory: .
+        run: |
+          v=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          cargo --version || { rustup toolchain uninstall "$v"; cargo --version; }
+          cargo clippy --version
+
       - name: Environment of the checks (.venv) and the talos program
         working-directory: .
         run: |
