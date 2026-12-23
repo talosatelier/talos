@@ -218,7 +218,7 @@ open an issue first, so two people do not translate the same file.
 ## Catalog and parts lists
 
 **Done**
-- The datasheet format `talos-ficha/1` (D-051): every value says where it comes from (manufacturer document, measured,
+- The datasheet format `talos-ficha/1` (D-051): every value says where it comes from (manufacturer document or published measurement, measured,
   assumed, not published or not read); the component's envelope as simple boxes and cylinders, its fixings, the zones
   that must stay free (D-068) and its actuator data.
 - One datasheet: the ROBOTIS XL330-M288-T servo ([`datasheets/xl330-m288-t.json`](datasheets/xl330-m288-t.json)).

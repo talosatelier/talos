@@ -239,10 +239,12 @@ In the last two, `.` is the folder of a project: run them from there, not from t
 | [`docs/`](docs/) | Architecture and design notes |
 | [`DECISIONS.md`](DECISIONS.md) | Every design decision, with its reason |
 
-The documentation is in English. Code identifiers and comments are in Spanish for now, and so are the command names
-and folder names. A short glossary: `preparar` = set up, `revisar` = check what is installed, `ejemplo` = example,
-`explicar` = explain, `etapas` = stages, `quitar` = remove; `nucleo` = core, `trabajadores` = checks, `contratos` =
-contracts, `ventana` = desktop app, `habilidad` = agent skill, `fichas` = datasheets, `probetas` = test parts.
+The documentation, the folders above and new code are in English. The command names, and most of the code written so
+far, are in Spanish for now. A short glossary of commands: `preparar` = set up, `revisar` = check what is installed,
+`ejemplo` = example, `explicar` = explain, `etapas` = stages, `quitar` = remove. And of the names you will meet inside
+the folders: `nucleo` = core, `trabajadores` = workers (the checks), `contratos` = contracts, `ventana` = desktop app,
+`habilidad` = agent skill, `fichas` = datasheets (also the folder for them in your own project), `probetas` = test parts,
+`pruebas` = tests, `ordenes` = commands.
 
 ## Contributing
 

@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
+from ..comun.demostracion import Fallo
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..simula import masas as M
@@ -24,6 +27,8 @@ from ..simula import modelo as MO
 ABAJO = (0.0, 0.0, -1.0)
 CARGA_R_MM = 3.0                   # la bolita con que se ve una carga, que es un punto
 CHOQUE = ".choque"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
+DINAMICA = ("inercia_rotor_kgm2", "rozamiento_seco_nm", "rozamiento_viscoso_nms_rad", "kt_nm_a", "resistencia_ohm",
+            "error_a_par_maximo_grados")
 
 
 @dataclass
@@ -36,6 +41,16 @@ class Forma:
     giro: tuple                    # del sistema de la forma (el cilindro, a lo largo de su Z) al del cuerpo
     medidas: tuple = ()            # m: caja, sus tres semilados; cilindro, radio y medio largo; esfera, radio
     malla: str | None = None       # la pieza de `Robot.mallas`; sus vértices van ya en el sistema del cuerpo
+    ligera: np.ndarray | None = None                       # lo que choca de ella, si no es entera ((n, 3, 3), m; libre.ligera)
+
+
+class Dinamica(NamedTuple):
+    """Cómo se mueve un motor medido, vista en su eje de salida (`actuador.dinamica` de su ficha)."""
+    inercia: float                 # kg·m²: el rotor y los engranajes
+    seco: float                    # N·m
+    amortigua: float               # N·m·s/rad: el rozamiento viscoso y el freno eléctrico, kt²/R. Van en la junta: el motor
+    #                                empuja con su tensión, y eso lo frena también cuando ya da todo su par
+    grados: float                  # de error a los que da su par de bloqueo
 
 
 @dataclass
@@ -45,6 +60,7 @@ class Junta:
     eje: np.ndarray                # unitario
     limites: tuple                 # rad
     par: float                     # N·m: el de bloqueo de su actuador
+    dinamica: Dinamica | None = None                       # None: su ficha no la trae
 
 
 @dataclass
@@ -54,6 +70,7 @@ class Cuerpo:
     junta: Junta | None
     inercia: tuple                 # (kg, centro m, tensor kg·m² respecto a su centro y en los ejes del cuerpo)
     formas: list = field(default_factory=list)
+    origen: np.ndarray | None = None                       # m: el de su sistema, si no es el de todos (libre.suelta)
 
 
 @dataclass
@@ -65,6 +82,7 @@ class Robot:
     giro: dict | None              # el de `hacia_abajo`, ya hecho en todo lo demás
     excluidos: list = field(default_factory=list)          # [(cuerpo, cuerpo)] que no se empujan
     paso_s: float = 0.002                                  # el de la simulación (paso.py)
+    suelto: bool = False                                   # la base no está fija al mundo (libre.suelta)
 
 
 def giro_entre(a, b) -> tuple:
@@ -94,6 +112,16 @@ def hacia_abajo(gravedad) -> dict | None:
     return {"eje": [float(v) for v in eje / seno], "grados": math.degrees(math.atan2(seno, float(g @ ABAJO)))}
 
 
+def mirando(gravedad, delante) -> dict | None:
+    """El giro, como el de `hacia_abajo`, que lleva esa gravedad a −Z y `delante`, sin lo que tenga de subir o bajar, a +X."""
+    z = -np.asarray(gravedad, dtype=float) / np.linalg.norm(gravedad)
+    x = np.asarray(delante, dtype=float) - (np.asarray(delante, dtype=float) @ z) * z
+    x = x / np.linalg.norm(x)
+    v = Rotation.from_matrix(np.array([x, np.cross(z, x), z])).as_rotvec()
+    n = float(np.linalg.norm(v))
+    return None if n < 1e-12 else {"eje": [float(a) for a in v / n], "grados": math.degrees(n)}
+
+
 def _por(a: tuple, b: tuple) -> tuple:
     """El cuaternión de girar primero `b` y luego `a`."""
     (w, x, y, z), (p, q, r, s) = a, b
@@ -111,6 +139,22 @@ def giro_de(colocacion: dict) -> tuple:
     return (math.cos(a), *(float(v) for v in k / np.linalg.norm(k) * math.sin(a)))
 
 
+def dinamica_de(ficha: dict, componente: str) -> Dinamica | None:
+    """La de la ficha de ese componente, o None si no la trae. A medias no vale: lo que faltara iría a cero sin decirlo."""
+    d = ficha["actuador"].get("dinamica")
+    if d is None:
+        return None
+    v = {}
+    for campo in DINAMICA:
+        x = d.get(campo) if isinstance(d, dict) else None
+        v[campo] = x.get("valor") if isinstance(x, dict) else None
+        if not (K.numero(v[campo]) and v[campo] > 0):
+            raise Fallo("ficha_invalida", f"La ficha de {componente} trae `actuador.dinamica`, y en ella {campo} no es un número "
+                                          "mayor que cero. Complétala o quita el bloque entero.")
+    return Dinamica(v["inercia_rotor_kgm2"], v["rozamiento_seco_nm"],
+                    v["kt_nm_a"] ** 2 / v["resistencia_ohm"] + v["rozamiento_viscoso_nms_rad"], v["error_a_par_maximo_grados"])
+
+
 def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
     """El conjunto de `simula.operacion._leer` (`L`) con esas `masas` y la malla de cada pieza, ya girada (`giro`, el de
     `hacia_abajo`)."""
@@ -120,7 +164,8 @@ def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
     cuerpos = {}
     for cu in L.cuerpos.values():
         junta = None if cu.junta is None else Junta(cu.junta["id"], *MO.eje_y_limites(cu.junta),
-                                                    L.bloqueos[cu.junta["id"]]["par"])
+                                                    L.bloqueos[cu.junta["id"]]["par"],
+                                                    dinamica_de(L.fichas[cu.junta["actuador"]], cu.junta["actuador"]))
         cuerpos[cu.nombre] = Cuerpo(cu.nombre, cu.padre, junta, MO.inercia(por_cuerpo[cu.nombre]))
     formas = list(_formas(L))
     for cuerpo, forma in [*formas, *_cargas(masas, [f.nombre for _, f in formas])]:
