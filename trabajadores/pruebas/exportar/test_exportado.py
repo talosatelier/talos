@@ -9,6 +9,7 @@ import re
 import shutil
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import mujoco as mj
@@ -16,7 +17,7 @@ import numpy as np
 
 from generar._comun import huella
 
-from talos_trabajadores.exportar import choques, mallas, paso, proyecto
+from talos_trabajadores.exportar import choques, exportado, mallas, paso, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 from talos_trabajadores.simula import modelo as MO
 
@@ -473,6 +474,44 @@ class Carpetas(ConProyecto):
         self.assertIn("demonstration", x["que_es"])
         self.assertIn("mujoco", [h["nombre"] for h in x["herramientas"]])
         self.assertTrue(x["supuestos"] and x["no_cubre"])
+
+
+class SharedPhrases(unittest.TestCase):
+    """Some sentences of `exportado.json` are replaced by others, found by how they begin. If one of the two sides is reworded alone, the
+    robot keeps saying what is no longer true of it, and nothing else notices."""
+
+    def replaced(self, before: list, after: list, begins) -> None:
+        """Each beginning in `begins` is that of exactly one sentence of `before`, and that sentence is not in `after`."""
+        for begin in begins:
+            with self.subTest(begin):
+                [sentence] = [t for t in before if t.startswith(begin)]
+                self.assertNotIn(sentence, after)
+
+    def test_in_the_usd(self):
+        self.replaced(exportado.NO_CUBRE, self.in_usd()["no_cubre"], exportado.NO_CUBRE_USD)
+
+    def test_with_the_base_free(self):
+        x, r = self.in_usd(), self.robot(None)
+        r.cuerpos["b"].origen = (0, 0, 0)
+        y = exportado.sin_sujetar({**x, "paso": {"que_es": ""}}, "b", "b", r, {})
+        self.replaced([*x["supuestos"], *x["no_cubre"]], [*y["supuestos"], *y["no_cubre"]], exportado.SUELTA)
+
+    def test_with_every_motor_measured(self):
+        begins = ("the gain of each actuator", "damping:", "the inertia of the rotor", "friction, play")
+        for formato, x in (("mjcf", self.in_mjcf()), ("usd", self.in_usd())):
+            with self.subTest(formato), mock.patch.object(exportado, "_motores", lambda o, r: [{"junta": "j"}]):
+                y = exportado.con_motores(x, None, self.robot("measured"), formato)
+                self.replaced([*x["supuestos"], *x["no_cubre"]], [*y["supuestos"], *y["no_cubre"]], begins)
+
+    def in_mjcf(self) -> dict:
+        return {"supuestos": exportado.SUPUESTOS, "no_cubre": exportado.NO_CUBRE, "comprobado": [], "piezas": [], "excluidos": [], "paso": {},
+                "al_girar": {"se_tocan": []}, "herramientas": []}
+
+    def in_usd(self) -> dict:
+        return exportado.en_usd(self.in_mjcf(), {}, "1.2.3")
+
+    def robot(self, dinamica):
+        return SimpleNamespace(cuerpos={"b": SimpleNamespace(junta=SimpleNamespace(nombre="j", dinamica=dinamica))})
 
 
 if __name__ == "__main__":
