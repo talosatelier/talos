@@ -32,16 +32,16 @@ class Reunir(ConProyecto):
 
     def test_sin_se_sostiene_dice_que_prueba_pasar(self):
         (self.p / SIMULA).unlink()
-        self.falla("faltan_cargas", "Primero pasa «Se sostiene»")
+        self.falla("faltan_cargas", "First run “Stands”")
 
     def test_el_recibo_de_otro_conjunto_no_vale(self):
         self.cambiar(SIMULA, lambda x: x["entradas"][0].update(ruta="otro.json"))
-        self.falla("faltan_cargas", "Primero pasa «Se sostiene»")
+        self.falla("faltan_cargas", "First run “Stands”")
 
     def test_si_cambia_una_pieza_las_cargas_ya_no_son_de_hoy(self):
         with open(self.p / "piezas/muslo.step", "ab") as f:
             f.write(b" ")
-        self.falla("cargas_viejas", "Ha cambiado piezas/muslo.step: pasa otra vez «Se sostiene»")
+        self.falla("cargas_viejas", "piezas/muslo.step changed: run “Stands” again")
 
     def test_las_cargas_se_encuentran_por_su_huella_se_llamen_como_se_llamen(self):
         (self.p / "cargas").mkdir()
@@ -51,11 +51,11 @@ class Reunir(ConProyecto):
 
     def test_un_fichero_de_cargas_tocado_no_vale(self):
         self.cambiar("cargas.json", lambda x: x["gravedad"].update(m_s2=1.0))
-        self.falla("cargas_perdidas", "«Se sostiene»")
+        self.falla("cargas_perdidas", "“Stands”")
 
     def test_una_impresion_cambiada_para(self):
         self.cambiar("recibos/tibia.se_imprime.json", lambda x: x.update(nota="otra"))
-        self.falla("impresion_vieja", "pasa otra vez «Se imprime»")
+        self.falla("impresion_vieja", "run “Prints” and “Size and mass” again")
 
     def test_lo_que_no_esta_es_peticion_mala(self):
         self.falla("conjunto_no_existe", clase=PeticionMala, conjunto="otro")
