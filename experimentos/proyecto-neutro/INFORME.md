@@ -2,9 +2,9 @@
 
 Block B6 (window B), 28-11-2026. An experiment done by an Opus agent outside the repo; window B repeated the
 generation twice (same sha256 `cfcca27c…`, 10 files, no PNG, object `probeta`) and one slicing with the
-three test specimens (640 s, 1.92 g, 20 layers, and the `rc 1` that §8 explains). The rest of the figures are the agent's, not repeated.
+three test parts (640 s, 1.92 g, 20 layers, and the `rc 1` that §8 explains). The rest of the figures are the agent's, not repeated.
 
-**Yes, with limits.** A script builds a neutral 3MF project in 0.4 s from the AppImage's default profiles. The project has 10 files, no thumbnail, one object `probeta` and the same bytes on every run. Bambu Studio 02.08.02.61 slices it from the command line with the three STL test specimens inside (Bambu rc 0, G-code inside). There are three limits. (1) Bambu **does not resolve the inheritance** of the profiles from the command line, so the script flattens it. (2) **Slicing is not deterministic**: with the same input, up to 3 different G-codes come out. (3) `laminar.py`, copied without changes, returns **rc 1** with these projects because of 2 to 6 keys its explanations table does not know. None of them is a lost setting (§8).
+**Yes, with limits.** A script builds a neutral 3MF project in 0.4 s from the AppImage's default profiles. The project has 10 files, no thumbnail, one object `probeta` and the same bytes on every run. Bambu Studio 02.08.02.61 slices it from the command line with the three STL test parts inside (Bambu rc 0, G-code inside). There are three limits. (1) Bambu **does not resolve the inheritance** of the profiles from the command line, so the script flattens it. (2) **Slicing is not deterministic**: with the same input, up to 3 different G-codes come out. (3) `laminar.py`, copied without changes, returns **rc 1** with these projects because of 2 to 6 keys its explanations table does not know. None of them is a lost setting (§8).
 
 Date: 28-11-2026, 20:55–21:20. Everything here comes from commands run in a working folder outside the repo (`b6/`, with its logs in `b6/logs/`), except what is marked «unverified». The `logs/…` and `herramientas/…` cited are there, not in the repo.
 
@@ -14,7 +14,7 @@ Date: 28-11-2026, 20:55–21:20. Everything here comes from commands run in a wo
 # neutral project (standard library only; tested with /usr/bin/python3 3.10.12 -I)
 python3 generar_proyecto_neutro.py --appimage ~/Applications/BambuStudio.AppImage --salida neutro.3mf \
     [--impresora "Bambu Lab X1 Carbon 0.4 nozzle"] [--proceso …] [--filamento …] [--placa …] [--perfiles DIR]
-# test specimens (standard library only)
+# test parts (standard library only)
 python3 generar_probetas.py --salida probetas/
 # demo with the variant's code, copied untouched (same sha256: logs/codigo_copiado.sha256)
 env -u DISPLAY -u WAYLAND_DISPLAY HOME=… TMPDIR=… .venv-topopt/bin/python -B codigo_copiado/laminar.py \
@@ -44,7 +44,7 @@ Errors tested (rc 2, plain message): incompatible process, non-existent profile,
 
 | Test | rc | Result |
 |---|---|---|
-| e02/e03: binary STL with **zero normals** | 250 | «Loading of a model file failed», `return -6`. With computed normals (e05) it loads. The test specimens carry normals. |
+| e02/e03: binary STL with **zero normals** | 250 | «Loading of a model file failed», `return -6`. With computed normals (e05) it loads. The test parts carry normals. |
 | e06: `--load-settings`/`--load-filaments` with the default JSONs as they are | 0 | It exports, but **without inheritance**: 200×200 bed, default start G-code «G28 ; home all axes», Cool Plate. It only takes the keys of the leaf file. |
 | e07: the same with `"from": "User"` | 239 | «run 3002: process not compatible with printer» (`return -17`). It does not resolve the inheritance either. |
 | s01: slice the neutral project as is | 0 | It warns that it looks for `resources/profiles/BBL/machine_full/<impresora>.json` and `process_full/<proceso>.json`, which the AppImage does not ship. It is a warning: it slices anyway. |
@@ -58,9 +58,9 @@ Errors tested (rc 2, plain message): incompatible process, non-existent profile,
 | Generate P1S, all defaults (P1S 0.4 nozzle · 0.20mm Standard @BBL X1C · Bambu PLA Basic @BBL P1S 0.4 nozzle), 3 times | 0 | 0.41 s | sha `064cecc89eea2a5f…` all 3 |
 | `generar_probetas.py` (p01) | 0 | — | trimesh: watertight; volumes 1600 / 80 / 300 mm³; hueco_0_2 is 2 bodies |
 | Slice the X1C neutral project alone (s01) | 0 | 0.23 s | 672 s of printing, 1.00 g |
-| `laminar.py` X1C + 3 test specimens (d01, d02) | **1** | 1.11 / 0.69 s with Python (Bambu 0.2–0.4 s) | 640 / 639 s, 1.92 g, 20 layers, z 4.0. 578 project keys, 563 in the header, 425 equal, 146 explained, 4 «differences» (§8), 1 «sin_causa» (`filament_prime_volume` 30 → 45). Memory peak 106 MB |
-| `laminar.py` A1 + 3 test specimens, 2 times (with the §5 fix) | **1** | 0.69 s | 794 s, 1.68 g, 25 layers, z 4.04 (first layer 0.2). 539 equal, 37 explained, 2 «differences», 0 sin_causa. 106 MB |
-| `laminar.py` P1S + 3 test specimens | **1** | 0.85 s | 579 s, 1.69 g, 20 layers, z 4.0. 425 equal, 6 «differences», 1 sin_causa |
+| `laminar.py` X1C + 3 test parts (d01, d02) | **1** | 1.11 / 0.69 s with Python (Bambu 0.2–0.4 s) | 640 / 639 s, 1.92 g, 20 layers, z 4.0. 578 project keys, 563 in the header, 425 equal, 146 explained, 4 «differences» (§8), 1 «sin_causa» (`filament_prime_volume` 30 → 45). Memory peak 106 MB |
+| `laminar.py` A1 + 3 test parts, 2 times (with the §5 fix) | **1** | 0.69 s | 794 s, 1.68 g, 25 layers, z 4.04 (first layer 0.2). 539 equal, 37 explained, 2 «differences», 0 sin_causa. 106 MB |
+| `laminar.py` P1S + 3 test parts | **1** | 0.85 s | 579 s, 1.69 g, 20 layers, z 4.0. 425 equal, 6 «differences», 1 sin_causa |
 | `laminar.py` A1 + cube with `--set machine_max_acceleration_x=12000 …` | 1 | — | The header carries 12000: when slicing the 3MF it is no longer lowered (§5) |
 | Bambu directly under `/usr/bin/time -v` | 0 | 0.22 s | Memory peak 99.8 MB |
 
@@ -102,7 +102,7 @@ The neutral project also keeps `model_settings.config` because `laminador.proyec
 - The zip goes uncompressed: that way the sha does not depend on the zlib version. That the sha matches on another machine with the same AppImage is unverified.
 
 **Slicing: NOT deterministic** (Bambu 02.08.02.61; `logs/r_diff_variantes.txt`).
-- With the same input (sha `63cf8381…`, the 3 test specimens in the X1C neutral project) and 30 runs, 3 different G-codes come out:
+- With the same input (sha `63cf8381…`, the 3 test parts in the X1C neutral project) and 30 runs, 3 different G-codes come out:
 
   | Variant | Times | Filament | Printing | Lines |
   |---|---|---|---|---|
@@ -185,8 +185,8 @@ For the new repo, `comparar_ajustes` needs three more rules: «nil after trimmin
 - FUSE mount of the AppImage: it worked here. On a machine without FUSE it is unverified; the AppImage offers `--appimage-extract-and-run`, not tested.
 - Python 3.10+ for the two scripts (standard library only). `laminar.py`/`laminador.py` also need numpy and trimesh (`--pieza`).
 - No DISPLAY, no network and no `~/.config/BambuStudio`. Bambu writes «Wayland: Failed to connect to display» and «glfwInit return error»; it is noise, already in `laminador.RUIDO`.
-- Disk: 13 MB of temporary files when generating (the extracted profiles), which are deleted. 38–44 KB per sliced 3MF with these test specimens.
-- Time: generating a project 0.4–0.5 s. Slicing these test specimens 0.2–0.4 s of Bambu, 0.7–1.1 s with `laminar.py`.
+- Disk: 13 MB of temporary files when generating (the extracted profiles), which are deleted. 38–44 KB per sliced 3MF with these test parts.
+- Time: generating a project 0.4–0.5 s. Slicing these test parts 0.2–0.4 s of Bambu, 0.7–1.1 s with `laminar.py`.
 - Memory: a peak of about 100–106 MB.
 
 ## 10. Risks and recommendation
