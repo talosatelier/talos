@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-cargas/1",
-  "title": "Fichero de cargas de TALOS (v0, borrador)",
-  "description": "Lo que deja `simula` en `salida/cargas.json` y leerá `aguanta`: para cada caso (una postura y un tipo de carga), lo que pasa por cada corte entre dos cuerpos. Unidades: N, N·m, mm, grados, V. Todo vector en el sistema del conjunto, en la postura del caso. Fuerza y momento son lo que recibe `sobre` (el cuerpo del lado que cuelga del corte, visto desde la base) de `de`, con el momento respecto a `punto_mm`.",
+  "title": "TALOS loads file (v0, draft)",
+  "description": "What `simula` leaves in `salida/cargas.json` and `aguanta` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the assembly's coordinate system, in the pose of the case. Force and moment are what `sobre` (the body on the side that hangs from the cut, seen from the base) receives from `de`, with the moment about `punto_mm`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,7 +21,7 @@
       "const": "talos-cargas/1"
     },
     "conjunto": {
-      "description": "El conjunto del que sale, con su huella.",
+      "description": "The assembly it comes from, with its fingerprint.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -47,7 +47,7 @@
       ],
       "properties": {
         "direccion": {
-          "description": "Unitaria.",
+          "description": "Unit vector.",
           "$ref": "#/$defs/vec3"
         },
         "m_s2": {
@@ -57,7 +57,7 @@
       }
     },
     "tension_v": {
-      "description": "La tensión pedida, o la recomendada de la ficha (una por junta si difieren).",
+      "description": "The voltage asked for, or the one recommended in the datasheet (one per joint if they differ).",
       "anyOf": [
         {
           "type": "number"
@@ -75,7 +75,7 @@
       "exclusiveMinimum": 0
     },
     "uso": {
-      "description": "Lo que la petición dice del uso, para `aguanta`; lo que no dice va a null y se lista en `sin_declarar`.",
+      "description": "What the request says about the use, for `aguanta`; what it does not say goes as null and is listed in `sin_declarar`.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -206,14 +206,14 @@
         "par_max_nm": {
           "type": "number",
           "minimum": 0,
-          "description": "El par de la peor postura que encontró simula (la de `sostener_<junta>`)."
+          "description": "The torque of the worst pose simula found (the one of `sostener_<junta>`)."
         },
         "angulo_grados": {
           "type": "number",
-          "description": "El ángulo de la junta en esa postura."
+          "description": "The angle of the joint in that pose."
         },
         "par_por_angulo": {
-          "description": "El par que hace el actuador en cada ángulo del barrido de la junta (límites, cero y `paso_grados`) con las demás juntas en la peor postura encontrada (la `postura` de `sostener_<junta>`), con su signo (mano derecha alrededor del eje). Su máximo puede quedar algo por debajo de `par_max_nm`, que es el de la peor postura.",
+          "description": "The torque the actuator gives at each angle of the joint's sweep (limits, zero and `paso_grados`) with the other joints in the worst pose found (the `postura` of `sostener_<junta>`), with its sign (right hand about the axis). Its maximum may end up slightly below `par_max_nm`, which is the one of the worst pose.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -252,7 +252,7 @@
           "pattern": "^[a-z][a-z0-9_]*$"
         },
         "tipo": {
-          "description": "`mantenida`: se sostiene quieta (horas); `breve`: un empujón de segundos; `repetida`: ciclos; `golpe`: impacto. simula 0.1.0 solo da `mantenida` (sostener_<junta>) y `breve` (bloqueo_<junta>).",
+          "description": "`mantenida`: held still (hours); `breve`: a push of seconds; `repetida`: cycles; `golpe`: impact. simula 0.1.0 only gives `mantenida` (sostener_<junta>) and `breve` (bloqueo_<junta>).",
           "enum": [
             "mantenida",
             "breve",
@@ -264,7 +264,7 @@
           "$ref": "#/$defs/id"
         },
         "postura": {
-          "description": "Grados de cada junta.",
+          "description": "Degrees of each joint.",
           "type": "object",
           "additionalProperties": {
             "type": "number"
@@ -307,7 +307,7 @@
           "maxItems": 2
         },
         "sobre": {
-          "description": "El cuerpo que recibe la fuerza y el momento (el del lado colgado); null si es hiperestático.",
+          "description": "The body that receives the force and the moment (the one on the hanging side); null if it is statically indeterminate.",
           "anyOf": [
             {
               "$ref": "#/$defs/id"
@@ -328,7 +328,7 @@
           ]
         },
         "interfaces": {
-          "description": "Las uniones del corte, por la parte del componente donde agarran (`cuerpo`, `salida`, `apoyo`; null si ninguno de los dos es un componente).",
+          "description": "The connections of the cut, by the part of the component they grip (`cuerpo`, `salida`, `apoyo`; null if neither of the two is a component).",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -358,11 +358,11 @@
           }
         },
         "punto_mm": {
-          "description": "Centro de las posiciones de las uniones del corte, en la postura.",
+          "description": "Centre of the positions of the cut's connections, in the pose.",
           "$ref": "#/$defs/vec3"
         },
         "hiperestatico": {
-          "description": "Quitar el corte no deja nada colgado (hay otro camino a la base): no se calcula.",
+          "description": "Removing the cut leaves nothing hanging (there is another path to the base): it is not calculated.",
           "type": "boolean"
         },
         "fuerza_n": {
@@ -386,7 +386,7 @@
           ]
         },
         "junta": {
-          "description": "La junta cuyo actuador agarra por su salida en este corte, o null.",
+          "description": "The joint whose actuator grips by its output at this cut, or null.",
           "anyOf": [
             {
               "$ref": "#/$defs/id"
@@ -397,14 +397,14 @@
           ]
         },
         "momento_eje_nm": {
-          "description": "Con `junta`: el momento a lo largo de su eje respecto a la recta del eje, el que pasa entero por la salida: en `sostener_<junta>`, el par de `mj_inverse`; en `bloqueo_<junta>`, solo el par de bloqueo con el signo con que sostiene (el del peso lo toma el tope). En `bloqueo_<junta>` falta la reacción del tope (par de bloqueo entre el brazo del tope): `fuerza_n` es solo la del peso.",
+          "description": "With `junta`: the moment along its axis about the line of the axis, the one that goes whole through the output: in `sostener_<junta>`, the torque from `mj_inverse`; in `bloqueo_<junta>`, only the stall torque with the sign it holds with (the torque of the weight is taken by the stop). In `bloqueo_<junta>` the reaction of the stop is missing (stall torque divided by the lever arm of the stop): `fuerza_n` is only that of the weight.",
           "type": [
             "number",
             "null"
           ]
         },
         "cuelgan": {
-          "description": "Las masas del lado colgado.",
+          "description": "The masses on the hanging side.",
           "type": "array",
           "items": {
             "type": "string"

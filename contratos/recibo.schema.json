@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-recibo/1",
-  "title": "Recibo de TALOS (v0.2, borrador)",
-  "description": "Sobre común a todas las órdenes. Lo propio de cada orden va en `datos`, con el esquema que declara su contrato. Lo que ve la persona sale de este fichero; ningún modelo lo redacta.",
+  "title": "TALOS receipt (v0.2, draft)",
+  "description": "Envelope common to all the commands. What belongs to each command goes in `datos`, with the schema its contract declares. What the person sees comes from this file; no model writes it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -34,7 +34,7 @@
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "id_trabajo": {
-      "description": "Huella de (entradas + orden + versión de la orden + umbrales). La misma petición da el mismo identificador.",
+      "description": "Fingerprint of (inputs + command + version of the command + thresholds). The same request gives the same identifier.",
       "type": "string",
       "pattern": "^[0-9a-f]{16,64}$"
     },
@@ -48,20 +48,20 @@
       ]
     },
     "codigo": {
-      "description": "Código estable de la lista cerrada que declara el contrato de la orden.",
+      "description": "Stable code from the closed list that the command's contract declares.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
     },
     "mensaje": {
-      "description": "Frase fija asociada al código, con los valores medidos.",
+      "description": "Fixed sentence that goes with the code, with the measured values.",
       "type": "string"
     },
     "que_si_funcionaria": {
-      "description": "Obligatorio cuando el veredicto es `rechazado` o `no_evaluable`: qué petición sí se podría atender.",
+      "description": "Mandatory when the verdict is `rechazado` or `no_evaluable`: which request could be served.",
       "type": "string"
     },
     "completo": {
-      "description": "false si alguna parte de la entrada no se miró. Con false, el veredicto nunca es `pasa`.",
+      "description": "false if some part of the input was not looked at. With false, the verdict is never `pasa`.",
       "type": "boolean"
     },
     "entradas": {
@@ -77,11 +77,11 @@
         ],
         "properties": {
           "papel": {
-            "description": "Para qué se usó: pieza, proyecto, reglas, aceptados, recibo anterior… Todo fichero que pueda cambiar el veredicto es una entrada.",
+            "description": "What it was used for: part, project, rules, accepted findings, previous receipt… Every file that can change the verdict is an input.",
             "type": "string"
           },
           "ruta": {
-            "description": "Relativa a la carpeta base de la petición y dentro de ella: sin barra inicial, sin unidad ni esquema (`C:`, `file:`), sin `~`, sin barras invertidas y sin componentes `..`. Dos equipos deben dar el mismo recibo.",
+            "description": "Relative to the request's base folder and inside it: no leading slash, no drive or scheme (`C:`, `file:`), no `~`, no backslashes and no `..` components. Two computers must give the same receipt.",
             "type": "string",
             "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
           },
@@ -97,7 +97,7 @@
       }
     },
     "herramientas": {
-      "description": "Todo lo que intervino en el resultado, con su versión: comprobador, laminador, núcleo geométrico.",
+      "description": "Everything that took part in the result, with its version: checker, slicer, geometry kernel.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -118,7 +118,7 @@
       }
     },
     "umbrales": {
-      "description": "Cada regla aplicada, con su valor y de dónde sale.",
+      "description": "Each rule applied, with its value and where it comes from.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
@@ -146,11 +146,11 @@
             ]
           },
           "detalle_origen": {
-            "description": "Texto libre: de qué clave, fórmula o documento sale.",
+            "description": "Free text: which key, formula or document it comes from.",
             "type": "string"
           },
           "regla": {
-            "description": "Nombre de la regla de proceso a la que pertenece, si la hay.",
+            "description": "Name of the process rule it belongs to, if there is one.",
             "type": "string"
           }
         }
@@ -165,11 +165,11 @@
       ],
       "properties": {
         "medido_sobre": {
-          "description": "Sobre qué se midió: G-code, malla, sólido exacto…",
+          "description": "What it was measured on: G-code, mesh, exact solid…",
           "type": "string"
         },
         "no_cubre": {
-          "description": "Lo que este recibo no prueba.",
+          "description": "What this receipt does not prove.",
           "type": "array",
           "items": {
             "type": "string"
@@ -178,7 +178,7 @@
       }
     },
     "cambios": {
-      "description": "Solo en órdenes que modifican algo: lo que cambió de verdad, leído comparando antes y después.",
+      "description": "Only in commands that modify something: what really changed, read by comparing before and after.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -212,7 +212,7 @@
       }
     },
     "contexto": {
-      "description": "Lo que puede diferir entre dos ejecuciones iguales: fechas, duraciones y rutas absolutas. `comparar` no lo tiene en cuenta.",
+      "description": "What may differ between two equal runs: dates, durations and absolute paths. `comparar` does not take it into account.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -221,11 +221,11 @@
       ],
       "properties": {
         "generado": {
-          "description": "Fecha y hora con zona, ISO 8601.",
+          "description": "Date and time with time zone, ISO 8601.",
           "type": "string"
         },
         "segundos": {
-          "description": "Tiempo que corrió el trabajo, con reloj monótono: desde que empieza a correr hasta que se publica el recibo o, si lo cierra quien llega sin supervisor, hasta el último latido anotado (o lo que dejó anotado el supervisor). La espera en cola no cuenta.",
+          "description": "Time the job ran, with a monotonic clock: from when it starts running until the receipt is published or, if it is closed by whoever arrives when there is no supervisor, until the last heartbeat noted (or what the supervisor left noted). Waiting in the queue does not count.",
           "type": "number",
           "minimum": 0
         },
@@ -237,22 +237,22 @@
           "type": "string"
         },
         "carpeta_base": {
-          "description": "Carpeta absoluta respecto a la que se leen las rutas de `entradas`.",
+          "description": "Absolute folder that the paths of `entradas` are read relative to.",
           "type": "string"
         },
         "ruta_detalle": {
-          "description": "Carpeta absoluta con el detalle completo (hallazgos, figuras, registro).",
+          "description": "Absolute folder with the complete detail (findings, figures, log).",
           "type": "string"
         },
         "segundos_en_cola": {
-          "description": "Tiempo que el trabajo esperó turno o atendedor antes de correr.",
+          "description": "Time the job waited for its turn or for something to serve it before running.",
           "type": "number",
           "minimum": 0
         }
       }
     },
     "datos": {
-      "description": "Lo propio de la orden; su esquema lo declara el contrato de la orden.",
+      "description": "What belongs to the command; its schema is declared by the command's contract.",
       "type": "object"
     }
   },
