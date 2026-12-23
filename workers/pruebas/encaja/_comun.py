@@ -155,8 +155,8 @@ def dos_piezas(**cambios) -> tuple:
 # La rodilla mínima (el ejemplo del contrato con la ficha del XL330)
 # ------------------------------------------------------------------------------------------------------------------
 MUSLO = (-10, -50, 3.5, 10, 10, 6.0)              # placa del muslo, en el conjunto: z = 3,5 a 6,0 (ejemplo)
-AGUJEROS_MUSLO = ((8, 7.5), (-8, 7.5), (-8, -22.5), (8, -22.5))       # las fijaciones frente_1..4 de la ficha
-AGUJEROS_PLATO = ((6, 0), (0, 6), (-6, 0), (0, -6))                    # plato_1..4
+AGUJEROS_MUSLO = ((8, 7.5), (-8, 7.5), (-8, -22.5), (8, -22.5))       # the fixings front_1..4 of the datasheet
+AGUJEROS_PLATO = ((6, 0), (0, 6), (-6, 0), (0, -6))                    # output_1..4
 PASO_PLATO = 17.0                                 # Ø del paso del plato (Ø16) en el muslo: 0,5 mm de holgura radial
 AGUJERO = 2.4                                     # Ø de paso de un M2
 DISCO_TIBIA = 8.5                                 # radio del disco de la tibia sobre el plato, z = 6,5 a 9,5

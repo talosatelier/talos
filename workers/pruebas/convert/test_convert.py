@@ -437,6 +437,40 @@ class Person(Base):
         self.assertEqual(new["joints"][0]["id"], x["juntas"][0]["id"])
         self.assertEqual(json.loads((self.back(target) / "conjunto.json").read_text(encoding="utf-8")), x)
 
+    def test_the_names_inside_the_datasheet_of_the_servo_go_with_the_screws_that_name_them(self):
+        """Its own copy of the servo's, with a fixing of its own, and another datasheet that has the same words: those are the person's."""
+        servo, other, x = copy.deepcopy(DATASHEET), copy.deepcopy(DATASHEET), copy.deepcopy(ASSEMBLY)
+        servo["fijaciones"].append({**servo["fijaciones"][0], "id": "mia_1"})
+        other["nombre"] = "OTHER-1"
+        x["componentes"].append({**x["componentes"][0], "id": "otro", "ficha": "fichas/other.json"})
+        model = x["uniones"][0]
+        for ident, joins, hole in (("plato_1", "servo_rodilla", "plato_1"), ("b", "servo_rodilla", "mia_1"), ("c", "servo_rodilla", "apoyo_4"),
+                                   ("d", "servo_rodilla", "trasera_2"), ("e", "otro", "plato_1")):
+            x["uniones"].append({**model, "id": ident, "une": ["muslo", joins], "fijacion": hole})
+        files = {"conjunto.json": x, "fichas/xl330-m288-t.json": servo, "fichas/other.json": other}
+        rc, _, err, _, target = self.convert(files)
+        self.assertEqual((rc, err), (0, ""))
+        new, new_servo, new_other = (json.loads((target / f).read_text(encoding="utf-8"))
+                                     for f in ("assembly.json", "datasheets/xl330-m288-t.json", "datasheets/other.json"))
+        self.assertEqual({u["id"]: u["mounting_hole"] for u in new["connections"][-5:]},
+                         {"plato_1": "output_1", "b": "mia_1", "c": "idler_4", "d": "rear_2", "e": "plato_1"})
+        self.assertEqual([m["id"] for m in new_other["mounting_holes"]], [m["id"] for m in DATASHEET["fijaciones"]])
+        sheets = {"servo_rodilla": new_servo, "otro": new_other}
+        for u in new["connections"]:                                # every screw goes into a fixing that is there
+            self.assertIn(u["mounting_hole"], [m["id"] for m in sheets[u["joins"][-1]]["mounting_holes"]], u["id"])
+        self.assertEqual([s["id"] for s in new_servo["sources"]], ["emanual", "drawing", "step", "bam"][:len(new_servo["sources"])])
+        self.assertNotIn('"plano"', json.dumps(new_servo))
+        back = self.back(target)
+        self.assertEqual({f: json.loads((back / f).read_text(encoding="utf-8")) for f in files}, files)
+
+    def test_a_datasheet_of_the_servo_that_already_has_one_of_the_new_names_keeps_its_own(self):
+        servo = copy.deepcopy(DATASHEET)
+        servo["fijaciones"].append({**servo["fijaciones"][0], "id": "front_1"})
+        *_, target = self.convert({"conjunto.json": ASSEMBLY, "fichas/xl330-m288-t.json": servo})
+        new, sheet = (json.loads((target / f).read_text(encoding="utf-8")) for f in ("assembly.json", "datasheets/xl330-m288-t.json"))
+        self.assertEqual([u["mounting_hole"] for u in new["connections"]], [u["fijacion"] for u in ASSEMBLY["uniones"]])
+        self.assertEqual([m["id"] for m in sheet["mounting_holes"]], [m["id"] for m in servo["fijaciones"]])
+
     def test_joints_are_keys_too(self):
         x = json.loads(json.dumps(LOADS).replace('"rodilla"', '"margen"').replace("sostener_rodilla", "sostener_margen")
                        .replace("bloqueo_rodilla", "bloqueo_margen"))

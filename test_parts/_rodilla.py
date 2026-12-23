@@ -8,7 +8,7 @@ la gravedad va hacia +Y. El servo: cuerpo x ∈ [−10, 10], y ∈ [−24,5; 9,5
 6,5; rueda loca Ø16 de z = −22,5 a −19,5.
 
 - Muslo (en L): placa de `muslo_grosor` sobre la cara delantera del servo (z = 3,5 a 6,0), con el paso del plato
-  (Ø17) y cuatro agujeros de Ø2,4 en las fijaciones frente_1…4; ala sobre el lado de arriba del servo, a 0,5 mm de él
+  (Ø17) y cuatro agujeros de Ø2,4 en las fijaciones front_1…4; ala sobre el lado de arriba del servo, a 0,5 mm de él
   (y = −27,5 a −25,0, z = −19,5 a 6,0). Se monta de frente, a lo largo de −Z. Se imprime con la placa en la cama.
 - Tibia (horquilla): dos brazos de 3 mm (delantero z = 6,5 a 9,5, sobre el plato; trasero z = −25,5 a −22,5, sobre
   la rueda loca), cada uno un disco centrado en el eje unido a una barra de 12 mm de ancho que baja hasta y = 46; cuatro
@@ -52,7 +52,7 @@ TIBIA = "parts/tibia.step"
 PETICION = {"assembly": CONJUNTO, "solids": [MUSLO, TIBIA], "datasheets": [FICHA]}
 
 FRENTE = (("frente_1", (8, 7.5)), ("frente_2", (-8, 7.5)), ("frente_3", (-8, -22.5)), ("frente_4", (8, -22.5)))
-CIRCULO = (("1", (6, 0)), ("2", (0, 6)), ("3", (-6, 0)), ("4", (0, -6)))     # plato_n y apoyo_n de la ficha
+CIRCULO = (("1", (6, 0)), ("2", (0, 6)), ("3", (-6, 0)), ("4", (0, -6)))     # output_n and idler_n of the datasheet
 COLOCACION_MUSLO = {"position_mm": [0, 0, 6.0], "rotation": {"axis": [0, 1, 0], "degrees": 180}}
 COLOCACION_TIBIA = {"position_mm": [0, 46, 0], "rotation": {"axis": [1, 0, 0], "degrees": 90}}
 
@@ -206,11 +206,11 @@ def montaje_del_encargo() -> list:
 
 
 def conjunto(r: Rodilla = SERIE) -> dict:
-    uniones = [_union(i, ["muslo", "servo_rodilla"], i, r.tornillo_muslo, (x, y, r.muslo_z1), (0, 0, -1))
+    uniones = [_union(i, ["muslo", "servo_rodilla"], i.replace("frente", "front"), r.tornillo_muslo, (x, y, r.muslo_z1), (0, 0, -1))
                for i, (x, y) in FRENTE]
-    uniones += [_union(f"plato_{n}", ["tibia", "servo_rodilla"], f"plato_{n}", r.tornillo_plato,
+    uniones += [_union(f"plato_{n}", ["tibia", "servo_rodilla"], f"output_{n}", r.tornillo_plato,
                        (x, y, r.brazo_delantero_z1), (0, 0, -1)) for n, (x, y) in CIRCULO]
-    uniones += [_union(f"apoyo_{n}", ["tibia", "servo_rodilla"], f"apoyo_{n}", r.tornillo_apoyo,
+    uniones += [_union(f"apoyo_{n}", ["tibia", "servo_rodilla"], f"idler_{n}", r.tornillo_apoyo,
                        (x, y, r.brazo_trasero_z0), (0, 0, 1)) for n, (x, y) in CIRCULO]
     return {
         "format": "talos-assembly/1",

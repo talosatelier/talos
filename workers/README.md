@@ -1040,6 +1040,8 @@ conversion, and all of them are said at once.
 - **What changes:** the assembly, the datasheets, the loads, the materials, what is declared for training, the simulations, the
   arguments files (`args/`), the pages (`PROJECT.md`, `stages/`, `REPORT.md`) and the names of files and folders, with the paths
   that lead to them. The rest is copied byte by byte: whatever mentions a name of before is said, and not touched.
+- **The names inside the servo's datasheet** (`servo_ids.py`: `plato_1` is now `output_1`) change in a datasheet called
+  `XL330-M288-T` and in the screws of the assembly that go into a component with it. Those of any other datasheet are the person's.
 - **What does not go over**, said before starting and at the end: receipts and sign-offs, because they carry the fingerprints of the
   files of before; the state folder; what was exported; the G-code gate's accepted findings; links.
 - **It is written** in a hidden folder next to the new one (`.talos-convert-…`), which takes its name when it is whole. If it

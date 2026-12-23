@@ -18,6 +18,8 @@ import shlex
 import shutil
 from pathlib import Path, PurePosixPath
 
+from . import servo_ids
+
 DATA = json.loads(Path(__file__).with_name("data.json").read_text(encoding="utf-8"))
 SCHEMA_OF = {"talos-conjunto/1": "conjunto", "talos-ficha/1": "ficha", "talos-cargas/1": "cargas", "talos-materiales/1": "materiales",
              "talos-simulacion/1": "ventana/simulacion", "talos-para-entrenar/1": "training"}
@@ -346,6 +348,10 @@ class Project:
             self.leave("gcode_gate", rel, "of the check of the G-code: accept it or write it again after repeating `prints`")
         elif spanish in SCHEMA_OF:
             name = SCHEMA_OF[spanish]
+            if name == "ficha":
+                servo_ids.in_datasheet(x, self.names, DATA["servo_ids"])
+            if name == "conjunto":
+                servo_ids.in_assembly(x, self.source, self.names, DATA["servo_ids"])
             self.put(rel, text, self.document(rel, x, name, DATA["schemas"][name]))
             if name == "cargas":
                 self.warn("loads", rel, "converted, but its fingerprint changes: repeat `simulate` and copy its new one before `holds`")

@@ -1,5 +1,5 @@
 """La rodilla mínima: el conjunto de contracts/examples/assembly_knee.json con la ficha del XL330 (datasheets/), un muslo
-(placa de 2,5 mm con los cuatro agujeros de las fijaciones frente_1..4 y el paso del plato) y una tibia (disco sobre el
+(placa de 2,5 mm con los cuatro agujeros de las fijaciones front_1..4 y el paso del plato) y una tibia (disco sobre el
 plato y brazo por encima de las cabezas del muslo) hechos en la prueba. Bien hecha, encaja «a mirar» porque nadie ha
 medido un servo de verdad (D-048); y sus variantes rotas principales, cada una con su código. Cada recibo, validado
 contra contracts/."""
@@ -30,7 +30,7 @@ class RodillaSana(C.ConCarpeta):
         d = rec["data"]
         [mirar] = d["to_review"]
         self.assertEqual((mirar["type"], mirar["component"]), ("datasheet_not_measured", "servo_rodilla"))
-        self.assertIn("mounting_holes.plato_1.position_mm", mirar["data"])
+        self.assertIn("mounting_holes.output_1.position_mm", mirar["data"])
         self.assertIn("actuator.axis.point_mm", mirar["data"])
         self.assertEqual(rec["message"], "It fits, with things to review: 1. The first: " + mirar["text"] + ".")
         self.assertEqual(d["collisions"], [])

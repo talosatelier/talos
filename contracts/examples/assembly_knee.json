@@ -53,7 +53,7 @@
         "muslo",
         "servo_rodilla"
       ],
-      "mounting_hole": "frente_1",
+      "mounting_hole": "front_1",
       "screw": {
         "designation": "M2x10",
         "head": "button_head",
@@ -77,7 +77,7 @@
         "muslo",
         "servo_rodilla"
       ],
-      "mounting_hole": "frente_2",
+      "mounting_hole": "front_2",
       "screw": {
         "designation": "M2x10",
         "head": "button_head",
@@ -101,7 +101,7 @@
         "muslo",
         "servo_rodilla"
       ],
-      "mounting_hole": "frente_3",
+      "mounting_hole": "front_3",
       "screw": {
         "designation": "M2x10",
         "head": "button_head",
@@ -125,7 +125,7 @@
         "muslo",
         "servo_rodilla"
       ],
-      "mounting_hole": "frente_4",
+      "mounting_hole": "front_4",
       "screw": {
         "designation": "M2x10",
         "head": "button_head",
@@ -149,7 +149,7 @@
         "tibia",
         "servo_rodilla"
       ],
-      "mounting_hole": "plato_1",
+      "mounting_hole": "output_1",
       "screw": {
         "designation": "M2x6",
         "head": "button_head",
@@ -173,7 +173,7 @@
         "tibia",
         "servo_rodilla"
       ],
-      "mounting_hole": "plato_2",
+      "mounting_hole": "output_2",
       "screw": {
         "designation": "M2x6",
         "head": "button_head",
@@ -197,7 +197,7 @@
         "tibia",
         "servo_rodilla"
       ],
-      "mounting_hole": "plato_3",
+      "mounting_hole": "output_3",
       "screw": {
         "designation": "M2x6",
         "head": "button_head",
@@ -221,7 +221,7 @@
         "tibia",
         "servo_rodilla"
       ],
-      "mounting_hole": "plato_4",
+      "mounting_hole": "output_4",
       "screw": {
         "designation": "M2x6",
         "head": "button_head",

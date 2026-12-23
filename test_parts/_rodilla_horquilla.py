@@ -35,7 +35,7 @@ FICHA = R.FICHA
 PETICION = R.PETICION
 CUERPO_Y0, CUERPO_Z = -24.5, (-19.5, 3.5)
 PLATO_Z, APOYO_Z = 6.5, -22.5
-CIRCULO = ((6, 0), (0, 6), (-6, 0), (0, -6))                     # plato_n y apoyo_n de la ficha
+CIRCULO = ((6, 0), (0, 6), (-6, 0), (0, -6))                     # output_n and idler_n of the datasheet
 ATRAS = ((-8, -22.5), (8, -22.5))                                 # frente_3/4 y trasera_3/4
 
 
@@ -140,12 +140,14 @@ def _union(ident, une, fijacion, designacion, posicion, eje) -> dict:
 def conjunto(h: Horquilla = SERIE) -> dict:
     d1, t0 = h.muslo_delante[1], h.muslo_detras[0]
     a1, b0 = h.tibia_plato[1], h.tibia_apoyo[0]
-    uniones = [_union(f"muslo_{f}", ["muslo", "servo_rodilla"], f, h.tornillo_muslo, (x, y, z), eje)
-               for f, (x, y), z, eje in (("frente_3", ATRAS[0], d1, (0, 0, -1)), ("frente_4", ATRAS[1], d1, (0, 0, -1)),
-                                         ("trasera_3", ATRAS[0], t0, (0, 0, 1)), ("trasera_4", ATRAS[1], t0, (0, 0, 1)))]
-    uniones += [_union(f"plato_{i}", ["tibia", "servo_rodilla"], f"plato_{i}", h.tornillo_tibia, (x, y, a1), (0, 0, -1))
+    uniones = [_union(f"muslo_{f}", ["muslo", "servo_rodilla"], fixing, h.tornillo_muslo, (x, y, z), eje)
+               for f, fixing, (x, y), z, eje in (("frente_3", "front_3", ATRAS[0], d1, (0, 0, -1)),
+                                                 ("frente_4", "front_4", ATRAS[1], d1, (0, 0, -1)),
+                                                 ("trasera_3", "rear_3", ATRAS[0], t0, (0, 0, 1)),
+                                                 ("trasera_4", "rear_4", ATRAS[1], t0, (0, 0, 1)))]
+    uniones += [_union(f"plato_{i}", ["tibia", "servo_rodilla"], f"output_{i}", h.tornillo_tibia, (x, y, a1), (0, 0, -1))
                 for i, (x, y) in enumerate(CIRCULO, start=1)]
-    uniones += [_union(f"apoyo_{i}", ["tibia", "servo_rodilla"], f"apoyo_{i}", h.tornillo_tibia, (x, y, b0), (0, 0, 1))
+    uniones += [_union(f"apoyo_{i}", ["tibia", "servo_rodilla"], f"idler_{i}", h.tornillo_tibia, (x, y, b0), (0, 0, 1))
                 for i, (x, y) in enumerate(CIRCULO, start=1)]
     col = colocaciones(h)
     return {
