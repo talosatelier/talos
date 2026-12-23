@@ -633,11 +633,11 @@ export function reposDelProyecto(proyecto: string, tope = TOPE_REPOS): string[] 
     } catch (e) {
       const c = (e as NodeJS.ErrnoException).code
       if (c === 'ENOENT' || c === 'ENOTDIR' || !ilegiblePeligrosa(d)) continue // quitada mientras se mira, o de otro y cerrada
-      return { no: `tiene una carpeta que no se deja leer (${ver(d)})` }
+      return { no: `has a folder that cannot be read (${ver(d)})` }
     }
     let repo = false
     for (const h of hijos) {
-      if (++n > tope) return { no: `tiene más de ${tope.toLocaleString('es-ES')} entradas` }
+      if (++n > tope) return { no: `has more than ${tope.toLocaleString('en-US')} entries` }
       const nombre = typeof h.name === 'string' ? h.name : h.name.toString('utf8')
       if (plegar(nombre) === '.git' || (esHead(nombre) && !h.isDirectory())) repo = true
       else if (h.isDirectory()) {
@@ -646,7 +646,7 @@ export function reposDelProyecto(proyecto: string, tope = TOPE_REPOS): string[] 
       }
     }
     if (repo) {
-      if (typeof d !== 'string') return { no: `tiene un repositorio con un nombre que no es UTF-8 (${ver(d)})` }
+      if (typeof d !== 'string') return { no: `has a repository with a name that is not UTF-8 (${ver(d)})` }
       r.push(d)
     }
   }
@@ -724,15 +724,15 @@ export const PREFIJO_TALOS = 'mcp__talos__'
 export type Decision = { como: 'si' } | { como: 'preguntar' } | { como: 'no'; motivo: string }
 
 export const MOTIVOS = {
-  fuera: 'Fuera de la carpeta del proyecto: no se deja.',
-  estado: 'La carpeta de estado de TALOS se lee, no se escribe: solo la cambian las órdenes de TALOS.',
-  protegida: 'Eso lo ejecutan después otros programas (git, editores, agentes): no se cambia desde aquí.',
-  estricto: 'Este agente es de solo lectura (permisos estrictos): no escribe ni usa la terminal.',
-  desconocida: 'No hay ninguna herramienta con ese nombre.',
-  ruta: 'Falta la ruta, o no vale.',
-  rutaLarga: `La configuración de git nombra, detrás de algo que pone la shell, una ruta de más de ${TOPE_TROZOS} trozos: no se puede saber qué ejecutaría git después, así que escribir y editar no cambian nada aquí. Para que el agente escriba, que la persona acorte esa ruta en su configuración de git.`,
+  fuera: 'Outside the project folder: not allowed.',
+  estado: 'The TALOS state folder is read, not written: only the TALOS commands change it.',
+  protegida: 'Other programs (git, editors, agents) run that afterwards: it is not changed from here.',
+  estricto: 'This agent is read-only (strict permissions): it does not write or use the terminal.',
+  desconocida: 'There is no tool with that name.',
+  ruta: 'The path is missing, or it is not valid.',
+  rutaLarga: `The git configuration names, behind something the shell fills in, a path with more than ${TOPE_TROZOS} parts: there is no way to know what git would run afterwards, so escribir and editar do not change anything here. For the agent to write, the person has to shorten that path in their git configuration.`,
   sinRecorrer: (porque: string) =>
-    `Este proyecto ${porque}: no se puede saber qué ejecutaría git después, así que escribir y editar no cambian nada aquí. Para que el agente escriba, que la persona lo arregle (permisos de esa carpeta, o sacar del proyecto lo que sobra).`,
+    `This project ${porque}: there is no way to know what git would run afterwards, so escribir and editar do not change anything here. For the agent to write, the person has to fix it (permissions of that folder, or taking out of the project what does not belong there).`,
 }
 
 /** La ruta de la que habla una herramienta de ficheros (la de buscar es opcional: el proyecto). */

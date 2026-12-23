@@ -93,7 +93,7 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
   protected readonly modulo = 'talos_trabajadores.exportar'
   protected readonly palabras = PALABRAS
   protected readonly codigoSinPrograma = 'sin_programa'
-  protected readonly registro = { alPreguntar: '[talos] el que exporta', alHacer: '[talos] al exportar' }
+  protected readonly registro = { alPreguntar: '[talos] the exporter', alHacer: '[talos] when exporting' }
   // Lo que dice el que exporta se enseña entero.
   protected override readonly largoFallo = 4000
   protected override readonly conCodigo = true

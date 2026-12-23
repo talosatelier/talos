@@ -18,7 +18,7 @@ import { configuracion, HERRAMIENTAS_APPIMAGE, LANZADOR_APPIMAGE_SHA256 } from '
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const [obra, servicio, iconos, licencias, programa] = process.argv.slice(2).map((r) => resolve(r))
 if (!obra || !servicio || !iconos || !licencias || !programa) {
-  console.error('uso: node paquete/construir.mjs <obra> <servicio> <iconos> <licencias> <programa>')
+  console.error('usage: node paquete/construir.mjs <work folder> <service> <icons> <licences> <program>')
   process.exit(2)
 }
 
@@ -34,7 +34,7 @@ async function herramientasSinBibliotecas() {
   const reales = await getAppImageTools(HERRAMIENTAS_APPIMAGE, Arch.x64)
   const lanzador = createHash('sha256').update(readFileSync(reales.runtime)).digest('hex')
   if (lanzador !== LANZADOR_APPIMAGE_SHA256) {
-    throw new Error(`el lanzador del AppImage no es el de las licencias de paquete/textos-de-licencias/lanzador-appimage/ (sha256 ${lanzador}): hay que leer las del nuevo y apuntar su huella en configuracion.mjs`)
+    throw new Error(`the AppImage launcher is not the one of the licences in paquete/textos-de-licencias/lanzador-appimage/ (sha256 ${lanzador}): read those of the new one and write its fingerprint in configuracion.mjs`)
   }
   const dir = join(obra, 'herramientas-appimage')
   rmSync(dir, { recursive: true, force: true })
@@ -60,21 +60,21 @@ try {
     config: configuracion({ raiz, obra, servicio, iconos, licencias, programa }),
     publish: 'never',
   })
-  for (const s of salidas) if (/\.(AppImage|deb)$/.test(s)) console.log(`paquete: ${s}`)
+  for (const s of salidas) if (/\.(AppImage|deb)$/.test(s)) console.log(`package: ${s}`)
 } catch (e) {
   const texto = `${e?.message ?? e}\n${e?.stack ?? ''}`
   if (RED.test(texto)) {
     const cache = process.env.ELECTRON_BUILDER_CACHE || join(process.env.XDG_CACHE_HOME || join(process.env.HOME ?? '~', '.cache'), 'electron-builder')
     console.error([
       '',
-      'No se puede construir el paquete: hace falta red y no la hay (o no contesta).',
-      `La primera vez electron-builder descarga de GitHub sus herramientas (appimage@${HERRAMIENTAS_APPIMAGE} para el AppImage, 7zip y fpm`,
-      `para el .deb) y, si no está ya en la caché de @electron/get, Electron. Quedan en ${cache} y en ~/.cache/electron;`,
-      'con eso ya en la caché, no vuelve a hacer falta red.',
-      `Lo que contestó: ${String(e?.message ?? e).split('\n')[0]}`,
+      'The package cannot be built: a network connection is needed and there is none (or it does not reply).',
+      `The first time, electron-builder downloads its tools from GitHub (appimage@${HERRAMIENTAS_APPIMAGE} for the AppImage, 7zip and fpm`,
+      `for the .deb) and, if it is not already in the @electron/get cache, Electron. They stay in ${cache} and in ~/.cache/electron;`,
+      'with that in the cache, the network is not needed again.',
+      `What it replied: ${String(e?.message ?? e).split('\n')[0]}`,
     ].join('\n'))
     process.exit(3)
   }
-  console.error(`No se pudo construir el paquete: ${e?.message ?? e}`)
+  console.error(`The package could not be built: ${e?.message ?? e}`)
   process.exit(1)
 }

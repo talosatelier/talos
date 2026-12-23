@@ -162,8 +162,8 @@ function recorrer(raiz: Buffer, o: { saltar?: (k: string) => boolean; arreglar?:
 
 // ------------------------------------------------------------------------------------------------------------ preparar
 
-const mib = (b: number): string => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toLocaleString('es-ES')} GiB` : `${Math.round(b / 1024 ** 2).toLocaleString('es-ES')} MiB`)
-const cuanto = (t: Topes): string => `${t.entradas.toLocaleString('es-ES')} entradas o ${mib(t.bytes)}`
+const mib = (b: number): string => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toLocaleString('en-US')} GiB` : `${Math.round(b / 1024 ** 2).toLocaleString('en-US')} MiB`)
+const cuanto = (t: Topes): string => `${t.entradas.toLocaleString('en-US')} entries or ${mib(t.bytes)}`
 
 /** Lo que hace falta para traer lo de una orden. */
 export interface Preparada {
@@ -219,7 +219,7 @@ export function preparar(proyecto: string, base?: string, topes: Topes = { entra
   try {
     return prepararYa(proyecto, base, topes)
   } catch (e) {
-    return { no: `no se ha podido preparar la copia (${porque(e)})` }
+    return { no: `the copy could not be prepared (${porque(e)})` }
   }
 }
 
@@ -230,7 +230,7 @@ function prepararYa(proyecto: string, base: string | undefined, topes: Topes): P
   // La copia nunca dentro del proyecto (se copiaría a sí misma; p. ej. con la carpeta personal como proyecto) ni al revés; se mira
   // antes de crear nada (para no dejar carpetas en el proyecto) y otra vez con la ruta real.
   const cruzadas = (b: string) => dentroDe(b, realProyecto) || dentroDe(realProyecto, b)
-  const dentro = { no: 'la carpeta de las copias del motor está dentro del proyecto' }
+  const dentro = { no: 'the folder of the engine copies is inside the project' }
   if (cruzadas(b0)) return dentro
   mkdirSync(b0, { recursive: true, mode: 0o700 })
   const realBase = realpathSync(b0)
@@ -243,17 +243,17 @@ function prepararYa(proyecto: string, base: string | undefined, topes: Topes): P
   // Lo que dejó apartado una vuelta anterior (`.talos-vuelta-*`, en la raíz) no se copia: la orden no lo ve ni lo toca.
   const deVuelta = (k: string) => !k.includes('/') && plegar(B(k).toString('utf8')).startsWith(VUELTA)
   const r0 = recorrer(raiz, { saltar: (k) => montadas.has(k) || deVuelta(k), tope: topes.entradas, topeBytes: BigInt(topes.bytes) })
-  if (r0.pasado) return { no: `el proyecto pasa de lo que se copia para cada orden (${cuanto(topes)})` }
+  if (r0.pasado) return { no: `the project is over what is copied for each command (${cuanto(topes)})` }
   // Una carpeta que no se deja leer y en la que la persona puede correr git (suya, o en la que se puede entrar) puede tener un
   // repositorio cuya configuración nombra cosas de fuera de ella (`core.hooksPath = ../../ganchos`): no se sabría qué no traer.
   const cerradas = r0.opacas.filter((k) => ilegiblePeligrosa(unir(raiz, k)))
-  if (cerradas.length > 0) return { no: `hay carpetas que no se dejan leer (${cerradas.slice(0, 4).map(mostrar).join(', ')}${cerradas.length > 4 ? '…' : ''}): no se puede saber qué ejecutaría git después`, cerrado: true }
+  if (cerradas.length > 0) return { no: `there are folders that cannot be read (${cerradas.slice(0, 4).map(mostrar).join(', ')}${cerradas.length > 4 ? '…' : ''}): there is no way to know what git would run afterwards`, cerrado: true }
   // Un repositorio con un nombre que no es UTF-8: su configuración no se puede leer por su ruta (y puede nombrar cosas de fuera).
   const raro = r0.orden.find(([k, f]) => {
     const n = B(k.slice(k.lastIndexOf('/') + 1)).toString('utf8')
     return (plegar(n) === '.git' || (esHead(n) && f.tipo !== 'd')) && padre(k) !== '' && !nombreLimpio(B(padre(k)))
   })
-  if (raro) return { no: `hay un repositorio con un nombre que no es UTF-8 (${mostrar(padre(raro[0]))}): no se puede saber qué ejecutaría git después`, cerrado: true }
+  if (raro) return { no: `there is a repository with a name that is not UTF-8 (${mostrar(padre(raro[0]))}): there is no way to know what git would run afterwards`, cerrado: true }
   r0.orden = r0.orden.filter(([k]) => !deVuelta(k))
   let dir: string
   try {
@@ -262,7 +262,7 @@ function prepararYa(proyecto: string, base: string | undefined, topes: Topes): P
     mkdirSync(dir, { mode: 0o700 })
     writeFileSync(join(dir, MARCA), `${JSON.stringify({ proyecto })}\n`, { mode: 0o600 })
   } catch (e) {
-    return { no: `no se puede preparar la copia (${porque(e)})` }
+    return { no: `the copy cannot be prepared (${porque(e)})` }
   }
   const copia = join(dir, 'p')
   const cRaiz = Buffer.from(copia)
@@ -311,7 +311,7 @@ function prepararYa(proyecto: string, base: string | undefined, topes: Topes): P
     chmodSync(cRaiz, (lstatSync(raiz).mode & 0o777) | 0o700)
   } catch (e) {
     quitarYa(dir)
-    return { no: `no se ha podido copiar el proyecto (${porque(e)})` }
+    return { no: `the project could not be copied (${porque(e)})` }
   }
   return { dir, copia, proyecto, r0, c0, montadas, sinCopiar, topes }
 }
@@ -349,15 +349,15 @@ const corta = (x: string): string => (x.length <= 160 ? x : `${x.slice(0, 70)}�
 const ver = (k: string): string => corta(mostrar(k))
 
 const MOTIVO = {
-  protegido: 'lo que git, editores u otros agentes ejecutarían después fuera del encierro',
-  encima: 'enlaces o ficheros en el sitio de una carpeta de encima de lo que nombra la configuración de git, ni quitar esa carpeta (cambiaría a qué apunta git)',
-  repositorio: 'un HEAD de git, ni nada dentro de una carpeta que tiene HEAD (un repositorio)',
-  enlace: 'enlaces que apuntan fuera del proyecto, a través de otro enlace o a algo protegido (un entorno de Python hazlo con `python3 -m venv --copies`, o fuera del proyecto)',
-  especial: 'fifos, sockets ni dispositivos',
-  nombre: 'nombres que no son UTF-8 limpio (o con caracteres de control)',
-  camino: 'lo que está detrás de un enlace del proyecto',
-  noCopiado: 'lo que está debajo de algo que no se pudo copiar al empezar',
-  ilegible: 'lo que no se ha podido leer en la copia (p. ej. rutas más largas de lo que admite el sistema)',
+  protegido: 'what git, editors or other agents would run afterwards outside the sandbox',
+  encima: 'links or files in the place of a folder above what the git configuration names, nor the removal of that folder (it would change what git points to)',
+  repositorio: 'a git HEAD, or anything inside a folder that has a HEAD (a repository)',
+  enlace: 'links that point outside the project, through another link or to something protected (make a Python environment with `python3 -m venv --copies`, or outside the project)',
+  especial: 'fifos, sockets or devices',
+  nombre: 'names that are not clean UTF-8 (or with control characters)',
+  camino: 'what is behind a link in the project',
+  noCopiado: 'what is under something that could not be copied at the start',
+  ilegible: 'what could not be read in the copy (e.g. paths longer than the system allows)',
 } as const
 /** Lo mismo, corto, para la persona (en su idioma). */
 const PARA_PERSONA: Readonly<Record<keyof typeof MOTIVO, ClaveSimple>> = {
@@ -375,24 +375,25 @@ type Motivo = keyof typeof MOTIVO
 
 /** Por qué ha fallado algo del sistema, en llano (sin el código en crudo). */
 const PORQUE: Record<string, string> = {
-  ENOSPC: 'no hay sitio en el disco',
-  EDQUOT: 'no queda cuota en el disco',
-  EACCES: 'no hay permiso para escribir ahí',
-  EPERM: 'no hay permiso para escribir ahí',
-  EROFS: 'el disco es de solo lectura',
-  ENAMETOOLONG: 'la ruta es demasiado larga',
-  EXDEV: 'está en otro disco montado dentro del proyecto',
-  EIO: 'error de lectura o escritura del disco',
-  EMFILE: 'demasiados ficheros abiertos',
-  ENFILE: 'demasiados ficheros abiertos',
-  EMLINK: 'demasiados enlaces o carpetas en ese sitio',
-  ENOENT: 'ha desaparecido mientras se traía (otro programa lo ha movido o quitado)',
-  EEXIST: 'ha aparecido algo en ese sitio mientras se traía',
-  ENOTEMPTY: 'ha aparecido algo dentro mientras se traía',
-  ENOTDIR: 'en el camino hay un fichero donde iba una carpeta',
-  EBUSY: 'está en uso',
+  ENOSPC: 'there is no space left on the disk',
+  EDQUOT: 'there is no disk quota left',
+  EACCES: 'there is no permission to write there',
+  EPERM: 'there is no permission to write there',
+  EROFS: 'the disk is read-only',
+  ENAMETOOLONG: 'the path is too long',
+  EXDEV: 'it is on another disk mounted inside the project',
+  EIO: 'disk read or write error',
+  EMFILE: 'too many open files',
+  ENFILE: 'too many open files',
+  EMLINK: 'too many links or folders in that place',
+  ENOENT: 'it disappeared while being brought back (another program moved or removed it)',
+  EEXIST: 'something appeared in that place while it was being brought back',
+  ENOTEMPTY: 'something appeared inside while it was being brought back',
+  ENOTDIR: 'there is a file on the way where a folder should be',
+  EBUSY: 'it is in use',
+  PROYECTO_MOVIDO: 'the project has moved',
 }
-export const porque = (e: unknown): string => PORQUE[(e as NodeJS.ErrnoException | null)?.code ?? ''] ?? 'error del sistema'
+export const porque = (e: unknown): string => PORQUE[(e as NodeJS.ErrnoException | null)?.code ?? ''] ?? 'system error'
 /** Lo mismo, para la persona (en su idioma). */
 const PORQUE_PERSONA: Readonly<Record<string, ClaveSimple>> = {
   ENOSPC: 'motor.copia.porque.ENOSPC',
@@ -411,6 +412,7 @@ const PORQUE_PERSONA: Readonly<Record<string, ClaveSimple>> = {
   ENOTEMPTY: 'motor.copia.porque.ENOTEMPTY',
   ENOTDIR: 'motor.copia.porque.ENOTDIR',
   EBUSY: 'motor.copia.porque.EBUSY',
+  PROYECTO_MOVIDO: 'motor.copia.porque.movido',
 }
 export const porqueParaPersona = (e: unknown): string => tr(PORQUE_PERSONA[(e as NodeJS.ErrnoException | null)?.code ?? ''] ?? 'motor.copia.porque.otro')
 /** Un tamaño en MiB o GiB, para la persona. */
@@ -430,7 +432,7 @@ class Carpetas {
     const fd = openSync(proyecto, K.O_RDONLY | K.O_DIRECTORY)
     if (rutaAbierta(fd) !== proyecto) {
       closeSync(fd)
-      throw new Error('el proyecto ha cambiado de sitio')
+      throw Object.assign(new Error('the project has moved'), { code: 'PROYECTO_MOVIDO' })
     }
     this.raiz = fd
     this.pila = [{ nombre: '', fd, ruta: proyecto }]
@@ -660,7 +662,7 @@ export function traer(p: Preparada): Vuelta {
   const cRaiz = Buffer.from(p.copia)
   const c1 = recorrer(cRaiz, { arreglar: true, tope: p.topes.entradas, saltar: (k) => p.montadas.has(k) })
   if (c1.pasado) {
-    v.pasado = `la orden ha dejado más de ${p.topes.entradas.toLocaleString('es-ES')} entradas en la copia del proyecto`
+    v.pasado = `the command left more than ${p.topes.entradas.toLocaleString('en-US')} entries in the copy of the project`
     v.persona.pasado = tr('motor.copia.pasadoEntradas', { n: miles(p.topes.entradas) })
     return v
   }
@@ -824,7 +826,7 @@ export function traer(p: Preparada): Vuelta {
   }
   const porTam = (l: string[]) => l.reduce((t, k) => t + (C1.get(k)?.tipo === 'f' ? C1.get(k)!.tam : 0n), 0n)
   if (porTam([...nuevos, ...cambios, ...tras]) > BigInt(p.topes.bytes)) {
-    v.pasado = `la orden ha dejado más de ${mib(p.topes.bytes)} de ficheros nuevos o cambiados`
+    v.pasado = `the command left more than ${mib(p.topes.bytes)} of new or changed files`
     v.persona.pasado = tr('motor.copia.pasadoTam', { tam: mibPersona(p.topes.bytes) })
     return v
   }
@@ -844,7 +846,7 @@ export function traer(p: Preparada): Vuelta {
     const deTras = new Set(tras)
     v.sinTraer.push(...[...nuevos, ...tras].filter((k) => !no.has(estado.get(k)) && (estado.get(k) !== 'hecho' || deTras.has(k))).map(ver))
   }
-  const noLlego = () => `no ha llegado todo (${lista(bloqueo.map(ver), 4)})`
+  const noLlego = () => `not everything arrived (${lista(bloqueo.map(ver), 4)})`
   const noLlegoPersona = () => tr('motor.copia.noLlego', { lista: listaPersona(bloqueo.map(ver), 4) })
   if (nuevos.length + cambios.length + tras.length + borrar.length + quitarDir.length === 0) {
     if (bloqueo.length > 0) {
@@ -854,7 +856,7 @@ export function traer(p: Preparada): Vuelta {
     return v
   }
   if (git.rutas.includes(p.proyecto)) {
-    v.errores.push(`la configuración de git nombra una ruta de más de ${TOPE_TROZOS} trozos y no se puede saber qué ejecutaría git después; no se ha traído nada`)
+    v.errores.push(`the git configuration names a path with more than ${TOPE_TROZOS} parts and there is no way to know what git would run afterwards; nothing was brought back`)
     v.persona.errores.push(tr('motor.copia.err.rutaLarga', { n: TOPE_TROZOS }))
     return v
   }
@@ -863,7 +865,7 @@ export function traer(p: Preparada): Vuelta {
   try {
     carpetas = new Carpetas(p.proyecto)
   } catch (e) {
-    v.errores.push(`no se ha podido abrir el proyecto (${(e as NodeJS.ErrnoException).code ? porque(e) : (e as Error).message}); no se ha traído nada`)
+    v.errores.push(`the project could not be opened (${(e as NodeJS.ErrnoException).code ? porque(e) : (e as Error).message}); nothing was brought back`)
     v.persona.errores.push(tr('motor.copia.err.abrir', { porque: (e as NodeJS.ErrnoException).code ? porqueParaPersona(e) : (e as Error).message }))
     return v
   }
@@ -875,7 +877,7 @@ export function traer(p: Preparada): Vuelta {
     jfd = openSync(join(p.dir, 'vuelta.diario'), 'a', 0o600)
   } catch (e) {
     carpetas.cerrar()
-    v.errores.push(`no se ha podido empezar a traer (${porque(e)}); no se ha traído nada`)
+    v.errores.push(`bringing it back could not start (${porque(e)}); nothing was brought back`)
     v.persona.errores.push(tr('motor.copia.err.empezar', { porque: porqueParaPersona(e) }))
     return v
   }
@@ -951,7 +953,7 @@ export function traer(p: Preparada): Vuelta {
         mkdirSync(enFd(fd, nombre), { mode: 0o700 })
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
-        return conflicto(k, 'ha aparecido algo en ese sitio mientras se traía', tr('motor.copia.porque.EEXIST'))
+        return conflicto(k, 'something appeared in that place while it was being brought back', tr('motor.copia.porque.EEXIST'))
       }
       const d = openSync(enFd(fd, nombre), K.O_RDONLY | K.O_DIRECTORY | K.O_NOFOLLOW)
       try {
@@ -966,7 +968,7 @@ export function traer(p: Preparada): Vuelta {
       try {
         symlinkSync(readlinkSync(unir(cRaiz, k), { encoding: 'buffer' }), enFd(fd, nombre))
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'EEXIST') return conflicto(k, 'ha aparecido algo en ese sitio mientras se traía', tr('motor.copia.porque.EEXIST'))
+        if ((e as NodeJS.ErrnoException).code === 'EEXIST') return conflicto(k, 'something appeared in that place while it was being brought back', tr('motor.copia.porque.EEXIST'))
         throw e
       }
       return { ino: lstatSync(enFd(fd, nombre), { bigint: true }).ino, tam: null, mtime: null, resumen: null }
@@ -975,7 +977,7 @@ export function traer(p: Preparada): Vuelta {
     // pisa nada, a su sitio. El temporal se quita siempre; si el motor muere antes, lo quita el arranque (diario).
     const src = unir(cRaiz, k)
     const s = lstatSync(src, { bigint: true })
-    if (!s.isFile() || s.ino !== f1.ino) throw new Error('la copia ha cambiado')
+    if (!s.isFile() || s.ino !== f1.ino) throw new Error('the copy has changed')
     if ((Number(s.mode) & 0o400) === 0) chmodSync(src, Number(s.mode & 0o777n) | 0o400)
     const t = sitio(fd, dk, 't')
     if (t.en !== null) anotar({ temp: t.n, en: hex(t.en) })
@@ -1001,7 +1003,7 @@ export function traer(p: Preparada): Vuelta {
         escritos.push(k)
         return copia.s ? { ino: copia.s.ino, tam: copia.s.size, mtime: copia.s.mtimeNs, resumen: h.resumen } : { ...h, ino: r }
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'EEXIST') return conflicto(k, 'ha aparecido algo en ese sitio mientras se traía', tr('motor.copia.porque.EEXIST'))
+        if ((e as NodeJS.ErrnoException).code === 'EEXIST') return conflicto(k, 'something appeared in that place while it was being brought back', tr('motor.copia.porque.EEXIST'))
         throw e
       }
     } finally {
@@ -1018,9 +1020,9 @@ export function traer(p: Preparada): Vuelta {
       rechazar(k, 'camino')
       return 'rechazado'
     }
-    if (e === 'rechazado' || e === 'conflicto' || e === 'error') return conflicto(k, `no se ha traído ${mostrar(a)}`, tr('motor.copia.por.carpetaNoTraida', { ruta: mostrar(a) }))
-    if (f.por === 'falta') return conflicto(k, `la persona ha quitado o movido ${mostrar(a)} mientras corría la orden`, tr('motor.copia.por.carpetaQuitada', { ruta: mostrar(a) }))
-    return conflicto(k, `en el proyecto, ${mostrar(a)} no es una carpeta`, tr('motor.copia.por.noEsCarpeta', { ruta: mostrar(a) }))
+    if (e === 'rechazado' || e === 'conflicto' || e === 'error') return conflicto(k, `${mostrar(a)} was not brought back`, tr('motor.copia.por.carpetaNoTraida', { ruta: mostrar(a) }))
+    if (f.por === 'falta') return conflicto(k, `the person removed or moved ${mostrar(a)} while the command was running`, tr('motor.copia.por.carpetaQuitada', { ruta: mostrar(a) }))
+    return conflicto(k, `in the project, ${mostrar(a)} is not a folder`, tr('motor.copia.por.noEsCarpeta', { ruta: mostrar(a) }))
   }
   /** Fases 1 y 3: pone algo donde no había nada (o donde ya se ha quitado lo que había). */
   const hacerNuevo = (k: string): Estado => {
@@ -1038,15 +1040,15 @@ export function traer(p: Preparada): Vuelta {
       if (f1.tipo === 'd' && ahora.isDirectory()) return 'hecho'
       // Lo que había y la orden quitó: se espera a la fase de los borrados.
       if (C0.has(k) && fase < 3) return 'pendiente'
-      if (C0.has(k)) return conflicto(k, 'lo que había en ese sitio no se ha podido quitar', tr('motor.copia.por.sinQuitar'))
+      if (C0.has(k)) return conflicto(k, 'what was in that place could not be removed', tr('motor.copia.por.sinQuitar'))
       if (ahora.isSymbolicLink() && f1.tipo === 'd') {
         rechazar(k, 'camino')
         return 'rechazado'
       }
-      return conflicto(k, 'ya hay algo en ese sitio que no estaba al empezar la orden', tr('motor.copia.por.yaHay'))
+      return conflicto(k, 'there is already something in that place that was not there when the command started', tr('motor.copia.por.yaHay'))
     }
-    if (R0.has(k) && !C0.has(k)) return conflicto(k, 'en ese sitio había algo que no se copió', tr('motor.copia.por.noCopiado'))
-    if (R0.has(k) && fase < 3) return conflicto(k, 'la persona lo ha quitado mientras corría la orden: no se vuelve a crear', tr('motor.copia.por.quitado'))
+    if (R0.has(k) && !C0.has(k)) return conflicto(k, 'there was something in that place that was not copied', tr('motor.copia.por.noCopiado'))
+    if (R0.has(k) && fase < 3) return conflicto(k, 'the person removed it while the command was running: it is not created again', tr('motor.copia.por.quitado'))
     let anunciado: bigint | null = null
     const r = crearEn(
       fd,
@@ -1075,7 +1077,7 @@ export function traer(p: Preparada): Vuelta {
       ponerSinPisar(enFd(a.s.fd, a.s.n), enFd(fd, nombre))
       unlinkSync(enFd(a.s.fd, a.s.n))
     } catch {
-      v.apartados.push(`${dondeSitio(a.s)} (era ${mostrar(a.k)}${hayNuevo ? '; en su sitio hay algo nuevo de la persona' : ''})`)
+      v.apartados.push(`${dondeSitio(a.s)} (was ${mostrar(a.k)}${hayNuevo ? '; there is something new from the person in its place' : ''})`)
       v.persona.apartados.push(tr(hayNuevo ? 'motor.copia.apartadoConNuevo' : 'motor.copia.apartado', { donde: dondeSitio(a.s), ruta: mostrar(a.k) }))
       a.resuelto = true
       return false
@@ -1122,11 +1124,11 @@ export function traer(p: Preparada): Vuelta {
     if (typeof fd !== 'number') return sinCarpeta(k, fd)
     const f0 = R0.get(k)
     const ahora = lstatB(enFd(fd, nombre))
-    if (!f0 || f0.tipo !== C1.get(k)!.tipo) return conflicto(k, 'no estaba así al empezar', tr('motor.copia.por.noEstaba'))
-    if (ahora === null) return conflicto(k, 'la persona lo ha quitado o movido mientras corría la orden', tr('motor.copia.por.quitadoOMovido'))
-    if (!mismo(f0, ahora)) return conflicto(k, 'la persona lo ha cambiado mientras corría la orden', tr('motor.copia.por.cambiado'))
+    if (!f0 || f0.tipo !== C1.get(k)!.tipo) return conflicto(k, 'it was not like that at the start', tr('motor.copia.por.noEstaba'))
+    if (ahora === null) return conflicto(k, 'the person removed or moved it while the command was running', tr('motor.copia.por.quitadoOMovido'))
+    if (!mismo(f0, ahora)) return conflicto(k, 'the person changed it while the command was running', tr('motor.copia.por.cambiado'))
     const a = apartar(fd, k, nombre, f0)
-    if (a === null) return conflicto(k, 'la persona lo ha cambiado mientras se traía', tr('motor.copia.por.cambiadoAlTraer'))
+    if (a === null) return conflicto(k, 'the person changed it while it was being brought back', tr('motor.copia.por.cambiadoAlTraer'))
     // Si ha aparecido algo en el sitio (un guardado de la persona justo ahora), se queda lo suyo y lo apartado se dice al deshacer.
     let anunciado: bigint | null = null
     const r = crearEn(
@@ -1164,17 +1166,17 @@ export function traer(p: Preparada): Vuelta {
     if (ahora === null) return 'hecho'
     const f0 = R0.get(k)
     if (!f0 || f0.tipo === 'd' || f0.tipo === 'o' || !C0.has(k)) {
-      v.noBorrados.push(`${ver(k)} (no estaba así al empezar)`)
+      v.noBorrados.push(`${ver(k)} (it was not like that at the start)`)
       v.persona.noBorrados.push(`${ver(k)} (${tr('motor.copia.por.noEstaba')})`)
       return 'rechazado'
     }
     if (!mismo(f0, ahora)) {
-      v.noBorrados.push(`${ver(k)} (la persona lo ha cambiado mientras corría la orden)`)
+      v.noBorrados.push(`${ver(k)} (the person changed it while the command was running)`)
       v.persona.noBorrados.push(`${ver(k)} (${tr('motor.copia.por.cambiado')})`)
       return 'rechazado'
     }
     if (apartar(fd, k, nombre, f0) === null) {
-      v.noBorrados.push(`${ver(k)} (la persona lo ha cambiado mientras se borraba)`)
+      v.noBorrados.push(`${ver(k)} (the person changed it while it was being deleted)`)
       v.persona.noBorrados.push(`${ver(k)} (${tr('motor.copia.por.cambiadoAlBorrar')})`)
       return 'rechazado'
     }
@@ -1193,7 +1195,7 @@ export function traer(p: Preparada): Vuelta {
     try {
       rmdirSync(enFd(fd, nombre))
     } catch {
-      v.noBorrados.push(`${ver(k)}/ (queda algo dentro)`)
+      v.noBorrados.push(`${ver(k)}/ (there is still something inside)`)
       v.persona.noBorrados.push(`${ver(k)}/ (${tr('motor.copia.por.dentro')})`)
       return 'rechazado'
     }
@@ -1241,7 +1243,7 @@ export function traer(p: Preparada): Vuelta {
       unlinkSync(enFd(q.fd, q.n))
       anotar({ hecho: q.n })
     } catch {
-      v.apartados.push(`${dondeSitio(q)} (era ${mostrar(k)}, de la persona)`)
+      v.apartados.push(`${dondeSitio(q)} (was ${mostrar(k)}, from the person)`)
       v.persona.apartados.push(tr('motor.copia.apartadoTuyo', { donde: dondeSitio(q), ruta: mostrar(k) }))
     }
   }
@@ -1280,12 +1282,12 @@ export function traer(p: Preparada): Vuelta {
         const partes = a.k.split('/')
         const nombre = partes.pop()!
         const fd = carpetas.abrir(partes)
-        if (typeof fd !== 'number') throw new Error('sin carpeta')
+        if (typeof fd !== 'number') throw new Error('no folder')
         if (a.puesto !== undefined && esLaHuella(enFd(fd, nombre), a.puesto)) retirar(fd, partes.join('/'), nombre, a.puesto)
         if (!devolver(fd, a, nombre, lstatB(enFd(fd, nombre)) !== null)) v.noVueltos.push(ver(a.k))
       } catch {
         a.resuelto = true
-        v.apartados.push(`${dondeSitio(a.s)} (era ${mostrar(a.k)})`)
+        v.apartados.push(`${dondeSitio(a.s)} (was ${mostrar(a.k)})`)
         v.persona.apartados.push(tr('motor.copia.apartado', { donde: dondeSitio(a.s), ruta: mostrar(a.k) }))
         v.noVueltos.push(ver(a.k))
       }
@@ -1341,12 +1343,12 @@ export function traer(p: Preparada): Vuelta {
         const s = lstatB(enFd(a.s.fd, a.s.n))
         if (s !== null && mismoContenido(a.f0, s)) unlinkSync(enFd(a.s.fd, a.s.n))
         else if (s !== null) {
-          v.apartados.push(`${dondeSitio(a.s)} (era ${mostrar(a.k)}; cambió mientras se traía)`)
+          v.apartados.push(`${dondeSitio(a.s)} (was ${mostrar(a.k)}; it changed while being brought back)`)
           v.persona.apartados.push(tr('motor.copia.apartadoCambio', { donde: dondeSitio(a.s), ruta: mostrar(a.k) }))
         }
         anotar({ hecho: a.s.n })
       } catch {
-        v.apartados.push(`${dondeSitio(a.s)} (era ${mostrar(a.k)})`)
+        v.apartados.push(`${dondeSitio(a.s)} (was ${mostrar(a.k)})`)
         v.persona.apartados.push(tr('motor.copia.apartado', { donde: dondeSitio(a.s), ruta: mostrar(a.k) }))
       }
       a.resuelto = true
@@ -1380,7 +1382,7 @@ export function traer(p: Preparada): Vuelta {
       }
       for (const k of pendientes) {
         if (bloqueo.length > 0) break
-        estado.set(k, conflicto(k, 'no se ha podido poner: lo que había en su sitio no se ha quitado', tr('motor.copia.por.noPuesto')))
+        estado.set(k, conflicto(k, 'it could not be put there: what was in its place was not removed', tr('motor.copia.por.noPuesto')))
         bloqueo.push(k)
       }
     }
@@ -1394,7 +1396,7 @@ export function traer(p: Preparada): Vuelta {
     }
   } catch (x) {
     // Algo inesperado (el diario no se puede escribir…): se deshace lo que se pueda y se dice; lo que quede, el arranque (diario).
-    v.errores.push(`la vuelta se ha cortado (${porque(x)})`)
+    v.errores.push(`bringing it back was cut short (${porque(x)})`)
     v.persona.errores.push(tr('motor.copia.err.cortada', { porque: porqueParaPersona(x) }))
     if (!confirmado) {
       try {
@@ -1402,7 +1404,7 @@ export function traer(p: Preparada): Vuelta {
       } catch {
         // lo dice el diario al arrancar
       }
-      sinHacer(`la vuelta se ha cortado (${porque(x)})`, tr('motor.copia.err.cortada', { porque: porqueParaPersona(x) }))
+      sinHacer(`bringing it back was cut short (${porque(x)})`, tr('motor.copia.err.cortada', { porque: porqueParaPersona(x) }))
     }
   } finally {
     // La carpeta de trabajo, fuera si ha quedado vacía (si no, lo de dentro ya está dicho en `apartados`).
@@ -1431,7 +1433,7 @@ export function traer(p: Preparada): Vuelta {
 
 const lista = (l: string[], max = 12): string => {
   const u = [...new Set(l)]
-  return u.length <= max ? u.join(', ') : `${u.slice(0, max).join(', ')} y ${u.length - max} más`
+  return u.length <= max ? u.join(', ') : `${u.slice(0, max).join(', ')} and ${u.length - max} more`
 }
 /** Lo mismo, para la persona (en su idioma). */
 const listaPersona = (l: string[], max = 12): string => {
@@ -1456,44 +1458,44 @@ export function contar(v: Vuelta): { texto: string; aviso: string | null } {
   const t: string[] = []
   const persona: string[] = []
   if (v.pasado) {
-    t.push(`(TALOS: ${v.pasado}: no se ha traído nada al proyecto. Hazlo por partes, o en /tmp si es de paso.)`)
+    t.push(`(TALOS: ${v.pasado}: nothing was brought into the project. Do it in parts, or in /tmp if it is temporary.)`)
     persona.push(tr('motor.copia.p.pasado', { porque: v.persona.pasado ?? v.pasado }))
   }
   for (const [m, l] of v.rechazados) {
     const vistas = (m === 'protegido' ? agrupar(l) : l.map(mostrar)).map(corta)
-    t.push(`(TALOS no ha traído al proyecto ${MOTIVO[m as Motivo]}: ${lista(vistas)})`)
+    t.push(`(TALOS did not bring into the project ${MOTIVO[m as Motivo]}: ${lista(vistas)})`)
     persona.push(tr('motor.copia.p.noTraido', { n: l.length, que: tr(PARA_PERSONA[m as Motivo]), lista: listaPersona(vistas, 3) }))
   }
   if (v.conflictos.length > 0) {
-    t.push(`(Esto no se ha traído porque en el proyecto ha cambiado mientras corría la orden; se queda lo que hay: ${lista(v.conflictos)})`)
+    t.push(`(This was not brought back because it changed in the project while the command was running; what is there stays: ${lista(v.conflictos)})`)
     persona.push(tr('motor.copia.p.conflictos', { n: v.conflictos.length, lista: listaPersona(v.persona.conflictos, 3) }))
   }
   if (v.errores.length > 0) {
-    t.push(`(Esto no se ha podido traer al proyecto: ${lista(v.errores)})`)
+    t.push(`(This could not be brought into the project: ${lista(v.errores)})`)
     persona.push(tr('motor.copia.p.errores', { n: v.errores.length, lista: listaPersona(v.persona.errores, 3) }))
   }
   if (v.sinQuitar) {
     const partes = [
-      v.sinCambiar.length > 0 ? `sin cambiar: ${lista(v.sinCambiar)}` : '',
-      v.sinBorrar.length > 0 ? `sin borrar: ${lista(v.sinBorrar)}` : '',
-      v.sinTraer.length > 0 ? `sin traer: ${lista(v.sinTraer)}` : '',
+      v.sinCambiar.length > 0 ? `not changed: ${lista(v.sinCambiar)}` : '',
+      v.sinBorrar.length > 0 ? `not deleted: ${lista(v.sinBorrar)}` : '',
+      v.sinTraer.length > 0 ? `not brought back: ${lista(v.sinTraer)}` : '',
     ].filter((x) => x !== '')
     if (v.noVueltos.length === 0) {
-      t.push(`(TALOS: ${v.sinQuitar}: para no perder nada, no se ha cambiado ni borrado nada de lo que ya estaba en el proyecto${partes.length > 0 ? `; ${partes.join('; ')}` : ''}. Lo nuevo que sí ha llegado se queda.)`)
+      t.push(`(TALOS: ${v.sinQuitar}: so as not to lose anything, nothing that was already in the project was changed or deleted${partes.length > 0 ? `; ${partes.join('; ')}` : ''}. What is new and did arrive stays.)`)
       persona.push(tr('motor.copia.p.sinQuitar', { porque: v.persona.sinQuitar ?? v.sinQuitar }))
     } else {
       // Algo ya puesto lo cambió la persona antes de deshacerlo: se queda lo suyo y lo de antes queda apartado (dicho abajo).
-      t.push(`(TALOS: ${v.sinQuitar}: se ha deshecho lo traído, salvo lo que se ha cambiado en el proyecto mientras tanto, que se queda como está: ${lista(v.noVueltos)}${partes.length > 0 ? `; ${partes.join('; ')}` : ''}. Lo nuevo que sí ha llegado se queda.)`)
+      t.push(`(TALOS: ${v.sinQuitar}: what was brought back was undone, except what was changed in the project meanwhile, which stays as it is: ${lista(v.noVueltos)}${partes.length > 0 ? `; ${partes.join('; ')}` : ''}. What is new and did arrive stays.)`)
       persona.push(tr('motor.copia.p.sinQuitarSalvo', { porque: v.persona.sinQuitar ?? v.sinQuitar, lista: listaPersona(v.noVueltos, 3) }))
     }
   }
-  if (v.borrados.length > 0) t.push(`(Borrado en el proyecto: ${lista(v.borrados)})`)
+  if (v.borrados.length > 0) t.push(`(Deleted in the project: ${lista(v.borrados)})`)
   if (v.noBorrados.length > 0) {
-    t.push(`(No se ha borrado: ${lista(v.noBorrados)})`)
+    t.push(`(Not deleted: ${lista(v.noBorrados)})`)
     persona.push(tr('motor.copia.p.noBorrados', { n: v.noBorrados.length, lista: listaPersona(v.persona.noBorrados, 3) }))
   }
   if (v.apartados.length > 0) {
-    t.push(`(Se ha dejado apartado, para no perder nada: ${lista(v.apartados)})`)
+    t.push(`(Set aside, so as not to lose anything: ${lista(v.apartados)})`)
     persona.push(tr('motor.copia.p.apartados', { lista: listaPersona(v.persona.apartados, 4) }))
   }
   const texto = t.join('\n')
@@ -1725,7 +1727,7 @@ function recuperar(dir: string): { avisos: string[]; guardar: boolean } {
         const k = deHex(o.k)
         const d = enSuSitio(k)
         try {
-          if (!d) throw new Error('sin carpeta')
+          if (!d) throw new Error('no folder')
           ponerSinPisar(enFd(carpetaDe(o)!, n), enFd(d.fd, d.nombre))
           unlinkSync(enFd(carpetaDe(o)!, n))
         } catch {

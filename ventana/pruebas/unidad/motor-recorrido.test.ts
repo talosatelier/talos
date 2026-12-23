@@ -189,13 +189,13 @@ test('recorrido (OpenAI): argumentos mal formados → error al modelo, que lo re
   assert.equal(fin.como, 'fin')
   const r = mo.de('resultado')
   assert.equal(r[0]!.error, true)
-  assert.match(r[0]!.contenido as string, /no son JSON válido/)
+  assert.match(r[0]!.contenido as string, /are not valid JSON/)
   assert.equal(r[1]!.error, false)
   assert.match(r[1]!.contenido as string, /rec_1/)
   const ms = m.pega.peticiones[1]!.cuerpo.messages as Record<string, unknown>[]
   assert.deepEqual(ms.slice(-2).map((x) => x.role), ['assistant', 'tool'])
   assert.equal((ms.at(-2)!.tool_calls as { function: { arguments: string } }[])[0]!.function.arguments, '{}', 'lo mal formado vuelve como objeto vacío')
-  assert.match(ms.at(-1)!.content as string, /no son JSON válido/)
+  assert.match(ms.at(-1)!.content as string, /are not valid JSON/)
   assert.equal(m.pega.peticiones[0]!.cabeceras.authorization, `Bearer ${CLAVE}`)
   // Dos llamadas por la lista y una con el coste del proveedor: se suman; vale la lista.
   assert.equal(fin.coste_de, 'precio_de_la_lista')
@@ -227,9 +227,9 @@ test('permisos: lo negado no se pregunta; «no» llega al modelo; «recordar» v
   const fin = await mo.finDeRespuesta()
   assert.deepEqual(fin.negados, ['escribir', 'leer', 'terminal', 'terminal'])
   const r = mo.de('resultado').map((x) => x.contenido as string)
-  assert.match(r[0]!, /se lee, no se escribe/)
-  assert.match(r[1]!, /Fuera de la carpeta del proyecto/)
-  assert.match(r[2]!, /La persona ha dicho que no: no borres/)
+  assert.match(r[0]!, /is read, not written/)
+  assert.match(r[1]!, /Outside the project folder/)
+  assert.match(r[2]!, /The person said no: no borres/)
   assert.equal(existsSync(join(m.estado, 'recibos', 'falso.json')), false)
   assert.equal(readFileSync(join(m.proyecto, 'uno.txt'), 'utf8'), 'uno\n')
   assert.equal(readFileSync(join(m.proyecto, 'dos.txt'), 'utf8'), 'dos\n')
@@ -272,7 +272,7 @@ test('parar: corta la respuesta en curso y la sesión sigue; parar con un permis
   const ms = m.pega.peticiones[2]!.cuerpo.messages as { role: string; content: Record<string, unknown>[] }[]
   const ultimo = ms.at(-1)!.content
   assert.equal(ultimo[0]!.type, 'tool_result')
-  assert.match(JSON.stringify(ultimo[0]!.content), /parado/)
+  assert.match(JSON.stringify(ultimo[0]!.content), /stopped the agent/)
   assert.deepEqual(ultimo.at(-1), { type: 'text', text: 'sigue' })
 })
 
@@ -311,7 +311,7 @@ test('contexto: al 85 % de la ventana el motor para, lo dice y no admite más me
   mo.mandar({ tipo: 'mensaje', texto: 'hola', fotos: [] })
   const f = await mo.finDeRespuesta()
   assert.equal(f.como, 'contexto')
-  assert.match(mo.de('resultado')[0]!.contenido as string, /contexto está casi lleno/, 'la herramienta pedida no se hace')
+  assert.match(mo.de('resultado')[0]!.contenido as string, /context is almost full/, 'la herramienta pedida no se hace')
   await mo.esperar((e) => e.tipo === 'error' && e.codigo === 'contexto')
   await mo.esperar((e) => e.tipo === 'estado' && e.estado === 'terminado')
   const n = mo.eventos.length
@@ -530,7 +530,7 @@ test('sesión: cae con un permiso pendiente, se retoma, cae y se retoma otra vez
   const ms = m.pega.peticiones[2]!.cuerpo.messages as { role: string; content: Record<string, unknown>[] }[]
   assert.deepEqual(sinLlamadasHuerfanas(ms), [], forma(ms))
   assert.equal(forma(ms), 'user[text] > assistant[tool_use] > user[tool_result,text] > assistant[text] > user[text]')
-  assert.match(JSON.stringify(ms[2]!.content[0]), /se cortó antes de acabar esta herramienta/)
+  assert.match(JSON.stringify(ms[2]!.content[0]), /was cut off before this tool finished/)
   // El cierre está escrito en la sesión, justo detrás del mensaje del modelo que pidió la herramienta.
   const roles = readFileSync(join(m.datos, 'sesion.jsonl'), 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { m?: { rol: string } }).m?.rol).filter((x) => x)
   assert.deepEqual(roles, ['persona', 'modelo', 'herramientas', 'persona', 'modelo', 'persona', 'modelo'])
@@ -623,7 +623,7 @@ test('sesión: si no se puede guardar el resultado de una herramienta, para igua
   assert.equal((await b.finDeRespuesta()).como, 'fin')
   const ms = m.pega.peticiones[1]!.cuerpo.messages as { role: string; content: Record<string, unknown>[] }[]
   assert.deepEqual(sinLlamadasHuerfanas(ms), [], forma(ms))
-  assert.match(JSON.stringify(ms[2]!.content[0]), /se cortó antes de acabar esta herramienta/)
+  assert.match(JSON.stringify(ms[2]!.content[0]), /was cut off before this tool finished/)
 })
 
 test('arranque: sin bwrap no se lanza (sale con 3); un mensaje antes de empezar o mal formado se rechaza sin repetir la clave', async (t) => {
@@ -697,7 +697,7 @@ test('programas en el encierro (D-276, D-278): la terminal los usa por su nombre
   assert.equal(r.error, false, r.contenido as string)
   assert.match(r.contenido as string, /hola desde buena/)
   assert.ok((r.contenido as string).includes(`estado=${m.estado}`))
-  assert.match(JSON.stringify(m.pega.peticiones[0]!.cuerpo.system), /no se han podido montar/)
+  assert.match(JSON.stringify(m.pega.peticiones[0]!.cuerpo.system), /could not be mounted/)
 })
 
 test('programas en el encierro (D-277): una carpeta que no se puede montar (dentro del proyecto, la carpeta personal) no arranca el motor y no repite nada', { skip: sinBwrap }, async (t) => {
@@ -773,7 +773,7 @@ test('D-280, red de seguridad: un 400 de firma de razonamiento se repite una vez
   assert.equal(aviso.length, 1, JSON.stringify(a.eventos))
   assert.match(String(aviso[0]!.texto), /no acepta el razonamiento guardado/)
   assert.equal(a.de('error').filter((e) => e.codigo === 'reintento' || e.codigo === 'cobrado_sin_respuesta').length, 0, 'un 400 no se cobra ni es un reintento')
-  assert.match(a.registro.join(''), /400 de firma de razonamiento: se repite una vez/)
+  assert.match(a.registro.join(''), /400 about the reasoning signature: repeated once/)
   const llamadas = readFileSync(join(m.datos, 'sesion.jsonl'), 'utf8').trim().split('\n').filter((l) => (JSON.parse(l) as { tipo: string }).tipo === 'llamada')
   assert.equal(llamadas.length, 2, 'se apuntan las dos que contestaron, no el 400')
   // Lo quitado sigue fuera en las vueltas siguientes; lo de después de la repetición, dentro.

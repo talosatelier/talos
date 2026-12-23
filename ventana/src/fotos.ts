@@ -55,14 +55,14 @@ export const almacenDelNavegador: Almacen = (() => {
     const r = indexedDB.open(CLAVE, 1)
     r.onupgradeneeded = () => { r.result.createObjectStore('fotos') }
     r.onsuccess = () => ok(r.result)
-    r.onerror = () => { base = null; mal(r.error ?? new Error('no se abre')) }
+    r.onerror = () => { base = null; mal(r.error ?? new Error('it does not open')) }
   }))
   const hacer = async <T>(modo: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
     const t = (await abrir()).transaction('fotos', modo)
     return new Promise<T>((ok, mal) => {
       const r = f(t.objectStore('fotos'))
       t.oncomplete = () => ok(r.result)
-      t.onerror = t.onabort = () => mal(t.error ?? new Error('no se guarda'))
+      t.onerror = t.onabort = () => mal(t.error ?? new Error('it is not saved'))
     })
   }
   return {
@@ -82,11 +82,11 @@ function lienzo({ ancho, alto }: Medidas): { c: HTMLCanvasElement; x: CanvasRend
   c.width = ancho
   c.height = alto
   const x = c.getContext('2d')
-  if (!x) throw new Error('sin lienzo')
+  if (!x) throw new Error('no canvas')
   return { c, x }
 }
 const codificar = (c: HTMLCanvasElement, tipo: string, calidad?: number) =>
-  new Promise<Blob>((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error('no se codifica'))), tipo, calidad))
+  new Promise<Blob>((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error('it is not encoded'))), tipo, calidad))
 
 /** La foto lista para mandar, o por qué no vale. */
 export async function preparar(fichero: Blob): Promise<FotoPreparada | { error: string }> {

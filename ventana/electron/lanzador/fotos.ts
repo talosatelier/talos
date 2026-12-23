@@ -48,7 +48,7 @@ export function guardarFotos(proyecto: string, fotos: FotoPedida[], encargo: boo
         const nombre = `foto-${i + 1}.${EXTENSION[f.tipo]}`
         writeFileSync(join(temporal, nombre), datos, { flag: 'wx' })
         nombres.push(nombre)
-        notas.push(`${nombre}\n${f.comentario.trim() === '' ? '(sin comentario)' : f.comentario}\n`)
+        notas.push(`${nombre}\n${f.comentario.trim() === '' ? '(no comment)' : f.comentario}\n`)
         guardadas.push({ tipo: f.tipo, comentario: f.comentario, huella: huellaDe(datos) })
       }
       writeFileSync(join(temporal, COMENTARIOS), notas.join('\n'), { flag: 'wx' })

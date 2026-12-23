@@ -307,7 +307,7 @@ test('H7: con la habilidad de TALOS el motor puede leer sus etapas: se pone en e
   assert.ok(!sistema.includes(join(HABILIDAD, '..')), 'no la carpeta de la instalación')
   const resultado = JSON.stringify(segunda.cuerpo?.messages)
   assert.ok(resultado.includes('what the person asks for and the files they give'), resultado.slice(-600))
-  assert.ok(!/fuera del proyecto|no existe|No se puede/.test(resultado.slice(-800)), resultado.slice(-800))
+  assert.ok(!/outside the project|does not exist|cannot be/.test(resultado.slice(-800)), resultado.slice(-800))
   assert.ok(m.eventos.some((e) => e.tipo === 'agente.error' && e.codigo === 'aviso' && /habilidad de TALOS/.test(e.texto)), 'se dice que se ha puesto')
 })
 
@@ -428,6 +428,8 @@ test('D-279: sin el Python de TALOS el agente arranca igual, la persona recibe u
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.error' && e.codigo === 'aviso' && /Python de TALOS/.test(e.texto) && /talos preparar/.test(e.texto))
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
   const sistema = JSON.stringify(m.pv.mensajes()[0]!.cuerpo?.system)
-  assert.match(sistema, /no está el Python de TALOS/)
-  assert.match(sistema, /no está la orden .talos./)
+  assert.match(sistema, /does not have the TALOS Python/)
+  // What reaches the provider: in which language to answer (the instructions are in English and the person may not write in it).
+  assert.match(sistema, /Reply to the person in the language they write in\. The project files that TALOS reads keep the form the TALOS skill asks for\./)
+  assert.match(sistema, /does not have the .talos. command/)
 })

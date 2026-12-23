@@ -89,7 +89,7 @@ export class Restos {
       // abajo
     }
     // No se sabe qué había: no se quita nada. Queda una copia y se empieza otro.
-    console.error(`lanzador: ${this.ruta} no se entiende; lo que hubiera por quitar se queda (copia: ${apartarCopia(this.ruta)})`)
+    console.error(`launcher: ${this.ruta} cannot be understood; whatever was left to remove stays (copy: ${apartarCopia(this.ruta)})`)
     return { lanzamientos: [], sitios: [] }
   }
 
@@ -205,7 +205,7 @@ export class Restos {
     // Los sitios de la aplicación delante y el proyecto al final: si su disco no contesta, lo demás ya está.
     const orden = [...libres].sort((x, y) => Number(x.clase !== 'casa' && x.clase !== 'temporal') - Number(y.clase !== 'casa' && y.clase !== 'temporal'))
     const { hechos, error } = await this.aparte.limpiar(orden, seVan.map((l) => l.temporal))
-    if (error) console.error('lanzador: no se ha podido limpiar todo lo que dejó un agente; se intentará más tarde', error)
+    if (error) console.error('launcher: not everything an agent left could be cleaned up; it will be tried again later', error)
     const quedan = hechos.filter(([, dudas]) => dudas.length > 0).map(([de, dudas]): Quedan => {
       const l = seVan.findLast((x) => x.temporal === de || x.sitios.includes(de))
       return { sesion: l?.sesion ?? null, agente: l?.agente ?? null, dudas }

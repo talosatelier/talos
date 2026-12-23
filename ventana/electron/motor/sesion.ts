@@ -90,7 +90,7 @@ function tokensQueValen(v: unknown): Tokens | null {
 
 const cortadas = (llamadas: { id: string; nombre: string }[]): Mensaje => ({
   rol: 'herramientas', partes: [],
-  resultados: llamadas.map((l) => ({ id: l.id, nombre: l.nombre, error: true, texto: 'La sesión se cortó antes de acabar esta herramienta: no se sabe si se hizo. Mira el estado antes de repetirla.', imagenes: [] })),
+  resultados: llamadas.map((l) => ({ id: l.id, nombre: l.nombre, error: true, texto: 'The session was cut off before this tool finished: it is not known whether it was done. Check the state before repeating it.', imagenes: [] })),
 })
 
 /** Lee la sesión para retomarla. Error (texto) si no está o es de otra sesión. */

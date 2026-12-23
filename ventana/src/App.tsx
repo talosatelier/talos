@@ -46,7 +46,7 @@ declare global {
 
 /** En modo pruebas, hace caer la zona que la prueba pida; fuera de pruebas no hace nada. */
 function Romper({ zona, pruebas }: { zona: Zona; pruebas: boolean }): null {
-  if (pruebas && window.__talosRomper === zona) throw new Error(`fallo provocado por la prueba en ${zona}`)
+  if (pruebas && window.__talosRomper === zona) throw new Error(`failure caused by the test in ${zona}`)
   return null
 }
 
@@ -434,7 +434,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
   const fuerzaSim = reescalable ? (fuerzaElegida?.clave === claveFuerza ? fuerzaElegida.fuerza : reescalable.fuerza) : null
   const motivoSinFuerza = lecturaFuerza?.motivo ?? null
   useEffect(() => {
-    if (sim && motivoSinFuerza) console.warn(`[talos] la simulación «${sim.id}» no deja cambiar la fuerza: ${motivoSinFuerza}.`)
+    if (sim && motivoSinFuerza) console.warn(`[talos] the simulation “${sim.id}” does not allow changing the force: ${motivoSinFuerza}.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim?.id, motivoSinFuerza])
   const hoja = useHojaAjustes(arranque.tipo === 'ok')

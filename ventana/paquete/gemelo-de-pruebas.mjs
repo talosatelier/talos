@@ -15,7 +15,7 @@ import { HERRAMIENTAS_APPIMAGE } from './configuracion.mjs'
 
 const [appimage, gemelo] = process.argv.slice(2).map((r) => resolve(r))
 if (!appimage || !gemelo) {
-  console.error('uso: node paquete/gemelo-de-pruebas.mjs <AppImage> <gemelo>')
+  console.error('usage: node paquete/gemelo-de-pruebas.mjs <AppImage> <twin>')
   process.exit(2)
 }
 const tmp = mkdtempSync(join(dirname(gemelo), 'gemelo-'))
@@ -28,7 +28,7 @@ try {
   const despues = readFileSync(ejecutable)
   let distintos = antes.length === despues.length ? 0 : Infinity
   for (let i = 0; distintos < 2 && i < antes.length; i++) if (antes[i] !== despues[i]) distintos++
-  if (distintos !== 1) throw new Error(`en el ejecutable cambian ${distintos} bytes (se espera 1: el fusible de --inspect)`)
+  if (distintos !== 1) throw new Error(`bytes that change in the executable: ${distintos} (expected 1: the --inspect fuse)`)
   const lanzador = readFileSync(appimage).subarray(0, Number(execFileSync(appimage, ['--appimage-offset'], { encoding: 'utf8' }).trim()))
   const { mksquashfs } = await getAppImageTools(HERRAMIENTAS_APPIMAGE, Arch.x64)
   // Las opciones de electron-builder (out/targets/appimage/appImageUtil.js).
@@ -38,7 +38,7 @@ try {
   closeSync(fd)
   chmodSync(gemelo, 0o755)
 } catch (e) {
-  console.error(`No se pudo hacer el gemelo de pruebas: ${e.message}`)
+  console.error(`The test twin could not be made: ${e.message}`)
   process.exitCode = 1
 } finally {
   rmSync(tmp, { recursive: true, force: true })

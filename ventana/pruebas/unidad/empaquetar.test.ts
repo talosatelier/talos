@@ -45,7 +45,7 @@ for (const [cuando, comprobacion, codigo] of [
       assert.equal(r.codigo, codigo, r.salida)
       assert.ok(r.comprobo, `no llegó a la autocomprobación: ${r.salida}`)
       assert.deepEqual(r.quedan, [], r.salida)
-      for (const f of ['TALOS-0.1.0-x86_64.AppImage.parcial', 'TALOS-0.1.0-amd64.deb.parcial']) assert.ok(r.salida.includes(`borrado ${f}`), r.salida)
+      for (const f of ['TALOS-0.1.0-x86_64.AppImage.parcial', 'TALOS-0.1.0-amd64.deb.parcial']) assert.ok(r.salida.includes(`deleted ${f}`), r.salida)
     } finally {
       rmSync(raiz, { recursive: true, force: true })
     }

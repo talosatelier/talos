@@ -127,7 +127,7 @@ test('sin proyecto o sin servicio, el apartado también está y dice por qué', 
 })
 
 test('si se cae la columna de pruebas o algo de las simulaciones, lo demás sigue', async ({ page, vigilancia }) => {
-  vigilancia.permitidos.push(/fallo provocado/)
+  vigilancia.permitidos.push(/failure caused by the test/)
   const a = await abrirContraMalo(page, { r: copia() })
   try {
     await trasPrimeraImagen(page)

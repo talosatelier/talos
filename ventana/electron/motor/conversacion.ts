@@ -60,22 +60,22 @@ export function leerImagen(ruta: string, dentro: (real: string) => boolean): Ima
   try {
     real = realpathSync(ruta)
   } catch {
-    return { falta: `la imagen ${ruta} ya no está` }
+    return { falta: `the image ${ruta} is no longer there` }
   }
-  if (!dentro(real)) return { falta: `la imagen ${ruta} está fuera del proyecto: no se manda` }
+  if (!dentro(real)) return { falta: `the image ${ruta} is outside the project: it is not sent` }
   let fd: number
   try {
     fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   } catch {
-    return { falta: `la imagen ${ruta} no se puede abrir` }
+    return { falta: `the image ${ruta} cannot be opened` }
   }
   try {
     // Lo abierto puede no ser lo que se miró (otra orden cambió una carpeta del camino por un enlace): se mira lo abierto.
     const abierta = rutaAbierta(fd)
-    if (abierta === null || !dentro(abierta)) return { falta: `la imagen ${ruta} está fuera del proyecto: no se manda` }
+    if (abierta === null || !dentro(abierta)) return { falta: `the image ${ruta} is outside the project: it is not sent` }
     const s = fstatSync(fd)
-    if (!s.isFile()) return { falta: `${ruta} no es un fichero` }
-    if (s.size > MAX_IMAGEN) return { falta: `la imagen ${ruta} pasa de 5 MiB` }
+    if (!s.isFile()) return { falta: `${ruta} is not a file` }
+    if (s.size > MAX_IMAGEN) return { falta: `the image ${ruta} is over 5 MiB` }
     const b = Buffer.alloc(s.size)
     let leido = 0
     while (leido < s.size) {
@@ -84,7 +84,7 @@ export function leerImagen(ruta: string, dentro: (real: string) => boolean): Ima
       leido += n
     }
     const tipo = tipoDeImagen(b.subarray(0, leido))
-    if (!tipo) return { falta: `${ruta} no es una imagen PNG, JPEG, WebP ni GIF` }
+    if (!tipo) return { falta: `${ruta} is not a PNG, JPEG, WebP or GIF image` }
     return { tipo, base64: b.subarray(0, leido).toString('base64') }
   } finally {
     closeSync(fd)
@@ -97,7 +97,7 @@ export interface Paso {
   leer: (ruta: string) => ImagenLeida
 }
 
-const textoDeImagenQueFalta = (i: Imagen, por: string) => `(imagen ${i.ruta}: ${por})`
+const textoDeImagenQueFalta = (i: Imagen, por: string) => `(image ${i.ruta}: ${por})`
 
 // ---------------------------------------------------------------------------------------------------------------- Anthropic
 
@@ -111,7 +111,7 @@ function partesAnthropic(partes: Parte[], p: Paso): BloqueA[] {
       continue
     }
     if (!p.imagenes) {
-      r.push({ type: 'text', text: textoDeImagenQueFalta(x.imagen, 'este modelo no ve imágenes; si la necesitas, pide que la describan') })
+      r.push({ type: 'text', text: textoDeImagenQueFalta(x.imagen, 'this model does not see images; if you need it, ask for a description') })
       continue
     }
     const l = p.leer(x.imagen.ruta)
@@ -176,7 +176,7 @@ export function aAnthropic(historial: Mensaje[], p: Paso, o: Pensar = {}): { rol
     else if (m.rol === 'modelo') r.push({ role: 'assistant', content: modeloAnthropic(m, i, o) })
     else {
       const bloques: BloqueA[] = m.resultados.map((x) => {
-        const content = [...(x.texto !== '' || x.imagenes.length === 0 ? [{ type: 'text', text: x.texto === '' ? '(sin salida)' : x.texto }] : []), ...partesAnthropic(x.imagenes.map((imagen) => ({ imagen })), p)]
+        const content = [...(x.texto !== '' || x.imagenes.length === 0 ? [{ type: 'text', text: x.texto === '' ? '(no output)' : x.texto }] : []), ...partesAnthropic(x.imagenes.map((imagen) => ({ imagen })), p)]
         return { type: 'tool_result', tool_use_id: x.id, content, ...(x.error ? { is_error: true } : {}) }
       })
       persona([...bloques, ...partesAnthropic(m.partes, p)])
@@ -198,7 +198,7 @@ function partesOpenAI(partes: Parte[], p: Paso): string | Record<string, unknown
       continue
     }
     if (!p.imagenes) {
-      r.push({ type: 'text', text: textoDeImagenQueFalta(x.imagen, 'este modelo no ve imágenes; si la necesitas, pide que la describan') })
+      r.push({ type: 'text', text: textoDeImagenQueFalta(x.imagen, 'this model does not see images; if you need it, ask for a description') })
       continue
     }
     const l = p.leer(x.imagen.ruta)
@@ -222,11 +222,11 @@ export function aOpenAI(sistema: string, historial: Mensaje[], p: Paso): Mensaje
       } else if (o.content === null) o.content = '…'
       r.push(o)
     } else {
-      for (const x of m.resultados) r.push({ role: 'tool', tool_call_id: x.id, content: x.texto === '' ? '(sin salida)' : x.texto })
+      for (const x of m.resultados) r.push({ role: 'tool', tool_call_id: x.id, content: x.texto === '' ? '(no output)' : x.texto })
       const extra: Parte[] = []
       for (const x of m.resultados) {
         if (x.imagenes.length === 0) continue
-        extra.push({ texto: `Imágenes del resultado ${x.id} (${x.nombre}):` }, ...x.imagenes.map((imagen) => ({ imagen })))
+        extra.push({ texto: `Images of result ${x.id} (${x.nombre}):` }, ...x.imagenes.map((imagen) => ({ imagen })))
       }
       extra.push(...m.partes)
       if (extra.length > 0) r.push({ role: 'user', content: partesOpenAI(extra, p) })

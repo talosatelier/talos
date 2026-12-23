@@ -105,7 +105,7 @@ export async function pedir<T>(puente: PuenteAgentes, p: SinId<Peticion>, leer: 
     }
     return contestado(r, leer)
   } catch {
-    console.warn('[talos] cuentas: la aplicación no contestó a', p.tipo)
+    console.warn('[talos] accounts: the app did not reply to', p.tipo)
     return { ok: false, codigo: 'no_contesta', texto: t('cuentas.noContesta') }
   } finally {
     clearTimeout(reloj)
