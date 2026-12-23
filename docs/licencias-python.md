@@ -10,7 +10,7 @@ neither modifies it nor hosts a copy:
 
 | What | Who downloads it | List |
 |---|---|---|
-| Python and the wheels of the checks | `talos preparar`; from the source code, `workers/probar.sh` (the wheels) | `install/entorno.json`, `workers/requirements.lock` |
+| Python and the wheels of the checks | `talos setup`; from the source code, `workers/probar.sh` (the wheels) | `install/environment.json`, `workers/requirements.lock` |
 | gmsh, a separate program | whoever wants simulations: `workers/montar_gmsh.sh`, or on their own | `workers/requirements-gmsh.lock` |
 | The wheels of the tests | only whoever develops TALOS | `workers/requirements-pruebas.lock`, `contracts/pruebas/requisitos.txt` |
 | `usd-core` (218 MB), to export USD | whoever wants USD puts it in by hand (`workers/README.md`, *Export*); it is also among the wheels of the tests | `workers/pyproject.toml`, extra `usd` |
@@ -47,7 +47,7 @@ Not decided, and without a legal reading:
 1. **JBIG-KIT (GPL) against D-006**, which says that anything GPL is used as a separate program, never linked. It arrives
    inside the `cadquery-ocp` wheel and loads by itself whenever a check uses CadQuery.
 2. **METIS 4.0** inside `casadi`: its text allows only non-profit and US government use, evaluation for the rest, and no
-   redistribution without permission. It is not loaded, but `talos preparar` downloads the wheel that has it.
+   redistribution without permission. It is not loaded, but `talos setup` downloads the wheel that has it.
 3. **`ezdxf/math/rtree.py`**: whether a Python version of AGPL code can be under MIT is for its author to answer. It is
    not loaded.
 4. **D-075 rules out linking anything LGPL or MPL**, and rows 1, 3 and 5 to 9 are linked: either the rule or the
@@ -60,7 +60,7 @@ Not decided, and without a legal reading:
 | `cpython` | 3.10.22 | PSF-2.0; the libraries inside, each their own | `lib/python3.10/LICENSE.txt` |
 
 It is the build by [python-build-standalone](https://github.com/astral-sh/python-build-standalone), release 20261009. The
-file `talos preparar` downloads carries Python's licence but not those of the libraries built into it. Its project
+file `talos setup` downloads carries Python's licence but not those of the libraries built into it. Its project
 gives them in its `LICENSE.*.txt` files: Berkeley DB (row 12), OpenSSL 3.5 (Apache-2.0), libedit and libuuid
 (BSD-3-Clause), libffi and expat (MIT), ncurses (X11), Tcl/Tk (TCL), mpdecimal (BSD-2-Clause), bzip2, zlib, liblzma and
 SQLite (permissive or public domain). It uses libedit, not readline, which is GPL. It also brings `pip` and `setuptools`
@@ -152,7 +152,7 @@ They also use `attrs` and `typing-extensions`, from the table above.
 | `rpds-py` | 0.30.0 | MIT; the Rust crates inside, not verified | `licenses/LICENSE` |
 | `usd-core` | 26.8 | TOST-1.0; the libraries inside that its file lists, permissive; TBB 2020.3 inside, not listed, Apache-2.0 | `licenses/LICENSE.txt` |
 
-**`usd-core`** is the only one here that TALOS itself imports, and only with `exportar --formato usd`. The *Tomorrow Open
+**`usd-core`** is the only one here that TALOS itself imports, and only with `export --format usd`. The *Tomorrow Open
 Source Technology License 1.0* is Apache-2.0 with another section 6 (trademarks): it drops the permission to use the
 names in the customary way to say where the work comes from. It is not copyleft. TALOS does not distribute it, and says
 «USD» only as the name of a file format. A TALOS package that carried it would have to bring that text and the

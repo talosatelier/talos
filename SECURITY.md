@@ -61,7 +61,7 @@ Especially welcome:
 - forging or changing a receipt so that TALOS takes it as the one it produced (receipts are cross-checked by the core
   before another check uses them);
 - the app or `talos-mcp` running code from a project it opened, beyond what the person approved;
-- package and update problems (AppImage, `.deb`, `talos preparar`).
+- package and update problems (AppImage, `.deb`, `talos setup`).
 
 ## What is not a vulnerability
 
