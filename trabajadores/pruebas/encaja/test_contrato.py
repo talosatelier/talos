@@ -118,7 +118,7 @@ class TablaDeCasos(C.ConCarpeta):
         area = ((x1 * math.sqrt(81 - x1 ** 2) + 81 * math.asin(x1 / 9)) / 2
                 - (x0 * math.sqrt(81 - x0 ** 2) + 81 * math.asin(x0 / 9)) / 2 - 4 * (x1 - x0))
         for z in d["a_mirar"][1:3]:
-            self.assertEqual((z["cuerpo"], z["donde"]), ("tibia", "montado"))
+            self.assertEqual((z["cuerpo"], z["donde"]), ("tibia", "as assembled"))
             self.assertAlmostEqual(z["volumen_mm3"], area, places=4)
         self.assertEqual([(x["paso"], x["a"], x["b"], x["aire_mm"]) for x in d["a_mirar"][3:]],
                          [("tibia_al_servo", "tibia", "servo_rodilla", 0.0),
