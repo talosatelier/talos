@@ -14,6 +14,11 @@ docs/esquema.md scripts/README.md | motor | A job of the CI, by its name.
 scripts/informe_proyecto.py | bien mal pasa | Its own marks, and the styles of the page it writes.
 DECISIONS.md | orden ruta modelo plantilla motores | Names of the engine's tools, of the app's accounts and of the code.
 
+core/talos-instalacion/src/datos.rs | DE-TALOS.txt ejecutores.json instalado.json | What the beta left in its data folder: only to know it is TALOS's and to delete it.
+core/talos/tests/instalar.rs | programa formato talos-instalado entorno ejecutores.json instalado.json DE-TALOS.txt | The data folder as the beta leaves it.
+app/pruebas/unidad/lanzador-fotos.test.ts | encargo fotos | The photos of the conversations that the beta saved.
+contracts/pruebas/test_names.py | AVANCE.md | A log that keeps its name.
+
 # The code, by its name: modules, functions and their arguments
 workers/talos_trabajadores/__init__.py workers/pruebas/se_imprime/test_step.py workers/README.md | se_imprime carpeta_base relleno_cuenta | Modules, functions and arguments of the workers.
 workers/talos_trabajadores/aguanta/operacion.py | cerca_de salidas_delta tornillos_delta | Arguments given in a dictionary.
@@ -38,4 +43,4 @@ workers/pruebas/encaja/* | arriba caja placa | The ids of made-up parts.
 app/electron/lanzador/catalogo.ts app/pruebas/unidad/lanzador-perfil.test.ts | regla: | The ids that the app gives to the rules of an agent (D-376).
 scripts/pruebas/* test_parts/pruebas/* workers/pruebas/se_imprime/* | no_existe solo_lectura | Folders of the tests.
 app/pruebas/unidad/motor-encierro-copia.test.ts | PROYECTO.md LEEME.txt piezas fotos | Files of a made-up folder.
-app/pruebas/* | sin_piezas ancho_mm carpeta_base envolvente_entre_solido programa | The id of an assembly, and answers of fake programs.
+app/pruebas/* | sin_piezas ancho_mm envolvente_entre_solido programa | The id of an assembly, and answers of fake programs.
