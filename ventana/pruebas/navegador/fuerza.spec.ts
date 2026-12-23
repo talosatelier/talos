@@ -340,7 +340,7 @@ for (const [nombre, romper, motivo] of VARIANTES) {
       await expect(marcaEscala(page)).toHaveCount(0)
       await expect(page.locator('[data-del-calculo-original]')).toHaveCount(0)
       await expect(etiquetaCarga(page).first()).toHaveText('10 N')
-      const sobreFuerza = () => avisos.filter((x) => x.includes('no deja cambiar la fuerza'))
+      const sobreFuerza = () => avisos.filter((x) => x.includes('does not allow changing the force'))
       if (motivo) {
         await expect.poll(sobreFuerza).toHaveLength(1)
         expect(sobreFuerza()[0]).toMatch(/^warning: \[talos\] the simulation “tapa_tal_cual” does not allow changing the force: /)
