@@ -4,8 +4,6 @@ core/talos/tests/old_project.rs. It needs the binary, like se_imprime/test_ejecu
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -17,8 +15,9 @@ from pathlib import Path
 import jsonschema
 from se_imprime.test_ejecutor import EJEMPLO, bin_del_entorno, binario, requiere_talos
 
-from talos_trabajadores.convert.__main__ import main as convert
 from talos_trabajadores.convert.project import DATA
+
+from .test_convert import run
 
 
 @requiere_talos
@@ -43,8 +42,8 @@ class Terminal(unittest.TestCase):
         (today / "args").mkdir()
         for name, args in (("assembly.fits", _rodilla.PETICION), ("muslo.measure", {"solid": _rodilla.MUSLO})):
             (today / f"args/{name}.json").write_text(json.dumps(args), encoding="utf-8")
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(convert([str(today), str(old), "--undo"]), 0)
+        rc, _, err = run(today, old, "--undo")                                  # it leaves the signals as they were: `talos` inherits them
+        self.assertEqual(rc, 0, err)
         assembly = json.loads((old / "conjunto.json").read_text(encoding="utf-8"))
         jsonschema.validate(assembly, DATA["schemas"]["conjunto"])              # it is one of before
         rc, x = self.talos(old, "fits", "args/assembly.encaja.json")            # as it is, it is not read, and it says so
