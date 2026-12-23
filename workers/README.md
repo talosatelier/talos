@@ -598,8 +598,8 @@ project and without AI. Today, one: the **stresses of a part** by finite element
 app starts it, it gives no receipt or verdict and what it leaves is a «demonstration» (D-083, D-115).
 
 ```
-python -m talos_trabajadores.generar options
-python -m talos_trabajadores.generar make --type finite_elements --project FOLDER --assembly ID --part ID
+python -I -m talos_trabajadores.generar options
+python -I -m talos_trabajadores.generar make --type finite_elements --project FOLDER --assembly ID --part ID
 ```
 
 `options` answers, per type, `possible` and, if not, `reason`; with `not_yet` if TALOS does not yet have anything to
@@ -662,13 +662,14 @@ From the terminal, `talos export <project> <assembly>` launches it and says in p
 ([`core/README.md`](../core/README.md), *Exporting to a simulator*). By hand:
 
 ```
-python -m talos_trabajadores.exportar options
-python -m talos_trabajadores.exportar make --project FOLDER --assembly ID [--format mjcf|usd] [--without-payloads]
-                                            [--free-base | --trainable FILE]
-env -C ~ python -I -m mujoco.viewer --mjcf=FOLDER/exported/ID_mjcf/robot.xml       # CARPETA: here, its full path
+python -I -m talos_trabajadores.exportar options
+python -I -m talos_trabajadores.exportar make --project FOLDER --assembly ID [--format mjcf|usd] [--without-payloads]
+                                               [--free-base | --trainable FILE]
+env -C ~ python -I -m mujoco.viewer --mjcf=FOLDER/exported/ID_mjcf/robot.xml       # FOLDER: here, its full path
 ```
 
-The last one starts from the home folder because `python -m` runs what is in the current one, and so does the second Python
+With `-I`, the first two run nothing of the folder they are launched from: without it, `python -m` would run what is in it. The
+last one starts from the home folder because `python -m` runs what is in the current one, and so does the second Python
 that the viewer's window library launches, whatever the options of the first: from the project, that would be the project's
 code. The viewer saves its screenshots there, and closes if it cannot (from `/`, for example).
 
@@ -676,7 +677,8 @@ code. The viewer saves its screenshots there, and closes if it cannot (from `/`,
 there, without loading it: if it is there and broken, it is `make` that says so. `make` answers and exits like
 `generate`'s (what they share is in `comun/demostracion.py`) and leaves in one go `exported/<assembly>_mjcf/`, which can
 be moved anywhere: `robot.xml` (m, kg, rad), `meshes/` with one STL per part, and `export.json` (`talos-export/1`),
-with where it comes from, what is assumed and what it does not cover.
+with where it comes from, what is assumed and what it does not cover. If the path of the project has a backslash or bytes that are
+not UTF-8, it is exported all the same, but MuJoCo does not open a file there: move the folder first.
 
 **Work on a copy of the folder.** The next export takes its place. `export.json` carries the fingerprint of every file
 (`files`, and `fingerprint` for its own text without that key), so if anything in the folder was changed, added or removed

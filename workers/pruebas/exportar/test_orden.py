@@ -59,6 +59,27 @@ class Orden(ConProyecto):
         self.assertEqual({"robot.xml", "export.json", "meshes/muslo.stl", "meshes/tibia.stl"},
                          set(self.bytes_de(self.todas / ID)))
 
+    def test_a_project_in_a_folder_with_an_odd_name_leaves_the_same_bytes(self):
+        # OCCT does not write in a path with ^ or |, MuJoCo does not open one with a backslash, and neither takes bytes that are not UTF-8
+        self.exportar()
+        plain = self.bytes_de(self.todas)
+        self.p = self.t / os.fsdecode(b"odd ^ | \\ \xf1")
+        self.poner(ficheros("rodilla"))
+        rc, x, err = self.correr()
+        self.assertEqual((0, {"done": {"id": ID}}), (rc, x[-1]), err)
+        self.assertEqual(plain, self.bytes_de(self.p / "exported"))
+
+    def test_if_what_reaches_the_project_is_not_what_was_judged_nothing_is_left(self):
+        copy = shutil.copyfile
+
+        def one_byte_less(a, b, **k):
+            copy(a, b, **k)
+            if os.path.basename(b) == "tibia.stl":
+                os.truncate(b, os.path.getsize(b) - 1)
+        with mock.patch.object(shutil, "copyfile", one_byte_less), self.assertRaises(OSError):
+            self.exportar()
+        self.assertFalse(self.todas.exists())
+
     def test_lo_mal_pedido_sale_con_2_y_no_deja_nada(self):
         for args, codigo in ((self.args(conjunto="other"), "assembly_not_found"), (self.args("--mas"), "bad_request"),
                              (self.args()[:4], "bad_request")):

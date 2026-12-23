@@ -75,6 +75,10 @@ class Validador(unittest.TestCase):
             n += 1
         return n
 
+    def test_an_integer_of_400_digits_is_not_a_number_and_does_not_break_it(self):
+        # JSON allows it and jsonschema too, but it does not fit in a float
+        self.assertEqual(1, len(esquema.errores(10 ** 400, {"type": "number"})))
+
     def test_cargas_igual_que_jsonschema(self):
         ejemplo = json.loads((C.CONTRATOS / "examples" / "loads_knee.json").read_text(encoding="utf-8"))
         ejemplo["joints"][0]["torque_by_angle"] = ejemplo["joints"][0]["torque_by_angle"][:3]

@@ -620,6 +620,11 @@ class Orden(ConUsd):
         self.assertEqual("mismatch", e.exception.codigo)
         self.assertFalse(self.todas.exists())
 
+    def test_a_project_in_a_folder_with_an_odd_name_leaves_the_same_bytes(self):
+        plain = huella((self.hacer(ficheros("rodilla"), False, "usd") / "robot.usdc").read_bytes())
+        self.p = self.t / os.fsdecode(b"odd ^ | \\ \xf1")
+        self.assertEqual(plain, huella((self.hacer(ficheros("rodilla"), False, "usd") / "robot.usdc").read_bytes()))
+
     def test_parada_a_medias_no_deja_nada(self):
         self.poner(ficheros("rodilla"))
         p = subprocess.Popen([sys.executable, "-m", "talos_trabajadores.exportar", "make", "--project", str(self.p),
