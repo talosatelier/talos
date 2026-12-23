@@ -722,7 +722,7 @@ mod pruebas {
             malas.push((v, motivo));
         };
         con(&|v| v["sobra"] = json!(1), "orden.schema.json");
-        con(&|v| v["nombre"] = json!("estado"), "reservado");
+        con(&|v| v["nombre"] = json!("estado"), "is reserved");
         con(&|v| v["nombre"] = json!("Mal"), "orden.schema.json");
         // Desde orden.schema.json v0.4 (D-032), entrada.type es const «object»: lo rechaza el esquema.
         con(&|v| v["entrada"]["type"] = json!("array"), "/entrada/type");
@@ -947,7 +947,7 @@ mod pruebas {
         let nombre = se["nombre"].as_str().unwrap();
         std::fs::write(dir.join(format!("{nombre}.json")), se.to_string()).unwrap();
         let e = Catalogo::cargar(Some(&dir)).unwrap_err();
-        assert!(e.contains("repite"), "{e}");
+        assert!(e.contains("is repeated"), "{e}");
         std::fs::remove_file(dir.join(format!("{nombre}.json"))).unwrap();
 
         std::fs::write(dir.join("rota.json"), "{").unwrap();

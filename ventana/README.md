@@ -177,7 +177,7 @@ Each one adds what is its own (`simulador.ts`, `exportador.ts`).
 ```bash
 cd ventana
 npm ci                                       # once
-bash empaquetar.sh                           # AppImage y .deb en salidas/paquete/
+bash empaquetar.sh                           # AppImage and .deb in salidas/paquete/
 bash empaquetar.sh --probar                  # and then the tests on the package (pruebas/paquete/)
 bash empaquetar.sh --instalar-local [--prefijo <folder>]     # without administrator, under ~/.local (or <folder>)
 bash empaquetar.sh --desinstalar-local [--prefijo <folder>]  # removes it; settings and recent projects stay

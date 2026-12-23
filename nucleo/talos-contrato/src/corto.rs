@@ -23,8 +23,8 @@ const COMUN: [&str; 3] = ["contexto", "entradas", "herramientas"];
 /// Un valor igual a uno de estos dentro de una parte la deja en el corto.
 const NO_ES_PASA: [&str; 4] = ["a_mirar", "falla", "no_evaluable", "rechazado"];
 pub const COMO_PEDIR: &str =
-    "Cada nombre de al_detalle es una parte del recibo entero que aquí no está entera. Por MCP: estado con este \
-     id_trabajo y «detalle» con esos nombres (uno o varios), o «todo».";
+    "Each name in al_detalle is a part of the whole receipt that is not whole here. Through MCP: estado with this \
+     id_trabajo and `detalle` with those names (one or several), or `todo`.";
 
 /// El `corto` de una declaración. Las rutas van con puntos, dentro de `datos`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -256,7 +256,7 @@ fn sin_las_que_pasan(
             .iter()
             .map(|c| {
                 let esquema = c.esquema.as_ref().map(|e| {
-                    jsonschema::validator_for(e).expect("se comprobó al leer la declaración")
+                    jsonschema::validator_for(e).expect("it was checked when the declaration was read")
                 });
                 (esquema, &c.al_menos)
             })
@@ -290,7 +290,7 @@ fn sin_las_que_pasan(
             .min_by(|a, b| {
                 numero(a)
                     .partial_cmp(&numero(b))
-                    .expect("un JSON no lleva NaN")
+                    .expect("a JSON carries no NaN")
             });
         if let Some(fila) = justa {
             corta["mas_justa"] = dejar(fila, &j.deja);
