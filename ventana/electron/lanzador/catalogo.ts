@@ -252,6 +252,6 @@ export function catalogoParaPagina(c: CatalogoInterno): CatalogoPagina {
     instrucciones_fijas: c.instrucciones_fijas.map(publico),
     skills: c.skills.map(publico),
     hooks: c.hooks.map(publico),
-    mcp: [{ id: 'talos', nombre: 'talos', origen: 'TALOS', linea: 'Las órdenes de TALOS (se_imprime, medir, encaja, simula, aguanta) sobre el proyecto abierto.', siempre: true }],
+    mcp: [{ id: 'talos', nombre: 'talos', origen: 'TALOS', linea: 'The TALOS commands (se_imprime, medir, encaja, simula, aguanta) on the open project.', siempre: true }],
   }
 }

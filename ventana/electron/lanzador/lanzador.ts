@@ -253,7 +253,7 @@ const textoSilencio = (): string => tr('lz.silencio')
  * textos y pone las fotos detrás, en su orden (medido contra una API falsa).
  */
 const textoDeFoto = (n: number, de: number, f: FotoGuardada): string =>
-  `Foto ${n} de ${de} (la imagen número ${n} de este mensaje), guardada en ${f.ruta}. ${f.comentario.trim() === '' ? 'La persona no ha escrito nada de ella.' : `La persona dice de ella: «${f.comentario.trim()}»`}`
+  `Photo ${n} of ${de} (image number ${n} in this message), saved in ${f.ruta}. ${f.comentario.trim() === '' ? 'The person wrote nothing about it.' : `The person says about it: “${f.comentario.trim()}”`}`
 const textoDeQuedan = (dudas: string[]): string =>
   tr('resto.quedan', { lista: dudas.slice(0, 20).join(', '), mas: dudas.length > 20 ? tr('resto.quedan.mas', { n: dudas.length - 20 }) : '' })
 const usd = (x: number): string => String(Math.round(x * 1e4) / 1e4)
@@ -451,15 +451,15 @@ export class Lanzador {
           this.historial.anadir({ tipo: 'agente.estado', agente: e.agente, sesion: e.sesion, t: Date.now(), estado: 'muerto', motivo: `${porSilencio ? textoSilencio() : tr('lz.cerroSinParar')} ${ficha.sin_precio !== true && ficha.coste >= ficha.topes.gasto_usd ? textoEnTope() : tr('lz.sePuedeRetomar')}` })
         } catch (err) {
           // Disco lleno: el huérfano ya está parado; su sesión se verá con el último estado que se pudo guardar.
-          console.error('lanzador: no se guarda el estado de un huérfano', err)
+          console.error('launcher: the state of an orphan is not saved', err)
         }
       }
     }
     // Las carpetas de lanzamiento de agentes que ya no están (con el registro ilegible no se sabe cuáles).
     if (!h.roto) {
-      try { rmSync(join(this.o.datos, 'agentes'), { recursive: true, force: true }) } catch (e) { console.error('lanzador: no se borran carpetas de agentes que ya no están', e) }
+      try { rmSync(join(this.o.datos, 'agentes'), { recursive: true, force: true }) } catch (e) { console.error('launcher: folders of agents that are gone are not deleted', e) }
       // Lo que dejaron en el disco, detrás y sin esperarlo: nadie arranca hasta que acabe (va en la misma cola).
-      void this.restos.alReabrir().then((q) => this.decirQuedan(q)).catch((e) => console.error('lanzador: no se limpia lo que dejaron los agentes de antes', e))
+      void this.restos.alReabrir().then((q) => this.decirQuedan(q)).catch((e) => console.error('launcher: what earlier agents left is not cleaned up', e))
     }
     for (const n of readdirSync(this.o.datos)) if (n.startsWith(VACIA)) rmSync(join(this.o.datos, n), { recursive: true, force: true })
     await this.abrirSocket()
@@ -469,12 +469,12 @@ export class Lanzador {
   /** Lo que no se quitó al limpiar, al historial de su sesión. */
   private decirQuedan(quedan: Quedan[]): void {
     for (const q of quedan) {
-      console.error(`lanzador: se deja ${q.dudas.join(', ')}`)
+      console.error(`launcher: left as it is: ${q.dudas.join(', ')}`)
       if (q.sesion === null || q.agente === null || !this.historial.ficha(q.sesion)) continue
       try {
         this.historial.anadir({ tipo: 'agente.error', codigo: 'aviso', agente: q.agente, sesion: q.sesion, t: Date.now(), texto: textoDeQuedan(q.dudas) })
       } catch (e) {
-        console.error('lanzador: no se guarda el aviso de lo que queda', e)
+        console.error('launcher: the notice about what is left is not saved', e)
       }
     }
   }
@@ -485,7 +485,7 @@ export class Lanzador {
     try {
       this.historial.anadir({ tipo: 'agente.error', codigo: 'gasto', agente: f.agente, sesion: f.sesion, t: Date.now(), texto: textoSinSaberse(tr('lz.aMitad'), sube, f.coste, f.mayor_respuesta ?? 0) })
     } catch (e) {
-      console.error('lanzador: no se guarda el aviso de gasto que no se supo', e)
+      console.error('launcher: the notice about spending that is not known is not saved', e)
     }
   }
 
@@ -586,7 +586,7 @@ export class Lanzador {
       return { id, ok: true, dato: await this.atender(v.peticion) }
     } catch (e) {
       if (e instanceof ErrorLanzador) return { id, ok: false, error: { codigo: e.codigo, texto: e.message } }
-      console.error('lanzador: fallo interno', e)
+      console.error('launcher: internal error', e)
       return { id, ok: false, error: { codigo: 'interno', texto: tr('lz.interno') } }
     }
   }
@@ -610,7 +610,7 @@ export class Lanzador {
         try {
           h = f && f.proyecto === abierto?.carpeta ? this.historial.leer(p.sesion, p.desde) : null
         } catch (e) {
-          console.error('lanzador: no se puede leer un historial', e)
+          console.error('launcher: a history cannot be read', e)
           fallo('interno', tr('lz.historialNoLeido'))
         }
         if (!h) fallo('no_existe', tr('lz.sinSesionId'))
@@ -835,7 +835,7 @@ export class Lanzador {
       return {}
     } catch (e) {
       if (e instanceof ErrorLanzador) return { falta: { codigo: e.codigo, texto: e.message } }
-      console.error('lanzador: no se puede comprobar lo que falta', e)
+      console.error('launcher: what is missing cannot be checked', e)
       return {}
     }
   }
@@ -898,7 +898,7 @@ export class Lanzador {
         const n = m ? (m.contexto_cargado ?? m.contexto) : null
         if (n !== null && Number.isSafeInteger(n) && n >= 1024) return { tokens: n, de: 'equipo' }
       } catch (e) {
-        console.error('lanzador: no se puede preguntar el contexto al programa del equipo', e)
+        console.error('launcher: the program on this computer cannot be asked for the context', e)
       }
     }
     return { tokens: CONTEXTO_SUPUESTO, de: 'supuesto' }
@@ -912,7 +912,7 @@ export class Lanzador {
       return {}
     } catch (e) {
       if (e instanceof ErrorLanzador) return { falta: { codigo: e.codigo, texto: e.message } }
-      console.error('lanzador: no se puede comprobar lo que falta', e)
+      console.error('launcher: what is missing cannot be checked', e)
       return {}
     }
   }
@@ -994,7 +994,7 @@ export class Lanzador {
     try {
       await this.aparte.pedir({ que: 'quitarFotos', proyecto, creadas: p.creadas, rutas: p.fotos.map((f) => f.ruta) })
     } catch (e) {
-      console.error('lanzador: se quedan en el proyecto las fotos de un mensaje que no salió', p.creadas, e)
+      console.error('launcher: the photos of a message that was not sent stay in the project', p.creadas, e)
     }
   }
 
@@ -1006,7 +1006,7 @@ export class Lanzador {
     try {
       e = f && f.proyecto === abierto?.carpeta ? this.historial.leer(sesion, n)?.eventos[0] : undefined
     } catch (err) {
-      console.error('lanzador: no se puede leer un historial', err)
+      console.error('launcher: a history cannot be read', err)
       fallo('interno', tr('lz.historialNoLeido'))
     }
     const g = e?.tipo === 'persona.mensaje' && e.n === n ? e.adjuntas?.[foto - 1] : undefined
@@ -1045,7 +1045,7 @@ export class Lanzador {
       return { claude, cuenta, motor, catalogo, sitio: sitio!, estado, puesto, pid: null }
     } catch (e) {
       if (e instanceof ErrorLanzador) throw e
-      console.error('lanzador: no se puede apuntar lo que hay en el proyecto', e)
+      console.error('launcher: what is in the project cannot be noted down', e)
       return fallo('interno', tr('lz.noApunta'))
     }
   }
@@ -1110,9 +1110,9 @@ export class Lanzador {
     if (pid !== null) await esperarMuerto(pid)
     try {
       const dudas = await this.restos.soltar(sitio.id)
-      if (dudas.length > 0) console.error(`lanzador: se deja ${dudas.join(', ')}`)
+      if (dudas.length > 0) console.error(`launcher: left as it is: ${dudas.join(', ')}`)
     } catch (e) {
-      console.error('lanzador: no se limpia lo que dejó un agente que no arrancó', e)
+      console.error('launcher: what an agent that did not start left is not cleaned up', e)
     }
   }
 
@@ -1135,7 +1135,7 @@ export class Lanzador {
     try {
       this.historial.guardarFicha({ sesion: a.sesion, proyecto: a.proyecto, agente: a.id, cuenta: a.cuenta, perfil, modelo: a.modelo, esfuerzo: a.esfuerzo, topes: a.topes, estado: 'arrancando', creada: ahora, ultima: ahora, coste: 0, coste_claude: 0, empezada: false, vueltas: 0, ...(a.motor ? { motor: 'talos' as const, sin_precio: a.sinPrecio } : {}) })
     } catch (e) {
-      console.error('lanzador: no se pudo guardar la sesión', e)
+      console.error('launcher: the session could not be saved', e)
       fallo('interno', tr('lz.noGuardaSesion'))
     }
     try {
@@ -1223,7 +1223,7 @@ export class Lanzador {
       this.registro.poner({ agente: a.id, sesion: a.sesion, pid: pid!, inicio: inicio!, carpeta: a.proyecto, cuenta: a.cuenta, creado: Date.now() })
     } catch (e) {
       try { process.kill(-pid!, 'SIGKILL') } catch { /* */ }
-      console.error('lanzador: no se pudo apuntar en el registro', e)
+      console.error('launcher: it could not be added to the registry', e)
       a.baseProceso = null
       this.guardarCuenta(a)
       fallo('interno', tr('lz.noRegistro'))
@@ -1349,7 +1349,7 @@ export class Lanzador {
       this.registro.poner({ agente: a.id, sesion: a.sesion, pid: pid!, inicio: inicio!, carpeta: a.proyecto, cuenta: a.cuenta, creado: Date.now() })
     } catch (e) {
       try { process.kill(-pid!, 'SIGKILL') } catch { /* */ }
-      console.error('lanzador: no se pudo apuntar en el registro', e)
+      console.error('launcher: it could not be added to the registry', e)
       a.baseProceso = null
       this.guardarCuenta(a)
       fallo('interno', tr('lz.noRegistro'))
@@ -1374,15 +1374,15 @@ export class Lanzador {
         env: { ...vigia.env, TALOS_RELEVO_SOCKET: this.rutaSocket, TALOS_RELEVO_FICHA: a.ficha, TALOS_RELEVO_PARADA: join(a.carpeta, PARADA), TALOS_RELEVO_LATIDO_MS: String(this.latidoMs), TALOS_VIGIA_PID: String(pid), TALOS_VIGIA_INICIO: inicio },
         stdio: 'ignore', detached: true, windowsHide: true,
       })
-      v.on('error', (e) => console.error('lanzador: el vigía del motor no arranca', e))
+      v.on('error', (e) => console.error('launcher: the engine watcher does not start', e))
       v.unref()
     } catch (e) {
-      console.error('lanzador: el vigía del motor no arranca', e)
+      console.error('launcher: the engine watcher does not start', e)
     }
     setTimeout(() => {
       if (a.proceso !== hijo || !a.vivo || a.saliendo || a.motivoParada || a.vigias.size > 0) return
       this.emitir(a, { tipo: 'agente.error', codigo: 'relevo', texto: tr('lz.sinVigia') })
-      void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar sin vigía', e))
+      void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping without a watcher', e))
     }, PLAZO_VIGIA_MS).unref()
   }
 
@@ -1397,7 +1397,7 @@ export class Lanzador {
       a.relojInicio = null
       if (a.proceso !== hijo || !a.vivo || a.saliendo || a.motivoParada || a.inicioDado) return
       this.emitir(a, { tipo: 'agente.error', codigo: 'sin_motor', texto: tr('lz.motorNoArranco', { s: Math.round(plazo / 1000) }) })
-      void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar un motor que no arranca', e))
+      void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping an engine that does not start', e))
     }, plazo)
     a.relojInicio.unref()
   }
@@ -1408,7 +1408,7 @@ export class Lanzador {
       const dudas = await this.restos.soltar(sitio.id)
       if (dudas.length > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: textoDeQuedan(dudas) })
     } catch (e) {
-      console.error('lanzador: no se limpia lo que dejó un agente; se intentará al volver a abrir', e)
+      console.error('launcher: what an agent left is not cleaned up; it will be tried again when the app is reopened', e)
     }
   }
 
@@ -1441,7 +1441,7 @@ export class Lanzador {
             { type: 'text', text: textoDeFoto(i + 1, fotos.length, guardadas[i]!) },
             { type: 'image', source: { type: 'base64', media_type: f.tipo, data: Buffer.from(f.datos).toString('base64') } },
           ]),
-          ...(texto.trim() === '' ? [] : [{ type: 'text', text: `El mensaje de la persona:\n${texto}` }]),
+          ...(texto.trim() === '' ? [] : [{ type: 'text', text: `The person's message:\n${texto}` }]),
         ]
     const uuid = randomUUID()
     a.porLeer.add(uuid)
@@ -1597,7 +1597,7 @@ export class Lanzador {
       try {
         this.historial.guardarFicha(c.ficha)
       } catch (e) {
-        console.error('lanzador: no se guarda la cuenta de gasto al retomar', e)
+        console.error('launcher: the spending record is not saved when resuming', e)
         fallo('interno', tr('lz.noGuardaGastoRetoma'))
       }
       if (c.sube > 0) this.apuntarSinSaberse(c.ficha, c.sube)
@@ -1635,7 +1635,7 @@ export class Lanzador {
   private alLinea(a: Agente, hijo: ChildProcess, l: string): void {
     // Una línea de un proceso cuya cuenta ya se cerró no se apunta al siguiente.
     if (a.proceso !== hijo) return
-    if (!a.haDicho && a.sitio) void this.restos.fijar(a.sitio.id).catch((e) => console.error('lanzador: no se apunta lo que ha puesto un agente al arrancar', e))
+    if (!a.haDicho && a.sitio) void this.restos.fijar(a.sitio.id).catch((e) => console.error('launcher: what an agent added when starting is not noted down', e))
     a.haDicho = true
     if (l === CortadorDeLineas.DEMASIADO_LARGA) {
       this.emitir(a, { tipo: 'agente.error', codigo: 'linea_larga', texto: tr('lz.lineaLarga') })
@@ -1677,7 +1677,7 @@ export class Lanzador {
    */
   private alLineaMotor(a: Agente, hijo: ChildProcess, l: string): void {
     if (a.proceso !== hijo) return
-    if (!a.haDicho && a.sitio) void this.restos.fijar(a.sitio.id).catch((e) => console.error('lanzador: no se apunta lo que ha puesto un agente al arrancar', e))
+    if (!a.haDicho && a.sitio) void this.restos.fijar(a.sitio.id).catch((e) => console.error('launcher: what an agent added when starting is not noted down', e))
     a.haDicho = true
     if (l === CortadorDeLineas.DEMASIADO_LARGA) {
       this.emitir(a, { tipo: 'agente.error', codigo: 'linea_larga', texto: tr('lz.lineaLargaMotor') })
@@ -1722,7 +1722,7 @@ export class Lanzador {
       this.soltarParcial(a)
       this.decidirMotor(a, t.permiso)
     }
-    if (t.permisoMalo) this.escribirAlMotor(a, lineaPermiso(t.permisoMalo, false, 'Petición de permiso mal formada.', false))
+    if (t.permisoMalo) this.escribirAlMotor(a, lineaPermiso(t.permisoMalo, false, 'Malformed permission request.', false))
     if (t.retirado) {
       const p = [...a.pendientes.values()].find((x) => x.motorId === t.retirado)
       if (p) this.quitarPendiente(a, p, tr('lz.noEsperaRespuesta'))
@@ -1739,7 +1739,7 @@ export class Lanzador {
         a.abierta = false
         this.guardarCuenta(a)
       }
-      void this.pararProceso(a, 'acabado').catch((e) => console.error('lanzador: parar un motor terminado', e))
+      void this.pararProceso(a, 'acabado').catch((e) => console.error('launcher: stopping an engine that has finished', e))
       return
     }
     if ((t.actividad || t.estado?.estado === 'trabajando') && (a.estado === 'espera_mensaje' || a.estado === 'arrancando')) this.cambiarEstado(a, 'trabajando', null)
@@ -1770,7 +1770,7 @@ export class Lanzador {
     try {
       if (a.vivo && !a.saliendo) a.proceso?.stdin?.write(linea)
     } catch (e) {
-      console.error('lanzador: no se puede escribir al motor', e)
+      console.error('launcher: the engine cannot be written to', e)
     }
   }
 
@@ -1807,7 +1807,7 @@ export class Lanzador {
   private comprobarInicioMotor(a: Agente, mcp: { nombre: string; estado: string }[]): void {
     if (mcp.some((m) => m.nombre === SERVIDOR_TALOS && (m.estado === 'connected' || m.estado === 'conectado'))) return
     this.emitir(a, { tipo: 'agente.error', codigo: 'sin_talos', texto: tr('lz.sinTalosArranque') })
-    void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar al arrancar', e))
+    void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping at start', e))
   }
 
   /**
@@ -1833,7 +1833,7 @@ export class Lanzador {
     a.subagente = true
     if (a.motivoParada) return
     this.emitir(a, { tipo: 'agente.error', codigo: 'subagente', texto: tr('lz.abreSubagente') })
-    void this.pararProceso(a, 'tope').catch((e) => console.error('lanzador: parar por un subagente', e))
+    void this.pararProceso(a, 'tope').catch((e) => console.error('launcher: stopping because of a subagent', e))
   }
 
   private soltarParcial(a: Agente): void {
@@ -1869,7 +1869,7 @@ export class Lanzador {
     try {
       lleno = this.historial.lleno(sesion)
     } catch (e) {
-      console.error('lanzador: no se puede leer un historial', e)
+      console.error('launcher: a history cannot be read', e)
       fallo('interno', tr('lz.historialNoSigue'))
     }
     if (lleno!) fallo('tope', tr('lz.historialTope', { mib: this.historial.topeMiB }))
@@ -1878,7 +1878,7 @@ export class Lanzador {
   /** Al llegar el historial a su tope con el agente trabajando, se para y se dice (la sesión queda para leerla). */
   private pararPorHistorial(a: Agente): void {
     if (!a.vivo || a.motivoParada) return
-    void this.pararProceso(a, 'tope').catch((e) => console.error('lanzador: parar por historial', e))
+    void this.pararProceso(a, 'tope').catch((e) => console.error('launcher: stopping because of the history', e))
     this.emitir(a, { tipo: 'agente.error', codigo: 'tope', texto: tr('lz.historialTopePara', { mib: this.historial.topeMiB }) })
   }
 
@@ -1937,7 +1937,7 @@ export class Lanzador {
   private guardarCuenta(a: Agente): boolean {
     const f = this.historial.ficha(a.sesion)
     try {
-      if (!f) throw new Error('no se puede leer la ficha de la sesión')
+      if (!f) throw new Error('the session record cannot be read')
       this.historial.guardarFicha({
         ...f, coste: a.coste, coste_claude: a.costeClaude, empezada: a.empezada, vueltas: a.vueltas, mayor_respuesta: a.mayorRespuesta,
         abierto: a.baseProceso === null ? null : { coste_claude: a.baseProceso, respuestas: a.abierta ? 1 : 0 }, ultima: Date.now(),
@@ -1945,7 +1945,7 @@ export class Lanzador {
       })
       return true
     } catch (e) {
-      console.error('lanzador: no se guarda la cuenta de gasto', e)
+      console.error('launcher: the spending record is not saved', e)
       if (this.agentes.get(a.id) === a) this.sinCuenta(a)
       return false
     }
@@ -1957,7 +1957,7 @@ export class Lanzador {
       this.avisarDisco(a)
       return
     }
-    void this.pararProceso(a, 'disco').catch((e) => console.error('lanzador: parar sin cuenta de gasto', e))
+    void this.pararProceso(a, 'disco').catch((e) => console.error('launcher: stopping without a spending record', e))
     this.emitir(a, { tipo: 'agente.error', codigo: 'disco', texto: tr('lz.noGuardaGastoPara') })
   }
 
@@ -1972,7 +1972,7 @@ export class Lanzador {
       ? tr('lz.topeGasto', { coste: usd(a.coste), tope: usd(a.topes.gasto_usd) })
       : tr('lz.topeVueltas', { vueltas: a.vueltas, tope: a.topes.vueltas })
     this.emitir(a, { tipo: 'agente.error', codigo: 'tope', texto })
-    void this.pararProceso(a, 'tope').catch((e) => console.error('lanzador: parar por tope', e))
+    void this.pararProceso(a, 'tope').catch((e) => console.error('launcher: stopping because of a limit', e))
   }
 
   /**
@@ -2018,7 +2018,7 @@ export class Lanzador {
     try {
       this.registro.quitar(a.id)
     } catch (e) {
-      console.error('lanzador: no se pudo quitar del registro', e)
+      console.error('launcher: it could not be removed from the registry', e)
     }
     rmSync(a.carpeta, { recursive: true, force: true })
     if (sinLeer > 0) this.emitir(a, { tipo: 'agente.error', codigo: 'aviso', texto: tr('lz.sinLeer', { n: sinLeer }) })
@@ -2056,7 +2056,7 @@ export class Lanzador {
     try {
       if (f) this.historial.guardarFicha({ ...f, estado, ultima: Date.now() })
     } catch (e) {
-      console.error('lanzador: no se guarda la ficha de la sesión', e)
+      console.error('launcher: the session record is not saved', e)
       this.avisarDisco(a)
     }
     this.emitir(a, { tipo: 'agente.estado', estado, motivo })
@@ -2073,7 +2073,7 @@ export class Lanzador {
       e = this.historial.anadir({ ...ev, agente: a.id, sesion: a.sesion, t: Date.now() } as Omit<Evento, 'n'>) as Evento
     } catch (err) {
       if (!(err instanceof NoGuardado)) throw err
-      if (!a.avisoDisco) console.error('lanzador: no se guarda el historial', err.cause)
+      if (!a.avisoDisco) console.error('launcher: the history is not saved', err.cause)
       if (exigirGuardado) return false
       e = err.evento
       guardado = false
@@ -2082,7 +2082,7 @@ export class Lanzador {
       try {
         f(e)
       } catch (err) {
-        console.error('lanzador: un oyente de eventos falló', err)
+        console.error('launcher: an event listener failed', err)
       }
     }
     if (guardado) {
@@ -2115,7 +2115,7 @@ export class Lanzador {
       try {
         this.registro.quitar(a.id)
       } catch (e) {
-        console.error('lanzador: no se pudo quitar del registro', e)
+        console.error('launcher: it could not be removed from the registry', e)
       }
     }
     rmSync(a.carpeta, { recursive: true, force: true })
@@ -2159,7 +2159,7 @@ export class Lanzador {
         return
       }
       if (!a) {
-        this.contestar(s, { behavior: 'deny', message: 'Petición de permiso de nadie conocido.' })
+        this.contestar(s, { behavior: 'deny', message: 'Permission request from an unknown sender.' })
         return
       }
       this.decidir(a, s, m.args)
@@ -2177,7 +2177,7 @@ export class Lanzador {
     } else if (!conectado(SERVIDOR_TALOS)) {
       this.emitir(a, { tipo: 'agente.error', codigo: 'sin_talos', texto: tr('lz.sinTalosArranque') })
     } else return
-    void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar al arrancar', e))
+    void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping at start', e))
   }
 
   /**
@@ -2203,7 +2203,7 @@ export class Lanzador {
         clearInterval(reloj)
         if (a.motivoParada) return
         this.emitir(a, { tipo: 'agente.error', codigo: 'sin_talos', texto: tr('lz.talosParado') })
-        void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar sin TALOS', e))
+        void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping without TALOS', e))
         return
       }
       for (const p of descendientes(hijo.pid!)) {
@@ -2229,7 +2229,7 @@ export class Lanzador {
     setTimeout(() => {
       if (!a.vivo || a.saliendo || a.proceso !== proceso || a.motivoParada || a.vigias.size > 0) return
       this.emitir(a, { tipo: 'agente.error', codigo: 'relevo', texto: tr('lz.relevoParado') })
-      void this.pararProceso(a, 'fallo').catch((e) => console.error('lanzador: parar sin relevo', e))
+      void this.pararProceso(a, 'fallo').catch((e) => console.error('launcher: stopping without the relay', e))
     }, 1000).unref()
   }
 
@@ -2263,7 +2263,7 @@ export class Lanzador {
     const herramienta = typeof o?.tool_name === 'string' && o.tool_name.length <= 200 ? o.tool_name : null
     const e = objeto(o?.input)
     if (!herramienta || !e) {
-      this.contestar(s, { behavior: 'deny', message: 'Petición de permiso mal formada.' })
+      this.contestar(s, { behavior: 'deny', message: 'Malformed permission request.' })
       return
     }
     this.decidirComun(a, { socket: s, motorId: null }, herramienta, e, null)
@@ -2288,7 +2288,7 @@ export class Lanzador {
       e = null
     }
     if (!e) {
-      this.contestarVia(a, via, { behavior: 'deny', message: 'Petición de permiso mal formada.' })
+      this.contestarVia(a, via, { behavior: 'deny', message: 'Malformed permission request.' })
       return
     }
     this.decidirComun(a, via, p.herramienta, e, null)
@@ -2300,23 +2300,23 @@ export class Lanzador {
   private decidirComun(a: Agente, via: { socket: Socket | null; motorId: string | null }, herramienta: string, e: Record<string, unknown>, recortadaDada: string | null): void {
     const contestar = (r: Record<string, unknown>) => this.contestarVia(a, via, r)
     if (a.motivoParada) {
-      contestar({ behavior: 'deny', message: 'El agente se está parando.' })
+      contestar({ behavior: 'deny', message: 'The agent is stopping.' })
       return
     }
     if (herramienta === HERRAMIENTA_PERMISOS || herramienta.startsWith(`mcp__${SERVIDOR_PERMISOS}__`)) {
-      contestar({ behavior: 'deny', message: 'Esa herramienta es de la aplicación; no se puede usar.' })
+      contestar({ behavior: 'deny', message: 'That tool belongs to the app; it cannot be used.' })
       return
     }
     const raices = [a.proyecto, ...(a.estadoCarpeta ? [a.estadoCarpeta] : [])]
     for (const k of CAMPOS_DE_RUTA) {
       const v = e[k]
       if (typeof v === 'string' && !dentroDe(v, raices, a.proyecto)) {
-        contestar({ behavior: 'deny', message: 'Fuera de la carpeta del proyecto: no se deja.' })
+        contestar({ behavior: 'deny', message: 'Outside the project folder: not allowed.' })
         return
       }
       // La carpeta de estado se lee y no se escribe: ahí están los trabajos y los recibos de TALOS (D-161).
       if (typeof v === 'string' && a.estadoCarpeta && ESCRIBEN.has(herramienta) && dentroDe(v, [a.estadoCarpeta], a.proyecto)) {
-        contestar({ behavior: 'deny', message: 'La carpeta de estado de TALOS se lee, no se escribe: solo la cambian las órdenes de TALOS.' })
+        contestar({ behavior: 'deny', message: 'The TALOS state folder is read, not written: only the TALOS commands change it.' })
         return
       }
     }
@@ -2331,7 +2331,7 @@ export class Lanzador {
       return
     }
     if (a.pendientes.size >= MAX_PENDIENTES) {
-      contestar({ behavior: 'deny', message: 'Demasiados permisos sin contestar de este agente: no se pregunta más hasta contestar los que hay.' })
+      contestar({ behavior: 'deny', message: 'Too many unanswered permission requests from this agent: no more are asked until those are answered.' })
       return
     }
     const peticion = randomUUID()
@@ -2386,7 +2386,7 @@ export class Lanzador {
       this.contestarVia(a, p, { behavior: 'allow' })
       this.quitarPendiente(a, p, tr(recordar ? 'lz.siRecordado' : 'lz.si'))
     } else {
-      this.contestarVia(a, p, { behavior: 'deny', message: motivo && motivo.trim() !== '' ? motivo : 'La persona ha dicho que no.' })
+      this.contestarVia(a, p, { behavior: 'deny', message: motivo && motivo.trim() !== '' ? motivo : 'The person said no.' })
       this.quitarPendiente(a, p, tr('lz.no'))
     }
     return null
@@ -2396,7 +2396,7 @@ export class Lanzador {
     const { a, p } = this.buscarPendiente(peticion)
     if (!p.pregunta) fallo('mensaje_no_valido', tr('lz.esPermiso'))
     this.contestarVia(a, p, { behavior: 'allow', updatedInput: { questions: p.entrada.questions ?? [], answers: { ...respuesta } } })
-    this.quitarPendiente(a, p, 'Contestada.')
+    this.quitarPendiente(a, p, 'Answered.')
     return null
   }
 }

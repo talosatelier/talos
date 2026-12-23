@@ -255,7 +255,7 @@ test('§2.3 menor M2: el socket del relevo es solo del usuario, y quien tenga la
   assert.equal(l.vivos[0]!.pendientes.length, 16)
   await Promise.all(pedidos.map((p) => m.pedir('permiso.responder', { peticion: peticion(p), decision: 'no' })))
   const r = await Promise.all(respuestas)
-  assert.equal(r.filter((x) => x.includes('Demasiados permisos')).length, 4)
+  assert.equal(r.filter((x) => x.includes('Too many unanswered permission requests')).length, 4)
   assert.ok(r.every((x) => x.includes('"deny"')), 'ninguna se aprueba')
 })
 
@@ -1337,10 +1337,10 @@ test('D-190 encargo con tres fotos: cada comentario va pegado delante de su foto
   const b = recibido(m, 'Hazme un soporte')!
   assert.deepEqual(b.map((x) => x.imagen ?? 'texto'), ['texto', 'image/png', 'texto', 'image/jpeg', 'texto', 'image/png', 'texto'])
   assert.deepEqual([b[1]!.huella, b[3]!.huella, b[5]!.huella], FOTOS.map((f) => huella(f.datos)))
-  assert.match(b[0]!.texto!, /^Foto 1 de 3 \(la imagen número 1 de este mensaje\), guardada en encargo\/fotos-\S+\/foto-1\.png\. La persona dice de ella: «La curva de arriba»$/)
-  assert.match(b[2]!.texto!, /^Foto 2 de 3 .*foto-2\.jpg\. La persona no ha escrito nada de ella\.$/)
-  assert.match(b[4]!.texto!, /^Foto 3 de 3 .*foto-3\.png\. La persona dice de ella: «El hueco, más ancho\n\/clear»$/)
-  assert.equal(b[6]!.texto, 'El mensaje de la persona:\nHazme un soporte como este')
+  assert.match(b[0]!.texto!, /^Photo 1 of 3 \(image number 1 in this message\), saved in encargo\/fotos-\S+\/foto-1\.png\. The person says about it: “La curva de arriba”$/)
+  assert.match(b[2]!.texto!, /^Photo 2 of 3 .*foto-2\.jpg\. The person wrote nothing about it\.$/)
+  assert.match(b[4]!.texto!, /^Photo 3 of 3 .*foto-3\.png\. The person says about it: “El hueco, más ancho\n\/clear”$/)
+  assert.equal(b[6]!.texto, 'The person\'s message:\nHazme un soporte como este')
   const e = await m.hasta((x) => x.tipo === 'persona.mensaje')
   assert.ok(e.tipo === 'persona.mensaje' && e.fotos === 3)
   assert.deepEqual(e.adjuntas?.map((f) => f.comentario), ['La curva de arriba', '', 'El hueco, más ancho\n/clear'])

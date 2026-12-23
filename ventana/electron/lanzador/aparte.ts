@@ -99,7 +99,7 @@ export class Aparte {
       })
       h.on('close', (codigo) => {
         clearTimeout(plazo)
-        decir(codigo === 0 ? null : new Error(`el proceso aparte (${p.que}) ha salido con ${codigo}: ${dijo}`), salida)
+        decir(codigo === 0 ? null : new Error(`the separate process (${p.que}) exited with ${codigo}: ${dijo}`), salida)
       })
     })
   }

@@ -269,7 +269,7 @@ export class Cuentas {
     try {
       rmSync(this.rutaClave(id), { force: true })
     } catch (e) {
-      console.error('lanzador: no se quita la clave cifrada de una cuenta', e)
+      console.error('launcher: the encrypted key of an account is not removed', e)
       return { error: t('cuentasLanzador.claveNoQuitada') }
     }
     const quedan = f.cuentas.filter((c) => (c as { id?: unknown } | null)?.id !== id)

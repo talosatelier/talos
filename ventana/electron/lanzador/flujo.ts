@@ -140,7 +140,7 @@ export function traducir(linea: string, cuenta: string): Traduccion {
           : []
         r.eventos.push({ tipo: 'agente.inicio', modelo: llano(m.model, MAX.nombre), herramientas: listaDeTextos(m.tools), mcp, skills: listaDeTextos(m.skills) })
       } else if (m.subtype === 'api_retry') {
-        r.eventos.push({ tipo: 'agente.error', codigo: 'reintento', texto: `Reintentando (${numero(m.attempt) ?? '?'} de ${numero(m.max_retries) ?? '?'}): ${llano(m.error, 100)}` })
+        r.eventos.push({ tipo: 'agente.error', codigo: 'reintento', texto: `Trying again (${numero(m.attempt) ?? '?'} of ${numero(m.max_retries) ?? '?'}): ${llano(m.error, 100)}` })
       }
       return r
     }

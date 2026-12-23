@@ -33,7 +33,7 @@ test('guardar: cada foto en su fichero, en orden, y lo que se dijo de cada una a
     [`fotos/${CUANDO}/foto-1.jpg`, 'La curva de arriba me gusta'], [`fotos/${CUANDO}/foto-2.png`, ''], [`fotos/${CUANDO}/foto-3.webp`, 'Más «fino»\nque este'],
   ])
   assert.equal(readFileSync(join(p, r.fotos[2]!.ruta), 'utf8'), 'tres')
-  assert.equal(readFileSync(join(p, 'fotos', CUANDO, 'comentarios.txt'), 'utf8'), 'foto-1.jpg\nLa curva de arriba me gusta\n\nfoto-2.png\n(sin comentario)\n\nfoto-3.webp\nMás «fino»\nque este\n')
+  assert.equal(readFileSync(join(p, 'fotos', CUANDO, 'comentarios.txt'), 'utf8'), 'foto-1.jpg\nLa curva de arriba me gusta\n\nfoto-2.png\n(no comment)\n\nfoto-3.webp\nMás «fino»\nque este\n')
   assert.deepEqual(readdirSync(join(p, 'fotos')), [CUANDO], 'queda algo a medias')
 })
 
