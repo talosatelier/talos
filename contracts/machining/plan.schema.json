@@ -681,6 +681,10 @@
           "type": "number",
           "minimum": 0
         },
+        "holder_d_mm": {
+          "type": "number",
+          "minimum": 0
+        },
         "material": {
           "enum": [
             "carbide",

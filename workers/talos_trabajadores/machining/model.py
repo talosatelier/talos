@@ -72,6 +72,7 @@ class Tool:
     flute_length_mm: float = 0.0             # useful cutting length
     stickout_mm: float = 0.0                 # out of the collet
     shank_d_mm: float = 0.0
+    holder_d_mm: float = 0.0                 # nut or holder; 0: not known, 34 (ER20 nut) is supposed and said
     material: str = "carbide"                # "carbide" | "hss" | "hss_e"
     coating: str = "none"                    # "none" | "dlc" | "zrn" | "tin" | "tialn"
     tip_angle_deg: float | None = None       # drill, spot, chamfer
