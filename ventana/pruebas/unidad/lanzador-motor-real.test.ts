@@ -417,8 +417,8 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
   assert.ok(readdirSync(casa).length > vista.length, 'la carpeta personal de verdad tiene más que eso')
   // Lo sabe por sus instrucciones.
   const sistema = JSON.stringify(m.pv.mensajes()[0]!.cuerpo?.system)
-  assert.match(sistema, /python3. con CadQuery/)
-  assert.match(sistema, /orden .talos., para mirar/)
+  assert.match(sistema, /you have .python3. with CadQuery/)
+  assert.match(sistema, /has the .talos. command, for looking/)
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
 })
 
