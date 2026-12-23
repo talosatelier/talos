@@ -170,7 +170,7 @@ def _forma(c) -> None:
         _objeto(u, "connection", d)
         _id(u["id"], f"{d}: id")
         if u["type"] != "screw":
-            raise mal(f"{d}: type “{u['type']!s:.40}” is not screw")
+            raise mal(f"{d}: type “{u['type']!s:.40}” is not `screw`")
         une = u["joins"]
         if not (isinstance(une, list) and len(une) >= 2):
             raise mal(f"{d}: joins is not a list of two or more bodies")
@@ -195,7 +195,7 @@ def _forma(c) -> None:
         _objeto(j, "joint", d)
         _id(j["id"], f"{d}: id")
         if j["type"] != "revolute":
-            raise mal(f"{d}: type “{j['type']!s:.40}” is not rotation")
+            raise mal(f"{d}: type “{j['type']!s:.40}” is not `revolute`")
         for k in ("parent", "child") + (("actuator",) if "actuator" in j else ()):
             _id(j[k], f"{d}: {k}")
         _objeto(j["axis"], "axis", f"{d}: axis")

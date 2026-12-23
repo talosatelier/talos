@@ -7,6 +7,7 @@ el laminado sintético (`_simula.sin_bambu`) y el caso corre igual; por la termi
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 import unittest
@@ -107,6 +108,18 @@ class TablaDeCasos(C.ConCarpeta):
         self.dejar(ficheros, lanzar)
         rec = self.correr(entradas, nombre="rota", lanzar=lanzar)[0]
         self.assertEqual((rec["code"], rec["verdict"]), ("invalid_datasheet", "rejected"))
+
+    def test_a_thread_type_that_does_not_exist_is_an_invalid_datasheet_here_too(self):
+        folder = self.lanzar / "thread"
+        folder.mkdir()
+        files, _ = PS.ficheros(modo="no_mass")
+        sheet = json.loads(files[C.R.FICHA])
+        sheet["mounting_holes"][0]["thread"]["type"] = "step"
+        files[C.R.FICHA] = json.dumps(sheet).encode()
+        self.dejar(files, folder)
+        rec = self.correr(C.entradas_de(PS.PETICION)[0], nombre="thread", lanzar=folder)[0]
+        self.assertEqual((rec["code"], rec["verdict"]), ("invalid_datasheet", "rejected"))
+        self.assertIn("“step” is not one of", rec["message"])
 
 
 if __name__ == "__main__":

@@ -262,6 +262,23 @@ class Rechazos(C.ConCarpeta):
             rec = self.rechazo(MC.stl_binario(*MC.esfera((0, 0, 12), 5, 2)), "manifold3d_no_la_acepta")
         self.assertIn("manifold3d does not accept it as a closed solid (NotManifold)", rec["message"])
 
+    def test_a_solid_that_cannot_be_meshed_is_the_only_one_blamed(self):
+        """Of two bodies measured together, the receipt names the one that fails, also when it is meshed by itself."""
+        from unittest import mock
+
+        from talos_trabajadores.encaja import malla as EM
+        servo, bracket = C.caja(0, 0, 0, 1, 1, 1).val().wrapped, C.caja(0, 0, 0, 2, 2, 2).val().wrapped
+        v, f = malla_de(C.caja(0, 0, 0, 3, 3, 3), (0, 0, 0))
+        m = EM.Mixto(*FINA)
+        m.nombrar(servo, "servo.body")
+        m.nombrar(bracket, "bracket")
+        with mock.patch.object(EM.Mixto, "_teselar", side_effect=RuntimeError("forced")):
+            for what, call in (("alone", lambda: m.malla(servo)),
+                               ("with another", lambda: m.comun(EM.Malla(EM.Base(v, f, nombre="part")), servo))):
+                with self.subTest(what), self.assertRaises(EM.MallaRota) as e:
+                    call()
+                self.assertEqual(["servo.body"], e.exception.cuerpos)
+
     def test_el_stl_ascii_da_el_mismo_recibo_que_el_binario(self):
         placa = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 3), [(0, 0)], C.AGUJERO)
         v, f = malla_de(placa, (0, 0, 0))
