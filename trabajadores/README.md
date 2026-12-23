@@ -4,7 +4,8 @@ Python package `talos_trabajadores`: the calculation the core launches as a sepa
 CI's (`ubuntu-22.04`). Dependencies: numpy, shapely, scipy, trimesh, and networkx and rtree (trimesh uses them when
 cutting the mesh into layers), cadquery (with OCP, the Python OCCT: ≈ 1.1 GB) which only `medir`, `encaja`, `simula` and
 `se_imprime` import when a part arrives in STEP, mujoco 3.17.0 (≈ 71 MB, since C4) which only `simula` and `exportar`
-import, and scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra.
+import, and scikit-fem 12.0.2 (≈ 1 MB, since G1) which only `generar` imports; matplotlib only with the `figuras` extra,
+and usd-core only with the `usd` one (*Export*, below).
 
 ## Environment
 
@@ -26,7 +27,7 @@ The second line asks for the whole version (3.10.x): with `3.10`, a Python downl
 folder that the agent's sandbox does not mount (D-279). Without `uv`, `probar.sh` uses `python3.10 -m venv` and `pip`
 (it is the CI's path). `requirements-pruebas.lock` is what the tests need and the package does not: `jsonschema` (and
 its dependencies, with the versions in `contratos/pruebas/requisitos.txt`), to validate each `se_imprime` receipt
-against `contratos/`.
+against `contratos/`, and `usd-core`, so that the tests write and read real USD.
 
 `requirements.lock` are the exact versions for Python 3.10. It is rebuilt with
 `uv pip compile trabajadores/pyproject.toml --python-version 3.10 -o trabajadores/requirements.lock`.
@@ -639,17 +640,21 @@ Times on Ale's machine [A]: the tibia of the c9 knee, 27 s (57 000 tetrahedra, 2
 
 ## Export (`talos_trabajadores.exportar`)
 
-Writes an assembly as a robot for a simulator, with the shapes of its parts: today, MJCF (MuJoCo's format). Like
-`generar`, it is not a core command and what it leaves is a «demonstration»: no receipt and no verdict (D-083, D-309).
+Writes an assembly as a robot for a simulator, with the shapes of its parts: as MJCF (MuJoCo's format), or as USD with
+physics (`--formato usd`, below). Like `generar`, it is not a core command and what it leaves is a «demonstration»: no
+receipt and no verdict (D-083, D-309).
 
 ```
-python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--sin-cargas]
+python -m talos_trabajadores.exportar que-se-puede
+python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
 python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
 ```
 
-It answers and exits like `generar` (what they share is in `comun/demostracion.py`) and leaves in one go
-`exportado/<conjunto>_mjcf/`, which can be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and
-`exportado.json` (`talos-exportado/1`), with where it comes from, what is assumed and what it does not cover.
+`que-se-puede` answers in one line, per format, `se_puede` and, if not, `motivo`; it only looks whether `usd-core` is
+there, without loading it: if it is there and broken, it is `hacer` that says so. `hacer` answers and exits like
+`generar`'s (what they share is in `comun/demostracion.py`) and leaves in one go `exportado/<conjunto>_mjcf/`, which can
+be moved anywhere: `robot.xml` (m, kg, rad), `mallas/` with one STL per part, and `exportado.json` (`talos-exportado/1`),
+with where it comes from, what is assumed and what it does not cover.
 
 **Work on a copy of the folder.** The next export takes its place. `exportado.json` carries the fingerprint of every file
 (`ficheros`, and `huella` for its own text without that key), so if anything in the folder was changed, added or removed
@@ -672,6 +677,7 @@ is not exported: MuJoCo reads `range="0 0"` as «no limits».
 | `choques.py` | What touches what in MuJoCo, assembled and while each joint turns |
 | `paso.py` | The time step the robot can be simulated with |
 | `juez.py` | Reads `robot.xml` back from disk and compares it, before it is put in place |
+| `usd.py`, `juez_usd.py` | `robot.usdc`, and who reads it back and compares it |
 | `exportado.py`, `__main__.py` | `exportado.json` and the command |
 
 **Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
@@ -715,9 +721,11 @@ added to a joint is its actuator's maximum torque. On a knee and a leg, the larg
 the mesh, the one OCCT gives for it with the published tolerance and angle. The boxes and cylinders are compared by their
 corners and edges, and the pairs that do not push each other, with `excluidos`.
 
-**No damping.** There is no measurement of the servo's, and a made-up number does not go in. Without it the motor swings
+**No damping.** The servo's datasheet does not give it, and a made-up number does not go in. For the Dynamixel XL330 there is a
+measurement published by others ([BAM](https://github.com/Rhoban/bam), by Rhoban) that TALOS does not use yet. Without it the motor swings
 around where it is told to stay: 0.84° peak to peak on a knee lying flat, the same in MuJoCo and in Newton. Whoever
-simulates has to add their own, with `damping` in each `<joint>` of their copy.
+simulates has to add their own, with `damping` in each `<joint>` of their copy, and not in the motor: there it counts inside the
+maximum torque, and with the motor flat out it brakes nothing (measured in MuJoCo on 23-12-2026).
 
 **Warnings** (`avisos`): `simula` said «falla» (it is exported all the same), a mesh coarser than usual, a time step under
 0.1 ms, and whatever MuJoCo warns about.
@@ -733,9 +741,103 @@ and limits arrive well in all of them. In MuJoCo the file is used as it is; the 
 | Isaac Sim 5.1 (its MJCF importer) | The base comes in floating, held to the world by a separate joint: `fixed_base` is false, and it drifted up to 0.06 mm in 2 s | Take it into account when asking for a fixed base |
 | Isaac Lab (package 0.47.2) | The same, and the importer leaves two articulation roots, which it refuses | Give the gains in its actuator configuration, and turn off the empty root |
 
-What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: nobody
-has measured it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
+What it does not cover: friction, play and flexing; the inertia of each servo's rotor and gears (`armature` is 0: the
+datasheet does not give it, and with a high reduction it may weigh more than the link); the actuator's gain, which is assumed; real
 contact between parts; a base that is not fixed to the world, and the ground.
+
+### USD (`--formato usd`)
+
+It leaves `exportado/<conjunto>_usd/`: `robot.usdc`, with the meshes inside, and `exportado.json`. It is written from
+`robot.py`, not converted from the MJCF; everything above holds for it too, except what is said here. If somebody changed
+that folder, it is set aside as `<conjunto>_usd_1`; the MJCF one is not touched.
+
+It needs `usd-core` 26.8 (218 MB; the last one for Python 3.10), which TALOS neither bundles nor downloads
+([licence](../docs/licencias-python.md)). Without it the command stops with `sin_usd` and says how to put it in TALOS's
+Python, or how to put it again if it is there but does not load; the MJCF does not need it. From the source code,
+`probar.sh` already puts it in `.venv`; elsewhere:
+
+```
+~/.local/share/talos/…/bin/python -m pip install usd-core==26.8      # the exact path, in the message of `sin_usd`
+```
+
+| In the file | How |
+|---|---|
+| Units | Metres, kilograms, Z up. Angles and motor stiffness in degrees (N·m per degree), as USD asks |
+| Robot | One `Xform`, the default prim, with the articulation root; the base, fixed to it by a joint: move the `Xform` and the whole robot moves |
+| Bodies | Siblings, without pose or scale. Mass, centre, principal inertias and their axes, always the four: what is missing, each simulator makes up |
+| Joints and motors | Both limits; position motor of type `force`, without damping |
+| Shapes | `visual/` is what is seen; `choque/` what collides, not drawn (`purpose = guide`), each mesh by its convex hull |
+| Pairs that do not push each other | `FilteredPairsAPI`, the same pairs as in the MJCF, twice: from body to body, and from each shape in `choque/` of one to each of the other's, the only ones Newton 1.0.0 reads |
+| Gravity | In a scene next to the robot: brought into another scene by reference, the robot does not bring its own |
+| Names | Only `A-Z a-z 0-9 _`; the real one, in `displayName`, is the one `exportado.json` uses. A shape that collides has the same name as the one that is seen, without the MJCF's `.choque` |
+
+**USD carries neither the time step nor the integrator.** Both have to be set by hand. The step is in `exportado.json`
+(`paso`), and it was chosen for RK4. In Newton:
+
+```python
+solver = newton.solvers.SolverMuJoCo(model, integrator="rk4")      # and step it with exportado.json's paso.s
+```
+
+It is not optional: with its default, `implicitfast`, and that same step, a leg let go gains energy by itself, until it blows
+up. Measured on 22-12-2026 with the three-servo leg that hangs, 8 s, without contacts: the most energy it had, over what it
+had when let go. «In C» is the model Newton 1.0.0 makes from the USD, integrated by MuJoCo.
+
+| Let go from | `implicitfast`, Newton | `implicitfast`, in C | RK4, Newton | RK4, in C |
+|---|---|---|---|---|
+| 10° | not measured | ×4.5 | not measured | ×1.00 |
+| 20° | ×21 | ×25; a joint reaches 242° | not measured | ×1.00 |
+| 40° | ×17 | ×229, and NaN after 6 s | ×1.03 | ×1.03 |
+
+The motion is chaotic: from one program to another the figure changes, not that it grows. With contacts, `implicitfast` in
+Newton gives ×4.9 from 20° and ×2.0 from 40°.
+
+PhysX (Isaac Sim, Isaac Lab) has its own integrator: there the energy was not measured, and nothing is promised.
+
+**A joint that cannot turn** (both limits equal) is not exported, as in the MJCF. Each simulator reads `[0, 0]` its own way:
+Newton 1.0.0 does not start, Isaac Sim 5.1 holds the joint still, and MuJoCo lets it spin.
+
+**Its judge.** The same robot is first written as MJCF, apart, and goes through the judge above. Then `robot.usdc` is
+read back from disk with `usd-core` and compared with that robot: units, bodies, inertias rebuilt from their principal
+axes, joints seen from both sides, motors with the degrees undone, shapes, pairs and gravity; and each shape also with
+its placed OCCT solid (the corners of a box and the rims of a cylinder have to be on its surface: a tilted box has the
+same bounding box and volume as its mirror image). The solids are the ones the judge above reads and places by itself, not
+the ones whoever made the meshes says. Every vertex of every mesh has to be one that OCCT gives for that solid, and the
+other way round. Each thing has a closed list of what may be written in it, so nothing may be missing, extra, switched off,
+undefined, instanced, in a variant, with another value at another time, or brought from another file. Of 27 files broken
+on purpose, OpenUSD's own validators notice 1; this judge, the 27.
+
+What it does not see: the value of the colours and of the normals, and the comment at the top (tests look at them); how the
+triangles of a mesh join its vertices, as long as they close, are as many as OCCT's and hold its volume within tolerance;
+differences below its margins (one part in ten million in a number, 0.1 µm in a place, a millionth of a radian in a turn;
+in a shape of several metres, what rounding its turn to 32 bits moves its ends, 0.5 µm at 4 m); and whether a simulator
+reads a correct file in its own way: that was tried by hand.
+
+**In the simulators.** On 22-12-2026, what the command leaves for a knee and for a three-servo leg, hanging and
+standing, was opened as it is. Masses, centres, inertias, axes, limits, motors, pairs, gravity and the fixed base arrive
+the same as in MuJoCo with the MJCF, and told to hold a pose the joints rest in the same place. Unlike with the MJCF,
+there is nothing to correct after opening it, except the time step and, in Newton, the integrator.
+
+In those three robots every excluded pair is held by a joint, which already keeps the two apart. Pairs that only touch when
+assembled were tried on that same day in Newton, on the CPU, with a 15-servo robot and with a small chain: with the filter
+only from body to body they pushed each other (3 and 6.7 mm in the robot, whose jaw moved 1.1° by itself); with the one from
+shape to shape too, as it is written now, nothing touches with the joints at zero. **In Isaac Sim and Isaac Lab neither those
+pairs nor the filters from shape to shape have been tried**: what they opened had only the ones from body to body.
+
+| Simulator | What to know |
+|---|---|
+| Newton 1.0.0 (`SolverMuJoCo`) | `integrator="rk4"`, as above. It keeps 64 vertices of each convex hull: a foot whose hull has 172 lost up to 1.5 mm |
+| Newton 1.0.0, its contacts | Use those of `SolverMuJoCo`, its default. `model.collide()` makes up contacts between two hulls: in the hanging leg, 17 mm deep between two parts that are 20 mm apart, and simulating with them (`use_mujoco_contacts=False`) the leg told to stay at 0 swung to 162° in half a second. With MuJoCo's, 0.7° |
+| Newton 1.9.0, tried on 23-12-2026, on the CPU | It also reads the pairs from body to body. In the hanging leg its `CollisionPipeline` made up no contact: every distance within 0.02 mm of the real one. Its default integrator still gains energy (×2.4 in 4 s, let go from 20°, without contacts; with RK4, ×1.00). Nothing else was tried in it |
+| Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
+| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Its `main` branch brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver: not tried with this file |
+
+**Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
+hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
+vertices would lose 0.04–0.11 mm in those parts, and Newton would trim nothing; for now it is not done.
+
+Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Of newer versions,
+only Newton 1.9.0 was tried, for what the table says. PhysX on the GPU was not tried, nor a base that is not fixed. **For
+MuJoCo, use the MJCF**: MuJoCo opening this USD was not tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

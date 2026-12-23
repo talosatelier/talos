@@ -302,19 +302,23 @@ def _a_la_superficie(S, solido, puntos) -> float:
 
 
 def como_se_mallo(S, robot, piezas: dict, giro: dict | None):
-    """Cada malla es la que da OCCT con la tolerancia y el ángulo que se publican: vuelve a mallar el sólido de aquí (`piezas`), y
-    salen los mismos vértices. Se gira antes, como al escribirla: OCCT reparte los puntos en los ejes que le dan."""
+    """Cada malla es la que da OCCT con la tolerancia y el ángulo que se publican (`es_la_de_occt`)."""
     datos = mj.MjData(robot)
     mj.mj_kinematics(robot, datos)
     for n, m in piezas.items():
         g = robot.geom(n).id
-        hay, caras = _puntos(robot, g, datos.geom_xpos[g], datos.geom_xmat[g].reshape(3, 3))
-        solido = m.solido if giro is None else colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": giro})
-        toca = _nodos(S, solido, m.tolerancia_mm, m.angulo_rad)
-        lejos = max(cKDTree(a).query(b)[0].max() for a, b in ((toca, hay), (hay, toca)))
-        if len(caras) != m.triangulos or lejos > 1e-5 + 1e-6 * np.abs(toca).max():
-            raise _mal(f"la malla de {n} no es la que da OCCT a {m.tolerancia_mm:g} mm y {m.angulo_rad:g} rad (se aparta "
-                       f"{lejos:.3g} mm)")
+        es_la_de_occt(S, m, giro, *_puntos(robot, g, datos.geom_xpos[g], datos.geom_xmat[g].reshape(3, 3)))
+
+
+def es_la_de_occt(S, m, giro: dict | None, hay: np.ndarray, caras: np.ndarray):
+    """Vuelve a mallar el sólido de `m` (mallas.Malla, de `piezas`), y salen los mismos vértices que `hay` (mm, en lo exportado):
+    todos, en los dos sentidos. Se gira antes, como al escribirla: OCCT reparte los puntos en los ejes que le dan."""
+    solido = m.solido if giro is None else colocar(m.solido, {"posicion_mm": [0, 0, 0], "giro": giro})
+    toca = _nodos(S, solido, m.tolerancia_mm, m.angulo_rad)
+    lejos = max(cKDTree(a).query(b)[0].max() for a, b in ((toca, hay), (hay, toca)))
+    if len(caras) != m.triangulos or lejos > 1e-5 + 1e-6 * np.abs(toca).max():
+        raise _mal(f"la malla de {m.pieza} no es la que da OCCT a {m.tolerancia_mm:g} mm y {m.angulo_rad:g} rad (se aparta "
+                   f"{lejos:.3g} mm)")
 
 
 def _nodos(S, solido, tolerancia: float, angulo: float) -> np.ndarray:

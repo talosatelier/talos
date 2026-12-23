@@ -1,23 +1,32 @@
 """Exporta un conjunto con sus formas, sin IA.
 
-    python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--sin-cargas]
+    python -m talos_trabajadores.exportar que-se-puede
+    python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
 
-Contesta como `generar`: una línea JSON por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o
+`que-se-puede` contesta una línea JSON con cada formato y, si no se puede, por qué. `hacer` contesta como el de `generar`:
+una línea por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o
 `{"fallo": {"codigo", "texto"}}`. Sale con 0 hecho, 1 no se ha podido, 2 petición mala, y 128 + señal si lo paran.
 
 Deja `<proyecto>/exportado/<conjunto>_mjcf/` de golpe (comun/demostracion.py): `robot.xml` (MJCF; m, kg, rad), `mallas/`
 con un STL por pieza y `exportado.json`. Con `--sin-cargas`, sin las cargas del conjunto (lo que levanta), ni su peso ni su
 bolita. Si había una de ese conjunto y sigue como se dejó, la sustituye entera. Si alguien ha cambiado, añadido o quitado
 algo, no se pierde: pasa a `<conjunto>_mjcf_1` (o `_2`…) y se contesta también `"apartada"`, con ese nombre. Una carpeta con
-su nombre que no sea de aquí no se toca."""
+su nombre que no sea de aquí no se toca.
+
+Con `--formato usd`, lo mismo en `<conjunto>_usd/`: `robot.usdc` (USD con física, con las mallas dentro) y `exportado.json`.
+Pide usd-core en el Python de TALOS, que no viene con él; sin ella, `sin_usd`."""
 
 from __future__ import annotations
 
 import json
 import os
+import shlex
+import shutil
 import sys
 import tempfile
 import traceback
+from importlib import metadata
+from importlib.util import find_spec
 from pathlib import Path
 
 from ..comun import demostracion as D
@@ -28,6 +37,8 @@ EXPORTADO = "exportado"
 MARCA = "talos-exportar"
 TURNO_S = 20
 FASES = ("leyendo", "mallando", "escribiendo", "comprobando", "guardando")
+FORMATOS = ("mjcf", "usd")
+USD_CORE = "usd-core==26.8"        # el extra `usd` de pyproject.toml
 
 
 def _fase(nombre: str):
@@ -49,31 +60,75 @@ def _libre(sitio: Path, conjunto: str):
                                   "nombre.")
 
 
-def _bibliotecas():
+def que_se_puede() -> list:
+    """Sin cargar usd-core, que tarda: solo si está."""
+    usd = {"se_puede": True} if _esta() else {"se_puede": False, "motivo": _sin_usd()}
+    return [{"formato": "mjcf", "se_puede": True}, {"formato": "usd", **usd}]
+
+
+def _esta() -> bool:
+    """Si hay una usd-core, cargue o no. Una carpeta `pxr` a secas, la que deja una desinstalación a medias o una cualquiera donde
+    se lanza la orden, Python la da por un paquete, pero sin fichero suyo (`origin`)."""
+    x = find_spec("pxr")
+    return x is not None and x.origin is not None
+
+
+def _apuntada() -> bool:
+    """Si pip y uv la dan por puesta: pedirles que la pongan no haría nada."""
+    try:
+        return metadata.distribution("usd-core") is not None
+    except metadata.PackageNotFoundError:
+        return False
+
+
+def _sin_usd() -> str:
+    pip, py = find_spec("pip"), shlex.quote(sys.executable)
+    orden = f"{py} -m pip install" if pip else f"uv pip install --python {py}"
+    if _esta() or _apuntada():
+        return ("usd-core, que hace falta para exportar en USD, está en el Python de TALOS pero no carga. Ponla otra vez con "
+                f"«{orden} {'--force-reinstall' if pip else '--reinstall'} {USD_CORE}». El MJCF sale sin ella.")
+    return (f"Para exportar en USD hace falta usd-core (218 MB), que no viene con TALOS. Ponla en su Python con «{orden} {USD_CORE}». "
+            "El MJCF sale sin ella.")
+
+
+def _con_usd():
+    """Carga usd-core entera, y para si falta o está rota."""
+    try:
+        import pxr.UsdPhysics
+        pxr.Usd.Stage.CreateInMemory()                              # hasta la primera escena no lee sus plugInfo.json
+    except Exception:  # noqa: BLE001 — rota, falla de cualquier manera
+        traceback.print_exc()                                       # al registro: por qué no carga
+        raise Fallo("sin_usd", _sin_usd()) from None
+
+
+def _bibliotecas(formato: str):
     """Carga de una vez todo lo que hace falta, sin que una parada lo corte a medias. Las funciones que lo piden después ya lo
     encuentran cargado."""
     with D.sin_parar():
         from .proyecto import dependencias
         dependencias()
         from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+        if formato == "usd":
+            _con_usd()
+            from . import juez_usd, usd  # noqa: F401
 
 
-def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> dict:
+def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf") -> dict:
     """Exporta el conjunto. → {"id": el de lo que ha dejado} y, si la de antes no estaba como se dejó, su nombre de ahora en
     "apartada"."""
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
-    raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_mjcf"
+    raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_{formato}"
     with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
             tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
         D.restos(Path(tempfile.gettempdir()), MARCA)
         _fase("leyendo")
-        _bibliotecas()
+        _bibliotecas(formato)
         _libre(todas / ident, conjunto)
         from . import proyecto as P
         from .exportado import como_se_dejo
         copia = P.copiar(carpeta, conjunto, Path(aparte))
-        _escribir(copia, conjunto, sin_cargas, nueva)
+        _escribir(copia, conjunto, sin_cargas, nueva, formato)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
             P.sin_cambios(carpeta, copia)
@@ -86,8 +141,10 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False) -> dict:
     return {"id": ident}
 
 
-def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
-    """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar."""
+def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, formato: str):
+    """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar. El USD sale del mismo robot
+    que el MJCF, que se escribe igual, aparte y para tirarlo: con él se mira en MuJoCo qué se toca, el paso de tiempo y que el
+    robot sea el de `simula`."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
@@ -95,27 +152,36 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path):
     L = o.L
     giro = robot.hacia_abajo(L.c.get("gravedad", [0, 0, -1]))
     _fase("mallando")
-    (nueva / mjcf.MALLAS).mkdir()
+    sitio = nueva if formato == "mjcf" else nueva / "mjcf"
+    (sitio / mjcf.MALLAS).mkdir(parents=True)
     hechas = {}
     for p in L.c["piezas"]:
         solido = _leer_step(o.S, o.solidos[normal(p["solido"])], p["solido"])
-        hechas[p["id"]] = mallas.hacer(o.S, p["id"], solido, p["colocacion"], giro, nueva / mjcf.MALLAS)
+        hechas[p["id"]] = mallas.hacer(o.S, p["id"], solido, p["colocacion"], giro, sitio / mjcf.MALLAS)
     _fase("escribiendo")
     masas = [m for m in o.masas if not (sin_cargas and m.tipo == "carga")]
     r = robot.describir(L, masas, hechas, giro)
-    xml = nueva / "robot.xml"
+    xml = sitio / "robot.xml"
     with choques.avisos() as avisos:
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
         modelo = choques.cargar(xml)
         excluidos = _excluir(r, choques.montado(modelo, con_padres=True))
         r.excluidos, r.paso_s = [tuple(x["cuerpos"]) for x in excluidos], paso.paso_s(modelo)
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
+        if formato == "usd":
+            from . import juez_usd, usd
+            rutas = usd.escribir(r, sitio / mjcf.MALLAS, nueva / "robot.usdc")
         _fase("comprobando")
         modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
+        if formato == "usd":
+            juez_usd.juzgar(nueva / "robot.usdc", r, o, hechas)
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
-    medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(nueva / mjcf.MALLAS / f"{p}.stl")["vertices"]))
+    medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(sitio / mjcf.MALLAS / f"{p}.stl")["vertices"]))
                for p, m in hechas.items()}
     x = exportado.componer(o, conjunto, sin_cargas, r, hechas, medidas, excluidos, al_girar, list(dict.fromkeys(avisos)))
+    if formato == "usd":
+        x = exportado.en_usd(x, rutas, usd.version())
+        shutil.rmtree(sitio)
     exportado.guardar(nueva, x)
 
 
@@ -139,13 +205,18 @@ def main(argv=None) -> int:
     def atender():
         a = D.Argumentos(prog="python -m talos_trabajadores.exportar", description="Exporta un conjunto con sus formas.")
         ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
+        ordenes.add_parser("que-se-puede", help="en qué formatos se puede exportar aquí")
         h = ordenes.add_parser("hacer", help="exporta uno y lo deja en el proyecto")
         h.add_argument("--proyecto", required=True)
         h.add_argument("--conjunto", required=True)
+        h.add_argument("--formato", choices=FORMATOS, default="mjcf")
         h.add_argument("--sin-cargas", action="store_true")
         x = a.parse_args(argv)
+        if x.orden == "que-se-puede":
+            decir({"formatos": que_se_puede()})
+            return
         try:
-            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas)
+            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato)
         except (Fallo, OSError):
             raise
         except Exception:  # noqa: BLE001 — fallo nuestro: la traza al registro, y a quien llama su línea
