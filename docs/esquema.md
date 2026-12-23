@@ -2,7 +2,7 @@
 
 > **Last updated on 19-12-2026, before the agent engine.** Since then the app runs its own agent engine instead of
 > Claude Code (D-230), with its terminal sandboxed without network; for the engine and its sandbox see
-> [`contratos/ventana/MOTOR.md`](../contratos/ventana/MOTOR.md). The launcher, the agents page and the installer,
+> [`contracts/ventana/MOTOR.md`](../contracts/ventana/MOTOR.md). The launcher, the agents page and the installer,
 > marked below as «on a branch», are done and in `main`; the component picker is still to do. Branch names and pull
 > request numbers below are from the development history and do not exist in this repository; the limit of CI minutes
 > a month was that of the earlier private repo.
@@ -20,17 +20,17 @@ Type «design this part for me» in the application, see it appear in 3D and see
 ```mermaid
 flowchart TB
   persona([Person]) --> pagina
-  pagina["<b>Page</b> · ventana/src<br/>viewer, columns, settings"]
+  pagina["<b>Page</b> · app/src<br/>viewer, columns, settings"]
   selector["<b>Component picker</b>"] -.-> pagina
-  pagina -->|validated messages| lanzador["<b>Agent launcher</b> · ventana/electron/lanzador<br/>permissions, spend, stop"]
-  lanzador -->|starts and watches| agente["<b>Agent</b> · separate program<br/>Claude Code + habilidad/"]
-  agente -->|asks for tests over MCP| nucleo["<b>Core</b> · nucleo/<br/>talos-mcp, job queue, caps"]
+  pagina -->|validated messages| lanzador["<b>Agent launcher</b> · app/electron/lanzador<br/>permissions, spend, stop"]
+  lanzador -->|starts and watches| agente["<b>Agent</b> · separate program<br/>Claude Code + skill/"]
+  agente -->|asks for tests over MCP| nucleo["<b>Core</b> · core/<br/>talos-mcp, job queue, caps"]
   terminal["<b>talos command</b> · terminal"] --> nucleo
-  nucleo --> pruebas["<b>Tests</b> · trabajadores/<br/>se_imprime · medir · encaja · simula · aguanta"]
-  fichas[("<b>fichas/</b><br/>bought components")] --> pruebas
+  nucleo --> pruebas["<b>Tests</b> · workers/<br/>se_imprime · medir · encaja · simula · aguanta"]
+  fichas[("<b>datasheets/</b><br/>bought components")] --> pruebas
   pruebas -->|receipts| disco[("<b>Project folder</b><br/>parts, assembly, receipts")]
   agente -->|writes parts| disco
-  disco --> servidor["<b>Read-only server</b> · nucleo/talos-ventana"]
+  disco --> servidor["<b>Read-only server</b> · core/talos-ventana"]
   servidor -->|reports each change| pagina
 
   classDef hecho fill:#e3f4e8,stroke:#2f7d4a,color:#12351f
@@ -45,12 +45,12 @@ Green: in `main`. Amber: done, on a branch. Grey: to do. The installer (on a bra
 
 | Module | Does | Never does |
 |---|---|---|
-| Page (`ventana/src`) | Shows and sends messages | Compute a verdict; choose folder, permissions or programs |
-| Launcher (`ventana/electron/lanzador`) | Starts, watches and stops agents; keeps track of the spend | Show anything; touch credentials |
+| Page (`app/src`) | Shows and sends messages | Compute a verdict; choose folder, permissions or programs |
+| Launcher (`app/electron/lanzador`) | Starts, watches and stops agents; keeps track of the spend | Show anything; touch credentials |
 | Server (`talos-ventana`) | Reads the project and reports changes | Write in the project |
 | Core (`talos-nucleo`) | Queue, caps, receipts on disk | Interpret the `datos` of a receipt |
-| Tests (`trabajadores`) | The rules and the thresholds | Know who called them |
-| Contracts (`contratos/`) | Single definition of what passes between modules | Run anything |
+| Tests (`workers`) | The rules and the thresholds | Know who called them |
+| Contracts (`contracts/`) | Single definition of what passes between modules | Run anything |
 
 ## 3. Flow of a brief
 
@@ -121,7 +121,7 @@ minutes are limited. That is why D-094 goes **before** the first one, and each n
 - The launcher against the real API: on 19-12 it had only been tested with a simulated API. Since then the engine has
   done one real task with an Anthropic key and has been tried with a local model through Ollama (D-274, D-280).
 - Network: the engine runs every shell command in bubblewrap with `--unshare-all`, which includes `--unshare-net`, so
-  an approved command has no network (`ventana/electron/motor/encierro.ts`). With your own agent over MCP, its own
+  an approved command has no network (`app/electron/motor/encierro.ts`). With your own agent over MCP, its own
   sandbox applies, not TALOS's.
 - That the GitHub plan is the free one (2 000 min a month): the account does not allow seeing it with today's permissions.
 - The screen is not tested in the CI: a GitHub «green» says nothing about it.

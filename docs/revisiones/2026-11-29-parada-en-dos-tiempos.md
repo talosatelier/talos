@@ -3,7 +3,7 @@
 > **State as of 29-11-2026 15:30 (window A): APPROVED on the second pass (at the end of this file), after the second batch
 > (D-041, `fa08e64` to `144b75b`). Checked by Claude: `check.sh` 0 with 202 tests with and without the factor; the probe
 > `s4_veredicto.py a` gives `cancelado` and `reintentar` puts it back in the queue; with real Bambu Studio 02.08.02.61, cancelling
-> halfway through slicing leaves no mount (`trabajadores/probar.sh`, 585 tests, code 0). Two low ones remain
+> halfway through slicing leaves no mount (`workers/probar.sh`, 585 tests, code 0). Two low ones remain
 > (N1, N2), noted in the plan.**
 >
 > Earlier state (14:25): BLOCKED, nothing fixed yet. H1 repeated by Claude with the probe
@@ -49,7 +49,7 @@ and no `rev-a20` mount alive.
 - Should: once `cancelar` is requested (mark set before SIGTERM), the job closes as `cancelado` (a core code,
   retryable, D-021) even if the worker writes something during the grace period. It is exactly what D-036 invites you to do (trap
   SIGTERM to clean up). The `se_imprime` worker exits with 128+15 without a receipt, so today it does not trigger it; a new one
-  that follows «0 with a receipt, whatever the verdict» (trabajadores/README.md) would.
+  that follows «0 with a receipt, whatever the verdict» (workers/README.md) would.
 - Suggestion: in `supervisor.rs`, after the worker exits, if `self.rt.cancelar.exists()` → `Motivo::Cancelado` before
   looking at the receipt (the one in `salida/` stays for whoever wants to look at it). Or have `cancelar` only set the mark and have the
   supervisor send the SIGTERM (setting `motivo` first); `cancelar` sends its own only if the supervisor does not do it

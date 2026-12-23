@@ -30,7 +30,7 @@ body:
         - talos-mcp (using TALOS from my own agent)
         - Simulations
         - Package (AppImage, .deb, talos preparar)
-        - Datasheets (fichas/)
+        - Datasheets (datasheets/)
         - Documentation
         - I don't know
     validations:

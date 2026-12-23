@@ -9,7 +9,7 @@ Small, well-described tasks are labelled
 [`good first issue`](https://github.com/talosatelier/talos/labels/good%20first%20issue); accepted work that nobody is
 doing is labelled [`help wanted`](https://github.com/talosatelier/talos/labels/help%20wanted).
 
-References like *D-090* point to the row of [`DECISIONES.md`](DECISIONES.md) where that decision and its
+References like *D-090* point to the row of [`DECISIONS.md`](DECISIONS.md) where that decision and its
 reason are written down.
 
 ## What is coming, and what you can take
@@ -33,16 +33,16 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 
 | Area | Label | Where |
 |---|---|---|
-| [Core](#core-rust) | [`area/core`](https://github.com/talosatelier/talos/labels/area%2Fcore) | [`nucleo/`](nucleo/) |
-| [MCP server](#mcp-server) | [`area/mcp`](https://github.com/talosatelier/talos/labels/area%2Fmcp) | [`nucleo/talos-mcp/`](nucleo/talos-mcp/) |
-| [Checks](#checks-python-and-cad) | [`area/workers`](https://github.com/talosatelier/talos/labels/area%2Fworkers) | [`trabajadores/`](trabajadores/) |
-| [Desktop app](#desktop-app) | [`area/app`](https://github.com/talosatelier/talos/labels/area%2Fapp) | [`ventana/`](ventana/) |
-| [Agent engine and sandbox](#agent-engine-and-sandbox) | [`area/engine`](https://github.com/talosatelier/talos/labels/area%2Fengine) | [`ventana/electron/motor/`](ventana/electron/motor/), [`ventana/electron/lanzador/`](ventana/electron/lanzador/) |
+| [Core](#core-rust) | [`area/core`](https://github.com/talosatelier/talos/labels/area%2Fcore) | [`core/`](core/) |
+| [MCP server](#mcp-server) | [`area/mcp`](https://github.com/talosatelier/talos/labels/area%2Fmcp) | [`core/talos-mcp/`](core/talos-mcp/) |
+| [Checks](#checks-python-and-cad) | [`area/workers`](https://github.com/talosatelier/talos/labels/area%2Fworkers) | [`workers/`](workers/) |
+| [Desktop app](#desktop-app) | [`area/app`](https://github.com/talosatelier/talos/labels/area%2Fapp) | [`app/`](app/) |
+| [Agent engine and sandbox](#agent-engine-and-sandbox) | [`area/engine`](https://github.com/talosatelier/talos/labels/area%2Fengine) | [`app/electron/motor/`](app/electron/motor/), [`app/electron/lanzador/`](app/electron/lanzador/) |
 | [Security](#security) | [`security`](https://github.com/talosatelier/talos/labels/security) | [`SECURITY.md`](SECURITY.md) |
-| [Simulators](#simulators) | [`area/simulators`](https://github.com/talosatelier/talos/labels/area%2Fsimulators) | [`generar/`](trabajadores/talos_trabajadores/generar/) and [`exportar/`](trabajadores/talos_trabajadores/exportar/), in `trabajadores/talos_trabajadores/` |
+| [Simulators](#simulators) | [`area/simulators`](https://github.com/talosatelier/talos/labels/area%2Fsimulators) | [`generar/`](workers/talos_trabajadores/generar/) and [`exportar/`](workers/talos_trabajadores/exportar/), in `workers/talos_trabajadores/` |
 | [Docs and translations](#docs-and-translations) | [`area/docs`](https://github.com/talosatelier/talos/labels/area%2Fdocs) | [`docs/`](docs/) and the `README.md` of each folder |
-| [Catalog and parts lists](#catalog-and-parts-lists) | [`area/catalog`](https://github.com/talosatelier/talos/labels/area%2Fcatalog) | [`fichas/`](fichas/), [`contratos/ficha.schema.json`](contratos/ficha.schema.json) |
-| [Packaging](#packaging) | [`area/packaging`](https://github.com/talosatelier/talos/labels/area%2Fpackaging) | [`ventana/empaquetar.sh`](ventana/empaquetar.sh), [`instalacion/`](instalacion/) |
+| [Catalog and parts lists](#catalog-and-parts-lists) | [`area/catalog`](https://github.com/talosatelier/talos/labels/area%2Fcatalog) | [`datasheets/`](datasheets/), [`contracts/ficha.schema.json`](contracts/ficha.schema.json) |
+| [Packaging](#packaging) | [`area/packaging`](https://github.com/talosatelier/talos/labels/area%2Fpackaging) | [`app/empaquetar.sh`](app/empaquetar.sh), [`install/`](install/) |
 | [CI and tooling](#ci-and-tooling) | [`area/ci`](https://github.com/talosatelier/talos/labels/area%2Fci) | [`.github/workflows/`](.github/workflows/), [`scripts/`](scripts/) |
 
 ---
@@ -52,7 +52,7 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 **Done**
 - A job queue that lives on disk, with limits; a job outlives the command that launched it, and is stopped in two
   steps (D-013, D-024, D-036).
-- Every check returns a receipt (`talos-recibo/1`) validated against [`contratos/recibo.schema.json`](contratos/recibo.schema.json)
+- Every check returns a receipt (`talos-recibo/1`) validated against [`contracts/recibo.schema.json`](contracts/recibo.schema.json)
   (D-012). Before a receipt is used as input to another check, the core verifies it is the one it published (D-140, D-143).
 - Inputs cannot leave the project folder: not through `..`, absolute paths or symbolic links (D-023, D-030).
 - The `talos` CLI: `explicar`, `lanzar`, `estado`, `cancelar`, `etapas` (the five stages of a project, computed from
@@ -60,13 +60,13 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 - `talos-ventana`, the read-only server the app reads projects through (D-082).
 
 **Missing**
-- One list of the checks (name, order, label) in [`contratos/`](contratos/); today it is written by hand in several
+- One list of the checks (name, order, label) in [`contracts/`](contracts/); today it is written by hand in several
   files, and forgetting one leaves a check out without any test failing (D-090).
 - `talos comparar`: compare two receipts, in the terminal and in the app. It measures nothing and adds no MCP tool (D-092).
 - A `PROYECTO.md` saved with a byte-order mark (BOM) expires the approval of stage 1 without saying why (D-121).
 
-**How to start:** [`nucleo/README.md`](nucleo/README.md), then `bash scripts/check.sh` (after
-`bash trabajadores/probar.sh --solo-montar`, which sets up the Python environment the core tests use).
+**How to start:** [`core/README.md`](core/README.md), then `bash scripts/check.sh` (after
+`bash workers/probar.sh --solo-montar`, which sets up the Python environment the core tests use).
 
 ## MCP server
 
@@ -86,7 +86,7 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
   ("show me where it fails") (D-092). `alimenta` needs electrical data in the datasheets first (see the catalog).
   Not open for contributions yet.
 
-**How to start:** [`docs/trae-tu-agente.md`](docs/trae-tu-agente.md) and [`nucleo/README.md`](nucleo/README.md).
+**How to start:** [`docs/trae-tu-agente.md`](docs/trae-tu-agente.md) and [`core/README.md`](core/README.md).
 
 ## Checks (Python and CAD)
 
@@ -96,7 +96,7 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
   screws, assembly sequence), `simula` (MuJoCo: can each motor hold its joint in its worst pose), `aguanta` (joints by
   formula, printed parts as beams, stress concentration near holes and corners, material derated for print layers).
 - A check never keeps quiet about what it does not measure: it warns, or it says so in `alcance.no_cubre` (D-052).
-- Parts as STEP or closed STL (D-050, D-074). Synthetic test parts and assemblies in [`probetas/`](probetas/).
+- Parts as STEP or closed STL (D-050, D-074). Synthetic test parts and assemblies in [`test_parts/`](test_parts/).
 
 **Missing**
 - A test that stops one check from importing another. Shared code belongs in `comun/`; today some checks import each
@@ -104,7 +104,7 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 - What `aguanta` does not cover is written in its receipt (D-174, D-203). Help from people who know mechanics is
   welcome: start with an idea issue.
 
-**How to start:** [`trabajadores/README.md`](trabajadores/README.md), then `bash trabajadores/probar.sh`.
+**How to start:** [`workers/README.md`](workers/README.md), then `bash workers/probar.sh`.
 
 ## Desktop app
 
@@ -121,19 +121,19 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 **Missing**
 - The browser and Electron tests (Playwright) do not run in CI, so a green CI says nothing about the screens (D-094).
 - Some controls are shown disabled with *Coming soon* (listed in
-  [`ventana/src/componentes/Apagado.tsx`](ventana/src/componentes/Apagado.tsx)): for example the *Extended* mode (choose
+  [`app/src/componentes/Apagado.tsx`](app/src/componentes/Apagado.tsx)): for example the *Extended* mode (choose
   material, manufacturing and checks before starting), viewing and editing each part's code, and hooks. Each needs a
   design before code: start with an idea issue. Voice notes have their own issue.
 - Other interface languages are not decided yet: start with an idea issue. The terminal output and the receipts'
   messages are still in Spanish.
 
-**How to start:** [`ventana/README.md`](ventana/README.md), then `cd ventana && npm ci && bash probar.sh --sin-instalar`.
+**How to start:** [`app/README.md`](app/README.md), then `cd app && npm ci && bash probar.sh --sin-instalar`.
 
 ## Agent engine and sandbox
 
 **Done**
 - The app runs its own agent loop, so Claude Code is not needed (D-230). Contract:
-  [`contratos/ventana/MOTOR.md`](contratos/ventana/MOTOR.md).
+  [`contracts/ventana/MOTOR.md`](contracts/ventana/MOTOR.md).
 - 14 provider entries: Anthropic, OpenAI, DeepSeek, OpenRouter, Z.ai, MiniMax, Qwen, Kimi, Mistral, Gemini, xAI,
   Ollama, LM Studio and any compatible server (D-237). Keys are stored encrypted and removed from error texts
   (D-269, D-273).
@@ -146,13 +146,13 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
 
 **Missing**
 - Trying each provider with a real key: only Anthropic and Ollama have been tried with a real model
-  (`comprobado: true` in [`proveedores.json`](ventana/electron/lanzador/proveedores.json)); the other 12 have not.
+  (`comprobado: true` in [`proveedores.json`](app/electron/lanzador/proveedores.json)); the other 12 have not.
 - More than two agents per project: each agent working on its own copy, or reserving what it touches (D-160). Needs a
   design first.
 - Hooks: the engine does not run them in the beta (D-248, D-295); they will need their own sandbox.
 
-**How to start:** [`ventana/README.md`](ventana/README.md) (sections on the engine) and the tests in
-[`ventana/pruebas/unidad/`](ventana/pruebas/unidad/).
+**How to start:** [`app/README.md`](app/README.md) (sections on the engine) and the tests in
+[`app/pruebas/unidad/`](app/pruebas/unidad/).
 
 ## Security
 
@@ -184,7 +184,7 @@ exploit is a normal issue with the `security` label.
   D-150). Tested against the formulas of a cantilever beam.
 - The force can be rescaled in the viewer when the calculation declares itself linear (D-186).
 - Exporting the assembly as MJCF, or as USD with physics, with the shapes of its parts, its joints, masses and motors, and
-  comparing it with what `simula` weighed before leaving it ([`trabajadores/README.md`](trabajadores/README.md), section
+  comparing it with what `simula` weighed before leaving it ([`workers/README.md`](workers/README.md), section
   *Export*).
 
 **Missing**
@@ -195,22 +195,22 @@ exploit is a normal issue with the `security` label.
 - Opening it from the app in MuJoCo, Newton, Isaac Sim and Isaac Lab. They are separate programs that each person
   installs; what comes out of them is a *demo*, never a check (D-309).
 
-**How to start:** [`trabajadores/README.md`](trabajadores/README.md) (sections *Generate* and *Export*), then
-`bash trabajadores/montar_gmsh.sh` and `bash trabajadores/probar.sh`.
+**How to start:** [`workers/README.md`](workers/README.md) (sections *Generate* and *Export*), then
+`bash workers/montar_gmsh.sh` and `bash workers/probar.sh`.
 
 ## Docs and translations
 
 **Done**
 - All the documentation is in English (D-300): this page, the `README.md` of each folder, [`docs/`](docs/), the agent
-  skill ([`habilidad/`](habilidad/)), `CONTRIBUTING.md`, `SECURITY.md` and the issue templates.
-- Every design decision with its reason in [`DECISIONES.md`](DECISIONES.md).
+  skill ([`skill/`](skill/)), `CONTRIBUTING.md`, `SECURITY.md` and the issue templates.
+- Every design decision with its reason in [`DECISIONS.md`](DECISIONS.md).
 
 **Missing**
 - The code identifiers and comments are in Spanish, and so are the terminal output and the receipts' messages. Renaming
   identifiers that are part of the public contracts (field names, codes) is a contract change with new versions, so it
   is not done for the beta (D-300).
 - [`docs/esquema.md`](docs/esquema.md) dates from before the agent engine (19-12-2026); for the engine, see
-  [`contratos/ventana/MOTOR.md`](contratos/ventana/MOTOR.md).
+  [`contracts/ventana/MOTOR.md`](contracts/ventana/MOTOR.md).
 
 **How to start:** look for `area/docs` issues. Translating the comments of one small module is a good first change:
 open an issue first, so two people do not translate the same file.
@@ -221,7 +221,7 @@ open an issue first, so two people do not translate the same file.
 - The datasheet format `talos-ficha/1` (D-051): every value says where it comes from (manufacturer document or published measurement, measured,
   assumed, not published or not read); the component's envelope as simple boxes and cylinders, its fixings, the zones
   that must stay free (D-068) and its actuator data.
-- One datasheet: the ROBOTIS XL330-M288-T servo ([`fichas/xl330-m288-t.json`](fichas/xl330-m288-t.json)).
+- One datasheet: the ROBOTIS XL330-M288-T servo ([`datasheets/xl330-m288-t.json`](datasheets/xl330-m288-t.json)).
 
 **Missing**
 - More datasheets of common bought components.
@@ -231,19 +231,19 @@ open an issue first, so two people do not translate the same file.
 - Electrical data in the datasheet (voltage, current, pins), needed by `alimenta`; it comes with the selector.
 - A parts list (bill of materials) is not built or designed yet: start with an idea issue.
 
-**How to start:** copy the structure of [`fichas/xl330-m288-t.json`](fichas/xl330-m288-t.json), check it against
-[`contratos/ficha.schema.json`](contratos/ficha.schema.json) and run `python3 -m unittest discover -s contratos/pruebas`.
+**How to start:** copy the structure of [`datasheets/xl330-m288-t.json`](datasheets/xl330-m288-t.json), check it against
+[`contracts/ficha.schema.json`](contracts/ficha.schema.json) and run `python3 -m unittest discover -s contracts/pruebas`.
 Manufacturer CAD files never go into the repository.
 
 ## Packaging
 
 **Done**
 - AppImage and `.deb` with the TALOS programs inside (D-145). `talos preparar` downloads its own Python 3.10 and the
-  wheels pinned with their sha256 in [`instalacion/entorno.json`](instalacion/entorno.json), without admin rights;
+  wheels pinned with their sha256 in [`install/entorno.json`](install/entorno.json), without admin rights;
   `talos revisar` says what is installed and what is missing; `talos ejemplo` creates a project for the five checks
   (`se_imprime` needs Bambu Studio).
 - The packages carry the licence texts of what goes inside them, Rust crates included, and are not built if one is
-  missing ([`ventana/LICENCIAS.md`](ventana/LICENCIAS.md)). An inventory of the Python that `talos preparar`
+  missing ([`app/LICENCIAS.md`](app/LICENCIAS.md)). An inventory of the Python that `talos preparar`
   downloads ([`docs/licencias-python.md`](docs/licencias-python.md)).
 
 **Missing**
@@ -253,7 +253,7 @@ Manufacturer CAD files never go into the repository.
   [`docs/licencias-python.md`](docs/licencias-python.md).
 - Linux x86_64 only; packages are not signed and do not update themselves. Other platforms are not decided.
 
-**How to start:** [`instalacion/README.md`](instalacion/README.md) and [`ventana/README.md`](ventana/README.md).
+**How to start:** [`install/README.md`](install/README.md) and [`app/README.md`](app/README.md).
 
 ## CI and tooling
 

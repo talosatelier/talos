@@ -39,9 +39,12 @@ This is a small team: an answer can take some days. A short reminder in the issu
 
 - **Issues, pull requests and reviews are written in English**, so that everyone can follow them.
 - **Documentation** is in English.
-- **Code:** identifiers and comments are in Spanish for now, like the rest of the codebase. Follow the language of the
-  file you are editing; a new file follows its neighbours.
-- **Commit messages:** English or Spanish.
+- **Code:** new code is in English, names and comments, also in a file that is still in Spanish. Most of the
+  codebase is: do not translate it in the same pull request as another change. The names that others already use
+  (commands, fields and codes of the contracts, file names) stay as they are until they are renamed all at once.
+- **New text that a person reads** (terminal, receipts, app) is in English too, even next to messages still in Spanish.
+  In the app, add it in both languages.
+- **Commit messages, branch names and new rows of [`DECISIONS.md`](DECISIONS.md)** are in English.
 
 ## Setting up
 
@@ -50,7 +53,7 @@ Linux x86_64. You need `git`, a C compiler and linker (on Ubuntu, `build-essenti
 by itself), Python 3.10, Node ≥ 22.18 and `bubblewrap` (`bwrap`: the agent engine does not start without it).
 [`uv`](https://docs.astral.sh/uv/) is optional; with it, the Python environment is built with `uv venv --python 3.10`,
 which can download Python 3.10 (Ubuntu 24.04 does not ship it); without it, with `python3.10 -m venv`. Bambu Studio
-(AppImage) is needed only for `se_imprime`, and gmsh only for simulations (`bash trabajadores/montar_gmsh.sh`). The
+(AppImage) is needed only for `se_imprime`, and gmsh only for simulations (`bash workers/montar_gmsh.sh`). The
 [README](README.md) (section *From source*) shows how to build and run from source.
 
 Without a desktop, Ubuntu also needs the libraries the README names (`libgl1 libxrender1` for the checks' tests).
@@ -68,27 +71,27 @@ aa-exec -p talos-electron -- bash scripts/check.sh
 
 - One task per pull request, linked to its issue if it has one (`Closes #123`).
 - Run the same checks as CI before opening it, from the repository root and in this order (the Python environment
-  that `trabajadores/probar.sh` sets up in `.venv/` is needed by `scripts/check.sh`, and the checks' tests use the
+  that `workers/probar.sh` sets up in `.venv/` is needed by `scripts/check.sh`, and the checks' tests use the
   `talos` binary that `scripts/check.sh` builds):
 
   ```sh
   python3 scripts/prohibidos.py                       # after committing: it checks HEAD
   python3 -m unittest discover -s scripts/pruebas
-  bash trabajadores/probar.sh --solo-montar           # sets up .venv/ (Python 3.10 and the pinned libraries)
-  .venv/bin/python -m unittest discover -s contratos/pruebas   # .venv/ already has jsonschema
+  bash workers/probar.sh --solo-montar                # sets up .venv/ (Python 3.10 and the pinned libraries)
+  .venv/bin/python -m unittest discover -s contracts/pruebas   # .venv/ already has jsonschema
   bash scripts/check.sh                               # Rust core: cargo fmt, clippy and tests
-  bash trabajadores/probar.sh                         # Python checks' tests
-  cd ventana && npm ci                                # the browser tests also need, once: npx playwright install chromium
+  bash workers/probar.sh                              # Python checks' tests
+  cd app && npm ci                                    # the browser tests also need, once: npx playwright install chromium
   bash probar.sh --sin-instalar                       # desktop app (includes browser and Electron tests)
   ```
 
-- **The browser and Electron tests of the app do not run in CI.** If your change touches `ventana/`, paste the result
+- **The browser and Electron tests of the app do not run in CI.** If your change touches `app/`, paste the result
   of `bash probar.sh --sin-instalar` in the pull request.
 - If you add a time limit to a test, measure it on two cores (`taskset -c 2,3 <command>`) and leave a wide margin:
   CI runners have been about twice as slow as that.
 - Say in the description what you could **not** test.
 - Nothing goes directly to `main`; every change goes through a pull request.
-- Design decisions are recorded in [`DECISIONES.md`](DECISIONES.md) with their reason. If your change makes one, say
+- Design decisions are recorded in [`DECISIONS.md`](DECISIONS.md) with their reason. If your change makes one, say
   so in the pull request description, with the reason; it will be added there.
 
 ## What never goes into the repository

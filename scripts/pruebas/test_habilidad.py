@@ -1,4 +1,4 @@
-"""Pruebas de habilidad/ contra los contratos.
+"""Pruebas de skill/ contra los contratos.
 
 La habilidad nombra órdenes, campos de entrada, códigos y rutas de contratos. Si un contrato cambia y la
 habilidad no, el agente que la lee recibe instrucciones falsas: estas pruebas lo cazan.
@@ -7,7 +7,7 @@ La habilidad va por etapas (D-097): SKILL.md es la entrada y remite a los ficher
 recibos.md, plantilla/). Lo que se comprueba de lo que nombra se comprueba en todos ellos; README.md no es para el agente.
 
 Por defecto leen la habilidad y los contratos del repo; para probar otra copia:
-TALOS_HABILIDAD=<ruta de un SKILL.md, con lo demás en su carpeta> y TALOS_CONTRATOS=<carpeta con la forma de contratos/>.
+TALOS_HABILIDAD=<ruta de un SKILL.md, con lo demás en su carpeta> y TALOS_CONTRATOS=<carpeta con la forma de contracts/>.
 """
 
 import json
@@ -17,16 +17,16 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-HABILIDAD = Path(os.environ.get("TALOS_HABILIDAD", RAIZ / "habilidad" / "SKILL.md"))
-CONTRATOS = Path(os.environ.get("TALOS_CONTRATOS", RAIZ / "contratos"))
-TRABAJADORES = RAIZ / "trabajadores" / "talos_trabajadores"
+HABILIDAD = Path(os.environ.get("TALOS_HABILIDAD", RAIZ / "skill" / "SKILL.md"))
+CONTRATOS = Path(os.environ.get("TALOS_CONTRATOS", RAIZ / "contracts"))
+TRABAJADORES = RAIZ / "workers" / "talos_trabajadores"
 # Lo que se lee de una vez: la entrada, en una pantalla larga; cada fichero, en una página.
 MAX_LINEAS_ENTRADA = 60
 MAX_LINEAS = 70
 MAX_LINEAS_PROYECTO = 60   # PROYECTO.md: lo que lee cada agente que llega (la misma cifra que `talos etapas`)
 MAX_LINEAS_PLANTILLA = 25  # una etapa de la plantilla, de una pantalla como mucho
 # Caracteres de los manuales de una etapa (SKILL.md, su fichero y, en la 3 y la 4, recibos.md) sin las respuestas de
-# `explicar`, que se miden en nucleo/talos-mcp/tests/. Unos 7 000 tokens: en la transcripción de C9 este texto salió a
+# `explicar`, que se miden en core/talos-mcp/tests/. Unos 7 000 tokens: en la transcripción de C9 este texto salió a
 # 2,15 caracteres por token.
 MAX_CARACTERES_ETAPA = 15000
 ETAPAS = {1: ("1-encargo", ()), 2: ("2-forma", ()), 3: ("3-piezas", ("se_imprime", "medir")),
@@ -45,8 +45,8 @@ OTROS_NOMBRES = {
     "a_mirar",             # recibo.schema.json, veredicto y datos.a_mirar
     "no_evaluable",        # recibo.schema.json, veredicto (lo cruza con el enum la prueba de «Leer un recibo»)
     "punto_mm",            # cargas.schema.json y datos de aguanta
-    "carpeta_base",        # adaptador MCP, argumento de cada herramienta (nucleo/talos-mcp)
-    "motor_de_malla",      # contratos/ordenes/encaja.json, datos.motor_de_malla (desde 0.5.0, F2b)
+    "carpeta_base",        # adaptador MCP, argumento de cada herramienta (core/talos-mcp)
+    "motor_de_malla",      # contracts/ordenes/encaja.json, datos.motor_de_malla (desde 0.5.0, F2b)
     "sin_ejecutor",        # nucleo/explicacion.schema.json, lista de órdenes sin ejecutor
     "actuador_cuerpo_en",  # conjunto.schema.json, juntas[].actuador_cuerpo_en (D-070)
     "secciones_por_pieza", # datos de aguanta, qué piezas tienen secciones calculadas (D-072)
@@ -107,7 +107,7 @@ def entre_acentos(texto):
 
 
 def es_ruta_de_contratos(trozo):
-    return re.fullmatch(r"contratos/[\w./-]+", trozo) is not None
+    return re.fullmatch(r"contracts/[\w./-]+", trozo) is not None
 
 
 def seccion(texto, titulo):
@@ -143,7 +143,7 @@ class Habilidad(unittest.TestCase):
         cls.recibo = leer_json(CONTRATOS / "recibo.schema.json")
 
     def entrada(self, orden):
-        self.assertIn(orden, self.ordenes, f"«{orden}» no es una orden declarada en contratos/ordenes/")
+        self.assertIn(orden, self.ordenes, f"«{orden}» no es una orden declarada en contracts/ordenes/")
         e = self.ordenes[orden]["entrada"]
         return set(e["properties"]), set(e.get("required", []))
 
@@ -155,7 +155,7 @@ class Habilidad(unittest.TestCase):
         self.assertTrue(campos.get("description", "").strip(), "la cabecera no trae description")
 
     def test_nombra_todas_las_ordenes_declaradas(self):
-        self.assertTrue(self.ordenes, "contratos/ordenes/ no tiene declaraciones")
+        self.assertTrue(self.ordenes, "contracts/ordenes/ no tiene declaraciones")
         nombradas = set(entre_acentos(sin_bloques_de_codigo(self.texto)))
         faltan = sorted(set(self.ordenes) - nombradas)
         self.assertFalse(faltan, f"la habilidad no nombra estas órdenes: {faltan}")
@@ -226,7 +226,7 @@ class Habilidad(unittest.TestCase):
         self.assertRegex(etapa, r"`agujero_sin_comprobar`[^.]*`paso`[^.]*`diametro_agujero_mm`")
 
     def test_las_rutas_de_contratos_que_nombra_existen(self):
-        # Quien lee la habilidad instalada no tiene el repositorio: lo que haga falta de contratos/ se pide a `explicar`.
+        # Quien lee la habilidad instalada no tiene el repositorio: lo que haga falta de contracts/ se pide a `explicar`.
         for nombre, texto in self.ficheros.items():
             with self.subTest(fichero=nombre):
                 self.assertEqual([t for t in entre_acentos(texto) if es_ruta_de_contratos(t)], [])
@@ -275,7 +275,7 @@ class Habilidad(unittest.TestCase):
         self.assertIn("avisos", entre_acentos(seccion(self.entrada_md, "Which stage is next")))
 
     def test_lo_que_talos_no_sabe_comprobar_se_dice_con_la_linea_que_busca_etapas(self):
-        etapas = (RAIZ / "nucleo" / "talos-ventana" / "src" / "etapas.rs").read_text(encoding="utf-8")
+        etapas = (RAIZ / "core" / "talos-ventana" / "src" / "etapas.rs").read_text(encoding="utf-8")
         self.assertIn('format!("- Sin comprobar: {} sobre {}", c.orden, c.sobre)', etapas)
         self.assertRegex(self.manuales["etapas/5-informe.md"], r"`- Sin comprobar: <command> sobre <assembly>\.json: <[^>]+>`")
 

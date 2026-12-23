@@ -9,7 +9,7 @@ Closes #
 ## How I tested it
 
 <!-- Exact commands and their result. The CI commands are in CONTRIBUTING.md (section "Pull requests").
-     If you touched ventana/, paste the result of `bash probar.sh --sin-instalar`: those tests do not run in CI. -->
+     If you touched app/, paste the result of `bash probar.sh --sin-instalar`: those tests do not run in CI. -->
 
 ## What I could not test
 
@@ -18,7 +18,7 @@ Closes #
 ## Design decisions
 
 <!-- Did this change make a design decision (a rule, a threshold, a format)? Say what and why; it will be recorded in
-     DECISIONES.md. Otherwise write "None". -->
+     DECISIONS.md. Otherwise write "None". -->
 
 ## AI tools used
 

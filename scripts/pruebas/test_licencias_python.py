@@ -16,10 +16,10 @@ def fijadas(ruta: str) -> set:
 
 class LicenciasPython(unittest.TestCase):
     def test_hay_una_fila_por_cada_paquete_fijado_y_ninguna_de_mas(self):
-        python = json.loads((RAIZ / "instalacion" / "entorno.json").read_text(encoding="utf-8"))["python"]
+        python = json.loads((RAIZ / "install" / "entorno.json").read_text(encoding="utf-8"))["python"]
         quiere = {(python["nombre"], python["version"])}
-        for ruta in (*(f"trabajadores/requirements{x}.lock" for x in ("", "-pruebas", "-gmsh")),
-                     "contratos/pruebas/requisitos.txt"):
+        for ruta in (*(f"workers/requirements{x}.lock" for x in ("", "-pruebas", "-gmsh")),
+                     "contracts/pruebas/requisitos.txt"):
             suyas = fijadas(ruta)
             self.assertTrue(suyas, ruta)
             quiere |= suyas

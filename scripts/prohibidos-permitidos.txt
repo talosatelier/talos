@@ -1,6 +1,6 @@
 # Excepciones de scripts/prohibidos.py: una ruta por línea, con la decisión que la ampara.
-# Formato: ruta  # D-NNN   (sin decisión, o con una que no está en DECISIONES.md, el guion sale con 2)
+# Formato: ruta  # D-NNN   (sin decisión, o con una que no está en DECISIONS.md, el guion sale con 2)
 # Una excepción libra a esa ruta exacta de TODAS las reglas.
-marca/talos-icono.jpeg  # D-014
-marca/talos-ilustracion.jpeg  # D-014
+brand/talos-icono.jpeg  # D-014
+brand/talos-ilustracion.jpeg  # D-014
 docs/media/demo-poster.jpg  # D-290

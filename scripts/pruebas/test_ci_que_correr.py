@@ -18,7 +18,7 @@ TODO = {"motor", "ventana"}
 
 class Decidir(unittest.TestCase):
     def test_solo_documentos_no_corre_nada_largo(self):
-        self.assertEqual(C.decidir(["docs/esquema.md", "DECISIONES.md", "README.md", "contratos/ventana/AGENTES.md"]), set())
+        self.assertEqual(C.decidir(["docs/esquema.md", "DECISIONS.md", "README.md", "contracts/app/AGENTES.md"]), set())
 
     def test_portada_y_plantillas_de_github_no_corren_nada_largo(self):
         self.assertEqual(C.decidir(["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "ROADMAP.md",
@@ -38,17 +38,17 @@ class Decidir(unittest.TestCase):
         self.assertEqual(sin_clasificar, set())
 
     def test_la_ventana_no_arrastra_al_motor(self):
-        self.assertEqual(C.decidir(["ventana/src/App.tsx", "marca/talos-icono.jpeg", "ventana/LICENCIAS.md"]), {"ventana"})
+        self.assertEqual(C.decidir(["app/src/App.tsx", "brand/talos-icono.jpeg", "app/LICENCIAS.md"]), {"ventana"})
 
     def test_el_motor_no_arrastra_a_la_ventana(self):
-        for f in ("probetas/solido_ele.py", "scripts/check.sh", "scripts/dibujar_conjunto.py", "scripts/rasterizar.py"):
+        for f in ("test_parts/solido_ele.py", "scripts/check.sh", "scripts/dibujar_conjunto.py", "scripts/rasterizar.py"):
             with self.subTest(f):
                 self.assertEqual(C.decidir([f]), {"motor"})
 
     def test_lo_que_usan_los_dos_toca_a_los_dos(self):
-        # nucleo/ y trabajadores/: el `talos` y el .venv con los que trabaja el agente encerrado en las pruebas de la ventana.
-        for f in ("contratos/ordenes/medir.json", "fichas/xl330-m288-t.json", "nucleo/talos/src/main.rs",
-                  "rust-toolchain.toml", "trabajadores/probar.sh", "trabajadores/requirements.lock"):
+        # core/ y workers/: el `talos` y el .venv con los que trabaja el agente encerrado en las pruebas de la ventana.
+        for f in ("contracts/ordenes/medir.json", "datasheets/xl330-m288-t.json", "core/talos/src/main.rs",
+                  "rust-toolchain.toml", "workers/probar.sh", "workers/requirements.lock"):
             with self.subTest(f):
                 self.assertEqual(C.decidir([f]), TODO)
 
@@ -61,7 +61,7 @@ class Decidir(unittest.TestCase):
         self.assertEqual(C.decidir([]), TODO)
 
     def test_un_documento_no_tapa_un_cambio_de_codigo(self):
-        self.assertEqual(C.decidir(["docs/plan.md", "probetas/solido_ele.py"]), {"motor"})
+        self.assertEqual(C.decidir(["docs/plan.md", "test_parts/solido_ele.py"]), {"motor"})
 
     def test_toda_carpeta_del_repo_esta_clasificada(self):
         salida = subprocess.run(["git", "-C", str(RAIZ), "ls-files"], capture_output=True, text=True, check=True).stdout
@@ -101,14 +101,14 @@ class Orden(unittest.TestCase):
         self.escribir("docs/ñandú con espacio.md", "b")
         r = self.correr(self.base)
         self.assertEqual((r.returncode, r.stdout), (0, "motor=no\nventana=no\n"))
-        self.escribir("ventana/x.ts", "c")
+        self.escribir("app/x.ts", "c")
         self.assertEqual(self.correr(self.base).stdout, "motor=no\nventana=si\n")
 
     def test_un_fichero_movido_cuenta_en_su_sitio_viejo(self):
-        self.escribir("probetas/a.py", "a = 1\n" * 30)
+        self.escribir("test_parts/a.py", "a = 1\n" * 30)
         base = self.git("rev-parse", "HEAD")
         (self.repo / "docs").mkdir()
-        self.git("mv", "probetas/a.py", "docs/a.md")
+        self.git("mv", "test_parts/a.py", "docs/a.md")
         self.git("commit", "-q", "-m", "mover")
         self.assertEqual(self.correr(base).stdout, "motor=si\nventana=no\n")
 

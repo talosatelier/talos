@@ -2,8 +2,8 @@
 
 The desktop app runs agents with its own engine. If you prefer your usual program (Claude Code, Codex, Grok Build, Hermes…),
 you can give it the TALOS commands over MCP and keep seeing the result in the desktop app. The design is in
-[`contratos/ventana/MOTOR.md`](../contratos/ventana/MOTOR.md) (section 5) and decision D-247 of
-[`DECISIONES.md`](../DECISIONES.md).
+[`contracts/ventana/MOTOR.md`](../contracts/ventana/MOTOR.md) (section 5) and decision D-247 of
+[`DECISIONS.md`](../DECISIONS.md).
 
 ## How
 
