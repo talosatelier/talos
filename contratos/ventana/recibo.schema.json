@@ -11,6 +11,6 @@
     "ruta": { "type": "string" },
     "al_dia": { "type": "boolean" },
     "cotejo": { "enum": ["publicado", "distinto", "sin_trabajo", "sin_estado", "no_cabe"] },
-    "recibo": { "description": "El JSON entero del recibo, tal cual (talos-recibo/1).", "type": "object" }
+    "recibo": { "description": "The whole JSON of the receipt, unchanged (talos-recibo/1).", "type": "object" }
   }
 }

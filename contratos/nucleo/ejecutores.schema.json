@@ -1,30 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-ejecutores/1",
-  "title": "Fichero de ejecutores: cómo corre el núcleo cada orden",
-  "description": "Lo escribe quien instala TALOS (no la petición) y se da con TALOS_EJECUTORES o --ejecutores. Si no cumple esto, «lanzar» no arranca nada (ejecutores_invalidos). Se lee como mucho 1 MiB.",
+  "title": "Executors file: how the core runs each command",
+  "description": "Written by whoever installs TALOS (not by the request) and given with TALOS_EJECUTORES or --ejecutores. If it does not comply with this, `lanzar` starts nothing (ejecutores_invalidos). At most 1 MiB is read.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "ordenes"],
   "properties": {
     "formato": { "const": "talos-ejecutores/1" },
     "turnos": {
-      "description": "Trabajos a la vez en esta carpeta de estado. Por defecto 1.",
+      "description": "Jobs at the same time in this state folder. Default 1.",
       "type": "integer",
       "minimum": 1,
       "maximum": 64
     },
     "permitir_sin_tope": {
-      "description": "Solo con true corre un trabajo si no se puede poner el tope de memoria. Por defecto false.",
+      "description": "Only with true does a job run if the memory limit cannot be set. Default false.",
       "type": "boolean"
     },
     "entrada_max_mb": {
-      "description": "Tope de la suma de las entradas de una petición, en MiB (D-034). Por defecto 512.",
+      "description": "Limit for the sum of a request's inputs, in MiB (D-034). Default 512.",
       "type": "integer",
       "minimum": 1
     },
     "registro_max_mb": {
-      "description": "Tope de la salida del trabajador guardada en registro.log, en MiB. Por defecto 64.",
+      "description": "Limit for the worker's output kept in registro.log, in MiB. Default 64.",
       "type": "integer",
       "minimum": 1
     },
@@ -37,13 +37,13 @@
         "required": ["version", "argv", "memoria_max_mb", "tiempo_max_s"],
         "properties": {
           "version": {
-            "description": "Entra en el id del trabajo: cambiarla vuelve a ejecutar la misma petición. 0.0.0 es la de una orden desconocida.",
+            "description": "Part of the job id: changing it runs the same request again. 0.0.0 is the version of an unknown command.",
             "type": "string",
             "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
             "not": { "const": "0.0.0" }
           },
           "argv": {
-            "description": "El trabajador se lanza con argv + [ruta de peticion.json, carpeta de salida].",
+            "description": "The worker is launched with argv + [path of peticion.json, output folder].",
             "type": "array",
             "minItems": 1,
             "prefixItems": [{ "type": "string", "minLength": 1, "pattern": "^[^\\u0000]+$" }],
@@ -52,7 +52,7 @@
           "memoria_max_mb": { "type": "integer", "minimum": 1 },
           "tiempo_max_s": { "type": "integer", "minimum": 1 },
           "entorno": {
-            "description": "Variables que recibe el trabajador además de PATH, HOME, LANG, TZ, LC_* y TMPDIR (que es la carpeta tmp/ del trabajo).",
+            "description": "Variables the worker receives besides PATH, HOME, LANG, TZ, LC_* and TMPDIR (which is the job's tmp/ folder).",
             "type": "array",
             "items": { "type": "string", "pattern": "^[^=\\u0000]+$" }
           }

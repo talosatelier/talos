@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-peticion/1",
-  "title": "Petición que recibe «talos lanzar»",
-  "description": "Lo que manda quien lanza. El núcleo además rechaza (peticion_invalida) lo que un esquema no puede decir: claves repetidas en cualquier nivel, números que no se representan sin pérdida en doble precisión (valor absoluto de más de 2^53, o un decimal que cambia al pasar por f64) y entradas cuyo enlace simbólico sale de la carpeta base. `1`, `1.0` y `1e0` son el mismo valor y el trabajador recibe `1`.",
+  "title": "Request that `talos lanzar` receives",
+  "description": "What the caller sends. The core also rejects (peticion_invalida) what a schema cannot say: repeated keys at any level, numbers that cannot be represented without loss in double precision (absolute value over 2^53, or a decimal that changes when it goes through f64) and inputs whose symbolic link leaves the base folder. `1`, `1.0` and `1e0` are the same value and the worker receives `1`.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "orden"],
@@ -10,7 +10,7 @@
     "formato": { "const": "talos-peticion/1" },
     "orden": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
     "entradas": {
-      "description": "Ficheros que lee la orden. El núcleo copia cada uno al trabajo y calcula su huella: el id depende del papel y la huella, no de la ruta. El orden cuenta.",
+      "description": "Files the command reads. The core copies each one to the job and works out its fingerprint: the id depends on the role and the fingerprint, not on the path. The order matters.",
       "type": "array",
       "items": {
         "type": "object",
@@ -19,7 +19,7 @@
         "properties": {
           "papel": { "type": "string", "minLength": 1 },
           "ruta": {
-            "description": "Relativa a la carpeta desde la que se lanza y dentro de ella (D-023): sin barra inicial, sin `~`, sin unidad ni esquema, sin barras invertidas y sin componentes `..`.",
+            "description": "Relative to the folder it is launched from and inside it (D-023): no leading slash, no `~`, no drive or scheme, no backslashes and no `..` components.",
             "type": "string",
             "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
           }
@@ -27,19 +27,19 @@
       }
     },
     "umbrales": {
-      "description": "Umbrales pedidos, con su origen. Tienen que volver en el recibo con el mismo valor, unidad y origen. El prefijo `nucleo_` es de los topes que pone el núcleo.",
+      "description": "Requested thresholds, with their origin. They have to come back in the receipt with the same value, unit and origin. The `nucleo_` prefix is for the limits the core sets.",
       "type": "object",
       "propertyNames": { "not": { "pattern": "^nucleo_" } },
       "additionalProperties": { "$ref": "#/$defs/umbral" }
     },
     "parametros": {
-      "description": "Lo propio de la orden; el núcleo no lo mira (salvo para el id).",
+      "description": "What is specific to the command; the core does not look at it (except for the id).",
       "type": "object"
     }
   },
   "$defs": {
     "umbral": {
-      "description": "El mismo umbral que en contratos/recibo.schema.json.",
+      "description": "The same threshold as in contratos/recibo.schema.json.",
       "type": "object",
       "additionalProperties": false,
       "required": ["valor", "origen"],

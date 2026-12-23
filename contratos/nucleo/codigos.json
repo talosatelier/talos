@@ -1,229 +1,229 @@
 {
   "formato": "talos-codigos-nucleo/1",
-  "descripcion": "Lista cerrada de los códigos del núcleo, comunes a toda orden. Con veredicto: van en un recibo del núcleo (completo false, con que_si_funcionaria). Con «error»: van en un talos-estado/1 con estado «error» (código de salida 3), sin trabajo. Un código no cambia de significado. Una prueba del núcleo comprueba que el binario y esta lista coinciden en los dos sentidos.",
+  "descripcion": "Closed list of the core's codes, common to every command. With a verdict: they go in a receipt from the core (completo false, with que_si_funcionaria). With `error`: they go in a talos-estado/1 with estado `error` (exit code 3), without a job. A code never changes its meaning. A test of the core checks that the binary and this list match both ways.",
   "codigos": [
     {
       "codigo": "memoria",
       "veredicto": "no_evaluable",
-      "frase": "El trabajo pasó del tope de memoria y el sistema lo paró.",
-      "que_si_funcionaria": "Subir memoria_max_mb de la orden en el fichero de ejecutores (o pedirla con una entrada más pequeña). Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The job went over the memory limit and the system stopped it.",
+      "que_si_funcionaria": "Raise the command's memoria_max_mb in the executors file (or call it with a smaller input). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "caida",
       "veredicto": "no_evaluable",
-      "frase": "El trabajador o su supervisor acabó sin un recibo válido: murió por una señal, salió con un código distinto de 0 o no escribió recibo.",
-      "que_si_funcionaria": "Mirar registro.log en la carpeta del trabajo y, si el fallo era pasajero o ya está corregido, repetirla. Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The worker or its supervisor ended without a valid receipt: it was killed by a signal, exited with a code other than 0 or did not write a receipt.",
+      "que_si_funcionaria": "Look at registro.log in the job folder and, if the failure was temporary or is already fixed, run it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "tiempo_agotado",
       "veredicto": "no_evaluable",
-      "frase": "El trabajo pasó de su tiempo máximo y se paró.",
-      "que_si_funcionaria": "Subir tiempo_max_s de la orden en el fichero de ejecutores (o pedir menos trabajo). Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The job went over its maximum time and was stopped.",
+      "que_si_funcionaria": "Raise the command's tiempo_max_s in the executors file (or ask for less work). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "cancelado",
       "veredicto": "no_evaluable",
-      "frase": "Se canceló, en cola o mientras corría.",
-      "que_si_funcionaria": "Si se quiere el resultado, repetirla. Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "It was cancelled, while queued or while running.",
+      "que_si_funcionaria": "If you want the result, run it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "recibo_invalido",
       "veredicto": "no_evaluable",
-      "frase": "El trabajador devolvió un recibo que no cumple talos-recibo/1, que no es de esta orden o que trae lo que pone el núcleo.",
-      "que_si_funcionaria": "Corregir el trabajador de la orden para que su recibo cumpla contratos/recibo.schema.json (el detalle está en registro.log). Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The worker returned a receipt that does not comply with talos-recibo/1, that is not from this command or that contains what the core sets.",
+      "que_si_funcionaria": "Fix the command's worker so that its receipt complies with contratos/recibo.schema.json (the details are in registro.log). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "orden_desconocida",
       "veredicto": "rechazado",
-      "frase": "La orden no está en el fichero de ejecutores.",
-      "que_si_funcionaria": "Declarar la orden en el fichero de ejecutores (con su version x.y.z) y volver a lanzar la misma petición con «talos lanzar»: con la versión cambia el id y se ejecuta.",
+      "frase": "The command is not in the executors file.",
+      "que_si_funcionaria": "Declare the command in the executors file (with its version x.y.z) and launch the same request again with `talos lanzar`: with the version, the id changes and it runs.",
       "reintentar": false
     },
     {
       "codigo": "tope_no_disponible",
       "veredicto": "rechazado",
-      "frase": "No se pudo poner el tope de memoria: sin systemd de usuario o sin grupos de control v2 con memory y pids delegados.",
-      "que_si_funcionaria": "Lanzar desde una sesión con systemd de usuario y grupos de control v2 con memory y pids delegados, o poner \"permitir_sin_tope\": true en el fichero de ejecutores. Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The memory limit could not be set: there is no user systemd, or no control groups v2 with memory and pids delegated.",
+      "que_si_funcionaria": "Launch from a session with user systemd and control groups v2 with memory and pids delegated, or set \"permitir_sin_tope\": true in the executors file. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "trabajo_danado",
       "veredicto": "rechazado",
-      "frase": "La petición guardada del trabajo se dañó en disco antes de correrlo.",
-      "que_si_funcionaria": "La petición guardada del trabajo se dañó en disco: al reintentar, el núcleo la vuelve a escribir. Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The job's stored request was damaged on disk before running it.",
+      "que_si_funcionaria": "The job's stored request was damaged on disk: on a retry, the core writes it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "sin_espacio",
       "veredicto": "no_evaluable",
-      "frase": "El disco de la carpeta de estado se llenó mientras corría el trabajo.",
-      "que_si_funcionaria": "Liberar espacio en el disco de la carpeta de estado. Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una petición (sin pedirlo, la misma llamada devuelve este recibo).",
+      "frase": "The disk of the state folder filled up while the job was running.",
+      "que_si_funcionaria": "Free some space on the disk of the state folder. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` with a request (without asking for it, the same call returns this receipt).",
       "reintentar": true
     },
     {
       "codigo": "uso_incorrecto",
       "veredicto": "error",
-      "frase": "La orden se llamó con argumentos que no entiende, o el servidor MCP se arrancó con una raíz que no vale o con su binario, su HOME o una carpeta de su PATH dentro de una raíz.",
-      "que_si_funcionaria": "Seguir el uso que da el mensaje y repetir.",
+      "frase": "The command was called with arguments it does not understand, or the MCP server was started with a root that is not valid, or with its binary, its HOME or a folder of its PATH inside a root.",
+      "que_si_funcionaria": "Follow the usage the message gives and repeat.",
       "reintentar": false
     },
     {
       "codigo": "peticion_invalida",
       "veredicto": "error",
-      "frase": "La petición no se puede leer o no cumple talos-peticion/1; no se escribe ningún trabajo.",
-      "que_si_funcionaria": "Corregir la petición según el mensaje y contratos/nucleo/peticion.schema.json, y volver a lanzarla.",
+      "frase": "The request cannot be read or does not comply with talos-peticion/1; no job is written.",
+      "que_si_funcionaria": "Fix the request according to the message and contratos/nucleo/peticion.schema.json, and launch it again.",
       "reintentar": false
     },
     {
       "codigo": "entrada_ilegible",
       "veredicto": "error",
-      "frase": "Una entrada no existe o no se puede leer.",
-      "que_si_funcionaria": "Comprobar que la ruta existe dentro de la carpeta base (por terminal, la carpeta desde la que se llama; por MCP, «carpeta_base») y que se puede leer, y volver a llamar.",
+      "frase": "An input does not exist or cannot be read.",
+      "que_si_funcionaria": "Check that the path exists inside the base folder (from the terminal, the folder you call from; over MCP, `carpeta_base`) and that it can be read, and call again.",
       "reintentar": false
     },
     {
       "codigo": "entrada_no_admitida",
       "veredicto": "error",
-      "frase": "Una entrada no es un fichero regular dentro de la carpeta base (sale de ella por ruta absoluta, «..» o un enlace; o es una carpeta, una tubería o un dispositivo), o las entradas pasan de los topes de una petición.",
-      "que_si_funcionaria": "Rutas relativas a ficheros regulares que estén dentro de la carpeta base: como mucho 64, y que entre todos no pasen de entrada_max_mb del fichero de ejecutores (512 MiB de serie).",
+      "frase": "An input is not a regular file inside the base folder (it leaves it through an absolute path, `..` or a link; or it is a folder, a pipe or a device), or the inputs go over the limits of a request.",
+      "que_si_funcionaria": "Relative paths to regular files that are inside the base folder: at most 64, and all of them together no larger than entrada_max_mb in the executors file (512 MiB by default).",
       "reintentar": false
     },
     {
       "codigo": "recibo_retocado",
       "veredicto": "error",
-      "frase": "Un recibo que se da como entrada (o uno con el que se hizo ese recibo) no es igual que el que publicó el núcleo: lo han cambiado, o es el recibo en corto. No se lanza nada.",
-      "que_si_funcionaria": "Dar el recibo entero tal como sale, sin tocarlo («talos estado <id>» lo vuelve a dar; por MCP se copia de «recibo.ruta»), o repetir la orden que dice el mensaje y usar su recibo.",
+      "frase": "A receipt given as an input (or one that receipt was made with) is not the same as the one the core published: it has been changed, or it is the short receipt. Nothing is launched.",
+      "que_si_funcionaria": "Give the whole receipt exactly as it comes out, without touching it (`talos estado <id>` gives it again; over MCP it is copied from `recibo.ruta`), or repeat the command the message names and use its receipt.",
       "reintentar": false
     },
     {
       "codigo": "recibo_sin_trabajo",
       "veredicto": "error",
-      "frase": "El trabajo de un recibo que se da como entrada (o de uno con el que se hizo) no está en esta carpeta de estado: se hizo en otro equipo o con otra carpeta de estado, o se borró; o el fichero no es un recibo publicado por TALOS. No dice que esté retocado: aquí no se puede saber. No se lanza nada.",
-      "que_si_funcionaria": "Repetir aquí la orden que dice el mensaje y usar su recibo, o llamar con la misma carpeta de estado (TALOS_ESTADO) con la que se hizo.",
+      "frase": "The job of a receipt given as an input (or of one it was made with) is not in this state folder: it was made on another computer or with another state folder, or it was deleted; or the file is not a receipt published by TALOS. This does not say it was tampered with: there is no way to know from here. Nothing is launched.",
+      "que_si_funcionaria": "Repeat here the command the message names and use its receipt, or call with the same state folder (TALOS_ESTADO) it was made with.",
       "reintentar": false
     },
     {
       "codigo": "recibo_sin_contrastar",
       "veredicto": "error",
-      "frase": "No se ha podido comparar un recibo que se da como entrada (o uno con el que se hizo) con el publicado: su trabajo está en la carpeta de estado, pero no se lee, está dañado, es de otra versión o aún no ha publicado su recibo. No se lanza nada.",
-      "que_si_funcionaria": "Mirar el motivo en el mensaje. Si su trabajo sigue en curso, esperar a que acabe («estado»); si no, repetir la orden que dice el mensaje (pidiendo reintentar si contesta que el estado es de otra versión) y usar su recibo.",
+      "frase": "A receipt given as an input (or one it was made with) could not be compared with the published one: its job is in the state folder, but it cannot be read, is damaged, is from another version or has not published its receipt yet. Nothing is launched.",
+      "que_si_funcionaria": "Look at the reason in the message. If its job is still in progress, wait for it to finish (`estado`); if not, repeat the command the message names (asking to retry if it answers that the state is from another version) and use its receipt.",
       "reintentar": false
     },
     {
       "codigo": "recibo_no_cabe",
       "veredicto": "error",
-      "frase": "Un recibo que se da como entrada, o el que publicó su trabajo, pasa del tope de lectura (32 MiB): no se lee. No se lanza nada.",
-      "que_si_funcionaria": "Mirar que el fichero sea el recibo: ninguno de TALOS ocupa tanto. Repetir la orden que dice el mensaje y usar su recibo tal como sale.",
+      "frase": "A receipt given as an input, or the one its job published, is over the read limit (32 MiB): it is not read. Nothing is launched.",
+      "que_si_funcionaria": "Check that the file is the receipt: no TALOS receipt is that large. Repeat the command the message names and use its receipt exactly as it comes out.",
       "reintentar": false
     },
     {
       "codigo": "carpeta_base_no_permitida",
       "veredicto": "error",
-      "frase": "Por MCP, «carpeta_base» no es una ruta absoluta sin «..» bajo una raíz permitida del servidor, o sale de ella por un enlace.",
-      "que_si_funcionaria": "Usar una carpeta que esté dentro de una de las raíces que lista el mensaje. Para otra carpeta, reiniciar el servidor con «talos-mcp --raiz <carpeta>» (sin esa opción, la única raíz es la carpeta en la que arranca).",
+      "frase": "Over MCP, `carpeta_base` is not an absolute path without `..` under an allowed root of the server, or it leaves it through a link.",
+      "que_si_funcionaria": "Use a folder that is inside one of the roots the message lists. For another folder, restart the server with `talos-mcp --raiz <folder>` (without that option, the only root is the folder it starts in).",
       "reintentar": false
     },
     {
       "codigo": "ejecutores_invalidos",
       "veredicto": "error",
-      "frase": "El fichero de ejecutores falta, no se puede leer o no cumple talos-ejecutores/1; o, en el servidor MCP, él o algo de lo que manda ejecutar (el programa, un argumento de su argv o una variable de su entorno) no tiene ruta absoluta o nombra algo de dentro de una raíz permitida.",
-      "que_si_funcionaria": "Dar su ruta con TALOS_EJECUTORES o --ejecutores y corregirlo según el mensaje y contratos/nucleo/ejecutores.schema.json. Para el servidor MCP: el fichero, el programa de cada orden, sus argumentos y su entorno, fuera de las raíces permitidas.",
+      "frase": "The executors file is missing, cannot be read or does not comply with talos-ejecutores/1; or, in the MCP server, the file itself or something it tells it to run (the program, an argument of its argv or a variable of its environment) has no absolute path or names something inside an allowed root.",
+      "que_si_funcionaria": "Give its path with TALOS_EJECUTORES or --ejecutores and fix it according to the message and contratos/nucleo/ejecutores.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
       "reintentar": false
     },
     {
       "codigo": "id_invalido",
       "veredicto": "error",
-      "frase": "El id no es un SHA-256 en hexadecimal.",
-      "que_si_funcionaria": "Usar el id_trabajo que devolvió la orden (o «talos lanzar»): 64 caracteres 0-9a-f.",
+      "frase": "The id is not a SHA-256 in hexadecimal.",
+      "que_si_funcionaria": "Use the id_trabajo the command (or `talos lanzar`) returned: 64 characters 0-9a-f.",
       "reintentar": false
     },
     {
       "codigo": "trabajo_desconocido",
       "veredicto": "error",
-      "frase": "No hay ningún trabajo con ese id en la carpeta de estado (por MCP: ninguno de las raíces de este servidor).",
-      "que_si_funcionaria": "Comprobar que TALOS_ESTADO es la misma que al lanzar, o volver a llamar a la orden.",
+      "frase": "There is no job with that id in the state folder (over MCP: none from the roots of this server).",
+      "que_si_funcionaria": "Check that TALOS_ESTADO is the same as when it was launched, or call the command again.",
       "reintentar": false
     },
     {
       "codigo": "estado_ilegible",
       "veredicto": "error",
-      "frase": "estado.json del trabajo no se puede leer (dañado). Si además hay un recibo.json, no se puede comprobar que lo publicó el núcleo: ni se sirve ni se sustituye.",
-      "que_si_funcionaria": "Volver a preguntar (si el supervisor vive, lo reescribe). Si sigue igual, hace falta una persona: mirar la carpeta del trabajo que dice el mensaje y, para volver a ejecutarlo, borrarla y repetir la llamada.",
+      "frase": "The job's estado.json cannot be read (damaged). If there is also a recibo.json, there is no way to check that the core published it: it is neither served nor replaced.",
+      "que_si_funcionaria": "Ask again (if the supervisor is alive, it rewrites it). If nothing changes, it needs a person: look at the job folder the message names and, to run it again, delete it and repeat the call.",
       "reintentar": false
     },
     {
       "codigo": "estado_de_otra_version",
       "veredicto": "error",
-      "frase": "El estado del trabajo lo escribió otra versión de TALOS (otro formato de estado.json, o campos que este binario no conoce): no se toca nada.",
-      "que_si_funcionaria": "Si el estado es de una versión anterior de TALOS: repetir la misma llamada pidiendo reintentar («talos <orden> <argumentos> --reintentar», «reintentar: true» por MCP); el intento anterior se guarda aparte y se vuelve a ejecutar. Si es de una versión posterior: usar el binario que lanzó el trabajo (terminal y servidor MCP de la misma versión) o una carpeta de estado (TALOS_ESTADO) por versión.",
+      "frase": "The job's state was written by another version of TALOS (another estado.json format, or fields this binary does not know): nothing is touched.",
+      "que_si_funcionaria": "If the state is from an earlier version of TALOS: repeat the same call asking to retry (`talos <command> <arguments> --reintentar`, `reintentar: true` over MCP); the previous attempt is kept aside and it runs again. If it is from a later version: use the binary that launched the job (terminal and MCP server of the same version) or one state folder (TALOS_ESTADO) per version.",
       "reintentar": false
     },
     {
       "codigo": "recibo_ilegible",
       "veredicto": "error",
-      "frase": "Hay un recibo.json que no es el que publicó el núcleo (cambiado, enlace o dañado): no se sirve.",
-      "que_si_funcionaria": "Mirar la carpeta del trabajo que dice el mensaje; para volver a ejecutarlo, borrar esa carpeta y volver a lanzar la petición.",
+      "frase": "There is a recibo.json that is not the one the core published (changed, a link or damaged): it is not served.",
+      "que_si_funcionaria": "Look at the job folder the message names; to run it again, delete that folder and launch the request again.",
       "reintentar": false
     },
     {
       "codigo": "carpeta_estado_invalida",
       "veredicto": "error",
-      "frase": "La carpeta de estado no vale: TALOS_ESTADO relativa, un fichero, un enlace roto, sin permiso de escritura o, en el servidor MCP, dentro de una raíz permitida o con una raíz dentro.",
-      "que_si_funcionaria": "Lo que dice el mensaje: TALOS_ESTADO con la ruta absoluta de una carpeta con permiso de escritura (o un sitio donde se pueda crear). Para el servidor MCP, fuera de sus raíces permitidas y de lo que el agente pueda escribir.",
+      "frase": "The state folder is not valid: TALOS_ESTADO is relative, a file, a broken link, has no write permission or, in the MCP server, is inside an allowed root or has a root inside it.",
+      "que_si_funcionaria": "What the message says: TALOS_ESTADO with the absolute path of a folder with write permission (or a place where one can be created). For the MCP server, outside its allowed roots and outside whatever the agent can write to.",
       "reintentar": false
     },
     {
       "codigo": "sin_espacio",
       "veredicto": "error",
-      "frase": "No queda sitio en el disco de la carpeta de estado para crear el trabajo o copiar sus entradas.",
-      "que_si_funcionaria": "Liberar espacio y volver a llamar.",
+      "frase": "There is no room left on the disk of the state folder to create the job or copy its inputs.",
+      "que_si_funcionaria": "Free some space and call again.",
       "reintentar": false
     },
     {
       "codigo": "reintentar_no_permitido",
       "veredicto": "error",
-      "frase": "Reintentar solo vale con un recibo del núcleo de un código que admite reintentar.",
-      "que_si_funcionaria": "Sin reintentar, la misma llamada devuelve el recibo guardado: un recibo de la operación (pasa, a mirar, falla, rechazado) es su respuesta y no cambia al repetir. Para otro resultado, cambiar lo que se pide.",
+      "frase": "A retry only works with a receipt from the core whose code allows retrying.",
+      "que_si_funcionaria": "Without retrying, the same call returns the stored receipt: a receipt from the operation (passes, to review, fails, rejected) is its answer and does not change when repeated. For another result, change what is asked for.",
       "reintentar": false
     },
     {
       "codigo": "argumentos_invalidos",
       "veredicto": "error",
-      "frase": "Los argumentos de la orden no cumplen su declaración (contratos/ordenes/): el mensaje dice qué campo y por qué; no se lanza nada.",
-      "que_si_funcionaria": "Corregir ese campo y volver a llamar. Los campos de una orden los da «talos explicar <orden>» (en MCP, la herramienta explicar); los de estado, cancelar y explicar, la descripción de cada herramienta.",
+      "frase": "The command's arguments do not comply with its declaration (contratos/ordenes/): the message says which field and why; nothing is launched.",
+      "que_si_funcionaria": "Fix that field and call again. `talos explicar <command>` gives the fields of a command (over MCP, the explicar tool); those of estado, cancelar and explicar are in the description of each tool.",
       "reintentar": false
     },
     {
       "codigo": "orden_sin_ejecutor",
       "veredicto": "error",
-      "frase": "La orden está declarada, pero el fichero de ejecutores no la tiene o la tiene con otra versión que su declaración.",
-      "que_si_funcionaria": "Poner la orden en el fichero de ejecutores con la version de su declaración (la dice «talos explicar <orden>»), o instalar el trabajador de esa versión.",
+      "frase": "The command is declared, but the executors file does not have it or has it with a version other than the one in its declaration.",
+      "que_si_funcionaria": "Put the command in the executors file with the version of its declaration (`talos explicar <command>` says it), or install the worker of that version.",
       "reintentar": false
     },
     {
       "codigo": "declaraciones_invalidas",
       "veredicto": "error",
-      "frase": "Una declaración de orden (de serie o de TALOS_ORDENES_EXTRA) no se puede leer, no cumple contratos/orden.schema.json (entrada cerrada, sin «patternProperties», «x-papel» solo en un campo de primer nivel) o choca con otra.",
-      "que_si_funcionaria": "Corregir o quitar la declaración que dice el mensaje (TALOS_ORDENES_EXTRA es para pruebas) y volver a llamar.",
+      "frase": "A command declaration (built-in or from TALOS_ORDENES_EXTRA) cannot be read, does not comply with contratos/orden.schema.json (closed input, no `patternProperties`, `x-papel` only in a first-level field) or clashes with another one.",
+      "que_si_funcionaria": "Fix or remove the declaration the message names (TALOS_ORDENES_EXTRA is for tests) and call again.",
       "reintentar": false
     },
     {
       "codigo": "demasiadas_ordenes",
       "veredicto": "error",
-      "frase": "Hay más órdenes con ejecutor de las que caben en el adaptador MCP: como mucho 10 herramientas, contando estado, cancelar y explicar (D-007).",
-      "que_si_funcionaria": "Dejar en el fichero de ejecutores de este servidor solo las órdenes que va a usar.",
+      "frase": "There are more commands with an executor than fit in the MCP adapter: at most 10 tools, counting estado, cancelar and explicar (D-007).",
+      "que_si_funcionaria": "Leave in this server's executors file only the commands it is going to use.",
       "reintentar": false
     },
     {
       "codigo": "fallo_interno",
       "veredicto": "error",
-      "frase": "Fallo del propio núcleo, no de la petición ni del trabajo; el detalle va en el mensaje.",
-      "que_si_funcionaria": "Leer el mensaje; si se repite, es un fallo de TALOS: guardar la carpeta del trabajo y avisar.",
+      "frase": "A failure of the core itself, not of the request or the job; the details are in the message.",
+      "que_si_funcionaria": "Read the message; if it happens again, it is a TALOS bug: keep the job folder and report it.",
       "reintentar": false
     }
   ]
