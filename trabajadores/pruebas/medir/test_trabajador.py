@@ -65,7 +65,7 @@ class Trabajador(C.ConCarpeta):
 
     def test_una_peticion_rota_u_otra_orden_no_dejan_recibo_y_salen_con_2(self):
         otra = {**C.montar(self.lanzar, self.base, [("solido", self.solido(C.cubo()))]), "orden": "se_imprime"}
-        for trabajo, palabra in (('{"formato": "talos-trabajo/1", ', "no se lee"), (otra, "se_imprime")):
+        for trabajo, palabra in (('{"formato": "talos-trabajo/1", ', "cannot be read"), (otra, "se_imprime")):
             with self.subTest(palabra=palabra):
                 r = self.correr_proceso(trabajo)
                 self.assertEqual(r.returncode, 2, r.stderr)
@@ -78,7 +78,7 @@ class Trabajador(C.ConCarpeta):
         r = self.correr_proceso(trabajo, previo=("-c", SIN_CADQUERY))
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
-        self.assertIn("falta cadquery", r.stderr)
+        self.assertIn("cadquery is missing", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse((self.salida / "recibo.json").exists())
 

@@ -59,8 +59,8 @@ class Medidas(ConMalla):
         self.assertNotIn("cadquery", nombres)
         self.assertNotIn("OCP", nombres)
         self.assertIn("scipy", nombres)
-        self.assertIn("malla STL", rec["alcance"]["medido_sobre"])
-        self.assertTrue(any("se corte a sí misma" in x for x in rec["alcance"]["no_cubre"]))
+        self.assertIn("STL mesh", rec["alcance"]["medido_sobre"])
+        self.assertTrue(any("does not cut through itself" in x for x in rec["alcance"]["no_cubre"]))
 
     def test_ascii_mide_lo_mismo_que_binario(self):
         v, f = MC.esfera((0, 0, 5), 5.0, 3)
@@ -103,7 +103,7 @@ class Masa(ConMalla):
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("pasa", "medido"))
         self.assertEqual(rec["datos"]["masa"]["valor_g"], 9.5)
         self.assertIn("tolerancia_masa_maciza", rec["umbrales"])
-        self.assertIn("esa malla", rec["alcance"]["medido_sobre"])
+        self.assertIn("that mesh", rec["alcance"]["medido_sobre"])
 
     def test_el_recibo_de_otro_stl_no_vale(self):
         pieza = self.stl(*MC.caja(-10, -10, 0, 10, 10, 20))
@@ -120,7 +120,7 @@ class Masa(ConMalla):
         otra = self.stl(*MC.caja(-10, -10, 0, 10, 10, 21), "mallas/otra.stl")
         rec = self.correr([("solido", pieza), ("malla", otra)], nombre="otra")[0]
         self.assertEqual(rec["codigo"], "malla_de_otro_solido")
-        self.assertIn("con una pieza en STL, la malla es la pieza", rec["mensaje"])
+        self.assertIn("with a part given as an STL, the mesh is the part", rec["mensaje"])
 
     def test_la_tolerancia_de_la_malla_no_se_pide_con_un_stl(self):
         pieza = self.stl(*MC.caja(-10, -10, 0, 10, 10, 20))
@@ -133,14 +133,14 @@ class Rechazos(ConMalla):
         v, f = MC.caja(0, 0, 0, 10, 10, 10)
         rec = self.correr([("solido", self.stl(v, f[1:], "abierta.stl"))], nombre="abierta")[0]
         self.assertEqual(rec["codigo"], "solido_no_cerrado")
-        self.assertTrue(rec["mensaje"].startswith("El STL no trae un sólido cerrado: 3 aristas con un solo triángulo"))
+        self.assertTrue(rec["mensaje"].startswith("El STL no trae un sólido cerrado: 3 edges with only one triangle"))
         rec = self.correr([("solido", self.stl(*MC.juntar((v, f), MC.caja(20, 0, 0, 21, 1, 1)), "dos.stl"))],
                           nombre="dos")[0]
         self.assertEqual((rec["codigo"], rec["mensaje"]), ("varios_solidos", "El STL trae 2 sólidos y una pieza es "
                                                                              "uno solo."))
         rec = self.correr([("solido", self.stl(*MC.al_reves(v, f), "reves.stl"))], nombre="reves")[0]
         self.assertEqual(rec["codigo"], "solido_no_cerrado")
-        self.assertIn("hacia dentro", rec["mensaje"])
+        self.assertIn("inwards", rec["mensaje"])
         rec = self.correr([("solido", self.stl(v, f[:0], "vacio.stl"))], nombre="vacio")[0]
         self.assertEqual(rec["codigo"], "solido_ilegible")
 
@@ -159,7 +159,7 @@ class Rechazos(ConMalla):
             with self.subTest(fichero=nombre):
                 rec = self.correr([("solido", self.stl(v, f, nombre, ascii_))], nombre=nombre)[0]
                 self.assertEqual((rec["codigo"], rec["mensaje"]),
-                                 ("solido_ilegible", "No se puede leer el sólido: es un STL con extensión de STEP."))
+                                 ("solido_ilegible", "No se puede leer el sólido: it is an STL with a STEP extension."))
                 self.assertIn("STL", rec["que_si_funcionaria"])
         rec = self.correr([("solido", self.stl(*MC.juntar((v, f), MC.caja(20, 0, 0, 21, 1, 1)), "dos.stl"))],
                           nombre="dos")[0]
@@ -215,8 +215,8 @@ class CrucesYHuecos(ConMalla):
     def test_el_recibo_dice_que_se_miran_los_cruces_y_lo_que_se_tolera(self):
         rec = self.correr([("solido", self.stl(*MC.pincho(5e-5)))])[0]
         self.assertEqual(rec["codigo"], "medido_sin_masa")
-        [linea] = [x for x in rec["alcance"]["no_cubre"] if "se corte a sí misma" in x]
-        self.assertIn("0,001 mm", linea)
+        [linea] = [x for x in rec["alcance"]["no_cubre"] if "does not cut through itself" in x]
+        self.assertIn("0.001 mm", linea)
 
 
 class LecturaHostil(ConMalla):

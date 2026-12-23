@@ -187,7 +187,7 @@ class FichaRota(unittest.TestCase):
         return self.escribir(ficha)
 
     def test_un_fichero_que_no_esta_o_no_es_json(self):
-        self.assertParaCon(self.t / "no_esta.json", "no existe")
+        self.assertParaCon(self.t / "no_esta.json", "does not exist")
         self.assertParaCon(self.escribir(b"{\"formato\": "), "JSON")
         self.assertParaCon(self.escribir(b"\xff\xfe{}"), "UTF-8")
         self.assertParaCon(self.escribir(XL330.read_bytes()[:-40]), "JSON")

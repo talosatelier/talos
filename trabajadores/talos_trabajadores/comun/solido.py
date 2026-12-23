@@ -69,21 +69,21 @@ def leer_step(camino: Path):
         f.seek(max(0, f.tell() - 1024))
         cola = f.read().rstrip()
     if not cola.endswith(FIN_STEP):
-        raise Parada("solido_ilegible", motivo="el fichero acaba antes de «END-ISO-10303-21;» (está cortado)")
+        raise Parada("solido_ilegible", motivo="the file ends before “END-ISO-10303-21;” (it is cut short)")
     try:
         lector = STEPControl_Reader()
         estado = lector.ReadFile(str(camino))
         if estado != IFSelect_RetDone:
-            raise Parada("solido_ilegible", motivo=f"OCCT no lo lee ({estado.name})")
+            raise Parada("solido_ilegible", motivo=f"OCCT does not read it ({estado.name})")
         if lector.TransferRoots() == 0:
-            raise Parada("solido_ilegible", motivo="OCCT no saca ninguna forma de él")
+            raise Parada("solido_ilegible", motivo="OCCT gets no shape out of it")
         forma = lector.OneShape()
     except Parada:
         raise
     except Exception as e:  # noqa: BLE001 — un error de OCCT al leer es un STEP ilegible, no un trabajo caído
-        raise Parada("solido_ilegible", motivo=f"OCCT falla al leerlo ({type(e).__name__}: {str(e)[:200]})") from e
+        raise Parada("solido_ilegible", motivo=f"OCCT fails to read it ({type(e).__name__}: {str(e)[:200]})") from e
     if forma is None or forma.IsNull():
-        raise Parada("solido_ilegible", motivo="OCCT no saca ninguna forma de él")
+        raise Parada("solido_ilegible", motivo="OCCT gets no shape out of it")
     return forma
 
 
@@ -101,16 +101,16 @@ def un_solido(forma):
     if len(solidos) > 1:
         raise Parada("varios_solidos", n=len(solidos))
     if not solidos:
-        raise Parada("solido_no_cerrado", motivo=f"no trae ningún sólido, solo {len(_todas(forma, TopAbs_FACE))} caras "
-                                                 f"en {len(_todas(forma, TopAbs_SHELL))} cáscaras")
+        raise Parada("solido_no_cerrado", motivo=f"it has no solid, only {len(_todas(forma, TopAbs_FACE))} faces in "
+                                                 f"{len(_todas(forma, TopAbs_SHELL))} shells")
     solido = TopoDS.Solid_s(solidos[0])
     if not all(BRep_Tool.IsClosed_s(c) for c in _todas(solido, TopAbs_SHELL)):
-        raise Parada("solido_no_cerrado", motivo="la cáscara del sólido tiene bordes libres")
+        raise Parada("solido_no_cerrado", motivo="the shell of the solid has free edges")
     if not BRepCheck_Analyzer(solido).IsValid():
-        raise Parada("solido_no_cerrado", motivo="OCCT lo da por no válido (BRepCheck)")
+        raise Parada("solido_no_cerrado", motivo="OCCT says it is not valid (BRepCheck)")
     volumen = _propiedades(solido).Mass()
     if not volumen > 0:
-        raise Parada("solido_no_cerrado", motivo=f"su volumen es {volumen:.6g} mm³")
+        raise Parada("solido_no_cerrado", motivo=f"its volume is {volumen:.6g} mm³")
     return solido
 
 
@@ -147,7 +147,7 @@ def exportar_stl(solido, destino: Path, tolerancia: float, angular: float):
     try:
         if not cq.Shape.cast(solido).exportStl(str(tmp), tolerance=tolerancia, angularTolerance=angular, ascii=False,
                                                relative=False, parallel=False):
-            raise OSError(f"OCCT no escribió la malla {destino.name}")
+            raise OSError(f"OCCT did not write the mesh {destino.name}")
         os.replace(tmp, destino)
     except BaseException:
         tmp.unlink(missing_ok=True)
@@ -157,13 +157,13 @@ def exportar_stl(solido, destino: Path, tolerancia: float, angular: float):
 def leer_stl(camino: Path, ruta: str):
     """La malla de un STL (trimesh, sin tocarla), o Parada("malla_de_otro_solido") si no lo es o no se lee."""
     if Path(ruta).suffix.lower() != ".stl":
-        raise Parada("malla_de_otro_solido", motivo=f"{ruta} no es un STL")
+        raise Parada("malla_de_otro_solido", motivo=f"{ruta} is not an STL")
     try:
         m = trimesh.load(str(camino), file_type="stl", force="mesh", process=False)
     except Exception as e:  # noqa: BLE001 — un STL que no se lee no es la malla de nada
-        raise Parada("malla_de_otro_solido", motivo=f"{ruta} no se lee como STL ({type(e).__name__})") from e
+        raise Parada("malla_de_otro_solido", motivo=f"{ruta} cannot be read as an STL ({type(e).__name__})") from e
     if not isinstance(m, trimesh.Trimesh) or len(m.faces) == 0:
-        raise Parada("malla_de_otro_solido", motivo=f"{ruta} no se lee como STL (sin triángulos)")
+        raise Parada("malla_de_otro_solido", motivo=f"{ruta} cannot be read as an STL (no triangles)")
     return m
 
 
@@ -205,16 +205,16 @@ def comparar_malla(solido, med: dict, m, tolerancia: float, muestra: int) -> dic
         dist.LoadS2(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, p))).Vertex())
         dist.Perform()
         if not dist.IsDone():
-            raise RuntimeError("OCCT no midió la distancia de un vértice de la malla al sólido")
+            raise RuntimeError("OCCT did not measure the distance from a mesh vertex to the solid")
         desvio_vertices = max(desvio_vertices, dist.Value())
     fallos = []
     if desvio_caja > tolerancia + ruido:
-        fallos.append(f"su caja se aparta {desvio_caja:.4g} mm de la del sólido (tolerancia {tolerancia:g} mm)")
+        fallos.append(f"its bounding box is {desvio_caja:.4g} mm off the solid's (tolerance {tolerancia:g} mm)")
     if desvio_volumen > tope_volumen:
-        fallos.append(f"su volumen es {volumen:.6g} mm³ y el del sólido {med['volumen_mm3']:.6g} mm³ (se admiten "
-                      f"±{tope_volumen:.4g} mm³)")
+        fallos.append(f"its volume is {volumen:.6g} mm³ and the solid's is {med['volumen_mm3']:.6g} mm³ "
+                      f"(±{tope_volumen:.4g} mm³ is allowed)")
     if desvio_vertices > tolerancia + ruido:
-        fallos.append(f"hay vértices a {desvio_vertices:.4g} mm de la superficie del sólido (tolerancia "
+        fallos.append(f"some vertices are {desvio_vertices:.4g} mm from the surface of the solid (tolerance "
                       f"{tolerancia:g} mm)")
     if fallos:
         raise Parada("malla_de_otro_solido", motivo="; ".join(fallos))
