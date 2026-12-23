@@ -1,0 +1,719 @@
+"""G-code for each controller, and the two that watch over it: `lint`, which refuses any word the controller does not take or that we never
+write, and `read` + `compare`, which read the file back and look for the moves it was made from. The reader shares nothing with the writer.
+
+What each controller takes is in data/dialects.json, read in its code and run (docs/machining/gcode-dialects.md). What follows from there:
+
+- Never G53, G28, G30, G92, G10 or M0. M6 only in LinuxCNC: the rest get one file per tool.
+- Drilling cycles are always written out: grbl has none, and the simulators do not read them the same.
+- Before the first M6 of LinuxCNC nothing moves: without the length of the tool in the spindle, a height means nothing."""
+
+from __future__ import annotations
+
+import functools
+import json
+import math
+import re
+import textwrap
+import unicodedata
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from ..comun.demostracion import PeticionMala
+from .model import Check, Move, Notice, Text
+
+DATA = Path(__file__).with_name("data")
+SAME = 0.002                       # mm between what was asked for and what is read
+TURN = 2 * math.pi
+WET = {"flood", "mist", "air"}     # what M7 and M8 can switch
+KIND_NAMES = {"flat": ("flat end mill", "fresa plana"), "o_flute": ("single flute end mill", "fresa de un labio"),
+              "ball": ("ball end mill", "fresa de bola"), "drill": ("drill", "broca"), "spot": ("spot drill", "broca de puntear"),
+              "tap": ("tap", "macho"), "chamfer": ("chamfer mill", "fresa de chaflán"), "face_mill": ("face mill", "plato de planear"),
+              "reamer": ("reamer", "escariador")}
+
+
+@dataclass
+class GcodeFile:
+    file: str                      # relative to the folder of the plan
+    kind: str                      # "run" | "operation"
+    setup: str
+    tool: str | None               # None if it changes tools
+    operations: list
+    lines: int
+    minutes: float
+    text: str
+
+    def entry(self) -> dict:
+        """As it goes in plan.json."""
+        return {k: v for k, v in asdict(self).items() if k != "text"}
+
+
+class Unreadable(ValueError):
+    """The reader does not know what a line does: it does not guess."""
+
+
+@functools.lru_cache(maxsize=1)
+def dialects() -> dict:
+    return json.loads((DATA / "dialects.json").read_text(encoding="utf-8"))
+
+
+@functools.lru_cache(maxsize=1)
+def pitches() -> dict:
+    return {t["id"]: t["pitch_mm"] for t in json.loads((DATA / "cutting_data.json").read_text(encoding="utf-8"))["threads"]}
+
+
+def _bad(en: str, es: str) -> PeticionMala:
+    e = PeticionMala("peticion_mala", es)
+    e.text = Text(en, es)
+    return e
+
+
+def tool_name(tool) -> Text:
+    """«Flat end mill 6 mm, 3 flutes»."""
+    en, es = KIND_NAMES[tool.kind]
+    if tool.kind == "tap":
+        return Text(f"{en} {tool.thread or f'{tool.d_mm:g} mm'}", f"{es} {tool.thread or f'{tool.d_mm:g} mm'}")
+    many = tool.kind in ("flat", "ball", "face_mill")
+    return Text(f"{en} {tool.d_mm:g} mm" + (f", {tool.flutes} flute{'s' * (tool.flutes != 1)}" if many else ""),
+                f"{es} {tool.d_mm:g} mm".replace(".", ",") + (f", {tool.flutes} labio{'s' * (tool.flutes != 1)}" if many else ""))
+
+
+def mode(machine, wanted: str = "auto") -> str:
+    """"split" or "m6". Only LinuxCNC stops at an M6 whatever its settings say."""
+    if wanted == "m6" and machine.controller != "linuxcnc":
+        raise _bad("Only LinuxCNC changes tools inside a file: with this controller, one file per tool.",
+                   "Solo LinuxCNC cambia de herramienta dentro de un fichero: con este control, un fichero por herramienta.")
+    if wanted == "auto":
+        return "m6" if machine.controller == "linuxcnc" and machine.atc else "split"
+    return wanted
+
+
+# ---------------------------------------------------------------------------------------------------- the writer
+def _n(v: float, digits: int = 3) -> str:
+    s = f"{v:.{digits}f}"
+    return s[1:] if s.startswith("-") and not s.strip("-0.") else s
+
+
+def _plain(text: str, lang: str = "en") -> str:
+    """What fits in a comment: ASCII without what a controller or a sender acts on, not even inside a comment."""
+    for a, b in (("Ø", "D"), ("ø", "D"), ("·", "x"), ("×", "x"), ("°", " deg"),
+                 ("µ", "u"), ("–", "-"), ("—", "-"),
+                 ("−", "-"), ("…", "..."), ("→", "to"), ("±", "+/-"), (" (", " - "), ("[", ""), ("]", ""), ("(", " "),
+                 (")", ""), (";", ","), ("#", ""), (" %", "%"),
+                 ("%", " percent" if lang == "en" else " por ciento"), ("!", ""), ("?", ""), ("~", "")):
+        text = text.replace(a, b)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    text = "".join(c if c.isprintable() else " " for c in text)
+    text = re.sub(r"(?i)(?<![a-z])m(?=0*6)", "metric " if lang == "en" else "metrica ", text)
+    text = re.sub(r"(?i)m(?=0*6)", lambda m: m[0] + " ", text)
+    return re.sub(r" +", " ", text).strip()
+
+
+def _turn(x0, y0, x1, y1, cx, cy, ccw: bool) -> float:
+    """How far an arc turns, as the controllers read it: with its ends on the same point, a whole turn."""
+    a = math.atan2(y1 - cy, x1 - cx) - math.atan2(y0 - cy, x0 - cx)
+    a = (a if ccw else -a) % TURN
+    return a if a > 5e-7 else TURN
+
+
+class _Writer:
+    def __init__(self, machine, tap_pitch: float | None = None):
+        self.machine, self.width = machine, dialects()["emit"]["max_line_length"]
+        self.lines = []
+        self.lost()
+        self.s = self.f = None
+        self.wet = []
+
+    def lost(self):
+        """Nobody knows where the tool is: after beginning, and after changing it."""
+        self.x = self.y = self.z = None
+
+    def put(self, *lines):
+        self.lines += lines
+
+    def say(self, text: str, lang: str = "en"):
+        self.lines += [f"({x})" for x in textwrap.wrap(_plain(text, lang), self.width - 2, subsequent_indent="   ")]
+
+    def both(self, text: Text, en: str = "", es: str = ""):
+        self.say(en + text.en, "en")
+        if en + text.en != es + text.es:
+            self.say(es + text.es, "es")
+
+    # ------------------------------------------------------------------------------------------------ moves
+    def _words(self, x, y, z) -> str:
+        out = ""
+        for letter, new, old in (("X", x, self.x), ("Y", y, self.y), ("Z", z, self.z)):
+            if new is not None and _n(new) != old:
+                out += f" {letter}{_n(new)}"
+                setattr(self, letter.lower(), _n(new))
+        return out
+
+    def _feed(self, f: float) -> str:
+        f = _n(math.floor(f * 10 + 1e-6) / 10, 1)
+        if f == self.f:
+            return ""
+        self.f = f
+        return f" F{f}"
+
+    def rapid(self, x=None, y=None, z=None):
+        w = self._words(x, y, z)
+        if w:
+            self.put("G0" + w)
+
+    def feed(self, x, y, z, f):
+        w = self._words(x, y, z)
+        if w:
+            self.put("G1" + w + self._feed(f))
+
+    def arc(self, at: Move, m: Move):
+        """`at`: where it starts, as it was asked for. What rounding would turn into another arc goes as a line."""
+        cx, cy, ccw = at.x + m.i, at.y + m.j, m.kind == "ccw"
+        x0, y0, x1, y1 = float(self.x), float(self.y), float(_n(m.x)), float(_n(m.y))
+        i, j = float(_n(cx - x0)), float(_n(cy - y0))
+        r = math.hypot(m.i, m.j)
+        asked = _turn(at.x, at.y, m.x, m.y, cx, cy, ccw)
+        read = _turn(x0, y0, x1, y1, x0 + i, y0 + j, ccw) if (i or j) else -1.0
+        off = abs(math.hypot(x1 - x0 - i, y1 - y0 - j) - math.hypot(i, j))
+        if abs(read - asked) * r > 4 * SAME or off > dialects()["emit"]["arc_max_dr_mm"]:
+            if r * (1 - math.cos(min(asked, math.pi) / 2)) > SAME / 2:
+                raise ValueError(f"an arc that cannot be written with three decimals: {at} {m}")
+            return self.feed(m.x, m.y, m.z, m.f)
+        z = "" if _n(m.z) == self.z else f" Z{_n(m.z)}"
+        self.x, self.y, self.z = _n(m.x), _n(m.y), _n(m.z)
+        self.put(f"G{3 if ccw else 2} X{self.x} Y{self.y}{z} I{_n(i)} J{_n(j)}{self._feed(m.f)}")
+
+    # ------------------------------------------------------------------------------------------------ around the cut
+    def spindle(self, rpm: float):
+        if _n(rpm, 0) != self.s:
+            self.s = _n(rpm, 0)
+            self.put(f"S{self.s} M3")
+            if self.machine.spinup_s > 0:
+                self.put(f"G4 P{_n(self.machine.spinup_s, 1)}")
+
+    def coolant(self, codes: list):
+        if codes == self.wet:
+            return
+        self.wet = list(codes)
+        for c in codes:
+            if _takes(c, self.machine.controller, self.machine):
+                self.put(c)
+            else:
+                self.both(Text("Turn the coolant on by hand: this controller has no word for it.",
+                               "Abre tu el refrigerante a mano: este control no tiene palabra para el."))
+
+    def stop(self, safe: float):
+        self.rapid(z=safe)
+        self.put("M5", "M9")
+        self.s, self.wet = None, []
+
+    def cut(self, op, path, safe: float, tool):
+        self.both(op.title, f"Step {op.n}: ", f"Paso {op.n}: ")
+        if self.wet and self.wet != op.coolant_codes:
+            self.put("M9")
+            self.wet = []
+        self.spindle(op.rpm)
+        self.coolant(op.coolant_codes)
+        first, *rest = path.moves
+        if first.kind != "rapid":
+            raise ValueError(f"{op.id}: its first move is not a rapid")
+        self.rapid(first.x, first.y)
+        self.rapid(z=first.z)
+        at, k = first, 0
+        while k < len(rest):
+            m = rest[k]
+            k += 1
+            if op.kind == "tap" and m.kind == "feed":
+                back = rest[k] if k < len(rest) else None
+                if back is None or back.kind != "feed" or (m.x, m.y, back.x, back.y, back.z) != (at.x, at.y, at.x, at.y, at.z):
+                    raise ValueError(f"{op.id}: a tap has to go straight in and out")
+                self.put(f"G33.1 Z{_n(m.z)} K{_n(pitches()[tool.thread])}")
+                m, k = back, k + 1
+            elif m.kind == "rapid":
+                self.rapid(m.x, m.y, m.z)
+            elif m.kind == "feed":
+                self.feed(m.x, m.y, m.z, m.f)
+            else:
+                self.arc(at, m)
+            at = m
+        self.rapid(z=safe)
+
+
+def _touch(w: _Writer, op, setup):
+    """The Z to write with the tool that has just been put in: the number that does most harm if it is wrong, so it goes on its own line."""
+    if op.touch is None and op.change == "none":
+        w.both(Text("Z stays as it is: the tool is the one of the step before.",
+                    "Z se queda como esta: la herramienta es la del paso anterior."))
+        return
+    if op.touch is None:
+        w.both(Text(f"Z with this tool, {setup.wcs}: nothing flat is left on top to touch. Use the reference of the process sheet.",
+                    f"Z con esta herramienta, {setup.wcs}: arriba ya no queda donde tocar. Usa la referencia de la hoja de proceso."))
+        return
+    at = f"X{_n(op.touch['x'])} Y{_n(op.touch['y'])}"
+    w.both(Text(f"Z with this tool, {setup.wcs}: touch at {at} and write there:",
+                f"Z con esta herramienta, {setup.wcs}: toca en {at} y escribe ahi:"))
+    w.say(f"Z = {_n(op.touch['z_mm'])}")
+
+
+def _state(controller: str, wcs: str) -> list:
+    if controller == "linuxcnc":
+        return ["G21", "G90", "G91.1", "G17", "G94", "G97", "G40", "G49", "G80", wcs, "G64 P0.010"]
+    return ["G21", "G90", "G17", "G94", "G40", "G49", wcs]
+
+
+def _program(setup, ops: list, toolpaths: dict, tools: dict, machine, how: str, safe: float, about: list, xy: Text) -> str:
+    """`ops`: consecutive ones; with "split", all of the same tool. `about`, `xy`: what is said above, and of the zero of X and Y."""
+    w = _Writer(machine)
+    for t in about:
+        w.both(t)
+    mine = list(dict.fromkeys(o.tool for o in ops))
+    for t in mine:
+        w.both(tool_name(tools[t]), f"Tool {tools[t].number}: ", f"Herramienta {tools[t].number}: ")
+    if how == "m6":
+        w.both(Text("These tools have to be in the tool table with their length.",
+                    "Estas herramientas tienen que estar en la tabla, con su longitud."))
+    else:
+        for n, step in enumerate(ops[0].change_steps, 1):
+            w.both(step, f"{n}. ", f"{n}. ")
+    w.both(xy)
+    if how == "split":
+        _touch(w, ops[0], setup)
+    w.both(Text("Starting values: adjust them on your machine.", "Valores de partida: ajustalos en tu maquina."))
+    w.put(*_state(machine.controller, setup.wcs))
+    if how == "m6":
+        w.put("M5", "M9")
+    else:
+        if machine.controller != "linuxcnc":                        # there, a T that is not in its table is an error
+            w.put(f"T{tools[mine[0]].number}")
+        w.put("M5")
+        w.rapid(z=safe)
+    held = None
+    for o in ops:
+        t = tools[o.tool]
+        if how == "m6" and o.tool != held:
+            if held is not None:
+                w.stop(safe)
+            w.put(f"T{t.number} M6", f"G43 H{t.number}")
+            w.lost()
+            w.rapid(z=safe)
+            held = o.tool
+        w.cut(o, toolpaths[o.id], safe, t)
+    w.stop(safe)
+    if how == "m6":
+        w.put("G49")                                                # M30 leaves the length of the tool on
+    w.put("M30")
+    return "\n".join(w.lines) + "\n"
+
+
+def write(setups: list, operations: list, toolpaths: dict, tools: list, machine, tool_change: str = "auto", name: str = "") -> list:
+    """[GcodeFile]: first what is run, in order; then each step on its own. `toolpaths`: {operation id: Toolpath}. A step done by hand
+    ends the file before it, and one with nothing to cut has none."""
+    how, by_id = mode(machine, tool_change), {t.id: t for t in tools}
+    for o in operations:
+        if o.kind == "tap" and not o.manual and not (machine.controller == "linuxcnc" and machine.rigid_tapping):
+            raise _bad("Tapping with the machine needs LinuxCNC and a spindle with an encoder: here, by hand.",
+                       "Roscar con la máquina pide LinuxCNC y un husillo con codificador: aquí, a mano.")
+        if o.kind == "tap" and not o.manual and by_id[o.tool].thread not in pitches():
+            raise _bad(f"The pitch of the tap {by_id[o.tool].id} is not known.", f"No se sabe el paso del macho {by_id[o.tool].id}.")
+    order = {s.id: s for s in sorted(setups, key=lambda s: s.n)}
+    runs, broken = [], True
+    for s in order.values():
+        broken = True
+        for o in sorted((o for o in operations if o.setup == s.id), key=lambda o: o.n):
+            if o.manual:
+                broken = True
+            elif toolpaths[o.id].moves:
+                if broken or (how == "split" and runs[-1][-1].tool != o.tool):
+                    runs.append([])
+                runs[-1].append(o)
+                broken = False
+    end = ".ngc" if machine.controller == "linuxcnc" else ".nc"
+    out = []
+
+    def add(file: str, kind: str, ops: list, what: Text, xy: Text):
+        s = order[ops[0].setup]
+        safe = max([0.0, *(box[5] + 1.0 for box in s.keepout),
+                    *(m.z for o in operations if o.setup == s.id and o.id in toolpaths for m in toolpaths[o.id].moves)])
+        used = list(dict.fromkeys(o.tool for o in ops))
+        text = _program(s, ops, toolpaths, by_id, machine, how, safe, [Text(f"TALOS: {name}", f"TALOS: {name}"), what], xy)
+        speeds = len(re.findall(r"^G4 ", text, re.M))
+        minutes = sum(o.time.get("cut", 0.0) + o.time.get("rapid", 0.0) for o in ops) + speeds * machine.spinup_s / 60
+        out.append(GcodeFile(file, kind, s.id, used[0] if len(used) == 1 else None, [o.id for o in ops], text.count("\n"), minutes, text))
+
+    for k, ops in enumerate(runs, 1):
+        s = order[ops[0].setup]
+        begins = k == 1 or runs[k - 2][0].setup != s.id
+        first = Text(f"Zero of X and Y of this setup, {s.wcs}, as the process sheet says.",
+                     f"Cero de X e Y de este montaje, {s.wcs}, como dice la hoja de proceso.")
+        add(f"gcode/{k:02d}_{s.id}{f'_{ops[0].tool}' if how == 'split' else ''}{end}", "run", ops,
+            Text(f"Setup {s.n} of {len(order)}, file {k} of {len(runs)}", f"Montaje {s.n} de {len(order)}, fichero {k} de {len(runs)}"),
+            first if begins or how == "m6" else Text("X and Y stay as they are.", "X e Y se quedan como estan."))
+    for o in (o for ops in runs for o in ops):
+        wcs = order[o.setup].wcs
+        add(f"gcode/by_operation/{o.id}{end}", "operation", [o], Text(f"Only step {o.n}, on its own", f"Solo el paso {o.n}, suelto"),
+            Text(f"Zero of X and Y of its setup, {wcs}, as the process sheet says.",
+                 f"Cero de X e Y de su montaje, {wcs}, como dice la hoja de proceso."))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- the linter
+GROUPS = [{"G0", "G1", "G2", "G3", "G33.1"}, {"G17", "G18", "G19"}, {"G90", "G91"}, {"G90.1", "G91.1"}, {"G93", "G94", "G95"},
+          {"G20", "G21"}, {"G40", "G41", "G42"}, {"G43", "G43.1", "G49"}, {f"G{n}" for n in range(54, 60)}, {"G61", "G61.1", "G64"},
+          {"G96", "G97"}, {"G4"}, {"G80"}]
+OURS = {"G0", "G1", "G2", "G3", "G4", "G17", "G21", "G40", "G49", "G90", "G94", "M3", "M5", "M7", "M8", "M9", "M30",
+        *(f"G{n}" for n in range(54, 60))}
+OURS_LINUXCNC = {"G33.1", "G43", "G64", "G80", "G91.1", "G97", "M6"}
+NEEDS = {"I": {"G2", "G3"}, "J": {"G2", "G3"}, "P": {"G4", "G64"}, "K": {"G33.1"}, "H": {"G43"},
+         **dict.fromkeys("XYZ", {"G0", "G1", "G2", "G3", "G33.1"}), "F": {"G1", "G2", "G3"}}
+WORD = re.compile(r"([A-Z])(-?\d+(?:\.\d+)?)")
+STATE = (("G21", {"G21"}), ("G90", {"G90"}), ("G17", {"G17"}), ("G94", {"G94"}), ("G54", {f"G{n}" for n in range(54, 60)}))
+
+
+def _takes(word: str, dialect: str, machine=None) -> bool:
+    """Whether the controller accepts it: as it comes or, where it depends on the machine, because the person says it has it."""
+    d = dialects()["dialects"][dialect]
+    if word in d["allowed_g"] or word in d["allowed_m"]:
+        return True
+    if machine is None or word not in d["conditional"]:
+        return False
+    if word in ("M7", "M8"):
+        return dialect != "grbl" and bool(WET & set(machine.coolant))
+    return word == "G33.1" and dialect == "linuxcnc" and machine.rigid_tapping
+
+
+class _Lint:
+    def __init__(self, dialect: str, machine):
+        self.dialect, self.machine, self.emit = dialect, machine, dialects()["emit"]
+        self.said = {}
+        self.known = set()                                          # words already found, for the state
+        self.at = {"X": None, "Y": None, "Z": None}
+        self.s = self.f = 0.0
+        self.on = self.wet = self.ended = self.moved = self.length = False
+        self.cut_since = {"M5": True, "M9": True}                   # has it cut, or been switched on, since that word?
+        self.low = False                                            # the last thing it did was to cut
+        self.tool = None
+
+    def no(self, code: str, line: int, en: str, es: str):
+        first = self.said.setdefault(code, [line, en, es, 0])
+        first[3] += 1
+
+    def notices(self) -> list:
+        return [Notice(code, "error", Text(f"Line {line}: {en}" + f" ({n} times)" * (n > 1),
+                                           f"Línea {line}: {es}" + f" ({n} veces)" * (n > 1)))
+                for code, (line, en, es, n) in self.said.items()]
+
+    def comment(self, k: int, line: str):
+        whole, inside = line.startswith("(") and line.endswith(")"), line[1:-1]
+        if not whole or re.search(r"[!~?%\[\]();#]", inside) or re.search(self.emit["comment_forbidden_regex"], inside):
+            self.no("bad_comment", k, f"a comment that a controller or a sender may act on: {line[:40]}",
+                    f"un comentario que un control o un emisor puede tomar por una orden: {line[:40]}")
+
+    def line(self, k: int, line: str):
+        if not all(" " <= c <= "~" for c in line):
+            self.no("bad_character", k, "a character that is not plain ASCII.", "un carácter que no es ASCII corriente.")
+            return
+        if len(line) > min(self.emit["max_line_length"], dialects()["dialects"][self.dialect]["max_line_length"]):
+            self.no("line_too_long", k, f"{len(line)} characters.", f"{len(line)} caracteres.")
+        if "(" in line or ")" in line or ";" in line:
+            self.comment(k, line)
+            return
+        words = []
+        for w in line.split(" "):
+            m = WORD.fullmatch(w)
+            if m is None or not self.number(m[1], m[2]):
+                self.no("bad_number", k, f"«{w[:20]}» is not a word as we write them.",
+                        f"«{w[:20]}» no es una palabra como las que escribimos.")
+                return
+            words.append((m[1], m[2]))
+        self.block(k, words)
+
+    def number(self, letter: str, n: str) -> bool:
+        whole, _, part = n.lstrip("-").partition(".")
+        if letter in "GMTSHN":
+            return "-" not in n and len(part) <= 1 and (letter == "G" or not part) and len(whole) <= 6
+        digits = dialects()["dialects"][self.dialect]["max_digits"] or 9
+        return len(part) <= self.emit["max_decimals_mm"] and len(whole + part) <= digits and not (n.startswith("-") and float(n) == 0)
+
+    def block(self, k: int, words: list):
+        if self.ended:
+            self.no("after_end", k, "there is something after M30.", "hay algo después del M30.")
+        codes = [a + b for a, b in words if a in "GM"]
+        values = {a: float(b) for a, b in words if a not in "GM"}
+        letters = [a for a, _ in words if a not in "GM"]
+        ours = OURS | (OURS_LINUXCNC if self.dialect == "linuxcnc" else set())
+        for c in codes:
+            if not _takes(c, self.dialect, self.machine):
+                self.no("word_not_accepted", k, f"this controller does not take {c}.", f"este control no acepta {c}.")
+            elif c not in ours:
+                self.no("word_not_ours", k, f"{c} is never written by TALOS.", f"TALOS no escribe nunca {c}.")
+        for a in letters:
+            if a not in dialects()["dialects"][self.dialect]["allowed_letters"]:
+                self.no("word_not_accepted", k, f"this controller does not take {a}.", f"este control no acepta {a}.")
+            elif a == "N":
+                self.no("word_not_ours", k, "TALOS does not number its lines.", "TALOS no numera las líneas.")
+            elif a == "R" and {"G2", "G3"} & set(codes):
+                self.no("arc_form", k, "an arc by its radius.", "un arco por su radio.")
+            elif a in NEEDS and not NEEDS[a] & set(codes) or a in "ABCDELQRUVW":
+                self.no("unused_word", k, f"nothing in the line uses {a}.", f"nada en la línea usa {a}.")
+        if len(set(letters)) < len(letters):
+            self.no("repeated_letter", k, "the same letter twice.", "la misma letra dos veces.")
+        if any(len(g & set(codes)) > 1 or sum(c in g for c in codes) > 1 for g in GROUPS):
+            self.no("same_group", k, "two words that contradict each other.", "dos palabras que se contradicen.")
+        if sum(c[0] == "M" for c in codes) > 1:
+            self.no("one_m_per_line", k, "two M words.", "dos palabras M.")
+        if {"M7", "M8", "M9"} & set(codes) and len(words) > 1:
+            self.no("coolant_alone", k, "the coolant word goes alone in its line.", "la palabra del refrigerante va sola en su línea.")
+        if "G4" in codes and len(codes) > 1 or "G4" in codes and "P" not in values:
+            self.no("unused_word", k, "a wait goes alone and with its time.", "una espera va sola y con su tiempo.")
+        self.known |= set(codes)
+        self.act(k, codes, values)
+
+    def act(self, k: int, codes: list, v: dict):
+        m = self.machine
+        if "S" in v:
+            self.s = v["S"]
+            if m is not None and not m.rpm_min - 0.5 <= self.s <= m.rpm_max + 0.5:
+                self.no("speed_out_of_range", k, f"S{self.s:g} is not a speed of this spindle.",
+                        f"S{self.s:g} no es una velocidad de este husillo.")
+        if "F" in v:
+            self.f = v["F"]
+            if m is not None and self.f > m.feed_max_mm_min + 1e-6:
+                self.no("feed_out_of_range", k, f"F{self.f:g} is over what this machine does.",
+                        f"F{self.f:g} pasa de lo que da esta máquina.")
+        if "T" in v:
+            self.tool = v["T"]
+        if "M3" in codes:
+            self.on, self.cut_since["M5"] = True, True
+        if {"M7", "M8"} & set(codes):
+            self.cut_since["M9"] = True
+        for c in ("M5", "M9"):
+            if c in codes:
+                self.cut_since[c] = False
+                self.on = self.on and c != "M5"
+        breaks = bool({"M6", "M30"} & set(codes))
+        if breaks and any(self.cut_since.values()):
+            self.no("not_stopped", k, "the spindle and the coolant have to be stopped before.",
+                    "antes hay que parar el husillo y el refrigerante.")
+        if breaks and self.low:
+            self.no("no_retract", k, "the tool is still down.", "la herramienta sigue abajo.")
+        if "M6" in codes:
+            self.length, self.at = False, dict.fromkeys("XYZ")
+            self.moved = self.low = False
+        if "G43" in codes:
+            self.length = v.get("H") == self.tool
+        if "M30" in codes:
+            self.ended = True
+        motion = {"G0", "G1", "G2", "G3", "G33.1"} & set(codes)
+        if len(motion) == 1:
+            self.move(k, motion.pop(), v)
+
+    def move(self, k: int, g: str, v: dict):
+        axes = {a: v[a] for a in "XYZ" if a in v}
+        if not axes:
+            self.no("unused_word", k, f"{g} goes nowhere.", f"{g} no va a ninguna parte.")
+            return
+        for name, any_of in STATE:
+            if not any_of & self.known:
+                self.no("state_not_set", k, f"it moves before {name}.", f"se mueve antes de {name}.")
+        if not self.moved and (g != "G0" or set(axes) != {"Z"}):
+            self.no("first_move", k, "the first move has to be to go up, only in Z.",
+                    "el primer movimiento tiene que ser subir, solo en Z.")
+        if "M6" in self.known and not self.length:
+            self.no("no_length", k, "it moves without the length of its tool (G43).", "se mueve sin la longitud de su herramienta (G43).")
+        self.moved = True
+        if g != "G0":
+            if not self.on or self.s <= 0:
+                self.no("spindle_stopped", k, "it cuts with the spindle stopped.", "corta con el husillo parado.")
+            if g != "G33.1" and self.f <= 0:
+                self.no("no_feed", k, "it cuts without a feed.", "corta sin avance.")
+            down = set(axes) == {"Z"} and self.at["Z"] is not None and axes["Z"] < self.at["Z"]
+            if g == "G1" and down and self.machine is not None and self.f > self.machine.plunge_max_mm_min + 1e-6:
+                self.no("feed_out_of_range", k, f"it goes down at F{self.f:g}, faster than this machine should.",
+                        f"baja a F{self.f:g}, más deprisa de lo que debe esta máquina.")
+            self.cut_since.update(M5=True)
+        self.low = g not in ("G0", "G33.1")
+        if g in ("G2", "G3"):
+            self.arc(k, axes, v)
+        if g != "G33.1":
+            self.at.update(axes)
+
+    def arc(self, k: int, axes: dict, v: dict):
+        if not {"X", "Y"} <= set(axes) or "I" not in v or "J" not in v or None in (self.at["X"], self.at["Y"]):
+            self.no("arc_form", k, "an arc needs X, Y, I and J.", "un arco necesita X, Y, I y J.")
+            return
+        r0 = math.hypot(v["I"], v["J"])
+        r1 = math.hypot(axes["X"] - self.at["X"] - v["I"], axes["Y"] - self.at["Y"] - v["J"])
+        if abs(r1 - r0) > self.emit["arc_max_dr_mm"] + 1e-9 or r0 == 0:
+            self.no("arc_radius", k, f"the ends of the arc are {abs(r1 - r0):.4f} mm apart in radius.",
+                    f"los extremos del arco difieren {abs(r1 - r0):.4f} mm en el radio.")
+
+
+def lint(text: str, dialect: str, machine=None) -> list:
+    """[Notice], all errors: the file does not go out with any. The same fault is said once, with its first line. Without `machine`, what
+    depends on it (its limits, a coolant it may not have) is taken as not there."""
+    x = _Lint(dialect, machine)
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    for k, line in enumerate(lines, 1):
+        x.line(k, line)
+    if not x.ended:
+        x.no("no_end", len(lines), "the program has no end (M30).", "el programa no tiene final (M30).")
+    return x.notices()
+
+
+# ---------------------------------------------------------------------------------------------------- the reader
+@dataclass
+class Read(Move):
+    """A move read from a file, with the state the machine is in. X or Y are nan while nobody has said them."""
+    line: int = 0
+    rpm: float = 0.0               # 0: stopped
+    tool: int | None = None
+
+
+STILL = {"G17", "G21", "G40", "G49", "G64", "G80", "G90", "G91.1", "G94", "G97", "M7", "M8", "M9", *(f"G{n}" for n in range(54, 60))}
+
+
+def read(text: str, dialect: str) -> list:
+    """The moves a file orders, one by one: [Read]. Fails with anything whose effect it does not know."""
+    out, line = [], 0
+    x = y = z = math.nan
+    speed = f = 0.0
+    turning, tool, ended = False, None, False
+
+    def go(kind, nx, ny, nz, i=0.0, j=0.0, feed=None):
+        pace = 0.0 if kind == "rapid" else f if feed is None else feed
+        out.append(Read(kind, nx, ny, nz, pace, i, j, line, speed if turning else 0.0, tool))
+
+    for line, raw in enumerate(text.splitlines(), 1):
+        code = re.sub(r"\([^()]*\)", "", raw).replace(" ", "")
+        if not code:
+            continue
+        found = re.findall(r"([A-Za-z])([-+]?(?:\d+\.?\d*|\.\d+))", code)
+        if ended or "".join(a + b for a, b in found) != code:
+            raise Unreadable(f"line {line}: {raw[:40]}")
+        words = [(a.upper(), float(b)) for a, b in found]
+        orders = [f"{a}{b:g}" for a, b in words if a in "GM"]
+        v = {a: b for a, b in words if a not in "GM"}
+        if len(v) + len(orders) != len(words) or set(v) - set("XYZIJKFSTPH"):
+            raise Unreadable(f"line {line}: {raw[:40]}")
+        speed, f, tool = v.get("S", speed), v.get("F", f), int(v["T"]) if "T" in v else tool
+        moves = 0
+        for o in orders:
+            if o == "M3":
+                turning = True
+            elif o == "M5":
+                turning = False
+            elif o == "M30":
+                ended, turning = True, False
+            elif o == "M6" and dialect == "linuxcnc":
+                x = y = z = math.nan
+                turning = False
+            elif o in ("G0", "G1", "G2", "G3", "G33.1"):
+                moves += 1
+                nx, ny, nz = v.get("X", x), v.get("Y", y), v.get("Z", z)
+                if o in ("G2", "G3"):
+                    if "I" not in v or "J" not in v:
+                        raise Unreadable(f"line {line}: {raw[:40]}")
+                    go("cw" if o == "G2" else "ccw", nx, ny, nz, v["I"], v["J"])
+                elif o == "G33.1":                                  # in and out again, in step with the spindle
+                    if dialect != "linuxcnc" or "K" not in v or "X" in v or "Y" in v:
+                        raise Unreadable(f"line {line}: {raw[:40]}")
+                    go("feed", x, y, nz, feed=v["K"] * speed)
+                    go("feed", x, y, z, feed=v["K"] * speed)
+                    nz = z
+                else:
+                    go("rapid" if o == "G0" else "feed", nx, ny, nz)
+                x, y, z = nx, ny, nz
+            elif not (o == "G4" and "P" in v or o == "G43" and "H" in v and dialect == "linuxcnc" or o in STILL):
+                raise Unreadable(f"line {line}: {raw[:40]}")
+        if moves > 1 or not moves and set(v) & set("XYZIJK"):
+            raise Unreadable(f"line {line}: {raw[:40]}")
+    if not ended:
+        raise Unreadable("it has no M30")
+    return out
+
+
+class _Differs(Exception):
+    def __init__(self, en: str, es: str, at=None, much: float | None = None, op: str | None = None):
+        super().__init__(en)
+        self.text, self.at, self.much, self.op = Text(en, es), at, much, op
+
+
+def _far(a, b) -> float:
+    d = [abs(a.x - b.x), abs(a.y - b.y), abs(a.z - b.z)]
+    return math.inf if any(map(math.isnan, d)) else max(d)
+
+
+def _swept(at, m, by_controller: bool = False) -> float:
+    """How far the arc from `at` turns, in a sum of its own. Two ends that are not the same but lie on one radius: for whoever asked, no
+    turn at all; for a controller, a whole one."""
+    a, b = math.atan2(-m.j, -m.i), math.atan2(m.y - at.y - m.j, m.x - at.x - m.i)
+    a = (b - a if m.kind == "ccw" else a - b) % TURN
+    return a if a > 5e-7 or not by_controller and math.hypot(m.x - at.x, m.y - at.y) > 1e-9 else TURN
+
+
+def _same_arc(at, m, was, got) -> bool:
+    """`at` → `m`: what was asked for. `was` → `got`: what is read."""
+    if got.kind == "feed":                                          # a line in its place: only if nobody could tell
+        return math.hypot(m.i, m.j) * (1 - math.cos(min(_swept(at, m), math.pi) / 2)) <= SAME
+    if got.kind != m.kind or math.hypot(at.x + m.i - was.x - got.i, at.y + m.j - was.y - got.j) > SAME:
+        return False
+    return abs(_swept(at, m) - _swept(was, got, True)) * math.hypot(m.i, m.j) <= 5 * SAME
+
+
+def compare(file: GcodeFile, dialect: str, operations: list, toolpaths: dict) -> list:
+    """[Check] with `gcode_differs` if what the file orders is not, move by move, what it was made from. Between steps only rapids are
+    allowed, over everything that was asked for in rapid at the ends of those steps."""
+    by_id = {o.id: o for o in operations}
+    try:
+        try:
+            got = read(file.text, dialect)
+        except Unreadable as e:
+            raise _Differs(f"The file cannot be read back: {e}.", f"El fichero no se puede volver a leer: {e}.") from None
+        k, was = 0, None
+        for ident in file.operations:
+            k, was = _follow(got, k, was, by_id[ident], toolpaths[ident].moves)
+        for m in got[k:]:
+            if m.kind != "rapid" or was is not None and (max(abs(m.x - was.x), abs(m.y - was.y)) > SAME or m.z < was.z - SAME):
+                raise _Differs(f"Line {m.line} moves after the last step.", f"La línea {m.line} se mueve después del último paso.", m)
+    except _Differs as e:
+        at = None if e.at is None or math.isnan(e.at.x + e.at.y + e.at.z) else (e.at.x, e.at.y, e.at.z)
+        lead = Text(f"{file.file} is not what was simulated. ", f"{file.file} no es lo que se ha simulado. ")
+        return [Check("gcode_differs", "error", Text(lead.en + e.text.en, lead.es + e.text.es), e.op, file.setup, at, e.much)]
+    return []
+
+
+def _follow(got: list, k: int, was, op, asked: list) -> tuple:
+    """Goes through a step from got[k] on. Returns (the next one, the last one read)."""
+    first = asked[0]
+    before = -math.inf if was is None else was.z
+    while True:                                                     # how it gets to where the step begins
+        if k == len(got):
+            raise _Differs("A step is missing.", "Falta un paso.", op=op.id)
+        m = got[k]
+        there = _far(m, first) <= SAME
+        if m.kind != "rapid" or m.z < min(first.z, before if was is not None else first.z) - SAME:
+            raise _Differs(f"Line {m.line} does not go in rapid, up high, to where the step begins.",
+                           f"La línea {m.line} no va en rápido y por arriba a donde empieza el paso.", m, op=op.id)
+        k, was = k + 1, m
+        if there:
+            break
+    at = first
+    for m in asked[1:]:
+        g = got[k] if k < len(got) else None
+        near = g is not None and _far(m, g) <= SAME
+        if near and (m.kind == g.kind or m.kind in ("cw", "ccw")) and (m.kind in ("rapid", "feed") or _same_arc(at, m, was, g)):
+            if m.kind != "rapid":
+                if abs(g.f - m.f) > (0.01 * m.f if op.kind == "tap" else 0.11):
+                    raise _Differs(f"Line {g.line} goes at F{g.f:g} and not at F{m.f:g}.",
+                                   f"La línea {g.line} va a F{g.f:g} y no a F{m.f:g}.", g, op=op.id)
+                if abs(g.rpm - op.rpm) > 0.51:
+                    raise _Differs(f"Line {g.line} cuts at {g.rpm:g} rpm and not at {op.rpm:g}.",
+                                   f"La línea {g.line} corta a {g.rpm:g} rpm y no a {op.rpm:g}.", g, op=op.id)
+            k, was = k + 1, g
+        elif _far(m, was) > SAME or m.kind in ("cw", "ccw") and _swept(at, m) * math.hypot(m.i, m.j) > 5 * SAME:
+            line = f"{g.line}" if g is not None else "?"
+            much = None if g is None or math.isinf(_far(m, g)) else round(_far(m, g), 4)
+            raise _Differs(f"Line {line} does not do the move that was asked for.",
+                           f"La línea {line} no hace el movimiento que se pidió.", m, much, op.id)
+        at = m
+    return k, was

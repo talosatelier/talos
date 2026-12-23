@@ -1412,7 +1412,7 @@
         },
         "leave_side_mm": {
           "type": "number",
-          "minimum": 0
+          "minimum": -0.1
         },
         "leave_floor_mm": {
           "type": "number",

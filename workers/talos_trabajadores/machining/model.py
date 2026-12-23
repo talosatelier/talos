@@ -201,7 +201,7 @@ class Operation:
     entry: str = "none"                      # "helix" | "ramp" | "plunge" | "outside" | "none"
     ramp_deg: float = 0.0
     peck_mm: float = 0.0                     # 0: in one go
-    leave_side_mm: float = 0.0               # left for finishing
+    leave_side_mm: float = 0.0               # left for finishing; negative, over the nominal: to the middle of an H7
     leave_floor_mm: float = 0.0
     tabs: dict | None = None                 # {"count", "width_mm", "height_mm"}
     chamfer_mm: float = 0.0
