@@ -219,7 +219,7 @@
     {
       "codigo": "no_sostiene",
       "veredicto": "falla",
-      "frase": "The motor of {junta} cannot hold the pose: it needs {par} N·m at {angulo}° and it gives {bloqueo} N·m at {tension} V. It would hold it with {que}."
+      "frase": "The motor of {junta} cannot hold the pose: the pose takes {par} N·m at {angulo}° and the motor gives {bloqueo} N·m at {tension} V. It would hold it with {que}."
     },
     {
       "codigo": "masa_no_cuadra",

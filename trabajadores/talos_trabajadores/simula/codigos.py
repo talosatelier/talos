@@ -17,8 +17,8 @@ CODIGOS = {
                        "{minimo}× is asked for.", None),
     "sostiene_sin_contrastar": ("a_mirar", "The motors hold the pose with a margin of {margen}× ({junta}); things not "
                                 "verified: {n}; the first: {primero}.", None),
-    "no_sostiene": ("falla", "The motor of {junta} cannot hold the pose: it needs {par} N·m at {angulo}° and it "
-                    "gives {bloqueo} N·m at {tension} V. It would hold it with {que}.", None),
+    "no_sostiene": ("falla", "The motor of {junta} cannot hold the pose: the pose takes {par} N·m at {angulo}° and "
+                    "the motor gives {bloqueo} N·m at {tension} V. It would hold it with {que}.", None),
     "masa_no_cuadra": ("no_evaluable", "The mass of the model ({modelo} g) is not the sum of the receipts ({recibos} "
                        "g).",
                        "It is a fault of the command, not of the assembly: keep the detail folder and report it."),
