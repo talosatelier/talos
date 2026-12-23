@@ -42,7 +42,7 @@ export class Generador extends ProgramaAparte<Peticion, QuePuede, DatosGenerador
   protected readonly modulo = 'talos_trabajadores.generar'
   protected readonly palabras = PALABRAS
   protected readonly codigoSinPrograma = 'sin_generador'
-  protected readonly registro = { alPreguntar: '[talos] el generador de simulaciones', alHacer: '[talos] al generar una simulación' }
+  protected readonly registro = { alPreguntar: '[talos] the simulation generator', alHacer: '[talos] when generating a simulation' }
 
   protected leerQuePuede(lineas: Record<string, unknown>[]): QuePuede | null {
     const tipos: QuePuede['tipos'] = []

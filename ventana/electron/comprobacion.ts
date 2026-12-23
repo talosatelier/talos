@@ -108,7 +108,7 @@ export function crearComprobador(lanzar: (pedido: string) => Proceso, plazoMs: n
       try {
         h = lanzar(pedido)
       } catch (e) {
-        console.warn(`[talos] no se pudo lanzar la comprobación de ${en.ruta}: ${(e as Error).message}`)
+        console.warn(`[talos] could not start the check of ${en.ruta}: ${(e as Error).message}`)
         sinRespuesta()
         return
       }

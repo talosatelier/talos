@@ -343,7 +343,7 @@ for (const [nombre, romper, motivo] of VARIANTES) {
       const sobreFuerza = () => avisos.filter((x) => x.includes('no deja cambiar la fuerza'))
       if (motivo) {
         await expect.poll(sobreFuerza).toHaveLength(1)
-        expect(sobreFuerza()[0]).toMatch(/^warning: \[talos\] la simulación «tapa_tal_cual» no deja cambiar la fuerza: /)
+        expect(sobreFuerza()[0]).toMatch(/^warning: \[talos\] the simulation “tapa_tal_cual” does not allow changing the force: /)
         expect(sobreFuerza()[0]).toMatch(motivo)
       } else {
         await page.waitForTimeout(500)

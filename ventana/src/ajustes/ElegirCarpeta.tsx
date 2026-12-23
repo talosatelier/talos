@@ -24,7 +24,7 @@ export function ElegirCarpeta({ texto, clase = 'boton boton--secundario boton--p
       const r = await elegir()
       if (r && !r.ok && typeof r.texto === 'string') setMal(r.texto)
     } catch (err) {
-      console.warn('[talos] elegir carpeta:', err instanceof Error ? err.message : String(err))
+      console.warn('[talos] choosing a folder:', err instanceof Error ? err.message : String(err))
       setMal(t('elegirCarpeta.noContesto'))
     } finally {
       setOcupado(false)

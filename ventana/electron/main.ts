@@ -33,7 +33,7 @@ ponerIdioma(idiomaDelEquipo())
 const orden = ordenDeTerminal(process.argv, app.isPackaged)
 if (orden) {
   const r = spawnSync(join(process.resourcesPath, 'talos'), orden, { stdio: 'inherit', env: entornoSinMontaje(process.env) })
-  if (r.error) console.error(`[talos] No arranca la orden de terminal del paquete: ${r.error.message}`)
+  if (r.error) console.error(`[talos] The terminal command of the package does not start: ${r.error.message}`)
   app.exit(r.status ?? 1)
 }
 
@@ -57,7 +57,7 @@ if (pidePerfilApparmor(process.argv)) {
   } else if (escribir(1, perfil.texto)) {
     app.exit(0)
   } else {
-    escribir(2, '[talos] No se ha podido escribir el perfil: la salida o la tubería están cerradas.\n')
+    escribir(2, '[talos] The profile could not be written: the output or the pipe is closed.\n')
     app.exit(1)
   }
 }
@@ -215,7 +215,7 @@ function salirTrasAviso(): void {
 // pueden guardar).
 const pedido = { proyecto: opciones.proyecto ? resolve(opciones.proyecto) : null, estado: opciones.estado ? resolve(opciones.estado) : null }
 const escribible = !sinAislamiento && sePuedeEscribir(espacio.datos)
-if (!sinAislamiento && !escribible) console.warn(`[talos] la carpeta de datos ${espacio.datos} no se puede escribir: sin cerrojo de una sola instancia`)
+if (!sinAislamiento && !escribible) console.warn(`[talos] the data folder ${espacio.datos} cannot be written: no single-instance lock`)
 const primera = !sinAislamiento && (!escribible || app.requestSingleInstanceLock(pedido))
 if (!primera && !sinAislamiento) app.quit()
 
@@ -421,9 +421,9 @@ function prepararSesion(): void {
 
   protocol.handle('talos', async (peticion) => {
     const u = new URL(peticion.url)
-    if (u.host !== 'ventana' || peticion.method !== 'GET') return new Response('No existe.', { status: 404 })
+    if (u.host !== 'ventana' || peticion.method !== 'GET') return new Response('Not found.', { status: 404 })
     const fichero = ficheroDelPaquete(DIR_PAGINA, u.pathname)
-    if (!fichero) return new Response('No existe.', { status: 404 })
+    if (!fichero) return new Response('Not found.', { status: 404 })
     try {
       const datos = await readFile(fichero)
       const cabeceras: Record<string, string> = { 'Content-Type': tipoDeFichero(fichero), 'X-Content-Type-Options': 'nosniff' }
@@ -432,7 +432,7 @@ function prepararSesion(): void {
       const cuerpo = fichero.endsWith('.html') ? conAtributos(datos.toString('utf8'), espacio.atributos()) : datos
       return new Response(cuerpo, { status: 200, headers: cabeceras })
     } catch {
-      return new Response('No existe.', { status: 404 })
+      return new Response('Not found.', { status: 404 })
     }
   })
 }
@@ -571,7 +571,7 @@ function salirSinAislamiento(motivo: string): void {
     const otra = spawn(process.env.APPIMAGE || process.execPath, process.argv.slice(1), {
       detached: true, stdio: 'ignore', env: { ...process.env, [VARIABLE_AVISO]: motivo },
     })
-    otra.on('error', (e) => console.error(`[talos] no se pudo enseñar el aviso: ${e.message}`))
+    otra.on('error', (e) => console.error(`[talos] could not show the notice: ${e.message}`))
     otra.unref()
   }
   app.exit(1)

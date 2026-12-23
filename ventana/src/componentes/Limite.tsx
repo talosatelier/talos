@@ -36,7 +36,7 @@ export class Limite extends Component<Props, Estado> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.warn(`[talos] se ha caído ${this.props.zona}:`, error.message, info.componentStack ?? '')
+    console.warn(`[talos] crashed zone “${this.props.zona}”:`, error.message, info.componentStack ?? '')
   }
 
   render(): ReactNode {

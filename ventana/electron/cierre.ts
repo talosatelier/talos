@@ -47,7 +47,7 @@ export function vigilarCierre(v: { on: (que: 'close', f: (e: { preventDefault: (
     preguntando = true
     c.preguntar(p).then((r) => r === CERRAR, (err: unknown) => {
       // Sin poder preguntar, la ventana tiene que poder cerrarse.
-      console.error('[talos] no se pudo preguntar al cerrar:', err)
+      console.error('[talos] could not ask when closing:', err)
       return true
     }).then((si) => {
       preguntando = false

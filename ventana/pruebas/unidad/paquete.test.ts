@@ -172,7 +172,7 @@ test('el perfil del AppImage lleva su ruta y solo da permiso de crear espacios d
     'abi <abi/4.0>,',
     'include <tunables/global>',
     '',
-    '# De TALOS: deja al AppImage de esta ruta usar el aislamiento de Chromium.',
+    '# From TALOS: lets the AppImage at this path use the Chromium sandbox.',
     `profile ${r.nombre} "${APPIMAGE}" flags=(unconfined) {`,
     '  userns,',
     '}',

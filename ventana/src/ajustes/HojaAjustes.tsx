@@ -127,7 +127,7 @@ export function AbrirDesdePantalla(): ReactElement | null {
       const r = await abrir()
       if (r && !r.ok && typeof r.texto === 'string') setResultado(r.texto)
     } catch (err) {
-      console.warn('[talos] pedir a la aplicación:', err instanceof Error ? err.message : String(err))
+      console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
       setResultado(t('ajustes.noContesta'))
     } finally {
       setOcupado(false)
@@ -170,7 +170,7 @@ export function RecientesDesdePantalla(): ReactElement | null {
       const r = await abrir(id)
       if (r && !r.ok && typeof r.texto === 'string') setResultado({ id, texto: r.texto })
     } catch (err) {
-      console.warn('[talos] pedir a la aplicación:', err instanceof Error ? err.message : String(err))
+      console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
       setResultado({ id, texto: t('ajustes.noContesta') })
     } finally {
       setOcupado(null)
@@ -397,7 +397,7 @@ export function HojaAjustes({ conAgentes, seccion, alElegir, alCerrar, versionSe
       // Si se abrió, la ventana se recarga con el nuevo; si no, se dice por qué (cancelar no dice nada).
       if (r && !r.ok && typeof r.texto === 'string') setResultado({ donde, texto: r.texto })
     } catch (err) {
-      console.warn('[talos] pedir a la aplicación:', err instanceof Error ? err.message : String(err))
+      console.warn('[talos] asking the app:', err instanceof Error ? err.message : String(err))
       setResultado({ donde, texto: t('ajustes.noContesta') })
     } finally {
       setOcupado(false)

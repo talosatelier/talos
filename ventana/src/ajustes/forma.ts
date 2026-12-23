@@ -109,9 +109,9 @@ export function leerAjustes(texto: string | null): Leidos {
 /** Para el registro: qué campos no traía el fichero (va de serie) y cuáles no se conocen; null si nada. */
 export function notaDeLeidos(r: Pick<Leidos, 'faltan' | 'sobran'>): string | null {
   const partes: string[] = []
-  if (r.faltan.length) partes.push(`no trae: ${r.faltan.map((c) => nombreDe(c, 'es')).join(', ')} (van de serie)`)
-  if (r.sobran.length) partes.push(`no se conoce y se ignora: ${r.sobran.join(', ')}`)
-  return partes.length ? `el fichero de ajustes ${partes.join('; ')}` : null
+  if (r.faltan.length) partes.push(`does not have: ${r.faltan.map((c) => nombreDe(c, 'en')).join(', ')} (the defaults are used)`)
+  if (r.sobran.length) partes.push(`has unknown fields, which are ignored: ${r.sobran.join(', ')}`)
+  return partes.length ? `the settings file ${partes.join('; ')}` : null
 }
 
 /**

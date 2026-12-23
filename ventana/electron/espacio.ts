@@ -224,7 +224,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     } catch (err) {
       // Valen hasta cerrar: la ventana los enseña y el fondo nativo los sigue. El detalle, al registro.
       ajustes = { ...ajustes, ...cambio }
-      console.warn(`[talos] ajustes sin guardar en ${datos}: ${(err as Error).message}`)
+      console.warn(`[talos] settings not saved in ${datos}: ${(err as Error).message}`)
       ponerElIdioma()
       pintarFondo()
       return { ok: false, texto: textoDeErrorAlGuardar(err) }
@@ -346,7 +346,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     /** Al arrancar la instancia única: se barren los temporales que dejó un cierre a mitad de guardar. */
     alEmpezar: () => {
       const b = barrerTemporales(datos, [FICHERO_AJUSTES, FICHERO_RECIENTES])
-      if (b.length) console.warn(`[talos] temporales a medias borrados de ${datos}: ${b.join(', ')}`)
+      if (b.length) console.warn(`[talos] half-written temporary files deleted from ${datos}: ${b.join(', ')}`)
     },
     /** Atributos de <html> para servir la página ya con su tema. */
     atributos: () => atributosDeAjustes(ajustes, nativeTheme.shouldUseDarkColors, sistemaIdioma),
@@ -360,7 +360,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
         recientes = apuntarReciente(datos, recientes, a.proyecto, a.estado, new Date().toISOString())
       } catch (err) {
         recientes = (err as { lista?: Reciente[] }).lista ?? recientes
-        console.warn(`[talos] no se pudo guardar la lista de recientes en ${datos}: ${(err as Error).message}`)
+        console.warn(`[talos] could not save the list of recent projects in ${datos}: ${(err as Error).message}`)
       }
     },
   }
