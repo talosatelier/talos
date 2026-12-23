@@ -8,7 +8,7 @@ M2 screws (`conjunto.json`). `proyecto.3mf` comes from the default profiles of y
 
 `./probar.sh` runs the five checks and leaves their receipts in `recibos/`. What has to come out:
 
-| Test | On | Verdict |
+| Check | On | Verdict |
 |---|---|---|
 | `se_imprime` | the thigh and the tibia (the tibia printed solid and with supports) | `a_mirar` |
 | `medir` | the thigh and the tibia | `pasa` |
@@ -17,7 +17,7 @@ M2 screws (`conjunto.json`). `proyecto.3mf` comes from the default profiles of y
 | `aguanta` | the assembly | `a_mirar` |
 
 `a_mirar` («to review») is not a failure: it says what a person has to look at or what is not confirmed yet. The `mensaje`
-of each receipt explains it, and `alcance.no_cubre` says what that test does not check.
+of each receipt explains it, and `alcance.no_cubre` says what that check does not cover.
 
 ## Through an agent (MCP)
 

@@ -10,7 +10,7 @@ With the AppImage, `TALOS` is the path of the AppImage; with the `.deb`, `talos`
 
 ```sh
 TALOS preparar --bambu ~/Downloads/Bambu_Studio….AppImage   # says how much it downloads and how much space it takes, and asks
-TALOS revisar                                                # what is there, what is missing and which tests can already run
+TALOS revisar                                                # what is there, what is missing and which checks can already run
 TALOS ejemplo ~/rodilla                                      # a project of ours that goes through the five checks
 ~/rodilla/probar.sh
 TALOS quitar                                                 # removes what «preparar» put in
@@ -24,9 +24,9 @@ TALOS quitar                                                 # removes what «pr
 - `--bambu` points to Bambu Studio; it can be given later, and it downloads nothing. Without it, the `BAMBU_APPIMAGE`
   variable works.
 - **Bambu Studio, OrcaSlicer, Claude Code and bubblewrap are neither included nor downloaded**: `revisar` says which one is
-  missing, what it is for and where it comes from. No test uses OrcaSlicer today.
+  missing, what it is for and where it comes from. No check uses OrcaSlicer today.
 - `preparar` also copies the TALOS programs to that folder: the AppImage is mounted at a different path each time, and a
-  job can finish after it is closed. With a new TALOS and the old one set up, the tests do not run and `revisar` says so;
+  job can finish after it is closed. With a new TALOS and the old one set up, the checks do not run and `revisar` says so;
   running `preparar` again fixes it, and it only downloads what has changed.
 - The **jobs** folder (`TALOS_ESTADO`, `~/.local/state/talos`) cannot contain spaces, quotes or accented letters or «ñ» if
   Bambu Studio is used: it does not start with them in its temporary folder. The project folders and the data folder can.

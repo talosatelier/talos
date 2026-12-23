@@ -1,13 +1,13 @@
 # The TALOS desktop app
 
 A **read-only** desktop app (Electron) (except for the agents, below): it opens a TALOS project, shows an assembly in 3D
-(parts in place, bought parts with the shape of their datasheet, screws) and its tests (the commands' receipts), with
+(parts in place, bought parts with the shape of their datasheet, screws) and its checks (the commands' receipts), with
 what each result **does not cover**. It writes nothing in the project or in the state folder.
 
 It also shows the assembly's **simulations** already done (contract §9: `simulaciones/<id>/simulacion.json`): the part
 painted with its field in the viewer («turbo» scale, like the demonstration images, with the cap proposed by whoever
 simulated), the deformed shape and the value under the mouse; those that only carry an image, the image. They are
-demonstrations: they are never green and never count as a test. A service without that route (404) does not show the
+demonstrations: they are never green and never count as a check. A service without that route (404) does not show the
 section.
 
 The data are given by the `talos-ventana` service (Rust, `nucleo/`), which the app starts and stops. What they say to
@@ -155,11 +155,11 @@ in its environment, in its arguments or in those of what it launches).
 closes). The Python and the workers are given by `electron/programas.ts`; without them, the rows say «cannot be done» and
 why.
 
-Before the stresses, the tests they come from are checked and **only those that have gone stale are repeated** (D-164):
+Before the stresses, the checks they come from are looked at and **only those that have gone stale are repeated** (D-164):
 «Prints» and «Measurements and mass» of the part that changed, «Holds together» of the assembly and, if it carried its own
 materials table, «Withstands». It is done by `electron/cadena.ts`, in its process, with the `talos` command and the same
 request as last time; the new receipts stay where the old ones were. If one gives no result it stops there and says
-which. A test that was never run is not made up: the generator asks for it. To slice, «Prints» needs the same as when the
+which. A check that was never run is not made up: the generator asks for it. To slice, «Prints» needs the same as when the
 agent runs it (`BAMBU_APPIMAGE`).
 
 ## Exporting for the simulators
@@ -313,7 +313,7 @@ It exits with the code of the first step that fails. Nothing opens windows on th
   `TALOS_REAL_SERVIDOR=<talos-ventana> TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=<carpeta>]`. Note: Playwright
   launches Electron with `--no-sandbox` on Linux; these tests do not see Chromium's sandbox (the package ones do).
 - To generate simulations without the real generator, `pruebas/generador-pega.mjs` (process) and
-  `pruebas/puente-simulaciones-pega.ts` (page); the `talos` command for the earlier tests, `pruebas/talos-pega.mjs`.
+  `pruebas/puente-simulaciones-pega.ts` (page); the `talos` command for the earlier checks, `pruebas/talos-pega.mjs`.
 - To export without the real exporter, `pruebas/exportador-pega.mjs` (process) and `pruebas/puente-exportar-pega.ts`
   (page). The last test of `pruebas/electron/exportar.spec.ts` uses the real one, on the example's knee, if TALOS's
   Python is there (`bash trabajadores/probar.sh --solo-montar`).
@@ -347,7 +347,7 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 
 - Without the agents bridge (`window.talosAgentes`) there are no agents: the left column and the input box are greyed
   out and say what is wrong. Choosing an agent's role, instructions and skills is not possible with it either.
-- Except for generating simulations (and first repeating their stale tests) and exporting, the desktop app changes
+- Except for generating simulations (and first repeating their stale checks) and exporting, the desktop app changes
   nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
   sent (D-190); the notes, in the app's data (D-194).
 - More than two agents at once: still to do (D-160 says what is missing).
@@ -355,10 +355,10 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 - It does not draw STEP: a part is only seen if the service gives its STL mesh (if not, it comes out under «No mesh» with
   the reason).
 - Bought parts and screws are their simplified shape (boxes and cylinders from the datasheet, the screw's cylinder).
-- It does not mark in 3D where each finding of a test is (the v1 contract gives no points).
+- It does not mark in 3D where each finding of a check is (the v1 contract gives no points).
 - What does not exist yet is in its place, greyed out and with «Coming soon» in view (D-195,
   `src/componentes/Apagado.tsx`): Extended, Code, dictation, choosing hooks for TALOS's agents (the engine does not run
-  them, D-248), the style of the tests column and the simulations the generator marks with `todavia`.
+  them, D-248), the style of the checks column and the simulations the generator marks with `todavia`.
 - iPhone HEIC photos do not open: they are rejected, saying so (D-192).
 
 ## Known limits of the simulations

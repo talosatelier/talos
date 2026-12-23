@@ -232,7 +232,7 @@ They count as part of the v1 contract. They do not change any route.
 8. **`medir` mesh** (B3): it is enough that the receipt's `solido` input is up to date and the mesh's fingerprint
    matches; the whole receipt does not need to be up to date.
 9. **Results from other times** (C1, C2): §4.4 still gives all the receipts that name the assembly or its parts (also
-   those in `historial/` and `pruebas/`). **It is the page that folds them**: per test and part it shows the most recent
+   those in `historial/` and `pruebas/`). **It is the page that folds them**: per check and part it shows the most recent
    up-to-date result; the others, behind a single label per section, not under each row.
 10. **Server log** (C3): a file in `recibos/` that is not a receipt is noted once per start, not on every request.
 
@@ -288,7 +288,7 @@ They count as part of the v1 contract. They come from review U2s, outside the re
     per request is spent **first on what belongs to the requested assembly, from newest to oldest**; other assemblies'
     receipts do not take its room. A receipt that could not be read or cross-checked because of the cap comes out with
     cross-check **`no_cabe`** (never `distinto` or `publicado`), the response carries the `demasiado_grande` warning, and
-    **no test whose newest receipt could not be read leaves `faltan`** or is accepted with an older one. A part whose
+    **no check whose newest receipt could not be read leaves `faltan`** or is accepted with an older one. A part whose
     `medir` receipt does not fit says `no_disponible` because of `demasiado_grande`, not `sin_medir`.
     There is also a **global** cap on what the server reads at once across all requests; past it, 503 `ocupado`.
 13. **Slots** (M1 and B1 of the 2nd review; refines point 8): the slot is returned when the answer is finished; whatever
@@ -308,7 +308,7 @@ them.
 - A folder `<proyecto>/simulaciones/<id>/` with a `simulacion.json` and its data files next to it. `<id>`:
   `[a-z0-9_-]{1,64}`. It is written by whoever simulates (today, a demonstration script outside the repo; tomorrow, a
   TALOS command).
-- **It is not a receipt.** It carries no cross-check, does not enter `faltan` or the test chain, and **is never green**:
+- **It is not a receipt.** It carries no cross-check, does not enter `faltan` or the chain of checks, and **is never green**:
   its state in the desktop app is «demonstration» (or «the part has changed» if `al_dia` is false). Its assumptions and
   its «does not cover» are always shown next to the result. When the TALOS command with its receipt exists, the receipt
   will go through §4.4 like the others and this section will keep serving the fields.
@@ -387,7 +387,7 @@ cut. Only fingerprints of files named by a valid simulation of the project are s
 
 ### 9.6 What the desktop app does with this
 
-- Right column, **Simulations** section, fixed between the tests (which scroll above it) and Notes **[U5c, D-110]**: it
+- Right column, **Simulations** section, fixed between the checks (which scroll above it) and Notes **[U5c, D-110]**: it
   is always there, with one row per type and in this order: Stresses (`elementos_finitos`), Fluids, Heat, Motion
   (`movimiento`), Vibration (`vibracion`); a type the desktop app does not know goes after them. On the right, its action:
   the date if it is done, «Regenerate» in amber if `al_dia` is `false`, «Generate», the phase with «Stop», «Retry» with
@@ -534,8 +534,8 @@ Readings of this server version (detail in `DUDAS-servidor.md`, section E ter):
 
 It does not go through the server, which stays read only (D-082): the desktop app starts
 `python -m talos_trabajadores.exportar` (`trabajadores/README.md`, *Export*), as it does to generate. It leaves
-`<project>/exportado/<id>/`. It is to look at and simulate, not a test (D-083, D-309): it never comes out in green or in
-the tests column.
+`<project>/exportado/<id>/`. It is to look at and simulate, not a check (D-083, D-309): it never comes out in green or in
+the checks column.
 
 - **What can be done** is said by the program, not by the page: `exportar que-se-puede` →
   `{"formatos": [{"formato": "mjcf", "se_puede": true}, {"formato": "usd", "se_puede": false, "motivo": "…"}]}`. It is

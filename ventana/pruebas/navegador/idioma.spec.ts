@@ -51,8 +51,8 @@ test.describe('con el navegador en inglés', () => {
     await expect(page.getByRole('slider', { name: 'Explode' })).toBeVisible()
     await expect(page.locator('.centro')).toContainText('Parts')
     // Columna de pruebas
-    const columna = page.getByRole('complementary', { name: 'Tests and notes' })
-    for (const x of ['Assembly tests', 'Per part', 'Fits and assembles', 'Stands', 'Holds', 'Prints', 'Size and mass', 'Simulations', 'Notes']) await expect(columna).toContainText(x)
+    const columna = page.getByRole('complementary', { name: 'Checks and notes' })
+    for (const x of ['Assembly checks', 'Per part', 'Fits and assembles', 'Stands', 'Holds', 'Prints', 'Size and mass', 'Simulations', 'Notes']) await expect(columna).toContainText(x)
     await expect(columna).toContainText(/\d+ pass · \d+ to review · \d+ fail/)
     // Caja de agentes
     const agentes = page.getByRole('complementary', { name: 'Agents and accounts' })

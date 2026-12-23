@@ -28,7 +28,7 @@ export const RESTO: Traduccion<typeof ES> = {
   'resto.cadena.cargasOtras': "The loads file from “Stands” isn't the one its result names: ask the agent to run it again.",
   'resto.cadena.noArranca': "TALOS can't be started ({codigo}).",
   'resto.cadena.salio': 'TALOS exited with {codigo} without saying why.',
-  'resto.cadena.previas': "The earlier tests couldn't be repeated.",
+  'resto.cadena.previas': "The earlier checks couldn't be repeated.",
   'resto.prog.noExiste': "{ruta} doesn't exist",
   'resto.prog.noMonta': "{ruta} can't be mounted in the sandbox ({motivo})",
   'resto.prog.enlace': "its interpreter is reached through {ruta}, a link (to {destino}) that wouldn't exist inside the sandbox",

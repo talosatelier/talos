@@ -79,7 +79,7 @@ export const SIM: Traduccion<typeof ES> = {
   'sim.bajando': 'Downloading its data…',
   'sim.noSePuedeEnsenar': "Can't show it: {motivo}",
   'sim.reintentarAhora': 'Retry now',
-  'sim.noEsPrueba': 'Demo: not a test.',
+  'sim.noEsPrueba': 'Demo: not a check.',
   'sim.plegarTodo': 'Collapse all',
   'sim.verTodo': 'Expand all',
   'sim.numeros': 'Numbers',

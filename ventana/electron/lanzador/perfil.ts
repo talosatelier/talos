@@ -103,7 +103,7 @@ function funcionEnTexto(f: Perfil['funcion']): string {
 /** Lo que el agente tiene de TALOS en este proyecto. La habilidad dice cómo se trabaja; esto, dónde está cada cosa. */
 const conTalos = (c: Pick<Contexto, 'proyecto' | 'estado' | 'orden' | 'python'>): string[] => [
   '## TALOS in this project',
-  `- The TALOS checks (the app calls them tests) are requested with the \`talos\` tools (MCP), with \`carpeta_base\` = \`${c.proyecto}\`. They are the only ones that leave receipts that count.`,
+  `- The TALOS checks are requested with the \`talos\` tools (MCP), with \`carpeta_base\` = \`${c.proyecto}\`. They are the only ones that leave receipts that count.`,
   c.orden
     ? '- The terminal has the `talos` command, for looking: `talos etapas .` says which stage is next and `talos explicar`, which commands there are.'
     : '- The terminal does not have the `talos` command: the stage that is next can be seen in `recibos/`.',
