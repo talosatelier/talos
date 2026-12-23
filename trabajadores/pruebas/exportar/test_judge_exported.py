@@ -12,8 +12,8 @@ from pxr import Sdf
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.exportar import exportado, judge_exported
 
-from ._comun import ConProyecto, bipedo, declaracion, proyecto
-from .test_dinamica import measured_biped
+from ._comun import ConProyecto, declaracion, proyecto
+from .test_dinamica import measured_biped, plain_biped
 
 
 class JudgeExported(ConProyecto):
@@ -98,7 +98,7 @@ class JudgeExported(ConProyecto):
         d = declaracion()
         for j in d["juntas"]:
             j["postura_grados"] = 12 if j["id"].startswith("cadera") else 0                  # legs inwards: the feet run into each other
-        folder, rest, _, y = self.judged({**bipedo(), "declared.json": json.dumps(d).encode()}, "usd", {"entrenable": "declared.json"})
+        folder, rest, _, y = self.judged({**plain_biped(), "declared.json": json.dumps(d).encode()}, "usd", {"entrenable": "declared.json"})
         self.assertTrue([t for t in y["origen"]["supuestos"] if "pie_d" in t])
         self.falls(folder, rest, "entrenable.json", y, {
             "unsaid": (lambda y: y["origen"]["supuestos"].pop(), "push each other when it stands"),

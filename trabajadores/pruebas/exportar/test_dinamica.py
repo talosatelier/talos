@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 import json
 import math
@@ -87,9 +88,16 @@ def mezcla() -> dict:
     return {**f, **PA.simulacion(f, {**PETICIONES["pata"], "fichas": [P2.FICHA_SERVO, "fichas/medido.json"]})}
 
 
+@functools.lru_cache
+def plain_biped() -> dict:
+    return bipedo()
+
+
 def measured_biped(measured: tuple) -> dict:
     """The biped of the tests, with those servos measured."""
-    f = {k: v for k, v in bipedo().items() if k not in (SIMULA, PA.CARGAS)}
+    if not measured:
+        return {**plain_biped(), "para_entrenar.json": R.texto_json(declaracion())}
+    f = {k: v for k, v in plain_biped().items() if k not in (SIMULA, PA.CARGAS)}
     c = json.loads(f[CONJUNTO])
     datasheet = json.loads(f[c["componentes"][0]["ficha"]])
     datasheet["actuador"]["dinamica"] = dinamica()
@@ -133,8 +141,12 @@ class SinDatos(ConProyecto):
                               "cd6f44e6a1782a66954f16be77d17afaa3a3c1bc55fc5d097237120bde7f054b"), (huella(mjcf.escribir(a_mano()).encode()),
                                                huella((Path(t) / "robot.usdc").read_bytes())))
 
+    SAID: dict = {}                                                    # format → its exportado.json: exported once for the whole class
+
     def textos(self, formato: str) -> list:
-        x = json.loads((self.hacer(ficheros("pata"), False, formato) / "exportado.json").read_bytes())
+        if formato not in self.SAID:
+            self.SAID[formato] = (self.hacer(ficheros("pata"), False, formato) / "exportado.json").read_bytes()
+        x = json.loads(self.SAID[formato])
         return [list(x), x["paso"]["que_es"], x["comprobado"], x["supuestos"], x["no_cubre"], x["avisos"]]
 
     def test_lo_que_dice_exportado_json_es_lo_de_antes_menos_lo_que_dejo_de_ser_verdad(self):

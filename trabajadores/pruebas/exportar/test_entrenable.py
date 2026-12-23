@@ -18,6 +18,7 @@ from pxr import UsdGeom, UsdPhysics, Vt
 from generar._comun import huella
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
+from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import entrenable, juez_entrenable
 from talos_trabajadores.generar.proyecto import Carpeta
 
@@ -254,9 +255,11 @@ class Declarar(ConEntrenable):
 
     def test_if_it_changes_or_is_deleted_while_exporting_nothing_is_left(self):
         f = self.p / FICHERO
-        for phase, change in (("mallando", lambda: f.write_bytes(f.read_bytes() + b"\n")), ("guardando", f.unlink)):
-            with self.subTest(phase), self.assertRaises(Fallo) as e:
-                self.hacer(con(), False, "usd", CON, **{phase: change})
+        self.poner(con())
+        for what, change in (("changes", lambda *_: f.write_bytes(f.read_bytes() + b"\n")), ("is deleted", lambda *_: f.unlink())):
+            # the export itself does not matter here: it changes while that is running
+            with self.subTest(what), mock.patch.object(X, "_escribir", change), self.assertRaises(Fallo) as e:
+                self.hacer(None, False, "usd", CON)
             self.assertEqual("cargas_viejas", e.exception.codigo)
             self.assertEqual(f"Ha cambiado {FICHERO} mientras se exportaba: vuelve a exportar.", e.exception.texto)
             self.assertFalse((self.p / "exportado").exists())
@@ -380,16 +383,16 @@ class JuezEntrenable(ConEntrenable):
                 self.entrenar(con(cambiar, puntos))
             self.assertEqual("declaracion_mala", e.exception.codigo)
             self.assertIn("el pie izquierdo no queda a la izquierda del derecho", e.exception.texto)
+            if que == "los pies":                                      # al juez, por el punto y por dónde mira
+                continue
             with self.subTest(f"{que}: si se escapara, el juez"), mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:
                 self.entrenar(None)
             self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
 
     def test_el_punto_del_eje_de_un_pie_no_dice_de_que_lado_esta(self):
-        for puntos in ((0, 0), (-40, 40)):
-            with self.subTest(puntos):
-                u = self.entrenar(con(None, tobillos_en(*puntos)))
-                y = {k: u.puntos(u.formas(n, "choque")[n])[:, 1] for k, n in u.para["pies"].items()}
-                self.assertGreater(y["izq"].min(), y["der"].max())
+        u = self.entrenar(con(None, tobillos_en(0, 0)))                # crossed, in the test above
+        y = {k: u.puntos(u.formas(n, "choque")[n])[:, 1] for k, n in u.para["pies"].items()}
+        self.assertGreater(y["izq"].min(), y["der"].max())
 
 
 if __name__ == "__main__":
