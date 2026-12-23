@@ -149,7 +149,7 @@ class ZonaMontada(C.ConCarpeta):
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "encaja_con_a_mirar"), rec["mensaje"])
         mirar = una(rec["datos"]["a_mirar"], tipo="zona_supuesta_invadida")
         self.assertEqual((mirar["zona"], mirar["componente"], mirar["cuerpo"], mirar["donde"]),
-                         ("conector", "bloque", "placa", "montado"))
+                         ("conector", "bloque", "placa", "as assembled"))
         self.assertAlmostEqual(mirar["volumen_mm3"], 10, places=4)
         self.assertIn("SUPUESTO: nadie ha medido la clavija", mirar["texto"])
         self.assertTrue(mirar["texto"].startswith("placa takes up zone conector of bloque (la clavija y su cable): 10 "

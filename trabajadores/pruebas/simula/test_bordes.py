@@ -84,7 +84,7 @@ class SinUniones(ConPiezas):
         k = C.cargas_de(rec, salida)
         b = next(x for x in k["casos"] if x["id"] == "bloqueo_codo")
         self.assertEqual(b["cortes"], [])
-        self.assertIn("has no connections with its hijo (barra): on that side there is no cut to calculate", b["nota"])
+        self.assertIn("has no connections with its `hijo` (barra): on that side there is no cut to calculate", b["nota"])
         s = next(x for x in k["casos"] if x["id"] == "sostener_codo")
         self.assertIn("there is no cut to calculate", s["nota"])
 

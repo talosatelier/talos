@@ -449,7 +449,7 @@ class SobreUnComponente(C.ConCarpeta):
                                                                       "datasheet: it is 3 mm from them"})
 
     def test_con_el_eje_fuera_de_la_placa_no_sujeta_aunque_la_cabeza_pise_su_canto(self):
-        for x, lejos in ((11, "1"), (11.95, "1,95")):
+        for x, lejos in ((11, "1"), (11.95, "1.95")):
             with self.subTest(x=x):
                 rec = self.encaja(*con_componente(posicion=(x, 0)), nombre=f"x{x}")
                 u = una(rec["datos"]["uniones"], union="t1")
