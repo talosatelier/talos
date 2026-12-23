@@ -421,7 +421,8 @@ fits. What is common (the request by roles, the stop with its code, the process,
   the datasheet's thread names («M2 autorroscante» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
   each joint swept from one limit to the other (the child's group, with the actuator's output and bearing) with the
   clearance to what does not rotate; a screw's head is also checked against the components of its own `une` (its shank is
-  not: the datasheet does not draw the hole); each declared clearance, assembled and in the sweep; the assembly travelled
+  not: the datasheet does not draw the hole) and, assembled and along its step, against the printed part it threads into
+  (its shank is not: it goes into the material on purpose); each declared clearance, assembled and in the sweep; the assembly travelled
   backwards in 0.5 mm segments with the clearance of what is moved in each segment and, at the end of each path, the box
   of what is moved against the shape of what stays in place (what does not go into any step, except the base, goes in
   `datos.fuera_de_montaje`). A common volume > 0.01 mm³ is a clash (faces that touch give 0). To review: datasheet values

@@ -17,10 +17,10 @@ Después se mide todo, aunque algo falle, y gana un código por PRECEDENCIA (cod
    componente donde está la fijación); el cuerpo del actuador va con el lado de su junta que dice
    `actuador_cuerpo_en` (de serie, el padre) y su salida y su apoyo con el otro; un componente que no es actuador va
    entero.
-4. Choques en posición montada entre cada par de cuerpos (salvo las partes de un mismo componente, y un tornillo con
-   los componentes que atraviesa y con la pieza donde rosca, si no es con tuerca; con las demás piezas que atraviesa,
-   su cabeza) → choque_montado. La cabeza metida en un componente de su `une`, en 5: puede ser un rebaje que la ficha
-   no dibuja.
+4. Choques en posición montada entre cada par de cuerpos (salvo las partes de un mismo componente; de un tornillo con
+   cada pieza de su `une`, también la pieza donde rosca, solo la cabeza) → choque_montado. La cabeza metida en un
+   componente de su `une`, en 5: puede ser un rebaje que la ficha no dibuja. El vástago con las piezas que atraviesa,
+   en 5; con la pieza donde rosca no se mira: tiene que meterse en ella.
 5. Cada unión: con fijación, su punto y su punta a la recta de la fijación (union_desalineada) y su largo (lo que
    entra en el componente, L − lo que atraviesa antes, entre el tramo libre y tramo libre + profundidad útil:
    tornillo_no_cabe) y su métrica (si la designación de la rosca de la ficha nombra una, «M2 autorroscante», la del
@@ -37,8 +37,9 @@ Después se mide todo, aunque algo falle, y gana un código por PRECEDENCIA (cod
    (de los tornillos que lo atraviesan o roscan en él, solo la cabeza) → zona_invadida si la zona es de fuente o
    medida; «a mirar» (zona_supuesta_invadida) si es supuesta. Y el aire mínimo de la zona a lo demás.
 8. Montaje, hacia atrás: lo de cada paso se saca en contra de su dirección en tramos hasta su recorrido, contra lo que
-   sigue puesto; al final, la caja de lo movido libre de todo → no_se_puede_montar. Sin montaje, o con algo (salvo la
-   base) que no entra en ningún paso (va en `datos.fuera_de_montaje`) → montaje_sin_declarar.
+   sigue puesto; al final, la caja de lo movido libre de todo → no_se_puede_montar. De un tornillo y la pieza donde
+   rosca, la cabeza y su caja. Sin montaje, o con algo (salvo la base) que no entra en ningún paso (va en
+   `datos.fuera_de_montaje`) → montaje_sin_declarar.
 9. A mirar: datos de ficha usados que no están medidos (uno por componente), uniones con hueco (lo que el tornillo
    cierra entre lo que une, más de recibo.HUECO_UNION_MAX), cuerpos sin unión y pares de grupos distintos a menos de
    recibo.CERCA sin holgura declarada → encaja_con_a_mirar; sin nada, encaja."""
@@ -597,8 +598,9 @@ def _modelo(G, c, fichas, formas, raices, moviles) -> Modelo:
 # Qué pares se miran
 # ------------------------------------------------------------------------------------------------------------------
 def _roscado_en(m: Modelo, ident: str) -> set:
-    """Los dueños con los que un tornillo no se mide entero: los componentes que atraviesa (su envolvente no tiene
-    agujeros; su cabeza sí se mide, _solo_la_cabeza) y la pieza donde rosca si no es con tuerca."""
+    """Los dueños con los que un tornillo no se mide entero, solo su cabeza (_solo_la_cabeza): los componentes que
+    atraviesa (su envolvente no tiene agujeros) y la pieza donde rosca, si no es con tuerca (el vástago se mete en su
+    material a propósito)."""
     u = m.uniones[ident]
     out = {x for x in u["une"] if x in m.fichas}
     if u["tornillo"]["rosca_en"] != "tuerca":
@@ -616,11 +618,11 @@ def _excluido(m: Modelo, a: Cuerpo, b: Cuerpo) -> bool:
 
 
 def _solo_la_cabeza(m: Modelo, a: Cuerpo, b: Cuerpo) -> bool:
-    """¿Uno es un tornillo con cabeza modelada y el otro una parte de un componente de su `une`? De ese par, excluido
-    entero (_excluido) porque la ficha no dibuja el agujero del vástago, sí cuenta la cabeza."""
+    """¿Uno es un tornillo con cabeza modelada y el otro uno de los que no se miden con él entero (_roscado_en)? De ese
+    par, excluido entero (_excluido) por el vástago, sí cuenta la cabeza."""
     for t, x in ((a, b), (b, a)):
-        if t.tipo == "tornillo" and t.cabeza is not None and x.tipo == "componente":
-            return x.dueno in m.uniones[t.dueno]["une"]
+        if t.tipo == "tornillo" and t.cabeza is not None:
+            return x.dueno in _roscado_en(m, t.dueno)
     return False
 
 
@@ -631,8 +633,8 @@ def _su_cabeza(G, t: Cuerpo) -> tuple:
     return t.cabeza, t.caja_cabeza
 
 
-def _pieza_que_atraviesa(m: Modelo, a: Cuerpo, b: Cuerpo):
-    """(tornillo, pieza) si uno es un tornillo y el otro una pieza de su `une` que no se excluye; si no, None."""
+def _pieza_de_su_une(m: Modelo, a: Cuerpo, b: Cuerpo):
+    """(tornillo, pieza) si uno es un tornillo y el otro una pieza impresa de su `une`; si no, None."""
     for t, x in ((a, b), (b, a)):
         if t.tipo == "tornillo" and x.tipo == "pieza" and x.dueno in m.uniones[t.dueno]["une"]:
             return t, x
@@ -654,11 +656,11 @@ def _montado(G, m: Modelo, datos: dict):
     for i, na in enumerate(nombres):
         for nb in nombres[i + 1:]:
             a, b = m.cuerpos[na], m.cuerpos[nb]
-            if _excluido(m, a, b):
+            suya = _pieza_de_su_une(m, a, b)
+            if suya is None and _excluido(m, a, b):
                 continue
-            atraviesa = _pieza_que_atraviesa(m, a, b)
-            if atraviesa:                  # el vástago se mira en _uniones (¿pasa por un agujero?); aquí, la cabeza
-                t, x = atraviesa
+            if suya:                       # la cabeza; el vástago, en _uniones (¿pasa por un agujero?), salvo si rosca
+                t, x = suya
                 v = lo = hi = 0.0
                 if t.cabeza is not None:
                     v, lo, hi = G.comun_acotado(t.cabeza, x.forma, None, x.caja)
@@ -1812,19 +1814,22 @@ def _montaje(G, m: Modelo, datos: dict) -> bool:
             t = G.traslado(w * tramos[-1])
             for a in mueve:
                 ca = m.cuerpos[a]
-                caja = G.caja_ajustada(G.mover(ca.forma, t))
-                solido = G.caja_solida(caja)
-                for b in puestos:
-                    cb = m.cuerpos[b]
-                    if _excluido(m, ca, cb):
+                rosca_en = [b for b in puestos if m.cuerpos[b].tipo == "pieza" and _solo_la_cabeza(m, ca, m.cuerpos[b])]
+                for que, forma, contra in (
+                        (a, ca.forma, [b for b in puestos if not _excluido(m, ca, m.cuerpos[b])]),
+                        (f"la cabeza de {a}", ca.cabeza, rosca_en)):      # el vástago, en la pieza donde rosca, no cuenta
+                    if not contra:
                         continue
-                    v = G.comun(solido, cb.forma, caja, cb.caja)
-                    if v > recibo.TOLERANCIA_CHOQUE:
-                        fila["choques"].append({"a": a, "b": b, "mm": tramos[-1], "volumen_mm3": None,
-                                                "comun_caja_mm3": G.r(v),
-                                                "motivo": f"al final de sus {_num(p['recorrido_mm'])} mm la caja que "
-                                                          f"envuelve a {a} todavía se mete en {b}: el recorrido es "
-                                                          "corto"})
+                    caja = G.caja_ajustada(G.mover(forma, t))
+                    solido = G.caja_solida(caja)
+                    for b in contra:
+                        v = G.comun(solido, m.cuerpos[b].forma, caja, m.cuerpos[b].caja)
+                        if v > recibo.TOLERANCIA_CHOQUE:
+                            fila["choques"].append({"a": a, "b": b, "mm": tramos[-1], "volumen_mm3": None,
+                                                    "comun_caja_mm3": G.r(v),
+                                                    "motivo": f"al final de sus {_num(p['recorrido_mm'])} mm la caja que "
+                                                              f"envuelve a {que} todavía se mete en {b}: el recorrido es "
+                                                              "corto"})
             fila["recorrido_corto"] = bool(fila["choques"])
         fila["libre"] = False if fila["choques"] else (None if dudoso else True)
         for ch in fila["choques"]:
