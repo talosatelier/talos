@@ -6,3 +6,6 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 referencing==0.37.0
 rpds-py==0.30.0
+# El extra `usd` de pyproject.toml: con ella `exportar` escribe USD. No está en requirements.lock porque TALOS no la baja; aquí,
+# para que las pruebas y el CI la usen de verdad. La 26.8 es la última para Python 3.10. No pide ninguna otra.
+usd-core==26.8

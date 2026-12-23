@@ -3,6 +3,7 @@
 // «atajos» de ese fichero exige que toda tecla que la ventana atiende tenga aquí su fila.
 //   Ctrl ,           useHojaAjustes (src/ajustes/HojaAjustes.tsx)
 //   Esc en la hoja   HojaAjustes (keydown en window, en captura: tenga el foco quien lo tenga)
+//   Esc al exportar  Exportar.tsx (keydown en window, en captura): con su panel abierto, lo cierra y nada más
 //   Esc supuestos    PanelVisor.tsx (keydown en document, antes que el de window de App): con los supuestos de la
 //                    simulación abiertos, los cierra y no cierra la simulación
 //   Esc fuera        App.tsx: cierra la simulación abierta o, si no hay, el resultado abierto o, si no hay, suelta la
@@ -33,6 +34,7 @@ export const ATAJOS_TECLADO: readonly Atajo[] = [
   { hace: 'atajo-nota-nueva', que: 'atajo.nota', tecla: 'Ctrl N', donde: 'atajo.nota.donde' },
   { hace: 'atajo-acabar-nota', que: 'atajo.acabarNota', tecla: { clave: 'atajo.acabarNota.tecla' }, donde: 'atajo.acabarNota.donde' },
   { hace: 'atajo-cerrar-hoja', que: 'atajo.cerrarHoja', tecla: 'Esc', donde: 'atajo.cerrarHoja.donde' },
+  { hace: 'atajo-cerrar-exportar', que: 'atajo.cerrarExportar', tecla: 'Esc', donde: 'atajo.cerrarExportar.donde' },
   { hace: 'atajo-cerrar-supuestos', que: 'atajo.cerrarSupuestos', tecla: 'Esc', donde: 'atajo.cerrarSupuestos.donde' },
   { hace: 'atajo-cerrar-simulacion', que: 'atajo.cerrarSimulacion', tecla: 'Esc', donde: 'atajo.cerrarSimulacion.donde' },
   { hace: 'atajo-cerrar-resultado', que: 'atajo.cerrarResultado', tecla: 'Esc', donde: 'atajo.cerrarResultado.donde' },
