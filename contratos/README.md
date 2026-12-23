@@ -363,7 +363,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   clash (assembled, when rotating, at a step, a shank through its hole, a zone) if the lower bound exceeds 0.01 mm³
   (`volumen_entre_mm3`); the head bears or not, the gap of a connection, a close pair or a tight step, with their
   uncertainty. What stays in between goes to «a mirar» (`holgura_sin_decidir`, `volumen_sin_decidir`,
-  `asiento_sin_decidir`; `union_con_hueco`, `par_cercano_sin_holgura` and `paso_justo` with «puede que»), the free range
+  `asiento_sin_decidir`; `union_con_hueco`, `par_cercano_sin_holgura` and `paso_justo` with «may be»), the free range
   of a joint ends before an undecided angle and a step with an undecided stretch stays `libre` null. A rub (less than
   0.01 mm³) that the tessellation does not let you see is not noted. Two meshes, or two OCCT bodies, are measured exactly
   (uncertainty 0): **a part in STL is the part** (what is manufactured); its error against the design it came from is

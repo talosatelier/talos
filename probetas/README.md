@@ -210,7 +210,7 @@ the test part's geometry. **This knee is not a finished design**; what is left, 
   (y ≈ 12, x ≈ ±5.5). On the thigh it gives a «sobra» (excess) of width 0 in layer 13, not investigated.
 - `conjunto_rodilla_cabeza_en_el_aire.py` (case `rodilla-cabeza-en-el-aire`, C3-A): `plato_1` is an M2x8 with its head
   2 mm above the front arm; counted from there it goes in the 3 mm that fit, but does not hold:
-  `tornillo_no_sujeta` («la cabeza queda a 2 mm de ella: no apoya», the head is 2 mm from it: it does not rest).
+  `tornillo_no_sujeta` («the head is 2 mm from it: it does not rest on it»).
 - `conjunto_cabeza_sobre_componente.py` (case `cabeza-sobre-un-componente`, since `encaja` 0.5.1) is not a knee: an
   invented 44 × 24 × 1.6 mm controller board with a synthetic datasheet, all «medido», screwed onto a printed base by two
   M2x6 whose heads rest on it. «a mirar» with two `agujero_sin_comprobar` and nothing else: the datasheet does not declare
@@ -234,8 +234,8 @@ y −14…−4, z −23.5…−19.5; the depth behind the body, assumed) and the
 Same verdict and code («a mirar», `encaja_con_a_mirar`).
 
 - `conjunto_rodilla_zona_invadida.py` (case `rodilla-zona-invadida`): the default one with a test datasheet in which the
-  two zones go as «fuente» (source; the repo's does not change): `zona_invadida`, «tibia ocupa la zona cable_1 de
-  servo_rodilla (…): 2,895 mm³ montado».
+  two zones go as «fuente» (source; the repo's does not change): `zona_invadida`, «tibia takes up zone cable_1 of
+  servo_rodilla (…): 2.895 mm³ as assembled».
 - `conjunto_rodilla_horquilla.py` (case `rodilla-con-hueco`) comes from **another knee**, `_rodilla_horquilla.py`: the one
   an outside agent designed with TALOS on 1-12-2026, rebuilt with its parameters (named fields of `Horquilla`). A U-shaped
   thigh that hugs the end of the servo (3.5 mm plates at `aire_muslo` from its faces, screws frente_3/4 and trasera_3/4)
