@@ -55,10 +55,13 @@ Output, inside the project: `machining/<plan id>/` with `plan.json`, `part.stl`,
 2. **If the simulation finds an error, no G-code is written.** The plan is still shown, with what is wrong and where.
 3. **No invented cutting values.** Each comes from `cutting_data.json` with its source, or the operation says it has none.
 4. **Limited by the machine:** rpm, feed, travel and power are clamped, and the step says by what.
-5. **No blind homing moves.** Without homing there is no G53/G28 in the file.
-6. **What cannot be machined is said**, with where: internal corners smaller than the tool, faces no setup can see.
-7. The page never sends or receives paths of the computer; the main process sets them.
-8. Texts for people are born in English and Spanish at once (`Text`).
+5. **No machine-coordinate moves.** G28 and G53 are never written: without homing they are a rapid to nobody knows where, with it the
+   safe height is a number only the person can measure, and the simulator would not read the same as the machine.
+6. **A tool change is a new file** (grbl, grblHAL, FluidNC). M6 is an error in grbl, FluidNC may answer `ok` and go on cutting, and gSender
+   ignores it by default (`gcode-dialects.md`). Only LinuxCNC gets `T M6`.
+7. **What cannot be machined is said**, with where: internal corners smaller than the tool, faces no setup can see.
+8. The page never sends or receives paths of the computer; the main process sets them.
+9. Texts for people are born in English and Spanish at once (`Text`).
 
 ## Phases
 

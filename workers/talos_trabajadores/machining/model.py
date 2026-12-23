@@ -54,7 +54,7 @@ class Machine:
     spindle_w: float = 800.0
     rigidity: str = "low"                    # "low" (hobby router) | "medium" (heavy router, small mill) | "high" (knee mill, VMC)
     atc: bool = False
-    homing: bool = False                     # has limit switches and is homed: only then G53 is written
+    homing: bool = False                     # has limit switches and is homed: only then its soft limits protect. G53 and G28 are never written
     probe: bool = False                      # Z touch plate or tool length sensor
     coolant: list = field(default_factory=list)      # of "air", "mist", "flood", "vacuum" (dust extraction)
     spinup_s: float = 5.0
@@ -97,7 +97,7 @@ class Request:
     stock: Stock = field(default_factory=Stock)
     holding: str = "vise"
     mode: str = "final"
-    tool_change: str = "auto"                # "auto" | "split" (one file per tool) | "m6" (one file, T M6) | "m0" (one file, pause)
+    tool_change: str = "auto"                # "auto" | "split" (one file per tool) | "m6" (one file, T M6: only LinuxCNC). No M0: in grbl nobody can touch off Z in it
     annotations: dict = field(default_factory=dict)  # {hole id: {"thread": "M3"} | {"fit": "H7"} | {"plain": true}}
     overrides: dict = field(default_factory=dict)    # {operation id: {editable name: value}} — see Operation.editable
     cost: dict = field(default_factory=dict)         # {"machine_eur_h", "material_eur_kg", "tool_eur": {tool id: €}}; what is missing is not costed

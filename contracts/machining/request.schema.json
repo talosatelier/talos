@@ -81,8 +81,7 @@
           "enum": [
             "auto",
             "split",
-            "m6",
-            "m0"
+            "m6"
           ]
         },
         "annotations": {
