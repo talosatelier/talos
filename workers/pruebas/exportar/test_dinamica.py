@@ -277,7 +277,7 @@ class Dice(ConProyecto):
             [fuente] = m["fuentes"]
             self.assertRegex(fuente["url"], "github.com/Rhoban/bam/blob/[0-9a-f]{40}/")
             self.assertRegex(fuente["sha256"], "^[0-9a-f]{64}$")
-            self.assertRegex(fuente["nota"], "7,5 V.*50 y 300")
+            self.assertRegex(fuente["nota"], r"7\.5 V.*50 and 300")
             todo = json.dumps(x, ensure_ascii=False)
             self.assertNotRegex(todo, "does not use yet|at 5° of error|about ten times|does not give it|is not damping")
             self.assertRegex(" ".join(x["supuestos"]), "from the factory.*change it here")
