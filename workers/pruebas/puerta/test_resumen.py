@@ -139,7 +139,9 @@ class Contenido(C.ConCarpeta):
         cab = next(x for x in txt.splitlines() if x.startswith("check "))
         self.assertRegex(cab, r"findings\s+accepted\s+count")
         tabla = json.loads(PU.resumen_json(r))["table"]
-        self.assertTrue(tabla and all("raw_verdict" in f and "veredicto_analisis" not in f for f in tabla))
+        self.assertTrue(tabla)
+        for f in tabla:
+            self.assertEqual([k for k in f if "verdict" in k], ["raw_verdict"])
 
     def test_linea_de_niveles_corta_y_umbrales_solo_en_json_y_recibo(self):
         r = C.puerta(C.pared(1, 2, 2))
@@ -172,7 +174,7 @@ class Contenido(C.ConCarpeta):
         prefijos = (str(self.t), str(Path.home()), str(C.RAIZ))
         self.assertEqual(C.rutas_absolutas(rec, prefijos), [])
         self.assertEqual(C.rutas_absolutas(j, prefijos), [])
-        self.assertNotIn("ruta_absoluta", rec["inputs"]["3mf"])
+        self.assertEqual(set(rec["inputs"]["3mf"]), {"path", "sha256"})            # and no other path
         self.assertEqual((rec["gate"]["receipt"], rec["gate"]["accepted_file"], j["process"]),
                          ("s/fine_gcode.json", "a.json", "s/process.json"))
         self.assertTrue(all("s/fine_gcode.json" in x for x in j["next_commands"]))

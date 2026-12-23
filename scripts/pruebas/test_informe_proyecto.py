@@ -829,7 +829,7 @@ class Informe(unittest.TestCase):
         # Con una sola lámina, todo arriba y sin «Más láminas»
         with mock.patch.object(I, "laminas", return_value=(tres[:1], None)):
             rc, html, _, _ = self.correr(P, laminas=True)
-        self.assertNotIn("mas-laminas", html)
+        self.assertNotIn("more-sheets", html)
         self.assertLess(html.index("at 0°</figcaption>"), html.index('id="receipts"'))
 
     def test_de_serie_no_sale_la_carpeta_personal(self):
