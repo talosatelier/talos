@@ -9,7 +9,9 @@ import { crearProyecto } from '../proyecto-sintetico.mjs'
 const AQUI = dirname(fileURLToPath(import.meta.url))
 export const RAIZ = join(AQUI, '..', '..')
 export const PEGA = join(RAIZ, 'pruebas', 'servidor-pega.mjs')
-export const SIN_PANTALLA = ['--ozone-platform=headless', '--ozone-override-screen-size=2560,1440', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+// Drawing in software on a loaded computer, Chromium's watchdog takes the GPU process for hung and kills it (exit code 2): the
+// page draws again on its own, but three.js has already written «Shader Error» with no text. A real hang still runs out of time.
+export const SIN_PANTALLA = ['--ozone-platform=headless', '--ozone-override-screen-size=2560,1440', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog']
 /**
  * Con TALOS_PACKAGE_EXECUTABLE=<AppImage o ejecutable del paquete> estas mismas pruebas van contra la app empaquetada
  * (pruebas/paquete/, `empaquetar.sh --test`). Entonces se pide a Playwright que no quite el aislamiento de Chromium
@@ -75,9 +77,10 @@ export function vivo(pid: number): boolean {
   }
 }
 
+/** Waits for the first picture, as long as `trasPrimeraImagen` does in the browser tests: with the computer loaded, 30 s were not enough. */
 export async function esperarDibujo(ventana: Page): Promise<void> {
   await ventana.waitForFunction(() => {
     const p = (window as unknown as { __talosPruebas?: { versionDibujada: number; primeraImagen: number | null } }).__talosPruebas
     return !!p && p.versionDibujada >= 1 && p.primeraImagen !== null
-  }, undefined, { timeout: 30_000 })
+  }, undefined, { timeout: 90_000 })
 }
