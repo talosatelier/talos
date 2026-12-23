@@ -627,7 +627,7 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 - **New cases:** `cabeza-sobre-un-componente`, `agujero-de-paso-declarado` and
   `salida-del-servo-contra-sus-tornillos`.
 
-## What v0.19 adds (brief 5: the receipt of a whole robot fits; `aguanta` 0.7.0)
+## What v0.20 adds (brief 5: the receipt of a whole robot fits; `aguanta` 0.7.0)
 
 - **One row per connection.** `datos.uniones` carried one row per screw, case and mode: 600 with 3 servos, 1,600 with 5
   (92 % of the 1 MiB a worker's receipt may take) and 7.6 MB with 15, which ended in `caida` with the calculation lost. Now
