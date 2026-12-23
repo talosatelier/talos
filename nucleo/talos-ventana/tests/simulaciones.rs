@@ -1503,7 +1503,7 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
         "not in `campos`",
         &|v| v["presentacion"]["deformada"]["campo"] = json!("velocidad"),
     );
-    mala("deformada_de_una_componente", "3 componentes", &|v| {
+    mala("deformada_de_una_componente", "3 components", &|v| {
         v["presentacion"]["deformada"]["campo"] = json!("von_mises")
     });
     mala("deformada_sin_longitud", "not a length", &|v| {

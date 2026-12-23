@@ -1302,9 +1302,9 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
             format!("{real}:{}", base.join("no-existe/bin").display()),
             base.join("no-existe/bin").display().to_string(),
         ),
-        (format!("::{real}"), "«»".to_string()),
-        (format!(".:{real}"), "«.»".to_string()),
-        (format!("bin:{real}"), "«bin»".to_string()),
+        (format!("::{real}"), "“”".to_string()),
+        (format!(".:{real}"), "“.”".to_string()),
+        (format!("bin:{real}"), "“bin”".to_string()),
     ] {
         let mut c = b.orden_mcp();
         c.env("PATH", &path);
