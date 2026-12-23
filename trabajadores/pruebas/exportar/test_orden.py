@@ -227,7 +227,7 @@ class Orden(ConProyecto):
             "la junta sin límites": ("jnt_limited", por("<joint ", lambda t: t + 'limited="false" ')),
             "la consigna sin límites": ("la consigna de rodilla no tiene límites", por(
                 "<position ", lambda t: t + 'ctrllimited="false" ')),
-            "amortiguación": ("dof_damping", por("<joint ", lambda t: t + 'damping="0.01" ')),
+            "amortiguación": ("dof_damping", suma("joint", "damping", 0, 1e-6)),
             "un muelle": ("el mismo par", por("<joint ", lambda t: t + 'stiffness="0.01" springref="1" ')),
             "otra postura de partida": ("el mismo par", por("<joint ", lambda t: t + 'ref="0.1" ')),
             "un par": ("actuator_forcerange", suma("position", "forcerange", 1, 1e-6)),
@@ -237,7 +237,7 @@ class Orden(ConProyecto):
             "la junta sin nombre": ("las juntas no coinciden", lambda xml: re.sub(
                 r'joint( name)?="rodilla"', lambda m: f'joint{m[1] or ""}="otra"', xml)),
             "otro integrador": ("RK4", por(' integrator="RK4"', lambda t: "")),
-            "un paso largo": ("es largo", suma("option", "timestep", 0, 0.008)),
+            "un paso largo": ("es largo", suma("option", "timestep", 0, 0.098)),
             "la gravedad": ("la gravedad no va hacia -Z", suma("option", "gravity", 2, 1e-3)),
             "la gravedad en otro eje": ("la gravedad no va hacia -Z", por(r'gravity="[^"]*"', lambda t: 'gravity="0 -9.80665 0"')),
             "la gravedad ladeada": ("la gravedad no va hacia -Z", suma("option", "gravity", 0, 1e-6)),

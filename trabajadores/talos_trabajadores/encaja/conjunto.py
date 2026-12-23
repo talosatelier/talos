@@ -59,7 +59,10 @@ def mal(motivo: str) -> Parada:
 
 
 def numero(x) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    try:
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    except OverflowError:                                          # an integer of more than 308 digits: JSON allows them
+        return False
 
 
 def es_vec3(v) -> bool:

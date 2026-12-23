@@ -3,7 +3,7 @@
   "nombre": "XL330-M288-T",
   "fabricante": "ROBOTIS",
   "tipo": "actuador",
-  "nota": "Sistema del componente = el del STEP oficial: origen en el eje de salida, +Z hacia el plato, +Y hacia el lado corto (el eje queda a 9,5 mm del borde de arriba). El cuerpo va de z = -19,5 a z = 3,5; el plato, hasta z = 6,5. Las posiciones del plato son con el plato como viene dibujado (a cero). La rueda loca trasera («X330 IDLER») es un accesorio: el plano la dibuja aparte. Todo sale de documentos de ROBOTIS: NADIE HA MEDIDO UN SERVO REAL (ningún dato está en «medido»). Que MicroDuck use la variante M288 es deducción; la carcasa es común a la familia XL330. Zonas (encargo D1, 1-12-2026): las dos regletas de los conectores se midieron en el STEP oficial; el sitio del cable por detrás del cuerpo es un supuesto (ver cada zona).",
+  "nota": "Sistema del componente = el del STEP oficial: origen en el eje de salida, +Z hacia el plato, +Y hacia el lado corto (el eje queda a 9,5 mm del borde de arriba). El cuerpo va de z = -19,5 a z = 3,5; el plato, hasta z = 6,5. Las posiciones del plato son con el plato como viene dibujado (a cero). La rueda loca trasera («X330 IDLER») es un accesorio: el plano la dibuja aparte. Todo sale de documentos de ROBOTIS, menos cómo se mueve (`actuador.dinamica`), que lo midió Rhoban con un servo de verdad y lo publicó. TALOS NO HA MEDIDO NINGUNO (ningún dato está en «medido»). Que MicroDuck use la variante M288 es deducción; la carcasa es común a la familia XL330. Zonas (encargo D1, 1-12-2026): las dos regletas de los conectores se midieron en el STEP oficial; el sitio del cable por detrás del cuerpo es un supuesto (ver cada zona).",
   "fuentes": [
     {
       "id": "emanual",
@@ -27,6 +27,14 @@
       "leida": "2026-11-29",
       "sha256": "e2f7b060801a1d6a21f23bca2554f29a402f7d73b8498cb201c9e6adf3139eb6",
       "nota": "15 sólidos; medido con CadQuery (cajas y cilindros). No entra en el repo: no dice con qué licencia se puede redistribuir (D-004)."
+    },
+    {
+      "id": "bam",
+      "titulo": "Rhoban, BAM: modelo m1 ajustado sobre un Dynamixel XL330-M288-T (bam/params/xl330/m1.json, Apache-2.0)",
+      "url": "https://github.com/Rhoban/bam/blob/a3d02daa3d97c0af5736bc9f47b3209537db7141/bam/params/xl330/m1.json",
+      "leida": "2026-12-23",
+      "sha256": "3774df0ea9e329b9e1ae6b1debb18d701d674a84006def89e23f90e38883acf2",
+      "nota": "Medido por un tercero, no por el fabricante ni por TALOS. Sus ensayos son a 7,5 V nominales y con la ganancia P entre 50 y 300: a los 5 V recomendados y con la de fábrica (400) no hay ensayo, es la misma ley eléctrica llevada fuera de lo medido. No dice cuántos servos se midieron. No lleva el rozamiento que crece con la carga."
     }
   ],
   "masa_g": {
@@ -1046,6 +1054,44 @@
       "valor": null,
       "estado": "no_publicado",
       "nota": "Ni el e-manual ni el plano dan carga admisible en el eje."
+    },
+    "dinamica": {
+      "inercia_rotor_kgm2": {
+        "valor": 0.001609,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "armature = 0,001609112."
+      },
+      "rozamiento_seco_nm": {
+        "valor": 0.01909,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "friction_base = 0,019093597."
+      },
+      "rozamiento_viscoso_nms_rad": {
+        "valor": 0.003924,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "friction_viscous = 0,003923501."
+      },
+      "kt_nm_a": {
+        "valor": 0.3706,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "kt = 0,370623075."
+      },
+      "resistencia_ohm": {
+        "valor": 3.452,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "R = 3,452252367."
+      },
+      "error_a_par_maximo_grados": {
+        "valor": 49.8,
+        "estado": "fuente",
+        "fuente": "bam",
+        "nota": "Calculado: con la ganancia P de fábrica, 400 (e-Manual, Position P Gain), y la ley del firmware que usa BAM, 256·885/(400·4096) vueltas = 49,78°. No depende de la tensión. Con otra P, es otro."
+      }
     }
   }
 }

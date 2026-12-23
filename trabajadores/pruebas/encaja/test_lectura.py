@@ -10,6 +10,7 @@ import json
 import unittest
 
 from talos_trabajadores.encaja import PeticionMal, encaja
+from talos_trabajadores.encaja.conjunto import numero
 
 from . import _comun as C
 
@@ -60,6 +61,16 @@ class ConjuntoInvalido(C.ConCarpeta):
                 rec = self.correr(entradas, nombre=f"t{len(list(self.t.iterdir()))}")[0]
                 self.assertEqual(rec["codigo"], "conjunto_invalido")
                 self.assertIn(palabra, rec["mensaje"])
+
+    def test_an_integer_too_large_for_a_float_is_not_a_number_and_does_not_blow_up(self):
+        """JSON allows integers of any length. `numero` is also used by simula, aguanta, generar and exportar; the rest stays as it was."""
+        for x, is_one in ((10 ** 400, False), (-10 ** 400, False), (10 ** 300, True), (0, True), (-2.5, True), (float("inf"), False),
+                          (float("nan"), False), (True, False), ("1", False), (None, False), ([1], False)):
+            with self.subTest(f"{x!s:.12}"):
+                self.assertIs(is_one, numero(x))
+        c, _ = C.dos_piezas()
+        c["piezas"][0]["colocacion"]["posicion_mm"][0] = 10 ** 400
+        self.invalido(c, ["posicion_mm no son tres números"])
 
     def test_identificadores_repetidos_entre_cuerpos_uniones_juntas_holguras_o_pasos(self):
         c, _ = C.dos_piezas()

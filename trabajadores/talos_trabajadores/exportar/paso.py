@@ -9,7 +9,12 @@ de verdad), soltados desde 2, 10, 20 y 40° de la consigna, 10 s, sin contactos.
 cuando el servo llega a su par máximo (el peor pasó de 0,165 a 1,21 J), y con `implicit` revienta. Con RK4 la energía nunca pasó
 en más de un 4 % de la que tenía al soltarlo, y a los 10 s, en un 1,1 % como mucho. RK4 cuesta unas cuatro veces más por paso.
 
-No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo. La ficha del servo no la trae."""
+No es amortiguación: el robot sigue oscilando, y lo que baja con RK4 es error suyo.
+
+Eso es sin saber cómo se mueve el motor. Si su ficha lo trae (`actuador.dinamica`), la inercia de su rotor baja la frecuencia y su
+amortiguación lo frena, y RK4 ya no hace falta: con los números del XL330 en todos los motores, cinco robots no ganaron nada con
+ningún integrador, ni a 10 ms (23-12-2026). Se deja RK4 por si uno los lleva y otro no. Una amortiguación grande sobre un rotor
+ligero también descontrola a RK4: el paso la cuenta."""
 
 from __future__ import annotations
 
@@ -25,21 +30,27 @@ POSTURAS = 200
 
 
 def frecuencia(modelo) -> float:
-    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, en posturas repartidas por los límites."""
+    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, o el mayor ritmo (1/s) con que se frenan si es más, en
+    posturas repartidas por los límites."""
+    frena = np.diag(modelo.dof_damping)
     rigidez = np.zeros((modelo.nv, modelo.nv))
     for i, (junta, _) in enumerate(modelo.actuator_trnid):
         dof = modelo.jnt_dofadr[junta]
         rigidez[dof, dof] = modelo.actuator_gainprm[i, 0]
     if not rigidez.any():
         return 0.0
-    lo, hi = modelo.jnt_range.T
-    datos, x, mayor = mj.MjData(modelo), np.zeros_like(rigidez), 0.0
-    for q in [np.zeros(modelo.nq), *np.random.default_rng(0).uniform(lo, hi, (POSTURAS, modelo.nq))]:
-        datos.qpos[:] = q
+    giran = modelo.jnt_type == mj.mjtJoint.mjJNT_HINGE             # con la base suelta hay otra, que no tiene límites
+    (lo, hi), donde = modelo.jnt_range[giran].T, modelo.jnt_qposadr[giran]
+    datos, x, mayor, ritmo = mj.MjData(modelo), np.zeros_like(rigidez), 0.0, 0.0
+    for q in [np.zeros(len(donde)), *np.random.default_rng(0).uniform(lo, hi, (POSTURAS, len(donde)))]:
+        datos.qpos[donde] = q
         mj.mj_fwdPosition(modelo, datos)
         mj.mj_solveM(modelo, datos, x, rigidez)
         mayor = max(mayor, float(np.linalg.eigvals(x).real.max()))
-    return float(np.sqrt(mayor))
+        if frena.any():
+            mj.mj_solveM(modelo, datos, x, frena)
+            ritmo = max(ritmo, float(np.linalg.eigvals(x).real.max()))
+    return max(float(np.sqrt(mayor)), ritmo)
 
 
 def paso_s(modelo) -> float:

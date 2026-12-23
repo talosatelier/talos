@@ -298,7 +298,7 @@ class Escrito(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(r, Path(t), Path(t) / "robot.usdc")
             u = Usado(abrir(Path(t) / "robot.usdc"))
-            with mock.patch.multiple(juez_usd, solidos=lambda *_: suyos, piezas=lambda *_: {}):
+            with mock.patch.multiple(juez_usd, solidos=lambda *_: suyos, piezas=lambda *_: {}, motores=lambda _: {}):
                 juez_usd.juzgar(Path(t) / "robot.usdc", r, SimpleNamespace(S=solido, G=None, L=None), {})
         return u
 
@@ -676,7 +676,7 @@ class Json(ConUsd):
     def test_lo_que_dice_el_usd_de_si_mismo_es_verdad(self):
         with mock.patch.object(solido, "comparar_malla", wraps=solido.comparar_malla) as medir, \
                 mock.patch.object(usd, "version", lambda: "1.2.3"):
-            u = self.exportar_usd(ficheros("rodilla"))
+            u = self.exportar_usd(ficheros("pata"))
         self.assertEqual({(p["tolerancia_mm"], juez.MUESTRA) for p in u.json["piezas"]}, {a.args[3:] for a in medir.call_args_list})
         [mallas_] = [t for t in u.json["comprobado"] if t.startswith("cada malla del USD")]
         self.assertRegex(mallas_, rf"{juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT")
