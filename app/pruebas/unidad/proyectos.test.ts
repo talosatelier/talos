@@ -7,6 +7,7 @@ import {
   anadirReciente, buscarReciente, cargarRecientes, comprobarEstado, comprobarProyecto, estadoPorConvencion, guardarRecientes,
   idDeReciente, leerRecientes, MAX_RECIENTES, mirarCarpeta,
 } from '../../electron/proyectos.ts'
+import { comprobarPedido } from '../../electron/comprobacion.ts'
 
 function carpetas(): { base: string; proyecto: string; estado: string } {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-proyectos-')))
@@ -159,5 +160,24 @@ test('fichero de recientes: roto o raro, lista vacía (sin romper); entradas rar
     assert.deepEqual(cargarRecientes(dir), [bueno])
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a project from an earlier TALOS comes with its real folder, so that a copy can be converted; one that is not a project does not', () => {
+  const base = mkdtempSync(join(tmpdir(), 'talos-earlier-'))
+  try {
+    const earlier = join(base, 'earlier')
+    mkdirSync(join(earlier, 'etapas'), { recursive: true }) // old names
+    writeFileSync(join(earlier, 'PROYECTO.md'), '# x\n') // old names
+    symlinkSync(earlier, join(base, 'link'))
+    const r = comprobarProyecto(join(base, 'link'))
+    assert.equal(r.ok, false)
+    assert.equal((r as { earlier?: string }).earlier, realpathSync(earlier))
+    assert.match((r as { texto: string }).texto, /el tuyo no se toca\. .*resultados.*vistos buenos.*exportado.*repetirlos/)
+    mkdirSync(join(base, 'empty'))
+    assert.equal('earlier' in comprobarProyecto(join(base, 'empty')), false)
+    assert.deepEqual(comprobarPedido({ que: 'proyecto', proyecto: join(base, 'link'), estado: null, convencion: true }), r)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
   }
 })

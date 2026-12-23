@@ -167,6 +167,7 @@ const espacio = prepararEspacio({
   actual: () => ({ proyecto: opciones.proyecto ? resolve(opciones.proyecto) : null, estado: opciones.estado ? resolve(opciones.estado) : null }),
   deLaPagina: (e) => deLaPagina(e),
   estadoDeSerie: () => estadoDeSerie(process.env, homedir()),
+  programas: () => programas(),
   pararTodos: async () => {
     turno++
     // Primero la página se va a «arrancando…» (deja de hablar con el servicio viejo: nada a medias que falle en ella).

@@ -57,14 +57,20 @@ export function registrarPrograma<G extends Programa>(
   for (const [nombre, hacer] of Object.entries(todas)) {
     ipcMain.handle(`${canal}:${nombre}`, (e, ...args: unknown[]) => (o.deLaPagina(e) ? hacer(...args) : no('peticion_mala', tr('resto.sim.soloVentana'))))
   }
-  // Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, si no hace caso en su plazo, SIGKILL) y entonces sale. Convive
-  // con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
-  // siga vivo.
+  cerrarConLaApp(g)
+  return g
+}
+
+/**
+ * Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, si no hace caso en su plazo, SIGKILL) y entonces sale. Convive
+ * con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
+ * siga vivo.
+ */
+export function cerrarConLaApp(g: Pick<Programa, 'hayVivos' | 'parar' | 'matar'>): void {
   app.on('before-quit', (e) => {
     if (!g.hayVivos()) return
     e.preventDefault()
     void g.parar().then(() => app.quit())
   })
   process.on('exit', () => g.matar())
-  return g
 }

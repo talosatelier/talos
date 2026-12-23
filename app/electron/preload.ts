@@ -7,6 +7,9 @@
 // pidió algo que no se pudo abrir) llega por `alAviso`, sin recargar la página. Si la carpeta de cada reciente sigue en
 // el disco se sabe después de cargar (se mira aparte, con plazo): llega por `alRecientes`, también lo que llegó antes de
 // que la página lo pidiera.
+// A project from an earlier TALOS is not opened: the answer brings an id, and with it `convertProject` makes a converted copy and
+// opens it. It takes no path either: where to leave it, the system dialog asks. `onConverting` tells whether there is one in
+// progress (also after reloading) and `stopConverting` stops it.
 // Para los agentes, `talosAgentes`: un canal para peticiones (con respuesta) y otro para eventos.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
@@ -48,6 +51,14 @@ contextBridge.exposeInMainWorld(
     nuevoProyecto: () => ipcRenderer.invoke('talos:proyecto:nuevo'),
     cambiarEstado: () => ipcRenderer.invoke('talos:proyecto:estado'),
     abrirReciente: (id: unknown) => ipcRenderer.invoke('talos:proyecto:reciente', typeof id === 'string' ? id : ''),
+    convertProject: (id: unknown) => ipcRenderer.invoke('talos:project:convert', typeof id === 'string' ? id : ''),
+    stopConverting: () => ipcRenderer.invoke('talos:project:stop-converting'),
+    onConverting: (f: unknown) => {
+      if (typeof f !== 'function') return
+      const g = f as (x: unknown) => void
+      ipcRenderer.on('talos:converting', (_e, x: unknown) => g(x))
+      void ipcRenderer.invoke('talos:project:converting').then(g)
+    },
   }),
 )
 

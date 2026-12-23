@@ -1,0 +1,33 @@
+import type { CONVERT as ES } from '../es/convert.ts'
+import type { Traduccion } from '../tipos.ts'
+
+export const CONVERT: Traduccion<typeof ES> = {
+  'convert.button': 'Convert a copy…',
+  'convert.stop': 'Stop',
+  'convert.running': 'Converting the copy… It opens when it ends.',
+  'convert.bar': 'converting a copy…',
+  'convert.stopping': 'Stopping…',
+  'convert.busy': 'A copy is already being converted: wait until it ends or stop it.',
+  'convert.dialog.title': 'Where to leave the converted copy',
+  'convert.dialog.accept': 'Convert',
+  'convert.suggested': '{name}-converted',
+  'convert.unknown': "It isn't known which project has to be converted: open it again.",
+  'convert.failed': "{project} hasn't been converted: {why} Yours is as it was.",
+  'convert.notOpened': "The copy is made, in {folder}, but it hasn't been opened. {why}",
+  'convert.stopped': 'You asked to stop when it had already ended: open it yourself if you want it.',
+  'convert.links': { one: "The copy is made, in {folder}, except for a link, which isn't copied: {list}. If the copy needs it, put it there yourself.", other: "The copy is made, in {folder}, except for {n} links, which aren't copied: {list}. If the copy needs them, put them there yourself." },
+  'convert.more': '{list} · and {n} more',
+  'convert.why.notUnderstood': "it has things TALOS doesn't understand. {list}.",
+  'convert.why.folderExists': "there's already something with that name, and it isn't touched. Choose another.",
+  'convert.why.folderInside': "the copy can't go inside the project, or the other way round. Choose another place.",
+  'convert.why.noSpace': "there's no room left on the disk.",
+  'convert.why.disk': "the disk doesn't let the project be read or the copy be written. Check the permissions of both folders.",
+  'convert.why.notSetUp': "TALOS isn't set up on this computer. In a terminal, `talos setup`; then try again.",
+  'convert.why.alreadyNew': 'it already has the names of now.',
+  'convert.why.notAFolder': 'its folder is no longer there.',
+  'convert.why.noTalos': "this app's `talos` command can't be found.",
+  'convert.why.missing': '{reason} In a terminal, `talos setup`; then try again.',
+  'convert.why.unknown': "it isn't known why.",
+  'convert.why.garbled': "what TALOS replied can't be understood.",
+  'convert.why.cut': 'it was cut off without saying why (exit {code}).',
+}

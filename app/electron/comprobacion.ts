@@ -22,7 +22,7 @@ export type Pedido =
   | { que: 'nuevo'; proyecto: string; serie: string; home: string }
   | { que: 'estado'; proyecto: string; estado: string }
 
-export type Comprobacion = { ok: true; proyecto: string; estado: string | null } | { ok: false; texto: string }
+export type Comprobacion = { ok: true; proyecto: string; estado: string | null } | { ok: false; texto: string; earlier?: string }
 
 /** Qué carpeta se está mirando: si el plazo vence, es la que no contesta. */
 interface Mirando { que: 'del proyecto' | 'de estado'; ruta: string }

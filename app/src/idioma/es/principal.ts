@@ -81,7 +81,7 @@ export const PRINCIPAL = {
   'principal.carpeta.noEsCarpeta': '{ruta} no es una carpeta.',
   'principal.carpeta.noSeLee': '{carpeta} no se puede leer: {ruta}',
   'principal.carpeta.noEsProyecto': '{ruta} no es un proyecto de TALOS: no tiene ningún conjunto (un .json con «format»: «talos-assembly/1») en su raíz. Para empezar uno ahí, pulsa «Encargo nuevo» y elige esa carpeta.',
-  'principal.carpeta.proyectoViejo': '{ruta} es un proyecto de una versión anterior de TALOS: sus ficheros llevan los nombres de antes, en español, y esta versión no los lee. Hay que convertirlo: se hace una copia con los nombres de ahora y el tuyo no se toca.',
+  'principal.carpeta.proyectoViejo': '{ruta} es un proyecto de una versión anterior de TALOS: sus ficheros llevan los nombres de antes, en español, y esta versión no los lee. Hay que convertirlo: se hace una copia con los nombres de ahora y el tuyo no se toca. A la copia no pasan los resultados de las pruebas, los vistos buenos ni lo exportado: hay que repetirlos.',
   'principal.carpeta.personal': '{ruta} es tu carpeta personal, o la tiene dentro: el agente podría cambiar cualquier fichero tuyo. Crea una carpeta para este diseño y elígela.',
   'principal.carpeta.noCreaEstado': 'No se puede crear la carpeta de estado de TALOS: {ruta}. Mira sus permisos.',
   'principal.carpeta.dentro': 'La carpeta de estado no puede estar dentro del proyecto ni al revés.',

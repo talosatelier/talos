@@ -29,7 +29,7 @@ test('la página solo ve {url, clave, version} y lo de los ajustes (sin rutas qu
     electron: typeof (window as any).electron,
     url: (window as any).talos.url,
   }))
-  expect(visto).toEqual({ claves: ['abrirProyecto', 'abrirReciente', 'ajustes', 'alAviso', 'alCambiarSistema', 'alRecientes', 'cambiarEstado', 'clave', 'espacio', 'guardarAjustes', 'nuevoProyecto', 'pruebas', 'reintentar', 'url', 'version'], congelado: true, require: 'undefined', process: 'undefined', electron: 'undefined', url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) })
+  expect(visto).toEqual({ claves: ['abrirProyecto', 'abrirReciente', 'ajustes', 'alAviso', 'alCambiarSistema', 'alRecientes', 'cambiarEstado', 'clave', 'convertProject', 'espacio', 'guardarAjustes', 'nuevoProyecto', 'onConverting', 'pruebas', 'reintentar', 'stopConverting', 'url', 'version'], congelado: true, require: 'undefined', process: 'undefined', electron: 'undefined', url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) })
   // `reintentar` solo manda un aviso a la app (sin respuesta ni datos); `pruebas` es un sí/no.
   expect(await ventana.evaluate(() => [typeof (window as any).talos.reintentar, (window as any).talos.pruebas])).toEqual(['function', true])
   const prefs = await app.evaluate(({ BrowserWindow, session }) => {

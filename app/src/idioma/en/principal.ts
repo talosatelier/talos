@@ -83,7 +83,7 @@ export const PRINCIPAL: Traduccion<typeof ES> = {
   'principal.carpeta.noEsCarpeta': "{ruta} isn't a folder.",
   'principal.carpeta.noSeLee': "{carpeta} can't be read: {ruta}",
   'principal.carpeta.noEsProyecto': "{ruta} isn't a TALOS project: it has no assembly (a .json with “format”: “talos-assembly/1”) at its root. To start one there, click “New task” and choose that folder.",
-  'principal.carpeta.proyectoViejo': '{ruta} is a project from an earlier version of TALOS: its files have the old names, in Spanish, and this version cannot read them. It has to be converted: that makes a copy with the new names and leaves yours as it is.',
+  'principal.carpeta.proyectoViejo': '{ruta} is a project from an earlier version of TALOS: its files have the old names, in Spanish, and this version cannot read them. It has to be converted: that makes a copy with the new names and leaves yours as it is. The results of the checks, the sign-offs and what was exported do not go to the copy: they have to be repeated.',
   'principal.carpeta.personal': '{ruta} is your home folder, or contains it: the agent could change any of your files. Create a folder for this design and choose it.',
   'principal.carpeta.noCreaEstado': "Can't create the TALOS state folder: {ruta}. Check its permissions.",
   'principal.carpeta.dentro': "The state folder can't be inside the project, or the other way round.",
