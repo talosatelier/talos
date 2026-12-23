@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-orden/1",
+  "title": "Contrato de una orden de TALOS (v0, borrador)",
+  "description": "Una orden se declara una vez aquí y de esta declaración salen la orden de terminal y la herramienta MCP. Las reglas viven en la operación, no en los adaptadores.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formato",
+    "nombre",
+    "version",
+    "descripcion",
+    "marcas",
+    "entrada",
+    "datos",
+    "codigos"
+  ],
+  "properties": {
+    "formato": {
+      "const": "talos-orden/1"
+    },
+    "nombre": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "descripcion": {
+      "description": "Una o dos frases. Es lo que lee el agente en la lista de herramientas.",
+      "type": "string",
+      "maxLength": 400
+    },
+    "marcas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "solo_lectura",
+        "idempotente",
+        "larga"
+      ],
+      "properties": {
+        "solo_lectura": {
+          "description": "No modifica nada fuera de su carpeta de trabajo.",
+          "type": "boolean"
+        },
+        "idempotente": {
+          "description": "La misma petición devuelve el mismo trabajo guardado (mismo identificador, mismo recibo). No promete que ejecutarla otra vez desde cero dé los mismos números: un laminador no repite al segundo ni a la centésima de gramo.",
+          "type": "boolean"
+        },
+        "larga": {
+          "description": "Puede pasar de 30 s: va siempre por la cola del núcleo.",
+          "type": "boolean"
+        }
+      }
+    },
+    "entrada": {
+      "description": "Esquema JSON de los argumentos de la orden. Es un objeto cerrado (`additionalProperties: false`, sin `patternProperties`): lo que no está declarado no llega al trabajador por ninguna cara. Un campo de primer nivel marcado con `x-papel` es una ruta de fichero (`type: string`) o una lista de rutas (`type: array` con `items.type: string`), relativa a la carpeta base: pasa a `entradas` con ese papel, el núcleo lo copia y lo pesa. `x-papel` no vale en ningún otro sitio (`$defs`, `additionalProperties`, `patternProperties`, `items`, combinadores) ni en un campo con `$ref`; lo comprueba el núcleo al cargar la declaración (D-032). Si ese fichero es el recibo de otra orden, el campo lleva además `x-recibo-de` con su nombre: solo vale junto a `x-papel` (D-140). Ningún campo puede llamarse `carpeta_base`, `esperar_s` ni `reintentar` (D-028).",
+      "type": "object",
+      "required": [
+        "type",
+        "additionalProperties",
+        "properties"
+      ],
+      "properties": {
+        "type": {
+          "const": "object"
+        },
+        "additionalProperties": {
+          "const": false
+        },
+        "properties": {
+          "type": "object",
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "carpeta_base",
+                "esperar_s",
+                "reintentar"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "x-papel": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "x-recibo-de": {
+                "description": "El fichero es un recibo publicado por esa orden. Antes de lanzar el trabajador, el núcleo lo compara con el que publicó él (por `id_trabajo`, en su carpeta de estado) y no lanza si no es el mismo (D-140).",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "patternProperties": false
+      }
+    },
+    "datos": {
+      "description": "Esquema JSON del campo `datos` del recibo.",
+      "type": "object"
+    },
+    "corto": {
+      "description": "Cómo se enseña en corto el recibo de esta orden (`talos-recibo-corto/1`, D-098), por MCP. Dice lo que SALE de `datos`, nunca lo que se queda: un campo que no está aquí va entero. Las rutas van con puntos, dentro de `datos` (`laminado.filamentos`). Lo que sale queda apuntado en `al_detalle` del corto y se pide con `estado`; una parte que lleve dentro un texto «a_mirar», «falla», «no_evaluable» o «rechazado» no sale aunque esté aquí. El recibo no cambia, así que tampoco la versión de la orden. Sin `corto`, `datos` va entero.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "al_detalle": {
+          "description": "Campos que nunca dicen si algo va mal: cómo se hizo, con qué ajustes, con qué versión.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+          },
+          "uniqueItems": true
+        },
+        "filas": {
+          "description": "Ruta de una lista → qué filas pasan. Las que no pasan se quedan enteras; una que no se sabe, también.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pasa_si",
+              "porque"
+            ],
+            "properties": {
+              "pasa_si": {
+                "description": "La fila sale si cumple alguna de estas condiciones; cada una pide todo lo que lleva.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "esquema": {
+                      "description": "La fila cumple este esquema JSON. Pedir con `required` lo que se mira: un campo que falta no es un «pasa».",
+                      "type": "object"
+                    },
+                    "al_menos": {
+                      "description": "Campo de la fila → nombre de un umbral del recibo: el campo es un número no menor que su valor.",
+                      "type": "object",
+                      "minProperties": 1,
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "porque": {
+                "description": "Qué tienen en común las que salen, en una frase llana.",
+                "type": "string",
+                "minLength": 1
+              },
+              "en_breve": {
+                "description": "Los campos que se dejan de cada una de las que salen.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "mas_justa": {
+                "description": "Qué se dice de la que pasa más justa de las que salen: la del número menor en `campo`, con solo los campos de `deja`.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["campo", "deja"],
+                "properties": {
+                  "campo": { "type": "string", "minLength": 1 },
+                  "deja": { "type": "array", "minItems": 1, "items": { "type": "string" }, "uniqueItems": true }
+                }
+              }
+            }
+          }
+        },
+        "umbrales": {
+          "description": "Un código de la orden, o un texto que salga en lo que se queda (el `tipo` de algo a mirar, una comprobación) → los umbrales que lo deciden (`holgura_*`: todos los que empiezan así). Un umbral cuyo nombre sale tal cual en lo que se queda va sin apuntarlo aquí.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "vara": {
+          "description": "Argumento opcional que mueve el veredicto sin ser lo que se comprueba → lo que vale si nadie lo pide (D-120). Con uno pedido, el corto lo dice en `no_de_serie` y «talos etapas», en un aviso. De un argumento que es un fichero se mira si llegó (su `x-papel`); de los demás, el umbral de su mismo nombre con origen `peticion` o, si no lo hay, que la parte `en` no esté vacía. Todo argumento opcional va aquí o en la lista de los que no lo mueven de `contracts/pruebas/test_contratos.py`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["de_serie"],
+            "properties": {
+              "de_serie": {
+                "description": "El valor, si es un número (el mismo que en el código de la orden); si no, de dónde sale, en una frase.",
+                "type": ["number", "string"],
+                "minLength": 1
+              },
+              "en": {
+                "description": "Ruta con puntos, dentro de `datos`, de la parte que dice qué se pidió. Con lo pedido no sale al detalle.",
+                "type": "string",
+                "pattern": "^[^.\\s]+(\\.[^.\\s]+)*$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "codigos": {
+      "description": "Lista cerrada. Un código no se reutiliza con otro significado; el que se retira se marca, no se borra.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codigo",
+          "veredicto",
+          "frase"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "veredicto": {
+            "enum": [
+              "pasa",
+              "a_mirar",
+              "falla",
+              "no_evaluable",
+              "rechazado"
+            ]
+          },
+          "frase": {
+            "description": "Frase fija; los valores medidos entran entre llaves.",
+            "type": "string"
+          },
+          "que_si_funcionaria": {
+            "type": "string"
+          },
+          "retirado": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "veredicto": {
+                  "enum": [
+                    "rechazado",
+                    "no_evaluable"
+                  ]
+                }
+              },
+              "required": [
+                "veredicto"
+              ]
+            },
+            "then": {
+              "required": [
+                "que_si_funcionaria"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "sustituye_a": {
+      "description": "Nombres antiguos de esta orden: siguen contestando con el código `orden_retirada` y este nombre.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

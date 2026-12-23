@@ -1,0 +1,297 @@
+{
+  "formato": "talos-orden/1",
+  "nombre": "simula",
+  "version": "0.2.2",
+  "descripcion": "Escribe el MJCF del conjunto con las masas de `medir`, las fichas y los tornillos, comprueba que MuJoCo lo carga, busca con `mj_inverse` la peor postura de cada junta para ver si su actuador la sostiene y saca las cargas de cada corte a un fichero con huella (`talos-cargas/1`) para `aguanta`. El cuerpo del actuador va con el lado de `actuador_cuerpo_en`.",
+  "marcas": {
+    "solo_lectura": true,
+    "idempotente": true,
+    "larga": true
+  },
+  "entrada": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "conjunto",
+      "solidos",
+      "medidas"
+    ],
+    "properties": {
+      "conjunto": {
+        "description": "Ruta del conjunto (`talos-conjunto/1`).",
+        "type": "string",
+        "x-papel": "conjunto"
+      },
+      "solidos": {
+        "description": "Rutas de todos los STEP que nombran el conjunto y sus fichas. Lo que el conjunto nombra y no está aquí se rechaza.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-papel": "solido"
+      },
+      "fichas": {
+        "description": "Rutas de las fichas de los componentes comprados que nombra el conjunto.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-papel": "ficha"
+      },
+      "medidas": {
+        "description": "Recibos de `medir` de las piezas impresas, con masa del laminado. Se casan con cada pieza por la huella del sólido.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-papel": "medida",
+        "x-recibo-de": "medir"
+      },
+      "tension_v": {
+        "description": "Tensión de alimentación: elige el par de bloqueo de la ficha (la fila de esa tensión o, si no la hay, la de la tensión inferior más cercana). Si falta, la recomendada de la ficha.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "paso_grados": {
+        "description": "Paso de la rejilla con que se busca la peor postura cuando influyen varias juntas (y del barrido `par_por_angulo` del fichero de cargas). Si falta, 5°. Se miran además los dos límites y el cero; con una junta sola el máximo es exacto y no depende del paso.",
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 30
+      },
+      "margen_minimo": {
+        "description": "Par de bloqueo entre par máximo que se pide para dar «sostiene». Si falta, 2 (propuesta, sin fuente).",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "temperatura_c": {
+        "description": "Temperatura de uso. Solo se transporta al fichero de cargas (`uso`) para `aguanta`.",
+        "type": "number"
+      },
+      "horas_sosteniendo": {
+        "description": "Horas que la pieza pasa sosteniendo su postura. Solo se transporta al fichero de cargas (`uso`).",
+        "type": "number",
+        "minimum": 0
+      },
+      "ciclos": {
+        "description": "Veces que se repite el movimiento en la vida de la pieza. Solo se transporta al fichero de cargas (`uso`).",
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "datos": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "mjcf",
+      "masa_total_g",
+      "masas",
+      "juntas",
+      "cargas",
+      "a_mirar"
+    ],
+    "properties": {
+      "mjcf": {
+        "description": "`ruta` (`salida/modelo.xml`, relativa a `contexto.ruta_detalle`) y `sha256`; null si la petición se paró antes.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "masa_total_g": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "masas": {
+        "description": "Cada masa del modelo: `id`, `tipo` (pieza, componente, tornillo, carga), `cuerpo` (el de MuJoCo: el grupo rígido), `mueve` (si gira con alguna junta), `masa_g`, `centro_mm` en el sistema del conjunto con las juntas a cero, `masa_estado`, `centro_estado` e `inercia_estado` (medido, fuente, declarado o supuesto) y `origen` (de qué recibo, ficha o cuenta sale).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "juntas": {
+        "description": "Cada junta: `par_max_nm` que pide sostenerla quieta en la peor postura encontrada, `postura` (el ángulo de todas las juntas en ella) y `angulo_grados` (el de la junta), `par_cota_nm` (cota segura: g·Σ m·distancia más larga al eje, en cualquier postura) y `margen_cota`, `busqueda` (`metodo`: `cerrado`, exacto con una junta sola, o `rejilla_y_ascenso`; `juntas` que influyen; `posturas` evaluadas; `pasos_grados`; con una sola cadena muy larga puede no acabar en el tope de tiempo del ejecutor, 30 s de serie, y entonces la orden da `tiempo_agotado`: 20 juntas en serie, 8 s de CPU; 40, 59 s), `par_bloqueo_nm` de su actuador a `tension_v`, de qué fila sale (`bloqueo_origen`, `bloqueo_estado`) y `margen` = bloqueo / par máximo (null si no pide par). Con `no_sostiene`, la junta más justa lleva `arreglo` (comprobado volviendo a buscar).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "cargas": {
+        "description": "El fichero de cargas (`talos-cargas/1`, contracts/cargas.schema.json): `ruta` (`salida/cargas.json`) y `sha256`.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "a_mirar": {
+        "description": "Lo que no deja dar «sostiene»: la peor postura sin demostrar de una junta (`peor_postura_sin_demostrar`), un actuador sin uniones a su padre o a su hijo (`actuador_sin_uniones`), datos de ficha usados que no están medidos, masas supuestas de cuerpos que se mueven, una tensión por encima de la máxima y los avisos de MuJoCo. Cada uno con `tipo` y `texto`.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "corto": {
+    "filas": {
+      "masas": {
+        "pasa_si": [
+          {
+            "esquema": {
+              "type": "object",
+              "required": [
+                "masa_g"
+              ],
+              "properties": {
+                "masa_g": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        ],
+        "porque": "tiene masa; las que se mueven con la masa supuesta van en a_mirar",
+        "en_breve": [
+          "id",
+          "masa_g",
+          "masa_estado"
+        ]
+      }
+    },
+    "umbrales": {
+      "sostiene": [
+        "margen_minimo"
+      ],
+      "sostiene_justo": [
+        "margen_minimo"
+      ],
+      "sostiene_sin_contrastar": [
+        "margen_minimo"
+      ],
+      "no_sostiene": [
+        "margen_minimo"
+      ],
+      "masa_supuesta": [
+        "densidad_tornillo_g_cm3"
+      ],
+      "masa_no_cuadra": [
+        "tolerancia_masa"
+      ],
+      "tension_fuera_de_ficha": [
+        "tension_v"
+      ],
+      "peor_postura_sin_demostrar": [
+        "paso_grados"
+      ]
+    },
+    "vara": {
+      "margen_minimo": {
+        "de_serie": 2
+      },
+      "paso_grados": {
+        "de_serie": 5
+      },
+      "tension_v": {
+        "de_serie": "la recomendada de la ficha"
+      }
+    }
+  },
+  "codigos": [
+    {
+      "codigo": "sostiene",
+      "veredicto": "pasa",
+      "frase": "MuJoCo carga el modelo ({masa} g) y cada actuador sostiene su peor postura. El más justo: {junta}, {margen}× de margen."
+    },
+    {
+      "codigo": "sostiene_justo",
+      "veredicto": "a_mirar",
+      "frase": "Sostiene, pero {junta} queda con {margen}× de margen y se piden {minimo}×."
+    },
+    {
+      "codigo": "sostiene_sin_contrastar",
+      "veredicto": "a_mirar",
+      "frase": "Sostiene con {margen}× de margen ({junta}), con {n} cosas sin contrastar: {primero}."
+    },
+    {
+      "codigo": "no_sostiene",
+      "veredicto": "falla",
+      "frase": "{junta} no sostiene: pide {par} N·m a {angulo}° y el actuador da {bloqueo} N·m a {tension} V. Sostendría con {que}."
+    },
+    {
+      "codigo": "masa_no_cuadra",
+      "veredicto": "no_evaluable",
+      "frase": "La masa del modelo ({modelo} g) no es la suma de los recibos ({recibos} g).",
+      "que_si_funcionaria": "Es un fallo de la orden, no del conjunto: guardar la carpeta de detalle y avisar."
+    },
+    {
+      "codigo": "modelo_no_carga",
+      "veredicto": "no_evaluable",
+      "frase": "MuJoCo no carga el modelo: {motivo}.",
+      "que_si_funcionaria": "Abrir el MJCF de la carpeta de detalle; el mensaje de MuJoCo dice la línea."
+    },
+    {
+      "codigo": "pieza_sin_masa",
+      "veredicto": "rechazado",
+      "frase": "La pieza {pieza} no tiene una medida con masa del laminado.",
+      "que_si_funcionaria": "Pasar por `medir`, `se_imprime` y otra vez `medir` con `malla` e `impresion`, y dar ese recibo en `medidas`."
+    },
+    {
+      "codigo": "medida_de_otro_solido",
+      "veredicto": "rechazado",
+      "frase": "La medida {ruta} no es de ningún sólido del conjunto.",
+      "que_si_funcionaria": "El recibo de `medir` del mismo STEP que nombra el conjunto."
+    },
+    {
+      "codigo": "medida_invalida",
+      "veredicto": "rechazado",
+      "frase": "La medida {ruta} no vale: {motivo}.",
+      "que_si_funcionaria": "El recibo de `medir` tal como lo publica el núcleo (con `entradas`), de una pieza del conjunto y con su masa del laminado."
+    },
+    {
+      "codigo": "sin_juntas",
+      "veredicto": "rechazado",
+      "frase": "El conjunto no tiene ninguna junta: no hay nada que simular.",
+      "que_si_funcionaria": "Un conjunto con al menos una junta y su actuador."
+    },
+    {
+      "codigo": "ficha_sin_actuador",
+      "veredicto": "rechazado",
+      "frase": "La ficha de {componente} no trae par ni eje de salida y es el actuador de {junta}.",
+      "que_si_funcionaria": "Una ficha de actuador con par de bloqueo por tensión y eje de salida."
+    },
+    {
+      "codigo": "ficha_incompleta",
+      "veredicto": "no_evaluable",
+      "frase": "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
+      "que_si_funcionaria": "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como «medido»."
+    },
+    {
+      "codigo": "conjunto_invalido",
+      "veredicto": "rechazado",
+      "frase": "El conjunto no vale: {motivo}.",
+      "que_si_funcionaria": "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a cuerpos que existen."
+    },
+    {
+      "codigo": "referencia_sin_entrada",
+      "veredicto": "rechazado",
+      "frase": "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
+      "que_si_funcionaria": "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma ruta que usa el conjunto."
+    },
+    {
+      "codigo": "solido_ilegible",
+      "veredicto": "rechazado",
+      "frase": "No se puede leer el sólido {ruta}: {motivo}.",
+      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."
+    },
+    {
+      "codigo": "ficha_invalida",
+      "veredicto": "rechazado",
+      "frase": "La ficha {ruta} no vale: {motivo}.",
+      "que_si_funcionaria": "Una ficha que cumpla `talos-ficha/1`."
+    }
+  ]
+}

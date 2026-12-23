@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="marca/talos-ilustracion.jpeg" alt="TALOS illustration: an automaton in profile, drawn in purple engraving style, with a small bird perched on its fingertip" width="860">
+<img src="brand/talos-ilustracion.jpeg" alt="TALOS illustration: an automaton in profile, drawn in purple engraving style, with a small bird perched on its fingertip" width="860">
 
 # TALOS
 
@@ -48,7 +48,7 @@ with one of five verdicts: **pass**, **to check**, **fail**, **couldn't evaluate
 
 Around those checks:
 
-- **Receipts you can trust.** Receipts are JSON, validated against the schemas in [`contratos/`](contratos/). Before a
+- **Receipts you can trust.** Receipts are JSON, validated against the schemas in [`contracts/`](contracts/). Before a
   receipt is used as input to another check, the core verifies it is the one that was actually produced.
 - **Desktop app.** Opens a project and shows the assembly in 3D (printed parts in place, bought components with the
   shape from their datasheet, screws, exploded view and section), every receipt together with what it does **not**
@@ -66,9 +66,9 @@ Around those checks:
 - **Bring your own agent (MCP).** Prefer Claude Code, Claude Desktop, Codex, Grok Build or Hermes? *Settings → Use TALOS
   from your agent* gives you the config block for each one; parts and receipts still show up in the app. Guide:
   [`docs/trae-tu-agente.md`](docs/trae-tu-agente.md).
-- **Agent skill.** [`habilidad/`](habilidad/) teaches an agent the workflow in five stages (brief → shape → parts →
+- **Agent skill.** [`skill/`](skill/) teaches an agent the workflow in five stages (brief → shape → parts →
   assembly → report) and how to read a receipt.
-- **Component datasheets.** [`fichas/`](fichas/) holds bought components as data (today: the ROBOTIS XL330-M288-T
+- **Component datasheets.** [`datasheets/`](datasheets/) holds bought components as data (today: the ROBOTIS XL330-M288-T
   servo).
 
 ## Beta: what is not built or tested yet
@@ -100,7 +100,7 @@ TALOS is a **beta**. Before you try it:
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `aguanta` says
   *to check* at best, not *pass*.
 
-More detail in [`ventana/README.md`](ventana/README.md) and [`DECISIONES.md`](DECISIONES.md).
+More detail in [`app/README.md`](app/README.md) and [`DECISIONS.md`](DECISIONS.md).
 
 ### What the video shows, and what is real
 
@@ -122,9 +122,9 @@ More detail in [`ventana/README.md`](ventana/README.md) and [`DECISIONES.md`](DE
 
 ```mermaid
 flowchart LR
-  person([Person]) --> app["Desktop app<br/>Electron · ventana/"]
+  person([Person]) --> app["Desktop app<br/>Electron · app/"]
   app -->|launches| agent["Agent<br/>TALOS engine, or your own via MCP"]
-  agent -->|asks for checks over MCP| core["Core<br/>Rust · nucleo/"]
+  agent -->|asks for checks over MCP| core["Core<br/>Rust · core/"]
   terminal["talos CLI"] --> core
   core --> workers["Checks · Python + CadQuery<br/>se_imprime · medir · encaja · simula · aguanta"]
   workers -->|receipts| disk[("Project folder<br/>parts · assembly · receipts")]
@@ -135,11 +135,11 @@ flowchart LR
 
 | Layer | Stack | Does | Never does |
 |---|---|---|---|
-| Core ([`nucleo/`](nucleo/)) | Rust | Job queue on disk, limits, receipts, the `talos` CLI and the `talos-mcp` server (stdio) | Interpret what a receipt measured |
-| Checks ([`trabajadores/`](trabajadores/)) | Python 3.10, CadQuery/OCCT, trimesh, manifold3d, MuJoCo, scikit-fem | The rules and the thresholds | Know who called them |
-| Contracts ([`contratos/`](contratos/)) | JSON Schema | The single definition of what passes between modules | Run anything |
-| App ([`ventana/`](ventana/)) | Electron, TypeScript | Show the project, send messages, launch and stop agents | Compute a verdict |
-| Agent engine ([`ventana/electron/motor/`](ventana/electron/motor/)) | TypeScript (Node), bubblewrap | Call the model, run tools in the sandbox, ask for permission | Choose the folder, the provider or the permissions: it gets them from the launcher |
+| Core ([`core/`](core/)) | Rust | Job queue on disk, limits, receipts, the `talos` CLI and the `talos-mcp` server (stdio) | Interpret what a receipt measured |
+| Checks ([`workers/`](workers/)) | Python 3.10, CadQuery/OCCT, trimesh, manifold3d, MuJoCo, scikit-fem | The rules and the thresholds | Know who called them |
+| Contracts ([`contracts/`](contracts/)) | JSON Schema | The single definition of what passes between modules | Run anything |
+| App ([`app/`](app/)) | Electron, TypeScript | Show the project, send messages, launch and stop agents | Compute a verdict |
+| Agent engine ([`app/electron/motor/`](app/electron/motor/)) | TypeScript (Node), bubblewrap | Call the model, run tools in the sandbox, ask for permission | Choose the folder, the provider or the permissions: it gets them from the launcher |
 
 Bambu Studio and gmsh are separate programs that TALOS calls; they are never linked in.
 More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/arquitectura.md).
@@ -157,7 +157,7 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 ### Build the app (AppImage and `.deb`)
 
 ```sh
-cd ventana && npm ci && bash empaquetar.sh   # → AppImage and .deb in ventana/salidas/paquete/
+cd app && npm ci && bash empaquetar.sh       # → AppImage and .deb in app/salidas/paquete/
 ```
 
 Then, with `TALOS` being the path of the AppImage (or `talos` with the `.deb`):
@@ -170,19 +170,19 @@ TALOS ejemplo ~/knee                                      # an example project f
 ```
 
 `preparar` needs no admin rights and does not touch the system Python. Details in
-[`instalacion/README.md`](instalacion/README.md) and [`ventana/README.md`](ventana/README.md).
+[`install/README.md`](install/README.md) and [`app/README.md`](app/README.md).
 
 ### From source
 
 From the repository root, in this order (the same as the CI):
 
 ```sh
-bash trabajadores/probar.sh --solo-montar   # Python environment for the checks in .venv/ (first run: downloads CadQuery, MuJoCo…)
+bash workers/probar.sh --solo-montar        # Python environment for the checks in .venv/ (first run: downloads CadQuery, MuJoCo…)
 bash scripts/check.sh                       # core: cargo fmt, clippy and tests (uses .venv/)
-bash trabajadores/probar.sh                 # the checks' tests (uses the talos binary built above)
-cd ventana && npm ci && npm run construir
+bash workers/probar.sh                      # the checks' tests (uses the talos binary built above)
+cd app && npm ci && npm run construir
 npx --no install-electron                   # downloads Electron, about 120 MB, without showing progress
-npx electron . --proyecto <project folder> --servidor ../nucleo/target/debug/talos-ventana   # built by check.sh
+npx electron . --proyecto <project folder> --servidor ../core/target/debug/talos-ventana     # built by check.sh
 ```
 
 The last line opens a window. On an Ubuntu without a desktop, the checks also need `libgl1 libxrender1`, and Electron
@@ -196,7 +196,7 @@ configured correctly»). The `.deb` installs its own. From source, give one to t
 repository root:
 
 ```sh
-electron="$(readlink -e ventana/node_modules/electron/dist/electron)" &&
+electron="$(readlink -e app/node_modules/electron/dist/electron)" &&
   printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
     "profile talos-electron \"$electron\" flags=(unconfined) { userns, }" |
     sudo tee /etc/apparmor.d/talos-electron &&
@@ -213,8 +213,8 @@ with `--no-sandbox`, and there is no need to turn the restriction off for the wh
 Calling a check from the terminal, from the repository root after the build:
 
 ```sh
-export PATH="$PWD/nucleo/target/debug:$PWD/.venv/bin:$PATH"           # the talos you just built, and the checks' Python
-export TALOS_EJECUTORES="$PWD/trabajadores/ejecutores.ejemplo.json"   # which program runs each check
+export PATH="$PWD/core/target/debug:$PWD/.venv/bin:$PATH"             # the talos you just built, and the checks' Python
+export TALOS_EJECUTORES="$PWD/workers/ejecutores.ejemplo.json"        # which program runs each check
 talos explicar                                  # which checks can run here
 talos explicar se-imprime                       # what it needs: fields, files, codes
 talos medir args.json --hasta-acabar            # run a check and wait for its receipt (se-imprime also needs BAMBU_APPIMAGE)
@@ -225,16 +225,16 @@ talos etapas .                                  # which stage of the project com
 
 | Folder | What |
 |---|---|
-| [`nucleo/`](nucleo/) | Rust core: `talos` CLI, `talos-mcp`, job queue, installer, read-only server for the app |
-| [`trabajadores/`](trabajadores/) | The checks, in Python (`talos_trabajadores`) |
-| [`contratos/`](contratos/) | JSON Schemas: receipt, command declarations, assembly, datasheet, loads, materials; contracts between the app, the launcher and the engine |
-| [`ventana/`](ventana/) | Desktop app (Electron), agent launcher and engine, packaging |
-| [`habilidad/`](habilidad/) | Agent skill: the five-stage workflow and how to read receipts |
-| [`fichas/`](fichas/) | Datasheets of bought components |
-| [`probetas/`](probetas/) | Synthetic parts and assemblies used by the tests |
-| [`instalacion/`](instalacion/) | `talos preparar`, the pinned Python environment, the example project |
+| [`core/`](core/) | Rust core: `talos` CLI, `talos-mcp`, job queue, installer, read-only server for the app |
+| [`workers/`](workers/) | The checks, in Python (`talos_trabajadores`) |
+| [`contracts/`](contracts/) | JSON Schemas: receipt, command declarations, assembly, datasheet, loads, materials; contracts between the app, the launcher and the engine |
+| [`app/`](app/) | Desktop app (Electron), agent launcher and engine, packaging |
+| [`skill/`](skill/) | Agent skill: the five-stage workflow and how to read receipts |
+| [`datasheets/`](datasheets/) | Datasheets of bought components |
+| [`test_parts/`](test_parts/) | Synthetic parts and assemblies used by the tests |
+| [`install/`](install/) | `talos preparar`, the pinned Python environment, the example project |
 | [`docs/`](docs/) | Architecture and design notes |
-| [`DECISIONES.md`](DECISIONES.md) | Every design decision, with its reason |
+| [`DECISIONS.md`](DECISIONS.md) | Every design decision, with its reason |
 
 The documentation is in English. Code identifiers and comments are in Spanish for now, and so are the command names
 and folder names. A short glossary: `preparar` = set up, `revisar` = check what is installed, `ejemplo` = example,
@@ -264,5 +264,5 @@ bug reports.
 
 [MIT](LICENSE) © 2026 AAlexmc and the TALOS contributors.
 
-The TALOS illustration and icon in [`marca/`](marca/) were generated with AI; their files keep their C2PA content
+The TALOS illustration and icon in [`brand/`](brand/) were generated with AI; their files keep their C2PA content
 credentials, which say so.

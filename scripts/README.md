@@ -7,24 +7,24 @@
 | `pruebas/test_prohibidos.py` | Tests of `prohibidos.py`: each one sets up a temporary git repo and runs the script as a process |
 | `check.sh` | Format, lint and tests of the Rust core; the CI runs it |
 | `ci_que_correr.py` | Which long CI jobs are needed according to the files that change (D-094). When in doubt, all of them |
-| `humo_se_imprime.sh` | Smoke test of `se_imprime` for people, from the terminal with Bambu Studio (`nucleo/README.md`, «The `se_imprime` table») |
+| `humo_se_imprime.sh` | Smoke test of `se_imprime` for people, from the terminal with Bambu Studio (`core/README.md`, «The `se_imprime` table») |
 | `informe_proyecto.py` | A design's dossier in a single HTML: receipts cross-checked with the state folder, numbers, «to review» items and reference sheets |
 | `pruebas/test_informe_proyecto.py` | Its tests, with synthetic projects and state folders (standard library only) |
 
 The CI (`.github/workflows/ci.yml`) has three jobs:
 
-- `basico` (shown as «Basic checks»), always: `prohibidos.py`, the tests of `scripts/` and those of `contratos/`; at
+- `basico` (shown as «Basic checks»), always: `prohibidos.py`, the tests of `scripts/` and those of `contracts/`; at
   the end it decides whether the others are needed.
-- `motor` («Core and checks»): Python environment, assembly drawing, `check.sh` and `trabajadores/probar.sh`.
+- `motor` («Core and checks»): Python environment, assembly drawing, `check.sh` and `workers/probar.sh`.
 - `ventana` («Desktop app»): types and unit tests. The browser and Electron ones do not run there:
-  `ventana/probar.sh`, locally.
+  `app/probar.sh`, locally.
 
 A PR that only touches documents runs `basico`. The `push` to `main` does not repeat `motor` or `ventana` if the PR
 already passed with that same exact content. A new folder at the root makes `test_ci_que_correr.py` fail until it is
 classified.
 
-The contract tests are not here: `contratos/pruebas/test_contratos.py` (needs `jsonschema`, pinned in
-`contratos/pruebas/requisitos.txt`; how to run it, in `contratos/README.md`). The CI runs them too.
+The contract tests are not here: `contracts/pruebas/test_contratos.py` (needs `jsonschema`, pinned in
+`contracts/pruebas/requisitos.txt`; how to run it, in `contracts/README.md`). The CI runs them too.
 
 ## prohibidos.py
 
@@ -85,10 +85,10 @@ out in seconds.
 A line in `prohibidos-permitidos.txt` with the exact path from the repo root and the decision that covers it:
 
 ```
-marca/talos-icono.jpeg  # D-014
+brand/talos-icono.jpeg  # D-014
 ```
 
-- Without a decision, or with one that is not in the table of `DECISIONES.md`, the script exits with 2. If no decision
+- Without a decision, or with one that is not in the table of `DECISIONS.md`, the script exits with 2. If no decision
   covers it, the decision is written first (with Ale if it touches D-003 or D-004) and then the exception.
 - The exception frees that path from **all** the rules, not just one.
 - The version of the file being checked is read (HEAD or index), not the one on disk: it has to be committed.
@@ -241,14 +241,14 @@ folder).
 
 # pruebas/test_habilidad.py
 
-Ties `habilidad/` (SKILL.md and the files it points to, D-097) to `contratos/` (standard library only; it runs in the CI
+Ties `skill/` (SKILL.md and the files it points to, D-097) to `contracts/` (standard library only; it runs in the CI
 with the rest of `scripts/pruebas`): the header, the five commands, the arguments of each example and of the «The chain»
 tables against the `entrada` of their command (those that do not exist, the required ones that are missing, and that
 between them all they carry each command once), each identifier in backticks (command, field, code of a declaration or
 of the core, or a name from a short list), the «to review» types searched for in the workers' code, the receipt's fields
 and verdicts against its schema, and each path of a receipt (`datos.puerta.zonas`) against that of the commands that
 carry it: a list says which they are and, where the schema is open, the name is searched for in the workers. That it does
-not point to `contratos/`, which is not installed with it. That what is not default (D-120) is complete where it says it
+not point to `contracts/`, which is not installed with it. That what is not default (D-120) is complete where it says it
 is not touched and in the report. Of the stages: that SKILL.md points to each file there is and
 to none that is not, that each stage has a manual and a template and asks only for the manual of its commands, the shape
 of the `PROYECTO.md` template and the caps on lines per file and characters per stage. `TALOS_HABILIDAD` (the path of a

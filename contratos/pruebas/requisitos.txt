@@ -1,8 +1,0 @@
-# Lo que necesita contratos/pruebas/test_contratos.py. Lo que resolvió `uv pip install jsonschema` con Python 3.10
-# el 28-11-2026; las dependencias de jsonschema van fijadas también para que el CI no cambie solo.
-jsonschema==4.26.0
-attrs==26.1.0
-jsonschema-specifications==2025.9.1
-referencing==0.37.0
-rpds-py==0.30.0
-typing-extensions==4.16.0

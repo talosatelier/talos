@@ -15,7 +15,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 GUION = RAIZ / "scripts" / "prohibidos.py"
-DECISIONES = RAIZ / "DECISIONES.md"
+DECISIONES = RAIZ / "DECISIONS.md"
 LIMITE = 1024 * 1024
 VARIABLE = "TALOS_TERMINOS_PRIVADOS"
 # Partidas en dos para que este fichero no contenga las rutas que las reglas prohíben (el CI lo mira como a los demás).
@@ -44,7 +44,7 @@ class RepoTemporal(unittest.TestCase):
         self.repo.mkdir()
         self.entorno = entorno_git_aislado(self.tmp)
         self.git("init", "-q", "-b", "main")
-        shutil.copyfile(DECISIONES, self.repo / "DECISIONES.md")
+        shutil.copyfile(DECISIONES, self.repo / "DECISIONS.md")
         self.escribir("README.md", "# Repo de prueba\n")
 
     def tearDown(self):
@@ -65,7 +65,7 @@ class RepoTemporal(unittest.TestCase):
         destino.write_bytes(contenido)
 
     def registrar(self, *rutas):
-        self.git("add", "--", "DECISIONES.md", "README.md", *rutas)
+        self.git("add", "--", "DECISIONS.md", "README.md", *rutas)
         self.git("commit", "-q", "--no-verify", "-m", "prueba")
 
     def correr(self, *args, cwd=None, entorno=None):
@@ -95,8 +95,8 @@ class RepoTemporal(unittest.TestCase):
 
 class RepoLimpio(RepoTemporal):
     def test_repo_limpio_sale_con_0(self):
-        self.escribir("nucleo/src/main.rs", "fn main() {}\n")
-        self.registrar("nucleo/src/main.rs")
+        self.escribir("core/src/main.rs", "fn main() {}\n")
+        self.registrar("core/src/main.rs")
         r = self.correr()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -120,7 +120,7 @@ class Extensiones(RepoTemporal):
     def test_cada_extension_prohibida_falla_y_cita_la_decision(self):
         for ext in (".3mf", ".gcode", ".step", ".stp", ".brep", ".stl"):
             with self.subTest(ext=ext):
-                ruta = f"probetas/pieza{ext}"
+                ruta = f"test_parts/pieza{ext}"
                 self.escribir(ruta, "solido\n")
                 self.registrar(ruta)
                 self.assert_hallazgo(self.correr(), ruta, "D-004")
@@ -128,9 +128,9 @@ class Extensiones(RepoTemporal):
                 self.git("commit", "-q", "--no-verify", "-m", "quita")
 
     def test_extension_en_mayusculas_tambien_falla(self):
-        self.escribir("probetas/PIEZA.STL", "solid x\n")
-        self.registrar("probetas/PIEZA.STL")
-        self.assert_hallazgo(self.correr(), "probetas/PIEZA.STL", "D-004")
+        self.escribir("test_parts/PIEZA.STL", "solid x\n")
+        self.registrar("test_parts/PIEZA.STL")
+        self.assert_hallazgo(self.correr(), "test_parts/PIEZA.STL", "D-004")
 
     def test_gcode_3mf_se_nombra_como_gcode_3mf(self):
         self.escribir("salida/placa.gcode.3mf", "x\n")
@@ -237,9 +237,9 @@ class ListaPrivada(RepoTemporal):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_un_binario_de_la_lista_de_permitidos_no_se_mira_por_dentro(self):
-        self.escribir("marca/icono.jpeg", b"\xff\xd8\x00 zarzaparrilla pepa")
-        self.escribir("scripts/prohibidos-permitidos.txt", "marca/icono.jpeg  # D-014\n")
-        self.registrar("marca/icono.jpeg", "scripts/prohibidos-permitidos.txt")
+        self.escribir("brand/icono.jpeg", b"\xff\xd8\x00 zarzaparrilla pepa")
+        self.escribir("scripts/prohibidos-permitidos.txt", "brand/icono.jpeg  # D-014\n")
+        self.registrar("brand/icono.jpeg", "scripts/prohibidos-permitidos.txt")
         r = self.correr(entorno=self.con_lista())
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -268,18 +268,18 @@ class Binarios(RepoTemporal):
         self.assert_hallazgo(self.correr(), "datos/latin1.txt", "D-004")
 
     def test_imagen_en_la_lista_de_permitidos_pasa(self):
-        self.escribir("marca/icono.jpeg", b"\xff\xd8\xff\xe0\x00\x10JFIF\x00")
-        self.escribir("scripts/prohibidos-permitidos.txt", "marca/icono.jpeg  # D-014\n")
-        self.registrar("marca/icono.jpeg", "scripts/prohibidos-permitidos.txt")
+        self.escribir("brand/icono.jpeg", b"\xff\xd8\xff\xe0\x00\x10JFIF\x00")
+        self.escribir("scripts/prohibidos-permitidos.txt", "brand/icono.jpeg  # D-014\n")
+        self.registrar("brand/icono.jpeg", "scripts/prohibidos-permitidos.txt")
         r = self.correr()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class Tamano(RepoTemporal):
     def test_fichero_permitido_de_mas_de_1_mb_pasa(self):
-        self.escribir("marca/ilustracion.jpeg", b"\xff\xd8\xff\x00" * (LIMITE // 4 + 50_000))
-        self.escribir("scripts/prohibidos-permitidos.txt", "marca/ilustracion.jpeg  # D-014\n")
-        self.registrar("marca/ilustracion.jpeg", "scripts/prohibidos-permitidos.txt")
+        self.escribir("brand/ilustracion.jpeg", b"\xff\xd8\xff\x00" * (LIMITE // 4 + 50_000))
+        self.escribir("scripts/prohibidos-permitidos.txt", "brand/ilustracion.jpeg  # D-014\n")
+        self.registrar("brand/ilustracion.jpeg", "scripts/prohibidos-permitidos.txt")
         r = self.correr()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
@@ -351,30 +351,30 @@ class RutasPersonales(RepoTemporal):
 
 class Excepciones(RepoTemporal):
     def test_excepcion_sin_decision_es_error_de_configuracion(self):
-        self.escribir("marca/icono.jpeg", b"\xff\xd8\x00")
-        self.escribir("scripts/prohibidos-permitidos.txt", "marca/icono.jpeg\n")
-        self.registrar("marca/icono.jpeg", "scripts/prohibidos-permitidos.txt")
+        self.escribir("brand/icono.jpeg", b"\xff\xd8\x00")
+        self.escribir("scripts/prohibidos-permitidos.txt", "brand/icono.jpeg\n")
+        self.registrar("brand/icono.jpeg", "scripts/prohibidos-permitidos.txt")
         r = self.correr()
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("prohibidos-permitidos.txt", r.stdout + r.stderr)
 
     def test_excepcion_con_una_decision_que_no_existe_es_error_de_configuracion(self):
-        self.escribir("marca/icono.jpeg", b"\xff\xd8\x00")
-        self.escribir("scripts/prohibidos-permitidos.txt", "marca/icono.jpeg  # D-999\n")
-        self.registrar("marca/icono.jpeg", "scripts/prohibidos-permitidos.txt")
+        self.escribir("brand/icono.jpeg", b"\xff\xd8\x00")
+        self.escribir("scripts/prohibidos-permitidos.txt", "brand/icono.jpeg  # D-999\n")
+        self.registrar("brand/icono.jpeg", "scripts/prohibidos-permitidos.txt")
         r = self.correr()
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("D-999", r.stdout + r.stderr)
 
     def test_excepcion_huerfana_avisa_y_sale_con_0(self):
         self.escribir("scripts/prohibidos-permitidos.txt",
-                      "# comentario\n\nmarca/ya-no-existe.jpeg  # D-014\n")
+                      "# comentario\n\nbrand/ya-no-existe.jpeg  # D-014\n")
         self.registrar("scripts/prohibidos-permitidos.txt")
         r, datos = self.correr_json()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue(any("marca/ya-no-existe.jpeg" in a for a in datos["avisos"]), datos)
+        self.assertTrue(any("brand/ya-no-existe.jpeg" in a for a in datos["avisos"]), datos)
         r = self.correr()
-        self.assertIn("marca/ya-no-existe.jpeg", r.stdout + r.stderr)
+        self.assertIn("brand/ya-no-existe.jpeg", r.stdout + r.stderr)
 
 
 class FuentesDeFicheros(RepoTemporal):
@@ -393,23 +393,23 @@ class FuentesDeFicheros(RepoTemporal):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
 
     def test_repo_sin_commits_sale_con_2_salvo_con_la_opcion_de_indice(self):
-        self.git("add", "--", "DECISIONES.md", "README.md")
+        self.git("add", "--", "DECISIONS.md", "README.md")
         self.assertEqual(self.correr().returncode, 2)
         self.assertEqual(self.correr("--indice").returncode, 0)
 
     def test_fichero_prohibido_solo_en_el_indice(self):
         self.registrar()
-        self.escribir("probetas/nueva.stl", "solid\n")
-        self.git("add", "--", "probetas/nueva.stl")
+        self.escribir("test_parts/nueva.stl", "solid\n")
+        self.git("add", "--", "test_parts/nueva.stl")
         self.assertEqual(self.correr().returncode, 0, "sin la opción mira lo registrado en HEAD")
-        self.assert_hallazgo(self.correr("--indice"), "probetas/nueva.stl", "D-004")
+        self.assert_hallazgo(self.correr("--indice"), "test_parts/nueva.stl", "D-004")
 
     def test_fichero_borrado_del_arbol_pero_aun_registrado_sigue_contando(self):
-        self.escribir("probetas/vieja.stl", "solid\n")
-        self.registrar("probetas/vieja.stl")
-        (self.repo / "probetas/vieja.stl").unlink()
-        self.assert_hallazgo(self.correr(), "probetas/vieja.stl", "D-004")
-        self.assert_hallazgo(self.correr("--indice"), "probetas/vieja.stl", "D-004")
+        self.escribir("test_parts/vieja.stl", "solid\n")
+        self.registrar("test_parts/vieja.stl")
+        (self.repo / "test_parts/vieja.stl").unlink()
+        self.assert_hallazgo(self.correr(), "test_parts/vieja.stl", "D-004")
+        self.assert_hallazgo(self.correr("--indice"), "test_parts/vieja.stl", "D-004")
 
     def test_submodulo_registrado_falla_sin_romper_la_lectura(self):
         self.git("update-index", "--add", "--cacheinfo",
@@ -418,9 +418,9 @@ class FuentesDeFicheros(RepoTemporal):
         self.assert_hallazgo(self.correr(), "terceros/repo-clonado", "D-004")
 
     def test_se_puede_lanzar_desde_una_subcarpeta(self):
-        self.escribir("probetas/x.stl", "solid\n")
-        self.registrar("probetas/x.stl")
-        self.assert_hallazgo(self.correr(cwd=self.repo / "probetas"), "probetas/x.stl", "D-004")
+        self.escribir("test_parts/x.stl", "solid\n")
+        self.registrar("test_parts/x.stl")
+        self.assert_hallazgo(self.correr(cwd=self.repo / "test_parts"), "test_parts/x.stl", "D-004")
 
     def test_json_lista_cada_hallazgo_con_fichero_regla_y_decision(self):
         self.escribir("a.stl", "x\n")

@@ -46,7 +46,7 @@ review yet. Keep a backup of your project, and look at what an agent changed bef
 tells it to. TALOS protects those files when it recognises that configuration. It recognises the usual ones, not all of
 them: complex shell commands in the configuration and chains of symbolic links can be missed. If your Git configuration
 runs scripts kept inside the project, review the agent's changes to them before you use Git there. We will work on this
-after the beta (D-306 in [`DECISIONES.md`](DECISIONES.md)).
+after the beta (D-306 in [`DECISIONS.md`](DECISIONS.md)).
 
 **If you find a case that gets through, we want to know: it is in scope.** Report it privately, as explained above.
 
