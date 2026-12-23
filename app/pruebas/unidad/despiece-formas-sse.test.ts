@@ -99,8 +99,8 @@ test('las formas de una ficha se leen y lo que no cuadra se dice', () => {
 
 test('el lector de eventos junta líneas data, respeta event y sigue entre trozos', () => {
   const l = new LectorSse()
-  assert.deepEqual(l.meter('event: change\ndata: {"rutas":'), [])
-  assert.deepEqual(l.meter('["a.json"]}\n\n'), [{ evento: 'change', datos: '{"rutas":["a.json"]}' }])
+  assert.deepEqual(l.meter('event: change\ndata: {"paths":'), [])
+  assert.deepEqual(l.meter('["a.json"]}\n\n'), [{ evento: 'change', datos: '{"paths":["a.json"]}' }])
   assert.deepEqual(l.meter(': comentario\r\nevent: latido\r\ndata: {}\r\n\r\n'), [{ evento: 'latido', datos: '{}' }])
   assert.deepEqual(l.meter('data: uno\ndata: dos\n\n'), [{ evento: 'message', datos: 'uno\ndos' }])
 })

@@ -137,8 +137,8 @@ export class Cliente {
         for (const e of sse.meter(value)) {
           if (e.evento !== 'change') continue
           try {
-            const d = JSON.parse(e.datos) as { rutas?: unknown }
-            alCambio(Array.isArray(d?.rutas) ? d.rutas.filter((x): x is string => typeof x === 'string') : [])
+            const d = JSON.parse(e.datos) as { paths?: unknown }
+            alCambio(Array.isArray(d?.paths) ? d.paths.filter((x): x is string => typeof x === 'string') : [])
           } catch {
             alCambio([])
           }

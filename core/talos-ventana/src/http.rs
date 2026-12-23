@@ -689,7 +689,7 @@ pub fn emitir(
             .min(MIRAR_SI_SE_FUE);
         match rx.recv_timeout(espera) {
             Ok(rutas) => {
-                let datos = json!({ "rutas": rutas });
+                let datos = json!({ "paths": rutas });
                 write!(w, "event: change\ndata: {datos}\n\n")?;
             }
             Err(RecvTimeoutError::Timeout) if Instant::now() >= siguiente => {
@@ -854,7 +854,7 @@ mod pruebas {
             "{texto}"
         );
         assert!(
-            texto.ends_with("event: change\ndata: {\"rutas\":[\"a.json\",\"b c.step\"]}\n\n"),
+            texto.ends_with("event: change\ndata: {\"paths\":[\"a.json\",\"b c.step\"]}\n\n"),
             "{texto}"
         );
     }

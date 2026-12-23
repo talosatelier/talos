@@ -108,7 +108,7 @@ class Servicio {
 
   /** Un cambio en el proyecto, por el flujo de eventos. */
   avisar(): void {
-    const evento = new TextEncoder().encode('event: change\ndata: {"rutas":["receipts/x.json"]}\n\n')
+    const evento = new TextEncoder().encode('event: change\ndata: {"paths":["receipts/x.json"]}\n\n')
     for (const c of this.flujos) {
       try {
         c.enqueue(evento)

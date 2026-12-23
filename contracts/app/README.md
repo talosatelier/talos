@@ -193,7 +193,7 @@ It must serve without loading the whole file into memory: there are 68 MB meshes
 
 ### 4.7 `GET /api/v1/events`
 `Content-Type: text/event-stream`. The page reads it with `fetch` (not with `EventSource`, which does not send the key).
-- `event: change` · `data: {"rutas":["parts/muslo.step","receipts/pata_colgando/fits.json"]}`: project files
+- `event: change` · `data: {"paths":["parts/muslo.step","receipts/pata_colgando/fits.json"]}`: project files
   created, changed or deleted (paths relative to the project), grouped: a single event per burst, at most 300 ms after
   the burst's last change and never more than 2 s after the first.
 - `event: heartbeat` · `data: {}` every 15 s.

@@ -156,7 +156,7 @@ pub fn ordenes_declaradas() -> Vec<(String, String)> {
             .collect(),
         Err(r) => {
             registrar(&format!(
-                "the declared commands cannot be read: {}; `salud` will give them empty",
+                "the declared commands cannot be read: {}; `/api/v1/health` will give them empty",
                 r.a_json()
             ));
             Vec::new()

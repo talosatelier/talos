@@ -208,7 +208,7 @@ if (cfg) {
     temporizador = null
     const rutas = [...pendientes].sort()
     pendientes = new Set()
-    if (rutas.length) emitir('change', { rutas })
+    if (rutas.length) emitir('change', { paths: rutas })
   }
   watch(cfg.proyecto, { recursive: true }, (_tipo, nombre) => {
     if (!nombre) return

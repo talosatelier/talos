@@ -296,7 +296,7 @@ fn cambios(flujo: &str) -> Vec<Vec<String>> {
             let datos = ev.lines().find_map(|l| l.strip_prefix("data: "))?;
             let v: Value = serde_json::from_str(datos).unwrap();
             Some(
-                v["rutas"]
+                v["paths"]
                     .as_array()
                     .unwrap()
                     .iter()
