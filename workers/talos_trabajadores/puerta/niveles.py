@@ -262,7 +262,7 @@ def _texto_medida(regla: str, h: dict, U: dict, R: dict, g: dict, rn: str | None
         return (f"{str(d.get('status')).replace('_', ' ')}: CAD width {_fmt(v['width_mm'])} mm{mn}{lim}; fused {_fmt(v['fused_mm'])} "
                 f"of {_fmt(v['length_mm'])} mm")
     if regla in ("detail", "detail_z"):
-        return (f"patch of {_fmt(d.get('piece_width_mm'))} mm and {_fmt(d.get('area_mm2'))} mm² (resolution < "
+        return (f"patch of {_fmt(d.get('piece_width_mm'))} mm and {_fmt(d.get('area_mm2'))} mm² (too small for a bead: < "
                 f"{_fmt(U['bead_resolution_detail'])} mm and < {_fmt(U['bead_resolution_detail_area'])} mm²), "
                 f"{_fmt(h['measured'])} mm from the plastic (tol. "
                 f"{_fmt(h['threshold'])}){_texto_cob(h) if regla == 'detail' else ''}")
