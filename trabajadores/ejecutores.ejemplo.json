@@ -11,6 +11,6 @@
                "simula": { "version": "0.2.2",
                            "argv": ["python", "-m", "talos_trabajadores.simula"],
                            "memoria_max_mb": 1536, "tiempo_max_s": 30 },
-               "aguanta": { "version": "0.6.0",
+               "aguanta": { "version": "0.7.0",
                             "argv": ["python", "-m", "talos_trabajadores.aguanta"],
                             "memoria_max_mb": 1536, "tiempo_max_s": 120 } } }

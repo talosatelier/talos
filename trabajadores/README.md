@@ -522,7 +522,7 @@ room for the CI runner, about 3 times slower).
 
 ## Withstands (`talos_trabajadores.aguanta`)
 
-The command of the contract `contratos/ordenes/aguanta.json` (0.6.0): with the loads from `simula`, each connection by
+The command of the contract `contratos/ordenes/aguanta.json` (0.7.0): with the loads from `simula`, each connection by
 formula and each printed part as a beam, cut across wherever each load goes on its way to the support. The underlying
 method, in D-060 to D-063; here, what C12 (D-170 to D-174), C13 (D-183, D-184 and D-196 to D-201) and C14 (D-202, D-203
 and D-292 to D-294) add. It uses no network or gmsh.
@@ -561,6 +561,10 @@ and D-292 to D-294) add. It uses no network or gmsh.
 - **A hole behind an arm** (`detras.py`, D-200): where an arm joins the part with a hole right behind it, the wall
   between the two bends and no flat section sees it. A table from a plane calculation of our own gives the bound; if it
   does not reach, a zone.
+- **What the receipt carries** (`operacion._que_quepa`, 0.7.0): of each connection, its worst row, how many it has and how
+  many of them have something to withstand and no number (`sin_calcular`); all of them, in `salida/filas.json`. If it still
+  goes over 1 MiB, of each part its worst section and the cases without their cuts; and if not even so,
+  `recibo_demasiado_grande`, with the calculation published in that file.
 - **The rule** (`operacion._codigo`, D-173): if something calculated does not withstand, «falla»; if not, with an
   uncalculated zone that may govern, `zona_sin_calcular` (to review) and `coeficiente_min` null.
 
@@ -577,6 +581,16 @@ Measured on 20-12-2026 pinned to two slow cores (`taskset -c 12,13`, the lowest 
 the tongue, which was not calculated before, 0.5 → 3.9 s. Peak memory, 0.6 GB. And pinned to `taskset -c 2,3` (the
 lowest of three), 0.4.0 → 0.5.0: the sound knee, 1.7 → 2.3 s; the default one, 4.0 → 4.1 s; the tongue, 1.9 → 1.4 s;
 with the same memory.
+
+Measured on 22-12-2026 on robot parts that are not in the repo, also pinned to `taskset -c 2,3`, with the machine loaded
+(so, CPU time), 0.6.0 → 0.7.0, one after the other and with the same numbers to the last bit: a thigh, 105 → 61 s; a leg
+with 3 servos, 188 → 91 s; with 5, 217 → 89 s, and its receipt, 962 → 139 KB. A robot with 15, both at the same time,
+1433 → 769 s (0.7.0 on its own, 662 s): it fits in the worker's memory (4.9 → 1.4 GB, of the 1.5) and its receipt in the
+1 MiB (7.6 → 0.9 MB), but it is far from fitting in the time limit.
+
+**The time limit is not CPU time.** The 120 s of `ejecutores.ejemplo.json` are on the clock, and with the machine busy the
+same calculation takes longer. That 5-servo leg took 91 s on the clock (89 of CPU) with a load of 44, and 183 s (109 of
+CPU) with a load of 62: there the core would have stopped it with `tiempo_agotado`.
 
 ## Generate (`talos_trabajadores.generar`)
 

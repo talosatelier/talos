@@ -126,27 +126,42 @@ class Rejilla:
         """El trozo de pieza al que pertenece cada nodo si se parte por los `poligonos` (shapely) del `plano` (punto, n,
         e1, e2)."""
         import shapely
-        from scipy.sparse import coo_matrix
-        from scipy.sparse.csgraph import connected_components
-        e = self.enlaces
-        if plano is not None and len(poligonos):
-            c, nn, e1, e2 = (np.asarray(x, dtype=float) for x in plano)
+        if plano is None or not len(poligonos):
+            return _trozos(len(self.p), *self.enlaces.T)
+        lados, a, b, xy, vistos = self._por_el_plano(plano)
+        corta = np.zeros(len(a), dtype=bool)
+        for g in poligonos:
+            if id(g) not in vistos:
+                vistos[id(g)] = shapely.contains_xy(g.buffer(0.05), xy[:, 0], xy[:, 1]), g
+            corta |= vistos[id(g)][0]
+        if corta.all():
+            return lados
+        # lo que sigue unido por los enlaces que esas caras no cortan
+        return _trozos(int(lados.max()) + 1, lados[a[~corta]], lados[b[~corta]])[lados]
+
+    def _por_el_plano(self, plano) -> tuple:
+        """(el trozo de cada nodo sin ninguno de los enlaces que cruzan el plano; de esos enlaces, sus dos nodos y por dónde lo
+        cruzan, en (e1, e2); los que corta cada cara ya mirada). Se guarda el del último plano: se prueba a partir la pieza
+        por él con una cara, con dos…"""
+        c, nn, e1, e2 = (np.asarray(x, dtype=float) for x in plano)
+        clave = c.tobytes(), nn.tobytes(), e1.tobytes(), e2.tobytes()
+        if getattr(self, "_plano", (None,))[0] != clave:
+            a, b = self.enlaces.T
             s = (self.p - c) @ nn + 1e-7
-            sa, sb = s[e[:, 0]], s[e[:, 1]]
-            cruza = np.nonzero(sa * sb < 0)[0]
-            if len(cruza):
-                pa, pb = self.p[e[cruza, 0]], self.p[e[cruza, 1]]
-                x = pa + (sa[cruza] / (sa[cruza] - sb[cruza]))[:, None] * (pb - pa) - c
-                xy = np.c_[x @ e1, x @ e2]
-                corta = np.zeros(len(cruza), dtype=bool)
-                for g in poligonos:
-                    corta |= shapely.contains_xy(g.buffer(0.05), xy[:, 0], xy[:, 1])
-                queda = np.ones(len(e), dtype=bool)
-                queda[cruza[corta]] = False
-                e = e[queda]
-        n = len(self.p)
-        return connected_components(coo_matrix((np.ones(len(e), dtype=np.int8), (e[:, 0], e[:, 1])), shape=(n, n)),
-                                    directed=False)[1]
+            sa, sb = s[a], s[b]
+            cruzan = sa * sb < 0
+            cruza, sigue = np.nonzero(cruzan)[0], ~cruzan
+            pa, pb = self.p[a[cruza]], self.p[b[cruza]]
+            x = pa + (sa[cruza] / (sa[cruza] - sb[cruza]))[:, None] * (pb - pa) - c
+            self._plano = clave, (_trozos(len(self.p), a[sigue], b[sigue]), a[cruza], b[cruza], np.c_[x @ e1, x @ e2], {})
+        return self._plano[1]
+
+
+def _trozos(n: int, a, b) -> np.ndarray:
+    """El trozo de cada uno de los n nodos unidos por los enlaces a–b, numerados por su primer nodo."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    return connected_components(coo_matrix((np.ones(len(a), dtype=np.int8), (a, b)), shape=(n, n)), directed=False)[1]
 
 
 def _ejes(malla, u) -> tuple:

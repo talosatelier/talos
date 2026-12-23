@@ -1,7 +1,7 @@
 {
   "formato": "talos-orden/1",
   "nombre": "aguanta",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "descripcion": "Con las cargas de `simula` comprueba que el conjunto aguanta: cada unión por fórmula (cizalla, tracción, aplastamiento, borde y arrancamiento) y cada pieza impresa como viga, por el camino de cada carga hasta la sujeción y con lo que sube la tensión junto a agujeros, escalones y esquinas; el material, rebajado por el factor de carga y las capas. Sin probetas rotas, como mucho «a mirar».",
   "marcas": {
     "solo_lectura": true,
@@ -106,11 +106,12 @@
       "contrastado_con_probeta",
       "casos",
       "estaciones",
+      "todas_las_filas",
       "secciones_por_pieza"
     ],
     "properties": {
       "uniones": {
-        "description": "Una fila por tornillo, caso y modo (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` y `distancia_al_borde` en cada pieza impresa que atraviesa, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` o `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (sin factor de carga) y lo que se usó (d, cortante, axil, pieza, grosor, distancia, nz, dirección). Con la rosca en un componente, `admisible` y `coeficiente` a null.",
+        "description": "Desde 0.7.0, de cada unión solo su peor fila (la de menor `coeficiente`; de iguales, la primera), con cuántas tiene en `filas` y, si alguna tiene algo que aguantar y va sin `coeficiente`, cuántas en `sin_calcular` (si no, sin ese campo); todas, en el fichero de `todas_las_filas`. Hasta 0.6.0, todas aquí y sin esos dos campos. Hay una por tornillo, caso y modo (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` y `distancia_al_borde` en cada pieza impresa que atraviesa, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` o `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (sin factor de carga) y lo que se usó (d, cortante, axil, pieza, grosor, distancia, nz, dirección). Con la rosca en un componente, `admisible` y `coeficiente` a null.",
         "type": "array",
         "items": {
           "type": "object",
@@ -125,7 +126,7 @@
         }
       },
       "secciones": {
-        "description": "Por pieza y caso, la peor estación: `estado` (`calculada`, `sin_tramo`, `sin_equilibrio`, `sin_sujecion` —desde 0.2.1, la base con dos o más puntos de carga: el conjunto no declara dónde se sujeta—, `sin_ajustes`, `sin_estaciones`, `sin_calcular` —desde 0.4.0, lo único que se sabe de ella es una cota que no llega al mínimo—, `fuera_del_material` —desde 0.2.1, el tramo hasta una carga sale de la pieza—), `estaciones` miradas, `s_mm` y `punto_mm` (sistema del conjunto con las juntas a cero), `u` (la dirección de la sección: la del material, si va torcido respecto a la recta entre sus cargas), `area_mm2`, `ramas`, N, V, M y T, `sigma_mpa`, `tau_mpa`, `sigma_eq_mpa`, `nz`, `material`, `admisible_mpa`, `admisible_tau_mpa`, `coeficiente` (1/√((σ/adm)² + (τ/adm_τ)²)), `coeficiente_sobre_ficha`, `seccion` (`cascara` o `maciza`), `ramas_descartadas`, `zona_sin_calcular_mm` ([desde, hasta] de cada zona de la pieza sin calcular), `cota` y, desde 0.4.0, `concentracion`: null si manda la sección como viga; si manda un cambio de forma, `tipo` (`agujero`, `escalon`, `entalla` o `esquina_viva`), `entre_capas` (desde 0.6.0, solo si es true: la fila es lo que va de capa a capa a media hondura en la pared junto a una esquina de placa, con `sigma_mpa` 0, y `k` y `sigma_viga_mpa` son de la τ de la sección), `k` (veces la tensión de la viga; null si la viga sola casi no tiene tensión ahí), `sigma_viga_mpa`, `radio_mm` (de un agujero que no es redondo, medio ancho), `redondo` (desde 0.5.0; null si no es un agujero), `alto_mm`, `fino_mm`, `ancho_mm`, `a_mm` (a qué distancia del borde es la tensión: en una esquina viva, media pared y 1 mm como poco; en el agujero de un tornillo, el borde de la cabeza) y `tornillo`; en `sin_tramo`, `peso_n`, `fuerza_n`, `momento_nm` y `texto`.",
+        "description": "Por pieza y caso, la peor estación (desde 0.7.0, si el recibo no cabe en 1 MiB, solo la peor de cada pieza, con cuántas tiene en `filas`; todas, en el fichero de `todas_las_filas`): `estado` (`calculada`, `sin_tramo`, `sin_equilibrio`, `sin_sujecion` —desde 0.2.1, la base con dos o más puntos de carga: el conjunto no declara dónde se sujeta—, `sin_ajustes`, `sin_estaciones`, `sin_calcular` —desde 0.4.0, lo único que se sabe de ella es una cota que no llega al mínimo—, `fuera_del_material` —desde 0.2.1, el tramo hasta una carga sale de la pieza—), `estaciones` miradas, `s_mm` y `punto_mm` (sistema del conjunto con las juntas a cero), `u` (la dirección de la sección: la del material, si va torcido respecto a la recta entre sus cargas), `area_mm2`, `ramas`, N, V, M y T, `sigma_mpa`, `tau_mpa`, `sigma_eq_mpa`, `nz`, `material`, `admisible_mpa`, `admisible_tau_mpa`, `coeficiente` (1/√((σ/adm)² + (τ/adm_τ)²)), `coeficiente_sobre_ficha`, `seccion` (`cascara` o `maciza`), `ramas_descartadas`, `zona_sin_calcular_mm` ([desde, hasta] de cada zona de la pieza sin calcular), `cota` y, desde 0.4.0, `concentracion`: null si manda la sección como viga; si manda un cambio de forma, `tipo` (`agujero`, `escalon`, `entalla` o `esquina_viva`), `entre_capas` (desde 0.6.0, solo si es true: la fila es lo que va de capa a capa a media hondura en la pared junto a una esquina de placa, con `sigma_mpa` 0, y `k` y `sigma_viga_mpa` son de la τ de la sección), `k` (veces la tensión de la viga; null si la viga sola casi no tiene tensión ahí), `sigma_viga_mpa`, `radio_mm` (de un agujero que no es redondo, medio ancho), `redondo` (desde 0.5.0; null si no es un agujero), `alto_mm`, `fino_mm`, `ancho_mm`, `a_mm` (a qué distancia del borde es la tensión: en una esquina viva, media pared y 1 mm como poco; en el agujero de un tornillo, el borde de la cabeza) y `tornillo`; en `sin_tramo`, `peso_n`, `fuerza_n`, `momento_nm` y `texto`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -137,7 +138,7 @@
         }
       },
       "a_mirar": {
-        "description": "Lo que no deja dar «aguanta»: el material sin contrastar con probeta, cortes sin fuerzas, uniones sin brazo, bordes entre 1,5·d y 3·d, roscas en componentes, agujeros abiertos, piezas sin sujeción (`pieza_sin_sujecion`: la base, o una pieza de un solo punto de carga por el que pasa más que su peso, como el par de bloqueo; con la fuerza y el par que pasan y en qué caso), piezas sin equilibrio, sin ajustes de impresión o con el camino fuera del eje, tramos fuera del material (`tramo_fuera_del_material`, desde 0.2.1: el punto de una carga está fuera de la pieza), recibos de impresión que no pasan… Cada uno con `tipo` y `texto`.",
+        "description": "Lo que no deja dar «aguanta»: el material sin contrastar con probeta, cortes sin fuerzas, uniones sin brazo, bordes entre 1,5·d y 3·d, roscas en componentes (desde 0.7.0, con `axil_n`, la mayor tracción que tienen que aguantar, y su `caso`), agujeros abiertos, piezas sin sujeción (`pieza_sin_sujecion`: la base, o una pieza de un solo punto de carga por el que pasa más que su peso, como el par de bloqueo; con la fuerza y el par que pasan y en qué caso), piezas sin equilibrio, sin ajustes de impresión o con el camino fuera del eje, tramos fuera del material (`tramo_fuera_del_material`, desde 0.2.1: el punto de una carga está fuera de la pieza), recibos de impresión que no pasan… Cada uno con `tipo` y `texto`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -245,11 +246,36 @@
         "type": "boolean"
       },
       "casos": {
-        "description": "Los casos del fichero de cargas que se miraron, con su factor de carga y sus cortes; en `bloqueo_<junta>`, `delta_nm` (el par añadido) y los cortes construidos con él (`construido`).",
+        "description": "Los casos del fichero de cargas que se miraron, con su factor de carga y sus cortes; en `bloqueo_<junta>`, `delta_nm` (el par añadido) y los cortes construidos con él (`construido`). Desde 0.7.0, si el recibo no cabe en 1 MiB, sin `cortes`: están en el fichero de `todas_las_filas`.",
         "type": "array",
         "items": {
           "type": "object"
         }
+      },
+      "todas_las_filas": {
+        "description": "Desde 0.7.0: el fichero (`salida/filas.json`) con las listas del recibo enteras —`uniones`, con todas sus filas, `secciones`, `casos`, `a_mirar` y `zonas_sin_calcular`—, con su huella. Con el código `recibo_demasiado_grande` esas listas van vacías en el recibo y solo están ahí. null si no se llegó a calcular.",
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ruta",
+              "sha256"
+            ],
+            "properties": {
+              "ruta": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        ]
       },
       "secciones_por_pieza": {
         "description": "Desde 0.2.1: de qué piezas se han calculado secciones (`calculadas`: alguna fila `calculada`) y de cuáles no, con el motivo (`sin_calcular`: `pieza` y `motivo`); el mensaje lo dice («secciones calculadas en 1 de 4 piezas; sin calcular: …»). null si no se llegó a calcular.",
@@ -329,6 +355,14 @@
       "uniones": {
         "pasa_si": [
           {
+            "esquema": {
+              "type": "object",
+              "not": {
+                "required": [
+                  "sin_calcular"
+                ]
+              }
+            },
             "al_menos": {
               "coeficiente": "coeficiente_min"
             }
@@ -343,11 +377,16 @@
                 "solicitacion": {
                   "const": 0
                 }
+              },
+              "not": {
+                "required": [
+                  "sin_calcular"
+                ]
               }
             }
           }
         ],
-        "porque": "coeficiente no menor que coeficiente_min, o nada que aguantar en ese modo y caso (solicitacion 0)",
+        "porque": "ninguna de sus filas va sin calcular, y su coeficiente no es menor que coeficiente_min o no hay nada que aguantar (solicitacion 0)",
         "mas_justa": {
           "campo": "coeficiente",
           "deja": [
@@ -475,6 +514,12 @@
       "veredicto": "no_evaluable",
       "frase": "No hay propiedades para el material {material} de la pieza {pieza}.",
       "que_si_funcionaria": "Dar una tabla en `materiales` con ese material y su fuente, o imprimir con uno de los de serie (PLA o PETG)."
+    },
+    {
+      "codigo": "recibo_demasiado_grande",
+      "veredicto": "no_evaluable",
+      "frase": "El cálculo está hecho, pero su recibo no cabe: ocuparía {ocupa} KiB y el tope es {tope}. Está entero en {ruta}, y lo que ha salido es: {resultado}.",
+      "que_si_funcionaria": "Leer ese fichero, que lleva todas las filas; o comprobar el robot por partes, con un conjunto para cada una."
     },
     {
       "codigo": "ficha_incompleta",

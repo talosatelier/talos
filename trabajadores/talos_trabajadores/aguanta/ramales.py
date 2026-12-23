@@ -39,12 +39,19 @@ class Suelto:
     centro: np.ndarray                 # el de masas del trozo (mm)
     plano: tuple
     _vistos: dict = field(default_factory=dict)
+    _justos: dict = field(default_factory=dict)
 
     def lado(self, punto) -> bool:
         """¿La carga que entra en `punto` va con el trozo suelto?"""
         if punto is self.centro:                           # su propio peso
             return True
         p = np.asarray(punto, dtype=float)
+        justo = p.tobytes()
+        if justo not in self._justos:
+            self._justos[justo] = self._lado(p)
+        return self._justos[justo]
+
+    def _lado(self, p: np.ndarray) -> bool:
         clave = tuple(np.round(p, 4))
         if clave not in self._vistos:
             n = self.red.cerca(p)
@@ -77,6 +84,8 @@ class Secciones:
         """`filas`: [(punto, n, e1, e2, forma (shapely), fiable)]. `fiable`: va de través a su material y no es una cota."""
         self.filas = list(filas)
         self._a = None
+        self._cascos: list = []        # por fila, (lo que ocupa su forma, sin entrantes; su área)
+        self._junto: dict = {}         # por punto, (cuántas filas se han mirado ya, las que pasan por él)
 
     def mete(self, x: CorteSuelto):
         from shapely.ops import unary_union
@@ -84,19 +93,28 @@ class Secciones:
 
     def con(self, q) -> list:
         """Las que pasan por q y lo contienen: [(n, área, fiable)]."""
-        return [(n, float(forma.area), fiable) for _, n, _, _, forma, fiable in self._cerca(q)]
+        return [(self.filas[k][1], self._cascos[k][1], self.filas[k][5]) for k in self._cerca(q)]
 
     def _cerca(self, q) -> list:
-        from shapely.geometry import Point
+        """Los índices de las que pasan por q y lo contienen. Por un punto se pregunta muchas veces: solo se miran las que se
+        han metido desde la última."""
+        import shapely
+        q = np.asarray(q, dtype=float)
+        clave = q.tobytes()
+        vistas, out = self._junto.get(clave, (0, []))
+        if vistas == len(self.filas):
+            return out
         if self._a is None or len(self._a[0]) != len(self.filas):
             self._a = np.array([f[0] for f in self.filas]).reshape(-1, 3), np.array([f[1] for f in self.filas]).reshape(-1, 3)
-        d = np.abs(np.einsum("ij,ij->i", np.asarray(q) - self._a[0], self._a[1]))
-        out = []
-        for k in np.nonzero(d <= CERCA_MM)[0]:
-            punto, n, e1, e2, forma, fiable = self.filas[k]
-            v = np.asarray(q) - punto
-            if forma.convex_hull.distance(Point(float(v @ e1), float(v @ e2))) <= CM.AL_LADO_MM:
-                out.append(self.filas[k])
+            self._cascos += [(f[4].convex_hull, float(f[4].area)) for f in self.filas[len(self._cascos):]]
+        d = np.abs(np.einsum("ij,ij->i", q - self._a[0][vistas:], self._a[1][vistas:]))
+        cerca = np.nonzero(d <= CERCA_MM)[0] + vistas
+        if len(cerca):
+            v = [(q - self.filas[k][0], *self.filas[k][2:4]) for k in cerca]
+            xy = shapely.points([(float(x @ e1), float(x @ e2)) for x, e1, e2 in v])
+            lejos = shapely.distance([self._cascos[k][0] for k in cerca], xy)
+            out = out + [int(k) for k, x in zip(cerca, lejos) if x <= CM.AL_LADO_MM]
+        self._junto[clave] = len(self.filas), out
         return out
 
     def ya_entra(self, q, entra) -> bool:
@@ -105,10 +123,12 @@ class Secciones:
         from shapely.geometry import Point
         v = np.asarray(entra, dtype=float) - np.asarray(q, dtype=float)
         largo = float(np.linalg.norm(v))
-        for punto, n, e1, e2, forma, fiable in self._cerca(q):
-            if fiable and largo <= math.sqrt(forma.area):
+        for k in self._cerca(q):
+            punto, n, e1, e2, _, fiable = self.filas[k]
+            casco, area = self._cascos[k]
+            if fiable and largo <= math.sqrt(area):
                 w = np.asarray(entra) - punto
-                if forma.convex_hull.distance(Point(float(w @ e1), float(w @ e2))) <= CM.AL_LADO_MM:
+                if casco.distance(Point(float(w @ e1), float(w @ e2))) <= CM.AL_LADO_MM:
                     return True
         return False
 
@@ -281,7 +301,7 @@ class Tramo:
             if abs(self.s[k] - s) > CERCA_MM:
                 return
             for r, derecha in self.e[k][1]:
-                if r.maciza.convex_hull.distance(p) <= CM.AL_LADO_MM:
+                if r.casco().distance(p) <= CM.AL_LADO_MM:
                     yield r, derecha
 
     def area(self, q) -> float | None:
