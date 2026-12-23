@@ -168,9 +168,9 @@ class AlReves(ConPiezas):
         c = self.conjunto()
         rec, _ = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo(fijaciones=FIJ)}, nombre="sin")
         self.assertEqual(rec["codigo"], "conjunto_invalido")
-        self.assertIn("la junta codo no mueve nada: la unión", rec["mensaje"])
+        self.assertIn("joint codo moves nothing: connection", rec["mensaje"])
         self.assertIn("actuador_cuerpo_en: hijo", rec["mensaje"])
-        self.assertNotIn("montado al revés", C.DECLARACION["descripcion"])
+        self.assertNotIn("the other way round", C.DECLARACION["descripcion"])
         c["juntas"][0]["actuador_cuerpo_en"] = "hijo"
         rec, salida = self.correr_conjunto(c, {"fichas/servo.json": ficha_servo(fijaciones=FIJ)}, nombre="con")
         self.assertNotEqual(rec["veredicto"], "rechazado", rec["mensaje"])

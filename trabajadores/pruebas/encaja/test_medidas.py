@@ -27,8 +27,8 @@ class PasaLimpio(C.ConCarpeta):
         c, solidos = C.dos_piezas()
         rec = self.encaja(c, solidos)
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]), ("pasa", "encaja", True), rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "Encaja: sin choques montado ni al girar, 2 pasos de montaje libres, 1 "
-                                         "holguras cumplen.")
+        self.assertEqual(rec["mensaje"], "It fits: no collisions as assembled or when turning; free assembly steps: "
+                                         "2; clearances met: 1.")
         d = rec["datos"]
         self.assertEqual((d["choques"], d["a_mirar"], d["barrido"]), ([], [], []))
         self.assertEqual([p["libre"] for p in d["montaje"]], [True, True])
@@ -53,7 +53,7 @@ class ChoqueMontado(C.ConCarpeta):
         rec = self.encaja(c, {"piezas/a.step": C.caja(0, 0, 0, 10, 10, 10).val(),
                               "piezas/b.step": C.a_su_sistema(C.caja(8, 7, 6, 20, 20, 20), (8, 7, 6))})
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_montado"))
-        self.assertEqual(rec["mensaje"], "Choca en posición montada: a con b, 24 mm³ en común.")
+        self.assertEqual(rec["mensaje"], "Collision as assembled: a with b, 24 mm³ in common.")
         [ch] = rec["datos"]["choques"]
         self.assertEqual((ch["a"], ch["b"], ch["donde"]), ("a", "b", "montado"))
         self.assertAlmostEqual(ch["volumen_mm3"], 2 * 3 * 4, places=6)
@@ -114,7 +114,7 @@ class Tornillos(C.ConCarpeta):
     def test_un_m2x8_que_entra_5_mm_donde_caben_3_no_cabe(self):
         rec = self.bloque("M2x8")
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "tornillo_no_cabe"))
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M2x8) no cabe: entra 5 mm en bloque y caben 3 mm.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M2x8) does not fit: it goes 5 mm into bloque and 3 mm fit.")
         largo = rec["datos"]["uniones"][0]["largo"]
         self.assertEqual((largo["largo_mm"], largo["atraviesa_mm"], largo["entra_mm"], largo["profundidad_util_mm"]),
                          (8.0, 3.0, 5.0, 3))
@@ -124,32 +124,32 @@ class Tornillos(C.ConCarpeta):
         # mata el mutante m2 (1 mm de tolerancia en el largo): un M2x6,5 entra 3,5 mm donde caben 3
         rec = self.bloque("M2x6.5")
         self.assertEqual(rec["codigo"], "tornillo_no_cabe", rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M2x6.5) no cabe: entra 3,5 mm en bloque y caben 3 mm.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M2x6.5) does not fit: it goes 3.5 mm into bloque and 3 mm fit.")
 
     def test_un_tornillo_inclinado_con_la_cabeza_en_la_recta_y_la_punta_fuera_esta_desalineado(self):
         # mata el mutante m6 (el desvío solo en el punto bajo la cabeza): la punta, a 6 mm, se va 0,3 mm de la recta.
         # La cabeza, 0,2 mm por encima de la placa para que su canto inclinado no la pise (sería choque_montado)
         rec = self.bloque("M2x6", posicion=(0, 0, 3.2), eje=(0.05, 0, -1))
         self.assertEqual(rec["codigo"], "union_desalineada", rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: 0,3 mm de desvío de la recta de la "
-                                         "fijación f1 de bloque.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: it is 0.3 mm off the line of "
+                                         "fixing f1 of bloque.")
         self.assertTrue(rec["datos"]["uniones"][0]["agujeros"][0]["pasa"])
 
     def test_un_tornillo_que_no_pasa_del_tramo_libre_o_no_llega_no_cabe(self):
         rec = self.bloque("M2x5", tramo_libre=2)
         self.assertEqual(rec["codigo"], "tornillo_no_cabe")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M2x5) no cabe: entra 2 mm en bloque y no pasa de los 2 mm de "
-                                         "tramo libre: no llega a donde agarra.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M2x5) does not fit: it goes 2 mm into bloque and does not get "
+                                         "past the 2 mm of free stretch: it does not reach where it grips.")
         rec = self.bloque("M2x3")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M2x3) no cabe: no entra en bloque: se queda a 0 mm de su "
-                                         "cara.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M2x3) does not fit: it does not go into bloque: it stays 0 mm "
+                                         "short of its face.")
 
     def test_un_tornillo_fuera_de_la_recta_de_su_fijacion_esta_desalineado(self):
         # el agujero de la placa es de Ø2,4: el vástago corrido 0,15 mm pasa por él, pero no por la fijación
         rec = self.bloque("M2x6", posicion=(0.15, 0, 3))
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "union_desalineada"))
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: 0,15 mm de desvío de la recta de la "
-                                         "fijación f1 de bloque.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: it is 0.15 mm off the line of "
+                                         "fixing f1 of bloque.")
         u = rec["datos"]["uniones"][0]
         self.assertAlmostEqual(u["desvio_mm"], 0.15, places=6)
         self.assertTrue(u["agujeros"][0]["pasa"])
@@ -159,8 +159,8 @@ class Tornillos(C.ConCarpeta):
         c["uniones"][0]["posicion_mm"] = [0.5, 0, 6]
         rec = self.encaja(c, solidos)
         self.assertEqual(rec["codigo"], "union_desalineada")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: 0,5 mm de desvío del centro del "
-                                         "agujero de arriba.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: it is 0.5 mm off the center of the "
+                                         "hole of arriba.")
         aguj = rec["datos"]["uniones"][0]["agujeros"]
         self.assertEqual([(a["pieza"], a["pasa"], a["desvio_mm"], a["diametro_mm"]) for a in aguj],
                          [("arriba", False, 0.5, 2.4), ("abajo", False, 0.5, 2.4)])
@@ -168,21 +168,21 @@ class Tornillos(C.ConCarpeta):
     def test_un_agujero_menor_que_el_tornillo_lo_dice_con_los_dos_diametros(self):
         rec = self.bloque("M2x6", agujero=1.8)
         self.assertEqual(rec["codigo"], "union_desalineada")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: el agujero de placa mide Ø1,8 mm y "
-                                         "el tornillo Ø2 mm.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: the hole of placa measures Ø1.8 mm "
+                                         "and the screw Ø2 mm.")
 
     def test_un_tornillo_que_entra_al_reves_que_su_fijacion_lo_dice(self):
         rec = self.bloque("M2x6", posicion=(0, 0, -3), eje=(0, 0, 1))
         self.assertEqual(rec["codigo"], "union_desalineada")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: entra al revés que la fijación f1 "
-                                         "de bloque.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: it goes in the opposite way to "
+                                         "fixing f1 of bloque.")
         self.assertTrue(rec["datos"]["uniones"][0]["sentido_contrario"])
 
     def test_un_m3_en_una_fijacion_de_m2_de_la_ficha_no_cabe(self):
         rec = self.bloque("M3x6", agujero=3.4, rosca="M2 autorroscante")
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "tornillo_no_cabe"))
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M3x6) no cabe: la fijación f1 de bloque es de M2 (la ficha "
-                                         "dice «M2 autorroscante») y el tornillo es M3.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M3x6) does not fit: fixing f1 of bloque is M2 (the datasheet says "
+                                         "“M2 autorroscante”) and the screw is M3.")
         rosca = rec["datos"]["uniones"][0]["rosca"]
         self.assertEqual((rosca["ficha"], rosca["metrica_ficha"], rosca["metrica_tornillo"], rosca["cabe"]),
                          ("M2 autorroscante", 2.0, 3.0, False))
@@ -211,8 +211,8 @@ class Tornillos(C.ConCarpeta):
             r["designacion"] = {"valor": None, "estado": "no_publicado", "nota": "sin dato"}
         rec = self.bloque("M3x6", agujero=3.4, cambiar=nula)
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("no_evaluable", "ficha_incompleta"), rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "A la ficha de bloque le falta un dato que esta orden necesita: la designación "
-                                         "de la rosca de la fijación f1 (no_publicado).")
+        self.assertEqual(rec["mensaje"], "The datasheet of bloque is missing a value this command needs: the thread "
+                                         "designation of fixing f1 (no_publicado).")
 
     def test_una_ficha_que_nombra_dos_metricas_admite_cualquiera(self):
         rec = self.bloque("M2.5x6", agujero=2.9, rosca="M2/M2.5")
@@ -226,16 +226,16 @@ class Tornillos(C.ConCarpeta):
             r["tipo"] = "paso"
         rec = self.bloque("M2x6", cambiar=paso)
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "tornillo_no_cabe"), rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "El tornillo t1 (M2x6) no cabe: la fijación f1 de bloque es un agujero de "
-                                         "paso, sin rosca: hace falta tuerca.")
+        self.assertEqual(rec["mensaje"], "Screw t1 (M2x6) does not fit: fixing f1 of bloque is a clearance hole, "
+                                         "without a thread: it needs a nut.")
 
     def test_una_pieza_sin_agujero_dice_que_no_lo_hay(self):
         c, solidos = C.dos_piezas()
         solidos["piezas/arriba.step"] = C.caja(-10, -10, 0, 10, 10, 3).val()
         rec = self.encaja(c, solidos)
         self.assertEqual(rec["codigo"], "union_desalineada")
-        self.assertEqual(rec["mensaje"], "El tornillo t1 no coincide con su agujero: no hay agujero en arriba por "
-                                         "donde pasa.")
+        self.assertEqual(rec["mensaje"], "Screw t1 does not line up with its hole: there is no hole in arriba for it "
+                                         "to go through.")
 
 
 class Holguras(C.ConCarpeta):
@@ -247,7 +247,8 @@ class Holguras(C.ConCarpeta):
         solidos["piezas/vecina.step"] = C.caja(0, 0, 0, 5, 20, 3).val()
         rec = self.encaja(c, solidos)
         self.assertEqual(rec["codigo"], "holgura_insuficiente")
-        self.assertEqual(rec["mensaje"], "La holgura a_la_vecina mide 0,3 mm (montado) y su mínimo es 0,5 mm.")
+        self.assertEqual(rec["mensaje"], "Clearance a_la_vecina measures 0.3 mm (as assembled) and its minimum is 0.5 "
+                                         "mm.")
         h = una(rec["datos"]["holguras"], nombre="a_la_vecina")
         self.assertAlmostEqual(h["medida_mm"], 0.3, places=6)
         self.assertEqual((h["cumple"], h["junta"]), (False, None))
@@ -287,7 +288,8 @@ class Barrido(C.ConCarpeta):
         rec = self.encaja(*brazo_y_tope())
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "choque_al_girar"))
         # C3-A: el paso de serie es el que deja el arco de la punta ≤ 1 mm: la esquina (40, ±2) a 40,05 mm → 1,4°
-        self.assertEqual(rec["mensaje"], "Choca al girar codo: brazo con tope a 15,4°. Libre de -90° a 14°.")
+        self.assertEqual(rec["mensaje"], "Collision when turning codo: brazo with tope at 15.4°. Free from -90° to "
+                                         "14°.")
         [b] = rec["datos"]["barrido"]
         ang = b["primer_choque_positivo"]["angulo"]
         self.assertTrue(ANGULO_TOPE <= ang <= ANGULO_TOPE + 1.4, ang)
@@ -319,7 +321,7 @@ class Barrido(C.ConCarpeta):
         # a 10° el canto del brazo pasa a r · sen(φ − 10°) − 2 de la esquina (30, 10): 2,639 mm
         r, phi = math.sqrt(1000), math.atan2(10, 30)
         self.assertAlmostEqual(h["medida_mm"], r * math.sin(phi - math.radians(10)) - 2, places=3)
-        self.assertEqual(rec["mensaje"], "La holgura brazo_tope mide 2,639 mm (a 10°) y su mínimo es 3 mm.")
+        self.assertEqual(rec["mensaje"], "Clearance brazo_tope measures 2.639 mm (at 10°) and its minimum is 3 mm.")
 
     def test_la_holgura_baja_al_girar_por_un_dedo_aunque_el_resto_del_brazo_quede_lejos_a_lo_largo_del_eje(self):
         # C3-A3: el brazo es una placa por encima del tope (z = 16,3 a 20: a 6,3 mm de él a lo largo del eje en
@@ -368,8 +370,8 @@ class Montaje(C.ConCarpeta):
     def test_la_pieza_encerrada_no_sale_hacia_arriba_y_choca_con_el_techo_a_1_5_mm(self):
         rec = self.encerrada((0, 0, -1))
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "no_se_puede_montar"))
-        self.assertEqual(rec["mensaje"], "No se puede montar en el orden declarado: en el paso meterla, dentro choca "
-                                         "con caja a 1,5 mm de su sitio.")
+        self.assertEqual(rec["mensaje"], "It cannot be assembled in the declared order: at step meterla, dentro "
+                                         "collides with caja 1.5 mm from its place.")
         [p] = rec["datos"]["montaje"]
         self.assertEqual((p["libre"], p["recorrido_corto"], p["choques"][0]["mm"]), (False, False, 1.5))
         self.assertEqual(una(rec["datos"]["choques"], donde="montaje")["paso"], "meterla")

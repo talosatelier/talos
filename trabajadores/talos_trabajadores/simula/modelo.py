@@ -41,10 +41,10 @@ def arbol(c: dict, raices: dict, nodo) -> dict:
     for j in pendientes:
         r = raices[nodo(j["hijo"])]
         if r == base:
-            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} mueve la base ({c['base']}), que queda fija")
+            raise Parada("conjunto_invalido", motivo=f"joint {j['id']} moves the base ({c['base']}), which stays fixed")
         if r in hijo_de:
-            raise Parada("conjunto_invalido", motivo=f"{j['hijo']} cuelga de dos juntas ({hijo_de[r]['id']} y "
-                                                     f"{j['id']}): simula solo admite cadenas abiertas")
+            raise Parada("conjunto_invalido", motivo=f"{j['hijo']} hangs from two joints ({hijo_de[r]['id']} and "
+                                                     f"{j['id']}): simula only accepts open chains")
         hijo_de[r] = j
     while pendientes:
         avanza = False
@@ -58,14 +58,14 @@ def arbol(c: dict, raices: dict, nodo) -> dict:
                 avanza = True
         if not avanza:
             j = pendientes[0]
-            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} no llega a la base {c['base']}: su padre "
-                                                     f"{j['padre']} no está unido a ella ni por uniones ni por juntas")
+            raise Parada("conjunto_invalido", motivo=f"joint {j['id']} does not reach the base {c['base']}: its parent "
+                                                     f"{j['padre']} is not connected to it by connections or by joints")
     cuerpos = {cu.nombre: cu for cu in por_raiz.values()}
     sueltos = sorted({r for r in raices.values()} - set(por_raiz))
     if sueltos:
         nombres = sorted(n for n, r in raices.items() if r == sueltos[0] and "." not in n) or [sueltos[0]]
-        raise Parada("conjunto_invalido", motivo=f"{nombres[0]} no está unido a la base {c['base']} ni por uniones ni "
-                                                 "por juntas")
+        raise Parada("conjunto_invalido", motivo=f"{nombres[0]} is not connected to the base {c['base']} by "
+                                                 "connections or by joints")
     return cuerpos
 
 
@@ -119,8 +119,8 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     for x in masas:
         por_cuerpo.setdefault(x.cuerpo, []).append(x)
     lineas = ['<mujoco model=' + quoteattr(f"talos-simula {nombre}") + '>',
-              "  <!-- Escrito por la orden simula de TALOS. Sistema del conjunto con las juntas a cero; m, kg, N·m, "
-              "rad. Un cuerpo por grupo rígido. -->",
+              " <!-- Written by the simula command of TALOS. Coordinate system of the assembly with the joints at "
+              "zero; m, kg, N·m, rad. One body per rigid group. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option gravity="{_v(g)}"/>',
               "  <worldbody>"]
@@ -138,8 +138,8 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     base = next(cu for cu in cuerpos.values() if cu.junta is None)
     escribir(base, "    ")
     lineas.append("  </worldbody>")
-    lineas.append(f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; kp (supuesto) da ese par a "
-                  f"{KP_GRADOS:g}° de error. -->")
+    lineas.append(" <!-- Position actuators: forcerange = ± stall torque; kp (assumed) gives that torque at "
+                  f"{KP_GRADOS:g}° of error. -->")
     lineas.append("  <actuator>")
     for cu in cuerpos.values():
         if cu.junta is None:

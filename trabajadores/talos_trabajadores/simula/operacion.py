@@ -39,7 +39,7 @@ from ..comun.ficha import _unir, leer_ficha, solidos_de_ficha
 from ..comun.peticion import SALIDA
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from . import cortes as CO
 from . import masas as M
 from . import modelo as MO
@@ -63,8 +63,8 @@ def _dependencias():
         from ..encaja import geometria
         import mujoco  # noqa: F401
     except ImportError as e:
-        raise SinDependencia(f"falta {e.name or e}: está en trabajadores/pyproject.toml y trabajadores/probar.sh "
-                             "monta el entorno") from e
+        raise SinDependencia(f"{e.name or e} is missing: it is in trabajadores/pyproject.toml and "
+                             "trabajadores/probar.sh sets up the environment") from e
     return solido, geometria
 
 
@@ -97,15 +97,15 @@ def simula(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) ->
     avisa = progreso or (lambda etapa, de, texto: None)
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
-    avisa(1, ETAPAS, "validar la petición")
+    avisa(1, ETAPAS, "checking the request")
     pet = peticion.leer(trabajo, Path(carpeta_base))
     S, G = _dependencias()
     datos = {"mjcf": None, "masa_total_g": None, "masas": [], "juntas": [], "cargas": None, "a_mirar": []}
     L = None
     try:
-        avisa(2, ETAPAS, "leer el conjunto, las fichas, los sólidos y las medidas")
+        avisa(2, ETAPAS, "reading the assembly, the datasheets, the solids and the measurements")
         L = _leer(S, G, pet)
-        avisa(3, ETAPAS, "masas y modelo de MuJoCo")
+        avisa(3, ETAPAS, "masses and MuJoCo model")
         masas = _masas(L)
         datos["masas"] = [m.fila() for m in masas]
         datos["masa_total_g"] = M._r(sum(m.masa_g for m in masas))
@@ -118,23 +118,23 @@ def simula(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) ->
         if abs(del_modelo - total) > recibo.TOLERANCIA_MASA * total:
             raise Parada("masa_no_cuadra", modelo=_num(del_modelo), recibos=_num(total))
     except Parada as p:
-        avisa(ETAPAS, ETAPAS, "componer el recibo")
+        avisa(ETAPAS, ETAPAS, "writing the receipt")
         return _recibo(trabajo, pet, p.codigo, p.valores, datos, L, None)
-    avisa(4, ETAPAS, "buscar la peor postura de cada junta (mj_inverse)")
+    avisa(4, ETAPAS, "searching for the worst pose of each joint (mj_inverse)")
     sim = MO.Simulador(model, avisos)
     paso = pet.paso_grados if pet.paso_grados is not None else recibo.PASO_GRADOS
     margen_minimo = pet.margen_minimo if pet.margen_minimo is not None else recibo.MARGEN_MINIMO
     buscador = PO.Buscador(sim, L.cuerpos, L.c["juntas"], masas, paso)
     tablas = _peores(L, buscador, paso, datos)
-    avisa(5, ETAPAS, "cortes y fichero de cargas")
+    avisa(5, ETAPAS, "cuts and loads file")
     grafo = CO.Grafo(L.c, L.fichas, L.nodo)
     estatica = CO.Estatica(grafo, masas, _cuerpo_de_nodo(L), L.c.get("gravedad", [0, 0, -1]),
                            {j["actuador"]: j["id"] for j in L.c["juntas"]})
     contenido = _fichero_de_cargas(pet, L, sim, estatica, tablas, datos, margen_minimo)
     datos["cargas"] = _escribir(salida, CARGAS, contenido)
     datos["a_mirar"] = _sin_demostrar(datos, margen_minimo) + _sin_uniones(L, grafo) + _a_mirar(L, masas, pet) + [
-        {"tipo": "aviso_de_mujoco", "texto": f"MuJoCo avisa: {a}"} for a in dict.fromkeys(avisos)]
-    avisa(6, ETAPAS, "componer el recibo")
+        {"tipo": "aviso_de_mujoco", "texto": f"MuJoCo warns: {a}"} for a in dict.fromkeys(avisos)]
+    avisa(6, ETAPAS, "writing the receipt")
     codigo, valores = _codigo(L, buscador, masas, datos, paso, margen_minimo, model)
     medido = {"cuerpos": len(L.cuerpos), "masas": len(masas), "paso": paso,
               "posturas": buscador.evaluaciones}
@@ -148,14 +148,14 @@ def _leer(S, G, pet) -> Lectura:
     c = K.leer(pet.conjunto.camino)
     K.validar(c)
     if "base" not in c:
-        raise K.mal("no tiene base: simula necesita el cuerpo que queda fijo al mundo")
+        raise K.mal("it has no base: simula needs the body that stays fixed to the world")
     if "gravedad" in c and not any(c["gravedad"]):
-        raise K.mal("la gravedad es un vector nulo: simula necesita su dirección")
+        raise K.mal("gravity is a null vector: simula needs its direction")
     if not c.get("juntas"):
         raise Parada("sin_juntas")
     for j in c["juntas"]:
         if "actuador" not in j:
-            raise K.mal(f"la junta {j['id']} no tiene actuador: simula necesita el par de lo que la mueve")
+            raise K.mal(f"joint {j['id']} has no actuator: simula needs the torque of what moves it")
     solidos = {K.normal(e.ruta): e for e in pet.solidos}
     entradas_ficha = {K.normal(e.ruta): e for e in pet.fichas}
     K.referencias(c, solidos, entradas_ficha)
@@ -176,23 +176,23 @@ def _leer(S, G, pet) -> Lectura:
     raices, moviles = E._grupos(c, fichas)
     cuerpos = MO.arbol(c, raices, lambda x: E._nodo(c, fichas, x))
     if "world" in cuerpos:
-        raise K.mal("un cuerpo que mueve una junta (o la base) se llama «world», el nombre que MuJoCo reserva para el "
-                    "mundo: hay que darle otro id")
+        raise K.mal("a body moved by a joint (or the base) is called “world”, the name MuJoCo keeps for the world: it "
+                    "has to be given another id")
     huellas = {}
     for p in c["piezas"]:
         r = K.normal(p["solido"])
         if r not in huellas:
             if r.lower().endswith(".stl"):     # F2b: simula (y aguanta, que lee por aquí) pide el STEP
                 raise Parada("solido_ilegible", ruta=p["solido"],
-                             motivo="es una malla STL, y simula y aguanta leen cada pieza en STEP (un sólido de "
-                                    "OCCT); las mallas solo las leen medir y encaja")
+                             motivo="it is an STL mesh, and simula and aguanta read each part as a STEP (an OCCT "
+                                    "solid); only medir and encaja read meshes")
             E._leer_step(S, solidos[r], p["solido"])
             huellas[r] = solidos[r].sha256
     medidas = _medidas(c, pet, huellas)
     bloqueos, tension = _bloqueos(c, fichas, pet.tension_v)
     for comp, f in fichas.items():
         if f["masa_g"]["valor"] is None:
-            raise Parada("ficha_incompleta", componente=comp, dato=f"la masa ({f['masa_g']['estado']})")
+            raise Parada("ficha_incompleta", componente=comp, dato=f"the mass ({f['masa_g']['estado']})")
     return Lectura(c, fichas, rutas, raices, moviles, cuerpos, medidas, bloqueos, tension)
 
 
@@ -213,16 +213,16 @@ def _validar_ficha(f: dict, ruta: str):
         return
     filas = a.get("par_bloqueo")
     if not isinstance(filas, list):
-        raise E._ficha_mal(ruta, "actuador.par_bloqueo no es una lista")
+        raise E._ficha_mal(ruta, "actuador.par_bloqueo is not a list")
     for i, fila in enumerate(filas):
         d = f"actuador.par_bloqueo[{i}]"
         if not (isinstance(fila, dict) and K.numero(fila.get("tension_v")) and fila["tension_v"] > 0):
-            raise E._ficha_mal(ruta, f"{d}.tension_v no es un número > 0")
+            raise E._ficha_mal(ruta, f"{d}.tension_v is not a number greater than 0")
         E._dato(fila.get("par_nm"), f"{d}.par_nm", ruta, "positivo")
         for k, otra in enumerate(filas[:i]):
             if abs(otra["tension_v"] - fila["tension_v"]) <= TENSION_IGUAL:
-                raise E._ficha_mal(ruta, f"actuador.par_bloqueo[{k}] y [{i}] son de la misma tensión "
-                                         f"({_num(fila['tension_v'])} V): no se sabe cuál vale")
+                raise E._ficha_mal(ruta, f"actuador.par_bloqueo[{k}] and [{i}] are for the same voltage "
+                                         f"({_num(fila['tension_v'])} V): it is not known which one is right")
     t = a.get("tension_v")
     if isinstance(t, dict) and "recomendada" in t:
         E._dato(t["recomendada"], "actuador.tension_v.recomendada", ruta, "positivo")
@@ -237,21 +237,22 @@ def _medidas(c: dict, pet, huellas: dict) -> dict:
         try:
             r = json.loads(e.camino.read_bytes().decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise mala("no se lee como JSON") from None
+            raise mala("it cannot be read as JSON") from None
         if not isinstance(r, dict) or r.get("formato") != "talos-recibo/1":
-            raise mala("no es un recibo talos-recibo/1")
+            raise mala("it is not a talos-recibo/1 receipt")
         if r.get("orden") != "medir":
-            raise mala(f"es un recibo de la orden «{r.get('orden')!s:.40}», no de medir")
+            raise mala(f"it is a receipt of the command “{r.get('orden')!s:.40}”, not of medir")
         entradas = r.get("entradas")
         solido = [x for x in entradas if isinstance(x, dict) and x.get("papel") == "solido"] \
             if isinstance(entradas, list) else []
         if len(solido) != 1 or not isinstance(solido[0].get("sha256"), str):
-            raise mala("no trae la huella de su sólido en entradas: no es el recibo que publica el núcleo")
+            raise mala("it does not have the fingerprint of its solid in entradas: it is not the receipt the core "
+                       "publishes")
         huella = solido[0]["sha256"]
         if huella in por_huella:
-            raise mala(f"hay dos medidas del mismo sólido ({por_huella[huella][1]} y {e.ruta})")
+            raise mala(f"there are two measurements of the same solid ({por_huella[huella][1]} and {e.ruta})")
         if not isinstance(r.get("datos"), dict):
-            raise mala("no trae datos")
+            raise mala("it has no datos")
         por_huella[huella] = (r, e.ruta)
     de_piezas = set(huellas.values())
     for huella, (r, ruta) in por_huella.items():
@@ -267,8 +268,8 @@ def _medidas(c: dict, pet, huellas: dict) -> dict:
         if not (K.numero(masa["valor_g"]) and masa["valor_g"] > 0 and K.es_vec3(d.get("centro_mm"))
                 and isinstance(d.get("giro2_mm2"), list) and len(d["giro2_mm2"]) == 3
                 and all(K.es_vec3(f) for f in d["giro2_mm2"])):
-            raise Parada("medida_invalida", ruta=ruta, motivo="sus datos no traen masa > 0, centro_mm y giro2_mm2 "
-                                                              "con números")
+            raise Parada("medida_invalida", ruta=ruta, motivo="its datos do not have masa > 0, centro_mm and "
+                                                              "giro2_mm2 with numbers")
         out[p["id"]] = (d, ruta)
     return out
 
@@ -283,7 +284,7 @@ def _bloqueos(c: dict, fichas: dict, pedida: float | None) -> tuple:
             rec = (a.get("tension_v") or {}).get("recomendada")
             if not isinstance(rec, dict) or rec.get("valor") is None:
                 raise Parada("ficha_incompleta", componente=comp,
-                             dato="la tensión recomendada (la petición no da tension_v)")
+                             dato="the recommended voltage (the request does not give tension_v)")
             t = float(rec["valor"])
         else:
             t = pedida
@@ -296,35 +297,36 @@ def _bloqueos(c: dict, fichas: dict, pedida: float | None) -> tuple:
         def con_par(f):
             if f["par_nm"]["valor"] is None:
                 raise Parada("ficha_incompleta", componente=comp,
-                             dato=f"el par de bloqueo a {_num(f['tension_v'])} V ({f['par_nm']['estado']})")
+                             dato=f"the stall torque at {_num(f['tension_v'])} V ({f['par_nm']['estado']})")
             return f
         if igual:
             fila = con_par(igual[0])
-            origen = f"la fila de {_num(fila['tension_v'])} V de la ficha"
+            origen = f"the {_num(fila['tension_v'])} V row of the datasheet"
         elif not debajo:
             raise Parada("ficha_incompleta", componente=comp,
-                         dato=f"el par de bloqueo a {_num(t)} V o a una tensión menor (la fila más baja es de "
+                         dato=f"the stall torque at {_num(t)} V or at a lower voltage (the lowest row is for "
                               f"{_num(filas[0]['tension_v'])} V)")
         elif not encima:
             fila = con_par(debajo[-1])
-            origen = (f"no hay fila de {_num(t)} V: la de {_num(fila['tension_v'])} V, la más alta de la ficha (por "
-                      "encima de ella el par no está en la ficha)")
+            origen = (f"there is no row for {_num(t)} V: the one for {_num(fila['tension_v'])} V, the highest in the "
+                      "datasheet (above it, the torque is not in the datasheet)")
         else:
             fa, fb = con_par(debajo[-1]), con_par(encima[0])
             fila = fa if fa["par_nm"]["valor"] <= fb["par_nm"]["valor"] else fb
-            origen = (f"no hay fila de {_num(t)} V: el menor par de las dos filas que la rodean "
-                      f"({_num(fa['tension_v'])} y {_num(fb['tension_v'])} V), el de {_num(fila['tension_v'])} V")
+            origen = (f"there is no row for {_num(t)} V: the lower torque of the two rows around it "
+                      f"({_num(fa['tension_v'])} and {_num(fb['tension_v'])} V), that of {_num(fila['tension_v'])} V")
         par = fila["par_nm"]
         tmax = ((a.get("tension_v") or {}).get("max") or {}).get("valor")
         out[j["id"]] = {"par": float(par["valor"]), "estado": par["estado"], "origen": origen, "tension_v": t,
                         "fila_v": fila["tension_v"], "sobre_maxima": tmax is not None and t > tmax + TENSION_IGUAL,
                         "maxima_v": tmax}
     if pedida is not None:
-        tension = {"valor": pedida, "origen": "peticion", "detalle": "tension_v de la petición"}
+        tension = {"valor": pedida, "origen": "peticion", "detalle": "tension_v from the request"}
     else:
         valor = usadas[0] if len(set(usadas)) == 1 else {j["id"]: t for j, t in zip(c["juntas"], usadas)}
         tension = {"valor": valor, "origen": "derivado",
-                   "detalle": "la recomendada de la ficha de cada actuador (la petición no da tension_v)"}
+                   "detalle": "the recommended one in the datasheet of each actuator (the request does not give "
+                              "tension_v)"}
     return out, tension
 
 
@@ -389,8 +391,9 @@ def _peores(L: Lectura, B: PO.Buscador, paso: float, datos: dict) -> dict:
         busqueda = {"metodo": r.metodo, "juntas": r.juntas, "posturas": r.posturas,
                     "pasos_grados": r.pasos}
         if r.muestreo:
-            busqueda["muestra"] = (f"la rejilla con solo límites y cero de {len(r.juntas)} juntas pasa de "
-                                   f"{PO.POSTURAS_MAX} posturas: se miraron {PO.POSTURAS_MAX} elegidas con semilla fija")
+            busqueda["muestra"] = (f"the grid with only limits and zero of {len(r.juntas)} joints goes over "
+                                   f"{PO.POSTURAS_MAX} poses: {PO.POSTURAS_MAX} chosen with a fixed seed were looked "
+                                   "at")
         datos["juntas"].append({"id": j["id"], "actuador": j["actuador"], "par_max_nm": CO._r(abs(par)),
                                 "par_nm": CO._r(par), "angulo_grados": r.postura[j["id"]], "postura": r.postura,
                                 "par_bloqueo_nm": b["par"], "tension_v": b["tension_v"],
@@ -408,7 +411,7 @@ def _fichero_de_cargas(pet, L: Lectura, sim: MO.Simulador, estatica: CO.Estatica
     casos, juntas = [], []
     sin_uniones = {}
     for jid, lado, cuerpo in estatica.grafo.sin_uniones:
-        sin_uniones.setdefault(jid, []).append(f"{lado} ({cuerpo})")
+        sin_uniones.setdefault(jid, []).append(f"`{lado}` ({cuerpo})")
     for fila in datos["juntas"]:
         jid = fila["id"]
         j = next(x for x in L.c["juntas"] if x["id"] == jid)
@@ -417,22 +420,23 @@ def _fichero_de_cargas(pet, L: Lectura, sim: MO.Simulador, estatica: CO.Estatica
         cortes = [estatica.corte(k, p) for k in estatica.lista]
         falta = ""
         if jid in sin_uniones:
-            falta = (f"; {j['actuador']} no tiene uniones con su {' ni con su '.join(sin_uniones[jid])}: por ese lado no "
-                     "hay corte que calcular")
+            falta = (f"; {j['actuador']} has no connections with its {' or with its '.join(sin_uniones[jid])}: on that "
+                     "side there is no cut to calculate")
         casos.append({"id": f"sostener_{jid}", "tipo": "mantenida", "junta": jid, "postura": postura,
-                      "nota": f"la peor postura de {jid} por gravedad que encontró simula (todas las juntas en "
-                              f"`postura`; {fila['busqueda']['metodo']}): el actuador hace {_num(fila['par_nm'])} N·m "
-                              f"para sostenerla quieta{falta}",
+                      "nota": f"the worst pose of {jid} under gravity that simula found (all the joints in `postura`; "
+                              f"{fila['busqueda']['metodo']}): the actuator gives {_num(fila['par_nm'])} N·m to hold "
+                              f"it still{falta}",
                       "cortes": cortes})
         par = fila["par_nm"]
         signo = 1.0 if par >= 0 else -1.0
         bloqueo = fila["par_bloqueo_nm"]
         casos.append({"id": f"bloqueo_{jid}", "tipo": "breve", "junta": jid, "postura": postura,
-                      "nota": f"{jid} trabada en esa postura y su actuador empujando con su par de bloqueo "
-                              f"({_num(bloqueo)} N·m) en el sentido en que sostiene: solo el corte con la salida del "
-                              "actuador; a lo largo del eje pasa solo el par de bloqueo (el resto lo toma el tope). "
-                              "FALTA la reacción del tope (par de bloqueo entre el brazo del tope), que el conjunto no "
-                              f"declara: la fuerza del corte es solo la del peso{falta}",
+                      "nota": f"{jid} jammed in that pose and its actuator pushing with its stall torque "
+                              f"({_num(bloqueo)} N·m) in the direction it holds in: only the cut with the actuator's "
+                              "output; along the axis only the stall torque goes through (the rest is taken by the "
+                              "stop). The reaction of the stop is MISSING (stall torque divided by the lever arm of "
+                              "the stop), which the assembly does not declare: the force of the cut is only that of "
+                              f"the weight{falta}",
                       "cortes": [estatica.corte(k, p, signo * bloqueo) for k in estatica.con_salida(jid)]})
         juntas.append({"id": jid, "actuador": j["actuador"],
                        "eje": {"punto_mm": [float(x) for x in j["eje"]["punto_mm"]],
@@ -469,24 +473,24 @@ def _a_mirar(L: Lectura, masas: list, pet) -> list:
         if b["estado"] != "medido":
             out.append({"tipo": "ficha_sin_medir", "componente": j["actuador"], "dato": "par_bloqueo",
                         "estado": b["estado"],
-                        "texto": f"el par de bloqueo de {j['actuador']} a {_num(b['fila_v'])} V es «{b['estado']}» "
-                                 "(no medido)"})
+                        "texto": f"the stall torque of {j['actuador']} at {_num(b['fila_v'])} V is “{b['estado']}” "
+                                 "(not measured)"})
         if b["sobre_maxima"]:
             out.append({"tipo": "tension_fuera_de_ficha", "componente": j["actuador"],
-                        "texto": f"la tensión pedida ({_num(b['tension_v'])} V) pasa de la máxima de la ficha de "
-                                 f"{j['actuador']} ({_num(b['maxima_v'])} V)"})
+                        "texto": f"the voltage asked for ({_num(b['tension_v'])} V) is above the maximum in the "
+                                 f"datasheet of {j['actuador']} ({_num(b['maxima_v'])} V)"})
     for m in masas:
         if m.tipo == "componente":
             if m.masa_estado != "medido":
                 out.append({"tipo": "ficha_sin_medir", "componente": m.id, "dato": "masa_g", "estado": m.masa_estado,
-                            "texto": f"la masa de {m.id} es «{m.masa_estado}» (no medida)"})
+                            "texto": f"the mass of {m.id} is “{m.masa_estado}” (not measured)"})
             if m.centro_estado != "medido":
                 out.append({"tipo": "ficha_sin_medir", "componente": m.id, "dato": "centro_de_masas_mm",
                             "estado": m.centro_estado,
-                            "texto": f"el centro de masas de {m.id} es «{m.centro_estado}» (no medido)"})
+                            "texto": f"the center of mass of {m.id} is “{m.centro_estado}” (not measured)"})
         elif m.mueve and m.masa_estado == "supuesto":
             out.append({"tipo": "masa_supuesta", "masa": m.id,
-                        "texto": f"la masa de {m.id}, que se mueve, es supuesta ({m.origen})"})
+                        "texto": f"the mass of {m.id}, which moves, is assumed ({m.origen})"})
     return out
 
 
@@ -503,10 +507,10 @@ def _sin_demostrar(datos: dict, margen_minimo: float) -> list:
         if encontrado >= margen_minimo and cota < margen_minimo:
             out.append({"tipo": "peor_postura_sin_demostrar", "junta": f["id"], "par_nm": f["par_max_nm"],
                         "par_cota_nm": f["par_cota_nm"], "posturas": b["posturas"],
-                        "texto": f"la peor postura de {f['id']} se ha buscado en {b['posturas']} posturas de "
-                                 f"{', '.join(b['juntas'])}, no demostrado: lo peor encontrado pide "
-                                 f"{_num(f['par_max_nm'])} N·m y la cota segura, {_num(f['par_cota_nm'])} N·m, deja "
-                                 f"{_num(f['margen_cota'])}× de margen (se piden {_num(margen_minimo)}×)"})
+                        "texto": f"the worst pose of {f['id']} was searched for in {b['posturas']} poses of "
+                                 f"{', '.join(b['juntas'])}, not proved: the worst one found needs "
+                                 f"{_num(f['par_max_nm'])} N·m and the safe bound, {_num(f['par_cota_nm'])} N·m, "
+                                 f"leaves a margin of {_num(f['margen_cota'])}× ({_num(margen_minimo)}× is asked for)"})
     return out
 
 
@@ -516,8 +520,8 @@ def _sin_uniones(L: Lectura, grafo: CO.Grafo) -> list:
     actuador = {j["id"]: j["actuador"] for j in L.c["juntas"]}
     for jid, lado, cuerpo in grafo.sin_uniones:
         out.append({"tipo": "actuador_sin_uniones", "junta": jid, "componente": actuador[jid], "lado": lado,
-                    "texto": f"{actuador[jid]} (junta {jid}) no está unido por ninguna unión a su {lado} {cuerpo}: el "
-                             "fichero de cargas no tiene el corte por ese lado"})
+                    "texto": f"no connection joins {actuador[jid]} (joint {jid}) to its `{lado}` {cuerpo}: the loads "
+                             "file does not have the cut on that side"})
     return out
 
 
@@ -617,20 +621,20 @@ def _que(L: Lectura, B: PO.Buscador, masas: list, j: dict, fila: dict, paso: flo
                    "distancia_min_mm": d_lo if distancia else None, "distancia_max_mm": d_hi if distancia else None,
                    "distancia_mm": M._r(d)}
         if lo == 0:
-            texto = f"la carga {k.id} de {_num(m_hi)} g como mucho (hoy {_num(k.masa_g)} g)"
+            texto = f"the load {k.id} weighing {_num(m_hi)} g at most (now {_num(k.masa_g)} g)"
             if distancia:
-                texto += f", o a {_num(d_hi)} mm del eje como mucho (hoy {_num(d)} mm)"
+                texto += f", or {_num(d_hi)} mm from the axis at most (now {_num(d)} mm)"
         else:
-            texto = f"la carga {k.id} de entre {_num(m_lo)} y {_num(m_hi)} g (hoy {_num(k.masa_g)} g)"
+            texto = f"the load {k.id} weighing between {_num(m_lo)} and {_num(m_hi)} g (now {_num(k.masa_g)} g)"
             if distancia:
-                texto += f", o a entre {_num(d_lo)} y {_num(d_hi)} mm del eje (hoy {_num(d)} mm)"
-        return texto + " (comprobado: vuelta a buscar la peor postura con ese cambio)", arreglo
+                texto += f", or between {_num(d_lo)} and {_num(d_hi)} mm from the axis (now {_num(d)} mm)"
+        return texto + " (checked: the worst pose was searched for again with that change)", arreglo
     par = fila["par_max_nm"]
     if cargas:
-        return (f"un actuador que dé al menos {_num(par)} N·m, o piezas más ligeras o más cerca del eje: ninguna "
-                "carga sola lo arregla (comprobado al volver a buscar)", None)
-    return (f"un actuador que dé al menos {_num(par)} N·m, o piezas más ligeras o más cerca del eje: no cuelga "
-            f"ninguna carga declarada de {j['id']}", None)
+        return (f"an actuator that gives at least {_num(par)} N·m, or parts that are lighter or closer to the axis: no "
+                "load on its own fixes it (checked by searching again)", None)
+    return (f"an actuator that gives at least {_num(par)} N·m, or parts that are lighter or closer to the axis: no "
+            f"declared load hangs from {j['id']}", None)
 
 
 def _codigo(L: Lectura, B: PO.Buscador, masas: list, datos: dict, paso: float, margen_minimo: float, model) -> tuple:

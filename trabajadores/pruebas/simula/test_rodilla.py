@@ -81,12 +81,13 @@ class Rodilla(C.ConCarpeta):
         rec45, _ = self.rodilla(parametros={"tension_v": 4.5}, nombre="t45")
         [j] = rec45["datos"]["juntas"]
         self.assertEqual((j["par_bloqueo_nm"], j["tension_v"]), (0.42, 4.5))
-        self.assertIn("no hay fila de 4,5 V: el menor par de las dos filas que la rodean (3,7 y 5 V), el de 3,7 V",
+        self.assertIn("there is no row for 4.5 V: the lower torque of the two rows around it (3.7 and 5 V), that of "
+                      "3.7 V",
                       j["bloqueo_origen"])
         rec3, _ = self.rodilla(parametros={"tension_v": 3.0}, nombre="t3")
         self.assertEqual((rec3["veredicto"], rec3["codigo"]), ("no_evaluable", "ficha_incompleta"))
         self.assertIn("3 V", rec3["mensaje"])
-        self.assertIn("3,7 V", rec3["mensaje"])
+        self.assertIn("3.7 V", rec3["mensaje"])
         self.assertIsNone(rec3["datos"]["mjcf"])
 
     def test_los_cortes_a_90_llevan_el_peso_de_lo_que_cuelga_y_el_par_de_mj_inverse(self):
@@ -130,7 +131,7 @@ class Rodilla(C.ConCarpeta):
         for i in (0, 1):
             self.assertAlmostEqual(b["momento_nm"][i], tibia["momento_nm"][i], delta=1e-12)
         self.assertEqual(b["fuerza_n"], tibia["fuerza_n"])
-        self.assertIn("FALTA la reacción del tope", bloqueo["nota"])
+        self.assertIn("The reaction of the stop is MISSING", bloqueo["nota"])
         self.assertEqual(k["uso"], {"temperatura_c": None, "horas_sosteniendo": None, "ciclos": None,
                                     "sin_declarar": ["temperatura_c", "horas_sosteniendo", "ciclos"]})
         self.assertEqual(k["conjunto"]["ruta"], "conjunto.json")
@@ -192,7 +193,7 @@ class NoSostiene(C.ConCarpeta):
         # el par que pide con 500 g a 120 mm (tibia y tornillos aparte): g·0,5·0,12 = 0,588 N·m > 0,52
         self.assertGreater(j["par_max_nm"], G * 0.5 * 0.12)
         self.assertLess(j["margen"], 1)
-        for palabra in ("rodilla no sostiene", "0,52 N·m a 5 V", f"{a['masa_max_g']:g}".replace(".", ","), "pie"):
+        for palabra in ("rodilla does not hold", "0.52 N·m at 5 V", f"{a['masa_max_g']:g}", "pie"):
             self.assertIn(palabra, rec["mensaje"])
         con_menos = copy.deepcopy(c)
         con_menos["cargas"][0]["masa_g"] = a["masa_max_g"]
@@ -224,7 +225,7 @@ class NoSostiene(C.ConCarpeta):
         # pie: 100 g → hay que subirlo (o bajar el contrapeso); el intervalo no contiene la masa de hoy
         i = next(n for n, k in enumerate(c["cargas"]) if k["id"] == a["carga"])
         hoy = c["cargas"][i]["masa_g"]
-        self.assertIn("entre", rec["mensaje"])
+        self.assertIn("between", rec["mensaje"])
         self.assertGreater(a["masa_min_g"], 0)
         self.assertFalse(a["masa_min_g"] <= hoy <= a["masa_max_g"], a)
         for masa in (a["masa_min_g"], a["masa_max_g"]):
@@ -279,7 +280,7 @@ class Rechazos(C.ConCarpeta):
         entradas, _ = C.entradas_de({**PS.PETICION, "medidas": [*PS.PETICION["medidas"], "medidas/otra.medir.json"]})
         rec = self.correr(entradas, lanzar=lanzar)[0]
         self.assertEqual(rec["codigo"], "medida_invalida")
-        self.assertIn("dos medidas del mismo sólido", rec["mensaje"])
+        self.assertIn("two measurements of the same solid", rec["mensaje"])
 
     def test_sin_base_sin_actuador_y_sin_juntas(self):
         c = R.conjunto()

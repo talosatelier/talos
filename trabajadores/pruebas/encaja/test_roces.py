@@ -59,7 +59,7 @@ class InterferenciaPequena(C.ConCarpeta):
         self.assertEqual((roce["a"], roce["b"], roce["donde"], roce["junta"]), ("palanca", "base", "barrido", "giro"))
         self.assertTrue(20 < roce["angulo"] < 40, roce)
         self.assertTrue(1e-6 < roce["volumen_mm3"] <= math.pi / 3 * 0.2 ** 3 + 1e-4, roce)
-        self.assertIn(f"al girar giro a {str(roce['angulo']).replace('.', ',')}°", roce["texto"])
+        self.assertIn(f"when turning giro to {roce['angulo']}°", roce["texto"])
 
     def test_un_bulto_que_roza_la_placa_al_deslizarla_en_el_montaje_queda_a_mirar_con_el_paso(self):
         # C3-A2: la placa de arriba entra de lado (25 mm por −x) sobre un cono de 0,2 mm de alto en la de abajo; en su
@@ -74,7 +74,7 @@ class InterferenciaPequena(C.ConCarpeta):
                          ("arriba", "abajo", "montaje", "placa_de_arriba"))
         self.assertTrue(0 < roce["mm"] < 25, roce)
         self.assertTrue(1e-6 < roce["volumen_mm3"] <= math.pi / 3 * 0.2 ** 3 + 1e-4, roce)
-        self.assertIn("en el paso placa_de_arriba, a ", roce["texto"])
+        self.assertIn("at step placa_de_arriba, ", roce["texto"])
 
 
 class AireEnElMontaje(C.ConCarpeta):
@@ -97,8 +97,8 @@ class AireEnElMontaje(C.ConCarpeta):
         [mirar] = rec["datos"]["a_mirar"]
         self.assertEqual((mirar["tipo"], mirar["paso"], mirar["a"], mirar["b"]),
                          ("paso_justo", "placa_de_arriba", "arriba", "abajo"))
-        self.assertEqual(mirar["texto"], "en el paso placa_de_arriba, arriba pasa a 0 mm de abajo")
-        self.assertTrue(any("lengüeta en su ranura" in x for x in rec["alcance"]["no_cubre"]))
+        self.assertEqual(mirar["texto"], "at step placa_de_arriba, arriba passes 0 mm from abajo")
+        self.assertTrue(any("a tongue in its slot" in x for x in rec["alcance"]["no_cubre"]))
 
 
 class RodillaDeLasProbetas(C.ConCarpeta):
@@ -146,7 +146,7 @@ class AireAlGirar(C.ConCarpeta):
         self.assertEqual((x["a"], x["b"], x["junta"]), ("palanca", "base", "giro"))
         self.assertAlmostEqual(x["distancia_mm"], 0.05, places=4)
         self.assertGreater(x["angulo"], 15)
-        self.assertIn("al girar giro", x["texto"])
+        self.assertIn("when turning giro", x["texto"])
 
 
 class BarridoConCota(C.ConCarpeta):
@@ -161,7 +161,7 @@ class BarridoConCota(C.ConCarpeta):
         self.assertAlmostEqual(b["arco_max_mm"], radio * math.radians(1.1), places=3)
         self.assertLessEqual(b["arco_max_mm"], 1.0)
         self.assertEqual(rec["umbrales"]["arco_max_mm"]["valor"], 1.0)
-        self.assertTrue(any("1 mm" in x and "entre dos ángulos" in x for x in rec["alcance"]["no_cubre"]),
+        self.assertTrue(any("1 mm" in x and "between two angles" in x for x in rec["alcance"]["no_cubre"]),
                         rec["alcance"]["no_cubre"])
         self.assertEqual([x for x in rec["datos"]["a_mirar"] if x["tipo"] == "barrido_grueso"], [])
 
@@ -171,7 +171,7 @@ class BarridoConCota(C.ConCarpeta):
         self.assertEqual((b["paso_grados"], b["angulos_mirados"]), (180, 3))
         [grueso] = [x for x in rec["datos"]["a_mirar"] if x["tipo"] == "barrido_grueso"]
         self.assertEqual(grueso["junta"], "giro")
-        self.assertIn("entre dos ángulos mirados la punta recorre", grueso["texto"])
+        self.assertIn("between two angles looked at the tip travels", grueso["texto"])
         self.assertAlmostEqual(grueso["arco_max_mm"], math.hypot(50, 5) * math.pi, places=2)
 
     def test_limites_de_mas_de_una_vuelta_no_valen(self):
@@ -196,7 +196,7 @@ class LibreAlFinal(C.ConCarpeta):
         p = una(rec["datos"]["montaje"], paso="poner_taco")
         self.assertEqual((p["libre"], p["recorrido_corto"]), (True, False), rec["mensaje"])
         self.assertEqual(rec["codigo"], "encaja", rec["mensaje"])
-        self.assertTrue(any("contra la forma de lo que sigue puesto" in x for x in rec["alcance"]["no_cubre"]))
+        self.assertTrue(any("against the shape of what is still in place" in x for x in rec["alcance"]["no_cubre"]))
 
     def test_un_pasador_que_sale_2_mm_de_su_agujero_de_10_tiene_el_recorrido_corto(self):
         bloque = C.con_agujeros(C.caja(-10, -10, 0, 10, 10, 10), [(0, 0)], 4.4)
@@ -205,9 +205,9 @@ class LibreAlFinal(C.ConCarpeta):
                        montaje=[{"paso": "meter_pasador", "mueve": ["pasador"], "direccion": [0, 0, -1], "recorrido_mm": 2}])
         rec = self.encaja(c, {"piezas/bloque.step": bloque.val(), "piezas/pasador.step": pasador.val()})
         self.assertEqual(rec["codigo"], "no_se_puede_montar", rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "No se puede montar en el orden declarado: en el paso meter_pasador, al final de sus "
-                                         "2 mm la caja que envuelve a pasador todavía se mete en bloque: el recorrido "
-                                         "es corto.")
+        self.assertEqual(rec["mensaje"], "It cannot be assembled in the declared order: at step meter_pasador, at the "
+                                         "end of its 2 mm the box around pasador still goes into bloque: the travel "
+                                         "is too short.")
 
 
 if __name__ == "__main__":

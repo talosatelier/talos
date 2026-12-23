@@ -11,42 +11,46 @@ ORDEN = "simula"
 
 # código → (veredicto, frase con {valores}, qué sí funcionaría o None)
 CODIGOS = {
-    "sostiene": ("pasa", "MuJoCo carga el modelo ({masa} g) y cada actuador sostiene su peor postura. El más justo: "
-                         "{junta}, {margen}× de margen.", None),
-    "sostiene_justo": ("a_mirar", "Sostiene, pero {junta} queda con {margen}× de margen y se piden {minimo}×.", None),
-    "sostiene_sin_contrastar": ("a_mirar", "Sostiene con {margen}× de margen ({junta}), con {n} cosas sin contrastar: "
-                                           "{primero}.", None),
-    "no_sostiene": ("falla", "{junta} no sostiene: pide {par} N·m a {angulo}° y el actuador da {bloqueo} N·m a "
-                             "{tension} V. Sostendría con {que}.", None),
-    "masa_no_cuadra": ("no_evaluable", "La masa del modelo ({modelo} g) no es la suma de los recibos ({recibos} g).",
-                       "Es un fallo de la orden, no del conjunto: guardar la carpeta de detalle y avisar."),
-    "modelo_no_carga": ("no_evaluable", "MuJoCo no carga el modelo: {motivo}.",
-                        "Abrir el MJCF de la carpeta de detalle; el mensaje de MuJoCo dice la línea."),
-    "pieza_sin_masa": ("rechazado", "La pieza {pieza} no tiene una medida con masa del laminado.",
-                       "Pasar por `medir`, `se_imprime` y otra vez `medir` con `malla` e `impresion`, y dar ese recibo "
-                       "en `medidas`."),
-    "medida_de_otro_solido": ("rechazado", "La medida {ruta} no es de ningún sólido del conjunto.",
-                              "El recibo de `medir` del mismo STEP que nombra el conjunto."),
-    "medida_invalida": ("rechazado", "La medida {ruta} no vale: {motivo}.",
-                        "El recibo de `medir` tal como lo publica el núcleo (con `entradas`), de una pieza del conjunto "
-                        "y con su masa del laminado."),
-    "sin_juntas": ("rechazado", "El conjunto no tiene ninguna junta: no hay nada que simular.",
-                   "Un conjunto con al menos una junta y su actuador."),
-    "ficha_sin_actuador": ("rechazado", "La ficha de {componente} no trae par ni eje de salida y es el actuador de "
-                                        "{junta}.",
-                           "Una ficha de actuador con par de bloqueo por tensión y eje de salida."),
-    "ficha_incompleta": ("no_evaluable", "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
-                         "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como "
-                         "«medido»."),
-    "conjunto_invalido": ("rechazado", "El conjunto no vale: {motivo}.",
-                          "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a "
-                          "cuerpos que existen."),
-    "referencia_sin_entrada": ("rechazado", "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
-                               "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma "
-                               "ruta que usa el conjunto."),
-    "solido_ilegible": ("rechazado", "No se puede leer el sólido {ruta}: {motivo}.",
-                        "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."),
-    "ficha_invalida": ("rechazado", "La ficha {ruta} no vale: {motivo}.", "Una ficha que cumpla `talos-ficha/1`."),
+    "sostiene": ("pasa", "MuJoCo loads the model ({masa} g) and each actuator holds its worst pose. The tightest: "
+                 "{junta}, with a margin of {margen}×.", None),
+    "sostiene_justo": ("a_mirar", "It holds, but {junta} is left with a margin of {margen}× and {minimo}× is asked "
+                       "for.", None),
+    "sostiene_sin_contrastar": ("a_mirar", "It holds with a margin of {margen}× ({junta}); things not verified: {n}; "
+                                "the first: {primero}.", None),
+    "no_sostiene": ("falla", "{junta} does not hold: it needs {par} N·m at {angulo}° and the actuator gives "
+                    "{bloqueo} N·m at {tension} V. It would hold with {que}.", None),
+    "masa_no_cuadra": ("no_evaluable", "The mass of the model ({modelo} g) is not the sum of the receipts ({recibos} "
+                       "g).",
+                       "It is a fault of the command, not of the assembly: keep the detail folder and report it."),
+    "modelo_no_carga": ("no_evaluable", "MuJoCo does not load the model: {motivo}.",
+                        "Open the MJCF in the detail folder; the message of MuJoCo says which line."),
+    "pieza_sin_masa": ("rechazado", "Part {pieza} has no measurement with the mass from the slicing.",
+                       "Run `medir`, `se_imprime` and `medir` again with `malla` and `impresion`, and give that "
+                       "receipt in `medidas`."),
+    "medida_de_otro_solido": ("rechazado", "The measurement {ruta} is not of any solid of the assembly.",
+                              "The receipt of `medir` of the same STEP the assembly names."),
+    "medida_invalida": ("rechazado", "The measurement {ruta} is not valid: {motivo}.",
+                        "The receipt of `medir` exactly as the core publishes it (with `entradas`), of a part of the "
+                        "assembly and with its mass from the slicing."),
+    "sin_juntas": ("rechazado", "The assembly has no joints: there is nothing to simulate.",
+                   "An assembly with at least one joint and its actuator."),
+    "ficha_sin_actuador": ("rechazado", "The datasheet of {componente} gives neither torque nor output axis, and it "
+                           "is the actuator of {junta}.",
+                           "An actuator datasheet with stall torque by voltage and output axis."),
+    "ficha_incompleta": ("no_evaluable", "The datasheet of {componente} is missing a value this command needs: "
+                         "{dato}.",
+                         "Fill in that value in the datasheet with its source, or measure it on the component and "
+                         "note it down as “medido”."),
+    "conjunto_invalido": ("rechazado", "The assembly is not valid: {motivo}.",
+                          "An assembly that follows `talos-conjunto/1`, with unique identifiers and references to "
+                          "bodies that exist."),
+    "referencia_sin_entrada": ("rechazado", "The assembly names {ruta} and that file has not come in as an input.",
+                               "Pass that file in `solidos`, `fichas` or the argument it belongs to, with the same "
+                               "path the assembly uses."),
+    "solido_ilegible": ("rechazado", "The solid {ruta} cannot be read: {motivo}.",
+                        "A STEP with a single closed solid per part; `medir` says whether it is one."),
+    "ficha_invalida": ("rechazado", "The datasheet {ruta} is not valid: {motivo}.",
+                       "A datasheet that follows `talos-ficha/1`."),
 }
 
 # El orden en que se miran (los que paran) y, después, el veredicto con la junta más justa. conjunto_invalido sale en

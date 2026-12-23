@@ -6,7 +6,7 @@ añade el motor de malla. Un conjunto de solo STEP da lo mismo que antes."""
 from __future__ import annotations
 
 from ..medir.recibo import BIBLIOTECAS, herramientas
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 
 # Volumen común por encima del cual dos cuerpos chocan. Caras que se tocan dan 0 exacto en OCCT, y un tornillo en su
 # agujero del mismo diámetro también (medido el 29-11-2026 con OCP 7.8.1); 0,01 mm³ es un cubo de 0,22 mm de lado,
@@ -43,39 +43,47 @@ HUECO_UNION_MAX = 0.05             # mm
 # Con una pieza en STL (encaja/malla.py)
 BIBLIOTECAS_MALLA = {**BIBLIOTECAS, "scipy": "scipy", "manifold3d": "manifold3d"}
 
+# What the last line of NO_CUBRE says everything is measured on, and what it says instead when a part comes as an STL
+ON_STEP = "on the STEP files and the datasheets"
+ON_STL = "on the STEP files, the STL meshes and the datasheets"
+
 NO_CUBRE = [
-    "la forma real de los componentes comprados: su envolvente son las cajas y los cilindros de su ficha",
-    "las cabezas de los tornillos: son un cilindro supuesto (Ø 2·d, alto 0,8·d la alomada o sin decir, 1·d la "
-    "cilíndrica) y el vástago un cilindro liso de Ø nominal, sin rosca",
-    "el vástago de un tornillo contra el componente que aprieta o atraviesa: la ficha no dibuja sus agujeros, así que no "
-    "se mira si choca con él ni si al final de su paso ha salido de él; se mira la cabeza (montada, al girar y al "
-    "montar) y, si la ficha declara el agujero de paso, su diámetro",
-    "el vástago de un tornillo contra la pieza impresa donde rosca (la última de `une`, sin tuerca): tiene que meterse "
-    "en su material, así que no se mira si choca con ella ni si al final de su paso ha salido de ella; se mira la cabeza "
-    "(montada y al montar)",
-    "las cabezas avellanadas: no se modelan (ni su asiento cónico ni si se cuelan por el agujero); su tornillo queda a "
-    "mirar",
-    "las juntas de una en una: cada junta se barre con las demás a cero",
-    "obstáculos más finos que el tramo del montaje (0,5 mm): entre dos posiciones miradas de un paso, una lámina más "
-    "fina puede quedar sin ver",
-    "el montaje solo se prueba con las juntas a 0°: lo que entra con una junta girada no se mira",
-    "otros caminos de montaje: solo se prueba el camino recto declarado en cada paso, y lo que se mueve en un mismo "
-    "paso no se mira entre sí",
-    "encajes sin aire entre piezas de un mismo grupo rígido (una lengüeta en su ranura): montados no se distinguen de "
-    "dos caras atornilladas en contacto; solo se ven al sacarlas en el montaje (aire de cada paso)",
-    "«libre al final del recorrido» se mira con la caja de lo movido contra la forma de lo que sigue puesto: dentro de "
-    "un hueco abierto, sin tocar nada, ya cuenta como fuera",
-    "la forma de los agujeros: se mira con rayos alrededor del eje en 16 direcciones; formas raras (ranuras curvas, "
-    "agujeros con muescas) pueden medirse mal, y una ranura abierta solo se distingue de un canto si hay material a "
-    "los dos lados del eje",
-    "la tuerca: ni su sitio ni el hueco para la llave",
-    "cables y conectores, salvo las `zonas` que declare la ficha de un componente: fuera de ellas no se mira si un "
-    "cable cabe ni por dónde va, y las zonas solo se miran montado y al girar cada junta, no en los pasos del montaje",
-    "la tensión que mete cerrar un hueco al apretar: un tornillo que cierra el hueco entre lo que une "
-    "(`datos.uniones[].hueco_mm`) dobla la pieza, y eso no se calcula (queda a mirar, `union_con_hueco`)",
-    "si aguanta: cuánta rosca hace falta y el agujero guía de un tornillo que rosca en plástico o en un inserto (eso "
-    "es de `aguanta`)",
-    "nada está impreso ni montado de verdad: todo se mide sobre los STEP y las fichas",
+    "the real shape of the bought components: their envelope is the boxes and cylinders of their datasheet",
+    "the heads of the screws: they are an assumed cylinder (Ø 2·d, height 0.8·d for `alomada` or not stated, 1·d for "
+    "`cilindrica`), and the shank a smooth cylinder of nominal Ø, without a thread",
+    "the shank of a screw against the component it clamps or goes through: the datasheet does not draw its holes, so "
+    "it is not checked whether it collides with it, nor whether it has come out of it at the end of its step; the "
+    "head is checked (as assembled, when turning and during assembly) and, if the datasheet declares the clearance "
+    "hole, its diameter",
+    "the shank of a screw against the printed part it threads into (the last one in `une`, without a nut): it has to "
+    "go into its material, so it is not checked whether it collides with it, nor whether it has come out of it at the "
+    "end of its step; the head is checked (as assembled and during assembly)",
+    "countersunk heads (`avellanada`): they are not modeled (neither their conical seat nor whether they slip through "
+    "the hole); their screw is left to review",
+    "the joints one at a time: each joint is swept with the others at zero",
+    "obstacles thinner than the assembly stretch (0.5 mm): between two positions looked at in a step, a thinner sheet "
+    "may go unseen",
+    "assembly is only tried with the joints at 0°: what goes in with a joint turned is not looked at",
+    "other ways of assembling: only the straight path declared in each step is tried, and what moves in the same step "
+    "is not checked against itself",
+    "fits without clearance between parts of the same rigid group (a tongue in its slot): as assembled they cannot be "
+    "told apart from two screwed faces in contact; they are only seen when taking them out during assembly (clearance "
+    "of each step)",
+    "“free at the end of the travel” is checked with the box of what moves against the shape of what is still in "
+    "place: inside an open recess, touching nothing, already counts as outside",
+    "the shape of the holes: it is looked at with rays around the axis in 16 directions; odd shapes (curved slots, "
+    "holes with notches) may be measured wrong, and an open slot can only be told from an edge if there is material "
+    "on both sides of the axis",
+    "the nut: neither its place nor the room for the wrench",
+    "cables and connectors, except for the `zonas` the datasheet of a component declares: outside them it is not "
+    "checked whether a cable fits or where it runs, and the zones are only checked as assembled and when turning each "
+    "joint, not in the assembly steps",
+    "the stress put in by closing a gap when tightening: a screw that closes the gap between what it joins "
+    "(`datos.uniones[].hueco_mm`) bends the part, and that is not calculated (it is left to review, "
+    "`union_con_hueco`)",
+    "whether it holds the load: how much thread is needed, and the pilot hole of a screw that threads into plastic or "
+    "into an insert (that belongs to `aguanta`)",
+    f"nothing is printed or assembled for real: everything is measured {ON_STEP}",
 ]
 
 
@@ -86,108 +94,113 @@ def umbrales(paso_pedido: float | None, holguras: list, teselado: tuple | None =
     out = {
         "tolerancia_choque_mm3": {
             "valor": TOLERANCIA_CHOQUE, "unidad": "mm³", "origen": "decision_herramienta",
-            "detalle_origen": "volumen común por encima del cual dos cuerpos chocan; caras que se tocan y un tornillo "
-                              "en su agujero del mismo diámetro dan 0 en OCCT. 0,01 mm³ es un cubo de 0,22 mm de lado"},
+            "detalle_origen": "common volume above which two bodies collide; faces that touch and a screw in its hole "
+                              "of the same diameter give 0 in OCCT. 0.01 mm³ is a cube with a 0.22 mm side"},
         "tolerancia_roce_mm3": {
             "valor": TOLERANCIA_ROCE, "unidad": "mm³", "origen": "decision_herramienta",
-            "detalle_origen": "volumen común por encima del cual, sin llegar a la tolerancia de choque, dos cuerpos "
-                              "rozan (una punta que se clava, un apriete de micras): queda a mirar, montado, al girar "
-                              "o al montar"},
+            "detalle_origen": "common volume above which, without reaching the collision tolerance, two bodies are in "
+                              "light contact (a tip that digs in, a press of microns): it is left to review, as "
+                              "assembled, when turning or during assembly"},
         "desvio_max_union_mm": {
             "valor": DESVIO_MAX, "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "distancia máxima del punto bajo la cabeza y de la punta del tornillo a la recta de su "
-                              "fijación (la de la ficha, colocada en el conjunto): la mitad de la holgura radial de un "
-                              "M2 en un agujero de Ø2,4"},
+            "detalle_origen": "largest distance from the point under the head and from the tip of the screw to the "
+                              "line of its fixing (the one in the datasheet, placed in the assembly): half the radial "
+                              "clearance of an M2 in a Ø2.4 hole"},
         "paso_grados": ({"valor": paso_pedido, "unidad": "°", "origen": "peticion",
-                         "detalle_origen": "paso_grados de la petición; se miran además los dos límites y el cero"}
+                         "detalle_origen": "paso_grados from the request; the two limits and zero are looked at as "
+                                           "well"}
                         if paso_pedido is not None else
                         {"valor": PASO_GRADOS, "unidad": "°", "origen": "decision_herramienta",
-                         "detalle_origen": "el mayor paso de serie: cada junta usa el mayor, en décimas de grado entre "
-                                           f"{PASO_MIN:g}° y {PASO_GRADOS:g}°, que deja el arco de la punta por debajo "
-                                           "de arco_max_mm (el suyo en datos.barrido[].paso_grados); se miran además "
-                                           "los dos límites y el cero"}),
+                         "detalle_origen": "the largest default step: each joint uses the largest one, in tenths of a "
+                                           f"degree between {PASO_MIN:g}° and {PASO_GRADOS:g}°, that keeps the arc of "
+                                           "the tip below arco_max_mm (its own in datos.barrido[].paso_grados); the "
+                                           "two limits and zero are looked at as well"}),
         "arco_max_mm": {
             "valor": ARCO_MAX, "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "lo más que recorre entre dos ángulos mirados el punto de lo que gira más alejado del eje "
-                              "(cota superior: la esquina más lejana de la caja de lo que gira); por encima, a mirar"},
+            "detalle_origen": "the most that the point of what turns farthest from the axis travels between two "
+                              "angles looked at (upper bound: the farthest corner of the box of what turns); above "
+                              "it, to review"},
         "tramo_montaje_mm": {
             "valor": TRAMO_MONTAJE, "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "distancia entre dos posiciones al sacar lo que mueve cada paso; se mira además el final "
-                              "del recorrido"},
+            "detalle_origen": "distance between two positions when taking out what each step moves; the end of the "
+                              "travel is looked at as well"},
         "cerca_sin_holgura_mm": {
             "valor": CERCA, "unidad": "mm", "origen": "propuesta",
-            "detalle_origen": "dos cuerpos que se mueven uno respecto al otro (de grupos rígidos distintos) a menos de "
-                              "esto sin holgura declarada quedan a mirar"},
+            "detalle_origen": "two bodies that move with respect to each other (from different rigid groups) closer "
+                              "than this without a declared clearance are left to review"},
         "cabeza_tornillo_diametro": {
             "valor": CABEZA_D, "unidad": "× d", "origen": "propuesta",
-            "detalle_origen": "SUPUESTO: diámetro de la cabeza = 2 × el nominal (del orden de una cabeza alomada; sin "
-                              "comprobar con la norma de cada cabeza)"},
+            "detalle_origen": "ASSUMED: diameter of the head = 2 × the nominal one (about that of an `alomada` head; "
+                              "not checked against the standard of each head)"},
         "asiento_max_mm": {
             "valor": ASIENTO_MAX, "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "la cara de abajo de la cabeza de un tornillo (su posicion_mm) a más de esto de la primera "
-                              "pieza que atraviesa: la cabeza no apoya y el tornillo no sujeta"},
+            "detalle_origen": "the lower face of a screw head (its posicion_mm) farther than this from the first part "
+                              "it goes through: the head does not rest on it and the screw does not hold"},
         "hueco_union_max_mm": {
             "valor": HUECO_UNION_MAX, "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "hueco que cierra un tornillo al apretar: lo que une, recortado por el cilindro del "
-                              "radio de la cabeza alrededor de su eje y ordenado por la geometría desde la cabeza (no "
-                              "por el orden de `une`); entre cada dos seguidos, la distancia mínima, y el hueco es la "
-                              "suma. Por debajo se toma por contacto, es la tolerancia de modelado; un hueco mayor lo "
-                              "cierra el tornillo doblando la pieza y queda a mirar. Si algo de `une` no tiene material "
-                              "en ese cilindro, el hueco no se mide y queda a mirar (`hueco_sin_medir`)"},
+            "detalle_origen": "gap a screw closes when tightened: what it joins, cut by the cylinder with the radius "
+                              "of the head around its axis and ordered by the geometry from the head (not by the "
+                              "order of `une`); between every two in a row, the minimum distance, and the gap is the "
+                              "sum. Below this it is taken as contact, it is the modeling tolerance; a larger gap is "
+                              "closed by the screw bending the part and is left to review. If something in `une` has "
+                              "no material in that cylinder, the gap is not measured and is left to review "
+                              "(`hueco_sin_medir`)"},
         "busca_agujero": {
             "valor": BUSCA_AGUJERO, "unidad": "× d", "origen": "decision_herramienta",
-            "detalle_origen": "el agujero de una pieza por el que pasa el eje de un tornillo se busca hasta esta "
-                              "distancia del eje; más lejos, el tornillo no pasa por la pieza"},
+            "detalle_origen": "the hole of a part that the axis of a screw goes through is searched for up to this "
+                              "distance from the axis; farther away, the screw does not go through the part"},
         "tuerca_alto": {
             "valor": TUERCA_ALTO, "unidad": "× d", "origen": "propuesta",
-            "detalle_origen": "SUPUESTO: alto de la tuerca de un tornillo que rosca en tuerca = 0,8 × el nominal (del "
-                              "orden de una ISO 4032; sin comprobar). El tornillo cabe si su largo llega al grueso que "
-                              "atraviesa más esto"},
+            "detalle_origen": "ASSUMED: height of the nut of a screw that threads into a nut = 0.8 × the nominal one "
+                              "(about that of an ISO 4032; not checked). The screw fits if its length reaches the "
+                              "thickness it goes through plus this"},
         "cabeza_tornillo_alto": {
             "valor": CABEZA_H, "unidad": "× d", "origen": "propuesta",
-            "detalle_origen": "SUPUESTO: alto de la cabeza alomada o sin decir = 0,8 × el nominal (sin comprobar con "
-                              "la norma de cada cabeza)"},
+            "detalle_origen": "ASSUMED: height of an `alomada` head or one that is not stated = 0.8 × the nominal one "
+                              "(not checked against the standard of each head)"},
         "cabeza_cilindrica_alto": {
             "valor": CABEZA_H_CILINDRICA, "unidad": "× d", "origen": "propuesta",
-            "detalle_origen": "SUPUESTO: alto de la cabeza cilíndrica = 1 × el nominal (del orden de una DIN 912; sin "
-                              "comprobar)"},
+            "detalle_origen": "ASSUMED: height of a `cilindrica` head = 1 × the nominal one (about that of a DIN 912; "
+                              "not checked)"},
     }
     if teselado is not None:
         out["tolerancia_teselado_mm"] = {
             "valor": teselado[0], "unidad": "mm", "origen": "decision_herramienta",
-            "detalle_origen": "la de serie de medir: desvío máximo de la malla con que se mide lo de OCCT (otras piezas "
-                              "en STEP, envolventes de las fichas, tornillos, zonas) que hace pareja con una pieza en "
-                              "STL; lo medido en ese par puede apartarse del exacto hasta esto"}
+            "detalle_origen": "medir's default: largest deviation of the mesh used to measure what comes from OCCT "
+                              "(other STEP parts, datasheet envelopes, screws, zones) and is paired with an STL part; "
+                              "what is measured in that pair may be off the exact value by up to this"}
         out["angular_teselado_rad"] = {
             "valor": teselado[1], "unidad": "rad", "origen": "decision_herramienta",
-            "detalle_origen": "el de serie de medir: ángulo máximo entre dos triángulos seguidos de esa malla"}
+            "detalle_origen": "medir's default: largest angle between two consecutive triangles of that mesh"}
     for h in holguras:
         out[f"holgura_{h['nombre']}_mm"] = {"valor": h["minimo_mm"], "unidad": "mm", "origen": h["origen"],
-                                            "detalle_origen": h.get("detalle_origen", "la holgura del conjunto")}
+                                            "detalle_origen": h.get("detalle_origen", "the clearance of the assembly")}
     return out
 
 
 NO_CUBRE_MALLA = [
-    "que una pieza en STL no se corte a sí misma por menos de 0,001 mm: se mira que sea cerrada, orientada, de un "
-    "cuerpo, con los huecos enteros dentro y sin cruces entre sus triángulos, pero un cruce cuya curva mide menos de "
-    "0,001 mm se tolera (el redondeo del STL a float32) y no se compara un triángulo con los que comparten una arista "
-    "con él (solo se tocarían plegados sobre él, lo que no cambia el volumen ni el centro), ni con los que comparten "
-    "un vértice cuyos triángulos, vistos desde su normal, dan una vuelta sin pisarse (solo comparten el vértice), ni "
-    "con los de su mismo plano que miran al mismo lado",
-    "la pieza que representa cada malla STL: se mide el poliedro tal cual (sus facetas son la pieza); el error de "
-    "cuerda de quien la exportó no se conoce y las medidas son las de la malla, no las de la pieza de la que salió",
-    "lo de OCCT que hace pareja con una pieza en STL (otras piezas en STEP, las envolventes de las fichas, los "
-    "tornillos y las zonas) se mide sobre su malla teselada con la tolerancia de umbrales.tolerancia_teselado_mm (las "
-    "caras planas salen exactas): una distancia en ese par lleva ± esa tolerancia y un volumen común, unas cotas; lo "
-    "que con eso no se puede decidir queda a mirar (holgura_sin_decidir, volumen_sin_decidir, asiento_sin_decidir) y "
-    "un roce (menos de 0,01 mm³ en común) que el teselado no deja ver no se anota. Que el teselado de OCCT no se "
-    "aparte más que esa tolerancia está medido en cilindros, conos, esferas, toros y una cara B-spline de prueba, no "
-    "en cada orden; los pares de solo STEP se miden con OCCT, exactos",
-    "los agujeros de una pieza en STL: el centro y el diámetro salen de ajustar una circunferencia a cada contorno del "
-    "corte por el plano del tornillo; un contorno que no es una circunferencia (una ranura, un agujero de menos de 12 "
-    "lados) no cuenta como agujero: si el tornillo lo pisa, el recibo dice que la abertura no es redonda "
-    "(abertura_no_redonda), sin su desvío; y el material alrededor del eje se mira con un cilindro de 256 lados que "
-    "envuelve al de su radio",
+    "that an STL part does not cut through itself by less than 0.001 mm: it is checked that it is closed, oriented, "
+    "made of a single body, with its cavities entirely inside and with no crossings between its triangles, but a "
+    "crossing whose curve measures less than 0.001 mm is tolerated (the rounding of the STL to float32), and a "
+    "triangle is not compared with those that share an edge with it (they would only touch if folded over it, which "
+    "changes neither the volume nor the center), nor with those that share a vertex whose triangles, seen from its "
+    "normal, go once around without overlapping (they only share the vertex), nor with those in its same plane that "
+    "face the same way",
+    "the part that each STL mesh represents: the polyhedron is measured as it is (its facets are the part); the chord "
+    "error of whoever exported it is not known, and the measurements are those of the mesh, not those of the part it "
+    "came from",
+    "what comes from OCCT and is paired with an STL part (other STEP parts, the datasheet envelopes, the screws and "
+    "the zones) is measured on its mesh, tessellated with the tolerance in umbrales.tolerancia_teselado_mm (flat "
+    "faces come out exact): a distance in that pair carries ± that tolerance, and a common volume, some bounds; what "
+    "cannot be decided with that is left to review (holgura_sin_decidir, volumen_sin_decidir, asiento_sin_decidir), "
+    "and a light contact (less than 0.01 mm³ in common) that the tessellation hides is not noted down. That OCCT's "
+    "tessellation is not off by more than that tolerance has been measured on cylinders, cones, spheres, tori and one "
+    "test B-spline face, not in each command; the pairs with only STEP are measured with OCCT, exact",
+    "the holes of an STL part: the center and the diameter come from fitting a circle to each contour of the cut "
+    "through the plane of the screw; a contour that is not a circle (a slot, a hole with fewer than 12 sides) does "
+    "not count as a hole: if the screw steps on it, the receipt says that the opening is not round "
+    "(abertura_no_redonda), without how far off it is; and the material around the axis is looked at with a 256-sided "
+    "cylinder that encloses the one of its radius",
 ]
 
 
@@ -197,42 +210,41 @@ def alcance(medido: dict | None, en_malla: int = 0, parado: tuple | None = None,
     cuerpos) si el motor de malla no pudo medir y la orden se paró en ese paso (malla_no_evaluable). `muestreados`: lo
     teselado cuyo desvío se midió por muestreo (datos.motor_de_malla.desvio_por_muestreo)."""
     corte = [] if parado is None else [
-        f"{parado[0]} y todo lo que va detrás: el motor de malla no pudo medir {parado[1]} y la orden se paró ahí; lo "
-        "que está en `datos` es lo medido antes"]
+        f"{parado[0]} and everything that comes after: the mesh engine could not measure {parado[1]} and the command "
+        "stopped there; what is in `datos` is what was measured before"]
     if muestreados:
-        cuerpos = " y ".join(dict.fromkeys(x["cuerpo"] for x in muestreados))
-        peor = str(max(x["desvio_medido_mm"] for x in muestreados)).replace(".", ",")
-        corte.append(f"que la malla teselada de {cuerpos} no se aparte de su forma más que la tolerancia: OCCT no lo "
-                     "da (su medida, Deflection, no baja al refinar) y se ha medido por muestreo, no cota (puntos de "
-                     f"la malla proyectados sobre sus caras curvas, hasta {peor} mm, y se acepta hasta la mitad "
-                     "de la tolerancia: datos.motor_de_malla.desvio_por_muestreo); un punto no mirado puede apartarse "
-                     "más")
+        cuerpos = " and ".join(dict.fromkeys(x["cuerpo"] for x in muestreados))
+        peor = str(max(x["desvio_medido_mm"] for x in muestreados))
+        corte.append(f"that the tessellated mesh of {cuerpos} is not off its shape by more than the tolerance: OCCT "
+                     "does not give it (its measure, Deflection, does not go down when refining), so it has been "
+                     "measured by sampling, which is not a bound (points of the mesh projected onto its curved faces, "
+                     f"up to {peor} mm, and up to half the tolerance is accepted: "
+                     "datos.motor_de_malla.desvio_por_muestreo); a point that was not looked at may be farther off")
     if medido is None:
-        return {"medido_sobre": "nada: la petición se paró antes de medir (el conjunto, lo que nombra o sus fichas)",
-                "no_cubre": [*corte, "el conjunto entero: no se llegó a medir",
-                             "lo que pasa entre dos ángulos del barrido", *NO_CUBRE]}
+        return {"medido_sobre": "nothing: the request was stopped before measuring (the assembly, what it names or "
+                                "its datasheets)",
+                "no_cubre": [*corte, "the whole assembly: it was never measured",
+                             "what happens between two angles of the sweep", *NO_CUBRE]}
     arco = medido.get("arco_max_mm")
-    entre = ("lo que pasa entre dos ángulos del barrido: se miran ángulos sueltos y entre dos ángulos mirados la punta "
-             f"de lo que gira recorre como mucho {_num(arco)} mm (el tope de serie es {_num(ARCO_MAX)} mm, "
-             "datos.barrido[].arco_max_mm): un obstáculo más fino que eso puede quedar sin ver"
+    entre = ("what happens between two angles of the sweep: single angles are looked at, and between two angles "
+             f"looked at the tip of what turns travels {_num(arco)} mm at most (the default limit is {_num(ARCO_MAX)} "
+             "mm, datos.barrido[].arco_max_mm): an obstacle thinner than that may go unseen"
              if arco is not None else
-             "lo que pasa entre dos ángulos del barrido (no hay juntas que barrer en este conjunto; el tope de serie del "
-             f"arco entre dos ángulos mirados es {_num(ARCO_MAX)} mm)")
+             "what happens between two angles of the sweep (there are no joints to sweep in this assembly; the "
+             f"default limit of the arc between two angles looked at is {_num(ARCO_MAX)} mm)")
     if en_malla:
         en_step = medido["piezas"] - en_malla
-        return {"medido_sobre": f"{en_malla} piezas en malla STL (el poliedro tal cual, con manifold3d), los sólidos "
-                                f"exactos de {en_step} piezas (STEP leído con OCCT), la envolvente de "
-                                f"{medido['componentes']} componentes construida desde su ficha y {medido['tornillos']} "
-                                "tornillos dibujados desde su designación, en posición montada, en el barrido de cada "
-                                "junta y a lo largo de cada paso de montaje; cada par en el que hay una malla, sobre "
-                                "mallas (datos.motor_de_malla)",
+        return {"medido_sobre": f"parts as STL meshes (the polyhedron as it is, with manifold3d): {en_malla}; exact solids "
+                                f"of parts (STEP read with OCCT): {en_step}; envelopes of components built from their "
+                                f"datasheet: {medido['componentes']}; screws drawn from their designation: "
+                                f"{medido['tornillos']}; as assembled, in the sweep of each joint and along each "
+                                "assembly step; each pair with a mesh in it, on meshes (datos.motor_de_malla)",
                 "no_cubre": [*corte, entre, *NO_CUBRE_MALLA,
-                             *(x.replace("sobre los STEP y las fichas", "sobre los STEP, las mallas STL y las fichas")
-                               for x in NO_CUBRE)]}
-    return {"medido_sobre": f"los sólidos exactos de {medido['piezas']} piezas (STEP leído con OCCT), la envolvente de "
-                            f"{medido['componentes']} componentes construida desde su ficha y {medido['tornillos']} "
-                            "tornillos dibujados desde su designación, en posición montada, en el barrido de cada "
-                            "junta y a lo largo de cada paso de montaje",
+                             *(x.replace(ON_STEP, ON_STL) for x in NO_CUBRE)]}
+    return {"medido_sobre": f"exact solids of parts (STEP read with OCCT): {medido['piezas']}; envelopes of components "
+                            f"built from their datasheet: {medido['componentes']}; screws drawn from their "
+                            f"designation: {medido['tornillos']}; as assembled, in the sweep of each joint and along "
+                            "each assembly step",
             "no_cubre": [entre, *NO_CUBRE]}
 
 

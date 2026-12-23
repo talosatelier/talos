@@ -60,8 +60,8 @@ class Hueco(C.ConCarpeta):
         self.assertAlmostEqual(u["hueco_mm"], 0.3, places=6)
         mirar = una(rec["datos"]["a_mirar"], tipo="union_con_hueco")
         self.assertEqual((mirar["union"], mirar["piezas"], mirar["hueco_mm"]), ("t1", ["a", "c", "b"], 0.3))
-        self.assertEqual(mirar["texto"], "el tornillo t1 cierra 0,3 mm de hueco entre a y b: al apretar se dobla la "
-                                         "pieza; la orden no calcula esa tensión")
+        self.assertEqual(mirar["texto"], "screw t1 closes a gap of 0.3 mm between a and b: tightening it bends the "
+                                         "part; the command does not calculate that stress")
         self.assertTrue(u["sujeta"])
 
     def test_solo_el_hueco_de_en_medio_tambien_cuenta(self):
@@ -78,7 +78,7 @@ class Hueco(C.ConCarpeta):
         self.assertIn("union_con_hueco", tipos(rec))
         self.assertEqual(rec["umbrales"]["hueco_union_max_mm"]["valor"], 0.05)
         self.assertEqual(rec["umbrales"]["hueco_union_max_mm"]["origen"], "decision_herramienta")
-        self.assertTrue(any("cerrar un hueco al apretar" in x for x in rec["alcance"]["no_cubre"]))
+        self.assertTrue(any("closing a gap when tightening" in x for x in rec["alcance"]["no_cubre"]))
 
     def test_en_contacto_el_hueco_es_0_y_bajo_0_05_no_queda_a_mirar(self):
         rec = self.encaja(*C.dos_piezas())
@@ -120,9 +120,9 @@ class ZonaMontada(C.ConCarpeta):
     def test_caso_c_una_placa_que_ocupa_10_mm3_de_una_zona_de_fuente_falla_zona_invadida(self):
         rec = self.encaja(*caso_c(7.5))
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "zona_invadida"), rec["mensaje"])
-        self.assertEqual(rec["mensaje"], "placa ocupa la zona conector de bloque (la clavija y su cable): 10 mm³ "
-                                         "montado.")
-        self.assertIn("ventana", rec["que_si_funcionaria"])
+        self.assertEqual(rec["mensaje"], "placa takes up zone conector of bloque (la clavija y su cable): 10 mm³ as "
+                                         "assembled.")
+        self.assertIn("window", rec["que_si_funcionaria"])
         [z] = rec["datos"]["zonas"]
         self.assertEqual((z["componente"], z["zona"], z["tipo"], z["invadida"]), ("bloque", "conector", "conector", True))
         [inv] = z["invasiones"]
@@ -134,7 +134,7 @@ class ZonaMontada(C.ConCarpeta):
     def test_caso_c_la_misma_placa_a_0_5_mm_no_la_invade_y_dice_cuanto_le_sobra(self):
         rec = self.encaja(*caso_c(10.5))
         self.assertIn(rec["veredicto"], ("pasa", "a_mirar"), rec["mensaje"])
-        self.assertNotIn("zona", rec["mensaje"])
+        self.assertNotIn("zone", rec["mensaje"])
         self.assertNotIn("zona_supuesta_invadida", tipos(rec))
         [z] = rec["datos"]["zonas"]
         self.assertFalse(z["invadida"])
@@ -152,8 +152,8 @@ class ZonaMontada(C.ConCarpeta):
                          ("conector", "bloque", "placa", "montado"))
         self.assertAlmostEqual(mirar["volumen_mm3"], 10, places=4)
         self.assertIn("SUPUESTO: nadie ha medido la clavija", mirar["texto"])
-        self.assertTrue(mirar["texto"].startswith("placa ocupa la zona conector de bloque (la clavija y su cable): "
-                                                  "10 mm³ montado"), mirar["texto"])
+        self.assertTrue(mirar["texto"].startswith("placa takes up zone conector of bloque (la clavija y su cable): 10 "
+                                                  "mm³ as assembled"), mirar["texto"])
 
     def test_una_zona_dentro_del_propio_componente_no_es_choque_ni_se_invade_con_el(self):
         zona = {**ZONA_C, "forma": {"tipo": "caja", "min": [-4, -4, -9], "max": [4, 4, -1]}}
@@ -183,7 +183,7 @@ class ZonaMontada(C.ConCarpeta):
         rec = self.encaja(c, solidos, {"fichas/bloque.json": ficha_con_zonas(zona, zona, estado="fuente")},
                           validar=False, nombre="repetida")
         self.assertEqual(rec["codigo"], "ficha_invalida", rec["mensaje"])
-        self.assertIn("repetida", rec["mensaje"])
+        self.assertIn("repeated", rec["mensaje"])
 
 
 # Caso D: la zona va con el componente, que gira (hijo de la junta); el poste, fijo, la corta solo entre dos ángulos
@@ -224,9 +224,9 @@ class ZonaAlGirar(C.ConCarpeta):
         [bz] = z["barrido"]
         self.assertEqual((bz["junta"], bz["primera_positiva"], bz["primera_negativa"]), ("giro", 6, None))
         self.assertEqual((bz["libre_desde_grados"], bz["libre_hasta_grados"]), (-30, 4.8))
-        self.assertTrue(rec["mensaje"].startswith("poste ocupa la zona acceso de modulo (meter el destornillador): "),
+        self.assertTrue(rec["mensaje"].startswith("poste takes up zone acceso of modulo (meter el destornillador): "),
                         rec["mensaje"])
-        self.assertTrue(rec["mensaje"].endswith(" mm³ al girar giro a 6° (libre de -30° a 4,8°)."), rec["mensaje"])
+        self.assertTrue(rec["mensaje"].endswith(" mm³ when turning giro to 6° (free from -30° to 4.8°)."), rec["mensaje"])
         self.assertEqual(rec["datos"]["choques"], [])
         self.assertEqual((z["aire_min_mm"], z["aire_contra"], z["aire_junta"], z["aire_angulo"]), (0, "poste", "giro", 6))
 

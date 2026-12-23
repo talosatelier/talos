@@ -43,8 +43,8 @@ def _numero(nombre: str, v, minimo, excluido: bool, entero: bool, maximo=None):
         malo = True
     if malo:
         rango = "" if minimo is None else f" {'>' if excluido else '≥'} {minimo}"
-        rango += "" if maximo is None else f" y ≤ {maximo}"
-        raise PeticionMal(f"«{nombre}» tiene que ser un {'entero' if entero else 'número'}{rango} (llegó {v!r:.40})")
+        rango += "" if maximo is None else f" and ≤ {maximo}"
+        raise PeticionMal(f"“{nombre}” has to be {'an integer' if entero else 'a number'}{rango} (got {v!r:.40})")
     return int(v) if entero else float(v)
 
 
@@ -52,13 +52,13 @@ def leer(trabajo: dict, carpeta_base) -> Peticion:
     por_papel, umbrales, parametros = entradas_por_papel(trabajo, carpeta_base, ORDEN, PAPELES)
     desconocidos = sorted(set(parametros) - set(PARAMETROS))
     if desconocidos:
-        raise PeticionMal(f"parámetros desconocidos: {', '.join(desconocidos)} (la orden admite "
+        raise PeticionMal(f"unknown parameters: {', '.join(desconocidos)} (the command accepts "
                           f"{', '.join(PARAMETROS)})")
     valores = {k: (None if parametros.get(k) is None else _numero(k, parametros[k], *PARAMETROS[k]))
                for k in PARAMETROS}
     if umbrales:
-        raise PeticionMal("la petición trae umbrales (" + ", ".join(sorted(umbrales)) + "); esta orden no los "
-                          "admite: el margen va en el parámetro margen_minimo")
+        raise PeticionMal("the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this command does not "
+                          "accept them: the margin goes in the parameter margen_minimo")
     return Peticion(conjunto=por_papel["conjunto"][0], solidos=por_papel["solido"], fichas=por_papel["ficha"],
                     medidas=por_papel["medida"], tension_v=valores["tension_v"], paso_grados=valores["paso_grados"],
                     margen_minimo=valores["margen_minimo"], uso={k: valores[k] for k in USO})

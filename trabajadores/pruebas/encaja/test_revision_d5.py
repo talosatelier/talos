@@ -160,7 +160,7 @@ class HuecoPorGeometria(C.ConCarpeta):
         mirar = una(rec["datos"]["a_mirar"], tipo="hueco_sin_medir")
         self.assertEqual((mirar["union"], mirar["sin_material"]), ("t1", ["m"]))
         self.assertIn("m", mirar["texto"])
-        self.assertIn("no se ha medido", mirar["texto"])
+        self.assertIn("has not been measured", mirar["texto"])
         self.assertNotIn("union_con_hueco", tipos(rec))
         # con el agujero menor que la cabeza sí se mide: 0,3
         rec = self.encaja(*espaciador(C.AGUJERO), nombre="estrecho")
@@ -185,8 +185,8 @@ class HuecoPorGeometria(C.ConCarpeta):
     def test_h13_el_umbral_dice_lo_que_se_mide(self):
         rec = self.encaja(*C.dos_piezas())
         texto = rec["umbrales"]["hueco_union_max_mm"]["detalle_origen"]
-        self.assertNotIn("corona", texto)
-        for palabra in ("distancia mínima", "cilindro", "radio de la cabeza", "geometría"):
+        self.assertNotIn("ring", texto)
+        for palabra in ("minimum distance", "cylinder", "radius of the head", "geometry"):
             self.assertIn(palabra, texto)
 
 
@@ -297,9 +297,9 @@ class CuerpoDelActuador(C.ConCarpeta):
                          C.errores_de_esquema(c, C.ESQUEMA_CONJUNTO))
         rec = self.encaja(c, solidos, fichas, validar=False)
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "conjunto_invalido"), rec["mensaje"])
-        self.assertIn("la junta giro", rec["mensaje"])
+        self.assertIn("joint giro", rec["mensaje"])
         self.assertIn("actuador_cuerpo_en", rec["mensaje"])
-        self.assertIn("no tiene actuador", rec["mensaje"])
+        self.assertIn("no actuador", rec["mensaje"])
 
     def pata(self, c: dict, nombre: str) -> dict:
         from probetas import _pata_dos_servos as P2
@@ -316,16 +316,16 @@ class CuerpoDelActuador(C.ConCarpeta):
         rec = self.pata(c, "sin_fijacion")
         self.assertEqual(rec["codigo"], "conjunto_invalido", rec["mensaje"])
         texto = rec["mensaje"]
-        self.assertIn("la unión cadera_a_1 une cadera al cuerpo de servo_cadera", texto)
-        self.assertIn("una unión sin `fijacion` se toma por el cuerpo", texto)
-        self.assertIn("declara su `fijacion`", texto)
-        self.assertNotIn("a del", texto)
-        self.assertNotIn("es `actuador_cuerpo_en: padre`", texto)          # cambiar el campo no lo arregla
+        self.assertIn("connection cadera_a_1 joins cadera to the body of servo_cadera", texto)
+        self.assertIn("a connection without `fijacion` is taken to be on the body", texto)
+        self.assertIn("declare its `fijacion`", texto)
+        self.assertNotIn("to of", texto)
+        self.assertNotIn("it is `actuador_cuerpo_en: padre`", texto)          # cambiar el campo no lo arregla
         # y con el campo cambiado, tampoco propone volver al de antes: el bucle de la revisión
         c["juntas"][0]["actuador_cuerpo_en"] = "padre"
         rec = self.pata(c, "campo_cambiado")
         self.assertEqual(rec["codigo"], "conjunto_invalido", rec["mensaje"])
-        self.assertNotIn("es `actuador_cuerpo_en: hijo`", rec["mensaje"])
+        self.assertNotIn("it is `actuador_cuerpo_en: hijo`", rec["mensaje"])
         self.assertIn("cadera_a_1", rec["mensaje"])
 
 
