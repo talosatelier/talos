@@ -1,0 +1,149 @@
+"""`exportado.json` (`talos-exportado/1`): qué es lo exportado, de dónde sale, qué se supone y qué no cubre. Sin fecha ni rutas
+del equipo: los mismos datos dan los mismos bytes. Lleva la huella de cada fichero de la carpeta (`ficheros`) y la suya
+(`huella`, la de su texto sin ella), para saber si alguien ha tocado algo antes de sustituirla."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+from pathlib import Path
+
+from ..comun.peticion import sha256
+from ..simula import modelo as MO
+from ..simula.recibo import herramientas
+from . import choques, juez, paso, proyecto, robot
+from .mallas import ANGULO_RAD, TOLERANCIA_MM
+
+FORMATO = "talos-exportado/1"
+NOMBRE = "exportado.json"
+QUE_ES = ("Una demostración: el conjunto con sus formas para abrirlo en un simulador. No es una prueba de TALOS: no lleva "
+          "veredicto, y lo que se vea en el simulador no dice que la pieza valga.")
+DEL_GIRO = ("El giro dado a todo lo del conjunto, alrededor de su origen, para que su gravedad vaya hacia -Z (mano derecha, como "
+            "el de una `colocacion`). Para volver al sistema del conjunto, el mismo con los grados cambiados de signo.")
+SIN_GIRO = "El del conjunto, sin girar: su gravedad ya va hacia -Z."
+PASO = ("El paso de tiempo de `robot.xml`, que se integra con RK4. Con los dos, la simulación no se descontrola ni gana energía ella "
+        "sola, tampoco cuando el servo da todo su par: en cinco robots soltados desde hasta 40° de la consigna, no pasó en más de un "
+        "4 % de la que tenían (medido el 22-12-2026; con el integrador de serie de MuJoCo, la de uno se multiplicó por seis). No es "
+        "amortiguación: la oscilación no se frena sola. RK4 cuesta unas cuatro veces más por paso. En otro programa hay "
+        "que poner el paso a mano, y el integrador puede ser otro.")
+AL_GIRAR = ("Pares que se meten uno en otro al girar una junta por sus límites, con las demás a cero: uno por cada tramo de ángulos "
+            "seguidos. Con `excluido: false`, en MuJoCo se empujan; con `excluido: true`, no, y se atraviesan. Dos cuerpos que une "
+            "una junta no se miran: MuJoCo no los choca, salvo con la base. Puede ser un choque de verdad o la envolvente, que "
+            "rellena un hueco: «Encaja» lo mide con las piezas de verdad.")
+SUPUESTOS = [
+    f"la ganancia de cada actuador: da su par de bloqueo a {MO.KP_GRADOS:g}° de error; la del servo de verdad no se sabe",
+    "lo que supone «Se sostiene» de cada masa, su centro y su inercia (en `datos.masas` de su recibo)",
+    "la base, fija al mundo",
+    "los tornillos se ven con la cabeza supuesta de «Encaja»; una avellanada no se dibuja",
+    f"cada carga se ve como una bolita de {robot.CARGA_R_MM:g} mm, `carga.<id>`: es un peso en un punto, sin forma",
+]
+NO_CUBRE = [
+    "amortiguación: no lleva, porque del servo no hay ninguna medida. Sin ella el motor oscila alrededor de la consigna (en una "
+    "rodilla tumbada, 0,84° de pico a pico, igual en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que "
+    "poner la suya, con `damping` en cada `<joint>`, en una copia de esta carpeta",
+    "la inercia del rotor y los engranajes de cada servo (`armature`), que va a cero: no hay ninguna medida, y en un servo con "
+    "mucha reducción puede pesar más que el eslabón que mueve (sin medir)",
+    "rozamiento, holgura y elasticidad de juntas, reductoras y piezas",
+    "el choque de verdad de las piezas: MuJoCo usa la envolvente convexa de cada una, que rellena huecos y agujeros "
+    "(`piezas[].envolvente_entre_solido` dice cuánto)",
+    "los pares de `excluidos` no se empujan nunca, tampoco si al girar chocan de verdad (`al_girar` dice cuáles y cuánto)",
+    "lo que se toca con varias juntas giradas a la vez, o entre dos ángulos del barrido (`al_girar.paso_grados`)",
+    "tornillos y cargas: se ven y no chocan",
+    "una base que no esté fija (un robot que ande o caiga) y el suelo: no los lleva",
+    "cables, y las `zonas` libres de las fichas",
+    "otros programas: este fichero solo se ha cargado con la versión de MuJoCo de `herramientas`. Medido el 22-12-2026: Newton 1.0.0 "
+    "revienta en CPU al buscar choques (`model.collide()`) si dos mallas pueden chocar, e Isaac Sim 5.1 deja la base suelta, sujeta "
+    "por una junta aparte. Eso y lo que hay que ajustar allí, en trabajadores/README.md, «Export»",
+]
+
+
+def componer(o, conjunto: str, sin_cargas: bool, r, mallas: dict, medidas: dict, excluidos: list, al_girar: list,
+             avisos: list) -> dict:
+    """`o`: proyecto.Origen; `r`: robot.Robot; `medidas`: pieza → (mm³ del sólido, mm³ de su envolvente)."""
+    cargas = [m for m in o.masas if m.tipo == "carga"]
+    gruesas = [f"{m.pieza}: la malla va a {m.tolerancia_mm:g} mm y no a {TOLERANCIA_MM:g}, para que MuJoCo la lea"
+               for m in mallas.values() if m.tolerancia_mm != TOLERANCIA_MM]
+    corto = [f"el paso de tiempo es de {r.paso_s:g} s, {1 / r.paso_s:.0f} pasos por cada segundo: simularlo va despacio. Lo que mueve "
+             "algún servo es muy ligero para su par"] if r.paso_s < paso.CORTO_S else []
+    falla = [f"«Se sostiene» da «falla»: {o.recibo['mensaje']}"] if o.recibo["veredicto"] == "falla" else []
+    donde = {f.malla: cu.nombre for cu in r.cuerpos.values() for f in cu.formas if f.malla is not None}
+    return {
+        "formato": FORMATO, "que_es": QUE_ES, "fichero": "robot.xml",
+        "conjunto": {"id": conjunto, "ruta": o.ruta, "sha256": o.sha256, "nombre": o.L.c["nombre"]},
+        "simula": {"ruta": o.ruta_recibo, "sha256": o.huella_recibo, **{k: o.recibo[k] for k in proyecto.TEXTOS},
+                   "mjcf_sha256": o.recibo["datos"]["mjcf"]["sha256"]},
+        "sistema": {"giro": r.giro, "que_es": DEL_GIRO if r.giro else SIN_GIRO},
+        "paso": {"s": r.paso_s, "que_es": PASO},
+        "masa_total_g": round(sum(cu.inercia[0] for cu in r.cuerpos.values()) * 1000, 6),
+        "cargas": {"dentro": not sin_cargas, "masa_g": round(sum(m.masa_g for m in cargas), 6),
+                   "texto": _de_las_cargas(cargas, sin_cargas),
+                   "lista": [{"id": m.id, "cuerpo": m.cuerpo, "masa_g": m.masa_g} for m in cargas]},
+        "piezas": [{"id": p, "cuerpo": donde[p], "malla": f"mallas/{p}.stl", "triangulos": m.triangulos,
+                    "tolerancia_mm": m.tolerancia_mm, "angulo_rad": m.angulo_rad, "volumen_mm3": round(medidas[p][0], 3),
+                    "envolvente_entre_solido": round(medidas[p][1] / medidas[p][0], 3)} for p, m in mallas.items()],
+        "excluidos": excluidos,
+        "al_girar": {"paso_grados": choques.PASO_GRADOS, "que_es": AL_GIRAR, "se_tocan": al_girar},
+        "avisos": [*falla, *gruesas, *corto, *(f"MuJoCo avisa: {a}" for a in avisos)],
+        "comprobado": [
+            "leído del disco con MuJoCo y comparado con el modelo de «Se sostiene», girado: cuerpos, masas, centros, "
+            f"inercias, juntas, actuadores, gravedad, opciones y el par que pide cada junta en {juez.POSTURAS} posturas",
+            "cada pieza, contra su STEP leído y colocado otra vez, que es el que se pesó: que la malla cierre; la caja, el volumen y "
+            f"{juez.MUESTRA} de sus vértices, a su tolerancia; y que sea la que da OCCT con esa tolerancia y ese ángulo",
+            "cada caja y cada cilindro, contra los de su ficha o su unión: las esquinas o los bordes, en su superficie, y el volumen",
+            "los pares que no se empujan son los de `excluidos`, y con las juntas a cero no se empuja nada"],
+        "malla_de_serie": {"tolerancia_mm": TOLERANCIA_MM, "angulo_rad": ANGULO_RAD},
+        "herramientas": herramientas(), "supuestos": SUPUESTOS, "no_cubre": NO_CUBRE}
+
+
+def _de_las_cargas(cargas: list, sin_cargas: bool) -> str:
+    if not cargas:
+        return "El conjunto no tiene cargas."
+    gramos = ", ".join(f"{m.id} ({m.masa_g:g} g)" for m in cargas)
+    if sin_cargas:
+        return f"Fuera: {gramos}. Pesa eso menos que en «Se sostiene»."
+    return f"Dentro, como en «Se sostiene»: {gramos}. No son parte de lo que se fabrica: sin ellas, con --sin-cargas."
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# El fichero, y saber si la carpeta sigue como se dejó
+# ------------------------------------------------------------------------------------------------------------------
+def guardar(carpeta: Path, x: dict):
+    """Escribe `exportado.json`, lo último de la carpeta: `x` y las huellas."""
+    x = {**x, "ficheros": _ficheros(carpeta)}
+    (carpeta / NOMBRE).write_bytes(_texto({**x, "huella": hashlib.sha256(_texto(x)).hexdigest()}))
+
+
+def como_se_dejo(carpeta: Path) -> bool:
+    """Si en la carpeta está lo que dejó `guardar`, byte a byte, y nada más."""
+    try:
+        datos = (carpeta / NOMBRE).read_bytes()
+        x = json.loads(datos)
+        huella = x.pop("huella")
+        return (not carpeta.is_symlink() and huella == hashlib.sha256(_texto(x)).hexdigest()
+                and datos == _texto({**x, "huella": huella}) and x["ficheros"] == _ficheros(carpeta))
+    except (OSError, ValueError, RecursionError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _texto(x: dict) -> bytes:
+    return (json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n").encode("utf-8")
+
+
+def _ficheros(carpeta: Path) -> list:
+    """Ruta, bytes y sha256 de lo que hay en la carpeta, menos `exportado.json`. Lo que aquí no se escribe (un enlace, una
+    carpeta vacía), solo con su ruta."""
+    def no_se_lee(e):
+        raise e
+    out = []
+    for donde, carpetas, nombres in os.walk(carpeta, onerror=no_se_lee):
+        rutas = [Path(donde, n) for n in (*nombres, *carpetas)]
+        for f in rutas or [Path(donde)]:
+            modo, ruta = f.lstat().st_mode, f.relative_to(carpeta).as_posix()
+            if stat.S_ISREG(modo) and ruta != NOMBRE:
+                huella, n = sha256(f)
+                out.append({"ruta": ruta, "bytes": n, "sha256": huella})
+            elif not rutas or not (stat.S_ISREG(modo) or stat.S_ISDIR(modo)):
+                out.append({"ruta": ruta})
+    return sorted(out, key=lambda f: f["ruta"])

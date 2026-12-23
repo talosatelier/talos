@@ -90,10 +90,10 @@ class Carpeta:
         return x if isinstance(x, dict) else None
 
     def jsons(self) -> list:
-        """Los `*.json` del proyecto (la raíz primero), sin las carpetas ocultas, los recibos ni las simulaciones."""
+        """Los `*.json` del proyecto (la raíz primero), sin las carpetas ocultas, los recibos, las simulaciones ni lo exportado."""
         out = []
         for carpeta, subs, nombres in os.walk(self.raiz):
-            subs[:] = sorted(s for s in subs if not s.startswith(".") and s not in ("recibos", "simulaciones"))
+            subs[:] = sorted(s for s in subs if not s.startswith(".") and s not in ("recibos", "simulaciones", "exportado"))
             rel = os.path.relpath(carpeta, self.raiz)
             out += [os.path.normpath(os.path.join(rel, n)) for n in sorted(nombres) if n.endswith(".json")]
             if len(out) > FICHEROS_MAX:
@@ -176,13 +176,14 @@ def reunir(raiz: Path, conjunto: str, pieza: str | None) -> Datos:
     return d
 
 
-def _simula(carpeta: Carpeta, recibos: list, ruta_conjunto: str) -> tuple:
-    """(ruta, recibo) de la última `simula` de este conjunto con cargas y con todo como hoy."""
+def _simula(carpeta: Carpeta, recibos: list, ruta_conjunto: str, para: str = "de ahí salen las fuerzas") -> tuple:
+    """(ruta, recibo) de la última `simula` de este conjunto con cargas y con todo como hoy. `para`: lo que se dice que sale
+    de ella si falta."""
     suyos = [(r, x) for r, x in recibos if x.get("orden") == "simula"
              and any(_igual(e.get("ruta"), ruta_conjunto) for e in entradas(x, "conjunto"))
              and isinstance(x["datos"].get("cargas"), dict)]
     if not suyos:
-        raise Fallo("faltan_cargas", f"Primero pasa «{ROTULO['simula']}»: de ahí salen las fuerzas.")
+        raise Fallo("faltan_cargas", f"Primero pasa «{ROTULO['simula']}»: {para}.")
     viejas = None
     for r, x in suyos:
         cambiadas = carpeta.cambiadas(x)
