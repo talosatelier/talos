@@ -48,6 +48,9 @@ EN_EL_PLANO_M = 1e-7               # y, además, lo que mueve los vértices el r
 DIRECTIONS = np.array([d for d in np.ndindex(3, 3, 3) if d != (1, 1, 1)]) - 1.0
 DIRECTIONS /= np.linalg.norm(DIRECTIONS, axis=1, keepdims=True)
 
+# With the base free, how soft each joint's stops have to be: MuJoCo's time constant (s) and damping ratio
+STOPS, SOFTNESS = "mjc:solreflimit", [0.02, 1.0]
+
 FILTRO, FILTRADOS = "PhysicsFilteredPairsAPI", "physics:filteredPairs"
 CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
 MASA = ("physics:mass", "physics:centerOfMass", "physics:diagonalInertia", "physics:principalAxes")
@@ -243,7 +246,7 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo, suelta: str | None, suyos: 
         nombre = prim.GetDisplayName()
         if nombre:
             cu = con[nombre]
-            _giro(prim, cu.junta, suyos.get(nombre))
+            _giro(prim, cu.junta, suyos.get(nombre), bool(suelta))
             quien, lados = f"la junta {nombre}", (cuerpos[cu.padre], cuerpos[cu.nombre])[::-1 if nombre in vueltas else 1]
             no_une = f"{quien} no une {cu.padre} con {cu.nombre}"
         else:
@@ -277,15 +280,19 @@ def _en_su_origen(prim, nombre: str, punto, mundo):
         raise _mal(f"el origen de {nombre} no está en su sitio")
 
 
-def _giro(prim, j, motor: dict | None):
+def _giro(prim, j, motor: dict | None, suelta: bool):
     """`motor`: lo de `juez.motores` de esa junta, o None si su ficha no dice cómo se mueve."""
     _solo(prim, "PhysicsRevoluteJoint", ("PhysicsDriveAPI:angular", *(("NewtonJointAPI", "PhysxJointAxisAPI:angular") if motor else ())),
-          (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR, *(DINAMICA if motor else ())))
+          (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR, *(DINAMICA if motor else ()),
+           *(STOPS,) * suelta))
     limites = [_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")]
     if not limites[0] < limites[1]:
         raise _mal(f"los límites de {j.nombre} no la dejan girar")
     if not _cerca(np.radians(limites), j.limites):
         raise _mal(f"los límites de {j.nombre} no son los suyos")
+    stops = prim.GetAttribute(STOPS)
+    if suelta and (stops.GetTypeName() != Sdf.ValueTypeNames.DoubleArray or list(stops.Get()) != SOFTNESS):
+        raise _mal(f"{j.nombre}: its stops are not MuJoCo's")
     tipo, consigna, rigidez, amortigua, par = (_valor(prim, a) for a in MOTOR)
     if (tipo, consigna, amortigua) != ("force", 0, 0):
         raise _mal(f"el motor de {j.nombre} no es de par, a cero y sin amortiguar")

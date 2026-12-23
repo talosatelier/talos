@@ -893,6 +893,7 @@ friction: whoever simulates puts them. What is different in `robot.usdc`:
 | Place | Each body at the origin | The robot's `Xform` is put at the base's origin, and the bodies hang from there. Isaac Lab moves the robot, not its base: with the base apart, it started at 306 mm instead of 163 until the task placed it |
 | What collides of each mesh | The whole mesh | The hull of up to 64 of its own vertices: the ones that reach farthest in 26 directions (the faces, edges and corners of a cube) and then, one by one, the one that sticks out most |
 | `newton:contactGap` | Not written | 0 in every shape that collides, as in NVIDIA's MicroDuck |
+| How soft each joint's stops are (`mjc:solreflimit`) | Not written: Newton puts its own, and nobody has measured what they do there | `[0.02, 1.0]`, MuJoCo's own. With the ones Newton puts, the joint bounces on its limit until the robot blows up |
 | Time step (`paso`) | For the base fixed | Also for the base free, which swings faster: up to 25 times shorter in the test leg |
 
 `exportado.json` adds `base` (which body, its prim, its origin) and, per part, `envolvente_corta_mm`: how far the reduced hull falls
@@ -926,7 +927,7 @@ Nor is it if, in that pose and with the trunk upright, the feet are more than 0.
 **Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
 round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
 is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing, and reach as far as the part in
-those 26 directions. It makes the hull again and looks at how deep the written faces lie in it: measured on 36 parts, it always sees a
+those 26 directions; and every joint's stops have to be those two numbers. It makes the hull again and looks at how deep the written faces lie in it: measured on 36 parts, it always sees a
 surface that sinks 0.5 µm or more, and never one that sinks less than 0.1 µm. `juez_entrenable.py` reads
 `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints. What they do not see:
 whether what the person declared is true, whether the robot keeps its balance, or a hull that lost a pad which none of the 26 directions
@@ -939,7 +940,7 @@ and a three-servo leg, standing and hanging:
   are 0.0001 mm off the ground.
 - With no ground, the centre of mass falls as in theory. Let go from 20 mm, the feet are the first thing to touch, and it sinks as much as in
   MuJoCo (5.3 mm: the default contact is that soft) and comes back up.
-- Of the hull of a foot with 172 vertices, Newton loses 1.53 mm if it gets the whole mesh, and 0.11 mm if it gets the reduced one.
+- Of the hull of a foot with 172 vertices, Newton loses 1.53 mm if it gets the whole mesh, and 0.12 mm if it gets the reduced one.
 
 **In Isaac Lab 3.0.0** (its Newton, on the CPU, two robots at a time, same day), the 15-servo robot is loaded the usual way (`UsdFileCfg`), with its
 joints, limits and mass; `fix_root_link` holds it still, and with the base fixed Isaac Lab refuses («Cannot fix non-rigid articulation root»).
@@ -949,6 +950,16 @@ feet and is still standing at 5 s, with all of its weight on them; without the d
 - It takes for a contact whatever is within 10 mm: standing, 166; with `contactGap` 0, 16.
 - **MicroDuck's task reserves 16 contacts per robot (`nconmax`), and here they are not enough**: it lands with 24, Isaac Lab drops the ones that do
   not fit, and the robot sinks to the ground. With 48 none is lost standing.
+
+**The stops, in Isaac Lab 3.0.0** (its Newton 1.6.1, on the CPU, steps of 5 ms), with the 15-servo robot and random actions, as at the
+start of a training. A joint counts as blown up when it goes over 60 rad/s:
+
+| | 128 robots × 60 steps | 256 robots × 100 steps |
+|---|---|---|
+| Without `mjc:solreflimit` (Newton puts 7–8 ms and a damping of 0.25) | 40 times | 121 times |
+| With it, as it is exported | 0; the fastest joint, 8.9 rad/s | 0; 9.5 rad/s |
+
+Newton's MuJoCo solver is what reads it. What OpenUSD itself reads of the robot (`UsdPhysics`) is the same with it and without it.
 
 **Which contacts with which integrator.** If the file's motors carry no damping, either `integrator="rk4"` with the solver's own
 contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains

@@ -139,6 +139,16 @@ class BaseLibre(ConLibre):
             for ruta in u.que_chocan:
                 self.assertEqual(hay, u.etapa.GetPrimAtPath(ruta).GetAttribute("newton:contactGap").Get(), ruta)
 
+    def test_every_joint_says_how_soft_its_stops_are(self):
+        """With the ones Newton puts by default, a joint bounces on its limit until the robot blows up. With the base fixed they are not
+        written: nobody has measured it there."""
+        fixed, free = self.exportar_usd(bipedo()), self.exportar_libre()
+        for u, written in ((fixed, None), (free, ("double[]", [0.02, 1.0]))):
+            self.assertEqual(4, len(u.juntas))
+            for name, x in u.juntas.items():
+                a = u.etapa.GetPrimAtPath(x.primPath).GetAttribute("mjc:solreflimit")
+                self.assertEqual(written, (str(a.GetTypeName()), list(a.Get())) if a else None, name)
+
     def test_with_rounded_parts_at_an_angle_and_feet_of_a_few_millimetres(self):
         """Legs with rounded edges opened 6°, and pads with rounded edges for feet: not the shapes that come out of boxes."""
         def rounded(x0, y0, z0, x1, y1, z1):

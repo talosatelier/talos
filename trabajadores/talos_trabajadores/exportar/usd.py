@@ -48,6 +48,9 @@ COMENTARIO_MEDIDO = ("Exportado por TALOS: una demostración, no una prueba (exp
 
 
 HUECO = "newton:contactGap"        # m: a qué distancia da Newton dos formas por tocándose, sin que se empujen aún
+# How soft a joint's stops are: MuJoCo's own (s, damping ratio). If the file does not say, Newton 1.6.1 puts 7-8 ms and 0.25, and in steps of
+# 5 ms the joint bounces on its limit until the robot blows up (measured in Isaac Lab 3.0.0 on 2026-12-23)
+STOPS, SOFTNESS = "mjc:solreflimit", (0.02, 1.0)
 
 
 def version() -> str:
@@ -192,6 +195,8 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
         motor.CreateStiffnessAttr(j.par / (j.dinamica.grados if j.dinamica else MO.KP_GRADOS))
         motor.CreateDampingAttr(0.0)
         motor.CreateMaxForceAttr(j.par)
+        if r.suelto:
+            giro.GetPrim().CreateAttribute(STOPS, Sdf.ValueTypeNames.DoubleArray, custom=False).Set(Vt.DoubleArray(SOFTNESS))
         if j.dinamica is not None:
             _dinamica(giro.GetPrim(), j.dinamica)
 

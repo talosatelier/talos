@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from pxr import Gf, Usd, UsdGeom, Vt
+from pxr import Gf, Sdf, Usd, UsdGeom, Vt
 from pxr import UsdPhysics as P
 from scipy.spatial import ConvexHull
 
@@ -106,6 +106,15 @@ def espejo(s, nombre):
     pon(x, "physics:upperLimit", -a)
 
 
+STOPS = "mjc:solreflimit"
+
+
+def stops_in_32_bits(s, name):
+    """0.02 is no longer 0.02, and it is not the type that is asked for."""
+    fuera(j(s, name), STOPS)
+    j(s, name).CreateAttribute(STOPS, Sdf.ValueTypeNames.FloatArray, False).Set([0.02, 1.0])
+
+
 # cadera_i y tobillo_i van del revés (en el conjunto, el robot cuelga de pie_i); cadera_d y tobillo_d, no
 DEL_ARBOL = {
     "sujeta por una junta fija": (sujeta, "las juntas del USD no son"),
@@ -119,6 +128,11 @@ DEL_ARBOL = {
     "dos juntas al mismo cuerpo": (lambda s: P.Joint(j(s, "tobillo_d")).GetBody1Rel().SetTargets([cuerpo(s, "pata_d").GetPath()]),
                                    "no cuelgan de torso"),
     "los límites de una del revés, con el signo cambiado": (lambda s: espejo(s, "tobillo_i"), "los límites de tobillo_i"),
+    "a joint that does not say how soft its stops are": (lambda s: fuera(j(s, "cadera_d"), STOPS), "cadera_d le falta mjc:solreflimit"),
+    "the stops Newton puts by default": (lambda s: pon(j(s, "tobillo_i"), STOPS, [0.008, 0.253]), "tobillo_i: its stops"),
+    "stops a little less damped": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02, 0.99]), "cadera_i: its stops"),
+    "half of the stops' numbers": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02]), "cadera_i: its stops"),
+    "the stops in 32 bits": (lambda s: stops_in_32_bits(s, "tobillo_d"), "tobillo_d: its stops"),
     "un cuerpo corrido, y nada más": (lambda s: mas(cuerpo(s, "pata_d"), "xformOp:translate", Gf.Vec3d(1e-4, 0, 0)), "el centro de masas de pata_d"),
     "el origen de un cuerpo, en otro sitio": (lambda s: otro_origen(s, "pata_i"), "el origen de pata_i"),
     "el origen de la base, en otro sitio": (lambda s: otro_origen(s, "torso", (0, 0, -0.143)), "el origen de torso"),
