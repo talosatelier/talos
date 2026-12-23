@@ -824,10 +824,11 @@ way). In all of them the four numbers arrive once and as in the datasheet; in Ne
 | Against MuJoCo with the MJCF | Mean difference | Largest |
 |---|---|---|
 | Newton 1.0.0, 1.6.1 and 1.9.0, their default integrator | 0.06° | 0.16° |
+| Isaac Lab 3.0.0 with Newton 1.6.1, for 1 s, its gains left at `None` | 0.07° | 0.16° |
 | Isaac Sim 5.1 (PhysX) | 0.40° | 1.5° |
 | Isaac Sim 5.1, without the `physxJointAxis` numbers (control) | 20° | 54° |
 
-Not run in Isaac Lab, nor with more than two servos.
+Not run in Isaac Lab with PhysX, nor with more than two servos.
 
 **A joint that cannot turn** (both limits equal) is not exported, as in the MJCF. Each simulator reads `[0, 0]` its own way:
 Newton 1.0.0 does not start, Isaac Sim 5.1 holds the joint still, and MuJoCo lets it spin.
@@ -865,7 +866,7 @@ pairs nor the filters from shape to shape have been tried**: what they opened ha
 | Newton 1.0.0, its contacts | Use those of `SolverMuJoCo`, its default. `model.collide()` makes up contacts between two hulls: in the hanging leg, 17 mm deep between two parts that are 20 mm apart, and simulating with them (`use_mujoco_contacts=False`) the leg told to stay at 0 swung to 162° in half a second. With MuJoCo's, 0.7° |
 | Newton 1.9.0, tried on 23-12-2026, on the CPU | It also reads the pairs from body to body. In the hanging leg its `CollisionPipeline` made up no contact: every distance within 0.02 mm of the real one. Its default integrator still gains energy (×2.4 in 4 s, let go from 20°, without contacts; with RK4, ×1.00). Nothing else was tried in it |
 | Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
-| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Since 3.1.0 (not in 3.0.0) it brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver. Read in its code, not run: it replaces the friction, damping and gain of this file, and does not add to them; the rotor inertia it takes from the file |
+| Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Since 3.1.0 (not in 3.0.0) it brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver. It replaces the friction, damping and gain of this file, and does not add to them: with the values as they are, without them and ten times larger, the same motion (run on 23-12-2026 in 3.0.0, on the CPU, with the copy of it that NVIDIA's Microduck tutorial carries). The rotor inertia it takes from the file, unless its `armature` is given |
 
 **Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
 hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
