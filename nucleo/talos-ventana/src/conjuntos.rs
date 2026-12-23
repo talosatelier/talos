@@ -24,12 +24,14 @@ fn cuantos(v: &Value, campo: &str) -> usize {
 fn texto_de_no_se_lee(e: &NoSeLee) -> String {
     match e {
         NoSeLee::RutaNoValida(d) => {
-            format!("No se lee: sale del proyecto por un enlace o no es un fichero regular ({d}).")
+            format!(
+                "Not read: it leaves the project through a link or is not a regular file ({d})."
+            )
         }
-        NoSeLee::NoExiste => "No existe.".into(),
-        NoSeLee::Ilegible(d) => format!("No se puede leer como JSON ({d})."),
+        NoSeLee::NoExiste => "It does not exist.".into(),
+        NoSeLee::Ilegible(d) => format!("It cannot be read as JSON ({d})."),
         NoSeLee::DemasiadoGrande => format!(
-            "No se lee: con él, esta petición pasaría de {} MiB leídos.",
+            "Not read: with it, this request would go over {} MiB read.",
             crate::proyecto::LECTURA_MAX >> 20
         ),
     }
@@ -47,7 +49,7 @@ fn codigo_de_no_se_lee(e: &NoSeLee) -> &'static str {
 pub fn lista(p: &Proyecto) -> Result<Value, Fallo> {
     p.comprobar_viva()?;
     let mut entradas = p.carpeta.listar().map_err(|e| {
-        registrar(&format!("la carpeta del proyecto no se puede listar: {e}"));
+        registrar(&format!("the project folder cannot be listed: {e}"));
         Fallo::ProyectoIlegible
     })?;
     entradas.sort_by(|a, b| a.nombre.cmp(&b.nombre));
@@ -64,7 +66,7 @@ pub fn lista(p: &Proyecto) -> Result<Value, Fallo> {
                 avisos.push(aviso(
                     "nombre_no_valido",
                     &visible,
-                    "El nombre de este fichero no es texto UTF-8: no se lee.",
+                    "The name of this file is not UTF-8 text: it is not read.",
                 ));
             }
             continue;
@@ -92,8 +94,8 @@ pub fn lista(p: &Proyecto) -> Result<Value, Fallo> {
             avisos.push(aviso(
                 "nombre_no_valido",
                 nombre,
-                "Este conjunto tiene un nombre de fichero con caracteres que no valen (solo letras sin acentos, \
-                 cifras, «-» y «_»): no se lista.",
+                "This assembly has a file name with characters that are not valid (only letters without accents, \
+                 digits, “-” and “_”): it is not listed.",
             ));
             continue;
         }
@@ -183,7 +185,7 @@ pub fn leer(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<ConjuntoLeido, Fa
         Ok(_) => Err(Fallo::NoExiste),
         Err(e) => {
             if e != NoSeLee::NoExiste {
-                registrar(&format!("{ruta}: no se lee ({e:?})"));
+                registrar(&format!("{ruta}: cannot be read ({e:?})"));
             }
             Err(Fallo::NoExiste)
         }
@@ -208,32 +210,34 @@ pub fn tipo_de_solido(ruta: Option<&str>) -> &'static str {
 fn no_disponible(motivo: &str) -> Value {
     let texto = match motivo {
         "solido_no_existe" => {
-            "El fichero del sólido de esta pieza no está en el proyecto: sin él no hay malla que enseñar."
+            "The file with this part's solid is not in the project: without it there is no mesh to show."
         }
         "sin_estado" => {
-            "No se ha dado la carpeta de estado (--estado): sin ella no se puede buscar la malla que sacó «medir»."
+            "No state folder was given (--estado): without it there is nowhere to look for the mesh that `medir` \
+             made."
         }
         "sin_medir" => {
-            "Esta pieza no tiene todavía un resultado de «medir» al día: sin él no hay malla que enseñar."
+            "This part has no up-to-date `medir` result yet: without it there is no mesh to show."
         }
         "malla_borrada" => {
-            "La malla que sacó «medir» ya no está en la carpeta de estado: hay que volver a medir la pieza."
+            "The mesh that `medir` made is no longer in the state folder: the part has to be measured again."
         }
         "malla_distinta" => {
-            "La malla de la carpeta de estado no es la que dice el recibo de «medir» (su huella no coincide): no se \
-             enseña."
+            "The mesh in the state folder is not the one the `medir` receipt names (its fingerprint does not match): \
+             it is not shown."
         }
         "stl_no_binario" => {
-            "El STL no es binario o está cortado (su tamaño no cuadra con su número de triángulos): no se enseña."
+            "The STL is not binary or is cut short (its size does not match its number of triangles): it is not \
+             shown."
         }
-        "tipo_desconocido" => "El sólido no es .step ni .stl: no se sabe de dónde sacar su malla.",
+        "tipo_desconocido" => "The solid is neither .step nor .stl: there is no known way to get its mesh.",
         "demasiado_grande" => {
-            "Un recibo de «medir» de esta pieza no se ha podido leer: con él, esta petición pasaría del tope de lo \
-             leído. Sin él no se sabe qué malla enseñar."
+            "A `medir` receipt of this part could not be read: with it, this request would go over the read limit. \
+             Without it there is no way to know which mesh to show."
         }
         _ => {
-            "La ruta no vale: es absoluta, sube con «..», sale de su carpeta por un enlace o no es un fichero \
-             regular. No se lee."
+            "The path is not valid: it is absolute, goes up with `..`, leaves its folder through a link or is not a \
+             regular file. It is not read."
         }
     };
     json!({ "disponible": false, "motivo": motivo, "texto": texto })
@@ -302,7 +306,7 @@ fn malla_de_medir(
     let ruta = malla.and_then(|m| m.get("ruta")).and_then(Value::as_str);
     let Some(ruta) = ruta.filter(|r| crate::es_ruta_aceptable(r)) else {
         registrar(&format!(
-            "{}: datos.malla.ruta no es una ruta relativa sin «..»: no se abre",
+            "{}: datos.malla.ruta is not a relative path without `..`: not opened",
             r.ruta
         ));
         return no_disponible("ruta_no_valida");
@@ -320,7 +324,7 @@ fn malla_de_medir(
             return match NoSeLee::de_apertura(&e) {
                 NoSeLee::RutaNoValida(_) => {
                     registrar(&format!(
-                        "{}: la malla del trabajo sale de su carpeta o no es un fichero regular ({e})",
+                        "{}: the job's mesh leaves its folder or is not a regular file ({e})",
                         r.ruta
                     ));
                     no_disponible("ruta_no_valida")
@@ -375,7 +379,7 @@ fn pieza(
     };
     let Some(ruta) = solido.filter(|s| crate::es_ruta_aceptable(s)) else {
         registrar(&format!(
-            "sólido {solido:?}: la ruta no es relativa sin «..»: no se abre"
+            "solid {solido:?}: the path is not relative without `..`: not opened"
         ));
         return Ok(sin_solido("ruta_no_valida"));
     };
@@ -384,7 +388,7 @@ fn pieza(
         Err(e) => {
             return Ok(match NoSeLee::de_apertura(&e) {
                 NoSeLee::RutaNoValida(d) => {
-                    registrar(&format!("sólido {ruta}: no se abre ({d})"));
+                    registrar(&format!("solid {ruta}: not opened ({d})"));
                     sin_solido("ruta_no_valida")
                 }
                 _ => sin_solido("solido_no_existe"),
@@ -394,7 +398,7 @@ fn pieza(
     let h = match p.huellas.de(&mut f) {
         Ok(h) => h,
         Err(e) => {
-            registrar(&format!("sólido {ruta}: no se puede leer ({e})"));
+            registrar(&format!("solid {ruta}: cannot be read ({e})"));
             return Ok(sin_solido("solido_no_existe"));
         }
     };
@@ -445,7 +449,7 @@ fn fichas(
         let v = if !crate::es_ruta_aceptable(ruta) {
             error(
                 "ruta_no_valida",
-                "La ruta de la ficha no vale: es absoluta o sube con «..». No se lee.".into(),
+                "The path of the datasheet is not valid: it is absolute or goes up with `..`. It is not read.".into(),
             )
         } else {
             match l
@@ -462,7 +466,7 @@ fn fichas(
                     texto_de_no_se_lee(&NoSeLee::DemasiadoGrande),
                 ),
                 Err(NoSeLee::NoExiste) => {
-                    error("no_existe", "La ficha no está en el proyecto.".into())
+                    error("no_existe", "The datasheet is not in the project.".into())
                 }
                 Err(e @ NoSeLee::RutaNoValida(_)) => {
                     error("ruta_no_valida", texto_de_no_se_lee(&e))
@@ -502,7 +506,7 @@ pub fn uno_con(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<Respuesta, Fal
         _ => avisos.push(aviso(
             "json_ilegible",
             &c.ruta,
-            "El campo «piezas» del conjunto no es una lista: no hay piezas que enseñar.",
+            "The assembly's `piezas` field is not a list: there are no parts to show.",
         )),
     }
     let mut crudos = vec![(vec!["conjunto".to_string()], c.leido.clone())];

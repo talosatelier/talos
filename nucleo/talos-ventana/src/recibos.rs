@@ -92,7 +92,7 @@ pub fn valor_ligero(bytes: &[u8]) -> Result<Value, NoSeLee> {
     Ligero::Recibo
         .deserialize(&mut d)
         .and_then(|v| d.end().map(|()| v))
-        .map_err(|e| NoSeLee::Ilegible(format!("no es JSON: {e}")))
+        .map_err(|e| NoSeLee::Ilegible(format!("not JSON: {e}")))
 }
 
 /// Lo que se está leyendo en [`valor_ligero`]: el recibo (se guarda todo salvo `datos`), su `datos`, o un objeto de
@@ -153,7 +153,7 @@ impl<'de> Visitor<'de> for Ligero {
     type Value = Value;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("un valor JSON")
+        f.write_str("a JSON value")
     }
     fn visit_bool<E>(self, b: bool) -> Result<Value, E> {
         Ok(self.hoja(Value::Bool(b)))
@@ -251,7 +251,7 @@ type Edad = (Reverse<i64>, usize);
 
 fn aviso_no_cabe(ruta: &str, texto: String) -> Value {
     registrar(&format!(
-        "{ruta}: no cabe en lo que le queda a esta petición"
+        "{ruta}: does not fit in what this request has left"
     ));
     json!({ "codigo": "demasiado_grande", "ruta": ruta, "texto": texto })
 }
@@ -310,7 +310,7 @@ pub fn cargar(
         Ok(c) => c,
         Err(e) => {
             if e.kind() != std::io::ErrorKind::NotFound {
-                registrar(&format!("recibos/ no se puede abrir: {e}"));
+                registrar(&format!("recibos/ cannot be opened: {e}"));
             }
             return Ok(Vec::new());
         }
@@ -353,13 +353,13 @@ pub fn cargar(
                 let valor = match valor_ligero(&j.bytes) {
                     Ok(v) => v,
                     Err(e) => {
-                        registrar(&format!("{ruta}: no se lee ({e:?}), se salta"));
+                        registrar(&format!("{ruta}: cannot be read ({e:?}), skipped"));
                         mirados.insert(j.clave, None);
                         continue;
                     }
                 };
                 if valor.get("formato").and_then(Value::as_str) != Some(FORMATO_RECIBO) {
-                    p.registrar_una_vez(&format!("{ruta}: no es un recibo (formato), se salta"));
+                    p.registrar_una_vez(&format!("{ruta}: not a receipt (format), skipped"));
                     mirados.insert(j.clave, None);
                     continue;
                 }
@@ -391,7 +391,7 @@ pub fn cargar(
                 (cand, Some((j, r.valor, reserva)))
             }
             Err(e) => {
-                registrar(&format!("{ruta}: no se lee ({e:?}), se salta"));
+                registrar(&format!("{ruta}: cannot be read ({e:?}), skipped"));
                 continue;
             }
         };
@@ -449,14 +449,14 @@ pub fn cargar(
         } else {
             let g = guardados
                 .get_mut(&cand.clave)
-                .expect("un candidato guardado tiene sus bytes");
+                .expect("a stored candidate has its bytes");
             g.usos -= 1;
             // La reserva pasa a la petición con el primer uso (los demás nombres del mismo fichero no leen más).
             let reserva = g.reserva.take();
             let (leido, valor) = if g.usos == 0 {
                 let g = guardados
                     .remove(&cand.clave)
-                    .expect("un candidato guardado tiene sus bytes");
+                    .expect("a stored candidate has its bytes");
                 (g.leido, g.valor)
             } else {
                 (g.leido.clone(), g.valor.clone())
@@ -470,8 +470,8 @@ pub fn cargar(
             avisos.push(aviso_no_cabe(
                 &cand.ruta,
                 format!(
-                    "Este recibo no se ha leído: con él, esta petición pasaría de {} MiB leídos. Sale con cotejo \
-                     «no_cabe» y lo que podría tapar sigue en «faltan».",
+                    "This receipt was not read: with it, this request would go over {} MiB read. It comes out with \
+                     cotejo `no_cabe`, and whatever it might cover stays in `faltan`.",
                     crate::proyecto::LECTURA_MAX >> 20
                 ),
             ));
@@ -499,8 +499,8 @@ pub fn cargar(
             avisos.push(aviso_no_cabe(
                 &r.ruta,
                 format!(
-                    "La copia publicada de este recibo no se ha leído: con ella, esta petición pasaría de {} MiB \
-                     leídos. Sale con cotejo «no_cabe» y lo que podría tapar sigue en «faltan».",
+                    "The published copy of this receipt was not read: with it, this request would go over {} MiB \
+                     read. It comes out with cotejo `no_cabe`, and whatever it might cover stays in `faltan`.",
                     crate::proyecto::LECTURA_MAX >> 20
                 ),
             ));
@@ -514,27 +514,27 @@ pub fn cargar(
 fn recorrer(c: &Carpeta, rel: &str, hondura: usize, ficheros: &mut Vec<String>) {
     if hondura > HONDURA_MAX {
         registrar(&format!(
-            "{rel}: más de {HONDURA_MAX} carpetas de hondo, no se baja más"
+            "{rel}: more than {HONDURA_MAX} folders deep, not going any further down"
         ));
         return;
     }
     let entradas = match c.listar() {
         Ok(e) => e,
         Err(e) => {
-            registrar(&format!("{rel}: no se puede listar ({e})"));
+            registrar(&format!("{rel}: cannot be listed ({e})"));
             return;
         }
     };
     for e in entradas {
         if ficheros.len() >= FICHEROS_MAX {
             registrar(&format!(
-                "recibos/: más de {FICHEROS_MAX} ficheros, no se miran más"
+                "recibos/: more than {FICHEROS_MAX} files, no more are looked at"
             ));
             return;
         }
         let Some(nombre) = e.nombre.to_str() else {
             registrar(&format!(
-                "{rel}/{}: el nombre no es UTF-8, se salta",
+                "{rel}/{}: the name is not UTF-8, skipped",
                 e.nombre.to_string_lossy()
             ));
             continue;
@@ -543,7 +543,7 @@ fn recorrer(c: &Carpeta, rel: &str, hondura: usize, ficheros: &mut Vec<String>) 
         if e.tipo.is_dir() {
             match c.abrir_subcarpeta(nombre) {
                 Ok(sub) => recorrer(&sub, &ruta, hondura + 1, ficheros),
-                Err(err) => registrar(&format!("{ruta}: no se puede abrir ({err})")),
+                Err(err) => registrar(&format!("{ruta}: cannot be opened ({err})")),
             }
         } else if nombre.ends_with(".json") {
             ficheros.push(ruta);
@@ -566,7 +566,7 @@ pub fn cotejo(p: &Proyecto, l: &mut Lectura, r: &ReciboDelProyecto, bytes: &Leid
         .filter(|id| talos_contrato::es_id_valido(id))
     else {
         registrar(&format!(
-            "{}: id_trabajo no son 64 hexadecimales: no se busca en el estado",
+            "{}: id_trabajo is not 64 hexadecimal digits: not looked up in the state",
             r.ruta
         ));
         return Cotejo::SinTrabajo;
@@ -594,7 +594,7 @@ pub fn cotejo(p: &Proyecto, l: &mut Lectura, r: &ReciboDelProyecto, bytes: &Leid
         Err(NoSeLee::DemasiadoGrande) => Cotejo::NoCabe,
         Err(e) => {
             registrar(&format!(
-                "{}: el recibo publicado no se puede leer ({e:?})",
+                "{}: the published receipt cannot be read ({e:?})",
                 r.ruta
             ));
             Cotejo::Distinto
@@ -608,7 +608,7 @@ fn sin_trabajo_o_distinto(ruta: &str, e: &std::io::Error) -> Cotejo {
         _ => {
             // Existe algo, pero no se lee (un enlace que sale del estado, una carpeta, sin permiso): no es el publicado.
             registrar(&format!(
-                "{ruta}: el trabajo de su recibo está en el estado pero no se lee ({e})"
+                "{ruta}: the job of its receipt is in the state but cannot be read ({e})"
             ));
             Cotejo::Distinto
         }

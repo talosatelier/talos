@@ -177,8 +177,7 @@ pub struct Leido {
 impl Leido {
     /// Su valor (todo el árbol). `Ilegible` si no es JSON.
     pub fn valor(&self) -> Result<Value, NoSeLee> {
-        serde_json::from_slice(&self.bytes)
-            .map_err(|e| NoSeLee::Ilegible(format!("no es JSON: {e}")))
+        serde_json::from_slice(&self.bytes).map_err(|e| NoSeLee::Ilegible(format!("not JSON: {e}")))
     }
 
     /// Comprueba que es JSON (lo mismo que [`Leido::valor`]) sin montar el árbol.
@@ -187,7 +186,7 @@ impl Leido {
         Comprobar
             .deserialize(&mut d)
             .and_then(|()| d.end())
-            .map_err(|e| NoSeLee::Ilegible(format!("no es JSON: {e}")))
+            .map_err(|e| NoSeLee::Ilegible(format!("not JSON: {e}")))
     }
 }
 
@@ -369,7 +368,7 @@ pub enum DePaso {
 }
 
 fn demasiado_para_un_json() -> NoSeLee {
-    NoSeLee::Ilegible(format!("pasa de {} MiB", crate::JSON_MAX >> 20))
+    NoSeLee::Ilegible(format!("over {} MiB", crate::JSON_MAX >> 20))
 }
 
 /// Recorre un JSON entero sin guardar nada (como lo leería [`Value`]: mismos topes y mismos errores).
@@ -386,7 +385,7 @@ impl<'de> Visitor<'de> for Comprobar {
     type Value = ();
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("un valor JSON")
+        f.write_str("a JSON value")
     }
     fn visit_bool<E>(self, _: bool) -> Result<(), E> {
         Ok(())
@@ -562,7 +561,7 @@ impl Proyecto {
         if self.carpeta.viva() {
             Ok(())
         } else {
-            registrar("la carpeta del proyecto ya no se puede leer (borrada o sin permiso)");
+            registrar("the project folder can no longer be read (deleted or without permission)");
             Err(Fallo::ProyectoIlegible)
         }
     }
@@ -621,7 +620,7 @@ impl Proyecto {
         let estado = self
             .estado
             .as_ref()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "sin carpeta de estado"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no state folder"))?;
         estado.abrir_subcarpeta(&format!("trabajos/{id}"))
     }
 
@@ -657,7 +656,7 @@ impl Proyecto {
         }
         if !ubicaciones.is_empty() {
             registrar(&format!(
-                "la malla {id} ya no tiene esa huella en ninguna de sus ubicaciones"
+                "the mesh {id} no longer has that fingerprint in any of its locations"
             ));
         }
         Err(Fallo::NoExiste)

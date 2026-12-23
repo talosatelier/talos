@@ -407,7 +407,7 @@ fn unas_entradas_mal_escritas_dejan_la_simulacion_fuera_con_su_aviso() {
     assert_eq!(dados.len(), 8, "{dados:#?}");
     for (codigo, texto) in dados.values() {
         assert_eq!(codigo, "simulacion_ilegible");
-        assert!(texto.contains("«entradas»"), "{texto}");
+        assert!(texto.contains("`entradas`"), "{texto}");
     }
 }
 
@@ -443,22 +443,22 @@ fn una_simulacion_mal_formada_no_sale_y_da_su_aviso_simulacion_ilegible() {
 
     escribir_valida(&e, "falta_fichero");
     std::fs::remove_file(e.proyecto.join("simulaciones/falta_fichero/triangulos.u32")).unwrap();
-    esperados.push((json_de("falta_fichero"), "no está"));
+    esperados.push((json_de("falta_fichero"), "not in the"));
 
     escribir_cambiada(&e, "vertices_de_mas", |v| {
         v["malla"]["n_vertices"] = json!(5)
     });
-    esperados.push((json_de("vertices_de_mas"), "mide"));
+    esperados.push((json_de("vertices_de_mas"), "by its numbers"));
 
     escribir_cambiada(&e, "triangulos_de_menos", |v| {
         v["malla"]["n_triangulos"] = json!(3)
     });
-    esperados.push((json_de("triangulos_de_menos"), "mide"));
+    esperados.push((json_de("triangulos_de_menos"), "by its numbers"));
 
     escribir_cambiada(&e, "componentes_que_no_cuadran", |v| {
         v["campos"][0]["componentes"] = json!(3)
     });
-    esperados.push((json_de("componentes_que_no_cuadran"), "mide"));
+    esperados.push((json_de("componentes_que_no_cuadran"), "by its numbers"));
 
     escribir_cambiada(&e, "fichero_con_barra", |v| {
         v["malla"]["vertices"] = json!("sub/vertices.f32")
@@ -467,26 +467,26 @@ fn una_simulacion_mal_formada_no_sale_y_da_su_aviso_simulacion_ilegible() {
         "simulaciones/fichero_con_barra/sub/vertices.f32",
         &datos_del_tetraedro()[0].1,
     );
-    esperados.push((json_de("fichero_con_barra"), "nombre"));
+    esperados.push((json_de("fichero_con_barra"), "file name"));
 
     escribir_cambiada(&e, "fichero_que_sube", |v| {
         v["campos"][0]["fichero"] = json!("../buena/von_mises.f32")
     });
-    esperados.push((json_de("fichero_que_sube"), "nombre"));
+    esperados.push((json_de("fichero_que_sube"), "file name"));
 
     escribir_valida(&e, "enlace_fuera");
     let vertices = e.proyecto.join("simulaciones/enlace_fuera/vertices.f32");
     std::fs::rename(&vertices, e.fuera.join("vertices.f32")).unwrap();
     std::os::unix::fs::symlink(e.fuera.join("vertices.f32"), &vertices).unwrap();
-    esperados.push((json_de("enlace_fuera"), "enlace"));
+    esperados.push((json_de("enlace_fuera"), "is a link"));
 
     escribir_cambiada(&e, "pieza_ajena", |v| v["pieza"] = json!("brazo_de_otro"));
-    esperados.push((json_de("pieza_ajena"), "pieza"));
+    esperados.push((json_de("pieza_ajena"), "The part"));
 
     escribir_cambiada(&e, "tope_vertices", |v| {
         v["malla"]["n_vertices"] = json!(4_000_001)
     });
-    esperados.push((json_de("tope_vertices"), "4 000 000"));
+    esperados.push((json_de("tope_vertices"), "4,000,000"));
 
     escribir_valida(&e, "png_grande");
     let mut grande = PNG.to_vec();
@@ -495,16 +495,16 @@ fn una_simulacion_mal_formada_no_sale_y_da_su_aviso_simulacion_ilegible() {
     esperados.push((json_de("png_grande"), "16 MiB"));
 
     escribir_cambiada(&e, "id_otro", |v| v["id"] = json!("otra_cosa"));
-    esperados.push((json_de("id_otro"), "carpeta"));
+    esperados.push((json_de("id_otro"), "its folder"));
 
     escribir_valida(&e, "Mayusculas");
-    esperados.push(("simulaciones/Mayusculas".into(), "nombre de la carpeta"));
+    esperados.push(("simulaciones/Mayusculas".into(), "folder's name"));
 
     escribir_valida(&e, "con.punto");
-    esperados.push(("simulaciones/con.punto".into(), "nombre de la carpeta"));
+    esperados.push(("simulaciones/con.punto".into(), "folder's name"));
 
     std::fs::create_dir_all(e.proyecto.join("simulaciones/sin_json")).unwrap();
-    esperados.push((json_de("sin_json"), "no está"));
+    esperados.push((json_de("sin_json"), "not in the"));
 
     // Una carpeta entera que es un enlace hacia fuera del proyecto, con una simulación válida dentro.
     let fuera = e.fuera.join("sim");
@@ -518,7 +518,7 @@ fn una_simulacion_mal_formada_no_sale_y_da_su_aviso_simulacion_ilegible() {
     )
     .unwrap();
     std::os::unix::fs::symlink(&fuera, e.proyecto.join("simulaciones/carpeta_fuera")).unwrap();
-    esperados.push(("simulaciones/carpeta_fuera".into(), "enlace"));
+    esperados.push(("simulaciones/carpeta_fuera".into(), "is a link"));
 
     let s = arrancar_en(&e);
     let l = lista(&s, "brazo_y_mano");
@@ -1489,7 +1489,7 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
     mala("presentacion_no_objeto", "presentacion", &|v| {
         v["presentacion"] = json!("von_mises")
     });
-    mala("campo_que_no_existe", "no está en «campos»", &|v| {
+    mala("campo_que_no_existe", "not in `campos`", &|v| {
         v["presentacion"]["campo"] = json!("temperatura")
     });
     mala("campo_no_texto", "presentacion.campo", &|v| {
@@ -1500,13 +1500,13 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
     });
     mala(
         "deformada_de_campo_que_no_existe",
-        "no está en «campos»",
+        "not in `campos`",
         &|v| v["presentacion"]["deformada"]["campo"] = json!("velocidad"),
     );
     mala("deformada_de_una_componente", "3 componentes", &|v| {
         v["presentacion"]["deformada"]["campo"] = json!("von_mises")
     });
-    mala("deformada_sin_longitud", "longitud", &|v| {
+    mala("deformada_sin_longitud", "not a length", &|v| {
         v["campos"][1]["unidad"] = json!("N")
     });
     mala("factor_cero", "factor", &|v| {
@@ -1530,25 +1530,25 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
     mala("contorno_no_booleano", "contorno_sin_deformar", &|v| {
         v["presentacion"]["deformada"]["contorno_sin_deformar"] = json!("sí")
     });
-    mala("vista_desde_nula", "nulo", &|v| {
+    mala("vista_desde_nula", "is zero", &|v| {
         v["presentacion"]["vista"]["desde"] = json!([0, -0.0, 0])
     });
-    mala("vista_arriba_nula", "nulo", &|v| {
+    mala("vista_arriba_nula", "is zero", &|v| {
         v["presentacion"]["vista"]["arriba"] = json!([0.0, 0.0, 0.0])
     });
-    mala("vista_paralela", "paralelos", &|v| {
+    mala("vista_paralela", "are parallel", &|v| {
         v["presentacion"]["vista"]["arriba"] = json!([0, 2.5, 0])
     });
-    mala("vista_en_contra", "paralelos", &|v| {
+    mala("vista_en_contra", "are parallel", &|v| {
         v["presentacion"]["vista"]["arriba"] = json!([0, 1e-300, 0])
     });
-    mala("vista_de_dos", "tres números", &|v| {
+    mala("vista_de_dos", "three finite numbers", &|v| {
         v["presentacion"]["vista"]["desde"] = json!([0, -1])
     });
-    mala("vista_con_texto", "tres números", &|v| {
+    mala("vista_con_texto", "three finite numbers", &|v| {
         v["presentacion"]["vista"]["arriba"] = json!([0, 0, "1"])
     });
-    mala("vista_sin_arriba", "tres números", &|v| {
+    mala("vista_sin_arriba", "three finite numbers", &|v| {
         v["presentacion"]["vista"]
             .as_object_mut()
             .unwrap()
@@ -1565,13 +1565,13 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
         let una = v["cargas"][0].clone();
         v["cargas"] = Value::Array(vec![una; 65]);
     });
-    mala("carga_vector_nulo", "nulo", &|v| {
+    mala("carga_vector_nulo", "is zero", &|v| {
         v["cargas"][0]["vector"] = json!([0, 0, -0.0])
     });
-    mala("carga_punto_de_cuatro", "tres números", &|v| {
+    mala("carga_punto_de_cuatro", "three finite numbers", &|v| {
         v["cargas"][0]["punto"] = json!([1, 2, 3, 4])
     });
-    mala("carga_sin_vector", "tres números", &|v| {
+    mala("carga_sin_vector", "three finite numbers", &|v| {
         v["cargas"][0].as_object_mut().unwrap().remove("vector");
     });
     mala("carga_sin_tipo", "tipo", &|v| {
@@ -1602,13 +1602,13 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
     mala("apoyo_texto_largo", "200", &|v| {
         v["apoyos"][0]["texto"] = json!("x".repeat(201))
     });
-    mala("apoyo_sin_fichero", "nombre de fichero", &|v| {
+    mala("apoyo_sin_fichero", "file name", &|v| {
         v["apoyos"][0].as_object_mut().unwrap().remove("vertices");
     });
-    mala("apoyo_con_barra", "nombre", &|v| {
+    mala("apoyo_con_barra", "file name", &|v| {
         v["apoyos"][0]["vertices"] = json!("sub/empotrado.u8")
     });
-    mala("apoyo_que_sube", "nombre", &|v| {
+    mala("apoyo_que_sube", "file name", &|v| {
         v["apoyos"][0]["vertices"] = json!("../buena/empotrado.u8")
     });
     mala("sin_malla", "malla", &|v| {
@@ -1636,18 +1636,18 @@ fn cada_regla_rota_de_como_se_ensena_deja_la_simulacion_fuera_con_su_aviso() {
         "simulaciones/apoyo_que_mide_de_mas/empotrado.u8",
         &[1, 0, 0, 1, 0],
     );
-    esperados.push(("apoyo_que_mide_de_mas", "mide"));
+    esperados.push(("apoyo_que_mide_de_mas", "by its numbers"));
     escribir_presentada(&e, "apoyo_con_un_dos");
     let con_un_dos = [0u8, 1, 2, 1];
     e.escribir("simulaciones/apoyo_con_un_dos/empotrado.u8", &con_un_dos);
-    esperados.push(("apoyo_con_un_dos", "0 y 1"));
+    esperados.push(("apoyo_con_un_dos", "0 and 1"));
     escribir_presentada(&e, "apoyo_que_sale");
     let dentro = e.proyecto.join("simulaciones/apoyo_que_sale/empotrado.u8");
     let fuera_solo = [0u8, 0, 1, 1];
     std::fs::write(e.fuera.join("empotrado.u8"), fuera_solo).unwrap();
     std::fs::remove_file(&dentro).unwrap();
     std::os::unix::fs::symlink(e.fuera.join("empotrado.u8"), &dentro).unwrap();
-    esperados.push(("apoyo_que_sale", "enlace"));
+    esperados.push(("apoyo_que_sale", "is a link"));
     // Un factor que no es finito no se puede leer: el JSON no vale.
     escribir_presentada(&e, "factor_infinito");
     let texto = texto_presentado("factor_infinito", &e.huella("piezas/mano.stl")).replacen(

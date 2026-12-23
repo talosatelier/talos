@@ -444,6 +444,6 @@ fn una_carpeta_mas_honda_de_lo_que_se_mira_se_dice_una_vez_en_el_registro() {
     // Unas cuantas fotos (con un proyecto pequeño, una cada 100 ms).
     std::thread::sleep(Duration::from_millis(800));
     let registro = std::fs::read_to_string(&s.registro).unwrap();
-    let lineas = registro.lines().filter(|l| l.contains("de hondo")).count();
+    let lineas = registro.lines().filter(|l| l.contains("deep")).count();
     assert_eq!(lineas, 1, "{registro}");
 }
