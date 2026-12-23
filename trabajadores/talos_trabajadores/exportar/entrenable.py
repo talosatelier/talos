@@ -31,6 +31,7 @@ NOMBRE = "entrenable.json"
 GRUPOS = ("pata_izq", "pata_der", "cuello", "otro")
 PIES = ("izq", "der")
 NIVEL_M = 0.0005                   # lo que se puede apartar del suelo un pie, de pie: más es otra postura
+ARRIBA, IZQUIERDA = np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0])
 CAMPOS = {"formato", "base", "delante", "pies", "juntas"}
 DE_JUNTA = {"id", "grupo", "postura_grados"}
 
@@ -136,28 +137,38 @@ def _puestos(r: Robot, postura: dict) -> dict:
 
 def de_pie(r: Robot, postura: dict) -> dict:
     """{cuerpo: la z (m) de lo más bajo que choca de él} en esa postura."""
-    return {n: min((_bajo(f, R, t) for f in r.cuerpos[n].formas if f.choca), default=math.inf) for n, (R, t) in _puestos(r, postura).items()}
+    return {n: _desde(r.cuerpos[n], R, t, ARRIBA) for n, (R, t) in _puestos(r, postura).items()}
 
 
 def _a_su_lado(r: Robot, dicho: Dicho):
-    """+X es delante: si el pie izquierdo no queda en +Y del derecho, algo se ha dicho al revés."""
+    """+X es delante: si lo que choca del pie izquierdo no queda a +Y de lo del derecho, algo se ha dicho al revés. El origen del cuerpo no
+    lo dice: es el punto de su eje, que puede ser cualquiera de esa recta."""
     puestos = _puestos(r, dicho.postura)
-    izq, der = (float((R @ r.cuerpos[n].origen + t)[1]) for n in (dicho.pies[k] for k in PIES) for R, t in (puestos[n],))
-    if izq <= der:
+
+    def lado(n: str) -> float:                                     # a media anchura
+        return (_desde(r.cuerpos[n], *puestos[n], IZQUIERDA) - _desde(r.cuerpos[n], *puestos[n], -IZQUIERDA)) / 2
+    izq, der = (lado(dicho.pies[k]) for k in PIES)
+    if not izq - der > NIVEL_M:
         _para(dicho.ruta, ["el pie izquierdo no queda a la izquierda del derecho: o están cambiados en «pies», o «delante» va hacia atrás"])
 
 
-def _bajo(f: Forma, R, t) -> float:
+def _desde(cu, R, t, eje) -> float:
+    """Dónde empieza, a lo largo de `eje`, lo que choca de ese cuerpo puesto con `R` y `t`: con ARRIBA, la z de lo más bajo."""
+    return min((_empieza(f, eje @ R, float(eje @ t)) for f in cu.formas if f.choca), default=math.inf)
+
+
+def _empieza(f: Forma, eje, t: float) -> float:
+    """`eje`, visto desde el cuerpo; `t`, lo que se ha corrido el cuerpo a lo largo de él."""
     if f.malla is not None:
-        return float((f.ligera.reshape(-1, 3).astype(float) @ R[2]).min() + t[2])
+        return float((f.ligera.reshape(-1, 3).astype(float) @ eje).min() + t)
     m = np.zeros(9)
     mj.mju_quat2Mat(m, np.asarray(f.giro, dtype=float))
-    z = R[2] @ m.reshape(3, 3)                                     # la z de cada eje de la forma
+    suyo = eje @ m.reshape(3, 3)                                   # visto desde la forma
     if f.tipo == "caja":
-        baja = float(np.abs(z) @ f.medidas)
+        medio = float(np.abs(suyo) @ f.medidas)
     else:
-        baja = float(np.hypot(z[0], z[1]) * f.medidas[0] + abs(z[2]) * f.medidas[1])
-    return float(R[2] @ f.centro + t[2]) - baja
+        medio = float(np.hypot(suyo[0], suyo[1]) * f.medidas[0] + abs(suyo[2]) * f.medidas[1])
+    return float(eje @ f.centro + t) - medio
 
 
 def _altura(r: Robot, dicho: Dicho) -> float:

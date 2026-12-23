@@ -912,7 +912,8 @@ JSON of the project (its path, relative to it), with the assembly's names, axes 
 
 Every joint of the assembly has to be in `juntas`, in the order the network will move them; `grupo` is `pata_izq`, `pata_der`, `cuello`
 or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2). The same
-if the left foot ends up on the right: the feet are swapped, or `delante` points backwards.
+if the left foot ends up on the right: the feet are swapped, or `delante` points backwards. Each foot is where what collides of it is, in
+that pose; the point its axis is declared with does not say it, because it can be any point of that line.
 Nor is it if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them
 (`no_de_pie`).
 
@@ -926,8 +927,10 @@ Nor is it if, in that pose and with the trunk upright, the feet are more than 0.
 **Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
 round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
 is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing. `juez_entrenable.py` reads
-`entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints. What they do not see:
-whether what the person declared is true, or whether the robot keeps its balance.
+`entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints: the left foot has to be on the left, and the lowest
+point of each foot on the ground, both of what collides and of what is seen of it (a stud missing from what collides would sink). What is
+seen may stick out up to 0.5 mm, or 3.4 % of the diagonal of the part's two short sides if that is more: a good hull of 64 vertices leaves
+out up to 2.9 % of a very round part. What they do not see: whether what the person declared is true, or whether the robot keeps its balance.
 
 **In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
 and a three-servo leg, standing and hanging:

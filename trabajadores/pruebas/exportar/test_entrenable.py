@@ -11,13 +11,14 @@ import unittest
 from unittest import mock
 
 import numpy as np
-from pxr import UsdPhysics
+from pxr import UsdGeom, UsdPhysics, Vt
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
 from talos_trabajadores.exportar import entrenable, juez_entrenable
 
 from ._comun import R, bipedo, declaracion, girar
 from .test_libre import ConLibre
+from .test_usd import abrir
 
 ID = "conjunto_entrenable"
 FICHERO = "para_entrenar.json"
@@ -34,6 +35,18 @@ def con(cambiar=None, conjunto=None) -> dict:
 
 def postura(**grados):
     return lambda d: [j.update(postura_grados=grados.get(j["id"], 0)) for j in d["juntas"]]
+
+
+def tobillos_en(yi, yd):
+    """El mismo robot: el punto de un eje puede ser cualquiera de su recta, y los de los tobillos van a lo largo de Y."""
+    def cambiar(c):
+        for j in c["juntas"]:
+            j["eje"]["punto_mm"][1] = {"tobillo_i": yi, "tobillo_d": yd}.get(j["id"], j["eje"]["punto_mm"][1])
+    return cambiar
+
+
+def cambiar_pies(d):
+    d["pies"] = {"izq": d["pies"]["der"], "der": d["pies"]["izq"]}
 
 
 class ConEntrenable(ConLibre):
@@ -176,7 +189,8 @@ class Declarar(ConEntrenable):
 
 
 class JuezEntrenable(ConEntrenable):
-    def test_caza_cada_rotura(self):
+    def uno_bueno(self, f: dict) -> dict:
+        """Lo que se le pasa al juez al exportar `f`: {"carpeta": una copia, "resto": lo demás}."""
         guardado = {}
         juzgar = juez_entrenable.juzgar
 
@@ -184,7 +198,43 @@ class JuezEntrenable(ConEntrenable):
             guardado.update(resto=resto, carpeta=shutil.copytree(carpeta, self.t / "bueno"))
             return juzgar(carpeta, *resto)
         with mock.patch.object(juez_entrenable, "juzgar", apuntar):
-            self.entrenar(con(postura(cadera_i=5, cadera_d=5, tobillo_i=3, tobillo_d=-3)))
+            self.entrenar(f)
+        return guardado
+
+    def test_lo_mas_bajo_de_lo_que_se_ve_de_cada_pie_esta_en_el_suelo(self):
+        """A lo que choca le falta 1 mm por abajo, y la altura se ha sacado de ahí: de pie, los pies se hunden en el suelo."""
+        guardado = self.uno_bueno(con())
+        usdc, dicho = guardado["carpeta"] / "robot.usdc", guardado["carpeta"] / "entrenable.json"
+        bueno, x = usdc.read_bytes(), json.loads(dicho.read_text(encoding="utf-8"))
+        x["base"]["altura_inicial_m"] -= 0.001
+
+        def romper(cambio):
+            usdc.write_bytes(bueno)
+            etapa = abrir(usdc)
+            for pie in ("pie_i", "pie_d"):
+                cambio(etapa, etapa.GetDefaultPrim().GetChild(pie))
+            usdc.unlink()
+            etapa.GetRootLayer().Export(str(usdc))
+
+        def mas_corta(etapa, pie):
+            malla = pie.GetChild("choque").GetChild(pie.GetName()).GetAttribute("points")
+            p = np.array(malla.Get())
+            p[p[:, 2] < p[:, 2].min() + 1e-6, 2] += 0.001
+            malla.Set(Vt.Vec3fArray.FromNumpy(p))
+
+        def con_un_tornillo(etapa, pie):                               # se ve y no choca: puede asomar por la suela
+            UsdGeom.Sphere.Define(etapa, pie.GetPath().AppendPath("visual/tornillo")).CreateRadiusAttr(0.05)
+        romper(con_un_tornillo)
+        juez_entrenable.juzgar(guardado["carpeta"], *guardado["resto"])
+        romper(mas_corta)
+        dicho.write_text(json.dumps(x), encoding="utf-8")
+        with self.assertRaises(Fallo) as e:
+            juez_entrenable.juzgar(guardado["carpeta"], *guardado["resto"])
+        self.assertEqual("no_cuadra", e.exception.codigo)
+        self.assertIn("lo que se ve del pie izq queda 1 mm por debajo del suelo", e.exception.texto)
+
+    def test_caza_cada_rotura(self):
+        guardado, juzgar = self.uno_bueno(con(postura(cadera_i=5, cadera_d=5, tobillo_i=3, tobillo_d=-3))), juez_entrenable.juzgar
         donde = guardado["carpeta"] / "entrenable.json"
         bueno = json.loads(donde.read_text(encoding="utf-8"))
         juzgar(guardado["carpeta"], *guardado["resto"])
@@ -238,15 +288,23 @@ class JuezEntrenable(ConEntrenable):
 
     def test_los_pies_cambiados_o_delante_al_reves_son_de_la_declaracion(self):
         """El izquierdo queda a la derecha: lo ha dicho mal la persona, y no es un fallo de TALOS."""
-        for que, cambiar in (("delante", lambda d: d.update(delante=[-1, 0, 0])),
-                             ("los pies", lambda d: d.update(pies={"izq": d["pies"]["der"], "der": d["pies"]["izq"]}))):
+        # con los puntos cruzados, los ejes quedan cada uno al lado contrario de su pie
+        for que, cambiar, puntos in (("delante", lambda d: d.update(delante=[-1, 0, 0]), None), ("los pies", cambiar_pies, None),
+                                     ("los pies, y los puntos de sus ejes cruzados", cambiar_pies, tobillos_en(-40, 40))):
             with self.subTest(que), self.assertRaises(PeticionMala) as e:
-                self.entrenar(con(cambiar))
+                self.entrenar(con(cambiar, puntos))
             self.assertEqual("declaracion_mala", e.exception.codigo)
             self.assertIn("el pie izquierdo no queda a la izquierda del derecho", e.exception.texto)
-        with mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:       # y si se escapara, el juez
-            self.entrenar(con(lambda d: d.update(delante=[-1, 0, 0])))
-        self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
+            with self.subTest(f"{que}: si se escapara, el juez"), mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:
+                self.entrenar(None)
+            self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
+
+    def test_el_punto_del_eje_de_un_pie_no_dice_de_que_lado_esta(self):
+        for puntos in ((0, 0), (-40, 40)):
+            with self.subTest(puntos):
+                u = self.entrenar(con(None, tobillos_en(*puntos)))
+                y = {k: u.puntos(u.formas(n, "choque")[n])[:, 1] for k, n in u.para["pies"].items()}
+                self.assertGreater(y["izq"].min(), y["der"].max())
 
 
 if __name__ == "__main__":
