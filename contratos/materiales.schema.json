@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-materiales/1",
-  "title": "TALOS materials table (v0, draft)",
-  "description": "The properties of each printing material `aguanta` uses, each with its value, where it comes from and whether it has been confirmed with test parts printed and broken with that process (D-048). The key of each material is the filament type (the slicer's `filament_type`, what `impresion.material.tipo` gives in the `se_imprime` receipt), case insensitive: two keys that differ only in case are not valid. Units: MPa and %.",
+  "title": "TALOS table of materials (v0, draft)",
+  "description": "The properties of each printing material that `aguanta` uses, each with its value, where it comes from and whether it has been verified with test parts printed and broken with that process (D-048). The key of each material is the filament type (`filament_type` of the slicer, what `impresion.material.tipo` of the `se_imprime` receipt gives), ignoring upper and lower case: two keys that differ only in case are not valid. Units: MPa and %.",
   "type": "object",
   "additionalProperties": false,
   "required": [

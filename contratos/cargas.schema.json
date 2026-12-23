@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-cargas/1",
   "title": "TALOS loads file (v0, draft)",
-  "description": "What `simula` leaves in `salida/cargas.json` and `aguanta` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the assembly's coordinate system, in the pose of the case. Force and moment are what `sobre` (the body on the side that hangs from the cut, seen from the base) receives from `de`, with the moment about `punto_mm`.",
+  "description": "What `simula` leaves in `salida/cargas.json` and `aguanta` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the coordinate system of the assembly, in the pose of the case. Force and moment are what `sobre` (the body on the side of the cut that hangs, seen from the base) receives from `de`, with the moment about `punto_mm`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -57,7 +57,7 @@
       }
     },
     "tension_v": {
-      "description": "The voltage asked for, or the one recommended in the datasheet (one per joint if they differ).",
+      "description": "The voltage requested, or the recommended one of the datasheet (one per joint if they differ).",
       "anyOf": [
         {
           "type": "number"
@@ -75,7 +75,7 @@
       "exclusiveMinimum": 0
     },
     "uso": {
-      "description": "What the request says about the use, for `aguanta`; what it does not say goes as null and is listed in `sin_declarar`.",
+      "description": "What the request says about the use, for `aguanta`; what it does not say is null and is listed in `sin_declarar`.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -206,14 +206,14 @@
         "par_max_nm": {
           "type": "number",
           "minimum": 0,
-          "description": "The torque of the worst pose simula found (the one of `sostener_<junta>`)."
+          "description": "The torque of the worst pose that simula found (that of `sostener_<junta>`)."
         },
         "angulo_grados": {
           "type": "number",
           "description": "The angle of the joint in that pose."
         },
         "par_por_angulo": {
-          "description": "The torque the actuator gives at each angle of the joint's sweep (limits, zero and `paso_grados`) with the other joints in the worst pose found (the `postura` of `sostener_<junta>`), with its sign (right hand about the axis). Its maximum may end up slightly below `par_max_nm`, which is the one of the worst pose.",
+          "description": "The torque the actuator makes at each angle of the sweep of the joint (limits, zero and `paso_grados`) with the other joints in the worst pose found (the `postura` of `sostener_<junta>`), with its sign (right hand around the axis). Its maximum may be a little below `par_max_nm`, which is that of the worst pose.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -252,7 +252,7 @@
           "pattern": "^[a-z][a-z0-9_]*$"
         },
         "tipo": {
-          "description": "`mantenida`: held still (hours); `breve`: a push of seconds; `repetida`: cycles; `golpe`: impact. simula 0.1.0 only gives `mantenida` (sostener_<junta>) and `breve` (bloqueo_<junta>).",
+          "description": "`mantenida`: it holds still (hours); `breve`: a push of a few seconds; `repetida`: cycles; `golpe`: impact. simula 0.1.0 only gives `mantenida` (sostener_<junta>) and `breve` (bloqueo_<junta>).",
           "enum": [
             "mantenida",
             "breve",
@@ -358,7 +358,7 @@
           }
         },
         "punto_mm": {
-          "description": "Centre of the positions of the cut's connections, in the pose.",
+          "description": "Center of the positions of the connections of the cut, in the pose.",
           "$ref": "#/$defs/vec3"
         },
         "hiperestatico": {
@@ -386,7 +386,7 @@
           ]
         },
         "junta": {
-          "description": "The joint whose actuator grips by its output at this cut, or null.",
+          "description": "The joint whose actuator grips by its output in this cut, or null.",
           "anyOf": [
             {
               "$ref": "#/$defs/id"
@@ -397,7 +397,7 @@
           ]
         },
         "momento_eje_nm": {
-          "description": "With `junta`: the moment along its axis about the line of the axis, the one that goes whole through the output: in `sostener_<junta>`, the torque from `mj_inverse`; in `bloqueo_<junta>`, only the stall torque with the sign it holds with (the torque of the weight is taken by the stop). In `bloqueo_<junta>` the reaction of the stop is missing (stall torque divided by the lever arm of the stop): `fuerza_n` is only that of the weight.",
+          "description": "With `junta`: the moment along its axis about the line of the axis, the one that goes entirely through the output: in `sostener_<junta>`, the torque of `mj_inverse`; in `bloqueo_<junta>`, only the stall torque with the sign it holds with (the stop takes that of the weight). In `bloqueo_<junta>` the reaction of the stop is missing (stall torque divided by the arm of the stop): `fuerza_n` is only that of the weight.",
           "type": [
             "number",
             "null"
