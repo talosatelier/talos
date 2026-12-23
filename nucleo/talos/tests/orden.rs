@@ -161,7 +161,7 @@ fn argumentos_malos_se_rechazan_con_codigo_y_que_si_funcionaria_sin_lanzar_nada(
             json!({ "modo": "tarda", "extras": ["a/../../b"] }),
             "extras",
         ),
-        (json!(["modo"]), "objeto"),
+        (json!(["modo"]), "JSON object"),
     ];
     for (args, campo) in casos {
         let a = argumentos(&b, &args);

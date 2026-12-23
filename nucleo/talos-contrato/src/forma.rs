@@ -155,10 +155,7 @@ mod pruebas {
             "text: Metric size by length under the head, e.g. «M2x8»."
         );
         assert!(f["gravedad?"].as_str().unwrap().contains("[0, 0, -1]"));
-        assert!(f["piezas"][0]["id"]
-            .as_str()
-            .unwrap()
-            .contains("lowercase"));
+        assert!(f["piezas"][0]["id"].as_str().unwrap().contains("lowercase"));
         let largo = f.to_string().chars().count();
         assert!(largo < 3500, "{largo} caracteres: {f}");
         assert!(!f.to_string().contains("\"?\""), "{f}");
