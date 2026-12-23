@@ -12,8 +12,10 @@ izquierda, +Y."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,8 +23,9 @@ import mujoco as mj
 import numpy as np
 
 from .. import __version__
-from ..comun.demostracion import Fallo, PeticionMala
+from ..comun.demostracion import PeticionMala
 from ..encaja.conjunto import normal, numero
+from ..generar.proyecto import TOPE_JSON
 from . import choques
 from .robot import Forma, Robot
 
@@ -31,6 +34,7 @@ NOMBRE = "entrenable.json"
 GRUPOS = ("pata_izq", "pata_der", "cuello", "otro")
 PIES = ("izq", "der")
 NIVEL_M = 0.0005                   # lo que se puede apartar del suelo un pie, de pie: más es otra postura
+ARRIBA, IZQUIERDA = np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0])
 CAMPOS = {"formato", "base", "delante", "pies", "juntas"}
 DE_JUNTA = {"id", "grupo", "postura_grados"}
 
@@ -76,20 +80,60 @@ class Dicho:
         _para(self.ruta, mal)
 
 
+def _bad_declaration(text: str) -> PeticionMala:
+    """JSON and file names may hold half a character (`\\ud800`), which cannot be printed: it is said by its code."""
+    return PeticionMala("declaracion_mala", text.encode("utf-8", "backslashreplace").decode("utf-8"))
+
+
 def _para(ruta: str, mal: list):
     if mal:
-        raise PeticionMala("declaracion_mala", f"Con {ruta} no se puede preparar el robot para entrenar: {'; '.join(mal)}.")
+        raise _bad_declaration(f"Con {ruta} no se puede preparar el robot para entrenar: {'; '.join(mal)}.")
 
 
-def leer(carpeta, ruta: str) -> Dicho:
-    """El fichero del proyecto (generar.proyecto.Carpeta), si dice todo lo que tiene que decir."""
-    x = carpeta.json(ruta)
-    if x is None:
-        raise PeticionMala("declaracion_mala", f"No está o no se entiende {ruta}: tiene que ser un JSON del proyecto con lo que TALOS "
-                                               f"no sabe del robot ({', '.join(sorted(CAMPOS))}). Cómo es: trabajadores/README.md, «Export».")
+def _read(folder, path: str) -> bytes | None:
+    f = folder.camino(path)
+    try:
+        return f.read_bytes() if f is not None and f.is_file() and f.stat().st_size <= TOPE_JSON else None
+    except OSError:
+        return None
+
+
+def _parse(path: str, data: bytes) -> tuple:
+    """(what the JSON says, [each repeated key, already in words]). Integers are read as the other numbers: one of 400 digits is infinite
+    and does not blow up."""
+    repeated = []
+
+    def no_repeats(pairs: list) -> dict:
+        x = dict(pairs)
+        where = f" en la junta «{x['id']}»" if isinstance(x.get("id"), str) else ""
+        repeated.extend(f"«{k}» está dos veces{where}" for k, n in Counter(k for k, _ in pairs).items() if n > 1)
+        return x
+    try:
+        return json.loads(data.decode("utf-8"), object_pairs_hook=no_repeats, parse_int=float), repeated
+    except UnicodeDecodeError:
+        wrong = "no es texto UTF-8"
+    except json.JSONDecodeError as e:
+        wrong = f"no es JSON (línea {e.lineno}, columna {e.colno}: {e.msg})"
+    except RecursionError:
+        wrong = "tiene demasiados niveles, uno dentro de otro"
+    raise _bad_declaration(f"Con {path} no se puede preparar el robot para entrenar: {wrong}.")
+
+
+def leer(carpeta, ruta: str, copy) -> Dicho:
+    """El fichero del proyecto (generar.proyecto.Carpeta), si dice todo lo que tiene que decir. It is read once and left in `copy`, with
+    the other inputs: if it changes afterwards, proyecto.sin_cambios sees it."""
+    if ruta.encode("utf-8", "replace").decode("utf-8") != ruta:
+        raise _bad_declaration(f"The name «{ruta}» cannot be written in UTF-8: rename the file.")
+    data = _read(carpeta, ruta)
+    if data is None:
+        raise _bad_declaration(f"No está o no se puede leer {ruta}: tiene que ser un JSON del proyecto con lo que TALOS no sabe del robot "
+                               f"({', '.join(sorted(CAMPOS))}). Cómo es: trabajadores/README.md, «Export».")
+    x, mal = _parse(ruta, data)
+    if not isinstance(x, dict):
+        _para(ruta, ["no es un objeto, { … }"])
     if x.get("formato") != DICHO:
         _para(ruta, [f"su «formato» no es {DICHO}"])
-    mal = [f"no dice «{k}»" for k in ("base", "delante", "pies", "juntas") if k not in x]
+    mal += [f"no dice «{k}»" for k in ("base", "delante", "pies", "juntas") if k not in x]
     mal += [f"sobra «{k}»" for k in x if k not in CAMPOS]
     if "base" in x and not isinstance(x["base"], str):
         mal.append("«base» no es el nombre de una pieza")
@@ -114,7 +158,11 @@ def leer(carpeta, ruta: str) -> Dicho:
         if "postura_grados" in j and not numero(j["postura_grados"]):
             mal.append(f"la postura de «{j['id']}» no es un número")
     _para(ruta, mal)
-    return Dicho(normal(ruta), carpeta.huella(ruta)[0], x["base"], x["delante"], pies, juntas)
+    copied = copy.raiz / normal(ruta)
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_bytes(data)
+    largest = max(abs(a) for a in v)                               # it is a direction: the squares of 1e200 do not fit
+    return Dicho(normal(ruta), hashlib.sha256(data).hexdigest(), x["base"], [a / largest for a in v], pies, juntas)
 
 
 # ---- de pie --------------------------------------------------------------------------------------------------------
@@ -136,43 +184,53 @@ def _puestos(r: Robot, postura: dict) -> dict:
 
 def de_pie(r: Robot, postura: dict) -> dict:
     """{cuerpo: la z (m) de lo más bajo que choca de él} en esa postura."""
-    return {n: min((_bajo(f, R, t) for f in r.cuerpos[n].formas if f.choca), default=math.inf) for n, (R, t) in _puestos(r, postura).items()}
+    return {n: _desde(r.cuerpos[n], R, t, ARRIBA) for n, (R, t) in _puestos(r, postura).items()}
 
 
 def _a_su_lado(r: Robot, dicho: Dicho):
-    """+X es delante: si el pie izquierdo no queda en +Y del derecho, algo se ha dicho al revés."""
+    """+X es delante: si lo que choca del pie izquierdo no queda a +Y de lo del derecho, algo se ha dicho al revés. El origen del cuerpo no
+    lo dice: es el punto de su eje, que puede ser cualquiera de esa recta."""
     puestos = _puestos(r, dicho.postura)
-    izq, der = (float((R @ r.cuerpos[n].origen + t)[1]) for n in (dicho.pies[k] for k in PIES) for R, t in (puestos[n],))
-    if izq <= der:
+
+    def lado(n: str) -> float:                                     # a media anchura
+        return (_desde(r.cuerpos[n], *puestos[n], IZQUIERDA) - _desde(r.cuerpos[n], *puestos[n], -IZQUIERDA)) / 2
+    izq, der = (lado(dicho.pies[k]) for k in PIES)
+    if not izq - der > NIVEL_M:
         _para(dicho.ruta, ["el pie izquierdo no queda a la izquierda del derecho: o están cambiados en «pies», o «delante» va hacia atrás"])
 
 
-def _bajo(f: Forma, R, t) -> float:
+def _desde(cu, R, t, eje) -> float:
+    """Dónde empieza, a lo largo de `eje`, lo que choca de ese cuerpo puesto con `R` y `t`: con ARRIBA, la z de lo más bajo."""
+    return min((_empieza(f, eje @ R, float(eje @ t)) for f in cu.formas if f.choca), default=math.inf)
+
+
+def _empieza(f: Forma, eje, t: float) -> float:
+    """`eje`, visto desde el cuerpo; `t`, lo que se ha corrido el cuerpo a lo largo de él."""
     if f.malla is not None:
-        return float((f.ligera.reshape(-1, 3).astype(float) @ R[2]).min() + t[2])
+        return float((f.ligera.reshape(-1, 3).astype(float) @ eje).min() + t)
     m = np.zeros(9)
     mj.mju_quat2Mat(m, np.asarray(f.giro, dtype=float))
-    z = R[2] @ m.reshape(3, 3)                                     # la z de cada eje de la forma
+    suyo = eje @ m.reshape(3, 3)                                   # visto desde la forma
     if f.tipo == "caja":
-        baja = float(np.abs(z) @ f.medidas)
+        medio = float(np.abs(suyo) @ f.medidas)
     else:
-        baja = float(np.hypot(z[0], z[1]) * f.medidas[0] + abs(z[2]) * f.medidas[1])
-    return float(R[2] @ f.centro + t[2]) - baja
+        medio = float(np.hypot(suyo[0], suyo[1]) * f.medidas[0] + abs(suyo[2]) * f.medidas[1])
+    return float(eje @ f.centro + t) - medio
 
 
 def _altura(r: Robot, dicho: Dicho) -> float:
-    """La del origen de la base sobre el suelo, de pie, o un Fallo si así no está de pie."""
+    """La del origen de la base sobre el suelo, de pie. Si en la postura que se ha dicho no lo está, para."""
     bajos = de_pie(r, dicho.postura)
     izq, der = (bajos[dicho.pies[k]] for k in PIES)
     if abs(izq - der) > NIVEL_M:
         alto = "izquierdo" if izq > der else "derecho"
-        raise Fallo("no_de_pie", f"En la postura de {dicho.ruta}, con {dicho.base} derecho, el pie {alto} queda "
-                                 f"{abs(izq - der) * 1000:.1f} mm más alto que el otro: no está de pie. Cambia «postura_grados».")
+        raise _bad_declaration(f"En la postura de {dicho.ruta}, con {dicho.base} derecho, el pie {alto} queda "
+                               f"{abs(izq - der) * 1000:.1f} mm más alto que el otro: no está de pie. Cambia «postura_grados».")
     suelo = min(izq, der)
     n = min(bajos, key=bajos.get)
     if bajos[n] < suelo:
-        raise Fallo("no_de_pie", f"En la postura de {dicho.ruta}, {n} queda {(suelo - bajos[n]) * 1000:.1f} mm por debajo de los pies: no "
-                                 "está de pie. Cambia «postura_grados» o mira cuáles son los pies.")
+        raise _bad_declaration(f"En la postura de {dicho.ruta}, {n} queda {(suelo - bajos[n]) * 1000:.1f} mm por debajo de los pies: no "
+                               "está de pie. Cambia «postura_grados» o mira cuáles son los pies.")
     return float(r.cuerpos[dicho.base].origen[2] - suelo)
 
 

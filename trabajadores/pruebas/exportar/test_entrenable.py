@@ -6,18 +6,25 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import shutil
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
-from pxr import UsdPhysics
+from pxr import UsdGeom, UsdPhysics, Vt
+
+from generar._comun import huella
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
+from talos_trabajadores.exportar import __main__ as X
 from talos_trabajadores.exportar import entrenable, juez_entrenable
+from talos_trabajadores.generar.proyecto import Carpeta
 
 from ._comun import R, bipedo, declaracion, girar
 from .test_libre import ConLibre
+from .test_usd import abrir
 
 ID = "conjunto_entrenable"
 FICHERO = "para_entrenar.json"
@@ -34,6 +41,18 @@ def con(cambiar=None, conjunto=None) -> dict:
 
 def postura(**grados):
     return lambda d: [j.update(postura_grados=grados.get(j["id"], 0)) for j in d["juntas"]]
+
+
+def tobillos_en(yi, yd):
+    """El mismo robot: el punto de un eje puede ser cualquiera de su recta, y los de los tobillos van a lo largo de Y."""
+    def cambiar(c):
+        for j in c["juntas"]:
+            j["eje"]["punto_mm"][1] = {"tobillo_i": yi, "tobillo_d": yd}.get(j["id"], j["eje"]["punto_mm"][1])
+    return cambiar
+
+
+def cambiar_pies(d):
+    d["pies"] = {"izq": d["pies"]["der"], "der": d["pies"]["izq"]}
 
 
 class ConEntrenable(ConLibre):
@@ -117,16 +136,15 @@ class Contrato(ConEntrenable):
                 ("un pie más alto", postura(tobillo_i=20), {}, "más alto que el otro"),
                 ("algo por debajo de los pies", None, {"torso": -0.002}, "torso queda 2.0 mm por debajo de los pies")):
             with self.subTest(que), mock.patch.object(entrenable, "de_pie", lambda r, q, bajos=bajos: {**de_pie(r, q), **bajos}), \
-                    self.assertRaises(Fallo) as e:
+                    self.assertRaises(PeticionMala) as e:
                 self.entrenar(con(cambiar))
-            self.assertEqual("no_de_pie", e.exception.codigo)
+            self.assertEqual("declaracion_mala", e.exception.codigo)
             self.assertIn(dice, e.exception.texto)
 
 
 class Declarar(ConEntrenable):
     """Lo que falta por decir se dice, y no se adivina."""
     MAL = {
-        "sin fichero": (None, "No está o no se entiende"),
         "otro formato": (lambda d: d.update(formato="talos-conjunto/1"), "talos-para-entrenar/1"),
         "sin base": (lambda d: d.pop("base"), "no dice «base»"),
         "sin delante": (lambda d: d.pop("delante"), "no dice «delante»"),
@@ -152,16 +170,99 @@ class Declarar(ConEntrenable):
         base = bipedo()
         for que, (cambiar, dice) in self.MAL.items():
             d = declaracion()
-            if cambiar is not None:
-                cambiar(d)
+            cambiar(d)
             with self.subTest(que):
-                self.poner({**base, FICHERO: R.texto_json(d) if cambiar is not None else b"{"})
+                self.poner({**base, FICHERO: R.texto_json(d)})
                 with self.assertRaises(PeticionMala) as e:
                     self.hacer(None, False, "usd", CON)
                 self.assertEqual("declaracion_mala", e.exception.codigo)
                 self.assertIn(dice, e.exception.texto)
                 self.assertIn(FICHERO, e.exception.texto)
                 self.assertFalse((self.p / "exportado").exists())
+
+    # what no dict can give: the text of the file → how it ends up, and what is said
+    RAW = {
+        "cut short": (lambda t: t[:t.index('"juntas"')], "no es JSON (línea "),
+        "another encoding": (lambda t: t.encode("utf-16"), "no es texto UTF-8"),
+        "a list": (lambda t: "[]", "no es un objeto"),
+        "nested too deep": (lambda t: "[" * 100_000, "demasiados niveles"),
+        "a pose of 400 digits": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 400}', 1),
+                                 "la postura de «cadera_i» no es un número"),
+        "one of 5000, which Python refuses to read": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 5000}', 1),
+                                                      "la postura de «cadera_i» no es un número"),
+        "delante with 400 digits": (lambda t: t.replace("[1, 0, 0]", f"[1{'0' * 400}, 0, 0]"), "«delante» no es una dirección"),
+        "half a character in the base": (lambda t: t.replace('"torso"', '"\\ud800"'), "«\\ud800», que hace de base, no es una pieza"),
+        "half a character in a joint": (lambda t: t.replace('"cadera_i"', '"\\ud800"'), "no hay ninguna junta «\\ud800»"),
+        "half a character in an extra key": (lambda t: t.replace('"base"', '"\\ud800": 1, "base"'), "sobra «\\ud800»"),
+        "the base twice": (lambda t: t.replace('"base": "torso"', '"base": "torso", "base": "pata_i"'), "«base» está dos veces"),
+        "a foot twice": (lambda t: t.replace('"izq": "pie_i"', '"izq": "pie_i", "izq": "pie_i"'), "«izq» está dos veces"),
+        "the pose of a joint twice": (lambda t: t.replace('"postura_grados": 0', '"postura_grados": 5, "postura_grados": 0', 1),
+                                      "«postura_grados» está dos veces en la junta «cadera_i»")}
+
+    def test_nothing_in_the_file_blows_up_or_goes_unsaid(self):
+        self.poner(bipedo())
+        for what, (change, says) in self.RAW.items():
+            good = json.dumps(declaracion(), ensure_ascii=False)
+            text = change(good)
+            self.assertNotEqual(good, text)
+            with self.subTest(what):
+                self.poner({FICHERO: text if isinstance(text, bytes) else text.encode("utf-8")})
+                with self.assertRaises(PeticionMala) as e:
+                    self.hacer(None, False, "usd", CON)
+                self.assertEqual(("declaracion_mala", 2), (e.exception.codigo, e.exception.salida))
+                self.assertIn(says, e.exception.texto)
+                e.exception.texto.encode("utf-8")                      # otherwise not even the line with the failure would arrive
+                self.assertIn(FICHERO, e.exception.texto)
+                self.assertFalse((self.p / "exportado").exists())
+
+    def read(self, d: dict):
+        self.poner({FICHERO: R.texto_json(d)})
+        (self.t / "copy").mkdir(exist_ok=True)
+        return entrenable.leer(Carpeta(self.p), FICHERO, Carpeta(self.t / "copy"))
+
+    def test_delante_is_a_direction_whatever_its_length(self):
+        for v, same in (([1e200, 0, 0], [1, 0, 0]), ([-1e300, 1e300, 0], [-1, 1, 0]), ([0, 5e-324, 0], [0, 1, 0]), ([10 ** 200, 0, 0], [1, 0, 0]),
+                        ([2, -4, 1], [0.5, -1, 0.25])):
+            with self.subTest(v):
+                self.assertEqual(same, self.read({**declaracion(), "delante": v}).delante)
+
+    def test_a_file_that_is_not_there_or_whose_name_cannot_be_written(self):
+        self.poner(bipedo())
+        odd = os.fsdecode(b"odd\xff.json")
+        (self.p / odd).write_text(json.dumps(declaracion()))
+        os.mkfifo(self.p / "pipe.json")
+        for path, says in (("missing.json", "No está o no se puede leer missing.json"), ("pipe.json", "No está o no se puede leer"),
+                           ("a" * 5000, "No está o no se puede leer"), (odd, "«odd\\udcff.json» cannot be written in UTF-8")):
+            with self.subTest(path[:20]), self.assertRaises(PeticionMala) as e:
+                self.hacer(None, False, "usd", {"entrenable": path})
+            self.assertEqual("declaracion_mala", e.exception.codigo)
+            self.assertIn(says, e.exception.texto)
+            e.exception.texto.encode("utf-8")
+
+    def test_it_is_read_once(self):
+        """The fingerprint that is published is that of what was used, even if the file changes right after it is read."""
+        read, other = Path.read_bytes, R.texto_json({**declaracion(), "base": "pata_i"})
+
+        def changes_once_read(p):
+            data = read(p)
+            if p.name == FICHERO:
+                p.write_bytes(other)
+            return data
+        with mock.patch.object(Path, "read_bytes", changes_once_read):
+            dicho = self.read(declaracion())
+        self.assertEqual(("torso", huella(R.texto_json(declaracion()))), (dicho.base, dicho.sha256))
+        self.assertEqual(R.texto_json(declaracion()), (self.t / "copy" / FICHERO).read_bytes())
+
+    def test_if_it_changes_or_is_deleted_while_exporting_nothing_is_left(self):
+        f = self.p / FICHERO
+        self.poner(con())
+        for what, change in (("changes", lambda *_: f.write_bytes(f.read_bytes() + b"\n")), ("is deleted", lambda *_: f.unlink())):
+            # the export itself does not matter here: it changes while that is running
+            with self.subTest(what), mock.patch.object(X, "_escribir", change), self.assertRaises(Fallo) as e:
+                self.hacer(None, False, "usd", CON)
+            self.assertEqual("cargas_viejas", e.exception.codigo)
+            self.assertEqual(f"Ha cambiado {FICHERO} mientras se exportaba: vuelve a exportar.", e.exception.texto)
+            self.assertFalse((self.p / "exportado").exists())
 
     def test_lo_dice_todo_de_una_vez(self):
         with self.assertRaises(PeticionMala) as e:
@@ -176,7 +277,8 @@ class Declarar(ConEntrenable):
 
 
 class JuezEntrenable(ConEntrenable):
-    def test_caza_cada_rotura(self):
+    def uno_bueno(self, f: dict) -> dict:
+        """Lo que se le pasa al juez al exportar `f`: {"carpeta": una copia, "resto": lo demás}."""
         guardado = {}
         juzgar = juez_entrenable.juzgar
 
@@ -184,7 +286,43 @@ class JuezEntrenable(ConEntrenable):
             guardado.update(resto=resto, carpeta=shutil.copytree(carpeta, self.t / "bueno"))
             return juzgar(carpeta, *resto)
         with mock.patch.object(juez_entrenable, "juzgar", apuntar):
-            self.entrenar(con(postura(cadera_i=5, cadera_d=5, tobillo_i=3, tobillo_d=-3)))
+            self.entrenar(f)
+        return guardado
+
+    def test_lo_mas_bajo_de_lo_que_se_ve_de_cada_pie_esta_en_el_suelo(self):
+        """A lo que choca le falta 1 mm por abajo, y la altura se ha sacado de ahí: de pie, los pies se hunden en el suelo."""
+        guardado = self.uno_bueno(con())
+        usdc, dicho = guardado["carpeta"] / "robot.usdc", guardado["carpeta"] / "entrenable.json"
+        bueno, x = usdc.read_bytes(), json.loads(dicho.read_text(encoding="utf-8"))
+        x["base"]["altura_inicial_m"] -= 0.001
+
+        def romper(cambio):
+            usdc.write_bytes(bueno)
+            etapa = abrir(usdc)
+            for pie in ("pie_i", "pie_d"):
+                cambio(etapa, etapa.GetDefaultPrim().GetChild(pie))
+            usdc.unlink()
+            etapa.GetRootLayer().Export(str(usdc))
+
+        def mas_corta(etapa, pie):
+            malla = pie.GetChild("choque").GetChild(pie.GetName()).GetAttribute("points")
+            p = np.array(malla.Get())
+            p[p[:, 2] < p[:, 2].min() + 1e-6, 2] += 0.001
+            malla.Set(Vt.Vec3fArray.FromNumpy(p))
+
+        def con_un_tornillo(etapa, pie):                               # se ve y no choca: puede asomar por la suela
+            UsdGeom.Sphere.Define(etapa, pie.GetPath().AppendPath("visual/tornillo")).CreateRadiusAttr(0.05)
+        romper(con_un_tornillo)
+        juez_entrenable.juzgar(guardado["carpeta"], *guardado["resto"])
+        romper(mas_corta)
+        dicho.write_text(json.dumps(x), encoding="utf-8")
+        with self.assertRaises(Fallo) as e:
+            juez_entrenable.juzgar(guardado["carpeta"], *guardado["resto"])
+        self.assertEqual("no_cuadra", e.exception.codigo)
+        self.assertIn("lo que se ve del pie izq queda 1 mm por debajo del suelo", e.exception.texto)
+
+    def test_caza_cada_rotura(self):
+        guardado, juzgar = self.uno_bueno(con(postura(cadera_i=5, cadera_d=5, tobillo_i=3, tobillo_d=-3))), juez_entrenable.juzgar
         donde = guardado["carpeta"] / "entrenable.json"
         bueno = json.loads(donde.read_text(encoding="utf-8"))
         juzgar(guardado["carpeta"], *guardado["resto"])
@@ -238,15 +376,23 @@ class JuezEntrenable(ConEntrenable):
 
     def test_los_pies_cambiados_o_delante_al_reves_son_de_la_declaracion(self):
         """El izquierdo queda a la derecha: lo ha dicho mal la persona, y no es un fallo de TALOS."""
-        for que, cambiar in (("delante", lambda d: d.update(delante=[-1, 0, 0])),
-                             ("los pies", lambda d: d.update(pies={"izq": d["pies"]["der"], "der": d["pies"]["izq"]}))):
+        # con los puntos cruzados, los ejes quedan cada uno al lado contrario de su pie
+        for que, cambiar, puntos in (("delante", lambda d: d.update(delante=[-1, 0, 0]), None), ("los pies", cambiar_pies, None),
+                                     ("los pies, y los puntos de sus ejes cruzados", cambiar_pies, tobillos_en(-40, 40))):
             with self.subTest(que), self.assertRaises(PeticionMala) as e:
-                self.entrenar(con(cambiar))
+                self.entrenar(con(cambiar, puntos))
             self.assertEqual("declaracion_mala", e.exception.codigo)
             self.assertIn("el pie izquierdo no queda a la izquierda del derecho", e.exception.texto)
-        with mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:       # y si se escapara, el juez
-            self.entrenar(con(lambda d: d.update(delante=[-1, 0, 0])))
-        self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
+            if que == "los pies":                                      # al juez, por el punto y por dónde mira
+                continue
+            with self.subTest(f"{que}: si se escapara, el juez"), mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:
+                self.entrenar(None)
+            self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
+
+    def test_el_punto_del_eje_de_un_pie_no_dice_de_que_lado_esta(self):
+        u = self.entrenar(con(None, tobillos_en(0, 0)))                # crossed, in the test above
+        y = {k: u.puntos(u.formas(n, "choque")[n])[:, 1] for k, n in u.para["pies"].items()}
+        self.assertGreater(y["izq"].min(), y["der"].max())
 
 
 if __name__ == "__main__":

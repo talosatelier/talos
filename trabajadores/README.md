@@ -697,6 +697,7 @@ is not exported: MuJoCo reads `range="0 0"` as «no limits».
 | `libre.py` | The same robot with nothing holding its base, for `--base-libre` and `--entrenable` |
 | `entrenable.py`, `juez_entrenable.py` | `entrenable.json`, and who reads it back and compares it |
 | `exportado.py`, `__main__.py` | `exportado.json` and the command |
+| `judge_exported.py` | Reads `exportado.json` back from disk, the last thing before it is put in place, and compares the numbers a simulation takes from it |
 
 **Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
 the other is already done in every number and every mesh, not as the base's `quat`: Isaac Sim 5.1 loses the turn of a body
@@ -710,6 +711,12 @@ pair when the base is fixed to the world), each with its reason in `excluidos`. 
 joint turns, one entry per run of angles: with `excluido: false` they push each other; with `excluido: true` they were
 already touching with the joints at zero, so in the simulator they go through each other. Two bodies held by a joint are
 not looked at: MuJoCo does not collide them, except with the base.
+
+**Who reads `exportado.json` back.** `judge_exported.py` compares, with the datasheets, the robot and what the other judges measured,
+`paso.s`, every number and source in `motores` and, with the base free, `base` and `envolvente_corta_mm`; in `entrenable.json`, `origen`:
+the version, and that its assumptions carry the fingerprint of the declaration, each load and each pair that pushes each other when it
+stands. It also looks at whether the header of the USD asks for RK4 when some motor has no damping. Nobody reads back the rest: masses,
+volumes, loads, `al_girar`, `avisos` and whether each sentence is true.
 
 **What each motor does.** If its datasheet carries `actuador.dinamica` (today, the XL330-M288-T's: numbers measured and published
 by Rhoban, [BAM](https://github.com/Rhoban/bam), not by TALOS), its joint gets them, and `exportado.json` lists them in `motores`
@@ -928,10 +935,12 @@ JSON of the project (its path, relative to it), with the assembly's names, axes 
 ```
 
 Every joint of the assembly has to be in `juntas`, in the order the network will move them; `grupo` is `pata_izq`, `pata_der`, `cuello`
-or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2). The same
-if the left foot ends up on the right: the feet are swapped, or `delante` points backwards.
-Nor is it if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them
-(`no_de_pie`).
+or `otro`. What is missing, extra, repeated or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2);
+if it is not JSON, on which line. `delante` is only a direction: its length does not matter. The file is read once, and if it changes or
+is deleted while the robot is being exported, nothing is left (`cargas_viejas`), as with the assembly. The same as with something missing
+if the left foot ends up on the right: the feet are swapped, or `delante` points backwards. Each foot is where what collides of it is, in
+that pose; the point its axis is declared with does not say it, because it can be any point of that line.
+And the same if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them.
 
 - The robot is turned so that `delante` goes to +X; its left is +Y.
 - It hangs from the declared trunk. In an assembly that stands, the base is a foot (`simula` needs something still), so some joints end
@@ -940,15 +949,21 @@ Nor is it if, in that pose and with the trunk upright, the feet are more than 0.
   pose, group), feet, the voltage `simula` took the stall torque at, and, in `origen.supuestos`, what was declared and which bodies
   would push each other in that pose. The paths are relative to the robot.
 
-**Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
-round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
-is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing, and reach as far as the part in
-those 26 directions; and every joint's stops have to be those two numbers. It makes the hull again and looks at how deep the
-written faces lie in it: measured on 36 parts, it always sees a surface that sinks 0.5 µm or more, and never one that sinks less
-than 0.1 µm. `juez_entrenable.py` reads `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of
-the USD's joints. What they do not see: whether what the person declared is true, whether the robot keeps its balance, or a hull
-that lost a pad which none of the 26 directions picks out (one of Ø8 × 2 mm under a leg was seen in 40 random turns of 40; one of
-Ø8 × 1 mm, in 22).
+**Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the
+other way round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices
+of the mesh that is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing, and reach
+as far as the part in those 26 directions; and every joint's stops have to be those two numbers. It makes the hull again and looks
+at how deep the written faces lie in it: measured on 36 parts, it always sees a surface that sinks 0.5 µm or more, and never one
+that sinks less than 0.1 µm.
+
+`juez_entrenable.py` reads `entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's
+joints: the left foot has to be on the left, and the lowest point of each foot on the ground, both of what collides and of what is
+seen of it (a stud missing from what collides would sink). What is seen may stick out up to 0.5 mm, or 5 % of the diagonal of the
+part's two short sides if that is more: a good hull of 64 vertices leaves out up to 3.7 % of a very long and round part.
+
+What they do not see: whether what the person declared is true, whether the robot keeps its balance, or a pad lost from what
+collides that is both small and picked out by none of the 26 directions. One of Ø8 × 2 mm under a leg was seen by the first judge in
+40 random turns of 40, and one of Ø8 × 1 mm in 22; under a foot, the second one sees it from 1.4 mm on in a Ø20 leg.
 
 **In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
 and a three-servo leg, standing and hanging:
@@ -961,8 +976,9 @@ and a three-servo leg, standing and hanging:
 
 **In Isaac Lab 3.0.0** (its Newton, on the CPU, two robots at a time, same day), the 15-servo robot is loaded the usual way (`UsdFileCfg`), with its
 joints, limits and mass; `fix_root_link` holds it still, and with the base fixed Isaac Lab refuses («Cannot fix non-rigid articulation root»).
-Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which this file does not carry), it lands on its
-feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it had tipped over by 2 s. Two things to know:
+Let go from 20 mm with the servo's published numbers (gain, damping, rotor and dry friction, which the file carries if the motor's
+datasheet has them), it lands on its feet and is still standing at 5 s, with all of its weight on them; without the dry friction, it
+had tipped over by 2 s. Two things to know:
 
 - It takes for a contact whatever is within 10 mm: standing, 166; with `contactGap` 0, 16.
 - **MicroDuck's task reserves 16 contacts per robot (`nconmax`), and here they are not enough**: it lands with 24, Isaac Lab drops the ones that do
@@ -980,7 +996,23 @@ Newton's MuJoCo solver is what reads it. What OpenUSD itself reads of the robot 
 
 **Which contacts with which integrator.** If the file's motors carry no damping, either `integrator="rk4"` with the solver's own
 contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains
-energy when it lands**: let go from 20 mm, the 15-servo robot bounced more than 80 mm, with 2.6 times the energy it had.
+energy when it lands**: let go from 20 mm, the 15-servo robot, without damping, bounced more than 80 mm, with 2.6 times the energy it had.
+
+**Free and without damping, RK4 is not enough either.** That RK4 gains no energy was measured with the base fixed. In MuJoCo, on
+23-12-2026, with the USD read back, at its own step, let go 20 mm above the ground, with the joints turned all the same way or
+alternately (the worse of the two):
+
+| Robot | Joints away from the setpoint | Energy, at the start → the most in 3 s |
+|---|---|---|
+| Four servos, none with damping | 0° and 2° | does not gain |
+| the same | 5° | 95 → 99 mJ |
+| the same | 10° | 134 → 691 mJ; with a step 16 times shorter, 134 → 291 mJ in 1.5 s |
+| Four servos, two with damping | 5° | does not gain |
+| the same | 10° | 106 → 147 mJ; floating, with no gravity or contacts, 7.5 % |
+| Four servos, all with the XL330's numbers | 10° | does not gain (0.3 %); floating, nothing, with any integrator up to 10 ms |
+
+With `implicitfast` and some motor without damping, floating, the simulation blows up. So a robot that is going to be let go needs damping
+in every motor: from its datasheet, or put there by whoever simulates it. `exportado.json` says which of the two cases it is.
 
 Not tried: PhysX, the GPU, a robot trained with them.
 

@@ -112,7 +112,7 @@ def _bibliotecas(formato: str, suelto: bool = False):
     with D.sin_parar():
         from .proyecto import dependencias
         dependencias()
-        from . import exportado, juez, mallas, mjcf, paso  # noqa: F401
+        from . import exportado, judge_exported, juez, mallas, mjcf, paso  # noqa: F401
         if formato == "usd":
             _con_usd()
             from . import juez_usd, usd  # noqa: F401
@@ -143,11 +143,11 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
         dicho = None
         if entrenable is not None:
             from .entrenable import leer
-            dicho = leer(carpeta, entrenable)
+            dicho = leer(carpeta, entrenable, copia)
         _escribir(copia, conjunto, sin_cargas, nueva, formato, suelto, dicho)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
-            P.sin_cambios(carpeta, copia)
+            P.sin_cambios(carpeta, copia, None if dicho is None else dicho.ruta)
             _libre(todas / ident, conjunto)
             tocada = os.path.lexists(todas / ident) and not como_se_dejo(todas / ident)
             D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre
@@ -163,7 +163,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     robot sea el de `simula`. `suelto`: sin sujetar la base; `dicho`: lo de entrenable.leer."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
-    from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
+    from . import choques, exportado, judge_exported, juez, mallas, mjcf, paso, proyecto, robot
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
     if dicho is not None:
@@ -198,7 +198,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             from . import juez_usd, usd
             rutas = usd.escribir(escrito, sitio / mjcf.MALLAS, nueva / "robot.usdc")
         _fase("comprobando")
-        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
+        modelo, cortas = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos]), None
         if suelto:
             juez.ritmo_suelto(xml, r.paso_s)
             base = next(n for n, cu in escrito.cuerpos.items() if cu.padre is None)
@@ -211,6 +211,8 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     x = exportado.componer(o, conjunto, sin_cargas, r, hechas, medidas, excluidos, al_girar, list(dict.fromkeys(avisos)))
     if formato == "usd":
         x = exportado.en_usd(x, rutas, usd.version())
+    x = exportado.con_motores(x, o, r, formato)                        # before the base: it replaces what is said about the step
+    if formato == "usd":
         if suelto:
             prims = usd.prims(nueva / "robot.usdc")
             x = exportado.sin_sujetar(x, base, prims["cuerpos"][base], escrito, cortas)
@@ -220,7 +222,8 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             juez_entrenable.juzgar(nueva, o, dicho, giro)
             x = exportado.para_entrenar(x, dicho)
         shutil.rmtree(sitio)
-    exportado.guardar(nueva, exportado.con_motores(x, o, r, formato))
+    exportado.guardar(nueva, exportado.read_back(x))
+    judge_exported.judge(nueva, o, modelo, cortas, dicho, carpeta)
 
 
 def _excluir(r, tocan: dict) -> list:
