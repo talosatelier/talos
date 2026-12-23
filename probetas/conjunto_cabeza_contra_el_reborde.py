@@ -63,9 +63,9 @@ def conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_cabeza_contra_el_reborde",
-    "que_prueba": "El reborde de la pieza donde rosca un tornillo, 0,2 mm dentro de su cabeza: choca montada.",
+    "que_prueba": "The rim of the part a screw threads into, 0.2 mm inside its head: it collides as assembled.",
     "cotas": {"base_mm": [40, 20, 5], "tapa_mm": [35.5, 20, 2], "reborde_al_eje_mm": 1.8, "cabeza_d_mm": 4.0,
-              "tornillos": "2 × M2x6 en plástico", "comun_mm3": 0.3758},
+              "tornillos": "2 × M2x6 in plastic", "comun_mm3": 0.3758},
     "caso": "cabeza-contra-la-pieza-donde-rosca",
 }
 

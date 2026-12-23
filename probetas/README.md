@@ -287,7 +287,7 @@ their part by fingerprint).
 - Loads: the 100 g foot at 42 mm (default); `brazo_largo`, 500 g at 120 mm (g·0.5·0.12 = 0.59 N·m > 0.52); `justa`,
   1100 g at 42 mm (about 0.46 N·m: between the XL330's 0.42 and 0.52 N·m at 3.7 and 5 V).
 - `simula_rodilla_todo_medido` uses `_simula.ficha_toda_medida()`: the XL330 datasheet with each value as «medido»
-  (measured) and the note «SINTÉTICO de prueba… no se ha medido» (synthetic, for testing… not measured), plus a declared
+  (measured) and the note «SYNTHETIC, for testing … it was not measured», plus a declared
   centre of mass, and the mass of each screw (0.3 g). It is not a real measurement: it checks that with everything
   measured simula can give «pasa».
 - The C0 test specimens in the table (`conjunto_rodilla*.py`, `conjunto_dos_piezas.py`) were the `encaja` ones; the
