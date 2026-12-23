@@ -100,8 +100,8 @@ class MismoObjetoColgandoYDePie(C.ConCarpeta):
     def test_mismos_a_mirar_por_papel_y_coeficientes_de_las_uniones_en_bloqueo(self):
         fc, _ = C.sana(c=colgando())
         fp, _ = C.sana(c=de_pie())
-        rc = self.con(fc, nombre="colgando")[0]
-        rp = self.con(fp, nombre="pie")[0]
+        rc, sc = self.con(fc, nombre="colgando")
+        rp, sp = self.con(fp, nombre="pie")
 
         def claves(rec):
             return {(a["tipo"], a.get("pieza") or str(a.get("corte")) if a["tipo"] != "material_sin_contrastar"
@@ -118,13 +118,13 @@ class MismoObjetoColgandoYDePie(C.ConCarpeta):
             self.assertNotIn("solo lleva el peso", textos)
             self.assertNotIn("hiperestático", textos)
 
-        def minimos(rec):              # el menor coeficiente de cada unión en bloqueo (el que manda: el del par)
+        def minimos(rec, salida):      # el menor coeficiente de cada unión en bloqueo (el que manda: el del par)
             out = {}
-            for u in rec["datos"]["uniones"]:
+            for u in C.filas(rec, salida)["uniones"]:
                 if u["caso"] == "bloqueo_rodilla" and u["coeficiente"] is not None:
                     out[u["union"]] = min(out.get(u["union"], math.inf), u["coeficiente"])
             return out
-        mc, mp = minimos(rc), minimos(rp)
+        mc, mp = minimos(rc, sc), minimos(rp, sp)
         self.assertEqual(sorted(mc), sorted(mp))
         # las que llevan el par (la salida y el cuerpo: plato_n y frente_n), casi iguales; las del apoyo (la rueda
         # loca) no llevan par, solo el peso que cuelga, y sus coeficientes (cientos) siguen a ese peso
@@ -224,7 +224,7 @@ class RuedaLoca(C.ConCarpeta):
         lanzar = self.t / "lanzar_apoyo"
         self.dejar(f, lanzar)
         entradas, extra = C.entradas_de(P2.PETICION_AGUANTA)
-        rec = self.correr(entradas, extra, nombre="apoyo", lanzar=lanzar)[0]
+        rec, _, salida = self.correr(entradas, extra, nombre="apoyo", lanzar=lanzar)
         self.assertNotEqual(rec["veredicto"], "rechazado", rec["mensaje"])
         caso = next(x for x in rec["datos"]["casos"] if x["id"] == "bloqueo_rodilla")
         [k] = [x for x in caso["cortes"] if x["entre"] == ["cadera", "servo_cadera"]]
@@ -235,7 +235,7 @@ class RuedaLoca(C.ConCarpeta):
         self.assertGreater(abs(m), 0.4)                      # el par de bloqueo de la rodilla (0,5 N·m) va en él
 
         def cortante(union):
-            return next(u["cortante_n"] for u in rec["datos"]["uniones"]
+            return next(u["cortante_n"] for u in C.filas(rec, salida)["uniones"]
                         if u["union"] == union and u["caso"] == "bloqueo_rodilla" and u["modo"] == "cizalla_tornillo")
         # A mano: el tornillo de la rueda loca, en el eje, solo lleva la fuerza del corte (el peso de lo que cuelga,
         # a lo largo de −Z, perpendicular a su eje): ni el par de bloqueo ni nada a lo largo del eje de la junta

@@ -58,7 +58,7 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
         declarados = {c["codigo"]: (c["veredicto"], c["frase"], c.get("que_si_funcionaria"))
                       for c in C.DECLARACION["codigos"]}
         self.assertEqual(CODIGOS, declarados)
-        self.assertEqual(len(CODIGOS), 23)
+        self.assertEqual(len(CODIGOS), 24)
 
     def test_la_precedencia_tiene_cada_codigo_una_vez_con_los_que_paran_delante(self):
         self.assertEqual(len(PRECEDENCIA), len(set(PRECEDENCIA)))
@@ -67,6 +67,11 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
         self.assertEqual(list(PRECEDENCIA[:len(paran)]), paran)
         self.assertEqual(PRECEDENCIA[-5:], ("union_no_aguanta", "seccion_no_aguanta", "zona_sin_calcular", "aguanta_sin_contrastar",
                                             "aguanta"))
+
+    def test_ningun_codigo_es_uno_de_los_del_nucleo(self):
+        """El mismo nombre con dos remedios distintos: quien lo lea hace lo que dice el otro."""
+        nucleo = json.loads((C.CONTRATOS / "nucleo" / "codigos.json").read_text(encoding="utf-8"))["codigos"]
+        self.assertEqual({c["codigo"] for c in nucleo} & set(CODIGOS), set())
 
     def test_el_alcance_dice_lo_que_la_concentracion_no_cubre(self):
         """D-174: lo que sigue sin cubrir va en cada recibo, también en los que se paran antes de calcular."""

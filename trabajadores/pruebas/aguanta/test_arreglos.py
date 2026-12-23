@@ -162,9 +162,9 @@ class Rebaje(C.ConCarpeta):
 
     def test_rebaje_anular_de_medio_milimetro_bajo_el_plato(self):
         r = R.replace(PA.SANA, rebaje_r=(8.5, 13.5), rebaje_z1=7.0)            # z de 6,5 a 7,0 bajo el plato
-        rec = self.con(C.sana(r=r)[0], nombre="rebaje")[0]
+        rec, salida = self.con(C.sana(r=r)[0], nombre="rebaje")
         self.assertEqual(rec["codigo"], "union_no_aguanta", rec["mensaje"])
-        bordes = [x for x in rec["datos"]["uniones"] if x["modo"] == "distancia_al_borde" and x["union"] == "plato_1"]
+        bordes = [x for x in C.filas(rec, salida)["uniones"] if x["modo"] == "distancia_al_borde" and x["union"] == "plato_1"]
         e = 8.5 - 6.0                          # el borde del rebaje (r = 8,5) menos el radio del círculo de tornillos
         self.assertTrue(bordes)
         for x in bordes:

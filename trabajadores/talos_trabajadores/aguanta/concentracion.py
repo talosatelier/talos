@@ -333,9 +333,13 @@ def _tramos(poligonos: list, a, b) -> list:
             c = np.asarray(y.coords, dtype=float)
             q = sorted(float(np.linalg.norm(z - a)) for z in (c[0], c[-1]))
             out.append(q)
-    out.sort()
+    return _juntos(out)
+
+
+def _juntos(trozos: list) -> list:
+    trozos.sort()
     juntos = []
-    for x in out:
+    for x in trozos:
         if juntos and x[0] - juntos[-1][1] < 1e-6:
             juntos[-1][1] = max(juntos[-1][1], x[1])
         else:
@@ -354,14 +358,25 @@ def _sin_otros_huecos(perfil: list) -> list:
     return [Polygon(g.exterior.coords, [h.coords for h in g.interiors if h.distance(q) <= 3 * PELO_MM]) for g in perfil]
 
 
-def _vertical(perfil: list, t: float, w: float):
-    """El trozo de material [abajo, arriba] (coordenada w) que contiene la altura w en la recta t = cte; None si ahí no
-    hay material."""
-    for a, b in _tramos(perfil, (t, w - LEJOS_MM), (t, w + LEJOS_MM)):
-        a, b = a - LEJOS_MM + w, b - LEJOS_MM + w
-        if a - 1e-9 <= w <= b + 1e-9:
-            return a, b
-    return None
+def _verticales(perfil: list, ts: list, w: float) -> list:
+    """Por cada t, el trozo de material [abajo, arriba] (coordenada w) que contiene la altura w en la recta t = cte; None si
+    ahí no hay material. Los de `_tramos`, con todas las rectas de una vez."""
+    import shapely
+    rectas = shapely.linestrings([[(t, w - LEJOS_MM), (t, w + LEJOS_MM)] for t in ts])
+    trozos: list = [[] for _ in ts]
+    for g in perfil:
+        partes, de = shapely.get_parts(shapely.intersection(rectas, g), return_index=True)
+        vale = (shapely.get_type_id(partes) == 1) & ~shapely.is_empty(partes)
+        partes = partes[vale]
+        cabos = np.stack([shapely.get_coordinates(shapely.get_point(partes, k)) for k in (0, -1)], axis=1)
+        for i, c in zip(de[vale], cabos):
+            a = np.array([ts[i], w - LEJOS_MM], dtype=float)
+            trozos[i].append(sorted(float(np.linalg.norm(z - a)) for z in c))
+    out = []
+    for x in trozos:
+        juntos = [(a - LEJOS_MM + w, b - LEJOS_MM + w) for a, b in _juntos(x)]
+        out.append(next(((a, b) for a, b in juntos if a - 1e-9 <= w <= b + 1e-9), None))
+    return out
 
 
 def medir(corte, p, normal, t, e, radio: float) -> Sitio | None:
@@ -382,14 +397,15 @@ def medir(corte, p, normal, t, e, radio: float) -> Sitio | None:
     pelo = PELO_MM if viva else min(PELO_MM, radio / 20)
     # A cada lado del punto y cada vez más lejos, el material que hay justo debajo de él: (cuánto lejos, abajo, arriba)
     lados = []
+    pasos = [2 * pelo]
+    while pasos[-1] * 1.35 < ALCANCE_MM:
+        pasos.append(pasos[-1] * 1.35)
     for sg in (-1.0, 1.0):
-        paso, vistos = 2 * pelo, []
-        while paso < ALCANCE_MM:
-            x = _vertical(perfil, sg * paso, -pelo)
+        vistos = []
+        for paso, x in zip(pasos, _verticales(perfil, [sg * paso for paso in pasos], -pelo)):
             if x is None:
                 break
             vistos.append((paso, x[0], x[1]))
-            paso *= 1.35
         lados.append(vistos)
     if not lados[0] and not lados[1]:
         return None

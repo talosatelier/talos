@@ -698,6 +698,35 @@ mod pruebas {
         assert!(sin["datos"]["filas"].get("mas_justa").is_none(), "{sin}");
     }
 
+    /// `aguanta` 0.7.0 trae de cada unión su peor fila; `sin_calcular` dice que otra no tiene número (encargo 5b, M1).
+    #[test]
+    fn de_aguanta_no_sale_una_union_con_algo_sin_calcular() {
+        let catalogo = crate::declaracion::Catalogo::cargar(None).unwrap();
+        let orden = catalogo.buscar("aguanta").unwrap();
+        let union = |id: &str, coeficiente: Value, solicitacion: f64| {
+            json!({ "union": id, "caso": "c", "modo": "aplastamiento", "coeficiente": coeficiente,
+                    "solicitacion": solicitacion, "filas": 10, "relleno": "x".repeat(300) })
+        };
+        let mut tapada = union("tapada", json!(1.5), 3.0);
+        tapada["sin_calcular"] = json!(2);
+        // La primera de sus filas sin número no tiene nada que aguantar; otra, sí.
+        let mut toda = union("toda", Value::Null, 0.0);
+        toda["sin_calcular"] = json!(4);
+        let uniones = json!([
+            union("bien", json!(2.0), 3.0),
+            tapada,
+            union("quieta", Value::Null, 0.0),
+            toda
+        ]);
+        let mut r = recibo(json!({ "uniones": uniones }));
+        r["orden"] = json!("aguanta");
+        r["version_orden"] = json!(orden.declaracion.version);
+        r["umbrales"] = json!({ "coeficiente_min": { "valor": 1.0, "origen": "propuesta" } });
+        let c = en_corto(&r, Some(orden), json!({}));
+        assert_eq!(c["datos"]["uniones"]["filas"], json!([tapada, toda]), "{c}");
+        assert_eq!(c["datos"]["uniones"]["al_detalle"], json!(2));
+    }
+
     #[test]
     fn con_otra_version_de_la_orden_o_sin_declaracion_los_datos_van_enteros() {
         let datos = json!({ "filas": [fila("bien", json!(9))] });

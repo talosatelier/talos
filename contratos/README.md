@@ -9,8 +9,8 @@
 | `conjunto.schema.json` | The **assembly** (`talos-conjunto/1`): printed parts, bought components, connections, joints (v0.10: `actuador_cuerpo_en`), clearances, assembly steps and loads |
 | `ejemplos/conjunto_rodilla.json` | An example assembly: the knee of slice 2, with the real fixings from the servo's datasheet (thigh and tibia, not designed) |
 | `ficha.schema.json` | The **datasheet** of a bought component (`talos-ficha/1`, D-051): each value with its provenance, the envelope as simple shapes, fixings, actuator and (v0.9) the `zonas` it needs kept free. The datasheets live in `fichas/` (today, `xl330-m288-t.json`) |
-| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b and 0.5.1 since brief 4; `simula` and `aguanta` 0.2.0 since D2; `simula` 0.2.1 since F2b and 0.2.2 since brief 4; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13 and 0.6.0 since C14), all four implemented (`aguanta` in C6) |
-| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 27, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
+| `ordenes/{medir,encaja,simula,aguanta}.json` | The four commands of slice 2 (0.1.0; `encaja` 0.2.0 since C3-A, 0.3.0 since D1, 0.4.0 since D2, 0.4.1 since D5b, 0.5.0 since F2b, 0.5.1 since brief 4 and 0.5.2 since brief 6; `simula` and `aguanta` 0.2.0 since D2; `simula` 0.2.1 since F2b and 0.2.2 since brief 4; `aguanta` 0.2.1 since D5b, 0.3.0 since C11, 0.4.0 since C12, 0.5.0 since C13, 0.6.0 since C14 and 0.7.0 since brief 5), all four implemented (`aguanta` in C6) |
+| `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 28, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `cargas.schema.json` | The **loads file** (`talos-cargas/1`): what `simula` leaves in `salida/cargas.json` for `aguanta` |
 | `ejemplos/cargas_rodilla.json` | The loads file of the knee from `probetas/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
 | `materiales.schema.json` | The **materials table** (`talos-materiales/1`) of `aguanta`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`fuente` or `probeta`) and its source, and whether it is confirmed with a test specimen. The default one ships with the command (`trabajadores/talos_trabajadores/aguanta/materiales.json`: PLA and PETG from the Bambu Lab datasheets) |
@@ -626,6 +626,45 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
   not checked (`alcance.no_cubre`). The verdict does not change.
 - **New cases:** `cabeza-sobre-un-componente`, `agujero-de-paso-declarado` and
   `salida-del-servo-contra-sus-tornillos`.
+
+## What v0.19 fixes (brief 6: the head against the printed part it threads into; `encaja` 0.5.2)
+
+- **The head of a screw is also checked against the printed part it threads into** (the last of `une`, without a nut).
+  Until 0.5.1 the whole screw was left out of that pair, because its shank goes into the material on purpose: a rim of that
+  part inside the head gave «encaja», and the assembly step came out free. Now a common volume above the tolerance, the same
+  as with any other printed part, is `choque_montado`; along its assembly step, `no_se_puede_montar`, and also if at the
+  end of the path the box of the head is still inside the part. It is a failure and not «to review»: the STEP (or the STL)
+  of a printed part is its real shape, unlike the shapes of a datasheet.
+- **When rotating there is nothing new to check:** a connection puts the screw and the part it threads into in the same
+  rigid group, so no joint moves one with respect to the other.
+- **The shank against that part is still not checked,** and `alcance.no_cubre` now says so: neither whether it clashes nor
+  whether it has left the part at the end of its step. How much thread and which pilot hole it needs is for `aguanta`.
+- A countersunk head is still not modelled (`cabeza_sin_modelar`), and a head that touches the part at 0 mm, on its face or
+  in a recess of its own diameter, does not clash. With the part in STL, a recess with 0.01 mm of clearance or less cannot be
+  decided (`volumen_sin_decidir`), as with the other parts.
+- An assembly without any of this gets the same 0.5.1 receipt, with the new version and that line in `no_cubre`.
+- **New case:** `cabeza-contra-la-pieza-donde-rosca`.
+
+## What v0.20 adds (brief 5: the receipt of a whole robot fits; `aguanta` 0.7.0)
+
+- **One row per connection.** `datos.uniones` carried one row per screw, case and mode: 600 with 3 servos, 1,600 with 5
+  (92 % of the 1 MiB a worker's receipt may take) and 7.6 MB with 15, which ended in `caida` with the calculation lost. Now
+  each connection brings its worst row (the lowest `coeficiente`; if equal, the first) and `filas`, how many it has. The
+  verdict, the code and the message come from all of them, as before.
+- **What has no number is said too.** A screw that threads into a component has no `coeficiente` in `arrancamiento`, so the
+  worst row of its connection is usually another one. If any row has something to withstand and no number, the connection
+  says how many in `sin_calcular`, and over MCP it is not among the ones that are only counted. `rosca_sin_dato` (to review)
+  gives the pull that thread has to take, the largest of all the cases, and in which one: `axil_n`, `caso` and its text.
+- **All the rows, in a file.** `datos.todas_las_filas`: path (`salida/filas.json`) and fingerprint of a file with the
+  receipt's lists whole: `uniones`, `secciones`, `casos`, `a_mirar` and `zonas_sin_calcular`.
+- **If it still does not fit,** `secciones` brings only the worst of each part (with `filas`) and `casos` goes without
+  `cortes`; a receipt that fits does not change in that. And if not even so, `recibo_demasiado_grande` (`no_evaluable`) says so,
+  with what came out and where it is: the lists go empty in the receipt and the file has them.
+- **Old receipts** (up to 0.6.0) have no `filas` or `todas_las_filas`: all their rows are in `datos.uniones`.
+- **No new case in the table:** `recibo_demasiado_grande` needs a robot of some 60 servos (64, with the lists of a measured
+  one of 15 and every joint in the posture of every case). It is tested with the limit lowered
+  (`trabajadores/pruebas/aguanta/test_recibo_grande.py`). That receipt, without lists, is not measured again: with
+  thousands of parts it would not fit either, and it would end in `caida`.
 
 ## Rules
 

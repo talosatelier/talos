@@ -146,6 +146,7 @@ def dudas(filas: list, los_huecos: list):
         if len(cs) < 3 or len(cs) < len(h.cortes):
             continue
         props = [c.rama.calc_maciza().propiedades() for c, _ in cs]
+        torsion = [c.rama.k_torsion_maciza or SE.k_torsion_maciza(c.rama.maciza) for c, _ in cs]
         s = np.array([c.altura for c, _ in cs])
         for q in range(max(len(f["maciza"]["campos"]) for _, f in cs)):
             campos = [f["maciza"]["campos"][min(q, len(f["maciza"]["campos"]) - 1)] for _, f in cs]
@@ -158,7 +159,7 @@ def dudas(filas: list, los_huecos: list):
                 a_lo_ancho = abs(k[0]) + abs(float(k[1] @ h.w)) * float(np.abs(p.vertices @ h.w).max())
                 escala = p.area / f["area_mm2"]
                 sigue = max(0.0, float(sigma[i]) - a_lo_ancho - f.get("ventana_mpa", 0.0)) * escala
-                retuerce = abs(float(par[i] @ otra)) * float(tangente[i]) / SE.k_torsion_maciza(f["corte"].rama.maciza) * escala
+                retuerce = abs(float(par[i] @ otra)) * float(tangente[i]) / torsion[i] * escala
                 if sigue > f.get("duda_mpa", 0.0) or retuerce > f.get("duda_tau_mpa", 0.0):
                     f["duda_mpa"] = max(sigue, f.get("duda_mpa", 0.0))
                     f["duda_tau_mpa"] = max(retuerce, f.get("duda_tau_mpa", 0.0))
