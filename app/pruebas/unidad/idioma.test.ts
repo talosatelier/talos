@@ -164,6 +164,19 @@ test('no queda español escrito a mano en lo que ve la persona (src/ y electron/
   for (const f of Object.keys(FICHEROS)) assert.ok(statSync(join(RAIZ, f)).isFile(), `${f} ya no está`)
 })
 
+test('no label is written by hand and no number has a comma whatever the language: both go through src/idioma', () => {
+  const bad: string[] = []
+  for (const f of fuentes()) {
+    const r = relative(RAIZ, f).split('\\').join('/')
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      const label = /setAttribute\('(?:aria-label|title|alt|placeholder)', *['"`]/.test(line) || (r.endsWith('.tsx') && /\s(?:aria-label|title|alt|placeholder)="[^"]*\p{L}{2}/u.test(line))
+      const comma = /replace\('\.', ','\)/.test(line) && !/idioma\(\) === 'es'/.test(line)
+      if (label || comma) bad.push(`${r}:${i + 1}: ${line.trim().slice(0, 100)}`)
+    })
+  }
+  assert.deepEqual(bad, [])
+})
+
 test('el detector ve el español donde está (cadenas y texto de JSX) y no en el inglés, los comentarios, las expresiones regulares ni el código', () => {
   const fuente = [
     "// un comentario que no se traduce",

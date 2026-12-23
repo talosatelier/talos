@@ -14,7 +14,7 @@ import { matrizColocacion, type Colocacion, type Vec3 } from '../dominio/colocac
 import { deformar, escalaCotejada, flechaDeCarga, indicesDeColor, ladoMayor, textoDeCarga, type Escala, type SimulacionArmada } from '../dominio/simulacion.ts'
 import type { CargaAplicada, PresentacionSimulacion } from '../api/tipos.ts'
 import { TURBO_SRGB } from '../dominio/turbo.ts'
-import { t as tr } from '../idioma/idioma.ts'
+import { numero, t as tr } from '../idioma/idioma.ts'
 
 export type TipoCuerpo = 'pieza' | 'componente' | 'tornillo'
 export type Vista = 'frente' | 'lado' | 'planta' | 'iso'
@@ -445,7 +445,7 @@ export class Visor {
     host.appendChild(this.gizmo)
     this.regla = document.createElement('div')
     this.regla.className = 'visor-regla'
-    this.regla.setAttribute('aria-label', 'Escala')
+    this.regla.setAttribute('aria-label', tr('visor.escala'))
     host.appendChild(this.regla)
 
     this.lienzo.addEventListener('pointerdown', this.alBajar)
@@ -1900,7 +1900,7 @@ export class Visor {
     const px = largo / mmPorPx
     this.regla.style.setProperty('--largo', `${px.toFixed(1)}px`)
     this.regla.dataset.mm = String(largo)
-    this.regla.textContent = `${String(largo).replace('.', ',')} mm`
+    this.regla.textContent = `${numero(largo)} mm`
   }
 
   private readonly alBajar = (e: PointerEvent): void => {

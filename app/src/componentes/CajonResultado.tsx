@@ -126,7 +126,7 @@ export function CajonResultado({ resumen, entero, error, viejo, noCoinciden, alV
         )}
 
         <div className="rotulo-gris">{t('cajon.datos')}</div>
-        {r ? <div className="arbol" data-arbol><Arbol valor={r.datos} nombre="datos" /></div> : <p className="cajon__texto">{error ?? t('cajon.leyendo')}</p>}
+        {r ? <div className="arbol" data-arbol><Arbol valor={r.datos} nombre="data" /></div> : <p className="cajon__texto">{error ?? t('cajon.leyendo')}</p>}
 
         <div className="rotulo-gris">{t('cajon.deEste')}</div>
         <dl className="propiedades">
