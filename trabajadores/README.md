@@ -682,6 +682,7 @@ is not exported: MuJoCo reads `range="0 0"` as «no limits».
 | `libre.py` | The same robot with nothing holding its base, for `--base-libre` and `--entrenable` |
 | `entrenable.py`, `juez_entrenable.py` | `entrenable.json`, and who reads it back and compares it |
 | `exportado.py`, `__main__.py` | `exportado.json` and the command |
+| `judge_exported.py` | Reads `exportado.json` back from disk, the last thing before it is put in place, and compares the numbers a simulation takes from it |
 
 **Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
 the other is already done in every number and every mesh, not as the base's `quat`: Isaac Sim 5.1 loses the turn of a body
@@ -695,6 +696,12 @@ pair when the base is fixed to the world), each with its reason in `excluidos`. 
 joint turns, one entry per run of angles: with `excluido: false` they push each other; with `excluido: true` they were
 already touching with the joints at zero, so in the simulator they go through each other. Two bodies held by a joint are
 not looked at: MuJoCo does not collide them, except with the base.
+
+**Who reads `exportado.json` back.** `judge_exported.py` compares, with the datasheets, the robot and what the other judges measured,
+`paso.s`, every number and source in `motores` and, with the base free, `base` and `envolvente_corta_mm`; in `entrenable.json`, `origen`:
+the version, and that its assumptions carry the fingerprint of the declaration, each load and each pair that pushes each other when it
+stands. It also looks at whether the header of the USD asks for RK4 when some motor has no damping. Nobody reads back the rest: masses,
+volumes, loads, `al_girar`, `avisos` and whether each sentence is true.
 
 **What each motor does.** If its datasheet carries `actuador.dinamica` (today, the XL330-M288-T's: numbers measured and published
 by Rhoban, [BAM](https://github.com/Rhoban/bam), not by TALOS), its joint gets them, and `exportado.json` lists them in `motores`

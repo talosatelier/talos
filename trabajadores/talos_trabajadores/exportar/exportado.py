@@ -224,6 +224,18 @@ def para_entrenar(x: dict, dicho) -> dict:
             "comprobado": [*x["comprobado"], DE_ENTRENAR]}
 
 
+def read_back(x: dict) -> dict:
+    """`x`, saying what judge_exported.py is going to compare of it. A robot with the base fixed and no motor measured says what it said
+    before there was one."""
+    looked_at = [t for key, t in (("motores", "`motores`"), ("base", "`base` and `piezas[].envolvente_corta_mm`"),
+                                  ("entrenable", "`entrenable` and the `origen` of `entrenable.json`")) if key in x]
+    if not looked_at:
+        return x
+    return {**x, "comprobado": [*x["comprobado"], f"this file, read back from the disk: `paso.s`, {', '.join(looked_at)}, against the datasheets, "
+                                                  "the robot and what was measured of it. Nobody reads back the rest: the other numbers and "
+                                                  "the sentences"]}
+
+
 # ---- los motores que traen en su ficha cómo se mueven (`actuador.dinamica`) ------------------------------------------
 QUE_MOTORES = ("Los números con que va cada motor que trae en su ficha cómo se mueve, vistos en su eje de salida. Van en la junta y ya "
                "están en el fichero: un simulador con su propio modelo del motor no tiene que sumarlos a los suyos. La "

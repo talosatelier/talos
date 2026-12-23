@@ -87,6 +87,23 @@ def mezcla() -> dict:
     return {**f, **PA.simulacion(f, {**PETICIONES["pata"], "fichas": [P2.FICHA_SERVO, "fichas/medido.json"]})}
 
 
+def measured_biped(measured: tuple) -> dict:
+    """The biped of the tests, with those servos measured."""
+    f = {k: v for k, v in bipedo().items() if k not in (SIMULA, PA.CARGAS)}
+    c = json.loads(f[CONJUNTO])
+    datasheet = json.loads(f[c["componentes"][0]["ficha"]])
+    datasheet["actuador"]["dinamica"] = dinamica()
+    datasheet["fuentes"].append(next(x for x in json.loads(R.texto_ficha())["fuentes"] if x["id"] == "bam"))
+    f["fichas/measured.json"] = R.texto_json(datasheet)
+    for x in c["componentes"]:
+        if x["id"] in measured:
+            x["ficha"] = "fichas/measured.json"
+    f[CONJUNTO] = R.texto_json(c)
+    ask = {**PETICIONES["cadena"], "solidos": [p["solido"] for p in c["piezas"]], "fichas": sorted({x["ficha"] for x in c["componentes"]}),
+           "medidas": [k for k in f if k.startswith("medidas/")]}
+    return {**f, **PA.simulacion(f, ask), "para_entrenar.json": R.texto_json(declaracion())}
+
+
 def juntas_de(camino: Path) -> tuple:
     """(la etapa, que tiene que seguir viva, {junta: prim})."""
     s = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))
@@ -272,28 +289,11 @@ class MotorsAndBase(ConProyecto):
     """What is said about the motors and what is said about the base, together: three kinds of robot by three ways of exporting it."""
     WAYS = {"fixed": None, "free": {"base_libre": True}, "trainable": {"entrenable": "para_entrenar.json"}}
 
-    @staticmethod
-    def biped(measured: tuple) -> dict:
-        """The biped of the tests, with those servos measured."""
-        f = {k: v for k, v in bipedo().items() if k not in (SIMULA, PA.CARGAS)}
-        c = json.loads(f[CONJUNTO])
-        datasheet = json.loads(f[c["componentes"][0]["ficha"]])
-        datasheet["actuador"]["dinamica"] = dinamica()
-        datasheet["fuentes"].append(next(x for x in json.loads(R.texto_ficha())["fuentes"] if x["id"] == "bam"))
-        f["fichas/measured.json"] = R.texto_json(datasheet)
-        for x in c["componentes"]:
-            if x["id"] in measured:
-                x["ficha"] = "fichas/measured.json"
-        f[CONJUNTO] = R.texto_json(c)
-        ask = {**PETICIONES["cadena"], "solidos": [p["solido"] for p in c["piezas"]], "fichas": sorted({x["ficha"] for x in c["componentes"]}),
-               "medidas": [k for k in f if k.startswith("medidas/")]}
-        return {**f, **PA.simulacion(f, ask), "para_entrenar.json": R.texto_json(declaracion())}
-
     def test_both_things_are_said_whatever_the_motors_and_the_base(self):
         servos = ("s_cadera_i", "s_cadera_d", "s_tobillo_i", "s_tobillo_d")
         for motors, measured in (("all", servos), ("some", servos[:1]), ("none", ())):
             shutil.rmtree(self.p, ignore_errors=True)
-            self.poner(self.biped(measured))
+            self.poner(measured_biped(measured))
             for base, options in self.WAYS.items():
                 with self.subTest(motors=motors, base=base):
                     x = json.loads((self.hacer(None, False, "usd", options) / "exportado.json").read_bytes())

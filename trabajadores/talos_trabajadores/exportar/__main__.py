@@ -163,7 +163,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     robot sea el de `simula`. `suelto`: sin sujetar la base; `dicho`: lo de entrenable.leer."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
-    from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
+    from . import choques, exportado, judge_exported, juez, mallas, mjcf, paso, proyecto, robot
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
     if dicho is not None:
@@ -198,7 +198,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             from . import juez_usd, usd
             rutas = usd.escribir(escrito, sitio / mjcf.MALLAS, nueva / "robot.usdc")
         _fase("comprobando")
-        modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
+        modelo, cortas = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos]), None
         if suelto:
             juez.ritmo_suelto(xml, r.paso_s)
             base = next(n for n, cu in escrito.cuerpos.items() if cu.padre is None)
@@ -222,7 +222,8 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
             juez_entrenable.juzgar(nueva, o, dicho, giro)
             x = exportado.para_entrenar(x, dicho)
         shutil.rmtree(sitio)
-    exportado.guardar(nueva, x)
+    exportado.guardar(nueva, exportado.read_back(x))
+    judge_exported.judge(nueva, o, modelo, cortas, dicho, carpeta)
 
 
 def _excluir(r, tocan: dict) -> list:
