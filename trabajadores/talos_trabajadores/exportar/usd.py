@@ -21,7 +21,7 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
-from pxr import Gf, Tf, Usd, UsdGeom, UsdPhysics, Vt
+from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics, Vt
 from scipy.spatial.transform import Rotation
 
 from ..simula import modelo as MO
@@ -33,6 +33,14 @@ COMENTARIO = ("Exportado por TALOS: una demostración, no una prueba (exportado.
               "girado para que la gravedad vaya hacia -Z. No lleva ni el paso de tiempo ni el integrador: el paso, en "
               "exportado.json («paso»); en Newton, SolverMuJoCo(model, integrator=\"rk4\"): con el de serie, una pata soltada "
               "ganó energía ella sola, hasta 21 veces la que tenía.")
+# con todos los motores medidos (`actuador.dinamica` en su ficha), el integrador da igual
+COMENTARIO_MEDIDO = ("Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). El "
+                     "conjunto, girado para que la gravedad vaya hacia -Z. No lleva el paso de tiempo: en exportado.json («paso»). "
+                     "Cada junta lleva la inercia, el rozamiento y la amortiguación de su motor (exportado.json, «motores»), para "
+                     "Newton y para PhysX: un simulador que ponga los suyos encima no tiene que sumarlos.")
+# with only some of them measured, the first comment and this
+SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; exportado.json, «motores»): a simulator that "
+                 "puts its own on those must not add them.")
 
 
 def version() -> str:
@@ -63,7 +71,8 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     UsdGeom.SetStageUpAxis(etapa, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(etapa, 1.0)
     UsdPhysics.SetStageKilogramsPerUnit(etapa, 1.0)
-    etapa.GetRootLayer().comment = COMENTARIO
+    medidos = [cu.junta.dinamica is not None for cu in r.cuerpos.values() if cu.junta is not None]
+    etapa.GetRootLayer().comment = COMENTARIO_MEDIDO if medidos and all(medidos) else COMENTARIO + SOME_MEASURED * any(medidos)
     raiz = f"/{_nombre({'escena'}, r.nombre)}"
     robot = UsdGeom.Xform.Define(etapa, raiz).GetPrim()
     robot.SetDisplayName(r.nombre)
@@ -151,9 +160,28 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
         motor = UsdPhysics.DriveAPI.Apply(giro.GetPrim(), "angular")
         motor.CreateTypeAttr("force")
         motor.CreateTargetPositionAttr(0.0)
-        motor.CreateStiffnessAttr(j.par / MO.KP_GRADOS)
+        motor.CreateStiffnessAttr(j.par / (j.dinamica.grados if j.dinamica else MO.KP_GRADOS))
         motor.CreateDampingAttr(0.0)
         motor.CreateMaxForceAttr(j.par)
+        if j.dinamica is not None:
+            _dinamica(giro.GetPrim(), j.dinamica)
+
+
+def _dinamica(prim, d):
+    """Cómo se mueve el motor, en la junta y no en su DriveAPI: ahí la amortiguación cuenta dentro del par máximo, y con el motor a
+    tope no frena nada. Cada simulador lee lo suyo, y ninguno lo de otro: Newton, `newton:*`; Newton 1.0.0, la amortiguación solo de
+    `mjc:damping`; Isaac Sim, `physxJointAxis:angular:*`. usd-core no trae esos esquemas: se escriben por su nombre."""
+    por_grado = math.radians(d.amortigua)                          # N·m·s por grado; solo MuJoCo la quiere por radián
+    for esquema, valores in (
+            ("NewtonJointAPI", {"newton:armature": d.inercia, "newton:friction": d.seco, "newton:damping": por_grado,
+                                "mjc:damping": d.amortigua}),
+            ("PhysxJointAxisAPI:angular", {"physxJointAxis:angular:armature": d.inercia,
+                                           "physxJointAxis:angular:staticFrictionEffort": d.seco,
+                                           "physxJointAxis:angular:dynamicFrictionEffort": d.seco,
+                                           "physxJointAxis:angular:viscousFrictionCoefficient": por_grado})):
+        prim.AddAppliedSchema(esquema)
+        for nombre, valor in valores.items():
+            prim.CreateAttribute(nombre, Sdf.ValueTypeNames.Float, False).Set(float(valor))
 
 
 def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):

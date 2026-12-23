@@ -1,6 +1,7 @@
 """El juez de cada `robot.usdc`: lo lee del disco con usd-core y lo compara con el `robot.Robot` del que salió, sin usar nada de
 quien lo escribe (`usd.py`), y cada forma, además, con su sólido de OCCT, que lee y coloca `juez.py` y no quien malla. Que las
-masas, las juntas y los motores de ese Robot son los de «Se sostiene» lo mira antes `juez.py`, con MuJoCo.
+masas, las juntas y los motores de ese Robot son los de «Se sostiene» lo mira antes `juez.py`, con MuJoCo. Cómo se mueve cada motor
+se mira contra su ficha, no contra ese Robot.
 
 Primero, que lo escrito sea lo que se lee: nada apagado, sin definir, con variantes o con otro valor en otro instante, ni nada de
 otro fichero. Luego va de arriba abajo y no deja nada sin nombrar: cada cosa tiene que ser del tipo que toca, con los esquemas y
@@ -20,7 +21,7 @@ from ..comun.codigos import Parada
 from ..comun.demostracion import Fallo
 from ..simula import modelo as MO
 from .juez import (BORDES, ESQUINAS, FORMA_MM, MUESTRA, _a_la_superficie, _cierra, _mal, _matriz, es_la_de_occt, matriz_del_giro,
-                   piezas, solidos)
+                   motores, piezas, solidos)
 
 # USD guarda casi todo en números de 32 bits, que redondean como mucho a 6e-8 de su valor (2⁻²⁴)
 REDONDEO = 2.0 ** -23
@@ -39,6 +40,13 @@ CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
 MASA = ("physics:mass", "physics:centerOfMass", "physics:diagonalInertia", "physics:principalAxes")
 MARCOS = ("physics:body0", "physics:body1", "physics:localPos0", "physics:localPos1", "physics:localRot0", "physics:localRot1")
 MOTOR = tuple(f"drive:angular:physics:{a}" for a in ("type", "targetPosition", "stiffness", "damping", "maxForce"))
+# Lo de un motor que trae en su ficha cómo se mueve: atributo → (el campo de `juez.motores`, si va por grado y no por radián)
+DINAMICA = {"newton:armature": ("dof_armature", False), "newton:friction": ("dof_frictionloss", False),
+            "newton:damping": ("dof_damping", True), "mjc:damping": ("dof_damping", False),
+            "physxJointAxis:angular:armature": ("dof_armature", False),
+            "physxJointAxis:angular:staticFrictionEffort": ("dof_frictionloss", False),
+            "physxJointAxis:angular:dynamicFrictionEffort": ("dof_frictionloss", False),
+            "physxJointAxis:angular:viscousFrictionCoefficient": ("dof_damping", True)}
 SITIO = ("xformOpOrder", "xformOp:translate", "xformOp:orient")
 FORMA = ("extent", "primvars:displayColor")
 TIPOS = {"malla": ("Mesh", ("points", "faceVertexCounts", "faceVertexIndices", "subdivisionScheme", "orientation", "normals")),
@@ -53,12 +61,19 @@ def _cerca(a, b, margen: float = 0.0) -> bool:
     return a.shape == b.shape and bool((np.abs(a - b) <= margen + REDONDEO * np.abs(b)).all())
 
 
+def _esquemas(prim) -> list:
+    """Los que lleva aplicados, tal como están escritos: `GetAppliedSchemas` se calla los que usd-core no conoce, y los de Newton y
+    PhysX no los conoce."""
+    escritos = prim.GetMetadata("apiSchemas")
+    return escritos.GetAppliedItems() if escritos else []
+
+
 def _solo(prim, tipo: str, esquemas: tuple, atributos: tuple):
     """`prim` es de ese tipo y lleva esos esquemas y esos atributos, y ninguno más."""
     n = prim.GetDisplayName() or prim.GetName()
     if prim.GetTypeName() != tipo:
         raise _mal(f"{n} es {prim.GetTypeName() or 'nada'} y no {tipo}")
-    for tiene, toca in ((prim.GetAppliedSchemas(), esquemas), (prim.GetAuthoredPropertyNames(), atributos)):
+    for tiene, toca in ((_esquemas(prim), esquemas), (prim.GetAuthoredPropertyNames(), atributos)):
         for x in toca:
             if x not in tiene:
                 raise _mal(f"a {n} le falta {x}")
@@ -135,7 +150,7 @@ def juzgar(camino, r, o, hechas: dict):
     mundo = UsdGeom.XformCache()
     for n, cu in r.cuerpos.items():
         _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos))
-    _juntas(juntas, robot, dentro, r, mundo)
+    _juntas(juntas, robot, dentro, r, mundo, motores(o.L))
     suyas = piezas(o, hechas)
     _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo)
     _pares(dentro, r)
@@ -178,7 +193,7 @@ def _marco(prim, lado: int, cuerpo, mundo) -> tuple:
             _ejes(_valor(prim, f"physics:localRot{lado}")) @ m[:3, :3])
 
 
-def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
+def _juntas(carpeta, robot, cuerpos: dict, r, mundo, suyos: dict):
     if carpeta.GetName() != "juntas":
         raise _mal(f"en el USD sobra {carpeta.GetPath()}")
     _solo(carpeta, "Scope", (), ())
@@ -190,7 +205,7 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
         nombre = prim.GetDisplayName()
         if nombre:
             cu = con[nombre]
-            _giro(prim, cu.junta)
+            _giro(prim, cu.junta, suyos.get(nombre))
             quien, lados = f"la junta {nombre}", (cuerpos[cu.padre], cuerpos[cu.nombre])
             no_une = f"{quien} no une {cu.padre} con {cu.nombre}"
         else:
@@ -212,9 +227,10 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
             raise _mal(f"el cero de {nombre} no es el del conjunto" if nombre else "la junta fija mueve la base")
 
 
-def _giro(prim, j):
-    _solo(prim, "PhysicsRevoluteJoint", ("PhysicsDriveAPI:angular",),
-          (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR))
+def _giro(prim, j, motor: dict | None):
+    """`motor`: lo de `juez.motores` de esa junta, o None si su ficha no dice cómo se mueve."""
+    _solo(prim, "PhysicsRevoluteJoint", ("PhysicsDriveAPI:angular", *(("NewtonJointAPI", "PhysxJointAxisAPI:angular") if motor else ())),
+          (*MARCOS, "physics:axis", "physics:lowerLimit", "physics:upperLimit", *MOTOR, *(DINAMICA if motor else ())))
     limites = [_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")]
     if not limites[0] < limites[1]:
         raise _mal(f"los límites de {j.nombre} no la dejan girar")
@@ -223,10 +239,14 @@ def _giro(prim, j):
     tipo, consigna, rigidez, amortigua, par = (_valor(prim, a) for a in MOTOR)
     if (tipo, consigna, amortigua) != ("force", 0, 0):
         raise _mal(f"el motor de {j.nombre} no es de par, a cero y sin amortiguar")
-    if not _cerca(np.degrees(rigidez), j.par / np.radians(MO.KP_GRADOS)):                # de N·m/grado a N·m/rad
+    kp = motor["kp"] if motor else j.par / np.radians(MO.KP_GRADOS)
+    if not _cerca(np.degrees(rigidez), kp):                          # de N·m/grado a N·m/rad
         raise _mal(f"la rigidez de {j.nombre} no es la suya")
     if not _cerca(par, j.par):
         raise _mal(f"el par máximo de {j.nombre} no es el suyo")
+    for atributo, (campo, por_grado) in (DINAMICA if motor else {}).items():
+        if not _cerca(_valor(prim, atributo), np.radians(motor[campo]) if por_grado else motor[campo]):
+            raise _mal(f"en {j.nombre}, {atributo} no es lo de la ficha de su motor")
 
 
 def _pares(cuerpos: dict, r):

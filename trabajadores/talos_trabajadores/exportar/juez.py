@@ -1,6 +1,7 @@
 """El juez de cada exportación: lee `robot.xml` del disco con MuJoCo y lo compara con lo que tiene que ser, sin mirar cómo se
 escribió. De `modelo.xml` (el de `simula`, compilado), con el giro que se publica: cuerpos, juntas, actuadores, masas, centros,
-inercias, gravedad, opciones y el par que pide cada junta en varias posturas. De OCCT, dónde está cada forma y cuánto ocupa: lee
+inercias, gravedad, opciones y el par que pide cada junta en varias posturas. De la ficha de cada motor, si trae cómo se mueve, su
+inercia, sus rozamientos y su ganancia, que `modelo.xml` no lleva. De OCCT, dónde está cada forma y cuánto ocupa: lee
 y coloca él cada sólido, mira que sea el que pesó `medir` y vuelve a sacar su malla. Y por su cuenta, qué pares no se tienen que
 empujar y a qué ritmo oscila el robot.
 
@@ -98,9 +99,37 @@ def _sin_puntos(kg: float, c, i, puntos: list) -> tuple:
     return resto, centro, (i + steiner(kg, c) - sum(steiner(m, p) for m, p in puntos) - steiner(resto, centro))
 
 
-def como_simula(robot, modelo, giro, quitadas: list):
+def motores(L) -> dict:
+    """junta → {campo del modelo de MuJoCo: lo que tiene que valer} de cada motor que trae en su ficha cómo se mueve. Sacado aquí de
+    la ficha, sin mirar cómo lo hace quien escribe (`robot.dinamica_de`)."""
+    out = {}
+    for j in L.c["juntas"]:
+        d = L.fichas[j["actuador"]]["actuador"].get("dinamica")
+        if d is not None:
+            inercia, seco, viscoso, kt, ohmios, grados = (float(d[campo]["valor"]) for campo in (
+                "inercia_rotor_kgm2", "rozamiento_seco_nm", "rozamiento_viscoso_nms_rad", "kt_nm_a", "resistencia_ohm",
+                "error_a_par_maximo_grados"))
+            out[j["id"]] = {"dof_armature": inercia, "dof_frictionloss": seco, "dof_damping": viscoso + kt * kt / ohmios,
+                            "kp": L.bloqueos[j["id"]]["par"] * 180 / np.pi / grados}
+    return out
+
+
+def _con_motores(modelo, suyos: dict) -> dict:
+    """campo → (lo que tiene que valer en todo el modelo, el margen de cada número): lo de `modelo.xml`, exacto, menos lo de los
+    `motores`, que tiene que ser lo de su ficha."""
+    campos = ("dof_armature", "dof_frictionloss", "dof_damping", "actuator_gainprm", "actuator_biasprm")
+    out = {c: (getattr(modelo, c).copy(), np.zeros_like(getattr(modelo, c))) for c in campos}
+    for junta, x in suyos.items():
+        dof, i = modelo.joint(junta).dofadr[0], modelo.actuator(junta).id
+        for campo, donde, vale in (*((c, dof, x[c]) for c in campos[:3]), ("actuator_gainprm", (i, 0), x["kp"]),
+                                   ("actuator_biasprm", (i, 1), -x["kp"])):
+            out[campo][0][donde], out[campo][1][donde] = vale, RELATIVA * abs(vale)
+    return out
+
+
+def como_simula(robot, modelo, giro, quitadas: list, suyos: dict):
     """`robot` (lo exportado) contra `modelo` (modelo.xml) girado por la matriz `giro`. `quitadas`: [(cuerpo, kg, punto m)] de
-    las cargas que se han dejado fuera."""
+    las cargas que se han dejado fuera. `suyos`: lo de `motores`."""
     a, b = _cuerpos(robot), _cuerpos(modelo)
     if [(n, x[0]) for n, x in a.items()] != [(n, x[0]) for n, x in b.items()]:
         raise _mal("los cuerpos no son los mismos o no cuelgan igual")
@@ -115,6 +144,7 @@ def como_simula(robot, modelo, giro, quitadas: list):
             raise _mal(f"el centro de masas de {n} se aparta {np.abs(c1 - c).max() * 1000:.3g} mm")
         if np.abs(i1 - i).max() > RELATIVA * max(np.trace(b[n][3]), kg0 * 1e-6):
             raise _mal(f"la inercia de {n} no es la suya")
+    de_la_ficha = _con_motores(modelo, suyos)
     for que, nombres, campos in (
             ("las juntas", lambda m: [(m.joint(j).name, m.body(m.jnt_bodyid[j]).name) for j in range(m.njnt)],
              ("jnt_type", "jnt_range", "jnt_limited", "dof_damping", "dof_armature", "dof_frictionloss")),
@@ -124,7 +154,9 @@ def como_simula(robot, modelo, giro, quitadas: list):
         if nombres(robot) != nombres(modelo):
             raise _mal(f"{que} no coinciden")
         for campo in campos:
-            if not np.array_equal(getattr(robot, campo), getattr(modelo, campo)):
+            es, margen = de_la_ficha.get(campo, (getattr(modelo, campo), None))
+            hay = getattr(robot, campo)
+            if not (np.array_equal(hay, es) if margen is None else (np.abs(hay - es) <= margen).all()):
                 raise _mal(f"{que} cambian ({campo})")
     for j in range(modelo.njnt):
         # MuJoCo entiende unos límites [0, 0] como ninguno, y en modelo.xml le pasa lo mismo
@@ -351,8 +383,9 @@ def no_se_empujan(robot, L, excluidos: list):
 
 
 def _ritmo(robot) -> float:
-    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, en posturas repartidas por los límites."""
-    rigidez, mayor = np.zeros((robot.nv, robot.nv)), 0.0
+    """La mayor frecuencia propia (rad/s) de los servos con lo que mueven, o el mayor ritmo (1/s) con que se frenan si es más, en
+    posturas repartidas por los límites."""
+    rigidez, mayor, frena = np.zeros((robot.nv, robot.nv)), 0.0, 0.0
     for i, (j, _) in enumerate(robot.actuator_trnid):
         rigidez[robot.jnt_dofadr[j], robot.jnt_dofadr[j]] = -robot.actuator_biasprm[i, 1]
     lo, hi = robot.jnt_range.T
@@ -362,7 +395,8 @@ def _ritmo(robot) -> float:
         mj.mj_fwdPosition(robot, datos)
         mj.mj_fullM(robot, datos, masas)
         mayor = max(mayor, eigh(rigidez, masas, eigvals_only=True)[-1])
-    return float(np.sqrt(mayor))
+        frena = max(frena, eigh(np.diag(robot.dof_damping), masas, eigvals_only=True)[-1])
+    return float(max(np.sqrt(mayor), frena))
 
 
 def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluidos: list):
@@ -371,7 +405,7 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluid
     robot, R = choques.cargar(camino), matriz_del_giro(giro)
     cargas = [m for m in o.masas if m.tipo == "carga"]
     como_simula(robot, MO.cargar(o.xml), R,
-                [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in cargas] if sin_cargas else [])
+                [(m.cuerpo, m.masa_g / 1000, m.centro_mm / 1000) for m in cargas] if sin_cargas else [], motores(o.L))
     suyas = piezas(o, mallas)
     en_su_sitio(o.S, robot, R, solidos(o.G, o.L, suyas),
                 [] if sin_cargas else [(m.id, m.cuerpo, m.centro_mm / 1000) for m in cargas])

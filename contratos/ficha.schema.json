@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-ficha/1",
   "title": "Ficha de un componente comprado (v0, borrador)",
-  "description": "Lo que TALOS sabe de un componente que no se imprime: cotas, masa, fijaciones y, si es un actuador, eje y par. Cada dato dice de dónde sale: `fuente` (leído en una fuente del fabricante que la ficha lista), `medido` (con el componente en la mano; la nota dice con qué y cuándo), `supuesto` (la nota dice por qué), `no_publicado` (el fabricante no lo da) o `sin_leer` (publicado, pero nadie lo ha leído todavía). Solo `medido` deja a `encaja` decir «pasa» (D-048); un dato sin valor que una orden necesita la deja en «no evaluable». Milímetros, gramos, grados y N·m, en el sistema propio del componente (el de su sólido).",
+  "description": "Lo que TALOS sabe de un componente que no se imprime: cotas, masa, fijaciones y, si es un actuador, eje y par. Cada dato dice de dónde sale: `fuente` (leído en un documento del fabricante, o en una medida publicada por un tercero, que la ficha lista en `fuentes` con su huella), `medido` (con el componente en la mano; la nota dice con qué y cuándo), `supuesto` (la nota dice por qué), `no_publicado` (el fabricante no lo da) o `sin_leer` (publicado, pero nadie lo ha leído todavía). Solo `medido` deja a `encaja` decir «pasa» (D-048); un dato sin valor que una orden necesita la deja en «no evaluable». Milímetros, gramos, grados y N·m, en el sistema propio del componente (el de su sólido).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -980,8 +980,65 @@
         },
         "carga_axial_n": {
           "$ref": "#/$defs/positivo"
+        },
+        "dinamica": {
+          "$ref": "#/$defs/dinamica"
         }
       }
+    },
+    "dinamica": {
+      "description": "Cómo se mueve el servo, medido en uno de verdad. Va entero o no va. Lo usa quien exporta a un simulador (`talos_trabajadores.exportar`); ningún veredicto depende de él.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "inercia_rotor_kgm2",
+        "rozamiento_seco_nm",
+        "rozamiento_viscoso_nms_rad",
+        "kt_nm_a",
+        "resistencia_ohm",
+        "error_a_par_maximo_grados"
+      ],
+      "properties": {
+        "inercia_rotor_kgm2": {
+          "description": "La del rotor y los engranajes, vista en el eje de salida (la `armature` de un simulador).",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "rozamiento_seco_nm": {
+          "description": "El que no depende ni de la velocidad ni de la carga.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "rozamiento_viscoso_nms_rad": {
+          "description": "El que crece con la velocidad, sin el freno eléctrico.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "kt_nm_a": {
+          "description": "Par por amperio, en el eje de salida.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "resistencia_ohm": {
+          "description": "La del motor. Con `kt_nm_a` da el freno eléctrico, kt²/R, que se suma al rozamiento viscoso.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "error_a_par_maximo_grados": {
+          "description": "Error de posición con el que da su par de bloqueo, con la ganancia de fábrica.",
+          "$ref": "#/$defs/positivo_con_valor"
+        }
+      }
+    },
+    "positivo_con_valor": {
+      "description": "Como `positivo`, y con número: sin él no se puede usar.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/positivo"
+        },
+        {
+          "properties": {
+            "valor": {
+              "type": "number"
+            }
+          }
+        }
+      ]
     },
     "geometria": {
       "description": "Una caja alineada con los ejes (`min`, `max`) o un cilindro (`centro` de una base, `eje`, `radio`, `largo`): las mismas cotas que una forma, sin parte ni estado.",

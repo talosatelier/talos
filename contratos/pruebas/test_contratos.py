@@ -1138,6 +1138,16 @@ class ContratoDeLaFicha(unittest.TestCase):
             "tensión 0 en la velocidad sin carga": (
                 poner(["actuador", "velocidad_sin_carga", 0, "tension_v"], 0), "exclusiveMinimum",
                 ["actuador", "velocidad_sin_carga", 0, "tension_v"], None),
+            "dinamica a medias": (quitar(["actuador", "dinamica", "kt_nm_a"]), "required", ["actuador", "dinamica"],
+                                  "kt_nm_a"),
+            "dinamica sin un valor": (y(poner(["actuador", "dinamica", "kt_nm_a", "valor"], None),
+                                        poner(["actuador", "dinamica", "kt_nm_a", "estado"], "no_publicado")), "type",
+                                      ["actuador", "dinamica", "kt_nm_a", "valor"], None),
+            "dinamica con un rozamiento negativo": (
+                poner(["actuador", "dinamica", "rozamiento_seco_nm", "valor"], -0.01), "exclusiveMinimum",
+                ["actuador", "dinamica", "rozamiento_seco_nm", "valor"], None),
+            "dinamica con un campo sin declarar": (poner(["actuador", "dinamica", "damping"], 1), "additionalProperties",
+                                                   ["actuador", "dinamica"], "damping"),
             "campo de primer nivel sin declarar": (poner(["conforme"], True), "additionalProperties", [], "conforme"),
         })
         xl330 = leer_json(FICHAS / "xl330-m288-t.json")
@@ -1170,6 +1180,20 @@ class ContratoDeLaFicha(unittest.TestCase):
                 todas = citas({clave: valor for clave, valor in ficha.items() if clave != "fuentes"})
                 self.assertEqual([], [f"{donde}: {fuente}" for donde, estado, fuente in todas
                                       if estado == "fuente" and fuente in sin_leer])
+
+    def test_toda_fuente_de_la_que_sale_un_dato_lleva_su_huella(self):
+        # D-365: `fuente` admite lo que mide y publica un tercero, y entonces la huella es lo que dice qué se leyó
+        for fichero, ficha in fichas().items():
+            with self.subTest(ficha=fichero):
+                sin_huella = {f["id"] for f in ficha["fuentes"] if "sha256" not in f}
+                todas = citas({clave: valor for clave, valor in ficha.items() if clave != "fuentes"})
+                self.assertEqual([], [f"{donde}: {fuente}" for donde, estado, fuente in todas
+                                      if estado == "fuente" and fuente in sin_huella])
+
+    def test_la_dinamica_es_optativa(self):
+        ficha = leer_json(FICHAS / "xl330-m288-t.json")
+        del ficha["actuador"]["dinamica"]
+        self.assertEqual([], [describir(e) for e in errores(esquema_ficha(), ficha)])
 
     def test_las_formas_del_cuerpo_y_la_salida_miden_la_caja_de_la_ficha(self):
         for fichero, ficha in fichas().items():

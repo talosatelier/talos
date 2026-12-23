@@ -182,7 +182,7 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     if formato == "usd":
         x = exportado.en_usd(x, rutas, usd.version())
         shutil.rmtree(sitio)
-    exportado.guardar(nueva, x)
+    exportado.guardar(nueva, exportado.con_motores(x, o, r, formato))
 
 
 def _excluir(r, tocan: dict) -> list:
