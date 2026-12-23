@@ -56,7 +56,7 @@ class Terminal(ConProyecto):
         self.assertEqual(self.bytes_de(self.todas), de_la_orden)
         # la línea que dice para abrirlo: su Python tiene el visor de MuJoCo, y ese fichero está
         [linea] = [x for x in out.splitlines() if "mujoco.viewer" in x]
-        *python, _, visor, fichero = shlex.split(linea.split(":", 1)[1])
+        *python, _, visor, fichero = map(os.path.expanduser, shlex.split(linea.split(":", 1)[1]))
         self.assertTrue(os.path.isfile(fichero.removeprefix("--mjcf=")), fichero)
         mirar = [*python, "-c", f"import importlib.util as u; assert u.find_spec({visor!r})"]
         subprocess.run(mirar, check=True, cwd=RAIZ, env={**os.environ, "PATH": f"{bin_del_entorno()}:{os.environ['PATH']}"})

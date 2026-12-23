@@ -561,6 +561,7 @@ fn pasted(out: &str) -> Vec<String> {
         .1;
     let s = Command::new("bash")
         .args(["-c", &format!("printf '%s\\0' {line}")])
+        .env("HOME", "/the/home")
         .output()
         .unwrap();
     let mut words: Vec<String> = salida(&s).split('\0').map(str::to_string).collect();
@@ -583,22 +584,33 @@ fn robot(project: &Path, id: &str) -> String {
 fn the_line_that_opens_it_is_not_run_from_the_project_and_can_be_pasted() {
     let b = banco("paste");
     let name = "it's a \"robot\"; $HOME";
-    std::fs::create_dir(b.dir.join(name)).unwrap();
-    let s = correr(&b, &["exportar", name, "hecho"]);
-    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
-    let file = format!("--mjcf={}", robot(&b.dir.join(name), "hecho_mjcf"));
-    let words = [
-        "env",
-        "-C",
-        "/",
-        "python3",
-        "-s",
-        "-I",
-        "-m",
-        "mujoco.viewer",
-        &file,
-    ];
-    assert_eq!(pasted(&salida(&s)), words);
+    let p = b.dir.join(name);
+    std::fs::create_dir(&p).unwrap();
+    // From the home folder, where the viewer can save its screenshots; if that is the project's, or it is not there, from `/`.
+    for (home, from) in [
+        (&*b.dir, "/the/home"),
+        (&p, "/"),
+        (Path::new("/not/there"), "/"),
+    ] {
+        let mut c = b.orden(&["exportar", name, "hecho"]);
+        c.env("HOME", home);
+        let s = acabar(lanzar(c), PRONTO);
+        assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+        let file = format!("--mjcf={}", robot(&p, "hecho_mjcf"));
+        let words = [
+            "env",
+            "-C",
+            from,
+            "python3",
+            "-s",
+            "-I",
+            "-m",
+            "mujoco.viewer",
+            &file,
+        ];
+        assert_eq!(pasted(&salida(&s)), words);
+        std::fs::remove_dir_all(p.join("exportado")).unwrap();
+    }
 }
 
 #[test]

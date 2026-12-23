@@ -546,10 +546,9 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
     match p.formato.as_str() {
         "mjcf" => {
             let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
-            // From `/`, not from the project where it will be pasted: `python -m` runs what is in the current folder, and so
-            // does the other Python that glfw launches to load its library, which does not inherit `-I`.
             d.push(format!(
-                "Se abre en MuJoCo:  env -C / {} -I -m mujoco.viewer --mjcf={}",
+                "Se abre en MuJoCo:  env -C {} {} -I -m mujoco.viewer --mjcf={}",
+                from_where(&p.proyecto),
                 python.join(" "),
                 entre_comillas(sitio.join("robot.xml").as_os_str())
             ));
@@ -600,6 +599,18 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
     }
     d.push("Es para mirarlo y simularlo: no es una prueba.".into());
     d.join("\n")
+}
+
+/// Where the viewer is opened from. Not from the project, where the line will be pasted: `python -m` runs what is in the
+/// current folder, and so does the other Python that glfw launches to load its library, which does not inherit `-I`. And
+/// from one that can be written: when the viewer cannot save a screenshot there, it closes.
+fn from_where(project: &Path) -> &'static str {
+    let home = std::env::home_dir().and_then(|h| h.canonicalize().ok());
+    if home.is_none() || home == project.canonicalize().ok() {
+        "/"
+    } else {
+        "~"
+    }
 }
 
 /// Lo que se cuenta de `exportado.json`.
