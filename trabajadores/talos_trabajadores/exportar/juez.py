@@ -106,11 +106,11 @@ def motores(L) -> dict:
     for j in L.c["juntas"]:
         d = L.fichas[j["actuador"]]["actuador"].get("dinamica")
         if d is not None:
-            x = {campo: float(d[campo]["valor"]) for campo in d}
-            freno = x["kt_nm_a"] * x["kt_nm_a"] / x["resistencia_ohm"]
-            out[j["id"]] = {"dof_armature": x["inercia_rotor_kgm2"], "dof_frictionloss": x["rozamiento_seco_nm"],
-                            "dof_damping": freno + x["rozamiento_viscoso_nms_rad"],
-                            "kp": L.bloqueos[j["id"]]["par"] * 180 / np.pi / x["error_a_par_maximo_grados"]}
+            inercia, seco, viscoso, kt, ohmios, grados = (float(d[campo]["valor"]) for campo in (
+                "inercia_rotor_kgm2", "rozamiento_seco_nm", "rozamiento_viscoso_nms_rad", "kt_nm_a", "resistencia_ohm",
+                "error_a_par_maximo_grados"))
+            out[j["id"]] = {"dof_armature": inercia, "dof_frictionloss": seco, "dof_damping": viscoso + kt * kt / ohmios,
+                            "kp": L.bloqueos[j["id"]]["par"] * 180 / np.pi / grados}
     return out
 
 

@@ -174,10 +174,10 @@ QUE_MOTORES = ("Los números con que va cada motor que trae en su ficha cómo se
 PASO_MEDIDO = ("El paso de tiempo {donde}. Con la inercia y la amortiguación de los motores (`motores`), la simulación no gana energía "
                "ella sola: en cinco robots con los números del XL330, soltados sin contactos desde hasta 40° de la consigna, con ningún "
                "paso hasta 10 ms (medido en MuJoCo el 23-12-2026). {rk4}")
-RK4_MEDIDO = {"mjcf": "`robot.xml` se integra con RK4, que cuesta unas cuatro veces más por paso y aquí no hace falta: con "
-                      "`implicitfast` el ángulo se apartó 0,4° como mucho, a 2 ms.",
-              "usd": "RK4 no hace falta: vale el integrador de serie de Newton (`SolverMuJoCo`). En Isaac Sim e Isaac Lab, que integran "
-                     "con PhysX, está sin medir."}
+RK4_MEDIDO = {"mjcf": "`robot.xml` se integra con RK4, que cuesta unas cuatro veces más por paso y con esos números no hace "
+                      "falta: con `implicitfast` el ángulo se apartó 0,4° como mucho, a 2 ms.",
+              "usd": "Con esos números RK4 no hace falta: vale el integrador de serie de Newton (`SolverMuJoCo`). En Isaac Sim e "
+                     "Isaac Lab, que integran con PhysX, está sin medir."}
 
 
 def _y(nombres: list) -> str:
@@ -224,7 +224,7 @@ def con_motores(x: dict, o, r, formato: str) -> dict:
         "rozamiento, holgura": [
             "el rozamiento que crece con la carga, la holgura y la elasticidad de juntas, reductoras y piezas"
             + (f"; y en {_y(sin)}, ningún rozamiento" if sin else ""),
-            f"si los números de {con} son los de tu servo: TALOS no ha medido ninguno. Quién los midió y en qué condiciones, en "
+            f"si los números de {con} son los de tu servo: TALOS no lo ha comprobado. Quién los midió y en qué condiciones, en "
             "`motores`; dos servos del mismo modelo no son iguales, y con el servo apagado no hay freno eléctrico"]}
 
     def cambiar(lineas: list) -> list:

@@ -818,6 +818,17 @@ Newton gives ×4.9 from 20° and ×2.0 from 40°.
 
 PhysX (Isaac Sim, Isaac Lab) has its own integrator: there the energy was not measured, and nothing is promised.
 
+**With the XL330's data**, on 23-12-2026, on the CPU, the two-servo leg let go from 40° for 2 s at 2 ms (nothing touches on the
+way). In all of them the four numbers arrive once and as in the datasheet; in Newton, changing PhysX's names does nothing:
+
+| Against MuJoCo with the MJCF | Mean difference | Largest |
+|---|---|---|
+| Newton 1.0.0, 1.6.1 and 1.9.0, their default integrator | 0.06° | 0.16° |
+| Isaac Sim 5.1 (PhysX) | 0.40° | 1.5° |
+| Isaac Sim 5.1, without the `physxJointAxis` numbers (control) | 20° | 54° |
+
+Not run in Isaac Lab, nor with more than two servos.
+
 **A joint that cannot turn** (both limits equal) is not exported, as in the MJCF. Each simulator reads `[0, 0]` its own way:
 Newton 1.0.0 does not start, Isaac Sim 5.1 holds the joint still, and MuJoCo lets it spin.
 

@@ -213,7 +213,7 @@ class Dice(ConProyecto):
             todo = json.dumps(x, ensure_ascii=False)
             self.assertNotRegex(todo, "aún no usa|a 5° de error|unas diez veces|no la trae|no es amortiguación|No es amortiguación")
             self.assertRegex(" ".join(x["supuestos"]), "de fábrica.*cámbiala")
-            self.assertRegex(" ".join(x["no_cubre"]), "crece con la carga.*TALOS no ha medido")
+            self.assertRegex(" ".join(x["no_cubre"]), "crece con la carga.*TALOS no lo ha comprobado")
             self.assertRegex(x["paso"]["que_es"], "RK4.*no hace falta")
 
     def test_con_unos_si_y_otros_no(self):
