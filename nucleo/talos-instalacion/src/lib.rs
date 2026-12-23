@@ -54,7 +54,8 @@ pub fn del_disco(que: &str, e: &std::io::Error) -> Fallo {
     if talos_nucleo::disco::es_sin_espacio(e) {
         Fallo::new(
             "sin_sitio",
-            format!("{que}: el disco está lleno. Haz sitio y repite la orden: lo que ya estaba bajado se aprovecha."),
+            format!("{que}: the disk is full. Make room and repeat the command: what was already downloaded is \
+                     reused."),
         )
     } else {
         Fallo::new("disco", format!("{que}: {e}"))

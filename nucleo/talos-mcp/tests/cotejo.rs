@@ -65,9 +65,16 @@ fn por_mcp_un_recibo_retocado_o_en_corto_no_entra_y_el_copiado_si() {
         "segunda",
         con("forjado.json"),
         no,
-        "Repite `primera`",
+        "Repeat `primera`",
     );
-    rechaza(&b, &mut s, "segunda", con("corto.json"), no, "en corto");
+    rechaza(
+        &b,
+        &mut s,
+        "segunda",
+        con("corto.json"),
+        no,
+        "short receipt",
+    );
     pedir_y_copiar(&mut s, &base, "segunda", con("r.json"), "s.json");
     pedir_y_copiar(
         &mut s,
@@ -95,7 +102,7 @@ fn por_mcp_de_un_trabajo_de_fuera_de_las_raices_no_se_dice_que_este_retocado() {
     std::fs::write(base.join("forjado.json"), v.to_string()).unwrap();
     let mut s = b.servidor();
     let args = json!({ "recibo": "forjado.json" });
-    let dice = "No quiere decir que esté retocado";
+    let dice = "This does not mean it was tampered with";
     rechaza(
         &b,
         &mut s,

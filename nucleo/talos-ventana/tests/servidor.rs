@@ -446,28 +446,30 @@ fn una_configuracion_que_no_vale_no_arranca_y_sale_con_dos() {
     let (e, _) = Escenario::de_prueba("config");
     let p = e.proyecto.to_str().unwrap();
     let est = e.estado.to_str().unwrap();
-    assert!(no_arranca(&["--proyecto", "/no/existe/esto"]).contains("no existe"));
-    assert!(no_arranca(&["--proyecto", p, "--estado", "/no/existe/esto"]).contains("no existe"));
+    assert!(no_arranca(&["--proyecto", "/no/existe/esto"]).contains("does not exist"));
+    assert!(
+        no_arranca(&["--proyecto", p, "--estado", "/no/existe/esto"]).contains("does not exist")
+    );
     std::fs::create_dir_all(e.proyecto.join("estado_dentro/trabajos")).unwrap();
     let dentro = e.proyecto.join("estado_dentro");
     assert!(
         no_arranca(&["--proyecto", p, "--estado", dentro.to_str().unwrap()])
-            .contains("una dentro de la otra")
+            .contains("one inside the other")
     );
     assert!(
         no_arranca(&["--proyecto", est, "--estado", e.dir.to_str().unwrap()])
-            .contains("una dentro de la otra")
+            .contains("one inside the other")
     );
     assert!(
         no_arranca(&["--proyecto", p, "--estado", e.fuera.to_str().unwrap()]).contains("trabajos/")
     );
     let fichero = e.proyecto.join("brazo_y_mano.json");
-    assert!(no_arranca(&["--proyecto", fichero.to_str().unwrap()]).contains("no es una carpeta"));
-    assert!(no_arranca(&["--proyecto", p, "--origen", "*"]).contains("no es un origen"));
-    assert!(no_arranca(&["--estado", est]).contains("Falta «--proyecto»"));
+    assert!(no_arranca(&["--proyecto", fichero.to_str().unwrap()]).contains("is not a folder"));
+    assert!(no_arranca(&["--proyecto", p, "--origen", "*"]).contains("is not a page origin"));
+    assert!(no_arranca(&["--estado", est]).contains("`--proyecto` is missing"));
     let ocupado = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let puerto = ocupado.local_addr().unwrap().port().to_string();
-    assert!(no_arranca(&["--proyecto", p, "--puerto", &puerto]).contains("ocupado"));
+    assert!(no_arranca(&["--proyecto", p, "--puerto", &puerto]).contains("is it in use?"));
 }
 
 #[test]
@@ -497,7 +499,7 @@ fn sin_poder_leer_las_ordenes_declaradas_salud_las_da_vacias_y_lo_dice_el_regist
     validar("salud", &salud);
     assert_eq!(salud["ordenes"], json!([]));
     assert!(s.esperar_registro(
-        "no se pueden leer las órdenes declaradas",
+        "the declared commands cannot be read",
         umbral(Duration::from_secs(2))
     ));
     // Y la versión de hoy de cada recibo, null.
@@ -521,7 +523,7 @@ fn lo_que_no_es_un_recibo_se_dice_una_vez_por_arranque() {
     assert!(s.esperar_registro("GET /api/v1/salud", umbral(Duration::from_secs(2))));
     let veces = s
         .registro()
-        .matches("recibos/brazo_y_mano/cargas.json: no es un recibo")
+        .matches("recibos/brazo_y_mano/cargas.json: not a receipt")
         .count();
     assert_eq!(veces, 1, "{}", s.registro());
 }

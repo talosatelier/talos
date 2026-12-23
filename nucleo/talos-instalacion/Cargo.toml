@@ -1,6 +1,6 @@
 [package]
 name = "talos-instalacion"
-description = "Preparar, revisar y quitar lo que TALOS necesita fuera de su paquete"
+description = "Prepare, check and remove what TALOS needs outside its package"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

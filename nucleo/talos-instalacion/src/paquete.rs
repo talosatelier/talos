@@ -40,7 +40,7 @@ impl Paquete {
             Fallo::new(
                 "paquete_danado",
                 format!(
-                    "{} no vale ({por}): vuelve a descargar TALOS.",
+                    "{} is not valid ({por}): download TALOS again.",
                     ruta.display()
                 ),
             )
@@ -52,10 +52,10 @@ impl Paquete {
         };
         let ficha: Ficha = serde_json::from_slice(&bytes).map_err(|e| mal(e.to_string()))?;
         if ficha.formato != FORMATO_PAQUETE {
-            return Err(mal(format!("formato «{}»", ficha.formato)));
+            return Err(mal(format!("format “{}”", ficha.formato)));
         }
         if ficha.id.len() != 16 || !ficha.id.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(mal("su id no son 16 cifras hexadecimales".into()));
+            return Err(mal("its id is not 16 hexadecimal digits".into()));
         }
         let dentro = |r: &str| {
             !r.is_empty()
@@ -64,7 +64,7 @@ impl Paquete {
                     .all(|c| matches!(c, Component::Normal(_)))
         };
         if let Some(r) = ficha.ficheros.keys().find(|r| !dentro(r)) {
-            return Err(mal(format!("nombra «{r}»")));
+            return Err(mal(format!("it names “{r}”")));
         }
         Ok(Some(Paquete {
             dir: dir.to_path_buf(),
@@ -97,20 +97,20 @@ impl Paquete {
     pub fn copiar_a(&self, destino: &Path) -> Result<(), Fallo> {
         for (ruta, esperada) in &self.ficha.ficheros {
             let (de, a) = (self.dir.join(ruta), destino.join(ruta));
-            let hecha =
-                copiar(&de, &a).map_err(|e| del_disco(&format!("No se pudo copiar {ruta}"), &e))?;
+            let hecha = copiar(&de, &a)
+                .map_err(|e| del_disco(&format!("{ruta} could not be copied"), &e))?;
             if hecha != *esperada {
                 return Err(Fallo::new(
                     "paquete_danado",
                     format!(
-                        "{} no es el fichero del paquete: vuelve a descargar TALOS.",
+                        "{} is not the package's file: download TALOS again.",
                         de.display()
                     ),
                 ));
             }
         }
         copiar(&self.dir.join(FICHERO), &destino.join(FICHERO))
-            .map_err(|e| del_disco("No se pudo copiar paquete.json", &e))?;
+            .map_err(|e| del_disco("paquete.json could not be copied", &e))?;
         Ok(())
     }
 }

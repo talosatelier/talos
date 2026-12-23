@@ -14,9 +14,9 @@ use crate::reloj::Ahora;
 
 pub const VERSION_NUCLEO: &str = env!("CARGO_PKG_VERSION");
 
-const REPETIR: &str = "Después, repetir la misma llamada pidiendo reintentar: «talos <orden> <argumentos> \
-                       --reintentar» por terminal, «reintentar: true» por MCP o «talos lanzar --reintentar» con una \
-                       petición (sin pedirlo, la misma llamada devuelve este recibo).";
+const REPETIR: &str = "Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> \
+                       --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` \
+                       with a request (without asking for it, the same call returns this receipt).";
 
 /// Los códigos del núcleo con los que reintentar (`--reintentar` por terminal, `reintentar: true` por MCP) vuelve a
 /// ejecutar el trabajo (D-021, D-035).
@@ -99,35 +99,34 @@ impl CodigoNucleo {
     pub fn que_si_funcionaria(self) -> String {
         match self {
             CodigoNucleo::Memoria => format!(
-                "Subir memoria_max_mb de la orden en el fichero de ejecutores (o pedirla con una entrada más \
-                 pequeña). {REPETIR}"
-            ),
-            CodigoNucleo::Caida => format!(
-                "Mirar registro.log en la carpeta del trabajo y, si el fallo era pasajero o ya está corregido, \
-                 repetirla. {REPETIR}"
-            ),
-            CodigoNucleo::TiempoAgotado => format!(
-                "Subir tiempo_max_s de la orden en el fichero de ejecutores (o pedir menos trabajo). {REPETIR}"
-            ),
-            CodigoNucleo::Cancelado => format!("Si se quiere el resultado, repetirla. {REPETIR}"),
-            CodigoNucleo::ReciboInvalido => format!(
-                "Corregir el trabajador de la orden para que su recibo cumpla contratos/recibo.schema.json (el \
-                 detalle está en registro.log). {REPETIR}"
-            ),
-            CodigoNucleo::OrdenDesconocida => "Declarar la orden en el fichero de ejecutores (con su version x.y.z) \
-                                               y volver a lanzar la misma petición con «talos lanzar»: con la versión \
-                                               cambia el id y se ejecuta."
-                .to_string(),
-            CodigoNucleo::TopeNoDisponible => format!(
-                "Lanzar desde una sesión con systemd de usuario y grupos de control v2 con memory y pids \
-                 delegados, o poner \"permitir_sin_tope\": true en el fichero de ejecutores. {REPETIR}"
-            ),
-            CodigoNucleo::TrabajoDanado => format!(
-                "La petición guardada del trabajo se dañó en disco: al reintentar, el núcleo la vuelve a escribir. \
+                "Raise the command's memoria_max_mb in the executors file (or call it with a smaller input). \
                  {REPETIR}"
             ),
+            CodigoNucleo::Caida => format!(
+                "Look at registro.log in the job folder and, if the failure was temporary or is already fixed, run it \
+                 again. {REPETIR}"
+            ),
+            CodigoNucleo::TiempoAgotado => format!(
+                "Raise the command's tiempo_max_s in the executors file (or ask for less work). {REPETIR}"
+            ),
+            CodigoNucleo::Cancelado => format!("If you want the result, run it again. {REPETIR}"),
+            CodigoNucleo::ReciboInvalido => format!(
+                "Fix the command's worker so that its receipt complies with contratos/recibo.schema.json (the \
+                 details are in registro.log). {REPETIR}"
+            ),
+            CodigoNucleo::OrdenDesconocida => "Declare the command in the executors file (with its version x.y.z) \
+                                               and launch the same request again with `talos lanzar`: with the \
+                                               version, the id changes and it runs."
+                .to_string(),
+            CodigoNucleo::TopeNoDisponible => format!(
+                "Launch from a session with user systemd and control groups v2 with memory and pids delegated, or \
+                 set \"permitir_sin_tope\": true in the executors file. {REPETIR}"
+            ),
+            CodigoNucleo::TrabajoDanado => format!(
+                "The job's stored request was damaged on disk: on a retry, the core writes it again. {REPETIR}"
+            ),
             CodigoNucleo::SinEspacio => format!(
-                "Liberar espacio en el disco de la carpeta de estado. {REPETIR}"
+                "Free some space on the disk of the state folder. {REPETIR}"
             ),
         }
     }
@@ -186,10 +185,7 @@ pub fn recibo_del_nucleo(
                 valor: e.memoria_max_mb.into(),
                 unidad: Some("MiB".into()),
                 origen: Origen::DecisionHerramienta,
-                detalle_origen: Some(format!(
-                    "fichero de ejecutores: memoria_max_mb de «{}»",
-                    d.orden
-                )),
+                detalle_origen: Some(format!("executors file: memoria_max_mb of `{}`", d.orden)),
                 regla: None,
             },
         );
@@ -199,10 +195,7 @@ pub fn recibo_del_nucleo(
                 valor: e.tiempo_max_s.into(),
                 unidad: Some("s".into()),
                 origen: Origen::DecisionHerramienta,
-                detalle_origen: Some(format!(
-                    "fichero de ejecutores: tiempo_max_s de «{}»",
-                    d.orden
-                )),
+                detalle_origen: Some(format!("executors file: tiempo_max_s of `{}`", d.orden)),
                 regla: None,
             },
         );
@@ -222,9 +215,9 @@ pub fn recibo_del_nucleo(
         herramientas,
         umbrales,
         alcance: Alcance {
-            medido_sobre: "nada: el núcleo cerró el trabajo sin un recibo válido de la orden"
-                .into(),
-            no_cubre: vec![format!("todo lo que mide la orden «{}»", d.orden)],
+            medido_sobre:
+                "nothing: the core closed the job without a valid receipt from the command".into(),
+            no_cubre: vec![format!("everything the command `{}` measures", d.orden)],
         },
         cambios: None,
         contexto: d.contexto(ahora, segundos),
@@ -241,27 +234,25 @@ pub fn montar_recibo_del_trabajador(
     segundos: f64,
 ) -> Result<Recibo, Vec<String>> {
     let valor: Value = std::str::from_utf8(bytes)
-        .map_err(|_| vec!["el recibo no es texto UTF-8".to_string()])
+        .map_err(|_| vec!["the receipt is not UTF-8 text".to_string()])
         .and_then(|t| {
-            serde_json::from_str(t).map_err(|e| vec![format!("el recibo no es JSON: {e}")])
+            serde_json::from_str(t).map_err(|e| vec![format!("the receipt is not JSON: {e}")])
         })?;
     let Value::Object(mut mapa) = valor else {
-        return Err(vec!["el recibo no es un objeto JSON".into()]);
+        return Err(vec!["the receipt is not a JSON object".into()]);
     };
     let mut fallos = Vec::new();
     for campo in ["id_trabajo", "contexto", "entradas"] {
         if mapa.contains_key(campo) {
-            fallos.push(format!(
-                "el trabajador escribió «{campo}», que pone el núcleo"
-            ));
+            fallos.push(format!("the worker wrote `{campo}`, which the core sets"));
         }
     }
     if mapa.get("orden").and_then(Value::as_str) != Some(d.orden) {
-        fallos.push(format!("«orden» no es «{}»", d.orden));
+        fallos.push(format!("`orden` is not “{}”", d.orden));
     }
     if mapa.get("version_orden").and_then(Value::as_str) != Some(d.version_orden) {
         fallos.push(format!(
-            "«version_orden» no es «{}», la del fichero de ejecutores",
+            "`version_orden` is not “{}”, the one in the executors file",
             d.version_orden
         ));
     }
@@ -277,7 +268,7 @@ pub fn montar_recibo_del_trabajador(
         });
         if !mismo {
             fallos.push(format!(
-                "el umbral pedido «{clave}» no está en el recibo con el mismo valor, unidad y origen"
+                "the requested threshold `{clave}` is not in the receipt with the same value, unit and origin"
             ));
         }
     }
@@ -287,18 +278,18 @@ pub fn montar_recibo_del_trabajador(
     mapa.insert("id_trabajo".into(), Value::String(d.id_trabajo.into()));
     mapa.insert(
         "entradas".into(),
-        serde_json::to_value(d.entradas).expect("las entradas siempre se pasan a JSON"),
+        serde_json::to_value(d.entradas).expect("the inputs always convert to JSON"),
     );
     let contexto = d.contexto(ahora, segundos);
     mapa.insert(
         "contexto".into(),
-        serde_json::to_value(contexto).expect("el contexto siempre se pasa a JSON"),
+        serde_json::to_value(contexto).expect("the context always converts to JSON"),
     );
     let valor = Value::Object(mapa);
     validar_recibo(&valor)?;
     serde_json::from_value(valor).map_err(|e| {
         vec![format!(
-            "el recibo cumple el esquema pero no entra en el tipo: {e}"
+            "the receipt complies with the schema but does not fit the type: {e}"
         )]
     })
 }

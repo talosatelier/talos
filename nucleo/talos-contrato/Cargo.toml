@@ -1,6 +1,6 @@
 [package]
 name = "talos-contrato"
-description = "Tipos del contrato de TALOS: recibo, petición e identificador de trabajo"
+description = "TALOS contract types: receipt, request and job identifier"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

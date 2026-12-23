@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-trabajo/1",
-  "title": "Lo que lee el trabajador («peticion.json» de la carpeta del trabajo)",
-  "description": "El núcleo lo escribe al aceptar la petición y se lo pasa al trabajador como primer argumento (el segundo es su carpeta de salida). Las entradas ya llevan su huella y su tamaño, y se leen desde `carpeta_base`, que son las copias de solo lectura que pesó el núcleo.",
+  "title": "What the worker reads (`peticion.json` in the job folder)",
+  "description": "The core writes it when it accepts the request and passes it to the worker as its first argument (the second is its output folder). The inputs already carry their fingerprint and size, and are read from `carpeta_base`, which holds the read-only copies the core measured.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "id_trabajo", "carpeta_base", "orden", "version_orden", "entradas", "umbrales", "parametros"],
@@ -10,7 +10,7 @@
     "formato": { "const": "talos-trabajo/1" },
     "id_trabajo": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "carpeta_base": {
-      "description": "Carpeta absoluta de las copias de las entradas (`trabajos/<id>/entradas`). Las rutas de `entradas` son relativas a ella.",
+      "description": "Absolute folder of the copies of the inputs (`trabajos/<id>/entradas`). The paths in `entradas` are relative to it.",
       "type": "string",
       "pattern": "^/"
     },

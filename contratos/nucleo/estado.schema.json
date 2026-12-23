@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-estado/1",
-  "title": "Lo que imprimen «lanzar», «estado», «cancelar» y la orden genérica cuando no hay recibo",
-  "description": "Un trabajo sin recibo todavía (código de salida 75; «lanzar» que lo acepta sale con 0) o un error sin trabajo (código de salida 3). Con recibo, lo que se imprime es el recibo (contratos/recibo.schema.json). Los códigos de error están en codigos.json.",
+  "title": "What `lanzar`, `estado`, `cancelar` and the generic command print when there is no receipt",
+  "description": "A job without a receipt yet (exit code 75; a `lanzar` that accepts it exits with 0) or an error without a job (exit code 3). With a receipt, what is printed is the receipt (contratos/recibo.schema.json). The error codes are in codigos.json.",
   "oneOf": [
     { "$ref": "#/$defs/en_curso" },
     { "$ref": "#/$defs/error" }
@@ -15,7 +15,7 @@
       "properties": {
         "formato": { "const": "talos-estado/1" },
         "estado": {
-          "description": "lanzando: se está soltando el supervisor · en_cola: espera turno · corriendo: el trabajador corre (o el trabajo se está cerrando) · sin_espacio: el resultado se publica en cuanto haya sitio en el disco.",
+          "description": "lanzando: the supervisor is being started · en_cola: waiting for a slot · corriendo: the worker is running (or the job is being closed) · sin_espacio: the result is published as soon as there is room on the disk.",
           "enum": ["lanzando", "en_cola", "corriendo", "sin_espacio"]
         },
         "id_trabajo": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -42,10 +42,10 @@
           ]
         },
         "cancelacion_pedida": { "type": "boolean" },
-        "carpeta": { "description": "Carpeta absoluta del trabajo (registro.log, progreso, salida).", "type": "string" },
-        "codigo": { "description": "Solo con estado sin_espacio.", "const": "sin_espacio" },
+        "carpeta": { "description": "Absolute folder of the job (registro.log, progress, output).", "type": "string" },
+        "codigo": { "description": "Only with estado sin_espacio.", "const": "sin_espacio" },
         "mensaje": { "type": "string" },
-        "que_hacer": { "description": "Lo pone el adaptador MCP: cómo seguir preguntando por el trabajo.", "type": "string" }
+        "que_hacer": { "description": "Set by the MCP adapter: how to keep asking about the job.", "type": "string" }
       }
     },
     "error": {
@@ -62,7 +62,7 @@
           "enum": ["uso_incorrecto", "peticion_invalida", "entrada_ilegible", "entrada_no_admitida", "recibo_retocado", "recibo_sin_trabajo", "recibo_sin_contrastar", "recibo_no_cabe", "carpeta_base_no_permitida", "ejecutores_invalidos", "id_invalido", "trabajo_desconocido", "estado_ilegible", "estado_de_otra_version", "recibo_ilegible", "carpeta_estado_invalida", "sin_espacio", "reintentar_no_permitido", "argumentos_invalidos", "orden_sin_ejecutor", "declaraciones_invalidas", "demasiadas_ordenes", "fallo_interno"]
         },
         "mensaje": { "type": "string", "minLength": 1 },
-        "que_si_funcionaria": { "description": "El de su código en codigos.json.", "type": "string", "minLength": 1 }
+        "que_si_funcionaria": { "description": "The one for its code in codigos.json.", "type": "string", "minLength": 1 }
       }
     }
   }

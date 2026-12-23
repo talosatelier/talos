@@ -65,33 +65,33 @@ fn registro_max_por_defecto() -> u64 {
 impl Ejecutores {
     /// Lee el fichero de bytes cualesquiera. Nunca entra en pánico.
     pub fn leer(bytes: &[u8]) -> Result<Ejecutores, String> {
-        let texto = std::str::from_utf8(bytes).map_err(|_| "no es texto UTF-8".to_string())?;
+        let texto = std::str::from_utf8(bytes).map_err(|_| "it is not UTF-8 text".to_string())?;
         let e: Ejecutores = serde_json::from_str(texto)
-            .map_err(|err| format!("no es un JSON válido de {FORMATO_EJECUTORES}: {err}"))?;
+            .map_err(|err| format!("it is not valid {FORMATO_EJECUTORES} JSON: {err}"))?;
         if e.formato != FORMATO_EJECUTORES {
             return Err(format!(
-                "formato «{}» desconocido: se esperaba «{FORMATO_EJECUTORES}»",
+                "unknown format “{}”: “{FORMATO_EJECUTORES}” was expected",
                 e.formato
             ));
         }
         if e.turnos == 0 || e.turnos > TURNOS_MAX {
             return Err(format!(
-                "turnos debe estar entre 1 y {TURNOS_MAX}; vale {}",
+                "turnos must be between 1 and {TURNOS_MAX}; it is {}",
                 e.turnos
             ));
         }
         if e.entrada_max_mb == 0 || e.registro_max_mb == 0 {
-            return Err("entrada_max_mb y registro_max_mb deben ser al menos 1".into());
+            return Err("entrada_max_mb and registro_max_mb must be at least 1".into());
         }
         for (nombre, ej) in &e.ordenes {
             if !es_nombre_valido(nombre) {
                 return Err(format!(
-                    "el nombre de orden «{nombre}» no cumple ^[a-z][a-z0-9_]*$"
+                    "the command name “{nombre}” does not match ^[a-z][a-z0-9_]*$"
                 ));
             }
             if !es_version_valida(&ej.version) || ej.version == VERSION_DESCONOCIDA {
                 return Err(format!(
-                    "la versión «{}» de «{nombre}» no es x.y.z (ni puede ser 0.0.0)",
+                    "the version “{}” of `{nombre}` is not x.y.z (nor can it be 0.0.0)",
                     ej.version
                 ));
             }
@@ -99,7 +99,7 @@ impl Ejecutores {
                 || ej.argv[0].is_empty()
                 || ej.argv.iter().any(|a| a.contains('\0'))
             {
-                return Err(format!("argv de «{nombre}» está vacío o tiene bytes nulos"));
+                return Err(format!("the argv of `{nombre}` is empty or has null bytes"));
             }
             if ej
                 .entorno
@@ -107,14 +107,14 @@ impl Ejecutores {
                 .any(|v| v.is_empty() || v.contains('=') || v.contains('\0'))
             {
                 return Err(format!(
-                    "entorno de «{nombre}»: cada variable es un nombre sin «=» ni bytes nulos"
+                    "entorno of `{nombre}`: each variable is a name without “=” or null bytes"
                 ));
             }
             if ej.memoria_max_mb == 0 {
-                return Err(format!("memoria_max_mb de «{nombre}» debe ser al menos 1"));
+                return Err(format!("memoria_max_mb of `{nombre}` must be at least 1"));
             }
             if ej.tiempo_max_s == 0 {
-                return Err(format!("tiempo_max_s de «{nombre}» debe ser al menos 1"));
+                return Err(format!("tiempo_max_s of `{nombre}` must be at least 1"));
             }
         }
         Ok(e)

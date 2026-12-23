@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-recibo-corto/1",
-  "title": "El recibo en corto: lo que contestan por MCP una orden, «estado» y «cancelar» cuando hay recibo",
-  "description": "Una lectura del recibo (`talos-recibo/1`), no otro recibo (D-098): no vale como entrada de otra orden. Sus campos son los del recibo y dicen lo mismo, menos lo que `al_detalle` apunta. Qué sale de `datos` lo dice `corto` en la declaración de la orden; de todo recibo salen `contexto`, `entradas` (salvo si no se tiene la declaración de su versión), `herramientas` y los umbrales que no decidieron. El entero está en `recibo` (en disco) y se pide con «estado» y `detalle` (`talos-recibo-detalle/1`).",
+  "title": "The short receipt: what a command, `estado` and `cancelar` answer over MCP when there is a receipt",
+  "description": "A reading of the receipt (`talos-recibo/1`), not another receipt (D-098): it is not valid as an input of another command. Its fields are those of the receipt and say the same, except for what `al_detalle` lists. What is left out of `datos` is set by `corto` in the command's declaration; every receipt leaves out `contexto`, `entradas` (unless the declaration of its version is not available), `herramientas` and the thresholds that did not decide. The whole one is in `recibo` (on disk) and is asked for with `estado` and `detalle` (`talos-recibo-detalle/1`).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,12 +20,12 @@
     "que_si_funcionaria": { "type": "string" },
     "completo": { "type": "boolean" },
     "umbrales": {
-      "description": "Los que decidieron el veredicto o algo a mirar y todos los que cambió quien pide (`origen` «peticion»), cada uno entero como en el recibo. En un «pasa» no decide ninguno en particular: van al detalle.",
+      "description": "Those that decided the verdict or something to review, and all those changed by the caller (`origen` “peticion”), each one whole as in the receipt. In a “pasa” none decides in particular: they go to the detail.",
       "type": "object",
       "additionalProperties": { "type": "object", "required": ["valor", "origen"] }
     },
     "no_de_serie": {
-      "description": "Solo si lo hay: lo que quien pide cambió de lo de serie y mueve el veredicto (D-120). Lo que no es de serie va en el informe.",
+      "description": "Only if there is any: what the caller changed from the defaults and moves the verdict (D-120). What is not a default goes in the report.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -34,24 +34,24 @@
         "required": ["argumento", "de_serie"],
         "properties": {
           "argumento": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
-          "valor": { "description": "Lo pedido: un número o la ruta del fichero. Si falta, lo dice `en`." },
-          "de_serie": { "type": ["number", "string"], "description": "Lo que vale si nadie lo pide." },
-          "en": { "type": "string", "pattern": "^datos\\.", "description": "La parte del recibo con lo pedido, que aquí va entera." }
+          "valor": { "description": "What was asked for: a number or the path of the file. If it is missing, `en` says it." },
+          "de_serie": { "type": ["number", "string"], "description": "The value if nobody asks for one." },
+          "en": { "type": "string", "pattern": "^datos\\.", "description": "The part of the receipt with what was asked for, given whole here." }
         }
       }
     },
     "alcance": {
-      "description": "Entero: lo que el recibo no prueba se dice siempre.",
+      "description": "Whole: what the receipt does not prove is always said.",
       "type": "object",
       "required": ["medido_sobre", "no_cubre"]
     },
     "cambios": { "type": "object" },
     "datos": {
-      "description": "Los del recibo, menos lo que sale. Una lista de la que han salido filas es un objeto: `filas` (las que no pasan, enteras), `al_detalle` (cuántas han salido) de `de`, `porque` y, si la orden lo pide, `en_breve` (unos campos de cada una de las que han salido) y `mas_justa` (la que pasa con menos).",
+      "description": "Those of the receipt, minus what is left out. A list with rows left out is an object: `filas` (the ones that do not pass, whole), `al_detalle` (how many were left out) of `de`, `porque` and, if the command asks for it, `en_breve` (a few fields of each one left out) and `mas_justa` (the one that passes by the least).",
       "type": "object"
     },
     "recibo": {
-      "description": "El recibo entero, en la carpeta de estado.",
+      "description": "The whole receipt, in the state folder.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ruta", "sha256", "bytes"],
@@ -62,7 +62,7 @@
       }
     },
     "al_detalle": {
-      "description": "Todo lo que falta aquí: parte del recibo (ruta con puntos) → cuántos elementos suyos faltan, de cuántos. Los valores sueltos se cuentan en el objeto que los lleva.",
+      "description": "Everything missing here: part of the receipt (dotted path) → how many of its items are missing, out of how many. Single values are counted in the object that holds them.",
       "type": "object",
       "additionalProperties": {
         "type": "object",

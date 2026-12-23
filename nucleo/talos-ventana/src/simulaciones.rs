@@ -73,30 +73,30 @@ fn ilegible(ruta: &str, texto: impl Into<String>) -> Aviso {
 /// El aviso de un `simulacion.json` que no se ha podido leer.
 fn no_se_lee(ruta_json: &str, e: NoSeLee) -> Aviso {
     match e {
-        NoSeLee::NoExiste => ilegible(ruta_json, "Su «simulacion.json» no está en la carpeta."),
+        NoSeLee::NoExiste => ilegible(ruta_json, "Its `simulacion.json` is not in the folder."),
         NoSeLee::RutaNoValida(_) => ilegible(
             ruta_json,
-            "Su «simulacion.json» es un enlace que sale de la carpeta o no es un fichero regular: no se lee.",
+            "Its `simulacion.json` is a link that leaves the folder or is not a regular file: it is not read.",
         ),
-        NoSeLee::Ilegible(d) => ilegible(ruta_json, format!("No se puede leer como JSON ({d}).")),
+        NoSeLee::Ilegible(d) => ilegible(ruta_json, format!("It cannot be read as JSON ({d}).")),
         NoSeLee::DemasiadoGrande => Aviso {
             ruta: ruta_json.to_string(),
             codigo: "demasiado_grande",
             texto: format!(
-                "No se ha leído: con ella, esta petición pasaría de {} MiB leídos.",
+                "It was not read: with it, this request would go over {} MiB read.",
                 crate::proyecto::LECTURA_MAX >> 20
             ),
         },
     }
 }
 
-/// Un número con espacios de millar, como se escribe en llano (`4 000 000`).
+/// Un número con comas de millar, como se escribe en inglés (`4,000,000`).
 fn en_llano(n: u64) -> String {
     let cifras = n.to_string();
     let mut s = String::new();
     for (i, c) in cifras.chars().enumerate() {
         if i > 0 && (cifras.len() - i).is_multiple_of(3) {
-            s.push(' ');
+            s.push(',');
         }
         s.push(c);
     }
@@ -298,7 +298,7 @@ impl<'de> Visitor<'de> for Mira<'_> {
     type Value = ();
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("un valor JSON")
+        f.write_str("a JSON value")
     }
     fn visit_bool<E>(self, _: bool) -> Result<(), E> {
         Ok(())
@@ -368,24 +368,24 @@ struct Mirado {
 /// de qué conjunto es (avisa en la lista de todos), `Ok(false)` si es de otro.
 fn del_conjunto(ruta_json: &str, g: Option<&Ligero>, c: &ConjuntoLeido) -> Result<bool, Aviso> {
     let Some(g) = g else {
-        return Err(ilegible(ruta_json, "No se puede leer como JSON."));
+        return Err(ilegible(ruta_json, "It cannot be read as JSON."));
     };
     if g.repite {
         return Err(ilegible(
             ruta_json,
-            "El JSON repite una clave en un mismo objeto: no se sabe cuál vale. No se enseña.",
+            "The JSON repeats a key in the same object: there is no way to know which one counts. It is not shown.",
         ));
     }
     if g.formato.as_deref() != Some(FORMATO_SIMULACION) {
         return Err(ilegible(
             ruta_json,
-            format!("Su «formato» no es {FORMATO_SIMULACION}: no se lee como simulación."),
+            format!("Its `formato` is not {FORMATO_SIMULACION}: it is not read as a simulation."),
         ));
     }
     let Some(conjunto) = g.conjunto.as_deref() else {
         return Err(ilegible(
             ruta_json,
-            "No dice de qué conjunto es («conjunto» tiene que ser un texto): no se enseña.",
+            "It does not say which assembly it is from (`conjunto` has to be a text): it is not shown.",
         ));
     };
     Ok(conjunto == c.id)
@@ -471,28 +471,28 @@ impl Lectura1<'_> {
         let Some(nombre) = nombre.and_then(Value::as_str) else {
             return Err(ilegible(
                 self.ruta_json,
-                format!("Falta el nombre de fichero de {que} (o no es un texto): no se enseña."),
+                format!("The file name of {que} is missing (or is not a text): it is not shown."),
             ));
         };
         if !es_nombre_de_fichero(nombre) {
             return Err(ilegible(
                 self.ruta_json,
                 format!(
-                    "El nombre de fichero «{nombre}» de {que} no vale: tiene que ser un fichero de la misma carpeta, \
-                     sin «/», «\\» ni «..». No se lee."
+                    "The file name “{nombre}” of {que} is not valid: it has to be a file in the same folder, without \
+                     “/”, “\\” or “..”. It is not read."
                 ),
             ));
         }
         let mut f = self.carpeta.abrir_fichero(nombre).map_err(|e| {
             let texto = match e.kind() {
                 io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => {
-                    format!("El fichero «{nombre}» de {que} no está en la carpeta de la simulación.")
+                    format!("The file “{nombre}” of {que} is not in the simulation's folder.")
                 }
                 io::ErrorKind::InvalidInput => format!(
-                    "El fichero «{nombre}» de {que} es un enlace que sale de la carpeta de la simulación o no es un \
-                     fichero regular: no se lee."
+                    "The file “{nombre}” of {que} is a link that leaves the simulation's folder or is not a regular \
+                     file: it is not read."
                 ),
-                _ => format!("El fichero «{nombre}» de {que} no se puede abrir ({e})."),
+                _ => format!("The file “{nombre}” of {que} cannot be opened ({e})."),
             };
             ilegible(self.ruta_json, texto)
         })?;
@@ -501,7 +501,7 @@ impl Lectura1<'_> {
             .map_err(|e| {
                 ilegible(
                     self.ruta_json,
-                    format!("El fichero «{nombre}» de {que} no se puede leer ({e})."),
+                    format!("The file “{nombre}” of {que} cannot be read ({e})."),
                 )
             })?
             .len();
@@ -511,8 +511,8 @@ impl Lectura1<'_> {
                 return Err(ilegible(
                     self.ruta_json,
                     format!(
-                        "El fichero «{nombre}» de {que} mide {} bytes y, por sus números, tendría que medir {}: no \
-                         se enseña.",
+                        "The file “{nombre}” of {que} is {} bytes and, by its numbers, should be {}: it is not \
+                         shown.",
                         en_llano(mide),
                         en_llano(t)
                     ),
@@ -523,7 +523,7 @@ impl Lectura1<'_> {
                 return Err(ilegible(
                     self.ruta_json,
                     format!(
-                        "La imagen «{nombre}» pasa de 16 MiB ({} bytes): no se enseña.",
+                        "The image “{nombre}” is over 16 MiB ({} bytes): it is not shown.",
                         en_llano(mide)
                     ),
                 ))
@@ -533,7 +533,7 @@ impl Lectura1<'_> {
                 if f.read_exact_at(&mut firma, 0).is_err() || firma != FIRMA_PNG {
                     return Err(ilegible(
                         self.ruta_json,
-                        format!("La imagen «{nombre}» no es un PNG: no se enseña."),
+                        format!("The image “{nombre}” is not a PNG: it is not shown."),
                     ));
                 }
             }
@@ -541,7 +541,7 @@ impl Lectura1<'_> {
         let h = self.p.huellas.de(&mut f).map_err(|e| {
             ilegible(
                 self.ruta_json,
-                format!("El fichero «{nombre}» de {que} no se puede leer ({e})."),
+                format!("The file “{nombre}” of {que} cannot be read ({e})."),
             )
         })?;
         // Si cambió entre medirlo y leerlo, lo que cuenta es lo leído.
@@ -549,7 +549,7 @@ impl Lectura1<'_> {
             return Err(ilegible(
                 self.ruta_json,
                 format!(
-                    "El fichero «{nombre}» de {que} ha cambiado mientras se leía: no se enseña."
+                    "The file “{nombre}” of {que} changed while it was being read: it is not shown."
                 ),
             ));
         }
@@ -568,7 +568,7 @@ impl Lectura1<'_> {
         let no_se_lee = |e: io::Error| {
             ilegible(
                 self.ruta_json,
-                format!("El fichero «{}» de {que} no se puede leer ({e}).", f.nombre),
+                format!("The file “{}” of {que} cannot be read ({e}).", f.nombre),
             )
         };
         let abierto = self.carpeta.abrir_fichero(&f.nombre).map_err(no_se_lee)?;
@@ -582,7 +582,7 @@ impl Lectura1<'_> {
             return Err(ilegible(
                 self.ruta_json,
                 format!(
-                    "El fichero «{}» de {que} trae un {byte} en el vértice {}: solo valen 0 y 1. No se enseña.",
+                    "The file “{}” of {que} has a {byte} at vertex {}: only 0 and 1 are valid. It is not shown.",
                     f.nombre,
                     en_llano(vertice)
                 ),
@@ -592,7 +592,7 @@ impl Lectura1<'_> {
             return Err(ilegible(
                 self.ruta_json,
                 format!(
-                    "El fichero «{}» de {que} ha cambiado mientras se leía: no se enseña.",
+                    "The file “{}” of {que} changed while it was being read: it is not shown.",
                     f.nombre
                 ),
             ));
@@ -636,7 +636,7 @@ fn cuantos(ruta: &str, malla: &Value, campo: &str) -> Result<u64, Aviso> {
         Some(n) if n > CUANTOS_MAX => Err(ilegible(
             ruta,
             format!(
-                "«malla.{campo}» es {} y pasa del tope de {}: no se enseña.",
+                "`malla.{campo}` is {} and goes over the limit of {}: it is not shown.",
                 en_llano(n),
                 en_llano(CUANTOS_MAX)
             ),
@@ -645,7 +645,7 @@ fn cuantos(ruta: &str, malla: &Value, campo: &str) -> Result<u64, Aviso> {
         _ => Err(ilegible(
             ruta,
             format!(
-                "«malla.{campo}» tiene que ser un entero de 1 a {}.",
+                "`malla.{campo}` has to be a whole number from 1 to {}.",
                 en_llano(CUANTOS_MAX)
             ),
         )),
@@ -703,51 +703,51 @@ fn texto_corto(t: Option<&Value>, de: &str) -> Result<(), String> {
         None => Ok(()),
         Some(Value::String(s)) if s.chars().count() <= TEXTO_MAX => Ok(()),
         Some(Value::String(s)) => Err(format!(
-            "El «texto» de {de} tiene {} caracteres y el tope es {TEXTO_MAX}",
+            "The `texto` of {de} has {} characters and the limit is {TEXTO_MAX}",
             s.chars().count()
         )),
-        Some(_) => Err(format!("El «texto» de {de} tiene que ser un texto")),
+        Some(_) => Err(format!("The `texto` of {de} has to be a text")),
     }
 }
 
 /// `presentacion` (§9.8). El motivo en llano si no vale.
 fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
     let Some(p) = p.as_object() else {
-        return Err("«presentacion» tiene que ser un objeto".into());
+        return Err("`presentacion` has to be an object".into());
     };
     if let Some(c) = p.get("campo") {
         let Some(c) = c.as_str() else {
-            return Err("«presentacion.campo» tiene que ser un texto (el id de un campo)".into());
+            return Err("`presentacion.campo` has to be a text (the id of a field)".into());
         };
         if !campos.iter().any(|x| x.id == c) {
             return Err(format!(
-                "«presentacion.campo» nombra el campo «{c}», que no está en «campos»"
+                "`presentacion.campo` names the field “{c}”, which is not in `campos`"
             ));
         }
     }
     if let Some(d) = p.get("deformada") {
         let Some(d) = d.as_object() else {
-            return Err("«presentacion.deformada» tiene que ser un objeto".into());
+            return Err("`presentacion.deformada` has to be an object".into());
         };
         let Some(c) = d.get("campo").and_then(Value::as_str) else {
             return Err(
-                "«presentacion.deformada.campo» tiene que ser un texto (el id de un campo)".into(),
+                "`presentacion.deformada.campo` has to be a text (the id of a field)".into(),
             );
         };
         let Some(campo) = campos.iter().find(|x| x.id == c) else {
             return Err(format!(
-                "«presentacion.deformada.campo» nombra el campo «{c}», que no está en «campos»"
+                "`presentacion.deformada.campo` names the field “{c}”, which is not in `campos`"
             ));
         };
         if campo.componentes != 3 {
             return Err(format!(
-                "La deformada va con el campo «{c}», que no tiene 3 componentes: no dice hacia dónde se mueve cada \
-                 vértice"
+                "The deformed shape uses the field “{c}”, which does not have 3 components: it does not say which \
+                 way each vertex moves"
             ));
         }
         if !UNIDADES_DE_LONGITUD.contains(&campo.unidad) {
             return Err(format!(
-                "La deformada va con el campo «{c}», cuya unidad («{}») no es de longitud (mm, m, um o µm)",
+                "The deformed shape uses the field “{c}”, whose unit (“{}”) is not a length (mm, m, um or µm)",
                 campo.unidad
             ));
         }
@@ -755,15 +755,14 @@ fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
             Some(f) if f.is_finite() && f > 0.0 && f <= FACTOR_MAX => {}
             _ => {
                 return Err(
-                    "«presentacion.deformada.factor» tiene que ser un número mayor que 0 y de 1 000 000 como mucho"
+                    "`presentacion.deformada.factor` has to be a number greater than 0 and at most 1,000,000"
                         .into(),
                 )
             }
         }
         if !d.get("contorno_sin_deformar").is_none_or(Value::is_boolean) {
             return Err(
-                "«presentacion.deformada.contorno_sin_deformar» tiene que ser verdadero o falso"
-                    .into(),
+                "`presentacion.deformada.contorno_sin_deformar` has to be true or false".into(),
             );
         }
     }
@@ -771,28 +770,28 @@ fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
         let (Some(desde), Some(arriba)) = (tres(vista.get("desde")), tres(vista.get("arriba")))
         else {
             return Err(
-                "«presentacion.vista» tiene que traer «desde» y «arriba», tres números finitos cada uno".into(),
+                "`presentacion.vista` has to have `desde` and `arriba`, three finite numbers each"
+                    .into(),
             );
         };
         if es_nulo(&desde) || es_nulo(&arriba) {
             return Err(
-                "Un vector de «presentacion.vista» es nulo (0, 0, 0): no dice desde dónde se mira ni qué queda \
-                 arriba"
+                "A vector of `presentacion.vista` is zero (0, 0, 0): it does not say where it is viewed from or what \
+                 points up"
                     .into(),
             );
         }
         if paralelos(&desde, &arriba) {
             return Err(
-                "«presentacion.vista.desde» y «presentacion.vista.arriba» son paralelos: no dicen qué queda arriba"
+                "`presentacion.vista.desde` and `presentacion.vista.arriba` are parallel: they do not say what \
+                 points up"
                     .into(),
             );
         }
     }
     for k in ["aristas", "luces"] {
         if !p.get(k).is_none_or(Value::is_boolean) {
-            return Err(format!(
-                "«presentacion.{k}» tiene que ser verdadero o falso"
-            ));
+            return Err(format!("`presentacion.{k}` has to be true or false"));
         }
     }
     Ok(())
@@ -801,26 +800,29 @@ fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
 /// `cargas` (§9.8). El motivo en llano si no vale.
 fn mira_cargas(c: &Value) -> Result<(), String> {
     let Some(l) = c.as_array() else {
-        return Err("«cargas» tiene que ser una lista".into());
+        return Err("`cargas` has to be a list".into());
     };
     if l.len() > CARGAS_MAX {
-        return Err(format!("Trae {} cargas y el tope es {CARGAS_MAX}", l.len()));
+        return Err(format!(
+            "It has {} loads and the limit is {CARGAS_MAX}",
+            l.len()
+        ));
     }
     for (i, x) in l.iter().enumerate() {
-        let de = format!("«cargas[{i}]»");
+        let de = format!("`cargas[{i}]`");
         if !es_texto(x.get("tipo")) || !es_texto(x.get("unidad")) {
             return Err(format!(
-                "{de} tiene que ser un objeto con «tipo» y «unidad», textos"
+                "{de} has to be an object with `tipo` and `unidad`, texts"
             ));
         }
         let (Some(_), Some(vector)) = (tres(x.get("punto")), tres(x.get("vector"))) else {
             return Err(format!(
-                "{de}: «punto» y «vector» tienen que ser tres números finitos cada uno"
+                "{de}: `punto` and `vector` have to be three finite numbers each"
             ));
         };
         if es_nulo(&vector) {
             return Err(format!(
-                "{de}: su «vector» es nulo (0, 0, 0): no dice hacia dónde empuja"
+                "{de}: its `vector` is zero (0, 0, 0): it does not say which way it pushes"
             ));
         }
         texto_corto(x.get("texto"), &de)?;
@@ -863,13 +865,13 @@ fn una(
             let texto = match e.kind() {
                 io::ErrorKind::NotFound => return Ok(None), // se borró entre listar y abrir
                 io::ErrorKind::InvalidInput => {
-                    "Esta carpeta es un enlace que sale del proyecto: no se lee nada de ella."
+                    "This folder is a link that leaves the project: nothing in it is read."
                         .to_string()
                 }
                 io::ErrorKind::NotADirectory => {
-                    "Esto no es una carpeta (es un enlace a un fichero): no se lee.".to_string()
+                    "This is not a folder (it is a link to a file): it is not read.".to_string()
                 }
-                _ => format!("Esta carpeta no se puede abrir ({e})."),
+                _ => format!("This folder cannot be opened ({e})."),
             };
             return Err(ilegible(&ruta_carpeta, texto));
         }
@@ -907,11 +909,11 @@ fn una(
     l.montados += 1;
     let v = leido
         .valor()
-        .map_err(|_| ilegible(ruta_json, "No se puede leer como JSON."))?;
+        .map_err(|_| ilegible(ruta_json, "It cannot be read as JSON."))?;
     let Some(t) = tramos(&leido.bytes) else {
         return Err(ilegible(
             ruta_json,
-            "El JSON repite una clave en un mismo objeto: no se sabe cuál vale. No se enseña.",
+            "The JSON repeats a key in the same object: there is no way to know which one counts. It is not shown.",
         ));
     };
     let b = leido.bytes.as_slice();
@@ -919,21 +921,21 @@ fn una(
     if v.get("id").and_then(Value::as_str) != Some(id) {
         return Err(ilegible(
             ruta_json,
-            "Su «id» no es el nombre de su carpeta: no se enseña.",
+            "Its `id` is not the name of its folder: it is not shown.",
         ));
     }
     for campo in ["tipo", "titulo"] {
         if !es_texto(v.get(campo)) {
             return Err(ilegible(
                 ruta_json,
-                format!("«{campo}» tiene que ser un texto: no se enseña."),
+                format!("`{campo}` has to be a text: it is not shown."),
             ));
         }
     }
     if !es_lista_de_textos(v.get("supuestos")) {
         return Err(ilegible(
             ruta_json,
-            "«supuestos» tiene que ser una lista de textos: no se enseña.",
+            "`supuestos` has to be a list of texts: it is not shown.",
         ));
     }
     if !es_lista_de_textos(v.get("no_cubre"))
@@ -943,7 +945,7 @@ fn una(
     {
         return Err(ilegible(
             ruta_json,
-            "Le falta su «no_cubre» (una lista de textos con al menos uno): sin él no se enseña.",
+            "Its `no_cubre` is missing (a list of texts with at least one): without it, it is not shown.",
         ));
     }
     for (campo, bien) in [
@@ -958,7 +960,7 @@ fn una(
         if !bien {
             return Err(ilegible(
                 ruta_json,
-                format!("«{campo}» no tiene la forma de §9.2: no se enseña."),
+                format!("`{campo}` does not have the form of §9.2: it is not shown."),
             ));
         }
     }
@@ -972,7 +974,7 @@ fn una(
             let Some((_, solido)) = piezas.iter().find(|(i, _)| *i == Some(pieza.as_str())) else {
                 return Err(ilegible(
                     ruta_json,
-                    format!("La pieza «{pieza}» no está en el conjunto «{conjunto}»: no se enseña."),
+                    format!("The part “{pieza}” is not in the assembly “{conjunto}”: it is not shown."),
                 ));
             };
             let hoy = solido.and_then(|s| p.huella_hoy(s));
@@ -981,8 +983,8 @@ fn una(
         _ => {
             return Err(ilegible(
                 ruta_json,
-                "«pieza» y «pieza_sha256» van juntas (un texto y una huella de 64 hexadecimales) o no va ninguna: \
-                 no se enseña.",
+                "`pieza` and `pieza_sha256` go together (a text and a fingerprint of 64 hexadecimal digits) or not \
+                 at all: it is not shown.",
             ))
         }
     };
@@ -994,8 +996,8 @@ fn una(
                 return Err(ilegible(
                     ruta_json,
                     format!(
-                        "«entradas» tiene que ser una lista de {ENTRADAS_MAX} como mucho, cada una con su «ruta» y su \
-                         «sha256»: no se enseña."
+                        "`entradas` has to be a list of at most {ENTRADAS_MAX}, each one with its `ruta` and its \
+                         `sha256`: it is not shown."
                     ),
                 ));
             };
@@ -1014,7 +1016,7 @@ fn una(
     let mut s = Vec::new();
     let r = (|| -> Result<(), Aviso> {
         let interno =
-            |e: serde_json::Error| ilegible(ruta_json, format!("No se pudo escribir ({e})."));
+            |e: serde_json::Error| ilegible(ruta_json, format!("It could not be written ({e})."));
         let mut o = Objeto::abrir(&mut s);
         let crudo = |k: &str| t.clave(k).map(|x| x.de(b));
         for k in ["id", "tipo", "titulo"] {
@@ -1044,26 +1046,26 @@ fn una(
                 if !matches!(sistema, Some("pieza" | "conjunto")) {
                     return Err(ilegible(
                         ruta_json,
-                        "«malla.sistema» tiene que ser «pieza» o «conjunto»: no se enseña.",
+                        "`malla.sistema` has to be `pieza` or `conjunto`: it is not shown.",
                     ));
                 }
                 if sistema == Some("pieza") && v.get("pieza").is_none() {
                     return Err(ilegible(
                         ruta_json,
-                        "La malla está en el sistema de la pieza («malla.sistema»: «pieza») pero no dice qué pieza: \
-                         no se puede colocar. No se enseña.",
+                        "The mesh is in the part's system (`malla.sistema`: `pieza`) but it does not say which part: \
+                         it cannot be placed. It is not shown.",
                     ));
                 }
                 if m.get("unidad").and_then(Value::as_str) != Some("mm") {
                     return Err(ilegible(
                         ruta_json,
-                        "«malla.unidad» tiene que ser «mm» (la ventana dibuja en milímetros): no se enseña.",
+                        "`malla.unidad` has to be `mm` (the app draws in millimeters): it is not shown.",
                     ));
                 }
                 let nv = cuantos(ruta_json, m, "n_vertices")?;
                 let nt = cuantos(ruta_json, m, "n_triangulos")?;
-                let fv = lee.fichero("«malla.vertices»", m.get("vertices"), Some(nv * 12))?;
-                let ft = lee.fichero("«malla.triangulos»", m.get("triangulos"), Some(nt * 12))?;
+                let fv = lee.fichero("`malla.vertices`", m.get("vertices"), Some(nv * 12))?;
+                let ft = lee.fichero("`malla.triangulos`", m.get("triangulos"), Some(nt * 12))?;
                 let tm = t.clave("malla");
                 let crudo_m = |k: &str| tm.and_then(|x| x.clave(k)).map(|x| x.de(b));
                 o.clave("malla").map_err(interno)?;
@@ -1080,7 +1082,7 @@ fn una(
             Some(_) => {
                 return Err(ilegible(
                     ruta_json,
-                    "«malla» tiene que ser un objeto: no se enseña.",
+                    "`malla` has to be an object: it is not shown.",
                 ))
             }
         };
@@ -1093,24 +1095,24 @@ fn una(
             (Some(_), None) => {
                 return Err(ilegible(
                     ruta_json,
-                    "Trae «campos» sin «malla»: un campo es un valor por vértice de la malla. No se enseña.",
+                    "It has `campos` without `malla`: a field is one value per vertex of the mesh. It is not shown.",
                 ))
             }
             (Some(Value::Array(campos)), Some(nv)) => {
                 let mut ids = HashSet::new();
                 for (i, cv) in campos.iter().enumerate() {
-                    let que = format!("«campos[{i}]»");
+                    let que = format!("`campos[{i}]`");
                     let id_campo = cv.get("id").and_then(Value::as_str).filter(|x| !x.is_empty());
                     let Some(id_campo) = id_campo else {
                         return Err(ilegible(
                             ruta_json,
-                            format!("{que} no tiene «id» (un texto): no se enseña."),
+                            format!("{que} has no `id` (a text): it is not shown."),
                         ));
                     };
                     if !ids.insert(id_campo) {
                         return Err(ilegible(
                             ruta_json,
-                            format!("Dos campos con el mismo «id» («{id_campo}»): no se enseña."),
+                            format!("Two fields with the same `id` (“{id_campo}”): it is not shown."),
                         ));
                     }
                     let componentes = cv.get("componentes").and_then(Value::as_u64);
@@ -1124,8 +1126,8 @@ fn una(
                         return Err(ilegible(
                             ruta_json,
                             format!(
-                                "{que} no tiene la forma de §9.2 (nombre y unidad, textos; componentes, 1 o 3; min, \
-                                 max y tope_escala, números): no se enseña."
+                                "{que} does not have the form of §9.2 (nombre and unidad, texts; componentes, 1 or \
+                                 3; min, max and tope_escala, numbers): it is not shown."
                             ),
                         ));
                     };
@@ -1150,7 +1152,7 @@ fn una(
                 }
             }
             (Some(_), Some(_)) => {
-                return Err(ilegible(ruta_json, "«campos» tiene que ser una lista: no se enseña."))
+                return Err(ilegible(ruta_json, "`campos` has to be a list: it is not shown."))
             }
         }
         o.s.push(b']');
@@ -1161,11 +1163,11 @@ fn una(
             None => {}
             Some(Value::Array(imagenes)) => {
                 for (i, iv) in imagenes.iter().enumerate() {
-                    let que = format!("«imagenes[{i}]»");
+                    let que = format!("`imagenes[{i}]`");
                     if !es_texto(iv.get("titulo")) {
                         return Err(ilegible(
                             ruta_json,
-                            format!("{que} no tiene «titulo» (un texto): no se enseña."),
+                            format!("{que} has no `titulo` (a text): it is not shown."),
                         ));
                     }
                     let f = lee.fichero(&que, iv.get("fichero"), None)?;
@@ -1187,7 +1189,7 @@ fn una(
             Some(_) => {
                 return Err(ilegible(
                     ruta_json,
-                    "«imagenes» tiene que ser una lista: no se enseña.",
+                    "`imagenes` has to be a list: it is not shown.",
                 ))
             }
         }
@@ -1201,12 +1203,13 @@ fn una(
             {
                 return Err(ilegible(
                     ruta_json,
-                    "Trae «presentacion», «cargas» o «apoyos» sin «malla»: se dibujan sobre la malla. No se enseña.",
+                    "It has `presentacion`, `cargas` or `apoyos` without `malla`: they are drawn on the mesh. It is \
+                     not shown.",
                 ))
             }
             None => 0,
         };
-        let mal = |texto: String| ilegible(ruta_json, format!("{texto}: no se enseña."));
+        let mal = |texto: String| ilegible(ruta_json, format!("{texto}: it is not shown."));
         if let Some(pv) = v.get("presentacion") {
             mira_presentacion(pv, &dichos).map_err(mal)?;
             o.crudo_o_nulo("presentacion", crudo("presentacion"))
@@ -1222,10 +1225,10 @@ fn una(
                 o.clave("apoyos").map_err(interno)?;
                 o.s.push(b'[');
                 for (i, av) in apoyos.iter().enumerate() {
-                    let que = format!("«apoyos[{i}]»");
+                    let que = format!("`apoyos[{i}]`");
                     if !es_texto(av.get("tipo")) {
                         return Err(mal(format!(
-                            "{que} tiene que ser un objeto con «tipo», un texto"
+                            "{que} has to be an object with `tipo`, a text"
                         )));
                     }
                     texto_corto(av.get("texto"), &que).map_err(mal)?;
@@ -1247,11 +1250,11 @@ fn una(
             }
             Some(Value::Array(apoyos)) => {
                 return Err(mal(format!(
-                    "Trae {} apoyos y el tope es {APOYOS_MAX}",
+                    "It has {} supports and the limit is {APOYOS_MAX}",
                     apoyos.len()
                 )))
             }
-            Some(_) => return Err(mal("«apoyos» tiene que ser una lista".into())),
+            Some(_) => return Err(mal("`apoyos` has to be a list".into())),
         }
         o.cerrar();
         Ok(())
@@ -1289,16 +1292,16 @@ pub fn lista_con(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<Respuesta, F
             CARPETA,
             match e.kind() {
                 io::ErrorKind::InvalidInput => {
-                    "La carpeta de simulaciones es un enlace que sale del proyecto: no se lee nada de ella.".to_string()
+                    "The simulations folder is a link that leaves the project: nothing in it is read.".to_string()
                 }
-                io::ErrorKind::NotADirectory => "«simulaciones» no es una carpeta: no se lee.".to_string(),
-                _ => format!("La carpeta de simulaciones no se puede abrir ({e})."),
+                io::ErrorKind::NotADirectory => "`simulaciones` is not a folder: it is not read.".to_string(),
+                _ => format!("The simulations folder cannot be opened ({e})."),
             },
         )),
         Ok(raiz) => match raiz.listar() {
             Err(e) => avisos.push(ilegible(
                 CARPETA,
-                format!("La carpeta de simulaciones no se puede listar ({e})."),
+                format!("The simulations folder cannot be listed ({e})."),
             )),
             Ok(mut entradas) => {
                 // Por id, byte a byte: lo que cabe en el tope de la petición es siempre lo mismo (§8.12).
@@ -1315,8 +1318,8 @@ pub fn lista_con(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<Respuesta, F
                     let Some(nombre) = nombre else {
                         avisos.push(ilegible(
                             &format!("{CARPETA}/{}", e.nombre.to_string_lossy()),
-                            "El nombre de la carpeta no vale como id de simulación (de 1 a 64 letras minúsculas sin \
-                             acentos, cifras, «-» y «_»): no se lee.",
+                            "The folder's name is not valid as a simulation id (1 to 64 lower-case letters without \
+                             accents, digits, “-” and “_”): it is not read.",
                         ));
                         continue;
                     };
@@ -1613,7 +1616,7 @@ mod pruebas {
             [json_de("b"), json_de("rota1"), json_de("rota2")],
             "{avisos:#?}"
         );
-        assert!(avisos[&json_de("b")].1.contains("carpeta"), "{avisos:#?}");
+        assert!(avisos[&json_de("b")].1.contains("folder"), "{avisos:#?}");
         for rota in ["rota1", "rota2"] {
             assert!(avisos[&json_de(rota)].1.contains("JSON"), "{avisos:#?}");
         }
@@ -1626,7 +1629,7 @@ mod pruebas {
         for i in 1..64 {
             let (codigo, texto) = &avisos[&json_de(&format!("z{i:03}"))];
             assert_eq!(codigo, "simulacion_ilegible");
-            assert!(texto.contains("carpeta"), "{texto}");
+            assert!(texto.contains("folder"), "{texto}");
         }
     }
 
@@ -1667,7 +1670,7 @@ mod pruebas {
             assert!(ids.is_empty(), "{c}");
             let (codigo, texto) = &avisos[&json_de("rep")];
             assert_eq!(codigo, "simulacion_ilegible");
-            assert!(texto.contains("repite una clave"), "{c}: {texto}");
+            assert!(texto.contains("repeats a key"), "{c}: {texto}");
         }
     }
 
@@ -1789,9 +1792,9 @@ mod pruebas {
     }
 
     #[test]
-    fn los_numeros_en_llano_llevan_espacios_de_millar() {
-        assert_eq!(en_llano(4_000_000), "4 000 000");
-        assert_eq!(en_llano(51_360), "51 360");
+    fn los_numeros_en_llano_llevan_comas_de_millar() {
+        assert_eq!(en_llano(4_000_000), "4,000,000");
+        assert_eq!(en_llano(51_360), "51,360");
         assert_eq!(en_llano(12), "12");
     }
 }

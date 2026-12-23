@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-explicacion/2",
-  "title": "Lo que devuelve «talos explicar» (y la herramienta MCP explicar)",
-  "description": "Todo sale de los ficheros de contrato: las declaraciones de contratos/ordenes/ (y TALOS_ORDENES_EXTRA) y contratos/nucleo/codigos.json. Sin orden: la lista de las que se pueden llamar (declaradas y con ejecutor de su misma versión). Con orden: lo que hace falta para llamarla y entender lo que contesta; con `detalle`, una parte entera. Código de salida 0; un error sale como talos-estado/1 (3). En la versión 1, la de una orden llevaba siempre los códigos enteros, los del núcleo y la descripción de cada campo dos veces (D-099).",
+  "title": "What `talos explicar` (and the MCP tool explicar) returns",
+  "description": "Everything comes from the contract files: the declarations in contratos/ordenes/ (and TALOS_ORDENES_EXTRA) and contratos/nucleo/codigos.json. Without orden: the list of the ones that can be called (declared and with an executor of the same version). With orden: what is needed to call it and to understand its answer; with `detalle`, one whole part. Exit code 0; an error comes out as talos-estado/1 (3). In version 1, the one for a command always carried all the codes, those of the core and the description of each field twice (D-099).",
   "oneOf": [
     { "$ref": "#/$defs/lista" },
     { "$ref": "#/$defs/una" },
@@ -33,11 +33,11 @@
           }
         },
         "sin_ejecutor": {
-          "description": "Órdenes declaradas que el fichero de ejecutores no tiene: no se pueden llamar aquí.",
+          "description": "Declared commands that the executors file does not have: they cannot be called here.",
           "type": "array",
           "items": { "type": "string" }
         },
-        "mas": { "description": "Cómo pedir el manual de una y los códigos del núcleo.", "type": "string" }
+        "mas": { "description": "How to ask for the manual of one command and for the core's codes.", "type": "string" }
       }
     },
     "una": {
@@ -55,9 +55,9 @@
             "version": { "$ref": "#/$defs/version" },
             "descripcion": { "type": "string" },
             "marcas": { "type": "object" },
-            "disponible": { "description": "Tiene ejecutor de su misma versión: se puede llamar.", "type": "boolean" },
+            "disponible": { "description": "It has an executor of its same version: it can be called.", "type": "boolean" },
             "campos": {
-              "description": "Los campos de primer nivel de su entrada, por nombre.",
+              "description": "The first-level fields of its input, by name.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -67,13 +67,13 @@
                   "campo": { "type": "string" },
                   "descripcion": { "type": ["string", "null"] },
                   "obligatorio": { "type": "boolean" },
-                  "fichero": { "description": "Es una ruta (o lista de rutas) relativa a la carpeta base (x-papel).", "type": "boolean" },
-                  "esquema": { "description": "El esquema del campo en la declaración, sin su descripción ni x-papel.", "type": "object" }
+                  "fichero": { "description": "It is a path (or a list of paths) relative to the base folder (x-papel).", "type": "boolean" },
+                  "esquema": { "description": "The schema of the field in the declaration, without its description or x-papel.", "type": "object" }
                 }
               }
             },
             "codigos": {
-              "description": "Veredicto → los códigos con los que puede acabar (sin los retirados). Su frase llega en `mensaje` del recibo; todas, con `detalle` «codigos».",
+              "description": "Verdict → the codes it can end with (without the retired ones). Its sentence arrives in the receipt's `mensaje`; all of them, with `detalle` `codigos`.",
               "type": "object",
               "additionalProperties": false,
               "patternProperties": {
@@ -82,7 +82,7 @@
             }
           }
         },
-        "mas": { "description": "Qué más hay y cómo pedirlo: los códigos enteros, los campos de `datos` y los códigos del núcleo.", "type": "string" }
+        "mas": { "description": "What else there is and how to ask for it: the full codes, the fields of `datos` and the core's codes.", "type": "string" }
       }
     },
     "detalle_de_una": {
@@ -100,12 +100,12 @@
           "properties": { "nombre": { "$ref": "#/$defs/nombre" }, "version": { "$ref": "#/$defs/version" } }
         },
         "codigos": {
-          "description": "Con `detalle` «codigos»: los de la declaración tal cual (veredicto, frase y qué sí funcionaría).",
+          "description": "With `detalle` `codigos`: those of the declaration, unchanged (verdict, sentence and what would make it work).",
           "type": "array",
           "items": { "type": "object" }
         },
-        "datos": { "description": "Con `detalle` «datos»: el esquema de `datos` de su recibo, tal cual.", "type": "object" },
-        "conjunto": { "description": "Con `detalle` «conjunto», si la orden lee uno: los campos de ese fichero, sacados de `contratos/conjunto.schema.json`. Los que no hacen falta acaban en «?»; cada dato, su tipo y qué es (D-123).", "type": "object" }
+        "datos": { "description": "With `detalle` `datos`: the schema of the receipt's `datos`, unchanged.", "type": "object" },
+        "conjunto": { "description": "With `detalle` `conjunto`, if the command reads one: the fields of that file, taken from `contratos/conjunto.schema.json`. Those that are not required end in “?”; each value, with its type and what it is (D-123).", "type": "object" }
       }
     },
     "codigos_nucleo": {
@@ -115,7 +115,7 @@
       "properties": {
         "formato": { "const": "talos-explicacion/2" },
         "codigos_nucleo": {
-          "description": "Los códigos de contratos/nucleo/codigos.json tal cual, comunes a todas las órdenes.",
+          "description": "The codes of contratos/nucleo/codigos.json, unchanged, common to all commands.",
           "type": "array",
           "items": { "type": "object" }
         }

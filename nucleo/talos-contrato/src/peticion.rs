@@ -115,17 +115,17 @@ impl Peticion {
     pub fn leer(bytes: &[u8]) -> Result<Peticion, PeticionInvalida> {
         let texto = std::str::from_utf8(bytes).map_err(|e| {
             PeticionInvalida(format!(
-                "la petición no es texto UTF-8 (byte {})",
+                "the request is not UTF-8 text (byte {})",
                 e.valid_up_to()
             ))
         })?;
         let mut peticion: Peticion = serde_json::from_str(texto).map_err(|e| {
             PeticionInvalida(format!(
-                "la petición no es un JSON válido de talos-peticion/1: {e}"
+                "the request is not valid talos-peticion/1 JSON: {e}"
             ))
         })?;
         // B6: sin claves repetidas en ningún nivel ni números con pérdida; `1`, `1.0` y `1e0` llegan como `1`.
-        estricto::comprobar(texto).map_err(|e| PeticionInvalida(format!("en la petición, {e}")))?;
+        estricto::comprobar(texto).map_err(|e| PeticionInvalida(format!("in the request, {e}")))?;
         for u in peticion.umbrales.values_mut() {
             estricto::normalizar_numeros(&mut u.valor);
         }
@@ -134,33 +134,33 @@ impl Peticion {
         }
         if peticion.formato != FORMATO_PETICION {
             return Err(PeticionInvalida(format!(
-                "formato «{}» desconocido: se esperaba «{FORMATO_PETICION}»",
+                "unknown format “{}”: “{FORMATO_PETICION}” was expected",
                 peticion.formato
             )));
         }
         if !es_nombre_valido(&peticion.orden) {
             return Err(PeticionInvalida(format!(
-                "el nombre de orden «{}» no cumple ^[a-z][a-z0-9_]*$",
+                "the command name “{}” does not match ^[a-z][a-z0-9_]*$",
                 peticion.orden
             )));
         }
         for entrada in &peticion.entradas {
             if entrada.papel.is_empty() || entrada.ruta.is_empty() {
                 return Err(PeticionInvalida(
-                    "una entrada tiene el papel o la ruta vacíos".into(),
+                    "an input has an empty role or path".into(),
                 ));
             }
             if !es_ruta_de_entrada(&entrada.ruta) {
                 return Err(PeticionInvalida(format!(
-                    "la ruta «{}» no vale: las rutas de las entradas van relativas a la carpeta desde la que \
-                     se lanza y no pueden salir de ella (sin barra inicial, «~», «C:», «\\» ni «..»)",
+                    "the path “{}” is not valid: the paths of the inputs are relative to the folder it is launched \
+                     from and cannot leave it (no leading slash, `~`, `C:`, `\\` or `..`)",
                     entrada.ruta
                 )));
             }
         }
         if let Some(k) = peticion.umbrales.keys().find(|k| k.starts_with("nucleo_")) {
             return Err(PeticionInvalida(format!(
-                "el umbral «{k}» empieza por «nucleo_»: ese prefijo es de los topes que pone el núcleo"
+                "the threshold `{k}` starts with `nucleo_`: that prefix is for the limits the core sets"
             )));
         }
         Ok(peticion)

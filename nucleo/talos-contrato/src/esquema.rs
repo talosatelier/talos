@@ -11,8 +11,8 @@ fn validador() -> &'static jsonschema::Validator {
     static VALIDADOR: OnceLock<jsonschema::Validator> = OnceLock::new();
     VALIDADOR.get_or_init(|| {
         let esquema: Value =
-            serde_json::from_str(ESQUEMA_RECIBO).expect("contratos/recibo.schema.json no es JSON");
-        jsonschema::validator_for(&esquema).expect("contratos/recibo.schema.json no compila")
+            serde_json::from_str(ESQUEMA_RECIBO).expect("contratos/recibo.schema.json is not JSON");
+        jsonschema::validator_for(&esquema).expect("contratos/recibo.schema.json does not compile")
     })
 }
 
