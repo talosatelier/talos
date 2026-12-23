@@ -56,7 +56,7 @@ reads.)
 - `TALOS_EXTRA_COMMANDS=<folder>` adds the declarations of that folder (meant for tests: that way `operacion_falsa` is
   not in `contracts/`). A declaration that does not meet `contracts/command.schema.json`, whose file is not named like it,
   that repeats a name, uses a reserved name (`submit`, `status`, `cancel`, `explain`, `stages`, `supervise`,
-  `guard`, `serve`, `setup`, `doctor`, `uninstall`, `example`, `export`) or an adapter field (`base_folder`,
+  `guard`, `serve`, `setup`, `doctor`, `uninstall`, `example`, `export`, `convert`) or an adapter field (`base_folder`,
   `wait_s`, `retry`), whose `input` is not a closed object (`additionalProperties: false`), or that puts
   `x-role` outside `properties.<field>` (`$defs`, `patternProperties`, `items`, combinators…), on something that is not
   a path or a list of paths, or next to a `$ref` (D-032): `invalid_declarations`, and nothing is called.
@@ -99,6 +99,29 @@ its file, without `.json` (only plain letters, digits, `_` and `-`); one named l
   From source it does not work in that shell: `workers/` is not mounted there.
 
 The tests: `talos/tests/exportar.rs` (with the stand-in) and `workers/pruebas/exportar/test_terminal.py`.
+
+## Projects of before (`talos convert`)
+
+```sh
+talos convert <project> <new folder> [--check] [--json]
+```
+
+TALOS 0.1.0-beta and earlier gave files, fields and formats Spanish names, and this one only reads today's. `convert` makes
+a copy of a project of then with the names of now. It never writes in the project it reads; the new folder must not exist, and it
+appears whole or not at all. It becomes `python -m talos_trabajadores.convert` (`workers/README.md`, *Convert*), with the same
+Python as `talos export`; if there is none, it says that `talos setup` is missing. It exits with 0 done (or it can be done, with
+`--check`, which writes nothing) · 2 it cannot, and why · 3 wrong use, or something failed · the signal, if it is stopped.
+
+**A project of before is told as such**, with the exact order that converts it: `old_project`, with nothing launched. It is one if
+at its root there is an assembly of then, or its page with its folder of stages, and nothing of today; the desktop app asks the
+same. It is recognised in a single place (`talos-nucleo/src/old_project.rs`):
+
+- `talos stages` and `talos export` do not go on, and `talos-ventana --project` does not start (exit code 2).
+- A command, from the terminal or over MCP, and `submit`: when an input is a file of then, wherever it is, or when the call is made
+  from such a project and is not understood or asks for a file that is not there. If the file is not inside a project of then, the
+  message says how to convert it on its own.
+
+The tests: `talos/tests/old_project.rs` and `workers/pruebas/convert/`.
 
 ## The stages of a project (`talos stages <project>`, D-096)
 
@@ -355,7 +378,7 @@ read up to 8 MiB, and only from a regular file or from standard input.
 | 0 / 1 / 2 | Receipt with verdict `passes` or `to_review` / `fails` / `not_evaluable` or `rejected` (`docs/arquitectura.md` §4) |
 | 0 | `submit` that accepts the job and has no receipt yet (D-022) |
 | 75 | `status` with no receipt yet (`starting`, `queued`, `running`, `no_space`): ask again |
-| 3 | Error without a job (`status: "error"`, list in `contracts/core/codes.json`): `incorrect_usage`, `invalid_request`, `unreadable_input`, `input_not_allowed`, `edited_receipt`, `receipt_without_job`, `receipt_not_checked`, `receipt_too_large`, `base_folder_not_allowed` (only `talos-mcp`), `invalid_executors`, `invalid_id`, `unknown_job`, `unreadable_state`, `state_of_another_version`, `unreadable_receipt`, `invalid_state_folder`, `no_space` (when copying the inputs), `retry_not_allowed`, `invalid_arguments`, `command_without_executor`, `invalid_declarations`, `too_many_commands` (only `talos-mcp`), `internal_failure`. Each one carries the `what_would_work` of its code in `codes.json` |
+| 3 | Error without a job (`status: "error"`, list in `contracts/core/codes.json`): `incorrect_usage`, `invalid_request`, `unreadable_input`, `input_not_allowed`, `edited_receipt`, `receipt_without_job`, `receipt_not_checked`, `receipt_too_large`, `base_folder_not_allowed` (only `talos-mcp`), `invalid_executors`, `invalid_id`, `unknown_job`, `unreadable_state`, `state_of_another_version`, `unreadable_receipt`, `invalid_state_folder`, `no_space` (when copying the inputs), `retry_not_allowed`, `invalid_arguments`, `old_project`, `command_without_executor`, `invalid_declarations`, `too_many_commands` (only `talos-mcp`), `internal_failure`. Each one carries the `what_would_work` of its code in `codes.json` |
 
 The state carries `job_id`, `status`, `submitted_at`, `heartbeat_at`, `slot`, `without_limit`, `progress` (the last line, with its
 time `time`), `cancel_requested` and `folder`.

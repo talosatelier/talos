@@ -28,6 +28,11 @@ impl Carpeta {
         Ok(Carpeta { dir, ruta })
     }
 
+    /// What to say if it is a project of before ([`talos_nucleo::old_project`]).
+    pub fn old_project(&self) -> Option<String> {
+        talos_nucleo::old_project::in_folder(&self.dir, &self.ruta)
+    }
+
     /// Un fichero regular que queda debajo (D-030). `InvalidInput` = no se admite (sale de la carpeta, es un enlace
     /// mágico, no es un fichero regular); otro error = no existe o no se puede leer.
     pub fn abrir_fichero(&self, rel: &str) -> io::Result<File> {

@@ -1,5 +1,5 @@
 {
- "about": "The names TALOS had in Spanish, until December 2026, and the ones it has now: {kind: {Spanish: [[English, [contract#path where it is that one]]]}}. The places are only given when one Spanish name has several English ones. `schemas` and `commands`: the contracts as they were then, without their descriptions. What `talos convert` reads, and the only table of names of the repository.",
+ "about": "The names TALOS had in Spanish, until TALOS 0.1.0-beta, and the ones it has now: {kind: {Spanish: [[English, [contract#path where it is that one]]]}}. The places are only given when one Spanish name has several English ones. `schemas` and `commands`: the contracts as they were then, without their descriptions. What `talos convert` reads, and the only table of names of the repository.",
  "schemas": {
   "conjunto": {
    "type": "object",

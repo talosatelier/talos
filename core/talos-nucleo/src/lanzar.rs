@@ -25,6 +25,7 @@ use crate::disco::{
     poner_cloexec,
 };
 use crate::ejecutores::{Ejecutores, VERSION_DESCONOCIDA};
+use crate::old_project;
 use crate::recibos::{es_reintentable, recibo_del_nucleo, CodigoNucleo, REINTENTABLES};
 use crate::rutas::{problema_carpeta_estado, RutasTrabajo};
 use crate::trabajo::{EstadoInterno, Fase, Respuesta, FORMATO_ESTADO_INTERNO};
@@ -60,6 +61,11 @@ impl CarpetaBase {
         let dir = abrir_carpeta(carpeta)?;
         let ruta = std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd()))?;
         Ok(CarpetaBase { dir, ruta })
+    }
+
+    /// What to say if it is a project of before ([`crate::old_project`]).
+    pub fn old_project(&self) -> Option<String> {
+        old_project::in_folder(&self.dir, &self.ruta)
     }
 
     /// D-038: `rel` (relativa, sin `..`) bajando desde el descriptor de la raíz, sin salir de ella
@@ -133,7 +139,10 @@ pub struct Lanzamiento<'a> {
 pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
     let peticion = match Peticion::leer(l.peticion) {
         Ok(p) => p,
-        Err(e) => return Respuesta::error("invalid_request", e.to_string()),
+        Err(e) => {
+            let r = Respuesta::error("invalid_request", e.to_string());
+            return or_old_project(r, CarpetaBase::abrir(l.cwd).ok().as_ref());
+        }
     };
     let ejecutores = match l.ejecutores.and_then(|b| Ejecutores::leer(&b)) {
         Ok(e) => e,
@@ -171,9 +180,14 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
         Ok(e) => e,
         Err(r) => {
             let _ = quitar_carpeta(&nueva);
-            return r;
+            return or_old_project(r, Some(base));
         }
     };
+    // Before a job is launched on a file that no check reads: the error would not say what happens.
+    if let Some(said) = old_input(base, &entradas, &RutasTrabajo::en(nueva.clone()).entradas) {
+        let _ = quitar_carpeta(&nueva);
+        return old_project::answer(said);
+    }
     // D-140: antes de mirar si el trabajo ya existe. Con un recibo retocado tampoco se sirve lo que se hizo con él.
     if let Err(r) = cotejar(
         n,
@@ -416,6 +430,33 @@ fn error_de_carpeta_estado(n: &Nucleo, e: &io::Error) -> Respuesta {
         )
     });
     Respuesta::error("invalid_state_folder", mensaje)
+}
+
+/// A call from a project of before that is not understood, or that asks for a file that is not there, fails because of that:
+/// it is what is said. Any other error stays as it is.
+pub fn or_old_project(r: Respuesta, base: Option<&CarpetaBase>) -> Respuesta {
+    const BECAUSE: [&str; 4] = [
+        "incorrect_usage",
+        "invalid_request",
+        "invalid_arguments",
+        "unreadable_input",
+    ];
+    let because = matches!(&r, Respuesta::Error { codigo, .. } if BECAUSE.contains(codigo));
+    match base.filter(|_| because).and_then(CarpetaBase::old_project) {
+        Some(said) => old_project::answer(said),
+        None => r,
+    }
+}
+
+/// The first of the inputs, already copied to `copies`, that is a file of before.
+fn old_input(base: &CarpetaBase, inputs: &[Entrada], copies: &Path) -> Option<String> {
+    inputs
+        .iter()
+        .filter(|e| e.ruta.to_ascii_lowercase().ends_with(".json"))
+        .find_map(|e| {
+            let head = old_project::beginning(File::open(copies.join(&e.ruta)).ok()?);
+            old_project::in_file(&base.dir, &base.ruta, &e.ruta, &head)
+        })
 }
 
 /// Copia cada entrada a `<destino>/<path>` y calcula su huella en la misma pasada, por bloques (C1): el

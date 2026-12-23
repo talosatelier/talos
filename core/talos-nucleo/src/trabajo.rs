@@ -113,7 +113,7 @@ pub const SALIDA_ERROR: i32 = 3;
 
 /// Códigos de error sin trabajo (`estado: "error"`, salida 3). Lista cerrada, la misma que
 /// `contracts/core/codes.json` (una prueba lo comprueba en los dos sentidos).
-pub const CODIGOS_ERROR: [&str; 23] = [
+pub const CODIGOS_ERROR: [&str; 24] = [
     "incorrect_usage",
     "invalid_request",
     "unreadable_input",
@@ -133,6 +133,7 @@ pub const CODIGOS_ERROR: [&str; 23] = [
     "no_space",
     "retry_not_allowed",
     "invalid_arguments",
+    "old_project",
     "command_without_executor",
     "invalid_declarations",
     "too_many_commands",

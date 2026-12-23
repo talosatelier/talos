@@ -1,4 +1,4 @@
-"""Makes a copy of a project from before December 2026 with today's names. `talos convert` runs this.
+"""Makes a copy of a project made with TALOS 0.1.0-beta or earlier with today's names. `talos convert` runs this.
 
     python -m talos_trabajadores.convert PROJECT NEW_FOLDER [--check] [--json] [--undo]
 
@@ -181,7 +181,7 @@ def main(argv=None) -> int:
         if signal.getsignal(s) != signal.SIG_IGN:                   # with `nohup`, it stays ignored
             signal.signal(s, _stop)
     try:
-        a = Arguments(prog="talos convert", description="Makes a copy of a project from before December 2026 with today's names.")
+        a = Arguments(prog="talos convert", description="Makes a copy of a project made with TALOS 0.1.0-beta or earlier with today's names.")
         a.add_argument("project")
         a.add_argument("new_folder")
         a.add_argument("--check", action="store_true", help="say what would be done and write nothing")

@@ -10,10 +10,12 @@ pub mod disco;
 pub mod ejecutores;
 pub mod grupo;
 pub mod lanzar;
+pub mod old_project;
 pub mod ordenes;
 pub mod recibos;
 pub mod reloj;
 pub mod rutas;
+pub mod shell;
 pub mod supervisor;
 pub mod trabajo;
 

@@ -59,7 +59,7 @@
           "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }]
         },
         "code": {
-          "enum": ["incorrect_usage", "invalid_request", "unreadable_input", "input_not_allowed", "edited_receipt", "receipt_without_job", "receipt_not_checked", "receipt_too_large", "base_folder_not_allowed", "invalid_executors", "invalid_id", "unknown_job", "unreadable_state", "state_of_another_version", "unreadable_receipt", "invalid_state_folder", "no_space", "retry_not_allowed", "invalid_arguments", "command_without_executor", "invalid_declarations", "too_many_commands", "internal_failure"]
+          "enum": ["incorrect_usage", "invalid_request", "unreadable_input", "input_not_allowed", "edited_receipt", "receipt_without_job", "receipt_not_checked", "receipt_too_large", "base_folder_not_allowed", "invalid_executors", "invalid_id", "unknown_job", "unreadable_state", "state_of_another_version", "unreadable_receipt", "invalid_state_folder", "no_space", "retry_not_allowed", "invalid_arguments", "old_project", "command_without_executor", "invalid_declarations", "too_many_commands", "internal_failure"]
         },
         "message": { "type": "string", "minLength": 1 },
         "what_would_work": { "description": "The one for its code in codes.json.", "type": "string", "minLength": 1 }

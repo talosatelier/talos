@@ -442,6 +442,18 @@ fn no_arranca(args: &[&str]) -> String {
 }
 
 #[test]
+fn a_project_of_before_does_not_start_and_says_how_to_convert_it() {
+    let (e, _) = Escenario::de_prueba("old project");
+    let old = e.dir.join("old one");
+    std::fs::create_dir_all(old.join("etapas")).unwrap(); // old names
+    std::fs::write(old.join("PROYECTO.md"), "# x\n").unwrap();
+    let said = no_arranca(&["--project", old.to_str().unwrap()]);
+    let real = std::fs::canonicalize(&old).unwrap();
+    let order = format!("talos convert '{0}' '{0}-converted'", real.display());
+    assert!(said.contains(&order), "{said}");
+}
+
+#[test]
 fn una_configuracion_que_no_vale_no_arranca_y_sale_con_dos() {
     let (e, _) = Escenario::de_prueba("config");
     let p = e.proyecto.to_str().unwrap();

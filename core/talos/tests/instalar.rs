@@ -351,6 +351,11 @@ fn exportar_usa_lo_del_paquete_tambien_donde_no_se_ve_la_carpeta_de_datos() {
     let s = b.talos(&["export", ".", "c"]);
     assert_eq!(s.status.code(), Some(3));
     assert!(errores(&s).contains("talos setup"), "{}", errores(&s));
+    // `convert` asks for the same Python in the same way.
+    let s = b.talos(&["convert", "p", "new", "--json"]);
+    assert_eq!(s.status.code(), Some(3));
+    assert_eq!(ultima(&s)["code"], "not_set_up");
+    assert!(ultima(&s)["text"].as_str().unwrap().contains("talos setup"));
 
     b.preparar();
     let s = b.talos(&["export", ".", "c"]);

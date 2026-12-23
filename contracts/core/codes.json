@@ -132,7 +132,7 @@
       "code": "invalid_executors",
       "verdict": "error",
       "sentence": "The executors file is missing, cannot be read or does not comply with talos-executors/1; or, in the MCP server, the file itself or something it tells it to run (the program, an argument of its argv or a variable of its environment) has no absolute path or names something inside an allowed root.",
-      "what_would_work": "Give its path with TALOS_EXECUTORS or --executors and fix it according to the message and contracts/core/ejecutores.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
+      "what_would_work": "Give its path with TALOS_EXECUTORS or --executors and fix it according to the message and contracts/core/executors.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
       "retry": false
     },
     {
@@ -196,6 +196,13 @@
       "verdict": "error",
       "sentence": "The command's arguments do not comply with its declaration (contracts/commands/): the message says which field and why; nothing is launched.",
       "what_would_work": "Fix that field and call again. `talos explain <command>` gives the fields of a command (over MCP, the explain tool); those of status, cancel and explain are in the description of each tool.",
+      "retry": false
+    },
+    {
+      "code": "old_project",
+      "verdict": "error",
+      "sentence": "The project, or a file given as an input, was made with TALOS 0.1.0-beta or earlier, when its files, fields and formats had Spanish names: this TALOS does not read them. Nothing is launched and nothing of it is touched.",
+      "what_would_work": "Make a copy with today's names with the order the message gives (`talos convert <project> <new folder>`, in a terminal; the original stays as it is) and work in the copy. Receipts and sign-offs do not go over: the checks are run again.",
       "retry": false
     },
     {

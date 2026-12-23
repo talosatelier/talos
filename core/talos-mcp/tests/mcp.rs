@@ -1781,3 +1781,47 @@ fn por_mcp_cancelar_a_uno_que_vuelca_su_recibo_con_sigterm_da_cancelado_y_se_rei
     assert_eq!(r.json["job_id"], id.as_str());
     s.llamar("cancel", json!({ "job_id": id }), PLAZO);
 }
+
+/// The three ways of giving it by MCP: with arguments that are not understood, asking for a file that is not there and with one of
+/// its files. It says the order and launches nothing; from another folder, the error is the usual one.
+#[test]
+fn a_project_of_before_is_told_with_the_order_that_converts_it() {
+    let b = Banco::nuevo("old project");
+    let base = b.base().canonicalize().unwrap();
+    let old = base.join("robot");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(
+        old.join("conjunto.json"),
+        r#"{"formato": "talos-conjunto/1"}"#,
+    )
+    .unwrap(); // old names
+    let mut s = ClienteMcp::arrancar(b.orden_mcp(), &b.dir.join("old.stderr"));
+    let mut call = |folder: &Path, args: Value| {
+        let mut args = args;
+        args["base_folder"] = json!(folder);
+        args["wait_s"] = json!(0);
+        s.llamar("operacion_falsa", args, PLAZO)
+    };
+    for (folder, args) in [
+        (&old, json!({"modo": "pasa"})), // old names
+        (&old, json!({"mode": "tarda", "test_part": "missing.json"})),
+        (&old, json!({"mode": "tarda", "test_part": "conjunto.json"})),
+        (
+            &base,
+            json!({"mode": "tarda", "test_part": "robot/conjunto.json"}),
+        ),
+    ] {
+        let r = call(folder, args);
+        assert!(r.es_error, "{}", r.json);
+        assert_eq!(r.json["code"], "old_project", "{}", r.json);
+        let said = r.json["message"].as_str().unwrap();
+        let order = talos_nucleo::shell::quoted(old.as_os_str());
+        assert!(said.contains(&format!("talos convert {order} ")), "{said}");
+    }
+    let r = call(&base, json!({"modo": "pasa"})); // old names
+    assert_eq!(r.json["code"], "invalid_arguments", "{}", r.json);
+    assert_eq!(
+        std::fs::read_dir(b.estado.join("jobs")).map_or(0, |d| d.count()),
+        0
+    );
+}
