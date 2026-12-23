@@ -47,6 +47,9 @@ jobs:
           fi
           python3 scripts/prohibidos.py
 
+      - name: No Spanish name of before 23-12-2026 comes back (D-377)
+        run: python3 scripts/old_names.py
+
       - name: Tests of scripts/
         run: python3 -m unittest discover -s scripts/pruebas -v
 
