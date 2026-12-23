@@ -89,7 +89,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
   let comprobando = false
 
   const comprobar = crearComprobador((pedido) => {
-    const h = utilityProcess.fork(join(__dirname, 'comprobar.cjs'), [pedido], { stdio: ['ignore', 'pipe', 'ignore'], serviceName: 'TALOS comprobar carpeta', env: { ...process.env, TALOS_VENTANA_IDIOMA: idioma() } })
+    const h = utilityProcess.fork(join(__dirname, 'comprobar.cjs'), [pedido], { stdio: ['ignore', 'pipe', 'ignore'], serviceName: 'TALOS check folder', env: { ...process.env, TALOS_VENTANA_IDIOMA: idioma() } })
     h.on('error', () => undefined) // sale después: lo dice `alSalir`
     return {
       salida: h.stdout!,

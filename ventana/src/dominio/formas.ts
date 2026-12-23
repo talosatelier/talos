@@ -45,7 +45,7 @@ export function formasDeFicha(ficha: unknown): FormasLeidas {
     return { primitivas, descartadas: [t('formas.sinFormas')] }
   }
   formas.forEach((f: Record<string, unknown>, i: number) => {
-    const parte = typeof f?.parte === 'string' ? f.parte : 'sin parte'
+    const parte = typeof f?.parte === 'string' ? f.parte : 'no part'
     if (f?.tipo === 'caja' && vec3(f.min) && vec3(f.max) && f.min.every((x, k) => x < (f.max as Vec3)[k]!)) {
       primitivas.push({ tipo: 'caja', parte, min: f.min, max: f.max })
     } else if (
