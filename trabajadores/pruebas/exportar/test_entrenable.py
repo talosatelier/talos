@@ -126,15 +126,15 @@ class Contrato(ConEntrenable):
 
     def test_avisa_de_lo_que_se_empuja_de_pie(self):
         u = self.entrenar(con())
-        self.assertFalse([x for x in u.para["origen"]["supuestos"] if "se empujan" in x])
+        self.assertFalse([x for x in u.para["origen"]["supuestos"] if "push each other" in x])
         u = self.entrenar(con(postura(cadera_i=12, cadera_d=12)))   # las patas, hacia dentro: los pies se montan uno en otro
-        self.assertTrue([x for x in u.para["origen"]["supuestos"] if x.startswith("pie_d y pie_i se tocan en la postura de pie")])
+        self.assertTrue([x for x in u.para["origen"]["supuestos"] if x.startswith("pie_d and pie_i touch in the standing pose")])
 
     def test_no_esta_de_pie(self):
         de_pie = entrenable.de_pie
         for que, cambiar, bajos, dice in (
-                ("un pie más alto", postura(tobillo_i=20), {}, "más alto que el otro"),
-                ("algo por debajo de los pies", None, {"torso": -0.002}, "torso queda 2.0 mm por debajo de los pies")):
+                ("un pie más alto", postura(tobillo_i=20), {}, "higher than the other"),
+                ("algo por debajo de los pies", None, {"torso": -0.002}, "torso is 2.0 mm below the feet")):
             with self.subTest(que), mock.patch.object(entrenable, "de_pie", lambda r, q, bajos=bajos: {**de_pie(r, q), **bajos}), \
                     self.assertRaises(PeticionMala) as e:
                 self.entrenar(con(cambiar))
@@ -146,25 +146,25 @@ class Declarar(ConEntrenable):
     """Lo que falta por decir se dice, y no se adivina."""
     MAL = {
         "otro formato": (lambda d: d.update(formato="talos-conjunto/1"), "talos-para-entrenar/1"),
-        "sin base": (lambda d: d.pop("base"), "no dice «base»"),
-        "sin delante": (lambda d: d.pop("delante"), "no dice «delante»"),
-        "sin pies": (lambda d: d.pop("pies"), "no dice «pies»"),
-        "un solo pie": (lambda d: d["pies"].pop("der"), "«izq» y cuál es «der»"),
-        "sin una junta": (lambda d: d["juntas"].pop(1), "falta en «juntas»: tobillo_i"),
-        "sin dos": (lambda d: d.update(juntas=d["juntas"][2:]), "faltan en «juntas»: tobillo_i, cadera_i"),
-        "una junta dos veces": (lambda d: d["juntas"].append(d["juntas"][0]), "«cadera_i» está dos veces"),
-        "una junta que no hay": (lambda d: d["juntas"][0].update(id="cola"), "no hay ninguna junta «cola»"),
-        "sin postura": (lambda d: d["juntas"][0].pop("postura_grados"), "«cadera_i» no dice «postura_grados»"),
-        "sin grupo": (lambda d: d["juntas"][0].pop("grupo"), "«cadera_i» no dice «grupo»"),
-        "un grupo que no hay": (lambda d: d["juntas"][0].update(grupo="ala"), "pata_izq, pata_der, cuello ni otro"),
-        "una postura imposible": (postura(cadera_i=80), "se sale de sus límites (-20° a 25°)"),
-        "una postura que no es un número": (postura(cadera_i="0"), "no es un número"),
-        "una base que no es una pieza": (lambda d: d.update(base="tronco"), "«tronco», que hace de base, no es una pieza"),
-        "un pie que no es una pieza": (lambda d: d["pies"].update(izq="s_tobillo_i"), "«s_tobillo_i», que hace de pie izq"),
-        "los dos pies, el mismo": (lambda d: d["pies"].update(izq="pie_d"), "tres cuerpos distintos"),
-        "delante hacia arriba": (lambda d: d.update(delante=[0, 0, 2]), "«delante» va hacia arriba"),
-        "delante sin dirección": (lambda d: d.update(delante=[0, 0, 0]), "«delante» no es una dirección"),
-        "algo de más": (lambda d: d.update(suelo=True), "sobra «suelo»")}
+        "sin base": (lambda d: d.pop("base"), "does not say `base`"),
+        "sin delante": (lambda d: d.pop("delante"), "does not say `delante`"),
+        "sin pies": (lambda d: d.pop("pies"), "does not say `pies`"),
+        "un solo pie": (lambda d: d["pies"].pop("der"), "`izq` and which one is `der`"),
+        "sin una junta": (lambda d: d["juntas"].pop(1), "joint missing from `juntas`: tobillo_i"),
+        "sin dos": (lambda d: d.update(juntas=d["juntas"][2:]), "joints missing from `juntas`: tobillo_i, cadera_i"),
+        "una junta dos veces": (lambda d: d["juntas"].append(d["juntas"][0]), "“cadera_i” appears twice"),
+        "una junta que no hay": (lambda d: d["juntas"][0].update(id="cola"), "there is no joint “cola”"),
+        "sin postura": (lambda d: d["juntas"][0].pop("postura_grados"), "“cadera_i” does not say `postura_grados`"),
+        "sin grupo": (lambda d: d["juntas"][0].pop("grupo"), "“cadera_i” does not say `grupo`"),
+        "un grupo que no hay": (lambda d: d["juntas"][0].update(grupo="ala"), "pata_izq, pata_der, cuello or otro"),
+        "una postura imposible": (postura(cadera_i=80), "is outside its limits (-20° to 25°)"),
+        "una postura que no es un número": (postura(cadera_i="0"), "is not a number"),
+        "una base que no es una pieza": (lambda d: d.update(base="tronco"), "“tronco”, given as base, is not a part"),
+        "un pie que no es una pieza": (lambda d: d["pies"].update(izq="s_tobillo_i"), "“s_tobillo_i”, given as foot izq"),
+        "los dos pies, el mismo": (lambda d: d["pies"].update(izq="pie_d"), "three different bodies"),
+        "delante hacia arriba": (lambda d: d.update(delante=[0, 0, 2]), "`delante` points up"),
+        "delante sin dirección": (lambda d: d.update(delante=[0, 0, 0]), "`delante` is not a direction"),
+        "algo de más": (lambda d: d.update(suelo=True), "`suelo` should not be there")}
 
     def test_dice_que_falta(self):
         base = bipedo()
@@ -182,22 +182,22 @@ class Declarar(ConEntrenable):
 
     # what no dict can give: the text of the file → how it ends up, and what is said
     RAW = {
-        "cut short": (lambda t: t[:t.index('"juntas"')], "no es JSON (línea "),
-        "another encoding": (lambda t: t.encode("utf-16"), "no es texto UTF-8"),
-        "a list": (lambda t: "[]", "no es un objeto"),
-        "nested too deep": (lambda t: "[" * 100_000, "demasiados niveles"),
+        "cut short": (lambda t: t[:t.index('"juntas"')], "not JSON (line "),
+        "another encoding": (lambda t: t.encode("utf-16"), "not UTF-8 text"),
+        "a list": (lambda t: "[]", "it is not an object"),
+        "nested too deep": (lambda t: "[" * 100_000, "too many levels"),
         "a pose of 400 digits": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 400}', 1),
-                                 "la postura de «cadera_i» no es un número"),
+                                 "the pose of “cadera_i” is not a number"),
         "one of 5000, which Python refuses to read": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 5000}', 1),
-                                                      "la postura de «cadera_i» no es un número"),
-        "delante with 400 digits": (lambda t: t.replace("[1, 0, 0]", f"[1{'0' * 400}, 0, 0]"), "«delante» no es una dirección"),
-        "half a character in the base": (lambda t: t.replace('"torso"', '"\\ud800"'), "«\\ud800», que hace de base, no es una pieza"),
-        "half a character in a joint": (lambda t: t.replace('"cadera_i"', '"\\ud800"'), "no hay ninguna junta «\\ud800»"),
-        "half a character in an extra key": (lambda t: t.replace('"base"', '"\\ud800": 1, "base"'), "sobra «\\ud800»"),
-        "the base twice": (lambda t: t.replace('"base": "torso"', '"base": "torso", "base": "pata_i"'), "«base» está dos veces"),
-        "a foot twice": (lambda t: t.replace('"izq": "pie_i"', '"izq": "pie_i", "izq": "pie_i"'), "«izq» está dos veces"),
+                                                      "the pose of “cadera_i” is not a number"),
+        "delante with 400 digits": (lambda t: t.replace("[1, 0, 0]", f"[1{'0' * 400}, 0, 0]"), "`delante` is not a direction"),
+        "half a character in the base": (lambda t: t.replace('"torso"', '"\\ud800"'), "“\\ud800”, given as base, is not a part"),
+        "half a character in a joint": (lambda t: t.replace('"cadera_i"', '"\\ud800"'), "there is no joint “\\ud800”"),
+        "half a character in an extra key": (lambda t: t.replace('"base"', '"\\ud800": 1, "base"'), "`\\ud800` should not be there"),
+        "the base twice": (lambda t: t.replace('"base": "torso"', '"base": "torso", "base": "pata_i"'), "`base` appears twice"),
+        "a foot twice": (lambda t: t.replace('"izq": "pie_i"', '"izq": "pie_i", "izq": "pie_i"'), "`izq` appears twice"),
         "the pose of a joint twice": (lambda t: t.replace('"postura_grados": 0', '"postura_grados": 5, "postura_grados": 0', 1),
-                                      "«postura_grados» está dos veces en la junta «cadera_i»")}
+                                      "`postura_grados` appears twice in joint “cadera_i”")}
 
     def test_nothing_in_the_file_blows_up_or_goes_unsaid(self):
         self.poner(bipedo())
@@ -231,8 +231,8 @@ class Declarar(ConEntrenable):
         odd = os.fsdecode(b"odd\xff.json")
         (self.p / odd).write_text(json.dumps(declaracion()))
         os.mkfifo(self.p / "pipe.json")
-        for path, says in (("missing.json", "No está o no se puede leer missing.json"), ("pipe.json", "No está o no se puede leer"),
-                           ("a" * 5000, "No está o no se puede leer"), (odd, "«odd\\udcff.json» cannot be written in UTF-8")):
+        for path, says in (("missing.json", "missing.json is missing or cannot be read"), ("pipe.json", "is missing or cannot be read"),
+                           ("a" * 5000, "is missing or cannot be read"), (odd, "“odd\\udcff.json” cannot be written in UTF-8")):
             with self.subTest(path[:20]), self.assertRaises(PeticionMala) as e:
                 self.hacer(None, False, "usd", {"entrenable": path})
             self.assertEqual("declaracion_mala", e.exception.codigo)
@@ -261,13 +261,13 @@ class Declarar(ConEntrenable):
             with self.subTest(what), mock.patch.object(X, "_escribir", change), self.assertRaises(Fallo) as e:
                 self.hacer(None, False, "usd", CON)
             self.assertEqual("cargas_viejas", e.exception.codigo)
-            self.assertEqual(f"Ha cambiado {FICHERO} mientras se exportaba: vuelve a exportar.", e.exception.texto)
+            self.assertEqual(f"{FICHERO} changed during the export: export again.", e.exception.texto)
             self.assertFalse((self.p / "exportado").exists())
 
     def test_lo_dice_todo_de_una_vez(self):
         with self.assertRaises(PeticionMala) as e:
             self.hacer(con(lambda d: [d.pop("delante"), d["juntas"][0].pop("grupo"), d["juntas"][2].pop("postura_grados")]), False, "usd", CON)
-        for x in ("«delante»", "«cadera_i» no dice «grupo»", "«cadera_d» no dice «postura_grados»"):
+        for x in ("`delante`", "“cadera_i” does not say `grupo`", "“cadera_d” does not say `postura_grados`"):
             self.assertIn(x, e.exception.texto)
 
     def test_una_ruta_de_fuera_del_proyecto(self):
@@ -319,7 +319,7 @@ class JuezEntrenable(ConEntrenable):
         with self.assertRaises(Fallo) as e:
             juez_entrenable.juzgar(guardado["carpeta"], *guardado["resto"])
         self.assertEqual("no_cuadra", e.exception.codigo)
-        self.assertIn("lo que se ve del pie izq queda 1 mm por debajo del suelo", e.exception.texto)
+        self.assertIn("what is seen of foot izq is 1 mm below the ground", e.exception.texto)
 
     def test_caza_cada_rotura(self):
         guardado, juzgar = self.uno_bueno(con(postura(cadera_i=5, cadera_d=5, tobillo_i=3, tobillo_d=-3))), juez_entrenable.juzgar
@@ -336,26 +336,26 @@ class JuezEntrenable(ConEntrenable):
             "un campo de más": (lambda x: x.update(tope=1), "tope"),
             "la masa, en gramos": (lambda x: x.update(masa_kg=x["masa_kg"] * 1000), "kg"),
             "la masa, un 0,01 % más": (lambda x: x.update(masa_kg=x["masa_kg"] * 1.0001), "kg"),
-            "otra base": (lambda x: x["base"].update(cuerpo="pata_i"), "la base"),
-            "la base, con la ruta entera": (lambda x: x["base"].update(cuerpo="/bipedo/torso"), "la base"),
-            "la base, sujeta": (lambda x: x["base"].update(libre=False), "suelta"),
-            "la altura, 1 mm más": (lambda x: x["base"].update(altura_inicial_m=x["base"]["altura_inicial_m"] + 1e-3), "del suelo"),
-            "la altura, 2 µm menos": (lambda x: x["base"].update(altura_inicial_m=x["base"]["altura_inicial_m"] - 2e-6), "del suelo"),
-            "los pies, cambiados": (lambda x: x.update(pies={"izq": "pie_d", "der": "pie_i"}), "el pie"),
-            "un pie que no está": (lambda x: x["pies"].update(izq="pie"), "el pie izq"),
-            "las juntas, en otro orden": (lambda x: x["juntas"].reverse(), "orden"),
-            "una junta menos": (lambda x: x["juntas"].pop(), "orden"),
-            "el prim de otra": (lambda x: x["juntas"][0].update(prim=x["juntas"][1]["prim"]), "la junta cadera_i"),
-            "un límite, en grados": (j(0, limite_rad=[-20, 25]), "los límites de cadera_i"),
+            "otra base": (lambda x: x["base"].update(cuerpo="pata_i"), "the base is"),
+            "la base, con la ruta entera": (lambda x: x["base"].update(cuerpo="/bipedo/torso"), "the base is"),
+            "la base, sujeta": (lambda x: x["base"].update(libre=False), "is not the free base of the robot"),
+            "la altura, 1 mm más": (lambda x: x["base"].update(altura_inicial_m=x["base"]["altura_inicial_m"] + 1e-3), "from the ground"),
+            "la altura, 2 µm menos": (lambda x: x["base"].update(altura_inicial_m=x["base"]["altura_inicial_m"] - 2e-6), "from the ground"),
+            "los pies, cambiados": (lambda x: x.update(pies={"izq": "pie_d", "der": "pie_i"}), "foot "),
+            "un pie que no está": (lambda x: x["pies"].update(izq="pie"), "foot izq"),
+            "las juntas, en otro orden": (lambda x: x["juntas"].reverse(), "or they are not in their order"),
+            "una junta menos": (lambda x: x["juntas"].pop(), "or they are not in their order"),
+            "el prim de otra": (lambda x: x["juntas"][0].update(prim=x["juntas"][1]["prim"]), "joint cadera_i"),
+            "un límite, en grados": (j(0, limite_rad=[-20, 25]), "the limits of cadera_i"),
             "los límites, con el signo cambiado": (lambda x: x["juntas"][0].update(limite_rad=[-v for v in x["juntas"][0]["limite_rad"][::-1]]),
-                                                   "los límites de cadera_i"),
-            "la postura, en grados": (j(0, postura_rad=5), "la postura de cadera_i"),
-            "la postura, al revés": (j(1, postura_rad=-math.radians(3)), "la postura de tobillo_i"),
-            "otro grupo": (j(0, grupo="pata_der"), "el grupo o el motor de cadera_i"),
-            "otro motor": (j(0, motor="XL430"), "el grupo o el motor de cadera_i"),
+                                                   "the limits of cadera_i"),
+            "la postura, en grados": (j(0, postura_rad=5), "the pose of cadera_i"),
+            "la postura, al revés": (j(1, postura_rad=-math.radians(3)), "the pose of tobillo_i"),
+            "otro grupo": (j(0, grupo="pata_der"), "the group or the motor of cadera_i"),
+            "otro motor": (j(0, motor="XL430"), "the group or the motor of cadera_i"),
             "sin motor": (lambda x: x["juntas"][0].pop("motor"), "motor"),
-            "otra tensión": (lambda x: x["alimentacion"].update(nominal_V=7.4), "alimentación"),
-            "sin tensión": (lambda x: x.pop("alimentacion"), "alimentación")}
+            "otra tensión": (lambda x: x["alimentacion"].update(nominal_V=7.4), "supply voltage"),
+            "sin tensión": (lambda x: x.pop("alimentacion"), "supply voltage")}
         for que, (romper, dice) in roturas.items():
             with self.subTest(que):
                 x = copy.deepcopy(bueno)
@@ -368,8 +368,8 @@ class JuezEntrenable(ConEntrenable):
                 self.assertIn(dice, e.exception.texto)
         donde.write_text(json.dumps(bueno), encoding="utf-8")
         o, dicho, giro = guardado["resto"]
-        for que, mal, dice in (("otro delante", (o, dicho, {"eje": [0, 0, 1], "grados": 180.0}), "no mira hacia +X"),
-                               ("delante, torcido", (o, dicho, {"eje": [0, 0, 1], "grados": 0.01}), "no mira hacia +X")):
+        for que, mal, dice in (("otro delante", (o, dicho, {"eje": [0, 0, 1], "grados": 180.0}), "does not face +X"),
+                               ("delante, torcido", (o, dicho, {"eje": [0, 0, 1], "grados": 0.01}), "does not face +X")):
             with self.subTest(que), self.assertRaises(Fallo) as e:
                 juzgar(guardado["carpeta"], *mal)
             self.assertIn(dice, e.exception.texto)
@@ -382,12 +382,12 @@ class JuezEntrenable(ConEntrenable):
             with self.subTest(que), self.assertRaises(PeticionMala) as e:
                 self.entrenar(con(cambiar, puntos))
             self.assertEqual("declaracion_mala", e.exception.codigo)
-            self.assertIn("el pie izquierdo no queda a la izquierda del derecho", e.exception.texto)
+            self.assertIn("the left foot is not to the left of the right one", e.exception.texto)
             if que == "los pies":                                      # al juez, por el punto y por dónde mira
                 continue
             with self.subTest(f"{que}: si se escapara, el juez"), mock.patch.object(entrenable, "_a_su_lado"), self.assertRaises(Fallo) as e:
                 self.entrenar(None)
-            self.assertIn("el pie izquierdo está a la derecha", e.exception.texto)
+            self.assertIn("the left foot is on the right", e.exception.texto)
 
     def test_el_punto_del_eje_de_un_pie_no_dice_de_que_lado_esta(self):
         u = self.entrenar(con(None, tobillos_en(0, 0)))                # crossed, in the test above

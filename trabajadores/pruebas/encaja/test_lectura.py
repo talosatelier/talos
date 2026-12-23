@@ -70,7 +70,7 @@ class ConjuntoInvalido(C.ConCarpeta):
                 self.assertIs(is_one, numero(x))
         c, _ = C.dos_piezas()
         c["piezas"][0]["colocacion"]["posicion_mm"][0] = 10 ** 400
-        self.invalido(c, ["posicion_mm no son tres números"])
+        self.invalido(c, ["posicion_mm is not three numbers"])
 
     def test_identificadores_repetidos_entre_cuerpos_uniones_juntas_holguras_o_pasos(self):
         c, _ = C.dos_piezas()

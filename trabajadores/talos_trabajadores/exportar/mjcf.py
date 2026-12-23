@@ -21,8 +21,8 @@ SIN_GIRO = (1.0, 0.0, 0.0, 0.0)
 
 def escribir(r: Robot) -> str:
     lineas = [f"<mujoco model={quoteattr(f'talos-exportado {r.nombre}')}>",
-              "  <!-- Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). "
-              "m, kg, N·m, rad; el conjunto, girado para que la gravedad vaya hacia -Z. -->",
+              "  <!-- Exported by TALOS: a demonstration, not a test (exportado.json says what it assumes and "
+              "what it does not cover). m, kg, N·m, rad; the assembly, turned so that gravity points to -Z. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option timestep="{_n(r.paso_s)}" gravity="{_v(r.gravedad)}" integrator="RK4"/>',
               "  <default>",
@@ -58,14 +58,14 @@ def escribir(r: Robot) -> str:
         cuerpo(base, "    ")
     lineas.append("  </worldbody>")
     if r.excluidos:
-        lineas += ["  <!-- Los pares que no se empujan; el motivo de cada uno, en exportado.json. -->", "  <contact>"]
+        lineas += ["  <!-- The pairs that do not push each other; the reason for each one is in exportado.json. -->", "  <contact>"]
         lineas += [f"    <exclude body1={quoteattr(a)} body2={quoteattr(b)}/>" for a, b in r.excluidos]
         lineas.append("  </contact>")
     juntas = [cu.junta for cu in r.cuerpos.values() if cu.junta is not None]
-    kp = [f"kp (supuesto) da ese par a {MO.KP_GRADOS:g}° de error"] if any(j.dinamica is None for j in juntas) else []
+    kp = [f"kp (assumed) gives that torque at {MO.KP_GRADOS:g}° of error"] if any(j.dinamica is None for j in juntas) else []
     if any(j.dinamica is not None for j in juntas):
-        kp.append("kp es el de fábrica en los que su ficha trae cómo se mueven (exportado.json, «motores»)")
-    lineas += [f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; {'; '.join(kp)}. -->", "  <actuator>"]
+        kp.append("kp is the factory one in those whose datasheet says how they move (exportado.json, `motores`)")
+    lineas += [f"  <!-- Position actuators: forcerange = ± stall torque; {'; '.join(kp)}. -->", "  <actuator>"]
     lineas += [f"    {MO.actuador(j.nombre, j.par, j.limites, j.dinamica.grados if j.dinamica else MO.KP_GRADOS)}" for j in juntas]
     return "\n".join([*lineas, "  </actuator>", "</mujoco>"]) + "\n"
 

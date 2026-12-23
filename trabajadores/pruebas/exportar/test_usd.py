@@ -422,7 +422,7 @@ class Orden(ConUsd):
         self.poner(cambiado("pata", lambda c: c["juntas"][1].update(limites_grados=[0, 0])))
         rc, x, err = self.correr("--formato", "usd")
         self.assertEqual((1, "junta_sin_giro"), (rc, x[-1]["fallo"]["codigo"]), err)
-        self.assertIn("junta rodilla", x[-1]["fallo"]["texto"])
+        self.assertIn("Joint rodilla", x[-1]["fallo"]["texto"])
         self.assertFalse(self.todas.exists())
 
     def test_una_pieza_corrida_al_mallar_no_se_exporta_en_ningun_formato(self):
@@ -438,7 +438,7 @@ class Orden(ConUsd):
             with self.subTest(formato), mock.patch.object(mallas, "hacer", corrida), self.assertRaises(Fallo) as e:
                 self.hacer(None, False, formato)
             self.assertEqual("no_cuadra", e.exception.codigo)
-            self.assertIn("la malla de tibia no es la de su pieza", e.exception.texto)
+            self.assertIn("the mesh of tibia is not that of its part", e.exception.texto)
             self.assertFalse(self.todas.exists())
 
     def test_sin_usd_core_dice_que_falta_y_como_ponerla(self):
@@ -474,7 +474,7 @@ class Orden(ConUsd):
                 antes = f"sys.path.insert(0, {str(rota.parent)!r})"
                 rc, x, err = self.correr("--formato", "usd", antes=antes)
                 self.assertEqual((1, "sin_usd"), (rc, x[-1]["fallo"]["codigo"]), err)
-                self.assertRegex(x[-1]["fallo"]["texto"], rf"no carga.*(--force-reinstall|--reinstall) {re.escape(X.USD_CORE)}»")
+                self.assertRegex(x[-1]["fallo"]["texto"], rf"does not load.*(--force-reinstall|--reinstall) {re.escape(X.USD_CORE)}”")
                 self.assertIn(dice, err)                             # al registro
                 self.assertFalse(self.todas.exists())
         rc, x, err = self.correr(antes=antes)                                                    # el MJCF sale igual
@@ -486,7 +486,7 @@ class Orden(ConUsd):
         self.poner(ficheros("rodilla"))
         solo_esa = ("import importlib.util as U\nfrom importlib.machinery import PathFinder\nbuscar = U.find_spec\n"
                     f"U.find_spec = lambda n, *a: PathFinder.find_spec(n, [{str(self.t)!r}]) if n == 'pxr' else buscar(n, *a)")
-        for puesta, dice in ((False, "no viene con TALOS"), (True, "no carga")):
+        for puesta, dice in ((False, "does not come with TALOS"), (True, "does not load")):
             with self.subTest(puesta=puesta):
                 # sin apuntar que está puesta, basta con instalarla; si está apuntada, pip y uv no harían nada
                 apuntada = f"{solo_esa}\nimport importlib.metadata as M\n" + ("" if puesta else dedent("""
@@ -512,7 +512,7 @@ class Orden(ConUsd):
                     return SimpleNamespace(origin="x") if {"pip": pip, "pxr": esta}[nombre] else None
                 with self.subTest(pip=pip, esta=esta), mock.patch.object(X, "find_spec", hay), \
                         mock.patch.object(X, "_apuntada", lambda: False), mock.patch.object(sys, "executable", py):
-                    [orden] = re.findall("«(.*)»", X._sin_usd())
+                    [orden] = re.findall("“(.*)”", X._sin_usd())
                     p = subprocess.run(["bash", "-c", orden], capture_output=True, text=True, env=entorno)
                     es = [py, "-m", "pip", "install"] if pip else [str(donde / "uv"), "pip", "install", "--python", py]
                     otra_vez = [("--force-reinstall" if pip else "--reinstall")] * esta
@@ -602,7 +602,7 @@ class Orden(ConUsd):
         with mock.patch.object(usd, "escribir", con_otra_masa), self.assertRaises(Fallo) as e:
             self.exportar_usd()
         self.assertEqual("no_cuadra", e.exception.codigo)
-        self.assertIn("tibia pesa 1000 g", e.exception.texto)
+        self.assertIn("tibia weighs 1000 g", e.exception.texto)
         self.assertFalse(self.todas.exists())
 
     def test_si_la_descripcion_no_es_la_de_simula_tampoco(self):
@@ -646,14 +646,14 @@ class Json(ConUsd):
         self.assertEqual({"fichero", "paso", "piezas", "comprobado", "herramientas", "no_cubre", "ficheros", "huella"}, distintos)
         self.assertEqual("robot.usdc", y["fichero"])
         self.assertEqual(x["paso"]["s"], y["paso"]["s"])             # el USD no lo lleva: se dice aquí
-        self.assertRegex(y["paso"]["que_es"], "no lleva ni el paso ni el integrador.*a mano")
+        self.assertRegex(y["paso"]["que_es"], "carries neither the step nor the integrator.*by hand")
         self.assertRegex(y["paso"]["que_es"], "RK4.*MuJoCo.*MJCF")   # con qué se midió, y nada de PhysX
-        self.assertRegex(y["paso"]["que_es"], r'Newton.*SolverMuJoCo\(model, integrator="rk4"\).*gana energía.*reventar')
-        self.assertRegex(y["paso"]["que_es"], "PhysX.*sin medir")
+        self.assertRegex(y["paso"]["que_es"], r'Newton.*SolverMuJoCo\(model, integrator="rk4"\).*gains energy.*blowing up')
+        self.assertRegex(y["paso"]["que_es"], "PhysX.*has not been measured")
         self.assertEqual(len(x["no_cubre"]), len(y["no_cubre"]))
         self.assertEqual(4, len(set(y["no_cubre"]) - set(x["no_cubre"])))
         [pares] = [t for t in y["no_cubre"] if "excluidos" in t]
-        self.assertRegex(pares, "de cada forma.*Newton.*Isaac.*sin probar")
+        self.assertRegex(pares, "from each shape.*Newton.*Isaac.*have not been tried")
         for texto in (*y["no_cubre"], *y["comprobado"], y["paso"]["que_es"]):
             self.assertNotRegex(texto, r"<joint>|robot\.xml")
         self.assertEqual([*x["herramientas"], {"nombre": "usd-core", "version": X.USD_CORE.split("==")[1]}], y["herramientas"])
@@ -678,13 +678,13 @@ class Json(ConUsd):
                 mock.patch.object(usd, "version", lambda: "1.2.3"):
             u = self.exportar_usd(ficheros("pata"))
         self.assertEqual({(p["tolerancia_mm"], juez.MUESTRA) for p in u.json["piezas"]}, {a.args[3:] for a in medir.call_args_list})
-        [mallas_] = [t for t in u.json["comprobado"] if t.startswith("cada malla del USD")]
-        self.assertRegex(mallas_, rf"{juez.MUESTRA} de sus vértices, a su tolerancia; y todos, contra los que da OCCT")
+        [mallas_] = [t for t in u.json["comprobado"] if t.startswith("each mesh of the USD")]
+        self.assertRegex(mallas_, rf"{juez.MUESTRA} of its vertices, within its tolerance; and all of them, against those OCCT gives")
         self.assertIn({"nombre": "usd-core", "version": "1.2.3"}, u.json["herramientas"])
         self.assertEqual(metadata.version("usd-core"), usd.version())
         dice = u.etapa.GetRootLayer().comment
-        self.assertIn("una demostración, no una prueba", dice)
-        self.assertRegex(dice, r'Newton, SolverMuJoCo\(model, integrator="rk4"\).*ganó energía ella sola')
+        self.assertIn("a demonstration, not a test", dice)
+        self.assertRegex(dice, r'Newton, SolverMuJoCo\(model, integrator="rk4"\).*gained energy by itself')
 
 
 if __name__ == "__main__":

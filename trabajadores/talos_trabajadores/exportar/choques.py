@@ -41,7 +41,7 @@ def cargar(camino: Path):
         return mj.MjModel.from_xml_path(str(camino))
     except ValueError as e:
         motivo = " ".join(str(e).replace(f"{Path(camino).parent}{os.sep}", "").split())
-        raise Fallo("modelo_no_carga", f"MuJoCo no carga lo exportado: {motivo[:300]}.") from None
+        raise Fallo("modelo_no_carga", f"MuJoCo does not load what was exported: {motivo[:300]}.") from None
 
 
 def _tocan(modelo, datos) -> dict:

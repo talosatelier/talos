@@ -9,6 +9,7 @@ import re
 import shutil
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import mujoco as mj
@@ -16,7 +17,7 @@ import numpy as np
 
 from generar._comun import huella
 
-from talos_trabajadores.exportar import choques, mallas, paso, proyecto
+from talos_trabajadores.exportar import choques, exportado, mallas, paso, proyecto
 from talos_trabajadores.generar.proyecto import Carpeta
 from talos_trabajadores.simula import modelo as MO
 
@@ -281,7 +282,7 @@ class Empujones(ConProyecto):
         self.assertEqual(0, e.datos().ncon)
         self.assertEqual({("servo_rodilla", "tibia")}, set(choques.montado(self.sin_excluir(e, "servo_rodilla", "tibia"))))
         [x] = e.json["excluidos"]
-        self.assertEqual((["servo_rodilla", "tibia"], "los une la junta rodilla"), (x["cuerpos"], x["motivo"]))
+        self.assertEqual((["servo_rodilla", "tibia"], "joint rodilla connects them"), (x["cuerpos"], x["motivo"]))
         self.assertGreater(x["penetracion_mm"], 1)
 
     def test_lo_que_se_toca_montado_sin_unirlo_una_junta_se_excluye_y_se_dice(self):
@@ -290,7 +291,7 @@ class Empujones(ConProyecto):
         self.assertEqual(0, e.datos().ncon)
         x = {tuple(x["cuerpos"]): x for x in e.json["excluidos"]}
         self.assertEqual([("pelvis", "muslo"), ("muslo", "tibia"), ("pelvis", "tibia")], list(x))
-        self.assertIn("se tocan montados", x["pelvis", "tibia"]["motivo"])
+        self.assertIn("touch when assembled", x["pelvis", "tibia"]["motivo"])
         self.assertAlmostEqual(4, x["pelvis", "tibia"]["penetracion_mm"], delta=0.05)
         self.assertIn("tibia.choque", x["pelvis", "tibia"]["formas"])
         self.assertEqual({("pelvis", "tibia")}, set(choques.montado(self.sin_excluir(e, "pelvis", "tibia"))))
@@ -404,7 +405,7 @@ class Avisos(ConProyecto):
         # con 50 kg en el pie: se puede querer ver cómo cae, pero no por sorpresa
         e = self.exportar(cambiado("rodilla", lambda c: c["cargas"][0].update(masa_g=50_000)))
         self.assertEqual(("falla", "no_sostiene"), (e.json["simula"]["veredicto"], e.json["simula"]["codigo"]))
-        self.assertEqual([f"«Se sostiene» da «falla»: {e.json['simula']['mensaje']}"], e.json["avisos"])
+        self.assertEqual([f"TALOS's check that the motors hold the robot (“Stands”) fails: {e.json['simula']['mensaje']}"], e.json["avisos"])
 
     def test_un_paso_de_tiempo_muy_corto_se_avisa(self):
         self.assertEqual([], self.exportar(ficheros("pata")).json["avisos"])          # 0,5 ms
@@ -412,7 +413,7 @@ class Avisos(ConProyecto):
         e = self.exportar(cambiado("cadena", lambda c: c.update(cargas=[]), gramos={PC.MEDIDAS["tibia"]: 0.001}))
         self.assertEqual(2e-5, e.json["paso"]["s"])
         [aviso] = e.json["avisos"]
-        self.assertIn("2e-05 s, 50000 pasos por cada segundo", aviso)
+        self.assertIn("2e-05 s, 50000 steps for each second", aviso)
 
     def test_lo_que_avisa_mujoco_se_dice(self):
         montado = choques.montado
@@ -424,7 +425,7 @@ class Avisos(ConProyecto):
             return montado(modelo, **k)
         with mock.patch.object(choques, "montado", con_susto):
             [aviso] = self.exportar(ficheros("rodilla")).json["avisos"]
-        self.assertRegex(aviso, "^MuJoCo avisa: .*QPOS")
+        self.assertRegex(aviso, "^MuJoCo warns: .*QPOS")
 
 
 class Mallas(ConProyecto):
@@ -438,7 +439,7 @@ class Mallas(ConProyecto):
         self.assertEqual(fina["muslo"], p["muslo"])
         self.assertGreater(p["tibia"]["tolerancia_mm"], 0.05)
         self.assertLessEqual(p["tibia"]["triangulos"], tope)
-        self.assertEqual([f"tibia: la malla va a {p['tibia']['tolerancia_mm']:g} mm y no a 0.05, para que MuJoCo la lea"],
+        self.assertEqual([f"tibia: the mesh is at {p['tibia']['tolerancia_mm']:g} mm and not at 0.05, so that MuJoCo can read it"],
                          e.json["avisos"])
 
     def test_la_envolvente_dice_cuanto_rellena(self):
@@ -470,9 +471,47 @@ class Carpetas(ConProyecto):
                           "nombre": "rodilla"}, x["conjunto"])
         self.assertEqual((SIMULA, huella(ficheros("rodilla")[SIMULA]), r["codigo"], r["veredicto"], r["version_orden"]),
                          tuple(x["simula"][k] for k in ("ruta", "sha256", "codigo", "veredicto", "version_orden")))
-        self.assertIn("demostración", x["que_es"])
+        self.assertIn("demonstration", x["que_es"])
         self.assertIn("mujoco", [h["nombre"] for h in x["herramientas"]])
         self.assertTrue(x["supuestos"] and x["no_cubre"])
+
+
+class SharedPhrases(unittest.TestCase):
+    """Some sentences of `exportado.json` are replaced by others, found by how they begin. If one of the two sides is reworded alone, the
+    robot keeps saying what is no longer true of it, and nothing else notices."""
+
+    def replaced(self, before: list, after: list, begins) -> None:
+        """Each beginning in `begins` is that of exactly one sentence of `before`, and that sentence is not in `after`."""
+        for begin in begins:
+            with self.subTest(begin):
+                [sentence] = [t for t in before if t.startswith(begin)]
+                self.assertNotIn(sentence, after)
+
+    def test_in_the_usd(self):
+        self.replaced(exportado.NO_CUBRE, self.in_usd()["no_cubre"], exportado.NO_CUBRE_USD)
+
+    def test_with_the_base_free(self):
+        x, r = self.in_usd(), self.robot(None)
+        r.cuerpos["b"].origen = (0, 0, 0)
+        y = exportado.sin_sujetar({**x, "paso": {"que_es": ""}}, "b", "b", r, {})
+        self.replaced([*x["supuestos"], *x["no_cubre"]], [*y["supuestos"], *y["no_cubre"]], exportado.SUELTA)
+
+    def test_with_every_motor_measured(self):
+        begins = ("the gain of each actuator", "damping:", "the inertia of the rotor", "friction, play")
+        for formato, x in (("mjcf", self.in_mjcf()), ("usd", self.in_usd())):
+            with self.subTest(formato), mock.patch.object(exportado, "_motores", lambda o, r: [{"junta": "j"}]):
+                y = exportado.con_motores(x, None, self.robot("measured"), formato)
+                self.replaced([*x["supuestos"], *x["no_cubre"]], [*y["supuestos"], *y["no_cubre"]], begins)
+
+    def in_mjcf(self) -> dict:
+        return {"supuestos": exportado.SUPUESTOS, "no_cubre": exportado.NO_CUBRE, "comprobado": [], "piezas": [], "excluidos": [], "paso": {},
+                "al_girar": {"se_tocan": []}, "herramientas": []}
+
+    def in_usd(self) -> dict:
+        return exportado.en_usd(self.in_mjcf(), {}, "1.2.3")
+
+    def robot(self, dinamica):
+        return SimpleNamespace(cuerpos={"b": SimpleNamespace(junta=SimpleNamespace(nombre="j", dinamica=dinamica))})
 
 
 if __name__ == "__main__":
