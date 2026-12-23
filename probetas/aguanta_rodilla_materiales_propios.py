@@ -24,8 +24,9 @@ else:
 VECES = 10
 FICHA = {
     "nombre": "aguanta_rodilla_materiales_propios",
-    "que_prueba": "La pieza que no aguanta con la tabla de serie aguanta con una tabla de quien pide.",
-    "cotas": dict(R.cotas(PA.SANA), tibia="de pie y maciza", pla_por=VECES),
+    "que_prueba": "The part that does not hold with the default table holds with a table given by whoever makes the "
+                  "request.",
+    "cotas": dict(R.cotas(PA.SANA), tibia="standing and solid", pla_por=VECES),
     "caso": "materiales-de-quien-pide",
 }
 PROPIOS = "materiales/propios.json"
@@ -35,11 +36,11 @@ def _propios() -> bytes:
     import json
     from talos_trabajadores.aguanta import materiales as MA
     _, tabla = MA.leer(None)
-    tabla["nota"] = "De mentira, para la probeta: el PLA de la tabla de serie con diez veces su resistencia."
+    tabla["nota"] = "Made up for the test part: the PLA of the default table with ten times its strength."
     pla = tabla["materiales"]["PLA"]
     for dato in ("traccion_xy_mpa", "traccion_z_mpa"):
         pla[dato]["valor"] *= VECES
-        pla[dato]["fuente"] = {"titulo": "Inventado para esta probeta", "leida": "2026-12-19",
+        pla[dato]["fuente"] = {"titulo": "Invented for this test part", "leida": "2026-12-19",
                                "url": "probetas/aguanta_rodilla_materiales_propios.py"}
     return (json.dumps(tabla, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 

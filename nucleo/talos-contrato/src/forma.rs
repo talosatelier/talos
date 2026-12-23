@@ -141,7 +141,7 @@ mod pruebas {
         assert_eq!(f["formato"], "talos-conjunto/1");
         assert_eq!(
             f["uniones?"][0]["posicion_mm"],
-            "[x, y, z]: Punto bajo la cabeza."
+            "[x, y, z]: Point under the head."
         );
         assert_eq!(
             f["uniones?"][0]["tornillo"]["rosca_en"],
@@ -152,13 +152,13 @@ mod pruebas {
         assert!(f["piezas"][0]["colocacion"]["giro?"].is_object());
         assert_eq!(
             f["uniones?"][0]["tornillo"]["designacion"],
-            "text: Métrica por largo bajo cabeza, p. ej. «M2x8»."
+            "text: Metric size by length under the head, e.g. «M2x8»."
         );
         assert!(f["gravedad?"].as_str().unwrap().contains("[0, 0, -1]"));
         assert!(f["piezas"][0]["id"]
             .as_str()
             .unwrap()
-            .contains("minúsculas"));
+            .contains("lowercase"));
         let largo = f.to_string().chars().count();
         assert!(largo < 3500, "{largo} caracteres: {f}");
         assert!(!f.to_string().contains("\"?\""), "{f}");

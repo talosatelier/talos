@@ -19,19 +19,19 @@ no_se_puede() {
     exit 64
 }
 
-[ -n "${BAMBU_APPIMAGE:-}" ] || no_se_puede "falta BAMBU_APPIMAGE=<ruta del AppImage de Bambu Studio>"
+[ -n "${BAMBU_APPIMAGE:-}" ] || no_se_puede "BAMBU_APPIMAGE=<path of the Bambu Studio AppImage> is missing"
 "$py" -c "import talos_trabajadores" 2>/dev/null \
-    || no_se_puede "falta el entorno de trabajadores en $py: bash trabajadores/probar.sh --solo-montar"
-[ -x "$talos" ] || no_se_puede "falta el binario $talos: cd nucleo && cargo build"
+    || no_se_puede "the workers' environment is missing in $py: bash trabajadores/probar.sh --solo-montar"
+[ -x "$talos" ] || no_se_puede "the binary $talos is missing: cd nucleo && cargo build"
 
 tmp="$(mktemp -d)"
 # Las copias de las entradas de cada trabajo son de solo lectura.
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 base="$tmp/base"
 mkdir "$base"
-"$py" "$raiz/probetas/bloque_sano.py" --salida "$base" > /dev/null || no_se_puede "no se generó la probeta bloque_sano"
+"$py" "$raiz/probetas/bloque_sano.py" --salida "$base" > /dev/null || no_se_puede "the test part bloque_sano was not generated"
 "$py" "$raiz/probetas/proyecto_neutro.py" --salida "$base/proyecto.3mf" --trabajo "$tmp/neutro" > /dev/null \
-    || no_se_puede "no se generó el proyecto neutro"
+    || no_se_puede "the neutral project was not generated"
 printf '{"piezas": ["bloque_sano.stl"], "proyecto": "proyecto.3mf"}\n' > "$tmp/argumentos.json"
 
 codigo=0
@@ -40,5 +40,5 @@ codigo=0
     PATH="$raiz/.venv/bin:$PATH" TALOS_EJECUTORES="$raiz/trabajadores/ejecutores.ejemplo.json" \
         TALOS_ESTADO="$tmp/estado" "$talos" se_imprime "$tmp/argumentos.json" --hasta-acabar
 ) || codigo=$?
-echo "humo_se_imprime: talos se_imprime salió con $codigo" >&2
+echo "humo_se_imprime: talos se_imprime exited with $codigo" >&2
 exit "$codigo"

@@ -19,7 +19,7 @@ else:
 
 FICHA = {
     "nombre": "solido_cubo_20_recibo_de_medir",
-    "que_prueba": "Un recibo de otra orden (medir) donde va el de se_imprime.",
+    "que_prueba": "A receipt from another command (medir) where the se_imprime one should be.",
     "cotas": {"lado_mm": 20.0},
     "caso": "recibo-de-otra-orden",
 }

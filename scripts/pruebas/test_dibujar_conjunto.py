@@ -31,7 +31,7 @@ try:
     import rasterizar as R
 except ImportError as e:              # el python3 del CI no trae numpy
     np = R = D = None
-    SIN_NUMPY = f"sin numpy en este Python ({e})"
+    SIN_NUMPY = f"no numpy in this Python ({e})"
 else:
     SIN_NUMPY = ""
 
@@ -106,7 +106,7 @@ class Rasterizador(unittest.TestCase):
         f1, c1 = cam.pixel((4.5, -1.0, 0))
         zona = ar[min(f0, f1):max(f0, f1) + 1, min(c0, c1):max(c0, c1) + 1]
         self.assertGreater(zona.size, 100)
-        self.assertFalse((zona == 0).any(), "la arista de la caja de abajo pinta bajo la de arriba")
+        self.assertFalse((zona == 0).any(), "the edge of the lower box is drawn under the upper one")
         for x in (-8, 8):                                        # fuera de la de arriba sí se ve
             f, c = cam.pixel((x, 0, 0))
             self.assertTrue((ar[f - 1:f + 2, c - 1:c + 2] == 0).any(), x)
@@ -225,7 +225,7 @@ print(json.dumps(out))
 """
 
 
-@unittest.skipUnless(PYTHON.is_file(), "falta .venv: bash trabajadores/probar.sh --solo-montar")
+@unittest.skipUnless(PYTHON.is_file(), ".venv is missing: bash trabajadores/probar.sh --solo-montar")
 class DibujarConjunto(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="talos-dibujar-"))
@@ -351,7 +351,7 @@ class DibujarConjunto(unittest.TestCase):
         puntos = [(8, -9, -21.5), (-8, -9, -21.5), (0, 42, 0)]
         [r] = self.sondear(self.probeta("conjunto_rodilla"), [{"angulo": 0, "vista": 2, "en_zona": puntos}])
         self.assertEqual(r["en_zona"], [True, True, False])
-        self.assertEqual(r["leyenda"], ["zona libre: cable (servo_rodilla)"])
+        self.assertEqual(r["leyenda"], ["free zone: cable (servo_rodilla)"])
         self.assertGreater(r["pixeles"], 500)
         for con, sin in zip(r["rgb"][:2], r["rgb_sin"][:2]):
             self.assertNotEqual(con, sin)
@@ -368,7 +368,7 @@ class DibujarConjunto(unittest.TestCase):
         r1, s1 = self.dibujar(base, "--angulos", "30", "--corte", "z=8", salida=self.tmp / "a", prefijo=prefijo)
         dt = time.monotonic() - t
         self.assertEqual(r1.returncode, 0, r1.stderr)
-        self.assertLess(dt, 20 * FACTOR, f"una lámina tardó {dt:.1f} s")
+        self.assertLess(dt, 20 * FACTOR, f"one sheet took {dt:.1f} s")
         r2, s2 = self.dibujar(base, "--angulos", "30", "--corte", "z=8", salida=self.tmp / "b")
         self.assertEqual(r2.returncode, 0, r2.stderr)
         self.assertEqual([p.name for p in s1.iterdir()], ["rodilla_mas30_corte_z8.png"])

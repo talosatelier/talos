@@ -52,7 +52,7 @@ def recibo_de_medir(ruta: str, step: bytes, impresion: bytes | None = None) -> b
         rec = MC.medir(trabajo, base, salida)
         errores = MC.errores_de_contrato(rec, trabajo, salida)
         if errores:
-            raise _malla.ErrorProbeta(f"el recibo de medir de {ruta} no cumple su contrato: {errores[:3]}")
+            raise _malla.ErrorProbeta(f"the medir receipt of {ruta} does not meet its contract: {errores[:3]}")
         rec = MC.SC.completar(rec, trabajo, salida)
     rec["contexto"].update(S.CONTEXTO)
     return S._json(rec)
@@ -68,14 +68,14 @@ def impresiones_reales(steps: dict, appimage: Path) -> dict:
         try:
             proyecto_neutro.generar(appimage, lanzar / "proyecto.3mf", trabajo=str(Path(t) / "neutro"))
         except (proyecto_neutro.ErrorNeutro, OSError) as e:
-            raise _malla.ErrorProbeta(f"no se generó el proyecto neutro: {e}") from e
+            raise _malla.ErrorProbeta(f"the neutral project was not generated: {e}") from e
         for i, (ruta, step) in enumerate(steps.items()):
             (lanzar / ruta).parent.mkdir(parents=True, exist_ok=True)
             (lanzar / ruta).write_bytes(step)
             x = MC.se_imprime_de_verdad(Path(t) / f"imp{i}", lanzar, ruta, {}, appimage)
             lam = (x["rec"].get("datos") or {}).get("laminado")
             if not isinstance(lam, dict) or "error" in lam:
-                raise _malla.ErrorProbeta(f"se_imprime no laminó {ruta}: {x['rec']['mensaje']}")
+                raise _malla.ErrorProbeta(f"se_imprime did not slice {ruta}: {x['rec']['mensaje']}")
             out[ruta] = S._json(x["rec"])
     return out
 
@@ -86,7 +86,7 @@ def medidas(steps: dict, modo: str, appimage=None) -> tuple:
     if modo == "sin_masa":
         return {MEDIDAS[r]: recibo_de_medir(r, b) for r, b in steps.items()}, {}
     if modo not in MODOS:
-        raise _malla.ErrorProbeta(f"modo de medidas desconocido: {modo}")
+        raise _malla.ErrorProbeta(f"unknown measurement mode: {modo}")
     if modo == "sintetico":
         imp = {r: S.recibo_sintetico(r, b, GRAMOS[r]) for r, b in steps.items()}
     else:
@@ -114,7 +114,7 @@ def ficha_toda_medida() -> bytes:
     declarado (el centro de volumen de su cuerpo, x = 0, y = −7,5, z = −8), con la nota que lo dice. No es una medida
     de verdad: sirve para comprobar que, con todo medido, simula puede dar «pasa»."""
     f = json.loads(R.texto_ficha())
-    nota = "SINTÉTICO de prueba (probetas/_simula.py): marcado «medido» para probar el «pasa» de simula; no se ha medido"
+    nota = "SYNTHETIC, for testing (probetas/_simula.py): marked «medido» to test the «pasa» of simula; it was not measured"
 
     def medir(x):
         if isinstance(x, dict):

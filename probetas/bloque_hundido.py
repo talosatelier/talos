@@ -23,7 +23,8 @@ Z_MIN = -2.0
 
 FICHA = {
     "nombre": "bloque_hundido",
-    "que_prueba": "Una pieza con su punto más bajo bajo la cama (z = −2): no apoya, no se lamina.",
+    "que_prueba": "A part whose lowest point is below the print bed (z = −2): it does not rest on it and is not "
+                  "sliced.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO, "z_min_mm": Z_MIN},
     "caso": "bloque-hundido",
 }

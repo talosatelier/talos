@@ -33,7 +33,7 @@ CONTROL = (1.45, 1.55)
 
 FICHA = {
     "nombre": "banco_paredes",
-    "que_prueba": "Pasadores, nervios y pestaña de un lazo, paredes de 1,1–1,25 y aletas más finas que la capa.",
+    "que_prueba": "Pins, ribs and a loop tab, 1.1–1.25 walls, and fins thinner than the layer.",
     "cotas": {"pasadores_mm": [p[2] for p in PASADORES], "nervio_mm": [0.8, 0.9], "pestana_mm": [1.2, 0.9],
               "nervio_control_mm": [0.8, 3.0], "paredes_mm": [p[0] for p in PAREDES],
               "aletas_z_mm": [list(a) for a in ALETAS], "aleta_control_z_mm": list(CONTROL), "alto_mm": 3.0},

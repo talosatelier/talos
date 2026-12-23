@@ -11,7 +11,7 @@ With the AppImage, `TALOS` is the path of the AppImage; with the `.deb`, `talos`
 ```sh
 TALOS preparar --bambu ~/Downloads/Bambu_Studio….AppImage   # says how much it downloads and how much space it takes, and asks
 TALOS revisar                                                # what is there, what is missing and which tests can already run
-TALOS ejemplo ~/rodilla                                      # a project of ours that goes through the five tests
+TALOS ejemplo ~/rodilla                                      # a project of ours that goes through the five checks
 ~/rodilla/probar.sh
 TALOS quitar                                                 # removes what «preparar» put in
 ```
@@ -39,7 +39,7 @@ TALOS quitar                                                 # removes what «pr
 | `fijar_entorno.py` | Rebuilds it when `trabajadores/requirements.lock` changes (by hand, with network) |
 | `montar_programa.py` | Gathers what goes into the package and its `paquete.json`; `ventana/empaquetar.sh` calls it |
 | `ejemplo/` | The project of `talos ejemplo`: it is generated on the person's machine, with their Bambu Studio |
-| `probar-en-limpio.sh` | The whole test, inside a freshly installed Ubuntu: install, set up, the five tests from the terminal and over MCP, and the failures |
+| `probar-en-limpio.sh` | The whole test, inside a freshly installed Ubuntu: install, set up, the five checks from the terminal and over MCP, and the failures |
 | `cliente_mcp.py` | The MCP client that test uses to go through the example |
 
 When `requirements.lock` changes: `fijar_entorno.py`, and if the space it takes changes, with `--ocupa-mb`.

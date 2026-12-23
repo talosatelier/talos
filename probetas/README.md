@@ -1,16 +1,16 @@
-# Test specimens
+# Test parts
 
-Synthetic parts for the tests. No STL, 3MF or G-code goes into the repo (D-003, D-004): each test specimen is a script
+Synthetic parts for the tests. No STL, 3MF or G-code goes into the repo (D-003, D-004): each test part is a script
 that generates the part on the spot, and so is the slicer's 3MF project (`proyecto_neutro.py`).
 
-## Common contract of a test specimen
+## Common contract of a test part
 
-One module `probetas/<nombre>.py` per test specimen, with:
+One module `probetas/<nombre>.py` per test part, with:
 
-- `generar(carpeta: Path) -> list[Path]`: writes the specimen's STLs (one or several parts) in `carpeta`, which must
+- `generar(carpeta: Path) -> list[Path]`: writes the test part's STLs (one or several parts) in `carpeta`, which must
   already exist, and returns their paths in order. Same bytes on every run. If the folder does not exist or cannot be
   written, it raises `_malla.ErrorProbeta` with a plain message and leaves no file halfway (it is written as `.parcial`
-  and renamed). A parametric specimen accepts its options by name with a default value
+  and renamed). A parametric test part accepts its options by name with a default value
   (`placa_muchos_rasgos.generar(carpeta, n=30, m=20)`).
 - `FICHA`: a JSON dictionary with
   - `nombre`: the file's, without `.py`;
@@ -19,15 +19,15 @@ One module `probetas/<nombre>.py` per test specimen, with:
     `grosor_aleta_mm`, `alto_mm`…). The tests measure the critical dimension on the written STL and compare it with the
     datasheet;
   - `caso`: the `id` of the first case in `contratos/casos/se_imprime.json` (in `medir.json`, for those in `MEDIR`) that
-    names this specimen, or `null` if none names it.
+    names this test part, or `null` if none names it.
 
   The datasheet carries no expected verdicts: the verdict belongs to the case and the command checks it.
-  A parametric specimen also has `ficha(**opciones)`, and `FICHA` is the one for the default values.
+  A parametric test part also has `ficha(**opciones)`, and `FICHA` is the one for the default values.
 - Command: `python probetas/<nombre>.py --salida DIR [opciones]` (or `python -m probetas.<nombre>` from the root).
   It prints `{"probeta", "ficheros": [rutas], "sha256": {ruta: sha256}, "ficha"}` and exits with 0; on an error, a
   message on stderr (no traceback) and code 2.
 
-To load a specimen from the path a case gives: `importlib.import_module("probetas." + Path(ruta).stem)` with the repo
+To load a test part from the path a case gives: `importlib.import_module("probetas." + Path(ruta).stem)` with the repo
 root in `sys.path`.
 
 ## STL
@@ -40,7 +40,7 @@ The faces of each gap and fin sit next to the origin (x = 0, x = 0.20…) so tha
 with an error < 1e-7 mm. `cubo_20`, `pared_1_0` and `hueco_0_20` keep among themselves the placement of the earlier
 G-code tests (shifted −100, −60 mm): they can be sliced together as parts of one object without overlapping.
 
-| Specimen | Shape | Critical dimension | Case |
+| Test part | Shape | Critical dimension | Case |
 |---|---|---|---|
 | `hueco_0_20` | Two blocks 10 × 5 × 3, straight gap of 0.20 over 5 mm | gap 0.20 | `hueco-0-20` |
 | `hueco_0_38` | Two blocks 10 × 10 × 3, straight gap of 0.38 over 10 mm | gap 0.38 | `hueco-0-38-uniforme` |
@@ -69,15 +69,15 @@ single body: pin on its base) and `cono_invertido`.
 
 ## STEP
 
-`probetas.SOLIDOS`: test specimens with the contract above that write a single-solid STEP (with CadQuery, the one in
+`probetas.SOLIDOS`: test parts with the contract above that write a single-solid STEP (with CadQuery, the one in
 `talos_trabajadores.comun.solido`) instead of STL. OCCT puts the export time and a per-process counter in the STEP: the
-specimen fixes them, and the same bytes come out on every run. No STEP goes into the repo (`scripts/prohibidos.py`).
+test part fixes them, and the same bytes come out on every run. No STEP goes into the repo (`scripts/prohibidos.py`).
 
-| Specimen | Shape | Critical dimension | Case |
+| Test part | Shape | Critical dimension | Case |
 |---|---|---|---|
 | `bloque_sano_step` | The block of `bloque_sano` (20 × 20 × 4, corner at the origin), one solid | nothing thin | `bloque-sano-en-step` |
 
-## `medir` test specimens
+## `medir` test parts
 
 `probetas.MEDIR`: one per case in `contratos/casos/medir.json`, with the contract above except for two things: each one
 leaves in the folder what its case's request names, with those paths (`pieza.step`, which is the table's base request,
@@ -93,12 +93,12 @@ in `sys.path`), the same path the `medir` tests use:
   as the core publishes it; `medir`'s `test_bambu_real` checks that it carries the keys of the real one. With the
   `contexto` folders fixed and the measured times of `datos` at 0, it comes out the same on every run.
 - **Real** (`recibo_real`, the three in `probetas.LAMINAN`): with Bambu Studio (`--appimage` or `BAMBU_APPIMAGE`), the
-  neutral project and the real operation. Without it, the specimen leaves the rest, exits with 0 and its JSON lists the
+  neutral project and the real operation. Without it, the test part leaves the rest, exits with 0 and its JSON lists the
   receipt in `no_generados` (`{ruta: motivo}`, like `ficheros_de_casos.py`): the runner leaves the case «NO CORRIDO» (not
   run). A `BAMBU_APPIMAGE` that is not an executable is an error (code 2, nothing written). This receipt does not come out
   the same on every run (slicing is not deterministic).
 
-| Specimen | What it leaves | Case |
+| Test part | What it leaves | Case |
 |---|---|---|
 | `solido_cubo_20` | Cube of 20 (centred in x and y, z from 0 to 20) | `cubo-sin-laminar` |
 | `solido_cubo_20_laminado` | The cube and, with Bambu Studio, the receipt of slicing that STEP | `cubo-con-laminado` |
@@ -166,7 +166,7 @@ deterministic; the neutral one is, with the same Bambu Studio). `proyectos/trunc
 3MF, not from the neutral one: same bytes on every machine, so the case is the same job; cutting the neutral one also
 gives `proyecto_invalido` (checked in `test_bambu_real`).
 
-## `encaja` test specimens (`ENCAJA`): the knee
+## `encaja` test parts (`ENCAJA`): the knee
 
 One per case in `contratos/casos/encaja.json`. Each one leaves in the folder the assembly (`conjunto.json`), its STEPs
 (`piezas/`, in each part's print coordinate system) and the servo's datasheet (`fichas/xl330-m288-t.json`, the repo's
@@ -199,7 +199,7 @@ down at 0 mm from the front bar; the sweep goes 1.2° by 1.2° (151 angles: tip 
 
 **Reviewed by the main session on 30-11-2026** [C]: the six combinations of disc, recess and order run again through
 `encaja` give the above (and with the Ø17 disc without the recess, `choque_al_girar` at 5°). The three changes stand as
-the specimen's geometry. **This knee is not a finished design**; what is left, for the block that designs it (C9):
+the test part's geometry. **This knee is not a finished design**; what is left, for the block that designs it (C9):
 - With the thigh screws after the tibia, the heads of frente_1 and frente_2 (x from 6 to 10) come down tangent to the
   x = ±6 edge of the front bar: 0 mm of clearance, and only at 0° (at any other angle the bar steps on one of the two).
   Up to `encaja` 0.1.0 the step came out free with nothing else; since 0.2.0 it is left to review (`paso_justo`, 0 mm).
@@ -251,7 +251,7 @@ the same as with 0.4.0 (0; twelve of 0.25 mm in `rodilla-con-hueco`) and of the 
 `umbrales.hueco_union_max_mm` changes (compared receipt by receipt on 1-12-2026). `encaja` of the default knee: 4.70 s
 with 0.4.0 and 4.78 s with 0.4.1, on two cores, in the process.
 
-**Since `encaja` 0.5.0 (brief F2b)** a part can arrive in STL. Three test specimens, with the mesh `medir` extracts from
+**Since `encaja` 0.5.0 (brief F2b)** a part can arrive in STL. Three test parts, with the mesh `medir` extracts from
 each STEP (`_rodilla.en_stl`: 0.01 mm chord, 0.1 rad):
 
 - `conjunto_dos_piezas_stl.py` (case `dos-piezas-en-stl`): the two plates of `dos-piezas-sanas` in STL. «pasa», as in
@@ -267,7 +267,7 @@ each STEP (`_rodilla.en_stl`: 0.01 mm chord, 0.1 rad):
 
 Compared with `~/.config/talos/encargos/f2b-guiones/comparar_stl_step.py` on 2-12-2026 (outside the repo).
 
-## `simula` test specimens (`SIMULA`): the knee with its measurements
+## `simula` test parts (`SIMULA`): the knee with its measurements
 
 One per case in `contratos/casos/simula.json` (`rodilla-justa` and `rodilla-a-menos-tension` share
 `simula_rodilla_justa`), with what is common in `_simula.py`. Each one leaves what its case's request names (the base,
@@ -287,10 +287,10 @@ their part by fingerprint).
 - Loads: the 100 g foot at 42 mm (default); `brazo_largo`, 500 g at 120 mm (g·0.5·0.12 = 0.59 N·m > 0.52); `justa`,
   1100 g at 42 mm (about 0.46 N·m: between the XL330's 0.42 and 0.52 N·m at 3.7 and 5 V).
 - `simula_rodilla_todo_medido` uses `_simula.ficha_toda_medida()`: the XL330 datasheet with each value as «medido»
-  (measured) and the note «SINTÉTICO de prueba… no se ha medido» (synthetic, for testing… not measured), plus a declared
+  (measured) and the note «SYNTHETIC, for testing … it was not measured», plus a declared
   centre of mass, and the mass of each screw (0.3 g). It is not a real measurement: it checks that with everything
   measured simula can give «pasa».
-- The C0 test specimens in the table (`conjunto_rodilla*.py`, `conjunto_dos_piezas.py`) were the `encaja` ones; the
+- The C0 test parts in the table (`conjunto_rodilla*.py`, `conjunto_dos_piezas.py`) were the `encaja` ones; the
   `simula` ones are called `simula_*.py`.
 - `simula_pata_cadena` (case `pata-en-cadena`, C4-A): it is not the knee. Two joints in series (X axes, g −Z) with the
   knee bent to zero and loads of 20, 10, 20 and 50 g; the hip asks for more with the knee straight (≈ 0.0706 N·m) and
@@ -302,7 +302,7 @@ their part by fingerprint).
   made with (`recibos/*.se_imprime.json`): to publish the measurement through the core, its own is needed (D-143,
   D-144).
 
-## `aguanta` test specimens (`AGUANTA`): the knee with prints, measurements and loads
+## `aguanta` test parts (`AGUANTA`): the knee with prints, measurements and loads
 
 One per case in `contratos/casos/aguanta.json` (except `rodilla-pieza-sin-impresion` and `solido-sin-pasar`, which use
 `aguanta_rodilla_sintetica`); what is common in `_aguanta.py`. Each one leaves the assembly, its STEPs, the XL330
@@ -338,7 +338,7 @@ the receipt (`recibos/simula.json`) of `simula`
   thigh) and `datos.secciones_por_pieza` the reason. Verdict, code and coefficients of the connections and of the tibia,
   the same (compared receipt by receipt on 1-12-2026).
 
-| Specimen | What changes | Case |
+| Test part | What changes | Case |
 |---|---|---|
 | `aguanta_rodilla_sana` | the sound one, really sliced | `rodilla-sana` |
 | `aguanta_rodilla_sintetica` | the sound one, synthetic prints | `rodilla-sana-sintetica` |

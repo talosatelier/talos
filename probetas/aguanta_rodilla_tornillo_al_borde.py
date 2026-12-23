@@ -22,7 +22,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_tornillo_al_borde",
-    "que_prueba": "Un tornillo a menos de 1,5·d del borde de la pieza no aguanta por regla.",
+    "que_prueba": "A screw less than 1.5·d from the edge of the part does not hold, by rule.",
     "cotas": dict(R.cotas(PA.SANA), muslo_ancho_mm=19.0, borde_mm=1.5),
     "caso": "rodilla-tornillo-al-borde",
 }

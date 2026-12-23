@@ -22,8 +22,8 @@ PETICION = {"solidos": [MUSLO, R.TIBIA]}                  # lo que cambia el cas
 
 FICHA = {
     "nombre": "conjunto_rodilla_muslo_stl",
-    "que_prueba": "La rodilla con el muslo en STL y la tibia en STEP: mismo veredicto que toda en STEP.",
-    "cotas": {**R.cotas(), "malla": "la de medir: 0,01 mm de cuerda y 0,1 rad"},
+    "que_prueba": "The knee with the thigh in STL and the tibia in STEP: same verdict as all in STEP.",
+    "cotas": {**R.cotas(), "malla": "the one from medir: 0.01 mm chord and 0.1 rad"},
     "caso": "rodilla-muslo-en-stl",
 }
 

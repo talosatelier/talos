@@ -20,7 +20,7 @@ ALTO = 4.0
 
 FICHA = {
     "nombre": "bloque_sano",
-    "que_prueba": "Un bloque macizo sin nada fino: lo que se mira de él no depende de la geometría.",
+    "que_prueba": "A solid block with nothing thin: what is looked at in it does not depend on the geometry.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
     "caso": "parcial-sin-fallas",
 }

@@ -19,8 +19,9 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_puente_fino",
-    "que_prueba": "El puente de 12 × 4 mm que junta los dos brazos se lleva el par de bloqueo a través de las capas y no aguanta.",
-    "cotas": dict(R.cotas(PA.PUENTE_FINO), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="tumbada y maciza"),
+    "que_prueba": "The 12 × 4 mm bridge that joins the two arms takes the stall torque across the layers and does "
+                  "not hold.",
+    "cotas": dict(R.cotas(PA.PUENTE_FINO), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
     "caso": "rodilla-puente-fino",
 }
 

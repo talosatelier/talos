@@ -46,7 +46,7 @@ def ficheros() -> list[str]:
     for e in ENTRA:
         de_esta = {f for f in git("ls-files", "-z", "--", e).split("\0") if f}
         if not de_esta:
-            sys.exit(f"montar_programa: git no lleva nada de {e}")
+            sys.exit(f"montar_programa: git tracks nothing under {e}")
         hay |= de_esta
     return sorted(hay)
 
@@ -60,13 +60,13 @@ def rutas_de_aqui(datos: bytes) -> list[str]:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Junta los programas de TALOS para el paquete.")
+    p = argparse.ArgumentParser(description="Puts together the TALOS programs for the package.")
     p.add_argument("--binarios", type=Path, required=True)
     p.add_argument("--version", required=True)
     p.add_argument("--salida", type=Path, required=True)
     a = p.parse_args()
     if a.salida.exists() and any(a.salida.iterdir()):
-        sys.exit(f"montar_programa: {a.salida} no está vacía")
+        sys.exit(f"montar_programa: {a.salida} is not empty")
     huellas, malas = {}, []
     for ruta, de, modo in [*((b, a.binarios / b, 0o755) for b in BINARIOS),
                            *((f, RAIZ / f, 0o755 if f.endswith(".sh") else 0o644) for f in ficheros())]:
@@ -78,7 +78,7 @@ def main() -> None:
         huellas[ruta] = hashlib.sha256(datos).hexdigest()
         malas += [f"{ruta}: {m}" for m in rutas_de_aqui(datos)]
     if malas:
-        sys.exit("montar_programa: rutas de este equipo dentro del paquete:\n  " + "\n  ".join(malas))
+        sys.exit("montar_programa: paths of this computer inside the package:\n  " + "\n  ".join(malas))
     commit = git("rev-parse", "HEAD").strip()
     ficha = {"formato": "talos-paquete/1",
              "id": hashlib.sha256(json.dumps([a.version, commit, huellas], sort_keys=True).encode()).hexdigest()[:16],
@@ -86,8 +86,8 @@ def main() -> None:
              "ficheros": huellas}
     (a.salida / "paquete.json").write_text(json.dumps(ficha, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     total = sum(f.stat().st_size for f in a.salida.rglob("*") if f.is_file())
-    print(f"programa: {len(huellas)} ficheros, {total / 1e6:.1f} MB, paquete {ficha['id']}, commit {commit[:8]}"
-          f"{' con cambios sin guardar' if ficha['con_cambios'] else ''}")
+    print(f"program: {len(huellas)} files, {total / 1e6:.1f} MB, package {ficha['id']}, commit {commit[:8]}"
+          f"{' with uncommitted changes' if ficha['con_cambios'] else ''}")
 
 
 if __name__ == "__main__":

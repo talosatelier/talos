@@ -22,7 +22,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_cargas_movidas",
-    "que_prueba": "Un punto de corte movido 0,01 mm: la cinemática propia lo ve.",
+    "que_prueba": "A cut point moved by 0.01 mm: the command's own kinematics sees it.",
     "cotas": dict(R.cotas(PA.SANA), punto_movido_mm=0.01),
     "caso": "cargas-que-no-cuadran",
 }

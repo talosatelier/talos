@@ -22,7 +22,7 @@ GRAMOS = 2 * 8 * DENSIDAD
 
 FICHA = {
     "nombre": "solido_cubo_20_recibo_gordo",
-    "que_prueba": "Un recibo de impresión cuya pieza pesa el doble que el cubo macizo: no da masa.",
+    "que_prueba": "A print receipt whose part weighs twice as much as the solid cube: it gives no mass.",
     "cotas": {"lado_mm": 20.0, "gramos_pieza": GRAMOS, "gramos_macizo": 8 * DENSIDAD},
     "caso": "laminado-pesa-mas-que-macizo",
 }

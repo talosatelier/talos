@@ -21,7 +21,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_cargas_rotas",
-    "que_prueba": "Un fichero de cargas a medias.",
+    "que_prueba": "A loads file cut halfway.",
     "cotas": dict(R.cotas(PA.SANA), cargas_cortadas=True),
     "caso": "cargas-rotas",
 }

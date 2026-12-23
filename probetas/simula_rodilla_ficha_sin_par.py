@@ -30,7 +30,7 @@ def _ficha() -> bytes:
 
 FICHA = {
     "nombre": "simula_rodilla_ficha_sin_par",
-    "que_prueba": "El actuador de la junta es una ficha sin par.",
+    "que_prueba": "The joint's actuator is a datasheet without torque.",
     "cotas": {"tipo_de_la_ficha": "pasivo"},
     "caso": "rodilla-ficha-sin-par",
 }

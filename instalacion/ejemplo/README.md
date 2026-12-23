@@ -6,7 +6,7 @@ M2 screws (`conjunto.json`). `proyecto.3mf` comes from the default profiles of y
 
 ## From the terminal
 
-`./probar.sh` runs the five tests and leaves their receipts in `recibos/`. What has to come out:
+`./probar.sh` runs the five checks and leaves their receipts in `recibos/`. What has to come out:
 
 | Test | On | Verdict |
 |---|---|---|
@@ -21,6 +21,6 @@ of each receipt explains it, and `alcance.no_cubre` says what that test does not
 
 ## Through an agent (MCP)
 
-With `talos-mcp` pointed at this folder (`talos preparar` gives the line), ask it to run the five tests with the
+With `talos-mcp` pointed at this folder (`talos preparar` gives the line), ask it to run the five checks with the
 arguments in `args/`. It copies two files itself: each full receipt to `recibos/` (from `recibo.ruta`) and the loads from
 `simula` to `cargas.json` (from `salida/cargas.json`, in the folder of that receipt).

@@ -71,7 +71,7 @@ class ProyectoNeutro(unittest.TestCase):
 
     def test_con_bambu_02_08_02_61_el_neutro_por_defecto_es_el_del_experimento(self):
         if self.res_funcion["bambu_studio"] != "02.08.02.61":
-            self.skipTest(f"Bambu Studio {self.res_funcion['bambu_studio']}: el sha de referencia es de 02.08.02.61")
+            self.skipTest(f"Bambu Studio {self.res_funcion['bambu_studio']}: the reference sha is from 02.08.02.61")
         self.assertTrue(self.res_funcion["sha256"].startswith(SHA_X1C_02_08_02_61), self.res_funcion["sha256"])
 
     def test_el_zip_no_trae_ningun_png(self):
@@ -98,7 +98,7 @@ class ProyectoNeutro(unittest.TestCase):
              "--impresora", "Impresora que no existe", "--trabajo", str(self.tmp / "trabajo_malo")],
             capture_output=True, text=True, timeout=600)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no hay perfil de serie", r.stderr)
+        self.assertIn("there is no default", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse((self.tmp / "no.3mf").exists())
 
@@ -124,7 +124,7 @@ class SinBambu(unittest.TestCase):
                                timeout=60)
             self.assertEqual(os.listdir(d), [])
         self.assertEqual(r.returncode, 2)
-        self.assertIn("--filamentos tiene que ser 1 o más", r.stderr)
+        self.assertIn("--filamentos has to be 1 or more", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 
 

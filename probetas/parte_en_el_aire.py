@@ -25,7 +25,8 @@ ALTO_BLOQUE = 5.0
 
 FICHA = {
     "nombre": "parte_en_el_aire",
-    "que_prueba": "Una parte entera en el aire (placa a z 3–4 junto a un bloque apoyado): con soporte, va sobre soporte.",
+    "que_prueba": "A whole part in the air (a plate at z 3–4 next to a block resting on the bed): with support, it "
+                  "sits on support.",
     "cotas": {"z_placa_mm": Z_PLACA, "grosor_placa_mm": GROSOR_PLACA, "separacion_mm": SEPARACION,
               "alto_bloque_mm": ALTO_BLOQUE},
     "caso": "parte-entera-sobre-soporte",

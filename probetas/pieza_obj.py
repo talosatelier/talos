@@ -28,7 +28,7 @@ f 2 3 4
 
 FICHA = {
     "nombre": "pieza_obj",
-    "que_prueba": "Una pieza en un formato que la orden no admite (OBJ).",
+    "que_prueba": "A part in a format the command does not accept (OBJ).",
     "cotas": {"vertices": 4, "caras": 4},
     "caso": "pieza-en-obj",
 }

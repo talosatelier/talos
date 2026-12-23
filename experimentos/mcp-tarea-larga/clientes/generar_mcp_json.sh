@@ -10,7 +10,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-    echo "uso: $0 SALIDA_DIR [BINARIO]" >&2
+    echo "usage: $0 SALIDA_DIR [BINARIO]" >&2
     exit 2
 fi
 
@@ -20,14 +20,14 @@ PLANTILLA="$AQUI/mcp.json.plantilla"
 BINARIO="$(realpath -e "${2:-$AQUI/../servidor/target/debug/tarea-larga}")"
 
 if [ ! -x "$BINARIO" ]; then
-    echo "no es ejecutable: $BINARIO (compila con: cd servidor && cargo build --locked)" >&2
+    echo "not executable: $BINARIO (build it with: cd servidor && cargo build --locked)" >&2
     exit 2
 fi
 
 SALIDA="$(realpath -m "$1")"
 case "$SALIDA/" in
     "$REPO"/*)
-        echo "SALIDA_DIR está dentro del repo ($REPO): las rutas absolutas no pueden quedar en él" >&2
+        echo "SALIDA_DIR is inside the repo ($REPO): absolute paths cannot stay in it" >&2
         exit 2
         ;;
 esac

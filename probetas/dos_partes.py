@@ -25,7 +25,7 @@ ALTO = 3.0
 
 FICHA = {
     "nombre": "dos_partes",
-    "que_prueba": "Dos STL que son partes de un mismo objeto, separadas por un hueco de 0,38 mm.",
+    "que_prueba": "Two STLs that are parts of the same object, separated by a 0.38 mm gap.",
     "cotas": {"hueco_min_mm": HUECO, "largo_hueco_mm": LARGO, "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
     "caso": "dos-partes-de-un-objeto",
 }

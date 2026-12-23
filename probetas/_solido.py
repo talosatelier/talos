@@ -49,7 +49,7 @@ CONTEXTO = {"carpeta_base": "/probetas/recibo/entradas", "ruta_detalle": "/probe
 # La L: A = [0, 30] × [0, 10] × [0, 10] y B = [0, 10] × [10, 30] × [0, 10]
 CAJAS_ELE = ((0, 0, 0, 30, 10, 10), (0, 10, 0, 10, 30, 10))
 # El argumento de las probetas que laminan (las de `generar(carpeta, appimage=None)`)
-APPIMAGE = ("--appimage", Path, None, "Bambu Studio (si no, la variable BAMBU_APPIMAGE)")
+APPIMAGE = ("--appimage", Path, None, "Bambu Studio (if not given, the BAMBU_APPIMAGE variable)")
 SIN_BAMBU = ficheros_de_casos.SIN_BAMBU
 # Los identificadores de NEXT_ASSEMBLY_USAGE_OCCURRENCE (un STEP de varios sólidos): OCCT los cuenta por proceso
 NAUO_OCCT = re.compile(r"(NEXT_ASSEMBLY_USAGE_OCCURRENCE\(')\d+(')")
@@ -193,11 +193,11 @@ def recibo_real(ruta_pieza: str, pieza: bytes, appimage: Path, cambios: dict | N
         try:
             proyecto_neutro.generar(appimage, lanzar / "proyecto.3mf", trabajo=str(Path(t) / "neutro"))
         except (proyecto_neutro.ErrorNeutro, OSError) as e:
-            raise _malla.ErrorProbeta(f"no se generó el proyecto neutro: {e}") from e
+            raise _malla.ErrorProbeta(f"the neutral project was not generated: {e}") from e
         x = MC.se_imprime_de_verdad(Path(t) / "imp", lanzar, ruta_pieza, cambios or {}, appimage)
     lam = (x["rec"].get("datos") or {}).get("laminado")
     if not isinstance(lam, dict) or "error" in lam:
-        raise _malla.ErrorProbeta(f"se_imprime no laminó {ruta_pieza}: {x['rec']['mensaje']}")
+        raise _malla.ErrorProbeta(f"se_imprime did not slice {ruta_pieza}: {x['rec']['mensaje']}")
     return _json(x["rec"])
 
 
@@ -225,7 +225,7 @@ def dejar(carpeta: Path, ficheros: dict) -> list[Path]:
         try:
             sub.mkdir(parents=True, exist_ok=True)
         except OSError as e:
-            raise _malla.ErrorProbeta(f"no se puede escribir {ruta} en {carpeta}: {e.strerror or e}") from e
+            raise _malla.ErrorProbeta(f"cannot write {ruta} in {carpeta}: {e.strerror or e}") from e
         rutas.append(_auxiliares.escribir(sub, Path(ruta).name, datos))
     return rutas
 

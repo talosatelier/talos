@@ -20,7 +20,7 @@ RODILLA = R.replace(R.SERIE, tornillo_plato="M2x8")
 
 FICHA = {
     "nombre": "conjunto_rodilla_tornillo_largo",
-    "que_prueba": "Un M2x8 en el plato con el brazo de 3 mm entra 5 mm donde caben 3.",
+    "que_prueba": "An M2x8 in the output plate with the 3 mm arm goes in 5 mm where 3 fit.",
     "cotas": {**R.cotas(RODILLA), "tornillo_plato": RODILLA.tornillo_plato, "entra_mm": 5.0, "caben_mm": 3.0},
     "caso": "rodilla-tornillo-largo",
 }

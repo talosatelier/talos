@@ -24,7 +24,7 @@ FECHA_ZIP = (1980, 1, 1, 0, 0, 0)
 
 FICHA = {
     "nombre": "proyecto_truncado",
-    "que_prueba": "Un 3MF de proyecto cortado a la mitad: no se puede leer.",
+    "que_prueba": "A 3MF project cut in half: it cannot be read.",
     "cotas": {"fraccion_que_queda": FRACCION},
     "caso": "proyecto-truncado",
 }
@@ -49,10 +49,10 @@ def generar(carpeta: Path, origen: Path | None = None) -> list[Path]:
         try:
             datos = Path(origen).read_bytes()
         except OSError as e:
-            raise _malla.ErrorProbeta(f"no se lee el proyecto de origen {Path(origen).name}: {e.strerror or e}") from e
+            raise _malla.ErrorProbeta(f"cannot read the source project {Path(origen).name}: {e.strerror or e}") from e
     return [_auxiliares.escribir(carpeta, "truncado.3mf", datos[:int(len(datos) * FRACCION)])]
 
 
 if __name__ == "__main__":
     sys.exit(_malla.principal("proyecto_truncado", generar, FICHA, argumentos=(
-        ("--origen", Path, None, "proyecto 3MF que se corta (por defecto, uno mínimo hecho aquí)"),)))
+        ("--origen", Path, None, "3MF project to cut (by default, a minimal one made here)"),)))

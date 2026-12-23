@@ -22,8 +22,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_sintetica",
-    "que_prueba": "La rodilla sana con impresiones sintéticas: a mirar, con el material sin contrastar.",
-    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="tumbada y maciza"),
+    "que_prueba": "The sound knee with synthetic prints: to review, because the material is not verified.",
+    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
     "caso": "rodilla-sana-sintetica",
 }
 

@@ -40,7 +40,7 @@ case "$FILA_AISL" in
             --ro-bind "$RUN" "$RUN" --bind "$RUN/trabajo" "$RUN/trabajo") ;;
   srt-defecto) DENTRO_SRT=$(ajustes_srt "") ;;
   srt-unix) DENTRO_SRT=$(ajustes_srt ',"allowAllUnixSockets":true') ;;
-  *) echo "fila desconocida: $FILA_AISL" >&2; exit 64 ;;
+  *) echo "unknown row: $FILA_AISL" >&2; exit 64 ;;
 esac
 
 { echo "fila=$FILA"; echo "inicio=$(date -Iseconds)"; echo "TALOS_ESTADO=$TALOS_ESTADO";
@@ -56,7 +56,7 @@ for p in "${PRUEBAS[@]}"; do
     memoria_viva) prueba_memoria_viva ;;
     visibilidad) prueba_visibilidad ;;
     tiempos) [ -z "${ID_VISTO:-}" ] && prueba_visibilidad; prueba_tiempos ;;
-    *) echo "prueba desconocida: $p" >&2 ;;
+    *) echo "unknown test: $p" >&2 ;;
   esac
 done
 sleep 1

@@ -19,7 +19,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_brazo_de_lado",
-    "que_prueba": "Un brazo lateral con carga, fuera de la recta entre el plato y la punta: no aguanta en su arranque.",
+    "que_prueba": "A loaded side arm, off the line between the plate and the tip: it does not hold at its root.",
     "cotas": {"barra_ancho_mm": 20.0, "barra_grueso_mm": 3.0, "brazo_alto_mm": 4.0, "brazo_sale_mm": 14.0, "carga_g": 1000},
     "caso": "brazo-de-lado",
 }

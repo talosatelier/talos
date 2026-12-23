@@ -22,7 +22,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_materiales_rotos",
-    "que_prueba": "Una tabla de materiales con un dato sin fuente.",
+    "que_prueba": "A materials table with a value that has no source.",
     "cotas": dict(R.cotas(PA.SANA), dato_sin_fuente="PLA.traccion_z_mpa"),
     "caso": "materiales-sin-fuente",
 }

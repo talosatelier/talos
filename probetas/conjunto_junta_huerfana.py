@@ -25,7 +25,7 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_junta_huerfana",
-    "que_prueba": "Una junta cuyo hijo no está en el conjunto: el conjunto no vale.",
+    "que_prueba": "A joint whose child is not in the assembly: the assembly is not valid.",
     "cotas": {"hijo_de_la_junta": "pie"},
     "caso": "junta-a-cuerpo-que-no-existe",
 }

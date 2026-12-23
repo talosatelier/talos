@@ -30,7 +30,7 @@ BASE, BRAZO, FICHA_SERVO = "piezas/base.step", "piezas/brazo.step", "fichas/serv
 PETICION = {"solidos": [BASE, BRAZO], "fichas": [FICHA_SERVO]}
 ALTO_BASE, ALTO_OREJA, OREJA_X, ALTO_BRAZO = 8.0, 2.0, 12.0, 2.0
 Z_BARRA = 2.5                     # sobre la cara de abajo de las orejas; las cabezas van de 2 a 3,6
-NOTA = "SINTÉTICO de prueba (probetas/conjunto_servo_por_las_orejas.py): no es un servo de verdad ni una medida"
+NOTA = "SYNTHETIC, for testing (probetas/conjunto_servo_por_las_orejas.py): not a real servo and not a measurement"
 
 
 def base():
@@ -52,14 +52,14 @@ def ficha_servo() -> dict:
         return {"tipo": "caja", "parte": parte, "min": minimo, "max": maximo, "estado": "medido", "nota": NOTA}
     return {"formato": "talos-ficha/1", "nombre": "servo de orejas (prueba)", "fabricante": "prueba", "tipo": "actuador",
             "nota": NOTA,
-            "fuentes": [{"id": "hoja", "titulo": "Dato sintético de la probeta", "url": "https://example.com/hoja",
+            "fuentes": [{"id": "hoja", "titulo": "Synthetic value of the test part", "url": "https://example.com/hoja",
                          "leida": "2026-12-22"}],
             "masa_g": dato(10.0), "caja_mm": {"x": dato(32), "y": dato(22), "z": dato(4.5)},
             "formas": [caja("cuerpo", [-16, -6, 0], [16, 6, ALTO_OREJA]),
                        caja("salida", [-2, -2, 2.1], [2, 2, Z_BARRA + 2]),
                        caja("salida", [-2, -2, Z_BARRA], [2, 16, Z_BARRA + 2])],
             "fijaciones": [{"id": f"oreja_{i}", "en": "cuerpo", "posicion_mm": dato([x, 0, ALTO_OREJA]), "eje": [0, 0, -1],
-                            "rosca": {"tipo": "paso", "designacion": dato("agujero de paso para M2"),
+                            "rosca": {"tipo": "paso", "designacion": dato("clearance hole for M2"),
                                       "profundidad_util_mm": dato(ALTO_OREJA), "diametro_agujero_mm": dato(2.4)}}
                            for i, x in enumerate((-OREJA_X, OREJA_X), 1)],
             "actuador": {"eje": {"punto_mm": dato([0, 0, 0]), "direccion": [0, 0, 1]},
@@ -81,15 +81,16 @@ def conjunto() -> dict:
                     for i, x in enumerate((-OREJA_X, OREJA_X), 1)],
         "juntas": [{"id": "giro", "tipo": "giro", "padre": "base", "hijo": "brazo", "actuador": "servo",
                     "eje": {"punto_mm": [0, 0, ALTO_BASE], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90],
-                    "origen": "Probeta de TALOS: límites de prueba."}],
+                    "origen": "TALOS test part: test limits."}],
         "montaje": [baja("poner_servo", "servo"), baja("atornillar", "t1", "t2"), baja("poner_brazo", "brazo")],
     }
 
 
 FICHA = {
     "nombre": "conjunto_servo_por_las_orejas",
-    "que_prueba": "Una barra de la salida del propio servo da en las cabezas que atornillan sus orejas: choque al girar.",
-    "cotas": {"orejas_mm": [32, 12, 2], "barra_mm": [4, 18, 2], "tornillos": "2 × M2x6 en (±12, 0)", "toca_a_grados": 70.5},
+    "que_prueba": "A bar on the servo's own output hits the heads of the screws in its ears: a collision when turning.",
+    "cotas": {"orejas_mm": [32, 12, 2], "barra_mm": [4, 18, 2],
+              "tornillos": "2 × M2x6 at (±12, 0)", "toca_a_grados": 70.5},
     "caso": "salida-del-servo-contra-sus-tornillos",
 }
 

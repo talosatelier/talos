@@ -19,8 +19,8 @@ else:
 
 FICHA = {
     "nombre": "simula_pata_dos_servos",
-    "que_prueba": "La misma pata: la cadera pide g·Σ m·x de todo lo que cuelga (0,0886 N·m, la carga sola 0,08238) "
-                  "y la rodilla lo de la tibia; con el servo de prueba todo medido, sostiene.",
+    "que_prueba": "The same leg: the hip needs g·Σ m·x of everything that hangs from it (0.0886 N·m; the load alone, "
+                  "0.08238) and the knee that of the tibia; with the test servo all measured, there is enough torque.",
     "cotas": {"entre_ejes_mm": P2.RODILLA_X, "carga_g": P2.CARGA_G, "carga_a_la_cadera_mm": P2.CARGA_X,
               "par_bloqueo_nm": P2.PAR_BLOQUEO_NM},
     "caso": "pata-dos-servos",

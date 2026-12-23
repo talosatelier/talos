@@ -121,7 +121,7 @@ class ProbetasDeAguanta(ConCarpeta):
     def test_la_impresion_sintetica_lo_dice_y_trae_los_ajustes(self):
         rec = json.loads(PA.impresion_sintetica(R.TIBIA, R.ficheros()[R.TIBIA]))
         imp = rec["datos"]["impresion"]
-        self.assertIn("SINTÉTICO", imp["origen"])
+        self.assertIn("SYNTHETIC", imp["origen"])
         self.assertEqual((imp["material"]["tipo"], imp["perimetros"], imp["relleno_pct"]), ("PLA", 2, 15.0))
         self.assertNotIn("material.tipo", imp["faltan"])
 
