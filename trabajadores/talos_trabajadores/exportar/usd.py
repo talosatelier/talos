@@ -8,6 +8,13 @@ de las juntas, en grados, y la rigidez de los motores, en N·m por grado, que es
     /<robot>/juntas/*   la fija de la base y las de giro, con su motor
     /escena             la gravedad, fuera del robot: quien lo mete por referencia en su escena no se trae otra
 
+Con la base suelta (`Robot.suelto`, de libre.py) no hay junta fija, la raíz de la articulación es el cuerpo base (Isaac Lab solo sabe
+sujetarlo si es un cuerpo) y las mallas que chocan van ya reducidas. El robot va puesto en el origen de su base y cada cuerpo lleva el
+suyo visto desde ella: al meterlo en una escena, Isaac Lab le cambia el sitio al robot y no a la base, y si no coincidieran quedaría a
+doble altura hasta que la tarea lo colocara (medido el 23-12-2026: a 306 mm en vez de a 163). Y a cada forma que choca se le escribe
+`newton:contactGap` 0. Las dos cosas, como en el MicroDuck de NVIDIA: Isaac Lab da por contacto lo que está a menos de 10 mm, y al
+entrenar se reserva sitio para pocos.
+
 Cada punto está probado en Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2 (22-12-2026). Pide usd-core, que no va con TALOS: este
 módulo solo se importa para escribir USD."""
 
@@ -41,6 +48,12 @@ COMENTARIO_MEDIDO = ("Exportado por TALOS: una demostración, no una prueba (exp
 # with only some of them measured, the first comment and this
 SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; exportado.json, «motores»): a simulator that "
                  "puts its own on those must not add them.")
+
+
+HUECO = "newton:contactGap"        # m: a qué distancia da Newton dos formas por tocándose, sin que se empujen aún
+# How soft a joint's stops are: MuJoCo's own (s, damping ratio). If the file does not say, Newton 1.6.1 puts 7-8 ms and 0.25, and in steps of
+# 5 ms the joint bounces on its limit until the robot blows up (measured in Isaac Lab 3.0.0 on 2026-12-23)
+STOPS, SOFTNESS = "mjc:solreflimit", (0.02, 1.0)
 
 
 def version() -> str:
@@ -78,20 +91,27 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     robot.SetDisplayName(r.nombre)
     etapa.SetDefaultPrim(robot)
     Usd.ModelAPI(robot).SetKind("component")
-    UsdPhysics.ArticulationRootAPI.Apply(robot)
+    base = None
+    if not r.suelto:
+        UsdPhysics.ArticulationRootAPI.Apply(robot)
+    else:                                                          # el sitio de la base, en el robot: es lo que Isaac Lab cambia
+        base = next(cu.origen for cu in r.cuerpos.values() if cu.junta is None)
+        UsdGeom.Xform(robot).AddTranslateOp().Set(Gf.Vec3d(*base.tolist()))
     usados = {"juntas"}
     rutas = {n: f"{raiz}/{_nombre(usados, n)}" for n in r.cuerpos}
     piezas: dict = {}
     chocan: dict = {n: [] for n in r.cuerpos}
     for cu in r.cuerpos.values():
-        _cuerpo(etapa, rutas[cu.nombre], cu)
+        _cuerpo(etapa, rutas[cu.nombre], cu, base)
+        if r.suelto and cu.junta is None:
+            UsdPhysics.ArticulationRootAPI.Apply(etapa.GetPrimAtPath(rutas[cu.nombre]))
         for scope, formas in (("visual", cu.formas), ("choque", [f for f in cu.formas if f.choca])):
             if formas:
                 UsdGeom.Scope.Define(etapa, f"{rutas[cu.nombre]}/{scope}")
             suyos: set = set()
             for f in formas:
                 ruta = f"{rutas[cu.nombre]}/{scope}/{_nombre(suyos, f.nombre)}"
-                _forma(etapa, ruta, f, carpeta, scope == "choque")
+                _forma(etapa, ruta, f, carpeta, scope == "choque", cu.origen)
                 if scope == "choque":
                     chocan[cu.nombre].append(ruta)
                 if f.malla is not None:
@@ -117,11 +137,22 @@ def escribir(r: Robot, carpeta: Path, destino: Path) -> dict:
     return piezas
 
 
-def _cuerpo(etapa, ruta: str, cu: Cuerpo):
+def prims(camino: Path) -> dict:
+    """{"cuerpos": …, "juntas": …} de un USD de aquí: el nombre de verdad de cada cosa → su ruta, desde el robot."""
+    etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))      # con nombre: sin él, se cierra y sus cosas caducan
+    robot = etapa.GetDefaultPrim()
+    return {que: {p.GetDisplayName(): str(p.GetPath().MakeRelativePath(robot.GetPath())) for p in de.GetChildren()
+                  if p.GetDisplayName()} for que, de in (("cuerpos", robot), ("juntas", robot.GetChild("juntas")))}
+
+
+def _cuerpo(etapa, ruta: str, cu: Cuerpo, base):
     p = UsdGeom.Xform.Define(etapa, ruta).GetPrim()
+    if cu.origen is not None:
+        UsdGeom.Xform(p).AddTranslateOp().Set(Gf.Vec3d(*_desde(cu.origen, base).tolist()))
     p.SetDisplayName(cu.nombre)
     UsdPhysics.RigidBodyAPI.Apply(p)
     kg, centro, tensor = cu.inercia
+    centro = _desde(centro, cu.origen)
     momentos, ejes = np.linalg.eigh(tensor)
     if np.linalg.det(ejes) < 0:                                    # los tres ejes, a derechas: si no, no son un giro
         ejes[:, 0] *= -1
@@ -137,15 +168,18 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
     UsdGeom.Scope.Define(etapa, f"{raiz}/juntas")
     usados: set = set()
 
-    def unir(j, de: str, a: str, punto, giro):
-        """El marco de la junta es el mismo visto desde los dos: los cuerpos comparten sistema."""
+    def unir(j, de: str, a: str, punto, giro, origenes=(None, None)):
+        """El marco de la junta es el mismo visto desde los dos: los cuerpos comparten sistema, salvo su origen si lo tienen."""
         j.CreateBody0Rel().SetTargets([de])
         j.CreateBody1Rel().SetTargets([a])
-        for p, q in ((j.CreateLocalPos0Attr, j.CreateLocalRot0Attr), (j.CreateLocalPos1Attr, j.CreateLocalRot1Attr)):
-            p(Gf.Vec3f(*(float(v) for v in punto)))
+        for p, q, o in ((j.CreateLocalPos0Attr, j.CreateLocalRot0Attr, origenes[0]),
+                        (j.CreateLocalPos1Attr, j.CreateLocalRot1Attr, origenes[1])):
+            p(Gf.Vec3f(*(float(v) for v in _desde(punto, o))))
             q(_cuaternion(giro))
     for cu in r.cuerpos.values():
         j = cu.junta
+        if j is None and r.suelto:
+            continue
         if j is None:
             # del robot y no del mundo: si alguien lo mueve en su escena, la base va con él
             fija = UsdPhysics.FixedJoint.Define(etapa, f"{raiz}/juntas/{_nombre(usados, 'base_fija')}")
@@ -153,7 +187,8 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
             continue
         giro = UsdPhysics.RevoluteJoint.Define(etapa, f"{raiz}/juntas/{_nombre(usados, j.nombre)}")
         giro.GetPrim().SetDisplayName(j.nombre)
-        unir(giro, rutas[cu.padre], rutas[cu.nombre], j.punto, giro_entre((0, 0, 1), j.eje))
+        unir(giro, rutas[cu.padre], rutas[cu.nombre], j.punto, giro_entre((0, 0, 1), j.eje),
+             (r.cuerpos[cu.padre].origen, cu.origen))
         giro.CreateAxisAttr("Z")
         giro.CreateLowerLimitAttr(math.degrees(j.limites[0]))
         giro.CreateUpperLimitAttr(math.degrees(j.limites[1]))
@@ -163,6 +198,8 @@ def _juntas(etapa, raiz: str, rutas: dict, r: Robot):
         motor.CreateStiffnessAttr(j.par / (j.dinamica.grados if j.dinamica else MO.KP_GRADOS))
         motor.CreateDampingAttr(0.0)
         motor.CreateMaxForceAttr(j.par)
+        if r.suelto:
+            giro.GetPrim().CreateAttribute(STOPS, Sdf.ValueTypeNames.DoubleArray, custom=False).Set(Vt.DoubleArray(SOFTNESS))
         if j.dinamica is not None:
             _dinamica(giro.GetPrim(), j.dinamica)
 
@@ -184,9 +221,15 @@ def _dinamica(prim, d):
             prim.CreateAttribute(nombre, Sdf.ValueTypeNames.Float, False).Set(float(valor))
 
 
-def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):
+def _desde(punto, origen):
+    """Un punto del sistema de todos, visto desde el `origen` de su cuerpo; sin él, ni un bit distinto."""
+    return punto if origen is None else np.asarray(punto, dtype=float) - origen
+
+
+def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool, origen=None):
     if f.malla is not None:
-        g = _malla(etapa, ruta, mallas.leer(carpeta / f"{f.malla}.stl")["vertices"])
+        g = _malla(etapa, ruta, f.ligera if choca and f.ligera is not None else mallas.leer(carpeta / f"{f.malla}.stl")["vertices"],
+                   origen)
     else:
         if f.tipo == "caja":
             g = UsdGeom.Cube.Define(etapa, ruta)
@@ -199,7 +242,7 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):
         else:
             g = UsdGeom.Sphere.Define(etapa, ruta)
             g.CreateRadiusAttr(float(f.medidas[0]))
-        g.AddTranslateOp().Set(Gf.Vec3d(*f.centro.tolist()))
+        g.AddTranslateOp().Set(Gf.Vec3d(*_desde(f.centro, origen).tolist()))
         g.AddOrientOp().Set(_cuaternion(f.giro))
         if f.tipo == "caja":                                       # Cube solo tiene una arista: los tres semilados, en su escala
             g.AddScaleOp().Set(Gf.Vec3f(*(float(m) for m in f.medidas)))
@@ -209,18 +252,20 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool):
     if choca:
         g.CreatePurposeAttr(UsdGeom.Tokens.guide)
         UsdPhysics.CollisionAPI.Apply(g.GetPrim())
+        if origen is not None:
+            g.GetPrim().CreateAttribute(HUECO, Sdf.ValueTypeNames.Float, custom=False).Set(0.0)
         if f.malla is not None:
             UsdPhysics.MeshCollisionAPI.Apply(g.GetPrim()).CreateApproximationAttr("convexHull")
 
 
-def _malla(etapa, ruta: str, triangulos: np.ndarray) -> UsdGeom.Mesh:
+def _malla(etapa, ruta: str, triangulos: np.ndarray, origen=None) -> UsdGeom.Mesh:
     """La de un STL ((n, 3, 3), en m): cada vértice una vez, y una normal por cara para que se vean sus aristas.
 
     Los vértices, en el orden del STL, que es como se probó: Newton 1.0.0 deja cada envolvente en 64, y lo que le queda fuera
     cambia con el orden (en una de 119, de 0,5 a 3 mm)."""
     puntos, primera, cual = np.unique(triangulos.reshape(-1, 3), axis=0, return_index=True, return_inverse=True)
     orden = np.argsort(primera)
-    puntos, caras = puntos[orden], np.argsort(orden)[cual.reshape(-1)]
+    puntos, caras = _desde(puntos[orden], origen).astype(np.float32), np.argsort(orden)[cual.reshape(-1)]
     a, b, c = triangulos.astype(float).transpose(1, 0, 2)
     normales = np.cross(b - a, c - a)
     largo = np.linalg.norm(normales, axis=1, keepdims=True)

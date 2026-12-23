@@ -167,6 +167,75 @@ def en_usd(x: dict, rutas: dict, usd_core: str) -> dict:
             "no_cubre": [next((t for como, t in NO_CUBRE_USD.items() if n.startswith(como)), n) for n in x["no_cubre"]]}
 
 
+# ---- y con la base suelta -------------------------------------------------------------------------------------------
+# lo que cambia de cada lista, por cómo empieza la línea
+SUELTA = {
+    "la base, fija al mundo":
+        "la base, suelta: nada sujeta el robot. Se cae si nada lo mueve, y si el simulador no pone un suelo, cae sin parar",
+    "una base que no esté fija":
+        "el suelo: no lo lleva, ni el rozamiento de los pies con él. Los pone quien simula. Sin decirlo, cada simulador pone el suyo",
+    "el choque de verdad de las piezas:":
+        "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
+        "(`piezas[].envolvente_entre_solido` dice cuánto), y de ella, solo por 64 vértices como mucho, que son los que se queda Newton: "
+        "por fuera le falta lo que dice `piezas[].envolvente_corta_mm`",
+    "los simuladores:":
+        "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él, con la base suelta, se "
+        "probó el 23-12-2026 en Newton 1.6.1 y 1.9.0 y en Isaac Lab 3.0.0 (con Newton), en el procesador; en Isaac Sim, no. Lo que hay "
+        "que saber, en trabajadores/README.md, «Export». Para MuJoCo, el MJCF, no este",
+}
+SUELTA_USD = [
+    "con la base suelta: que no la sujeta ninguna junta; que el árbol cuelga de ella y cada junta, también la que va del revés, gira en el "
+    "mismo sentido y con los mismos límites que en el conjunto; que el origen de cada cuerpo está en su junta, y el de la base, en su "
+    "centro de masas; y que lo que choca de cada malla son vértices suyos, 64 como mucho, y cuánto le falta",
+    "el paso de tiempo, también con la base suelta, en MuJoCo"]
+PASO_SUELTO = (" Con la base suelta, ese paso ya cuenta con que ella también se mueve. Y al caer importan los contactos: RK4, con los del "
+               "propio `SolverMuJoCo`, que son los de serie. Con los de Newton (`use_mujoco_contacts=False`) y RK4, un robot de 15 servos sin "
+               "amortiguación, soltado de 20 mm, rebotó más de 80 mm y acabó con más del doble de energía; con ellos y `implicitfast`, no, pero "
+               "ahí los motores necesitan amortiguación. Medido el 23-12-2026 en Newton 1.6.1.")
+# measured in MuJoCo, with the USD read back: the four-servo biped and the three-body chain of the tests
+SUELTO_SIN_AMORTIGUAR = (" Lo de que no gana energía es con la base fija. Suelta, un robot con algún motor sin amortiguación sí puede ganarla él "
+                         "solo, también con RK4 y su paso: uno de cuatro servos, soltado de 20 mm con las juntas a 10° de la consigna, pasó de "
+                         "134 a 691 mJ en 3 s; con dos de los cuatro amortiguados, de 106 a 147. Con ellas a 2° o menos, el primero no ganó. "
+                         "Hay que ponerle la amortiguación que le falta. Medido el 23-12-2026 en MuJoCo.")
+SUELTO_AMORTIGUADO = (" Con la base suelta, tampoco: dos robots con esos números, de cuatro servos y de dos, no ganaron nada flotando, sin "
+                      "gravedad ni contactos, desde hasta 40° de la consigna, ni a 10 ms. Al caer al suelo desde 20 mm, el choque sí da algo: "
+                      "con RK4, un 0,3 % como mucho de lo que cuesta subirlos 100 mm; con `implicitfast`, un 1 % a 2 ms y un 5 % a 10 ms. "
+                      "Medido el 23-12-2026 en MuJoCo.")
+DE_ENTRENAR = ("`entrenable.json`, leído del disco, contra el USD, el conjunto y lo declarado: masa, base, pies, juntas (orden, límites, motor "
+               "y postura), que mire hacia +X y que de pie los dos pies estén en el suelo y nada lo atraviese")
+
+
+def sin_sujetar(x: dict, base: str, prim: str, r, cortas: dict) -> dict:
+    """Lo de `en_usd` (ya con_motores), con la base suelta. `r`: el robot ya suelto; `cortas`: pieza → mm que le faltan a lo que choca de ella."""
+    def otra(lineas: list) -> list:
+        return [next((t for como, t in SUELTA.items() if n.startswith(como)), n) for n in lineas]
+    undamped = [cu.junta.dinamica is None for cu in r.cuerpos.values() if cu.junta is not None]
+    energy = "" if not undamped else SUELTO_SIN_AMORTIGUAR if any(undamped) else SUELTO_AMORTIGUADO
+    return {**x, "base": {"cuerpo": base, "prim": prim, "libre": True, "origen_m": [float(v) for v in r.cuerpos[base].origen]},
+            "paso": {**x["paso"], "que_es": x["paso"]["que_es"] + energy + PASO_SUELTO},
+            "piezas": [{**p, "envolvente_corta_mm": round(cortas[p["id"]], 4)} for p in x["piezas"]],
+            "comprobado": [*x["comprobado"], *SUELTA_USD], "supuestos": otra(x["supuestos"]), "no_cubre": otra(x["no_cubre"])}
+
+
+def para_entrenar(x: dict, dicho) -> dict:
+    """Lo de `sin_sujetar`, con `entrenable.json` al lado. `dicho`: entrenable.Dicho."""
+    sistema = {**x["sistema"], "que_es": f"{x['sistema']['que_es']} Mira hacia +X, según «delante» de {dicho.ruta}."}
+    return {**x, "sistema": sistema, "entrenable": {"ruta": dicho.ruta, "sha256": dicho.sha256},
+            "comprobado": [*x["comprobado"], DE_ENTRENAR]}
+
+
+def read_back(x: dict) -> dict:
+    """`x`, saying what judge_exported.py is going to compare of it. A robot with the base fixed and no motor measured says what it said
+    before there was one."""
+    looked_at = [t for key, t in (("motores", "`motores`"), ("base", "`base` and `piezas[].envolvente_corta_mm`"),
+                                  ("entrenable", "`entrenable` and the `origen` of `entrenable.json`")) if key in x]
+    if not looked_at:
+        return x
+    return {**x, "comprobado": [*x["comprobado"], f"this file, read back from the disk: `paso.s`, {', '.join(looked_at)}, against the datasheets, "
+                                                  "the robot and what was measured of it. Nobody reads back the rest: the other numbers and "
+                                                  "the sentences"]}
+
+
 # ---- los motores que traen en su ficha cómo se mueven (`actuador.dinamica`) ------------------------------------------
 QUE_MOTORES = ("Los números con que va cada motor que trae en su ficha cómo se mueve, vistos en su eje de salida. Van en la junta y ya "
                "están en el fichero: un simulador con su propio modelo del motor no tiene que sumarlos a los suyos. La "
