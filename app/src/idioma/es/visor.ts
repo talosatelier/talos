@@ -85,6 +85,7 @@ export const VISOR = {
   'visor.quitarOtroLado.aria': 'Quitar el otro lado del corte',
   'visor.despiece': 'Despiece',
   'visor.despiece.titulo': 'Separa las piezas deshaciendo el montaje declarado, del último paso al primero.',
+  'visor.escala': 'Escala',
   'visor.lienzo': 'Vista 3D del conjunto: arrastra para girar, rueda para acercar, pulsa una pieza para elegirla',
   'despiece.sinMontaje': 'El conjunto no declara cómo se monta: sin montaje no hay despiece.',
   'despiece.sinPasos': 'El conjunto no declara ningún paso de montaje: sin montaje no hay despiece.',

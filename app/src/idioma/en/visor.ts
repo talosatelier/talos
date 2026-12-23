@@ -87,6 +87,7 @@ export const VISOR: Traduccion<typeof ES> = {
   'visor.quitarOtroLado.aria': 'Remove the other side of the section',
   'visor.despiece': 'Explode',
   'visor.despiece.titulo': 'Separates the parts by undoing the declared assembly steps, from the last to the first.',
+  'visor.escala': 'Scale',
   'visor.lienzo': '3D view of the assembly: drag to rotate, scroll to zoom, click a part to select it',
   'despiece.sinMontaje': "The assembly doesn't declare how it goes together: without assembly steps there's no exploded view.",
   'despiece.sinPasos': "The assembly declares no assembly step: without assembly steps there's no exploded view.",

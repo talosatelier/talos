@@ -24,8 +24,8 @@ import { crearProyecto } from '../pruebas/proyecto-sintetico.mjs'
 import { tEn } from '../src/idioma/idioma.ts'
 import { LANZADOR_APPIMAGE_SHA256 } from './configuracion.mjs'
 
-const { values: o } = parseArgs({ options: { appimage: { type: 'string' }, deb: { type: 'string' }, sha: { type: 'string' }, version: { type: 'string' }, 'version-servicio': { type: 'string' } } })
-for (const k of ['appimage', 'deb', 'sha', 'version', 'version-servicio']) {
+const { values: o } = parseArgs({ options: { appimage: { type: 'string' }, deb: { type: 'string' }, sha: { type: 'string' }, version: { type: 'string' }, 'service-version': { type: 'string' } } })
+for (const k of ['appimage', 'deb', 'sha', 'version', 'service-version']) {
   if (!o[k]) {
     console.error(`self-check: --${k} is missing`)
     process.exit(2)
@@ -164,10 +164,10 @@ async function arrancar(nombre, ejecutable, idioma, env = {}) {
     const puente = await ventana.evaluate(() => ({ url: window.talos.url, clave: window.talos.clave }))
     const versiones = await ventana.locator('[data-versiones]').innerText()
     // Las dos frases, con los textos de la propia app.
-    const esperadas = tEn(idioma, 'app.versiones', { ventana: o.version }) + tEn(idioma, 'app.versiones.servicio', { servicio: o['version-servicio'] })
+    const esperadas = tEn(idioma, 'app.versiones', { ventana: o.version }) + tEn(idioma, 'app.versiones.servicio', { servicio: o['service-version'] })
     exigir(versiones === esperadas, `${nombre}: with the system in “${idioma}”, the bar says “${versiones}” (expected “${esperadas}”)`)
     const salud = await fetch(`${puente.url}/api/v1/health`, { headers: { Authorization: `Bearer ${puente.clave}` } }).then((x) => x.json())
-    exigir(salud.version === o['version-servicio'], `${nombre}: /api/v1/health of the service inside says version ${salud.version} (expected ${o['version-servicio']})`)
+    exigir(salud.version === o['service-version'], `${nombre}: /api/v1/health of the service inside says version ${salud.version} (expected ${o['service-version']})`)
     servicio = servicioDe(proyecto)
     const exe = servicio ? readlinkSync(`/proc/${servicio.pid}/exe`) : null
     const dentro = servicio ? join(dirname(readlinkSync(`/proc/${servicio.padre}/exe`)), 'resources', 'talos-ventana') : null

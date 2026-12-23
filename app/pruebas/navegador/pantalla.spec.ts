@@ -128,6 +128,7 @@ test('abrir un resultado lo enseña entero y legible, con «lo que no cubre»', 
   await expect(cajon).toContainText('hecho con una versión anterior de la prueba')
   await expect(cajon.locator('[data-marca="cotejo"]')).toHaveText('sin contrastar con el original')
   await expect(cajon.locator('[data-arbol]')).toContainText('clearances')
+  await expect(cajon.locator('[data-arbol] summary').first()).toContainText(/^data: /)
   await expect(cajon).toContainText('2 min 8 s')
   await page.keyboard.press('Escape')
   await expect(cajon).toHaveCount(0)
