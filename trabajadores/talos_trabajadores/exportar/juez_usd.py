@@ -290,8 +290,7 @@ def _giro(prim, j, motor: dict | None, suelta: bool):
         raise _mal(f"los límites de {j.nombre} no la dejan girar")
     if not _cerca(np.radians(limites), j.limites):
         raise _mal(f"los límites de {j.nombre} no son los suyos")
-    stops = prim.GetAttribute(STOPS)
-    if suelta and (stops.GetTypeName() != Sdf.ValueTypeNames.DoubleArray or list(stops.Get()) != SOFTNESS):
+    if suelta and (prim.GetAttribute(STOPS).GetTypeName() != Sdf.ValueTypeNames.DoubleArray or list(_valor(prim, STOPS) or ()) != SOFTNESS):
         raise _mal(f"{j.nombre}: its stops are not MuJoCo's")
     tipo, consigna, rigidez, amortigua, par = (_valor(prim, a) for a in MOTOR)
     if (tipo, consigna, amortigua) != ("force", 0, 0):

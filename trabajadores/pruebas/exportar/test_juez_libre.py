@@ -132,6 +132,7 @@ DEL_ARBOL = {
     "the stops Newton puts by default": (lambda s: pon(j(s, "tobillo_i"), STOPS, [0.008, 0.253]), "tobillo_i: its stops"),
     "stops a little less damped": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02, 0.99]), "cadera_i: its stops"),
     "half of the stops' numbers": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02]), "cadera_i: its stops"),
+    "the stops without their numbers": (lambda s: j(s, "cadera_d").GetAttribute(STOPS).Clear(), "cadera_d: its stops"),
     "the stops in 32 bits": (lambda s: stops_in_32_bits(s, "tobillo_d"), "tobillo_d: its stops"),
     "un cuerpo corrido, y nada más": (lambda s: mas(cuerpo(s, "pata_d"), "xformOp:translate", Gf.Vec3d(1e-4, 0, 0)), "el centro de masas de pata_d"),
     "el origen de un cuerpo, en otro sitio": (lambda s: otro_origen(s, "pata_i"), "el origen de pata_i"),
