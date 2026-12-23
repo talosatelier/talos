@@ -143,11 +143,11 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
         dicho = None
         if entrenable is not None:
             from .entrenable import leer
-            dicho = leer(carpeta, entrenable)
+            dicho = leer(carpeta, entrenable, copia)
         _escribir(copia, conjunto, sin_cargas, nueva, formato, suelto, dicho)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
-            P.sin_cambios(carpeta, copia)
+            P.sin_cambios(carpeta, copia, None if dicho is None else dicho.ruta)
             _libre(todas / ident, conjunto)
             tocada = os.path.lexists(todas / ident) and not como_se_dejo(todas / ident)
             D.ya_no_se_para()                                       # desde aquí ya no se para: un cambio de nombre

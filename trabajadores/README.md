@@ -911,11 +911,12 @@ JSON of the project (its path, relative to it), with the assembly's names, axes 
 ```
 
 Every joint of the assembly has to be in `juntas`, in the order the network will move them; `grupo` is `pata_izq`, `pata_der`, `cuello`
-or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2). The same
+or `otro`. What is missing, extra, repeated or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2);
+if it is not JSON, on which line. `delante` is only a direction: its length does not matter. The file is read once, and if it changes or
+is deleted while the robot is being exported, nothing is left (`cargas_viejas`), as with the assembly. The same as with something missing
 if the left foot ends up on the right: the feet are swapped, or `delante` points backwards. Each foot is where what collides of it is, in
 that pose; the point its axis is declared with does not say it, because it can be any point of that line.
-Nor is it if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them
-(`no_de_pie`).
+And the same if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them.
 
 - The robot is turned so that `delante` goes to +X; its left is +Y.
 - It hangs from the declared trunk. In an assembly that stands, the base is a foot (`simula` needs something still), so some joints end

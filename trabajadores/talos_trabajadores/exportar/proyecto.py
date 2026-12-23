@@ -53,17 +53,18 @@ def copiar(carpeta: PR.Carpeta, conjunto: str, destino: Path) -> PR.Carpeta:
     return PR.Carpeta(destino)
 
 
-def sin_cambios(carpeta: PR.Carpeta, copia: PR.Carpeta):
-    """Para si algo de lo copiado ya no es lo que hay en el proyecto."""
+def sin_cambios(carpeta: PR.Carpeta, copia: PR.Carpeta, declared: str | None = None):
+    """Para si algo de lo copiado ya no es lo que hay en el proyecto. `declared`: the file entrenable.leer copied, which does not come
+    from `simula`."""
     hoy = PR.Carpeta(carpeta.raiz)                                  # otra: `carpeta` guarda las huellas de cuando miró
     for f in sorted(copia.raiz.rglob("*")):
         ruta = str(f.relative_to(copia.raiz))
         if f.is_file() and hoy.huella(ruta) != copia.huella(ruta):
-            raise _ha_cambiado(ruta)
+            raise _ha_cambiado(ruta, "" if ruta == declared else f"pasa otra vez «{SIMULA}» y ")
 
 
-def _ha_cambiado(ruta: str) -> Fallo:
-    return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: pasa otra vez «{SIMULA}» y vuelve a exportar.")
+def _ha_cambiado(ruta: str, first: str = f"pasa otra vez «{SIMULA}» y ") -> Fallo:
+    return Fallo("cargas_viejas", f"Ha cambiado {ruta} mientras se exportaba: {first}vuelve a exportar.")
 
 
 def dependencias() -> tuple:

@@ -6,15 +6,20 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import shutil
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
 from pxr import UsdGeom, UsdPhysics, Vt
 
+from generar._comun import huella
+
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
 from talos_trabajadores.exportar import entrenable, juez_entrenable
+from talos_trabajadores.generar.proyecto import Carpeta
 
 from ._comun import R, bipedo, declaracion, girar
 from .test_libre import ConLibre
@@ -130,16 +135,15 @@ class Contrato(ConEntrenable):
                 ("un pie más alto", postura(tobillo_i=20), {}, "más alto que el otro"),
                 ("algo por debajo de los pies", None, {"torso": -0.002}, "torso queda 2.0 mm por debajo de los pies")):
             with self.subTest(que), mock.patch.object(entrenable, "de_pie", lambda r, q, bajos=bajos: {**de_pie(r, q), **bajos}), \
-                    self.assertRaises(Fallo) as e:
+                    self.assertRaises(PeticionMala) as e:
                 self.entrenar(con(cambiar))
-            self.assertEqual("no_de_pie", e.exception.codigo)
+            self.assertEqual("declaracion_mala", e.exception.codigo)
             self.assertIn(dice, e.exception.texto)
 
 
 class Declarar(ConEntrenable):
     """Lo que falta por decir se dice, y no se adivina."""
     MAL = {
-        "sin fichero": (None, "No está o no se entiende"),
         "otro formato": (lambda d: d.update(formato="talos-conjunto/1"), "talos-para-entrenar/1"),
         "sin base": (lambda d: d.pop("base"), "no dice «base»"),
         "sin delante": (lambda d: d.pop("delante"), "no dice «delante»"),
@@ -165,16 +169,97 @@ class Declarar(ConEntrenable):
         base = bipedo()
         for que, (cambiar, dice) in self.MAL.items():
             d = declaracion()
-            if cambiar is not None:
-                cambiar(d)
+            cambiar(d)
             with self.subTest(que):
-                self.poner({**base, FICHERO: R.texto_json(d) if cambiar is not None else b"{"})
+                self.poner({**base, FICHERO: R.texto_json(d)})
                 with self.assertRaises(PeticionMala) as e:
                     self.hacer(None, False, "usd", CON)
                 self.assertEqual("declaracion_mala", e.exception.codigo)
                 self.assertIn(dice, e.exception.texto)
                 self.assertIn(FICHERO, e.exception.texto)
                 self.assertFalse((self.p / "exportado").exists())
+
+    # what no dict can give: the text of the file → how it ends up, and what is said
+    RAW = {
+        "cut short": (lambda t: t[:t.index('"juntas"')], "no es JSON (línea "),
+        "another encoding": (lambda t: t.encode("utf-16"), "no es texto UTF-8"),
+        "a list": (lambda t: "[]", "no es un objeto"),
+        "nested too deep": (lambda t: "[" * 100_000, "demasiados niveles"),
+        "a pose of 400 digits": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 400}', 1),
+                                 "la postura de «cadera_i» no es un número"),
+        "one of 5000, which Python refuses to read": (lambda t: t.replace('"postura_grados": 0', f'"postura_grados": 1{"0" * 5000}', 1),
+                                                      "la postura de «cadera_i» no es un número"),
+        "delante with 400 digits": (lambda t: t.replace("[1, 0, 0]", f"[1{'0' * 400}, 0, 0]"), "«delante» no es una dirección"),
+        "half a character in the base": (lambda t: t.replace('"torso"', '"\\ud800"'), "«\\ud800», que hace de base, no es una pieza"),
+        "half a character in a joint": (lambda t: t.replace('"cadera_i"', '"\\ud800"'), "no hay ninguna junta «\\ud800»"),
+        "half a character in an extra key": (lambda t: t.replace('"base"', '"\\ud800": 1, "base"'), "sobra «\\ud800»"),
+        "the base twice": (lambda t: t.replace('"base": "torso"', '"base": "torso", "base": "pata_i"'), "«base» está dos veces"),
+        "a foot twice": (lambda t: t.replace('"izq": "pie_i"', '"izq": "pie_i", "izq": "pie_i"'), "«izq» está dos veces"),
+        "the pose of a joint twice": (lambda t: t.replace('"postura_grados": 0', '"postura_grados": 5, "postura_grados": 0', 1),
+                                      "«postura_grados» está dos veces en la junta «cadera_i»")}
+
+    def test_nothing_in_the_file_blows_up_or_goes_unsaid(self):
+        self.poner(bipedo())
+        for what, (change, says) in self.RAW.items():
+            good = json.dumps(declaracion(), ensure_ascii=False)
+            text = change(good)
+            self.assertNotEqual(good, text)
+            with self.subTest(what):
+                self.poner({FICHERO: text if isinstance(text, bytes) else text.encode("utf-8")})
+                with self.assertRaises(PeticionMala) as e:
+                    self.hacer(None, False, "usd", CON)
+                self.assertEqual(("declaracion_mala", 2), (e.exception.codigo, e.exception.salida))
+                self.assertIn(says, e.exception.texto)
+                e.exception.texto.encode("utf-8")                      # otherwise not even the line with the failure would arrive
+                self.assertIn(FICHERO, e.exception.texto)
+                self.assertFalse((self.p / "exportado").exists())
+
+    def read(self, d: dict):
+        self.poner({FICHERO: R.texto_json(d)})
+        (self.t / "copy").mkdir(exist_ok=True)
+        return entrenable.leer(Carpeta(self.p), FICHERO, Carpeta(self.t / "copy"))
+
+    def test_delante_is_a_direction_whatever_its_length(self):
+        for v, same in (([1e200, 0, 0], [1, 0, 0]), ([-1e300, 1e300, 0], [-1, 1, 0]), ([0, 5e-324, 0], [0, 1, 0]), ([10 ** 200, 0, 0], [1, 0, 0]),
+                        ([2, -4, 1], [0.5, -1, 0.25])):
+            with self.subTest(v):
+                self.assertEqual(same, self.read({**declaracion(), "delante": v}).delante)
+
+    def test_a_file_that_is_not_there_or_whose_name_cannot_be_written(self):
+        self.poner(bipedo())
+        odd = os.fsdecode(b"odd\xff.json")
+        (self.p / odd).write_text(json.dumps(declaracion()))
+        os.mkfifo(self.p / "pipe.json")
+        for path, says in (("missing.json", "No está o no se puede leer missing.json"), ("pipe.json", "No está o no se puede leer"),
+                           ("a" * 5000, "No está o no se puede leer"), (odd, "«odd\\udcff.json» cannot be written in UTF-8")):
+            with self.subTest(path[:20]), self.assertRaises(PeticionMala) as e:
+                self.hacer(None, False, "usd", {"entrenable": path})
+            self.assertEqual("declaracion_mala", e.exception.codigo)
+            self.assertIn(says, e.exception.texto)
+            e.exception.texto.encode("utf-8")
+
+    def test_it_is_read_once(self):
+        """The fingerprint that is published is that of what was used, even if the file changes right after it is read."""
+        read, other = Path.read_bytes, R.texto_json({**declaracion(), "base": "pata_i"})
+
+        def changes_once_read(p):
+            data = read(p)
+            if p.name == FICHERO:
+                p.write_bytes(other)
+            return data
+        with mock.patch.object(Path, "read_bytes", changes_once_read):
+            dicho = self.read(declaracion())
+        self.assertEqual(("torso", huella(R.texto_json(declaracion()))), (dicho.base, dicho.sha256))
+        self.assertEqual(R.texto_json(declaracion()), (self.t / "copy" / FICHERO).read_bytes())
+
+    def test_if_it_changes_or_is_deleted_while_exporting_nothing_is_left(self):
+        f = self.p / FICHERO
+        for phase, change in (("mallando", lambda: f.write_bytes(f.read_bytes() + b"\n")), ("guardando", f.unlink)):
+            with self.subTest(phase), self.assertRaises(Fallo) as e:
+                self.hacer(con(), False, "usd", CON, **{phase: change})
+            self.assertEqual("cargas_viejas", e.exception.codigo)
+            self.assertEqual(f"Ha cambiado {FICHERO} mientras se exportaba: vuelve a exportar.", e.exception.texto)
+            self.assertFalse((self.p / "exportado").exists())
 
     def test_lo_dice_todo_de_una_vez(self):
         with self.assertRaises(PeticionMala) as e:
