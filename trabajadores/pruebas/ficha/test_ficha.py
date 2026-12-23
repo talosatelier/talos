@@ -223,7 +223,7 @@ class FichaRota(unittest.TestCase):
         for nombre, (mutar, palabra) in casos.items():
             with self.subTest(caso=nombre):
                 texto = self.assertParaCon(self.con(mutar), palabra)
-                self.assertTrue(texto.startswith("La ficha fichas/rota.json no vale: "), texto)
+                self.assertTrue(texto.startswith("The datasheet fichas/rota.json is not valid: "), texto)
 
     def test_sin_ruta_la_frase_lleva_solo_el_nombre_del_fichero(self):
         with self.assertRaises(Parada) as c:

@@ -116,13 +116,13 @@ class ConjuntoInvalido(C.ConCarpeta):
         casos.append((d, ["arriba", "component"]))
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 0]}}]
-        casos.append((d, ["j", "nul"]))
+        casos.append((d, ["j", "zero vector"]))
         d = copy.deepcopy(c)
         d["uniones"][0]["eje"] = [0, 0, 0]
-        casos.append((d, ["t1", "nul"]))
+        casos.append((d, ["t1", "zero vector"]))
         d = copy.deepcopy(c)
         d["montaje"][0]["direccion"] = [0, 0, 0]
-        casos.append((d, ["placa_de_arriba", "nul"]))
+        casos.append((d, ["placa_de_arriba", "zero vector"]))
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "limites_grados": [10, 20]}]
         casos.append((d, ["j", "zero"]))
