@@ -10,13 +10,16 @@
 //! talos preparar [--bambu <ruta>] [--si] [--json]      lo que falta en el equipo (D-145, D-146); talos quitar [--json]
 //! talos revisar [--json]                               qué está, qué falta y qué se puede hacer
 //! talos ejemplo <carpeta> [--json]                     un proyecto que recorre las cinco pruebas
+//! talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json]   para un simulador (`exportar.rs`)
 //! ```
-//! Las cuatro últimas son para una persona: hablan en llano y, con `--json`, en JSON.
+//! Las cinco últimas son para una persona: hablan en llano y, con `--json`, en JSON.
 //! En las demás la salida estándar es siempre un JSON: un recibo (`talos-recibo/1`), un estado (`talos-estado/1`), una
 //! explicación (`talos-explicacion/2`) o las etapas de un proyecto (`talos-etapas/1`). `<orden>` es una de las
 //! declaradas en `contracts/ordenes/` (o en `TALOS_ORDENES_EXTRA`); `se-imprime` y `se_imprime` son la misma.
 //! Código de salida: 0 pasa o a_mirar · 1 falla · 2 no_evaluable o rechazado · 3 error sin trabajo · 75 sin recibo todavía
 //! (`lanzar` que acepta el trabajo y aún no tiene recibo sale con 0, D-022).
+
+mod exportar;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -43,7 +46,8 @@ const USO: &str = "uso: talos <orden> <argumentos.json | -> [--esperar S] [--has
                    [--ejecutores <ruta>] · talos explicar [<orden>] [--detalle <parte>] · talos lanzar [--reintentar] \
                    <peticion.json | -> [--ejecutores <ruta>] · talos estado <id> [--esperar S] · talos cancelar <id> · talos etapas \
                    <proyecto> · talos preparar [--bambu <ruta>] [--si] [--json] · talos revisar [--json] · talos ejemplo \
-                   <carpeta> [--json] · talos quitar [--json]";
+                   <carpeta> [--json] · talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json] \
+                   · talos quitar [--json]";
 
 fn main() {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -95,6 +99,9 @@ fn nucleo() -> Result<Nucleo, Respuesta> {
 /// Las órdenes que hablan con la persona (en llano o, con `--json`, en JSON) y no con el núcleo. `None` si no es una.
 fn del_equipo(args: &[OsString]) -> Option<i32> {
     let orden = args.first()?.to_str()?;
+    if orden == "exportar" {
+        return Some(exportar::orden(&args[1..]));
+    }
     if !["preparar", "revisar", "quitar", "ejemplo"].contains(&orden) {
         return None;
     }

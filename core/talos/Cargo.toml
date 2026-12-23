@@ -13,7 +13,9 @@ talos-instalacion = { path = "../talos-instalacion" }
 # Solo su dominio (sin HTTP) para `talos etapas`: el cotejo de recibos es uno (D-096).
 talos-ventana = { path = "../talos-ventana" }
 serde_json.workspace = true
+libc.workspace = true
+# La misma que ya lleva talos-ventana: parar bien «talos exportar» con Ctrl+C.
+signal-hook = { version = "=0.4.6", default-features = false, features = ["iterator"] }
 
 [dev-dependencies]
 jsonschema.workspace = true
-libc.workspace = true
