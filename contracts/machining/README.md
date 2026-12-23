@@ -1,0 +1,73 @@
+# Contract of `machining`
+
+Between the app (`app/electron/machining.ts`, `app/src/machining/`) and the program
+`python -m talos_trabajadores.machining` (`workers/talos_trabajadores/machining/`). The shapes and their meaning:
+`model.py`; here, their schemas: `request.schema.json` and `plan.schema.json`.
+
+Same treatment as `generar` and `exportar` (`contracts/ventana` §9.10): one JSON line per thing said, exit code 0 done, 1 could
+not be done, 2 bad request, 128 + signal stopped. The names of the two orders and of the lines (`que-se-puede`, `hacer`,
+`fase`, `hecho`, `total`, `fallo`, `codigo`, `texto`) are those the app's runner (`programa-aparte.ts`) already speaks.
+
+## `que-se-puede`
+
+One line, under 200 000 characters, without loading CadQuery (< 1 s):
+
+```json
+{"machining": {
+  "version": "0.1.0",
+  "materials":   [{"id": "al6061", "name": {"en": "", "es": ""}, "coolant": {"preferred": [], "allowed": [], "forbidden": []}, "hazards": [{"en": "", "es": ""}]}],
+  "controllers": [{"id": "grbl", "name": "grbl 1.1", "atc": false, "canned_cycles": false}],
+  "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…"}],
+  "tools":       [],
+  "threads":     ["M2", "M2.5", "M3"],
+  "library":     [{"id": "servo_bracket", "name": {"en": "", "es": ""}, "subsystem": "servo_mounts", "description": {"en": "", "es": ""},
+                   "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "default": 4, "min": 3, "max": 12, "step": 0.5}],
+                   "material": "al6061", "difficulty": 1, "needs": "router3", "minutes": 12.5,
+                   "critical": [{"en": "", "es": ""}], "thumb": {}}],
+  "programs":    {"camotics": {"available": false, "version": null, "why": {"en": "", "es": ""}},
+                  "freecad":  {"available": false, "version": null, "why": {"en": "", "es": ""}}}
+}}
+```
+
+- `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
+  `plates`, `gears`, `pulleys`, `covers`. `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the
+  reference machine and tools, or null. `thumb`: a drawing (below) of at most 6 KB, without texts.
+
+## `hacer --proyecto FOLDER --request JSON [--preview FOLDER]`
+
+`{"do": "inspect", "part": {…}}`: looks at a part before asking anything. Leaves in the `--preview` folder (the app's own,
+outside the project) `part.stl` and `inspect.json`:
+`{"format": "talos-machining-inspect/1", "name": Text, "sha256", "features": Features, "mass_g": {material id: g},
+"drawing": {…}, "holes": {hole id: [x, y]}}` (`holes`: where each one is on the drawing, to point at it).
+Answers `{"hecho": {"id": "preview"}}`.
+
+`{"do": "plan", …Request}`: leaves `<project>/machining/<id>/` in one go. Answers `{"hecho": {"id": "<id>", "apartada": null}}`;
+`apartada`: the name the previous one now has, if the person had changed something in it.
+
+`importar --proyecto FOLDER --file PATH`: copies a STEP or DXF chosen with the system dialog to
+`<project>/machining/imported/`. Answers `{"hecho": {"id": "<file name>"}}`.
+
+Phases (`fase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
+Codes of `fallo`: `peticion_mala`, `part_unreadable`, `not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`,
+`carpeta_mala`, `ocupado`, `interno`.
+
+A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file.
+`fallo` is for when there is no plan to show.
+
+A **drawing** is data, not SVG: the page's security policy lets no foreign image in, and so the window paints it with its own
+colours. `{"size": [w, h], "paths": [{"d": "M…", "kind": "visible|hidden|centre|dimension|section|stock|jaw|tool"}],
+"texts": [{"x", "y", "text": Text, "anchor": "start|middle|end", "size": 3.5, "angle": 0}]}`, in mm of paper, Y downwards. `d` only
+with `M L A Z` and numbers.
+
+## The folder of a plan
+
+| File | What |
+|---|---|
+| `plan.json` | `plan.schema.json` |
+| `part.stl` | the part, binary STL, **part frame** |
+| `result-<setup>.stl` | the material left after that setup, binary STL, frame of **that setup** |
+| `paths/<operation>.f32` | the moves, little-endian float32, rows of 4: `kind` (0 rapid, 1 feed), `x`, `y`, `z` where it gets to, frame of its setup. The first row is where it starts (kind 0). Arcs already in chords (≤ 0.01 mm off) |
+| `gcode/<nn>_<setup>_<tool>.nc` (`.ngc` for LinuxCNC) | what is run, in order (`kind: run`) |
+| `gcode/by_operation/<operation>.nc` | each step on its own (`kind: operation`) |
+| `sheet.en.html`, `sheet.es.html` | process sheet: self-contained, without scripts or network |
+| `tools.csv`, `machining.json` | tool list; fingerprints of what was written, to know if the person touched it |
