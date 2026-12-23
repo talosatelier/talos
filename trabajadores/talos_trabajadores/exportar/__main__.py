@@ -2,6 +2,7 @@
 
     python -m talos_trabajadores.exportar que-se-puede
     python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
+                                                  [--base-libre | --entrenable FICHERO]
 
 `que-se-puede` contesta una línea JSON con cada formato y, si no se puede, por qué. `hacer` contesta como el de `generar`:
 una línea por fase (`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o
@@ -14,7 +15,11 @@ algo, no se pierde: pasa a `<conjunto>_mjcf_1` (o `_2`…) y se contesta tambié
 su nombre que no sea de aquí no se toca.
 
 Con `--formato usd`, lo mismo en `<conjunto>_usd/`: `robot.usdc` (USD con física, con las mallas dentro) y `exportado.json`.
-Pide usd-core en el Python de TALOS, que no viene con él; sin ella, `sin_usd`."""
+Pide usd-core en el Python de TALOS, que no viene con él; sin ella, `sin_usd`.
+
+Solo en USD: con `--base-libre`, en `<conjunto>_usd_libre/`, el robot sin sujetar, para simular uno que anda o se cae (libre.py). Con
+`--entrenable FICHERO`, en `<conjunto>_entrenable/`, ese mismo colgado del cuerpo que diga FICHERO (del proyecto, con lo que TALOS no
+sabe: hacia dónde mira, cuáles son los pies, la postura de pie; entrenable.py) y con `entrenable.json`, lo que lee quien lo entrena."""
 
 from __future__ import annotations
 
@@ -101,7 +106,7 @@ def _con_usd():
         raise Fallo("sin_usd", _sin_usd()) from None
 
 
-def _bibliotecas(formato: str):
+def _bibliotecas(formato: str, suelto: bool = False):
     """Carga de una vez todo lo que hace falta, sin que una parada lo corte a medias. Las funciones que lo piden después ya lo
     encuentran cargado."""
     with D.sin_parar():
@@ -111,24 +116,35 @@ def _bibliotecas(formato: str):
         if formato == "usd":
             _con_usd()
             from . import juez_usd, usd  # noqa: F401
+        if suelto:
+            from . import entrenable, juez_entrenable, libre  # noqa: F401
 
 
-def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf") -> dict:
+def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str = "mjcf", base_libre: bool = False,
+          entrenable: str | None = None) -> dict:
     """Exporta el conjunto. → {"id": el de lo que ha dejado} y, si la de antes no estaba como se dejó, su nombre de ahora en
     "apartada"."""
+    suelto = base_libre or entrenable is not None
+    if suelto and formato != "usd":
+        raise D.PeticionMala("peticion_mala", f"--{'base-libre' if entrenable is None else 'entrenable'} solo vale con --formato usd.")
     carpeta = Carpeta(Path(proyecto))
     leer_conjunto(carpeta, conjunto)
-    raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_{formato}"
+    raiz, ident = carpeta.raiz.resolve(), f"{conjunto}_{formato}" if not suelto else \
+        f"{conjunto}_{formato}_libre" if entrenable is None else f"{conjunto}_entrenable"
     with D.nueva(raiz, EXPORTADO, MARCA) as (todas, nueva), \
             tempfile.TemporaryDirectory(prefix=f"{MARCA}-{os.getpid()}-") as aparte:
         D.restos(Path(tempfile.gettempdir()), MARCA)
         _fase("leyendo")
-        _bibliotecas(formato)
+        _bibliotecas(formato, suelto)
         _libre(todas / ident, conjunto)
         from . import proyecto as P
         from .exportado import como_se_dejo
         copia = P.copiar(carpeta, conjunto, Path(aparte))
-        _escribir(copia, conjunto, sin_cargas, nueva, formato)
+        dicho = None
+        if entrenable is not None:
+            from .entrenable import leer
+            dicho = leer(carpeta, entrenable)
+        _escribir(copia, conjunto, sin_cargas, nueva, formato, suelto, dicho)
         _fase("guardando")
         with D.turno(todas, TURNO_S, "Otra exportación de este proyecto se está guardando y no acaba: prueba otra vez."):
             P.sin_cambios(carpeta, copia)
@@ -141,16 +157,19 @@ def hacer(proyecto: str, conjunto: str, sin_cargas: bool = False, formato: str =
     return {"id": ident}
 
 
-def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, formato: str):
+def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, formato: str, suelto: bool = False, dicho=None):
     """Todo lo exportado, comprobado, en la carpeta `nueva`. `carpeta`: la copia de proyecto.copiar. El USD sale del mismo robot
     que el MJCF, que se escribe igual, aparte y para tirarlo: con él se mira en MuJoCo qué se toca, el paso de tiempo y que el
-    robot sea el de `simula`."""
+    robot sea el de `simula`. `suelto`: sin sujetar la base; `dicho`: lo de entrenable.leer."""
     from ..encaja.conjunto import normal
     from ..encaja.operacion import _leer_step
     from . import choques, exportado, juez, mallas, mjcf, paso, proyecto, robot
     o = proyecto.reunir(carpeta, conjunto)
     L = o.L
-    giro = robot.hacia_abajo(L.c.get("gravedad", [0, 0, -1]))
+    if dicho is not None:
+        dicho.cuadra(L)
+    gravedad = L.c.get("gravedad", [0, 0, -1])
+    giro = robot.hacia_abajo(gravedad) if dicho is None else robot.mirando(gravedad, dicho.delante)
     _fase("mallando")
     sitio = nueva if formato == "mjcf" else nueva / "mjcf"
     (sitio / mjcf.MALLAS).mkdir(parents=True)
@@ -168,12 +187,23 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
         excluidos = _excluir(r, choques.montado(modelo, con_padres=True))
         r.excluidos, r.paso_s = [tuple(x["cuerpos"]) for x in excluidos], paso.paso_s(modelo)
         xml.write_text(mjcf.escribir(r), encoding="utf-8")
+        escrito = r
+        if suelto:
+            from . import libre
+            escrito = libre.suelta(r, None if dicho is None else dicho.base)
+            libre.aligerar(escrito, sitio / mjcf.MALLAS)
+            r.paso_s = min(r.paso_s, paso.paso_s(libre.modelo(xml)))
+            xml.write_text(mjcf.escribir(r), encoding="utf-8")
         if formato == "usd":
             from . import juez_usd, usd
-            rutas = usd.escribir(r, sitio / mjcf.MALLAS, nueva / "robot.usdc")
+            rutas = usd.escribir(escrito, sitio / mjcf.MALLAS, nueva / "robot.usdc")
         _fase("comprobando")
         modelo = juez.juzgar(xml, o, hechas, giro, sin_cargas, [x["cuerpos"] for x in excluidos])
-        if formato == "usd":
+        if suelto:
+            juez.ritmo_suelto(xml, r.paso_s)
+            base = next(n for n, cu in escrito.cuerpos.items() if cu.padre is None)
+            cortas = juez_usd.juzgar(nueva / "robot.usdc", r, o, hechas, base)
+        elif formato == "usd":
             juez_usd.juzgar(nueva / "robot.usdc", r, o, hechas)
         al_girar = choques.al_girar(modelo, {j["id"]: j["limites_grados"] for j in L.c["juntas"]})
     medidas = {p: (o.G.volumen(m.solido), choques.envolvente_mm3(mallas.leer(sitio / mjcf.MALLAS / f"{p}.stl")["vertices"]))
@@ -181,6 +211,14 @@ def _escribir(carpeta: Carpeta, conjunto: str, sin_cargas: bool, nueva: Path, fo
     x = exportado.componer(o, conjunto, sin_cargas, r, hechas, medidas, excluidos, al_girar, list(dict.fromkeys(avisos)))
     if formato == "usd":
         x = exportado.en_usd(x, rutas, usd.version())
+        if suelto:
+            prims = usd.prims(nueva / "robot.usdc")
+            x = exportado.sin_sujetar(x, base, prims["cuerpos"][base], escrito, cortas)
+        if dicho is not None:
+            from . import entrenable, juez_entrenable
+            entrenable.guardar(nueva, entrenable.componer(o, escrito, dicho, prims, modelo, x["cargas"]["texto"]))
+            juez_entrenable.juzgar(nueva, o, dicho, giro)
+            x = exportado.para_entrenar(x, dicho)
         shutil.rmtree(sitio)
     exportado.guardar(nueva, x)
 
@@ -211,12 +249,15 @@ def main(argv=None) -> int:
         h.add_argument("--conjunto", required=True)
         h.add_argument("--formato", choices=FORMATOS, default="mjcf")
         h.add_argument("--sin-cargas", action="store_true")
+        suelto = h.add_mutually_exclusive_group()
+        suelto.add_argument("--base-libre", action="store_true")
+        suelto.add_argument("--entrenable", metavar="FICHERO")
         x = a.parse_args(argv)
         if x.orden == "que-se-puede":
             decir({"formatos": que_se_puede()})
             return
         try:
-            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato)
+            hecho = hacer(x.proyecto, x.conjunto, x.sin_cargas, x.formato, x.base_libre, x.entrenable)
         except (Fallo, OSError):
             raise
         except Exception:  # noqa: BLE001 — fallo nuestro: la traza al registro, y a quien llama su línea

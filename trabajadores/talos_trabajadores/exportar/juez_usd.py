@@ -7,6 +7,9 @@ otro fichero. Luego va de arriba abajo y no deja nada sin nombrar: cada cosa tie
 los atributos que tocan, ni uno menos ni uno más. Muchos fallos de un USD son un atributo que falta (el simulador pone otro sin
 decirlo) o uno de sobra (una escala, una junta apagada). Después, los números, puestos en el mundo como los pone USD.
 
+Con la base suelta, `r` es el robot de antes de soltarlo: el árbol, el sentido de cada junta, el origen de cada cuerpo y lo que le
+falta a cada envolvente se sacan aquí de lo leído, sin mirar cómo los pone libre.py.
+
 No ve lo que valen los colores y las normales, ni lo que dice el comentario de cabecera, ni si un simulador entiende el fichero de
 otra manera: eso se probó a mano (README)."""
 
@@ -15,6 +18,7 @@ from __future__ import annotations
 import numpy as np
 import trimesh
 from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics
+from scipy.spatial import ConvexHull
 
 from ..comun.codigos import Parada
 from ..comun.demostracion import Fallo
@@ -33,6 +37,12 @@ CAMPOS = {Sdf.PseudoRootSpec: {"comment", "defaultPrim", "metersPerUnit", "kilog
           Sdf.PrimSpec: {"specifier", "typeName", "displayName", "apiSchemas", "kind"},
           Sdf.AttributeSpec: {"typeName", "custom", "variability", "default", "interpolation"},
           Sdf.RelationshipSpec: {"custom", "variability", "targetPaths"}}
+
+# Lo que choca con la base suelta: los vértices con que se quedan Newton 1.6.1 y MuJoCo Warp de cada envolvente, y lo que puede
+# faltarle, sobre la diagonal de su pieza (una esfera, repartidos por igual, se queda en un 1 %)
+VERTICES = 64
+CORTA = 0.02
+EN_EL_PLANO_M = 1e-7
 
 FILTRO, FILTRADOS = "PhysicsFilteredPairsAPI", "physics:filteredPairs"
 CUERPO = ("PhysicsRigidBodyAPI", "PhysicsMassAPI")
@@ -111,9 +121,10 @@ def _tal_cual(capa):
     capa.Traverse(Sdf.Path.absoluteRootPath, mira)
 
 
-def juzgar(camino, r, o, hechas: dict):
+def juzgar(camino, r, o, hechas: dict, suelta: str | None = None) -> dict:
     """Para con un Fallo si `camino` no es `r` (robot.Robot) o sus formas no son las del conjunto. `o`: proyecto.Origen;
-    `hechas`: pieza → mallas.Malla."""
+    `hechas`: pieza → mallas.Malla; `suelta`: el cuerpo del que tiene que colgar, sin sujetar. → {pieza: mm que le faltan a su
+    envolvente}, si va reducida."""
     try:
         # sin dejarlo en la memoria de USD, que guarda por su ruta lo que abre: tiene que ser el del disco
         etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(camino)))
@@ -126,7 +137,7 @@ def juzgar(camino, r, o, hechas: dict):
     if not robot:
         raise _mal("el USD no dice cuál es el robot")
     escena = _hijos(etapa.GetPseudoRoot(), (robot.GetName(), "escena"), Usd.Prim.GetName)["escena"]
-    _solo(robot, "Xform", ("PhysicsArticulationRootAPI",), ())
+    _solo(robot, "Xform", () if suelta else ("PhysicsArticulationRootAPI",), ())
     if Usd.ModelAPI(robot).GetKind() != "component":
         raise _mal("el robot no es un componente")
     _gravedad(escena, r)
@@ -134,11 +145,12 @@ def juzgar(camino, r, o, hechas: dict):
     juntas = dentro.pop("")
     mundo = UsdGeom.XformCache()
     for n, cu in r.cuerpos.items():
-        _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos))
-    _juntas(juntas, robot, dentro, r, mundo)
+        _cuerpo(dentro[n], cu, any(n == a for a, _ in r.excluidos), mundo, suelta)
+    _juntas(juntas, robot, dentro, r, mundo, suelta)
     suyas = piezas(o, hechas)
-    _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo)
+    cortas = _formas(dentro, r, o.S, suyas, solidos(o.G, o.L, suyas), mundo, suelta)
     _pares(dentro, r)
+    return cortas
 
 
 def _unidades(etapa):
@@ -157,11 +169,15 @@ def _gravedad(escena, r):
         raise _mal("la gravedad del USD no es la del robot")
 
 
-def _cuerpo(prim, cu, filtra: bool):
+def _cuerpo(prim, cu, filtra: bool, mundo, suelta: str | None):
     n = cu.nombre
-    _solo(prim, "Xform", (*CUERPO, *(FILTRO,) * filtra), (*MASA, *(FILTRADOS,) * filtra))
+    _solo(prim, "Xform", (*CUERPO, *("PhysicsArticulationRootAPI",) * (n == suelta), *(FILTRO,) * filtra),
+          (*MASA, *("xformOpOrder", "xformOp:translate") * bool(suelta), *(FILTRADOS,) * filtra))
+    if suelta and list(_valor(prim, "xformOpOrder")) != ["xformOp:translate"]:
+        raise _mal(f"{n} no se coloca como toca")                    # con `!resetXformStack!` no seguiría a quien lo mueva
     kg, centro, tensor = cu.inercia
     pesa, c, momentos, q = (_valor(prim, a) for a in MASA)
+    c = np.array(c, dtype=float) + np.array(mundo.GetLocalToWorldTransform(prim))[3, :3]     # sin giro: lo dice su xformOpOrder
     if not _cerca(pesa, kg):
         raise _mal(f"{n} pesa {pesa * 1000:.6g} g y tiene que pesar {kg * 1000:.6g} g")
     if not _cerca(c, centro, 1e-9):
@@ -178,20 +194,35 @@ def _marco(prim, lado: int, cuerpo, mundo) -> tuple:
             _ejes(_valor(prim, f"physics:localRot{lado}")) @ m[:3, :3])
 
 
-def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
+def _del_reves(carpeta, cuerpos: dict, r, base: str) -> set:
+    """Las juntas en que el hijo del conjunto hace de padre, según lo leído. Entre todas tienen que hacer un árbol que cuelga de
+    `base`: a ella no la mueve ninguna, y a cada uno de los demás, una."""
+    rutas = {p.GetPath(): n for n, p in cuerpos.items()}
+    lados = {p.GetDisplayName(): [rutas.get(x) for k in (0, 1) for x in p.GetRelationship(f"physics:body{k}").GetTargets()]
+             for p in carpeta.GetAllChildren()}
+    if sorted(str(x[-1]) for x in lados.values()) != sorted(n for n in cuerpos if n != base):
+        raise _mal(f"las juntas del USD no cuelgan de {base}")
+    return {cu.junta.nombre for cu in r.cuerpos.values() if cu.junta is not None
+            and lados.get(cu.junta.nombre) == [cu.nombre, cu.padre]}
+
+
+def _juntas(carpeta, robot, cuerpos: dict, r, mundo, suelta: str | None):
     if carpeta.GetName() != "juntas":
         raise _mal(f"en el USD sobra {carpeta.GetPath()}")
     _solo(carpeta, "Scope", (), ())
     con = {cu.junta.nombre: cu for cu in r.cuerpos.values() if cu.junta is not None}
     [base] = [n for n, cu in r.cuerpos.items() if cu.junta is None]
-    if sorted(p.GetDisplayName() for p in carpeta.GetAllChildren()) != sorted(["", *con]):       # la fija va sin nombre
+    if sorted(p.GetDisplayName() for p in carpeta.GetAllChildren()) != sorted([*[""] * (not suelta), *con]):   # la fija va sin nombre
         raise _mal("las juntas del USD no son las del robot")
+    vueltas = _del_reves(carpeta, cuerpos, r, suelta) if suelta else set()
+    if suelta:
+        _en_su_origen(cuerpos[suelta], suelta, r.cuerpos[suelta].inercia[1], mundo)
     for prim in carpeta.GetAllChildren():
         nombre = prim.GetDisplayName()
         if nombre:
             cu = con[nombre]
             _giro(prim, cu.junta)
-            quien, lados = f"la junta {nombre}", (cuerpos[cu.padre], cuerpos[cu.nombre])
+            quien, lados = f"la junta {nombre}", (cuerpos[cu.padre], cuerpos[cu.nombre])[::-1 if nombre in vueltas else 1]
             no_une = f"{quien} no une {cu.padre} con {cu.nombre}"
         else:
             _solo(prim, "PhysicsFixedJoint", (), MARCOS)
@@ -201,15 +232,22 @@ def _juntas(carpeta, robot, cuerpos: dict, r, mundo):
                 raise _mal(no_une)
         marcos = [_marco(prim, k, cuerpo, mundo) for k, cuerpo in enumerate(lados)]
         if nombre:
-            eje = "XYZ".index(_valor(prim, "physics:axis"))
+            eje, sentido = "XYZ".index(_valor(prim, "physics:axis")), -1 if nombre in vueltas else 1
+            if suelta:
+                _en_su_origen(lados[1], lados[1].GetDisplayName(), cu.junta.punto, mundo)
             for p, ejes in marcos:
                 if not _cerca(p, cu.junta.punto, PUNTO_M):
                     raise _mal(f"{quien} no pasa por su punto")
-                if not _cerca(ejes[eje], cu.junta.eje, GIRO):
+                if not _cerca(ejes[eje], sentido * cu.junta.eje, GIRO):
                     raise _mal(f"{quien} no gira en su eje")
         (p0, ejes0), (p1, ejes1) = marcos
         if not (_cerca(p0, p1, PUNTO_M) and _cerca(ejes0, ejes1, GIRO)):
             raise _mal(f"el cero de {nombre} no es el del conjunto" if nombre else "la junta fija mueve la base")
+
+
+def _en_su_origen(prim, nombre: str, punto, mundo):
+    if not _cerca(np.array(mundo.GetLocalToWorldTransform(prim))[3, :3], punto, 1e-9):
+        raise _mal(f"el origen de {nombre} no está en su sitio")
 
 
 def _giro(prim, j):
@@ -240,11 +278,12 @@ def _pares(cuerpos: dict, r):
         raise _mal("los pares que no chocan no son los del robot")
 
 
-def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo):
-    """`suyos`: el sólido de cada forma, como los da `juez.solidos`."""
-    giro, vistas = matriz_del_giro(r.giro), {}
+def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str | None) -> dict:
+    """`suyos`: el sólido de cada forma, como los da `juez.solidos`. → lo de `juzgar`."""
+    giro, vistas, cortas = matriz_del_giro(r.giro), {}, {}
     for cu in r.cuerpos.values():
         filtra = any(a == cu.nombre and _chocan(r.cuerpos[b]) for a, b in r.excluidos)
+        vistas_de: dict = {}                                       # nombre → lo que se ve, que se mira antes que lo que choca
         for carpeta, formas in _hijos(cuerpos[cu.nombre], _carpetas(cu), Usd.Prim.GetName).items():
             _solo(formas, "Scope", (), ())
             choca = carpeta == "choque"
@@ -264,13 +303,17 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo):
                     raise _mal(f"lo que choca de {n} se dibuja")
                 if choca and f.tipo == "malla" and _valor(prim, "physics:approximation") != "convexHull":
                     raise _mal(f"cómo choca {n} no es por su envolvente")
+                vistas_de.setdefault(n, prim)
                 m = np.array(mundo.GetLocalToWorldTransform(prim))
-                if f.tipo == "malla":
+                if f.tipo == "malla" and choca and suelta:
+                    cortas[f.malla] = _reducida(prim, vistas_de[n], f.malla)
+                elif f.tipo == "malla":
                     _malla(S, prim, m, hechas[f.malla], r.giro, giro, vistas)
                 else:
                     lee = _primitiva(prim, m, f)
                     if f.tipo != "esfera":                         # una carga: un punto, sin sólido
                         _en_su_solido(S, n, f.tipo, lee, m, giro, suyos[n][1])
+    return cortas
 
 
 def _chocan(cu) -> bool:
@@ -318,10 +361,9 @@ def _en_su_solido(S, nombre: str, tipo: str, lee: list, m, giro, solido):
         raise _mal(f"{nombre} no es el sólido de su ficha o de su tornillo: se aparta {lejos:.3g} mm")
 
 
-def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
-    """La malla, deshecho el giro del conjunto (`giro`, la matriz de `del_conjunto`), contra el sólido de OCCT de su pieza; y todos
-    sus vértices, contra los que da OCCT al mallarlo otra vez."""
-    n = hecha.pieza
+def _triangulos(prim, n: str) -> tuple:
+    """(vértices en el sistema del cuerpo (m), caras) de una malla que se lee tal cual, de triángulos, que cierra y sin vértices
+    sueltos."""
     puntos = np.array(_valor(prim, "points"), dtype=float)
     cuantos, caras = (np.array(_valor(prim, f"faceVertex{x}")) for x in ("Counts", "Indices"))
     if (_valor(prim, "subdivisionScheme"), _valor(prim, "orientation")) != ("none", "rightHanded"):
@@ -331,10 +373,45 @@ def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
     if len(np.unique(caras)) != len(puntos):                       # no se ven, y la envolvente se hace con todos
         raise _mal(f"en la malla de {n} hay puntos que no usa ninguna cara")
     caras = caras.reshape(-1, 3)
-    if len(caras) != hecha.triangulos or not _cierra(caras):
+    if not _cierra(caras):
         raise _mal(f"la malla de {n} no cierra")
     if not _cerca(_valor(prim, "extent"), [puntos.min(axis=0), puntos.max(axis=0)]):
         raise _mal(f"la caja escrita de {n} no la envuelve")
+    return puntos, caras
+
+
+def _reducida(prim, entera, n: str) -> float:
+    """Lo que choca de una pieza, contra la malla que se ve (`entera`, ya comparada con OCCT): vértices suyos, tantos como caben, y
+    la envolvente de ellos. → los mm que le faltan para llegar al vértice más lejano de la entera."""
+    puntos, caras = _triangulos(prim, f"{n} (la que choca)")
+    todos = np.array(_valor(entera, "points"), dtype=float)
+    if len(puntos) > VERTICES:
+        raise _mal(f"lo que choca de {n} tiene {len(puntos)} vértices, y caben {VERTICES}")
+    if not {tuple(p) for p in puntos} <= {tuple(p) for p in todos}:
+        raise _mal(f"lo que choca de {n} tiene vértices que no son de su malla")
+    a, b, c = puntos[caras].transpose(1, 0, 2)
+    normales = np.cross(b - a, c - a)
+    largo = np.linalg.norm(normales, axis=1, keepdims=True)
+    normales = (normales / np.where(largo > 0, largo, 1)).T
+    if (puntos @ normales - (a * normales.T).sum(axis=1)).max() > EN_EL_PLANO_M or len(ConvexHull(puntos).vertices) != len(puntos):
+        raise _mal(f"lo que choca de {n} no es una envolvente")
+    fuera = todos[(todos @ normales - (a * normales.T).sum(axis=1)).max(axis=1) > EN_EL_PLANO_M]
+    falta = max((float(np.linalg.norm(trimesh.triangles.closest_point(puntos[caras], np.tile(p, (len(caras), 1))) - p,
+                                      axis=1).min()) for p in fuera), default=0.0)
+    if falta > EN_EL_PLANO_M and len(puntos) < VERTICES:
+        raise _mal(f"a lo que choca de {n} le faltan vértices que sí caben")
+    if falta > CORTA * np.linalg.norm(np.ptp(todos, axis=0)):
+        raise _mal(f"lo que choca de {n} se queda a {falta * 1000:.3g} mm de su pieza")
+    return falta * 1000
+
+
+def _malla(S, prim, m, hecha, del_conjunto: dict | None, giro, vistas: dict):
+    """La malla, deshecho el giro del conjunto (`giro`, la matriz de `del_conjunto`), contra el sólido de OCCT de su pieza; y todos
+    sus vértices, contra los que da OCCT al mallarlo otra vez."""
+    n = hecha.pieza
+    puntos, caras = _triangulos(prim, n)
+    if len(caras) != hecha.triangulos:
+        raise _mal(f"la malla de {n} no cierra")
     puestos = (puntos @ m[:3, :3] + m[3, :3]) * 1000
     en_mm = puestos @ giro
     igual = (en_mm.tobytes(), caras.tobytes())

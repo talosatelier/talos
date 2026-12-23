@@ -355,14 +355,25 @@ def _ritmo(robot) -> float:
     rigidez, mayor = np.zeros((robot.nv, robot.nv)), 0.0
     for i, (j, _) in enumerate(robot.actuator_trnid):
         rigidez[robot.jnt_dofadr[j], robot.jnt_dofadr[j]] = -robot.actuator_biasprm[i, 1]
-    lo, hi = robot.jnt_range.T
+    giran = robot.jnt_type == mj.mjtJoint.mjJNT_HINGE               # la de una base suelta no tiene límites
+    (lo, hi), donde = robot.jnt_range[giran].T, robot.jnt_qposadr[giran]
     datos, masas = mj.MjData(robot), np.zeros_like(rigidez)
-    for q in [np.zeros(robot.nq), *_posturas(robot), *np.random.default_rng(1).uniform(lo, hi, (200, robot.nq))]:
-        datos.qpos[:] = q
+    for q in [np.zeros(len(donde)), *(p[giran] for p in _posturas(robot)),
+              *np.random.default_rng(1).uniform(lo, hi, (200, len(donde)))]:
+        datos.qpos[donde] = q
         mj.mj_fwdPosition(robot, datos)
         mj.mj_fullM(robot, datos, masas)
         mayor = max(mayor, eigh(rigidez, masas, eigvals_only=True)[-1])
     return float(np.sqrt(mayor))
+
+
+def ritmo_suelto(camino, paso_s: float):
+    """Para si `paso_s` es largo para el robot de `camino` con la base sin sujetar: se mueve también, y oscila más deprisa."""
+    espec = mj.MjSpec.from_file(str(camino))
+    espec.worldbody.first_body().add_freejoint()
+    robot = espec.compile()
+    if paso_s * _ritmo(robot) > RITMO_POR_PASO:
+        raise _mal(f"con la base suelta, el paso de tiempo, {paso_s:g} s, es largo para lo rápido que oscila")
 
 
 def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluidos: list):

@@ -1,0 +1,198 @@
+"""`entrenable.json` (`robot_entrenable/1`): lo que hay que saber de un robot exportado para enseñarle a andar y no está en su USD.
+Qué cuerpo es el tronco, hacia dónde mira, cuáles son los pies, qué juntas mueve la red, en qué orden, y cómo está de pie.
+
+Nada de eso lo sabe TALOS, y no lo adivina: lo dice la persona en un fichero del proyecto (`talos-para-entrenar/1`), con los nombres y
+el sistema de su conjunto. Lo que falte o no exista se dice todo junto. De lo demás (masas, límites, motores, altura) responde TALOS.
+
+    {"formato": "talos-para-entrenar/1", "base": "torso", "delante": [1, 0, 0], "pies": {"izq": "pie_i", "der": "pie_d"},
+     "juntas": [{"id": "cadera_i", "grupo": "pata_izq", "postura_grados": 0}, …]}
+
+En lo que se deja: m, kg y rad; las rutas, desde el robot; las juntas, en el orden en que las da la persona. +X es delante, y la
+izquierda, +Y."""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+
+from .. import __version__
+from ..comun.demostracion import Fallo, PeticionMala
+from ..encaja.conjunto import normal, numero
+from . import choques
+from .robot import Forma, Robot
+
+FORMATO, DICHO = "robot_entrenable/1", "talos-para-entrenar/1"
+NOMBRE = "entrenable.json"
+GRUPOS = ("pata_izq", "pata_der", "cuello", "otro")
+PIES = ("izq", "der")
+NIVEL_M = 0.0005                   # lo que se puede apartar del suelo un pie, de pie: más es otra postura
+CAMPOS = {"formato", "base", "delante", "pies", "juntas"}
+DE_JUNTA = {"id", "grupo", "postura_grados"}
+
+
+@dataclass
+class Dicho:
+    """Lo que dice la persona. Los cuerpos, tras `cuadra`, por su nombre en el robot."""
+    ruta: str
+    sha256: str
+    base: str
+    delante: list                  # en el sistema del conjunto
+    pies: dict                     # izq y der → cuerpo
+    juntas: list                   # [{"id", "grupo", "postura_grados"}]
+
+    @property
+    def postura(self) -> dict:
+        return {j["id"]: math.radians(j["postura_grados"]) for j in self.juntas}
+
+    def cuadra(self, L):
+        """Para si lo dicho no es de ese conjunto (simula.operacion.Lectura), con todo lo que falla."""
+        piezas = {p["id"] for p in L.c["piezas"]}
+        mal = [f"«{x}», que hace de {de}, no es una pieza del conjunto" for de, x in
+               (("base", self.base), *((f"pie {k}", self.pies[k]) for k in PIES)) if x not in piezas]
+        if not mal:
+            self.base, self.pies = L.cuerpo(self.base), {k: L.cuerpo(x) for k, x in self.pies.items()}
+            if len({self.base, *self.pies.values()}) < 3:
+                mal.append("la base y los dos pies tienen que ser tres cuerpos distintos, y alguno va unido a otro")
+        hay = {j["id"]: j for j in L.c["juntas"]}
+        dichas = [j["id"] for j in self.juntas]
+        mal += [f"no hay ninguna junta «{x}»" for x in dict.fromkeys(dichas) if x not in hay]
+        mal += [f"la junta «{x}» está dos veces" for x in dict.fromkeys(dichas) if dichas.count(x) > 1]
+        sin = [x for x in hay if x not in dichas]
+        if sin:
+            mal.append(f"falta{'n' * (len(sin) > 1)} en «juntas»: {', '.join(sin)}")
+        for j in self.juntas:
+            if j["id"] in hay:
+                a, b = hay[j["id"]]["limites_grados"]
+                if not a <= j["postura_grados"] <= b:
+                    mal.append(f"la postura de «{j['id']}», {j['postura_grados']:g}°, se sale de sus límites ({a:g}° a {b:g}°)")
+        g = np.asarray(L.c.get("gravedad", [0, 0, -1]), dtype=float)
+        if np.linalg.norm(np.cross(self.delante, g)) < 1e-6 * np.linalg.norm(self.delante) * np.linalg.norm(g):
+            mal.append("«delante» va hacia arriba o hacia abajo, y tiene que ir hacia donde anda")
+        _para(self.ruta, mal)
+
+
+def _para(ruta: str, mal: list):
+    if mal:
+        raise PeticionMala("declaracion_mala", f"Con {ruta} no se puede preparar el robot para entrenar: {'; '.join(mal)}.")
+
+
+def leer(carpeta, ruta: str) -> Dicho:
+    """El fichero del proyecto (generar.proyecto.Carpeta), si dice todo lo que tiene que decir."""
+    x = carpeta.json(ruta)
+    if x is None:
+        raise PeticionMala("declaracion_mala", f"No está o no se entiende {ruta}: tiene que ser un JSON del proyecto con lo que TALOS "
+                                               f"no sabe del robot ({', '.join(sorted(CAMPOS))}). Cómo es: trabajadores/README.md, «Export».")
+    if x.get("formato") != DICHO:
+        _para(ruta, [f"su «formato» no es {DICHO}"])
+    mal = [f"no dice «{k}»" for k in ("base", "delante", "pies", "juntas") if k not in x]
+    mal += [f"sobra «{k}»" for k in x if k not in CAMPOS]
+    if "base" in x and not isinstance(x["base"], str):
+        mal.append("«base» no es el nombre de una pieza")
+    v = x.get("delante", [1, 0, 0])
+    if not (isinstance(v, list) and len(v) == 3 and all(numero(a) for a in v) and any(v)):
+        mal.append("«delante» no es una dirección, [x, y, z]")
+    pies = x.get("pies", dict.fromkeys(PIES, ""))
+    if not (isinstance(pies, dict) and set(pies) == set(PIES) and all(isinstance(p, str) for p in pies.values())):
+        mal.append("«pies» no dice cuál es «izq» y cuál es «der», y nada más")
+    juntas = x.get("juntas", [])
+    if not isinstance(juntas, list):
+        mal.append("«juntas» no es una lista")
+        juntas = []
+    for i, j in enumerate(juntas):
+        if not (isinstance(j, dict) and isinstance(j.get("id"), str)):
+            mal.append(f"la junta {i + 1} de la lista no tiene «id»")
+            continue
+        mal += [f"la junta «{j['id']}» no dice «{k}»" for k in ("grupo", "postura_grados") if k not in j]
+        mal += [f"a la junta «{j['id']}» le sobra «{k}»" for k in j if k not in DE_JUNTA]
+        if "grupo" in j and j["grupo"] not in GRUPOS:
+            mal.append(f"el grupo de «{j['id']}» no es {', '.join(GRUPOS[:-1])} ni {GRUPOS[-1]}")
+        if "postura_grados" in j and not numero(j["postura_grados"]):
+            mal.append(f"la postura de «{j['id']}» no es un número")
+    _para(ruta, mal)
+    return Dicho(normal(ruta), carpeta.huella(ruta)[0], x["base"], x["delante"], pies, juntas)
+
+
+# ---- de pie --------------------------------------------------------------------------------------------------------
+def de_pie(r: Robot, postura: dict) -> dict:
+    """{cuerpo: la z (m) de lo más bajo que choca de él} con las juntas de `r` en esa `postura` (rad) y la base donde está."""
+    puestos, out = {}, {}
+    for n, cu in r.cuerpos.items():
+        R, t = np.eye(3), np.zeros(3)
+        if cu.junta is not None:
+            Rp, tp = puestos[cu.padre]
+            m, q = np.zeros(9), np.zeros(4)
+            mj.mju_axisAngle2Quat(q, cu.junta.eje, postura[cu.junta.nombre])
+            mj.mju_quat2Mat(m, q)
+            giro = m.reshape(3, 3)
+            R, t = Rp @ giro, Rp @ (cu.junta.punto - giro @ cu.junta.punto) + tp
+        puestos[n] = R, t
+        out[n] = min((_bajo(f, R, t) for f in cu.formas if f.choca), default=math.inf)
+    return out
+
+
+def _bajo(f: Forma, R, t) -> float:
+    if f.malla is not None:
+        return float((f.ligera.reshape(-1, 3).astype(float) @ R[2]).min() + t[2])
+    m = np.zeros(9)
+    mj.mju_quat2Mat(m, np.asarray(f.giro, dtype=float))
+    z = R[2] @ m.reshape(3, 3)                                     # la z de cada eje de la forma
+    if f.tipo == "caja":
+        baja = float(np.abs(z) @ f.medidas)
+    else:
+        baja = float(np.hypot(z[0], z[1]) * f.medidas[0] + abs(z[2]) * f.medidas[1])
+    return float(R[2] @ f.centro + t[2]) - baja
+
+
+def _altura(r: Robot, dicho: Dicho) -> float:
+    """La del origen de la base sobre el suelo, de pie, o un Fallo si así no está de pie."""
+    bajos = de_pie(r, dicho.postura)
+    izq, der = (bajos[dicho.pies[k]] for k in PIES)
+    if abs(izq - der) > NIVEL_M:
+        alto = "izquierdo" if izq > der else "derecho"
+        raise Fallo("no_de_pie", f"En la postura de {dicho.ruta}, con {dicho.base} derecho, el pie {alto} queda "
+                                 f"{abs(izq - der) * 1000:.1f} mm más alto que el otro: no está de pie. Cambia «postura_grados».")
+    suelo = min(izq, der)
+    n = min(bajos, key=bajos.get)
+    if bajos[n] < suelo:
+        raise Fallo("no_de_pie", f"En la postura de {dicho.ruta}, {n} queda {(suelo - bajos[n]) * 1000:.1f} mm por debajo de los pies: no "
+                                 "está de pie. Cambia «postura_grados» o mira cuáles son los pies.")
+    return float(r.cuerpos[dicho.base].origen[2] - suelo)
+
+
+def _se_empujan(modelo, postura: dict) -> list:
+    """Los pares que se empujarían de pie (`modelo`, el de MuJoCo con la base fija)."""
+    datos = mj.MjData(modelo)
+    for n, q in postura.items():
+        datos.qpos[modelo.joint(n).qposadr[0]] = q
+    return [f"{a} y {b} se tocan en la postura de pie y se empujan ({x[0]:.2f} mm)" for (a, b), x in
+            sorted(choques._tocan(modelo, datos).items())]
+
+
+def componer(o, r: Robot, dicho: Dicho, rutas: dict, modelo, cargas: str) -> dict:
+    """`o`: proyecto.Origen; `r`: el robot suelto; `rutas`: cuerpo o junta → su prim, desde el robot; `modelo`: el de MuJoCo; `cargas`: la
+    frase de las cargas de exportado.json."""
+    de = {cu.junta.nombre: cu.junta for cu in r.cuerpos.values() if cu.junta is not None}
+    motor = {j["id"]: o.L.fichas[j["actuador"]]["nombre"] for j in o.L.c["juntas"]}
+    voltios = sorted({b["tension_v"] for b in o.L.bloqueos.values()})
+    x = {"formato": FORMATO, "usd": "robot.usdc", "masa_kg": float(sum(cu.inercia[0] for cu in r.cuerpos.values())),
+         "base": {"cuerpo": rutas["cuerpos"][dicho.base], "libre": True, "altura_inicial_m": _altura(r, dicho)},
+         "juntas": [{"nombre": j["id"], "prim": rutas["juntas"][j["id"]], "motor": motor[j["id"]],
+                     "limite_rad": [float(a) for a in de[j["id"]].limites], "postura_rad": math.radians(j["postura_grados"]),
+                     "grupo": j["grupo"]} for j in dicho.juntas],
+         "pies": {k: rutas["cuerpos"][dicho.pies[k]] for k in PIES}}
+    if len(voltios) == 1:                                          # con dos motores a tensiones distintas no hay una del robot
+        x["alimentacion"] = {"nominal_V": voltios[0], "origen": "la tensión con que «Se sostiene» eligió el par de bloqueo"}
+    x["origen"] = {"herramienta": "talos_trabajadores.exportar", "version": __version__, "supuestos": [
+        f"la base, hacia dónde mira, los pies, la postura y el orden y el grupo de las juntas: lo dice {dicho.ruta} (sha256 {dicho.sha256})",
+        cargas, "masas, motores y lo que no cubre: lo de exportado.json, en esta misma carpeta",
+        *_se_empujan(modelo, dicho.postura)]}
+    return x
+
+
+def guardar(carpeta: Path, x: dict):
+    (carpeta / NOMBRE).write_text(json.dumps(x, ensure_ascii=False, allow_nan=False, indent=1) + "\n", encoding="utf-8")
