@@ -175,8 +175,8 @@ test('another instance asks for an earlier one: the notice comes with its button
 })
 
 // With the real `talos convert`: TALOS_REAL_TALOS=<talos> TALOS_EARLIER_PROJECT=<folder of a project from before the English
-// names>, with TALOS_PYTHON, TALOS_WORKERS and TALOS_EXECUTORS as in development. TALOS_REAL_SERVER=<talos-ventana>: opened with
-// the real service instead of the fake one.
+// names, with the mesh of some part>, with TALOS_PYTHON, TALOS_WORKERS and TALOS_EXECUTORS as in development.
+// TALOS_REAL_SERVER=<talos-ventana>: opened with the real service instead of the fake one.
 test('with the real program: the copy opens, the earlier one is as it was, and over a name that is taken it refuses', async ({ carpeta }) => {
   const talos = process.env.TALOS_REAL_TALOS
   const earlier = process.env.TALOS_EARLIER_PROJECT
