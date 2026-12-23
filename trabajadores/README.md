@@ -647,6 +647,7 @@ receipt and no verdict (D-083, D-309).
 ```
 python -m talos_trabajadores.exportar que-se-puede
 python -m talos_trabajadores.exportar hacer --proyecto CARPETA --conjunto ID [--formato mjcf|usd] [--sin-cargas]
+                                            [--base-libre | --entrenable FICHERO]
 python -m mujoco.viewer --mjcf=CARPETA/exportado/ID_mjcf/robot.xml
 ```
 
@@ -678,6 +679,8 @@ is not exported: MuJoCo reads `range="0 0"` as «no limits».
 | `paso.py` | The time step the robot can be simulated with |
 | `juez.py` | Reads `robot.xml` back from disk and compares it, before it is put in place |
 | `usd.py`, `juez_usd.py` | `robot.usdc`, and who reads it back and compares it |
+| `libre.py` | The same robot with nothing holding its base, for `--base-libre` and `--entrenable` |
+| `entrenable.py`, `juez_entrenable.py` | `entrenable.json`, and who reads it back and compares it |
 | `exportado.py`, `__main__.py` | `exportado.json` and the command |
 
 **Down is −Z.** Simulators expect it, and the assembly may have its gravity in any direction. The turn that takes one to
@@ -831,13 +834,77 @@ pairs nor the filters from shape to shape have been tried**: what they opened ha
 | Isaac Sim 5.1 (PhysX, on the CPU) | It simplifies the hulls more, to 28 vertices in that foot, but loses less: up to 0.7 mm. The swing around the target dies out little by little; in MuJoCo and Newton it does not |
 | Isaac Lab (package 0.47.2) | The same as Isaac Sim. It needs no gains in its actuator configuration: it takes those of the file. Its `main` branch brings a model of the XL330 made from BAM (`BamActuatorCfg`, in `isaaclab_assets/robots/microduck.py`), for Newton's solver: not tried with this file |
 
-**Known limit: the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each simulator simplifies its
-hull, as the table says, so a contact there may come up to that much late. Writing a hull already reduced to 64 well-chosen
-vertices would lose 0.04–0.11 mm in those parts, and Newton would trim nothing; for now it is not done.
+**Known limit: with the base fixed, the hull of a detailed part arrives trimmed.** The USD carries the whole mesh and each
+simulator simplifies its hull, as the table says, so a contact there may come up to that much late. With the base free it is
+written already reduced (below).
 
 Let go from 10° or 20° with nothing to damp them, the legs move differently in each simulator. Of newer versions,
-only Newton 1.9.0 was tried, for what the table says. PhysX on the GPU was not tried, nor a base that is not fixed. **For
+only Newton 1.9.0 was tried, for what the table says. PhysX on the GPU was not tried. **For
 MuJoCo, use the MJCF**: MuJoCo opening this USD was not tried. And like the MJCF, it is not a proof (D-309): what is seen in a simulator does not say that the part is good.
+
+### A robot that walks or falls (`--base-libre`, `--entrenable`)
+
+Both only with `--formato usd`, and neither changes what comes out without them.
+
+`--base-libre` leaves `exportado/<conjunto>_usd_libre/`: the same robot with nothing holding it. It brings no ground and no
+friction: whoever simulates puts them. What is different in `robot.usdc`:
+
+| | Base fixed | Base free |
+|---|---|---|
+| Base | Held to the robot's `Xform` by a fixed joint | No joint. The articulation root is the base body itself: Isaac Lab can only hold a robot still (`fix_root_link`) if its root is a body |
+| Origin of each body | The assembly's, the same for all | In the joint that moves it; the base's, in its centre of mass. Isaac Lab reads «the height of the foot» or «the speed of the trunk» at the body's origin: with a shared one, that would be a point outside it |
+| What collides of each mesh | The whole mesh | The hull of up to 64 of its own vertices, chosen one by one, each time the one that sticks out most |
+| `newton:contactGap` | Not written | 0 in every shape that collides, as in NVIDIA's MicroDuck |
+| Time step (`paso`) | For the base fixed | Also for the base free, which swings faster: up to 25 times shorter in the test leg |
+
+`exportado.json` adds `base` (which body, its prim, its origin) and, per part, `envolvente_corta_mm`: how far the reduced hull falls
+short of the mesh.
+
+**`--entrenable FICHERO`** is for teaching the robot to walk. It leaves `exportado/<conjunto>_entrenable/`, with that same free
+robot and `entrenable.json` (`robot_entrenable/1`) next to it, which is what a training task reads. TALOS does not know which body is
+the trunk, which way the robot faces, which ones are the feet, or how it stands, and it does not guess: the person says so in a
+JSON of the project (its path, relative to it), with the assembly's names, axes and degrees.
+
+```json
+{"formato": "talos-para-entrenar/1", "base": "torso", "delante": [1, 0, 0],
+ "pies": {"izq": "pie_i", "der": "pie_d"},
+ "juntas": [{"id": "cadera_i", "grupo": "pata_izq", "postura_grados": 0}, {"id": "tobillo_i", "grupo": "pata_izq", "postura_grados": 0}]}
+```
+
+Every joint of the assembly has to be in `juntas`, in the order the network will move them; `grupo` is `pata_izq`, `pata_der`, `cuello`
+or `otro`. What is missing, extra or unknown is said, all at once, and nothing is exported (`declaracion_mala`, exit code 2).
+Nor is it if, in that pose and with the trunk upright, the feet are more than 0.5 mm apart in height or something is below them
+(`no_de_pie`).
+
+- The robot is turned so that `delante` goes to +X; its left is +Y.
+- It hangs from the declared trunk. In an assembly that stands, the base is a foot (`simula` needs something still), so some joints end
+  up the other way round: their axis is reversed, and every angle and limit means the same as in the assembly.
+- `entrenable.json`, in metres, kilograms and radians: mass, base (with the height of its origin when it stands), joints (prim, motor, limits,
+  pose, group), feet, the voltage `simula` took the stall torque at, and, in `origen.supuestos`, what was declared and which bodies
+  would push each other in that pose. The paths are relative to the robot.
+
+**Its judges.** `juez_usd.py` gets the robot from before it was freed, and works out by itself from the file which joints go the other way
+round, that they make a tree that hangs from the base, and where each origin has to be. What collides has to be vertices of the mesh that
+is seen (already compared with OCCT), closed, convex, 64 at most and no fewer if something is missing. `juez_entrenable.py` reads
+`entrenable.json` and the USD from disk, and puts the robot in its pose with the frames of the USD's joints. What they do not see:
+whether what the person declared is true, or whether the robot keeps its balance.
+
+**In Newton.** Measured on 23-12-2026, on the CPU, with Newton 1.6.1 (the one in Isaac Lab 3.0.0) and 1.9.0, a 15-servo robot
+and a three-servo leg, standing and hanging:
+
+- In 20 random poses, every body is where MuJoCo puts it with the MJCF, within 0.002 mm. Standing at `altura_inicial_m`, the soles
+  are 0.0001 mm off the ground.
+- With no ground, the centre of mass falls as in theory. Let go from 20 mm, the feet are the first thing to touch, and it sinks as much as in
+  MuJoCo (5.3 mm: the default contact is that soft) and comes back up.
+- Of the hull of a foot with 172 vertices, Newton loses 1.53 mm if it gets the whole mesh, and 0.11 mm if it gets the reduced one.
+- Isaac Lab takes for a contact whatever is within 10 mm. Standing, the 15-servo robot gave 166; with `contactGap` 0, 16. On its side, 36:
+  a task that reserves 16 per robot, like MicroDuck's, would lose some.
+
+**Which contacts with which integrator.** With this file's motors, which nothing damps, either `integrator="rk4"` with the solver's own
+contacts (its default), or a robot with damping and `implicitfast`. **RK4 with Newton's contacts (`use_mujoco_contacts=False`) gains
+energy when it lands**: let go from 20 mm, the 15-servo robot bounced more than 80 mm, with 2.6 times the energy it had.
+
+Not tried: Isaac Lab opening these files, PhysX, the GPU, a robot trained with them.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

@@ -293,7 +293,7 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str |
                 tipo, atributos = TIPOS[f.tipo]
                 esquemas = ("PhysicsCollisionAPI",) if choca else ()
                 if choca:
-                    atributos = (*atributos, "purpose")
+                    atributos = (*atributos, "purpose", *("newton:contactGap",) * bool(suelta))
                     if f.tipo == "malla":
                         esquemas, atributos = (*esquemas, "PhysicsMeshCollisionAPI"), (*atributos, "physics:approximation")
                     if filtra:
@@ -301,6 +301,8 @@ def _formas(cuerpos: dict, r, S, hechas: dict, suyos: dict, mundo, suelta: str |
                 _solo(prim, tipo, esquemas, (*atributos, *FORMA))
                 if choca and _valor(prim, "purpose") != "guide":
                     raise _mal(f"lo que choca de {n} se dibuja")
+                if choca and suelta and _valor(prim, "newton:contactGap") != 0:
+                    raise _mal(f"{n} le daría a Newton contactos de lejos")
                 if choca and f.tipo == "malla" and _valor(prim, "physics:approximation") != "convexHull":
                     raise _mal(f"cómo choca {n} no es por su envolvente")
                 vistas_de.setdefault(n, prim)

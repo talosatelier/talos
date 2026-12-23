@@ -9,7 +9,9 @@ de las juntas, en grados, y la rigidez de los motores, en N·m por grado, que es
     /escena             la gravedad, fuera del robot: quien lo mete por referencia en su escena no se trae otra
 
 Con la base suelta (`Robot.suelto`, de libre.py) no hay junta fija, la raíz de la articulación es el cuerpo base (Isaac Lab solo sabe
-sujetarlo si es un cuerpo), cada cuerpo lleva la posición de su origen y las mallas que chocan van ya reducidas.
+sujetarlo si es un cuerpo), cada cuerpo lleva la posición de su origen y las mallas que chocan van ya reducidas. Y a cada forma que
+choca se le escribe `newton:contactGap` 0, como en el MicroDuck de NVIDIA: Isaac Lab da por contacto lo que está a menos de 10 mm, y al
+entrenar se reserva sitio para pocos.
 
 Cada punto está probado en Newton 1.0.0, Isaac Sim 5.1 e Isaac Lab 0.47.2 (22-12-2026). Pide usd-core, que no va con TALOS: este
 módulo solo se importa para escribir USD."""
@@ -36,6 +38,9 @@ COMENTARIO = ("Exportado por TALOS: una demostración, no una prueba (exportado.
               "girado para que la gravedad vaya hacia -Z. No lleva ni el paso de tiempo ni el integrador: el paso, en "
               "exportado.json («paso»); en Newton, SolverMuJoCo(model, integrator=\"rk4\"): con el de serie, una pata soltada "
               "ganó energía ella sola, hasta 21 veces la que tenía.")
+
+
+HUECO = "newton:contactGap"        # m: a qué distancia da Newton dos formas por tocándose, sin que se empujen aún
 
 
 def version() -> str:
@@ -208,6 +213,8 @@ def _forma(etapa, ruta: str, f: Forma, carpeta: Path, choca: bool, origen=None):
     if choca:
         g.CreatePurposeAttr(UsdGeom.Tokens.guide)
         UsdPhysics.CollisionAPI.Apply(g.GetPrim())
+        if origen is not None:
+            g.GetPrim().CreateAttribute(HUECO, Sdf.ValueTypeNames.Float, custom=False).Set(0.0)
         if f.malla is not None:
             UsdPhysics.MeshCollisionAPI.Apply(g.GetPrim()).CreateApproximationAttr("convexHull")
 

@@ -207,6 +207,9 @@ DE_LO_QUE_CHOCA = {
     "abierta": (lambda s: poner(s, leer(s)[0], leer(s)[1][1:]), "no cierra"),
     "sin decir que es por su envolvente": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "physics:approximation", "none"),
                                            "no es por su envolvente"),
+    "sin decir a Newton que no busque contactos de lejos": (lambda s: fuera(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap"),
+                                                            "le falta newton:contactGap"),
+    "contactos a 10 mm": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap", 0.01), "contactos de lejos"),
     "los vértices, todos de una punta": (apinados, "mm de su pieza|le faltan vértices que sí caben"),
 }
 

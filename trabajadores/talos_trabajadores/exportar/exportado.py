@@ -176,12 +176,20 @@ SUELTA = {
         "el choque de verdad de las piezas: cada una choca por su envolvente convexa, que rellena huecos y agujeros "
         "(`piezas[].envolvente_entre_solido` dice cuánto), y de ella, solo por 64 vértices como mucho, que son los que se queda Newton: "
         "por fuera le falta lo que dice `piezas[].envolvente_corta_mm`",
+    "los simuladores:":
+        "los simuladores: este fichero solo se ha leído con la versión de usd-core de `herramientas`. Uno como él, con la base suelta, se "
+        "probó el 23-12-2026 en Newton 1.6.1 y 1.9.0, en el procesador; ni en Isaac Sim ni en Isaac Lab. Lo que hay que saber, en "
+        "trabajadores/README.md, «Export». Para MuJoCo, el MJCF, no este",
 }
 SUELTA_USD = [
     "con la base suelta: que no la sujeta ninguna junta; que el árbol cuelga de ella y cada junta, también la que va del revés, gira en el "
     "mismo sentido y con los mismos límites que en el conjunto; que el origen de cada cuerpo está en su junta, y el de la base, en su "
     "centro de masas; y que lo que choca de cada malla son vértices suyos, 64 como mucho, y cuánto le falta",
     "el paso de tiempo, también con la base suelta, en MuJoCo"]
+PASO_SUELTO = (" Con la base suelta, ese paso ya cuenta con que ella también se mueve. Y al caer importan los contactos: RK4, con los del "
+               "propio `SolverMuJoCo`, que son los de serie. Con los de Newton (`use_mujoco_contacts=False`) y RK4, un robot de 15 servos soltado "
+               "de 20 mm rebotó más de 80 mm y acabó con más del doble de energía; con ellos y `implicitfast`, no, pero ahí los motores necesitan "
+               "amortiguación. Medido el 23-12-2026 en Newton 1.6.1.")
 DE_ENTRENAR = ("`entrenable.json`, leído del disco, contra el USD, el conjunto y lo declarado: masa, base, pies, juntas (orden, límites, motor "
                "y postura), que mire hacia +X y que de pie los dos pies estén en el suelo y nada lo atraviese")
 
@@ -191,6 +199,7 @@ def sin_sujetar(x: dict, base: str, prim: str, r, cortas: dict) -> dict:
     def otra(lineas: list) -> list:
         return [next((t for como, t in SUELTA.items() if n.startswith(como)), n) for n in lineas]
     return {**x, "base": {"cuerpo": base, "prim": prim, "libre": True, "origen_m": [float(v) for v in r.cuerpos[base].origen]},
+            "paso": {**x["paso"], "que_es": x["paso"]["que_es"] + PASO_SUELTO},
             "piezas": [{**p, "envolvente_corta_mm": round(cortas[p["id"]], 4)} for p in x["piezas"]],
             "comprobado": [*x["comprobado"], *SUELTA_USD], "supuestos": otra(x["supuestos"]), "no_cubre": otra(x["no_cubre"])}
 

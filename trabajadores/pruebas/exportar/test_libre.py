@@ -120,6 +120,14 @@ class BaseLibre(ConLibre):
                 reducidas += len(ConvexHull(v).vertices) > libre.VERTICES
         self.assertGreater(reducidas, 0, "ninguna pieza tenía más de 64: esta prueba no mira nada")
 
+    def test_newton_no_busca_contactos_de_lejos(self):
+        """Isaac Lab da por contacto lo que está a menos de 10 mm: en el robot de 15 servos, de pie, 166 en vez de 8. Con la base fija no
+        se escribe."""
+        fija, suelta = self.exportar_usd(bipedo()), self.exportar_libre()
+        for u, hay in ((fija, None), (suelta, 0.0)):
+            for ruta in u.que_chocan:
+                self.assertEqual(hay, u.etapa.GetPrimAtPath(ruta).GetAttribute("newton:contactGap").Get(), ruta)
+
     def test_solo_en_usd(self):
         with self.assertRaises(PeticionMala) as e:
             self.hacer(bipedo(), False, "mjcf", LIBRE)
@@ -133,6 +141,8 @@ class BaseLibre(ConLibre):
         self.assertNotIn("la base, fija al mundo", suelta.json["supuestos"])
         self.assertNotIn("base", fija.json)
         self.assertTrue(any("suelo" in x for x in suelta.json["no_cubre"]))
+        [probado] = [x for x in suelta.json["no_cubre"] if x.startswith("los simuladores:")]
+        self.assertIn("ni en Isaac Sim ni en Isaac Lab", probado)
 
     def test_el_paso_de_tiempo_vale_con_la_base_suelta(self):
         """Suelta, la base también se mueve y el muelle del servo tiene menos masa que mover: en la cadena, oscila seis veces más deprisa."""
