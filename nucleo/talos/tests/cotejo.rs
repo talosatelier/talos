@@ -371,7 +371,7 @@ fn una_declaracion_que_marca_mal_un_recibo_no_se_carga() {
         assert!(m.contains(dice), "falta «{dice}» en {m}");
     };
     // Sola en la carpeta: `primera` no está declarada.
-    mal(&buena, "no es una orden declarada");
+    mal(&buena, "not a declared command");
     let mut v = buena.clone();
     let campo = v["entrada"]["properties"]["recibo"]
         .as_object_mut()
@@ -381,7 +381,7 @@ fn una_declaracion_que_marca_mal_un_recibo_no_se_carga() {
     let mut v = buena.clone();
     v["entrada"]["properties"]["lista"] = json!({ "type": "array", "x-papel": "l",
         "items": { "type": "string", "x-recibo-de": "primera" } });
-    mal(&v, "dentro de «lista»");
+    mal(&v, "inside `lista`");
     let mut v = buena;
     v["entrada"]["properties"]["recibo"]["x-recibo-de"] = json!(1);
     mal(&v, "orden.schema.json");
