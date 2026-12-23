@@ -119,7 +119,7 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     for x in masas:
         por_cuerpo.setdefault(x.cuerpo, []).append(x)
     lineas = ['<mujoco model=' + quoteattr(f"talos-simula {nombre}") + '>',
-              " <!-- Written by the simula command of TALOS. Coordinate system of the assembly with the joints at "
+              "  <!-- Written by the simula command of TALOS. Coordinate system of the assembly with the joints at "
               "zero; m, kg, N·m, rad. One body per rigid group. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option gravity="{_v(g)}"/>',
@@ -138,7 +138,7 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     base = next(cu for cu in cuerpos.values() if cu.junta is None)
     escribir(base, "    ")
     lineas.append("  </worldbody>")
-    lineas.append(" <!-- Position actuators: forcerange = ± stall torque; kp (assumed) gives that torque at "
+    lineas.append("  <!-- Position actuators: forcerange = ± stall torque; kp (assumed) gives that torque at "
                   f"{KP_GRADOS:g}° of error. -->")
     lineas.append("  <actuator>")
     for cu in cuerpos.values():
