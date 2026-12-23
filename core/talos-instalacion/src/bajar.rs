@@ -12,7 +12,7 @@ use crate::{del_disco, Fallo};
 
 /// Argumentos: dirección y destino; sin destino solo pregunta si está.
 const PYTHON: &str = "import sys,shutil,urllib.request as u\n\
-    q=u.Request(sys.argv[1],method='GET' if len(sys.argv)>2 else 'HEAD',headers={'User-Agent':'talos-preparar'})\n\
+    q=u.Request(sys.argv[1],method='GET' if len(sys.argv)>2 else 'HEAD',headers={'User-Agent':'talos-setup'})\n\
     r=u.urlopen(q,timeout=30)\n\
     if len(sys.argv)>2:\n    with open(sys.argv[2],'wb') as f: shutil.copyfileobj(r,f)\n";
 
@@ -31,7 +31,7 @@ impl Bajador {
             .or_else(|| en_el_path("python3").map(Bajador::Python))
             .ok_or_else(|| {
                 Fallo::new(
-                    "sin_bajador",
+                    "no_downloader",
                     "Downloading what is missing needs curl, wget or python3, and this computer has none of them.",
                 )
             })
@@ -102,7 +102,7 @@ impl Bajador {
             Err(e) => e,
         };
         Err(Fallo::new(
-            "sin_red",
+            "no_network",
             format!(
                 "No network, or {} does not answer ({por}). Nothing has started downloading.",
                 sitio(url)
@@ -127,7 +127,12 @@ impl Bajador {
                 .stderr(Stdio::piped()),
         )
         .spawn()
-        .map_err(|e| Fallo::new("sin_bajador", format!("The downloader does not start: {e}")))?;
+        .map_err(|e| {
+            Fallo::new(
+                "no_downloader",
+                format!("The downloader does not start: {e}"),
+            )
+        })?;
         let estado = loop {
             match hijo.try_wait() {
                 Ok(Some(s)) => break s,
@@ -151,7 +156,7 @@ impl Bajador {
             // El parcial ya está borrado: si ni así cabe lo que faltaba, es el disco y no la red.
             if libre(carpeta).is_ok_and(|l| l < d.bytes) {
                 return Err(Fallo::new(
-                    "sin_sitio",
+                    "no_space",
                     format!(
                         "The disk filled up while downloading {}. Make room and repeat the command: what was already \
                          downloaded is reused.",
@@ -160,7 +165,7 @@ impl Bajador {
                 ));
             }
             return Err(Fallo::new(
-                "sin_red",
+                "no_network",
                 format!(
                     "The download of {} from {} was cut off ({}). Repeat the command: what was already downloaded is \
                      reused.",
@@ -173,7 +178,7 @@ impl Bajador {
         if !es_la_fijada(d, &parcial) {
             let _ = std::fs::remove_file(&parcial);
             return Err(Fallo::new(
-                "huella_distinta",
+                "different_fingerprint",
                 format!(
                     "What arrived from {} is not {} (its fingerprint does not match): it has been deleted and is not \
                      used. It may be a wifi portal or a network filter; if it happens again, report it.",

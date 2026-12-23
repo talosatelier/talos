@@ -3,21 +3,21 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// `$TALOS_ESTADO`, o `$XDG_STATE_HOME/talos`, o `~/.local/state/talos`.
+/// `$TALOS_STATE`, o `$XDG_STATE_HOME/talos`, o `~/.local/state/talos`.
 ///
-/// `TALOS_ESTADO` relativa es un error (B8): cada carpeta desde la que se lanzara tendría su propia cola y sus
+/// `TALOS_STATE` relativa es un error (B8): cada carpeta desde la que se lanzara tendría su propia cola y sus
 /// propios turnos. `XDG_STATE_HOME` relativa se ignora, como pide la especificación XDG. `Err` lleva el mensaje para
-/// quien lanza (código `carpeta_estado_invalida`).
+/// quien lanza (código `invalid_state_folder`).
 pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, String> {
     let no_vacia = |nombre: &str| var(nombre).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if let Some(ruta) = no_vacia("TALOS_ESTADO") {
+    if let Some(ruta) = no_vacia("TALOS_STATE") {
         if ruta.is_absolute() {
             return Ok(ruta);
         }
         return Err(format!(
-            "TALOS_ESTADO=“{}” is a relative path: each folder it was launched from would have its own queue and its \
+            "TALOS_STATE=“{}” is a relative path: each folder it was launched from would have its own queue and its \
              own slots. Set an absolute path outside the project folder (for example \
-             TALOS_ESTADO=\"$HOME/.local/state/talos\"; inside it, the MCP server does not start) or unset the \
+             TALOS_STATE=\"$HOME/.local/state/talos\"; inside it, the MCP server does not start) or unset the \
              variable to use $XDG_STATE_HOME/talos or ~/.local/state/talos.",
             ruta.display()
         ));
@@ -29,8 +29,8 @@ pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf,
         return Ok(casa.join(".local/state/talos"));
     }
     Err(
-        "There is no state folder: TALOS_ESTADO, XDG_STATE_HOME and HOME are missing (or are not absolute). Set \
-         TALOS_ESTADO to the absolute path of a folder to keep the jobs in."
+        "There is no state folder: TALOS_STATE, XDG_STATE_HOME and HOME are missing (or are not absolute). Set \
+         TALOS_STATE to the absolute path of a folder to keep the jobs in."
             .into(),
     )
 }
@@ -39,7 +39,7 @@ pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf,
 /// raro. `escribir`: además, que se pueda escribir en ella (para `lanzar`; `estado` solo lee).
 pub fn problema_carpeta_estado(raiz: &Path, escribir: bool) -> Option<String> {
     let r = raiz.display();
-    let otra = "or choose another one with TALOS_ESTADO (absolute path)";
+    let otra = "or choose another one with TALOS_STATE (absolute path)";
     match std::fs::symlink_metadata(raiz) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => Some(format!(
@@ -80,7 +80,7 @@ pub struct Rutas {
     pub raiz: PathBuf,
 }
 
-/// Los ficheros de un trabajo: `trabajos/<id>/…`.
+/// Los ficheros de un trabajo: `jobs/<id>/…`.
 #[derive(Debug, Clone)]
 pub struct RutasTrabajo {
     pub dir: PathBuf,
@@ -91,11 +91,11 @@ pub struct RutasTrabajo {
     pub recibo: PathBuf,
     /// Cerrojo que tiene el supervisor mientras vive. Quien lo coge con el trabajo sin recibo, lo cierra.
     pub cierre: PathBuf,
-    /// Marca de «cancelar» que deja `talos cancelar`.
+    /// Marca de «cancelar» que deja `talos cancel`.
     pub cancelar: PathBuf,
     /// Cerrojo que coge el supervisor mientras no puede escribir por disco lleno (no necesita sitio).
     pub espacio: PathBuf,
-    /// Carpeta del trabajador: escribe ahí su `recibo.json` y su `progreso.jsonl`.
+    /// Carpeta del trabajador: escribe ahí su `receipt.json` y su `progress.jsonl`.
     pub salida: PathBuf,
     /// Copias de solo lectura de las entradas, tal y como se pesaron: la carpeta base del trabajador.
     pub entradas: PathBuf,
@@ -103,23 +103,23 @@ pub struct RutasTrabajo {
     pub tmp: PathBuf,
     /// Hueco reservado al arrancar el supervisor para anotar cómo acabó sin necesitar sitio nuevo (disco lleno).
     pub reserva: PathBuf,
-    /// Ruta del ámbito del supervisor, aparte de `estado.json`: si este se daña, quien cierra sabe qué parar (B1).
+    /// Ruta del ámbito del supervisor, aparte de `status.json`: si este se daña, quien cierra sabe qué parar (B1).
     pub ambito: PathBuf,
 }
 
 impl RutasTrabajo {
     pub fn en(dir: PathBuf) -> RutasTrabajo {
         RutasTrabajo {
-            peticion: dir.join("peticion.json"),
-            estado: dir.join("estado.json"),
-            progreso: dir.join("progreso.jsonl"),
-            registro: dir.join("registro.log"),
-            recibo: dir.join("recibo.json"),
-            cierre: dir.join("cierre.lock"),
-            cancelar: dir.join("cancelar"),
-            espacio: dir.join("espacio.lock"),
-            salida: dir.join("salida"),
-            entradas: dir.join("entradas"),
+            peticion: dir.join("request.json"),
+            estado: dir.join("status.json"),
+            progreso: dir.join("progress.jsonl"),
+            registro: dir.join("log.txt"),
+            recibo: dir.join("receipt.json"),
+            cierre: dir.join("close.lock"),
+            cancelar: dir.join("cancel"),
+            espacio: dir.join("space.lock"),
+            salida: dir.join("output"),
+            entradas: dir.join("inputs"),
             tmp: dir.join("tmp"),
             reserva: dir.join("cierre.reserva"),
             ambito: dir.join("ambito"),
@@ -128,11 +128,11 @@ impl RutasTrabajo {
     }
 
     pub fn salida_recibo(&self) -> PathBuf {
-        self.salida.join("recibo.json")
+        self.salida.join("receipt.json")
     }
 
     pub fn salida_progreso(&self) -> PathBuf {
-        self.salida.join("progreso.jsonl")
+        self.salida.join("progress.jsonl")
     }
 }
 
@@ -142,7 +142,7 @@ impl Rutas {
     }
 
     pub fn trabajos(&self) -> PathBuf {
-        self.raiz.join("trabajos")
+        self.raiz.join("jobs")
     }
 
     pub fn trabajo(&self, id: &str) -> RutasTrabajo {
@@ -150,7 +150,7 @@ impl Rutas {
     }
 
     pub fn turnos(&self) -> PathBuf {
-        self.raiz.join("turnos")
+        self.raiz.join("slots")
     }
 
     pub fn turno(&self, k: u32) -> PathBuf {
@@ -174,7 +174,7 @@ mod pruebas {
     #[test]
     fn talos_estado_manda_sobre_xdg_y_home() {
         let r = carpeta_estado(con(&[
-            ("TALOS_ESTADO", "/e"),
+            ("TALOS_STATE", "/e"),
             ("XDG_STATE_HOME", "/x"),
             ("HOME", "/h"),
         ]));
@@ -184,7 +184,7 @@ mod pruebas {
     #[test]
     fn talos_estado_relativa_es_un_error_que_dice_que_poner() {
         for relativa in ["est", "./est", "../est", "~/est"] {
-            let e = carpeta_estado(con(&[("TALOS_ESTADO", relativa), ("HOME", "/h")])).unwrap_err();
+            let e = carpeta_estado(con(&[("TALOS_STATE", relativa), ("HOME", "/h")])).unwrap_err();
             assert!(e.contains(relativa) && e.contains("absolute path"), "{e}");
             // R1: el ejemplo no puede llevarla dentro del proyecto (la raíz de serie del servidor MCP).
             assert!(!e.contains("$PWD"), "{e}");
@@ -197,7 +197,7 @@ mod pruebas {
         assert_eq!(r.unwrap(), PathBuf::from("/x/talos"));
         let r = carpeta_estado(con(&[("XDG_STATE_HOME", "relativa"), ("HOME", "/h")]));
         assert_eq!(r.unwrap(), PathBuf::from("/h/.local/state/talos"));
-        let r = carpeta_estado(con(&[("TALOS_ESTADO", ""), ("HOME", "/h")]));
+        let r = carpeta_estado(con(&[("TALOS_STATE", ""), ("HOME", "/h")]));
         assert_eq!(r.unwrap(), PathBuf::from("/h/.local/state/talos"));
     }
 

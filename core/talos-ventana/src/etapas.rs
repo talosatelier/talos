@@ -1,13 +1,13 @@
-//! Las cinco etapas de un proyecto (`talos etapas <proyecto>`, D-096, `contracts/nucleo/etapas.schema.json`): encargo,
+//! Las cinco etapas de un proyecto (`talos stages <proyecto>`, D-096, `contracts/core/stages.schema.json`): encargo,
 //! forma, piezas, conjunto e informe, con el estado de cada una **calculado** con los ficheros de hoy.
 //!
 //! - Las de recibos (3 y 4) están hechas si cada orden de la cadena tiene, para cada pieza o conjunto, un recibo
 //!   publicado, al día y de la versión de hoy en «pasa» o «a mirar», y ninguno más que diga otra cosa (D-081). El cotejo
 //!   es el de la ventana ([`crate::recibos`], [`crate::conjuntos`]); aquí no hay otro.
-//! - Las de la persona (1, 2 y 5) lo están con su «vale» en la sección «Vales» de `PROYECTO.md`, que lleva la huella de
+//! - Las de la persona (1, 2 y 5) lo están con su «vale» en la sección «Sign-offs» de `PROJECT.md`, que lleva la huella de
 //!   lo que cubre: si cambia un fichero, la huella es otra y el vale deja de contar, sin que nadie lo apunte.
 //!
-//! Solo lee. Quién escribió un «vale» no se puede saber todavía: va dicho en `no_comprobado`.
+//! Solo lee. Quién escribió un «vale» no se puede saber todavía: va dicho en `not_checked`.
 
 mod ficheros;
 mod sueltos;
@@ -25,26 +25,26 @@ use crate::conjuntos;
 use crate::proyecto::{Fallo, Lectura, Proyecto};
 use crate::recibos::{self, Cadena, ReciboDelProyecto, CADENA_CONJUNTO, CADENA_PIEZA};
 
-pub const FORMATO_ETAPAS: &str = "talos-etapas/1";
-pub const PAGINA: &str = "PROYECTO.md";
-pub const INFORME: &str = "INFORME.md";
+pub const FORMATO_ETAPAS: &str = "talos-stages/1";
+pub const PAGINA: &str = "PROJECT.md";
+pub const INFORME: &str = "REPORT.md";
 /// Lo que puede ocupar la página: es lo que lee cada agente nuevo.
 pub const PAGINA_LINEAS_MAX: usize = 60;
 const PAGINA_BYTES_MAX: u64 = 1 << 20;
-const TITULO_VALES: &str = "## Vales";
-const SIN_RELLENAR: &str = "<rellenar";
+const TITULO_VALES: &str = "## Sign-offs";
+const SIN_RELLENAR: &str = "<fill in";
 /// Lo que no comprueba: va en cada respuesta.
 const NO_COMPROBADO: [&str; 2] = [
-    "A sign-off (`vale`) is a line in PROYECTO.md: TALOS cannot tell whether the person or an agent wrote it.",
-    "`hecha` in stages 3 and 4 does not remove what the receipts leave to review (`a_mirar`) or what they do not \
-     cover (alcance.no_cubre): that goes in the report.",
+    "A sign-off (`sign_off`) is a line in PROJECT.md: TALOS cannot tell whether the person or an agent wrote it.",
+    "`done` in stages 3 and 4 does not remove what the receipts leave to review (`to_review`) or what they do not \
+     cover (scope.does_not_cover): that goes in the report.",
 ];
 
 fn motivo(codigo: &str, texto: impl Into<String>) -> Value {
-    json!({ "codigo": codigo, "texto": texto.into() })
+    json!({ "code": codigo, "text": texto.into() })
 }
 
-/// Un «vale» de la sección «Vales»: `- 1 Encargo: vale de Ale, 2026-12-19, huella 3f2a9c0d1b7e`.
+/// Un «vale» de la sección «Sign-offs»: `- 1 Brief: sign-off by Ale, 2026-12-19, fingerprint 3f2a9c0d1b7e`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vale {
     pub quien: String,
@@ -56,11 +56,11 @@ pub struct Vale {
 pub enum LineaDeVale {
     SinVale,
     Vale(Vale),
-    /// Escrita, pero no con la forma que da `talos etapas`; o dos líneas para la misma etapa.
+    /// Escrita, pero no con la forma que da `talos stages`; o dos líneas para la misma etapa.
     Ilegible,
 }
 
-/// Lo que se lee de `PROYECTO.md`: el encargo (todo lo de antes de «Vales») y los vales, por número de etapa.
+/// Lo que se lee de `PROJECT.md`: el encargo (todo lo de antes de «Sign-offs») y los vales, por número de etapa.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pagina {
     pub encargo: String,
@@ -71,11 +71,13 @@ pub struct Pagina {
 
 fn vale_de(texto: &str) -> LineaDeVale {
     let texto = texto.trim();
-    if texto.is_empty() || texto.starts_with("sin vale") {
+    if texto.is_empty() || texto.starts_with("no sign-off") {
         return LineaDeVale::SinVale;
     }
     let leer = || {
-        let (resto, huella) = texto.strip_prefix("vale de ")?.rsplit_once(", huella ")?;
+        let (resto, huella) = texto
+            .strip_prefix("sign-off by ")?
+            .rsplit_once(", fingerprint ")?;
         let (quien, fecha) = resto.rsplit_once(", ")?;
         let huella = huella.trim().trim_matches('`');
         let es_fecha = fecha.len() == 10
@@ -104,7 +106,7 @@ pub fn leer_pagina(texto: &str) -> Pagina {
     let mut vales = BTreeMap::new();
     if let Some(i) = corte {
         for l in lineas[i + 1..].iter().take_while(|l| !l.starts_with("## ")) {
-            // «- 1 Encargo: …»: el número manda; el nombre es para quien lee.
+            // «- 1 Brief: …»: el número manda; el nombre es para quien lee.
             let Some((numero, resto)) = l
                 .strip_prefix("- ")
                 .and_then(|l| l.split_once(' '))
@@ -183,7 +185,7 @@ impl Comprobacion {
     fn con_motivo(&self, codigos: &[&str]) -> bool {
         self.motivo
             .as_ref()
-            .is_some_and(|m| codigos.contains(&texto_de(m, "codigo")))
+            .is_some_and(|m| codigos.contains(&texto_de(m, "code")))
     }
 
     fn a_json(&self) -> Value {
@@ -195,13 +197,13 @@ impl Comprobacion {
                 .unwrap_or(Value::Null)
         };
         json!({
-            "orden": self.orden,
-            "sobre": self.sobre,
-            "hecha": self.motivo.is_none(),
-            "veredicto": campo("veredicto"),
-            "codigo": campo("codigo"),
-            "recibo": campo("ruta"),
-            "motivo": self.motivo,
+            "command": self.orden,
+            "target": self.sobre,
+            "done": self.motivo.is_none(),
+            "verdict": campo("verdict"),
+            "code": campo("code"),
+            "receipt": campo("path"),
+            "reason": self.motivo,
         })
     }
 }
@@ -212,40 +214,40 @@ fn texto_de<'a>(v: &'a Value, campo: &str) -> &'a str {
 
 /// Publicado y al día de verdad: hay al menos una entrada y todas lo confirman (D-081).
 fn cuenta(f: &Value) -> bool {
-    f["cotejo"] == "publicado"
-        && f["al_dia"] == true
-        && f["entradas"]
+    f["cross_check"] == "published"
+        && f["up_to_date"] == true
+        && f["inputs"]
             .as_array()
-            .is_some_and(|e| !e.is_empty() && e.iter().all(|e| e["al_dia"] == true))
+            .is_some_and(|e| !e.is_empty() && e.iter().all(|e| e["up_to_date"] == true))
 }
 
 /// Por qué un recibo que no cuenta no cuenta.
 fn motivo_de_no_contar(f: &Value) -> Value {
-    match texto_de(f, "cotejo") {
-        "no_cabe" => motivo(
-            "no_cabe",
+    match texto_de(f, "cross_check") {
+        "too_large" => motivo(
+            "too_large",
             "It was not read: the project's receipts go over the read limit.",
         ),
-        _ if f["al_dia"] != true => {
-            let cambiados: Vec<&str> = f["entradas"]
+        _ if f["up_to_date"] != true => {
+            let cambiados: Vec<&str> = f["inputs"]
                 .as_array()
                 .map_or(&[][..], Vec::as_slice)
                 .iter()
-                .filter(|e| e["al_dia"] != true)
-                .map(|e| texto_de(e, "ruta"))
+                .filter(|e| e["up_to_date"] != true)
+                .map(|e| texto_de(e, "path"))
                 .collect();
             motivo(
-                "caducado",
+                "out_of_date",
                 format!("Changed since the receipt: {}.", cambiados.join(", ")),
             )
         }
         c => motivo(
-            "sin_contrastar",
+            "not_checked",
             match c {
-                "distinto" => {
+                "different" => {
                     "It is not the same as the receipt the command published in the state folder."
                 }
-                "sin_estado" => "There is no state folder to compare it with.",
+                "no_state_folder" => "There is no state folder to compare it with.",
                 _ => "Its job is not in the state folder: there is no way to know whether TALOS published it.",
             },
         ),
@@ -265,69 +267,73 @@ fn comprobar(orden: &str, sobre: &str, filas: Vec<&Value>, falta: bool) -> Compr
         return hecha(
             None,
             Some(motivo(
-                "sin_recibo",
-                format!("There is no {orden} receipt in recibos/."),
+                "no_receipt",
+                format!("There is no {orden} receipt in receipts/."),
             )),
         );
     };
     let validas: Vec<&Value> = filas.iter().copied().filter(|f| cuenta(f)).collect();
     if falta || validas.is_empty() {
-        let sin_leer = filas.iter().copied().find(|f| f["cotejo"] == "no_cabe");
+        let sin_leer = filas
+            .iter()
+            .copied()
+            .find(|f| f["cross_check"] == "too_large");
         let f = sin_leer.unwrap_or(reciente);
         return hecha(Some(f), Some(motivo_de_no_contar(f)));
     }
-    let veredictos: BTreeSet<&str> = validas.iter().map(|f| texto_de(f, "veredicto")).collect();
+    let veredictos: BTreeSet<&str> = validas.iter().map(|f| texto_de(f, "verdict")).collect();
     if veredictos.len() > 1 {
         let cada_uno: Vec<String> = validas
             .iter()
-            .map(|f| format!("{}: {}", texto_de(f, "ruta"), texto_de(f, "veredicto")))
+            .map(|f| format!("{}: {}", texto_de(f, "path"), texto_de(f, "verdict")))
             .collect();
         return hecha(
             Some(validas[0]),
             Some(motivo(
-                "no_coinciden",
+                "do_not_match",
                 format!(
                     "There are {} up-to-date receipts that do not say the same ({}). If one was asked for with other \
-                     arguments, take it out of recibos/ and say so in the report.",
+                     arguments, take it out of receipts/ and say so in the report.",
                     validas.len(),
                     cada_uno.join("; ")
                 ),
             )),
         );
     }
-    let de_hoy = |f: &Value| f["version_hoy"].is_string() && f["version_hoy"] == f["version_orden"];
+    let de_hoy =
+        |f: &Value| f["version_now"].is_string() && f["version_now"] == f["command_version"];
     let Some(f) = validas.iter().copied().find(|f| de_hoy(f)) else {
         let f = validas[0];
         return hecha(
             Some(f),
             Some(motivo(
-                "version_anterior",
+                "older_version",
                 format!(
                     "It is from {orden} {}; today's is {}: it has to be run again.",
-                    texto_de(f, "version_orden"),
-                    texto_de(f, "version_hoy")
+                    texto_de(f, "command_version"),
+                    texto_de(f, "version_now")
                 ),
             )),
         );
     };
-    let veredicto = texto_de(f, "veredicto");
+    let veredicto = texto_de(f, "verdict");
     let porque = match veredicto {
-        // D-047: medir sin el laminado da la geometría y no la masa, que es lo que pide `simula`.
-        "pasa" | "a_mirar" if f["codigo"] == "medido_sin_masa" => Some(motivo(
-            "sin_masa",
-            "It is a measurement without the mass: repeat it with this part's se_imprime receipt in `impresion`.",
+        // D-047: medir sin el laminado da la geometría y no la masa, que es lo que pide `simulate`.
+        "passes" | "to_review" if f["code"] == "measured_without_mass" => Some(motivo(
+            "no_mass",
+            "It is a measurement without the mass: repeat it with this part's prints receipt in `print_receipt`.",
         )),
-        "pasa" | "a_mirar" if f["completo"] == true => None,
-        "pasa" | "a_mirar" => Some(motivo(
-            "incompleto",
-            "The command did not look at the whole input (completo: false).",
+        "passes" | "to_review" if f["complete"] == true => None,
+        "passes" | "to_review" => Some(motivo(
+            "incomplete",
+            "The command did not look at the whole input (complete: false).",
         )),
-        "falla" | "no_evaluable" | "rechazado" => Some(motivo(
+        "fails" | "not_evaluable" | "rejected" => Some(motivo(
             veredicto,
-            format!("{}: {}", texto_de(f, "codigo"), texto_de(f, "mensaje")),
+            format!("{}: {}", texto_de(f, "code"), texto_de(f, "message")),
         )),
         otro => Some(motivo(
-            "veredicto_desconocido",
+            "unknown_verdict",
             format!("The receipt says “{otro}”, which is not a verdict."),
         )),
     };
@@ -343,25 +349,25 @@ fn lista<'a>(v: &'a Value, campo: &str) -> &'a [Value] {
 /// Las comprobaciones de `ordenes` sobre lo que diga `es` (la pieza `id` o el conjunto), con la lista de §4.4.
 fn de_la_lista(l: &Value, ordenes: &[&str], pieza: Option<&str>, sobre: &str) -> Vec<Comprobacion> {
     let es = |s: &Value| match pieza {
-        Some(id) => s["tipo"] == "pieza" && s["pieza"] == id,
-        None => s["tipo"] == "conjunto",
+        Some(id) => s["type"] == "part" && s["part"] == id,
+        None => s["type"] == "assembly",
     };
     ordenes
         .iter()
         .map(|orden| {
-            let filas = lista(l, "recibos")
+            let filas = lista(l, "receipts")
                 .iter()
-                .filter(|f| f["orden"] == *orden && es(&f["sobre"]))
+                .filter(|f| f["command"] == *orden && es(&f["target"]))
                 .collect();
-            let falta = lista(l, "faltan")
+            let falta = lista(l, "missing")
                 .iter()
-                .any(|f| f["orden"] == *orden && es(&f["sobre"]));
+                .any(|f| f["command"] == *orden && es(&f["target"]));
             comprobar(orden, sobre, filas, falta)
         })
         .collect()
 }
 
-/// `aguanta` solo cierra con las cargas que publicó la `simula` que cuenta (`datos.cargas.sha256` de su recibo): con las
+/// `holds` solo cierra con las cargas que publicó la `simulate` que cuenta (`datos.cargas.sha256` de su recibo): con las
 /// de otra, o tocadas a mano, el recibo es de verdad y contesta a otra pregunta.
 fn exigir_las_cargas_de_simula(comprobaciones: &mut [Comprobacion], suyos: &[ReciboDelProyecto]) {
     let hecha = |orden: &str| {
@@ -369,50 +375,50 @@ fn exigir_las_cargas_de_simula(comprobaciones: &mut [Comprobacion], suyos: &[Rec
             .iter()
             .position(|c| c.orden == orden && c.motivo.is_none())
     };
-    let (Some(s), Some(a)) = (hecha("simula"), hecha("aguanta")) else {
+    let (Some(s), Some(a)) = (hecha("simulate"), hecha("holds")) else {
         return;
     };
     let ruta = |i: usize| {
         let f: &Comprobacion = &comprobaciones[i];
-        f.fila.as_ref().map_or("?", |f| texto_de(f, "ruta"))
+        f.fila.as_ref().map_or("?", |f| texto_de(f, "path"))
     };
     let publicadas = suyos
         .iter()
         .find(|r| r.ruta == ruta(s))
-        .and_then(|r| r.valor.pointer("/datos/cargas/sha256"))
+        .and_then(|r| r.valor.pointer("/data/loads/sha256"))
         .and_then(Value::as_str);
     let usadas = comprobaciones[a]
         .fila
         .iter()
-        .flat_map(|f| lista(f, "entradas"))
-        .find(|e| e["papel"] == "cargas");
-    if publicadas.is_some() && usadas.map(|e| e["sha256_recibo"].as_str()) == Some(publicadas) {
+        .flat_map(|f| lista(f, "inputs"))
+        .find(|e| e["role"] == "loads");
+    if publicadas.is_some() && usadas.map(|e| e["sha256_in_receipt"].as_str()) == Some(publicadas) {
         return;
     }
     let texto = format!(
-        "Its loads ({}) are not the ones published by {}, which is the simula that counts: copy those \
-         (`salida/cargas.json` of its job) and repeat aguanta.",
-        usadas.map_or("?", |e| texto_de(e, "ruta")),
+        "Its loads ({}) are not the ones published by {}, which is the simulate that counts: copy those \
+         (`output/loads.json` of its job) and repeat holds.",
+        usadas.map_or("?", |e| texto_de(e, "path")),
         ruta(s)
     );
-    comprobaciones[a].motivo = Some(motivo("cargas_de_otra_simula", texto));
+    comprobaciones[a].motivo = Some(motivo("loads_of_another_simulation", texto));
 }
 
 /// Lo que TALOS no sabe comprobar de un conjunto, con el código que lo dice y si es por llevar una pieza de malla (con
 /// todo en STEP, el mismo código es un fichero roto). Nada que cambie el agente lo arregla sin cambiar lo que se pidió.
 const NO_SE_PUEDE: [(&str, &str, bool); 3] = [
-    ("encaja", "malla_no_evaluable", true),
-    ("simula", "solido_ilegible", true),
-    ("simula", "sin_juntas", false),
+    ("fits", "mesh_not_evaluable", true),
+    ("simulate", "unreadable_solid", true),
+    ("simulate", "no_joints", false),
 ];
-const NO_SE_PUEDE_COMPROBAR: &str = "no_se_puede_comprobar";
+const NO_SE_PUEDE_COMPROBAR: &str = "cannot_be_checked";
 
 /// Marca las comprobaciones de un conjunto que TALOS no sabe hacer, solo con el recibo que lo dice delante (D-122). Sin
-/// cargas de `simula` tampoco hay `aguanta`.
+/// cargas de `simulate` tampoco hay `holds`.
 fn marcar_lo_que_no_se_puede(comprobaciones: &mut [Comprobacion], con_malla: bool) {
     let no_se_puede = |c: &Comprobacion| {
-        let codigo = c.fila.as_ref().map(|f| texto_de(f, "codigo"));
-        c.con_motivo(&["rechazado", "no_evaluable"])
+        let codigo = c.fila.as_ref().map(|f| texto_de(f, "code"));
+        c.con_motivo(&["rejected", "not_evaluable"])
             && NO_SE_PUEDE.iter().any(|(orden, cod, por_malla)| {
                 c.orden == *orden && codigo == Some(*cod) && (con_malla || !por_malla)
             })
@@ -421,17 +427,17 @@ fn marcar_lo_que_no_se_puede(comprobaciones: &mut [Comprobacion], con_malla: boo
     for c in comprobaciones.iter_mut() {
         let porque = if no_se_puede(c) {
             let f = c.fila.as_ref().expect("its receipt says so");
-            let codigo = texto_de(f, "codigo").to_string();
-            let dicho = format!("({codigo}): {}", texto_de(f, "mensaje"));
-            if c.orden == "simula" {
+            let codigo = texto_de(f, "code").to_string();
+            let dicho = format!("({codigo}): {}", texto_de(f, "message"));
+            if c.orden == "simulate" {
                 sin_simula = Some(codigo);
             }
             dicho
         } else if let (Some(codigo), true) = (
             &sin_simula,
-            c.orden == "aguanta" && c.con_motivo(&["sin_recibo", "caducado", "rechazado"]),
+            c.orden == "holds" && c.con_motivo(&["no_receipt", "out_of_date", "rejected"]),
         ) {
-            format!("({codigo} in simula): without its loads there is nothing to do it with.")
+            format!("({codigo} in simulate): without its loads there is nothing to do it with.")
         } else {
             continue;
         };
@@ -446,13 +452,13 @@ fn marcar_lo_que_no_se_puede(comprobaciones: &mut [Comprobacion], con_malla: boo
 
 /// La línea con la que el informe dice que una comprobación no se ha hecho.
 fn linea_sin_comprobar(c: &Comprobacion) -> String {
-    format!("- Sin comprobar: {} sobre {}", c.orden, c.sobre)
+    format!("- Not checked: {} on {}", c.orden, c.sobre)
 }
 
-/// Un recibo que se apoya en otro (`medir` en el de `se_imprime`; `simula` y `aguanta`, en los de las piezas; `aguanta`,
-/// en el de `simula`) solo cuenta si ese otro cuenta. Que lo publicara el núcleo lo mira ya cada orden al recibirlo
+/// Un recibo que se apoya en otro (`medir` en el de `se_imprime`; `simulate` y `holds`, en los de las piezas; `holds`,
+/// en el de `simulate`) solo cuenta si ese otro cuenta. Que lo publicara el núcleo lo mira ya cada orden al recibirlo
 /// (D-140); aquí, además, que esté al día con los ficheros de hoy. Qué entradas son recibos lo dice la declaración de la
-/// orden (`x-recibo-de`). `cuentan`: la huella de los que sí.
+/// orden (`x-receipt-of`). `cuentan`: la huella de los que sí.
 fn exigir_recibos_que_cuentan(
     comprobaciones: &mut [Comprobacion],
     ordenes: &[Orden],
@@ -462,17 +468,17 @@ fn exigir_recibos_que_cuentan(
         let ajenos: Vec<&str> = c
             .fila
             .iter()
-            .flat_map(|f| lista(f, "entradas"))
+            .flat_map(|f| lista(f, "inputs"))
             .filter(|e| {
                 let orden = ordenes.iter().find(|o| o.declaracion.nombre == c.orden);
-                orden.is_some_and(|o| o.recibo_de(texto_de(e, "papel")).is_some())
+                orden.is_some_and(|o| o.recibo_de(texto_de(e, "role")).is_some())
             })
-            .filter(|e| !cuentan.contains(texto_de(e, "sha256_recibo")))
-            .map(|e| texto_de(e, "ruta"))
+            .filter(|e| !cuentan.contains(texto_de(e, "sha256_in_receipt")))
+            .map(|e| texto_de(e, "path"))
             .collect();
         if !ajenos.is_empty() {
             c.motivo = Some(motivo(
-                "recibo_que_no_cuenta",
+                "receipt_that_does_not_count",
                 format!(
                     "It was made with receipts that are not the published, up-to-date ones of their check ({}): \
                      repeat it with those.",
@@ -504,7 +510,7 @@ fn lo_que_no_es_de_serie(
 ) -> Vec<Value> {
     let aviso = |c: &Comprobacion| -> Option<Value> {
         let fila = c.fila.as_ref().filter(|f| cuenta(f))?;
-        let ruta = texto_de(fila, "ruta");
+        let ruta = texto_de(fila, "path");
         let recibo = &suyos.iter().find(|r| r.ruta == ruta)?.valor;
         let orden = ordenes.iter().find(|o| o.declaracion.nombre == c.orden)?;
         let dichos: Vec<String> = no_de_serie(recibo, orden)
@@ -513,7 +519,7 @@ fn lo_que_no_es_de_serie(
             .collect();
         (!dichos.is_empty()).then(|| {
             motivo(
-                "no_de_serie",
+                "non_default",
                 format!(
                     "{ruta} was not asked for with the defaults: {}. It goes in the report.",
                     dichos.join("; ")
@@ -527,7 +533,7 @@ fn lo_que_no_es_de_serie(
 /// Un argumento de [`no_de_serie`] en una frase, con lo que el recibo diga de él en sus `datos`, si se guarda
 /// ([`recibos::valor_ligero`]).
 fn un_cambio(m: &Value, recibo: &Value) -> String {
-    let dentro = m["en"]
+    let dentro = m["at"]
         .as_str()
         .and_then(|en| recibo.pointer(&format!("/{}", en.replace('.', "/"))));
     let mas = match dentro {
@@ -535,7 +541,7 @@ fn un_cambio(m: &Value, recibo: &Value) -> String {
         Some(Value::Object(ajustes)) => ajustes
             .iter()
             .map(|(k, x)| {
-                let (nuevo, proyecto) = (legible(&x["nuevo"]), legible(&x["proyecto"]));
+                let (nuevo, proyecto) = (legible(&x["new"]), legible(&x["project"]));
                 format!("{k}: {nuevo} (the project's, {proyecto})")
             })
             .collect::<Vec<_>>()
@@ -543,14 +549,14 @@ fn un_cambio(m: &Value, recibo: &Value) -> String {
         Some(Value::Array(frases)) => frases.iter().map(legible).collect::<Vec<_>>().join(", "),
         _ => String::new(),
     };
-    let argumento = texto_de(m, "argumento");
-    let Some(valor) = m.get("valor") else {
+    let argumento = texto_de(m, "argument");
+    let Some(valor) = m.get("value") else {
         return format!("`{argumento}` {mas}");
     };
     let dicho = format!(
         "`{argumento}` {} (default, {})",
         legible(valor),
-        legible(&m["de_serie"])
+        legible(&m["default"])
     );
     match mas.is_empty() {
         true => dicho,
@@ -560,9 +566,9 @@ fn un_cambio(m: &Value, recibo: &Value) -> String {
 
 /// Lo que tiene el proyecto, leído una vez.
 struct Contenido {
-    /// Ficheros `talos-conjunto/1` de la raíz.
+    /// Ficheros `talos-assembly/1` de la raíz.
     conjuntos: Vec<String>,
-    /// Los sólidos que nombran los conjuntos o, si no hay ninguno, los de `piezas/`.
+    /// Los sólidos que nombran los conjuntos o, si no hay ninguno, los de `parts/`.
     solidos: BTreeSet<String>,
     /// Las fichas que nombran los conjuntos.
     fichas: BTreeSet<String>,
@@ -570,7 +576,7 @@ struct Contenido {
     de_conjunto: Vec<Comprobacion>,
     /// Los ficheros de la raíz que no se leen y pueden ser un conjunto: motivos de la etapa 4.
     sin_leer: Vec<Value>,
-    /// Las piezas de `piezas/` que, mientras haya alguno sin leer, no se sabe si son de él.
+    /// Las piezas de `parts/` que, mientras haya alguno sin leer, no se sabe si son de él.
     sin_saber: Vec<Value>,
     avisos: Vec<Value>,
 }
@@ -578,10 +584,10 @@ struct Contenido {
 /// Parte los avisos de la lista de §4.2: los de un fichero que puede ser un conjunto y no se lee (o es un conjunto con
 /// un nombre que no vale) son motivos; los de un fichero oculto, solo avisos.
 fn conjuntos_sin_leer(raiz: &Value) -> (Vec<Value>, Vec<Value>) {
-    let (ocultos, visibles): (Vec<&Value>, Vec<&Value>) = lista(raiz, "avisos")
+    let (ocultos, visibles): (Vec<&Value>, Vec<&Value>) = lista(raiz, "warnings")
         .iter()
-        .partition(|a| texto_de(a, "ruta").starts_with('.'));
-    let dicho = |a: &Value| format!("{}: {}", texto_de(a, "ruta"), texto_de(a, "texto"));
+        .partition(|a| texto_de(a, "path").starts_with('.'));
+    let dicho = |a: &Value| format!("{}: {}", texto_de(a, "path"), texto_de(a, "text"));
     (
         visibles
             .into_iter()
@@ -590,12 +596,12 @@ fn conjuntos_sin_leer(raiz: &Value) -> (Vec<Value>, Vec<Value>) {
                     "{} It may be an assembly: fix it or take it out of the project root.",
                     dicho(a)
                 );
-                motivo("conjunto_sin_leer", texto)
+                motivo("assembly_not_read", texto)
             })
             .collect(),
         ocultos
             .into_iter()
-            .map(|a| motivo(texto_de(a, "codigo"), dicho(a)))
+            .map(|a| motivo(texto_de(a, "code"), dicho(a)))
             .collect(),
     )
 }
@@ -609,10 +615,10 @@ fn contenido(p: &Proyecto, ordenes: &[Orden]) -> Result<Contenido, Fallo> {
     let (mut rutas, mut de_conjunto) = (Vec::new(), Vec::new());
     let mut cuentan = BTreeSet::new();
     fn los_que_cuentan(l: &Value) -> impl Iterator<Item = &Value> {
-        lista(l, "recibos").iter().filter(|f| cuenta(f))
+        lista(l, "receipts").iter().filter(|f| cuenta(f))
     }
     let id_de = |f: &Value| texto_de(f, "id").to_string();
-    for c in lista(&raiz, "conjuntos") {
+    for c in lista(&raiz, "assemblies") {
         let id = texto_de(c, "id");
         let mut lectura = Lectura::default();
         let leido = conjuntos::leer(p, &mut lectura, id)?;
@@ -620,9 +626,9 @@ fn contenido(p: &Proyecto, ordenes: &[Orden]) -> Result<Contenido, Fallo> {
             solidos.extend(solido.map(str::to_string));
         }
         fichas.extend(
-            lista(&leido.valor, "componentes")
+            lista(&leido.valor, "components")
                 .iter()
-                .filter_map(|c| c.get("ficha").and_then(Value::as_str))
+                .filter_map(|c| c.get("datasheet").and_then(Value::as_str))
                 .map(str::to_string),
         );
         // Lo mismo que `conjuntos::recibos_de`, con los recibos a mano.
@@ -630,7 +636,7 @@ fn contenido(p: &Proyecto, ordenes: &[Orden]) -> Result<Contenido, Fallo> {
         let suyos = recibos::cargar(p, &mut lectura, &cadena, None, &mut de_carga)?;
         let l = recibos::lista(p, id, &cadena, &suyos, de_carga);
         let mut suyas = de_la_lista(&l, &CADENA_CONJUNTO, None, &leido.ruta);
-        let de_su_cadena = |f: &&Value| CADENA_CONJUNTO.contains(&texto_de(f, "orden"));
+        let de_su_cadena = |f: &&Value| CADENA_CONJUNTO.contains(&texto_de(f, "command"));
         cuentan.extend(los_que_cuentan(&l).filter(de_su_cadena).map(id_de));
         exigir_las_cargas_de_simula(&mut suyas, &suyos);
         let con_malla = leido
@@ -642,19 +648,19 @@ fn contenido(p: &Proyecto, ordenes: &[Orden]) -> Result<Contenido, Fallo> {
         de_conjunto.extend(suyas);
         rutas.push(leido.ruta);
     }
-    let en_piezas = ficheros_de(p, "piezas", |n| acaba_en(n, &[".step", ".stp", ".stl"]));
+    let en_piezas = ficheros_de(p, "parts", |n| acaba_en(n, &[".step", ".stp", ".stl"]));
     if rutas.is_empty() {
         solidos.extend(en_piezas);
     } else {
         for suelta in en_piezas.iter().filter(|s| !solidos.contains(*s)) {
             if sin_leer.is_empty() {
                 avisos.push(motivo(
-                    "pieza_suelta",
+                    "loose_part",
                     format!("{suelta} is not in any assembly: it is not counted."),
                 ));
             } else {
                 sin_saber.push(motivo(
-                    "conjunto_sin_leer",
+                    "assembly_not_read",
                     format!(
                         "{suelta} is not in any of the assemblies that can be read, and there is one that cannot \
                          (stage 4): it may belong to that one."
@@ -702,7 +708,7 @@ struct Etapa {
     nombre: &'static str,
     quien: &'static str,
     motivos: Vec<Value>,
-    /// Lo demás de su objeto: de la persona, `ficheros`, `huella`, `vale` y `apunta`; de recibos, `comprobaciones`.
+    /// Lo demás de su objeto: de la persona, `ficheros`, `huella`, `vale` y `line_to_add`; de recibos, `comprobaciones`.
     resto: Map<String, Value>,
     /// Todo lo que le falta es lo que TALOS no sabe comprobar: se queda pendiente y no le toca a nadie.
     sin_salida: bool,
@@ -716,25 +722,29 @@ impl Etapa {
     fn tiene(&self, codigos: &[&str]) -> bool {
         self.motivos
             .iter()
-            .any(|m| codigos.contains(&texto_de(m, "codigo")))
+            .any(|m| codigos.contains(&texto_de(m, "code")))
     }
 
     /// `true` si lo único que le falta es el vale de la persona.
     fn solo_el_vale(&self) -> bool {
-        self.quien == "persona"
+        self.quien == "person"
             && self.motivos.iter().all(|m| {
-                ["sin_vale", "vale_de_otra_version", "vale_ilegible"]
-                    .contains(&texto_de(m, "codigo"))
+                [
+                    "no_sign_off",
+                    "sign_off_of_another_version",
+                    "unreadable_sign_off",
+                ]
+                .contains(&texto_de(m, "code"))
             })
     }
 
     fn a_json(&self) -> Value {
         let mut v = json!({
-            "numero": self.numero,
-            "nombre": self.nombre,
-            "quien": self.quien,
-            "estado": if self.hecha() { "hecha" } else { "pendiente" },
-            "motivos": self.motivos,
+            "number": self.numero,
+            "name": self.nombre,
+            "who": self.quien,
+            "status": if self.hecha() { "done" } else { "pending" },
+            "reasons": self.motivos,
         });
         for (k, x) in &self.resto {
             v[k] = x.clone();
@@ -756,7 +766,7 @@ fn de_la_persona(
     let sin_vales = |codigo, texto| Etapa {
         numero,
         nombre,
-        quien: "persona",
+        quien: "person",
         motivos: vec![motivo(codigo, texto)],
         resto: Map::new(),
         sin_salida: false,
@@ -765,13 +775,13 @@ fn de_la_persona(
         LaPagina::Leida(p) => p,
         LaPagina::NoEsta => {
             return sin_vales(
-                "sin_pagina",
+                "no_page",
                 format!("The project has no {PAGINA}: no stages for the person."),
             )
         }
         LaPagina::NoSeLee(porque) => {
             return sin_vales(
-                "pagina_sin_leer",
+                "page_not_read",
                 format!(
                     "{PAGINA} is there and cannot be read ({porque}): until it can be read, neither the brief nor \
                      the sign-offs count."
@@ -784,10 +794,10 @@ fn de_la_persona(
     let mut vale = Value::Null;
     match pagina.vales.get(&numero) {
         Some(LineaDeVale::Vale(v)) => {
-            vale = json!({ "quien": v.quien, "fecha": v.fecha, "huella": v.huella });
+            vale = json!({ "who": v.quien, "date": v.fecha, "fingerprint": v.huella });
             if v.huella != hoy {
                 motivos.push(motivo(
-                    "vale_de_otra_version",
+                    "sign_off_of_another_version",
                     format!(
                         "The sign-off by {} ({}) is for another version: something it covers has changed since then.",
                         v.quien, v.fecha
@@ -796,31 +806,28 @@ fn de_la_persona(
             }
         }
         Some(LineaDeVale::Ilegible) => motivos.push(motivo(
-            "vale_ilegible",
-            format!("Its line under «Vales» in {PAGINA} cannot be understood: paste the one in `apunta`, only once."),
+            "unreadable_sign_off",
+            format!("Its line under «Sign-offs» in {PAGINA} cannot be understood: paste the one in `line_to_add`, only once."),
         )),
         Some(LineaDeVale::SinVale) | None => {
-            motivos.push(motivo("sin_vale", "The person has not given their sign-off."))
+            motivos.push(motivo("no_sign_off", "The person has not given their sign-off."))
         }
     }
-    resto.insert(
-        "ficheros".into(),
-        json!(ficheros.keys().collect::<Vec<_>>()),
-    );
-    resto.insert("huella".into(), json!(hoy));
-    resto.insert("vale".into(), vale);
+    resto.insert("files".into(), json!(ficheros.keys().collect::<Vec<_>>()));
+    resto.insert("fingerprint".into(), json!(hoy));
+    resto.insert("sign_off".into(), vale);
     if listo && !motivos.is_empty() {
         resto.insert(
-            "apunta".into(),
+            "line_to_add".into(),
             json!(format!(
-                "- {numero} {nombre}: vale de <quién>, <AAAA-MM-DD>, huella {hoy}"
+                "- {numero} {nombre}: sign-off by <who>, <YYYY-MM-DD>, fingerprint {hoy}"
             )),
         );
     }
     Etapa {
         numero,
         nombre,
-        quien: "persona",
+        quien: "person",
         motivos,
         resto,
         sin_salida: false,
@@ -854,22 +861,22 @@ fn de_recibos(
         ));
     } else if sin_hacer > 0 {
         motivos.push(motivo(
-            "comprobaciones_pendientes",
+            "pending_checks",
             format!(
-                "{sin_hacer} of {} checks not done: those in `comprobaciones` with `hecha`: false.",
+                "{sin_hacer} of {} checks not done: those in `checks` with `done`: false.",
                 comprobaciones.len()
             ),
         ));
     }
     let mut resto = Map::new();
     resto.insert(
-        "comprobaciones".into(),
+        "checks".into(),
         comprobaciones.iter().map(Comprobacion::a_json).collect(),
     );
     Etapa {
         numero,
         nombre,
-        quien: "recibos",
+        quien: "receipts",
         motivos,
         resto,
         sin_salida,
@@ -882,36 +889,37 @@ fn de_recibos(
 fn toca(etapas: &[Etapa], con_pagina: bool) -> Value {
     let sin_hacer: Vec<&Etapa> = etapas
         .iter()
-        .filter(|e| !e.hecha() && !e.sin_salida && (con_pagina || e.quien == "recibos"))
+        .filter(|e| !e.hecha() && !e.sin_salida && (con_pagina || e.quien == "receipts"))
         .collect();
     let Some(primera) = sin_hacer.first().copied() else {
         return Value::Null;
     };
-    let caduco_por_iterar =
-        primera.numero == 2 && primera.solo_el_vale() && primera.tiene(&["vale_de_otra_version"]);
-    let e = match sin_hacer.iter().copied().find(|e| e.quien == "recibos") {
+    let caduco_por_iterar = primera.numero == 2
+        && primera.solo_el_vale()
+        && primera.tiene(&["sign_off_of_another_version"]);
+    let e = match sin_hacer.iter().copied().find(|e| e.quien == "receipts") {
         Some(de_recibos) if caduco_por_iterar => de_recibos,
         _ => primera,
     };
     let (quien, que) = if e.solo_el_vale() {
         (
-            "persona",
+            "person",
             format!(
-                "Show them stage {} and wait for their sign-off: they add the `apunta` line to {PAGINA}.",
+                "Show them stage {} and wait for their sign-off: they add the `line_to_add` line to {PAGINA}.",
                 e.numero
             ),
         )
     } else {
         (
-            "agente",
+            "agent",
             format!(
-                "Read etapas/{}-{}.md and resolve what its reasons say.",
+                "Read stages/{}-{}.md and resolve what its reasons say.",
                 e.numero,
                 e.nombre.to_lowercase()
             ),
         )
     };
-    json!({ "etapa": e.numero, "nombre": e.nombre, "quien": quien, "que": que })
+    json!({ "stage": e.numero, "name": e.nombre, "who": quien, "what": que })
 }
 
 /// Lo que TALOS no sabe comprobar y el informe no dice con su línea.
@@ -931,7 +939,7 @@ fn sin_decir(p: &Proyecto, comprobaciones: &[Comprobacion]) -> Option<Value> {
         .collect();
     (!faltan.is_empty()).then(|| {
         motivo(
-            "sin_decir",
+            "not_stated",
             format!(
                 "{INFORME} does not say what was not checked: it is missing these lines, each one followed by its \
                  reason: {}.",
@@ -941,7 +949,7 @@ fn sin_decir(p: &Proyecto, comprobaciones: &[Comprobacion]) -> Option<Value> {
     })
 }
 
-/// `PROYECTO.md` tal como está hoy.
+/// `PROJECT.md` tal como está hoy.
 enum LaPagina {
     NoEsta,
     /// Está y no se puede leer: por qué.
@@ -975,7 +983,7 @@ impl LaPagina {
     }
 }
 
-/// El estado de las cinco etapas (`talos-etapas/1`). `ordenes`: las declaraciones de hoy.
+/// El estado de las cinco etapas (`talos-stages/1`). `ordenes`: las declaraciones de hoy.
 pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     p.comprobar_viva()?;
     let pagina = LaPagina::de(p);
@@ -984,7 +992,7 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     let encargo = pagina.leida().map_or("", |p| p.encargo.as_str());
     let mut rutas = c.fichas.clone();
     let mut sin_leer = Ficheros::new();
-    for carpeta in ["fichas", "encargo"] {
+    for carpeta in ["datasheets", "brief"] {
         let r = ficheros::recorrer(p, carpeta);
         rutas.extend(r.rutas);
         sin_leer.extend(r.sin_leer);
@@ -997,23 +1005,23 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     if let Some(pg) = pagina.leida() {
         if pg.lineas > PAGINA_LINEAS_MAX {
             avisos.push(motivo(
-                "pagina_larga",
+                "page_too_long",
                 format!(
                     "{PAGINA} has {} lines and the most is {PAGINA_LINEAS_MAX}: whatever is no longer needed to go \
-                     on, move it to AVANCE.md.",
+                     on, move it to PROGRESS.md.",
                     pg.lineas
                 ),
             ));
         }
         if !pg.tiene_vales {
             avisos.push(motivo(
-                "sin_vales",
+                "no_sign_offs",
                 format!("{PAGINA} does not have the section «{TITULO_VALES}»: all its text counts as the brief."),
             ));
         }
         for n in pg.vales.keys().filter(|n| ![1, 2, 5].contains(*n)) {
             avisos.push(motivo(
-                "vale_de_mas",
+                "extra_sign_off",
                 format!(
                     "Stage {n} takes no sign-off: the receipts close it. That line does not count."
                 ),
@@ -1024,14 +1032,14 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
         .piezas
         .iter()
         .filter(|x| x.motivo.is_none())
-        .flat_map(|x| x.fila.iter().flat_map(|f| lista(f, "entradas")))
-        .filter(|e| e["papel"] == "proyecto")
-        .map(|e| texto_de(e, "ruta").to_string())
+        .flat_map(|x| x.fila.iter().flat_map(|f| lista(f, "inputs")))
+        .filter(|e| e["role"] == "project")
+        .map(|e| texto_de(e, "path").to_string())
         .filter(|r| !del_encargo.contains_key(r))
         .collect();
     for r in &con_otro_laminado {
         avisos.push(motivo(
-            "laminado_fuera_del_encargo",
+            "slicing_outside_brief",
             format!("There are receipts made with {r}, which is not among the files of the brief."),
         ));
     }
@@ -1040,21 +1048,21 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     let huecos = encargo.matches(SIN_RELLENAR).count();
     if huecos > 0 {
         falta_encargo.push(motivo(
-            "sin_rellenar",
+            "not_filled_in",
             format!("Template gaps «{SIN_RELLENAR}: …>» left in {PAGINA}: {huecos}."),
         ));
     }
     if !del_encargo.keys().any(|r| acaba_en(r, &[".3mf"])) {
         falta_encargo.push(motivo(
-            "sin_3mf",
+            "no_3mf",
             "There is no 3MF project from the slicer at the root, and the page does not name one: without it there \
-             is no se_imprime.",
+             is no prints.",
         ));
     }
     falta_encargo.extend(ficheros::motivos(&del_encargo));
     let e1 = de_la_persona(
         1,
-        "Encargo",
+        "Brief",
         &pagina,
         falta_encargo,
         &[encargo],
@@ -1062,27 +1070,22 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     );
 
     let solidos = ficheros::de_hoy(p, c.solidos, None);
-    let sin_piezas = || {
-        motivo(
-            "sin_piezas",
-            "There is no solid in piezas/ or in an assembly.",
-        )
-    };
+    let sin_piezas = || motivo("no_parts", "There is no solid in parts/ or in an assembly.");
     let mut falta_forma = c.sin_saber.clone();
     if solidos.is_empty() {
         falta_forma.push(sin_piezas());
     }
     falta_forma.extend(ficheros::motivos(&solidos));
-    let e2 = de_la_persona(2, "Forma", &pagina, falta_forma, &[], solidos.clone());
-    let e3 = de_recibos(3, "Piezas", c.sin_saber, &c.piezas, sin_piezas());
+    let e2 = de_la_persona(2, "Shape", &pagina, falta_forma, &[], solidos.clone());
+    let e3 = de_recibos(3, "Parts", c.sin_saber, &c.piezas, sin_piezas());
     let e4 = de_recibos(
         4,
-        "Conjunto",
+        "Assembly",
         c.sin_leer,
         &c.de_conjunto,
         motivo(
-            "sin_conjunto",
-            "There is no assembly (talos-conjunto/1) at the project root.",
+            "no_assembly",
+            "There is no assembly (talos-assembly/1) at the project root.",
         ),
     );
 
@@ -1094,14 +1097,14 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
         .collect();
     if !sin_cerrar.is_empty() {
         falta_informe.push(motivo(
-            "etapas_antes",
+            "earlier_stages",
             format!("Not done yet: {}.", sin_cerrar.join(", ")),
         ));
     }
     let mut del_informe = ficheros::de_hoy(p, [INFORME.to_string()], None);
     if del_informe[INFORME] == DeHoy::NoEsta {
         falta_informe.push(motivo(
-            "sin_informe",
+            "no_report",
             format!("There is no {INFORME} at the project root."),
         ));
     } else {
@@ -1114,31 +1117,24 @@ pub fn estado(p: &Proyecto, ordenes: &[Orden]) -> Result<Value, Fallo> {
     for x in c.piezas.iter().chain(&c.de_conjunto) {
         if let Some(f) = &x.fila {
             del_informe.insert(
-                texto_de(f, "ruta").into(),
+                texto_de(f, "path").into(),
                 DeHoy::Huella(texto_de(f, "id").into()),
             );
         }
     }
-    let e5 = de_la_persona(
-        5,
-        "Informe",
-        &pagina,
-        falta_informe,
-        &[encargo],
-        del_informe,
-    );
+    let e5 = de_la_persona(5, "Report", &pagina, falta_informe, &[encargo], del_informe);
 
     let etapas = [e1, e2, e3, e4, e5];
     let con_pagina = !matches!(pagina, LaPagina::NoEsta);
     Ok(json!({
-        "formato": FORMATO_ETAPAS,
-        "proyecto": p.carpeta.ruta.to_string_lossy(),
-        "carpeta_estado": p.estado.as_ref().map(|e| e.ruta.to_string_lossy()),
-        "pagina": con_pagina.then_some(PAGINA),
-        "toca": toca(&etapas, con_pagina),
-        "etapas": etapas.iter().map(Etapa::a_json).collect::<Vec<_>>(),
-        "avisos": avisos,
-        "no_comprobado": NO_COMPROBADO,
+        "format": FORMATO_ETAPAS,
+        "project": p.carpeta.ruta.to_string_lossy(),
+        "state_folder": p.estado.as_ref().map(|e| e.ruta.to_string_lossy()),
+        "page": con_pagina.then_some(PAGINA),
+        "next": toca(&etapas, con_pagina),
+        "stages": etapas.iter().map(Etapa::a_json).collect::<Vec<_>>(),
+        "warnings": avisos,
+        "not_checked": NO_COMPROBADO,
     }))
 }
 
@@ -1149,8 +1145,8 @@ mod pruebas {
     #[test]
     fn la_pagina_se_parte_por_vales_y_el_formato_del_vale_es_uno() {
         let p = leer_pagina(
-            "# P  \r\n\r\nmeta\n\n## Vales\ntexto libre\n- 1 Encargo: vale de Ale M., 2026-12-19, huella 0123456789ab\n\
-             - 2 Forma: sin vale\n- otra cosa\n\n## Por dónde va\n- 5 cosas: hechas\n",
+            "# P  \r\n\r\nmeta\n\n## Sign-offs\ntexto libre\n- 1 Brief: sign-off by Ale M., 2026-12-19, fingerprint 0123456789ab\n\
+             - 2 Shape: no sign-off\n- otra cosa\n\n## Por dónde va\n- 5 cosas: hechas\n",
         );
         assert_eq!(p.encargo, "# P\n\nmeta");
         assert_eq!(
@@ -1174,11 +1170,11 @@ mod pruebas {
             ("todo es encargo", false)
         );
         for malo in [
-            "vale",
-            "vale de Ale, 2026-12-19",
-            "vale de Ale, 19-12-2026, huella 0123456789ab",
-            "vale de Ale, 2026-12-19, huella 0123456789AB",
-            "vale de Ale, 2026-12-19, huella 0123",
+            "sign_off",
+            "sign-off by Ale, 2026-12-19",
+            "sign-off by Ale, 19-12-2026, fingerprint 0123456789ab",
+            "sign-off by Ale, 2026-12-19, fingerprint 0123456789AB",
+            "sign-off by Ale, 2026-12-19, fingerprint 0123",
             "OK",
         ] {
             assert_eq!(vale_de(malo), LineaDeVale::Ilegible, "{malo}");

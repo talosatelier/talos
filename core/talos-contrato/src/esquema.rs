@@ -1,18 +1,18 @@
-//! Validación de un recibo contra `contracts/recibo.schema.json`, el mismo fichero del repo (no una copia).
+//! Validación de un recibo contra `contracts/receipt.schema.json`, el mismo fichero del repo (no una copia).
 
 use std::sync::OnceLock;
 
 use serde_json::Value;
 
 /// El esquema del recibo, metido en el binario al compilar desde `contracts/`.
-pub const ESQUEMA_RECIBO: &str = include_str!("../../../contracts/recibo.schema.json");
+pub const ESQUEMA_RECIBO: &str = include_str!("../../../contracts/receipt.schema.json");
 
 fn validador() -> &'static jsonschema::Validator {
     static VALIDADOR: OnceLock<jsonschema::Validator> = OnceLock::new();
     VALIDADOR.get_or_init(|| {
-        let esquema: Value =
-            serde_json::from_str(ESQUEMA_RECIBO).expect("contracts/recibo.schema.json is not JSON");
-        jsonschema::validator_for(&esquema).expect("contracts/recibo.schema.json does not compile")
+        let esquema: Value = serde_json::from_str(ESQUEMA_RECIBO)
+            .expect("contracts/receipt.schema.json is not JSON");
+        jsonschema::validator_for(&esquema).expect("contracts/receipt.schema.json does not compile")
     })
 }
 

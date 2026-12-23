@@ -1,7 +1,7 @@
 //! Ningún recibo entra en una orden sin ser el que publicó el núcleo (D-140; hallazgo, D-065).
 //!
-//! Antes de lanzar el trabajador, cada entrada que la declaración marca con `x-recibo-de` se compara con el
-//! `recibo.json` que publicó su trabajo (`id_trabajo`) en esta carpeta de estado. Se mira **la copia** que va a leer el
+//! Antes de lanzar el trabajador, cada entrada que la declaración marca con `x-receipt-of` se compara con el
+//! `receipt.json` que publicó su trabajo (`job_id`) en esta carpeta de estado. Se mira **la copia** que va a leer el
 //! trabajador, ya pesada, no el fichero del proyecto: lo que se cambie allí después no cuenta. La comparación es
 //! [`talos_contrato::cotejo`], la misma que usa la ventana.
 //!
@@ -31,10 +31,10 @@ const HONDURA_MAX: usize = 16;
 /// El error de cada resultado que no es «publicado».
 fn error(c: Cotejo, mensaje: String) -> Respuesta {
     match c {
-        Cotejo::Distinto => Respuesta::error("recibo_retocado", mensaje),
-        Cotejo::SinTrabajo => Respuesta::error("recibo_sin_trabajo", mensaje),
-        Cotejo::NoCabe => Respuesta::error("recibo_no_cabe", mensaje),
-        Cotejo::SinEstado | Cotejo::Publicado => Respuesta::error("recibo_sin_contrastar", mensaje),
+        Cotejo::Distinto => Respuesta::error("edited_receipt", mensaje),
+        Cotejo::SinTrabajo => Respuesta::error("receipt_without_job", mensaje),
+        Cotejo::NoCabe => Respuesta::error("receipt_too_large", mensaje),
+        Cotejo::SinEstado | Cotejo::Publicado => Respuesta::error("receipt_not_checked", mensaje),
     }
 }
 
@@ -169,13 +169,13 @@ impl Cotejador<'_> {
         let valor: Option<Value> = serde_json::from_slice(&bytes).ok();
         let id = valor
             .as_ref()
-            .and_then(|v| v.get("id_trabajo")?.as_str())
+            .and_then(|v| v.get("job_id")?.as_str())
             .filter(|id| es_id_valido(id));
         let Some(id) = id else {
             return Err(falla(
                 Cotejo::SinTrabajo,
                 format!(
-                    "The file “{ruta}” is not a receipt published by TALOS: it has no `id_trabajo` to look it up by."
+                    "The file “{ruta}” is not a receipt published by TALOS: it has no `job_id` to look it up by."
                 ),
             ));
         };
@@ -224,21 +224,21 @@ impl Cotejador<'_> {
         }
         if !mismo_contenido(&publicado, &bytes) {
             let en_corto =
-                valor.as_ref().and_then(|v| v["formato"].as_str()) == Some("talos-recibo-corto/1");
+                valor.as_ref().and_then(|v| v["format"].as_str()) == Some("talos-short-receipt/1");
             return Err(match (oculto(), en_corto) {
                 (true, _) => no_esta(),
                 (false, true) => falla(
                     Cotejo::Distinto,
                     format!(
                         "The receipt “{ruta}” is the short receipt, and an input needs the whole one: copy it from \
-                         its job (`recibo.ruta`) or ask for it with `estado` ({id})."
+                         its job (`receipt.path`) or ask for it with `status` ({id})."
                     ),
                 ),
                 (false, false) => falla(
                     Cotejo::Distinto,
                     format!(
                         "The receipt “{ruta}” has been tampered with: it is not the same as the one TALOS published. \
-                         `estado` gives the right one ({id})."
+                         `status` gives the right one ({id})."
                     ),
                 ),
             });
@@ -247,12 +247,12 @@ impl Cotejador<'_> {
         let de_el: Value = serde_json::from_slice(&publicado)
             .map_err(|err| sin_contrastar(format!("the published one is not JSON ({err})")))?;
         let hecho_con: Vec<Entrada> =
-            serde_json::from_value(de_el["entradas"].clone()).map_err(|err| {
+            serde_json::from_value(de_el["inputs"].clone()).map_err(|err| {
                 sin_contrastar(format!(
                     "the inputs of the published one cannot be read ({err})"
                 ))
             })?;
-        let su_orden = de_el["orden"].as_str().unwrap_or_default();
+        let su_orden = de_el["command"].as_str().unwrap_or_default();
         self.todos(su_orden, &hecho_con, &rt.entradas, hondura + 1)
             .map_err(|mut f| {
                 f.que = format!(

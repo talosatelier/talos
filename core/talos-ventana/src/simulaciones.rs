@@ -1,6 +1,6 @@
-//! §9: las simulaciones ya hechas de un conjunto (`<proyecto>/simulaciones/<id>/simulacion.json`, formato
-//! `talos-simulacion/1`) y los ficheros de datos que nombran, servidos por su huella. No es un recibo: ni cotejo ni
-//! cadena. Una simulación que no cumple §9.2 no sale nunca a medias: no sale y deja un aviso `simulacion_ilegible`.
+//! §9: las simulaciones ya hechas de un conjunto (`<project>/simulations/<id>/simulation.json`, formato
+//! `talos-simulation/1`) y los ficheros de datos que nombran, servidos por su huella. No es un recibo: ni cotejo ni
+//! cadena. Una simulación que no cumple §9.2 no sale nunca a medias: no sale y deja un aviso `unreadable_simulation`.
 //!
 //! El servidor no mira los valores de quien simuló: comprueba la forma (tipos, nombres de fichero, topes), que cada
 //! fichero esté en la carpeta de la simulación sin salir por un enlace y que mida exactamente lo que dicen sus números,
@@ -23,11 +23,11 @@ use crate::carpeta::Carpeta;
 use crate::conjuntos::{self, ConjuntoLeido};
 use crate::proyecto::{DatoDado, DePaso, Fallo, Lectura, Leido, NoSeLee, Proyecto, Respuesta};
 
-pub const FORMATO_SIMULACION: &str = "talos-simulacion/1";
-pub const FORMATO_SIMULACIONES: &str = "talos-ventana-simulaciones/1";
+pub const FORMATO_SIMULACION: &str = "talos-simulation/1";
+pub const FORMATO_SIMULACIONES: &str = "talos-app-simulations/1";
 /// La carpeta de las simulaciones, en la raíz del proyecto.
-pub const CARPETA: &str = "simulaciones";
-/// Tope de `n_vertices` y de `n_triangulos` (§9.2).
+pub const CARPETA: &str = "simulations";
+/// Tope de `n_vertices` y de `n_triangles` (§9.2).
 pub const CUANTOS_MAX: u64 = 4_000_000;
 /// Tope de una imagen (§9.2).
 pub const PNG_MAX: u64 = 16 << 20;
@@ -65,23 +65,23 @@ struct Aviso {
 fn ilegible(ruta: &str, texto: impl Into<String>) -> Aviso {
     Aviso {
         ruta: ruta.to_string(),
-        codigo: "simulacion_ilegible",
+        codigo: "unreadable_simulation",
         texto: texto.into(),
     }
 }
 
-/// El aviso de un `simulacion.json` que no se ha podido leer.
+/// El aviso de un `simulation.json` que no se ha podido leer.
 fn no_se_lee(ruta_json: &str, e: NoSeLee) -> Aviso {
     match e {
-        NoSeLee::NoExiste => ilegible(ruta_json, "Its `simulacion.json` is not in the folder."),
+        NoSeLee::NoExiste => ilegible(ruta_json, "Its `simulation.json` is not in the folder."),
         NoSeLee::RutaNoValida(_) => ilegible(
             ruta_json,
-            "Its `simulacion.json` is a link that leaves the folder or is not a regular file: it is not read.",
+            "Its `simulation.json` is a link that leaves the folder or is not a regular file: it is not read.",
         ),
         NoSeLee::Ilegible(d) => ilegible(ruta_json, format!("It cannot be read as JSON ({d}).")),
         NoSeLee::DemasiadoGrande => Aviso {
             ruta: ruta_json.to_string(),
-            codigo: "demasiado_grande",
+            codigo: "too_large",
             texto: format!(
                 "It was not read: with it, this request would go over {} MiB read.",
                 crate::proyecto::LECTURA_MAX >> 20
@@ -244,10 +244,10 @@ impl Lector<'_> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// De quién es un `simulacion.json`, sin montarlo entero
+// De quién es un `simulation.json`, sin montarlo entero
 // ---------------------------------------------------------------------------------------------------------------
 
-/// Lo que hace falta de un `simulacion.json` para saber si es una simulación y de qué conjunto: si algún objeto, en
+/// Lo que hace falta de un `simulation.json` para saber si es una simulación y de qué conjunto: si algún objeto, en
 /// cualquier sitio, repite una clave (entonces no se sabe cuál vale), y su `formato` y su `conjunto` si son textos.
 #[derive(Default)]
 struct Ligero {
@@ -338,8 +338,8 @@ impl<'de> Visitor<'de> for Mira<'_> {
         let mut claves = HashSet::new();
         while let Some(k) = m.next_key::<String>()? {
             let guarda = match (self.arriba, k.as_str()) {
-                (true, "formato") => Some(Guarda::Formato),
-                (true, "conjunto") => Some(Guarda::Conjunto),
+                (true, "format") => Some(Guarda::Formato),
+                (true, "assembly") => Some(Guarda::Conjunto),
                 _ => None,
             };
             if !claves.insert(k) {
@@ -355,7 +355,7 @@ impl<'de> Visitor<'de> for Mira<'_> {
     }
 }
 
-/// Lo que ya se sabe en esta petición de un `simulacion.json` (por dispositivo e inodo, §8.9) para no volver a leerlo
+/// Lo que ya se sabe en esta petición de un `simulation.json` (por dispositivo e inodo, §8.9) para no volver a leerlo
 /// si lo nombra otra carpeta: lo leído, no lo que salió en la carpeta que lo leyó (cada carpeta saca lo suyo).
 struct Mirado {
     /// Lo ligero de su JSON ([`ligero`]); `None` si no se lee como JSON.
@@ -364,7 +364,7 @@ struct Mirado {
     adoptado: bool,
 }
 
-/// Si el `simulacion.json` de lo ligero `g` es del conjunto `c`: `Err(aviso)` si no se lee como simulación o no dice
+/// Si el `simulation.json` de lo ligero `g` es del conjunto `c`: `Err(aviso)` si no se lee como simulación o no dice
 /// de qué conjunto es (avisa en la lista de todos), `Ok(false)` si es de otro.
 fn del_conjunto(ruta_json: &str, g: Option<&Ligero>, c: &ConjuntoLeido) -> Result<bool, Aviso> {
     let Some(g) = g else {
@@ -379,13 +379,13 @@ fn del_conjunto(ruta_json: &str, g: Option<&Ligero>, c: &ConjuntoLeido) -> Resul
     if g.formato.as_deref() != Some(FORMATO_SIMULACION) {
         return Err(ilegible(
             ruta_json,
-            format!("Its `formato` is not {FORMATO_SIMULACION}: it is not read as a simulation."),
+            format!("Its `format` is not {FORMATO_SIMULACION}: it is not read as a simulation."),
         ));
     }
     let Some(conjunto) = g.conjunto.as_deref() else {
         return Err(ilegible(
             ruta_json,
-            "It does not say which assembly it is from (`conjunto` has to be a text): it is not shown.",
+            "It does not say which assembly it is from (`assembly` has to be a text): it is not shown.",
         ));
     };
     Ok(conjunto == c.id)
@@ -630,13 +630,13 @@ fn es_lista_de_textos(v: Option<&Value>) -> bool {
         .is_some_and(|l| l.iter().all(Value::is_string))
 }
 
-/// `n_vertices` o `n_triangulos`: un entero de 1 a [`CUANTOS_MAX`].
+/// `n_vertices` o `n_triangles`: un entero de 1 a [`CUANTOS_MAX`].
 fn cuantos(ruta: &str, malla: &Value, campo: &str) -> Result<u64, Aviso> {
     match malla.get(campo).and_then(Value::as_u64) {
         Some(n) if n > CUANTOS_MAX => Err(ilegible(
             ruta,
             format!(
-                "`malla.{campo}` is {} and goes over the limit of {}: it is not shown.",
+                "`mesh.{campo}` is {} and goes over the limit of {}: it is not shown.",
                 en_llano(n),
                 en_llano(CUANTOS_MAX)
             ),
@@ -645,7 +645,7 @@ fn cuantos(ruta: &str, malla: &Value, campo: &str) -> Result<u64, Aviso> {
         _ => Err(ilegible(
             ruta,
             format!(
-                "`malla.{campo}` has to be a whole number from 1 to {}.",
+                "`mesh.{campo}` has to be a whole number from 1 to {}.",
                 en_llano(CUANTOS_MAX)
             ),
         )),
@@ -703,40 +703,40 @@ fn texto_corto(t: Option<&Value>, de: &str) -> Result<(), String> {
         None => Ok(()),
         Some(Value::String(s)) if s.chars().count() <= TEXTO_MAX => Ok(()),
         Some(Value::String(s)) => Err(format!(
-            "The `texto` of {de} has {} characters and the limit is {TEXTO_MAX}",
+            "The `text` of {de} has {} characters and the limit is {TEXTO_MAX}",
             s.chars().count()
         )),
-        Some(_) => Err(format!("The `texto` of {de} has to be a text")),
+        Some(_) => Err(format!("The `text` of {de} has to be a text")),
     }
 }
 
-/// `presentacion` (§9.8). El motivo en llano si no vale.
+/// `presentation` (§9.8). El motivo en llano si no vale.
 fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
     let Some(p) = p.as_object() else {
-        return Err("`presentacion` has to be an object".into());
+        return Err("`presentation` has to be an object".into());
     };
-    if let Some(c) = p.get("campo") {
+    if let Some(c) = p.get("field") {
         let Some(c) = c.as_str() else {
-            return Err("`presentacion.campo` has to be a text (the id of a field)".into());
+            return Err("`presentation.field` has to be a text (the id of a field)".into());
         };
         if !campos.iter().any(|x| x.id == c) {
             return Err(format!(
-                "`presentacion.campo` names the field “{c}”, which is not in `campos`"
+                "`presentation.field` names the field “{c}”, which is not in `fields`"
             ));
         }
     }
-    if let Some(d) = p.get("deformada") {
+    if let Some(d) = p.get("deformed") {
         let Some(d) = d.as_object() else {
-            return Err("`presentacion.deformada` has to be an object".into());
+            return Err("`presentation.deformed` has to be an object".into());
         };
-        let Some(c) = d.get("campo").and_then(Value::as_str) else {
+        let Some(c) = d.get("field").and_then(Value::as_str) else {
             return Err(
-                "`presentacion.deformada.campo` has to be a text (the id of a field)".into(),
+                "`presentation.deformed.field` has to be a text (the id of a field)".into(),
             );
         };
         let Some(campo) = campos.iter().find(|x| x.id == c) else {
             return Err(format!(
-                "`presentacion.deformada.campo` names the field “{c}”, which is not in `campos`"
+                "`presentation.deformed.field` names the field “{c}”, which is not in `fields`"
             ));
         };
         if campo.componentes != 3 {
@@ -755,52 +755,50 @@ fn mira_presentacion(p: &Value, campos: &[CampoDicho]) -> Result<(), String> {
             Some(f) if f.is_finite() && f > 0.0 && f <= FACTOR_MAX => {}
             _ => {
                 return Err(
-                    "`presentacion.deformada.factor` has to be a number greater than 0 and at most 1,000,000"
+                    "`presentation.deformed.factor` has to be a number greater than 0 and at most 1,000,000"
                         .into(),
                 )
             }
         }
-        if !d.get("contorno_sin_deformar").is_none_or(Value::is_boolean) {
+        if !d.get("undeformed_outline").is_none_or(Value::is_boolean) {
             return Err(
-                "`presentacion.deformada.contorno_sin_deformar` has to be true or false".into(),
+                "`presentation.deformed.undeformed_outline` has to be true or false".into(),
             );
         }
     }
-    if let Some(vista) = p.get("vista") {
-        let (Some(desde), Some(arriba)) = (tres(vista.get("desde")), tres(vista.get("arriba")))
-        else {
+    if let Some(vista) = p.get("view") {
+        let (Some(desde), Some(arriba)) = (tres(vista.get("from")), tres(vista.get("up"))) else {
             return Err(
-                "`presentacion.vista` has to have `desde` and `arriba`, three finite numbers each"
-                    .into(),
+                "`presentation.view` has to have `from` and `up`, three finite numbers each".into(),
             );
         };
         if es_nulo(&desde) || es_nulo(&arriba) {
             return Err(
-                "A vector of `presentacion.vista` is zero (0, 0, 0): it does not say where it is viewed from or what \
+                "A vector of `presentation.view` is zero (0, 0, 0): it does not say where it is viewed from or what \
                  points up"
                     .into(),
             );
         }
         if paralelos(&desde, &arriba) {
             return Err(
-                "`presentacion.vista.desde` and `presentacion.vista.arriba` are parallel: they do not say what \
+                "`presentation.view.from` and `presentation.view.up` are parallel: they do not say what \
                  points up"
                     .into(),
             );
         }
     }
-    for k in ["aristas", "luces"] {
+    for k in ["edges", "lights"] {
         if !p.get(k).is_none_or(Value::is_boolean) {
-            return Err(format!("`presentacion.{k}` has to be true or false"));
+            return Err(format!("`presentation.{k}` has to be true or false"));
         }
     }
     Ok(())
 }
 
-/// `cargas` (§9.8). El motivo en llano si no vale.
+/// `loads` (§9.8). El motivo en llano si no vale.
 fn mira_cargas(c: &Value) -> Result<(), String> {
     let Some(l) = c.as_array() else {
-        return Err("`cargas` has to be a list".into());
+        return Err("`loads` has to be a list".into());
     };
     if l.len() > CARGAS_MAX {
         return Err(format!(
@@ -809,15 +807,15 @@ fn mira_cargas(c: &Value) -> Result<(), String> {
         ));
     }
     for (i, x) in l.iter().enumerate() {
-        let de = format!("`cargas[{i}]`");
-        if !es_texto(x.get("tipo")) || !es_texto(x.get("unidad")) {
+        let de = format!("`loads[{i}]`");
+        if !es_texto(x.get("type")) || !es_texto(x.get("unit")) {
             return Err(format!(
-                "{de} has to be an object with `tipo` and `unidad`, texts"
+                "{de} has to be an object with `type` and `unit`, texts"
             ));
         }
-        let (Some(_), Some(vector)) = (tres(x.get("punto")), tres(x.get("vector"))) else {
+        let (Some(_), Some(vector)) = (tres(x.get("point")), tres(x.get("vector"))) else {
             return Err(format!(
-                "{de}: `punto` and `vector` have to be three finite numbers each"
+                "{de}: `point` and `vector` have to be three finite numbers each"
             ));
         };
         if es_nulo(&vector) {
@@ -825,7 +823,7 @@ fn mira_cargas(c: &Value) -> Result<(), String> {
                 "{de}: its `vector` is zero (0, 0, 0): it does not say which way it pushes"
             ));
         }
-        texto_corto(x.get("texto"), &de)?;
+        texto_corto(x.get("text"), &de)?;
     }
     Ok(())
 }
@@ -835,7 +833,7 @@ fn mira_cargas(c: &Value) -> Result<(), String> {
 fn entradas(x: &Value) -> Option<Vec<(&str, &str)>> {
     let mut out = Vec::new();
     for e in x.as_array().filter(|l| l.len() <= ENTRADAS_MAX)? {
-        let ruta = e.get("ruta")?.as_str().filter(|r| !r.is_empty())?;
+        let ruta = e.get("path")?.as_str().filter(|r| !r.is_empty())?;
         let huella = e.get("sha256")?.as_str()?;
         if !talos_contrato::es_id_valido(huella) {
             return None;
@@ -845,7 +843,7 @@ fn entradas(x: &Value) -> Option<Vec<(&str, &str)>> {
     Some(out)
 }
 
-/// La simulación de la carpeta `simulaciones/<id>` si es del conjunto `c`: `Ok(Some(bytes del elemento de la
+/// La simulación de la carpeta `simulations/<id>` si es del conjunto `c`: `Ok(Some(bytes del elemento de la
 /// lista))` si es válida (y sus ficheros quedan dados para §9.4), `Ok(None)` si es de otro conjunto o la carpeta ya no
 /// está, `Err(aviso)` si no cumple §9.2. En `mirados`, lo ya leído en esta petición.
 fn una(
@@ -857,7 +855,7 @@ fn una(
     mirados: &mut HashMap<(u64, u64), Mirado>,
 ) -> Result<Option<Vec<u8>>, Aviso> {
     let ruta_carpeta = format!("{CARPETA}/{id}");
-    let ruta_json = format!("{ruta_carpeta}/simulacion.json");
+    let ruta_json = format!("{ruta_carpeta}/simulation.json");
     let ruta_json = ruta_json.as_str();
     let carpeta = match raiz.abrir_subcarpeta(id) {
         Ok(c) => c,
@@ -880,7 +878,7 @@ fn una(
     // inodo) se lee una vez por petición aunque lo nombren varias carpetas (§8.9), y del que no es del conjunto pedido
     // solo se mira lo ligero.
     let paso = l
-        .de_paso(&carpeta, "simulacion.json", |k| {
+        .de_paso(&carpeta, "simulation.json", |k| {
             mirados.get(k).is_some_and(|m| !m.adoptado)
         })
         .map_err(|e| no_se_lee(ruta_json, e))?;
@@ -924,7 +922,7 @@ fn una(
             "Its `id` is not the name of its folder: it is not shown.",
         ));
     }
-    for campo in ["tipo", "titulo"] {
+    for campo in ["type", "title"] {
         if !es_texto(v.get(campo)) {
             return Err(ilegible(
                 ruta_json,
@@ -932,30 +930,30 @@ fn una(
             ));
         }
     }
-    if !es_lista_de_textos(v.get("supuestos")) {
+    if !es_lista_de_textos(v.get("assumptions")) {
         return Err(ilegible(
             ruta_json,
-            "`supuestos` has to be a list of texts: it is not shown.",
+            "`assumptions` has to be a list of texts: it is not shown.",
         ));
     }
-    if !es_lista_de_textos(v.get("no_cubre"))
-        || v.get("no_cubre")
+    if !es_lista_de_textos(v.get("does_not_cover"))
+        || v.get("does_not_cover")
             .and_then(Value::as_array)
             .is_some_and(Vec::is_empty)
     {
         return Err(ilegible(
             ruta_json,
-            "Its `no_cubre` is missing (a list of texts with at least one): without it, it is not shown.",
+            "Its `does_not_cover` is missing (a list of texts with at least one): without it, it is not shown.",
         ));
     }
     for (campo, bien) in [
-        ("generado", v.get("generado").is_none_or(Value::is_string)),
-        ("programas", v.get("programas").is_none_or(Value::is_array)),
         (
-            "comprobacion",
-            v.get("comprobacion").is_none_or(Value::is_object),
+            "generated_at",
+            v.get("generated_at").is_none_or(Value::is_string),
         ),
-        ("numeros", v.get("numeros").is_none_or(Value::is_array)),
+        ("programs", v.get("programs").is_none_or(Value::is_array)),
+        ("check", v.get("check").is_none_or(Value::is_object)),
+        ("numbers", v.get("numbers").is_none_or(Value::is_array)),
     ] {
         if !bien {
             return Err(ilegible(
@@ -965,7 +963,7 @@ fn una(
         }
     }
     // La pieza: las dos cosas o ninguna, y la pieza en el conjunto.
-    let al_dia = match (v.get("pieza"), v.get("pieza_sha256")) {
+    let al_dia = match (v.get("part"), v.get("part_sha256")) {
         (None, None) => Value::Null,
         (Some(Value::String(pieza)), Some(Value::String(huella)))
             if talos_contrato::es_id_valido(huella) =>
@@ -983,20 +981,20 @@ fn una(
         _ => {
             return Err(ilegible(
                 ruta_json,
-                "`pieza` and `pieza_sha256` go together (a text and a fingerprint of 64 hexadecimal digits) or not \
+                "`part` and `part_sha256` go together (a text and a fingerprint of 64 hexadecimal digits) or not \
                  at all: it is not shown.",
             ))
         }
     };
     // Lo demás que cambiaría el resultado (§9.9): con una que ya no sea la de hoy, tampoco está al día.
-    let al_dia = match v.get("entradas") {
+    let al_dia = match v.get("inputs") {
         None => al_dia,
         Some(x) => {
             let Some(entradas) = entradas(x) else {
                 return Err(ilegible(
                     ruta_json,
                     format!(
-                        "`entradas` has to be a list of at most {ENTRADAS_MAX}, each one with its `ruta` and its \
+                        "`inputs` has to be a list of at most {ENTRADAS_MAX}, each one with its `path` and its \
                          `sha256`: it is not shown."
                     ),
                 ));
@@ -1019,62 +1017,62 @@ fn una(
             |e: serde_json::Error| ilegible(ruta_json, format!("It could not be written ({e})."));
         let mut o = Objeto::abrir(&mut s);
         let crudo = |k: &str| t.clave(k).map(|x| x.de(b));
-        for k in ["id", "tipo", "titulo"] {
+        for k in ["id", "type", "title"] {
             o.crudo_o_nulo(k, crudo(k)).map_err(interno)?;
         }
-        o.crudo_o_nulo("pieza", crudo("pieza")).map_err(interno)?;
-        o.crudo_o_nulo("generado", crudo("generado"))
+        o.crudo_o_nulo("part", crudo("part")).map_err(interno)?;
+        o.crudo_o_nulo("generated_at", crudo("generated_at"))
             .map_err(interno)?;
-        o.valor("al_dia", &al_dia).map_err(interno)?;
+        o.valor("up_to_date", &al_dia).map_err(interno)?;
         for k in [
-            "programas",
-            "supuestos",
-            "no_cubre",
-            "comprobacion",
-            "numeros",
+            "programs",
+            "assumptions",
+            "does_not_cover",
+            "check",
+            "numbers",
         ] {
             o.crudo_o_nulo(k, crudo(k)).map_err(interno)?;
         }
         // La malla.
-        let n_vertices = match v.get("malla") {
+        let n_vertices = match v.get("mesh") {
             None => {
-                o.valor("malla", &Value::Null).map_err(interno)?;
+                o.valor("mesh", &Value::Null).map_err(interno)?;
                 None
             }
             Some(m) if m.is_object() => {
-                let sistema = m.get("sistema").and_then(Value::as_str);
-                if !matches!(sistema, Some("pieza" | "conjunto")) {
+                let sistema = m.get("frame").and_then(Value::as_str);
+                if !matches!(sistema, Some("part" | "assembly")) {
                     return Err(ilegible(
                         ruta_json,
-                        "`malla.sistema` has to be `pieza` or `conjunto`: it is not shown.",
+                        "`mesh.frame` has to be `part` or `assembly`: it is not shown.",
                     ));
                 }
-                if sistema == Some("pieza") && v.get("pieza").is_none() {
+                if sistema == Some("part") && v.get("part").is_none() {
                     return Err(ilegible(
                         ruta_json,
-                        "The mesh is in the part's system (`malla.sistema`: `pieza`) but it does not say which part: \
+                        "The mesh is in the part's system (`mesh.frame`: `part`) but it does not say which part: \
                          it cannot be placed. It is not shown.",
                     ));
                 }
-                if m.get("unidad").and_then(Value::as_str) != Some("mm") {
+                if m.get("unit").and_then(Value::as_str) != Some("mm") {
                     return Err(ilegible(
                         ruta_json,
-                        "`malla.unidad` has to be `mm` (the app draws in millimeters): it is not shown.",
+                        "`mesh.unit` has to be `mm` (the app draws in millimeters): it is not shown.",
                     ));
                 }
                 let nv = cuantos(ruta_json, m, "n_vertices")?;
-                let nt = cuantos(ruta_json, m, "n_triangulos")?;
-                let fv = lee.fichero("`malla.vertices`", m.get("vertices"), Some(nv * 12))?;
-                let ft = lee.fichero("`malla.triangulos`", m.get("triangulos"), Some(nt * 12))?;
-                let tm = t.clave("malla");
+                let nt = cuantos(ruta_json, m, "n_triangles")?;
+                let fv = lee.fichero("`mesh.vertices`", m.get("vertices"), Some(nv * 12))?;
+                let ft = lee.fichero("`mesh.triangles`", m.get("triangles"), Some(nt * 12))?;
+                let tm = t.clave("mesh");
                 let crudo_m = |k: &str| tm.and_then(|x| x.clave(k)).map(|x| x.de(b));
-                o.clave("malla").map_err(interno)?;
+                o.clave("mesh").map_err(interno)?;
                 let mut om = Objeto::abrir(&mut *o.s);
-                for k in ["sistema", "unidad", "n_vertices", "n_triangulos"] {
+                for k in ["frame", "unit", "n_vertices", "n_triangles"] {
                     om.crudo_o_nulo(k, crudo_m(k)).map_err(interno)?;
                 }
                 om.valor("vertices", &fv.datos()).map_err(interno)?;
-                om.valor("triangulos", &ft.datos()).map_err(interno)?;
+                om.valor("triangles", &ft.datos()).map_err(interno)?;
                 om.cerrar();
                 ficheros.extend([fv, ft]);
                 Some(nv)
@@ -1082,26 +1080,26 @@ fn una(
             Some(_) => {
                 return Err(ilegible(
                     ruta_json,
-                    "`malla` has to be an object: it is not shown.",
+                    "`mesh` has to be an object: it is not shown.",
                 ))
             }
         };
         // Los campos (piden malla).
         let mut dichos: Vec<CampoDicho> = Vec::new();
-        o.clave("campos").map_err(interno)?;
+        o.clave("fields").map_err(interno)?;
         o.s.push(b'[');
-        match (v.get("campos"), n_vertices) {
+        match (v.get("fields"), n_vertices) {
             (None, _) => {}
             (Some(_), None) => {
                 return Err(ilegible(
                     ruta_json,
-                    "It has `campos` without `malla`: a field is one value per vertex of the mesh. It is not shown.",
+                    "It has `fields` without `mesh`: a field is one value per vertex of the mesh. It is not shown.",
                 ))
             }
             (Some(Value::Array(campos)), Some(nv)) => {
                 let mut ids = HashSet::new();
                 for (i, cv) in campos.iter().enumerate() {
-                    let que = format!("`campos[{i}]`");
+                    let que = format!("`fields[{i}]`");
                     let id_campo = cv.get("id").and_then(Value::as_str).filter(|x| !x.is_empty());
                     let Some(id_campo) = id_campo else {
                         return Err(ilegible(
@@ -1115,73 +1113,70 @@ fn una(
                             format!("Two fields with the same `id` (“{id_campo}”): it is not shown."),
                         ));
                     }
-                    let componentes = cv.get("componentes").and_then(Value::as_u64);
-                    let bien = es_texto(cv.get("nombre"))
-                        && es_texto(cv.get("unidad"))
+                    let componentes = cv.get("components").and_then(Value::as_u64);
+                    let bien = es_texto(cv.get("name"))
+                        && es_texto(cv.get("unit"))
                         && matches!(componentes, Some(1 | 3))
                         && cv.get("min").is_some_and(Value::is_number)
                         && cv.get("max").is_some_and(Value::is_number)
-                        && cv.get("tope_escala").is_none_or(Value::is_number);
+                        && cv.get("scale_cap").is_none_or(Value::is_number);
                     let (true, Some(componentes)) = (bien, componentes) else {
                         return Err(ilegible(
                             ruta_json,
                             format!(
-                                "{que} does not have the form of §9.2 (nombre and unidad, texts; componentes, 1 or \
-                                 3; min, max and tope_escala, numbers): it is not shown."
+                                "{que} does not have the form of §9.2 (name and unit, texts; components, 1 or \
+                                 3; min, max and scale_cap, numbers): it is not shown."
                             ),
                         ));
                     };
-                    let f = lee.fichero(&que, cv.get("fichero"), Some(nv * componentes * 4))?;
-                    let tc = t.clave("campos").and_then(|x| x.en(i));
+                    let f = lee.fichero(&que, cv.get("file"), Some(nv * componentes * 4))?;
+                    let tc = t.clave("fields").and_then(|x| x.en(i));
                     let crudo_c = |k: &str| tc.and_then(|x| x.clave(k)).map(|x| x.de(b));
                     if i > 0 {
                         o.s.push(b',');
                     }
                     let mut oc = Objeto::abrir(&mut *o.s);
-                    for k in ["id", "nombre", "unidad", "componentes", "min", "max", "tope_escala"] {
+                    for k in ["id", "name", "unit", "components", "min", "max", "scale_cap"] {
                         oc.crudo_o_nulo(k, crudo_c(k)).map_err(interno)?;
                     }
-                    oc.valor("datos", &f.datos()).map_err(interno)?;
+                    oc.valor("data", &f.datos()).map_err(interno)?;
                     oc.cerrar();
                     ficheros.push(f);
                     dichos.push(CampoDicho {
                         id: id_campo,
                         componentes,
-                        unidad: cv.get("unidad").and_then(Value::as_str).unwrap_or_default(),
+                        unidad: cv.get("unit").and_then(Value::as_str).unwrap_or_default(),
                     });
                 }
             }
             (Some(_), Some(_)) => {
-                return Err(ilegible(ruta_json, "`campos` has to be a list: it is not shown."))
+                return Err(ilegible(ruta_json, "`fields` has to be a list: it is not shown."))
             }
         }
         o.s.push(b']');
         // Las imágenes.
-        o.clave("imagenes").map_err(interno)?;
+        o.clave("images").map_err(interno)?;
         o.s.push(b'[');
-        match v.get("imagenes") {
+        match v.get("images") {
             None => {}
             Some(Value::Array(imagenes)) => {
                 for (i, iv) in imagenes.iter().enumerate() {
-                    let que = format!("`imagenes[{i}]`");
-                    if !es_texto(iv.get("titulo")) {
+                    let que = format!("`images[{i}]`");
+                    if !es_texto(iv.get("title")) {
                         return Err(ilegible(
                             ruta_json,
-                            format!("{que} has no `titulo` (a text): it is not shown."),
+                            format!("{que} has no `title` (a text): it is not shown."),
                         ));
                     }
-                    let f = lee.fichero(&que, iv.get("fichero"), None)?;
-                    let ti = t.clave("imagenes").and_then(|x| x.en(i));
+                    let f = lee.fichero(&que, iv.get("file"), None)?;
+                    let ti = t.clave("images").and_then(|x| x.en(i));
                     if i > 0 {
                         o.s.push(b',');
                     }
                     let mut oi = Objeto::abrir(&mut *o.s);
-                    oi.crudo_o_nulo(
-                        "titulo",
-                        ti.and_then(|x| x.clave("titulo")).map(|x| x.de(b)),
-                    )
-                    .map_err(interno)?;
-                    oi.valor("datos", &f.datos()).map_err(interno)?;
+                    oi.crudo_o_nulo("title", ti.and_then(|x| x.clave("title")).map(|x| x.de(b)))
+                        .map_err(interno)?;
+                    oi.valor("data", &f.datos()).map_err(interno)?;
                     oi.cerrar();
                     ficheros.push(f);
                 }
@@ -1189,7 +1184,7 @@ fn una(
             Some(_) => {
                 return Err(ilegible(
                     ruta_json,
-                    "`imagenes` has to be a list: it is not shown.",
+                    "`images` has to be a list: it is not shown.",
                 ))
             }
         }
@@ -1197,49 +1192,49 @@ fn una(
         // Cómo se enseña (§9.8): opcional; sin ello, la simulación sale como siempre (sin estas claves).
         let nv = match n_vertices {
             Some(nv) => nv,
-            None if ["presentacion", "cargas", "apoyos"]
+            None if ["presentation", "loads", "support_points"]
                 .iter()
                 .any(|k| v.get(k).is_some()) =>
             {
                 return Err(ilegible(
                     ruta_json,
-                    "It has `presentacion`, `cargas` or `apoyos` without `malla`: they are drawn on the mesh. It is \
+                    "It has `presentation`, `loads` or `support_points` without `mesh`: they are drawn on the mesh. It is \
                      not shown.",
                 ))
             }
             None => 0,
         };
         let mal = |texto: String| ilegible(ruta_json, format!("{texto}: it is not shown."));
-        if let Some(pv) = v.get("presentacion") {
+        if let Some(pv) = v.get("presentation") {
             mira_presentacion(pv, &dichos).map_err(mal)?;
-            o.crudo_o_nulo("presentacion", crudo("presentacion"))
+            o.crudo_o_nulo("presentation", crudo("presentation"))
                 .map_err(interno)?;
         }
-        if let Some(cv) = v.get("cargas") {
+        if let Some(cv) = v.get("loads") {
             mira_cargas(cv).map_err(mal)?;
-            o.crudo_o_nulo("cargas", crudo("cargas")).map_err(interno)?;
+            o.crudo_o_nulo("loads", crudo("loads")).map_err(interno)?;
         }
-        match v.get("apoyos") {
+        match v.get("support_points") {
             None => {}
             Some(Value::Array(apoyos)) if apoyos.len() <= APOYOS_MAX => {
-                o.clave("apoyos").map_err(interno)?;
+                o.clave("support_points").map_err(interno)?;
                 o.s.push(b'[');
                 for (i, av) in apoyos.iter().enumerate() {
-                    let que = format!("`apoyos[{i}]`");
-                    if !es_texto(av.get("tipo")) {
+                    let que = format!("`support_points[{i}]`");
+                    if !es_texto(av.get("type")) {
                         return Err(mal(format!(
-                            "{que} has to be an object with `tipo`, a text"
+                            "{que} has to be an object with `type`, a text"
                         )));
                     }
-                    texto_corto(av.get("texto"), &que).map_err(mal)?;
+                    texto_corto(av.get("text"), &que).map_err(mal)?;
                     let f = lee.apoyo(&que, av.get("vertices"), nv)?;
-                    let ta = t.clave("apoyos").and_then(|x| x.en(i));
+                    let ta = t.clave("support_points").and_then(|x| x.en(i));
                     let crudo_a = |k: &str| ta.and_then(|x| x.clave(k)).map(|x| x.de(b));
                     if i > 0 {
                         o.s.push(b',');
                     }
                     let mut oa = Objeto::abrir(&mut *o.s);
-                    for k in ["tipo", "texto"] {
+                    for k in ["type", "text"] {
                         oa.crudo_o_nulo(k, crudo_a(k)).map_err(interno)?;
                     }
                     oa.valor("vertices", &f.datos()).map_err(interno)?;
@@ -1254,7 +1249,7 @@ fn una(
                     apoyos.len()
                 )))
             }
-            Some(_) => return Err(mal("`apoyos` has to be a list".into())),
+            Some(_) => return Err(mal("`support_points` has to be a list".into())),
         }
         o.cerrar();
         Ok(())
@@ -1294,7 +1289,7 @@ pub fn lista_con(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<Respuesta, F
                 io::ErrorKind::InvalidInput => {
                     "The simulations folder is a link that leaves the project: nothing in it is read.".to_string()
                 }
-                io::ErrorKind::NotADirectory => "`simulaciones` is not a folder: it is not read.".to_string(),
+                io::ErrorKind::NotADirectory => "`simulations` is not a folder: it is not read.".to_string(),
                 _ => format!("The simulations folder cannot be opened ({e})."),
             },
         )),
@@ -1346,18 +1341,18 @@ pub fn lista_con(p: &Proyecto, l: &mut Lectura, id: &str) -> Result<Respuesta, F
     lista.push(b']');
     let avisos: Vec<Value> = avisos
         .into_iter()
-        .map(|a| json!({ "codigo": a.codigo, "ruta": a.ruta, "texto": a.texto }))
+        .map(|a| json!({ "code": a.codigo, "path": a.ruta, "text": a.texto }))
         .collect();
     // La lista va como un trozo ya escrito (con los bytes de quien simuló dentro): ver [`Respuesta`].
     Ok(Respuesta {
         valor: json!({
-            "formato": FORMATO_SIMULACIONES,
-            "conjunto": c.id,
-            "simulaciones": null,
-            "avisos": avisos,
+            "format": FORMATO_SIMULACIONES,
+            "assembly": c.id,
+            "simulations": null,
+            "warnings": avisos,
         }),
         crudos: vec![(
-            vec!["simulaciones".to_string()],
+            vec!["simulations".to_string()],
             Arc::new(Leido {
                 clave: (0, 0),
                 sha256: String::new(),
@@ -1375,7 +1370,7 @@ pub struct DatoAbierto {
 }
 
 /// §9.4: el fichero de huella `id`, solo si lo nombró una simulación válida en una lista de §9.3 desde el arranque,
-/// su `simulacion.json` sigue siendo el de entonces y el fichero sigue teniendo esa huella.
+/// su `simulation.json` sigue siendo el de entonces y el fichero sigue teniendo esa huella.
 pub fn dato(p: &Proyecto, id: &str) -> Result<DatoAbierto, Fallo> {
     if !talos_contrato::es_id_valido(id) {
         return Err(Fallo::NoExiste);
@@ -1388,7 +1383,7 @@ pub fn dato(p: &Proyecto, id: &str) -> Result<DatoAbierto, Fallo> {
             continue;
         };
         let json_igual = carpeta
-            .abrir_fichero("simulacion.json")
+            .abrir_fichero("simulation.json")
             .and_then(|mut j| p.huellas.de(&mut j))
             .is_ok_and(|h| h.sha256 == d.json_sha256);
         if !json_igual {
@@ -1460,14 +1455,14 @@ mod pruebas {
             let b = Banco { dir };
             for (c, pieza) in [("pie", "garra"), ("otro", "muslo")] {
                 b.escribir(
-                    &format!("piezas/{pieza}.stl"),
+                    &format!("parts/{pieza}.stl"),
                     format!("solid {pieza}\nendsolid {pieza}\n").as_bytes(),
                 );
                 let v = json!({
-                    "formato": "talos-conjunto/1", "nombre": format!("conjunto {c}"),
-                    "piezas": [{ "id": pieza, "solido": format!("piezas/{pieza}.stl"),
-                                 "colocacion": { "posicion_mm": [0.0, 0.0, 0.0] } }],
-                    "componentes": [], "uniones": [], "juntas": [], "montaje": []
+                    "format": "talos-assembly/1", "name": format!("conjunto {c}"),
+                    "parts": [{ "id": pieza, "solid": format!("parts/{pieza}.stl"),
+                                 "placement": { "position_mm": [0.0, 0.0, 0.0] } }],
+                    "components": [], "connections": [], "joints": [], "assembly_steps": []
                 });
                 b.escribir(
                     &format!("{c}.json"),
@@ -1499,8 +1494,8 @@ mod pruebas {
         }
 
         /// Una simulación con la forma de la garra real (4 280 vértices, 8 556 triángulos, von Mises y
-        /// desplazamiento, cómo se enseña y un apoyo) en `simulaciones/<carpeta>/`, del conjunto `conjunto` y sobre
-        /// su pieza, al día. Escribe sus datos y devuelve el texto de su `simulacion.json` (sin escribirlo): pasa de
+        /// desplazamiento, cómo se enseña y un apoyo) en `simulations/<folder>/`, del conjunto `conjunto` y sobre
+        /// su pieza, al día. Escribe sus datos y devuelve el texto de su `simulation.json` (sin escribirlo): pasa de
         /// 64 KiB por sus `numeros` y el último lleva la nota «fin».
         fn garra(&self, carpeta: &str, id: &str, conjunto: &str) -> String {
             let pieza = if conjunto == "pie" { "garra" } else { "muslo" };
@@ -1515,42 +1510,44 @@ mod pruebas {
             let empotrado: Vec<u8> = (0..NV).map(|i| u8::from(i % 7 == 0)).collect();
             for (nombre, bytes) in [
                 ("vertices.f32", f32s(NV * 3)),
-                ("triangulos.u32", triangulos),
+                ("triangles.u32", triangulos),
                 ("von_mises.f32", f32s(NV)),
-                ("desplazamiento_xyz.f32", f32s(NV * 3)),
-                ("empotrado.u8", empotrado),
+                ("displacement_xyz.f32", f32s(NV * 3)),
+                ("fixed.u8", empotrado),
             ] {
-                self.escribir(&format!("simulaciones/{carpeta}/{nombre}"), &bytes);
+                self.escribir(&format!("simulations/{carpeta}/{nombre}"), &bytes);
             }
-            let stl = std::fs::read(self.dir.join(format!("piezas/{pieza}.stl"))).unwrap();
+            let stl = std::fs::read(self.dir.join(format!("parts/{pieza}.stl"))).unwrap();
             let mut numeros: Vec<Value> = (0..1000)
-                .map(|i| json!({ "nombre": format!("tensión en el punto {i}"), "valor": f64::from(i) * 0.0125,
-                                 "unidad": "MPa", "nota": "" }))
+                .map(|i| json!({ "name": format!("tensión en el punto {i}"), "value": f64::from(i) * 0.0125,
+                                 "unit": "MPa", "note": "" }))
                 .collect();
-            numeros.push(json!({ "nombre": "von Mises máximo", "valor": 9.843, "unidad": "MPa", "nota": "fin" }));
+            numeros.push(
+                json!({ "name": "von Mises máximo", "value": 9.843, "unit": "MPa", "note": "fin" }),
+            );
             let v = json!({
-                "formato": FORMATO_SIMULACION, "id": id, "tipo": "elementos_finitos",
-                "titulo": "Tensiones en la garra central", "conjunto": conjunto, "pieza": pieza,
-                "pieza_sha256": talos_contrato::sha256_hex(&stl), "generado": "2026-12-04T22:26:45+01:00",
-                "programas": [{ "nombre": "scikit-fem", "version": "12.0.2", "licencia": "BSD-3-Clause" }],
-                "supuestos": ["Material: PLA de ficha, macizo e isótropo, E = 3500 MPa (supuesto)"],
-                "no_cubre": ["La pieza se calcula maciza e isótropa."],
-                "comprobacion": { "texto": "Voladizo contra su fórmula", "error_pct": 0.2582499205282224 },
-                "numeros": numeros,
-                "malla": { "sistema": "pieza", "unidad": "mm", "n_vertices": NV, "n_triangulos": NT,
-                           "vertices": "vertices.f32", "triangulos": "triangulos.u32" },
-                "campos": [
-                    { "id": "von_mises", "nombre": "Tensión de von Mises", "unidad": "MPa", "componentes": 1,
-                      "fichero": "von_mises.f32", "min": 0.00975936558097601, "max": 9.843033790588379,
-                      "tope_escala": 3.5 },
-                    { "id": "desplazamiento", "nombre": "Desplazamiento", "unidad": "mm", "componentes": 3,
-                      "fichero": "desplazamiento_xyz.f32", "min": 0.0, "max": 0.010531879961490631 }
+                "format": FORMATO_SIMULACION, "id": id, "type": "finite_elements",
+                "title": "Tensiones en la garra central", "assembly": conjunto, "part": pieza,
+                "part_sha256": talos_contrato::sha256_hex(&stl), "generated_at": "2026-12-04T22:26:45+01:00",
+                "programs": [{ "name": "scikit-fem", "version": "12.0.2", "license": "BSD-3-Clause" }],
+                "assumptions": ["Material: PLA de ficha, macizo e isótropo, E = 3500 MPa (supuesto)"],
+                "does_not_cover": ["La pieza se calcula maciza e isótropa."],
+                "check": { "text": "Voladizo contra su fórmula", "error_pct": 0.2582499205282224 },
+                "numbers": numeros,
+                "mesh": { "frame": "part", "unit": "mm", "n_vertices": NV, "n_triangles": NT,
+                           "vertices": "vertices.f32", "triangles": "triangles.u32" },
+                "fields": [
+                    { "id": "von_mises", "name": "Tensión de von Mises", "unit": "MPa", "components": 1,
+                      "file": "von_mises.f32", "min": 0.00975936558097601, "max": 9.843033790588379,
+                      "scale_cap": 3.5 },
+                    { "id": "displacement", "name": "Desplazamiento", "unit": "mm", "components": 3,
+                      "file": "displacement_xyz.f32", "min": 0.0, "max": 0.010531879961490631 }
                 ],
-                "presentacion": { "campo": "von_mises",
-                                  "deformada": { "campo": "desplazamiento", "factor": 140, "contorno_sin_deformar": true },
-                                  "vista": { "desde": [0, -1, 0], "arriba": [0, 0, 1] }, "aristas": false, "luces": true },
-                "cargas": [{ "tipo": "fuerza", "punto": [97.5, 0.157, 7.0], "vector": [0.0, 0.0, 10.0], "unidad": "N" }],
-                "apoyos": [{ "tipo": "empotrado", "vertices": "empotrado.u8", "texto": "raíz empotrada (supuesto)" }]
+                "presentation": { "field": "von_mises",
+                                  "deformed": { "field": "displacement", "factor": 140, "undeformed_outline": true },
+                                  "view": { "from": [0, -1, 0], "up": [0, 0, 1] }, "edges": false, "lights": true },
+                "loads": [{ "type": "force", "point": [97.5, 0.157, 7.0], "vector": [0.0, 0.0, 10.0], "unit": "N" }],
+                "support_points": [{ "type": "fixed", "vertices": "fixed.u8", "text": "raíz empotrada (supuesto)" }]
             });
             let texto = serde_json::to_string_pretty(&v).unwrap();
             assert!(texto.len() > 64 << 10, "{}", texto.len());
@@ -1567,27 +1564,27 @@ mod pruebas {
             .iter()
             .map(|s| s["id"].as_str().unwrap().to_string())
             .collect();
-        let avisos = r.valor["avisos"]
+        let avisos = r.valor["warnings"]
             .as_array()
             .unwrap()
             .iter()
             .map(|a| {
                 let t = |k: &str| a[k].as_str().unwrap().to_string();
-                (t("ruta"), (t("codigo"), t("texto")))
+                (t("path"), (t("code"), t("text")))
             })
             .collect();
         (ids, avisos)
     }
 
     fn json_de(carpeta: &str) -> String {
-        format!("simulaciones/{carpeta}/simulacion.json")
+        format!("simulations/{carpeta}/simulation.json")
     }
 
     #[test]
     fn un_simulacion_json_que_nombran_muchas_carpetas_se_lee_una_vez_por_peticion_y_cada_carpeta_da_lo_suyo(
     ) {
         let b = Banco::nuevo("enlaces");
-        // 64 carpetas con el mismo `simulacion.json` (enlaces duros) de otro conjunto.
+        // 64 carpetas con el mismo `simulation.json` (enlaces duros) de otro conjunto.
         let texto = b.garra("z000", "z000", "otro");
         b.escribir(&json_de("z000"), texto.as_bytes());
         for i in 1..64 {
@@ -1598,17 +1595,14 @@ mod pruebas {
         b.escribir(&json_de("a"), suya.as_bytes());
         b.enlazar(&json_de("a"), &json_de("b"));
         // Dos con el mismo JSON roto.
-        b.escribir(
-            &json_de("rota1"),
-            b"{ \"formato\": \"talos-simulacion/1\", ",
-        );
+        b.escribir(&json_de("rota1"), b"{ \"format\": \"talos-simulation/1\", ");
         b.enlazar(&json_de("rota1"), &json_de("rota2"));
         let p = b.proyecto();
         let mut l = Lectura::default();
         let (ids, avisos) = ver(&lista_con(&p, &mut l, "pie").unwrap());
         assert_eq!(
             l.del_disco, 4,
-            "el conjunto y cada `simulacion.json` una vez"
+            "el conjunto y cada `simulation.json` una vez"
         );
         assert_eq!(ids, ["a"]);
         assert_eq!(
@@ -1628,7 +1622,7 @@ mod pruebas {
         assert_eq!(avisos.len(), 63 + 2, "{avisos:#?}");
         for i in 1..64 {
             let (codigo, texto) = &avisos[&json_de(&format!("z{i:03}"))];
-            assert_eq!(codigo, "simulacion_ilegible");
+            assert_eq!(codigo, "unreadable_simulation");
             assert!(texto.contains("folder"), "{texto}");
         }
     }
@@ -1658,18 +1652,18 @@ mod pruebas {
 
     #[test]
     fn una_clave_repetida_lejos_del_principio_avisa_aunque_la_simulacion_sea_de_otro_conjunto() {
-        let b = Banco::nuevo("repetida");
+        let b = Banco::nuevo("cyclic");
         let texto = b.garra("rep", "rep", "otro");
-        let fin = "\"nota\": \"fin\"";
+        let fin = "\"note\": \"fin\"";
         assert!(texto.rfind(fin).unwrap() > 64 << 10);
-        let texto = texto.replacen(fin, "\"nota\": \"fin\", \"nota\": \"otra\"", 1);
+        let texto = texto.replacen(fin, "\"note\": \"fin\", \"note\": \"otra\"", 1);
         b.escribir(&json_de("rep"), texto.as_bytes());
         let p = b.proyecto();
         for c in ["pie", "otro"] {
             let (ids, avisos) = ver(&lista_con(&p, &mut Lectura::default(), c).unwrap());
             assert!(ids.is_empty(), "{c}");
             let (codigo, texto) = &avisos[&json_de("rep")];
-            assert_eq!(codigo, "simulacion_ilegible");
+            assert_eq!(codigo, "unreadable_simulation");
             assert!(texto.contains("repeats a key"), "{c}: {texto}");
         }
     }
@@ -1693,7 +1687,7 @@ mod pruebas {
             [json_de("a"), json_de("b"), json_de("c")]
         );
         for (codigo, _) in avisos.values() {
-            assert_eq!(codigo, "demasiado_grande");
+            assert_eq!(codigo, "too_large");
         }
     }
 
@@ -1702,7 +1696,7 @@ mod pruebas {
     ) {
         let hondo = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n)).into_bytes();
         for texto in [
-            &br#"{"formato":"talos-simulacion/1","a":[1,2.5,null,true,"x",-0.0,1e-05]}"#[..],
+            &br#"{"format":"talos-simulation/1","a":[1,2.5,null,true,"x",-0.0,1e-05]}"#[..],
             b"{\"a\":1e400}",
             b"{\"a\":123456789012345678901234567890}",
             b"{\"a\":",
@@ -1724,13 +1718,13 @@ mod pruebas {
             );
         }
         let g = ligero(
-            br#"{"x":{"conjunto":"no","formato":"no"},"formato":"talos-simulacion/1","l":[{"conjunto":"no"}],"conjunto":"pie"}"#,
+            br#"{"x":{"assembly":"no","format":"no"},"format":"talos-simulation/1","l":[{"assembly":"no"}],"assembly":"pie"}"#,
         )
         .unwrap();
         assert_eq!(g.formato.as_deref(), Some(FORMATO_SIMULACION));
         assert_eq!(g.conjunto.as_deref(), Some("pie"));
         assert!(!g.repite);
-        let g = ligero(br#"{"formato":1,"conjunto":["pie"]}"#).unwrap();
+        let g = ligero(br#"{"format":1,"assembly":["pie"]}"#).unwrap();
         assert!(g.formato.is_none() && g.conjunto.is_none());
         assert!(ligero(br#"[{"a":1},{"a":2}]"#).unwrap().conjunto.is_none());
         for repetida in [

@@ -1,16 +1,16 @@
-//! Una tabla de casos de `contracts/casos/` por las dos caras con el trabajador de verdad (D-007):
-//! `talos <orden> … --hasta-acabar` y `talos-mcp`, con `workers/ejecutores.ejemplo.json`. Lo usan
+//! Una tabla de casos de `contracts/cases/` por las dos caras con el trabajador de verdad (D-007):
+//! `talos <orden> … --until-done` y `talos-mcp`, con `workers/ejecutores.ejemplo.json`. Lo usan
 //! `casos_se_imprime.rs` y `casos_medir.rs`, cada uno con su tabla y cómo se monta la base de sus casos.
 //!
 //! - Los casos corren en carpetas temporales fuera del repo; la de las carpetas base es la raíz del servidor (D-029,
 //!   D-037, D-039). El `.venv`, el PATH (con `<repo>/.venv/bin` delante, el `python` del `argv` del ejemplo), el fichero
 //!   de ejecutores (una copia del ejemplo, junto a cada carpeta de estado) y `BAMBU_APPIMAGE` quedan fuera de ella.
-//! - La base de cada caso: lo que deja `<python> <auxiliares> --salida …` (si la tabla tiene) y
-//!   `<python> test_parts/<probeta>.py --salida <base>`, con el Python de `TALOS_PYTHON_PROBETAS` (por defecto
+//! - La base de cada caso: lo que deja `<python> <auxiliares> --output …` (si la tabla tiene) y
+//!   `<python> test_parts/<test_part>.py --output <base>`, con el Python de `TALOS_PYTHON_TEST_PARTS` (por defecto
 //!   `<repo>/.venv/bin/python`).
-//! - Sin el entorno de trabajadores falla diciendo cómo montarlo, salvo con `TALOS_PRUEBAS_SIN_TRABAJADORES=1`, que la
+//! - Sin el entorno de trabajadores falla diciendo cómo montarlo, salvo con `TALOS_TESTS_WITHOUT_WORKERS=1`, que la
 //!   salta diciéndolo.
-//! - Sin Bambu Studio, un caso que nombra un fichero que no se pudo generar (el `no_generados` de los auxiliares o de su
+//! - Sin Bambu Studio, un caso que nombra un fichero que no se pudo generar (el `not_generated` de los auxiliares o de su
 //!   probeta) queda «NO CORRIDO», se dice y se cuenta aparte; con `BAMBU_APPIMAGE`, todos tienen que correr. Ninguno
 //!   corrido = fallo.
 //! - Con `turnos: 1` en el ejemplo, las dos caras van una detrás de otra: nunca hay dos laminados a la vez.
@@ -28,13 +28,13 @@ use crate::comun::*;
 use crate::corredor::*;
 
 const COMO_MONTARLO: &str =
-    "Móntalo desde la raíz del repo con «bash workers/probar.sh --solo-montar» (crea .venv con \
-     talos_trabajadores; sin la opción, además corre sus pruebas), o pon TALOS_PRUEBAS_SIN_TRABAJADORES=1 para \
+    "Móntalo desde la raíz del repo con «bash workers/probar.sh --setup-only» (crea .venv con \
+     talos_trabajadores; sin la opción, además corre sus pruebas), o pon TALOS_TESTS_WITHOUT_WORKERS=1 para \
      saltar esta prueba";
 
 /// Una tabla y cómo se monta la base de sus casos.
 pub struct Tabla<'a> {
-    /// La orden: su tabla es `contracts/casos/<orden>.json`.
+    /// La orden: su tabla es `contracts/cases/<command>.json`.
     pub orden: &'a str,
     /// Lo que tienen que poder importar el Python de las probetas y el del trabajador (`python -c`).
     pub importa: &'a str,
@@ -55,7 +55,7 @@ fn repo() -> PathBuf {
 }
 
 fn python_probetas() -> PathBuf {
-    std::env::var_os("TALOS_PYTHON_PROBETAS")
+    std::env::var_os("TALOS_PYTHON_TEST_PARTS")
         .map(PathBuf::from)
         .unwrap_or_else(|| repo().join(".venv/bin/python"))
 }
@@ -85,10 +85,10 @@ fn importa(python: &Path, modulos: &str) -> Result<(), String> {
 /// Corre la tabla por las dos caras, dice cada caso y el resumen, y falla si algún caso corrido no da lo que espera,
 /// si no corrió ninguno o si, con `BAMBU_APPIMAGE`, quedó alguno sin correr.
 pub fn correr(de: Tabla) {
-    let saltar = match std::env::var_os("TALOS_PRUEBAS_SIN_TRABAJADORES") {
+    let saltar = match std::env::var_os("TALOS_TESTS_WITHOUT_WORKERS") {
         None => false,
         Some(v) if v == "1" => true,
-        Some(v) => panic!("TALOS_PRUEBAS_SIN_TRABAJADORES={v:?} no vale: 1 o sin la variable"),
+        Some(v) => panic!("TALOS_TESTS_WITHOUT_WORKERS={v:?} no vale: 1 o sin la variable"),
     };
     let repo = repo();
     let python = python_probetas();
@@ -98,7 +98,7 @@ pub fn correr(de: Tabla) {
     if let Err(e) = entorno {
         if saltar {
             decir(&format!(
-                "SALTADA la tabla de {} por TALOS_PRUEBAS_SIN_TRABAJADORES=1: falta el entorno de \
+                "SALTADA la tabla de {} por TALOS_TESTS_WITHOUT_WORKERS=1: falta el entorno de \
                  trabajadores ({e})",
                 de.orden
             ));
@@ -107,7 +107,7 @@ pub fn correr(de: Tabla) {
         panic!("falta el entorno de trabajadores: {e}. {COMO_MONTARLO}");
     }
     let bambu = std::env::var_os("BAMBU_APPIMAGE").is_some_and(|v| !v.is_empty());
-    let tabla_ruta = repo.join(format!("contracts/casos/{}.json", de.orden));
+    let tabla_ruta = repo.join(format!("contracts/cases/{}.json", de.orden));
     let tabla = leer_json(&tabla_ruta);
     let path = format!(
         "{}:{}",
@@ -135,7 +135,7 @@ pub fn correr(de: Tabla) {
     let informe = corredor.correr();
     let tiempo = inicio.elapsed();
 
-    let casos = tabla["casos"].as_array().unwrap();
+    let casos = tabla["cases"].as_array().unwrap();
     for c in casos {
         let id = c["id"].as_str().unwrap();
         if let Some((_, motivo)) = informe.no_corridos.iter().find(|(i, _)| i == id) {
@@ -143,13 +143,13 @@ pub fn correr(de: Tabla) {
         } else if let Some((_, t, m)) = informe.casos.iter().find(|(i, _, _)| i == id) {
             decir(&format!(
                 "caso {id}: corrido · terminal {} {} salida {:?} {} s · MCP {} {} {} s",
-                t.json["veredicto"],
-                t.json["codigo"],
+                t.json["verdict"],
+                t.json["code"],
                 t.salida,
-                t.json["contexto"]["segundos"],
-                m.json["veredicto"],
-                m.json["codigo"],
-                m.json["contexto"]["segundos"]
+                t.json["context"]["seconds"],
+                m.json["verdict"],
+                m.json["code"],
+                m.json["context"]["seconds"]
             ));
         }
     }
@@ -194,17 +194,17 @@ pub fn correr(de: Tabla) {
 /// Con la tabla entera corrida: cada ruta del `corto` de la declaración está en algún recibo (una mal escrita no
 /// sacaría nada y nadie lo vería).
 fn rutas_del_corto(orden: &str, informe: &Informe) {
-    let decl = leer_json(&repo().join(format!("contracts/ordenes/{orden}.json")));
-    let sueltas = decl["corto"]["al_detalle"].as_array();
+    let decl = leer_json(&repo().join(format!("contracts/commands/{orden}.json")));
+    let sueltas = decl["short"]["to_detail"].as_array();
     let sueltas = sueltas.into_iter().flatten().filter_map(Value::as_str);
-    let listas = decl["corto"]["filas"].as_object();
+    let listas = decl["short"]["rows"].as_object();
     let listas = listas.into_iter().flatten().map(|(k, _)| k.as_str());
     let no_estan: Vec<&str> = sueltas
         .chain(listas)
         .filter(|ruta| {
             !informe.casos.iter().any(|(_, t, _)| {
                 ruta.split('.')
-                    .try_fold(&t.json["datos"], |v, k| v.get(k))
+                    .try_fold(&t.json["data"], |v, k| v.get(k))
                     .is_some()
             })
         })

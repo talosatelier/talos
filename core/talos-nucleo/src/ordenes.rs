@@ -13,15 +13,15 @@ use crate::lanzar::{lanzar, CarpetaBase, Lanzamiento, Raiz};
 use crate::trabajo::{codigos_nucleo, Respuesta};
 use crate::Nucleo;
 
-pub const FORMATO_EXPLICACION: &str = "talos-explicacion/2";
+pub const FORMATO_EXPLICACION: &str = "talos-explanation/2";
 /// Herramientas MCP como mucho (D-007), contando las fijas.
 pub const HERRAMIENTAS_MAX: usize = 10;
 
-/// Las declaraciones de serie más las de `extra` (`TALOS_ORDENES_EXTRA`).
+/// Las declaraciones de serie más las de `extra` (`TALOS_EXTRA_COMMANDS`).
 pub fn catalogo(extra: Option<&Path>) -> Result<Catalogo, Respuesta> {
     Catalogo::cargar(extra).map_err(|e| {
         Respuesta::error(
-            "declaraciones_invalidas",
+            "invalid_declarations",
             format!("The command declarations are not valid: {e}."),
         )
     })
@@ -33,12 +33,7 @@ pub fn leer_ejecutores(bytes: &Result<Vec<u8>, String>) -> Result<Ejecutores, Re
         .as_ref()
         .map_err(String::clone)
         .and_then(|b| Ejecutores::leer(b))
-        .map_err(|e| {
-            Respuesta::error(
-                "ejecutores_invalidos",
-                format!("Invalid executors file: {e}"),
-            )
-        })
+        .map_err(|e| Respuesta::error("invalid_executors", format!("Invalid executors file: {e}")))
 }
 
 /// El ejecutor de una orden declarada: tiene que estar y ser de la versión de su declaración.
@@ -47,14 +42,14 @@ pub fn ejecutor_de(orden: &Orden, ejecutores: &Ejecutores) -> Result<Ejecutor, R
     match ejecutores.ordenes.get(&d.nombre) {
         Some(e) if e.version == d.version => Ok(e.clone()),
         Some(e) => Err(Respuesta::error(
-            "orden_sin_ejecutor",
+            "command_without_executor",
             format!(
                 "The command `{}` is declared with version {} ({}) and the executors file has it with version {}.",
                 d.nombre, d.version, orden.origen, e.version
             ),
         )),
         None => Err(Respuesta::error(
-            "orden_sin_ejecutor",
+            "command_without_executor",
             format!(
                 "The command `{}` is declared ({}, version {}) but the executors file does not have it.",
                 d.nombre, orden.origen, d.version
@@ -103,7 +98,7 @@ pub fn para_mcp<'a>(
             .map(|o| o.declaracion.nombre.as_str())
             .collect();
         return Err(Respuesta::error(
-            "demasiadas_ordenes",
+            "too_many_commands",
             format!(
                 "There are {} commands with an executor ({}) and {fijas} fixed tools: more than {HERRAMIENTAS_MAX}.",
                 nombres.len(),
@@ -114,7 +109,7 @@ pub fn para_mcp<'a>(
     Ok(d)
 }
 
-/// `uso_incorrecto` para un nombre que no es de ninguna orden declarada, con la lista de las que hay.
+/// `incorrect_usage` para un nombre que no es de ninguna orden declarada, con la lista de las que hay.
 pub fn no_declarada(cat: &Catalogo, nombre: &str) -> Respuesta {
     let hay: Vec<&str> = cat
         .ordenes()
@@ -122,21 +117,21 @@ pub fn no_declarada(cat: &Catalogo, nombre: &str) -> Respuesta {
         .map(|o| o.declaracion.nombre.as_str())
         .collect();
     Respuesta::error(
-        "uso_incorrecto",
+        "incorrect_usage",
         format!(
             "“{nombre}” is not a declared command (there are: {}). Usage: talos <command> <arguments.json | -> \
-             [--esperar S] [--hasta-acabar] [--reintentar] · talos explicar [<command>] · talos lanzar | estado | \
-             cancelar.",
+             [--wait S] [--until-done] [--retry] · talos explain [<command>] · talos submit | status | \
+             cancel.",
             hay.join(", ")
         ),
     )
 }
 
 pub struct Llamada<'a> {
-    /// Nombre de la orden (`se-imprime` o `se_imprime`).
+    /// Nombre de la orden (admite `-` por `_`).
     pub orden: &'a str,
     pub argumentos: &'a Value,
-    /// Absoluta: las rutas de los campos con `x-papel` son relativas a ella.
+    /// Absoluta: las rutas de los campos con `x-role` son relativas a ella.
     pub carpeta_base: &'a Path,
     /// Raíces permitidas del servidor MCP, abiertas al arrancar (D-029, D-038): `carpeta_base` se abre bajando desde
     /// una de ellas. `None` = sin raíces (la terminal: la base es la carpeta actual).
@@ -146,7 +141,7 @@ pub struct Llamada<'a> {
     pub reintentar: bool,
     /// Cuánto esperar al recibo, contado desde que empieza la llamada (como mucho [`ESPERA_MAX`]).
     pub esperar: Duration,
-    /// Esperar al recibo sin límite (para personas y pruebas); con el disco lleno vuelve con `sin_espacio` (B4).
+    /// Esperar al recibo sin límite (para personas y pruebas); con el disco lleno vuelve con `no_space` (B4).
     pub hasta_acabar: bool,
 }
 
@@ -166,12 +161,12 @@ pub fn lista_de_raices(raices: &[Raiz]) -> String {
 fn abrir_base(carpeta: &Path, raices: Option<&[Raiz]>) -> Result<CarpetaBase, Respuesta> {
     let Some(raices) = raices else {
         talos_contrato::declaracion::comprobar_carpeta_base(carpeta)
-            .map_err(|e| Respuesta::error("argumentos_invalidos", e.motivo))?;
+            .map_err(|e| Respuesta::error("invalid_arguments", e.motivo))?;
         return CarpetaBase::abrir(carpeta).map_err(|e| {
             Respuesta::error(
-                "argumentos_invalidos",
+                "invalid_arguments",
                 format!(
-                    "The field `carpeta_base` ({}) cannot be opened as a folder: {e}.",
+                    "The field `base_folder` ({}) cannot be opened as a folder: {e}.",
                     carpeta.display()
                 ),
             )
@@ -188,7 +183,7 @@ fn abrir_base(carpeta: &Path, raices: Option<&[Raiz]>) -> Result<CarpetaBase, Re
         .max_by_key(|(_, texto)| texto.components().count());
     let Some((raiz, texto)) = elegida else {
         return Err(Respuesta::error(
-            "carpeta_base_no_permitida",
+            "base_folder_not_allowed",
             format!(
                 "The base folder {} is not an absolute path, without `..`, inside an allowed root of this server: \
                  {}.",
@@ -203,7 +198,7 @@ fn abrir_base(carpeta: &Path, raices: Option<&[Raiz]>) -> Result<CarpetaBase, Re
     CarpetaBase::bajo_raiz(raiz, rel).map_err(|e| {
         if e.kind() == std::io::ErrorKind::InvalidInput {
             Respuesta::error(
-                "carpeta_base_no_permitida",
+                "base_folder_not_allowed",
                 format!(
                     "The base folder {} leaves the root {} through a symbolic link: it has to be inside an allowed \
                      root of this server ({}).",
@@ -214,9 +209,9 @@ fn abrir_base(carpeta: &Path, raices: Option<&[Raiz]>) -> Result<CarpetaBase, Re
             )
         } else {
             Respuesta::error(
-                "argumentos_invalidos",
+                "invalid_arguments",
                 format!(
-                    "The field `carpeta_base` ({}) is not a folder that exists inside the root {}: {e}.",
+                    "The field `base_folder` ({}) is not a folder that exists inside the root {}: {e}.",
                     carpeta.display(),
                     raiz.ruta.display()
                 ),
@@ -245,7 +240,7 @@ pub fn llamar(n: &Nucleo, cat: &Catalogo, l: Llamada<'_>) -> Respuesta {
     };
     let peticion = match orden.armar_peticion(l.argumentos, l.carpeta_base) {
         Ok(p) => p,
-        Err(e) => return Respuesta::error("argumentos_invalidos", e.motivo),
+        Err(e) => return Respuesta::error("invalid_arguments", e.motivo),
     };
     let bytes = serde_json::to_vec(&peticion).expect("a request always converts to JSON");
     let r = lanzar(
@@ -261,7 +256,7 @@ pub fn llamar(n: &Nucleo, cat: &Catalogo, l: Llamada<'_>) -> Respuesta {
         },
     );
     let id = match &r {
-        Respuesta::Estado(v) => match v["id_trabajo"].as_str() {
+        Respuesta::Estado(v) => match v["job_id"].as_str() {
             Some(id) => id.to_string(),
             None => return r,
         },
@@ -272,10 +267,8 @@ pub fn llamar(n: &Nucleo, cat: &Catalogo, l: Llamada<'_>) -> Respuesta {
             // De segundo en segundo: `estado` espera su plazo entero aunque vea el disco lleno.
             match consulta::estado(n, &id, Duration::from_secs(1)) {
                 // B4: con el disco lleno no se espera para siempre sin decir nada: se devuelve el estado
-                // `sin_espacio`, que dice qué hacer (y la terminal sale con 75, «vuelve a preguntar»).
-                Respuesta::Estado(v) if v["estado"] == "sin_espacio" => {
-                    return Respuesta::Estado(v)
-                }
+                // `no_space`, que dice qué hacer (y la terminal sale con 75, «vuelve a preguntar»).
+                Respuesta::Estado(v) if v["status"] == "no_space" => return Respuesta::Estado(v),
                 Respuesta::Estado(_) => {}
                 otra => return otra,
             }
@@ -289,19 +282,19 @@ pub fn llamar(n: &Nucleo, cat: &Catalogo, l: Llamada<'_>) -> Respuesta {
 }
 
 /// Lo que se puede pedir entero con `detalle` en `explicar`.
-pub const DETALLES: [&str; 4] = ["codigos", "datos", "conjunto", "codigos_nucleo"];
-const MAS_LISTA: &str = "The manual of one command, with `orden`: only the one you are going to call is needed. The \
-                         codes common to all of them (memoria, caida, cancelado…), with detalle `codigos_nucleo`.";
+pub const DETALLES: [&str; 4] = ["codes", "data", "assembly", "core_codes"];
+const MAS_LISTA: &str = "The manual of one command, with `command`: only the one you are going to call is needed. The \
+                         codes common to all of them (out_of_memory, crashed, canceled…), with detail `core_codes`.";
 const MAS_ORDEN: &str =
-    "The receipt gives, in `mensaje`, the sentence for its code and, if it could not be checked, \
-     `que_si_funcionaria`. With detalle: `codigos` (all of them, with their sentence and what would make it work), \
-     `datos` (what each field of the receipt's `datos` is) and `codigos_nucleo` (those common to all commands: \
-     memoria, caida, cancelado…).";
-const MAS_CONJUNTO: &str = " And `conjunto`: the fields of that file.";
+    "The receipt gives, in `message`, the sentence for its code and, if it could not be checked, \
+     `what_would_work`. With detail: `codes` (all of them, with their sentence and what would make it work), \
+     `data` (what each field of the receipt's `data` is) and `core_codes` (those common to all commands: \
+     out_of_memory, crashed, canceled…).";
+const MAS_CONJUNTO: &str = " And `assembly`: the fields of that file.";
 
 /// Que la orden lee un conjunto: sus campos se le piden a ella (D-123).
 fn lee_un_conjunto(o: &Orden) -> bool {
-    o.campos().iter().any(|c| c.papel == Some("conjunto"))
+    o.campos().iter().any(|c| c.papel == Some("assembly"))
 }
 
 /// `explicar`: sin orden, las que se pueden llamar con estos ejecutores; con orden, lo que hace falta para llamarla y
@@ -320,10 +313,10 @@ pub fn explicar(
         Ok(d) => d,
         Err(r) => return r,
     };
-    let invalido = |m: String| Respuesta::error("argumentos_invalidos", m);
+    let invalido = |m: String| Respuesta::error("invalid_arguments", m);
     if let Some(x) = detalle.filter(|x| !DETALLES.contains(x)) {
         return invalido(format!(
-            "The field `detalle` is “{x}”, which is not one of {}.",
+            "The field `detail` is “{x}”, which is not one of {}.",
             DETALLES.join(", ")
         ));
     }
@@ -336,22 +329,22 @@ pub fn explicar(
                 .map(|o| o.declaracion.nombre.as_str())
                 .collect();
             return invalido(format!(
-                "The field `orden` is “{nombre}”, which is not a declared command: there are {}.",
+                "The field `command` is “{nombre}”, which is not a declared command: there are {}.",
                 hay.join(", ")
             ));
         }
         Some((_, o)) => o,
         None => None,
     };
-    if detalle == Some("codigos_nucleo") {
+    if detalle == Some("core_codes") {
         return Respuesta::Explicacion(json!({
-            "formato": FORMATO_EXPLICACION, "codigos_nucleo": codigos_nucleo(),
+            "format": FORMATO_EXPLICACION, "core_codes": codigos_nucleo(),
         }));
     }
     let Some(o) = orden else {
         if let Some(x) = detalle {
             return invalido(format!(
-                "The field `detalle` with “{x}” belongs to one command: `orden` is missing."
+                "The field `detail` with “{x}” belongs to one command: `command` is missing."
             ));
         }
         let ordenes: Vec<Value> = d
@@ -359,8 +352,8 @@ pub fn explicar(
             .iter()
             .map(|o| {
                 let d = &o.declaracion;
-                json!({ "nombre": d.nombre, "version": d.version, "descripcion": d.descripcion,
-                        "marcas": d.marcas })
+                json!({ "name": d.nombre, "version": d.version, "description": d.descripcion,
+                        "flags": d.marcas })
             })
             .collect();
         let sin: Vec<&str> = d
@@ -369,19 +362,19 @@ pub fn explicar(
             .map(|o| o.declaracion.nombre.as_str())
             .collect();
         return Respuesta::Explicacion(json!({
-            "formato": FORMATO_EXPLICACION, "ordenes": ordenes, "sin_ejecutor": sin, "mas": MAS_LISTA,
+            "format": FORMATO_EXPLICACION, "commands": ordenes, "without_executor": sin, "more": MAS_LISTA,
         }));
     };
     let decl = &o.declaracion;
     if let Some(parte) = detalle {
         let entera = match parte {
-            "codigos" => json!(decl.codigos),
-            "conjunto" if lee_un_conjunto(o) => forma::conjunto(),
-            "conjunto" => {
+            "codes" => json!(decl.codigos),
+            "assembly" if lee_un_conjunto(o) => forma::conjunto(),
+            "assembly" => {
                 let leen = cat.ordenes().iter().filter(|o| lee_un_conjunto(o));
                 let leen: Vec<&str> = leen.map(|o| o.declaracion.nombre.as_str()).collect();
                 return invalido(format!(
-                    "The command `{}` does not read an assembly: the detalle `conjunto` belongs to {}.",
+                    "The command `{}` does not read an assembly: the detail `assembly` belongs to {}.",
                     decl.nombre,
                     leen.join(", ")
                 ));
@@ -389,8 +382,8 @@ pub fn explicar(
             _ => decl.datos.clone(),
         };
         return Respuesta::Explicacion(json!({
-            "formato": FORMATO_EXPLICACION,
-            "orden": { "nombre": decl.nombre, "version": decl.version },
+            "format": FORMATO_EXPLICACION,
+            "command": { "name": decl.nombre, "version": decl.version },
             parte: entera,
         }));
     }
@@ -401,11 +394,11 @@ pub fn explicar(
             let mut esquema = c.esquema.clone();
             if let Value::Object(m) = &mut esquema {
                 m.remove("description");
-                m.remove("x-papel");
+                m.remove("x-role");
                 m.remove(talos_contrato::declaracion::X_RECIBO_DE);
             }
-            json!({ "campo": c.nombre, "descripcion": c.esquema.get("description"), "obligatorio": c.obligatorio,
-                    "fichero": c.papel.is_some(), "esquema": esquema })
+            json!({ "field": c.nombre, "description": c.esquema.get("description"), "required": c.obligatorio,
+                    "file": c.papel.is_some(), "schema": esquema })
         })
         .collect();
     let disponible = d
@@ -422,9 +415,9 @@ pub fn explicar(
         }
     }
     Respuesta::Explicacion(json!({
-        "formato": FORMATO_EXPLICACION,
-        "orden": { "nombre": decl.nombre, "version": decl.version, "descripcion": decl.descripcion,
-                   "marcas": decl.marcas, "disponible": disponible, "campos": campos, "codigos": codigos },
-        "mas": format!("{MAS_ORDEN}{}", if lee_un_conjunto(o) { MAS_CONJUNTO } else { "" }),
+        "format": FORMATO_EXPLICACION,
+        "command": { "name": decl.nombre, "version": decl.version, "description": decl.descripcion,
+                   "flags": decl.marcas, "available": disponible, "fields": campos, "codes": codigos },
+        "more": format!("{MAS_ORDEN}{}", if lee_un_conjunto(o) { MAS_CONJUNTO } else { "" }),
     }))
 }

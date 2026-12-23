@@ -1,5 +1,5 @@
-//! `talos revisar`: qué está, qué falta y qué se puede hacer sin ello. Solo mira. `talos-revision/1`
-//! (contracts/nucleo/revision.schema.json), y lo mismo en llano.
+//! `talos doctor`: qué está, qué falta y qué se puede hacer sin ello. Solo mira. `talos-doctor/1`
+//! (contracts/core/doctor.schema.json), y lo mismo en llano.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,23 +15,23 @@ use crate::preparar::CORRER;
 use crate::serie::corto;
 use crate::sistema::{correr, en_el_path, es_ejecutable, final_de};
 
-pub const FORMATO_REVISION: &str = "talos-revision/1";
+pub const FORMATO_REVISION: &str = "talos-doctor/1";
 pub const BAMBU_URL: &str = "https://github.com/bambulab/BambuStudio/releases";
 pub const ORCA_URL: &str = "https://github.com/OrcaSlicer/OrcaSlicer/releases";
 pub const CLAUDE_URL: &str = "https://code.claude.com/docs/en/setup";
 
 /// Las órdenes y lo que necesita cada una (id de `Cosa`). Todas, además, lo de `COMUN`.
-const COMUN: [&str; 4] = ["preparado", "programas", "tope_memoria", "estado"];
+const COMUN: [&str; 4] = ["setup", "programs", "memory_limit", "state_folder"];
 const ORDENES: [(&str, &str, &[&str]); 5] = [
-    ("se_imprime", "see whether a part prints", &["laminador"]),
-    ("medir", "measure a part", &[]),
+    ("prints", "see whether a part prints", &["slicer"]),
+    ("measure", "measure a part", &[]),
     (
-        "encaja",
+        "fits",
         "see whether the assembly fits and can be put together",
         &[],
     ),
-    ("simula", "see whether it stays up", &[]),
-    ("aguanta", "see whether it holds", &[]),
+    ("simulate", "see whether it stays up", &[]),
+    ("holds", "see whether it holds", &[]),
 ];
 
 /// De qué paquete de Ubuntu y Debian sale cada biblioteca que piden las ruedas y no traen dentro.
@@ -46,43 +46,61 @@ const BIBLIOTECAS: [(&str, &str); 5] = [
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Como {
+    #[serde(rename = "ok")]
     Bien,
+    #[serde(rename = "missing")]
     Falta,
+    #[serde(rename = "broken")]
     Mal,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Cosa {
     pub id: &'static str,
+    #[serde(rename = "name")]
     pub nombre: &'static str,
+    #[serde(rename = "condition")]
     pub como: Como,
     /// Hace falta para alguna de las cinco pruebas. Lo que no, es para otra cosa, y `texto` lo dice.
+    #[serde(rename = "needed_for_checks")]
     pub para_las_pruebas: bool,
+    #[serde(rename = "text")]
     pub texto: String,
     /// Qué hacer, si hay algo que hacer.
+    #[serde(rename = "what_to_do")]
     pub que_hacer: Option<String>,
     /// De dónde se baja, si es un programa aparte.
+    #[serde(rename = "download_url")]
     pub direccion: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Orden {
+    #[serde(rename = "command")]
     pub orden: &'static str,
+    #[serde(rename = "purpose")]
     pub para: &'static str,
+    #[serde(rename = "possible")]
     pub se_puede: bool,
     /// Los `id` de lo que le falta.
+    #[serde(rename = "missing")]
     pub falta: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Revision {
+    #[serde(rename = "format")]
     pub formato: &'static str,
     pub version: Option<String>,
     pub commit: Option<String>,
+    #[serde(rename = "data_folder")]
     pub carpeta_datos: Option<PathBuf>,
     /// Las cinco pruebas se pueden correr.
+    #[serde(rename = "all_possible")]
     pub todo: bool,
+    #[serde(rename = "items")]
     pub cosas: Vec<Cosa>,
+    #[serde(rename = "commands")]
     pub ordenes: Vec<Orden>,
 }
 
@@ -104,7 +122,7 @@ fn cosa(id: &'static str, nombre: &'static str, r: Result<String, (Como, String,
 
 type Mirado = Result<String, (Como, String, String)>;
 const PREPARA: &str =
-    "Run `talos preparar` (it first says how much it downloads and how much space it takes).";
+    "Run `talos setup` (it first says how much it downloads and how much space it takes).";
 
 fn preparado(datos: Option<&Datos>, paquete: Option<&Paquete>, i: Option<&Instalado>) -> Mirado {
     let (Some(datos), Some(i)) = (datos, i) else {
@@ -125,17 +143,17 @@ fn preparado(datos: Option<&Datos>, paquete: Option<&Paquete>, i: Option<&Instal
                 p.ficha.version,
                 corto(&p.ficha.commit)
             ),
-            "Run `talos preparar` with this TALOS: it only downloads what has changed.".into(),
+            "Run `talos setup` with this TALOS: it only downloads what has changed.".into(),
         ));
     }
     if !es_ejecutable(&datos.interprete(&i.entorno)) || !datos.ejecutores().is_file() {
         return Err((
             Como::Mal,
             format!(
-                "The folder {} is missing part of what `talos preparar` put there.",
+                "The folder {} is missing part of what `talos setup` put there.",
                 datos.raiz.display()
             ),
-            "Run `talos quitar` and then `talos preparar`.".into(),
+            "Run `talos uninstall` and then `talos setup`.".into(),
         ));
     }
     Ok(format!(
@@ -146,12 +164,12 @@ fn preparado(datos: Option<&Datos>, paquete: Option<&Paquete>, i: Option<&Instal
     ))
 }
 
-/// Lo que contesta `workers/correr.py --revisar`: qué órdenes cargan y qué dice el laminador.
+/// Lo que contesta `workers/correr.py --doctor`: qué órdenes cargan y qué dice el laminador.
 fn preguntar(datos: &Datos, i: &Instalado, bambu: Option<&str>) -> Result<Value, String> {
     let mut c = Command::new(datos.interprete(&i.entorno));
     c.arg("-s")
         .arg(datos.programa(&i.paquete).join(CORRER))
-        .arg("--revisar")
+        .arg("--doctor")
         .env_remove("PYTHONPATH")
         .env_remove("PYTHONHOME");
     if let Some(b) = bambu {
@@ -162,10 +180,10 @@ fn preguntar(datos: &Datos, i: &Instalado, bambu: Option<&str>) -> Result<Value,
 }
 
 fn programas(datos: &Datos, i: &Instalado, dicho: &Result<Value, String>) -> Mirado {
-    let rehacer = "Run `talos quitar` and then `talos preparar`.";
+    let rehacer = "Run `talos uninstall` and then `talos setup`.";
     let cambiados = match Paquete::leer(&datos.programa(&i.paquete)) {
         Ok(Some(p)) => p.cambiados(),
-        _ => vec!["paquete.json".into()],
+        _ => vec!["talos-package.json".into()],
     };
     if !cambiados.is_empty() {
         let mas = if cambiados.len() > 3 {
@@ -192,7 +210,7 @@ fn programas(datos: &Datos, i: &Instalado, dicho: &Result<Value, String>) -> Mir
             ))
         }
     };
-    let error = v["ordenes"]
+    let error = v["commands"]
         .as_object()
         .and_then(|o| o.iter().find_map(|(n, e)| Some((n, e.as_str()?))));
     let Some((orden, error)) = error else {
@@ -258,7 +276,7 @@ fn estado() -> (Mirado, Option<PathBuf>) {
         (
             Como::Mal,
             t,
-            "Choose another one with TALOS_ESTADO (absolute path).".to_string(),
+            "Choose another one with TALOS_STATE (absolute path).".to_string(),
         )
     };
     match carpeta_estado(|k| std::env::var_os(k)) {
@@ -330,12 +348,12 @@ fn laminador(
     let Some(b) = bambu else {
         let que = match visto() {
             Some(r) => format!(
-                "It seems to be at {}: talos preparar --bambu '{}'",
+                "It seems to be at {}: talos setup --bambu '{}'",
                 r.display(),
                 r.display()
             ),
             None => "Download the AppImage for Linux, give it execute permission and tell TALOS where it is: talos \
-                     preparar --bambu <path of the AppImage>"
+                     setup --bambu <path of the AppImage>"
                 .into(),
         };
         return Err((
@@ -349,7 +367,7 @@ fn laminador(
         return Err((
             Como::Mal,
             format!("Bambu Studio is not at {b}, or has no execute permission."),
-            "talos preparar --bambu <path of the AppImage>".into(),
+            "talos setup --bambu <path of the AppImage>".into(),
         ));
     }
     // Lo mismo que mira `laminado/bambu.py` (NO_AGUANTA), en la carpeta donde corren los trabajos.
@@ -362,7 +380,7 @@ fn laminador(
                 Como::Mal,
                 format!("Bambu Studio does not start with the jobs folder at {t}: it cannot handle spaces, quotes or \
                          letters with accents or ñ in that path."),
-                "Set TALOS_ESTADO to a path without them (the path of your projects does not matter).".into(),
+                "Set TALOS_STATE to a path without them (the path of your projects does not matter).".into(),
             ));
         }
     }
@@ -411,18 +429,18 @@ pub fn revisar() -> Revision {
         (Some(d), Some(i)) if puesto.is_ok() => Some(preguntar(d, i, bambu.as_deref())),
         _ => None,
     };
-    let mut cosas = vec![cosa("preparado", "TALOS Python", puesto)];
+    let mut cosas = vec![cosa("setup", "TALOS Python", puesto)];
     if let (Some(d), Some(i), Some(dicho)) = (&datos, &i, &dicho) {
-        cosas.push(cosa("programas", "Programs", programas(d, i, dicho)));
+        cosas.push(cosa("programs", "Programs", programas(d, i, dicho)));
     }
-    cosas.push(cosa("tope_memoria", "Memory limit", tope()));
+    cosas.push(cosa("memory_limit", "Memory limit", tope()));
     let (mirado, estado) = estado();
-    cosas.push(cosa("estado", "Jobs folder", mirado));
+    cosas.push(cosa("state_folder", "Jobs folder", mirado));
     cosas.push(Cosa {
         // Solo si hay que bajarlo: no si está apuntado o se ha visto.
         direccion: (bambu.is_none() && visto().is_none()).then_some(BAMBU_URL),
         ..cosa(
-            "laminador",
+            "slicer",
             "Bambu Studio",
             laminador(bambu.as_deref(), dicho.as_ref(), estado.as_deref()),
         )
@@ -489,7 +507,7 @@ pub fn revisar() -> Revision {
 impl Revision {
     pub fn a_json(&self) -> Value {
         serde_json::to_value(self)
-            .unwrap_or_else(|e| json!({"formato": FORMATO_REVISION, "error": e.to_string()}))
+            .unwrap_or_else(|e| json!({"format": FORMATO_REVISION, "error": e.to_string()}))
     }
 
     pub fn en_llano(&self) -> String {

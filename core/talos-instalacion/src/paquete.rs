@@ -1,4 +1,4 @@
-//! El paquete: la carpeta en la que está el binario que corre, si lleva al lado su `paquete.json` (lo escribe
+//! El paquete: la carpeta en la que está el binario que corre, si lleva al lado su `talos-package.json` (lo escribe
 //! `install/montar_programa.py` al empaquetar). Un binario compilado en el repo no lo lleva y no es un paquete.
 
 use std::collections::BTreeMap;
@@ -11,19 +11,22 @@ use talos_nucleo::disco::leer_acotado;
 
 use crate::{del_disco, Fallo};
 
-pub const FORMATO_PAQUETE: &str = "talos-paquete/1";
-pub const FICHERO: &str = "paquete.json";
+pub const FORMATO_PAQUETE: &str = "talos-package/1";
+pub const FICHERO: &str = "talos-package.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ficha {
+    #[serde(rename = "format")]
     pub formato: String,
     /// 16 cifras hexadecimales: la huella de la lista de ficheros. Cambia si cambia cualquiera.
     pub id: String,
     pub version: String,
     pub commit: String,
     /// Se empaquetó con cambios sin guardar en el repo.
+    #[serde(rename = "with_changes")]
     pub con_cambios: bool,
     /// Ruta relativa → sha256.
+    #[serde(rename = "files")]
     pub ficheros: BTreeMap<String, String>,
 }
 
@@ -38,7 +41,7 @@ impl Paquete {
         let ruta = dir.join(FICHERO);
         let mal = |por: String| {
             Fallo::new(
-                "paquete_danado",
+                "damaged_package",
                 format!(
                     "{} is not valid ({por}): download TALOS again.",
                     ruta.display()
@@ -72,7 +75,7 @@ impl Paquete {
         }))
     }
 
-    /// El del binario que corre (resuelto: por un enlace de `bin/` se llega a su `programa/<id>`).
+    /// El del binario que corre (resuelto: por un enlace de `bin/` se llega a su `program/<id>`).
     pub fn propio() -> Result<Option<Paquete>, Fallo> {
         match std::env::current_exe()
             .ok()
@@ -101,7 +104,7 @@ impl Paquete {
                 .map_err(|e| del_disco(&format!("{ruta} could not be copied"), &e))?;
             if hecha != *esperada {
                 return Err(Fallo::new(
-                    "paquete_danado",
+                    "damaged_package",
                     format!(
                         "{} is not the package's file: download TALOS again.",
                         de.display()
@@ -110,7 +113,7 @@ impl Paquete {
             }
         }
         copiar(&self.dir.join(FICHERO), &destino.join(FICHERO))
-            .map_err(|e| del_disco("paquete.json could not be copied", &e))?;
+            .map_err(|e| del_disco("talos-package.json could not be copied", &e))?;
         Ok(())
     }
 }

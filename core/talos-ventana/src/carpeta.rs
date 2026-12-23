@@ -1,4 +1,4 @@
-//! Una carpeta abierta al arrancar (`--proyecto`, `--estado`): todo lo que se lee de ella baja desde su descriptor,
+//! Una carpeta abierta al arrancar (`--project`, `--state`): todo lo que se lee de ella baja desde su descriptor,
 //! sin volver a resolver su ruta (D-029, D-030), con `talos_nucleo::disco::abrir_bajo`.
 
 use std::ffi::OsString;
@@ -120,7 +120,7 @@ mod pruebas {
     #[test]
     fn lo_que_se_abre_baja_desde_la_carpeta_y_no_sale_por_un_enlace() {
         use std::io::Read;
-        let d = temporal("bajar");
+        let d = temporal("download");
         let base = d.join("base");
         std::fs::create_dir_all(base.join("sub")).unwrap();
         std::fs::write(base.join("sub/a.json"), b"dentro").unwrap();

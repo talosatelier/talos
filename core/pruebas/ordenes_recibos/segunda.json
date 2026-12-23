@@ -1,28 +1,28 @@
 {
-  "formato": "talos-orden/1",
-  "nombre": "segunda",
+  "format": "talos-command/1",
+  "name": "segunda",
   "version": "0.1.0",
-  "descripcion": "Orden de prueba del cotejo: recibe un recibo de `primera` y otro fichero.",
-  "marcas": {
-    "solo_lectura": true,
-    "idempotente": true,
-    "larga": true
+  "description": "Orden de prueba del cotejo: recibe un recibo de `primera` y otro fichero.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
   },
-  "entrada": {
+  "input": {
     "type": "object",
     "additionalProperties": false,
     "required": [],
     "properties": {
-      "recibo": {
+      "receipt": {
         "description": "Recibo de `primera`.",
         "type": "string",
-        "x-papel": "de_primera",
-        "x-recibo-de": "primera"
+        "x-role": "de_primera",
+        "x-receipt-of": "primera"
       },
       "otro": {
         "description": "Un fichero que no es un recibo.",
         "type": "string",
-        "x-papel": "otro"
+        "x-role": "otro"
       },
       "etiqueta": {
         "description": "Texto libre; otra etiqueta es otro trabajo.",
@@ -30,14 +30,14 @@
       }
     }
   },
-  "datos": {
+  "data": {
     "type": "object"
   },
-  "codigos": [
+  "codes": [
     {
-      "codigo": "hecho",
-      "veredicto": "pasa",
-      "frase": "Hecho."
+      "code": "done",
+      "verdict": "passes",
+      "sentence": "Hecho."
     }
   ]
 }

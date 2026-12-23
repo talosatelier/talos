@@ -1,6 +1,6 @@
 //! Ningún recibo entra en una orden sin ser el que publicó el núcleo (D-140, D-065), por la terminal: con la orden
-//! genérica y con `talos lanzar`. Por MCP, `talos-mcp/tests/cotejo.rs`; con los trabajadores de verdad, las tablas de
-//! `contracts/casos/`. Las órdenes son las de `core/pruebas/ordenes_recibos/` (`primera` ← `segunda` ← `tercera`) con
+//! genérica y con `talos submit`. Por MCP, `talos-mcp/tests/cotejo.rs`; con los trabajadores de verdad, las tablas de
+//! `contracts/cases/`. Las órdenes son las de `core/pruebas/ordenes_recibos/` (`primera` ← `segunda` ← `tercera`) con
 //! `core/pruebas/sintetico.py` de trabajador.
 
 mod comun;
@@ -14,12 +14,12 @@ use serde_json::{json, Value};
 const ORDENES: &str = "core/pruebas/ordenes_recibos";
 
 fn banco(nombre: &str) -> Banco {
-    let ejecutor = json!({ "version": "0.1.0", "memoria_max_mb": 200, "tiempo_max_s": 60,
+    let ejecutor = json!({ "version": "0.1.0", "max_memory_mb": 200, "max_time_s": 60,
         "argv": ["python3", raiz_repo().join("core/pruebas/sintetico.py")] });
     let mut b = Banco::con(
         nombre,
-        json!({ "formato": "talos-ejecutores/1", "turnos": 2,
-                "ordenes": { "primera": ejecutor, "segunda": ejecutor, "tercera": ejecutor } }),
+        json!({ "format": "talos-executors/1", "slots": 2,
+                "commands": { "primera": ejecutor, "segunda": ejecutor, "tercera": ejecutor } }),
     );
     declaradas_en(&mut b, &raiz_repo().join(ORDENES));
     b
@@ -27,30 +27,30 @@ fn banco(nombre: &str) -> Banco {
 
 fn declaradas_en(b: &mut Banco, carpeta: &Path) {
     b.env_extra = vec![(
-        "TALOS_ORDENES_EXTRA".into(),
+        "TALOS_EXTRA_COMMANDS".into(),
         carpeta.to_string_lossy().into_owned(),
     )];
 }
 
-/// Las mismas declaraciones sin `x-recibo-de`: como eran antes de D-140, cuando nadie cotejaba.
+/// Las mismas declaraciones sin `x-receipt-of`: como eran antes de D-140, cuando nadie cotejaba.
 fn declaraciones_de_antes(b: &Banco) -> PathBuf {
     let dir = b.dir.join("ordenes_de_antes");
     std::fs::create_dir_all(&dir).unwrap();
     for nombre in ["primera", "segunda", "tercera"] {
         let f = format!("{nombre}.json");
         let mut v = leer_json(&raiz_repo().join(ORDENES).join(&f));
-        for (_, campo) in v["entrada"]["properties"].as_object_mut().unwrap() {
-            campo.as_object_mut().unwrap().remove("x-recibo-de");
+        for (_, campo) in v["input"]["properties"].as_object_mut().unwrap() {
+            campo.as_object_mut().unwrap().remove("x-receipt-of");
         }
         std::fs::write(dir.join(f), v.to_string()).unwrap();
     }
     dir
 }
 
-/// `talos <orden> … --hasta-acabar`; lo que sale por la salida estándar, tal cual.
+/// `talos <orden> … --until-done`; lo que sale por la salida estándar, tal cual.
 fn pedir(b: &Banco, orden: &str, args: Value) -> (Salida, Vec<u8>) {
     let f = b.peticion_texto(&args.to_string());
-    let args = [orden, f.to_str().unwrap(), "--hasta-acabar"];
+    let args = [orden, f.to_str().unwrap(), "--until-done"];
     let out = b.orden(&args).output().unwrap();
     (b.talos(&args), out.stdout)
 }
@@ -70,9 +70,7 @@ fn cambiar(b: &Banco, ruta: &str, destino: &str, f: impl Fn(&mut Value)) {
 }
 
 fn trabajos(b: &Banco) -> usize {
-    std::fs::read_dir(b.estado.join("trabajos"))
-        .unwrap()
-        .count()
+    std::fs::read_dir(b.estado.join("jobs")).unwrap().count()
 }
 
 /// La petición se rechaza con `codigo`, no queda ningún trabajo nuevo y el mensaje dice cada trozo de `dice`.
@@ -80,12 +78,12 @@ fn rechaza(b: &Banco, orden: &str, args: Value, codigo: &str, dice: &[&str]) {
     let antes = trabajos(b);
     let (s, _) = pedir(b, orden, args.clone());
     assert_eq!(
-        (s.codigo, s.json["codigo"].as_str()),
+        (s.codigo, s.json["code"].as_str()),
         (3, Some(codigo)),
         "{orden} {args}: {}",
         s.json
     );
-    let mensaje = s.json["mensaje"].as_str().unwrap();
+    let mensaje = s.json["message"].as_str().unwrap();
     for d in dice {
         assert!(mensaje.contains(d), "“{d}” is missing in: {mensaje}");
     }
@@ -96,34 +94,34 @@ fn rechaza(b: &Banco, orden: &str, args: Value, codigo: &str, dice: &[&str]) {
 fn un_recibo_retocado_no_entra_y_el_publicado_si() {
     let b = banco("cotejo_retocado");
     guardar(&b, "primera", json!({ "etiqueta": "a" }), "r.json");
-    let bueno = guardar(&b, "segunda", json!({ "recibo": "r.json" }), "s.json");
+    let bueno = guardar(&b, "segunda", json!({ "receipt": "r.json" }), "s.json");
     cambiar(&b, "r.json", "forjado.json", |v| {
-        v["datos"]["parametros"]["etiqueta"] = json!("b")
+        v["data"]["parameters"]["etiqueta"] = json!("b")
     });
     let dice = ["“forjado.json”", "tampered with", "Repeat `primera`"];
     rechaza(
         &b,
         "segunda",
-        json!({ "recibo": "forjado.json" }),
-        "recibo_retocado",
+        json!({ "receipt": "forjado.json" }),
+        "edited_receipt",
         &dice,
     );
-    // `talos lanzar`, que no pasa por la declaración para armar la petición, tampoco lo deja pasar.
+    // `talos submit`, que no pasa por la declaración para armar la petición, tampoco lo deja pasar.
     let antes = trabajos(&b);
-    let p = json!({ "formato": "talos-peticion/1", "orden": "segunda",
-                    "entradas": [{ "papel": "de_primera", "ruta": "forjado.json" }] });
-    let s = b.talos(&["lanzar", b.peticion_texto(&p.to_string()).to_str().unwrap()]);
+    let p = json!({ "format": "talos-request/1", "command": "segunda",
+                    "inputs": [{ "role": "de_primera", "path": "forjado.json" }] });
+    let s = b.talos(&["submit", b.peticion_texto(&p.to_string()).to_str().unwrap()]);
     assert_eq!(
-        (s.codigo, s.json["codigo"].as_str()),
-        (3, Some("recibo_retocado"))
+        (s.codigo, s.json["code"].as_str()),
+        (3, Some("edited_receipt"))
     );
     assert_eq!(trabajos(&b), antes);
     // Con otras claves delante y otros espacios es el mismo recibo, como en la ventana.
     let v = leer_json(&b.dir.join("r.json"));
     std::fs::write(b.dir.join("compacto.json"), v.to_string()).unwrap();
-    let (s, _) = pedir(&b, "segunda", json!({ "recibo": "compacto.json" }));
+    let (s, _) = pedir(&b, "segunda", json!({ "receipt": "compacto.json" }));
     assert_eq!(s.codigo, 0, "{}", s.json);
-    assert_ne!(s.json["id_trabajo"], bueno["id_trabajo"]);
+    assert_ne!(s.json["job_id"], bueno["job_id"]);
     // Y lo que no es un recibo no se mira: solo los campos que lo dicen en su declaración.
     let (s, _) = pedir(&b, "segunda", json!({ "otro": "forjado.json" }));
     assert_eq!(s.codigo, 0, "{}", s.json);
@@ -136,30 +134,30 @@ fn lo_que_se_hizo_antes_con_un_recibo_retocado_no_se_sirve_ni_vale_para_la_sigui
     let mut b = banco("cotejo_cadena");
     guardar(&b, "primera", json!({ "etiqueta": "a" }), "r.json");
     cambiar(&b, "r.json", "forjado.json", |v| {
-        v["datos"]["parametros"]["etiqueta"] = json!("b")
+        v["data"]["parameters"]["etiqueta"] = json!("b")
     });
     let antes = declaraciones_de_antes(&b);
     declaradas_en(&mut b, &antes);
     guardar(
         &b,
         "segunda",
-        json!({ "recibo": "forjado.json" }),
+        json!({ "receipt": "forjado.json" }),
         "s_de_antes.json",
     );
     declaradas_en(&mut b, &raiz_repo().join(ORDENES));
     rechaza(
         &b,
         "segunda",
-        json!({ "recibo": "forjado.json" }),
-        "recibo_retocado",
+        json!({ "receipt": "forjado.json" }),
+        "edited_receipt",
         &["“forjado.json”"],
     );
     // En cadena (D-121): el recibo de `segunda` es el publicado, pero se hizo con uno que no.
     rechaza(
         &b,
         "tercera",
-        json!({ "recibos": ["s_de_antes.json"] }),
-        "recibo_retocado",
+        json!({ "receipts": ["s_de_antes.json"] }),
+        "edited_receipt",
         &[
             "“s_de_antes.json” was made with another one that is not valid",
             "“forjado.json” has been tampered with",
@@ -167,18 +165,18 @@ fn lo_que_se_hizo_antes_con_un_recibo_retocado_no_se_sirve_ni_vale_para_la_sigui
         ],
     );
     // Con la cadena buena, sí: y repetir un recibo en la lista no molesta.
-    guardar(&b, "segunda", json!({ "recibo": "r.json" }), "s.json");
-    let (s, _) = pedir(&b, "tercera", json!({ "recibos": ["s.json", "./s.json"] }));
+    guardar(&b, "segunda", json!({ "receipt": "r.json" }), "s.json");
+    let (s, _) = pedir(&b, "tercera", json!({ "receipts": ["s.json", "./s.json"] }));
     assert_eq!(s.codigo, 0, "{}", s.json);
     // De una lista se miran todos, no solo el primero.
     cambiar(&b, "s.json", "s_forjado.json", |v| {
-        v["mensaje"] = json!("Otro.")
+        v["message"] = json!("Otro.")
     });
     rechaza(
         &b,
         "tercera",
-        json!({ "recibos": ["s.json", "s_forjado.json"] }),
-        "recibo_retocado",
+        json!({ "receipts": ["s.json", "s_forjado.json"] }),
+        "edited_receipt",
         &["“s_forjado.json”", "Repeat `segunda`,"],
     );
 }
@@ -197,12 +195,12 @@ fn un_recibo_de_otro_equipo_no_se_llama_retocado() {
     rechaza(
         &aqui,
         "segunda",
-        json!({ "recibo": "de_otro.json" }),
-        "recibo_sin_trabajo",
+        json!({ "receipt": "de_otro.json" }),
+        "receipt_without_job",
         &dice,
     );
     // Un fichero que ni siquiera es un recibo.
-    for (i, texto) in ["", "{roto", "[]", "{\"id_trabajo\": \"../../x\"}", "\u{0}"]
+    for (i, texto) in ["", "{roto", "[]", "{\"job_id\": \"../../x\"}", "\u{0}"]
         .iter()
         .enumerate()
     {
@@ -211,8 +209,8 @@ fn un_recibo_de_otro_equipo_no_se_llama_retocado() {
         rechaza(
             &aqui,
             "segunda",
-            json!({ "recibo": f }),
-            "recibo_sin_trabajo",
+            json!({ "receipt": f }),
+            "receipt_without_job",
             &["is not a receipt published by TALOS"],
         );
     }
@@ -221,42 +219,42 @@ fn un_recibo_de_otro_equipo_no_se_llama_retocado() {
 #[test]
 fn si_el_estado_no_se_lee_no_se_da_por_bueno_ni_por_retocado() {
     let b = banco("cotejo_sin_leer");
-    let id = guardar(&b, "primera", json!({}), "r.json")["id_trabajo"]
+    let id = guardar(&b, "primera", json!({}), "r.json")["job_id"]
         .as_str()
         .unwrap()
         .to_string();
     let dir = b.carpeta_trabajo(&id);
-    let estado = std::fs::read(dir.join("estado.json")).unwrap();
-    let recibo = std::fs::read(dir.join("recibo.json")).unwrap();
-    let args = json!({ "recibo": "r.json" });
+    let estado = std::fs::read(dir.join("status.json")).unwrap();
+    let recibo = std::fs::read(dir.join("receipt.json")).unwrap();
+    let args = json!({ "receipt": "r.json" });
     let no_se_sabe = |dice: &str| {
         let dice = [dice, "There is no way to know whether it is right or wrong"];
-        rechaza(&b, "segunda", args.clone(), "recibo_sin_contrastar", &dice)
+        rechaza(&b, "segunda", args.clone(), "receipt_not_checked", &dice)
     };
     let poner = |nombre: &str, bytes: &[u8]| {
         let _ = std::fs::remove_file(dir.join(nombre));
         std::fs::write(dir.join(nombre), bytes).unwrap();
     };
-    poner("estado.json", b"{roto");
+    poner("status.json", b"{roto");
     no_se_sabe("the state of its job cannot be read");
     let mut v: Value = serde_json::from_slice(&estado).unwrap();
-    v["formato"] = json!("talos-estado-interno/1");
-    poner("estado.json", v.to_string().as_bytes());
-    no_se_sabe("talos-estado-interno/1");
+    v["format"] = json!("talos-internal-status/1");
+    poner("status.json", v.to_string().as_bytes());
+    no_se_sabe("talos-internal-status/1");
     v = serde_json::from_slice(&estado).unwrap();
-    v["recibo_sha256"] = Value::Null;
-    poner("estado.json", v.to_string().as_bytes());
+    v["receipt_sha256"] = Value::Null;
+    poner("status.json", v.to_string().as_bytes());
     no_se_sabe("has not published any receipt yet");
-    poner("estado.json", &estado);
-    // Un `recibo.json` del trabajo que no es el que publicó el núcleo no vale de referencia, aunque sea igual al dado.
+    poner("status.json", &estado);
+    // Un `receipt.json` del trabajo que no es el que publicó el núcleo no vale de referencia, aunque sea igual al dado.
     let mut v: Value = serde_json::from_slice(&recibo).unwrap();
-    v["mensaje"] = json!("Otro.");
-    poner("recibo.json", v.to_string().as_bytes());
+    v["message"] = json!("Otro.");
+    poner("receipt.json", v.to_string().as_bytes());
     std::fs::write(b.dir.join("r.json"), v.to_string()).unwrap();
     no_se_sabe("is not the one the core published");
-    std::fs::remove_file(dir.join("recibo.json")).unwrap();
+    std::fs::remove_file(dir.join("receipt.json")).unwrap();
     no_se_sabe("cannot be read");
-    poner("recibo.json", &recibo);
+    poner("receipt.json", &recibo);
     std::fs::write(b.dir.join("r.json"), &recibo).unwrap();
     assert_eq!(pedir(&b, "segunda", args.clone()).0.codigo, 0);
 }
@@ -271,8 +269,8 @@ fn un_recibo_que_no_cabe_lo_dice() {
     rechaza(
         &b,
         "segunda",
-        json!({ "recibo": "r.json" }),
-        "recibo_no_cabe",
+        json!({ "receipt": "r.json" }),
+        "receipt_too_large",
         &["“r.json”", "32 MiB"],
     );
 }
@@ -289,9 +287,9 @@ fn el_recibo_que_sale_por_la_terminal_es_igual_que_el_publicado_tambien_con_deci
             (x - 0.5) * 10f64.powi(i % 12 - 6)
         })
         .collect();
-    let r = guardar(&b, "primera", json!({ "numeros": numeros }), "r.json");
-    assert_eq!(r["datos"]["parametros"]["numeros"], json!(numeros));
-    let (s, _) = pedir(&b, "segunda", json!({ "recibo": "r.json" }));
+    let r = guardar(&b, "primera", json!({ "numbers": numeros }), "r.json");
+    assert_eq!(r["data"]["parameters"]["numbers"], json!(numeros));
+    let (s, _) = pedir(&b, "segunda", json!({ "receipt": "r.json" }));
     assert_eq!(s.codigo, 0, "{}", s.json);
 }
 
@@ -311,9 +309,9 @@ fn cambiar_el_fichero_mientras_se_pide_no_cuela_el_retocado() {
     use std::sync::Arc;
     let b = banco("cotejo_carrera");
     guardar(&b, "primera", json!({}), "r.json");
-    let bueno = guardar(&b, "segunda", json!({ "recibo": "r.json" }), "s.json");
+    let bueno = guardar(&b, "segunda", json!({ "receipt": "r.json" }), "s.json");
     cambiar(&b, "r.json", "forjado.json", |v| {
-        v["mensaje"] = json!("Otro.")
+        v["message"] = json!("Otro.")
     });
     let c = |n: &str| std::ffi::CString::new(b.dir.join(n).to_str().unwrap()).unwrap();
     let (a, z) = (c("r.json"), c("forjado.json"));
@@ -333,19 +331,19 @@ fn cambiar_el_fichero_mientras_se_pide_no_cuela_el_retocado() {
             };
         }
     });
-    let f = b.peticion_texto(&json!({ "recibo": "r.json" }).to_string());
+    let f = b.peticion_texto(&json!({ "receipt": "r.json" }).to_string());
     let mut vistos = std::collections::BTreeMap::new();
     for _ in 0..200 {
         let s = b.talos_con_limite(&["segunda", f.to_str().unwrap()], Duration::from_secs(20));
-        let que = match s.json["codigo"].as_str() {
-            Some("hecho") => {
+        let que = match s.json["code"].as_str() {
+            Some("done") => {
                 assert_eq!(
-                    s.json["id_trabajo"], bueno["id_trabajo"],
+                    s.json["job_id"], bueno["job_id"],
                     "the tampered one got through"
                 );
-                "hecho"
+                "done"
             }
-            Some("recibo_retocado") => "recibo_retocado",
+            Some("edited_receipt") => "edited_receipt",
             _ => panic!("it launched another job: {}", s.json),
         };
         *vistos.entry(que).or_insert(0) += 1;
@@ -355,7 +353,7 @@ fn cambiar_el_fichero_mientras_se_pide_no_cuela_el_retocado() {
     assert_eq!(vistos.len(), 2, "the race did not happen: {vistos:?}");
 }
 
-/// `x-recibo-de` se comprueba al cargar la declaración: un campo mal marcado no se cotejaría y nadie lo vería.
+/// `x-receipt-of` se comprueba al cargar la declaración: un campo mal marcado no se cotejaría y nadie lo vería.
 #[test]
 fn una_declaracion_que_marca_mal_un_recibo_no_se_carga() {
     let mut b = banco("cotejo_declaracion");
@@ -365,24 +363,22 @@ fn una_declaracion_que_marca_mal_un_recibo_no_se_carga() {
     declaradas_en(&mut b, &dir);
     let mal = |v: &Value, dice: &str| {
         std::fs::write(dir.join("segunda.json"), v.to_string()).unwrap();
-        let s = b.talos(&["explicar"]);
-        assert_eq!(s.json["codigo"], "declaraciones_invalidas", "{}", s.json);
-        let m = s.json["mensaje"].as_str().unwrap();
+        let s = b.talos(&["explain"]);
+        assert_eq!(s.json["code"], "invalid_declarations", "{}", s.json);
+        let m = s.json["message"].as_str().unwrap();
         assert!(m.contains(dice), "“{dice}” is missing in {m}");
     };
     // Sola en la carpeta: `primera` no está declarada.
     mal(&buena, "not a declared command");
     let mut v = buena.clone();
-    let campo = v["entrada"]["properties"]["recibo"]
-        .as_object_mut()
-        .unwrap();
-    campo.remove("x-papel");
-    mal(&v, "x-papel");
+    let campo = v["input"]["properties"]["receipt"].as_object_mut().unwrap();
+    campo.remove("x-role");
+    mal(&v, "x-role");
     let mut v = buena.clone();
-    v["entrada"]["properties"]["lista"] = json!({ "type": "array", "x-papel": "l",
-        "items": { "type": "string", "x-recibo-de": "primera" } });
+    v["input"]["properties"]["lista"] = json!({ "type": "array", "x-role": "l",
+        "items": { "type": "string", "x-receipt-of": "primera" } });
     mal(&v, "inside `lista`");
     let mut v = buena;
-    v["entrada"]["properties"]["recibo"]["x-recibo-de"] = json!(1);
-    mal(&v, "orden.schema.json");
+    v["input"]["properties"]["receipt"]["x-receipt-of"] = json!(1);
+    mal(&v, "command.schema.json");
 }

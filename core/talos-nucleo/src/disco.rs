@@ -426,22 +426,22 @@ mod pruebas {
     /// prueba `fallos.rs`). La carpeta hermana con el mismo prefijo no cuenta; los escapes se deshacen.
     #[test]
     fn los_montajes_bajo_una_carpeta_salen_de_mountinfo_del_mas_hondo_al_menos() {
-        let t = "/e/trabajos/abc";
+        let t = "/e/jobs/abc";
         let mountinfo = format!(
             "29 1 259:4 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p4 rw\n\
-             5684 29 0:123 / {t}/salida/montaje ro,nosuid,nodev,relatime shared:1034 - fuse.talosprueba talosprueba ro,user_id=1000\n\
-             5685 5684 0:124 / {t}/salida/montaje/dentro rw shared:9 master:3 - fuse.otro otro rw\n\
+             5684 29 0:123 / {t}/output/montaje ro,nosuid,nodev,relatime shared:1034 - fuse.talosprueba talosprueba ro,user_id=1000\n\
+             5685 5684 0:124 / {t}/output/montaje/dentro rw shared:9 master:3 - fuse.otro otro rw\n\
              5686 29 0:125 / {t}/tmp/con\\040espacio rw - tmpfs tmpfs rw\n\
-             5687 29 0:126 / /e/trabajos/abcd/salida rw - fuse.x x rw\n\
-             5688 29 0:127 / /e/trabajos rw - tmpfs tmpfs rw\n"
+             5687 29 0:126 / /e/jobs/abcd/output rw - fuse.x x rw\n\
+             5688 29 0:127 / /e/jobs rw - tmpfs tmpfs rw\n"
         );
         let m = montajes_bajo(&mountinfo, Path::new(t));
         let rutas: Vec<String> = m.iter().map(|(p, _)| p.display().to_string()).collect();
         assert_eq!(
             rutas,
             [
-                format!("{t}/salida/montaje/dentro"),
-                format!("{t}/salida/montaje"),
+                format!("{t}/output/montaje/dentro"),
+                format!("{t}/output/montaje"),
                 format!("{t}/tmp/con espacio"),
             ]
         );
@@ -462,10 +462,10 @@ mod pruebas {
     #[test]
     fn publicar_sin_reemplazar_deja_ganar_al_primero_y_no_deja_temporales() {
         let d = carpeta("publicar");
-        let r = d.join("recibo.json");
-        assert!(publicar_sin_reemplazar(&r, b"primero").unwrap());
+        let r = d.join("receipt.json");
+        assert!(publicar_sin_reemplazar(&r, b"first").unwrap());
         assert!(!publicar_sin_reemplazar(&r, b"segundo").unwrap());
-        assert_eq!(std::fs::read(&r).unwrap(), b"primero");
+        assert_eq!(std::fs::read(&r).unwrap(), b"first");
         let restos: Vec<_> = std::fs::read_dir(&d).unwrap().collect();
         assert_eq!(restos.len(), 1, "quedan temporales: {restos:?}");
         std::fs::remove_dir_all(&d).unwrap();
@@ -474,7 +474,7 @@ mod pruebas {
     #[test]
     fn escribir_atomico_sustituye_entero() {
         let d = carpeta("atomico");
-        let r = d.join("estado.json");
+        let r = d.join("status.json");
         escribir_atomico(&r, b"uno").unwrap();
         escribir_atomico(&r, b"dos").unwrap();
         assert_eq!(std::fs::read(&r).unwrap(), b"dos");

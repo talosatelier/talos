@@ -1,4 +1,4 @@
-//! `talos estado` y `talos cancelar`: solo leen y escriben ficheros. Si el supervisor murió, cierran el trabajo.
+//! `talos status` y `talos cancel`: solo leen y escriben ficheros. Si el supervisor murió, cierran el trabajo.
 
 use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::ffi::OsStringExt;
@@ -24,7 +24,7 @@ use crate::{
     es_de_otra_version, leer_cierre_reservado, leer_estado, leer_trabajo, recibo_publicado, Nucleo,
 };
 
-/// Lo más que se puede esperar en `estado --esperar` (D-008).
+/// Lo más que se puede esperar en `estado --wait` (D-008).
 pub const ESPERA_MAX: Duration = Duration::from_secs(30);
 /// Lo que espera `cancelar` al recibo antes de devolver el estado.
 pub const ESPERA_CANCELAR: Duration = Duration::from_secs(10);
@@ -35,17 +35,17 @@ const MARGEN_CIERRE: Duration = Duration::from_millis(500);
 fn trabajo_existente(n: &Nucleo, id: &str) -> Result<RutasTrabajo, Respuesta> {
     if !es_id_valido(id) {
         return Err(Respuesta::error(
-            "id_invalido",
+            "invalid_id",
             "The job id is not a SHA-256 in hexadecimal (64 characters 0-9a-f).",
         ));
     }
     let rt = n.rutas.trabajo(id);
     if !rt.dir.is_dir() {
         if let Some(m) = problema_carpeta_estado(&n.rutas.raiz, false) {
-            return Err(Respuesta::error("carpeta_estado_invalida", m));
+            return Err(Respuesta::error("invalid_state_folder", m));
         }
         return Err(Respuesta::Error {
-            codigo: "trabajo_desconocido",
+            codigo: "unknown_job",
             mensaje: format!(
                 "There is no job with that id in {}.",
                 n.rutas.raiz.display()
@@ -56,9 +56,9 @@ fn trabajo_existente(n: &Nucleo, id: &str) -> Result<RutasTrabajo, Respuesta> {
     Ok(rt)
 }
 
-/// D-038 (por MCP): el trabajo solo existe para este servidor si su carpeta base (la de `estado.json`, que la
+/// D-038 (por MCP): el trabajo solo existe para este servidor si su carpeta base (la de `status.json`, que la
 /// escribió el núcleo al lanzar) queda dentro de una de sus raíces. Si no, o si no se puede saber (estado ilegible),
-/// `trabajo_desconocido` con el mismo mensaje que un id que no existe.
+/// `unknown_job` con el mismo mensaje que un id que no existe.
 pub fn visible_desde(
     n: &Nucleo,
     id: &str,
@@ -69,7 +69,7 @@ pub fn visible_desde(
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
         .and_then(|v| {
-            v.get("carpeta_base")
+            v.get("base_folder")
                 .and_then(|c| c.as_str())
                 .map(PathBuf::from)
         });
@@ -84,7 +84,7 @@ pub fn visible_desde(
         return Ok(());
     }
     Err(Respuesta::Error {
-        codigo: "trabajo_desconocido",
+        codigo: "unknown_job",
         mensaje: format!(
             "There is no job with that id in {}.",
             n.rutas.raiz.display()
@@ -93,14 +93,14 @@ pub fn visible_desde(
     })
 }
 
-/// D-031: `estado.json` dañado y un `recibo.json` en la carpeta: sin el estado no se sabe si lo publicó el núcleo, así
-/// que ni se sirve ni se sustituye, y no se toca nada. `None` si no hay `recibo.json`.
+/// D-031: `status.json` dañado y un `receipt.json` en la carpeta: sin el estado no se sabe si lo publicó el núcleo, así
+/// que ni se sirve ni se sustituye, y no se toca nada. `None` si no hay `receipt.json`.
 fn danado_con_recibo(rt: &RutasTrabajo, err: &io::Error) -> Option<Respuesta> {
     std::fs::symlink_metadata(&rt.recibo).ok()?;
     Some(Respuesta::Error {
-        codigo: "estado_ilegible",
+        codigo: "unreadable_state",
         mensaje: format!(
-            "The job's estado.json cannot be read ({err}) and {} holds a recibo.json that has not been checked: \
+            "The job's status.json cannot be read ({err}) and {} holds a receipt.json that has not been checked: \
              without the state there is no way to know whether the core published it, so it is neither served nor \
              replaced. Nothing has been touched; a person has to look at that folder.",
             rt.dir.display()
@@ -112,7 +112,7 @@ fn danado_con_recibo(rt: &RutasTrabajo, err: &io::Error) -> Option<Respuesta> {
 /// D-031: el estado lo escribió otra versión de TALOS. No se toca nada (ni se cierra, ni se mata, ni se aparta).
 fn de_otra_version(rt: &RutasTrabajo, err: &io::Error) -> Respuesta {
     Respuesta::Error {
-        codigo: "estado_de_otra_version",
+        codigo: "state_of_another_version",
         mensaje: format!(
             "The job's state ({}) was written by another version of TALOS: {err}. Nothing has been touched.",
             rt.estado.display()
@@ -121,7 +121,7 @@ fn de_otra_version(rt: &RutasTrabajo, err: &io::Error) -> Respuesta {
     }
 }
 
-/// `Some` si `estado.json` es de otra versión: entonces quien lo lee no sigue.
+/// `Some` si `status.json` es de otra versión: entonces quien lo lee no sigue.
 fn si_de_otra_version(rt: &RutasTrabajo) -> Option<Respuesta> {
     match leer_estado(rt) {
         Err(e) if es_de_otra_version(&e) => Some(de_otra_version(rt, &e)),
@@ -165,7 +165,7 @@ fn revisar_hasta(n: &Nucleo, rt: &RutasTrabajo, fin: Instant, limite: Instant) -
             Ok(None) => {}
             Err(e) => {
                 return Respuesta::error(
-                    "fallo_interno",
+                    "internal_failure",
                     format!("The job could not be checked: {e}"),
                 )
             }
@@ -204,8 +204,8 @@ fn visible(n: &Nucleo, rt: &RutasTrabajo) -> Respuesta {
         }
         Err(e) if es_de_otra_version(&e) => de_otra_version(rt, &e),
         Err(e) => Respuesta::error(
-            "estado_ilegible",
-            format!("estado.json cannot be read: {e}"),
+            "unreadable_state",
+            format!("status.json cannot be read: {e}"),
         ),
     }
 }
@@ -240,7 +240,7 @@ fn revisar_supervisor(
         // El núcleo lo publicó y lo que hay ahora no es eso: no se sirve.
         Err(motivo) if e.recibo_sha256.is_some() => {
             return Ok(Some(Respuesta::Error {
-                codigo: "recibo_ilegible",
+                codigo: "unreadable_receipt",
                 mensaje: format!(
                     "{motivo}: it is not served. The details of the job are in {}.",
                     rt.dir.display()
@@ -316,11 +316,11 @@ fn revisar_supervisor(
     publicar_o_esperar_sitio(n, rt, &mut e, &recibo, fin)
 }
 
-/// B1: `estado.json` dañado y nadie con el cerrojo (el supervisor ya no está). Si hay un `recibo.json`, no se puede
-/// comprobar que lo publicó el núcleo: ni se sirve ni se sustituye, y no se toca nada (D-031, `estado_ilegible`). Si
+/// B1: `status.json` dañado y nadie con el cerrojo (el supervisor ya no está). Si hay un `receipt.json`, no se puede
+/// comprobar que lo publicó el núcleo: ni se sirve ni se sustituye, y no se toca nada (D-031, `unreadable_state`). Si
 /// no lo hay, se para lo que quede del ámbito que anotó el supervisor en `ambito` (no se busca por el nombre: dos
-/// carpetas de estado pueden tener un trabajo con el mismo id) y, si `peticion.json` se lee, se cierra como `caida`
-/// con lo que dice (así `--reintentar` vuelve a valer). Sin petición tampoco, el error dice cómo volver a empezar.
+/// carpetas de estado pueden tener un trabajo con el mismo id) y, si `request.json` se lee, se cierra como `caida`
+/// con lo que dice (así `--retry` vuelve a valer). Sin petición tampoco, el error dice cómo volver a empezar.
 fn cerrar_sin_estado(
     n: &Nucleo,
     rt: &RutasTrabajo,
@@ -339,7 +339,7 @@ fn cerrar_sin_estado(
     n.registrar(
         rt,
         "error",
-        &format!("estado.json unreadable and no supervisor: {err}"),
+        &format!("status.json unreadable and no supervisor: {err}"),
     );
     // El ámbito, de `ambito` (lo escribe el supervisor aparte); solo si es el de este trabajo (M2).
     let ambito = disco::leer_acotado(&rt.ambito, 4096, false)
@@ -358,9 +358,9 @@ fn cerrar_sin_estado(
         Ok(t) if t.id_trabajo == id => t,
         _ => {
             return Ok(Some(Respuesta::Error {
-                codigo: "estado_ilegible",
+                codigo: "unreadable_state",
                 mensaje: format!(
-                    "Neither estado.json nor peticion.json of the job can be read ({err}); whatever was left of the \
+                    "Neither status.json nor request.json of the job can be read ({err}); whatever was left of the \
                      job has been stopped. To run it again, delete the folder {} and repeat the call.",
                     rt.dir.display()
                 ),
@@ -398,7 +398,7 @@ fn cerrar_sin_estado(
     };
     let recibo = recibo_del_nucleo(
         CodigoNucleo::Caida,
-        "The job's state (estado.json) was damaged and its supervisor was already gone: whatever was left was \
+        "The job's state (status.json) was damaged and its supervisor was already gone: whatever was left was \
          stopped."
             .into(),
         &e.datos_cierre(&trabajo, &rt.dir),
@@ -422,16 +422,16 @@ fn publicar_o_esperar_sitio(
 }
 
 fn es_sin_espacio_r(r: &Respuesta) -> bool {
-    matches!(r, Respuesta::Estado(v) if v["estado"] == "sin_espacio")
+    matches!(r, Respuesta::Estado(v) if v["status"] == "no_space")
 }
 
 /// El trabajo tiene (o tendrá) su resultado, pero no se puede publicar hasta que haya sitio en el disco.
 fn sin_espacio(n: &Nucleo, rt: &RutasTrabajo) -> Respuesta {
     let mut r = visible(n, rt);
     if let Respuesta::Estado(v) = &mut r {
-        v["estado"] = "sin_espacio".into();
-        v["codigo"] = "sin_espacio".into();
-        v["mensaje"] = format!(
+        v["status"] = "no_space".into();
+        v["code"] = "no_space".into();
+        v["message"] = format!(
             "The disk of the state folder {} is full: the job's result is published as soon as there is room. Free \
              some space and ask again.",
             n.rutas.raiz.display()
@@ -441,7 +441,7 @@ fn sin_espacio(n: &Nucleo, rt: &RutasTrabajo) -> Respuesta {
     r
 }
 
-/// El ámbito que dice `estado.json`, solo si es el de este trabajo (M2). Si no, se anota y no se toca.
+/// El ámbito que dice `status.json`, solo si es el de este trabajo (M2). Si no, se anota y no se toca.
 fn ambito_valido(
     n: &Nucleo,
     rt: &RutasTrabajo,
@@ -456,7 +456,7 @@ fn ambito_valido(
             rt,
             "error",
             &format!(
-                "estado.json says group “{g}”, which is not this job's talos-{}-*.scope scope: ignored",
+                "status.json says group “{g}”, which is not this job's talos-{}-*.scope scope: ignored",
                 &e.id_trabajo[..16.min(e.id_trabajo.len())]
             ),
         );
@@ -544,7 +544,7 @@ pub fn cancelar(n: &Nucleo, id: &str) -> Respuesta {
     }
     if let Err(e) = escribir_atomico(&rt.cancelar, n.reloj.ahora().iso8601().as_bytes()) {
         return Respuesta::error(
-            "fallo_interno",
+            "internal_failure",
             format!("The cancel mark could not be left: {e}"),
         );
     }
@@ -590,7 +590,7 @@ pub fn cancelar(n: &Nucleo, id: &str) -> Respuesta {
     }
 }
 
-/// La última línea completa de `progreso.jsonl` (lee solo el final del fichero).
+/// La última línea completa de `progress.jsonl` (lee solo el final del fichero).
 pub fn ultimo_progreso(ruta: &Path) -> Option<Progreso> {
     let mut f = std::fs::File::open(ruta).ok()?;
     let largo = f.metadata().ok()?.len();

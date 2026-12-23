@@ -25,18 +25,15 @@ fn la_lista_de_herramientas_es_la_esperada_y_no_cambia_entre_dos_listas() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     // se_imprime está declarada pero sin ejecutor aquí: no se ofrece.
-    assert_eq!(
-        nombres,
-        ["operacion_falsa", "estado", "cancelar", "explicar"]
-    );
+    assert_eq!(nombres, ["operacion_falsa", "status", "cancel", "explain"]);
     assert!(primera.len() <= 10);
 
     let decl = leer_json(&ordenes_de_prueba().join("operacion_falsa.json"));
     let t = &primera[0];
-    assert_eq!(t["description"], decl["descripcion"]);
+    assert_eq!(t["description"], decl["description"]);
     let esquema = &t["inputSchema"];
     let props = esquema["properties"].as_object().unwrap();
-    for (campo, sub) in decl["entrada"]["properties"].as_object().unwrap() {
+    for (campo, sub) in decl["input"]["properties"].as_object().unwrap() {
         assert_eq!(
             &props[campo], sub,
             "el campo «{campo}» no es el de la declaración"
@@ -45,29 +42,26 @@ fn la_lista_de_herramientas_es_la_esperada_y_no_cambia_entre_dos_listas() {
     let del_adaptador: BTreeSet<&str> = props
         .keys()
         .map(String::as_str)
-        .filter(|k| decl["entrada"]["properties"].get(*k).is_none())
+        .filter(|k| decl["input"]["properties"].get(*k).is_none())
         .collect();
     assert_eq!(
         del_adaptador,
-        BTreeSet::from(["carpeta_base", "esperar_s", "reintentar"])
+        BTreeSet::from(["base_folder", "wait_s", "retry"])
     );
-    assert_eq!(props["esperar_s"]["maximum"], 30);
-    assert_eq!(props["esperar_s"]["default"], 25);
+    assert_eq!(props["wait_s"]["maximum"], 30);
+    assert_eq!(props["wait_s"]["default"], 25);
     let requeridos: BTreeSet<&str> = esquema["required"]
         .as_array()
         .unwrap()
         .iter()
         .map(|v| v.as_str().unwrap())
         .collect();
-    assert_eq!(requeridos, BTreeSet::from(["modo", "carpeta_base"]));
+    assert_eq!(requeridos, BTreeSet::from(["mode", "base_folder"]));
     assert_eq!(esquema["additionalProperties"], false);
-    assert_eq!(
-        t["annotations"]["readOnlyHint"],
-        decl["marcas"]["solo_lectura"]
-    );
+    assert_eq!(t["annotations"]["readOnlyHint"], decl["flags"]["read_only"]);
     assert_eq!(
         t["annotations"]["idempotentHint"],
-        decl["marcas"]["idempotente"]
+        decl["flags"]["idempotent"]
     );
     for t in &primera {
         jsonschema::validator_for(&t["inputSchema"]).expect("inputSchema es un esquema");
@@ -81,7 +75,7 @@ fn una_orden_de_40_s_vuelve_antes_de_31_s_en_curso_y_estado_la_recoge() {
     let mut s = b.servidor();
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 40, "pasos": 40, "carpeta_base": base, "esperar_s": 30 }),
+        json!({ "mode": "tarda", "seconds": 40, "pasos": 40, "base_folder": base, "wait_s": 30 }),
         Duration::from_secs(45),
     );
     assert!(
@@ -96,16 +90,12 @@ fn una_orden_de_40_s_vuelve_antes_de_31_s_en_curso_y_estado_la_recoge() {
     );
     assert!(r.en_curso(), "{}", r.json);
     assert!(!r.es_error);
-    assert_eq!(r.json["estado"], "corriendo", "{}", r.json);
-    assert!(r.json["progreso"].is_object(), "sin progreso: {}", r.json);
-    assert!(r.json["que_hacer"].as_str().unwrap().contains("estado"));
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    // `estado` sin esperar_s espera (25 s por defecto) y vuelve en cuanto hay recibo, a los ~10 s.
-    let r = s.llamar(
-        "estado",
-        json!({ "id_trabajo": id }),
-        Duration::from_secs(45),
-    );
+    assert_eq!(r.json["status"], "running", "{}", r.json);
+    assert!(r.json["progress"].is_object(), "sin progreso: {}", r.json);
+    assert!(r.json["what_to_do"].as_str().unwrap().contains("status"));
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    // `estado` sin wait_s espera (25 s por defecto) y vuelve en cuanto hay recibo, a los ~10 s.
+    let r = s.llamar("status", json!({ "job_id": id }), Duration::from_secs(45));
     assert!(r.es_recibo(), "{}", r.json);
     // P1: depende de cuándo arrancó el trabajador, no de TALOS: la cota de arriba pasa por `umbral`.
     let tope = umbral(Duration::from_secs(15));
@@ -114,11 +104,9 @@ fn una_orden_de_40_s_vuelve_antes_de_31_s_en_curso_y_estado_la_recoge() {
         "estado esperó {:?} (umbral {tope:?})",
         r.duracion
     );
-    assert_eq!(r.json["codigo"], "hecho", "{}", r.json);
-    assert_eq!(r.json["id_trabajo"], id.as_str());
-    let segundos = s.recibo_entero(&id)["contexto"]["segundos"]
-        .as_f64()
-        .unwrap();
+    assert_eq!(r.json["code"], "done", "{}", r.json);
+    assert_eq!(r.json["job_id"], id.as_str());
+    let segundos = s.recibo_entero(&id)["context"]["seconds"].as_f64().unwrap();
     assert!((40.0..45.0).contains(&segundos), "{segundos}");
 }
 
@@ -127,23 +115,19 @@ fn sin_esperar_s_la_orden_y_estado_esperan_25_s() {
     let b = Banco::nuevo("veinticinco");
     let base = b.base();
     let mut s = b.servidor();
-    let args = json!({ "modo": "tarda", "segundos": 60, "pasos": 60, "carpeta_base": base });
+    let args = json!({ "mode": "tarda", "seconds": 60, "pasos": 60, "base_folder": base });
     let r = s.llamar("operacion_falsa", args, Duration::from_secs(45));
     assert!(r.en_curso(), "{}", r.json);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let e = s.llamar(
-        "estado",
-        json!({ "id_trabajo": id }),
-        Duration::from_secs(45),
-    );
-    for (que, d) in [("la orden", r.duracion), ("estado", e.duracion)] {
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let e = s.llamar("status", json!({ "job_id": id }), Duration::from_secs(45));
+    for (que, d) in [("la orden", r.duracion), ("status", e.duracion)] {
         assert!(
             (Duration::from_millis(24_500)..Duration::from_secs(26)).contains(&d),
-            "{que} sin esperar_s esperó {d:?}"
+            "{que} sin wait_s esperó {d:?}"
         );
     }
     assert!(e.en_curso(), "{}", e.json);
-    s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    s.llamar("cancel", json!({ "job_id": id }), PLAZO);
 }
 
 #[test]
@@ -153,32 +137,32 @@ fn sigint_al_servidor_a_mitad_del_trabajo_no_lo_para_y_otro_servidor_devuelve_el
     let mut s = b.servidor();
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 4, "carpeta_base": base, "esperar_s": 1 }),
+        json!({ "mode": "tarda", "seconds": 4, "base_folder": base, "wait_s": 1 }),
         PLAZO,
     );
     assert!(r.en_curso(), "{}", r.json);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    // Lo que hace Claude Code al acabar (experiments/mcp-tarea-larga/INFORME.md §2).
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    // Lo que hace Claude Code al acabar (experiments/mcp-tarea-larga/REPORT.md §2).
     s.senal(libc::SIGINT);
     let st = s
         .esperar_salida(Duration::from_secs(10))
         .expect("SIGINT no paró el servidor");
     assert!(!st.success(), "{st:?}");
     drop(s);
-    let estado = leer_json(&b.carpeta_trabajo(&id).join("estado.json"));
+    let estado = leer_json(&b.carpeta_trabajo(&id).join("status.json"));
     assert_ne!(
-        estado["fase"], "acabado",
+        estado["phase"], "finished",
         "el trabajo acabó antes de la señal: prueba sin valor"
     );
     let mut otro = b.servidor();
     let r = otro.llamar_hasta_recibo(
-        "estado",
-        json!({ "id_trabajo": id, "esperar_s": 25 }),
+        "status",
+        json!({ "job_id": id, "wait_s": 25 }),
         ESPERA_LARGA,
     );
-    assert_eq!(r.json["codigo"], "hecho", "{}", r.json);
-    assert_eq!(r.json["veredicto"], "pasa");
-    let segundos = otro.recibo_entero(&id)["contexto"]["segundos"]
+    assert_eq!(r.json["code"], "done", "{}", r.json);
+    assert_eq!(r.json["verdict"], "passes");
+    let segundos = otro.recibo_entero(&id)["context"]["seconds"]
         .as_f64()
         .unwrap();
     assert!(segundos >= 4.0, "el trabajo no corrió entero: {segundos}");
@@ -188,19 +172,19 @@ fn sigint_al_servidor_a_mitad_del_trabajo_no_lo_para_y_otro_servidor_devuelve_el
 fn sin_ejecutor_otra_version_o_mas_de_diez_herramientas_no_dejan_arrancar() {
     let b = Banco::nuevo("no_arranca");
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["version"] = json!("0.2.0");
+    e["commands"]["operacion_falsa"]["version"] = json!("0.2.0");
     b.poner_ejecutores(&e);
     let (codigo, v) = b.servidor_que_no_arranca();
     assert_eq!(codigo, 3);
-    assert_eq!(v["codigo"], "orden_sin_ejecutor", "{v}");
-    let m = v["mensaje"].as_str().unwrap();
+    assert_eq!(v["code"], "command_without_executor", "{v}");
+    let m = v["message"].as_str().unwrap();
     assert!(m.contains("0.2.0") && m.contains("0.1.0"), "{m}");
 
     std::fs::write(&b.ejecutores, "{ roto").unwrap();
     let (codigo, v) = b.servidor_que_no_arranca();
     assert_eq!(
-        (codigo, v["codigo"].as_str()),
-        (3, Some("ejecutores_invalidos")),
+        (codigo, v["code"].as_str()),
+        (3, Some("invalid_executors")),
         "{v}"
     );
 
@@ -212,21 +196,21 @@ fn sin_ejecutor_otra_version_o_mas_de_diez_herramientas_no_dejan_arrancar() {
     for k in 0..8 {
         let nombre = format!("falsa_{k}");
         let mut d = decl.clone();
-        d["nombre"] = json!(nombre);
+        d["name"] = json!(nombre);
         std::fs::write(dir.join(format!("{nombre}.json")), d.to_string()).unwrap();
-        e["ordenes"][&nombre] = e["ordenes"]["operacion_falsa"].clone();
+        e["commands"][&nombre] = e["commands"]["operacion_falsa"].clone();
     }
     let mut b2 = Banco::con("demasiadas", e.clone());
-    b2.env_extra = vec![("TALOS_ORDENES_EXTRA".into(), dir.to_string_lossy().into())];
+    b2.env_extra = vec![("TALOS_EXTRA_COMMANDS".into(), dir.to_string_lossy().into())];
     let (codigo, v) = b2.servidor_que_no_arranca();
     assert_eq!(
-        (codigo, v["codigo"].as_str()),
-        (3, Some("demasiadas_ordenes")),
+        (codigo, v["code"].as_str()),
+        (3, Some("too_many_commands")),
         "{v}"
     );
     // Con siete caben justas: diez herramientas.
     std::fs::remove_file(dir.join("falsa_7.json")).unwrap();
-    e["ordenes"].as_object_mut().unwrap().remove("falsa_7");
+    e["commands"].as_object_mut().unwrap().remove("falsa_7");
     b2.poner_ejecutores(&e);
     let mut s = b2.servidor();
     assert_eq!(s.herramientas().len(), 10);
@@ -235,15 +219,15 @@ fn sin_ejecutor_otra_version_o_mas_de_diez_herramientas_no_dejan_arrancar() {
     std::fs::write(dir.join("rota.json"), "{").unwrap();
     let (codigo, v) = b2.servidor_que_no_arranca();
     assert_eq!(
-        (codigo, v["codigo"].as_str()),
-        (3, Some("declaraciones_invalidas")),
+        (codigo, v["code"].as_str()),
+        (3, Some("invalid_declarations")),
         "{v}"
     );
 }
 
 /// D-033 (M5): el servidor lee el fichero de ejecutores una vez, al arrancar. Cambiarlo con el servidor en marcha
 /// (otra versión, otro `argv`, roto) no cambia lo que ejecuta ni lo que responde: hace falta reiniciarlo. Antes de
-/// D-033 esta prueba exigía `orden_sin_ejecutor` tras cambiar la versión (se releía en cada llamada).
+/// D-033 esta prueba exigía `command_without_executor` tras cambiar la versión (se releía en cada llamada).
 #[test]
 fn cambiar_los_ejecutores_con_el_servidor_en_marcha_no_cambia_lo_que_ejecuta() {
     let b = Banco::nuevo("ejecutores_al_arrancar");
@@ -260,19 +244,19 @@ fn cambiar_los_ejecutores_con_el_servidor_en_marcha_no_cambia_lo_que_ejecuta() {
     )
     .unwrap();
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["version"] = json!("0.3.0");
-    e["ordenes"]["operacion_falsa"]["argv"] = json!(["python3", otro]);
-    e["permitir_sin_tope"] = json!(true);
+    e["commands"]["operacion_falsa"]["version"] = json!("0.3.0");
+    e["commands"]["operacion_falsa"]["argv"] = json!(["python3", otro]);
+    e["allow_without_limit"] = json!(true);
     b.poner_ejecutores(&e);
     for etiqueta in ["tras-cambiar", "tras-romper"] {
         let r = s.llamar_hasta_recibo(
             "operacion_falsa",
-            json!({ "modo": "tarda", "etiqueta": etiqueta, "carpeta_base": base }),
+            json!({ "mode": "tarda", "etiqueta": etiqueta, "base_folder": base }),
             ESPERA_LARGA,
         );
-        assert_eq!(r.json["codigo"], "hecho", "{etiqueta}: {}", r.json);
-        assert_eq!(r.json["version_orden"], "0.1.0", "{}", r.json);
-        assert!(!s.llamar("explicar", json!({}), PLAZO).es_error);
+        assert_eq!(r.json["code"], "done", "{etiqueta}: {}", r.json);
+        assert_eq!(r.json["command_version"], "0.1.0", "{}", r.json);
+        assert!(!s.llamar("explain", json!({}), PLAZO).es_error);
         std::fs::write(&b.ejecutores, "{ roto").unwrap();
     }
     assert!(!marca.exists(), "ejecutó el argv cambiado en vivo");
@@ -280,239 +264,223 @@ fn cambiar_los_ejecutores_con_el_servidor_en_marcha_no_cambia_lo_que_ejecuta() {
     assert_eq!(s.herramientas().len(), 4);
 }
 
-/// D-033: el fichero de ejecutores y `TALOS_ORDENES_EXTRA` van con ruta absoluta y fuera de las raíces permitidas
+/// D-033: el fichero de ejecutores y `TALOS_EXTRA_COMMANDS` van con ruta absoluta y fuera de las raíces permitidas
 /// (resueltas: ni el fichero ni la carpeta en la que está); si no, el servidor no arranca. La sonda s19 cambiaba el
-/// `argv` de un fichero de ejecutores dentro de `carpeta_base` y la llamada siguiente lo ejecutaba.
+/// `argv` de un fichero de ejecutores dentro de `base_folder` y la llamada siguiente lo ejecutaba.
 #[test]
 fn ejecutores_o_declaraciones_relativos_o_dentro_de_una_raiz_no_dejan_arrancar() {
     let mut b = Banco::nuevo("ejecutores_fuera");
     let base = b.base();
     let bueno = b.ejecutores.clone();
     let contenido = std::fs::read(&bueno).unwrap();
-    std::fs::write(base.join("ejecutores.json"), &contenido).unwrap();
+    std::fs::write(base.join("executors.json"), &contenido).unwrap();
     std::fs::create_dir_all(b.dir.join("fuera")).unwrap();
-    std::fs::write(b.dir.join("fuera/ejecutores.json"), &contenido).unwrap();
+    std::fs::write(b.dir.join("fuera/executors.json"), &contenido).unwrap();
     // Un enlace de fuera que apunta dentro y uno de dentro que apunta fuera.
     std::os::unix::fs::symlink(
-        base.join("ejecutores.json"),
+        base.join("executors.json"),
         b.dir.join("enlace_a_dentro.json"),
     )
     .unwrap();
     std::os::unix::fs::symlink(
-        b.dir.join("fuera/ejecutores.json"),
+        b.dir.join("fuera/executors.json"),
         base.join("enlace_a_fuera.json"),
     )
     .unwrap();
     for (ruta, que) in [
-        (PathBuf::from("ejecutores.json"), "absolute"),
-        (base.join("ejecutores.json"), "allowed root"),
+        (PathBuf::from("executors.json"), "absolute"),
+        (base.join("executors.json"), "allowed root"),
         (b.dir.join("enlace_a_dentro.json"), "allowed root"),
         (base.join("enlace_a_fuera.json"), "allowed root"),
     ] {
         b.ejecutores = ruta.clone();
         let (codigo, v) = b.servidor_que_no_arranca();
         assert_eq!(
-            (codigo, v["codigo"].as_str()),
-            (3, Some("ejecutores_invalidos")),
+            (codigo, v["code"].as_str()),
+            (3, Some("invalid_executors")),
             "{}: {v}",
             ruta.display()
         );
-        assert!(v["mensaje"].as_str().unwrap().contains(que), "{v}");
+        assert!(v["message"].as_str().unwrap().contains(que), "{v}");
     }
-    // Con --ejecutores, igual.
+    // Con --executors, igual.
     b.ejecutores = bueno.clone();
     let out = b
         .orden_mcp()
-        .args(["--ejecutores", "ejecutores.json"])
+        .args(["--executors", "executors.json"])
         .stdin(Stdio::null())
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("ejecutores_invalidos"));
-    // TALOS_ORDENES_EXTRA relativa o dentro de una raíz.
+    assert!(String::from_utf8_lossy(&out.stderr).contains("invalid_executors"));
+    // TALOS_EXTRA_COMMANDS relativa o dentro de una raíz.
     let dentro = base.join("decl");
     std::fs::create_dir_all(&dentro).unwrap();
     for (extra, que) in [
-        ("core/pruebas/ordenes".to_string(), "absolute"),
+        ("core/pruebas/commands".to_string(), "absolute"),
         (dentro.to_string_lossy().into_owned(), "allowed root"),
     ] {
-        b.env_extra = vec![("TALOS_ORDENES_EXTRA".into(), extra.clone())];
+        b.env_extra = vec![("TALOS_EXTRA_COMMANDS".into(), extra.clone())];
         let (codigo, v) = b.servidor_que_no_arranca();
         assert_eq!(
-            (codigo, v["codigo"].as_str()),
-            (3, Some("declaraciones_invalidas")),
+            (codigo, v["code"].as_str()),
+            (3, Some("invalid_declarations")),
             "{extra}: {v}"
         );
-        assert!(v["mensaje"].as_str().unwrap().contains(que), "{v}");
+        assert!(v["message"].as_str().unwrap().contains(que), "{v}");
     }
     // El fichero fuera de las raíces sí vale.
     b.env_extra = vec![(
-        "TALOS_ORDENES_EXTRA".into(),
+        "TALOS_EXTRA_COMMANDS".into(),
         ordenes_de_prueba().to_string_lossy().into_owned(),
     )];
-    b.ejecutores = b.dir.join("fuera/ejecutores.json");
+    b.ejecutores = b.dir.join("fuera/executors.json");
     let mut s = b.servidor();
     assert_eq!(s.herramientas().len(), 4);
 }
 
 #[test]
 fn explicar_por_mcp_da_lo_mismo_que_por_terminal() {
-    let b = Banco::nuevo("explicar");
+    let b = Banco::nuevo("explain");
     let mut s = b.servidor();
     for (args, terminal) in [
-        (json!({}), vec!["explicar"]),
+        (json!({}), vec!["explain"]),
         (
-            json!({ "orden": "operacion_falsa" }),
-            vec!["explicar", "operacion_falsa"],
+            json!({ "command": "operacion_falsa" }),
+            vec!["explain", "operacion_falsa"],
         ),
         (
-            json!({ "orden": "se-imprime" }),
-            vec!["explicar", "se-imprime"],
+            json!({ "command": "operacion-falsa" }),
+            vec!["explain", "operacion-falsa"],
         ),
         (
-            json!({ "orden": "se_imprime", "detalle": "codigos" }),
-            vec!["explicar", "se_imprime", "--detalle", "codigos"],
+            json!({ "command": "prints", "detail": "codes" }),
+            vec!["explain", "prints", "--detail", "codes"],
         ),
         (
-            json!({ "orden": "se_imprime", "detalle": "datos" }),
-            vec!["explicar", "se_imprime", "--detalle", "datos"],
+            json!({ "command": "prints", "detail": "data" }),
+            vec!["explain", "prints", "--detail", "data"],
         ),
         (
-            json!({ "orden": "encaja", "detalle": "conjunto" }),
-            vec!["explicar", "encaja", "--detalle", "conjunto"],
+            json!({ "command": "fits", "detail": "assembly" }),
+            vec!["explain", "fits", "--detail", "assembly"],
         ),
         (
-            json!({ "detalle": "codigos_nucleo" }),
-            vec!["explicar", "--detalle", "codigos_nucleo"],
+            json!({ "detail": "core_codes" }),
+            vec!["explain", "--detail", "core_codes"],
         ),
     ] {
-        let r = s.llamar("explicar", args.clone(), PLAZO);
+        let r = s.llamar("explain", args.clone(), PLAZO);
         let (codigo, t) = b.talos(&terminal, &b.dir);
         assert_eq!(codigo, 0);
         assert_eq!(r.json, t, "{args}");
         assert!(!r.es_error);
     }
-    // B2: una orden que no existe es `argumentos_invalidos` (no el uso de la terminal), con la lista de las que hay,
+    // B2: una orden que no existe es `invalid_arguments` (no el uso de la terminal), con la lista de las que hay,
     // igual por las dos caras.
-    let r = s.llamar("explicar", json!({ "orden": "no_existe" }), PLAZO);
+    let r = s.llamar("explain", json!({ "command": "not_found" }), PLAZO);
     assert!(r.es_error);
-    assert_eq!(r.json["codigo"], "argumentos_invalidos", "{}", r.json);
-    assert!(r.json["mensaje"]
+    assert_eq!(r.json["code"], "invalid_arguments", "{}", r.json);
+    assert!(r.json["message"]
         .as_str()
         .unwrap()
         .contains("operacion_falsa"));
-    assert_eq!(r.json, b.talos(&["explicar", "no_existe"], &b.dir).1);
-    let r = s.llamar("explicar", json!({ "orden": 3 }), PLAZO);
-    assert_eq!(r.json["codigo"], "argumentos_invalidos");
+    assert_eq!(r.json, b.talos(&["explain", "not_found"], &b.dir).1);
+    let r = s.llamar("explain", json!({ "command": 3 }), PLAZO);
+    assert_eq!(r.json["code"], "invalid_arguments");
 }
 
 #[test]
 fn cancelar_reintentar_y_herramientas_fijas_con_argumentos_malos() {
-    let b = Banco::nuevo("cancelar");
+    let b = Banco::nuevo("cancel");
     let base = b.base();
     let mut s = b.servidor();
-    let args = json!({ "modo": "tarda", "segundos": 30, "carpeta_base": base, "esperar_s": 0 });
+    let args = json!({ "mode": "tarda", "seconds": 30, "base_folder": base, "wait_s": 0 });
     let r = s.llamar("operacion_falsa", args.clone(), PLAZO);
     assert!(r.en_curso(), "{}", r.json);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let c = s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
-    assert_eq!(c.json["codigo"], "cancelado", "{}", c.json);
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let c = s.llamar("cancel", json!({ "job_id": id }), PLAZO);
+    assert_eq!(c.json["code"], "canceled", "{}", c.json);
     assert!(
         !c.es_error,
         "un recibo cancelado es una respuesta, no un error MCP"
     );
     // La misma petición devuelve el recibo guardado; con reintentar vuelve a correr (D-021).
     let r = s.llamar("operacion_falsa", args.clone(), PLAZO);
-    assert_eq!(r.json["codigo"], "cancelado");
+    assert_eq!(r.json["code"], "canceled");
     let mut otra = args.clone();
-    otra["reintentar"] = json!(true);
-    otra["segundos"] = json!(30);
+    otra["retry"] = json!(true);
+    otra["seconds"] = json!(30);
     let r = s.llamar("operacion_falsa", otra.clone(), PLAZO);
     assert!(r.en_curso(), "{}", r.json);
-    assert_eq!(r.json["id_trabajo"], id.as_str());
-    assert!(b.carpeta_trabajo(&id).join("intentos/1").is_dir());
-    s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    assert_eq!(r.json["job_id"], id.as_str());
+    assert!(b.carpeta_trabajo(&id).join("attempts/1").is_dir());
+    s.llamar("cancel", json!({ "job_id": id }), PLAZO);
     // Con un recibo de la operación, reintentar no vale.
-    let pasa = json!({ "modo": "tarda", "carpeta_base": base, "etiqueta": "pasa" });
+    let pasa = json!({ "mode": "tarda", "base_folder": base, "etiqueta": "passes" });
     assert_eq!(
         s.llamar_hasta_recibo("operacion_falsa", pasa.clone(), ESPERA_LARGA)
-            .json["codigo"],
-        "hecho"
+            .json["code"],
+        "done"
     );
     let mut p = pasa.clone();
-    p["reintentar"] = json!(true);
+    p["retry"] = json!(true);
     let r = s.llamar("operacion_falsa", p, PLAZO);
-    assert_eq!(r.json["codigo"], "reintentar_no_permitido", "{}", r.json);
+    assert_eq!(r.json["code"], "retry_not_allowed", "{}", r.json);
     assert!(r.es_error);
 
     for (herramienta, args, codigo) in [
-        ("estado", json!({}), "argumentos_invalidos"),
-        ("estado", json!({ "id_trabajo": 5 }), "argumentos_invalidos"),
+        ("status", json!({}), "invalid_arguments"),
+        ("status", json!({ "job_id": 5 }), "invalid_arguments"),
         (
-            "estado",
-            json!({ "id_trabajo": id, "esperar_s": 31 }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "wait_s": 31 }),
+            "invalid_arguments",
         ),
         (
-            "estado",
-            json!({ "id_trabajo": id, "sobra": 1 }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "excess": 1 }),
+            "invalid_arguments",
         ),
         (
-            "estado",
-            json!({ "id_trabajo": id, "detalle": 3 }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "detail": 3 }),
+            "invalid_arguments",
         ),
         (
-            "estado",
-            json!({ "id_trabajo": id, "detalle": [] }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "detail": [] }),
+            "invalid_arguments",
         ),
         (
-            "estado",
-            json!({ "id_trabajo": id, "detalle": ["datos", 3] }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "detail": ["data", 3] }),
+            "invalid_arguments",
         ),
         (
-            "estado",
-            json!({ "id_trabajo": id, "detalle": "datos.no_esta" }),
-            "argumentos_invalidos",
+            "status",
+            json!({ "job_id": id, "detail": "data.no_esta" }),
+            "invalid_arguments",
         ),
+        ("explain", json!({ "detail": "codes" }), "invalid_arguments"),
         (
-            "explicar",
-            json!({ "detalle": "codigos" }),
-            "argumentos_invalidos",
+            "explain",
+            json!({ "command": "operacion_falsa", "detail": "all" }),
+            "invalid_arguments",
         ),
-        (
-            "explicar",
-            json!({ "orden": "operacion_falsa", "detalle": "todo" }),
-            "argumentos_invalidos",
-        ),
-        ("estado", json!({ "id_trabajo": "../x" }), "id_invalido"),
-        (
-            "estado",
-            json!({ "id_trabajo": "a".repeat(64) }),
-            "trabajo_desconocido",
-        ),
-        (
-            "cancelar",
-            json!({ "id_trabajo": "a".repeat(64) }),
-            "trabajo_desconocido",
-        ),
-        ("cancelar", json!({}), "argumentos_invalidos"),
+        ("status", json!({ "job_id": "../x" }), "invalid_id"),
+        ("status", json!({ "job_id": "a".repeat(64) }), "unknown_job"),
+        ("cancel", json!({ "job_id": "a".repeat(64) }), "unknown_job"),
+        ("cancel", json!({}), "invalid_arguments"),
     ] {
         let r = s.llamar(herramienta, args.clone(), PLAZO);
         assert!(r.es_error, "{herramienta} {args}");
-        assert_eq!(
-            r.json["codigo"], codigo,
-            "{herramienta} {args} → {}",
-            r.json
-        );
+        assert_eq!(r.json["code"], codigo, "{herramienta} {args} → {}", r.json);
     }
     // Una herramienta que no existe es un error de protocolo, no un resultado.
     let r = s.pedir(
         "tools/call",
-        json!({ "name": "no_existe", "arguments": {} }),
+        json!({ "name": "not_found", "arguments": {} }),
         PLAZO,
     );
     assert!(r.get("error").is_some(), "{r}");
@@ -526,80 +494,76 @@ fn cancelar_reintentar_y_herramientas_fijas_con_argumentos_malos() {
 
 #[test]
 fn el_texto_del_resultado_sale_del_json() {
-    let b = Banco::nuevo("texto");
+    let b = Banco::nuevo("text");
     let base = b.base();
     let mut s = b.servidor();
     let r = s.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "falla", "carpeta_base": base }),
+        json!({ "mode": "fails", "base_folder": base }),
         ESPERA_LARGA,
     );
-    assert_eq!(r.json["veredicto"], "falla");
-    assert!(!r.es_error, "un recibo «falla» no es un error MCP");
-    assert_eq!(r.texto, r.json["mensaje"].as_str().unwrap());
+    assert_eq!(r.json["verdict"], "fails");
+    assert!(!r.es_error, "un recibo «fails» no es un error MCP");
+    assert_eq!(r.texto, r.json["message"].as_str().unwrap());
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 5, "carpeta_base": base,
-        "esperar_s": 1.5, "pasos": 5 }),
+        json!({ "mode": "tarda", "seconds": 5, "base_folder": base,
+        "wait_s": 1.5, "pasos": 5 }),
         PLAZO,
     );
     assert!(r.en_curso());
-    let p: &Value = &r.json["progreso"];
+    let p: &Value = &r.json["progress"];
     assert!(
-        r.texto.contains(p["texto"].as_str().unwrap()),
+        r.texto.contains(p["text"].as_str().unwrap()),
         "{} / {}",
         r.texto,
         r.json
     );
-    assert!(r.texto.contains(r.json["que_hacer"].as_str().unwrap()));
+    assert!(r.texto.contains(r.json["what_to_do"].as_str().unwrap()));
 }
 
 /// D-098: por MCP el recibo llega en corto y el entero no cambia. Todo lo que el corto dice que falta se puede pedir a
 /// `estado` sin leer la carpeta de estado, y con ello se rehace el entero.
 #[test]
 fn el_recibo_llega_en_corto_y_lo_que_falta_se_pide_con_estado() {
-    let b = Banco::nuevo("corto");
+    let b = Banco::nuevo("short");
     let base = b.base();
     let mut s = b.servidor();
     let r = s.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "a_mirar", "probeta": "probeta.stl", "carpeta_base": base }),
+        json!({ "mode": "to_review", "test_part": "probeta.stl", "base_folder": base }),
         ESPERA_LARGA,
     );
     let corto = r.json;
-    assert_eq!(corto["formato"], "talos-recibo-corto/1");
-    let id = corto["id_trabajo"].as_str().unwrap().to_string();
+    assert_eq!(corto["format"], "talos-short-receipt/1");
+    let id = corto["job_id"].as_str().unwrap().to_string();
 
     // Dice dónde está el entero y cuál es: el fichero que publicó el núcleo.
-    let fichero = b.carpeta_trabajo(&id).join("recibo.json");
+    let fichero = b.carpeta_trabajo(&id).join("receipt.json");
     let bytes = std::fs::read(&fichero).unwrap();
     assert_eq!(
-        corto["recibo"],
-        json!({ "ruta": fichero, "sha256": talos_contrato::sha256_hex(&bytes), "bytes": bytes.len() })
+        corto["receipt"],
+        json!({ "path": fichero, "sha256": talos_contrato::sha256_hex(&bytes), "bytes": bytes.len() })
     );
     let guardado: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(comprobar_corto(&guardado, &corto), Vec::<String>::new());
 
     // Con sus partes se rehace el entero, que es el del disco y el de la terminal.
-    let partes: Vec<String> = corto["al_detalle"]
+    let partes: Vec<String> = corto["to_detail"]
         .as_object()
         .unwrap()
         .keys()
         .cloned()
         .collect();
-    assert!(partes.contains(&"entradas".to_string()), "{corto}");
-    let d = s.llamar(
-        "estado",
-        json!({ "id_trabajo": id, "detalle": partes }),
-        PLAZO,
-    );
-    assert_eq!(d.json["formato"], "talos-recibo-detalle/1");
-    assert_eq!(d.json["recibo"], corto["recibo"]);
+    assert!(partes.contains(&"inputs".to_string()), "{corto}");
+    let d = s.llamar("status", json!({ "job_id": id, "detail": partes }), PLAZO);
+    assert_eq!(d.json["format"], "talos-receipt-detail/1");
+    assert_eq!(d.json["receipt"], corto["receipt"]);
     for p in &partes {
-        assert_eq!(d.json["partes"][p], guardado[p], "{p}");
+        assert_eq!(d.json["selected"][p], guardado[p], "{p}");
     }
     assert_eq!(s.recibo_entero(&id), guardado);
-    let (_, por_terminal) = b.talos(&["estado", &id], &b.dir);
+    let (_, por_terminal) = b.talos(&["status", &id], &b.dir);
     assert_eq!(por_terminal, guardado, "la terminal da el entero");
     assert_eq!(
         std::fs::read(&fichero).unwrap(),
@@ -609,35 +573,35 @@ fn el_recibo_llega_en_corto_y_lo_que_falta_se_pide_con_estado() {
 
     // Un nombre que no está dice qué hay.
     let mal = s.llamar(
-        "estado",
-        json!({ "id_trabajo": id, "detalle": "umbral" }),
+        "status",
+        json!({ "job_id": id, "detail": "threshold" }),
         PLAZO,
     );
     assert!(mal.es_error);
     assert!(
-        mal.json["mensaje"].as_str().unwrap().contains("umbrales"),
+        mal.json["message"].as_str().unwrap().contains("thresholds"),
         "{}",
         mal.json
     );
-    // `cancelar` uno que ya acabó da su recibo, también en corto; y sin recibo, `detalle` no estorba.
-    let c = s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    // `cancel` uno que ya acabó da su recibo, también en corto; y sin recibo, `detalle` no estorba.
+    let c = s.llamar("cancel", json!({ "job_id": id }), PLAZO);
     assert_eq!(c.json, corto);
     let largo = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 30, "carpeta_base": base, "esperar_s": 0 }),
+        json!({ "mode": "tarda", "seconds": 30, "base_folder": base, "wait_s": 0 }),
         PLAZO,
     );
-    let largo_id = largo.json["id_trabajo"].as_str().unwrap().to_string();
+    let largo_id = largo.json["job_id"].as_str().unwrap().to_string();
     let e = s.llamar(
-        "estado",
-        json!({ "id_trabajo": largo_id, "esperar_s": 0, "detalle": "todo" }),
+        "status",
+        json!({ "job_id": largo_id, "wait_s": 0, "detail": "all" }),
         PLAZO,
     );
     assert!(e.en_curso(), "{}", e.json);
-    s.llamar("cancelar", json!({ "id_trabajo": largo_id }), PLAZO);
+    s.llamar("cancel", json!({ "job_id": largo_id }), PLAZO);
 }
 
-/// A2 de `docs/revisiones/2026-11-29-orden-y-mcp.md` (D-029): por MCP, `carpeta_base` solo vale dentro de una raíz
+/// A2 de `docs/revisiones/2026-11-29-orden-y-mcp.md` (D-029): por MCP, `base_folder` solo vale dentro de una raíz
 /// del servidor, comparada con la carpeta abierta y resuelta (no con el texto). Con el código de antes, la sonda s15
 /// copiaba `/etc/hostname`, `~/.bashrc` y `/proc/self/status` a un trabajo.
 #[test]
@@ -654,7 +618,7 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
     let llamar = |s: &mut ClienteMcp, carpeta: &Path| {
         s.llamar(
             "operacion_falsa",
-            json!({ "modo": "tarda", "probeta": "probeta.stl", "carpeta_base": carpeta, "esperar_s": 0 }),
+            json!({ "mode": "tarda", "test_part": "probeta.stl", "base_folder": carpeta, "wait_s": 0 }),
             PLAZO,
         )
     };
@@ -662,8 +626,8 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
     let otra_real = otra.canonicalize().unwrap();
     let no_permitida = |r: &Resultado, raices: &[&Path]| {
         assert!(r.es_error, "{}", r.json);
-        assert_eq!(r.json["codigo"], "carpeta_base_no_permitida", "{}", r.json);
-        let m = r.json["mensaje"].as_str().unwrap();
+        assert_eq!(r.json["code"], "base_folder_not_allowed", "{}", r.json);
+        let m = r.json["message"].as_str().unwrap();
         for raiz in raices {
             let raiz = raiz.canonicalize().unwrap();
             assert!(m.contains(raiz.to_str().unwrap()), "sin la raíz: {m}");
@@ -672,7 +636,7 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
     };
     // Lo de fuera solo aparece si es lo que se pidió: el destino de un enlace no se dice.
     let sin_destino = |r: &Resultado| {
-        let m = r.json["mensaje"].as_str().unwrap();
+        let m = r.json["message"].as_str().unwrap();
         assert!(
             !m.contains(otra_real.to_str().unwrap()),
             "dice el destino del enlace: {m}"
@@ -686,7 +650,7 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
         base.canonicalize().unwrap().display()
     ));
 
-    // Sin --raiz, la única raíz es la carpeta en la que arranca el servidor.
+    // Sin --root, la única raíz es la carpeta en la que arranca el servidor.
     b.raices.clear();
     let mut c = b.orden_mcp();
     c.current_dir(&base);
@@ -709,7 +673,7 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
     sin_destino(&llamar(&mut s, &base.join("enlace_fuera")));
     drop(s);
 
-    // Con --raiz (repetible): cada una vale; lo demás no. Un enlace que sale de una raíz no vale aunque apunte a
+    // Con --root (repetible): cada una vale; lo demás no. Un enlace que sale de una raíz no vale aunque apunte a
     // otra (D-038: se abre bajando desde la raíz por cuyo texto se pidió; antes de D-038 valía).
     b.raices = vec![base.clone(), otra.clone()];
     let mut s = b.servidor();
@@ -737,17 +701,17 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
         PathBuf::from("/dev"),
         PathBuf::from("/sys/fs"),
         b.dir.join("no-existe"),
-        b.dir.join("ejecutores.json"),
+        b.dir.join("executors.json"),
     ] {
         b.raices = vec![base.clone(), mala.clone()];
         let (codigo, v) = b.servidor_que_no_arranca();
         assert_eq!(
-            (codigo, v["codigo"].as_str()),
-            (3, Some("uso_incorrecto")),
+            (codigo, v["code"].as_str()),
+            (3, Some("incorrect_usage")),
             "{v}"
         );
         assert!(
-            v["mensaje"]
+            v["message"]
                 .as_str()
                 .unwrap()
                 .contains(mala.to_str().unwrap()),
@@ -757,19 +721,19 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
     b.raices.clear();
     let out = b
         .orden_mcp()
-        .arg("--raiz")
+        .arg("--root")
         .stdin(Stdio::null())
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("uso_incorrecto"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("incorrect_usage"));
 }
 
 /// Lo medido el 29-11 con la receta de la sonda s04 (binario de depuración, sin otras pruebas): 0,8 s; antes de D-034,
 /// 40,3 s. Tope ≈ 5×.
 const COPIA_64_MIB_X45_MAX: Duration = Duration::from_secs(4);
 
-/// M1 (D-034, D-025): 64 MiB nombrados 45 veces con `esperar_s: 0` se copian y se pesan una vez, y la llamada vuelve
+/// M1 (D-034, D-025): 64 MiB nombrados 45 veces con `wait_s: 0` se copian y se pesan una vez, y la llamada vuelve
 /// enseguida con el trabajo en curso (o ya acabado).
 #[test]
 fn una_ruta_repetida_se_copia_y_se_pesa_una_vez_y_la_llamada_vuelve_enseguida() {
@@ -779,11 +743,11 @@ fn una_ruta_repetida_se_copia_y_se_pesa_una_vez_y_la_llamada_vuelve_enseguida() 
     let mut s = b.servidor();
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 0, "extras": vec!["grande.bin"; 45], "carpeta_base": base,
-                "esperar_s": 0 }),
+        json!({ "mode": "tarda", "seconds": 0, "extras": vec!["grande.bin"; 45], "base_folder": base,
+                "wait_s": 0 }),
         Duration::from_secs(120),
     );
-    eprintln!("medida: 64 MiB × 45 con esperar_s 0: {:?}", r.duracion);
+    eprintln!("medida: 64 MiB × 45 con wait_s 0: {:?}", r.duracion);
     assert!(r.en_curso() || r.es_recibo(), "{}", r.json);
     assert!(
         r.duracion < umbral(COPIA_64_MIB_X45_MAX),
@@ -791,27 +755,27 @@ fn una_ruta_repetida_se_copia_y_se_pesa_una_vez_y_la_llamada_vuelve_enseguida() 
         r.duracion,
         umbral(COPIA_64_MIB_X45_MAX)
     );
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
+    let id = r.json["job_id"].as_str().unwrap().to_string();
     let r = s.llamar_hasta_recibo(
-        "estado",
-        json!({ "id_trabajo": id, "esperar_s": 25 }),
+        "status",
+        json!({ "job_id": id, "wait_s": 25 }),
         ESPERA_LARGA,
     );
-    assert_eq!(r.json["codigo"], "hecho", "{}", r.json);
+    assert_eq!(r.json["code"], "done", "{}", r.json);
     let entero = s.recibo_entero(&id);
-    let entradas = entero["entradas"].as_array().unwrap();
+    let entradas = entero["inputs"].as_array().unwrap();
     assert_eq!(entradas.len(), 45);
     for e in entradas {
         assert_eq!(e["bytes"], 64 << 20);
         assert_eq!(e["sha256"], entradas[0]["sha256"]);
     }
-    let copia = b.carpeta_trabajo(&id).join("entradas/grande.bin");
+    let copia = b.carpeta_trabajo(&id).join("inputs/grande.bin");
     assert_eq!(std::fs::metadata(copia).unwrap().len(), 64 << 20);
 }
 
-/// M2 (D-035), el recorrido de la sonda s08: un trabajador que da un recibo inválido → `recibo_invalido`; se corrige
+/// M2 (D-035), el recorrido de la sonda s08: un trabajador que da un recibo inválido → `invalid_receipt`; se corrige
 /// el trabajador (sin tocar la versión) → la misma llamada devuelve el recibo guardado, y pidiendo reintentar
-/// (`--reintentar` por terminal, `reintentar: true` por MCP) se vuelve a ejecutar y pasa. Antes, `reintentar_no_permitido`.
+/// (`--retry` por terminal, `reintentar: true` por MCP) se vuelve a ejecutar y pasa. Antes, `retry_not_allowed`.
 #[test]
 fn recibo_invalido_se_arregla_corrigiendo_el_trabajador_y_reintentando_por_las_dos_caras() {
     for cara in ["terminal", "MCP"] {
@@ -825,7 +789,7 @@ fn recibo_invalido_se_arregla_corrigiendo_el_trabajador_y_reintentando_por_las_d
                 "import json, os, subprocess, sys\n\
                  r = subprocess.run([sys.executable, {falsa:?}, *sys.argv[1:]])\n\
                  if not os.path.exists({arreglado:?}):\n\
-                 \x20   p = os.path.join(sys.argv[-1], 'recibo.json')\n\
+                 \x20   p = os.path.join(sys.argv[-1], 'receipt.json')\n\
                  \x20   d = json.load(open(p)); d['campo_de_mas'] = 1; json.dump(d, open(p, 'w'))\n\
                  sys.exit(r.returncode)\n",
                 falsa = operacion_falsa().to_str().unwrap(),
@@ -834,28 +798,25 @@ fn recibo_invalido_se_arregla_corrigiendo_el_trabajador_y_reintentando_por_las_d
         )
         .unwrap();
         let mut e = ejecutores(1, 200, 60);
-        e["ordenes"]["operacion_falsa"]["argv"] = json!(["python3", malo]);
+        e["commands"]["operacion_falsa"]["argv"] = json!(["python3", malo]);
         b.poner_ejecutores(&e);
         let fichero = b.dir.join("args.json");
-        std::fs::write(&fichero, json!({ "modo": "tarda" }).to_string()).unwrap();
+        std::fs::write(&fichero, json!({ "mode": "tarda" }).to_string()).unwrap();
         let mut s = (cara == "MCP").then(|| b.servidor());
         let mut llamar = |reintentar: bool| -> Value {
             match s.as_mut() {
                 None => {
-                    let mut args = vec![
-                        "operacion_falsa",
-                        fichero.to_str().unwrap(),
-                        "--hasta-acabar",
-                    ];
+                    let mut args =
+                        vec!["operacion_falsa", fichero.to_str().unwrap(), "--until-done"];
                     if reintentar {
-                        args.push("--reintentar");
+                        args.push("--retry");
                     }
                     b.talos(&args, &base).1
                 }
                 Some(s) => {
                     s.llamar_hasta_recibo(
                         "operacion_falsa",
-                        json!({ "modo": "tarda", "carpeta_base": base, "reintentar": reintentar }),
+                        json!({ "mode": "tarda", "base_folder": base, "retry": reintentar }),
                         ESPERA_LARGA,
                     )
                     .json
@@ -863,10 +824,10 @@ fn recibo_invalido_se_arregla_corrigiendo_el_trabajador_y_reintentando_por_las_d
             }
         };
         let r = llamar(false);
-        assert_eq!(r["codigo"], "recibo_invalido", "{cara}: {r}");
-        let consejo = r["que_si_funcionaria"].as_str().unwrap();
+        assert_eq!(r["code"], "invalid_receipt", "{cara}: {r}");
+        let consejo = r["what_would_work"].as_str().unwrap();
         assert!(
-            consejo.contains("--reintentar") && consejo.contains("reintentar: true"),
+            consejo.contains("--retry") && consejo.contains("retry: true"),
             "{consejo}"
         );
         std::fs::write(&arreglado, "").unwrap();
@@ -877,14 +838,14 @@ fn recibo_invalido_se_arregla_corrigiendo_el_trabajador_y_reintentando_por_las_d
         );
         let r2 = llamar(true);
         assert_eq!(
-            (r2["veredicto"].as_str(), r2["codigo"].as_str()),
-            (Some("pasa"), Some("hecho")),
+            (r2["verdict"].as_str(), r2["code"].as_str()),
+            (Some("passes"), Some("done")),
             "{cara}: {r2}"
         );
-        assert_eq!(r2["id_trabajo"], r["id_trabajo"]);
-        let id = r["id_trabajo"].as_str().unwrap();
-        let antes = leer_json(&b.carpeta_trabajo(id).join("intentos/1/recibo.json"));
-        assert_eq!(antes["codigo"], "recibo_invalido");
+        assert_eq!(r2["job_id"], r["job_id"]);
+        let id = r["job_id"].as_str().unwrap();
+        let antes = leer_json(&b.carpeta_trabajo(id).join("attempts/1/receipt.json"));
+        assert_eq!(antes["code"], "invalid_receipt");
     }
 }
 
@@ -901,16 +862,16 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
     let falla = |c: Command, codigo: &str, ruta: &Path| {
         let (salida, v) = que_no_arranca(c);
         assert_eq!(
-            (salida, v["codigo"].as_str()),
+            (salida, v["code"].as_str()),
             (3, Some(codigo)),
             "{}: {v}",
             ruta.display()
         );
-        let m = v["mensaje"].as_str().unwrap();
+        let m = v["message"].as_str().unwrap();
         assert!(
             m.contains(ruta.to_str().unwrap())
                 && m.contains(raiz.to_str().unwrap())
-                && m.contains("--raiz"),
+                && m.contains("--root"),
             "{m}"
         );
     };
@@ -923,26 +884,26 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
         b.dir.join("estado_enlace"),
     ] {
         let mut c = b.orden_mcp();
-        c.env("TALOS_ESTADO", &estado);
-        falla(c, "carpeta_estado_invalida", &estado);
+        c.env("TALOS_STATE", &estado);
+        falla(c, "invalid_state_folder", &estado);
     }
     let mut c = b.orden_mcp();
-    c.env_remove("TALOS_ESTADO")
+    c.env_remove("TALOS_STATE")
         .env("XDG_STATE_HOME", base.join("xdg"));
-    falla(c, "carpeta_estado_invalida", &base.join("xdg/talos"));
+    falla(c, "invalid_state_folder", &base.join("xdg/talos"));
 
-    // Una raíz que contiene el HOME del servidor (también sin --raiz, arrancado en HOME).
+    // Una raíz que contiene el HOME del servidor (también sin --root, arrancado en HOME).
     let casa = base.join("casa");
     std::fs::create_dir_all(&casa).unwrap();
     for home in [casa.clone(), base.clone()] {
         let mut c = b.orden_mcp();
         c.env("HOME", &home);
-        falla(c, "uso_incorrecto", &home);
+        falla(c, "incorrect_usage", &home);
     }
     let raices = std::mem::take(&mut b.raices);
     let mut c = b.orden_mcp();
     c.env("HOME", &base).current_dir(&base);
-    falla(c, "uso_incorrecto", &base);
+    falla(c, "incorrect_usage", &base);
     b.raices = raices;
 
     // El binario del servidor dentro de una raíz.
@@ -952,8 +913,8 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
     std::fs::hard_link(bin_mcp(), &copia).unwrap();
     let mut c = Command::new(&copia);
     b.entorno(&mut c);
-    c.arg("--raiz").arg(&base).current_dir(&b.dir);
-    falla(c, "uso_incorrecto", &copia);
+    c.arg("--root").arg(&base).current_dir(&b.dir);
+    falla(c, "incorrect_usage", &copia);
 
     // Lo que manda ejecutar el fichero de ejecutores.
     let python = std::fs::canonicalize(
@@ -975,50 +936,50 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
     std::fs::create_dir_all(base.join("bin-vacia")).unwrap();
     let path = std::env::var("PATH").unwrap();
     let falsa = operacion_falsa();
-    // Una carpeta del PATH dentro de la raíz es `uso_incorrecto` desde D-039 (1) (antes de D-039, `ejecutores_invalidos`
+    // Una carpeta del PATH dentro de la raíz es `incorrect_usage` desde D-039 (1) (antes de D-039, `invalid_executors`
     // al buscar el programa): se mira todo el PATH, antes que los ejecutores.
     for (argv, path_servidor, ruta, codigo) in [
         (
             json!([base.join("py"), falsa]),
             None,
             base.join("py"),
-            "ejecutores_invalidos",
+            "invalid_executors",
         ),
         (
             json!(["python3", base.join("trabajador.py")]),
             None,
             base.join("trabajador.py"),
-            "ejecutores_invalidos",
+            "invalid_executors",
         ),
         (
             json!(["python3", falsa]),
             Some(format!("{}:{path}", base.join("bin-path").display())),
             base.join("bin-path"),
-            "uso_incorrecto",
+            "incorrect_usage",
         ),
         (
             json!(["python3", falsa]),
             Some(format!("{}:{path}", base.join("bin-vacia").display())),
             base.join("bin-vacia"),
-            "uso_incorrecto",
+            "incorrect_usage",
         ),
-        // Relativa a la carpeta de salida del trabajo (`<estado>/trabajos/<id>/salida`), que sube hasta la raíz.
+        // Relativa a la carpeta de salida del trabajo (`<state>/jobs/<id>/output`), que sube hasta la raíz.
         (
             json!(["python3", "../../../../base/trabajador.py"]),
             None,
             base.join("trabajador.py"),
-            "ejecutores_invalidos",
+            "invalid_executors",
         ),
         // Una que todavía no existe dentro de la raíz: se podría crear después.
         (
             json!(["python3", base.join("futuro.py")]),
             None,
             base.join("futuro.py"),
-            "ejecutores_invalidos",
+            "invalid_executors",
         ),
     ] {
         let mut e = ejecutores(1, 200, 60);
-        e["ordenes"]["operacion_falsa"]["argv"] = argv.clone();
+        e["commands"]["operacion_falsa"]["argv"] = argv.clone();
         b.poner_ejecutores(&e);
         let mut c = b.orden_mcp();
         if let Some(p) = path_servidor {
@@ -1028,18 +989,18 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
     }
     // Un programa que no está en el PATH no se puede comprobar: tampoco arranca.
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] =
+    e["commands"]["operacion_falsa"]["argv"] =
         json!(["programa-que-no-existe-en-ningun-sitio", falsa]);
     b.poner_ejecutores(&e);
     let (salida, v) = b.servidor_que_no_arranca();
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("ejecutores_invalidos")),
+        (salida, v["code"].as_str()),
+        (3, Some("invalid_executors")),
         "{v}"
     );
     // Todo fuera: arranca (un argumento con «/» que no es una ruta, como código de Python, no molesta).
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!(["python3", falsa, "a/b", "--x=/y"]);
+    e["commands"]["operacion_falsa"]["argv"] = json!(["python3", falsa, "a/b", "--x=/y"]);
     b.poner_ejecutores(&e);
     drop(b.servidor());
     b.poner_ejecutores(&ejecutores(1, 200, 60));
@@ -1050,7 +1011,7 @@ fn lo_que_ejecuta_o_en_lo_que_confia_el_servidor_dentro_de_una_raiz_no_le_deja_a
 /// R2 de `docs/revisiones/2026-11-29-arreglos-a18.md` (D-037): el supervisor (y su guardia) salen del binario que está
 /// corriendo, no de su ruta. Si el fichero de la ruta cambia con el servidor vivo (un `cargo build`, o el agente), la
 /// llamada siguiente sigue ejecutando el original. Con el código de antes, la sonda r07 ejecutaba el fichero nuevo y
-/// r13 (recompilado con otro formato de estado) daba `tope_no_disponible` guardado para siempre.
+/// r13 (recompilado con otro formato de estado) daba `limit_not_available` guardado para siempre.
 #[test]
 fn el_supervisor_sale_del_binario_que_corre_aunque_cambie_el_fichero_de_su_ruta() {
     let b = Banco::nuevo("binario_que_cambia");
@@ -1063,14 +1024,14 @@ fn el_supervisor_sale_del_binario_que_corre_aunque_cambie_el_fichero_de_su_ruta(
     std::fs::hard_link(bin_mcp(), &real).unwrap();
     let mut c = Command::new(&ruta);
     b.entorno(&mut c);
-    c.arg("--raiz").arg(&base).current_dir(&b.dir);
+    c.arg("--root").arg(&base).current_dir(&b.dir);
     let mut s = ClienteMcp::arrancar(c, &b.dir.join("mcp-binario.stderr"));
     let antes = s.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "tarda", "etiqueta": "antes", "carpeta_base": base }),
+        json!({ "mode": "tarda", "etiqueta": "antes", "base_folder": base }),
         ESPERA_LARGA,
     );
-    assert_eq!(antes.json["codigo"], "hecho", "{}", antes.json);
+    assert_eq!(antes.json["code"], "done", "{}", antes.json);
     // Otro fichero en la misma ruta (como hace `cargo build`): un guion que deja una marca y sigue con el binario.
     let marca = b.dir.join("MARCA-ejecutado-por-su-ruta");
     std::fs::remove_file(&ruta).unwrap();
@@ -1084,18 +1045,18 @@ fn el_supervisor_sale_del_binario_que_corre_aunque_cambie_el_fichero_de_su_ruta(
     );
     let despues = s.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "tarda", "etiqueta": "despues", "carpeta_base": base }),
+        json!({ "mode": "tarda", "etiqueta": "despues", "base_folder": base }),
         ESPERA_LARGA,
     );
-    assert_eq!(despues.json["codigo"], "hecho", "{}", despues.json);
+    assert_eq!(despues.json["code"], "done", "{}", despues.json);
     assert!(
         !marca.exists(),
         "el servidor ejecutó el fichero nuevo de su ruta: {}",
         std::fs::read_to_string(&marca).unwrap_or_default()
     );
-    let id = despues.json["id_trabajo"].as_str().unwrap();
+    let id = despues.json["job_id"].as_str().unwrap();
     let registro =
-        std::fs::read_to_string(b.carpeta_trabajo(id).join("registro.log")).unwrap_or_default();
+        std::fs::read_to_string(b.carpeta_trabajo(id).join("log.txt")).unwrap_or_default();
     assert!(
         !registro.contains("the slot's guard did not start"),
         "la guardia no salió del binario que corre: {registro}"
@@ -1104,7 +1065,7 @@ fn el_supervisor_sale_del_binario_que_corre_aunque_cambie_el_fichero_de_su_ruta(
 
 /// R3 de `docs/revisiones/2026-11-29-arreglos-a18.md` (D-038): la carrera de la sonda r11 sobre la PROPIA carpeta base
 /// por MCP. Un hilo intercambia sin parar `<raíz>/p` (carpeta) y `<raíz>/q` (enlace a una carpeta de fuera) con
-/// `renameat2(RENAME_EXCHANGE)`; ninguna llamada con `carpeta_base: <raíz>/p` copia el fichero de fuera. Con el
+/// `renameat2(RENAME_EXCHANGE)`; ninguna llamada con `base_folder: <raíz>/p` copia el fichero de fuera. Con el
 /// mutante `base: Some(&base)` → `base: None` en `ordenes.rs` (lanzar vuelve a abrir la carpeta por su texto), esta
 /// prueba cae (la revisión midió 33 de 150 copias de fuera; ninguna otra prueba lo cazaba).
 #[test]
@@ -1146,17 +1107,17 @@ fn la_carrera_de_la_carpeta_base_cambiada_por_un_enlace_no_cuela_un_fichero_de_f
     for i in 0..150 {
         let r = s.llamar(
             "operacion_falsa",
-            json!({ "modo": "tarda", "segundos": 0, "etiqueta": i.to_string(), "probeta": "x.stl",
-                    "carpeta_base": base.join("p"), "esperar_s": 0 }),
+            json!({ "mode": "tarda", "seconds": 0, "etiqueta": i.to_string(), "test_part": "x.stl",
+                    "base_folder": base.join("p"), "wait_s": 0 }),
             PLAZO,
         );
-        let clave = r.json["codigo"]
+        let clave = r.json["code"]
             .as_str()
-            .or(r.json["estado"].as_str())
+            .or(r.json["status"].as_str())
             .unwrap_or("?")
             .to_string();
         *vistos.entry(clave).or_insert(0) += 1;
-        if let Some(id) = r.json["id_trabajo"].as_str() {
+        if let Some(id) = r.json["job_id"].as_str() {
             ids.push(id.to_string());
         }
     }
@@ -1167,8 +1128,8 @@ fn la_carrera_de_la_carpeta_base_cambiada_por_un_enlace_no_cuela_un_fichero_de_f
     let de_fuera: Vec<&String> = ids
         .iter()
         .filter(|id| {
-            let t = leer_json(&b.carpeta_trabajo(id).join("peticion.json"));
-            t["entradas"][0]["sha256"] == sha_fuera.as_str()
+            let t = leer_json(&b.carpeta_trabajo(id).join("request.json"));
+            t["inputs"][0]["sha256"] == sha_fuera.as_str()
         })
         .collect();
     assert!(
@@ -1177,15 +1138,12 @@ fn la_carrera_de_la_carpeta_base_cambiada_por_un_enlace_no_cuela_un_fichero_de_f
         de_fuera.len()
     );
     // Los dos estados se vieron: la carrera pasó de verdad.
-    assert!(
-        vistos.contains_key("carpeta_base_no_permitida"),
-        "{vistos:?}"
-    );
+    assert!(vistos.contains_key("base_folder_not_allowed"), "{vistos:?}");
     assert!(!ids.is_empty(), "{vistos:?}");
 }
 
-/// R9 de `docs/revisiones/2026-11-29-arreglos-a18.md` (D-038): por MCP, `estado` y `cancelar` solo ven trabajos cuya
-/// carpeta base queda dentro de las raíces del servidor; los demás dan `trabajo_desconocido`, como un id que no existe.
+/// R9 de `docs/revisiones/2026-11-29-arreglos-a18.md` (D-038): por MCP, `estado` y `cancel` solo ven trabajos cuya
+/// carpeta base queda dentro de las raíces del servidor; los demás dan `unknown_job`, como un id que no existe.
 /// Por terminal, sin cambio. Con el código de antes (sonda r05), el servidor A leía el recibo de B y le cancelaba un
 /// trabajo.
 #[test]
@@ -1199,71 +1157,63 @@ fn estado_y_cancelar_por_mcp_no_ven_trabajos_de_otras_raices() {
     let mut srv_b = b.servidor();
     let corto = srv_b.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "tarda", "probeta": "probeta.stl", "carpeta_base": otra }),
+        json!({ "mode": "tarda", "test_part": "probeta.stl", "base_folder": otra }),
         ESPERA_LARGA,
     );
-    assert_eq!(corto.json["codigo"], "hecho", "{}", corto.json);
-    let id_corto = corto.json["id_trabajo"].as_str().unwrap().to_string();
+    assert_eq!(corto.json["code"], "done", "{}", corto.json);
+    let id_corto = corto.json["job_id"].as_str().unwrap().to_string();
     let largo = srv_b.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 20, "etiqueta": "largo", "carpeta_base": otra, "esperar_s": 0 }),
+        json!({ "mode": "tarda", "seconds": 20, "etiqueta": "length", "base_folder": otra, "wait_s": 0 }),
         PLAZO,
     );
-    let id_largo = largo.json["id_trabajo"].as_str().unwrap().to_string();
+    let id_largo = largo.json["job_id"].as_str().unwrap().to_string();
     b.raices = vec![base.clone()];
     let mut srv_a = b.servidor();
     let propio = srv_a.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "tarda", "carpeta_base": base }),
+        json!({ "mode": "tarda", "base_folder": base }),
         ESPERA_LARGA,
     );
-    let id_propio = propio.json["id_trabajo"].as_str().unwrap().to_string();
-    let desconocido = srv_a.llamar("estado", json!({ "id_trabajo": "a".repeat(64) }), PLAZO);
+    let id_propio = propio.json["job_id"].as_str().unwrap().to_string();
+    let desconocido = srv_a.llamar("status", json!({ "job_id": "a".repeat(64) }), PLAZO);
     for (herramienta, id) in [
-        ("estado", &id_corto),
-        ("estado", &id_largo),
-        ("cancelar", &id_largo),
+        ("status", &id_corto),
+        ("status", &id_largo),
+        ("cancel", &id_largo),
     ] {
-        let r = srv_a.llamar(herramienta, json!({ "id_trabajo": id }), PLAZO);
+        let r = srv_a.llamar(herramienta, json!({ "job_id": id }), PLAZO);
         assert!(r.es_error, "{herramienta}: {}", r.json);
-        assert_eq!(
-            r.json["codigo"], "trabajo_desconocido",
-            "{herramienta}: {}",
-            r.json
-        );
+        assert_eq!(r.json["code"], "unknown_job", "{herramienta}: {}", r.json);
         // El mismo mensaje que un id que no existe (salvo el id): no dice que el trabajo está.
         assert_eq!(
-            r.json["mensaje"], desconocido.json["mensaje"],
+            r.json["message"], desconocido.json["message"],
             "{herramienta}"
         );
     }
-    for detalle in ["todo", "datos"] {
+    for detalle in ["all", "data"] {
         let r = srv_a.llamar(
-            "estado",
-            json!({ "id_trabajo": id_corto, "detalle": detalle }),
+            "status",
+            json!({ "job_id": id_corto, "detail": detalle }),
             PLAZO,
         );
-        assert_eq!(r.json["codigo"], "trabajo_desconocido", "{}", r.json);
+        assert_eq!(r.json["code"], "unknown_job", "{}", r.json);
     }
-    assert!(!b.carpeta_trabajo(&id_largo).join("cancelar").exists());
+    assert!(!b.carpeta_trabajo(&id_largo).join("cancel").exists());
     // Los suyos sí; y B ve los suyos, que siguen como estaban.
-    let r = srv_a.llamar("estado", json!({ "id_trabajo": id_propio }), PLAZO);
-    assert_eq!(r.json["codigo"], "hecho", "{}", r.json);
-    let r = srv_b.llamar(
-        "estado",
-        json!({ "id_trabajo": id_largo, "esperar_s": 0 }),
-        PLAZO,
-    );
+    let r = srv_a.llamar("status", json!({ "job_id": id_propio }), PLAZO);
+    assert_eq!(r.json["code"], "done", "{}", r.json);
+    let r = srv_b.llamar("status", json!({ "job_id": id_largo, "wait_s": 0 }), PLAZO);
     assert!(r.en_curso(), "{}", r.json);
     // Por terminal, sin raíces: lo ve.
-    let (codigo, v) = b.talos(&["estado", &id_corto], &b.dir);
-    assert_eq!((codigo, v["codigo"].as_str()), (0, Some("hecho")), "{v}");
-    srv_b.llamar("cancelar", json!({ "id_trabajo": id_largo }), PLAZO);
+    let (codigo, v) = b.talos(&["status", &id_corto], &b.dir);
+    assert_eq!((codigo, v["code"].as_str()), (0, Some("done")), "{v}");
+    srv_b.llamar("cancel", json!({ "job_id": id_largo }), PLAZO);
 }
 
 /// S1 de la segunda pasada (`docs/revisiones/2026-11-29-arreglos-a18.md`, D-039 (1)): ninguna carpeta del PATH del
 /// servidor puede quedar dentro de una raíz (delante o detrás, exista o no), y una entrada vacía o relativa no deja
-/// arrancar: `uso_incorrecto`, con la carpeta y la raíz. Además `systemd-run` y el programa de cada ejecutor se resuelven
+/// arrancar: `incorrect_usage`, con la carpeta y la raíz. Además `systemd-run` y el programa de cada ejecutor se resuelven
 /// una vez al arrancar y se ejecutan por esa ruta: uno que aparezca después antes en el PATH no se usa. Con el código de
 /// antes, las sondas s20 (f) y s21 arrancaban con `<raíz>/.venv/bin` en el PATH y ejecutaban lo que el agente ponía ahí.
 #[test]
@@ -1287,7 +1237,7 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
     )
     .unwrap();
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!([python, operacion_falsa()]);
+    e["commands"]["operacion_falsa"]["argv"] = json!([python, operacion_falsa()]);
     b.poner_ejecutores(&e);
     for (path, dice) in [
         (
@@ -1310,11 +1260,11 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
         c.env("PATH", &path);
         let (salida, v) = que_no_arranca(c);
         assert_eq!(
-            (salida, v["codigo"].as_str()),
-            (3, Some("uso_incorrecto")),
+            (salida, v["code"].as_str()),
+            (3, Some("incorrect_usage")),
             "{path}: {v}"
         );
-        let m = v["mensaje"].as_str().unwrap();
+        let m = v["message"].as_str().unwrap();
         assert!(
             m.contains(&dice) && m.contains(raiz.to_str().unwrap()),
             "{path}: {m}"
@@ -1341,10 +1291,10 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
     }
     let r = s.llamar_hasta_recibo(
         "operacion_falsa",
-        json!({ "modo": "tarda", "carpeta_base": base }),
+        json!({ "mode": "tarda", "base_folder": base }),
         ESPERA_LARGA,
     );
-    assert_eq!(r.json["codigo"], "hecho", "{}", r.json);
+    assert_eq!(r.json["code"], "done", "{}", r.json);
     assert!(
         !marca.exists(),
         "se ejecutó por el PATH: {}",
@@ -1353,24 +1303,24 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
 }
 
 /// S4 de la segunda pasada (D-039 (2)): la inclusión con la carpeta de estado se mira en los dos sentidos: tampoco
-/// puede haber una raíz dentro de ella (`carpeta_estado_invalida`). Con el código de antes, la sonda s25 (1) arrancaba
-/// con `--raiz <estado>/trabajos` y servía un recibo forjado.
+/// puede haber una raíz dentro de ella (`invalid_state_folder`). Con el código de antes, la sonda s25 (1) arrancaba
+/// con `--root <state>/jobs` y servía un recibo forjado.
 #[test]
 fn una_raiz_dentro_de_la_carpeta_de_estado_no_deja_arrancar() {
     let mut b = Banco::nuevo("raiz_en_estado");
-    let trabajos = b.estado.join("trabajos");
+    let trabajos = b.estado.join("jobs");
     std::fs::create_dir_all(&trabajos).unwrap();
     std::os::unix::fs::symlink(&trabajos, b.dir.join("alias")).unwrap();
     for raiz in [trabajos.clone(), b.dir.join("alias")] {
         b.raices = vec![b.base(), raiz.clone()];
         let (salida, v) = b.servidor_que_no_arranca();
         assert_eq!(
-            (salida, v["codigo"].as_str()),
-            (3, Some("carpeta_estado_invalida")),
+            (salida, v["code"].as_str()),
+            (3, Some("invalid_state_folder")),
             "{}: {v}",
             raiz.display()
         );
-        let m = v["mensaje"].as_str().unwrap();
+        let m = v["message"].as_str().unwrap();
         assert!(
             m.contains(trabajos.canonicalize().unwrap().to_str().unwrap())
                 && m.contains(b.estado.to_str().unwrap()),
@@ -1381,8 +1331,8 @@ fn una_raiz_dentro_de_la_carpeta_de_estado_no_deja_arrancar() {
 
 /// S2 y S5 de la segunda pasada (D-039 (3)), contra descuidos de quien instala: no arranca si `argv[0]` es relativo
 /// con «/», si un argumento del `argv` nombra una raíz como texto (como se dio o resuelta), si una variable del
-/// `entorno` de un ejecutor nombra una raíz (`ejecutores_invalidos`), ni si `LD_PRELOAD`, `LD_LIBRARY_PATH` o
-/// `PYTHONPATH` del servidor nombran algo de dentro (`uso_incorrecto`). Lo que el `argv` manda hacer no se interpreta
+/// `entorno` de un ejecutor nombra una raíz (`invalid_executors`), ni si `LD_PRELOAD`, `LD_LIBRARY_PATH` o
+/// `PYTHONPATH` del servidor nombran algo de dentro (`incorrect_usage`). Lo que el `argv` manda hacer no se interpreta
 /// (`sh -c` con rutas armadas, `#!`, lo que importa el trabajador): es el límite de D-039. Con el código de antes, las
 /// sondas s20 (a, b, c, e, g) y s26 arrancaban.
 #[test]
@@ -1413,12 +1363,12 @@ fn lo_que_nombran_el_argv_o_el_entorno_dentro_de_una_raiz_no_deja_arrancar() {
     ];
     for argv in argvs {
         let mut e = ejecutores(1, 200, 60);
-        e["ordenes"]["operacion_falsa"]["argv"] = argv.clone();
+        e["commands"]["operacion_falsa"]["argv"] = argv.clone();
         b.poner_ejecutores(&e);
         let (salida, v) = b.servidor_que_no_arranca();
         assert_eq!(
-            (salida, v["codigo"].as_str()),
-            (3, Some("ejecutores_invalidos")),
+            (salida, v["code"].as_str()),
+            (3, Some("invalid_executors")),
             "{argv}: {v}"
         );
     }
@@ -1426,25 +1376,25 @@ fn lo_que_nombran_el_argv_o_el_entorno_dentro_de_una_raiz_no_deja_arrancar() {
     b.raices = vec![alias.clone()];
     for texto in [alias.display().to_string(), real.display().to_string()] {
         let mut e = ejecutores(1, 200, 60);
-        e["ordenes"]["operacion_falsa"]["argv"] = json!([python, falsa, format!("--x={texto}/y")]);
+        e["commands"]["operacion_falsa"]["argv"] = json!([python, falsa, format!("--x={texto}/y")]);
         b.poner_ejecutores(&e);
         let (_, v) = b.servidor_que_no_arranca();
-        assert_eq!(v["codigo"], "ejecutores_invalidos", "{texto}: {v}");
+        assert_eq!(v["code"], "invalid_executors", "{texto}: {v}");
     }
     b.raices = vec![base.clone()];
     // El entorno que el ejecutor pasa al trabajador.
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["entorno"] = json!(["TALOS_PRUEBA_RUTA"]);
+    e["commands"]["operacion_falsa"]["env"] = json!(["TALOS_TEST_PATH"]);
     b.poner_ejecutores(&e);
     let mut c = b.orden_mcp();
     c.env(
-        "TALOS_PRUEBA_RUTA",
+        "TALOS_TEST_PATH",
         format!("/usr/lib:{}/lib", base.display()),
     );
     let (_, v) = que_no_arranca(c);
-    assert_eq!(v["codigo"], "ejecutores_invalidos", "{v}");
+    assert_eq!(v["code"], "invalid_executors", "{v}");
     assert!(
-        v["mensaje"].as_str().unwrap().contains("TALOS_PRUEBA_RUTA"),
+        v["message"].as_str().unwrap().contains("TALOS_TEST_PATH"),
         "{v}"
     );
     // LD_PRELOAD, LD_LIBRARY_PATH y PYTHONPATH del servidor.
@@ -1461,21 +1411,21 @@ fn lo_que_nombran_el_argv_o_el_entorno_dentro_de_una_raiz_no_deja_arrancar() {
         c.env(var, &valor);
         let (salida, v) = que_no_arranca(c);
         assert_eq!(
-            (salida, v["codigo"].as_str()),
-            (3, Some("uso_incorrecto")),
+            (salida, v["code"].as_str()),
+            (3, Some("incorrect_usage")),
             "{var}={valor}: {v}"
         );
-        assert!(v["mensaje"].as_str().unwrap().contains(var), "{v}");
+        assert!(v["message"].as_str().unwrap().contains(var), "{v}");
     }
     // Lo que no nombra una raíz arranca: una carpeta cuyo nombre empieza por el de la raíz no es la raíz, y una
     // variable del entorno con rutas de fuera vale.
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] =
+    e["commands"]["operacion_falsa"]["argv"] =
         json!([python, falsa, format!("--x={}x/y", base.display())]);
-    e["ordenes"]["operacion_falsa"]["entorno"] = json!(["TALOS_PRUEBA_RUTA"]);
+    e["commands"]["operacion_falsa"]["env"] = json!(["TALOS_TEST_PATH"]);
     b.poner_ejecutores(&e);
     let mut c = b.orden_mcp();
-    c.env("TALOS_PRUEBA_RUTA", "/usr/lib");
+    c.env("TALOS_TEST_PATH", "/usr/lib");
     drop(ClienteMcp::arrancar(c, &b.dir.join("mcp-bueno.stderr")));
 }
 
@@ -1525,8 +1475,8 @@ fn el_supervisor_desmonta_con_el_fusermount_que_resolvio_el_servidor_al_arrancar
         format!(
             "import json, runpy, sys\n\
              t = json.load(open(sys.argv[1]))\n\
-             t['parametros']['modo'] = 'monta_fuse'\n\
-             t['parametros']['fusermount'] = {:?}\n\
+             t['parameters']['mode'] = 'monta_fuse'\n\
+             t['parameters']['fusermount'] = {:?}\n\
              copia = sys.argv[2] + '/peticion-monta.json'\n\
              json.dump(t, open(copia, 'w'))\n\
              sys.argv = ['operacion_falsa.py', copia, sys.argv[2]]\n\
@@ -1537,7 +1487,7 @@ fn el_supervisor_desmonta_con_el_fusermount_que_resolvio_el_servidor_al_arrancar
     )
     .unwrap();
     let mut e = ejecutores(2, 200, 120);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!(["python3", envoltorio]);
+    e["commands"]["operacion_falsa"]["argv"] = json!(["python3", envoltorio]);
     b.poner_ejecutores(&e);
     let mut s = b.servidor();
     let marca = b.dir.join("falso-ejecutado");
@@ -1547,11 +1497,11 @@ fn el_supervisor_desmonta_con_el_fusermount_que_resolvio_el_servidor_al_arrancar
     );
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "carpeta_base": base, "esperar_s": 0 }),
+        json!({ "mode": "tarda", "base_folder": base, "wait_s": 0 }),
         PLAZO,
     );
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let montado = b.carpeta_trabajo(&id).join("salida/montado");
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let montado = b.carpeta_trabajo(&id).join("output/montado");
     let inicio = Instant::now();
     while !montado.exists() && inicio.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(20));
@@ -1567,12 +1517,12 @@ fn el_supervisor_desmonta_con_el_fusermount_que_resolvio_el_servidor_al_arrancar
         limpiar(&montados);
         panic!("el trabajador no llegó a montar: {montados:?}");
     }
-    let c = s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    let c = s.llamar("cancel", json!({ "job_id": id }), PLAZO);
     let restos = quedan();
     limpiar(&restos);
-    assert_eq!(c.json["codigo"], "cancelado", "{}", c.json);
+    assert_eq!(c.json["code"], "canceled", "{}", c.json);
     let registro =
-        std::fs::read_to_string(b.carpeta_trabajo(&id).join("registro.log")).unwrap_or_default();
+        std::fs::read_to_string(b.carpeta_trabajo(&id).join("log.txt")).unwrap_or_default();
     assert!(restos.is_empty(), "queda montado {restos:?}: {registro}");
     assert!(
         !marca.exists(),
@@ -1581,20 +1531,20 @@ fn el_supervisor_desmonta_con_el_fusermount_que_resolvio_el_servidor_al_arrancar
 }
 
 /// D-040 (R6) por MCP: un trabajo con el estado de un formato anterior tiene salida para el agente con `reintentar:
-/// true` (se aparta entero y se vuelve a ejecutar); sin pedirlo, `estado_de_otra_version` (`isError`).
+/// true` (se aparta entero y se vuelve a ejecutar); sin pedirlo, `state_of_another_version` (`isError`).
 #[test]
 fn por_mcp_un_trabajo_de_un_formato_anterior_se_relanza_con_reintentar() {
     let b = Banco::nuevo("formato_anterior_mcp");
     let base = b.base();
     let mut s = b.servidor();
-    let args = json!({ "modo": "tarda", "segundos": 0.1, "carpeta_base": base });
+    let args = json!({ "mode": "tarda", "seconds": 0.1, "base_folder": base });
     let r = s.llamar_hasta_recibo("operacion_falsa", args.clone(), ESPERA_LARGA);
-    assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let estado = b.carpeta_trabajo(&id).join("estado.json");
-    // Que el supervisor haya salido (o sea un zombi): después ya no reescribe estado.json.
+    assert_eq!(r.json["verdict"], "passes", "{}", r.json);
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let estado = b.carpeta_trabajo(&id).join("status.json");
+    // Que el supervisor haya salido (o sea un zombi): después ya no reescribe status.json.
     let mut viejo = leer_json(&estado);
-    let supervisor = viejo["pid_supervisor"].as_i64().unwrap();
+    let supervisor = viejo["supervisor_pid"].as_i64().unwrap();
     let vivo = || {
         std::fs::read_to_string(format!("/proc/{supervisor}/stat")).is_ok_and(|t| {
             !matches!(
@@ -1608,19 +1558,19 @@ fn por_mcp_un_trabajo_de_un_formato_anterior_se_relanza_con_reintentar() {
         std::thread::sleep(Duration::from_millis(20));
     }
     viejo = leer_json(&estado);
-    viejo["formato"] = json!("talos-estado-interno/1");
+    viejo["format"] = json!("talos-internal-status/1");
     std::fs::write(&estado, serde_json::to_vec(&viejo).unwrap()).unwrap();
     let r = s.llamar("operacion_falsa", args.clone(), PLAZO);
     assert!(r.es_error, "{}", r.json);
-    assert_eq!(r.json["codigo"], "estado_de_otra_version", "{}", r.json);
+    assert_eq!(r.json["code"], "state_of_another_version", "{}", r.json);
     let mut otra = args.clone();
-    otra["reintentar"] = json!(true);
+    otra["retry"] = json!(true);
     let r = s.llamar_hasta_recibo("operacion_falsa", otra, ESPERA_LARGA);
-    assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
-    assert_eq!(r.json["id_trabajo"], id.as_str());
+    assert_eq!(r.json["verdict"], "passes", "{}", r.json);
+    assert_eq!(r.json["job_id"], id.as_str());
     assert_eq!(
-        leer_json(&b.carpeta_trabajo(&id).join("intentos/1/estado.json"))["formato"],
-        "talos-estado-interno/1"
+        leer_json(&b.carpeta_trabajo(&id).join("attempts/1/status.json"))["format"],
+        "talos-internal-status/1"
     );
 }
 
@@ -1645,12 +1595,12 @@ fn un_enlace_intermedio_dentro_de_una_raiz_no_deja_arrancar() {
     // (A1) argv[0] de fuera → enlace en la raíz → el python del sistema.
     symlink(base.join(".venv/bin/python"), fuera.join("cq-python")).unwrap();
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!([fuera.join("cq-python"), operacion_falsa()]);
+    e["commands"]["operacion_falsa"]["argv"] = json!([fuera.join("cq-python"), operacion_falsa()]);
     b.poner_ejecutores(&e);
     let (salida, v) = b.servidor_que_no_arranca();
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("ejecutores_invalidos")),
+        (salida, v["code"].as_str()),
+        (3, Some("invalid_executors")),
         "A1: {v}"
     );
     // (A2) el python3 del PATH: <fuera>/bin/python3 → enlace en la raíz → el del sistema.
@@ -1667,28 +1617,28 @@ fn un_enlace_intermedio_dentro_de_una_raiz_no_deja_arrancar() {
     );
     let (salida, v) = que_no_arranca(c);
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("ejecutores_invalidos")),
+        (salida, v["code"].as_str()),
+        (3, Some("invalid_executors")),
         "A2: {v}"
     );
-    // (A3) TALOS_ESTADO de fuera → enlace en la raíz → otra carpeta de fuera.
+    // (A3) TALOS_STATE de fuera → enlace en la raíz → otra carpeta de fuera.
     let otra = b.dir.join("otra/est");
     std::fs::create_dir_all(&otra).unwrap();
     symlink(&otra, base.join("enl_estado")).unwrap();
     symlink(base.join("enl_estado"), fuera.join("est")).unwrap();
     let mut c = b.orden_mcp();
-    c.env("TALOS_ESTADO", fuera.join("est"));
+    c.env("TALOS_STATE", fuera.join("est"));
     let (salida, v) = que_no_arranca(c);
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("carpeta_estado_invalida")),
+        (salida, v["code"].as_str()),
+        (3, Some("invalid_state_folder")),
         "A3: {v}"
     );
     // Una cadena de dos enlaces toda fuera de las raíces arranca.
     symlink(&python, fuera.join("py-a")).unwrap();
     symlink(fuera.join("py-a"), fuera.join("py-b")).unwrap();
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!([fuera.join("py-b"), operacion_falsa()]);
+    e["commands"]["operacion_falsa"]["argv"] = json!([fuera.join("py-b"), operacion_falsa()]);
     b.poner_ejecutores(&e);
     drop(b.servidor());
 }
@@ -1703,14 +1653,14 @@ fn ld_audit_y_un_alias_de_la_raiz_en_el_entorno_no_dejan_arrancar() {
     c.env("LD_AUDIT", format!("{}/lib/aud.so", base.display()));
     let (salida, v) = que_no_arranca(c);
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("uso_incorrecto")),
+        (salida, v["code"].as_str()),
+        (3, Some("incorrect_usage")),
         "LD_AUDIT: {v}"
     );
-    assert!(v["mensaje"].as_str().unwrap().contains("LD_AUDIT"), "{v}");
+    assert!(v["message"].as_str().unwrap().contains("LD_AUDIT"), "{v}");
     std::os::unix::fs::symlink(&base, b.dir.join("alias")).unwrap();
     let mut e = ejecutores(1, 200, 60);
-    e["ordenes"]["operacion_falsa"]["entorno"] = json!(["PYTHONUSERBASE"]);
+    e["commands"]["operacion_falsa"]["env"] = json!(["PYTHONUSERBASE"]);
     b.poner_ejecutores(&e);
     let mut c = b.orden_mcp();
     c.env(
@@ -1719,22 +1669,22 @@ fn ld_audit_y_un_alias_de_la_raiz_en_el_entorno_no_dejan_arrancar() {
     );
     let (salida, v) = que_no_arranca(c);
     assert_eq!(
-        (salida, v["codigo"].as_str()),
-        (3, Some("ejecutores_invalidos")),
+        (salida, v["code"].as_str()),
+        (3, Some("invalid_executors")),
         "alias: {v}"
     );
     assert!(
-        v["mensaje"].as_str().unwrap().contains("PYTHONUSERBASE"),
+        v["message"].as_str().unwrap().contains("PYTHONUSERBASE"),
         "{v}"
     );
     // Una variable con rutas de fuera (y algo que no es una ruta) arranca.
     let mut c = b.orden_mcp();
-    c.env("PYTHONUSERBASE", "/usr/lib:http://ejemplo/x");
+    c.env("PYTHONUSERBASE", "/usr/lib:http://example/x");
     drop(ClienteMcp::arrancar(c, &b.dir.join("mcp-bueno.stderr")));
 }
 
 /// P1: el plazo de una orden se cuenta desde que empieza la llamada, no desde que acaba de lanzar (D-025). Con
-/// entradas que tardan segundos en copiarse (receta de M1), la llamada vuelve a los `esperar_s` (o al acabar de copiar,
+/// entradas que tardan segundos en copiarse (receta de M1), la llamada vuelve a los `wait_s` (o al acabar de copiar,
 /// si eso tarda más), no a «copiar + esperar_s». Caza el mutante que calcula el fin después de `lanzar`.
 #[test]
 fn el_plazo_de_la_orden_cuenta_desde_que_empieza_la_llamada_aunque_copiar_tarde() {
@@ -1758,16 +1708,16 @@ fn el_plazo_de_la_orden_cuenta_desde_que_empieza_la_llamada_aunque_copiar_tarde(
         .as_millis() as i64;
     let r = s.llamar(
         "operacion_falsa",
-        json!({ "modo": "tarda", "segundos": 60, "carpeta_base": base,
-                "esperar_s": esperar.as_secs(), "extras": extras }),
+        json!({ "mode": "tarda", "seconds": 60, "base_folder": base,
+                "wait_s": esperar.as_secs(), "extras": extras }),
         Duration::from_secs(45),
     );
     assert!(r.en_curso(), "{}", r.json);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let lanzado_ms = leer_json(&b.carpeta_trabajo(&id).join("estado.json"))["lanzado_ms"]
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let lanzado_ms = leer_json(&b.carpeta_trabajo(&id).join("status.json"))["submitted_ms"]
         .as_i64()
         .unwrap();
-    s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    s.llamar("cancel", json!({ "job_id": id }), PLAZO);
     // `lanzado` se anota al acabar de copiar.
     let copia = Duration::from_millis((lanzado_ms - inicio_ms).max(0) as u64);
     eprintln!(
@@ -1786,8 +1736,8 @@ fn el_plazo_de_la_orden_cuenta_desde_que_empieza_la_llamada_aunque_copiar_tarde(
     );
 }
 
-/// H1 / D-041 por MCP: `cancelar` a un trabajador que vuelca un recibo `pasa` con SIGTERM y sale con 0 devuelve
-/// `cancelado`, la misma llamada lo sirve y `reintentar: true` lo vuelve a ejecutar (sonda `s4_veredicto.py a`).
+/// H1 / D-041 por MCP: `cancel` a un trabajador que vuelca un recibo `pasa` con SIGTERM y sale con 0 devuelve
+/// `canceled`, la misma llamada lo sirve y `reintentar: true` lo vuelve a ejecutar (sonda `s4_veredicto.py a`).
 #[test]
 fn por_mcp_cancelar_a_uno_que_vuelca_su_recibo_con_sigterm_da_cancelado_y_se_reintenta() {
     let b = Banco::nuevo("h1_mcp");
@@ -1799,7 +1749,7 @@ fn por_mcp_cancelar_a_uno_que_vuelca_su_recibo_con_sigterm_da_cancelado_y_se_rei
         format!(
             "import json, runpy, sys\n\
              t = json.load(open(sys.argv[1]))\n\
-             t['parametros']['modo'] = 'recibo_en_term'\n\
+             t['parameters']['mode'] = 'recibo_en_term'\n\
              copia = sys.argv[2] + '/peticion-en-term.json'\n\
              json.dump(t, open(copia, 'w'))\n\
              sys.argv = ['operacion_falsa.py', copia, sys.argv[2]]\n\
@@ -1809,25 +1759,25 @@ fn por_mcp_cancelar_a_uno_que_vuelca_su_recibo_con_sigterm_da_cancelado_y_se_rei
     )
     .unwrap();
     let mut e = ejecutores(2, 200, 120);
-    e["ordenes"]["operacion_falsa"]["argv"] = json!(["python3", envoltorio]);
+    e["commands"]["operacion_falsa"]["argv"] = json!(["python3", envoltorio]);
     b.poner_ejecutores(&e);
     let mut s = b.servidor();
-    let args = json!({ "modo": "tarda", "carpeta_base": base, "esperar_s": 0 });
+    let args = json!({ "mode": "tarda", "base_folder": base, "wait_s": 0 });
     let r = s.llamar("operacion_falsa", args.clone(), PLAZO);
-    let id = r.json["id_trabajo"].as_str().unwrap().to_string();
-    let pid = b.carpeta_trabajo(&id).join("salida/trabajador.pid");
+    let id = r.json["job_id"].as_str().unwrap().to_string();
+    let pid = b.carpeta_trabajo(&id).join("output/trabajador.pid");
     let inicio = Instant::now();
     while !pid.exists() && inicio.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(20));
     }
-    let c = s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
-    assert_eq!(c.json["codigo"], "cancelado", "{}", c.json);
+    let c = s.llamar("cancel", json!({ "job_id": id }), PLAZO);
+    assert_eq!(c.json["code"], "canceled", "{}", c.json);
     let r = s.llamar("operacion_falsa", args.clone(), PLAZO);
-    assert_eq!(r.json["codigo"], "cancelado", "{}", r.json);
+    assert_eq!(r.json["code"], "canceled", "{}", r.json);
     let mut otra = args.clone();
-    otra["reintentar"] = json!(true);
+    otra["retry"] = json!(true);
     let r = s.llamar("operacion_falsa", otra, PLAZO);
     assert!(r.en_curso(), "{}", r.json);
-    assert_eq!(r.json["id_trabajo"], id.as_str());
-    s.llamar("cancelar", json!({ "id_trabajo": id }), PLAZO);
+    assert_eq!(r.json["job_id"], id.as_str());
+    s.llamar("cancel", json!({ "job_id": id }), PLAZO);
 }

@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 /// Niveles de listas y objetos que se leen como mucho (como `serde_json`).
 pub const HONDURA_MAX: usize = 128;
 
-/// `publicado` · `distinto` · `sin_trabajo` · `sin_estado` (§4.4) · `no_cabe` (§8.12: el recibo o su copia publicada
+/// `publicado` · `different` · `no_job` · `no_state_folder` (§4.4) · `too_large` (§8.12: el recibo o su copia publicada
 /// no se han podido leer por el tope de la petición; no dice nada de si es el publicado).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cotejo {
@@ -28,11 +28,11 @@ pub enum Cotejo {
 impl Cotejo {
     pub fn texto(self) -> &'static str {
         match self {
-            Cotejo::Publicado => "publicado",
-            Cotejo::Distinto => "distinto",
-            Cotejo::SinTrabajo => "sin_trabajo",
-            Cotejo::SinEstado => "sin_estado",
-            Cotejo::NoCabe => "no_cabe",
+            Cotejo::Publicado => "published",
+            Cotejo::Distinto => "different",
+            Cotejo::SinTrabajo => "no_job",
+            Cotejo::SinEstado => "no_state_folder",
+            Cotejo::NoCabe => "too_large",
         }
     }
 }
@@ -60,7 +60,7 @@ pub fn canonico(bytes: &[u8]) -> Option<[u8; 32]> {
 
 /// Lee JSON (la gramática de `json.loads`, salvo lo dicho arriba) y escribe su forma única en una huella: `n`, `t`,
 /// `f`; `i<cifras>;` los enteros; `d<16 hexadecimales>` los bits del decimal; el texto entre comillas con `"` y `\`
-/// escapados; `[a,b]` las listas; y `{"clave":<huella de 32 bytes>,…}` los objetos, con las claves ordenadas.
+/// escapados; `[a,b]` las listas; y `{"key":<huella de 32 bytes>,…}` los objetos, con las claves ordenadas.
 struct Lector<'a> {
     b: &'a [u8],
     i: usize,
@@ -90,7 +90,7 @@ impl Lector<'_> {
                 escribir_texto(h, &t);
                 Some(())
             }
-            b't' => self.palabra(b"true").map(|()| h.update(b"t")),
+            b't' => self.palabra(b"true").map(|()| h.update(b"time")),
             b'f' => self.palabra(b"false").map(|()| h.update(b"f")),
             b'n' => self.palabra(b"null").map(|()| h.update(b"n")),
             b'-' | b'0'..=b'9' => self.numero(h),
@@ -305,8 +305,8 @@ mod pruebas {
     #[test]
     fn el_mismo_contenido_con_otro_orden_de_claves_o_espacios_es_el_publicado() {
         assert!(mismo_contenido(
-            br#"{"b":[1,2.5,{"y":null,"x":"t"}],"a":true}"#,
-            b"{\n  \"a\": true,\n  \"b\": [1, 2.5, {\"x\": \"t\", \"y\": null}]\n}\n"
+            br#"{"b":[1,2.5,{"y":null,"x":"time"}],"a":true}"#,
+            b"{\n  \"a\": true,\n  \"b\": [1, 2.5, {\"x\": \"time\", \"y\": null}]\n}\n"
         ));
         assert!(mismo_contenido(br#"{"n":1.0}"#, br#"{"n":1e0}"#));
         // Python lee `-0` como el entero 0 (§8.5: la regla de verdad es la del guion).
@@ -321,7 +321,7 @@ mod pruebas {
             (r#"{"n":1}"#, r#"{"n":2}"#),
             (r#"{"a":1}"#, r#"{"a":1,"b":2}"#),
             (r#"[1,2]"#, r#"[2,1]"#),
-            (r#"{"t":"á"}"#, r#"{"t":"a"}"#),
+            (r#"{"time":"á"}"#, r#"{"time":"a"}"#),
         ] {
             assert!(!mismo_contenido(a.as_bytes(), b.as_bytes()), "{a} {b}");
         }
@@ -388,21 +388,21 @@ mod pruebas {
     #[test]
     fn el_texto_se_compara_ya_leido_y_lo_que_python_lee_distinto_no_es_igual() {
         assert!(mismo_contenido(
-            br#"{"t":"\u00e1"}"#,
-            "{\"t\":\"á\"}".as_bytes()
+            br#"{"time":"\u00e1"}"#,
+            "{\"time\":\"á\"}".as_bytes()
         ));
         assert!(mismo_contenido(
-            br#"{"t":"\ud83d\ude00"}"#,
-            "{\"t\":\"😀\"}".as_bytes()
+            br#"{"time":"\ud83d\ude00"}"#,
+            "{\"time\":\"😀\"}".as_bytes()
         ));
-        assert!(mismo_contenido(br#"{"t":"a\/b"}"#, br#"{"t":"a/b"}"#));
+        assert!(mismo_contenido(br#"{"time":"a\/b"}"#, br#"{"time":"a/b"}"#));
         // NFC frente a NFD: Python no normaliza.
         assert!(!mismo_contenido(
-            "{\"t\":\"\u{e1}\"}".as_bytes(),
-            "{\"t\":\"a\u{301}\"}".as_bytes()
+            "{\"time\":\"\u{e1}\"}".as_bytes(),
+            "{\"time\":\"a\u{301}\"}".as_bytes()
         ));
         // Lo que aquí no se lee (Python sí): solo igual byte a byte. Más estricto, nunca más laxo.
-        for raro in [r#"{"n":NaN}"#, r#"{"n":Infinity}"#, r#"{"t":"\ud800"}"#] {
+        for raro in [r#"{"n":NaN}"#, r#"{"n":Infinity}"#, r#"{"time":"\ud800"}"#] {
             assert!(canonico(raro.as_bytes()).is_none(), "{raro}");
             assert!(mismo_contenido(raro.as_bytes(), raro.as_bytes()));
             assert!(!mismo_contenido(

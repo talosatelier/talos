@@ -1,5 +1,5 @@
 //! `talos-ventana`: servidor local de solo lectura para la ventana de TALOS (contrato
-//! `contracts/ventana/README.md`, v1).
+//! `contracts/app/README.md`, v1).
 //!
 //! Sirve a la página los conjuntos, recibos, fichas y mallas de un proyecto tal como están en el disco, dice si cada
 //! recibo sigue al día y si es el que publicó el núcleo, y avisa de los cambios. No interpreta `datos` de ningún recibo
@@ -64,10 +64,10 @@ mod pruebas {
     #[test]
     fn una_ruta_de_un_fichero_del_proyecto_no_puede_salir_ni_ser_absoluta() {
         for buena in [
-            "piezas/muslo.step",
+            "parts/muslo.step",
             "a",
             "./a/b.stl",
-            "salida/malla/muslo.stl",
+            "output/mesh/muslo.stl",
         ] {
             assert!(es_ruta_aceptable(buena), "{buena}");
         }

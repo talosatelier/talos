@@ -14,7 +14,7 @@ use serde_json::Value;
 pub const ENTERO_EXACTO_MAX: f64 = 9_007_199_254_740_992.0;
 
 /// Comprueba un texto que `serde_json` ya aceptó como JSON (sintaxis y profundidad ya validadas). `Err` dice qué y
-/// dónde (ruta con `/`), para el mensaje de `peticion_invalida`.
+/// dónde (ruta con `/`), para el mensaje de `invalid_request`.
 pub fn comprobar(texto: &str) -> Result<(), String> {
     let mut l = Lector {
         b: texto.as_bytes(),

@@ -1,4 +1,4 @@
-//! `talos supervisar` (interno): espera turno, corre el trabajador con su tope y escribe el recibo.
+//! `talos supervise` (interno): espera turno, corre el trabajador con su tope y escribe el recibo.
 //!
 //! Vive mientras vive el trabajo y tiene el cerrojo de cierre todo ese tiempo: si muere, el sistema suelta el
 //! cerrojo y el siguiente `estado` cierra el trabajo como `caida`.
@@ -68,7 +68,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
             n.registrar(
                 &rt,
                 "error",
-                &format!("estado.json unreadable when the supervisor started: {e}"),
+                &format!("status.json unreadable when the supervisor started: {e}"),
             );
             return 3;
         }
@@ -91,7 +91,7 @@ pub fn supervisar(n: &Nucleo, id: &str, fd_cierre: Option<i32>, sin_tope: bool) 
     estado.latido_ms = Some(n.reloj.ahora().unix_ms);
     estado.latido_monotono_ms = Some(n.reloj.monotono_ms());
     if let Err(e) = n.guardar_estado(&rt, &estado) {
-        n.registrar(&rt, "error", &format!("could not write estado.json: {e}"));
+        n.registrar(&rt, "error", &format!("could not write status.json: {e}"));
     }
     let mut s = Supervisor {
         n,
@@ -132,7 +132,7 @@ struct Supervisor<'a> {
     estado: EstadoInterno,
     ultimo_latido: Instant,
     _cierre: File,
-    /// `espacio.lock` cogido: mientras, el disco está lleno y quien pregunte ve `sin_espacio` (A2).
+    /// `space.lock` cogido: mientras, el disco está lleno y quien pregunte ve `no_space` (A2).
     espacio: Option<File>,
     /// Hasta cuándo se espera sitio para cerrar (se fija en el primer fallo por disco lleno).
     fin_espera_sitio: Option<Instant>,
@@ -155,11 +155,11 @@ impl Supervisor<'_> {
         match self.n.guardar_estado(&self.rt, &self.estado) {
             Ok(()) => self.quitar_sin_espacio(),
             Err(e) if es_sin_espacio(&e) => self.marcar_sin_espacio(),
-            Err(e) => self.registrar("aviso", &format!("could not write estado.json: {e}")),
+            Err(e) => self.registrar("aviso", &format!("could not write status.json: {e}")),
         }
     }
 
-    /// Coge `espacio.lock` (no necesita sitio): así `estado` dice `sin_espacio` y no toma el latido parado por un
+    /// Coge `space.lock` (no necesita sitio): así `estado` dice `no_space` y no toma el latido parado por un
     /// supervisor colgado.
     fn marcar_sin_espacio(&mut self) {
         if self.espacio.is_none() {
@@ -177,7 +177,7 @@ impl Supervisor<'_> {
         }
     }
 
-    /// Repite `op` mientras falle por disco lleno, con `espacio.lock` cogido. Otros errores vuelven enseguida. La
+    /// Repite `op` mientras falle por disco lleno, con `space.lock` cogido. Otros errores vuelven enseguida. La
     /// espera tiene tope (`espera_sitio_max`, contado desde el primer fallo y común a todo el cierre): al vencer
     /// devuelve el error de disco lleno y el supervisor sale; el siguiente `estado` publica lo anotado.
     fn con_espacio<T>(&mut self, mut op: impl FnMut(&mut Self) -> io::Result<T>) -> io::Result<T> {
@@ -235,11 +235,11 @@ impl Supervisor<'_> {
         let trabajo = match leer_trabajo(&self.rt) {
             Ok(t) if t.id_trabajo == self.estado.id_trabajo => t,
             Ok(_) => {
-                self.registrar("error", "peticion.json belongs to another job");
+                self.registrar("error", "request.json belongs to another job");
                 return self.cerrar_sin_trabajo();
             }
             Err(e) => {
-                self.registrar("error", &format!("peticion.json unreadable: {e}"));
+                self.registrar("error", &format!("request.json unreadable: {e}"));
                 return self.cerrar_sin_trabajo();
             }
         };
@@ -267,7 +267,7 @@ impl Supervisor<'_> {
                 Err(e) if self.estado.permitir_sin_tope => {
                     self.registrar(
                         "aviso",
-                        &format!("no memory limit (permitir_sin_tope): {e}"),
+                        &format!("no memory limit (allow_without_limit): {e}"),
                     );
                     self.estado.sin_tope = true;
                     None
@@ -350,7 +350,7 @@ impl Supervisor<'_> {
                 Ok(Some(st)) => {
                     // D-041 (H1): `cancelar` deja la marca ANTES de mandar SIGTERM. Si está al salir el trabajador, el
                     // núcleo lo paró: cierra `cancelado` aunque haya escrito un recibo en la gracia (se queda en
-                    // `salida/`, sin publicar).
+                    // `output/`, sin publicar).
                     if motivo.is_none() && self.rt.cancelar.exists() {
                         motivo = Some(Motivo::Cancelado);
                         // El SIGTERM ya lo mandó `cancelar`: lo que quede del grupo tiene su gracia (abajo).
@@ -498,7 +498,7 @@ impl Supervisor<'_> {
         self.cerrar_con(&trabajo, codigo, mensaje);
     }
 
-    /// Sin `peticion.json` legible no hay entradas ni umbrales que poner: el recibo va con los suyos vacíos.
+    /// Sin `request.json` legible no hay entradas ni umbrales que poner: el recibo va con los suyos vacíos.
     fn cerrar_sin_trabajo(&mut self) {
         let vacio = Trabajo {
             formato: talos_contrato::FORMATO_TRABAJO.into(),
@@ -525,19 +525,19 @@ impl Supervisor<'_> {
         Ok(None)
     }
 
-    /// `talos guardia`: hereda el turno y la lectura de una tubería cuyo otro extremo solo tiene el supervisor.
+    /// `talos guard`: hereda el turno y la lectura de una tubería cuyo otro extremo solo tiene el supervisor.
     /// Si lee «1», fin normal; si lee el final (el supervisor murió), mata `trabajo/` y espera a que se vacíe.
     fn soltar_guardia(&self, grupo: &Grupo, turno: &File) -> Option<(Child, File)> {
         let (lectura, escritura) = tubo().ok()?;
         let (fd_lectura, fd_turno) = (lectura.as_raw_fd(), turno.as_raw_fd());
         // D-037: del binario que corre (en el hijo, `/proc/self/exe` es el del supervisor), no de su ruta.
         let mut cmd = Command::new("/proc/self/exe");
-        cmd.arg("guardia")
-            .arg("--grupo")
+        cmd.arg("guard")
+            .arg("--group")
             .arg(&grupo.trabajo)
-            .arg("--fd-tubo")
+            .arg("--fd-pipe")
             .arg(fd_lectura.to_string())
-            .arg("--gracia-ms")
+            .arg("--grace-ms")
             .arg(self.n.gracia.as_millis().to_string())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -559,7 +559,7 @@ impl Supervisor<'_> {
     }
 
     /// Arranca el trabajador con su salida estándar y de errores por una tubería que vuelca [`Volcado`] en
-    /// `registro.log` con tope (M5).
+    /// `log.txt` con tope (M5).
     fn arrancar_trabajador(
         &self,
         ejecutor: &Ejecutor,
@@ -676,7 +676,7 @@ fn describir(st: Option<ExitStatus>) -> String {
     }
 }
 
-/// Copia las líneas de progreso del trabajador a `progreso.jsonl` del trabajo, validadas y con la hora.
+/// Copia las líneas de progreso del trabajador a `progress.jsonl` del trabajo, validadas y con la hora.
 struct Relevo {
     origen: PathBuf,
     destino: PathBuf,
@@ -711,7 +711,7 @@ impl Relevo {
                 n.registrar(
                     rt,
                     "aviso",
-                    &format!("salida/progreso.jsonl cannot be read: {e}"),
+                    &format!("output/progress.jsonl cannot be read: {e}"),
                 );
                 self.descartado = true;
                 return;
@@ -794,7 +794,7 @@ impl Relevo {
     }
 }
 
-/// `talos guardia --grupo <ámbito>/trabajo --fd-tubo <n> [--gracia-ms <n>]` (interno, ver `soltar_guardia`).
+/// `talos guard --group <ámbito>/trabajo --fd-pipe <n> [--grace-ms <n>]` (interno, ver `soltar_guardia`).
 pub fn guardia(grupo: &Path, fd_tubo: i32, gracia: Duration) -> i32 {
     let nombre_ok = grupo.file_name().is_some_and(|n| n == "trabajo")
         && grupo
@@ -838,8 +838,8 @@ pub fn tubo() -> io::Result<(File, File)> {
     Ok(unsafe { (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1])) })
 }
 
-/// Vuelca la salida del trabajador (tubería) en `registro.log` con tope: la primera mitad del tope va directa;
-/// el resto, a `registro.cola`, que se escribe en círculo con la otra mitad. Al acabar se añade al registro lo que
+/// Vuelca la salida del trabajador (tubería) en `log.txt` con tope: la primera mitad del tope va directa;
+/// el resto, a `log.tail`, que se escribe en círculo con la otra mitad. Al acabar se añade al registro lo que
 /// quedó en la cola, en orden, con cuántos bytes se cortaron. La memoria del supervisor no crece con la salida.
 struct Volcado {
     tubo: Option<File>,
@@ -869,7 +869,7 @@ impl Volcado {
         Ok(Volcado {
             tubo: Some(tubo),
             registro: Some(registro),
-            ruta_cola: rt.dir.join("registro.cola"),
+            ruta_cola: rt.dir.join("log.tail"),
             cola: None,
             cabeza_max,
             cola_max: (tope - cabeza_max).max(1),
@@ -965,7 +965,7 @@ impl Volcado {
         if cortados > 0 {
             let _ = writeln!(
                 r,
-                "\n[talos] {cortados} bytes of the worker's output were cut (limit registro_max_mb = {} MiB); the \
+                "\n[talos] {cortados} bytes of the worker's output were cut (limit max_log_mb = {} MiB); the \
                  end follows:",
                 self.tope >> 20
             );
@@ -998,15 +998,15 @@ impl Volcado {
 /// `guardia`. `Some(código de salida)` si `args` es una de ellas.
 pub fn orden_interna(args: &[OsString]) -> Option<i32> {
     match args.first().and_then(|a| a.to_str()) {
-        Some("supervisar") => Some(orden_supervisar(&args[1..])),
-        Some("guardia") => Some(orden_guardia(&args[1..])),
+        Some("supervise") => Some(orden_supervisar(&args[1..])),
+        Some("guard") => Some(orden_guardia(&args[1..])),
         _ => None,
     }
 }
 
-/// `talos guardia --grupo <ámbito>/trabajo --fd-tubo <n> [--gracia-ms <n>]`: la suelta el supervisor, no una persona.
+/// `talos guard --group <ámbito>/trabajo --fd-pipe <n> [--grace-ms <n>]`: la suelta el supervisor, no una persona.
 fn orden_guardia(args: &[OsString]) -> i32 {
-    let (Some("--grupo"), Some(grupo), Some("--fd-tubo"), Some(fd)) = (
+    let (Some("--group"), Some(grupo), Some("--fd-pipe"), Some(fd)) = (
         args.first().and_then(|a| a.to_str()),
         args.get(1),
         args.get(2).and_then(|a| a.to_str()),
@@ -1016,10 +1016,10 @@ fn orden_guardia(args: &[OsString]) -> i32 {
     ) else {
         return 3;
     };
-    // `--gracia-ms <n>` (D-041); sin ella, la de serie.
+    // `--grace-ms <n>` (D-041); sin ella, la de serie.
     let gracia = match (args.get(4).and_then(|a| a.to_str()), args.get(5)) {
         (None, _) => crate::GRACIA_POR_DEFECTO,
-        (Some("--gracia-ms"), Some(ms)) => match ms.to_str().and_then(|m| m.parse::<u64>().ok()) {
+        (Some("--grace-ms"), Some(ms)) => match ms.to_str().and_then(|m| m.parse::<u64>().ok()) {
             Some(ms) => Duration::from_millis(ms),
             None => return 3,
         },
@@ -1028,8 +1028,8 @@ fn orden_guardia(args: &[OsString]) -> i32 {
     guardia(Path::new(grupo), fd, gracia)
 }
 
-/// `talos supervisar --estado <dir> --fd-cierre <n> [--fd-imagen <n>] [--sin-tope] [--fusermount <ruta>] <id>`: lo
-/// lanza `lanzar` (desde `talos` o `talos-mcp`), no una persona. `--fd-imagen` es el descriptor del binario desde el
+/// `talos supervise --state <dir> --fd-close <n> [--fd-image <n>] [--without-limit] [--fusermount <ruta>] <id>`: lo
+/// lanza `lanzar` (desde `talos` o `talos-mcp`), no una persona. `--fd-image` es el descriptor del binario desde el
 /// que se lanzó (D-037): se cierra enseguida para que no lo hereden la guardia ni el trabajador. `--fusermount`, la ruta
 /// que resolvió el servidor al arrancar (D-036).
 fn orden_supervisar(args: &[OsString]) -> i32 {
@@ -1042,20 +1042,20 @@ fn orden_supervisar(args: &[OsString]) -> i32 {
     let mut resto = args.iter();
     while let Some(a) = resto.next() {
         match a.to_str() {
-            Some("--estado") => raiz = resto.next().map(PathBuf::from),
-            Some("--fd-cierre") => {
+            Some("--state") => raiz = resto.next().map(PathBuf::from),
+            Some("--fd-close") => {
                 fd = resto
                     .next()
                     .and_then(|v| v.to_str())
                     .and_then(|v| v.parse().ok())
             }
-            Some("--fd-imagen") => {
+            Some("--fd-image") => {
                 imagen = resto
                     .next()
                     .and_then(|v| v.to_str())
                     .and_then(|v| v.parse().ok())
             }
-            Some("--sin-tope") => sin_tope = true,
+            Some("--without-limit") => sin_tope = true,
             Some("--fusermount") => fusermount = resto.next().map(PathBuf::from),
             Some(otro) if id.is_none() => id = Some(otro.to_string()),
             _ => return 3,
@@ -1072,13 +1072,13 @@ fn orden_supervisar(args: &[OsString]) -> i32 {
         return 3;
     }
     let mut n = Nucleo::new(Rutas::new(raiz), Box::new(RelojSistema));
-    if let Some(s) = std::env::var("TALOS_LATIDO_MAX_S")
+    if let Some(s) = std::env::var("TALOS_MAX_HEARTBEAT_S")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
     {
         n.latido_max = Duration::from_secs(s.max(1));
     }
-    if let Some(s) = std::env::var("TALOS_ESPERA_SITIO_MAX_S")
+    if let Some(s) = std::env::var("TALOS_MAX_SPACE_WAIT_S")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
     {

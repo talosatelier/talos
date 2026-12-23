@@ -19,14 +19,14 @@ use serde_json::{json, Value};
 use crate::carpeta::Carpeta;
 use crate::huellas::{Firma, Huella, Huellas};
 
-pub const FORMATO_SALUD: &str = "talos-ventana-salud/1";
+pub const FORMATO_SALUD: &str = "talos-app-health/1";
 
 /// Por qué una ruta no tiene respuesta (§3).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fallo {
-    /// 404 `no_existe`.
+    /// 404 `not_found`.
     NoExiste,
-    /// 500 `proyecto_ilegible`: la carpeta del proyecto ha dejado de poder leerse.
+    /// 500 `unreadable_project`: la carpeta del proyecto ha dejado de poder leerse.
     ProyectoIlegible,
     /// 500 `interno`, con el detalle para el registro (no para la respuesta).
     Interno(String),
@@ -37,12 +37,12 @@ pub enum Fallo {
 pub enum Ubicacion {
     /// Un sólido STL del proyecto (ruta relativa al proyecto).
     Proyecto(String),
-    /// La malla de un trabajo de `medir`: `<estado>/trabajos/<id>/<ruta>`.
+    /// La malla de un trabajo de `medir`: `<state>/jobs/<id>/<path>`.
     Trabajo { id: String, ruta: String },
 }
 
-/// Un fichero de datos de una simulación que ya se ha dado a la página (§9.4): `simulaciones/<simulacion>/<fichero>`,
-/// nombrado por el `simulacion.json` de huella `json_sha256`.
+/// Un fichero de datos de una simulación que ya se ha dado a la página (§9.4): `simulations/<simulate_receipt>/<file>`,
+/// nombrado por el `simulation.json` de huella `json_sha256`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatoDado {
     pub simulacion: String,
@@ -200,7 +200,7 @@ pub struct Lectura {
     tope: u64,
     /// Veces que se ha leído un fichero del disco (para las pruebas).
     pub del_disco: usize,
-    /// `simulacion.json` montados enteros (su valor y sus tramos) en esta petición (para las pruebas).
+    /// `simulation.json` montados enteros (su valor y sus tramos) en esta petición (para las pruebas).
     pub montados: usize,
     bolsa: &'static Bolsa,
     /// Lo que tiene tomado de la bolsa lo que se queda esta petición; vuelve al soltarla.
@@ -539,20 +539,20 @@ impl Proyecto {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let estado = match &self.estado {
-            Some(e) => json!({ "carpeta": e.ruta.to_string_lossy() }),
+            Some(e) => json!({ "folder": e.ruta.to_string_lossy() }),
             None => Value::Null,
         };
         let ordenes: Vec<Value> = self
             .ordenes
             .iter()
-            .map(|(o, v)| json!({ "orden": o, "version": v }))
+            .map(|(o, v)| json!({ "command": o, "version": v }))
             .collect();
         json!({
-            "formato": FORMATO_SALUD,
+            "format": FORMATO_SALUD,
             "version": crate::VERSION,
-            "proyecto": { "nombre": nombre, "carpeta": self.carpeta.ruta.to_string_lossy() },
-            "estado": estado,
-            "ordenes": ordenes,
+            "project": { "name": nombre, "folder": self.carpeta.ruta.to_string_lossy() },
+            "state": estado,
+            "commands": ordenes,
         })
     }
 
@@ -615,13 +615,13 @@ impl Proyecto {
         m.get(id).cloned().unwrap_or_default()
     }
 
-    /// Abre la carpeta de un trabajo (`<estado>/trabajos/<id>`); `id` ya comprobado (64 hexadecimales).
+    /// Abre la carpeta de un trabajo (`<state>/jobs/<id>`); `id` ya comprobado (64 hexadecimales).
     pub fn carpeta_de_trabajo(&self, id: &str) -> io::Result<Carpeta> {
         let estado = self
             .estado
             .as_ref()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no state folder"))?;
-        estado.abrir_subcarpeta(&format!("trabajos/{id}"))
+        estado.abrir_subcarpeta(&format!("jobs/{id}"))
     }
 
     fn abrir_ubicacion(&self, u: &Ubicacion) -> io::Result<File> {

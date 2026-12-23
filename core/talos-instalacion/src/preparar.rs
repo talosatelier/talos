@@ -1,4 +1,4 @@
-//! `talos preparar`, `talos quitar` y `talos ejemplo`.
+//! `talos setup`, `talos uninstall` y `talos example`.
 
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ pub const CORRER: &str = "workers/correr.py";
 const EJEMPLO: &str = "install/ejemplo/hacer.py";
 
 /// Cómo se cuenta lo que va pasando: en llano por la salida de errores o, con `--json`, una línea JSON por paso
-/// (`talos-preparar/1`) por la estándar.
+/// (`talos-setup/1`) por la estándar.
 pub struct Voz {
     pub json: bool,
     ultimo: Option<Instant>,
@@ -42,7 +42,7 @@ impl Voz {
     pub fn paso(&mut self, paso: &str, texto: &str, mas: Value) {
         self.ultimo = None;
         if self.json {
-            let mut l = json!({"formato": "talos-preparar/1", "paso": paso, "texto": texto});
+            let mut l = json!({"format": "talos-setup/1", "step": paso, "text": texto});
             if let (Some(l), Value::Object(mas)) = (l.as_object_mut(), mas) {
                 l.extend(mas);
             }
@@ -62,7 +62,7 @@ impl Voz {
         }
         let texto = format!("  {} of {}", mb(hecho), mb(de));
         if self.json {
-            self.paso("bajando", &texto, json!({"hecho": hecho, "de": de}));
+            self.paso("downloading", &texto, json!({"done": hecho, "total": de}));
         } else if std::io::stderr().is_terminal() {
             eprint!("\r{texto}   ");
             let _ = std::io::stderr().flush();
@@ -92,9 +92,9 @@ pub struct Pedido {
 pub fn paquete_propio() -> Result<Paquete, Fallo> {
     Paquete::propio()?.ok_or_else(|| {
         Fallo::new(
-            "sin_paquete",
+            "no_package",
             "This program is standalone (built in the repo), it does not come in a TALOS package: there is nothing \
-             to set up. In the repo, the environment is set up with `bash workers/probar.sh --solo-montar`.",
+             to set up. In the repo, the environment is set up with `bash workers/probar.sh --setup-only`.",
         )
     })
 }
@@ -102,7 +102,7 @@ pub fn paquete_propio() -> Result<Paquete, Fallo> {
 fn comprobar_bambu(ruta: &Path) -> Result<String, Fallo> {
     let mal = |por: &str| {
         Fallo::new(
-            "bambu_no_vale",
+            "unsuitable_bambu",
             format!("Bambu Studio at {}: {por}", ruta.display()),
         )
     };
@@ -129,8 +129,8 @@ fn permiso(voz: &Voz, si: bool) -> Result<(), Fallo> {
     }
     if voz.json || !std::io::stdin().is_terminal() {
         return Err(Fallo::new(
-            "falta_permiso",
-            "Nothing has been downloaded or changed: to go on, repeat the command with --si.",
+            "needs_permission",
+            "Nothing has been downloaded or changed: to go on, repeat the command with --yes.",
         ));
     }
     eprint!("Continue? [y/N] ");
@@ -141,13 +141,13 @@ fn permiso(voz: &Voz, si: bool) -> Result<(), Fallo> {
         Ok(())
     } else {
         Err(Fallo::new(
-            "falta_permiso",
+            "needs_permission",
             "All right: nothing has been downloaded or changed.",
         ))
     }
 }
 
-/// `talos preparar`. Se puede cortar y repetir; con todo al día no toca la red.
+/// `talos setup`. Se puede cortar y repetir; con todo al día no toca la red.
 pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
     let paquete = paquete_propio()?;
     let entorno = Entorno::leer(&paquete.dir)?;
@@ -166,7 +166,7 @@ pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
     let falta_programa = !datos.programa(&nuevo.paquete).is_dir();
     if !falta_python && !falta_programa && antes.as_ref() == Some(&nuevo) {
         voz.paso(
-            "nada",
+            "nothing",
             "TALOS is already set up: there is nothing to download.",
             json!({}),
         );
@@ -181,8 +181,8 @@ pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
         .map_err(|e| del_disco("The data folder cannot be used", &e))?;
     if !intentar_cerrojo(&cerrojo).map_err(|e| del_disco("The lock cannot be taken", &e))? {
         return Err(Fallo::new(
-            "ya_en_marcha",
-            "Another `talos preparar` is already running: wait for it to finish.",
+            "already_running",
+            "Another `talos setup` is already running: wait for it to finish.",
         ));
     }
     // Por si lo acabó el otro mientras se contestaba.
@@ -209,7 +209,7 @@ fn pedir_y_mirar(
 ) -> Result<(), Fallo> {
     if glibc().is_none_or(|v| v < entorno.glibc_min) {
         return Err(Fallo::new(
-            "equipo_no_vale",
+            "unsuitable_machine",
             format!(
                 "This Linux is too old: it needs glibc {}.{} or later (Ubuntu 22.04 or later).",
                 entorno.glibc_min[0], entorno.glibc_min[1]
@@ -232,7 +232,7 @@ fn pedir_y_mirar(
          \x20 On disk:   {} in {}\n\
          \x20 It needs {} free while it is being set up; there is {}.\n\
          It does not ask for administrator rights, does not touch the computer's Python and is removed with `talos \
-         quitar`.",
+         uninstall`.",
         if actualiza {
             "another version of its"
         } else {
@@ -263,14 +263,14 @@ fn pedir_y_mirar(
     voz.paso(
         "plan",
         &texto,
-        json!({"baja_bytes": baja, "ocupa_bytes": ocupa, "hace_falta_bytes": hace_falta, "libre_bytes": hay,
-               "carpeta": datos.raiz}),
+        json!({"download_bytes": baja, "takes_bytes": ocupa, "needed_bytes": hace_falta, "free_bytes": hay,
+               "folder": datos.raiz}),
     );
     if hay < hace_falta {
         return Err(Fallo::new(
-            "sin_sitio",
+            "no_space",
             format!(
-                "Nothing has started: {} are missing on the disk of {}. Make room, or set TALOS_DATOS to another \
+                "Nothing has started: {} are missing on the disk of {}. Make room, or set TALOS_DATA to another \
                  disk (and leave it set for good).",
                 mb(hace_falta - hay),
                 datos.raiz.display()
@@ -300,7 +300,7 @@ fn bajar_todo(
     std::fs::create_dir_all(&carpeta)
         .map_err(|e| del_disco("What is downloaded cannot be saved", &e))?;
     let total = entorno.bytes();
-    voz.paso("bajar", "Downloading…", json!({"de": total}));
+    voz.paso("download", "Downloading…", json!({"total": total}));
     let mut hecho = 0;
     for d in entorno.descargas() {
         if !es_la_fijada(d, &carpeta.join(&d.fichero)) {
@@ -344,19 +344,20 @@ fn publicar(parcial: &Path, final_: &Path) -> Result<(), Fallo> {
 
 /// Corre un paso del montaje. Si falla con el disco lleno, lo dice así y no con lo que dijera el programa.
 fn montar(datos: &Datos, que: &str, c: &mut Command) -> Result<(), Fallo> {
-    let d = correr(c, TOPE_MONTAR).map_err(|e| Fallo::new("no_se_monta", format!("{que}: {e}")))?;
+    let d =
+        correr(c, TOPE_MONTAR).map_err(|e| Fallo::new("cannot_be_built", format!("{que}: {e}")))?;
     if d.bien {
         return Ok(());
     }
     let dicho = final_de(&format!("{}\n{}", d.salida, d.errores));
     if libre(&datos.raiz).is_ok_and(|l| l < 16 << 20) || dicho.contains("No space left") {
         return Err(Fallo::new(
-            "sin_sitio",
+            "no_space",
             format!("{que}: the disk filled up. Make room and repeat the command: what was already downloaded is \
                      reused."),
         ));
     }
-    Err(Fallo::new("no_se_monta", format!("{que}: {dicho}")))
+    Err(Fallo::new("cannot_be_built", format!("{que}: {dicho}")))
 }
 
 fn montar_python(voz: &mut Voz, datos: &Datos, entorno: &Entorno) -> Result<(), Fallo> {
@@ -434,7 +435,7 @@ fn montar_programa(
     paquete: &Paquete,
     entorno: &Entorno,
 ) -> Result<(), Fallo> {
-    voz.paso("programa", "Copying the TALOS programs…", json!({}));
+    voz.paso("program", "Copying the TALOS programs…", json!({}));
     let final_ = datos.programa(&paquete.ficha.id);
     let p = parcial(&final_)?;
     paquete.copiar_a(&p)?;
@@ -459,13 +460,15 @@ fn ejecutores(
     bambu: Option<&str>,
 ) -> Result<Value, String> {
     let mut v: Value = serde_json::from_slice(plantilla).map_err(|e| e.to_string())?;
-    let ordenes = v["ordenes"].as_object_mut().ok_or("`ordenes` is missing")?;
+    let ordenes = v["commands"]
+        .as_object_mut()
+        .ok_or("`commands` is missing")?;
     for (orden, e) in ordenes {
         let mut argv = vec![python, "-s", correr];
-        if orden == "se_imprime" {
+        if orden == "prints" {
             if let Some(b) = bambu {
                 argv.extend(["--bambu", b]);
-                e["entorno"] = json!([]);
+                e["env"] = json!([]);
             }
         }
         argv.push(orden);
@@ -487,7 +490,7 @@ fn escribir_instalado(datos: &Datos, paquete: &Paquete, nuevo: &Instalado) -> Re
     )
     .map_err(|e| {
         Fallo::new(
-            "paquete_danado",
+            "damaged_package",
             format!(
                 "{} is not valid ({e})",
                 paquete.dir.join(PLANTILLA_EJECUTORES).display()
@@ -551,7 +554,7 @@ fn recoger(datos: &Datos, nuevo: &Instalado) {
     }
 }
 
-/// `talos quitar`: lo que puso `preparar` y nada más. Devuelve lo que se ha quitado, en llano.
+/// `talos uninstall`: lo que puso `preparar` y nada más. Devuelve lo que se ha quitado, en llano.
 pub fn quitar() -> Result<String, Fallo> {
     let datos = Datos::del_entorno()?;
     let quedan = "Your projects, the stored jobs (~/.local/state/talos) and the app's settings are not touched.";
@@ -573,8 +576,8 @@ pub fn quitar() -> Result<String, Fallo> {
     let cerrojo = abrir_para_cerrojo(&datos.cerrojo()).map_err(disco)?;
     if !intentar_cerrojo(&cerrojo).map_err(disco)? {
         return Err(Fallo::new(
-            "ya_en_marcha",
-            "A `talos preparar` is running: wait for it to finish, or stop it.",
+            "already_running",
+            "A `talos setup` is running: wait for it to finish, or stop it.",
         ));
     }
     let usan = en_uso(&datos.raiz);
@@ -589,7 +592,7 @@ pub fn quitar() -> Result<String, Fallo> {
             })
             .collect();
         return Err(Fallo::new(
-            "en_uso",
+            "in_use",
             format!(
                 "Something from TALOS is running: {}. Wait for it to finish, or close the agent that uses it, and \
                  repeat.",
@@ -597,7 +600,7 @@ pub fn quitar() -> Result<String, Fallo> {
             ),
         ));
     }
-    // `instalado.json` lo primero: un corte a medias no deja nada que parezca listo. La marca, lo último.
+    // `installed.json` lo primero: un corte a medias no deja nada que parezca listo. La marca, lo último.
     let enlaces = datos.enlaces().map(|(enlace, _)| enlace);
     for f in [datos.instalado(), datos.ejecutores()]
         .into_iter()
@@ -633,7 +636,7 @@ pub fn quitar() -> Result<String, Fallo> {
     ))
 }
 
-/// `talos ejemplo <carpeta>`: deja el proyecto de ejemplo en una carpeta nueva (o vacía).
+/// `talos example <carpeta>`: deja el proyecto de ejemplo en una carpeta nueva (o vacía).
 pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
     let paquete = paquete_propio()?;
     let datos = Datos::del_entorno()?;
@@ -642,26 +645,26 @@ pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
         .filter(|i| i.paquete == paquete.ficha.id)
         .ok_or_else(|| {
             Fallo::new(
-                "sin_preparar",
-                "TALOS has to be set up on this computer first: `talos preparar`.",
+                "not_set_up",
+                "TALOS has to be set up on this computer first: `talos setup`.",
             )
         })?;
     let mut c = Command::new(datos.interprete(&i.entorno));
     c.arg("-s")
         .arg(datos.programa(&i.paquete).join(EJEMPLO))
-        .arg("--salida")
+        .arg("--output")
         .arg(carpeta)
         .env_remove("PYTHONPATH")
         .env_remove("PYTHONHOME");
     if let Some(b) = &i.bambu {
         c.args(["--bambu", b]);
     }
-    let d = correr(&mut c, Duration::from_secs(600)).map_err(|e| Fallo::new("ejemplo", e))?;
+    let d = correr(&mut c, Duration::from_secs(600)).map_err(|e| Fallo::new("example", e))?;
     if d.bien {
         Ok(d.salida.trim_end().to_string())
     } else {
         Err(Fallo::new(
-            "ejemplo",
+            "example",
             format!("The example was not made: {}", final_de(&d.errores)),
         ))
     }
@@ -673,10 +676,10 @@ pub fn despues(datos: &Datos, i: &Instalado) -> String {
     format!(
         "Ready: TALOS {} ({}).\n\
          \x20 To call it `talos` from any terminal:  export PATH='{bin}':\"$PATH\"\n\
-         \x20 For an agent, over MCP:  claude mcp add talos -- '{bin}/talos-mcp' --raiz '<project folder>'\n\
+         \x20 For an agent, over MCP:  claude mcp add talos -- '{bin}/talos-mcp' --root '<project folder>'\n\
          \x20 and link its skill, '{}/habilidad', as .claude/skills/talos inside the project\n\
-         \x20 What can be done now and what is missing:  talos revisar\n\
-         \x20 An example project:  talos ejemplo '<new folder>'",
+         \x20 What can be done now and what is missing:  talos doctor\n\
+         \x20 An example project:  talos example '<new folder>'",
         i.version,
         corto(&i.commit),
         datos.raiz.display(),
@@ -703,12 +706,12 @@ mod pruebas {
             Some("/b/Bambu.AppImage"),
         )
         .unwrap();
-        for (orden, e) in v["ordenes"].as_object().unwrap() {
-            let a = &antes["ordenes"][orden];
-            for campo in ["version", "memoria_max_mb", "tiempo_max_s"] {
+        for (orden, e) in v["commands"].as_object().unwrap() {
+            let a = &antes["commands"][orden];
+            for campo in ["version", "max_memory_mb", "max_time_s"] {
                 assert_eq!(e[campo], a[campo], "{orden}.{campo}");
             }
-            let argv = if orden == "se_imprime" {
+            let argv = if orden == "prints" {
                 json!([
                     "/d ñ/python",
                     "-s",
@@ -724,10 +727,7 @@ mod pruebas {
         }
         // Sin Bambu Studio apuntado, sigue valiendo la variable de quien llama.
         let sin = ejecutores(&plantilla, "/p", "/c", None).unwrap();
-        assert_eq!(
-            sin["ordenes"]["se_imprime"]["entorno"],
-            json!(["BAMBU_APPIMAGE"])
-        );
+        assert_eq!(sin["commands"]["prints"]["env"], json!(["BAMBU_APPIMAGE"]));
         let bytes = serde_json::to_vec(&sin).unwrap();
         talos_nucleo::ejecutores::Ejecutores::leer(&bytes).unwrap();
     }

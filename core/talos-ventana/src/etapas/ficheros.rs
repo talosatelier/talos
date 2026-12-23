@@ -34,8 +34,8 @@ impl DeHoy {
     pub fn para_la_huella(&self) -> &str {
         match self {
             DeHoy::Huella(sha) => sha,
-            DeHoy::NoEsta => "no_esta",
-            DeHoy::NoSeLee(_) => "no_se_lee",
+            DeHoy::NoEsta => "not_there",
+            DeHoy::NoSeLee(_) => "unreadable",
         }
     }
 }
@@ -77,7 +77,7 @@ pub fn de_hoy(
         if bytes > queda {
             return DeHoy::NoSeLee(format!(
                 "it takes up {} MiB, and at most {} MiB are read of what this sign-off covers: leave it in another \
-                 folder and say in PROYECTO.md where it is",
+                 folder and say in PROJECT.md where it is",
                 mib(bytes),
                 mib(tope.unwrap_or(u64::MAX))
             ));
@@ -174,10 +174,10 @@ fn bajar(c: &Carpeta, rel: &str, hondura: usize, r: &mut Recorrido) {
     }
 }
 
-/// Los ficheros del encargo que nombra la página entre acentos graves: los de `fichas/` y `encargo/` y los `.3mf`.
+/// Los ficheros del encargo que nombra la página entre acentos graves: los de `datasheets/` y `brief/` y los `.3mf`.
 pub fn nombrados(p: &Proyecto, encargo: &str) -> BTreeSet<String> {
     let es_del_encargo =
-        |r: &str| r.starts_with("fichas/") || r.starts_with("encargo/") || acaba_en(r, &[".3mf"]);
+        |r: &str| r.starts_with("datasheets/") || r.starts_with("brief/") || acaba_en(r, &[".3mf"]);
     let es_fichero = |r: &str| {
         crate::es_ruta_aceptable(r)
             && !r.contains(['<', '*', '?'])
@@ -219,13 +219,13 @@ pub fn motivos(ficheros: &Ficheros) -> Vec<Value> {
     let mut m = Vec::new();
     if !faltan.is_empty() {
         m.push(motivo(
-            "falta_fichero",
+            "missing_file",
             format!("Not in the project: {}.", juntos(&faltan)),
         ));
     }
     if !sin_leer.is_empty() {
         m.push(motivo(
-            "no_se_lee",
+            "unreadable",
             format!("There, but cannot be read: {}.", juntos(&sin_leer)),
         ));
     }

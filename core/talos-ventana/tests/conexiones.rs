@@ -1,5 +1,5 @@
 //! §8.8 contra el binario de verdad: varias conexiones a la vez, la cabecera con 10 s en total, sin plaza libre (503
-//! `ocupado` enseguida y el servicio vuelve solo) y el tope aparte de los oyentes de eventos.
+//! `busy` enseguida y el servicio vuelve solo) y el tope aparte de los oyentes de eventos.
 
 mod comun;
 
@@ -12,7 +12,7 @@ use comun::*;
 /// Una conexión que manda media cabecera y se queda esperando: ocupa una plaza.
 fn a_medias(s: &Servidor) -> TcpStream {
     let mut c = TcpStream::connect(("127.0.0.1", s.puerto)).unwrap();
-    c.write_all(b"GET /api/v1/salud HTTP/1.1\r\n").unwrap();
+    c.write_all(b"GET /api/v1/health HTTP/1.1\r\n").unwrap();
     c
 }
 
@@ -22,7 +22,7 @@ fn oyente(s: &Servidor) -> Result<TcpStream, u16> {
     c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     write!(
         c,
-        "GET /api/v1/eventos HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        "GET /api/v1/events HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
     )
     .unwrap();
@@ -53,27 +53,27 @@ fn dos_conexiones_a_la_vez_se_atienden_las_dos() {
     let s = arrancar_en(&e);
     let _ocupa = a_medias(&s);
     std::thread::sleep(Duration::from_millis(100));
-    let (r, t) = pedir_cronometrado(&s, "/api/v1/salud");
+    let (r, t) = pedir_cronometrado(&s, "/api/v1/health");
     assert_eq!(r.estado, 200, "{}", r.texto());
     assert!(t < umbral(Duration::from_secs(1)), "tardó {t:?}");
 }
 
 #[test]
 fn sin_plaza_libre_contesta_503_ocupado_enseguida_y_el_servicio_vuelve_solo() {
-    let (e, _) = Escenario::de_prueba("ocupado");
+    let (e, _) = Escenario::de_prueba("busy");
     let s = arrancar_en(&e);
     let mudas: Vec<TcpStream> = (0..64).map(|_| a_medias(&s)).collect();
     std::thread::sleep(Duration::from_millis(300));
-    let (r, t) = pedir_cronometrado(&s, "/api/v1/salud");
+    let (r, t) = pedir_cronometrado(&s, "/api/v1/health");
     assert_eq!(r.estado, 503, "{}", r.texto());
     assert!(t < umbral(Duration::from_secs(1)), "tardó {t:?}");
     validar("error", &r.json());
-    assert_eq!(r.json()["codigo"], "ocupado");
+    assert_eq!(r.json()["code"], "busy");
     assert_eq!(r.cabecera("cache-control"), Some("no-store"));
     // Con un origen permitido, la página puede leer el 503.
     let mut c = s.cabeceras();
     c.push(("Origin".into(), "talos://ventana".into()));
-    let r = pedir(s.puerto, "GET", "/api/v1/salud", &c);
+    let r = pedir(s.puerto, "GET", "/api/v1/health", &c);
     assert_eq!(r.estado, 503);
     assert_eq!(
         r.cabecera("access-control-allow-origin"),
@@ -82,7 +82,7 @@ fn sin_plaza_libre_contesta_503_ocupado_enseguida_y_el_servicio_vuelve_solo() {
     drop(mudas);
     let fin = Instant::now() + umbral(Duration::from_secs(2));
     loop {
-        let r = s.get("/api/v1/salud");
+        let r = s.get("/api/v1/health");
         if r.estado == 200 {
             break;
         }
@@ -102,7 +102,7 @@ fn los_oyentes_de_eventos_tienen_su_tope_y_no_quitan_plaza_a_lo_demas() {
     // Con los ocho oyentes y 56 conexiones a medias, las demás rutas siguen teniendo plaza.
     let _mudas: Vec<TcpStream> = (0..56).map(|_| a_medias(&s)).collect();
     std::thread::sleep(Duration::from_millis(300));
-    let (r, t) = pedir_cronometrado(&s, "/api/v1/salud");
+    let (r, t) = pedir_cronometrado(&s, "/api/v1/health");
     assert_eq!(r.estado, 200, "{}", r.texto());
     assert!(t < umbral(Duration::from_secs(1)), "tardó {t:?}");
     // Un oyente que se va deja su sitio enseguida, sin esperar al latido (15 s).
@@ -134,7 +134,7 @@ fn la_cabecera_tiene_diez_segundos_en_total_aunque_llegue_un_byte_cada_segundo()
     c.set_read_timeout(Some(Duration::from_millis(1000)))
         .unwrap();
     let t0 = Instant::now();
-    let goteo = b"GET /api/v1/salud HTTP/1.1\r\nX: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let goteo = b"GET /api/v1/health HTTP/1.1\r\nX: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let tope = umbral(Duration::from_secs(13));
     let mut cerrada = None;
     for b in goteo.iter() {
@@ -185,7 +185,7 @@ impl Goteo {
             .map(|_| {
                 let mut c = TcpStream::connect(("127.0.0.1", s.puerto)).unwrap();
                 let p = format!(
-                    "GET /api/v1/salud HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+                    "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
                     s.puerto
                 );
                 c.write_all(p.as_bytes()).unwrap();
@@ -222,7 +222,7 @@ fn hasta_200(s: &Servidor, plazo: Duration) -> Duration {
         c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         write!(
             c,
-            "GET /api/v1/salud HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+            "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
             s.puerto, s.clave
         )
         .unwrap();
@@ -277,7 +277,7 @@ fn quien_sigue_mandando_tras_su_503_no_retiene_al_que_lo_contesta() {
     c.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     write!(
         c,
-        "GET /api/v1/salud HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
     )
     .unwrap();
@@ -296,7 +296,7 @@ fn las_conexiones_que_se_drenan_a_la_vez_tienen_tope() {
     // 300 conexiones seguidas que mandan su petición y se quedan calladas sin cerrar: cada una, tras su respuesta,
     // se drenaría su segundo entero. Sin tope serían ~300 hilos a la vez.
     let p = format!(
-        "GET /api/v1/salud HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
+        "GET /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
         s.puerto
     );
     let calladas: Vec<TcpStream> = (0..300)

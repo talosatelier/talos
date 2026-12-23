@@ -1,9 +1,9 @@
-//! Declaraciones de órdenes (`talos-orden/1`, `contracts/orden.schema.json`) y el paso de los argumentos de quien
-//! llama a la petición del trabajo (`talos-peticion/1`), igual por la terminal y por el MCP (`contracts/README.md`,
+//! Declaraciones de órdenes (`talos-command/1`, `contracts/command.schema.json`) y el paso de los argumentos de quien
+//! llama a la petición del trabajo (`talos-request/1`), igual por la terminal y por el MCP (`contracts/README.md`,
 //! «De la declaración a la petición del trabajo»).
 //!
-//! Las declaraciones de `contracts/ordenes/*.json` entran en el binario al compilar (`build.rs`). Con
-//! `TALOS_ORDENES_EXTRA=<carpeta>` se añaden las de esa carpeta, pensado para pruebas.
+//! Las declaraciones de `contracts/commands/*.json` entran en el binario al compilar (`build.rs`). Con
+//! `TALOS_EXTRA_COMMANDS=<carpeta>` se añaden las de esa carpeta, pensado para pruebas.
 
 use std::collections::BTreeSet;
 use std::io::Read;
@@ -36,70 +36,87 @@ fn leer_declaracion(ruta: &Path) -> Result<String, String> {
     Ok(texto)
 }
 
-pub const FORMATO_ORDEN: &str = "talos-orden/1";
+pub const FORMATO_ORDEN: &str = "talos-command/1";
 /// El esquema de una declaración, metido en el binario al compilar desde `contracts/`.
-pub const ESQUEMA_ORDEN: &str = include_str!("../../../contracts/orden.schema.json");
-/// Las declaraciones de `contracts/ordenes/`: (nombre del fichero, contenido), metidas al compilar.
+pub const ESQUEMA_ORDEN: &str = include_str!("../../../contracts/command.schema.json");
+/// Las declaraciones de `contracts/commands/`: (nombre del fichero, contenido), metidas al compilar.
 pub const DECLARACIONES_DE_SERIE: &[(&str, &str)] =
     include!(concat!(env!("OUT_DIR"), "/declaraciones.rs"));
 /// Nombres que no puede llevar una orden: son subórdenes de `talos` o herramientas fijas del adaptador MCP.
 pub const NOMBRES_RESERVADOS: [&str; 13] = [
-    "lanzar",
-    "estado",
-    "cancelar",
-    "explicar",
-    "etapas",
-    "supervisar",
-    "guardia",
-    "atender",
-    "preparar",
-    "revisar",
-    "quitar",
-    "ejemplo",
-    "exportar",
+    "submit",
+    "status",
+    "cancel",
+    "explain",
+    "stages",
+    "supervise",
+    "guard",
+    "serve",
+    "setup",
+    "doctor",
+    "uninstall",
+    "example",
+    "export",
 ];
 /// Campos que el adaptador MCP añade a la entrada de cada orden: ninguna declaración puede usarlos.
-pub const CAMPOS_DEL_ADAPTADOR: [&str; 3] = ["carpeta_base", "esperar_s", "reintentar"];
+pub const CAMPOS_DEL_ADAPTADOR: [&str; 3] = ["base_folder", "wait_s", "retry"];
 /// Marca de un campo fichero que es un recibo de otra orden: su nombre (D-140).
-pub const X_RECIBO_DE: &str = "x-recibo-de";
-/// Tope de lectura de un fichero de declaración de `TALOS_ORDENES_EXTRA`.
+pub const X_RECIBO_DE: &str = "x-receipt-of";
+/// Tope de lectura de un fichero de declaración de `TALOS_EXTRA_COMMANDS`.
 pub const DECLARACION_MAX: u64 = 1 << 20;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Marcas {
+    #[serde(rename = "read_only")]
     pub solo_lectura: bool,
+    #[serde(rename = "idempotent")]
     pub idempotente: bool,
+    #[serde(rename = "long_running")]
     pub larga: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CodigoDeclarado {
+    #[serde(rename = "code")]
     pub codigo: String,
+    #[serde(rename = "verdict")]
     pub veredicto: Veredicto,
+    #[serde(rename = "sentence")]
     pub frase: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "what_would_work")]
     pub que_si_funcionaria: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "retired")]
     pub retirado: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Declaracion {
+    #[serde(rename = "format")]
     pub formato: String,
+    #[serde(rename = "name")]
     pub nombre: String,
     pub version: String,
+    #[serde(rename = "description")]
     pub descripcion: String,
+    #[serde(rename = "flags")]
     pub marcas: Marcas,
+    #[serde(rename = "input")]
     pub entrada: Value,
+    #[serde(rename = "data")]
     pub datos: Value,
+    #[serde(rename = "codes")]
     pub codigos: Vec<CodigoDeclarado>,
     /// Qué sale de `datos` cuando su recibo se enseña en corto (D-098).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "short")]
     pub corto: Option<Recorte>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(rename = "replaces")]
     pub sustituye_a: Vec<String>,
 }
 
@@ -109,9 +126,9 @@ pub struct Campo<'a> {
     pub nombre: &'a str,
     pub esquema: &'a Value,
     pub obligatorio: bool,
-    /// El papel de `x-papel`: el campo es una ruta (o lista de rutas) de fichero.
+    /// El papel de `x-role`: el campo es una ruta (o lista de rutas) de fichero.
     pub papel: Option<&'a str>,
-    /// La orden de `x-recibo-de`: el fichero es un recibo de esa orden, y el núcleo lo coteja antes de lanzar (D-140).
+    /// La orden de `x-receipt-of`: el fichero es un recibo de esa orden, y el núcleo lo coteja antes de lanzar (D-140).
     pub recibo_de: Option<&'a str>,
 }
 
@@ -132,7 +149,7 @@ impl std::fmt::Display for ArgumentosInvalidos {
 /// Una declaración leída y comprobada, con su validador de `entrada` ya compilado.
 pub struct Orden {
     pub declaracion: Declaracion,
-    /// De dónde salió: `contracts/ordenes/<fichero>` o la ruta del fichero de `TALOS_ORDENES_EXTRA`.
+    /// De dónde salió: `contracts/commands/<file>` o la ruta del fichero de `TALOS_EXTRA_COMMANDS`.
     pub origen: String,
     validador: jsonschema::Validator,
 }
@@ -140,8 +157,8 @@ pub struct Orden {
 impl std::fmt::Debug for Orden {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Orden")
-            .field("nombre", &self.declaracion.nombre)
-            .field("origen", &self.origen)
+            .field("name", &self.declaracion.nombre)
+            .field("origin", &self.origen)
             .finish()
     }
 }
@@ -150,8 +167,8 @@ fn validador_orden() -> &'static jsonschema::Validator {
     static VALIDADOR: OnceLock<jsonschema::Validator> = OnceLock::new();
     VALIDADOR.get_or_init(|| {
         let esquema: Value =
-            serde_json::from_str(ESQUEMA_ORDEN).expect("contracts/orden.schema.json is not JSON");
-        jsonschema::validator_for(&esquema).expect("contracts/orden.schema.json does not compile")
+            serde_json::from_str(ESQUEMA_ORDEN).expect("contracts/command.schema.json is not JSON");
+        jsonschema::validator_for(&esquema).expect("contracts/command.schema.json does not compile")
     })
 }
 
@@ -160,13 +177,11 @@ fn es_tipo(esquema: &Value, tipo: &str) -> bool {
     esquema.get("type").and_then(Value::as_str) == Some(tipo)
 }
 
-/// `true` si hay un `x-papel` o un `x-recibo-de` en cualquier sitio de `v`.
+/// `true` si hay un `x-role` o un `x-receipt-of` en cualquier sitio de `v`.
 fn tiene_x_papel(v: &Value) -> bool {
     match v {
         Value::Object(m) => {
-            m.contains_key("x-papel")
-                || m.contains_key(X_RECIBO_DE)
-                || m.values().any(tiene_x_papel)
+            m.contains_key("x-role") || m.contains_key(X_RECIBO_DE) || m.values().any(tiene_x_papel)
         }
         Value::Array(l) => l.iter().any(tiene_x_papel),
         _ => false,
@@ -185,7 +200,7 @@ impl Orden {
             .collect();
         if !fallos.is_empty() {
             return Err(mal(format!(
-                "does not follow contracts/orden.schema.json: {}",
+                "does not follow contracts/command.schema.json: {}",
                 fallos.join("; ")
             )));
         }
@@ -201,9 +216,9 @@ impl Orden {
         let entrada = &declaracion.entrada;
         comprobar_entrada(entrada).map_err(mal)?;
         let validador = jsonschema::validator_for(entrada)
-            .map_err(|e| mal(format!("entrada is not a valid JSON schema: {e}")))?;
+            .map_err(|e| mal(format!("input is not a valid JSON schema: {e}")))?;
         jsonschema::validator_for(&declaracion.datos)
-            .map_err(|e| mal(format!("datos is not a valid JSON schema: {e}")))?;
+            .map_err(|e| mal(format!("data is not a valid JSON schema: {e}")))?;
         if let Some(c) = &declaracion.corto {
             c.comprobar(entrada, &declaracion.datos).map_err(mal)?;
         }
@@ -238,7 +253,7 @@ impl Orden {
                 nombre,
                 esquema,
                 obligatorio: obligatorios.contains(&nombre.as_str()),
-                papel: esquema.get("x-papel").and_then(Value::as_str),
+                papel: esquema.get("x-role").and_then(Value::as_str),
                 recibo_de: esquema.get(X_RECIBO_DE).and_then(Value::as_str),
             })
             .collect();
@@ -254,8 +269,8 @@ impl Orden {
             .and_then(|c| c.recibo_de)
     }
 
-    /// Monta la petición `talos-peticion/1` con los argumentos de quien llama: valida contra `entrada`, los campos
-    /// con `x-papel` pasan a `entradas` (relativas a `carpeta_base`) y el resto a `parametros`. No lee ningún
+    /// Monta la petición `talos-request/1` con los argumentos de quien llama: valida contra `entrada`, los campos
+    /// con `x-role` pasan a `entradas` (relativas a `carpeta_base`) y el resto a `parametros`. No lee ningún
     /// fichero: eso lo hace el núcleo al lanzar.
     pub fn armar_peticion(
         &self,
@@ -322,36 +337,36 @@ impl Orden {
                         ),
                     });
                 }
-                entradas.push(json!({ "papel": papel, "ruta": ruta }));
+                entradas.push(json!({ "role": papel, "path": ruta }));
             }
         }
         Ok(json!({
-            "formato": FORMATO_PETICION,
-            "orden": self.declaracion.nombre,
-            "entradas": entradas,
-            "parametros": parametros,
+            "format": FORMATO_PETICION,
+            "command": self.declaracion.nombre,
+            "inputs": entradas,
+            "parameters": parametros,
         }))
     }
 }
 
 /// D-032 y D-028 sobre la `entrada` de una declaración, aparte del esquema (así se prueba sola): objeto cerrado, sin
-/// `patternProperties`, ningún campo del adaptador, y `x-papel` solo en un campo de primer nivel de tipo ruta o lista de
+/// `patternProperties`, ningún campo del adaptador, y `x-role` solo en un campo de primer nivel de tipo ruta o lista de
 /// rutas, sin `$ref` y sin repetir papel. `Err` dice por qué.
 pub(crate) fn comprobar_entrada(entrada: &Value) -> Result<(), String> {
     let Some(propiedades) = entrada.get("properties").and_then(Value::as_object) else {
-        return Err("entrada has to be an object with `properties` (type object)".into());
+        return Err("input has to be an object with `properties` (type object)".into());
     };
     if !es_tipo(entrada, "object") {
-        return Err("entrada has to be an object with `properties` (type object)".into());
+        return Err("input has to be an object with `properties` (type object)".into());
     }
     // D-032: un objeto cerrado, para que lo no declarado no llegue al trabajador por una cara y no por la otra.
     if entrada.get("additionalProperties") != Some(&Value::Bool(false)) {
-        return Err("entrada has to carry `additionalProperties`: false (D-032)".into());
+        return Err("input has to carry `additionalProperties`: false (D-032)".into());
     }
     // Ni patrones de nombres: abrirían la entrada a campos no declarados (R4 de la revisión de A18).
     if entrada.get("patternProperties").is_some() {
         return Err(
-            "entrada cannot carry `patternProperties`: it lets in names that are not declared (D-032)".into(),
+            "input cannot carry `patternProperties`: it lets in names that are not declared (D-032)".into(),
         );
     }
     let mut fuera_de_campos = entrada.clone();
@@ -360,7 +375,7 @@ pub(crate) fn comprobar_entrada(entrada: &Value) -> Result<(), String> {
     }
     if tiene_x_papel(&fuera_de_campos) {
         return Err(
-            "x-papel outside `properties.<field>` of entrada ($defs, additionalProperties, patternProperties, \
+            "x-role outside `properties.<field>` of input ($defs, additionalProperties, patternProperties, \
              combinators…): it is only valid in a top-level field (D-032)"
                 .into(),
         );
@@ -369,43 +384,43 @@ pub(crate) fn comprobar_entrada(entrada: &Value) -> Result<(), String> {
     for (campo, esquema) in propiedades {
         if CAMPOS_DEL_ADAPTADOR.contains(&campo.as_str()) {
             return Err(format!(
-                "the MCP adapter adds the field `{campo}` of entrada itself ({})",
+                "the MCP adapter adds the field `{campo}` of input itself ({})",
                 CAMPOS_DEL_ADAPTADOR.join(", ")
             ));
         }
         let mut dentro = esquema.clone();
         if let Some(m) = dentro.as_object_mut() {
-            m.remove("x-papel");
+            m.remove("x-role");
             m.remove(X_RECIBO_DE);
         }
         if tiene_x_papel(&dentro) {
             return Err(format!(
-                "x-papel inside `{campo}`: it is only valid in the top-level fields of entrada"
+                "x-role inside `{campo}`: it is only valid in the top-level fields of input"
             ));
         }
-        let Some(papel) = esquema.get("x-papel") else {
+        let Some(papel) = esquema.get("x-role") else {
             if esquema.get(X_RECIBO_DE).is_some() {
                 return Err(format!(
-                    "`{campo}` has {X_RECIBO_DE} and no x-papel: a receipt is a file (D-140)"
+                    "`{campo}` has {X_RECIBO_DE} and no x-role: a receipt is a file (D-140)"
                 ));
             }
             continue;
         };
         if esquema.get("$ref").is_some() {
             return Err(format!(
-                "`{campo}` has x-papel and $ref: a file field cannot take its schema from elsewhere (D-032)"
+                "`{campo}` has x-role and $ref: a file field cannot take its schema from elsewhere (D-032)"
             ));
         }
         let papel = papel
             .as_str()
             .filter(|p| !p.is_empty())
-            .ok_or_else(|| format!("x-papel of `{campo}` has to be a non-empty text"))?;
+            .ok_or_else(|| format!("x-role of `{campo}` has to be a non-empty text"))?;
         let ruta = es_tipo(esquema, "string")
             || (es_tipo(esquema, "array")
                 && esquema.get("items").is_some_and(|i| es_tipo(i, "string")));
         if !ruta {
             return Err(format!(
-                "x-papel of `{campo}`: the field has to be a path (type string) or a list of paths \
+                "x-role of `{campo}`: the field has to be a path (type string) or a list of paths \
                  (type array with string items)"
             ));
         }
@@ -422,18 +437,18 @@ pub(crate) fn comprobar_entrada(entrada: &Value) -> Result<(), String> {
 /// ella (D-023).
 pub fn comprobar_carpeta_base(carpeta_base: &Path) -> Result<(), ArgumentosInvalidos> {
     let mal = |m: String| ArgumentosInvalidos {
-        campo: Some("carpeta_base".into()),
+        campo: Some("base_folder".into()),
         motivo: m,
     };
     if !carpeta_base.is_absolute() {
         return Err(mal(format!(
-            "Field `carpeta_base` has to be an absolute path and is “{}”.",
+            "Field `base_folder` has to be an absolute path and is “{}”.",
             carpeta_base.display()
         )));
     }
     if !carpeta_base.is_dir() {
         return Err(mal(format!(
-            "Field `carpeta_base` ({}) is not a folder that exists.",
+            "Field `base_folder` ({}) is not a folder that exists.",
             carpeta_base.display()
         )));
     }
@@ -507,7 +522,7 @@ impl Catalogo {
             .map(|(f, t)| {
                 (
                     f.to_string(),
-                    format!("contracts/ordenes/{f}"),
+                    format!("contracts/commands/{f}"),
                     t.to_string(),
                 )
             })
@@ -516,7 +531,7 @@ impl Catalogo {
             let mut rutas: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
                 .map_err(|e| {
                     format!(
-                        "the TALOS_ORDENES_EXTRA folder {} cannot be read: {e}",
+                        "the TALOS_EXTRA_COMMANDS folder {} cannot be read: {e}",
                         dir.display()
                     )
                 })?
@@ -552,7 +567,7 @@ impl Catalogo {
             ordenes.push(orden);
         }
         ordenes.sort_by(|a, b| a.declaracion.nombre.cmp(&b.declaracion.nombre));
-        // D-140: un nombre mal escrito en `x-recibo-de` diría que hay que repetir una orden que no existe.
+        // D-140: un nombre mal escrito en `x-receipt-of` diría que hay que repetir una orden que no existe.
         for o in &ordenes {
             for c in o.campos() {
                 let Some(de) = c.recibo_de else { continue };
@@ -568,7 +583,7 @@ impl Catalogo {
         Ok(Catalogo { ordenes })
     }
 
-    /// Por nombre; admite `-` por `_` (`se-imprime` es `se_imprime`).
+    /// Por nombre; admite `-` por `_` (`operacion-falsa` es `operacion_falsa`).
     pub fn buscar(&self, nombre: &str) -> Option<&Orden> {
         let nombre = nombre.replace('-', "_");
         self.ordenes.iter().find(|o| o.declaracion.nombre == nombre)
@@ -587,7 +602,7 @@ mod pruebas {
 
     fn falsa_texto() -> String {
         std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../pruebas/ordenes/operacion_falsa.json"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../pruebas/commands/operacion_falsa.json"),
         )
         .unwrap()
     }
@@ -608,27 +623,30 @@ mod pruebas {
             .iter()
             .map(|o| o.declaracion.nombre.as_str())
             .collect();
-        assert!(nombres.contains(&"se_imprime"), "{nombres:?}");
+        assert!(nombres.contains(&"prints"), "{nombres:?}");
         assert_eq!(DECLARACIONES_DE_SERIE.len(), nombres.len());
-        assert!(c.buscar("se-imprime").is_some() && c.buscar("se_imprime").is_some());
-        assert!(c.buscar("no_existe").is_none());
+        assert!(c.buscar("prints").is_some());
+        let extra = Path::new(env!("CARGO_MANIFEST_DIR")).join("../pruebas/commands");
+        let c = Catalogo::cargar(Some(&extra)).unwrap();
+        assert!(c.buscar("operacion-falsa").is_some() && c.buscar("operacion_falsa").is_some());
+        assert!(c.buscar("not_found").is_none());
     }
 
     #[test]
     fn los_campos_con_x_papel_van_a_entradas_y_el_resto_a_parametros() {
         let p = falsa()
             .armar_peticion(
-                &json!({ "modo": "tarda", "segundos": 1.5, "probeta": "p/a.stl",
+                &json!({ "mode": "tarda", "seconds": 1.5, "test_part": "p/a.stl",
                          "extras": ["b.txt", "c/d.txt"] }),
                 &base(),
             )
             .unwrap();
         assert_eq!(
             p,
-            json!({ "formato": "talos-peticion/1", "orden": "operacion_falsa",
-                "entradas": [ { "papel": "extra", "ruta": "b.txt" }, { "papel": "extra", "ruta": "c/d.txt" },
-                              { "papel": "probeta", "ruta": "p/a.stl" } ],
-                "parametros": { "modo": "tarda", "segundos": 1.5 } })
+            json!({ "format": "talos-request/1", "command": "operacion_falsa",
+                "inputs": [ { "role": "extra", "path": "b.txt" }, { "role": "extra", "path": "c/d.txt" },
+                              { "role": "test_part", "path": "p/a.stl" } ],
+                "parameters": { "mode": "tarda", "seconds": 1.5 } })
         );
         // La petición montada la acepta el núcleo tal cual.
         crate::Peticion::leer(p.to_string().as_bytes()).unwrap();
@@ -639,13 +657,13 @@ mod pruebas {
         let o = falsa();
         let a = o
             .armar_peticion(
-                &json!({ "probeta": "a", "modo": "tarda", "extras": ["x"] }),
+                &json!({ "test_part": "a", "mode": "tarda", "extras": ["x"] }),
                 &base(),
             )
             .unwrap();
         let b = o
             .armar_peticion(
-                &json!({ "extras": ["x"], "modo": "tarda", "probeta": "a" }),
+                &json!({ "extras": ["x"], "mode": "tarda", "test_part": "a" }),
                 &base(),
             )
             .unwrap();
@@ -656,24 +674,24 @@ mod pruebas {
     fn argumentos_que_no_cumplen_dicen_que_campo_y_por_que() {
         let o = falsa();
         let casos = [
-            (json!({ "modo": "tarda", "sobra": 1 }), "sobra"),
-            (json!({ "modo": "tarda", "segundos": "uno" }), "segundos"),
-            (json!({ "modo": "inventado" }), "modo"),
-            (json!({ "segundos": 1 }), "modo"),
-            (json!({ "modo": "tarda", "segundos": 601 }), "segundos"),
+            (json!({ "mode": "tarda", "excess": 1 }), "excess"),
+            (json!({ "mode": "tarda", "seconds": "uno" }), "seconds"),
+            (json!({ "mode": "inventado" }), "mode"),
+            (json!({ "seconds": 1 }), "mode"),
+            (json!({ "mode": "tarda", "seconds": 601 }), "seconds"),
             (
-                json!({ "modo": "tarda", "probeta": "../fuera.stl" }),
-                "probeta",
+                json!({ "mode": "tarda", "test_part": "../fuera.stl" }),
+                "test_part",
             ),
             (
-                json!({ "modo": "tarda", "probeta": "/etc/passwd" }),
-                "probeta",
+                json!({ "mode": "tarda", "test_part": "/etc/passwd" }),
+                "test_part",
             ),
             (
-                json!({ "modo": "tarda", "extras": ["a", "b/../../c"] }),
+                json!({ "mode": "tarda", "extras": ["a", "b/../../c"] }),
                 "extras",
             ),
-            (json!({ "modo": "tarda", "extras": ["a", 3] }), "extras"),
+            (json!({ "mode": "tarda", "extras": ["a", 3] }), "extras"),
         ];
         for (args, campo) in casos {
             let e = o.armar_peticion(&args, &base()).unwrap_err();
@@ -687,14 +705,14 @@ mod pruebas {
     #[test]
     fn la_carpeta_base_tiene_que_ser_absoluta_y_existir() {
         let o = falsa();
-        let args = json!({ "modo": "tarda" });
+        let args = json!({ "mode": "tarda" });
         for mala in ["relativa", "/no/existe/de/verdad"] {
             let e = o.armar_peticion(&args, Path::new(mala)).unwrap_err();
-            assert_eq!(e.campo.as_deref(), Some("carpeta_base"), "{mala}");
+            assert_eq!(e.campo.as_deref(), Some("base_folder"), "{mala}");
         }
         let fichero = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let e = o.armar_peticion(&args, &fichero).unwrap_err();
-        assert_eq!(e.campo.as_deref(), Some("carpeta_base"));
+        assert_eq!(e.campo.as_deref(), Some("base_folder"));
     }
 
     #[test]
@@ -704,9 +722,16 @@ mod pruebas {
         let nombres: Vec<&str> = campos.iter().map(|c| c.nombre).collect();
         assert_eq!(
             nombres,
-            ["etiqueta", "extras", "modo", "pasos", "probeta", "segundos"]
+            [
+                "etiqueta",
+                "extras",
+                "mode",
+                "pasos",
+                "seconds",
+                "test_part"
+            ]
         );
-        let modo = campos.iter().find(|c| c.nombre == "modo").unwrap();
+        let modo = campos.iter().find(|c| c.nombre == "mode").unwrap();
         assert!(modo.obligatorio && modo.papel.is_none());
         let extras = campos.iter().find(|c| c.nombre == "extras").unwrap();
         assert_eq!(extras.papel, Some("extra"));
@@ -722,20 +747,20 @@ mod pruebas {
             f(&mut v);
             malas.push((v, motivo));
         };
-        con(&|v| v["sobra"] = json!(1), "orden.schema.json");
-        con(&|v| v["nombre"] = json!("estado"), "is reserved");
-        con(&|v| v["nombre"] = json!("Mal"), "orden.schema.json");
-        // Desde orden.schema.json v0.4 (D-032), entrada.type es const «object»: lo rechaza el esquema.
-        con(&|v| v["entrada"]["type"] = json!("array"), "/entrada/type");
-        // D-032 (M3, M4 de docs/revisiones/2026-11-29-orden-y-mcp.md): entrada cerrada y x-papel solo en
+        con(&|v| v["excess"] = json!(1), "command.schema.json");
+        con(&|v| v["name"] = json!("status"), "is reserved");
+        con(&|v| v["name"] = json!("Mal"), "command.schema.json");
+        // Desde command.schema.json v0.4 (D-032), entrada.type es const «object»: lo rechaza el esquema.
+        con(&|v| v["input"]["type"] = json!("array"), "/input/type");
+        // D-032 (M3, M4 de docs/revisiones/2026-11-29-orden-y-mcp.md): entrada cerrada y x-role solo en
         // properties.<campo>, de tipo ruta, sin $ref.
         con(
-            &|v| v["entrada"]["additionalProperties"] = json!(true),
+            &|v| v["input"]["additionalProperties"] = json!(true),
             "additionalProperties",
         );
         con(
             &|v| {
-                v["entrada"]
+                v["input"]
                     .as_object_mut()
                     .unwrap()
                     .remove("additionalProperties");
@@ -743,102 +768,99 @@ mod pruebas {
             "additionalProperties",
         );
         con(
-            &|v| {
-                v["entrada"]["additionalProperties"] =
-                    json!({ "type": "string", "x-papel": "otra" })
-            },
+            &|v| v["input"]["additionalProperties"] = json!({ "type": "string", "x-role": "otra" }),
             "additionalProperties",
         );
         con(
             &|v| {
-                v["entrada"]["$defs"] = json!({ "f": { "type": "string", "x-papel": "probeta" } });
-                v["entrada"]["properties"]["probeta"] = json!({ "$ref": "#/$defs/f" });
+                v["input"]["$defs"] = json!({ "f": { "type": "string", "x-role": "test_part" } });
+                v["input"]["properties"]["test_part"] = json!({ "$ref": "#/$defs/f" });
             },
-            "x-papel outside",
+            "x-role outside",
         );
-        // Desde orden.schema.json de 733817a (R4), patternProperties ya no vale en entrada: lo dice el esquema.
+        // Desde command.schema.json de 733817a (R4), patternProperties ya no vale en entrada: lo dice el esquema.
         con(
             &|v| {
-                v["entrada"]["patternProperties"] =
-                    json!({ "^f_": { "type": "string", "x-papel": "pf" } })
+                v["input"]["patternProperties"] =
+                    json!({ "^f_": { "type": "string", "x-role": "pf" } })
             },
             "patternProperties",
         );
         con(
             &|v| {
-                v["entrada"]["oneOf"] = json!([{ "properties": {
-                    "otra": { "type": "string", "x-papel": "otra" } } }])
+                v["input"]["oneOf"] = json!([{ "properties": {
+                    "otra": { "type": "string", "x-role": "otra" } } }])
             },
-            "x-papel outside",
+            "x-role outside",
         );
         con(
             &|v| {
-                v["entrada"]["if"] = json!({ "properties": { "modo": { "const": "tarda" } } });
-                v["entrada"]["then"] =
-                    json!({ "properties": { "otra": { "type": "string", "x-papel": "otra" } } });
+                v["input"]["if"] = json!({ "properties": { "mode": { "const": "tarda" } } });
+                v["input"]["then"] =
+                    json!({ "properties": { "otra": { "type": "string", "x-role": "otra" } } });
             },
-            "x-papel outside",
+            "x-role outside",
         );
         con(
             &|v| {
-                v["entrada"]["properties"]["lista"] =
-                    json!({ "type": "array", "items": { "type": "string", "x-papel": "lista" } })
+                v["input"]["properties"]["lista"] =
+                    json!({ "type": "array", "items": { "type": "string", "x-role": "lista" } })
             },
-            "x-papel inside",
+            "x-role inside",
         );
         con(
-            &|v| v["entrada"]["properties"]["probeta"]["allOf"] = json!([{ "x-papel": "otra" }]),
-            "x-papel inside",
+            &|v| v["input"]["properties"]["test_part"]["allOf"] = json!([{ "x-role": "otra" }]),
+            "x-role inside",
         );
         con(
             &|v| {
-                v["entrada"]["$defs"] = json!({ "f": { "type": "string" } });
-                v["entrada"]["properties"]["probeta"]["$ref"] = json!("#/$defs/f");
+                v["input"]["$defs"] = json!({ "f": { "type": "string" } });
+                v["input"]["properties"]["test_part"]["$ref"] = json!("#/$defs/f");
             },
             "$ref",
         );
         con(
-            &|v| v["entrada"]["properties"]["pasos"]["x-papel"] = json!("pasos"),
+            &|v| v["input"]["properties"]["pasos"]["x-role"] = json!("pasos"),
             "has to be a path",
         );
         con(
             &|v| {
-                v["entrada"]["properties"]["probeta"] =
-                    json!({ "oneOf": [{ "type": "string" }], "x-papel": "probeta" })
+                v["input"]["properties"]["test_part"] =
+                    json!({ "oneOf": [{ "type": "string" }], "x-role": "test_part" })
             },
             "has to be a path",
         );
         con(
-            &|v| v["entrada"]["properties"]["carpeta_base"] = json!({ "type": "string" }),
-            "carpeta_base",
+            &|v| v["input"]["properties"]["base_folder"] = json!({ "type": "string" }),
+            "base_folder",
         );
         con(
-            &|v| v["entrada"]["properties"]["modo"]["x-papel"] = json!("modo"),
-            "x-papel",
+            &|v| v["input"]["properties"]["mode"]["x-role"] = json!("mode"),
+            "x-role",
         );
         con(
-            &|v| v["entrada"]["properties"]["etiqueta"]["x-papel"] = json!("probeta"),
+            &|v| v["input"]["properties"]["etiqueta"]["x-role"] = json!("test_part"),
             "is repeated in another field",
         );
         con(
-            &|v| v["entrada"]["properties"]["probeta"]["x-papel"] = json!(""),
-            "x-papel",
+            &|v| v["input"]["properties"]["test_part"]["x-role"] = json!(""),
+            "x-role",
         );
         con(
             &|v| {
-                v["entrada"]["properties"]["anidado"] = json!({ "type": "object",
-                    "properties": { "r": { "type": "string", "x-papel": "r" } } })
+                v["input"]["properties"]["anidado"] = json!({ "type": "object",
+                    "properties": { "r": { "type": "string", "x-role": "r" } } })
             },
-            "x-papel",
+            "x-role",
         );
         con(
-            &|v| v["entrada"]["properties"]["segundos"]["minimum"] = json!("cero"),
-            "entrada",
+            &|v| v["input"]["properties"]["seconds"]["minimum"] = json!("cero"),
+            "input",
         );
         con(
             &|v| {
-                let c = v["codigos"][0].clone();
-                v["codigos"].as_array_mut().unwrap().push(c)
+                let c = v["codes"][0].clone();
+                v["codes"].as_array_mut().unwrap().push(c)
             },
             "is repeated",
         );
@@ -853,11 +875,11 @@ mod pruebas {
     }
 
     /// D-032 en la carga del núcleo, sin el esquema delante (que ya rechaza parte de esto): cada mutante de la entrada
-    /// se rechaza también por la comprobación propia, con su motivo. R4: `patternProperties`, aunque no lleve `x-papel`.
+    /// se rechaza también por la comprobación propia, con su motivo. R4: `patternProperties`, aunque no lleve `x-role`.
     #[test]
     fn la_comprobacion_propia_de_la_entrada_rechaza_sin_el_esquema() {
         let buena: Value = serde_json::from_str(&falsa_texto()).unwrap();
-        let entrada = buena["entrada"].clone();
+        let entrada = buena["input"].clone();
         assert_eq!(comprobar_entrada(&entrada), Ok(()));
         let mutantes: Vec<(Value, &str)> = vec![
             (
@@ -865,7 +887,7 @@ mod pruebas {
                 "additionalProperties",
             ),
             (
-                json!({ "patternProperties": { "^esperar_s$": { "type": "number" } } }),
+                json!({ "patternProperties": { "^wait_s$": { "type": "number" } } }),
                 "patternProperties",
             ),
             (
@@ -874,31 +896,31 @@ mod pruebas {
             ),
             (json!({ "patternProperties": {} }), "patternProperties"),
             (
-                json!({ "$defs": { "f": { "type": "string", "x-papel": "f" } } }),
-                "x-papel outside",
+                json!({ "$defs": { "f": { "type": "string", "x-role": "f" } } }),
+                "x-role outside",
             ),
             (
-                json!({ "allOf": [{ "properties": { "o": { "type": "string", "x-papel": "o" } } }] }),
-                "x-papel outside",
+                json!({ "allOf": [{ "properties": { "o": { "type": "string", "x-role": "o" } } }] }),
+                "x-role outside",
             ),
             (
-                json!({ "properties": { "carpeta_base": { "type": "string" } } }),
+                json!({ "properties": { "base_folder": { "type": "string" } } }),
                 "MCP adapter",
             ),
             (
-                json!({ "properties": { "l": { "type": "array", "items": { "type": "string", "x-papel": "l" } } } }),
-                "x-papel inside",
+                json!({ "properties": { "l": { "type": "array", "items": { "type": "string", "x-role": "l" } } } }),
+                "x-role inside",
             ),
             (
-                json!({ "properties": { "r": { "type": "string", "$ref": "#/$defs/f", "x-papel": "r" } } }),
+                json!({ "properties": { "r": { "type": "string", "$ref": "#/$defs/f", "x-role": "r" } } }),
                 "$ref",
             ),
             (
-                json!({ "properties": { "n": { "type": "integer", "x-papel": "n" } } }),
+                json!({ "properties": { "n": { "type": "integer", "x-role": "n" } } }),
                 "has to be a path",
             ),
             (
-                json!({ "properties": { "p": { "type": "string", "x-papel": "probeta" } } }),
+                json!({ "properties": { "p": { "type": "string", "x-role": "test_part" } } }),
                 "is repeated",
             ),
         ];
@@ -927,9 +949,10 @@ mod pruebas {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("operacion_falsa.json"), falsa_texto()).unwrap();
-        std::fs::write(dir.join("LEEME.txt"), "no es json").unwrap();
+        std::fs::write(dir.join("README.txt"), "no es json").unwrap();
         let c = Catalogo::cargar(Some(&dir)).unwrap();
-        assert!(c.buscar("operacion_falsa").is_some() && c.buscar("se_imprime").is_some());
+        assert!(c.buscar("operacion_falsa").is_some() && c.buscar("prints").is_some());
+        assert!(c.buscar("operacion-falsa").is_some());
         let mut nombres: Vec<&str> = c
             .ordenes()
             .iter()
@@ -945,7 +968,7 @@ mod pruebas {
         std::fs::remove_file(dir.join("otro_nombre.json")).unwrap();
 
         let se: Value = serde_json::from_str(DECLARACIONES_DE_SERIE[0].1).unwrap();
-        let nombre = se["nombre"].as_str().unwrap();
+        let nombre = se["name"].as_str().unwrap();
         std::fs::write(dir.join(format!("{nombre}.json")), se.to_string()).unwrap();
         let e = Catalogo::cargar(Some(&dir)).unwrap_err();
         assert!(e.contains("is repeated"), "{e}");
