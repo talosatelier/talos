@@ -106,7 +106,7 @@ class Terminal(ConProyecto):
                         p.send_signal(senal)
                         break
                 out, err = p.communicate(timeout=60)
-                self.assertEqual(128 + senal, p.returncode, out + err)
+                self.assertEqual(-senal, p.returncode, out + err)               # it dies of the signal, like any command
                 self.assertFalse(self.todas.exists())
                 self.assertEqual([], os.listdir(self.tmp))
                 limite = time.monotonic() + 5

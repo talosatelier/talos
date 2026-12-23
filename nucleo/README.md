@@ -86,11 +86,12 @@ its file, without `.json`; one named like an option goes after `--`.
   With `--json`, the program's lines as they are, on standard output; if it leaves without saying how it ended, or was
   never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`.
 - **It exits with** 0 done · 2 it cannot be done, and why (no `simula` receipt or an old one, no `usd-core`, no such
-  assembly) · 3 wrong use, or something failed · 128 + the signal if it was stopped (130 with Ctrl+C). Never 1, which is a
-  test's `falla`.
+  assembly) · 3 wrong use, or something failed. Never 1, which is a test's `falla`. If it is stopped, it dies of the signal:
+  a shell shows 128 + the signal (130 with Ctrl+C), and Ctrl+C also stops the loop or the script it was in.
 - **Stopping it** (Ctrl+C, SIGTERM, or closing the terminal): SIGTERM to the program and everything it launched, and SIGKILL
   if after 5 s it is still there. What was already being saved is finished, and it says so. A signal that was already ignored
-  when it started (`nohup`) is still ignored.
+  when it started (`nohup`) is still ignored. Ctrl+Z only suspends this command, not the program it launched: the export goes
+  on and finishes, and `fg` says how it ended.
 - **Which Python:** the one the executors file gives for `simula` (`TALOS_EJECUTORES`, or the one `talos preparar` wrote),
   without `PYTHONPATH`, and never from the current folder: `python -m` would run what the project had there. In the shell of
   the app's agent, where the data folder is not seen, the package's own Python is in the PATH and is known by its folder.

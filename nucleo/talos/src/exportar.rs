@@ -3,8 +3,8 @@
 //! (D-083, D-309). Lanza `python -m talos_trabajadores.exportar hacer`, el mismo programa que el botón de la ventana, y
 //! cuenta en llano lo que contesta (con `--json`, sus líneas tal cual). Lo que se puede y lo que no lo dice él.
 //!
-//! Sale con 0 hecho · 2 no se puede, y por qué · 3 mal usada o un fallo · 128 + la señal, si se para. Nunca con 1, que es
-//! el «falla» de una prueba.
+//! Sale con 0 hecho · 2 no se puede, y por qué · 3 mal usada o un fallo. Si se para, muere de la señal (en una shell, 128 +
+//! ella). Nunca con 1, que es el «falla» de una prueba.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use signal_hook::iterator::Signals;
+use signal_hook::low_level::emulate_default_handler;
 use talos_instalacion::datos::interprete_en;
 use talos_instalacion::entorno::Entorno;
 use talos_instalacion::paquete::Paquete;
@@ -92,6 +93,11 @@ pub fn orden(args: &[OsString]) -> i32 {
             } else if !f.dicho {
                 let l = json!({"fallo": {"codigo": f.codigo, "texto": f.texto}});
                 let _ = writeln!(std::io::stdout(), "{l}");
+            }
+            // Stopped: it dies of that signal, as if it had not attended to it. A shell shows the same 128 + the signal, but
+            // with an exit code Ctrl+C would not stop the loop or the script it was in.
+            if f.sale > 128 {
+                let _ = emulate_default_handler(f.sale - 128);
             }
             f.sale
         }

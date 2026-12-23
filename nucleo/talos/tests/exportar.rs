@@ -3,7 +3,7 @@
 
 mod comun;
 
-use std::os::unix::process::CommandExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -283,11 +283,7 @@ fn un_conjunto_que_empieza_por_guion_no_se_toma_por_una_opcion() {
 
 #[test]
 fn ctrl_c_deja_al_programa_recoger_y_no_queda_nadie() {
-    for (s, sale) in [
-        (libc::SIGINT, 130),
-        (libc::SIGTERM, 143),
-        (libc::SIGHUP, 129),
-    ] {
+    for s in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
         let b = banco("parar");
         let h = lanzar(b.orden(&["exportar", ".", "espera"]));
         let l = llamada(&b);
@@ -295,7 +291,7 @@ fn ctrl_c_deja_al_programa_recoger_y_no_queda_nadie() {
         senal(&h, s);
         let inicio = Instant::now();
         let r = acabar(h, PRONTO);
-        assert_eq!(r.status.code(), Some(sale), "{}", errores(&r));
+        assert_eq!(r.status.signal(), Some(s), "{}", errores(&r));
         assert!(
             inicio.elapsed() < Duration::from_secs(4),
             "{:?}",
@@ -318,7 +314,7 @@ fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
     senal(&h, libc::SIGINT);
     let s = acabar(h, PRONTO);
     let tardo = inicio.elapsed();
-    assert_eq!(s.status.code(), Some(130));
+    assert_eq!(s.status.signal(), Some(libc::SIGINT));
     assert!(tardo >= Duration::from_millis(4900), "{tardo:?}");
     assert!(tardo < Duration::from_secs(12), "{tardo:?}");
     assert_eq!(vivos(&l), Vec::<i64>::new());
@@ -645,4 +641,34 @@ fn a_missing_library_is_not_taken_for_a_missing_program() {
         "{}",
         errores(&s)
     );
+}
+
+/// The shell waits for it and looks at how it ended: with an exit code, even 130, it would go on with the next round.
+#[test]
+fn ctrl_c_also_stops_the_loop_that_was_running_it() {
+    let b = banco("loop");
+    let mut c = b.orden(&[]);
+    let talos = c.get_program().to_owned();
+    c = {
+        let mut bash = Command::new("bash");
+        bash.args([
+            "-c",
+            "for name in espera hecho; do \"$0\" exportar . $name; echo next; done",
+        ])
+        .arg(talos)
+        .envs(c.get_envs().filter_map(|(k, v)| Some((k, v?))))
+        .current_dir(&b.dir)
+        .stdin(Stdio::null())
+        .process_group(0);
+        bash
+    };
+    let h = lanzar(c);
+    let l = llamada(&b);
+    // Like the terminal: to everyone in its group, bash included.
+    // SAFETY: `kill` does not touch memory; the group is that of our child, not yet collected.
+    assert_eq!(unsafe { libc::kill(-(h.id() as i32), libc::SIGINT) }, 0);
+    let s = acabar(h, PRONTO);
+    assert_eq!(salida(&s), "", "{}", errores(&s));
+    assert_eq!(s.status.signal(), Some(libc::SIGINT));
+    assert_eq!(vivos(&l), Vec::<i64>::new());
 }
