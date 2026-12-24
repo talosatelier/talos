@@ -1,0 +1,3896 @@
+{
+ "format": "talos-cutting-data/1",
+ "indicative": {"en": "Starting values to be adjusted on your machine.", "es": "Valores de partida, para ajustar en tu máquina."},
+ "fields": {
+  "prefer": "0 first; among rows with the same use and machine_class take the lowest; 9 = nothing published",
+  "machine_class": "router (10 000-24 000 rpm), mill (100-8 000 rpm), any",
+  "range": "[lo, hi] as published; lo = hi when the source gives one figure",
+  "d_mm": "cutting diameter; null when the source does not tie the figure to a diameter",
+  "derived": "true when we computed the figure from others of the same source; the note says how",
+  "ap_xd / ae_xd": "depth and width of cut in tool diameters; null when not published",
+  "discouraged": "possible, against the advice of the sources"
+ },
+ "sources": {
+  "datron_hsc": {
+   "title": "High-Speed Cutting Guide",
+   "publisher": "DATRON",
+   "url": "https://shop.datron.com/wp-content/uploads/2020/03/DATRON-High-Speed-Cutting-Guide.pdf",
+   "accessed": "2026-12-23",
+   "where": "PDF p. 7-9 (rules), 20 (full cut), 23 (partial cut); aluminium 200-400 N/mm2, 1.8 kW spindle"
+  },
+  "amana_oflute": {
+   "title": "Solid Carbide Aluminum Cutting Spiral Single 'O' Flute Router Bits, speed chart v9",
+   "publisher": "Amana Tool",
+   "url": "https://cdn.shopify.com/s/files/1/1558/5651/files/Aluminum-O-Flute-Speed-Chart-v9.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1"
+  },
+  "amana_cfrp": {
+   "title": "10 Flute Carbon Graphite and Carbon Fiber Panel Router Bits, speed chart",
+   "publisher": "Amana Tool",
+   "url": "https://toolstoday.com/content/ProductFile/Attachments/Carbon-Graphite-Panel-Cutting-Speed-Chart.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1, rows Aramid Fiber, Carbon Fiber (AFRP, CFRP)"
+  },
+  "amana_surfacing": {
+   "title": "Insert Carbide 2+2 Spoilboard Surfacing, Rabbeting, Flycutter bits, speed chart v4",
+   "publisher": "Amana Tool",
+   "url": "https://www.amanatool.com/pub/media/productattachments/Spoilboard-2-2-Speed-Chart-v4.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1"
+  },
+  "amana_vgroove": {
+   "title": "V-Groove Router Bits AMS-159, speed chart v2",
+   "publisher": "Amana Tool",
+   "url": "https://www.amanatool.com/pub/media/productattachments/AMS-159-18-30-45-60-90-Degree-V-Groove-Speed-Chart-v2.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1"
+  },
+  "harvey_50010": {
+   "title": "Speeds & Feeds: Variable Helix End Mills for Aluminum Alloys (series 500xx)",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_50010.pdf",
+   "accessed": "2026-12-23",
+   "where": "rows Aluminum wrought 1xxx-8xxx and Brass C2xxxx-C4xxxx, uncoated"
+  },
+  "harvey_54415": {
+   "title": "Speeds & Feeds: Variable Helix End Mills for Aluminum Alloys, Ball, Long Reach (544xx)",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_54415.pdf",
+   "accessed": "2026-12-23",
+   "where": "rows Aluminum wrought and Brass, uncoated"
+  },
+  "harvey_44862": {
+   "title": "Speeds & Feeds: End Mills for Plastics, Square Downcut, Single Flute",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_44862.pdf",
+   "accessed": "2026-12-23",
+   "where": "row Acrylic, Acetal, Delrin, Nylon"
+  },
+  "harvey_48608": {
+   "title": "Speeds & Feeds: End Mills for Plastics, Square Upcut, 2 Flute",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_48608.pdf",
+   "accessed": "2026-12-23",
+   "where": "row Acrylic, Acetal, Delrin, Nylon"
+  },
+  "harvey_791593": {
+   "title": "Speeds & Feeds: End Mills for Composites, Chipbreaker Cutter",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_791593.pdf",
+   "accessed": "2026-12-23",
+   "where": "rows Carbon/Glass fiber 21% < 40% and 5% < 20%"
+  },
+  "harvey_798908": {
+   "title": "Speeds & Feeds: End Mills for Composites, Composite Finisher",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_798908.pdf",
+   "accessed": "2026-12-23",
+   "where": "row Carbon/Glass fiber 21% < 40%"
+  },
+  "harvey_921922": {
+   "title": "Speeds & Feeds: Variable Helix End Mills for Free Machining Steels, Finishers, Square (3x LOC)",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_921922-C3.pdf",
+   "accessed": "2026-12-23",
+   "where": "Carbon steels 10xx-1030, 100-225 HBn"
+  },
+  "beck_reamers": {
+   "title": "Standard programme, technical appendix: cutting data for NC machine reamers, machine reamers and shell reamers",
+   "publisher": "August Beck (copy of Cutwel)",
+   "url": "https://www.cutwel.co.uk/media/product-pdfs/downloads/Beck%20Reamers.pdf",
+   "accessed": "2026-12-24",
+   "where": "PDF p. 400-401 (carbide, uncoated) and 404-405 (HSS-E), both without internal coolant"
+  },
+  "hubs_walls": {
+   "title": "How to design parts for CNC machining, section Thin walls",
+   "publisher": "Protolabs Network (Hubs)",
+   "url": "https://www.hubs.com/knowledge-base/how-design-parts-cnc-machining/",
+   "accessed": "2026-12-24",
+   "where": "Thin walls: recommended 0.8 mm (metals), 1.5 mm (plastics); feasible 0.5 mm (metals), 1.0 mm (plastics)"
+  },
+  "tormach_torque": {
+   "title": "1100MX Torque Curves",
+   "publisher": "Tormach",
+   "url": "https://tormach.atlassian.net/wiki/spaces/1100MX/pages/4191715332/1100MX+Torque+Curves",
+   "accessed": "2026-12-24",
+   "where": "chart of the high belt at 208 V, read by eye; the rating of 2 hp (1.5 kW), in 1100MX Machine Specifications"
+  },
+  "sherline_motor": {
+   "title": "Standard dimensions of Sherline tools: DC motor specifications",
+   "publisher": "Sherline",
+   "url": "https://www.sherline.com/standard-dimensions-of-sherline-tools/",
+   "accessed": "2026-12-24",
+   "where": "continuous 10 oz-in at 6100 rpm; intermittent 30 oz-in at 5500 rpm, 5 minutes on and 15 off; the grooves of the belt, in https://sherline.com/?p=4553"
+  },
+  "makita_rt0700c": {
+   "title": "RT0700CX4 router-trimmer, data file (the one sold in Europe)",
+   "publisher": "Makita",
+   "url": "https://www.sitebox.ltd.uk/docs/makita/RT0700CX4-datafile.pdf",
+   "accessed": "2026-12-24",
+   "where": "p. 1, input wattage 710 W, 10000-30000 rpm"
+  },
+  "kress_fm": {
+   "title": "530 FM, 800 FME, 1050 FME: operating instructions",
+   "publisher": "Kress",
+   "url": "https://community.carbide3d.com/uploads/default/original/3X/7/e/7e19d2b2e7abda549e28b85c5f870d62b68af2be.pdf",
+   "accessed": "2026-12-24",
+   "where": "PDF p. 10, power input and power output of the three: 530 and 270 W, 800 and 420, 1050 and 560"
+  },
+  "harvey_20020": {
+   "title": "Speeds & Feeds: Miniature Drills (carbide)",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_20020.pdf",
+   "accessed": "2026-12-23",
+   "where": "table <= 28 Rc, row of low carbon steels at 29-37 Rc, and product notes (pecking)"
+  },
+  "harvey_ava0150": {
+   "title": "Speeds & Feeds: Miniature High Performance Drills, Aluminum Alloys",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_AVA0150-C8.pdf",
+   "accessed": "2026-12-23",
+   "where": "row Aluminum wrought; product notes"
+  },
+  "harvey_baa1250": {
+   "title": "Speeds & Feeds: Miniature High Performance Drills, Composites, Double Angle",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_BAA1250-C4.pdf",
+   "accessed": "2026-12-23",
+   "where": "rows Acetal/Delrin and Carbon/Glass fiber 21% < 40%"
+  },
+  "harvey_bsw0312": {
+   "title": "Speeds & Feeds: Miniature High Performance Drills, Composites, Brad Point",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_BSW0312-C4.pdf",
+   "accessed": "2026-12-23",
+   "where": "row Carbon/Glass fiber 21% < 40%; product notes (pecking)"
+  },
+  "harvey_58130": {
+   "title": "Speeds & Feeds: Deburring Chamfer Cutters",
+   "publisher": "Harvey Tool",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/HAT2_Speeds_Feeds_58130.pdf",
+   "accessed": "2026-12-23",
+   "where": "rows non-ferrous and ferrous"
+  },
+  "helical_param": {
+   "title": "Machining parameters, 3-flute end mills for aluminum (H35AL-3)",
+   "publisher": "Helical Solutions",
+   "url": "https://cdn.shopify.com/s/files/1/0612/0733/files/Helical_Aluminum_Parameters.pdf",
+   "accessed": "2026-12-23",
+   "where": "table wrought 6061/7075 and depth-of-cut notes"
+  },
+  "helical_guide": {
+   "title": "Machining Guidebook",
+   "publisher": "Helical Solutions",
+   "url": "https://web.mae.ufl.edu/designlab/Advanced%20Manufacturing/Helical_Machining_Guidebook.pdf",
+   "accessed": "2026-12-23",
+   "where": "chip thinning p. 22 and 52, ball nose, deflection p. 69"
+  },
+  "haas_2fl": {
+   "title": "2-Flute End Mills 03-2955 to 03-2977, speeds and feeds",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/2-Flute%20End%20Mills%2003-2955%20to%2003-2977.pdf",
+   "accessed": "2026-12-23",
+   "where": "VDI 3323 group 22"
+  },
+  "haas_hm42": {
+   "title": "End Mill Series HM42 3FL, speeds and feeds",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/Speeds%20and%20Feeds_HM42-3FL.pdf",
+   "accessed": "2026-12-23",
+   "where": "VDI 3323 group 22"
+  },
+  "haas_htm": {
+   "title": "End Mill Series HTM, speeds and feeds, metric",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/End%20Mills_03-3136%20to%2003-3155,%20HTM,%20Speeds%20and%20Feeds,%20Metric.pdf",
+   "accessed": "2026-12-23",
+   "where": "VDI 3323 groups 1-5, 125-270 HB; notes"
+  },
+  "haas_htpm": {
+   "title": "End Mills 03-3076 to 3095, HTPM, speeds and feeds, metric",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/End%20Mills,%2003-3076%20to%203095,%20HTPM,%20Speeds%20and%20Feeds,%20Metric.pdf",
+   "accessed": "2026-12-23",
+   "where": "VDI 3323 groups 1-4, 125-270 HB; notes"
+  },
+  "haas_cobalt": {
+   "title": "Cobalt End Mill Speed n Feed 03-2897 n 03-2978 to 03-2994",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/Cobalt%20End%20Mill%20Speed%20n%20Feed%20(03-2897%20n%2003-2978%20to%2003-2994).pdf",
+   "accessed": "2026-12-23",
+   "where": "side cutting, VDI 1 and 22"
+  },
+  "haas_chamfer_mm": {
+   "title": "Metric Chamfer Mills 03-1070 to 03-1083, speed and feeds",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/chamfer_end_mills/speeds-and-feeds/(03-1070%20to%2003-1083)%20Metric%20Chamfer%20Mills%20Speed%20and%20Feeds.pdf",
+   "accessed": "2026-12-23",
+   "where": "VDI 1-2 and 21-22"
+  },
+  "haas_chamfer": {
+   "title": "Chamfer Mill Speed and Feed",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/speeds-and-feeds/Chamfer%20Mill%20Speed%20and%20Feed.pdf",
+   "accessed": "2026-12-23",
+   "where": "wood, composites, plastics, aluminum, brass, steel"
+  },
+  "haas_hapn": {
+   "title": "HAPN shell mills 02-0996 to 02-0998, speeds and feeds (inserts)",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/milling_inserts/speeds-n-feeds/HAPN%20Shell%20Mills%2002-0996%20to%2002-0998%20for%2001-0639%20to%2001-0642%20_%20Inch.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1"
+  },
+  "haas_hsam2": {
+   "title": "End Mills HSAM2, side cutting HSM (light), metric: notes",
+   "publisher": "Haas Automation",
+   "url": "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/end_mills/speeds-and-feeds/(03-1851%20to%2003-1856)%20End%20Mills,%20HSAM2,%20Speeds%20and%20Feeds,%20Side%20Cutting%20HSM%20(Light),%20Metric.pdf",
+   "accessed": "2026-12-23",
+   "where": "notes under the table"
+  },
+  "mitsubishi_imx": {
+   "title": "iMX S4HV recommended cutting conditions",
+   "publisher": "Mitsubishi Materials",
+   "url": "https://www.mitsubishicarbide.net/contents/mht/enuk/manual/solid_end_mills_iMX_S4HV_S.pdf",
+   "accessed": "2026-12-23",
+   "where": "shoulder and slot milling, mild steel ASTM A36 / AISI 1010 column"
+  },
+  "mitsubishi_overhang": {
+   "title": "iMX C6HV: correction factor by overhang length",
+   "publisher": "Mitsubishi Materials",
+   "url": "https://www.mitsubishicarbide.net/contents/mht/enuk/manual/solid_end_mills_iMX_C6HV_C.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 1, first table"
+  },
+  "dormer_mill": {
+   "title": "Dormer end mill catalogue (inch)",
+   "publisher": "Dormer Pramet",
+   "url": "https://powelltoolsupplyinc.assets-ascend-prod.roccommercecloud.com/assets%2FProduction%2Fbe128ded1f93676051d2b6301ed21c31/Dormer_0040331_Catalog.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 7 (material groups), 8 (feed tables and corrections), 14 (S207), 17 (S109), 38 (C600), 45 (C605)"
+  },
+  "dormer_drill": {
+   "title": "Dormer Holemaking 2024",
+   "publisher": "Dormer Pramet",
+   "url": "https://docs.rs-online.com/9a1b/A700000014176561.pdf",
+   "accessed": "2026-12-23",
+   "where": "product pages A002, A100, A122, R458, R520, R123; feed chart catalogue p. 274"
+  },
+  "dormer_thread": {
+   "title": "Dormer Threading 2024",
+   "publisher": "Dormer Pramet",
+   "url": "https://docs.rs-online.com/42bc/A700000014075802.pdf",
+   "accessed": "2026-12-23",
+   "where": "product pages E000, E002, E100, E200, E292, E513, E650, J200; technical pages p. 266"
+  },
+  "dormer_old": {
+   "title": "Dormer A100/A002 feeds and speeds (older chart)",
+   "publisher": "Dormer",
+   "url": "https://www.marssupply.com/userfiles/products/documents/dormer_pramet_feeds_speeds/2A_2AB_A100_A002_A002S.pdf",
+   "accessed": "2026-12-23",
+   "where": "groups 1.2, 6.2, 7.2, 8.1, 8.3"
+  },
+  "productivity_hss": {
+   "title": "Endmills: High Speed Steel and Cobalt, speeds and feeds (p. 220)",
+   "publisher": "Productivity Inc.",
+   "url": "https://ecomm.productivity.com/customer/docs/skudocs/Endmill-Speed-Steel-Cobalt-Speeds-Feeds-p220.pdf",
+   "accessed": "2026-12-23",
+   "where": "uncoated column"
+  },
+  "onsrud_mdf": {
+   "title": "MDF Cutting Data (chip load per tooth)",
+   "publisher": "LMT Onsrud",
+   "url": "https://www.woodweb.com/knowledge_base_images/zp/Chipload_MDF.pdf",
+   "accessed": "2026-12-23",
+   "where": "series 52-200/57-200, 56-200, 64-000/65-000; depth note"
+  },
+  "onsrud_plastic": {
+   "title": "Hard Plastic Cutting Data (chip load per tooth)",
+   "publisher": "LMT Onsrud",
+   "url": "https://www.woodweb.com/images_forums_public/cnc/Hard_Plastic.pdf",
+   "accessed": "2026-12-23",
+   "where": "series 65-000; depth note"
+  },
+  "c3d_shapeoko": {
+   "title": "Shapeoko 3 Feeds & Speeds chart (#201 .25 in square, #202 .25 in ball)",
+   "publisher": "Carbide 3D (copy on its community forum)",
+   "url": "https://community.carbide3d.com/uploads/default/original/2X/4/41447a149444c047ffa18b19c78e61b29811137f.jpg",
+   "accessed": "2026-12-23",
+   "where": "whole image"
+  },
+  "c3d_201": {
+   "title": "#201 .25 in flat cutter product page",
+   "publisher": "Carbide 3D",
+   "url": "https://shop.carbide3d.com/products/201-25-end-mill-cutter",
+   "accessed": "2026-12-23",
+   "where": "specifications: 3 flutes, solid carbide, no coating"
+  },
+  "easel_longmill": {
+   "title": "Sienci LongMill MK3 page in Easel",
+   "publisher": "Inventables (Easel)",
+   "url": "https://easel.com/partners/machines/sienci-longmill-mk3",
+   "accessed": "2026-12-23",
+   "where": "table spindle speed by material"
+  },
+  "mcg_toolkit": {
+   "title": "Guide to machining plastic parts (EU, metric)",
+   "publisher": "Mitsubishi Chemical Group",
+   "url": "https://www.mcam.com/mam/41701/MCG-Machinist-Toolkit-A4-EU-metric.pdf",
+   "accessed": "2026-12-23",
+   "where": "tables drilling and milling, row Ertacetal POM; p. 4 cooling"
+  },
+  "dupont_delrin": {
+   "title": "Design principles, chapter 11: Machining and Cutting of Delrin",
+   "publisher": "DuPont (copy at Emco Plastics)",
+   "url": "https://www.emcoplastics.com/assets/pdf/delrin/Delrin%20Design%20Principles%20for%20Machining,%20Cutting%20and%20Finishing.pdf",
+   "accessed": "2026-12-23",
+   "where": "p. 147 and following"
+  },
+  "sds_delrin": {
+   "title": "Delrin AF DE588 safety data sheet",
+   "publisher": "DuPont (copy at Boedeker Plastics)",
+   "url": "https://www.boedeker.com/Portals/0/Safety%20Data%20Sheets%20SDS/Ensinger/DELRIN-AF-DE588-SDS-Safety-Data-Sheet-Dupont-Boedeker.pdf",
+   "accessed": "2026-12-23",
+   "where": "sections 8-10: conditions to avoid"
+  },
+  "iscar_groups": {
+   "title": "Material groups (VDI 3323) with kc and mc",
+   "publisher": "ISCAR",
+   "url": "https://www.iscar.com/lms/wp-content/uploads/2021/04/Materials-group.pdf",
+   "accessed": "2026-12-23",
+   "where": "groups 1, 22, 26"
+  },
+  "sandvik_materials": {
+   "title": "Workpiece materials (MC codes and specific cutting force)",
+   "publisher": "Sandvik Coromant",
+   "url": "https://www.sandvik.coromant.com/en-gb/knowledge/materials/workpiece-materials",
+   "accessed": "2026-12-23",
+   "where": "tables P1.1.Z.AN, N1.2.Z.AG, N3.3.U.UT"
+  },
+  "iscar_5088": {
+   "title": "Solid carbide end mills, feed correction factors",
+   "publisher": "ISCAR",
+   "url": "https://www.iscar.com/eCatalog/Ecat/datafileENM/INFO/5088.pdf",
+   "accessed": "2026-12-23",
+   "where": "stability factor Ks, engagement factor"
+  },
+  "sandvik_dry": {
+   "title": "Dry milling or with cutting fluid",
+   "publisher": "Sandvik Coromant",
+   "url": "https://www.sandvik.coromant.com/en-us/knowledge/milling/dry-milling-or-with-cutting-fluid",
+   "accessed": "2026-12-23",
+   "where": "whole page"
+  },
+  "sandvik_milling": {
+   "title": "How to mill in different materials",
+   "publisher": "Sandvik Coromant",
+   "url": "https://www.sandvik.coromant.com/en-us/knowledge/milling/milling-different-materials",
+   "accessed": "2026-12-23",
+   "where": "steel and non-ferrous sections"
+  },
+  "fluids_copy": {
+   "title": "Cutting fluids for drilling and tapping (team documentation, cites no source)",
+   "publisher": "4014 Docs",
+   "url": "https://4014-docs.pages.dev/fabrication/drilling_fluid",
+   "accessed": "2026-12-23",
+   "where": "table; the milling table is at /fabrication/milling_fluid",
+   "quality": "secondary"
+  },
+  "osha_wood": {
+   "title": "Wood dust: hazard recognition",
+   "publisher": "OSHA",
+   "url": "https://www.osha.gov/wood-dust/hazards",
+   "accessed": "2026-12-23",
+   "where": "whole page"
+  },
+  "niosh_wood": {
+   "title": "NIOSH Pocket Guide: wood dust",
+   "publisher": "NIOSH",
+   "url": "https://www.cdc.gov/niosh/npg/npgd0667.html",
+   "accessed": "2026-12-23",
+   "where": "exposure limits"
+  },
+  "hse_wood": {
+   "title": "Wood dust",
+   "publisher": "HSE (UK)",
+   "url": "https://www.hse.gov.uk/woodworking/wooddust.htm",
+   "accessed": "2026-12-23",
+   "where": "whole page"
+  },
+  "sds_cabermdf": {
+   "title": "CaberMDF safety data sheet",
+   "publisher": "West Fraser",
+   "url": "https://uk.westfraser.com/wp-content/uploads/2019/11/WEST-FRASER_MSDS_CaberMDF-July-2026.pdf",
+   "accessed": "2026-12-23",
+   "where": "sections 5, 7, 8, 10"
+  },
+  "sds_ranger": {
+   "title": "Ranger Board MDF safety data sheet",
+   "publisher": "West Fraser",
+   "url": "https://www.westfraser.com/sites/default/files/2024-12/Ranger%20Board%20MDF%20-%20Safety%20Data%20Sheet%20%28English%29.pdf",
+   "accessed": "2026-12-23",
+   "where": "sections 2, 3, 5"
+  },
+  "sds_zoltek": {
+   "title": "ZOLTEK PX carbon fiber safety data sheet",
+   "publisher": "Zoltek (copy at Texas State University)",
+   "url": "https://docs.gato.txst.edu/138622/Carbon%20Fiber.pdf",
+   "accessed": "2026-12-23",
+   "where": "sections 2.3 and 6.3.2"
+  },
+  "sds_fibreglast": {
+   "title": "Carbon fiber fabric safety data sheet PDCT-SDS-00111",
+   "publisher": "Fibre Glast",
+   "url": "https://s3.amazonaws.com/cdn.fibreglast.com/downloads/PDCT-SDS-00111.pdf",
+   "accessed": "2026-12-23",
+   "where": "sections 2, 5, 7"
+  },
+  "kerrigan2018": {
+   "title": "Wet vs dry CFRP drilling: influence of cutting fluid on tool performance",
+   "publisher": "Kerrigan & Scaife, Procedia CIRP 77 (2018)",
+   "url": "https://eprints.whiterose.ac.uk/136280/1/2018_Wet%20vs%20dry%20CFRP%20drilling%20-%20Influence%20of%20cutting%20fluid%20on%20tool%20performance_Kerrigan.pdf",
+   "accessed": "2026-12-23",
+   "where": "abstract and conclusions"
+  },
+  "is1821": {
+   "title": "IS 1821:1987 (identical to ISO 273:1979) clearance holes for bolts and screws",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://law.resource.org/pub/in/bis/S01/is.1821.1987.pdf",
+   "accessed": "2026-12-23",
+   "where": "table p. 6"
+  },
+  "is919_2": {
+   "title": "IS 919-2:1993 (identical to ISO 286-2:1988) limit deviations",
+   "publisher": "Bureau of Indian Standards",
+   "url": "https://law.resource.org/pub/in/bis/S01/is.919.2.1993.pdf",
+   "accessed": "2026-12-23",
+   "where": "table 6, PDF p. 17"
+  },
+  "skf_catalogue": {
+   "title": "Rolling bearings catalogue",
+   "publisher": "SKF",
+   "url": "https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf",
+   "accessed": "2026-12-23",
+   "where": "table 8 p. 151, table 18 p. 168, product tables p. 262-268"
+  },
+  "nsk_miniature": {
+   "title": "Miniature Ball Bearings",
+   "publisher": "NSK",
+   "url": "https://www.nsk.com/content/dam/nsk/am/en_us/documents/bearings-americas/Miniature%20Ball%20Bearings.pdf",
+   "accessed": "2026-12-23",
+   "where": "tables 7.2, 7.4 and dimension tables"
+  },
+  "jtekt_fits": {
+   "title": "Bearing knowledge 9-4: recommended fits",
+   "publisher": "JTEKT (Koyo)",
+   "url": "https://www.jtekt.co.jp/products/bearing/en/support/bearing-knowledge/9-4000.html",
+   "accessed": "2026-12-23",
+   "where": "table 9-4(2)"
+  },
+  "ufl_tap": {
+   "title": "Tap & Drill Chart",
+   "publisher": "University of Florida, MAE design laboratory",
+   "url": "https://web.mae.ufl.edu/designlab/Lab%20Assignments/EML2322L%20Tap%20Drill%20Chart.pdf",
+   "accessed": "2026-12-23",
+   "where": "column headings"
+  },
+  "grbl_commands": {
+   "title": "Grbl v1.1 commands: supported G-codes",
+   "publisher": "gnea/grbl",
+   "url": "https://raw.githubusercontent.com/gnea/grbl/master/doc/markdown/commands.md",
+   "accessed": "2026-12-23",
+   "where": "modal group table"
+  },
+  "cnccookbook_tap": {
+   "title": "Rigid tapping",
+   "publisher": "CNCCookbook",
+   "url": "https://s3.amazonaws.com/s3.cnccookbook.com/CCCNCMillFeedsSpeedsRigidTapping.htm",
+   "accessed": "2026-12-23",
+   "where": "whole page",
+   "quality": "secondary"
+  },
+  "protolabs_6061": {
+   "title": "Aluminum 6061-T651/T6 material data sheet",
+   "publisher": "Protolabs",
+   "url": "https://www.protolabs.com/media/h54d0gnp/2026-026-cnc-material-data-sheet_aluminum-6061-t651_t6.pdf",
+   "accessed": "2026-12-23",
+   "where": "properties table"
+  },
+  "protolabs_7075": {
+   "title": "Aluminum 7075-T651/T6 material data sheet",
+   "publisher": "Protolabs",
+   "url": "https://www.protolabs.com/media/2tyj14s3/2026-026-cnc-material-data-sheet_aluminum-7075-t651_t6.pdf",
+   "accessed": "2026-12-23",
+   "where": "properties table (hardness, elongation)"
+  },
+  "protolabs_7075b": {
+   "title": "7075-T6 CNC data sheet",
+   "publisher": "Protolabs",
+   "url": "https://www.protolabs.com/media/uyxfxevh/7075_t6-cnc.pdf",
+   "accessed": "2026-12-23",
+   "where": "nominal density"
+  },
+  "basf_pom": {
+   "title": "Ultraform S1320 0021 AT (POM copolymer) data sheet",
+   "publisher": "BASF",
+   "url": "https://download.basf.com/p1/8a8082587fd4b608017fd63aafef243d/en/ULTRAFORM%25C2%25AE_S1320_0021_AT",
+   "accessed": "2026-12-23",
+   "where": "density, ISO 1183"
+  },
+  "copper_385": {
+   "title": "Alloy C38500",
+   "publisher": "Copper Development Association",
+   "url": "https://alloys.copper.org/alloy/C38500",
+   "accessed": "2026-12-23",
+   "where": "physical properties"
+  },
+  "copper_360": {
+   "title": "Alloy C36000",
+   "publisher": "Copper Development Association",
+   "url": "https://alloys.copper.org/alloy/C36000",
+   "accessed": "2026-12-23",
+   "where": "physical properties"
+  },
+  "quickparts_1018": {
+   "title": "Steel 1018 data sheet",
+   "publisher": "Quickparts",
+   "url": "https://quickparts.com/wp-content/uploads/2024/05/Steel-1018.pdf",
+   "accessed": "2026-12-23",
+   "where": "physical properties"
+  },
+  "rs_cfrp": {
+   "title": "High strength carbon fibre epoxy sheet",
+   "publisher": "RS PRO",
+   "url": "https://docs.rs-online.com/3b45/A700000015513402.pdf",
+   "accessed": "2026-12-23",
+   "where": "properties table"
+  }
+ },
+ "materials": {
+  "al6061": {
+   "name": {"en": "Aluminium 6061-T6", "es": "Aluminio 6061-T6"},
+   "density_g_cm3": 2.7,
+   "density_source": "protolabs_6061",
+   "density_note": null,
+   "hardness_hb": {"value": 95, "source": "protolabs_6061"},
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [349.0, 349.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0145, 0.0145]}],
+      "ap_xd": [0.12, 0.12],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 17500 rpm, 30 in/min, depth 0.03 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 17500,
+      "feed_mm_min": 762.0,
+      "plunge_mm_min": 254.0,
+      "ap_mm": [0.76, 0.76]
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [182.9, 304.8],
+      "fz_mm": [
+       {"d_mm": 1.501, "range": [0.0508, 0.1016]},
+       {"d_mm": 1.587, "range": [0.0508, 0.1016]},
+       {"d_mm": 1.999, "range": [0.0508, 0.1016]},
+       {"d_mm": 2.383, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.0, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.175, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.97, "range": [0.0508, 0.1016]},
+       {"d_mm": 4.0, "range": [0.0508, 0.1016]},
+       {"d_mm": 4.762, "range": [0.0762, 0.1524]},
+       {"d_mm": 5.001, "range": [0.0762, 0.1524]},
+       {"d_mm": 5.999, "range": [0.0762, 0.1524]},
+       {"d_mm": 6.35, "range": [0.0762, 0.1524]},
+       {"d_mm": 7.145, "range": [0.0762, 0.1524]},
+       {"d_mm": 7.938, "range": [0.0762, 0.1524]},
+       {"d_mm": 8.001, "range": [0.1016, 0.2032]},
+       {"d_mm": 8.999, "range": [0.1016, 0.2032]},
+       {"d_mm": 9.525, "range": [0.1016, 0.2032]},
+       {"d_mm": 10.0, "range": [0.1016, 0.2032]},
+       {"d_mm": 11.999, "range": [0.1524, 0.254]},
+       {"d_mm": 12.7, "range": [0.2032, 0.3048]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "amana_oflute",
+      "note": "Feeds given at 18 000 rpm. 2xD: feed -25 %, 3xD: feed -50 %. Ap 1xD is a figure for industrial routers: on a hobby router start from the depth of the Shapeoko row.",
+      "prefer": 2,
+      "rpm": 18000
+     },
+     {
+      "use": "slot",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [138.0, 691.0],
+      "fz_mm": [
+       {"d_mm": 1.0, "range": [0.014, 0.025], "vc_m_min": [138.0, 138.0], "ap_mm": [0.4, 0.5]},
+       {"d_mm": 1.5, "range": [0.035, 0.055], "vc_m_min": [207.0, 207.0], "ap_mm": [0.5, 0.7]},
+       {"d_mm": 2.0, "range": [0.03, 0.08], "vc_m_min": [264.0, 264.0], "ap_mm": [0.4, 1.0]},
+       {"d_mm": 3.0, "range": [0.05, 0.12], "vc_m_min": [377.0, 377.0], "ap_mm": [0.3, 1.0]},
+       {"d_mm": 4.0, "range": [0.06, 0.12], "vc_m_min": [478.0, 478.0], "ap_mm": [0.4, 1.3]},
+       {"d_mm": 5.0, "range": [0.1, 0.12], "vc_m_min": [408.0, 408.0], "ap_mm": [0.3, 1.5]},
+       {"d_mm": 6.0, "range": [0.08, 0.14], "vc_m_min": [471.0, 471.0], "ap_mm": [0.1, 1.2]},
+       {"d_mm": 7.0, "range": [0.14, 0.14], "vc_m_min": [528.0, 528.0], "ap_mm": [0.7, 0.7]},
+       {"d_mm": 8.0, "range": [0.1, 0.15], "vc_m_min": [603.0, 603.0], "ap_mm": [0.3, 0.8]},
+       {"d_mm": 10.0, "range": [0.14, 0.16], "vc_m_min": [691.0, 691.0], "ap_mm": [0.5, 0.8]}
+      ],
+      "ap_xd": [0.02, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "datron_hsc",
+      "note": "Full cut, aluminium 200-400 N/mm2, rigid high-speed machine with a 1.8 kW spindle at 22 000-44 000 rpm; ap by diameter in ap_mm.",
+      "prefer": 3
+     },
+     {
+      "use": "rough",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [138.0, 691.0],
+      "fz_mm": [
+       {"d_mm": 1.0, "range": [0.01, 0.018], "vc_m_min": [138.0, 138.0], "ap_mm": [2.0, 3.0], "ae_mm": [0.1, 0.1]},
+       {"d_mm": 1.5, "range": [0.015, 0.035], "vc_m_min": [207.0, 207.0], "ap_mm": [2.0, 6.0], "ae_mm": [0.15, 0.2]},
+       {"d_mm": 2.0, "range": [0.04, 0.07], "vc_m_min": [264.0, 264.0], "ap_mm": [4.0, 14.0], "ae_mm": [0.1, 0.3]},
+       {"d_mm": 3.0, "range": [0.04, 0.09], "vc_m_min": [377.0, 377.0], "ap_mm": [4.0, 14.0], "ae_mm": [0.1, 0.5]},
+       {"d_mm": 4.0, "range": [0.04, 0.12], "vc_m_min": [478.0, 478.0], "ap_mm": [4.0, 19.0], "ae_mm": [0.2, 0.8]},
+       {"d_mm": 5.0, "range": [0.05, 0.12], "vc_m_min": [408.0, 408.0], "ap_mm": [7.0, 21.0], "ae_mm": [0.2, 0.7]},
+       {"d_mm": 6.0, "range": [0.03, 0.14], "vc_m_min": [471.0, 471.0], "ap_mm": [7.0, 29.0], "ae_mm": [0.1, 0.6]},
+       {"d_mm": 8.0, "range": [0.05, 0.14], "vc_m_min": [603.0, 603.0], "ap_mm": [13.0, 31.0], "ae_mm": [0.2, 0.6]},
+       {"d_mm": 10.0, "range": [0.05, 0.16], "vc_m_min": [691.0, 691.0], "ap_mm": [19.0, 39.0], "ae_mm": [0.1, 0.4]}
+      ],
+      "ap_xd": null,
+      "ae_xd": [0.01, 0.2],
+      "source": "datron_hsc",
+      "note": "Partial (trochoidal) cut: deep and narrow, ap and ae by diameter. Same rigid machine.",
+      "prefer": 2
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.194, "range": [0.01575, 0.01575]},
+       {"d_mm": 1.575, "range": [0.02083, 0.02083]},
+       {"d_mm": 1.981, "range": [0.02616, 0.02616]},
+       {"d_mm": 2.362, "range": [0.03124, 0.03124]},
+       {"d_mm": 3.175, "range": [0.04191, 0.04191]},
+       {"d_mm": 4.75, "range": [0.06274, 0.06274]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 7.925, "range": [0.10973, 0.10973]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17602, 0.17602]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_50010",
+      "note": "Uncoated, wrought 1xxx-8xxx in one row (6061 and 7075 not separated).",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00584, 0.00584]},
+       {"d_mm": 0.787, "range": [0.01219, 0.01219]},
+       {"d_mm": 1.194, "range": [0.01829, 0.01829]},
+       {"d_mm": 1.575, "range": [0.02413, 0.02413]},
+       {"d_mm": 1.981, "range": [0.03048, 0.03048]},
+       {"d_mm": 2.362, "range": [0.03632, 0.03632]},
+       {"d_mm": 3.175, "range": [0.04902, 0.04902]},
+       {"d_mm": 4.75, "range": [0.07315, 0.07315]},
+       {"d_mm": 6.35, "range": [0.09779, 0.09779]},
+       {"d_mm": 7.925, "range": [0.12827, 0.12827]},
+       {"d_mm": 9.525, "range": [0.15392, 0.15392]},
+       {"d_mm": 12.7, "range": [0.20549, 0.20549]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.5, 0.5],
+      "source": "harvey_50010",
+      "note": "Uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00635, 0.00635]},
+       {"d_mm": 0.787, "range": [0.01295, 0.01295]},
+       {"d_mm": 1.194, "range": [0.01981, 0.01981]},
+       {"d_mm": 1.575, "range": [0.02591, 0.02591]},
+       {"d_mm": 1.981, "range": [0.03277, 0.03277]},
+       {"d_mm": 2.362, "range": [0.03886, 0.03886]},
+       {"d_mm": 3.175, "range": [0.05232, 0.05232]},
+       {"d_mm": 4.75, "range": [0.07849, 0.07849]},
+       {"d_mm": 6.35, "range": [0.1049, 0.1049]},
+       {"d_mm": 7.925, "range": [0.13741, 0.13741]},
+       {"d_mm": 9.525, "range": [0.1651, 0.1651]},
+       {"d_mm": 12.7, "range": [0.21996, 0.21996]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_50010",
+      "note": "Uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "ball_nose",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.194, "range": [0.01575, 0.01575]},
+       {"d_mm": 1.575, "range": [0.02083, 0.02083]},
+       {"d_mm": 1.981, "range": [0.02616, 0.02616]},
+       {"d_mm": 2.362, "range": [0.03124, 0.03124]},
+       {"d_mm": 3.175, "range": [0.04191, 0.04191]},
+       {"d_mm": 4.75, "range": [0.06274, 0.06274]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 7.925, "range": [0.10973, 0.10973]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17602, 0.17602]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_54415",
+      "note": "Long-reach ball end mill, uncoated. Use the effective diameter at the depth of cut for Vc (rules.ball_effective_diameter).",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "ball_nose",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00457, 0.00457]},
+       {"d_mm": 0.787, "range": [0.00965, 0.00965]},
+       {"d_mm": 1.194, "range": [0.01473, 0.01473]},
+       {"d_mm": 1.575, "range": [0.0193, 0.0193]},
+       {"d_mm": 1.981, "range": [0.02438, 0.02438]},
+       {"d_mm": 2.362, "range": [0.02921, 0.02921]},
+       {"d_mm": 3.175, "range": [0.03912, 0.03912]},
+       {"d_mm": 4.75, "range": [0.05842, 0.05842]},
+       {"d_mm": 6.35, "range": [0.07823, 0.07823]},
+       {"d_mm": 7.925, "range": [0.10262, 0.10262]},
+       {"d_mm": 9.525, "range": [0.12319, 0.12319]},
+       {"d_mm": 12.7, "range": [0.16434, 0.16434]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.4, 0.4],
+      "source": "harvey_54415",
+      "note": "Long-reach ball end mill, uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [100.6, 317.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03556, 0.03556], "vc_m_min": [100.6, 100.6]},
+       {"d_mm": 4.762, "range": [0.04826, 0.04826], "vc_m_min": [150.9, 150.9]},
+       {"d_mm": 6.35, "range": [0.06096, 0.06096], "vc_m_min": [201.2, 201.2]},
+       {"d_mm": 7.938, "range": [0.0889, 0.0889], "vc_m_min": [198.1, 198.1]},
+       {"d_mm": 9.525, "range": [0.10668, 0.10668], "vc_m_min": [237.7, 237.7]},
+       {"d_mm": 12.7, "range": [0.13208, 0.13208], "vc_m_min": [317.0, 317.0]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_2fl",
+      "note": "Speeds published for a spindle of about 10 000 rpm: the reference for a small mill. VDI group 22 (wrought, hardened, 100 HB).",
+      "prefer": 0
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [100.6, 317.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.04572, 0.04572], "vc_m_min": [100.6, 100.6]},
+       {"d_mm": 4.762, "range": [0.0635, 0.0635], "vc_m_min": [150.9, 150.9]},
+       {"d_mm": 6.35, "range": [0.0762, 0.0762], "vc_m_min": [201.2, 201.2]},
+       {"d_mm": 7.938, "range": [0.11176, 0.11176], "vc_m_min": [198.1, 198.1]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208], "vc_m_min": [237.7, 237.7]},
+       {"d_mm": 12.7, "range": [0.16256, 0.16256], "vc_m_min": [317.0, 317.0]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.25, 0.5],
+      "source": "haas_2fl",
+      "note": "Side cutting, ap 1xD, ae 0.25xD up to 3/8 in and 0.5xD from 1/2 in. VDI group 22.",
+      "prefer": 0
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [130.0, 180.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0356, 0.0356], "vc_m_min": [136.0, 136.0]},
+       {"d_mm": 8.0, "range": [0.0559, 0.0559], "vc_m_min": [130.0, 130.0]},
+       {"d_mm": 10.0, "range": [0.061, 0.061], "vc_m_min": [152.4, 152.4]},
+       {"d_mm": 12.0, "range": [0.0711, 0.0711], "vc_m_min": [180.0, 180.0]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_hm42",
+      "note": "Speeds for 4 800-7 200 rpm: for a small mill of 8 000 rpm. VDI group 22.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [130.0, 180.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0356, 0.0356], "vc_m_min": [136.0, 136.0]},
+       {"d_mm": 8.0, "range": [0.0559, 0.0559], "vc_m_min": [130.0, 130.0]},
+       {"d_mm": 10.0, "range": [0.061, 0.061], "vc_m_min": [152.4, 152.4]},
+       {"d_mm": 12.0, "range": [0.0711, 0.0711], "vc_m_min": [180.0, 180.0]}
+      ],
+      "ap_xd": [0.0, 1.5],
+      "ae_xd": [0.5, 0.5],
+      "source": "haas_hm42",
+      "note": "Side cutting; 1.5xD is the maximum depth. VDI group 22.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02286, 0.03048]},
+       {"d_mm": 6.35, "range": [0.04572, 0.06096]},
+       {"d_mm": 9.525, "range": [0.06604, 0.09144]},
+       {"d_mm": 12.7, "range": [0.0889, 0.11938]}
+      ],
+      "ap_xd": [0.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "helical_param",
+      "note": "High-speed range: small tools cannot reach it, the source says to use the maximum rpm then, and 70 % of it for 1xD slots.",
+      "prefer": 3
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03048, 0.04064]},
+       {"d_mm": 6.35, "range": [0.05842, 0.08128]},
+       {"d_mm": 9.525, "range": [0.0889, 0.11938]},
+       {"d_mm": 12.7, "range": [0.11938, 0.16002]}
+      ],
+      "ap_xd": [0.0, 1.5],
+      "ae_xd": [0.3, 0.5],
+      "source": "helical_param",
+      "note": "Heavy roughing.",
+      "prefer": 3
+     },
+     {
+      "use": "finish",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02286, 0.03048]},
+       {"d_mm": 6.35, "range": [0.04572, 0.06096]},
+       {"d_mm": 9.525, "range": [0.06604, 0.09144]},
+       {"d_mm": 12.7, "range": [0.0889, 0.11938]}
+      ],
+      "ap_xd": null,
+      "ae_xd": [0.03, 0.05],
+      "source": "helical_param",
+      "note": "Finishing: the whole flute length, 3-5 % of D wide.",
+      "prefer": 3
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [480.1, 480.1],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.04572, 0.04572]},
+       {"d_mm": 4.0, "range": [0.08382, 0.08382]},
+       {"d_mm": 5.0, "range": [0.10414, 0.10414]},
+       {"d_mm": 6.0, "range": [0.127, 0.127]},
+       {"d_mm": 8.0, "range": [0.1524, 0.1524]},
+       {"d_mm": 10.0, "range": [0.18034, 0.18034]},
+       {"d_mm": 12.0, "range": [0.20574, 0.20574]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S207, ZrN coated, material group N1.2 (60-100 HB; 6061-T6 is 95 HB). Radial immersion >= 50 %; other depths: rules.slot_depth_factor and rules.chip_thinning.",
+      "prefer": 2
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [342.9, 342.9],
+      "fz_mm": [
+       {"d_mm": 2.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 3.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 4.0, "range": [0.03556, 0.03556]},
+       {"d_mm": 5.0, "range": [0.04318, 0.04318]},
+       {"d_mm": 6.0, "range": [0.05334, 0.05334]},
+       {"d_mm": 8.0, "range": [0.0635, 0.0635]},
+       {"d_mm": 10.0, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.0, "range": [0.0889, 0.0889]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S109, bright, general purpose, material group N1.2 (60-100 HB; 6061-T6 is 95 HB).",
+      "prefer": 4
+     },
+     {
+      "use": "face",
+      "machine_class": "mill",
+      "tool": "face_mill_insert",
+      "flutes": null,
+      "vc_m_min": [979.9, 1140.0],
+      "fz_mm": [{"d_mm": null, "range": [0.102, 0.203]}],
+      "ap_xd": null,
+      "ae_xd": [0.2, 1.0],
+      "source": "haas_hapn",
+      "note": "Indexable shell mill, grade HN25, wrought hardened 100 HB: finishing .004, medium .006, roughing .008 in. Lower Vc for ae/D 3/4-1, higher for 1/5. Feed does not depend on the diameter. A small mill does not reach this Vc: use its maximum rpm, within the limit of the cutter body.",
+      "prefer": 1
+     },
+     {
+      "use": "face",
+      "machine_class": "router",
+      "tool": "surfacing_bit",
+      "flutes": null,
+      "vc_m_min": null,
+      "fz_mm": [],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": null,
+      "note": "Not found: no published table for surfacing aluminium with a wide bit on a router. Face with an end mill, with the 'rough' or 'finish' rows.",
+      "prefer": 9
+     }
+    ],
+    "hss": [
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [91.1, 91.1],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 8.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 10.0, "range": [0.02286, 0.02286]},
+       {"d_mm": 12.0, "range": [0.02794, 0.02794]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C605, 37 deg helix for aluminium, group N1.2. Products from 1/4 in.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [182.9, 243.8],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0254, 0.0254]},
+       {"d_mm": 6.35, "range": [0.0508, 0.0508]},
+       {"d_mm": 9.525, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.7, "range": [0.1016, 0.1016]}
+      ],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "productivity_hss",
+      "note": "Uncoated HSS and cobalt, 'aluminum alloys' without grades. Twice the speed of Dormer: we take Dormer first.",
+      "prefer": 2
+     },
+     {
+      "use": "finish",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 4,
+      "vc_m_min": [93.0, 111.3],
+      "fz_mm": [
+       {"d_mm": 6.35, "range": [0.02032, 0.02032]},
+       {"d_mm": 7.938, "range": [0.03556, 0.03556]},
+       {"d_mm": 9.525, "range": [0.04826, 0.04826]},
+       {"d_mm": 12.7, "range": [0.05588, 0.05588]}
+      ],
+      "ap_xd": [1.5, 1.5],
+      "ae_xd": [0.1, 0.1],
+      "source": "haas_cobalt",
+      "note": "Co8, side cutting, VDI group 22.",
+      "prefer": 1
+     }
+    ]
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [25.0, 31.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.026, "range": [0.0195, 0.0325]},
+      {"d_mm": 2.0, "nominal": 0.092, "range": [0.069, 0.115]},
+      {"d_mm": 3.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 4.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 5.0, "nominal": 0.19, "range": [0.1425, 0.2375]},
+      {"d_mm": 6.0, "nominal": 0.22, "range": [0.165, 0.275]},
+      {"d_mm": 8.0, "nominal": 0.28, "range": [0.21, 0.35]},
+      {"d_mm": 10.0, "nominal": 0.33, "range": [0.2475, 0.4125]},
+      {"d_mm": 12.0, "nominal": 0.35, "range": [0.2625, 0.4375]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group N1.2, feed letter K: nominal value of the chart, range = +-25 % as the chart allows. The older Dormer chart (dormer_old) lists 6061-T6 and 7075 together at 30-38 m/min."
+    },
+    "carbide": {
+     "vc_m_min": [150.0, 150.0],
+     "f_mm_rev": [
+      {"d_mm": 3.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+      {"d_mm": 4.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 5.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 6.0, "nominal": 0.2, "range": [0.15, 0.25]},
+      {"d_mm": 8.0, "nominal": 0.26, "range": [0.195, 0.325]},
+      {"d_mm": 10.0, "nominal": 0.33, "range": [0.2475, 0.4125]},
+      {"d_mm": 12.0, "nominal": 0.38, "range": [0.285, 0.475]}
+     ],
+     "source": "dormer_drill",
+     "note": "R458 solid carbide 3xD, group N1.2, feed letter W: nominal value of the chart, range = +-25 % as the chart allows.",
+     "alternatives": [
+      {
+       "vc_m_min": [182.9, 182.9],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.01143, 0.01143]},
+        {"d_mm": 0.787, "range": [0.02362, 0.02362]},
+        {"d_mm": 1.194, "range": [0.03581, 0.03581]},
+        {"d_mm": 1.575, "range": [0.04724, 0.04724]},
+        {"d_mm": 1.981, "range": [0.05944, 0.05944]},
+        {"d_mm": 2.362, "range": [0.07087, 0.07087]},
+        {"d_mm": 3.175, "range": [0.09525, 0.09525]},
+        {"d_mm": 4.75, "range": [0.14249, 0.14249]},
+        {"d_mm": 6.35, "range": [0.1905, 0.1905]}
+       ],
+       "source": "harvey_20020",
+       "note": "Miniature carbide drills, wrought aluminium: the row for holes under 3 mm."
+      },
+      {
+       "vc_m_min": [182.9, 182.9],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.02007, 0.02007]},
+        {"d_mm": 0.787, "range": [0.04166, 0.04166]},
+        {"d_mm": 1.194, "range": [0.06299, 0.06299]},
+        {"d_mm": 1.575, "range": [0.08306, 0.08306]},
+        {"d_mm": 1.981, "range": [0.10465, 0.10465]},
+        {"d_mm": 2.362, "range": [0.12471, 0.12471]},
+        {"d_mm": 3.175, "range": [0.16764, 0.16764]},
+        {"d_mm": 4.75, "range": [0.2507, 0.2507]},
+        {"d_mm": 6.35, "range": [0.33528, 0.33528]},
+        {"d_mm": 9.525, "range": [0.50292, 0.50292]},
+        {"d_mm": 12.7, "range": [0.67056, 0.67056]}
+       ],
+       "source": "harvey_ava0150",
+       "high_performance": true,
+       "note": "High-performance drills for aluminium, 3-5xD: not for an ordinary drill, which the engine takes every drill for."
+      }
+     ]
+    }
+   },
+   "reaming": {
+    "hss_e": {"vc_m_min": [15, 15], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "carbide": {"vc_m_min": [40, 40], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.25}, {"to_mm": 16, "f": 0.30}, {"to_mm": 30, "f": 0.40}, {"to_mm": 50, "f": 0.50}], "source": "beck_reamers"},
+    "note": "Group N1.1, aluminium under 3 % Si, without internal coolant. Reference values: one speed and one feed for each range of diameters. The chart starts at \"<5\" and \">5\": 5 mm takes the lower one."
+   },
+   "tapping": {
+    "cutting": {"vc_m_min": [9.0, 10.0], "source": "dormer_thread", "note": "E000 spiral point 10, E002 spiral flute 9, group N1.2. Feed = pitch."},
+    "forming": {
+     "vc_m_min": [41.0, 41.0],
+     "source": "dormer_thread",
+     "note": "E292. The source asks for an elongation of at least 10 %: 6061-T6 has 17 % (protolabs_6061).",
+     "recommended": true
+    },
+    "straight_flute_hss": null,
+    "thread_milling": {
+     "vc_m_min": [300.0, 300.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group N1.2. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": {
+     "value": 75,
+     "source": "ufl_tap",
+     "note": "Column of the chart: 75 % for aluminium, brass and plastics, 50 % for steel, stainless and iron. The tap drills in 'threads' are those of the tap maker (nominal - pitch), the same for all materials."
+    }
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [210.0, 210.0],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.02, 0.02]},
+       {"d_mm": 6.0, "range": [0.043, 0.043]},
+       {"d_mm": 10.0, "range": [0.069, 0.069]},
+       {"d_mm": 12.0, "range": [0.076, 0.076]}
+      ],
+      "source": "haas_chamfer_mm",
+      "note": "Metric chamfer mills, wrought aluminium, VDI 21-22."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [243.8, 243.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00203, 0.00203]},
+       {"d_mm": 0.787, "range": [0.00432, 0.00432]},
+       {"d_mm": 1.194, "range": [0.00787, 0.00787]},
+       {"d_mm": 1.575, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.981, "range": [0.01295, 0.01295]},
+       {"d_mm": 2.362, "range": [0.01549, 0.01549]},
+       {"d_mm": 3.175, "range": [0.02108, 0.02108]},
+       {"d_mm": 4.75, "range": [0.03124, 0.03124]},
+       {"d_mm": 6.35, "range": [0.04191, 0.04191]},
+       {"d_mm": 9.525, "range": [0.06299, 0.06299]}
+      ],
+      "source": "harvey_58130",
+      "note": "Deburring chamfer cutter, non-ferrous, by the effective diameter where it cuts."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [335.3, 457.2],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03048, 0.03048]},
+       {"d_mm": 6.35, "range": [0.08636, 0.08636]},
+       {"d_mm": 9.525, "range": [0.12192, 0.12192]},
+       {"d_mm": 12.7, "range": [0.16002, 0.16002]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Low-silicon aluminium. Radial 0.05-0.08xD, axial below 2xD."
+     },
+     {
+      "tool": "v_bit",
+      "vc_m_min": null,
+      "fz_mm": [{"d_mm": null, "range": [0.076, 0.178]}],
+      "source": "amana_vgroove",
+      "note": "Single-flute 18-45 deg V bits at 18 000 rpm; the chart has no aluminium figure for its 60 and 90 deg bits.",
+      "rpm": 18000
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [25.0, 25.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.092, "range": [0.069, 0.115]},
+       {"d_mm": 8.0, "nominal": 0.115, "range": [0.0863, 0.1438]},
+       {"d_mm": 10.0, "nominal": 0.14, "range": [0.105, 0.175]},
+       {"d_mm": 12.0, "nominal": 0.15, "range": [0.1125, 0.1875]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group N1.2, feed letter E: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": {
+      "vc_m_min": [150.0, 150.0],
+      "f_mm_rev": [
+       {"d_mm": 5.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+       {"d_mm": 6.0, "nominal": 0.153, "range": [0.1147, 0.1913]},
+       {"d_mm": 8.0, "nominal": 0.2, "range": [0.15, 0.25]},
+       {"d_mm": 10.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+       {"d_mm": 12.0, "nominal": 0.28, "range": [0.21, 0.35]}
+      ],
+      "source": "dormer_drill",
+      "note": "R123 (90 deg) and R122 (120 deg) spotting drills, group N1.2, feed letter V: nominal value of the chart, range = +-25 % as the chart allows. Products from 5 mm."
+     }
+    },
+    "note": null
+   },
+   "kc11_n_mm2": 800,
+   "mc": 0.25,
+   "kc_source": "iscar_groups",
+   "kc_alternatives": [{"kc11_n_mm2": 650, "mc": 0.25, "source": "sandvik_materials"}],
+   "kc_note": "VDI group 22, wrought hardened, 100 HB. We take the higher of the two: it is on the safe side for power and force.",
+   "coolant": {
+    "preferred": ["flood", "mist"],
+    "allowed": ["air"],
+    "discouraged": ["dry"],
+    "forbidden": [],
+    "by_operation": {"finish": ["flood", "mist"], "tapping": ["flood", "mist"]},
+    "why": {
+     "en": "Fluid keeps aluminium from smearing on the cutting edge; on a router, mist or an air blast that clears the chips. Sandvik asks for fluid always in aluminium on one page, and on another for dry roughing in general and fluid when finishing aluminium.",
+     "es": "El líquido evita que el aluminio se pegue al filo; en un router, niebla o chorro de aire que saque la viruta. Sandvik pide líquido siempre en aluminio en una página y, en otra, desbastar en seco en general y usar líquido al acabar aluminio."
+    },
+    "source": ["sandvik_milling", "sandvik_dry", "datron_hsc", "helical_guide"]
+   },
+   "hazards": [
+    {
+     "en": "Chips cut again weld to the tool and break it: keep the slot clear.",
+     "es": "La viruta que se vuelve a cortar se suelda a la fresa y la rompe: mantén la ranura limpia.",
+     "source": "helical_guide"
+    }
+   ]
+  },
+  "al7075": {
+   "name": {"en": "Aluminium 7075-T6", "es": "Aluminio 7075-T6"},
+   "density_g_cm3": 2.8,
+   "density_source": "protolabs_7075b",
+   "density_note": null,
+   "hardness_hb": {"value": 150, "source": "protolabs_7075"},
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [349.0, 349.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0145, 0.0145]}],
+      "ap_xd": [0.12, 0.12],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 17500 rpm, 30 in/min, depth 0.03 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. Chart row is 6061; used for 7075 as an upper bound, no router maker row for 7075 was found.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 17500,
+      "feed_mm_min": 762.0,
+      "plunge_mm_min": 254.0,
+      "ap_mm": [0.76, 0.76]
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [182.9, 304.8],
+      "fz_mm": [
+       {"d_mm": 1.501, "range": [0.0508, 0.1016]},
+       {"d_mm": 1.587, "range": [0.0508, 0.1016]},
+       {"d_mm": 1.999, "range": [0.0508, 0.1016]},
+       {"d_mm": 2.383, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.0, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.175, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.97, "range": [0.0508, 0.1016]},
+       {"d_mm": 4.0, "range": [0.0508, 0.1016]},
+       {"d_mm": 4.762, "range": [0.0762, 0.1524]},
+       {"d_mm": 5.001, "range": [0.0762, 0.1524]},
+       {"d_mm": 5.999, "range": [0.0762, 0.1524]},
+       {"d_mm": 6.35, "range": [0.0762, 0.1524]},
+       {"d_mm": 7.145, "range": [0.0762, 0.1524]},
+       {"d_mm": 7.938, "range": [0.0762, 0.1524]},
+       {"d_mm": 8.001, "range": [0.1016, 0.2032]},
+       {"d_mm": 8.999, "range": [0.1016, 0.2032]},
+       {"d_mm": 9.525, "range": [0.1016, 0.2032]},
+       {"d_mm": 10.0, "range": [0.1016, 0.2032]},
+       {"d_mm": 11.999, "range": [0.1524, 0.254]},
+       {"d_mm": 12.7, "range": [0.2032, 0.3048]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "amana_oflute",
+      "note": "Feeds given at 18 000 rpm. 2xD: feed -25 %, 3xD: feed -50 %. Ap 1xD is a figure for industrial routers: on a hobby router start from the depth of the Shapeoko row. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 2,
+      "rpm": 18000
+     },
+     {
+      "use": "slot",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [138.0, 691.0],
+      "fz_mm": [
+       {"d_mm": 1.0, "range": [0.014, 0.025], "vc_m_min": [138.0, 138.0], "ap_mm": [0.4, 0.5]},
+       {"d_mm": 1.5, "range": [0.035, 0.055], "vc_m_min": [207.0, 207.0], "ap_mm": [0.5, 0.7]},
+       {"d_mm": 2.0, "range": [0.03, 0.08], "vc_m_min": [264.0, 264.0], "ap_mm": [0.4, 1.0]},
+       {"d_mm": 3.0, "range": [0.05, 0.12], "vc_m_min": [377.0, 377.0], "ap_mm": [0.3, 1.0]},
+       {"d_mm": 4.0, "range": [0.06, 0.12], "vc_m_min": [478.0, 478.0], "ap_mm": [0.4, 1.3]},
+       {"d_mm": 5.0, "range": [0.1, 0.12], "vc_m_min": [408.0, 408.0], "ap_mm": [0.3, 1.5]},
+       {"d_mm": 6.0, "range": [0.08, 0.14], "vc_m_min": [471.0, 471.0], "ap_mm": [0.1, 1.2]},
+       {"d_mm": 7.0, "range": [0.14, 0.14], "vc_m_min": [528.0, 528.0], "ap_mm": [0.7, 0.7]},
+       {"d_mm": 8.0, "range": [0.1, 0.15], "vc_m_min": [603.0, 603.0], "ap_mm": [0.3, 0.8]},
+       {"d_mm": 10.0, "range": [0.14, 0.16], "vc_m_min": [691.0, 691.0], "ap_mm": [0.5, 0.8]}
+      ],
+      "ap_xd": [0.02, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "datron_hsc",
+      "note": "Full cut, aluminium 200-400 N/mm2, rigid high-speed machine with a 1.8 kW spindle at 22 000-44 000 rpm; ap by diameter in ap_mm. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 3
+     },
+     {
+      "use": "rough",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [138.0, 691.0],
+      "fz_mm": [
+       {"d_mm": 1.0, "range": [0.01, 0.018], "vc_m_min": [138.0, 138.0], "ap_mm": [2.0, 3.0], "ae_mm": [0.1, 0.1]},
+       {"d_mm": 1.5, "range": [0.015, 0.035], "vc_m_min": [207.0, 207.0], "ap_mm": [2.0, 6.0], "ae_mm": [0.15, 0.2]},
+       {"d_mm": 2.0, "range": [0.04, 0.07], "vc_m_min": [264.0, 264.0], "ap_mm": [4.0, 14.0], "ae_mm": [0.1, 0.3]},
+       {"d_mm": 3.0, "range": [0.04, 0.09], "vc_m_min": [377.0, 377.0], "ap_mm": [4.0, 14.0], "ae_mm": [0.1, 0.5]},
+       {"d_mm": 4.0, "range": [0.04, 0.12], "vc_m_min": [478.0, 478.0], "ap_mm": [4.0, 19.0], "ae_mm": [0.2, 0.8]},
+       {"d_mm": 5.0, "range": [0.05, 0.12], "vc_m_min": [408.0, 408.0], "ap_mm": [7.0, 21.0], "ae_mm": [0.2, 0.7]},
+       {"d_mm": 6.0, "range": [0.03, 0.14], "vc_m_min": [471.0, 471.0], "ap_mm": [7.0, 29.0], "ae_mm": [0.1, 0.6]},
+       {"d_mm": 8.0, "range": [0.05, 0.14], "vc_m_min": [603.0, 603.0], "ap_mm": [13.0, 31.0], "ae_mm": [0.2, 0.6]},
+       {"d_mm": 10.0, "range": [0.05, 0.16], "vc_m_min": [691.0, 691.0], "ap_mm": [19.0, 39.0], "ae_mm": [0.1, 0.4]}
+      ],
+      "ap_xd": null,
+      "ae_xd": [0.01, 0.2],
+      "source": "datron_hsc",
+      "note": "Partial (trochoidal) cut: deep and narrow, ap and ae by diameter. Same rigid machine. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 2
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.194, "range": [0.01575, 0.01575]},
+       {"d_mm": 1.575, "range": [0.02083, 0.02083]},
+       {"d_mm": 1.981, "range": [0.02616, 0.02616]},
+       {"d_mm": 2.362, "range": [0.03124, 0.03124]},
+       {"d_mm": 3.175, "range": [0.04191, 0.04191]},
+       {"d_mm": 4.75, "range": [0.06274, 0.06274]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 7.925, "range": [0.10973, 0.10973]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17602, 0.17602]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_50010",
+      "note": "Uncoated, wrought 1xxx-8xxx in one row (6061 and 7075 not separated). For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00584, 0.00584]},
+       {"d_mm": 0.787, "range": [0.01219, 0.01219]},
+       {"d_mm": 1.194, "range": [0.01829, 0.01829]},
+       {"d_mm": 1.575, "range": [0.02413, 0.02413]},
+       {"d_mm": 1.981, "range": [0.03048, 0.03048]},
+       {"d_mm": 2.362, "range": [0.03632, 0.03632]},
+       {"d_mm": 3.175, "range": [0.04902, 0.04902]},
+       {"d_mm": 4.75, "range": [0.07315, 0.07315]},
+       {"d_mm": 6.35, "range": [0.09779, 0.09779]},
+       {"d_mm": 7.925, "range": [0.12827, 0.12827]},
+       {"d_mm": 9.525, "range": [0.15392, 0.15392]},
+       {"d_mm": 12.7, "range": [0.20549, 0.20549]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.5, 0.5],
+      "source": "harvey_50010",
+      "note": "Uncoated. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00635, 0.00635]},
+       {"d_mm": 0.787, "range": [0.01295, 0.01295]},
+       {"d_mm": 1.194, "range": [0.01981, 0.01981]},
+       {"d_mm": 1.575, "range": [0.02591, 0.02591]},
+       {"d_mm": 1.981, "range": [0.03277, 0.03277]},
+       {"d_mm": 2.362, "range": [0.03886, 0.03886]},
+       {"d_mm": 3.175, "range": [0.05232, 0.05232]},
+       {"d_mm": 4.75, "range": [0.07849, 0.07849]},
+       {"d_mm": 6.35, "range": [0.1049, 0.1049]},
+       {"d_mm": 7.925, "range": [0.13741, 0.13741]},
+       {"d_mm": 9.525, "range": [0.1651, 0.1651]},
+       {"d_mm": 12.7, "range": [0.21996, 0.21996]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_50010",
+      "note": "Uncoated. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "ball_nose",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.194, "range": [0.01575, 0.01575]},
+       {"d_mm": 1.575, "range": [0.02083, 0.02083]},
+       {"d_mm": 1.981, "range": [0.02616, 0.02616]},
+       {"d_mm": 2.362, "range": [0.03124, 0.03124]},
+       {"d_mm": 3.175, "range": [0.04191, 0.04191]},
+       {"d_mm": 4.75, "range": [0.06274, 0.06274]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 7.925, "range": [0.10973, 0.10973]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17602, 0.17602]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_54415",
+      "note": "Long-reach ball end mill, uncoated. Use the effective diameter at the depth of cut for Vc (rules.ball_effective_diameter). For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "ball_nose",
+      "flutes": null,
+      "vc_m_min": [304.8, 304.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00457, 0.00457]},
+       {"d_mm": 0.787, "range": [0.00965, 0.00965]},
+       {"d_mm": 1.194, "range": [0.01473, 0.01473]},
+       {"d_mm": 1.575, "range": [0.0193, 0.0193]},
+       {"d_mm": 1.981, "range": [0.02438, 0.02438]},
+       {"d_mm": 2.362, "range": [0.02921, 0.02921]},
+       {"d_mm": 3.175, "range": [0.03912, 0.03912]},
+       {"d_mm": 4.75, "range": [0.05842, 0.05842]},
+       {"d_mm": 6.35, "range": [0.07823, 0.07823]},
+       {"d_mm": 7.925, "range": [0.10262, 0.10262]},
+       {"d_mm": 9.525, "range": [0.12319, 0.12319]},
+       {"d_mm": 12.7, "range": [0.16434, 0.16434]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.4, 0.4],
+      "source": "harvey_54415",
+      "note": "Long-reach ball end mill, uncoated. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [100.6, 317.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03556, 0.03556], "vc_m_min": [100.6, 100.6]},
+       {"d_mm": 4.762, "range": [0.04826, 0.04826], "vc_m_min": [150.9, 150.9]},
+       {"d_mm": 6.35, "range": [0.06096, 0.06096], "vc_m_min": [201.2, 201.2]},
+       {"d_mm": 7.938, "range": [0.0889, 0.0889], "vc_m_min": [198.1, 198.1]},
+       {"d_mm": 9.525, "range": [0.10668, 0.10668], "vc_m_min": [237.7, 237.7]},
+       {"d_mm": 12.7, "range": [0.13208, 0.13208], "vc_m_min": [317.0, 317.0]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_2fl",
+      "note": "Speeds published for a spindle of about 10 000 rpm: the reference for a small mill. VDI group 22 (wrought, hardened, 100 HB). For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 0
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [100.6, 317.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.04572, 0.04572], "vc_m_min": [100.6, 100.6]},
+       {"d_mm": 4.762, "range": [0.0635, 0.0635], "vc_m_min": [150.9, 150.9]},
+       {"d_mm": 6.35, "range": [0.0762, 0.0762], "vc_m_min": [201.2, 201.2]},
+       {"d_mm": 7.938, "range": [0.11176, 0.11176], "vc_m_min": [198.1, 198.1]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208], "vc_m_min": [237.7, 237.7]},
+       {"d_mm": 12.7, "range": [0.16256, 0.16256], "vc_m_min": [317.0, 317.0]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.25, 0.5],
+      "source": "haas_2fl",
+      "note": "Side cutting, ap 1xD, ae 0.25xD up to 3/8 in and 0.5xD from 1/2 in. VDI group 22. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 0
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [130.0, 180.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0356, 0.0356], "vc_m_min": [136.0, 136.0]},
+       {"d_mm": 8.0, "range": [0.0559, 0.0559], "vc_m_min": [130.0, 130.0]},
+       {"d_mm": 10.0, "range": [0.061, 0.061], "vc_m_min": [152.4, 152.4]},
+       {"d_mm": 12.0, "range": [0.0711, 0.0711], "vc_m_min": [180.0, 180.0]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_hm42",
+      "note": "Speeds for 4 800-7 200 rpm: for a small mill of 8 000 rpm. VDI group 22. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [130.0, 180.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0356, 0.0356], "vc_m_min": [136.0, 136.0]},
+       {"d_mm": 8.0, "range": [0.0559, 0.0559], "vc_m_min": [130.0, 130.0]},
+       {"d_mm": 10.0, "range": [0.061, 0.061], "vc_m_min": [152.4, 152.4]},
+       {"d_mm": 12.0, "range": [0.0711, 0.0711], "vc_m_min": [180.0, 180.0]}
+      ],
+      "ap_xd": [0.0, 1.5],
+      "ae_xd": [0.5, 0.5],
+      "source": "haas_hm42",
+      "note": "Side cutting; 1.5xD is the maximum depth. VDI group 22. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02286, 0.03048]},
+       {"d_mm": 6.35, "range": [0.04572, 0.06096]},
+       {"d_mm": 9.525, "range": [0.06604, 0.09144]},
+       {"d_mm": 12.7, "range": [0.0889, 0.11938]}
+      ],
+      "ap_xd": [0.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "helical_param",
+      "note": "High-speed range: small tools cannot reach it, the source says to use the maximum rpm then, and 70 % of it for 1xD slots. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 3
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03048, 0.04064]},
+       {"d_mm": 6.35, "range": [0.05842, 0.08128]},
+       {"d_mm": 9.525, "range": [0.0889, 0.11938]},
+       {"d_mm": 12.7, "range": [0.11938, 0.16002]}
+      ],
+      "ap_xd": [0.0, 1.5],
+      "ae_xd": [0.3, 0.5],
+      "source": "helical_param",
+      "note": "Heavy roughing. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 3
+     },
+     {
+      "use": "finish",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [487.7, 731.5],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02286, 0.03048]},
+       {"d_mm": 6.35, "range": [0.04572, 0.06096]},
+       {"d_mm": 9.525, "range": [0.06604, 0.09144]},
+       {"d_mm": 12.7, "range": [0.0889, 0.11938]}
+      ],
+      "ap_xd": null,
+      "ae_xd": [0.03, 0.05],
+      "source": "helical_param",
+      "note": "Finishing: the whole flute length, 3-5 % of D wide. For wrought alloys above 400 N/mm2 (7075) DATRON p. 8 says to lower ap and ae by about 10-20 % at the same speed and feed: apply it to ap.",
+      "prefer": 3
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [321.9, 321.9],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.04572, 0.04572]},
+       {"d_mm": 4.0, "range": [0.08382, 0.08382]},
+       {"d_mm": 5.0, "range": [0.10414, 0.10414]},
+       {"d_mm": 6.0, "range": [0.127, 0.127]},
+       {"d_mm": 8.0, "range": [0.1524, 0.1524]},
+       {"d_mm": 10.0, "range": [0.18034, 0.18034]},
+       {"d_mm": 12.0, "range": [0.20574, 0.20574]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S207, ZrN coated, material group N1.3 (100-150 HB; 7075-T6 is 150 HB). Radial immersion >= 50 %; other depths: rules.slot_depth_factor and rules.chip_thinning.",
+      "prefer": 2
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [228.9, 228.9],
+      "fz_mm": [
+       {"d_mm": 2.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 3.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 4.0, "range": [0.03556, 0.03556]},
+       {"d_mm": 5.0, "range": [0.04318, 0.04318]},
+       {"d_mm": 6.0, "range": [0.05334, 0.05334]},
+       {"d_mm": 8.0, "range": [0.0635, 0.0635]},
+       {"d_mm": 10.0, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.0, "range": [0.0889, 0.0889]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S109, bright, general purpose, material group N1.3 (100-150 HB; 7075-T6 is 150 HB).",
+      "prefer": 4
+     },
+     {
+      "use": "face",
+      "machine_class": "mill",
+      "tool": "face_mill_insert",
+      "flutes": null,
+      "vc_m_min": [979.9, 1140.0],
+      "fz_mm": [{"d_mm": null, "range": [0.102, 0.203]}],
+      "ap_xd": null,
+      "ae_xd": [0.2, 1.0],
+      "source": "haas_hapn",
+      "note": "Indexable shell mill, grade HN25, wrought hardened 100 HB: finishing .004, medium .006, roughing .008 in. Lower Vc for ae/D 3/4-1, higher for 1/5. Feed does not depend on the diameter. A small mill does not reach this Vc: use its maximum rpm, within the limit of the cutter body.",
+      "prefer": 1
+     },
+     {
+      "use": "face",
+      "machine_class": "router",
+      "tool": "surfacing_bit",
+      "flutes": null,
+      "vc_m_min": null,
+      "fz_mm": [],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": null,
+      "note": "Not found: no published table for surfacing aluminium with a wide bit on a router. Face with an end mill, with the 'rough' or 'finish' rows.",
+      "prefer": 9
+     }
+    ],
+    "hss": [
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [61.0, 61.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 8.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 10.0, "range": [0.02286, 0.02286]},
+       {"d_mm": 12.0, "range": [0.02794, 0.02794]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C605, 37 deg helix for aluminium, group N1.3. Products from 1/4 in.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [182.9, 243.8],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0254, 0.0254]},
+       {"d_mm": 6.35, "range": [0.0508, 0.0508]},
+       {"d_mm": 9.525, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.7, "range": [0.1016, 0.1016]}
+      ],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "productivity_hss",
+      "note": "Uncoated HSS and cobalt, 'aluminum alloys' without grades. Twice the speed of Dormer: we take Dormer first. Not for 7075 as a first choice.",
+      "prefer": 2
+     },
+     {
+      "use": "finish",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 4,
+      "vc_m_min": [93.0, 111.3],
+      "fz_mm": [
+       {"d_mm": 6.35, "range": [0.02032, 0.02032]},
+       {"d_mm": 7.938, "range": [0.03556, 0.03556]},
+       {"d_mm": 9.525, "range": [0.04826, 0.04826]},
+       {"d_mm": 12.7, "range": [0.05588, 0.05588]}
+      ],
+      "ap_xd": [1.5, 1.5],
+      "ae_xd": [0.1, 0.1],
+      "source": "haas_cobalt",
+      "note": "Co8, side cutting, VDI group 22.",
+      "prefer": 1
+     }
+    ]
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [17.0, 21.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.024, "range": [0.018, 0.03]},
+      {"d_mm": 2.0, "nominal": 0.084, "range": [0.063, 0.105]},
+      {"d_mm": 3.0, "nominal": 0.135, "range": [0.1013, 0.1688]},
+      {"d_mm": 4.0, "nominal": 0.152, "range": [0.114, 0.19]},
+      {"d_mm": 5.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 6.0, "nominal": 0.197, "range": [0.1477, 0.2463]},
+      {"d_mm": 8.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+      {"d_mm": 10.0, "nominal": 0.298, "range": [0.2235, 0.3725]},
+      {"d_mm": 12.0, "nominal": 0.315, "range": [0.2363, 0.3937]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group N1.3, feed letter J: nominal value of the chart, range = +-25 % as the chart allows. The older Dormer chart (dormer_old) lists 7075 with 6061-T6 at 30-38 m/min: we take the newer and lower figure."
+    },
+    "carbide": {
+     "vc_m_min": [100.0, 100.0],
+     "f_mm_rev": [
+      {"d_mm": 3.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+      {"d_mm": 4.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 5.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 6.0, "nominal": 0.2, "range": [0.15, 0.25]},
+      {"d_mm": 8.0, "nominal": 0.26, "range": [0.195, 0.325]},
+      {"d_mm": 10.0, "nominal": 0.33, "range": [0.2475, 0.4125]},
+      {"d_mm": 12.0, "nominal": 0.38, "range": [0.285, 0.475]}
+     ],
+     "source": "dormer_drill",
+     "note": "R458 solid carbide 3xD, group N1.3, feed letter W: nominal value of the chart, range = +-25 % as the chart allows.",
+     "alternatives": [
+      {
+       "vc_m_min": [182.9, 182.9],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.01143, 0.01143]},
+        {"d_mm": 0.787, "range": [0.02362, 0.02362]},
+        {"d_mm": 1.194, "range": [0.03581, 0.03581]},
+        {"d_mm": 1.575, "range": [0.04724, 0.04724]},
+        {"d_mm": 1.981, "range": [0.05944, 0.05944]},
+        {"d_mm": 2.362, "range": [0.07087, 0.07087]},
+        {"d_mm": 3.175, "range": [0.09525, 0.09525]},
+        {"d_mm": 4.75, "range": [0.14249, 0.14249]},
+        {"d_mm": 6.35, "range": [0.1905, 0.1905]}
+       ],
+       "source": "harvey_20020",
+       "note": "Miniature carbide drills, wrought aluminium: the row for holes under 3 mm."
+      },
+      {
+       "vc_m_min": [182.9, 182.9],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.02007, 0.02007]},
+        {"d_mm": 0.787, "range": [0.04166, 0.04166]},
+        {"d_mm": 1.194, "range": [0.06299, 0.06299]},
+        {"d_mm": 1.575, "range": [0.08306, 0.08306]},
+        {"d_mm": 1.981, "range": [0.10465, 0.10465]},
+        {"d_mm": 2.362, "range": [0.12471, 0.12471]},
+        {"d_mm": 3.175, "range": [0.16764, 0.16764]},
+        {"d_mm": 4.75, "range": [0.2507, 0.2507]},
+        {"d_mm": 6.35, "range": [0.33528, 0.33528]},
+        {"d_mm": 9.525, "range": [0.50292, 0.50292]},
+        {"d_mm": 12.7, "range": [0.67056, 0.67056]}
+       ],
+       "source": "harvey_ava0150",
+       "high_performance": true,
+       "note": "High-performance drills for aluminium, 3-5xD: not for an ordinary drill, which the engine takes every drill for."
+      }
+     ]
+    }
+   },
+   "reaming": {
+    "hss_e": {"vc_m_min": [15, 15], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "carbide": {"vc_m_min": [40, 40], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.25}, {"to_mm": 16, "f": 0.30}, {"to_mm": 30, "f": 0.40}, {"to_mm": 50, "f": 0.50}], "source": "beck_reamers"},
+    "note": "Group N1.1, aluminium under 3 % Si, without internal coolant. Reference values: one speed and one feed for each range of diameters. The chart starts at \"<5\" and \">5\": 5 mm takes the lower one."
+   },
+   "tapping": {
+    "cutting": {"vc_m_min": [6.0, 7.0], "source": "dormer_thread", "note": "E000 spiral point 7, E002 spiral flute 6, group N1.3. Feed = pitch."},
+    "forming": {
+     "vc_m_min": [28.0, 28.0],
+     "source": "dormer_thread",
+     "note": "E292 gives 28 m/min for the group, but the source asks for an elongation of at least 10 % and 7075-T6 has 3-9 % (protolabs_7075): do not form threads in 7075.",
+     "recommended": false
+    },
+    "straight_flute_hss": {"vc_m_min": [8.0, 8.0], "source": "dormer_thread", "note": "E513, HSS straight flute hand and machine tap, group N1.3."},
+    "thread_milling": {
+     "vc_m_min": [200.0, 200.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group N1.3. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": {
+     "value": 75,
+     "source": "ufl_tap",
+     "note": "Column of the chart: 75 % for aluminium, brass and plastics, 50 % for steel, stainless and iron. The tap drills in 'threads' are those of the tap maker (nominal - pitch), the same for all materials."
+    }
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [210.0, 210.0],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.02, 0.02]},
+       {"d_mm": 6.0, "range": [0.043, 0.043]},
+       {"d_mm": 10.0, "range": [0.069, 0.069]},
+       {"d_mm": 12.0, "range": [0.076, 0.076]}
+      ],
+      "source": "haas_chamfer_mm",
+      "note": "Metric chamfer mills, wrought aluminium, VDI 21-22."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [243.8, 243.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00203, 0.00203]},
+       {"d_mm": 0.787, "range": [0.00432, 0.00432]},
+       {"d_mm": 1.194, "range": [0.00787, 0.00787]},
+       {"d_mm": 1.575, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.981, "range": [0.01295, 0.01295]},
+       {"d_mm": 2.362, "range": [0.01549, 0.01549]},
+       {"d_mm": 3.175, "range": [0.02108, 0.02108]},
+       {"d_mm": 4.75, "range": [0.03124, 0.03124]},
+       {"d_mm": 6.35, "range": [0.04191, 0.04191]},
+       {"d_mm": 9.525, "range": [0.06299, 0.06299]}
+      ],
+      "source": "harvey_58130",
+      "note": "Deburring chamfer cutter, non-ferrous, by the effective diameter where it cuts."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [335.3, 457.2],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.03048, 0.03048]},
+       {"d_mm": 6.35, "range": [0.08636, 0.08636]},
+       {"d_mm": 9.525, "range": [0.12192, 0.12192]},
+       {"d_mm": 12.7, "range": [0.16002, 0.16002]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Low-silicon aluminium. Radial 0.05-0.08xD, axial below 2xD."
+     },
+     {
+      "tool": "v_bit",
+      "vc_m_min": null,
+      "fz_mm": [{"d_mm": null, "range": [0.076, 0.178]}],
+      "source": "amana_vgroove",
+      "note": "Single-flute 18-45 deg V bits at 18 000 rpm; the chart has no aluminium figure for its 60 and 90 deg bits.",
+      "rpm": 18000
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [17.0, 17.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.092, "range": [0.069, 0.115]},
+       {"d_mm": 8.0, "nominal": 0.115, "range": [0.0863, 0.1438]},
+       {"d_mm": 10.0, "nominal": 0.14, "range": [0.105, 0.175]},
+       {"d_mm": 12.0, "nominal": 0.15, "range": [0.1125, 0.1875]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group N1.3, feed letter E: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": {
+      "vc_m_min": [100.0, 100.0],
+      "f_mm_rev": [
+       {"d_mm": 5.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+       {"d_mm": 6.0, "nominal": 0.153, "range": [0.1147, 0.1913]},
+       {"d_mm": 8.0, "nominal": 0.2, "range": [0.15, 0.25]},
+       {"d_mm": 10.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+       {"d_mm": 12.0, "nominal": 0.28, "range": [0.21, 0.35]}
+      ],
+      "source": "dormer_drill",
+      "note": "R123 (90 deg) and R122 (120 deg) spotting drills, group N1.3, feed letter V: nominal value of the chart, range = +-25 % as the chart allows. Products from 5 mm."
+     }
+    },
+    "note": null
+   },
+   "kc11_n_mm2": 800,
+   "mc": 0.25,
+   "kc_source": "iscar_groups",
+   "kc_alternatives": [{"kc11_n_mm2": 650, "mc": 0.25, "source": "sandvik_materials"}],
+   "kc_note": "Group of 100 HB; 7075-T6 has 150 HB and no value for that hardness was found: the real force may be higher.",
+   "coolant": {
+    "preferred": ["flood", "mist"],
+    "allowed": ["air"],
+    "discouraged": ["dry"],
+    "forbidden": [],
+    "by_operation": {"finish": ["flood", "mist"], "tapping": ["flood", "mist"]},
+    "why": {
+     "en": "Fluid keeps aluminium from smearing on the cutting edge; on a router, mist or an air blast that clears the chips. Sandvik asks for fluid always in aluminium on one page, and on another for dry roughing in general and fluid when finishing aluminium.",
+     "es": "El líquido evita que el aluminio se pegue al filo; en un router, niebla o chorro de aire que saque la viruta. Sandvik pide líquido siempre en aluminio en una página y, en otra, desbastar en seco en general y usar líquido al acabar aluminio."
+    },
+    "source": ["sandvik_milling", "sandvik_dry", "datron_hsc", "helical_guide"]
+   },
+   "hazards": [
+    {
+     "en": "Chips cut again weld to the tool and break it: keep the slot clear.",
+     "es": "La viruta que se vuelve a cortar se suelda a la fresa y la rompe: mantén la ranura limpia.",
+     "source": "helical_guide"
+    }
+   ]
+  },
+  "pom": {
+   "name": {"en": "Acetal (POM, Delrin)", "es": "Acetal (POM, Delrin)"},
+   "density_g_cm3": 1.41,
+   "density_source": "basf_pom",
+   "density_note": "Copolymer (Ultraform S1320). Homopolymer not checked.",
+   "hardness_hb": null,
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [409.0, 409.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0268, 0.0268]}],
+      "ap_xd": [0.32, 0.32],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 20500 rpm, 65 in/min, depth 0.08 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. Chart row: Delrin.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 20500,
+      "feed_mm_min": 1651.0,
+      "plunge_mm_min": 813.0,
+      "ap_mm": [2.03, 2.03]
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [243.8, 365.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.01524, 0.01524]},
+       {"d_mm": 0.787, "range": [0.03302, 0.03302]},
+       {"d_mm": 1.194, "range": [0.0508, 0.0508]},
+       {"d_mm": 1.575, "range": [0.06858, 0.06858]},
+       {"d_mm": 1.981, "range": [0.08382, 0.08382]},
+       {"d_mm": 2.362, "range": [0.1016, 0.1016]},
+       {"d_mm": 3.175, "range": [0.13716, 0.13716]},
+       {"d_mm": 4.75, "range": [0.2032, 0.2032]},
+       {"d_mm": 6.35, "range": [0.27178, 0.27178]},
+       {"d_mm": 7.925, "range": [0.28956, 0.28956]},
+       {"d_mm": 9.525, "range": [0.34798, 0.34798]},
+       {"d_mm": 12.7, "range": [0.46228, 0.46228]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_44862",
+      "note": "Acrylic, acetal, Delrin and nylon share the row. Downcut single flute.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": [243.8, 365.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.01778, 0.01778]},
+       {"d_mm": 0.787, "range": [0.0381, 0.0381]},
+       {"d_mm": 1.194, "range": [0.05842, 0.05842]},
+       {"d_mm": 1.575, "range": [0.07874, 0.07874]},
+       {"d_mm": 1.981, "range": [0.09652, 0.09652]},
+       {"d_mm": 2.362, "range": [0.11684, 0.11684]},
+       {"d_mm": 3.175, "range": [0.15748, 0.15748]},
+       {"d_mm": 4.75, "range": [0.23368, 0.23368]},
+       {"d_mm": 6.35, "range": [0.31242, 0.31242]},
+       {"d_mm": 7.925, "range": [0.33274, 0.33274]},
+       {"d_mm": 9.525, "range": [0.39878, 0.39878]},
+       {"d_mm": 12.7, "range": [0.5334, 0.5334]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.35, 0.35],
+      "source": "harvey_44862",
+      "note": "Acrylic, acetal, Delrin and nylon share the row. The source calls it profiling.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [243.8, 365.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.0127, 0.0127]},
+       {"d_mm": 0.787, "range": [0.0254, 0.0254]},
+       {"d_mm": 1.194, "range": [0.0381, 0.0381]},
+       {"d_mm": 1.575, "range": [0.0508, 0.0508]},
+       {"d_mm": 1.981, "range": [0.0635, 0.0635]},
+       {"d_mm": 2.362, "range": [0.0762, 0.0762]},
+       {"d_mm": 3.175, "range": [0.1016, 0.1016]},
+       {"d_mm": 4.75, "range": [0.1524, 0.1524]},
+       {"d_mm": 6.35, "range": [0.2032, 0.2032]},
+       {"d_mm": 7.925, "range": [0.2159, 0.2159]},
+       {"d_mm": 9.525, "range": [0.26162, 0.26162]},
+       {"d_mm": 12.7, "range": [0.34798, 0.34798]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_48608",
+      "note": "Acrylic, acetal, Delrin and nylon share the row. Upcut, 2 flutes.",
+      "prefer": 2
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [243.8, 365.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.01524, 0.01524]},
+       {"d_mm": 0.787, "range": [0.02794, 0.02794]},
+       {"d_mm": 1.194, "range": [0.04318, 0.04318]},
+       {"d_mm": 1.575, "range": [0.05842, 0.05842]},
+       {"d_mm": 1.981, "range": [0.07366, 0.07366]},
+       {"d_mm": 2.362, "range": [0.08636, 0.08636]},
+       {"d_mm": 3.175, "range": [0.11684, 0.11684]},
+       {"d_mm": 4.75, "range": [0.17526, 0.17526]},
+       {"d_mm": 6.35, "range": [0.23622, 0.23622]},
+       {"d_mm": 7.925, "range": [0.24892, 0.24892]},
+       {"d_mm": 9.525, "range": [0.29972, 0.29972]},
+       {"d_mm": 12.7, "range": [0.39878, 0.39878]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.35, 0.35],
+      "source": "harvey_48608",
+      "note": "Acrylic, acetal, Delrin and nylon share the row. Upcut, 2 flutes.",
+      "prefer": 2
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": 1,
+      "vc_m_min": null,
+      "fz_mm": [
+       {"d_mm": 1.587, "range": [0.0508, 0.1016]},
+       {"d_mm": 3.175, "range": [0.1524, 0.2032]},
+       {"d_mm": 4.762, "range": [0.2032, 0.254]},
+       {"d_mm": 6.35, "range": [0.254, 0.3048]},
+       {"d_mm": 9.525, "range": [0.254, 0.3048]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "onsrud_plastic",
+      "note": "Series 65-000, hard plastic. The sheet gives no cutting speed. 2xD: -25 %, 3xD: -50 %. If chips weld back, raise the feed or use a single-edge tool.",
+      "prefer": 3
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [335.9, 335.9],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.06096, 0.06096]},
+       {"d_mm": 4.0, "range": [0.10922, 0.10922]},
+       {"d_mm": 5.0, "range": [0.13716, 0.13716]},
+       {"d_mm": 6.0, "range": [0.17018, 0.17018]},
+       {"d_mm": 8.0, "range": [0.2032, 0.2032]},
+       {"d_mm": 10.0, "range": [0.23876, 0.23876]},
+       {"d_mm": 12.0, "range": [0.27686, 0.27686]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S207, ZrN coated, group N4.1 (thermoplastics; POM is not among the names listed).",
+      "prefer": 4
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "any",
+      "flutes": null,
+      "vc_m_min": [200.0, 400.0],
+      "fz_mm": [{"d_mm": null, "range": [0.0, 0.5]}],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "mcg_toolkit",
+      "note": "Maker of the POM stock: Vc 200-400 m/min, feed up to 0.5 mm per tooth, HSS or carbide. No finishing row of a tool maker was found: use the 'rough' row with a narrow cut.",
+      "prefer": 2
+     },
+     {
+      "use": "face",
+      "machine_class": "router",
+      "tool": "surfacing_bit",
+      "flutes": 2,
+      "vc_m_min": null,
+      "fz_mm": [{"d_mm": null, "range": [0.079, 0.127]}],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "amana_surfacing",
+      "note": "Column 'Plastic' (kind not named): RC-2251 .0031 in at 18 000 rpm, RC-2252 .0050 in at 14 300 rpm; at most 1/4 in per pass. The chart does not give the diameters; a shop lists the RC-2251 as 2 1/2 in (63.5 mm) and at most 16 000 rpm (burnstools.com), below the 18 000 of the chart: obey the marking on the tool.",
+      "prefer": 1,
+      "rpm": [14300, 18000],
+      "ap_mm": [0.0, 6.35]
+     }
+    ],
+    "hss": [
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [64.0, 64.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.01016, 0.01016]},
+       {"d_mm": 8.0, "range": [0.01524, 0.01524]},
+       {"d_mm": 10.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 12.0, "range": [0.02286, 0.02286]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C605, group N4.1 (thermoplastics; POM is not among the names listed). Products from 1/4 in.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [29.0, 29.0],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.00508, 0.00508]},
+       {"d_mm": 4.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 5.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 6.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 8.0, "range": [0.01016, 0.01016]},
+       {"d_mm": 10.0, "range": [0.01524, 0.01524]},
+       {"d_mm": 12.0, "range": [0.01778, 0.01778]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C600, group N4.1.",
+      "prefer": 2
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "any",
+      "flutes": null,
+      "vc_m_min": [200.0, 400.0],
+      "fz_mm": [{"d_mm": null, "range": [0.0, 0.5]}],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "mcg_toolkit",
+      "note": "Maker of the POM stock, HSS or carbide.",
+      "prefer": 3
+     }
+    ]
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [30.0, 30.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.021, "range": [0.0158, 0.0263]},
+      {"d_mm": 2.0, "nominal": 0.076, "range": [0.057, 0.095]},
+      {"d_mm": 3.0, "nominal": 0.119, "range": [0.0892, 0.1487]},
+      {"d_mm": 4.0, "nominal": 0.134, "range": [0.1005, 0.1675]},
+      {"d_mm": 5.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 6.0, "nominal": 0.173, "range": [0.1297, 0.2162]},
+      {"d_mm": 8.0, "nominal": 0.22, "range": [0.165, 0.275]},
+      {"d_mm": 10.0, "nominal": 0.265, "range": [0.1988, 0.3313]},
+      {"d_mm": 12.0, "nominal": 0.28, "range": [0.21, 0.35]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group N4.1, feed letter I: nominal value of the chart, range = +-25 % as the chart allows. POM is not among the names of the group (thermoplastics)."
+    },
+    "carbide": {
+     "vc_m_min": [152.4, 243.8],
+     "f_mm_rev": [
+      {"d_mm": 0.381, "range": [0.02032, 0.02032]},
+      {"d_mm": 0.787, "range": [0.04064, 0.04064]},
+      {"d_mm": 1.194, "range": [0.0635, 0.0635]},
+      {"d_mm": 1.575, "range": [0.08382, 0.08382]},
+      {"d_mm": 1.981, "range": [0.10414, 0.10414]},
+      {"d_mm": 2.362, "range": [0.12446, 0.12446]},
+      {"d_mm": 3.175, "range": [0.16764, 0.16764]},
+      {"d_mm": 4.75, "range": [0.25146, 0.25146]},
+      {"d_mm": 6.35, "range": [0.33528, 0.33528]}
+     ],
+     "source": "harvey_baa1250",
+     "note": "Row acrylic, acetal, Delrin, nylon.",
+     "alternatives": [
+      {
+       "vc_m_min": [50.0, 100.0],
+       "f_mm_rev": [{"d_mm": null, "range": [0.1, 0.3]}],
+       "source": "mcg_toolkit",
+       "note": "Maker of the POM stock, HSS or carbide, no diameter: slower and prudent, for holes from about 3 mm."
+      },
+      {
+       "vc_m_min": [75.0, 75.0],
+       "f_mm_rev": [
+        {"d_mm": 3.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+        {"d_mm": 4.0, "nominal": 0.325, "range": [0.2438, 0.4062]},
+        {"d_mm": 5.0, "nominal": 0.4, "range": [0.3, 0.5]},
+        {"d_mm": 6.0, "nominal": 0.533, "range": [0.3998, 0.6663]},
+        {"d_mm": 8.0, "nominal": 0.8, "range": [0.6, 1.0]},
+        {"d_mm": 10.0, "nominal": 1.0, "range": [0.75, 1.25]},
+        {"d_mm": 12.0, "nominal": 1.1, "range": [0.825, 1.375]}
+       ],
+       "source": "dormer_drill",
+       "note": "R520, group N4.1, feed letter Z. The feed is far above that of the stock maker (0.1-0.3 mm/rev): do not use it first."
+      }
+     ]
+    }
+   },
+   "reaming": {
+    "hss_e": {"vc_m_min": [25, 25], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "carbide": {"vc_m_min": [40, 40], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.25}, {"to_mm": 16, "f": 0.30}, {"to_mm": 30, "f": 0.40}, {"to_mm": 50, "f": 0.50}], "source": "beck_reamers"},
+    "note": "Group N4.1, thermoplastic, without internal coolant. Reference values: one speed and one feed for each range of diameters. The chart starts at \"<5\" and \">5\": 5 mm takes the lower one."
+   },
+   "tapping": {
+    "cutting": {"vc_m_min": [22.0, 22.0], "source": "dormer_thread", "note": "E000 spiral point, group N4.1. Feed = pitch."},
+    "forming": null,
+    "straight_flute_hss": null,
+    "thread_milling": {
+     "vc_m_min": [290.0, 290.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group N4.1. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": {
+     "value": 75,
+     "source": "ufl_tap",
+     "note": "Column of the chart: 75 % for aluminium, brass and plastics, 50 % for steel, stainless and iron. The tap drills in 'threads' are those of the tap maker (nominal - pitch), the same for all materials."
+    }
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [152.4, 243.8],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.04572, 0.04572]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 9.525, "range": [0.10922, 0.10922]},
+       {"d_mm": 12.7, "range": [0.13462, 0.13462]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Plastics. Radial 0.05-0.08xD, axial below 2xD."
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [30.0, 30.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.109, "range": [0.0818, 0.1363]},
+       {"d_mm": 8.0, "nominal": 0.138, "range": [0.1035, 0.1725]},
+       {"d_mm": 10.0, "nominal": 0.165, "range": [0.1237, 0.2063]},
+       {"d_mm": 12.0, "nominal": 0.178, "range": [0.1335, 0.2225]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group N4.1, feed letter F: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": {
+      "vc_m_min": [60.0, 60.0],
+      "f_mm_rev": [
+       {"d_mm": 5.0, "nominal": 0.21, "range": [0.1575, 0.2625]},
+       {"d_mm": 6.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+       {"d_mm": 8.0, "nominal": 0.33, "range": [0.2475, 0.4125]},
+       {"d_mm": 10.0, "nominal": 0.42, "range": [0.315, 0.525]},
+       {"d_mm": 12.0, "nominal": 0.48, "range": [0.36, 0.6]}
+      ],
+      "source": "dormer_drill",
+      "note": "R123 (90 deg) and R122 (120 deg) spotting drills, group N4.1, feed letter X: nominal value of the chart, range = +-25 % as the chart allows. Products from 5 mm."
+     }
+    },
+    "note": null
+   },
+   "kc11_n_mm2": null,
+   "mc": null,
+   "kc_source": null,
+   "kc_alternatives": [],
+   "kc_note": "Not found: the ISCAR table gives no value for plastics. Do not estimate power for POM.",
+   "coolant": {
+    "preferred": ["air"],
+    "allowed": ["dry", "mist", "flood"],
+    "discouraged": [],
+    "forbidden": [],
+    "by_operation": {"drilling": ["air", "mist", "flood"]},
+    "why": {
+     "en": "Cutting fluid is seldom needed; air clears the chips and cools. When drilling fast, water or cutting oil lowers the heat; if dry, withdraw the drill now and then.",
+     "es": "Casi nunca hace falta líquido; el aire saca la viruta y enfría. Al taladrar deprisa, agua o aceite de corte bajan el calor; en seco, saca la broca de vez en cuando."
+    },
+    "source": ["dupont_delrin", "mcg_toolkit"]
+   },
+   "hazards": [
+    {
+     "en": "Do not overheat: above 230 °C the resin breaks down and gives off formaldehyde. Sharp tool, high feed, no rubbing.",
+     "es": "No lo sobrecalientes: por encima de 230 °C la resina se descompone y suelta formaldehído. Herramienta afilada, avance alto y sin rozar.",
+     "source": "sds_delrin"
+    },
+    {"en": "Chips burn: do not let them pile up.", "es": "La viruta arde: no dejes que se acumule.", "source": "dupont_delrin"}
+   ]
+  },
+  "brass": {
+   "name": {"en": "Free-machining brass (CuZn39Pb3, 360)", "es": "Latón de mecanizado (CuZn39Pb3, 360)"},
+   "density_g_cm3": 8.47,
+   "density_source": ["copper_385", "copper_360"],
+   "density_note": "C38500 8.47, C36000 8.5 (specific gravity).",
+   "hardness_hb": null,
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [359.0, 359.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0118, 0.0118]}],
+      "ap_xd": [0.08, 0.08],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 18000 rpm, 25 in/min, depth 0.02 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. Chart row: 360 brass.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 18000,
+      "feed_mm_min": 635.0,
+      "plunge_mm_min": 279.0,
+      "ap_mm": [0.51, 0.51]
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [152.4, 152.4],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00406, 0.00406]},
+       {"d_mm": 0.787, "range": [0.00838, 0.00838]},
+       {"d_mm": 1.194, "range": [0.0127, 0.0127]},
+       {"d_mm": 1.575, "range": [0.01651, 0.01651]},
+       {"d_mm": 1.981, "range": [0.02083, 0.02083]},
+       {"d_mm": 2.362, "range": [0.02489, 0.02489]},
+       {"d_mm": 3.175, "range": [0.03353, 0.03353]},
+       {"d_mm": 4.75, "range": [0.05004, 0.05004]},
+       {"d_mm": 6.35, "range": [0.06706, 0.06706]},
+       {"d_mm": 7.925, "range": [0.08788, 0.08788]},
+       {"d_mm": 9.525, "range": [0.10566, 0.10566]},
+       {"d_mm": 12.7, "range": [0.14072, 0.14072]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_50010",
+      "note": "Brass C2xxxx-C4xxxx (C36000 is in the row), uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [152.4, 152.4],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00457, 0.00457]},
+       {"d_mm": 0.787, "range": [0.00965, 0.00965]},
+       {"d_mm": 1.194, "range": [0.01473, 0.01473]},
+       {"d_mm": 1.575, "range": [0.0193, 0.0193]},
+       {"d_mm": 1.981, "range": [0.02438, 0.02438]},
+       {"d_mm": 2.362, "range": [0.02921, 0.02921]},
+       {"d_mm": 3.175, "range": [0.03912, 0.03912]},
+       {"d_mm": 4.75, "range": [0.05842, 0.05842]},
+       {"d_mm": 6.35, "range": [0.07823, 0.07823]},
+       {"d_mm": 7.925, "range": [0.10262, 0.10262]},
+       {"d_mm": 9.525, "range": [0.12319, 0.12319]},
+       {"d_mm": 12.7, "range": [0.16434, 0.16434]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.5, 0.5],
+      "source": "harvey_50010",
+      "note": "Uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [152.4, 152.4],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.194, "range": [0.01575, 0.01575]},
+       {"d_mm": 1.575, "range": [0.02083, 0.02083]},
+       {"d_mm": 1.981, "range": [0.02616, 0.02616]},
+       {"d_mm": 2.362, "range": [0.03124, 0.03124]},
+       {"d_mm": 3.175, "range": [0.04191, 0.04191]},
+       {"d_mm": 4.75, "range": [0.06274, 0.06274]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 7.925, "range": [0.10973, 0.10973]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17602, 0.17602]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_50010",
+      "note": "Uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "ball_nose",
+      "flutes": null,
+      "vc_m_min": [152.4, 152.4],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00406, 0.00406]},
+       {"d_mm": 0.787, "range": [0.00838, 0.00838]},
+       {"d_mm": 1.194, "range": [0.0127, 0.0127]},
+       {"d_mm": 1.575, "range": [0.01651, 0.01651]},
+       {"d_mm": 1.981, "range": [0.02083, 0.02083]},
+       {"d_mm": 2.362, "range": [0.02489, 0.02489]},
+       {"d_mm": 3.175, "range": [0.03353, 0.03353]},
+       {"d_mm": 4.75, "range": [0.05004, 0.05004]},
+       {"d_mm": 6.35, "range": [0.06706, 0.06706]},
+       {"d_mm": 7.925, "range": [0.08788, 0.08788]},
+       {"d_mm": 9.525, "range": [0.10566, 0.10566]},
+       {"d_mm": 12.7, "range": [0.14072, 0.14072]}
+      ],
+      "ap_xd": [0.5, 1.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_54415",
+      "note": "Long-reach ball end mill, uncoated.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [335.9, 335.9],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.03302, 0.03302]},
+       {"d_mm": 4.0, "range": [0.06096, 0.06096]},
+       {"d_mm": 5.0, "range": [0.07874, 0.07874]},
+       {"d_mm": 6.0, "range": [0.09652, 0.09652]},
+       {"d_mm": 8.0, "range": [0.1143, 0.1143]},
+       {"d_mm": 10.0, "range": [0.13462, 0.13462]},
+       {"d_mm": 12.0, "range": [0.15494, 0.15494]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S207, ZrN coated, group N3.1 (free-cutting copper alloys; the catalogue names CuZn39Pb3).",
+      "prefer": 2
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [256.9, 256.9],
+      "fz_mm": [
+       {"d_mm": 2.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 3.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 4.0, "range": [0.03556, 0.03556]},
+       {"d_mm": 5.0, "range": [0.04318, 0.04318]},
+       {"d_mm": 6.0, "range": [0.05334, 0.05334]},
+       {"d_mm": 8.0, "range": [0.0635, 0.0635]},
+       {"d_mm": 10.0, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.0, "range": [0.0889, 0.0889]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S109, bright, group N3.1.",
+      "prefer": 3
+     },
+     {
+      "use": "face",
+      "machine_class": "mill",
+      "tool": "face_mill_insert",
+      "flutes": null,
+      "vc_m_min": [139.9, 160.0],
+      "fz_mm": [{"d_mm": null, "range": [0.102, 0.178]}],
+      "ap_xd": null,
+      "ae_xd": [0.2, 1.0],
+      "source": "haas_hapn",
+      "note": "Grade HN25, free-cutting copper alloys, Pb > 1 %, 110 HB: finishing .004, medium .005, roughing .007 in.",
+      "prefer": 1
+     }
+    ],
+    "hss": [
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [29.0, 29.0],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.00508, 0.00508]},
+       {"d_mm": 4.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 5.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 6.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 8.0, "range": [0.01016, 0.01016]},
+       {"d_mm": 10.0, "range": [0.01524, 0.01524]},
+       {"d_mm": 12.0, "range": [0.01778, 0.01778]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C600, group N3.1 (CuZn39Pb3).",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [91.4, 121.9],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0254, 0.0254]},
+       {"d_mm": 6.35, "range": [0.0508, 0.0508]},
+       {"d_mm": 9.525, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.7, "range": [0.0889, 0.0889]}
+      ],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "productivity_hss",
+      "note": "Row 'Brass/Bronze'. Three to four times the speed of Dormer C600: upper bound.",
+      "prefer": 2
+     }
+    ]
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [56.0, 59.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.02, "range": [0.015, 0.025]},
+      {"d_mm": 2.0, "nominal": 0.066, "range": [0.0495, 0.0825]},
+      {"d_mm": 3.0, "nominal": 0.102, "range": [0.0765, 0.1275]},
+      {"d_mm": 4.0, "nominal": 0.116, "range": [0.087, 0.145]},
+      {"d_mm": 5.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+      {"d_mm": 6.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 8.0, "nominal": 0.19, "range": [0.1425, 0.2375]},
+      {"d_mm": 10.0, "nominal": 0.228, "range": [0.171, 0.285]},
+      {"d_mm": 12.0, "nominal": 0.243, "range": [0.1822, 0.3037]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group N3.1, feed letter H: nominal value of the chart, range = +-25 % as the chart allows."
+    },
+    "carbide": {
+     "vc_m_min": [298.0, 298.0],
+     "f_mm_rev": [
+      {"d_mm": 3.0, "nominal": 0.1, "range": [0.075, 0.125]},
+      {"d_mm": 4.0, "nominal": 0.115, "range": [0.0863, 0.1438]},
+      {"d_mm": 5.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+      {"d_mm": 6.0, "nominal": 0.153, "range": [0.1147, 0.1913]},
+      {"d_mm": 8.0, "nominal": 0.2, "range": [0.15, 0.25]},
+      {"d_mm": 10.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+      {"d_mm": 12.0, "nominal": 0.28, "range": [0.21, 0.35]}
+     ],
+     "source": "dormer_drill",
+     "note": "R458 solid carbide 3xD, group N3.1, feed letter V: nominal value of the chart, range = +-25 % as the chart allows.",
+     "alternatives": [
+      {
+       "vc_m_min": [114.3, 114.3],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.00914, 0.00914]},
+        {"d_mm": 0.787, "range": [0.0188, 0.0188]},
+        {"d_mm": 1.194, "range": [0.0287, 0.0287]},
+        {"d_mm": 1.575, "range": [0.03785, 0.03785]},
+        {"d_mm": 1.981, "range": [0.0475, 0.0475]},
+        {"d_mm": 2.362, "range": [0.05664, 0.05664]},
+        {"d_mm": 3.175, "range": [0.0762, 0.0762]},
+        {"d_mm": 4.75, "range": [0.11405, 0.11405]},
+        {"d_mm": 6.35, "range": [0.1524, 0.1524]}
+       ],
+       "source": "harvey_20020",
+       "note": "Miniature carbide drills, brass C2xxxx-C4xxxx: the row for holes under 3 mm, and the prudent one."
+      }
+     ]
+    }
+   },
+   "reaming": {
+    "hss_e": {"vc_m_min": [20, 20], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "carbide": {"vc_m_min": [30, 30], "f_mm_rev": [{"to_mm": 5, "f": 0.15}, {"to_mm": 8, "f": 0.20}, {"to_mm": 12, "f": 0.25}, {"to_mm": 16, "f": 0.30}, {"to_mm": 30, "f": 0.40}, {"to_mm": 50, "f": 0.50}], "source": "beck_reamers"},
+    "note": "Group N2.3, brass and bronze, without internal coolant. Reference values: one speed and one feed for each range of diameters. The chart starts at \"<5\" and \">5\": 5 mm takes the lower one."
+   },
+   "tapping": {
+    "cutting": {"vc_m_min": [21.0, 44.0], "source": "dormer_thread", "note": "E200 straight flute 21, E000 spiral point 44, group N3.1. Feed = pitch."},
+    "forming": {
+     "vc_m_min": [36.0, 36.0],
+     "source": "dormer_thread",
+     "note": "E292. Check the elongation of your bar: the source asks for at least 10 %, and leaded brass is short-chipping.",
+     "recommended": true
+    },
+    "straight_flute_hss": {"vc_m_min": [17.0, 17.0], "source": "dormer_thread", "note": "E513, HSS straight flute hand and machine tap, group N3.1."},
+    "thread_milling": {
+     "vc_m_min": [610.0, 610.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group N3.1. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": {
+     "value": 75,
+     "source": "ufl_tap",
+     "note": "Column of the chart: 75 % for aluminium, brass and plastics, 50 % for steel, stainless and iron. The tap drills in 'threads' are those of the tap maker (nominal - pitch), the same for all materials."
+    }
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [121.9, 182.9],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02794, 0.02794]},
+       {"d_mm": 6.35, "range": [0.0381, 0.0381]},
+       {"d_mm": 9.525, "range": [0.05334, 0.05334]},
+       {"d_mm": 12.7, "range": [0.07112, 0.07112]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Brass and copper. Radial 0.05-0.08xD, axial below 2xD."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [243.8, 243.8],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00203, 0.00203]},
+       {"d_mm": 0.787, "range": [0.00432, 0.00432]},
+       {"d_mm": 1.194, "range": [0.00787, 0.00787]},
+       {"d_mm": 1.575, "range": [0.01041, 0.01041]},
+       {"d_mm": 1.981, "range": [0.01295, 0.01295]},
+       {"d_mm": 2.362, "range": [0.01549, 0.01549]},
+       {"d_mm": 3.175, "range": [0.02108, 0.02108]},
+       {"d_mm": 4.75, "range": [0.03124, 0.03124]},
+       {"d_mm": 6.35, "range": [0.04191, 0.04191]},
+       {"d_mm": 9.525, "range": [0.06299, 0.06299]}
+      ],
+      "source": "harvey_58130",
+      "note": "Deburring chamfer cutter, non-ferrous."
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [56.0, 56.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.078, "range": [0.0585, 0.0975]},
+       {"d_mm": 8.0, "nominal": 0.098, "range": [0.0735, 0.1225]},
+       {"d_mm": 10.0, "nominal": 0.119, "range": [0.0892, 0.1487]},
+       {"d_mm": 12.0, "nominal": 0.13, "range": [0.0975, 0.1625]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group N3.1, feed letter D: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": {
+      "vc_m_min": [423.0, 423.0],
+      "f_mm_rev": [
+       {"d_mm": 5.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+       {"d_mm": 6.0, "nominal": 0.153, "range": [0.1147, 0.1913]},
+       {"d_mm": 8.0, "nominal": 0.2, "range": [0.15, 0.25]},
+       {"d_mm": 10.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+       {"d_mm": 12.0, "nominal": 0.28, "range": [0.21, 0.35]}
+      ],
+      "source": "dormer_drill",
+      "note": "R123 (90 deg) and R122 (120 deg) spotting drills, group N3.1, feed letter V: nominal value of the chart, range = +-25 % as the chart allows. Products from 5 mm."
+     }
+    },
+    "note": null
+   },
+   "kc11_n_mm2": 700,
+   "mc": 0.27,
+   "kc_source": "iscar_groups",
+   "kc_alternatives": [{"kc11_n_mm2": 550, "mc": 0.25, "source": "sandvik_materials"}],
+   "kc_note": "Free-cutting copper alloys, Pb > 1 %. We take the higher.",
+   "coolant": {
+    "preferred": ["flood", "mist"],
+    "allowed": ["air"],
+    "discouraged": [],
+    "forbidden": [],
+    "by_operation": {"tapping": ["flood"]},
+    "why": {
+     "en": "Soluble oil in the only table found, a secondary copy that cites no source; no tool maker's statement on brass was read, so dry cutting is neither confirmed nor excluded.",
+     "es": "Taladrina en la única tabla encontrada, una copia secundaria que no cita fuente; no se ha leído qué dice un fabricante sobre el latón, así que cortar en seco no está ni confirmado ni descartado."
+    },
+    "source": ["fluids_copy"]
+   },
+   "hazards": []
+  },
+  "steel": {
+   "name": {"en": "Mild steel (S235, 1018)", "es": "Acero suave (S235, 1018)"},
+   "density_g_cm3": 7.87,
+   "density_source": "quickparts_1018",
+   "density_note": "AISI 1018; S235 not checked.",
+   "hardness_hb": {"value": 126, "source": "quickparts_1018"},
+   "milling": {
+    "carbide": [
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [152.0, 168.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.016, 0.016]},
+       {"d_mm": 10.0, "range": [0.038, 0.038]},
+       {"d_mm": 12.0, "range": [0.047, 0.047]},
+       {"d_mm": 16.0, "range": [0.053, 0.053]}
+      ],
+      "ap_xd": [0.0, 0.8],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_htpm",
+      "note": "Coated high-performance end mill, steel 125-270 HB. Vc 152 for 6 mm, 168 from 10 mm. 0.8xD is the maximum depth.",
+      "prefer": 2
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [152.0, 168.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.016, 0.016]},
+       {"d_mm": 10.0, "range": [0.038, 0.038]},
+       {"d_mm": 12.0, "range": [0.047, 0.047]},
+       {"d_mm": 16.0, "range": [0.053, 0.053]}
+      ],
+      "ap_xd": [0.0, 1.2],
+      "ae_xd": [0.5, 0.5],
+      "source": "haas_htpm",
+      "note": "Side cutting. 1.2xD is the maximum depth.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [84.0, 84.0],
+      "fz_mm": [
+       {"d_mm": 6.0, "range": [0.03048, 0.03048]},
+       {"d_mm": 10.0, "range": [0.04826, 0.04826]},
+       {"d_mm": 12.0, "range": [0.05842, 0.05842]},
+       {"d_mm": 16.0, "range": [0.08128, 0.08128]}
+      ],
+      "ap_xd": [0.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "haas_htm",
+      "note": "Steel 125-270 HB. 1xD is the maximum depth.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [77.1, 77.1],
+      "fz_mm": [
+       {"d_mm": 2.0, "range": [0.0127, 0.0127]},
+       {"d_mm": 3.0, "range": [0.01778, 0.01778]},
+       {"d_mm": 4.0, "range": [0.03556, 0.03556]},
+       {"d_mm": 5.0, "range": [0.04318, 0.04318]},
+       {"d_mm": 6.0, "range": [0.05334, 0.05334]},
+       {"d_mm": 8.0, "range": [0.0635, 0.0635]},
+       {"d_mm": 10.0, "range": [0.0762, 0.0762]},
+       {"d_mm": 12.0, "range": [0.0889, 0.0889]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "S109, bright (uncoated), group P2.1 (< 0.25 % C, < 180 HB): the only table read that covers steel from 2 mm. Radial immersion >= 50 %.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [106.7, 152.4],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00584, 0.00584]},
+       {"d_mm": 0.787, "range": [0.01194, 0.01194]},
+       {"d_mm": 1.194, "range": [0.01803, 0.01803]},
+       {"d_mm": 1.575, "range": [0.02362, 0.02362]},
+       {"d_mm": 1.981, "range": [0.02972, 0.02972]},
+       {"d_mm": 2.362, "range": [0.03556, 0.03556]},
+       {"d_mm": 3.175, "range": [0.04775, 0.04775]},
+       {"d_mm": 4.75, "range": [0.07137, 0.07137]},
+       {"d_mm": 6.35, "range": [0.09525, 0.09525]},
+       {"d_mm": 7.925, "range": [0.12471, 0.12471]},
+       {"d_mm": 9.525, "range": [0.15011, 0.15011]},
+       {"d_mm": 12.7, "range": [0.20015, 0.20015]}
+      ],
+      "ap_xd": [0.5, 3.0],
+      "ae_xd": [0.0, 0.1],
+      "source": "harvey_921922",
+      "note": "Free-machining and low-carbon steels 10xx-1030: 500 SFM at 100-125 HBn, 425 at 125-150, 400 at 150-175, 375 at 175-200, 350 at 200-225. Coated finisher, less than 0.1xD wide.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 4,
+      "vc_m_min": [150.0, 150.0],
+      "fz_mm": [{"d_mm": 10.0, "range": [0.09, 0.09]}, {"d_mm": 12.0, "range": [0.09, 0.09]}, {"d_mm": 16.0, "range": [0.1, 0.1]}],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.2, 0.2],
+      "source": "mitsubishi_imx",
+      "note": "Mild steel ASTM A36 / AISI 1010, overhang 3xD, rigid machine.",
+      "prefer": 3
+     },
+     {
+      "use": "slot",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 4,
+      "vc_m_min": [100.0, 100.0],
+      "fz_mm": [{"d_mm": 10.0, "range": [0.04, 0.04]}, {"d_mm": 12.0, "range": [0.05, 0.05]}, {"d_mm": 16.0, "range": [0.07, 0.07]}],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [1.0, 1.0],
+      "source": "mitsubishi_imx",
+      "note": "Mild steel, rigid machine.",
+      "prefer": 3
+     },
+     {
+      "use": "face",
+      "machine_class": "mill",
+      "tool": "face_mill_insert",
+      "flutes": null,
+      "vc_m_min": [220.1, 285.0],
+      "fz_mm": [{"d_mm": null, "range": [0.127, 0.229]}],
+      "ap_xd": null,
+      "ae_xd": [0.2, 1.0],
+      "source": "haas_hapn",
+      "note": "Unalloyed steel 0.15 % C, 125 HB: grade HMP20 722-837 SFM, HP30 804-935 SFM; finishing .005, medium .007, roughing .009 in.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [349.0, 349.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0058, 0.0058]}],
+      "ap_xd": [0.08, 0.08],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 17500 rpm, 12 in/min, depth 0.02 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. The chart says 'use coolant'. This Vc is well above what tool makers publish for uncoated carbide in mild steel (Dormer S109: 77 m/min): short tool life. Steel on a router is possible, not recommended.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 17500,
+      "feed_mm_min": 305.0,
+      "plunge_mm_min": 127.0,
+      "ap_mm": [0.51, 0.51]
+     }
+    ],
+    "hss": [
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [25.9, 25.9],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.00508, 0.00508]},
+       {"d_mm": 4.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 5.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 6.0, "range": [0.00762, 0.00762]},
+       {"d_mm": 8.0, "range": [0.01016, 0.01016]},
+       {"d_mm": 10.0, "range": [0.01524, 0.01524]},
+       {"d_mm": 12.0, "range": [0.01778, 0.01778]}
+      ],
+      "ap_xd": [0.5, 0.5],
+      "ae_xd": [0.5, 1.0],
+      "source": "dormer_mill",
+      "note": "C600, group P2.1.",
+      "prefer": 1
+     },
+     {
+      "use": "general",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [45.7, 61.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0254, 0.0254]},
+       {"d_mm": 6.35, "range": [0.0381, 0.0381]},
+       {"d_mm": 9.525, "range": [0.0508, 0.0508]},
+       {"d_mm": 12.7, "range": [0.0635, 0.0635]}
+      ],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "productivity_hss",
+      "note": "Row low carbon (A36, 1018, 1020). Twice the speed of Dormer C600.",
+      "prefer": 2
+     },
+     {
+      "use": "finish",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": 4,
+      "vc_m_min": [33.5, 36.6],
+      "fz_mm": [
+       {"d_mm": 6.35, "range": [0.0254, 0.0254]},
+       {"d_mm": 7.938, "range": [0.03556, 0.03556]},
+       {"d_mm": 9.525, "range": [0.04572, 0.04572]},
+       {"d_mm": 12.7, "range": [0.0635, 0.0635]}
+      ],
+      "ap_xd": [1.5, 1.5],
+      "ae_xd": [0.1, 0.1],
+      "source": "haas_cobalt",
+      "note": "Co8, side cutting, VDI group 1 (0.15 % C, 125 HB).",
+      "prefer": 1
+     }
+    ]
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [28.0, 40.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.024, "range": [0.018, 0.03]},
+      {"d_mm": 2.0, "nominal": 0.084, "range": [0.063, 0.105]},
+      {"d_mm": 3.0, "nominal": 0.135, "range": [0.1013, 0.1688]},
+      {"d_mm": 4.0, "nominal": 0.152, "range": [0.114, 0.19]},
+      {"d_mm": 5.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 6.0, "nominal": 0.197, "range": [0.1477, 0.2463]},
+      {"d_mm": 8.0, "nominal": 0.25, "range": [0.1875, 0.3125]},
+      {"d_mm": 10.0, "nominal": 0.298, "range": [0.2235, 0.3725]},
+      {"d_mm": 12.0, "nominal": 0.315, "range": [0.2363, 0.3937]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group P2.1, feed letter J: nominal value of the chart, range = +-25 % as the chart allows."
+    },
+    "carbide": {
+     "vc_m_min": [102.0, 122.0],
+     "f_mm_rev": [
+      {"d_mm": 3.0, "nominal": 0.13, "range": [0.0975, 0.1625]},
+      {"d_mm": 4.0, "nominal": 0.15, "range": [0.1125, 0.1875]},
+      {"d_mm": 5.0, "nominal": 0.17, "range": [0.1275, 0.2125]},
+      {"d_mm": 6.0, "nominal": 0.2, "range": [0.15, 0.25]},
+      {"d_mm": 8.0, "nominal": 0.26, "range": [0.195, 0.325]},
+      {"d_mm": 10.0, "nominal": 0.33, "range": [0.2475, 0.4125]},
+      {"d_mm": 12.0, "nominal": 0.38, "range": [0.285, 0.475]}
+     ],
+     "source": "dormer_drill",
+     "note": "R520 stub (102 m/min; its own feed letter is X) and R458 3xD (122 m/min); feed of R458, group P2.1, feed letter W: nominal value of the chart, range = +-25 % as the chart allows.",
+     "alternatives": [
+      {
+       "vc_m_min": [73.2, 73.2],
+       "f_mm_rev": [
+        {"d_mm": 0.381, "range": [0.00991, 0.00991]},
+        {"d_mm": 0.787, "range": [0.02057, 0.02057]},
+        {"d_mm": 1.194, "range": [0.03124, 0.03124]},
+        {"d_mm": 1.575, "range": [0.0414, 0.0414]},
+        {"d_mm": 1.981, "range": [0.05207, 0.05207]},
+        {"d_mm": 2.362, "range": [0.06198, 0.06198]},
+        {"d_mm": 3.175, "range": [0.08331, 0.08331]},
+        {"d_mm": 4.75, "range": [0.12471, 0.12471]},
+        {"d_mm": 6.35, "range": [0.16662, 0.16662]}
+       ],
+       "source": "harvey_20020",
+       "note": "Miniature carbide drills, free machining and low carbon steels (10xx-1029), 240 SFM: the row for holes under 3 mm. The chart gives it at 29-37 Rc, harder than S235 or 1018: on the careful side."
+      }
+     ]
+    }
+   },
+   "reaming": {
+    "hss_e": {"vc_m_min": [12, 12], "f_mm_rev": [{"to_mm": 5, "f": 0.10}, {"to_mm": 8, "f": 0.15}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "carbide": {"vc_m_min": [20, 20], "f_mm_rev": [{"to_mm": 5, "f": 0.10}, {"to_mm": 8, "f": 0.15}, {"to_mm": 12, "f": 0.20}, {"to_mm": 16, "f": 0.25}, {"to_mm": 30, "f": 0.30}, {"to_mm": 50, "f": 0.40}], "source": "beck_reamers"},
+    "note": "Group P1.1, plain steel under 700 N/mm², without internal coolant. Reference values: one speed and one feed for each range of diameters. The chart starts at \"<5\" and \">5\": 5 mm takes the lower one."
+   },
+   "tapping": {
+    "cutting": {"vc_m_min": [17.0, 18.0], "source": "dormer_thread", "note": "E000 spiral point 18, E002 spiral flute 17, group P2.1. Feed = pitch."},
+    "forming": {"vc_m_min": [51.0, 51.0], "source": "dormer_thread", "note": "E292.", "recommended": true},
+    "straight_flute_hss": {"vc_m_min": [6.0, 6.0], "source": "dormer_thread", "note": "E513, HSS straight flute hand and machine tap, group P2.1."},
+    "thread_milling": {
+     "vc_m_min": [148.0, 148.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group P2.1. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": {
+     "value": 50,
+     "source": "ufl_tap",
+     "note": "Column of the chart: 75 % for aluminium, brass and plastics, 50 % for steel, stainless and iron. The tap drills in 'threads' are those of the tap maker (nominal - pitch), the same for all materials."
+    }
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [78.0, 78.0],
+      "fz_mm": [
+       {"d_mm": 3.0, "range": [0.013, 0.013]},
+       {"d_mm": 6.0, "range": [0.025, 0.025]},
+       {"d_mm": 10.0, "range": [0.043, 0.043]},
+       {"d_mm": 12.0, "range": [0.048, 0.048]}
+      ],
+      "source": "haas_chamfer_mm",
+      "note": "VDI 1-2."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [70.1, 106.7],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.02032, 0.02032]},
+       {"d_mm": 6.35, "range": [0.03556, 0.03556]},
+       {"d_mm": 9.525, "range": [0.05588, 0.05588]},
+       {"d_mm": 12.7, "range": [0.0635, 0.0635]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Steels. Radial 0.05-0.08xD, axial below 2xD."
+     },
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [61.0, 61.0],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00203, 0.00203]},
+       {"d_mm": 0.787, "range": [0.00406, 0.00406]},
+       {"d_mm": 1.194, "range": [0.00711, 0.00711]},
+       {"d_mm": 1.575, "range": [0.0094, 0.0094]},
+       {"d_mm": 1.981, "range": [0.01194, 0.01194]},
+       {"d_mm": 2.362, "range": [0.01422, 0.01422]},
+       {"d_mm": 3.175, "range": [0.01905, 0.01905]},
+       {"d_mm": 4.75, "range": [0.02845, 0.02845]},
+       {"d_mm": 6.35, "range": [0.0381, 0.0381]},
+       {"d_mm": 9.525, "range": [0.05715, 0.05715]}
+      ],
+      "source": "harvey_58130",
+      "note": "Ferrous."
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [31.0, 31.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.092, "range": [0.069, 0.115]},
+       {"d_mm": 8.0, "nominal": 0.115, "range": [0.0863, 0.1438]},
+       {"d_mm": 10.0, "nominal": 0.14, "range": [0.105, 0.175]},
+       {"d_mm": 12.0, "nominal": 0.15, "range": [0.1125, 0.1875]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group P2.1, feed letter E: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": {
+      "vc_m_min": [85.0, 85.0],
+      "f_mm_rev": [
+       {"d_mm": 5.0, "nominal": 0.03, "range": [0.0225, 0.0375]},
+       {"d_mm": 6.0, "nominal": 0.037, "range": [0.0277, 0.0462]},
+       {"d_mm": 8.0, "nominal": 0.05, "range": [0.0375, 0.0625]},
+       {"d_mm": 10.0, "nominal": 0.08, "range": [0.06, 0.1]},
+       {"d_mm": 12.0, "nominal": 0.1, "range": [0.075, 0.125]}
+      ],
+      "source": "dormer_drill",
+      "note": "R123 (90 deg) and R122 (120 deg) spotting drills, group P2.1, feed letter S: nominal value of the chart, range = +-25 % as the chart allows. Products from 5 mm."
+     }
+    },
+    "note": null
+   },
+   "kc11_n_mm2": 1500,
+   "mc": 0.25,
+   "kc_source": "sandvik_materials",
+   "kc_alternatives": [{"kc11_n_mm2": 1350, "mc": 0.21, "source": "iscar_groups"}],
+   "kc_note": "Unalloyed steel below 0.25 % C, 125 HB. We take the higher.",
+   "coolant": {
+    "preferred": ["dry", "air"],
+    "allowed": ["mist", "flood"],
+    "discouraged": [],
+    "forbidden": [],
+    "by_operation": {"drilling": ["flood", "mist"], "tapping": ["flood"], "hss": ["flood", "mist"], "router": ["mist", "air"]},
+    "why": {
+     "en": "Carbide milling of steel: Sandvik says to consider running dry, above all when roughing. Carbide 3D asks for coolant for steel on its router. Soluble oil for drilling, oil for tapping (secondary table).",
+     "es": "Fresado de acero con metal duro: Sandvik dice de probar en seco, sobre todo al desbastar. Carbide 3D pide refrigerante para acero en su router. Taladrina al taladrar y aceite al roscar (tabla secundaria)."
+    },
+    "source": ["sandvik_milling", "sandvik_dry", "c3d_shapeoko", "fluids_copy"]
+   },
+   "hazards": []
+  },
+  "mdf": {
+   "name": {"en": "MDF", "es": "MDF (tablero de fibras)"},
+   "density_g_cm3": 0.75,
+   "density_source": "sds_cabermdf",
+   "density_note": "Derived: the sheet says a 2440 x 1220 x 18 mm board weighs about 40 kg, that is 746 kg/m3. It changes with maker and thickness.",
+   "hardness_hb": null,
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [339.0, 339.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0398, 0.0398]}],
+      "ap_xd": [1.2, 1.2],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 17000 rpm, 80 in/min, depth 0.3 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. Chart row: MDF.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 17000,
+      "feed_mm_min": 2032.0,
+      "plunge_mm_min": 762.0,
+      "ap_mm": [7.62, 7.62]
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 2,
+      "vc_m_min": [180.0, 718.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.127, 0.1778], "vc_m_min": [180.0, 180.0]},
+       {"d_mm": 3.97, "range": [0.127, 0.1778], "vc_m_min": [224.0, 224.0]},
+       {"d_mm": 4.762, "range": [0.1524, 0.2032], "vc_m_min": [269.0, 269.0]},
+       {"d_mm": 6.35, "range": [0.1524, 0.2032], "vc_m_min": [359.0, 359.0]},
+       {"d_mm": 7.938, "range": [0.1524, 0.2032], "vc_m_min": [449.0, 449.0]},
+       {"d_mm": 9.525, "range": [0.1778, 0.2286], "vc_m_min": [539.0, 539.0]},
+       {"d_mm": 12.7, "range": [0.2032, 0.254], "vc_m_min": [718.0, 718.0]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "onsrud_mdf",
+      "note": "Series 52-200/57-200, 2 flutes assumed from the series name (not stated on the sheet). No cutting speed is published: the sheet recommends 18 000 rpm, and Vc is derived from it. 2xD: -25 %, 3xD: -50 %.",
+      "prefer": 2,
+      "rpm": 18000,
+      "derived": true
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": [180.0, 718.0],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0762, 0.127], "vc_m_min": [180.0, 180.0]},
+       {"d_mm": 4.762, "range": [0.1016, 0.1524], "vc_m_min": [269.0, 269.0]},
+       {"d_mm": 6.35, "range": [0.127, 0.1778], "vc_m_min": [359.0, 359.0]},
+       {"d_mm": 9.525, "range": [0.1524, 0.2032], "vc_m_min": [539.0, 539.0]},
+       {"d_mm": 12.7, "range": [0.1778, 0.2286], "vc_m_min": [718.0, 718.0]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "onsrud_mdf",
+      "note": "Series 56-200. No cutting speed is published: the sheet recommends 18 000 rpm, and Vc is derived from it. 2xD: -25 %, 3xD: -50 %.",
+      "prefer": 3,
+      "rpm": 18000,
+      "derived": true
+     },
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "single_flute",
+      "flutes": null,
+      "vc_m_min": [90.0, 539.0],
+      "fz_mm": [
+       {"d_mm": 1.587, "range": [0.0254, 0.0762], "vc_m_min": [90.0, 90.0]},
+       {"d_mm": 3.175, "range": [0.0508, 0.1016], "vc_m_min": [180.0, 180.0]},
+       {"d_mm": 4.762, "range": [0.0762, 0.127], "vc_m_min": [269.0, 269.0]},
+       {"d_mm": 6.35, "range": [0.1016, 0.1524], "vc_m_min": [359.0, 359.0]},
+       {"d_mm": 9.525, "range": [0.127, 0.1778], "vc_m_min": [539.0, 539.0]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "onsrud_mdf",
+      "note": "Series 64-000/65-000: the only MDF row read for 1/16 in. No cutting speed is published: the sheet recommends 18 000 rpm, and Vc is derived from it. 2xD: -25 %, 3xD: -50 %.",
+      "prefer": 2,
+      "rpm": 18000,
+      "derived": true
+     },
+     {
+      "use": "face",
+      "machine_class": "router",
+      "tool": "surfacing_bit",
+      "flutes": 2,
+      "vc_m_min": null,
+      "fz_mm": [{"d_mm": null, "range": [0.157, 0.157]}],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": "amana_surfacing",
+      "note": "MDF column: .0062 in per tooth; RC-2251 at 18 000 rpm and 220 in/min, RC-2252 at 14 300 rpm and 180 in/min; at most 1/4 in per pass. The chart does not give the diameters; a shop lists the RC-2251 as 2 1/2 in (63.5 mm) and at most 16 000 rpm (burnstools.com), below the 18 000 of the chart: obey the marking on the tool.",
+      "prefer": 1,
+      "rpm": [14300, 18000],
+      "ap_mm": [0.0, 6.35]
+     },
+     {
+      "use": "rough",
+      "machine_class": "mill",
+      "tool": "end_mill",
+      "flutes": null,
+      "vc_m_min": null,
+      "fz_mm": [],
+      "ap_xd": null,
+      "ae_xd": null,
+      "source": null,
+      "note": "Not found: no table for MDF below 8 000 rpm. On a small mill use its maximum rpm and the feed per tooth of the router rows.",
+      "prefer": 9
+     }
+    ],
+    "hss": []
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": null,
+     "f_mm_rev": [],
+     "source": null,
+     "note": "Not found: no manufacturer table for drilling MDF was read. Prefer boring the hole by helical milling with the MDF milling rows."
+    },
+    "carbide": {
+     "vc_m_min": null,
+     "f_mm_rev": [],
+     "source": null,
+     "note": "Not found: no manufacturer table for drilling MDF was read. Prefer boring the hole by helical milling with the MDF milling rows."
+    }
+   },
+   "reaming": {"hss_e": null, "carbide": null, "note": "Not found: the chart of beck_reamers has no row for it."},
+   "tapping": {
+    "cutting": null,
+    "forming": null,
+    "thread_milling": null,
+    "straight_flute_hss": null,
+    "engagement_percent": null,
+    "source": null,
+    "note": "Not found: no source read recommends tapping MDF. Use inserts, or a through bolt."
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [152.4, 243.8],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.04572, 0.04572]},
+       {"d_mm": 6.35, "range": [0.08382, 0.08382]},
+       {"d_mm": 9.525, "range": [0.10922, 0.10922]},
+       {"d_mm": 12.7, "range": [0.13462, 0.13462]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Wood (MDF not named). Radial 0.05-0.08xD, axial below 2xD."
+     },
+     {
+      "tool": "v_bit",
+      "vc_m_min": null,
+      "fz_mm": [{"d_mm": null, "range": [0.076, 0.178]}],
+      "source": "amana_vgroove",
+      "note": "V bits at 18 000 rpm, soft and hard wood (MDF not named): .003-.007 in for 1 flute, .003 for 2 flutes.",
+      "rpm": 18000
+     }
+    ],
+    "spot_drill": null,
+    "note": "No spotting data for MDF."
+   },
+   "kc11_n_mm2": null,
+   "mc": null,
+   "kc_source": null,
+   "kc_alternatives": [],
+   "kc_note": "Not found: no value read for MDF.",
+   "coolant": {
+    "preferred": ["vacuum"],
+    "allowed": ["dry"],
+    "discouraged": ["air"],
+    "forbidden": ["flood", "mist"],
+    "by_operation": {},
+    "why": {
+     "en": "Dust extraction always. No liquid: the board must be kept away from moisture. Do not blow the dust: HSE forbids compressed air for cleaning because it puts the fine dust back in the air.",
+     "es": "Aspiración siempre. Nada de líquido: el tablero no debe coger humedad. No soples el polvo: HSE prohíbe limpiar con aire comprimido porque vuelve a levantar el polvo fino."
+    },
+    "source": ["sds_cabermdf", "hse_wood"]
+   },
+   "hazards": [
+    {
+     "en": "Wood dust is a human carcinogen (NTP, IARC group 1) and causes asthma: extraction and mask.",
+     "es": "El polvo de madera es cancerígeno para las personas (NTP, IARC grupo 1) y causa asma: aspiración y mascarilla.",
+     "source": ["osha_wood", "hse_wood"]
+    },
+    {
+     "en": "Limits: NIOSH 1 mg/m3; UK 3 mg/m3 for hardwood and 5 mg/m3 for softwood.",
+     "es": "Límites: NIOSH 1 mg/m3; Reino Unido 3 mg/m3 en madera dura y 5 mg/m3 en blanda.",
+     "source": ["niosh_wood", "hse_wood"]
+    },
+    {
+     "en": "The dust burns and can explode if it builds up.",
+     "es": "El polvo arde y puede explotar si se acumula.",
+     "source": ["osha_wood", "sds_ranger"]
+    },
+    {
+     "en": "The binder has formaldehyde; heat gives off aldehydes: do not let the bit rub and burn.",
+     "es": "El aglomerante lleva formaldehído; con el calor suelta aldehídos: que la fresa no roce ni queme.",
+     "source": ["sds_ranger", "sds_cabermdf"]
+    }
+   ]
+  },
+  "cfrp": {
+   "name": {"en": "Carbon fibre laminate (CFRP)", "es": "Laminado de fibra de carbono (CFRP)"},
+   "density_g_cm3": 1.6,
+   "density_source": "rs_cfrp",
+   "density_note": "Epoxy sheet; other laminates differ.",
+   "hardness_hb": null,
+   "milling": {
+    "carbide": [
+     {
+      "use": "general",
+      "machine_class": "router",
+      "tool": "end_mill",
+      "flutes": 3,
+      "vc_m_min": [339.0, 339.0],
+      "fz_mm": [{"d_mm": 6.35, "range": [0.0224, 0.0224]}],
+      "ap_xd": [0.24, 0.24],
+      "ae_xd": null,
+      "source": ["c3d_shapeoko", "c3d_201"],
+      "note": "Derived by us from the maker's chart for a 1/4 in cutter: 17000 rpm, 45 in/min, depth 0.06 in, 3 flutes: Vc = pi*D*n/1000, fz = F/(n*z). Width of cut not stated. Chart row: carbon fiber, marked as hazardous.",
+      "prefer": 1,
+      "derived": true,
+      "rpm": 17000,
+      "feed_mm_min": 1143.0,
+      "plunge_mm_min": 508.0,
+      "ap_mm": [1.52, 1.52]
+     },
+     {
+      "use": "slot",
+      "machine_class": "any",
+      "tool": "chipbreaker",
+      "flutes": 4,
+      "vc_m_min": [91.4, 121.9],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01016, 0.01016]},
+       {"d_mm": 1.194, "range": [0.01524, 0.01524]},
+       {"d_mm": 1.575, "range": [0.01778, 0.01778]},
+       {"d_mm": 1.981, "range": [0.02286, 0.02286]},
+       {"d_mm": 2.362, "range": [0.02794, 0.02794]},
+       {"d_mm": 3.175, "range": [0.0381, 0.0381]},
+       {"d_mm": 4.75, "range": [0.05588, 0.05588]},
+       {"d_mm": 6.35, "range": [0.0762, 0.0762]},
+       {"d_mm": 7.925, "range": [0.09398, 0.09398]},
+       {"d_mm": 9.525, "range": [0.1143, 0.1143]},
+       {"d_mm": 12.7, "range": [0.1524, 0.1524]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "harvey_791593",
+      "note": "Carbon/glass fibre 21-40 %. The fibre content of the row (21-40 %) is lower than that of a structural laminate (the RS sheet: 50 % by volume): no table for higher contents was found, start at the low end.",
+      "prefer": 1
+     },
+     {
+      "use": "rough",
+      "machine_class": "any",
+      "tool": "chipbreaker",
+      "flutes": 4,
+      "vc_m_min": [91.4, 121.9],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00508, 0.00508]},
+       {"d_mm": 0.787, "range": [0.01016, 0.01016]},
+       {"d_mm": 1.194, "range": [0.01524, 0.01524]},
+       {"d_mm": 1.575, "range": [0.02286, 0.02286]},
+       {"d_mm": 1.981, "range": [0.02794, 0.02794]},
+       {"d_mm": 2.362, "range": [0.03302, 0.03302]},
+       {"d_mm": 3.175, "range": [0.04318, 0.04318]},
+       {"d_mm": 4.75, "range": [0.06604, 0.06604]},
+       {"d_mm": 6.35, "range": [0.0889, 0.0889]},
+       {"d_mm": 7.925, "range": [0.10922, 0.10922]},
+       {"d_mm": 9.525, "range": [0.13208, 0.13208]},
+       {"d_mm": 12.7, "range": [0.17526, 0.17526]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [0.35, 0.35],
+      "source": "harvey_791593",
+      "note": "Profiling, carbon/glass fibre 21-40 %. The fibre content of the row (21-40 %) is lower than that of a structural laminate (the RS sheet: 50 % by volume): no table for higher contents was found, start at the low end.",
+      "prefer": 1
+     },
+     {
+      "use": "finish",
+      "machine_class": "any",
+      "tool": "composite_finisher",
+      "flutes": 8,
+      "vc_m_min": [91.4, 121.9],
+      "fz_mm": [
+       {"d_mm": 0.381, "range": [0.00254, 0.00254]},
+       {"d_mm": 0.787, "range": [0.00508, 0.00508]},
+       {"d_mm": 1.194, "range": [0.00762, 0.00762]},
+       {"d_mm": 1.575, "range": [0.01016, 0.01016]},
+       {"d_mm": 1.981, "range": [0.0127, 0.0127]},
+       {"d_mm": 2.362, "range": [0.01524, 0.01524]},
+       {"d_mm": 3.175, "range": [0.02032, 0.02032]},
+       {"d_mm": 4.75, "range": [0.02794, 0.02794]},
+       {"d_mm": 6.35, "range": [0.0381, 0.0381]},
+       {"d_mm": 7.925, "range": [0.04826, 0.04826]},
+       {"d_mm": 9.525, "range": [0.05842, 0.05842]},
+       {"d_mm": 12.7, "range": [0.0762, 0.0762]}
+      ],
+      "ap_xd": [3.0, 3.0],
+      "ae_xd": [0.1, 0.1],
+      "source": "harvey_798908",
+      "note": "Carbon/glass fibre 21-40 %. The fibre content of the row (21-40 %) is lower than that of a structural laminate (the RS sheet: 50 % by volume): no table for higher contents was found, start at the low end.",
+      "prefer": 1
+     },
+     {
+      "use": "slot",
+      "machine_class": "router",
+      "tool": "diamond_cut",
+      "flutes": 10,
+      "vc_m_min": [121.9, 121.9],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.00375, 0.00375]},
+       {"d_mm": 4.762, "range": [0.00502, 0.00502]},
+       {"d_mm": 6.35, "range": [0.0075, 0.0075]},
+       {"d_mm": 9.525, "range": [0.01334, 0.01334]},
+       {"d_mm": 12.7, "range": [0.02032, 0.02032]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": [1.0, 1.0],
+      "source": "amana_cfrp",
+      "note": "CFRP row. Fed by us as F/(n*10): the chip load column of the chart (.002-.008 in) only matches its own feed and rpm per revolution, not per tooth of a 10-flute tool.",
+      "prefer": 2,
+      "derived": true
+     },
+     {
+      "use": "rough",
+      "machine_class": "router",
+      "tool": "diamond_cut",
+      "flutes": 10,
+      "vc_m_min": [152.4, 152.4],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.00535, 0.00535]},
+       {"d_mm": 4.762, "range": [0.00503, 0.00503]},
+       {"d_mm": 6.35, "range": [0.00769, 0.00769]},
+       {"d_mm": 9.525, "range": [0.01321, 0.01321]},
+       {"d_mm": 12.7, "range": [0.02005, 0.02005]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "amana_cfrp",
+      "note": "CFRP row, profiling. Fed by us as F/(n*10): the chip load column of the chart (.002-.008 in) only matches its own feed and rpm per revolution, not per tooth of a 10-flute tool.",
+      "prefer": 2,
+      "derived": true
+     },
+     {
+      "use": "finish",
+      "machine_class": "router",
+      "tool": "diamond_cut",
+      "flutes": 10,
+      "vc_m_min": [182.9, 182.9],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.00514, 0.00514]},
+       {"d_mm": 4.762, "range": [0.0052, 0.0052]},
+       {"d_mm": 6.35, "range": [0.00782, 0.00782]},
+       {"d_mm": 9.525, "range": [0.01291, 0.01291]},
+       {"d_mm": 12.7, "range": [0.02088, 0.02088]}
+      ],
+      "ap_xd": [1.0, 1.0],
+      "ae_xd": null,
+      "source": "amana_cfrp",
+      "note": "CFRP row, finishing. Fed by us as F/(n*10): the chip load column of the chart (.002-.008 in) only matches its own feed and rpm per revolution, not per tooth of a 10-flute tool.",
+      "prefer": 2,
+      "derived": true
+     }
+    ],
+    "hss": []
+   },
+   "drilling": {
+    "hss": {
+     "vc_m_min": [14.0, 35.0],
+     "f_mm_rev": [
+      {"d_mm": 1.0, "nominal": 0.018, "range": [0.0135, 0.0225]},
+      {"d_mm": 2.0, "nominal": 0.05, "range": [0.0375, 0.0625]},
+      {"d_mm": 3.0, "nominal": 0.073, "range": [0.0547, 0.0912]},
+      {"d_mm": 4.0, "nominal": 0.084, "range": [0.063, 0.105]},
+      {"d_mm": 5.0, "nominal": 0.095, "range": [0.0713, 0.1187]},
+      {"d_mm": 6.0, "nominal": 0.109, "range": [0.0818, 0.1363]},
+      {"d_mm": 8.0, "nominal": 0.138, "range": [0.1035, 0.1725]},
+      {"d_mm": 10.0, "nominal": 0.165, "range": [0.1237, 0.2063]},
+      {"d_mm": 12.0, "nominal": 0.178, "range": [0.1335, 0.2225]}
+     ],
+     "source": "dormer_drill",
+     "note": "A002 (TiN tip) and A100 (bright) jobber drills; feed of A002, group N4.3, feed letter F: nominal value of the chart, range = +-25 % as the chart allows. Group of reinforced plastics (GFK, CFK). HSS wears fast in carbon: carbide is the better tool."
+    },
+    "carbide": {
+     "vc_m_min": [61.0, 91.4],
+     "f_mm_rev": [
+      {"d_mm": 0.381, "range": [0.01524, 0.01524]},
+      {"d_mm": 0.787, "range": [0.03302, 0.03302]},
+      {"d_mm": 1.194, "range": [0.0508, 0.0508]},
+      {"d_mm": 1.575, "range": [0.06858, 0.06858]},
+      {"d_mm": 1.981, "range": [0.08636, 0.08636]},
+      {"d_mm": 2.362, "range": [0.1016, 0.1016]},
+      {"d_mm": 3.175, "range": [0.13716, 0.13716]},
+      {"d_mm": 4.75, "range": [0.20574, 0.20574]},
+      {"d_mm": 6.35, "range": [0.27432, 0.27432]}
+     ],
+     "source": "harvey_baa1250",
+     "note": "Carbon/glass fibre 21-40 %; the brad point drill (harvey_bsw0312) has the same speed and about 10 % less feed. Lower the rpm if fibres fray.",
+     "alternatives": []
+    }
+   },
+   "reaming": {"hss_e": null, "carbide": null, "note": "Not found: the chart of beck_reamers has no row for it."},
+   "tapping": {
+    "cutting": {"vc_m_min": [3.0, 3.0], "source": "dormer_thread", "note": "E513 straight flute only, group N4.3. Feed = pitch."},
+    "forming": null,
+    "straight_flute_hss": {"vc_m_min": [3.0, 3.0], "source": "dormer_thread", "note": "E513, HSS straight flute hand and machine tap, group N4.3."},
+    "thread_milling": {
+     "vc_m_min": [65.0, 65.0],
+     "source": "dormer_thread",
+     "note": "J200 solid carbide thread mill, group N4.3. Works on any controller with helical arcs; feed per tooth not read."
+    },
+    "engagement_percent": null
+   },
+   "chamfering": {
+    "mill": [
+     {
+      "tool": "chamfer_mill",
+      "vc_m_min": [91.4, 182.9],
+      "fz_mm": [
+       {"d_mm": 3.175, "range": [0.0889, 0.0889]},
+       {"d_mm": 6.35, "range": [0.1651, 0.1651]},
+       {"d_mm": 9.525, "range": [0.2159, 0.2159]},
+       {"d_mm": 12.7, "range": [0.2667, 0.2667]}
+      ],
+      "source": "haas_chamfer",
+      "note": "Composites (carbon not named). Radial 0.05-0.08xD, axial below 2xD."
+     }
+    ],
+    "spot_drill": {
+     "hss": {
+      "vc_m_min": [17.0, 17.0],
+      "f_mm_rev": [
+       {"d_mm": 6.0, "nominal": 0.078, "range": [0.0585, 0.0975]},
+       {"d_mm": 8.0, "nominal": 0.098, "range": [0.0735, 0.1225]},
+       {"d_mm": 10.0, "nominal": 0.119, "range": [0.0892, 0.1487]},
+       {"d_mm": 12.0, "nominal": 0.13, "range": [0.0975, 0.1625]}
+      ],
+      "source": "dormer_drill",
+      "note": "A122 spotting drill 90/120 deg, group N4.3, feed letter D: nominal value of the chart, range = +-25 % as the chart allows. Products from 6 mm."
+     },
+     "carbide": null
+    },
+    "note": null
+   },
+   "kc11_n_mm2": null,
+   "mc": null,
+   "kc_source": null,
+   "kc_alternatives": [],
+   "kc_note": "Not found: it depends on the angle between fibre and edge, and the one paper opened contradicts itself. Do not estimate power for CFRP.",
+   "coolant": {
+    "preferred": ["vacuum"],
+    "allowed": ["dry"],
+    "discouraged": ["air", "flood", "mist"],
+    "forbidden": [],
+    "by_operation": {},
+    "why": {
+     "en": "Extraction at the cut. Dry drilling with extraction made about twice as many holes as with fluid in one study. No source read forbids liquid; we advise against it on a hobby machine. Do not blow: the dust conducts electricity.",
+     "es": "Aspiración en el corte. En un estudio, taladrar en seco con aspiración hizo el doble de agujeros que con líquido. Ninguna fuente leída prohíbe el líquido; en una máquina de aficionado lo desaconsejamos. No soples: el polvo conduce la electricidad."
+    },
+    "source": ["kerrigan2018", "sds_zoltek", "sds_fibreglast"]
+   },
+   "hazards": [
+    {
+     "en": "The dust conducts electricity and can short-circuit electronics: extraction, closed electronics, vacuum cleaning.",
+     "es": "El polvo conduce la electricidad y puede cortocircuitar la electrónica: aspiración, electrónica cerrada y limpiar con aspirador.",
+     "source": ["sds_zoltek", "sds_fibreglast"]
+    },
+    {
+     "en": "The dust irritates skin, eyes and airways; it may form combustible dust: glasses and mask, and gloves only to clean, with the spindle stopped.",
+     "es": "El polvo irrita piel, ojos y vías respiratorias y puede formar polvo combustible: gafas y mascarilla, y guantes solo para limpiar, con el husillo parado.",
+     "source": "sds_fibreglast"
+    },
+    {
+     "en": "Very abrasive: the tool wears fast and then frays the fibres.",
+     "es": "Muy abrasivo: la herramienta se gasta pronto y entonces deshilacha las fibras.",
+     "source": "kerrigan2018"
+    }
+   ]
+  }
+ },
+ "threads": [
+  {"id": "M2", "nominal_mm": 2.0, "pitch_mm": 0.4, "tap_drill_mm": 1.6, "forming_drill_mm": 1.8, "source": "dormer_thread", "note": null},
+  {"id": "M2.5", "nominal_mm": 2.5, "pitch_mm": 0.45, "tap_drill_mm": 2.05, "forming_drill_mm": 2.3, "source": "dormer_thread", "note": null},
+  {"id": "M3", "nominal_mm": 3.0, "pitch_mm": 0.5, "tap_drill_mm": 2.5, "forming_drill_mm": 2.8, "source": "dormer_thread", "note": null},
+  {"id": "M4", "nominal_mm": 4.0, "pitch_mm": 0.7, "tap_drill_mm": 3.3, "forming_drill_mm": 3.7, "source": "dormer_thread", "note": null},
+  {"id": "M5", "nominal_mm": 5.0, "pitch_mm": 0.8, "tap_drill_mm": 4.2, "forming_drill_mm": 4.6, "source": "dormer_thread", "note": null},
+  {"id": "M6", "nominal_mm": 6.0, "pitch_mm": 1.0, "tap_drill_mm": 5.0, "forming_drill_mm": 5.5, "source": "dormer_thread", "note": null}
+ ],
+ "clearance_holes_iso273": [
+  {"id": "M2", "fine_mm": 2.2, "medium_mm": 2.4, "coarse_mm": 2.6, "source": "is1821"},
+  {"id": "M2.5", "fine_mm": 2.7, "medium_mm": 2.9, "coarse_mm": 3.1, "source": "is1821"},
+  {"id": "M3", "fine_mm": 3.2, "medium_mm": 3.4, "coarse_mm": 3.6, "source": "is1821"},
+  {"id": "M4", "fine_mm": 4.3, "medium_mm": 4.5, "coarse_mm": 4.8, "source": "is1821"},
+  {"id": "M5", "fine_mm": 5.3, "medium_mm": 5.5, "coarse_mm": 5.8, "source": "is1821"},
+  {"id": "M6", "fine_mm": 6.4, "medium_mm": 6.6, "coarse_mm": 7.0, "source": "is1821"}
+ ],
+ "iso286_h7": [
+  {"over_mm": 0, "to_mm": 3, "lower_um": 0, "upper_um": 10, "source": "is919_2"},
+  {"over_mm": 3, "to_mm": 6, "lower_um": 0, "upper_um": 12, "source": "is919_2"},
+  {"over_mm": 6, "to_mm": 10, "lower_um": 0, "upper_um": 15, "source": ["is919_2", "skf_catalogue"]},
+  {"over_mm": 10, "to_mm": 18, "lower_um": 0, "upper_um": 18, "source": ["is919_2", "skf_catalogue"]},
+  {"over_mm": 18, "to_mm": 30, "lower_um": 0, "upper_um": 21, "source": ["is919_2", "skf_catalogue"]},
+  {"over_mm": 30, "to_mm": 50, "lower_um": 0, "upper_um": 25, "source": ["is919_2", "skf_catalogue"]}
+ ],
+ "bearings": [
+  {"id": "608", "aliases": [], "bore_mm": 8.0, "od_mm": 22.0, "width_mm": 7.0, "width_shielded_mm": null, "source": "skf_catalogue", "note": null},
+  {"id": "623", "aliases": [], "bore_mm": 3.0, "od_mm": 10.0, "width_mm": 4.0, "width_shielded_mm": null, "source": "skf_catalogue", "note": null},
+  {"id": "624", "aliases": [], "bore_mm": 4.0, "od_mm": 13.0, "width_mm": 5.0, "width_shielded_mm": null, "source": "skf_catalogue", "note": null},
+  {"id": "625", "aliases": [], "bore_mm": 5.0, "od_mm": 16.0, "width_mm": 5.0, "width_shielded_mm": null, "source": "skf_catalogue", "note": null},
+  {
+   "id": "6800",
+   "aliases": ["61800"],
+   "bore_mm": 10.0,
+   "od_mm": 19.0,
+   "width_mm": 5.0,
+   "width_shielded_mm": null,
+   "source": ["skf_catalogue"],
+   "note": null
+  },
+  {
+   "id": "6801",
+   "aliases": ["61801"],
+   "bore_mm": 12.0,
+   "od_mm": 21.0,
+   "width_mm": 5.0,
+   "width_shielded_mm": null,
+   "source": ["skf_catalogue"],
+   "note": null
+  },
+  {
+   "id": "6802",
+   "aliases": ["61802"],
+   "bore_mm": 15.0,
+   "od_mm": 24.0,
+   "width_mm": 5.0,
+   "width_shielded_mm": null,
+   "source": ["skf_catalogue"],
+   "note": null
+  },
+  {
+   "id": "MR105",
+   "aliases": [],
+   "bore_mm": 5.0,
+   "od_mm": 10.0,
+   "width_mm": 3.0,
+   "width_shielded_mm": 4.0,
+   "source": "nsk_miniature",
+   "note": "Open 3 mm wide, with shields (ZZ) 4 mm."
+  },
+  {
+   "id": "MR128",
+   "aliases": [],
+   "bore_mm": 8.0,
+   "od_mm": 12.0,
+   "width_mm": 2.5,
+   "width_shielded_mm": 3.5,
+   "source": "nsk_miniature",
+   "note": "Open 2.5 mm wide, with shields (ZZ) 3.5 mm."
+  }
+ ],
+ "bearing_housing": {
+  "stationary_outer_ring": {
+   "tolerance": "H7",
+   "source": ["skf_catalogue", "jtekt_fits"],
+   "note": "Stationary outer ring load, loads of all kinds: H7, the ring can move along the bore (SKF table 8, cast iron and steel housings). H8 is allowed for light and normal loads in simple housings."
+  },
+  "alternatives": [
+   {
+    "tolerance": "H6",
+    "source": "nsk_miniature",
+    "note": "NSK, miniature bearings, normal class, rotating inner ring: loose fit H6. Tighter than SKF."
+   },
+   {"tolerance": "J7", "source": "skf_catalogue", "note": "Load direction not defined, light to normal loads."}
+  ],
+  "light_alloy": {
+   "source": "nsk_miniature",
+   "note": "Aluminium grows more than the bearing with heat, so the fit loosens: NSK suggests a steel bushing. For a robot joint at room temperature H7 is the start; retain the ring axially."
+  }
+ },
+ "rules": {
+  "peck": {
+   "non_ferrous": {"first_xd": [3.0, 5.0], "next_xd": [2.0, 3.0], "source": ["harvey_20020", "harvey_ava0150"]},
+   "composites": {"first_xd": [3.0, 5.0], "next_xd": [2.0, 3.0], "source": "harvey_bsw0312"},
+   "steel_29_37_hrc": {"first_xd": [2.0, 3.0], "next_xd": [1.0, 2.0], "source": "harvey_20020"},
+   "mild_steel": {
+    "first_xd": [2.0, 3.0],
+    "next_xd": [1.0, 2.0],
+    "source": "harvey_20020",
+    "note": "The sheet has no pecking row for soft steel: this is its row for 29-37 HRC, on the safe side."
+   },
+   "pom": {"source": "dupont_delrin", "note": "Dry: withdraw the drill now and then to clear the chips."},
+   "start_peck_depth_xd": 3.0,
+   "pilot_hole_from_xd": 12.0,
+   "source": ["harvey_20020", "harvey_ava0150"],
+   "note": "A hole up to the first peck needs none; start_peck_depth_xd is the low end of the first peck. Pilot hole of up to 1.5xD deep from 12xD."
+  },
+  "stickout": {
+   "table": [
+    {"l_d": 2, "vc": 1, "fz": 1, "ae": 1},
+    {"l_d": 3, "vc": 1, "fz": 1, "ae": 1},
+    {"l_d": 4, "vc": 0.8, "fz": 0.9, "ae": 0.7},
+    {"l_d": 5, "vc": 0.6, "fz": 0.8, "ae": 0.4},
+    {"l_d": 6, "vc": 0.5, "fz": 0.7, "ae": 0.3},
+    {"l_d": 7, "vc": 0.4, "fz": 0.7, "ae": 0.2},
+    {"l_d": 8, "vc": 0.4, "fz": 0.6, "ae": 0.1},
+    {"l_d": 9, "vc": 0.3, "fz": 0.6, "ae": 0.1}
+   ],
+   "source": "mitsubishi_overhang",
+   "note": "Multipliers for shoulder milling by overhang/diameter, column carbon steel, mild steel and copper alloys. No table for aluminium or plastics was found: we use it for all, as a caution.",
+   "alternatives": [
+    {"source": "datron_hsc", "note": "Tools of 5 mm or more with a flute or neck longer than 4xD: lower all parameters about 20 %."},
+    {"source": ["haas_hsam2", "haas_htpm"], "note": "Long-flute or long-reach tools: cut depth and feed by 50 %."},
+    {"source": "helical_guide", "note": "Deflection grows with L^3 and falls with D^4."}
+   ]
+  },
+  "chip_thinning": {
+   "formula": "fz_adj = fz * D / (2 * sqrt(D*ae - ae^2))",
+   "applies": "ae < D/2",
+   "source": "helical_guide",
+   "table": [
+    {"ae_xd": 0.05, "fz": 2.29, "vc": 1.48},
+    {"ae_xd": 0.1, "fz": 1.67, "vc": 1.35},
+    {"ae_xd": 0.15, "fz": 1.4, "vc": 1.27},
+    {"ae_xd": 0.2, "fz": 1.25, "vc": 1.22},
+    {"ae_xd": 0.25, "fz": 1.15, "vc": 1.19},
+    {"ae_xd": 0.3, "fz": 1.09, "vc": 1.16},
+    {"ae_xd": 0.4, "fz": 1.02, "vc": 1.11},
+    {"ae_xd": 0.5, "fz": 1.0, "vc": 1.0}
+   ],
+   "table_source": "dormer_mill",
+   "note": "Formula and table agree within 1 %. On a machine with little rigidity it is prudent not to raise the feed: treat the factor as a ceiling."
+  },
+  "ball_effective_diameter": {"formula": "D_eff = 2 * sqrt(ap * (D - ap))", "source": "helical_guide"},
+  "slot_depth_factor": {
+   "table": [
+    {"ap_xd": 0.25, "vc": 1.25, "fz": 1.25},
+    {"ap_xd": 0.5, "vc": 1.0, "fz": 1.0},
+    {"ap_xd": 1.0, "vc": 0.75, "fz": 0.75},
+    {"ap_xd": 1.5, "vc": 0.5, "fz": 0.5}
+   ],
+   "source": "dormer_mill",
+   "note": "For the Dormer rows, which are given at 0.5xD."
+  },
+  "depth_factor": {
+   "table": [{"ap_xd": 1.0, "fz": 1.0}, {"ap_xd": 2.0, "fz": 0.75}, {"ap_xd": 3.0, "fz": 0.5}],
+   "source": ["onsrud_mdf", "onsrud_plastic", "amana_oflute"],
+   "note": "For router bits whose rows are given at 1xD."
+  },
+  "rigidity": {
+   "stability_factor_feed": {"high": 1.0, "medium": 0.9, "low": 0.7},
+   "source": "iscar_5088",
+   "note": "ISCAR factor Ks on the feed for high, moderate and poor stability; reading a hobby router as 'poor' is our choice.",
+   "router_depth": {
+    "source": "c3d_shapeoko",
+    "note": "Depth on a hobby router: the Shapeoko chart cuts 6061 at 0.12xD and Delrin at 0.32xD with a 1/4 in cutter, far below the 0.5-1xD of the tool makers."
+   },
+   "not_enough_rpm": {
+    "source": ["haas_hsam2", "haas_htm"],
+    "note": "If the machine does not reach the rpm, scale the feed in the same ratio: F = F_table * n_available / n_table (feed per tooth stays the same)."
+   },
+   "vacuum_table": {"source": "datron_hsc", "note": "Vacuum below 0.8 bar: reduce the parameters."}
+  },
+  "ramp": {
+   "angle_deg": [3.0, 5.0],
+   "helix_d_xd": 1.4,
+   "source": "datron_hsc",
+   "note": "Ramp or helix entry in aluminium; the bore must be at least 10 % larger than the tool."
+  },
+  "finishing_allowance_mm": {"range": [0.05, 0.1], "source": "datron_hsc"},
+  "reaming_allowance_mm": {
+   "table": [{"to_mm": 5.0, "mm": 0.1}, {"to_mm": 8.0, "mm": 0.15}, {"to_mm": 16.0, "mm": 0.2}, {"to_mm": 50.0, "mm": 0.3}],
+   "on": "diameter",
+   "unverified": ["on"],
+   "source": "beck_reamers",
+   "note": "Column a of the chart, the same for steel, aluminium, brass and thermoplastics, HSS-E and carbide. The catalogue does not say whether it is on the diameter or on each side: we read it on the diameter, which leaves half as much and does not force the reamer. Nothing for MDF nor carbon."
+  },
+  "min_wall_mm": {
+   "metal": 0.8,
+   "plastic": 1.5,
+   "feasible": {"metal": 0.5, "plastic": 1.0},
+   "source": "hubs_walls",
+   "note": "Recommended, and what the source calls feasible, to be looked at case by case. Nothing for MDF nor carbon."
+  },
+  "spindles": {
+   "columns": ["rpm", "W without stopping", "W for a moment (null: nobody publishes it, and the engine counts on MOMENT times the other)"],
+   "table": [
+    {
+     "machine": {"kind": "mill", "rpm_max": 10000, "spindle_w": 1490},
+     "watts": [[250, 209, 209], [1000, 835, 835], [1757, 1490, 1490], [2000, 1490, 1700], [2500, 1490, 1850], [3000, 1490, 1720], [3939, 1490, 1490],
+      [4000, 1475, 1475], [5000, 1275, 1275], [6000, 1080, 1080], [7000, 880, 880], [8000, 715, 715], [9000, 600, 600], [10000, 552, 552]],
+     "unverified": ["W without stopping"],
+     "belt": {"en": "The belt of the spindle is in its high-speed position, where the plan counts on it: I have looked, with the machine off.",
+      "es": "La correa del husillo está en la posición rápida, que es con la que cuenta el plan: lo he mirado con la máquina apagada."},
+     "source": "tormach_torque",
+     "note": "Tormach 1100MX with its high belt, as its maker measured the motor. It does not say for how long: over its rating (2 hp) we count it as a moment. The low belt gives more torque under 2000 rpm and is changed by hand: not counted."
+    },
+    {
+     "machine": {"kind": "mill", "rpm_max": 2800, "spindle_w": 60},
+     "watts": [[2525, 40.7, 122], [2800, 45, 122]],
+     "moment": {"en": "for 5 minutes of every 20", "es": "durante 5 minutos de cada 20"},
+     "said": {"en": "The plan counts on the belt in its high-speed groove: in the high-torque groove there is about twice the torque, only up to 1400 rpm.",
+              "es": "El plan cuenta con la correa en la ranura rápida: en la ranura de par alto hay cerca del doble de par, solo hasta 1400 rpm."},
+     "belt": {"en": "The belt of the spindle is in its high-speed position, where the plan counts on it: I have looked, with the machine off.",
+      "es": "La correa del husillo está en la posición rápida, que es con la que cuenta el plan: lo he mirado con la máquina apagada."},
+     "source": "sherline_motor",
+     "note": "Sherline 5400 and 5410: the torque of the motor through the pulleys (6100 rpm of the motor are 2800 of the spindle), without what the belt loses: 0.154 N m without stopping, 0.46 for five minutes of every twenty. Its maker says 60 W at 10 oz-in and 6100 rpm: that torque at that speed is 45 W. With the belt in its high-speed groove; the other one gives all its torque from 70 to 1400 rpm, and is not counted."
+    },
+    {
+     "machine": {"kind": "router", "rpm_max": 30000, "spindle_w": 360},
+     "watts": [[25000, 360, null], [30000, 360, null]],
+     "supposed": true,
+     "unverified": ["W without stopping"],
+     "said": {"en": "The 360 W of your machine are a sum of ours: what a router like this one gives at the tool is not published. If yours gives another power, write it in «Machine».",
+              "es": "Los 360 W de tu máquina son una cuenta nuestra: no se publica lo que da en la herramienta una fresadora de mano como esta. Si la tuya da otra potencia, escríbela en «Máquina»."},
+     "source": ["makita_rt0700c", "kress_fm"],
+     "note": "The hand router of a LongMill (Makita RT0701C or its like). Its maker publishes neither a curve nor what it gives: this is a sum, not a figure of Makita. It takes 710 W from the wall, and the three routers of Kress that publish both figures give 51-53 % of what they take: some 360 W. At 25000 rpm, the speed at which Kress rates its 800 FME, which idles at the same 30000. The same torque at fewer turns is supposed too; the manual of the Makita warns that at low speed and without rest it overloads."
+    },
+    {
+     "machine": {"kind": "router", "rpm_max": 10000, "spindle_w": 60},
+     "watts": [[10000, 60, null]],
+     "supposed": true,
+     "unverified": ["W without stopping"],
+     "said": {"en": "The 60 W of a 3018 are supposed by us. Write the power of your spindle in «Machine».",
+              "es": "Los 60 W de una 3018 son supuestos nuestros. Escribe la potencia de tu husillo en «Máquina»."},
+     "note": "3018 with a 775 motor. No data sheet of the machine was found; loose motors of that size are published from 0.059 to 0.094 N m without stopping, and this is 0.057."
+    }
+   ],
+   "note": "Rows are found by the figures of the machine: if the person writes others, it is another spindle, and the same torque is supposed from its top speed down. Under the first speed of a row, the torque of that first speed."
+  },
+  "pocket_stepover_xd": {"range": [0.6, 0.7], "source": "datron_hsc"},
+  "tapping": {
+   "rigid_needs": "Spindle and Z must be synchronised.",
+   "source": ["cnccookbook_tap", "grbl_commands"],
+   "note": "Grbl 1.1 has no G33 or G84: no synchronised tapping. On such machines, tap by hand or mill the thread.",
+   "hand": {
+    "source": ["dormer_thread", "grbl_commands"],
+    "note": "Hand tap when the machine cannot synchronise the spindle, and for a few small holes (M2, M2.5) where a broken tap ruins the part: the second reason is our judgement, no source gives a size limit. Dormer sells its serial hand taps (E100, M1.6-M52) as ideal for hand tapping tough materials."
+   },
+   "hole_type": {"source": "dormer_thread", "note": "Spiral point for through holes, spiral flute for blind holes, straight flute for short-chipping materials."}
+  },
+  "router_rpm": {
+   "source": "easel_longmill",
+   "note": "Spindle speeds published for a LongMill, solid carbide: aluminium 12 000-14 000, plastic 18 000, MDF 22 000, composites 12 000 rpm. HSS: 5 500, 8 000, 10 000, 5 000.",
+   "carbide_rpm": {
+    "al6061": [12000, 14000],
+    "al7075": [12000, 14000],
+    "pom": [18000, 18000],
+    "mdf": [22000, 22000],
+    "cfrp": [12000, 12000],
+    "brass": null,
+    "steel": null
+   }
+  }
+ }
+}

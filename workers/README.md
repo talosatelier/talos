@@ -54,7 +54,8 @@ to be run.
 ## Tests
 
 `workers/probar.sh` runs `workers/pruebas/` and `test_parts/pruebas/` with that environment and exits with 0 if
-everything passes.
+everything passes. The tests of machining go by files, up to four at once, if there are cores and free memory for them;
+`--only-machining` runs only those and `--without-machining` all the others (the CI has a job for each).
 
 Those in `test_parts/pruebas/test_proyecto_neutro.py` and the `test_bambu_real.py` files in `workers/pruebas/`
 (laminado, gcode_fino, puerta and prints) launch Bambu Studio and only run with the AppImage's path in the variable:

@@ -1,6 +1,7 @@
 """Pruebas de scripts/ci_que_correr.py: qué trabajos del CI hacen falta según lo que cambia."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,20 @@ class Decidir(unittest.TestCase):
         for f in (".github/workflows/ci.yml", "scripts/ci_que_correr.py", "carpeta_nueva/x.py", ".gitignore", "Makefile"):
             with self.subTest(f):
                 self.assertEqual(C.decidir([f]), TODO)
+
+    def test_the_tests_one_job_leaves_out_are_run_by_another(self):
+        """Those of machining have a job of their own. If only one of the two were changed, nobody would run them, and nothing would be red."""
+        ci = (RAIZ / ".github/workflows/ci.yml").read_text(encoding="utf-8").partition("\njobs:\n")[2]
+        parts = re.split(r"^  (\w+):$", ci, flags=re.M)
+        jobs = {name: body for name, body in zip(parts[1::2], parts[2::2])}
+        runs = {name: re.findall(r"^ +run: bash workers/probar\.sh(.*)$", body, re.M) for name, body in jobs.items()}
+        self.assertEqual({k: v for k, v in runs.items() if v},
+                         {"motor": [" --setup-only", " --without-machining"], "machining": [" --only-machining"]})
+        when = {name: re.findall(r"^    if: (.*)$", jobs[name], re.M) for name in ("motor", "machining")}
+        self.assertEqual(when["motor"], when["machining"])
+        script = (RAIZ / "workers/probar.sh").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"workers/tests_without\.py (.*?) 2>&1", script), ["machining"])
+        self.assertTrue(list((RAIZ / "workers/pruebas/machining").glob("test_*.py")))
 
     def test_sin_ficheros_lo_corre_todo(self):
         self.assertEqual(C.decidir([]), TODO)

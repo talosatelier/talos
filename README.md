@@ -55,6 +55,12 @@ Around those checks:
   cover, and simulations (stress fields painted on the part, always marked *demo* and never counted as proof; making
   them needs [gmsh](https://gmsh.info), which the packages do not include).
   Packaged as **AppImage** and **`.deb`**.
+- **CNC machining plans.** *Machining*, in the left column: choose a part of your robot, one of a library of 14, or your own
+  STEP or DXF; say the material, your machine and your tools, and TALOS works out the whole job: how to hold the part, each
+  step with its tool, speeds and the source of every figure, where to set the zero, the tool changes, the G-code (grbl,
+  grblHAL, FluidNC or LinuxCNC), a simulation of the material and a process sheet in PDF. It is a **help to start from, not a
+  proof**: if the simulation finds a fault, or the plan warns of a danger, there is no G-code. Nothing it writes has been cut
+  on a real machine yet.
 - **Agents in the app.** Add an account in *Settings → Accounts* (a provider key, or a model on this computer through
   Ollama or LM Studio), type a task, attach photos with a note on each, and an agent works on the project. The app runs
   **its own agent engine** (no Claude Code needed): terminal commands run in a sandbox (bubblewrap: no network and, from
@@ -96,6 +102,9 @@ TALOS is a **beta**. Before you try it:
   the `v0.1.0-beta` packages: the app opens, `talos setup` sets up CadQuery, and the agent's sandbox reaches
   TALOS's own commands and that Python. Not tried with a real model on those machines.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
+- **Machining plans have only been simulated.** The simulation sees the material, the tool and what holds the part, not
+  forces: bending, vibration or a part that slips are not in it. Start slowly, over the block first, with a hand on the
+  emergency stop. TALOS sends nothing to the machine. 3 axes only.
 - **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 

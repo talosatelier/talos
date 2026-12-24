@@ -1,0 +1,1815 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-machining-plan/1",
+  "description": "Mirrors workers/talos_trabajadores/machining/model.py: same names, same meaning (its comments are the explanation).",
+  "title": "machining/<id>/plan.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "made_at",
+    "version",
+    "rules",
+    "part",
+    "request",
+    "material",
+    "tools",
+    "features",
+    "setups",
+    "operations",
+    "simulation",
+    "second_opinion",
+    "gcode",
+    "times",
+    "safety",
+    "notices",
+    "not_covered",
+    "sources"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-machining-plan/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "made_at": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "name",
+        "solid",
+        "sha256",
+        "box_mm",
+        "volume_mm3",
+        "mass_g"
+      ],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/part_ref"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "solid": {
+          "description": "The file it came from, relative to the project; null if it is of the library.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "box_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "volume_mm3": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mass_g": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "hazards"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "al6061",
+            "al7075",
+            "pom",
+            "brass",
+            "steel",
+            "mdf",
+            "cfrp"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "hazards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "tools": {
+      "description": "Those the plan uses.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "features": {
+      "$ref": "#/$defs/features"
+    },
+    "setups": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/setup"
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    },
+    "simulation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "resolution_mm",
+        "checks",
+        "results"
+      ],
+      "properties": {
+        "ok": {
+          "description": "No check with level error.",
+          "type": "boolean"
+        },
+        "resolution_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "leftover_max_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gouge_max_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "setup",
+              "file"
+            ],
+            "properties": {
+              "setup": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "file": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "second_opinion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "program",
+        "state",
+        "text"
+      ],
+      "properties": {
+        "program": {
+          "const": "camotics"
+        },
+        "state": {
+          "enum": [
+            "agrees",
+            "differs",
+            "failed",
+            "not_installed"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "volume_mm3": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_mm3": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "gcode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "blocked",
+        "mode",
+        "files"
+      ],
+      "properties": {
+        "blocked": {
+          "description": "Why there are no files; empty if there are.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "mode": {
+          "enum": [
+            "split",
+            "m6"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "kind",
+              "setup",
+              "tool",
+              "operations",
+              "lines",
+              "minutes"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "`run`: what is loaded in the machine, in this order. `operation`: one step on its own.",
+                "enum": [
+                  "run",
+                  "operation"
+                ]
+              },
+              "setup": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "tool": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                }
+              },
+              "lines": {
+                "type": "integer"
+              },
+              "minutes": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "times": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cut",
+        "rapid",
+        "change",
+        "total"
+      ],
+      "properties": {
+        "cut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rapid": {
+          "type": "number",
+          "minimum": 0
+        },
+        "change": {
+          "type": "number",
+          "minimum": 0
+        },
+        "total": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "cost": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_eur",
+            "lines"
+          ],
+          "properties": {
+            "total_eur": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "what",
+                  "eur"
+                ],
+                "properties": {
+                  "what": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "eur": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "safety": {
+      "description": "The check list the person ticks before getting the files. Without it there is no plan: each line has its own id.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          },
+          "text": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/notice"
+      }
+    },
+    "not_covered": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "en",
+        "es"
+      ],
+      "properties": {
+        "en": {
+          "type": "string"
+        },
+        "es": {
+          "type": "string"
+        }
+      }
+    },
+    "part_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "assembly",
+            "library",
+            "imported"
+          ]
+        },
+        "assembly": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "controller"
+      ],
+      "properties": {
+        "controller": {
+          "enum": [
+            "linuxcnc",
+            "grbl",
+            "grblhal",
+            "fluidnc"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "router",
+            "mill"
+          ]
+        },
+        "travel_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rpm_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rpm_max": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "feed_max_mm_min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "plunge_max_mm_min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rapid_mm_min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "spindle_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rigidity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "atc": {
+          "type": "boolean"
+        },
+        "homing": {
+          "type": "boolean"
+        },
+        "probe": {
+          "type": "boolean"
+        },
+        "coolant": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "air",
+              "mist",
+              "flood",
+              "vacuum"
+            ]
+          }
+        },
+        "spinup_s": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "rigid_tapping": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "number",
+        "kind",
+        "d_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "kind": {
+          "enum": [
+            "flat",
+            "o_flute",
+            "ball",
+            "drill",
+            "spot",
+            "tap",
+            "chamfer",
+            "face_mill",
+            "reamer"
+          ]
+        },
+        "d_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "flutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "flute_length_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stickout_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shank_d_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "holder_d_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "material": {
+          "enum": [
+            "carbide",
+            "hss",
+            "hss_e"
+          ]
+        },
+        "coating": {
+          "enum": [
+            "none",
+            "dlc",
+            "zrn",
+            "tin",
+            "tialn"
+          ]
+        },
+        "tip_angle_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "corner_radius_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "thread": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "stock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "auto": {
+          "type": "boolean"
+        },
+        "size_mm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowance_side_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "allowance_top_mm": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "part",
+        "material",
+        "machine",
+        "tools"
+      ],
+      "properties": {
+        "part": {
+          "$ref": "#/$defs/part_ref"
+        },
+        "material": {
+          "enum": [
+            "al6061",
+            "al7075",
+            "pom",
+            "brass",
+            "steel",
+            "mdf",
+            "cfrp"
+          ]
+        },
+        "machine": {
+          "$ref": "#/$defs/machine"
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tool"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "stock": {
+          "$ref": "#/$defs/stock"
+        },
+        "holding": {
+          "enum": [
+            "vise",
+            "clamps",
+            "fixture_plate",
+            "vacuum",
+            "tabs"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "fast",
+            "final"
+          ]
+        },
+        "tool_change": {
+          "enum": [
+            "auto",
+            "split",
+            "m6"
+          ]
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "thread": {
+                "type": "string"
+              },
+              "fit": {
+                "type": "string"
+              },
+              "plain": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "overrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        },
+        "cost": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "machine_eur_h": {
+              "type": "number",
+              "minimum": 0
+            },
+            "material_eur_kg": {
+              "type": "number",
+              "minimum": 0
+            },
+            "tool_eur": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "position",
+        "axis",
+        "d_mm",
+        "depth_mm",
+        "through"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "axis": {
+          "$ref": "#/$defs/vec3"
+        },
+        "d_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "depth_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "through": {
+          "type": "boolean"
+        },
+        "bottom": {
+          "enum": [
+            "open",
+            "flat",
+            "cone"
+          ]
+        },
+        "stack": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thread": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "suggests": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "direction_view": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "up",
+        "floors",
+        "hidden_mm2",
+        "freeform_mm2",
+        "min_corner_radius_mm",
+        "min_gap_mm"
+      ],
+      "properties": {
+        "up": {
+          "$ref": "#/$defs/vec3"
+        },
+        "floors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "z",
+              "area_mm2"
+            ],
+            "properties": {
+              "z": {
+                "type": "number"
+              },
+              "area_mm2": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "hidden_mm2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "freeform_mm2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_corner_radius_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_gap_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chamfers": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box_min",
+        "box_max",
+        "volume_mm3",
+        "area_mm2",
+        "holes",
+        "views"
+      ],
+      "properties": {
+        "box_min": {
+          "$ref": "#/$defs/vec3"
+        },
+        "box_max": {
+          "$ref": "#/$defs/vec3"
+        },
+        "volume_mm3": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "area_mm2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hole"
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/direction_view"
+          }
+        },
+        "min_wall_mm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "level",
+        "text"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "level": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "n",
+        "title",
+        "up",
+        "matrix",
+        "stock_mm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "up": {
+          "$ref": "#/$defs/vec3"
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "stock_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "wcs": {
+          "enum": [
+            "G54",
+            "G55",
+            "G56",
+            "G57",
+            "G58",
+            "G59"
+          ]
+        },
+        "holding": {
+          "enum": [
+            "vise",
+            "clamps",
+            "fixture_plate",
+            "vacuum",
+            "tabs"
+          ]
+        },
+        "grip_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "keepout": {
+          "description": "Boxes the tool must not touch: [x0, y0, z0, x1, y1, z1], frame of the setup. In jaws (grip_mm over 0), the two jaws and then the blocks beside a thin wall, if any; on a sheet, the clamps or the screws.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 6,
+            "maxItems": 6
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "d_mm",
+              "depth_mm"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "d_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "depth_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "clamping": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "zero": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "n",
+        "setup",
+        "kind",
+        "title",
+        "goal",
+        "why_here",
+        "tool",
+        "z_top",
+        "z_bottom"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "n": {
+          "type": "integer"
+        },
+        "setup": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "kind": {
+          "enum": [
+            "face",
+            "rough",
+            "floor_finish",
+            "contour_finish",
+            "surface_finish",
+            "spot",
+            "drill",
+            "bore",
+            "ream",
+            "tap",
+            "chamfer",
+            "cutout"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "goal": {
+          "$ref": "#/$defs/text"
+        },
+        "why_here": {
+          "$ref": "#/$defs/text"
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "z_top": {
+          "type": "number"
+        },
+        "z_bottom": {
+          "type": "number"
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "x",
+              "y",
+              "z_top",
+              "z_bottom",
+              "d_mm",
+              "through"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z_top": {
+                "type": "number"
+              },
+              "z_bottom": {
+                "type": "number"
+              },
+              "d_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "through": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "rpm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "feed_mm_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plunge_mm_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "vc_m_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fz_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ap_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ae_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strategy": {
+          "enum": [
+            "climb",
+            "conventional",
+            "none"
+          ]
+        },
+        "entry": {
+          "enum": [
+            "helix",
+            "ramp",
+            "plunge",
+            "outside",
+            "none"
+          ]
+        },
+        "ramp_deg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peck_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "leave_side_mm": {
+          "type": "number",
+          "minimum": -0.1
+        },
+        "leave_floor_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tabs": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "width_mm",
+                "height_mm"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "width_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "height_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chamfer_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "limited_by": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "rpm_max",
+              "rpm_min",
+              "feed_max",
+              "plunge_max",
+              "power",
+              "override"
+            ]
+          }
+        },
+        "ranges": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "formulas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "formula",
+              "with",
+              "value",
+              "unit"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "formula": {
+                "type": "string"
+              },
+              "with": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "power_w": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coolant": {
+          "enum": [
+            "flood",
+            "mist",
+            "air",
+            "vacuum",
+            "dry"
+          ]
+        },
+        "coolant_codes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "M7",
+              "M8"
+            ]
+          }
+        },
+        "coolant_why": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "change": {
+          "enum": [
+            "atc",
+            "manual",
+            "none"
+          ]
+        },
+        "change_steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "touch": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "z_mm",
+                "flat_mm"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "z_mm": {
+                  "type": "number"
+                },
+                "flat_mm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "measure_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "what",
+              "with"
+            ],
+            "properties": {
+              "what": {
+                "$ref": "#/$defs/text"
+              },
+              "nominal_mm": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "plus_mm": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "minus_mm": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "with": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        },
+        "editable": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              },
+              "danger_above": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "danger_below": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "step": {
+                "type": "number"
+              },
+              "calculated": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "manual": {
+          "type": "boolean"
+        },
+        "time": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "level",
+        "text"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "level": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "op": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -88,7 +88,10 @@ class Entorno(unittest.TestCase):
 class ProbarSh(unittest.TestCase):
     """probar.sh en un repo de mentira con el .venv de verdad (enlace) y las mismas versiones: no monta nada."""
 
-    def correr(self, con_una_prueba: bool) -> subprocess.CompletedProcess:
+    PASSES = "import unittest\n\n\nclass Una(unittest.TestCase):\n    def test_pasa(self):\n        pass\n"
+
+    def correr(self, con_una_prueba: bool, *options: str, machining: "dict | None" = None) -> subprocess.CompletedProcess:
+        """`machining`: {name of the file: what it has inside}. One that passes, if nothing is said."""
         import os
         import shutil
         import tempfile
@@ -99,13 +102,16 @@ class ProbarSh(unittest.TestCase):
         (d / "test_parts" / "pruebas").mkdir(parents=True)
         for f in (d / "test_parts" / "__init__.py", d / "test_parts" / "pruebas" / "__init__.py"):
             f.write_text("")
-        for f in ("probar.sh", "requirements.lock", "requirements-pruebas.lock"):
+        for f in ("probar.sh", "tests_without.py", "requirements.lock", "requirements-pruebas.lock"):
             shutil.copy2(TRABAJADORES / f, d / "workers" / f)
         os.symlink(TRABAJADORES.parent / ".venv", d / ".venv")
         if con_una_prueba:
-            (d / "workers" / "pruebas" / "test_una.py").write_text(
-                "import unittest\n\n\nclass Una(unittest.TestCase):\n    def test_pasa(self):\n        pass\n")
-        return subprocess.run(["bash", str(d / "workers" / "probar.sh")], capture_output=True, text=True,
+            (d / "workers" / "pruebas" / "test_una.py").write_text(self.PASSES)
+        folder = d / "workers" / "pruebas" / "machining"
+        folder.mkdir()
+        for name, inside in {"__init__.py": "", **({"test_planner.py": self.PASSES} if machining is None else machining)}.items():
+            (folder / name).write_text(inside)
+        return subprocess.run(["bash", str(d / "workers" / "probar.sh"), *options], capture_output=True, text=True,
                               timeout=120, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
 
     def test_un_grupo_que_no_corre_ninguna_prueba_hace_fallar_probar_sh(self):
@@ -115,6 +121,26 @@ class ProbarSh(unittest.TestCase):
                 self.assertEqual(r.returncode, 5, r.stdout[-2000:] + r.stderr[-2000:])
                 self.assertIn("test_parts/pruebas ran no tests", r.stdout)
                 self.assertEqual("workers/pruebas ran no tests" in r.stdout, not una)
+
+    def test_those_of_machining_go_by_files_and_none_is_lost(self):
+        fails = self.PASSES.replace("pass\n", "self.fail()\n")
+        for name, files, code, said in (
+                ("all pass", {"test_a.py": self.PASSES, "test_planner.py": self.PASSES}, 0, "summary: 2 tests, 2 ran"),
+                ("one fails", {"test_a.py": self.PASSES, "test_b.py": fails}, 1, "workers/pruebas/machining/test_b.py failed (code 1)"),
+                ("one does not even start", {"test_a.py": self.PASSES, "test_b.py": "import nothing_like_this\n"}, 1, "test_b.py failed (code 1)"),
+                ("one has no tests", {"test_a.py": self.PASSES, "test_b.py": ""}, 5, "workers/pruebas/machining/test_b.py ran no tests"),
+                ("there are none", {}, 5, "there are no tests of machining")):
+            with self.subTest(name):
+                r = self.correr(True, "--only-machining", machining=files)
+                self.assertEqual(r.returncode, code, r.stdout[-2000:] + r.stderr[-2000:])
+                self.assertIn(said, r.stdout)
+                self.assertNotIn("test_una", r.stdout)
+
+    def test_without_machining_all_the_others_are_run_and_none_of_those(self):
+        r = self.correr(True, "--without-machining")
+        self.assertIn("test_una", r.stdout)
+        self.assertNotIn("test_planner", r.stdout)
+        self.assertIn("summary: 1 tests, 1 ran", r.stdout)
 
 
 if __name__ == "__main__":
