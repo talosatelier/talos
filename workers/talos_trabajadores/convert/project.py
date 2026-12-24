@@ -285,6 +285,7 @@ class Project:
         self.was = {}                       # path in the source -> its size and its date when it was read
         self.receipts, self.left_out, self.warnings, self.unsigned = [], [], [], []
         self.paths, self.converted, self.exports = [], set(), []
+        self.strange = {}                   # path in the source -> its format, one of TALOS that is not converted
 
     def problem(self, code: str, path: str | None, text: str):
         self.problems.append({"code": code, "path": path, "text": text})
@@ -349,15 +350,22 @@ class Project:
 
     def export(self, page: str, x: dict):
         """What TALOS exported stays behind, and only that: the files that `page` lists and that are still as it left them. Whatever the person
-        has put or changed there is not made again by exporting."""
+        has put or changed there is not made again by exporting. What stays does not have to be understood, and an answer of TALOS that was saved
+        there does not stop the conversion of the project."""
         folder = page.rpartition("/")[0]
         inside = f"{folder}/" if folder else ""
         rows = x.get(self.names.of("ficheros", "files"))
         listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else {}
-        own = [r for r, sha in listed.items() if r in self.new and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha]
+        own = {r for r, sha in listed.items() if r in self.was and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha}
         for r in own:
-            del self.new[r]
+            self.new.pop(r, None)
             self.converted.discard(r)
+        saved = {r: kind for r, kind in self.strange.items() if folder and r.startswith(inside) and r not in own} if own or not listed else {}
+        for r, kind in saved.items():
+            self.new[r] = (self.names.path(r), None)
+            self.warn("unknown_format", r, f"copied as it is: format “{kind}”, which this converter does not know")
+        self.problems = [x for x in self.problems if x["path"] not in own and x["path"] not in saved]
+        self.paths = [x for x in self.paths if x[0] not in own]
         self.leave("export", folder if own and folder else page, "exported by TALOS: export it again")
         theirs = sorted(r[len(inside):] for r in self.new if r.startswith(inside)) if folder else []
         if theirs and (own or not listed):
@@ -407,6 +415,7 @@ class Project:
             if name == "ventana/simulacion":
                 self.warn("simulation", rel, "converted, but if it names an assembly or a loads file it is no longer up to date: generate it again")
         elif isinstance(kind, str) and kind.startswith("talos-"):
+            self.strange[rel] = kind
             self.problem("unknown_value", rel, f"format “{kind}”: this converter does not know it")
         elif (new := self.arguments(rel, x)) is not None:
             self.put(rel, text, new)

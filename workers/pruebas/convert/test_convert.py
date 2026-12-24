@@ -590,6 +590,27 @@ class Files(Base):
         self.assertEqual({p.relative_to(there).as_posix(): p.read_text() for p in (there / "exported").rglob("*") if p.is_file()},
                          {"exported/a_mjcf_1/robot.xml": "mine", "exported/a_mjcf_1/notes/today.txt": "mine too"})
 
+    def test_what_cannot_be_converted_does_not_stop_it_from_inside_an_export(self):
+        """What stays behind does not have to be understood; an answer of TALOS that the person saved there goes over as it is, and it is told."""
+        stages, wrong = '{"formato": "talos-etapas/1"}', json.dumps({**ASSEMBLY, "uno": 1})
+        cut = '{"formato": "talos-conjunto/1"'
+        named = json.dumps({**ASSEMBLY, "piezas": [{"id": "a", "solido": "piezas/a.holds.json", "colocacion": {"posicion_mm": [0, 0, 0]}}]})
+        export = self.exported({"robot.xml": "x", "a.json": stages, "b.json": wrong, "c.json": cut, "d.json": named})
+        files = {"conjunto.json": ASSEMBLY, **{f"exportado/a_mjcf/{k}": v for k, v in export.items()}}
+        rc, out, _, _, there = self.convert(files, "--json")
+        self.assertEqual((rc, self.left(out)), (0, (["exportado/a_mjcf"], {})), out)
+        self.assertFalse((there / "exported").exists())
+        for base in (files, {"conjunto.json": ASSEMBLY, "exportado/a_mjcf/exportado.json": self.exported({})["exportado.json"]}):
+            rc, out, _, _, there = self.convert({**base, "exportado/a_mjcf/mine/stages.json": stages}, "--json")
+            self.assertEqual(rc, 0, out)
+            self.assertEqual((there / "exported/a_mjcf/mine/stages.json").read_text(), stages)
+            told = {r["path"]: r["text"] for r in json.loads(out)["warnings"] if r["code"] == "unknown_format"}
+            self.assertEqual(list(told), ["exportado/a_mjcf/mine/stages.json"])
+            self.assertIn("talos-etapas/1", told["exportado/a_mjcf/mine/stages.json"])
+        # Outside of an export, or a file of the person that is not understood there: it stops, as always.
+        self.stops({**files, "x.json": stages}, "x.json: format “talos-etapas/1”")
+        self.stops({**files, "exportado/a_mjcf/mine.json": wrong}, "exportado/a_mjcf/mine.json: (root): unknown field “uno”", "1 thing")
+
     def test_an_export_saved_among_the_parts_does_not_take_them_with_it(self):
         assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "piezas/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
         for page in (self.exported({})["exportado.json"], {"formato": "talos-exportado/1"}, {"formato": "talos-exportado/1", "ficheros": [3]}):
