@@ -43,6 +43,52 @@ test('abre el conjunto: se ven las piezas, lo comprado y los tornillos; lo que n
   await expect(page.locator('[data-apartado="agentes"]')).toContainText('la parte de TALOS que lanza a los agentes no ha arrancado')
 })
 
+test('if the graphics process starts again, the viewer comes back the same, without touching anything', async ({ page, abrir }) => {
+  await abrir(page)
+  await esperarDibujo(page)
+  await pulsarEnLienzo(page, (await punto(page, 'base'))!)
+  await expect.poll(() => elegidoEnVisor(page)).toBe('base')
+  await page.mouse.move(2, 2)
+  // One drawing and one reading of the whole canvas: drawn by software, one per point does not fit in the time of a test.
+  const colors = () => page.evaluate(() => {
+    ;(window as any).__talosPruebas.visor.colorEn(0, 0)
+    const gl = (document.querySelector('canvas.visor-lienzo') as HTMLCanvasElement).getContext('webgl2')!
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight]
+    const px = new Uint8Array(w * h * 4)
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    const seen: number[][] = []
+    for (let x = 1; x < 48; x++) for (let y = 1; y < 48; y++) {
+      const i = (Math.floor((h * y) / 48) * w + Math.floor((w * x) / 48)) * 4
+      seen.push([px[i]!, px[i + 1]!, px[i + 2]!])
+    }
+    return seen
+  })
+  const before = await colors()
+  // Whether it draws by itself is asked before `colors`, which also draws.
+  const drew = await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas.visor-lienzo') as HTMLCanvasElement
+    const ext = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+    const event = (name: string) => new Promise((r) => canvas.addEventListener(name, r, { once: true }))
+    const gone = event('webglcontextlost')
+    ext.loseContext()
+    await gone
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    let draws = 0
+    const stop = (window as any).__talosPruebas.visor.alDibujar(() => { draws++ })
+    const back = event('webglcontextrestored')
+    ext.restoreContext()
+    await back
+    for (let i = 0; i < 300 && draws === 0; i++) await new Promise((r) => setTimeout(r, 100))
+    stop()
+    return draws > 0
+  })
+  expect(drew, 'it draws without anyone touching it').toBe(true)
+  const after = await colors()
+  const different = before.filter((c, i) => c.some((n, k) => Math.abs(n - after[i]![k]!) > 2)).length
+  expect(before.filter((c) => c.join() !== before[0]!.join()).length, 'there is something to compare').toBeGreaterThan(20)
+  expect(different, `of ${before.length} points`).toBe(0)
+})
+
 test('pulsar cada pieza elige la buena: 20 de 20, desde varias vistas', async ({ page, abrir }) => {
   await abrir(page)
   await esperarDibujo(page)

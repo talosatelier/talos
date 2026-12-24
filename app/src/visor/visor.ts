@@ -396,10 +396,8 @@ export class Visor {
     this.lienzo.setAttribute('aria-label', tr('visor.lienzo'))
     host.appendChild(this.lienzo)
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    this.escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.escena.environment = this.lightMap()
     this.escena.environmentIntensity = 0.75
-    pmrem.dispose()
     this.escena.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 0.7))
     this.luz = new THREE.DirectionalLight(0xffffff, 1.0)
     this.luz.castShadow = true
@@ -453,6 +451,8 @@ export class Visor {
     this.lienzo.addEventListener('pointermove', this.alPasar)
     this.lienzo.addEventListener('pointerleave', this.alSalir)
     this.lienzo.addEventListener('webglcontextlost', (e) => e.preventDefault())
+    // After three's own listener, which was put there when the renderer was made.
+    this.lienzo.addEventListener('webglcontextrestored', () => this.contextBack())
     this.observador = new ResizeObserver(() => this.ajustarTamano())
     this.observador.observe(host)
     this.vigiaTema = new MutationObserver(() => this.aplicarTema())
@@ -1226,6 +1226,25 @@ export class Visor {
   }
 
   // ---------- por dentro ----------
+
+  /** The light of the room, drawn into a texture: it is lost with the WebGL context. */
+  private lightMap(): THREE.Texture {
+    const pmrem = new THREE.PMREMGenerator(this.renderer)
+    const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    pmrem.dispose()
+    return texture
+  }
+
+  /**
+   * The graphics process has started again. three uploads the meshes and materials by itself, but it goes back to a black background,
+   * it does not redraw the light map or the shadows, and nobody asks it to draw.
+   */
+  private contextBack(): void {
+    if (this.destruido) return
+    this.escena.environment?.dispose()
+    this.escena.environment = this.lightMap()
+    this.aplicarTema()
+  }
 
   /** Vuelve a leer los colores del tema (fondo, sombra, acento de lo elegido y su contorno) y redibuja. */
   private aplicarTema(): void {
