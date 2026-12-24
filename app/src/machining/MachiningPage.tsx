@@ -101,7 +101,7 @@ function Steps({ store, state }: { store: Machining; state: MachiningState }): R
   const at = STEPS.indexOf(state.step)
   /** What it asks for is there: up to «Holding and tools», as soon as the next one can be entered. */
   const done = (s: Step, i: number): boolean => (i < 4 ? missingFor(STEPS[i + 1]!, { ...state, plan: null }) === null && (i < at || state.plan !== null)
-    : s === 'generate' && state.plan !== null && !outdated(state) && !pending(state))
+    : (s === 'generate' || (s === 'simulate' && i !== at && state.looked === state.fingerprint)) && state.plan !== null && !outdated(state) && !pending(state))
   return (
     <nav className="machining-steps" aria-label={t('machining.steps')}>
       <ol>

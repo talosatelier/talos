@@ -220,13 +220,27 @@ class Page(unittest.TestCase):
             "setup": "s1", "at": [1, 2, -3.5], "value_mm": 0.4}])
         r = self.both(p)["es"]
         self.assertLess(r.text.index("Dos errores."), r.text.index("Antes de darle a empezar"))
-        self.assertIn("Se mete en la pieza. (paso 2, X1 Y2 Z−3,5)", r.text)
+        self.assertIn("Se mete en la pieza. (paso 2, X1.0 Y2.0 Z-3.5)", r.text)
         self.assertNotIn(".nc", r.text)
 
     def test_numbers_in_spanish_have_a_comma_and_tolerances_their_sign(self):
         page = {lang: r.text for lang, r in self.both(plan()).items()}
         self.assertIn("22 +0,021 / 0 mm", page["es"])
         self.assertIn("22 +0.021 / 0 mm", page["en"])
+
+    def test_a_step_says_its_time_without_the_tool_change_and_a_place_is_written_as_the_machine_does(self):
+        """The change has its own line in the times: added to the step, the step did not agree with its file."""
+        p = plan()
+        p["simulation"]["checks"] = [{"code": "tabs_left", "level": "info", "op": "s1-face-1", "setup": "s1", "at": [142.41, -0.04, -7],
+                                      "value_mm": None, "text": {"en": "Bridges are left.", "es": "Quedan puentes."}}]
+        for lang, (step, change) in {"en": ("Face", "Changes 16 min"), "es": ("Planear", "Cambios 16 min")}.items():
+            with self.subTest(lang):
+                text = Reader(S.html(p, lang)).text
+                row = text[text.index("fz mm"):]
+                self.assertRegex(row, rf"1 {step} T\d+ .*? 1 min 15 s")
+                self.assertNotIn("5 min 15 s", text)
+                self.assertIn(change, text)
+                self.assertIn("X142.4 Y0.0 Z-7.0", text)
 
     def test_the_least_a_plan_has(self):
         """No setups, no steps, no mass: it does not break."""

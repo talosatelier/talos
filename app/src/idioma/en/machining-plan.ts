@@ -16,6 +16,7 @@ export const MACHINING_PLAN: Traduccion<typeof ES> = {
   'machining.plan.change.first': 'Start with T{n}',
   'machining.plan.change.manual': 'Change to T{n}, by hand',
   'machining.plan.change.atc': 'Change to T{n}, done by the machine',
+  'machining.plan.change.about': 'about {time}',
   'machining.plan.change.stays': 'T{n} stays',
   'machining.plan.change.zero': 'zero of X, Y and Z',
   'machining.plan.change.staysNew': 'T{n} stays, but the setup is new: X, Y and Z are set again.',
@@ -113,6 +114,7 @@ export const MACHINING_PLAN: Traduccion<typeof ES> = {
   'machining.plan.zero.before': 'The zero, set when the setup began (it is not done again now):',
   'machining.plan.quality.none': 'There is nothing to measure in this step.',
   'machining.plan.time': '{total} (cutting {cut}, rapids {rapid}, change {change})',
+  'machining.plan.time.step': '{total} (cutting {cut}, rapids {rapid})',
 
   'machining.plan.notANumber': "That isn't a number.",
   'machining.plan.notWhole': 'A whole number goes here, without decimals.',

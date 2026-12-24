@@ -202,6 +202,12 @@ def tools_csv(plan: dict) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------- how things are said
+def alone(o: dict) -> str:
+    """What a step takes, as it is said. Its tool change goes before it and has its own line in the times: with it, the step would not agree
+    with its file."""
+    return duration(max(0.0, o["time"].get("total", 0.0) - o["time"].get("change", 0.0)))
+
+
 def duration(minutes: float) -> str:
     s = round(minutes * 60)
     if s < 60:
@@ -312,11 +318,11 @@ class _Page:
         for o in self.plan["operations"]:
             begin = [str(o["n"]), self.t(o["title"]), f"T{self.tools[o['tool']]['number']}"]
             if o["manual"]:
-                rows.append([*begin, self.w("byhand"), *["–"] * 7, duration(o["time"].get("total", 0.0))])
+                rows.append([*begin, self.w("byhand"), *["–"] * 7, alone(o)])
                 continue
             names = {"rpm": 0, "feed_mm_min": 0, "plunge_mm_min": 0, "vc_m_min": 0, "fz_mm": 4, "ap_mm": 2, "ae_mm": 2}
             rows.append([*begin, *(self.n(o[k], d) if o[k] else "–" for k, d in names.items()), self.t(COOLANTS[o["coolant"]]),
-                         duration(o["time"].get("total", 0.0))])
+                         alone(o)])
         head = ["", self.w("step"), "", "rpm#", "F mm/min#", "F↓ mm/min#", "Vc m/min#", "fz mm#", "ap mm#", "ae mm#", self.w("coolant"),
                 self.w("time") + "#"]
         return (f"<section><h2>{self.w('parameters')}</h2><p class=starting>{self.w('indicative')}</p>"
@@ -375,7 +381,7 @@ class _Page:
             told = self.told.setdefault(why, o["n"])
             coolant += f". {why}" if told == o["n"] else f" ({self.w('as').format(told)})"
         out = [f"<h3><span class=num>{o['n']}</span> {self.t(o['title'])} <small>T{self.tools[o['tool']]['number']}"
-               f"{' · ' + self.w('byhand').lower() if o['manual'] else ''} · {duration(o['time'].get('total', 0.0))}</small></h3>",
+               f"{' · ' + self.w('byhand').lower() if o['manual'] else ''} · {alone(o)}</small></h3>",
                f"<p>{self.t(o['goal'])} <b>{self.w('why')}</b> {self.t(o['why_here'])}</p>"]
         if not o["manual"]:
             out.append(f"<p class=values>{self.values(o)}</p>")
@@ -429,7 +435,7 @@ class _Page:
         n = next((o["n"] for o in self.plan["operations"] if o["id"] == c.get("op")), None)
         said = [f"{self.w('step').lower()} {n}"] if n else []
         if c.get("at"):
-            said.append(" ".join(f"{a}{self.n(v, 1)}" for a, v in zip("XYZ", c["at"])))
+            said.append(" ".join(f"{a}{round(v, 1) + 0.0:.1f}" for a, v in zip("XYZ", c["at"])))
         return f" <small>({', '.join(said)})</small>" if said else ""
 
     def times(self) -> str:

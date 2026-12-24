@@ -79,6 +79,47 @@ test('the operations in order, with the tool changes between them; the arrows an
   })
 })
 
+test('a step says the same time in the list, in its detail and in the player: the tool change is told apart, where it is made', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    const said: string[] = []
+    for (const id of ['s1-face-1', 's1-rough-1', 's1-contour_finish-1']) {
+      await op(page, id).click()
+      await expect(page.locator(`[data-plan-detail="${id}"]`)).toBeVisible()
+      await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible()
+      const time = await op(page, id).locator('.fila__meta').innerText()
+      said.push(time)
+      await expect(page.locator('[data-plan-op-time]')).toHaveText(new RegExp(`^${time} \\(corte [^,]+, rápidos [^,]+\\)$`))
+      await expect(page.locator('[data-plan-time]')).toHaveText(`0 s de ${time}`)
+    }
+    expect(said.every((x) => /\d/.test(x))).toBe(true)
+    await expect(page.locator('[data-plan-change="flat-3-2f"]').first()).toHaveText('Cambio a T2, a mano, unos 2 min')
+  })
+})
+
+test('«Simulate» is ticked once it has been opened with this plan, not for having gone past it', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    const at = page.locator('[data-step="simulate"]')
+    await step(page, 'export').click()
+    await expect(page.locator('[data-step="generate"]')).toHaveAttribute('data-done', 'true')
+    await expect(at).not.toHaveAttribute('data-done')
+    await step(page, 'simulate').click()
+    await step(page, 'export').click()
+    await expect(at).toHaveAttribute('data-done', 'true')
+    // Another plan, that nobody has looked at yet.
+    await step(page, 'generate').click()
+    await op(page, 's1-rough-1').click()
+    await page.locator('[data-campo="rpm"]').fill('14000')
+    await page.locator('[data-campo="rpm"]').press('Enter')
+    await expect(at).not.toHaveAttribute('data-done')
+    await generate(page, '[data-machining-bar="pending"]')
+    await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
+    await expect(page.locator('[data-step="generate"]')).toHaveAttribute('data-done', 'true')
+    await expect(at).not.toHaveAttribute('data-done')
+  })
+})
+
 test('the tool goes along its path: dragging, with the arrows and by itself', async ({ page, vigilancia }) => {
   void vigilancia
   await withPlan(page, 'clean', async () => {
@@ -283,6 +324,8 @@ test('a fault of the simulation: it goes to its operation, puts the tool there a
   await withPlan(page, 'blocked', async () => {
     await page.locator('[data-step="simulate"] button').click()
     await expect(page.locator('[data-plan-simulation="faults"]')).toBeVisible()
+    // With points, as the machine shows them.
+    await expect(page.locator('[data-plan-check="gouge"]')).toContainText('· X22.5 Y33.0 Z-7.0')
     await page.locator('[data-plan-check="gouge"]').click()
     await expect(op(page, 's1-contour_finish-1')).toHaveAttribute('aria-current', 'true')
     await expect.poll(async () => (await viewer(page)).marked).toEqual([22.5, 33, -7])
@@ -364,7 +407,7 @@ const step = (page: Page, x: string) => page.locator(`[data-step="${x}"] button`
 test('one file with its changes inside, in a mill without a changer: it is the person who changes the tool, and which ones and in what order', async ({ page, vigilancia }) => {
   void vigilancia
   await withPlan(page, 'clean', async () => {
-    await expect(page.locator('[data-plan-change="flat-3-2f"]').first()).toHaveText('Cambio a T2, a mano')
+    await expect(page.locator('[data-plan-change="flat-3-2f"]').first()).toHaveText('Cambio a T2, a mano, unos 2 min')
     await step(page, 'export').click()
     const by = page.locator('[data-plan-changes-by]')
     await expect(by).toHaveText('El fichero se para en cada cambio y pide la herramienta: la pones tú y confirmas. No te vayas de la máquina.')

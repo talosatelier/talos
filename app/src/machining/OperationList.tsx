@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react'
 import { IconoAviso, IconoRotulo } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { duration, toolName } from './plan-names.ts'
-import { begins, changeInto, changeKey, fieldOf, neighbour, runs, toolOf } from './plan-rules.ts'
+import { begins, changeInto, changeKey, fieldOf, neighbour, runs, stepMinutes, toolOf } from './plan-rules.ts'
 import { say } from './store.ts'
 import type { Operation, Overrides, Plan } from './types.ts'
 
@@ -38,13 +38,13 @@ export function OperationList({ plan, op, overrides, choose }: { plan: Plan; op:
                 <div key={o.id}>
                   {(change || begins(plan, o)) && (
                     <p className="plan-change" {...(change ? { 'data-plan-change': change.tool.id } : {})} {...(begins(plan, o) ? { 'data-plan-begins': o.setup } : {})}>
-                      <span>{change ? t(changeKey(change), { n: change.tool.number }) : t('machining.plan.change.stays', { n: toolOf(plan, o).number })}{begins(plan, o) && ` · ${t('machining.plan.change.zero')}`}</span>
+                      <span>{change ? t(changeKey(change), { n: change.tool.number }) : t('machining.plan.change.stays', { n: toolOf(plan, o).number })}{change && o.time.change > 0 && `, ${t('machining.plan.change.about', { time: duration(o.time.change) })}`}{begins(plan, o) && ` · ${t('machining.plan.change.zero')}`}</span>
                     </p>
                   )}
                   <button type="button" className="fila fila--doble" aria-current={mine} tabIndex={mine ? 0 : -1} onClick={() => choose(o.id)} data-op={o.id} data-hace="elegir-operacion">
                     <span className="fila__guia plan-ops__n">{o.n}</span>
                     <span className="fila__cuerpo">
-                      <span className="fila__linea"><span className="fila__nombre">{say(o.title)}</span><span className="fila__meta">{o.manual ? t('machining.plan.byHand') : duration(o.time.total)}</span></span>
+                      <span className="fila__linea"><span className="fila__nombre">{say(o.title)}</span><span className="fila__meta">{o.manual ? t('machining.plan.byHand') : duration(stepMinutes(o))}</span></span>
                       <span className="fila__sub fila__sub--recortar">T{toolOf(plan, o).number} · {toolName(toolOf(plan, o))}</span>
                       {(warned > 0 || faults > 0 || touched) && (
                         <span className="plan-ops__marks">

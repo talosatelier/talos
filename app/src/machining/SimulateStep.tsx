@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { miles, numero, t } from '../idioma/idioma.ts'
 import { LevelMark } from './OperationDetail.tsx'
-import { axisNumber, checksInOrder, dryRunLift, dryRuns, dryZ } from './plan-rules.ts'
+import { axisNumber, checksInOrder, dryRunLift, dryRuns, dryZ, placeText } from './plan-rules.ts'
 import { say, type MachiningState } from './store.ts'
 import type { Check, Operation, Plan, Setup } from './types.ts'
 
@@ -42,7 +42,7 @@ export function SimulateStep({ state, plan, op, fault, goTo }: {
                   <LevelMark level={c.level} />
                   <span className="hallazgo__texto">
                     {say(c.text)}
-                    {where !== null && <span className="plan-check__where">{where}{c.at && ` · X${numero(c.at[0], 1)} Y${numero(c.at[1], 1)} Z${numero(c.at[2], 1)}`}</span>}
+                    {where !== null && <span className="plan-check__where">{where}{c.at && ` · ${placeText(c.at)}`}</span>}
                   </span>
                 </>
               )

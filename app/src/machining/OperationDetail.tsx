@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { claseDeTono, IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { lista, miles, numero, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { duration, toolName, valueName } from './plan-names.ts'
-import { axisNumber, begins, changeInto, changeKey, dryZ, FAR_MM, fieldOf, judge, limitsBehind, numberOf, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
+import { axisNumber, begins, changeInto, changeKey, dryZ, FAR_MM, fieldOf, judge, limitsBehind, numberOf, stepMinutes, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
 import { pending, say, type Machining, type MachiningState } from './store.ts'
 import type { Level, Notice, Operation, Plan, Text } from './types.ts'
 import { limitsShown, readNumber } from './wizard.ts'
@@ -100,7 +100,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
         </Point>
 
         <Point n={5} name="machining.plan.p.change">
-          <p className="plan-text">{change !== null ? t(changeKey(change), { n: change.tool.number }) : t(opens ? 'machining.plan.change.staysNew' : 'machining.plan.change.none', { n: tool.number })}</p>
+          <p className="plan-text">{change !== null ? t(changeKey(change), { n: change.tool.number }) : t(opens ? 'machining.plan.change.staysNew' : 'machining.plan.change.none', { n: tool.number })}{change !== null && op.time.change > 0 && `, ${t('machining.plan.change.about', { time: duration(op.time.change) })}`}</p>
           <Steps texts={op.change_steps} />
           <TouchOff key={plan.made_at} plan={plan} op={op} />
         </Point>
@@ -123,7 +123,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
 
         <Point n={8} name="machining.plan.p.time">
           <p className="plan-text" data-plan-op-time>
-            {op.manual ? t('machining.plan.byHand') : t('machining.plan.time', { total: duration(op.time.total), cut: duration(op.time.cut), rapid: duration(op.time.rapid), change: duration(op.time.change) })}
+            {op.manual ? t('machining.plan.byHand') : t('machining.plan.time.step', { total: duration(stepMinutes(op)), cut: duration(op.time.cut), rapid: duration(op.time.rapid) })}
           </p>
           <Notices notices={op.notices} />
         </Point>

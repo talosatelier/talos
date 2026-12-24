@@ -52,6 +52,8 @@ export interface MachiningState {
   listTrouble: string | null
   /** The plan on screen (steps generate, simulate and export). */
   plan: Plan | null
+  /** The `fingerprint` of the plan whose simulation has been opened: the step is not ticked for one that nobody has looked at. */
+  looked: string | null
   /** Not null: it is one set aside, and this is the id of the one made in its place. */
   aside: string | null
   /** The sha256 of its `plan.json`: its files are asked for with it, so that no other plan made in its place is given. */
@@ -201,7 +203,7 @@ function parsed(bytes: unknown, name: string): unknown {
 }
 
 const quiet = (): MachiningState => ({
-  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, aside: null, fingerprint: null,
+  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, looked: null, aside: null, fingerprint: null,
   ready: null, borrowed: false, opening: null, planTrouble: null, setAside: null, op: null, overrides: {}, said: null, makingPdf: false,
 })
 
@@ -296,7 +298,7 @@ export class Machining {
 
   go(step: Step): void {
     if (missingFor(step, this.state) !== null) return
-    this.put({ step, said: null })
+    this.put({ step, said: null, ...(step === 'simulate' ? { looked: this.state.fingerprint } : {}) })
     // The part or the plan may have changed since the list was read, and here the files are given.
     if (step === 'export') void this.readList()
   }

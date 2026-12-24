@@ -14,6 +14,7 @@ export const MACHINING_PLAN = {
   'machining.plan.change.first': 'Se empieza con T{n}',
   'machining.plan.change.manual': 'Cambio a T{n}, a mano',
   'machining.plan.change.atc': 'Cambio a T{n}, lo hace la máquina',
+  'machining.plan.change.about': 'unos {time}',
   'machining.plan.change.stays': 'Sigue T{n}',
   'machining.plan.change.zero': 'cero de X, Y y Z',
   'machining.plan.change.staysNew': 'Sigue T{n}, pero el montaje es nuevo: se ponen otra vez X, Y y Z.',
@@ -114,6 +115,7 @@ export const MACHINING_PLAN = {
   'machining.plan.zero.before': 'El cero, que se puso al empezar el montaje (ahora no se repite):',
   'machining.plan.quality.none': 'En este paso no hay nada que medir.',
   'machining.plan.time': '{total} (corte {cut}, rápidos {rapid}, cambio {change})',
+  'machining.plan.time.step': '{total} (corte {cut}, rápidos {rapid})',
 
   // Los valores que cambia la persona
   'machining.plan.notANumber': 'Eso no es un número.',

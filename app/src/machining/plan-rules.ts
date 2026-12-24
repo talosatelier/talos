@@ -147,10 +147,18 @@ export function zToWrite(at: Touch, measured: number | null): number | 'far' | n
 }
 
 /** A coordinate as it is typed into the machine: with a point and a plain minus sign, in any language. */
-export function axisNumber(x: number): string {
-  const s = x.toFixed(3)
-  return s === '-0.000' ? '0.000' : s
+export const axisNumber = (x: number): string => fixed(x, 3)
+
+/** The place of a finding, to look for it: «X142.4 Y12.1 Z0.0». */
+export const placeText = (at: readonly number[]): string => at.map((x, i) => `${'XYZ'[i]}${fixed(x, 1)}`).join(' ')
+
+function fixed(x: number, decimals: number): string {
+  const s = x.toFixed(decimals)
+  return Number(s) === 0 ? s.replace('-', '') : s
 }
+
+/** What a step takes without its tool change, which goes before it and is told apart: the same as the player and its file say. */
+export const stepMinutes = (o: Operation): number => Math.max(0, o.time.total - o.time.change)
 
 /** What the person changes before this file: the tool (unless the machine does it), the setup, both, or nothing (null). */
 export function beforeFile(plan: Plan, file: GcodeFile): { tool: Tool | null; setup: Setup | null } | null {
