@@ -718,6 +718,20 @@ class CutShort(Base):
         self.assertIn(str(locked), json.loads(out)["text"])
         self.assertFalse((self.tmp / "new").exists())
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_a_file_that_cannot_be_read_is_told_also_by_check(self):
+        """`--check` said that it can be converted, and then the conversion failed."""
+        for rel in ("piezas/7.step", "notes.md"):
+            f = write(self.p, {rel: "x"}) / rel
+            f.chmod(0)
+            for options in (("--check",), ()):
+                with self.subTest(rel, options=options):
+                    rc, out, _ = run(self.p, self.tmp / "new", "--json", *options)
+                    self.assertEqual((rc, json.loads(out)["code"]), (3, "disk"))
+                    self.assertIn(str(f), json.loads(out)["text"])
+                    self.assertEqual(sorted(x.name for x in self.tmp.iterdir()), ["p"])
+            f.chmod(0o600)
+
     def test_stopped(self):
         """With a copy that takes a minute per file: it is halfway when the signal arrives."""
         for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

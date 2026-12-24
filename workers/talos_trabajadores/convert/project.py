@@ -322,6 +322,7 @@ class Project:
                 self.leave("link" if f.is_symlink() else "not_a_file", rel, "a link" if f.is_symlink() else "it is not a file")
                 continue
             self.was[rel] = self.now(rel)
+            open(f, "rb").close()                                   # one that is only copied is not read until later, and `--check` ends before
             if f.suffix.lower() == ".json":
                 self.json(rel, f)
             elif f.suffix.lower() == ".md":
