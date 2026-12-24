@@ -137,8 +137,9 @@ function Conversacion({ agentes, v, alCerrar }: { agentes: Agentes; v: AgenteVis
   )
 }
 
-/** The end of a reply, in one line and without its format. Only its last part is read: it is painted again with every word that comes in. */
-const endOf = (text: string): string => plainText(text.slice(-2000)).slice(-400)
+/** What one line shows of a reply, without its format: how it ends while it is being written, how it begins once it is whole. Only that part is
+    read: it is painted again with every word that comes in. */
+const inOneLine = (v: AgenteVista): string => (v.escribiendo !== '' ? plainText(v.escribiendo.slice(-2000)).slice(-400) : plainText((v.ultima?.texto ?? '').slice(0, 2000)).slice(0, 400))
 
 /** Lo último de cada agente, encima de la caja. */
 function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; alAbrir: () => void }): ReactElement | null {
@@ -158,7 +159,7 @@ function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; 
       {vistas && con.slice(0, FILAS_PLEGADA).map((v) => (
         <button key={v.sesion} type="button" className="pila-estado__fila" onClick={abrir(v.sesion)} data-hace="abrir-conversacion-de" data-ultima={v.sesion}>
           <span className="pila-estado__quien"><span className={`agente__icono${urge(v) ? ' agente__guia--urge' : ''}`}><IconoDeEstado v={v} /></span><span className="recortar">{v.nombre}</span></span>
-          <span className="pila-estado__texto">{endOf(v.escribiendo || v.ultima?.texto || '') || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')}</span>
+          <span className="pila-estado__texto">{inOneLine(v) || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')}</span>
           {v.ultima && v.escribiendo === '' && <span className="pila-estado__hora"><Hace t={v.ultima.t} /></span>}
         </button>
       ))}

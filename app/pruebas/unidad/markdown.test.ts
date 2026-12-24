@@ -13,7 +13,7 @@ const block = (b: Block): string => {
     case 'code': return `code(${b.text})`
     case 'rule': return 'rule'
     case 'quote': return `quote(${b.blocks.map(block).join(' / ')})`
-    case 'list': return `${b.start === null ? 'ul' : `ol${b.start}`}(${b.items.map((i) => i.map(block).join(' / ')).join(' | ')})`
+    case 'list': return `${b.numbers === null ? 'ul' : `ol${b.numbers.every((x, k) => x === b.numbers![0]! + k) ? b.numbers[0] : b.numbers}`}(${b.items.map((i) => i.map(block).join(' / ')).join(' | ')})`
     case 'table': return `table(${[b.head, ...b.rows].map((r) => r.map(show).join(' | ')).join(' // ')})`
   }
 }
@@ -35,6 +35,19 @@ test('what is not format stays as it was written', () => {
     assert.equal(one(t), t, t)
   assert.equal(one('`**a**`'), '<code>**a**</code>', 'inside code nothing is format')
   assert.equal(one('\\*a\\* and \\`b\\`'), '*a* and `b`', 'what is escaped comes out without the bar')
+})
+
+test('a product between brackets keeps its signs, and names in any alphabet keep their bars', () => {
+  for (const t of ['(40-2)*3*(10+1) mm3', 'f(x)*2*g(y)', 'a[0]*2*[b]', '2*(3+4)*5', 'está_abierta_', 'la_señal_año', 'ñ_a_ñ'])
+    assert.equal(one(t), t, t)
+  assert.equal(one('*(a note)* and (*b*) and **(c)**(d)'), '<em>(a note)</em> and (<em>b</em>) and <strong>(c)</strong>(d)')
+})
+
+test('the numbers of a list are the ones that were written, unless they are repeated', () => {
+  assert.deepEqual(read('2. knee\n5. hip\n7. neck'), ['ol2,5,7(knee | hip | neck)'])
+  assert.deepEqual(read('1. a\n1. b\n1. c'), ['ol1(a | b | c)'])
+  assert.deepEqual(read('3. a\n2. b\n1. c'), ['ol3,2,1(a | b | c)'])
+  assert.equal(plainText('2. knee\n5. hip'), '2. knee 5. hip')
 })
 
 test('a link shows where it goes: its text and its address', () => {

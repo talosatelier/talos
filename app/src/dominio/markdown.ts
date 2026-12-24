@@ -15,7 +15,8 @@ export type Block =
   | { kind: 'code'; text: string }
   | { kind: 'rule' }
   | { kind: 'quote'; blocks: Block[] }
-  | { kind: 'list'; start: number | null; items: Block[][] }
+  /** `numbers`: the one of each item, or null with bullets. */
+  | { kind: 'list'; numbers: number[] | null; items: Block[][] }
   | { kind: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
 
 const MAX_DEPTH = 8
@@ -25,6 +26,8 @@ const MAX_COLUMNS = 40
 
 const KIND: Record<string, 'strong' | 'em' | 'strike'> = { '**': 'strong', __: 'strong', '*': 'em', _: 'em', '~~': 'strike' }
 const word = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9]/.test(c)
+/** For `_`, any alphabet: it is only part of names. For `*` that would leave `这是**重点**文字` as written. */
+const letter = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c)
 const space = (c: string | undefined): boolean => c === undefined || /\s/.test(c)
 const LINK = /\[([^[\]\n]*)\]\(([^()\s]+)\)/y
 const ADDRESS = /https?:\/\/[^\s<>"'`|*)\]]+/y
@@ -112,9 +115,11 @@ function readInline(text: string): Inline[] {
       while (text[i + n] === c) n++
       const [before, after] = [text[i - 1], text[i + n]]
       // `_` is part of names and paths, also next to a dot or a bar: `__init__.py`, `/_x_/y`.
-      const inName = (near: string | undefined, beyond: string | undefined): boolean => word(near) || (c === '_' && near !== undefined && './\\:=-'.includes(near) && word(beyond))
-      const canOpen = !space(after) && !inName(before, text[i - 2])
-      const canClose = !space(before) && !inName(after, text[i + n + 1])
+      const inName = (near: string | undefined, beyond: string | undefined): boolean => (c === '_' ? letter(near) || (near !== undefined && './\\:=-'.includes(near) && letter(beyond)) : word(near))
+      // One `*` next to a bracket is a product: `(40-2)*3*(10+1)`.
+      const product = (near: string | undefined, brackets: string): boolean => c === '*' && n === 1 && near !== undefined && brackets.includes(near)
+      const canOpen = !space(after) && !inName(before, text[i - 2]) && !product(before, ')]')
+      const canClose = !space(before) && !inName(after, text[i + n + 1]) && !product(after, '([')
       const [one, two] = [c, c + c]
       const marks = c === '~' ? (n === 2 ? [two] : []) : n === 1 ? [one] : n === 2 ? [two] : n === 3 ? [two, one] : []
       const closing = canClose ? marks.filter(isOpen).sort((a, b) => open.findLastIndex((o) => o.mark === b) - open.findLastIndex((o) => o.mark === a)) : []
@@ -237,8 +242,10 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
     const first = itemOf(line)
     if (first) {
       const items: Block[][] = []
+      const written: number[] = []
       for (let item: Item | null = first; item !== null;) {
         const inside = [item.text]
+        written.push(item.number)
         const { indent, offset, ordered } = item
         const sibling = (l: string): Item | null => {
           const x = itemOf(l)
@@ -260,7 +267,9 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
         const following: Item | null = i < lines.length ? sibling(lines[i]!) : null
         item = following?.mark === first.mark ? following : null
       }
-      out.push({ kind: 'list', start: first.ordered ? first.number : null, items })
+      // «2. 5. 7.» are kept, since the text may name them; if one is repeated («1. 1. 1.») they are counted, as is the custom.
+      const repeated = written.some((x, k) => k > 0 && x === written[k - 1])
+      out.push({ kind: 'list', numbers: first.ordered ? (repeated ? written.map((_, k) => first.number + k) : written) : null, items })
       continue
     }
     const columns = columnsOf(line, lines[i + 1])
@@ -293,7 +302,7 @@ const blockWords = (b: Block): string => {
     case 'code': return b.text
     case 'rule': return ''
     case 'quote': return b.blocks.map(blockWords).join(' ')
-    case 'list': return b.items.map((x) => x.map(blockWords).join(' ')).join(' ')
+    case 'list': return b.items.map((x, i) => (b.numbers ? `${b.numbers[i]}. ` : '') + x.map(blockWords).join(' ')).join(' ')
     case 'table': return [b.head, ...b.rows].map((r) => r.map(wordsOf).join(' · ')).join(' ')
   }
 }

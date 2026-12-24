@@ -20,8 +20,8 @@ function One({ b }: { b: Block }): ReactElement {
     case 'rule': return <hr />
     case 'quote': return <blockquote><Blocks of={b.blocks} /></blockquote>
     case 'list': {
-      const items = b.items.map((x, i) => <li key={i}><Blocks of={x} /></li>)
-      return b.start === null ? <ul>{items}</ul> : <ol start={b.start}>{items}</ol>
+      const items = b.items.map((x, i) => <li key={i} value={b.numbers?.[i]}><Blocks of={x} /></li>)
+      return b.numbers === null ? <ul>{items}</ul> : <ol>{items}</ol>
     }
     case 'table':
       return (

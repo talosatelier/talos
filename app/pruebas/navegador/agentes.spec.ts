@@ -319,7 +319,7 @@ test('la conversación se lee entera y sigue lo nuevo; si la persona ha subido a
 const REPLY = [
   '## Tibia ready', '', 'New tibia (`parts/tibia.step`), **4 mm longer**. See [the guide](https://a.example/g).', '',
   '| Check | Result |', '|---|--:|', '| `fits` | **to review** |', `| parts/${'a_long_name_'.repeat(20)}.step | 10.80 |`, '',
-  '1. Print it lying down', '2. Put the servo in', '   - with its two screws', '', '```', 'talos stages', '  **as written**', '```', '',
+  '1. Print it lying down', '4. Put the servo in', '   - with its two screws', '', '```', 'talos stages', '  **as written**', '```', '',
   '<img src=x onerror="window.__in = 1"><b>not html</b>',
 ].join('\n')
 
@@ -339,7 +339,7 @@ test('what an agent writes is read with its format, whole or half written; it ne
   await expect(reply.locator('p code')).toHaveText('parts/tibia.step')
   await expect(reply.getByRole('columnheader')).toHaveText(['Check', 'Result'])
   expect(await reply.locator('td').nth(1).evaluate((e) => getComputedStyle(e).textAlign)).toBe('right')
-  await expect(reply.locator('ol > li')).toHaveCount(2)
+  expect(await reply.locator('ol > li').evaluateAll((x) => x.map((e) => (e as HTMLLIElement).value))).toEqual([1, 4])
   await expect(reply.locator('ol ul > li')).toHaveText('with its two screws')
   expect(await reply.locator('ol').evaluate((e) => getComputedStyle(e).listStyleType)).toBe('decimal')
   await expect(reply.locator('pre')).toHaveText('talos stages\n  **as written**')
@@ -354,9 +354,14 @@ test('what an agent writes is read with its format, whole or half written; it ne
   expect(await wide(body)).toBe(false)
   await page.keyboard.press('Escape')
   const row = page.locator('[data-ultima]').first()
-  await expect(row).toContainText('talos stages')
-  await expect(row).not.toContainText('```')
+  // Whole, how it begins; while another one is being written, how it ends.
+  await expect(row).toContainText('Tibia ready New tibia (parts/tibia.step), 4 mm longer.')
+  await expect(row).toContainText('4. Put the servo in')
+  await expect(row).not.toContainText('**4 mm')
   await expect(row).not.toContainText('|')
+  await emitir(page, 0, { tipo: 'agente.texto_parcial', texto: `${'one more word '.repeat(60)}and **this is the end**` })
+  await expect(row).toContainText('and this is the end')
+  expect((await row.locator('.pila-estado__texto').innerText()).length).toBeLessThanOrEqual(400)
 })
 
 test('con 5 000 eventos seguidos la ventana sigue respondiendo y la página no crece sin fin', async ({ page, abrir }) => {
