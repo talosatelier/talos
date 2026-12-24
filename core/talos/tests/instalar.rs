@@ -683,6 +683,114 @@ fn the_data_variable_of_the_beta_without_a_beta_there_only_gives_its_new_name() 
     assert!(!beta.exists());
 }
 
+/// D-385, the same with the folder of the jobs. What it says of the jobs of then was seen with the beta itself: they are in
+/// `trabajos/<id>/estado.json`, next to `turnos/`, and today's TALOS does not read them.
+#[test]
+fn the_state_variable_of_the_beta_is_told_and_its_jobs_are_left_alone() {
+    let b = Banco::nuevo("old-state");
+    let old = b.dir.join("other disk/it's jobs");
+    let id = "e0298ef33d41a0ac9707d17f7c235bc83698e5f653e0e37786fc0bf75446e197";
+    let job = old.join("trabajos").join(id);
+    escribir(
+        &job.join("estado.json"),
+        r#"{"formato": "talos-estado-interno/2"}"#,
+        0o644,
+    );
+    escribir(
+        &job.join("recibo.json"),
+        r#"{"formato": "talos-recibo/1"}"#,
+        0o644,
+    );
+    escribir(&old.join("turnos/turno-0.lock"), "", 0o644);
+    let was = as_it_is(&old);
+    let talos = |vars: &[(&str, &Path)], args: &[&str]| {
+        b.orden(&b.paquete().join("talos"), args)
+            .envs(vars.iter().copied())
+            .output()
+            .unwrap()
+    };
+    let shown = format!("'{}'", old.to_str().unwrap().replace('\'', r"'\''"));
+    let set = format!("export TALOS_STATE={shown}");
+    let with_old: [(&str, &Path); 1] = [("TALOS_ESTADO", &old)];
+    let said = |vars: &[(&str, &Path)]| {
+        // `doctor --json`: its own item, and the contract; the others, in plain words.
+        let r: Value = serde_json::from_slice(&talos(vars, &["doctor", "--json"]).stdout).unwrap();
+        let schema =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/core/doctor.schema.json");
+        let schema: Value = serde_json::from_slice(&std::fs::read(schema).unwrap()).unwrap();
+        assert!(jsonschema::is_valid(&schema, &r), "{r}");
+        let items = r["items"].as_array().unwrap();
+        let item = items
+            .iter()
+            .find(|c| c["id"] == "old_state_variable")
+            .unwrap();
+        assert_eq!(item["needed_for_checks"], false);
+        let of = |k: &str| item[k].as_str().unwrap().to_string();
+        let setup = errores(&talos(vars, &["setup"]));
+        assert!(
+            setup.find("TALOS_ESTADO") < setup.find("Download:"),
+            "{setup}"
+        );
+        let uninstall = String::from_utf8(talos(vars, &["uninstall"]).stdout).unwrap();
+        [
+            format!("{} {}", of("text"), of("what_to_do")),
+            setup,
+            uninstall,
+        ]
+    };
+    for t in said(&with_old) {
+        for w in [
+            "TALOS_ESTADO",
+            "now called TALOS_STATE",
+            "0.1.0-beta",
+            "does not read them",
+            &shown,
+            &set,
+        ] {
+            assert!(t.contains(w), "«{w}» is missing: {t}");
+        }
+        assert!(!t.contains("TALOS_DATOS"), "{t}");
+    }
+    // Set to that folder, the new jobs go there; those of the beta are still not read, and it says so.
+    let both: [(&str, &Path); 2] = [("TALOS_ESTADO", &old), ("TALOS_STATE", &old)];
+    let r = String::from_utf8(talos(&both, &["status", id]).stdout).unwrap();
+    assert!(r.contains("unknown_job"), "{r}");
+    for t in said(&both) {
+        assert!(
+            t.contains("does not read them") && t.contains("Unset TALOS_ESTADO"),
+            "{t}"
+        );
+        assert!(!t.contains(&set), "{t}");
+    }
+    // A folder without jobs of the beta: only the name. And the two variables, each one with its own.
+    let empty = b.dir.join("photos");
+    escribir(&empty.join("trabajos/mine.txt"), "mine", 0o644);
+    for t in said(&[("TALOS_ESTADO", &empty), ("TALOS_DATOS", &empty)]) {
+        assert!(
+            t.contains("now called TALOS_STATE") && !t.contains("0.1.0-beta"),
+            "{t}"
+        );
+    }
+    let t = String::from_utf8(
+        talos(
+            &[("TALOS_ESTADO", &empty), ("TALOS_DATOS", &empty)],
+            &["uninstall"],
+        )
+        .stdout,
+    )
+    .unwrap();
+    assert!(
+        t.contains("now called TALOS_STATE") && t.contains("now called TALOS_DATA"),
+        "{t}"
+    );
+    assert_eq!(b.cosa("old_state_variable"), Value::Null);
+    assert_eq!(
+        as_it_is(&old),
+        was,
+        "the folder of the jobs of the beta has changed"
+    );
+}
+
 /// contracts/examples/installed.json is what the app reads in its own test (app/pruebas/unidad/programas.test.ts): here,
 /// that `talos setup` really writes that, and that the folders it names are where the app looks for them.
 #[test]

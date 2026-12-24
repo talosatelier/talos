@@ -33,7 +33,8 @@ TALOS uninstall                                              # removes what «se
   with `--bambu`.
 - With the beta in another folder, by its `TALOS_DATOS` variable, nothing of that happens by itself: that name is no longer read. `setup`,
   `doctor` and `uninstall` say so, whether what the beta set up is still there, and the two commands to go on in that folder or to remove
-  it (D-385).
+  it. The same with `TALOS_ESTADO`, the folder of the jobs, which is now `TALOS_STATE`; the jobs of the beta stay there, and this version
+  does not read them (D-385).
 - `uninstall` deletes the folders of TALOS in the data folder with all that is in them, also what somebody has put there (in `bin/`, for
   instance). A file or a folder of yours next to them stays.
 - The **jobs** folder (`TALOS_STATE`, `~/.local/state/talos`) cannot contain spaces, quotes or accented letters or «ñ» if

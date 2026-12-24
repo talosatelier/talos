@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use talos_nucleo::rutas::{carpeta_estado, problema_carpeta_estado};
 
-use crate::datos::{old_variable, Datos, Instalado};
+use crate::datos::{old_variables, Datos, Instalado};
 use crate::paquete::Paquete;
 use crate::preparar::CORRER;
 use crate::serie::corto;
@@ -430,14 +430,10 @@ pub fn revisar() -> Revision {
         _ => None,
     };
     let mut cosas = vec![cosa("setup", "TALOS Python", puesto)];
-    if let Some(old) = old_variable(|k| std::env::var_os(k)) {
+    for old in old_variables(|k| std::env::var_os(k)) {
         cosas.push(Cosa {
             para_las_pruebas: false,
-            ..cosa(
-                "old_data_variable",
-                "Data folder of the beta",
-                Err((Como::Mal, old.text, old.what_to_do)),
-            )
+            ..cosa(old.id, old.name, Err((Como::Mal, old.text, old.what_to_do)))
         });
     }
     if let (Some(d), Some(i), Some(dicho)) = (&datos, &i, &dicho) {

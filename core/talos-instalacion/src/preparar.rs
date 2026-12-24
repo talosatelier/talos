@@ -11,7 +11,7 @@ use talos_nucleo::disco::{
 };
 
 use crate::bajar::{es_la_fijada, sitio, Bajador};
-use crate::datos::{interprete_en, old_variable, Datos, Instalado, FORMATO_INSTALADO};
+use crate::datos::{interprete_en, old_variables, Datos, Instalado, FORMATO_INSTALADO};
 use crate::entorno::Entorno;
 use crate::paquete::Paquete;
 use crate::serie::corto;
@@ -151,8 +151,8 @@ fn permiso(voz: &Voz, si: bool) -> Result<(), Fallo> {
 pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
     let paquete = paquete_propio()?;
     // Before asking for permission: whoever wanted the folder of before is still in time.
-    if let Some(old) = old_variable(|k| std::env::var_os(k)) {
-        voz.paso("old_data_variable", &old.to_string(), json!({}));
+    for old in old_variables(|k| std::env::var_os(k)) {
+        voz.paso(old.id, &old.to_string(), json!({}));
     }
     let entorno = Entorno::leer(&paquete.dir)?;
     let datos = Datos::del_entorno()?;
@@ -581,7 +581,10 @@ fn delete(p: &Path) -> std::io::Result<()> {
 
 /// `talos uninstall`: lo que puso `preparar` y nada más. Devuelve lo que se ha quitado, en llano.
 pub fn quitar() -> Result<String, Fallo> {
-    let old = old_variable(|k| std::env::var_os(k)).map_or(String::new(), |o| format!("\n{o}"));
+    let old: String = old_variables(|k| std::env::var_os(k))
+        .iter()
+        .map(|o| format!("\n{o}"))
+        .collect();
     match remove() {
         Ok(text) => Ok(text + &old),
         Err(f) => Err(Fallo::new(f.codigo, f.texto + &old)),
