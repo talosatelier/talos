@@ -2,7 +2,7 @@
 // CadQuery and takes minutes, so it only runs when it is given one. And a part from a file that changes meanwhile:
 //   TALOS_REAL_PYTHON=<python> [TALOS_SCREENSHOTS=<folder>] npx playwright test --config pruebas/electron/playwright.config.ts machining-real
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
 import { readPlan } from '../../src/machining/read.ts'
@@ -29,8 +29,9 @@ const withoutScreen = async (app: ElectronApplication, file: string) => {
 }
 const shown = (app: ElectronApplication) => app.evaluate(() => (globalThis as any).__shown as string[])
 
-// The femur cannot be held in flat jaws: it comes with tabs already chosen.
-for (const [part, holding] of [['servo_bracket', 'vise'], ['bearing_608', 'vise'], ['femur', 'tabs']] as const) {
+// The femur cannot be held in flat jaws: it comes with tabs already chosen. The first machine has not enough power for the drill of the
+// housing of the bearing, and gives no files of it.
+for (const [part, holding, machine] of [['servo_bracket', 'vise', /LongMill MK2/], ['bearing_608', 'vise', /AltMill/], ['femur', 'tabs', /LongMill MK2/]] as const) {
   test(`${part}: chosen, looked at, planned by the real program, shown whole and printed`, async ({ carpeta }) => {
     test.skip(!python, 'only with TALOS_REAL_PYTHON=<python>')
     test.setTimeout(12 * MINUTES)
@@ -57,7 +58,7 @@ for (const [part, holding] of [['servo_bracket', 'vise'], ['bearing_608', 'vise'
       await hace('machining-next').click()
       await photo('3_stock')
       await hace('machining-next').click()
-      await hace('machining-machine').first().check()
+      await ventana.getByRole('radio', { name: machine }).check()
       await photo('4_machine')
       await step('tools').click()
       await photo('5_tools')
@@ -144,6 +145,91 @@ test('a part from a file that changes: looked at again before planning, and the 
     if (out) await ventana.screenshot({ path: `${out}/real_changed_2.png` })
     expect(await shown(app)).toEqual([])
     expect(errores).toEqual([])
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
+test('a part of an assembly, from a real STEP: whatever changes under it, the files are only given while it is still the one that was planned', async ({ carpeta }) => {
+  test.skip(!python, 'only with TALOS_REAL_PYTHON=<python>')
+  test.setTimeout(12 * MINUTES)
+  const { proyecto, estado } = crearProyecto(carpeta, 'completo')
+  const lid = join(proyecto, 'parts', 'tapa.step')
+  /** Two plates that are not the same one, each in a real STEP. */
+  const [small, large] = [6, 10].map((d) => {
+    const path = join(carpeta, `${d}.step`)
+    execFileSync(python!, ['-c', `import cadquery as cq; cq.exporters.export(cq.Workplane().box(50, 30, 8).faces('>Z').workplane().hole(${d}), ${JSON.stringify(path)})`])
+    return readFileSync(path)
+  }) as [Buffer, Buffer]
+  writeFileSync(lid, small)
+  writeFileSync(join(proyecto, 'parts', 'soporte.step'), large)
+  const { app, ventana } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+    TALOS_PYTHON: python!, TALOS_WORKERS: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+  })
+  await withoutScreen(app, '')
+  const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
+  const step = (x: string) => ventana.locator(`[data-step="${x}"] button`)
+  const held = (x: string) => ventana.locator(`[data-plan-held="${x}"]`)
+  /** Out of «Export» and in again: it is looked at again. */
+  const again = async () => { await step('simulate').click(); await step('export').click() }
+  const press = async () => {
+    for (const x of await ventana.locator('[data-plan-safe]').all()) await x.check()
+    await hace('plan-ensenar-ficheros').click()
+  }
+  try {
+    await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
+    await hace('machining').click()
+    await ventana.locator('[data-hace="machining-assembly-part"]', { hasText: 'tapa' }).click()
+    const size = ventana.locator('[data-machining-part="tapa"] [data-part-size]')
+    await expect(size).toBeVisible({ timeout: 2 * MINUTES })
+    await step('stock').click()
+    await hace('machining-material').first().check()
+    await step('machine').click()
+    await ventana.getByRole('radio', { name: /AltMill/ }).check()
+
+    // It changes after having been looked at.
+    writeFileSync(lid, large)
+    await step('generate').click()
+    await hace('machining-generate').click()
+    await expect(ventana.locator('[data-part-news]')).toBeVisible({ timeout: 2 * MINUTES })
+    await expect(size).toBeVisible({ timeout: 2 * MINUTES })
+    await step('generate').click()
+    await ventana.waitForTimeout(500)
+    await hace('machining-generate').click()
+    await expect(ventana.locator('[data-plan]')).toBeVisible({ timeout: 9 * MINUTES })
+
+    await step('export').click()
+    await press()
+    await expect.poll(() => shown(app)).toHaveLength(1)
+    // With «Export» open: the button is still on, and what stops it is the app.
+    writeFileSync(lid, small)
+    await press()
+    await expect(held('changed')).toBeVisible({ timeout: 30_000 })
+    writeFileSync(lid, large)
+    await again()
+    await expect(ventana.locator('[data-plan-held]')).toHaveCount(0)
+
+    // The assembly gives that part another STEP; its own is still there, untouched. Then it has no such part, and then it cannot be read.
+    const bank = join(proyecto, 'banco.json')
+    const text = readFileSync(bank, 'utf8')
+    for (const [as, why] of [[text.replaceAll('parts/tapa.step', 'parts/base.stl'), 'changed'], [text.replaceAll('"tapa"', '"lid"'), 'gone'], ['{ broken', null]] as const) {
+      writeFileSync(bank, as)
+      await again()
+      await expect(why === null ? ventana.locator('[data-plan-held]') : held(why)).toBeVisible({ timeout: 30_000 })
+      await expect(hace('plan-ensenar-ficheros')).toBeDisabled()
+    }
+    writeFileSync(bank, text)
+    await again()
+    await expect(ventana.locator('[data-plan-held]')).toHaveCount(0, { timeout: 30_000 })
+    await press()
+    await expect.poll(() => shown(app)).toHaveLength(2)
+
+    // The service of the project dies at that very moment.
+    for (const x of await ventana.locator('[data-plan-safe]').all()) await x.check()
+    await app.evaluate(() => { process.kill((globalThis as any).__talos.servidorPid(), 'SIGKILL') })
+    const id = readdirSync(join(proyecto, 'machining')).find((x) => existsSync(join(proyecto, 'machining', x, 'plan.json')))!
+    expect(await ventana.evaluate(async (id) => { const m = (window as any).talosMachining; const { sha256 } = await m.leer({ id, file: 'plan.json' }); return (await m.ensenar({ id, sha256, confirmed: true })).codigo }, id)).toBe('otro_diseno')
+    expect(await shown(app)).toHaveLength(2)
   } finally {
     await app.close().catch(() => undefined)
   }

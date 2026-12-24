@@ -149,8 +149,8 @@ test('a value by hand: warned outside what is published, more if dangerous, refu
 })
 
 for (const { locale, notZero, nowhere, zeroBefore, formula, measured, far, stays, again, oldFiles, past, less, below } of [
-  { locale: 'es-ES', notZero: 'No escribas 0', nowhere: 'No queda dónde tocar arriba con T2', zeroBefore: 'ahora no se repite', formula: 'Z = lo que mide el bloque − 13 mm', measured: '13,42', far: 'Mide otra vez', stays: 'Sigue T2 · cero de X, Y y Z', again: 'se ponen otra vez X, Y y Z', oldFiles: 'son de antes de tus cambios', past: 'Corta 0,005 mm por encima de la medida, al centro de la tolerancia.', less: '-0,01', below: 'queda por debajo de lo publicado (150 a 400 m/min): tu husillo no pasa de 24' },
-  { locale: 'en-US', notZero: "Don't write 0", nowhere: 'There is nowhere left to touch the top with T2', zeroBefore: 'not done again now', formula: 'Z = what the block measures − 13 mm', measured: '13.42', far: 'Measure again', stays: 'T2 stays · zero of X, Y and Z', again: 'X, Y and Z are set again', oldFiles: 'are from before your changes', past: 'Cuts 0.005 mm past the size, to the middle of the tolerance.', less: '-0.01', below: 'is below what is published (150 to 400 m/min): your spindle does not go over 24' },
+  { locale: 'es-ES', notZero: 'No escribas 0', nowhere: 'No queda dónde tocar arriba con T2', zeroBefore: 'ahora no se repite', formula: 'Z = lo que mide el bloque − 13 mm', measured: '13,2', far: 'Se aparta más de 0,3 mm de los 13 mm', stays: 'Sigue T2 · cero de X, Y y Z', again: 'se ponen otra vez X, Y y Z', oldFiles: 'son de antes de tus cambios', past: 'Corta 0,005 mm por encima de la medida, al centro de la tolerancia.', less: '-0,01', below: 'queda por debajo de lo publicado (150 a 400 m/min): tu husillo no pasa de 24' },
+  { locale: 'en-US', notZero: "Don't write 0", nowhere: 'There is nowhere left to touch the top with T2', zeroBefore: 'not done again now', formula: 'Z = what the block measures − 13 mm', measured: '13.2', far: 'It is more than 0.3 mm off the 13 mm', stays: 'T2 stays · zero of X, Y and Z', again: 'X, Y and Z are set again', oldFiles: 'are from before your changes', past: 'Cuts 0.005 mm past the size, to the middle of the tolerance.', less: '-0.01', below: 'is below what is published (150 to 400 m/min): your spindle does not go over 24' },
 ]) {
   test.describe(locale, () => {
     test.use({ locale })
@@ -184,6 +184,11 @@ for (const { locale, notZero, nowhere, zeroBefore, formula, measured, far, stays
         await page.locator('[data-step="simulate"] button').click()
         await page.locator('[data-step="export"] button').click()
         expect(await page.locator('[data-plan-before] [data-plan-touch]').evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.planTouch))).toEqual(['0.000', '-1.000', '-1.000', '-1.000', '-1.000', 'measure'])
+        // Each with the Z to run it first in the air: 19 mm higher, from where that file is touched off and not from the raw face.
+        expect(await page.locator('[data-plan-before] [data-plan-dry]').evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.planDry))).toEqual(['-19.000', '-20.000', '-20.000', '-20.000', '-20.000'])
+        const last = page.locator('[data-plan-before]').last()
+        await last.locator('[data-campo="measured"]').fill(measured)
+        await expect(last.locator('[data-plan-dry]')).toHaveAttribute('data-plan-dry', '-5.800')
       })
     })
     test('nowhere left to touch: it is said, and no number is given', async ({ page, vigilancia }) => {
@@ -197,6 +202,7 @@ for (const { locale, notZero, nowhere, zeroBefore, formula, measured, far, stays
         expect((await viewer(page)).touch).toBeNull()
         await page.locator('[data-step="export"] button').click()
         await expect(page.locator('[data-plan-before] [data-plan-touch="nowhere"]')).toContainText(nowhere)
+        await expect(page.locator('[data-plan-before] [data-plan-dry="any"]')).toContainText('19')
       })
     })
     test('turned over, the face on top is raw: without what the block measures there is no Z to copy', async ({ page, vigilancia }) => {
@@ -211,9 +217,9 @@ for (const { locale, notZero, nowhere, zeroBefore, formula, measured, far, stays
           await expect(copy).toHaveCount(0)
           const box = mine.locator('[data-campo="measured"]')
           await box.fill(measured)
-          await expect(mine).toHaveAttribute('data-plan-touch', '0.420')
+          await expect(mine).toHaveAttribute('data-plan-touch', '0.200')
           await expect(copy).toBeVisible()
-          // 1.342 for 13.42: that Z would send the tool through the block.
+          // 1.32 for 13.2: that Z would send the tool through the block.
           await box.fill(measured.replace(/[.,]/, '').replace('1', '1.'))
           await expect(mine).toContainText(far)
           await expect(copy).toHaveCount(0)
@@ -363,12 +369,142 @@ test('one file with its changes inside, in a mill without a changer: it is the p
     const by = page.locator('[data-plan-changes-by]')
     await expect(by).toHaveText('El fichero se para en cada cambio y pide la herramienta: la pones tú y confirmas. No te vayas de la máquina.')
     await expect(page.locator('.plan-export')).not.toContainText('sola')
+    await expect(page.locator('[data-plan-before] [data-plan-dry="any"]')).toHaveCount(2)
     const tools = page.locator('[data-plan-file="gcode/01_s1.ngc"] .plan-files__tools li')
     expect((await tools.allInnerTexts()).map((x) => x.slice(0, 2))).toEqual(['T1', 'T2', 'T3', 'T4', 'T2'])
   }, (plan) => {
     const f = plan.gcode.files.find((x: any) => x.kind === 'run')
     plan.gcode.mode = 'm6'
+    // The lengths are in the table of the machine: the program gives nowhere to touch off.
+    for (const o of plan.operations) o.touch = null
     plan.gcode.files = ['s1', 's2'].map((s, i) => ({ ...f, file: `gcode/0${i + 1}_${s}.ngc`, setup: s, tool: s === 's1' ? null : 'o-flute-6-1f', operations: plan.operations.filter((o: any) => o.setup === s && !o.manual).map((o: any) => o.id) }))
+  })
+})
+
+test('running in the air is told file by file, with the Z of each, and never all of them first', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'simulate').click()
+    const dry = page.locator('[data-plan-dry-run="s1"]')
+    await expect(dry).toHaveAttribute('data-lift', '19')
+    await expect(dry).toContainText('No los corras todos seguidos en el aire')
+    await expect(dry.locator('ol > li')).toHaveText([/escribe 19 menos/, /parada de emergencia/, /Toca Z otra vez en el mismo sitio, escribe la del plan y corta/, /Solo entonces, el fichero siguiente/])
+    await expect(dry.locator('[data-plan-dry-file]')).toHaveCount(5)
+    await expect(dry.locator('[data-plan-dry-file]').first()).toContainText('en el aire Z -19.000 · para cortar Z 0.000')
+    await expect(dry.locator('[data-plan-dry-file]').nth(1)).toContainText('en el aire Z -20.000 · para cortar Z -1.000')
+    await op(page, 's2-face-1').click()
+    await expect(page.locator('[data-plan-dry-run="s2"] [data-plan-dry-file]')).toHaveText(/en el aire, 6 menos de la Z que salga al medir el bloque/)
+  })
+})
+
+const warns = (code: string, es: string, more: object = {}) => ({ code, level: 'warning', at: null, text: { en: es, es }, ...more })
+test('what has to be looked at before cutting is beside the button, each with the way to its place, and it stops nothing', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    const looks = page.locator('[data-plan-looks]')
+    await expect(looks.locator('h3')).toHaveText(/^Mira esto antes de cortar/)
+    await expect(looks.locator('[data-plan-look-first]')).toHaveCount(8)
+    expect(await looks.locator('[data-plan-look-first]').evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.planLookFirst))).toEqual(['second_opinion', 'thin_grip', 'low_rigidity', 'over_power', 'comes_loose', 'leftover', 'leftover', 'leftover'])
+    // Over the safety list, and not again under the files.
+    expect((await looks.boundingBox())!.y).toBeLessThan((await page.locator('[data-plan-safety]').boundingBox())!.y)
+    await expect(page.locator('.plan-export').getByText('Debajo solo hay una pared fina.')).toHaveCount(1)
+    await expect(looks.locator('[data-plan-look-first="over_power"]')).toHaveText(/El husillo se puede parar\. ×2\s*paso 3\s*paso 6/)
+    await expect(looks.locator('[data-plan-looks-more]')).toContainText('Y 2 más que vio la simulación.')
+    expect(await out(page)).toEqual([])
+    for (const x of await page.locator('[data-plan-safe]').all()) await x.check()
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeEnabled()
+
+    await looks.getByRole('button', { name: 'paso 6', exact: true }).click()
+    await expect(page.locator('[data-machining="generate"] [data-plan-detail="s1-bore-1"]')).toBeVisible()
+    await step(page, 'export').click()
+    await looks.locator('[data-plan-look-first="comes_loose"]').click()
+    await expect(page.locator('[data-machining="generate"] [data-plan-detail="s2-face-1"]')).toBeVisible()
+    await step(page, 'export').click()
+    await looks.locator('[data-plan-look-first="leftover"]').first().click()
+    await expect(page.locator('[data-machining="simulate"]')).toBeVisible()
+    await expect(op(page, 's1-contour_finish-1')).toHaveAttribute('aria-current', 'true')
+    await step(page, 'export').click()
+    await looks.locator('[data-plan-look-first="second_opinion"]').click()
+    await expect(page.locator('[data-plan-second="differs"]')).toBeVisible()
+  }, (plan) => {
+    Object.assign(plan.second_opinion, { state: 'differs', text: { en: 'It does not match.', es: 'CAMotics no cuadra con TALOS.' }, volume_mm3: 50000, expected_mm3: 46250 })
+    plan.notices.push(warns('thin_grip', 'Debajo solo hay una pared fina.'))
+    for (const i of [2, 5]) plan.operations[i].notices.push(warns('over_power', 'El husillo se puede parar.'))
+    plan.operations.at(-1).notices.push(warns('comes_loose', 'Solo la sujeta el vacío: puede salir despedida.'))
+    for (const i of [1, 2, 3, 4]) plan.simulation.checks.push(warns('leftover', `Quedan 0,${i} mm.`, { op: 's1-rough-1', setup: 's1', value_mm: i / 10 }))
+  })
+})
+
+test('what the spindle gives is that of the speed of the step, never that of its label; if it is not known, it is said once', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    const limited = page.locator('[data-plan-limited]')
+    await op(page, 's1-rough-1').click()
+    await expect(limited).toHaveText('Por tu máquina: a este giro, tu husillo da 153 W.')
+    await op(page, 's1-face-1').click()
+    await expect(limited).toHaveText('Por tu máquina: tu husillo no da para más.')
+    await expect(page.locator('[data-plan-detail]')).toContainText('El husillo baja a 5968 rpm.')
+    await step(page, 'export').click()
+    const it = page.locator('[data-plan-look-first="spindle_unknown"]')
+    await expect(it).toHaveCount(1)
+    await expect(it).toContainText('No se sabe la potencia de tu husillo: nadie ha comprobado que pueda con estos pasos. Escríbela en «Máquina» y genera otra vez. ×8')
+    await expect(page.locator('[data-plan-look-first="slow_for_its_feed"]')).toHaveCount(0)
+    await it.click()
+    await expect(page.locator('[data-machining="machine"]')).toBeVisible()
+  }, (plan) => {
+    plan.operations.forEach((o: any, i: number) => o.notices.push(warns('spindle_unknown', `Este corte pide ${20 + i} W y no se sabe la potencia de tu husillo.`)))
+    const [face, rough] = plan.operations
+    for (const o of [face, rough]) o.limited_by = ['power']
+    face.notices.push(warns('slow_for_its_feed', 'El husillo baja a 5968 rpm.', { level: 'info' }))
+    rough.formulas.push({ name: 'Pmax', formula: 'P₀·n/n₀', with: '360 × 12732 / 30000', value: 152.78, unit: 'W' })
+  })
+})
+
+test('if the graphics process starts again, the plan comes back the same, without touching anything', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await page.mouse.move(2, 2)
+    // The paths of the other steps of the setup come one by one, once that of the first is already on screen.
+    await expect.poll(async () => { const v = await viewer(page); return [v.paths.length, v.triangles.part > 0] }, { timeout: 30_000 }).toEqual([6, true])
+    // One drawing and one reading of the whole canvas.
+    const colors = () => page.evaluate(() => {
+      const v = (window as any).__planViewer
+      v.drawNow()
+      const gl = v.canvas.getContext('webgl2') as WebGL2RenderingContext
+      const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight]
+      const px = new Uint8Array(w * h * 4)
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px)
+      const seen: number[][] = []
+      for (let x = 1; x < 48; x++) for (let y = 1; y < 48; y++) {
+        const i = (Math.floor((h * y) / 48) * w + Math.floor((w * x) / 48)) * 4
+        seen.push([px[i]!, px[i + 1]!, px[i + 2]!])
+      }
+      return seen
+    })
+    const before = await colors()
+    // Whether it draws by itself is asked before `colors`, which also draws.
+    const drew = await page.evaluate(async () => {
+      const v = (window as any).__planViewer
+      const canvas = v.canvas as HTMLCanvasElement
+      const ext = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!
+      const event = (name: string) => new Promise((r) => canvas.addEventListener(name, r, { once: true }))
+      const gone = event('webglcontextlost')
+      ext.loseContext()
+      await gone
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const frames = v.frames as number
+      const back = event('webglcontextrestored')
+      ext.restoreContext()
+      await back
+      for (let i = 0; i < 300 && v.frames === frames; i++) await new Promise((r) => setTimeout(r, 100))
+      return v.frames > frames
+    })
+    expect(drew, 'it draws without anyone touching it').toBe(true)
+    const after = await colors()
+    const different = before.filter((c, i) => c.some((n, k) => Math.abs(n - after[i]![k]!) > 2)).length
+    expect(before.filter((c) => c.join() !== before[0]!.join()).length, 'there is something to compare').toBeGreaterThan(20)
+    expect(different, `of ${before.length} points`).toBe(0)
   })
 })
 

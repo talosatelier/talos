@@ -119,7 +119,7 @@ if (order === 'options') {
       writeFileSync(join(folder, 'inspect.json'), JSON.stringify(inspectOf(request.part, { sha256 })))
     } else {
       const { do: _, ...asked } = request
-      const { plan, files } = planOf(asked, how === 'blocked' ? 'blocked' : 'clean', { solid, sha256, madeAt: new Date().toISOString() })
+      const { plan, files } = planOf(asked, how === 'blocked' ? 'blocked' : 'clean', { solid, sha256, madeAt: new Date().toISOString(), ...(process.env.PEGA_RULES ? { rules: JSON.parse(process.env.PEGA_RULES) } : {}) })
       id = plan.id
       mkdirSync(join(project, 'machining'), { recursive: true })
       leave(join(project, 'machining', id), files)

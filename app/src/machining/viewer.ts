@@ -104,12 +104,8 @@ export class PlanViewer {
     this.canvas.setAttribute('aria-label', t('machining.plan.viewer.canvas'))
     host.appendChild(this.canvas)
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer)
-    const room = new RoomEnvironment()
-    this.scene.environment = pmrem.fromScene(room, 0.04).texture
+    this.scene.environment = this.lightMap()
     this.scene.environmentIntensity = 0.75
-    room.dispose()
-    pmrem.dispose()
     const sun = new THREE.DirectionalLight(0xffffff, 1)
     sun.position.set(-0.4, -0.7, 1)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 0.7), sun)
@@ -151,6 +147,8 @@ export class PlanViewer {
     host.append(this.gizmo, this.ruler, ...this.axes.map((a) => a.el), this.touch.el)
 
     this.canvas.addEventListener('webglcontextlost', keep)
+    // After three's own listener, which was put there when the renderer was made.
+    this.canvas.addEventListener('webglcontextrestored', this.contextBack)
     this.sizes = new ResizeObserver(() => this.fitCanvas())
     this.sizes.observe(host)
     this.theme = new MutationObserver(() => this.takeTheme())
@@ -346,6 +344,7 @@ export class PlanViewer {
     this.renderer.dispose()
     // The card gives the memory back now, not when the page is next cleaned up: this section is opened and closed many times.
     this.canvas.removeEventListener('webglcontextlost', keep)
+    this.canvas.removeEventListener('webglcontextrestored', this.contextBack)
     this.renderer.forceContextLoss()
     for (const el of [this.canvas, this.gizmo, this.ruler, ...this.axes.map((a) => a.el), this.touch.el]) el.remove()
   }
@@ -434,6 +433,27 @@ export class PlanViewer {
     return new THREE.Color().setRGB(r! / 255, g! / 255, b! / 255, THREE.SRGBColorSpace)
   }
 
+  /** The light of the room, drawn into a texture: it is lost with the WebGL context. */
+  private lightMap(): THREE.Texture {
+    const pmrem = new THREE.PMREMGenerator(this.renderer)
+    const room = new RoomEnvironment()
+    const { texture } = pmrem.fromScene(room, 0.04)
+    room.dispose()
+    pmrem.dispose()
+    return texture
+  }
+
+  /**
+   * The graphics process has started again. three uploads the shapes and the materials by itself, but it goes back to a black background,
+   * it does not draw the light map again, and nobody asks it to draw.
+   */
+  private readonly contextBack = (): void => {
+    if (this.closed) return
+    this.scene.environment?.dispose()
+    this.scene.environment = this.lightMap()
+    this.takeTheme()
+  }
+
   private takeTheme(): void {
     this.renderer.setClearColor(this.colour('--visor-fondo'), 1)
     const [accent, axis, ink] = [this.colour('--acento'), this.colour('--visor-ejes'), this.colour('--tinta-3')]
@@ -490,7 +510,7 @@ export class PlanViewer {
   }
 }
 
-/** The context comes back by itself: three draws again when it does. */
+/** Without this the context never comes back. What is done when it does: `contextBack`. */
 const keep = (e: Event): void => e.preventDefault()
 
 /** `[xmin, ymin, zmin, xmax, ymax, zmax]`: its faces and its edges. */

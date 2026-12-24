@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { filesHeld, inspected, lacksThickness, Machining, missingFor, outdated, partMoved, pending, requestOf, STEPS, type Shelf } from '../../src/machining/store.ts'
 import type { PartRef } from '../../src/machining/types.ts'
-import { whatCan } from '../machining-plan.mjs'
+import { RULES, whatCan } from '../machining-plan.mjs'
 import { machiningServer, makeMachiningBridge, type BridgeOptions } from '../puente-machining-pega.ts'
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
@@ -390,7 +390,7 @@ test('on entering «Export» it is looked at again whether the part and the plan
   store.go('export')
   await settle()
   assert.equal(filesHeld(store.state), null)
-  for (const x of ['changed', 'gone'] as const) {
+  for (const x of ['changed', 'gone', 'unknown'] as const) {
     store.go('simulate')
     server.design = x
     store.go('export')
@@ -407,6 +407,81 @@ test('on entering «Export» it is looked at again whether the part and the plan
   rewrite(server, 'servo_bracket')
   await store.openPlan('servo_bracket')
   assert.equal(filesHeld(store.state), null, 'also with a list from before')
+})
+
+test('a plan of other rules is no longer one that can be cut: it says so, gives nothing, and generating again brings a good one', async () => {
+  const { server, store, ready, generate } = await bench()
+  await ready()
+  for (const rules of [RULES - 1, null]) {
+    server.rules = rules
+    await generate()
+    assert.deepEqual([store.state.plan?.rules, filesHeld(store.state), outdated(store.state)], [rules, 'rules', true])
+  }
+  // With a value put by hand under other rules: it does not go with the new one.
+  store.setOverride('s1-rough-1', 'ap_mm', 2)
+  server.rules = undefined
+  await generate()
+  assert.deepEqual([filesHeld(store.state), outdated(store.state), store.state.overrides], [null, false, {}])
+})
+
+test('if the program does not say its rules, there is no way to know: nothing is given until it does', async () => {
+  const { s, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  const { id } = store.state.plan!
+  s.options.can = { machining: null, why: 'no contesta' }
+  const later = new Machining(s.bridge, { read: () => null, write: () => undefined })
+  later.start()
+  await later.openPlan(id)
+  assert.equal(filesHeld(later.state), null, 'while it is being asked nothing is said')
+  await later.lookAgain()
+  assert.deepEqual([filesHeld(later.state), outdated(later.state)], ['no_program', false])
+  delete s.options.can
+  await later.lookAgain()
+  assert.equal(filesHeld(later.state), null)
+})
+
+test('files that are not as TALOS left them are held; and a plan set aside is known to be one', async () => {
+  const { server, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  server.left = 'changed'
+  store.go('export')
+  await settle()
+  assert.equal(filesHeld(store.state), 'touched')
+  assert.equal(outdated(store.state), false, 'the plan is still of what is put')
+  const made = server.plans.get('servo_bracket')
+  server.plans.set('servo_bracket_1', made)
+  assert.equal(store.state.aside, null)
+  await store.openPlan('servo_bracket_1')
+  assert.equal(store.state.aside, 'servo_bracket')
+  await store.openPlan('servo_bracket')
+  assert.equal(store.state.aside, null)
+  await store.openPlan('servo_bracket_1')
+  store.choosePart(LEG)
+  assert.equal(store.state.aside, null)
+})
+
+test('another plan opened while the app answers: what it says of the first one is not said of the second', async () => {
+  const { s, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  store.choosePart(LEG)
+  await settle()
+  store.set({ material: 'pom' })
+  await generate()
+  const leg = store.state.plan!.id
+  for (const what of ['ensenar', 'pdf'] as const) {
+    await store.openPlan(leg)
+    let answer = (_: unknown) => undefined as void
+    s.bridge[what] = () => new Promise((r) => { answer = r })
+    const asked = what === 'pdf' ? store.makePdf() : store.showFiles(true)
+    assert.equal(store.state.makingPdf, what === 'pdf')
+    await store.openPlan('servo_bracket')
+    answer(what === 'pdf' ? { ok: true, file: `machining/${leg}/sheet.es.pdf` } : { ok: false, codigo: 'bloqueado', texto: 'x' })
+    await asked
+    assert.deepEqual([store.state.plan?.id, store.state.said, store.state.makingPdf], ['servo_bracket', null, false], what)
+  }
 })
 
 test('if the app does not show the files, the list is read again: it is seen why', async () => {

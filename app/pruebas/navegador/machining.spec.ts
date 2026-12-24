@@ -250,7 +250,7 @@ test('to the end with the keyboard and the mouse: block, machine and tools go in
     await expect(page.locator('.machining__next .todavia__globo')).toHaveText('Ahora no se puede: falta elegir la máquina.')
     await hace(page, 'machining-machine').first().check()
     await box(page, 'Nombre').fill('La del taller')
-    await box(page, 'Potencia').fill('1.500')
+    await box(page, 'Potencia que da el husillo').fill('1.500')
     await page.getByLabel('Sonda para el cero').check()
     await hace(page, 'machining-next').click()
     await page.getByRole('radio', { name: /Pestañas/ }).check()
@@ -494,6 +494,87 @@ test('the plan is made again somewhere else: its files wait until the new one ha
   }
 })
 
+test('a plan of other rules, or whose files somebody has touched, says so before anything is ticked, and gives neither files nor sheet', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    server.left = 'changed'
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held="touched"]')).toContainText('no son como los dejó TALOS: la simulación no vale para ellos')
+    for (const x of [hace(page, 'plan-ensenar-ficheros'), hace(page, 'plan-hacer-pdf'), page.locator('[data-plan-safe]').first()]) await expect(x).toBeDisabled()
+    await expect(page.locator('[data-plan-no-pdf="touched"]')).toBeVisible()
+    // The way out is there: generating it again.
+    server.left = 'same'
+    await dormir(QUIET)
+    await hace(page, 'plan-generar-otra-vez').click()
+    await expect(page.locator('[data-plan-held]')).toHaveCount(0)
+    await expect(hace(page, 'plan-hacer-pdf')).toBeEnabled()
+
+    server.rules = 1
+    await step(page, 'tools').click()
+    await page.getByRole('radio', { name: /Bridas/ }).check()
+    await step(page, 'export').click()
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await expect(page.locator('[data-plan-held="rules"]')).toHaveText('Este plan lo hizo otra versión de TALOS, con otras reglas: genera otra vez antes de cortar.')
+    for (const x of [hace(page, 'plan-ensenar-ficheros'), hace(page, 'plan-hacer-pdf'), page.locator('[data-plan-safe]').first()]) await expect(x).toBeDisabled()
+    // In the other steps too, and it is not ticked as done.
+    await step(page, 'generate').click()
+    await expect(page.locator('[data-machining-bar="outdated"]')).toContainText('Este plan lo hizo otra versión de TALOS')
+    await expect(page.locator('[data-step="generate"]')).not.toHaveAttribute('data-done')
+    await page.reload()
+    await enter(page)
+    await expect(page.locator('[data-plan-look]')).toHaveText(['Hecho con otras reglas: genera otra vez'])
+    await expect(page.locator('[data-plan-when]')).toHaveText(/^23 dic 2026, \d{1,2}:30$/)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('if the project does not say whether the part is still the same, no files; looking again, there are', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    server.design = 'unknown'
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held="unknown"]')).toContainText('El proyecto no contesta')
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+    server.design = 'same'
+    await hace(page, 'plan-volver-a-mirar').click()
+    await expect(page.locator('[data-plan-held]')).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the block the person already has: it is asked for with the material, and what TALOS put there is not taken for a measure', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await page.locator('[data-value="library"]').click()
+    await page.locator('[data-part="servo_bracket"]').click()
+    await expect(page.locator('[data-part-size]')).toBeVisible()
+    await hace(page, 'machining-next').click()
+    await expect(page.locator('[data-stock-ask]')).toContainText('¿Ya tienes el bloque?')
+    await expect(page.locator('[data-stock-ask]')).toContainText('0,3 mm')
+    const unmeasured = page.locator('[data-stock-unmeasured]')
+    await expect(unmeasured).toHaveCount(0)
+    await page.locator('[data-value="own"]').click()
+    await expect(unmeasured).toHaveText('Estas medidas las ha puesto TALOS: cámbialas por las de tu bloque.')
+    await box(page, 'Alto (Z)').fill('15,2')
+    await box(page, 'Alto (Z)').press('Enter')
+    await expect(unmeasured).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
 test('a plan that ends while another part is being filled in is offered; it does not take its place', async ({ page, vigilancia }) => {
   void vigilancia
   await putMachiningBridge(page)
@@ -559,6 +640,34 @@ test('the list of plans tells the one set aside from the one in its place', asyn
     await expect(page.locator('[data-plan-aside]')).toHaveText(['Apartado: lleva cambios tuyos de antes'])
     await page.locator('[data-hace="machining-open-plan"][data-plan="servo_bracket_1"]').click()
     await expect(page.locator('section[data-plan="servo_bracket_1"]')).toBeVisible()
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-set-aside]')).toContainText('Este plan está apartado')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the power of the spindle: what to write is said beside it, and 0 is that it is not known', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await upToGenerate(page)
+    await step(page, 'machine').click()
+    const power = box(page, 'Potencia que da el husillo')
+    await expect(power).toHaveAccessibleDescription('La que da en la herramienta: ni la que gasta ni el máximo de la caja. Si de una fresadora de mano solo sabes lo que gasta, pon la mitad. Si no lo sabes, pon 0.')
+    // In sight, not in a bubble: what its box says may be more than twice what it gives.
+    await expect(page.getByText('La que da en la herramienta: ni la que gasta ni el máximo de la caja. Si de una fresadora de mano solo sabes lo que gasta, pon la mitad. Si no lo sabes, pon 0.')).toBeVisible()
+    await power.fill('0')
+    await power.press('Enter')
+    await expect(power).toHaveValue('0')
+    await expect(power).not.toHaveAttribute('aria-invalid')
+    await step(page, 'generate').click()
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await expect(page.locator('section[data-plan]')).toBeVisible()
+    expect((await onMachining(page, (s) => s.asked)).findLast((x: any) => x.do === 'plan').machine.spindle_w).toBe(0)
   } finally {
     await a.cerrar()
   }
@@ -780,9 +889,14 @@ test('if the program cannot be used it says why; once it can, it is asked again'
   try {
     await enter(page)
     await expect(page.locator('[data-machining-cannot]')).toContainText('Ahora no se puede calcular nada: este TALOS aún no sabe mecanizar.')
+    // Nor can anything be brought in: the program does it.
+    await page.locator('[data-value="imported"]').click()
+    await expect(page.getByRole('button', { name: 'Elegir un fichero STEP o DXF…' })).toBeDisabled()
+    await expect(page.locator('.machining-part__choose .todavia__globo')).toHaveText('Ahora no se puede: falta el programa que prepara el mecanizado.')
     await onMachining(page, (s) => { delete s.options.can })
     await hace(page, 'machining-ask-again').click()
     await expect(page.locator('[data-machining-cannot]')).toHaveCount(0)
+    await expect(hace(page, 'machining-import')).toBeEnabled()
     await page.locator('[data-value="library"]').click()
     await expect(hace(page, 'machining-library-part')).toHaveCount(9)
   } finally {

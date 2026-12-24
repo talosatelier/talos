@@ -181,8 +181,9 @@ from: `docs/machining/cutting-data.md`.
 
 - The person's machine, tools and work holding are kept in the data of the app; each plan, in `machining/<id>/` of the
   project, with its G-code, its process sheet and its simulation.
-- The files are shown when the safety list is ticked, and only if the plan in sight is still the one on the disk and its
-  part has not changed since (`filesHeld` in `store.ts`; the program checks it again before giving them).
+- The files are shown when the safety list is ticked, and only if the plan in sight is still the one on the disk, its files
+  are as they were left (`machining.json`), it was made with the rules of now (`rules`) and its part has not changed since
+  (`filesHeld` in `store.ts`; `refusal` in `electron/machining.ts` checks it again before giving them, and before the PDF).
 - With an error, of the simulation or of the plan, there is no G-code: it says why, with the way to the step.
 - CAMotics, if it is installed, gives a second opinion on the material that is left. It is a separate program (GPL): TALOS
   runs it and does not include it.

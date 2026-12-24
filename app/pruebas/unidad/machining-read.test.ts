@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Ajv2020 } from 'ajv/dist/2020.js'
-import { hasErrors, machiningBridge, readInspect, readList, readMoves, readPart, readPlan, readPlanIn, readRequest, readState, readWhatCan, sizeLimit, summaryOf, Unreadable } from '../../src/machining/read.ts'
-import { aRequest, drawing, inspectOf, planOf, whatCan } from '../machining-plan.mjs'
+import { hasErrors, machiningBridge, readInspect, readLeft, readList, readMoves, readPart, readPlan, readPlanIn, readRequest, readState, readWhatCan, sizeLimit, summaryOf, Unreadable } from '../../src/machining/read.ts'
+import { aRequest, drawing, inspectOf, planOf, RULES, whatCan } from '../machining-plan.mjs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const schema = (name: string) => new Ajv2020({ strict: false }).compile(JSON.parse(readFileSync(new URL(`../../../contracts/machining/${name}.schema.json`, import.meta.url), 'utf8')) as object)
@@ -189,10 +189,33 @@ test('the state the app tells, and what is not understood as if it were not ther
 })
 
 test('the list of plans, out of each plan', () => {
-  const s = { ...summaryOf(readPlan(plan())), aside: null, sha256: 'a'.repeat(64), design: 'changed' as const }
-  assert.deepEqual([s.id, s.machine, s.operations, s.blocked], ['servo_bracket', 'Test router', 8, false])
+  const s = { ...summaryOf(readPlan(plan())), aside: null, sha256: 'a'.repeat(64), design: 'changed' as const, files: 'same' as const }
+  assert.deepEqual([s.id, s.machine, s.operations, s.blocked, s.rules], ['servo_bracket', 'Test router', 8, false, RULES])
   assert.deepEqual(readList({ plans: [s], unreadable: 1, more: 0, imported: ['a.step'] }).plans, [s])
   assert.equal(summaryOf(readPlan(planOf(aRequest(), 'blocked').plan)).blocked, true)
+})
+
+test('the number of the rules: without it, it is not known, and something odd is never taken for one', () => {
+  assert.equal(readPlan(plan()).rules, RULES)
+  assert.equal(readPlan(plan((p) => { delete p.rules })).rules, null)
+  assert.equal(readWhatCan(whatCan()).rules, RULES)
+  assert.equal(readWhatCan(whatCan({ rules: undefined })).rules, null)
+  for (const v of [0, 1.5, '3', -1]) unreadable(() => readPlan(plan((p) => { p.rules = v })), 'rules')
+})
+
+test('what the program left: each file with its size and its fingerprint, or it is not understood', () => {
+  const { files } = planOf(aRequest())
+  const said = JSON.parse(files.get('machining.json')!.toString('utf8')) as { format: string; files: { file: string; bytes: number; sha256: string }[] }
+  const left = readLeft(said)
+  assert.deepEqual([left.size, left.get('plan.json')?.bytes], [files.size - 1, files.get('plan.json')!.length])
+  unreadable(() => readLeft({ ...said, format: 'other' }), 'format')
+  unreadable(() => readLeft({ ...said, files: [{ ...said.files[0]!, sha256: 'x' }] }), 'files[0].sha256')
+})
+
+test('the power of the spindle may not be known: 0, and also if it is missing; never a figure nobody gave', () => {
+  const read = (change: (m: any) => void) => readPlan(plan((p) => change(p.request.machine))).request.machine.spindle_w
+  assert.deepEqual([read(() => undefined), read((m) => { m.spindle_w = 0 }), read((m) => { delete m.spindle_w })], [800, 0, 0])
+  unreadable(() => read((m) => { m.spindle_w = -1 }), 'request.machine.spindle_w')
 })
 
 test('without the bridge, or with half of it, there is no machining', () => {

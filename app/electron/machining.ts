@@ -9,8 +9,8 @@ import { lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, stat, write
 import { join, sep } from 'node:path'
 import { no, objeto, opcion, ProgramaAparte, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
 import { idioma, t as tr } from '../src/idioma/idioma.ts'
-import { errorsOf, isPlanId, readPart, readPlanIn, readRequest, readWhatCan, sizeLimit, summaryOf } from '../src/machining/read.ts'
-import type { About, MachiningRequest, PartRef, Plan, PlanList, WhatCan } from '../src/machining/types.ts'
+import { errorsOf, isPlanId, readLeft, readPart, readPlanIn, readRequest, readWhatCan, sizeLimit, summaryOf } from '../src/machining/read.ts'
+import type { About, MachiningRequest, PartRef, Plan, PlanList, PlanSummary, WhatCan } from '../src/machining/types.ts'
 
 /** The folder of the project where the plans are, and where the program leaves what is brought in from outside. */
 const FOLDER = 'machining'
@@ -19,6 +19,9 @@ const IMPORTED = 'imported'
 const PREVIEW = 'preview'
 /** `{"sheet.es.pdf": sha256}`, beside them: the program sets the folder aside if one no longer matches. */
 const PRINTED = 'printed.json'
+/** The size and the sha256 of each file of the plan, as the program left it. */
+const LEFT = 'machining.json'
+const MAX_LEFT = 4 << 20
 /** The request goes as one argument: the system takes up to 128 KB in one. */
 const MAX_REQUEST = 100_000
 const MAX_PLANS = 200
@@ -32,7 +35,8 @@ export interface CanDo { machining: WhatCan | null; why: string | null }
 export type State = EstadoPrograma<Request, Finished>
 /** Undefined: it could not be asked. */
 type Solids = (assembly: string) => Promise<Map<string, string | null> | null | undefined>
-type Answer<T> = ({ ok: true } & T) | Extract<Contesta, { ok: false }>
+type Refused = Extract<Contesta, { ok: false }>
+type Answer<T> = ({ ok: true } & T) | Refused
 
 export interface MachiningData extends DatosPrograma<Request, Finished> {
   /** The parts of that assembly of the open project, each with its solid; null if there is no such assembly. */
@@ -163,6 +167,11 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
   private readonly hashes = new Map<string, { size: number; mtime: number; sha256: string }>()
   private printing = false
 
+  /** What would be lost by changing project now. Looking at a part or bringing one in takes little, and is done again. */
+  atWork(): 'plan' | 'pdf' | null {
+    return this.printing ? 'pdf' : this.ahora().estado?.do === 'plan' ? 'plan' : null
+  }
+
   protected leerQuePuede(lines: Record<string, unknown>[]): CanDo | null {
     const x = lines.find((l) => objeto(l.machining))
     try {
@@ -291,10 +300,10 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
   async read(x: unknown): Promise<Answer<{ bytes: Uint8Array; sha256?: string }>> {
     const o = objeto(x)
     const max = sizeLimit(o?.file)
-    if (!o || max === null || typeof o.id !== 'string') return no('peticion_mala', this.palabras.peticionMala()) as Extract<Contesta, { ok: false }>
+    if (!o || max === null || typeof o.id !== 'string') return no('peticion_mala', this.palabras.peticionMala()) as Refused
     const { id, file } = o as { id: string; file: string }
     const b = await within((async () => readNormal(await inside(await this.folderOf(id), file), max))())
-    return b ? { ok: true, bytes: new Uint8Array(b), ...(file === 'plan.json' ? { sha256: hashOf(b) } : {}) } : (no('no_esta', tr('machining.program.fileGone', { file })) as Extract<Contesta, { ok: false }>)
+    return b ? { ok: true, bytes: new Uint8Array(b), ...(file === 'plan.json' ? { sha256: hashOf(b) } : {}) } : (no('no_esta', tr('machining.program.fileGone', { file })) as Refused)
   }
 
   private async plan(id: string): Promise<Found> {
@@ -327,14 +336,14 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
       const x = await within(this.plan(name))
       // A folder without its plan, or with one that is not understood, is said and not hidden.
       if (!x) out.unreadable++
-      else out.plans.push({ ...summaryOf(x.plan), aside: x.aside, sha256: x.sha256, design: await this.design(project, x.plan, solids) })
+      else out.plans.push({ ...summaryOf(x.plan), aside: x.aside, sha256: x.sha256, design: await this.design(project, x.plan, solids), files: (await this.asLeft(x)) === true ? 'same' : 'changed' })
     }
     out.plans.sort((a, b) => (Date.parse(b.made_at) || 0) - (Date.parse(a.made_at) || 0))
     out.imported = (await names(IMPORTED)).filter((x) => x.isFile() && isFileName(x.name)).map((x) => x.name).sort()
     return out
   }
 
-  /** Each assembly is asked for once; if it cannot be known, only the file is looked at. */
+  /** Each assembly is asked for once. */
   private asking(): Solids {
     const asked = new Map<string, Promise<Map<string, string | null> | null | undefined>>()
     return (assembly) => {
@@ -344,30 +353,86 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
     }
   }
 
-  private async design(project: string, plan: Plan, solids: Solids): Promise<'same' | 'changed' | 'gone'> {
+  /** 'unknown': the disk does not answer, or its file is the same but the project does not say whether it is still the one of that part. */
+  private async design(project: string, plan: Plan, solids: Solids): Promise<PlanSummary['design']> {
     const { solid, sha256, ref } = plan.part
     if (solid === null) return 'same'
+    let asked = true
     if (ref.source === 'assembly') {
       const parts = await solids(ref.assembly!)
       if (parts === null || (parts && !parts.has(ref.id))) return 'gone'
       if (parts && parts.get(ref.id) !== solid) return 'changed'
+      asked = parts !== undefined
     }
     const now = await within((async () => {
       const path = await inside(await realpath(project), solid)
       const s = await stat(path)
       if (!s.isFile() || s.size > MAX_SOLID) throw new Error(solid)
-      const known = this.hashes.get(path)
-      if (known && known.size === s.size && known.mtime === s.mtimeMs) return known.sha256
-      const hash = await sha256Of(path)
-      this.hashes.set(path, { size: s.size, mtime: s.mtimeMs, sha256: hash })
-      return hash
+      return this.hashAt(path, s)
+    })().catch(() => 'gone' as const))
+    // Null: the disk does not answer, which is not the same as its not being there.
+    return now === null ? 'unknown' : now === 'gone' ? 'gone' : now !== sha256 ? 'changed' : asked ? 'same' : 'unknown'
+  }
+
+  /** The list is read often: a file with the size and the time it had is taken for the same. */
+  private async hashAt(path: string, s: { size: number; mtimeMs: number }): Promise<string> {
+    const known = this.hashes.get(path)
+    if (known && known.size === s.size && known.mtime === s.mtimeMs) return known.sha256
+    const hash = await sha256Of(path)
+    this.hashes.set(path, { size: s.size, mtime: s.mtimeMs, sha256: hash })
+    return hash
+  }
+
+  /**
+   * Whether `plan.json`, the G-code and `more` are as the program left them: what was simulated is that and nothing else. `fresh`: all is
+   * read again, for the one time it matters. Null: the disk does not answer.
+   */
+  private asLeft({ plan, folder, sha256 }: Found, more: string[] = [], fresh = false): Promise<boolean | null> {
+    return within((async () => {
+      try {
+        const left = readLeft(JSON.parse((await readNormal(await inside(folder, LEFT), MAX_LEFT)).toString('utf8')))
+        if (left.get('plan.json')?.sha256 !== sha256) return false
+        for (const file of [...plan.gcode.files.map((f) => f.file), ...more]) {
+          const was = left.get(file)
+          const path = await inside(folder, file)
+          const s = await lstat(path)
+          if (!was || !s.isFile() || s.size !== was.bytes || (await (fresh ? sha256Of(path) : this.hashAt(path, s))) !== was.sha256) return false
+        }
+        return true
+      } catch {
+        return false
+      }
     })())
-    return now === null ? 'gone' : now === sha256 ? 'same' : 'changed'
+  }
+
+  private async notAsLeft(found: Found, more: string[]): Promise<Refused | null> {
+    const intact = await this.asLeft(found, more, true)
+    if (intact === true) return null
+    const [code, why] = intact === null ? ['no_esta', tr('machining.program.fileGone', { file: LEFT })]
+      : (await this.still(found)) ? ['tocado', tr('machining.program.touched')] : ['rehecho', tr('machining.program.remade')]
+    return no(code!, why!) as Refused
+  }
+
+  /**
+   * Why nothing of that plan is given, neither its files nor its sheet: it was made with other rules, it is not as it was left, or its part
+   * is not known to be the same one. The page says it too; this is where it is decided.
+   */
+  private async refusal(project: string, found: Found, more: string[]): Promise<Refused | null> {
+    const refuse = (code: string, why: string) => no(code, why) as Refused
+    const can = this.last ?? (await this.quePuede()).machining
+    if (can === null) return refuse('sin_programa', tr('machining.program.rulesUnknown'))
+    if (found.plan.rules === null || found.plan.rules !== can.rules) return refuse('otras_reglas', tr('machining.program.otherRules'))
+    // The project may take its time to answer: the files are looked at after it, just before giving them.
+    const design = await this.design(project, found.plan, this.asking())
+    const touched = await this.notAsLeft(found, more)
+    if (touched) return touched
+    if (design === 'same') return null
+    return refuse('otro_diseno', tr(({ changed: 'machining.program.designChanged', gone: 'machining.program.designGone', unknown: 'machining.program.designUnknown' } as const)[design]))
   }
 
   /**
    * Points at the first file that is run, of the very plan the page has on screen (`sha256`, of its `plan.json`). Without the safety list
-   * confirmed, with an error in the plan or with another part in the project since, nothing is shown.
+   * confirmed, with an error in the plan or with anything `refusal` finds, nothing is shown.
    */
   async show(x: unknown): Promise<Contesta> {
     const o = objeto(x)
@@ -386,9 +451,9 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
     const first = plan.gcode.files.find((f) => f.kind === 'run')
     const path = first?.file.startsWith('gcode/') ? await within(inside(folder, first.file)) : null
     if (path === null) return no('no_esta', tr('machining.program.noGcode'))
-    const design = await this.design(project, plan, this.asking())
-    if (design !== 'same') return no('otro_diseno', tr(design === 'changed' ? 'machining.program.designChanged' : 'machining.program.designGone'))
-    // Looking at the solid takes a while: the last thing before showing it is that it is still that plan.
+    const refused = await this.refusal(project, found, [])
+    if (refused) return refused
+    // Looking at all that takes a while: the last thing before showing it is that it is still that plan.
     if (!(await this.still(found))) return no('rehecho', tr('machining.program.remade'))
     this.d.show(path)
     return { ok: true }
@@ -396,7 +461,7 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
 
   /** The process sheet of the plan on screen as a PDF, beside it. `file`: where, inside the project. */
   async pdf(x: unknown): Promise<Answer<{ file: string }>> {
-    const refuse = (code: string, why: string) => no(code, why) as Extract<Contesta, { ok: false }>
+    const refuse = (code: string, why: string) => no(code, why) as Refused
     const o = objeto(x)
     if (typeof o?.id !== 'string' || o.id === PREVIEW || typeof o.sha256 !== 'string' || (o.lang !== 'en' && o.lang !== 'es')) return refuse('peticion_mala', this.palabras.peticionMala())
     if (this.printing) return refuse('ocupado', tr('machining.program.printing'))
@@ -408,12 +473,19 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
       if (found && found.sha256 !== sha256) return remade()
       const html = found && await within(inside(found.folder, `sheet.${lang}.html`))
       if (!html) return refuse('no_esta', tr('machining.program.fileGone', { file: `sheet.${lang}.html` }))
+      const project = this.d.proyecto()
+      if (!project) return refuse('sin_proyecto', this.palabras.sinProyecto())
+      const refused = await this.refusal(project, found, [`sheet.${lang}.html`])
+      if (refused) return refused
       const { folder } = found
       const name = `sheet.${lang}.pdf`
       const path = join(folder, name)
       const b = await this.d.print(html)
       // Printing takes seconds: the sheet of a plan is not left in the folder of the one made in its place.
       if (!(await this.still(found))) return remade()
+      // Nor is a sheet that somebody changed while it was being printed.
+      const touched = await this.notAsLeft(found, [`sheet.${lang}.html`])
+      if (touched) return touched
       const printed = await printedIn(folder)
       await keepNotes(folder, name, printed[name])
       await writeWhole(path, b)

@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react'
 import { miles, numero, t } from '../idioma/idioma.ts'
 import { LevelMark } from './OperationDetail.tsx'
-import { checksInOrder, dryRunLift } from './plan-rules.ts'
+import { axisNumber, checksInOrder, dryRunLift, dryRuns, dryZ } from './plan-rules.ts'
 import { say, type MachiningState } from './store.ts'
-import type { Check, Operation, Plan } from './types.ts'
+import type { Check, Operation, Plan, Setup } from './types.ts'
 
 /** What the simulation found, and what else can be done before cutting. Never in green: it does not prove what the machine will do. */
 export function SimulateStep({ state, plan, op, fault, goTo }: {
@@ -76,17 +76,7 @@ export function SimulateStep({ state, plan, op, fault, goTo }: {
           )}
         </section>
 
-        {setup && (
-          <section className="plan-point" data-plan-dry-run={setup.id}>
-            <h4 className="rotulo-gris">{t('machining.plan.sim.dryRun')}</h4>
-            <p className="plan-text texto-3">{t('machining.plan.sim.dryRun.text')}</p>
-            <ol className="lista-puntos plan-steps">
-              <li>{t('machining.plan.sim.dryRun.1', { mm: dryRunLift(plan, setup.id), n: setup.n })}</li>
-              <li>{t('machining.plan.sim.dryRun.2')}</li>
-              <li>{t('machining.plan.sim.dryRun.3')}</li>
-            </ol>
-          </section>
-        )}
+        {setup && <DryRun plan={plan} setup={setup} />}
 
         {plan.not_covered.length > 0 && (
           <section className="plan-point">
@@ -96,5 +86,40 @@ export function SimulateStep({ state, plan, op, fault, goTo }: {
         )}
       </div>
     </aside>
+  )
+}
+
+/**
+ * Each file is run in the air just before it is cut, and never all of them first: where the next one is touched off, the ones before have
+ * already cut, and the Z it asks for would send the tool into a block that is still whole.
+ */
+function DryRun({ plan, setup }: { plan: Plan; setup: Setup }): ReactElement | null {
+  const files = dryRuns(plan, setup.id)
+  if (files.length === 0) return null
+  const lift = dryRunLift(plan, setup.id)
+  const split = plan.gcode.mode === 'split'
+  return (
+    <section className="plan-point" data-plan-dry-run={setup.id} data-lift={lift}>
+      <h4 className="rotulo-gris">{t('machining.plan.sim.dryRun')} · {t('machining.plan.setup', { n: setup.n })}</h4>
+      <p className="plan-text texto-3">{t(split ? 'machining.plan.sim.dryRun.text' : 'machining.plan.sim.dryRun.text.one', { mm: lift })}</p>
+      <ol className="lista-puntos plan-steps">
+        <li>{t(split ? 'machining.plan.sim.dryRun.1' : 'machining.plan.sim.dryRun.1.one', { mm: lift })}</li>
+        <li>{t('machining.plan.sim.dryRun.2')}</li>
+        <li>{t(split ? 'machining.plan.sim.dryRun.3' : 'machining.plan.sim.dryRun.3.one')}</li>
+        <li>{t(split ? 'machining.plan.sim.dryRun.4' : 'machining.plan.sim.dryRun.4.one')}</li>
+      </ol>
+      {split && (
+        <ul className="plan-dry">
+          {files.map(({ file, touch }) => (
+            <li key={file.file} data-plan-dry-file={file.file}>
+              <span className="ruta">{file.file.replace(/^gcode\//, '')}</span>
+              {touch === null || touch === 'nowhere' ? <span>{t('machining.plan.sim.dryRun.any', { mm: lift })}</span>
+                : touch.measure_mm !== null ? <span>{t('machining.plan.sim.dryRun.measured', { mm: lift })}</span>
+                  : <span>{t('machining.plan.sim.dryRun.air')} <b className="mono">Z {axisNumber(dryZ(touch.z_mm, lift))}</b> · {t('machining.plan.sim.dryRun.cut')} <b className="mono">Z {axisNumber(touch.z_mm)}</b></span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

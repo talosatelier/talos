@@ -52,6 +52,8 @@ export interface MachiningState {
   listTrouble: string | null
   /** The plan on screen (steps generate, simulate and export). */
   plan: Plan | null
+  /** Not null: it is one set aside, and this is the id of the one made in its place. */
+  aside: string | null
   /** The sha256 of its `plan.json`: its files are asked for with it, so that no other plan made in its place is given. */
   fingerprint: string | null
   /** Made, and not put on screen: meanwhile another part was chosen or another plan opened. */
@@ -140,21 +142,31 @@ export function requestOf(d: Draft, overrides: Overrides): MachiningRequest | nu
 /** The plan on screen is no longer of what the wizard says (what is changed by hand in it, apart: `pending`). */
 export function outdated(s: MachiningState): boolean {
   const now = requestOf(s.draft, {})
-  return s.plan !== null && (now === null || !same(now, { ...s.plan.request, part: bare(s.plan.request.part), overrides: {} }) || partMoved(s))
+  return s.plan !== null && (rulesHold(s, s.plan.rules) === false || now === null || !same(now, { ...s.plan.request, part: bare(s.plan.request.part), overrides: {} }) || partMoved(s))
 }
 /** Something has been changed by hand in the plan and it has not been generated again. */
 export const pending = (s: MachiningState): boolean => s.plan !== null && !same(s.overrides, s.plan.request.overrides)
 
+/** Whether a plan of those rules is one of those the program makes now; null, not known: it has not said. */
+export const rulesHold = (s: MachiningState, rules: number | null): boolean | null => (s.can === null ? null : rules !== null && rules === s.can.rules)
+
+export type Held = 'other_part' | 'no_program' | 'rules' | 'remade' | 'touched' | 'changed' | 'gone' | 'unknown'
 /**
- * Why the files of the plan on screen are not given now, though it has them: it is of another part (or of other measures) than what is put,
- * it has been made again in its place, or its solid has changed or is gone. As far as the list last read knows; the app looks again.
+ * Why nothing of the plan on screen is given now, though it has it: it is of another part (or of other measures) than what is put, of other
+ * rules than those of now, it has been made again in its place, its files are not as they were left, or its solid has changed, is gone or
+ * cannot be asked for. As far as the list last read knows; the app looks again.
  */
-export function filesHeld(s: MachiningState): 'other_part' | 'remade' | 'changed' | 'gone' | null {
+export function filesHeld(s: MachiningState): Held | null {
   if (s.plan === null) return null
   if (!same(bare(s.plan.request.part), s.draft.part)) return 'other_part'
+  // While it is being asked nothing is said; once it is known that it does not answer, there is no way to know.
+  const holds = rulesHold(s, s.plan.rules)
+  if (holds === false) return 'rules'
+  if (holds === null && s.cannot !== null) return 'no_program'
   const now = s.list?.plans.find((p) => p.id === s.plan!.id)
   if (!now) return null
   if (now.sha256 !== s.fingerprint) return 'remade'
+  if (now.files !== 'same') return 'touched'
   return now.design === 'same' ? null : now.design
 }
 
@@ -189,7 +201,7 @@ function parsed(bytes: unknown, name: string): unknown {
 }
 
 const quiet = (): MachiningState => ({
-  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, fingerprint: null,
+  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, aside: null, fingerprint: null,
   ready: null, borrowed: false, opening: null, planTrouble: null, setAside: null, op: null, overrides: {}, said: null, makingPdf: false,
 })
 
@@ -304,6 +316,11 @@ export class Machining {
     if (can && !this.ownTools && this.state.draft.tools.length === 0) this.put({ draft: { ...this.state.draft, tools: can.tools } })
   }
 
+  /** What was not known (the program or the project did not answer) may be known now. */
+  async lookAgain(): Promise<void> {
+    await Promise.all([this.ask(), this.readList()])
+  }
+
   async readList(): Promise<void> {
     const listing = ++this.listing
     let read: Partial<MachiningState>
@@ -384,7 +401,7 @@ export class Machining {
     this.put({
       news: null,
       draft: repriced({ ...draft, part, ...(another ? { annotations: {}, stock: AUTO_STOCK, material: library?.material ?? draft.material, holding: library?.holding ?? this.ownHolding } : {}) }, draft),
-      ...(another ? { plan: null, fingerprint: null, borrowed: false, opening: null, op: null, overrides: {}, setAside: null, planTrouble: null } : {}),
+      ...(another ? { plan: null, aside: null, fingerprint: null, borrowed: false, opening: null, op: null, overrides: {}, setAside: null, planTrouble: null } : {}),
     })
     this.look()
   }
@@ -519,13 +536,14 @@ export class Machining {
     if (fromList) this.lookedAway = true
     this.put({ opening: id, planTrouble: null, ...(fromList ? { setAside: null } : {}) })
     let plan: Plan
+    let aside: string | null
     let fingerprint: string
     try {
       const r = await this.answer(this.bridge.leer({ id, file: 'plan.json' }))
       if (!r.ok) throw new Error(r.text)
       if (typeof r.sha256 !== 'string') throw new Unreadable('sha256')
       fingerprint = r.sha256
-      plan = readPlanIn(id, parsed(r.bytes, 'plan.json')).plan
+      ;({ plan, aside } = readPlanIn(id, parsed(r.bytes, 'plan.json')))
     } catch (e) {
       if (reading === this.reading) this.put({ opening: null, planTrouble: this.unread(e) })
       return false
@@ -544,7 +562,7 @@ export class Machining {
     }
     const stays = this.state.plan?.id === plan.id && plan.operations.some((o) => o.id === this.state.op)
     this.put({
-      plan, fingerprint, opening: null, ready: ready?.id === id ? null : ready, borrowed: this.mine !== null, overrides, op: stays ? this.state.op : (plan.operations[0]?.id ?? null),
+      plan, aside, fingerprint, opening: null, ready: ready?.id === id ? null : ready, borrowed: this.mine !== null, overrides, op: stays ? this.state.op : (plan.operations[0]?.id ?? null),
       // The list may be from before: what is known now of this plan is what has just been read.
       list: list && { ...list, plans: list.plans.map((p) => (p.id === id ? { ...p, sha256: fingerprint } : p)) },
       // What was put meanwhile, while it was being generated, is not taken away: it is said that the plan is of something else.
@@ -624,8 +642,14 @@ export class Machining {
     // The app knows what is in the project, not what is put here.
     if (filesHeld(this.state) === 'other_part') return this.put({ said: { what: 'show', ok: false, text: t('machining.program.otherPart') } })
     const r = await this.answer(this.bridge.ensenar({ id: plan.id, sha256: fingerprint, confirmed }))
+    // Another plan was opened meanwhile: what is said is not of that one.
+    if (!this.isOn(plan.id, fingerprint)) return
     this.put({ said: r.ok ? null : { what: 'show', ok: false, text: r.text } })
     if (!r.ok) void this.readList()
+  }
+
+  private isOn(id: string, fingerprint: string): boolean {
+    return this.state.plan?.id === id && this.state.fingerprint === fingerprint
   }
 
   /** Leaves the process sheet as a PDF beside the plan, in the language of the window. */
@@ -634,6 +658,7 @@ export class Machining {
     if (!plan || fingerprint === null || makingPdf) return
     this.put({ makingPdf: true, said: null })
     const r = await this.answer(this.bridge.pdf({ id: plan.id, sha256: fingerprint, lang: idioma() }))
+    if (!this.isOn(plan.id, fingerprint)) return this.put({ makingPdf: false })
     this.put({ makingPdf: false, said: { what: 'pdf', ok: r.ok, text: r.ok && typeof r.file === 'string' ? r.file : r.text } })
     if (!r.ok) void this.readList()
   }

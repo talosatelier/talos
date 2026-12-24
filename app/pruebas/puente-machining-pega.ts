@@ -37,7 +37,7 @@ export interface StandIn {
 /** `what`: 'can' | 'inspect' | 'plan' | 'read' (base64, or null) | 'sha256' (of a file) | 'list' | 'import'. */
 export type Server = (what: string, x: any) => Promise<any>
 
-export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Server & { how: 'clean' | 'blocked' | 'big'; plans: Map<string, any>; imported: string[]; design: 'same' | 'changed' | 'gone'; moved: boolean } {
+export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Server & { how: 'clean' | 'blocked' | 'big'; plans: Map<string, any>; imported: string[]; design: 'same' | 'changed' | 'gone' | 'unknown'; left: 'same' | 'changed'; rules: number | null | undefined; moved: boolean } {
   let preview = new Map<string, Buffer>()
   const hash = (b: Buffer | undefined) => (b ? createHash('sha256').update(b).digest('hex') : null)
   const s = Object.assign(async (what: string, x: any): Promise<any> => {
@@ -50,7 +50,7 @@ export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Ser
       const { do: _, ...request } = x
       const sha256 = shaOf(x.part, s.moved)
       if (x.part.sha256 && x.part.sha256 !== sha256) return { fails: { codigo: 'part_changed', texto: 'La pieza ha cambiado desde que la miraste.' } }
-      const made = planOf(request, s.how, { sha256 })
+      const made = planOf(request, s.how, { sha256, rules: s.rules })
       s.plans.set(made.plan.id, made)
       return made.plan.id
     }
@@ -63,11 +63,11 @@ export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Ser
     return {
       unreadable: 0, more: 0, imported: s.imported,
       plans: [...s.plans].map(([id, { plan: p, files }]) => ({
-        id, aside: id === p.id ? null : p.id, sha256: hash(files.get('plan.json')), made_at: p.made_at, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name ?? '', minutes: p.times.total, operations: p.operations.length,
-        blocked: p.gcode.blocked.length > 0, design: s.design,
+        id, aside: id === p.id ? null : p.id, sha256: hash(files.get('plan.json')), made_at: p.made_at, rules: p.rules, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name ?? '', minutes: p.times.total, operations: p.operations.length,
+        blocked: p.gcode.blocked.length > 0, design: s.design, files: s.left,
       })),
     }
-  }, { how, plans: new Map<string, any>(), imported: [] as string[], design: 'same' as 'same' | 'changed' | 'gone', moved: false })
+  }, { how, plans: new Map<string, any>(), imported: [] as string[], design: 'same' as 'same' | 'changed' | 'gone' | 'unknown', left: 'same' as 'same' | 'changed', rules: undefined as number | null | undefined, moved: false })
   return s
 }
 

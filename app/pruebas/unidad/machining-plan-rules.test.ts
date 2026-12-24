@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { readPlan } from '../../src/machining/read.ts'
-import { axisNumber, beforeFile, begins, changeInto, checksInOrder, dryRunLift, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
+import { axisNumber, beforeCutting, beforeFile, begins, changeInto, checksInOrder, dryRunLift, dryRuns, dryZ, FAR_MM, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
 import { limitsShown } from '../../src/machining/wizard.ts'
 import type { Overrides, Plan } from '../../src/machining/types.ts'
 import { aRequest, planOf } from '../machining-plan.mjs'
@@ -86,6 +87,28 @@ test('the dry run goes up more than the deepest cut of each setup', () => {
   assert.equal(dryRunLift(plan('clean', {}, (x) => { x.setups[1].keepout[0][5] = 12 }), 's2'), 18, 'and over the clamps on top of the block')
 })
 
+/** The lowest the tool really goes over the raw top of the block, running a file in the air with that Z written where it is touched off. */
+const lowest = (p: Plan, file: string, written: number): number => {
+  const g = p.gcode.files.find((f) => f.file === file)!
+  const ops = g.operations.map((id) => op(p, id))
+  const at = ops[0]!.touch!
+  return Math.min(...ops.map((o) => o.z_bottom)) + at.z_mm - written
+}
+test('in the air, file by file: with the Z told, nothing is touched even if that file is touched off on a face already cut', () => {
+  const p = plan()
+  const lift = dryRunLift(p, 's1')
+  const runs = dryRuns(p, 's1')
+  assert.deepEqual(runs.map(({ file, touch }) => [file.file.slice(6, 8), typeof touch === 'object' && touch?.z_mm]), [['01', 0], ['02', -1], ['03', -1], ['04', -1], ['05', -1]])
+  for (const { file, touch } of runs) {
+    assert.ok(typeof touch === 'object' && touch !== null)
+    assert.ok(lowest(p, file.file, dryZ(touch.z_mm, lift)) >= 5, file.file)
+  }
+  // As it was told before (the zero up once and then each file as the plan says), from the second file on the tool went into the block.
+  assert.ok(lowest(p, runs[3]!.file.file, runs[3]!.touch === null ? 0 : -1) < 0)
+  assert.deepEqual([dryZ(-8.5, 18), dryZ(0, 6), dryZ(0.3, 6)], [-26.5, -6, -5.7])
+  assert.equal(dryRuns(plan('blocked'), 's1').length, 0, 'without files there is nothing to run')
+})
+
 test('what is run and what is done by hand, in order', () => {
   const said = (p: Plan) => runOrder(p).map((x) => (x.file ? x.file.file.slice(6, 11) : `hand ${x.byHand.n}`))
   assert.deepEqual(said(plan()), ['01_s1', '02_s1', '03_s1', '04_s1', '05_s1', 'hand 7', '06_s2'])
@@ -150,12 +173,17 @@ test('outside what is published: quiet if TALOS had to stay below it, and why; w
 
 test('turned over, the Z to write is what the block measures over what was counted on; without the measure there is no number', () => {
   const at = { x: 1, y: 2, z_mm: 0, flat_mm: 10, measure_mm: 26 }
-  assert.deepEqual([26.4, 26, 25.7, 27].map((x) => zToWrite(at, x)), [0.4, 0, -0.3, 1])
+  assert.deepEqual([26.3, 26, 25.7, 26.25].map((x) => zToWrite(at, x)), [0.3, 0, -0.3, 0.25])
   assert.equal(zToWrite(at, null), null)
   // A slip of the keyboard (2.6 for 26) would send the tool through the vise; and a block that much higher is not the one of the plan.
-  for (const x of [2.6, 24.9, 27.01, 264]) assert.equal(zToWrite(at, x), 'far', String(x))
-  assert.equal(zToWrite({ ...at, z_mm: 0.5 }, 26.4), 0.9)
+  for (const x of [2.6, 25.69, 26.31, 27, 264]) assert.equal(zToWrite(at, x), 'far', String(x))
+  assert.equal(zToWrite({ ...at, z_mm: 0.5 }, 26.2), 0.7)
   assert.equal(zToWrite({ ...at, measure_mm: null, z_mm: -1 }, null), -1)
+})
+
+test('how much the block may differ is one number: the one the paths are made for, which the plan tells and the box takes', () => {
+  const source = readFileSync(new URL('../../../workers/talos_trabajadores/machining/setups.py', import.meta.url), 'utf8')
+  assert.equal(/^STOCK_OVER = ([0-9.]+)/m.exec(source)?.[1], String(FAR_MM))
 })
 
 test('the Z to write goes as the machine reads it, the same in both languages', () => {
@@ -248,4 +276,38 @@ test('the steps of a file: three or more in a row are told by the first and the 
   assert.deepEqual(inRuns([1, 3, 4, 5, 7]), [1, [3, 5], 7])
   assert.deepEqual(inRuns([4, 5, 1, 2, 3]), [4, 5, [1, 3]], 'in the order they are done')
   assert.deepEqual(inRuns(Array.from({ length: 80 }, (_, i) => i + 1)), [[1, 80]])
+})
+
+test('what has to be looked at before cutting: the warnings of the plan, of its steps and of the simulation, and a second opinion that differs', () => {
+  const flat = (p: Plan) => beforeCutting(p).looks.map((x) => [x.code, x.times, x.places.map((y) => y.op?.n ?? y.setup?.id), x.see])
+  assert.deepEqual(flat(plan()), [['low_rigidity', 1, [2], 'generate'], ['leftover', 1, [3], 'simulate']])
+  const p = plan('clean', {}, (q) => {
+    q.second_opinion.state = 'differs'
+    q.notices.push(said('thin_grip', 'warning', 'Pared fina.'))
+    for (const i of [2, 5]) q.operations[i].notices.push(said('over_power', 'warning', 'El husillo se puede parar.'))
+    q.operations[4].notices.push(said('dangerous_value', 'warning', 'Lo has puesto tú.'), said('comes_loose', 'error', 'x'), said('starting', 'info', 'x'))
+    q.simulation.checks.push({ ...said('clamp_in_the_way', 'warning', 'La mordaza estorba.'), op: null, setup: 's2', value_mm: null })
+  })
+  assert.deepEqual(flat(p), [
+    ['second_opinion', 1, [], 'simulate'], ['thin_grip', 1, [], null], ['low_rigidity', 1, [2], 'generate'], ['over_power', 2, [3, 6], 'generate'], ['leftover', 1, [3], 'simulate'], ['clamp_in_the_way', 1, ['s2'], 'simulate'],
+  ])
+  assert.equal(whyNoFiles(plan('clean', {}, (q) => { q.second_opinion.state = 'differs' })), null, 'it stops nothing')
+})
+
+test('that the power of the spindle is not known is said once, with how many steps, and it is put right in «Machine»', () => {
+  const p = plan('clean', {}, (q) => {
+    q.operations.forEach((o: any, i: number) => o.notices.push(said('spindle_unknown', 'warning', `Este corte pide ${20 + i} W y no se sabe la potencia de tu husillo.`), said('slow_for_its_feed', 'info', 'El husillo baja.')))
+  })
+  assert.deepEqual(beforeCutting(p).looks.map((x) => [x.code, x.times, x.places.length, x.see]), [['spindle_unknown', 8, 0, 'machine'], ['low_rigidity', 1, 1, 'generate'], ['leftover', 1, 1, 'simulate']])
+})
+
+test('many findings of a kind are not a wall of text: the same words once, three different ones, and how many more there are', () => {
+  const p = plan('clean', {}, (q) => {
+    q.simulation.checks = [...Array(20)].map((_, i) => ({ ...said('leftover', 'warning', `Quedan 0,${i % 7} mm.`), op: 's1-rough-1', setup: 's1', value_mm: null }))
+    q.simulation.checks.push({ ...said('not_reached', 'warning', 'No llega.'), op: null, setup: null, value_mm: null })
+    // The ones of the steps are never left out: one of them may be that the part flies off.
+    q.operations.forEach((o: any, i: number) => o.notices.push(said('over_power', 'warning', `Va justo (${i}).`)))
+  })
+  const { looks, more } = beforeCutting(p)
+  assert.deepEqual([looks.filter((x) => x.code === 'leftover').map((x) => x.times), looks.filter((x) => x.code === 'over_power').length, looks.at(-1)!.code, more], [[3, 3, 3], 8, 'not_reached', 4])
 })

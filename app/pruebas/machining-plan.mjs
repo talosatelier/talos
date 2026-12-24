@@ -133,8 +133,10 @@ const part = (n, id, en, es, subsystem, material, difficulty, needs, mins, more 
   id, name: T(en, es), subsystem, description: T(`A test ${en.toLowerCase()}.`, `Pieza de prueba: ${es.toLowerCase()}.`), material, difficulty, needs, minutes: mins, critical: [], thumb: thumb(n),
   params: [param('thickness', 'Thickness', 'Espesor', 12, 6, 20, 0.5)], ...more,
 })
+/** The number of the rules of now. */
+export const RULES = 3
 export const whatCan = (more = {}) => ({
-  version: '0.1.0',
+  version: '0.1.0', rules: RULES,
   materials: [
     { id: 'al6061', name: T('Aluminium 6061', 'Aluminio 6061'), coolant: { preferred: ['mist', 'air'], allowed: ['flood', 'dry'], forbidden: [] }, hazards: [T('Hot, sharp chips: goggles, and never by hand.', 'Virutas calientes y cortantes: gafas, y nunca con la mano.')] },
     { id: 'pom', name: T('Acetal (POM)', 'Acetal (POM)'), coolant: { preferred: ['air'], allowed: ['dry'], forbidden: [] }, hazards: [] },
@@ -255,7 +257,7 @@ export const planId = (request) => `${request.part.source === 'assembly' ? `${re
  * The plan and all the files of its folder: `{plan, files: Map<name, Buffer>}`. `how`: `clean` (the usual), `blocked` (the simulation finds
  * two errors, there is no G-code) or `big` (a finishing pass of 300 000 moves).
  */
-export function planOf(asked, how = 'clean', { solid = null, sha256 = shaOf(asked.part), madeAt = '2026-12-23T18:30:00Z' } = {}) {
+export function planOf(asked, how = 'clean', { solid = null, sha256 = shaOf(asked.part), madeAt = '2026-12-23T18:30:00Z', rules = RULES } = {}) {
   const request = withDefaults(asked)
   const { machine, tools } = request
   const usual = new Set(TOOLS.map((t) => t.id))
@@ -339,7 +341,7 @@ export function planOf(asked, how = 'clean', { solid = null, sha256 = shaOf(aske
   })
   const names = whatCan()
   const plan = {
-    format: 'talos-machining-plan/1', id: planId(request), made_at: madeAt, version: '0.1.0',
+    format: 'talos-machining-plan/1', id: planId(request), made_at: madeAt, version: '0.1.0', rules,
     part: { ref: request.part, name: inspectOf(request.part).name, solid, sha256, box_mm: BOX, volume_mm3: 46250.5, mass_g: 124.9 },
     request, material: { id: request.material, name: names.materials.find((m) => m.id === request.material)?.name ?? T(request.material, request.material), hazards: names.materials.find((m) => m.id === request.material)?.hazards ?? [] },
     tools, features: features(true),
@@ -374,5 +376,11 @@ export function planOf(asked, how = 'clean', { solid = null, sha256 = shaOf(aske
   }
   files.set('tools.csv', Buffer.from(`T,id,kind,d_mm\n${tools.map((t) => [t.number, t.id, t.kind, t.d_mm].join(',')).join('\n')}\n`))
   files.set('plan.json', Buffer.from(JSON.stringify(plan)))
+  files.set('machining.json', leftOf(files))
   return { plan, files }
 }
+/** `machining.json` as the program writes it: every other file of the plan, with its size and its fingerprint. */
+export const leftOf = (files) => Buffer.from(JSON.stringify({
+  format: 'talos-machining-files/1',
+  files: [...files].filter(([file]) => file !== 'machining.json').map(([file, b]) => ({ file, bytes: b.length, sha256: createHash('sha256').update(b).digest('hex') })),
+}))

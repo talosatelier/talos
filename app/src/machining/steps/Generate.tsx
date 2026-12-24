@@ -57,7 +57,7 @@ export function PlanBar({ store, state }: { store: Machining; state: MachiningSt
       <Running store={store} state={state} />
       {(old || mine) && state.running?.do !== 'plan' && (
         <div className="machining-bar__line">
-          <span>{partMoved(state) ? t('machining.generate.moved') : filesHeld(state) === 'other_part' ? t('machining.generate.otherPart') : old ? t('machining.generate.outdated') : t('machining.generate.pending')}{state.news !== null && state.news.lost > 0 && ` ${t('machining.part.lost', { n: state.news.lost })}`}{old && Object.keys(state.overrides).length > 0 && ` ${t('machining.generate.dropsChanges')}`}</span>
+          <span>{partMoved(state) ? t('machining.generate.moved') : filesHeld(state) === 'other_part' ? t('machining.generate.otherPart') : filesHeld(state) === 'rules' ? t('machining.generate.otherRules') : old ? t('machining.generate.outdated') : t('machining.generate.pending')}{state.news !== null && state.news.lost > 0 && ` ${t('machining.part.lost', { n: state.news.lost })}`}{old && Object.keys(state.overrides).length > 0 && ` ${t('machining.generate.dropsChanges')}`}</span>
           <GenerateButton store={store} state={state} />
         </div>
       )}

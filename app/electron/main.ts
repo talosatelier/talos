@@ -165,6 +165,7 @@ const espacio = prepararEspacio({
   ocupado: () => arrancando || saliendo,
   agentesTrabajando: () => lanzador?.trabajando() ?? 0,
   soltarAgentes: async () => lanzador?.soltarProyecto(),
+  machiningAtWork: () => machining.atWork(),
   actual: () => ({ proyecto: opciones.proyecto ? resolve(opciones.proyecto) : null, estado: opciones.estado ? resolve(opciones.estado) : null }),
   deLaPagina: (e) => deLaPagina(e),
   estadoDeSerie: () => estadoDeSerie(process.env, homedir()),

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { claseDeTono, IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { lista, miles, numero, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { duration, toolName, valueName } from './plan-names.ts'
-import { axisNumber, begins, changeInto, changeKey, fieldOf, judge, limitsBehind, numberOf, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
+import { axisNumber, begins, changeInto, changeKey, dryZ, FAR_MM, fieldOf, judge, limitsBehind, numberOf, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
 import { pending, say, type Machining, type MachiningState } from './store.ts'
 import type { Level, Notice, Operation, Plan, Text } from './types.ts'
 import { limitsShown, readNumber } from './wizard.ts'
@@ -21,11 +21,12 @@ const together = (parts: (string | null)[]): string => {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 const span = (name: string, [lo, hi]: readonly [number, number]): string => (lo === hi ? withUnit(name, hi) : t('machining.plan.span', { lo: numero(lo, valueName(name).decimals), hi: withUnit(name, hi) }))
-/** The limits of the machine, with their figure. */
-const because = (plan: Plan, limits: Exclude<Operation['limited_by'][number], 'override'>[]): string => {
+/** The limits of the machine, with their figure. What the spindle gives depends on how fast it turns: it is the one the step worked out. */
+const because = (plan: Plan, op: Operation, limits: Exclude<Operation['limited_by'][number], 'override'>[]): string => {
   const m = plan.request.machine
-  const figure = { rpm_max: m.rpm_max, rpm_min: m.rpm_min, feed_max: m.feed_max_mm_min, plunge_max: m.plunge_max_mm_min, power: m.spindle_w }
-  return lista(limits.map((x) => t(`machining.plan.limit.${x}`, { x: miles(figure[x]) })))
+  const figure = { rpm_max: m.rpm_max, rpm_min: m.rpm_min, feed_max: m.feed_max_mm_min, plunge_max: m.plunge_max_mm_min }
+  const gives = op.formulas.findLast((f) => f.name === 'Pmax')?.value
+  return lista(limits.map((x) => (x !== 'power' ? t(`machining.plan.limit.${x}`, { x: miles(figure[x]) }) : gives === undefined ? t('machining.plan.limit.power') : t('machining.plan.limit.power.at', { x: miles(Math.round(gives)) }))))
 }
 
 /** The step chosen, whole: what for, with what, how fast and why, and what has to be done around it. */
@@ -71,7 +72,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
                   op.power_w === null ? null : t('machining.plan.power', { w: numero(op.power_w, 0) }),
                   op.tabs === null ? null : t('machining.plan.tabs', { n: op.tabs.count, w: numero(op.tabs.width_mm), h: numero(op.tabs.height_mm) })])}
               </p>
-              {limits.length > 0 && <p className="plan-text" data-plan-limited>{t('machining.plan.limited', { by: because(plan, limits) })}</p>}
+              {limits.length > 0 && <p className="plan-text" data-plan-limited>{t('machining.plan.limited', { by: because(plan, op, limits) })}</p>}
               {op.formulas.length > 0 && (
                 <details className="desplegable" data-plan-formulas>
                   <summary><IconoDerecha className="icono--peq" />{t('machining.plan.formulas')}</summary>
@@ -151,9 +152,9 @@ export const LevelMark = ({ level }: { level: Level }): ReactElement => (
 
 /**
  * Where Z is touched off with the new tool, and the number to write there, big and to be copied. A 0 in its place cuts into the part: it
- * is said, and if there is nowhere to touch, that too.
+ * is said, and if there is nowhere to touch, that too. `lift`: how much higher the file is run first, in the air, with the number for that.
  */
-export function TouchOff({ plan, op }: { plan: Plan; op: Operation }): ReactElement | null {
+export function TouchOff({ plan, op, lift }: { plan: Plan; op: Operation; lift?: number }): ReactElement | null {
   const id = useId()
   const [copied, setCopied] = useState<boolean | null>(null)
   /** What the block measures, as it is typed: after turning it over, its raw face is as high as the block really is. */
@@ -205,9 +206,10 @@ export function TouchOff({ plan, op }: { plan: Plan; op: Operation }): ReactElem
             <span className="mono">Z <b ref={number}>{z}</b></span>
             <button type="button" className="boton boton--contorno boton--peq" onClick={copy} aria-label={t('machining.plan.touch.copy', { z })} data-hace="plan-copiar-z">{t(copied ? 'tuAgente.copiado' : 'tuAgente.copiar')}</button>
           </p>
-        ) : write === 'far' ? <p className="plan-text estado--falla" data-plan-far><IconoAviso className="icono--peq" /> {t('machining.plan.touch.far', { mm: numero(at.measure_mm ?? 0, 3), step: t('machining.step.stock') })}</p>
+        ) : write === 'far' ? <p className="plan-text estado--falla" data-plan-far><IconoAviso className="icono--peq" /> {t('machining.plan.touch.far', { far: numero(FAR_MM), mm: numero(at.measure_mm ?? 0, 3), step: t('machining.step.stock') })}</p>
           : <p className={`plan-text ${typed.trim() === '' ? 'texto-3' : 'estado--falla'}`}>{t(typed.trim() === '' ? 'machining.plan.touch.noMeasure' : 'machining.plan.notANumber')}</p>}
       </div>
+      {lift !== undefined && typeof write === 'number' && <p className="plan-text" data-plan-dry={axisNumber(dryZ(write, lift))}>{t('machining.plan.touch.dry')} <span className="mono">Z {axisNumber(dryZ(write, lift))}</span>{t('machining.plan.touch.dry.then', { mm: lift, z: z! })}</p>}
       {copied === false && <p className="plan-text estado--falla" role="alert">{t('tuAgente.noCopiado')}</p>}
       {at.measure_mm === null && at.z_mm < 0 && <p className="plan-text estado--mirar">{t('machining.plan.touch.notZero', { mm: numero(-at.z_mm, 3) })}</p>}
     </div>
@@ -239,7 +241,7 @@ function saysOf(plan: Plan, op: Operation, name: string, judged: Judged, mine: b
     return t('machining.plan.impossible', { lo: numero(lo, 6), hi: withUnit(name, hi, 6) })
   }
   const why = mine ? [] : limitsBehind(op, outside)
-  const out = outside.map((x) => t(toneOf(judged, mine) === 'quiet' ? 'machining.plan.below' : 'machining.plan.outside', { name: valueName(x.name).name, value: withUnit(x.name, x.value), range: span(x.name, x.range), why: why.length === 0 ? '' : t('machining.plan.why', { by: because(plan, why) }) })).join(' ')
+  const out = outside.map((x) => t(toneOf(judged, mine) === 'quiet' ? 'machining.plan.below' : 'machining.plan.outside', { name: valueName(x.name).name, value: withUnit(x.name, x.value), range: span(x.name, x.range), why: why.length === 0 ? '' : t('machining.plan.why', { by: because(plan, op, why) }) })).join(' ')
   return verdict === 'danger' ? `${t('machining.plan.danger')}${out === '' ? '' : ` ${out}`}` : out
 }
 

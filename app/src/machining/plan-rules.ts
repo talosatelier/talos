@@ -103,6 +103,14 @@ export function dryRunLift(plan: Plan, setup: string): number {
   return Math.ceil(deepest + clamps + 5)
 }
 
+/** The files of a setup, each with where Z is touched off before it (as `touchOff`): one by one, run in the air and then cut. */
+export const dryRuns = (plan: Plan, setup: string): { file: GcodeFile; touch: Touch | 'nowhere' | null }[] => plan.gcode.files.filter((f) => f.kind === 'run' && f.setup === setup).map((file) => {
+  const first = plan.operations.find((o) => o.id === file.operations[0])
+  return { file, touch: first ? touchOff(plan, first) : null }
+})
+/** What is written in place of `z` for the file to run that much higher up: the lower the number, the higher the tool goes. */
+export const dryZ = (z: number, lift: number): number => Number((z - lift).toFixed(3))
+
 /** What the person does, in order: each file that is run and, in its place, each step done by hand. */
 export function runOrder(plan: Plan): ({ file: GcodeFile; byHand: null } | { file: null; byHand: Operation })[] {
   const n = (id: string) => plan.operations.find((o) => o.id === id)?.n ?? 0
@@ -128,8 +136,8 @@ export function touchOff(plan: Plan, o: Operation): Touch | 'nowhere' | null {
   return o.touch ?? (plan.gcode.mode === 'split' && (o.change !== 'none' || begins(plan, o)) ? 'nowhere' : null)
 }
 
-/** More than this off what the plan counts on is another block, or a slip when measuring or typing: `setup.clamping` says the same. */
-const FAR_MM = 1
+/** More than this off what the plan counts on is another block, or a slip when measuring or typing. `STOCK_OVER` of setups.py: `setup.clamping` says it. */
+export const FAR_MM = 0.3
 /** The Z to write. With `measure_mm`, it takes what the block measures (`measured`): null until it is known, 'far' if it cannot be. */
 export function zToWrite(at: Touch, measured: number | null): number | 'far' | null {
   if (at.measure_mm === null) return at.z_mm
@@ -185,6 +193,42 @@ export const dangers = (plan: Plan): Danger[] => [
   ...plan.notices.filter((n) => n.level === 'error').map((notice) => ({ op: null, notice })),
   ...plan.operations.flatMap((op) => op.notices.filter((n) => n.level === 'error' || n.code === 'dangerous_value').map((notice) => ({ op, notice }))),
 ]
+
+/** Where that is said: a step, or a whole setup. */
+export interface Place { op: Operation | null; setup: Setup | null }
+/** `times`: how many times the plan says the same. `see`: the step of the wizard where it is seen, null if all there is to see is what it says. */
+export interface Look { code: string; text: Text; times: number; places: Place[]; see: 'machine' | 'generate' | 'simulate' | null }
+/** Of one kind of finding of the simulation, how many different ones are told: the rest are counted. */
+const FINDINGS = 3
+/**
+ * What does not stop the files but has to be looked at before cutting: that the second opinion differs, and the warnings of the plan, of its
+ * steps and of the simulation. What is said several times goes once, and that the power of the spindle is not known, too: each step says it
+ * with its own watts, and it is put right in one place. `more`: what else there is in «Simulate».
+ */
+export function beforeCutting(plan: Plan): { looks: Look[]; more: number } {
+  const all: Look[] = []
+  const add = (code: string, text: Text, see: Look['see'], op: Operation | null = null, setup: Setup | null = null) => {
+    let look = all.find((x) => x.code === code && x.see === see && (see === 'machine' || (x.text.en === text.en && x.text.es === text.es)))
+    if (!look) all.push(look = { code, text, times: 0, places: [], see })
+    look.times++
+    if ((op ?? setup) !== null && !look.places.some((x) => x.op === op && x.setup === setup)) look.places.push({ op, setup })
+  }
+  if (plan.second_opinion.state === 'differs') add('second_opinion', plan.second_opinion.text, 'simulate')
+  for (const n of plan.notices) if (n.level === 'warning') add(n.code, n.text, null)
+  // The dangerous values are already with what is dangerous.
+  for (const o of plan.operations) for (const n of o.notices) if (n.level === 'warning' && n.code !== 'dangerous_value') {
+    if (n.code === 'spindle_unknown') add(n.code, n.text, 'machine')
+    else add(n.code, n.text, 'generate', o)
+  }
+  for (const c of plan.simulation.checks) {
+    if (c.level !== 'warning') continue
+    const op = plan.operations.find((o) => o.id === c.op) ?? null
+    add(c.code, c.text, 'simulate', op, op ? null : (plan.setups.find((s) => s.id === c.setup) ?? null))
+  }
+  const looks = all.filter((x) => x.see !== 'simulate' || all.filter((y) => y.see === 'simulate' && y.code === x.code).indexOf(x) < FINDINGS)
+  return { looks, more: all.length - looks.length }
+}
+
 /** Why there is no G-code, without what `dangers` already tells: the program says it with those same words. */
 export const saidApart = (plan: Plan): Text[] => plan.gcode.blocked.filter((x) => !dangers(plan).some(({ notice }) => x.en.endsWith(notice.text.en)))
 

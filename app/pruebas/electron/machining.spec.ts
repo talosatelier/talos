@@ -5,9 +5,10 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { aRequest } from '../machining-plan.mjs'
+import { aRequest, leftOf } from '../machining-plan.mjs'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { expect, lanzarApp, PEGA, RAIZ, test, vivo } from './ayuda.ts'
+import { dialogoDevuelve, espacioDeLaPagina, esperarProyecto, hoja, lanzarSuelta, servicio } from './ayuda-espacio.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function open(folder: string, how: string, env: Record<string, string> = {}) {
@@ -99,6 +100,14 @@ test('from the part to the plan: looked at, imported, generated, read back, prin
     expect(await shown(), 'nothing is shown without the safety list').toEqual([])
     expect(await ask(ventana, 'ensenar', id, { confirmed: true })).toEqual({ ok: true })
     expect((await shown()).map((x) => x.replace(folder, ''))).toEqual([expect.stringMatching(/^\/gcode\/01_/)])
+    // One line of the last file changed by hand: what was simulated is no longer what would be cut.
+    const last = join(folder, 'gcode', readdirSync(join(folder, 'gcode')).filter((x) => x.endsWith('.nc')).sort().at(-1)!)
+    writeFileSync(last, `${readFileSync(last, 'utf8')}G0 Z-40\n`)
+    expect(await ask(ventana, 'ensenar', id, { confirmed: true })).toMatchObject({ ok: false, codigo: 'tocado' })
+    expect(await shown()).toHaveLength(1)
+    await ventana.locator('[data-step="export"] button').click()
+    await expect(ventana.locator('[data-plan-held="touched"]')).toBeVisible()
+    await expect(hace('plan-ensenar-ficheros')).toBeDisabled()
     expect(errores).toEqual([])
   } finally {
     await app.close().catch(() => undefined)
@@ -189,10 +198,46 @@ test('the sheet is printed without running anything of it or asking the network'
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
     const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`
     writeFileSync(join(project, 'machining', id, 'sheet.en.html'), `<!doctype html><title>x</title><h1>Sheet</h1><img src="${at}/image"><link rel="stylesheet" href="${at}/css"><iframe src="file:///etc/hostname"></iframe><script>fetch("${at}/script")</script>`)
+    // Changed by somebody else it is not printed; one that comes like that from the program is, and without running anything of it.
+    expect(await ask(ventana, 'pdf', id, { lang: 'en' })).toMatchObject({ ok: false, codigo: 'tocado' })
+    const folder = join(project, 'machining', id)
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name))
+    writeFileSync(join(folder, 'machining.json'), leftOf(new Map(files.map((f) => [f.slice(folder.length + 1), readFileSync(f)]))))
     const r = await ask(ventana, 'pdf', id, { lang: 'en' })
     expect(r).toMatchObject({ ok: true })
     expect(asked).toEqual([])
     server.close()
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
+test('with a plan under way the project is not changed, nor the state folder, whoever asks for it; once stopped, it is', async ({ carpeta }) => {
+  test.setTimeout(240_000)
+  const { app, ventana, project, started } = await open(join(carpeta, 'a'), 'slow')
+  const b = crearProyecto(join(carpeta, 'b'), 'completo')
+  const data = await app.evaluate(({ app: a }) => a.getPath('userData'))
+  const why = 'Hay un plan generándose: espera a que acabe o páralo antes de cambiar.'
+  try {
+    const service = await servicio(app)
+    expect(await ventana.evaluate((request) => (window as any).talosMachining.hacer({ do: 'plan', ...request }), aRequest())).toEqual({ ok: true })
+    await expect.poll(() => started().filter((x) => x.order === 'make').length).toBe(1)
+    const { pid } = started().find((x) => x.order === 'make')!
+    // From the menu, and the state folder too.
+    await dialogoDevuelve(app, b.proyecto)
+    expect(await ventana.evaluate(() => (window as any).talos.abrirProyecto())).toEqual({ ok: false, texto: why })
+    await dialogoDevuelve(app, b.estado)
+    expect(await ventana.evaluate(() => (window as any).talos.cambiarEstado())).toEqual({ ok: false, texto: why })
+    // TALOS opened again with the other project: this window says it, and stays.
+    const again = await lanzarSuelta(['--project', b.proyecto, '--server', PEGA], { TALOS_APP_DATA: data })
+    expect(again.codigo, again.salida).toBe(0)
+    await expect(hoja(ventana).locator('[data-espacio-aviso]')).toContainText(why, { timeout: 60_000 })
+    expect([(await espacioDeLaPagina(ventana)).proyecto, await servicio(app), vivo(pid)]).toEqual([project, service, true])
+    await ventana.evaluate(() => (window as any).talosMachining.cancelar())
+    await expect.poll(() => vivo(pid), { timeout: 15_000 }).toBe(false)
+    await dialogoDevuelve(app, b.proyecto)
+    await ventana.evaluate(() => (window as any).talos.abrirProyecto()).catch(() => undefined)
+    await esperarProyecto(ventana, b.proyecto)
   } finally {
     await app.close().catch(() => undefined)
   }

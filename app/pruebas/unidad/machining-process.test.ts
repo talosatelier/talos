@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import test, { after } from 'node:test'
 import { Machining, type State } from '../../electron/machining.ts'
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
-import { aRequest, shaOf } from '../machining-plan.mjs'
+import { aRequest, leftOf, RULES, shaOf } from '../machining-plan.mjs'
 
 const STAND_IN = resolve(import.meta.dirname, '..', 'machining-pega.mjs')
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-machining-')))
@@ -43,13 +43,19 @@ function bench(how: string, env: Record<string, string> = {}) {
   const planFile = (id = 'servo_bracket') => join(project, 'machining', id, 'plan.json')
   /** The plan as the page has it on screen: its id and the fingerprint of its file. */
   const onScreen = (id = 'servo_bracket') => ({ id, sha256: createHash('sha256').update(readFileSync(planFile(id))).digest('hex') })
+  const signs = (id = 'servo_bracket') => {
+    const dir = join(project, 'machining', id)
+    const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name))
+    writeFileSync(join(dir, 'machining.json'), leftOf(new Map(files.map((f) => [relative(dir, f), readFileSync(f)]))))
+  }
   /** The plan in the disk, with something changed: another process has made it again. */
   const rewrite = (change: (p: any) => void, id?: string) => {
     const p = JSON.parse(readFileSync(planFile(id), 'utf8'))
     change(p)
     writeFileSync(planFile(id), JSON.stringify(p))
+    signs(id)
   }
-  return { planFile, onScreen, rewrite, m, x, project, folder, previews, seen, shown, printed, started, ended }
+  return { signs, planFile, onScreen, rewrite, m, x, project, folder, previews, seen, shown, printed, started, ended }
 }
 const PLATE = aRequest().part
 const PLAN = { do: 'plan', ...aRequest() }
@@ -267,7 +273,14 @@ test('a plan of a part of an assembly that now points to another solid is of ano
   b.x.parts = null
   assert.equal(await design(), 'gone')
   b.x.parts = new Error('no service')
-  assert.equal(await design(), 'same', 'if it cannot be asked, what the file says')
+  // Its file is the same, but nobody says it is still that of the part: it may point to another one by now.
+  assert.equal(await design(), 'unknown')
+  b.signs('leg-step')
+  const show = async () => b.m.show({ ...b.onScreen('leg-step'), confirmed: true })
+  assert.deepEqual(await show(), { ok: false, codigo: 'otro_diseno', texto: 'El proyecto no contesta: no se puede comprobar que la pieza de este plan siga siendo la misma. Espera un momento y vuelve a mirar.' })
+  assert.deepEqual(b.shown, [])
+  b.x.parts = { cover: plan.part.solid }
+  assert.deepEqual(await show(), { ok: true })
 })
 
 test('the part has changed since it was looked at: its code gets to the page', async () => {
@@ -515,6 +528,149 @@ test('with more plans than fit in the list, the last ones are kept and it says h
   const l = await b.m.list()
   assert.deepEqual([l.plans.length, l.more, l.unreadable, l.plans[0]!.id, l.plans.at(-1)!.id], [200, 3, 0, 'p202', 'p003'])
   assert.equal(l.plans[0]!.sha256, b.onScreen('p202').sha256)
+})
+
+test('a plan made with other rules gives neither its files nor its sheet, and the list says with which it was made', async () => {
+  const text = 'Este plan lo hizo otra versión de TALOS, con otras reglas: genera el plan otra vez.'
+  for (const rules of [RULES - 1, RULES + 1, null]) {
+    const b = bench('good', { PEGA_RULES: String(rules) })
+    await b.m.do(PLAN)
+    await b.ended()
+    assert.deepEqual(await b.m.show({ ...b.onScreen(), confirmed: true }), { ok: false, codigo: 'otras_reglas', texto: text }, String(rules))
+    assert.deepEqual(await b.m.pdf({ ...b.onScreen(), lang: 'es' }), { ok: false, codigo: 'otras_reglas', texto: text })
+    assert.deepEqual((await b.m.list()).plans.map((p) => p.rules), [rules])
+    assert.deepEqual([b.shown, b.printed], [[], []])
+  }
+  // One from before there was a number.
+  const old = bench('good')
+  await old.m.do(PLAN)
+  await old.ended()
+  old.rewrite((p) => { delete p.rules })
+  assert.equal(code(await old.m.show({ ...old.onScreen(), confirmed: true })), 'otras_reglas')
+})
+
+test('if the program does not say with which rules it plans now, no plan gives its files', async () => {
+  const b = bench('good')
+  await b.m.do(PLAN)
+  await b.ended()
+  // Opened again, and Python is no longer there.
+  const later = new Machining({ ...b.m.d, env: { ...b.x.env, PEGA_MACHINING: 'no_module' } })
+  assert.deepEqual(await later.show({ ...b.onScreen(), confirmed: true }), { ok: false, codigo: 'sin_programa', texto: 'El programa que prepara el mecanizado no contesta: no se puede comprobar que este plan siga valiendo.' })
+  assert.deepEqual(b.shown, [])
+})
+
+test('G-code that is not as TALOS left it is not shown, nor is its sheet printed: what was simulated is something else', async () => {
+  const text = 'Estos ficheros no son como los dejó TALOS: la simulación no vale para ellos. Genera el plan otra vez.'
+  const cases: Record<string, (dir: string, all: string[]) => void> = {
+    'other moves': (dir, all) => writeFileSync(join(dir, all[0]!), 'G0 Z-40\nG0 X200 Y200\n'),
+    // With the size and the time it had.
+    'one letter': (dir, all) => {
+      const path = join(dir, all[0]!)
+      const was = statSync(path)
+      writeFileSync(path, readFileSync(path, 'utf8').replace('M5', 'M3'))
+      utimesSync(path, was.atime, was.mtime)
+    },
+    empty: (dir, all) => writeFileSync(join(dir, all[1]!), ''),
+    'the last one, gone': (dir, all) => rmSync(join(dir, all.at(-1)!)),
+    'a folder in its place': (dir, all) => {
+      rmSync(join(dir, all[1]!))
+      mkdirSync(join(dir, all[1]!))
+    },
+    'a link out': (dir, all) => {
+      const out = join(dir, '..', '..', 'copy.nc')
+      cpSync(join(dir, all[1]!), out)
+      rmSync(join(dir, all[1]!))
+      symlinkSync(out, join(dir, all[1]!))
+    },
+    'without its fingerprints': (dir) => rmSync(join(dir, 'machining.json')),
+    'fingerprints by halves': (dir) => writeFileSync(join(dir, 'machining.json'), '{"format":"talos-machining-files/1","files":['),
+    'a plan of other fingerprints': (dir) => writeFileSync(join(dir, 'plan.json'), readFileSync(join(dir, 'plan.json'), 'utf8').replace('"ap_mm":1,', '"ap_mm":2,')),
+  }
+  for (const [name, change] of Object.entries(cases)) {
+    const b = bench('good')
+    await b.m.do(PLAN)
+    await b.ended()
+    const files = async () => (await b.m.list()).plans.map((p) => p.files)
+    assert.deepEqual(await files(), ['same'], name)
+    const dir = join(b.project, 'machining', 'servo_bracket')
+    change(dir, (JSON.parse(readFileSync(b.planFile(), 'utf8')) as { gcode: { files: { file: string }[] } }).gcode.files.map((f) => f.file))
+    assert.deepEqual(await b.m.show({ ...b.onScreen(), confirmed: true }), { ok: false, codigo: 'tocado', texto: text }, name)
+    assert.deepEqual(await b.m.pdf({ ...b.onScreen(), lang: 'es' }), { ok: false, codigo: 'tocado', texto: text }, name)
+    if (name !== 'one letter') assert.deepEqual(await files(), ['changed'], name)
+    assert.deepEqual([b.shown, b.printed], [[], []])
+  }
+})
+
+test('the sheet of a plan is not printed if it is not the one TALOS left, or if the part has changed since', async () => {
+  const b = bench('good')
+  b.x.pick = join(b.folder, 'leg.step')
+  writeFileSync(b.x.pick, 'one')
+  await b.m.importFile()
+  await b.ended()
+  await b.m.do({ ...PLAN, part: { source: 'imported', id: 'leg.step' } })
+  await b.ended()
+  const pdf = () => b.m.pdf({ ...b.onScreen('leg-step'), lang: 'es' })
+  const solid = join(b.project, 'machining', 'imported', 'leg.step')
+  writeFileSync(solid, 'another one')
+  assert.equal(code(await pdf()), 'otro_diseno')
+  writeFileSync(solid, 'one')
+  const sheet = join(b.project, 'machining', 'leg-step', 'sheet.es.html')
+  const was = readFileSync(sheet)
+  writeFileSync(sheet, '<p>12 mm deep</p>')
+  assert.equal(code(await pdf()), 'tocado')
+  assert.deepEqual(b.printed, [])
+  writeFileSync(sheet, was)
+  assert.equal(((await pdf()) as { ok: boolean }).ok, true)
+  // One with errors has no G-code, and its sheet is still good to look at.
+  const bad = bench('blocked')
+  await bad.m.do(PLAN)
+  await bad.ended()
+  assert.equal(((await bad.m.pdf({ ...bad.onScreen(), lang: 'es' })) as { ok: boolean }).ok, true)
+})
+
+test('a file changed between being looked at and being given: while the project answers, or while the sheet is printed', async () => {
+  const b = bench('good')
+  await b.m.do(PLAN)
+  await b.ended()
+  const dir = join(b.project, 'machining', 'servo_bracket')
+  b.rewrite((p) => { p.part = { ...p.part, ref: { source: 'assembly', assembly: 'bank', id: 'cover' }, solid: 'cover.step', sha256: createHash('sha256').update('one').digest('hex') } })
+  writeFileSync(join(b.project, 'cover.step'), 'one')
+  b.x.parts = { cover: 'cover.step' }
+  const show = () => b.m.show({ ...b.onScreen(), confirmed: true })
+  assert.deepEqual(await show(), { ok: true })
+  const { parts, print } = b.m.d
+  const first = join(dir, (JSON.parse(readFileSync(b.planFile(), 'utf8')) as { gcode: { files: { file: string }[] } }).gcode.files[0]!.file)
+  const was = readFileSync(first)
+  b.m.d.parts = async (x) => { writeFileSync(first, 'G0 Z-40\n'); return parts(x) }
+  assert.equal(code(await show()), 'tocado')
+  assert.equal(b.shown.length, 1)
+  b.m.d.parts = parts
+  writeFileSync(first, was)
+
+  const sheet = join(dir, 'sheet.es.html')
+  b.m.d.print = async (...x) => { writeFileSync(sheet, '<p>12 mm deep</p>'); return print(...x) }
+  assert.equal(code(await b.m.pdf({ ...b.onScreen(), lang: 'es' })), 'tocado')
+  assert.deepEqual(readdirSync(dir).filter((x) => /pdf|printed/.test(x)), [])
+})
+
+test('while a plan is being made, or its sheet printed, it says so: changing project then would lose it', async () => {
+  const slow = bench('slow')
+  assert.equal(slow.m.atWork(), null)
+  await slow.m.do({ do: 'inspect', part: PLATE })
+  assert.equal(slow.m.atWork(), null, 'looking at a part is done again')
+  await slow.m.parar()
+  await slow.m.do(PLAN)
+  assert.equal(slow.m.atWork(), 'plan')
+  await slow.m.parar()
+  assert.equal(slow.m.atWork(), null)
+
+  const b = bench('good')
+  await b.m.do(PLAN)
+  await b.ended()
+  const during: unknown[] = []
+  b.m.d.print = async () => { during.push(b.m.atWork()); throw new Error('no paper') }
+  assert.equal(code(await b.m.pdf({ ...b.onScreen(), lang: 'es' })), 'interno')
+  assert.deepEqual([during, b.m.atWork()], [['pdf'], null])
 })
 
 test('without a project nothing is asked for or read', async () => {

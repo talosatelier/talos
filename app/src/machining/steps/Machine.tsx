@@ -12,8 +12,8 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
   const put = (x: Partial<MachineData>) => { if (machine) store.set({ machine: { ...machine, ...x } }) }
   const reference = can?.machines.find((m) => JSON.stringify(m.machine) === JSON.stringify(machine))?.id ?? null
   const nameId = useId()
-  const number = (name: 'rpm_min' | 'rpm_max' | 'spindle_w' | 'feed_max_mm_min' | 'plunge_max_mm_min' | 'rapid_mm_min' | 'spinup_s', label: string, unit: string, min: number, max: number) => (
-    <NumberBox label={label} value={machine![name]} min={min} max={max} decimals={name === 'spinup_s' ? 1 : 0} unit={unit} onChange={(x) => { if (x !== null) put({ [name]: x }) }} hace="machining-machine-number" />
+  const number = (name: 'rpm_min' | 'rpm_max' | 'spindle_w' | 'feed_max_mm_min' | 'plunge_max_mm_min' | 'rapid_mm_min' | 'spinup_s', label: string, unit: string, min: number, max: number, help?: string) => (
+    <NumberBox label={label} value={machine![name]} min={min} max={max} decimals={name === 'spinup_s' ? 1 : 0} unit={unit} onChange={(x) => { if (x !== null) put({ [name]: x }) }} hace="machining-machine-number" help={help} />
   )
   return (
     <div className="machining-columns">
@@ -49,7 +49,7 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
           <div className="machining-fields">
             {number('rpm_min', t('machining.machine.rpmMin'), 'rpm', 0, machine.rpm_max)}
             {number('rpm_max', t('machining.machine.rpmMax'), 'rpm', Math.max(1, machine.rpm_min), 200000)}
-            {number('spindle_w', t('machining.machine.power'), 'W', 1, 100000)}
+            {number('spindle_w', t('machining.machine.power'), 'W', 0, 100000, t('machining.machine.power.help'))}
             {number('spinup_s', t('machining.machine.spinup'), 's', 1, 60)}
           </div>
           <h4 className="rotulo-gris">{t('machining.machine.feeds')}</h4>

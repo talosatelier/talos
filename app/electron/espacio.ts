@@ -45,6 +45,8 @@ export interface Motor {
   agentesTrabajando: () => number
   /** Cierra los agentes en reposo del proyecto que se deja; se cumple cuando no queda ninguno. */
   soltarAgentes: () => Promise<void>
+  /** What «Machining» would lose by changing project now; null if nothing. */
+  machiningAtWork: () => 'plan' | 'pdf' | null
   actual: () => { proyecto: string | null; estado: string | null }
   deLaPagina: (e: IpcMainEvent | IpcMainInvokeEvent) => boolean
   /** Para todos los servicios vivos sin que cuente como caída; se resuelve cuando han salido todos. */
@@ -167,6 +169,11 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     if (n === 0) return null
     return t('principal.esp.agentes', { n })
   }
+  /** Why the project (or the state folder) cannot be changed now: agents at work, or a plan or a sheet of «Machining» half made. */
+  const whyNotNow = (): string | null => {
+    const making = motor.machiningAtWork()
+    return porLosAgentes() ?? (making && t(making === 'plan' ? 'machining.program.stayPlan' : 'machining.program.stayPdf'))
+  }
 
   /** Una apertura cada vez, desde que se empieza a comprobar la carpeta (que puede tardar hasta el plazo). */
   async function deUnaEnUna(abrir: () => Promise<Respuesta>): Promise<Respuesta> {
@@ -185,7 +192,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     const a = motor.actual()
     if (a.proyecto === proyecto && a.estado === estado) return { ok: false, texto: t('principal.esp.yaAbierto') }
     if (cambiando || motor.ocupado()) return { ok: false, texto: yaSeAbre() }
-    const agentes = porLosAgentes()
+    const agentes = whyNotNow()
     if (agentes) return { ok: false, texto: agentes }
     cambiando = true
     try {
@@ -329,7 +336,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
 
   /** The converted copy of a project from an earlier TALOS: where, the system dialog asks. If it ends well, it is opened. */
   async function convertCopy(project: string, id: string, v: BrowserWindow): Promise<Respuesta> {
-    const agents = porLosAgentes()
+    const agents = whyNotNow()
     if (agents) return { ok: false, texto: agents, convert: id }
     const beside = (await dondeEmpezar(project)) !== undefined
     const r = await dialog.showSaveDialog(v, {
@@ -344,7 +351,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     if (done.stopped) return notOpened(t('convert.stopped'))
     const c = await comprobar({ que: 'proyecto', proyecto: folder, estado: null, convencion: true })
     if (!c.ok) return notOpened(c.texto)
-    const cannot = porLosAgentes() ?? (motor.ocupado() ? yaSeAbre() : null)
+    const cannot = whyNotNow() ?? (motor.ocupado() ? yaSeAbre() : null)
     if (cannot) return notOpened(cannot)
     // The page reads it when it loads with the copy open; if it does not start, `cambiar` puts its own.
     const n = done.links.length
@@ -397,7 +404,7 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
       else if (esElDeAhora(c.proyecto, c.estado)) return { ok: true }
       // Mientras se comprobaba, el servicio se cayó y está volviendo a arrancar.
       else if (motor.ocupado()) aviso = { n: ++avisos, texto }
-      else if (porLosAgentes()) avisar(t('principal.esp.noSeAbrio', { proyecto: c.proyecto, porque: porLosAgentes()! }))
+      else if (whyNotNow()) avisar(t('principal.esp.noSeAbrio', { proyecto: c.proyecto, porque: whyNotNow()! }))
       else return cambiar(c.proyecto, c.estado, estado !== null ? 'dado' : c.estado ? 'convencion' : null)
       return { ok: false, texto: null }
     })

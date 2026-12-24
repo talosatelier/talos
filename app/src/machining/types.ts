@@ -57,6 +57,7 @@ export interface Machine {
   feed_max_mm_min: number
   plunge_max_mm_min: number
   rapid_mm_min: number
+  /** What it gives at the tool at its top speed without stopping, not what it takes from the wall. 0: not known. */
   spindle_w: number
   rigidity: Of<typeof RIGIDITIES>
   atc: boolean
@@ -273,6 +274,8 @@ export interface Plan {
   id: string
   made_at: string
   version: string
+  /** The number of the rules it was made with; null, one from before there was a number: of other rules than those of now. */
+  rules: number | null
   part: { ref: PartRef; name: Text; solid: string | null; sha256: string; box_mm: Vec3; volume_mm3: number; mass_g: number | null }
   request: MachiningRequest
   material: { id: Material; name: Text; hazards: Text[] }
@@ -338,6 +341,8 @@ export interface ControllerInfo { id: Controller; name: string; atc: boolean; ca
 export interface ProgramInfo { available: boolean; version: string | null; why: Text | null }
 export interface WhatCan {
   version: string
+  /** The number of the rules it makes plans with now: a plan with another one gives no files. */
+  rules: number | null
   materials: MaterialInfo[]
   controllers: ControllerInfo[]
   machines: { id: string; name: string; machine: Machine; source: string }[]
@@ -356,6 +361,7 @@ export interface PlanSummary {
   /** Of its `plan.json`: two plans made in the same second have the same `made_at`, never this. */
   sha256: string
   made_at: string
+  rules: number | null
   name: Text
   part: PartRef
   material: Material
@@ -364,8 +370,10 @@ export interface PlanSummary {
   operations: number
   /** There is some error in it: it gives no G-code. */
   blocked: boolean
-  /** The solid it was made from: the same, another one now, or no longer there. */
-  design: 'same' | 'changed' | 'gone'
+  /** The solid it was made from: the same, another one now, no longer there, or not known (the project does not answer). */
+  design: 'same' | 'changed' | 'gone' | 'unknown'
+  /** Its `plan.json` and its G-code: as the program left them, or not. */
+  files: 'same' | 'changed'
 }
 /** `more`: how many older ones are left out, because they do not fit. */
 export interface PlanList { plans: PlanSummary[]; unreadable: number; more: number; imported: string[] }

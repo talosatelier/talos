@@ -1,11 +1,12 @@
 import { useState, type ReactElement } from 'react'
+import { Apagado } from '../../componentes/Apagado.tsx'
 import { IconoAmpliar, IconoDerecha } from '../../componentes/iconos.tsx'
 import { numero, t } from '../../idioma/idioma.ts'
 import { Drawing } from '../Drawing.tsx'
 import { NumberBox, phaseName, Progress, Segments, Select, Trouble } from '../fields.tsx'
 import { PartView } from '../PartView.tsx'
-import { duration } from '../plan-names.ts'
-import { inspected, lacksThickness, say, type Machining, type MachiningState } from '../store.ts'
+import { duration, when } from '../plan-names.ts'
+import { inspected, lacksThickness, rulesHold, say, type Machining, type MachiningState } from '../store.ts'
 import { MATERIALS, NEEDS, SUBSYSTEMS, type Annotation, type Hole, type Inspect, type LibraryPart, type PartRef, type PlanSummary } from '../types.ts'
 import { annotationOf, defaultsOf, filterLibrary, NO_FILTER, saidOf, threadsFor, undecided } from '../wizard.ts'
 
@@ -117,7 +118,11 @@ function Imported({ store, state }: { store: Machining; state: MachiningState })
   const importing = state.running?.do === 'import'
   return (
     <>
-      <div><button type="button" className="boton" disabled={state.running !== null} onClick={() => void store.importFile()} data-hace="machining-import">{t('machining.import.choose')}</button></div>
+      <div>
+        {state.cannot === null ? <button type="button" className="boton" disabled={state.running !== null} onClick={() => void store.importFile()} data-hace="machining-import">{t('machining.import.choose')}</button> : (
+          <Apagado texto={t('sim.ahoraNo', { motivo: t('machining.import.noProgram') })}>{(id) => <button type="button" className="boton" disabled aria-disabled="true" aria-describedby={id}>{t('machining.import.choose')}</button>}</Apagado>
+        )}
+      </div>
       <p className="machining-text texto-3">{t('machining.import.help')}</p>
       {importing && <Progress title={t('machining.import.running')} phase={phaseName(state.running!.phase)} done={state.running!.done} total={state.running!.total} onStop={() => void store.stop()} />}
       {state.said?.what === 'import' && <p className="machining-text estado--mirar" role="alert">{state.said.text}</p>}
@@ -160,12 +165,15 @@ function Plans({ store, state }: { store: Machining; state: MachiningState }): R
 }
 
 function PlanRow({ p, state, onOpen }: { p: PlanSummary; state: MachiningState; onOpen: () => void }): ReactElement {
-  const look = [p.design === 'changed' ? t('machining.plans.changed') : p.design === 'gone' ? t('machining.plans.gone') : null, p.blocked ? t('machining.plans.blocked') : null].filter((x) => x !== null)
+  // Of other rules, what stopped it (or did not) is not what would stop it now: that is all there is to say of it.
+  const old = rulesHold(state, p.rules) === false
+  const look = [old ? t('machining.plans.otherRules') : null, p.files === 'changed' ? t('machining.plans.touched') : null, p.design === 'changed' ? t('machining.plans.changed') : p.design === 'gone' ? t('machining.plans.gone') : null, p.blocked && !old ? t('machining.plans.blocked') : null].filter((x) => x !== null)
   return (
     <button type="button" className="fila machining-card" onClick={onOpen} data-hace="machining-open-plan" data-plan={p.id}>
       <span className="machining-card__text">
         <span className="machining-card__name">{say(p.name)}</span>
         <span className="machining-card__meta">{[materialName(state, p.material), p.machine, t('machining.plans.steps', { n: p.operations }), duration(p.minutes)].filter((x) => x !== '').join(' · ')}</span>
+        {when(p.made_at) !== '' && <span className="machining-card__meta" data-plan-when>{when(p.made_at)}</span>}
         {p.aside !== null && <span className="machining-card__meta" data-plan-aside>{t('machining.plans.aside')}</span>}
         {look.map((x) => <span key={x} className="machining-card__meta estado--mirar" data-plan-look>{x}</span>)}
       </span>

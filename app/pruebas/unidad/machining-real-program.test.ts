@@ -10,6 +10,7 @@ import { Machining, type State } from '../../electron/machining.ts'
 import { buscarTrabajadores } from '../../electron/programa-aparte.ts'
 import { buscarProgramas } from '../../electron/programas.ts'
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
+import { readWhatCan } from '../../src/machining/read.ts'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')
@@ -44,6 +45,9 @@ test('the real program: what it can do, and a part of the library looked at, wit
   const can = await m.quePuede()
   assert.equal(can.why, null)
   assert.ok(can.machining!.library.some((p) => p.id === 'servo_bracket'))
+  // Without the number of its rules the app would give the files of no plan.
+  assert.equal(readWhatCan(can.machining).rules, can.machining!.rules)
+  assert.ok((can.machining!.rules ?? 0) >= 1)
   assert.deepEqual(await m.do({ do: 'inspect', part: { source: 'library', id: 'servo_bracket', params: {}, thickness_mm: null } }), { ok: true })
   const end = await finished()
   assert.equal(end.hecho?.id, 'preview', JSON.stringify(end))

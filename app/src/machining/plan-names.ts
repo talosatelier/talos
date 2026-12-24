@@ -1,4 +1,4 @@
-import { numero, t, type ClaveSimple } from '../idioma/idioma.ts'
+import { etiquetaDeIdioma, numero, t, type ClaveSimple } from '../idioma/idioma.ts'
 import type { Tool } from './types.ts'
 
 /** «Fresa plana Ø3, 2 labios», «Macho M3»: a tool has no name of its own in the contract. */
@@ -16,6 +16,12 @@ export function duration(minutes: number): string {
   const [h, m, rest] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
   const say = (parts: [number, string][]) => parts.filter(([n]) => n > 0).map(([n, unit]) => `${n} ${unit}`).join(' ')
   return h > 0 ? say([[h, 'h'], [m, 'min']]) : say([[m, 'min'], [rest, 's']])
+}
+
+/** When a plan was made, as it is said here: «24 dic 2026, 11:05». Empty if it is not a date. */
+export function when(at: string): string {
+  const x = Date.parse(at)
+  return Number.isNaN(x) ? '' : new Intl.DateTimeFormat(etiquetaDeIdioma(), { dateStyle: 'medium', timeStyle: 'short' }).format(x)
 }
 
 const VALUES: Readonly<Record<string, readonly [ClaveSimple, string, number]>> = {

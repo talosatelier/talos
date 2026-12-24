@@ -54,6 +54,8 @@ const missing = <T>(r: Read<T>): Read<T | undefined> => (x, at) => (x === undefi
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const CODE = /^[a-z][a-z0-9_]*$/
 const id = matching(ID)
+/** The number of the rules a plan was made with. Without it (a plan from before there was one), of other rules: never taken for the ones of now. */
+const rules = maybe(int(1))
 const sha256 = matching(/^[0-9a-f]{64}$/)
 const vec3 = some(num(), 3) as Read<Vec3>
 const text: Read<Text> = obj<Text>({ en: str(), es: str() })
@@ -82,7 +84,7 @@ const partRef: Read<PartRef> = (x, at) => {
 }
 const machine: Read<Machine> = obj<Machine>({
   controller: oneOf(CONTROLLERS), kind: or(oneOf(MACHINE_KINDS), 'router'), travel_mm: or(vec3, [300, 300, 80]), rpm_min: or(positive, 10000), rpm_max: or(above0, 24000),
-  feed_max_mm_min: or(above0, 3000), plunge_max_mm_min: or(above0, 1000), rapid_mm_min: or(above0, 3000), spindle_w: or(above0, 800), rigidity: or(oneOf(RIGIDITIES), 'low'),
+  feed_max_mm_min: or(above0, 3000), plunge_max_mm_min: or(above0, 1000), rapid_mm_min: or(above0, 3000), spindle_w: or(positive, 0), rigidity: or(oneOf(RIGIDITIES), 'low'),
   atc: or(bool, false), homing: or(bool, false), probe: or(bool, false), coolant: or(list(oneOf(MACHINE_COOLANTS), 4), []), spinup_s: or(num(1, 60), 5),
   rigid_tapping: or(bool, false), name: or(str(200), ''),
 })
@@ -151,7 +153,7 @@ const operation: Read<Operation> = obj<Operation>({
   manual: or(bool, false), time: or(time, { cut: 0, rapid: 0, change: 0, total: 0 }), files: or(list(str()), []), path: maybe(str(200)),
 })
 const plan = obj<Plan & { format: string }>({
-  format: oneOf(['talos-machining-plan/1']), id, made_at: str(100), version: str(100),
+  format: oneOf(['talos-machining-plan/1']), id, made_at: str(100), version: str(100), rules,
   part: obj<Plan['part']>({ ref: partRef, name: text, solid: maybe(str()), sha256, box_mm: vec3, volume_mm3: above0, mass_g: maybe(above0) }),
   request, material: obj<Plan['material']>({ id: oneOf(MATERIALS), name: text, hazards: list(text) }), tools: list(tool, 100), features, setups: list(setup, 100),
   operations: list(operation, 2000),
@@ -216,6 +218,13 @@ export function readPlanIn(folder: string, x: unknown): { plan: Plan; aside: str
 /** The errors said anywhere in the plan: with one, it gives no files. */
 export const errorsOf = (p: Plan): Text[] => [...p.simulation.checks, ...p.notices, ...p.operations.flatMap((o) => o.notices)].filter((x) => x.level === 'error').map((x) => x.text)
 export const hasErrors = (p: Plan): boolean => !p.simulation.ok || errorsOf(p).length > 0
+/** What the program leaves in `machining.json`: each file of the plan as it was written. */
+export const readLeft = (x: unknown): Map<string, { bytes: number; sha256: string }> => {
+  const { files } = obj<{ format: string; files: { file: string; bytes: number; sha256: string }[] }>({
+    format: oneOf(['talos-machining-files/1']), files: list(obj<{ file: string; bytes: number; sha256: string }>({ file: str(400), bytes: int(0, 1e12), sha256 })),
+  })(x, '')
+  return new Map(files.map(({ file, ...is }) => [file, is]))
+}
 export const readInspect = (x: unknown): Inspect => {
   if (!isObject(x) || x.format !== 'talos-machining-inspect/1') bad('format')
   return inspect(x, '')
@@ -223,7 +232,7 @@ export const readInspect = (x: unknown): Inspect => {
 
 const program: Read<ProgramInfo> = obj<ProgramInfo>({ available: bool, version: maybe(str(200)), why: maybe(text) })
 const whatCan: Read<WhatCan> = obj<WhatCan>({
-  version: str(100),
+  version: str(100), rules,
   materials: list(obj<WhatCan['materials'][number]>({
     id: oneOf(MATERIALS), name: text, hazards: list(text), coolant: obj<WhatCan['materials'][number]['coolant']>({ preferred: list(str(40)), allowed: list(str(40)), forbidden: list(str(40)) }),
   })),
@@ -241,16 +250,16 @@ const whatCan: Read<WhatCan> = obj<WhatCan>({
 export const readWhatCan = (x: unknown): WhatCan => whatCan(x, '')
 
 /** What the list says of a plan, out of its `plan.json`. The rest is put by whoever looks at the disk. */
-export function summaryOf(p: Plan): Omit<PlanSummary, 'design' | 'aside' | 'sha256'> {
+export function summaryOf(p: Plan): Omit<PlanSummary, 'design' | 'files' | 'aside' | 'sha256'> {
   return {
-    id: p.id, made_at: p.made_at, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name, minutes: p.times.total, operations: p.operations.length,
+    id: p.id, made_at: p.made_at, rules: p.rules, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name, minutes: p.times.total, operations: p.operations.length,
     blocked: p.gcode.blocked.length > 0 || hasErrors(p),
   }
 }
 export const readList = (x: unknown): PlanList => obj<PlanList>({
   plans: list(obj<PlanSummary>({
-    id, aside: maybe(id), sha256, made_at: str(100), name: text, part: partRef, material: oneOf(MATERIALS), machine: str(200), minutes: positive, operations: int(0), blocked: bool,
-    design: oneOf(['same', 'changed', 'gone']),
+    id, aside: maybe(id), sha256, made_at: str(100), rules, name: text, part: partRef, material: oneOf(MATERIALS), machine: str(200), minutes: positive, operations: int(0), blocked: bool,
+    design: oneOf(['same', 'changed', 'gone', 'unknown']), files: oneOf(['same', 'changed']),
   })),
   unreadable: int(0), more: int(0), imported: list(str(200)),
 })(x, '')

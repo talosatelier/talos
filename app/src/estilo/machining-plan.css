@@ -85,6 +85,11 @@ div.plan-touch { padding: var(--esp-2) var(--esp-3); border: 1px solid var(--ace
 .plan-touch__measure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
 .plan-touch__measure .campo { width: 5.5rem; margin: 0; }
 .plan-touch > .plan-text:last-child { margin-bottom: 0; }
+.plan-dry { margin: var(--esp-1) 0 0; padding: 0; list-style: none; font-size: var(--letra-peq); color: var(--tinta-2); }
+.plan-dry li { padding: var(--esp-1) 0; border-top: 1px solid var(--raya-tabla); overflow-wrap: anywhere; }
+.plan-dry .ruta { display: block; }
+.plan-look__times { font-weight: var(--peso-fuerte); }
+.plan-look__place { margin: 0 var(--esp-2) 0 0; font-size: inherit; color: var(--acento-texto); }
 .plan-axis--touch { padding: 1px var(--esp-1); margin-top: -1.1rem; background: color-mix(in srgb, var(--visor-fondo) 82%, transparent); color: var(--acento-texto); font-family: var(--letra-mono); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- export */

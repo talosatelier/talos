@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { numero, t } from '../../idioma/idioma.ts'
 import { Group, NumberBox, Radios, Segments } from '../fields.tsx'
+import { FAR_MM } from '../plan-rules.ts'
 import { inspected, say, type Machining, type MachiningState } from '../store.ts'
 import type { Vec3 } from '../types.ts'
 import { CostBox } from './Machine.tsx'
@@ -20,6 +21,8 @@ export function Stock({ store, state }: { store: Machining; state: MachiningStat
     return [b[0] - a[0] + side, b[1] - a[1] + side, b[2] - a[2] + stock.allowance_top_mm].map((x) => Math.ceil(x)) as Vec3
   }
   const size = stock.size_mm
+  /** Still what TALOS put there, and not what the block measures. */
+  const unmeasured = !stock.auto && size !== null && around()?.every((x, i) => x === size[i]) === true
   return (
     <div className="machining-columns">
       <Group title={t('machining.material')}>
@@ -40,11 +43,13 @@ export function Stock({ store, state }: { store: Machining; state: MachiningStat
       </Group>
       <div className="machining-stack">
         <Group title={t('machining.stock')} help={data && t('machining.stock.allowances', { box: boxOf(data) })}>
+          <p className="machining-text" data-stock-ask>{t('machining.stock.ask', { mm: numero(FAR_MM) })}</p>
           <Segments
             label={t('machining.stock.group')} value={stock.auto ? 'auto' : 'own'} hace="machining-stock"
             options={[['auto', t('machining.stock.auto')], ['own', t('machining.stock.own')]]}
             onChange={(x) => store.set({ stock: x === 'auto' ? { ...stock, auto: true, size_mm: null } : { ...stock, auto: false, size_mm: size ?? around() } })}
           />
+          {unmeasured && <p className="machining-text estado--mirar" role="status" data-stock-unmeasured>{t('machining.stock.unmeasured')}</p>}
           {!stock.auto && size && (
             <div className="machining-fields">
               {AXES.map((axis, i) => (
