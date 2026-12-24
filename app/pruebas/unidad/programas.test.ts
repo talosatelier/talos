@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { buscarProgramas, conDelante, estadoDeSerie } from '../../electron/programas.ts'
+import { buscarProgramas, conDelante, dataFolderVariable, estadoDeSerie } from '../../electron/programas.ts'
 
 function montar(t: TestContext) {
   const raiz = mkdtempSync(join(tmpdir(), 'programas-'))
@@ -83,6 +83,11 @@ test('los nombres de la habilidad y los ejecutores son los que hay en el repo', 
   const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/$/, '')
   const p = buscarProgramas({ env: {}, home: '/no', empaquetada: false, recursos: '', repo })
   assert.deepEqual([p.habilidad, p.ejecutores], [join(repo, 'skill', 'SKILL.md'), join(repo, 'workers', 'ejecutores.ejemplo.json')])
+})
+
+test('the data folder is passed on only when it is the one that the app uses: a whole path in TALOS_DATA', () => {
+  assert.deepEqual(dataFolderVariable({ TALOS_DATA: '/d', XDG_DATA_HOME: '/x' }), { TALOS_DATA: '/d' })
+  for (const env of [{}, { TALOS_DATA: '' }, { TALOS_DATA: 'relative' }, { XDG_DATA_HOME: '/x' }]) assert.deepEqual(dataFolderVariable(env), {}, JSON.stringify(env))
 })
 
 test('la carpeta de estado de serie es la misma que usa `talos` (core/talos-nucleo/src/rutas.rs)', () => {

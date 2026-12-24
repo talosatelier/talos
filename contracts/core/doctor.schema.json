@@ -19,7 +19,7 @@
         "additionalProperties": false,
         "required": ["id", "name", "condition", "needed_for_checks", "text", "what_to_do", "download_url"],
         "properties": {
-          "id": { "enum": ["setup", "programs", "memory_limit", "state_folder", "slicer", "orcaslicer", "claude", "bwrap"], "description": "`programs` only comes out with everything set up." },
+          "id": { "enum": ["setup", "old_data_variable", "old_state_variable", "programs", "memory_limit", "state_folder", "slicer", "orcaslicer", "claude", "bwrap"], "description": "`programs` only comes out with everything set up; `old_data_variable` and `old_state_variable`, only with the variable that the beta (v0.1.0-beta) read for its data folder, or for the one of its jobs, still set: they are no longer read." },
           "name": { "type": "string" },
           "condition": { "enum": ["ok", "missing", "broken"] },
           "needed_for_checks": { "type": "boolean", "description": "false: it is for something else, and the checks run without it." },

@@ -43,6 +43,14 @@ TEXTS = {".py", ".sh", ".md", ".txt", ".toml", ".yml", ".yaml", ".json"}
 LOOK = 256 * 1024
 
 
+def quoted(path: str) -> str:
+    """An argument, to copy it and paste it in the terminal. With `$'…'`, what cannot be shown in a line goes by its bytes."""
+    if path.isprintable():
+        return shlex.quote(path)
+    return "$'" + "".join("\\" + x if x in "\\'" else x if x.isprintable() else "".join(f"\\{b:03o}" for b in x.encode("utf-8", "surrogateescape"))
+                          for x in path) + "'"
+
+
 class Stop(Exception):
     """The table does not have what it should: it is a fault of TALOS."""
 
@@ -277,6 +285,7 @@ class Project:
         self.was = {}                       # path in the source -> its size and its date when it was read
         self.receipts, self.left_out, self.warnings, self.unsigned = [], [], [], []
         self.paths, self.converted, self.exports = [], set(), []
+        self.strange = {}                   # path in the source -> its format, one of TALOS that is not converted
 
     def problem(self, code: str, path: str | None, text: str):
         self.problems.append({"code": code, "path": path, "text": text})
@@ -314,16 +323,26 @@ class Project:
                 self.leave("link" if f.is_symlink() else "not_a_file", rel, "a link" if f.is_symlink() else "it is not a file")
                 continue
             self.was[rel] = self.now(rel)
+            open(f, "rb").close()                                   # one that is only copied is not read until later, and `--check` ends before
             if f.suffix.lower() == ".json":
                 self.json(rel, f)
             elif f.suffix.lower() == ".md":
                 self.page(rel, f)
             else:
                 self.new[rel] = (self.names.path(rel), None)
+                if f.name == ".git":
+                    self.git(rel, f)
         for rel, x in self.exports:
             self.export(rel, x)
         self.check_names()
         self.find_mentions()
+
+    def git(self, rel: str, f: Path):
+        """In a worktree or a submodule, `.git` is a file that says where its git is. It goes over as it is: only the person knows what they want."""
+        leads = f.read_bytes().decode("utf-8", "replace").partition("gitdir:")[2].strip()
+        if leads and (os.path.isabs(leads) or not Path(os.path.normpath(f.parent / leads)).is_relative_to(self.source)):
+            self.warn("git", rel, "the copy is still tied to the git of the original (it is a worktree or a submodule): what is staged or committed in "
+                                  "the copy changes the original's. Before using git in the copy, delete this file there; with `git init` it starts its own")
 
     def now(self, rel: str) -> tuple:
         s = (self.source / rel).stat()
@@ -331,15 +350,23 @@ class Project:
 
     def export(self, page: str, x: dict):
         """What TALOS exported stays behind, and only that: the files that `page` lists and that are still as it left them. Whatever the person
-        has put or changed there is not made again by exporting."""
+        has put or changed there is not made again by exporting. What stays does not have to be understood, and an answer of TALOS that was saved
+        there does not stop the conversion of the project. A page in the folder of the project itself takes nothing with it: what it lists is the
+        project."""
         folder = page.rpartition("/")[0]
         inside = f"{folder}/" if folder else ""
         rows = x.get(self.names.of("ficheros", "files"))
-        listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else {}
-        own = [r for r, sha in listed.items() if r in self.new and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha]
+        listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if folder and isinstance(rows, list) else {}
+        own = {r for r, sha in listed.items() if r in self.was and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha}
         for r in own:
-            del self.new[r]
+            self.new.pop(r, None)
             self.converted.discard(r)
+        saved = {r: kind for r, kind in self.strange.items() if folder and r.startswith(inside) and r not in own} if own or not listed else {}
+        for r, kind in saved.items():
+            self.new[r] = (self.names.path(r), None)
+            self.warn("unknown_format", r, f"copied as it is: format “{kind}”, which this converter does not know")
+        self.problems = [x for x in self.problems if x["path"] not in own and x["path"] not in saved]
+        self.paths = [x for x in self.paths if x[0] not in own]
         self.leave("export", folder if own and folder else page, "exported by TALOS: export it again")
         theirs = sorted(r[len(inside):] for r in self.new if r.startswith(inside)) if folder else []
         if theirs and (own or not listed):
@@ -384,11 +411,14 @@ class Project:
             self.put(rel, text, self.document(rel, x, name, DATA["schemas"][name]))
             if name == "cargas":
                 there = self.names.path(rel)
-                self.warn("loads", rel, f"converted, but its fingerprint changes: repeat `simulate` and copy its new one into {there} before "
-                                        "`holds`", new_path=there)
+                # The commands of the TALOS that will open the copy: going back, those of before.
+                simulate, holds = ("simula", "aguanta") if self.names.undo else ("simulate", "holds")
+                self.warn("loads", rel, f"converted, but its fingerprint changes: repeat `{simulate}` and copy its new one into {there} before "
+                                        f"`{holds}`", new_path=there)
             if name == "ventana/simulacion":
                 self.warn("simulation", rel, "converted, but if it names an assembly or a loads file it is no longer up to date: generate it again")
         elif isinstance(kind, str) and kind.startswith("talos-"):
+            self.strange[rel] = kind
             self.problem("unknown_value", rel, f"format “{kind}”: this converter does not know it")
         elif (new := self.arguments(rel, x)) is not None:
             self.put(rel, text, new)
@@ -535,7 +565,8 @@ class Project:
             text = (self.source / rel).read_bytes().decode("utf-8", "replace")
             if hits := [w for w in words if w in text]:
                 more = f" and {len(hits) - 6} more" if len(hits) > 6 else ""
-                self.warn("names_old", rel, f"copied as it is, and it names something that has changed its name: {', '.join(hits[:6])}{more}")
+                self.warn("names_old", rel, f"copied as it is, and it names something that has changed its name: {', '.join(hits[:6])}{more}",
+                          new_path=self.new[rel][0])
         if self.receipts and (report := self.names.of("INFORME.md", "REPORT.md")) in self.converted:
             self.warn("report", report, "converted, but it speaks of the receipts of before: write it again when they are repeated")
         receipts = {r for r, _ in self.receipts}
@@ -544,6 +575,16 @@ class Project:
         behind = [x["path"] for x in self.left_out]
         for p in sorted({p for _, _, p in self.paths if p not in self.new and any(p == b or p.startswith(f"{b}/") for b in behind)}):
             self.warn("missing", p, "it is named and it stays behind: put it in the copy, or change what names it")
+
+    def only_capitals(self) -> list:
+        """[(name, another one, what each one is called in the copy)] of the files and folders that only differ in capitals: on some disks, one."""
+        spelled = {}                                                # without capitals -> {name in the copy: name in the project}
+        for rel, new in [*((r, n) for r, (n, _) in self.new.items()), *((r, self.names.path(r)) for r in self.empty)]:
+            was, now = rel.split("/"), new.split("/")               # a new name has as many folders as the one of before
+            for i in range(1, len(now) + 1):
+                key = "/".join(now[:i - 1]), now[i - 1].casefold()  # inside the same folder: if the folders differ, that is told
+                spelled.setdefault(key, {}).setdefault(now[i - 1], "/".join(was[:i]))
+        return [(a, b, x, y) for names in spelled.values() for (x, a), (y, b) in zip(names.items(), list(names.items())[1:])]
 
     # -------------------------------------------------------------------------------------------- output
     def bytes_to_write(self) -> int:
@@ -598,7 +639,7 @@ class Project:
             elif args is None:
                 out.append((rel, f"`{command}`: there is no arguments file with its name"))
             else:
-                out.append((rel, f"talos {command} {shlex.quote(args)} {self.names.of('--until-done', '--hasta-acabar')} > {shlex.quote(self.names.path(rel))}"))
+                out.append((rel, f"talos {command} {quoted(args)} {self.names.of('--until-done', '--hasta-acabar')} > {quoted(self.names.path(rel))}"))
         return out
 
     def put_aside(self) -> tuple:

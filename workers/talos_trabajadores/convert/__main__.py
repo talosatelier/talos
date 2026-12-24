@@ -9,7 +9,7 @@ nothing. `--undo` goes back to the names of before, for whoever stays with a TAL
 With `--json`, a single line when it ends (`talos-convert/1`):
 
     {"format", "done", "code", "text", "project", "new_folder", "converted", "copied", "receipts", "sign_offs",
-     "left_out": [{"code", "path", "text"}], "warnings": [the same; `loads`, also "new_path"], "problems": [the same]}
+     "left_out": [{"code", "path", "text"}], "warnings": [the same; `loads` and `names_old`, also "new_path"], "problems": [the same]}
 
 `code` is null when all is well: with `--check`, `done` is false all the same. Exit codes: 0 done (or it can be done), 2 it cannot, and why,
 3 badly called or a failure, and the signal itself if it is stopped. Never 1: that is Python not finding this program."""
@@ -55,7 +55,7 @@ class Stopped(BaseException):
 
 class Arguments(argparse.ArgumentParser):
     def error(self, message):
-        raise Cannot("incorrect_usage", f"The request cannot be understood: {message}.")
+        raise Cannot("incorrect_usage", f"The request cannot be understood: {shown(message)}.")
 
 
 def no_more_stops():
@@ -82,6 +82,11 @@ def plain(text: str) -> str:
     return "\n".join(DISTURBS.sub(" ", x) for x in text.split("\n"))
 
 
+def shown(name) -> str:
+    """A name inside a sentence, always on its line: what came after a line break of its own would look like something TALOS says."""
+    return DISTURBS.sub(" ", str(name))
+
+
 def one_line(x: dict) -> str:
     return DISTURBS.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(x, ensure_ascii=False))
 
@@ -90,23 +95,24 @@ def one_line(x: dict) -> str:
 
 def look(project: Path, new_folder: Path, names: Names):
     """Why it cannot be converted, seen from outside: before reading the whole project."""
+    it, there = shown(project), shown(new_folder)
     if not project.is_dir():
-        raise Cannot("not_a_folder", f"{project} does not exist or is not a folder.")
+        raise Cannot("not_a_folder", f"{it} does not exist or is not a folder.")
     if is_project(project, Names(not names.undo)):
-        text = f"{project} already has the names of {names.of('today', 'before')}: there is nothing to convert."
+        text = f"{it} already has the names of {names.of('today', 'before')}: there is nothing to convert."
         if old := [n for n, f in formats_at_root(project, names.of("formato", "format")).items() if names.spanish_format(f)]:
-            text += (f" But {', '.join(old)} {'is' if len(old) == 1 else 'are'} from {names.of('before', 'now')}: put "
+            text += (f" But {shown(', '.join(old))} {'is' if len(old) == 1 else 'are'} from {names.of('before', 'now')}: put "
                      f"{'it' if len(old) == 1 else 'them'} in a folder of {'its' if len(old) == 1 else 'their'} own and convert that folder.")
         raise Cannot("already_new", text)
     known = {*SCHEMA_OF, *RECEIPTS, *GATE}
     if not is_project(project, names) and \
             not known & {names.spanish_format(f) for f in formats_at_root(project, names.of("formato", "format")).values()}:
-        raise Cannot("not_a_project", f"{project} does not look like a TALOS project of {names.of('before', 'now')}: it has neither an assembly, "
+        raise Cannot("not_a_project", f"{it} does not look like a TALOS project of {names.of('before', 'now')}: it has neither an assembly, "
                                       f"nor {names.of('PROYECTO.md with etapas/', 'PROJECT.md with stages/')}, nor any other file of TALOS at its root.")
     if os.path.lexists(new_folder):
-        raise Cannot("folder_exists", f"{new_folder} already exists: give a new one.")
+        raise Cannot("folder_exists", f"{there} already exists: give a new one.")
     if not new_folder.parent.is_dir():
-        raise Cannot("not_a_folder", f"{new_folder.parent}, where the copy would go, does not exist or is not a folder.")
+        raise Cannot("not_a_folder", f"{shown(new_folder.parent)}, where the copy would go, does not exist or is not a folder.")
     source, target = project.resolve(), new_folder.parent.resolve() / new_folder.name
     if source in target.parents or target in source.parents:
         raise Cannot("folder_inside", "The new folder cannot be inside the project, nor the other way round.")
@@ -116,7 +122,7 @@ def understood(p: Project) -> Cannot | None:
     if not p.problems:
         return None
     n = len(p.problems)
-    some = "\n".join(f"  {x['path']}: {x['text']}" if x["path"] else f"  {x['text']}" for x in p.problems)
+    some = "\n".join(f"  {shown(x['path'])}: {shown(x['text'])}" if x["path"] else f"  {shown(x['text'])}" for x in p.problems)
     return Cannot("not_understood", f"{'1 thing is' if n == 1 else f'{n} things are'} not understood, and nothing has been written:\n{some}")
 
 
@@ -131,24 +137,43 @@ def leftovers(where: Path, project: Path) -> list:
     return [where / n for n in names if (m := LEFTOVER.fullmatch(n)) and where / n != project and not os.path.exists(f"/proc/{m[1]}")]
 
 
+def one_on_this_disk(p: Project, hidden: Path) -> list:
+    """[(name, another one)] of the project that only differ in capitals and that in `hidden`, still empty, are one."""
+    out = []
+    for a, b, new_a, new_b in p.only_capitals():
+        here = Path(tempfile.mkdtemp(dir=hidden))                   # each in its own: a disk may remember the names it has just been asked for
+        (here / new_a).touch()
+        if os.path.lexists(here / new_b):
+            out.append((a, b))
+        (here / new_a).unlink()
+        here.rmdir()
+    return sorted(out)
+
+
 def write(p: Project, new_folder: Path):
     where = new_folder.parent
     needed, free = p.bytes_to_write(), shutil.disk_usage(where).free
     if needed > free:
-        raise Cannot("no_space", f"There is no room for the copy in {where}: it takes {needed / 1e6:.0f} MB and {free / 1e6:.0f} are free.")
+        raise Cannot("no_space", f"There is no room for the copy in {shown(where)}: it takes {needed / 1e6:.0f} MB and {free / 1e6:.0f} are free.")
     for x in leftovers(where.resolve(), p.source):
         p.warn("leftover", str(x), "left by a conversion that was killed: nothing uses it, and it can be deleted")
     hidden = Path(tempfile.mkdtemp(prefix=f".{MARK}-{os.getpid()}-", dir=where))
     try:
+        if same := one_on_this_disk(p, hidden):
+            for name in dict.fromkeys(name for names in same for name in names):
+                p.problem("same_name", name, "on that disk it would be one with another name that only differs in capital letters")
+            more = f", and {len(same) - 6} more" if len(same) > 6 else ""
+            raise Cannot("same_name", f"The disk of {shown(where)} does not tell capital letters apart, and there these would be one: "
+                                      f"{shown(', '.join(f'{a} and {b}' for a, b in same[:6]))}{more}. Leave the copy on another disk, or change one of the names.")
         p.write(hidden)
         if wrong := p.wrong(hidden):
             more = f" and {len(wrong) - 6} more" if len(wrong) > 6 else ""
-            raise Cannot("not_whole", f"The copy is not the same as the project: {', '.join(wrong[:6])}{more}. Something has changed while it was "
+            raise Cannot("not_whole", f"The copy is not the same as the project: {shown(', '.join(wrong[:6]))}{more}. Something has changed while it was "
                                       "being made. Nothing has been left half done: try again.")
         os.chmod(hidden, p.source.stat().st_mode & 0o777 | 0o700)
         no_more_stops()                                             # from here, a change of name: it is done
         if os.path.lexists(new_folder):
-            raise Cannot("folder_exists", f"{new_folder} has just appeared: give a new one.")
+            raise Cannot("folder_exists", f"{shown(new_folder)} has just appeared: give a new one.")
         os.rename(hidden, new_folder)
     except BaseException:
         no_more_stops()
@@ -171,12 +196,12 @@ def report(p: Project) -> str:
 
     def section(title: str, rows: list):
         if rows:
-            said.extend(["", f"{title} ({len(rows)}):", *(f"  {r}" for r in rows)])
+            said.extend(["", f"{title} ({len(rows)}):", *(f"  {shown(r)}" for r in rows)])
     repeat = p.to_repeat()
     section("Checks to run again, in this order and from the new folder", [f"{rel}: {how}" for rel, how in repeat])
     n, folders = p.put_aside()
     if n:
-        said.append(f"  {n} more {'is' if n == 1 else 'are'} in {', '.join(folders)}: old ones, put aside?")
+        said.append(f"  {n} more {'is' if n == 1 else 'are'} in {shown(', '.join(folders))}: old ones, put aside?")
     section("Sign-offs that no longer count", p.unsigned)
     section("Neither converted nor copied", [f"{x['path']}: {x['text']}" for x in p.left_out])
     section("To look at", [f"{x['path']}: {x['text']}" for x in p.warnings])
@@ -213,7 +238,7 @@ def main(argv=None) -> int:
         why = understood(p)
         if why is None:
             if not as_json and not x.check:
-                out(plain(f"A copy of {project} is made in {new_folder}, with the names of {names.of('today', 'before')}. Yours is not touched.\n"
+                out(plain(f"A copy of {shown(project)} is made in {shown(new_folder)}, with the names of {names.of('today', 'before')}. Yours is not touched.\n"
                           f"{not_going_over(p)}\n"))
             if not x.check:
                 write(p, new_folder)
@@ -222,7 +247,7 @@ def main(argv=None) -> int:
         why = e
     except OSError as e:
         full = e.errno in (errno.ENOSPC, errno.EDQUOT)
-        where = f" ({os.fsdecode(e.filename)})" if e.filename is not None else ""
+        where = f" ({shown(os.fsdecode(e.filename))})" if e.filename is not None else ""
         why = Cannot("no_space", "There is no room left on the disk: nothing has been left half done.") if full else \
             Cannot("disk", f"It cannot be read or written: {e.strerror or e}{where}. Nothing has been left half done.")
     except Stopped as e:
@@ -235,7 +260,7 @@ def main(argv=None) -> int:
     elif why is not None:
         out(plain(f"Not converted. {why.text}"), sys.stderr)
     else:
-        first = f"Done: {new_folder}" if done else "It can be converted. Nothing has been written."
+        first = f"Done: {shown(new_folder)}" if done else "It can be converted. Nothing has been written."
         out(plain(f"{first}\n{len(p.converted)} files converted, {len(p.new) - len(p.converted)} copied as they are.\n"
                   f"{not_going_over(p)}\n{report(p)}".rstrip("\n")))
     if number is not None:                                          # it dies of that signal: in a shell, the loop it was in stops too

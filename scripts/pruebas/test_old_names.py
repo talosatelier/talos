@@ -30,6 +30,8 @@ BREAKS = [
     ("workers/a.py", 'raise Wrong("the field `umbrales` is missing")\n', "umbrales"),
     ("workers/a.py", 'found = data("datos.impresion.capas")\n', "impresion"),
     ("workers/a.py", 'where = project / "recibos" / "a.json"\n', "recibos"),
+    ("workers/a.py", 'files = [\n    """conjunto.json""",\n]\n', "conjunto.json"),
+    ("workers/a.py", 'said = (\n    """one\n    talos-recibo/1"""\n)\n', "talos-recibo"),
     ("core/a.rs", 'let r = json!({ "formato": "talos-receipt/1" });\n', "formato"),
     ("core/a.rs", 'let r = json!({ "format": "talos-recibo/1" });\n', "talos-recibo"),
     ("core/a.rs", 'let v = r["codigo"].as_str();\n', "codigo"),
@@ -60,6 +62,13 @@ BREAKS = [
     (".github/workflows/a.yml", "          TERMS: ${{ secrets.TALOS_TERMINOS_PRIVADOS }}\n", "TALOS_TERMINOS_PRIVADOS"),
     ("a.toml", 'include = ["fichas/xl330.json"]\n', "fichas"),
     ("a.txt", "simulacion.json\n", "simulacion.json"),
+    ("a.css", ".x::after { content: 'conjunto.json' }\n", "conjunto.json"),
+    ("a.tpl", "rm -rf fichas/\n", "fichas"),
+    ("a.lock", "# talos medir\nnumpy  --salida\n", "--salida"),
+    ("a.desktop", "Exec=talos revisar\n", "revisar"),
+    ("a.env", "TALOS_ESTADO=/x\n", "TALOS_ESTADO"),
+    ("a.svg", "<text>se_imprime</text>\n", "se_imprime"),
+    ("a.kind_from_tomorrow", "conjunto.json\n", "conjunto.json"),
     ("docs/a.md", "Run `talos etapas .` in the project.\n", "etapas"),
     ("docs/a.md", "The verdict `rechazado` says that the request is wrong.\n", "rechazado"),
     ("docs/a.md", "It comes in `datos.pieza`, with its fingerprint.\n", "pieza"),
@@ -73,6 +82,8 @@ CLEAN = [
     ("workers/a.py", 'parser.add_argument("--output", dest="salida")\n'),
     ("workers/a.py", '# the old "veredicto": a_mirar, conjunto.json\n'),
     ("workers/a.py", 'def f():\n    """It gave `a_mirar` in conjunto.json."""\n'),
+    ("workers/a.py", '"""conjunto.json."""\n\n\nclass A:\n    r"""`a_mirar`."""\n\n    @staticmethod\n    def f(a=("x",\n             "y")):\n        \'\'\'ñ\n        conjunto.json\'\'\'\n'),
+    ("a.css", "/* conjunto.json,\n   a_mirar */\n.a-regla::before, #fff { color: #fff }\n"),
     ("workers/a.py", '__all__ = ["medir",\n           "carpeta_base"]\n'),
     ("workers/a.py", 'text = f"{pieza.nombre} has {len(a_mirar)} zones"\n'),
     ("workers/a.py", 'joints = ["pieza", "base"]\n'),
@@ -211,6 +222,10 @@ class TheTable(unittest.TestCase):
         spec.loader.exec_module(cls.O)
         cls.data = json.loads(Path(cls.O.TABLE).read_text(encoding="utf-8"))
         cls.table = cls.O.Table(cls.data)
+
+    def test_a_lone_carriage_return_does_not_stop_it(self):
+        """It is the end of a line for Python: the texts that document something are found where they are."""
+        self.assertEqual(self.O.documentation('a = 1\r"""one"""\r\n"""two"""\n'), {6, 17})
 
     def test_a_kind_of_name_that_the_script_does_not_know_is_not_checked(self):
         with self.assertRaises(self.O.P.NoSePudoComprobar):

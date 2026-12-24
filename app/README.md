@@ -223,9 +223,11 @@ the package (`pruebas/paquete/`); `--install-local` installs without administrat
   `talos doctor` with the .deb), the app opens no window: it is a terminal command (D-149). What is missing to run the
   tests (a Python with its libraries, a 416 MB download) is set up by `setup`, with permission:
   `install/README.md`.
-- Linux x86_64 only; no signing or automatic updates. The app asks for nothing outside 127.0.0.1; what is downloaded is
-  at build time, the first time (electron-builder: its tools from GitHub; see `LICENCIAS.md`). Without network and
-  without that cache, `empaquetar.sh` exits with 3 and says so.
+- Linux x86_64 only; no signing or automatic updates. With no accounts in it, the app only talks to 127.0.0.1 (a test
+  looks at its start; 8 minutes with a project open were measured by hand on 2026-12-24). With an account, it talks to its
+  provider: to check it, and while an agent works. What is downloaded is at build time, the first time (electron-builder:
+  its tools from GitHub; see `LICENCIAS.md`). Without network and without that cache, `empaquetar.sh` exits with 3 and says
+  so.
 - It does not open without Chromium's sandbox: launched with `--no-sandbox` (the AppImage launcher adds it if
   `unshare -Ur true` fails, as on Ubuntu 24.04 with AppArmor) or with another flag that removes or weakens it
   (`BANDERAS_SIN_AISLAMIENTO` in `electron/arranque.ts`), it exits with 1 and the warning (in a window if there is a
@@ -284,7 +286,8 @@ size, the open project with «Open another…» and its recent projects, the sho
 - A project from an earlier TALOS (Spanish names in its files) is not opened: the notice says so and offers «Convert a copy…».
   The system dialog asks where to leave it, and it proposes a free name next to the project; the app launches `talos convert`
   (`electron/converter.ts`), one at a time, and opens the copy. The project is not touched, and the results of the checks, the
-  sign-offs and what was exported do not go to the copy: the notice says it before starting. It can be stopped, and closing the
+  sign-offs and what was exported do not go to the copy: the notice says it before starting. When the copy opens it says what is left to
+  do by hand (links, loads, what was accepted in the G-code, files with old names inside, and any other warning). It can be stopped, and closing the
   app stops it too and waits for it to tidy up. The page only sends the id its notice came with, never a path.
 - The folder about to be opened (recent, «Open another…», state, or another instance with `--project`) is checked whole
   by another process (`electron/comprobacion.ts`) with a 5 s timeout: if the disk does not answer it says which and

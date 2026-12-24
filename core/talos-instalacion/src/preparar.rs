@@ -11,7 +11,7 @@ use talos_nucleo::disco::{
 };
 
 use crate::bajar::{es_la_fijada, sitio, Bajador};
-use crate::datos::{interprete_en, Datos, Instalado, FORMATO_INSTALADO};
+use crate::datos::{interprete_en, old_variables, Datos, Instalado, FORMATO_INSTALADO};
 use crate::entorno::Entorno;
 use crate::paquete::Paquete;
 use crate::serie::corto;
@@ -150,6 +150,10 @@ fn permiso(voz: &Voz, si: bool) -> Result<(), Fallo> {
 /// `talos setup`. Se puede cortar y repetir; con todo al día no toca la red.
 pub fn preparar(voz: &mut Voz, pedido: &Pedido) -> Result<Instalado, Fallo> {
     let paquete = paquete_propio()?;
+    // Before asking for permission: whoever wanted the folder of before is still in time.
+    for old in old_variables(|k| std::env::var_os(k)) {
+        voz.paso(old.id, &old.to_string(), json!({}));
+    }
     let entorno = Entorno::leer(&paquete.dir)?;
     let datos = Datos::del_entorno()?;
     let bambu = pedido.bambu.as_deref().map(comprobar_bambu).transpose()?;
@@ -577,6 +581,17 @@ fn delete(p: &Path) -> std::io::Result<()> {
 
 /// `talos uninstall`: lo que puso `preparar` y nada más. Devuelve lo que se ha quitado, en llano.
 pub fn quitar() -> Result<String, Fallo> {
+    let old: String = old_variables(|k| std::env::var_os(k))
+        .iter()
+        .map(|o| format!("\n{o}"))
+        .collect();
+    match remove() {
+        Ok(text) => Ok(text + &old),
+        Err(f) => Err(Fallo::new(f.codigo, f.texto + &old)),
+    }
+}
+
+fn remove() -> Result<String, Fallo> {
     let datos = Datos::del_entorno()?;
     let quedan = "Your projects, the stored jobs (~/.local/state/talos) and the app's settings are not touched.";
     if !datos.raiz.exists() {
@@ -691,11 +706,25 @@ pub fn ejemplo(carpeta: &Path) -> Result<String, Fallo> {
 
 /// Lo que se dice al acabar de preparar.
 pub fn despues(datos: &Datos, i: &Instalado) -> String {
+    let moved = std::env::var_os("TALOS_DATA").is_some_and(|v| !v.is_empty());
+    what_next(datos, i, moved)
+}
+
+/// `moved`: the folder comes from TALOS_DATA. The agent has to give it to `talos-mcp`, which would look in the usual one.
+fn what_next(datos: &Datos, i: &Instalado, moved: bool) -> String {
     let bin = datos.bin().display().to_string();
+    let env = if moved {
+        format!(
+            "--env 'TALOS_DATA={}' --transport stdio ",
+            datos.raiz.display()
+        )
+    } else {
+        String::new()
+    };
     format!(
         "Ready: TALOS {} ({}).\n\
          \x20 To call it `talos` from any terminal:  export PATH='{bin}':\"$PATH\"\n\
-         \x20 For an agent, over MCP:  claude mcp add talos -- '{bin}/talos-mcp' --root '<project folder>'\n\
+         \x20 For an agent, over MCP:  claude mcp add {env}talos -- '{bin}/talos-mcp' --root '<project folder>'\n\
          \x20 and link its skill, '{}/habilidad', as .claude/skills/talos inside the project\n\
          \x20 What can be done now and what is missing:  talos doctor\n\
          \x20 An example project:  talos example '<new folder>'",
@@ -749,6 +778,39 @@ mod pruebas {
         assert_eq!(sin["commands"]["prints"]["env"], json!(["BAMBU_APPIMAGE"]));
         let bytes = serde_json::to_vec(&sin).unwrap();
         talos_nucleo::ejecutores::Ejecutores::leer(&bytes).unwrap();
+    }
+
+    #[test]
+    fn with_another_data_folder_the_agent_is_told_to_pass_it() {
+        let datos = Datos {
+            raiz: PathBuf::from("/d x"),
+        };
+        let i = Instalado {
+            formato: FORMATO_INSTALADO.into(),
+            version: "1".into(),
+            commit: "abc".into(),
+            paquete: "p".into(),
+            entorno: "e".into(),
+            bambu: None,
+        };
+        let line = |moved| {
+            let text = what_next(&datos, &i, moved);
+            text.lines()
+                .find(|l| l.contains("claude mcp add"))
+                .unwrap()
+                .split(":  ")
+                .nth(1)
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(
+            line(false),
+            "claude mcp add talos -- '/d x/bin/talos-mcp' --root '<project folder>'"
+        );
+        assert_eq!(
+            line(true),
+            "claude mcp add --env 'TALOS_DATA=/d x' --transport stdio talos -- '/d x/bin/talos-mcp' --root '<project folder>'"
+        );
     }
 
     #[test]

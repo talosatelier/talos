@@ -371,7 +371,12 @@ in `talos_trabajadores.comun`.
   not the mesh's), `inconsistent_mass` (`part_g` > volume
   × density × 1.05: the tolerance, ~3× what was measured with Bambu Studio on the 20 cube at 100 %, goes in
   `thresholds`). If not: `measured` (mass = the slicing's `part_g`) or, without `print_receipt`, `measured_without_mass`.
-- Centre of mass and inertia (`inertia_per_mass_mm2`: tensor about the centre / volume) with uniform density.
+- Centre of mass and inertia (`inertia_per_mass_mm2`: tensor about the centre / volume) with uniform density. They, the volume
+  and the area come from `comun/mass_properties.py`, the only place that computes them, also for `fits`, `simulate` and
+  `export`. OCCT gives them if every face is a plane, a cylinder, a cone, a sphere or a torus and every edge a line, a circle or
+  an ellipse. With any other face or edge it can be wrong (0.9 % seen; 2.9 % when asked for a precision of 1e-6), so those faces
+  are integrated there (D-387). It is slower: from 0.02 to 0.2 s in simple shapes, 1 to 3 s in
+  real parts of 200 to 700 faces and 2 s on a surface of 40 × 40 spans [A].
 - Without a code and without a receipt: a request that does not have the command's shape (also thresholds in the
   request) and missing cadquery (code 2 and one line on stderr). cadquery is imported with a temporary font cache
   (ezdxf's): the worker does not write in HOME.
@@ -1037,7 +1042,8 @@ python -m talos_trabajadores.convert PROJECT NEW_FOLDER [--check] [--json] [--un
 It needs nothing but Python. `data.json` is the table of names, the only one there is: `names` (`{kind: {before: [[today,
 [where]]]}}`, with `where` only when a name of before has several of today) and the contracts of before (`schemas`, `commands`),
 which say, field by field, what is a name of TALOS and what is a word of the person. An unknown field or value stops the whole
-conversion, and all of them are said at once.
+conversion, and all of them are said at once. Not inside an export: what stays behind does not have to be understood, and an answer of
+TALOS that was saved there goes over as it is, and it is said (`unknown_format`).
 
 - **What changes:** the assembly, the datasheets, the loads, the materials, what is declared for training, the simulations, the
   arguments files (`args/`), the pages (`PROJECT.md`, `stages/`, `REPORT.md`) and the names of files and folders, with the paths
@@ -1055,7 +1061,9 @@ conversion, and all of them are said at once.
 
 With `--json`, one line at the end (`talos-convert/1`): `done`, `code` and `text` (null when all is well), `project`, `new_folder`, how
 many `converted`, `copied`, `receipts` and `sign_offs`, and three lists of `{code, path, text}`: `left_out`, `warnings`, `problems`.
-`path` is the one in the project; the warning about a loads file (`loads`) also has the one in the copy, `new_path`.
+`path` is the one in the project; the warnings about a loads file (`loads`) and about a file that mentions names of before
+(`names_old`) also have the one in the copy, `new_path`. If the disk of the copy does not tell capital letters apart and two names
+would be one, it stops with `same_name`, with one problem for each name; `--check` does not write, so it does not see it.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

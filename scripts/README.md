@@ -134,7 +134,9 @@ names come from the table of the converter, `workers/talos_trabajadores/convert/
 - **An exception** is a line in `old_names_allowed.txt`: paths, names and the reason. One that is no longer needed
   fails too.
 
-What it does NOT cover: a new Spanish name that TALOS never had; comments; words that are the same in both languages
+- **Every text file** is looked at: one of a kind without rules of its own (`.css`, `.lock`, `.desktop`…), by whole lines.
+
+What it does NOT cover: a new Spanish name that TALOS never had; comments and docstrings; words that are the same in both languages
 (`error`, `material`, `base`…) or shorter than three letters outside JSON; plain words that travel in a variable or in a
 list (`for name in ["…", "…"]`); and, in the app, a plain word read from outside, which only its types look at. Run on
 the version from before the change, it marks 79 % of the lines that the change touched (comments and sentences

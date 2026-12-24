@@ -243,10 +243,21 @@ class WhatIsSaid(Base):
             ("missing", "recibos/conjunto.simula.json"), ("missing", "recibos/tibia.medir.json"), ("missing", "recibos/tibia.se_imprime.json")})
         self.assertTrue(all(r["text"] for r in x["left_out"] + x["warnings"]))
         self.assertEqual([r["new_path"] for r in x["warnings"] if r["code"] == "loads"], ["loads.json"])
+        # Whoever goes back has a TALOS that only knows the commands of before.
+        rc, out, _ = run(there, self.tmp / "back", "--json", "--undo")
+        for told, commands in ((x, ("simulate", "holds")), (json.loads(out), ("simula", "aguanta"))):
+            text = [r["text"] for r in told["warnings"] if r["code"] == "loads"]
+            self.assertEqual((len(text), re.findall(r"`(\w+)`", text[0])), (1, [*commands]))
         self.assertEqual(sum(1 for f in there.rglob("*") if f.is_file()), x["converted"] + x["copied"])
         for gone in ("aceptados.json", "conjunto_mjcf", ".claude/skills/talos", "link"):
             self.assertFalse(os.path.lexists(there / gone), gone)
         self.assertEqual((there / "cad/a.py").read_bytes(), (source / "cad/a.py").read_bytes())
+
+    def test_a_file_with_old_names_inside_is_told_with_its_path_in_the_copy(self):
+        """That is where the person changes them."""
+        _, out, _, _, there = self.convert({"conjunto.json": ASSEMBLY, "piezas/make.py": "open('conjunto.json')\n"}, "--json")
+        self.assertEqual([(r["path"], r["new_path"]) for r in json.loads(out)["warnings"] if r["code"] == "names_old"], [("piezas/make.py", "parts/make.py")])
+        self.assertTrue((there / "parts/make.py").is_file())
 
     def test_in_plain_words_what_does_not_go_over_is_said_before_and_after(self):
         source, there = self.project(), self.tmp / "new"
@@ -290,6 +301,32 @@ class WhatIsSaid(Base):
         self.assertIn("a\n\x1b[31m\u202eb", [r["path"] for r in json.loads(out)["left_out"]])
         rc, out, _ = run(source, self.tmp / "n2")
         self.assertFalse(M.DISTURBS.search(out.replace("\n", "")))
+
+    def test_a_name_with_a_line_break_does_not_start_a_line(self):
+        """What came after it looked like something TALOS says: «Done: …»."""
+        said = "x\nDone: everything is fine"
+        source = write(self.tmp / f"p{said}", {"conjunto.json": ASSEMBLY, f"{said}.json": "{", "args/a\nb/c.medir.json": {"solido": "a.step"},
+                                               "recibos/c.medir.json": self.RECEIPT})
+        os.symlink("x", source / said)
+        there = self.tmp / f"n{said}"
+        texts = [run(source, there, "--check")[1], run(source, there)[1], run(source, there)[2], run(self.tmp / said, there)[2], run("a", "b", said)[2]]
+        write(source, {f"{said}2.json": {"formato": "talos-ficha/1", f"{said}": 1}})
+        texts.append(run(source, self.tmp / "other")[2])
+        (source / f"{said}2.json").unlink()
+        real = P.Project.wrong
+        P.Project.wrong = lambda *_: [said]
+        self.addCleanup(setattr, P.Project, "wrong", real)
+        texts.append(run(source, self.tmp / "other")[2])
+        for text in texts:
+            with self.subTest(text=text[:60]):
+                self.assertIn("everything is fine", text)
+                self.assertEqual([x for x in text.splitlines() if x.startswith("Done: everything")], [])
+        self.assertIn("“x Done: everything is fine”", texts[-2])
+        # And the command to repeat a check, pasted in a terminal, still names that file.
+        order = re.search(r": (talos measure .+)", texts[1])[1]
+        args = subprocess.run(["bash", "-c", f"talos() {{ printf '%s\\0' \"$@\"; }}; {order.partition(' > ')[0]}"], capture_output=True, text=True).stdout
+        self.assertEqual(args.split("\0")[:2], ["measure", "args/a\nb/c.measure.json"])
+        self.assertTrue((there / args.split("\0")[1]).is_file())
 
 
 class WhyNot(Base):
@@ -558,6 +595,27 @@ class Files(Base):
         self.assertEqual({p.relative_to(there).as_posix(): p.read_text() for p in (there / "exported").rglob("*") if p.is_file()},
                          {"exported/a_mjcf_1/robot.xml": "mine", "exported/a_mjcf_1/notes/today.txt": "mine too"})
 
+    def test_what_cannot_be_converted_does_not_stop_it_from_inside_an_export(self):
+        """What stays behind does not have to be understood; an answer of TALOS that the person saved there goes over as it is, and it is told."""
+        stages, wrong = '{"formato": "talos-etapas/1"}', json.dumps({**ASSEMBLY, "uno": 1})
+        cut = '{"formato": "talos-conjunto/1"'
+        named = json.dumps({**ASSEMBLY, "piezas": [{"id": "a", "solido": "piezas/a.holds.json", "colocacion": {"posicion_mm": [0, 0, 0]}}]})
+        export = self.exported({"robot.xml": "x", "a.json": stages, "b.json": wrong, "c.json": cut, "d.json": named})
+        files = {"conjunto.json": ASSEMBLY, **{f"exportado/a_mjcf/{k}": v for k, v in export.items()}}
+        rc, out, _, _, there = self.convert(files, "--json")
+        self.assertEqual((rc, self.left(out)), (0, (["exportado/a_mjcf"], {})), out)
+        self.assertFalse((there / "exported").exists())
+        for base in (files, {"conjunto.json": ASSEMBLY, "exportado/a_mjcf/exportado.json": self.exported({})["exportado.json"]}):
+            rc, out, _, _, there = self.convert({**base, "exportado/a_mjcf/mine/stages.json": stages}, "--json")
+            self.assertEqual(rc, 0, out)
+            self.assertEqual((there / "exported/a_mjcf/mine/stages.json").read_text(), stages)
+            told = {r["path"]: r["text"] for r in json.loads(out)["warnings"] if r["code"] == "unknown_format"}
+            self.assertEqual(list(told), ["exportado/a_mjcf/mine/stages.json"])
+            self.assertIn("talos-etapas/1", told["exportado/a_mjcf/mine/stages.json"])
+        # Outside of an export, or a file of the person that is not understood there: it stops, as always.
+        self.stops({**files, "x.json": stages}, "x.json: format “talos-etapas/1”")
+        self.stops({**files, "exportado/a_mjcf/mine.json": wrong}, "exportado/a_mjcf/mine.json: (root): unknown field “uno”", "1 thing")
+
     def test_an_export_saved_among_the_parts_does_not_take_them_with_it(self):
         assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "piezas/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
         for page in (self.exported({})["exportado.json"], {"formato": "talos-exportado/1"}, {"formato": "talos-exportado/1", "ficheros": [3]}):
@@ -565,6 +623,14 @@ class Files(Base):
                 rc, out, _, _, there = self.convert({"conjunto.json": assembly, "piezas/a.step": "a", "piezas/exportado.json": page}, "--json")
                 self.assertEqual((rc, self.left(out)[0]), (0, ["piezas/exportado.json"]), out)
                 self.assertEqual((there / "parts/a.step").read_text(), "a")
+
+    def test_the_page_of_an_export_in_the_folder_of_the_project_takes_nothing_with_it(self):
+        """It lists the assembly, still as it was exported: the assembly was left behind, and the conversion said that it was done."""
+        files = self.exported({"conjunto.json": json.dumps(ASSEMBLY), "robot.xml": "x"})
+        rc, out, _, _, there = self.convert(files, "--json")
+        self.assertEqual((rc, self.left(out)[0]), (0, ["exportado.json"]), out)
+        self.assertEqual(sorted(p.name for p in there.iterdir()), ["assembly.json", "robot.xml"])
+        self.stops(self.exported({"conjunto.json": json.dumps({**ASSEMBLY, "uno": 1})}), "conjunto.json: (root): unknown field “uno”", "1 thing")
 
     def test_a_part_that_is_named_and_stays_behind_is_told(self):
         assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "exportado/x/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
@@ -582,6 +648,32 @@ class Files(Base):
         self.assertEqual(rc, 0, out)
         self.assertEqual({n: (self.tmp / "new" / n).stat().st_mode & 0o777 for n in ("parts/mine", "parts/all", "empty", "parts")},
                          {"parts/mine": 0o700, "parts/all": 0o755, "empty": 0o700, "parts": 0o750})
+
+    def test_a_git_worktree_goes_over_as_it_is_and_it_is_told(self):
+        """Its `.git` is a file that leads to the git of the original: what is staged in the copy is staged there."""
+        def git(where, *args):
+            return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args], cwd=where, check=True, capture_output=True,
+                                  text=True, env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
+        main = write(self.tmp / "main", {"conjunto.json": ASSEMBLY})
+        for args in (("init", "-q"), ("add", "conjunto.json"), ("commit", "-qm", "x"), ("worktree", "add", "-q", str(self.tmp / "tree"))):
+            git(main, *args)
+        # A submodule of the project itself leads inside the copy; one of whatever holds the project does not.
+        write(self.tmp / "tree", {"lib/.git": "gitdir: ../kept/lib\n"})
+        write(self.tmp / "sub", {"conjunto.json": ASSEMBLY, ".git": "gitdir: ../main/.git/modules/sub\n"})
+        for name, told in (("tree", [".git"]), ("sub", [".git"]), ("main", [])):
+            with self.subTest(name):
+                there = self.tmp / f"{name}_new"
+                rc, out, _ = run(self.tmp / name, there, "--json")
+                self.assertEqual(rc, 0, out)
+                said = {r["path"]: r["text"] for r in json.loads(out)["warnings"] if r["code"] == "git"}
+                self.assertEqual(list(said), told)
+                self.assertTrue(all("git of the original" in x and "delete" in x for x in said.values()))
+        self.assertEqual((self.tmp / "tree_new/.git").read_bytes(), (self.tmp / "tree/.git").read_bytes())
+        # What it says to do is enough: git in the copy no longer reaches the original.
+        (self.tmp / "tree_new/.git").unlink()
+        git(self.tmp / "tree_new", "init", "-q")
+        git(self.tmp / "tree_new", "add", "assembly.json")
+        self.assertEqual(git(self.tmp / "tree", "status", "--short", "--untracked-files=no"), "")
 
     def test_empty_folders_go_over(self):
         source = write(self.tmp / "p", {"conjunto.json": ASSEMBLY})
@@ -692,6 +784,20 @@ class CutShort(Base):
         self.assertIn(str(locked), json.loads(out)["text"])
         self.assertFalse((self.tmp / "new").exists())
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_a_file_that_cannot_be_read_is_told_also_by_check(self):
+        """`--check` said that it can be converted, and then the conversion failed."""
+        for rel in ("piezas/7.step", "notes.md"):
+            f = write(self.p, {rel: "x"}) / rel
+            f.chmod(0)
+            for options in (("--check",), ()):
+                with self.subTest(rel, options=options):
+                    rc, out, _ = run(self.p, self.tmp / "new", "--json", *options)
+                    self.assertEqual((rc, json.loads(out)["code"]), (3, "disk"))
+                    self.assertIn(str(f), json.loads(out)["text"])
+                    self.assertEqual(sorted(x.name for x in self.tmp.iterdir()), ["p"])
+            f.chmod(0o600)
+
     def test_stopped(self):
         """With a copy that takes a minute per file: it is halfway when the signal arrives."""
         for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
@@ -768,6 +874,30 @@ class CutShort(Base):
                 rc, x = self.halfway(does)
                 self.assertEqual((rc, x["done"], x["code"]), (3, False, "not_whole"), x)
                 self.as_it_was()
+
+    def test_on_a_disk_that_does_not_tell_capitals_apart_the_names_are_said(self):
+        """exFAT, NTFS or a network folder: both would end in one file. It said «try again», and there it always fails."""
+        write(self.p, {"piezas/Knee.stl": "a", "piezas/knee.stl": "b", "CAD/x.txt": "x", "cad/y.txt": "y"})
+        self.was = as_it_is(self.p)
+        real = os.path.lexists
+
+        def without_capitals(path):
+            path = Path(path)
+            return real(path) or path.parent.is_dir() and path.name.casefold() in {x.name.casefold() for x in path.parent.iterdir()}
+        os.path.lexists = without_capitals
+        self.addCleanup(setattr, os.path, "lexists", real)
+        rc, out, _ = run(self.p, self.tmp / "new", "--json")
+        x = json.loads(out)
+        self.assertEqual((rc, x["done"], x["code"]), (2, False, "same_name"), x)
+        for words in ("CAD and cad", "piezas/Knee.stl and piezas/knee.stl", "capital letters", str(self.tmp)):
+            self.assertIn(words, x["text"])
+        self.assertNotIn("try again", x["text"])
+        self.assertEqual([p["path"] for p in x["problems"]], ["CAD", "cad", "piezas/Knee.stl", "piezas/knee.stl"])
+        self.as_it_was()
+        # On a disk that does tell them apart, there is nothing to say.
+        os.path.lexists = real
+        self.assertEqual(run(self.p, self.tmp / "new")[0], 0)
+        self.assertEqual(((self.tmp / "new/parts/Knee.stl").read_text(), (self.tmp / "new/parts/knee.stl").read_text()), ("a", "b"))
 
     def test_if_the_project_is_saved_meanwhile_the_copy_is_not_given_as_done(self):
         part = self.p / "piezas/39.step"
