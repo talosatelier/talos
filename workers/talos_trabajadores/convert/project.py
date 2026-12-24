@@ -544,7 +544,8 @@ class Project:
             text = (self.source / rel).read_bytes().decode("utf-8", "replace")
             if hits := [w for w in words if w in text]:
                 more = f" and {len(hits) - 6} more" if len(hits) > 6 else ""
-                self.warn("names_old", rel, f"copied as it is, and it names something that has changed its name: {', '.join(hits[:6])}{more}")
+                self.warn("names_old", rel, f"copied as it is, and it names something that has changed its name: {', '.join(hits[:6])}{more}",
+                          new_path=self.new[rel][0])
         if self.receipts and (report := self.names.of("INFORME.md", "REPORT.md")) in self.converted:
             self.warn("report", report, "converted, but it speaks of the receipts of before: write it again when they are repeated")
         receipts = {r for r, _ in self.receipts}

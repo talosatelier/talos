@@ -248,6 +248,12 @@ class WhatIsSaid(Base):
             self.assertFalse(os.path.lexists(there / gone), gone)
         self.assertEqual((there / "cad/a.py").read_bytes(), (source / "cad/a.py").read_bytes())
 
+    def test_a_file_with_old_names_inside_is_told_with_its_path_in_the_copy(self):
+        """That is where the person changes them."""
+        _, out, _, _, there = self.convert({"conjunto.json": ASSEMBLY, "piezas/make.py": "open('conjunto.json')\n"}, "--json")
+        self.assertEqual([(r["path"], r["new_path"]) for r in json.loads(out)["warnings"] if r["code"] == "names_old"], [("piezas/make.py", "parts/make.py")])
+        self.assertTrue((there / "parts/make.py").is_file())
+
     def test_in_plain_words_what_does_not_go_over_is_said_before_and_after(self):
         source, there = self.project(), self.tmp / "new"
         rc, out, err = run(source, there)
