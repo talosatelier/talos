@@ -155,9 +155,8 @@ jobs:
           TALOS_BIN: core/target/debug/talos
         run: bash workers/probar.sh --without-machining
 
-  # The tests of machining, apart: with them, «Core and checks» would go over its limit. It took 58 min 33 s on 24-12-2026, and these take
-  # 19 min 36 s one after another, tied to two cores of a laptop, which on GitHub is about 37 (estimated). By files, two at
-  # once, 14 min 52 s with the same two cores: about 28 on GitHub (estimated), and two runs can differ by up to 40 %.
+  # The tests of machining, apart. «Core and checks» took 58 min 33 s on 24-12-2026, and this job, by files and several at once, 8 min 52 s:
+  # together, a run 40 % slower, which happens, would go over the 90 minutes of the other.
   # What `motor` leaves out, this runs: scripts/pruebas/test_ci_que_correr.py checks that the two go together.
   # It is not one of the checks that `main` requires by name: whoever merges has to look at it.
   machining:
@@ -165,7 +164,7 @@ jobs:
     needs: basico
     if: needs.basico.outputs.motor == 'si'
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:

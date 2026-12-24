@@ -106,7 +106,7 @@ if [ "${1:-}" != --without-machining ]; then
     export py parts
     mapfile -t files < <(find workers/pruebas/machining -name 'test_*.py' | sort)
     # The longest first, so that it does not start when the others are ending.
-    printf '%s\n' workers/pruebas/machining/test_planner.py workers/pruebas/machining/test_pipeline.py "${files[@]}" | awk '!seen[$0]++' \
+    printf '%s\n' "${files[@]}" | awk '/test_(planner|pipeline)\.py$/ {print; next} {rest = rest $0 "\n"} END {printf "%s", rest}' \
         | xargs -P "$together" -I{} bash -c 'one_file "$1"' _ {} || true
     for f in "${files[@]}"; do
         name="$(basename "$f" .py)"
@@ -118,7 +118,7 @@ if [ "${1:-}" != --without-machining ]; then
 fi
 
 # Resumen: lo cuenta de la salida de unittest -v («Ran N tests», una línea «… skipped '<motivo>'» por prueba saltada)
-total=$(grep -oP '^Ran \K[0-9]+' "$registro" | awk '{s += $1} END {print s + 0}')
+total=$({ grep -oP '^Ran \K[0-9]+' "$registro" || true; } | awk '{s += $1} END {print s + 0}')
 saltadas=$(grep -c " skipped '" "$registro" || true)
 sin_bambu=$(grep -c " skipped 'falta la variable BAMBU_APPIMAGE" "$registro" || true)
 sin_talos=$(grep -c " skipped 'falta el binario talos" "$registro" || true)
