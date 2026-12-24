@@ -65,6 +65,8 @@ with a notice of level `error`, of the plan or of a step: what the simulation of
 wall or asking for more power than the spindle has. `simulation.ok` is only about the simulation: whoever gives files looks at `blocked`.
 `fallo` is for when there is no plan to show.
 
+The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
+
 A **drawing** is data, not SVG: the page's security policy lets no foreign image in, and so the window paints it with its own
 colours. `{"size": [w, h], "paths": [{"d": "M…", "kind": "visible|hidden|centre|dimension|section|stock|jaw|tool"}],
 "texts": [{"x", "y", "text": Text, "anchor": "start|middle|end", "size": 3.5, "angle": 0}]}`, in mm of paper, Y downwards. `d` only

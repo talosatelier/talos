@@ -65,8 +65,8 @@ def available() -> dict:
 
 
 def _missing() -> Text:
-    return Text(f"CAMotics is not on this computer. It is optional: install it from {WHERE}, or say where its «camsim» is in {VARIABLE}.",
-                f"CAMotics no está en este equipo. Es opcional: instálalo desde {WHERE} o di dónde está su «camsim» en {VARIABLE}.")
+    return Text(f"CAMotics is not on this computer. It is optional: it can be downloaded from {WHERE}.",
+                f"CAMotics no está en este equipo. Es opcional: se puede bajar de {WHERE}.")
 
 
 def second_opinion(files: list, setups: list, tools: list, expected_mm3: float, left=None, timeout_s: float = 90.0) -> dict:
