@@ -60,7 +60,9 @@ the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way
 `something_in_the_way`, `nothing_to_cut`, `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
 `gcode_differs` and those of the linter. The window shows their text and never decides by a code it does not know: it goes by `level`.
 
-A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file.
+A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file. So is one
+with a notice of level `error`, of the plan or of a step: what the simulation of the material does not see, such as being held by a thin
+wall or asking for more power than the spindle has. `simulation.ok` is only about the simulation: whoever gives files looks at `blocked`.
 `fallo` is for when there is no plan to show.
 
 A **drawing** is data, not SVG: the page's security policy lets no foreign image in, and so the window paints it with its own

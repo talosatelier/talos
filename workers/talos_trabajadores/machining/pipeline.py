@@ -2,8 +2,8 @@
 only then writes the G-code. Writes nothing on disk: `store.py` leaves the folder.
 
 What makes it safe is the order. Each step starts from the material the simulation says there is, not from the one there should be; where
-to touch off after a tool change comes from there too. If the simulation, or reading the G-code back, finds an error, the plan is shown
-without a single file for the machine."""
+to touch off after a tool change comes from there too. If the simulation, or reading the G-code back, finds an error, or the plan itself
+says that something is dangerous (a notice of level «error»), the plan is shown without a single file for the machine."""
 
 from __future__ import annotations
 
@@ -66,8 +66,8 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
     checks += sim.leftover()
     checks.sort(key=lambda c: ("error", "warning", "info").index(c.level))
 
-    written = []
-    if not _errors(checks):
+    danger, written = _danger(notices, operations), []
+    if not danger and not _errors(checks):
         say("writing")
         written = post.write(places, operations, paths, tools, request.machine, request.tool_change, loaded.name.en, alone)
         checks = [*_reread(written, request.machine, operations, paths), *checks]
@@ -96,7 +96,7 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
         "simulation": {"ok": not errors, "resolution_mm": sim.cell_mm, "checks": checks, "leftover_max_mm": sim.leftover_max_mm,
                        "gouge_max_mm": sim.gouge_max_mm, "results": [{"setup": s.id, "file": f"result-{s.id}.stl"} for s in places]},
         "second_opinion": second,
-        "gcode": {"blocked": [Text(BLOCKED.en.format(n=errors), BLOCKED.es.format(n=errors))] if errors else [], "mode": how,
+        "gcode": {"blocked": [*([Text(BLOCKED.en.format(n=errors), BLOCKED.es.format(n=errors))] if errors else []), *danger], "mode": how,
                   "files": [f.entry() for f in written]},
         "times": {k: sum(o.time[k] for o in operations) for k in ("cut", "rapid", "change", "total")},
         "not_covered": [Text(*t) for t in NOT_COVERED], "sources": sources(operations), "safety": [], "cost": None})
@@ -175,6 +175,12 @@ def _reread(written: list, machine, operations: list, paths: dict) -> list:
 
 def _errors(checks: list) -> int:
     return sum(c.level == "error" for c in checks)
+
+
+def _danger(notices: list, operations: list) -> list:
+    """What the plan says that cannot be done like this, which no simulation of the material sees: how it is held, the power it takes."""
+    return [*(n.text for n in notices if n.level == "error"),
+            *(Text(f"Step {o.n}: {n.text.en}", f"Paso {o.n}: {n.text.es}") for o in operations for n in o.notices if n.level == "error")]
 
 
 def moves(path) -> bytes:

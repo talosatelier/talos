@@ -6,11 +6,12 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
-from talos_trabajadores.machining import part, pipeline, post, simulate
-from talos_trabajadores.machining.model import Machine, Move, PartRef, Request, Stock, Tool, Toolpath
+from talos_trabajadores.machining import part, pipeline, planner, post, simulate
+from talos_trabajadores.machining.model import Machine, Move, Notice, PartRef, Request, Stock, Text, Tool, Toolpath
 
 HERE = Path(__file__).resolve().parents[2] / "talos_trabajadores/machining/data"
 
@@ -173,7 +174,7 @@ class Blocked(unittest.TestCase):
         real = simulate.Simulator.run
 
         def hits(self, op, path):
-            from talos_trabajadores.machining.model import Check, Text
+            from talos_trabajadores.machining.model import Check
             return [*real(self, op, path), Check("gouge", "error", Text("x", "x"), op.id, op.setup)]
         simulate.Simulator.run = hits
         try:
@@ -184,6 +185,27 @@ class Blocked(unittest.TestCase):
         self.assertTrue(plan["gcode"]["blocked"])
         self.assertEqual((plan["gcode"]["files"], [f for f in files if f.startswith("gcode/")]), ([], []))
         self.assertTrue(all(not o["files"] for o in plan["operations"]))
+
+    def test_a_plan_that_warns_of_a_danger_has_no_files_even_if_the_simulation_is_clean(self):
+        real = planner.plan
+
+        def of_the_plan(operations, notices):
+            notices.append(Notice("thin_grip", "error", Text("Held by a thin wall.", "Sujeta por una pared fina.")))
+
+        def of_a_step(operations, notices):
+            operations[1].notices.append(Notice("over_power", "error", Text("The spindle cannot.", "El husillo no puede.")))
+        for put, said in ((of_the_plan, "Held by a thin wall."), (of_a_step, "Step 2: The spindle cannot.")):
+            with self.subTest(said):
+                def warned(*x):
+                    operations, tools, notices = real(*x)
+                    put(operations, notices)
+                    return operations, tools, notices
+                with mock.patch.object(planner, "plan", warned):
+                    plan, files = ask("bearing_608")
+                self.assertTrue(plan["simulation"]["ok"])
+                self.assertEqual([x["en"] for x in plan["gcode"]["blocked"]], [said])
+                self.assertEqual((plan["gcode"]["files"], [f for f in files if f.startswith("gcode/")]), ([], []))
+                self.assertTrue(all(not o["files"] for o in plan["operations"]))
 
 
 if __name__ == "__main__":
