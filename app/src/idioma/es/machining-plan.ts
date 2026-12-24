@@ -91,7 +91,7 @@ export const MACHINING_PLAN = {
   'machining.plan.entry.plunge': 'entra bajando recta',
   'machining.plan.entry.outside': 'entra por fuera de la pieza',
   'machining.plan.power': 'unos {w} W',
-  'machining.plan.tabs': '{n} pestañas de {w} × {h} mm',
+  'machining.plan.tabs': '{n} puentes de {w} × {h} mm',
   'machining.plan.limited': 'Por tu máquina: {by}.',
   'machining.plan.limit.rpm_max': 'tu husillo no pasa de {x} rpm',
   'machining.plan.limit.rpm_min': 'tu husillo no baja de {x} rpm',

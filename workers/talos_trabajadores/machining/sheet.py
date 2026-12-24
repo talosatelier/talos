@@ -62,7 +62,7 @@ W = {k: Text(*v) for k, v in {
     "nocost": ("Without prices there is no cost.", "Sin precios no hay coste."),
     "notcovered": ("What this sheet does not cover", "Lo que esta hoja no cubre"),
     "sources": ("Sources of the figures", "Fuentes de las cifras"),
-    "notices": ("Notices", "Avisos"), "tabs": ("{} tabs of {} × {} mm", "{} pestañas de {} × {} mm"),
+    "notices": ("Notices", "Avisos"), "tabs": ("{} tabs of {} × {} mm", "{} puentes de {} × {} mm"),
 }.items()}
 LIMITS = {k: Text(*v) for k, v in {
     "rpm_max": ("the top speed of the machine", "el giro máximo de la máquina"),
@@ -73,7 +73,7 @@ COOLANTS = {k: Text(*v) for k, v in {"flood": ("Flood", "Taladrina"), "mist": ("
                                     "vacuum": ("Extraction", "Aspiración"), "dry": ("Dry", "En seco")}.items()}
 HOLDINGS = {k: Text(*v) for k, v in {
     "vise": ("Vise", "Mordaza"), "clamps": ("Clamps", "Bridas"), "fixture_plate": ("Fixture plate", "Placa de fijación"),
-    "vacuum": ("Vacuum table", "Mesa de vacío"), "tabs": ("Tabs in the sheet", "Pestañas en la plancha")}.items()}
+    "vacuum": ("Vacuum table", "Mesa de vacío"), "tabs": ("Tabs in the sheet", "Puentes en la plancha")}.items()}
 CONTROLLERS = {"linuxcnc": "LinuxCNC", "grbl": "grbl 1.1", "grblhal": "grblHAL", "fluidnc": "FluidNC"}
 TOOL_MATERIALS = {"carbide": Text("carbide", "metal duro"), "hss": Text("HSS", "HSS"), "hss_e": Text("HSS-E", "HSS-E")}
 INK = {"visible": "#16181d", "hidden": "#8a8f99", "centre": "#8a8f99", "dimension": "#5b616c", "section": "#8a5a00", "stock": "#8a8f99",

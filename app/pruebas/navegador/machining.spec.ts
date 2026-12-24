@@ -253,7 +253,7 @@ test('to the end with the keyboard and the mouse: block, machine and tools go in
     await box(page, 'Potencia que da el husillo').fill('1.500')
     await page.getByLabel('Sonda para el cero').check()
     await hace(page, 'machining-next').click()
-    await page.getByRole('radio', { name: /Pestañas/ }).check()
+    await page.getByRole('radio', { name: /Puentes/ }).check()
     await expect(page.getByRole('radio', { name: /M6/ }), 'changes inside the file, only with LinuxCNC').toBeDisabled()
     await expect(page.locator('.machining-radios .todavia__globo')).toHaveText(/^Ahora no se puede: solo con LinuxCNC\. Con grbl 1\.1, .+\.$/)
     await step(page, 'machine').click()
