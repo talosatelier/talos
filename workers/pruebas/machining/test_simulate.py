@@ -1,9 +1,11 @@
 """The simulator, with moves written here by hand: right ones and spoiled ones. Nothing of `toolpath/` comes in."""
 import math
+import re
 import struct
 import unittest
 
 import numpy as np
+import shapely
 from manifold3d import Manifold
 
 from talos_trabajadores.machining import simulate as S
@@ -46,6 +48,11 @@ def slot(z, y=20.0, x0=-5.0, x1=45.0):
     return path(("r", x0, y, SAFE), ("r", x0, y, z), ("f", x1, y, z), ("r", x1, y, SAFE))
 
 
+def decimals(texts) -> tuple:
+    """The numbers with a decimal point in English, and those in Spanish that have it too: there it is a comma."""
+    return tuple({n for t in texts for n in re.findall(r"\d+\.\d+", said(t))} for said in (lambda t: t.en, lambda t: t.es))
+
+
 def codes(checks, level="error"):
     return sorted({c.code for c in checks if c.level == level})
 
@@ -54,6 +61,7 @@ class Flat(unittest.TestCase):
     """A 40×40×10 block, and a part with a slot of 6 mm, 4 deep, along the middle."""
     block = box(0, 0, -10, 40, 40, 0)
     part = block - box(-1, 17, -4, 41, 23, 1)
+    low = box(0, 0, -10, 40, 40, -5)
 
     def simulator(self, t, part=None, machine=None, **more):
         return S.Simulator([setup((40, 40, 10), **more)], self.part if part is None else part, self.block, [t], machine)
@@ -209,6 +217,62 @@ class Flat(unittest.TestCase):
         self.assertEqual(codes(self.run_one(moves)[1], "warning"), ["plunge"])
         self.assertEqual(self.run_one(moves, op={"entry": "plunge"})[1], [])
 
+    def test_down_a_slope_steeper_than_the_ramp_of_the_plan(self):
+        """What a mill that does not cut at its centre cannot do, in one move or in many; where there is nothing left, it may."""
+        def slope(degrees, bits=1, top=0.5, low=-2.0):
+            way = (top - low) / math.tan(math.radians(degrees))
+            return [("f", 5 + way * k / bits, 20, top + (low - top) * k / bits) for k in range(bits + 1)]
+        begin, end = ("r", 5, 20, SAFE), ("r", 5, 20, SAFE)
+        for degrees, ramp, said in ((45, 3.0, True), (43, 0.0, True), (6, 3.0, True), (3.0, 3.0, False), (3.0, 0.0, False),
+                                    (7, 7.0, False)):
+            for bits in (1, 20):
+                with self.subTest(degrees=degrees, ramp=ramp, bits=bits):
+                    way = slope(degrees, bits)
+                    checks = self.run_one(path(begin, *way, ("r", *way[-1][1:3], SAFE), f=300), op={"ramp_deg": ramp}, part=self.low)[1]
+                    self.assertEqual(codes(checks, "warning"), ["plunge"] * said)
+                    if said:
+                        self.assertAlmostEqual(checks[0].value_mm, 2.0, delta=0.12)
+        again = path(begin, ("r", 5, 20, 0.5), *slope(3.0, low=-1.0), ("f", 5, 20, -1), *slope(45, low=-1.0), ("f", 40, 20, -1), end)
+        self.assertEqual(self.run_one(again, part=self.low)[1], [])
+        self.assertEqual(self.run_one(path(begin, *slope(45), end), op={"entry": "plunge"}, part=self.low)[1], [])
+        skin = path(begin, *slope(3.0, low=-1.0), ("f", 5, 20, -1), ("r", 5, 20, SAFE), ("r", 5, 20.4, SAFE),
+                    *[("f", x, 20.4, z) for _, x, _, z in slope(45, low=-1.0)], ("r", 6.5, 20.4, SAFE))
+        self.assertEqual(self.run_one(skin, part=self.low)[1], [])                   # only its rim is in material
+
+    def test_a_ball_down_a_curved_face_may_take_its_depth_of_cut(self):
+        ball = tool("ball")
+        way = path(("r", -4, 20, SAFE), ("f", -4, 20, -0.5), ("f", 5, 20, -0.5), ("f", 8, 20, -3.5), ("r", 8, 20, SAFE))
+        for ap, said in ((4.0, False), (0.3, True)):
+            sim = self.simulator(ball, self.low)
+            sim.run(operation("rough", ball, 0, -4, entry="plunge"),
+                    path(("r", -4, 20, SAFE), ("f", -4, 20, 0), ("f", 5, 20, 0), ("f", 8, 20, -3), ("r", 8, 20, SAFE)))
+            before = sim.fields["s1"].h.copy()
+            checks = sim.run(operation("surface_finish", ball, 0, -4, ap_mm=ap), way)
+            self.assertLess((before - sim.fields["s1"].h).max(), 1.3)
+            self.assertEqual(any(c.code == "plunge" for c in checks), said, checks)
+
+    def test_a_pass_deeper_than_the_plan_says(self):
+        """What it really cuts, with what there was: not what the plan says it cuts."""
+        for ap, warned, stopped in ((4.0, [], []), (3.7, [], []), (3.0, ["deeper_than_ap"], []), (1.9, [], ["deeper_than_ap"]),
+                                    (0.0, [], [])):
+            with self.subTest(ap):
+                checks = self.run_one(slot(-4), op={"ap_mm": ap})[1]
+                self.assertEqual((codes(checks, "warning"), codes(checks)), (warned, stopped))
+                if checks:
+                    self.assertAlmostEqual(checks[0].value_mm, 4.0, delta=0.01)
+                    self.assertIn(f"{ap:g}".replace(".", ","), checks[0].text.es)
+        t = tool()
+        sim, op = self.simulator(t), operation("rough", t, 0, -4, ap_mm=2.0)
+        self.assertEqual(sim.run(op, slot(-2)) + sim.run(op, slot(-4)), [])
+        fine = operation("floor_finish", t, 0, -4, ap_mm=0.1)                          # three tenths where one was expected break nothing
+        for z, level in ((-0.3, "warning"), (-1.5, "error")):
+            self.assertEqual(codes(self.simulator(t).run(fine, slot(z)), level), ["deeper_than_ap"])
+        for skin, said in ((0.1, []), (0.25, []), (0.8, ["deeper_than_ap"])):          # along a wall, all of it or only its skin
+            sim, op = self.simulator(t), operation("rough", t, 0, -4)
+            sim.run(op, slot(-4))
+            checks = sim.run(operation("contour_finish", t, 0, -4, ap_mm=1.0), slot(-4, 20 + skin))
+            self.assertEqual([c for c in codes(checks) if c != "gouge"], said)
+
     def test_a_ball_straight_down_where_it_has_already_been(self):
         ball = tool("ball")
         way = (("r", 10, 20, SAFE), ("r", 10, 20, 0.5), ("f", 30, 20, -1), ("f", 10, 20, -1))
@@ -363,6 +427,17 @@ class TwoSides(unittest.TestCase):
         self.assertEqual(codes(sim.run(operation("rough", t, 0, -9, "s2"), down(12, 15))), [])
         self.assertIn("rapid_in_material", codes(sim.run(operation("rough", t, 0, -9, "s2"), down(30, 15))))
 
+    def test_what_is_cut_down_to_where_the_first_setup_got_is_not_there(self):
+        """3 mm of material over the pocket of the other side: neither deeper than that nor, after it, in the way of anything."""
+        t, part = tool(), self.part - box(5, 5, -11, 20, 25, 1)
+        sim = S.Simulator([self.first, self.second], part, self.block, [t])
+        sim.run(operation("rough", t, 0, -9, entry="plunge"), self.rows(5, 5, 20, 25, -9))
+        op = operation("rough", t, 0, -8, "s2", entry="plunge", ap_mm=3.0)
+        self.assertEqual(sim.run(op, path(("r", 12, -5, SAFE), ("r", 12, -5, 0.5), ("f", 12, 8, 0.5), ("f", 12, 8, -6), ("f", 12, 20, -6),
+                                          ("r", 12, 20, SAFE))), [])
+        self.assertEqual(sim.seen("s2").above(-7).intersection(shapely.box(10, 10, 14, 18)).area, 0)
+        self.assertEqual(sim.run(op, path(("r", 12, 12, SAFE), ("r", 12, 12, -7.5), ("r", 12, 18, -7.5), ("r", 12, 18, SAFE))), [])
+
     def test_a_zero_that_is_not_on_the_material(self):
         t = tool()
         sim = S.Simulator([self.first, self.second], self.part, self.block, [t])
@@ -433,6 +508,119 @@ class CutOut(unittest.TestCase):
         self.assertAlmostEqual(sim.remaining_volume(), 60 * 50 * 5 - 5 * kerf, delta=40)
 
 
+class Held(unittest.TestCase):
+    """Whether there is still something for the jaws and the clamps to hold, and whether a piece has come loose."""
+    block = box(0, 0, -20, 60, 40, 0)
+    part = box(5, 5, -16, 55, 35, -1)
+    jaws = [[-10, -15, -20, 70, 0, -15], [-10, 40, -20, 70, 55, -15]]
+
+    def simulator(self, *setups, part=None, block=None):
+        return S.Simulator(list(setups), part or self.part, block or self.block, [tool()], cell=0.2)
+
+    def said(self, checks) -> list:
+        return [(c.code, c.level) for c in checks if c.code in ("grip_gone", "loose_piece")]
+
+    def touch_off(self, sim, setup="s1"):
+        return sim.run(operation("face", tool(), 0, -1, setup), path(("r", 30, 20, SAFE), ("r", 31, 20, SAFE)))
+
+    def test_in_the_jaws(self):
+        for name, jaws, said in (("held", self.jaws, []),
+                                 ("one of them does not get to it", [self.jaws[0], [-10, 41, -20, 70, 55, -15]], [("grip_gone", "error")]),
+                                 ("beside it", [[-40, -15, -20, -2, 0, -15], [-40, 40, -20, -2, 55, -15]], [("grip_gone", "error")])):
+            with self.subTest(name):
+                sim = self.simulator(setup((60, 40, 20), grip_mm=5.0, keepout=jaws))
+                self.assertEqual(self.said(self.touch_off(sim)), said)
+                self.assertEqual(self.said(self.touch_off(sim)), [])                       # once is enough
+
+    def test_what_the_first_setup_cut_is_not_held_in_the_second(self):
+        """The outline is done down to 16 mm; turned over, the jaws have to go to the part, not to where the block was."""
+        over = [[1, 0, 0, 0], [0, -1, 0, 40], [0, 0, -1, -20], [0, 0, 0, 1]]
+        lap = path(("r", 2, 2, SAFE), *[("f", x, y, z) for z in (-8, -16.5) for x, y in ((2, 2), (58, 2), (58, 38), (2, 38), (2, 2))],
+                   ("r", 2, 2, SAFE))
+        for y0, y1, said in ((5, 35, []), (0, 40, [("grip_gone", "error")])):
+            with self.subTest(y0):
+                jaws = [[-10, y0 - 15, -20, 70, y0, -10], [-10, y1, -20, 70, y1 + 15, -10]]
+                sim = self.simulator(setup((60, 40, 20), grip_mm=3.0),
+                                     setup((60, 40, 20), "s2", 2, (0, 0, -1), over, grip_mm=10.0, keepout=jaws))
+                self.assertEqual(self.said(sim.run(operation("rough", tool(), 0, -16.5, entry="plunge"), lap)), [])
+                self.assertEqual(self.said(self.touch_off(sim, "s2")), said)
+
+    def test_with_blocks_beside_a_thin_wall(self):
+        """The jaw holds the block, and the block the wall. With the block in the other gap, or low, nothing holds the wall by one side."""
+        wall = box(0, 18, -20, 60, 22, 0)
+        jaws = [[-10, -15, -20, 70, 0, -10], [-10, 22, -20, 70, 37, -10]]
+        gone = [("grip_gone", "error")]
+        for block, said in (([5, 0, -20, 55, 18, -10], []), ([5, 0, -20, 55, 17, -10], gone), (None, gone)):
+            with self.subTest(block):
+                keepout = [*jaws, *([block] if block else [])]
+                sim = self.simulator(setup((60, 40, 20)), setup((60, 40, 20), "s2", 2, (0, 0, 1), np.eye(4).tolist(), grip_mm=10.0,
+                                                                keepout=keepout), part=wall)
+                rows = [("r", -5, 0, SAFE)] + [p for y in (*np.arange(0, 15, 4), 15, *np.arange(25, 41, 4)) for p in
+                                               (("r", -5, y, SAFE), ("f", -5, y, -20), ("f", 65, y, -20), ("r", 65, y, SAFE))]
+                sim.run(operation("rough", tool(), 0, -20), path(*rows))
+                self.assertEqual(self.said(self.touch_off(sim, "s2")), said)
+
+    def test_under_the_clamps(self):
+        clamps = [[0, 0, 0, 20, 12, 12], [40, 28, 0, 60, 40, 12]]
+        cut_under = path(("r", 63, 36, SAFE), ("f", 63, 36, -2), ("f", 38, 36, -2), ("f", 38, 32, -2), ("f", 63, 32, -2),
+                         ("r", 63, 32, SAFE),
+                         ("r", 63, 39, SAFE), ("f", 63, 39, -2), ("f", 38, 39, -2), ("r", 38, 39, SAFE))
+        sim = self.simulator(setup((60, 40, 20), holding="clamps", keepout=clamps))
+        self.assertEqual(self.said(self.touch_off(sim)), [])
+        checks = sim.run(operation("rough", tool(), 0, -2), cut_under)
+        self.assertEqual(self.said(checks), [("grip_gone", "error")])
+        at = next(c.at for c in checks if c.code == "grip_gone")
+        self.assertTrue(40 <= at[0] <= 60 and 28 <= at[1] <= 40)
+        sim = self.simulator(setup((60, 40, 20), holding="clamps", keepout=[[-30, 0, 0, -2, 12, 12]]))
+        self.assertEqual(self.said(self.touch_off(sim)), [("grip_gone", "error")])
+
+    def around(self, x0, y0, x1, y1, z, tab=None):
+        """A lap, as wide as the tool, around a rectangle; `tab`: over it, at that height, along part of the first side."""
+        way = [("f", x0 - 3, y0 - 3, z)]
+        if tab is not None:
+            way += [("f", x0 + 4, y0 - 3, z), ("f", x0 + 4, y0 - 3, tab), ("f", x0 + 14, y0 - 3, tab), ("f", x0 + 14, y0 - 3, z)]
+        return path(("r", x0 - 3, y0 - 3, SAFE), *way, ("f", x1 + 3, y0 - 3, z), ("f", x1 + 3, y1 + 3, z), ("f", x0 - 3, y1 + 3, z),
+                    ("f", x0 - 3, y0 - 3, z), ("r", x0 - 3, y0 - 3, SAFE))
+
+    def test_a_piece_that_comes_loose(self):
+        """Cut out all around: the part, an error; a bit of waste, a warning that says where and how big; with a tab, nothing."""
+        block, part = box(0, 0, -5, 80, 60, 0), box(15, 15, -5, 65, 45, 0) - box(24, 22, -6, 50, 38, 1)
+        screws = [[0, 0, 0, 8, 8, 4], [72, 52, 0, 80, 60, 4]]
+        for name, moves, said in (("the part", self.around(15, 15, 65, 45, -5.3), [("loose_piece", "error")]),
+                                  ("with a tab", self.around(15, 15, 65, 45, -5.3, -4), []),
+                                  ("not to the bottom", self.around(15, 15, 65, 45, -4.9), []),
+                                  ("the middle", self.around(30, 28, 44, 32, -5.3), [("loose_piece", "warning")]),
+                                  ("a crumb", self.around(36.5, 29.6, 37.5, 30.4, -5.3), [])):
+            for holding in ("clamps", "tabs"):
+                with self.subTest(name, holding=holding):
+                    sim = self.simulator(setup((80, 60, 5), holding=holding, keepout=screws), part=part, block=block)
+                    checks = sim.run(operation("rough", tool(), 0, -5.3, entry="plunge"), moves)
+                    self.assertEqual(self.said(checks), said)
+                    if name == "the middle":
+                        c = next(c for c in checks if c.code == "loose_piece")
+                        self.assertTrue(30 < c.at[0] < 44 and 28 < c.at[1] < 32)
+                        self.assertIn("14", c.text.es)
+                    self.assertEqual(self.said(self.touch_off(sim)), [])                   # and it is not said again
+        sim = self.simulator(setup((80, 60, 5), holding="vacuum"), part=part, block=block)
+        self.assertEqual(self.said(sim.run(operation("cutout", tool(), 0, -5.3, entry="plunge"), self.around(15, 15, 65, 45, -5.3))), [])
+
+    def test_a_piece_cut_apart_between_the_two_sides(self):
+        """A groove half way from each face, one on the other or just beside it: they cut it in two in the second setup, and then there is
+        no column with nothing. With something left between them, not."""
+        over = [[1, 0, 0, 0], [0, -1, 0, 60], [0, 0, -1, -5], [0, 0, 0, 1]]
+        block, part, screws = box(0, 0, -5, 80, 60, 0), box(5, 5, -5, 15, 55, 0), [[0, 0, 0, 8, 8, 4], [0, 52, 0, 8, 60, 4]]
+        loose = [("loose_piece", "warning")]
+        for x, z, said in ((27, -2.5, loose), (21, -2.5, loose), (21, -1.8, []), (20, -2.5, [])):
+            with self.subTest(x=x, z=z):
+                sim = self.simulator(setup((80, 60, 5), holding="clamps", keepout=screws),
+                                     setup((80, 60, 5), "s2", 2, (0, 0, -1), over, holding="clamps", keepout=screws),
+                                     part=part, block=block)
+                for name, x1, z1, now in (("s1", 27, -3, []), ("s2", x, z, said)):
+                    groove = path(("r", x1, -5, SAFE), ("f", x1, -5, z1), ("f", x1, 65, z1), ("r", x1, 65, SAFE))
+                    checks = sim.run(operation("rough", tool(), 0, z1, name, entry="plunge"), groove)
+                    self.assertEqual(self.said(checks), now)
+
+
 class Threads(unittest.TestCase):
     def test_a_tapped_hole_is_neither_a_cut_into_the_part_nor_left_over(self):
         block = box(0, 0, -10, 20, 20, 0)
@@ -447,6 +635,21 @@ class Threads(unittest.TestCase):
                 tapping = Toolpath("op", []) if manual else path(("r", 10, 10, SAFE), ("f", 10, 10, -10), ("f", 10, 10, SAFE))
                 self.assertEqual(codes(sim.run(operation("tap", tap, 0, -10, holes=holes, manual=manual), tapping)), [])
                 self.assertEqual(sim.leftover(), [])
+
+    def test_a_tap_or_a_reamer_where_there_is_no_hole(self):
+        """Nothing drilled, only spotted, or drilled less deep than it goes: it breaks."""
+        block = box(0, 0, -10, 20, 20, 0)
+        drill, spot = tool("drill", 2.5, tip_angle_deg=118), tool("spot", 6.0, tip_angle_deg=90)
+        holes = [{"id": "h1", "x": 10, "y": 10, "z_top": 0, "z_bottom": -6, "d_mm": 2.6, "through": False}]
+        down = lambda z: path(("r", 10, 10, SAFE), ("f", 10, 10, z), ("f", 10, 10, SAFE))
+        for t, kind in ((tool("tap", 3.0, thread="M3"), "tap"), (tool("reamer", 2.6), "ream")):
+            for before, z, said in ((drill, -7, []), (None, 0, ["plunge"]), (spot, -1.2, ["plunge"]), (drill, -4, ["plunge"])):
+                with self.subTest(kind, before=before and before.id, z=z):
+                    part = block - cylinder(10, 10, -7, 1, 2.6)
+                    sim = S.Simulator([setup((20, 20, 10), holding="clamps")], part, block, [drill, spot, t])
+                    if before:
+                        sim.run(operation(before.kind, before, 0, z, holes=holes), down(z))
+                    self.assertEqual(codes(sim.run(operation(kind, t, 0, -6, holes=holes), down(-6))), said)
 
 
 class Touch(unittest.TestCase):
@@ -709,6 +912,27 @@ class Results(unittest.TestCase):
     def test_only_a_block(self):
         with self.assertRaises(ValueError):
             S.Simulator([setup((10, 10, 10))], box(0, 0, -5, 5, 5, 0), cylinder(5, 5, -10, 0, 10), [tool()])
+
+
+class Words(unittest.TestCase):
+    def test_in_spanish_the_decimals_go_with_a_comma(self):
+        """A bit of everything goes wrong: too deep, too steep, into the part, the shank, a clamp, too fast; and material is left."""
+        block = box(0, 0, -10, 40, 40, 0)
+        part = block - box(-1, 17, -4.27, 41, 23, 1) - box(-1, 2, -3.63, 41, 9, 1)
+        t = tool(holder_d_mm=0.0, flute_length_mm=2.35, stickout_mm=6.45, shank_d_mm=6.6)
+        sim = S.Simulator([setup((40, 40, 10), holding="clamps", keepout=[[30.2, 24.15, 0, 40, 40, 9.35]]),
+                           setup((40, 40, 10), "s2", 2, matrix=[[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 1.57], [0, 0, 0, 1]])],
+                          part, block, [t], Machine("grbl", travel_mm=(41.3, 41.3, 41.3)), cell=0.2)
+        moves = path(("r", -5, 21.37, SAFE), ("f", -5, 21.37, 0.4), ("f", 20, 21.37, -4.63), ("f", 45, 21.37, -4.63), ("r", 45, 30, -1.37))
+        moves.moves[2].f = 9000.0
+        checks = sim.run(operation("rough", t, 0, -4, ap_mm=0.55, plunge_mm_min=301.5), moves)
+        checks += sim.run(operation("face", t, 0, -1, "s2"), Toolpath("op", [])) + sim.leftover()
+        found = {c.code for c in checks}
+        self.assertLessEqual({"plunge", "deeper_than_ap", "gouge", "shank_hit", "fixture_hit", "falls_fast", "stock_differs", "leftover",
+                              "out_of_travel", "holder_unknown"}, found)
+        english, spanish = decimals([c.text for c in checks])
+        self.assertGreater(len(english), 6)
+        self.assertEqual(spanish, set())
 
 
 class Times(unittest.TestCase):

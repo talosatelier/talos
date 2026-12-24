@@ -1,6 +1,7 @@
 """`surface_finish`: rows over the sloped and curved faces, each point as low as the tool can go without cutting the part.
 
-That height is exact over the mesh: the tool (a ball, or a flat end) is dropped on every face and edge under it."""
+That height is exact over the mesh: the tool (a ball, or a flat end) is dropped on every face and edge under it. Where there is more over
+the face than `ap_mm`, the same rows go first higher up, as many times as it takes."""
 
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ FINER = 3.0             # times as many rows, at most, where both ways are steep
 RECENT = 40             # rows back that are looked at for a place where it is already cut
 FALL = 0.3              # mm it may go straight down into what may be material
 NARROW = 2.0            # mm: a level strip narrower than this, beside a curve, is a facet of it
+GRID = 0.2              # mm between the points where it is known how much is left over the faces
+SPARE = 1.1             # times `ap_mm`: with no more than that over the face, one pass
+AROUND = 1.5            # mm a pass higher up begins before what it has to take, and ends after it: it comes in from the air
 
 
 class Dropper:
@@ -94,6 +98,47 @@ class Dropper:
             z = z + np.sqrt(np.maximum(half ** 2 - (at - s) ** 2, 0)) - self.r
         np.maximum.at(out, p[inside], z[inside])
         return out
+
+
+class Left:
+    """What is left of the material, as the rows take it off: to know how deep the next one is going to cut."""
+    def __init__(self, g):
+        if hasattr(g.stock, "h"):
+            k = max(1, round(GRID / g.stock.cell))
+            self.xs, self.ys, self.h = g.stock.xs[::k], g.stock.ys[::k], g.stock.h[::k, ::k].copy()
+        else:
+            x0, y0, x1, y1 = g.block.bounds
+            self.xs, self.ys = np.arange(x0 + GRID / 2, x1, GRID), np.arange(y0 + GRID / 2, y1, GRID)
+            mesh, low = g.stock.to_mesh64(), -g.setup.stock_mm[2]
+            top = Dropper(np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, dtype=np.int64)], 1e-6, False)
+            self.h = top(np.array([(x, y) for y in self.ys for x in self.xs]), low).reshape(len(self.ys), len(self.xs))
+        self.cell, self.r, self.nose, self.flat = self.xs[1] - self.xs[0], g.r, g.nose, g.flat
+        n = math.ceil(self.r / self.cell) + 1
+        i, j = np.meshgrid(np.arange(-n, n + 1), np.arange(-n, n + 1))
+        near = np.hypot(i, j) * self.cell < self.r + self.cell
+        self.i, self.j = i[near], j[near]
+
+    def _under(self, path: np.ndarray):
+        """For some points of the path at a time: (which, rows and columns under the tool, how high its edge is there)."""
+        for k in range(0, len(path), 1000):
+            p = path[k:k + 1000]
+            i, j = np.rint((p[:, 0] - self.xs[0]) / self.cell).astype(int), np.rint((p[:, 1] - self.ys[0]) / self.cell).astype(int)
+            i, j = i[:, None] + self.i, j[:, None] + self.j
+            d = np.hypot(self.xs[0] + i * self.cell - p[:, :1], self.ys[0] + j * self.cell - p[:, 1:2])
+            there = (d <= self.r) & (i >= 0) & (j >= 0) & (i < len(self.xs)) & (j < len(self.ys))
+            up = self.nose - np.sqrt(np.maximum(self.nose ** 2 - np.maximum(d - self.flat, 0) ** 2, 0))
+            yield slice(k, k + 1000), np.where(there, j, 0), np.where(there, i, 0), np.where(there, p[:, 2:] + up, np.inf)
+
+    def over(self, path: np.ndarray) -> np.ndarray:
+        """How deep the tool is in the material at each point of a path."""
+        out = np.zeros(len(path))
+        for some, j, i, edge in self._under(path):
+            out[some] = (self.h[j, i] - edge).max(axis=1)
+        return out
+
+    def cut(self, path: np.ndarray) -> None:
+        for _, j, i, edge in self._under(path):
+            np.minimum.at(self.h, (j, i), edge)
 
 
 def over_surface(drop: Dropper, lines: list, low: float, step: float, mine: Dropper | None = None) -> list:
@@ -168,7 +213,7 @@ def surface_finish(g, w) -> None:
     n /= np.linalg.norm(n, axis=1)[:, None]
     low = max(low, float((faces[:, :, 2].min(axis=1) - r * (1 - n[:, 2])).min()) - 1e-3)
     lean = np.abs(n[:, :2]) / n[:, 2:]                           # how much each face goes up along x and along y
-    drops, blocked = (Dropper(g.tri, r, ball), Dropper(faces, r, ball, inner=True)), g.fixtures(low)
+    drops, blocked, left = (Dropper(g.tri, r, ball), Dropper(faces, r, ball, inner=True)), g.fixtures(low), Left(g)
 
     def region(some: np.ndarray):
         """Where the axis is while the tool touches those faces: not over them, if it is a ball."""
@@ -186,21 +231,21 @@ def surface_finish(g, w) -> None:
         inside = shapely.contains_xy(patch, middle[:, 0], middle[:, 1])
         size = np.abs(n[inside] * g.area[mine][inside, None]).sum(axis=0)
         lying = bool(size[0] >= size[1])                         # rows up and down the slope: the scallops are lower
-        if not over_patch(g, w, patch, drops, low, step, lying) and inside.any():
+        if not over_patch(g, w, patch, drops, left, low, step, lying) and inside.any():
             missed.append(faces[np.flatnonzero(inside)[np.argmax(area[inside])]].mean(axis=0))
         aside = np.flatnonzero(inside & (lean[:, 1 if lying else 0] > STEEP))       # they go down from one row to the next: across too
         for bit in polygons(region(aside)) if len(aside) else []:
             here = aside[shapely.contains_xy(bit, middle[aside, 0], middle[aside, 1])]
             still = float(np.percentile(lean[here, 0 if lying else 1], 90)) if len(here) else 0.0
-            over_patch(g, w, bit, drops, low, step / min(FINER, math.hypot(1, still)), not lying)
+            over_patch(g, w, bit, drops, left, low, step / min(FINER, math.hypot(1, still)), not lying)
     for at in missed:
         g.say("not_reached", "info" if w.moves else "warning",
-              f"The {g.tool.d_mm:g} mm tool does not get down to this sloped or curved face.",
-              f"La herramienta de {g.tool.d_mm:g} mm no baja hasta esta cara inclinada o curva.", at)
+              "The {d} mm tool does not get down to this sloped or curved face.",
+              "La herramienta de {d} mm no baja hasta esta cara inclinada o curva.", at, d=g.tool.d_mm)
 
 
-def over_patch(g, w, region, drops: tuple, low: float, step: float, lying: bool) -> bool:
-    """Row by row. False if the tool does not touch those faces anywhere: something higher is in its way."""
+def over_patch(g, w, region, drops: tuple, left: Left, low: float, step: float, lying: bool) -> bool:
+    """Row by row, and as many times as it takes. False if the tool does not touch those faces anywhere: something higher is in its way."""
     x0, y0, x1, y1 = region.bounds
     a0, a1, b0, b1 = (x0, x1, y0, y1) if lying else (y0, y1, x0, x1)
     count, lines = max(1, math.ceil((b1 - b0) / step)), []
@@ -212,10 +257,40 @@ def over_patch(g, w, region, drops: tuple, low: float, step: float, lying: bool)
         lines += sorted(cut, key=lambda p, row=row: row.project(Point(p.coords[0])))
     if not lines:
         return False
-    fine, (drop, mine), blocked = math.sqrt(8 * g.r * CHORD), drops, g.fixtures(low)
-    runs = [path for _, path in over_surface(drop, lines, low, fine, mine)]
-    done, last, short = [], None, []
-    ways = joined(drop, [(p[-1], q[0]) for p, q in zip(runs, runs[1:])], low, fine, blocked, LINK * g.tool.d_mm)
+    fine, (drop, mine), ap = math.sqrt(8 * g.r * CHORD), drops, g.op.ap_mm or math.inf
+    runs = [dense(path, 0.5) for _, path in over_surface(drop, lines, low, fine, mine)]
+    deep = [left.over(path) for path in runs]
+    most = max((d.max() for d in deep), default=0.0)
+    for k in range(0 if most <= SPARE * ap else math.ceil(most / ap) - 1, 0, -1):                   # each time what is left over k passes
+        some = [path[a:b] + (0, 0, k * ap) for path, d in zip(runs, deep) for a, b in stretches(path, d > k * ap)]
+        go_over(g, w, some, k * ap, drop, left, low, fine, step)
+        deep = [left.over(path) for path in runs]
+    go_over(g, w, runs, 0.0, drop, left, low, fine, step)
+    return bool(runs)
+
+
+def stretches(path: np.ndarray, some: np.ndarray) -> list:
+    """[(from, to)] of the points marked in a path, and those up to AROUND mm before and after."""
+    along = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path[:, :2], axis=0).T))])
+    out = []
+    for run in np.split(np.flatnonzero(some), np.flatnonzero(np.diff(np.flatnonzero(some)) > 1) + 1) if some.any() else []:
+        a, b = np.searchsorted(along, along[run[0]] - AROUND), np.searchsorted(along, along[run[-1]] + AROUND, side="right")
+        if out and a <= out[-1][1]:
+            a = out.pop()[0]
+        out.append((int(a), int(b)))
+    return [(a, b) for a, b in out if b - a > 1]
+
+
+def go_over(g, w, runs: list, lift: float, drop: Dropper, left: Left, low: float, fine: float, step: float) -> None:
+    """The rows one after another, `lift` over the face. None goes down into more than `ap_mm`: what cannot be begun is left as it is."""
+    done, last, short, blocked, most = [], None, [], g.fixtures(low), SPARE * (g.op.ap_mm or math.inf)
+
+    def links(pairs: list, longest: float) -> list:
+        ways = joined(drop, [(a - (0, 0, lift), b - (0, 0, lift)) for a, b in pairs], low, fine, blocked, longest)
+        ways = [None if way is None else way + (0, 0, lift) for way in ways]
+        return [None if way is None or (len(way) and left.over(way).max() > most) else way for way in ways]
+
+    ways = links([(p[-1], q[0]) for p, q in zip(runs, runs[1:])], LINK * g.tool.d_mm)
     for again in (False, True):                              # the short ones that have to wait for those beside them go at the end
         for k, path in enumerate(short if again else runs):
             start, gap = path[0], math.inf
@@ -224,18 +299,18 @@ def over_patch(g, w, region, drops: tuple, low: float, step: float, lying: bool)
                 been = np.concatenate(done if again else done[-RECENT:])
                 gaps = np.hypot(*(been[:, :2] - start[:2]).T)
                 near, gap = been[int(np.argmin(gaps))], float(gaps.min())
-                link = joined(drop, [(near, start)], low, fine, blocked, 2.1 * step)[0]
+                link = links([(near, start)], 2.1 * step)[0]
                 if link is not None:
                     w.approach(*near)
                     w.feed(*near, w.f_down)
-            if link is None and not come_down(g, w, path, again and gap > 1.5 * step):
+            if link is None and not come_down(g, w, path, left, again and gap > 1.5 * step):
                 short += [] if again else [path]
                 continue
             for x, y, z in path if link is None else [*link, *path]:
                 w.feed(x, y, z)
-            done.append(dense(path, step / 2))
+            left.cut(path)
+            done.append(path)
             last = path
-    return bool(runs)
 
 
 def dense(path: np.ndarray, step: float) -> np.ndarray:
@@ -264,11 +339,11 @@ def joined(drop: Dropper, pairs: list, low: float, fine: float, blocked, longest
     return out
 
 
-def come_down(g, w, path: np.ndarray, tell: bool) -> bool:
+def come_down(g, w, path: np.ndarray, left: Left, tell: bool) -> bool:
     """To the beginning of a row; if there is much material over it, there and back along the row itself. False if it is too short."""
     x, y, z = path[0]
     travel = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(path[:, :2], axis=0).T))])
-    top = max(w.height_under(x, y), z)
+    top = z + max(float(left.over(path[:1])[0]), 0.0)
     straight = top - z < FALL or g.op.entry == "plunge"
     if not straight and travel[-1] < 1.0:
         if tell:

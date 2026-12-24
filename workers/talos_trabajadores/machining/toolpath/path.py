@@ -12,6 +12,7 @@ from ..model import Move
 from .ground import AIR, SIDE_AIR, TOUCH, disc
 
 RAMP_DEG = 3.0          # if the operation does not say
+SKIN = 0.3              # mm on a wall that may be cut at any depth: what a wider tool, or roughing, leaves on it
 FAR = 30.0              # a link longer than this is quicker by going up
 
 
@@ -85,6 +86,16 @@ class Writer:
     def height_under(self, x: float, y: float) -> float:
         """Of the material right under the tool."""
         return self.g.height(disc(x, y, self.g.probe))
+
+    def layers(self, line, z: float) -> list:
+        """The heights to go along a line at, down to z, so that no pass is deeper than `ap_mm`: only z, if there is no more than that over
+        it. The skin of a wall does not count."""
+        ap, under = self.op.ap_mm, line.buffer(max(self.g.r - SKIN, self.g.r / 2))
+        if not ap or self.g.free(under, z + 1.1 * ap):
+            return [z]
+        top = self.g.height(under)
+        n = max(1, math.ceil((top - z) / ap - 1e-6))
+        return [top - (top - z) * k / n for k in range(1, n + 1)]
 
     def clear_to(self, x: float, y: float, z: float, forbidden, step: float = 0.0) -> bool:
         """Can it go straight at z from where it is, without coming near the part and with nothing to cut but a step of `step`?"""

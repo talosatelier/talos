@@ -11,8 +11,8 @@ from scipy.sparse.csgraph import connected_components
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
-from .clear import down, limits, pieces, side, start_height, tangent
-from .ground import EPS, SLACK, grow, polygons, rings
+from .clear import SLIVER, down, limits, pieces, side, start_height, tangent
+from .ground import EPS, SLACK, grow, opened, polygons, rings
 from .path import turned
 
 LEAD = (0.5, 0.3, 0.15)     # radius of the arc it comes in by, in diameters
@@ -64,7 +64,7 @@ def along_wall(g, w, line, z: float, forbidden) -> None:
             w.feed(*begin, z, w.f_down)
         else:
             top = start_height(w, *begin, z, arc_line(cx, cy, r, 0, 2 * math.pi))
-            w.circle(cx, cy, math.ceil((top - z) / (2 * math.pi * r * w.slope)), z, ccw, w.f_ramp)
+            w.circle(cx, cy, math.ceil((top - z) / min(2 * math.pi * r * w.slope, g.op.ap_mm or math.inf)), z, ccw, w.f_ramp)
         w.arc(ccw, *line.coords[0][:2], z, cx, cy)
     else:
         line = down(w, line, z, forbidden)
@@ -95,6 +95,7 @@ def in_turn(w, lines: list):
 def contour_finish(g, w, inside: bool) -> None:
     """The walls, every `ap_mm` at most. A wall that ends between two levels is finished at its own height, after the lower level."""
     op, (top, low) = g.op, limits(g)
+    top = max(top, g.highest())
     n = max(1, math.ceil((top - low) / (op.ap_mm or top - low or 1) - 1e-6))
     outer = grow(g.silhouette(), g.r + op.leave_side_mm + SLACK)
     outer = unary_union([LineString(p.exterior.coords) for p in polygons(outer)]).buffer(0.02) if inside else Polygon()
@@ -109,15 +110,19 @@ def contour_finish(g, w, inside: bool) -> None:
                     continue
                 part = ring if deeper is None else ring.difference(deeper.boundary.buffer(0.02))
                 part = part.difference(outer) if inside else part
-                if part.intersection(blocked).length > 0.5:
-                    p = part.intersection(blocked).representative_point()
-                    g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this wall.",
-                          "Una brida o una mordaza no deja llegar a esta pared.", (p.x, p.y, h))
+                kept = part.intersection(blocked)
+                if kept.length > 0.5:
+                    left = polygons(g.remains(g.alone(kept.buffer(g.r).difference(g.part_above(h - op.leave_floor_mm)), h), h))
+                    if left:                                        # and not where the other setup had already made the wall
+                        p = max(left, key=lambda q: q.area).representative_point()
+                        g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this wall.",
+                              "Una brida o una mordaza no deja llegar a esta pared.", (p.x, p.y, h))
                 part = part.difference(blocked)
                 lines += [ring] if part.length > ring.length - 1e-6 else [p for p in pieces(part) if p.length > 0.05]
             forbidden = unary_union([near, blocked])
             for line in in_turn(w, lines):
-                along_wall(g, w, line if side(g) > 0 else line.reverse(), h, forbidden)
+                for at in w.layers(line, h):
+                    along_wall(g, w, line if side(g) > 0 else line.reverse(), at, forbidden)
             covered = near.buffer(-(g.r + op.leave_side_mm + SLACK))
             part = g.part_above(h - op.leave_floor_mm).buffer(op.leave_side_mm)
             g.not_reached(g.alone(covered.difference(part), h), part, h, "warning")
@@ -126,12 +131,13 @@ def contour_finish(g, w, inside: bool) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------- cutting the part out
-def tab_places(ring, count: int, width: float) -> list:
-    """Where along the line the tabs go: evenly, each moved to the straightest place nearby."""
+def tab_places(ring, count: int, width: float, between: float) -> list:
+    """Where along the line the tabs go: evenly, each moved to the straightest place nearby, and never nearer to the next than
+    `between`."""
     out, gap = [], ring.length / count
     for i in range(count):
         best = (-1.0, 0.0)
-        for move in np.linspace(0, gap / 4, 13):
+        for move in np.linspace(0, min(gap / 4, (gap - width - between) / 2), 13):
             for d in ((i + 0.5) * gap + move, (i + 0.5) * gap - move):
                 a, b = ring.interpolate((d - width / 2) % ring.length), ring.interpolate((d + width / 2) % ring.length)
                 straight = round(a.distance(b) / width, 3)
@@ -142,7 +148,7 @@ def tab_places(ring, count: int, width: float) -> list:
 
 
 def cutout(g, w) -> None:
-    """Around the part, going down all the time, `ap_mm` per lap at most, to under it. The tabs are gone over."""
+    """Around the part, `ap_mm` per lap at most, to under it. The tabs are gone over."""
     op, (top, low) = g.op, limits(g)
     outline = grow(g.part_above(low), g.r + op.leave_side_mm + SLACK)
     blocked, bottom = g.fixtures(low), float(g.tri[:, :, 2].min())
@@ -161,46 +167,47 @@ def cutout(g, w) -> None:
         g.cut(ring, high if tabs else low)
         covered = solid.buffer(-(g.r + op.leave_side_mm + SLACK))
         whole = unary_union([Polygon(q.exterior) for q in polygons(g.part_above(low))])
-        g.not_reached(covered.difference(whole), whole, low, "warning")
+        g.not_reached(opened(g.material(covered.difference(whole), low), SLIVER), whole, low, "warning")
 
 
 def with_tabs(g, ring, wanted: dict) -> tuple:
-    """The line, begun half way between two tabs, and where along it each tab begins and ends: [(from, to)]."""
+    """The line, begun where the last tab ends, and where along it each tab begins and ends: [(from, to)]."""
     width = wanted["width_mm"] + g.tool.d_mm
     count = min(int(wanted["count"]), int(ring.length / (width + 2 * g.tool.d_mm)))
     if count < wanted["count"]:
-        g.say("fewer_tabs", "warning", f"Only {count} tabs fit around the part.", f"Alrededor de la pieza solo caben {count} puentes.")
+        g.say("fewer_tabs", "warning", "Only {n} tabs fit around the part.", "Alrededor de la pieza solo caben {n} puentes.", n=count)
     if not count:
         return ring, []
-    places = tab_places(ring, count, width)
-    begin = (places[-1] + (places[0] + ring.length - places[-1]) / 2) % ring.length
-    return turned(ring, begin), sorted(((t - begin) % ring.length - width / 2, (t - begin) % ring.length + width / 2) for t in places)
+    places = tab_places(ring, count, width, g.tool.d_mm)
+    begin = places[-1] + width / 2
+    return turned(ring, begin), [((t - begin) % ring.length - width / 2, (t - begin) % ring.length + width / 2) for t in places]
 
 
 def around(w, ring, top: float, low: float, high: float, tabs: list) -> None:
-    """Laps along a closed line, going down all the time from `top`, and a last one at `low`. Over a tab it goes at `high`; after
-    it, down by a slope as long as the radius of the tool."""
-    r, size = w.g.r, ring.length
-    fall = min(w.slope, (w.op.ap_mm or top - low) / size)
-    landing = (top - low) / fall
+    """Laps along a closed line, going down all the time from `top`, and a last one level, at `low`. With tabs that one is at `high`, and
+    from there on only what is between them is cut, level by level: into each stretch it goes down where it has already been, and then
+    there and back along the stretch itself."""
+    size, ap = ring.length, w.op.ap_mm or math.inf
+    flat = min(high, top) if tabs else low
+    laps = math.ceil((top - flat) / min(w.slope * size, ap) - 1e-9)
     own = np.cumsum(np.hypot(*np.diff(np.asarray(ring.coords)[:, :2], axis=0).T))
-    marks = {*own[:-1].tolist(), size, *(m for a, b in tabs for m in (a, b, b + r))}
-    stops = sorted({s for lap in range(math.ceil((landing + size) / size)) for s in (lap * size + m for m in marks)
-                    if s < landing + size} | {landing, landing + size})
-
-    def over(s: float, after: bool) -> float:
-        for a, b in tabs:
-            if a + 1e-7 < s <= b + 1e-7 or (after and abs(s - a) <= 1e-7):
-                return high
-            if b < s < b + r:
-                return high - (high - low) * (s - b) / r
-        return low
-
-    for s in stops:
-        lap = s - math.floor((s - 1e-7) / size) * size
-        q, z = ring.interpolate(lap), max(low, top - s * fall)
-        w.feed(q.x, q.y, max(z, over(lap, False)), w.f_ramp if s < landing else w.f)
-        w.feed(q.x, q.y, max(z, over(lap, True)))
+    for k in range(laps):
+        for s, (x, y) in zip(own, np.asarray(ring.coords)[1:, :2]):
+            w.feed(x, y, top - (top - flat) * (k + s / size) / laps, w.f_ramp)
+    w.follow(ring, flat)
+    if not tabs:
+        return
+    levels = max(1, math.ceil((flat - low) / ap - 1e-6))
+    ends = [0.0, *(b for _, b in tabs)]
+    between = [(substring(ring, a, b), substring(ring, b, c)) for a, (b, c) in zip(ends, tabs)]
+    for k in range(levels):
+        before, z = flat - (flat - low) * k / levels, flat - (flat - low) * (k + 1) / levels
+        for stretch, tab in between:
+            w.feed(*stretch.coords[0], before, w.f_down)
+            w.ramp(stretch, before, z)
+            w.follow(stretch, z)
+            w.feed(*stretch.coords[-1], flat)
+            w.follow(tab, flat)
 
 
 # ---------------------------------------------------------------------------------------------------- edges

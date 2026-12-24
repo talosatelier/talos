@@ -6,9 +6,13 @@ the metal to itself. The rest of it is taken off the depth and the width. Only t
 out of what is published, and then `limited_by` says which limit. The dict has the names of `Operation`, and each step of the sum in
 `formulas`: kL is what the overhang takes off, kr the stiffness, kp the depth, kh what a thin chip gives back, kf what the feed could not
 give and the depth does; a ₀ is what the table says and a ₁ the least that is published.
+No step asks for more power than reaches the tool: a mill goes less deep, and a drill feeds less and then turns slower, among what is
+published. What does not fit even so is said (`over_power`), and it is an error if it is more than the whole motor.
 None: nobody publishes figures for that (drilling MDF), or the machine cannot do it (reaming at 10 000 rpm).
 
-What is ours and not of a source: `SHAFT`, `SCALLOP`, `NEAR`, `DEEP`, `RUBS`, and where to begin inside a published range (`start`)."""
+What is ours and not of a source: `SHAFT`, `DIMPLE`, `SCALLOP`, `NEAR`, `DEEP`, `RUBS`, and where to begin inside a published range
+(`start`). Ours too, that a spindle gives the same power at any speed: at few turns most of them give less. So where the power does not
+reach, nobody is told to turn slower, which does not lower the torque a drill asks for, but to feed less."""
 
 from __future__ import annotations
 
@@ -21,12 +25,14 @@ from ..comun.demostracion import Fallo, PeticionMala
 from .model import Machine, Notice, Text, Tool
 
 SHAFT = 0.7             # of the power on the label that is counted on at the tool
+DIMPLE = 0.4                # of the diameter of the drill, the narrowest dimple that guides it: wider than its chisel edge. Ours
 SCALLOP = {"final": 0.01, "fast": 0.05}     # mm of ridge a ball nose leaves between two rows
 NEAR = 0.10             # a diameter this much out of a published range is taken as its end
 DEEP = 1.0              # x D: no finishing pass goes deeper, whatever the makers say of theirs
 RUBS = 1.1              # from this many times the published cutting speed on, it is said
 MILLS = ("face", "rough", "floor_finish", "contour_finish", "surface_finish", "bore", "cutout")
-OPENS = ("face", "rough", "cutout", "bore")             # they open their way at full width: the figures are those of a slot
+# they open their way at full width: the figures are those of a slot. The first row of a ball does too, where the roughing left more
+OPENS = ("face", "rough", "cutout", "bore", "surface_finish")
 NAMES = {"flat": ("end_mill", "any"), "o_flute": ("single_flute", "any"), "ball": ("ball_nose",),
          "face_mill": ("face_mill_insert", "surfacing_bit")}
 STEP = {"rpm": 100, "feed_mm_min": 10, "plunge_mm_min": 10, "ap_mm": 0.05, "ae_mm": 0.1, "peck_mm": 0.5}
@@ -36,6 +42,8 @@ NAME = {"rpm": ("Spindle speed", "Giro del husillo"), "feed_mm_min": ("Feed", "A
         "ae_mm": ("Width of cut", "Ancho de pasada"), "peck_mm": ("Peck", "Picada"),
         "leave_side_mm": ("Left on the walls", "Material que se deja en las paredes"),
         "leave_floor_mm": ("Left on the floor", "Material que se deja en el suelo")}
+NO_POWER = ("No published figures were found for the power this step takes: it is not calculated.",
+            "No se han encontrado cifras publicadas de la potencia que pide este paso: no se calcula.")
 
 
 @functools.lru_cache(maxsize=1)
@@ -205,8 +213,8 @@ def _deep(row: dict, xd: float) -> float:
 def _near(value: float, steps, fits) -> float:
     """The roundest number beside it that is still among what is published; if none is, the one under it."""
     for step in steps:
-        for v in (math.floor(value / step + 1e-6) * step, math.ceil(value / step - 1e-6) * step):
-            v = round(v, 3)
+        k = math.floor(value / step + 1e-6)
+        for v in (round(k * step, 3), round((k + 1) * step, 3)):
             if v > 0 and fits(v):
                 return v
     return max(1.0, math.floor(value / steps[0] + 1e-6) * steps[0])
@@ -274,6 +282,24 @@ class Sum:
         self.cite(data()["rules"]["router_rpm"]["source"])
         return table[high], f"min({wanted:.0f}, {table[high]})"
 
+    def no_power(self, en: str = "No cutting force is published for this material: the power it takes is not calculated.",
+                 es: str = "No hay fuerza de corte publicada para este material: no se calcula la potencia que pide.") -> None:
+        self.notices.append(notice("no_power_data", "info", en, es))
+
+    def stalls(self, p: float, advice: Text, cut: Text = Text("This cut", "Este corte")) -> None:
+        """What is said of a cut of `p` watts, whoever has chosen it."""
+        whole = self.machine.spindle_w
+        if round(p, 1) > whole:
+            self.notices.append(notice(
+                "over_power", "error", "{cut} asks for {p} W and your spindle has {w}: this machine cannot do it. {advice}",
+                "{cut} pide {p} W y tu husillo tiene {w}: esta máquina no puede hacerlo. {advice}", p=round(p), w=f"{whole:g} W",
+                advice=advice, cut=cut))
+        elif round(p, 1) > round(SHAFT * whole, 1) + 0.1:
+            self.notices.append(notice(
+                "over_power", "warning", "{cut} asks for {p} W and about {l} W reach the tool: the spindle may stall. {advice}",
+                "{cut} pide {p} W y a la herramienta llegan unos {l} W: el husillo se puede parar. {advice}", p=round(p),
+                l=round(SHAFT * whole), advice=advice, cut=cut))
+
     def surface_speed(self, d: float, n: float, published) -> float:
         vc = self.add("Vc", "π·D·n/1000", f"π × {d:.3g} × {n:g} / 1000", math.pi * d * n / 1000, "m/min")
         if published and vc > RUBS * published[1] and "rpm_min" in self.limited:
@@ -296,7 +322,8 @@ def parameters(kind: str, tool: Tool, material: str, machine: Machine, mode: str
         return own
     fixed = checked(overrides, own["editable"])
     out = of(kind, tool, material, machine, mode, geometry or {}, fixed)
-    return {**out, "editable": own["editable"], "limited_by": ["override"], "notices": out["notices"] + dangers(fixed, own["editable"])}
+    return {**out, "editable": own["editable"], "limited_by": ["override"],
+            "notices": out["notices"] + dangers(fixed, own["editable"]) + too_thick(out)}
 
 
 def checked(overrides: dict, editable: dict) -> dict:
@@ -319,12 +346,31 @@ def dangers(fixed: dict, editable: dict) -> list:
         if e["danger_above"] is not None and v > e["danger_above"] + 1e-9:
             out.append(notice("dangerous_value", "warning", en + ": {v} is over what is published ({lim}). The tool may break.",
                               es + ": {v} pasa de lo publicado ({lim}). La herramienta puede romperse.", v=v, lim=e["danger_above"]))
+        elif e["danger_below"] is not None and v < e["danger_below"] - 1e-9 and name == "rpm":
+            out.append(notice("dangerous_value", "warning",
+                              en + ": {v} is under the least for this cut ({lim}). Turning that slowly, the edge pushes instead of "
+                              "cutting.",
+                              es + ": {v} no llega al mínimo para este corte ({lim}). Con tan pocas vueltas, el filo empuja en vez de "
+                              "cortar.",
+                              v=v, lim=e["danger_below"]))
         elif e["danger_below"] is not None and v < e["danger_below"] - 1e-9:
             out.append(notice("dangerous_value", "warning",
                               en + ": {v} is under what is published ({lim}). The edge rubs and heats instead of cutting.",
                               es + ": {v} no llega a lo publicado ({lim}). El filo roza y calienta en vez de cortar.",
                               v=v, lim=e["danger_below"]))
     return out
+
+
+def too_thick(p: dict) -> list:
+    """Two values that are good each on its own may not be together: what counts is what each edge takes."""
+    most = p["ranges"].get("fz_mm", [0, math.inf])[1]
+    if p["fz_mm"] <= most + 1e-5:
+        return []
+    return [notice("dangerous_value", "warning",
+                   "At {n} rpm and {f} mm/min each edge takes {v} mm, and the most that is published is {hi}. The tool may break: raise "
+                   "the speed or lower the feed.",
+                   "Con {n} rpm y {f} mm/min, cada filo arranca {v} mm, y lo más que se publica son {hi}. La herramienta puede romperse: "
+                   "sube el giro o baja el avance.", n=p["rpm"], f=p["feed_mm_min"], v=p["fz_mm"], hi=most)]
 
 
 def limits(name: str, value: float, high: float, above: float | None = None, below: float | None = None,
@@ -337,14 +383,22 @@ def limits(name: str, value: float, high: float, above: float | None = None, bel
             "danger_below": math.floor(below * 1e4 + 1e-6) / 1e4 if below is not None and below > low else None}
 
 
+def turns(n: float, machine: Machine, published, d: float) -> dict:
+    """The entry of `rpm`. Without `danger_below`, the spindle does not go under what is published."""
+    lo, hi = (1000 * v / (math.pi * d) for v in published)
+    return limits("rpm", n, machine.rpm_max, hi, lo, machine.rpm_min)
+
+
 def _depth(s: Sum, kind, tool, material, mode, row, geometry, fixed) -> tuple:
     """(ap, the deepest that is published for this case)."""
     d, machine, chart = tool.d_mm, s.machine, hobby(material)
-    if kind in ("surface_finish", "floor_finish"):                                  # what the roughing left: not a choice
+    if kind == "floor_finish":                                                      # what the roughing left: not a choice
         ap = geometry.get("ap_mm", data()["rules"]["finishing_allowance_mm"]["range"][1])
         return ap, ap
     pair = [x * d for x in row["ap_xd"]] if row["ap_xd"] else row.get("ap_mm") or [0.5 * d, 0.5 * d]
     ap, deepest, source = start(pair, machine, mode), pair[1], row["source"]
+    if kind == "surface_finish" and pair[0] > 0:                                    # those of a ball are not for its full width
+        ap = pair[0]
     shallow = chart["ap_xd"][0] * d
     yields = machine.rigidity == "low" or (machine.kind == "router" and machine.rigidity != "high")
     if kind in OPENS and yields and deepest >= shallow:                            # it bends: the depth of the chart made for one that does
@@ -385,7 +439,8 @@ def _width(s: Sum, kind, tool, mode, long, geometry, fixed) -> float:
 
 def _mill(kind, tool, material, machine, mode, geometry, fixed) -> dict:
     rules, d, z = data()["rules"], tool.d_mm, max(tool.flutes, 1)
-    row, said = pick(material, tool, machine.kind, "face" if tool.kind == "face_mill" else "slot" if kind in OPENS else "finish")
+    use = "face" if tool.kind == "face_mill" else "rough" if kind == "surface_finish" else "slot" if kind in OPENS else "finish"
+    row, said = pick(material, tool, machine.kind, use)
     s, chart, long = Sum(machine, said), hobby(material), overhang(tool)
     mine = row is chart
     ap, deepest = _depth(s, kind, tool, material, mode, row, geometry, fixed)
@@ -412,7 +467,7 @@ def _mill(kind, tool, material, machine, mode, geometry, fixed) -> dict:
     # the chart of the hobby router already counts on a machine that bends
     stiff = 1.0 if mine else rules["rigidity"]["stability_factor_feed"][machine.rigidity]
     parts = [("fz₀", start((lo, hi), machine)), ("kr", stiff), ("kL", long["fz"]), ("kp", _deep(row, ap / d))]
-    if machine.rigidity != "low" and row["use"] != "finish" and ae < d / 2:
+    if machine.rigidity != "low" and row["use"] != "finish" and kind != "surface_finish" and ae < d / 2:
         parts.append(("kh", max(1.0, thinning(d, ae) / thinning(d, max((row["ae_xd"] or [0.5])[0] * d, 1e-3)))))
         s.cite(rules["chip_thinning"]["source"])
     asked, used = min(math.prod(p[1] for p in parts), hi), [p for p in parts if p[0] == "fz₀" or abs(p[1] - 1) > 1e-9]
@@ -421,7 +476,7 @@ def _mill(kind, tool, material, machine, mode, geometry, fixed) -> dict:
     if fz > asked + 1e-9:
         formula, numbers = f"max({formula}, fz₁)", f"max({numbers}, {least:.4g})"
     s.add("fz", formula, numbers, fz, "mm")
-    if fz > asked + 1e-9 and kind not in ("floor_finish", "surface_finish") and "ap_mm" not in fixed:
+    if fz > asked + 1e-9 and kind != "floor_finish" and "ap_mm" not in fixed:
         ap = s.add("ap", "ap·kf", f"{ap:g} × {asked / fz:.2g}", max(LEAST["ap_mm"], math.floor(ap * asked / fz * 100 + 1e-6) / 100), "mm")
     s.cite(rules["rigidity"]["source"] if stiff < 1 else [], rules["stickout"]["source"] if min(long.values()) < 1 else [])
     if tool.stickout_mm > 4 * d:
@@ -455,10 +510,10 @@ def _mill(kind, tool, material, machine, mode, geometry, fixed) -> dict:
             "El acero no es recomendable en este router: el husillo gira demasiado para él y la estructura cede. Si lo intentas: muy poca "
             "profundidad, con refrigerante y con fresas de repuesto."))
     ap, power = _power(s, material, d, ap, ae, f, fz, vc, fixed, kind in OPENS)
-    editable = {"rpm": limits("rpm", n, machine.rpm_max, 1000 * vc_all[1] / (math.pi * wide), low=machine.rpm_min),
+    editable = {"rpm": turns(n, machine, vc_all, wide),
                 "feed_mm_min": limits("feed_mm_min", f, top, n * fz_all[1] * z * inner, n * fz_all[0] * z * inner),
                 "plunge_mm_min": limits("plunge_mm_min", down, machine.plunge_max_mm_min, f)}
-    if kind not in ("floor_finish", "surface_finish"):
+    if kind != "floor_finish":
         editable["ap_mm"] = limits("ap_mm", ap, tool.flute_length_mm or 3 * d, deepest)
     if kind in ("face", "rough", "floor_finish", "surface_finish"):
         editable["ae_mm"] = limits("ae_mm", ae, 0.95 * d, rules["pocket_stepover_xd"]["range"][1] * d)
@@ -474,9 +529,7 @@ def _power(s: Sum, material, d, ap, ae, f, fz, vc, fixed, opens: bool) -> tuple:
     """(ap, W). The depth goes down until the widest cut of the operation fits in the spindle; one the person has fixed does not."""
     m, machine = data()["materials"][material], s.machine
     if m["kc11_n_mm2"] is None:
-        s.notices.append(notice("no_power_data", "info",
-                                "No cutting force is published for this material: the power it takes is not calculated.",
-                                "No hay fuerza de corte publicada para este material: no se calcula la potencia que pide."))
+        s.no_power()
         return ap, None
 
     def chip(width: float) -> tuple:
@@ -485,14 +538,14 @@ def _power(s: Sum, material, d, ap, ae, f, fz, vc, fixed, opens: bool) -> tuple:
         return h, m["kc11_n_mm2"] * h ** -m["mc"]
     widest, limit = d if opens else ae, SHAFT * machine.spindle_w
     most = ap * widest * f * chip(widest)[1] / 60000
-    if most > limit and "ap_mm" in fixed:
-        s.notices.append(notice("over_power", "warning", "This cut asks for {p} W and about {l} W reach the tool: the spindle may stall.",
-                                "Este corte pide {p} W y a la herramienta llegan unos {l} W: el husillo se puede parar.",
-                                p=round(most), l=round(limit)))
-    elif most > limit:
-        ap = max(LEAST["ap_mm"], math.floor(ap * limit / most * 100) / 100)
+    if most > limit and "ap_mm" not in fixed:
+        less = max(LEAST["ap_mm"], math.floor(ap * limit / most * 100) / 100)
         s.limit("power")
-        s.add("ap", "ap·Pmax/P", f"{SHAFT:g} × {machine.spindle_w:g} W / {most:.0f} W", ap, "mm")
+        s.add("ap", "ap·Pmax/P", f"{ap:g} × {SHAFT:g} × {machine.spindle_w:g} W / {most:.0f} W", less, "mm")
+        ap, most = less, most * less / ap
+    s.stalls(most, Text("Lower the depth of cut or the feed.", "Baja la profundidad de pasada o el avance."),
+             Text(*(("At the full width of the tool, this cut", "A todo el ancho de la herramienta, este corte") if widest > ae + 1e-6
+                    else ("This cut", "Este corte"))))
     h, kc = chip(ae)
     s.add("kc", "kc1.1·hm^−mc", f"{m['kc11_n_mm2']} × {h:.4f}^−{m['mc']:g}", kc, "N/mm²", m["kc_source"])
     p = s.add("P", "ap·ae·F·kc/60000", f"{ap:g} × {ae:g} × {f:g} × {kc:.0f} / 60000", ap * ae * f * kc / 60000, "W")
@@ -501,9 +554,9 @@ def _power(s: Sum, material, d, ap, ae, f, fz, vc, fixed, opens: bool) -> tuple:
 
 
 # ---------------------------------------------------------------------------------------------------- along the axis
-def _table(material: str, kind: str, tool: Tool) -> tuple:
-    """(row, whether it is of what the tool is made of) for drilling or spotting: the main one or, if the diameter is not in it, an
-    alternative that has it."""
+def _tables(material: str, kind: str, tool: Tool) -> tuple:
+    """(rows, whether they are of what the tool is made of) for drilling or spotting: the main one and its alternatives, those that have
+    its diameter; if none has, the main one."""
     m = data()["materials"][material]
     of = m["drilling"] if kind == "drill" else m["chamfering"]["spot_drill"] or {}
     mine = "carbide" if tool.material == "carbide" else "hss"
@@ -511,15 +564,24 @@ def _table(material: str, kind: str, tool: Tool) -> tuple:
         row = of.get(name)
         if row and row["f_mm_rev"]:
             every = (row, *row.get("alternatives", []))
-            return next((r for r in every if at_diameter(r["f_mm_rev"], tool.d_mm)[2]), row), name == mine
-    return None, False
+            return [r for r in every if at_diameter(r["f_mm_rev"], tool.d_mm)[2]] or [row], name == mine
+    return [], False
 
 
 def _axial(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
-    rules, d, z = data()["rules"], tool.d_mm, max(tool.flutes, 1)
-    row, own = _table(material, kind, tool)
-    if row is None:
+    """With the first row that fits in the spindle; if none does, with the one that asks for least. What the person changes does not change
+    the row."""
+    rows, own = _tables(material, kind, tool)
+    tried = [(_along(row, own, kind, tool, material, machine, geometry, {}), row) for row in rows]
+    if not tried:
         return None
+    fits = [x for x in tried if all(n.code != "over_power" for n in x[0]["notices"])]
+    p, row = fits[0] if fits else min(tried, key=lambda x: x[0]["power_w"])
+    return _along(row, own, kind, tool, material, machine, geometry, fixed) if fixed else p
+
+
+def _along(row: dict, own: bool, kind, tool, material, machine, geometry, fixed) -> dict:
+    rules, d, z = data()["rules"], tool.d_mm, max(tool.flutes, 1)
     s, (lo, hi, inside), (vc_all, more) = Sum(machine), at_diameter(row["f_mm_rev"], d), _with_routers(
         row["vc_m_min"], material, tool, machine.kind, d)
     if not own:
@@ -542,17 +604,32 @@ def _axial(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
         s.limit("plunge_max")
         if "rpm" not in fixed:
             n = s.slower(top / turn, "Fmax/f", f"{top:g} / {turn:.4g}")
+    m = data()["materials"][material]
+    across = min(geometry.get("d_mm", d), d) if kind == "spot" else d                 # a dimple may be narrower than its tool
+    cut = _Drilling(m, across, tool.tip_angle_deg or 118) if m["kc11_n_mm2"] else None
+    if cut and "feed_mm_min" not in fixed:
+        n, turn, top = _that_fits(s, cut, n, turn, top, lo, vc_all, d, "rpm" in fixed)
     f = fixed.get("feed_mm_min") or _feed(n * turn, top, n * z, lo / z, hi / z)
     turn = f / n
+    if cut and geometry.get("whole_mm", across) > across:
+        whole, least, most = geometry["whole_mm"], DIMPLE * geometry["drill_mm"], geometry["guide_mm"]
+        asked = _Drilling(m, whole, tool.tip_angle_deg or 118).watts(n, turn)
+        s.limit("power")
+        s.add("d₁", "min(max(d₀·√(Pmax/P), k₁·D), k₂·D)",
+              f"min(max({whole:.4g} × √({SHAFT * machine.spindle_w:g} W / {asked:.0f} W), {least:.4g}), {most:.4g})", across, "mm")
     s.add("F", "n·f", f"{n:g} × {turn:.4g}", f, "mm/min")
     vc = s.surface_speed(d, n, vc_all)
-    power, m = None, data()["materials"][material]
-    if kind == "drill" and m["kc11_n_mm2"]:
-        h = turn / 2 * math.sin(math.radians((tool.tip_angle_deg or 118) / 2))
-        kc = m["kc11_n_mm2"] * h ** -m["mc"]
+    power = None
+    if cut:
+        h, kc, there = cut.thickness(turn), cut.force(turn), vc * across / d
         s.add("kc", "kc1.1·h^−mc", f"{m['kc11_n_mm2']} × {h:.4f}^−{m['mc']:g}", kc, "N/mm²", m["kc_source"])
-        power = round(s.add("P", "f·Vc·D·kc/240", f"{turn:.4g} × {vc:.0f} × {d:g} × {kc:.0f} / 240", turn * vc * d * kc / 240, "W"), 1)
-    editable = {"rpm": limits("rpm", n, machine.rpm_max, 1000 * vc_all[1] / (math.pi * d), low=machine.rpm_min),
+        power = round(s.add("P", "f·Vc·D·kc/240", f"{turn:.4g} × {there:.0f} × {across:g} × {kc:.0f} / 240", cut.watts(n, turn), "W"), 1)
+        s.stalls(power, Text("Do it in two goes, first with a thinner drill, or lower the feed.",
+                             "Hazlo en dos veces, primero con una broca más fina, o baja el avance.") if kind == "drill" else
+                 Text("Lower the feed.", "Baja el avance."))
+    else:
+        s.no_power()
+    editable = {"rpm": turns(n, machine, vc_all, d),
                 "feed_mm_min": limits("feed_mm_min", f, top, n * hi, n * lo)}
     peck = 0.0
     if kind == "drill":
@@ -564,6 +641,49 @@ def _axial(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
             "ae_mm": 0.0, "strategy": "none", "ramp_deg": 0.0, "peck_mm": peck, "limited_by": s.limited,
             "ranges": {"vc_m_min": [round(x, 1) for x in vc_all], "fz_mm": [round(lo / z, 5), round(hi / z, 5)]}, "formulas": s.formulas,
             "sources": s.sources, "power_w": power, "editable": editable, "notices": s.notices}
+
+
+def dimple(tool: Tool, material: str, machine: Machine, wide: float, drill: float) -> float:
+    """The widest dimple, up to `wide`, that the spindle drives at the speed and the feed that are published: what it asks for goes with the
+    square of the width. Never under what guides the `drill` that comes behind."""
+    p, reaches = parameters("spot", tool, material, machine, geometry={"d_mm": wide}), SHAFT * machine.spindle_w
+    if not p or not p["power_w"] or p["power_w"] <= reaches:
+        return wide
+    return min(wide, max(math.floor(20 * wide * math.sqrt(reaches / p["power_w"])) / 20, round(DIMPLE * drill, 3)))
+
+
+class _Drilling:
+    """What a drill asks for, by how fast it turns and how far it goes in each turn."""
+    def __init__(self, material: dict, d: float, tip: float):
+        self.kc11, self.mc, self.d, self.sine = material["kc11_n_mm2"], material["mc"], d, math.sin(math.radians(tip / 2))
+
+    def thickness(self, turn: float) -> float:
+        return turn / 2 * self.sine
+
+    def force(self, turn: float) -> float:
+        return self.kc11 * self.thickness(turn) ** -self.mc
+
+    def watts(self, n: float, turn: float) -> float:
+        return turn * (math.pi * self.d * n / 1000) * self.d * self.force(turn) / 240
+
+
+def _that_fits(s: Sum, cut: _Drilling, n: float, turn: float, top: float, least: float, vc_all, d: float, turning: bool) -> tuple:
+    """(n, mm/rev, feed it may not pass) that the spindle can drive: first less feed and then, unless the speed is fixed (`turning`),
+    slower; never under what is published."""
+    limit, asked = SHAFT * s.machine.spindle_w, cut.watts(n, turn)
+    if asked <= limit:
+        return n, turn, top
+    s.limit("power")
+    if turn > least:
+        k = 1 / (1 - cut.mc)
+        turn = s.add("f", "max(f·(Pmax/P)^k, f₁)", f"max({turn:.4g} × ({limit:g} W / {asked:.0f} W)^{k:.3g}, {least:.4g})",
+                     max(turn * (limit / asked) ** k, least), "mm/rev")
+        asked = cut.watts(n, turn)
+        if turn > least:
+            return n, turn, min(top, n * turn)
+    if not turning and asked > limit and n > 1000 * vc_all[0] / (math.pi * d) + 1:
+        n = s.spindle(n * limit / asked, f"{n:g} × {limit:g} W / {asked:.0f} W", formula="n·Pmax/P", d=d, published=vc_all)
+    return n, turn, top
 
 
 def _peck(s: Sum, material: str, d: float, depth: float) -> float:
@@ -602,6 +722,7 @@ def _tap(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
     n = fixed.get("rpm", n)
     f = round(s.add("F", "n·p", f"{n:g} × {pitch:g}", n * pitch, "mm/min"), 3)
     vc = s.surface_speed(tool.d_mm, n, vc_all)
+    s.no_power(*NO_POWER)
     return {"rpm": n, "feed_mm_min": f, "plunge_mm_min": f, "vc_m_min": round(vc, 1), "fz_mm": 0.0, "ap_mm": 0.0, "ae_mm": 0.0,
             "strategy": "none", "ramp_deg": 0.0, "peck_mm": 0.0, "limited_by": s.limited, "ranges": {"vc_m_min": list(vc_all)},
             "formulas": s.formulas,
@@ -610,10 +731,10 @@ def _tap(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
 
 def _ream(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
     """No source we have read gives figures for reaming: the most careful ones there are for a tool that goes in along its axis."""
-    found, (table, _) = _slow(tool, material, machine), _table(material, "drill", tool)
-    if found is None or table is None:
+    found, (tables, _) = _slow(tool, material, machine), _tables(material, "drill", tool)
+    if found is None or not tables:
         return None
-    wanted, row = found
+    (wanted, row), table = found, tables[0]
     s = Sum(machine, [notice(
         "no_reaming_data", "warning",
         "No published figures for reaming were found: these are the speed of a tap and the lowest feed of a drill. Look up those of the "
@@ -625,6 +746,7 @@ def _ream(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
     f = fixed.get("feed_mm_min", max(1.0, math.floor(min(n * turn, machine.plunge_max_mm_min))))
     s.add("F", "n·f", f"{n:g} × {turn:.4g}", f, "mm/min", table["source"])
     vc = s.surface_speed(tool.d_mm, n, None)
+    s.no_power(*NO_POWER)
     return {"rpm": n, "feed_mm_min": f, "plunge_mm_min": f, "vc_m_min": round(vc, 1), "fz_mm": round(f / n / max(tool.flutes, 1), 5),
             "ap_mm": 0.0, "ae_mm": 0.0, "strategy": "none", "ramp_deg": 0.0, "peck_mm": 0.0, "limited_by": s.limited, "ranges": {},
             "formulas": s.formulas,
@@ -657,11 +779,12 @@ def _bevel(kind, tool, material, machine, mode, geometry, fixed) -> dict | None:
     down = max(1.0, math.floor(min(f * chart["plunge_mm_min"] / chart["feed_mm_min"], machine.plunge_max_mm_min)))
     down = fixed.get("plunge_mm_min", down)
     s.cite(chart["source"])
+    s.no_power(*NO_POWER)
     return {"rpm": n, "feed_mm_min": f, "plunge_mm_min": down, "vc_m_min": round(vc, 1), "fz_mm": round(fz, 5),
             "ap_mm": geometry.get("ap_mm", 0.0), "ae_mm": geometry.get("ae_mm", 0.0), "strategy": "climb",
             "ramp_deg": rules["ramp"]["angle_deg"][0], "peck_mm": 0.0, "limited_by": s.limited,
             "ranges": {"vc_m_min": [round(x, 1) for x in vc_all], "fz_mm": [round(lo, 5), round(hi, 5)]},
             "formulas": s.formulas, "sources": s.sources, "power_w": None, "notices": s.notices,
-            "editable": {"rpm": limits("rpm", n, machine.rpm_max, 1000 * vc_all[1] / (math.pi * d), low=machine.rpm_min),
+            "editable": {"rpm": turns(n, machine, vc_all, d),
                          "feed_mm_min": limits("feed_mm_min", f, machine.feed_max_mm_min, n * hi * z, n * lo * z),
                          "plunge_mm_min": limits("plunge_mm_min", down, machine.plunge_max_mm_min, f)}}

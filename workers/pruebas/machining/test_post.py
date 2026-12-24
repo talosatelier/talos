@@ -1,4 +1,5 @@
 """G-code: what is written, what the linter refuses, and that what is read back is what was asked for."""
+import dataclasses
 import math
 import re
 import unittest
@@ -585,6 +586,23 @@ class ReadBack(unittest.TestCase):
         self.differs("G0 X33.000 Y20.000", "G0 X33.000 Y20.000\nG0 Z-4.000")
         self.differs("M5\nM9\nM30", "G0 X0.000\nM5\nM9\nM30")
         self.differs("X50.123", "X50.123 Z-2.100")
+
+    def test_a_move_too_short_to_be_written_does_not_take_the_line_of_the_next(self):
+        """The end of a ramp there and back, as it came out for a gear: 0.0001 mm down, slowly, and then back at the feed of the cut, to a
+        point 0.002 mm away. The first has no line; the file is right, and what is wrong in the second still counts."""
+        o = op("s1-rough-1", FLAT, feed_mm_min=3461.0)
+        for short in (f(65.4975, 74.896, -1.7438, 300.0), Move("cw", 65.4975, 74.8962, -1.7438, 300.0, 3.0, 0.0001)):
+            with self.subTest(short.kind):
+                moves = [r(65.5164, 74.3631, SAFE), f(65.5164, 74.3631, -1.7158, 300.0), f(65.4978, 74.8936, -1.7436, 3461.0),
+                         f(65.4975, 74.896, -1.7437, 3461.0), short, f(65.4978, 74.8936, -1.7438, 3461.0),
+                         f(65.514, 73.8971, -1.7438, 3461.0), r(65.514, 73.8971, SAFE)]
+                path = {o.id: Toolpath(o.id, moves)}
+                x = P.write([setup()], [o], path, [FLAT], machine())[0]
+                self.assertEqual(blocks(x.text).count("G1 Y74.894"), 1)
+                self.assertEqual([c.text.en for c in P.compare(x, "grbl", [o], path)], [])
+                for old, new in (("G1 Y74.894", "G1 Y74.894 F300.0"), ("G1 Y74.894\n", ""), ("G1 Y74.894", "G1 Y74.899")):
+                    wrong = dataclasses.replace(x, text=x.text.replace(old, new))
+                    self.assertEqual(codes(P.compare(wrong, "grbl", [o], path)), {"gcode_differs"}, new)
 
     def test_two_ends_on_one_radius_are_a_whole_turn_for_the_controller(self):
         moves = [r(10, 210, SAFE), f(10, 210, -1), Move("ccw", 9.9996, 210.0, -1.0, 900.0, 0.0, -200.0), f(0, 0, -1), r(0, 0, SAFE)]

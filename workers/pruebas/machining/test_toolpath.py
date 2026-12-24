@@ -1,6 +1,7 @@
 """The moves of each operation, run through the simulator: clean, and with the volume that has to be left. Then the same moves spoiled on
 purpose, which the simulator has to catch."""
 import copy
+import dataclasses
 import math
 import random
 import unittest
@@ -15,7 +16,7 @@ from talos_trabajadores.machining.toolpath import generate
 from talos_trabajadores.machining.toolpath.ground import SAFE
 from talos_trabajadores.machining.toolpath.surface import Dropper
 
-from .test_simulate import box, codes, cylinder, operation, setup, tool
+from .test_simulate import box, codes, cylinder, decimals, operation, setup, tool
 
 CELL = 0.2
 F6, F3, F2 = tool(), tool("flat", 3.0, flute_length_mm=15.0), tool("flat", 2.0, flute_length_mm=12.0)
@@ -39,6 +40,14 @@ def falls_at(path, op) -> float:
     way, down = np.linalg.norm(b - a, axis=1), a[:, 2] - b[:, 2]
     some = ~rapid & (way > 0.01)
     return float((f * down / np.maximum(way, 1e-9))[some].max(initial=0.0)) / op.plunge_mm_min
+
+
+def drops(path, degrees=3.1) -> list:
+    """The moves at feed that go down steeper than that where nothing had gone as low before: [(x, y, from, to)]."""
+    a, b, rapid, _ = S.straight(path.moves)
+    down = a[:, 2] - b[:, 2] > math.tan(math.radians(degrees)) * np.hypot(*(b - a)[:, :2].T) + 1e-3
+    been = [np.hypot(*(b[:k, :2] - b[k, :2]).T) < 0.01 for k in range(len(b))]
+    return [(*b[k, :2], a[k, 2], b[k, 2]) for k in np.flatnonzero(down & ~rapid) if not (b[:k, 2][been[k]] < b[k, 2] + 1e-6).any()]
 
 
 class Job:
@@ -283,6 +292,21 @@ class Surfaces(Case):
         self.nothing_left(job)
         self.assertAlmostEqual(job.over(), 0, delta=2 * (50 + 30) * 6.3 * 0.02)
 
+    def test_it_never_cuts_deeper_than_its_depth_of_cut(self):
+        """Over the steps of a coarse roughing, and with none at all: what is over the face goes off in layers, and it ends as finished."""
+        corner = box(-1, -1, -6, 6, 41, 1) - Manifold.cylinder(60, 6, 6, 128).rotate((90, 0, 0)).translate((6, 50, -6))
+        groove = Manifold.cylinder(100, 7, 7, 96, True).rotate((90, 0, 20)).translate((25, 20, 3))
+        bowl = Manifold.sphere(9, 96).translate((25, 20, 4))
+        for name, part in (("edge", box(0, 0, -10, 50, 40, 0) - corner), ("groove", box(0, 0, -10, 50, 40, 0) - groove),
+                           ("bowl", box(0, 0, -10, 50, 40, 0) - bowl)):
+            for ap, coarse in ((0.5, 2.5), (1.2, None)):
+                with self.subTest(name, ap=ap, coarse=coarse):
+                    finish = (B6, operation("surface_finish", B6, 0, -8, ae_mm=0.5, ap_mm=ap, entry="ramp"))
+                    rough = (F6, operation("rough", F6, 0, -8, **{**ROUGH, "ap_mm": coarse}))
+                    job = Job(part, (50, 40, 10), cell=0.2).run(*([rough] if coarse else []), finish)
+                    self.clean(job)
+                    self.nothing_left(job)
+
     def test_what_it_cannot_finish_is_said(self):
         corner = box(-1, -1, -6, 6, 41, 1) - Manifold.cylinder(60, 6, 6, 128).rotate((90, 0, 0)).translate((6, 50, -6))
         rounded, clamp = box(0, 0, -10, 50, 40, 0) - corner, [[-9, -5, -10, 8, 45, 3]]
@@ -526,6 +550,28 @@ class CuttingOut(Case):
         self.assertEqual({(round(c.at[0]), round(c.at[1])) for c in left if c.code == "leftover" and c.value_mm and c.at[0] > 45},
                          {(55, 19)})
 
+    def test_after_a_tab_it_goes_down_by_the_ramp(self):
+        """Also with the tabs so near that a whole ramp does not fit between them. The bottom is cut from one tab to the next."""
+        for size, stock, t, more in (((50, 35), (70, 55, 5), F3, {"ap_mm": 1.2, "ramp_deg": 3.0}),
+                                     ((50, 35), (70, 55, 5), F6, {"ap_mm": 0.64, "ramp_deg": 2.0, "strategy": "conventional"}),
+                                     ((14, 12), (34, 32, 5), F3, {"ap_mm": 1.0, "ramp_deg": 3.0})):
+            for high in (0.8, 2.5):
+                with self.subTest(size, high=high, ap=more["ap_mm"]):
+                    part = box(10, 10, -5, 10 + size[0], 10 + size[1], 0)
+                    op = operation("cutout", t, 0, -5.3, entry="ramp", tabs={"count": 4, "width_mm": 4, "height_mm": high}, **more)
+                    job = Job(part, stock, holding="tabs", cell=0.1).run((t, op))
+                    self.clean(job)
+                    self.assertEqual([d for d in drops(job.paths[0], more["ramp_deg"] + 0.1) if d[3] < -0.01], [])
+                    field, r = job.sim.fields["s1"], t.d_mm / 2
+                    x, y = np.meshgrid(field.xs, field.ys)
+                    out = np.hypot(np.maximum(np.maximum(10 - x, x - 10 - size[0]), 0), np.maximum(np.maximum(10 - y, y - 10 - size[1]), 0))
+                    middle = np.abs(out - r) < 0.2                                      # the line the middle of the tool goes along
+                    self.assertAlmostEqual(field.h[middle].max(), -5 + high, places=3)
+                    name, count = ndimage.label((np.abs(out - r) < r - 0.2) & (field.h > -5.29))
+                    self.assertEqual(count, 4)
+                    for area in ndimage.sum(middle & (field.h > -5.29), name, range(1, 5)) * 0.1 ** 2 / 0.4:
+                        self.assertAlmostEqual(area, 4, delta=0.4)                      # as long as was asked for, and no wedge after it
+
     def test_roughing_inside_leaves_the_frame(self):
         part = box(10, 10, -5, 60, 45, 0) - box(20, 20, -3, 35, 35, 1) - cylinder(48, 28, -6, 1, 12)
         job = Job(part, (70, 55, 5), holding="tabs").run((F3, operation("rough", F3, 0, -5, ap_mm=1.5, ae_mm=1.2, leave_side_mm=0.2)),
@@ -534,6 +580,30 @@ class CuttingOut(Case):
         self.assertAlmostEqual(job.over(), (70 * 55 - 50 * 35) * 5 + (4 - math.pi) * 1.5 ** 2 * 3, delta=5)
         outside = generate(operation("rough", F3, 0, -5, ap_mm=1.5, ae_mm=1.2), job.setup, F3, part, inside=False)
         self.assertTrue(any(m.x < 9 for m in outside.moves))
+
+    def test_the_gaps_of_the_outline_the_wide_tool_does_not_get_into(self):
+        """Slots of 3 mm in the outline: with the radius of the tool that cuts out, they are roughed before it; the frame, not. And cutting
+        out, it is said that the wide tool does not fit there only if something is left."""
+        part = box(10, 10, -5, 60, 45, 0)
+        for x in (20, 32, 44):
+            part -= box(x, 38, -6, x + 3, 46, 1) + cylinder(x + 1.5, 38, -6, 1, 3)
+        cut = operation("cutout", F6, 0, -5.3, ap_mm=1.5, entry="ramp", tabs={"count": 4, "width_mm": 4, "height_mm": 1.2})
+        gaps = operation("rough", F2, 0, -5, ap_mm=1.0, ae_mm=0.8)
+        for inside, done in ((True, False), (3.0, True), (2.0, True)):
+            with self.subTest(inside=inside):
+                job = Job(part, (70, 55, 5), holding="tabs", cell=0.15).run((F2, gaps), inside=inside)
+                wide = {round(m.y) for m in job.paths[0].moves if m.kind == "feed" and m.z < 0}
+                self.assertEqual(bool(wide), done)
+                self.assertLess(max(wide, default=0), 48)
+                before = job.over()
+                job.run((F6, cut))
+                self.clean(job)
+                stays = [c.value_mm for c in job.sim.leftover() if c.code == "leftover"]
+                self.assertTrue(stays == [] if done else max(stays) > 1.4, stays)
+                said = [n for n in job.paths[1].notices if n.code == "not_reached"]
+                self.assertEqual(len([n for n in said if n.at and 38 < n.at[1] < 46]), 0 if done else 3)
+                self.assertEqual(len(said), 0 if done else 3)
+                self.assertGreater(before, (70 * 55 - 50 * 35 - 3 * 3 * 4) * 5)           # into the frame, less than the wide tool will
 
     def test_a_clamp_on_the_way(self):
         path = generate(operation("cutout", F3, 0, -5.3), setup((70, 55, 5), holding="clamps", keepout=[[0, 20, 0, 12, 30, 5]]), F3,
@@ -570,6 +640,45 @@ class BothSides(Case):
         walls = (2 * (54 + 44) * 12 + 100 * 4 + math.pi * (14 * 5 + 5 * 7))
         self.assertLess((part - made).volume(), walls * CELL / 4)                      # the mesh to look at is as good as its grid
         self.assertLess((made - part).volume(), walls * CELL / 4)
+
+    def test_a_jaw_in_the_way_of_a_wall_is_said_only_if_something_is_left_there(self):
+        """The jaws of the second setup keep the tool from the lower half of two walls. The first one had made it, or left its 0.3 mm on, or
+        had not got there. What the tool takes above them, down to where the first setup got, is not there either."""
+        part, over = box(25, 3, -12, 35, 47, 0), [[1, 0, 0, 0], [0, -1, 0, 50], [0, 0, -1, -12], [0, 0, 0, 1]]
+        part += cylinder(25, 25, -12, 0, 44, 128) + cylinder(35, 25, -12, 0, 44, 128)
+        below = part.transform(np.array(over, dtype=float)[:3])
+        for name, low, jaw, finished, stays in (("made", -9, 3, True, 0), ("roughed", -9, 3, False, 0.3),
+                                                ("not there yet", -4, 0, True, 2.75)):
+            with self.subTest(name):
+                jaws = [[-10, -15, -12, 70, jaw, -6], [-10, 50 - jaw, -12, 70, 65, -6]]
+                up, down = setup((60, 50, 12), grip_mm=2.0), setup((60, 50, 12), "s2", 2, (0, 0, -1), over, grip_mm=4.0, keepout=jaws)
+                sim, notices = S.Simulator([up, down], part, box(0, 0, -12, 60, 50, 0), [F6], cell=CELL), []
+                for s, seen, z in ((up, part, low), (down, below, -7)):
+                    for op in (operation("rough", F6, 0, z, s.id, **ROUGH), operation("contour_finish", F6, 0, z, s.id, ap_mm=2)):
+                        if s is up and op.kind == "contour_finish" and not finished:
+                            continue
+                        path = generate(op, s, F6, seen, sim.seen(s))
+                        self.assertEqual([(c.code, c.value_mm, c.at) for c in sim.run(op, path) if c.level != "info"], [], op.id)
+                        notices = path.notices
+                self.assertAlmostEqual(sim.leftover_max_mm if sim.leftover() else 0, stays, delta=0.05)
+                self.assertEqual({(n.code, n.level) for n in notices}, {("clamp_in_the_way", "warning")} if stays else set())
+                for n in notices:
+                    self.assertTrue(min(n.at[1], 50 - n.at[1]) < 7 and n.at[2] == -7, n.at)
+
+
+class Words(Case):
+    def test_in_spanish_the_decimals_go_with_a_comma(self):
+        mill, ball, drill = tool("flat", 6.35), tool("ball", 6.35), tool("drill", 4.2, tip_angle_deg=118, flute_length_mm=40.0)
+        part = box(0, 0, -12, 60, 50, 0) - box(12, 10, -5.27, 42, 40, 1) - cylinder(50, 25, -4.13, 1, 4.2)
+        groove = Manifold.cylinder(100, 1.2, 1.2, 48, True).rotate((90, 0, 0)).translate((6, 20, 0.2))
+        job = Job(part - groove, (60, 50, 12), grip_mm=5.33).run(
+            (mill, operation("rough", mill, 0, -12, **ROUGH)), (mill, operation("floor_finish", mill, 0, -5.61, ae_mm=1.5, levels=[-5.61])),
+            (drill, operation("drill", drill, 0, -4.13, holes=[hole(50, 25, 0, -4.13, 4.2)])),
+            (ball, operation("surface_finish", ball, 0, -2, ae_mm=0.5, ap_mm=1.0)))
+        self.assertLessEqual({"not_reached", "held_below", "cone_left", "no_floor"}, {n.code for n in job.notices})
+        english, spanish = decimals([n.text for n in job.notices])
+        self.assertGreater(len(english), 4)
+        self.assertEqual(spanish, set())
 
 
 class SeenFromTheSide(Case):
@@ -676,6 +785,65 @@ class Spoiled(Case):
 
     def test_a_clamp_that_was_not_there(self):
         self.assertIn("fixture_hit", self.caught(keepout=[[-10, 20, -12, 1, 30, 10]]))
+
+
+class SpoiledPlan(Case):
+    """The whole plan of a part in the vise, with one mistake. The simulator has the right plan, and says what is wrong with the moves."""
+    pocket = Manifold.batch_hull([cylinder(x, y, -5, 1, 5) for x in (12, 26) for y in (12, 22)])
+    part = box(3, 3, -9, 47, 37, -1) - pocket - cylinder(38, 10, -10, 1, 5)
+    holes = [hole(38, 10, 0, -9, 5.0, True)]
+    held = {"grip_mm": 3.0, "keepout": [[-10, -15, -14, 60, 0, -11], [-10, 40, -14, 60, 55, -11]]}
+    ops = [operation("face", F6, 0, -1, ap_mm=1, ae_mm=4), operation("rough", F6, -1, -9, holes=holes, **ROUGH),
+           operation("floor_finish", F6, -1, -9, ae_mm=2.5, leave_side_mm=0.3),
+           operation("contour_finish", F3, -1, -9, ap_mm=2, holes=holes),
+           operation("drill", D5, -1, -9, holes=holes)]
+
+    @classmethod
+    def simulator(cls, *tools):
+        return S.Simulator([setup((50, 40, 14), **cls.held)], cls.part, box(0, 0, -14, 50, 40, 0), list(tools or (F6, F3, D5)), cell=0.25)
+
+    @classmethod
+    def made(cls, wrong=lambda op: op, **held) -> dict:
+        sim, tools, paths = cls.simulator(), {t.id: t for t in (F6, F3, D5)}, {}
+        for op in cls.ops:
+            paths[op.id] = generate(wrong(op), setup((50, 40, 14), **{**cls.held, **held}), tools[op.tool], cls.part, sim.seen("s1"))
+            sim.run(op, paths[op.id])
+        return paths
+
+    @classmethod
+    def setUpClass(cls):
+        cls.right = cls.made()
+
+    def said(self, order=lambda ops: ops, moves=None, tools=(), **spoiled) -> tuple:
+        """(errors, warnings). `spoiled`: how the moves are made; `moves`: each one, afterwards; `order` and `tools`: how they are cut."""
+        paths, sim, checks = self.made(**spoiled) if spoiled else self.right, self.simulator(*tools), []
+        for op in order(self.ops):
+            path = paths[op.id]
+            checks += sim.run(op, dataclasses.replace(path, moves=[moves(m) for m in path.moves]) if moves else path)
+        checks += [c for c in sim.leftover() if c.at and c.at[2] > -9]                       # under that there is only what the jaws hold
+        return codes(checks), codes(checks, "warning")
+
+    def test_as_it_is(self):
+        self.assertEqual(self.said(), ([], []))
+
+    def test_one_mistake_at_a_time(self):
+        but = dataclasses.replace
+        for name, error, how in (
+                ("all in one pass", "deeper_than_ap", {"wrong": lambda op: but(op, ap_mm=0.0)}),
+                ("the jaws ignored", "fixture_hit", {"grip_mm": 0.0, "keepout": [], "wrong": lambda op: but(op, z_bottom=op.z_bottom - 3)}),
+                ("turned 180°", "gouge", {"moves": lambda m: but(m, x=50 - m.x, y=40 - m.y, i=-m.i, j=-m.j)}),
+                ("the allowance, into the part", "gouge",
+                 {"wrong": lambda op: but(op, leave_side_mm=-op.leave_side_mm, leave_floor_mm=-op.leave_floor_mm)}),
+                ("a wider tool", "gouge", {"tools": (F6, but(F3, d_mm=3.175), D5)}),
+                ("backwards", "rapid_in_material", {"order": lambda ops: ops[::-1]}),
+                ("without roughing", "rapid_in_material", {"order": lambda ops: [op for op in ops if op.kind != "rough"]})):
+            with self.subTest(name):
+                self.assertIn(error, self.said(**how)[0])
+
+    def test_what_is_not_done_is_left_over(self):
+        for kind in ("floor_finish", "contour_finish", "drill"):
+            with self.subTest(kind):
+                self.assertIn("leftover", self.said(lambda ops, kind=kind: [op for op in ops if op.kind != kind])[1])
 
 
 class AnyPart(Case):

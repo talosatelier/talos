@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from html import escape
 from types import SimpleNamespace
 
@@ -74,12 +75,19 @@ HOLDINGS = {k: Text(*v) for k, v in {
     "vacuum": ("Vacuum table", "Mesa de vacío"), "tabs": ("Tabs in the sheet", "Pestañas en la plancha")}.items()}
 CONTROLLERS = {"linuxcnc": "LinuxCNC", "grbl": "grbl 1.1", "grblhal": "grblHAL", "fluidnc": "FluidNC"}
 TOOL_MATERIALS = {"carbide": Text("carbide", "metal duro"), "hss": Text("HSS", "HSS"), "hss_e": Text("HSS-E", "HSS-E")}
-INK = {"visible": "#16181d", "hidden": "#8a8f99", "centre": "#8a8f99", "dimension": "#5b616c", "section": "#c9ccd3", "stock": "#8a8f99",
+INK = {"visible": "#16181d", "hidden": "#8a8f99", "centre": "#8a8f99", "dimension": "#5b616c", "section": "#8a5a00", "stock": "#8a8f99",
        "jaw": "#5b616c", "tool": "#1f55d6"}
 MARGIN = 14.0                      # mm of the machine drawn around the block
+GRIP = ("thin_grip", "short_grip", "hollow_grip", "no_rest", "low_grip", "round_outline")      # the notices of what holds the part
 
 
 # ---------------------------------------------------------------------------------------------------- lists for the plan
+def _listed(one: str, many: str, numbers: list, last: str) -> str:
+    """«steps 1, 2 and 4»."""
+    said = [str(n) for n in numbers]
+    return f"{one if len(said) < 2 else many} " + (f" {last} ".join([", ".join(said[:-1]), said[-1]]) if len(said) > 1 else "".join(said))
+
+
 def safety(plan: dict) -> list:
     """The check list, in the order it is gone through."""
     m, material = plan["request"]["machine"], plan["material"]["id"]
@@ -90,6 +98,22 @@ def safety(plan: dict) -> list:
             "El bloque está bien sujeto: he tirado de él con la mano y no se mueve."),
            ("clear", "Jaws, clamps, screws and hoses are out of the way of the tool and of its holder.",
             "Mordazas, bridas, tornillos y mangueras están fuera del paso de la herramienta y de su portaherramientas.")]
+    held = [n for n in plan["notices"] if n["code"] in GRIP]
+    if held:                                                                       # a notice has no field for its setup: its text says it
+        which = sorted({int(n) for x in held for n in re.findall(r"\bsetup (\d+)", x["text"]["en"])})
+        out.append(("grip", f"I have looked at how {_listed('setup', 'setups', which, 'and')} {'are' if len(which) > 1 else 'is'} held: "
+                            "there is a notice about it, and I have done what it says." if which else
+                    "I have looked at how the part is held: there is a notice about it, and I have done what it says.",
+                    f"He mirado la sujeción {_listed('del montaje', 'de los montajes', which, 'y')}: hay un aviso sobre ella, y he hecho "
+                    "lo que dice." if which else
+                    "He mirado cómo se sujeta la pieza: hay un aviso sobre ello, y he hecho lo que dice."))
+    risky = [o["n"] for o in plan["operations"] if any(n["code"] == "dangerous_value" for n in o["notices"])]
+    if risky:
+        out.append(("by_hand_values",
+                    f"{_listed('Step', 'Steps', risky, 'and')} {'have' if len(risky) > 1 else 'has'} values set by hand outside what is "
+                    "published: I have read the notice, and I start slowly with a hand on the stop.",
+                    f"{_listed('El paso', 'Los pasos', risky, 'y')} {'llevan' if len(risky) > 1 else 'lleva'} valores puestos a mano fuera "
+                    "de lo publicado: he leído el aviso, y empiezo despacio y con la mano en la parada."))
     out.append(("limits", f"The machine is homed and the job fits in its travel ({travel} mm).",
                 f"La máquina ha hecho su referencia y el trabajo cabe en su recorrido ({travel} mm).") if m["homing"] else
                ("limits", "This machine does not stop at its ends: with the tool up, I have gone round the corners of the block and it "
@@ -469,7 +493,9 @@ def sketch(plan: dict, setup: dict, solid=None) -> dict:
     above, front = _outlines(plan, m, solid)
     room_low, room_high = (-MARGIN, -MARGIN, -sz - MARGIN / 2), (sx + MARGIN, sy + MARGIN, MARGIN)
     boxes = [(*map(max, b[:3], room_low), *map(min, b[3:], room_high)) for b in setup["keepout"]]
-    boxes = [b for b in boxes if all(b[i] < b[i + 3] for i in range(3))]
+    seen = [n for n, b in enumerate(boxes) if all(b[i] < b[i + 3] for i in range(3))]
+    loose = [n > 1 and setup["grip_mm"] > 0 for n in seen]           # after the two jaws, the blocks that the person puts by a thin wall
+    boxes = [boxes[n] for n in seen]
     x0, x1 = min([0.0, *(b[0] for b in boxes)]), max([sx, *(b[3] for b in boxes)])
     y0, y1 = min([0.0, *(b[1] for b in boxes)]), max([sy, *(b[4] for b in boxes)])
     z0, z1 = min([-sz, *(b[2] for b in boxes)]), max([0.0, *(b[5] for b in boxes)])
@@ -489,9 +515,12 @@ def sketch(plan: dict, setup: dict, solid=None) -> dict:
 
     def put(kind, d):
         paths.append({"d": d, "kind": kind})
-    for b in boxes:
-        put("jaw", _box(ax + b[0] * k, ay - b[4] * k, ax + b[3] * k, ay - b[1] * k))
-        put("jaw", _box(fx + b[0] * k, fz - b[5] * k, fx + b[3] * k, fz - b[2] * k))
+    for b, put_there in zip(boxes, loose):
+        kind = "section" if put_there else "jaw"
+        put(kind, _box(ax + b[0] * k, ay - b[4] * k, ax + b[3] * k, ay - b[1] * k))
+        put(kind, _box(fx + b[0] * k, fz - b[5] * k, fx + b[3] * k, fz - b[2] * k))
+        if put_there:
+            text(ax + (b[0] + b[3]) / 2 * k, ay - (b[1] + b[4]) / 2 * k + 0.9, "block", "taco", size=2.4)
     for line in above:
         put("visible", _d([(ax + x * k, ay - y * k) for x, y in line]))
     for line in front:
@@ -547,7 +576,7 @@ def svg(drawing: dict, lang: str) -> str:
     out = [f"<svg class=sketch width='{w:g}mm' height='{h:g}mm' viewBox='0 0 {w:g} {h:g}' role=img>"]
     for p in drawing["paths"]:
         kind = p["kind"]
-        fill = "#e3e5ea" if kind == "jaw" else "none"
+        fill = {"jaw": "#e3e5ea", "section": "#f3cf8a"}.get(kind, "none")
         dash = {"hidden": "1.4 0.8", "stock": "2 1", "centre": "4 0.8 0.8 0.8"}.get(kind)
         width = {"visible": 0.35, "tool": 0.4, "stock": 0.3}.get(kind, 0.18)
         dashed = f" stroke-dasharray='{dash}'" if dash else ""

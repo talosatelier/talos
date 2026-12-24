@@ -20,8 +20,10 @@ CHANGE_MIN = {"manual": 4.0, "atc": 0.2, "none": 0.0}      # ours, not measured:
 NOT_COVERED = (
     ("What the machine is really like: how stiff it is, its play, how much the tool runs out. The figures are a start, not a promise.",
      "Cómo es la máquina de verdad: su rigidez, sus holguras, lo que descentra la herramienta. Las cifras son un punto de partida."),
-    ("Whether the block is held firmly enough. The simulation looks at whether the tool hits the jaws, not at whether the part slips.",
-     "Si el bloque está bien agarrado. La simulación mira si la herramienta choca con las mordazas, no si la pieza se mueve."),
+    ("Whether the block is held firmly enough. The simulation looks at whether the jaws or the clamps still have material to hold, and "
+     "whether the tool hits them, not at how hard they hold nor whether the part slips.",
+     "Si el bloque está bien agarrado. La simulación mira si a las mordazas o las bridas les queda material que sujetar, y si la "
+     "herramienta choca con ellas, no con cuánta fuerza agarran ni si la pieza se mueve."),
     ("Vibration, how much the part or the tool bends, and heat.", "Vibraciones, cuánto se doblan la pieza o la herramienta, y calor."),
     ("Whether the zero is where the plan says: if X, Y or Z is set wrong, everything is cut in the wrong place.",
      "Si el cero está donde dice el plan: con X, Y o Z mal puestos, todo se corta fuera de su sitio."),

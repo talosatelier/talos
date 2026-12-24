@@ -257,6 +257,22 @@ class Sketch(unittest.TestCase):
                                 self.assertTrue(all(0 <= v <= w for v in n[::2]) and all(0 <= v <= h for v in n[1::2]), x)
                     self.assertTrue(all(0 <= t["x"] <= w and 0 <= t["y"] <= h for t in d["texts"]), d["texts"])
 
+    def test_a_block_beside_a_thin_wall_is_not_taken_for_a_jaw(self):
+        """The person has to put it there: another tone, and its name."""
+        p = plan()
+        s = p["setups"][0]
+        self.assertNotIn("taco", [t["text"]["es"] for t in S.sketch(p, s)["texts"]])
+        jaws = sum(x["kind"] == "jaw" for x in S.sketch(p, s)["paths"])
+        s["keepout"].append([10, 8, -12, 34, 28, -8])
+        d = S.sketch(p, s)
+        self.assertEqual(sum(x["kind"] == "jaw" for x in d["paths"]), jaws)
+        self.assertEqual(sum(x["kind"] == "section" for x in d["paths"]), 2)                 # from above and from the front
+        self.assertEqual([t["text"]["en"] for t in d["texts"] if t["text"]["es"] == "taco"], ["block"])
+        fills = set(re.findall(r"<path [^>]*fill='(#\w+)'", S.svg(d, "es")))
+        self.assertEqual(len(fills), 2)
+        s["grip_mm"] = 0.0                                                                    # on a board, they are all clamps
+        self.assertFalse([x for x in S.sketch(p, s)["paths"] if x["kind"] == "section"])
+
     def test_the_part_is_drawn_from_its_solid_when_there_is_one(self):
         p, solid = plan(), Manifold.cylinder(10, 15, 15, 40).translate((20, 15, 0))
         page = S.html(p, "es", pipeline.stl(solid))
@@ -295,6 +311,30 @@ class Lists(unittest.TestCase):
         self.assertIn("tool_table", ids(controller="linuxcnc", mode="m6"))
         self.assertNotIn("z_each_tool", ids(controller="linuxcnc", mode="m6"))
         self.assertNotIn("laser", ids(controller="linuxcnc"))
+
+    def test_what_was_set_by_hand_over_what_is_published_is_ticked_with_its_steps(self):
+        p = plan()
+        self.assertNotIn("by_hand_values", {x["id"] for x in S.safety(p)})
+        for i in (0, 3):
+            p["operations"][i]["notices"].append({"code": "dangerous_value", "level": "warning", "text": {"en": "", "es": ""}, "at": None})
+        line = next(x for x in S.safety(p) if x["id"] == "by_hand_values")
+        self.assertIn("1 and 4", line["text"]["en"])
+        self.assertIn("1 y 4", line["text"]["es"])
+
+    def test_a_grip_with_a_warning_is_ticked_with_its_setup(self):
+        p = plan()
+        self.assertNotIn("grip", {x["id"] for x in S.safety(p)})
+        for code in ("thin_grip", "short_grip", "low_grip", "round_outline", "hollow_grip", "no_rest"):
+            for n in (1, 2):
+                words = {"en": f"In setup {n} the 5 mm.", "es": f"En el montaje {n} los 5 mm."}
+                p["notices"] = [{"code": code, "level": "warning", "text": words, "at": None}]
+                line = next(x for x in S.safety(p) if x["id"] == "grip")
+                self.assertIn(f"setup {n}", line["text"]["en"])
+                self.assertIn(f"montaje {n}", line["text"]["es"])
+        p["notices"] *= 2
+        p["operations"][0]["notices"].append({"code": "dangerous_value", "level": "warning", "text": {"en": "", "es": ""}, "at": None})
+        every = [x["id"] for x in S.safety(p)]
+        self.assertEqual(len(every), len(set(every)), "the app refuses a list with an id twice")
 
     def test_the_csv_is_read_back_and_no_cell_is_a_formula(self):
         p = plan()

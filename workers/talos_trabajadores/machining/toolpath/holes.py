@@ -31,7 +31,7 @@ def in_turn(g, w):
 
 
 def refuse(g, h: dict, code: str, en: str, es: str) -> None:
-    g.say(code, "error", en, es, (h["x"], h["y"], h["z_top"]))
+    g.say(code, "error", en, es, (h["x"], h["y"], h["z_top"]), d=g.tool.d_mm, hole=h["d_mm"])
 
 
 def fits(g, h: dict, tip: float, slope: float) -> bool:
@@ -93,8 +93,8 @@ def drill(g, w) -> list:
     for h in in_turn(g, w):
         x, y = h["x"], h["y"]
         if g.tool.d_mm > h["d_mm"] + 0.05:
-            refuse(g, h, "tool_too_big", f"The {g.tool.d_mm:g} mm drill is wider than this {h['d_mm']:g} mm hole.",
-                   f"La broca de {g.tool.d_mm:g} mm es más ancha que este agujero de {h['d_mm']:g} mm.")
+            refuse(g, h, "tool_too_big", "The {d} mm drill is wider than this {hole} mm hole.",
+                   "La broca de {d} mm es más ancha que este agujero de {hole} mm.")
             continue
         if blocked(g, h, g.r):
             in_the_way(g, h)
@@ -110,8 +110,9 @@ def drill(g, w) -> list:
         else:
             z = max(deepest(g, h, h["z_bottom"] - tip, h["z_bottom"], slope), g.bottom)
             if z > h["z_bottom"] - tip + 0.05:
-                g.say("cone_left", "info", f"The point of the drill leaves a cone of up to {z + tip - h['z_bottom']:.2f} mm at the bottom.",
-                      f"La punta de la broca deja en el fondo un cono de hasta {z + tip - h['z_bottom']:.2f} mm.", (x, y, h["z_bottom"]))
+                g.say("cone_left", "info", "The point of the drill leaves a cone of up to {much} mm at the bottom.",
+                      "La punta de la broca deja en el fondo un cono de hasta {much} mm.", (x, y, h["z_bottom"]),
+                      much=round(z + tip - h["z_bottom"], 2))
         w.approach(x, y, z)
         retract, start, f = w.z, len(w.moves), op.plunge_mm_min or op.feed_mm_min
         at = retract
@@ -132,8 +133,8 @@ def straight(g, w) -> None:
     op, tap = g.op, g.op.kind == "tap"
     for h in in_turn(g, w):
         if not tap and g.tool.d_mm > h["d_mm"] + 0.05:
-            refuse(g, h, "tool_too_big", f"The {g.tool.d_mm:g} mm tool is wider than this {h['d_mm']:g} mm hole.",
-                   f"La herramienta de {g.tool.d_mm:g} mm es más ancha que este agujero de {h['d_mm']:g} mm.")
+            refuse(g, h, "tool_too_big", "The {d} mm tool is wider than this {hole} mm hole.",
+                   "La herramienta de {d} mm es más ancha que este agujero de {hole} mm.")
             continue
         if blocked(g, h, min(g.r, h["d_mm"] / 2)):
             in_the_way(g, h)
@@ -154,8 +155,8 @@ def bore(g, w) -> None:
         x, y, r = h["x"], h["y"], h["d_mm"] / 2 - op.leave_side_mm - g.r
         z = max(h["z_bottom"] - BREAK if h["through"] else h["z_bottom"] + op.leave_floor_mm, g.bottom)
         if r < 0.05:
-            refuse(g, h, "tool_too_big", f"The {g.tool.d_mm:g} mm tool cannot go round inside this {h['d_mm']:g} mm hole.",
-                   f"La herramienta de {g.tool.d_mm:g} mm no puede girar dentro de este agujero de {h['d_mm']:g} mm.")
+            refuse(g, h, "tool_too_big", "The {d} mm tool cannot go round inside this {hole} mm hole.",
+                   "La herramienta de {d} mm no puede girar dentro de este agujero de {hole} mm.")
             continue
         if g.part_above(max(z, h["z_bottom"])).intersection(disc(x, y, r + g.r - 0.03)).area > 100 * SHAPE \
                 or Point(x, y).buffer(r).intersects(g.fixtures(z)):

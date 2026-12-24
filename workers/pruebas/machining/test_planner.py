@@ -6,11 +6,13 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cadquery as cq
 
 from talos_trabajadores.comun.demostracion import Fallo, PeticionMala
-from talos_trabajadores.machining import cutting, features, pipeline, planner, setups
+from talos_trabajadores.machining import cutting, features, library, pipeline, planner, setups
+from talos_trabajadores.machining.library import shapes
 from talos_trabajadores.machining.library.catalog import PARTS
 from talos_trabajadores.machining.model import OP_KINDS, Hole, Machine, PartRef, Request, Stock, Tool
 
@@ -46,6 +48,13 @@ def seen(work) -> tuple:
     """(features, solid) of a drawing."""
     shape = work.val().Solids()[0].wrapped
     return features.find(shape, {}, {}), shape
+
+
+def cut_from_a_sheet(part: str, f, shape, tools=None) -> tuple:
+    """`made` in POM, with tabs and with the solid: the outline is known."""
+    request = Request(PartRef("library", id=part), "pom", ROUTER, magazine() if tools is None else tools, Stock(), "tabs")
+    places = setups.choose(f, request.stock, ROUTER, "tabs", shape)
+    return (*planner.plan(f, request, places), places)
 
 
 def planned(f, shape, tools=None, held="vise", material="al6061") -> tuple:
@@ -209,6 +218,18 @@ class Tools(unittest.TestCase):
         self.assertEqual(e.exception.codigo, "no_tool")
         self.assertRegex(e.exception.text.en, r"flat end mill with \d")
 
+    def test_a_wall_deeper_than_every_tool_is_a_missing_tool_and_not_a_crash(self):
+        with self.assertRaises(Fallo) as e:
+            made(box_part((60, 40, 24), floors={UP: [2]}), held="tabs")
+        self.assertEqual(e.exception.codigo, "no_tool")
+
+    def test_spotting_says_its_power_for_the_width_of_the_bevel_it_leaves(self):
+        """And not for the 6 mm of the tool, nor nothing."""
+        o = next(o for o in made(box_part(holes=[hole(d=2.5)]))[0] if o.kind == "spot")
+        self.assertGreater(o.power_w, 0)
+        whole_ = cutting.parameters("spot", next(t for t in magazine() if t.id == o.tool), "al6061", ROUTER)
+        self.assertTrue(whole_["power_w"] is None or whole_["power_w"] > o.power_w)
+
     def test_the_drill_is_that_of_the_hole_and_without_it_the_hole_is_opened_in_a_helix(self):
         by = {}
         for o in made(box_part(holes=[hole(d=2.5), hole("h2", (40, 20, 10), 8.0)]))[0]:
@@ -225,6 +246,13 @@ class Tools(unittest.TestCase):
         self.assertTrue(ops)
         self.assertFalse([o for o in ops if o.kind in ("drill", "bore")])
 
+    def test_in_mdf_no_drill_is_asked_for_because_nobody_publishes_its_figures(self):
+        told = next(n for n in made(box_part(holes=[hole(d=1.4)]), "mdf")[2] if n.code == "no_tool_for_hole")
+        self.assertNotRegex(told.text.en, r"(?i)drill")
+        self.assertNotRegex(told.text.es, r"(?i)broca")
+        self.assertIn("fresa de 1,2 mm o menos", told.text.es)
+        self.assertIn("a mano", told.text.es)
+
     def test_a_blind_hole_is_made_from_its_mouth_even_if_its_bottom_is_open(self):
         f = box_part(holes=[Hole("h1", (20, 20, 0), DOWN, 2.5, 6, through=False, bottom="open")])
         ops, _, _, places = made(f)
@@ -235,6 +263,138 @@ class Tools(unittest.TestCase):
     def test_only_a_flat_bottom_keeps_the_drill_away(self):
         self.assertIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="flat")]))[0]))
         self.assertNotIn("bore", kinds(made(box_part(holes=[hole(d=4.5, depth=5, bottom="cone")]))[0]))
+
+
+class Gaps(unittest.TestCase):
+    """What the tool that cuts a part out of its sheet does not get into: between the teeth of a gear."""
+
+    def gear(self, tools=None, **params) -> tuple:
+        part = shapes.spur_gear(**{**{p["id"]: float(p["default"]) for p in library.entry("spur_gear")["params"]}, **params})
+        shape, declared = part.made().wrapped, part.declared
+        return cut_from_a_sheet("spur_gear", features.find(shape, declared, {}), shape, tools)
+
+    def test_the_gaps_are_opened_with_a_thinner_tool_while_the_sheet_is_whole(self):
+        ops, _, notices, places = self.gear()
+        last = [o for o in ops if o.setup == places[-1].id]
+        thin, out = next(o for o in last if "gaps" in o.id), next(o for o in last if o.kind == "cutout")
+        self.assertLess(last.index(thin), last.index(out))
+        self.assertEqual((thin.kind, thin.tool, out.tool), ("rough", "flat-3-2f", "flat-6-3f"))
+        self.assertLess(thin.z_bottom, -places[-1].stock_mm[2] + places[0].stock_mm[2] - 8)       # through the 8 mm of the part
+        self.assertAlmostEqual(planner.inside(thin, ops), 3.15)
+        self.assertNotIn("outline_too_narrow", codes(notices))
+
+    def test_with_the_gaps_open_the_part_still_hangs_from_the_frame_and_comes_out_whole(self):
+        """The whole program: a tool that sweeps past the gaps cuts the tips free too, and the part flies."""
+        with tempfile.TemporaryDirectory() as folder:
+            plan, _ = pipeline.run(Request(PartRef("library", id="spur_gear"), "pom", ROUTER, magazine(), Stock(), "tabs"), Path(folder))
+        self.assertEqual([c["code"] for c in plan["simulation"]["checks"] if c["level"] != "info"], [])
+        self.assertLess(plan["simulation"]["leftover_max_mm"], 0.05)
+
+    def test_each_tab_holds_more_than_the_edge_of_one_tooth(self):
+        """With 6 mm of tab, of which most falls on a gap that is already empty, the part would hang from almost nothing."""
+        ops, _, _, _ = self.gear()
+        self.assertGreater(next(o for o in ops if o.kind == "cutout").tabs["width_mm"], 10)
+
+    def test_if_nothing_thin_gets_through_it_is_said_once_with_the_tool_that_is_missing(self):
+        for params, tools, size in (({}, magazine("flat-3-2f", "flat-2-2f"), 3.5), ({"module": 4}, magazine("flat-3-2f", "flat-2-2f"), 3.9),
+                                    ({"width": 12}, None, 3.5), ({"module": 1.5}, None, 1.8)):                 # the last two, not offered
+            with self.subTest(params=params):
+                ops, _, notices, _ = self.gear(tools, **params)
+                told = [n for n in notices if n.code == "outline_too_narrow"]
+                self.assertEqual([n.level for n in told], ["warning"])
+                self.assertFalse([o for o in ops if "gaps" in o.id])                             # half open they are no good, and hold less
+                self.assertIs(notices[0], told[0])
+                self.assertIn("teeth do not come out", told[0].text.en)
+                self.assertIn("Los dientes no salen", told[0].text.es)
+                self.assertIn(f"{size} mm or less", told[0].text.en)
+
+    def test_in_a_part_that_is_no_gear_it_does_not_talk_of_teeth(self):
+        work = cq.Workplane().box(60, 40, 8, centered=False).cut(cq.Workplane(origin=(30, 0, -1)).rect(1.5, 30).extrude(10))
+        _, _, notices, _ = cut_from_a_sheet("x", *seen(work))
+        told = next(n for n in notices if n.code == "outline_too_narrow")
+        self.assertTrue(told.text.en.startswith("The outline does not come out whole: the 6 mm tool"), told.text.en)
+        self.assertNotRegex(told.text.en + told.text.es, r"teeth|dientes")
+        self.assertRegex(told.text.en, r"end mill of 1\.[45] mm or less")
+
+    def test_what_the_outline_does_not_let_in_is_not_told_twice_but_a_pocket_is(self):
+        for params, tools in (({"width": 12}, None), ({"module": 1.5}, None), ({}, magazine("flat-3-2f", "flat-2-2f"))):
+            with self.subTest(params=params):
+                told = codes(self.gear(tools, **params)[2])
+                self.assertIn("outline_too_narrow", told)
+                self.assertNotIn("corner_too_tight", told)
+        notched = cq.Workplane().box(60, 40, 8, centered=False).cut(cq.Workplane(origin=(30, 0, -1)).rect(1.5, 30).extrude(10))
+        pocket = cq.Workplane(origin=(15, 28, 5)).rect(16, 1.0).extrude(5)
+        plain = cq.Workplane().box(60, 40, 8, centered=False)
+        for work, told in ((notched, {"outline_too_narrow"}), (notched.cut(pocket), {"outline_too_narrow", "corner_too_tight"}),
+                           (plain.cut(pocket), {"corner_too_tight"}), (plain, set())):
+            _, _, notices, _ = cut_from_a_sheet("x", *seen(work))
+            self.assertEqual(codes(notices) & {"outline_too_narrow", "corner_too_tight"}, told)
+            for n in notices:
+                if n.code == "corner_too_tight":
+                    self.assertRegex(n.text.en, r"end mill of (1|0\.9) mm or less with 4 mm of")            # of the slot, 3 mm deep
+
+    def test_a_thin_tool_without_figures_does_not_open_them_and_it_is_said(self):
+        real = cutting.parameters
+        def none_for_the_thin_one(kind, tool, *a, **k):
+            return None if tool.id == "flat-3-2f" else real(kind, tool, *a, **k)
+        with mock.patch.object(cutting, "parameters", none_for_the_thin_one):
+            ops, _, notices, _ = self.gear()
+        self.assertFalse([o for o in ops if "gaps" in o.id])
+        self.assertEqual(notices[0].code, "outline_too_narrow")
+
+    def test_a_part_without_gaps_has_neither_the_step_nor_the_notice(self):
+        for part in ("motor_mount", "hip_plate"):
+            with self.subTest(part=part):
+                ops, _, notices, _ = cut_from_a_sheet(part, *catalogue(part))
+                self.assertIn("cutout", kinds(ops))
+                self.assertFalse([o for o in ops if "gaps" in o.id])
+                self.assertNotIn("outline_too_narrow", codes(notices))
+
+
+class Dimples(unittest.TestCase):
+    """With little power, a narrower dimple: at the same speed and feed, what it asks for goes with the square of its width."""
+    MACHINES = {m["id"]: Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]}
+
+    def spots(self, name: str, material: str, d=3.3, thread="M4") -> tuple:
+        ops = made(box_part(holes=[hole(d=d, thread=thread)]), material, self.MACHINES[name])[0]
+        return next(o for o in ops if o.kind == "spot"), ops
+
+    def test_the_dimple_is_the_widest_that_the_spindle_drives_and_nothing_goes_under_what_is_published(self):
+        for name, material in (("longmill-mk2-30x30", "brass"), ("sherline-5410", "al6061"), ("sherline-5410", "steel")):
+            with self.subTest(machine=name, material=material):
+                machine, (o, _) = self.MACHINES[name], self.spots(name, material)
+                self.assertNotIn("over_power", codes(o.notices))
+                self.assertLessEqual(o.power_w, cutting.SHAFT * machine.spindle_w + 0.1)
+                wide = 2 * (o.z_top - o.z_bottom)                                                # 90° tip
+                self.assertGreaterEqual(wide, cutting.DIMPLE * 3.3 - 1e-3)
+                self.assertLess(wide, 3.3 + 2 * 0.4)
+                self.assertIn("power", o.limited_by)
+                tool = next(t for t in magazine() if t.id == o.tool)
+                whole_ = cutting.parameters("spot", tool, material, machine, geometry={"d_mm": wide})
+                self.assertEqual((o.rpm, o.feed_mm_min, o.power_w), (whole_["rpm"], whole_["feed_mm_min"], whole_["power_w"]))
+                self.assertIn("small_dimple", codes(o.notices))
+
+    def test_an_edge_that_is_left_sharp_is_not_called_a_bevel(self):
+        o, ops = self.spots("longmill-mk2-30x30", "brass")
+        self.assertEqual(o.chamfer_mm, 0)
+        self.assertNotRegex(said([o.goal]) + said([o.goal], "es"), r"bevel|chafl")
+        self.assertIn("left sharp", said([n.text for n in o.notices if n.code == "small_dimple"]))
+        tap = next(x for x in made(box_part((60, 40, 8), [hole(at=(20, 20, 8), d=3.3, depth=8, thread="M4", through=True, bottom="open")]),
+                                   "brass", Machine(**{**CENTRE.__dict__, "spindle_w": 200}), held="tabs")[0] if x.kind == "tap")
+        self.assertFalse(tap.manual)
+        self.assertNotRegex(said([tap.why_here], "es"), "achaflanad")
+
+    def test_if_not_even_the_least_dimple_can_be_driven_it_is_said_as_before(self):
+        weak = Machine(**{**self.MACHINES["sherline-5410"].__dict__, "spindle_w": 5})
+        o = next(o for o in made(box_part(holes=[hole(d=3.3)]), "steel", weak)[0] if o.kind == "spot")
+        self.assertIn("over_power", codes(o.notices))
+        self.assertAlmostEqual(2 * (o.z_top - o.z_bottom), cutting.DIMPLE * 3.3, places=2)
+
+    def test_with_power_enough_nothing_changes(self):
+        o, _ = self.spots("tormach-1100mx", "al6061")
+        self.assertGreater(o.chamfer_mm, 0)
+        self.assertNotIn("small_dimple", codes(o.notices))
+        self.assertNotIn("power", o.limited_by)
 
 
 class Fits(unittest.TestCase):
@@ -409,12 +569,56 @@ class Threads(unittest.TestCase):
         self.assertGreater(o.n, next(o.n for o in ops if o.kind == "drill"))
 
     def test_only_linuxcnc_with_a_spindle_that_follows_the_pitch_taps_by_machine(self):
-        f = box_part(holes=[hole(thread="M3")])
-        o = next(o for o in made(f, machine=CENTRE)[0] if o.kind == "tap")
+        f = box_part((60, 40, 8), [hole(at=(20, 20, 8), depth=8, thread="M3", through=True, bottom="open")])
+        o = next(o for o in made(f, machine=CENTRE, held="tabs")[0] if o.kind == "tap")
         self.assertFalse(o.manual)
         self.assertAlmostEqual(o.feed_mm_min, o.rpm * 0.5, delta=0.5)
         other = Machine(**{**CENTRE.__dict__, "controller": "grblhal", "atc": False})
-        self.assertTrue(next(o for o in made(f, machine=other)[0] if o.kind == "tap").manual)
+        self.assertTrue(next(o for o in made(f, machine=other, held="tabs")[0] if o.kind == "tap").manual)
+
+    def plate(self, *through: bool, held="vise") -> tuple:
+        """8 mm thick, with M4 threads: right through, or 6 mm deep with a bottom."""
+        work = cq.Workplane().box(60, 40, 8, centered=False)
+        for i, right in enumerate(through):
+            work = work.cut(cq.Workplane(origin=(15 + 30 * i, 20, -1 if right else 2)).circle(1.65).extrude(10))
+        f, shape = seen(work)
+        for h in f.holes:
+            h.thread = "M4"
+        self.assertEqual(sorted(h.through for h in f.holes), sorted(through))
+        request = Request(PartRef("library", id="x"), "al6061", self.TORMACH, magazine(), Stock(), held)
+        places = setups.choose(f, request.stock, request.machine, held, shape)
+        return f, [o for o in planner.plan(f, request, places)[0] if o.kind == "tap"], places
+
+    TORMACH = next(Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]
+                   if m["id"] == "tormach-1100mx")
+
+    def test_a_hole_with_a_bottom_is_never_tapped_by_machine_and_it_says_why(self):
+        """The tap goes on down past the Z that is written until the spindle turns back, and nobody publishes how much."""
+        for held, through in itertools.product(("vise", "tabs"), ((False,), (False, True))):
+            with self.subTest(held=held, through=through):
+                f, taps, _ = self.plate(*through, held=held)
+                blind = {h.id for h in f.holes if not h.through}
+                self.assertEqual({q["id"] for o in taps for q in o.holes}, {h.id for h in f.holes})
+                for o in taps:
+                    if not o.manual:
+                        self.assertFalse(blind & {q["id"] for q in o.holes})
+                own = next(o for o in taps if blind & {q["id"] for q in o.holes})
+                self.assertIn("goes on down", own.why_here.en)
+                self.assertIn("sigue bajando", own.why_here.es)
+
+    def test_what_is_tapped_by_machine_comes_out_below_and_says_that_the_tap_runs_on(self):
+        _, taps, places = self.plate(False, True, held="tabs")
+        o = next(o for o in taps if not o.manual)
+        self.assertEqual([q["through"] for q in o.holes], [True])
+        told = next(n for n in o.notices if n.code == "tap_runs_on")
+        self.assertEqual(told.level, "warning")
+        self.assertNotRegex(told.text.en + told.text.es, r"\d")                                 # how much is not published
+        self.assertEqual(o.setup, places[-1].id)                                                 # the block under it is gone by then
+
+    def test_a_through_hole_with_the_block_still_under_it_is_tapped_by_hand(self):
+        """In the vise the jaws hold some millimetres of block under the part: for the tap, that is a bottom."""
+        _, taps, _ = self.plate(True)
+        self.assertEqual([o.manual for o in taps], [True])
 
     def test_the_bevel_of_the_thread_is_made_when_spotting(self):
         o = next(o for o in made(box_part(holes=[hole(thread="M3")]))[0] if o.kind == "spot")
@@ -423,10 +627,10 @@ class Threads(unittest.TestCase):
     def test_a_thread_stops_before_the_shank_of_its_tap_touches_the_part(self):
         """Ø2.5 right through 10 mm, and a tap with 10 mm of thread and a shank of 3.5: it does not go in to the end."""
         f = box_part(holes=[hole(thread="M3")])
-        for machine in (CENTRE, ROUTER):
-            ops, tools, _, places = made(f, machine=machine)
+        for machine, held in itertools.product((CENTRE, ROUTER), ("vise", "tabs")):
+            ops, tools, _, places = made(f, machine=machine, held=held)
             o = next(o for o in ops if o.kind == "tap")
-            self.assertEqual(o.manual, machine is ROUTER)
+            self.assertTrue(o.manual)                                                            # by machine, the shank would run into it
             q = o.holes[0]
             self.assertAlmostEqual(q["z_top"] - q["z_bottom"], 9.5, delta=0.01)
             self.assertFalse(q["through"])                                                      # it does not come out below
@@ -453,8 +657,9 @@ class Threads(unittest.TestCase):
     def test_a_tap_with_a_thin_shank_threads_the_whole_hole(self):
         thin = next(t for t in magazine() if t.id == "tap-m3")
         thin.shank_d_mm = 2.2
-        ops = made(box_part(holes=[hole(thread="M3")]), machine=CENTRE, tools=[*magazine("tap-m3"), thin])[0]
+        ops = made(box_part(holes=[hole(thread="M3")]), machine=CENTRE, tools=[*magazine("tap-m3"), thin], held="tabs")[0]
         o = next(o for o in ops if o.kind == "tap")
+        self.assertFalse(o.manual)
         self.assertNotIn("thread_short", codes(o.notices))
         self.assertTrue(o.holes[0]["through"])
 
@@ -689,6 +894,46 @@ class Catalogue(unittest.TestCase):
                 tried += len(ops)
                 self.assertEqual(refused(f, ops, tools, places, machines[name]), [], (part, name, material))
         self.assertGreater(tried, 2000)
+
+    def test_no_step_asks_for_more_than_the_motor_gives_without_saying_so(self):
+        """Every part, in every metal, in every machine of reference: milling, drilling, spotting."""
+        machines = {m["id"]: Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]}
+        tried = 0
+        for part, material in itertools.product((p["id"] for p in PARTS), ("al6061", "al7075", "brass", "steel")):
+            f, _ = catalogue(part)
+            for name, machine in machines.items():
+                try:
+                    ops = made(f, material, machine)[0]
+                except Fallo as e:
+                    self.assertIn(e.codigo, ("no_tool", "too_big"))
+                    continue
+                for o in (o for o in ops if o.power_w is not None):
+                    tried += 1
+                    told = {n.level for n in o.notices if n.code == "over_power"}
+                    if o.power_w > machine.spindle_w:
+                        self.assertEqual(told, {"error"}, (part, material, name, o.id, o.power_w))
+                    elif o.power_w > cutting.SHAFT * machine.spindle_w:
+                        self.assertEqual(told, {"warning"}, (part, material, name, o.id, o.power_w))
+        self.assertGreater(tried, 1000)
+
+    def test_a_drill_the_motor_cannot_drive_comes_out_with_its_feed_lowered_by_hand(self):
+        """The way out left to the person: no files before, files after, and it is told that it is under what is published."""
+        machine = next(Machine(**m["machine"]) for m in json.loads((DATA / "machines.json").read_text(encoding="utf-8"))["machines"]
+                       if m["id"] == "sherline-5410")
+
+        def plan(**more) -> dict:
+            with tempfile.TemporaryDirectory() as folder:
+                return pipeline.run(Request(PartRef("library", id="hip_plate"), "al6061", machine, magazine(), **more), Path(folder))[0]
+        before = plan()
+        stuck = [o for o in before["operations"] if any(n["code"] == "over_power" and n["level"] == "error" for n in o["notices"])]
+        self.assertEqual({(o["kind"], o["tool"]) for o in stuck}, {("drill", "drill-4-5")})
+        self.assertEqual(before["gcode"]["files"], [])
+        after = plan(overrides={o["id"]: {"feed_mm_min": 80} for o in stuck})
+        self.assertTrue(after["gcode"]["files"])
+        for o in (o for o in after["operations"] if o["id"] in {x["id"] for x in stuck}):
+            self.assertIn("dangerous_value", {n["code"] for n in o["notices"]})
+            self.assertNotIn("over_power", {n["code"] for n in o["notices"]})
+        self.assertIn("by_hand_values", {x["id"] for x in after["safety"]})
 
     def test_the_servo_bracket_changes_tools_as_little_as_it_can(self):
         f, _ = catalogue("servo_bracket")

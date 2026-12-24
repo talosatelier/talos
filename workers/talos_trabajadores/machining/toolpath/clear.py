@@ -134,15 +134,16 @@ class Clearing:
     def pass_along(self, line, always: bool = False) -> None:
         if not always and line.buffer(self.g.r - 0.02).intersection(self.left).area < LEAST:
             return
-        line = self.enter(line)
-        if line is None:
-            return
-        self.w.cut(line, self.z)
+        for z in self.w.layers(line, self.z):
+            line = self.enter(line, z)
+            if line is None:
+                return
+            self.w.cut(line, z)
         self.left = self.left.difference(line.buffer(self.g.r, quad_segs=32))
 
-    def enter(self, line):
+    def enter(self, line, z: float):
         """Leaves the tool at height z at the beginning of the line; a closed line may be given back begun at another point."""
-        w, z, step = self.w, self.z, 1.6 * self.ae
+        w, step = self.w, 1.6 * self.ae
         if line.is_ring and w.moves:
             line = turned(line, line.project(Point(w.x, w.y)))
         if w.moves and w.clear_to(*line.coords[0], z, self.inside, step):
@@ -150,7 +151,7 @@ class Clearing:
             return line
         if w.touches(*line.coords[0], z):
             for d in np.linspace(0, line.length, 24, endpoint=False) if line.is_ring else [0.0]:
-                begin = self.beside(line, float(d))
+                begin = self.beside(line, float(d), z)
                 if begin:
                     w.approach(*begin, z)
                     w.feed(*begin, z, w.f_down)
@@ -159,13 +160,13 @@ class Clearing:
                     return line
         return down(w, line, z, self.forbidden)
 
-    def beside(self, line, d: float):
+    def beside(self, line, d: float, z: float):
         """A place where the tool goes down through the air: at the point of the line, before it or on its free side. Or None."""
         p, (tx, ty), s = line.interpolate(d), tangent(line, d), side(self.g)
         for far in (0.0, 1.0, self.g.r, self.g.r + 1, 2 * self.g.r):
             for ux, uy in ((-s * ty, s * tx), (-tx, -ty)):
                 x, y = p.x + ux * far, p.y + uy * far
-                if not self.w.touches(x, y, self.z) and not LineString([(x, y), (p.x, p.y)]).intersects(self.inside):
+                if not self.w.touches(x, y, z) and not LineString([(x, y), (p.x, p.y)]).intersects(self.inside):
                     return x, y
         return None
 
@@ -248,8 +249,8 @@ def limits(g) -> tuple:
     """Top and bottom of the operation, never under what is held or the table."""
     op, low = g.op, g.op.z_bottom
     if low < g.bottom - 1e-6:
-        g.say("held_below", "warning", f"It stops at Z {g.bottom:.2f}: below that the block is held, or it is the table.",
-              f"Se queda en Z {g.bottom:.2f}: más abajo el bloque está sujeto o está la mesa.")
+        g.say("held_below", "warning", "It stops at Z {z}: below that the block is held, or it is the table.",
+              "Se queda en Z {z}: más abajo el bloque está sujeto o está la mesa.", z=round(g.bottom, 2))
         low = g.bottom
     return op.z_top, low
 
@@ -263,12 +264,14 @@ def face(g, w) -> None:
         Clearing(g, w, z, g.op.leave_side_mm, "warning").run(g.material(g.block, z), straight=True)
 
 
-def rough(g, w, inside: bool) -> None:
-    """Every `ap_mm` at most, the whole height; and after each of those levels, the floors that ended half way."""
+def rough(g, w, inside: bool | float) -> None:
+    """Every `ap_mm` at most, the whole height; and after each of those levels, the floors that ended half way. `inside`: only what is over
+    the part; with a number, also the gaps of its outline that a tool of that radius does not get into."""
     op, (top, low) = g.op, limits(g)
     leave = op.leave_floor_mm
     if leave and any(abs(f - low) < 0.01 for f in g.floors(low - 0.02, low + 0.02)):
         low += leave
+    top = max(top, g.highest())
     n = max(1, math.ceil((top - low) / (op.ap_mm or top - low or 1) - 1e-6))
     for k in range(1, n + 1):
         z0, z = top - (top - low) * (k - 1) / n, top - (top - low) * k / n
@@ -277,12 +280,13 @@ def rough(g, w, inside: bool) -> None:
             level(g, w, f + leave, inside, g.floor(f))
 
 
-def level(g, w, z: float, inside: bool, only=None) -> None:
+def level(g, w, z: float, inside: bool | float, only=None) -> None:
     op = g.op
     part = g.part_above(z - op.leave_floor_mm)
     left = g.material(g.block, z).difference(part.buffer(op.leave_side_mm) if op.leave_side_mm else part)
     if inside:
-        left = left.intersection(unary_union([Polygon(p.exterior) for p in polygons(g.silhouette())]))
+        whole = unary_union([Polygon(p.exterior) for p in polygons(g.silhouette())])
+        left = left.intersection(whole if inside is True else whole.buffer(inside).buffer(-inside))
     left = g.alone(left, z)
     if only is not None:
         left = left.intersection(only)
@@ -294,5 +298,5 @@ def floor_finish(g, w) -> None:
     for f in sorted(op.levels or g.floors(low, top + 2 * EPS), reverse=True):
         floor = g.floor(f)
         if floor.is_empty:
-            g.say("no_floor", "warning", f"There is no flat floor at Z {f:.2f}.", f"No hay ningún suelo plano en Z {f:.2f}.")
+            g.say("no_floor", "warning", "There is no flat floor at Z {z}.", "No hay ningún suelo plano en Z {z}.", z=round(f, 2))
         Clearing(g, w, f + op.leave_floor_mm, op.leave_side_mm, "warning").run(floor)

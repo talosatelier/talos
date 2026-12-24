@@ -13,7 +13,7 @@ from pathlib import Path
 from talos_trabajadores.comun.demostracion import PeticionMala
 from talos_trabajadores.machining import features, library, planner, setups
 from talos_trabajadores.machining.library import catalog, gear, shapes
-from talos_trabajadores.machining.model import MATERIALS, Machine, PartRef, Request, Text, Tool, to_json
+from talos_trabajadores.machining.model import HOLDINGS, MATERIALS, Machine, PartRef, Request, Text, Tool, to_json
 
 SUBSYSTEMS = {"structure", "servo_mounts", "motor_mounts", "bearing_housings", "plates", "gears", "pulleys", "covers"}
 WORKERS = Path(library.__file__).resolve().parents[3]
@@ -36,8 +36,9 @@ class Catalog(unittest.TestCase):
         self.assertEqual(len({e["id"] for e in entries}), 14)
         for e in entries:
             with self.subTest(e["id"]):
-                self.assertEqual(set(e), {"id", "name", "subsystem", "description", "params", "material", "difficulty", "needs", "minutes",
-                                          "critical", "thumb"})
+                self.assertEqual(set(e), {"id", "name", "subsystem", "description", "params", "material", "holding", "difficulty", "needs",
+                                          "minutes", "critical", "thumb"})
+                self.assertIn(e["holding"], (None, *HOLDINGS))
                 self.assertIn(e["subsystem"], SUBSYSTEMS)
                 self.assertIn(e["material"], MATERIALS)
                 self.assertIn(e["difficulty"], (1, 2, 3))
@@ -89,16 +90,18 @@ def apart(f, *args):
 
 
 def left_unmade(ident: str, params: dict) -> list:
-    """What the plan says it does not make, without moving the tool; a Fallo if there is no plan at all."""
+    """What the plan says it does not make, held as the library says, without moving the tool; a Fallo if there is no plan at all."""
     machine, tools = workshop()
-    request = Request(PartRef("library", id=ident, params=params), library.entry(ident)["material"], machine, tools)
+    own = library.entry(ident)
+    request = Request(PartRef("library", id=ident, params=params), own["material"], machine, tools, holding=own["holding"] or "vise")
     shape, declared = library.make(ident, params)
     found = features.find(shape, declared)
-    places = setups.choose(found, request.stock, machine, request.holding, shape)
+    places = setups.choose(found, request.stock, machine, request.holding, shape, request.material)
     operations, _, notices = planner.plan(found, request, places)
     if {s.id for s in places} != {o.setup for o in operations}:
         raise AssertionError("a setup without steps")
-    return [n.code for n in notices if n.level != "info"]
+    held = setups.notices(found, places, shape, request.material)
+    return [n.code for n in notices if n.level != "info" and n.code != "pins_by_hand"] + [n.code for n in held if n.level == "error"]
 
 
 def look_at(ident: str, params: dict, look: bool):
@@ -135,6 +138,16 @@ class Shapes(unittest.TestCase):
             with self.subTest(ident, **params):
                 self.assertEqual(done.result(), [])
 
+    def test_the_most_and_the_least_that_it_offers_are_made_too(self):
+        """Those limits were set where a hole, a floor or a corner began to be left out."""
+        ends = {"hip_plate": ("thickness", "max"), "femur": ("thickness", "max"), "tibia": ("thickness", "max"),
+                "servo_bracket": ("flange", "max"), "spur_gear": ("width", "max"), "pulley": ("belt", "max")}
+        ends = [*ends.items(), ("tibia", ("ankle_pin", "min")), ("spur_gear", ("module", "min")), ("pulley", ("bore", "min"))]
+        cases = [(i, {p: next(x for x in library.entry(i)["params"] if x["id"] == p)[end]}) for i, (p, end) in ends]
+        for ident, params, done in [(i, p, self.pool.submit(apart, left_unmade, i, p)) for i, p in cases]:
+            with self.subTest(ident, **params):
+                self.assertEqual(done.result(), [])
+
     def test_the_ankle_brackets_go_on_the_foot_sole(self):
         """The screws of two of them, face to face, are the threads of the sole."""
         sole = {(round(x, 3), round(y, 3)) for x, y, _ in library.make("foot_sole", {})[1]}
@@ -159,7 +172,7 @@ class Shapes(unittest.TestCase):
 
 class Gear(unittest.TestCase):
     def test_the_arcs_follow_the_involute(self):
-        for module, teeth in ((3, 20), (4, 40), (1.5, 18), (4, 18)):
+        for module, teeth in ((3, 20), (4, 40), (2.75, 18), (4, 18)):
             with self.subTest(module=module, teeth=teeth):
                 rb, _, half = gear.space(module, teeth)
                 shape, _ = library.make("spur_gear", {"module": module, "teeth": teeth})
@@ -184,8 +197,8 @@ class Gear(unittest.TestCase):
 
     def test_says_when_a_3_mm_mill_does_not_fit(self):
         self.assertEqual(library.needs("spur_gear", {}), "router3")
-        self.assertEqual(library.needs("spur_gear", {"module": 1.5}), "axis4")
-        self.assertEqual([n.code for n in library.notices("spur_gear", {"module": 1.5})], ["needs_axis4"])
+        self.assertEqual(library.needs("spur_gear", {"module": 2.75}), "axis4")
+        self.assertEqual([n.code for n in library.notices("spur_gear", {"module": 2.75})], ["needs_axis4"])
         self.assertEqual(library.notices("spur_gear", {}), [])
 
     def test_teeth_as_thick_as_the_space(self):

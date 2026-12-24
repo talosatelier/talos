@@ -863,6 +863,10 @@ def _follow(got: list, k: int, was, op, asked: list, made: MadeFrom, top: float)
     at = first
     for m in _halves(asked):
         g = got[k] if k < len(got) else None
+        turns = m.kind in ("cw", "ccw") and _swept(at, m) * math.hypot(m.i, m.j) > 5 * SAME
+        if not turns and (round(m.x, 3), round(m.y, 3), round(m.z, 3)) == (was.x, was.y, was.z):
+            at = m                                                  # with three decimals it goes nowhere: it has no line, the next one has
+            continue
         near = g is not None and _far(m, g) <= SAME
         if near and (m.kind == g.kind or m.kind in ("cw", "ccw")) and (m.kind in ("rapid", "feed") or _same_arc(at, m, was, g)):
             if m.kind != "rapid":
@@ -871,7 +875,7 @@ def _follow(got: list, k: int, was, op, asked: list, made: MadeFrom, top: float)
                                    f"La línea {g.line} va a F{g.f:g} y no a F{m.f:g}.", g, op=op.id)
                 _ready(g, op, made)
             k, was = k + 1, g
-        elif _far(m, was) > SAME or m.kind in ("cw", "ccw") and _swept(at, m) * math.hypot(m.i, m.j) > 5 * SAME:
+        elif _far(m, was) > SAME or turns:
             line = f"{g.line}" if g is not None else "?"
             much = None if g is None or math.isinf(_far(m, g)) else round(_far(m, g), 4)
             raise _Differs(f"Line {line} does not do the move that was asked for.",

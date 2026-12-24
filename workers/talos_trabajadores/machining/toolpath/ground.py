@@ -14,7 +14,8 @@ from shapely import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
-from ..model import Notice, Text
+from ..cutting import notice
+from ..model import Text
 
 EPS = 1e-3              # what is not higher than this over z is "at z": a floor does not forbid itself
 SAGITTA = 0.003         # of the chords that stand for an arc
@@ -193,6 +194,16 @@ class Ground:
             return Polygon()
         return left.intersection(region).difference(self.removed(z))
 
+    def remains(self, region, z: float):
+        """As `material`, without what this operation has cut down to where the other setup got, nor what is thinner than a point of the
+        grid it is known by."""
+        out = self.material(region, z)
+        if out.is_empty or not hasattr(self.stock, "ended"):
+            return out
+        for height in sorted({h for h, _ in self._cuts if h > z}):
+            out = out.difference(self.removed(height).intersection(self.stock.ended(height)))
+        return opened(out, self.stock.cell / 2)
+
     def free(self, region, z: float) -> bool:
         return self.material(region, z).area < 0.01
 
@@ -208,17 +219,21 @@ class Ground:
         clamps = [b[5] for b in self.setup.keepout if shapely.box(b[0], b[1], b[3], b[4]).buffer(FIXTURE_GAP).intersects(region)]
         return max([zs[lo], *clamps])
 
+    def highest(self) -> float:
+        """Where the material begins. The plan says the height a face was left at; until it is finished it is a little higher."""
+        return self.stock.highest() if hasattr(self.stock, "highest") else self.stock.bounding_box()[5]
+
     def alone(self, region, z: float):
         """`region` without the holes the operation names: they are made by others."""
         own = [disc(h["x"], h["y"], h["d_mm"] / 2 + 0.05) for h in self.op.holes if z < h["z_top"] + self.op.leave_floor_mm - EPS]
         return region.difference(unary_union(own)) if own else region
 
     # ------------------------------------------------------------------------------------------------ what is said
-    def say(self, code: str, level: str, en: str, es: str, at=None) -> None:
+    def say(self, code: str, level: str, en: str, es: str, at=None, **values) -> None:
         """Once per place, although it is found at several heights."""
         if at is not None and any(n.code == code and n.at and math.dist(n.at[:2], at[:2]) < 1.0 for n in self.notices):
             return
-        self.notices.append(Notice(code, level, Text(en, es), tuple(round(float(c), 2) for c in at) if at is not None else None))
+        self.notices.append(notice(code, level, en, es, tuple(round(float(c), 2) for c in at) if at is not None else None, **values))
 
     def not_reached(self, left, part, z: float, level: str) -> None:
         """Notes what stays because the tool does not fit. `left`: the region; how much: how far from the part its surface is."""
@@ -239,8 +254,9 @@ class Ground:
         if places and places[0][4] == "info":
             limit = 1
         for much, x, y, z, level in places[:limit]:
-            self.say("not_reached", level, f"The {self.tool.d_mm:g} mm tool does not fit here: up to {much:.2f} mm of material stays.",
-                     f"La herramienta de {self.tool.d_mm:g} mm no cabe aquí: quedan hasta {much:.2f} mm de material.", (x, y, z))
+            self.say("not_reached", level, "The {d} mm tool does not fit here: up to {much} mm of material stays.",
+                     "La herramienta de {d} mm no cabe aquí: quedan hasta {much} mm de material.", (x, y, z),
+                     d=self.tool.d_mm, much=Text(f"{much:.2f}", f"{much:.2f}".replace(".", ",")))
         if len(places) > limit:
             n = len(places) - limit
-            self.say("not_reached", places[limit][4], f"And in {n} more places, less than that.", f"Y en {n} sitios más, menos que eso.")
+            self.say("not_reached", places[limit][4], "And in {n} more places, less than that.", "Y en {n} sitios más, menos que eso.", n=n)
