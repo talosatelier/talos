@@ -1050,9 +1050,10 @@ class Simulator:
                 near = ((np.maximum(a, b)[:, :2] > lo - shape.r) & (np.minimum(a, b)[:, :2] < hi + shape.r)).all(axis=1)
                 near = np.flatnonzero(near & (np.minimum(a, b)[:, 2] < q[:, 2].max()))
                 for some in np.array_split(near, len(near) // 200 + 1):
-                    if len(some):
-                        low = shape.lowest(q[:, None, 0], q[:, None, 1], a[None, some], b[None, some]).min(axis=1)
-                        left &= low > q[:, 2] - 1e-9
+                    still = np.flatnonzero(left)             # what is already cut stays cut: it is not looked at again
+                    if len(some) and len(still):
+                        low = shape.lowest(q[still, None, 0], q[still, None, 1], a[None, some], b[None, some]).min(axis=1)
+                        left[still] = low > q[still, 2] - 1e-9
         return left
 
     def state(self, setup) -> Manifold:
