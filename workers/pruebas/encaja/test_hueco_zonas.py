@@ -256,7 +256,9 @@ class ZonaNoEsMaterial(unittest.TestCase):
         for ruta in [*sorted((paquete / "simula").glob("*.py")), *sorted((paquete / "aguanta").glob("*.py")),
                      paquete / "comun" / "ficha.py"]:
             with self.subTest(ruta=ruta.name):
-                self.assertIsNone(re.search(r"[\"']zones[\"']", ruta.read_text(encoding="utf-8")), ruta)
+                # The table of the fields that a datasheet can have does name them.
+                text = re.sub(r"(?ms)^FIELDS = \{.*?^\}", "", ruta.read_text(encoding="utf-8"))
+                self.assertIsNone(re.search(r"[\"']zones[\"']", text), ruta)
 
 
 if __name__ == "__main__":
