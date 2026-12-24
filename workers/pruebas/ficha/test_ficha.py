@@ -247,6 +247,16 @@ class FichaRota(unittest.TestCase):
                 with self.subTest(at=at, name=name):
                     self.assertParaCon(self.escribir(datos), name)
 
+    def test_it_says_where_a_note_of_the_person_goes(self):
+        self.assertIn("the `note` of the datasheet", self.assertParaCon(self.con(lambda f: f["box_mm"]["x"].update(my_note="x")), "box_mm.x"))
+
+    def test_one_with_very_many_levels_does_not_crash(self):
+        whole = XL330.read_text(encoding="utf-8")
+        for levels in (400, 2_000, 200_000):
+            text = json.dumps({**json.loads(whole), "box_mm": "HERE"}).replace('"HERE"', "[" * levels + '{"mine": 1}' + "]" * levels)
+            with self.subTest(levels=levels):
+                self.assertLess(len(self.assertParaCon(self.escribir(text.encode()), "mine" if levels == 400 else "too many levels")), 600)
+
     def test_the_fields_are_the_ones_of_the_contract(self):
         found = {}
 

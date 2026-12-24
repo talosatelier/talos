@@ -46,18 +46,20 @@ def _mal(ruta: str, motivo: str) -> Parada:
     return Parada("invalid_datasheet", path=ruta, reason=motivo)
 
 
-def _unknown(x, at: str = "", where: str = "") -> str | None:
+def _unknown(datasheet: dict) -> str | None:
     """Why there is a field too many, or None. Read past, a name from before (`zonas`, `tramo_libre_mm`) would leave a check without what it
-    has to look at, and it would pass."""
-    if isinstance(x, dict):
-        if more := sorted(map(str, set(x) - FIELDS.get(at, VALUE))):
-            return f"{where or 'it'} has {', '.join(f'{m:.40}' for m in more[:6])}, which the schema does not allow"
-        inside = [(v, f"{at}.{k}" if at else k, f"{where}.{k}" if where else k) for k, v in x.items()]
-    elif isinstance(x, list):
-        inside = [(v, f"{at}[]", f"{where}[{i}]") for i, v in enumerate(x)]
-    else:
-        return None
-    return next((r for y in inside if (r := _unknown(*y))), None)
+    has to look at, and it would pass. Without recursion: it is read before knowing what shape it has."""
+    left = [(datasheet, "", "")]
+    while left:
+        x, at, where = left.pop()
+        if isinstance(x, dict):
+            if more := sorted(set(x) - FIELDS.get(at, VALUE)):
+                return (f"{where or 'it'} has {', '.join(f'{m:.40}' for m in more[:6])}, which the schema does not allow; your own notes go in "
+                        "the `note` of the datasheet")
+            left += reversed([(v, f"{at}.{k}" if at else k, f"{where}.{k}" if where else k) for k, v in x.items()])
+        elif isinstance(x, list):
+            left += reversed([(v, f"{at}[]", f"{where}[{i}]" if len(where) < 200 else where) for i, v in enumerate(x)])
+    return None
 
 
 def _numero(x) -> bool:
@@ -116,6 +118,8 @@ def leer_ficha(camino, ruta: str | None = None) -> dict:
         raise _mal(ruta, "it is not UTF-8 text") from None
     except json.JSONDecodeError as e:
         raise _mal(ruta, f"it is not JSON (line {e.lineno}, column {e.colno}: {e.msg})") from None
+    except RecursionError:
+        raise _mal(ruta, "it has too many levels, one inside another") from None
     if not isinstance(ficha, dict) or ficha.get("format") != FORMATO:
         formato = ficha.get("format") if isinstance(ficha, dict) else None
         raise _mal(ruta, f"it is not a {FORMATO} (format “{formato!s:.40}”)")
