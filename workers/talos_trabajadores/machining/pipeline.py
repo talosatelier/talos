@@ -55,9 +55,9 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
     say("features")
     found = features.find(loaded.shape, loaded.declared, request.annotations)
     say("planning")
-    places = setups.choose(found, request.stock, request.machine, request.holding, loaded.shape)
+    places = setups.choose(found, request.stock, request.machine, request.holding, loaded.shape, material=request.material)
     operations, tools, notices = planner.plan(found, request, places)
-    notices = [*loaded.notices, *notices, *setups.notices(found, places, loaded.shape)]
+    notices = [*loaded.notices, *notices, *setups.notices(found, places, loaded.shape, material=request.material)]
     solid = part.manifold(loaded.shape)
     files = {"part.stl": stl(solid)}
 

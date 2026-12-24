@@ -10,7 +10,7 @@ from unittest import mock
 
 import numpy as np
 
-from talos_trabajadores.machining import part, pipeline, planner, post, simulate
+from talos_trabajadores.machining import part, pipeline, planner, post, setups, simulate
 from talos_trabajadores.machining.model import Machine, Move, Notice, PartRef, Request, Stock, Text, Tool, Toolpath
 
 HERE = Path(__file__).resolve().parents[2] / "talos_trabajadores/machining/data"
@@ -185,6 +185,21 @@ class Blocked(unittest.TestCase):
         self.assertTrue(plan["gcode"]["blocked"])
         self.assertEqual((plan["gcode"]["files"], [f for f in files if f.startswith("gcode/")]), ([], []))
         self.assertTrue(all(not o["files"] for o in plan["operations"]))
+
+    def test_how_it_is_held_is_decided_and_judged_for_the_material_that_was_asked_for(self):
+        told = {}
+        choose, notices = setups.choose, setups.notices
+
+        def choosing(*x, material=None):
+            told["choose"] = material
+            return choose(*x, material=material)
+
+        def judging(*x, material=None):
+            told["notices"] = material
+            return notices(*x, material=material)
+        with mock.patch.object(setups, "choose", choosing), mock.patch.object(setups, "notices", judging):
+            ask("bearing_608", material="pom")
+        self.assertEqual(told, {"choose": "pom", "notices": "pom"})
 
     def test_a_plan_that_warns_of_a_danger_has_no_files_even_if_the_simulation_is_clean(self):
         real = planner.plan

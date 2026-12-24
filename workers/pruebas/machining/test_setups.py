@@ -5,6 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
+import manifold3d
 import numpy as np
 
 from talos_trabajadores.comun.demostracion import Fallo
@@ -126,7 +127,8 @@ class Choosing(unittest.TestCase):
         setups = S.choose(f, Stock(), ROUTER, "vise", shape)
         self.assertEqual([tuple(int(x) for x in s.up) for s in setups], [(0, 0, -1), (0, 0, 1), (0, -1, 0)])
         self.assertTrue(3 <= setups[1].grip_mm < 4)                            # under the 4 mm plate
-        self.assertEqual([n.code for n in S.notices(f, setups, shape) if n.level != "info"], ["low_grip"])      # 3.4 mm of plate: said
+        said = [n.code for n in S.notices(f, setups, shape) if n.level != "info"]
+        self.assertEqual(said, ["low_grip", "thin_grip"])                      # 3.4 mm of plate; and drilled 27 mm over a 4 mm wall
 
     def test_a_plate_with_pockets_starts_by_the_pockets(self):
         for part in ("hip_plate", "femur", "cover", "tibia", "pulley", "foot_sole"):
@@ -224,6 +226,140 @@ class Fork(unittest.TestCase):
         self.assertEqual([s.side for s in S.choose(f, Stock(), ROUTER, "vise", shape)], [False, False, True])
 
 
+@functools.lru_cache(maxsize=None)
+def angle(wall: float, lip: float = 0.0) -> tuple:
+    """A wall and, square to it, a thin plate 37 mm long with two holes: it can only be cut from the two sides of the plate. `lip`: how high
+    is that of the far end of the plate, on the same side as the wall."""
+    import cadquery as cq
+    side = [(0, 0), (37, 0), (37, 2.5 + lip), (34, 2.5 + lip), (34, 2.5), (wall, 2.5), (wall, 25.5), (0, 25.5)]
+    side = [p for i, p in enumerate(side) if lip or i not in (3, 4)]
+    solid = cq.Workplane("XZ").polyline(side).close().extrude(-22)
+    solid = solid.faces("<Z").workplane(origin=(0, 0, 0)).pushPoints([(27, -5), (27, -17)]).hole(4)
+    return features.find(solid.val().wrapped, {}, {}), solid.val().wrapped
+
+
+def apart(setup) -> float:
+    """How far apart the jaws are."""
+    a, b = setup.keepout[:2]
+    return max(b[0] - a[3], b[1] - a[4])
+
+
+def codes(found, material=None, holding="vise", level=("error", "warning")) -> list:
+    """[(code, level, number of the setup)] of what is said of how it is held."""
+    f, shape = found
+    setups = S.choose(f, Stock(), ROUTER, holding, shape, material)
+    return [(n.code, n.level, next(s.n for s in setups if f"setup {s.n}" in n.text.en)) for n in S.notices(f, setups, shape, material)
+            if n.level in level and n.code.endswith(("_grip", "_rest", "_outline"))]
+
+
+class Gripping(unittest.TestCase):
+    """What the jaws get hold of, against how far from it the tool cuts."""
+    def test_a_thin_wall_is_not_what_holds_a_part_alone(self):
+        """The thigh of the knee: once it is turned over, the only thing under it is a wall 2.5 mm thick, with a plate 35 mm out of it."""
+        for found in (knee("muslo"), angle(2.5)):
+            f, shape = found
+            setups = S.choose(f, Stock(), ROUTER, "vise", shape)
+            last = setups[-1]
+            self.assertEqual(len(setups), 2)
+            self.assertGreater(apart(last), 30)
+            self.assertEqual(len(last.keepout), 3)
+            box = last.keepout[2]
+            block = manifold3d.Manifold.cube([b - a for a, b in zip(box, box[3:])]).translate(box[:3])
+            part = S._solid(shape).transform(np.array(last.matrix)[:3])
+            self.assertLess((block ^ part).volume(), 1e-3)
+            touch = [(block.translate(way) ^ part).volume() for way in ((0.1, 0, 0), (-0.1, 0, 0), (0, 0.1, 0), (0, -0.1, 0))]
+            self.assertGreater(max(touch), 1)                                  # against the wall
+            self.assertGreater((block.translate((0, 0, 3)) ^ part).volume(), 100)                          # and under the plate
+            self.assertGreater(last.grip_mm, 5)
+            self.assertLessEqual(-last.stock_mm[2] + last.grip_mm, box[5])
+            self.assertIn(("thin_grip", "warning", 2), codes(found))           # without the block it would be held by the wall: said
+            self.assertRegex(said(last.clamping), r"block of [\d.]+ × [\d.]+ × 23 mm")
+
+    def test_a_wall_in_the_middle_takes_a_block_on_each_side(self):
+        import cadquery as cq
+        solid = cq.Workplane("XY").box(60, 30, 3, centered=(True, True, False))
+        solid = solid.union(cq.Workplane("XY").box(3, 24, 26, centered=(True, True, False)))
+        solid = solid.faces("<Z").workplane(origin=(0, 0, 0)).pushPoints([(20, 0), (-20, 0)]).hole(5)
+        f, shape = features.find(solid.val().wrapped, {}, {}), solid.val().wrapped
+        last = S.choose(f, Stock(), ROUTER, "vise", shape)[-1]
+        self.assertAlmostEqual(apart(last), 60, places=2)
+        self.assertEqual(len(last.keepout), 4)
+        self.assertIn("two blocks, one of 30 × 28.5 × 23 mm and another of 30 × 28.5 × 23 mm", said(last.clamping))
+
+    def test_if_nothing_can_be_put_beside_the_wall_there_is_no_going_on(self):
+        self.assertEqual(codes(angle(2.5, 5)), [("thin_grip", "error", 2)])                      # a lip is in the way of the block
+
+    def test_a_thicker_wall_is_said_and_one_that_is_thick_enough_is_not(self):
+        self.assertEqual(codes(angle(6)), [("thin_grip", "warning", 2)])
+        self.assertEqual(codes(angle(10)), [])
+        for wall in (6, 10):
+            f, shape = angle(wall)
+            self.assertAlmostEqual(apart(S.choose(f, Stock(), ROUTER, "vise", shape)[-1]), wall, places=2)
+
+    def test_a_plastic_bends_more_and_so_it_is_said_and_helped_before(self):
+        self.assertEqual(codes(angle(10), "pom"), [("thin_grip", "warning", 2)])
+        f, shape = angle(6)
+        for material, blocks in (("al6061", 0), ("steel", 0), ("pom", 1), ("mdf", 1), ("cfrp", 1)):
+            with self.subTest(material=material):
+                self.assertEqual(len(S.choose(f, Stock(), ROUTER, "vise", shape, material)[-1].keepout) - 2, blocks)
+        self.assertIn(("thin_grip", "error", 2), codes(angle(6, 5), "pom"))
+        self.assertIn(("thin_grip", "warning", 2), codes(angle(6, 5), "al6061"))
+
+    def test_where_only_holes_are_made_a_thin_wall_is_said_but_does_not_stop_it(self):
+        self.assertIn(("thin_grip", "warning", 3), codes(catalogue("servo_bracket"), "pom", "tabs"))
+
+    def test_two_short_faces_may_let_the_part_turn(self):
+        """The pillow block stands on two feet 7 mm high: 42 mm² of each, 60 mm apart, and it goes 31 mm out of them."""
+        self.assertIn(("short_grip", "warning", 2), codes(catalogue("bearing_6800")))
+
+    def test_the_jaws_push_from_two_places_that_face_each_other(self):
+        """A Z: its two longest edges look away from each other but do not face, and the jaws would turn it round."""
+        import cadquery as cq
+        z = cq.Workplane("XY").polyline([(0, 0), (25, 0), (25, 10), (60, 10), (60, 30), (35, 30), (35, 20), (0, 20)]).close().extrude(12)
+        f = features.find(z.val().wrapped, {}, {})
+        last = S.choose(f, Stock(), ROUTER, "vise", z.val().wrapped)[-1]
+        self.assertAlmostEqual(apart(last), 60, places=2)
+
+    def test_two_thin_arms_with_nothing_between_them_are_said(self):
+        self.assertEqual({c for c, *_ in codes(knee("tibia"))}, {"hollow_grip", "no_rest"})
+
+    def test_the_thin_legs_of_a_channel_bend_when_they_are_squeezed(self):
+        """Two legs 23 mm high: the web that joins them is too far up to hold them where the jaws press."""
+        self.assertEqual([c for c, *_ in codes(angle(2.5, 23))], ["hollow_grip"])
+        self.assertEqual(codes(angle(6, 23)), [])
+
+    def test_a_part_that_has_nothing_flat_under_it_is_said(self):
+        self.assertIn(("no_rest", "warning", 3), codes(catalogue("bearing_6800")))              # upside down, on its round top
+
+    def test_of_the_parts_of_the_library_only_what_is_wrong_is_said(self):
+        """A notice in every plan is a notice nobody reads."""
+        for part, expected in (("hip_plate", []), ("foot_sole", []), ("servo_bracket_std", []), ("motor_mount", []), ("bearing_608", []),
+                               ("chassis_plate", []), ("cover", []), ("ankle_bracket", ["thin_grip"]), ("femur", ["round_outline"]),
+                               ("tibia", ["round_outline"]), ("pulley", ["round_outline"]), ("spur_gear", ["round_outline"]),
+                               ("servo_bracket", ["low_grip", "thin_grip"]), ("bearing_6800", ["short_grip", "no_rest"])):
+            with self.subTest(part=part):
+                self.assertEqual([c for c, *_ in codes(catalogue(part))], expected)
+
+    def test_a_round_outline_is_not_cut_between_flat_jaws(self):
+        """They touch it in two lines: it would turn. On a sheet with tabs the same parts have nothing against them."""
+        for part in ("femur", "tibia", "pulley", "spur_gear"):
+            with self.subTest(part=part):
+                self.assertIn(("round_outline", "error", 2), codes(catalogue(part)))
+                self.assertFalse([c for c, level, _ in codes(catalogue(part), holding="tabs") if level != "info"])
+
+    def test_the_taller_the_part_the_more_of_the_block_is_held(self):
+        for high, held in ((10, 5), (20, 5), (27, 7), (36, 9), (60, 10)):
+            with self.subTest(high=high):
+                self.assertEqual(S.choose(box_part((60, 40, high)), Stock(), ROUTER, "vise")[0].grip_mm, held)
+
+    def test_it_is_said_how_far_apart_the_jaws_end_up(self):
+        """Whoever reads «2.5 mm apart» knows what is being held; and whether the vise opens so much."""
+        for part in ("servo_bracket", "bearing_6800"):
+            f, shape = catalogue(part)
+            for s in S.choose(f, Stock(), ROUTER, "vise", shape):
+                self.assertIn(f"{round(apart(s), 1):g} mm apart", said(s.clamping))
+
+
 class Limits(unittest.TestCase):
     def test_what_does_not_fit_is_said_with_its_measures(self):
         small = Machine("grbl", travel_mm=(100, 60, 40))
@@ -269,10 +405,11 @@ class Words(unittest.TestCase):
 
     def test_no_text_is_left_with_a_hole_in_it(self):
         for holding in ("vise", "tabs", "clamps", "vacuum", "fixture_plate"):
-            for part in ("servo_bracket", "bearing_6800"):
-                f, shape = catalogue(part)
-                for s in S.choose(f, Stock(), ROUTER, holding, shape):
-                    for t in (s.title, s.reference, *s.clamping, *s.zero):
+            for f, shape in (catalogue("servo_bracket"), catalogue("bearing_6800"), knee("muslo"), knee("tibia")):
+                setups = S.choose(f, Stock(), ROUTER, holding, shape)
+                about = [n.text for n in S.notices(f, setups, shape)]
+                for s in setups:
+                    for t in (s.title, s.reference, *s.clamping, *s.zero, *about):
                         for one in (t.en, t.es):
                             self.assertNotRegex(one, r"[{}]|None|nan")
                             self.assertRegex(one, r"[.:)]$" if t is not s.title else r"\w")

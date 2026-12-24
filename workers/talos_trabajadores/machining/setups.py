@@ -1,4 +1,4 @@
-"""How the part is held and from where it is cut: `choose(features, stock, machine, holding, shape) -> [Setup]`.
+"""How the part is held and from where it is cut: `choose(features, stock, machine, holding, shape, material) -> [Setup]`.
 
 Two ways. **In the jaws** (`vise`, `fixture_plate`) the block is some millimetres higher than the part: those are what is held first; the
 first setup leaves the whole outline done and the second one holds the part by it, faces those millimetres off and does what is left. **On a
@@ -6,6 +6,11 @@ sheet** (`tabs`, `clamps`, `vacuum`) the frame around the part is what is held, 
 the last setup. What needs to be seen from a side goes after, in the vise, one setup per side; but if the finished part leaves little to
 hold it by, the holes of the sides go first, through the raw face, with the block still whole. Then everything is measured from three faces
 of the block, marked A, B and C.
+
+**What the jaws get hold of** is measured on the solid (`Grip`): how thin it is and how much of the jaws it touches, against how far from it
+the tool cuts. If in the second setup it is a wall too thin for that, another way is looked for that takes no more setups: closing the
+other way, the other face first, or flat blocks in the gaps beside the wall, that the jaws hold with it and the part rests on (they go in
+`keepout`, after the two jaws). If there is none, the notice is an error. It is only geometry: no force and no bending is worked out here.
 
 `shape` (the solid) is needed to know for certain that no face is left without a direction and that the jaws get hold of something;
 without it, the features decide. `Setup.zero` comes with X and Y: `planner.zero_steps` puts Z after them, with what the block measures if
@@ -18,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import math
+from typing import NamedTuple
 
 import numpy as np
 
@@ -25,7 +31,7 @@ from .cutting import fail, notice, text
 from .model import Features, Machine, Setup, Stock, Text
 
 SHEET = ("tabs", "clamps", "vacuum")
-GRIP = (5.0, 10.0)          # mm held of the block that is not part: least and most (a fifth of the height in between)
+GRIP = (5.0, 10.0)          # mm held of the block that is not part: least and most (a quarter of the height in between)
 GOOD_GRIP = 3.0             # mm: with less it is not held by there if there is another way
 TOP_GRIP = 15.0             # mm: a vise does not get hold of more
 OVER_JAW = 0.6              # mm between the jaws and the lowest thing that is cut
@@ -35,12 +41,52 @@ MARGIN = {"tabs": 18.0, "clamps": 22.0, "vacuum": 18.0}      # mm of sheet aroun
 CUT_AROUND = 8.0            # mm that the cut around the part takes
 JAW, FOOT, SCREW = 15.0, (20.0, 12.0, 12.0), (8.0, 8.0, 4.0)       # thickness of a jaw; clamp and screw: along, into the sheet, over it
 OUT, NUT = 18.0, 17.0       # mm a short tool sticks out, less 2 to spare; radius of the nut that holds it (ER20)
+FAR = {"hard": (4.0, 8.0),                                             # times the thickness of what is held that the tool may cut away from
+       "soft": (2.5, 5.0)}                                             # it: more than the first is said, more than the second is not done
+SOFT = ("pom", "mdf", "cfrp")       # they bend more than a metal (POM, some 25 times). Their two figures are ours too, not published
+SHORT = (4.0, 0.25)         # the jaws touch too little: cut farther than this many times it, or it is less than this part of its side
+RESTS = 0.25                # part of its side along the jaws that has to be flat underneath for it not to rock
+FLAT = 50.0                 # mm²: a flat face smaller than this is nothing to rest on
+GAP = 5.0                   # mm: a gap narrower or lower than this is not filled with a block
 PIN = {"d_mm": 6.0, "depth_mm": 8.0}
 DEEP = (12.0,
         5.0)          # mm, and times its diameter: a hole that ends deeper than both is made from its nearer end, though it adds a side
 RAW_DEEP = 15.0             # the same, for a hole that is made through the raw face
 FACES = {"en": ("on top", "at the bottom", "on the left", "on the right", "at the front", "at the back"),
          "es": ("arriba", "abajo", "a la izquierda", "a la derecha", "hacia ti", "al fondo")}
+
+
+class Grip(NamedTuple):
+    """How two jaws that close along X or Y (`k`: 0 or 1) get hold of what is between them."""
+    k: int
+    low: float              # where one of them touches, and where the other
+    high: float
+    touched: float          # mm², of the one that touches less
+    along: tuple            # (from, to): the stretch of the jaws where both touch, one in front of the other
+    held: tuple             # (from, to), along the jaws too, of what is between them
+    arm: float = 0.0        # how far from what they hold the tool cuts: over the jaws or out of it, the farther
+    turn: float = 0.0       # the same from where they touch
+
+    @property
+    def length(self) -> float:
+        return self.along[1] - self.along[0]
+
+    @property
+    def thin(self) -> float:
+        """A wall is as thin if it is held by its edges."""
+        return min(self.high - self.low, self.side)
+
+    @property
+    def side(self) -> float:
+        return self.held[1] - self.held[0]
+
+    def bad(self, limits: tuple) -> int:
+        """Whether it is cut too far away for how thin it is: 0 no, 1 to be said, 2 not to be done."""
+        return sum(self.arm > most * self.thin for most in limits)
+
+    @property
+    def short(self) -> bool:
+        return self.turn > SHORT[0] * self.length or self.length < SHORT[1] * self.side
 
 
 class Held(Setup):
@@ -50,6 +96,8 @@ class Held(Setup):
     side = False            # only holes are made in it
     by_height = False       # its top is a raw face: where it is depends on what the block of each one measures
     marks = None            # {letter: direction it looks, in the frame of the part}: the raw faces everything is measured from
+    hold = None             # Grip, in the jaws
+    blocks = ()             # (along the jaws, across them, high) of each block that goes in a gap beside a wall
 
 
 # ---------------------------------------------------------------------------------------------------- the part along a direction
@@ -239,38 +287,109 @@ def _solid(shape):
     return manifold(shape)
 
 
-def _contact(solid, low: float, high: float) -> dict:
-    """What two jaws would touch between two heights: {0 or 1 (X or Y of the setup): (mm² of the worse side, from, to)}."""
-    zone = solid.trim_by_plane((0.0, 0.0, 1.0), low).trim_by_plane((0.0, 0.0, -1.0), -high)
-    mesh = zone.to_mesh64()
-    if not zone.num_tri():
-        return {}
+def _limits(material: str | None) -> tuple:
+    return FAR["soft" if material in SOFT else "hard"]
+
+
+def _triangles(solid) -> tuple:
+    """(corners of each triangle, its area along X, Y and Z, its area)"""
+    mesh = solid.to_mesh64()
     tri = np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, dtype=np.int64)]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]) / 2
-    out = {}
-    size = np.linalg.norm(n, axis=1)
+    return tri, n, np.linalg.norm(n, axis=1)
+
+
+def _contact(solid, low: float, high: float) -> dict:
+    """What two jaws would touch between two heights: {0 or 1 (X or Y of the setup): Grip}."""
+    zone = solid.trim_by_plane((0.0, 0.0, 1.0), low).trim_by_plane((0.0, 0.0, -1.0), -high)
+    if not zone.num_tri():
+        return {}
+    (tri, n, size), out = _triangles(zone), {}
     for k in (0, 1):
-        a, b = float(tri[:, :, k].min()), float(tri[:, :, k].max())
-        sides = [size[(np.abs(tri[:, :, k] - end).max(axis=1) < 0.02) & (n[:, k] * way > 0.999 * size)].sum()
-                 for end, way in ((a, -1), (b, 1))]
-        out[k] = (float(min(sides)), a, b)
+        a, b, side = float(tri[:, :, k].min()), float(tri[:, :, k].max()), tri[:, :, 1 - k]
+        faces = [(np.abs(tri[:, :, k] - end).max(axis=1) < 0.02) & (n[:, k] * way > 0.999 * size) for end, way in ((a, -1), (b, 1))]
+        ends = [(float(side[q].min()), float(side[q].max())) for q in faces if q.any()]
+        lo, hi = (max(e[0] for e in ends), min(e[1] for e in ends)) if len(ends) == 2 else (math.inf, 0.0)
+        if lo > hi:                                                             # they do not face each other: held by nothing
+            lo = hi = float(side.min() + side.max()) / 2
+        out[k] = Grip(k, a, b, float(min(size[q].sum() for q in faces)), (lo, hi), (float(side.min()), float(side.max())))
     return out
 
 
-def _jaws(setup: Setup, solid, box) -> tuple:
-    """([keepout, keepout], 0 or 1: the axis they close along, mm² they touch)."""
-    (sx, sy, sz), grip = setup.stock_mm, setup.grip_mm
-    size = (sx, sy)
-    found = _contact(solid, -sz, -sz + grip) if solid is not None else {}
-    found = found or {k: (size[1 - k] * grip, float(box[0][k]), float(box[1][k])) for k in (0, 1)}
-    k = 1 if found[1][0] >= 0.8 * found[0][0] else 0                      # along the X of the machine, unless the other way is much better
-    touch, a, b = found[k]
-    out = []
-    for lo, hi in ((a - JAW, a), (b, b + JAW)):
-        jaw = [-10.0, -10.0, -sz, sx + 10.0, sy + 10.0, -sz + grip]
+def _cut(s: Setup, holes=()) -> np.ndarray:
+    """The farthest places where it cuts: the edges of those holes, or else the corners of the block."""
+    (sx, sy, _), m, out = s.stock_mm, np.array(s.matrix), []
+    for h in holes:
+        ends = ((m @ [*p, 1.0])[:3] for p in (h.position, np.subtract(h.position, np.multiply(h.axis, h.depth_mm))))
+        x, y, z = max(ends, key=lambda p: p[2])
+        out += [(x + dx * h.d_mm / 2, y + dy * h.d_mm / 2, z) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    return np.array(out or [(x, y, 0.0) for x in (0, sx) for y in (0, sy)])
+
+
+def _with_arm(g: Grip, jaw: float, cut: np.ndarray) -> Grip:
+    """`jaw`: height of the top of the jaws."""
+    over, x, y = float(cut[:, 2].max()) - jaw, cut[:, g.k], cut[:, 1 - g.k]
+
+    def far(lo: float, hi: float) -> float:
+        return float(np.hypot(np.maximum(np.maximum(g.low - x, x - g.high), 0), np.maximum(np.maximum(lo - y, y - hi), 0)).max())
+    return g._replace(arm=max(over, far(*g.held)), turn=max(over, far(*g.along)))
+
+
+def _jaws(s: Held, solid, box, cut: np.ndarray, limits: tuple) -> None:
+    """Puts the jaws on it. `box`: what they hold, if the solid is not known."""
+    grip, floor = s.grip_mm, -s.stock_mm[2]
+    ways = _contact(solid, floor, floor + grip) if solid is not None else {}
+    if not ways:
+        ends = [(float(box[0][k]), float(box[1][k])) for k in (0, 1)]
+        ways = {k: Grip(k, *ends[k], (ends[1 - k][1] - ends[1 - k][0]) * grip, ends[1 - k], ends[1 - k]) for k in (0, 1)}
+    ways = {k: _with_arm(g, floor + grip, cut) for k, g in ways.items()}
+
+    def well(g: Grip) -> bool:
+        return not g.bad(limits) and not g.short
+    k = 1 if ways[1].touched >= 0.8 * ways[0].touched else 0              # along the X of the machine, unless the other way is much better
+    _close(s, ways[1 - k] if well(ways[1 - k]) and not well(ways[k]) else ways[k])
+
+
+def _close(s: Held, g: Grip, blocks=()) -> None:
+    (sx, sy, sz), k = s.stock_mm, g.k
+    s.hold, s.keepout = g, []
+    for lo, hi in ((g.low - JAW, g.low), (g.high, g.high + JAW)):
+        jaw = [-10.0, -10.0, -sz, sx + 10.0, sy + 10.0, -sz + s.grip_mm]
         jaw[k], jaw[k + 3] = lo, hi
-        out.append([round(v, 3) for v in jaw])
-    return out, k, touch
+        s.keepout.append(jaw)
+    s.keepout = [[round(float(v), 3) for v in b] for b in (*s.keepout, *blocks)]
+
+
+def _fill(f: Features, s: Held, solid, cut: np.ndarray, limits: tuple) -> None:
+    """All there is under the part is a thin wall: puts flat blocks in the gaps beside it, as high as the gaps, that the jaws hold with it
+    and that the part rests on. If they do not fit, or it would still be badly held, it leaves it as it was."""
+    from manifold3d import Manifold, OpType
+    floor, (lo, hi) = -s.stock_mm[2], placed(f, s)
+    found = _contact(solid, floor, floor + s.grip_mm)
+    for k in (s.hold.k, 1 - s.hold.k) if found else ():
+        boxes, ahead = [], (1.0 - k, float(k), 0.0)
+        for a, b in ((float(lo[k]), found[k].low), (found[k].high, float(hi[k]))):
+            over = solid.trim_by_plane(ahead, a).trim_by_plane(_minus(ahead), -b) if b - a >= GAP else None
+            tri, n, size = _triangles(over) if over else (np.zeros((0, 3, 3)), np.zeros((0, 3)), np.zeros(0))
+            down = n[:, 2] < -0.999 * size
+            if not down.any():
+                continue
+            heights, which = np.unique(np.round(tri[down][:, 0, 2], 2), return_inverse=True)
+            areas = np.bincount(which.ravel(), size[down])
+            box = [0.0, 0.0, floor, 0.0, 0.0, float(heights[np.argmax(areas)])]
+            box[k], box[k + 3], box[1 - k], box[4 - k] = a, b, float(lo[1 - k]), float(hi[1 - k])
+            if box[5] - floor >= GAP and areas.max() > 0.5 * (b - a) * (box[4 - k] - box[1 - k]):
+                boxes.append(box)
+        there = [Manifold.cube([b - a for a, b in zip(box, box[3:])]).translate(box[:3]) for box in boxes]
+        if not boxes or any((x ^ solid).volume() > 0.01 * x.volume() for x in there):                # a small round in the corner is let be
+            continue
+        grip = min([s.grip_mm, *(box[5] - floor for box in boxes)])
+        g = _with_arm(_contact(Manifold.batch_boolean([solid, *there], OpType.Add), floor, floor + grip)[k], floor + grip, cut)
+        if not g.bad(limits) and not g.short:
+            s.grip_mm, s.blocks = round(grip, 2), [(b[4 - k] - b[1 - k], b[k + 3] - b[k], b[5] - floor) for b in boxes]
+            tip = max([UNDER, *(0.3 * h.d_mm + 0.4 for h in f.holes if h.through and along(h, s.up) and h.d_mm <= 13)]) + 0.1
+            _close(s, g, [[*b[:5], b[5] - tip] for b in boxes])                  # what a drill that comes out marks of them is let be
+            return
 
 
 def _on_the_sheet(holding: str, sx: float, sy: float) -> list:
@@ -281,15 +400,16 @@ def _on_the_sheet(holding: str, sx: float, sy: float) -> list:
 
 
 # ---------------------------------------------------------------------------------------------------- the setups
-def choose(features: Features, stock: Stock, machine: Machine, holding: str, shape=None) -> list:
-    """The setups, in order. `too_big` if the part does not fit in the block, or the block in the machine."""
+def choose(features: Features, stock: Stock, machine: Machine, holding: str, shape=None, material: str | None = None) -> list:
+    """The setups, in order. `too_big` if the part does not fit in the block, or the block in the machine. `material`: None is a metal."""
     up, sides = directions(features, shape)
-    solid = _solid(shape) if shape is not None else None
-    out = _sheet(features, stock, machine, holding, up, shape) if holding in SHEET else _held(features, stock, machine, holding, up, solid)
-    after = [_from_the_side(features, machine, side, sides, solid, "vise" if holding in SHEET else holding) for side in sides]
+    solid, limits = _solid(shape) if shape is not None else None, _limits(material)
+    out = _sheet(features, stock, machine, holding, up, shape) if holding in SHEET else \
+        _held(features, stock, machine, holding, up, solid, limits)
+    after = [_from_the_side(features, machine, side, sides, solid, "vise" if holding in SHEET else holding, limits) for side in sides]
     before = []
-    if holding not in SHEET and any(_badly(s) for s in after):
-        before = [_before(features, machine, side, sides, *block(out), holding) for side in sides]
+    if holding not in SHEET and any(_badly(s, limits) for s in after):
+        before = [_before(features, machine, side, sides, *block(out), holding, limits) for side in sides]
     out = [*before, *out] if before and all(before) else [*out, *after]
     for s in out:
         s.solid = solid
@@ -318,12 +438,26 @@ def _tips(f: Features, up) -> float:
     return max([0.0, *deep])
 
 
-def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid) -> list:
-    first, second = _order(f, up)
+def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid, limits: tuple) -> list:
+    """In the jaws, from the two sides. If what is left to hold it by in the second one is too thin, the other way round; and if not even
+    so, with blocks beside it."""
+    order = _order(f, up)
+    out = _both(f, stock, machine, holding, *order, solid, limits)
+    b, bad = out[1], out[1].hold.bad(limits)
+    if bad:
+        other = _both(f, stock, machine, holding, *order[::-1], solid, limits)
+        if other[1].grip_mm >= GOOD_GRIP and other[1].hold.bad(limits) < bad and not other[1].hold.short:
+            return other
+    if bad == 2 and solid is not None:
+        _fill(f, b, _there(solid, b), _cut(b), limits)
+    return out
+
+
+def _both(f: Features, stock: Stock, machine: Machine, holding: str, first, second, solid, limits: tuple) -> list:
     low, top = _span(f, first)
     high, k = top - low, _k(first)
     clear = math.ceil(2 * max(UNDER + 0.5, _tips(f, first))) / 2
-    grip = float(np.clip(round(0.2 * high), *GRIP))
+    grip = float(np.clip(math.ceil(high / 4), *GRIP))
     if stock.auto:
         lo, hi = np.array(f.box_min, float), np.array(f.box_max, float)
         for e in _across(first):
@@ -343,14 +477,15 @@ def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid) 
     y = np.cross(first, x)
     a = _setup(1, first, _matrix(first, x, lo, hi), (abs(size @ x), abs(size @ y), size[k]), holding, grip_mm=round(grip, 2))
     raw = np.array([0, 0]), np.array(a.stock_mm[:2])
-    a.keepout, a.raw = _jaws(a, None, raw)[0], True
+    a.raw = True
+    _jaws(a, None, raw, _cut(a), limits)
     # the second one finds the block without what was faced off
     lo2, hi2 = lo.copy(), hi.copy()
     lo2[k], hi2[k] = (lo[k], f.box_max[k]) if first[k] > 0 else (f.box_min[k], hi[k])
     done = high if under >= grip else high - (grip - under)                      # of the outline, from the face that is now down
     b = _setup(2, second, _matrix(second, x, lo2, hi2), (*a.stock_mm[:2], high + under), holding,
                grip_mm=round(max(_hold(f, second, done), 0.5), 2))
-    b.keepout = _jaws(b, _there(solid, b), placed(f, b))[0]
+    _jaws(b, _there(solid, b), placed(f, b), _cut(b), limits)
     return [a, b]
 
 
@@ -404,7 +539,7 @@ def _comes_out(f: Features, holes: list, up) -> float:
     return min((_span(f, up)[1] - _deep(f, h, up) - (0.3 * h.d_mm + 0.4 if h.bottom != "flat" else 0.0) for h in holes), default=math.inf)
 
 
-def _from_the_side(f: Features, machine: Machine, up, sides: list, solid, holding: str) -> Held:
+def _from_the_side(f: Features, machine: Machine, up, sides: list, solid, holding: str, limits: tuple) -> Held:
     """The finished part, held by what is under the holes that are made from there."""
     lo, hi = np.array(f.box_min, float), np.array(f.box_max, float)
     low, top = _span(f, up)
@@ -413,16 +548,21 @@ def _from_the_side(f: Features, machine: Machine, up, sides: list, solid, holdin
     hold = min(limit - OVER_JAW, 0.6 * (top - low), TOP_GRIP)
     s = _setup(0, up, _matrix(up, x, lo, hi), (abs(size @ x), abs(size @ np.cross(up, x)), top - low), holding,
                grip_mm=round(max(hold, 0.5), 2))
-    s.keepout, _, s.touched = _jaws(s, _there(solid, s), placed(f, s))
+    _jaws(s, _there(solid, s), placed(f, s), _cut(s, _made_from(f, up, sides)), limits)
     s.side = True
     return s
 
 
-def _badly(s: Held) -> bool:
-    return s.grip_mm < GOOD_GRIP or s.touched < 10 * min(s.grip_mm, GOOD_GRIP)
+def _hardly(s: Held) -> bool:
+    """Whether the jaws touch next to nothing flat."""
+    return s.hold.touched < 10 * min(s.grip_mm, GOOD_GRIP)
 
 
-def _before(f: Features, machine: Machine, up, sides: list, lo, hi, holding: str) -> Held | None:
+def _badly(s: Held, limits: tuple) -> bool:
+    return s.grip_mm < GOOD_GRIP or _hardly(s) or s.hold.bad(limits) == 2
+
+
+def _before(f: Features, machine: Machine, up, sides: list, lo, hi, holding: str, limits: tuple) -> Held | None:
     """The holes of a side with the block still whole: they go in through its raw face, and the outline is cut afterwards. None if there are
     none, if they end too deep to be made like that, or if nothing is left under them to hold it by."""
     holes, size = _made_from(f, up, sides), hi - lo
@@ -434,7 +574,7 @@ def _before(f: Features, machine: Machine, up, sides: list, lo, hi, holding: str
         return None
     x = _longer(up, size, machine, 0.0)
     s = _setup(0, up, _matrix(up, x, lo, hi), (abs(size @ x), abs(size @ np.cross(up, x)), top - bottom), holding, grip_mm=round(grip, 2))
-    s.keepout = _jaws(s, None, (np.array([0, 0]), np.array(s.stock_mm[:2])))[0]
+    _jaws(s, None, (np.array([0, 0]), np.array(s.stock_mm[:2])), _cut(s, holes) * (1, 1, 0), limits)       # through the raw face
     s.raw = s.side = True
     return s
 
@@ -522,10 +662,11 @@ def _block_words(s: Setup) -> None:
              "Mide tu bloque: tiene que ser de {x} × {y} × {z} mm como poco. Si es más de 1 mm mayor, escribe su medida en el paso "
              "«Material» y vuelve a hacer el plan: la herramienta entra desde fuera, y chocaría con lo que no conoce.", x=sx, y=sy, z=sz),
         *_plate(s),
-        text("Clean the jaws. Put the block on two equal parallels, with its {a} mm side along the jaws, so that {g} mm are held and {o} "
-             "mm stick out.",
-             "Limpia las mordazas. Apoya el bloque en dos paralelas iguales, con su lado de {a} mm a lo largo de las mordazas, de modo que "
-             "se agarren {g} mm y sobresalgan {o} mm.", a=sx if k == 1 else sy, g=s.grip_mm, o=out),
+        text("Clean the jaws. Put the block on two equal parallels, with its {a} mm side along the jaws, which end up {w} mm apart, so "
+             "that {g} mm are held and {o} mm stick out.",
+             "Limpia las mordazas. Apoya el bloque en dos paralelas iguales, con su lado de {a} mm a lo largo de las mordazas, que quedan "
+             "a {w} mm una de otra, de modo que se agarren {g} mm y sobresalgan {o} mm.", a=sx if k == 1 else sy, g=s.grip_mm, o=out,
+             w=_apart(s)),
         text("Tighten, tap it down with a soft hammer and check that the parallels do not move. Pull at the block by hand: it must not "
              "give.",
              "Aprieta, asiéntalo con una maza blanda y comprueba que las paralelas no se mueven. Tira del bloque con la mano: no tiene que "
@@ -582,10 +723,8 @@ def _again_words(s: Held, before: Setup) -> None:
         *_plate(s),
         text("Put it back on the parallels, so that {g} mm are held and {o} mm stick out, closing the jaws {how}. Tighten, tap it down and "
              "pull at it by hand: it must not give.",
-             "Vuelve a ponerlo en las paralelas, de modo que se agarren {g} mm y sobresalgan {o} mm, cerrando las mordazas {como}. "
-             "Aprieta, asiéntalo y tira de él con la mano: no tiene que ceder.", g=s.grip_mm, o=s.stock_mm[2] - s.grip_mm,
-             how="front to back" if _closes(s) == 1 else "from left to right",
-             como="de delante atrás" if _closes(s) == 1 else "de izquierda a derecha")]
+             "Vuelve a ponerlo en las paralelas, de modo que se agarren {g} mm y sobresalgan {o} mm, cerrando las mordazas {how}. "
+             "Aprieta, asiéntalo y tira de él con la mano: no tiene que ceder.", g=s.grip_mm, o=s.stock_mm[2] - s.grip_mm, how=_how(s))]
     s.zero, s.reference = _by_marks(s), _faces()
 
 
@@ -613,6 +752,46 @@ def _closes(s: Setup) -> int:
     return 0 if a[3] <= b[0] + 1e-6 else 1
 
 
+def _apart(s: Setup) -> float:
+    k = _closes(s)
+    return round(s.keepout[1][k] - s.keepout[0][k + 3], 1)
+
+
+def _how(s: Setup) -> Text:
+    """Which way the jaws close, and how far: whoever reads how much it is knows what they hold, and whether the vise opens that much."""
+    return text("front to back until they are {w} mm apart", "de delante atrás hasta que queden a {w} mm una de otra", w=_apart(s)) \
+        if _closes(s) == 1 else \
+        text("from left to right until they are {w} mm apart", "de izquierda a derecha hasta que queden a {w} mm una de otra", w=_apart(s))
+
+
+def _sizes(s: Held) -> Text:
+    """The blocks that go beside the wall."""
+    each = [text("{a} × {b} × {h} mm", "{a} × {b} × {h} mm", a=round(a, 1), b=round(b, 1), h=round(h, 2)) for a, b, h in s.blocks]
+    if len(each) == 1:
+        return text("a block of {a}", "un taco de {a}", a=each[0])
+    return text("two blocks, one of {a} and another of {b}", "dos tacos, uno de {a} y otro de {b}", a=each[0], b=each[1])
+
+
+def _with_blocks(s: Held) -> list:
+    one = len(s.blocks) == 1
+    return [
+        text("Under the part there is only a thin wall now: do not hold it by that alone. You need {what}, with flat and parallel faces, "
+             "of aluminium, brass or hard plastic (a drill may leave a mark). The last measure is the height: never lower than that.",
+             "Debajo de la pieza ahora solo hay una pared fina: no la sujetes solo por ella. Necesitas {what}, de caras planas y "
+             "paralelas, de aluminio, latón o plástico duro (alguna broca puede dejar marca). La última medida es el alto: nunca más "
+             "bajo.", what=_sizes(s)),
+        text("{it} goes in the gap beside the wall, on the same flat surface as it, and the part rests on top. If the part rocks, add "
+             "paper between the two until it does not.",
+             "{it} va en el hueco que queda junto a la pared, sobre la misma superficie plana que ella, y la pieza apoya encima. Si la "
+             "pieza cabecea, mete papel entre los dos hasta que no lo haga.",
+             it=text("The block", "El taco") if one else text("Each block", "Cada taco")),
+        text("Hold the wall and {it} together, {g} mm high, closing the jaws {how}. Protect the finished faces with a strip of paper.",
+             "Sujeta a la vez la pared y {it}, {g} mm de alto, cerrando las mordazas {how}. Protege las caras acabadas con una tira de "
+             "papel.", g=s.grip_mm, how=_how(s), it=text("the block", "el taco") if one else text("the blocks", "los tacos")),
+        text("Tighten just enough, tap the part down and pull at it by hand: nothing may move.",
+             "Aprieta lo justo, asienta la pieza y tira de ella con la mano: nada se tiene que mover.")]
+
+
 def _turned_words(s: Setup, before: Setup) -> None:
     sx, sy, sz = s.stock_mm
     s.clamping = [
@@ -622,14 +801,14 @@ def _turned_words(s: Setup, before: Setup) -> None:
              "the side that looked at you is now at the back.",
              "Dale la vuelta hacia el fondo, como una hoja que se pasa hacia arriba: lo que estaba arriba queda abajo, la izquierda sigue "
              "a la izquierda y la cara que te miraba queda al fondo."),
-        text("Hold it by the part that is already cut, not by the leftover: {g} mm high, closing the jaws {how}. Put parallels under it "
-             "that do not touch any drill, and protect the finished faces with a strip of paper or soft jaws.",
-             "Sujétala por la pieza ya cortada, no por el material que sobra: {g} mm de alto, cerrando las mordazas {como}. Pon debajo "
-             "paralelas que no estorben a ninguna broca, y protege las caras acabadas con una tira de papel o mordazas blandas.",
-             g=s.grip_mm, how="front to back" if _closes(s) == 1 else "from left to right",
-             como="de delante atrás" if _closes(s) == 1 else "de izquierda a derecha"),
-        text("Tighten just enough, tap it down and check that the parallels do not move.",
-             "Aprieta lo justo, asiéntala y comprueba que las paralelas no se mueven.")]
+        *(_with_blocks(s) if s.blocks else [
+            text("Hold it by the part that is already cut, not by the leftover: {g} mm high, closing the jaws {how}. Put parallels under "
+                 "it that do not touch any drill, and protect the finished faces with a strip of paper or soft jaws.",
+                 "Sujétala por la pieza ya cortada, no por el material que sobra: {g} mm de alto, cerrando las mordazas {how}. Pon debajo "
+                 "paralelas que no estorben a ninguna broca, y protege las caras acabadas con una tira de papel o mordazas blandas.",
+                 g=s.grip_mm, how=_how(s)),
+            text("Tighten just enough, tap it down and check that the parallels do not move.",
+                 "Aprieta lo justo, asiéntala y comprueba que las paralelas no se mueven.")])]
     s.zero = [
         text("X: touch the same left side as before, the one with the mark: X = -3.1 with a 6 mm tool.",
              "X: toca la misma cara izquierda de antes, la de la marca: X = -3.1 con una herramienta de 6 mm."),
@@ -657,9 +836,8 @@ def _side_words(s: Setup, before: Setup) -> None:
         text("Take the part out and break its sharp edges with a fine file.", "Saca la pieza y mata sus cantos vivos con una lima fina."),
         _turn(s, before),
         text("Hold {g} mm of it in a vise, closing the jaws {how}, with soft jaws or paper: these faces are finished.",
-             "Sujeta {g} mm en una mordaza, cerrándola {como}, con mordazas blandas o papel: estas caras ya están acabadas.",
-             g=s.grip_mm, how="front to back" if _closes(s) == 1 else "from left to right",
-             como="de delante atrás" if _closes(s) == 1 else "de izquierda a derecha"),
+             "Sujeta {g} mm en una mordaza, cerrando las mordazas {how}, con mordazas blandas o papel: estas caras ya están acabadas.",
+             g=s.grip_mm, how=_how(s)),
         text("Check with a square that the face on top is level: the holes come out as straight as it is.",
              "Comprueba con una escuadra que la cara de arriba está nivelada: los agujeros saldrán tan rectos como ella.")]
     s.zero = [
@@ -727,7 +905,121 @@ def _sheet_words(f: Features, s: Setup, before: Setup | None) -> None:
                        "Los dos pasadores dan X e Y; la cara que estaba arriba apoya en el tablero.")
 
 
-def notices(features: Features, setups: list, shape=None) -> list:
+# ---------------------------------------------------------------------------------------------------- what is held badly
+def _hollow(solid, s: Held, most: float) -> tuple | None:
+    """(times its thickness that a wall the jaws press goes without anything behind it, its thickness, how much of it, the gap behind it) of
+    the worst one: there is a gap from jaw to jaw, and what joins the two sides, over it or beside it, is more than `most` times its
+    thickness away. A wall that ends in the air counts double."""
+    import shapely
+    k, a, b, floor = s.hold.k, s.hold.low, s.hold.high, -s.stock_mm[2]
+    box = solid.bounding_box()
+    at = np.arange(box[1 - k] + 0.5, box[4 - k], 1.0)
+    ends = np.array([[(a - 1, v), (b + 1, v)] if k == 0 else [(v, a - 1), (v, b + 1)] for v in at])
+    lines, gap = shapely.linestrings(ends), np.zeros(len(at))
+    web, wall = np.full(len(at), math.inf), np.full(len(at), math.inf)        # how high what joins them is, and how thick they are
+    for z in np.arange(floor + 0.5, box[5], 1.0):
+        rings = [shapely.Polygon(p) for p in solid.slice(z).to_polygons() if len(p) > 2]
+        section = functools.reduce(shapely.symmetric_difference, rings, shapely.Polygon())
+        for i, cut in enumerate(shapely.intersection(lines, section)):
+            parts = sorted((p.bounds[k], p.bounds[k + 2]) for p in getattr(cut, "geoms", [cut]) if p.length > 0.01)
+            if len(parts) == 1:
+                web[i] = min(web[i], z - floor)
+            elif parts and z < floor + s.grip_mm and parts[0][0] < a + 0.05 and parts[-1][1] > b - 0.05:
+                wall[i] = min(wall[i], parts[0][1] - parts[0][0], parts[-1][1] - parts[-1][0])
+                gap[i] = max(gap[i], *(q[0] - p[1] for p, q in zip(parts, parts[1:])))
+    firm = web <= np.where(wall < math.inf, most * np.where(wall < math.inf, wall, 0.0), s.grip_mm)
+    free, out = (wall < math.inf) & ~firm, []
+    for run in np.split(np.arange(len(at)), np.flatnonzero(np.diff(free)) + 1):
+        if len(run) and free[run[0]]:
+            thick, both = float(wall[run].min()), run[0] > 0 and run[-1] < len(at) - 1 and firm[run[0] - 1] and firm[run[-1] + 1]
+            out.append((float(min(len(run) / (2 if both else 1), web[run].max()) / thick), thick, len(run), float(gap[run].max())))
+    return max((x for x in out if x[0] > most), default=None)
+
+
+def _stands(solid, s: Held) -> float:
+    """mm along the jaws that the flat face it rests on measures."""
+    tri, n, size = _triangles(solid)
+    under = tri[(np.abs(tri[:, :, 2] + s.stock_mm[2]).max(axis=1) < 0.02) & (n[:, 2] < -0.999 * size)]
+    return float(np.ptp(under[:, :, 1 - s.hold.k])) if len(under) else 0.0
+
+
+def _badly_held(f: Features, s: Held, solid, limits: tuple) -> list:
+    """How the jaws hold what they hold: too thin, too short, hollow, or with nothing under it."""
+    out, g, bad, wall = [], s.hold, s.hold.bad(limits), round(s.hold.thin, 1)
+
+    def say(code: str, level: str, en: str, es: str, **v) -> None:
+        out.append(notice(code, level, en, es, n=s.n, **v))
+    if s.blocks:
+        say("thin_grip", "warning",
+            "In setup {n} all there is under the part is a thin wall, and held by it alone it would be torn out. It takes {what} beside "
+            "it, as the setup says: have it ready before you start.",
+            "En el montaje {n} debajo de la pieza solo hay una pared fina, y cogida solo por ella se soltaría. Hace falta {what} a su "
+            "lado, como dice el montaje: tenlo preparado antes de empezar.", what=_sizes(s))
+    elif s.side and bad:
+        say("thin_grip", "warning",
+            "In setup {n} the part is held by a wall only {w} mm thick, and it is drilled up to {a} mm away from the jaws: put something "
+            "flat under what sticks out, and stop if it gives way.",
+            "En el montaje {n} la pieza se sujeta por una pared de solo {w} mm, y se taladra hasta a {a} mm de las mordazas: apoya por "
+            "debajo lo que sobresale, y para si cede.", w=wall, a=round(g.arm))
+    elif bad == 2:
+        low, top = _span(f, s.up)
+        say("thin_grip", "error",
+            "In setup {n} the jaws only get hold of a wall {w} mm thick, and it is cut up to {a} mm away from it: it bends, it shakes "
+            "and it may be torn out of the vise. Do not hold it like that. Make soft jaws with its shape, that support it underneath "
+            "too; or cut it from a sheet with tabs, if your tools get {h} mm deep; or print it.",
+            "En el montaje {n} las mordazas solo cogen una pared de {w} mm, y se corta hasta a {a} mm de ella: se dobla, vibra y puede "
+            "salir despedida. No la sujetes así. Haz mordazas blandas con su forma, que la apoyen también por debajo; o sácala de una "
+            "plancha con puentes, si tus fresas llegan a {h} mm de hondo; o imprímela.", w=wall, a=round(g.arm), h=round(top - low, 1))
+    elif bad:
+        say("thin_grip", "warning",
+            "In setup {n} the jaws get hold of a wall only {w} mm thick, and it is cut up to {a} mm away from it: it may bend and shake. "
+            "Support what sticks out from below, and stop at the first chatter.",
+            "En el montaje {n} las mordazas cogen una pared de solo {w} mm, y se corta hasta a {a} mm de ella: se puede doblar y vibrar. "
+            "Apoya por debajo lo que sobresale, y para a la primera vibración.", w=wall, a=round(g.arm))
+    if s.raw or solid is None:
+        return out
+    if _hardly(s) and s.side:
+        say("round_outline", "warning",
+            "In setup {n} the jaws hardly touch flat sides of the part ({a} mm²): bore soft jaws to its shape, or use a V-block.",
+            "En el montaje {n} las mordazas casi no tocan caras planas de la pieza ({a} mm²): haz mordazas blandas con su forma, o usa un "
+            "prisma en V.", a=round(g.touched, 1))
+    elif _hardly(s):
+        say("round_outline", "error",
+            "In setup {n} the jaws hardly touch flat sides of the part ({a} mm²): it would turn between them or be torn out while it is cut. "
+            "Do not hold it like that: cut it from a sheet with tabs, which never lets go of it.",
+            "En el montaje {n} las mordazas casi no tocan caras planas de la pieza ({a} mm²): giraría entre ellas o saldría despedida al "
+            "cortarla. No la sujetes así: sácala de una plancha con puentes, que no la sueltan en ningún momento.", a=round(g.touched, 1))
+    elif g.short:
+        say("short_grip", "warning",
+            "In setup {n} the jaws only touch {l} mm of the length of the part, and it is cut up to {a} mm away: it may turn between them. "
+            "Use soft jaws with its shape, or put stops against its sides.",
+            "En el montaje {n} las mordazas solo tocan {l} mm del largo de la pieza, y se corta hasta a {a} mm: puede girar entre ellas. "
+            "Usa mordazas blandas con su forma, o ponle topes a los lados.", l=round(g.length, 1), a=round(g.turn))
+    if s.blocks:
+        return out
+    hollow = _hollow(solid, s, limits[1])
+    if hollow:
+        say("hollow_grip", "warning",
+            "In setup {n} the jaws press on a wall {w} mm thick with nothing behind it for {r} mm: it bends inwards. Before tightening, "
+            "fill the gap with a block {g} mm wide that just goes in, no higher than {h} mm.",
+            "En el montaje {n} las mordazas aprietan una pared de {w} mm que no tiene nada detrás en {r} mm: se dobla hacia dentro. "
+            "Antes de apretar, rellena el hueco con un taco de {g} mm de ancho que entre justo, de {h} mm de alto como mucho.",
+            w=round(hollow[1], 1), r=hollow[2], g=round(hollow[3], 1), h=s.grip_mm)
+    if _stands(solid, s) < RESTS * g.side:
+        down = _minus(s.up)
+        over = min((_span(f, down)[1] - v["z"] for v in view(f, down).floors if v["area_mm2"] > FLAT), default=0.0)
+        say("no_rest", "warning",
+            "In setup {n} the part has nothing flat underneath to stand on, and it rocks. {what} Then check with a square that it is "
+            "straight before tightening.",
+            "En el montaje {n} la pieza no tiene debajo nada plano en que apoyar, y cabecea. {what} Luego comprueba con una escuadra que "
+            "está recta antes de apretar.",
+            what=text("Its first flat face is {h} mm higher: put equal pieces of that thickness under it.",
+                      "Su primera cara plana queda {h} mm más arriba: pon debajo de ella calzos iguales de ese grueso.", h=round(over, 2))
+            if over > 0.05 else text("Hold it up by hand.", "Aguántala con la mano."))
+    return out
+
+
+def notices(features: Features, setups: list, shape=None, material: str | None = None) -> list:
     """Of the whole plan: what no setup sees, with where (part frame), and what is held badly."""
     out = []
     if shape is not None:
@@ -757,14 +1049,7 @@ def notices(features: Features, setups: list, shape=None) -> list:
                               "chatter.",
                               "En el montaje {n} se sujeta solo por {g} mm, con {h} mm por encima de las mordazas: aprieta bien y para a "
                               "la primera vibración.", n=s.n, g=s.grip_mm, h=high))
-        if solid is not None and s.n > 1 and not s.raw:
-            _, _, touch = _jaws(s, _there(solid, s), placed(features, s))
-            if touch < 10 * min(s.grip_mm, GOOD_GRIP):
-                out.append(notice("round_outline", "warning",
-                                  "In setup {n} the jaws hardly touch flat sides of the part ({a} mm²): bore soft jaws to its shape, or "
-                                  "use a V-block.",
-                                  "En el montaje {n} las mordazas casi no tocan caras planas de la pieza ({a} mm²): haz mordazas blandas "
-                                  "con su forma, o usa un prisma en V.", n=s.n, a=round(touch, 1)))
+        out += _badly_held(features, s, _there(solid, s), _limits(material))
     if setups[0].holding in SHEET and len([s for s in setups if s.holding in SHEET]) == 2:
         _, other = setups[0], setups[0].up
         low, top = _span(features, other)
