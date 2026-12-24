@@ -221,8 +221,10 @@ class Milling(Case):
                                                        (F6, operation("contour_finish", F6, 0, -12, holes=holes)),
                                                        (D5, operation("drill", D5, 0, -12, holes=holes)))
         self.clean(job)
-        self.assertEqual(min(m.z for p in job.paths for m in p.moves), -9.0)
-        self.assertEqual({n.code for n in job.notices if n.level == "warning"}, {"held_below", "not_through"})
+        rough, walls, drill = (min(m.z for m in p.moves) for p in job.paths)
+        self.assertEqual((rough, walls), (-9.0, -9.0))
+        self.assertAlmostEqual(drill, -12 - 0.3 - 2.5 / math.tan(math.radians(59)), places=3)       # the drill, between the jaws, right through
+        self.assertEqual({n.code for n in job.notices if n.level == "warning"}, {"held_below"})
 
     def test_holes_with_steps_of_their_own_are_not_touched(self):
         """An H7 seat that the finishing of the walls left at its nominal size would have nothing for its last pass."""
