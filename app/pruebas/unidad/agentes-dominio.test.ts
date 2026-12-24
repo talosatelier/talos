@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Evento } from '../../src/api/agentes.ts'
 import {
-  aLaVista, comoSalenLosHooks, Conversacion, describirPermiso, duracion, duracionBreve, estadoEnPalabras, hace, leerCuentas, leerEvento, leerHistorial, leerListado, leerTopes, leerUso,
+  aLaVista, comoSalenLosHooks, Conversacion, describirPermiso, duracion, duracionBreve, estadoEnPalabras, hace, leerCuentas, leerEvento, leerHistorial, leerListado, leerTopes, leerUso, shortProblem,
   lineaDeHerramienta, nombreLibre, OrdenDeEventos, porcentajeDeUso, preguntasDeEntrada, TOPES_DE_LA_CAJA, TOPES_MAXIMOS, trasResponder, usd,
 } from '../../src/dominio/agentes.ts'
 
@@ -312,4 +312,14 @@ test('hooks: con lista se eligen; el motor no trae ninguno y salen apagados con 
   assert.equal(comoSalenLosHooks(false, [{ id: 'usuario:hook:1' }]), 'elegir')
   assert.equal(comoSalenLosHooks(true, []), 'luego', 'el motor contesta el catálogo sin hooks (D-248)')
   assert.equal(comoSalenLosHooks(false, []), 'nada', 'el catálogo aún no ha contestado: no se sabe')
+})
+
+test('a problem in short is its first sentence, without the reason or the fix, and never empty', () => {
+  assert.equal(shortProblem('bubblewrap is missing on this computer: it\'s the program the TALOS engine uses. Install it: `sudo apt install bubblewrap`.'), 'bubblewrap is missing on this computer')
+  assert.equal(shortProblem('Sin sesión iniciada. Abre una terminal y escribe: claude auth login'), 'Sin sesión iniciada')
+  assert.equal(shortProblem("The key isn't on this computer."), "The key isn't on this computer")
+  // A point or a colon inside a name does not cut it.
+  assert.equal(shortProblem('Ollama 0.9.1 does not answer at localhost:11434: start it.'), 'Ollama 0.9.1 does not answer at localhost:11434')
+  assert.equal(shortProblem('no full stop'), 'no full stop')
+  assert.equal(shortProblem(': odd'), ': odd')
 })

@@ -547,6 +547,14 @@ export function comoSalenLosHooks(catalogoLeido: boolean, hooks: readonly unknow
   return catalogoLeido ? 'luego' : 'nada'
 }
 
+/**
+ * The first sentence of a problem, for the line under the box: what is wrong, without the reason or the fix, which are
+ * read whole behind the (i). It is cut at the first full stop or colon with a space after it.
+ */
+export function shortProblem(text: string): string {
+  return /^(.+?)[.:](?:\s|$)/s.exec(text.trim())?.[1] ?? text.trim()
+}
+
 // ---------------------------------------------------------------- lanzar
 
 /** Los agentes que caben a la vez en un proyecto (D-160). Lo hace cumplir el lanzador; aquí se dice antes de escribir. */

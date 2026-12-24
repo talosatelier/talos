@@ -92,6 +92,18 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .muelle__cuenta option { background: var(--fondo-flotante); }
 /* «hooks» apagado (D-295): su «Coming soon» va pegado, con el hueco justo para leerse aparte. */
 .muelle__pie .todavia > .muelle__cuenta + .luego { margin-left: var(--esp-1); }
+/* The (i) of that line (Info.tsx, D-384). Its text spans the line and sits right above it, so it never leaves the window;
+   it takes 0.25 s to go, which is what the pointer needs to reach it. */
+.muelle__pie { position: relative; }
+.info__button { display: inline-flex; align-items: center; gap: var(--esp-1); padding: 0; border: 0; border-radius: var(--radio-control); background: transparent; color: var(--tinta-3); font: inherit; vertical-align: middle; cursor: pointer; }
+.info__button:hover, .info.is-pinned > .info__button { color: var(--tinta); }
+.info__button > .icono { width: 0.875rem; height: 0.875rem; }
+.info__text { position: absolute; z-index: 50; bottom: calc(100% + var(--esp-1)); left: 0; right: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--esp-15) var(--esp-3); max-height: 50vh; overflow-y: auto;
+  padding: var(--esp-3); color: var(--tinta-2); outline: none; overflow-wrap: anywhere; user-select: text; visibility: hidden; transition: visibility 0s linear 0.25s; }
+.info__row { display: contents; }
+.info__row > b { font-weight: var(--peso-normal); color: var(--tinta); }
+.info:not(.is-dismissed):is(:hover, .is-pinned, :has(> .info__button:focus-visible)) > .info__text { visibility: visible; transition-delay: 0s; }
+.info.is-dismissed > .info__text { transition-delay: 0s; }
 .muelle__pendientes { width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-2); flex: 0 1 auto; min-height: 0; max-height: 45vh; overflow: auto; padding: 3px; }
 .muelle__pendientes .permiso:first-child { margin-top: 0; }
 .aviso-envio { display: flex; align-items: flex-start; gap: var(--esp-2); width: 100%; max-width: var(--ancho-caja-escribir); margin: 0 auto var(--esp-15); padding: var(--esp-15) var(--esp-2) var(--esp-15) var(--esp-3);

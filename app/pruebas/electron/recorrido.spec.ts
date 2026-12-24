@@ -290,8 +290,9 @@ test('lo que falta se dice antes de escribir, con su arreglo, y al arreglarlo se
   try {
     const problema = v.locator('[data-problema-de-la-cuenta]')
     const volver = () => v.evaluate(() => { window.dispatchEvent(new Event('focus')) })
-    await expect(problema).toContainText('no hay ninguna cuenta', { timeout: 60_000 })
-    await expect(problema).toContainText('modelo de tu equipo')
+    const inside = v.locator('[data-info-text]')
+    await expect(problema).toHaveText('ninguna cuenta · Añadir una', { timeout: 60_000 })
+    await expect(inside).toContainText('modelo de tu equipo')
     await captura(v, 'sin_cuenta')
     // Escribir igual no pierde el texto y dice lo mismo.
     await caja(v).fill('Hazme una caja')
@@ -301,8 +302,8 @@ test('lo que falta se dice antes de escribir, con su arreglo, y al arreglarlo se
     // Con la cuenta puesta (lo que hará «Cuentas»), lo siguiente que falta: bubblewrap, con cómo instalarlo.
     eq.ponerCuenta()
     await volver()
-    await expect(problema).toContainText('Falta bubblewrap', { timeout: 30_000 })
-    await expect(problema).toContainText('sudo apt install bubblewrap')
+    await expect(problema).toHaveText('ojo: Falta bubblewrap en este equipo', { timeout: 30_000 })
+    await expect(inside).toContainText('sudo apt install bubblewrap')
     await expect(v.locator('[data-aviso-envio]'), 'lo que ya está arreglado no se sigue diciendo').toHaveCount(0)
     // Sin precio en la lista: no hay tope de gasto, y la caja lo dice en vez del campo.
     await expect(v.locator('[data-sin-precio]')).toBeVisible()
