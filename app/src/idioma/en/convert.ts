@@ -16,6 +16,7 @@ export const CONVERT: Traduccion<typeof ES> = {
   'convert.notOpened': "The copy is made, in {folder}, but it hasn't been opened. {why}",
   'convert.stopped': 'You asked to stop when it had already ended: open it yourself if you want it.',
   'convert.links': { one: "The copy is made, in {folder}, except for a link, which isn't copied: {list}. If the copy needs it, put it there yourself.", other: "The copy is made, in {folder}, except for {n} links, which aren't copied: {list}. If the copy needs them, put them there yourself." },
+  'convert.loads': { one: 'Before running `holds` again, repeat `simulate` and copy its new fingerprint into {list}.', other: 'Before running `holds` again, repeat `simulate` and copy its new fingerprint into these {n} loads files: {list}.' },
   'convert.more': '{list} · and {n} more',
   'convert.why.notUnderstood': "it has things TALOS doesn't understand. {list}.",
   'convert.why.folderExists': "there's already something with that name, and it isn't touched. Choose another.",

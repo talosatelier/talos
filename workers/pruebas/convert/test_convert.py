@@ -242,6 +242,7 @@ class WhatIsSaid(Base):
             ("missing", "piezas/muslo.step"), ("missing", "piezas/tibia.step"), ("missing", "proyecto.3mf"),
             ("missing", "recibos/conjunto.simula.json"), ("missing", "recibos/tibia.medir.json"), ("missing", "recibos/tibia.se_imprime.json")})
         self.assertTrue(all(r["text"] for r in x["left_out"] + x["warnings"]))
+        self.assertEqual([r["new_path"] for r in x["warnings"] if r["code"] == "loads"], ["loads.json"])
         self.assertEqual(sum(1 for f in there.rglob("*") if f.is_file()), x["converted"] + x["copied"])
         for gone in ("aceptados.json", "conjunto_mjcf", ".claude/skills/talos", "link"):
             self.assertFalse(os.path.lexists(there / gone), gone)

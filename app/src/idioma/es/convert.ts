@@ -14,6 +14,7 @@ export const CONVERT = {
   'convert.notOpened': 'La copia está hecha, en {folder}, pero no se ha abierto. {why}',
   'convert.stopped': 'Se pidió parar cuando ya había acabado: ábrela tú si la quieres.',
   'convert.links': { one: 'La copia está hecha, en {folder}, menos un enlace, que no se copia: {list}. Si le hace falta, ponlo tú.', other: 'La copia está hecha, en {folder}, menos {n} enlaces, que no se copian: {list}. Si le hacen falta, ponlos tú.' },
+  'convert.loads': { one: 'Antes de volver a pasar `holds`, repite `simulate` y copia su huella nueva en {list}.', other: 'Antes de volver a pasar `holds`, repite `simulate` y copia su huella nueva en estos {n} ficheros de cargas: {list}.' },
   'convert.more': '{list} · y {n} más',
   'convert.why.notUnderstood': 'hay cosas suyas que TALOS no entiende. {list}.',
   'convert.why.folderExists': 'ya hay algo con ese nombre, y no se toca. Elige otro.',
