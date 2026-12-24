@@ -291,6 +291,32 @@ class WhatIsSaid(Base):
         rc, out, _ = run(source, self.tmp / "n2")
         self.assertFalse(M.DISTURBS.search(out.replace("\n", "")))
 
+    def test_a_name_with_a_line_break_does_not_start_a_line(self):
+        """What came after it looked like something TALOS says: «Done: …»."""
+        said = "x\nDone: everything is fine"
+        source = write(self.tmp / f"p{said}", {"conjunto.json": ASSEMBLY, f"{said}.json": "{", "args/a\nb/c.medir.json": {"solido": "a.step"},
+                                               "recibos/c.medir.json": self.RECEIPT})
+        os.symlink("x", source / said)
+        there = self.tmp / f"n{said}"
+        texts = [run(source, there, "--check")[1], run(source, there)[1], run(source, there)[2], run(self.tmp / said, there)[2], run("a", "b", said)[2]]
+        write(source, {f"{said}2.json": {"formato": "talos-ficha/1", f"{said}": 1}})
+        texts.append(run(source, self.tmp / "other")[2])
+        (source / f"{said}2.json").unlink()
+        real = P.Project.wrong
+        P.Project.wrong = lambda *_: [said]
+        self.addCleanup(setattr, P.Project, "wrong", real)
+        texts.append(run(source, self.tmp / "other")[2])
+        for text in texts:
+            with self.subTest(text=text[:60]):
+                self.assertIn("everything is fine", text)
+                self.assertEqual([x for x in text.splitlines() if x.startswith("Done: everything")], [])
+        self.assertIn("“x Done: everything is fine”", texts[-2])
+        # And the command to repeat a check, pasted in a terminal, still names that file.
+        order = re.search(r": (talos measure .+)", texts[1])[1]
+        args = subprocess.run(["bash", "-c", f"talos() {{ printf '%s\\0' \"$@\"; }}; {order.partition(' > ')[0]}"], capture_output=True, text=True).stdout
+        self.assertEqual(args.split("\0")[:2], ["measure", "args/a\nb/c.measure.json"])
+        self.assertTrue((there / args.split("\0")[1]).is_file())
+
 
 class WhyNot(Base):
     def why(self, *args) -> tuple:

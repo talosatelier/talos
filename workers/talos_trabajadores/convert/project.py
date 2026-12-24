@@ -43,6 +43,14 @@ TEXTS = {".py", ".sh", ".md", ".txt", ".toml", ".yml", ".yaml", ".json"}
 LOOK = 256 * 1024
 
 
+def quoted(path: str) -> str:
+    """An argument, to copy it and paste it in the terminal. With `$'…'`, what cannot be shown in a line goes by its bytes."""
+    if path.isprintable():
+        return shlex.quote(path)
+    return "$'" + "".join("\\" + x if x in "\\'" else x if x.isprintable() else "".join(f"\\{b:03o}" for b in x.encode("utf-8", "surrogateescape"))
+                          for x in path) + "'"
+
+
 class Stop(Exception):
     """The table does not have what it should: it is a fault of TALOS."""
 
@@ -598,7 +606,7 @@ class Project:
             elif args is None:
                 out.append((rel, f"`{command}`: there is no arguments file with its name"))
             else:
-                out.append((rel, f"talos {command} {shlex.quote(args)} {self.names.of('--until-done', '--hasta-acabar')} > {shlex.quote(self.names.path(rel))}"))
+                out.append((rel, f"talos {command} {quoted(args)} {self.names.of('--until-done', '--hasta-acabar')} > {quoted(self.names.path(rel))}"))
         return out
 
     def put_aside(self) -> tuple:
