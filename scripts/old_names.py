@@ -11,7 +11,9 @@ What counts:
   of many tests are still in Spanish. It only counts as the key of an object, as the value of a field that had that
   value, as the argument of a command, or alone between backticks in a document.
 - In the desktop app plain words do not count: the names inside it are for another version, and what it reads from
-  outside has its types. In the comments nothing counts.
+  outside has its types. In the comments, and in the text that documents a function, nothing counts.
+- A text file of a kind that has no rules of its own (`.sh`, `.yml`, `.css`, `.lock`…) is looked at by whole lines: every
+  file that is counted has been looked at.
 
 The exceptions are in `old_names_allowed.txt`, each with its reason; one that is no longer needed also fails.
 Exit codes: 0 none · 1 an old name, or an exception to remove · 2 it could not be checked.
@@ -19,12 +21,15 @@ Standard library only (Python 3.10).
 """
 
 import argparse
+import ast
 import collections
 import fnmatch
+import itertools
 import json
 import os
 import re
 import sys
+import warnings
 
 import prohibidos as P
 
@@ -33,7 +38,7 @@ TABLE = os.path.join(HERE, "..", "workers", "talos_trabajadores", "convert", "da
 ALLOWED = "scripts/old_names_allowed.txt"
 
 COMMENT_AND_STRINGS = {
-    "py": r"""(?P<skip>\#[^\n]*|(?m:^[ \t]*)[rbuRBU]{0,2}(?:\"\"\"(?:[^\\]|\\.)*?\"\"\"|'''(?:[^\\]|\\.)*?'''))
+    "py": r"""(?P<skip>\#[^\n]*)
         |[rbfuRBFU]{0,2}(?:\"\"\"(?P<a>(?:[^\\]|\\.)*?)\"\"\"|'''(?P<b>(?:[^\\]|\\.)*?)'''|"(?P<c>(?:[^"\\\n]|\\.)*)"|'(?P<d>(?:[^'\\\n]|\\.)*)')""",
     "rs": r"""(?P<skip>//[^\n]*|/\*.*?\*/|'(?:[^'\\\n]|\\[^\n]{1,8}?)')
         |b?r(?P<h>\#*)"(?P<a>.*?)"(?P=h)|b?"(?P<b>(?:[^"\\]|\\.)*)\"""",
@@ -44,8 +49,6 @@ COMMENT_AND_STRINGS = {
 COMMENT_AND_STRINGS = {k: re.compile(v, re.S | re.X) for k, v in COMMENT_AND_STRINGS.items()}
 LANGUAGE = {"py": "py", "rs": "rs", "ts": "ts", "tsx": "ts", "mts": "ts", "mjs": "ts", "cjs": "ts", "js": "ts",
             "json": "json", "jsonl": "json"}
-# Whole lines, without their comment.
-PLAIN = {"sh", "yml", "yaml", "toml", "txt", "cfg", "ini", "html"}
 
 # A name that can be nothing else, inside any text.
 SURE = re.compile(r"(?<![\w-])(?:TALOS_[A-Z0-9_]+|--[a-z][a-z0-9-]*|[A-Za-z0-9_][\w-]*(?:\.\w+)*/?)")
@@ -126,7 +129,8 @@ def fixed_part(text):
     fixed = re.split(HOLE_OF_A_TEXT, text)[0]
     if len(fixed) < 6 or fixed.isalpha():
         return None
-    return r"(?<!\w)" + re.escape(fixed) + (r"\b" if fixed[0] == "_" else "")
+    # `regla::before` is a class of a style sheet.
+    return r"(?<!\w)" + re.escape(fixed) + (r"\b" if fixed[0] == "_" else r"(?!:)" if fixed[-1] == ":" else "")
 
 
 class Table:
@@ -250,14 +254,29 @@ def without_comment(text, mark="#"):
     return re.sub(rf"(?m)(?:^|(?<=\s)){mark}[^\n]*", lambda m: " " * len(m[0]), text)
 
 
+def documentation(text):
+    """Where the texts that document a module, a class or a function start. If it is not Python of today, none: they count."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return set()
+    lines = text.split("\n")
+    starts = [0, *itertools.accumulate(len(line) + 1 for line in lines)]
+    alone = [n.value for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)]
+    return {starts[s.lineno - 1] + len(lines[s.lineno - 1].encode()[:s.col_offset].decode()) for s in alone}
+
+
 def find(path, text, table, ours=frozenset()):
     """[(line, old name)] of a file."""
     extension = path.rsplit(".", 1)[-1].lower()
     out = []
+    documents = documentation(text) if extension == "py" else ()
     if extension in LANGUAGE:
         language = LANGUAGE[extension]
         for m in COMMENT_AND_STRINGS[language].finditer(text):
-            if m["skip"] is not None:
+            if m["skip"] is not None or m.start() in documents:
                 continue
             name, value = next((k, v) for k, v in m.groupdict().items() if v is not None and k not in ("skip", "h"))
             at, before = m.start(name), text[max(0, m.start() - 300):m.start()]
@@ -284,7 +303,9 @@ def find(path, text, table, ours=frozenset()):
         out += table.sure_in(text, ours)
         if not APP.match(path):
             out += plain_inside(text, table)
-    elif extension in PLAIN or "." not in path.rsplit("/", 1)[-1]:
+    elif extension == "css":
+        out += table.sure_in(re.sub(r"(?s)/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m[0]), text), ours)
+    else:
         # The variables and functions of a script are its own.
         own = {a or b for a, b in re.findall(r"(?m)(?:^|[\s;(])(\w+)=|^\s*(\w+)\(\)", text)} if extension == "sh" else ()
         out += [(p, w) for p, w in table.sure_in(without_comment(text), ours) if w not in own or w.startswith("TALOS_")]
