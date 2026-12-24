@@ -21,9 +21,7 @@ from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.BRepGProp import BRepGProp
 from OCP.gp import gp_Pnt
-from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.STEPControl import STEPControl_Reader
 from OCP.TopAbs import TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID
@@ -31,6 +29,7 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS, TopoDS_Compound
 
 from .codigos import Parada
+from .mass_properties import mass_properties
 
 
 def _importar_cadquery():
@@ -108,16 +107,10 @@ def un_solido(forma):
         raise Parada("solid_not_closed", reason="the shell of the solid has free edges")
     if not BRepCheck_Analyzer(solido).IsValid():
         raise Parada("solid_not_closed", reason="OCCT says it is not valid (BRepCheck)")
-    volumen = _propiedades(solido).Mass()
+    volumen = mass_properties(solido).volume
     if not volumen > 0:
         raise Parada("solid_not_closed", reason=f"its volume is {volumen:.6g} mm³")
     return solido
-
-
-def _propiedades(solido) -> GProp_GProps:
-    g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(solido, g)
-    return g
 
 
 def _r(x: float) -> float:
@@ -127,16 +120,13 @@ def _r(x: float) -> float:
 def medidas(solido) -> dict:
     """Volumen (mm³), caja exacta (mm), centro de masas (mm), giro² = tensor de inercia respecto al centro de masas /
     volumen (mm², con los productos de inercia con su signo: −∫(x − cx)(y − cy) dV / V) y área (mm²)."""
-    g = _propiedades(solido)
-    v, c, m = g.Mass(), g.CentreOfMass(), g.MatrixOfInertia()
+    g = mass_properties(solido, area=True)
     caja = Bnd_Box()
     BRepBndLib.AddOptimal_s(solido, caja, False, False)
     x0, y0, z0, x1, y1, z1 = caja.Get()
-    s = GProp_GProps()
-    BRepGProp.SurfaceProperties_s(solido, s)
-    return {"volume_mm3": _r(v), "box_mm": {"min": [_r(x0), _r(y0), _r(z0)], "max": [_r(x1), _r(y1), _r(z1)]},
-            "center_mm": [_r(c.X()), _r(c.Y()), _r(c.Z())],
-            "inertia_per_mass_mm2": [[_r(m.Value(i, j) / v) for j in (1, 2, 3)] for i in (1, 2, 3)], "area_mm2": _r(s.Mass())}
+    return {"volume_mm3": _r(g.volume), "box_mm": {"min": [_r(x0), _r(y0), _r(z0)], "max": [_r(x1), _r(y1), _r(z1)]},
+            "center_mm": [_r(x) for x in g.center],
+            "inertia_per_mass_mm2": [[_r(x / g.volume) for x in row] for row in g.inertia], "area_mm2": _r(g.area)}
 
 
 def exportar_stl(solido, destino: Path, tolerancia: float, angular: float):
