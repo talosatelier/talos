@@ -371,7 +371,12 @@ in `talos_trabajadores.comun`.
   not the mesh's), `inconsistent_mass` (`part_g` > volume
   × density × 1.05: the tolerance, ~3× what was measured with Bambu Studio on the 20 cube at 100 %, goes in
   `thresholds`). If not: `measured` (mass = the slicing's `part_g`) or, without `print_receipt`, `measured_without_mass`.
-- Centre of mass and inertia (`inertia_per_mass_mm2`: tensor about the centre / volume) with uniform density.
+- Centre of mass and inertia (`inertia_per_mass_mm2`: tensor about the centre / volume) with uniform density. They, the volume
+  and the area come from `comun/mass_properties.py`, the only place that computes them, also for `fits`, `simulate` and
+  `export`. With only planes, cylinders, cones, spheres and tori, OCCT gives them; with free-form faces or rational edges it
+  is wrong by up to 0.9 %, or 2.9 % when asked for a precision of 1e-6, and they are integrated there (D-387). On a part of the
+  repo turned into NURBS (6 to 32 faces) it takes between 0.05 and 1.4 s with the machine busy; on a surface of 40 × 40
+  spans, 1.4 to 2.5 s [A].
 - Without a code and without a receipt: a request that does not have the command's shape (also thresholds in the
   request) and missing cadquery (code 2 and one line on stderr). cadquery is imported with a temporary font cache
   (ezdxf's): the worker does not write in HOME.
