@@ -146,7 +146,10 @@ impl Banco {
 
     /// The data folder as `talos preparar` of v0.1.0-beta leaves it (its nucleo/talos-instalacion/src/datos.rs).
     fn beta(&self) -> PathBuf {
-        let d = self.datos();
+        self.beta_in(self.datos())
+    }
+
+    fn beta_in(&self, d: PathBuf) -> PathBuf {
         let (paquete, entorno) = ("00000000000000be", "00000000000000ee");
         let programa = d.join("programa").join(paquete);
         let suelto = Path::new("/bin/sleep");
@@ -546,6 +549,138 @@ fn uninstall_removes_what_the_beta_set_up_and_nothing_else() {
         assert_eq!(ultima(&s)["error"], "folder_not_ours");
     }
     assert!(theirs.is_file() && mine.is_file());
+}
+
+/// Everything in a folder, with what would show that somebody has written there.
+fn as_it_is(dir: &Path) -> String {
+    let s = Command::new("find")
+        .arg(dir)
+        .args(["-printf", "%P %y %m %s %T@ %C@ %l\\n"])
+        .output()
+        .unwrap();
+    assert!(s.status.success());
+    let mut lines: Vec<&str> = std::str::from_utf8(&s.stdout).unwrap().lines().collect();
+    lines.sort();
+    lines.join("\n")
+}
+
+/// D-385: whoever had the beta in another folder, by the variable of then, is told; and that folder is only looked at.
+#[test]
+fn the_data_variable_of_the_beta_is_told_and_its_folder_is_left_alone() {
+    let b = Banco::nuevo("old-variable");
+    let old = b.beta_in(b.dir.join("other disk/it's TALOS"));
+    let was = as_it_is(&old);
+    let talos = |args: &[&str]| {
+        b.orden(&b.paquete().join("talos"), args)
+            .env("TALOS_DATOS", &old)
+            .output()
+            .unwrap()
+    };
+    let shown = format!("'{}'", old.to_str().unwrap().replace('\'', r"'\''"));
+    let remove = format!("TALOS_DATA={shown} talos uninstall");
+    let told = |t: &str| {
+        for w in ["TALOS_DATOS", "TALOS_DATA", "0.1.0-beta", &shown, &remove] {
+            assert!(t.contains(w), "«{w}» is missing: {t}");
+        }
+    };
+
+    let s = talos(&["doctor", "--json"]);
+    let r: Value = serde_json::from_slice(&s.stdout).unwrap();
+    let schema =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/core/doctor.schema.json");
+    let schema: Value = serde_json::from_slice(&std::fs::read(schema).unwrap()).unwrap();
+    assert!(jsonschema::is_valid(&schema, &r), "{r}");
+    let items = r["items"].as_array().unwrap();
+    let item = items
+        .iter()
+        .find(|c| c["id"] == "old_data_variable")
+        .unwrap();
+    assert_eq!(item["needed_for_checks"], false);
+    told(&format!("{} {}", item["text"], item["what_to_do"]).replace("\\\\", "\\"));
+    told(&String::from_utf8_lossy(&talos(&["doctor"]).stdout));
+
+    // Before asking for permission: whoever wanted the other folder is still in time.
+    let s = talos(&["setup"]);
+    assert_eq!(s.status.code(), Some(2));
+    let t = errores(&s);
+    told(&t);
+    assert!(t.find("TALOS_DATOS") < t.find("Download:"), "{t}");
+    told(&String::from_utf8_lossy(&talos(&["uninstall"]).stdout));
+    let s = talos(&["setup", "--yes", "--json"]);
+    assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    let first = String::from_utf8_lossy(&s.stdout).into_owned();
+    let first: Value = serde_json::from_str(first.lines().next().unwrap()).unwrap();
+    assert_eq!(first["step"], "old_data_variable");
+    told(first["text"].as_str().unwrap());
+    assert_eq!(ultima(&s)["step"], "ready");
+    told(
+        ultima(&talos(&["uninstall", "--json"]))["text"]
+            .as_str()
+            .unwrap(),
+    );
+    assert!(!b.datos().exists());
+    // Also when it cannot remove anything.
+    escribir(&b.datos().join("mine.txt"), "mine", 0o644);
+    let refused = ultima(&talos(&["uninstall", "--json"]));
+    assert_eq!(refused["error"], "folder_not_ours");
+    told(refused["text"].as_str().unwrap());
+    assert_eq!(as_it_is(&old), was, "the folder of the beta has changed");
+
+    // What it says to do works as it is written: going on there, and removing it.
+    let go_on = format!("export TALOS_DATA={shown}");
+    assert!(t.contains(&go_on), "{t}");
+    let run = |order: &str| {
+        let path = [b.paquete(), b.dir.join("bin")].map(|p| p.display().to_string());
+        let s = Command::new("sh")
+            .args(["-c", order])
+            .env_clear()
+            .env("HOME", b.dir.join("casa"))
+            .env("PATH", format!("{}:/usr/bin:/bin", path.join(":")))
+            .output()
+            .unwrap();
+        assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+    };
+    run(&format!("{go_on}; talos setup --yes"));
+    assert!(old.join("installed.json").is_file() && !old.join("DE-TALOS.txt").exists());
+    run(&remove);
+    assert!(!old.exists());
+    b.beta_in(old.clone());
+    run(&remove);
+    assert!(!old.exists());
+}
+
+#[test]
+fn the_data_variable_of_the_beta_without_a_beta_there_only_gives_its_new_name() {
+    let b = Banco::nuevo("old-variable-empty");
+    let text = |vars: &[(&str, &Path)]| {
+        let s = b
+            .orden(&b.paquete().join("talos"), &["uninstall"])
+            .envs(vars.iter().copied())
+            .output()
+            .unwrap();
+        assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
+        String::from_utf8(s.stdout).unwrap()
+    };
+    let there = b.dir.join("photos");
+    escribir(&there.join("programa/mine.txt"), "mine", 0o644);
+    for old in [&there, &b.dir.join("not there"), Path::new("relative")] {
+        let t = text(&[("TALOS_DATOS", old)]);
+        assert!(t.contains("TALOS_DATOS") && t.contains("TALOS_DATA"), "{t}");
+        assert!(!t.contains("0.1.0-beta set up"), "{t}");
+    }
+    assert!(there.join("programa/mine.txt").is_file());
+    // Not set, or empty: not a word.
+    assert!(!text(&[]).contains("TALOS_DATOS"));
+    assert!(!text(&[("TALOS_DATOS", Path::new(""))]).contains("TALOS_DATOS"));
+    assert_eq!(b.cosa("old_data_variable"), Value::Null);
+
+    // The same folder with both names: today's TALOS already takes care of what is in it.
+    let beta = b.beta_in(b.dir.join("both"));
+    let both: [(&str, &Path); 2] = [("TALOS_DATOS", &beta), ("TALOS_DATA", &beta)];
+    let t = text(&both);
+    assert!(t.contains("Removed") && t.contains("TALOS_DATOS"), "{t}");
+    assert!(!t.contains("0.1.0-beta set up"), "{t}");
+    assert!(!beta.exists());
 }
 
 /// contracts/examples/installed.json is what the app reads in its own test (app/pruebas/unidad/programas.test.ts): here,

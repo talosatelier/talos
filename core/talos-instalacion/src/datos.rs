@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use talos_nucleo::disco::{escribir_atomico, leer_acotado};
+use talos_nucleo::shell::quoted;
 
 use crate::{del_disco, Fallo};
 
@@ -14,6 +15,8 @@ pub const MARCA: &str = "FROM-TALOS.txt";
 const BETA_MARK: &str = "DE-TALOS.txt";
 /// What the beta wrote with another name. `python/`, `bin/`, `habilidad` and `cerrojo` have the same one today.
 const BETA_LEFTOVERS: [&str; 4] = ["instalado.json", "ejecutores.json", "programa", "descargas"];
+/// How `TALOS_DATA` was called until v0.1.0-beta. It is not read as a data folder (D-373): it is told (D-385).
+const OLD_VARIABLE: &str = "TALOS_DATOS";
 const TEXTO_MARCA: &str =
     "This folder belongs to TALOS: `talos setup` fills it and `talos uninstall` deletes it.\n\
      Do not keep anything of yours here.\n";
@@ -53,6 +56,54 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
         ));
     }
     Ok(ruta)
+}
+
+/// That the data variable of the beta is set, and what to do about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OldVariable {
+    pub text: String,
+    pub what_to_do: String,
+}
+
+impl std::fmt::Display for OldVariable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}\n{}", self.text, self.what_to_do)
+    }
+}
+
+/// `TALOS_DATOS`, if it is set: `setup`, `doctor` and `uninstall` say that it is no longer read and, if what the beta set up
+/// is there (its mark is), how to go on with that folder or remove it. Here it is only looked at.
+pub fn old_variable(var: impl Fn(&str) -> Option<OsString>) -> Option<OldVariable> {
+    let old = var(OLD_VARIABLE).filter(|v| !v.is_empty())?;
+    let there = Path::new(&old);
+    let mut text = format!(
+        "{OLD_VARIABLE} is set ({}), and TALOS no longer reads it: that variable is now called TALOS_DATA.",
+        quoted(&old)
+    );
+    // If it is also the data folder of today, `setup` and `uninstall` already see to what the beta left in it.
+    let real = |r: &Path| std::fs::canonicalize(r).unwrap_or_else(|_| r.into());
+    let todays = carpeta_datos(var).is_ok_and(|d| real(&d) == real(there));
+    // The beta took neither a relative path nor one that is not UTF-8 text.
+    let beta = there.is_absolute() && old.to_str().is_some() && there.join(BETA_MARK).is_file();
+    let what_to_do = if todays {
+        format!("Unset {OLD_VARIABLE}: the data folder is already that one.")
+    } else if beta {
+        text.push_str(
+            " What TALOS 0.1.0-beta set up is still in that folder, taking up space: this TALOS does not use it, \
+             and nothing in it has been touched.",
+        );
+        let folder = quoted(&old);
+        format!(
+            "To go on in that folder: export TALOS_DATA={folder} (leave it set for good) and then `talos setup`, which \
+             puts this TALOS there and removes the beta. To remove the beta, without setting up anything: TALOS_DATA={folder} talos \
+             uninstall"
+        )
+    } else {
+        format!(
+            "If TALOS has to go in that folder, set TALOS_DATA to it. And unset {OLD_VARIABLE}."
+        )
+    };
+    Some(OldVariable { text, what_to_do })
 }
 
 /// Qué hay instalado. Es lo último que escribe `preparar`.
