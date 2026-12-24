@@ -573,6 +573,16 @@ class Project:
         for p in sorted({p for _, _, p in self.paths if p not in self.new and any(p == b or p.startswith(f"{b}/") for b in behind)}):
             self.warn("missing", p, "it is named and it stays behind: put it in the copy, or change what names it")
 
+    def only_capitals(self) -> list:
+        """[(name, another one, what each one is called in the copy)] of the files and folders that only differ in capitals: on some disks, one."""
+        spelled = {}                                                # without capitals -> {name in the copy: name in the project}
+        for rel, new in [*((r, n) for r, (n, _) in self.new.items()), *((r, self.names.path(r)) for r in self.empty)]:
+            was, now = rel.split("/"), new.split("/")               # a new name has as many folders as the one of before
+            for i in range(1, len(now) + 1):
+                key = "/".join(now[:i - 1]), now[i - 1].casefold()  # inside the same folder: if the folders differ, that is told
+                spelled.setdefault(key, {}).setdefault(now[i - 1], "/".join(was[:i]))
+        return [(a, b, x, y) for names in spelled.values() for (x, a), (y, b) in zip(names.items(), list(names.items())[1:])]
+
     # -------------------------------------------------------------------------------------------- output
     def bytes_to_write(self) -> int:
         return sum(len(content) if content is not None else (self.source / rel).stat().st_size for rel, (_, content) in self.new.items())

@@ -862,6 +862,30 @@ class CutShort(Base):
                 self.assertEqual((rc, x["done"], x["code"]), (3, False, "not_whole"), x)
                 self.as_it_was()
 
+    def test_on_a_disk_that_does_not_tell_capitals_apart_the_names_are_said(self):
+        """exFAT, NTFS or a network folder: both would end in one file. It said «try again», and there it always fails."""
+        write(self.p, {"piezas/Knee.stl": "a", "piezas/knee.stl": "b", "CAD/x.txt": "x", "cad/y.txt": "y"})
+        self.was = as_it_is(self.p)
+        real = os.path.lexists
+
+        def without_capitals(path):
+            path = Path(path)
+            return real(path) or path.parent.is_dir() and path.name.casefold() in {x.name.casefold() for x in path.parent.iterdir()}
+        os.path.lexists = without_capitals
+        self.addCleanup(setattr, os.path, "lexists", real)
+        rc, out, _ = run(self.p, self.tmp / "new", "--json")
+        x = json.loads(out)
+        self.assertEqual((rc, x["done"], x["code"]), (2, False, "same_name"), x)
+        for words in ("CAD and cad", "piezas/Knee.stl and piezas/knee.stl", "capital letters", str(self.tmp)):
+            self.assertIn(words, x["text"])
+        self.assertNotIn("try again", x["text"])
+        self.assertEqual([p["path"] for p in x["problems"]], ["CAD and cad", "piezas/Knee.stl and piezas/knee.stl"])
+        self.as_it_was()
+        # On a disk that does tell them apart, there is nothing to say.
+        os.path.lexists = real
+        self.assertEqual(run(self.p, self.tmp / "new")[0], 0)
+        self.assertEqual(((self.tmp / "new/parts/Knee.stl").read_text(), (self.tmp / "new/parts/knee.stl").read_text()), ("a", "b"))
+
     def test_if_the_project_is_saved_meanwhile_the_copy_is_not_given_as_done(self):
         part = self.p / "piezas/39.step"
         rc, x = self.halfway(lambda *_: part.write_text("y" * 200_001))

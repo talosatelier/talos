@@ -78,6 +78,7 @@ export function shortList(all: readonly string[]): string {
 function whyNot(x: Record<string, unknown>): string {
   const code = typeof x.code === 'string' ? x.code : ''
   if (Object.hasOwn(REASONS, code)) return t(REASONS[code]!)
+  if (code === 'same_name') return t('convert.why.sameName', { list: shortList(pathsWith(x.problems, (c) => c === code)) })
   const problems = (Array.isArray(x.problems) ? x.problems : []).flatMap((p) => {
     const said = texto(objeto(p)?.text, MAX_LENGTH)
     const path = texto(objeto(p)?.path, MAX_LENGTH)

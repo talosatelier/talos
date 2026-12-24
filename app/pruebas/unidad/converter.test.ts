@@ -87,6 +87,12 @@ for (const [how, why] of [
   })
 }
 
+test('names that are one on the disk of the copy are said, in the language of the app', async () => {
+  const b = bench('code:same_name', { env: { FAKE_PROBLEM_PATHS: 'a/Knee.stl,a/knee.stl' } })
+  const { why } = (await b.c.convert(b.project, b.target)) as { why: string }
+  assert.match(why, /mayúsculas.*a\/Knee\.stl · a\/knee\.stl\. .*otro disco/)
+})
+
 test('with a single problem nothing is counted', async () => {
   const b = bench('problems', { env: { FAKE_PROBLEMS: '1' } })
   const { why } = (await b.c.convert(b.project, b.target)) as { why: string }

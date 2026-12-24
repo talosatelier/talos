@@ -137,6 +137,17 @@ def leftovers(where: Path, project: Path) -> list:
     return [where / n for n in names if (m := LEFTOVER.fullmatch(n)) and where / n != project and not os.path.exists(f"/proc/{m[1]}")]
 
 
+def one_on_this_disk(p: Project, hidden: Path) -> list:
+    """The names of the project that only differ in capitals and that in `hidden`, still empty, are one."""
+    out = []
+    for a, b, new_a, new_b in p.only_capitals():
+        (hidden / new_a).touch()
+        if os.path.lexists(hidden / new_b):
+            out.append(f"{a} and {b}")
+        (hidden / new_a).unlink()
+    return sorted(out)
+
+
 def write(p: Project, new_folder: Path):
     where = new_folder.parent
     needed, free = p.bytes_to_write(), shutil.disk_usage(where).free
@@ -146,6 +157,12 @@ def write(p: Project, new_folder: Path):
         p.warn("leftover", str(x), "left by a conversion that was killed: nothing uses it, and it can be deleted")
     hidden = Path(tempfile.mkdtemp(prefix=f".{MARK}-{os.getpid()}-", dir=where))
     try:
+        if same := one_on_this_disk(p, hidden):
+            for names in same:
+                p.problem("same_name", names, "they only differ in capital letters")
+            more = f", and {len(same) - 6} more" if len(same) > 6 else ""
+            raise Cannot("same_name", f"The disk of {shown(where)} does not tell capital letters apart, and there these would be one: "
+                                      f"{shown(', '.join(same[:6]))}{more}. Leave the copy on another disk, or change one of the names.")
         p.write(hidden)
         if wrong := p.wrong(hidden):
             more = f" and {len(wrong) - 6} more" if len(wrong) > 6 else ""

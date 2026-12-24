@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A fake `talos convert PROJECT NEW_FOLDER --json`: the same command line and the same answer as the real one (the contract
 // is `talos-convert/1`), without converting anything. It goes in TALOS_BIN. FAKE_CONVERT says what it does: ok (the default:
-// NEW_FOLDER is a copy of FAKE_MODEL, whole or not at all) · problems (things it does not understand) · code:<code> (it cannot, with that code) · slow (it does not end
+// NEW_FOLDER is a copy of FAKE_MODEL, whole or not at all) · problems (things it does not understand) · code:<code> (it cannot, with that code, and FAKE_PROBLEM_PATHS as its problems) · slow (it does not end
 // until it is stopped, and then it tidies up) · stubborn (like slow, and it ignores SIGTERM) · late (told to stop, it ends
 // what it was doing) · garbage · silent (it breaks without a word) · liar (it says it is done and there is nothing) · endless
 // (an answer that never ends). FAKE_LINKS: the
@@ -45,7 +45,7 @@ if (how === 'problems') {
   const n = Number(process.env.FAKE_PROBLEMS ?? 5)
   refuse('not_understood', 2, { problems: Array.from({ length: n }, (_, i) => ({ code: 'unknown_field', path: `part_${i + 1}.json`, text: `unknown field «x${i + 1}»` })) })
 } else if (how.startsWith('code:')) {
-  refuse(how.slice(5), 3)
+  refuse(how.slice(5), 3, { problems: (process.env.FAKE_PROBLEM_PATHS ?? '').split(',').filter(Boolean).map((path) => ({ code: how.slice(5), path, text: 'x' })) })
 } else if (how === 'garbage') {
   process.stdout.write('hello\n')
 } else if (how === 'silent') {
