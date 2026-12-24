@@ -62,7 +62,7 @@ test('abrir una simulación pinta la pieza con su campo en su sitio, con la esca
   await expect(apartado(page).locator('.rotulo')).toContainText('Simulaciones')
   // Una fila por tipo, las cinco y en su orden; la palabra «demostración» ya no va en la columna.
   await expect(apartado(page).locator('[data-linea] .fila__texto')).toHaveText(['Tensiones 1 de 1', 'Fluidos', 'Calor', 'Movimiento', 'Vibración'])
-  await expect(apartado(page).locator('[data-tipo="elementos_finitos"] [data-hechas]')).toHaveText('1 de 1')
+  await expect(apartado(page).locator('[data-tipo="finite_elements"] [data-hechas]')).toHaveText('1 de 1')
   await desplegarSimulaciones(page)
   await expect(fila(page, 'tapa_tensiones')).toContainText('tapa · Tensiones en la tapa (sintética)')
   await expect(fila(page, 'tapa_tensiones').locator('[data-fecha-sim]')).toHaveText('4-12-2026')
@@ -73,7 +73,7 @@ test('abrir una simulación pinta la pieza con su campo en su sitio, con la esca
   // La que no se pudo leer se dice en una línea corta, que se abre con su ruta.
   await expect(apartado(page).locator('[data-hace="ver-no-leidas"]')).toHaveText('1 no se pudo leer')
   await apartado(page).locator('[data-hace="ver-no-leidas"]').click()
-  await expect(apartado(page).locator('[data-simulacion-ilegible]')).toContainText('simulaciones/rota/simulacion.json')
+  await expect(apartado(page).locator('[data-simulacion-ilegible]')).toContainText('simulations/rota/simulation.json')
 
   await quieta(page)
   const antes = await foto(page)
@@ -229,7 +229,7 @@ function copia(cambia: (r: Respuestas) => void = () => {}): Respuestas {
   cambia(r)
   return r
 }
-const tapaSim = (r: Respuestas) => r.simulaciones!.banco.simulaciones.find((s: any) => s.id === 'tapa_tensiones')
+const tapaSim = (r: Respuestas) => r.simulaciones!.banco.simulations.find((s: any) => s.id === 'tapa_tensiones')
 
 const VERDES = ['rgb(31, 138, 101)']
 async function nadaVerde(page: Page): Promise<void> {
@@ -243,15 +243,15 @@ async function nadaVerde(page: Page): Promise<void> {
   })
   // El verde de «bien» (--bien) y su fondo (--fondo-bien, 10 % sobre blanco).
   const fondoBien = 'rgb(233, 243, 240)'
-  expect(colores.filter((c) => VERDES.includes(c) || c === fondoBien), 'colores de «bien» en el apartado de simulaciones').toEqual([])
+  expect(colores.filter((c) => VERDES.includes(c) || c === fondoBien), 'colores de «ok» en el apartado de simulaciones').toEqual([])
 }
 
 test('una simulación nunca va en verde; «al_dia: false» dice «la pieza ha cambiado»', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).al_dia = false }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).up_to_date = false }) })
   try {
     await trasPrimeraImagen(page)
-    await expect(apartado(page).locator('[data-tipo="elementos_finitos"]'), 'plegado también se dice').toContainText('1 de antes')
+    await expect(apartado(page).locator('[data-tipo="finite_elements"]'), 'plegado también se dice').toContainText('1 de antes')
     await desplegarSimulaciones(page)
     await expect(fila(page, 'tapa_tensiones').locator('[data-de-antes]')).toHaveText('de antes')
     await expect(fila(page, 'tapa_tensiones')).toHaveAttribute('title', /La pieza ha cambiado desde entonces: lo de aquí es de la de antes/)
@@ -266,23 +266,23 @@ test('una simulación nunca va en verde; «al_dia: false» dice «la pieza ha ca
 
 test('una respuesta rara de la lista se dice y no se pinta a medias; una entrada rara sale apagada con su campo', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).malla.n_vertices = 'muchos' }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).mesh.n_vertices = 'muchos' }) })
   try {
     await trasPrimeraImagen(page)
     await apartado(page).locator('[data-hace="ver-no-leidas"]').click()
-    await expect(apartado(page).locator('[data-simulacion-rara]')).toContainText('malla')
+    await expect(apartado(page).locator('[data-simulacion-rara]')).toContainText('mesh')
     await expect(fila(page, 'tapa_tensiones')).toHaveCount(0)
     await expect(fila(page, 'aire_demo')).toBeVisible()
   } finally {
     await a.cerrar()
   }
   const p2 = await page.context().newPage()
-  const b = await abrirContraMalo(p2, { r: copia((r) => { r.simulaciones!.banco.simulaciones = 'muchas' }) })
+  const b = await abrirContraMalo(p2, { r: copia((r) => { r.simulaciones!.banco.simulations = 'muchas' }) })
   try {
     await trasPrimeraImagen(p2)
     await expect(apartado(p2).locator('[data-hace="ver-no-leidas"]')).toHaveText('No se pudo leer la lista')
     await apartado(p2).locator('[data-hace="ver-no-leidas"]').click()
-    await expect(apartado(p2).locator('[data-error-simulaciones]')).toContainText('«simulaciones»')
+    await expect(apartado(p2).locator('[data-error-simulaciones]')).toContainText('«simulations»')
     await expect(apartado(p2).locator('button[data-simulacion]')).toHaveCount(0)
   } finally {
     await b.cerrar()
@@ -307,7 +307,7 @@ test('un índice de triángulo fuera de rango: «no se puede enseñar» con el m
   void vigilancia
   const a = await abrirContraMalo(page, {
     r: copia((r) => {
-      const id = tapaSim(r).malla.triangulos.id
+      const id = tapaSim(r).mesh.triangles.id
       const b = Buffer.from(r.datos![id]!)
       b.writeUInt32LE(999_999, 4)
       r.datos![id] = b
@@ -337,7 +337,7 @@ test('con la simulación abierta, abrir la lista de piezas y recargar los datos 
   await abrirLista(page)
   // Un cambio en el proyecto: la página vuelve a leerlo todo y el visor rehace el conjunto.
   const v0 = await page.evaluate(() => (window as any).__talosPruebas.versionDibujada as number)
-  cambiarSimula(ab.proyecto, ab.estado, 'pasa', 'Se sostiene: el motor da 0,9 N·m.')
+  cambiarSimula(ab.proyecto, ab.estado, 'passes', 'Se sostiene: el motor da 0,9 N·m.')
   await esperarDibujo(page, v0 + 1)
   expect((await abierta(page))?.id).toBe('tapa_tensiones')
   expect(await visor(page, 'centroDeSimulacion')).toEqual(centro)
@@ -354,8 +354,8 @@ test('si la pieza no se dibuja (sin malla), la simulación va igual en su sitio,
   void vigilancia
   const a = await abrirContraMalo(page, {
     r: copia((r) => {
-      const p = r.conjuntos.banco.piezas.find((x: any) => x.id === 'tapa')
-      p.malla = { disponible: false, motivo: 'sin_medir', texto: 'Sin malla en esta prueba.' }
+      const p = r.conjuntos.banco.parts.find((x: any) => x.id === 'tapa')
+      p.mesh = { available: false, reason: 'not_measured', text: 'Sin malla en esta prueba.' }
     }),
   })
   try {
@@ -376,9 +376,9 @@ test('si la pieza no se dibuja (sin malla), la simulación va igual en su sitio,
 
 // ------------------------------------------------------------------ arreglos de la revisión adversarial de E1p
 
-const aireSim = (r: Respuestas) => r.simulaciones!.banco.simulaciones.find((s: any) => s.id === 'aire_demo')
+const aireSim = (r: Respuestas) => r.simulaciones!.banco.simulations.find((s: any) => s.id === 'aire_demo')
 const versionDibujada = (page: Page) => page.evaluate(() => (window as any).__talosPruebas.versionDibujada as number)
-const ERROR_500 = { formato: 'talos-ventana-error/1', codigo: 'interno', texto: 'Fallo de prueba.' }
+const ERROR_500 = { format: 'talos-app-error/1', code: 'internal', text: 'Fallo de prueba.' }
 
 test('B1: tras un fallo pasajero del conjunto, la simulación sigue abierta en la página y en el visor, y sus botones hacen algo', async ({ page, vigilancia }) => {
   vigilancia.permitidos.push(/status of 500/)
@@ -386,7 +386,7 @@ test('B1: tras un fallo pasajero del conjunto, la simulación sigue abierta en l
   const a = await abrirContraMalo(page, {
     r: copia(),
     gancho: (u, _res, json) => {
-      if (falla && u.pathname === '/api/v1/conjuntos/banco') {
+      if (falla && u.pathname === '/api/v1/assemblies/banco') {
         json(ERROR_500, 500)
         return true
       }
@@ -443,7 +443,7 @@ test('I1: con una simulación abierta, sus supuestos y su «no cubre» siguen a 
   const a = await abrirContraMalo(page, {
     r: copia(),
     gancho: (u, _res, json) => {
-      if (falla && u.pathname === '/api/v1/recibos') {
+      if (falla && u.pathname === '/api/v1/receipts') {
         json(ERROR_500, 500)
         return true
       }
@@ -487,7 +487,7 @@ test('I1: con una simulación abierta, sus supuestos y su «no cubre» siguen a 
     // /recibos falla: las pruebas lo dicen y las simulaciones siguen en su apartado.
     const v0 = await versionDibujada(page)
     falla = true
-    a.malo.emitir(['recibos/banco/simula.json'])
+    a.malo.emitir(['receipts/banco/simulate.json'])
     await esperarDibujo(page, v0 + 1)
     await expect(columna(page).locator('[data-error-recibos]')).toBeVisible()
     await expect(apartado(page)).toBeVisible()
@@ -506,10 +506,10 @@ test('I2: «la pieza ha cambiado» llega a la cabecera del visor y a la de la im
   void vigilancia
   const a = await abrirContraMalo(page, {
     r: copia((r) => {
-      tapaSim(r).al_dia = false
+      tapaSim(r).up_to_date = false
       const s = aireSim(r)
-      s.pieza = 'tapa'
-      s.al_dia = false
+      s.part = 'tapa'
+      s.up_to_date = false
     }),
   })
   try {
@@ -533,7 +533,7 @@ test('la insignia ámbar «la pieza ha cambiado» se lee a 4,5 sobre su fondo, e
   void vigilancia
   test.setTimeout(300_000)
   await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: 'claro', acento: 'indigo', letra: 'normal' }, aviso: null } })
-  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).al_dia = false }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).up_to_date = false }) })
   try {
     await trasPrimeraImagen(page)
     await abrirSim(page, 'tapa_tensiones')
@@ -563,10 +563,10 @@ test('la insignia ámbar «la pieza ha cambiado» se lee a 4,5 sobre su fondo, e
     })
     // Para la hoja «antes | después» (fuera del repo): la fila y la cabecera del visor, de serie y con marco.
     const capturar = async (nombre: string) => {
-      if (!process.env.TALOS_CAPTURAS) return
+      if (!process.env.TALOS_SCREENSHOTS) return
       await page.mouse.move(2, 2)
-      await fila(page, 'tapa_tensiones').screenshot({ path: `${process.env.TALOS_CAPTURAS}/ambar-${nombre}-fila.png` })
-      await page.locator('.visor__cabecera').screenshot({ path: `${process.env.TALOS_CAPTURAS}/ambar-${nombre}-visor.png` })
+      await fila(page, 'tapa_tensiones').screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/ambar-${nombre}-fila.png` })
+      await page.locator('.visor__cabecera').screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/ambar-${nombre}-visor.png` })
     }
     await capturar('hoy-claro')
     await page.locator('[data-hace="abrir-ajustes"]').click()
@@ -598,7 +598,7 @@ test('la insignia ámbar «la pieza ha cambiado» se lee a 4,5 sobre su fondo, e
       }
     }
     console.log(`insignia «la pieza ha cambiado»: ${JSON.stringify(medidas)}`)
-    if (process.env.TALOS_CAPTURAS) {
+    if (process.env.TALOS_SCREENSHOTS) {
       await elegir('elegir-tema', 'claro')
       await elegir('elegir-estilo', 'marco')
       await elegir('elegir-ambiente', 'indigo')
@@ -616,12 +616,12 @@ test('la insignia ámbar «la pieza ha cambiado» se lee a 4,5 sobre su fondo, e
 test('I3: la escala se coteja con los datos: lo declarado que no cuadra se dice y el «máximo real» es el de los datos', async ({ page, vigilancia }) => {
   void vigilancia
   for (const [declarado, texto, aviso, alto] of [
-    [{ max: 1, tope_escala: null }, /^de 0,1 a 9,8 MPa$/, 'máximo: declarado 1; en los datos 9,8', 9.8],
-    [{ max: 1, tope_escala: 0.8 }, /^tope 0,8 · máximo real 9,8 MPa$/, 'máximo: declarado 1; en los datos 9,8', 0.8],
-    [{ min: 5, tope_escala: null }, /^de 0,1 a 9,8 MPa$/, 'mínimo: declarado 5; en los datos 0,1', 9.8],
+    [{ max: 1, scale_cap: null }, /^de 0,1 a 9,8 MPa$/, 'máximo: declarado 1; en los datos 9,8', 9.8],
+    [{ max: 1, scale_cap: 0.8 }, /^tope 0,8 · máximo real 9,8 MPa$/, 'máximo: declarado 1; en los datos 9,8', 0.8],
+    [{ min: 5, scale_cap: null }, /^de 0,1 a 9,8 MPa$/, 'mínimo: declarado 5; en los datos 0,1', 9.8],
   ] as const) {
     const p = await page.context().newPage()
-    const a = await abrirContraMalo(p, { r: copia((r) => Object.assign(tapaSim(r).campos[0], declarado)) })
+    const a = await abrirContraMalo(p, { r: copia((r) => Object.assign(tapaSim(r).fields[0], declarado)) })
     try {
       await trasPrimeraImagen(p)
       await abrirSim(p, 'tapa_tensiones')
@@ -640,7 +640,7 @@ test('I3: la escala se coteja con los datos: lo declarado que no cuadra se dice 
 
 test('I4: la deformada de un desplazamiento en metros se pasa a milímetros; una velocidad no se ofrece como deformada y se dice por qué', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).campos[1].unidad = 'm' }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { tapaSim(r).fields[1].unit = 'm' }) })
   try {
     await trasPrimeraImagen(page)
     await abrirSim(page, 'tapa_tensiones')
@@ -657,7 +657,7 @@ test('I4: la deformada de un desplazamiento en metros se pasa a milímetros; una
     await a.cerrar()
   }
   const p2 = await page.context().newPage()
-  const b = await abrirContraMalo(p2, { r: copia((r) => { Object.assign(tapaSim(r).campos[1], { unidad: 'm/s', nombre: 'Velocidad' }) }) })
+  const b = await abrirContraMalo(p2, { r: copia((r) => { Object.assign(tapaSim(r).fields[1], { unit: 'm/s', name: 'Velocidad' }) }) })
   try {
     await trasPrimeraImagen(p2)
     await abrirSim(p2, 'tapa_tensiones')
@@ -677,11 +677,11 @@ test('I5: si cambian el tope, la unidad o el título con los mismos ficheros, lo
     await abrirSim(page, 'tapa_tensiones')
     await expect(page.locator('[data-escala-texto]')).toHaveText('tope 3,5 · máximo real 9,8 MPa')
     const s = tapaSim(a.malo.esc.r)
-    s.campos[0].tope_escala = 6
-    s.campos[0].unidad = 'kPa'
-    s.titulo = 'Tensiones en la tapa (corregida)'
+    s.fields[0].scale_cap = 6
+    s.fields[0].unit = 'kPa'
+    s.title = 'Tensiones en la tapa (corregida)'
     const v0 = await versionDibujada(page)
-    a.malo.emitir(['simulaciones/tapa_tensiones/simulacion.json'])
+    a.malo.emitir(['simulations/tapa_tensiones/simulation.json'])
     await esperarDibujo(page, v0 + 1)
     await expect(page.locator('[data-escala-texto]')).toHaveText('tope 6 · máximo real 9,8 kPa')
     await expect(page.locator('[data-titulo-simulacion]')).toContainText('Tensiones en la tapa (corregida)')
@@ -696,7 +696,7 @@ test('I5: si cambian el tope, la unidad o el título con los mismos ficheros, lo
   }
 })
 
-test('I6 (m2): una simulación al día (al_dia true) tampoco va en verde, ni cerrada ni abierta', async ({ page, vigilancia }) => {
+test('I6 (m2): una simulación al día (up_to_date true) tampoco va en verde, ni cerrada ni abierta', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirContraMalo(page, { r: copia() })
   try {
@@ -718,7 +718,7 @@ test('I6 (m3): carrera: una imagen que tarda y después una malla: se ve la mall
   const a = await abrirContraMalo(page, {
     r: copia(),
     gancho: async (u) => {
-      const m = /^\/api\/v1\/datos\/([0-9a-f]{64})$/.exec(u.pathname)
+      const m = /^\/api\/v1\/data\/([0-9a-f]{64})$/.exec(u.pathname)
       if (m && m[1] === lento) {
         await dormir(3000)
         servidaLenta = true
@@ -728,7 +728,7 @@ test('I6 (m3): carrera: una imagen que tarda y después una malla: se ve la mall
   })
   try {
     await trasPrimeraImagen(page)
-    lento = aireSim(a.malo.esc.r).imagenes[0].datos.id
+    lento = aireSim(a.malo.esc.r).images[0].data.id
     await pulsarSimulacion(page, 'aire_demo')
     await pulsarSimulacion(page, 'tapa_tensiones')
     await expect.poll(async () => (await abierta(page))?.id ?? null, { timeout: 30_000 }).toBe('tapa_tensiones')
@@ -779,9 +779,9 @@ test('M2: un 503 al bajar los datos se reintenta solo con espera creciente, y el
   const a = await abrirContraMalo(page, {
     r: copia(),
     gancho: (u, _res, json) => {
-      if (fallar > 0 && u.pathname.startsWith('/api/v1/datos/')) {
+      if (fallar > 0 && u.pathname.startsWith('/api/v1/data/')) {
         fallar--
-        json({ formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'The server is handling too many connections: try again in a moment.' }, 503)
+        json({ format: 'talos-app-error/1', code: 'busy', text: 'The server is handling too many connections: try again in a moment.' }, 503)
         return true
       }
       return false
@@ -799,9 +799,9 @@ test('M2: un 503 al bajar los datos se reintenta solo con espera creciente, y el
     let siempre = true
     let pedidaBien = 0
     a.malo.esc.gancho = (u, _res, json) => {
-      if (!u.pathname.startsWith('/api/v1/datos/')) return false
+      if (!u.pathname.startsWith('/api/v1/data/')) return false
       if (siempre) {
-        json({ formato: 'talos-ventana-error/1', codigo: 'interno', texto: 'Fallo de prueba.' }, 500)
+        json({ format: 'talos-app-error/1', code: 'internal', text: 'Fallo de prueba.' }, 500)
         return true
       }
       if (!pedidaBien) pedidaBien = Date.now()
@@ -825,16 +825,16 @@ test('M3: la simulación de una pieza sin malla sigue a la pieza si el conjunto 
   void vigilancia
   const a = await abrirContraMalo(page, {
     r: copia((r) => {
-      const p = r.conjuntos.banco.piezas.find((x: any) => x.id === 'tapa')
-      p.malla = { disponible: false, motivo: 'sin_medir', texto: 'Sin malla en esta prueba.' }
+      const p = r.conjuntos.banco.parts.find((x: any) => x.id === 'tapa')
+      p.mesh = { available: false, reason: 'not_measured', text: 'Sin malla en esta prueba.' }
     }),
   })
   try {
     await trasPrimeraImagen(page)
     await abrirSim(page, 'tapa_tensiones')
     const c0 = await visor<number[]>(page, 'centroDeSimulacion')
-    const p = a.malo.esc.r.conjuntos.banco.conjunto.piezas.find((x: any) => x.id === 'tapa')
-    p.colocacion = { ...p.colocacion, posicion_mm: [p.colocacion.posicion_mm[0] + 30, p.colocacion.posicion_mm[1], p.colocacion.posicion_mm[2]] }
+    const p = a.malo.esc.r.conjuntos.banco.assembly.parts.find((x: any) => x.id === 'tapa')
+    p.placement = { ...p.placement, position_mm: [p.placement.position_mm[0] + 30, p.placement.position_mm[1], p.placement.position_mm[2]] }
     const v0 = await versionDibujada(page)
     a.malo.emitir(['banco.json'])
     await esperarDibujo(page, v0 + 1)
@@ -857,7 +857,7 @@ test('M4: una imagen enorme en píxeles (y pocos bytes): «No se puede enseñar�
   const id = (await import('node:crypto')).createHash('sha256').update(png).digest('hex')
   const a = await abrirContraMalo(page, {
     r: copia((r) => {
-      aireSim(r).imagenes[0].datos = { id, bytes: png.byteLength }
+      aireSim(r).images[0].data = { id, bytes: png.byteLength }
       r.datos![id] = png
     }),
   })
@@ -1098,7 +1098,7 @@ test('H1: con la simulación abierta, apoyos, carga y presentación que cambian 
   const ab = await abrir(page)
   await trasPrimeraImagen(page)
   await abrirSim(page, 'tapa_tal_cual')
-  const dir = join(ab.proyecto, 'simulaciones/tapa_tal_cual')
+  const dir = join(ab.proyecto, 'simulations/tapa_tal_cual')
   // Lo que hace la persona antes: gira la pieza y apaga las aristas.
   await visor(page, 'girar', 40)
   await page.locator('[data-hace="aristas-de-la-malla"]').click()
@@ -1113,25 +1113,25 @@ test('H1: con la simulación abierta, apoyos, carga y presentación que cambian 
   const apoyo = Buffer.alloc(n)
   for (let i = n - 10; i < n; i++) apoyo[i] = 1
   const nuevos = Array.from(vertices.slice((n - 10) * 3))
-  reescribir(join(dir, 'empotrado.u8'), apoyo)
+  reescribir(join(dir, 'fixed.u8'), apoyo)
   await expect.poll(() => puntosDibujados(page), { timeout: 30_000 }).toEqual([nuevos])
   expect(await visor(page, 'camaraActual')).toEqual(camara)
   expect(await abiertaTalCual(page)).toMatchObject({ aristas: false, exageracion: 300, luces: true, modo: 'sola' })
 
   // (b) La carga pasa a 20 N: la flecha dice lo mismo que la leyenda; la cámara y los botones se quedan.
-  const j = JSON.parse(readFileSync(join(dir, 'simulacion.json'), 'utf8'))
-  j.cargas[0].vector = [0, 0, 20]
-  j.cargas[0].texto = '20 N hacia arriba en el borde de x = 20 (supuesto)'
-  reescribir(join(dir, 'simulacion.json'), JSON.stringify(j, null, 1))
+  const j = JSON.parse(readFileSync(join(dir, 'simulation.json'), 'utf8'))
+  j.loads[0].vector = [0, 0, 20]
+  j.loads[0].text = '20 N hacia arriba en el borde de x = 20 (supuesto)'
+  reescribir(join(dir, 'simulation.json'), JSON.stringify(j, null, 1))
   await expect(page.locator('[data-leyenda-sim]')).toContainText('flecha: fuerza, 20 N hacia arriba en el borde de x = 20 (supuesto)', { timeout: 30_000 })
   await expect(page.locator('[data-etiqueta-carga]')).toHaveText('20 N')
   expect(await visor(page, 'camaraActual')).toEqual(camara)
   expect(await abiertaTalCual(page)).toMatchObject({ aristas: false, exageracion: 300 })
 
   // (c) La presentación cambia (factor 50, vista desde +x): manda la nueva, como al abrir (D-087).
-  j.presentacion.deformada.factor = 50
-  j.presentacion.vista = { desde: [1, 0, 0], arriba: [0, 0, 1] }
-  reescribir(join(dir, 'simulacion.json'), JSON.stringify(j, null, 1))
+  j.presentation.deformed.factor = 50
+  j.presentation.view = { from: [1, 0, 0], up: [0, 0, 1] }
+  reescribir(join(dir, 'simulation.json'), JSON.stringify(j, null, 1))
   await expect.poll(async () => (await abiertaTalCual(page))?.exageracion, { timeout: 30_000 }).toBe(50)
   expect(await abiertaTalCual(page)).toEqual({ id: 'tapa_tal_cual', campo: 0, exageracion: 50, verOriginal: true, modo: 'sola', luces: true, aristas: true })
   await expect(page.locator('[data-exageracion]')).toHaveText('×50')
@@ -1160,7 +1160,7 @@ test('H1: con la simulación abierta, apoyos, carga y presentación que cambian 
 
 // H7: lo que vivía con los mutantes de la segunda revisión (B, C, E, G) y el apoyo comprobado por su fichero (A).
 
-const talCual = (r: Respuestas) => r.simulaciones!.banco.simulaciones.find((s: any) => s.id === 'tapa_tal_cual')
+const talCual = (r: Respuestas) => r.simulaciones!.banco.simulations.find((s: any) => s.id === 'tapa_tal_cual')
 
 /**
  * Lo que dibuja la simulación (cada vértice de la malla, de la flecha y de los puntos de los apoyos) que no se ve:
@@ -1194,10 +1194,10 @@ const loQueNoSeVe = (page: Page) => page.evaluate(() => {
 test('H7 (B y C): la presentación manda el campo (el segundo, desplazamiento) y el «arriba» de su vista (x, no z)', async ({ page, vigilancia }) => {
   void vigilancia
   const a = await abrirContraMalo(page, { r: copia((r) => {
-    const p = talCual(r).presentacion
-    p.campo = 'desplazamiento'
+    const p = talCual(r).presentation
+    p.field = 'displacement'
     // Lo que va a lo largo de la mirada (0,5 en y) no cuenta: arriba queda +x.
-    p.vista = { desde: [0, -1, 0], arriba: [1, 0.5, 0] }
+    p.view = { from: [0, -1, 0], up: [1, 0.5, 0] }
   }) })
   try {
     await trasPrimeraImagen(page)
@@ -1283,9 +1283,9 @@ test('H7 (A): los puntos negros de un apoyo están en los vértices que marca su
   const ab = await abrir(page)
   await trasPrimeraImagen(page)
   await abrirSim(page, 'tapa_tal_cual')
-  const dir = join(ab.proyecto, 'simulaciones/tapa_tal_cual')
+  const dir = join(ab.proyecto, 'simulations/tapa_tal_cual')
   const vertices = new Float32Array(readFileSync(join(dir, 'vertices.f32')).buffer.slice(0))
-  const marca = readFileSync(join(dir, 'empotrado.u8'))
+  const marca = readFileSync(join(dir, 'fixed.u8'))
   expect(marca.length).toBe(vertices.length / 3)
   const marcados: number[] = []
   for (let i = 0; i < marca.length; i++) if (marca[i]) marcados.push(...vertices.slice(i * 3, i * 3 + 3))
@@ -1299,7 +1299,7 @@ test('H7 (A): los puntos negros de un apoyo están en los vértices que marca su
 
 test('H5: con factor 1 en la presentación, el deslizador de la deformada está en 1 y, tras moverlo, se puede volver a 1', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirContraMalo(page, { r: copia((r) => { talCual(r).presentacion.deformada.factor = 1 }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { talCual(r).presentation.deformed.factor = 1 }) })
   try {
     await trasPrimeraImagen(page)
     await abrirSim(page, 'tapa_tal_cual')
@@ -1486,9 +1486,9 @@ test('lo que se abre o se cierra a mano se recuerda: cambiar de simulación, o c
 test('sin supuestos declarados, el botón lo dice («sin supuestos declarados · No cubre 2») y abierto dice lo de siempre («no declara supuestos.»)', async ({ page, abrir }) => {
   const ab = await abrir(page)
   await trasPrimeraImagen(page)
-  const ruta = join(ab.proyecto, 'simulaciones/tapa_tal_cual/simulacion.json')
+  const ruta = join(ab.proyecto, 'simulations/tapa_tal_cual/simulation.json')
   const j = JSON.parse(readFileSync(ruta, 'utf8'))
-  j.supuestos = []
+  j.assumptions = []
   reescribir(ruta, JSON.stringify(j, null, 1))
   await abrirSim(page, 'tapa_tal_cual')
   const boton = page.locator('[data-hace="ver-supuestos"]')

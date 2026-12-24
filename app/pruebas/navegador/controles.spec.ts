@@ -540,7 +540,7 @@ const HACE_HOJA = new Map<string, Comprobacion>([
   }),
   enHoja('atajos', 'atajo-cerrar-resultado', async (page) => {
     await cerrarHoja(page)
-    await columna(page).locator('button[data-orden="encaja"]').first().click()
+    await columna(page).locator('button[data-orden="fits"]').first().click()
     await expect(columna(page).locator('[data-recibo-abierto]')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(columna(page).locator('[data-recibo-abierto]')).toHaveCount(0)
@@ -617,6 +617,8 @@ const HACE_EN_OTRAS_PRUEBAS = new Set([
   'generar-simulacion', 'regenerar-simulacion', 'reintentar-generar', 'ver-motivo-simulacion', 'parar-simulacion',
   // Los del panel de «Exportar»: los pulsa exportar.spec.ts.
   'formato-exportar', 'cargas-exportar', 'exportar', 'parar-exportar', 'reintentar-exportar', 'ensenar-carpeta', 'ver-no-lleva',
+  // Only in the notice of a project from an earlier TALOS: convert.spec.ts presses them.
+  'convert-copy', 'stop-converting',
 ])
 
 /** Lo que tiene que cumplir un control apagado: lo dice, no reacciona al ratón y no cambia nada al pulsarlo. */
@@ -691,7 +693,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
     await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
     await juntar()
     await page.keyboard.press('Escape')
-    await columna(page).locator('button[data-orden="encaja"]').first().click()
+    await columna(page).locator('button[data-orden="fits"]').first().click()
     await expect(columna(page).locator('[data-arbol]')).toBeVisible()
     await juntar()
     await columna(page).locator('[data-volver]').click()
@@ -754,7 +756,7 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
       const el = page.locator(`[data-hace="${que}"]`).filter({ visible: true }).first()
       if ((await el.count()) === 0) {
         // Algunos solo salen en un estado: el resultado abierto (volver, datos) o una pieza elegida.
-        if (que === 'volver-a-la-lista' || que === 'plegar-datos') await columna(page).locator('button[data-orden="encaja"]').first().click()
+        if (que === 'volver-a-la-lista' || que === 'plegar-datos') await columna(page).locator('button[data-orden="fits"]').first().click()
         else if (que === 'volver-al-conjunto') await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
         else if (que === 'imagen-de-simulacion') {
           await pulsarSimulacion(page, 'aire_demo')
@@ -785,8 +787,8 @@ test('inventario: cada control de la página hace algo comprobable o está apaga
 
 test('captura: los controles apagados a 1920×1080 y lo que dicen al pasar por encima', async ({ page, vigilancia }) => {
   void vigilancia
-  const salida = process.env.TALOS_CAPTURAS
-  test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+  const salida = process.env.TALOS_SCREENSHOTS
+  test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
   const r = structuredClone({ ...base, mallas: {} }) as Respuestas
   r.mallas = base.mallas
   const a = await abrirContraMalo(page, { r })
@@ -850,7 +852,7 @@ test('atajos: toda tecla que la ventana atiende está en «Atajos» de la hoja, 
         if ((await cab.getAttribute('aria-expanded')) === 'false') await cab.click()
         await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
       }],
-      ['resultado abierto', async () => { await columna(page).locator('button[data-orden="encaja"]').first().click() }],
+      ['resultado abierto', async () => { await columna(page).locator('button[data-orden="fits"]').first().click() }],
       ['simulación abierta', async () => {
         await simulacionAbierta(page, 'tapa_tensiones')
         await expect(page.locator('[data-hace="ver-supuestos"]')).toHaveAttribute('aria-expanded', 'false')

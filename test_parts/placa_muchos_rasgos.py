@@ -5,7 +5,7 @@
 Sirve para dar cientos o miles de hallazgos repetidos (resumen acotado, zonas, tiempos). Celda de 4 × 3 mm, margen de
 1 mm; entre rasgos queda pared de 0,8 mm o más. Por defecto 30 × 20 celdas (placa de 121 × 61 mm).
 
-Uso: python test_parts/placa_muchos_rasgos.py --salida DIR [--n 30] [--m 20]"""
+Uso: python test_parts/placa_muchos_rasgos.py --output DIR [--n 30] [--m 20]"""
 
 from __future__ import annotations
 
@@ -35,13 +35,13 @@ ALTO = 2.0
 
 def ficha(n: int = N, m: int = M) -> dict:
     return {
-        "nombre": "placa_muchos_rasgos",
-        "que_prueba": f"A plate with {n} × {m} slots of 0.20 mm and {n} × {m} fins of 0.09 mm, repeated.",
-        "cotas": {"n": n, "m": m, "ranuras": n * m, "aletas": n * m, "ancho_ranura_mm": RANURA,
+        "name": "placa_muchos_rasgos",
+        "what_it_tests": f"A plate with {n} × {m} slots of 0.20 mm and {n} × {m} fins of 0.09 mm, repeated.",
+        "upper_bounds": {"n": n, "m": m, "ranuras": n * m, "aletas": n * m, "ancho_ranura_mm": RANURA,
                   "largo_ranura_mm": LARGO_RANURA, "grosor_aleta_mm": GROSOR_ALETA,
-                  "saliente_aleta_mm": SALIENTE_ALETA, "alto_mm": ALTO,
+                  "saliente_aleta_mm": SALIENTE_ALETA, "height_mm": ALTO,
                   "placa_mm": [MARGEN + PASO_X * n, MARGEN + PASO_Y * m, ALTO]},
-        "caso": None,
+        "case": None,
     }
 
 

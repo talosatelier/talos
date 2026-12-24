@@ -35,16 +35,16 @@ checks parts and assemblies; the rest is not built yet (see the [roadmap](ROADMA
 
 ## What works today
 
-Five checks, each one a command you can call from the terminal or over MCP. Each returns a `talos-recibo/1` receipt
+Five checks, each one a command you can call from the terminal or over MCP. Each returns a `talos-receipt/1` receipt
 with one of five verdicts: **pass**, **to check**, **fail**, **couldn't evaluate** or **rejected**.
 
 | Check | Question it answers | How |
 |---|---|---|
-| `se_imprime` | *Does it print as it is?* | Slices the part with your slicer project (Bambu Studio) and inspects the G-code in detail: walls, gaps, fine features, line widths |
-| `medir` | *How heavy is it, and where is its centre of mass?* | Volume, bounding box, centre of mass and inertia from a STEP or a closed STL; printed mass from the `se_imprime` receipt |
-| `encaja` | *Does the assembly fit together?* | Collisions when assembled and while joints rotate, named clearances, every screw through its holes with a length that fits, and the assembly sequence walked step by step |
-| `simula` | *Can the motors hold it up?* | Builds the MJCF model with the measured masses, loads it in MuJoCo and finds each joint's worst pose with `mj_inverse` to check that its actuator holds it |
-| `aguanta` | *Is it strong enough?* | With the loads from `simula`: each joint by formula (shear, tension, bearing, edge, pull-out) and each printed part as a beam, with stress concentration near holes and corners and the material derated for print layers |
+| `prints` | *Does it print as it is?* | Slices the part with your slicer project (Bambu Studio) and inspects the G-code in detail: walls, gaps, fine features, line widths |
+| `measure` | *How heavy is it, and where is its centre of mass?* | Volume, bounding box, centre of mass and inertia from a STEP or a closed STL; printed mass from the `prints` receipt |
+| `fits` | *Does the assembly fit together?* | Collisions when assembled and while joints rotate, named clearances, every screw through its holes with a length that fits, and the assembly sequence walked step by step |
+| `simulate` | *Can the motors hold it up?* | Builds the MJCF model with the measured masses, loads it in MuJoCo and finds each joint's worst pose with `mj_inverse` to check that its actuator holds it |
+| `holds` | *Is it strong enough?* | With the loads from `simulate`: each joint by formula (shear, tension, bearing, edge, pull-out) and each printed part as a beam, with stress concentration near holes and corners and the material derated for print layers |
 
 Around those checks:
 
@@ -90,14 +90,13 @@ TALOS is a **beta**. Before you try it:
   editing the code of each part, the style of the checks column, and simulations other than stress (fluids, heat, motion
   and vibration).
 - **Languages.** The app's interface is in English and Spanish: choose in *Settings → Appearance* (until you choose, it
-  follows the system). **The terminal and the receipts are still in Spanish:** command names, their messages, and the
-  receipts' messages and codes (see [Repository layout](#repository-layout) for a short glossary).
+  follows the system). The terminal, the receipts and the names in the files are in English only.
 - **Packages.** Linux x86_64 only; not signed and no automatic updates. Tested on Ubuntu 22.04 and 24.04 (official
   images in virtual machines, with the Ubuntu Desktop packages and a virtual display, not a real desktop session) with
-  the `v0.1.0-beta` packages: the app opens, `talos preparar` sets up CadQuery, and the agent's sandbox reaches
+  the `v0.1.0-beta` packages: the app opens, `talos setup` sets up CadQuery, and the agent's sandbox reaches
   TALOS's own commands and that Python. Not tried with a real model on those machines.
 - **Simulations are demos.** Stress fields are shown to help you look, never as proof. The proof is the receipt.
-- **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `aguanta` says
+- **Strength is calculated, not confirmed by breaking parts.** With the material figures TALOS brings, `holds` says
   *to check* at best, not *pass*.
 
 More detail in [`app/README.md`](app/README.md) and [`DECISIONS.md`](DECISIONS.md).
@@ -111,9 +110,9 @@ More detail in [`app/README.md`](app/README.md) and [`DECISIONS.md`](DECISIONS.m
 | *The parts to buy, picked for you* (components sheet, shopping list) | No: a design sketch |
 | One agent per part, five working at once | **Partly**: agents work on the project, two at a time |
 | The whole robot in 3D, exploded view | **Yes** |
-| *It assembles. Verified.* | **Yes**: the `encaja` check |
-| *It holds* (stress field on the part) | **Partly**: `aguanta` is a check; the painted stress field is a demo, never proof |
-| *Ready to train*: Newton, Isaac Lab and MuJoCo scenes | No: rendered for the video (`simula` uses MuJoCo only to check the motors) |
+| *It assembles. Verified.* | **Yes**: the `fits` check |
+| *It holds* (stress field on the part) | **Partly**: `holds` is a check; the painted stress field is a demo, never proof |
+| *Ready to train*: Newton, Isaac Lab and MuJoCo scenes | No: rendered for the video (`simulate` uses MuJoCo only to check the motors) |
 | Catalog with bill of materials and assembly steps | No: a design sketch |
 | Accounts from several providers, local models | **Partly**: the accounts screen is in; agents have run for real only with Anthropic and Ollama |
 | Voice notes | **Partly**: typed notes yes, voice *Coming soon* |
@@ -126,7 +125,7 @@ flowchart LR
   app -->|launches| agent["Agent<br/>TALOS engine, or your own via MCP"]
   agent -->|asks for checks over MCP| core["Core<br/>Rust · core/"]
   terminal["talos CLI"] --> core
-  core --> workers["Checks · Python + CadQuery<br/>se_imprime · medir · encaja · simula · aguanta"]
+  core --> workers["Checks · Python + CadQuery<br/>prints · measure · fits · simulate · holds"]
   workers -->|receipts| disk[("Project folder<br/>parts · assembly · receipts")]
   agent -->|writes parts| disk
   disk --> server["Read-only server<br/>talos-ventana"]
@@ -152,7 +151,7 @@ More in [`docs/esquema.md`](docs/esquema.md) and [`docs/arquitectura.md`](docs/a
 > [`rust-toolchain.toml`](rust-toolchain.toml)), Python 3.10 (or [`uv`](https://docs.astral.sh/uv/), which can
 > download it: Ubuntu 24.04 does not ship 3.10) and Node ≥ 22.18. For agents in the app: bubblewrap (`bwrap`).
 > On Ubuntu 24.04, running from source needs [one more step](#ubuntu-2404-from-source).
-> Bambu Studio (AppImage) is needed only for `se_imprime`.
+> Bambu Studio (AppImage) is needed only for `prints`.
 
 ### Build the app (AppImage and `.deb`)
 
@@ -163,13 +162,13 @@ cd app && npm ci && bash empaquetar.sh       # → AppImage and .deb in app/sali
 Then, with `TALOS` being the path of the AppImage (or `talos` with the `.deb`):
 
 ```sh
-TALOS preparar --bambu <path to Bambu_Studio….AppImage>   # downloads its own Python and libraries (asks first)
-TALOS revisar                                             # what is installed, what is missing
-TALOS ejemplo ~/knee                                      # an example project for the five checks (needs Bambu Studio)
+TALOS setup --bambu <path to Bambu_Studio….AppImage>   # downloads its own Python and libraries (asks first)
+TALOS doctor                                             # what is installed, what is missing
+TALOS example ~/knee                                      # an example project for the five checks (needs Bambu Studio)
 ~/knee/probar.sh
 ```
 
-`preparar` needs no admin rights and does not touch the system Python. Details in
+`setup` needs no admin rights and does not touch the system Python. Details in
 [`install/README.md`](install/README.md) and [`app/README.md`](app/README.md).
 
 ### From source
@@ -177,12 +176,12 @@ TALOS ejemplo ~/knee                                      # an example project f
 From the repository root, in this order (the same as the CI):
 
 ```sh
-bash workers/probar.sh --solo-montar        # Python environment for the checks in .venv/ (first run: downloads CadQuery, MuJoCo…)
+bash workers/probar.sh --setup-only        # Python environment for the checks in .venv/ (first run: downloads CadQuery, MuJoCo…)
 bash scripts/check.sh                       # core: cargo fmt, clippy and tests (uses .venv/)
 bash workers/probar.sh                      # the checks' tests (uses the talos binary built above)
 cd app && npm ci && npm run construir
 npx --no install-electron                   # downloads Electron, about 120 MB, without showing progress
-npx electron . --proyecto <project folder> --servidor ../core/target/debug/talos-ventana     # built by check.sh
+npx electron . --project <project folder> --server ../core/target/debug/talos-ventana     # built by check.sh
 ```
 
 The last line opens a window. On an Ubuntu without a desktop, the checks also need `libgl1 libxrender1`, and Electron
@@ -214,12 +213,12 @@ Calling a check from the terminal, from the repository root after the build:
 
 ```sh
 export PATH="$PWD/core/target/debug:$PWD/.venv/bin:$PATH"             # the talos you just built, and the checks' Python
-export TALOS_EJECUTORES="$PWD/workers/ejecutores.ejemplo.json"        # which program runs each check
-talos explicar                                  # which checks can run here
-talos explicar se-imprime                       # what it needs: fields, files, codes
-talos medir args.json --hasta-acabar            # run a check and wait for its receipt (se-imprime also needs BAMBU_APPIMAGE)
-talos etapas .                                  # which stage of the project comes next
-talos exportar . conjunto                       # conjunto.json as a robot for MuJoCo (USD: --formato usd); a demo, not a check
+export TALOS_EXECUTORS="$PWD/workers/ejecutores.ejemplo.json"        # which program runs each check
+talos explain                                  # which checks can run here
+talos explain prints                       # what it needs: fields, files, codes
+talos measure args.json --until-done            # run a check and wait for its receipt (prints also needs BAMBU_APPIMAGE)
+talos stages .                                  # which stage of the project comes next
+talos export . assembly                       # assembly.json as a robot for MuJoCo (USD: --format usd); a demo, not a check
 ```
 
 In the last two, `.` is the folder of a project: run them from there, not from the repository.
@@ -235,16 +234,18 @@ In the last two, `.` is the folder of a project: run them from there, not from t
 | [`skill/`](skill/) | Agent skill: the five-stage workflow and how to read receipts |
 | [`datasheets/`](datasheets/) | Datasheets of bought components |
 | [`test_parts/`](test_parts/) | Synthetic parts and assemblies used by the tests |
-| [`install/`](install/) | `talos preparar`, the pinned Python environment, the example project |
+| [`install/`](install/) | `talos setup`, the pinned Python environment, the example project |
 | [`docs/`](docs/) | Architecture and design notes |
 | [`DECISIONS.md`](DECISIONS.md) | Every design decision, with its reason |
 
-The documentation, the folders above and new code are in English. The command names, and most of the code written so
-far, are in Spanish for now. A short glossary of commands: `preparar` = set up, `revisar` = check what is installed,
-`ejemplo` = example, `explicar` = explain, `etapas` = stages, `quitar` = remove. And of the names you will meet inside
-the folders: `nucleo` = core, `trabajadores` = workers (the checks), `contratos` = contracts, `ventana` = desktop app,
-`habilidad` = agent skill, `fichas` = datasheets (also the folder for them in your own project), `probetas` = test parts,
-`pruebas` = tests, `ordenes` = commands.
+Everything is in English: the documentation, the commands, the names in the files and the messages. Only the identifiers
+and the comments of the older code are still in Spanish, and they change little by little. Some names you will still meet
+inside the folders: `talos-nucleo` = core, `talos-contrato` = contracts, `talos-ventana` = server of the desktop app,
+`talos_trabajadores` = the checks, `pruebas` = tests.
+
+**A project from before 23-12-2026** has its files and fields in Spanish, and this version does not read them.
+`talos convert <project> <new folder>` makes a copy with today's names and does not touch yours. The receipts and the
+sign-offs do not pass: run the checks again and sign off again.
 
 ## Contributing
 

@@ -57,7 +57,7 @@ export interface Opciones {
   talos?: () => { env: Record<string, string>; orden: boolean }
   /** ¿Está `socat`? Sin él, el agente arranca pero ninguna orden de su terminal funciona (`medido.ts`, 9). */
   socat?: () => boolean
-  /** Cómo se pone a punto TALOS en este equipo, si la orden no es `talos preparar` (un AppImage). */
+  /** Cómo se pone a punto TALOS en este equipo, si la orden no es `talos setup` (un AppImage). */
   preparar?: string
   /** El proyecto abierto y su carpeta de estado, como los abrió la aplicación (no se toca el disco aquí). */
   proyecto: () => { carpeta: string | null; estado: string | null }
@@ -1059,7 +1059,7 @@ export class Lanzador {
     if (!t) fallo('sin_talos', tr('lz.sinTalosMcp'))
     const { orden, args, env } = t!
     const r = await new Promise<{ codigo: number | string | null; dijo: string }>((ok) => {
-      const h = execFile(orden, [...args, '--raiz', proyecto ?? this.o.datos], { env: { ...entornoDelAgente(this.o.entorno, { tipo: 'suscripcion', carpeta: null }, undefined, this.o.talos?.().env), ...env }, timeout: 15_000, maxBuffer: 1024 * 1024 }, (e, _salida, dijo) => ok({ codigo: e ? (e.code ?? null) : 0, dijo: String(dijo) }))
+      const h = execFile(orden, [...args, '--root', proyecto ?? this.o.datos], { env: { ...entornoDelAgente(this.o.entorno, { tipo: 'suscripcion', carpeta: null }, undefined, this.o.talos?.().env), ...env }, timeout: 15_000, maxBuffer: 1024 * 1024 }, (e, _salida, dijo) => ok({ codigo: e ? (e.code ?? null) : 0, dijo: String(dijo) }))
       h.stdin?.on('error', () => undefined)
       h.stdin?.end()
     })
@@ -1067,13 +1067,13 @@ export class Lanzador {
     if (r.codigo !== 3) return
     const dicho = r.dijo.split('\n').map((l) => {
       try {
-        return (JSON.parse(l) as { mensaje?: unknown }).mensaje
+        return (JSON.parse(l) as { message?: unknown }).message
       } catch {
         return null
       }
     }).find((m) => typeof m === 'string') as string | undefined
     const texto = limpiarTexto(dicho ?? tr('lz.noHaDicho'), MAX.error).texto
-    const como = this.o.preparar && /talos preparar/.test(texto) ? tr('lz.enTerminal', { orden: this.o.preparar }) : ''
+    const como = this.o.preparar && /talos setup/.test(texto) ? tr('lz.enTerminal', { orden: this.o.preparar }) : ''
     fallo('sin_talos', tr('lz.noTrabajaAqui', { texto, como }))
   }
 
@@ -1170,7 +1170,7 @@ export class Lanzador {
     a.ficha = randomBytes(32).toString('hex')
     const l = prepararLanzamiento(a.perfil, catalogo, {
       proyecto: a.proyecto, estado: a.estadoCarpeta, carpeta: a.carpeta, sesion: a.empezada ? { retomar: a.sesion } : { nueva: a.sesion }, modelo: a.modelo, esfuerzo: a.esfuerzo, topes: quedan,
-      relevo: { ...this.o.relevo, env: { ...this.o.relevo.env, TALOS_RELEVO_LATIDO_MS: String(this.latidoMs) } }, socket: this.rutaSocket, ficha: a.ficha, talosMcp: talos, orden: this.o.talos?.().orden ?? false,
+      relevo: { ...this.o.relevo, env: { ...this.o.relevo.env, TALOS_RELAY_HEARTBEAT_MS: String(this.latidoMs) } }, socket: this.rutaSocket, ficha: a.ficha, talosMcp: talos, orden: this.o.talos?.().orden ?? false,
     })
     if ('error' in l) fallo('no_existe', l.error)
     const lz = l as Exclude<typeof l, { error: string }>
@@ -1207,7 +1207,7 @@ export class Lanzador {
       a.baseProceso = null
       fallo('interno', tr('lz.noGuardaGasto'))
     }
-    const env = entornoDelAgente(this.o.entorno, cuenta, sitio.temporal, { ...this.o.talos?.().env, ...(a.estadoCarpeta ? { TALOS_ESTADO: a.estadoCarpeta } : {}) })
+    const env = entornoDelAgente(this.o.entorno, cuenta, sitio.temporal, { ...this.o.talos?.().env, ...(a.estadoCarpeta ? { TALOS_STATE: a.estadoCarpeta } : {}) })
     const hijo = spawn(claude, lz.argv, { cwd: a.proyecto, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true, windowsHide: true })
     const pid = hijo.pid
     listo.pid = pid ?? null
@@ -1300,14 +1300,14 @@ export class Lanzador {
     if ('error' in instr) fallo('no_existe', instr.error)
     const { texto: instrucciones, avisos } = instr as { texto: string; avisos: string[] }
     if (progs?.sinPython) avisos.push(progs.sinPython)
-    const talosEnv = { ...talos!.env, ...this.o.talos?.().env, ...(a.estadoCarpeta ? { TALOS_ESTADO: a.estadoCarpeta } : {}) }
+    const talosEnv = { ...talos!.env, ...this.o.talos?.().env, ...(a.estadoCarpeta ? { TALOS_STATE: a.estadoCarpeta } : {}) }
     // Se retoma si su sesión está en el disco, la haya empezado o no del todo: el motor la escribe antes de decir `inicio` (H3).
     const retomar = existsSync(join(datosSesion, FICHERO_SESION))
     if (a.empezada && !retomar) avisos.push(tr('lz.sinConversacion'))
     const empezar = lineaEmpezar({
       sesion: a.sesion, retomar, proyecto: a.proyecto, estado: a.estadoCarpeta, datos: datosSesion,
       proveedor: { ...(({ id: _id, ...p }) => p)(m.cuenta.proveedor), contexto: m.contexto.tokens }, clave: m.cuenta.clave, instrucciones,
-      herramientas_talos: { orden: talos!.orden, args: [...talos!.args, '--raiz', a.proyecto], env: talosEnv },
+      herramientas_talos: { orden: talos!.orden, args: [...talos!.args, '--root', a.proyecto], env: talosEnv },
       // Siempre un número (D-260): sin precio, el motor no lo vigila y lo dice; con precio, lo que le queda.
       topes: { vueltas: quedan.vueltas, gasto_usd: Math.max(0, quedan.gasto_usd) }, permisos: a.perfil.permisos,
       encierro: { programa: m.bwrap, ...(progs ? { programas: { montar: progs.montar, path: progs.path } } : {}) },
@@ -1333,7 +1333,7 @@ export class Lanzador {
       fallo('interno', tr('lz.noGuardaGasto'))
     }
     // El idioma de la app, para lo que el motor dice a la persona (sus avisos y fallos).
-    const env = { ...entornoDelMotor(this.o.entorno, sitio.temporal, m.orden.env), TALOS_VENTANA_IDIOMA: idioma() }
+    const env = { ...entornoDelMotor(this.o.entorno, sitio.temporal, m.orden.env), TALOS_APP_LANGUAGE: idioma() }
     const hijo = spawn(m.orden.orden, m.orden.args, { cwd: a.proyecto, env, stdio: ['pipe', 'pipe', 'pipe'], detached: true, windowsHide: true })
     const pid = hijo.pid
     listo.pid = pid ?? null
@@ -1371,7 +1371,7 @@ export class Lanzador {
   private arrancarVigia(a: Agente, hijo: ChildProcess, vigia: Orden, pid: number, inicio: string): void {
     try {
       const v = spawn(vigia.orden, vigia.args, {
-        env: { ...vigia.env, TALOS_RELEVO_SOCKET: this.rutaSocket, TALOS_RELEVO_FICHA: a.ficha, TALOS_RELEVO_PARADA: join(a.carpeta, PARADA), TALOS_RELEVO_LATIDO_MS: String(this.latidoMs), TALOS_VIGIA_PID: String(pid), TALOS_VIGIA_INICIO: inicio },
+        env: { ...vigia.env, TALOS_RELAY_SOCKET: this.rutaSocket, TALOS_RELAY_TOKEN: a.ficha, TALOS_RELAY_STOP: join(a.carpeta, PARADA), TALOS_RELAY_HEARTBEAT_MS: String(this.latidoMs), TALOS_WATCHER_PID: String(pid), TALOS_WATCHER_START: inicio },
         stdio: 'ignore', detached: true, windowsHide: true,
       })
       v.on('error', (e) => console.error('launcher: the engine watcher does not start', e))
@@ -2181,7 +2181,7 @@ export class Lanzador {
   }
 
   /**
-   * El `talos-mcp` de este agente (lo arranca Claude Code con `--raiz <proyecto>`) tiene que vivir mientras vive el
+   * El `talos-mcp` de este agente (lo arranca Claude Code con `--root <proyecto>`) tiene que vivir mientras vive el
    * agente: si muere a mitad, el agente se para y se dice (§6). Se busca entre los descendientes hasta verlo; después
    * basta mirar su pid con su hora de arranque.
    */
@@ -2208,7 +2208,7 @@ export class Lanzador {
       }
       for (const p of descendientes(hijo.pid!)) {
         const l = lineaDeOrdenes(p)
-        const i = l.indexOf('--raiz')
+        const i = l.indexOf('--root')
         const inicio = leerInicioProceso(p)
         if (i >= 0 && l[i + 1] === a.proyecto && inicio) {
           visto = { pid: p, inicio }
@@ -2360,7 +2360,7 @@ export class Lanzador {
 
   /** ¿La orden escribe a la vista la carpeta de estado? Como con `claude`, es para que la persona lo vea, no una defensa. */
   private nombraElEstado(a: Agente, orden: string): boolean {
-    return /TALOS_ESTADO|\.local\/state/.test(orden) || (a.estadoCarpeta !== null && orden.includes(a.estadoCarpeta))
+    return /TALOS_STATE|\.local\/state/.test(orden) || (a.estadoCarpeta !== null && orden.includes(a.estadoCarpeta))
   }
 
   private buscarPendiente(peticion: string): { a: Agente; p: Pendiente } {

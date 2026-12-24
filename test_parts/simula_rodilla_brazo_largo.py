@@ -2,7 +2,7 @@
 """Probeta de simula (rodilla-brazo-largo): la rodilla de serie con el pie de 500 g a 120 mm del eje (g·0,5·0,12 = 0,59 N·m,
 más que los 0,52 N·m del XL330 a 5 V) y las medidas con el laminado de verdad.
 
-Uso: python test_parts/simula_rodilla_brazo_largo.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/simula_rodilla_brazo_largo.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -23,20 +23,20 @@ else:
 
 def _conjunto() -> dict:
     c = R.conjunto()
-    c["cargas"][0].update(masa_g=500, posicion_mm=[0, 120, c["cargas"][0]["posicion_mm"][2]])
+    c["payloads"][0].update(mass_g=500, position_mm=[0, 120, c["payloads"][0]["position_mm"][2]])
     return c
 
 FICHA = {
-    "nombre": "simula_rodilla_brazo_largo",
-    "que_prueba": "With the load too far away the servo does not have enough torque, and the receipt says how much "
+    "name": "simula_rodilla_brazo_largo",
+    "what_it_tests": "With the load too far away the servo does not have enough torque, and the receipt says how much "
                   "is missing.",
-    "cotas": dict(R.cotas(), pie_g=500, pie_mm=120),
-    "caso": "rodilla-brazo-largo",
+    "upper_bounds": dict(R.cotas(), pie_g=500, pie_mm=120),
+    "case": "rodilla-brazo-largo",
 }
 
 
 def generar(carpeta: Path, appimage: Path | None = None) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="laminado", appimage=appimage))
+    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="slicing", appimage=appimage))
 
 
 def no_generados(appimage: Path | None = None) -> dict:

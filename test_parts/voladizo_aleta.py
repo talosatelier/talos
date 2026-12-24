@@ -5,7 +5,7 @@ de 0,09 mm de grueso debajo del techo, de la cama al techo, a x 10–10,09: lo f
 Ningún cordón cabe en 0,09 mm: con soporte (normal o árbol, con balsa o sin ella) la pared sigue sin plástico de la
 pieza y la orden tiene que seguir fallando; el soporte que la rodea no la tapa (C7, B14).
 
-Uso: python test_parts/voladizo_aleta.py --salida DIR"""
+Uso: python test_parts/voladizo_aleta.py --output DIR"""
 
 from __future__ import annotations
 
@@ -29,12 +29,12 @@ X_ALETA = 10.0
 GROSOR_ALETA = 0.09
 
 FICHA = {
-    "nombre": "voladizo_aleta",
-    "que_prueba": "A 10 mm overhang with a 0.09 mm wall under the roof: with support, the thin wall still gets "
+    "name": "voladizo_aleta",
+    "what_it_tests": "A 10 mm overhang with a 0.09 mm wall under the roof: with support, the thin wall still gets "
                   "none of the part's plastic.",
-    "cotas": {"voladizo_mm": VOLADIZO, "grosor_aleta_mm": GROSOR_ALETA, "alto_mm": ALTO_COLUMNA + GROSOR_TECHO,
-              "largo_mm": LARGO},
-    "caso": "voladizo-con-aleta-y-soporte",
+    "upper_bounds": {"voladizo_mm": VOLADIZO, "grosor_aleta_mm": GROSOR_ALETA, "height_mm": ALTO_COLUMNA + GROSOR_TECHO,
+              "length_mm": LARGO},
+    "case": "voladizo-con-aleta-y-soporte",
 }
 
 

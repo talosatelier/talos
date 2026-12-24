@@ -67,13 +67,13 @@ class Reparto(unittest.TestCase):
 class Comprobaciones(unittest.TestCase):
     def test_aplastamiento_en_pla_con_el_cortante_en_el_plano_de_las_capas(self):
         v = 0.52 / (4 * 0.006)
-        adm, nz = MA.admisible(PLA, [1, 0, 0], Z, MA.FACTOR_CARGA["breve"])
+        adm, nz = MA.admisible(PLA, [1, 0, 0], Z, MA.FACTOR_CARGA["short_term"])
         self.assertEqual(nz, 0.0)
         self.assertAlmostEqual(adm, 39 * 0.25)
         f = UN.aplastamiento(v, 2.0, 3.0, adm)
-        self.assertAlmostEqual(f["solicitacion_mpa"], v / (2 * 3), places=6)            # 3,611 MPa
-        self.assertAlmostEqual(f["coeficiente"], 39 * 0.25 / (v / 6), places=6)        # 2,70
-        self.assertAlmostEqual(round(f["coeficiente"], 2), 2.70)
+        self.assertAlmostEqual(f["demand_mpa"], v / (2 * 3), places=6)            # 3,611 MPa
+        self.assertAlmostEqual(f["safety_factor"], 39 * 0.25 / (v / 6), places=6)        # 2,70
+        self.assertAlmostEqual(round(f["safety_factor"], 2), 2.70)
 
     def test_tornillo_m2_area_resistente_y_cizalla_admisible(self):
         a_s = math.pi / 4 * (2 - 0.9382 * 0.4) ** 2
@@ -81,28 +81,28 @@ class Comprobaciones(unittest.TestCase):
         self.assertAlmostEqual(round(a_s, 3), 2.073)
         f = UN.cizalla_tornillo(100.0, 2.0)
         re = 0.8 * 400                                                                 # límite elástico de la 4.8
-        self.assertAlmostEqual(f["admisible_n"], 0.6 * re * a_s)                       # 398,1 N
+        self.assertAlmostEqual(f["allowable_n"], 0.6 * re * a_s)                       # 398,1 N
         self.assertAlmostEqual(round(0.6 * re * round(a_s, 3), 1), 398.0)            # con As redondeada a 2,073
-        self.assertAlmostEqual(round(f["admisible_n"], 1), 398.1)
-        self.assertAlmostEqual(f["coeficiente"], 0.6 * re * a_s / 100)
-        self.assertAlmostEqual(UN.traccion_tornillo(100.0, 2.0)["admisible_n"], re * a_s)
-        self.assertIsNone(UN.traccion_tornillo(1e-18, 2.0)["coeficiente"])            # ruido: sin coeficiente
+        self.assertAlmostEqual(round(f["allowable_n"], 1), 398.1)
+        self.assertAlmostEqual(f["safety_factor"], 0.6 * re * a_s / 100)
+        self.assertAlmostEqual(UN.traccion_tornillo(100.0, 2.0)["allowable_n"], re * a_s)
+        self.assertIsNone(UN.traccion_tornillo(1e-18, 2.0)["safety_factor"])            # ruido: sin coeficiente
 
     def test_borde_regla_formula_y_a_mirar(self):
         adm = 39 * 0.25
         regla = UN.borde(2.5, 2.0, 21.667, 3.0, adm)
-        self.assertEqual(regla["por"], "regla")
-        self.assertAlmostEqual(regla["coeficiente"], 2.5 / (1.5 * 2))
-        self.assertFalse(regla["cerca"])
+        self.assertEqual(regla["by"], "rule")
+        self.assertAlmostEqual(regla["safety_factor"], 2.5 / (1.5 * 2))
+        self.assertFalse(regla["near"])
         cerca = UN.borde(4.0, 2.0, 21.667, 3.0, adm)
-        self.assertEqual(cerca["por"], "formula")
-        self.assertTrue(cerca["cerca"])
+        self.assertEqual(cerca["by"], "formula")
+        self.assertTrue(cerca["near"])
         tau = 21.667 / (2 * 4.0 * 3.0)
-        self.assertAlmostEqual(cerca["solicitacion_mpa"], tau)
-        self.assertAlmostEqual(cerca["coeficiente"], adm / math.sqrt(3) / tau)
+        self.assertAlmostEqual(cerca["demand_mpa"], tau)
+        self.assertAlmostEqual(cerca["safety_factor"], adm / math.sqrt(3) / tau)
         lejos = UN.borde(7.0, 2.0, 21.667, 3.0, adm)
-        self.assertEqual(lejos["por"], "formula")
-        self.assertFalse(lejos["cerca"])
+        self.assertEqual(lejos["by"], "formula")
+        self.assertFalse(lejos["near"])
 
     def test_arrancamiento_de_m2_en_pla(self):
         dp = 2 - 0.6495 * 0.4
@@ -110,10 +110,10 @@ class Comprobaciones(unittest.TestCase):
         f_ult = zs / math.sqrt(3) * math.pi * dp * 4
         self.assertAlmostEqual(round(dp, 3), 1.740)
         self.assertAlmostEqual(round(f_ult, 1), 246.2)
-        f = UN.arrancamiento(10.0, 2.0, 4.0, PLA.z_estrella, MA.FACTOR_CARGA["breve"])
-        self.assertAlmostEqual(f["sobre_ficha_n"], f_ult)
-        self.assertAlmostEqual(f["admisible_n"], f_ult * 0.25)                          # 61,5 N
-        self.assertAlmostEqual(round(f["admisible_n"], 1), 61.5)
+        f = UN.arrancamiento(10.0, 2.0, 4.0, PLA.z_estrella, MA.FACTOR_CARGA["short_term"])
+        self.assertAlmostEqual(f["over_datasheet_n"], f_ult)
+        self.assertAlmostEqual(f["allowable_n"], f_ult * 0.25)                          # 61,5 N
+        self.assertAlmostEqual(round(f["allowable_n"], 1), 61.5)
 
 
 class Secciones(unittest.TestCase):
@@ -131,7 +131,7 @@ class Secciones(unittest.TestCase):
         self.assertAlmostEqual(round(39 * 0.25 / fina["sigma_mpa"], 2), 0.63)
 
     def test_la_misma_barra_de_pie_rebaja_el_admisible_por_las_capas(self):
-        adm, nz = MA.admisible(PLA, [0, 0, 1], Z, MA.FACTOR_CARGA["breve"])
+        adm, nz = MA.admisible(PLA, [0, 0, 1], Z, MA.FACTOR_CARGA["short_term"])
         self.assertEqual(nz, 1.0)
         self.assertAlmostEqual(adm, min(35, 19.5) * 0.25)                              # 4,875 MPa
         sigma = 6 * 520 / (3 * 12 ** 2)
@@ -146,7 +146,7 @@ class Secciones(unittest.TestCase):
             return 1 / math.sqrt(c2 * c2 / x ** 2 + s2 * s2 / z ** 2 + s2 * c2 * (1 / S ** 2 - 1 / x ** 2))
         for n, esperado in (([1.0, 0, 0], 9.75), ([0, 0, 1.0], 4.875),
                             ([math.sqrt(0.5), 0, math.sqrt(0.5)], 19.5 * 0.25)):
-            adm, nz = MA.admisible(PLA, n, Z, MA.FACTOR_CARGA["breve"])
+            adm, nz = MA.admisible(PLA, n, Z, MA.FACTOR_CARGA["short_term"])
             self.assertAlmostEqual(adm, tsai_hill(nz) * 0.25, places=9)
             self.assertAlmostEqual(adm, esperado, places=9)
 
@@ -259,7 +259,7 @@ class Secciones(unittest.TestCase):
         for f in filas:
             self.assertAlmostEqual(f["sigma_mpa"], sigma, places=9)
             self.assertAlmostEqual(f["tau_mpa"], tau, places=9)
-            self.assertAlmostEqual(f["torsion_ramas_mpa"], math.sqrt(3) * 1.5 * (t / 32) / 36, places=9)
+            self.assertAlmostEqual(f["torsion_branches_mpa"], math.sqrt(3) * 1.5 * (t / 32) / 36, places=9)
 
     def test_el_momento_de_una_carga_se_traslada_al_centro_de_la_estacion_con_su_signo(self):
         # 2 N en −z en (0, 50, 0) con el momento que anula su flexión en la estación s = 10 (centro (0, 10, 0)):

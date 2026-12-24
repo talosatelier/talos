@@ -142,8 +142,8 @@ export function argumentosBwrap(e: Encierro, o: { soloLectura?: boolean; copia?:
       a.push('--ro-bind', p, p)
     }
   }
-  // `talos etapas .` contrasta los recibos con la carpeta de estado, como la ventana; una orden que escribiría en ella falla (solo lectura).
-  if (e.estado && existsSync(e.estado)) a.push('--ro-bind', e.estado, e.estado, '--setenv', 'TALOS_ESTADO', e.estado)
+  // `talos stages .` contrasta los recibos con la carpeta de estado, como la ventana; una orden que escribiría en ella falla (solo lectura).
+  if (e.estado && existsSync(e.estado)) a.push('--ro-bind', e.estado, e.estado, '--setenv', 'TALOS_STATE', e.estado)
   // Detrás de `--tmpfs /tmp`: una carpeta de programas bajo /tmp (un AppImage montado) no queda tapada.
   for (const d of programas.montar) a.push('--ro-bind', d, d)
   a.push('--chdir', e.proyecto)

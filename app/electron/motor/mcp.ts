@@ -1,5 +1,5 @@
 // Cliente MCP por stdio (JSON-RPC 2.0, un mensaje por línea) para `talos-mcp`: el motor lo arranca fuera del encierro, como
-// hacía Claude Code, con la carpeta del proyecto como raíz (`--raiz`). Sus herramientas llegan al modelo como
+// hacía Claude Code, con la carpeta del proyecto como raíz (`--root`). Sus herramientas llegan al modelo como
 // `mcp__talos__<nombre>` (la página ya las reconoce así). Si se cae, sus llamadas dan error y se dice.
 
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -126,7 +126,7 @@ export class ClienteMcp {
 
   /** Arranca, saluda y lista sus herramientas. No lanza: si falla, `estado` = `fallido` y `motivo` dice por qué. */
   async arrancar(plazoMs: number): Promise<void> {
-    const args = [...this.orden.args, '--raiz', this.raiz]
+    const args = [...this.orden.args, '--root', this.raiz]
     try {
       this.h = spawn(this.orden.orden, args, { stdio: ['pipe', 'pipe', 'pipe'], env: entornoMcp(process.env, this.orden.env), cwd: this.raiz })
     } catch (e) {

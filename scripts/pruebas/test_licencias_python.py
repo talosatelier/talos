@@ -16,8 +16,8 @@ def fijadas(ruta: str) -> set:
 
 class LicenciasPython(unittest.TestCase):
     def test_hay_una_fila_por_cada_paquete_fijado_y_ninguna_de_mas(self):
-        python = json.loads((RAIZ / "install" / "entorno.json").read_text(encoding="utf-8"))["python"]
-        quiere = {(python["nombre"], python["version"])}
+        python = json.loads((RAIZ / "install" / "environment.json").read_text(encoding="utf-8"))["python"]
+        quiere = {(python["name"], python["version"])}
         for ruta in (*(f"workers/requirements{x}.lock" for x in ("", "-pruebas", "-gmsh")),
                      "contracts/pruebas/requisitos.txt"):
             suyas = fijadas(ruta)

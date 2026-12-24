@@ -6,22 +6,22 @@ import { isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { lista, t } from '../src/idioma/idioma.ts'
 
 export const ORIGEN_PAGINA = 'talos://ventana'
-export const FORMATO_ARRANQUE = 'talos-ventana-arranque/1'
+export const FORMATO_ARRANQUE = 'talos-app-start/1'
 
 export interface Opciones {
   proyecto: string | null
   estado: string | null
   servidor: string | null
-  /** Tamaño del contenido de la ventana pedido con `--tamano 1920x1080` (para medidas y capturas). */
+  /** Tamaño del contenido de la ventana pedido con `--size 1920x1080` (para medidas y capturas). */
   tamano: { ancho: number; alto: number } | null
 }
 
-/** Lee `--proyecto`, `--estado`, `--servidor`, `--tamano` (con espacio o con `=`); el servidor también de TALOS_VENTANA_BIN. */
+/** Lee `--project`, `--state`, `--server`, `--size` (con espacio o con `=`); el servidor también de TALOS_APP_BIN. */
 export function leerOpciones(argv: readonly string[], env: Readonly<Record<string, string | undefined>>): Opciones {
   const valores = new Map<string, string>()
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!
-    const m = /^--(proyecto|estado|servidor|tamano)(?:=(.*))?$/.exec(a)
+    const m = /^--(project|state|server|size)(?:=(.*))?$/.exec(a)
     if (!m) continue
     let v = m[2]
     if (v === undefined) {
@@ -35,10 +35,10 @@ export function leerOpciones(argv: readonly string[], env: Readonly<Record<strin
     if (v !== undefined && v !== '') valores.set(m[1]!, v)
   }
   let tamano: Opciones['tamano'] = null
-  const mt = /^(\d{3,5})x(\d{3,5})$/.exec(valores.get('tamano') ?? '')
+  const mt = /^(\d{3,5})x(\d{3,5})$/.exec(valores.get('size') ?? '')
   if (mt) tamano = { ancho: Number(mt[1]), alto: Number(mt[2]) }
-  const servidor = valores.get('servidor') ?? (env.TALOS_VENTANA_BIN && env.TALOS_VENTANA_BIN !== '' ? env.TALOS_VENTANA_BIN : null)
-  return { proyecto: valores.get('proyecto') ?? null, estado: valores.get('estado') ?? null, servidor, tamano }
+  const servidor = valores.get('server') ?? (env.TALOS_APP_BIN && env.TALOS_APP_BIN !== '' ? env.TALOS_APP_BIN : null)
+  return { proyecto: valores.get('project') ?? null, estado: valores.get('state') ?? null, servidor, tamano }
 }
 
 export interface LineaArranque {
@@ -59,14 +59,14 @@ export function leerLineaArranque(linea: string): LineaArranque | { error: strin
   }
   if (!j || typeof j !== 'object') return { error: t('principal.arranque.noObjeto') }
   const o = j as Record<string, unknown>
-  if (o.formato !== FORMATO_ARRANQUE) return { error: t('principal.arranque.formato', { formato: String(o.formato) }) }
+  if (o.format !== FORMATO_ARRANQUE) return { error: t('principal.arranque.formato', { formato: String(o.format) }) }
   const url = typeof o.url === 'string' ? o.url : ''
   const m = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/.exec(url)
   if (!m || Number(m[1]) < 1 || Number(m[1]) > 65535) return { error: t('principal.arranque.direccion') }
-  if (typeof o.clave !== 'string' || !/^[0-9a-f]{64}$/.test(o.clave)) return { error: t('principal.arranque.clave') }
+  if (typeof o.key !== 'string' || !/^[0-9a-f]{64}$/.test(o.key)) return { error: t('principal.arranque.clave') }
   if (typeof o.version !== 'string' || o.version === '') return { error: t('principal.arranque.version') }
   if (typeof o.pid !== 'number' || !Number.isInteger(o.pid) || o.pid <= 0) return { error: t('principal.arranque.proceso') }
-  return { url, clave: o.clave, version: o.version, pid: o.pid, puerto: Number(m[1]) }
+  return { url, clave: o.key, version: o.version, pid: o.pid, puerto: Number(m[1]) }
 }
 
 /** Solo salen las peticiones al propio paquete y al servicio (127.0.0.1 en su puerto). Todo lo demás se corta. */
@@ -144,7 +144,7 @@ export function ultimoMensaje(stderr: string, max = 400): string | null {
 export const SERVICIO_EN_RECURSOS = 'talos-ventana'
 
 /**
- * Qué servicio se lanza. El que se dé (`--servidor` o TALOS_VENTANA_BIN, ya en `dado`) manda siempre; si no, la app
+ * Qué servicio se lanza. El que se dé (`--server` o TALOS_APP_BIN, ya en `dado`) manda siempre; si no, la app
  * empaquetada usa el de sus recursos; sin empaquetar, ninguno (la ventana pide la ruta, como hasta ahora).
  */
 export function elegirServicio(dado: string | null, empaquetada: boolean, recursos: string): { ruta: string; deLaApp: boolean } | null {
@@ -230,7 +230,7 @@ export function motivoSinAislamiento(pagina: Aislamiento, dibujo: readonly Aisla
 }
 
 /**
- * `TALOS.AppImage preparar`, `talos revisar`…: en el paquete, si lo primero es una palabra suelta, es una orden de la
+ * `TALOS.AppImage setup`, `talos doctor`…: en el paquete, si lo primero es una palabra suelta, es una orden de la
  * terminal (la atiende el `talos` de los recursos, D-149) y no se abre la ventana. Devuelve sus argumentos, o null.
  * `--no-sandbox` no cuenta: lo añade el lanzador del AppImage.
  */
@@ -252,8 +252,8 @@ export function entornoSinMontaje(env: Readonly<Record<string, string | undefine
   return limpio
 }
 
-/** `TALOS.AppImage --perfil-apparmor` escribe el perfil de AppArmor para la ruta del AppImage y sale. */
-export const BANDERA_PERFIL = '--perfil-apparmor'
+/** `TALOS.AppImage --apparmor-profile` escribe el perfil de AppArmor para la ruta del AppImage y sale. */
+export const BANDERA_PERFIL = '--apparmor-profile'
 
 export function pidePerfilApparmor(argv: readonly string[]): boolean {
   return argv.includes(BANDERA_PERFIL)
@@ -271,7 +271,7 @@ export function nombrePerfilAppImage(ruta: string): string {
  * Probado a mano en Ubuntu 24.04.5 (`kernel.apparmor_restrict_unprivileged_userns = 1`).
  */
 export function perfilApparmor(ruta: string): { nombre: string; texto: string } | { error: string } {
-  if (ruta === '') return { error: 'The path of the AppImage is not known (APPIMAGE is missing): --perfil-apparmor only works when launching the file TALOS….AppImage.' }
+  if (ruta === '') return { error: 'The path of the AppImage is not known (APPIMAGE is missing): --apparmor-profile only works when launching the file TALOS….AppImage.' }
   if (!isAbsolute(ruta)) return { error: `The path of the AppImage is not absolute: ${ruta}` }
   if (/[\u0000-\u001f\u007f]/.test(ruta)) return { error: 'The path of the AppImage has control characters (line breaks, tabs…): move it to a folder with a normal name.' }
   // Dentro de las comillas, AppArmor lee \ y " como escapes y * ? [ ] { } ^ como comodines: van escapados.

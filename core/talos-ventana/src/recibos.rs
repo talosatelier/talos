@@ -1,5 +1,5 @@
-//! Los recibos del proyecto (§4.4, §4.5): todos los `*.json` de `<proyecto>/recibos/` (con subcarpetas) cuyo
-//! `formato` es `talos-recibo/1`, casados con un conjunto **por sus entradas** (no por su nombre ni su carpeta), con
+//! Los recibos del proyecto (§4.4, §4.5): todos los `*.json` de `<project>/receipts/` (con subcarpetas) cuyo
+//! `format` es `talos-receipt/1`, casados con un conjunto **por sus entradas** (no por su nombre ni su carpeta), con
 //! la huella de hoy de cada entrada, el cotejo con el estado y lo que le falta a la cadena del conjunto.
 
 use std::cmp::Reverse;
@@ -16,19 +16,19 @@ use crate::proyecto::{
     registrar, DePaso, Fallo, Lectura, Leido, NoSeLee, Proyecto, Reserva, Respuesta,
 };
 
-pub const FORMATO_RECIBO: &str = "talos-recibo/1";
-pub const FORMATO_RECIBOS: &str = "talos-ventana-recibos/1";
-pub const FORMATO_RECIBO_VENTANA: &str = "talos-ventana-recibo/1";
-/// Carpetas de `recibos/` que se bajan como mucho (de hondo) y ficheros que se miran como mucho.
+pub const FORMATO_RECIBO: &str = "talos-receipt/1";
+pub const FORMATO_RECIBOS: &str = "talos-app-receipts/1";
+pub const FORMATO_RECIBO_VENTANA: &str = "talos-app-receipt/1";
+/// Carpetas de `receipts/` que se bajan como mucho (de hondo) y ficheros que se miran como mucho.
 const HONDURA_MAX: usize = 16;
 const FICHEROS_MAX: usize = 10_000;
 /// La cadena de un conjunto (§4.4, `faltan`): por pieza y por conjunto.
-pub const CADENA_PIEZA: [&str; 2] = ["se_imprime", "medir"];
-pub const CADENA_CONJUNTO: [&str; 3] = ["encaja", "simula", "aguanta"];
+pub const CADENA_PIEZA: [&str; 2] = ["prints", "measure"];
+pub const CADENA_CONJUNTO: [&str; 3] = ["fits", "simulate", "holds"];
 
-/// Un recibo de `recibos/` del conjunto pedido.
+/// Un recibo de `receipts/` del conjunto pedido.
 pub struct ReciboDelProyecto {
-    /// Relativa al proyecto (`recibos/pata_colgando/encaja.json`).
+    /// Relativa al proyecto (`receipts/pata_colgando/fits.json`).
     pub ruta: String,
     /// Huella del fichero: es su identificador para la página.
     pub id: String,
@@ -45,20 +45,20 @@ pub struct ReciboDelProyecto {
 
 impl ReciboDelProyecto {
     pub fn orden(&self) -> Option<&str> {
-        self.valor.get("orden").and_then(Value::as_str)
+        self.valor.get("command").and_then(Value::as_str)
     }
 
     pub fn entradas(&self) -> &[Value] {
         self.valor
-            .get("entradas")
+            .get("inputs")
             .and_then(Value::as_array)
             .map_or(&[], Vec::as_slice)
     }
 
     pub fn generado_ms(&self) -> i64 {
         self.valor
-            .get("contexto")
-            .and_then(|c| c.get("generado"))
+            .get("context")
+            .and_then(|c| c.get("generated_at"))
             .and_then(Value::as_str)
             .and_then(crate::tiempo::milisegundos)
             .unwrap_or(i64::MIN)
@@ -67,22 +67,17 @@ impl ReciboDelProyecto {
     /// `true` si alguna entrada tiene ese papel y esa ruta (texto exacto).
     pub fn tiene_entrada(&self, papeles: &[&str], ruta: &str) -> bool {
         self.entradas().iter().any(|e| {
-            e.get("papel")
+            e.get("role")
                 .and_then(Value::as_str)
                 .is_some_and(|p| papeles.contains(&p))
-                && e.get("ruta").and_then(Value::as_str) == Some(ruta)
+                && e.get("path").and_then(Value::as_str) == Some(ruta)
         })
     }
 }
 
 /// Lo único de `datos` que se guarda de un recibo: la malla (§4.3) y, para las etapas (D-120, D-121), las cargas que
-/// publicó `simula` y lo que cambió quien pidió `se_imprime`.
-const DE_DATOS: [&str; 4] = [
-    "malla",
-    "cargas",
-    "laminado.cambios",
-    "puerta.reglas_cambiadas",
-];
+/// publicó `simulate` y lo que cambió quien pidió `prints`.
+const DE_DATOS: [&str; 4] = ["mesh", "loads", "slicing.overrides", "gate.changed_rules"];
 
 /// El recibo sin el contenido de `datos` (puede ser enorme): `datos` queda como un objeto con los campos de
 /// [`DE_DATOS`] que lleve, `{}` si es un objeto sin ninguno y `null` si no es un objeto. Lo demás, como lo leería
@@ -121,7 +116,7 @@ impl Ligero {
 
     fn campo(self, k: &str) -> Campo {
         match self {
-            Ligero::Recibo if k == "datos" => Campo::Mirar(Ligero::Datos),
+            Ligero::Recibo if k == "data" => Campo::Mirar(Ligero::Datos),
             Ligero::Recibo => Campo::Guardar,
             Ligero::Datos if DE_DATOS.contains(&k) => Campo::Guardar,
             Ligero::Datos => DE_DATOS
@@ -253,7 +248,7 @@ fn aviso_no_cabe(ruta: &str, texto: String) -> Value {
     registrar(&format!(
         "{ruta}: does not fit in what this request has left"
     ));
-    json!({ "codigo": "demasiado_grande", "ruta": ruta, "texto": texto })
+    json!({ "code": "too_large", "path": ruta, "text": texto })
 }
 
 /// Lo que se guarda de un recibo que no cabe: `orden` y `contexto.generado` (si son textos cortos) y las entradas
@@ -268,10 +263,10 @@ fn resumen(r: &ReciboDelProyecto, c: &Cadena<'_>) -> Value {
         .entradas()
         .iter()
         .filter(|e| {
-            let ruta = e.get("ruta").and_then(Value::as_str);
-            match e.get("papel").and_then(Value::as_str) {
-                Some("conjunto") => ruta == Some(c.ruta),
-                Some("solido" | "pieza") => c.piezas.iter().any(|(_, s)| s.is_some() && *s == ruta),
+            let ruta = e.get("path").and_then(Value::as_str);
+            match e.get("role").and_then(Value::as_str) {
+                Some("assembly") => ruta == Some(c.ruta),
+                Some("solid" | "part") => c.piezas.iter().any(|(_, s)| s.is_some() && *s == ruta),
                 _ => false,
             }
         })
@@ -280,23 +275,23 @@ fn resumen(r: &ReciboDelProyecto, c: &Cadena<'_>) -> Value {
                 .get("sha256")
                 .and_then(Value::as_str)
                 .filter(|s| talos_contrato::es_id_valido(s));
-            json!({ "papel": e.get("papel"), "ruta": e.get("ruta"), "sha256": sha })
+            json!({ "role": e.get("role"), "path": e.get("path"), "sha256": sha })
         })
         .collect();
     json!({
-        "orden": corto(r.valor.get("orden")),
-        "contexto": { "generado": corto(r.valor.pointer("/contexto/generado")) },
-        "entradas": entradas,
+        "command": corto(r.valor.get("command")),
+        "context": { "generated_at": corto(r.valor.pointer("/context/generated_at")) },
+        "inputs": entradas,
     })
 }
 
-/// Los recibos de `<proyecto>/recibos/` del conjunto de la cadena `c` (y, con `solo`, solo los de esa orden), con su
-/// cotejo hecho. Sin carpeta `recibos/`, ninguno.
+/// Los recibos de `<project>/receipts/` del conjunto de la cadena `c` (y, con `solo`, solo los de esa orden), con su
+/// cotejo hecho. Sin carpeta `receipts/`, ninguno.
 ///
 /// El tope de la petición se gasta así (§8.12): todos los ficheros se leen de paso, uno a uno, y los que no son del
 /// conjunto se sueltan sin contar; de los del conjunto se cuentan sus bytes y los de su copia publicada **de más nuevo
 /// a más viejo**, hasta el primero que no cabe. Ese y todos los más viejos salen sin leer, con cotejo `no_cabe` y un
-/// aviso `demasiado_grande` en `avisos`. Lo que no se puede leer o no es un recibo se salta (y va al registro). Un
+/// aviso `too_large` en `avisos`. Lo que no se puede leer o no es un recibo se salta (y va al registro). Un
 /// mismo fichero con varios nombres (enlaces duros) se lee y se analiza una vez.
 pub fn cargar(
     p: &Proyecto,
@@ -306,17 +301,17 @@ pub fn cargar(
     avisos: &mut Vec<Value>,
 ) -> Result<Vec<ReciboDelProyecto>, Fallo> {
     p.comprobar_viva()?;
-    let raiz = match p.carpeta.abrir_subcarpeta("recibos") {
+    let raiz = match p.carpeta.abrir_subcarpeta("receipts") {
         Ok(c) => c,
         Err(e) => {
             if e.kind() != std::io::ErrorKind::NotFound {
-                registrar(&format!("recibos/ cannot be opened: {e}"));
+                registrar(&format!("receipts/ cannot be opened: {e}"));
             }
             return Ok(Vec::new());
         }
     };
     let mut ficheros = Vec::new();
-    recorrer(&raiz, "recibos", 0, &mut ficheros);
+    recorrer(&raiz, "receipts", 0, &mut ficheros);
     ficheros.sort();
     // Primera pasada: de cada fichero, si es un recibo del conjunto. De los del conjunto se guardan bytes y valor
     // mientras quepan en lo que le queda a la petición; si no caben, se sueltan los más viejos (y ya no se guarda
@@ -358,7 +353,7 @@ pub fn cargar(
                         continue;
                     }
                 };
-                if valor.get("formato").and_then(Value::as_str) != Some(FORMATO_RECIBO) {
+                if valor.get("format").and_then(Value::as_str) != Some(FORMATO_RECIBO) {
                     p.registrar_una_vez(&format!("{ruta}: not a receipt (format), skipped"));
                     mirados.insert(j.clave, None);
                     continue;
@@ -471,7 +466,7 @@ pub fn cargar(
                 &cand.ruta,
                 format!(
                     "This receipt was not read: with it, this request would go over {} MiB read. It comes out with \
-                     cotejo `no_cabe`, and whatever it might cover stays in `faltan`.",
+                     cross_check `too_large`, and whatever it might cover stays in `missing`.",
                     crate::proyecto::LECTURA_MAX >> 20
                 ),
             ));
@@ -500,7 +495,7 @@ pub fn cargar(
                 &r.ruta,
                 format!(
                     "The published copy of this receipt was not read: with it, this request would go over {} MiB \
-                     read. It comes out with cotejo `no_cabe`, and whatever it might cover stays in `faltan`.",
+                     read. It comes out with cross_check `too_large`, and whatever it might cover stays in `missing`.",
                     crate::proyecto::LECTURA_MAX >> 20
                 ),
             ));
@@ -528,7 +523,7 @@ fn recorrer(c: &Carpeta, rel: &str, hondura: usize, ficheros: &mut Vec<String>) 
     for e in entradas {
         if ficheros.len() >= FICHEROS_MAX {
             registrar(&format!(
-                "recibos/: more than {FICHEROS_MAX} files, no more are looked at"
+                "receipts/: more than {FICHEROS_MAX} files, no more are looked at"
             ));
             return;
         }
@@ -551,8 +546,8 @@ fn recorrer(c: &Carpeta, rel: &str, hondura: usize, ficheros: &mut Vec<String>) 
     }
 }
 
-/// §4.4: `publicado` si el `recibo.json` de su trabajo en el estado tiene el mismo contenido que `bytes` (el fichero
-/// del recibo `r`). La carpeta del trabajo es siempre `<estado>/trabajos/<id_trabajo>/` con `id_trabajo` de 64
+/// §4.4: `publicado` si el `receipt.json` de su trabajo en el estado tiene el mismo contenido que `bytes` (el fichero
+/// del recibo `r`). La carpeta del trabajo es siempre `<state>/jobs/<job_id>/` con `job_id` de 64
 /// hexadecimales (`contexto.ruta_detalle` no se usa para nada). Lo leído cuenta para el tope de la petición: si no
 /// cabe, `no_cabe` (§8.12).
 pub fn cotejo(p: &Proyecto, l: &mut Lectura, r: &ReciboDelProyecto, bytes: &Leido) -> Cotejo {
@@ -561,12 +556,12 @@ pub fn cotejo(p: &Proyecto, l: &mut Lectura, r: &ReciboDelProyecto, bytes: &Leid
     }
     let Some(id) = r
         .valor
-        .get("id_trabajo")
+        .get("job_id")
         .and_then(Value::as_str)
         .filter(|id| talos_contrato::es_id_valido(id))
     else {
         registrar(&format!(
-            "{}: id_trabajo is not 64 hexadecimal digits: not looked up in the state",
+            "{}: job_id is not 64 hexadecimal digits: not looked up in the state",
             r.ruta
         ));
         return Cotejo::SinTrabajo;
@@ -575,7 +570,7 @@ pub fn cotejo(p: &Proyecto, l: &mut Lectura, r: &ReciboDelProyecto, bytes: &Leid
         Ok(t) => t,
         Err(e) => return sin_trabajo_o_distinto(&r.ruta, &e),
     };
-    match l.leer(&trabajo, "recibo.json") {
+    match l.leer(&trabajo, "receipt.json") {
         Ok(publicado) => {
             // La forma única solo hace falta si los bytes no son los mismos, y se calcula una vez por fichero (M3).
             let canon = |j: &Leido| match l.firma(j.clave) {
@@ -615,7 +610,7 @@ fn sin_trabajo_o_distinto(ruta: &str, e: &std::io::Error) -> Cotejo {
     }
 }
 
-/// Las entradas del recibo con la huella de hoy (`sha256_hoy`, `al_dia`) y si están todas al día.
+/// Las entradas del recibo con la huella de hoy (`sha256_now`, `al_dia`) y si están todas al día.
 pub fn entradas_hoy(
     p: &Proyecto,
     r: &ReciboDelProyecto,
@@ -624,7 +619,7 @@ pub fn entradas_hoy(
     let mut todas = true;
     let mut filas = Vec::new();
     for e in r.entradas() {
-        let ruta = e.get("ruta").and_then(Value::as_str);
+        let ruta = e.get("path").and_then(Value::as_str);
         let del_recibo = e.get("sha256").and_then(Value::as_str);
         let hoy = match ruta {
             Some(ruta) => memoria
@@ -636,11 +631,11 @@ pub fn entradas_hoy(
         let al_dia = hoy.is_some() && hoy.as_deref() == del_recibo;
         todas &= al_dia;
         filas.push(json!({
-            "papel": e.get("papel").cloned().unwrap_or(Value::Null),
-            "ruta": e.get("ruta").cloned().unwrap_or(Value::Null),
-            "sha256_recibo": e.get("sha256").cloned().unwrap_or(Value::Null),
-            "sha256_hoy": hoy,
-            "al_dia": al_dia,
+            "role": e.get("role").cloned().unwrap_or(Value::Null),
+            "path": e.get("path").cloned().unwrap_or(Value::Null),
+            "sha256_in_receipt": e.get("sha256").cloned().unwrap_or(Value::Null),
+            "sha256_now": hoy,
+            "up_to_date": al_dia,
         }));
     }
     (filas, todas)
@@ -660,15 +655,15 @@ pub struct Cadena<'a> {
     pub piezas: Vec<(Option<&'a str>, Option<&'a str>)>,
 }
 
-/// Con qué partes del conjunto casa un recibo (§4.4): por una entrada `conjunto` con su ruta; si no tiene ninguna
-/// entrada `conjunto`, por una `solido` o `pieza` con el sólido de una pieza (una vez por pieza).
+/// Con qué partes del conjunto casa un recibo (§4.4): por una entrada `assembly` con su ruta; si no tiene ninguna
+/// entrada `assembly`, por una `solido` o `part` con el sólido de una pieza (una vez por pieza).
 pub fn sobre(r: &ReciboDelProyecto, c: &Cadena<'_>) -> Vec<Sobre> {
     let es_de_conjunto = r
         .entradas()
         .iter()
-        .any(|e| e.get("papel").and_then(Value::as_str) == Some("conjunto"));
+        .any(|e| e.get("role").and_then(Value::as_str) == Some("assembly"));
     if es_de_conjunto {
-        return if r.tiene_entrada(&["conjunto"], c.ruta) {
+        return if r.tiene_entrada(&["assembly"], c.ruta) {
             vec![Sobre::Conjunto]
         } else {
             vec![]
@@ -678,7 +673,7 @@ pub fn sobre(r: &ReciboDelProyecto, c: &Cadena<'_>) -> Vec<Sobre> {
         .iter()
         .enumerate()
         .filter(|(_, (id, solido))| {
-            id.is_some() && solido.is_some_and(|s| r.tiene_entrada(&["solido", "pieza"], s))
+            id.is_some() && solido.is_some_and(|s| r.tiene_entrada(&["solid", "part"], s))
         })
         .map(|(i, _)| Sobre::Pieza(i))
         .collect()
@@ -686,7 +681,7 @@ pub fn sobre(r: &ReciboDelProyecto, c: &Cadena<'_>) -> Vec<Sobre> {
 
 /// Puesto de una orden en la lista: `se_imprime, medir, encaja, simula, aguanta, <resto alfabético>`.
 fn puesto(orden: Option<&str>) -> (usize, String) {
-    let fijo = ["se_imprime", "medir", "encaja", "simula", "aguanta"];
+    let fijo = ["prints", "measure", "fits", "simulate", "holds"];
     match orden {
         Some(o) => match fijo.iter().position(|f| *f == o) {
             Some(i) => (i, String::new()),
@@ -698,8 +693,8 @@ fn puesto(orden: Option<&str>) -> (usize, String) {
 
 fn valor_sobre(s: Sobre, c: &Cadena<'_>) -> Value {
     match s {
-        Sobre::Conjunto => json!({ "tipo": "conjunto" }),
-        Sobre::Pieza(i) => json!({ "tipo": "pieza", "pieza": c.piezas.get(i).and_then(|p| p.0) }),
+        Sobre::Conjunto => json!({ "type": "assembly" }),
+        Sobre::Pieza(i) => json!({ "type": "part", "part": c.piezas.get(i).and_then(|p| p.0) }),
     }
 }
 
@@ -719,33 +714,33 @@ pub fn fila(
     let v = &r.valor;
     let campo = |k: &str| v.get(k).cloned().unwrap_or(Value::Null);
     let contexto = |k: &str| {
-        v.get("contexto")
+        v.get("context")
             .and_then(|c| c.get(k))
             .cloned()
             .unwrap_or(Value::Null)
     };
     let mut fila = Map::new();
     fila.insert("id".into(), json!(r.id));
-    fila.insert("ruta".into(), json!(r.ruta));
-    fila.insert("orden".into(), campo("orden"));
-    fila.insert("version_orden".into(), campo("version_orden"));
+    fila.insert("path".into(), json!(r.ruta));
+    fila.insert("command".into(), campo("command"));
+    fila.insert("command_version".into(), campo("command_version"));
     fila.insert(
-        "version_hoy".into(),
+        "version_now".into(),
         json!(r.orden().and_then(|o| p.version_hoy(o))),
     );
-    for k in ["veredicto", "codigo", "mensaje", "completo"] {
+    for k in ["verdict", "code", "message", "complete"] {
         fila.insert(k.into(), campo(k));
     }
-    fila.insert("generado".into(), contexto("generado"));
-    fila.insert("segundos".into(), contexto("segundos"));
-    fila.insert("id_trabajo".into(), campo("id_trabajo"));
-    fila.insert("entradas".into(), Value::Array(entradas));
-    fila.insert("al_dia".into(), json!(al_dia));
-    fila.insert("cotejo".into(), json!(cotejo_hecho.texto()));
+    fila.insert("generated_at".into(), contexto("generated_at"));
+    fila.insert("seconds".into(), contexto("seconds"));
+    fila.insert("job_id".into(), campo("job_id"));
+    fila.insert("inputs".into(), Value::Array(entradas));
+    fila.insert("up_to_date".into(), json!(al_dia));
+    fila.insert("cross_check".into(), json!(cotejo_hecho.texto()));
     fila.insert(
-        "no_cubre".into(),
-        v.get("alcance")
-            .and_then(|a| a.get("no_cubre"))
+        "does_not_cover".into(),
+        v.get("scope")
+            .and_then(|a| a.get("does_not_cover"))
             .cloned()
             .unwrap_or(Value::Null),
     );
@@ -796,7 +791,7 @@ pub fn lista(
         p.dar_recibo(&r.id, &r.ruta);
         for &s in &r.sobres {
             let mut valor = base.clone();
-            valor.insert("sobre".into(), valor_sobre(s, c));
+            valor.insert("target".into(), valor_sobre(s, c));
             filas.push(FilaOrdenable {
                 puesto: puesto(r.orden()),
                 sobre: s,
@@ -849,16 +844,16 @@ pub fn lista(
     faltan.sort_by_key(|f| (f.0, f.1));
     let faltan: Vec<Value> = faltan
         .into_iter()
-        .map(|(_, s, orden)| json!({ "orden": orden, "sobre": valor_sobre(s, c) }))
+        .map(|(_, s, orden)| json!({ "command": orden, "target": valor_sobre(s, c) }))
         .collect();
     let mut v = json!({
-        "formato": FORMATO_RECIBOS,
-        "conjunto": id_conjunto,
-        "recibos": filas.into_iter().map(|f| Value::Object(f.valor)).collect::<Vec<_>>(),
-        "faltan": faltan,
+        "format": FORMATO_RECIBOS,
+        "assembly": id_conjunto,
+        "receipts": filas.into_iter().map(|f| Value::Object(f.valor)).collect::<Vec<_>>(),
+        "missing": faltan,
     });
     if !avisos.is_empty() {
-        v["avisos"] = Value::Array(avisos);
+        v["warnings"] = Value::Array(avisos);
     }
     v
 }
@@ -894,14 +889,14 @@ pub fn uno(p: &Proyecto, id: &str) -> Result<Respuesta, Fallo> {
         // El recibo sale tal cual (§4.5, §8.5).
         return Ok(Respuesta {
             valor: json!({
-                "formato": FORMATO_RECIBO_VENTANA,
+                "format": FORMATO_RECIBO_VENTANA,
                 "id": r.id,
-                "ruta": r.ruta,
-                "al_dia": al_dia,
-                "cotejo": cotejo_hecho.texto(),
-                "recibo": null,
+                "path": r.ruta,
+                "up_to_date": al_dia,
+                "cross_check": cotejo_hecho.texto(),
+                "receipt": null,
             }),
-            crudos: vec![(vec!["recibo".to_string()], j)],
+            crudos: vec![(vec!["receipt".to_string()], j)],
         });
     }
     Err(Fallo::NoExiste)
@@ -913,9 +908,9 @@ mod pruebas {
 
     fn cargado(orden: &str, generado: &str, cotejo: Cotejo, leido: bool) -> ReciboDelProyecto {
         ReciboDelProyecto {
-            ruta: format!("recibos/{orden}-{generado}.json"),
+            ruta: format!("receipts/{orden}-{generado}.json"),
             id: talos_contrato::sha256_hex(generado.as_bytes()),
-            valor: json!({ "orden": orden, "contexto": { "generado": generado }, "entradas": [] }),
+            valor: json!({ "command": orden, "context": { "generated_at": generado }, "inputs": [] }),
             sobres: vec![Sobre::Conjunto],
             cotejo,
             leido,
@@ -925,32 +920,32 @@ mod pruebas {
     #[test]
     fn de_datos_solo_se_guarda_lo_que_se_usa() {
         let ligero = |datos: &str| {
-            let b = format!("{{\"orden\": \"o\", \"datos\": {datos}, \"completo\": true}}");
+            let b = format!("{{\"command\": \"o\", \"data\": {datos}, \"complete\": true}}");
             let v = valor_ligero(b.as_bytes()).unwrap();
-            assert_eq!((&v["orden"], &v["completo"]), (&json!("o"), &json!(true)));
-            v["datos"].clone()
+            assert_eq!((&v["command"], &v["complete"]), (&json!("o"), &json!(true)));
+            v["data"].clone()
         };
         for (datos, queda) in [
             (
-                r#"{"malla": {"ruta": "m"}, "uniones": [{"malla": 1}], "cargas": {"sha256": "c"}}"#,
-                json!({ "malla": { "ruta": "m" }, "cargas": { "sha256": "c" } }),
+                r#"{"mesh": {"path": "m"}, "connections": [{"mesh": 1}], "loads": {"sha256": "c"}}"#,
+                json!({ "mesh": { "path": "m" }, "loads": { "sha256": "c" } }),
             ),
             (
-                r#"{"laminado": {"ajustes": {"cambios": 1}, "cambios": {"a": 1}}, "puerta": {"tabla": [[1]],
-                    "reglas_cambiadas": "una"}, "cambios": 3}"#,
-                json!({ "laminado": { "cambios": { "a": 1 } }, "puerta": { "reglas_cambiadas": "una" } }),
+                r#"{"slicing": {"settings": {"overrides": 1}, "overrides": {"a": 1}}, "gate": {"table": [[1]],
+                    "changed_rules": "una"}, "overrides": 3}"#,
+                json!({ "slicing": { "overrides": { "a": 1 } }, "gate": { "changed_rules": "una" } }),
             ),
             (
-                r#"{"laminado": {"ajustes": 1}, "puerta": null, "otro": {"laminado": {"cambios": 2}}}"#,
+                r#"{"slicing": {"settings": 1}, "gate": null, "otro": {"slicing": {"overrides": 2}}}"#,
                 json!({}),
             ),
-            (r#"{"laminado": [{"cambios": 1}], "puerta": 3}"#, json!({})),
+            (r#"{"slicing": [{"overrides": 1}], "gate": 3}"#, json!({})),
             ("[1, 2]", Value::Null),
             ("7", Value::Null),
         ] {
             assert_eq!(ligero(datos), queda, "{datos}");
         }
-        assert!(valor_ligero(b"{\"datos\": {\"laminado\": {\"cambios\": }}}").is_err());
+        assert!(valor_ligero(b"{\"data\": {\"slicing\": {\"overrides\": }}}").is_err());
     }
 
     #[test]
@@ -964,38 +959,26 @@ mod pruebas {
             piezas: Vec::new(),
         };
         let falta_encaja = |rs: &[ReciboDelProyecto]| {
-            lista(&p, "c", &c, rs, Vec::new())["faltan"]
+            lista(&p, "c", &c, rs, Vec::new())["missing"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|f| f["orden"] == "encaja")
+                .any(|f| f["command"] == "fits")
         };
-        let tapa = || {
-            cargado(
-                "encaja",
-                "2026-12-02T10:00:00+01:00",
-                Cotejo::Publicado,
-                true,
-            )
-        };
+        let tapa = || cargado("fits", "2026-12-02T10:00:00+01:00", Cotejo::Publicado, true);
         assert!(!falta_encaja(&[tapa()]));
         for no_cupo in [
-            cargado("encaja", "2026-12-03T10:00:00+01:00", Cotejo::NoCabe, false),
-            cargado("encaja", "2026-12-02T10:00:00+01:00", Cotejo::NoCabe, false),
-            cargado("encaja", "2026-12-03T10:00:00+01:00", Cotejo::NoCabe, true),
+            cargado("fits", "2026-12-03T10:00:00+01:00", Cotejo::NoCabe, false),
+            cargado("fits", "2026-12-02T10:00:00+01:00", Cotejo::NoCabe, false),
+            cargado("fits", "2026-12-03T10:00:00+01:00", Cotejo::NoCabe, true),
         ] {
             assert!(falta_encaja(&[tapa(), no_cupo]));
         }
         // Uno más viejo que no cupo no cambia nada; uno de otra prueba, tampoco.
         assert!(!falta_encaja(&[
             tapa(),
-            cargado("encaja", "2026-12-01T10:00:00+01:00", Cotejo::NoCabe, false),
-            cargado(
-                "aguanta",
-                "2026-12-09T10:00:00+01:00",
-                Cotejo::NoCabe,
-                false
-            ),
+            cargado("fits", "2026-12-01T10:00:00+01:00", Cotejo::NoCabe, false),
+            cargado("holds", "2026-12-09T10:00:00+01:00", Cotejo::NoCabe, false),
         ]));
         std::fs::remove_dir_all(&d).unwrap();
     }

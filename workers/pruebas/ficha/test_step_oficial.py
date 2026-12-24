@@ -6,7 +6,7 @@ ella se saltan diciéndolo. Se lee con el lector de STEP de los trabajadores (co
 (b) Ningún sólido del STEP sobresale de la envolvente de la ficha (las tres partes) más de TOL_MM: se le quita la
     envolvente ensanchada TOL_MM y lo que queda es lo que sobresale; se dice de qué sólido, cuánto volumen y a qué
     distancia de la envolvente llega.
-(c) En cada fijación de la ficha hay un agujero cilíndrico (cara cóncava) del radio de la ficha (`diametro_agujero_mm`
+(c) En cada fijación de la ficha hay un agujero cilíndrico (cara cóncava) del radio de la ficha (`hole_diameter_mm`
     / 2, a ±TOL_RADIO_MM), con el eje de la fijación y que pasa por su posición (a ±TOL_MM), dentro del largo que dice
     la ficha (tramo libre + profundidad útil). En stderr, lo encontrado de cada una."""
 
@@ -37,7 +37,7 @@ from talos_trabajadores.comun import solido
 from talos_trabajadores.comun.ficha import leer_ficha, solidos_de_ficha
 
 RAIZ = Path(__file__).resolve().parents[3]
-FICHAS = Path(os.environ.get("TALOS_FICHAS") or RAIZ / "datasheets").resolve()
+FICHAS = Path(os.environ.get("TALOS_DATASHEETS") or RAIZ / "datasheets").resolve()
 XL330 = FICHAS / "xl330-m288-t.json"
 STEP = os.environ.get("TALOS_REF_XL330_STEP")
 
@@ -78,15 +78,15 @@ def unir(formas: list):
 def ensanchada(ficha: dict, d: float) -> dict:
     """La ficha con cada forma crecida `d` por todos lados."""
     otra = copy.deepcopy(ficha)
-    for f in otra["formas"]:
-        if f["tipo"] == "caja":
+    for f in otra["shapes"]:
+        if f["type"] == "box":
             f["min"] = [x - d for x in f["min"]]
             f["max"] = [x + d for x in f["max"]]
         else:
-            n = math.sqrt(sum(c * c for c in f["eje"]))
-            f["centro"] = [c - d * e / n for c, e in zip(f["centro"], f["eje"])]
-            f["radio"] += d
-            f["largo"] += 2 * d
+            n = math.sqrt(sum(c * c for c in f["axis"]))
+            f["center"] = [c - d * e / n for c, e in zip(f["center"], f["axis"])]
+            f["radius"] += d
+            f["length"] += 2 * d
     return otra
 
 
@@ -118,7 +118,7 @@ def cilindros(forma) -> list:
         t = sum((qi - ai) * ei for qi, ai, ei in zip(q, a, e))
         al_eje = [ai + t * ei - qi for qi, ai, ei in zip(q, a, e)]
         concava = n.X() * al_eje[0] + n.Y() * al_eje[1] + n.Z() * al_eje[2] > 0
-        out.append({"radio": c.Radius(), "punto": a, "eje": e, "concava": concava, "cara": cara})
+        out.append({"radius": c.Radius(), "point": a, "axis": e, "concava": concava, "cara": cara})
     return out
 
 
@@ -159,7 +159,7 @@ class FichaContraElStepOficial(unittest.TestCase):
             corte = BRepAlgoAPI_Cut(s, ancha)
             self.assertTrue(corte.IsDone(), f"OCCT no restó la envolvente al sólido {i}")
             resto = corte.Shape()
-            volumen = solido.medidas(resto)["volumen_mm3"] if todas(resto, TopAbs_SOLID) else 0.0
+            volumen = solido.medidas(resto)["volume_mm3"] if todas(resto, TopAbs_SOLID) else 0.0
             if volumen <= VOLUMEN_NULO_MM3:
                 continue
             vertices, _ = solido.cq.Shape.cast(resto).tessellate(MALLA_MM, 0.1)
@@ -173,20 +173,20 @@ class FichaContraElStepOficial(unittest.TestCase):
 
     def test_c_en_cada_fijacion_hay_un_agujero_del_radio_de_la_ficha_con_su_eje(self):
         caras = cilindros(self.step)
-        for fijacion in self.ficha["fijaciones"]:
+        for fijacion in self.ficha["mounting_holes"]:
             with self.subTest(fijacion=fijacion["id"]):
-                rosca = fijacion["rosca"]
-                p, eje = fijacion["posicion_mm"]["valor"], fijacion["eje"]
-                diametro = rosca.get("diametro_agujero_mm", {}).get("valor")
+                rosca = fijacion["thread"]
+                p, eje = fijacion["position_mm"]["value"], fijacion["axis"]
+                diametro = rosca.get("hole_diameter_mm", {}).get("value")
                 self.assertIsNotNone(p, "la fijación no tiene posición")
                 self.assertIsNotNone(diametro, "la fijación no dice el diámetro del agujero")
-                largo = sum((rosca.get(c) or {}).get("valor") or 0 for c in ("tramo_libre_mm", "profundidad_util_mm"))
+                largo = sum((rosca.get(c) or {}).get("value") or 0 for c in ("free_length_mm", "usable_depth_mm"))
                 radio = diametro / 2
                 buenas, tramos = [], []
                 for c in caras:
-                    if abs(c["radio"] - radio) > TOL_RADIO_MM or norma(cruz(c["eje"], eje)) > TOL_PARALELO:
+                    if abs(c["radius"] - radio) > TOL_RADIO_MM or norma(cruz(c["axis"], eje)) > TOL_PARALELO:
                         continue
-                    if norma(cruz([pi - ai for pi, ai in zip(p, c["punto"])], c["eje"])) > TOL_MM:
+                    if norma(cruz([pi - ai for pi, ai in zip(p, c["point"])], c["axis"])) > TOL_MM:
                         continue
                     lo, hi = caja(c["cara"])
                     # Lo que ocupa la cara a lo largo del eje de la fijación, desde su posición (0 = la superficie).

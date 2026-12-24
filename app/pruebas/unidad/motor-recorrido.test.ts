@@ -29,7 +29,7 @@ class Motor {
   readonly salida: Promise<number | null>
 
   constructor(env: Record<string, string> = {}) {
-    this.h = spawn(process.execPath, [MOTOR], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '/tmp', TALOS_MOTOR_ESPERA_BASE_MS: '10', TALOS_VENTANA_IDIOMA: 'es', ...env } })
+    this.h = spawn(process.execPath, [MOTOR], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '/tmp', TALOS_ENGINE_BASE_WAIT_MS: '10', TALOS_APP_LANGUAGE: 'es', ...env } })
     this.h.stdout!.setEncoding('utf8').on('data', (d: string) => {
       this.resto += d
       for (let i = this.resto.indexOf('\n'); i >= 0; i = this.resto.indexOf('\n')) {
@@ -85,11 +85,11 @@ interface Montaje {
 async function montar(t: { after: (f: () => unknown) => void }, protocolo: 'anthropic' | 'openai' = 'anthropic'): Promise<Montaje> {
   const raiz = realpathSync(mkdtempSync(join(tmpdir(), 'motor-rec-')))
   const proyecto = join(raiz, 'proyecto')
-  const estado = join(raiz, 'estado')
+  const estado = join(raiz, 'state')
   const datos = join(raiz, 'datos', 'ses_1')
   mkdirSync(proyecto, { recursive: true })
   mkdirSync(estado, { recursive: true })
-  writeFileSync(join(proyecto, 'PROYECTO.md'), '# Encargo\nUna base de 40 mm.\n')
+  writeFileSync(join(proyecto, 'PROJECT.md'), '# Encargo\nUna base de 40 mm.\n')
   const pega = await proveedorPega()
   const motores: Motor[] = []
   t.after(async () => {
@@ -101,7 +101,7 @@ async function montar(t: { after: (f: () => unknown) => void }, protocolo: 'anth
     tipo: 'empezar', sesion: 'ses_1', retomar: false, proyecto, estado, datos,
     proveedor: { protocolo, url: protocolo === 'openai' ? `${pega.url}/v1` : pega.url, modelo: 'modelo-pega', contexto: 200_000, imagenes: true, precio_usd_mtok: { entrada: 3, salida: 15, cache_leida: 0.3 }, cabecera: null },
     clave: CLAVE, instrucciones: 'Eres el agente de pruebas de TALOS.',
-    herramientas_talos: { orden: process.execPath, args: [MCP_PEGA], env: { TALOS_ESTADO: estado, TALOS_PEGA_ENTORNO: join(raiz, 'entorno-mcp.json') } },
+    herramientas_talos: { orden: process.execPath, args: [MCP_PEGA], env: { TALOS_STATE: estado, TALOS_FAKE_ENV: join(raiz, 'entorno-mcp.json') } },
     topes: { vueltas: 20, gasto_usd: 5 }, permisos: 'normal', encierro: { programa: BWRAP },
     ...o,
   })
@@ -119,8 +119,8 @@ const STEP = 'ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;
 test('recorrido (Anthropic): encargo → escribe el STEP con permiso → prueba de TALOS → recibe el recibo; tokens, gasto, sesión', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
   m.pega.meter(
-    { trozos: anthropic({ texto: 'Escribo la base.', herramientas: [{ id: 'toolu_e', nombre: 'escribir', entrada: { ruta: 'piezas/base.step', contenido: STEP } }], uso: { entrada: 1000, salida: 200 } }) },
-    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { carpeta_base: m.proyecto, pieza: 'piezas/base.step' } }], uso: { entrada: 1300, salida: 60 } }) },
+    { trozos: anthropic({ texto: 'Escribo la base.', herramientas: [{ id: 'toolu_e', nombre: 'escribir', entrada: { ruta: 'parts/base.step', contenido: STEP } }], uso: { entrada: 1000, salida: 200 } }) },
+    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { base_folder: m.proyecto, part: 'parts/base.step' } }], uso: { entrada: 1300, salida: 60 } }) },
     { trozos: anthropic({ texto: 'La base pasa la prueba (recibo rec_1).', uso: { entrada: 1500, salida: 30 } }) },
   )
   const mo = m.lanzar()
@@ -129,29 +129,29 @@ test('recorrido (Anthropic): encargo → escribe el STEP con permiso → prueba 
   assert.deepEqual(inicio.mcp, [{ nombre: 'talos', estado: 'conectado' }])
   assert.equal(inicio.protocolo, 'talos-motor/1')
   assert.equal(inicio.tope_gasto, true)
-  mo.mandar({ tipo: 'mensaje', texto: 'Diseña la base de PROYECTO.md y pruébala.', fotos: [] })
+  mo.mandar({ tipo: 'mensaje', texto: 'Diseña la base de PROJECT.md y pruébala.', fotos: [] })
   const pedido = await mo.esperar((e) => e.tipo === 'permiso.pedido')
   assert.equal(pedido.herramienta, 'escribir')
-  assert.deepEqual(JSON.parse(pedido.entrada as string), { ruta: 'piezas/base.step', contenido: STEP }, 'lo que se enseña es lo que se ejecuta')
-  assert.equal(existsSync(join(m.proyecto, 'piezas', 'base.step')), false, 'sin permiso, no se escribe')
+  assert.deepEqual(JSON.parse(pedido.entrada as string), { ruta: 'parts/base.step', contenido: STEP }, 'lo que se enseña es lo que se ejecuta')
+  assert.equal(existsSync(join(m.proyecto, 'parts', 'base.step')), false, 'sin permiso, no se escribe')
   await mo.esperar((e) => e.tipo === 'estado' && e.estado === 'espera_permiso')
   mo.mandar({ tipo: 'permiso', peticion: pedido.peticion, decision: 'si', recordar: false })
   const fin = await mo.finDeRespuesta()
   assert.equal(fin.como, 'fin')
-  assert.equal(readFileSync(join(m.proyecto, 'piezas', 'base.step'), 'utf8'), STEP)
-  const recibo = JSON.parse(readFileSync(join(m.estado, 'recibos', 'rec_1.json'), 'utf8'))
-  assert.equal(recibo.veredicto, 'pasa')
+  assert.equal(readFileSync(join(m.proyecto, 'parts', 'base.step'), 'utf8'), STEP)
+  const recibo = JSON.parse(readFileSync(join(m.estado, 'receipts', 'rec_1.json'), 'utf8'))
+  assert.equal(recibo.verdict, 'passes')
   const resultados = mo.de('resultado')
   assert.equal(resultados.length, 2)
   assert.equal(resultados[1]!.error, false)
-  assert.match(resultados[1]!.contenido as string, /"veredicto":"pasa"/)
+  assert.match(resultados[1]!.contenido as string, /"verdict":"passes"/)
   // El modelo recibe el recibo en la tercera llamada, como tool_result del mcp__talos__probar.
   const ms = m.pega.peticiones[2]!.cuerpo.messages as { role: string; content: Record<string, unknown>[] }[]
   const tr = ms.at(-1)!.content[0]!
   assert.equal(tr.type, 'tool_result')
   assert.equal(tr.tool_use_id, 'toolu_p')
   assert.match(JSON.stringify(tr.content), /rec_1/)
-  assert.ok(JSON.stringify(tr.content).includes(recibo.huella))
+  assert.ok(JSON.stringify(tr.content).includes(recibo.fingerprint))
   // Lo que se cuenta.
   assert.deepEqual(fin.tokens, { entrada: 3800, salida: 290, cache_leida: 0, cache_creada: 0 })
   assert.equal(fin.coste_de, 'precio_de_la_lista')
@@ -169,7 +169,7 @@ test('recorrido (Anthropic): encargo → escribe el STEP con permiso → prueba 
   // La clave no está en el entorno ni en los argumentos del motor ni de talos-mcp; sí llegó al proveedor.
   for (const f of ['environ', 'cmdline']) assert.ok(!readFileSync(`/proc/${mo.h.pid}/${f}`).toString('latin1').includes(CLAVE), `motor: ${f}`)
   assert.ok(!readFileSync(join(m.raiz, 'entorno-mcp.json'), 'utf8').includes(CLAVE), 'talos-mcp lleva la clave')
-  assert.deepEqual(JSON.parse(readFileSync(join(m.raiz, 'entorno-mcp.json'), 'utf8')).args, ['--raiz', m.proyecto])
+  assert.deepEqual(JSON.parse(readFileSync(join(m.raiz, 'entorno-mcp.json'), 'utf8')).args, ['--root', m.proyecto])
   assert.equal(m.pega.peticiones[0]!.cabeceras['x-api-key'], CLAVE)
   mo.mandar({ tipo: 'salir' })
   assert.equal(await mo.salida, 0)
@@ -179,8 +179,8 @@ test('recorrido (OpenAI): argumentos mal formados → error al modelo, que lo re
   const m = await montar(t, 'openai')
   writeFileSync(join(m.proyecto, 'base.step'), STEP)
   m.pega.meter(
-    { trozos: openai({ llamadas: [{ id: 'call_1', nombre: 'mcp__talos__probar', args: `{"carpeta_base": "${m.proyecto}", "pieza": ` }] }) },
-    { trozos: openai({ llamadas: [{ id: 'call_2', nombre: 'mcp__talos__probar', args: JSON.stringify({ carpeta_base: m.proyecto, pieza: 'base.step' }) }] }) },
+    { trozos: openai({ llamadas: [{ id: 'call_1', nombre: 'mcp__talos__probar', args: `{"base_folder": "${m.proyecto}", "part": ` }] }) },
+    { trozos: openai({ llamadas: [{ id: 'call_2', nombre: 'mcp__talos__probar', args: JSON.stringify({ base_folder: m.proyecto, part: 'base.step' }) }] }) },
     { trozos: openai({ texto: 'Pasa.', uso: { entrada: 500, salida: 5, coste: 0.002 } }) },
   )
   const mo = m.lanzar()
@@ -205,7 +205,7 @@ test('permisos: lo negado no se pregunta; «no» llega al modelo; «recordar» v
   const m = await montar(t)
   m.pega.meter(
     { trozos: anthropic({ herramientas: [
-      { id: 'toolu_1', nombre: 'escribir', entrada: { ruta: join(m.estado, 'recibos', 'falso.json'), contenido: '{}' } },
+      { id: 'toolu_1', nombre: 'escribir', entrada: { ruta: join(m.estado, 'receipts', 'falso.json'), contenido: '{}' } },
       { id: 'toolu_2', nombre: 'leer', entrada: { ruta: '/etc/passwd' } },
       { id: 'toolu_3', nombre: 'terminal', entrada: { orden: 'rm -rf piezas' } },
     ] }) },
@@ -230,7 +230,7 @@ test('permisos: lo negado no se pregunta; «no» llega al modelo; «recordar» v
   assert.match(r[0]!, /is read, not written/)
   assert.match(r[1]!, /Outside the project folder/)
   assert.match(r[2]!, /The person said no: no borres/)
-  assert.equal(existsSync(join(m.estado, 'recibos', 'falso.json')), false)
+  assert.equal(existsSync(join(m.estado, 'receipts', 'falso.json')), false)
   assert.equal(readFileSync(join(m.proyecto, 'uno.txt'), 'utf8'), 'uno\n')
   assert.equal(readFileSync(join(m.proyecto, 'dos.txt'), 'utf8'), 'dos\n')
   assert.equal(mo.de('permiso.pedido').length, 3)
@@ -278,7 +278,7 @@ test('parar: corta la respuesta en curso y la sesión sigue; parar con un permis
 
 test('topes: de vueltas; de gasto mirado antes de llamar (no sale la petición); sin precio, solo vueltas y se dice', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
-  m.pega.meter({ trozos: anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }] }) })
+  m.pega.meter({ trozos: anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }] }) })
   const a = m.lanzar({ topes: { vueltas: 1, gasto_usd: 5 } })
   a.mandar({ tipo: 'mensaje', texto: 'lee', fotos: [] })
   const fa = await a.finDeRespuesta()
@@ -306,7 +306,7 @@ test('topes: de vueltas; de gasto mirado antes de llamar (no sale la petición);
 
 test('contexto: al 85 % de la ventana el motor para, lo dice y no admite más mensajes', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
-  m.pega.meter({ trozos: anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }], uso: { entrada: 8600, salida: 100 } }) })
+  m.pega.meter({ trozos: anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }], uso: { entrada: 8600, salida: 100 } }) })
   const mo = m.lanzar({ proveedor: { ...(m.empezar().proveedor as object), contexto: 10_000 } })
   mo.mandar({ tipo: 'mensaje', texto: 'hola', fotos: [] })
   const f = await mo.finDeRespuesta()
@@ -397,11 +397,11 @@ test('respuesta vacía (Qwen en Ollama): si el modelo solo piensa, el motor lo d
 
 test('sesión: salir guarda y sale con 0; retomar sigue la conversación con lo guardado; una foto del mensaje llega como imagen', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
-  mkdirSync(join(m.proyecto, 'fotos'))
-  writeFileSync(join(m.proyecto, 'fotos', 'boceto.png'), PNG)
+  mkdirSync(join(m.proyecto, 'photos'))
+  writeFileSync(join(m.proyecto, 'photos', 'boceto.png'), PNG)
   m.pega.meter({ trozos: anthropic({ texto: 'Veo el boceto.' }) })
   const a = m.lanzar()
-  a.mandar({ tipo: 'mensaje', texto: 'mira', fotos: [{ ruta: 'fotos/boceto.png', tipo: 'image/png', comentario: 'la pata, más gruesa' }] })
+  a.mandar({ tipo: 'mensaje', texto: 'mira', fotos: [{ ruta: 'photos/boceto.png', tipo: 'image/png', comentario: 'la pata, más gruesa' }] })
   await a.finDeRespuesta()
   const c0 = m.pega.peticiones[0]!.cuerpo.messages as { content: Record<string, unknown>[] }[]
   assert.deepEqual(c0[0]!.content.map((b) => b.type), ['text', 'text', 'image'])
@@ -425,7 +425,7 @@ test('sesión: salir guarda y sale con 0; retomar sigue la conversación con lo 
 
 test('parar mientras arranca: el encargo que esperaba no se hace ni se llama al modelo; lo que llega después, sí', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
-  // Un talos-mcp que tarda en contestar: el motor sigue arrancando mientras llegan el encargo y «parar».
+  // Un talos-mcp what tarda en contestar: el motor sigue arrancando mientras llegan el encargo y «parar».
   const pega = m.empezar().herramientas_talos as { env: Record<string, string> }
   const lento = { orden: '/bin/sh', args: ['-c', `sleep 1.5; exec "${process.execPath}" "${MCP_PEGA}" "$@"`, 'talos-mcp-lento'], env: pega.env }
   m.pega.meter({ trozos: anthropic({ texto: 'esto no debería pedirse' }) })
@@ -451,7 +451,7 @@ test('parar mientras arranca: el encargo que esperaba no se hace ni se llama al 
 test('H2: salir mientras arranca acaba sin decir inicio ni llamar al modelo; el encargo que esperaba no se hace y se avisa de que no se leyó', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
   const pega = m.empezar().herramientas_talos as { env: Record<string, string> }
-  // Un talos-mcp que tarda en arrancar: «salir» llega con el motor esperándolo.
+  // Un talos-mcp what tarda en arrancar: «salir» llega con el motor esperándolo.
   const lento = { orden: '/bin/sh', args: ['-c', `sleep 1.5; exec "${process.execPath}" "${MCP_PEGA}" "$@"`, 'talos-mcp-lento'], env: pega.env }
   m.pega.meter({ trozos: anthropic({ texto: 'esto no debería pedirse' }) })
   const mo = m.lanzar({ herramientas_talos: lento })
@@ -483,10 +483,10 @@ test('imágenes de TALOS: con la carpeta de datos detrás de un enlace (p. ej. ~
   writeFileSync(join(m.proyecto, 'base.step'), STEP)
   const talos = m.empezar().herramientas_talos as { env: Record<string, string> }
   m.pega.meter(
-    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { carpeta_base: m.proyecto, pieza: 'base.step' } }] }) },
+    { trozos: anthropic({ herramientas: [{ id: 'toolu_p', nombre: 'mcp__talos__probar', entrada: { base_folder: m.proyecto, part: 'base.step' } }] }) },
     { trozos: anthropic({ texto: 'Veo el render.' }) },
   )
-  const mo = m.lanzar({ datos, herramientas_talos: { ...talos, env: { ...talos.env, TALOS_PEGA_IMAGEN: '1' } } })
+  const mo = m.lanzar({ datos, herramientas_talos: { ...talos, env: { ...talos.env, TALOS_FAKE_IMAGE: '1' } } })
   mo.mandar({ tipo: 'mensaje', texto: 'prueba base.step', fotos: [] })
   assert.equal((await mo.finDeRespuesta()).como, 'fin')
   const ms = m.pega.peticiones[1]!.cuerpo.messages as { role: string; content: Record<string, unknown>[] }[]
@@ -575,11 +575,11 @@ const discoLleno = (mo: Motor, bytes: number | null) => execFileSync(PRLIMIT, ['
 
 test('sesión: si no se puede guardar el mensaje del modelo (disco lleno), lo dice («sesion»), no vuelve a llamar al modelo, y al retomar la conversación vale', { skip: sinDiscoLleno }, async (t) => {
   const m = await montar(t)
-  m.pega.meter({ trozos: anthropic({ texto: 'x'.repeat(5000), herramientas: [{ id: 'toolu_1', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }], uso: { entrada: 100, salida: 10 } }) })
+  m.pega.meter({ trozos: anthropic({ texto: 'x'.repeat(5000), herramientas: [{ id: 'toolu_1', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }], uso: { entrada: 100, salida: 10 } }) })
   const mo = m.lanzar()
   await mo.esperar((e) => e.tipo === 'inicio')
   discoLleno(mo, 2500)
-  mo.mandar({ tipo: 'mensaje', texto: 'lee PROYECTO.md', fotos: [] })
+  mo.mandar({ tipo: 'mensaje', texto: 'lee PROJECT.md', fotos: [] })
   assert.equal((await mo.finDeRespuesta()).como, 'error')
   const e = await mo.esperar((x) => x.tipo === 'error' && x.codigo === 'sesion')
   assert.match(e.texto as string, /No se ha podido guardar la conversación en el disco \(EFBIG\).*retómalo/)
@@ -648,7 +648,7 @@ test('arranque: sin bwrap no se lanza (sale con 3); un mensaje antes de empezar 
 test('lanzador que no lee (aplicación congelada): el motor no vuelve a llamar al modelo hasta que lea lo pendiente', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
   // Una respuesta que deja más de 1 MiB de eventos por leer (200 trozos de 10 000 caracteres) y pide una herramienta.
-  const base = anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }] })
+  const base = anthropic({ herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }] })
   const texto = [
     'event: content_block_start\ndata: {"type":"content_block_start","index":5,"content_block":{"type":"text","text":""}}\n\n',
     ...Array.from({ length: 200 }, () => `event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 5, delta: { type: 'text_delta', text: 'y'.repeat(10_000) } })}\n\n`),
@@ -682,7 +682,7 @@ test('programas en el encierro (D-276, D-278): la terminal los usa por su nombre
   const falso = join(m.raiz, 'bwrap-falso')
   writeFileSync(falso, `#!/bin/sh\ncase "$*" in *programa-rota*) echo "bwrap: Can't bind mount" >&2; exit 1;; esac\nexec ${BWRAP} "$@"\n`, { mode: 0o755 })
   m.pega.meter(
-    { trozos: anthropic({ herramientas: [{ id: 'toolu_h', nombre: 'terminal', entrada: { orden: 'hola-talos; echo "estado=$TALOS_ESTADO"' } }] }) },
+    { trozos: anthropic({ herramientas: [{ id: 'toolu_h', nombre: 'terminal', entrada: { orden: 'hola-talos; echo "estado=$TALOS_STATE"' } }] }) },
     { trozos: anthropic({ texto: 'Hecho.' }) },
   )
   const mo = m.lanzar({ encierro: { programa: falso, programas: { montar: [rota, buena], path: [join(rota, 'bin'), join(buena, 'bin')] } } })
@@ -722,7 +722,7 @@ const pensamientos = (cuerpo: Record<string, unknown>) => (cuerpo.messages as { 
 test('D-280: el razonamiento vuelve entero en el bucle de herramientas y en los turnos siguientes; al retomar con otras instrucciones no vuelve (el fallo del 21-12)', { skip: sinBwrap }, async (t) => {
   const m = await montar(t)
   m.pega.meter(
-    { trozos: anthropic({ pensamiento: { texto: '', firma: 'FIRMA-1' }, herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }] }) },
+    { trozos: anthropic({ pensamiento: { texto: '', firma: 'FIRMA-1' }, herramientas: [{ id: 'toolu_l', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }] }) },
     { trozos: anthropic({ pensamiento: { texto: '', firma: 'FIRMA-2' }, texto: 'Leído.' }) },
     { trozos: anthropic({ texto: 'Vale.' }) },
   )
@@ -742,7 +742,7 @@ test('D-280: el razonamiento vuelve entero en el bucle de herramientas y en los 
   a.mandar({ tipo: 'salir' })
   assert.equal(await a.salida, 0)
   // Se actualiza la aplicación: las instrucciones del motor llevan una línea nueva. Al retomar, nada del razonamiento de antes.
-  m.pega.meter({ trozos: anthropic({ pensamiento: { texto: '', firma: 'FIRMA-3' }, herramientas: [{ id: 'toolu_m', nombre: 'leer', entrada: { ruta: 'PROYECTO.md' } }] }) }, { trozos: anthropic({ texto: 'Sigo.' }) })
+  m.pega.meter({ trozos: anthropic({ pensamiento: { texto: '', firma: 'FIRMA-3' }, herramientas: [{ id: 'toolu_m', nombre: 'leer', entrada: { ruta: 'PROJECT.md' } }] }) }, { trozos: anthropic({ texto: 'Sigo.' }) })
   const b = m.lanzar({ retomar: true, instrucciones: 'Eres el agente de pruebas de TALOS.\nUna línea nueva.' })
   b.mandar({ tipo: 'mensaje', texto: 'Sigue.', fotos: [] })
   assert.equal((await b.finDeRespuesta()).como, 'fin')

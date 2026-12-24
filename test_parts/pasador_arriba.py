@@ -3,7 +3,7 @@
 en un solo cuerpo estanco. Bambu Studio 02.08.02.61 no lamina el pasador: su G-code acaba en la capa 20 (z 4), con las
 mismas capas y gramos que el bloque solo, y lo que sobresale no tiene ninguna capa que lo corte.
 
-Uso: python test_parts/pasador_arriba.py --salida DIR"""
+Uso: python test_parts/pasador_arriba.py --output DIR"""
 
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ PASADOR = 0.25
 ALTO_PASADOR = 3.0
 
 FICHA = {
-    "nombre": "pasador_arriba",
-    "que_prueba": "A thin feature above everything else, which the slicer leaves out of the G-code: it does not get "
+    "name": "pasador_arriba",
+    "what_it_tests": "A thin feature above everything else, which the slicer leaves out of the G-code: it does not get "
                   "printed.",
-    "cotas": {"lado_mm": LADO, "alto_base_mm": ALTO_BASE, "pasador_mm": PASADOR, "alto_pasador_mm": ALTO_PASADOR,
-              "alto_mm": ALTO_BASE + ALTO_PASADOR},
-    "caso": "pasador-que-no-se-lamina",
+    "upper_bounds": {"lado_mm": LADO, "alto_base_mm": ALTO_BASE, "pasador_mm": PASADOR, "alto_pasador_mm": ALTO_PASADOR,
+              "height_mm": ALTO_BASE + ALTO_PASADOR},
+    "case": "pasador-que-no-se-lamina",
 }
 
 

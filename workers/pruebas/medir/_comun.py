@@ -5,7 +5,7 @@
 - La petición del trabajador montada como la monta el núcleo y el recibo validado contra contracts/ (lo de
   se_imprime/_comun, con la declaración de medir).
 - El recibo de `se_imprime` que llega como `impresion`: el de la operación de verdad con un laminador falso (o, con
-  Bambu Studio, el de verdad), completado como lo publica el núcleo (`id_trabajo`, `entradas`, `contexto`). Así tiene
+  Bambu Studio, el de verdad), completado como lo publica el núcleo (`job_id`, `entradas`, `contexto`). Así tiene
   la forma real y la sigue si cambia.
 
 Sin cadquery estas pruebas no se saltan, fallan: está en workers/pyproject.toml."""
@@ -28,11 +28,11 @@ from test_parts._solido import CAJAS_ELE, caja, cubo, ele  # noqa: F401 — los 
 from talos_trabajadores.medir import medir
 from talos_trabajadores.se_imprime import se_imprime
 
-DECLARACION = json.loads((SC.CONTRATOS / "ordenes" / "medir.json").read_text(encoding="utf-8"))
-CASOS = json.loads((SC.CONTRATOS / "casos" / "medir.json").read_text(encoding="utf-8"))["casos"]
+DECLARACION = json.loads((SC.CONTRATOS / "commands" / "measure.json").read_text(encoding="utf-8"))
+CASOS = json.loads((SC.CONTRATOS / "cases" / "measure.json").read_text(encoding="utf-8"))["cases"]
 VERSION = DECLARACION["version"]
-DECLARADOS = {c["codigo"]: c for c in DECLARACION["codigos"]}
-SALIDA = {"pasa": 0, "a_mirar": 0, "falla": 1, "no_evaluable": 2, "rechazado": 2}       # docs/arquitectura.md §4
+DECLARADOS = {c["code"]: c for c in DECLARACION["codes"]}
+SALIDA = {"passes": 0, "to_review": 0, "fails": 1, "not_evaluable": 2, "rejected": 2}       # docs/arquitectura.md §4
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -55,7 +55,7 @@ def stl(forma: cq.Shape, destino: Path, tolerancia: float = 0.01, angular: float
 # ------------------------------------------------------------------------------------------------------------------
 def montar(lanzar: Path, base: Path, entradas: list, parametros: dict | None = None,
            umbrales: dict | None = None) -> dict:
-    return SC.montar(lanzar, base, entradas, parametros, umbrales, orden="medir", version=VERSION)
+    return SC.montar(lanzar, base, entradas, parametros, umbrales, orden="measure", version=VERSION)
 
 
 def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
@@ -63,13 +63,13 @@ def errores_de_contrato(recibo: dict, trabajo: dict, salida: Path) -> list:
 
 
 class ConCarpeta(SC.ConCarpeta):
-    """t/lanzar (lo que da quien lanza), t/<nombre>/entradas (la carpeta base de copias) y t/<nombre>/salida."""
+    """t/submit (lo que da quien lanza), t/<name>/inputs (la carpeta base de copias) y t/<name>/salida."""
 
     def correr(self, entradas: list, parametros: dict | None = None, umbrales: dict | None = None, *,
                nombre: str = "trabajo", lanzar: Path | None = None) -> tuple:
-        """(recibo, trabajo, salida) de medir sobre las entradas de `lanzar` (por defecto t/lanzar); el recibo ya
+        """(recibo, trabajo, salida) de medir sobre las entradas de `lanzar` (por defecto t/submit); el recibo ya
         validado contra el contrato, con las etapas de la primera a la última."""
-        base, salida = self.t / nombre / "entradas", self.t / nombre / "salida"
+        base, salida = self.t / nombre / "inputs", self.t / nombre / "output"
         base.mkdir(parents=True)
         trabajo = montar(lanzar or self.lanzar, base, entradas, parametros, umbrales)
         etapas = []
@@ -77,21 +77,21 @@ class ConCarpeta(SC.ConCarpeta):
         self.assertEqual([], errores_de_contrato(rec, trabajo, salida), json.dumps(rec, ensure_ascii=False)[:3000])
         self.assertEqual(etapas[0], (1, 4))
         self.assertEqual(etapas[-1], (4, 4))
-        self.assertEqual(SALIDA[rec["veredicto"]], SALIDA[DECLARADOS[rec["codigo"]]["veredicto"]])
+        self.assertEqual(SALIDA[rec["verdict"]], SALIDA[DECLARADOS[rec["code"]]["verdict"]])
         return rec, trabajo, salida
 
     def solido(self, forma: cq.Shape, nombre: str = "pieza.step") -> str:
         step(forma, self.lanzar / nombre)
         return nombre
 
-    def malla(self, forma: cq.Shape, nombre: str = "mallas/pieza.stl", tolerancia: float = 0.01,
+    def malla(self, forma: cq.Shape, nombre: str = "meshes/pieza.stl", tolerancia: float = 0.01,
               angular: float = 0.1) -> str:
         stl(forma, self.lanzar / nombre, tolerancia, angular)
         return nombre
 
-    def impresion(self, pieza: str, nombre: str = "recibos/pieza.se_imprime.json", gramos: float = 9.5,
+    def impresion(self, pieza: str, nombre: str = "receipts/pieza.prints.json", gramos: float = 9.5,
                   cambiar=None) -> str:
-        """El recibo de se_imprime que laminó `pieza` (de t/lanzar: una malla STL o el STEP), escrito en
+        """El recibo de se_imprime que laminó `pieza` (de t/submit: una malla STL o el STEP), escrito en
         t/lanzar/`nombre`; `cambiar(recibo)` lo retoca antes de escribirlo."""
         rec = recibo_de_se_imprime(self.t / f"imp_{len(list(self.t.glob('imp_*')))}", self.lanzar / pieza, gramos)
         if cambiar is not None:
@@ -124,7 +124,7 @@ def recibo_de_se_imprime(d: Path, pieza: Path, gramos: float) -> dict:
     lanzar.mkdir(parents=True)
     copia = "pieza" + Path(pieza).suffix.lower()
     shutil.copyfile(pieza, lanzar / copia)
-    LC.proyecto(lanzar / "proyecto.3mf")
+    LC.proyecto(lanzar / "project.3mf")
     capa = PC.GC.loop(100, 100, 110, 110)
     tramos = PC.CAPAS * sum(" E0.05 " in ln for ln in capa)
     e = f" E{gramos / G_MM / tramos:.5f} "
@@ -136,31 +136,31 @@ def recibo_de_se_imprime(d: Path, pieza: Path, gramos: float) -> dict:
                "; filament_density: 1.26", "; filament_diameter: 1.75")
     hecho, _ = PC.cubo_3mf(d, lineas_capa=lambda n: [ln.replace(" E0.05 ", e) for ln in capa],
                            antes=("M83", *totales, *PURGA))
-    base, salida = d / "entradas", d / "salida"
+    base, salida = d / "inputs", d / "output"
     base.mkdir()
-    trabajo = SC.montar(lanzar, base, [("pieza", copia), ("proyecto", "proyecto.3mf")])
+    trabajo = SC.montar(lanzar, base, [("part", copia), ("project", "project.3mf")])
     rec = se_imprime(trabajo, base, salida, appimage=SC.falso_que_deja(d, hecho), reloj=SC.reloj)
     errores = SC.errores_de_contrato(rec, trabajo, salida)
     if errores:
-        raise AssertionError(f"el recibo de se_imprime no cumple su contrato: {errores}")
+        raise AssertionError(f"el recibo de prints no cumple su contrato: {errores}")
     return SC.completar(rec, trabajo, salida)
 
 
 def probeta(guion: str, carpeta: Path) -> dict:
-    """El JSON de `<python> <guion> --salida <carpeta>` (la probeta de un caso, por su orden, como el corredor de
+    """El JSON de `<python> <guion> --output <carpeta>` (la probeta de un caso, por su orden, como el corredor de
     casos del núcleo)."""
     return SC._orden(SC.RAIZ / guion, carpeta)
 
 
 def se_imprime_de_verdad(d: Path, lanzar: Path, pieza: str, cambios: dict, appimage) -> dict:
-    """se_imprime de verdad (Bambu Studio en `appimage`) con `pieza` y el proyecto `proyecto.3mf` de `lanzar`, con
-    `cambios`; base y salida en d/entradas y d/salida. → {rec: el recibo completado como lo publica el núcleo, trabajo,
+    """se_imprime de verdad (Bambu Studio en `appimage`) con `pieza` y el proyecto `project.3mf` de `lanzar`, con
+    `cambios`; base y salida en d/inputs y d/salida. → {rec: el recibo completado como lo publica el núcleo, trabajo,
     salida, segundos}."""
-    base, salida = d / "entradas", d / "salida"
+    base, salida = d / "inputs", d / "output"
     base.mkdir(parents=True)
-    trabajo = SC.montar(lanzar, base, [("pieza", pieza), ("proyecto", "proyecto.3mf")],
-                        {"cambios": cambios} if cambios else {})
+    trabajo = SC.montar(lanzar, base, [("part", pieza), ("project", "project.3mf")],
+                        {"overrides": cambios} if cambios else {})
     t0 = time.monotonic()
     rec = se_imprime(trabajo, base, salida, appimage=appimage, reloj=SC.reloj)
     segundos = time.monotonic() - t0
-    return {"rec": SC.completar(rec, trabajo, salida), "trabajo": trabajo, "salida": salida, "segundos": segundos}
+    return {"rec": SC.completar(rec, trabajo, salida), "trabajo": trabajo, "output": salida, "seconds": segundos}

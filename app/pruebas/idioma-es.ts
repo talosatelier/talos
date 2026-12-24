@@ -4,4 +4,4 @@ import { ponerIdioma } from '../src/idioma/idioma.ts'
 
 ponerIdioma('es')
 // Y los procesos aparte que lanzan las pruebas (la comprobación de carpetas, la cadena…).
-process.env.TALOS_VENTANA_IDIOMA = 'es'
+process.env.TALOS_APP_LANGUAGE = 'es'

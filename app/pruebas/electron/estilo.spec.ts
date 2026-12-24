@@ -14,9 +14,9 @@ const servida = (app: Awaited<ReturnType<typeof lanzarApp>>['app']) =>
 test('el estilo se guarda y el siguiente arranque sale ya con él: página servida con estilo, ambiente, intensidad y degradado', async ({ carpeta }) => {
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
   const datos = join(carpeta, 'datos')
-  const args = ['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA]
+  const args = ['--project', proyecto, '--state', estado, '--server', PEGA]
   {
-    const { app, ventana, errores } = await lanzarApp(args, { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(args, { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       await ventana.locator('[data-hace="abrir-ajustes"]').click()
@@ -35,7 +35,7 @@ test('el estilo se guarda y el siguiente arranque sale ya con él: página servi
       await app.close()
     }
   }
-  const { app, ventana, errores } = await lanzarApp(args, { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana, errores } = await lanzarApp(args, { TALOS_APP_DATA: datos })
   try {
     // Antes de que corra nada de la página, el HTML servido ya trae el estilo.
     expect(await servida(app)).toMatch(/<html lang="es" data-tema="claro" [^>]*data-estilo="mesa" data-con-marco="si" data-ambiente="orquidea" data-intensidad="100" data-degradado="liso">/)
@@ -58,7 +58,7 @@ for (const [caso, contenido, esperado, aviso] of [
     const datos = join(carpeta, 'datos')
     mkdirSync(datos, { recursive: true })
     writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', ...contenido }))
-    const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos })
+    const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_APP_DATA: datos })
     try {
       await esperarDibujo(ventana)
       await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible()
@@ -83,7 +83,7 @@ test('lo que no trae un fichero de ajustes viejo y lo que esta versión no conoc
   const datos = join(carpeta, 'datos')
   mkdirSync(datos, { recursive: true })
   writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'oscuro', acento: 'teja', letra: 'grande', columna: 'pildora' }))
-  const r = await lanzarSuelta(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos }, 60_000, /\[talos\] the settings file[^\n]*\n/)
+  const r = await lanzarSuelta(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_APP_DATA: datos }, 60_000, /\[talos\] the settings file[^\n]*\n/)
   expect(r.visto, r.salida).toBe(true)
   const linea = r.salida.split('\n').find((l) => l.startsWith('[talos] the settings file'))!
   expect(linea).toContain('does not have: window style, ambience, frame intensity, gradient or flat, language (the defaults are used)')

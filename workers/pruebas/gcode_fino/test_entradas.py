@@ -13,11 +13,11 @@ from . import _comun as C
 
 class EntradasMalas(C.ConCarpeta):
     def no_evaluable(self, r: dict, *textos):
-        self.assertEqual(r["codigo"], 2, r["mensaje"])
-        self.assertTrue(r["mensaje"].startswith("Not evaluable: "), r["mensaje"])
+        self.assertEqual(r["code"], 2, r["message"])
+        self.assertTrue(r["message"].startswith("Not evaluable: "), r["message"])
         for t in textos:
-            self.assertIn(t, r["mensaje"])
-        self.assertNotIn("traza", r)
+            self.assertIn(t, r["message"])
+        self.assertNotIn("trace", r)
 
     def test_3mf_truncado_es_no_evaluable_por_danado(self):
         f, s = self.cubo()
@@ -29,10 +29,10 @@ class EntradasMalas(C.ConCarpeta):
     def test_3mf_que_no_existe_es_no_evaluable_y_nombra_la_ruta_del_recibo(self):
         r = analizar(self.t / "sub" / "no_existe.3mf", [], base=self.t)
         self.no_evaluable(r, "the 3MF sub/no_existe.3mf does not exist")
-        self.assertEqual(r["entradas"]["3mf"]["ruta"], "sub/no_existe.3mf")
+        self.assertEqual(r["inputs"]["3mf"]["path"], "sub/no_existe.3mf")
 
     def test_proyecto_sin_gcode_es_no_evaluable_porque_no_esta_laminado(self):
-        f = C.tmf(self.t / "sin.3mf", [{"partes": [("cubo", C.caja(100, 100, 110, 110, 0.6))]}], None)
+        f = C.tmf(self.t / "sin.3mf", [{"parts": [("cubo", C.caja(100, 100, 110, 110, 0.6))]}], None)
         self.no_evaluable(analizar(f, []), "has no G-code", "is not sliced")
 
     def test_stl_que_no_existe_es_no_evaluable(self):
@@ -65,7 +65,7 @@ class EntradasMalas(C.ConCarpeta):
         f, s = self.cubo()
         g = zipfile.ZipFile(f).read("Metadata/plate_1.gcode").decode()
         g = g.replace("; CONFIG_BLOCK_START", "; NADA").replace("; CONFIG_BLOCK_END", "; NADA")
-        f2 = C.tmf(self.t / "sin_bloque.3mf", [{"partes": [("cubo", C.caja(100, 100, 110, 110, 0.6))]}], g)
+        f2 = C.tmf(self.t / "sin_bloque.3mf", [{"parts": [("cubo", C.caja(100, 100, 110, 110, 0.6))]}], g)
         self.no_evaluable(analizar(f2, [s]), "CONFIG_BLOCK_START")
 
     def test_extrusion_sin_feature_antes_es_no_evaluable(self):
@@ -92,7 +92,7 @@ class EntradasMalas(C.ConCarpeta):
         # la malla de la parte mide 5 × 5 × 0,3 en su marco y el <item> la escala ×2: lo laminado (y el G-code, que casa
         # con ello) es un cubo de 10 × 10 × 0,6, no el STL pedido de 5 × 5 × 0,3
         g = C.gcode([C.loop(100, 100, 110, 110) for _ in range(3)])
-        f = C.tmf(self.t / "escalado.3mf", [{"partes": [("cubo", C.caja(50, 50, 55, 55, 0.3))]}], g)
+        f = C.tmf(self.t / "escalado.3mf", [{"parts": [("cubo", C.caja(50, 50, 55, 55, 0.3))]}], g)
         with zipfile.ZipFile(f) as z:
             datos = {n: z.read(n) for n in z.namelist()}
         datos["3D/3dmodel.model"] = datos["3D/3dmodel.model"].replace(
@@ -113,36 +113,36 @@ class EntradasMalas(C.ConCarpeta):
                 self.no_evaluable(analizar(f, [s]), "the G-code says nozzle", "and the project's printer has "
                                                                                f"{variante} (printer_variant)")
         f, s = self.cubo(nombre="igual", cabecera={"printer_variant": "0.4", "nozzle_diameter": "0.4,0.4"})
-        self.assertEqual(analizar(f, [s])["codigo"], 0)
+        self.assertEqual(analizar(f, [s])["code"], 0)
         f, s = self.cubo(nombre="sin", cabecera={"nozzle_diameter": "0.4"})
-        self.assertEqual(analizar(f, [s])["codigo"], 0)
+        self.assertEqual(analizar(f, [s])["code"], 0)
 
     @C.requiere_corte
     def test_sin_min_bead_width_paredes_queda_sin_mirar_y_el_codigo_es_2_aunque_haya_hallazgos(self):
         f, s = self.cubo(quitar=("min_bead_width",), lineas_capa=lambda n: C.loop(100, 100, 110, 110) if n != 2 else [])
         r = analizar(f, [s])
-        self.assertEqual(r["comprobaciones"]["paredes"]["veredicto"], "no_evaluado")
-        self.assertEqual(r["comprobaciones"]["detalle"]["veredicto"], "falla")
-        self.assertEqual(r["codigo"], 2, r["mensaje"])
-        self.assertIn("paredes not checked", r["mensaje"])
-        self.assertIn("also 1 findings", r["mensaje"])
+        self.assertEqual(r["checks"]["walls"]["verdict"], "not_evaluated")
+        self.assertEqual(r["checks"]["detail"]["verdict"], "fails")
+        self.assertEqual(r["code"], 2, r["message"])
+        self.assertIn("walls not checked", r["message"])
+        self.assertIn("also 1 findings", r["message"])
 
     def test_alturas_de_capa_distintas_por_objeto_no_admitido(self):
         g = C.gcode([C.loop(100, 100, 110, 110) + C.loop(120, 100, 130, 110)] * 3)
-        f = C.tmf(self.t / "dos.3mf", [{"partes": [("a", C.caja(100, 100, 110, 110, 0.6))], "altura_capa": 0.2},
-                                        {"partes": [("b", C.caja(120, 100, 130, 110, 0.6))], "altura_capa": 0.08}], g)
+        f = C.tmf(self.t / "dos.3mf", [{"parts": [("a", C.caja(100, 100, 110, 110, 0.6))], "layer_height": 0.2},
+                                        {"parts": [("b", C.caja(120, 100, 130, 110, 0.6))], "layer_height": 0.08}], g)
         self.no_evaluable(analizar(f, []), "different layer height per object", "not supported")
 
     def test_perfil_de_capa_variable_con_dos_objetos_no_admitido(self):
         g = C.gcode([C.loop(100, 100, 110, 110) + C.loop(120, 100, 130, 110)] * 3)
-        f = C.tmf(self.t / "dos.3mf", [{"partes": [("a", C.caja(100, 100, 110, 110, 0.6))]},
-                                        {"partes": [("b", C.caja(120, 100, 130, 110, 0.6))]}], g,
+        f = C.tmf(self.t / "dos.3mf", [{"parts": [("a", C.caja(100, 100, 110, 110, 0.6))]},
+                                        {"parts": [("b", C.caja(120, 100, 130, 110, 0.6))]}], g,
                   perfil_capas="object_id=1|0.2|0.6|0.1\n")
         self.no_evaluable(analizar(f, []), "variable layer height profile", "not supported")
 
     def test_solo_stl_sin_ningun_stl_es_no_evaluable(self):
         f, _ = self.cubo()
-        self.no_evaluable(analizar(f, [], solo_stl=True), "--solo-stl without any --stl")
+        self.no_evaluable(analizar(f, [], solo_stl=True), "--only-stl without any --stl")
 
     def test_capas_pedidas_fuera_del_g_code_es_no_evaluable(self):
         f, s = self.cubo()
@@ -157,8 +157,8 @@ class EntradasMalas(C.ConCarpeta):
         f, _ = self.cubo()
         for r in (analizar(self.t / "no.3mf", [], base=self.t), analizar(f, [self.t / "x.stl"], base=self.t),
                   analizar(f, [self.t / "x.stl"])):
-            self.assertNotIn(str(self.t), r["mensaje"])
-            self.assertFalse(re.search(r"(^|\s)/[A-Za-z]", r["mensaje"]), r["mensaje"])
+            self.assertNotIn(str(self.t), r["message"])
+            self.assertFalse(re.search(r"(^|\s)/[A-Za-z]", r["message"]), r["message"])
 
 
 if __name__ == "__main__":

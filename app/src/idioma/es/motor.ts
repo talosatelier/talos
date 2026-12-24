@@ -25,7 +25,7 @@ export const MOTOR = {
   'motor.nada': 'El modelo no ha contestado nada ({porque}). Vuelve a pedírselo; si se repite, prueba otro modelo.',
   'motor.claveNoVale': 'La clave no vale: este agente ya no puede seguir. Añade otra vez la cuenta, con una clave que valga, y lanza otro agente.',
   'motor.error': 'Error del motor: {error}',
-  'motor.contextoLleno': 'El contexto del modelo está al 85 %: este agente para aquí. Para seguir, lanza otro agente: leerá PROYECTO.md.',
+  'motor.contextoLleno': 'El contexto del modelo está al 85 %: este agente para aquí. Para seguir, lanza otro agente: leerá PROJECT.md.',
   'motor.noGuardaSesion': 'No se ha podido guardar la sesión: {error}',
   'motor.parado': 'Se ha parado al agente.',
   'motor.noLeido': { one: 'No se ha leído tu mensaje: el agente se ha cerrado antes de empezar. Si aún hace falta, vuelve a escribirlo.', other: 'No se ha leído ninguno de tus {n} mensajes: el agente se ha cerrado antes de empezar. Si aún hace falta, vuelve a escribirlos.' },

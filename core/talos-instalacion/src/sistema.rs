@@ -71,7 +71,7 @@ pub fn en_uso(dir: &Path) -> Vec<(u32, PathBuf)> {
         .collect()
 }
 
-/// Si este proceso muere, el hijo también: un `talos preparar` matado no deja nada escribiendo por detrás.
+/// Si este proceso muere, el hijo también: un `talos setup` matado no deja nada escribiendo por detrás.
 pub fn morir_conmigo(c: &mut Command) -> &mut Command {
     // SAFETY: entre `fork` y `exec` solo se llama a `prctl`, que es segura ahí.
     unsafe {

@@ -1,4 +1,4 @@
-//! El estado de un trabajo en disco (`estado.json`) y lo que se devuelve por la salida estándar.
+//! El estado de un trabajo en disco (`status.json`) y lo que se devuelve por la salida estándar.
 
 use std::path::Path;
 use std::sync::OnceLock;
@@ -12,41 +12,41 @@ use crate::ejecutores::Ejecutor;
 use crate::recibos::DatosCierre;
 
 /// Sube con cualquier cambio de los campos de [`EstadoInterno`] (D-031): un binario no toca un estado de otro formato.
-pub const FORMATO_ESTADO_INTERNO: &str = "talos-estado-interno/2";
-/// Lo que tienen delante todos los formatos de `estado.json`, de esta versión y de las demás.
-pub const FAMILIA_ESTADO_INTERNO: &str = "talos-estado-interno/";
+pub const FORMATO_ESTADO_INTERNO: &str = "talos-internal-status/2";
+/// Lo que tienen delante todos los formatos de `status.json`, de esta versión y de las demás.
+pub const FAMILIA_ESTADO_INTERNO: &str = "talos-internal-status/";
 /// Los campos de [`EstadoInterno`] en este formato (una prueba lo compara con lo que se escribe). Uno más en un
-/// `estado.json` de este formato = lo escribió otra versión (D-031).
+/// `status.json` de este formato = lo escribió otra versión (D-031).
 pub const CAMPOS_ESTADO_INTERNO: [&str; 25] = [
-    "formato",
-    "id_trabajo",
-    "carpeta_base",
-    "orden",
-    "version_orden",
-    "fase",
-    "lanzado_ms",
-    "lanzado",
-    "lanzado_monotono_ms",
-    "corriendo_monotono_ms",
-    "latido_ms",
-    "latido_monotono_ms",
-    "pid_supervisor",
-    "arranque_supervisor",
-    "grupo",
-    "sin_tope",
-    "pid_trabajador",
-    "arranque_trabajador",
-    "turno",
-    "turnos",
-    "permitir_sin_tope",
-    "registro_max_mb",
-    "ejecutor",
-    "recibo_sha256",
-    "cierre_pendiente",
+    "format",
+    "job_id",
+    "base_folder",
+    "command",
+    "command_version",
+    "phase",
+    "submitted_ms",
+    "submitted_at",
+    "submitted_monotonic_ms",
+    "running_monotonic_ms",
+    "heartbeat_ms",
+    "heartbeat_monotonic_ms",
+    "supervisor_pid",
+    "supervisor_start",
+    "group",
+    "without_limit",
+    "worker_pid",
+    "worker_start",
+    "slot",
+    "slots",
+    "allow_without_limit",
+    "max_log_mb",
+    "executor",
+    "receipt_sha256",
+    "pending_close",
 ];
-pub const FORMATO_ESTADO: &str = "talos-estado/1";
+pub const FORMATO_ESTADO: &str = "talos-status/1";
 
-/// Un `estado.json` de este formato con todos los opcionales puestos (también dentro de `ejecutor` y
+/// Un `status.json` de este formato con todos los opcionales puestos (también dentro de `ejecutor` y
 /// `cierre_pendiente`): con él se ve si uno leído trae un campo, a cualquier nivel, que este binario no conoce (D-031).
 pub fn plantilla_estado_interno() -> Value {
     let e = EstadoInterno {
@@ -112,55 +112,56 @@ pub const SALIDA_EN_CURSO: i32 = 75;
 pub const SALIDA_ERROR: i32 = 3;
 
 /// Códigos de error sin trabajo (`estado: "error"`, salida 3). Lista cerrada, la misma que
-/// `contracts/nucleo/codigos.json` (una prueba lo comprueba en los dos sentidos).
-pub const CODIGOS_ERROR: [&str; 23] = [
-    "uso_incorrecto",
-    "peticion_invalida",
-    "entrada_ilegible",
-    "entrada_no_admitida",
-    "recibo_retocado",
-    "recibo_sin_trabajo",
-    "recibo_sin_contrastar",
-    "recibo_no_cabe",
-    "carpeta_base_no_permitida",
-    "ejecutores_invalidos",
-    "id_invalido",
-    "trabajo_desconocido",
-    "estado_ilegible",
-    "estado_de_otra_version",
-    "recibo_ilegible",
-    "carpeta_estado_invalida",
-    "sin_espacio",
-    "reintentar_no_permitido",
-    "argumentos_invalidos",
-    "orden_sin_ejecutor",
-    "declaraciones_invalidas",
-    "demasiadas_ordenes",
-    "fallo_interno",
+/// `contracts/core/codes.json` (una prueba lo comprueba en los dos sentidos).
+pub const CODIGOS_ERROR: [&str; 24] = [
+    "incorrect_usage",
+    "invalid_request",
+    "unreadable_input",
+    "input_not_allowed",
+    "edited_receipt",
+    "receipt_without_job",
+    "receipt_not_checked",
+    "receipt_too_large",
+    "base_folder_not_allowed",
+    "invalid_executors",
+    "invalid_id",
+    "unknown_job",
+    "unreadable_state",
+    "state_of_another_version",
+    "unreadable_receipt",
+    "invalid_state_folder",
+    "no_space",
+    "retry_not_allowed",
+    "invalid_arguments",
+    "old_project",
+    "command_without_executor",
+    "invalid_declarations",
+    "too_many_commands",
+    "internal_failure",
 ];
 
-/// `contracts/nucleo/codigos.json`, metido en el binario al compilar: de aquí sale el `que_si_funcionaria` de cada
+/// `contracts/core/codes.json`, metido en el binario al compilar: de aquí sale el `what_would_work` de cada
 /// error y la lista de códigos de `explicar`.
-pub const CODIGOS_JSON: &str = include_str!("../../../contracts/nucleo/codigos.json");
+pub const CODIGOS_JSON: &str = include_str!("../../../contracts/core/codes.json");
 
-/// Los códigos de `codigos.json` tal cual.
+/// Los códigos de `codes.json` tal cual.
 pub fn codigos_nucleo() -> &'static [Value] {
     static LISTA: OnceLock<Vec<Value>> = OnceLock::new();
     LISTA.get_or_init(|| {
-        let v: Value = serde_json::from_str(CODIGOS_JSON).expect("codigos.json is JSON");
-        v["codigos"]
+        let v: Value = serde_json::from_str(CODIGOS_JSON).expect("codes.json is JSON");
+        v["codes"]
             .as_array()
             .cloned()
-            .expect("codigos.json has `codigos`")
+            .expect("codes.json has `codes`")
     })
 }
 
-/// El `que_si_funcionaria` de un código de error, de `codigos.json`.
+/// El `what_would_work` de un código de error, de `codes.json`.
 pub fn que_si_funcionaria_error(codigo: &str) -> &'static str {
     codigos_nucleo()
         .iter()
-        .find(|c| c["codigo"] == codigo && c["veredicto"] == "error")
-        .and_then(|c| c["que_si_funcionaria"].as_str())
+        .find(|c| c["code"] == codigo && c["verdict"] == "error")
+        .and_then(|c| c["what_would_work"].as_str())
         .unwrap_or("Read the message.")
 }
 
@@ -168,57 +169,86 @@ pub fn que_si_funcionaria_error(codigo: &str) -> &'static str {
 #[serde(rename_all = "snake_case")]
 pub enum Fase {
     /// `lanzar` escribió el trabajo y está soltando el supervisor.
+    #[serde(rename = "starting")]
     Lanzando,
     /// El supervisor espera turno.
+    #[serde(rename = "queued")]
     EnCola,
     /// El trabajador corre.
+    #[serde(rename = "running")]
     Corriendo,
-    /// Hay `recibo.json`.
+    /// Hay `receipt.json`.
+    #[serde(rename = "finished")]
     Acabado,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EstadoInterno {
+    #[serde(rename = "format")]
     pub formato: String,
+    #[serde(rename = "job_id")]
     pub id_trabajo: String,
-    /// Carpeta absoluta desde la que se lanzó (la de quien lanza; el trabajador lee las copias de `entradas/`).
-    /// Va en `contexto.carpeta_base` de los recibos.
+    /// Carpeta absoluta desde la que se lanzó (la de quien lanza; el trabajador lee las copias de `inputs/`).
+    /// Va en `context.base_folder` de los recibos.
+    #[serde(rename = "base_folder")]
     pub carpeta_base: String,
+    #[serde(rename = "command")]
     pub orden: String,
+    #[serde(rename = "command_version")]
     pub version_orden: String,
+    #[serde(rename = "phase")]
     pub fase: Fase,
+    #[serde(rename = "submitted_ms")]
     pub lanzado_ms: i64,
+    #[serde(rename = "submitted_at")]
     pub lanzado: String,
-    /// `CLOCK_MONOTONIC` al lanzar y al arrancar el trabajador: de ellos salen `contexto.segundos_en_cola` y
+    /// `CLOCK_MONOTONIC` al lanzar y al arrancar el trabajador: de ellos salen `context.seconds_queued` y
     /// `contexto.segundos` del recibo.
     #[serde(default)]
+    #[serde(rename = "submitted_monotonic_ms")]
     pub lanzado_monotono_ms: Option<i64>,
     #[serde(default)]
+    #[serde(rename = "running_monotonic_ms")]
     pub corriendo_monotono_ms: Option<i64>,
+    #[serde(rename = "heartbeat_ms")]
     pub latido_ms: Option<i64>,
     /// El mismo latido en `CLOCK_MONOTONIC`: es el que decide si el supervisor está colgado.
+    #[serde(rename = "heartbeat_monotonic_ms")]
     pub latido_monotono_ms: Option<i64>,
+    #[serde(rename = "supervisor_pid")]
     pub pid_supervisor: Option<i32>,
+    #[serde(rename = "supervisor_start")]
     pub arranque_supervisor: Option<u64>,
     /// Ámbito de systemd del supervisor (`/sys/fs/cgroup/…/talos-….scope`), si hay tope.
+    #[serde(rename = "group")]
     pub grupo: Option<String>,
+    #[serde(rename = "without_limit")]
     pub sin_tope: bool,
+    #[serde(rename = "worker_pid")]
     pub pid_trabajador: Option<i32>,
+    #[serde(rename = "worker_start")]
     pub arranque_trabajador: Option<u64>,
+    #[serde(rename = "slot")]
     pub turno: Option<u32>,
+    #[serde(rename = "slots")]
     pub turnos: u32,
+    #[serde(rename = "allow_without_limit")]
     pub permitir_sin_tope: bool,
-    /// Tope de la salida del trabajador en `registro.log`, en MiB (del fichero de ejecutores).
+    /// Tope de la salida del trabajador en `log.txt`, en MiB (del fichero de ejecutores).
     #[serde(default = "registro_max_por_defecto")]
+    #[serde(rename = "max_log_mb")]
     pub registro_max_mb: u64,
+    #[serde(rename = "executor")]
     pub ejecutor: Option<Ejecutor>,
-    /// Huella del `recibo.json` que publicó el núcleo; se anota antes de enlazarlo. Solo vale ese (A1).
+    /// Huella del `receipt.json` que publicó el núcleo; se anota antes de enlazarlo. Solo vale ese (A1).
     #[serde(default)]
+    #[serde(rename = "receipt_sha256")]
     pub recibo_sha256: Option<String>,
     /// Cómo acabó el trabajador, anotado antes de publicar: si publicar falla (disco lleno), quien cierre después
     /// monta el mismo recibo (A2).
     #[serde(default)]
+    #[serde(rename = "pending_close")]
     pub cierre_pendiente: Option<CierrePendiente>,
 }
 
@@ -226,12 +256,15 @@ fn registro_max_por_defecto() -> u64 {
     64
 }
 
-/// Qué recibo toca publicar. Sin `codigo`, el del trabajador (validado otra vez desde `salida/recibo.json`).
+/// Qué recibo toca publicar. Sin `codigo`, el del trabajador (validado otra vez desde `output/receipt.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CierrePendiente {
+    #[serde(rename = "code")]
     pub codigo: Option<String>,
+    #[serde(rename = "message")]
     pub mensaje: String,
+    #[serde(rename = "seconds")]
     pub segundos: f64,
 }
 
@@ -274,7 +307,7 @@ impl EstadoInterno {
 pub enum Respuesta {
     Recibo(Box<Recibo>),
     Estado(Value),
-    /// Lo que devuelve `explicar` (`talos-explicacion/2`) y, por la terminal, `etapas` (`talos-etapas/1`).
+    /// Lo que devuelve `explicar` (`talos-explanation/2`) y, por la terminal, `etapas` (`talos-stages/1`).
     Explicacion(Value),
     Error {
         codigo: &'static str,
@@ -325,12 +358,12 @@ impl Respuesta {
                     "error code outside the closed list: {codigo}"
                 );
                 json!({
-                "formato": FORMATO_ESTADO,
-                "estado": "error",
-                "id_trabajo": id_trabajo,
-                "codigo": codigo,
-                "mensaje": mensaje,
-                "que_si_funcionaria": que_si_funcionaria_error(codigo),
+                "format": FORMATO_ESTADO,
+                "status": "error",
+                "job_id": id_trabajo,
+                "code": codigo,
+                "message": mensaje,
+                "what_would_work": que_si_funcionaria_error(codigo),
                 })
             }
         }
@@ -345,23 +378,23 @@ pub fn estado_visible(
     dir: &str,
 ) -> Value {
     let estado = match e.fase {
-        Fase::Lanzando => "lanzando",
-        Fase::EnCola => "en_cola",
-        Fase::Corriendo | Fase::Acabado => "corriendo",
+        Fase::Lanzando => "starting",
+        Fase::EnCola => "queued",
+        Fase::Corriendo | Fase::Acabado => "running",
     };
     json!({
-        "formato": FORMATO_ESTADO,
-        "estado": estado,
-        "id_trabajo": e.id_trabajo,
-        "orden": e.orden,
-        "version_orden": e.version_orden,
-        "lanzado": e.lanzado,
-        "latido": latido_iso,
-        "turno": e.turno,
-        "sin_tope": e.sin_tope,
-        "progreso": progreso,
-        "cancelacion_pedida": cancelacion_pedida,
-        "carpeta": dir,
+        "format": FORMATO_ESTADO,
+        "status": estado,
+        "job_id": e.id_trabajo,
+        "command": e.orden,
+        "command_version": e.version_orden,
+        "submitted_at": e.lanzado,
+        "heartbeat_at": latido_iso,
+        "slot": e.turno,
+        "without_limit": e.sin_tope,
+        "progress": progreso,
+        "cancel_requested": cancelacion_pedida,
+        "folder": dir,
     })
 }
 
@@ -422,7 +455,7 @@ mod pruebas {
             }
         }
         let p = plantilla_estado_interno();
-        sin_nulos(&p, "estado");
+        sin_nulos(&p, "status");
         let mut claves: Vec<&str> = p.as_object().unwrap().keys().map(String::as_str).collect();
         let mut lista = CAMPOS_ESTADO_INTERNO.to_vec();
         claves.sort();
@@ -430,14 +463,11 @@ mod pruebas {
         assert_eq!(claves, lista);
         let mut ajenos = vec![];
         let mut con = p.clone();
-        con["ejecutor"]["nuevo"] = serde_json::json!(1);
-        con["cierre_pendiente"]["otro"] = serde_json::json!(1);
+        con["executor"]["new"] = serde_json::json!(1);
+        con["pending_close"]["otro"] = serde_json::json!(1);
         con["arriba"] = serde_json::json!(1);
         campos_ajenos(&con, &p, "", &mut ajenos);
         ajenos.sort();
-        assert_eq!(
-            ajenos,
-            ["arriba", "cierre_pendiente.otro", "ejecutor.nuevo"]
-        );
+        assert_eq!(ajenos, ["arriba", "executor.new", "pending_close.otro"]);
     }
 }

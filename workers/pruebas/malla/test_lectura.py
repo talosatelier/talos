@@ -16,7 +16,7 @@ from malla import _comun as C
 from talos_trabajadores.comun import malla as M
 from talos_trabajadores.comun.codigos import Parada
 
-RECHAZOS = {"solido_ilegible", "solido_no_cerrado", "varios_solidos"}
+RECHAZOS = {"unreadable_solid", "solid_not_closed", "several_solids"}
 
 
 class ConFichero(unittest.TestCase):
@@ -44,56 +44,56 @@ class Lectura(ConFichero):
         v, f = C.caja(0, 0, 0, 30, 20, 10)
         b = M.leer(self.escribir(C.stl_binario(v, f)))
         a = M.leer(self.escribir(C.stl_ascii(v, f), "texto.stl"))
-        self.assertEqual((b.formato, a.formato), ("binario", "ascii"))
+        self.assertEqual((b.formato, a.formato), ("binary", "ascii"))
         self.assertEqual((b.triangulos, len(b.vertices)), (12, 8))
         self.assertEqual(M.medidas(a), M.medidas(b))
-        self.assertEqual(M.medidas(b)["volumen_mm3"], 6000.0)
+        self.assertEqual(M.medidas(b)["volume_mm3"], 6000.0)
 
     def test_binario_que_empieza_por_solid_se_lee_como_binario(self):
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         P = M.leer(self.escribir(C.stl_binario(v, f, cabecera=b"solid caja exportada en binario")))
-        self.assertEqual((P.formato, P.triangulos), ("binario", 12))
+        self.assertEqual((P.formato, P.triangulos), ("binary", 12))
 
     def test_vacio_y_cabecera_que_miente(self):
         p = self.rechazo(b"x" * 80 + (0).to_bytes(4, "little"))
-        self.assertEqual(p.codigo, "solido_ilegible")
-        self.assertIn("empty", p.valores["motivo"])
+        self.assertEqual(p.codigo, "unreadable_solid")
+        self.assertIn("empty", p.valores["reason"])
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         datos = bytearray(C.stl_binario(v, f))
         datos[80:84] = (13).to_bytes(4, "little")             # dice 13 y trae 12
         p = self.rechazo(bytes(datos))
-        self.assertEqual(p.codigo, "solido_ilegible")
-        self.assertIn("the header says 13 triangles", p.valores["motivo"])
-        self.assertEqual(self.rechazo(b"").codigo, "solido_ilegible")
-        self.assertEqual(self.rechazo(b"solid nada\nendsolid nada\n").codigo, "solido_ilegible")
+        self.assertEqual(p.codigo, "unreadable_solid")
+        self.assertIn("the header says 13 triangles", p.valores["reason"])
+        self.assertEqual(self.rechazo(b"").codigo, "unreadable_solid")
+        self.assertEqual(self.rechazo(b"solid nada\nendsolid nada\n").codigo, "unreadable_solid")
 
     def test_cabecera_que_dice_menos_de_los_que_trae_o_bytes_de_mas_tras_el_ultimo(self):
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         datos = bytearray(C.stl_binario(v, f))
         datos[80:84] = (11).to_bytes(4, "little")             # dice 11 y trae 12: no se lee la mitad abierta
         p = self.rechazo(bytes(datos))
-        self.assertEqual(p.codigo, "solido_ilegible")
-        self.assertIn("the header says 11 triangles", p.valores["motivo"])
+        self.assertEqual(p.codigo, "unreadable_solid")
+        self.assertIn("the header says 11 triangles", p.valores["reason"])
         p = self.rechazo(C.stl_binario(v, f) + b"\0" * 7)
-        self.assertEqual(p.codigo, "solido_ilegible")
+        self.assertEqual(p.codigo, "unreadable_solid")
         self.assertIn("the header says 12 triangles, which in binary are 684 bytes, and the file has 691",
-                      p.valores["motivo"])
+                      p.valores["reason"])
 
     def test_un_step_con_extension_stl_lo_dice(self):
         for datos in (b"ISO-10303-21;\nHEADER;\nENDSEC;\nEND-ISO-10303-21;\n", b"\xef\xbb\xbf  ISO-10303-21;\n" + b"x" * 200):
             with self.subTest(datos=datos[:12]):
                 p = self.rechazo(datos)
-                self.assertEqual(p.codigo, "solido_ilegible")
-                self.assertIn("it is a STEP", p.valores["motivo"])
+                self.assertEqual(p.codigo, "unreadable_solid")
+                self.assertIn("it is a STEP", p.valores["reason"])
 
     def test_ascii_que_no_cuadra_o_con_letras_en_un_vertice(self):
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         texto = C.stl_ascii(v, f)
         sin_un_vertice = texto.replace(b"vertex", b"vertice", 1)
-        self.assertIn("does not add up", self.rechazo(sin_un_vertice).valores["motivo"])
+        self.assertIn("does not add up", self.rechazo(sin_un_vertice).valores["reason"])
         primero = texto.index(b"vertex") + len(b"vertex ")
         letras = texto[:primero] + b"uno" + texto[texto.index(b" ", primero):]
-        self.assertIn("that are not numbers", self.rechazo(letras).valores["motivo"])
+        self.assertIn("that are not numbers", self.rechazo(letras).valores["reason"])
 
     def test_un_ascii_cuyo_nombre_dice_facet_se_lee_y_uno_con_cola_larga_lo_dice(self):
         # revisión F2b-R, M1 y M2: «solid facet» se rechazaba («no cuadra: 14 facet, 12 endfacet») y un ASCII con más
@@ -103,7 +103,7 @@ class Lectura(ConFichero):
         self.assertEqual((len(tri), formato), (12, "ascii"))
         tri, formato = M.leer_stl(self.escribir(C.stl_ascii(v, f) + b" \n" * 3000))
         self.assertEqual((len(tri), formato), (12, "ascii"))
-        motivo = self.rechazo(C.stl_ascii(v, f) + b"basura " * 1000).valores["motivo"]
+        motivo = self.rechazo(C.stl_ascii(v, f) + b"basura " * 1000).valores["reason"]
         self.assertIn("“endsolid”", motivo)
         self.assertNotIn("the header says", motivo)
 
@@ -117,7 +117,7 @@ class Lectura(ConFichero):
                 con = M.leer(self.escribir(delante + C.stl_ascii(v, f), "con_bom.stl"))
                 self.assertEqual((con.formato, con.triangulos), ("ascii", 12))
                 self.assertEqual(M.medidas(con), M.medidas(sin))
-        motivo = self.rechazo(b"\xef\xbb\xbf" + C.stl_ascii(v, f) + b"basura " * 1000).valores["motivo"]
+        motivo = self.rechazo(b"\xef\xbb\xbf" + C.stl_ascii(v, f) + b"basura " * 1000).valores["reason"]
         self.assertIn("“endsolid”", motivo)
         self.assertNotIn("the header says", motivo)
 
@@ -126,75 +126,75 @@ class Lectura(ConFichero):
         datos = bytearray(C.stl_binario(v, f))
         datos[84 + 12 + 4: 84 + 12 + 8] = np.float32("nan").tobytes()
         p = self.rechazo(bytes(datos))
-        self.assertEqual(p.codigo, "solido_ilegible")
-        self.assertIn("NaN or infinity", p.valores["motivo"])
+        self.assertEqual(p.codigo, "unreadable_solid")
+        self.assertIn("NaN or infinity", p.valores["reason"])
 
 
 class Solido(ConFichero):
     def test_malla_abierta_dice_cuantas_aristas_y_donde(self):
         v, f = C.caja(0, 0, 0, 30, 20, 10)
         p = self.rechazo(C.stl_binario(v, f[1:]))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("3 edges with only one triangle", p.valores["motivo"])
-        self.assertIn("the first one between (", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("3 edges with only one triangle", p.valores["reason"])
+        self.assertIn("the first one between (", p.valores["reason"])
 
     def test_dos_cuerpos(self):
         p = self.rechazo(C.stl_binario(*C.juntar(C.caja(0, 0, 0, 1, 1, 1), C.caja(5, 0, 0, 6, 1, 1))))
-        self.assertEqual((p.codigo, p.valores["n"]), ("varios_solidos", 2))
+        self.assertEqual((p.codigo, p.valores["n"]), ("several_solids", 2))
 
     def test_dos_cuerpos_que_se_tocan_en_un_vertice_son_dos(self):
         p = self.rechazo(C.stl_binario(*C.juntar(C.caja(0, 0, 0, 1, 1, 1), C.caja(1, 1, 1, 2, 2, 2))))
-        self.assertEqual((p.codigo, p.valores["n"]), ("varios_solidos", 2))
+        self.assertEqual((p.codigo, p.valores["n"]), ("several_solids", 2))
 
     def test_normales_al_reves_todas_o_en_parte(self):
         v, f = C.caja(0, 0, 0, 2, 3, 4)
         p = self.rechazo(C.stl_binario(*C.al_reves(v, f)))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("inwards", p.valores["motivo"])
-        self.assertIn("-24 mm³", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("inwards", p.valores["reason"])
+        self.assertIn("-24 mm³", p.valores["reason"])
         g = f.copy()
         g[0] = g[0, ::-1]
         p = self.rechazo(C.stl_binario(v, g))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("3 edges between two triangles with opposite orientation", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("3 edges between two triangles with opposite orientation", p.valores["reason"])
 
     def test_triangulo_degenerado(self):
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         g = np.vstack([f, [[f[0, 0], f[0, 0], f[0, 1]]]])
         p = self.rechazo(C.stl_binario(v, g))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("1 degenerate triangles", p.valores["motivo"])
-        self.assertIn("no. 13", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("1 degenerate triangles", p.valores["reason"])
+        self.assertIn("no. 13", p.valores["reason"])
 
     def test_arista_en_tres_triangulos(self):
         v, f = C.caja(0, 0, 0, 1, 1, 1)
         g = np.vstack([f, f[:1]])                           # un triángulo repetido
         p = self.rechazo(C.stl_binario(v, g))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("edges in more than two triangles", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("edges in more than two triangles", p.valores["reason"])
 
     def test_superficie_cerrada_plana_junto_al_cuerpo_se_rechaza(self):
         # dos triángulos espalda con espalda: cada arista en dos triángulos con la orientación bien, volumen 0
         plana = (np.array([[20.0, 0, 0], [21, 0, 0], [20, 1, 0]]), np.array([[0, 1, 2], [0, 2, 1]]))
         p = self.rechazo(C.stl_binario(*C.juntar(C.caja(0, 0, 0, 10, 10, 10), plana)))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("1 shells with no volume", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("1 shells with no volume", p.valores["reason"])
 
     def test_caja_hueca_es_un_cuerpo_con_su_hueco(self):
         fuera, dentro = C.caja(0, 0, 0, 10, 10, 10), C.al_reves(*C.caja(2, 2, 2, 8, 8, 8))
         P = M.leer(self.escribir(C.stl_binario(*C.juntar(fuera, dentro))))
         self.assertEqual(P.cascaras, 2)
-        self.assertEqual(M.medidas(P)["volumen_mm3"], 1000.0 - 216.0)
+        self.assertEqual(M.medidas(P)["volume_mm3"], 1000.0 - 216.0)
 
     def test_cuerpo_del_reves_fuera_del_otro_no_es_un_hueco(self):
         p = self.rechazo(C.stl_binario(*C.juntar(C.caja(0, 0, 0, 10, 10, 10),
                                                   C.al_reves(*C.caja(12, 0, 0, 14, 2, 2)))))
-        self.assertEqual(p.codigo, "solido_no_cerrado")
-        self.assertIn("that is not a cavity of the other one", p.valores["motivo"])
+        self.assertEqual(p.codigo, "solid_not_closed")
+        self.assertIn("that is not a cavity of the other one", p.valores["reason"])
 
     def test_cuerpo_dentro_del_hueco_de_otro_son_dos(self):
         mallas = C.juntar(C.caja(0, 0, 0, 10, 10, 10), C.al_reves(*C.caja(2, 2, 2, 8, 8, 8)), C.caja(4, 4, 4, 6, 6, 6))
-        self.assertEqual(self.rechazo(C.stl_binario(*mallas)).codigo, "varios_solidos")
+        self.assertEqual(self.rechazo(C.stl_binario(*mallas)).codigo, "several_solids")
 
     def test_menos_cero_es_cero(self):
         v, f = C.caja(-1, -1, -1, 0, 0, 0)
@@ -267,8 +267,8 @@ class CrucesYHuecos(ConFichero):
 
     def no_cerrado(self, v, f) -> str:
         p = self.rechazo(C.stl_binario(v, f))
-        self.assertEqual(p.codigo, "solido_no_cerrado", p.valores)
-        return p.valores["motivo"]
+        self.assertEqual(p.codigo, "solid_not_closed", p.valores)
+        return p.valores["reason"]
 
     def test_hueco_casi_entero_fuera_con_su_primer_vertice_dentro_se_rechaza(self):
         # H1: la caja de 0 a 10 y un hueco de 9 a 100 cuyo primer vértice, (9, 9, 9), cae dentro; antes, -752 571 mm³
@@ -354,7 +354,7 @@ class CrucesYHuecos(ConFichero):
         # la tapa más allá del vértice que comparten con ella (pares con un vértice en común)
         v, f = C.cubo_con_aleta()
         x = M.propiedades(*M.unir_vertices(np.asarray(v, dtype=np.float32)[f]))
-        self.assertAlmostEqual(x["volumen"], 1000.0, places=9)
+        self.assertAlmostEqual(x["volume"], 1000.0, places=9)
         self.assertEqual(float(x["max"][2]), 14.0)
         motivo = self.no_cerrado(v, f)
         self.assertRegex(motivo, r"the mesh cuts through itself near \([3-7](\.\d+)?; 5; 10\) \(the crossing spans ")
@@ -376,9 +376,9 @@ class CrucesYHuecos(ConFichero):
 
     def test_la_bipiramide_pentagonal_de_control_se_acepta_con_su_volumen(self):
         P = M.leer(self.escribir(C.stl_binario(*C.bipiramide(5, 1))))
-        self.assertEqual(M.medidas(P)["volumen_mm3"], 792.54707)
+        self.assertEqual(M.medidas(P)["volume_mm3"], 792.54707)
         P = M.leer(self.escribir(C.stl_binario(*C.mover(*C.bipiramide(5, 1), (3, -2, 7), (1, 2, 3), 37.0))))
-        self.assertAlmostEqual(M.medidas(P)["volumen_mm3"], 792.54707, places=3)
+        self.assertAlmostEqual(M.medidas(P)["volume_mm3"], 792.54707, places=3)
 
     def test_dos_triangulos_con_un_vertice_en_comun_cuentan_solo_si_comparten_algo_mas(self):
         # A, en z = 0 y mirando a +z, contra triángulos con el mismo primer vértice (el origen): en su plano y
@@ -386,7 +386,7 @@ class CrucesYHuecos(ConFichero):
         # suyo (se pisan); fuera del plano, uno que la cruza por dentro (tramo de 0,53 mm) y uno que la cruza por la
         # cuña de enfrente (solo el vértice)
         o = (0.0, 0.0, 0.0)
-        otros = {"enfrente": [o, (0, -1, 0), (-1, 0, 0)], "dentro": [o, (1, 2, 0), (2, 1, 0)],
+        otros = {"enfrente": [o, (0, -1, 0), (-1, 0, 0)], "inside": [o, (1, 2, 0), (2, 1, 0)],
                  "lado_sobre_lado": [o, (2, 0, 0), (0, -1, 0)], "cruza": [o, (0.5, 0.25, 0.5), (0.25, 0.5, -0.5)],
                  "cruza_enfrente": [o, (-0.5, -0.25, 0.5), (-0.25, -0.5, -0.5)]}
         v = np.array([o, (1, 0, 0), (0, 1, 0)] + [p for t in otros.values() for p in t[1:]], dtype=float)
@@ -394,7 +394,7 @@ class CrucesYHuecos(ConFichero):
         b = np.arange(1, len(f))
         uno = np.ones(len(b), dtype=bool)
         i, p1, p2 = M._cortes(v, f, np.zeros(len(b), dtype=int), b, uno, uno)
-        self.assertEqual({list(otros)[k] for k in i.tolist()}, {"dentro", "lado_sobre_lado", "cruza"})
+        self.assertEqual({list(otros)[k] for k in i.tolist()}, {"inside", "lado_sobre_lado", "cruza"})
         k = list(i).index(list(otros).index("cruza"))
         self.assertAlmostEqual(float(np.linalg.norm(p2[k] - p1[k])), math.sqrt(2 * 0.375 ** 2), places=12)
 
@@ -460,7 +460,7 @@ class CrucesYHuecos(ConFichero):
                      C.juntar(self.CAJA, C.al_reves(*C.caja(2, 2, 2, 8, 8, 8)))):
             g = C.mover(v, f, (13.7, -4.1, 2.9), (1, 2, 3), 37.0)
             P = M.leer(self.escribir(C.stl_binario(*g)))
-            self.assertGreater(M.medidas(P)["volumen_mm3"], 700)
+            self.assertGreater(M.medidas(P)["volume_mm3"], 700)
 
     def test_tapas_en_abanico_giradas_no_dan_cruces_falsos(self):
         # revisión F2b-R2, R1: los triángulos de un abanico comparten el vértice del centro y ahora esos pares se miran
@@ -471,7 +471,7 @@ class CrucesYHuecos(ConFichero):
                 v, f = C.mover(*C.cilindro_z(0, 0, 0, 10, 20.0, lados), (13.7, -4.1, 2.9), (1, 2, 3), 37.0)
                 P = M.leer(self.escribir(C.stl_binario(v, f)))
                 poligono = lados / 2 * 400 * math.sin(2 * math.pi / lados) * 10
-                self.assertAlmostEqual(M.medidas(P)["volumen_mm3"] / poligono, 1.0, places=5)
+                self.assertAlmostEqual(M.medidas(P)["volume_mm3"] / poligono, 1.0, places=5)
 
 
 class LecturaHostil(ConFichero):
@@ -497,7 +497,7 @@ class LecturaHostil(ConFichero):
             with self.subTest(bytes=n):
                 r = self.leer(self.datos[:n])
                 self.assertIsInstance(r, Parada)
-                self.assertEqual(r.codigo, "solido_ilegible")
+                self.assertEqual(r.codigo, "unreadable_solid")
 
     def test_bytes_cambiados(self):
         for i in range(84 + 50):
@@ -529,20 +529,20 @@ class Medidas(ConFichero):
         r = np.array([[math.cos(math.pi / 6), -math.sin(math.pi / 6), 0], [math.sin(math.pi / 6),
                                                                           math.cos(math.pi / 6), 0], [0, 0, 1]])
         esperado = r @ np.diag([b * b + c * c, a * a + c * c, a * a + b * b]) @ r.T / 12
-        self.assertAlmostEqual(m["volumen_mm3"], a * b * c, places=3)
-        np.testing.assert_allclose(m["centro_mm"], [5, 7, 3], atol=1e-5)
-        np.testing.assert_allclose(np.array(m["giro2_mm2"]), esperado, atol=2e-4)
-        self.assertLess(m["giro2_mm2"][0][1], 0)           # producto con su signo (−∫xy dV / V), como OCCT
+        self.assertAlmostEqual(m["volume_mm3"], a * b * c, places=3)
+        np.testing.assert_allclose(m["center_mm"], [5, 7, 3], atol=1e-5)
+        np.testing.assert_allclose(np.array(m["inertia_per_mass_mm2"]), esperado, atol=2e-4)
+        self.assertLess(m["inertia_per_mass_mm2"][0][1], 0)           # producto con su signo (−∫xy dV / V), como OCCT
         self.assertAlmostEqual(m["area_mm2"], 2 * (a * b + b * c + a * c), places=3)
 
     def test_esfera_fina_se_acerca_a_la_de_la_formula(self):
         v, f = C.esfera((1, 2, 3), 5.0, 5)
         m = M.medidas(M.leer(self.escribir(C.stl_binario(v, f))))
         exacto = 4 / 3 * math.pi * 125
-        self.assertLess(m["volumen_mm3"], exacto)             # los vértices en la esfera: el poliedro queda dentro
-        self.assertGreater(m["volumen_mm3"], exacto * 0.998)
-        np.testing.assert_allclose(m["centro_mm"], [1, 2, 3], atol=1e-4)
-        np.testing.assert_allclose(np.diag(m["giro2_mm2"]), [2 / 5 * 25] * 3, rtol=3e-3)
+        self.assertLess(m["volume_mm3"], exacto)             # los vértices en la esfera: el poliedro queda dentro
+        self.assertGreater(m["volume_mm3"], exacto * 0.998)
+        np.testing.assert_allclose(m["center_mm"], [1, 2, 3], atol=1e-4)
+        np.testing.assert_allclose(np.diag(m["inertia_per_mass_mm2"]), [2 / 5 * 25] * 3, rtol=3e-3)
 
 
 if __name__ == "__main__":

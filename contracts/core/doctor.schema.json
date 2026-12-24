@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-doctor/1",
+  "title": "What `talos doctor --json` returns: what is installed on the computer, what is missing and which checks can run",
+  "description": "It only looks (D-147). It exits with 0 if the five checks can run and with 1 if any cannot. The texts are meant to be shown to the person as they are.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "commit", "data_folder", "all_possible", "items", "commands"],
+  "properties": {
+    "format": { "const": "talos-doctor/1" },
+    "version": { "type": ["string", "null"], "description": "That of the package that asks or, if the program is standalone, that of what is set up; null if there is neither." },
+    "commit": { "type": ["string", "null"] },
+    "data_folder": { "type": ["string", "null"], "description": "Where `talos setup` puts its files; null if it cannot be known (no HOME)." },
+    "all_possible": { "type": "boolean", "description": "The five checks can run." },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "condition", "needed_for_checks", "text", "what_to_do", "download_url"],
+        "properties": {
+          "id": { "enum": ["setup", "programs", "memory_limit", "state_folder", "slicer", "orcaslicer", "claude", "bwrap"], "description": "`programs` only comes out with everything set up." },
+          "name": { "type": "string" },
+          "condition": { "enum": ["ok", "missing", "broken"] },
+          "needed_for_checks": { "type": "boolean", "description": "false: it is for something else, and the checks run without it." },
+          "text": { "type": "string" },
+          "what_to_do": { "type": ["string", "null"] },
+          "download_url": { "type": ["string", "null"], "description": "Where to download a separate program that TALOS neither ships nor downloads; null if there is nothing to download or it is a system package." }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "purpose", "possible", "missing"],
+        "properties": {
+          "command": { "enum": ["prints", "measure", "fits", "simulate", "holds"] },
+          "purpose": { "type": "string" },
+          "possible": { "type": "boolean" },
+          "missing": { "type": "array", "items": { "type": "string" }, "description": "The `id` of each thing it is missing." }
+        }
+      }
+    }
+  }
+}

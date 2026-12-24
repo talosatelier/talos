@@ -1,6 +1,6 @@
 // Cambiar la fuerza de una simulación ya hecha sin recalcular (F1). Con elasticidad lineal, la misma fuerza × k (misma
 // dirección, mismo sitio, mismos apoyos) da tensiones y desplazamientos × k. Quien simuló lo permite con
-// `presentacion.reescalar_carga = {lineal: true, min, max}` (en la unidad de la carga); la ventana no lo supone. Aquí:
+// `presentation.rescale_load = {linear: true, min, max}` (en la unidad de la carga); la ventana no lo supone. Aquí:
 // si se puede y, si no, por qué (en llano); k; el paso del deslizador; lo que se escribe en la casilla; y los textos.
 
 import type { Simulacion } from '../api/tipos.ts'
@@ -29,7 +29,7 @@ export function leerReescalado(s: Pick<Simulacion, 'presentacion' | 'cargas'>): 
   if (r === undefined || r === null) return { reescalable: null, motivo: null }
   if (typeof r !== 'object' || Array.isArray(r)) return no(t('sim.reesc.noObjeto'))
   const o = r as Record<string, unknown>
-  if (o.lineal !== true) return no(t('sim.reesc.noLineal'))
+  if (o.linear !== true) return no(t('sim.reesc.noLineal'))
   for (const k of ['min', 'max'] as const) {
     if (!Object.hasOwn(o, k)) return no(t('sim.reesc.falta', { k }))
     if (typeof o[k] !== 'number') return no(t('sim.reesc.noNumero', { k }))

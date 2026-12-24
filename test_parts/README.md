@@ -5,26 +5,26 @@ that generates the part on the spot, and so is the slicer's 3MF project (`proyec
 
 ## Common contract of a test part
 
-One module `test_parts/<nombre>.py` per test part, with:
+One module `test_parts/<name>.py` per test part, with:
 
-- `generar(carpeta: Path) -> list[Path]`: writes the test part's STLs (one or several parts) in `carpeta`, which must
+- `generar(carpeta: Path) -> list[Path]`: writes the test part's STLs (one or several parts) in `folder`, which must
   already exist, and returns their paths in order. Same bytes on every run. If the folder does not exist or cannot be
   written, it raises `_malla.ErrorProbeta` with a plain message and leaves no file halfway (it is written as `.parcial`
   and renamed). A parametric test part accepts its options by name with a default value
-  (`placa_muchos_rasgos.generar(carpeta, n=30, m=20)`).
+  (`placa_muchos_rasgos.generar(folder, n=30, m=20)`).
 - `FICHA`: a JSON dictionary with
-  - `nombre`: the file's, without `.py`;
-  - `que_prueba`: one sentence;
-  - `cotas`: the measurements that matter, in mm and with the name of what they are (`hueco_min_mm`, `largo_tramo_mm`,
-    `grosor_aleta_mm`, `alto_mm`…). The tests measure the critical dimension on the written STL and compare it with the
+  - `name`: the file's, without `.py`;
+  - `what_it_tests`: one sentence;
+  - `upper_bounds`: the measurements that matter, in mm and with the name of what they are (`min_gap_mm`, `largo_tramo_mm`,
+    `grosor_aleta_mm`, `height_mm`…). The tests measure the critical dimension on the written STL and compare it with the
     datasheet;
-  - `caso`: the `id` of the first case in `contracts/casos/se_imprime.json` (in `medir.json`, for those in `MEDIR`) that
+  - `case`: the `id` of the first case in `contracts/cases/prints.json` (in `measure.json`, for those in `MEDIR`) that
     names this test part, or `null` if none names it.
 
   The datasheet carries no expected verdicts: the verdict belongs to the case and the command checks it.
   A parametric test part also has `ficha(**opciones)`, and `FICHA` is the one for the default values.
-- Command: `python test_parts/<nombre>.py --salida DIR [opciones]` (or `python -m test_parts.<nombre>` from the root).
-  It prints `{"probeta", "ficheros": [rutas], "sha256": {ruta: sha256}, "ficha"}` and exits with 0; on an error, a
+- Command: `python test_parts/<name>.py --output DIR [opciones]` (or `python -m test_parts.<name>` from the root).
+  It prints `{"test_part", "files": [rutas], "sha256": {path: sha256}, "datasheet"}` and exits with 0; on an error, a
   message on stderr (no traceback) and code 2.
 
 To load a test part from the path a case gives: `importlib.import_module("test_parts." + Path(ruta).stem)` with the repo
@@ -77,24 +77,24 @@ test part fixes them, and the same bytes come out on every run. No STEP goes int
 |---|---|---|---|
 | `bloque_sano_step` | The block of `bloque_sano` (20 × 20 × 4, corner at the origin), one solid | nothing thin | `bloque-sano-en-step` |
 
-## `medir` test parts
+## `measure` test parts
 
-`test_parts.MEDIR`: one per case in `contracts/casos/medir.json`, with the contract above except for two things: each one
+`test_parts.MEDIR`: one per case in `contracts/cases/measure.json`, with the contract above except for two things: each one
 leaves in the folder what its case's request names, with those paths (`pieza.step`, which is the table's base request,
-and if the case asks for them `mallas/pieza.stl` and `recibos/pieza.se_imprime.json`), and the `caso` of its datasheet is
-from that table. What is common is in `_solido.py`: the solids (`caja`, `cubo`, `ele`), the STEP with OCCT's time and
-counters fixed (`texto_step`), the mesh `medir` extracts from a STEP (`malla_de_medir`, the same bytes `medir` leaves)
+and if the case asks for them `meshes/pieza.stl` and `receipts/pieza.prints.json`), and the `case` of its datasheet is
+from that table. What is common is in `_solido.py`: the solids (`box`, `cubo`, `ele`), the STEP with OCCT's time and
+counters fixed (`texto_step`), the mesh `measure` extracts from a STEP (`malla_de_medir`, the same bytes `measure` leaves)
 and the receipts. Everything is computed first and written at the end, each file without leaving it halfway.
 
-The `se_imprime` receipts come from `workers/pruebas/medir/_comun.py` (imported by putting `workers/pruebas`
-in `sys.path`), the same path the `medir` tests use:
+The `prints` receipts come from `workers/pruebas/medir/_comun.py` (imported by putting `workers/pruebas`
+in `sys.path`), the same path the `measure` tests use:
 
-- **Synthetic** (`recibo_sintetico`): the real `se_imprime` operation with a fake slicer and a minimal project, completed
-  as the core publishes it; `medir`'s `test_bambu_real` checks that it carries the keys of the real one. With the
-  `contexto` folders fixed and the measured times of `datos` at 0, it comes out the same on every run.
+- **Synthetic** (`recibo_sintetico`): the real `prints` operation with a fake slicer and a minimal project, completed
+  as the core publishes it; `measure`'s `test_bambu_real` checks that it carries the keys of the real one. With the
+  `context` folders fixed and the measured times of `data` at 0, it comes out the same on every run.
 - **Real** (`recibo_real`, the three in `test_parts.LAMINAN`): with Bambu Studio (`--appimage` or `BAMBU_APPIMAGE`), the
   neutral project and the real operation. Without it, the test part leaves the rest, exits with 0 and its JSON lists the
-  receipt in `no_generados` (`{ruta: motivo}`, like `ficheros_de_casos.py`): the runner leaves the case «NO CORRIDO» (not
+  receipt in `not_generated` (`{path: reason}`, like `ficheros_de_casos.py`): the runner leaves the case «NO CORRIDO» (not
   run). A `BAMBU_APPIMAGE` that is not an executable is an error (code 2, nothing written). This receipt does not come out
   the same on every run (slicing is not deterministic).
 
@@ -114,65 +114,65 @@ in `sys.path`), the same path the `medir` tests use:
 | `solido_cubo_20_malla_ajena` | The cube and the mesh of the cube of 21 | `malla-de-otro-solido` |
 | `solido_cubo_20_recibo_de_malla` | The cube, its mesh and a synthetic receipt of the mesh | `impresion-sin-malla` |
 | `solido_cubo_20_recibo_ajeno` | The cube, its mesh and a synthetic receipt of the mesh of the cube of 21 | `impresion-de-otra-malla` |
-| `solido_cubo_20_recibo_de_medir` | The cube, its mesh and the real `medir` receipt of that STEP | `recibo-de-otra-orden` |
-| `solido_malla_caja` | The 30 × 20 × 10 box with a Ø6 hole (64 sides) in `pieza.stl` (medir 0.2.0) | `malla-stl-sin-laminar` |
+| `solido_cubo_20_recibo_de_medir` | The cube, its mesh and the real `measure` receipt of that STEP | `recibo-de-otra-orden` |
+| `solido_malla_caja` | The 30 × 20 × 10 box with a Ø6 hole (64 sides) in `pieza.stl` (measure 0.2.0) | `malla-stl-sin-laminar` |
 | `solido_malla_laminado` | The same box in STL and, with Bambu Studio, the receipt of slicing that STL | `malla-stl-con-laminado` |
 | `solido_malla_abierta` | The box in STL without its first triangle (three open edges) | `malla-stl-abierta` |
 | `solido_malla_dos_cuerpos` | Two boxes in STL 10 mm apart, in a single `pieza.stl` | `malla-stl-dos-cuerpos` |
 
 ## Auxiliary files of the cases
 
-The other files named by the cases in `contracts/casos/se_imprime.json`, with the same contract (script, `generar`,
-`FICHA` with its `caso`, command `--salida DIR`; `_auxiliares.py` writes without leaving anything halfway). Each one
+The other files named by the cases in `contracts/cases/prints.json`, with the same contract (script, `generate`,
+`FICHA` with its `case`, command `--output DIR`; `_auxiliares.py` writes without leaving anything halfway). Each one
 writes the file with the name of the last part of the case's path; `test_parts.AUXILIARES` gives path → script. They are
 not in `PROBETAS`: they are not STL.
 
 | Path in the case | Script | What it is |
 |---|---|---|
-| `reglas/incoherentes.json` | `reglas_incoherentes` | Default rules with hueco_min_imprimible 0.5 > hueco_min 0.4 |
-| `reglas/hueco_min_relajado.json` | `reglas_hueco_min_relajado` | Default rules with hueco_min 0.35 (default, 0.4) |
-| `aceptados/uno.json` | `aceptados_uno` | Slices `hueco_0_38` with `--proyecto` (Bambu Studio) and accepts, with a reason, the group of its gap |
-| `proyectos/truncado.3mf` | `proyecto_truncado` | The first half of `--origen` (or of a minimal 3MF made here) |
-| `pieza.step` | `pieza_step` | ISO 10303-21 header without geometry: not a solid (`solido_no_valido`) |
-| `pieza.obj` | `pieza_obj` | A tetrahedron in Wavefront OBJ: neither STL nor STEP (`formato_no_admitido`) |
-| `proyectos/dos_objetos.3mf` | `proyecto_dos_objetos` | Minimal 3MF (always the same bytes) with two `<item>` and two objects: it opens, but is not accepted |
-| `aceptados/a_medias.json` | `aceptados_a_medias` | The first half of a well-formed accepted file with one entry |
-| `proyectos/dos_filamentos.3mf` | `proyecto_dos_filamentos` | The neutral one with the filament loaded twice (`proyecto_neutro --filamentos 2`, Bambu Studio) |
+| `rules/incoherentes.json` | `reglas_incoherentes` | Default rules with min_printable_gap 0.5 > min_gap 0.4 |
+| `rules/hueco_min_relajado.json` | `reglas_hueco_min_relajado` | Default rules with min_gap 0.35 (default, 0.4) |
+| `accepted/uno.json` | `aceptados_uno` | Slices `hueco_0_38` with `--project` (Bambu Studio) and accepts, with a reason, the group of its gap |
+| `projects/truncado.3mf` | `proyecto_truncado` | The first half of `--origin` (or of a minimal 3MF made here) |
+| `pieza.step` | `pieza_step` | ISO 10303-21 header without geometry: not a solid (`invalid_solid`) |
+| `pieza.obj` | `pieza_obj` | A tetrahedron in Wavefront OBJ: neither STL nor STEP (`unsupported_format`) |
+| `projects/dos_objetos.3mf` | `proyecto_dos_objetos` | Minimal 3MF (always the same bytes) with two `<item>` and two objects: it opens, but is not accepted |
+| `accepted/a_medias.json` | `aceptados_a_medias` | The first half of a well-formed accepted file with one entry |
+| `projects/dos_filamentos.3mf` | `proyecto_dos_filamentos` | The neutral one with the filament loaded twice (`proyecto_neutro --filaments 2`, Bambu Studio) |
 
-Those of the cases proposed to window A are in `test_parts.PROPUESTOS`, with the same contract and `"caso": null` in the
+Those of the cases proposed to window A are in `test_parts.PROPUESTOS`, with the same contract and `"case": null` in the
 datasheet until their cases enter the table (then they move to `AUXILIARES`). The cases and their test against the
 operation: `Propuestos` in `workers/pruebas/se_imprime/test_contrato.py`.
 
 | Path in the case | Script | What it is |
 |---|---|---|
-| `proyectos/escalado.3mf` | `proyecto_escalado` | Minimal 3MF (always the same bytes) with an object made of one component and its `<item>` at scale 2: it opens, but is not accepted |
+| `projects/escalado.3mf` | `proyecto_escalado` | Minimal 3MF (always the same bytes) with an object made of one component and its `<item>` at scale 2: it opens, but is not accepted |
 
 All at once (those in `AUXILIARES` and those in `PROPUESTOS`), with the paths of the table, and the neutral project in
-`proyecto.3mf`:
+`project.3mf`:
 
 ```
-python test_parts/ficheros_de_casos.py --salida <base> [--appimage RUTA]
+python test_parts/ficheros_de_casos.py --output <base> [--appimage PATH]
 ```
 
 It is the only route: the case runner and the tests in `workers/pruebas/se_imprime` use it (each case's base = this
-+ `python test_parts/<probeta>.py --salida <base>`). It prints `{"base", "ficheros": {ruta relativa: sha256},
-"no_generados": {ruta relativa: motivo}, "bambu_studio", "perfiles"}`. Without Bambu Studio (neither `--appimage` nor
-`BAMBU_APPIMAGE`) it does not make `proyecto.3mf`, `aceptados/uno.json` or `proyectos/dos_filamentos.3mf` (they come out
-in `no_generados`; if they were already there, they are not touched) and exits with 0; a `BAMBU_APPIMAGE` that is not an
++ `python test_parts/<test_part>.py --output <base>`). It prints `{"base", "files": {relative path: sha256},
+"not_generated": {relative path: reason}, "bambu_studio", "profiles"}`. Without Bambu Studio (neither `--appimage` nor
+`BAMBU_APPIMAGE`) it does not make `project.3mf`, `accepted/uno.json` or `projects/dos_filamentos.3mf` (they come out
+in `not_generated`; if they were already there, they are not touched) and exits with 0; a `BAMBU_APPIMAGE` that is not an
 executable, or any other error, gives a message on stderr, code 2
 and the base as it was (everything is done in a temporary folder inside the base and moved at the end). Each run redoes
-everything: same bytes except `aceptados/uno.json`, which is sliced again with that run's `proyecto.3mf` (slicing is not
-deterministic; the neutral one is, with the same Bambu Studio). `proyectos/truncado.3mf` always comes from the minimal
+everything: same bytes except `accepted/uno.json`, which is sliced again with that run's `project.3mf` (slicing is not
+deterministic; the neutral one is, with the same Bambu Studio). `projects/truncado.3mf` always comes from the minimal
 3MF, not from the neutral one: same bytes on every machine, so the case is the same job; cutting the neutral one also
-gives `proyecto_invalido` (checked in `test_bambu_real`).
+gives `invalid_project` (checked in `test_bambu_real`).
 
-## `encaja` test parts (`ENCAJA`): the knee
+## `fits` test parts (`ENCAJA`): the knee
 
-One per case in `contracts/casos/encaja.json`. Each one leaves in the folder the assembly (`conjunto.json`), its STEPs
-(`piezas/`, in each part's print coordinate system) and the servo's datasheet (`fichas/xl330-m288-t.json`, the repo's
+One per case in `contracts/cases/fits.json`. Each one leaves in the folder the assembly (`assembly.json`), its STEPs
+(`parts/`, in each part's print coordinate system) and the servo's datasheet (`datasheets/xl330-m288-t.json`, the repo's
 bytes): what its case's request names (the base is `_rodilla.PETICION`; `dos-piezas-sanas`, `cabeza-sobre-un-componente`,
 `agujero-de-paso-declarado`, `salida-del-servo-contra-sus-tornillos`, `cabeza-contra-la-pieza-donde-rosca` and
-`solido-sin-pasar` change `solidos`/`fichas`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters
+`solido-sin-pasar` change `solids`/`datasheets`). They do not need Bambu Studio. The STEPs carry OCCT's time and counters
 fixed (`_solido.texto_step`): same bytes on every run.
 
 `_rodilla.py` is the parametric knee: each dimension is a named field of `Rodilla` (thigh, tibia, screws), with the
@@ -182,7 +182,7 @@ change a field (`replace(SERIE, puente_y=(8, 12))`) or a value of the assembly. 
 x ∈ [−9, 9], y ∈ [−9, 46], z ∈ [−25.5; 9.5]) and volume against the formula calculation (2 387.31 and 5 149.41 mm³).
 
 **Change to the design of brief C3b** (30-11-2026, pending review by Ale). The design as it was
-(`DISENO_DEL_ENCARGO` with `montaje_del_encargo()`), run with `encaja`: `choque_montado`, the tibia with the heads of
+(`DISENO_DEL_ENCARGO` with `montaje_del_encargo()`), run with `fits`: `collision_when_assembled`, the tibia with the heads of
 frente_1 and frente_2 (0.017 mm³ each: the Ø18 front disc reaches r = 9 and the assumed Ø4 head starts at
 r = 10.97 − 2 = 8.97, from z = 6.0 to 7.6, inside the arm, z ≥ 6.5); on rotating, a clash at ±5° (1.58 mm³: the 12 mm
 bar is tangent to those heads at 0°) and free only at 0°; and the `tibia_al_servo` step clashes with them at 0.5 mm.
@@ -192,123 +192,123 @@ r = 8.5 to 13.5 up to z = 8.1 (`rebaje_r`, `rebaje_z1`: the heads rotate inside 
 above) and the thigh screws after the tibia (`montaje()`). Checked that each part is needed: with the recess and the new
 order but the Ø18 disc, the thigh screws clash with the tibia at 1.5 mm when taken out; with disc and recess but the
 brief's order, `tibia_al_servo` clashes with frente_1 at 1 mm. With all three:
-`encaja_con_a_mirar` (only the unmeasured datasheet), free from −90° to 90°, clearance 0.5 mm, five free steps. Since
-`encaja` 0.2.0 (C3-A) it also gives two `paso_justo`: the tibia goes in at 0 mm from the plate and the thigh screws come
+`fits_with_items_to_review` (only the unmeasured datasheet), free from −90° to 90°, clearance 0.5 mm, five free steps. Since
+`fits` 0.2.0 (C3-A) it also gives two `tight_step`: the tibia goes in at 0 mm from the plate and the thigh screws come
 down at 0 mm from the front bar; the sweep goes 1.2° by 1.2° (151 angles: tip arc ≤ 1 mm) and
 `rodilla-choca-al-girar` clashes at 58.8° (free up to 57.6°).
 
 **Reviewed by the main session on 30-11-2026** [C]: the six combinations of disc, recess and order run again through
-`encaja` give the above (and with the Ø17 disc without the recess, `choque_al_girar` at 5°). The three changes stand as
+`fits` give the above (and with the Ø17 disc without the recess, `collision_when_turning` at 5°). The three changes stand as
 the test part's geometry. **This knee is not a finished design**; what is left, for the block that designs it (C9):
 - With the thigh screws after the tibia, the heads of frente_1 and frente_2 (x from 6 to 10) come down tangent to the
   x = ±6 edge of the front bar: 0 mm of clearance, and only at 0° (at any other angle the bar steps on one of the two).
-  Up to `encaja` 0.1.0 the step came out free with nothing else; since 0.2.0 it is left to review (`paso_justo`, 0 mm).
+  Up to `fits` 0.1.0 the step came out free with nothing else; since 0.2.0 it is left to review (`tight_step`, 0 mm).
   With `barra_ancho_delantera=11` the clearance of that step goes up to 0.466 mm (the recess) and the warning disappears.
 - The recess leaves the front arm at 1.4 mm of its 3 right at the root, where the servo's torque passes. Not checked
-  whether it withstands it (`aguanta`, C6).
-- `se_imprime` gives «falla» on the tibia: a 0.443 mm wall in the wedge where the recess arc cuts the bar's edge
-  (y ≈ 12, x ≈ ±5.5). On the thigh it gives a «sobra» (excess) of width 0 in layer 13, not investigated.
+  whether it withstands it (`holds`, C6).
+- `prints` gives «fails» on the tibia: a 0.443 mm wall in the wedge where the recess arc cuts the bar's edge
+  (y ≈ 12, x ≈ ±5.5). On the thigh it gives a “excess” of width 0 in layer 13, not investigated.
 - `conjunto_rodilla_cabeza_en_el_aire.py` (case `rodilla-cabeza-en-el-aire`, C3-A): `plato_1` is an M2x8 with its head
   2 mm above the front arm; counted from there it goes in the 3 mm that fit, but does not hold:
-  `tornillo_no_sujeta` («the head is 2 mm from it: it does not rest on it»).
-- `conjunto_cabeza_sobre_componente.py` (case `cabeza-sobre-un-componente`, since `encaja` 0.5.1) is not a knee: an
-  invented 44 × 24 × 1.6 mm controller board with a synthetic datasheet, all «medido», screwed onto a printed base by two
-  M2x6 whose heads rest on it. «a mirar» with two `agujero_sin_comprobar` and nothing else: the datasheet does not declare
+  `screw_does_not_clamp` («the head is 2 mm from it: it does not rest on it»).
+- `conjunto_cabeza_sobre_componente.py` (case `cabeza-sobre-un-componente`, since `fits` 0.5.1) is not a knee: an
+  invented 44 × 24 × 1.6 mm controller board with a synthetic datasheet, all «measured», screwed onto a printed base by two
+  M2x6 whose heads rest on it. «to_review» with two `hole_not_checked` and nothing else: the datasheet does not declare
   its holes. `conjunto_agujero_declarado.py` (case `agujero-de-paso-declarado`) is the same board with both holes declared
-  (a fixing with a `paso` thread, Ø2.4, «medido»): «pasa», with nothing to review.
-- `conjunto_servo_por_las_orejas.py` (case `salida-del-servo-contra-sus-tornillos`, since `encaja` 0.5.1): an invented servo
-  screwed by its two ears, whose datasheet draws a bar on its output at the height of the screw heads. `choque_al_girar`
+  (a fixing with a `through` thread, Ø2.4, «measured»): «passes», with nothing to review.
+- `conjunto_servo_por_las_orejas.py` (case `salida-del-servo-contra-sus-tornillos`, since `fits` 0.5.1): an invented servo
+  screwed by its two ears, whose datasheet draws a bar on its output at the height of the screw heads. `collision_when_turning`
   between 69° and 71.3°; by hand, the bar's side (2 mm from the axis) reaches the Ø4 head at x = 12 when 12·cos θ = 4,
   θ = 70.5°.
-- `conjunto_cabeza_contra_el_reborde.py` (case `cabeza-contra-la-pieza-donde-rosca`, since `encaja` 0.5.2): an invented tray
+- `conjunto_cabeza_contra_el_reborde.py` (case `cabeza-contra-la-pieza-donde-rosca`, since `fits` 0.5.2): an invented tray
   with a lid screwed inside it by two M2x6 that thread into the plastic. The tray's rim is 1.8 mm from the axis of `t1`,
-  0.2 mm inside its Ø4 head: `choque_montado`, 0.3758 mm³. By hand, the segment of the disc beyond 1.8 mm,
-  4·acos(0.9) − 1.8·√(4 − 1.8²) = 0.2349 mm², times 1.6 of height. Until 0.5.1 it gave «encaja».
-- `contracts/ejemplos/conjunto_rodilla.json` is the minimal knee of the operation's tests
+  0.2 mm inside its Ø4 head: `collision_when_assembled`, 0.3758 mm³. By hand, the segment of the disc beyond 1.8 mm,
+  4·acos(0.9) − 1.8·√(4 − 1.8²) = 0.2349 mm², times 1.6 of height. Until 0.5.1 it gave «fits».
+- `contracts/examples/assembly_knee.json` is the minimal knee of the operation's tests
   (`workers/pruebas/encaja/_comun.py`), not this one.
 
-**Since `encaja` 0.3.0 (brief D1)** the XL330 datasheet carries the cable zones `cable_1` and `cable_2` (x ±6.1…±9.9,
+**Since `fits` 0.3.0 (brief D1)** the XL330 datasheet carries the cable zones `cable_1` and `cable_2` (x ±6.1…±9.9,
 y −14…−4, z −23.5…−19.5; the depth behind the body, assumed) and the default knee also gives two
-`zona_supuesta_invadida`: the tibia's rear disc (Ø18, z = −25.5 to −22.5) goes 1 mm into each one,
-∫(√(81 − x²) − 4) dx from 6.1 to √65 × 1 mm = 2.895 mm³ (measured the same). Its twelve screws, `hueco_mm` 0 (all flush).
-Same verdict and code («a mirar», `encaja_con_a_mirar`).
+`assumed_zone_invaded`: the tibia's rear disc (Ø18, z = −25.5 to −22.5) goes 1 mm into each one,
+∫(√(81 − x²) − 4) dx from 6.1 to √65 × 1 mm = 2.895 mm³ (measured the same). Its twelve screws, `gap_mm` 0 (all flush).
+Same verdict and code («to_review», `fits_with_items_to_review`).
 
 - `conjunto_rodilla_zona_invadida.py` (case `rodilla-zona-invadida`): the default one with a test datasheet in which the
-  two zones go as «fuente» (source; the repo's does not change): `zona_invadida`, «tibia takes up zone cable_1 of
+  two zones go as «source» (source; the repo's does not change): `zone_invaded`, «tibia takes up zone cable_1 of
   servo_rodilla (…): 2.895 mm³ as assembled».
 - `conjunto_rodilla_horquilla.py` (case `rodilla-con-hueco`) comes from **another knee**, `_rodilla_horquilla.py`: the one
   an outside agent designed with TALOS on 1-12-2026, rebuilt with its parameters (named fields of `Horquilla`). A U-shaped
   thigh that hugs the end of the servo (3.5 mm plates at `aire_muslo` from its faces, screws frente_3/4 and trasera_3/4)
   and a fork tibia over the plate and the idler (3.5 mm arms at `aire_tibia`, chamfer |x| − y ≤ 14.6). With its
-  0.25 mm clearance: twelve `union_con_hueco` of 0.25 mm and the two cable zones invaded by the idler's arm
+  0.25 mm clearance: twelve `connection_with_gap` of 0.25 mm and the two cable zones invaded by the idler's arm
   (z = −26.25 to −22.75: 0.75 mm inside; ∫(10.6 − x) dx from 6.1 to 9.9 = 9.88 mm² × 0.75 = 7.41 mm³ each); the thigh
-  does not touch them (it ends at y = −16). `A_TOPE` (clearance 0, only in the tests): gap 0, two `paso_justo` against
+  does not touch them (it ends at y = −16). `A_TOPE` (clearance 0, only in the tests): gap 0, two `tight_step` against
   the face a screw later tightens and 9.88 mm³ per zone.
 
-**Since `encaja` 0.4.1 (brief D5b)** each connection's gap is measured with distances between what it joins, trimmed by
+**Since `fits` 0.4.1 (brief D5b)** each connection's gap is measured with distances between what it joins, trimmed by
 the head's cylinder, ordered by the geometry: in the default knee, in the fork and in the two-servo leg the gaps come out
 the same as with 0.4.0 (0; twelve of 0.25 mm in `rodilla-con-hueco`) and of the receipt only the text of
-`umbrales.hueco_union_max_mm` changes (compared receipt by receipt on 1-12-2026). `encaja` of the default knee: 4.70 s
+`thresholds.max_connection_gap_mm` changes (compared receipt by receipt on 1-12-2026). `fits` of the default knee: 4.70 s
 with 0.4.0 and 4.78 s with 0.4.1, on two cores, in the process.
 
-**Since `encaja` 0.5.0 (brief F2b)** a part can arrive in STL. Three test parts, with the mesh `medir` extracts from
+**Since `fits` 0.5.0 (brief F2b)** a part can arrive in STL. Three test parts, with the mesh `measure` extracts from
 each STEP (`_rodilla.en_stl`: 0.01 mm chord, 0.1 rad):
 
-- `conjunto_dos_piezas_stl.py` (case `dos-piezas-en-stl`): the two plates of `dos-piezas-sanas` in STL. «pasa», as in
-  STEP; of `datos` only the Ø of the four holes changes, 2.399254 instead of 2.4 (the circle fitted to the vertices and
+- `conjunto_dos_piezas_stl.py` (case `dos-piezas-en-stl`): the two plates of `dos-piezas-sanas` in STL. «passes», as in
+  STEP; of `data` only the Ø of the four holes changes, 2.399254 instead of 2.4 (the circle fitted to the vertices and
   to the midpoints of the polygon's edges: the chord shrinks it).
 - `conjunto_rodilla_muslo_stl.py` (case `rodilla-muslo-en-stl`): the default knee with the thigh in STL and the tibia in
-  STEP. «a mirar» with the same five «to review» items as in STEP; what changes is the Ø of the thigh's four holes
+  STEP. «to_review» with the same five «to review» items as in STEP; what changes is the Ø of the thigh's four holes
   (2.399254) and the first assembly step: clearance 0.499844 instead of 0.5 (0.16 µm less, within the tessellation's
   0.01 mm sag; at which point of the mesh, not checked) and the position of the minimum, 0.5 mm instead of 26.5 (the
   clearance is almost the same along the step and the minimum falls elsewhere).
 - `conjunto_rodilla_stl_abierto.py` (case `stl-abierto`): the same with the thigh without its last triangle (header
-  counter one less): `solido_ilegible` with the open edges and where.
+  counter one less): `unreadable_solid` with the open edges and where.
 
 Compared with `~/.config/talos/encargos/f2b-guiones/comparar_stl_step.py` on 2-12-2026 (outside the repo).
 
-## `simula` test parts (`SIMULA`): the knee with its measurements
+## `simulate` test parts (`SIMULA`): the knee with its measurements
 
-One per case in `contracts/casos/simula.json` (`rodilla-justa` and `rodilla-a-menos-tension` share
+One per case in `contracts/cases/simulate.json` (`rodilla-justa` and `rodilla-a-menos-tension` share
 `simula_rodilla_justa`), with what is common in `_simula.py`. Each one leaves what its case's request names (the base,
 `_simula.PETICION`): the assembly, the STEPs of `_rodilla.py`, the datasheet and the measurements
-`medidas/muslo.medir.json` and `medidas/tibia.medir.json`, which are receipts of the real `medir` operation on those same
-STEPs, validated against its contract and completed as the core publishes them (with `entradas`: that way they match
+`medidas/muslo.measure.json` and `medidas/tibia.measure.json`, which are receipts of the real `measure` operation on those same
+STEPs, validated against its contract and completed as the core publishes them (with `inputs`: that way they match
 their part by fingerprint).
 
 - The mass comes from slicing (D-047). The four in `SIMULA_LAMINAN` (`simula_rodilla`, `simula_rodilla_todo_medido`,
   `simula_rodilla_brazo_largo`, `simula_rodilla_justa`) slice thigh and tibia with Bambu Studio and the neutral project
-  (one for both) and then `medir(STEP, impresion)`; without Bambu Studio they leave the rest and list the two prints and
-  the two measurements in `no_generados`. The tests in `workers/pruebas/simula/` then complete them with the
+  (one for both) and then `measure(STEP, print_receipt)`; without Bambu Studio they leave the rest and list the two prints and
+  the two measurements in `not_generated`. The tests in `workers/pruebas/simula/` then complete them with the
   synthetic slicing
   (thigh 2.41 g, tibia 4.64 g; `_simula.sin_bambu`).
-- The others carry `medir` measurements without slicing (`medido_sin_masa`): `pieza_sin_masa` tests it and the other
+- The others carry `measure` measurements without slicing (`measured_without_mass`): `part_without_mass` tests it and the other
   rejections stop before looking at them. `simula_rodilla_medida_ajena` measures another tibia (ankle at 40 mm).
 - Loads: the 100 g foot at 42 mm (default); `brazo_largo`, 500 g at 120 mm (g·0.5·0.12 = 0.59 N·m > 0.52); `justa`,
   1100 g at 42 mm (about 0.46 N·m: between the XL330's 0.42 and 0.52 N·m at 3.7 and 5 V).
-- `simula_rodilla_todo_medido` uses `_simula.ficha_toda_medida()`: the XL330 datasheet with each value as «medido»
+- `simula_rodilla_todo_medido` uses `_simula.ficha_toda_medida()`: the XL330 datasheet with each value as «measured»
   (measured) and the note «SYNTHETIC, for testing … it was not measured», plus a declared
   centre of mass, and the mass of each screw (0.3 g). It is not a real measurement: it checks that with everything
-  measured simula can give «pasa».
-- The C0 test parts in the table (`conjunto_rodilla*.py`, `conjunto_dos_piezas.py`) were the `encaja` ones; the
-  `simula` ones are called `simula_*.py`.
+  measured simulate can give «passes».
+- The C0 test parts in the table (`conjunto_rodilla*.py`, `conjunto_dos_piezas.py`) were the `fits` ones; the
+  `simulate` ones are called `simula_*.py`.
 - `simula_pata_cadena` (case `pata-en-cadena`, C4-A): it is not the knee. Two joints in series (X axes, g −Z) with the
   knee bent to zero and loads of 20, 10, 20 and 50 g; the hip asks for more with the knee straight (≈ 0.0706 N·m) and
-  its test servo gives 0.12 N·m → `sostiene_justo`. Its three bars carry the SYNTHETIC slicing (1 g/cm³) and its
+  its test servo gives 0.12 N·m → `low_torque_margin`. Its three bars carry the SYNTHETIC slicing (1 g/cm³) and its
   datasheet is synthetic (said in each note): the case tests the search for the worst posture, not a slicing, and runs
-  without Bambu Studio. Its request names its own files (`piezas/pata_*.step`, `fichas/servo_prueba.json`).
+  without Bambu Studio. Its request names its own files (`parts/pata_*.step`, `datasheets/servo_prueba.json`).
 
-- Those that take the mass from a slicing (real or synthetic) also leave the `se_imprime` receipt each measurement was
-  made with (`recibos/*.se_imprime.json`): to publish the measurement through the core, its own is needed (D-143,
+- Those that take the mass from a slicing (real or synthetic) also leave the `prints` receipt each measurement was
+  made with (`receipts/*.prints.json`): to publish the measurement through the core, its own is needed (D-143,
   D-144).
 
-## `aguanta` test parts (`AGUANTA`): the knee with prints, measurements and loads
+## `holds` test parts (`AGUANTA`): the knee with prints, measurements and loads
 
-One per case in `contracts/casos/aguanta.json` (except `rodilla-pieza-sin-impresion` and `solido-sin-pasar`, which use
+One per case in `contracts/cases/holds.json` (except `rodilla-pieza-sin-impresion` and `solido-sin-pasar`, which use
 `aguanta_rodilla_sintetica`); what is common in `_aguanta.py`. Each one leaves the assembly, its STEPs, the XL330
-datasheet, the `se_imprime` (`recibos/`) and `medir` (`medidas/`) receipts of thigh and tibia, and the loads file and
-the receipt (`recibos/simula.json`) of `simula`
-(`cargas.json`) run in the process on those same files. The base request is `_aguanta.PETICION`.
+datasheet, the `prints` (`receipts/`) and `measure` (`medidas/`) receipts of thigh and tibia, and the loads file and
+the receipt (`receipts/simulate.json`) of `simulate`
+(`loads.json`) run in the process on those same files. The base request is `_aguanta.PETICION`.
 
 - **The default knee does not withstand it** (`aguanta_rodilla_de_serie`, case `rodilla-de-serie`): with the locking
   torque (0.52 N·m) the tibia's front arm, standing (the layers across the bar: allowable 4.875 MPa) and with 1.4 mm in
@@ -321,20 +321,20 @@ the receipt (`recibos/simula.json`) of `simula`
   the tibia is printed lying down (`TUMBADA`: its layers parallel to the arms) and solid (100 % infill). The bridge
   between the two arms
   is 6 mm (4 in the default one): with 4, the locking torque breaks it between layers (0.80; it is
-  `aguanta_rodilla_puente_fino`), and up to `aguanta` 0.4.0 nobody looked at it. It gives «a mirar» with
-  safety factor 1.15 (synthetic; 1.33 up to `aguanta` 0.3.0, without counting the corner of the arm with the disc; the
-  joint's torque goes whole through the output arm: C6-A2). It has not been run through `encaja` in the table (without
+  `aguanta_rodilla_puente_fino`), and up to `holds` 0.4.0 nobody looked at it. It gives «to_review» with
+  safety factor 1.15 (synthetic; 1.33 up to `holds` 0.3.0, without counting the corner of the arm with the disc; the
+  joint's torque goes whole through the output arm: C6-A2). It has not been run through `fits` in the table (without
   the recess and without the two upper screws, the heads that required it are no longer there).
-- Prints: `sintetico` (a `se_imprime` receipt with the fake slicer and the `impresion` block completed with the settings
-  of the real Bambu Studio receipt, `AJUSTES`; its `origen` says so) or `laminado` (real Bambu Studio; the tibia with
+- Prints: `sintetico` (a `prints` receipt with the fake slicer and the `print_settings` block completed with the settings
+  of the real Bambu Studio receipt, `AJUSTES`; its `origin` says so) or `slicing` (real Bambu Studio; the tibia with
   `sparse_infill_density` = 100 %). Only `aguanta_rodilla_sana` slices (`AGUANTA_LAMINAN`): without Bambu Studio it
-  leaves assembly, STEPs and datasheet and lists the rest in `no_generados`; the tests in workers/ complete the
+  leaves assembly, STEPs and datasheet and lists the rest in `not_generated`; the tests in workers/ complete the
   folder with `_aguanta.sin_bambu`.
 
-- **Since `aguanta` 0.2.1 (brief D5b)**: the thigh of the default knee (and of the sound one) has a single load point and
+- **Since `holds` 0.2.1 (brief D5b)**: the thigh of the default knee (and of the sound one) has a single load point and
   the locking torque passes through it on its way to the servo (the base): it no longer «only carries its weight», it is
-  `pieza_sin_sujecion` with 0.478 N·m in `bloqueo_rodilla` (before, 0.000147 N·m of holding). The message also says
-  «sections calculated in 1 of 2 parts; not calculated: muslo» (the thigh) and `datos.secciones_por_pieza` the reason.
+  `part_not_held_anywhere` with 0.478 N·m in `stall_rodilla` (before, 0.000147 N·m of holding). The message also says
+  «sections calculated in 1 of 2 parts; not calculated: muslo» (the thigh) and `data.sections_by_part` the reason.
   Verdict, code and safety factors of the connections and of the tibia, the same (compared receipt by receipt on 1-12-2026).
 
 | Test part | What changes | Case |
@@ -346,12 +346,12 @@ the receipt (`recibos/simula.json`) of `simula`
 | `aguanta_rodilla_capas_en_contra` | the sound one with the tibia standing (default placement) | `rodilla-capas-en-contra` |
 | `aguanta_rodilla_tornillo_al_borde` | 19 mm thigh: frente_3 and frente_4 1.5 mm from the edge | `rodilla-tornillo-al-borde` |
 | `aguanta_rodilla_material_raro` | the tibia in «ABS» (synthetic receipt) | `rodilla-material-desconocido` |
-| `aguanta_rodilla_cargas_ajenas` | loads and `simula` receipt of the same knee with the 200 g foot | `rodilla-cargas-ajenas` |
+| `aguanta_rodilla_cargas_ajenas` | loads and `simulate` receipt of the same knee with the 200 g foot | `rodilla-cargas-ajenas` |
 | `aguanta_rodilla_cargas_rotas` | loads cut in half | `cargas-rotas` |
-| `aguanta_rodilla_cargas_movidas` | a `punto_mm` moved 0.01 mm | `cargas-que-no-cuadran` |
+| `aguanta_rodilla_cargas_movidas` | a `point_mm` moved 0.01 mm | `cargas-que-no-cuadran` |
 | `aguanta_rodilla_cargas_retocadas` | the default one with forces, moments and locking torque × 0.2 (D-065) | `cargas-retocadas` |
-| `aguanta_rodilla_materiales_rotos` | and `materiales/rotos.json`, with a value without a source | `materiales-sin-fuente` |
-| `aguanta_rodilla_materiales_propios` | the layers-against one and `materiales/propios.json`, with ten times the datasheet's strength | `materiales-de-quien-pide` |
+| `aguanta_rodilla_materiales_rotos` | and `materials/rotos.json`, with a value without a source | `materiales-sin-fuente` |
+| `aguanta_rodilla_materiales_propios` | the layers-against one and `materials/propios.json`, with ten times the datasheet's strength | `materiales-de-quien-pide` |
 | `aguanta_brazos_estrechos` | the sound one with the tibia's arms at 10.6 mm: by finite elements, 0.97 | `brazos-estrechos` |
 | `aguanta_lengueta` | the tibia is an 18 × 2 mm tongue with a hub and 1 kg: by finite elements, 0.20 | `lengueta-entre-tornillos` |
 | `aguanta_placa_con_agujero` | a 20 × 3 mm plate with a Ø8 hole pulled with 9 kg (textbook case) | `placa-con-agujero` |
@@ -363,24 +363,24 @@ the receipt (`recibos/simula.json`) of `simula`
 The four in the middle are from brief C12 and the last three, from C13: parts where a hole, a corner, a gap or an arm
 governs. Their shapes are in `_aguanta_formas.py`, with others only the tests in workers/ use.
 
-## The leg with two servos in the thigh (`_pata_dos_servos.py`, brief D2): `conjunto_`, `simula_` and `aguanta_pata_dos_servos`
+## The leg with two servos in the thigh (`_pata_dos_servos.py`, brief D2): `assembly_`, `simula_` and `aguanta_pata_dos_servos`
 
-It is not the knee. Hip (the base) —`cadera_cabeceo`, `servo_cadera` with **`actuador_cuerpo_en: hijo`** (the output
+It is not the knee. Hip (the base) —`cadera_cabeceo`, `servo_cadera` with **`actuator_body_on: child`** (the output
 screwed to the hip, the body to the thigh)→ thigh (plate under the bodies of the two servos, parallel axes along +Y and
 42 mm apart) —`rodilla`, `servo_rodilla` with the body in the parent→ tibia with the «pie» (foot) load of 100 g at 42 mm
 from the knee. Gravity −Z; with the joints at zero the leg is straight and horizontal towards +X and every centre of
 mass falls at z = 0: the hip asks for g·Σ m·x of what hangs and the knee g·Σ m·(x − 42) (the load alone at the hip,
 0.1 × 9.80665 × 0.084 = 0.08238 N·m). CadQuery boxes with Ø2.4 holes and eight declared M2x6 of 0.3 g; the servo is
-SYNTHETIC (`fichas/servo_pata.json`, all «medido» with the note that says so: body 20 × 10 × 10 asymmetric in x so that
+SYNTHETIC (`datasheets/servo_pata.json`, all «measured» with the note that says so: body 20 × 10 × 10 asymmetric in x so that
 it can be seen rotating, Ø8 disc, 10 g, 0.5 N·m); the prints, synthetic (`_aguanta.impresion_sintetica`) and the
-measurements, real `medir` with them. Nothing slices: it runs without Bambu Studio. Case `pata-dos-servos` in the three
-tables: `encaja` «pasa» (no clashes from −90° to 90° in both joints), `simula` «sostiene» (hip 0.0886 N·m, 5.64×)
-and `aguanta` `seccion_no_aguanta` (the tibia between its two screws, which take the knee's locking torque with 83 N
+measurements, real `measure` with them. Nothing slices: it runs without Bambu Studio. Case `pata-dos-servos` in the three
+tables: `fits` «passes» (no clashes from −90° to 90° in both joints), `simulate` «enough_torque» (hip 0.0886 N·m, 5.64×)
+and `holds` `section_does_not_hold` (the tibia between its two screws, which take the knee's locking torque with 83 N
 each: 0.116, calculated since 0.4.0; the torque also reaches, by D-062, the hip's 2.5 mm plate: bearing 0.266).
 `_rodilla.desde_la_tibia` describes the knee standing (base the tibia, servo body in the
 child) for the invariance tests.
-Since `aguanta` 0.2.1 (brief D5b), the hip (the base, a single load point) says it is the base and the torque that
-passes through its section (0.547 N·m in `bloqueo_rodilla`; before it said 0.089 N·m, the holding one), and the message,
+Since `holds` 0.2.1 (brief D5b), the hip (the base, a single load point) says it is the base and the torque that
+passes through its section (0.547 N·m in `stall_rodilla`; before it said 0.089 N·m, the holding one), and the message,
 «sections calculated in 2 of 3 parts; not calculated: cadera». Same verdict, code and safety factor (0.266).
 
 ## Neutral project
@@ -389,7 +389,7 @@ passes through its section (0.547 N·m in `bloqueo_rodilla`; before it said 0.08
 `experiments/proyecto-neutro/`, same command and same JSON). Standard library only. The AppImage's path arrives through
 `--appimage` or `BAMBU_APPIMAGE`; Bambu Studio is launched with HOME, XDG_*, TMPDIR and `--datadir` in the working folder
 and without DISPLAY. From Python: `proyecto_neutro.generar(appimage, salida, **opciones) -> dict`.
-`--filamentos N` (default 1) loads the filament N times: a project of N identical filaments.
+`--filaments N` (default 1) loads the filament N times: a project of N identical filaments.
 When it finishes, the working folder is deleted: first the AppImage's process group is given up to 3 s to exit (its FUSE
 process unmounts the image, mounted at `trabajo/tmp/.mount_*`), whatever remains under the folder is unmounted
 (`/proc/self/mountinfo`, `fusermount -u -z`) and the deletion is retried for up to 5 s; if something still remains, it

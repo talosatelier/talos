@@ -1,0 +1,14 @@
+{
+ "conjunto": "conjunto.json",
+ "solidos": [
+  "piezas/muslo.step",
+  "piezas/tibia.step"
+ ],
+ "fichas": [
+  "fichas/xl330-m288-t.json"
+ ],
+ "medidas": [
+  "recibos/muslo.medir.json",
+  "recibos/tibia.medir.json"
+ ]
+}

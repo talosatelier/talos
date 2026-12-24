@@ -1,5 +1,5 @@
 """Leer y escribir el proyecto 3MF de Bambu Studio: sus ajustes, los que pone su objeto o su placa, los cambios
-`clave=valor`, y la copia con las piezas STL metidas como partes de su único objeto, en el sitio de ese objeto."""
+`key=value`, y la copia con las piezas STL metidas como partes de su único objeto, en el sitio de ese objeto."""
 
 from __future__ import annotations
 
@@ -70,8 +70,8 @@ def ajustes_proyecto(proyecto: Path) -> dict:
 def ajustes_objeto_proyecto(proyecto: Path, cfg: dict | None = None) -> dict:
     """Ajustes que el objeto del proyecto (<object> de Metadata/model_settings.config) y su placa (<plate>) ponen por
     encima de los globales de project_settings.config (en Bambu Studio: clic derecho en el objeto → añadir ajuste).
-    {"objeto": {clave: valor}, "placa": {clave: valor}} con las claves que también son ajustes globales (esas anulan
-    al global para la pieza); "objeto_otros": los demás metadatos del objeto salvo el nombre (p. ej. `extruder`).
+    {"object": {clave: valor}, "plate": {clave: valor}} con las claves que también son ajustes globales (esas anulan
+    al global para la pieza); "object_others": los demás metadatos del objeto salvo el nombre (p. ej. `extruder`).
     ProyectoNoAdmitido si el proyecto tiene más de un objeto o de un <item>: la pieza se mete en EL objeto."""
     proyecto = Path(proyecto)
     cfg = cfg if cfg is not None else ajustes_proyecto(proyecto)
@@ -87,15 +87,15 @@ def ajustes_objeto_proyecto(proyecto: Path, cfg: dict | None = None) -> dict:
     if items > 1 or objetos > 1:
         raise ProyectoNoAdmitido(f"{proyecto.name} has {items} <item> and {objetos} objects on the plate: not "
                                  "supported yet (the part is put into the only object of the project)")
-    out = {"objeto": {}, "placa": {}, "objeto_otros": {}}
+    out = {"object": {}, "plate": {}, "object_others": {}}
     m = re.search(_CABECERA_OBJETO, ms, re.S)
     for k, v in _META.findall(m.group(1) if m else ""):
         if k != "name":
-            out["objeto" if k in cfg else "objeto_otros"][k] = html.unescape(v)
+            out["object" if k in cfg else "object_others"][k] = html.unescape(v)
     m = re.search(_PLACA, ms, re.S)
     for k, v in _META.findall(re.sub(r"<model_instance>.*?</model_instance>", "", m.group(1), flags=re.S) if m else ""):
         if k in cfg:
-            out["placa"][k] = html.unescape(v)
+            out["plate"][k] = html.unescape(v)
     return out
 
 
@@ -123,7 +123,7 @@ def _numero_o_si_no(v) -> bool:
 
 
 def aplicar_cambios(cfg: dict, cambios: dict | None, fijas=()) -> tuple:
-    """(ajustes con los cambios, {clave: {"proyecto", "nuevo"}}). En una clave de lista, un texto «a,b,…» con tantos
+    """(ajustes con los cambios, {clave: {"project", "new"}}). En una clave de lista, un texto «a,b,…» con tantos
     valores como la lista, o uno solo, que vale para todas sus posiciones (las variantes de boquilla). Una clave cuyo
     valor en el proyecto es un número (o lista de números, o porcentaje; también 0 o 1) no admite un valor que no es
     número ni «true»/«false»: CambioInvalido antes de lanzar Bambu Studio (con «abc» revienta, también en
@@ -155,7 +155,7 @@ def aplicar_cambios(cfg: dict, cambios: dict | None, fijas=()) -> tuple:
                 raise CambioInvalido(f"{k}: {len(partes)} values for a list of {len(antes)} in the project")
             v = partes
         nuevo[k] = v
-        detalle[k] = {"proyecto": antes, "nuevo": v}
+        detalle[k] = {"project": antes, "new": v}
     return nuevo, detalle
 
 
@@ -300,8 +300,8 @@ def volumen_util(maquina: dict) -> dict:
     alto = float(maquina["printable_height"])
     alto_ext = [float(a) for a in maquina.get("extruder_printable_height", [])]
     excluida = maquina.get("bed_exclude_area", [])
-    return {"cama_xy": area, "extrusores_xy": por_ext, "alto": alto, "alto_extrusores": alto_ext,
-            "excluida": excluida}
+    return {"bed_xy": area, "extruders_xy": por_ext, "height": alto, "extruders_height": alto_ext,
+            "excluded": excluida}
 
 
 def caja_en_cama(cfg: dict, piezas: list, desplaza) -> list:
@@ -317,14 +317,14 @@ def caja_en_cama(cfg: dict, piezas: list, desplaza) -> list:
         vol = volumen_util(cfg)
     except (KeyError, ValueError, TypeError, IndexError) as e:
         raise ProyectoInvalido(f"the project does not have a readable bed (printable_area, printable_height): {e}") from e
-    cx0, cx1, cy0, cy1 = vol["cama_xy"]
+    cx0, cx1, cy0, cy1 = vol["bed_xy"]
     fuera = []
     if lo[0] < cx0 - TOL_CAMA or hi[0] > cx1 + TOL_CAMA:
         fuera.append(f"x {lo[0]:.1f}…{hi[0]:.1f} mm (bed {cx0:g}…{cx1:g})")
     if lo[1] < cy0 - TOL_CAMA or hi[1] > cy1 + TOL_CAMA:
         fuera.append(f"y {lo[1]:.1f}…{hi[1]:.1f} mm (bed {cy0:g}…{cy1:g})")
-    if hi[2] > vol["alto"] + TOL_CAMA:
-        fuera.append(f"height {hi[2]:.1f} mm (maximum {vol['alto']:g})")
+    if hi[2] > vol["height"] + TOL_CAMA:
+        fuera.append(f"height {hi[2]:.1f} mm (maximum {vol['height']:g})")
     if fuera:
         raise PiezaNoCabe(", ".join(n for n, _ in piezas) + " does not fit on the bed of the project placed where its "
                           "object is (it is not moved): " + "; ".join(fuera))

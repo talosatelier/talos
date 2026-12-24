@@ -1,13 +1,13 @@
 // Capturas de las pantallas principales en inglés y en español, en claro y en oscuro, para mirar el texto de cada idioma
 // (que cabe, que no queda nada en el otro). Solo cuando se piden; no comparan nada:
-//   TALOS_CAPTURAS=<carpeta> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-idioma
+//   TALOS_SCREENSHOTS=<carpeta> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-idioma
 import type { Page } from '@playwright/test'
 import { test, trasPrimeraImagen } from './ayuda.ts'
 import { permiso, ponerPuenteAgentes } from './puente-agentes.ts'
 import { ESPACIO_FALSO, ponerPuenteFalso } from './puente-ajustes.ts'
 import type { OpcionesPega } from '../puente-agentes-pega.ts'
 
-const salida = process.env.TALOS_CAPTURAS
+const salida = process.env.TALOS_SCREENSHOTS
 const minuto = 60_000
 // Lo que escriben la persona y el agente va tal cual (es suyo): aquí, en el idioma de la captura.
 const CHARLA = {
@@ -22,7 +22,7 @@ const vivos = (idioma: 'es' | 'en'): OpcionesPega => ({
       perfil: 'Probador', estado: 'trabajando', creada: Date.now() - 72_000, coste: 0.42, sueltos: [
         { tipo: 'persona.mensaje', texto: CHARLA[idioma].persona, fotos: 0, t: Date.now() - 72_000 },
         { tipo: 'agente.inicio', modelo: 'claude-opus-5-5', herramientas: [], mcp: [], skills: [], t: Date.now() - 71_000 },
-        { tipo: 'agente.usa_herramienta', id: 'a', nombre: 'Read', entrada: '{"file_path":"fichas/servo_demo.json"}', t: Date.now() - 70_000 },
+        { tipo: 'agente.usa_herramienta', id: 'a', nombre: 'Read', entrada: '{"file_path":"datasheets/servo_demo.json"}', t: Date.now() - 70_000 },
         { tipo: 'agente.resultado', id: 'a', error: false, contenido: '{"ancho_mm": 22.8}', recortado: false, t: Date.now() - 69_000 },
         { tipo: 'agente.texto', texto: CHARLA[idioma].agente, t: Date.now() - 60_000 },
         { tipo: 'agente.contexto', usado: 41000, maximo: 200000, t: Date.now() - 60_000 },
@@ -33,7 +33,7 @@ const vivos = (idioma: 'es' | 'en'): OpcionesPega => ({
 
 for (const { idioma, locale } of [{ idioma: 'en', locale: 'en-US' }, { idioma: 'es', locale: 'es-ES' }] as const) {
   test.describe(`capturas en ${idioma}`, () => {
-    test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+    test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
     test.use({ locale })
     for (const tema of ['claro', 'oscuro'] as const) {
       test(`pantallas principales en ${idioma}, ${tema}`, async ({ page, abrir }) => {

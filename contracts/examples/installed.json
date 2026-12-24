@@ -1,0 +1,8 @@
+{
+  "format": "talos-installed/1",
+  "package": "0123456789abcdef",
+  "version": "0.1.0",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "environment": "fedcba9876543210",
+  "bambu": "/opt/bambu/Bambu_Studio.AppImage"
+}

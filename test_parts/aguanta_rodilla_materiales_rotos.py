@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probeta de aguanta (materiales-sin-fuente): la rodilla sana y una tabla de materiales (`materiales/rotos.json`) cuyo PLA no dice de
+"""Probeta de aguanta (materiales-sin-fuente): la rodilla sana y una tabla de materiales (`materials/rotos.json`) cuyo PLA no dice de
 dónde sale su resistencia entre capas.
 
-Uso: python test_parts/aguanta_rodilla_materiales_rotos.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_materiales_rotos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,19 +21,19 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_materiales_rotos",
-    "que_prueba": "A materials table with a value that has no source.",
-    "cotas": dict(R.cotas(PA.SANA), dato_sin_fuente="PLA.traccion_z_mpa"),
-    "caso": "materiales-sin-fuente",
+    "name": "aguanta_rodilla_materiales_rotos",
+    "what_it_tests": "A materials table with a value that has no source.",
+    "upper_bounds": dict(R.cotas(PA.SANA), dato_sin_fuente="PLA.tensile_strength_z_mpa"),
+    "case": "materiales-sin-fuente",
 }
-ROTOS = "materiales/rotos.json"
+ROTOS = "materials/rotos.json"
 
 
 def _rotos() -> bytes:
     import json
     from talos_trabajadores.aguanta import materiales as MA
     _, tabla = MA.leer(None)
-    del tabla["materiales"]["PLA"]["traccion_z_mpa"]["fuente"]
+    del tabla["materials"]["PLA"]["tensile_strength_z_mpa"]["source"]
     return (json.dumps(tabla, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 
 

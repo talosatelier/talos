@@ -1,5 +1,5 @@
 // Cambiar la fuerza de una simulación ya hecha sin recalcular (F1): con elasticidad lineal, la fuerza × k da tensiones y
-// desplazamientos × k. La «tal cual» sintética trae `presentacion.reescalar_carga = {lineal: true, min: 1, max: 50}`
+// desplazamientos × k. La «tal cual» sintética trae `presentation.rescale_load = {lineal: true, min: 1, max: 50}`
 // (como la copia de la garra de F1); la de la tapa sin presentación, no. Contra el servidor de pega y contra el servicio
 // «a voluntad» (malo.ts) para las claves mal formadas.
 import type { Page } from '@playwright/test'
@@ -117,8 +117,8 @@ test('a 20 N: el valor bajo el ratón es el doble, la escala dice el máximo rea
   const ab = await abrir(page)
   await trasPrimeraImagen(page)
   await abrirSim(page, 'tapa_tal_cual')
-  const j = JSON.parse(readFileSync(join(ab.proyecto, 'simulaciones/tapa_tal_cual/simulacion.json'), 'utf8'))
-  const [vm, de] = j.campos as { max: number; min: number; tope_escala?: number }[]
+  const j = JSON.parse(readFileSync(join(ab.proyecto, 'simulations/tapa_tal_cual/simulation.json'), 'utf8'))
+  const [vm, de] = j.fields as { max: number; min: number; scale_cap?: number }[]
   // Sin aristas (negras, justo en los vértices), sin el contorno gris de la forma sin deformar (pasa por encima al
   // deformarse más) y en «color exacto»: el píxel de un vértice es el color de su valor.
   await page.locator('[data-hace="aristas-de-la-malla"]').click()
@@ -143,12 +143,12 @@ test('a 20 N: el valor bajo el ratón es el doble, la escala dice el máximo rea
   await expect(casilla(page)).toHaveValue('20')
   await expect(etiquetaCarga(page)).toHaveText('20 N')
   await expect(page.locator('[data-valor-aqui]')).toHaveText(`Aquí: ${cifras(v.valor * 2)} MPa (vértice más cercano)`)
-  await expect(page.locator('[data-escala-texto]')).toHaveText(`tope ${cifras(vm!.tope_escala!)} · máximo real ${cifras(vm!.max * 2)} MPa`)
+  await expect(page.locator('[data-escala-texto]')).toHaveText(`tope ${cifras(vm!.scale_cap!)} · máximo real ${cifras(vm!.max * 2)} MPa`)
   await expect(page.locator('[data-titulo-en-visor]')).toContainText(`(desplazamiento real máx. ${cifras(de!.max * 2)} mm)`)
   expect((await abierta(page))!.exageracion, 'la exageración no cambia').toBe(exAntes)
   expect(await desplazamientoPorExageracion(page), 'la deformada se mueve k veces más').toBeCloseTo(2, 4)
   // La escala de colores no se mueve: el vértice se pinta con el color de su valor × 2 en la escala de siempre.
-  const esperado = colorDeEscala(v.valor * 2, Math.fround(vm!.min), vm!.tope_escala!).map((c) => Math.round(c * 255))
+  const esperado = colorDeEscala(v.valor * 2, Math.fround(vm!.min), vm!.scale_cap!).map((c) => Math.round(c * 255))
   const visto = await visor<number[]>(page, 'colorEn', v.x, v.y)
   expect(Math.max(...[0, 1, 2].map((i) => Math.abs(visto[i]! - esperado[i]!))), `visto ${visto}, esperado ${esperado}, antes ${colorAntes}`).toBeLessThanOrEqual(3)
   expect(visto).not.toEqual(colorAntes)
@@ -298,7 +298,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(() => borrarCarpeta(carpeta))
 
-const talCual = (r: Respuestas) => r.simulaciones!.banco.simulaciones.find((s: any) => s.id === 'tapa_tal_cual')
+const talCual = (r: Respuestas) => r.simulaciones!.banco.simulations.find((s: any) => s.id === 'tapa_tal_cual')
 function copia(cambia: (r: Respuestas) => void): Respuestas {
   const r = structuredClone({ ...base, mallas: {}, datos: {} }) as Respuestas
   r.mallas = base.mallas
@@ -309,19 +309,19 @@ function copia(cambia: (r: Respuestas) => void): Respuestas {
 
 /** Sin la clave, o mal formada: el motivo que se espera en la consola (null: sin la clave, nada). */
 const VARIANTES: [string, (r: Respuestas) => void, RegExp | null][] = [
-  ['sin la clave', (r) => { delete talCual(r).presentacion.reescalar_carga }, null],
-  ['min > max', (r) => { talCual(r).presentacion.reescalar_carga = { lineal: true, min: 60, max: 50 } }, /«min» \(60\) no es menor que «max» \(50\)/],
-  ['negativos', (r) => { talCual(r).presentacion.reescalar_carga = { lineal: true, min: -50, max: -1 } }, /«min» tiene que ser mayor que 0/],
-  ['lineal: false', (r) => { talCual(r).presentacion.reescalar_carga = { lineal: false, min: 1, max: 50 } }, /«lineal» no es true/],
-  ['texto', (r) => { talCual(r).presentacion.reescalar_carga = 'de 1 a 50 N' }, /«reescalar_carga» no es un objeto/],
+  ['sin la clave', (r) => { delete talCual(r).presentation.rescale_load }, null],
+  ['min > max', (r) => { talCual(r).presentation.rescale_load = { linear: true, min: 60, max: 50 } }, /«min» \(60\) no es menor que «max» \(50\)/],
+  ['negativos', (r) => { talCual(r).presentation.rescale_load = { linear: true, min: -50, max: -1 } }, /«min» tiene que ser mayor que 0/],
+  ['lineal: false', (r) => { talCual(r).presentation.rescale_load = { linear: false, min: 1, max: 50 } }, /«linear» no es true/],
+  ['texto', (r) => { talCual(r).presentation.rescale_load = 'de 1 a 50 N' }, /«rescale_load» no es un objeto/],
   ['1e999', (r) => {
     // Tal cual por la red: JSON.parse lo lee como Infinity.
     const t = JSON.stringify(r.simulaciones!.banco)
-    expect(t.split('"reescalar_carga":{"lineal":true,"min":1,"max":50}').length).toBe(2)
-    r.simulaciones!.banco = t.replace('"reescalar_carga":{"lineal":true,"min":1,"max":50}', '"reescalar_carga":{"lineal":true,"min":1,"max":1e999}')
+    expect(t.split('"rescale_load":{"linear":true,"min":1,"max":50}').length).toBe(2)
+    r.simulaciones!.banco = t.replace('"rescale_load":{"linear":true,"min":1,"max":50}', '"rescale_load":{"linear":true,"min":1,"max":1e999}')
   }, /«max» no es un número finito/],
-  ['falta max', (r) => { talCual(r).presentacion.reescalar_carga = { lineal: true, min: 1 } }, /falta «max»/],
-  ['dos cargas', (r) => { const s = talCual(r); s.cargas = [s.cargas[0], { ...s.cargas[0], punto: [10, 0, 0] }] }, /tiene 2 cargas: solo se reescala con una/],
+  ['falta max', (r) => { talCual(r).presentation.rescale_load = { linear: true, min: 1 } }, /falta «max»/],
+  ['dos cargas', (r) => { const s = talCual(r); s.loads = [s.loads[0], { ...s.loads[0], point: [10, 0, 0] }] }, /tiene 2 cargas: solo se reescala con una/],
 ]
 
 for (const [nombre, romper, motivo] of VARIANTES) {
@@ -357,12 +357,12 @@ for (const [nombre, romper, motivo] of VARIANTES) {
 
 test('clave con una carga que no es una fuerza: la puerta de la lista ya aparta la simulación entera (se dice en la columna); sin control y sin excepción', async ({ page, vigilancia }) => {
   void vigilancia
-  const a = await abrirContraMalo(page, { r: copia((r) => { talCual(r).cargas[0].tipo = 'presion' }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { talCual(r).loads[0].type = 'presion' }) })
   try {
     await trasPrimeraImagen(page)
     await desplegarSimulaciones(page)
     await columna(page).locator('[data-hace="ver-no-leidas"]').click()
-    await expect(columna(page).locator('[data-simulacion-rara="cargas[0].tipo"]')).toContainText('«tapa_tal_cual»')
+    await expect(columna(page).locator('[data-simulacion-rara="loads[0].type"]')).toContainText('«tapa_tal_cual»')
     await expect(columna(page).locator('button[data-simulacion="tapa_tal_cual"]')).toHaveCount(0)
     await expect(page.locator('[data-hace^="fuerza"]')).toHaveCount(0)
   } finally {

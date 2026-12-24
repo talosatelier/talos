@@ -1,4 +1,4 @@
-//! Mete en el binario las declaraciones de `contracts/ordenes/*.json` (D-007): se descubren, no se nombran.
+//! Mete en el binario las declaraciones de `contracts/commands/*.json` (D-007): se descubren, no se nombran.
 //! Genera `$OUT_DIR/declaraciones.rs` con una lista de (nombre del fichero, contenido).
 
 use std::path::PathBuf;
@@ -7,11 +7,11 @@ fn main() {
     let raiz = PathBuf::from(
         std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"),
     );
-    let carpeta = raiz.join("../../contracts/ordenes");
+    let carpeta = raiz.join("../../contracts/commands");
     println!("cargo:rerun-if-changed={}", carpeta.display());
     let mut ficheros: Vec<PathBuf> = std::fs::read_dir(&carpeta)
         .unwrap_or_else(|e| panic!("{} cannot be read: {e}", carpeta.display()))
-        .map(|f| f.expect("entry of contracts/ordenes/").path())
+        .map(|f| f.expect("entry of contracts/commands/").path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
         .collect();
     ficheros.sort();

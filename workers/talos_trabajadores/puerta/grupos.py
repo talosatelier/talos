@@ -21,46 +21,46 @@ PASO_TOL = 0.10                   # fracción: islas «con paso regular» si cad
 PASO_ID = 2.0                     # mm: rejilla de la posición en los ids de grupo y zona (= la distancia de agrupar;
 #                                   propuesta de Claude 28-11-2026, sin confirmar por Ale)
 DESFASE = (5 ** 0.5 - 1) / 2      # como la huella canónica de B-rep: fronteras en k + 0,381966…
-ESTADOS_HUECO = {"abierto": 0, "soldado_parcial": 1, "soldado": 2}
+ESTADOS_HUECO = {"open": 0, "partly_fused": 1, "fused": 2}
 
 
 def _peor_medida(regla: str, g: dict, rep: dict) -> dict:
     """Lo que se guarda al aceptar un grupo para saber luego si ha empeorado."""
-    d = rep.get("detalle") or {}
-    out = {"medido": rep["medido"], "capas": _n_capas(g)}
-    if regla == "huecos":
-        out["estado"] = max(((h.get("detalle") or {}).get("estado") for h in g["hs"]),
+    d = rep.get("detail") or {}
+    out = {"measured": rep["measured"], "layers": _n_capas(g)}
+    if regla == "gaps":
+        out["status"] = max(((h.get("detail") or {}).get("status") for h in g["hs"]),
                             key=lambda e: ESTADOS_HUECO.get(e, 0))
-    if regla in ("detalle", "detalle_z", "sobra"):
-        out["area_mm2"] = max(((h.get("detalle") or {}).get("area_mm2") or 0.0) for h in g["hs"])
-    if regla == "paredes":
-        out["perimetros"] = d.get("perimetros_completos")
+    if regla in ("detail", "detail_z", "excess"):
+        out["area_mm2"] = max(((h.get("detail") or {}).get("area_mm2") or 0.0) for h in g["hs"])
+    if regla == "walls":
+        out["perimeters"] = d.get("complete_perimeters")
     return out
 
 
 def _firma(regla: str, g: dict, rep: dict) -> dict:
-    d = rep["detalle"] or {}
+    d = rep["detail"] or {}
     capas = _tramo_capas(_n_capas(g))
-    if regla == "paredes":
-        return {"forma": f"{d.get('forma')}, {rep['medido']} perímetros", "medida": _redondea(d.get("grosor_cad_mm"),
+    if regla == "walls":
+        return {"shape": f"{d.get('shape')}, {rep['measured']} perimeters", "measurement": _redondea(d.get("cad_thickness_mm"),
                                                                                               0.05),
-                "unidad": "mm of CAD thickness", "dura_capas": capas}
-    if regla == "huecos":
-        return {"forma": f"{d.get('estado')}, {d.get('forma')}", "medida": _redondea(d.get("ancho_hueco_mm"), 0.05),
-                "unidad": "mm of width", "dura_capas": capas}
-    if regla == "anchos":
-        return {"forma": str(rep["tipo_de_linea"]), "medida": _redondea(rep["medido"], 0.01),
-                "unidad": "mm of line width", "dura_capas": capas}
-    return {"forma": "trozo", "medida": _redondea(d.get("ancho_trozo_mm"), 0.05), "unidad": "mm of patch width",
-            "dura_capas": capas}
+                "unit": "mm of CAD thickness", "lasts_layers": capas}
+    if regla == "gaps":
+        return {"shape": f"{d.get('status')}, {d.get('shape')}", "measurement": _redondea(d.get("gap_width_mm"), 0.05),
+                "unit": "mm of width", "lasts_layers": capas}
+    if regla == "widths":
+        return {"shape": str(rep["line_type"]), "measurement": _redondea(rep["measured"], 0.01),
+                "unit": "mm of line width", "lasts_layers": capas}
+    return {"shape": "patch", "measurement": _redondea(d.get("piece_width_mm"), 0.05), "unit": "mm of patch width",
+            "lasts_layers": capas}
 
 
 def _celda(hs: list) -> list:
-    """Posición de unos hallazgos para su id: centro medio en el marco de la parte (xy; xy_cama si alguno no lo trae)
+    """Posición de unos hallazgos para su id: centro medio en el marco de la parte (xy; bed_xy_point si alguno no lo trae)
     en una rejilla de paso PASO_ID desplazada DESFASE (las fronteras caen en x/PASO_ID = k + 0,382…, no en una cota
     decimal). El punto del eje medio se mueve hasta 0,09 mm al trasladar la pieza y su centro medio hasta 0,04: con
     0,01 mm de rejilla saltaba; con PASO_ID solo si el centro cae a < 0,04 mm de una frontera."""
-    P = [h["xy"] for h in hs] if all(h.get("xy") is not None for h in hs) else [h["xy_cama"] for h in hs]
+    P = [h["xy"] for h in hs] if all(h.get("xy") is not None for h in hs) else [h["bed_xy_point"] for h in hs]
     return [math.floor(sum(p[i] for p in P) / len(P) / PASO_ID + DESFASE) for i in (0, 1)]
 
 
@@ -77,75 +77,75 @@ def _id(prefijo: str, regla: str, partes, usados: set) -> str:
 
 
 def enriquecer(res: dict) -> dict:
-    """Añade a cada hallazgo nivel, regla_nivel, grupo, familia y zona; a cada comprobación «grupos» y «familias»; al
-    recibo «zonas»; y res["puerta"] (sin aceptados aplicados: eso es evaluar())."""
+    """Añade a cada hallazgo nivel, level_rule, grupo, familia y zona; a cada comprobación «grupos» y «familias»; al
+    recibo «zonas»; y res["gate"] (sin aceptados aplicados: eso es evaluar())."""
     cab = _cab(res)
     reglas = _completas(res, cab)
-    R = {r["regla"]: r["valor"] for r in reglas}
+    R = {r["rule"]: r["value"] for r in reglas}
     U = _umbrales(res, reglas, cab)
     usados: set = set()
     for regla in REGLAS:
-        c = res["comprobaciones"].get(regla)
+        c = res["checks"].get(regla)
         if c is None:
             continue
-        hs = c["hallazgos"]
+        hs = c["findings"]
         partes: dict = {}
         for h in hs:
             partes.setdefault(_particion(regla, h, U, R), []).append(h)
         grupos = []
         for clave in sorted(partes, key=lambda k: json.dumps(k, default=str)):
-            for g in agrupar(partes[clave], max_dif_capas=1 + R["rasgo_salto_capas_max"]):
+            for g in agrupar(partes[clave], max_dif_capas=1 + R["max_feature_layer_jump"]):
                 nivel, rn = _nivel_grupo(regla, g, U, R)
                 rep = _peor(regla, g["hs"])
-                gid = _id("G", regla, [regla, g["pieza"], list(clave), g["capa_ini"], g["capa_fin"], len(g["hs"]),
+                gid = _id("G", regla, [regla, g["part"], list(clave), g["first_layer"], g["last_layer"], len(g["hs"]),
                                        _celda(g["hs"])], usados)
                 firma = _firma(regla, g, rep)
                 for h in g["hs"]:
-                    h["nivel"], h["regla_nivel"], h["grupo"] = nivel, rn, gid
-                grupos.append({"id": gid, "regla": regla, "nivel": nivel, "regla_nivel": rn, "pieza": g["pieza"],
-                               "capa_ini": g["capa_ini"], "capa_fin": g["capa_fin"], "n_hallazgos": len(g["hs"]),
-                               "firma": firma, "medido": rep["medido"], "umbral": rep["umbral"],
-                               "unidad": rep["unidad"], "xy": rep["xy"], "xy_cama": rep["xy_cama"],
-                               "capa_peor": rep["capa"], "n_capas": _n_capas(g),
-                               "peor_medida": _peor_medida(regla, g, rep), **_vista(regla, rep, U, R, cob=False),
+                    h["level"], h["level_rule"], h["group"] = nivel, rn, gid
+                grupos.append({"id": gid, "rule": regla, "level": nivel, "level_rule": rn, "part": g["part"],
+                               "first_layer": g["first_layer"], "last_layer": g["last_layer"], "n_findings": len(g["hs"]),
+                               "signature": firma, "measured": rep["measured"], "threshold": rep["threshold"],
+                               "unit": rep["unit"], "xy": rep["xy"], "bed_xy_point": rep["bed_xy_point"],
+                               "worst_layer": rep["layer"], "n_layers": _n_capas(g),
+                               "worst_measurement": _peor_medida(regla, g, rep), **_vista(regla, rep, U, R, cob=False),
                                **(_cob_agregada(g["hs"]) if regla in CON_COBERTURA else {}),
-                               "texto": _texto_medida(regla, rep, U, R, g, rn), "_hs": g["hs"]})
+                               "text": _texto_medida(regla, rep, U, R, g, rn), "_hs": g["hs"]})
         fams: dict = {}
         for g in grupos:
-            sig = [regla, g["nivel"], g["firma"]["forma"], g["firma"]["medida"], g["firma"]["dura_capas"]]
+            sig = [regla, g["level"], g["signature"]["shape"], g["signature"]["measurement"], g["signature"]["lasts_layers"]]
             fams.setdefault(json.dumps(sig, ensure_ascii=False, default=str), []).append(g)
         familias = []
         for sig, gs in fams.items():
             fid = _id("F", regla, json.loads(sig), usados)
-            rep = max(gs, key=lambda g: (g["n_hallazgos"], g["id"]))
+            rep = max(gs, key=lambda g: (g["n_findings"], g["id"]))
             for g in gs:
-                g["familia"] = fid
-            familias.append({"id": fid, "regla": regla, "nivel": gs[0]["nivel"], "regla_nivel": gs[0]["regla_nivel"],
-                             "firma": gs[0]["firma"], "n_grupos": len(gs), "n_hallazgos": sum(g["n_hallazgos"]
+                g["family"] = fid
+            familias.append({"id": fid, "rule": regla, "level": gs[0]["level"], "level_rule": gs[0]["level_rule"],
+                             "signature": gs[0]["signature"], "n_groups": len(gs), "n_findings": sum(g["n_findings"]
                                                                                               for g in gs),
-                             "representante": rep["id"], "representante_capas": f"{rep['capa_ini']}–{rep['capa_fin']}",
-                             "representante_xy": rep["xy"], "grupos": [g["id"] for g in gs],
+                             "representative": rep["id"], "representative_layers": f"{rep['first_layer']}–{rep['last_layer']}",
+                             "representative_xy": rep["xy"], "groups": [g["id"] for g in gs],
                              **({k: v for k, v in _cob_agregada([h for g in gs for h in g["_hs"]]).items()
-                                 if k in ("cobertura_min", "cobertura_mediana", "cobertura_motivo")}
+                                 if k in ("min_coverage", "median_coverage", "coverage_reason")}
                                 if regla in CON_COBERTURA else {})})
-        familias.sort(key=lambda f: (f["nivel"] != "falla", -f["n_hallazgos"], f["id"]))
-        gfam = {g["id"]: g["familia"] for g in grupos}
+        familias.sort(key=lambda f: (f["level"] != "fails", -f["n_findings"], f["id"]))
+        gfam = {g["id"]: g["family"] for g in grupos}
         for h in hs:
-            h["familia"] = gfam[h["grupo"]]
-        c["grupos"], c["familias"] = grupos, familias
-    res["zonas"] = _zonas(res, U, cab)
-    for c in res["comprobaciones"].values():
-        for g in c.get("grupos", []):
+            h["family"] = gfam[h["group"]]
+        c["groups"], c["families"] = grupos, familias
+    res["zones"] = _zonas(res, U, cab)
+    for c in res["checks"].values():
+        for g in c.get("groups", []):
             g.pop("_hs", None)
-        gz = {g["id"]: g["zona"] for g in c.get("grupos", [])}
-        for f in c.get("familias", []):
-            f["zonas"] = sorted({gz[i] for i in f["grupos"]})
-    res["puerta"] = {"version": VERSION, "procede_de": VERSION_ORIGEN, "criterio_niveles": {
-        "origen": CRITERIO_ORIGEN, "texto": CRITERIO_TEXTO,
-        "reglas": [r["regla"] for r in reglas if _de_la_puerta(r["regla"])],
-        "editadas": [c["regla"] for c in PR.cambiadas(reglas, cab, (res.get("proceso") or {}).get("sobrescritas"))
-                     if _de_la_puerta(c["regla"])],
-        "umbrales_mm": U}, "umbrales_paredes": UMBRALES_PAREDES}
+        gz = {g["id"]: g["zone"] for g in c.get("groups", [])}
+        for f in c.get("families", []):
+            f["zones"] = sorted({gz[i] for i in f["groups"]})
+    res["gate"] = {"version": VERSION, "comes_from": VERSION_ORIGEN, "level_criteria": {
+        "origin": CRITERIO_ORIGEN, "text": CRITERIO_TEXTO,
+        "rules": [r["rule"] for r in reglas if _de_la_puerta(r["rule"])],
+        "edited": [c["rule"] for c in PR.cambiadas(reglas, cab, (res.get("process") or {}).get("overwritten"))
+                     if _de_la_puerta(c["rule"])],
+        "thresholds_mm": U}, "wall_thresholds": UMBRALES_PAREDES}
     return res
 
 
@@ -197,7 +197,7 @@ def _repeticion(xy, d_isla: float) -> dict:
     C = np.array([P[ra == r].mean(0) for r in np.unique(ra)])
     n = len(C)
     if n == 1:
-        return {"islas": 1, "filas": 1, "islas_por_fila": [1], "paso_mm": None, "texto": "1 island"}
+        return {"islands": 1, "rows": 1, "islands_per_row": [1], "step_mm": None, "text": "1 island"}
     c = C - C.mean(0)
     eje = np.linalg.svd(c, full_matrices=False)[2][0]
     lo, pe = c @ eje, c @ np.array([-eje[1], eje[0]])
@@ -227,23 +227,23 @@ def _repeticion(xy, d_isla: float) -> dict:
         txt = f"{n} islands in {len(filas)} rows ({', '.join(map(str, por_fila))})"
     txt += f", pitch {_fmt(paso)} mm" if paso is not None else (", no regular pitch" if n > 2 and len(filas) < n
                                                                else "")
-    return {"islas": n, "filas": len(filas), "islas_por_fila": por_fila, "paso_mm": paso, "texto": txt}
+    return {"islands": n, "rows": len(filas), "islands_per_row": por_fila, "step_mm": paso, "text": txt}
 
 
 def _zonas(res: dict, U: dict, cab: dict) -> list:
     """Zonas = componentes conexas de grupos de cualquier comprobación y nivel con algún par de hallazgos a ≤
-    zona_distancia en planta (xy_cama) y a ≤ 1 + rasgo_salto_capas_max capas. Id por posición (partes, capas y caja
+    zone_distance en planta (bed_xy_point) y a ≤ 1 + max_feature_layer_jump capas. Id por posición (partes, capas y caja
     en la cama), no por orden. Pone «zona» en cada grupo y cada hallazgo."""
     import numpy as np
     from shapely.geometry import MultiPoint
-    grupos = [g for r in REGLAS for g in (res["comprobaciones"].get(r) or {}).get("grupos", [])]
+    grupos = [g for r in REGLAS for g in (res["checks"].get(r) or {}).get("groups", [])]
     H = [(k, h) for k, g in enumerate(grupos) for h in g["_hs"]]
     if not H:
         return []
-    D, K = U["zona_distancia"], 1 + U["rasgo_salto_capas_max"]
-    P = np.array([h["xy_cama"] for _, h in H], float)
+    D, K = U["zone_distance"], 1 + U["max_feature_layer_jump"]
+    P = np.array([h["bed_xy_point"] for _, h in H], float)
     u = _Uniones(len(grupos))
-    for i, j in _pares_cerca(P, D, np.array([h["capa"] for _, h in H], float), K):
+    for i, j in _pares_cerca(P, D, np.array([h["layer"] for _, h in H], float), K):
         u.une(H[int(i)][0], H[int(j)][0])
     miembros: dict = {}
     for k in range(len(grupos)):
@@ -255,8 +255,8 @@ def _zonas(res: dict, U: dict, cab: dict) -> list:
     usados, zonas = set(), []
     for gs in miembros.values():
         hs = [h for g in gs for h in g["_hs"]]
-        xy = np.array([h["xy_cama"] for h in hs], float)
-        zc = [h.get("z_corte", h["z"] - lh / 2) for h in hs]
+        xy = np.array([h["bed_xy_point"] for h in hs], float)
+        zc = [h.get("z_section", h["z"] - lh / 2) for h in hs]
         cama = {"x": [round(float(xy[:, 0].min()), 3), round(float(xy[:, 0].max()), 3)],
                 "y": [round(float(xy[:, 1].min()), 3), round(float(xy[:, 1].max()), 3)],
                 "z": [round(min(zc) - lh / 2, 3), round(max(zc) + lh / 2, 3)]}
@@ -273,22 +273,22 @@ def _zonas(res: dict, U: dict, cab: dict) -> list:
             lados = sorted([float(np.hypot(*(q[1] - q[0]))), float(np.hypot(*(q[2] - q[1])))], reverse=True)
         else:
             lados = [float(mp.length) if mp.geom_type == "LineString" else 0.0, 0.0]
-        capas = sorted({h["capa"] for h in hs})
-        partes = sorted({str(g["pieza"]) for g in gs})
-        cu = [c for c in (_cob(h)[0] for h in hs if h["regla"] in CON_COBERTURA) if c is not None]
+        capas = sorted({h["layer"] for h in hs})
+        partes = sorted({str(g["part"]) for g in gs})
+        cu = [c for c in (_cob(h)[0] for h in hs if h["rule"] in CON_COBERTURA) if c is not None]
         zid = _id("Z", None, [partes, capas[0], capas[-1], _celda(hs)], usados)
-        z = {"id": zid, "capas": f"{capas[0]}–{capas[-1]}", "n_capas": len(capas), "caja_cama": cama,
-             "caja_cad": cad, "tamano_mm": {"largo": round(lados[0], 2), "ancho": round(lados[1], 2),
-                                            "alto": round(cama["z"][1] - cama["z"][0], 3)},
-             "partes": partes, "comprobaciones": [r for r in REGLAS if any(g["regla"] == r for g in gs)],
-             "familias": sorted({g["familia"] for g in gs}), "grupos": sorted(g["id"] for g in gs),
-             "hallazgos": {n: sum(g["n_hallazgos"] for g in gs if g["nivel"] == n) for n in ("falla", "a_mirar")},
-             "cobertura_min": min(cu) if cu else None,
-             "repeticion": _repeticion(xy, U.get("zona_isla_distancia") or 0.42)}
+        z = {"id": zid, "layers": f"{capas[0]}–{capas[-1]}", "n_layers": len(capas), "bed_box": cama,
+             "cad_box": cad, "size_mm": {"length": round(lados[0], 2), "width": round(lados[1], 2),
+                                            "height": round(cama["z"][1] - cama["z"][0], 3)},
+             "parts": partes, "checks": [r for r in REGLAS if any(g["rule"] == r for g in gs)],
+             "families": sorted({g["family"] for g in gs}), "groups": sorted(g["id"] for g in gs),
+             "findings": {n: sum(g["n_findings"] for g in gs if g["level"] == n) for n in ("fails", "to_review")},
+             "min_coverage": min(cu) if cu else None,
+             "repetition": _repeticion(xy, U.get("zone_island_distance") or 0.42)}
         for g in gs:
-            g["zona"] = zid
+            g["zone"] = zid
             for h in g["_hs"]:
-                h["zona"] = zid
+                h["zone"] = zid
         zonas.append(z)
-    zonas.sort(key=lambda z: (int(z["capas"].split("–")[0]), z["caja_cama"]["x"][0], z["caja_cama"]["y"][0], z["id"]))
+    zonas.sort(key=lambda z: (int(z["layers"].split("–")[0]), z["bed_box"]["x"][0], z["bed_box"]["y"][0], z["id"]))
     return zonas

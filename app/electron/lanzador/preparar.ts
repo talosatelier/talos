@@ -1,5 +1,5 @@
-// Deja un proyecto listo para un encargo: la habilidad de TALOS en `.claude/skills/talos/` y su plantilla (`PROYECTO.md` y
-// `etapas/`) en la raíz. No pisa nada: lo que ya está se queda como está, y se dice. No escribe a través de un enlace: podría
+// Deja un proyecto listo para un encargo: la habilidad de TALOS en `.claude/skills/talos/` y su plantilla (`PROJECT.md` y
+// `stages/`) en la raíz. No pisa nada: lo que ya está se queda como está, y se dice. No escribe a través de un enlace: podría
 // llevar fuera del proyecto. Cada cosa aparece entera o no aparece (se escribe al lado y se pone en su sitio de golpe).
 //
 // Toca el disco del proyecto: corre en el proceso aparte (`aparte-proceso.ts`).
@@ -66,7 +66,7 @@ function poner(de: string, a: string): boolean {
 }
 
 /**
- * `habilidad`: la carpeta con `SKILL.md` y `plantilla/`, tal como va en el repo y en el paquete. `plantilla: false`: solo la
+ * `habilidad`: la carpeta con `SKILL.md` y `template/`, tal como va en el repo y en el paquete. `plantilla: false`: solo la
  * habilidad, para que el motor pueda leer sus etapas (H7); la plantilla la copia el agente cuando la habilidad se lo dice.
  */
 export function prepararProyecto(proyecto: string, habilidad: string, o: { plantilla?: boolean } = {}): Preparado {
@@ -74,7 +74,7 @@ export function prepararProyecto(proyecto: string, habilidad: string, o: { plant
   const dejados: string[] = []
   const apuntar = (nombre: string, puesto: boolean) => (puesto ? puestos : dejados).push(nombre)
   try {
-    if (!statSync(join(habilidad, 'SKILL.md')).isFile() || !statSync(join(habilidad, 'plantilla', 'PROYECTO.md')).isFile()) throw new Error()
+    if (!statSync(join(habilidad, 'SKILL.md')).isFile() || !statSync(join(habilidad, 'template', 'PROJECT.md')).isFile()) throw new Error()
   } catch {
     return { error: tr('resto.prep.sinHabilidad', { ruta: habilidad }) }
   }
@@ -94,7 +94,7 @@ export function prepararProyecto(proyecto: string, habilidad: string, o: { plant
       }
       apuntar(nombre, true)
     }
-    const plantilla = join(habilidad, 'plantilla')
+    const plantilla = join(habilidad, 'template')
     const copiar = (partes: string[]) => {
       for (const d of readdirSync(join(plantilla, ...partes), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
         const aqui = [...partes, d.name]

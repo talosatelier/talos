@@ -23,14 +23,14 @@ from . import hueco as HU
 _A = np.array([0.25, 0.5, 1.0, 1.75, 3.0])
 _T = np.array([0.1, 0.2, 0.35, 0.6, 1.0, 1.5])
 _REDONDO = {
-    "tira": [[3.92, 2.69, 2.32, 2.00, 1.58, 1.22], [5.58, 3.29, 2.58, 2.07, 1.59, 1.22], [10.73, 5.75, 3.13, 2.26, 1.66, 1.25],
+    "strip": [[3.92, 2.69, 2.32, 2.00, 1.58, 1.22], [5.58, 3.29, 2.58, 2.07, 1.59, 1.22], [10.73, 5.75, 3.13, 2.26, 1.66, 1.25],
              [21.98, 9.04, 4.63, 2.39, 1.66, 1.25], [32.29, 15.86, 6.96, 3.33, 1.95, 1.31]],
-    "flexa": [[1.94, 1.18, 0.86, 0.56, 0.32, 0.18], [2.37, 1.46, 0.94, 0.61, 0.33, 0.18], [4.17, 2.24, 1.28, 0.70, 0.36, 0.19],
+    "bends": [[1.94, 1.18, 0.86, 0.56, 0.32, 0.18], [2.37, 1.46, 0.94, 0.61, 0.33, 0.18], [4.17, 2.24, 1.28, 0.70, 0.36, 0.19],
               [7.01, 3.04, 1.68, 0.76, 0.36, 0.19], [9.60, 4.40, 2.10, 0.95, 0.41, 0.20]]}
 _ALARGADO = {                      # una ranura tres veces más larga que ancha, a lo largo de la pared
-    "tira": [[7.12, 4.91, 3.73, 3.21, 2.48, 1.87], [14.08, 7.29, 4.67, 3.52, 2.58, 1.93], [53.95, 14.84, 7.14, 4.29, 2.83, 2.07],
+    "strip": [[7.12, 4.91, 3.73, 3.21, 2.48, 1.87], [14.08, 7.29, 4.67, 3.52, 2.58, 1.93], [53.95, 14.84, 7.14, 4.29, 2.83, 2.07],
              [126.0, 31.62, 11.73, 5.48, 3.02, 2.07], [244.1, 71.06, 23.39, 8.33, 3.75, 2.18]],
-    "flexa": [[3.61, 2.28, 1.55, 0.89, 0.47, 0.26], [5.63, 2.65, 1.66, 0.91, 0.47, 0.26], [17.84, 4.92, 2.23, 1.00, 0.48, 0.26],
+    "bends": [[3.61, 2.28, 1.55, 0.89, 0.47, 0.26], [5.63, 2.65, 1.66, 0.91, 0.47, 0.26], [17.84, 4.92, 2.23, 1.00, 0.48, 0.26],
               [35.83, 9.67, 3.20, 1.14, 0.48, 0.26], [39.47, 12.80, 4.21, 1.40, 0.54, 0.26]]}
 CORTA = 1.5                        # lo que pone el cortante de la raíz: como una flexión de 1,5·V/A (de 0 a 1,3 en brazos cortos)
 SEGURO = 1.25                      # lo que el tronco flexa a la vez, y lo que se deja una malla
@@ -46,7 +46,7 @@ def cuanto(a: float, t: float, redondo: bool) -> tuple:
     """(al tirar, al flexar): el pico en el borde del hueco entre la tensión de la raíz. `a` y `t`, en altos del brazo."""
     tabla = _REDONDO if redondo else _ALARGADO
     x, y = math.log(min(max(a, _A[0]), 2 * _A[-1])), math.log(min(max(t, _T[0] / 4), _T[-1]))
-    return tuple(math.exp(_lineal(np.log(_A), np.log(_T), np.log(np.array(tabla[k])), x, y)) for k in ("tira", "flexa"))
+    return tuple(math.exp(_lineal(np.log(_A), np.log(_T), np.log(np.array(tabla[k])), x, y)) for k in ("strip", "bends"))
 
 
 def _lineal(xs, ys, z, x: float, y: float) -> float:
@@ -190,18 +190,18 @@ def _hacia_la_sujecion(c) -> tuple:
 
 
 def dudas(filas: list, los: list, capas, adm_capas: float):
-    """`duda_mpa` de cada sección con un hueco detrás: lo que le falta a su tensión para llegar a la cota en el borde del
+    """`doubt_mpa` de cada sección con un hueco detrás: lo que le falta a su tensión para llegar a la cota en el borde del
     hueco. Si el hueco no va de una capa a otra, su borde tira a través de ellas: cuenta con lo que aguantan así."""
-    suya = {id(f["corte"]): f for f in filas}
+    suya = {id(f["cut"]): f for f in filas}
     for d in los:
         f = suya.get(id(d.corte))
         if f is None or f["sigma_mpa"] is None:
             continue
         sigma = max(d.tira * (abs(k[0]) + abs(float(k[1] @ d.hondo)) * d.medio_hondo) +
                     d.flexa * (abs(float(k[1] @ d.alto)) * d.medio + CORTA * abs(float(k[3] @ d.alto)))
-                    for k in f["campos"]) * SEGURO
+                    for k in f["fields"]) * SEGURO
         if abs(float(d.eje @ capas)) < 0.99:
-            sigma *= f["adm"] / adm_capas
+            sigma *= f["allowable"] / adm_capas
         falta = sigma - f["sigma_mpa"]
-        if falta > f.get("duda_mpa", 0.0):
-            f["duda_mpa"], f["duda_de"] = falta, "detras"
+        if falta > f.get("doubt_mpa", 0.0):
+            f["doubt_mpa"], f["doubt_about"] = falta, "behind"

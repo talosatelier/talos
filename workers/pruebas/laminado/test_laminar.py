@@ -24,14 +24,14 @@ class ConCarpeta(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory(prefix="laminado_")
         self.t = Path(self._tmp.name)
         self.trabajo = self.t / "trabajo"
-        self.proy = C.proyecto(self.t / "proyecto.3mf")
+        self.proy = C.proyecto(self.t / "project.3mf")
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def laminar(self, falso, cambios=None, piezas=None, **kw):
         return laminar_proyecto(self.proy if "proyecto" not in kw else kw.pop("proyecto"),
-                                self.trabajo / "proyecto__laminado.3mf", self.trabajo, cambios, piezas,
+                                self.trabajo / "project__sliced.3mf", self.trabajo, cambios, piezas,
                                 appimage=falso, **kw)
 
     def restos(self) -> list:
@@ -41,30 +41,30 @@ class ConCarpeta(unittest.TestCase):
 class Resultado(ConCarpeta):
     def test_lamina_y_trae_herramienta_version_del_laminador_capas_tiempo_y_gramos(self):
         r = self.laminar(C.falso_que_lamina(self.t))
-        self.assertEqual(r["herramienta"], {"nombre": "talos_trabajadores.laminado", "version": __version__})
-        self.assertEqual(r["version_laminador"], "02.08.02.61")
-        self.assertEqual((r["capas"], r["tiempo_s"], r["gramos_total"]), (20, 600.0, 1.5))
-        self.assertEqual(r["origen_ajustes"], "proyecto")
-        self.assertEqual(r["perfil"], {"proceso": "proceso de prueba", "impresora": "impresora de prueba",
-                                       "filamento": ["filamento de prueba"]})
-        self.assertEqual(r["ajustes"]["diferencias"], {})
-        self.assertGreater(r["ajustes"]["iguales"], 10)
+        self.assertEqual(r["tool"], {"name": "talos_trabajadores.laminado", "version": __version__})
+        self.assertEqual(r["slicer_version"], "02.08.02.61")
+        self.assertEqual((r["layers"], r["time_s"], r["total_g"]), (20, 600.0, 1.5))
+        self.assertEqual(r["settings_origin"], "project")
+        self.assertEqual(r["profile"], {"process": "proceso de prueba", "printer": "impresora de prueba",
+                                       "filament": ["filamento de prueba"]})
+        self.assertEqual(r["settings"]["differences"], {})
+        self.assertGreater(r["settings"]["equal"], 10)
 
     def test_las_rutas_del_resultado_son_relativas_al_trabajo_o_solo_el_nombre(self):
         falso = C.falso_que_lamina(self.t, antes='echo "[warning] can not find file: $PWD/perfil.json"\n')
         r = self.laminar(falso)
-        self.assertEqual(r["3mf"], "proyecto__laminado.3mf")
-        self.assertEqual(r["log"], "logs/proyecto__laminado.log")
-        self.assertEqual((r["proyecto"], r["entrada"], r["appimage"]), ("proyecto.3mf", "proyecto.3mf", "falso.sh"))
-        self.assertIn("[warning] can not find file: perfil.json", r["avisos"])
+        self.assertEqual(r["3mf"], "project__sliced.3mf")
+        self.assertEqual(r["log"], "logs/project__sliced.log")
+        self.assertEqual((r["project"], r["input"], r["appimage"]), ("project.3mf", "project.3mf", "falso.sh"))
+        self.assertIn("[warning] can not find file: perfil.json", r["warnings"])
         self.assertNotIn(str(self.t), repr(r))
 
     def test_un_cambio_llega_al_g_code_y_se_dice_que_valia_en_el_proyecto(self):
         r = self.laminar(C.falso_que_lamina(self.t), {"layer_height": "0.16"})
-        self.assertEqual(r["capas"], 25)
-        self.assertEqual(r["cambios"], {"layer_height": {"proyecto": "0.2", "nuevo": "0.16"}})
-        self.assertEqual(r["ajustes"]["diferencias"], {})
-        self.assertEqual(r["entrada"], "proyecto__laminado__entrada.3mf")
+        self.assertEqual(r["layers"], 25)
+        self.assertEqual(r["overrides"], {"layer_height": {"project": "0.2", "new": "0.16"}})
+        self.assertEqual(r["settings"]["differences"], {})
+        self.assertEqual(r["input"], "project__sliced__input.3mf")
 
     def test_un_ajuste_del_objeto_que_anula_al_global_tambien_se_cambia(self):
         proy = C.proyecto(self.t / "objeto.3mf", objeto_meta='\n    <metadata key="enable_support" value="0"/>')
@@ -73,18 +73,18 @@ class Resultado(ConCarpeta):
                 r = self.laminar(C.falso_que_lamina(self.t), {"enable_support": "1"}, piezas, proyecto=proy)
                 ms = zipfile.ZipFile(self.trabajo / r["3mf"]).read(MODEL_SETTINGS).decode()
                 self.assertIn('<metadata key="enable_support" value="1"/>', ms.split("<part ", 1)[0])
-                c = r["cambios"]["enable_support"]
-                self.assertEqual(c["objeto"], {"proyecto": "0", "nuevo": "1"})
-                self.assertEqual(c["proyecto_efectivo"], "0")
-                self.assertEqual(r["ajustes_objeto"]["objeto"], {"enable_support": "0"})
+                c = r["overrides"]["enable_support"]
+                self.assertEqual(c["object"], {"project": "0", "new": "1"})
+                self.assertEqual(c["effective_project"], "0")
+                self.assertEqual(r["object_settings"]["object"], {"enable_support": "0"})
 
     def test_dos_piezas_se_laminan_como_dos_partes_de_un_objeto_donde_estaba_el_del_proyecto(self):
         a = C.stl_caja(self.t / "parte_a.stl", 0, 0, 0, 10, 10, 3)
         b = C.stl_caja(self.t / "parte_b.stl", 10.38, 0, 0, 10, 10, 3)
         r = self.laminar(C.falso_que_lamina(self.t), piezas=[a, b])
-        self.assertEqual(r["piezas"], ["parte_a.stl", "parte_b.stl"])
-        self.assertEqual(r["desplazamiento"], [95.0, 95.0, 0.0])
-        self.assertEqual(r["caja_en_cama"], [[95.0, 95.0, 0.0], [115.38, 105.0, 3.0]])
+        self.assertEqual(r["parts"], ["parte_a.stl", "parte_b.stl"])
+        self.assertEqual(r["offset"], [95.0, 95.0, 0.0])
+        self.assertEqual(r["box_on_bed"], [[95.0, 95.0, 0.0], [115.38, 105.0, 3.0]])
         ms = zipfile.ZipFile(self.trabajo / r["3mf"]).read(MODEL_SETTINGS).decode()
         self.assertEqual(len(re.findall(r"<object id=", ms)), 1)
         self.assertEqual(re.findall(r'<part id="\d+" subtype="normal_part"><metadata key="name" value="([^"]+)"', ms),
@@ -129,7 +129,7 @@ class AisladoPorLlamada(ConCarpeta):
         for _ in range(2):
             self.laminar(falso)
         self.assertTrue(all(f.read_text() == "no tocar" for f in previos))
-        self.assertEqual({p.name for p in self.trabajo.iterdir()} - antes, {"logs", "proyecto__laminado.3mf"})
+        self.assertEqual({p.name for p in self.trabajo.iterdir()} - antes, {"logs", "project__sliced.3mf"})
 
 
 class LaminadorQueFalla(ConCarpeta):
@@ -154,11 +154,11 @@ class LaminadorQueFalla(ConCarpeta):
             with self.subTest(carpeta=carpeta):
                 d = self.t / carpeta
                 d.mkdir()
-                proy = C.proyecto(d / "proyecto.3mf")
+                proy = C.proyecto(d / "project.3mf")
                 trabajo = d / "trabajo"
-                falso = C.falso(d, 'echo "[error] no se lamina $PWD/proyecto__laminado.3mf ni $ent"; exit 156')
+                falso = C.falso(d, 'echo "[error] no se lamina $PWD/project__sliced.3mf ni $ent"; exit 156')
                 with self.assertRaisesRegex(LaminadoFallido, r"exited with code 156") as e:
-                    laminar_proyecto(proy, trabajo / "proyecto__laminado.3mf", trabajo, appimage=falso)
+                    laminar_proyecto(proy, trabajo / "project__sliced.3mf", trabajo, appimage=falso)
                 self.assertNotIsInstance(e.exception, LaminadorCaido)
                 self.assertIn(carpeta, e.exception.log.read_text())
 
@@ -199,11 +199,11 @@ class LaminadorQueFalla(ConCarpeta):
                 d = self.t / str(codigo)
                 d.mkdir()
                 with self.assertRaisesRegex(LaminadorNoDisponible, f"did not start: code {codigo} \\({texto}\\); its "
-                                                                   "output, in logs/proyecto__laminado.log") as e:
+                                                                   "output, in logs/project__sliced.log") as e:
                     self.laminar(C.falso(d, f'echo "AppRun: line 9: bin/bambu-studio: No such file or directory"; '
                                             f"exit {codigo}"))
                 self.assertNotIsInstance(e.exception, LaminadoFallido)
-                self.assertIn("No such file", (self.trabajo / "logs" / "proyecto__laminado.log").read_text())
+                self.assertIn("No such file", (self.trabajo / "logs" / "project__sliced.log").read_text())
                 self.assertEqual(self.restos(), [])
 
     def test_un_appimage_en_una_carpeta_de_trabajo_que_su_apprun_no_aguanta_no_se_lanza(self):

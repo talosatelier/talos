@@ -1,0 +1,207 @@
+{
+  "format": "talos-cases/1",
+  "command": "operacion_falsa",
+  "note": "Tabla de la orden de pruebas del núcleo (core/pruebas/commands/operacion_falsa.json). La corre por la terminal y por el MCP talos-mcp/tests/casos.rs. Las probetas son guiones de core/pruebas/probetas/ (rutas desde la raíz del repo) que preparan la carpeta base del caso (pieza.stl, o un enlace que sale de ella). «out_of_memory» es un código del núcleo (contracts/core/codes.json), no de la orden. Un caso con expected.error es un error sin trabajo (contracts/README.md).",
+  "cases": [
+    {
+      "id": "pasa",
+      "what_it_tests": "El modo tarda acaba con «passes» y sale con 0",
+      "test_part": null,
+      "request": {
+        "seconds": 0.2
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "done",
+        "exit_code": 0,
+        "complete": true
+      }
+    },
+    {
+      "id": "a-mirar",
+      "what_it_tests": "«a mirar» es un veredicto propio y sale con 0",
+      "test_part": null,
+      "request": {
+        "mode": "to_review"
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "hecho_con_a_mirar",
+        "exit_code": 0,
+        "data_contains": {
+          "to_review": 1
+        }
+      }
+    },
+    {
+      "id": "falla",
+      "what_it_tests": "Un «fails» de la operación sale con 1 y no es un error",
+      "test_part": null,
+      "request": {
+        "mode": "fails"
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "falla_simulada",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "no-evaluable-de-la-operacion",
+      "what_it_tests": "La operación que no pudo medir da «not_evaluable», incompleto, con salida 2",
+      "test_part": null,
+      "request": {
+        "mode": "not_measured"
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "not_measured",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "probeta-que-no-vale",
+      "what_it_tests": "Unos argumentos que cumplen la entrada pero señalan un fichero que la orden no acepta: «rejected», salida 2",
+      "test_part": "core/pruebas/probetas/no_solid.py",
+      "request": {
+        "test_part": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "probeta_no_valida",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "probeta-buena",
+      "what_it_tests": "Un campo con x-role llega como entrada: la operación lo lee desde la copia del núcleo",
+      "test_part": "core/pruebas/probetas/solid.py",
+      "request": {
+        "test_part": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "done",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "otra-probeta-otro-id",
+      "what_it_tests": "El mismo nombre de fichero con otro contenido es otro trabajo: la huella entra en el id",
+      "test_part": "core/pruebas/probetas/solid_otra.py",
+      "request": {
+        "test_part": "pieza.stl"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "done",
+        "exit_code": 0,
+        "id_other_than": "probeta-buena"
+      }
+    },
+    {
+      "id": "memoria",
+      "what_it_tests": "Pasar del tope de memoria da el código del núcleo «out_of_memory», not_evaluable, por las dos caras",
+      "test_part": null,
+      "request": {
+        "mode": "come_memoria"
+      },
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "out_of_memory",
+        "exit_code": 2,
+        "complete": false
+      }
+    },
+    {
+      "id": "misma-peticion-mismo-recibo",
+      "what_it_tests": "Repetir la petición devuelve el trabajo guardado: mismo id y mismo recibo, sin volver a correr",
+      "test_part": null,
+      "request": {
+        "etiqueta": "repetir"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "done",
+        "exit_code": 0,
+        "data_contains": {
+          "etiqueta": "repetir"
+        },
+        "on_repeat": {
+          "same_id": true,
+          "relaunched": false
+        }
+      }
+    },
+    {
+      "id": "otra-etiqueta-otro-id",
+      "what_it_tests": "Otro parámetro es otro trabajo: el id cambia",
+      "test_part": null,
+      "request": {
+        "etiqueta": "otra"
+      },
+      "expected": {
+        "id_other_than": "misma-peticion-mismo-recibo"
+      }
+    },
+    {
+      "id": "extras-repetidos",
+      "what_it_tests": "Una lista de ficheros (campo con x-role) con la misma ruta dos veces vale y lanza el trabajo (D-034)",
+      "test_part": "core/pruebas/probetas/solid.py",
+      "request": {
+        "extras": [
+          "pieza.stl",
+          "pieza.stl"
+        ],
+        "etiqueta": "extras"
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "done",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "argumentos-que-no-cumplen",
+      "what_it_tests": "Un campo que la entrada no declara es un error sin trabajo, no un recibo (D-027)",
+      "test_part": null,
+      "request": {
+        "excess": 1
+      },
+      "expected": {
+        "error": "invalid_arguments",
+        "exit_code": 3
+      }
+    },
+    {
+      "id": "extra-que-no-existe",
+      "what_it_tests": "Un fichero que no existe en la carpeta base es un error sin trabajo (D-027)",
+      "test_part": null,
+      "request": {
+        "extras": [
+          "no-existe.stl"
+        ]
+      },
+      "expected": {
+        "error": "unreadable_input",
+        "exit_code": 3
+      }
+    },
+    {
+      "id": "extra-que-sale-de-la-base",
+      "what_it_tests": "Un enlace simbólico que sale de la carpeta base no se abre: error sin trabajo (D-023, D-030)",
+      "test_part": "core/pruebas/probetas/enlace_fuera.py",
+      "request": {
+        "extras": [
+          "fuera.stl"
+        ]
+      },
+      "expected": {
+        "error": "input_not_allowed",
+        "exit_code": 3
+      }
+    }
+  ]
+}

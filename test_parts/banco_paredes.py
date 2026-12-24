@@ -10,7 +10,7 @@
 Las mismas formas que la revisión adversarial del análisis del G-code, juntas en un banco; la aleta de control va a la
 altura que le toca con capas de 0,2.
 
-Uso: python test_parts/banco_paredes.py --salida DIR"""
+Uso: python test_parts/banco_paredes.py --output DIR"""
 
 from __future__ import annotations
 
@@ -32,12 +32,12 @@ ALETAS = ((1.00, 1.08), (2.00, 2.06))                                   # z de c
 CONTROL = (1.45, 1.55)
 
 FICHA = {
-    "nombre": "banco_paredes",
-    "que_prueba": "Pins, ribs and a loop tab, 1.1–1.25 walls, and fins thinner than the layer.",
-    "cotas": {"pasadores_mm": [p[2] for p in PASADORES], "nervio_mm": [0.8, 0.9], "pestana_mm": [1.2, 0.9],
+    "name": "banco_paredes",
+    "what_it_tests": "Pins, ribs and a loop tab, 1.1–1.25 walls, and fins thinner than the layer.",
+    "upper_bounds": {"pasadores_mm": [p[2] for p in PASADORES], "nervio_mm": [0.8, 0.9], "pestana_mm": [1.2, 0.9],
               "nervio_control_mm": [0.8, 3.0], "paredes_mm": [p[0] for p in PAREDES],
-              "aletas_z_mm": [list(a) for a in ALETAS], "aleta_control_z_mm": list(CONTROL), "alto_mm": 3.0},
-    "caso": None,
+              "aletas_z_mm": [list(a) for a in ALETAS], "aleta_control_z_mm": list(CONTROL), "height_mm": 3.0},
+    "case": None,
 }
 
 

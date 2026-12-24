@@ -775,5 +775,5 @@ export function decidir(nombre: string, entrada: Record<string, unknown>, c: Con
 export function noSeRecuerda(nombre: string, entrada: Record<string, unknown>, estado: string | null): boolean {
   if (nombre !== TERMINAL || typeof entrada.orden !== 'string') return false
   const o = entrada.orden
-  return /\bclaude\b/i.test(o) || /TALOS_ESTADO|\.local\/state/.test(o) || (estado !== null && o.includes(estado))
+  return /\bclaude\b/i.test(o) || /TALOS_STATE|\.local\/state/.test(o) || (estado !== null && o.includes(estado))
 }

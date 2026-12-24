@@ -27,7 +27,7 @@ export const MOTOR: Traduccion<typeof ES> = {
   'motor.nada': "The model didn't reply ({porque}). Ask again; if it happens again, try another model.",
   'motor.claveNoVale': "The key isn't valid: this agent can't continue. Add the account again, with a key that works, and start another agent.",
   'motor.error': 'Engine error: {error}',
-  'motor.contextoLleno': "The model's context is at 85%: this agent stops here. To continue, start another agent: it will read PROYECTO.md.",
+  'motor.contextoLleno': "The model's context is at 85%: this agent stops here. To continue, start another agent: it will read PROJECT.md.",
   'motor.noGuardaSesion': "The session couldn't be saved: {error}",
   'motor.parado': 'The agent was stopped.',
   'motor.noLeido': { one: "Your message wasn't read: the agent closed before starting. If it's still needed, write it again.", other: "None of your {n} messages were read: the agent closed before starting. If they're still needed, write them again." },

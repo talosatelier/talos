@@ -2,7 +2,7 @@
 """Auxiliar: pieza en STEP (`pieza.step`): la cabecera de un fichero ISO 10303-21 con la sección de datos vacía. No es
 un sólido: sirve para que la orden lo lea, no saque de él ningún sólido y diga que no es un sólido STEP válido.
 
-Uso: python test_parts/pieza_step.py --salida DIR"""
+Uso: python test_parts/pieza_step.py --output DIR"""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ END-ISO-10303-21;
 """
 
 FICHA = {
-    "nombre": "pieza_step",
-    "que_prueba": "A part in STEP without any solid: it is not a valid STEP solid.",
-    "cotas": {"entidades": 0},
-    "caso": "pieza-en-step",
+    "name": "pieza_step",
+    "what_it_tests": "A part in STEP without any solid: it is not a valid STEP solid.",
+    "upper_bounds": {"entidades": 0},
+    "case": "pieza-en-step",
 }
 
 

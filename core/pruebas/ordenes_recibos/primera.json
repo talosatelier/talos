@@ -1,14 +1,14 @@
 {
-  "formato": "talos-orden/1",
-  "nombre": "primera",
+  "format": "talos-command/1",
+  "name": "primera",
   "version": "0.1.0",
-  "descripcion": "Orden de prueba del cotejo: no recibe ningún recibo.",
-  "marcas": {
-    "solo_lectura": true,
-    "idempotente": true,
-    "larga": true
+  "description": "Orden de prueba del cotejo: no recibe ningún recibo.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
   },
-  "entrada": {
+  "input": {
     "type": "object",
     "additionalProperties": false,
     "required": [],
@@ -17,7 +17,7 @@
         "description": "Texto libre; otra etiqueta es otro trabajo.",
         "type": "string"
       },
-      "numeros": {
+      "numbers": {
         "description": "Números que vuelven en el recibo.",
         "type": "array",
         "items": {
@@ -26,14 +26,14 @@
       }
     }
   },
-  "datos": {
+  "data": {
     "type": "object"
   },
-  "codigos": [
+  "codes": [
     {
-      "codigo": "hecho",
-      "veredicto": "pasa",
-      "frase": "Hecho."
+      "code": "done",
+      "verdict": "passes",
+      "sentence": "Hecho."
     }
   ]
 }

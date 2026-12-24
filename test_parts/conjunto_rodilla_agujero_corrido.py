@@ -2,7 +2,7 @@
 """Probeta de encaja (rodilla-tornillo-desalineado): el agujero de frente_1 en el muslo, en (8; 6,5), 1 mm de la fijación del servo
 (8; 7,5) donde el conjunto pone el tornillo.
 
-Uso: python test_parts/conjunto_rodilla_agujero_corrido.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_agujero_corrido.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 RODILLA = R.replace(R.SERIE, agujeros_muslo=((8, 6.5),) + R.SERIE.agujeros_muslo[1:])
 
 FICHA = {
-    "nombre": "conjunto_rodilla_agujero_corrido",
-    "que_prueba": "The thigh hole is 1 mm away from the servo's fixing: screw frente_1 runs into the wall.",
-    "cotas": {**R.cotas(RODILLA), "agujero_frente_1_mm": [8, 6.5], "fijacion_frente_1_mm": [8, 7.5], "desvio_mm": 1.0},
-    "caso": "rodilla-tornillo-desalineado",
+    "name": "conjunto_rodilla_agujero_corrido",
+    "what_it_tests": "The thigh hole is 1 mm away from the servo's fixing: screw frente_1 runs into the wall.",
+    "upper_bounds": {**R.cotas(RODILLA), "agujero_frente_1_mm": [8, 6.5], "fijacion_frente_1_mm": [8, 7.5], "deviation_mm": 1.0},
+    "case": "rodilla-tornillo-desalineado",
 }
 
 

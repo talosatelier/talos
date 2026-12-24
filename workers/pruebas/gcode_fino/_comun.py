@@ -117,14 +117,14 @@ def gcode(capas: list, cabecera: dict | None = None, alto: float = 0.2, quitar=(
 
 def tmf(destino: Path, objetos: list, g: str | None, quitar=(), extra: dict | None = None,
         perfil_capas: str | None = None) -> Path:
-    """3MF laminado sintético. `objetos`: [{"partes": [(nombre, malla en la cama)], "etiqueta": identify_id,
-    "altura_capa": None o valor del objeto, "ajustes": {clave: valor} del objeto, "ajustes_parte": {clave: valor} de
+    """3MF laminado sintético. `objetos`: [{"parts": [(nombre, malla en la cama)], "label": identify_id,
+    "layer_height": None o valor del objeto, "settings": {clave: valor} del objeto, "ajustes_parte": {clave: valor} de
     cada parte}]. `g`: el G-code (None = sin laminar)."""
     recursos, items, ms, oid = [], [], ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<config>"], 1
     plate = ["  <plate>", '    <metadata key="plater_id" value="1"/>']
     for o in objetos:
         ids = []
-        for nombre, (v, f) in o["partes"]:
+        for nombre, (v, f) in o["parts"]:
             recursos.append(f'  <object id="{oid}" type="model"><mesh><vertices>' +
                             "".join(f'<vertex x="{float(x)!r}" y="{float(y)!r}" z="{float(z)!r}"/>' for x, y, z in v) +
                             "</vertices><triangles>" +
@@ -140,9 +140,9 @@ def tmf(destino: Path, objetos: list, g: str | None, quitar=(), extra: dict | No
         items.append(f'  <item objectid="{contenedor}" transform="1 0 0 0 1 0 0 0 1 0 0 0" printable="1"/>')
         ms.append(f'  <object id="{contenedor}">')
         ms.append(f'    <metadata key="name" value="objeto{contenedor}"/>')
-        if o.get("altura_capa") is not None:
-            ms.append(f'    <metadata key="layer_height" value="{o["altura_capa"]}"/>')
-        ms += [f'    <metadata key="{k}" value="{v}"/>' for k, v in (o.get("ajustes") or {}).items()]
+        if o.get("layer_height") is not None:
+            ms.append(f'    <metadata key="layer_height" value="{o["layer_height"]}"/>')
+        ms += [f'    <metadata key="{k}" value="{v}"/>' for k, v in (o.get("settings") or {}).items()]
         for i, nombre in ids:
             ms.append(f'    <part id="{i}" subtype="normal_part"><metadata key="name" value="{nombre}"/>' +
                       "".join(f'<metadata key="{k}" value="{v}"/>' for k, v in (o.get("ajustes_parte") or {}).items())
@@ -150,7 +150,7 @@ def tmf(destino: Path, objetos: list, g: str | None, quitar=(), extra: dict | No
         ms.append("  </object>")
         plate += ["    <model_instance>", f'      <metadata key="object_id" value="{contenedor}"/>',
                   '      <metadata key="instance_id" value="0"/>',
-                  f'      <metadata key="identify_id" value="{o.get("etiqueta", 100 + contenedor)}"/>',
+                  f'      <metadata key="identify_id" value="{o.get("label", 100 + contenedor)}"/>',
                   "    </model_instance>"]
     ms += plate + ["  </plate>", "</config>"]
     modelo = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" '
@@ -184,7 +184,7 @@ class ConCarpeta(unittest.TestCase):
         (o `lineas_capa(n)`), y su STL en el marco de la pieza (0…10). → (3MF, STL)."""
         alto = 0.2 * capas
         lineas = [lineas_capa(n) if lineas_capa else loop(100, 100, 110, 110) for n in range(1, capas + 1)]
-        f = tmf(self.t / f"{nombre}.3mf", [{"partes": [(nombre, caja(100, 100, 110, 110, alto))]}],
+        f = tmf(self.t / f"{nombre}.3mf", [{"parts": [(nombre, caja(100, 100, 110, 110, alto))]}],
                 gcode(lineas, cabecera, **kw))
         return f, stl(self.t / f"{nombre}.stl", caja(0, 0, 10, 10, alto))
 
@@ -235,18 +235,18 @@ class ConLaminado(unittest.TestCase):
             for p in probetas:
                 nombre, op = (p, {}) if isinstance(p, str) else p
                 stls += importlib.import_module(f"test_parts.{nombre}").generar(d / "stl", **op)
-            r = laminar_proyecto(proyecto, d / "laminado.3mf", d, {**(FIJOS if fijos else {}), **(cambios or {})}, stls,
+            r = laminar_proyecto(proyecto, d / "sliced.3mf", d, {**(FIJOS if fijos else {}), **(cambios or {})}, stls,
                                  appimage=appimage(), tiempo_max=300)
-            cls._laminados[clave] = {"3mf": d / "laminado.3mf", "stl": stls, "carpeta": d, "laminado": r}
+            cls._laminados[clave] = {"3mf": d / "sliced.3mf", "stl": stls, "folder": d, "slicing": r}
         return cls._laminados[clave]
 
 
 def de(res: dict, regla: str, pieza: str) -> list:
-    return [h for h in res["comprobaciones"][regla]["hallazgos"] if h["pieza"] == pieza]
+    return [h for h in res["checks"][regla]["findings"] if h["part"] == pieza]
 
 
 def capas_con(res: dict, regla: str, pieza: str) -> set:
-    return {h["capa"] for h in de(res, regla, pieza)}
+    return {h["layer"] for h in de(res, regla, pieza)}
 
 
 def rutas_absolutas(obj, prefijos: tuple) -> list:

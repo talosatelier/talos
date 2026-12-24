@@ -29,7 +29,7 @@ test('la página solo ve {url, clave, version} y lo de los ajustes (sin rutas qu
     electron: typeof (window as any).electron,
     url: (window as any).talos.url,
   }))
-  expect(visto).toEqual({ claves: ['abrirProyecto', 'abrirReciente', 'ajustes', 'alAviso', 'alCambiarSistema', 'alRecientes', 'cambiarEstado', 'clave', 'espacio', 'guardarAjustes', 'nuevoProyecto', 'pruebas', 'reintentar', 'url', 'version'], congelado: true, require: 'undefined', process: 'undefined', electron: 'undefined', url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) })
+  expect(visto).toEqual({ claves: ['abrirProyecto', 'abrirReciente', 'ajustes', 'alAviso', 'alCambiarSistema', 'alRecientes', 'cambiarEstado', 'clave', 'convertProject', 'espacio', 'guardarAjustes', 'nuevoProyecto', 'onConverting', 'pruebas', 'reintentar', 'stopConverting', 'url', 'version'], congelado: true, require: 'undefined', process: 'undefined', electron: 'undefined', url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) })
   // `reintentar` solo manda un aviso a la app (sin respuesta ni datos); `pruebas` es un sí/no.
   expect(await ventana.evaluate(() => [typeof (window as any).talos.reintentar, (window as any).talos.pruebas])).toEqual(['function', true])
   const prefs = await app.evaluate(({ BrowserWindow, session }) => {
@@ -86,7 +86,7 @@ test('red: toda petición que no va al paquete o al servicio se corta en la sesi
   await ventana.reload()
   await esperarDibujo(ventana)
   const puerto = await ventana.evaluate(() => new URL((window as any).talos.url).port)
-  const destinos = ['https://example.com/', 'http://192.0.2.1/x.png', `http://localhost:${puerto}/api/v1/salud`, 'http://127.0.0.1:9/', 'https://fonts.googleapis.com/css2?family=Inter']
+  const destinos = ['https://example.com/', 'http://192.0.2.1/x.png', `http://localhost:${puerto}/api/v1/health`, 'http://127.0.0.1:9/', 'https://fonts.googleapis.com/css2?family=Inter']
   const resultados = await ventana.evaluate(async (ds) => {
     const r: string[] = []
     for (const d of ds) {
@@ -155,8 +155,8 @@ test('si el servicio se cae, la app lo vuelve a arrancar y la página sigue (sin
 })
 
 test.describe('sin servicio: la ventana lo dice, nunca en blanco', () => {
-  test('sin --proyecto', async () => {
-    const { app, ventana, errores } = await lanzarApp(['--servidor', PEGA])
+  test('sin --project', async () => {
+    const { app, ventana, errores } = await lanzarApp(['--server', PEGA])
     await expect(ventana.locator('[data-sin-servicio="sin_proyecto"]')).toContainText('No se ha abierto ningún proyecto.')
     await expect(ventana.locator('[data-servicio]')).toContainText('Sin servicio')
     expect(errores).toEqual([])
@@ -164,14 +164,14 @@ test.describe('sin servicio: la ventana lo dice, nunca en blanco', () => {
   })
 
   test('el programa del servicio no existe', async ({ carpeta }) => {
-    const { app, ventana } = await lanzarApp(['--proyecto', carpeta, '--servidor', '/no/existe/talos-ventana'])
+    const { app, ventana } = await lanzarApp(['--project', carpeta, '--server', '/no/existe/talos-ventana'])
     await expect(ventana.locator('[data-sin-servicio="sin_programa"]')).toContainText('No se encuentra el servicio')
     await expect(ventana.locator('[data-sin-servicio] .dice')).toContainText('/no/existe/talos-ventana')
     await app.close()
   })
 
   test('el servicio no arranca: se ve lo que dijo', async ({ carpeta }) => {
-    const { app, ventana } = await lanzarApp(['--proyecto', `${carpeta}/no-existe`, '--servidor', PEGA])
+    const { app, ventana } = await lanzarApp(['--project', `${carpeta}/no-existe`, '--server', PEGA])
     await expect(ventana.locator('[data-sin-servicio="no_arranca"]')).toContainText('no ha arrancado')
     await expect(ventana.locator('[data-sin-servicio] .dice')).toContainText('The project folder does not exist')
     await app.close()
@@ -187,7 +187,7 @@ test.describe('servicio lento (H-5, H-15)', () => {
     const reg = join(carpeta, 'registro.txt')
     writeFileSync(reg, '')
     const t0 = Date.now()
-    const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', LENTO], { LENTO_MS: '6000', LENTO_REGISTRO: reg })
+    const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', LENTO], { LENTO_MS: '6000', LENTO_REGISTRO: reg })
     try {
       await expect(ventana.locator('[data-arrancando]')).toContainText('Arrancando el servicio')
       // La ventana se enseña en `ready-to-show` (electron/main.ts), que llega después de que la página pinte: el texto
@@ -211,8 +211,8 @@ test.describe('servicio lento (H-5, H-15)', () => {
     const { proyecto, estado } = crearProyecto(carpeta, 'completo')
     const reg = join(carpeta, 'registro.txt')
     writeFileSync(reg, '')
-    const { app, ventana } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', LENTO], {
-      LENTO_MS: '8000', LENTO_SOLO_PRIMERO: '1', LENTO_REGISTRO: reg, TALOS_VENTANA_ESPERA_MS: '2500',
+    const { app, ventana } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', LENTO], {
+      LENTO_MS: '8000', LENTO_SOLO_PRIMERO: '1', LENTO_REGISTRO: reg, TALOS_APP_WAIT_MS: '2500',
     })
     try {
       await expect(ventana.locator('[data-sin-servicio="no_arranca"]')).toContainText('no ha arrancado', { timeout: 15_000 })
@@ -237,8 +237,8 @@ test('N-11: un servicio que no hace caso de SIGTERM ni de que se le cierre la en
   const reg = join(carpeta, 'registro.txt')
   writeFileSync(reg, '')
   const pids = () => readFileSync(reg, 'utf8').split('\n').filter((l) => l.includes(' lanzado ')).map((l) => Number(/pid=(\d+)/.exec(l)![1]))
-  const { app, ventana } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', LENTO], {
-    LENTO_MS: '8000', LENTO_SOLO_PRIMERO: '1', LENTO_TERCO: '1', LENTO_REGISTRO: reg, TALOS_VENTANA_ESPERA_MS: '2500',
+  const { app, ventana } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', LENTO], {
+    LENTO_MS: '8000', LENTO_SOLO_PRIMERO: '1', LENTO_TERCO: '1', LENTO_REGISTRO: reg, TALOS_APP_WAIT_MS: '2500',
   })
   let cerrada = false
   try {
@@ -274,9 +274,9 @@ test('N-11: un servicio que no hace caso de SIGTERM ni de que se le cierre la en
   }
 })
 
-test('sin TALOS_VENTANA_PRUEBAS no hay nada para inspeccionar: ni globalThis.__talos ni window.__talosPruebas', async ({ carpeta }) => {
+test('sin TALOS_APP_TESTS no hay nada para inspeccionar: ni globalThis.__talos ni window.__talosPruebas', async ({ carpeta }) => {
   const { proyecto, estado } = crearProyecto(carpeta, 'completo')
-  const { app, ventana } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_PRUEBAS: '' })
+  const { app, ventana } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_APP_TESTS: '' })
   try {
     await expect(ventana.locator('[data-servicio="conectado"]')).toBeVisible({ timeout: 30_000 })
     await expect(ventana.locator('canvas.visor-lienzo')).toBeVisible()

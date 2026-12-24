@@ -22,7 +22,7 @@ SCRIPTS = RAIZ / "scripts"
 GUION = SCRIPTS / "dibujar_conjunto.py"
 PYTHON = RAIZ / ".venv" / "bin" / "python"
 PNG = b"\x89PNG\r\n\x1a\n"
-FACTOR = float(os.environ.get("TALOS_PRUEBAS_FACTOR_TIEMPO", "1"))
+FACTOR = float(os.environ.get("TALOS_TESTS_TIME_FACTOR", "1"))
 
 try:
     import numpy as np
@@ -187,29 +187,29 @@ sys.path.insert(0, sys.argv[1])
 import numpy as np
 import dibujar_conjunto as D
 base = Path(sys.argv[2])
-G, m = D.leer(base / "conjunto.json", base)
+G, m = D.leer(base / "assembly.json", base)
 arriba = D.arriba_de(m.c)
 consultas = json.loads(sys.argv[3])
-angulos = sorted({q["angulo"] for q in consultas})
+angulos = sorted({q["angle"] for q in consultas})
 por_angulo = {a: D.cuerpos_a(G, m, "rodilla", a) for a in angulos}
 limites = D.limites_de(por_angulo.values())
 mallas = {a: D.malla(cs) for a, cs in por_angulo.items()}
 zonas = {a: D.zonas_a(G, m, "rodilla", a) for a in angulos}
 out = []
 for q in consultas:
-    ma = mallas[q["angulo"]]
-    v = D.vista(ma, D.vistas(arriba)[q["vista"]][1], arriba, limites, q.get("corte"))
+    ma = mallas[q["angle"]]
+    v = D.vista(ma, D.vistas(arriba)[q["view"]][1], arriba, limites, q.get("cut"))
     if "en_zona" in q:                 # las zonas de las fichas encima: ¿qué píxeles tapan y de qué color quedan?
         sin = v.rgb.copy()
-        v = D.con_zonas(v, zonas[q["angulo"]], q.get("corte"))
+        v = D.con_zonas(v, zonas[q["angle"]], q.get("cut"))
         r0 = {"en_zona": [bool(v.zona[v.cam.pixel(p)]) for p in q["en_zona"]],
               "rgb": [[round(float(x), 3) for x in v.rgb[v.cam.pixel(p)]] for p in q["en_zona"]],
               "rgb_sin": [[round(float(x), 3) for x in sin[v.cam.pixel(p)]] for p in q["en_zona"]],
-              "leyenda": sorted({e for _, e, _, _ in zonas[q["angulo"]]}), "pixeles": int(v.zona.sum())}
+              "leyenda": sorted({e for _, e, _, _ in zonas[q["angle"]]}), "pixeles": int(v.zona.sum())}
         out.append(r0)
         continue
     nombre = lambda i: ma.nombres[i] if i >= 0 else None
-    r = {"en": [nombre(int(v.img.ids[v.cam.pixel(p)])) for p in q.get("puntos", [])]}
+    r = {"en": [nombre(int(v.img.ids[v.cam.pixel(p)])) for p in q.get("points", [])]}
     mitad = v.img.ids[: v.cam.alto // 2]
     r["arriba"] = {ma.nombres[int(i)]: int(n) for i, n in zip(*np.unique(mitad[mitad >= 0], return_counts=True))}
     r["abajo"] = {ma.nombres[int(i)]: int(n) for i, n in zip(*np.unique(v.img.ids[v.cam.alto // 2:],
@@ -225,7 +225,7 @@ print(json.dumps(out))
 """
 
 
-@unittest.skipUnless(PYTHON.is_file(), ".venv is missing: bash workers/probar.sh --solo-montar")
+@unittest.skipUnless(PYTHON.is_file(), ".venv is missing: bash workers/probar.sh --setup-only")
 class DibujarConjunto(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="talos-dibujar-"))
@@ -236,14 +236,14 @@ class DibujarConjunto(unittest.TestCase):
     def probeta(self, nombre: str) -> Path:
         base = self.tmp / nombre
         base.mkdir()
-        r = subprocess.run([str(PYTHON), str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(base)],
+        r = subprocess.run([str(PYTHON), str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(base)],
                            capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stderr)
         return base
 
     def dibujar(self, base: Path, *args: str, salida: Path | None = None, prefijo=()):
-        salida = salida or self.tmp / "salida"
-        orden = [*prefijo, str(PYTHON), str(GUION), str(base / "conjunto.json"), str(base), str(salida), *args]
+        salida = salida or self.tmp / "output"
+        orden = [*prefijo, str(PYTHON), str(GUION), str(base / "assembly.json"), str(base), str(salida), *args]
         return subprocess.run(orden, capture_output=True, text=True, timeout=600), salida
 
     def sondear(self, base: Path, consultas: list) -> list:
@@ -253,27 +253,27 @@ class DibujarConjunto(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_la_rodilla_a_dos_angulos_deja_dos_png_no_vacios(self):
-        r, salida = self.dibujar(self.probeta("conjunto_rodilla"), "--angulos", "0", "-60")
+        r, salida = self.dibujar(self.probeta("conjunto_rodilla"), "--angles", "0", "-60")
         self.assertEqual(r.returncode, 0, r.stderr)
-        esperados = sorted(["rodilla_0.png", "rodilla_menos60.png"])
+        esperados = sorted(["rodilla_0.png", "rodilla_minus60.png"])
         self.assertEqual(sorted(p.name for p in salida.iterdir()), esperados)
-        self.assertEqual([Path(x).name for x in r.stdout.split()], ["rodilla_0.png", "rodilla_menos60.png"])
+        self.assertEqual([Path(x).name for x in r.stdout.split()], ["rodilla_0.png", "rodilla_minus60.png"])
         for p in salida.iterdir():
             datos = p.read_bytes()
             self.assertTrue(datos.startswith(PNG), p)
             self.assertGreater(len(datos), 10_000, p)
 
     def test_la_pata_con_el_servo_de_la_cadera_al_reves_gira_su_cuerpo_con_el_muslo(self):
-        # encargo D2: el servo de la cadera lleva `actuador_cuerpo_en: hijo`; su cuerpo (x −5…15, y −10…0, z −5…5
+        # encargo D2: el servo de la cadera lleva `actuator_body_on: child`; su cuerpo (x −5…15, y −10…0, z −5…5
         # colocado) gira con el muslo +90° alrededor de +Y por el origen (x' = z, z' = −x) y su salida se queda con
         # la cadera
         base = self.probeta("conjunto_pata_dos_servos")
-        r, salida = self.dibujar(base, "--junta", "cadera_cabeceo", "--angulos", "0", "90")
+        r, salida = self.dibujar(base, "--joint", "cadera_cabeceo", "--angles", "0", "90")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(sorted(p.name for p in salida.iterdir()),
-                         ["pata_dos_servos_0.png", "pata_dos_servos_mas90.png"])
+                         ["pata_dos_servos_0.png", "pata_dos_servos_plus90.png"])
         sonda = ("import json, sys\nfrom pathlib import Path\nsys.path.insert(0, sys.argv[1])\n"
-                 "import dibujar_conjunto as D\nbase = Path(sys.argv[2])\nG, m = D.leer(base / 'conjunto.json', base)\n"
+                 "import dibujar_conjunto as D\nbase = Path(sys.argv[2])\nG, m = D.leer(base / 'assembly.json', base)\n"
                  "out = {}\nfor a in (0, 90):\n"
                  "    for n, _, _, f in D.cuerpos_a(G, m, 'cadera_cabeceo', a):\n"
                  "        out[f'{n}@{a}'] = [round(v, 6) + 0.0 for v in G.caja_exacta(f)]\nprint(json.dumps(out))\n")
@@ -281,30 +281,30 @@ class DibujarConjunto(unittest.TestCase):
                            timeout=600)
         self.assertEqual(p.returncode, 0, p.stderr)
         cajas = json.loads(p.stdout)
-        self.assertEqual(cajas["servo_cadera.cuerpo@0"], [-5, -10, -5, 15, 0, 5])
-        self.assertEqual(cajas["servo_cadera.cuerpo@90"], [-5, -10, -15, 5, 0, 5])
-        self.assertEqual(cajas["servo_cadera.salida@90"], cajas["servo_cadera.salida@0"])
+        self.assertEqual(cajas["servo_cadera.body@0"], [-5, -10, -5, 15, 0, 5])
+        self.assertEqual(cajas["servo_cadera.body@90"], [-5, -10, -15, 5, 0, 5])
+        self.assertEqual(cajas["servo_cadera.output@90"], cajas["servo_cadera.output@0"])
         self.assertEqual(cajas["cadera@90"], cajas["cadera@0"])
         self.assertEqual(cajas["muslo@90"], [-5, -12.5, -48, 5, -10, 6])
 
     def test_un_conjunto_sin_juntas_deja_solo_el_cero(self):
-        r, salida = self.dibujar(self.probeta("conjunto_dos_piezas"), "--angulos", "0", "30")
+        r, salida = self.dibujar(self.probeta("conjunto_dos_piezas"), "--angles", "0", "30")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([p.name for p in salida.iterdir()], ["dos_piezas_0.png"])
 
     def test_un_conjunto_que_encaja_rechaza_sale_con_2_y_su_motivo_sin_dejar_nada(self):
         base = self.probeta("conjunto_rodilla")
-        (base / "piezas" / "tibia.step").unlink()
+        (base / "parts" / "tibia.step").unlink()
         r, salida = self.dibujar(base)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("piezas/tibia.step", r.stderr)
+        self.assertIn("parts/tibia.step", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse(salida.exists())
 
     def test_un_corte_mal_escrito_sale_con_2_sin_dejar_nada(self):
-        r, salida = self.dibujar(self.tmp / "no_hace_falta", "--corte", "w=3")
+        r, salida = self.dibujar(self.tmp / "no_hace_falta", "--cut", "w=3")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("--corte", r.stderr)
+        self.assertIn("--cut", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse(salida.exists())
 
@@ -312,21 +312,21 @@ class DibujarConjunto(unittest.TestCase):
         F1, F2 = (8, 7.5, 0), (-8, 7.5, 0)
         consultas = [
             # 0: de frente a 0°: eje, tibia, muslo; las cabezas de arriba no quedan bajo la barra (x = ±8, barra ±6)
-            {"angulo": 0, "vista": 2, "puntos": [(0, 0, 0), (0, 30, 0), (0, -15, 0), F1, F2]},
+            {"angle": 0, "view": 2, "points": [(0, 0, 0), (0, 30, 0), (0, -15, 0), F1, F2]},
             # 1: isométrica por delante a 0°, con lo que se ve dentro de la silueta del muslo
-            {"angulo": 0, "vista": 0, "silueta": "muslo"},
+            {"angle": 0, "view": 0, "silueta": "muslo"},
             # 2, 3: a −60° la barra tapa frente_1; con el corte z=8 se ve
-            {"angulo": -60, "vista": 2, "puntos": [F1, F2]},
-            {"angulo": -60, "vista": 2, "puntos": [F1, F2], "corte": [2, 8.0]},
+            {"angle": -60, "view": 2, "points": [F1, F2]},
+            {"angle": -60, "view": 2, "points": [F1, F2], "cut": [2, 8.0]},
             # 4, 5: a +60° tapa frente_2
-            {"angulo": 60, "vista": 2, "puntos": [F2]},
-            {"angulo": 60, "vista": 2, "puntos": [F2], "corte": [2, 8.0]},
+            {"angle": 60, "view": 2, "points": [F2]},
+            {"angle": 60, "view": 2, "points": [F2], "cut": [2, 8.0]},
             # 6: isométrica por detrás a 0°: la rueda loca sí se ve
-            {"angulo": 0, "vista": 1},
+            {"angle": 0, "view": 1},
         ]
         r = self.sondear(self.probeta("conjunto_rodilla"), consultas)
         eje, tibia, muslo, f1, f2 = r[0]["en"]
-        self.assertIn(eje, ["servo_rodilla.salida"] + [f"plato_{i}" for i in range(1, 5)])
+        self.assertIn(eje, ["servo_rodilla.output"] + [f"plato_{i}" for i in range(1, 5)])
         self.assertEqual(tibia, "tibia")
         self.assertEqual(muslo, "muslo")
         self.assertEqual((f1, f2), ("frente_1", "frente_2"))
@@ -336,20 +336,20 @@ class DibujarConjunto(unittest.TestCase):
         iso = r[1]
         self.assertGreater(iso["arriba"].get("muslo", 0), 10_000, iso)
         self.assertGreater(iso["silueta"].get("muslo", 0), 10_000, iso)
-        self.assertEqual(iso["silueta"].get("servo_rodilla.apoyo", 0), 0, iso)
+        self.assertEqual(iso["silueta"].get("servo_rodilla.idler", 0), 0, iso)
         self.assertEqual(r[2]["en"], ["tibia", "frente_2"])
         self.assertEqual(r[3]["en"], ["frente_1", "frente_2"])
         self.assertEqual(r[4]["en"], ["tibia"])
         self.assertEqual(r[5]["en"], ["frente_2"])
         detras = r[6]
-        self.assertGreater(detras["arriba"].get("servo_rodilla.apoyo", 0) + detras["abajo"].get("servo_rodilla.apoyo", 0),
+        self.assertGreater(detras["arriba"].get("servo_rodilla.idler", 0) + detras["abajo"].get("servo_rodilla.idler", 0),
                            0, detras)
 
     def test_las_zonas_de_cable_del_servo_se_ven_en_magenta_encima_de_lo_que_las_tapa_y_salen_en_la_leyenda(self):
         # De frente desde +Z, las dos zonas de cable (x ±6,1…±9,9; y −14…−4; detrás del servo, z −23,5…−19,5) quedan
         # tapadas por el muslo y el servo: se pintan encima, translúcidas y rayadas. El tobillo (0, 42) queda fuera.
         puntos = [(8, -9, -21.5), (-8, -9, -21.5), (0, 42, 0)]
-        [r] = self.sondear(self.probeta("conjunto_rodilla"), [{"angulo": 0, "vista": 2, "en_zona": puntos}])
+        [r] = self.sondear(self.probeta("conjunto_rodilla"), [{"angle": 0, "view": 2, "en_zona": puntos}])
         self.assertEqual(r["en_zona"], [True, True, False])
         self.assertEqual(r["leyenda"], ["free zone: cable (servo_rodilla)"])
         self.assertGreater(r["pixeles"], 500)
@@ -365,14 +365,14 @@ class DibujarConjunto(unittest.TestCase):
         if shutil.which("taskset") and {2, 3} <= os.sched_getaffinity(0):
             prefijo = ("taskset", "-c", "2,3")
         t = time.monotonic()
-        r1, s1 = self.dibujar(base, "--angulos", "30", "--corte", "z=8", salida=self.tmp / "a", prefijo=prefijo)
+        r1, s1 = self.dibujar(base, "--angles", "30", "--cut", "z=8", salida=self.tmp / "a", prefijo=prefijo)
         dt = time.monotonic() - t
         self.assertEqual(r1.returncode, 0, r1.stderr)
         self.assertLess(dt, 20 * FACTOR, f"one sheet took {dt:.1f} s")
-        r2, s2 = self.dibujar(base, "--angulos", "30", "--corte", "z=8", salida=self.tmp / "b")
+        r2, s2 = self.dibujar(base, "--angles", "30", "--cut", "z=8", salida=self.tmp / "b")
         self.assertEqual(r2.returncode, 0, r2.stderr)
-        self.assertEqual([p.name for p in s1.iterdir()], ["rodilla_mas30_corte_z8.png"])
-        self.assertEqual((s1 / "rodilla_mas30_corte_z8.png").read_bytes(), (s2 / "rodilla_mas30_corte_z8.png").read_bytes())
+        self.assertEqual([p.name for p in s1.iterdir()], ["rodilla_plus30_cut_z8.png"])
+        self.assertEqual((s1 / "rodilla_plus30_cut_z8.png").read_bytes(), (s2 / "rodilla_plus30_cut_z8.png").read_bytes())
 
 
 if __name__ == "__main__":

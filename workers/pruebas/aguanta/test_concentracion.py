@@ -151,7 +151,7 @@ class Medir(unittest.TestCase):
         forma = unary_union([box(-50, -10, 0, 10), box(0, -6, 50, 6)])
         curva = box(0, 6, 2, 8).difference(Point(2, 8).buffer(2, quad_segs=64))
         x = self.mide(unary_union([forma, curva]), (2.0, 6.0), (0, 1, 0), 2.0)
-        self.assertEqual(x.tipo, "escalon")
+        self.assertEqual(x.tipo, "step_change")
         self.assertAlmostEqual(x.alto, 4, delta=0.02)
         self.assertAlmostEqual(x.fino, 12, delta=0.05)
         self.assertAlmostEqual(x.otro, 4, delta=0.05)
@@ -159,7 +159,7 @@ class Medir(unittest.TestCase):
     def test_agujero_y_su_medio_lado_no_es_un_escalon(self):
         forma = box(-50, -10, 50, 10).difference(Point(0, 0).buffer(4, quad_segs=64))
         x = self.mide(forma, (0.0, -4.0), (0, 1, 0), 4.0)
-        self.assertEqual(x.tipo, "agujero")
+        self.assertEqual(x.tipo, "hole")
         self.assertAlmostEqual(x.radio, 4, delta=0.05)
         self.assertAlmostEqual(x.ancho, 20, delta=0.05)
 
@@ -167,17 +167,17 @@ class Medir(unittest.TestCase):
         forma = unary_union([box(-50, -10, 0, 10), box(0, -6, 50, 6)])
         con = forma.difference(Point(3.0, 2.0).buffer(1.5))
         a, b = (self.mide(g, (0.0, 6.0), (1, 1, 0), math.nan) for g in (forma, con))
-        self.assertEqual((a.tipo, b.tipo), ("escalon", "escalon"))
+        self.assertEqual((a.tipo, b.tipo), ("step_change", "step_change"))
         self.assertAlmostEqual(a.fino, b.fino, places=6)
         self.assertAlmostEqual(a.alto, b.alto, places=6)
 
     def test_ranura_y_borde_liso(self):
         forma = box(-50, -6, 50, 6).difference(box(-1, 3, 1, 7))
         x = self.mide(forma, (1.0, 3.0), (-1, 1, 0), math.nan)
-        self.assertEqual(x.tipo, "entalla")
+        self.assertEqual(x.tipo, "notch")
         self.assertAlmostEqual(x.alto, 3, delta=0.05)
         self.assertAlmostEqual(x.distancia, 4.5, delta=0.05)                     # media pared: quedan 9 mm
-        self.assertEqual(self.mide(box(-50, -6, 50, 6), (0.0, 6.0), (0, 1, 0), 5.0).tipo, "liso")
+        self.assertEqual(self.mide(box(-50, -6, 50, 6), (0.0, 6.0), (0, 1, 0), 5.0).tipo, "plain")
 
     def test_lo_que_mide_una_l_y_una_tira_que_la_cruza(self):
         """Un brazo de 10 que sale de un tronco de 24 que sube 35 por encima: lo ancho a lo largo del brazo, el grueso a lo largo
@@ -185,7 +185,7 @@ class Medir(unittest.TestCase):
         for desde, sigue in ((-24.0, 24.0), (-74.0, 74.0)):
             forma = unary_union([box(desde, -5, 50, 5), box(-24, -5, 0, 40)])
             x = self.mide(forma, (0.0, 5.0), (1, 1, 0), math.nan)
-            self.assertEqual(x.tipo, "escalon")
+            self.assertEqual(x.tipo, "step_change")
             self.assertAlmostEqual(x.fino, 10, delta=0.05)
             self.assertAlmostEqual(x.alto, 35, delta=0.05)
             self.assertAlmostEqual(x.fondo, 24, delta=0.05)
@@ -199,7 +199,7 @@ class Medir(unittest.TestCase):
             forma = unary_union([box(desde, -5, 50, 5), box(-24, -5, 0, 40)])
             curva = box(0, 5, 3, 8).difference(Point(3, 8).buffer(3, quad_segs=64))
             x = self.mide(unary_union([forma, curva]), (3 - 3 / math.sqrt(2), 8 - 3 / math.sqrt(2)), (1, 1, 0), 3.0)
-            self.assertEqual(x.tipo, "escalon")
+            self.assertEqual(x.tipo, "step_change")
             self.assertEqual(x.sigue <= x.fondo + JU.ACABA_MM, acaba, (desde, x.sigue, x.fondo))
 
     def test_en_una_ranura_lo_ancho_se_mide_desde_la_pared_de_cada_esquina(self):
@@ -208,7 +208,7 @@ class Medir(unittest.TestCase):
         forma = box(-50, -6, 50, 6).difference(box(-1, 3, 1, 7))
         for p, n in (((1.0, 3.0), (-1, 1, 0)), ((-1.0, 3.0), (1, 1, 0))):
             x = self.mide(forma, p, n, math.nan)
-            self.assertEqual(x.tipo, "entalla")
+            self.assertEqual(x.tipo, "notch")
             self.assertAlmostEqual(x.fondo, 49, delta=0.05)
             self.assertAlmostEqual(x.sigue, 49, delta=0.05)
 
@@ -217,7 +217,7 @@ class Medir(unittest.TestCase):
         entalla de 20, pero lo que sube junto a la esquina, del lado de lo ancho, son 6, y enfrente no hay pared cerca."""
         forma = unary_union([box(-40, -12, 0, 12), box(0, -6, 60, 6), box(20, 6, 26, 26)])
         x = self.mide(forma, (0.0, 6.0), (1, 1, 0), math.nan)
-        self.assertEqual(x.tipo, "entalla")
+        self.assertEqual(x.tipo, "notch")
         self.assertAlmostEqual(x.alto, 20, delta=0.05)
         self.assertAlmostEqual(x.alto_lado, 6, delta=0.05)
         self.assertAlmostEqual(x.fondo, 40, delta=0.05)
@@ -308,11 +308,11 @@ class Marco(unittest.TestCase):
                 p = np.array([0.0, 0, x])
                 cortes.append(JU.Corte(N(s=x), 0, rama, p, n, np.eye(3)[0], np.eye(3)[1], False, n, p))
                 campo = (0.0, np.array([0.0, 0.5]), 0.0, np.zeros(2), np.zeros(2), np.zeros(2))
-                fila = {"campos": [campo], "area_mm2": 24.0, "sigma_mpa": 1.0, "corte": cortes[-1]}
-                filas.append({**fila, "maciza": fila})
+                fila = {"fields": [campo], "area_mm2": 24.0, "sigma_mpa": 1.0, "cut": cortes[-1]}
+                filas.append({**fila, "solid": fila})
             lados = [tuple(np.array(v) for v in zip(*[(sg * (3 + x), 12.0, 9.0, 1.5) for x in s])) for sg in (-1, 1)]
             MC.dudas(filas, [MC.Hueco(cortes, np.array([1.0, 0.0]), lados)])
-            return [f["duda_tau_mpa"] for f in filas]
+            return [f["tau_doubt_mpa"] for f in filas]
         ks = [40.0, 50.0, 80.0, 100.0, 160.0]
         # los dos lados a 45°: el momento a lo fino (J·g = 32 mm⁴ · 0,5 MPa/mm) retuerce entero
         np.testing.assert_allclose(con(ks), [32 * 0.5 / k for k in ks])
@@ -363,7 +363,7 @@ class EntreTornillos(unittest.TestCase):
         u, e1, e2 = np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])
         par = np.array([0, 0, 0.5])
         cero = np.zeros(3)
-        carga = SE.Carga("corte", cero, cero, par, True, tornillos=[
+        carga = SE.Carga("cut", cero, cero, par, True, tornillos=[
             SE.EnTornillo(p, f, m) for p, f, m in SE.en_tornillos(self.POS, cero, par, cero)])
         punta = SE.Carga("pie", np.array([0.0, 40.0, 0.0]), cero, -par, True)
         forma = box(-1.5, -9, 1.5, 9)
@@ -404,7 +404,7 @@ class Ventana(unittest.TestCase):
             def props_caras(self):
                 return [SE.propiedades(x) for x in caras]
         campo = (0.0, np.zeros(2), 0.0, np.zeros(2), np.zeros(2), np.array([12.0, 0.0]))
-        f = {"s_mm": 12.0, "sigma_mpa": 1.0, "tau_mpa": 0.0, "campos": [campo]}
+        f = {"s_mm": 12.0, "sigma_mpa": 1.0, "tau_mpa": 0.0, "fields": [campo]}
         JU.ventana(f, Rama())
         # cada lado lleva 6 N y flexa 6·13 = 78 N·mm a 13 mm del medio: 78·6/(3·4²) = 9,75 MPa más
         self.assertAlmostEqual(f["sigma_mpa"], 1.0 + 9.75, places=6)
@@ -420,21 +420,21 @@ class Ventana(unittest.TestCase):
         t = N(origen=np.zeros(3), u=np.array([0.0, 1.0, 0.0]), e1=np.array([0.0, 0.0, 1.0]), e2=np.array([1.0, 0.0, 0.0]))
         caras = [box(6.5, -6, 9.5, 6), box(-25.5, -6, -22.5, 6)]           # dos brazos de 12 × 3, a 32 mm
         e = N(propios=None, horquilla=(0.0, 30.0), s=20.0)
-        filas = [{"corte": N(rama=N(calc=lambda g=g: SE.RamaCalc(g))), "sigma_mpa": 1.0, "fuerza_par_n": 5.0,
-                  "punto_mm": np.array([0.0, 20.0, z])} for g, z in zip(caras, (8.0, -24.0))]
+        filas = [{"cut": N(rama=N(calc=lambda g=g: SE.RamaCalc(g))), "sigma_mpa": 1.0, "torque_force_n": 5.0,
+                  "point_mm": np.array([0.0, 20.0, z])} for g, z in zip(caras, (8.0, -24.0))]
         JU.dudas(filas, e, t, [], 0.0)
         # 5 N · 20 mm = 100 N·mm a lo ancho de 12 × 3: 6·100/(3·12²) = 1,39 MPa
         for f in filas:
-            self.assertAlmostEqual(f["duda_mpa"], 6 * 100 / (3 * 144), places=6)
-            self.assertEqual(f["duda_de"], "horquilla")
+            self.assertAlmostEqual(f["doubt_mpa"], 6 * 100 / (3 * 144), places=6)
+            self.assertEqual(f["doubt_about"], "fork")
         # y el par de la junta (0,5 N·m en z), en el brazo de la rueda loca: 1,5·T/(1 + 1) al final de los brazos
-        junta = SE.Carga("corte", np.zeros(3), np.zeros(3), np.zeros(3), True, (np.array([0.0, 0.0, 1.0]), 0.5),
-                         {"cerca": np.array([0.0, 0.0, 8.0]), "loca": True})
+        junta = SE.Carga("cut", np.zeros(3), np.zeros(3), np.zeros(3), True, (np.array([0.0, 0.0, 1.0]), 0.5),
+                         {"near": np.array([0.0, 0.0, 8.0]), "idler": True})
         for f in filas:
-            f["fuerza_par_n"] = 0.0
+            f["torque_force_n"] = 0.0
         JU.dudas(filas, e, t, [junta], 0.0)
-        self.assertAlmostEqual(filas[0]["duda_mpa"], 0.0, places=9)
-        self.assertAlmostEqual(filas[1]["duda_mpa"], 6 * (1.5 * 500 / 2 * 20 / 30) / (3 * 144), places=6)
+        self.assertAlmostEqual(filas[0]["doubt_mpa"], 0.0, places=9)
+        self.assertAlmostEqual(filas[1]["doubt_mpa"], 6 * (1.5 * 500 / 2 * 20 / 30) / (3 * 144), places=6)
 
 
 if __name__ == "__main__":

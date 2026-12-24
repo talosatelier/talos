@@ -45,7 +45,7 @@ test('cada texto tiene en inglés los mismos huecos que en español, y es plural
 
 test('el inglés no lleva letras ni comillas del español', () => {
   // Lo que se nombra tal cual (una orden, un fichero del proyecto) va en su idioma: son nombres, no texto.
-  const NOMBRES = /talos preparar|PROYECTO\.md|perfiles\.json|Español/g
+  const NOMBRES = /talos setup|PROJECT\.md|perfiles\.json|Español/g
   for (const en of Object.values(GRUPOS_EN as Record<string, Grupo>)) {
     for (const [k, v] of Object.entries(en)) {
       for (const s of typeof v === 'string' ? [v] : [v.one, v.other]) {
@@ -162,6 +162,19 @@ test('no queda español escrito a mano en lo que ve la persona (src/ y electron/
   // Una excepción que ya no hace falta se quita: si no, tapa lo que venga después.
   assert.deepEqual(SUELTOS.filter(([f, trozo]) => !usados.has(`${f}|${trozo}`)).map(([f, trozo]) => `${f}: ${trozo}`), [])
   for (const f of Object.keys(FICHEROS)) assert.ok(statSync(join(RAIZ, f)).isFile(), `${f} ya no está`)
+})
+
+test('no label is written by hand and no number has a comma whatever the language: both go through src/idioma', () => {
+  const bad: string[] = []
+  for (const f of fuentes()) {
+    const r = relative(RAIZ, f).split('\\').join('/')
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      const label = /setAttribute\('(?:aria-label|title|alt|placeholder)', *['"`]/.test(line) || (r.endsWith('.tsx') && /\s(?:aria-label|title|alt|placeholder)="[^"]*\p{L}{2}/u.test(line))
+      const comma = /replace\('\.', ','\)/.test(line) && !/idioma\(\) === 'es'/.test(line)
+      if (label || comma) bad.push(`${r}:${i + 1}: ${line.trim().slice(0, 100)}`)
+    })
+  }
+  assert.deepEqual(bad, [])
 })
 
 test('el detector ve el español donde está (cadenas y texto de JSX) y no en el inglés, los comentarios, las expresiones regulares ni el código', () => {

@@ -1,5 +1,5 @@
 """Cómo se sujeta y se carga una pieza en el peor de los casos que mira `aguanta`, con sus mismas lecturas: el fichero
-de cargas (`talos-cargas/1`), los cortes, las masas, los tornillos y el material. Aquí no se calcula ninguna tensión.
+de cargas (`talos-loads/1`), los cortes, las masas, los tornillos y el material. Aquí no se calcula ninguna tensión.
 
 Todo sale en el sistema del sólido de la pieza (mm, N, N·mm), con las juntas a cero y las fuerzas giradas con su postura.
 
@@ -7,11 +7,11 @@ Todo sale en el sistema del sólido de la pieza (mm, N, N·mm), con las juntas a
 - **Sujeción:** los tornillos del corte del que cuelga (los que la unen a lo que la lleva hacia la base). Lo que hay al
   otro lado se toma rígido; la rueda loca de un servo gira libre (no pasa par a lo largo del eje), como en `aguanta`.
 - **La base** del conjunto no cuelga de nada y el conjunto no tiene dónde decir por dónde se sujeta: no se calcula, como
-  `aguanta` (`pieza_sin_sujecion`). Adivinar la cara cambiaba el resultado ×2,9 (D-150).
+  `aguanta` (`part_not_held_anywhere`). Adivinar la cara cambiaba el resultado ×2,9 (D-150).
 - **Si ese caso no se puede plantear, no hay simulación** (D-150): el siguiente peor sería un número pequeño de otra cosa.
 - **Fuerzas:** lo que le llega por cada uno de los demás cortes (con el signo cambiado: el fichero da lo que recibe el
   lado colgado), su peso, el de sus tornillos y las cargas declaradas en ella.
-- **Trabada** (`bloqueo_<junta>`): el proyecto no declara el tope. Como `aguanta`, el par que sobra pasa por toda la
+- **Trabada** (`stall_<joint>`): el proyecto no declara el tope. Como `aguanta`, el par que sobra pasa por toda la
   pieza: entra por donde cuelga y sale por su otro extremo. Se dice."""
 
 from __future__ import annotations
@@ -40,9 +40,9 @@ from .proyecto import Datos
 COTEJO = 0.02                      # lo que sujeta la pieza frente al corte de las cargas: el mismo margen que `aguanta`
 # Lo que `aguanta` deja a mirar porque no lo ha calculado (no lo que ha calculado con reparos)
 SIN_CALCULAR = frozenset((
-    "impresion_sin_ajustes", "tornillo_sin_tramo", "agujero_abierto", "borde_sin_medir",
-    "tramo_fuera_del_material", "camino_fuera_del_eje", "pieza_sin_estaciones", "pieza_sin_equilibrio", "pieza_sin_sujecion",
-    "rama_sin_camino", "caso_sin_factor", "bloqueo_sin_sostener", "bloqueo_sin_salida", "corte_sin_fuerzas"))
+    "print_receipt_without_settings", "screw_without_length", "open_hole", "edge_not_measured",
+    "stretch_outside_material", "path_off_axis", "part_without_stations", "part_not_in_equilibrium", "part_not_held_anywhere",
+    "branch_without_path", "case_without_factor", "stall_without_hold", "stall_without_output", "cut_without_forces"))
 JUNTO_MM = 2.0                     # dos trozos de una sección a esta distancia más o menos de la carga: entra por los dos
 JUNTO_AL_EXTREMO_MM = 0.1
 
@@ -140,50 +140,50 @@ class Lectura:
         except Parada as p:
             raise Fallo(p.codigo, mensaje(p.codigo, p.valores)) from None
         except PeticionMal as e:
-            raise Fallo("ha_cambiado", f"The project changed while it was being read: {e}.") from None
+            raise Fallo("has_changed", f"The project changed while it was being read: {e}.") from None
         self.S, self.L, self.pet = S, L, pet
         self.formas = {}
         solidos = {K.normal(e.ruta): e for e in pet.solidos}
-        for p in L.c["piezas"]:
-            r = K.normal(p["solido"])
+        for p in L.c["parts"]:
+            r = K.normal(p["solid"])
             if r not in self.formas:
-                self.formas[r] = E._leer_step(S, solidos[r], p["solido"])
+                self.formas[r] = E._leer_step(S, solidos[r], p["solid"])
         em = E._modelo(G, L.c, L.fichas, self.formas, L.raices, L.moviles)
-        g = np.asarray(cargas["gravedad"]["direccion"], dtype=float) * float(cargas["gravedad"]["m_s2"])
+        g = np.asarray(cargas["gravity"]["direction"], dtype=float) * float(cargas["gravity"]["m_s2"])
         self.ctx = O.Contexto(pet, L, em, SO._masas(L), cargas, mats, tabla, piezas, g, O.COEFICIENTE_MIN,
                               O.PASO_SECCION_MM)
-        self.casos = O._casos(self.ctx, {"casos": []})
+        self.casos = O._casos(self.ctx, {"cases": []})
         self.uniones, _ = O._uniones(self.ctx, G, self.casos)
         self.secciones, _, _, self.estaciones = O._secciones(self.ctx, self.casos)
         self.G = G
 
     def de_la_pieza(self, pid: str) -> dict:
-        return next(p for p in self.L.c["piezas"] if p["id"] == pid)
+        return next(p for p in self.L.c["parts"] if p["id"] == pid)
 
     def forma(self, pid: str):
-        return self.formas[K.normal(self.de_la_pieza(pid)["solido"])]
+        return self.formas[K.normal(self.de_la_pieza(pid)["solid"])]
 
     def step(self, pid: str):
-        r = K.normal(self.de_la_pieza(pid)["solido"])
+        r = K.normal(self.de_la_pieza(pid)["solid"])
         return next(e for e in self.pet.solidos if K.normal(e.ruta) == r)
 
     def sin_mirar(self, pid: str) -> bool:
         """¿Ha dejado `aguanta` sin calcular una zona de esta pieza que puede mandar (D-173), otra cosa suya, o un caso
-        entero (sin `pieza` ni `corte`)?"""
-        return any(z["pieza"] == pid for z in self.ctx.zonas) or \
-            any(x["tipo"] in SIN_CALCULAR and pid in (x["corte"] if "corte" in x else [x.get("pieza", pid)])
+        entero (sin `pieza` ni `cut`)?"""
+        return any(z["part"] == pid for z in self.ctx.zonas) or \
+            any(x["type"] in SIN_CALCULAR and pid in (x["cut"] if "cut" in x else [x.get("part", pid)])
                 for x in self.ctx.a_mirar)
 
     def ordenados(self, pid: str) -> list:
         """[(coeficiente, caso, dónde)] de los casos con alguna fila de la pieza, el peor primero."""
         peor: dict = {}
         for f in self.uniones + self.secciones:
-            if f.get("pieza") != pid or f.get("coeficiente") is None or f.get("por") == "regla":
+            if f.get("part") != pid or f.get("safety_factor") is None or f.get("by") == "rule":
                 continue
-            if f["caso"] not in peor or f["coeficiente"] < peor[f["caso"]][0]:
-                donde = f"{f['modo'].replace('_', ' ')} in {f['union']}" if "modo" in f else \
+            if f["case"] not in peor or f["safety_factor"] < peor[f["case"]][0]:
+                donde = f"{f['mode'].replace('_', ' ')} in {f['connection']}" if "mode" in f else \
                     f"the section at {_num(round(f['s_mm'], 1))} mm"
-                peor[f["caso"]] = (f["coeficiente"], donde)
+                peor[f["case"]] = (f["safety_factor"], donde)
         casos = {c.id: c for c in self.casos}
         return sorted(((v[0], casos[k], v[1]) for k, v in peor.items()), key=lambda x: x[0])
 
@@ -191,12 +191,12 @@ class Lectura:
 def plantear(lec: Lectura, pid: str) -> Planteo:
     """El peor caso de la pieza, planteado. Si no se puede, no hay otro que valga: se dice por qué y qué falta."""
     if pid == lec.L.c.get("base"):
-        raise Fallo("pieza_sin_sujecion", f"{pid} is the base of the assembly, and the assembly does not say where it is held: "
+        raise Fallo("part_not_held_anywhere", f"{pid} is the base of the assembly, and the assembly does not say where it is held: "
                                           f"depending on where, the stress would be different. Add to the assembly what "
                                           f"it is screwed to, with its screws, and make that the base.")
     casos = lec.ordenados(pid)
     if not casos:
-        raise Fallo("sin_cargas", f"No force that TALOS knows of reaches {pid}: it is not screwed to anything or its "
+        raise Fallo("no_loads", f"No force that TALOS knows of reaches {pid}: it is not screwed to anything or its "
                                   "connections cannot be calculated.")
     coef, caso, donde = casos[0]
     try:
@@ -214,7 +214,7 @@ def plantear(lec: Lectura, pid: str) -> Planteo:
 def _caso_en_llano(lec: Lectura, caso) -> str:
     grados = ", ".join(f"{j} at {_num(round(a, 1))}°" for j, a in caso.postura.items())
     if caso.delta is not None:
-        par = next(x["par_bloqueo_nm"] for x in lec.ctx.cargas["juntas"] if x["id"] == caso.junta)
+        par = next(x["stall_torque_nm"] for x in lec.ctx.cargas["joints"] if x["id"] == caso.junta)
         return f"{caso.junta} jammed and its motor pushing as hard as it can, {_num(round(par, 3))} N·m ({caso.id}, {grados})"
     return f"still, holding in the worst pose of {caso.junta} ({caso.id}, {grados})"
 
@@ -223,8 +223,8 @@ def _caso(lec: Lectura, pid: str, caso) -> Planteo:
     ctx, L, em = lec.ctx, lec.L, lec.ctx.em
     P = CI.Postura(L.cuerpos, caso.postura)
     cuerpo = L.cuerpo(pid)
-    col = lec.de_la_pieza(pid)["colocacion"]
-    R, t = M.rotacion(col), np.asarray(col["posicion_mm"], dtype=float)
+    col = lec.de_la_pieza(pid)["placement"]
+    R, t = M.rotacion(col), np.asarray(col["position_mm"], dtype=float)
 
     def punto(p):                  # del conjunto con las juntas a cero al sólido
         return R.T @ (np.asarray(p, dtype=float) - t)
@@ -232,41 +232,41 @@ def _caso(lec: Lectura, pid: str, caso) -> Planteo:
     def vector(v):
         return R.T @ np.asarray(v, dtype=float)
 
-    cortes = {tuple(k["entre"]): k for k in caso.cortes_secciones}
-    cortes.update({tuple(k["entre"]): k for k in caso.cortes_uniones})
-    cortes = [k for k in cortes.values() if pid in k["entre"]]
-    if any(k["hiperestatico"] for k in cortes):
-        raise Fallo("hiperestatica", f"{pid} is joined to the rest by two paths and TALOS does not know how much goes through each.")
+    cortes = {tuple(k["between"]): k for k in caso.cortes_secciones}
+    cortes.update({tuple(k["between"]): k for k in caso.cortes_uniones})
+    cortes = [k for k in cortes.values() if pid in k["between"]]
+    if any(k["statically_indeterminate"] for k in cortes):
+        raise Fallo("statically_indeterminate", f"{pid} is joined to the rest by two paths and TALOS does not know how much goes through each.")
     grupos: dict = {}
 
     def grupo(k) -> Grupo:
-        otro = next(x for x in k["entre"] if x != pid)
+        otro = next(x for x in k["between"] if x != pid)
         cu = O._cuerpo_del_corte(L, k)
-        s = 1.0 if k["sobre"] == pid else -1.0
-        g = Grupo(otro, punto(P.a_cero(cu, k["punto_mm"])), [])
-        F = s * vector(P.vector_a_cero(cu, k["fuerza_n"]))
-        Mo = s * vector(P.vector_a_cero(cu, k["momento_nm"])) * 1000
-        if k["sobre"] == pid:
+        s = 1.0 if k["on_body"] == pid else -1.0
+        g = Grupo(otro, punto(P.a_cero(cu, k["point_mm"])), [])
+        F = s * vector(P.vector_a_cero(cu, k["force_n"]))
+        Mo = s * vector(P.vector_a_cero(cu, k["moment_nm"])) * 1000
+        if k["on_body"] == pid:
             g.esperada = (F, Mo)
         else:
             g.fuerza, g.momento = F, Mo
         for i in k["interfaces"]:
-            tornillos = [x for x in (_tornillo(lec, uid, pid, punto, vector) for uid in i["uniones"]) if x is not None]
+            tornillos = [x for x in (_tornillo(lec, uid, pid, punto, vector) for uid in i["connections"]) if x is not None]
             g.tornillos += tornillos
-            if len(k["interfaces"]) > 1 and k["junta"] is not None and i["parte"] != "salida":
-                q, e = P.ejes[k["junta"]]
+            if len(k["interfaces"]) > 1 and k["joint"] is not None and i["component_part"] != "output":
+                q, e = P.ejes[k["joint"]]
                 g.libres += tornillos
                 g.punto_eje, g.eje = punto(P.a_cero(cu, q)), vector(P.vector_a_cero(cu, e))
         if not g.tornillos:
-            raise Fallo("tornillos_fuera", f"the screws that join {pid} and {otro} do not go through its material: check their "
+            raise Fallo("screws_outside", f"the screws that join {pid} and {otro} do not go through its material: check their "
                                              "positions in the assembly.")
-        grupos[tuple(k["entre"])] = g
+        grupos[tuple(k["between"])] = g
         return g
 
-    de_aqui = [grupo(k) for k in cortes if k["sobre"] == pid]
-    empujan = [grupo(k) for k in cortes if k["sobre"] != pid]
+    de_aqui = [grupo(k) for k in cortes if k["on_body"] == pid]
+    empujan = [grupo(k) for k in cortes if k["on_body"] != pid]
     if len(de_aqui) != 1:
-        raise Fallo("sin_sujecion", f"it is not known where {pid} is held, because it does not hang from just one thing.")
+        raise Fallo("not_held", f"it is not known where {pid} is held, because it does not hang from just one thing.")
     tramo = O._tramo(ctx, pid)
     supuestos, flechas, puntos = [], [], []
     g0 = vector(P.vector_a_cero(cuerpo, ctx.g))
@@ -280,9 +280,9 @@ def _caso(lec: Lectura, pid: str, caso) -> Planteo:
         if m.nodo != pid:
             continue
         f, c = m.masa_g / 1000 * g0, punto(m.centro_mm)
-        if m.tipo == "pieza":
+        if m.tipo == "part":
             peso, centro = f, c
-        elif m.tipo == "carga":
+        elif m.tipo == "payload":
             cargas.append((m, f, c))
         elif m.id in por_union:
             g = por_union[m.id]
@@ -313,7 +313,7 @@ def _caso(lec: Lectura, pid: str, caso) -> Planteo:
         supuestos.append(f"What hangs pushes through the screws of {otros}, taken as rigid.")
     for m, f, c in cargas:
         puntos.append(Punto(m.id, c, hacia(c), f, np.zeros(3)))
-        flechas.append(Flecha("fuerza", c, f, "N", f"{_num(round(float(np.linalg.norm(f)), 3))} N: {m.id}, "
+        flechas.append(Flecha("force", c, f, "N", f"{_num(round(float(np.linalg.norm(f)), 3))} N: {m.id}, "
                                                    f"{_num(m.masa_g)} g"))
         supuestos.append(f"{m.id} ({_num(m.masa_g)} g) enters spread over the section of the part at its height.")
 
@@ -324,27 +324,27 @@ def _caso(lec: Lectura, pid: str, caso) -> Planteo:
         if par is None:
             raise no_cuadra(pid, caso)
         if tramo is None:
-            raise Fallo("tope_desconocido", f"the project does not say what {pid} hits when it jams. The assembly is missing "
+            raise Fallo("unknown_stop", f"the project does not say what {pid} hits when it jams. The assembly is missing "
                                             f"what is attached to {pid} at its other side, with its screws.")
-        x = max(tramo.extremos, key=lambda y: np.linalg.norm(punto(y["punto"]) - desde))
-        lejos = punto(x["punto"])
-        g = next((por_union[y] for y in x["uniones"] if y in por_union), None)
+        x = max(tramo.extremos, key=lambda y: np.linalg.norm(punto(y["point"]) - desde))
+        lejos = punto(x["point"])
+        g = next((por_union[y] for y in x["connections"] if y in por_union), None)
         mio = next((y for y in puntos if np.linalg.norm(y.punto - lejos) < 1e-6), None)
         if g is not None and g is not sujecion:
             g.momento = g.momento + par
         elif mio is not None:
             mio.momento = mio.momento + par
         else:
-            puntos.append(Punto("tope", lejos, hacia(lejos), np.zeros(3), par))
+            puntos.append(Punto("stop", lejos, hacia(lejos), np.zeros(3), par))
         if not _cuadra(sujecion, caso, pid, peso, centro, empujan, puntos):
             raise no_cuadra(pid, caso)
         nm = _num(round(float(np.linalg.norm(par)) / 1000, 3))
-        flechas.append(Flecha("par", lejos, par / 1000, "N·m", f"{nm} N·m: the stop that jams it (assumed)"))
+        flechas.append(Flecha("torque", lejos, par / 1000, "N·m", f"{nm} N·m: the stop that jams it (assumed)"))
         supuestos.append(f"The stop that jams it is not in the project: its torque ({nm} N·m) leaves through the end of the "
                          "part, as “Holds” assumes.")
 
     x = lec.S.medidas(lec.forma(pid))
-    volumen, area = x["volumen_mm3"], x["area_mm2"]
+    volumen, area = x["volume_mm3"], x["area_mm2"]
     grosor = 2 * volumen / area
     for q in puntos:
         q.pared = min(grosor, _pared_en(lec.forma(pid), q.punto, q.hacia))
@@ -370,7 +370,7 @@ def _pared_en(forma, punto, hacia) -> float:
     aqui = cq.Vertex.makeVertex(*map(float, punto))
     trozos = [(f.distance(aqui), 2 * f.Area() / sum(e.Length() for e in f.Edges())) for f in plano.intersect(pieza).Faces()]
     if not trozos:
-        raise Fallo("carga_fuera", "A load is outside the part.")
+        raise Fallo("load_outside", "A load is outside the part.")
     cerca = min(d for d, _ in trozos)
     return min(g for d, g in trozos if d <= cerca + JUNTO_MM)
 
@@ -391,14 +391,14 @@ def _flechas(nombre: str, punto, F, Mo) -> list:
     f, m = float(np.linalg.norm(F)), float(np.linalg.norm(Mo)) / 1000
     out = []
     if f > 1e-4:
-        out.append(Flecha("fuerza", punto, F, "N", f"{_num(round(f, 3))} N: what comes through {nombre}"))
+        out.append(Flecha("force", punto, F, "N", f"{_num(round(f, 3))} N: what comes through {nombre}"))
     if m > 1e-5:
-        out.append(Flecha("par", punto, Mo / 1000, "N·m", f"{_num(round(m, 3))} N·m: what comes through {nombre}"))
+        out.append(Flecha("torque", punto, Mo / 1000, "N·m", f"{_num(round(m, 3))} N·m: what comes through {nombre}"))
     return out
 
 
 def no_cuadra(pid: str, caso) -> Fallo:
-    return Fallo("no_cuadra", f"what reaches {pid} does not match the loads of “Stands” ({caso.id}): either someone has changed "
+    return Fallo("mismatch", f"what reaches {pid} does not match the loads of “Stands” ({caso.id}): either someone has changed "
                               "that file, or it is a case that TALOS cannot set up.")
 
 
@@ -406,11 +406,11 @@ def _par_del_tope(L, P, vector, caso, pid: str) -> np.ndarray | None:
     """El par (N·mm, sobre la pieza) que falta para el equilibrio con la junta trabada: lo que sube el corte del que cuelga
     de sostener a trabada, con el signo cambiado."""
     def de(cortes):
-        return next((k for k in cortes if k["sobre"] == pid), None)
+        return next((k for k in cortes if k["on_body"] == pid), None)
     trabada, quieta = de(caso.cortes_uniones), de(caso.cortes_secciones)
     if caso.delta is None or trabada is None or quieta is None:
         return None
-    sobra = np.asarray(trabada["momento_nm"], dtype=float) - np.asarray(quieta["momento_nm"], dtype=float)
+    sobra = np.asarray(trabada["moment_nm"], dtype=float) - np.asarray(quieta["moment_nm"], dtype=float)
     return -vector(P.vector_a_cero(O._cuerpo_del_corte(L, quieta), sobra)) * 1000
 
 
@@ -426,7 +426,7 @@ def _cuadra(s: Grupo, caso, pid: str, peso, centro, empujan: list, puntos: list)
         Mo = Mo + m + np.cross(p - s.punto, f)
     eF, eM = s.esperada
     dF, dM = np.linalg.norm(F + eF), np.linalg.norm(Mo + eM)
-    if any(k["sobre"] == pid for k in caso.construidos):
+    if any(k["on_body"] == pid for k in caso.construidos):
         dM = min(dM, abs(np.linalg.norm(Mo) - np.linalg.norm(eM)))
     tope_f = COTEJO * max(np.linalg.norm(eF), max((np.linalg.norm(f) for _, f, _ in fuerzas), default=0)) + 1e-6
     tope_m = COTEJO * max(np.linalg.norm(eM), max((np.linalg.norm(m) for _, _, m in fuerzas), default=0)) + 1e-3
@@ -438,10 +438,10 @@ def _plastico(lec: Lectura, pid: str, volumen: float) -> float | None:
     ctx = lec.ctx
     ruta = ctx.piezas[pid].impresion
     e = next(x for x in lec.pet.impresiones if x.ruta == ruta)
-    imp = json.loads(e.camino.read_bytes().decode("utf-8"))["datos"].get("impresion") or {}
-    densidad = (imp.get("material") or {}).get("densidad_g_cm3") if isinstance(imp.get("material"), dict) else None
+    imp = json.loads(e.camino.read_bytes().decode("utf-8"))["data"].get("print_settings") or {}
+    densidad = (imp.get("material") or {}).get("density_g_cm3") if isinstance(imp.get("material"), dict) else None
     densidad = densidad[0] if isinstance(densidad, list) and densidad else densidad
-    gramos = next(m.masa_g for m in ctx.masas if m.tipo == "pieza" and m.nodo == pid)
+    gramos = next(m.masa_g for m in ctx.masas if m.tipo == "part" and m.nodo == pid)
     if not K.numero(densidad) or densidad <= 0:
         return None
     return gramos / (densidad * volumen / 1000)
@@ -449,14 +449,14 @@ def _plastico(lec: Lectura, pid: str, volumen: float) -> float | None:
 
 def _seccion(lec: Lectura, pid: str, caso, punto, vector) -> dict | None:
     """La peor sección de `aguanta` de la pieza en ese caso, en el sistema de la pieza, con su tensión si fuera maciza."""
-    fila = next((f for f in lec.secciones if f["pieza"] == pid and f["caso"] == caso.id and f["estado"] == "calculada"),
+    fila = next((f for f in lec.secciones if f["part"] == pid and f["case"] == caso.id and f["status"] == "calculated"),
                 None)
     if fila is None or fila["sigma_mpa"] is None:
         return None
     _, filas = lec.estaciones[pid][caso.id]
-    f = next(x for x in filas if x["coef"] is not None and math.isclose(O._r(x["s_mm"]), fila["s_mm"])
-             and np.allclose(O._rv(x["punto_mm"]), fila["punto_mm"]) and math.isclose(O._r(x["sigma_mpa"]), fila["sigma_mpa"]))
-    return {"punto": punto(fila["punto_mm"]), "normal": vector(fila["u"]), "s_mm": fila["s_mm"], "ramas": fila["ramas"],
-            "sigma_mpa": fila["sigma_mpa"], "sigma_maciza_mpa": float(f["sigma_maciza"]), "seccion": fila["seccion"],
-            "momento_nm": fila["m_nm"], "area_mm2": fila["area_mm2"], "coeficiente": fila["coeficiente"],
-            "sube": O._por_que_sube(fila)}
+    f = next(x for x in filas if x["factor"] is not None and math.isclose(O._r(x["s_mm"]), fila["s_mm"])
+             and np.allclose(O._rv(x["point_mm"]), fila["point_mm"]) and math.isclose(O._r(x["sigma_mpa"]), fila["sigma_mpa"]))
+    return {"point": punto(fila["point_mm"]), "normal": vector(fila["u"]), "s_mm": fila["s_mm"], "branches": fila["branches"],
+            "sigma_mpa": fila["sigma_mpa"], "solid_sigma_mpa": float(f["solid_sigma"]), "section": fila["section"],
+            "moment_nm": fila["m_nm"], "area_mm2": fila["area_mm2"], "safety_factor": fila["safety_factor"],
+            "goes_up": O._por_que_sube(fila)}

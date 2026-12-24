@@ -103,15 +103,15 @@ function funcionEnTexto(f: Perfil['funcion']): string {
 /** Lo que el agente tiene de TALOS en este proyecto. La habilidad dice cómo se trabaja; esto, dónde está cada cosa. */
 const conTalos = (c: Pick<Contexto, 'proyecto' | 'estado' | 'orden' | 'python'>): string[] => [
   '## TALOS in this project',
-  `- The TALOS checks are requested with the \`talos\` tools (MCP), with \`carpeta_base\` = \`${c.proyecto}\`. They are the only ones that leave receipts that count.`,
+  `- The TALOS checks are requested with the \`talos\` tools (MCP), with \`base_folder\` = \`${c.proyecto}\`. They are the only ones that leave receipts that count.`,
   c.orden
-    ? '- The terminal has the `talos` command, for looking: `talos etapas .` says which stage is next and `talos explicar`, which commands there are.'
-    : '- The terminal does not have the `talos` command: the stage that is next can be seen in `recibos/`.',
+    ? '- The terminal has the `talos` command, for looking: `talos stages .` says which stage is next and `talos explain`, which commands there are.'
+    : '- The terminal does not have the `talos` command: the stage that is next can be seen in `receipts/`.',
   ...(c.python === undefined ? [] : [c.python
     ? '- In the terminal you have `python3` with CadQuery: each part is written with a script (in `cad/`) that saves its STEP. No network, and none of the files the person has outside the project: nothing gets installed.'
     : '- The terminal does not have the TALOS Python (with CadQuery): you cannot write parts with a script. Tell the person before looking for another one.']),
-  '- The TALOS skill, if the project has it, is in `.claude/skills/talos/`; the brief, in `PROYECTO.md`.',
-  '- The photos the person sends are kept in `encargo/fotos-…/` (those of the brief) and in `fotos/`, with what they said about each one in `comentarios.txt`: open them when you need to see them again.',
+  '- The TALOS skill, if the project has it, is in `.claude/skills/talos/`; the brief, in `PROJECT.md`.',
+  '- The photos the person sends are kept in `brief/photos-…/` (those of the brief) and in `photos/`, with what they said about each one in `comments.txt`: open them when you need to see them again.',
   ...(c.estado ? [`- The state folder, \`${c.estado}\`, is read and not written.`] : []),
   '- There may be another agent working in this folder: before changing a file, read it again.',
 ]
@@ -173,13 +173,13 @@ export function prepararLanzamiento(perfil: Perfil, cat: CatalogoInterno, c: Con
 
   const servidores: Record<string, unknown> = {}
   if (c.talosMcp) {
-    servidores[SERVIDOR_TALOS] = { type: 'stdio', command: c.talosMcp.orden, args: [...c.talosMcp.args, '--raiz', c.proyecto], env: c.talosMcp.env }
+    servidores[SERVIDOR_TALOS] = { type: 'stdio', command: c.talosMcp.orden, args: [...c.talosMcp.args, '--root', c.proyecto], env: c.talosMcp.env }
   } else {
     avisos.push(tr('resto.perfil.sinMcp'))
   }
   servidores[SERVIDOR_PERMISOS] = {
     type: 'stdio', command: c.relevo.orden, args: c.relevo.args,
-    env: { ...c.relevo.env, TALOS_RELEVO_SOCKET: c.socket, TALOS_RELEVO_FICHA: c.ficha, TALOS_RELEVO_PARADA: join(c.carpeta, PARADA) },
+    env: { ...c.relevo.env, TALOS_RELAY_SOCKET: c.socket, TALOS_RELAY_TOKEN: c.ficha, TALOS_RELAY_STOP: join(c.carpeta, PARADA) },
     timeout: PLAZO_PERMISOS_MS,
   }
   const rutaMcp = join(c.carpeta, 'mcp.json')
@@ -245,7 +245,7 @@ const PASAN = new Set(['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANG
  * arranca la aplicación, ni `LD_PRELOAD`, ni `NODE_OPTIONS`), sin memoria automática, sin plazo de inactividad para
  * las herramientas MCP (la de permisos espera), y lo de su cuenta: la carpeta de configuración o la clave de API, solo
  * en el entorno de este agente. `temporal`: su carpeta temporal, propia, que se quita cuando acaba. `talos`: lo que necesita la
- * orden `talos` (PATH, TALOS_ESTADO, TALOS_EJECUTORES).
+ * orden `talos` (PATH, TALOS_STATE, TALOS_EXECUTORS).
  */
 /**
  * El entorno del motor de TALOS: la misma lista cerrada del sistema, su carpeta temporal y lo que diga su orden (Electron como

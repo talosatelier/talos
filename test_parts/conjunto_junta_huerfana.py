@@ -2,7 +2,7 @@
 """Probeta de encaja (junta-a-cuerpo-que-no-existe): la rodilla de serie con la junta rodilla apuntando a un hijo «pie» que no está en el
 conjunto.
 
-Uso: python test_parts/conjunto_junta_huerfana.py --salida DIR"""
+Uso: python test_parts/conjunto_junta_huerfana.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,15 +19,15 @@ else:
 
 def _conjunto() -> dict:
     c = R.conjunto()
-    c["juntas"][0]["hijo"] = "pie"
+    c["joints"][0]["child"] = "pie"
     return c
 
 
 FICHA = {
-    "nombre": "conjunto_junta_huerfana",
-    "que_prueba": "A joint whose child is not in the assembly: the assembly is not valid.",
-    "cotas": {"hijo_de_la_junta": "pie"},
-    "caso": "junta-a-cuerpo-que-no-existe",
+    "name": "conjunto_junta_huerfana",
+    "what_it_tests": "A joint whose child is not in the assembly: the assembly is not valid.",
+    "upper_bounds": {"hijo_de_la_junta": "pie"},
+    "case": "junta-a-cuerpo-que-no-existe",
 }
 
 

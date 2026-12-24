@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Un motor de TALOS de pega para las pruebas del lanzador: habla `talos-motor/1` (`contracts/ventana/MOTOR.md` §3) por stdin y
+// Un motor de TALOS de pega para las pruebas del lanzador: habla `talos-motor/1` (`contracts/app/MOTOR.md` §3) por stdin y
 // stdout, sin modelo ni red. M1 hace el de verdad; este solo hace lo que el lanzador necesita ver.
 //
 //   node motor-pega.mjs --pega-config <conf.json>

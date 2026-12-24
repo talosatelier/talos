@@ -1,7 +1,7 @@
 """La rodilla «en horquilla» (encargo D1, caso A): la geometría del diseño que hizo un agente ajeno con TALOS el
 1-12-2026, rehecha aquí con sus parámetros (no se copia su código ni sus ficheros). Con aire entre cada brazo y su
 cara para que el montaje no saliera justo, los doce tornillos cierran ese hueco doblando la pieza
-(`union_con_hueco`); y el brazo de la rueda loca de la tibia pasa por detrás del servo, donde salen los cables de sus
+(`connection_with_gap`); y el brazo de la rueda loca de la tibia pasa por detrás del servo, donde salen los cables de sus
 dos conectores (`zonas` cable_1 y cable_2 de la ficha del XL330).
 
 Sistema del conjunto = el del servo (su ficha): origen en el eje de salida, +Z hacia el plato. Servo: cuerpo
@@ -35,7 +35,7 @@ FICHA = R.FICHA
 PETICION = R.PETICION
 CUERPO_Y0, CUERPO_Z = -24.5, (-19.5, 3.5)
 PLATO_Z, APOYO_Z = 6.5, -22.5
-CIRCULO = ((6, 0), (0, 6), (-6, 0), (0, -6))                     # plato_n y apoyo_n de la ficha
+CIRCULO = ((6, 0), (0, 6), (-6, 0), (0, -6))                     # output_n and idler_n of the datasheet
 ATRAS = ((-8, -22.5), (8, -22.5))                                 # frente_3/4 y trasera_3/4
 
 
@@ -127,57 +127,59 @@ def tibia(h: Horquilla = SERIE):
 def colocaciones(h: Horquilla = SERIE) -> dict:
     """Muslo: en la cama el puente (su y mínima va a z = 0 al girar +90° alrededor de X). Tibia: de canto (su x
     máxima va a z = 0 al girar +90° alrededor de Y). La colocación es la inversa: giro de −90° y el traslado."""
-    return {"muslo": {"posicion_mm": [0.0, h.muslo_y_min, 0.0], "giro": {"eje": [1, 0, 0], "grados": -90}},
-            "tibia": {"posicion_mm": [h.tibia_semiancho, 0.0, 0.0], "giro": {"eje": [0, 1, 0], "grados": -90}}}
+    return {"muslo": {"position_mm": [0.0, h.muslo_y_min, 0.0], "rotation": {"axis": [1, 0, 0], "degrees": -90}},
+            "tibia": {"position_mm": [h.tibia_semiancho, 0.0, 0.0], "rotation": {"axis": [0, 1, 0], "degrees": -90}}}
 
 
 def _union(ident, une, fijacion, designacion, posicion, eje) -> dict:
-    return {"id": ident, "tipo": "tornillo", "une": une, "fijacion": fijacion,
-            "tornillo": {"designacion": designacion, "cabeza": "alomada", "rosca_en": "plastico"},
-            "posicion_mm": [float(v) for v in posicion], "eje": list(eje)}
+    return {"id": ident, "type": "screw", "joins": une, "mounting_hole": fijacion,
+            "screw": {"designation": designacion, "head": "button_head", "threads_into": "plastic"},
+            "position_mm": [float(v) for v in posicion], "axis": list(eje)}
 
 
 def conjunto(h: Horquilla = SERIE) -> dict:
     d1, t0 = h.muslo_delante[1], h.muslo_detras[0]
     a1, b0 = h.tibia_plato[1], h.tibia_apoyo[0]
-    uniones = [_union(f"muslo_{f}", ["muslo", "servo_rodilla"], f, h.tornillo_muslo, (x, y, z), eje)
-               for f, (x, y), z, eje in (("frente_3", ATRAS[0], d1, (0, 0, -1)), ("frente_4", ATRAS[1], d1, (0, 0, -1)),
-                                         ("trasera_3", ATRAS[0], t0, (0, 0, 1)), ("trasera_4", ATRAS[1], t0, (0, 0, 1)))]
-    uniones += [_union(f"plato_{i}", ["tibia", "servo_rodilla"], f"plato_{i}", h.tornillo_tibia, (x, y, a1), (0, 0, -1))
+    uniones = [_union(f"muslo_{f}", ["muslo", "servo_rodilla"], fixing, h.tornillo_muslo, (x, y, z), eje)
+               for f, fixing, (x, y), z, eje in (("frente_3", "front_3", ATRAS[0], d1, (0, 0, -1)),
+                                                 ("frente_4", "front_4", ATRAS[1], d1, (0, 0, -1)),
+                                                 ("trasera_3", "rear_3", ATRAS[0], t0, (0, 0, 1)),
+                                                 ("trasera_4", "rear_4", ATRAS[1], t0, (0, 0, 1)))]
+    uniones += [_union(f"plato_{i}", ["tibia", "servo_rodilla"], f"output_{i}", h.tornillo_tibia, (x, y, a1), (0, 0, -1))
                 for i, (x, y) in enumerate(CIRCULO, start=1)]
-    uniones += [_union(f"apoyo_{i}", ["tibia", "servo_rodilla"], f"apoyo_{i}", h.tornillo_tibia, (x, y, b0), (0, 0, 1))
+    uniones += [_union(f"apoyo_{i}", ["tibia", "servo_rodilla"], f"idler_{i}", h.tornillo_tibia, (x, y, b0), (0, 0, 1))
                 for i, (x, y) in enumerate(CIRCULO, start=1)]
     col = colocaciones(h)
     return {
-        "formato": "talos-conjunto/1",
-        "nombre": "rodilla_horquilla",
-        "nota": "The fork knee of brief D1 (test_parts/_rodilla_horquilla.py): a U-shaped thigh that wraps around the end "
+        "format": "talos-assembly/1",
+        "name": "rodilla_horquilla",
+        "note": "The fork knee of brief D1 (test_parts/_rodilla_horquilla.py): a U-shaped thigh that wraps around the end "
                 "of the servo, and a fork-shaped tibia over the output plate and the idler.",
         "base": "muslo",
-        "gravedad": [0, 1, 0],
-        "piezas": [{"id": "muslo", "solido": R.MUSLO, "colocacion": copy.deepcopy(col["muslo"])},
-                   {"id": "tibia", "solido": R.TIBIA, "colocacion": copy.deepcopy(col["tibia"])}],
-        "componentes": [{"id": "servo_rodilla", "ficha": FICHA, "colocacion": {"posicion_mm": [0, 0, 0]}}],
-        "uniones": uniones,
-        "juntas": [{"id": "rodilla", "tipo": "giro", "padre": "muslo", "hijo": "tibia",
-                    "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90],
-                    "actuador": "servo_rodilla", "origen": "The servo's output axis (datasheet); ±90° like the knee "
+        "gravity": [0, 1, 0],
+        "parts": [{"id": "muslo", "solid": R.MUSLO, "placement": copy.deepcopy(col["muslo"])},
+                   {"id": "tibia", "solid": R.TIBIA, "placement": copy.deepcopy(col["tibia"])}],
+        "components": [{"id": "servo_rodilla", "datasheet": FICHA, "placement": {"position_mm": [0, 0, 0]}}],
+        "connections": uniones,
+        "joints": [{"id": "rodilla", "type": "revolute", "parent": "muslo", "child": "tibia",
+                    "axis": {"point_mm": [0, 0, 0], "direction": [0, 0, 1]}, "limits_deg": [-90, 90],
+                    "actuator": "servo_rodilla", "origin": "The servo's output axis (datasheet); ±90° like the knee "
                                                           "of test_parts/_rodilla.py."}],
-        "holguras": [{"nombre": "muslo_tibia", "entre": ["muslo", "tibia"], "minimo_mm": 0.5, "origen": "regla_de_ale",
-                      "detalle_origen": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a "
+        "clearances": [{"name": "muslo_tibia", "between": ["muslo", "tibia"], "min_mm": 0.5, "origin": "house_rule",
+                      "origin_detail": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a "
                                         "test part"}],
-        "montaje": [
-            {"paso": "servo_al_muslo", "mueve": ["servo_rodilla"], "direccion": [0, -1, 0], "recorrido_mm": 30},
-            {"paso": "tornillos_delanteros_del_muslo", "mueve": ["muslo_frente_3", "muslo_frente_4"],
-             "direccion": [0, 0, -1], "recorrido_mm": 15},
-            {"paso": "tornillos_traseros_del_muslo", "mueve": ["muslo_trasera_3", "muslo_trasera_4"],
-             "direccion": [0, 0, 1], "recorrido_mm": 15},
-            {"paso": "tibia_al_servo", "mueve": ["tibia"], "direccion": [0, -1, 0], "recorrido_mm": 30},
-            {"paso": "tornillos_del_plato", "mueve": [f"plato_{i}" for i in range(1, 5)], "direccion": [0, 0, -1],
-             "recorrido_mm": 15},
-            {"paso": "tornillos_de_la_rueda_loca", "mueve": [f"apoyo_{i}" for i in range(1, 5)],
-             "direccion": [0, 0, 1], "recorrido_mm": 15}],
-        "cargas": [{"id": "pie", "masa_g": 100, "en": "tibia", "posicion_mm": [0, h.tobillo_y, -8]}],
+        "assembly_steps": [
+            {"step": "servo_al_muslo", "moves": ["servo_rodilla"], "direction": [0, -1, 0], "travel_mm": 30},
+            {"step": "tornillos_delanteros_del_muslo", "moves": ["muslo_frente_3", "muslo_frente_4"],
+             "direction": [0, 0, -1], "travel_mm": 15},
+            {"step": "tornillos_traseros_del_muslo", "moves": ["muslo_trasera_3", "muslo_trasera_4"],
+             "direction": [0, 0, 1], "travel_mm": 15},
+            {"step": "tibia_al_servo", "moves": ["tibia"], "direction": [0, -1, 0], "travel_mm": 30},
+            {"step": "tornillos_del_plato", "moves": [f"plato_{i}" for i in range(1, 5)], "direction": [0, 0, -1],
+             "travel_mm": 15},
+            {"step": "tornillos_de_la_rueda_loca", "moves": [f"apoyo_{i}" for i in range(1, 5)],
+             "direction": [0, 0, 1], "travel_mm": 15}],
+        "payloads": [{"id": "pie", "mass_g": 100, "on": "tibia", "position_mm": [0, h.tobillo_y, -8]}],
     }
 
 
@@ -192,7 +194,7 @@ def ficheros(h: Horquilla = SERIE, *, ficha: bytes | None = None) -> dict:
 
 def cotas(h: Horquilla = SERIE) -> dict:
     return {"aire_muslo_mm": h.aire_muslo, "aire_tibia_mm": h.aire_tibia, "brazo_tibia_mm": h.brazo_tibia,
-            "brazo_rueda_loca_z_mm": list(h.tibia_apoyo), "limites_grados": [-90, 90]}
+            "brazo_rueda_loca_z_mm": list(h.tibia_apoyo), "limits_deg": [-90, 90]}
 
 
 __all__ = ["Horquilla", "SERIE", "A_TOPE", "PETICION", "muslo", "tibia", "conjunto", "ficheros", "cotas"]

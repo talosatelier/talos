@@ -3,7 +3,7 @@
 y = −27,5 a −22,5): montada no choca, pero el muslo no sale hacia +Z (ni entra hacia −Z) sin que el labio pegue en el
 servo.
 
-Uso: python test_parts/conjunto_rodilla_servo_encerrado.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_servo_encerrado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,11 +20,11 @@ else:
 RODILLA = R.replace(R.SERIE, labio=2.0)
 
 FICHA = {
-    "nombre": "conjunto_rodilla_servo_encerrado",
-    "que_prueba": "No collision as assembled, but the servo does not go into the thigh the way the assembly steps "
+    "name": "conjunto_rodilla_servo_encerrado",
+    "what_it_tests": "No collision as assembled, but the servo does not go into the thigh the way the assembly steps "
                   "say: a lip traps it.",
-    "cotas": {**R.cotas(RODILLA), "labio_mm": RODILLA.labio},
-    "caso": "rodilla-no-se-monta",
+    "upper_bounds": {**R.cotas(RODILLA), "labio_mm": RODILLA.labio},
+    "case": "rodilla-no-se-monta",
 }
 
 

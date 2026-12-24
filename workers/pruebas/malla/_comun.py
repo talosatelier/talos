@@ -122,7 +122,7 @@ def mallas_de_la_revision() -> dict:
     fuera = caja(0, 0, 0, 10, 10, 10)
     return {
         "hueco_enorme": (con_hueco(fuera, caja(9, 9, 9, 100, 100, 100), (9, 9, 9)), "the total volume comes out as -752571",
-                         "a_mirar, «Medido: -752571 mm³»"),
+                         "to_review, «Medido: -752571 mm³»"),
         "hueco_por_la_pared": (con_hueco(fuera, caja(2, 2, 2, 12, 8, 8), (2, 2, 2)),
                                "a cavity touches or crosses the outer shell", "640 mm³ (son 712) y la caja hasta x = 12"),
         "huecos_que_se_pisan": (juntar(fuera, al_reves(*caja(2, 2, 2, 6, 6, 6)), al_reves(*caja(4, 4, 4, 8, 8, 8))),

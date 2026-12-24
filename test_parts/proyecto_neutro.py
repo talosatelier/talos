@@ -5,22 +5,22 @@ Impresora, proceso y filamento salen de los perfiles que trae el propio programa
 AppImage), con su herencia (`inherits`) e inclusiones (`include`) resueltas aquí, porque Bambu Studio por línea de
 órdenes no las resuelve (carga solo las claves del fichero y el resto lo deja en el valor por defecto del programa).
 El proyecto lo escribe el propio Bambu Studio (`--load-settings … --load-filaments … --export-3mf`, sin laminar) con un
-cubo de 10 mm que fabrica este guion; después se normaliza: un objeto llamado `probeta`, sin miniaturas ni
+cubo de 10 mm que fabrica este guion; después se normaliza: un objeto llamado `test_part`, sin miniaturas ni
 relaciones a ficheros que no están, sin fechas ni UUID aleatorios, zip sin comprimir y con fecha fija (mismos bytes
 cada vez con el mismo Bambu Studio). Las aceleraciones de máquina que la línea de órdenes rebaja «por seguridad» al
 cargar perfiles (BBL/cli_config.json: A1, A1 mini, A2L) vuelven al valor del perfil de serie; al laminar el proyecto
 ya no se rebajan (comprobado con A1 en 02.08.02.61).
 
 Uso:
-  python3 test_parts/proyecto_neutro.py --appimage RUTA --salida proyecto.3mf
-      [--impresora "Bambu Lab X1 Carbon 0.4 nozzle"] [--proceso NOMBRE] [--filamento NOMBRE] [--filamentos N]
-      [--placa NOMBRE] [--perfiles DIR] [--trabajo DIR] [--tiempo-max S] [--conservar-trabajo]
+  python3 test_parts/proyecto_neutro.py --appimage PATH --output project.3mf
+      [--printer "Bambu Lab X1 Carbon 0.4 nozzle"] [--process NAME] [--filament NAME] [--filaments N]
+      [--bed NAME] [--profiles DIR] [--work-dir DIR] [--max-time S] [--keep-work-dir]
   --appimage   Bambu Studio (si no, la variable BAMBU_APPIMAGE). Se lanza con HOME, XDG_*, TMPDIR y --datadir en una
                carpeta de trabajo nueva, sin DISPLAY ni WAYLAND_DISPLAY: no lee ni escribe la configuración del usuario.
-  --proceso    por defecto, `default_print_profile` de la impresora; --filamento, su `default_filament_profile`;
-               --placa (curr_bed_type), `default_bed_type` de su modelo de impresora.
-  --filamentos cuántas veces se carga ese filamento (por defecto 1): con 2, un proyecto de dos filamentos iguales.
-  --perfiles   carpeta con BBL.json y BBL/ (resources/profiles); si no, se extraen del AppImage a la de trabajo.
+  --process    por defecto, `default_print_profile` de la impresora; --filament, su `default_filament_profile`;
+               --bed (curr_bed_type), `default_bed_type` de su modelo de impresora.
+  --filaments cuántas veces se carga ese filamento (por defecto 1): con 2, un proyecto de dos filamentos iguales.
+  --profiles   carpeta con BBL.json y BBL/ (resources/profiles); si no, se extraen del AppImage a la de trabajo.
 Salida: el 3MF y, por stdout, un JSON con versión, perfiles, cadenas de herencia, ficheros del zip y sha256.
 Código: 0 = hecho; 2 = error (mensaje en stderr). Solo biblioteca estándar (Python 3.10+).
 Desde Python: `generar(appimage, salida, impresora=…, proceso=…, …)` devuelve el mismo diccionario o lanza ErrorNeutro.
@@ -42,7 +42,7 @@ import time
 import zipfile
 from pathlib import Path
 
-NOMBRE_OBJETO = "probeta"
+NOMBRE_OBJETO = "test_part"
 LADO_CUBO = 10.0
 FECHA_ZIP = (1980, 1, 1, 0, 0, 0)
 UUID_PARTE = "00000000-0000-4000-8000-000000000001"
@@ -59,7 +59,7 @@ class ErrorNeutro(RuntimeError):
 # Perfiles de serie
 # ----------------------------------------------------------------------------------------------------------------
 def indice(perfiles: Path, tipo: str) -> dict:
-    """{name: fichero} de perfiles/BBL/<tipo> (el nombre va dentro del JSON: no siempre es el del fichero)."""
+    """{name: fichero} de perfiles/BBL/<type> (el nombre va dentro del JSON: no siempre es el del fichero)."""
     out = {}
     for f in sorted((perfiles / "BBL" / tipo).glob("*.json")):
         try:
@@ -247,7 +247,7 @@ def normalizar(entrada: Path, salida: Path, maquina: dict | None = None, limites
     vueltos = {}
     for k in sorted(limites or {}):
         if maquina is not None and k in maquina and k in cfg and cfg[k] != maquina[k]:
-            vueltos[k] = {"exportado": cfg[k], "perfil": maquina[k]}
+            vueltos[k] = {"exported": cfg[k], "profile": maquina[k]}
             cfg[k] = maquina[k]
     if vueltos:
         datos["Metadata/project_settings.config"] = (json.dumps(cfg, indent=4) + "\n").encode("utf-8")
@@ -301,7 +301,7 @@ def sha256(b: bytes) -> str:
 def generar(appimage: Path | None, salida: Path, **opciones) -> dict:
     """Lo mismo que la orden. `appimage` None = la variable BAMBU_APPIMAGE. `opciones`: las de la orden con `_` en vez
     de `-` (impresora, proceso, filamento, filamentos, placa, perfiles, trabajo, tiempo_max, conservar_trabajo)."""
-    a = _parser().parse_args(["--salida", str(salida)])
+    a = _parser().parse_args(["--output", str(salida)])
     for clave, valor in opciones.items():
         if clave in ("appimage", "salida") or not hasattr(a, clave):
             raise TypeError(f"unknown option: {clave}")
@@ -312,7 +312,7 @@ def generar(appimage: Path | None, salida: Path, **opciones) -> dict:
 
 def _generar(a) -> dict:
     if a.filamentos < 1:
-        raise ErrorNeutro(f"--filamentos has to be 1 or more (got {a.filamentos})")
+        raise ErrorNeutro(f"--filaments has to be 1 or more (got {a.filamentos})")
     appimage = Path(a.appimage or os.environ.get("BAMBU_APPIMAGE") or "")
     if not str(appimage) or not appimage.is_file():
         raise ErrorNeutro("--appimage PATH (or BAMBU_APPIMAGE) with the Bambu Studio AppImage is required")
@@ -331,7 +331,7 @@ def _generar(a) -> dict:
         nom_fil = a.filamento or primero(maquina.get("default_filament_profile"))
         if not nom_proc or not nom_fil:
             raise ErrorNeutro(f"«{a.impresora}» does not say its default process or filament: give them with "
-                              "--proceso/--filamento")
+                              "--process/--filament")
         proceso, cad_p = aplanar(perfiles, "process", nom_proc)
         filamento, cad_f = aplanar(perfiles, "filament", nom_fil)
         for nombre, p in (("process", proceso), ("filament", filamento)):
@@ -366,13 +366,13 @@ def _generar(a) -> dict:
         with zipfile.ZipFile(salida) as z:
             ficheros = [(i.filename, i.file_size) for i in z.infolist()]
             cfg = z.read("Metadata/project_settings.config")
-        return {"ok": True, "salida": str(salida), "sha256": sha256(b), "bytes": len(b),
+        return {"ok": True, "output": str(salida), "sha256": sha256(b), "bytes": len(b),
                 "sha256_project_settings": sha256(cfg), "bambu_studio": version, "perfiles_serie_version": version_perfiles,
-                "perfiles": {"impresora": maquina["name"], "proceso": proceso["name"], "filamento": filamento["name"],
-                             "placa": placa},
-                "herencia": {"impresora": cad_m, "proceso": cad_p, "filamento": cad_f},
-                "objeto": NOMBRE_OBJETO, "ficheros": ficheros, "normalizacion": hechos,
-                "segundos": round(time.time() - t0, 2),
+                "profiles": {"printer": maquina["name"], "process": proceso["name"], "filament": filamento["name"],
+                             "plate": placa},
+                "herencia": {"printer": cad_m, "process": cad_p, "filament": cad_f},
+                "object": NOMBRE_OBJETO, "files": ficheros, "normalizacion": hechos,
+                "seconds": round(time.time() - t0, 2),
                 "trabajo": str(trabajo) + ("" if a.conservar_trabajo else " (deleted)")}
     finally:
         if not a.conservar_trabajo:
@@ -431,16 +431,16 @@ def borrar_trabajo(trabajo: Path, espera_max: float = 5.0) -> str:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Neutral Bambu Studio 3MF project with default profiles.")
     p.add_argument("--appimage")
-    p.add_argument("--salida", required=True)
-    p.add_argument("--impresora", default="Bambu Lab X1 Carbon 0.4 nozzle")
-    p.add_argument("--proceso")
-    p.add_argument("--filamento")
-    p.add_argument("--filamentos", type=int, default=1)
-    p.add_argument("--placa")
-    p.add_argument("--perfiles")
-    p.add_argument("--trabajo")
-    p.add_argument("--tiempo-max", type=int, default=300)
-    p.add_argument("--conservar-trabajo", action="store_true")
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", required=True)
+    p.add_argument("--printer", dest="impresora", metavar="PRINTER", default="Bambu Lab X1 Carbon 0.4 nozzle")
+    p.add_argument("--process", dest="proceso", metavar="PROCESS")
+    p.add_argument("--filament", dest="filamento", metavar="FILAMENT")
+    p.add_argument("--filaments", dest="filamentos", metavar="FILAMENTS", type=int, default=1)
+    p.add_argument("--bed", dest="placa", metavar="BED")
+    p.add_argument("--profiles", dest="perfiles", metavar="PROFILES")
+    p.add_argument("--work-dir", dest="trabajo", metavar="WORK_DIR")
+    p.add_argument("--max-time", dest="tiempo_max", metavar="MAX_TIME", type=int, default=300)
+    p.add_argument("--keep-work-dir", dest="conservar_trabajo", action="store_true")
     return p
 
 

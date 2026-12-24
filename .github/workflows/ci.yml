@@ -43,9 +43,12 @@ jobs:
           if [ -n "$TERMINOS_PRIVADOS" ]; then
             lista="$RUNNER_TEMP/terminos-privados.txt"
             (umask 077 && printf '%s\n' "$TERMINOS_PRIVADOS" > "$lista")
-            export TALOS_TERMINOS_PRIVADOS="$lista"
+            export TALOS_PRIVATE_TERMS="$lista"
           fi
           python3 scripts/prohibidos.py
+
+      - name: No Spanish name of before 23-12-2026 comes back (D-377)
+        run: python3 scripts/old_names.py
 
       - name: Tests of scripts/
         run: python3 -m unittest discover -s scripts/pruebas -v
@@ -120,21 +123,29 @@ jobs:
       # Bambu Studio in the CI, so only the cases that do not need it run there; the others come out as «NO CORRIDO»
       # (not run).
       - name: Environment of the checks (.venv, without tests)
-        run: bash workers/probar.sh --solo-montar
+        run: bash workers/probar.sh --setup-only
 
       # The drawing tests (scripts/dibujar_conjunto.py, scripts/rasterizar.py) need numpy, matplotlib and cadquery: in
       # `basico`, with the system's python3 and no .venv, they are skipped. Here they run with the Python of .venv.
       - name: Tests of the assembly drawing (with .venv)
         env:
-          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+          TALOS_TESTS_TIME_FACTOR: "5"
         run: .venv/bin/python -m unittest discover -s scripts/pruebas -p 'test_dibujar*.py' -v
+
+      # The runner sometimes brings this version of Rust half installed, and rustup cannot finish it («detected conflict:
+      # 'bin/cargo-clippy'», three times on 23 and 24-12-2026): then it is removed and installed from scratch.
+      - name: Rust, whole
+        run: |
+          v=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          cargo --version || { rustup toolchain uninstall "$v"; cargo --version; }
+          cargo clippy --version
 
       - name: scripts/check.sh
         env:
           # The shared runner is up to 20 times slower than a laptop in the millisecond measurements (29-11-2026:
           # launching 335 ms and cancelling 896 ms, against 18–54 ms locally). The «has to be fast» thresholds of the
           # tests are multiplied by this factor; locally they hold as they are.
-          TALOS_PRUEBAS_FACTOR_TIEMPO: "5"
+          TALOS_TESTS_TIME_FACTOR: "5"
         run: bash scripts/check.sh
 
       # Without BAMBU_APPIMAGE, the tests that launch Bambu Studio are skipped and the final summary says how many. It
@@ -188,10 +199,18 @@ jobs:
         with:
           path: ~/.cache/pip
           key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
+      # As in `motor`: from scratch if the runner brings it half installed.
+      - name: Rust, whole
+        working-directory: .
+        run: |
+          v=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          cargo --version || { rustup toolchain uninstall "$v"; cargo --version; }
+          cargo clippy --version
+
       - name: Environment of the checks (.venv) and the talos program
         working-directory: .
         run: |
-          bash workers/probar.sh --solo-montar
+          bash workers/probar.sh --setup-only
           cargo build --locked -p talos --manifest-path core/Cargo.toml
 
       # `shell: bash` adds pipefail: if a test fails, so does the step. And a skipped test fails it too, except the two

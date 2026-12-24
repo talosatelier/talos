@@ -20,7 +20,7 @@ import { BWRAP, sinBwrap } from '../bwrap.ts'
 import { cuentasDelMotorDoble, PROVEEDORES_DOBLE, type ProveedorDoble } from '../cuentas-motor-doble.ts'
 import { anthropic } from '../motor-pega.ts'
 
-const MOTOR: Orden = { orden: process.execPath, args: [fileURLToPath(new URL('../../electron/motor/motor.ts', import.meta.url))], env: { TALOS_MOTOR_ESPERA_BASE_MS: '10' } }
+const MOTOR: Orden = { orden: process.execPath, args: [fileURLToPath(new URL('../../electron/motor/motor.ts', import.meta.url))], env: { TALOS_ENGINE_BASE_WAIT_MS: '10' } }
 const VIGIA: Orden = { orden: process.execPath, args: [fileURLToPath(new URL('../../electron/lanzador/vigia.ts', import.meta.url))], env: {} }
 const DISCO: Orden = { orden: process.execPath, args: [fileURLToPath(new URL('../../electron/lanzador/aparte-proceso.ts', import.meta.url))], env: {} }
 const TALOS: Orden = { orden: process.execPath, args: [fileURLToPath(new URL('../talos-mcp-pega.mjs', import.meta.url))], env: {} }
@@ -295,7 +295,7 @@ test('H8: un servidor «compatible» de la API de Anthropic se lanza con la mism
 
 test('H7: con la habilidad de TALOS el motor puede leer sus etapas: se pone en el proyecto y las instrucciones dicen dónde', { skip: sinBwrap }, async (t) => {
   const m = await montar(t, { habilidad: HABILIDAD })
-  const etapa = '.claude/skills/talos/etapas/1-encargo.md'
+  const etapa = '.claude/skills/talos/stages/1-brief.md'
   m.pv.guion.push({ trozos: anthropic({ herramientas: [{ id: 'h1', nombre: 'leer', entrada: { ruta: etapa } }], uso: { entrada: 100, salida: 10 } }) })
   const { agente } = dato<{ agente: string }>(await m.pedir('agente.lanzar', { cuenta: 'cta_compat', perfil: { ...PERFIL, skills: ['talos:talos'] }, encargo: 'Empieza' }))
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
@@ -384,7 +384,7 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
   const orden = [
     'command -v python3; command -v talos',
     'python3 -c "import cadquery, sys; print(\'CQ\', cadquery.__version__, sys.prefix)"',
-    'talos etapas . | head -c 300; echo',
+    'talos stages . | head -c 300; echo',
     `echo INICIO-CASA; ls -A ${casa} 2>&1; echo FIN-CASA`,
     `(head -c 60 ${alLado}) 2>/dev/null || echo al-lado-no`,
     `(touch ${dirname(dirname(py))}/escrito) 2>/dev/null || echo venv-no-se-escribe`,
@@ -402,7 +402,7 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
   assert.ok(salida.includes(`${dirname(progs.talos)}/talos`) || salida.includes(`${realpathSync(dirname(progs.talos))}/talos`), `talos no está:\n${salida}`)
   assert.match(salida, /CQ \d+\.\d+/, `CadQuery no se importa:\n${salida}`)
   assert.ok(salida.includes(`CQ`) && salida.includes(venv), 'sys.prefix es el del .venv')
-  assert.match(salida, /"etapas"/, `talos etapas no contesta:\n${salida}`)
+  assert.match(salida, /"talos-stages\/1"/, `talos stages no contesta:\n${salida}`)
   assert.ok(salida.includes('venv-no-se-escribe'), 'el .venv va en solo lectura')
   assert.equal(existsSync(join(venv, 'escrito')), false)
   if (existsSync(alLado)) {
@@ -425,7 +425,7 @@ test('D-276: con el motor de verdad y bwrap, la terminal del agente tiene python
 test('D-279: sin el Python de TALOS el agente arranca igual, la persona recibe un aviso y las instrucciones lo dicen', { skip: sinBwrap }, async (t) => {
   const m = await montar(t, { mas: { programasEncierro: () => ({ python: null, talos: null }) } })
   const { agente } = dato<{ agente: string }>(await m.pedir('agente.lanzar', { cuenta: 'cta_compat', perfil: PERFIL, encargo: 'Hola' }))
-  await m.hasta((e) => e.agente === agente && e.tipo === 'agente.error' && e.codigo === 'aviso' && /Python de TALOS/.test(e.texto) && /talos preparar/.test(e.texto))
+  await m.hasta((e) => e.agente === agente && e.tipo === 'agente.error' && e.codigo === 'aviso' && /Python de TALOS/.test(e.texto) && /talos setup/.test(e.texto))
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto' && e.texto === 'Hecho.')
   const sistema = JSON.stringify(m.pv.mensajes()[0]!.cuerpo?.system)
   assert.match(sistema, /does not have the TALOS Python/)

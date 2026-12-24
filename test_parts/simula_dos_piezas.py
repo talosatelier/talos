@@ -2,7 +2,7 @@
 """Probeta de simula (dos-piezas-sin-junta): las dos placas atornilladas de `conjunto_dos_piezas.py` (sin juntas)
 con sus medidas de `medir` sin laminado (se para antes de mirarlas).
 
-Uso: python test_parts/simula_dos_piezas.py --salida DIR"""
+Uso: python test_parts/simula_dos_piezas.py --output DIR"""
 
 from __future__ import annotations
 
@@ -22,15 +22,15 @@ else:
     import _solido as S
     import conjunto_dos_piezas as D
 
-MEDIDAS = {D.BASE: "medidas/base.medir.json", D.TAPA: "medidas/tapa.medir.json"}
+MEDIDAS = {D.BASE: "medidas/base.measure.json", D.TAPA: "medidas/tapa.measure.json"}
 # lo que cambia el caso de la petición de la rodilla
-PETICION = {"solidos": [D.BASE, D.TAPA], "fichas": [], "medidas": list(MEDIDAS.values())}
+PETICION = {"solids": [D.BASE, D.TAPA], "datasheets": [], "measure_receipts": list(MEDIDAS.values())}
 
 FICHA = {
-    "nombre": "simula_dos_piezas",
-    "que_prueba": "An assembly without joints: there is nothing to simulate.",
-    "cotas": {"juntas": 0},
-    "caso": "dos-piezas-sin-junta",
+    "name": "simula_dos_piezas",
+    "what_it_tests": "An assembly without joints: there is nothing to simulate.",
+    "upper_bounds": {"joints": 0},
+    "case": "dos-piezas-sin-junta",
 }
 
 

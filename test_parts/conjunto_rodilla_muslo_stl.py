@@ -3,7 +3,7 @@
 `medir` de su STEP) y la tibia en STEP: los pares con el muslo van por el motor de malla y los cuatro tornillos del
 muslo se miden sobre la malla. Mismo veredicto que en STEP: «a mirar» por la ficha del servo sin contrastar.
 
-Uso: python test_parts/conjunto_rodilla_muslo_stl.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_muslo_stl.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ else:
     import _malla
     import _rodilla as R
 
-MUSLO = "piezas/muslo.stl"
-PETICION = {"solidos": [MUSLO, R.TIBIA]}                  # lo que cambia el caso de la petición de la rodilla
+MUSLO = "parts/muslo.stl"
+PETICION = {"solids": [MUSLO, R.TIBIA]}                  # lo que cambia el caso de la petición de la rodilla
 
 FICHA = {
-    "nombre": "conjunto_rodilla_muslo_stl",
-    "que_prueba": "The knee with the thigh in STL and the tibia in STEP: same verdict as all in STEP.",
-    "cotas": {**R.cotas(), "malla": "the one from medir: 0.01 mm chord and 0.1 rad"},
-    "caso": "rodilla-muslo-en-stl",
+    "name": "conjunto_rodilla_muslo_stl",
+    "what_it_tests": "The knee with the thigh in STL and the tibia in STEP: same verdict as all in STEP.",
+    "upper_bounds": {**R.cotas(), "mesh": "the one from measure: 0.01 mm chord and 0.1 rad"},
+    "case": "rodilla-muslo-en-stl",
 }
 
 

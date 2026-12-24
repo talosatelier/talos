@@ -31,6 +31,7 @@ import { avisoDeReescalado, leerReescalado } from './dominio/reescalado.ts'
 import { ErrorSimulacion } from './dominio/simulacion.ts'
 import { nombreDePrueba, textoViejo } from './dominio/veredictos.ts'
 import { AbrirDesdePantalla, AvisoAjustesBarra, BotonAjustes, HojaAjustes, RecientesDesdePantalla, useHojaAjustes } from './ajustes/HojaAjustes.tsx'
+import { ConvertingInBar } from './ajustes/ConvertCopy.tsx'
 import icono from '../../brand/talos-icono.jpeg'
 import { lista, t, type ClaveSimple } from './idioma/idioma.ts'
 import { tituloSinServicio } from './conexion.ts'
@@ -53,8 +54,10 @@ function Romper({ zona, pruebas }: { zona: Zona; pruebas: boolean }): null {
 const NOMBRE_LISTA: Record<'piezas' | 'componentes' | 'uniones', ClaveSimple> = { piezas: 'app.lista.piezas', componentes: 'app.lista.componentes', uniones: 'app.lista.uniones' }
 
 /** «3 piezas», o «piezas: dato que no se entiende» si en el conjunto esa lista no es una lista (N-5: nunca «0»). */
+/** As `validar.ts` calls them, which is as they are in the file. */
+const IN_THE_FILE = { piezas: 'parts', componentes: 'components', uniones: 'connections' }
 function cuenta(raras: string[], cual: 'piezas' | 'componentes' | 'uniones', n: number): ReactElement | string {
-  if (!raras.includes(cual)) return t(`app.cuenta.${cual}`, { n })
+  if (!raras.includes(IN_THE_FILE[cual])) return t(`app.cuenta.${cual}`, { n })
   return <span className="estado--mirar" data-cuenta-rara={cual}>{t('app.cuentaRara', { lista: t(NOMBRE_LISTA[cual]) })}</span>
 }
 
@@ -101,7 +104,7 @@ function BarraTitulo({ d, alElegirConjunto, columnas, exportar, alAbrirAjustes }
         </span>
         {c && (
           <span className="miga-cuenta" data-cuenta>
-            {cuenta(c.listasRaras, 'piezas', c.piezas.length)} · {cuenta(c.listasRaras, 'componentes', c.componentes.length)} · {cuenta(c.listasRaras, 'uniones', c.uniones.filter((u) => u.tipo === 'tornillo').length)}
+            {cuenta(c.listasRaras, 'piezas', c.piezas.length)} · {cuenta(c.listasRaras, 'componentes', c.componentes.length)} · {cuenta(c.listasRaras, 'uniones', c.uniones.filter((u) => u.tipo === 'screw').length)}
           </span>
         )}
         {rarosConjunto.length > 0 && (
@@ -257,6 +260,7 @@ function BarraEstado({ d, arranque, alReintentar, agentes }: { d: EstadoDatos | 
         )}
         {d?.problema && <span className="barra-estado__dato barra-estado__dato--aviso" role="alert" data-problema>{d.problema}</span>}
         <AvisoAjustesBarra />
+        <ConvertingInBar />
         {d?.viejos && <span className="barra-estado__dato barra-estado__dato--aviso" data-viejos-barra>{t('app.viejos', { viejo: textoViejo() })}</span>}
         {puedeReintentar && (
           <span className="barra-estado__dato" title={textoReintento(d)}>
@@ -292,7 +296,7 @@ function PantallaSinServicio({ a }: { a: Extract<Arranque, { tipo: 'sin_servicio
           {a.codigo !== 'sin_puente' && <AbrirDesdePantalla />}
           {a.codigo === 'sin_proyecto' && <RecientesDesdePantalla />}
           {a.codigo === 'sin_proyecto' && (
-            <span className="texto-peq texto-3">{t('app.arrancarCon')}<span className="codigo-linea">--proyecto &lt;carpeta&gt; [--estado &lt;carpeta&gt;]</span></span>
+            <span className="texto-peq texto-3">{t('app.arrancarCon')}<span className="codigo-linea">{t('app.startOptions')}</span></span>
           )}
         </div>
       </div>
@@ -348,7 +352,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
   // Dónde va la pieza según el conjunto de ahora (revisión E1p, M3: no la de cuando se abrió).
   const colocacionSim = sim?.pieza != null ? (d?.conjunto?.conjunto.piezas.find((p) => p.id === sim.pieza)?.colocacion ?? null) : null
   // Sin colocación no se sabe dónde va una malla en el sistema de su pieza; eso solo se sabe con el conjunto leído.
-  const sinSitio = sim?.malla?.sistema === 'pieza' && d?.conjunto && colocacionSim === null
+  const sinSitio = sim?.malla?.sistema === 'part' && d?.conjunto && colocacionSim === null
     ? t('app.sinSitio', { pieza: sim.pieza ?? t('comun.desconocido') })
     : null
   /** Cuántas veces se ha pulsado «reintentar ahora» (vuelve a bajar los datos ya). */
@@ -484,12 +488,12 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
       (e) => {
         if (control.signal.aborted) return
         setEntero(null)
-        if (e instanceof ErrorServicio && e.codigo === 'no_existe' && listaPedidaPor.current !== abierto.id) {
+        if (e instanceof ErrorServicio && e.codigo === 'not_found' && listaPedidaPor.current !== abierto.id) {
           // El fichero cambió entre la lista y el resultado: se vuelve a pedir la lista (una vez) y se sigue por su ruta.
           listaPedidaPor.current = abierto.id
           setErrorEntero(t('app.resultadoCambio'))
           void datos.cargar()
-        } else if (e instanceof ErrorServicio && e.codigo === 'no_existe') {
+        } else if (e instanceof ErrorServicio && e.codigo === 'not_found') {
           setErrorEntero(t('app.resultadoNoExiste'))
         } else {
           setErrorEntero(t('app.resultadoNoLeido', { error: e instanceof Error ? e.message : String(e) }))
@@ -557,8 +561,8 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, gu
     } else {
       const comp = c.conjunto.componentes.find((x) => x.id === elegido.id)
       const fs = comp?.ficha ? c.fichas.get(comp.ficha) : undefined
-      const ficha = fs && 'ficha' in fs ? (fs.ficha as { nombre?: unknown } | null) : null
-      const nombre = ficha && typeof ficha === 'object' && typeof ficha.nombre === 'string' ? ficha.nombre : (comp?.ficha ?? '')
+      const ficha = fs && 'ficha' in fs ? (fs.ficha as { name?: unknown } | null) : null
+      const nombre = ficha && typeof ficha === 'object' && typeof ficha.name === 'string' ? ficha.name : (comp?.ficha ?? '')
       queEs = t('app.queEs.componente', { nombre })
     }
   }

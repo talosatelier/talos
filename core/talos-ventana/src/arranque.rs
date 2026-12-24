@@ -17,15 +17,16 @@ use crate::http::{atender, ocupado, Servidor, LATIDO};
 use crate::proyecto::{registrar, vaciar_registro, Proyecto};
 use crate::rafagas::{vigilar, Difusor};
 
-pub const FORMATO_ARRANQUE: &str = "talos-ventana-arranque/1";
+pub const FORMATO_ARRANQUE: &str = "talos-app-start/1";
 /// Conexiones atendidas a la vez como mucho; las demás esperan en la cola del sistema.
 const CONEXIONES_MAX: usize = 64;
 /// Conexiones sin plaza a las que se contesta el 503 a la vez; si pasan de aquí, se cierran sin contestar.
 const PORTEROS_MAX: usize = 16;
 /// Variable para pruebas: el latido de `eventos` en milisegundos (sin ella, 15 s).
-pub const VARIABLE_LATIDO: &str = "TALOS_VENTANA_LATIDO_MS";
+pub const VARIABLE_LATIDO: &str = "TALOS_APP_HEARTBEAT_MS";
 
-const USO: &str = "Usage: talos-ventana --proyecto <folder> [--estado <folder>] [--origen <origin>]… [--puerto <n>]";
+const USO: &str =
+    "Usage: talos-ventana --project <folder> [--state <folder>] [--origin <origin>]… [--port <n>]";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -50,23 +51,23 @@ pub fn leer_argumentos(args: &[OsString]) -> Result<Config, String> {
                 .ok_or_else(|| format!("`{nombre}` is missing its value. {USO}"))
         };
         match nombre.as_ref() {
-            "--proyecto" if proyecto.is_none() => proyecto = Some(PathBuf::from(valor()?)),
-            "--estado" if estado.is_none() => estado = Some(PathBuf::from(valor()?)),
-            "--puerto" if puerto.is_none() => {
+            "--project" if proyecto.is_none() => proyecto = Some(PathBuf::from(valor()?)),
+            "--state" if estado.is_none() => estado = Some(PathBuf::from(valor()?)),
+            "--port" if puerto.is_none() => {
                 let v = valor()?;
                 let n = v.to_str().and_then(|t| t.parse::<u16>().ok()).ok_or_else(|| {
                     format!(
-                        "`--puerto {}` is not a port number (0 to 65535; 0 = whichever the system gives).",
+                        "`--port {}` is not a port number (0 to 65535; 0 = whichever the system gives).",
                         v.to_string_lossy()
                     )
                 })?;
                 puerto = Some(n);
             }
-            "--origen" => {
+            "--origin" => {
                 let v = valor()?;
                 let o = v.to_str().filter(|o| origen_valido(o)).ok_or_else(|| {
                     format!(
-                        "`--origen {}` is not a page origin: it has to be scheme://host[:port], with no path or \
+                        "`--origin {}` is not a page origin: it has to be scheme://host[:port], with no path or \
                          wildcards (for example talos://ventana or http://127.0.0.1:5173). `null` and `*` are not \
                          valid.",
                         v.to_string_lossy()
@@ -74,13 +75,13 @@ pub fn leer_argumentos(args: &[OsString]) -> Result<Config, String> {
                 })?;
                 origenes.push(o.to_string());
             }
-            "--proyecto" | "--estado" | "--puerto" => {
+            "--project" | "--state" | "--port" => {
                 return Err(format!("`{nombre}` goes only once. {USO}"))
             }
             _ => return Err(format!("Unknown argument “{nombre}”. {USO}")),
         }
     }
-    let proyecto = proyecto.ok_or_else(|| format!("`--proyecto` is missing. {USO}"))?;
+    let proyecto = proyecto.ok_or_else(|| format!("`--project` is missing. {USO}"))?;
     Ok(Config {
         proyecto,
         estado,
@@ -89,7 +90,7 @@ pub fn leer_argumentos(args: &[OsString]) -> Result<Config, String> {
     })
 }
 
-/// Abre las dos carpetas. Que no existan, no sean carpetas, el estado no tenga `trabajos/` o una quede dentro de la
+/// Abre las dos carpetas. Que no existan, no sean carpetas, el estado no tenga `jobs/` o una quede dentro de la
 /// otra: `Err` con el mensaje.
 pub fn abrir_carpetas(c: &Config) -> Result<(Carpeta, Option<Carpeta>), String> {
     let proyecto = Carpeta::abrir(&c.proyecto).map_err(|e| {
@@ -115,9 +116,9 @@ pub fn abrir_carpetas(c: &Config) -> Result<(Carpeta, Option<Carpeta>), String> 
             proyecto.ruta.display()
         ));
     }
-    if estado.abrir_subcarpeta("trabajos").is_err() {
+    if estado.abrir_subcarpeta("jobs").is_err() {
         return Err(format!(
-            "The state folder “{}” is not a TALOS state folder: it has no trabajos/.",
+            "The state folder “{}” is not a TALOS state folder: it has no jobs/.",
             estado.ruta.display()
         ));
     }
@@ -141,10 +142,10 @@ pub fn latido(valor: Option<OsString>) -> Result<Duration, String> {
         })
 }
 
-/// Las órdenes declaradas con su versión, por el mismo camino que el núcleo (`contracts/ordenes/` y
-/// `TALOS_ORDENES_EXTRA`). Si no se pueden leer, ninguna (y se dice en el registro).
+/// Las órdenes declaradas con su versión, por el mismo camino que el núcleo (`contracts/commands/` y
+/// `TALOS_EXTRA_COMMANDS`). Si no se pueden leer, ninguna (y se dice en el registro).
 pub fn ordenes_declaradas() -> Vec<(String, String)> {
-    let extra = std::env::var_os("TALOS_ORDENES_EXTRA")
+    let extra = std::env::var_os("TALOS_EXTRA_COMMANDS")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from);
     match talos_nucleo::ordenes::catalogo(extra.as_deref()) {
@@ -155,7 +156,7 @@ pub fn ordenes_declaradas() -> Vec<(String, String)> {
             .collect(),
         Err(r) => {
             registrar(&format!(
-                "the declared commands cannot be read: {}; `salud` will give them empty",
+                "the declared commands cannot be read: {}; `/api/v1/health` will give them empty",
                 r.a_json()
             ));
             Vec::new()
@@ -196,6 +197,9 @@ pub fn principal() -> i32 {
     let preparado = leer_argumentos(&args).and_then(|c| {
         let latido = latido(std::env::var_os(VARIABLE_LATIDO))?;
         let (proyecto, estado) = abrir_carpetas(&c)?;
+        if let Some(said) = proyecto.old_project() {
+            return Err(said);
+        }
         let escucha = TcpListener::bind((Ipv4Addr::LOCALHOST, c.puerto)).map_err(|e| {
             format!(
                 "Cannot listen on 127.0.0.1:{} ({e}): is it in use?",
@@ -249,9 +253,9 @@ pub fn principal() -> i32 {
     });
     std::thread::spawn(move || vigilar(&servidor.proyecto.carpeta, &servidor.difusor));
     let linea = json!({
-        "formato": FORMATO_ARRANQUE,
+        "format": FORMATO_ARRANQUE,
         "url": format!("http://127.0.0.1:{puerto}"),
-        "clave": clave,
+        "key": clave,
         "version": crate::VERSION,
         "pid": std::process::id(),
     });
@@ -288,7 +292,7 @@ pub fn principal() -> i32 {
                 .spawn(move || atender(servidor, conexion, Some(plaza)))
         } else if let Some(portero) = Plaza::tomar(porteros, PORTEROS_MAX) {
             std::thread::Builder::new()
-                .name("ocupado".into())
+                .name("busy".into())
                 .spawn(move || ocupado(servidor, conexion, Some(portero)))
         } else {
             registrar("no free slot even to answer 503: closing without answering");
@@ -352,13 +356,13 @@ mod pruebas {
     #[test]
     fn los_argumentos_dan_la_configuracion_con_puerto_cero_de_serie() {
         let c = leer_argumentos(&args(&[
-            "--proyecto",
+            "--project",
             "/p",
-            "--origen",
+            "--origin",
             "talos://ventana",
-            "--estado",
+            "--state",
             "/e",
-            "--origen",
+            "--origin",
             "http://127.0.0.1:5173",
         ]))
         .unwrap();
@@ -372,7 +376,7 @@ mod pruebas {
             }
         );
         assert_eq!(
-            leer_argumentos(&args(&["--proyecto", "/p", "--puerto", "8080"]))
+            leer_argumentos(&args(&["--project", "/p", "--port", "8080"]))
                 .unwrap()
                 .puerto,
             8080
@@ -382,22 +386,22 @@ mod pruebas {
     #[test]
     fn argumentos_que_no_valen_dicen_que_falla() {
         for (a, dice) in [
-            (vec![], "`--proyecto` is missing"),
-            (vec!["--proyecto"], "is missing its value"),
-            (vec!["--proyecto", "/p", "--proyecto", "/q"], "only once"),
+            (vec![], "`--project` is missing"),
+            (vec!["--project"], "is missing its value"),
+            (vec!["--project", "/p", "--project", "/q"], "only once"),
             (
-                vec!["--proyecto", "/p", "--puerto", "70000"],
+                vec!["--project", "/p", "--port", "70000"],
                 "is not a port number",
             ),
             (
-                vec!["--proyecto", "/p", "--origen", "*"],
+                vec!["--project", "/p", "--origin", "*"],
                 "is not a page origin",
             ),
             (
-                vec!["--proyecto", "/p", "--origen", "null"],
+                vec!["--project", "/p", "--origin", "null"],
                 "is not a page origin",
             ),
-            (vec!["--proyecto", "/p", "--clave", "x"], "Unknown argument"),
+            (vec!["--project", "/p", "--key", "x"], "Unknown argument"),
         ] {
             let e = leer_argumentos(&args(&a)).unwrap_err();
             assert!(e.contains(dice), "{a:?}: {e}");
@@ -420,7 +424,7 @@ mod pruebas {
     fn las_ordenes_declaradas_salen_de_contratos_con_su_version() {
         let o = ordenes_declaradas();
         let nombres: Vec<&str> = o.iter().map(|(n, _)| n.as_str()).collect();
-        for n in ["aguanta", "encaja", "medir", "se_imprime", "simula"] {
+        for n in ["holds", "fits", "measure", "prints", "simulate"] {
             assert!(nombres.contains(&n), "{nombres:?}");
         }
         assert!(o.iter().all(|(_, v)| talos_contrato::es_version_valida(v)));

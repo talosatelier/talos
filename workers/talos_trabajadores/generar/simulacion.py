@@ -1,4 +1,4 @@
-"""La simulación que lee la ventana (`talos-simulacion/1`, contracts/ventana/README.md §9): `simulacion.json` y sus datos, con
+"""La simulación que lee la ventana (`talos-simulation/1`, contracts/app/README.md §9): `simulation.json` y sus datos, con
 los supuestos, lo que no cubre y la comprobación de ESTE cálculo. Es una demostración (D-083): ni recibo, ni veredicto."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from .caso import Planteo
 from .fallos import Fallo
 from .proyecto import Datos
 
-RIGIDEZ = Path(__file__).with_name("rigidez.json")
+RIGIDEZ = Path(__file__).with_name("stiffness.json")
 TEXTO_MAX = 200                    # de una carga o un apoyo (§9.8)
 MUEVE = 0.08                       # la deformada se exagera hasta un 8 % del lado mayor
 CARGAS_MAX = 64
@@ -24,10 +24,10 @@ CARGAS_MAX = 64
 
 def rigidez(material: str) -> dict:
     """Los módulos del material, de la ficha de su fabricante."""
-    tabla = json.loads(RIGIDEZ.read_text(encoding="utf-8"))["materiales"]
+    tabla = json.loads(RIGIDEZ.read_text(encoding="utf-8"))["materials"]
     x = next((v for k, v in tabla.items() if k.lower() == material.strip().lower()), None)
     if x is None:
-        raise Fallo("material_sin_rigidez", f"TALOS does not know how stiff {material} is: it only has "
+        raise Fallo("material_without_stiffness", f"TALOS does not know how stiff {material} is: it only has "
                                             f"{' and '.join(tabla)}.")
     return x
 
@@ -102,49 +102,49 @@ def guardar(carpeta: Path, ident: str, datos: Datos, p: Planteo, pieza_sha256: s
     u = r.u[r.modelo.nodo_vertice][vertices].astype("<f4")
     vm = r.von_mises[vertices].astype("<f4")
     (carpeta / "vertices.f32").write_bytes(x.tobytes())
-    (carpeta / "triangulos.u32").write_bytes(tri.astype("<u4").tobytes())
+    (carpeta / "triangles.u32").write_bytes(tri.astype("<u4").tobytes())
     (carpeta / "von_mises.f32").write_bytes(vm.tobytes())
-    (carpeta / "desplazamiento.f32").write_bytes(u.tobytes())
+    (carpeta / "displacement.f32").write_bytes(u.tobytes())
     apoyos = []
     for i, (nombre, gira, v) in enumerate(r.zonas):
-        fichero = f"apoyo_{i}.u8"
+        fichero = f"support_{i}.u8"
         (carpeta / fichero).write_bytes(v[vertices].astype(np.uint8).tobytes())
         texto = f"screwed to the idler of {nombre}: it turns freely" if gira else f"screwed to {nombre}"
-        apoyos.append({"tipo": "gira" if gira else "empotrado", "vertices": fichero, "texto": _corto(texto)})
+        apoyos.append({"type": "turns" if gira else "fixed", "vertices": fichero, "text": _corto(texto)})
     modulo = np.linalg.norm(u.astype(float), axis=1)
     lado = float(np.ptp(x, axis=0).max())
-    tension = {"id": "von_mises", "nombre": "Von Mises stress", "unidad": "MPa", "componentes": 1,
-               "fichero": "von_mises.f32", "min": float(vm.min()), "max": float(vm.max())}
+    tension = {"id": "von_mises", "name": "Von Mises stress", "unit": "MPa", "components": 1,
+               "file": "von_mises.f32", "min": float(vm.min()), "max": float(vm.max())}
     aviso = lo_apartado(r)         # con él, la escala de color llega hasta lo más alto: el máximo del resto no manda
     if aviso is None and float(vm.min()) < r.maximo < float(vm.max()):
-        tension["tope_escala"] = _v(r.maximo)
+        tension["scale_cap"] = _v(r.maximo)
     if len(p.flechas) > CARGAS_MAX:
-        raise Fallo("demasiadas_cargas", f"More than {CARGAS_MAX} forces reach {p.pieza}: they cannot be shown.")
+        raise Fallo("too_many_loads", f"More than {CARGAS_MAX} forces reach {p.pieza}: they cannot be shown.")
     sim = {
-        "formato": "talos-simulacion/1", "id": ident, "tipo": "elementos_finitos", "titulo": _titulo(p, aviso),
-        "conjunto": datos.conjunto_id, "pieza": p.pieza, "pieza_sha256": pieza_sha256,
-        "generado": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "entradas": [{"ruta": e.ruta, "sha256": e.sha256} for e in datos.entradas],
-        "programas": programas,
-        "supuestos": p.supuestos + _supuestos(p, material, poisson),
-        "no_cubre": _no_cubre(p, material),
-        "comprobacion": _comprobacion(p, f),
-        "numeros": _numeros(p, f),
-        "malla": {"sistema": "pieza", "unidad": "mm", "n_vertices": len(x), "n_triangulos": len(tri),
-                  "vertices": "vertices.f32", "triangulos": "triangulos.u32"},
-        "campos": [tension, {"id": "desplazamiento", "nombre": "Displacement", "unidad": "mm", "componentes": 3,
-                             "fichero": "desplazamiento.f32", "min": float(modulo.min()), "max": float(modulo.max())}],
-        "presentacion": {"campo": "von_mises",
-                         "deformada": {"campo": "desplazamiento", "factor": factor(lado, float(modulo.max())),
-                                       "contorno_sin_deformar": True},
-                         "vista": {"desde": vista(x.astype(float), tri, vm if aviso else np.minimum(vm, r.maximo)),
-                                   "arriba": [0, 0, 1]},
-                         "aristas": True, "luces": True},
-        "cargas": [{"tipo": c.tipo, "punto": _tres(c.punto, lado), "vector": _tres(c.vector),
-                    "unidad": c.unidad, "texto": _corto(c.texto)} for c in p.flechas if c.tipo == "fuerza"],
-        "apoyos": apoyos,
+        "format": "talos-simulation/1", "id": ident, "type": "finite_elements", "title": _titulo(p, aviso),
+        "assembly": datos.conjunto_id, "part": p.pieza, "part_sha256": pieza_sha256,
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "inputs": [{"path": e.ruta, "sha256": e.sha256} for e in datos.entradas],
+        "programs": programas,
+        "assumptions": p.supuestos + _supuestos(p, material, poisson),
+        "does_not_cover": _no_cubre(p, material),
+        "check": _comprobacion(p, f),
+        "numbers": _numeros(p, f),
+        "mesh": {"frame": "part", "unit": "mm", "n_vertices": len(x), "n_triangles": len(tri),
+                  "vertices": "vertices.f32", "triangles": "triangles.u32"},
+        "fields": [tension, {"id": "displacement", "name": "Displacement", "unit": "mm", "components": 3,
+                             "file": "displacement.f32", "min": float(modulo.min()), "max": float(modulo.max())}],
+        "presentation": {"field": "von_mises",
+                         "deformed": {"field": "displacement", "factor": factor(lado, float(modulo.max())),
+                                       "undeformed_outline": True},
+                         "view": {"from": vista(x.astype(float), tri, vm if aviso else np.minimum(vm, r.maximo)),
+                                   "up": [0, 0, 1]},
+                         "edges": True, "lights": True},
+        "loads": [{"type": c.tipo, "point": _tres(c.punto, lado), "vector": _tres(c.vector),
+                    "unit": c.unidad, "text": _corto(c.texto)} for c in p.flechas if c.tipo == "force"],
+        "support_points": apoyos,
     }
-    (carpeta / "simulacion.json").write_text(json.dumps(sim, ensure_ascii=False, allow_nan=False, indent=1) + "\n",
+    (carpeta / "simulation.json").write_text(json.dumps(sim, ensure_ascii=False, allow_nan=False, indent=1) + "\n",
                                              encoding="utf-8")
 
 
@@ -163,13 +163,13 @@ def _supuestos(p: Planteo, material: dict, poisson: float) -> list:
     impresa = "The printed part is not"
     if p.plastico is not None:
         impresa = f"The printed part has {round(100 * p.plastico)}% of that plastic"
-    if p.seccion is not None and p.seccion["sigma_maciza_mpa"] > 0:
-        veces = p.seccion["sigma_mpa"] / p.seccion["sigma_maciza_mpa"]
+    if p.seccion is not None and p.seccion["solid_sigma_mpa"] > 0:
+        veces = p.seccion["sigma_mpa"] / p.seccion["solid_sigma_mpa"]
         impresa += f": in its worst section the stress goes up ×{_n(veces)} (worked out by “Holds”)"
     else:
         impresa += ": the stress goes up, by how much is not calculated"
     return [f"Solid and equal in every direction, made of {p.material} with E {_num(material['young_xy_mpa'])} MPa "
-            f"({material['fuente'].split(':')[0]}) and ν {_num(poisson)}. {impresa}.",
+            f"({material['source'].split(':')[0]}) and ν {_num(poisson)}. {impresa}.",
             f"It weighs {_n(float(np.linalg.norm(p.peso)))} N, spread over its whole volume; small and linear deformations."]
 
 
@@ -193,7 +193,7 @@ def _comprobacion(p: Planteo, f: Final) -> dict:
     texto += "." if f.converge else f". More than {_num(CONVERGE_PCT)}%: it does NOT converge, the numbers are not reliable."
     texto += (f" The supports make {_n(np.linalg.norm(f.fina.fuerza))} N and {_n(np.linalg.norm(f.fina.momento) / 1000)} N·m, "
               "equal and opposite to the loads.")
-    return {"texto": texto, "error_pct": _v(f.cambio_pct, 2)}
+    return {"text": texto, "error_pct": _v(f.cambio_pct, 2)}
 
 
 def _numeros(p: Planteo, f: Final) -> list:
@@ -204,23 +204,23 @@ def _numeros(p: Planteo, f: Final) -> list:
         donde += f" (up to {_n(mayor, 2)} mm, depending on the place)"
     aviso, out = lo_apartado(r), []
     if aviso is not None:
-        out.append({"nombre": f"WARNING: the highest stress is {aviso[1]}", "valor": _v(aviso[0]), "unidad": "MPa",
-                    "nota": f"{_veces(aviso[2])} the maximum stress elsewhere. That number changes with the mesh, but the part does work "
+        out.append({"name": f"WARNING: the highest stress is {aviso[1]}", "value": _v(aviso[0]), "unit": "MPa",
+                    "note": f"{_veces(aviso[2])} the maximum stress elsewhere. That number changes with the mesh, but the part does work "
                             "there: do not settle for the one below"})
-    out += [{"nombre": "Maximum stress" if aviso is None else "Maximum stress elsewhere", "valor": _v(r.maximo),
-             "unidad": "MPa", "nota": donde + ("" if f.converge else "; it does NOT converge")},
-            {"nombre": "Peak next to screws and loads", "valor": _v(r.pico), "unidad": "MPa",
-             "nota": "not reliable: they are taken as rigid and the stress there goes up with each mesh"}]
+    out += [{"name": "Maximum stress" if aviso is None else "Maximum stress elsewhere", "value": _v(r.maximo),
+             "unit": "MPa", "note": donde + ("" if f.converge else "; it does NOT converge")},
+            {"name": "Peak next to screws and loads", "value": _v(r.pico), "unit": "MPa",
+             "note": "not reliable: they are taken as rigid and the stress there goes up with each mesh"}]
     if r.esquina is not None:
         cambia = f" (here, by {_n(f.cambio_esquina_pct, 2)}%)" if f.cambio_esquina_pct is not None else ""
-        out.append({"nombre": "Peak at sharp corners", "valor": _v(r.esquina), "unidad": "MPa",
-                    "nota": f"without a rounding there is no fixed number: it changes with the mesh{cambia}"})
-    out.append({"nombre": "Largest displacement", "valor": _v(r.movimiento), "unidad": "mm",
-                "nota": "solid; the printed part, more" + ("" if f.converge else "; it does NOT converge")})
+        out.append({"name": "Peak at sharp corners", "value": _v(r.esquina), "unit": "MPa",
+                    "note": f"without a rounding there is no fixed number: it changes with the mesh{cambia}"})
+    out.append({"name": "Largest displacement", "value": _v(r.movimiento), "unit": "mm",
+                "note": "solid; the printed part, more" + ("" if f.converge else "; it does NOT converge")})
     out += _de_aguanta(p, f.seccion)
-    # La ventana solo dibuja fuerzas, y aparta entera la simulación que traiga otra cosa en `cargas` (§9.9).
-    out += [{"nombre": "Applied torque (no arrow)", "valor": _v(float(np.linalg.norm(c.vector))), "unidad": c.unidad,
-             "nota": c.texto.split(": ", 1)[1]} for c in p.flechas if c.tipo == "par"]
+    # La ventana solo dibuja fuerzas, y aparta entera la simulación que traiga otra cosa en `loads` (§9.9).
+    out += [{"name": "Applied torque (no arrow)", "value": _v(float(np.linalg.norm(c.vector))), "unit": c.unidad,
+             "note": c.texto.split(": ", 1)[1]} for c in p.flechas if c.tipo == "torque"]
     return out
 
 
@@ -230,13 +230,13 @@ def _de_aguanta(p: Planteo, aqui: dict | None) -> list:
     s = p.seccion
     if s is None:
         return []
-    nota = f"by its formula{s['sube']}; not compared here: it is right where the load enters"
+    nota = f"by its formula{s['goes_up']}; not compared here: it is right where the load enters"
     if aqui is not None:
-        rama = aqui["ramas"][0]
-        nota = (f"by its formula{s['sube']}; here, the beam with the forces of that cut, {_n(rama['sigma_formula_mpa'])}, and at "
+        rama = aqui["branches"][0]
+        nota = (f"by its formula{s['goes_up']}; here, the beam with the forces of that cut, {_n(rama['formula_sigma_mpa'])}, and at "
                 f"its worst point, von Mises, {_n(rama['von_mises_max_mpa'])}")
     de_quien = "; not the safety factor of the part: something is left not calculated" if p.sin_mirar else ""
-    return [{"nombre": "Worst section of “Holds”, solid", "valor": _v(s["sigma_maciza_mpa"]), "unidad": "MPa",
-             "nota": nota},
-            {"nombre": "That section, printed", "valor": _v(s["sigma_mpa"]), "unidad": "MPa",
-             "nota": f"the one “Holds” uses, safety factor {_n(s['coeficiente'])}{de_quien}"}]
+    return [{"name": "Worst section of “Holds”, solid", "value": _v(s["solid_sigma_mpa"]), "unit": "MPa",
+             "note": nota},
+            {"name": "That section, printed", "value": _v(s["sigma_mpa"]), "unit": "MPa",
+             "note": f"the one “Holds” uses, safety factor {_n(s['safety_factor'])}{de_quien}"}]

@@ -83,7 +83,7 @@ test('validar §4: lo que no tiene la forma exacta → mensaje_no_valido', () =>
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 0, foto: 1 },
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 0 },
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 9 },
-    { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 1, ruta: 'fotos/x.png' },
+    { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 1, ruta: 'photos/x.png' },
     { ...LANZAR, topes: { vueltas: 0 } },
     { ...LANZAR, topes: { vueltas: 2.5 } },
     { ...LANZAR, topes: { gasto_usd: -1 } },

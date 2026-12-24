@@ -1,4 +1,4 @@
-"""The judge of what is published (judge_exported.py): each number of `exportado.json`, and the origin of `entrenable.json`, broken."""
+"""The judge of what is published (judge_exported.py): each number of `export.json`, and the origin of `trainable.json`, broken."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from .test_dinamica import measured_biped, plain_biped
 
 class JudgeExported(ConProyecto):
     def judged(self, files: dict, fmt: str, options: dict | None = None) -> tuple:
-        """What the judge gets when `files` are exported: (a copy of the folder, the rest, its exportado.json, its entrenable.json)."""
+        """What the judge gets when `files` are exported: (a copy of the folder, the rest, its export.json, its trainable.json)."""
         got, judge = {}, judge_exported.judge
 
         def note(folder, *rest):
@@ -30,7 +30,7 @@ class JudgeExported(ConProyecto):
         with mock.patch.object(judge_exported, "judge", note):
             self.hacer(files, False, fmt, options)
         return got["folder"], got["rest"], *(json.loads(p.read_bytes()) if p.exists() else None
-                                             for p in (got["folder"] / "exportado.json", got["folder"] / "entrenable.json"))
+                                             for p in (got["folder"] / "export.json", got["folder"] / "trainable.json"))
 
     def falls(self, folder, rest, name: str, x: dict, breaks: dict):
         """`breaks`: what → (how to break `x`, what is said)."""
@@ -43,7 +43,7 @@ class JudgeExported(ConProyecto):
             (folder / name).write_text(json.dumps(y), encoding="utf-8")
             with self.subTest(what), self.assertRaises(Fallo) as e:
                 judge_exported.judge(folder, *rest)
-            self.assertEqual("no_cuadra", e.exception.codigo)
+            self.assertEqual("mismatch", e.exception.codigo)
             self.assertIn(says, e.exception.texto)
         (folder / name).write_bytes(good)
 
@@ -51,34 +51,34 @@ class JudgeExported(ConProyecto):
         folder, rest, x, y = self.judged(measured_biped(("s_cadera_i", "s_tobillo_d")), "usd", {"entrenable": "para_entrenar.json"})
 
         def motor(field, change):
-            return lambda x: x["motores"]["lista"][1].update({field: change(x["motores"]["lista"][1][field])})
-        self.falls(folder, rest, "exportado.json", x, {
-            "the step": (lambda x: x["paso"].update(s=x["paso"]["s"] * 2), "`paso.s`"),
+            return lambda x: x["motors"]["list"][1].update({field: change(x["motors"]["list"][1][field])})
+        self.falls(folder, rest, "export.json", x, {
+            "the step": (lambda x: x["step"].update(s=x["step"]["s"] * 2), "`step.s`"),
             **{field: (motor(field, lambda v: v * (1 + 1e-6)), f"`{field}` of") for field in judge_exported.OF_A_MOTOR},
-            "the error at full torque": (motor("error_a_par_maximo_grados", lambda v: 5), "`error_a_par_maximo_grados` of"),
-            "whose it is": (motor("componente", lambda v: "s_cadera_d"), "`componente` of"),
-            "the datasheet": (motor("ficha", lambda v: "XL430"), "`ficha` of"),
-            "measured by whom": (motor("fuentes", lambda v: []), "`fuentes` of"),
-            "how sure it is": (motor("estados", lambda v: ["medido"]), "`estados` of"),
-            "one motor less": (lambda x: x["motores"]["lista"].pop(), "does not list the motors"),
-            "no motors": (lambda x: x.pop("motores"), "does not list the motors"),
-            "a millimetre in the base": (lambda x: x["base"]["origen_m"].__setitem__(0, x["base"]["origen_m"][0] + 0.001), "`base.origen_m`"),
-            "a base without height": (lambda x: x["base"]["origen_m"].pop(), "`base.origen_m`"),
-            "another base": (lambda x: x["base"].update(cuerpo="pata_i"), "is not the free base"),
+            "the error at full torque": (motor("error_at_max_torque_deg", lambda v: 5), "`error_at_max_torque_deg` of"),
+            "whose it is": (motor("component", lambda v: "s_cadera_d"), "`component` of"),
+            "the datasheet": (motor("datasheet", lambda v: "XL430"), "`datasheet` of"),
+            "measured by whom": (motor("sources", lambda v: []), "`sources` of"),
+            "how sure it is": (motor("statuses", lambda v: ["measured"]), "`statuses` of"),
+            "one motor less": (lambda x: x["motors"]["list"].pop(), "does not list the motors"),
+            "no motors": (lambda x: x.pop("motors"), "does not list the motors"),
+            "a millimetre in the base": (lambda x: x["base"]["origin_m"].__setitem__(0, x["base"]["origin_m"][0] + 0.001), "`base.origin_m`"),
+            "a base without height": (lambda x: x["base"]["origin_m"].pop(), "`base.origin_m`"),
+            "another base": (lambda x: x["base"].update(body="pata_i"), "is not the free base"),
             "another prim": (lambda x: x["base"].update(prim="pata_i"), "is not the free base"),
-            "another file": (lambda x: x.update(fichero="robot.xml"), "`fichero` is robot.xml"),
+            "another file": (lambda x: x.update(file="robot.xml"), "`file` is robot.xml"),
             "no base": (lambda x: x.pop("base"), "only for a robot whose base is free"),
-            "the hull, 0.1 µm": (lambda x: x["piezas"][0].update(envolvente_corta_mm=x["piezas"][0]["envolvente_corta_mm"] + 1e-4),
-                                 "`envolvente_corta_mm` of"),
-            "the hull of a part, unsaid": (lambda x: x["piezas"][0].pop("envolvente_corta_mm"), "does not go in the parts"),
-            "another declaration": (lambda x: x["entrenable"].update(sha256="0" * 64), "is not the declaration")})
+            "the hull, 0.1 µm": (lambda x: x["parts"][0].update(hull_shortfall_mm=x["parts"][0]["hull_shortfall_mm"] + 1e-4),
+                                 "`hull_shortfall_mm` of"),
+            "the hull of a part, unsaid": (lambda x: x["parts"][0].pop("hull_shortfall_mm"), "does not go in the parts"),
+            "another declaration": (lambda x: x["trainable"].update(sha256="0" * 64), "is not the declaration")})
 
         def without(word):
-            return lambda y: y["origen"].update(supuestos=[t for t in y["origen"]["supuestos"] if word not in t])
-        self.falls(folder, rest, "entrenable.json", y, {
-            "another version": (lambda y: y["origen"].update(version="0"), "in its version"),
-            "another tool": (lambda y: y["origen"].update(herramienta="by hand"), "is not this tool"),
-            "no assumptions": (lambda y: y["origen"].update(supuestos=[]), "does not say the declaration"),
+            return lambda y: y["origin"].update(assumptions=[t for t in y["origin"]["assumptions"] if word not in t])
+        self.falls(folder, rest, "trainable.json", y, {
+            "another version": (lambda y: y["origin"].update(version="0"), "in its version"),
+            "another tool": (lambda y: y["origin"].update(tool="by hand"), "is not this tool"),
+            "no assumptions": (lambda y: y["origin"].update(assumptions=[]), "does not say the declaration"),
             "who declared it": (without("sha256"), "does not say the declaration"),
             "the loads": (without("pila"), "does not say the load pila")})
         self.header(folder, rest, "does not ask for RK4")
@@ -96,22 +96,22 @@ class JudgeExported(ConProyecto):
 
     def test_what_push_each_other_when_it_stands_is_said(self):
         d = declaracion()
-        for j in d["juntas"]:
-            j["postura_grados"] = 12 if j["id"].startswith("cadera") else 0                  # legs inwards: the feet run into each other
+        for j in d["joints"]:
+            j["pose_deg"] = 12 if j["id"].startswith("cadera") else 0                  # legs inwards: the feet run into each other
         folder, rest, _, y = self.judged({**plain_biped(), "declared.json": json.dumps(d).encode()}, "usd", {"entrenable": "declared.json"})
-        self.assertTrue([t for t in y["origen"]["supuestos"] if "pie_d" in t])
-        self.falls(folder, rest, "entrenable.json", y, {
-            "unsaid": (lambda y: y["origen"]["supuestos"].pop(), "push each other when it stands"),
-            "another amount": (lambda y: y["origen"]["supuestos"].append(y["origen"]["supuestos"].pop().replace("(", "(1")), "push each other")})
+        self.assertTrue([t for t in y["origin"]["assumptions"] if "pie_d" in t])
+        self.falls(folder, rest, "trainable.json", y, {
+            "unsaid": (lambda y: y["origin"]["assumptions"].pop(), "push each other when it stands"),
+            "another amount": (lambda y: y["origin"]["assumptions"].append(y["origin"]["assumptions"].pop().replace("(", "(1")), "push each other")})
 
     def test_with_the_base_fixed_too(self):
         for fmt, name, says in (("mjcf", "pata", None), ("usd", "rodilla", "asks for RK4")):
             with self.subTest(fmt):
                 folder, rest, x, _ = self.judged(proyecto(name), fmt)
-                self.falls(folder, rest, "exportado.json", x, {
-                    "the step": (lambda x: x["paso"].update(s=0.01), "`paso.s`"),
-                    "a hull": (lambda x: x["piezas"][0].update(envolvente_corta_mm=0), "does not go in the parts"),
-                    **({} if says else {"motors nobody measured": (lambda x: x.update(motores={"lista": []}), "does not list the motors")})})
+                self.falls(folder, rest, "export.json", x, {
+                    "the step": (lambda x: x["step"].update(s=0.01), "`step.s`"),
+                    "a hull": (lambda x: x["parts"][0].update(hull_shortfall_mm=0), "does not go in the parts"),
+                    **({} if says else {"motors nobody measured": (lambda x: x.update(motors={"list": []}), "does not list the motors")})})
                 if says:
                     self.header(folder, rest, says)
                 for d in (self.p, self.t / "good", self.t / "project"):
@@ -119,8 +119,8 @@ class JudgeExported(ConProyecto):
 
     def test_what_the_judge_does_not_pass_is_not_left(self):
         save = exportado.guardar
-        with mock.patch.object(exportado, "guardar", lambda folder, x: save(folder, {**x, "paso": {**x["paso"], "s": 0.004}})), \
+        with mock.patch.object(exportado, "guardar", lambda folder, x: save(folder, {**x, "step": {**x["step"], "s": 0.004}})), \
                 self.assertRaises(Fallo) as e:
             self.hacer(proyecto("rodilla"), False, "mjcf")
-        self.assertIn("`paso.s` is 0.004 s and the step that was tested is 0.002 s", e.exception.texto)
-        self.assertFalse(any((self.p / "exportado").glob("conjunto*")))
+        self.assertIn("`step.s` is 0.004 s and the step that was tested is 0.002 s", e.exception.texto)
+        self.assertFalse(any((self.p / "exported").glob("assembly*")))

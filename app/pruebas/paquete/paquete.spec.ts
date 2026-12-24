@@ -1,5 +1,5 @@
 // El primer uso, sobre el paquete de verdad (el AppImage montado, o una copia desempaquetada cuando hay que romperla),
-// sin pantalla y con el servicio que va dentro. Solo con TALOS_PAQUETE_EJECUTABLE (lo da `empaquetar.sh --probar`).
+// sin pantalla y con el servicio que va dentro. Solo con TALOS_PACKAGE_EXECUTABLE (lo da `empaquetar.sh --test`).
 import { _electron, type ElectronApplication } from '@playwright/test'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -18,13 +18,13 @@ import { anadirReciente, guardarRecientes } from '../../electron/proyectos.ts'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-test.skip(!EJECUTABLE, 'sin TALOS_PAQUETE_EJECUTABLE (lo da `empaquetar.sh --probar`)')
+test.skip(!EJECUTABLE, 'sin TALOS_PACKAGE_EXECUTABLE (lo da `empaquetar.sh --test`)')
 
-const SHA = process.env.TALOS_PAQUETE_SERVICIO_SHA ?? ''
+const SHA = process.env.TALOS_PACKAGE_SERVICE_SHA ?? ''
 const sha256 = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const recursos = (app: ElectronApplication) => app.evaluate(() => process.resourcesPath)
 
-/** La primera línea del aviso, en español: el idioma en que se lanza el paquete aquí (TALOS_VENTANA_IDIOMA). */
+/** La primera línea del aviso, en español: el idioma en que se lanza el paquete aquí (TALOS_APP_LANGUAGE). */
 const TEXTO_SIN_AISLAMIENTO = tEn('es', 'principal.aisl.primera')
 
 /** Lanza otro ejecutable del paquete (una copia rota, una ruta con eñes) como lanzarApp, con su carpeta de trabajo. */
@@ -32,7 +32,7 @@ async function lanzarEjecutable(ejecutable: string, args: string[], datos: strin
   const app = await _electron.launch({
     executablePath: ejecutable,
     args: [...SIN_PANTALLA, ...args],
-    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_PRUEBAS: '1', TALOS_VENTANA_IDIOMA: 'es', TALOS_VENTANA_DATOS: datos } as Record<string, string>,
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_TESTS: '1', TALOS_APP_LANGUAGE: 'es', TALOS_APP_DATA: datos } as Record<string, string>,
     chromiumSandbox: true,
     timeout: 60_000,
     ...(cwd ? { cwd } : {}),
@@ -72,7 +72,7 @@ test('doble clic sin ajustes ni recientes: sale «No se ha abierto ningún proye
     await expect(pantalla.locator('[data-hace="abrir-proyecto"]')).toBeVisible()
     await expect(ventana.locator('[data-sin-servicio="sin_programa"]')).toHaveCount(0)
     const todo = await ventana.locator('body').innerText()
-    for (const no of ['No se encuentra el servicio', 'TALOS_VENTANA_BIN', '--servidor', 'Falta el programa']) expect(todo, no).not.toContain(no)
+    for (const no of ['No se encuentra el servicio', 'TALOS_APP_BIN', '--server', 'Falta el programa']) expect(todo, no).not.toContain(no)
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))).toEqual([true])
     expect(await app.evaluate(({ app: a }) => a.isPackaged)).toBe(true)
     expect(errores).toEqual([])
@@ -111,14 +111,14 @@ test('segundo arranque con un reciente: la pantalla vacía no abre el último so
   test.setTimeout(180_000)
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const datos = join(carpeta, 'datos')
-  const uno = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado], { TALOS_VENTANA_DATOS: datos })
+  const uno = await lanzarApp(['--project', a.proyecto, '--state', a.estado], { TALOS_APP_DATA: datos })
   try {
     await esperarDibujo(uno.ventana)
   } finally {
     await uno.app.close()
   }
   expect(JSON.parse(readFileSync(join(datos, 'recientes.json'), 'utf8')).recientes.map((r: any) => r.proyecto)).toEqual([a.proyecto])
-  const dos = await lanzarApp([], { TALOS_VENTANA_DATOS: datos })
+  const dos = await lanzarApp([], { TALOS_APP_DATA: datos })
   try {
     const pantalla = dos.ventana.locator('[data-sin-servicio="sin_proyecto"]')
     await expect(pantalla).toContainText('No se ha abierto ningún proyecto.', { timeout: 60_000 })
@@ -138,9 +138,9 @@ test('segundo arranque con un reciente: la pantalla vacía no abre el último so
   }
 })
 
-test('--proyecto y --estado funcionan igual que con `npx electron .`: dibuja con su carpeta de estado y el servicio de dentro', async ({ carpeta }) => {
+test('--project y --state funcionan igual que con `npx electron .`: dibuja con su carpeta de estado y el servicio de dentro', async ({ carpeta }) => {
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
-  const { app, ventana, errores } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado])
+  const { app, ventana, errores } = await lanzarApp(['--project', a.proyecto, '--state', a.estado])
   try {
     await esperarDibujo(ventana)
     const e = await espacioDeLaPagina(ventana)
@@ -153,10 +153,10 @@ test('--proyecto y --estado funcionan igual que con `npx electron .`: dibuja con
   }
 })
 
-test('--servidor y TALOS_VENTANA_BIN siguen mandando sobre el servicio de dentro', async ({ carpeta }) => {
+test('--server y TALOS_APP_BIN siguen mandando sobre el servicio de dentro', async ({ carpeta }) => {
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
-  for (const [args, env] of [[['--servidor', PEGA], {}], [[], { TALOS_VENTANA_BIN: PEGA }]] as const) {
-    const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado, ...args], env)
+  for (const [args, env] of [[['--server', PEGA], {}], [[], { TALOS_APP_BIN: PEGA }]] as const) {
+    const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado, ...args], env)
     try {
       await esperarDibujo(ventana)
       await expect(ventana.locator('[data-versiones]')).toContainText('pega')
@@ -172,7 +172,7 @@ test('al cerrar la ventana no queda vivo ni el servicio ni ningún proceso de la
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   // Un TALOS que ya corría desde el mismo AppImage antes de la prueba (p. ej. abierto a mano en la pantalla) no es suyo.
   const ajenos = new Set(procesosBajo(GEMELO!))
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado])
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado])
   await esperarDibujo(ventana)
   const raiz = dirname(await recursos(app))
   const pid = (await servicio(app))!
@@ -200,10 +200,10 @@ test('abrirlo dos veces: la segunda no abre otra ventana, le pasa su proyecto a 
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   const datos = join(carpeta, 'datos')
-  const { app, ventana } = await lanzarApp(['--proyecto', a.proyecto, '--estado', a.estado], { TALOS_VENTANA_DATOS: datos })
+  const { app, ventana } = await lanzarApp(['--project', a.proyecto, '--state', a.estado], { TALOS_APP_DATA: datos })
   try {
     await esperarDibujo(ventana)
-    const segunda = await lanzarSuelta(['--proyecto', b.proyecto], { TALOS_VENTANA_DATOS: datos })
+    const segunda = await lanzarSuelta(['--project', b.proyecto], { TALOS_APP_DATA: datos })
     expect(segunda.codigo, segunda.salida).toBe(0)
     await expect.poll(() => app.evaluate(() => (globalThis as any).__talos.otrasInstancias().length)).toBe(1)
     await esperarProyecto(ventana, b.proyecto)
@@ -216,14 +216,14 @@ test('abrirlo dos veces: la segunda no abre otra ventana, le pasa su proyecto a 
 test('sin aislamiento de Chromium no se abre: con --no-sandbox o ELECTRON_DISABLE_SANDBOX sale con 1 y lo dice, sin arrancar el servicio', async ({ carpeta }) => {
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   for (const [args, env] of [[['--no-sandbox'], {}], [[], { ELECTRON_DISABLE_SANDBOX: '1' }]] as const) {
-    const r = await lanzarSuelta(['--proyecto', a.proyecto, ...args], { TALOS_VENTANA_DATOS: join(carpeta, 'datos'), ...env }, 60_000)
+    const r = await lanzarSuelta(['--project', a.proyecto, ...args], { TALOS_APP_DATA: join(carpeta, 'datos'), ...env }, 60_000)
     expect(r.codigo, r.salida).toBe(1)
     expect(r.salida).toContain(TEXTO_SIN_AISLAMIENTO)
     expect(r.salida).not.toContain('listening on http://127.0.0.1')
   }
 })
 
-/** Un servicio de mentira que solo deja una marca al arrancar (por --servidor): si la marca existe, se arrancó el servicio. */
+/** Un servicio de mentira que solo deja una marca al arrancar (por --server): si la marca existe, se arrancó el servicio. */
 function servicioQueMarca(carpeta: string): { programa: string; marca: string } {
   const programa = join(carpeta, 'servicio-que-marca.sh')
   const marca = join(carpeta, 'el-servicio-arranco')
@@ -248,7 +248,7 @@ test('con cada bandera o variable que quita o rebaja el aislamiento no se abre: 
     ...VARIABLES_SIN_AISLAMIENTO.map((v) => ({ b: v, dicho: `la variable ${v}`, args: [], env: { [v]: '1' } })),
   ]
   for (const c of casos) {
-    const r = await lanzarSuelta(['--proyecto', a.proyecto, '--servidor', programa, ...c.args], { TALOS_VENTANA_DATOS: join(carpeta, 'datos'), ...c.env }, 60_000)
+    const r = await lanzarSuelta(['--project', a.proyecto, '--server', programa, ...c.args], { TALOS_APP_DATA: join(carpeta, 'datos'), ...c.env }, 60_000)
     expect(existsSync(marca), `${c.dicho}: arrancó el servicio`).toBe(false)
     expect(r.codigo, `${c.dicho}: ${r.salida.slice(-600)}`).not.toBe(0)
     // Sin código de salida: o la mató una señal (Chromium se para con SIGTRAP), o seguía viva a los 60 s.
@@ -269,7 +269,7 @@ test('la comprobación en positivo para lo que no está en la lista: con una ban
   expect(BANDERAS_SIN_AISLAMIENTO as readonly string[]).not.toContain(bandera.slice(2))
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const { programa, marca } = servicioQueMarca(carpeta)
-  const r = await lanzarSuelta(['--proyecto', a.proyecto, '--servidor', programa, bandera], { TALOS_VENTANA_DATOS: join(carpeta, 'datos') }, 60_000)
+  const r = await lanzarSuelta(['--project', a.proyecto, '--server', programa, bandera], { TALOS_APP_DATA: join(carpeta, 'datos') }, 60_000)
   expect(r.codigo, r.salida.slice(-600)).toBe(1)
   expect(r.salida).toContain(TEXTO_SIN_AISLAMIENTO)
   expect(r.salida).toContain('El proceso de dibujo corre con NoNewPrivs 0')
@@ -281,8 +281,8 @@ test('ninguna variable de pruebas apaga la lista de banderas en el paquete', asy
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const { programa, marca } = servicioQueMarca(carpeta)
   // Con esta y la lista apagada se abría (la comprobación en positivo no la ve).
-  const r = await lanzarSuelta(['--proyecto', a.proyecto, '--servidor', programa, '--allow-sandbox-debugging'],
-    { TALOS_VENTANA_DATOS: join(carpeta, 'datos'), TALOS_VENTANA_PRUEBAS: '1', TALOS_VENTANA_PRUEBAS_SIN_LISTA: '1' }, 20_000)
+  const r = await lanzarSuelta(['--project', a.proyecto, '--server', programa, '--allow-sandbox-debugging'],
+    { TALOS_APP_DATA: join(carpeta, 'datos'), TALOS_APP_TESTS: '1', TALOS_APP_TESTS_WITHOUT_LIST: '1' }, 20_000)
   expect(existsSync(marca), 'arrancó el servicio').toBe(false)
   expect(r.codigo, r.salida.slice(-600)).toBe(1)
   expect(r.salida).toContain('Lo han lanzado con --allow-sandbox-debugging')
@@ -304,8 +304,8 @@ test('en el proceso principal del paquete no se entra con el depurador de Node n
   ] as const) {
     const dir = mkdtempSync(join(carpeta, 'caso-'))
     const { programa, marca } = servicioQueMarca(dir)
-    const p = spawn(EJECUTABLE!, [...SIN_PANTALLA, '--proyecto', a.proyecto, '--servidor', programa, ...args], {
-      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_IDIOMA: 'es', TALOS_VENTANA_DATOS: join(dir, 'datos'), ...env } as Record<string, string>, stdio: ['ignore', 'pipe', 'pipe'],
+    const p = spawn(EJECUTABLE!, [...SIN_PANTALLA, '--project', a.proyecto, '--server', programa, ...args], {
+      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_LANGUAGE: 'es', TALOS_APP_DATA: join(dir, 'datos'), ...env } as Record<string, string>, stdio: ['ignore', 'pipe', 'pipe'],
     })
     let salida = ''
     for (const s of [p.stdout, p.stderr]) s.on('data', (b: Buffer) => { salida += String(b) })
@@ -332,7 +332,7 @@ test('sin pantalla (p. ej. por ssh, sin --ozone-platform=headless) el aviso sale
   const datos = join(carpeta, 'datos')
   for (const [args, LANG, idioma] of [[['--no-sandbox'], 'es_ES.UTF-8', 'es'], [['--disable-gpu-sandbox'], 'C.UTF-8', 'en']] as const) {
     const r = spawnSync(EJECUTABLE!, args, {
-      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_IDIOMA: '', LANGUAGE: '', LC_ALL: '', LC_MESSAGES: '', LANG, TALOS_VENTANA_DATOS: datos }, encoding: 'utf8', timeout: 60_000,
+      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_LANGUAGE: '', LANGUAGE: '', LC_ALL: '', LC_MESSAGES: '', LANG, TALOS_APP_DATA: datos }, encoding: 'utf8', timeout: 60_000,
     })
     expect(r.status, `${args}: ${r.stderr}`).toBe(1)
     expect(r.stderr, `${args}`).toContain(tEn(idioma, 'principal.aisl.primera'))
@@ -357,7 +357,7 @@ test('cuando el lanzador del AppImage ve que `unshare -Ur true` falla (como en U
   // (paquete/probar-en-ubuntu.sh, a mano), no aquí.
   const a = crearProyecto(join(carpeta, 'a'), 'completo')
   const datos = join(carpeta, 'datos')
-  const r = await lanzarSuelta(['--proyecto', a.proyecto], { TALOS_VENTANA_DATOS: datos, PATH: unshareQueFalla(carpeta) }, 60_000)
+  const r = await lanzarSuelta(['--project', a.proyecto], { TALOS_APP_DATA: datos, PATH: unshareQueFalla(carpeta) }, 60_000)
   expect(r.codigo, r.salida).toBe(1)
   expect(r.salida).toContain(TEXTO_SIN_AISLAMIENTO)
   expect(r.salida).toContain('Este equipo no deja a TALOS usar el aislamiento de Chromium')
@@ -372,14 +372,14 @@ test('cuando el lanzador del AppImage ve que `unshare -Ur true` falla (como en U
   expect(r.salida).not.toContain('listening on http://127.0.0.1')
 })
 
-test('--perfil-apparmor escribe en la salida solo el perfil para la ruta del AppImage y sale con 0, sin ventana ni carpeta de datos (también con el lanzador poniendo --no-sandbox)', async ({ carpeta }) => {
+test('--apparmor-profile escribe en la salida solo el perfil para la ruta del AppImage y sale con 0, sin ventana ni carpeta de datos (también con el lanzador poniendo --no-sandbox)', async ({ carpeta }) => {
   test.skip(!EJECUTABLE!.endsWith('.AppImage'), 'solo para el AppImage')
   const esperado = perfilApparmor(realpathSync(EJECUTABLE!))
   if ('error' in esperado) throw new Error(esperado.error)
   for (const [nombre, PATH] of [['de serie', process.env.PATH!], ['con unshare que falla', unshareQueFalla(carpeta)]] as const) {
     const datos = join(carpeta, `datos-${nombre}`)
-    const r = spawnSync(EJECUTABLE!, ['--perfil-apparmor'], {
-      env: { ...process.env, PATH, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_DATOS: datos }, encoding: 'utf8', timeout: 60_000,
+    const r = spawnSync(EJECUTABLE!, ['--apparmor-profile'], {
+      env: { ...process.env, PATH, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_DATA: datos }, encoding: 'utf8', timeout: 60_000,
     })
     expect(r.status, `${nombre}: ${r.stderr}`).toBe(0)
     expect(r.stdout, nombre).toBe(esperado.texto)
@@ -387,16 +387,16 @@ test('--perfil-apparmor escribe en la salida solo el perfil para la ruta del App
   }
 })
 
-test('--perfil-apparmor con la tubería o la salida cerradas sale con 1 y una línea, sin «JavaScript error» ni ventana de error', async ({ carpeta }) => {
+test('--apparmor-profile con la tubería o la salida cerradas sale con 1 y una línea, sin «JavaScript error» ni ventana de error', async ({ carpeta }) => {
   test.skip(!EJECUTABLE!.endsWith('.AppImage'), 'solo para el AppImage')
   const datos = join(carpeta, 'datos')
   // `| true` acaba antes de que el AppImage escriba (EPIPE); `>&-` cierra la salida (EBADF).
   for (const [nombre, guion] of [
-    ['tubería cerrada', '"$0" --perfil-apparmor | true; exit "${PIPESTATUS[0]}"'],
-    ['salida cerrada', 'exec "$0" --perfil-apparmor >&-'],
+    ['tubería cerrada', '"$0" --apparmor-profile | true; exit "${PIPESTATUS[0]}"'],
+    ['salida cerrada', 'exec "$0" --apparmor-profile >&-'],
   ] as const) {
     const r = spawnSync('bash', ['-c', guion, EJECUTABLE!], {
-      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_DATOS: datos }, encoding: 'utf8', timeout: 60_000,
+      env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_DATA: datos }, encoding: 'utf8', timeout: 60_000,
     })
     expect(r.status, `${nombre}: ${r.stderr}`).toBe(1)
     expect(r.stderr, nombre).toContain('[talos] The profile could not be written')
@@ -482,7 +482,7 @@ test('un reciente en un disco que no contesta (FUSE parado) no retrasa la apertu
       const datos = join(carpeta, `datos ${caso}`)
       guardarRecientes(datos, anadirReciente([], join(disco.carpeta, dentro), null, '2026-12-09T10:00:00.000Z'))
       const t0 = Date.now()
-      const { app, ventana } = await lanzarApp([], { TALOS_VENTANA_DATOS: datos })
+      const { app, ventana } = await lanzarApp([], { TALOS_APP_DATA: datos })
       try {
         const fila = ventana.locator('[data-sin-servicio="sin_proyecto"] [data-reciente-pantalla]')
         await expect(fila).toHaveCount(1, { timeout: 60_000 })
@@ -542,18 +542,18 @@ test('el .deb depende justo de lo que enlazan sus ejecutables (NEEDED), con los 
 })
 
 test('una palabra suelta es una orden de la terminal: contesta el talos de dentro, sin ventana ni pantalla, y sale con su código', async ({ carpeta }) => {
-  const env = { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', HOME: carpeta, XDG_CONFIG_HOME: '', XDG_DATA_HOME: '', TALOS_DATOS: '' }
+  const env = { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', HOME: carpeta, XDG_CONFIG_HOME: '', XDG_DATA_HOME: '', TALOS_DATA: '' }
   const correr = (...args: string[]) => spawnSync(EJECUTABLE!, args, { encoding: 'utf8', timeout: 60_000, env })
-  const r = correr('revisar', '--json')
+  const r = correr('doctor', '--json')
   expect(r.status, r.stderr).toBe(1)
-  const v = JSON.parse(r.stdout) as { formato: string; version: string; cosas: { id: string; como: string }[] }
-  expect([v.formato, v.version, v.cosas.find((c) => c.id === 'preparado')?.como]).toEqual(['talos-revision/1', '0.1.0', 'falta'])
-  const p = correr('preparar')
+  const v = JSON.parse(r.stdout) as { format: string; version: string; items: { id: string; condition: string }[] }
+  expect([v.format, v.version, v.items.find((c) => c.id === 'setup')?.condition]).toEqual(['talos-doctor/1', '0.1.0', 'missing'])
+  const p = correr('setup')
   expect(p.status, p.stdout).toBe(2)
-  expect(p.stderr).toContain('--si')
+  expect(p.stderr).toContain('--yes')
   // Las órdenes de siempre también pasan: sin preparar, contestan qué falta con su código.
-  const e = correr('explicar', 'medir')
-  expect([e.status, e.stdout.includes('talos preparar')], e.stdout).toEqual([3, true])
+  const e = correr('explain', 'measure')
+  expect([e.status, e.stdout.includes('talos setup')], e.stdout).toEqual([3, true])
   // Nada escrito: ni lo de «preparar» ni los ajustes de la ventana.
   expect(existsSync(join(carpeta, '.local')) || existsSync(join(carpeta, '.config', 'TALOS'))).toBe(false)
 })
@@ -561,7 +561,7 @@ test('una palabra suelta es una orden de la terminal: contesta el talos de dentr
 test('la autocomprobación no da por bueno un paquete cuyo servicio no es el recién compilado: sale con 1 y dice qué huella no casa', async ({ carpeta }) => {
   test.skip(!existsSync(DEB), `sin ${DEB}`)
   test.setTimeout(300_000)
-  const r = spawnSync('node', [join(RAIZ, 'paquete', 'autocomprobacion.mjs'), '--appimage', EJECUTABLE!, '--deb', DEB, '--sha', '0'.repeat(64), '--version', '0.1.0', '--version-servicio', '0.1.0'], {
+  const r = spawnSync('node', [join(RAIZ, 'paquete', 'autocomprobacion.mjs'), '--appimage', EJECUTABLE!, '--deb', DEB, '--sha', '0'.repeat(64), '--version', '0.1.0', '--service-version', '0.1.0'], {
     cwd: RAIZ, encoding: 'utf8', timeout: 280_000,
     env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', XDG_CONFIG_HOME: join(carpeta, 'config'), TMPDIR: carpeta },
   })
@@ -599,7 +599,7 @@ test('el AppImage en una ruta con espacios y eñes, lanzado desde otra carpeta d
   const otra = join(carpeta, 'otra carpeta de trabajo')
   mkdirSync(otra)
   const a = crearProyecto(join(carpeta, 'proyecto con ñ'), 'completo')
-  const { app, ventana, errores } = await lanzarEjecutable(copia, ['--proyecto', a.proyecto, '--estado', a.estado], join(carpeta, 'datos'), otra)
+  const { app, ventana, errores } = await lanzarEjecutable(copia, ['--project', a.proyecto, '--state', a.estado], join(carpeta, 'datos'), otra)
   try {
     await esperarDibujo(ventana)
     const pid = (await servicio(app))!
@@ -628,7 +628,7 @@ test.describe('con el servicio de dentro roto (en una copia desempaquetada): la 
     const prog = join(raiz, 'resources', 'talos-ventana')
     chmodSync(prog, 0o644)
     const a = crearProyecto(join(carpeta, 'a'), 'completo')
-    const { app, ventana, errores } = await lanzarEjecutable(join(raiz, 'AppRun'), ['--proyecto', a.proyecto], join(carpeta, 'datos'))
+    const { app, ventana, errores } = await lanzarEjecutable(join(raiz, 'AppRun'), ['--project', a.proyecto], join(carpeta, 'datos'))
     try {
       const aviso = ventana.locator('[data-sin-servicio="no_arranca"]')
       await expect(aviso).toContainText('El servicio de TALOS no ha arrancado.', { timeout: 60_000 })
@@ -646,7 +646,7 @@ test.describe('con el servicio de dentro roto (en una copia desempaquetada): la 
     const prog = join(raiz, 'resources', 'talos-ventana')
     rmSync(prog)
     const a = crearProyecto(join(carpeta, 'a'), 'completo')
-    const { app, ventana, errores } = await lanzarEjecutable(join(raiz, 'AppRun'), ['--proyecto', a.proyecto], join(carpeta, 'datos'))
+    const { app, ventana, errores } = await lanzarEjecutable(join(raiz, 'AppRun'), ['--project', a.proyecto], join(carpeta, 'datos'))
     try {
       const aviso = ventana.locator('[data-sin-servicio="sin_programa"]')
       await expect(aviso).toContainText('No se encuentra el servicio de TALOS.', { timeout: 60_000 })

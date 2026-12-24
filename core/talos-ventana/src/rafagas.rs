@@ -635,7 +635,7 @@ mod pruebas {
         let mut v = Vigilancia::default();
         // El disco no se toca: lo que cambia es lo que se lee (como un `mmap` sobre una página ya sucia, que no mueve
         // las fechas).
-        let contenido = std::cell::Cell::new("primero");
+        let contenido = std::cell::Cell::new("first");
         let leidos = std::cell::Cell::new(0usize);
         let mut leer = |_: &Carpeta, ruta: &str| {
             leidos.set(leidos.get() + 1);

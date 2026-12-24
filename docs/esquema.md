@@ -2,7 +2,7 @@
 
 > **Last updated on 19-12-2026, before the agent engine.** Since then the app runs its own agent engine instead of
 > Claude Code (D-230), with its terminal sandboxed without network; for the engine and its sandbox see
-> [`contracts/ventana/MOTOR.md`](../contracts/ventana/MOTOR.md). The launcher, the agents page and the installer,
+> [`contracts/app/MOTOR.md`](../contracts/app/MOTOR.md). The launcher, the agents page and the installer,
 > marked below as «on a branch», are done and in `main`; the component picker is still to do. Branch names and pull
 > request numbers below are from the development history and do not exist in this repository; the limit of CI minutes
 > a month was that of the earlier private repo.
@@ -19,26 +19,26 @@ Type «design this part for me» in the application, see it appear in 3D and see
 
 ```mermaid
 flowchart TB
-  persona([Person]) --> pagina
-  pagina["<b>Page</b> · app/src<br/>viewer, columns, settings"]
-  selector["<b>Component picker</b>"] -.-> pagina
-  pagina -->|validated messages| lanzador["<b>Agent launcher</b> · app/electron/lanzador<br/>permissions, spend, stop"]
-  lanzador -->|starts and watches| agente["<b>Agent</b> · separate program<br/>Claude Code + skill/"]
-  agente -->|asks for checks over MCP| nucleo["<b>Core</b> · core/<br/>talos-mcp, job queue, caps"]
+  persona([Person]) --> page
+  page["<b>Page</b> · app/src<br/>viewer, columns, settings"]
+  selector["<b>Component picker</b>"] -.-> page
+  page -->|validated messages| lanzador["<b>Agent launcher</b> · app/electron/lanzador<br/>permissions, spend, stop"]
+  lanzador -->|starts and watches| agent["<b>Agent</b> · separate program<br/>Claude Code + skill/"]
+  agent -->|asks for checks over MCP| nucleo["<b>Core</b> · core/<br/>talos-mcp, job queue, caps"]
   terminal["<b>talos command</b> · terminal"] --> nucleo
-  nucleo --> pruebas["<b>Checks</b> · workers/<br/>se_imprime · medir · encaja · simula · aguanta"]
-  fichas[("<b>datasheets/</b><br/>bought components")] --> pruebas
+  nucleo --> pruebas["<b>Checks</b> · workers/<br/>prints · measure · fits · simulate · holds"]
+  datasheets[("<b>datasheets/</b><br/>bought components")] --> pruebas
   pruebas -->|receipts| disco[("<b>Project folder</b><br/>parts, assembly, receipts")]
-  agente -->|writes parts| disco
-  disco --> servidor["<b>Read-only server</b> · core/talos-ventana"]
-  servidor -->|reports each change| pagina
+  agent -->|writes parts| disco
+  disco --> server["<b>Read-only server</b> · core/talos-ventana"]
+  server -->|reports each change| page
 
-  classDef hecho fill:#e3f4e8,stroke:#2f7d4a,color:#12351f
+  classDef done fill:#e3f4e8,stroke:#2f7d4a,color:#12351f
   classDef rama fill:#fdf0d5,stroke:#b07112,color:#4a2f06
-  classDef falta fill:#f1f1f4,stroke:#8a8a96,color:#33333b,stroke-dasharray:5 4
-  class pagina,nucleo,terminal,pruebas,fichas,disco,servidor hecho
+  classDef missing fill:#f1f1f4,stroke:#8a8a96,color:#33333b,stroke-dasharray:5 4
+  class page,nucleo,terminal,pruebas,datasheets,disco,server done
   class lanzador rama
-  class selector falta
+  class selector missing
 ```
 
 Green: in `main`. Amber: done, on a branch. Grey: to do. The installer (on a branch) packages the page, the launcher and the server.
@@ -48,7 +48,7 @@ Green: in `main`. Amber: done, on a branch. Grey: to do. The installer (on a bra
 | Page (`app/src`) | Shows and sends messages | Compute a verdict; choose folder, permissions or programs |
 | Launcher (`app/electron/lanzador`) | Starts, watches and stops agents; keeps track of the spend | Show anything; touch credentials |
 | Server (`talos-ventana`) | Reads the project and reports changes | Write in the project |
-| Core (`talos-nucleo`) | Queue, caps, receipts on disk | Interpret the `datos` of a receipt |
+| Core (`talos-nucleo`) | Queue, caps, receipts on disk | Interpret the `data` of a receipt |
 | Checks (`workers`) | The rules and the thresholds | Know who called them |
 | Contracts (`contracts/`) | Single definition of what passes between modules | Run anything |
 
@@ -65,12 +65,12 @@ sequenceDiagram
   participant S as Server
 
   P->>V: «Bracket for this servo» + chosen components
-  V->>L: agente.lanzar
+  V->>L: agent.submit
   L->>L: validates, checks caps and copies the datasheets into the project
   L->>A: brief + skill + TALOS
-  loop until there is no «falla» or the cap is reached
+  loop until there is no «fails» or the cap is reached
     A->>D: writes the part
-    A->>T: se_imprime, medir, encaja, simula, aguanta
+    A->>T: prints, measure, fits, simulate, holds
     T->>D: receipt
     D-->>S: change
     S-->>V: part and checks up to date
@@ -87,8 +87,8 @@ has already been checked stays in view.
 
 | What | Measurement | Consequence |
 |---|---|---|
-| Adding a check to the chain | The list of the five is written by hand in **4 product files**: `recibos.rs` (twice), `veredictos.ts`, `informe_proyecto.py`, `recibos.schema.json` | D-090 |
-| Dependencies between checks | `simula` and `aguanta` use `encaja` internally; `aguanta`, also `simula`; `comun` depends on `laminado` | D-091 |
+| Adding a check to the chain | The list of the five is written by hand in **4 product files**: `recibos.rs` (twice), `veredictos.ts`, `informe_proyecto.py`, `receipts.schema.json` | D-090 |
+| Dependencies between checks | `simulate` and `holds` use `fits` internally; `holds`, also `simulate`; `comun` depends on `slicing` | D-091 |
 | Tools for the agent | 8 of 10 taken (D-049) | D-092 |
 | CI of a PR | Up to #53, ~37 min when opening it and another ~37 when integrating it, also if it only touched documents. Since #53 it runs only what it touches: #52 (documents) took 32 s | D-094 (done) |
 | Application tests in the CI | Only types and unit. The browser and Electron ones **do not run there**: only on the machine of whoever is programming | D-094 |
@@ -98,11 +98,11 @@ has already been checked stays in view.
 
 | New check | Question it answers | Where it goes | What it needs first |
 |---|---|---|---|
-| **Stresses** (finite elements) | The same as `aguanta`, with another method | Inside `aguanta`, as a method to choose. No new command or tool | Comparing against formulas on known cases. Today it is a «demo» (D-083) |
-| **Power** (voltage, current, pins) | «Can this be plugged into this?», which nobody answers today | New command, `alimenta`. Takes slot 9 | Electrical data in the datasheet; defined by the picker sketch |
+| **Stresses** (finite elements) | The same as `holds`, with another method | Inside `holds`, as a method to choose. No new command or tool | Comparing against formulas on known cases. Today it is a «demo» (D-083) |
+| **Power** (voltage, current, pins) | «Can this be plugged into this?», which nobody answers today | New command, `feeds`. Takes slot 9 | Electrical data in the datasheet; defined by the picker sketch |
 | **Compare** two versions | «What has changed?» | Terminal and desktop app. It measures nothing: it reads two receipts | Nothing |
 | **View** a zone | «Show me where it fails» | Slot 10 | Nothing |
-| **Receipt cross-check** (C11) | «Is this receipt really the one that came out?» | Done (D-140): in the core, before giving a receipt as input to another command. A new command that receives receipts only marks them in its declaration (`x-recibo-de`) | Nothing. It does not protect against whoever writes in the state folder |
+| **Receipt cross-check** (C11) | «Is this receipt really the one that came out?» | Done (D-140): in the core, before giving a receipt as input to another command. A new command that receives receipts only marks them in its declaration (`x-receipt-of`) | Nothing. It does not protect against whoever writes in the state folder |
 
 Cost in time: each new check lengthens the CI's `motor` job (~37 min on 19-12; its cap is now 75 min), and the month's
 minutes are limited. That is why D-094 goes **before** the first one, and each new command says in its PR how many minutes it adds.
@@ -114,7 +114,7 @@ minutes are limited. That is why D-094 goes **before** the first one, and each n
 3. CI that runs only what the change touches: done (PR #53).
 4. First real brief, with Ale watching: a simple part with the XL330-M288-T.
 5. C11, cross-checked receipts: done (D-140 to D-144). Single chain list and the shared code into `comun/`.
-6. Picker sketch → electrical data in the datasheet → picker → `alimenta`.
+6. Picker sketch → electrical data in the datasheet → picker → `feeds`.
 
 ## 7. Unverified
 

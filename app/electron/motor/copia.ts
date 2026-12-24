@@ -4,7 +4,7 @@
 // no puede dejar en el proyecto nada que git, un editor u otro agente ejecuten después fuera del encierro.
 //
 // 1. `preparar`: se mira el proyecto entero sin seguir enlaces (la «instantánea»: tipo, inodo, tamaño, mtime y ctime de cada
-//    cosa) y se copia a `<datos>/copias/<pid>-<arranque>-<azar>/p` (reflink si el disco lo tiene; mtime conservado: `make` ve
+//    cosa) y se copia a `<data>/copias/<pid>-<arranque>-<azar>/p` (reflink si el disco lo tiene; mtime conservado: `make` ve
 //    lo mismo). Lo protegido del primer nivel que existe (`.git`…) no se copia: el encierro monta el del proyecto en solo lectura.
 //    Si el proyecto pasa de los topes, la orden corre con el proyecto en solo lectura y se dice (nunca sin terminal).
 // 2. La orden corre con la copia en escritura (`encierro.ts`). Al acabar `bwrap`, dentro ya no queda nada vivo: la copia está

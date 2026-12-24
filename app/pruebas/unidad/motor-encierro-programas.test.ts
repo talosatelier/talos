@@ -88,9 +88,9 @@ test('empezar: rechaza carpetas de programas relativas, con «..», que no exist
 test('empezar: nunca se monta /, /home, la carpeta personal, /proc, /sys, /dev, /run, /tmp entero, ni el proyecto, el estado o los datos (ni lo que los contiene)', (t) => {
   const m = montar(t)
   const casa = homedir()
-  const vetadas = ['/', '/home', casa, '/proc', '/proc/self', '/sys', '/dev', '/run', '/tmp', m.proyecto, join(m.proyecto, 'sub'), m.raiz, m.estado, join(m.estado, 'trabajos'), join(m.raiz, 'datos')]
+  const vetadas = ['/', '/home', casa, '/proc', '/proc/self', '/sys', '/dev', '/run', '/tmp', m.proyecto, join(m.proyecto, 'sub'), m.raiz, m.estado, join(m.estado, 'jobs'), join(m.raiz, 'datos')]
   mkdirSync(join(m.proyecto, 'sub'))
-  mkdirSync(join(m.estado, 'trabajos'))
+  mkdirSync(join(m.estado, 'jobs'))
   mkdirSync(join(m.raiz, 'datos'))
   // La configuración de la persona (ahí está la clave de antes) y sus claves de ssh, si existen en este equipo.
   for (const d of ['.config', '.ssh', '.gnupg']) if (existsSync(join(casa, d))) vetadas.push(join(casa, d))
@@ -105,21 +105,21 @@ test('empezar: nunca se monta /, /home, la carpeta personal, /proc, /sys, /dev, 
   for (const v of ['al-proyecto', 'a-la-raiz']) assert.match(errorCon(m, { montar: [join(m.raiz, v)], path: [] }) ?? '', /^encierro\.programas\.montar/, v)
 })
 
-test('bwrap: las carpetas de programas van en solo lectura y delante en el PATH; sin ellas, el PATH de siempre; TALOS_ESTADO dice el estado', (t) => {
+test('bwrap: las carpetas de programas van en solo lectura y delante en el PATH; sin ellas, el PATH de siempre; TALOS_STATE dice el estado', (t) => {
   const m = montar(t)
   const p = m.programas('venv')
   const e: Encierro = { programa: BWRAP, proyecto: m.proyecto, estado: m.estado, programas: { montar: [p], path: [join(p, 'bin')] } }
   const a = argumentosBwrap(e)
   const valor = (k: string) => a[a.findIndex((x, i) => x === '--setenv' && a[i + 1] === k) + 2]
   assert.equal(valor('PATH'), `${join(p, 'bin')}:${PATH_ENCERRADO}`)
-  assert.equal(valor('TALOS_ESTADO'), m.estado)
+  assert.equal(valor('TALOS_STATE'), m.estado)
   assert.ok(a.some((x, i) => x === '--ro-bind' && a[i + 1] === p && a[i + 2] === p), 'la carpeta, en solo lectura')
   assert.ok(!a.some((x, i) => x === '--bind' && a[i + 1] === p), 'nunca en escritura')
   // Después de la /tmp vacía del encierro: si no, una carpeta de programas bajo /tmp (un AppImage montado) quedaría tapada.
   assert.ok(a.indexOf(p) > a.indexOf('--tmpfs'))
   const sin = argumentosBwrap({ programa: e.programa, proyecto: m.proyecto, estado: null })
   assert.equal(sin[sin.findIndex((x, i) => x === '--setenv' && sin[i + 1] === 'PATH') + 2], PATH_ENCERRADO)
-  assert.ok(!sin.includes('TALOS_ESTADO'))
+  assert.ok(!sin.includes('TALOS_STATE'))
 })
 
 test('bwrap de verdad: la terminal usa lo de la carpeta de programas por su nombre, la lee y no la escribe, y lo de al lado no se ve', { skip: sinBwrap }, async (t) => {
@@ -133,7 +133,7 @@ test('bwrap de verdad: la terminal usa lo de la carpeta de programas por su nomb
     `(touch ${p}/nuevo) 2>/dev/null || echo programas-no-se-escriben`,
     `(cat ${m.raiz}/al-lado-de-venv.txt) 2>/dev/null || echo al-lado-no`,
     `(cat ${m.fuera}/secreto.txt) 2>/dev/null || echo fuera-no`,
-    'echo "estado=$TALOS_ESTADO"',
+    'echo "estado=$TALOS_STATE"',
   ].join('; ')
   const r = await hacer('terminal', { orden }, ent, senal())
   for (const x of ['hola desde venv', 'SE-VE-DENTRO', 'programas-no-se-escriben', 'al-lado-no', 'fuera-no', `estado=${m.estado}`]) assert.ok(r.texto.includes(x), `falta «${x}» en:\n${r.texto}`)
@@ -159,7 +159,7 @@ test('bwrap: si con las carpetas de programas no arranca, se queda con las que s
   assert.ok('fallo' in f && /bwrap: no/.test(f.fallo), JSON.stringify(f))
 })
 
-test('lanzador: el Python de «talos preparar» (sin venv) se monta por su carpeta raíz, no solo bin/; y la de talos va delante', (t) => {
+test('lanzador: el Python de «talos setup» (sin venv) se monta por su carpeta raíz, no solo bin/; y la de talos va delante', (t) => {
   const m = montar(t)
   const casa = join(m.raiz, 'casa')
   const py = m.poner('casa/.local/share/talos/python/ent1/python/bin/python3.10')
@@ -226,7 +226,7 @@ test('lanzador: sin Python, o con uno que obligaría a montar la carpeta persona
   const vetadas = { proyecto: m.proyecto, estado: m.estado, datos: m.datos, home: casa }
   const nada = paraElEncierro({ python: null, talos: null }, vetadas)
   assert.deepEqual([nada.montar, nada.path, nada.python, nada.talos], [[], [], false, false])
-  assert.match(nada.sinPython ?? '', /talos preparar/)
+  assert.match(nada.sinPython ?? '', /talos setup/)
   // TALOS_PYTHON=~/bin/python: su carpeta raíz sería la carpeta personal.
   const enCasa = paraElEncierro({ python: m.poner('casa/bin/python'), talos: null }, vetadas)
   assert.equal(enCasa.python, false)

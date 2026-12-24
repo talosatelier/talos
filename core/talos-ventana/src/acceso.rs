@@ -8,7 +8,7 @@ pub struct Acceso {
     pub puerto: u16,
     /// 64 hexadecimales, generada al arrancar. Nunca se escribe en disco ni en el registro.
     pub clave: String,
-    /// Orígenes de página permitidos (`--origen`).
+    /// Orígenes de página permitidos (`--origin`).
     pub origenes: Vec<String>,
 }
 
@@ -49,7 +49,7 @@ pub fn iguales_en_tiempo_constante(a: &[u8], b: &[u8]) -> bool {
     std::hint::black_box(diferencia) == 0
 }
 
-/// `--origen`: `esquema://anfitrión[:puerto]`, sin ruta, sin comodines, sin espacios. `null` y `*` no valen.
+/// `--origin`: `esquema://anfitrión[:puerto]`, sin ruta, sin comodines, sin espacios. `null` y `*` no valen.
 pub fn origen_valido(o: &str) -> bool {
     let Some((esquema, resto)) = o.split_once("://") else {
         return false;
@@ -81,15 +81,15 @@ impl Acceso {
             _ => false,
         };
         if !host_bueno {
-            return rechazar(403, "host_no_permitido", &None);
+            return rechazar(403, "host_not_allowed", &None);
         }
         // 2. Origin.
         let origen = match unica(c, "origin") {
-            Err(()) => return rechazar(403, "origen_no_permitido", &None),
+            Err(()) => return rechazar(403, "origin_not_allowed", &None),
             Ok(None) => None,
             Ok(Some(o)) => match std::str::from_utf8(o) {
                 Ok(o) if self.origenes.iter().any(|p| p == o) => Some(o.to_string()),
-                _ => return rechazar(403, "origen_no_permitido", &None),
+                _ => return rechazar(403, "origin_not_allowed", &None),
             },
         };
         // 3. Pregunta previa: sin clave.
@@ -99,7 +99,7 @@ impl Acceso {
         // 4. Clave: solo en la cabecera, nunca en la dirección (tampoco codificada con `%xx`).
         let decodificada = String::from_utf8_lossy(&decodificar(objetivo)).to_ascii_lowercase();
         if decodificada.contains(&self.clave) {
-            return rechazar(401, "sin_clave", &origen);
+            return rechazar(401, "no_key", &origen);
         }
         let clave_buena = match unica(c, "authorization") {
             Ok(Some(a)) => {
@@ -110,11 +110,11 @@ impl Acceso {
             _ => false,
         };
         if !clave_buena {
-            return rechazar(401, "sin_clave", &origen);
+            return rechazar(401, "no_key", &origen);
         }
         // 5. Solo lectura.
         if metodo != "GET" {
-            return rechazar(405, "metodo_no_permitido", &origen);
+            return rechazar(405, "method_not_allowed", &origen);
         }
         Decision::Atender { origen }
     }
@@ -192,13 +192,13 @@ mod pruebas {
     fn con_host_bueno_y_la_clave_en_la_cabecera_se_atiende() {
         let a = acceso();
         assert_eq!(
-            a.decidir("GET", "/api/v1/salud", &con_clave(&[])),
+            a.decidir("GET", "/api/v1/health", &con_clave(&[])),
             Decision::Atender { origen: None }
         );
         let mut c = con_clave(&[("origin", "talos://ventana")]);
         c[0].1 = b"LOCALHOST:4321".to_vec();
         assert_eq!(
-            a.decidir("GET", "/api/v1/salud", &c),
+            a.decidir("GET", "/api/v1/health", &c),
             Decision::Atender {
                 origen: Some("talos://ventana".into())
             }
@@ -219,24 +219,24 @@ mod pruebas {
             c[0].1 = host.as_bytes().to_vec();
             assert_eq!(
                 rechazo(a.decidir("GET", "/", &c)),
-                (403, "host_no_permitido"),
+                (403, "host_not_allowed"),
                 "{host}"
             );
         }
         let sin: Cabeceras = con_clave(&[]).into_iter().skip(1).collect();
         assert_eq!(
             rechazo(a.decidir("GET", "/", &sin)),
-            (403, "host_no_permitido")
+            (403, "host_not_allowed")
         );
         let doble = con_clave(&[("host", "127.0.0.1:4321")]);
         assert_eq!(
             rechazo(a.decidir("GET", "/", &doble)),
-            (403, "host_no_permitido")
+            (403, "host_not_allowed")
         );
         // Antes que la clave: sin clave y host ajeno sigue siendo 403.
         assert_eq!(
             rechazo(a.decidir("GET", "/", &cab(&[("host", "x:1")]))),
-            (403, "host_no_permitido")
+            (403, "host_not_allowed")
         );
     }
 
@@ -255,7 +255,7 @@ mod pruebas {
                 d,
                 Decision::Rechazar {
                     estado: 403,
-                    codigo: "origen_no_permitido",
+                    codigo: "origin_not_allowed",
                     origen: None
                 },
                 "{o}"
@@ -264,7 +264,7 @@ mod pruebas {
         let doble = con_clave(&[("origin", "talos://ventana"), ("origin", "talos://ventana")]);
         assert_eq!(
             rechazo(a.decidir("GET", "/", &doble)),
-            (403, "origen_no_permitido")
+            (403, "origin_not_allowed")
         );
     }
 
@@ -273,15 +273,15 @@ mod pruebas {
         let a = acceso();
         let c = cab(&[("host", "127.0.0.1:4321"), ("origin", "talos://ventana")]);
         assert_eq!(
-            a.decidir("OPTIONS", "/api/v1/salud", &c),
+            a.decidir("OPTIONS", "/api/v1/health", &c),
             Decision::Preflight {
                 origen: Some("talos://ventana".into())
             }
         );
         let c = cab(&[("host", "127.0.0.1:4321"), ("origin", "https://evil.com")]);
         assert_eq!(
-            rechazo(a.decidir("OPTIONS", "/api/v1/salud", &c)),
-            (403, "origen_no_permitido")
+            rechazo(a.decidir("OPTIONS", "/api/v1/health", &c)),
+            (403, "origin_not_allowed")
         );
     }
 
@@ -291,13 +291,13 @@ mod pruebas {
         let codificada: String = CLAVE.bytes().map(|b| format!("%{b:02X}")).collect();
         let doble = codificada.replace('%', "%25");
         for objetivo in [
-            format!("/api/v1/salud?clave={codificada}"),
-            format!("/api/v1/salud?clave={doble}"),
+            format!("/api/v1/health?key={codificada}"),
+            format!("/api/v1/health?key={doble}"),
             format!("/api/v1/{}", codificada.to_ascii_lowercase()),
         ] {
             assert_eq!(
                 rechazo(a.decidir("GET", &objetivo, &con_clave(&[]))),
-                (401, "sin_clave"),
+                (401, "no_key"),
                 "{objetivo}"
             );
         }
@@ -309,8 +309,8 @@ mod pruebas {
         let a = acceso();
         let host = cab(&[("host", "127.0.0.1:4321")]);
         assert_eq!(
-            rechazo(a.decidir("GET", "/api/v1/salud", &host)),
-            (401, "sin_clave")
+            rechazo(a.decidir("GET", "/api/v1/health", &host)),
+            (401, "no_key")
         );
         let otra = format!("Bearer {}", "f".repeat(64));
         for valor in [
@@ -325,27 +325,24 @@ mod pruebas {
             let mut c = host.clone();
             c.push(("authorization".into(), valor.as_bytes().to_vec()));
             assert_eq!(
-                rechazo(a.decidir("GET", "/api/v1/salud", &c)),
-                (401, "sin_clave"),
+                rechazo(a.decidir("GET", "/api/v1/health", &c)),
+                (401, "no_key"),
                 "{valor}"
             );
         }
         // La clave en la dirección no vale, aunque además venga bien en la cabecera.
         for objetivo in [
-            format!("/api/v1/salud?clave={CLAVE}"),
-            format!("/api/v1/recibos/{CLAVE}"),
+            format!("/api/v1/health?key={CLAVE}"),
+            format!("/api/v1/receipts/{CLAVE}"),
         ] {
-            assert_eq!(
-                rechazo(a.decidir("GET", &objetivo, &host)),
-                (401, "sin_clave")
-            );
+            assert_eq!(rechazo(a.decidir("GET", &objetivo, &host)), (401, "no_key"));
             assert_eq!(
                 rechazo(a.decidir("GET", &objetivo, &con_clave(&[]))),
-                (401, "sin_clave")
+                (401, "no_key")
             );
         }
         let doble = con_clave(&[("authorization", &format!("Bearer {CLAVE}"))]);
-        assert_eq!(rechazo(a.decidir("GET", "/", &doble)), (401, "sin_clave"));
+        assert_eq!(rechazo(a.decidir("GET", "/", &doble)), (401, "no_key"));
         assert_eq!(
             a.decidir(
                 "GET",
@@ -364,15 +361,19 @@ mod pruebas {
         let a = acceso();
         for m in ["POST", "PUT", "DELETE", "PATCH", "HEAD", "get"] {
             assert_eq!(
-                rechazo(a.decidir(m, "/api/v1/salud", &con_clave(&[]))),
-                (405, "metodo_no_permitido"),
+                rechazo(a.decidir(m, "/api/v1/health", &con_clave(&[]))),
+                (405, "method_not_allowed"),
                 "{m}"
             );
         }
         // Sin clave, primero la clave.
         assert_eq!(
-            rechazo(a.decidir("POST", "/api/v1/salud", &cab(&[("host", "127.0.0.1:4321")]))),
-            (401, "sin_clave")
+            rechazo(a.decidir(
+                "POST",
+                "/api/v1/health",
+                &cab(&[("host", "127.0.0.1:4321")])
+            )),
+            (401, "no_key")
         );
     }
 

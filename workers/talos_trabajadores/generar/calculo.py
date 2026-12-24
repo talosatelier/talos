@@ -99,13 +99,13 @@ def calcular(p: Planteo, paso: Path, exe: str, carpeta: Path, young: float, pois
     (carpeta / "pieza.step").write_bytes(Path(paso).read_bytes())
     h = float(np.clip(max(p.grosor / 3, (8.5 * p.volumen / TETRAEDROS) ** (1 / 3)), H_MIN, H_MAX))
     fase("meshing")
-    x, t, _ = mallador.mallar(exe, carpeta, GRUESA * h, _finas(p, GRUESA), "gruesa")
+    x, t, _ = mallador.mallar(exe, carpeta, GRUESA * h, _finas(p, GRUESA), "coarse")
     fase("solving")
     gruesa = resolver(p, x, t, young, poisson, GRUESA * h)
     fase("meshing finer")
-    x, t, hecha = mallador.mallar(exe, carpeta, h, _finas(p, 1.0), "fina")
+    x, t, hecha = mallador.mallar(exe, carpeta, h, _finas(p, 1.0), "fine")
     if len(t) < 1.3 * len(gruesa.modelo.volumenes):
-        raise Fallo("demasiado_detalle", "The part has too much fine detail: there is no room for two meshes to "
+        raise Fallo("too_much_detail", "The part has too much fine detail: there is no room for two meshes to "
                                          "compare.")
     fase("solving finer")
     fina = resolver(p, x, t, young, poisson, hecha)
@@ -114,9 +114,9 @@ def calcular(p: Planteo, paso: Path, exe: str, carpeta: Path, young: float, pois
     tension = cambio(gruesa.maximo, fina.maximo)
     esquina = cambio(gruesa.esquina, fina.esquina) if fina.esquina is not None and gruesa.esquina is not None else None
     seccion = None
-    if p.seccion is not None and not any(abs((p.seccion["punto"] - q.punto) @ q.hacia) <= 2 * _medio(p, q)
+    if p.seccion is not None and not any(abs((p.seccion["point"] - q.punto) @ q.hacia) <= 2 * _medio(p, q)
                                          for q in p.puntos):
-        seccion = en_seccion(fina, p.seccion["punto"], p.seccion["normal"])
+        seccion = en_seccion(fina, p.seccion["point"], p.seccion["normal"])
     movimiento = cambio(gruesa.movimiento, fina.movimiento)
     return Final(fina, gruesa, tension, esquina, movimiento, max(tension, movimiento) <= CONVERGE_PCT, seccion)
 
@@ -148,14 +148,14 @@ class _Zonas:
         lejos = np.linalg.norm(r - z[:, None] * x.eje, axis=1)
         cuales = self.caras[(lejos <= x.radio) & (z >= x.desde - 0.1) & (z <= x.hasta + 0.1)]
         if not len(cuales):
-            raise Fallo("tornillos_fuera", f"The screw {x.id} does not touch the part in its mesh.")
+            raise Fallo("screws_outside", f"The screw {x.id} does not touch the part in its mesh.")
         return self.m.nodos_de_caras(cuales)
 
     def cara(self, c: Cara) -> np.ndarray:
         en = np.abs((self.centros - c.punto) @ c.normal) < 1e-3
         cuales = self.caras[en & (np.abs(self.normales @ c.normal) > 0.999)]
         if not len(cuales):
-            raise Fallo("base_sin_sujecion", "The face that holds the base is not in the mesh.")
+            raise Fallo("base_not_held", "The face that holds the base is not in the mesh.")
         return self.m.nodos_de_caras(cuales)
 
 
@@ -163,7 +163,7 @@ def resolver(p: Planteo, x, t, young: float, poisson: float, h: float) -> Result
     m = EL.Modelo(x, t, young, poisson)
     falta = 100 * (m.volumenes.sum() / p.volumen - 1)
     if abs(falta) > VOLUMEN_PCT:
-        raise Fallo("malla_mala", f"The mesh takes up {_num(round(abs(falta), 1))}% "
+        raise Fallo("bad_mesh", f"The mesh takes up {_num(round(abs(falta), 1))}% "
                                   f"{'less' if falta < 0 else 'more'} than {p.pieza}, and {_num(VOLUMEN_PCT)}% is "
                                   "allowed. It happens with solid round parts (bars, balls): the mesh gives them "
                                   "flat sides. TALOS cannot calculate them yet; it is not a fault of the part.")
@@ -177,7 +177,7 @@ def resolver(p: Planteo, x, t, young: float, poisson: float, h: float) -> Result
         n = np.unique(np.concatenate([zonas.tornillo(y) for y in cuales]))
         n = n[~usados[n]]                                           # dos zonas que se tocan: manda la primera
         if len(n) < 3:
-            raise Fallo("tornillos_juntos", f"The screws that join {p.pieza} and {g.nombre} take the place of others.")
+            raise Fallo("screws_too_close", f"The screws that join {p.pieza} and {g.nombre} take the place of others.")
         usados[n] = True
         cercanos.extend((zonas.tornillo(y), margen_tornillo(y)) for y in cuales)
         return n
@@ -216,14 +216,14 @@ def resolver(p: Planteo, x, t, young: float, poisson: float, h: float) -> Result
     try:
         sol = EL.resolver(m, f, rigidos)
     except EL.NoSeResuelve as e:
-        raise Fallo("no_se_resuelve", f"{p.pieza} cannot be calculated: {e}.") from None
+        raise Fallo("does_not_solve", f"{p.pieza} cannot be calculated: {e}.") from None
     Fa, Ma = m.resultante(f, punto)
     Fr, Mr = m.resultante(sol.reaccion, punto)
     tam = float(np.ptp(m.m.p, axis=1).max())
     escala = max(np.abs(f).sum(), 1e-12)
     error = (np.linalg.norm(Fa + Fr) + np.linalg.norm(Ma + Mr) / tam) / escala
     if error > EQUILIBRIO:
-        raise Fallo("no_cuadra", "What the supports do does not balance the loads: the calculation is not valid.")
+        raise Fallo("mismatch", "What the supports do does not balance the loads: the calculation is not valid.")
     s_ = EL.tensiones(m, sol.u)
     vm = EL.von_mises(EL.en_vertices(m, s_))
     u = sol.u.reshape(-1, 3)
@@ -238,7 +238,7 @@ def resolver(p: Planteo, x, t, young: float, poisson: float, h: float) -> Result
     if (cerca | viva).all():       # nada lejos de todo: se enseña el máximo de las esquinas, que no convergerá
         viva[:] = False
     if cerca.all():
-        raise Fallo("pieza_pequena", "The part is so short that everything is next to a screw: the stress there "
+        raise Fallo("part_too_small", "The part is so short that everything is next to a screw: the stress there "
                                      "cannot be trusted.")
     resto = np.where(cerca | viva, -1.0, vm)
     k = int(resto.argmax())
@@ -294,7 +294,7 @@ def _rodaja(m: EL.Modelo, q, medio: float, junto: float) -> np.ndarray:
             lejos = np.full(grupo.max() + 1, np.inf)
             np.minimum.at(lejos, grupo, np.linalg.norm(c[cuales], axis=1))
             return cuales[(lejos <= lejos.min() + junto)[grupo]]
-    raise Fallo("carga_fuera", f"The load {q.nombre} is outside the part.")
+    raise Fallo("load_outside", f"The load {q.nombre} is outside the part.")
 
 
 def en_seccion(r: Resultado, punto, normal) -> dict | None:
@@ -342,8 +342,8 @@ def en_seccion(r: Resultado, punto, normal) -> dict | None:
         vert = P.reshape(-1, 3) - c
         lineal = F @ n / A + vert @ a
         normal_en = np.einsum("i,nij,j->n", n, S.reshape(-1, 3, 3), n)
-        out.append({"area_mm2": float(A), "centro": c, "fuerza_n": F, "momento_nmm": M,
-                    "sigma_formula_mpa": float(np.abs(lineal).max()), "sigma_max_mpa": float(np.abs(normal_en).max()),
+        out.append({"area_mm2": float(A), "center": c, "force_n": F, "moment_nmm": M,
+                    "formula_sigma_mpa": float(np.abs(lineal).max()), "max_sigma_mpa": float(np.abs(normal_en).max()),
                     "von_mises_max_mpa": float(EL.von_mises(S).max()), "torsion_nmm": float(M @ n),
-                    "donde": P.reshape(-1, 3)[int(np.abs(normal_en).argmax())]})
-    return {"ramas": sorted(out, key=lambda y: -y["sigma_formula_mpa"])}
+                    "where": P.reshape(-1, 3)[int(np.abs(normal_en).argmax())]})
+    return {"branches": sorted(out, key=lambda y: -y["formula_sigma_mpa"])}

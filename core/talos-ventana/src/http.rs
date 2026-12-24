@@ -18,7 +18,7 @@ use crate::proyecto::{registrar, Fallo, Leido, Proyecto, Respuesta};
 use crate::rafagas::Difusor;
 use crate::{conjuntos, recibos, simulaciones};
 
-pub const FORMATO_ERROR: &str = "talos-ventana-error/1";
+pub const FORMATO_ERROR: &str = "talos-app-error/1";
 /// La cabecera de una petición no puede pasar de esto (16 KiB) ni de [`CABECERAS_MAX`] líneas.
 pub const CABECERA_MAX: usize = 16 * 1024;
 pub const CABECERAS_MAX: usize = 64;
@@ -28,7 +28,7 @@ pub const ESPERA_LECTURA: Duration = Duration::from_secs(10);
 pub const ESPERA_ESCRITURA: Duration = Duration::from_secs(30);
 /// Sin plaza libre, lo más que se espera a la cabecera para saber a qué origen se le puede enseñar el 503.
 pub const ESPERA_OCUPADO: Duration = Duration::from_millis(500);
-/// `event: latido` cada tanto (§4.7).
+/// `event: heartbeat` cada tanto (§4.7).
 pub const LATIDO: Duration = Duration::from_secs(15);
 /// Oyentes de eventos a la vez; tienen su propio tope y no gastan plazas de las demás rutas (§8.8).
 pub const OYENTES_MAX: usize = 8;
@@ -197,7 +197,7 @@ fn escribir_cuerpo(
 ) -> u16 {
     let cuerpo = cuerpo.unwrap_or_else(|e| {
         registrar(&format!("an answer could not be converted to JSON: {e}"));
-        br#"{"formato":"talos-ventana-error/1","codigo":"interno","texto":"Something failed inside the server."}"#
+        br#"{"format":"talos-app-error/1","code":"internal","text":"Something failed inside the server."}"#
             .to_vec()
     });
     let mut extra = vec![("Cache-Control", "no-store")];
@@ -222,21 +222,21 @@ fn escribir_cuerpo(
 
 fn texto_de(codigo: &str) -> &'static str {
     match codigo {
-        "host_no_permitido" => "This request is not addressed to this local server: it is not served.",
-        "origen_no_permitido" => "This page is not allowed to read this server.",
-        "sin_clave" => {
+        "host_not_allowed" => "This request is not addressed to this local server: it is not served.",
+        "origin_not_allowed" => "This page is not allowed to read this server.",
+        "no_key" => {
             "This session's key is missing or wrong. It goes in the Authorization header, never in the address."
         }
-        "no_existe" => "It does not exist, or it has changed since it was given: ask for the list again.",
-        "metodo_no_permitido" => "This server only reads: it only accepts GET (and OPTIONS).",
-        "proyecto_ilegible" => "The project folder can no longer be read.",
-        "ocupado" => "The server is handling too many connections: try again in a moment.",
+        "not_found" => "It does not exist, or it has changed since it was given: ask for the list again.",
+        "method_not_allowed" => "This server only reads: it only accepts GET (and OPTIONS).",
+        "unreadable_project" => "The project folder can no longer be read.",
+        "busy" => "The server is handling too many connections: try again in a moment.",
         _ => "Something failed inside the server; the details are in its log.",
     }
 }
 
 pub fn cuerpo_de_error(codigo: &str) -> Value {
-    json!({ "formato": FORMATO_ERROR, "codigo": codigo, "texto": texto_de(codigo) })
+    json!({ "format": FORMATO_ERROR, "code": codigo, "text": texto_de(codigo) })
 }
 
 fn escribir_error(w: &mut impl Write, estado: u16, codigo: &str, origen: Option<&str>) -> u16 {
@@ -245,11 +245,11 @@ fn escribir_error(w: &mut impl Write, estado: u16, codigo: &str, origen: Option<
 
 fn escribir_fallo(w: &mut impl Write, f: Fallo, origen: Option<&str>) -> u16 {
     match f {
-        Fallo::NoExiste => escribir_error(w, 404, "no_existe", origen),
-        Fallo::ProyectoIlegible => escribir_error(w, 500, "proyecto_ilegible", origen),
+        Fallo::NoExiste => escribir_error(w, 404, "not_found", origen),
+        Fallo::ProyectoIlegible => escribir_error(w, 500, "unreadable_project", origen),
         Fallo::Interno(detalle) => {
             registrar(&format!("internal failure: {detalle}"));
-            escribir_error(w, 500, "interno", origen)
+            escribir_error(w, 500, "internal", origen)
         }
     }
 }
@@ -258,7 +258,7 @@ fn escribir_fallo(w: &mut impl Write, f: Fallo, origen: Option<&str>) -> u16 {
 fn conjunto_de_la_consulta(consulta: &str) -> Option<&str> {
     let mut valores = consulta
         .split('&')
-        .filter_map(|par| par.strip_prefix("conjunto="));
+        .filter_map(|par| par.strip_prefix("assembly="));
     let v = valores.next()?;
     valores.next().is_none().then_some(v)
 }
@@ -355,7 +355,7 @@ impl Read for ConPlazo<'_> {
 }
 
 /// Atiende una conexión: una petición y su respuesta. Un pánico en cualquier punto de la respuesta no deja la
-/// petición sin contestar: si aún no se había escrito nada, sale un 500 `interno`; si ya se había empezado, se corta.
+/// petición sin contestar: si aún no se había escrito nada, sale un 500 `internal`; si ya se había empezado, se corta.
 /// `plaza`: la que ocupa la conexión; se suelta al acabar (o al pasar a ser oyente de eventos).
 pub fn atender(s: &Servidor, conexion: TcpStream, plaza: Option<Plaza<'_>>) {
     crate::proyecto::empezar_peticion();
@@ -386,7 +386,7 @@ pub fn atender(s: &Servidor, conexion: TcpStream, plaza: Option<Plaza<'_>>) {
         Ok(estado) => estado,
         Err(_) if salida.escritos == 0 => {
             let origen = salida.origen.clone();
-            escribir_error(&mut salida, 500, "interno", origen.as_deref())
+            escribir_error(&mut salida, 500, "internal", origen.as_deref())
         }
         Err(_) => {
             registrar("panic halfway through an answer: cutting it off");
@@ -427,8 +427,8 @@ pub fn ocupado(s: &Servidor, conexion: TcpStream, portero: Option<Plaza<'_>>) {
         plaza: None,
         plazo: Instant::now() + Duration::from_secs(1),
     };
-    escribir_error(&mut salida, 503, "ocupado", origen.as_deref());
-    registrar("no free slot: 503 ocupado");
+    escribir_error(&mut salida, 503, "busy", origen.as_deref());
+    registrar("no free slot: 503 busy");
     drop(portero);
     cerrar(salida.conexion);
 }
@@ -499,31 +499,31 @@ fn rutas(s: &Servidor, p: &Peticion, w: &mut Salida, origen: Option<&str>) -> u1
         .objetivo
         .split_once('?')
         .unwrap_or((p.objetivo.as_str(), ""));
-    if ruta == "/api/v1/eventos" {
+    if ruta == "/api/v1/events" {
         return eventos(s, w, origen);
     }
-    if let Some(id) = ruta.strip_prefix("/api/v1/mallas/") {
+    if let Some(id) = ruta.strip_prefix("/api/v1/meshes/") {
         return malla(s, w, origen, id);
     }
-    if let Some(id) = ruta.strip_prefix("/api/v1/datos/") {
+    if let Some(id) = ruta.strip_prefix("/api/v1/data/") {
         return datos(s, w, origen, id);
     }
     let pr = &s.proyecto;
     let r = std::panic::catch_unwind(AssertUnwindSafe(|| match ruta {
-        "/api/v1/salud" => Ok(Respuesta::from(pr.salud())),
-        "/api/v1/proyecto" => conjuntos::lista(pr).map(Respuesta::from),
-        "/api/v1/recibos" => match conjunto_de_la_consulta(consulta) {
+        "/api/v1/health" => Ok(Respuesta::from(pr.salud())),
+        "/api/v1/project" => conjuntos::lista(pr).map(Respuesta::from),
+        "/api/v1/receipts" => match conjunto_de_la_consulta(consulta) {
             Some(id) => conjuntos::recibos_de(pr, id).map(Respuesta::from),
             None => Err(Fallo::NoExiste),
         },
-        "/api/v1/simulaciones" => match conjunto_de_la_consulta(consulta) {
+        "/api/v1/simulations" => match conjunto_de_la_consulta(consulta) {
             Some(id) => simulaciones::lista(pr, id),
             None => Err(Fallo::NoExiste),
         },
         _ => {
-            if let Some(id) = ruta.strip_prefix("/api/v1/conjuntos/") {
+            if let Some(id) = ruta.strip_prefix("/api/v1/assemblies/") {
                 conjuntos::uno(pr, id)
-            } else if let Some(id) = ruta.strip_prefix("/api/v1/recibos/") {
+            } else if let Some(id) = ruta.strip_prefix("/api/v1/receipts/") {
                 recibos::uno(pr, id)
             } else {
                 Err(Fallo::NoExiste)
@@ -533,8 +533,8 @@ fn rutas(s: &Servidor, p: &Peticion, w: &mut Salida, origen: Option<&str>) -> u1
     match r {
         // Algo no cupo en lo que lee el servidor a la vez (§8.12): lo que haya salido no vale.
         _ if crate::proyecto::ocupado_en_este_hilo() => {
-            registrar("what all the requests are reading at once reached its limit: 503 ocupado");
-            escribir_error(w, 503, "ocupado", origen)
+            registrar("what all the requests are reading at once reached its limit: 503 busy");
+            escribir_error(w, 503, "busy", origen)
         }
         Ok(Ok(v)) => escribir_cuerpo(w, 200, origen, cuerpo_de(&v)),
         Ok(Err(f)) => escribir_fallo(w, f, origen),
@@ -632,7 +632,7 @@ pub fn enviar_comprobando(
 
 fn eventos(s: &Servidor, w: &mut Salida, origen: Option<&str>) -> u16 {
     let Some(_oyente) = Plaza::tomar(&s.oyentes, OYENTES_MAX) else {
-        return escribir_error(w, 503, "ocupado", origen);
+        return escribir_error(w, 503, "busy", origen);
     };
     // Un oyente no gasta plaza de las demás rutas.
     w.plaza = None;
@@ -672,8 +672,8 @@ fn se_fue(c: &TcpStream) -> bool {
 }
 
 /// Escribe los eventos de §4.7 hasta que el otro lado se va (falla una escritura o `se_fue`, que se mira cada
-/// [`MIRAR_SI_SE_FUE`]) o se cierra el canal: cada ráfaga como `event: cambio` y, sin nada que decir,
-/// `event: latido` cada `latido`.
+/// [`MIRAR_SI_SE_FUE`]) o se cierra el canal: cada ráfaga como `event: change` y, sin nada que decir,
+/// `event: heartbeat` cada `latido`.
 pub fn emitir(
     w: &mut impl Write,
     rx: &Receiver<Vec<String>>,
@@ -689,11 +689,11 @@ pub fn emitir(
             .min(MIRAR_SI_SE_FUE);
         match rx.recv_timeout(espera) {
             Ok(rutas) => {
-                let datos = json!({ "rutas": rutas });
-                write!(w, "event: cambio\ndata: {datos}\n\n")?;
+                let datos = json!({ "paths": rutas });
+                write!(w, "event: change\ndata: {datos}\n\n")?;
             }
             Err(RecvTimeoutError::Timeout) if Instant::now() >= siguiente => {
-                w.write_all(b"event: latido\ndata: {}\n\n")?;
+                w.write_all(b"event: heartbeat\ndata: {}\n\n")?;
                 siguiente = (siguiente + latido).max(Instant::now());
             }
             Err(RecvTimeoutError::Timeout) => {
@@ -750,11 +750,11 @@ mod pruebas {
     #[test]
     fn la_cabecera_se_lee_entera_y_lo_que_no_es_http_o_es_enorme_no() {
         let mut bien: &[u8] =
-            b"GET /api/v1/salud?x=1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\nX-A: b\r\n\r\ncuerpo";
+            b"GET /api/v1/health?x=1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\nX-A: b\r\n\r\ncuerpo";
         let p = leer_peticion(&mut bien).unwrap().unwrap();
         assert_eq!(
             (p.metodo.as_str(), p.objetivo.as_str()),
-            ("GET", "/api/v1/salud?x=1")
+            ("GET", "/api/v1/health?x=1")
         );
         assert_eq!(
             p.cabeceras,
@@ -778,20 +778,20 @@ mod pruebas {
 
     #[test]
     fn el_conjunto_de_la_consulta_tiene_que_venir_una_sola_vez() {
-        assert_eq!(conjunto_de_la_consulta("conjunto=pata"), Some("pata"));
-        assert_eq!(conjunto_de_la_consulta("x=1&conjunto=pata"), Some("pata"));
-        assert_eq!(conjunto_de_la_consulta("conjunto=a&conjunto=b"), None);
+        assert_eq!(conjunto_de_la_consulta("assembly=pata"), Some("pata"));
+        assert_eq!(conjunto_de_la_consulta("x=1&assembly=pata"), Some("pata"));
+        assert_eq!(conjunto_de_la_consulta("assembly=a&assembly=b"), None);
         assert_eq!(conjunto_de_la_consulta(""), None);
     }
 
     #[test]
     fn el_registro_no_apunta_la_consulta_ni_nada_con_la_clave() {
         assert_eq!(
-            para_el_registro("/api/v1/recibos?conjunto=x", "k".repeat(64).as_str()),
-            "/api/v1/recibos"
+            para_el_registro("/api/v1/receipts?assembly=x", "k".repeat(64).as_str()),
+            "/api/v1/receipts"
         );
         let clave = "a".repeat(64);
-        assert!(!para_el_registro(&format!("/x?clave={clave}"), &clave).contains(&clave));
+        assert!(!para_el_registro(&format!("/x?key={clave}"), &clave).contains(&clave));
         // Ni en la ruta, ni en mayúsculas.
         let en_ruta = para_el_registro(&format!("/api/v1/{}", clave.to_ascii_uppercase()), &clave);
         assert!(!en_ruta.to_ascii_lowercase().contains(&clave), "{en_ruta}");
@@ -807,7 +807,7 @@ mod pruebas {
             .collect();
         for objetivo in [
             format!("/api/v1/{codificada}"),
-            format!("/api/v1/conjuntos/{}/{}", &clave[..32], &clave[32..]),
+            format!("/api/v1/assemblies/{}/{}", &clave[..32], &clave[32..]),
             format!("/api/v1/{}", trozos.join("/")),
             format!("/api/v1/{}-x", clave[..10].to_ascii_uppercase()),
         ] {
@@ -824,13 +824,13 @@ mod pruebas {
         }
         // Lo de siempre sigue saliendo.
         assert_eq!(
-            para_el_registro("/api/v1/conjuntos/pata_colgando", clave),
-            "/api/v1/conjuntos/pata_colgando"
+            para_el_registro("/api/v1/assemblies/pata_colgando", clave),
+            "/api/v1/assemblies/pata_colgando"
         );
         let id = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
         assert_eq!(
-            para_el_registro(&format!("/api/v1/mallas/{id}"), clave),
-            format!("/api/v1/mallas/{id}")
+            para_el_registro(&format!("/api/v1/meshes/{id}"), clave),
+            format!("/api/v1/meshes/{id}")
         );
         assert_eq!(metodo_para_el_registro(clave), "(other method)");
         assert_eq!(metodo_para_el_registro("GET"), "GET");
@@ -850,11 +850,11 @@ mod pruebas {
         let texto = hilo.join().unwrap();
         assert!(texto.starts_with(": talos-ventana\n\n"), "{texto}");
         assert!(
-            texto.matches("event: latido\ndata: {}\n\n").count() >= 2,
+            texto.matches("event: heartbeat\ndata: {}\n\n").count() >= 2,
             "{texto}"
         );
         assert!(
-            texto.ends_with("event: cambio\ndata: {\"rutas\":[\"a.json\",\"b c.step\"]}\n\n"),
+            texto.ends_with("event: change\ndata: {\"paths\":[\"a.json\",\"b c.step\"]}\n\n"),
             "{texto}"
         );
     }

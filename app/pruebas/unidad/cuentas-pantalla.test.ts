@@ -59,7 +59,7 @@ async function loQueSeRegistra<T>(f: () => Promise<T>): Promise<{ r: T; registro
 }
 
 /**
- * Un proveedor de pega que hace de todos (la red de la prueba le manda cada dirección como `/<host>/<ruta>`): con la clave
+ * Un proveedor de pega que hace de todos (la red de la prueba le manda cada dirección como `/<host>/<path>`): con la clave
  * buena, DeepSeek da saldo y Ollama está en marcha con dos modelos; con otra, 401 con la clave en el cuerpo, a propósito.
  */
 async function pega(t: TestContext, ollama = true) {

@@ -8,18 +8,18 @@ import { ponerPuenteFalso } from './puente-ajustes.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const NUMEROS = [
-  { nombre: 'von Mises máximo', valor: 9.843, unidad: 'MPa', nota: 'en (97.546; 0.157; 7) mm, a 0 mm de la carga: si está pegado al empotre o a la zona cargada, el valor depende de la malla y de cómo se reparte la carga supuesta (concentración local)' },
-  { nombre: 'von Mises máximo lejos del empotre y de la carga', valor: 3.241, unidad: 'MPa', nota: 'en (95.685; 0.219; 5.096) mm; criterio: > 1 mm del empotre y > 1,5 mm de la zona cargada' },
-  { nombre: 'Tetraedros', valor: 56603, unidad: '', nota: null },
+  { name: 'von Mises máximo', value: 9.843, unit: 'MPa', note: 'en (97.546; 0.157; 7) mm, a 0 mm de la carga: si está pegado al empotre o a la zona cargada, el valor depende de la malla y de cómo se reparte la carga supuesta (concentración local)' },
+  { name: 'von Mises máximo lejos del empotre y de la carga', value: 3.241, unit: 'MPa', note: 'en (95.685; 0.219; 5.096) mm; criterio: > 1 mm del empotre y > 1,5 mm de la zona cargada' },
+  { name: 'Tetraedros', value: 56603, unit: '', note: null },
 ]
 /** Los de una pieza que no converge, como los escribe «Generar» (`_numeros`): los cuatro avisos y dos notas que no avisan. */
 const CON_AVISOS = [
-  { nombre: 'WARNING: the highest stress is next to a screw and it goes up with a finer mesh', valor: 48.21, unidad: 'MPa', nota: '×3.1 the maximum stress elsewhere. That number changes with the mesh, but the part does work there: do not settle for the one below' },
-  { nombre: 'Maximum stress elsewhere', valor: 15.6, unidad: 'MPa', nota: 'more than 1.5 mm away from screws, loads and sharp corners; it does NOT converge' },
-  { nombre: 'Peak next to screws and loads', valor: 61.2, unidad: 'MPa', nota: 'not reliable: they are taken as rigid and the stress there goes up with each mesh' },
-  { nombre: 'Peak at sharp corners', valor: 48.21, unidad: 'MPa', nota: 'without a rounding there is no fixed number: it changes with the mesh (here, by 22%)' },
-  { nombre: 'Worst section of “Holds”, solid', valor: 12.4, unidad: 'MPa', nota: 'by its formula; not compared here: it is right where the load enters' },
-  { nombre: 'Applied torque (no arrow)', valor: 250, unidad: 'N·mm', nota: 'the tightening one' },
+  { name: 'WARNING: the highest stress is next to a screw and it goes up with a finer mesh', value: 48.21, unit: 'MPa', note: '×3.1 the maximum stress elsewhere. That number changes with the mesh, but the part does work there: do not settle for the one below' },
+  { name: 'Maximum stress elsewhere', value: 15.6, unit: 'MPa', note: 'more than 1.5 mm away from screws, loads and sharp corners; it does NOT converge' },
+  { name: 'Peak next to screws and loads', value: 61.2, unit: 'MPa', note: 'not reliable: they are taken as rigid and the stress there goes up with each mesh' },
+  { name: 'Peak at sharp corners', value: 48.21, unit: 'MPa', note: 'without a rounding there is no fixed number: it changes with the mesh (here, by 22%)' },
+  { name: 'Worst section of “Holds”, solid', value: 12.4, unit: 'MPa', note: 'by its formula; not compared here: it is right where the load enters' },
+  { name: 'Applied torque (no arrow)', value: 250, unit: 'N·mm', note: 'the tightening one' },
 ]
 const AVISOS = ['cambia con la malla', 'NO converge', 'no es de fiar', 'cambia con la malla', null, null]
 const SUPUESTOS = [
@@ -52,13 +52,13 @@ const verTodo = (page: Page) => cajon(page).locator('[data-hace="ver-todo-simula
 const siempre = (page: Page) => cajon(page).locator('[data-siempre-a-la-vista]')
 const boton = (page: Page, empieza: string) => cajon(page).getByRole('button', { name: empieza })
 
-async function abrirGarra(page: Page, ancho = 1600, alto = 960, tipo = 'elementos_finitos', numeros: unknown[] = NUMEROS): Promise<{ cerrar: () => Promise<void> }> {
+async function abrirGarra(page: Page, ancho = 1600, alto = 960, tipo = 'finite_elements', numeros: unknown[] = NUMEROS): Promise<{ cerrar: () => Promise<void> }> {
   await page.setViewportSize({ width: ancho, height: alto })
   const r = structuredClone({ ...base, mallas: {}, datos: {} }) as Respuestas
   r.mallas = base.mallas
   r.datos = { ...base.datos }
-  const s = r.simulaciones!.banco.simulaciones.find((x: any) => x.id === 'tapa_tal_cual')
-  Object.assign(s, { tipo, numeros, supuestos: SUPUESTOS, no_cubre: NO_CUBRE, comprobacion: { texto: COMPROBACION, error_pct: 9 } })
+  const s = r.simulaciones!.banco.simulations.find((x: any) => x.id === 'tapa_tal_cual')
+  Object.assign(s, { type: tipo, numbers: numeros, assumptions: SUPUESTOS, does_not_cover: NO_CUBRE, check: { text: COMPROBACION, error_pct: 9 } })
   const a = await abrirContraMalo(page, { r })
   await trasPrimeraImagen(page)
   await pulsarSimulacion(page, 'tapa_tal_cual')
@@ -119,7 +119,7 @@ test('al abrirla, cada número, supuesto y límite es una línea; el texto es el
     // Nada perdido ni cambiado: el texto de cada línea es el que mandó el servicio.
     expect(await cajon(page).locator('[data-supuestos] li').allTextContents()).toEqual(SUPUESTOS)
     expect(await cajon(page).locator('[data-no-cubre-simulacion] li').allTextContents()).toEqual(NO_CUBRE)
-    expect(await n.locator('p').allTextContents()).toEqual(NUMEROS.filter((x) => x.nota).map((x) => x.nota))
+    expect(await n.locator('p').allTextContents()).toEqual(NUMEROS.filter((x) => x.note).map((x) => x.note))
     // Se pulsa lo que tiene más que enseñar, y nada más.
     await expect(botones(page)).toHaveCount(2 + 2 + 3)
     for (const t of ['Tetraedros', 'Material: PLA, E de ficha (supuesto)', 'Golpes.']) await expect(lineas(page).filter({ hasText: t }).first().locator('button')).toHaveCount(0)
@@ -140,7 +140,7 @@ test('se abre y se cierra con el ratón, con Intro y con espacio, y lo dice a un
     await num.click()
     await expect(num).toHaveAttribute('aria-expanded', 'true')
     await expect(nota).toBeVisible()
-    await expect(nota).toHaveText(NUMEROS[0]!.nota!)
+    await expect(nota).toHaveText(NUMEROS[0]!.note!)
     await num.click()
     await expect(nota).toBeHidden()
     // Un supuesto se llama como su texto entero, plegado o no.
@@ -225,7 +225,7 @@ for (const [ancho, alto] of [[1600, 960], [1100, 640]] as const) {
 test('al abrir una de las de abajo en una ventana baja, su fila sube: lo de siempre y sus números quedan a la vista', async ({ page, vigilancia }) => {
   void vigilancia
   // La última de las cinco filas.
-  const a = await abrirGarra(page, 1100, 640, 'vibracion')
+  const a = await abrirGarra(page, 1100, 640, 'vibration')
   try {
     const [lista, fila] = await page.evaluate(() => ['.apartado-fijo__lista', 'button[data-simulacion="tapa_tal_cual"]'].map((s) => document.querySelector(s)!.getBoundingClientRect().top))
     expect(Math.abs(fila! - lista!)).toBeLessThan(6)
@@ -293,7 +293,7 @@ for (const [ancho, alto] of [[1600, 960], [1100, 640]] as const) {
     void vigilancia
     test.setTimeout(240_000)
     await ponerPuenteFalso(page, { ajustes: null })
-    const a = await abrirGarra(page, ancho, alto, 'elementos_finitos', CON_AVISOS)
+    const a = await abrirGarra(page, ancho, alto, 'finite_elements', CON_AVISOS)
     try {
       const n = cajon(page).locator('[data-numero]')
       const hoja = page.getByRole('dialog', { name: 'Ajustes' })
@@ -327,14 +327,14 @@ for (const [ancho, alto] of [[1600, 960], [1100, 640]] as const) {
         expect(await flojosDe(page, ['[data-aviso-numero]'])).toEqual([])
         // El nombre que avisa se lee entero; el de los demás sigue en una línea.
         const ojo = n.first().locator('.linea-sim__texto')
-        await expect(ojo).toHaveText(CON_AVISOS[0]!.nombre)
+        await expect(ojo).toHaveText(CON_AVISOS[0]!.name)
         expect(await ojo.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const c = e.getBoundingClientRect(); return [...r.getClientRects()].every((x) => x.right <= c.right + 0.5 && x.bottom <= c.bottom + 2) && e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'normal' }), `${tema}: «WARNING:» entero`).toBe(true)
         expect((await renglones(page)).every((r) => r === 1)).toBe(true)
       }
       // La nota entera, al pulsarla; el aviso no se quita.
       const b = n.nth(2).locator('button')
       await b.click()
-      await expect(n.nth(2).locator('.linea-sim__detalle')).toHaveText(CON_AVISOS[2]!.nota)
+      await expect(n.nth(2).locator('.linea-sim__detalle')).toHaveText(CON_AVISOS[2]!.note)
       await expect(n.nth(2).locator('[data-aviso-numero]')).toBeVisible()
     } finally {
       await a.cerrar()

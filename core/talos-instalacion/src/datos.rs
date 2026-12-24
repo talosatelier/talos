@@ -8,21 +8,25 @@ use talos_nucleo::disco::{escribir_atomico, leer_acotado};
 
 use crate::{del_disco, Fallo};
 
-pub const FORMATO_INSTALADO: &str = "talos-instalado/1";
-pub const MARCA: &str = "DE-TALOS.txt";
+pub const FORMATO_INSTALADO: &str = "talos-installed/1";
+pub const MARCA: &str = "FROM-TALOS.txt";
+/// The mark of the beta (v0.1.0-beta), with the names of before: such a folder is TALOS's too, or nobody could update.
+const BETA_MARK: &str = "DE-TALOS.txt";
+/// What the beta wrote with another name. `python/`, `bin/`, `habilidad` and `cerrojo` have the same one today.
+const BETA_LEFTOVERS: [&str; 4] = ["instalado.json", "ejecutores.json", "programa", "descargas"];
 const TEXTO_MARCA: &str =
-    "This folder belongs to TALOS: `talos preparar` fills it and `talos quitar` deletes it.\n\
+    "This folder belongs to TALOS: `talos setup` fills it and `talos uninstall` deletes it.\n\
      Do not keep anything of yours here.\n";
 
-/// `$TALOS_DATOS` (absoluta), o `$XDG_DATA_HOME/talos`, o `~/.local/share/talos`. Mismas reglas que la carpeta de estado.
+/// `$TALOS_DATA` (absoluta), o `$XDG_DATA_HOME/talos`, o `~/.local/share/talos`. Mismas reglas que la carpeta de estado.
 pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, Fallo> {
     let no_vacia = |n: &str| var(n).filter(|v| !v.is_empty()).map(PathBuf::from);
-    let ruta = if let Some(r) = no_vacia("TALOS_DATOS") {
+    let ruta = if let Some(r) = no_vacia("TALOS_DATA") {
         if !r.is_absolute() {
             return Err(Fallo::new(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "TALOS_DATOS=“{}” is a relative path: set an absolute one.",
+                    "TALOS_DATA=“{}” is a relative path: set an absolute one.",
                     r.display()
                 ),
             ));
@@ -34,16 +38,16 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
         r.join(".local/share/talos")
     } else {
         return Err(Fallo::new(
-            "uso_incorrecto",
-            "There is no data folder: TALOS_DATOS, XDG_DATA_HOME and HOME are missing (or are not absolute).",
+            "incorrect_usage",
+            "There is no data folder: TALOS_DATA, XDG_DATA_HOME and HOME are missing (or are not absolute).",
         ));
     };
     // Va escrita dentro de un JSON y en el argv de los trabajadores.
     if ruta.to_str().is_none() {
         return Err(Fallo::new(
-            "uso_incorrecto",
+            "incorrect_usage",
             format!(
-                "The data folder {} is not UTF-8 text: choose another one with TALOS_DATOS.",
+                "The data folder {} is not UTF-8 text: choose another one with TALOS_DATA.",
                 ruta.display()
             ),
         ));
@@ -54,12 +58,15 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
 /// Qué hay instalado. Es lo último que escribe `preparar`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Instalado {
+    #[serde(rename = "format")]
     pub formato: String,
-    /// `id` del paquete del que salió `programa/<id>`.
+    /// `id` del paquete del que salió `program/<id>`.
+    #[serde(rename = "package")]
     pub paquete: String,
     pub version: String,
     pub commit: String,
     /// `id` del entorno: `python/<id>`.
+    #[serde(rename = "environment")]
     pub entorno: String,
     /// Bambu Studio, si se dio con `--bambu`.
     #[serde(default)]
@@ -79,7 +86,7 @@ impl Datos {
     }
 
     pub fn programas(&self) -> PathBuf {
-        self.raiz.join("programa")
+        self.raiz.join("program")
     }
     pub fn programa(&self, id: &str) -> PathBuf {
         self.programas().join(id)
@@ -95,12 +102,12 @@ impl Datos {
         interprete_en(&self.python(id))
     }
     pub fn descargas(&self) -> PathBuf {
-        self.raiz.join("descargas")
+        self.raiz.join("downloads")
     }
     pub fn bin(&self) -> PathBuf {
         self.raiz.join("bin")
     }
-    /// Los enlaces que no cambian de ruta y a qué apuntan dentro de `programa/<id>`.
+    /// Los enlaces que no cambian de ruta y a qué apuntan dentro de `program/<id>`.
     pub fn enlaces(&self) -> [(PathBuf, &'static str); 3] {
         [
             (self.bin().join("talos"), "talos"),
@@ -109,16 +116,31 @@ impl Datos {
         ]
     }
     pub fn ejecutores(&self) -> PathBuf {
-        self.raiz.join("ejecutores.json")
+        self.raiz.join("executors.json")
     }
     pub fn instalado(&self) -> PathBuf {
-        self.raiz.join("instalado.json")
+        self.raiz.join("installed.json")
     }
     pub fn cerrojo(&self) -> PathBuf {
         self.raiz.join("cerrojo")
     }
     pub fn marca(&self) -> PathBuf {
         self.raiz.join(MARCA)
+    }
+
+    /// What the beta left here and has another name today, `instalado.json` first and its mark last. Nothing without its
+    /// mark: then those names are not from TALOS.
+    pub fn beta_leftovers(&self) -> Vec<PathBuf> {
+        let mark = self.raiz.join(BETA_MARK);
+        if !mark.is_file() {
+            return vec![];
+        }
+        let names = BETA_LEFTOVERS.iter().map(|n| self.raiz.join(n));
+        names.chain([mark]).collect()
+    }
+    /// Is this folder TALOS's? With today's mark or with the beta's.
+    pub fn is_ours(&self) -> bool {
+        self.marca().is_file() || self.raiz.join(BETA_MARK).is_file()
     }
 
     /// Lo instalado, o `None` si no hay nada (o no se puede leer: es lo mismo, hay que preparar).
@@ -131,7 +153,7 @@ impl Datos {
     }
 
     /// Crea la carpeta con su marca. Una que ya existe, con algo dentro y sin la marca, no es de TALOS: no se toca
-    /// (si no, `talos quitar` borraría lo de otro).
+    /// (si no, `talos uninstall` borraría lo de otro).
     pub fn crear(&self) -> Result<(), Fallo> {
         let mal = |e: std::io::Error| {
             del_disco(
@@ -143,7 +165,8 @@ impl Datos {
         if self.marca().is_file() {
             return Ok(());
         }
-        if std::fs::read_dir(&self.raiz).map_err(mal)?.next().is_some() {
+        // Over a beta's folder, today's mark goes in next to the old one.
+        if !self.is_ours() && std::fs::read_dir(&self.raiz).map_err(mal)?.next().is_some() {
             return Err(self.no_es_de_talos());
         }
         escribir_atomico(&self.marca(), TEXTO_MARCA.as_bytes()).map_err(mal)
@@ -151,10 +174,10 @@ impl Datos {
 
     pub fn no_es_de_talos(&self) -> Fallo {
         Fallo::new(
-            "carpeta_ajena",
+            "folder_not_ours",
             format!(
                 "The folder {} has things in it and TALOS did not make it ({MARCA} is missing): it is left alone. \
-                 Empty it or choose another one with TALOS_DATOS.",
+                 Empty it or choose another one with TALOS_DATA.",
                 self.raiz.display()
             ),
         )
@@ -180,7 +203,7 @@ mod pruebas {
     #[test]
     fn la_carpeta_sale_de_talos_datos_de_xdg_o_de_home() {
         let todas = con(&[
-            ("TALOS_DATOS", "/d"),
+            ("TALOS_DATA", "/d"),
             ("XDG_DATA_HOME", "/x"),
             ("HOME", "/h"),
         ]);
@@ -192,7 +215,7 @@ mod pruebas {
             carpeta_datos(home).unwrap(),
             PathBuf::from("/h/.local/share/talos")
         );
-        assert!(carpeta_datos(con(&[("TALOS_DATOS", "relativa"), ("HOME", "/h")])).is_err());
+        assert!(carpeta_datos(con(&[("TALOS_DATA", "relativa"), ("HOME", "/h")])).is_err());
         assert!(carpeta_datos(con(&[])).is_err());
     }
 }

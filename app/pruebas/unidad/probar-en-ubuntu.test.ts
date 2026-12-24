@@ -8,10 +8,10 @@ import { test } from 'node:test'
 import { tEn } from '../../src/idioma/idioma.ts'
 
 const GUION = readFileSync(join(import.meta.dirname, '..', '..', 'paquete', 'probar-en-ubuntu.sh'), 'utf8')
-const TABLA = /^export TALOS_VENTANA_IDIOMA=[\s\S]*?^esac$/m.exec(GUION)?.[0] ?? ''
+const TABLA = /^export TALOS_APP_LANGUAGE=[\s\S]*?^esac$/m.exec(GUION)?.[0] ?? ''
 
 function textos(idioma: string) {
-  const r = spawnSync('bash', ['-uc', `${TABLA}\nprintf '%s\\n' "$TALOS_VENTANA_IDIOMA" "$NO_SE_ABRE" "$SIN_AISLAMIENTO" "$DIBUJO_SUELTO" "$LANZADO_CON"`], { encoding: 'utf8', env: { PATH: process.env.PATH, TALOS_VENTANA_IDIOMA: idioma } })
+  const r = spawnSync('bash', ['-uc', `${TABLA}\nprintf '%s\\n' "$TALOS_APP_LANGUAGE" "$NO_SE_ABRE" "$SIN_AISLAMIENTO" "$DIBUJO_SUELTO" "$LANZADO_CON"`], { encoding: 'utf8', env: { PATH: process.env.PATH, TALOS_APP_LANGUAGE: idioma } })
   assert.equal(r.status, 0, r.stderr)
   return r.stdout.trimEnd().split('\n')
 }

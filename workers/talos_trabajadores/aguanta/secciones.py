@@ -432,7 +432,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
     """Una fila por rama en la estación s (encargo C6-A, 3.6). `ramas`: geometrías o RamaCalc (planas, coordenadas
     (e1, e2) desde origen + s·u) de las ramas que llevan carga. `delta`: (dirección, N·m) par que pasa entero por la rama
     más cercana a `cerca_de`, con el signo que más carga; `eje`: dirección de la que se da la componente del momento
-    (`m_eje_nm`).
+    (`axis_moment_nm`).
     - Una rama: todas las cargas del lado en su centro (Δ sumado).
     - Varias: N, V, M y T de la sección compuesta en su centro común; σ en cada vértice = N/A + flexión de la compuesta
       (área e inercias de todas juntas), el mayor |σ| de cada rama; cortante k·V/A con el área total. El par de una
@@ -440,7 +440,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
       rama, calculados sobre ella sola, y se suman. Con el corte en cualquier lado (C6-A2), esa rama lleva a lo largo del
       eje ê de la junta el mayor en |·| entre la componente ê de la compuesta y el par del corte, y de la compuesta todo
       menos esa componente; las demás ramas, la compuesta (sin el par de los cortes del lado +). T de la compuesta: un par de
-      fuerzas ±T/h en las dos ramas más alejadas (h entre sus centros), sumado a su cortante (`torsion_ramas_mpa`: √3·esa τ; la flexión
+      fuerzas ±T/h en las dos ramas más alejadas (h entre sus centros), sumado a su cortante (`torsion_branches_mpa`: √3·esa τ; la flexión
       que mete a lo largo de cada brazo no se calcula).
     - Entre los tornillos de un corte (encargo C12, D-170), la carga entra tornillo a tornillo: cuentan los de delante.
     - `plano`: (punto, n, e1, e2) de una sección perpendicular al material cuando este va torcido respecto a u
@@ -458,9 +458,9 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
             return float((p - origen) @ u) > s + 1e-9
     hecho = {} if hecho is None else hecho
     if not hecho:
-        hecho["lado"] = _delante(cargas, delante)
+        hecho["side"] = _delante(cargas, delante)
         hecho["deltas"] = deltas if deltas is not None else _deltas(delta, delante, tornillos_delta, salidas_delta)
-    (lado, partidas), deltas = hecho["lado"], hecho["deltas"]
+    (lado, partidas), deltas = hecho["side"], hecho["deltas"]
     props = [r.propiedades() for r in ramas]
     corte = origen + s * u
     largo = u
@@ -487,7 +487,7 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
         e = np.asarray(k.par_eje[0], dtype=float)
         e = e / np.linalg.norm(e)
         p_k = float(k.par_eje[1])
-        i = mas_cercana(np.asarray(k.extra.get("cerca", k.punto), dtype=float))
+        i = mas_cercana(np.asarray(k.extra.get("near", k.punto), dtype=float))
         partida = partidas.get(id(k))
         if partida is not None:                              # entre sus tornillos: lo que ha entrado hasta aquí
             (Fd, Md), (Fe, Me) = _suma(partida.detras, centros[i]), _suma(partida.delante, centros[i])
@@ -562,17 +562,17 @@ def en_estacion(cargas: list, origen, u, s: float, e1, e2, ramas: list, *, cerca
                 mejor = (ts, Mi + Mx, suyo[0], float(np.linalg.norm(suyo[1])), malo)
         ts, Mx, n, v, _ = mejor
         filas.append(_fila_rama(s, i, n_ramas, centros[i], p.area, n, v, np.array([Mx @ e1, Mx @ e2]),
-                                float(Mx @ largo), Mx, eje, ts, torsion_ramas=math.sqrt(3) * tau_t if n_ramas > 1 else 0.0,
-                                area_total=a_tot, campos=campos, fuerza_par_n=par_t))
+                                float(Mx @ largo), Mx, eje, ts, torsion_branches=math.sqrt(3) * tau_t if n_ramas > 1 else 0.0,
+                                total_area=a_tot, fields=campos, torque_force_n=par_t))
     return filas
 
 
 def _fila_rama(s, i, nr, c, area, n, v, m, t, Mx, eje, ts, **extra) -> dict:
-    return {"s_mm": s, "rama": i, "ramas": nr, "punto_mm": c, "area_mm2": area, "n_n": n, "v_n": v,
+    return {"s_mm": s, "branch": i, "branches": nr, "point_mm": c, "area_mm2": area, "n_n": n, "v_n": v,
             "m_nm": float(np.linalg.norm(m)), "t_nm": t,
-            "m_eje_nm": None if eje is None else float(Mx @ np.asarray(eje, dtype=float)), **ts,
-            "torsion_ramas_mpa": extra["torsion_ramas"], "area_total_mm2": extra["area_total"],
-            "campos": extra["campos"], "fuerza_par_n": extra["fuerza_par_n"]}
+            "axis_moment_nm": None if eje is None else float(Mx @ np.asarray(eje, dtype=float)), **ts,
+            "torsion_branches_mpa": extra["torsion_branches"], "total_area_mm2": extra["total_area"],
+            "fields": extra["fields"], "torque_force_n": extra["torque_force_n"]}
 
 
 def estaciones_de_prueba(cargas: list, *, origen, u, desde: float, hasta: float, paso: float, corte, base_plano,

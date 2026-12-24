@@ -1,16 +1,16 @@
 {
- "formato": "talos-ventana-prueba-colocacion/1",
- "origen": "workers/talos_trabajadores/comun/ficha.py transformacion (OCP gp_Trsf)",
- "casos": [
+ "format": "talos-app-placement-test/1",
+ "origin": "workers/talos_trabajadores/comun/ficha.py transformacion (OCP gp_Trsf)",
+ "cases": [
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      0,
      0,
      0
     ]
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -76,14 +76,14 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      10,
      -5,
      2.5
     ]
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -149,22 +149,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      0,
      0,
      0
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       0,
       0,
       1
      ],
-     "grados": 90
+     "degrees": 90
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -230,22 +230,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      1,
      2,
      3
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       1,
       0,
       0
      ],
-     "grados": -90
+     "degrees": -90
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -311,22 +311,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      -12.5,
      40,
      7
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       0,
       1,
       0
      ],
-     "grados": 30
+     "degrees": 30
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -392,22 +392,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      3,
      -4,
      5
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       1,
       1,
       0
      ],
-     "grados": 45
+     "degrees": 45
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -473,22 +473,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      0.25,
      0.5,
      -0.75
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       2,
       -3,
       6
      ],
-     "grados": 137.5
+     "degrees": 137.5
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,
@@ -554,22 +554,22 @@
    ]
   },
   {
-   "colocacion": {
-    "posicion_mm": [
+   "placement": {
+    "position_mm": [
      100,
      0,
      -50
     ],
-    "giro": {
-     "eje": [
+    "rotation": {
+     "axis": [
       0,
       0,
       -2
      ],
-     "grados": -270
+     "degrees": -270
     }
    },
-   "puntos": [
+   "points": [
     [
      0,
      0,

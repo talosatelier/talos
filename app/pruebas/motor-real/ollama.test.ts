@@ -2,7 +2,7 @@
 // (encargo → escribe el STEP → prueba de TALOS → recibo), pero con un modelo de verdad que decide solo. Va aparte de
 // `npm run unidad` (usa la gráfica y tarda minutos): `node --test pruebas/motor-real/ollama.test.ts`. Se salta sola si Ollama no
 // contesta en 127.0.0.1:11434 o no tiene el modelo. No descarga nada ni cambia la configuración de Ollama.
-// `TALOS_MOTOR_OLLAMA_MODELO` cambia el modelo; `TALOS_MOTOR_OLLAMA_INFORME`, fichero donde se deja lo que pasó (JSON).
+// `TALOS_ENGINE_OLLAMA_MODEL` cambia el modelo; `TALOS_ENGINE_OLLAMA_REPORT`, fichero donde se deja lo que pasó (JSON).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
@@ -16,8 +16,8 @@ const AQUI = dirname(fileURLToPath(import.meta.url))
 const MOTOR = join(AQUI, '..', '..', 'electron', 'motor', 'motor.ts')
 const MCP_PEGA = join(AQUI, '..', 'motor-talos-mcp-pega.mjs')
 const OLLAMA = 'http://127.0.0.1:11434'
-const MODELO = process.env.TALOS_MOTOR_OLLAMA_MODELO ?? 'hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M'
-const INFORME = process.env.TALOS_MOTOR_OLLAMA_INFORME ?? ''
+const MODELO = process.env.TALOS_ENGINE_OLLAMA_MODEL ?? 'hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M'
+const INFORME = process.env.TALOS_ENGINE_OLLAMA_REPORT ?? ''
 const STEP = 'ISO-10303-21;\nHEADER;\nFILE_NAME(\'base.step\');\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n'
 
 async function hayModelo(): Promise<string | false> {
@@ -37,7 +37,7 @@ async function recorrido(protocolo: 'openai' | 'anthropic', t: { after: (f: () =
   const raiz = realpathSync(mkdtempSync(join(tmpdir(), 'motor-ollama-')))
   t.after(() => rmSync(raiz, { recursive: true, force: true }))
   const proyecto = join(raiz, 'proyecto')
-  const estado = join(raiz, 'estado')
+  const estado = join(raiz, 'state')
   mkdirSync(proyecto)
   mkdirSync(estado)
   const h = spawn(process.execPath, [MOTOR], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '/tmp' } })
@@ -63,12 +63,12 @@ async function recorrido(protocolo: 'openai' | 'anthropic', t: { after: (f: () =
     tipo: 'empezar', sesion: 'ollama', retomar: false, proyecto, estado, datos: join(raiz, 'datos'),
     proveedor: { protocolo, url, modelo: MODELO, contexto: 40_960, imagenes: false, precio_usd_mtok: { entrada: 0, salida: 0, cache_leida: 0 }, cabecera: null },
     clave: null, instrucciones: 'Eres un agente de TALOS que diseña piezas. Usa las herramientas; no expliques de más.',
-    herramientas_talos: { orden: process.execPath, args: [MCP_PEGA], env: { TALOS_ESTADO: estado } },
+    herramientas_talos: { orden: process.execPath, args: [MCP_PEGA], env: { TALOS_STATE: estado } },
     topes: { vueltas: 8, gasto_usd: 1 }, permisos: 'normal', encierro: { programa: BWRAP },
   })
   mandar({
     tipo: 'mensaje', fotos: [],
-    texto: `Haz estas dos cosas, en orden:\n1. Con la herramienta escribir, crea el fichero piezas/base.step con exactamente este contenido:\n${STEP}\n2. Con la herramienta mcp__talos__probar, prueba esa pieza: carpeta_base = "${proyecto}", pieza = "piezas/base.step".\nAl final, di en una línea el veredicto y el identificador del recibo.`,
+    texto: `Haz estas dos cosas, en orden:\n1. Con la herramienta escribir, crea el fichero parts/base.step con exactamente este contenido:\n${STEP}\n2. Con la herramienta mcp__talos__probar, prueba esa pieza: base_folder = "${proyecto}", part = "parts/base.step".\nAl final, di en una línea el veredicto y el identificador del recibo.`,
   })
   const inicio = Date.now()
   while (!eventos.some((e) => e.tipo === 'fin_respuesta' || (e.tipo === 'estado' && e.estado === 'muerto'))) {
@@ -80,8 +80,8 @@ async function recorrido(protocolo: 'openai' | 'anthropic', t: { after: (f: () =
   }
   const segundos = Math.round((Date.now() - inicio) / 1000)
   mandar({ tipo: 'salir' })
-  const escrito = existsSync(join(proyecto, 'piezas', 'base.step')) ? readFileSync(join(proyecto, 'piezas', 'base.step'), 'utf8') : null
-  const recibos = existsSync(join(estado, 'recibos')) ? readdirSync(join(estado, 'recibos')) : []
+  const escrito = existsSync(join(proyecto, 'parts', 'base.step')) ? readFileSync(join(proyecto, 'parts', 'base.step'), 'utf8') : null
+  const recibos = existsSync(join(estado, 'receipts')) ? readdirSync(join(estado, 'receipts')) : []
   const fin = eventos.find((e) => e.tipo === 'fin_respuesta')
   const informe = {
     protocolo, modelo: MODELO, segundos, como: fin?.como ?? null, vueltas: fin?.vueltas ?? null, tokens: fin?.tokens ?? null,

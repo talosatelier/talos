@@ -224,12 +224,12 @@ test('el rótulo «Simulaciones» lleva la ficha de color de su vecino «De cada
       if (estilo === 'marco') expect(r.vecino.ficha?.fondo ?? '0,0,0,0', `${caso}: la ficha del vecino tiene fondo`).not.toBe('0,0,0,0')
       if (estilo === 'piezas' || estilo === 'mesa') expect(r.vecino.icono, `${caso}: el vecino tiene icono`).not.toBeNull()
       // Para la hoja «antes | después» (fuera del repo): las dos cabeceras, con la hoja de ajustes cerrada.
-      if (process.env.TALOS_CAPTURAS) {
+      if (process.env.TALOS_SCREENSHOTS) {
         await page.keyboard.press('Escape')
         await expect(hoja(page)).toHaveCount(0)
         await page.mouse.move(2, 2)
-        await columna.locator('.seccion[data-sec="piezas"]:not([data-apartado]) > .seccion__cabecera').screenshot({ path: `${process.env.TALOS_CAPTURAS}/ficha-${tema}-${estilo}-vecino.png` })
-        await columna.locator('[data-apartado="simulaciones"] > .seccion__cabecera').screenshot({ path: `${process.env.TALOS_CAPTURAS}/ficha-${tema}-${estilo}-sim.png` })
+        await columna.locator('.seccion[data-sec="piezas"]:not([data-apartado]) > .seccion__cabecera').screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/ficha-${tema}-${estilo}-vecino.png` })
+        await columna.locator('[data-apartado="simulaciones"] > .seccion__cabecera').screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/ficha-${tema}-${estilo}-sim.png` })
         await abrirHoja(page)
       }
       expect.soft(r.sim, `${caso}: el rótulo «Simulaciones» se ve como su vecino`).toEqual(r.vecino)
@@ -312,7 +312,7 @@ test('la letra de los avisos llega a 4,5: con marco, en claro, ámbar y rojo sob
   await page.keyboard.press('Escape')
   await expect(hoja(page)).toHaveCount(0)
   const columna = page.getByRole('complementary', { name: 'Pruebas y notas' })
-  for (const [orden, pieza, alDia] of [['encaja', '', true], ['se_imprime', 'base', false]] as const) {
+  for (const [orden, pieza, alDia] of [['fits', '', true], ['prints', 'base', false]] as const) {
     await columna.locator(`button[data-orden="${orden}"][data-pieza="${pieza}"]`).first().click()
     await expect(columna.locator(`[data-recibo-abierto] tr[data-entrada-al-dia="${alDia}"]`).first()).toBeVisible()
     deSerie[`claro · resultado ${alDia ? '«igual»' : '«ha cambiado»'}`] = await medirEntrada(alDia)
@@ -378,14 +378,14 @@ test('el estilo no pinta la tabla de entradas de un resultado: «igual» y «ha 
   await trasPrimeraImagen(page)
   const columna = page.getByRole('complementary', { name: 'Pruebas y notas' })
   // «Se sostiene» del conjunto pasa a «rechazada» (sus entradas siguen al día: salen «igual»).
-  cambiarSimula(a.proyecto, a.estado, 'rechazado', 'Rechazada: le faltan entradas.')
-  await expect(columna.locator('button[data-orden="simula"][data-pieza=""]').first()).toContainText('rechazada')
+  cambiarSimula(a.proyecto, a.estado, 'rejected', 'Rechazada: le faltan entradas.')
+  await expect(columna.locator('button[data-orden="simulate"][data-pieza=""]').first()).toContainText('rechazada')
   // Cada celda de la columna «Hoy» de la tabla de entradas, con su palabra; y el icono de la cabecera del resultado.
   const celdas = () => page.evaluate(() => ({
     hoy: [...document.querySelectorAll('[data-recibo-abierto] .tabla tbody tr td:last-child')].map((td) => `${td.textContent} ${getComputedStyle(td).color}`),
     icono: getComputedStyle(document.querySelector('[data-recibo-abierto] .fila__guia')!).color,
   }))
-  const casos: [string, string, string][] = [['medir', 'tapa', 'pasa'], ['encaja', '', 'a_mirar'], ['se_imprime', 'base', 'pasa'], ['simula', '', 'rechazado']]
+  const casos: [string, string, string][] = [['measure', 'tapa', 'passes'], ['fits', '', 'to_review'], ['prints', 'base', 'passes'], ['simulate', '', 'rejected']]
   const distintos: string[] = []
   for (const [orden, pieza, veredicto] of casos) {
     await columna.locator(`button[data-orden="${orden}"][data-pieza="${pieza}"]`).first().click()
@@ -403,7 +403,7 @@ test('el estilo no pinta la tabla de entradas de un resultado: «igual» y «ha 
         const c = await celdas()
         if (JSON.stringify(c.hoy) !== JSON.stringify(hoy.hoy)) distintos.push(`${orden} ${pieza} · ${tema} · ${estilo}: ${JSON.stringify(c.hoy)} (con «Hoy» ${JSON.stringify(hoy.hoy)})`)
         // El que pasa: su icono sigue en el verde de «bien» del tema, como con «Hoy».
-        if (orden === 'medir') expect([hoy.icono, c.icono], `${tema} · ${estilo}: icono de «bien»`).toEqual(Array(2).fill(tema === 'claro' ? 'rgb(31, 138, 101)' : 'rgb(76, 199, 154)'))
+        if (orden === 'measure') expect([hoy.icono, c.icono], `${tema} · ${estilo}: icono de «bien»`).toEqual(Array(2).fill(tema === 'claro' ? 'rgb(31, 138, 101)' : 'rgb(76, 199, 154)'))
       }
     }
     await page.keyboard.press('Escape')

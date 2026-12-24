@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-de-serie): la rodilla de serie de `_rodilla.py` (la de encaja y simula) con impresiones sintéticas:
 la tibia se imprime de pie y con relleno del 15 %, y el rebaje bajo su brazo delantero deja 1,4 mm.
 
-Uso: python test_parts/aguanta_rodilla_de_serie.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_de_serie.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_de_serie",
-    "que_prueba": "The default knee does not hold: the front arm of the tibia, standing and with 1.4 mm in the "
+    "name": "aguanta_rodilla_de_serie",
+    "what_it_tests": "The default knee does not hold: the front arm of the tibia, standing and with 1.4 mm in the "
                   "recess, at the stall torque.",
-    "cotas": dict(R.cotas(), rebaje_grosor_mm=1.4, tibia="standing, 15 % infill"),
-    "caso": "rodilla-de-serie",
+    "upper_bounds": dict(R.cotas(), rebaje_grosor_mm=1.4, tibia="standing, 15 % infill"),
+    "case": "rodilla-de-serie",
 }
 
 

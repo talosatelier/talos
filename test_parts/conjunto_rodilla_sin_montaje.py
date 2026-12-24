@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Probeta de encaja (rodilla-sin-montaje): la rodilla de serie con el conjunto sin `montaje`.
+"""Probeta de encaja (rodilla-sin-montaje): la rodilla de serie con el conjunto sin `assembly_steps`.
 
-Uso: python test_parts/conjunto_rodilla_sin_montaje.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_sin_montaje.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,16 +18,16 @@ else:
 
 def _conjunto() -> dict:
     c = R.conjunto()
-    del c["montaje"]
+    del c["assembly_steps"]
     return c
 
 
 FICHA = {
-    "nombre": "conjunto_rodilla_sin_montaje",
-    "que_prueba": "Without assembly steps there is no «pasa»: not colliding once assembled does not mean it can be "
+    "name": "conjunto_rodilla_sin_montaje",
+    "what_it_tests": "Without assembly steps there is no «passes»: not colliding once assembled does not mean it can be "
                   "assembled.",
-    "cotas": {**R.cotas(R.SERIE), "pasos_de_montaje": 0},
-    "caso": "rodilla-sin-montaje",
+    "upper_bounds": {**R.cotas(R.SERIE), "pasos_de_montaje": 0},
+    "case": "rodilla-sin-montaje",
 }
 
 

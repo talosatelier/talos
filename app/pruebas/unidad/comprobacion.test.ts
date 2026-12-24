@@ -27,11 +27,11 @@ const vivo = (pid: number) => {
 function carpetas() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'talos-comprobacion-')))
   const proyecto = join(base, 'proyecto ñ "1"')
-  const estado = join(base, 'estado')
+  const estado = join(base, 'state')
   mkdirSync(proyecto)
-  mkdirSync(join(estado, 'trabajos'), { recursive: true })
+  mkdirSync(join(estado, 'jobs'), { recursive: true })
   mkdirSync(join(base, 'vacia'))
-  writeFileSync(join(proyecto, 'pata.json'), JSON.stringify({ formato: 'talos-conjunto/1', piezas: [] }))
+  writeFileSync(join(proyecto, 'pata.json'), JSON.stringify({ format: 'talos-assembly/1', parts: [] }))
   return { base, proyecto, estado }
 }
 
@@ -45,7 +45,7 @@ test('el proceso aparte contesta lo mismo que comprobar aquí: vale, por convenc
       [{ que: 'proyecto', proyecto, estado, convencion: false }, { ok: true, proyecto, estado }],
       [{ que: 'estado', proyecto, estado }, { ok: true, proyecto, estado }],
       [{ que: 'proyecto', proyecto: join(base, 'vacia'), estado: null, convencion: true }, /ningún conjunto/],
-      [{ que: 'proyecto', proyecto, estado: join(base, 'vacia'), convencion: false }, /trabajos/],
+      [{ que: 'proyecto', proyecto, estado: join(base, 'vacia'), convencion: false }, /jobs/],
       [{ que: 'estado', proyecto, estado: join(base, 'no está') }, /La carpeta de estado no existe/],
     ]
     for (const [pedido, espera] of casos) {
@@ -65,21 +65,21 @@ test('encargo nuevo: vale una carpeta vacía o con cosas, con su estado (el de a
   try {
     const home = join(otra, 'casa')
     const serie = join(home, '.local', 'state', 'talos')
-    const mia = join(home, 'disenos', 'caja')
+    const mia = join(home, 'disenos', 'box')
     mkdirSync(mia, { recursive: true })
     const nuevo = (p: string, s = serie) => comprobarPedido({ que: 'nuevo', proyecto: p, serie: s, home })
     assert.deepEqual(nuevo(mia), { ok: true, proyecto: mia, estado: serie })
-    assert.ok(statSync(join(serie, 'trabajos')).isDirectory())
-    assert.deepEqual(nuevo(join(base, 'vacia')), { ok: true, proyecto: join(base, 'vacia'), estado }, 'el «estado» de al lado manda')
+    assert.ok(statSync(join(serie, 'jobs')).isDirectory())
+    assert.deepEqual(nuevo(join(base, 'vacia')), { ok: true, proyecto: join(base, 'vacia'), estado }, 'el «state» de al lado manda')
     assert.deepEqual(nuevo(proyecto), { ok: true, proyecto, estado })
     for (const [p, dice] of [[home, /carpeta personal/], [otra, /carpeta personal/], ['/', /carpeta personal/], [join(home, '.local'), /estado/], [join(otra, 'no está'), /no existe/]] as const) {
       const r = nuevo(p)
-      assert.match(r.ok ? 'vale' : r.texto, dice, p)
+      assert.match(r.ok ? 'sign_off' : r.texto, dice, p)
     }
     // Si el de serie no se puede crear, se dice: sin él el agente no puede trabajar.
-    writeFileSync(join(otra, 'fichero'), '')
-    const r = nuevo(mia, join(otra, 'fichero', 'talos'))
-    assert.match(r.ok ? 'vale' : r.texto, /estado/)
+    writeFileSync(join(otra, 'file'), '')
+    const r = nuevo(mia, join(otra, 'file', 'talos'))
+    assert.match(r.ok ? 'sign_off' : r.texto, /estado/)
     // Uno empezado con «Encargo nuevo» se vuelve a abrir desde los recientes aunque el agente no haya escrito aún nada.
     const reciente = (p: string) => comprobarPedido({ que: 'proyecto', proyecto: p, estado: serie, convencion: false, reciente: true })
     assert.deepEqual(reciente(mia), { ok: true, proyecto: mia, estado: serie })

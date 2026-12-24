@@ -15,10 +15,10 @@ use crate::reloj::Ahora;
 pub const VERSION_NUCLEO: &str = env!("CARGO_PKG_VERSION");
 
 const REPETIR: &str = "Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> \
-                       --reintentar` from the terminal, `reintentar: true` over MCP, or `talos lanzar --reintentar` \
+                       --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` \
                        with a request (without asking for it, the same call returns this receipt).";
 
-/// Los códigos del núcleo con los que reintentar (`--reintentar` por terminal, `reintentar: true` por MCP) vuelve a
+/// Los códigos del núcleo con los que reintentar (`--retry` por terminal, `reintentar: true` por MCP) vuelve a
 /// ejecutar el trabajo (D-021, D-035).
 pub const REINTENTABLES: [CodigoNucleo; 8] = [
     CodigoNucleo::Memoria,
@@ -74,15 +74,15 @@ impl CodigoNucleo {
 
     pub fn codigo(self) -> &'static str {
         match self {
-            CodigoNucleo::Memoria => "memoria",
-            CodigoNucleo::Caida => "caida",
-            CodigoNucleo::TiempoAgotado => "tiempo_agotado",
-            CodigoNucleo::Cancelado => "cancelado",
-            CodigoNucleo::ReciboInvalido => "recibo_invalido",
-            CodigoNucleo::OrdenDesconocida => "orden_desconocida",
-            CodigoNucleo::TopeNoDisponible => "tope_no_disponible",
-            CodigoNucleo::TrabajoDanado => "trabajo_danado",
-            CodigoNucleo::SinEspacio => "sin_espacio",
+            CodigoNucleo::Memoria => "out_of_memory",
+            CodigoNucleo::Caida => "crashed",
+            CodigoNucleo::TiempoAgotado => "timed_out",
+            CodigoNucleo::Cancelado => "canceled",
+            CodigoNucleo::ReciboInvalido => "invalid_receipt",
+            CodigoNucleo::OrdenDesconocida => "unknown_command",
+            CodigoNucleo::TopeNoDisponible => "limit_not_available",
+            CodigoNucleo::TrabajoDanado => "damaged_job",
+            CodigoNucleo::SinEspacio => "no_space",
         }
     }
 
@@ -99,28 +99,28 @@ impl CodigoNucleo {
     pub fn que_si_funcionaria(self) -> String {
         match self {
             CodigoNucleo::Memoria => format!(
-                "Raise the command's memoria_max_mb in the executors file (or call it with a smaller input). \
+                "Raise the command's max_memory_mb in the executors file (or call it with a smaller input). \
                  {REPETIR}"
             ),
             CodigoNucleo::Caida => format!(
-                "Look at registro.log in the job folder and, if the failure was temporary or is already fixed, run it \
+                "Look at log.txt in the job folder and, if the failure was temporary or is already fixed, run it \
                  again. {REPETIR}"
             ),
             CodigoNucleo::TiempoAgotado => format!(
-                "Raise the command's tiempo_max_s in the executors file (or ask for less work). {REPETIR}"
+                "Raise the command's max_time_s in the executors file (or ask for less work). {REPETIR}"
             ),
             CodigoNucleo::Cancelado => format!("If you want the result, run it again. {REPETIR}"),
             CodigoNucleo::ReciboInvalido => format!(
-                "Fix the command's worker so that its receipt complies with contracts/recibo.schema.json (the \
-                 details are in registro.log). {REPETIR}"
+                "Fix the command's worker so that its receipt complies with contracts/receipt.schema.json (the \
+                 details are in log.txt). {REPETIR}"
             ),
             CodigoNucleo::OrdenDesconocida => "Declare the command in the executors file (with its version x.y.z) \
-                                               and launch the same request again with `talos lanzar`: with the \
+                                               and launch the same request again with `talos submit`: with the \
                                                version, the id changes and it runs."
                 .to_string(),
             CodigoNucleo::TopeNoDisponible => format!(
                 "Launch from a session with user systemd and control groups v2 with memory and pids delegated, or \
-                 set \"permitir_sin_tope\": true in the executors file. {REPETIR}"
+                 set \"allow_without_limit\": true in the executors file. {REPETIR}"
             ),
             CodigoNucleo::TrabajoDanado => format!(
                 "The job's stored request was damaged on disk: on a retry, the core writes it again. {REPETIR}"
@@ -180,22 +180,22 @@ pub fn recibo_del_nucleo(
             version: d.version_orden.into(),
         });
         umbrales.insert(
-            "nucleo_memoria_max".into(),
+            "core_max_memory".into(),
             Umbral {
                 valor: e.memoria_max_mb.into(),
                 unidad: Some("MiB".into()),
                 origen: Origen::DecisionHerramienta,
-                detalle_origen: Some(format!("executors file: memoria_max_mb of `{}`", d.orden)),
+                detalle_origen: Some(format!("executors file: max_memory_mb of `{}`", d.orden)),
                 regla: None,
             },
         );
         umbrales.insert(
-            "nucleo_tiempo_max".into(),
+            "core_max_time".into(),
             Umbral {
                 valor: e.tiempo_max_s.into(),
                 unidad: Some("s".into()),
                 origen: Origen::DecisionHerramienta,
-                detalle_origen: Some(format!("executors file: tiempo_max_s of `{}`", d.orden)),
+                detalle_origen: Some(format!("executors file: max_time_s of `{}`", d.orden)),
                 regla: None,
             },
         );
@@ -226,7 +226,7 @@ pub fn recibo_del_nucleo(
 }
 
 /// Monta el recibo final con lo que escribió el trabajador más `id_trabajo` y `contexto`, y lo valida contra el
-/// esquema del repo. `Err` lleva la lista de fallos para `registro.log`.
+/// esquema del repo. `Err` lleva la lista de fallos para `log.txt`.
 pub fn montar_recibo_del_trabajador(
     bytes: &[u8],
     d: &DatosCierre<'_>,
@@ -242,27 +242,27 @@ pub fn montar_recibo_del_trabajador(
         return Err(vec!["the receipt is not a JSON object".into()]);
     };
     let mut fallos = Vec::new();
-    for campo in ["id_trabajo", "contexto", "entradas"] {
+    for campo in ["job_id", "context", "inputs"] {
         if mapa.contains_key(campo) {
             fallos.push(format!("the worker wrote `{campo}`, which the core sets"));
         }
     }
-    if mapa.get("orden").and_then(Value::as_str) != Some(d.orden) {
-        fallos.push(format!("`orden` is not “{}”", d.orden));
+    if mapa.get("command").and_then(Value::as_str) != Some(d.orden) {
+        fallos.push(format!("`command` is not “{}”", d.orden));
     }
-    if mapa.get("version_orden").and_then(Value::as_str) != Some(d.version_orden) {
+    if mapa.get("command_version").and_then(Value::as_str) != Some(d.version_orden) {
         fallos.push(format!(
-            "`version_orden` is not “{}”, the one in the executors file",
+            "`command_version` is not “{}”, the one in the executors file",
             d.version_orden
         ));
     }
     // Todo umbral de la petición vuelve en el recibo con el mismo valor, unidad y origen (M4).
-    let escritos = mapa.get("umbrales").and_then(Value::as_object);
+    let escritos = mapa.get("thresholds").and_then(Value::as_object);
     for (clave, pedido) in d.umbrales {
         let mismo = escritos.and_then(|u| u.get(clave)).is_some_and(|u| {
-            u.get("valor").map(forma_canonica) == Some(forma_canonica(&pedido.valor))
-                && u.get("unidad").and_then(Value::as_str) == pedido.unidad.as_deref()
-                && serde_json::from_value::<Origen>(u.get("origen").cloned().unwrap_or(Value::Null))
+            u.get("value").map(forma_canonica) == Some(forma_canonica(&pedido.valor))
+                && u.get("unit").and_then(Value::as_str) == pedido.unidad.as_deref()
+                && serde_json::from_value::<Origen>(u.get("origin").cloned().unwrap_or(Value::Null))
                     .ok()
                     == Some(pedido.origen)
         });
@@ -275,14 +275,14 @@ pub fn montar_recibo_del_trabajador(
     if !fallos.is_empty() {
         return Err(fallos);
     }
-    mapa.insert("id_trabajo".into(), Value::String(d.id_trabajo.into()));
+    mapa.insert("job_id".into(), Value::String(d.id_trabajo.into()));
     mapa.insert(
-        "entradas".into(),
+        "inputs".into(),
         serde_json::to_value(d.entradas).expect("the inputs always convert to JSON"),
     );
     let contexto = d.contexto(ahora, segundos);
     mapa.insert(
-        "contexto".into(),
+        "context".into(),
         serde_json::to_value(contexto).expect("the context always converts to JSON"),
     );
     let valor = Value::Object(mapa);
@@ -311,7 +311,7 @@ mod pruebas {
             ejecutor,
             lanzado_ms: 1_000,
             carpeta_base: "/home/quien/proyecto",
-            ruta_detalle: "/estado/trabajos/0123".into(),
+            ruta_detalle: "/state/jobs/0123".into(),
         }
     }
 
@@ -346,20 +346,17 @@ mod pruebas {
                     r.contexto.carpeta_base.as_deref(),
                     Some("/home/quien/proyecto")
                 );
-                assert_eq!(
-                    r.contexto.ruta_detalle.as_deref(),
-                    Some("/estado/trabajos/0123")
-                );
+                assert_eq!(r.contexto.ruta_detalle.as_deref(), Some("/state/jobs/0123"));
             }
         }
     }
 
     fn base_trabajador() -> Value {
         serde_json::json!({
-            "formato": "talos-recibo/1", "orden": "operacion_falsa", "version_orden": "0.1.0",
-            "veredicto": "pasa", "codigo": "hecho", "mensaje": "Hecho.", "completo": true,
-            "herramientas": [{"nombre": "operacion_falsa", "version": "0.1.0"}],
-            "umbrales": {}, "alcance": {"medido_sobre": "nada", "no_cubre": []}, "datos": {"x": 1}
+            "format": "talos-receipt/1", "command": "operacion_falsa", "command_version": "0.1.0",
+            "verdict": "passes", "code": "done", "message": "Hecho.", "complete": true,
+            "tools": [{"name": "operacion_falsa", "version": "0.1.0"}],
+            "thresholds": {}, "scope": {"measured_on": "nothing", "does_not_cover": []}, "data": {"x": 1}
         })
     }
 
@@ -375,17 +372,14 @@ mod pruebas {
             r.contexto.carpeta_base.as_deref(),
             Some("/home/quien/proyecto")
         );
-        assert_eq!(
-            r.contexto.ruta_detalle.as_deref(),
-            Some("/estado/trabajos/0123")
-        );
+        assert_eq!(r.contexto.ruta_detalle.as_deref(), Some("/state/jobs/0123"));
     }
 
     #[test]
     fn las_entradas_del_recibo_las_pone_el_nucleo_y_no_el_trabajador() {
         let umbrales = BTreeMap::new();
         let entrada = Entrada {
-            papel: "pieza".into(),
+            papel: "part".into(),
             ruta: "probetas/a.stl".into(),
             sha256: "9b74c9897bac770ffc029102a200c5de9b74c9897bac770ffc029102a200c5de".into(),
             bytes: 3,
@@ -397,7 +391,7 @@ mod pruebas {
         let r = montar_recibo_del_trabajador(&bytes, &d, AHORA, 0.0).unwrap();
         assert_eq!(r.entradas, entradas);
         let mut v = base_trabajador();
-        v["entradas"] = serde_json::json!([]);
+        v["inputs"] = serde_json::json!([]);
         let bytes = serde_json::to_vec(&v).unwrap();
         assert!(montar_recibo_del_trabajador(&bytes, &d, AHORA, 0.0).is_err());
     }
@@ -410,19 +404,19 @@ mod pruebas {
             b"".to_vec(),
             b"\xff\x00".to_vec(),
             b"[]".to_vec(),
-            b"{\"formato\":".to_vec(),
+            b"{\"format\":".to_vec(),
         ];
         for (clave, valor) in [
-            ("sobra", serde_json::json!(1)),
-            ("veredicto", serde_json::json!("casi")),
-            ("id_trabajo", serde_json::json!("0".repeat(64))),
+            ("excess", serde_json::json!(1)),
+            ("verdict", serde_json::json!("casi")),
+            ("job_id", serde_json::json!("0".repeat(64))),
             (
-                "contexto",
-                serde_json::json!({"generado": "x", "segundos": 0}),
+                "context",
+                serde_json::json!({"generated_at": "x", "seconds": 0}),
             ),
-            ("orden", serde_json::json!("otra")),
-            ("version_orden", serde_json::json!("9.9.9")),
-            ("completo", serde_json::json!(false)),
+            ("command", serde_json::json!("otra")),
+            ("command_version", serde_json::json!("9.9.9")),
+            ("complete", serde_json::json!(false)),
         ] {
             let mut v = base_trabajador();
             v[clave] = valor;

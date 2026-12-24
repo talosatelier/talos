@@ -22,8 +22,8 @@ def _cruces(a: np.ndarray, b: np.ndarray, n: int, pieza: dict | None = None) -> 
     i, j = arbol.query(trans, predicate="intersects")
     ok = ~np.isin(tipo[j], list(NO_PIEZA))
     obj = _E["cache_capa"].get("obj")
-    if pieza is not None and pieza.get("etiqueta") and obj is not None:
-        ok &= obj[j] == pieza["etiqueta"]
+    if pieza is not None and pieza.get("label") and obj is not None:
+        ok &= obj[j] == pieza["label"]
     i, j = i[ok], j[ok]
     if not len(i):
         return i, j
@@ -43,44 +43,44 @@ def _cruces(a: np.ndarray, b: np.ndarray, n: int, pieza: dict | None = None) -> 
 
 
 def _conteo(ii: np.ndarray, jj: np.ndarray, n_trans: int, n: int) -> dict:
-    """Por transversal: perímetros completos (ancho ≥ min_bead_width y, salvo relleno_cuenta, que no sea Gap
+    """Por transversal: perímetros completos (ancho ≥ min_bead_width y, salvo infill_counts, que no sea Gap
     infill), rellenos de hueco, todos los cruces y suma de anchos."""
-    U = _E["umbrales"]
+    U = _E["thresholds"]
     T, tipo, _, _ = _capa_tramos(n)
     w = T[jj, 4] if len(jj) else np.empty(0)
     rell = (tipo[jj] == "Gap infill") if len(jj) else np.empty(0, bool)
-    completo = (w >= U["ancho_cordon_min"]["valor"]) & (U["relleno_cuenta"]["valor"] | ~rell)
+    completo = (w >= U["min_bead_width"]["value"]) & (U["infill_counts"]["value"] | ~rell)
     return {"full": np.bincount(ii[completo], minlength=n_trans), "rell": np.bincount(ii[rell], minlength=n_trans),
-            "todos": np.bincount(ii, minlength=n_trans), "suma": np.bincount(ii, weights=w, minlength=n_trans)}
+            "all": np.bincount(ii, minlength=n_trans), "sum": np.bincount(ii, weights=w, minlength=n_trans)}
 
 
 def _recibo_pared(capa, pieza, forma, k, kk, m, t, L, cnt, ii, jj) -> dict:
-    U = _E["umbrales"]
+    U = _E["thresholds"]
     T, tipo, _, _ = _capa_tramos(capa["n"])
     en = np.isin(ii, k)
     aqui = ii == kk
     return _recibo(
-        "paredes", U["umbral_lineas"]["valor"], int(np.median(cnt["full"][k])), "beads", capa, pieza,
+        "walls", U["min_lines"]["value"], int(np.median(cnt["full"][k])), "beads", capa, pieza,
         m[kk, 0], m[kk, 1], sorted(set(tipo[jj[en]].tolist())),
-        {"forma": forma, "grosor_cad_mm": round(float(np.median(t[k])), 3), "largo_mm": round(float(L), 2),
-         "perimetros_completos": int(np.median(cnt["full"][k])), "rellenos": int(np.median(cnt["rell"][k])),
-         "anchos_mm": sorted(round(float(x), 3) for x in T[jj[aqui], 4]),
-         "tipos_en_la_transversal": [str(x) for x in tipo[jj[aqui]]],
-         "cordones_min": int(cnt["full"][k].min()), "cordones_max": int(cnt["full"][k].max()),
-         "cordones_todos_mediana": int(np.median(cnt["todos"][k])),
-         "suma_anchos_mm_mediana": round(float(np.median(cnt["suma"][k])), 3),
-         "ancho_cordon_min_mm": U["ancho_cordon_min"]["valor"], "relleno_cuenta": U["relleno_cuenta"]["valor"]})
+        {"shape": forma, "cad_thickness_mm": round(float(np.median(t[k])), 3), "length_mm": round(float(L), 2),
+         "complete_perimeters": int(np.median(cnt["full"][k])), "infills": int(np.median(cnt["rell"][k])),
+         "widths_mm": sorted(round(float(x), 3) for x in T[jj[aqui], 4]),
+         "types_across": [str(x) for x in tipo[jj[aqui]]],
+         "min_beads": int(cnt["full"][k].min()), "max_beads": int(cnt["full"][k].max()),
+         "median_all_beads": int(np.median(cnt["all"][k])),
+         "median_width_sum_mm": round(float(np.median(cnt["sum"][k])), 3),
+         "min_bead_width_mm": U["min_bead_width"]["value"], "infill_counts": U["infill_counts"]["value"]})
 
 
 def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
-    """Zonas de la sección más finas que zona_pared (eje medio), con sus transversales y los perímetros completos
-    que las cruzan. Zona fina entera más corta que largo_pared_min (pasador, nervio, pestaña) = «rasgo»: hallazgo si
-    la mediana de perímetros < umbral. Zona larga («pared»): hallazgo cada tramo malo de ≥ largo_pared_min. Trozo de
-    la sección sin eje medio (pasador redondo) y más fino que zona_pared: transversal por su círculo inscrito."""
-    U = _E["umbrales"]
+    """Zonas de la sección más finas que wall_zone (eje medio), con sus transversales y los perímetros completos
+    que las cruzan. Zona fina entera más corta que min_wall_length (pasador, nervio, pestaña) = «rasgo»: hallazgo si
+    la mediana de perímetros < umbral. Zona larga («pared»): hallazgo cada tramo malo de ≥ min_wall_length. Trozo de
+    la sección sin eje medio (pasador redondo) y más fino que wall_zone: transversal por su círculo inscrito."""
+    U = _E["thresholds"]
     n = capa["n"]
-    nl, zona, largo_min = U["umbral_lineas"]["valor"], U["zona_pared"]["valor"], U["largo_pared_min"]["valor"]
-    Ss = shapely.simplify(S, U["simplifica_contorno"]["valor"])
+    nl, zona, largo_min = U["min_lines"]["value"], U["wall_zone"]["value"], U["min_wall_length"]["value"]
+    Ss = shapely.simplify(S, U["simplify_outline"]["value"])
     out = []
     m_fino = np.empty((0, 2))
     em = eje_medio(Ss, PASO_BORDE, ANGULO_OPUESTO)
@@ -88,9 +88,9 @@ def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
         a, b, v0, v1 = em
         m = (v0 + v1) / 2
         t = 2 * _dist_borde(Ss, m)
-        ruido = t < U["ancho_hueco_ruido"]["valor"]
+        ruido = t < U["noise_gap_width"]["value"]
         if ruido.any():
-            _E["descartes"]["paredes"] += int(ruido.sum())
+            _E["discards"]["walls"] += int(ruido.sum())
         sel = (t < zona) & ~ruido
         a, b, v0, v1, m, t = a[sel], b[sel], v0[sel], v1[sel], m[sel], t[sel]
         m_fino = m
@@ -105,7 +105,7 @@ def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
                 if Lz < largo_min:
                     if np.median(cnt["full"][k]) < nl:
                         kk = k[np.argmin(np.linalg.norm(m[k] - m[k].mean(0), axis=1))]
-                        out.append(_recibo_pared(capa, pieza, "rasgo", k, kk, m, t, Lz, cnt, ii, jj))
+                        out.append(_recibo_pared(capa, pieza, "feature", k, kk, m, t, Lz, cnt, ii, jj))
                     continue
                 kb = k[cnt["full"][k] < nl]
                 if not len(kb):
@@ -117,7 +117,7 @@ def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
                     if L < largo_min:
                         continue
                     kk = kh[np.argmin(np.linalg.norm(m[kh] - m[kh].mean(0), axis=1))]
-                    out.append(_recibo_pared(capa, pieza, "pared", kh, kk, m, t, L, cnt, ii, jj))
+                    out.append(_recibo_pared(capa, pieza, "wall", kh, kk, m, t, L, cnt, ii, jj))
     # trozos de la sección sin zona fina en el eje medio (círculo: el Voronoi no deja crestas dentro)
     for P in _poligonos(Ss):
         if len(m_fino):
@@ -126,7 +126,7 @@ def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
                 continue
         mic = shapely.maximum_inscribed_circle(P, 0.005)
         c0, D = np.asarray(mic.coords[0]), 2 * float(mic.length)
-        if not (U["ancho_hueco_ruido"]["valor"] <= D < zona):
+        if not (U["noise_gap_width"]["value"] <= D < zona):
             continue
         ang = np.radians(np.arange(0, 180, 15))
         cuerdas = []
@@ -144,6 +144,6 @@ def comprobar_paredes(capa: dict, pieza: dict, S) -> list:
         ii, jj = _cruces(a1, b1, n, pieza)
         cnt = _conteo(ii, jj, 1, n)
         if cnt["full"][0] < nl:
-            out.append(_recibo_pared(capa, pieza, "rasgo", np.array([0]), 0, c0[None], np.array([D]), 0.0, cnt,
+            out.append(_recibo_pared(capa, pieza, "feature", np.array([0]), 0, c0[None], np.array([D]), 0.0, cnt,
                                      ii, jj))
     return out

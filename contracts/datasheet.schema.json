@@ -1,0 +1,1188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-datasheet/1",
+  "title": "Datasheet of a bought component (v0, draft)",
+  "description": "What TALOS knows about a component that is not printed: dimensions, mass, fixings and, if it is an actuator, axis and torque. Each value says where it comes from: `source` (read in a document of the manufacturer, or in a measurement published by a third party, which the datasheet lists in `sources` with its fingerprint), `measured` (with the component in hand; the note says with what and when), `assumed` (the note says why), `not_published` (the manufacturer does not give it) or `not_read` (published, but nobody has read it yet). Only `measured` lets `fits` say «passes» (D-048); a value that is missing and that a command needs leaves it at «no evaluable». Millimetres, grams, degrees and N·m, in the component's own coordinate system (that of its solid).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "name",
+    "manufacturer",
+    "type",
+    "sources",
+    "mass_g",
+    "box_mm",
+    "shapes",
+    "mounting_holes"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-datasheet/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "manufacturer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "actuator",
+        "passive"
+      ]
+    },
+    "note": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "mass_g": {
+      "$ref": "#/$defs/positive"
+    },
+    "center_of_mass_mm": {
+      "description": "Center of mass of the whole component, in its own coordinate system. `simulate` uses it; if it is missing (or has no value), it takes the center of volume of its `shapes` with uniform density and treats it as assumed.",
+      "$ref": "#/$defs/point"
+    },
+    "box_mm": {
+      "description": "Outer dimensions, along the component's axes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/positive"
+        },
+        "y": {
+          "$ref": "#/$defs/positive"
+        },
+        "z": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "shapes": {
+      "description": "The envelope of the component as a sum of simple shapes, in its own coordinate system. It is the solid that `fits` and `simulate` use: the command builds it, there is no CAD file (the manufacturer's does not go in if it cannot be redistributed). Each shape says which part it belongs to: what is `output` or `idler` turns with the axis.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/shape"
+      }
+    },
+    "temperature_c": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/number"
+        },
+        "max": {
+          "$ref": "#/$defs/number"
+        }
+      }
+    },
+    "housing_material": {
+      "$ref": "#/$defs/text"
+    },
+    "mounting_holes": {
+      "description": "Where it is screwed. It can be empty.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/mounting_hole"
+      }
+    },
+    "zones": {
+      "description": "Places the component needs clear of everything else in the assembly: the opening of a connector and its cable, the way in for a tool, the air outlet. They are not material: they do not count in collisions, masses, `simulate` or `holds`; only `fits` checks that no other body (parts, other components, screws) takes them up, assembled and when turning each joint. They can overlap the `shapes` of their own component (a connector is inside the body) and each other.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/zone"
+      }
+    },
+    "actuator": {
+      "$ref": "#/$defs/actuator"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "actuator"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "required": [
+          "actuator"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "url",
+        "read_on"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "read_on": {
+          "description": "Date it was read, YYYY-MM-DD, or null if it has not been read yet.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$"
+        },
+        "sha256": {
+          "description": "Fingerprint of the copy that was read (the copy does not go into the repo, D-004).",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "number": {
+      "description": "A number with its provenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "source"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "positive": {
+      "description": "A number greater than zero with its provenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "status": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "source"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "point": {
+      "description": "A point with its provenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "source"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "text": {
+      "description": "A text with its provenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "status"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed",
+            "not_published",
+            "not_read"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "source"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ],
+            "properties": {
+              "value": {
+                "not": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_published",
+                  "not_read"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "component_part": {
+      "description": "`body`: the fixed part. `output`: what turns with the axis (the output plate). `idler`: turns freely on the side opposite the axis.",
+      "enum": [
+        "body",
+        "output",
+        "idler"
+      ]
+    },
+    "shape": {
+      "description": "A box aligned with the axes (`min`, `max`) or a cylinder (`center` of one base, `axis`, `radius`, `length`). `status` and `source` say where its dimensions come from, as in any value.",
+      "type": "object",
+      "required": [
+        "type",
+        "component_part",
+        "status"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "type": {
+              "const": "box"
+            },
+            "component_part": {
+              "$ref": "#/$defs/component_part"
+            },
+            "min": {
+              "$ref": "#/$defs/vec3"
+            },
+            "max": {
+              "$ref": "#/$defs/vec3"
+            },
+            "status": {
+              "enum": [
+                "source",
+                "measured",
+                "assumed"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/id"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "center",
+            "axis",
+            "radius",
+            "length"
+          ],
+          "properties": {
+            "type": {
+              "const": "cylinder"
+            },
+            "component_part": {
+              "$ref": "#/$defs/component_part"
+            },
+            "center": {
+              "$ref": "#/$defs/vec3"
+            },
+            "axis": {
+              "$ref": "#/$defs/vec3"
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "length": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "status": {
+              "enum": [
+                "source",
+                "measured",
+                "assumed"
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/id"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "mounting_hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "on",
+        "position_mm",
+        "axis",
+        "thread"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "on": {
+          "$ref": "#/$defs/component_part"
+        },
+        "position_mm": {
+          "$ref": "#/$defs/point"
+        },
+        "axis": {
+          "description": "Direction in which the screw goes in.",
+          "$ref": "#/$defs/vec3"
+        },
+        "thread": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "designation",
+            "usable_depth_mm"
+          ],
+          "properties": {
+            "type": {
+              "description": "`thread_forming_in_plastic`: the self-tapping screw makes the thread in the plastic of the component. `metric`: a thread already made. `through`: a through hole, without a thread.",
+              "enum": [
+                "thread_forming_in_plastic",
+                "metric",
+                "through"
+              ]
+            },
+            "designation": {
+              "$ref": "#/$defs/text"
+            },
+            "usable_depth_mm": {
+              "description": "Length of hole in which the screw can grip, counted from the end of the clear stretch; in a `through` one, what it measures from one face to the other.",
+              "$ref": "#/$defs/positive"
+            },
+            "hole_diameter_mm": {
+              "description": "Diameter of the hole where the screw grips; in a `through` one, of the hole it goes through (`fits` compares it with the screw and with its head).",
+              "$ref": "#/$defs/positive"
+            },
+            "free_length_mm": {
+              "description": "Length of the wider entry, in which the screw does not grip, counted from the face of the component.",
+              "$ref": "#/$defs/number"
+            }
+          }
+        },
+        "tightening_torque_nm": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "actuator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "axis",
+        "stall_torque",
+        "voltage_v"
+      ],
+      "properties": {
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "point_mm",
+            "direction"
+          ],
+          "properties": {
+            "point_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "direction": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        "range_deg": {
+          "description": "[minimum, maximum] mechanical, or null if it turns without a stop.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "voltage_v": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max",
+            "recommended"
+          ],
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/positive"
+            },
+            "max": {
+              "$ref": "#/$defs/positive"
+            },
+            "recommended": {
+              "$ref": "#/$defs/positive"
+            }
+          }
+        },
+        "stall_torque": {
+          "description": "Torque with the axis stopped, by voltage. It is not continuous torque.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "voltage_v",
+              "torque_nm"
+            ],
+            "properties": {
+              "voltage_v": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "torque_nm": {
+                "$ref": "#/$defs/positive"
+              },
+              "current_a": {
+                "$ref": "#/$defs/positive"
+              }
+            }
+          }
+        },
+        "no_load_speed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "voltage_v",
+              "rpm"
+            ],
+            "properties": {
+              "voltage_v": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rpm": {
+                "$ref": "#/$defs/positive"
+              }
+            }
+          }
+        },
+        "gear_ratio": {
+          "$ref": "#/$defs/positive"
+        },
+        "radial_load_n": {
+          "$ref": "#/$defs/positive"
+        },
+        "axial_load_n": {
+          "$ref": "#/$defs/positive"
+        },
+        "dynamics": {
+          "$ref": "#/$defs/dynamics"
+        }
+      }
+    },
+    "dynamics": {
+      "description": "How the servo moves, measured on a real one. It goes whole or not at all. Whoever exports to a simulator uses it (`talos_trabajadores.exportar`); no verdict depends on it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rotor_inertia_kgm2",
+        "dry_friction_nm",
+        "viscous_friction_nms_rad",
+        "kt_nm_a",
+        "resistance_ohm",
+        "error_at_max_torque_deg"
+      ],
+      "properties": {
+        "rotor_inertia_kgm2": {
+          "description": "That of the rotor and the gears, seen at the output shaft (the `armature` of a simulator).",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "dry_friction_nm": {
+          "description": "The friction that depends neither on the speed nor on the load.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "viscous_friction_nms_rad": {
+          "description": "The friction that grows with the speed, without the electrical braking.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "kt_nm_a": {
+          "description": "Torque per ampere, at the output shaft.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "resistance_ohm": {
+          "description": "That of the motor. With `kt_nm_a` it gives the electrical braking, kt²/R, which is added to the viscous friction.",
+          "$ref": "#/$defs/positivo_con_valor"
+        },
+        "error_at_max_torque_deg": {
+          "description": "Position error at which it gives its stall torque, with the factory gain.",
+          "$ref": "#/$defs/positivo_con_valor"
+        }
+      }
+    },
+    "positivo_con_valor": {
+      "description": "Like `positivo`, and with a number: without it, it cannot be used.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/positive"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "geometry": {
+      "description": "A box aligned with the axes (`min`, `max`) or a cylinder (`center` of one base, `axis`, `radius`, `length`): the same dimensions as a shape, without part or state.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "type": {
+              "const": "box"
+            },
+            "min": {
+              "$ref": "#/$defs/vec3"
+            },
+            "max": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": [
+            "center",
+            "axis",
+            "radius",
+            "length"
+          ],
+          "properties": {
+            "type": {
+              "const": "cylinder"
+            },
+            "center": {
+              "$ref": "#/$defs/vec3"
+            },
+            "axis": {
+              "$ref": "#/$defs/vec3"
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "length": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "zone": {
+      "description": "A place that has to stay clear. `component_part`: which part of the component it moves with (as in `shapes`). `status` is that of all its dimensions: if any of them is `assumed`, the whole zone goes as `assumed` and the note says which dimension comes from a source and which does not; `fits` gives `fails` (`zone_invaded`) if a `source` or `measured` zone is invaded and `to_review` (`assumed_zone_invaded`) if an `assumed` one is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "component_part",
+        "shape",
+        "purpose",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "connector",
+            "cable",
+            "access",
+            "ventilation"
+          ]
+        },
+        "component_part": {
+          "$ref": "#/$defs/component_part"
+        },
+        "shape": {
+          "$ref": "#/$defs/geometry"
+        },
+        "purpose": {
+          "description": "What that place needs, in plain words.",
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "source",
+            "measured",
+            "assumed"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "source"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "measured",
+                  "assumed"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

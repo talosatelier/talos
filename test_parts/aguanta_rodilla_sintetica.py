@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-sana-sintetica): la rodilla sana de `aguanta_rodilla_sana.py` con las impresiones sintéticas (los ajustes
 de Bambu Studio copiados, la tibia maciza): corre sin Bambu Studio.
 
-Uso: python test_parts/aguanta_rodilla_sintetica.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_sintetica.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_sintetica",
-    "que_prueba": "The sound knee with synthetic prints: to review, because the material is not verified.",
-    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
-    "caso": "rodilla-sana-sintetica",
+    "name": "aguanta_rodilla_sintetica",
+    "what_it_tests": "The sound knee with synthetic prints: to review, because the material is not verified.",
+    "upper_bounds": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
+    "case": "rodilla-sana-sintetica",
 }
 
 

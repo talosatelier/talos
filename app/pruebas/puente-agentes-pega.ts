@@ -145,7 +145,7 @@ export function crearPega(o: OpcionesPega = {}): Pega {
   const dijo = (a: AgentePega, texto: string, fotos: { tipo: string; datos: Uint8Array; comentario?: string }[] = []) => {
     if (texto.trim() === '' && fotos.length === 0) throw new Fallo('mensaje_no_valido', 'the message is empty')
     if (fotos.length > 8) throw new Fallo('tope', 'Como mucho 8 fotos por mensaje.')
-    const de = `fotos/2026-12-20-1433${a.fotos ? `-${Object.keys(a.fotos).length}` : ''}`
+    const de = `photos/2026-12-20-1433${a.fotos ? `-${Object.keys(a.fotos).length}` : ''}`
     const adjuntas = fotos.map((f, i) => {
       if (!(f.datos instanceof Uint8Array)) throw new Fallo('mensaje_no_valido', 'photo: `datos` is not bytes')
       if (f.datos.length > 5 * 1024 * 1024) throw new Fallo('tope', 'Cada foto, como mucho 5 MiB.')

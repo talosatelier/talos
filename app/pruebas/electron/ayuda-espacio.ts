@@ -46,7 +46,7 @@ export async function esperarProyecto(v: Page, proyecto: string): Promise<void> 
 }
 
 /**
- * Los procesos vivos del servidor de pega `programa` lanzados con un --proyecto dentro de `carpeta` (leídos de /proc,
+ * Los procesos vivos del servidor de pega `programa` lanzados con un --project dentro de `carpeta` (leídos de /proc,
  * no de lo que dice la app): «pid proyecto».
  */
 export function serviciosDe(carpeta: string, programa = 'servidor-cae.mjs'): string[] {
@@ -55,7 +55,7 @@ export function serviciosDe(carpeta: string, programa = 'servidor-cae.mjs'): str
     if (!/^\d+$/.test(d)) continue
     try {
       const argv = readFileSync(`/proc/${d}/cmdline`, 'utf8').split('\0')
-      const i = argv.indexOf('--proyecto')
+      const i = argv.indexOf('--project')
       if (i > 0 && (argv[i + 1] ?? '').startsWith(carpeta) && (argv[1] ?? '').endsWith(`/${programa}`)) r.push(`${d} ${argv[i + 1]}`)
     } catch {
       // ya salió
@@ -75,7 +75,7 @@ export function serviciosDe(carpeta: string, programa = 'servidor-cae.mjs'): str
 export async function lanzarSuelta(args: string[], env: Record<string, string>, plazo = 60_000, hasta?: RegExp): Promise<{ codigo: number | null; salida: string; visto: boolean; senal: NodeJS.Signals | null }> {
   const electron = EJECUTABLE ?? (createRequire(import.meta.url)('electron') as unknown as string)
   const p = spawn(electron, [...(EJECUTABLE ? [] : [RAIZ]), ...SIN_PANTALLA, ...args], {
-    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_PRUEBAS: '1', TALOS_VENTANA_IDIOMA: 'es', ...env },
+    env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_APP_TESTS: '1', TALOS_APP_LANGUAGE: 'es', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let salida = ''

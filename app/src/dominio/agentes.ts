@@ -618,7 +618,7 @@ export function hace(ms: number): string {
 const VERBOS = new Map<string, ClaveSimple>([['Bash', 'agentes.verbo.terminal'], ['Read', 'agentes.verbo.lee'], ['Write', 'agentes.verbo.escribe'], ['Edit', 'agentes.verbo.cambia'], ['NotebookEdit', 'agentes.verbo.cambia'], ['Glob', 'agentes.verbo.busca'], ['Grep', 'agentes.verbo.busca'], ['Skill', 'agentes.verbo.habilidad'], ['AskUserQuestion', 'agentes.verbo.pregunta'],
   // Las del motor de TALOS (D-233).
   ['terminal', 'agentes.verbo.terminal'], ['leer', 'agentes.verbo.lee'], ['listar', 'agentes.verbo.mira'], ['buscar', 'agentes.verbo.busca'], ['escribir', 'agentes.verbo.escribe'], ['editar', 'agentes.verbo.cambia'], ['ver_imagen', 'agentes.verbo.mira']])
-const LO_QUE_IMPORTA = ['command', 'orden', 'file_path', 'notebook_path', 'ruta', 'pattern', 'patron', 'skill', 'pieza', 'conjunto', 'path']
+const LO_QUE_IMPORTA = ['command', 'orden', 'file_path', 'notebook_path', 'ruta', 'pattern', 'patron', 'skill', 'part', 'assembly', 'path']
 
 /** Una herramienta en una línea: qué hace y con qué. */
 export function lineaDeHerramienta(nombre: string, entrada: string): { verbo: string; que: string } {

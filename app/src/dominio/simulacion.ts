@@ -11,19 +11,19 @@ import { lista, miles, t, type ClaveSimple } from '../idioma/idioma.ts'
 export class ErrorSimulacion extends Error {}
 
 const TIPOS = new Map<string, ClaveSimple>([
-  ['elementos_finitos', 'sim.tipo.elementos_finitos'],
-  ['fluidos', 'sim.tipo.fluidos'],
-  ['calor', 'sim.tipo.calor'],
-  ['movimiento', 'sim.tipo.movimiento'],
-  ['vibracion', 'sim.tipo.vibracion'],
+  ['finite_elements', 'sim.tipo.elementos_finitos'],
+  ['fluids', 'sim.tipo.fluidos'],
+  ['heat', 'sim.tipo.calor'],
+  ['motion', 'sim.tipo.movimiento'],
+  ['vibration', 'sim.tipo.vibracion'],
 ])
 
 /** Qué dirá cada una, en una frase, para las que TALOS aún no calcula (clave del diccionario). */
 const QUE_DIRA = new Map<string, ClaveSimple>([
-  ['fluidos', 'hara.sim.fluidos'],
-  ['calor', 'hara.sim.calor'],
-  ['movimiento', 'hara.sim.movimiento'],
-  ['vibracion', 'hara.sim.vibracion'],
+  ['fluids', 'hara.sim.fluidos'],
+  ['heat', 'hara.sim.calor'],
+  ['motion', 'hara.sim.movimiento'],
+  ['vibration', 'hara.sim.vibracion'],
 ])
 export const queDira = (tipo: string): ClaveSimple => QUE_DIRA.get(tipo) ?? 'hara.sim.otra'
 

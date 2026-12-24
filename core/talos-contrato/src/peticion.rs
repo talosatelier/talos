@@ -1,5 +1,5 @@
-//! Petición que recibe `talos lanzar` (`talos-peticion/1`) y lo que el núcleo deja al trabajador
-//! (`talos-trabajo/1`). Ninguna de las dos está todavía en `contracts/`: ver `core/README.md`.
+//! Petición que recibe `talos submit` (`talos-request/1`) y lo que el núcleo deja al trabajador
+//! (`talos-job/1`). Ninguna de las dos está todavía en `contracts/`: ver `core/README.md`.
 
 use std::collections::BTreeMap;
 
@@ -9,28 +9,35 @@ use serde_json::{Map, Value};
 use crate::estricto;
 use crate::recibo::{Entrada, Umbral};
 
-pub const FORMATO_PETICION: &str = "talos-peticion/1";
-pub const FORMATO_TRABAJO: &str = "talos-trabajo/1";
-pub const FORMATO_PROGRESO: &str = "talos-progreso/1";
+pub const FORMATO_PETICION: &str = "talos-request/1";
+pub const FORMATO_TRABAJO: &str = "talos-job/1";
+pub const FORMATO_PROGRESO: &str = "talos-progress/1";
 
 /// Una entrada tal y como la pide quien lanza: el núcleo calcula su huella.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EntradaPedida {
+    #[serde(rename = "role")]
     pub papel: String,
+    #[serde(rename = "path")]
     pub ruta: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Peticion {
+    #[serde(rename = "format")]
     pub formato: String,
+    #[serde(rename = "command")]
     pub orden: String,
     #[serde(default)]
+    #[serde(rename = "inputs")]
     pub entradas: Vec<EntradaPedida>,
     #[serde(default)]
+    #[serde(rename = "thresholds")]
     pub umbrales: BTreeMap<String, Umbral>,
     #[serde(default)]
+    #[serde(rename = "parameters")]
     pub parametros: Map<String, Value>,
 }
 
@@ -38,14 +45,22 @@ pub struct Peticion {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Trabajo {
+    #[serde(rename = "format")]
     pub formato: String,
+    #[serde(rename = "job_id")]
     pub id_trabajo: String,
     /// Carpeta absoluta desde la que se lanzó: las rutas de `entradas` son relativas a ella.
+    #[serde(rename = "base_folder")]
     pub carpeta_base: String,
+    #[serde(rename = "command")]
     pub orden: String,
+    #[serde(rename = "command_version")]
     pub version_orden: String,
+    #[serde(rename = "inputs")]
     pub entradas: Vec<Entrada>,
+    #[serde(rename = "thresholds")]
     pub umbrales: BTreeMap<String, Umbral>,
+    #[serde(rename = "parameters")]
     pub parametros: Map<String, Value>,
 }
 
@@ -53,10 +68,14 @@ pub struct Trabajo {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Progreso {
+    #[serde(rename = "stage")]
     pub etapa: u64,
+    #[serde(rename = "total")]
     pub de: u64,
+    #[serde(rename = "text")]
     pub texto: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "time")]
     pub t: Option<String>,
 }
 
@@ -121,7 +140,7 @@ impl Peticion {
         })?;
         let mut peticion: Peticion = serde_json::from_str(texto).map_err(|e| {
             PeticionInvalida(format!(
-                "the request is not valid talos-peticion/1 JSON: {e}"
+                "the request is not valid talos-request/1 JSON: {e}"
             ))
         })?;
         // B6: sin claves repetidas en ningún nivel ni números con pérdida; `1`, `1.0` y `1e0` llegan como `1`.
@@ -158,9 +177,9 @@ impl Peticion {
                 )));
             }
         }
-        if let Some(k) = peticion.umbrales.keys().find(|k| k.starts_with("nucleo_")) {
+        if let Some(k) = peticion.umbrales.keys().find(|k| k.starts_with("core_")) {
             return Err(PeticionInvalida(format!(
-                "the threshold `{k}` starts with `nucleo_`: that prefix is for the limits the core sets"
+                "the threshold `{k}` starts with `core_`: that prefix is for the limits the core sets"
             )));
         }
         Ok(peticion)
@@ -174,7 +193,7 @@ mod pruebas {
     #[test]
     fn una_peticion_minima_se_lee_con_valores_por_defecto() {
         let p =
-            Peticion::leer(br#"{"formato":"talos-peticion/1","orden":"operacion_falsa"}"#).unwrap();
+            Peticion::leer(br#"{"format":"talos-request/1","command":"operacion_falsa"}"#).unwrap();
         assert!(p.entradas.is_empty() && p.umbrales.is_empty() && p.parametros.is_empty());
     }
 
@@ -183,21 +202,21 @@ mod pruebas {
         let casos: &[&[u8]] = &[
             b"",
             b"\x00\x7f\x80\xff",
-            br#"{"formato":"talos-peticion/1","orden":"operacion_fal"#,
-            br#"{"formato":"talos-peticion/1","orden":"operacion_falsa","sobra":1}"#,
-            br#"{"formato":"talos-peticion/2","orden":"operacion_falsa"}"#,
-            br#"{"formato":"talos-peticion/1","orden":"Operacion"}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","parametros":[]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","umbrales":{"a":{"valor":1,"origen":"intuicion"}}}"#,
+            br#"{"format":"talos-request/1","command":"operacion_fal"#,
+            br#"{"format":"talos-request/1","command":"operacion_falsa","excess":1}"#,
+            br#"{"format":"talos-request/2","command":"operacion_falsa"}"#,
+            br#"{"format":"talos-request/1","command":"Operacion"}"#,
+            br#"{"format":"talos-request/1","command":"x","parameters":[]}"#,
+            br#"{"format":"talos-request/1","command":"x","thresholds":{"a":{"value":1,"origin":"intuicion"}}}"#,
             br#"[]"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"/tmp/a.stl"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"C:\\a.stl"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"c:/a.stl"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"../a.stl"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"b/../../a"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"~/a.stl"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"file:a"}]}"#,
-            br#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"a\\b"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"/tmp/a.stl"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"C:\\a.stl"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"c:/a.stl"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"../a.stl"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"b/../../a"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"~/a.stl"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"file:a"}]}"#,
+            br#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"a\\b"}]}"#,
         ];
         for caso in casos {
             assert!(
@@ -210,7 +229,7 @@ mod pruebas {
 
     #[test]
     fn cada_byte_suelto_o_corte_de_una_peticion_valida_da_error_o_peticion_sin_panico() {
-        let buena = br#"{"formato":"talos-peticion/1","orden":"a","parametros":{"modo":"tarda","segundos":1}}"#;
+        let buena = br#"{"format":"talos-request/1","command":"a","parameters":{"mode":"tarda","seconds":1}}"#;
         for corte in 0..buena.len() {
             let _ = Peticion::leer(&buena[..corte]);
             for byte in [0x00u8, 0x7f, 0x80, 0xff] {
@@ -246,7 +265,7 @@ mod pruebas {
     #[test]
     fn las_rutas_relativas_de_las_entradas_se_aceptan() {
         let p = Peticion::leer(
-            r#"{"formato":"talos-peticion/1","orden":"x","entradas":[{"papel":"pieza","ruta":"probetas/ñ 1.stl"}]}"#
+            r#"{"format":"talos-request/1","command":"x","inputs":[{"role":"part","path":"probetas/ñ 1.stl"}]}"#
                 .as_bytes(),
         )
         .unwrap();
@@ -255,7 +274,7 @@ mod pruebas {
 
     #[test]
     fn nombres_y_versiones_siguen_los_patrones_del_esquema() {
-        assert!(es_nombre_valido("se_imprime") && es_nombre_valido("a") && es_nombre_valido("a1_"));
+        assert!(es_nombre_valido("prints") && es_nombre_valido("a") && es_nombre_valido("a1_"));
         assert!(
             !es_nombre_valido("")
                 && !es_nombre_valido("1a")

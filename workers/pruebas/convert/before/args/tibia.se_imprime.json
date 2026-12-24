@@ -1,0 +1,11 @@
+{
+ "piezas": [
+  "piezas/tibia.step"
+ ],
+ "proyecto": "proyecto.3mf",
+ "cambios": {
+  "sparse_infill_density": "100%",
+  "sparse_infill_pattern": "zig-zag",
+  "enable_support": "1"
+ }
+}

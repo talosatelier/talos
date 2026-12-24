@@ -1,0 +1,250 @@
+{
+  "format": "talos-cases/1",
+  "command": "simulate",
+  "note": "C4 (30-11-2026): the table runs against the operation, through the terminal and through MCP. The base request is that of the knee (test_parts/_simula.py, PETICION: assembly, the two STEP files, the datasheet of the XL330 and the two measurements of measure); each case changes its own things. The five cases that need the mass from the slicing (rodilla-sana, rodilla-brazo-largo, rodilla-justa, rodilla-a-menos-tension, todo-medido-sostiene) take it from a real slicing with Bambu Studio: without it they are left “NO CORRIDO” through the terminal and through MCP, and against the operation they run with the synthetic slicing. The test parts declared in C0 (conjunto_rodilla*.py) were those of fits: those of simulate are called simula_*.py.",
+  "cases": [
+    {
+      "id": "rodilla-sana",
+      "what_it_tests": "The knee with its 100 g foot at 42 mm: MuJoCo loads it, the mass is the sum and the servo holds with margin; to review because the datasheet of the XL330 is not measured",
+      "test_part": "test_parts/simula_rodilla.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "enough_torque_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "todo-medido-sostiene",
+      "what_it_tests": "With a test datasheet with everything “measured” and the mass of each screw declared, the motors hold the pose and it passes",
+      "test_part": "test_parts/simula_rodilla_todo_medido.py",
+      "request": {},
+      "expected": {
+        "verdict": "passes",
+        "code": "enough_torque",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-brazo-largo",
+      "what_it_tests": "With the load too far away the servo does not hold, and the receipt says how much is missing",
+      "test_part": "test_parts/simula_rodilla_brazo_largo.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "not_enough_torque",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-justa",
+      "what_it_tests": "The motors hold the pose with less margin than asked for",
+      "test_part": "test_parts/simula_rodilla_justa.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "low_torque_margin",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-a-menos-tension",
+      "what_it_tests": "The same assembly at 3.7 V uses the torque of that voltage and no longer holds",
+      "test_part": "test_parts/simula_rodilla_justa.py",
+      "request": {
+        "voltage_v": 3.7
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "not_enough_torque",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-pieza-sin-masa",
+      "what_it_tests": "A measurement without slicing gives no mass: it is rejected, not estimated",
+      "test_part": "test_parts/simula_rodilla_medida_sin_masa.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "part_without_mass",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "rodilla-medida-ajena",
+      "what_it_tests": "The `measure` receipt of another solid",
+      "test_part": "test_parts/simula_rodilla_medida_ajena.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "measure_receipt_of_another_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "dos-piezas-sin-junta",
+      "what_it_tests": "An assembly without joints",
+      "test_part": "test_parts/simula_dos_piezas.py",
+      "request": {
+        "solids": [
+          "parts/base.step",
+          "parts/tapa.step"
+        ],
+        "datasheets": [],
+        "measure_receipts": [
+          "medidas/base.measure.json",
+          "medidas/tapa.measure.json"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "no_joints",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "rodilla-sin-base",
+      "what_it_tests": "Without a body fixed to the world",
+      "test_part": "test_parts/simula_rodilla_sin_base.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_assembly",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "rodilla-ficha-sin-par",
+      "what_it_tests": "The actuator of the joint is a datasheet without torque",
+      "test_part": "test_parts/simula_rodilla_ficha_sin_par.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "datasheet_without_actuator",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "solido-sin-pasar",
+      "what_it_tests": "The assembly names a STEP that does not come in `solids`",
+      "test_part": "test_parts/simula_rodilla_falta_solido.py",
+      "request": {
+        "solids": [
+          "parts/muslo.step"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "reference_without_input",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "pata-en-cadena",
+      "what_it_tests": "Two joints in series with the knee bent at zero: the hip needs more with the knee stretched (0.1 kg · g · 0.072 m ≈ 0.0706 N·m against 0.12 N·m of stall torque, 1.7×), and simulate finds it",
+      "test_part": "test_parts/simula_pata_cadena.py",
+      "request": {
+        "solids": [
+          "parts/pata_pelvis.step",
+          "parts/pata_muslo.step",
+          "parts/pata_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_prueba.json"
+        ],
+        "measure_receipts": [
+          "medidas/pata_pelvis.measure.json",
+          "medidas/pata_muslo.measure.json",
+          "medidas/pata_tibia.measure.json"
+        ]
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "low_torque_margin",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "pata-dos-servos",
+      "what_it_tests": "The leg with the hip servo the other way round: the hip, stretched and horizontal, needs g·Σ m·x of everything that hangs from it (0.0886 N·m; the 100 g load at 84 mm, 0.08238) and the knee that of the tibia (0.0413 N·m); the test servo gives 0.5 N·m and everything is measured: it holds with 5.64×",
+      "test_part": "test_parts/simula_pata_dos_servos.py",
+      "request": {
+        "solids": [
+          "parts/pata2_cadera.step",
+          "parts/pata2_muslo.step",
+          "parts/pata2_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_pata.json"
+        ],
+        "measure_receipts": [
+          "medidas/pata2_cadera.measure.json",
+          "medidas/pata2_muslo.measure.json",
+          "medidas/pata2_tibia.measure.json"
+        ]
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "enough_torque",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "margen-de-quien-pide",
+      "what_it_tests": "The chain leg, which with the default margin (2×) is just short with 1.7×, is no longer so with the 1.5× margin set by whoever asks, and the step as well (2.5°): the short receipt says so. It is still to review because of its four servo sides without connections",
+      "test_part": "test_parts/simula_pata_cadena.py",
+      "request": {
+        "solids": [
+          "parts/pata_pelvis.step",
+          "parts/pata_muslo.step",
+          "parts/pata_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_prueba.json"
+        ],
+        "measure_receipts": [
+          "medidas/pata_pelvis.measure.json",
+          "medidas/pata_muslo.measure.json",
+          "medidas/pata_tibia.measure.json"
+        ],
+        "min_margin": 1.5,
+        "step_deg": 2.5
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "enough_torque_unverified",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "medida-retocada",
+      "what_it_tests": "The `measure` receipt with its mass changed by hand does not get to be simulated (D-140)",
+      "test_part": "test_parts/simula_pata_cadena.py",
+      "request": {
+        "solids": [
+          "parts/pata_pelvis.step",
+          "parts/pata_muslo.step",
+          "parts/pata_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_prueba.json"
+        ],
+        "measure_receipts": [
+          "medidas/pata_pelvis.measure.json",
+          "medidas/pata_muslo.measure.json",
+          "medidas/pata_tibia.measure.json"
+        ]
+      },
+      "edits": {
+        "medidas/pata_tibia.measure.json": {
+          "data.mass.value_g": 0.1
+        }
+      },
+      "expected": {
+        "error": "edited_receipt",
+        "exit_code": 3
+      }
+    }
+  ]
+}

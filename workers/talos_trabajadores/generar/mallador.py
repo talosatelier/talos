@@ -43,10 +43,10 @@ def version(exe: str) -> str:
     try:
         p = subprocess.run([exe, "-version"], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError) as e:
-        raise Aparte("sin_gmsh", f"gmsh does not start ({type(e).__name__}).") from None
+        raise Aparte("no_gmsh", f"gmsh does not start ({type(e).__name__}).") from None
     x = (p.stdout + p.stderr).strip().splitlines()
     if p.returncode != 0 or not x or not x[-1][:1].isdigit():
-        raise Aparte("sin_gmsh", "gmsh does not start: it does not reply with its version.")
+        raise Aparte("no_gmsh", "gmsh does not start: it does not reply with its version.")
     return x[-1].strip()
 
 
@@ -70,7 +70,7 @@ def morir_con_el_padre():
 
 def guion(h: float, finas: list, vuelta: int = VUELTA) -> str:
     lineas = ['SetFactory("OpenCASCADE");', 'Geometry.OCCTargetUnit = "MM";', 'v() = ShapeFromFile("pieza.step");',
-              'Physical Volume("pieza") = v();', f"Mesh.MeshSizeMax = {h:.6g};", f"Mesh.MeshSizeMin = {h / 8:.6g};",
+              'Physical Volume("part") = v();', f"Mesh.MeshSizeMax = {h:.6g};", f"Mesh.MeshSizeMin = {h / 8:.6g};",
               f"Mesh.MeshSizeFromCurvature = {vuelta};", "Mesh.MshFileVersion = 2.2;", "Mesh.SaveAll = 0;",
               "Mesh.Binary = 0;", "General.NumThreads = 1;"]
     for i, f in enumerate(finas, 1):
@@ -94,7 +94,7 @@ def mallar(exe: str, carpeta: Path, h: float, finas: list, nombre: str) -> tuple
             return puntos, tetraedros, h
         h *= max(1.2, (len(tetraedros) / (0.8 * TETRAEDROS_MAX)) ** (1 / 3))
         finas = [Fina(f.centro, f.eje, f.medio_largo, f.radio, f.h * 1.3) for f in finas]
-    raise Aparte("demasiado_detalle", "The part has too much fine detail to calculate it on this computer.")
+    raise Aparte("too_much_detail", "The part has too much fine detail to calculate it on this computer.")
 
 
 def _una(exe: str, carpeta: Path, h: float, finas: list, vuelta: int, nombre: str) -> tuple:
@@ -107,11 +107,11 @@ def _una(exe: str, carpeta: Path, h: float, finas: list, vuelta: int, nombre: st
             p = subprocess.Popen([exe, "-3", geo.name, "-o", msh.name, "-v", "2"], cwd=carpeta, env=entorno, stdout=f,
                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, preexec_fn=morir_con_el_padre)
         except OSError as e:
-            raise Aparte("sin_gmsh", f"gmsh does not start ({e.strerror}).") from None
+            raise Aparte("no_gmsh", f"gmsh does not start ({e.strerror}).") from None
         try:
             rc = p.wait(timeout=PLAZO_S)
         except subprocess.TimeoutExpired:
-            raise Aparte("malla_tarda", "The mesh does not finish: the part has too much fine detail.") from None
+            raise Aparte("mesh_too_slow", "The mesh does not finish: the part has too much fine detail.") from None
         finally:
             if p.poll() is None:
                 p.kill()
@@ -119,7 +119,7 @@ def _una(exe: str, carpeta: Path, h: float, finas: list, vuelta: int, nombre: st
     if rc != 0 or not msh.is_file():
         resto = diario.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-3:]
         print(f"gmsh exited with {rc}: " + " | ".join(resto), file=sys.stderr)
-        raise Aparte("sin_malla", "gmsh could not make the mesh of this part.")
+        raise Aparte("no_mesh", "gmsh could not make the mesh of this part.")
     leido = leer_msh(msh.read_text(encoding="ascii"))
     msh.unlink()
     return leido
@@ -131,15 +131,15 @@ def leer_msh(texto: str) -> tuple:
         a = texto.find(f"${nombre}\n")
         b = texto.find(f"$End{nombre}", a)
         if a < 0 or b < 0:
-            raise Aparte("sin_malla", "The gmsh mesh cannot be read.")
+            raise Aparte("no_mesh", "The gmsh mesh cannot be read.")
         return np.array(texto[a + len(nombre) + 2:b].split(), dtype=float)
     n, e = bloque("Nodes"), bloque("Elements")
     if len(n) < 1 or len(n) != 1 + 4 * int(n[0]) or len(e) < 1 or len(e) != 1 + 9 * int(e[0]) or int(e[0]) == 0:
-        raise Aparte("sin_malla", "gmsh could not fill the part with tetrahedra.")
+        raise Aparte("no_mesh", "gmsh could not fill the part with tetrahedra.")
     n = n[1:].reshape(-1, 4)
     e = e[1:].reshape(-1, 9).astype(np.int64)
     if not (e[:, 1] == 4).all():
-        raise Aparte("sin_malla", "The gmsh mesh cannot be read.")
+        raise Aparte("no_mesh", "The gmsh mesh cannot be read.")
     sitio = np.full(int(n[:, 0].max()) + 1, -1, dtype=np.int64)
     sitio[n[:, 0].astype(np.int64)] = np.arange(len(n))
     t = sitio[e[:, 5:]]

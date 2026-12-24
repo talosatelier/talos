@@ -1,13 +1,13 @@
-//! La tabla de casos de `aguanta` (`contracts/casos/aguanta.json`) por las dos caras con el trabajador de verdad
-//! (D-007): `talos aguanta … --hasta-acabar` y `talos-mcp`, con `workers/ejecutores.ejemplo.json`. Lo común
+//! La tabla de casos de `holds` (`contracts/cases/holds.json`) por las dos caras con el trabajador de verdad
+//! (D-007): `talos holds … --until-done` y `talos-mcp`, con `workers/ejecutores.ejemplo.json`. Lo común
 //! (carpetas, entorno, «NO CORRIDO» sin Bambu Studio, resumen a stderr) está en `con_trabajadores`, el mismo camino
 //! que las tablas de `se_imprime`, `medir`, `encaja` y `simula`.
 //!
-//! La base de cada caso: lo que deja `<python> test_parts/<probeta>.py --salida <base>` (sin auxiliares): el conjunto,
+//! La base de cada caso: lo que deja `<python> test_parts/<test_part>.py --output <base>` (sin auxiliares): el conjunto,
 //! sus STEP, la ficha del servo, los recibos de `se_imprime` y de `medir` de sus piezas y el fichero de cargas de
 //! `simula` corrido sobre ellos. La petición base es la de la rodilla (`test_parts/_aguanta.py`, `PETICION`); cada caso
 //! cambia lo suyo. La probeta que lamina de verdad (`AGUANTA_LAMINAN` en `test_parts/__init__.py`, el caso
-//! `rodilla-sana`) necesita Bambu Studio: sin él no deja impresiones, medidas ni cargas, lo dice en `no_generados` y
+//! `rodilla-sana`) necesita Bambu Studio: sin él no deja impresiones, medidas ni cargas, lo dice en `not_generated` y
 //! su caso queda «NO CORRIDO».
 
 mod comun;
@@ -26,18 +26,18 @@ const TOPE_TOTAL: Duration = Duration::from_secs(30 * 60);
 #[test]
 fn la_tabla_de_casos_de_aguanta_da_lo_que_espera_por_terminal_y_por_mcp() {
     con_trabajadores::correr(con_trabajadores::Tabla {
-        orden: "aguanta",
+        orden: "holds",
         importa: "import talos_trabajadores, cadquery, jsonschema, numpy, mujoco, trimesh, shapely",
         auxiliares: None,
         campo_probeta: None,
         peticion_base: json!({
-            "conjunto": "conjunto.json",
-            "solidos": ["piezas/muslo.step", "piezas/tibia.step"],
-            "fichas": ["fichas/xl330-m288-t.json"],
-            "medidas": ["medidas/muslo.medir.json", "medidas/tibia.medir.json"],
-            "impresiones": ["recibos/muslo.se_imprime.json", "recibos/tibia.se_imprime.json"],
-            "cargas": "cargas.json",
-            "simulacion": "recibos/simula.json"
+            "assembly": "assembly.json",
+            "solids": ["parts/muslo.step", "parts/tibia.step"],
+            "datasheets": ["datasheets/xl330-m288-t.json"],
+            "measure_receipts": ["medidas/muslo.measure.json", "medidas/tibia.measure.json"],
+            "print_receipts": ["receipts/muslo.prints.json", "receipts/tibia.prints.json"],
+            "loads": "loads.json",
+            "simulate_receipt": "receipts/simulate.json"
         }),
         por_caso: POR_CASO,
         tope_total: TOPE_TOTAL,

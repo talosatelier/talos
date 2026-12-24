@@ -28,7 +28,7 @@ import { idiomaDelEquipo } from './idioma.ts'
 // Hasta leer los ajustes (`prepararEspacio`), los avisos van en el idioma del sistema.
 ponerIdioma(idiomaDelEquipo())
 
-// `TALOS.AppImage preparar`, `talos revisar`… (D-149): lo atiende el `talos` de los recursos, en esta terminal, y se sale
+// `TALOS.AppImage setup`, `talos doctor`… (D-149): lo atiende el `talos` de los recursos, en esta terminal, y se sale
 // con su código antes de nada más, también sin pantalla.
 const orden = ordenDeTerminal(process.argv, app.isPackaged)
 if (orden) {
@@ -37,7 +37,7 @@ if (orden) {
   app.exit(r.status ?? 1)
 }
 
-// `TALOS.AppImage --perfil-apparmor` (la orden que da el aviso de «sin aislamiento») escribe el perfil para su ruta y
+// `TALOS.AppImage --apparmor-profile` (la orden que da el aviso de «sin aislamiento») escribe el perfil para su ruta y
 // sale antes de nada más: sin ventana, sin carpeta de datos ni cerrojo de una sola instancia. app.exit() aquí corta ya.
 // Con la salida cerrada (`>&-`) o la tubería ya cerrada (`| true`) escribir falla: se dice en una línea y se sale con 1,
 // sin excepción (que con pantalla sería una ventana de «JavaScript error»).
@@ -67,7 +67,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 const opciones = leerOpciones(process.argv.slice(1), process.env)
-// Empaquetada (AppImage o .deb) y sin --servidor ni TALOS_VENTANA_BIN: el servicio que va en sus recursos.
+// Empaquetada (AppImage o .deb) y sin --server ni TALOS_APP_BIN: el servicio que va en sus recursos.
 const servicio = elegirServicio(opciones.servidor, app.isPackaged, process.resourcesPath ?? '')
 opciones.servidor = servicio?.ruta ?? null
 const servicioPropio = servicio?.deLaApp === true
@@ -77,7 +77,7 @@ const servicioPropio = servicio?.deLaApp === true
 // electron/) no se mira nada.
 const quitaAislamiento = app.isPackaged ? queQuitaElAislamiento((b) => app.commandLine.hasSwitch(b), process.argv, process.env) : []
 // Por qué no pasó la comprobación en positivo, si esta app es la que otra lanzó solo para decirlo (`salirSinAislamiento`).
-const VARIABLE_AVISO = 'TALOS_VENTANA_AVISO_AISLAMIENTO'
+const VARIABLE_AVISO = 'TALOS_APP_ISOLATION_WARNING'
 const motivoDeOtra = (app.isPackaged && process.env[VARIABLE_AVISO]) || null
 const sinAislamiento = motivoDeOtra !== null || quitaAislamiento.length > 0
 const conPantalla = !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
@@ -96,12 +96,12 @@ if (avisoDeEntrada) {
 const DIR_PAGINA = resolve(__dirname, '..', 'pagina')
 const ICONO = join(__dirname, 'talos-icono.jpeg')
 const MAX_REARRANQUES = 3
-/** Solo cuando se lanza para pruebas (TALOS_VENTANA_PRUEBAS=1) se deja inspeccionar el proceso y el visor. */
-const PRUEBAS = process.env.TALOS_VENTANA_PRUEBAS === '1'
-/** Cuánto se espera a que el servicio diga que está listo. En pruebas se puede acortar (TALOS_VENTANA_ESPERA_MS). */
-const ESPERA_ARRANQUE_MS = PRUEBAS && Number(process.env.TALOS_VENTANA_ESPERA_MS) > 0 ? Number(process.env.TALOS_VENTANA_ESPERA_MS) : 20_000
-/** Lo que se deja a la página tras una caída antes de rearrancar. En pruebas se puede alargar (TALOS_VENTANA_REARRANQUE_MS). */
-const ESPERA_REARRANQUE_MS = PRUEBAS && Number(process.env.TALOS_VENTANA_REARRANQUE_MS) > 0 ? Number(process.env.TALOS_VENTANA_REARRANQUE_MS) : 1500
+/** Solo cuando se lanza para pruebas (TALOS_APP_TESTS=1) se deja inspeccionar el proceso y el visor. */
+const PRUEBAS = process.env.TALOS_APP_TESTS === '1'
+/** Cuánto se espera a que el servicio diga que está listo. En pruebas se puede acortar (TALOS_APP_WAIT_MS). */
+const ESPERA_ARRANQUE_MS = PRUEBAS && Number(process.env.TALOS_APP_WAIT_MS) > 0 ? Number(process.env.TALOS_APP_WAIT_MS) : 20_000
+/** Lo que se deja a la página tras una caída antes de rearrancar. En pruebas se puede alargar (TALOS_APP_RESTART_MS). */
+const ESPERA_REARRANQUE_MS = PRUEBAS && Number(process.env.TALOS_APP_RESTART_MS) > 0 ? Number(process.env.TALOS_APP_RESTART_MS) : 1500
 
 interface Fallo {
   codigo: 'sin_proyecto' | 'sin_programa' | 'no_arranca' | 'se_cayo'
@@ -167,6 +167,7 @@ const espacio = prepararEspacio({
   actual: () => ({ proyecto: opciones.proyecto ? resolve(opciones.proyecto) : null, estado: opciones.estado ? resolve(opciones.estado) : null }),
   deLaPagina: (e) => deLaPagina(e),
   estadoDeSerie: () => estadoDeSerie(process.env, homedir()),
+  programas: () => programas(),
   pararTodos: async () => {
     turno++
     // Primero la página se va a «arrancando…» (deja de hablar con el servicio viejo: nada a medias que falle en ella).
@@ -187,7 +188,7 @@ const espacio = prepararEspacio({
 }, datosDelAviso)
 
 /** Genera simulaciones (un programa aparte, uno cada vez): su canal con la página y su cierre los lleva él. */
-/** Se mira cada vez que hace falta: «talos preparar» se puede hacer con la app abierta. */
+/** Se mira cada vez que hace falta: «talos setup» se puede hacer con la app abierta. */
 const programas = () => buscarProgramas({ env: process.env, home: homedir(), empaquetada: app.isPackaged, recursos: process.resourcesPath ?? '', repo: resolve(__dirname, '..', '..', '..') })
 /** La elegida o, sin ninguna, la de serie: la misma que usan `talos` y `talos-mcp`. */
 const carpetaDeEstado = () => (opciones.estado ? resolve(opciones.estado) : estadoDeSerie(process.env, homedir()))
@@ -209,7 +210,7 @@ function salirTrasAviso(): void {
 }
 
 // Una sola instancia por carpeta de datos (el cerrojo de Chromium vive en ella: ya está fijada en prepararEspacio).
-// La segunda no abre ventana ni arranca nada: le pasa su --proyecto (y --estado) a la primera y sale.
+// La segunda no abre ventana ni arranca nada: le pasa su --project (y --state) a la primera y sale.
 // Con la carpeta de datos de solo lectura no se puede poner el cerrojo (y `requestSingleInstanceLock` dice que no como
 // si hubiera otra): entonces no hay cerrojo, se arranca igual y se dice en el registro (los ajustes ya dirán que no se
 // pueden guardar).
@@ -258,9 +259,9 @@ function arrancarServidor(): Promise<void> {
     fallo = { codigo: 'sin_programa', texto: t('principal.sinPrograma') }
     return Promise.resolve()
   }
-  const args = ['--proyecto', resolve(opciones.proyecto)]
-  if (opciones.estado) args.push('--estado', resolve(opciones.estado))
-  args.push('--origen', ORIGEN_PAGINA)
+  const args = ['--project', resolve(opciones.proyecto)]
+  if (opciones.estado) args.push('--state', resolve(opciones.estado))
+  args.push('--origin', ORIGEN_PAGINA)
   return new Promise((listo) => {
     let hecho = false
     let stderr = ''

@@ -1,4 +1,4 @@
-"""`exportar --formato usd --base-libre`: el mismo robot sin sujetar. Se compara con el `robot.xml` de MuJoCo del mismo conjunto, que
+"""`exportar --format usd --free-base`: el mismo robot sin sujetar. Se compara con el `robot.xml` de MuJoCo del mismo conjunto, que
 sale de otro código y con la base fija: movidas las juntas igual, cada cuerpo queda en el mismo sitio respecto a los demás."""
 
 from __future__ import annotations
@@ -44,11 +44,11 @@ def movido(u: Usado, base: str, grados: dict) -> dict:
 
 
 class ConLibre(ConUsd):
-    def exportar_libre(self, f: dict | None = None, opciones: dict | None = None, id_: str = "conjunto_usd_libre", **mas) -> Usado:
+    def exportar_libre(self, f: dict | None = None, opciones: dict | None = None, id_: str = "assembly_usd_free", **mas) -> Usado:
         carpeta = self.hacer(f, False, "usd", opciones or LIBRE, **mas)
         self.assertEqual(id_, carpeta.name)
         u = Usado(abrir(carpeta / "robot.usdc"))
-        u.carpeta, u.json = carpeta, json.loads((carpeta / "exportado.json").read_text(encoding="utf-8"))
+        u.carpeta, u.json = carpeta, json.loads((carpeta / "export.json").read_text(encoding="utf-8"))
         return u
 
     def como_en_mujoco(self, u: Usado, e, base: str):
@@ -76,10 +76,10 @@ class BaseLibre(ConLibre):
         self.assertEqual("pie_i", u.nombre(x.primPath))
         self.assertTrue(u.etapa.GetPrimAtPath(x.primPath).HasAPI(UsdPhysics.RigidBodyAPI))
         self.assertFalse(u.etapa.GetDefaultPrim().HasAPI(UsdPhysics.ArticulationRootAPI))
-        self.assertEqual({"cuerpo": "pie_i", "prim": "pie_i", "libre": True}, {k: u.json["base"][k] for k in ("cuerpo", "prim", "libre")})
+        self.assertEqual({"body": "pie_i", "prim": "pie_i", "free": True}, {k: u.json["base"][k] for k in ("body", "prim", "free")})
 
     def test_es_el_mismo_robot_que_en_mujoco(self):
-        for como, f in (("bípedo", bipedo()), ("pata torcida", cambiado("pata", lambda c: c.update(gravedad=[1, -2, 0.5])))):
+        for como, f in (("bípedo", bipedo()), ("pata torcida", cambiado("pata", lambda c: c.update(gravity=[1, -2, 0.5])))):
             with self.subTest(como):
                 e = self.exportar(f)
                 u = self.exportar_libre()
@@ -110,15 +110,15 @@ class BaseLibre(ConLibre):
         u = self.exportar_libre(ficheros("rodilla"))
         reducidas = 0
         for n in u.cuerpos:
-            visto, choca = u.formas(n, "visual"), u.formas(n, "choque")
-            for pieza in [p for p in u.json["piezas"] if p["cuerpo"] == n]:
+            visto, choca = u.formas(n, "visual"), u.formas(n, "collision")
+            for pieza in [p for p in u.json["parts"] if p["body"] == n]:
                 v, c = u.puntos(visto[pieza["id"]]), u.puntos(choca[pieza["id"]])
                 self.assertLessEqual(len(c), libre.VERTICES)
                 self.assertTrue({tuple(x) for x in c} <= {tuple(x) for x in v})
                 planos = ConvexHull(c).equations
                 corto = float((v @ planos[:, :3].T + planos[:, 3]).max()) * 1000
-                self.assertLessEqual(corto, pieza["envolvente_corta_mm"] + 1e-3)
-                self.assertLess(pieza["envolvente_corta_mm"], 0.3)
+                self.assertLessEqual(corto, pieza["hull_shortfall_mm"] + 1e-3)
+                self.assertLess(pieza["hull_shortfall_mm"], 0.3)
                 reducidas += len(ConvexHull(v).vertices) > libre.VERTICES
         self.assertGreater(reducidas, 0, "ninguna pieza tenía más de 64: esta prueba no mira nada")
 
@@ -127,7 +127,7 @@ class BaseLibre(ConLibre):
         fija, suelta = self.exportar_usd(bipedo()), self.exportar_libre()
         donde = lambda u, prim: np.array(UsdGeom.Xformable(prim).GetLocalTransformation())[3, :3]  # noqa: E731
         robot = suelta.etapa.GetDefaultPrim()
-        np.testing.assert_allclose(donde(suelta, robot), suelta.json["base"]["origen_m"], atol=1e-12)
+        np.testing.assert_allclose(donde(suelta, robot), suelta.json["base"]["origin_m"], atol=1e-12)
         np.testing.assert_array_equal(donde(suelta, robot.GetChild(suelta.json["base"]["prim"])), 0)
         self.assertFalse(fija.etapa.GetDefaultPrim().GetAttribute("xformOp:translate"))
 
@@ -156,29 +156,29 @@ class BaseLibre(ConLibre):
             return (box.edges().fillet(1) if z1 - z0 < 5 else box.edges("|Z").fillet(3.99)).val()
 
         def open_legs(c):
-            for p, degrees in zip(c["piezas"], (0, -6, 0, 6, 0), strict=True):
+            for p, degrees in zip(c["parts"], (0, -6, 0, 6, 0), strict=True):
                 if degrees:
-                    p["colocacion"]["giro"] = {"eje": [1, 0.4, 0], "grados": degrees}
+                    p["placement"]["rotation"] = {"axis": [1, 0.4, 0], "degrees": degrees}
         with mock.patch.object(SO, "caja", rounded), mock.patch.dict(BIPEDO, pie_i=(-3, 12, 0, 3, 18, 3), pie_d=(-3, -18, 0, 3, -12, 3)):
             u = self.exportar_libre(bipedo(open_legs))
-        short = {p["id"]: p["envolvente_corta_mm"] for p in u.json["piezas"]}
+        short = {p["id"]: p["hull_shortfall_mm"] for p in u.json["parts"]}
         self.assertGreater(short["pie_i"], 0.01)
         self.assertLess(max(short.values()), 0.15)
 
     def test_solo_en_usd(self):
         with self.assertRaises(PeticionMala) as e:
             self.hacer(bipedo(), False, "mjcf", LIBRE)
-        self.assertIn("--formato usd", e.exception.texto)
+        self.assertIn("--format usd", e.exception.texto)
 
     def test_no_pisa_la_de_la_base_fija_y_lo_dice_en_su_json(self):
         fija = self.exportar_usd(bipedo())
         suelta = self.exportar_libre()
         self.assertTrue((fija.carpeta / "robot.usdc").exists())
-        self.assertIn("the base, fixed to the world", fija.json["supuestos"])
-        self.assertNotIn("the base, fixed to the world", suelta.json["supuestos"])
+        self.assertIn("the base, fixed to the world", fija.json["assumptions"])
+        self.assertNotIn("the base, fixed to the world", suelta.json["assumptions"])
         self.assertNotIn("base", fija.json)
-        self.assertTrue(any("the ground" in x for x in suelta.json["no_cubre"]))
-        [probado] = [x for x in suelta.json["no_cubre"] if x.startswith("the simulators:")]
+        self.assertTrue(any("the ground" in x for x in suelta.json["does_not_cover"]))
+        [probado] = [x for x in suelta.json["does_not_cover"] if x.startswith("the simulators:")]
         self.assertIn("in Isaac Lab 3.0.0 (with Newton), on the CPU; in Isaac Sim, it was not", probado)
 
     def test_el_paso_de_tiempo_vale_con_la_base_suelta(self):
@@ -187,10 +187,10 @@ class BaseLibre(ConLibre):
         espec = mj.MjSpec.from_file(str(e.carpeta / "robot.xml"))
         espec.body("pelvis").add_freejoint()
         suelto = espec.compile()
-        self.assertLess(u.json["paso"]["s"], e.json["paso"]["s"] / 5)
-        self.assertLessEqual(u.json["paso"]["s"] * paso.frecuencia(suelto), paso.FRECUENCIA_POR_PASO)
+        self.assertLess(u.json["step"]["s"], e.json["step"]["s"] / 5)
+        self.assertLessEqual(u.json["step"]["s"] * paso.frecuencia(suelto), paso.FRECUENCIA_POR_PASO)
         with self.assertRaisesRegex(Fallo, "the time step"):     # y el juez no da por bueno el de la base fija
-            juez.ritmo_suelto(e.carpeta / "robot.xml", e.json["paso"]["s"])
+            juez.ritmo_suelto(e.carpeta / "robot.xml", e.json["step"]["s"])
 
 
 class Ligera(unittest.TestCase):

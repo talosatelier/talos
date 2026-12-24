@@ -1,4 +1,4 @@
-"""`talos exportar`, la orden de terminal (core/talos/src/exportar.rs), con este programa de verdad: lo mismo que deja él, en
+"""`talos export`, la orden de terminal (core/talos/src/exportar.rs), con este programa de verdad: lo mismo que deja él, en
 llano y con su código de salida; y parada a medias. Lo que hace con cada respuesta rara, con un programa de mentira, está en
 core/talos/tests/exportar.rs. Necesita el binario `talos`, como se_imprime/test_ejecutor.py."""
 
@@ -26,15 +26,15 @@ class Terminal(ConProyecto):
     def setUp(self):
         super().setUp()
         self.poner(ficheros("rodilla"))
-        self.todas, self.tmp = self.p / "exportado", self.t / "tmp"
+        self.todas, self.tmp = self.p / "exported", self.t / "tmp"
         self.tmp.mkdir()
 
     def lanzar(self, *mas, **entorno) -> subprocess.Popen:
         """Desde la carpeta del proyecto, como quien está trabajando en él."""
-        return subprocess.Popen([str(binario()), "exportar", ".", "conjunto", *mas], cwd=self.p, text=True,
+        return subprocess.Popen([str(binario()), "export", ".", "assembly", *mas], cwd=self.p, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 env={**os.environ, "PATH": f"{bin_del_entorno()}:{os.environ['PATH']}",
-                                     "TALOS_EJECUTORES": str(EJEMPLO), "TMPDIR": str(self.tmp), **entorno})
+                                     "TALOS_EXECUTORS": str(EJEMPLO), "TMPDIR": str(self.tmp), **entorno})
 
     def correr(self, *mas, **entorno) -> tuple:
         p = self.lanzar(*mas, **entorno)
@@ -47,12 +47,12 @@ class Terminal(ConProyecto):
     def test_deja_lo_mismo_que_el_programa_y_lo_que_dice_para_abrirlo_vale(self):
         rc, out, err = self.correr()
         self.assertEqual(0, rc, err)
-        self.assertIn(str(self.todas / "conjunto_mjcf"), out)
+        self.assertIn(str(self.todas / "assembly_mjcf"), out)
         self.assertIn("Loads: Included, as in TALOS's “Stands” check: pie (100 g)", out)
         self.assertIn("it is not a check", out)
         self.assertEqual(5, len(err.splitlines()), err)                 # una línea por fase, y nada del ruido de las bibliotecas
         de_la_orden = self.bytes_de(self.todas)
-        self.assertEqual("conjunto_mjcf", self.exportar().carpeta.name)
+        self.assertEqual("assembly_mjcf", self.exportar().carpeta.name)
         self.assertEqual(self.bytes_de(self.todas), de_la_orden)
         # la línea que dice para abrirlo: su Python tiene el visor de MuJoCo, y ese fichero está
         [linea] = [x for x in out.splitlines() if "mujoco.viewer" in x]
@@ -79,30 +79,30 @@ class Terminal(ConProyecto):
         self.assertIn("could not initialize GLFW", p.stdout + p.stderr)            # it reached the viewer; only the screen is missing
 
     def test_en_usd_y_sin_cargas(self):
-        rc, out, err = self.correr("--formato", "usd", "--sin-cargas")
+        rc, out, err = self.correr("--format", "usd", "--without-payloads")
         self.assertEqual(0, rc, err)
         self.assertIn("Isaac Sim", out)
-        x = json.loads((self.todas / "conjunto_usd" / "exportado.json").read_text(encoding="utf-8"))
-        self.assertEqual(("robot.usdc", False), (x["fichero"], x["cargas"]["dentro"]))
+        x = json.loads((self.todas / "assembly_usd" / "export.json").read_text(encoding="utf-8"))
+        self.assertEqual(("robot.usdc", False), (x["file"], x["payloads"]["inside"]))
 
     def test_sin_el_recibo_de_simula_sale_con_2_y_dice_que_pasar(self):
         (self.p / SIMULA).unlink()
         rc, out, err = self.correr()
         self.assertEqual((2, ""), (rc, out))
         self.assertIn("First run “Stands”", err)
-        self.assertIn("talos simula", err)
+        self.assertIn("talos simulate", err)
         self.assertFalse(self.todas.exists())
 
     def test_un_formato_que_no_hay_es_mal_uso(self):
-        rc, out, _ = self.correr("--formato", "urdf", "--json")
-        self.assertEqual((3, "peticion_mala"), (rc, json.loads(out)["fallo"]["codigo"]))
+        rc, out, _ = self.correr("--format", "urdf", "--json")
+        self.assertEqual((3, "bad_request"), (rc, json.loads(out)["failure"]["code"]))
 
     def test_parada_a_medias_no_deja_ni_ficheros_ni_procesos(self):
-        for senal, en in ((signal.SIGINT, "leyendo"), (signal.SIGINT, "mallando"), (signal.SIGTERM, "comprobando")):
+        for senal, en in ((signal.SIGINT, "reading"), (signal.SIGINT, "meshing"), (signal.SIGTERM, "checking")):
             with self.subTest(en):
                 p = self.lanzar("--json")
                 for linea in p.stdout:
-                    if json.loads(linea).get("fase") == en:
+                    if json.loads(linea).get("phase") == en:
                         p.send_signal(senal)
                         break
                 out, err = p.communicate(timeout=60)

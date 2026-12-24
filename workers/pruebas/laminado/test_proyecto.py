@@ -72,7 +72,7 @@ class Cambios(unittest.TestCase):
         nuevo, det = P.aplicar_cambios(cfg, {"sparse_infill_speed": "200"})
         self.assertEqual(nuevo["sparse_infill_speed"], ["200", "200"])
         self.assertEqual(cfg["sparse_infill_speed"], ["270", "370"])
-        self.assertEqual(det, {"sparse_infill_speed": {"proyecto": ["270", "370"], "nuevo": ["200", "200"]}})
+        self.assertEqual(det, {"sparse_infill_speed": {"project": ["270", "370"], "new": ["200", "200"]}})
         nuevo, _ = P.aplicar_cambios(cfg, {"sparse_infill_speed": "1,2"})
         self.assertEqual(nuevo["sparse_infill_speed"], ["1", "2"])
         with self.assertRaisesRegex(CambioInvalido, r"sparse_infill_speed: 3 values for a list of 2"):
@@ -89,9 +89,9 @@ class Cambios(unittest.TestCase):
             f = C.proyecto(Path(t) / "objeto.3mf", ajustes={**C.AJUSTES, "enable_support": "1"},
                            objeto_meta='\n    <metadata key="enable_support" value="0"/>')
             sobre = P.ajustes_objeto_proyecto(f)
-            self.assertEqual(sobre["objeto"], {"enable_support": "0"})
-            self.assertEqual(sobre["objeto_otros"], {"extruder": "1"})
-            self.assertEqual(sobre["placa"], {})
+            self.assertEqual(sobre["object"], {"enable_support": "0"})
+            self.assertEqual(sobre["object_others"], {"extruder": "1"})
+            self.assertEqual(sobre["plate"], {})
             ms = zipfile.ZipFile(f).read(P.MODEL_SETTINGS).decode()
             cambiado = P.cambiar_sobre_objeto(ms, {"enable_support": "1"})
             self.assertIn('<metadata key="enable_support" value="1"/>', cambiado.split("<part ", 1)[0])
@@ -110,7 +110,7 @@ class CambiosQueNoSonNumero(unittest.TestCase):
         for k, v in (("layer_height", "-1"), ("wall_loops", "1.5"), ("sparse_infill_density", "20"),
                      ("nozzle_diameter", "0.6"), ("enable_support", "true"), ("seam_slope_type", "all")):
             with self.subTest(k=k, v=v):
-                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["proyecto"], cfg[k])
+                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["project"], cfg[k])
 
     def test_en_una_clave_que_vale_0_o_1_solo_pasan_numeros_y_true_o_false(self):
         # print_flow_ratio y bridge_flow valen 1 en el neutro: con «abc», Bambu Studio 02.08.02.61 muere con SIGSEGV
@@ -123,7 +123,7 @@ class CambiosQueNoSonNumero(unittest.TestCase):
         for k, v in (("print_flow_ratio", "0.95"), ("enable_support", "true"), ("enable_support", "false"),
                      ("filament_map", "1,2"), ("filament_map", ["true", "2"])):
             with self.subTest(k=k, v=v):
-                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["proyecto"], cfg[k])
+                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["project"], cfg[k])
 
     def test_un_valor_de_mas_de_1000_caracteres_o_una_lista_de_mas_de_64_no_se_admiten(self):
         cfg = {"wall_loops": "2", "filament_notes": "", "nozzle_diameter": ["0.4"]}
@@ -184,7 +184,7 @@ class Colocacion(ConCarpeta):
             with self.subTest(z0=z0):
                 s = C.stl_caja(self.t / f"z{z0}.stl", 0, 0, z0, 20, 20, 4)
                 with self.assertRaisesRegex(PiezaNoApoya, f"the lowest point is at {texto}"):
-                    P.caja_en_cama(C.AJUSTES, [("pieza", s)], [95, 95, 0])
+                    P.caja_en_cama(C.AJUSTES, [("part", s)], [95, 95, 0])
 
     def test_apoya_el_conjunto_aunque_una_parte_flote_y_no_apoya_si_una_parte_se_hunde(self):
         a = C.stl_caja(self.t / "a.stl", 0, 0, 0, 10, 10, 3)
@@ -198,7 +198,7 @@ class Colocacion(ConCarpeta):
         for z0 in (0.005, -0.005, 1e-6, -1e-6):
             with self.subTest(z0=z0):
                 s = C.stl_caja(self.t / f"r{z0}.stl", 0, 0, z0, 20, 20, 4)
-                caja = P.caja_en_cama(C.AJUSTES, [("pieza", s)], [95, 95, 0])
+                caja = P.caja_en_cama(C.AJUSTES, [("part", s)], [95, 95, 0])
                 self.assertAlmostEqual(caja[0][2], z0, places=4)
 
     def test_proyecto_sin_cama_legible_es_proyecto_invalido(self):

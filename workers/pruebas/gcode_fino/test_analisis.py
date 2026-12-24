@@ -26,109 +26,109 @@ class Recibo(C.ConCarpeta):
     def test_cubo_con_su_perimetro_en_cada_capa_pasa_las_seis_con_codigo_0(self):
         f, s = self.cubo()
         r = analizar(f, [s], base=self.t)
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertTrue(r["completo"])
-        self.assertEqual({k: c["veredicto"] for k, c in r["comprobaciones"].items()}, {k: "pasa" for k in REGLAS})
-        self.assertTrue(all(c["capas_miradas"] == 3 for c in r["comprobaciones"].values()))
-        self.assertTrue(r["mensaje"].startswith("No findings"))
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertTrue(r["complete"])
+        self.assertEqual({k: c["verdict"] for k, c in r["checks"].items()}, {k: "passes" for k in REGLAS})
+        self.assertTrue(all(c["layers_inspected"] == 3 for c in r["checks"].values()))
+        self.assertTrue(r["message"].startswith("No findings"))
 
     def test_el_recibo_lleva_version_del_paquete_procedencia_hashes_ajustes_y_umbrales_con_origen(self):
         f, s = self.cubo()
         r = analizar(f, [s], base=self.t)
-        self.assertEqual((r["modulo"], r["version"], r["procede_de"]),
+        self.assertEqual((r["module"], r["version"], r["comes_from"]),
                          ("gcode_fino", talos_trabajadores.__version__, "gcode_fino 2.5.0"))
-        self.assertEqual(r["entradas"]["3mf"]["sha256"], hashlib.sha256(f.read_bytes()).hexdigest())
+        self.assertEqual(r["inputs"]["3mf"]["sha256"], hashlib.sha256(f.read_bytes()).hexdigest())
         g = zipfile.ZipFile(f).read("Metadata/plate_1.gcode")
         self.assertEqual(r["gcode"]["sha256"], hashlib.sha256(g).hexdigest())
-        self.assertIs(r["gcode"]["md5_coincide"], True)
-        self.assertEqual(r["entradas"]["stl"][0]["sha256"], hashlib.sha256(s.read_bytes()).hexdigest())
-        self.assertEqual(r["entradas"]["stl"][0]["desplazamiento_a_cama"], [100.0, 100.0, 0.0])
-        self.assertEqual(r["ajustes_leidos"]["line_width"], "0.42")
-        self.assertEqual(r["ajustes_leidos"]["laminador"], "BambuStudio 02.08.02.61")
-        u = r["umbrales"]
-        self.assertEqual(u["ancho_linea"]["valor"], 0.42)
-        self.assertIn("line_width", u["ancho_linea"]["origen"])
-        self.assertEqual(u["hueco_min"]["regla_proceso"], "hueco_min")
-        self.assertAlmostEqual(u["ancho_cordon_min"]["valor"], 0.34)
-        self.assertEqual(r["capas"], {"total": 3, "miradas": "1-3", "z_primera": 0.2, "z_ultima": 0.6})
-        self.assertEqual(set(r["huella"]) >= {"geometria", "proceso", "ajustes"}, True)
+        self.assertIs(r["gcode"]["md5_matches"], True)
+        self.assertEqual(r["inputs"]["stl"][0]["sha256"], hashlib.sha256(s.read_bytes()).hexdigest())
+        self.assertEqual(r["inputs"]["stl"][0]["offset_to_bed"], [100.0, 100.0, 0.0])
+        self.assertEqual(r["settings_read"]["line_width"], "0.42")
+        self.assertEqual(r["settings_read"]["slicer"], "BambuStudio 02.08.02.61")
+        u = r["thresholds"]
+        self.assertEqual(u["line_width"]["value"], 0.42)
+        self.assertIn("line_width", u["line_width"]["origin"])
+        self.assertEqual(u["min_gap"]["process_rule"], "min_gap")
+        self.assertAlmostEqual(u["min_bead_width"]["value"], 0.34)
+        self.assertEqual(r["layers"], {"total": 3, "inspected": "1-3", "z_first": 0.2, "z_last": 0.6})
+        self.assertEqual(set(r["fingerprint"]) >= {"geometry", "process", "settings"}, True)
 
     def test_las_rutas_del_recibo_van_relativas_a_la_base_o_con_solo_el_nombre(self):
         f, s = self.cubo()
         r = analizar(f, [s], base=self.t)
-        self.assertEqual(r["entradas"]["3mf"]["ruta"], "cubo.3mf")
-        self.assertEqual(r["entradas"]["partes"][0]["cad"], "STL cubo.stl")
+        self.assertEqual(r["inputs"]["3mf"]["path"], "cubo.3mf")
+        self.assertEqual(r["inputs"]["parts"][0]["cad"], "STL cubo.stl")
         r = analizar(f, [s], base=self.t / "otra")
-        self.assertEqual((r["entradas"]["3mf"]["ruta"], r["entradas"]["stl"][0]["ruta"]), ("cubo.3mf", "cubo.stl"))
+        self.assertEqual((r["inputs"]["3mf"]["path"], r["inputs"]["stl"][0]["path"]), ("cubo.3mf", "cubo.stl"))
         r = analizar(f, [s])
         self.assertEqual(C.rutas_absolutas(r, (str(self.t), str(Path.home()))), [])
-        self.assertNotIn("ruta_absoluta", r["entradas"]["3mf"])
+        self.assertEqual(set(r["inputs"]["3mf"]), {"path", "sha256"})              # and no other path
 
     def test_un_fallo_inesperado_es_no_evaluable_con_traza_sin_rutas_del_equipo(self):
         f, s = self.cubo()
         with mock.patch("talos_trabajadores.gcode_fino.analisis.umbrales",
                         side_effect=RuntimeError(f"fallo leyendo {self.t / 'cubo.3mf'}")):
             r = analizar(f, [s], base=self.t)
-        self.assertEqual(r["codigo"], 2)
-        self.assertIn("unexpected error (RuntimeError: fallo leyendo cubo.3mf)", r["mensaje"])
-        self.assertIn('File "analisis.py"', r["traza"])
+        self.assertEqual(r["code"], 2)
+        self.assertIn("unexpected error (RuntimeError: fallo leyendo cubo.3mf)", r["message"])
+        self.assertIn('File "analisis.py"', r["trace"])
         self.assertEqual(C.rutas_absolutas(r, (str(self.t), str(Path.home()), "site-packages")), [])
 
     def test_una_capa_sin_perimetro_es_detalle_en_esa_capa(self):
         f, s = self.cubo(lineas_capa=lambda n: C.loop(100, 100, 110, 110) if n != 2 else [])
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1)
-        hs = r["comprobaciones"]["detalle"]["hallazgos"]
-        self.assertEqual({h["capa"] for h in hs}, {2})
+        self.assertEqual(r["code"], 1)
+        hs = r["checks"]["detail"]["findings"]
+        self.assertEqual({h["layer"] for h in hs}, {2})
         h = hs[0]
-        self.assertEqual((h["regla"], h["pieza"], h["unidad"]), ("detalle", "cubo", "mm from the CAD to the nearest plastic"))
-        self.assertTrue(h["detalle"]["nada_extruido_cerca"])
-        self.assertTrue(set(h) >= {"umbral", "medido", "capa", "z", "xy", "xy_cama", "tipo_de_linea", "detalle"})
+        self.assertEqual((h["rule"], h["part"], h["unit"]), ("detail", "cubo", "mm from the CAD to the nearest plastic"))
+        self.assertTrue(h["detail"]["nothing_extruded_nearby"])
+        self.assertTrue(set(h) >= {"threshold", "measured", "layer", "z", "xy", "bed_xy_point", "line_type", "detail"})
 
     def test_un_cordon_fuera_del_cad_es_sobra_con_su_distancia(self):
         extra = ["G1 X111.000 Y102.000 F30000", "G1 X111.000 Y108.000 E0.05"]
         f, s = self.cubo(lineas_capa=lambda n: C.loop(100, 100, 110, 110) + (extra if n == 3 else []))
         r = analizar(f, [s])
-        hs = r["comprobaciones"]["sobra"]["hallazgos"]
-        self.assertEqual({h["capa"] for h in hs}, {3})
-        self.assertAlmostEqual(hs[0]["medido"], 1.21, delta=0.01)
+        hs = r["checks"]["excess"]["findings"]
+        self.assertEqual({h["layer"] for h in hs}, {3})
+        self.assertAlmostEqual(hs[0]["measured"], 1.21, delta=0.01)
 
     def test_un_cordon_mas_fino_que_media_boquilla_es_anchos_con_su_ancho_y_tipo(self):
         fino = ["; FEATURE: Gap infill", "; LINE_WIDTH: 0.1", "G1 X105 Y105 F30000", "G1 X106 Y105 E0.01"]
         f, s = self.cubo(lineas_capa=lambda n: C.loop(100, 100, 110, 110) + (fino if n == 2 else []))
-        hs = analizar(f, [s])["comprobaciones"]["anchos"]["hallazgos"]
-        self.assertEqual([(h["capa"], h["medido"], h["tipo_de_linea"]) for h in hs], [(2, 0.1, "Gap infill")])
-        self.assertEqual(hs[0]["umbral"], 0.2)
+        hs = analizar(f, [s])["checks"]["widths"]["findings"]
+        self.assertEqual([(h["layer"], h["measured"], h["line_type"]) for h in hs], [(2, 0.1, "Gap infill")])
+        self.assertEqual(hs[0]["threshold"], 0.2)
 
     def test_un_hueco_de_0_2_entre_dos_bloques_es_abierto_y_un_cordon_que_lo_cruza_lo_suelda(self):
         malla = C._malla.unir(C.caja(100, 100, 110, 105, 0.6), C.caja(110.2, 100, 120.2, 105, 0.6))
         sold = ["; FEATURE: Outer wall", "; LINE_WIDTH: 0.45", "G1 X110.1 Y100.3 F30000", "G1 X110.1 Y104.7 E0.1"]
-        for nombre, lineas, estado in (("abierto", dos_bloques() * 3, "abierto"),
-                                       ("soldado", [dos_bloques()[0] + sold] * 3, "soldado")):
+        for nombre, lineas, estado in (("open", dos_bloques() * 3, "open"),
+                                       ("fused", [dos_bloques()[0] + sold] * 3, "fused")):
             with self.subTest(nombre):
-                f = C.tmf(self.t / f"{nombre}.3mf", [{"partes": [("bloques", malla)]}], C.gcode(lineas))
+                f = C.tmf(self.t / f"{nombre}.3mf", [{"parts": [("bloques", malla)]}], C.gcode(lineas))
                 r = analizar(f, [])
-                hs = r["comprobaciones"]["huecos"]["hallazgos"]
-                self.assertIn(f"fine gap in the CAD, { {'abierto': 'open', 'soldado': 'fused'}[estado] }: width", texto(r))
+                hs = r["checks"]["gaps"]["findings"]
+                self.assertIn(f"fine gap in the CAD, {estado}: width", texto(r))
                 self.assertEqual(len(hs), 3)
-                self.assertTrue(all(h["detalle"]["estado"] == estado for h in hs), hs[0]["detalle"])
-                self.assertAlmostEqual(hs[0]["detalle"]["ancho_hueco_mm"], 0.2, delta=0.005)
-                self.assertTrue(hs[0]["detalle"]["menor_que_cierre_del_laminador"] is False)
+                self.assertTrue(all(h["detail"]["status"] == estado for h in hs), hs[0]["detail"])
+                self.assertAlmostEqual(hs[0]["detail"]["gap_width_mm"], 0.2, delta=0.005)
+                self.assertTrue(hs[0]["detail"]["below_slicer_closing"] is False)
 
     def test_capas_pedidas_es_parcial_y_solo_mira_esas(self):
         f, s = self.cubo(capas=5, lineas_capa=lambda n: [] if n in (2, 4) else C.loop(100, 100, 110, 110))
         r = analizar(f, [s], capas=(3, 4))
-        self.assertFalse(r["completo"])
-        self.assertEqual(r["capas"]["miradas"], [3, 4])
-        self.assertIn("PARTIAL: layers 3–4 of 5", r["mensaje"])
-        self.assertEqual({h["capa"] for c in r["comprobaciones"].values() for h in c["hallazgos"]}, {4})
+        self.assertFalse(r["complete"])
+        self.assertEqual(r["layers"]["inspected"], [3, 4])
+        self.assertIn("PARTIAL: layers 3–4 of 5", r["message"])
+        self.assertEqual({h["layer"] for c in r["checks"].values() for h in c["findings"]}, {4})
 
     def test_en_varios_procesos_da_los_mismos_hallazgos_que_en_uno(self):
         f, s = self.cubo(capas=6, lineas_capa=lambda n: [] if n % 2 else C.loop(100, 100, 110, 110))
         a, b = analizar(f, [s]), analizar(f, [s], procesos=3)
         for k in REGLAS:
-            self.assertEqual(a["comprobaciones"][k]["hallazgos"], b["comprobaciones"][k]["hallazgos"])
-        self.assertEqual(b["procesos"], 3)
+            self.assertEqual(a["checks"][k]["findings"], b["checks"][k]["findings"])
+        self.assertEqual(b["processes"], 3)
 
 
 @C.requiere_corte
@@ -136,47 +136,47 @@ class Partes(C.ConCarpeta):
     def setUp(self):
         super().setUp()
         lineas = [C.loop(100, 100, 110, 110) + C.loop(120, 100, 130, 110)] * 3
-        self.f = C.tmf(self.t / "dos.3mf", [{"partes": [("a", C.caja(100, 100, 110, 110, 0.6)),
+        self.f = C.tmf(self.t / "dos.3mf", [{"parts": [("a", C.caja(100, 100, 110, 110, 0.6)),
                                                          ("b", C.caja(120, 100, 130, 110, 0.6))]}], C.gcode(lineas))
         self.sa = C.stl(self.t / "a.stl", C.caja(0, 0, 10, 10, 0.6))
-        self.otra = C.tmf(self.t / "otra.3mf", [{"partes": [("a", C.caja(100, 100, 110, 110, 0.6)),
+        self.otra = C.tmf(self.t / "otra.3mf", [{"parts": [("a", C.caja(100, 100, 110, 110, 0.6)),
                                                              ("c", C.caja(120, 100, 125, 110, 0.6))]}],
                           C.gcode([C.loop(100, 100, 110, 110) + C.loop(120, 100, 125, 110)] * 3))
 
     def test_una_parte_sin_stl_se_mira_con_su_malla_del_3mf(self):
         r = analizar(self.otra, [self.sa], base=self.t)
-        partes = {p["nombre"]: p for p in r["entradas"]["partes"]}
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertTrue(r["completo"])
+        partes = {p["name"]: p for p in r["inputs"]["parts"]}
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertTrue(r["complete"])
         self.assertEqual(partes["a"]["cad"], "STL a.stl")
         self.assertEqual(partes["c"]["cad"], "mesh from the 3MF, not a separate STL")
 
     def test_sin_stl_se_miran_todas_las_partes_del_3mf(self):
         r = analizar(self.f, [])
-        self.assertEqual(sorted(p["nombre"] for p in r["entradas"]["partes"]), ["a", "b"])
-        self.assertTrue(all(p["cad"].startswith("mesh from the 3MF") for p in r["entradas"]["partes"]))
+        self.assertEqual(sorted(p["name"] for p in r["inputs"]["parts"]), ["a", "b"])
+        self.assertTrue(all(p["cad"].startswith("mesh from the 3MF") for p in r["inputs"]["parts"]))
 
     def test_copias_iguales_casan_con_el_mismo_stl_y_se_miran_todas(self):
         r = analizar(self.f, [self.sa])
-        self.assertEqual(sorted(r["entradas"]["stl"][0]["partes_3mf"]), ["a", "b"])
-        self.assertEqual(sorted(p["nombre"] for p in r["entradas"]["partes"]), ["a@a", "a@b"])
-        self.assertTrue(any("it matches 2 identical pieces" in a for a in r["avisos"]))
+        self.assertEqual(sorted(r["inputs"]["stl"][0]["parts_3mf"]), ["a", "b"])
+        self.assertEqual(sorted(p["name"] for p in r["inputs"]["parts"]), ["a@a", "a@b"])
+        self.assertTrue(any("it matches 2 identical pieces" in a for a in r["warnings"]))
 
     def test_solo_stl_es_parcial_y_nombra_las_partes_sin_mirar(self):
         r = analizar(self.otra, [self.sa], solo_stl=True)
-        self.assertFalse(r["completo"])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertIn("PARTIAL: pieces not checked: c", r["mensaje"])
-        self.assertEqual(r["partes_sin_mirar"], ["c"])
+        self.assertFalse(r["complete"])
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertIn("PARTIAL: pieces not checked: c", r["message"])
+        self.assertEqual(r["parts_not_inspected"], ["c"])
         self.assertIn("pieces not checked", texto(r))
 
     def test_el_texto_agrupa_por_capas_y_dice_los_umbrales(self):
         f, s = self.cubo(capas=4, lineas_capa=lambda n: [] if n in (2, 3) else C.loop(100, 100, 110, 110))
         t = texto(analizar(f, [s], base=self.t))
         self.assertIn("gcode_fino 0.1.0 — cubo.3mf", t)
-        self.assertIn("[detalle] falla — 2 findings in 4 layers", t)
+        self.assertIn("[detail] fails — 2 findings in 4 layers", t)
         self.assertIn("layers 2–3", t)
-        self.assertIn("Thresholds: umbral_lineas 3 cordones", t)
+        self.assertIn("Thresholds: min_lines 3 beads", t)
         json.dumps(analizar(f, [s]))
 
 
@@ -191,49 +191,49 @@ class CadFueraDelGcode(C.ConCarpeta):
         cama = C._malla.unir(C.caja(100, 100, 110, 110, 0.6), *[C.caja(*o) for o in otras])
         stl = C._malla.unir(C.caja(0, 0, 10, 10, 0.6), *[C.caja(o[0] - 100, o[1] - 100, o[2] - 100, o[3] - 100,
                                                                   *o[4:]) for o in otras])
-        f = C.tmf(self.t / f"{nombre}.3mf", [{"partes": [(nombre, cama)]}], C.gcode([C.loop(100, 100, 110, 110)] * 3))
+        f = C.tmf(self.t / f"{nombre}.3mf", [{"parts": [(nombre, cama)]}], C.gcode([C.loop(100, 100, 110, 110)] * 3))
         return f, C.stl(self.t / f"{nombre}.stl", stl)
 
     def test_un_pasador_por_encima_de_la_ultima_capa_se_mira_en_las_capas_que_faltan_y_es_detalle(self):
         f, s = self.tres_capas("pasador", (104.875, 104.875, 105.125, 105.125, 0.6, 0.6))
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertTrue(r["completo"])
-        self.assertEqual((r["capas"]["total"], r["capas"]["miradas"]), (3, "1-3"))
-        self.assertEqual(r["capas"]["sin_gcode"], [{"lado": "encima", "capas": [4, 6], "z": [0.6, 1.2]}])
-        self.assertEqual({h["capa"] for h in r["comprobaciones"]["detalle"]["hallazgos"]}, {4, 5, 6})
-        self.assertTrue(all(h["detalle"]["nada_extruido_cerca"] for h in r["comprobaciones"]["detalle"]["hallazgos"]))
-        self.assertIn("layers 4–6 with no G-code (z 0.6–1.2)", r["mensaje"])
-        self.assertEqual(r["entradas"]["partes"][0]["capas_con_corte"], 3)
-        self.assertEqual(r["entradas"]["partes"][0]["capas_sin_gcode_con_corte"], 3)
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertTrue(r["complete"])
+        self.assertEqual((r["layers"]["total"], r["layers"]["inspected"]), (3, "1-3"))
+        self.assertEqual(r["layers"]["without_gcode"], [{"side": "above", "layers": [4, 6], "z": [0.6, 1.2]}])
+        self.assertEqual({h["layer"] for h in r["checks"]["detail"]["findings"]}, {4, 5, 6})
+        self.assertTrue(all(h["detail"]["nothing_extruded_nearby"] for h in r["checks"]["detail"]["findings"]))
+        self.assertIn("layers 4–6 with no G-code (z 0.6–1.2)", r["message"])
+        self.assertEqual(r["inputs"]["parts"][0]["layers_with_section"], 3)
+        self.assertEqual(r["inputs"]["parts"][0]["layers_with_section_without_gcode"], 3)
 
     def test_un_relieve_de_menos_de_media_capa_encima_no_se_ve_y_el_recibo_lo_dice(self):
         f, s = self.tres_capas("relieve", (102.5, 102.5, 107.5, 107.5, 0.09, 0.6))
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertNotIn("sin_gcode", r["capas"])
-        self.assertEqual(r["capas"]["fuera_bajo_resolucion"], [{"lado": "encima", "mm": 0.09, "z_cad": 0.69,
-                                                                 "z_capa": 0.6}])
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertNotIn("without_gcode", r["layers"])
+        self.assertEqual(r["layers"]["outside_below_resolution"], [{"side": "above", "mm": 0.09, "z_cad": 0.69,
+                                                                 "z_layer": 0.6}])
 
     def test_el_cad_por_debajo_de_la_primera_capa_se_mira_en_capas_sin_plastico_por_debajo(self):
         cama = C.caja(100, 100, 110, 110, 1.0, -0.4)
-        f = C.tmf(self.t / "hundido.3mf", [{"partes": [("hundido", cama)]}], C.gcode([C.loop(100, 100, 110, 110)] * 3))
+        f = C.tmf(self.t / "hundido.3mf", [{"parts": [("hundido", cama)]}], C.gcode([C.loop(100, 100, 110, 110)] * 3))
         r = analizar(f, [C.stl(self.t / "hundido.stl", C.caja(0, 0, 10, 10, 1.0))])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual(r["capas"]["sin_gcode"], [{"lado": "debajo", "capas": [-1, 0], "z": [-0.4, 0.0]}])
-        self.assertEqual({h["capa"] for h in r["comprobaciones"]["detalle"]["hallazgos"]}, {-1, 0})
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual(r["layers"]["without_gcode"], [{"side": "below", "layers": [-1, 0], "z": [-0.4, 0.0]}])
+        self.assertEqual({h["layer"] for h in r["checks"]["detail"]["findings"]}, {-1, 0})
 
     def test_una_parte_que_no_corta_ninguna_capa_del_g_code_es_no_evaluable_aunque_lo_demas_pase(self):
         # b: lámina de 0,05 flotando encima de la última capa (ninguna capa ni capa sin G-code la corta) o entera bajo
         # la cama; el G-code solo trae el cubo a
         for nombre, b in (("flota", C.caja(120, 100, 130, 110, 0.05, 1.0)), ("bajo", C.caja(120, 100, 130, 110, 0.6, -5))):
             with self.subTest(nombre):
-                f = C.tmf(self.t / f"{nombre}.3mf", [{"partes": [("a", C.caja(100, 100, 110, 110, 0.6)), ("b", b)]}],
+                f = C.tmf(self.t / f"{nombre}.3mf", [{"parts": [("a", C.caja(100, 100, 110, 110, 0.6)), ("b", b)]}],
                           C.gcode([C.loop(100, 100, 110, 110)] * 3))
                 r = analizar(f, [])
-                self.assertEqual(r["codigo"], 2, r["mensaje"])
-                self.assertIn("b: no layer of the G-code cuts this piece", r["mensaje"])
-                self.assertIn("it is not printed", r["mensaje"])
+                self.assertEqual(r["code"], 2, r["message"])
+                self.assertIn("b: no layer of the G-code cuts this piece", r["message"])
+                self.assertIn("it is not printed", r["message"])
 
 
 @C.requiere_corte
@@ -243,22 +243,22 @@ class TopesDeLaCabecera(C.ConCarpeta):
 
     def test_un_hueco_de_0_2_con_resolution_0_5_sigue_siendo_hueco_y_el_umbral_dice_lo_pedido_y_lo_usado(self):
         malla = C._malla.unir(C.caja(100, 100, 110, 105, 0.6), C.caja(110.2, 100, 120.2, 105, 0.6))
-        f = C.tmf(self.t / "hueco.3mf", [{"partes": [("bloques", malla)]}],
+        f = C.tmf(self.t / "hueco.3mf", [{"parts": [("bloques", malla)]}],
                   C.gcode(dos_bloques() * 3, {"resolution": "0.5"}))
         r = analizar(f, [])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual(r["comprobaciones"]["huecos"]["n_hallazgos"], 3)
-        u = r["umbrales"]
-        self.assertEqual((u["ancho_hueco_ruido"]["valor"], u["ancho_hueco_ruido"]["pedido"]), (0.05, 1.0))
-        self.assertEqual((u["largo_hueco_ruido"]["valor"], u["simplifica_contorno"]["valor"]), (0.25, 0.0125))
-        self.assertIn("tool's limit: the header gave 1 and 0.05 is used", u["ancho_hueco_ruido"]["origen"])
-        self.assertTrue(any("threshold ancho_hueco_ruido: the header gave 1 mm" in a for a in r["avisos"]), r["avisos"])
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual(r["checks"]["gaps"]["n_findings"], 3)
+        u = r["thresholds"]
+        self.assertEqual((u["noise_gap_width"]["value"], u["noise_gap_width"]["requested"]), (0.05, 1.0))
+        self.assertEqual((u["noise_gap_length"]["value"], u["simplify_outline"]["value"]), (0.25, 0.0125))
+        self.assertIn("tool's limit: the header gave 1 and 0.05 is used", u["noise_gap_width"]["origin"])
+        self.assertTrue(any("threshold noise_gap_width: the header gave 1 mm" in a for a in r["warnings"]), r["warnings"])
 
     def test_con_la_resolution_de_serie_el_umbral_de_ruido_no_cambia(self):
         f, s = self.cubo()
-        u = analizar(f, [s])["umbrales"]
-        self.assertEqual(u["ancho_hueco_ruido"]["valor"], 0.024)
-        self.assertNotIn("pedido", u["ancho_hueco_ruido"])
+        u = analizar(f, [s])["thresholds"]
+        self.assertEqual(u["noise_gap_width"]["value"], 0.024)
+        self.assertNotIn("requested", u["noise_gap_width"])
 
     def test_la_pieza_entera_o_su_primera_capa_mas_pequenas_por_una_compensacion_enorme_no_pasan(self):
         for nombre, cab, lineas in (
@@ -268,17 +268,17 @@ class TopesDeLaCabecera(C.ConCarpeta):
             with self.subTest(nombre):
                 f, s = self.cubo(lineas_capa=lineas, cabecera=cab, nombre=nombre)
                 r = analizar(f, [s])
-                self.assertEqual(r["codigo"], 1, r["mensaje"])
-                self.assertTrue(r["comprobaciones"]["detalle"]["hallazgos"])
+                self.assertEqual(r["code"], 1, r["message"])
+                self.assertTrue(r["checks"]["detail"]["findings"])
 
     def test_min_bead_width_no_baja_del_85_por_ciento_en_paredes_ni_sube_en_los_niveles(self):
         from talos_trabajadores.gcode_fino import proceso as PR
         from talos_trabajadores.gcode_fino.umbrales import umbrales
         cab = {**C.CABECERA, "min_bead_width": "10%"}
         u, _ = umbrales(cab, PR.opciones_de(PR.generar(cab), cab))
-        self.assertEqual((u["ancho_cordon_min"]["valor"], u["ancho_cordon_min"]["pedido"]), (0.34, 0.04))
+        self.assertEqual((u["min_bead_width"]["value"], u["min_bead_width"]["requested"]), (0.34, 0.04))
         cab = {**C.CABECERA, "min_bead_width": "300%"}
-        self.assertEqual(PR.umbrales_mm(PR.generar(cab), cab)["resolucion_cordon_rasgo_grosor"], 0.68)
+        self.assertEqual(PR.umbrales_mm(PR.generar(cab), cab)["bead_resolution_feature_thickness"], 0.68)
 
 
 @C.requiere_corte
@@ -292,45 +292,45 @@ class DesplazamientoDelExtrusor(C.ConCarpeta):
     def test_el_g_code_corrido_lo_que_dice_extruder_offset_casa_con_el_cad_y_el_recibo_dice_cuanto_se_sumo(self):
         f, s = self.cubo(lineas_capa=self.corrido(1.5, 2.0), cabecera={"extruder_offset": "1.5x2"})
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        u = r["umbrales"]["desplazamiento_extrusor"]
-        self.assertEqual((u["valor"], u["unidad"]), ([1.5, 2.0], "mm"))
-        self.assertTrue(u["origen"].startswith("header extruder_offset"), u["origen"])
-        self.assertEqual(r["ajustes_leidos"]["extruder_offset"], "1.5x2")
-        self.assertFalse([a for a in r["avisos"] if "extruder_offset" in a])
+        self.assertEqual(r["code"], 0, r["message"])
+        u = r["thresholds"]["extruder_offset"]
+        self.assertEqual((u["value"], u["unit"]), ([1.5, 2.0], "mm"))
+        self.assertTrue(u["origin"].startswith("header extruder_offset"), u["origin"])
+        self.assertEqual(r["settings_read"]["extruder_offset"], "1.5x2")
+        self.assertFalse([a for a in r["warnings"] if "extruder_offset" in a])
 
     def test_los_hallazgos_del_g_code_corrido_caen_en_el_cad_y_en_la_cama_donde_los_del_g_code_sin_correr(self):
         f0, s = self.cubo(lineas_capa=self.corrido(0, 0, vacia=2), cabecera={"extruder_offset": "0x0"}, nombre="c0")
         f1, _ = self.cubo(lineas_capa=self.corrido(1.5, 2.0, vacia=2), cabecera={"extruder_offset": "1.5x2"},
                           nombre="c1")
         a, b = analizar(f0, [s]), analizar(f1, [s])
-        self.assertEqual((a["codigo"], b["codigo"]), (1, 1))
+        self.assertEqual((a["code"], b["code"]), (1, 1))
         for k in REGLAS:
-            ha, hb = a["comprobaciones"][k]["hallazgos"], b["comprobaciones"][k]["hallazgos"]
-            self.assertEqual([(h["capa"], h["xy"], h["xy_cama"]) for h in ha],
-                             [(h["capa"], h["xy"], h["xy_cama"]) for h in hb], k)
-        self.assertTrue(a["comprobaciones"]["detalle"]["hallazgos"])
+            ha, hb = a["checks"][k]["findings"], b["checks"][k]["findings"]
+            self.assertEqual([(h["layer"], h["xy"], h["bed_xy_point"]) for h in ha],
+                             [(h["layer"], h["xy"], h["bed_xy_point"]) for h in hb], k)
+        self.assertTrue(a["checks"]["detail"]["findings"])
 
     def test_sin_extruder_offset_en_la_cabecera_no_se_desplaza_y_el_recibo_lo_avisa(self):
         f, s = self.cubo(quitar=("extruder_offset",))
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        u = r["umbrales"]["desplazamiento_extrusor"]
-        self.assertEqual(u["valor"], [0.0, 0.0])
-        self.assertIn("not in the header", u["origen"])
-        self.assertTrue([a for a in r["avisos"] if "extruder_offset" in a], r["avisos"])
+        self.assertEqual(r["code"], 0, r["message"])
+        u = r["thresholds"]["extruder_offset"]
+        self.assertEqual(u["value"], [0.0, 0.0])
+        self.assertIn("not in the header", u["origin"])
+        self.assertTrue([a for a in r["warnings"] if "extruder_offset" in a], r["warnings"])
         f, s = self.cubo(lineas_capa=self.corrido(0, 2.0), quitar=("extruder_offset",), nombre="corrido")
-        self.assertEqual(analizar(f, [s])["codigo"], 1)
+        self.assertEqual(analizar(f, [s])["code"], 1)
 
     def test_varios_extrusores_con_el_mismo_desplazamiento_se_suman_y_con_distinto_es_no_evaluable(self):
         f, s = self.cubo(lineas_capa=self.corrido(0, 2.0), cabecera={"extruder_offset": "0x2,0x2"})
-        self.assertEqual(analizar(f, [s])["codigo"], 0)
+        self.assertEqual(analizar(f, [s])["code"], 0)
         for v in ("0x0,0x2", "dos"):
             with self.subTest(v):
                 f, s = self.cubo(cabecera={"extruder_offset": v}, nombre=f"cubo_{len(v)}")
                 r = analizar(f, [s])
-                self.assertEqual(r["codigo"], 2)
-                self.assertIn("extruder_offset", r["mensaje"])
+                self.assertEqual(r["code"], 2)
+                self.assertIn("extruder_offset", r["message"])
 
 
 if __name__ == "__main__":
@@ -371,51 +371,51 @@ class LoQueNoEsPieza(C.ConCarpeta):
 
     def lamina(self, nombre: str, capas: list, alto: float = 0.6, cabecera: dict | None = None,
                malla=None) -> tuple:
-        f = C.tmf(self.t / f"{nombre}.3mf", [{"partes": [(nombre, malla or C.caja(100, 100, 110, 110, alto))]}],
+        f = C.tmf(self.t / f"{nombre}.3mf", [{"parts": [(nombre, malla or C.caja(100, 100, 110, 110, alto))]}],
                   _gcode_zs(capas, cabecera))
         return f, C.stl(self.t / f"{nombre}.stl", C.caja(0, 0, 10, 10, alto))
 
     def test_cubo_sobre_balsa_pasa_y_la_pieza_va_en_z_del_cad(self):
         capas = [(0.2, SOPORTE), (0.5, INTERFAZ), (0.8, INTERFAZ), (1.1, PIEZA), (1.3, PIEZA), (1.5, PIEZA)]
-        f, s = self.lamina("balsa", capas, cabecera=BALSA)
+        f, s = self.lamina("raft", capas, cabecera=BALSA)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertTrue(r["completo"])
-        self.assertEqual(r["capas"]["no_pieza"], {"balsa": [1, 2, 3], "solo_soporte": [], "suelo_pieza_gcode_mm": 0.9})
-        self.assertEqual((r["capas"]["total"], r["capas"]["miradas"], r["capas"]["z_primera"]), (6, "1-6", 0.2))
-        self.assertTrue(all(c["capas_miradas"] == 3 for c in r["comprobaciones"].values()))
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertTrue(r["complete"])
+        self.assertEqual(r["layers"]["not_part"], {"raft": [1, 2, 3], "support_only": [], "part_floor_gcode_mm": 0.9})
+        self.assertEqual((r["layers"]["total"], r["layers"]["inspected"], r["layers"]["z_first"]), (6, "1-6", 0.2))
+        self.assertTrue(all(c["layers_inspected"] == 3 for c in r["checks"].values()))
 
     def test_la_misma_balsa_sin_raft_layers_en_la_cabecera_sigue_fallando(self):
         # sin decir que hay balsa no se inventa un suelo: como antes, la pieza no casa con el G-code (no evaluable)
         capas = [(0.2, SOPORTE), (0.5, INTERFAZ), (0.8, INTERFAZ), (1.1, PIEZA), (1.3, PIEZA), (1.5, PIEZA)]
         f, s = self.lamina("balsa_callada", capas, cabecera={"raft_layers": "0"})
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 2, r["mensaje"])
-        self.assertIn("does not match the G-code", r["mensaje"])
+        self.assertEqual(r["code"], 2, r["message"])
+        self.assertIn("does not match the G-code", r["message"])
 
     def test_sobre_balsa_una_capa_de_pieza_sin_perimetro_sigue_siendo_detalle(self):
         capas = [(0.2, SOPORTE), (0.5, INTERFAZ), (0.8, INTERFAZ), (1.1, PIEZA), (1.3, ["; FEATURE: Outer wall"]),
                  (1.5, PIEZA)]
         f, s = self.lamina("balsa_hueca", capas, cabecera=BALSA)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual({h["capa"] for h in r["comprobaciones"]["detalle"]["hallazgos"]}, {5})
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual({h["layer"] for h in r["checks"]["detail"]["findings"]}, {5})
 
     def test_balsa_y_cad_desalineados_sale_en_el_cad_que_sobra(self):
         # pieza de 0,8 en el CAD y 3 capas de pieza sobre la balsa: la cuarta falta y se ve (encima del G-code)
         capas = [(0.2, SOPORTE), (0.5, INTERFAZ), (0.8, INTERFAZ), (1.1, PIEZA), (1.3, PIEZA), (1.5, PIEZA)]
         f, s = self.lamina("balsa_corta", capas, alto=0.8, cabecera=BALSA)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual(r["capas"]["sin_gcode"][0]["lado"], "encima")
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual(r["layers"]["without_gcode"][0]["side"], "above")
 
     def test_una_capa_de_solo_soporte_entre_las_de_la_pieza_no_se_mira_y_la_pieza_pasa(self):
         capas = [(0.2, PIEZA), (0.4, PIEZA), (0.470588, SOPORTE), (0.6, PIEZA)]
         f, s = self.lamina("independiente", capas)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertEqual(r["capas"]["no_pieza"]["solo_soporte"], [3])
-        self.assertTrue(all(c["capas_miradas"] == 3 for c in r["comprobaciones"].values()))
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertEqual(r["layers"]["not_part"]["support_only"], [3])
+        self.assertTrue(all(c["layers_inspected"] == 3 for c in r["checks"].values()))
 
     def test_un_hueco_de_solo_soporte_donde_el_cad_sigue_es_falla_en_capas_sin_g_code_en_medio(self):
         # C7-R S1: la pieza sigue entre 0,4 y 0,8 y el G-code solo trae soporte ahí; antes «pasa» (capas quitadas) o
@@ -423,27 +423,27 @@ class LoQueNoEsPieza(C.ConCarpeta):
         capas = [(0.2, PIEZA), (0.4, PIEZA), (0.6, SOPORTE), (0.8, SOPORTE), (1.0, PIEZA)]
         f, s = self.lamina("hueco_con_cad", capas, alto=1.0)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual(r["capas"]["sin_gcode"], [{"lado": "en_medio", "capas": [6, 7], "z": [0.4, 0.8]}])
-        hall = {h["capa"] for rg in r["comprobaciones"].values() for h in rg.get("hallazgos", [])}
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual(r["layers"]["without_gcode"], [{"side": "in_between", "layers": [6, 7], "z": [0.4, 0.8]}])
+        hall = {h["layer"] for rg in r["checks"].values() for h in rg.get("findings", [])}
         self.assertEqual(hall, {6, 7})
-        self.assertIn("in a gap between part layers of the G-code", r["mensaje"])
+        self.assertIn("in a gap between part layers of the G-code", r["message"])
 
     def test_un_hueco_de_solo_soporte_donde_el_cad_no_sigue_pasa(self):
         # C7-R S12 sin aleta: bloque hasta 0,4 y placa desde 0,8 sobre soporte
         capas = [(0.2, PIEZA), (0.4, PIEZA), (0.6, SOPORTE), (0.8, SOPORTE), (1.0, PIEZA)]
         dos = C._malla.unir(C.caja(100, 100, 110, 110, 0.4), C.caja(100, 100, 110, 110, 0.2, 0.8))
-        f = C.tmf(self.t / "hueco_sin_cad.3mf", [{"partes": [("hueco_sin_cad", dos)]}], _gcode_zs(capas))
+        f = C.tmf(self.t / "hueco_sin_cad.3mf", [{"parts": [("hueco_sin_cad", dos)]}], _gcode_zs(capas))
         s = C.stl(self.t / "hueco_sin_cad.stl", C._malla.unir(C.caja(0, 0, 10, 10, 0.4), C.caja(0, 0, 10, 10, 0.2, 0.8)))
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 0, r["mensaje"])
-        self.assertNotIn("sin_gcode", r["capas"])
-        self.assertEqual(r["capas"]["no_pieza"]["solo_soporte"], [3, 4])
+        self.assertEqual(r["code"], 0, r["message"])
+        self.assertNotIn("without_gcode", r["layers"])
+        self.assertEqual(r["layers"]["not_part"]["support_only"], [3, 4])
 
     def test_una_capa_de_solo_soporte_donde_falta_la_ultima_de_la_pieza_sigue_fallando(self):
         # el CAD llega a 0,8 y la capa de 0,8 solo trae soporte: la pieza no se imprimió ahí
         capas = [(0.2, PIEZA), (0.4, PIEZA), (0.6, PIEZA), (0.8, SOPORTE)]
         f, s = self.lamina("sin_techo", capas, alto=0.8)
         r = analizar(f, [s])
-        self.assertEqual(r["codigo"], 1, r["mensaje"])
-        self.assertEqual(r["capas"]["sin_gcode"][0]["lado"], "encima")
+        self.assertEqual(r["code"], 1, r["message"])
+        self.assertEqual(r["layers"]["without_gcode"][0]["side"], "above")

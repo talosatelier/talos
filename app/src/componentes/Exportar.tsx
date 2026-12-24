@@ -12,8 +12,8 @@ const SIN_PUENTE: EstadoExportar = { formatos: null, motivo: null, enMarcha: nul
 const nada = () => () => undefined
 
 const FASES = new Map<string, ClaveSimple>([
-  ['', 'exportar.fase.empezando'], ['leyendo', 'exportar.fase.leyendo'], ['mallando', 'exportar.fase.mallando'], ['escribiendo', 'exportar.fase.escribiendo'],
-  ['comprobando', 'exportar.fase.comprobando'], ['guardando', 'exportar.fase.guardando'],
+  ['', 'exportar.fase.empezando'], ['reading', 'exportar.fase.leyendo'], ['meshing', 'exportar.fase.mallando'], ['writing', 'exportar.fase.escribiendo'],
+  ['checking', 'exportar.fase.comprobando'], ['saving', 'exportar.fase.guardando'],
 ])
 const fase = (f: string): string => (FASES.has(f) ? t(FASES.get(f)!) : f)
 const ahoraNo = (motivo: string): string => {
@@ -34,9 +34,9 @@ function losPesos(cargas: readonly CargaDelConjunto[]): string {
 
 /** Lo que se arregla pidiéndole una prueba al agente se dice así, en el idioma de la ventana; lo demás, con las palabras del programa. */
 function porQue(f: NonNullable<EstadoExportar['fallo']>): string {
-  const prueba = nombreDePrueba('simula')
-  if (f.codigo === 'faltan_cargas') return t('exportar.fallo.faltanCargas', { prueba })
-  if (f.codigo === 'cargas_viejas') return t('exportar.fallo.cargasViejas', { prueba })
+  const prueba = nombreDePrueba('simulate')
+  if (f.codigo === 'missing_loads') return t('exportar.fallo.faltanCargas', { prueba })
+  if (f.codigo === 'outdated_loads') return t('exportar.fallo.cargasViejas', { prueba })
   return f.texto
 }
 

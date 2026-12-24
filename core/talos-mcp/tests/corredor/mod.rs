@@ -1,24 +1,24 @@
-//! Corredor de una tabla de casos (`talos-casos/1`, `contracts/README.md`): corre cada caso por la terminal
-//! (`talos <orden> … --hasta-acabar`) y por el MCP (`talos-mcp`, cliente por stdio, la orden y luego `estado`
-//! hasta el recibo) y exige lo mismo por las dos caras: tipo de respuesta, veredicto, código, `completo` e
+//! Corredor de una tabla de casos (`talos-cases/1`, `contracts/README.md`): corre cada caso por la terminal
+//! (`talos <orden> … --until-done`) y por el MCP (`talos-mcp`, cliente por stdio, la orden y luego `estado`
+//! hasta el recibo) y exige lo mismo por las dos caras: tipo de respuesta, veredicto, código, `complete` e
 //! identificador de trabajo, y lo que pide `espera`. Un caso con `espera.error` es un error sin trabajo (D-027).
 //! Por MCP el recibo llega en corto (D-098): se pide además el entero, que es el que se compara, y el corto se mira
 //! contra él (`comun/corto.rs`: nada se pierde sin decirlo y nada que no sea «pasa» se esconde).
-//! El servidor arranca con `--raiz <carpeta de los casos>` (D-029).
+//! El servidor arranca con `--root <carpeta de los casos>` (D-029).
 //!
 //! Vale para cualquier orden: recibe la tabla, la carpeta de declaraciones extra (o ninguna, para las de serie),
 //! el fichero de ejecutores y cómo preparar la carpeta base de cada caso. Cada cara tiene su carpeta de estado, así
-//! que cada una ejecuta el trabajo de verdad (no lee el recibo que dejó la otra). Con `turnos` < 2 en los ejecutores
+//! que cada una ejecuta el trabajo de verdad (no lee el recibo que dejó la otra). Con `slots` < 2 en los ejecutores
 //! las dos caras van una detrás de otra (cada una lleva su propia cola: en paralelo correrían dos trabajos a la vez).
 //!
-//! **Gancho `preparar`.** Todo guion se corre como `<python> <raiz>/<guion> --salida <carpeta>`, desde `raiz`, y
+//! **Gancho `preparar`.** Todo guion se corre como `<python> <raiz>/<guion> --output <carpeta>`, desde `raiz`, y
 //! tiene que salir con 0 e imprimir un JSON (el contrato de `test_parts/README.md`):
 //! - `auxiliares` (p. ej. `test_parts/ficheros_de_casos.py`), una vez para toda la tabla en una carpeta aparte; lo que
-//!   deja se copia en cada carpeta base. Lo que no pudo generar (`no_generados` de su JSON: ruta → motivo) deja «NO
-//!   CORRIDO» a todo caso cuya petición lo nombra en un campo con `x-papel`, salvo los de `espera.error` (el error lo
+//!   deja se copia en cada carpeta base. Lo que no pudo generar (`not_generated` de su JSON: ruta → motivo) deja «NO
+//!   CORRIDO» a todo caso cuya petición lo nombra en un campo con `x-role`, salvo los de `espera.error` (el error lo
 //!   da el núcleo antes de abrir nada que la operación necesite). Los NO CORRIDOS se cuentan aparte, nunca como pasados.
 //! - la `probeta` del caso, en su carpeta base; los ficheros que dice (`ficheros`, relativos a la base) van como lista
-//!   en `campo_probeta` de la petición, si se da. Si su JSON trae `no_generados` (ruta relativa a la base → motivo),
+//!   en `campo_probeta` de la petición, si se da. Si su JSON trae `not_generated` (ruta relativa a la base → motivo),
 //!   cuenta como lo de `auxiliares` para ese caso.
 
 use std::path::{Path, PathBuf};
@@ -46,9 +46,9 @@ pub struct Preparador {
 pub struct Corredor {
     /// La tabla de casos.
     pub tabla: PathBuf,
-    /// Carpeta de declaraciones (`TALOS_ORDENES_EXTRA`); `None` = solo las de `contracts/ordenes/`.
+    /// Carpeta de declaraciones (`TALOS_EXTRA_COMMANDS`); `None` = solo las de `contracts/commands/`.
     pub declaraciones: Option<PathBuf>,
-    /// El fichero de ejecutores (`talos-ejecutores/1`).
+    /// El fichero de ejecutores (`talos-executors/1`).
     pub ejecutores: Value,
     pub preparar: Option<Preparador>,
     /// Carpeta que se copia en la carpeta base de cada caso antes de preparar (reglas, aceptados…).
@@ -84,13 +84,13 @@ pub struct Cara {
     pub corto: Option<Value>,
     /// Código de salida (solo la terminal).
     pub salida: Option<i32>,
-    /// La segunda vez, si el caso pide `al_repetir`.
+    /// La segunda vez, si el caso pide `on_repeat`.
     pub repetida: Option<Box<Cara>>,
 }
 
 impl Cara {
     fn id(&self) -> Option<&str> {
-        self.json["id_trabajo"].as_str()
+        self.json["job_id"].as_str()
     }
 }
 
@@ -102,11 +102,11 @@ pub struct Informe {
     pub fallos: Vec<String>,
 }
 
-/// `<python> <raiz>/<guion> --salida <carpeta>` desde `raiz`: su JSON (tiene que salir con 0).
+/// `<python> <raiz>/<guion> --output <carpeta>` desde `raiz`: su JSON (tiene que salir con 0).
 fn guion(p: &Preparador, guion: &Path, carpeta: &Path, para: &str) -> Value {
     let out = Command::new(&p.python)
         .arg(p.raiz.join(guion))
-        .arg("--salida")
+        .arg("--output")
         .arg(carpeta)
         .current_dir(&p.raiz)
         .stdin(Stdio::null())
@@ -114,7 +114,7 @@ fn guion(p: &Preparador, guion: &Path, carpeta: &Path, para: &str) -> Value {
         .unwrap_or_else(|e| panic!("no arranca {} ({para}): {e}", p.python.display()));
     assert!(
         out.status.success(),
-        "{} --salida {} ({para}) salió con {:?}: {}",
+        "{} --output {} ({para}) salió con {:?}: {}",
         guion.display(),
         carpeta.display(),
         out.status,
@@ -233,7 +233,7 @@ impl Corredor {
             .iter()
             .map(|d| {
                 (
-                    "TALOS_ORDENES_EXTRA".to_string(),
+                    "TALOS_EXTRA_COMMANDS".to_string(),
                     d.to_string_lossy().into_owned(),
                 )
             })
@@ -243,7 +243,7 @@ impl Corredor {
     }
 
     /// La carpeta base de un caso, preparada (plantilla, copia de `auxiliares` y probeta), los ficheros de su
-    /// probeta, relativos a la base, y lo que la probeta no pudo generar (`no_generados` de su JSON, o nada).
+    /// probeta, relativos a la base, y lo que la probeta no pudo generar (`not_generated` de su JSON, o nada).
     pub fn preparar_caso(
         &self,
         dir: &Path,
@@ -251,14 +251,14 @@ impl Corredor {
         auxiliares: Option<&Path>,
     ) -> (PathBuf, Vec<String>, Map<String, Value>) {
         let id = caso["id"].as_str().unwrap();
-        let base = dir.join("casos").join(id);
+        let base = dir.join("cases").join(id);
         std::fs::create_dir_all(&base).unwrap();
         for p in self.plantilla.as_deref().into_iter().chain(auxiliares) {
             copiar_carpeta(p, &base);
         }
         let mut ficheros = vec![];
         let mut no_generados = Map::new();
-        if let Some(probeta) = caso["probeta"].as_str() {
+        if let Some(probeta) = caso["test_part"].as_str() {
             let p = self.preparar.as_ref().unwrap_or_else(|| {
                 panic!("el caso «{id}» trae probeta ({probeta}) y el corredor no tiene preparador")
             });
@@ -268,7 +268,7 @@ impl Corredor {
                 &base,
                 &format!("la probeta de «{id}»"),
             );
-            for f in r["ficheros"]
+            for f in r["files"]
                 .as_array()
                 .unwrap_or_else(|| panic!("la probeta de «{id}» no dice sus ficheros: {r}"))
             {
@@ -280,7 +280,7 @@ impl Corredor {
                         .into_owned(),
                 );
             }
-            if let Some(no) = r.get("no_generados") {
+            if let Some(no) = r.get("not_generated") {
                 no_generados = no.as_object().cloned().unwrap_or_else(|| {
                     panic!("la probeta de «{id}» da no_generados que no es un objeto: {r}")
                 });
@@ -289,7 +289,7 @@ impl Corredor {
         (base, ficheros, no_generados)
     }
 
-    /// Por la terminal: `talos <orden> <argumentos> --hasta-acabar`, desde la carpeta base.
+    /// Por la terminal: `talos <orden> <argumentos> --until-done`, desde la carpeta base.
     pub fn por_terminal(
         b: &Banco,
         orden: &str,
@@ -302,7 +302,7 @@ impl Corredor {
             base.file_name().unwrap().to_string_lossy()
         ));
         std::fs::write(&fichero, args.to_string()).unwrap();
-        let mut c = b.orden_talos(&[orden, fichero.to_str().unwrap(), "--hasta-acabar"], base);
+        let mut c = b.orden_talos(&[orden, fichero.to_str().unwrap(), "--until-done"], base);
         // La salida va a un fichero y no a una tubería: un recibo de más de 64 KB (el de `aguanta` de la rodilla ocupa
         // ~80 KB) llenaba la tubería mientras se esperaba al proceso, y talos se quedaba bloqueado escribiéndolo.
         let fichero_salida = b.dir.join(format!(
@@ -333,9 +333,9 @@ impl Corredor {
         let json: Value = serde_json::from_slice(&texto).unwrap_or(Value::Null);
         validar_salida(&json);
         let salida = estado.code();
-        let tipo = match (salida, json["formato"].as_str(), json["estado"].as_str()) {
-            (Some(0..=2), Some("talos-recibo/1"), _) => Tipo::Recibo,
-            (Some(3), Some("talos-estado/1"), Some("error")) => Tipo::Error,
+        let tipo = match (salida, json["format"].as_str(), json["status"].as_str()) {
+            (Some(0..=2), Some("talos-receipt/1"), _) => Tipo::Recibo,
+            (Some(3), Some("talos-status/1"), Some("error")) => Tipo::Error,
             otro => Tipo::Otro(format!("{otro:?}")),
         };
         Cara {
@@ -357,18 +357,18 @@ impl Corredor {
     ) -> Cara {
         let mut a = args.as_object().cloned().unwrap_or_default();
         if let Some(base) = base {
-            a.insert("carpeta_base".into(), json!(base));
+            a.insert("base_folder".into(), json!(base));
         }
-        a.entry("esperar_s").or_insert(json!(25));
+        a.entry("wait_s").or_insert(json!(25));
         let r = s.llamar_hasta_recibo(orden, Value::Object(a), maximo);
-        let tipo = match (r.es_error, r.es_recibo(), r.json["estado"].as_str()) {
+        let tipo = match (r.es_error, r.es_recibo(), r.json["status"].as_str()) {
             (false, true, _) => Tipo::Recibo,
             (true, false, Some("error")) => Tipo::Error,
             otro => Tipo::Otro(format!("{otro:?}")),
         };
         let (json, corto) = match tipo {
             Tipo::Recibo => {
-                let entero = s.recibo_entero(r.json["id_trabajo"].as_str().unwrap_or_default());
+                let entero = s.recibo_entero(r.json["job_id"].as_str().unwrap_or_default());
                 (entero, Some(r.json))
             }
             _ => (r.json, None),
@@ -385,13 +385,8 @@ impl Corredor {
     /// Corre la tabla entera por las dos caras.
     pub fn correr(&self) -> Informe {
         let tabla = leer_json(&self.tabla);
-        assert_eq!(
-            tabla["formato"],
-            "talos-casos/1",
-            "{}",
-            self.tabla.display()
-        );
-        let orden = tabla["orden"].as_str().unwrap().to_string();
+        assert_eq!(tabla["format"], "talos-cases/1", "{}", self.tabla.display());
+        let orden = tabla["command"].as_str().unwrap().to_string();
         let catalogo = talos_contrato::Catalogo::cargar(self.declaraciones.as_deref()).unwrap();
         let declarada = catalogo
             .buscar(&orden)
@@ -401,9 +396,9 @@ impl Corredor {
             .peticion_base
             .clone()
             .unwrap_or_else(|| valor_minimo(&decl.entrada));
-        let casos = tabla["casos"].as_array().unwrap().clone();
+        let casos = tabla["cases"].as_array().unwrap().clone();
         let fin = self.tope_total.map(|t| Instant::now() + t);
-        // Los campos que son ficheros (`x-papel`, D-032: solo de primer nivel).
+        // Los campos que son ficheros (`x-role`, D-032: solo de primer nivel).
         let rutas_en = |args: &Value, k: &str| match &args[k] {
             Value::String(s) => vec![s.clone()],
             Value::Array(l) => l
@@ -416,14 +411,14 @@ impl Corredor {
             .as_object()
             .into_iter()
             .flatten()
-            .filter(|(_, v)| v.get("x-papel").is_some())
+            .filter(|(_, v)| v.get("x-role").is_some())
             .map(|(k, _)| k.clone())
             .collect();
 
         let terminal = self.banco("talos-corredor-terminal");
         let mut mcp = self.banco("talos-corredor-mcp");
         // Las carpetas base de los casos cuelgan de aquí: es la raíz del servidor (D-029).
-        let casos_dir = terminal.dir.join("casos");
+        let casos_dir = terminal.dir.join("cases");
         std::fs::create_dir_all(&casos_dir).unwrap();
         mcp.raices = vec![casos_dir];
         let (auxiliares, no_generados) = match self
@@ -436,7 +431,7 @@ impl Corredor {
                 let d = terminal.dir.join("auxiliares");
                 std::fs::create_dir_all(&d).unwrap();
                 let r = guion(p, g, &d, "los ficheros auxiliares de los casos");
-                let no = r["no_generados"]
+                let no = r["not_generated"]
                     .as_object()
                     .cloned()
                     .unwrap_or_else(|| panic!("{} no dice no_generados: {r}", g.display()));
@@ -453,8 +448,8 @@ impl Corredor {
             if let (Some(campo), false) = (&campo_probeta, ficheros.is_empty()) {
                 args[campo.as_str()] = json!(ficheros);
             }
-            let args = mezclar(&args, &c["peticion"]);
-            let faltan: Vec<String> = if c["espera"].get("error").is_some() {
+            let args = mezclar(&args, &c["request"]);
+            let faltan: Vec<String> = if c["expected"].get("error").is_some() {
                 vec![]
             } else {
                 papeles
@@ -477,19 +472,19 @@ impl Corredor {
                     .collect();
                 publicar::publicar(
                     &base,
-                    &terminal.dir.join("casos/.publicados"),
+                    &terminal.dir.join("cases/.publicados"),
                     &recibos,
                     &[&terminal.estado, &mcp.estado],
                     &catalogo,
                 );
-                publicar::retocar(&base, &c["retoca"]);
+                publicar::retocar(&base, &c["edits"]);
                 llamadas.push((c.clone(), args, base));
             } else {
                 no_corridos.push((c["id"].as_str().unwrap().to_string(), faltan.join("; ")));
             }
         }
         let maximo = self.maximo;
-        let paralelo = self.ejecutores["turnos"].as_u64().unwrap_or(1) >= 2;
+        let paralelo = self.ejecutores["slots"].as_u64().unwrap_or(1) >= 2;
         let caras_de_terminal = move |terminal: &Banco, o: &str, l: &[(Value, Value, PathBuf)]| {
             l.iter()
                 .map(|(caso, args, base)| {
@@ -497,7 +492,7 @@ impl Corredor {
                         return sin_tiempo();
                     };
                     let mut cara = Corredor::por_terminal(terminal, o, args, base, m);
-                    if caso["espera"].get("al_repetir").is_some() {
+                    if caso["expected"].get("on_repeat").is_some() {
                         cara.repetida = Some(Box::new(match plazo(fin, maximo) {
                             Some(m) => Corredor::por_terminal(terminal, o, args, base, m),
                             None => sin_tiempo(),
@@ -526,7 +521,7 @@ impl Corredor {
                     return sin_tiempo();
                 };
                 let mut cara = Corredor::por_mcp(&mut s, &orden, args, Some(base), m);
-                if caso["espera"].get("al_repetir").is_some() {
+                if caso["expected"].get("on_repeat").is_some() {
                     cara.repetida = Some(Box::new(match plazo(fin, maximo) {
                         Some(m) => Corredor::por_mcp(&mut s, &orden, args, Some(base), m),
                         None => sin_tiempo(),
@@ -545,13 +540,13 @@ impl Corredor {
         let mut resultado = Vec::new();
         for (((caso, _, _), t), m) in llamadas.iter().zip(caras_terminal).zip(caras_mcp) {
             let id = caso["id"].as_str().unwrap().to_string();
-            comprobar_caso(&id, &caso["espera"], &t, &m, &mut fallos);
+            comprobar_caso(&id, &caso["expected"], &t, &m, &mut fallos);
             if let Some(corto) = &m.corto {
                 let mal = comprobar_corto(&m.json, corto);
                 fallos.extend(mal.into_iter().map(|f| format!("{id} (en corto): {f}")));
                 // La operación de prueba no tiene vara: sus argumentos dicen qué recibo tiene que dar.
                 if orden != "operacion_falsa" {
-                    fallos.extend(vara_callada(&id, &caso["peticion"], corto));
+                    fallos.extend(vara_callada(&id, &caso["request"], corto));
                 }
                 guardar(&orden, &id, &m.json, corto);
             }
@@ -559,13 +554,13 @@ impl Corredor {
         }
         for (id, t, m) in &resultado {
             let caso = casos.iter().find(|c| c["id"] == id.as_str()).unwrap();
-            if let Some(otro) = caso["espera"]["id_distinto_de"].as_str() {
+            if let Some(otro) = caso["expected"]["id_other_than"].as_str() {
                 match resultado.iter().find(|(i, _, _)| i == otro) {
                     None if no_corridos.iter().any(|(i, _)| i == otro) => fallos.push(format!(
-                        "{id}: id_distinto_de «{otro}», que no se corrió: no se puede comparar"
+                        "{id}: id_other_than «{otro}», que no se corrió: no se puede comparar"
                     )),
                     None => fallos.push(format!(
-                        "{id}: id_distinto_de «{otro}», que no es un caso de la tabla"
+                        "{id}: id_other_than «{otro}», que no es un caso de la tabla"
                     )),
                     Some((_, ot, om)) => {
                         for (cara, a, b) in [("terminal", t, ot), ("MCP", m, om)] {
@@ -590,13 +585,13 @@ impl Corredor {
     }
 }
 
-/// Con `TALOS_PRUEBAS_RECIBOS=<carpeta>`, deja ahí el recibo entero y el corto de cada caso, para mirarlos.
+/// Con `TALOS_TESTS_RECEIPTS=<carpeta>`, deja ahí el recibo entero y el corto de cada caso, para mirarlos.
 fn guardar(orden: &str, id: &str, entero: &Value, corto: &Value) {
-    let Some(dir) = std::env::var_os("TALOS_PRUEBAS_RECIBOS").map(PathBuf::from) else {
+    let Some(dir) = std::env::var_os("TALOS_TESTS_RECEIPTS").map(PathBuf::from) else {
         return;
     };
     std::fs::create_dir_all(&dir).unwrap();
-    for (nombre, v) in [("entero", entero), ("corto", corto)] {
+    for (nombre, v) in [("entero", entero), ("short", corto)] {
         std::fs::write(
             dir.join(format!("{orden}.{id}.{nombre}.json")),
             v.to_string(),
@@ -607,30 +602,30 @@ fn guardar(orden: &str, id: &str, entero: &Value, corto: &Value) {
 
 /// Argumentos opcionales que no mueven el veredicto, de las cinco órdenes: son lo que se comprueba o solo se apuntan.
 const SIN_VARA: [&str; 7] = [
-    "capas",
-    "ciclos",
-    "fichas",
-    "horas_sosteniendo",
-    "impresion",
-    "malla",
-    "temperatura_c",
+    "layers",
+    "cycles",
+    "datasheets",
+    "holding_hours",
+    "print_receipt",
+    "mesh",
+    "temperature_c",
 ];
 
 /// Lo que el caso cambia de lo de serie y el corto no dice (D-120), mirado desde la petición: los obligatorios y los de
 /// `SIN_VARA` no cuentan, y todo lo demás, sí.
 fn vara_callada(id: &str, peticion: &Value, corto: &Value) -> Vec<String> {
     let obligatorios = [
-        "cargas",
-        "conjunto",
-        "impresiones",
-        "medidas",
-        "piezas",
-        "proyecto",
-        "simulacion",
-        "solido",
-        "solidos",
+        "loads",
+        "assembly",
+        "print_receipts",
+        "measure_receipts",
+        "parts",
+        "project",
+        "simulate_receipt",
+        "solid",
+        "solids",
     ];
-    let dichos: Vec<&Value> = corto["no_de_serie"]
+    let dichos: Vec<&Value> = corto["non_default"]
         .as_array()
         .into_iter()
         .flatten()
@@ -639,14 +634,14 @@ fn vara_callada(id: &str, peticion: &Value, corto: &Value) -> Vec<String> {
     pedidos
         .filter(|(k, _)| !obligatorios.contains(&k.as_str()) && !SIN_VARA.contains(&k.as_str()))
         .filter(|(k, v)| {
-            let Some(dicho) = dichos.iter().find(|d| d["argumento"] == k.as_str()) else {
+            let Some(dicho) = dichos.iter().find(|d| d["argument"] == k.as_str()) else {
                 // Lo que se rechaza no llega a usarlo: no hay veredicto que mover.
-                return corto["veredicto"] != "rechazado";
+                return corto["verdict"] != "rejected";
             };
             // El valor, o la parte del recibo que lo dice.
             let mismo =
-                dicho["valor"] == **v || v.is_number() && dicho["valor"].as_f64() == v.as_f64();
-            !mismo && dicho["en"].is_null() || dicho["de_serie"].is_null()
+                dicho["value"] == **v || v.is_number() && dicho["value"].as_f64() == v.as_f64();
+            !mismo && dicho["at"].is_null() || dicho["default"].is_null()
         })
         .map(|(k, v)| format!("{id} (en corto): se pidió {k} = {v} y no se dice: {dichos:?}"))
         .collect()
@@ -664,7 +659,7 @@ fn comprobar_caso(id: &str, espera: &Value, t: &Cara, m: &Cara, fallos: &mut Vec
     }
     for (cara, c) in [("terminal", t), ("MCP", m)] {
         match (espera.get("error"), &c.tipo) {
-            (Some(e), Tipo::Error) if &c.json["codigo"] == e => {}
+            (Some(e), Tipo::Error) if &c.json["code"] == e => {}
             (Some(e), _) => fallo(format!(
                 "{cara}: la tabla espera el error {e} y dio {:?} {}",
                 c.tipo, c.json
@@ -675,7 +670,7 @@ fn comprobar_caso(id: &str, espera: &Value, t: &Cara, m: &Cara, fallos: &mut Vec
                 c.tipo, c.json
             )),
         }
-        for campo in ["veredicto", "codigo", "completo"] {
+        for campo in ["verdict", "code", "complete"] {
             if let Some(e) = espera.get(campo) {
                 if &c.json[campo] != e {
                     fallo(format!(
@@ -685,16 +680,16 @@ fn comprobar_caso(id: &str, espera: &Value, t: &Cara, m: &Cara, fallos: &mut Vec
                 }
             }
         }
-        if let Some(d) = espera.get("datos_contiene") {
-            if !contiene(&c.json["datos"], d) {
-                fallo(format!("{cara}: datos {} no contiene {d}", c.json["datos"]));
+        if let Some(d) = espera.get("data_contains") {
+            if !contiene(&c.json["data"], d) {
+                fallo(format!("{cara}: datos {} no contiene {d}", c.json["data"]));
             }
         }
-        if let Some(rep) = espera.get("al_repetir") {
+        if let Some(rep) = espera.get("on_repeat") {
             match &c.repetida {
                 None => fallo(format!("{cara}: no se repitió")),
                 Some(r) => {
-                    if rep["mismo_id"] == true && r.id() != c.id() {
+                    if rep["same_id"] == true && r.id() != c.id() {
                         fallo(format!(
                             "{cara}: al repetir, otro id ({:?} frente a {:?})",
                             r.id(),
@@ -702,21 +697,21 @@ fn comprobar_caso(id: &str, espera: &Value, t: &Cara, m: &Cara, fallos: &mut Vec
                         ));
                     }
                     let relanzado =
-                        r.json["contexto"]["generado"] != c.json["contexto"]["generado"];
-                    if rep.get("relanzado").and_then(Value::as_bool) == Some(!relanzado) {
+                        r.json["context"]["generated_at"] != c.json["context"]["generated_at"];
+                    if rep.get("relaunched").and_then(Value::as_bool) == Some(!relanzado) {
                         fallo(format!(
-                            "{cara}: al repetir, relanzado = {relanzado} y la tabla espera {}",
-                            rep["relanzado"]
+                            "{cara}: al repetir, relaunched = {relanzado} y la tabla espera {}",
+                            rep["relaunched"]
                         ));
                     }
-                    if rep["relanzado"] == false && r.json != c.json {
+                    if rep["relaunched"] == false && r.json != c.json {
                         fallo(format!("{cara}: al repetir, el recibo no es el guardado"));
                     }
                 }
             }
         }
     }
-    if let Some(s) = espera.get("salida").and_then(Value::as_i64) {
+    if let Some(s) = espera.get("exit_code").and_then(Value::as_i64) {
         if t.salida != Some(s as i32) {
             fallo(format!(
                 "terminal: salida {:?} y la tabla espera {s}",
@@ -725,7 +720,7 @@ fn comprobar_caso(id: &str, espera: &Value, t: &Cara, m: &Cara, fallos: &mut Vec
         }
     }
     // Con la misma petición, el mismo trabajo por las dos caras; y el mismo veredicto y código.
-    for campo in ["id_trabajo", "veredicto", "codigo", "completo"] {
+    for campo in ["job_id", "verdict", "code", "complete"] {
         if t.json[campo] != m.json[campo] {
             fallo(format!(
                 "{campo}: terminal {} y MCP {}",

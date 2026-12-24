@@ -54,16 +54,16 @@ def huella(datos: bytes) -> str:
 
 def dinamica(**cambios) -> dict:
     """El bloque de la ficha del XL330, con esos valores en vez de los suyos."""
-    d = copy.deepcopy(json.loads(R.texto_ficha())["actuador"]["dinamica"])
+    d = copy.deepcopy(json.loads(R.texto_ficha())["actuator"]["dynamics"])
     for campo, valor in cambios.items():
-        d[campo]["valor"] = valor
+        d[campo]["value"] = valor
     return d
 
 
 def con_ficha(nombre: str, cambiar) -> dict:
     """El proyecto con su ficha pasada por `cambiar` (la cambia en su sitio) y su `simula` otra vez."""
     f = {k: v for k, v in ficheros(nombre).items() if k not in (SIMULA, PA.CARGAS)}
-    [ruta] = PETICIONES[nombre]["fichas"]
+    [ruta] = PETICIONES[nombre]["datasheets"]
     x = json.loads(f[ruta])
     cambiar(x)
     f[ruta] = R.texto_json(x)
@@ -71,21 +71,21 @@ def con_ficha(nombre: str, cambiar) -> dict:
 
 
 def poner(bloque):
-    return lambda x: x["actuador"].update(dinamica=bloque)
+    return lambda x: x["actuator"].update(dynamics=bloque)
 
 
 def mezcla() -> dict:
     """La pata con el servo de la rodilla medido y el de la cadera, no."""
     f = {k: v for k, v in ficheros("pata").items() if k not in (SIMULA, PA.CARGAS)}
     medido = json.loads(f[P2.FICHA_SERVO])
-    medido["actuador"]["dinamica"] = dinamica()
-    medido["fuentes"].append(next(x for x in json.loads(R.texto_ficha())["fuentes"] if x["id"] == "bam"))
-    f["fichas/medido.json"] = R.texto_json(medido)
+    medido["actuator"]["dynamics"] = dinamica()
+    medido["sources"].append(next(x for x in json.loads(R.texto_ficha())["sources"] if x["id"] == "bam"))
+    f["datasheets/medido.json"] = R.texto_json(medido)
     c = json.loads(f[CONJUNTO])
-    [suyo] = [x for x in c["componentes"] if x["id"] == "servo_rodilla"]
-    suyo["ficha"] = "fichas/medido.json"
+    [suyo] = [x for x in c["components"] if x["id"] == "servo_rodilla"]
+    suyo["datasheet"] = "datasheets/medido.json"
     f[CONJUNTO] = R.texto_json(c)
-    return {**f, **PA.simulacion(f, {**PETICIONES["pata"], "fichas": [P2.FICHA_SERVO, "fichas/medido.json"]})}
+    return {**f, **PA.simulacion(f, {**PETICIONES["pata"], "datasheets": [P2.FICHA_SERVO, "datasheets/medido.json"]})}
 
 
 @functools.lru_cache
@@ -99,16 +99,16 @@ def measured_biped(measured: tuple) -> dict:
         return {**plain_biped(), "para_entrenar.json": R.texto_json(declaracion())}
     f = {k: v for k, v in plain_biped().items() if k not in (SIMULA, PA.CARGAS)}
     c = json.loads(f[CONJUNTO])
-    datasheet = json.loads(f[c["componentes"][0]["ficha"]])
-    datasheet["actuador"]["dinamica"] = dinamica()
-    datasheet["fuentes"].append(next(x for x in json.loads(R.texto_ficha())["fuentes"] if x["id"] == "bam"))
-    f["fichas/measured.json"] = R.texto_json(datasheet)
-    for x in c["componentes"]:
+    datasheet = json.loads(f[c["components"][0]["datasheet"]])
+    datasheet["actuator"]["dynamics"] = dinamica()
+    datasheet["sources"].append(next(x for x in json.loads(R.texto_ficha())["sources"] if x["id"] == "bam"))
+    f["datasheets/measured.json"] = R.texto_json(datasheet)
+    for x in c["components"]:
         if x["id"] in measured:
-            x["ficha"] = "fichas/measured.json"
+            x["datasheet"] = "datasheets/measured.json"
     f[CONJUNTO] = R.texto_json(c)
-    ask = {**PETICIONES["cadena"], "solidos": [p["solido"] for p in c["piezas"]], "fichas": sorted({x["ficha"] for x in c["componentes"]}),
-           "medidas": [k for k in f if k.startswith("medidas/")]}
+    ask = {**PETICIONES["cadena"], "solids": [p["solid"] for p in c["parts"]], "datasheets": sorted({x["datasheet"] for x in c["components"]}),
+           "measure_receipts": [k for k in f if k.startswith("medidas/")]}
     return {**f, **PA.simulacion(f, ask), "para_entrenar.json": R.texto_json(declaracion())}
 
 
@@ -124,10 +124,10 @@ def a_mano(**de_la_junta) -> robot.Robot:
         return robot.Forma(nombre, tipo, de, choca, np.array([0.01, 0.0, -0.02]), (1.0, 0.0, 0.0, 0.0), medidas)
     inercia = (0.018, np.array([0.0, 0.001, -0.002]), np.diag([1e-6, 2e-6, 3e-6]))
     junta = robot.Junta("rodilla", np.array([0.0, 0.0, -0.04]), np.array([0.0, 0.0, 1.0]), (-1.5, 0.75), 0.52, **de_la_junta)
-    cuerpos = [robot.Cuerpo("base", None, None, inercia, [forma("servo.cuerpo.0", "caja", "componente", True, (0.01, 0.017, 0.0115)),
-                                                          forma("t.vastago", "cilindro", "tornillo", False, (0.001, 0.003))]),
-               robot.Cuerpo("tibia", "base", junta, inercia, [forma("servo.salida.1", "cilindro", "componente", True, (0.008, 0.0015)),
-                                                              forma("carga.pie", "esfera", "carga", False, (0.003,))])]
+    cuerpos = [robot.Cuerpo("base", None, None, inercia, [forma("servo.body.0", "box", "component", True, (0.01, 0.017, 0.0115)),
+                                                          forma("t.shank", "cylinder", "screw", False, (0.001, 0.003))]),
+               robot.Cuerpo("tibia", "base", junta, inercia, [forma("servo.output.1", "cylinder", "component", True, (0.008, 0.0015)),
+                                                              forma("payload.pie", "sphere", "payload", False, (0.003,))])]
     return robot.Robot("de prueba", np.array([0.0, 0.0, -G]), {c.nombre: c for c in cuerpos}, {}, None, [("base", "tibia")], 0.0005)
 
 
@@ -135,26 +135,27 @@ class SinDatos(ConProyecto):
     """Una ficha sin `dinamica` se exporta como antes de que existiera. Las huellas, sacadas con el código de 4575d67."""
 
     # Their sentences are in English since then: with the Spanish comments put back, robot.xml and robot.usdc still gave the bytes of 4575d67
+    # And the names of the contracts, later: compared word by word with what the code gave before, only names differ (`servo.body.0`)
     def test_el_mjcf_y_el_usd_son_los_de_antes_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(a_mano(), Path(t), Path(t) / "robot.usdc")
-            self.assertEqual(("93e1872ecb05ba76620306ef7f7f1e169b453194b60ec07a5876f8acc6aff150",
-                              "8945d169604030ee72d08b67926b97771f43c192b2f76d39f675e9f08ea4dc49"), (huella(mjcf.escribir(a_mano()).encode()),
+            self.assertEqual(("cb6b6727c1eb763e406578513f988d6b6c6e6902c592e6c4bcad3a8b6e83c8cb",
+                              "222437c515c7691f6f7200e4ef62b7aaeb16fa6e7eec9f027957c2404f997078"), (huella(mjcf.escribir(a_mano()).encode()),
                                                huella((Path(t) / "robot.usdc").read_bytes())))
 
-    SAID: dict = {}                                                    # format → its exportado.json: exported once for the whole class
+    SAID: dict = {}                                                    # format → its export.json: exported once for the whole class
 
     def textos(self, formato: str) -> list:
         if formato not in self.SAID:
-            self.SAID[formato] = (self.hacer(ficheros("pata"), False, formato) / "exportado.json").read_bytes()
+            self.SAID[formato] = (self.hacer(ficheros("pata"), False, formato) / "export.json").read_bytes()
         x = json.loads(self.SAID[formato])
-        return [list(x), x["paso"]["que_es"], x["comprobado"], x["supuestos"], x["no_cubre"], x["avisos"]]
+        return [list(x), x["step"]["what_it_is"], x["verified"], x["assumptions"], x["does_not_cover"], x["warnings"]]
 
-    # The two fingerprints are those of the same sentences, in the same order, in English
+    # The two fingerprints are those of the same sentences, in the same order, in English and with the English names
     def test_lo_que_dice_exportado_json_es_lo_de_antes_menos_lo_que_dejo_de_ser_verdad(self):
         """La huella es la de entonces en cuanto se ponen otra vez las frases de entonces: no cambia nada más."""
-        for formato, es in (("mjcf", "146b9863ebe18eb95b1d97a3f4641ceb44482398cca8e44714f7ce96558295f5"),
-                            ("usd", "25175f7aaf4333b22f090f28492ce48e9e8be3459e98c9c58a46d15c255182bd")):
+        for formato, es in (("mjcf", "85d64d8201087061ea2101274fc22c4055afc2227a155127a69a0a1e850eb0c4"),
+                            ("usd", "cd97a0af555a9956562af2509d2e48e331bcff4bc1523fc83f0902613dd2e531")):
             with self.subTest(formato):
                 claves, paso, comprobado, supuestos, no_cubre, avisos = self.textos(formato)
                 [i] = [i for i, t in enumerate(no_cubre) if t.startswith("damping:")]
@@ -169,19 +170,19 @@ class SinDatos(ConProyecto):
 
     def test_sin_datos_no_dice_que_talos_no_use_la_medida_del_xl330_ni_que_isaac_lab_sea_siempre_physx(self):
         """La ficha del XL330 que viene con TALOS la trae y se usa: a este robot le falta porque la de SU motor no la trae."""
-        self.assertIn("dinamica", json.loads(R.texto_ficha())["actuador"])
+        self.assertIn("dynamics", json.loads(R.texto_ficha())["actuator"])
         for formato in ("mjcf", "usd"):
             with self.subTest(formato):
                 _, paso, _, _, no_cubre, _ = self.textos(formato)
                 [dice] = [t for t in no_cubre if t.startswith("damping:")]
                 self.assertNotIn("does not use yet", dice)
-                self.assertRegex(dice, "no motor of this robot has in its datasheet.*`actuador.dinamica`.*XL330 that comes with TALOS does")
+                self.assertRegex(dice, "no motor of this robot has in its datasheet.*`actuator.dynamics`.*XL330 that comes with TALOS does")
                 self.assertNotRegex(f"{paso} {dice}", "Isaac Sim and Isaac Lab( integrate|,? which integrate| that)")
 
     def test_la_rodilla_sin_el_bloque_no_lleva_nada_de_el(self):
-        e = self.exportar(con_ficha("rodilla", lambda x: x["actuador"].pop("dinamica")))
+        e = self.exportar(con_ficha("rodilla", lambda x: x["actuator"].pop("dynamics")))
         self.assertNotRegex(e.xml, "armature|frictionloss|damping")
-        self.assertNotIn("motores", e.json)
+        self.assertNotIn("motors", e.json)
         self.assertAlmostEqual(0.52 / math.radians(5), e.modelo.actuator_gainprm[0, 0], delta=1e-12)
 
 
@@ -194,7 +195,7 @@ class ConDatos(ConProyecto):
         np.testing.assert_allclose([m.actuator_gainprm[0, 0], -m.actuator_biasprm[0, 1]], KP, rtol=1e-9)
         self.assertEqual(0, m.actuator_biasprm[0, 2])                  # nada en el motor: allí cuenta dentro de su par máximo
         np.testing.assert_array_equal([[-0.52, 0.52]], m.actuator_forcerange)
-        self.assertEqual(0.002, e.json["paso"]["s"])
+        self.assertEqual(0.002, e.json["step"]["s"])
         self.assertNotIn("assumed", re.search("Position actuators[^-]*", e.xml)[0])
 
     def test_el_usd_lleva_lo_mismo_para_newton_y_para_physx(self):
@@ -238,60 +239,60 @@ class ConDatos(ConProyecto):
                 va.append(abs(d.qvel[0]))
             return max(va[-500:])
         self.assertLess(tras_4s(ficheros("rodilla")), 1e-3)
-        self.assertGreater(tras_4s(con_ficha("rodilla", lambda x: x["actuador"].pop("dinamica"))), 0.1)
+        self.assertGreater(tras_4s(con_ficha("rodilla", lambda x: x["actuator"].pop("dynamics"))), 0.1)
 
     def test_el_paso_cuenta_la_amortiguacion(self):
         # 0,0437 → 11 N·m·s/rad sobre un rotor de 0,0016: se frena en menos de 0,2 ms, y RK4 a 2 ms revienta
-        e = self.exportar(con_ficha("rodilla", poner(dinamica(rozamiento_viscoso_nms_rad=11.0))))
-        self.assertLess(e.json["paso"]["s"], 0.0003)
+        e = self.exportar(con_ficha("rodilla", poner(dinamica(viscous_friction_nms_rad=11.0))))
+        self.assertLess(e.json["step"]["s"], 0.0003)
 
     def test_un_bloque_que_no_vale_se_dice_y_no_se_exporta(self):
         roto = dinamica()
         del roto["kt_nm_a"]
         nulo = dinamica()
-        nulo["kt_nm_a"].update(valor=None, estado="no_publicado")
+        nulo["kt_nm_a"].update(value=None, status="not_published")
         for que, bloque in (("sin un campo", roto), ("sin un valor", nulo), ("negativo", dinamica(kt_nm_a=-1)),
                             ("infinito", dinamica(kt_nm_a=float("inf"))), ("no es un objeto", [1])):
             with self.subTest(que):
                 shutil.rmtree(self.p, ignore_errors=True)
                 with self.assertRaises(Fallo) as f:
                     self.exportar(con_ficha("rodilla", poner(bloque)))
-                self.assertEqual("ficha_invalida", f.exception.codigo)
-                self.assertRegex(f.exception.texto, "servo_rodilla.*dinamica")
-                self.assertFalse((self.p / "exportado").exists() and any((self.p / "exportado").glob("conjunto*")))
+                self.assertEqual("invalid_datasheet", f.exception.codigo)
+                self.assertRegex(f.exception.texto, "servo_rodilla.*dynamics")
+                self.assertFalse((self.p / "exported").exists() and any((self.p / "exported").glob("assembly*")))
 
 
 class Dice(ConProyecto):
-    """Lo que cuenta `exportado.json`: con qué números va cada motor, de quién son, y solo lo que es verdad de ese robot."""
+    """Lo que cuenta `export.json`: con qué números va cada motor, de quién son, y solo lo que es verdad de ese robot."""
 
     def los_dos(self, f: dict) -> list:
-        return [json.loads((self.hacer(f, False, formato) / "exportado.json").read_bytes()) for formato in ("mjcf", "usd")]
+        return [json.loads((self.hacer(f, False, formato) / "export.json").read_bytes()) for formato in ("mjcf", "usd")]
 
     def test_con_todos_los_motores_medidos(self):
         for x in self.los_dos(ficheros("rodilla")):
-            [m] = x["motores"]["lista"]
-            self.assertEqual(("rodilla", "servo_rodilla", "XL330-M288-T"), (m["junta"], m["componente"], m["ficha"]))
-            for campo, es in (("inercia_rotor_kgm2", 0.001609), ("rozamiento_seco_nm", 0.01909), ("amortiguacion_nms_rad", AMORTIGUA),
-                              ("ganancia_nm_rad", KP), ("error_a_par_maximo_grados", 49.8)):
+            [m] = x["motors"]["list"]
+            self.assertEqual(("rodilla", "servo_rodilla", "XL330-M288-T"), (m["joint"], m["component"], m["datasheet"]))
+            for campo, es in (("rotor_inertia_kgm2", 0.001609), ("dry_friction_nm", 0.01909), ("damping_nms_rad", AMORTIGUA),
+                              ("gain_nm_rad", KP), ("error_at_max_torque_deg", 49.8)):
                 self.assertAlmostEqual(1, m[campo] / es, delta=1e-9)
-            [fuente] = m["fuentes"]
+            [fuente] = m["sources"]
             self.assertRegex(fuente["url"], "github.com/Rhoban/bam/blob/[0-9a-f]{40}/")
             self.assertRegex(fuente["sha256"], "^[0-9a-f]{64}$")
-            self.assertRegex(fuente["nota"], r"7\.5 V.*50 and 300")
+            self.assertRegex(fuente["note"], r"7\.5 V.*50 and 300")
             todo = json.dumps(x, ensure_ascii=False)
             self.assertNotRegex(todo, "does not use yet|at 5° of error|about ten times|does not give it|is not damping")
-            self.assertRegex(" ".join(x["supuestos"]), "from the factory.*change it here")
-            self.assertRegex(" ".join(x["no_cubre"]), "grows with the load.*TALOS has not checked it")
-            self.assertRegex(x["paso"]["que_es"], "RK4.*not needed")
-            self.assertNotIn("Isaac Sim and Isaac Lab, which integrate with PhysX", x["paso"]["que_es"])       # el 3.0.0, también con Newton
+            self.assertRegex(" ".join(x["assumptions"]), "from the factory.*change it here")
+            self.assertRegex(" ".join(x["does_not_cover"]), "grows with the load.*TALOS has not checked it")
+            self.assertRegex(x["step"]["what_it_is"], "RK4.*not needed")
+            self.assertNotIn("Isaac Sim and Isaac Lab, which integrate with PhysX", x["step"]["what_it_is"])       # el 3.0.0, también con Newton
 
     def test_con_unos_si_y_otros_no(self):
         for x in self.los_dos(mezcla()):
-            self.assertEqual(["rodilla"], [m["junta"] for m in x["motores"]["lista"]])
-            self.assertRegex(" ".join(x["supuestos"]), "gain of rodilla.*from the factory.*gain of cadera_cabeceo: .*at 5° of error")
-            self.assertRegex(" ".join(x["no_cubre"]), "damping of cadera_cabeceo: there is none")
-            self.assertRegex(x["paso"]["que_es"], "RK4")
-            self.assertNotRegex(x["paso"]["que_es"], "not needed")
+            self.assertEqual(["rodilla"], [m["joint"] for m in x["motors"]["list"]])
+            self.assertRegex(" ".join(x["assumptions"]), "gain of rodilla.*from the factory.*gain of cadera_cabeceo: .*at 5° of error")
+            self.assertRegex(" ".join(x["does_not_cover"]), "damping of cadera_cabeceo: there is none")
+            self.assertRegex(x["step"]["what_it_is"], "RK4")
+            self.assertNotRegex(x["step"]["what_it_is"], "not needed")
 
     def test_el_comentario_del_usd_pide_rk4_solo_si_hace_falta(self):
         for f, pide in ((ficheros("rodilla"), False), (mezcla(), True)):
@@ -314,8 +315,8 @@ class MotorsAndBase(ConProyecto):
             self.poner(measured_biped(measured))
             for base, options in self.WAYS.items():
                 with self.subTest(motors=motors, base=base):
-                    x = json.loads((self.hacer(None, False, "usd", options) / "exportado.json").read_bytes())
-                    step, free = x["paso"]["que_es"], base != "fixed"
+                    x = json.loads((self.hacer(None, False, "usd", options) / "export.json").read_bytes())
+                    step, free = x["step"]["what_it_is"], base != "fixed"
                     self.assertEqual(motors == "all", "with the numbers of the XL330" in step)
                     self.assertEqual(motors != "all", "was chosen for RK4" in step)
                     self.assertEqual(motors == "all", "RK4 is not needed" in step)
@@ -324,12 +325,12 @@ class MotorsAndBase(ConProyecto):
                     # without damping and with the base free it can gain energy; with every motor measured, it did not
                     self.assertEqual(free and motors != "all", "from 134 to 691 mJ" in step)
                     self.assertEqual(free and motors == "all", "With the base free it does not gain energy either" in step)
-                    self.assertEqual(motors != "none", "motores" in x)
-                    limits = " ".join(x["no_cubre"])
+                    self.assertEqual(motors != "none", "motors" in x)
+                    limits = " ".join(x["does_not_cover"])
                     self.assertEqual({"all": 0, "some": 3, "none": 0}[motors], len(re.findall(
-                        "cadera_d|tobillo_i|tobillo_d", next((t for t in x["no_cubre"] if t.startswith("damping")), ""))))
+                        "cadera_d|tobillo_i|tobillo_d", next((t for t in x["does_not_cover"] if t.startswith("damping")), ""))))
                     self.assertEqual(motors != "none", "TALOS has not checked it" in limits)
-                    self.assertEqual(free, "the base, free" in " ".join(x["supuestos"]))
+                    self.assertEqual(free, "the base, free" in " ".join(x["assumptions"]))
                     self.assertEqual(free, "the ground: it is not included" in limits)
 
 
@@ -339,7 +340,7 @@ class LosJueces(ConProyecto):
     def falla(self, formato: str, motivo: str):
         with self.assertRaises(Fallo) as f:
             self.hacer(ficheros("rodilla"), False, formato)
-        self.assertEqual("no_cuadra", f.exception.codigo)
+        self.assertEqual("mismatch", f.exception.codigo)
         self.assertIn(motivo, f.exception.texto)
 
     def test_el_del_mjcf_caza_cada_campo(self):

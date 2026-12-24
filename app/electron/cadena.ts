@@ -1,7 +1,7 @@
 // Las pruebas previas de una simulación de tensiones: al cambiar una pieza, lo que se pasó con la de antes ya no vale
 // («Se imprime» y «Medidas y masa» de esa pieza, «Se sostiene» del conjunto). Aquí se mira qué se ha quedado viejo y se repite
-// con la orden `talos`, tal como se pidió la última vez: la petición está en la carpeta del trabajo (`<estado>/trabajos/<id>/
-// peticion.json`). Cada recibo nuevo va al mismo fichero del proyecto, byte a byte como lo dejó TALOS.
+// con la orden `talos`, tal como se pidió la última vez: la petición está en la carpeta del trabajo (`<state>/jobs/<id>/
+// request.json`). Cada recibo nuevo va al mismo fichero del proyecto, byte a byte como lo dejó TALOS.
 //
 // Nada se supone: si falta la petición de alguna, o un recibo del proyecto no es el que guardó TALOS, no se empieza; el generador
 // dirá qué prueba hay que pasar. Va siguiendo los recibos por sus huellas, igual que `workers/…/generar/proyecto.py`.
@@ -22,14 +22,14 @@ export interface Pedido {
   ejecutores: string | null
 }
 
-type Orden = 'se_imprime' | 'medir' | 'simula' | 'aguanta'
+type Orden = 'prints' | 'measure' | 'simulate' | 'holds'
 /** Como se llama cada prueba en la ventana (`src/dominio/pruebas.ts`). */
-const ROTULO: Record<Orden, ClaveSimple> = { se_imprime: 'prueba.se_imprime', medir: 'prueba.medir', simula: 'prueba.simula', aguanta: 'prueba.aguanta' }
+const ROTULO: Record<Orden, ClaveSimple> = { prints: 'prueba.se_imprime', measure: 'prueba.medir', simulate: 'prueba.simula', holds: 'prueba.aguanta' }
 
 interface Entrada { papel: string; ruta: string; sha256: string }
 export interface Recibo { orden: string; id_trabajo: string; veredicto: string; mensaje: string; entradas: Entrada[]; generado: string; cargas: string | null }
-/** Lo que se manda a `talos lanzar` (talos-peticion/1). */
-export interface Peticion { formato: 'talos-peticion/1'; orden: string; entradas: { papel: string; ruta: string }[]; umbrales: Record<string, unknown>; parametros: Record<string, unknown> }
+/** Lo que se manda a `talos submit` (talos-request/1). */
+export interface Peticion { format: 'talos-request/1'; command: string; inputs: { role: string; path: string }[]; thresholds: Record<string, unknown>; parameters: Record<string, unknown> }
 
 /** Algo que la persona tiene que saber; para la cadena. */
 export class Fallo extends Error {}
@@ -41,20 +41,20 @@ const objeto = (x: unknown): Record<string, unknown> | null => (x !== null && ty
 
 export function leerRecibo(x: unknown): Recibo | null {
   const o = objeto(x)
-  const datos = objeto(o?.datos)
-  if (!o || o.formato !== 'talos-recibo/1' || !datos || typeof o.orden !== 'string' || typeof o.id_trabajo !== 'string' || !ID.test(o.id_trabajo)) return null
-  const cargas = objeto(datos.cargas)?.sha256
+  const datos = objeto(o?.data)
+  if (!o || o.format !== 'talos-receipt/1' || !datos || typeof o.command !== 'string' || typeof o.job_id !== 'string' || !ID.test(o.job_id)) return null
+  const cargas = objeto(datos.loads)?.sha256
   return {
-    orden: o.orden, id_trabajo: o.id_trabajo, veredicto: String(o.veredicto), mensaje: typeof o.mensaje === 'string' ? o.mensaje : '',
-    entradas: (Array.isArray(o.entradas) ? o.entradas : []).flatMap((v): Entrada[] => {
+    orden: o.command, id_trabajo: o.job_id, veredicto: String(o.verdict), mensaje: typeof o.message === 'string' ? o.message : '',
+    entradas: (Array.isArray(o.inputs) ? o.inputs : []).flatMap((v): Entrada[] => {
       const e = objeto(v)
-      return e && typeof e.papel === 'string' && typeof e.ruta === 'string' && typeof e.sha256 === 'string' ? [{ papel: e.papel, ruta: e.ruta, sha256: e.sha256 }] : []
+      return e && typeof e.role === 'string' && typeof e.path === 'string' && typeof e.sha256 === 'string' ? [{ papel: e.role, ruta: e.path, sha256: e.sha256 }] : []
     }),
-    generado: String(objeto(o.contexto)?.generado ?? ''), cargas: typeof cargas === 'string' ? cargas : null,
+    generado: String(objeto(o.context)?.generated_at ?? ''), cargas: typeof cargas === 'string' ? cargas : null,
   }
 }
 /** ¿Dio un resultado, bueno o malo? */
-const sirve = (r: Recibo) => r.veredicto !== 'no_evaluable' && r.veredicto !== 'rechazado'
+const sirve = (r: Recibo) => r.veredicto !== 'not_evaluable' && r.veredicto !== 'rejected'
 const de = (r: Recibo, papel: string) => r.entradas.filter((e) => e.papel === papel)
 
 /** Un fichero de dentro del proyecto: nada que salga de él, tampoco por un enlace. */
@@ -114,7 +114,7 @@ class Proyecto {
       }
     }
     try {
-      mirar('recibos')
+      mirar('receipts')
     } catch {
       // sin carpeta de recibos, o ilegible: los que se hayan leído
     }
@@ -160,7 +160,7 @@ function planear(y: Proyecto, p: Pedido): { pasos: Paso[]; simula: { ruta: strin
   const conjunto = `${p.conjunto}.json`
   const recibos = y.recibos()
   const cambiado = (r: Recibo) => r.entradas.some((e) => y.huella(e.ruta) !== e.sha256)
-  const suyas = recibos.filter(({ r }) => r.orden === 'simula' && r.cargas !== null && de(r, 'conjunto').some((e) => casa(e.ruta, conjunto)))
+  const suyas = recibos.filter(({ r }) => r.orden === 'simulate' && r.cargas !== null && de(r, 'assembly').some((e) => casa(e.ruta, conjunto)))
   const simula = suyas.find(({ r }) => !cambiado(r)) ?? suyas[0]
   if (!simula) return null
   let completo = true
@@ -171,51 +171,51 @@ function planear(y: Proyecto, p: Pedido): { pasos: Paso[]; simula: { ruta: strin
     else completo = false
   }
   const medidas: Paso[] = []
-  for (const { ruta } of de(simula.r, 'medida')) {
+  for (const { ruta } of de(simula.r, 'measure_receipt')) {
     const m = leerRecibo(y.json(ruta))
-    const solido = m ? de(m, 'solido') : []
-    const impresion = m ? de(m, 'impresion') : []
-    if (!m || m.orden !== 'medir' || solido.length !== 1 || impresion.length !== 1) return null
+    const solido = m ? de(m, 'solid') : []
+    const impresion = m ? de(m, 'print_receipt') : []
+    if (!m || m.orden !== 'measure' || solido.length !== 1 || impresion.length !== 1) return null
     const hoy = y.huella(solido[0]!.ruta)
     if (hoy === null) return null
-    const esDe = (r: Recibo | null, huella: string) => r?.orden === 'se_imprime' && sirve(r) && de(r, 'pieza').length === 1 && de(r, 'pieza')[0]!.sha256 === huella
+    const esDe = (r: Recibo | null, huella: string) => r?.orden === 'prints' && sirve(r) && de(r, 'part').length === 1 && de(r, 'part')[0]!.sha256 === huella
     // Al día: pesada con la pieza de hoy, y el recibo de su impresión sigue en el proyecto (esté donde esté).
     const suya = [impresion[0]!.ruta, ...recibos.map((x) => x.ruta)].some((x) => y.huella(x) === impresion[0]!.sha256 && esDe(leerRecibo(y.json(x)), solido[0]!.sha256))
     if (solido[0]!.sha256 === hoy && suya && sirve(m)) continue
     const pieza = nombreDe(solido[0]!.ruta)
     const i = leerRecibo(y.json(impresion[0]!.ruta))
-    if (!i || i.orden !== 'se_imprime') return null
-    if (!esDe(i, hoy)) anadir('se_imprime', impresion[0]!.ruta, i, pieza)
+    if (!i || i.orden !== 'prints') return null
+    if (!esDe(i, hoy)) anadir('prints', impresion[0]!.ruta, i, pieza)
     const antes = pasos.length
-    anadir('medir', ruta, m, pieza)
+    anadir('measure', ruta, m, pieza)
     if (pasos.length > antes) medidas.push(pasos.pop()!)
   }
   pasos.push(...medidas)
   if (pasos.length > 0 || !completo || cambiado(simula.r)) {
-    anadir('simula', simula.ruta, simula.r, null)
+    anadir('simulate', simula.ruta, simula.r, null)
     // La tabla de materiales la dice la última «Aguanta» con esas cargas: con cargas nuevas, hay que volver a pasarla.
-    const aguanta = recibos.find(({ r }) => r.orden === 'aguanta' && de(r, 'cargas').some((e) => e.sha256 === simula.r.cargas))
-    if (aguanta && de(aguanta.r, 'materiales').length > 0) anadir('aguanta', aguanta.ruta, aguanta.r, null)
+    const aguanta = recibos.find(({ r }) => r.orden === 'holds' && de(r, 'loads').some((e) => e.sha256 === simula.r.cargas))
+    if (aguanta && de(aguanta.r, 'materials').length > 0) anadir('holds', aguanta.ruta, aguanta.r, null)
   }
   return completo ? { pasos, simula } : null
 }
 
 /** La petición con la que se hizo ese recibo; null si no está, o si el recibo del proyecto no es el que guardó TALOS. */
 function peticionDe(y: Proyecto, estado: string, ruta: string, r: Recibo, orden: Orden): Peticion | null {
-  const trabajo = join(estado, 'trabajos', r.id_trabajo)
+  const trabajo = join(estado, 'jobs', r.id_trabajo)
   try {
     // Al poner el nuevo se pierde el del proyecto: solo si dice lo mismo que el que guardó TALOS (puede estar escrito con otros espacios).
-    if (!isDeepStrictEqual(JSON.parse(readFileSync(join(trabajo, 'recibo.json'), 'utf8')), y.json(ruta))) return null
-    const t = objeto(JSON.parse(readFileSync(join(trabajo, 'peticion.json'), 'utf8')))
-    if (t?.formato !== 'talos-trabajo/1' || t.orden !== orden || !Array.isArray(t.entradas)) return null
-    const entradas = t.entradas.map((v) => {
+    if (!isDeepStrictEqual(JSON.parse(readFileSync(join(trabajo, 'receipt.json'), 'utf8')), y.json(ruta))) return null
+    const t = objeto(JSON.parse(readFileSync(join(trabajo, 'request.json'), 'utf8')))
+    if (t?.format !== 'talos-job/1' || t.command !== orden || !Array.isArray(t.inputs)) return null
+    const entradas = t.inputs.map((v) => {
       const e = objeto(v)
-      if (typeof e?.papel !== 'string' || typeof e.ruta !== 'string') throw new Error('input that cannot be understood')
-      return { papel: e.papel, ruta: e.ruta }
+      if (typeof e?.role !== 'string' || typeof e.path !== 'string') throw new Error('input that cannot be understood')
+      return { role: e.role, path: e.path }
     })
     // Los topes `nucleo_…` los pone TALOS: no se piden.
-    const umbrales = Object.fromEntries(Object.entries(objeto(t.umbrales) ?? {}).filter(([k]) => !k.startsWith('nucleo_')))
-    return { formato: 'talos-peticion/1', orden, entradas, umbrales, parametros: objeto(t.parametros) ?? {} }
+    const umbrales = Object.fromEntries(Object.entries(objeto(t.thresholds) ?? {}).filter(([k]) => !k.startsWith('core_')))
+    return { format: 'talos-request/1', command: orden, inputs: entradas, thresholds: umbrales, parameters: objeto(t.parameters) ?? {} }
   } catch {
     return null
   }
@@ -247,20 +247,20 @@ export async function ponerAlDia(p: Pedido, a: Ayuda): Promise<void> {
     }
     // Sin resultado no se guarda: se quitaría de en medio el último que valía, y la próxima vez no se sabría por dónde ir.
     if (!sirve(r)) throw new Fallo(tr('resto.cadena.noSirve', { dicho, mensaje: r.mensaje }))
-    if (paso.orden === 'simula' && r.cargas === null) throw new Fallo(tr('resto.cadena.sinFuerzas', { dicho, mensaje: r.mensaje }))
-    y.poner(paso.ruta, readFileSync(join(p.estado, 'trabajos', r.id_trabajo, 'recibo.json')))
-    if (paso.orden !== 'simula') continue
+    if (paso.orden === 'simulate' && r.cargas === null) throw new Fallo(tr('resto.cadena.sinFuerzas', { dicho, mensaje: r.mensaje }))
+    y.poner(paso.ruta, readFileSync(join(p.estado, 'jobs', r.id_trabajo, 'receipt.json')))
+    if (paso.orden !== 'simulate') continue
     donde = ponerCargas(y, p, r, donde, simula.cargas)
     simula = r
     // «Aguanta» va con las cargas de ahora, estén donde estén.
-    for (const otro of plan.pasos.slice(i + 1)) for (const e of otro.peticion.entradas) if (e.papel === 'cargas') e.ruta = donde
+    for (const otro of plan.pasos.slice(i + 1)) for (const e of otro.peticion.inputs) if (e.role === 'loads') e.path = donde
   }
   if (donde === null) ponerCargas(y, p, simula, null, null)
 }
 
 /** Dónde están en el proyecto las cargas de esa `simula`, por su huella; null si no están. */
 function cargasDe(y: Proyecto, simula: Recibo): string | null {
-  const nombradas = y.recibos().flatMap(({ r }) => de(r, 'cargas').map((e) => e.ruta))
+  const nombradas = y.recibos().flatMap(({ r }) => de(r, 'loads').map((e) => e.ruta))
   return [...nombradas, ...y.deLaRaiz()].find((r) => y.huella(r) === simula.cargas) ?? null
 }
 
@@ -268,14 +268,14 @@ function cargasDe(y: Proyecto, simula: Recibo): string | null {
 function ponerCargas(y: Proyecto, p: Pedido, simula: Recibo, donde: string | null, deAntes: string | null): string {
   let b: Buffer
   try {
-    b = readFileSync(join(p.estado, 'trabajos', simula.id_trabajo, 'salida', 'cargas.json'))
+    b = readFileSync(join(p.estado, 'jobs', simula.id_trabajo, 'output', 'loads.json'))
   } catch {
     throw new Fallo(tr('resto.cadena.cargasNoEstan'))
   }
   if (sha(b) !== simula.cargas) throw new Fallo(tr('resto.cadena.cargasOtras'))
   let ruta = donde !== null && y.huella(donde) === deAntes ? donde : null
   for (let n = 1; ruta === null; n++) {
-    const r = `cargas_${p.conjunto}${n === 1 ? '' : `_${n}`}.json`
+    const r = `loads_${p.conjunto}${n === 1 ? '' : `_${n}`}.json`
     if (y.huella(r) === null && y.camino(r) !== null) ruta = r
   }
   y.poner(ruta, b)

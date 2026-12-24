@@ -54,8 +54,8 @@ def cubo_3mf(carpeta: Path, capas: int = CAPAS, lineas_capa=None, cabecera: dict
     lineas = [lineas_capa(n) if lineas_capa else
               GC.loop(100, 100, 110, 110) + GC.macizo(100, 100, 110, 110, GC.tipo_macizo(n, capas))
               for n in range(1, capas + 1)]
-    f = GC.tmf(carpeta / f"{nombre}.3mf", [{"partes": [(nombre, GC.caja(100, 100, 110, 110, alto))],
-                                            "ajustes": ajustes_objeto, "ajustes_parte": ajustes_parte}],
+    f = GC.tmf(carpeta / f"{nombre}.3mf", [{"parts": [(nombre, GC.caja(100, 100, 110, 110, alto))],
+                                            "settings": ajustes_objeto, "ajustes_parte": ajustes_parte}],
                GC.gcode(lineas, cabecera, **kw))
     return f, GC.stl(carpeta / f"{nombre}.stl", GC.caja(0, 0, 10, 10, alto))
 
@@ -78,7 +78,7 @@ def bloques_3mf(carpeta: Path, hueco: float, capas: int = 3, soldar_capas=(), no
               GC.macizo(100, 100, 110, 105, GC.tipo_macizo(n, capas)) +
               GC.macizo(110 + hueco, 100, 120 + hueco, 105, GC.tipo_macizo(n, capas)) +
               (sold if n in soldar_capas else []) for n in range(1, capas + 1)]
-    f = GC.tmf(carpeta / f"{nombre}.3mf", [{"partes": [(parte, malla)]}], GC.gcode(lineas))
+    f = GC.tmf(carpeta / f"{nombre}.3mf", [{"parts": [(parte, malla)]}], GC.gcode(lineas))
     s = GC.stl(carpeta / f"{nombre}.stl", GC._malla.unir(GC.caja(0, 0, 10, 5, alto),
                                                        GC.caja(10 + hueco, 0, 20 + hueco, 5, alto)))
     return f, s
@@ -94,7 +94,7 @@ def recibo_base() -> dict:
         with tempfile.TemporaryDirectory(prefix="puerta_base_") as d:
             f, s = cubo_3mf(Path(d))
             r = analizar(f, [s], base=Path(d))
-        assert r["codigo"] == 0, r["mensaje"]
+        assert r["code"] == 0, r["message"]
         _BASE["r"] = r
     return copy.deepcopy(_BASE["r"])
 
@@ -103,10 +103,10 @@ def recibo_base() -> dict:
 # Hallazgos sembrados con la forma de los de gcode_fino (capa._recibo y cada comprobación)
 # ------------------------------------------------------------------------------------------------------------------
 def _h(regla, capa, x, y, umbral, medido, unidad, tipo, detalle, pieza="cubo") -> dict:
-    return {"regla": regla, "umbral": umbral, "medido": medido, "unidad": unidad, "capa": capa,
-            "z": round(0.2 * capa, 4), "z_corte": round(0.2 * capa - 0.1, 4), "z_cad": round(0.2 * capa - 0.1, 4),
-            "xy": [round(x, 3), round(y, 3)], "xy_cama": [round(x + DESPLAZA[0], 3), round(y + DESPLAZA[1], 3)],
-            "pieza": pieza, "parte_3mf": pieza, "tipo_de_linea": tipo, "detalle": detalle}
+    return {"rule": regla, "threshold": umbral, "measured": medido, "unit": unidad, "layer": capa,
+            "z": round(0.2 * capa, 4), "z_section": round(0.2 * capa - 0.1, 4), "z_cad": round(0.2 * capa - 0.1, 4),
+            "xy": [round(x, 3), round(y, 3)], "bed_xy_point": [round(x + DESPLAZA[0], 3), round(y + DESPLAZA[1], 3)],
+            "part": pieza, "part_3mf": pieza, "line_type": tipo, "detail": detalle}
 
 
 def _caja(x, y, m=0.2):
@@ -115,78 +115,78 @@ def _caja(x, y, m=0.2):
 
 
 def _cobertura(cubierta, falta_grosor) -> dict:
-    return {"ventana_mm": 1.0, "banda_mm": 0.42, "cad_mm2": 1.68, "cubierta": cubierta,
-            "falta_mm2": round(1.68 * (1 - cubierta), 4), "falta_grosor_mm": falta_grosor}
+    return {"window_mm": 1.0, "band_mm": 0.42, "cad_mm2": 1.68, "covered": cubierta,
+            "missing_mm2": round(1.68 * (1 - cubierta), 4), "missing_thickness_mm": falta_grosor}
 
 
-def pared(capa, x, y, perimetros=2, forma="pared", grosor=1.0, largo=5.0, cubierta=1.0, falta_grosor=0.0,
+def pared(capa, x, y, perimetros=2, forma="wall", grosor=1.0, largo=5.0, cubierta=1.0, falta_grosor=0.0,
           rasgo=None, pieza="cubo") -> dict:
-    """Hallazgo de paredes: `perimetros` cordones completos en la transversal (umbral 3 = pared_min_lineas)."""
-    h = _h("paredes", capa, x, y, 3, perimetros, "cordones", ["Outer wall"] if perimetros else [],
-           {"forma": forma, "grosor_cad_mm": grosor, "largo_mm": largo, "perimetros_completos": perimetros,
-            "rellenos": 0, "anchos_mm": [0.45] * perimetros, "tipos_en_la_transversal": ["Outer wall"] * perimetros,
-            "cordones_min": perimetros, "cordones_max": perimetros, "cordones_todos_mediana": perimetros,
-            "suma_anchos_mm_mediana": round(0.45 * perimetros, 3), "ancho_cordon_min_mm": 0.34,
-            "relleno_cuenta": False}, pieza)
+    """Hallazgo de paredes: `perimetros` cordones completos en la transversal (umbral 3 = wall_min_lines)."""
+    h = _h("walls", capa, x, y, 3, perimetros, "beads", ["Outer wall"] if perimetros else [],
+           {"shape": forma, "cad_thickness_mm": grosor, "length_mm": largo, "complete_perimeters": perimetros,
+            "infills": 0, "widths_mm": [0.45] * perimetros, "types_across": ["Outer wall"] * perimetros,
+            "min_beads": perimetros, "max_beads": perimetros, "median_all_beads": perimetros,
+            "median_width_sum_mm": round(0.45 * perimetros, 3), "min_bead_width_mm": 0.34,
+            "infill_counts": False}, pieza)
     if cubierta is not None:
-        h["cobertura"] = _cobertura(cubierta, falta_grosor)
-    if forma == "rasgo":
-        h["cobertura_rasgo"] = {"fino_de_mm": 0.1, "ventana_mm": 1.0, "rasgo_mm2": 0.02,
-                                "cubierta": cubierta if rasgo is None else rasgo}
+        h["coverage"] = _cobertura(cubierta, falta_grosor)
+    if forma == "feature":
+        h["feature_coverage"] = {"thin_of_mm": 0.1, "window_mm": 1.0, "feature_mm2": 0.02,
+                                "covered": cubierta if rasgo is None else rasgo}
     return h
 
 
-def hueco(capa, x, y, ancho=0.38, ancho_min=None, largo_bajo=0.0, estado="abierto", soldado=0.0, largo=4.5,
-          forma="alargado (línea media)", pieza="cubo", piezas=None) -> dict:
-    """Hallazgo de huecos (umbral 0,4 = hueco_min; medido = mm de línea media soldados)."""
+def hueco(capa, x, y, ancho=0.38, ancho_min=None, largo_bajo=0.0, estado="open", soldado=0.0, largo=4.5,
+          forma="elongated (centerline)", pieza="cubo", piezas=None) -> dict:
+    """Hallazgo de huecos (umbral 0,4 = min_gap; medido = mm de línea media soldados)."""
     amin = ancho if ancho_min is None else ancho_min
-    return _h("huecos", capa, x, y, 0.4, soldado, "mm of fused centerline", None,
-              {"estado": estado, "ancho_hueco_mm": ancho, "ancho_hueco_min_mm": amin,
-               "largo_bajo_imprimible_mm": largo_bajo, "ancho_max_mm": ancho, "ancho_circulo_inscrito_mm": ancho,
-               "menor_que_cierre_del_laminador": False, "largo_linea_media_mm": largo,
-               "area_mm2": round(ancho * largo, 4), "forma": forma, "piezas": piezas or [pieza]}, pieza)
+    return _h("gaps", capa, x, y, 0.4, soldado, "mm of fused centerline", None,
+              {"status": estado, "gap_width_mm": ancho, "min_gap_width_mm": amin,
+               "length_below_printable_mm": largo_bajo, "max_width_mm": ancho, "inscribed_circle_width_mm": ancho,
+               "below_slicer_closing": False, "centerline_length_mm": largo,
+               "area_mm2": round(ancho * largo, 4), "shape": forma, "parts": piezas or [pieza]}, pieza)
 
 
 def detalle(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, cubierta=0.5, falta_grosor=0.4, pieza="cubo") -> dict:
     """Hallazgo de detalle: trozo del contorno del CAD sin plástico (medido = mm al plástico más cercano)."""
-    h = _h("detalle", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
-           {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "nada_extruido_cerca": False,
-            "tolerancia_aplicada_mm": 0.1, "caja_cama": _caja(x, y), "cad_encogido_mm": 0.0}, pieza)
+    h = _h("detail", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
+           {"area_mm2": area, "piece_width_mm": ancho_trozo, "nothing_extruded_nearby": False,
+            "applied_tolerance_mm": 0.1, "bed_box": _caja(x, y), "shrunk_cad_mm": 0.0}, pieza)
     if cubierta is not None:
-        h["cobertura"] = _cobertura(cubierta, falta_grosor)
+        h["coverage"] = _cobertura(cubierta, falta_grosor)
     return h
 
 
-def detalle_z(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, corte="techo", pieza="cubo") -> dict:
-    zc = round(0.2 * capa - 0.005, 4) if corte == "techo" else round(0.2 * capa - 0.195, 4)
-    return _h("detalle_z", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
-              {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "nada_extruido_cerca": False,
-               "tolerancia_aplicada_mm": 0.1, "caja_cama": _caja(x, y), "corte": corte, "z_corte": zc,
-               "plano_medio_vecino": round(0.2 * capa + (0.1 if corte == "techo" else -0.3), 4)}, pieza)
+def detalle_z(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, corte="top", pieza="cubo") -> dict:
+    zc = round(0.2 * capa - 0.005, 4) if corte == "top" else round(0.2 * capa - 0.195, 4)
+    return _h("detail_z", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
+              {"area_mm2": area, "piece_width_mm": ancho_trozo, "nothing_extruded_nearby": False,
+               "applied_tolerance_mm": 0.1, "bed_box": _caja(x, y), "cut": corte, "z_section": zc,
+               "neighbour_mid_plane": round(0.2 * capa + (0.1 if corte == "top" else -0.3), 4)}, pieza)
 
 
 def sobra(capa, x, y, medido=0.5, ancho_trozo=0.4, area=0.5, pieza="cubo") -> dict:
-    return _h("sobra", capa, x, y, 0.1, medido, "mm of plastic outside the CAD", "Inner wall",
-              {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "tolerancia_aplicada_mm": 0.1,
-               "caja_cama": _caja(x, y)}, pieza)
+    return _h("excess", capa, x, y, 0.1, medido, "mm of plastic outside the CAD", "Inner wall",
+              {"area_mm2": area, "piece_width_mm": ancho_trozo, "applied_tolerance_mm": 0.1,
+               "bed_box": _caja(x, y)}, pieza)
 
 
 def ancho(capa, x, y, medido=0.06, tipo="Gap infill", pieza="cubo") -> dict:
-    return _h("anchos", capa, x, y, 0.2, medido, "mm of line width", tipo,
-              {"n_tramos": 3, "largo_mm": 1.2, "caja_cama": _caja(x, y, 1.0)}, pieza)
+    return _h("widths", capa, x, y, 0.2, medido, "mm of line width", tipo,
+              {"n_segments": 3, "length_mm": 1.2, "bed_box": _caja(x, y, 1.0)}, pieza)
 
 
 def recibo(*hs, completo: bool = True) -> dict:
     """recibo_base() con los hallazgos `hs` en sus comprobaciones (veredicto y código como los pone el análisis)."""
     r = recibo_base()
-    for regla, c in r["comprobaciones"].items():
-        c["hallazgos"] = [copy.deepcopy(h) for h in hs if h["regla"] == regla]
-        c["n_hallazgos"] = len(c["hallazgos"])
-        c["veredicto"] = "falla" if c["hallazgos"] else "pasa"
-    r["codigo"] = 1 if hs else 0
-    r["completo"] = completo
+    for regla, c in r["checks"].items():
+        c["findings"] = [copy.deepcopy(h) for h in hs if h["rule"] == regla]
+        c["n_findings"] = len(c["findings"])
+        c["verdict"] = "fails" if c["findings"] else "passes"
+    r["code"] = 1 if hs else 0
+    r["complete"] = completo
     if not completo:
-        r["capas"]["miradas"] = [1, 2, 3]
+        r["layers"]["inspected"] = [1, 2, 3]
     return r
 
 
@@ -196,15 +196,15 @@ def puerta(*hs, aceptados=(), completo: bool = True) -> dict:
 
 
 def niveles(r: dict, regla: str) -> set:
-    return {(h["nivel"], h["regla_nivel"]) for h in r["comprobaciones"][regla]["hallazgos"]}
+    return {(h["level"], h["level_rule"]) for h in r["checks"][regla]["findings"]}
 
 
 def ids(r: dict) -> dict:
-    return {"grupos": sorted(g["id"] for c in r["comprobaciones"].values() for g in c.get("grupos", [])),
-            "familias": sorted(f["id"] for c in r["comprobaciones"].values() for f in c.get("familias", [])),
-            "zonas": sorted(z["id"] for z in r.get("zonas") or []),
-            "hallazgos": [(h["grupo"], h["familia"], h["zona"], h["nivel"]) for c in r["comprobaciones"].values()
-                          for h in c["hallazgos"]]}
+    return {"groups": sorted(g["id"] for c in r["checks"].values() for g in c.get("groups", [])),
+            "families": sorted(f["id"] for c in r["checks"].values() for f in c.get("families", [])),
+            "zones": sorted(z["id"] for z in r.get("zones") or []),
+            "findings": [(h["group"], h["family"], h["zone"], h["level"]) for c in r["checks"].values()
+                          for h in c["findings"]]}
 
 
 def claves(x, prefijo="") -> set:
@@ -250,20 +250,20 @@ class ConCarpeta(unittest.TestCase):
         self._tmp.cleanup()
 
     def guardado(self, r: dict, nombre: str = "rec") -> Path:
-        """Guarda el recibo en t/nombre/ (rutas relativas a t) y devuelve la ruta de gcode_fino.json."""
+        """Guarda el recibo en t/nombre/ (rutas relativas a t) y devuelve la ruta de fine_gcode.json."""
         return PU.guardar(r, self.t / nombre, base=self.t, reloj=reloj)
 
     def mirar(self, tmf, *extra, salida="s", aceptados="a.json", json_=True) -> tuple:
-        """La orden mirar con base t, salida t/salida y aceptados t/aceptados. → (código, salida, JSON o None)."""
-        rc, out = orden("mirar", "--3mf", tmf, "--salida", self.t / salida, "--aceptados", self.t / aceptados,
+        """La orden mirar con base t, salida t/output y aceptados t/aceptados. → (código, salida, JSON o None)."""
+        rc, out = orden("inspect", "--3mf", tmf, "--output", self.t / salida, "--accepted", self.t / aceptados,
                         "--base", self.t, *(["--json"] if json_ else []), *extra)
         return rc, out, (json.loads(out) if json_ else None)
 
     def aceptar(self, ident, rec, motivo="sabido", aceptados="a.json") -> tuple:
-        return orden("aceptar", ident, "--recibo", rec, "--aceptados", self.t / aceptados, "--motivo", motivo,
+        return orden("accept", ident, "--receipt", rec, "--accepted", self.t / aceptados, "--reason", motivo,
                      "--base", self.t)
 
     def resumen(self, rec, *extra, aceptados: str | None = "a.json") -> tuple:
-        rc, out = orden("resumen", rec, *(["--aceptados", self.t / aceptados] if aceptados else []), "--base", self.t,
+        rc, out = orden("summary", rec, *(["--accepted", self.t / aceptados] if aceptados else []), "--base", self.t,
                         "--json", *extra)
         return rc, json.loads(out)

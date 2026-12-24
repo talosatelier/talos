@@ -1,0 +1,237 @@
+{
+  "format": "talos-core-codes/1",
+  "description": "Closed list of the core's codes, common to every command. With a verdict: they go in a receipt from the core (complete false, with what_would_work). With `error`: they go in a talos-status/1 with status `error` (exit code 3), without a job. A code never changes its meaning. A test of the core checks that the binary and this list match both ways.",
+  "codes": [
+    {
+      "code": "out_of_memory",
+      "verdict": "not_evaluable",
+      "sentence": "The job went over the memory limit and the system stopped it.",
+      "what_would_work": "Raise the command's max_memory_mb in the executors file (or call it with a smaller input). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "crashed",
+      "verdict": "not_evaluable",
+      "sentence": "The worker or its supervisor ended without a valid receipt: it was killed by a signal, exited with a code other than 0 or did not write a receipt.",
+      "what_would_work": "Look at log.txt in the job folder and, if the failure was temporary or is already fixed, run it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "timed_out",
+      "verdict": "not_evaluable",
+      "sentence": "The job went over its maximum time and was stopped.",
+      "what_would_work": "Raise the command's max_time_s in the executors file (or ask for less work). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "canceled",
+      "verdict": "not_evaluable",
+      "sentence": "It was cancelled, while queued or while running.",
+      "what_would_work": "If you want the result, run it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "invalid_receipt",
+      "verdict": "not_evaluable",
+      "sentence": "The worker returned a receipt that does not comply with talos-receipt/1, that is not from this command or that contains what the core sets.",
+      "what_would_work": "Fix the command's worker so that its receipt complies with contracts/receipt.schema.json (the details are in log.txt). Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "unknown_command",
+      "verdict": "rejected",
+      "sentence": "The command is not in the executors file.",
+      "what_would_work": "Declare the command in the executors file (with its version x.y.z) and launch the same request again with `talos submit`: with the version, the id changes and it runs.",
+      "retry": false
+    },
+    {
+      "code": "limit_not_available",
+      "verdict": "rejected",
+      "sentence": "The memory limit could not be set: there is no user systemd, or no control groups v2 with memory and pids delegated.",
+      "what_would_work": "Launch from a session with user systemd and control groups v2 with memory and pids delegated, or set \"allow_without_limit\": true in the executors file. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "damaged_job",
+      "verdict": "rejected",
+      "sentence": "The job's stored request was damaged on disk before running it.",
+      "what_would_work": "The job's stored request was damaged on disk: on a retry, the core writes it again. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "no_space",
+      "verdict": "not_evaluable",
+      "sentence": "The disk of the state folder filled up while the job was running.",
+      "what_would_work": "Free some space on the disk of the state folder. Then, to run it again, repeat the same call asking to retry: `talos <command> <arguments> --retry` from the terminal, `retry: true` over MCP, or `talos submit --retry` with a request (without asking for it, the same call returns this receipt).",
+      "retry": true
+    },
+    {
+      "code": "incorrect_usage",
+      "verdict": "error",
+      "sentence": "The command was called with arguments it does not understand, or the MCP server was started with a root that is not valid, or with its binary, its HOME or a folder of its PATH inside a root.",
+      "what_would_work": "Follow the usage the message gives and repeat.",
+      "retry": false
+    },
+    {
+      "code": "invalid_request",
+      "verdict": "error",
+      "sentence": "The request cannot be read or does not comply with talos-request/1; no job is written.",
+      "what_would_work": "Fix the request according to the message and contracts/core/request.schema.json, and launch it again.",
+      "retry": false
+    },
+    {
+      "code": "unreadable_input",
+      "verdict": "error",
+      "sentence": "An input does not exist or cannot be read.",
+      "what_would_work": "Check that the path exists inside the base folder (from the terminal, the folder you call from; over MCP, `base_folder`) and that it can be read, and call again.",
+      "retry": false
+    },
+    {
+      "code": "input_not_allowed",
+      "verdict": "error",
+      "sentence": "An input is not a regular file inside the base folder (it leaves it through an absolute path, `..` or a link; or it is a folder, a pipe or a device), or the inputs go over the limits of a request.",
+      "what_would_work": "Relative paths to regular files that are inside the base folder: at most 64, and all of them together no larger than max_input_mb in the executors file (512 MiB by default).",
+      "retry": false
+    },
+    {
+      "code": "edited_receipt",
+      "verdict": "error",
+      "sentence": "A receipt given as an input (or one that receipt was made with) is not the same as the one the core published: it has been changed, or it is the short receipt. Nothing is launched.",
+      "what_would_work": "Give the whole receipt exactly as it comes out, without touching it (`talos status <id>` gives it again; over MCP it is copied from `receipt.path`), or repeat the command the message names and use its receipt.",
+      "retry": false
+    },
+    {
+      "code": "receipt_without_job",
+      "verdict": "error",
+      "sentence": "The job of a receipt given as an input (or of one it was made with) is not in this state folder: it was made on another computer or with another state folder, or it was deleted; or the file is not a receipt published by TALOS. This does not say it was tampered with: there is no way to know from here. Nothing is launched.",
+      "what_would_work": "Repeat here the command the message names and use its receipt, or call with the same state folder (TALOS_STATE) it was made with.",
+      "retry": false
+    },
+    {
+      "code": "receipt_not_checked",
+      "verdict": "error",
+      "sentence": "A receipt given as an input (or one it was made with) could not be compared with the published one: its job is in the state folder, but it cannot be read, is damaged, is from another version or has not published its receipt yet. Nothing is launched.",
+      "what_would_work": "Look at the reason in the message. If its job is still in progress, wait for it to finish (`status`); if not, repeat the command the message names (asking to retry if it answers that the state is from another version) and use its receipt.",
+      "retry": false
+    },
+    {
+      "code": "receipt_too_large",
+      "verdict": "error",
+      "sentence": "A receipt given as an input, or the one its job published, is over the read limit (32 MiB): it is not read. Nothing is launched.",
+      "what_would_work": "Check that the file is the receipt: no TALOS receipt is that large. Repeat the command the message names and use its receipt exactly as it comes out.",
+      "retry": false
+    },
+    {
+      "code": "base_folder_not_allowed",
+      "verdict": "error",
+      "sentence": "Over MCP, `base_folder` is not an absolute path without `..` under an allowed root of the server, or it leaves it through a link.",
+      "what_would_work": "Use a folder that is inside one of the roots the message lists. For another folder, restart the server with `talos-mcp --root <folder>` (without that option, the only root is the folder it starts in).",
+      "retry": false
+    },
+    {
+      "code": "invalid_executors",
+      "verdict": "error",
+      "sentence": "The executors file is missing, cannot be read or does not comply with talos-executors/1; or, in the MCP server, the file itself or something it tells it to run (the program, an argument of its argv or a variable of its environment) has no absolute path or names something inside an allowed root.",
+      "what_would_work": "Give its path with TALOS_EXECUTORS or --executors and fix it according to the message and contracts/core/executors.schema.json. For the MCP server: the file, each command's program, its arguments and its environment, outside the allowed roots.",
+      "retry": false
+    },
+    {
+      "code": "invalid_id",
+      "verdict": "error",
+      "sentence": "The id is not a SHA-256 in hexadecimal.",
+      "what_would_work": "Use the job_id the command (or `talos submit`) returned: 64 characters 0-9a-f.",
+      "retry": false
+    },
+    {
+      "code": "unknown_job",
+      "verdict": "error",
+      "sentence": "There is no job with that id in the state folder (over MCP: none from the roots of this server).",
+      "what_would_work": "Check that TALOS_STATE is the same as when it was launched, or call the command again.",
+      "retry": false
+    },
+    {
+      "code": "unreadable_state",
+      "verdict": "error",
+      "sentence": "The job's status.json cannot be read (damaged). If there is also a receipt.json, there is no way to check that the core published it: it is neither served nor replaced.",
+      "what_would_work": "Ask again (if the supervisor is alive, it rewrites it). If nothing changes, it needs a person: look at the job folder the message names and, to run it again, delete it and repeat the call.",
+      "retry": false
+    },
+    {
+      "code": "state_of_another_version",
+      "verdict": "error",
+      "sentence": "The job's state was written by another version of TALOS (another status.json format, or fields this binary does not know): nothing is touched.",
+      "what_would_work": "If the state is from an earlier version of TALOS: repeat the same call asking to retry (`talos <command> <arguments> --retry`, `retry: true` over MCP); the previous attempt is kept aside and it runs again. If it is from a later version: use the binary that launched the job (terminal and MCP server of the same version) or one state folder (TALOS_STATE) per version.",
+      "retry": false
+    },
+    {
+      "code": "unreadable_receipt",
+      "verdict": "error",
+      "sentence": "There is a receipt.json that is not the one the core published (changed, a link or damaged): it is not served.",
+      "what_would_work": "Look at the job folder the message names; to run it again, delete that folder and launch the request again.",
+      "retry": false
+    },
+    {
+      "code": "invalid_state_folder",
+      "verdict": "error",
+      "sentence": "The state folder is not valid: TALOS_STATE is relative, a file, a broken link, has no write permission or, in the MCP server, is inside an allowed root or has a root inside it.",
+      "what_would_work": "What the message says: TALOS_STATE with the absolute path of a folder with write permission (or a place where one can be created). For the MCP server, outside its allowed roots and outside whatever the agent can write to.",
+      "retry": false
+    },
+    {
+      "code": "no_space",
+      "verdict": "error",
+      "sentence": "There is no room left on the disk of the state folder to create the job or copy its inputs.",
+      "what_would_work": "Free some space and call again.",
+      "retry": false
+    },
+    {
+      "code": "retry_not_allowed",
+      "verdict": "error",
+      "sentence": "A retry only works with a receipt from the core whose code allows retrying.",
+      "what_would_work": "Without retrying, the same call returns the stored receipt: a receipt from the operation (passes, to review, fails, rejected) is its answer and does not change when repeated. For another result, change what is asked for.",
+      "retry": false
+    },
+    {
+      "code": "invalid_arguments",
+      "verdict": "error",
+      "sentence": "The command's arguments do not comply with its declaration (contracts/commands/): the message says which field and why; nothing is launched.",
+      "what_would_work": "Fix that field and call again. `talos explain <command>` gives the fields of a command (over MCP, the explain tool); those of status, cancel and explain are in the description of each tool.",
+      "retry": false
+    },
+    {
+      "code": "old_project",
+      "verdict": "error",
+      "sentence": "The project, or a file given as an input, was made with TALOS 0.1.0-beta or earlier, when its files, fields and formats had Spanish names: this TALOS does not read them. Nothing is launched and nothing of it is touched.",
+      "what_would_work": "Make a copy with today's names with the order the message gives (`talos convert <project> <new folder>`, in a terminal; the original stays as it is) and work in the copy. Receipts and sign-offs do not go over: the checks are run again.",
+      "retry": false
+    },
+    {
+      "code": "command_without_executor",
+      "verdict": "error",
+      "sentence": "The command is declared, but the executors file does not have it or has it with a version other than the one in its declaration.",
+      "what_would_work": "Put the command in the executors file with the version of its declaration (`talos explain <command>` says it), or install the worker of that version.",
+      "retry": false
+    },
+    {
+      "code": "invalid_declarations",
+      "verdict": "error",
+      "sentence": "A command declaration (built-in or from TALOS_EXTRA_COMMANDS) cannot be read, does not comply with contracts/command.schema.json (closed input, no `patternProperties`, `x-role` only in a first-level field) or clashes with another one.",
+      "what_would_work": "Fix or remove the declaration the message names (TALOS_EXTRA_COMMANDS is for tests) and call again.",
+      "retry": false
+    },
+    {
+      "code": "too_many_commands",
+      "verdict": "error",
+      "sentence": "There are more commands with an executor than fit in the MCP adapter: at most 10 tools, counting status, cancel and explain (D-007).",
+      "what_would_work": "Leave in this server's executors file only the commands it is going to use.",
+      "retry": false
+    },
+    {
+      "code": "internal_failure",
+      "verdict": "error",
+      "sentence": "A failure of the core itself, not of the request or the job; the details are in the message.",
+      "what_would_work": "Read the message; if it happens again, it is a TALOS bug: keep the job folder and report it.",
+      "retry": false
+    }
+  ]
+}

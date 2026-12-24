@@ -1,5 +1,5 @@
-//! `talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json]`: deja un conjunto en
-//! `<proyecto>/exportado/` para abrirlo en un simulador. No es una orden del núcleo: ni trabajo, ni recibo, ni veredicto
+//! `talos export <project> <assembly> [--format mjcf|usd] [--without-payloads] [--json]`: deja un conjunto en
+//! `<project>/exported/` para abrirlo en un simulador. No es una orden del núcleo: ni trabajo, ni recibo, ni veredicto
 //! (D-083, D-309). Lanza `python -m talos_trabajadores.exportar hacer`, el mismo programa que el botón de la ventana, y
 //! cuenta en llano lo que contesta (con `--json`, sus líneas tal cual). Lo que se puede y lo que no lo dice él.
 //!
@@ -24,12 +24,15 @@ use talos_instalacion::paquete::Paquete;
 use talos_instalacion::sistema::es_ejecutable;
 use talos_nucleo::disco::leer_acotado;
 use talos_nucleo::ejecutores::Ejecutores;
+use talos_nucleo::lanzar::CarpetaBase;
+use talos_nucleo::old_project;
+use talos_nucleo::shell::{disturbs, quoted};
 
 pub const USO: &str =
-    "talos exportar <proyecto> <conjunto> [--formato mjcf|usd] [--sin-cargas] [--json]";
+    "talos export <project> <assembly> [--format mjcf|usd] [--without-payloads] [--json]";
 const MODULO: &str = "talos_trabajadores.exportar";
 /// La orden de la que sale lo exportado: su Python es el que tiene lo que hace falta.
-const SIMULA: &str = "simula";
+const SIMULA: &str = "simulate";
 /// Lo que se espera a que recoja lo suyo al pararlo: mientras carga sus bibliotecas no atiende a la señal.
 const GRACIA: Duration = Duration::from_secs(5);
 /// Lo que se espera, ya acabado el programa, a lo que quede por leer: alguien suyo puede tener cogida la salida.
@@ -37,7 +40,7 @@ const COLA: Duration = Duration::from_secs(2);
 /// Más no es una respuesta suya.
 const LINEA_MAX: u64 = 1 << 20;
 const REGISTRO_MAX: usize = 4000;
-/// `exportado.json` crece con el robot: de decenas de KB a algo más de 1 MB.
+/// `export.json` crece con el robot: de decenas de KB a algo más de 1 MB.
 const EXPORTADO_MAX: u64 = 4 << 20;
 const AVISOS_MAX: usize = 20;
 const AVISO_LARGO: usize = 600;
@@ -69,9 +72,9 @@ struct Pedido {
 }
 
 /// Con qué se lanza: el Python con sus opciones, y la carpeta desde la que encuentra a los trabajadores.
-struct Trabajadores {
-    python: Vec<OsString>,
-    carpeta: PathBuf,
+pub(crate) struct Trabajadores {
+    pub(crate) python: Vec<OsString>,
+    pub(crate) carpeta: PathBuf,
 }
 
 pub fn orden(args: &[OsString]) -> i32 {
@@ -91,7 +94,7 @@ pub fn orden(args: &[OsString]) -> i32 {
             if !json {
                 let _ = writeln!(std::io::stderr(), "{}", f.texto);
             } else if !f.dicho {
-                let l = json!({"fallo": {"codigo": f.codigo, "texto": f.texto}});
+                let l = json!({"failure": {"code": f.codigo, "text": f.texto}});
                 let _ = writeln!(std::io::stdout(), "{l}");
             }
             // Stopped: it dies of that signal, as if it had not attended to it. A shell shows the same 128 + the signal, but
@@ -105,7 +108,7 @@ pub fn orden(args: &[OsString]) -> i32 {
 }
 
 fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
-    let uso = || mal("uso_incorrecto", format!("usage: {USO}"));
+    let uso = || mal("incorrect_usage", format!("usage: {USO}"));
     let (mut sueltos, mut formato, mut sin_cargas) = (vec![], None, false);
     let mut resto = args.iter();
     while let Some(a) = resto.next() {
@@ -114,12 +117,12 @@ fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
                 sueltos.extend(resto.by_ref());
             }
             Some("--json") => {}
-            Some("--sin-cargas") => sin_cargas = true,
-            Some("--formato") if formato.is_none() => {
+            Some("--without-payloads") => sin_cargas = true,
+            Some("--format") if formato.is_none() => {
                 let f = resto.next().and_then(|f| f.to_str());
                 formato = Some(f.filter(|f| !f.starts_with('-')).ok_or_else(uso)?);
             }
-            Some(t) if formato.is_none() && t.starts_with("--formato=") => {
+            Some(t) if formato.is_none() && t.starts_with("--format=") => {
                 formato = t.split_once('=').map(|(_, f)| f).filter(|f| !f.is_empty());
                 formato.ok_or_else(uso)?;
             }
@@ -141,17 +144,20 @@ fn pedido(args: &[OsString]) -> Result<Pedido, Fallo> {
 
 // ---- con qué Python ----------------------------------------------------------------------------------------------
 
-/// El mismo Python que usan las órdenes del núcleo: el que dice el fichero de ejecutores para `simula` (`TALOS_EJECUTORES`
-/// o, en el paquete, el que generó `talos preparar`).
-fn trabajadores() -> Result<Trabajadores, String> {
-    let dado = std::env::var_os("TALOS_EJECUTORES").is_some_and(|v| !v.is_empty());
+pub(crate) fn executors_given() -> bool {
+    std::env::var_os("TALOS_EXECUTORS").is_some_and(|v| !v.is_empty())
+}
+
+/// El mismo Python que usan las órdenes del núcleo: el que dice el fichero de ejecutores para `simulate` (`TALOS_EXECUTORS`
+/// o, en el paquete, el que generó `talos setup`).
+pub(crate) fn trabajadores() -> Result<Trabajadores, String> {
     match crate::leer_ejecutores(None) {
         Ok(bytes) => del_ejecutor(&bytes),
-        Err(e) if dado => Err(e),
+        Err(e) if executors_given() => Err(e),
         Err(e) => match Paquete::propio() {
             Ok(Some(p)) => del_path(&p).ok_or(e),
             Ok(None) => Err(
-                "it is not known which Python to use. This `talos` was built in the repository: set TALOS_EJECUTORES and \
+                "it is not known which Python to use. This `talos` was built in the repository: set TALOS_EXECUTORS and \
                  put the .venv in the PATH, as README.md says (“From source”)"
                     .into(),
             ),
@@ -160,8 +166,8 @@ fn trabajadores() -> Result<Trabajadores, String> {
     }
 }
 
-/// Las dos formas que tiene el ejecutor de `simula`: `[python, …, -m, talos_trabajadores.simula]` (desde el código fuente) y
-/// `[python, …, <carpeta>/correr.py, …, simula]` (la que genera `talos preparar`).
+/// Las dos formas que tiene el ejecutor de `simulate`: `[python, …, -m, talos_trabajadores.simula]` (desde el código fuente) y
+/// `[python, …, <folder>/correr.py, …, simula]` (la que genera `talos setup`).
 fn del_ejecutor(bytes: &[u8]) -> Result<Trabajadores, String> {
     let ejecutores = Ejecutores::leer(bytes)?;
     let argv = ejecutores
@@ -192,12 +198,12 @@ fn del_ejecutor(bytes: &[u8]) -> Result<Trabajadores, String> {
             carpeta: c.into(),
         }),
         None => Err(
-            "the executors file does not say which Python runs `simula`, and that is the one that exports".into(),
+            "the executors file does not say which Python runs `simulate`, and that is the one that exports".into(),
         ),
     }
 }
 
-/// En el encierro del agente no se ve la carpeta de datos, pero sí este paquete y, en el PATH, el Python que `talos preparar`
+/// En el encierro del agente no se ve la carpeta de datos, pero sí este paquete y, en el PATH, el Python que `talos setup`
 /// puso para él (D-276, D-305). Se reconoce por su carpeta, que lleva la huella del entorno.
 fn del_path(p: &Paquete) -> Option<Trabajadores> {
     let suyo = interprete_en(&Path::new("python").join(Entorno::leer(&p.dir).ok()?.id));
@@ -299,12 +305,12 @@ impl Fin {
                 .write_all(one_json_line(l).as_bytes())
                 .and_then(|()| salida.flush());
         }
-        if x["hecho"].is_object() {
-            self.hecho = Some(x["hecho"].clone());
-        } else if x["fallo"].is_object() {
-            self.fallo = Some(x["fallo"].clone());
-        } else if let (Some(f), false) = (x["fase"].as_str(), json) {
-            let cuenta = match (x["hecho"].as_u64(), x["total"].as_u64()) {
+        if x["done"].is_object() {
+            self.hecho = Some(x["done"].clone());
+        } else if x["failure"].is_object() {
+            self.fallo = Some(x["failure"].clone());
+        } else if let (Some(f), false) = (x["phase"].as_str(), json) {
+            let cuenta = match (x["done"].as_u64(), x["total"].as_u64()) {
                 (Some(n), Some(t)) if n < t => format!(" ({} of {t})", n + 1),
                 _ => String::new(),
             };
@@ -315,11 +321,11 @@ impl Fin {
 
 fn fase(f: &str) -> String {
     match f {
-        "leyendo" => "Reading the assembly".into(),
-        "mallando" => "Getting the shape of each part".into(),
-        "escribiendo" => "Writing the robot".into(),
-        "comprobando" => "Going over what was written".into(),
-        "guardando" => "Saving".into(),
+        "reading" => "Reading the assembly".into(),
+        "meshing" => "Getting the shape of each part".into(),
+        "writing" => "Writing the robot".into(),
+        "checking" => "Going over what was written".into(),
+        "saving" => "Saving".into(),
         otra => llano(otra, 40),
     }
 }
@@ -369,10 +375,19 @@ fn seguir(mut hijo: Child, lineas: Receiver<Leido>, senales: &mut Signals, json:
 }
 
 fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
+    if let Some(said) = CarpetaBase::abrir(&p.proyecto)
+        .ok()
+        .and_then(|b| b.old_project())
+    {
+        return Err(Fallo {
+            sale: 2,
+            ..mal(old_project::CODE, format!("It was not exported: {said}"))
+        });
+    }
     let t =
-        trabajadores().map_err(|e| mal("sin_programa", format!("It cannot be exported: {e}.")))?;
+        trabajadores().map_err(|e| mal("no_program", format!("It cannot be exported: {e}.")))?;
     let mut senales =
-        senales().map_err(|e| mal("interno", format!("Signals cannot be handled: {e}.")))?;
+        senales().map_err(|e| mal("internal", format!("Signals cannot be handled: {e}.")))?;
     let pegado = |opcion: &str, valor: &OsStr| {
         let mut a = OsString::from(opcion);
         a.push(valor);
@@ -380,12 +395,12 @@ fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
     };
     let mut c = Command::new(&t.python[0]);
     c.args(&t.python[1..])
-        .args(["-m", MODULO, "hacer"])
+        .args(["-m", MODULO, "make"])
         // Pegado: un conjunto «-x» suelto lo tomaría por otra opción.
-        .arg(pegado("--proyecto=", p.proyecto.as_os_str()))
-        .arg(pegado("--formato=", OsStr::new(&p.formato)))
-        .args(p.sin_cargas.then_some("--sin-cargas"))
-        .arg(pegado("--conjunto=", &p.conjunto))
+        .arg(pegado("--project=", p.proyecto.as_os_str()))
+        .arg(pegado("--format=", OsStr::new(&p.formato)))
+        .args(p.sin_cargas.then_some("--without-payloads"))
+        .arg(pegado("--assembly=", &p.conjunto))
         .current_dir(&t.carpeta)
         // Con ellas, su Python no sería el de los trabajos, que no las reciben.
         .env_remove("PYTHONPATH")
@@ -403,7 +418,7 @@ fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
                 return Err(std::io::Error::last_os_error());
             }
             if libc::getppid() != yo {
-                return Err(std::io::Error::other("`talos exportar` is gone"));
+                return Err(std::io::Error::other("`talos export` is gone"));
             }
             Ok(())
         });
@@ -411,7 +426,7 @@ fn hacer(p: &Pedido, json: bool) -> Result<String, Fallo> {
     let python = t.python[0].to_string_lossy().into_owned();
     let mut hijo = c.spawn().map_err(|e| {
         let texto = format!("The export program does not start with “{python}”: {e}.");
-        mal("sin_programa", texto)
+        mal("no_program", texto)
     })?;
 
     let registro = Arc::new(Mutex::new(Vec::new()));
@@ -464,34 +479,34 @@ fn contar(
     if let (true, Some(h)) = (bien, &fin.hecho) {
         let nombre = |x: &Value| x.as_str().filter(|n| es_carpeta(n)).map(str::to_string);
         let ident = nombre(&h["id"]).ok_or_else(no_se_entiende)?;
-        return Ok(hecho(p, t, &ident, h.get("apartada").map(nombre)));
+        return Ok(hecho(p, t, &ident, h.get("set_aside").map(nombre)));
     }
     if fin.sin_fin {
         return Err(no_se_entiende());
     }
     if let Some(f) = &fin.fallo {
-        let codigo = f["codigo"].as_str().unwrap_or("interno");
+        let codigo = f["code"].as_str().unwrap_or("internal");
         // Los que no son un «no se puede»: la petición no se entiende, o ha fallado TALOS.
-        let sale = if ["peticion_mala", "interno", "no_cuadra"].contains(&codigo) {
+        let sale = if ["bad_request", "internal", "mismatch"].contains(&codigo) {
             3
         } else {
             2
         };
-        if codigo == "interno" {
+        if codigo == "internal" {
             ensenar(&registro());
         }
         let mas = match codigo {
-            "faltan_cargas" | "cargas_viejas" => {
-                "\nThat check is the `simula` command: run it with `talos simula` and keep its receipt in recibos/, or ask \
+            "missing_loads" | "outdated_loads" => {
+                "\nThat check is the `simulate` command: run it with `talos simulate` and keep its receipt in receipts/, or ask \
                  your agent to."
             }
-            "conjunto_no_existe" => {
+            "assembly_not_found" => {
                 "\nAn assembly goes by the name of its file, the one in the project's folder, without “.json”. In that name \
                  only plain letters (A-Z, a-z), digits, “_” and “-” are valid."
             }
             _ => "",
         };
-        let porque = f["texto"].as_str().unwrap_or("it is not known why.");
+        let porque = f["text"].as_str().unwrap_or("it is not known why.");
         return Err(Fallo {
             codigo: codigo.into(),
             texto: format!("It was not exported: {}{mas}", llano(porque, FALLO_LARGO)),
@@ -502,20 +517,20 @@ fn contar(
     if let Some(s) = fin.parado {
         let matado = fin.estado.and_then(|e| e.signal()) == Some(libc::SIGKILL);
         let texto = if fin.a_la_fuerza || matado {
-            "Stopped by force: it did not respond. A half-written hidden folder may be left in exportado/; the next export \
+            "Stopped by force: it did not respond. A half-written hidden folder may be left in exported/; the next export \
              removes it."
         } else {
             "Stopped: nothing was exported and nothing is left half done."
         };
         return Err(Fallo {
             sale: 128 + s,
-            ..mal("parado", texto)
+            ..mal("stopped", texto)
         });
     }
     let registro = registro();
     if program_missing(&registro) {
         return Err(mal(
-            "sin_programa",
+            "no_program",
             format!(
                 "With “{python}” the export program is not found. From source, the .venv of TALOS goes first in the PATH: \
                  README.md, “From source”."
@@ -529,7 +544,7 @@ fn contar(
         _ => "no exit code".into(),
     };
     Err(mal(
-        "cortado",
+        "cut_short",
         format!("It was not exported: the program was cut off without saying why ({como})."),
     ))
 }
@@ -544,12 +559,12 @@ fn program_missing(log: &str) -> bool {
 
 fn no_se_entiende() -> Fallo {
     mal(
-        "no_se_entiende",
+        "not_understood",
         "What the export program answered cannot be understood.",
     )
 }
 
-/// El nombre de una carpeta de `exportado/`: lo que puede salir del id de un conjunto, nunca una ruta.
+/// El nombre de una carpeta de `exported/`: lo que puede salir del id de un conjunto, nunca una ruta.
 fn es_carpeta(n: &str) -> bool {
     (1..=255).contains(&n.len())
         && n.bytes()
@@ -558,21 +573,21 @@ fn es_carpeta(n: &str) -> bool {
 
 /// `apartada`: la de antes, si no estaba como se dejó, con su nombre de ahora si se entiende.
 fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<String>>) -> String {
-    let sitio = p.proyecto.join("exportado").join(ident);
+    let sitio = p.proyecto.join("exported").join(ident);
     let mut d = vec![format!("Exported to {}", clean(&sitio.to_string_lossy()))];
     match p.formato.as_str() {
         "mjcf" => {
-            let python: Vec<String> = t.python.iter().map(|a| entre_comillas(a)).collect();
+            let python: Vec<String> = t.python.iter().map(|a| quoted(a)).collect();
             d.push(format!(
                 "To open it in MuJoCo:  env -C {} {} -I -m mujoco.viewer --mjcf={}",
                 from_where(&p.proyecto),
                 python.join(" "),
-                entre_comillas(sitio.join("robot.xml").as_os_str())
+                quoted(sitio.join("robot.xml").as_os_str())
             ));
         }
         "usd" => d.push(
             "Open robot.usdc in Isaac Sim, Isaac Lab or Newton. The time step and the integrator are set by hand: they are in \
-             exportado.json, `paso`."
+             export.json, `step`."
                 .into(),
         ),
         _ => {}
@@ -592,23 +607,23 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
                 d.extend(caben.map(|a| format!("  - {}", llano(a, AVISO_LARGO))));
                 if avisos.len() > AVISOS_MAX {
                     let mas = avisos.len() - AVISOS_MAX;
-                    d.push(format!("  and {mas} more, in exportado.json"));
+                    d.push(format!("  and {mas} more, in export.json"));
                 }
             }
             if !no_cubre.is_empty() {
                 let n = cuantos(no_cubre.len(), "thing", "things");
                 d.push(format!(
-                    "Left out: {n}, listed in exportado.json, `no_cubre`."
+                    "Left out: {n}, listed in export.json, `does_not_cover`."
                 ));
             }
         }
         None => {
-            d.push("Its warnings and what it leaves out could not be read (exportado.json).".into())
+            d.push("Its warnings and what it leaves out could not be read (export.json).".into())
         }
     }
     if let Some(nombre) = apartada {
         let donde = nombre.map_or("next to this one, under another name".into(), |n| {
-            format!("in exportado/{n}")
+            format!("in exported/{n}")
         });
         d.push(format!(
             "The previous one was not as it had been left: it is kept {donde}."
@@ -630,7 +645,7 @@ fn from_where(project: &Path) -> &'static str {
     }
 }
 
-/// Lo que se cuenta de `exportado.json`.
+/// Lo que se cuenta de `export.json`.
 struct Exportado {
     /// Qué cargas van dentro o se han dejado fuera; nada, si el conjunto no tiene.
     cargas: Option<String>,
@@ -639,7 +654,7 @@ struct Exportado {
 }
 
 fn exportado(sitio: &Path) -> Option<Exportado> {
-    let bytes = leer_acotado(&sitio.join("exportado.json"), EXPORTADO_MAX, false).ok()?;
+    let bytes = leer_acotado(&sitio.join("export.json"), EXPORTADO_MAX, false).ok()?;
     let x: Value = serde_json::from_slice(&bytes).ok()?;
     let textos = |k: &str| -> Option<Vec<String>> {
         let l = x[k].as_array()?;
@@ -649,12 +664,12 @@ fn exportado(sitio: &Path) -> Option<Exportado> {
                 .collect(),
         )
     };
-    let cargas = &x["cargas"];
-    let hay = cargas["lista"].as_array().is_some_and(|l| !l.is_empty());
-    (x["formato"] == "talos-exportado/1").then_some(Exportado {
-        cargas: cargas["texto"].as_str().filter(|_| hay).map(str::to_string),
-        avisos: textos("avisos")?,
-        no_cubre: textos("no_cubre")?,
+    let cargas = &x["payloads"];
+    let hay = cargas["list"].as_array().is_some_and(|l| !l.is_empty());
+    (x["format"] == "talos-export/1").then_some(Exportado {
+        cargas: cargas["text"].as_str().filter(|_| hay).map(str::to_string),
+        avisos: textos("warnings")?,
+        no_cubre: textos("does_not_cover")?,
     })
 }
 
@@ -662,13 +677,7 @@ fn cuantos(n: usize, uno: &str, varios: &str) -> String {
     format!("{n} {}", if n == 1 { uno } else { varios })
 }
 
-/// Could move the terminal, paint it, start a line, or show a text in another order (the marks for text from right to left).
-fn disturbs(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-}
-
-fn clean(t: &str) -> String {
+pub(crate) fn clean(t: &str) -> String {
     t.replace(disturbs, " ")
 }
 
@@ -694,26 +703,4 @@ fn llano(t: &str, max: usize) -> String {
         corto.push('…');
     }
     corto
-}
-
-/// Para copiarlo y pegarlo en la terminal.
-fn entre_comillas(a: &OsStr) -> String {
-    let t = a.to_string_lossy();
-    let simple = |c: char| c.is_ascii_alphanumeric() || "/._-+:@%".contains(c);
-    if !t.is_empty() && t.chars().all(simple) {
-        t.into_owned()
-    } else if t.contains(disturbs) {
-        // `$'…'`, which names by their bytes the characters that cannot be shown.
-        let mut out = String::new();
-        for c in t.chars() {
-            match c {
-                _ if disturbs(c) => out.extend(c.to_string().bytes().map(|b| format!("\\{b:03o}"))),
-                '\'' | '\\' => out.extend(['\\', c]),
-                _ => out.push(c),
-            }
-        }
-        format!("$'{out}'")
-    } else {
-        format!("'{}'", t.replace('\'', r"'\''"))
-    }
 }

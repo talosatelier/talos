@@ -173,7 +173,7 @@ test('las herramientas del motor de TALOS se enseñan como las de Claude Code: l
   assert.equal(w.titulo, 'Quiere escribir un fichero')
   assert.equal(w.aprobable, false, 'sin ruta no se sabe qué fichero')
   assert.deepEqual(lineaDeHerramienta('terminal', JSON.stringify({ orden: 'ls   -l' })), { verbo: 'terminal', que: 'ls -l' })
-  assert.deepEqual(lineaDeHerramienta('leer', JSON.stringify({ ruta: 'PROYECTO.md', desde: 3 })), { verbo: 'lee', que: 'PROYECTO.md' })
+  assert.deepEqual(lineaDeHerramienta('leer', JSON.stringify({ ruta: 'PROJECT.md', desde: 3 })), { verbo: 'lee', que: 'PROJECT.md' })
 })
 
 test('nada que llegue recortado se puede aprobar: ni una orden, ni un fichero largo, ni un cambio que no enseña lo que pone', () => {
@@ -281,7 +281,7 @@ test('dinero, tiempos y nombres', () => {
 
 test('cada herramienta en una línea, con lo que importa', () => {
   assert.deepEqual(lineaDeHerramienta('Bash', '{"command":"python3 a.py\\nls"}'), { verbo: 'terminal', que: 'python3 a.py ls' })
-  assert.deepEqual(lineaDeHerramienta('mcp__talos__se_imprime', '{"pieza":"base.step"}'), { verbo: 'TALOS · se_imprime', que: 'base.step' })
+  assert.deepEqual(lineaDeHerramienta('mcp__talos__prints', '{"part":"base.step"}'), { verbo: 'TALOS · prints', que: 'base.step' })
   assert.deepEqual(lineaDeHerramienta('Write', '{"file_path":"/p/cad/base.py","content":"x"}'), { verbo: 'escribe', que: '/p/cad/base.py' })
   assert.deepEqual(lineaDeHerramienta('Raro', 'no es json'), { verbo: 'Raro', que: 'no es json' })
 })
@@ -295,7 +295,7 @@ test('los topes escritos: con coma o punto, y solo lo que el lanzador acepta', (
 })
 
 test('los topes de serie y los máximos son los que dice el contrato (AGENTES.md §4)', () => {
-  const contrato = readFileSync(new URL('../../../contracts/ventana/AGENTES.md', import.meta.url), 'utf8')
+  const contrato = readFileSync(new URL('../../../contracts/app/AGENTES.md', import.meta.url), 'utf8')
   const m = /`gasto_usd`: more than 0 and up to (\d+) \(default (\d+)\); `vueltas`: an integer from 1 to (\d+) \(default (\d+)\)/.exec(contrato)
   assert.ok(m, 'el contrato dice las cifras')
   assert.deepEqual([TOPES_MAXIMOS.gasto_usd, TOPES_DE_LA_CAJA.gasto_usd, TOPES_MAXIMOS.vueltas, TOPES_DE_LA_CAJA.vueltas], m.slice(1).map(Number))

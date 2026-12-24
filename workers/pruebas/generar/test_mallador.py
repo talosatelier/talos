@@ -64,7 +64,7 @@ class Mallador(unittest.TestCase):
         for texto in ("echo 'ModuleNotFoundError: no module named gmsh'; exit 0", "exit 3"):
             with self.assertRaises(Fallo) as e:
                 mallador.version(self.programa(texto))
-            self.assertEqual("sin_gmsh", e.exception.codigo)
+            self.assertEqual("no_gmsh", e.exception.codigo)
 
     def test_lee_solo_los_nodos_de_los_tetraedros(self):
         p, t = mallador.leer_msh(CUBO)
@@ -76,22 +76,22 @@ class Mallador(unittest.TestCase):
                      CUBO.replace("1 4 2 1 1 1 2 5 6", "1 2 2 1 1 1 2 5 6"), CUBO.replace("9 7 7 7\n", "")):
             with self.assertRaises(Fallo) as e:
                 mallador.leer_msh(malo)
-            self.assertEqual("sin_malla", e.exception.codigo)
+            self.assertEqual("no_mesh", e.exception.codigo)
 
     def test_si_gmsh_no_puede_se_dice_en_llano(self):
-        (self.t / "pieza.step").write_text("nada")
+        (self.t / "pieza.step").write_text("nothing")
         with self.assertRaises(Fallo) as e:
             mallador.mallar(self.programa("echo mal >&2; exit 1"), self.t, 1.0, [], "m")
-        self.assertEqual(("sin_malla", 1), (e.exception.codigo, e.exception.salida))
+        self.assertEqual(("no_mesh", 1), (e.exception.codigo, e.exception.salida))
 
     def test_una_malla_enorme_se_rehace_mas_gruesa_y_al_final_se_deja(self):
-        (self.t / "pieza.step").write_text("nada")
+        (self.t / "pieza.step").write_text("nothing")
         (self.t / "malla.txt").write_text(CUBO)
         p = self.programa('cp malla.txt "$4"')
         with mock.patch.object(mallador, "TETRAEDROS_MAX", 0.5), self.assertRaises(Fallo) as e, \
                 mock.patch.object(mallador, "_una", wraps=mallador._una) as una:
             mallador.mallar(p, self.t, 1.0, [], "m")
-        self.assertEqual("demasiado_detalle", e.exception.codigo)
+        self.assertEqual("too_much_detail", e.exception.codigo)
         tamanos = [c.args[2] for c in una.call_args_list]
         self.assertEqual(sorted(tamanos), tamanos)
         self.assertEqual(4, len(tamanos))

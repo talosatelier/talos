@@ -32,7 +32,7 @@ export function crearPegaSim(o: OpcionesPegaSim = {}): PegaSim {
       for (const g of oyentes) g({ estado, fallo })
     },
     puente: {
-      quePuede: () => Promise.resolve(o.quePuede ?? { tipos: ['elementos_finitos', 'fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => ({ tipo, se_puede: true })) }),
+      quePuede: () => Promise.resolve(o.quePuede ?? { tipos: ['finite_elements', 'fluids', 'heat', 'motion', 'vibration'].map((tipo) => ({ tipo, se_puede: true })) }),
       generar: (x) => {
         p.pedidas.push(x)
         if (o.niega !== undefined) return Promise.resolve(o.niega)

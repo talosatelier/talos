@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `mallas/pieza.stl` y, en
-`recibos/pieza.se_imprime.json`, el recibo de `medir` de verdad de ese STEP (`_solido.recibo_de_medir`), no uno de
+"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `meshes/pieza.stl` y, en
+`receipts/pieza.prints.json`, el recibo de `medir` de verdad de ese STEP (`_solido.recibo_de_medir`), no uno de
 `se_imprime`.
 
-Uso: python test_parts/solido_cubo_20_recibo_de_medir.py --salida DIR"""
+Uso: python test_parts/solido_cubo_20_recibo_de_medir.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_cubo_20_recibo_de_medir",
-    "que_prueba": "A receipt from another command (medir) where the se_imprime one should be.",
-    "cotas": {"lado_mm": 20.0},
-    "caso": "recibo-de-otra-orden",
+    "name": "solido_cubo_20_recibo_de_medir",
+    "what_it_tests": "A receipt from another command (measure) where the prints one should be.",
+    "upper_bounds": {"lado_mm": 20.0},
+    "case": "recibo-de-otra-orden",
 }
 
 

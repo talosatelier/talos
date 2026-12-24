@@ -2,11 +2,11 @@
 # Prueba a mano en un Ubuntu de verdad (24.04 o 22.04, con su AppArmor de serie) lo que probar.sh no puede ver: el
 # AppImage abierto como con doble clic (sin terminal), el aviso cuando el sistema no deja usar el aislamiento de
 # Chromium con sus dos órdenes, `--appimage-extract-and-run`, qué bibliotecas carga la app, y el .deb instalado con apt
-# (aislamiento de la página, quitar y purgar). No es parte de probar.sh ni de empaquetar.sh --probar.
+# (aislamiento de la página, quitar y purgar). No es parte de probar.sh ni de empaquetar.sh --test.
 #
 # Se corre DENTRO de la máquina, como un usuario con sudo sin contraseña, con Xvfb, xdotool, xclip, imagemagick y
 # strace instalados:
-#   [TALOS_VENTANA_IDIOMA=es] bash probar-en-ubuntu.sh <carpeta con TALOS-*.AppImage y TALOS-*.deb> <carpeta de un proyecto> > registro.txt 2>&1
+#   [TALOS_APP_LANGUAGE=es] bash probar-en-ubuntu.sh <carpeta con TALOS-*.AppImage y TALOS-*.deb> <carpeta de un proyecto> > registro.txt 2>&1
 # Instala y quita el .deb, borra ~/.config/TALOS y carga y quita perfiles de AppArmor: solo en una máquina de pruebas.
 # Capturas en ~/capturas/. Cada cosa que tiene que pasar es una marca («ok: …» o «MISSING: …»): sale con 0 solo si están
 # todas, y al final dice cuántas y cuáles faltan.
@@ -18,10 +18,10 @@ DEB=$(ls "$PAQ"/TALOS-*-amd64.deb)
 # Sin gráfica, Chromium no da WebGL2 (tampoco con llvmpipe): estas banderas solo hacen falta para ver la pieza.
 SIN_GPU=(--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist)
 export DISPLAY=:1
-# Los textos de la app que se buscan aquí, en el idioma en que se abre: el de TALOS_VENTANA_IDIOMA (en | es), inglés si no se
+# Los textos de la app que se buscan aquí, en el idioma en que se abre: el de TALOS_APP_LANGUAGE (en | es), inglés si no se
 # dice; no el del sistema. Son los de src/idioma/{en,es}/principal.ts: pruebas/unidad/probar-en-ubuntu.test.ts los compara.
-export TALOS_VENTANA_IDIOMA=${TALOS_VENTANA_IDIOMA:-en}
-case "$TALOS_VENTANA_IDIOMA" in
+export TALOS_APP_LANGUAGE=${TALOS_APP_LANGUAGE:-en}
+case "$TALOS_APP_LANGUAGE" in
   en)
     NO_SE_ABRE="TALOS won't open"
     SIN_AISLAMIENTO="TALOS won't open without Chromium's sandbox."
@@ -34,7 +34,7 @@ case "$TALOS_VENTANA_IDIOMA" in
     DIBUJO_SUELTO='El proceso de dibujo corre con NoNewPrivs 0'
     LANZADO_CON='Lo han lanzado con'
     ;;
-  *) echo "TALOS_VENTANA_IDIOMA: en or es, not “$TALOS_VENTANA_IDIOMA”" >&2; exit 2 ;;
+  *) echo "TALOS_APP_LANGUAGE: en or es, not “$TALOS_APP_LANGUAGE”" >&2; exit 2 ;;
 esac
 
 paso() { echo; echo "== $(date '+%H:%M:%S') $*"; }
@@ -129,7 +129,7 @@ con_bandera() {
   local nombre=$1; shift
   local corto=${nombre%%=*} dicho
   rm -f /tmp/bandera.log
-  ( exec "$@" --proyecto "$PROYECTO" "${SIN_GPU[@]}" > /tmp/bandera.log 2>&1 < /dev/null ) &
+  ( exec "$@" --project "$PROYECTO" "${SIN_GPU[@]}" > /tmp/bandera.log 2>&1 < /dev/null ) &
   local pid=$! servicio=no pagina=no ventana=no w e fin=$((SECONDS + 20))
   while [ $SECONDS -lt $fin ] && kill -0 "$pid" 2>/dev/null; do
     for d in /proc/[0-9]*; do
@@ -172,13 +172,13 @@ sha256sum "$APPIMAGE" "$DEB"
 RESTRINGE=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)
 rm -rf ~/.config/TALOS /tmp/talos-aviso-*
 
-paso "AppImage --perfil-apparmor (it only writes the profile for its path)"
-"$APPIMAGE" --perfil-apparmor > /tmp/perfil.txt; codigo=$?; cat /tmp/perfil.txt; echo "EXIT=$codigo"
-exigir "--perfil-apparmor exits with 0 and writes the profile of its path" [ "$codigo" -eq 0 -a "$(grep -cF "\"$APPIMAGE\" flags=(unconfined)" /tmp/perfil.txt)" -eq 1 ]
+paso "AppImage --apparmor-profile (it only writes the profile for its path)"
+"$APPIMAGE" --apparmor-profile > /tmp/perfil.txt; codigo=$?; cat /tmp/perfil.txt; echo "EXIT=$codigo"
+exigir "--apparmor-profile exits with 0 and writes the profile of its path" [ "$codigo" -eq 0 -a "$(grep -cF "\"$APPIMAGE\" flags=(unconfined)" /tmp/perfil.txt)" -eq 1 ]
 PERFIL=$(awk '/^profile /{print $2; exit}' /tmp/perfil.txt)
 
 paso "AppImage with a double click, no profile: what is seen?"
-dobleclic /tmp/appimage-1.log "$APPIMAGE" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+dobleclic /tmp/appimage-1.log "$APPIMAGE" --project "$PROYECTO" "${SIN_GPU[@]}"
 if w=$(esperar_ventana "$NO_SE_ABRE"); then
   echo "the notice comes up in a window: $(xdotool getwindowname "$w")"
   captura aviso-24.04
@@ -215,12 +215,12 @@ if [ -n "$orden" ]; then
   ls -l /etc/apparmor.d/ | grep talos-appimage
   exigir "the profile is loaded and in /etc/apparmor.d" [ "$(sudo aa-status 2>/dev/null | grep -cE "^ *$PERFIL\$")" -ge 1 -a -s "/etc/apparmor.d/$PERFIL" ]
   paso "AppImage with a double click, with the profile"
-  dobleclic /tmp/appimage-2.log "$APPIMAGE" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+  dobleclic /tmp/appimage-2.log "$APPIMAGE" --project "$PROYECTO" "${SIN_GPU[@]}"
   esperar_ventana 'TALOS' >/dev/null; sleep 8; ventanas; captura appimage-con-perfil
   exigir_aislada "AppImage with the profile" "$PERFIL"; parar
 
   paso "AppImage with the profile: the notice of the positive check (a flag that is not in the list)"
-  dobleclic /tmp/appimage-positivo.log "$APPIMAGE" --no-unsandboxed-zygote --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+  dobleclic /tmp/appimage-positivo.log "$APPIMAGE" --no-unsandboxed-zygote --project "$PROYECTO" "${SIN_GPU[@]}"
   w=$(esperar_ventana "$NO_SE_ABRE"); sleep 1
   exigir "the positive check shows its notice in a window (${w:-no})" [ -n "$w" ]
   exigir "and says why on standard error" grep -qF "$DIBUJO_SUELTO" /tmp/appimage-positivo.log
@@ -231,14 +231,14 @@ if [ -n "$orden" ]; then
   exigir "with that notice closed, no /tmp/talos-aviso-* folder is left" [ "$(temporales)" -eq 0 ]
 
   paso "AppImage with --appimage-extract-and-run, with the profile"
-  dobleclic /tmp/appimage-3.log "$APPIMAGE" --appimage-extract-and-run --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+  dobleclic /tmp/appimage-3.log "$APPIMAGE" --appimage-extract-and-run --project "$PROYECTO" "${SIN_GPU[@]}"
   sleep 12; ventanas; captura extract-and-run-con-perfil
   exigir_aislada "--appimage-extract-and-run with the profile" "$PERFIL"; parar
   grep -v '^squashfs-root' /tmp/appimage-3.log | tail -5 | sed 's/^/  | /'
 
   paso "libraries that the AppImage asks for and loads when it opens a project, with the profile (LD_DEBUG=libs, each process)"
   rm -f /tmp/ld.*
-  dobleclic /tmp/appimage-ld.log env LD_DEBUG=libs LD_DEBUG_OUTPUT=/tmp/ld "$APPIMAGE" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+  dobleclic /tmp/appimage-ld.log env LD_DEBUG=libs LD_DEBUG_OUTPUT=/tmp/ld "$APPIMAGE" --project "$PROYECTO" "${SIN_GPU[@]}"
   esperar_ventana 'TALOS' >/dev/null; sleep 10; ventanas; exigir_aislada "AppImage with LD_DEBUG"; parar
   echo "processes with a log: $(ls /tmp/ld.* 2>/dev/null | wc -l)"
   exigir "there is a log of the libraries" [ "$(ls /tmp/ld.* 2>/dev/null | wc -l)" -gt 0 ]
@@ -250,8 +250,8 @@ if [ -n "$orden" ]; then
   paso "the same command with the AppImage in a folder with spaces, ñ and [ ] { } * ? ^ '"
   RARA="$HOME/Descargas de año/[v2] {copia} *ñ? ^l'app"
   mkdir -p "$RARA"; cp "$APPIMAGE" "$RARA/TALOS.AppImage"
-  (cd "$RARA" && ./TALOS.AppImage --perfil-apparmor > /tmp/perfil-rara.txt); head -6 /tmp/perfil-rara.txt
-  dobleclic /tmp/appimage-4.log "$RARA/TALOS.AppImage" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+  (cd "$RARA" && ./TALOS.AppImage --apparmor-profile > /tmp/perfil-rara.txt); head -6 /tmp/perfil-rara.txt
+  dobleclic /tmp/appimage-4.log "$RARA/TALOS.AppImage" --project "$PROYECTO" "${SIN_GPU[@]}"
   if w=$(esperar_ventana "$NO_SE_ABRE"); then
     orden2=$(copiar_del_aviso "$w" 1); echo "button 2 copies: $orden2"
     cerrar_aviso "$(esperar_ventana "$NO_SE_ABRE")"
@@ -268,7 +268,7 @@ if [ -n "$orden" ]; then
     exigir "odd path: no other profile has slipped in" no grep -l 'unprivileged_userns' /etc/apparmor.d/talos-appimage-*
     exigir "the 24.04 restriction still holds for another program (unshare -Ur true fails)" no unshare -Ur true
     mv "$RARA/TALOS.AppImage.bueno" "$RARA/TALOS.AppImage"
-    dobleclic /tmp/appimage-5.log "$RARA/TALOS.AppImage" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+    dobleclic /tmp/appimage-5.log "$RARA/TALOS.AppImage" --project "$PROYECTO" "${SIN_GPU[@]}"
     esperar_ventana 'TALOS' >/dev/null; sleep 8; ventanas; captura appimage-ruta-rara-con-perfil
     exigir_aislada "AppImage in the odd path, with its profile" "$nombre"; parar
   else
@@ -293,10 +293,10 @@ ls -l /opt/TALOS/chrome-sandbox; ls -l /usr/share/doc/talos/
 exigir "apt install exits with 0" [ "$codigo" -eq 0 ]
 if [ "$RESTRINGE" = 1 ]; then exigir "the AppArmor profile of the .deb is loaded" [ "$(sudo aa-status 2>/dev/null | grep -cE '^ *talos$')" -ge 1 ]; fi
 paso ".deb: open from the menu (talos) with the notice of the AppImage in view (the notice does not take the lock)"
-dobleclic /tmp/appimage-aviso.log "$APPIMAGE" --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+dobleclic /tmp/appimage-aviso.log "$APPIMAGE" --project "$PROYECTO" "${SIN_GPU[@]}"
 if [ "$RESTRINGE" = 1 ]; then w_aviso=$(esperar_ventana "$NO_SE_ABRE"); exigir "notice of the AppImage in view (${w_aviso:-no})" [ -n "$w_aviso" ]; fi
 t0=$(date +%s%3N)
-dobleclic /tmp/deb-1.log /usr/bin/talos --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+dobleclic /tmp/deb-1.log /usr/bin/talos --project "$PROYECTO" "${SIN_GPU[@]}"
 for _ in $(seq 1 150); do [ "$(aislamiento)" != "NO page open" ] && break; sleep 0.2; done
 echo "page of the .deb after $(( $(date +%s%3N) - t0 )) ms"
 sleep 8; ventanas; captura deb-abierto-con-aviso
@@ -307,13 +307,13 @@ parar
 
 paso ".deb: the notice of the positive check (a flag that is not in the list), and another TALOS open at the same time"
 rm -rf ~/.config/TALOS /tmp/talos-aviso-*
-dobleclic /tmp/deb-positivo.log /usr/bin/talos --no-unsandboxed-zygote --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+dobleclic /tmp/deb-positivo.log /usr/bin/talos --no-unsandboxed-zygote --project "$PROYECTO" "${SIN_GPU[@]}"
 w=$(esperar_ventana "$NO_SE_ABRE"); sleep 1; captura aviso-positivo
 exigir "the positive check shows its notice in a window (${w:-no})" [ -n "$w" ]
 exigir "and says why on standard error" grep -qF "$DIBUJO_SUELTO" /tmp/deb-positivo.log
 exigir_sin_pagina "positive check"
 exigir "with that notice in view, nobody holds ~/.config/TALOS" sin_cerrojos
-dobleclic /tmp/deb-2.log env ELECTRON_ENABLE_LOGGING=1 /usr/bin/talos --proyecto "$PROYECTO" "${SIN_GPU[@]}"
+dobleclic /tmp/deb-2.log env ELECTRON_ENABLE_LOGGING=1 /usr/bin/talos --project "$PROYECTO" "${SIN_GPU[@]}"
 sleep 8; ventanas; captura deb-abierto-con-aviso-positivo
 exigir_aislada ".deb with that notice in view"
 exigir "the notice stays open" hay_aviso

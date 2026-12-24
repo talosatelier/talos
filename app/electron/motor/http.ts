@@ -53,12 +53,12 @@ export const REINTENTOS = 3
 /** Lo más que se espera entre dos intentos aunque el proveedor pida más. */
 export const ESPERA_MAX_MS = 60_000
 /** Sin nada del proveedor en este tiempo (ni un `ping`), la llamada se da por cortada. */
-export const PLAZO_INACTIVO_MS = Number(process.env.TALOS_MOTOR_PLAZO_INACTIVO_MS) || 300_000
+export const PLAZO_INACTIVO_MS = Number(process.env.TALOS_ENGINE_IDLE_TIMEOUT_MS) || 300_000
 /** De un error del proveedor se lee como mucho esto, y durante este tiempo: solo se enseñan unas letras. */
 export const MAX_CUERPO_ERROR = 20_000
 const PLAZO_ERROR_MS = 10_000
 /** Base de la espera entre intentos: 1×, 2×, 4×. */
-const ESPERA_BASE_MS = Number(process.env.TALOS_MOTOR_ESPERA_BASE_MS) || 2000
+const ESPERA_BASE_MS = Number(process.env.TALOS_ENGINE_BASE_WAIT_MS) || 2000
 
 export const esperaDeIntento = (intento: number, pedida: number | null): number =>
   Math.min(ESPERA_MAX_MS, pedida ?? ESPERA_BASE_MS * 2 ** (intento - 1))

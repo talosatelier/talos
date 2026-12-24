@@ -130,7 +130,7 @@ def _arranque(pid: int) -> int | None:
 
 
 def _escribir_marca(marca: Path, pid: int, ejecutable: str):
-    marca.write_text(json.dumps({"pid": pid, "arranque": _arranque(pid), "ejecutable": ejecutable}))
+    marca.write_text(json.dumps({"pid": pid, "start": _arranque(pid), "executable": ejecutable}))
 
 
 def _matar_si_es_el_mismo(marca: Path) -> bool:
@@ -138,7 +138,7 @@ def _matar_si_es_el_mismo(marca: Path) -> bool:
     su grupo. Si no (PID reutilizado por otro proceso, marca rota): no toca nada → False."""
     try:
         d = json.loads(marca.read_text())
-        pid, arranque = int(d["pid"]), d["arranque"]
+        pid, arranque = int(d["pid"]), d["start"]
     except (OSError, ValueError, TypeError, KeyError):
         return False
     if arranque is None or _arranque(pid) != arranque:

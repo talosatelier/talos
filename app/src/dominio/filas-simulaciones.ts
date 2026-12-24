@@ -4,12 +4,12 @@
 
 import type { Simulacion, Simulaciones } from '../api/tipos.ts'
 import { nombreDeTipo } from './simulacion.ts'
-import { idioma, t, type Idioma } from '../idioma/idioma.ts'
+import { idioma, t, type ClaveSimple, type Idioma } from '../idioma/idioma.ts'
 
 /** Los tipos del contrato `generar-simulacion-v1`, en el orden en que se enseñan. */
-export const TIPOS_EN_ORDEN = ['elementos_finitos', 'fluidos', 'calor', 'movimiento', 'vibracion'] as const
+export const TIPOS_EN_ORDEN = ['finite_elements', 'fluids', 'heat', 'motion', 'vibration'] as const
 /** Los que se calculan sobre una pieza suelta: con el conjunto elegido se ofrece cada pieza, no el conjunto entero. */
-const DE_UNA_PIEZA = new Set<string>(['elementos_finitos'])
+const DE_UNA_PIEZA = new Set<string>(['finite_elements'])
 
 /** Una simulación que se pide: de qué tipo y de qué pieza (null: del conjunto entero). */
 export interface Pedido { tipo: string; conjunto: string; pieza: string | null }
@@ -157,7 +157,14 @@ function lineasDe(tipo: string, d: DatosDeFilas): Linea[] {
   return utiles.length > 0 ? utiles : [{ ...lineas[0]!, pieza: d.elegida }]
 }
 
+// The phases of the generator (`generar/hijo.py`). Any other one, as those of the checks before it, comes in the language of the app.
+const PHASES = new Map<string, ClaveSimple>([
+  ['', 'sim.empezando'], ['reading', 'sim.fase.leyendo'], ['meshing', 'sim.fase.mallando'], ['solving', 'sim.fase.calculando'],
+  ['meshing finer', 'sim.fase.mallandoFino'], ['solving finer', 'sim.fase.calculandoFino'], ['saving', 'sim.fase.guardando'],
+])
+
 /** «mallando 2/5»: en qué va, con cuánto lleva si lo dice. */
 export function textoDeFase(fase: string, hecho: number | null, total: number | null): string {
-  return `${fase || t('sim.empezando')}${hecho !== null && total !== null ? ` ${hecho}/${total}` : ''}`
+  const clave = PHASES.get(fase)
+  return `${clave ? t(clave) : fase}${hecho !== null && total !== null ? ` ${hecho}/${total}` : ''}`
 }

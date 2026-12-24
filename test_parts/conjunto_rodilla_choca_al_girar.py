@@ -4,7 +4,7 @@ del brazo delantero. El canto x = −6 de la barra (que gira hacia −X con áng
 cuando −9 · cos θ − 1,4 · sen θ = −6: θ = 57,6°; con el paso de serie de la rodilla
 (1,2°: el arco de la punta de la tibia ≤ 1 mm; hasta C3-A era 5°), choca a 58,8° y está libre hasta 57,6°.
 
-Uso: python test_parts/conjunto_rodilla_choca_al_girar.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_choca_al_girar.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ else:
 RODILLA = R.replace(R.SERIE, tope=(-10.0, -4.0, 6.0, -9.0, -1.4, 9.0))
 
 FICHA = {
-    "nombre": "conjunto_rodilla_choca_al_girar",
-    "que_prueba": "No collision as assembled; at 58.8° the tibia hits a stop on the thigh, within the declared limits.",
-    "cotas": {**R.cotas(RODILLA), "tope_mm": list(RODILLA.tope), "angulo_contacto_grados": 57.6, "choca_a_grados": 58.8, "libre_hasta_grados": 57.6},
-    "caso": "rodilla-choca-al-girar",
+    "name": "conjunto_rodilla_choca_al_girar",
+    "what_it_tests": "No collision as assembled; at 58.8° the tibia hits a stop on the thigh, within the declared limits.",
+    "upper_bounds": {**R.cotas(RODILLA), "tope_mm": list(RODILLA.tope), "angulo_contacto_grados": 57.6, "choca_a_grados": 58.8, "free_to_deg": 57.6},
+    "case": "rodilla-choca-al-girar",
 }
 
 

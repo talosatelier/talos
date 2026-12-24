@@ -1,8 +1,8 @@
 //! Los recibos que las probetas hacen fuera del núcleo (sintéticos, o de la operación corrida en el proceso) pasan por él
 //! antes de que un caso los use (D-144): el núcleo no deja entrar en una orden ninguno que no haya publicado (D-140), y
-//! no hay ninguna opción que lo apague para las pruebas. Cada uno se lanza con `talos lanzar` en un estado de pruebas,
+//! no hay ninguna opción que lo apague para las pruebas. Cada uno se lanza con `talos submit` en un estado de pruebas,
 //! con `core/pruebas/sintetico.py` de trabajador, que escribe ese mismo recibo; el núcleo le pone lo suyo
-//! (`id_trabajo`, `entradas`, `contexto`), lo valida contra su declaración y lo publica, y el fichero de la base pasa a
+//! (`job_id`, `entradas`, `context`), lo valida contra su declaración y lo publica, y el fichero de la base pasa a
 //! ser el publicado. Su trabajo se copia a la carpeta de estado de cada cara.
 //!
 //! Un recibo hecho con otro (la medida, con su impresión) se publica después que ese otro, con el ya publicado de
@@ -53,7 +53,7 @@ pub fn publicar(
 
 fn recibo(bytes: &[u8]) -> Option<Value> {
     let v: Value = serde_json::from_slice(bytes).ok()?;
-    (v["formato"] == "talos-recibo/1").then_some(v)
+    (v["format"] == "talos-receipt/1").then_some(v)
 }
 
 /// Huella → (rutas, contenido) de cada fichero de la base, como la dejó la probeta.
@@ -88,12 +88,12 @@ impl Publicador<'_> {
         }
         let (rutas, bytes) = self.contenidos[huella].clone();
         let mut cuerpo = recibo(&bytes).unwrap();
-        let orden = cuerpo["orden"].as_str().unwrap().to_string();
+        let orden = cuerpo["command"].as_str().unwrap().to_string();
         let declarada = self.catalogo.buscar(&orden).unwrap();
         let dir = self.aparte.join(&huella[..16]);
         let mut entradas = vec![];
-        for e in cuerpo["entradas"].as_array().unwrap().clone() {
-            let (papel, ruta) = (e["papel"].as_str().unwrap(), e["ruta"].as_str().unwrap());
+        for e in cuerpo["inputs"].as_array().unwrap().clone() {
+            let (papel, ruta) = (e["role"].as_str().unwrap(), e["path"].as_str().unwrap());
             let h = e["sha256"].as_str().unwrap();
             let contenido = match self.contenidos.get(h).map(|(_, b)| b.clone()) {
                 Some(b) if recibo(&b).is_some() => {
@@ -118,10 +118,10 @@ impl Publicador<'_> {
             let f = dir.join(ruta);
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, contenido).unwrap();
-            entradas.push(json!({ "papel": papel, "ruta": ruta }));
+            entradas.push(json!({ "role": papel, "path": ruta }));
         }
         std::fs::create_dir_all(&dir).unwrap();
-        for suyo in ["id_trabajo", "entradas", "contexto"] {
+        for suyo in ["job_id", "inputs", "context"] {
             cuerpo.as_object_mut().unwrap().remove(suyo);
         }
         let publicado = self.lanzar(&orden, &dir, entradas, cuerpo);
@@ -132,7 +132,7 @@ impl Publicador<'_> {
         publicado
     }
 
-    /// `talos lanzar` y `talos estado` hasta el recibo, en un estado propio; el trabajo se copia a los de las caras.
+    /// `talos submit` y `talos status` hasta el recibo, en un estado propio; el trabajo se copia a los de las caras.
     fn lanzar(&self, orden: &str, dir: &Path, entradas: Vec<Value>, cuerpo: Value) -> Vec<u8> {
         let trabajador = raiz_repo().canonicalize().unwrap();
         let trabajador = trabajador.join("core/pruebas/sintetico.py");
@@ -142,52 +142,52 @@ impl Publicador<'_> {
             let version = &o.declaracion.version;
             ordenes.insert(
                 o.declaracion.nombre.clone(),
-                json!({ "version": version, "memoria_max_mb": 200, "tiempo_max_s": 60, "argv": ["python3", trabajador] }),
+                json!({ "version": version, "max_memory_mb": 200, "max_time_s": 60, "argv": ["python3", trabajador] }),
             );
         }
         // El estado del publicador va fuera de la base del trabajo, en el primero de las caras.
         let mut b = Banco::con(
             "talos-publicador",
-            json!({ "formato": "talos-ejecutores/1", "turnos": 1, "ordenes": ordenes }),
+            json!({ "format": "talos-executors/1", "slots": 1, "commands": ordenes }),
         );
         b.estado = self.estados[0].to_path_buf();
         let peticion = dir.join("peticion-de-prueba.json");
-        let p = json!({ "formato": "talos-peticion/1", "orden": orden, "entradas": entradas,
-                        "parametros": { "cuerpo": cuerpo } });
+        let p = json!({ "format": "talos-request/1", "command": orden, "inputs": entradas,
+                        "parameters": { "body": cuerpo } });
         std::fs::write(&peticion, p.to_string()).unwrap();
-        let (salida, s) = b.talos(&["lanzar", peticion.to_str().unwrap()], dir);
+        let (salida, s) = b.talos(&["submit", peticion.to_str().unwrap()], dir);
         // Un caso que repite la probeta de otro repite también sus recibos: ya están, y `lanzar` da el que hay.
-        let hay = s["formato"] == "talos-recibo/1";
+        let hay = s["format"] == "talos-receipt/1";
         assert!(hay || salida == 0, "{}: {s}", self.base.display());
-        let id = s["id_trabajo"].as_str().unwrap().to_string();
+        let id = s["job_id"].as_str().unwrap().to_string();
         let inicio = Instant::now();
         let r = loop {
-            let (_, s) = b.talos(&["estado", &id, "--esperar", "5"], dir);
-            if s["formato"] == "talos-recibo/1" {
+            let (_, s) = b.talos(&["status", &id, "--wait", "5"], dir);
+            if s["format"] == "talos-receipt/1" {
                 break s;
             }
             assert!(inicio.elapsed() < Duration::from_secs(60), "{s}");
         };
         assert_eq!(
-            (&r["codigo"], &r["veredicto"]),
-            (&cuerpo["codigo"], &cuerpo["veredicto"]),
+            (&r["code"], &r["verdict"]),
+            (&cuerpo["code"], &cuerpo["verdict"]),
             "el núcleo no publicó el recibo de la probeta tal cual: {r}"
         );
-        let trabajo = |e: &Path| e.join("trabajos").join(&id);
+        let trabajo = |e: &Path| e.join("jobs").join(&id);
         for otro in &self.estados[1..] {
             if !trabajo(otro).exists() {
                 copiar_trabajo(&trabajo(self.estados[0]), &trabajo(otro));
             }
         }
-        std::fs::read(trabajo(self.estados[0]).join("recibo.json")).unwrap()
+        std::fs::read(trabajo(self.estados[0]).join("receipt.json")).unwrap()
     }
 }
 
 /// Copia la carpeta de un trabajo que ya dio su recibo, cuando el núcleo ha acabado con ella. El recibo se publica antes de
-/// cerrar del todo (`Nucleo::cerrar`): después el supervisor aún borra `tmp/` y escribe en `registro.log`. Tiene
-/// `cierre.lock` cogido hasta que sale, y eso es lo que se espera: desde ahí nadie toca la carpeta.
+/// cerrar del todo (`Nucleo::cerrar`): después el supervisor aún borra `tmp/` y escribe en `log.txt`. Tiene
+/// `close.lock` cogido hasta que sale, y eso es lo que se espera: desde ahí nadie toca la carpeta.
 pub fn copiar_trabajo(de: &Path, a: &Path) {
-    let cierre = std::fs::File::open(de.join("cierre.lock")).unwrap();
+    let cierre = std::fs::File::open(de.join("close.lock")).unwrap();
     let inicio = Instant::now();
     while let Err(e) = cierre.try_lock() {
         assert!(

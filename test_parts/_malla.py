@@ -1,6 +1,6 @@
 """Lo común de las probetas: extruir un polígono de shapely a una malla estanca, escribir el STL binario determinista
 con normales no nulas (Bambu Studio 02.08 rechaza un STL con normales a cero), comprobar que es estanca, y la orden
-común `--salida DIR` de cada probeta.
+común `--output DIR` de cada probeta.
 
 Una malla es la pareja (vértices float64 (n, 3), caras int (m, 3)) con las caras hacia fuera. Las tapas se cierran con
 `shapely.constrained_delaunay_triangles`, que no añade vértices: las aristas de las tapas son las de las paredes."""
@@ -215,17 +215,24 @@ def escribir_partes(carpeta: Path, partes: dict) -> list[Path]:
 # ----------------------------------------------------------------------------------------------------------------
 # Orden común
 # ----------------------------------------------------------------------------------------------------------------
+INSIDE = {"--project": "proyecto", "--origin": "origen"}      # the argument of `generar` that each option is
+
+
+def dentro(bandera: str) -> str:
+    return INSIDE.get(bandera, bandera.lstrip("-").replace("-", "_"))
+
+
 def principal(nombre: str, generar, ficha, argv=None, argumentos=(), no_generados=None) -> int:
-    """`python test_parts/<nombre>.py --salida DIR [opciones]`: JSON con las rutas, sus sha256 y la ficha; código 0, o 2
+    """`python test_parts/<name>.py --output DIR [opciones]`: JSON con las rutas, sus sha256 y la ficha; código 0, o 2
     con mensaje llano en stderr. `argumentos` = (bandera, tipo, por defecto, ayuda) que pasan a `generar` y, si
-    `ficha` es una función, a `ficha`. `no_generados(**opciones)`, si se da: {ruta relativa a --salida: motivo} de lo
-    que la probeta no pudo hacer (p. ej. sin Bambu Studio), y va en el JSON como `no_generados`."""
+    `ficha` es una función, a `ficha`. `no_generados(**opciones)`, si se da: {ruta relativa a --output: motivo} de lo
+    que la probeta no pudo hacer (p. ej. sin Bambu Studio), y va en el JSON como `not_generated`."""
     p = argparse.ArgumentParser(prog=f"{nombre}.py", description=f"Generates the test part {nombre} (STL).")
-    p.add_argument("--salida", required=True, type=Path, help="folder that already exists")
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", required=True, type=Path, help="folder that already exists")
     for bandera, tipo, defecto, ayuda in argumentos:
-        p.add_argument(bandera, type=tipo, default=defecto, help=ayuda)
+        p.add_argument(bandera, dest=dentro(bandera), metavar=bandera.lstrip('-').upper(), type=tipo, default=defecto, help=ayuda)
     a = p.parse_args(argv)
-    opciones = {b.lstrip("-").replace("-", "_"): getattr(a, b.lstrip("-").replace("-", "_")) for b, *_ in argumentos}
+    opciones = {dentro(b): getattr(a, dentro(b)) for b, *_ in argumentos}
     try:
         rutas = generar(a.salida, **opciones)
         datos_ficha = ficha(**opciones) if callable(ficha) else ficha
@@ -234,8 +241,8 @@ def principal(nombre: str, generar, ficha, argv=None, argumentos=(), no_generado
         print(f"The test part {nombre} was not generated: {e}", file=sys.stderr)
         return 2
     ficheros = [str(r) for r in rutas]
-    res = {"probeta": nombre, "ficheros": ficheros,
+    res = {"test_part": nombre, "files": ficheros,
            "sha256": {f: hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in ficheros},
-           "ficha": datos_ficha, **({} if sin_hacer is None else {"no_generados": sin_hacer})}
+           "datasheet": datos_ficha, **({} if sin_hacer is None else {"not_generated": sin_hacer})}
     print(json.dumps(res, indent=1, ensure_ascii=False))
     return 0

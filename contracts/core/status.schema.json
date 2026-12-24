@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-status/1",
+  "title": "What `submit`, `status`, `cancel` and the generic command print when there is no receipt",
+  "description": "A job without a receipt yet (exit code 75; a `submit` that accepts it exits with 0) or an error without a job (exit code 3). With a receipt, what is printed is the receipt (contracts/receipt.schema.json). The error codes are in codes.json.",
+  "oneOf": [
+    { "$ref": "#/$defs/in_progress" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "in_progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "status", "job_id", "command", "command_version", "submitted_at", "heartbeat_at", "slot", "without_limit", "progress", "cancel_requested", "folder"],
+      "properties": {
+        "format": { "const": "talos-status/1" },
+        "status": {
+          "description": "starting: the supervisor is being started · queued: waiting for a slot · running: the worker is running (or the job is being closed) · no_space: the result is published as soon as there is room on the disk.",
+          "enum": ["starting", "queued", "running", "no_space"]
+        },
+        "job_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "command": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "command_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "submitted_at": { "type": "string" },
+        "heartbeat_at": { "type": ["string", "null"] },
+        "slot": { "type": ["integer", "null"], "minimum": 0 },
+        "without_limit": { "type": "boolean" },
+        "progress": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stage", "total", "text"],
+              "properties": {
+                "stage": { "type": "integer", "minimum": 0 },
+                "total": { "type": "integer", "minimum": 0 },
+                "text": { "type": "string" },
+                "time": { "type": "string" }
+              }
+            }
+          ]
+        },
+        "cancel_requested": { "type": "boolean" },
+        "folder": { "description": "Absolute folder of the job (log.txt, progress, output).", "type": "string" },
+        "code": { "description": "Only with status no_space.", "const": "no_space" },
+        "message": { "type": "string" },
+        "what_to_do": { "description": "Set by the MCP adapter: how to keep asking about the job.", "type": "string" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "status", "job_id", "code", "message", "what_would_work"],
+      "properties": {
+        "format": { "const": "talos-status/1" },
+        "status": { "const": "error" },
+        "job_id": {
+          "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }]
+        },
+        "code": {
+          "enum": ["incorrect_usage", "invalid_request", "unreadable_input", "input_not_allowed", "edited_receipt", "receipt_without_job", "receipt_not_checked", "receipt_too_large", "base_folder_not_allowed", "invalid_executors", "invalid_id", "unknown_job", "unreadable_state", "state_of_another_version", "unreadable_receipt", "invalid_state_folder", "no_space", "retry_not_allowed", "invalid_arguments", "old_project", "command_without_executor", "invalid_declarations", "too_many_commands", "internal_failure"]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "what_would_work": { "description": "The one for its code in codes.json.", "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

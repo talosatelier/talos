@@ -17,21 +17,21 @@ G = 9.80665
 
 def puntual(ident, cuerpo, masa_g, centro, inercia_g_mm2=0.0):
     """Una masa en `centro` (mm); con inercia_g_mm2 > 0, la de una esfera pequeña (para que MuJoCo la admita sola)."""
-    return M.Masa(ident, "carga", cuerpo, cuerpo, masa_g, np.asarray(centro, dtype=float),
-                  inercia_g_mm2 * np.eye(3), "declarado", "declarado", "declarado", "prueba")
+    return M.Masa(ident, "payload", cuerpo, cuerpo, masa_g, np.asarray(centro, dtype=float),
+                  inercia_g_mm2 * np.eye(3), "declared", "declared", "declared", "prueba")
 
 
 def junta(ident, padre, hijo, eje=(0, 0, 1), punto=(0, 0, 0), limites=(-90, 90)):
-    return {"id": ident, "tipo": "giro", "padre": padre, "hijo": hijo, "eje": {"punto_mm": list(punto),
-            "direccion": list(eje)}, "limites_grados": list(limites), "actuador": f"servo_{ident}"}
+    return {"id": ident, "type": "revolute", "parent": padre, "child": hijo, "axis": {"point_mm": list(punto),
+            "direction": list(eje)}, "limits_deg": list(limites), "actuator": f"servo_{ident}"}
 
 
 def cuerpos_en_cadena(*juntas):
     """{nombre: Cuerpo}: la base «base» y cada junta con su hijo colgando de su padre."""
     out = {"base": MO.Cuerpo("base", "base")}
     for j in juntas:
-        out[j["hijo"]] = MO.Cuerpo(j["hijo"], j["hijo"], j["padre"], j)
-        out[j["padre"]].hijos.append(j["hijo"])
+        out[j["child"]] = MO.Cuerpo(j["child"], j["child"], j["parent"], j)
+        out[j["parent"]].hijos.append(j["child"])
     return out
 
 
@@ -81,12 +81,12 @@ class BarraYCarga(unittest.TestCase):
         # Gravedad −Z, eje Y: horizontal a 0°, el par es g·(m1·r1 + m2·r2) y a 90° (vertical), cero.
         m1, r1, m2, r2 = 6.0, 20.0, 30.0, 40.0
         a, b = 40.0, 4.0
-        barra = M.Masa("barra", "pieza", "pata", "pata", m1, np.array([r1, 0.0, 0.0]),
-                       m1 / 12 * np.diag([b * b + b * b, a * a + b * b, a * a + b * b]), "medido", "medido",
-                       "medido", "prueba")
+        barra = M.Masa("barra", "part", "pata", "pata", m1, np.array([r1, 0.0, 0.0]),
+                       m1 / 12 * np.diag([b * b + b * b, a * a + b * b, a * a + b * b]), "measured", "measured",
+                       "measured", "prueba")
         j = junta("codo", "base", "pata", eje=(0, 1, 0), limites=(-90, 90))
         xml = MO.mjcf("barra", cuerpos_en_cadena(j), [puntual("b", "base", 1, (0, 0, 0), 1.0), barra,
-                                                       puntual("carga", "pata", m2, (r2, 0, 0))],
+                                                       puntual("load", "pata", m2, (r2, 0, 0))],
                       [0, 0, -1], {"codo": 1.0})
         sim = MO.Simulador(MO.cargar(xml))
         esperado = G * (m1 / 1000 * r1 / 1000 + m2 / 1000 * r2 / 1000)
@@ -124,8 +124,8 @@ class ModeloQueNoCarga(unittest.TestCase):
                       [0, -1, 0], {"rodilla": 1.0})
         with self.assertRaises(Parada) as e:
             MO.cargar(xml)
-        self.assertEqual(e.exception.codigo, "modelo_no_carga")
-        self.assertTrue(e.exception.valores["motivo"])
+        self.assertEqual(e.exception.codigo, "model_does_not_load")
+        self.assertTrue(e.exception.valores["reason"])
 
 
 class AvisosDeMujoco(unittest.TestCase):
@@ -162,7 +162,7 @@ class Combinar(unittest.TestCase):
         np.testing.assert_allclose(inercia, np.diag([0, 24, 24]), atol=1e-12)
 
     def test_la_rotacion_de_la_colocacion_es_la_de_mano_derecha(self):
-        R = M.rotacion({"posicion_mm": [0, 0, 0], "giro": {"eje": [0, 0, 1], "grados": 90}})
+        R = M.rotacion({"position_mm": [0, 0, 0], "rotation": {"axis": [0, 0, 1], "degrees": 90}})
         np.testing.assert_allclose(R @ np.array([1.0, 0, 0]), (0, 1, 0), atol=1e-15)
 
 

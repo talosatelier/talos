@@ -1,6 +1,6 @@
 // Despiece: deshacer el montaje declarado en `conjunto.montaje[]` (qué se mueve, hacia dónde, cuánto) en orden
 // inverso. Cada paso lleva sus cuerpos en línea recta: `direccion` es hacia dónde se mueven al montar, así que al
-// desmontar van al revés, `recorrido_mm` como mucho. El deslizador t ∈ [0, 1] reparte el tiempo a partes iguales
+// desmontar van al revés, `travel_mm` como mucho. El deslizador t ∈ [0, 1] reparte el tiempo a partes iguales
 // entre los pasos: el último paso del montaje es el primero que se deshace.
 // No se inventa nada: un cuerpo que no está en ningún paso no se mueve.
 
@@ -8,10 +8,10 @@ import type { Vec3 } from './colocacion.ts'
 import { t } from '../idioma/idioma.ts'
 
 export interface PasoMontaje {
-  paso: string
-  mueve: string[]
-  direccion: Vec3
-  recorrido_mm: number
+  step: string
+  moves: string[]
+  direction: Vec3
+  travel_mm: number
 }
 
 export class ErrorDespiece extends Error {
@@ -27,13 +27,13 @@ export function motivoSinDespiece(montaje: unknown): string | null {
   if (montaje === undefined || montaje === null) return t('despiece.sinMontaje')
   if (!Array.isArray(montaje) || montaje.length === 0) return t('despiece.sinPasos')
   for (const p of montaje as PasoMontaje[]) {
-    const d = p?.direccion
+    const d = p?.direction
     const ok =
-      Array.isArray(p?.mueve) && p.mueve.every((x) => typeof x === 'string') &&
+      Array.isArray(p?.moves) && p.moves.every((x) => typeof x === 'string') &&
       Array.isArray(d) && d.length === 3 && d.every((x) => typeof x === 'number' && Number.isFinite(x)) &&
       Math.hypot(d[0], d[1], d[2]) > 0 &&
-      typeof p.recorrido_mm === 'number' && Number.isFinite(p.recorrido_mm) && p.recorrido_mm > 0
-    if (!ok) return t('despiece.pasoMalo', { paso: String(p?.paso) })
+      typeof p.travel_mm === 'number' && Number.isFinite(p.travel_mm) && p.travel_mm > 0
+    if (!ok) return t('despiece.pasoMalo', { paso: String(p?.step) })
   }
   return null
 }
@@ -59,10 +59,10 @@ export function desplazamientos(montaje: PasoMontaje[], t: number): Map<string, 
   montaje.forEach((p, k) => {
     const s = avance[k]!
     if (s === 0) return
-    const [dx, dy, dz] = p.direccion
+    const [dx, dy, dz] = p.direction
     const l = Math.hypot(dx, dy, dz)
-    const f = (-p.recorrido_mm * s) / l
-    for (const id of p.mueve) {
+    const f = (-p.travel_mm * s) / l
+    for (const id of p.moves) {
       const prev = salida.get(id) ?? [0, 0, 0]
       salida.set(id, [prev[0] + dx * f, prev[1] + dy * f, prev[2] + dz * f])
     }

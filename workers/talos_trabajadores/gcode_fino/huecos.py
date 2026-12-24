@@ -105,11 +105,11 @@ def huecos_cad(S, hueco_min: float, punta_min: float = 0.024) -> list:
 
 
 def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
-    U = _E["umbrales"]
-    hmin = U["hueco_min"]["valor"]
-    cierre = U["cierre_laminador"]["valor"]
-    ruido = U["ancho_hueco_ruido"]["valor"]
-    l_ruido = U["largo_hueco_ruido"]["valor"]
+    U = _E["thresholds"]
+    hmin = U["min_gap"]["value"]
+    cierre = U["slicer_closing_radius"]["value"]
+    ruido = U["noise_gap_width"]["value"]
+    l_ruido = U["noise_gap_length"]["value"]
     out = []
     for comp, ancho in huecos_cad_con_ancho(S_all, hmin, ruido):
         x0, y0, x1, y1 = comp.bounds
@@ -144,15 +144,15 @@ def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
         # ancho a lo largo de la línea media (2 × distancia al CAD), sin redondear; compacto (sin línea media): el
         # ancho entre paredes enfrentadas (la mediana), no el círculo inscrito, que en una muesca somera es la
         # profundidad (medido: muescas de 0,3 con círculo de 0,10–0,19)
-        lim_imp = _E.get("hueco_min_imprimible")
+        lim_imp = _E.get("min_printable_gap")
         amin = float(ancho) if compacto else float(2 * hw.min())
         if lim_imp is None:
             bajo = None
         else:
             bajo = (largo if ancho < lim_imp else 0.0) if compacto else float(peso[2 * hw < lim_imp].sum())
         if 2 * float(hw.max()) < ruido and largo < l_ruido:
-            _E["descartes"]["huecos"] += 1
-            _E["descartes_huecos"].append((round(float(2 * hw.max()), 4), round(largo, 4)))
+            _E["discards"]["gaps"] += 1
+            _E["gap_discards"].append((round(float(2 * hw.max()), 4), round(largo, 4)))
             continue
         idx = _cerca(comp, 0.5, NO_SOLDADURA)
         M = _union(idx)
@@ -160,7 +160,7 @@ def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
             sold = np.zeros(len(pts), bool)
             frac = 0.0
         elif compacto:
-            # parte del círculo inscrito tapada por plástico: ≥ 0,95 soldado, ≥ 0,5 soldado_parcial
+            # parte del círculo inscrito tapada por plástico: ≥ 0,95 soldado, ≥ 0,5 partly_fused
             disco = shapely.Point(c0).buffer(r_ins, quad_segs=16)
             frac = disco.intersection(M).area / disco.area
             frac = frac if frac >= 0.5 else 0.0
@@ -171,11 +171,11 @@ def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
             sold = dentro & (shapely.distance(M.boundary, shapely.points(pts)) >= hw - 1e-4)
         mm_sold = round(float(frac * largo if compacto else peso[sold].sum()), 3)
         if mm_sold == 0:
-            estado = "abierto"
+            estado = "open"
         elif largo > 0 and mm_sold >= 0.95 * largo:
-            estado = "soldado"
+            estado = "fused"
         else:
-            estado = "soldado_parcial"
+            estado = "partly_fused"
         tipos = None
         if sold.any() and len(idx):
             T, tipo, lin, _ = _capa_tramos(capa["n"])
@@ -188,14 +188,14 @@ def comprobar_huecos(capa: dict, piezas_capa: list, S_all) -> list:
             xy = ps_[int(np.argmin(np.linalg.norm(ps_ - ps_.mean(0), axis=1)))]   # sobre lo soldado
         else:
             xy = c0
-        h = _recibo("huecos", hmin, mm_sold, "mm of fused centerline", capa, pz, xy[0], xy[1], tipos,
-                    {"estado": estado, "ancho_hueco_mm": round(ancho, 3), "ancho_hueco_min_mm": amin,
-                     "largo_bajo_imprimible_mm": None if bajo is None else round(bajo, 3),
-                     "ancho_max_mm": round(float(max(2 * hw.max(), 2 * r_ins)), 3),
-                     "ancho_circulo_inscrito_mm": round(2 * r_ins, 3),
-                     "menor_que_cierre_del_laminador": bool(cierre and ancho < 2 * cierre),
-                     "largo_linea_media_mm": round(largo, 3), "area_mm2": round(comp.area, 4),
-                     "forma": "compacto (círculo inscrito)" if compacto else "alargado (línea media)",
-                     "piezas": [p["nombre"] for p in cerca]})
+        h = _recibo("gaps", hmin, mm_sold, "mm of fused centerline", capa, pz, xy[0], xy[1], tipos,
+                    {"status": estado, "gap_width_mm": round(ancho, 3), "min_gap_width_mm": amin,
+                     "length_below_printable_mm": None if bajo is None else round(bajo, 3),
+                     "max_width_mm": round(float(max(2 * hw.max(), 2 * r_ins)), 3),
+                     "inscribed_circle_width_mm": round(2 * r_ins, 3),
+                     "below_slicer_closing": bool(cierre and ancho < 2 * cierre),
+                     "centerline_length_mm": round(largo, 3), "area_mm2": round(comp.area, 4),
+                     "shape": "compact (inscribed circle)" if compacto else "elongated (centerline)",
+                     "parts": [p["name"] for p in cerca]})
         out.append(h)
     return out

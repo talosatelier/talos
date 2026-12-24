@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Probeta de encaja (rodilla-con-hueco, encargo D1 caso A): la rodilla en horquilla (test_parts/_rodilla_horquilla.py)
 con 0,25 mm de aire entre cada placa del muslo y cada brazo de la tibia y su cara: los doce tornillos cierran 0,25 mm
-(`union_con_hueco`), y el brazo de la rueda loca (z = −26,25 a −22,75) se mete 0,75 mm en las zonas de cable del
-XL330 (z = −23,5 a −19,5): «a mirar» (`zona_supuesta_invadida`, la profundidad de la zona es un supuesto).
+(`connection_with_gap`), y el brazo de la rueda loca (z = −26,25 a −22,75) se mete 0,75 mm en las zonas de cable del
+XL330 (z = −23,5 a −19,5): «a mirar» (`assumed_zone_invaded`, la profundidad de la zona es un supuesto).
 
-Uso: python test_parts/conjunto_rodilla_horquilla.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_horquilla.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ else:
     import _rodilla_horquilla as H
 
 FICHA = {
-    "nombre": "conjunto_rodilla_horquilla",
-    "que_prueba": "Twelve screws that close a 0.25 mm gap, and the idler arm in the servo's cable "
+    "name": "conjunto_rodilla_horquilla",
+    "what_it_tests": "Twelve screws that close a 0.25 mm gap, and the idler arm in the servo's cable "
                   "zones.",
-    "cotas": H.cotas(H.SERIE),
-    "caso": "rodilla-con-hueco",
+    "upper_bounds": H.cotas(H.SERIE),
+    "case": "rodilla-con-hueco",
 }
 
 

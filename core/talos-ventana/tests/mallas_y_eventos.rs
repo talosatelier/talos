@@ -12,16 +12,16 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 fn motivo(s: &Servidor, pieza: usize) -> Value {
-    let c = s.json("/api/v1/conjuntos/brazo_y_mano");
-    validar("conjunto", &c);
-    c["piezas"][pieza]["malla"].clone()
+    let c = s.json("/api/v1/assemblies/brazo_y_mano");
+    validar("assembly", &c);
+    c["parts"][pieza]["mesh"].clone()
 }
 
 fn malla_del_brazo(e: &Escenario) -> std::path::PathBuf {
     e.estado
-        .join("trabajos")
+        .join("jobs")
         .join(T_MEDIR)
-        .join("salida/malla/brazo.stl")
+        .join("output/mesh/brazo.stl")
 }
 
 #[test]
@@ -30,8 +30,8 @@ fn una_malla_que_ya_no_es_la_del_recibo_da_malla_distinta() {
     std::fs::write(malla_del_brazo(&e), stl_binario(3, b'X')).unwrap();
     let s = arrancar_en(&e);
     let m = motivo(&s, 0);
-    assert_eq!(m["disponible"], false);
-    assert_eq!(m["motivo"], "malla_distinta");
+    assert_eq!(m["available"], false);
+    assert_eq!(m["reason"], "mesh_changed");
 }
 
 #[test]
@@ -39,69 +39,69 @@ fn una_malla_borrada_da_malla_borrada() {
     let (e, _) = Escenario::de_prueba("malla-borrada");
     std::fs::remove_file(malla_del_brazo(&e)).unwrap();
     let s = arrancar_en(&e);
-    assert_eq!(motivo(&s, 0)["motivo"], "malla_borrada");
+    assert_eq!(motivo(&s, 0)["reason"], "mesh_deleted");
 }
 
 #[test]
 fn un_stl_de_texto_da_stl_no_binario_venga_del_solido_o_de_medir() {
     let (e, _) = Escenario::de_prueba("stl-texto");
     let texto = b"solid mano\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid mano\n";
-    e.escribir("piezas/mano.stl", texto);
+    e.escribir("parts/mano.stl", texto);
     // Y el recibo de medir del brazo, republicado con una malla de texto con su huella.
-    e.en_trabajo(T_MEDIR, "salida/malla/brazo.stl", texto);
+    e.en_trabajo(T_MEDIR, "output/mesh/brazo.stl", texto);
     let medir = e.recibo(
-        "medir",
+        "measure",
         T_MEDIR,
         "2026-12-01T21:09:19.141+01:00",
-        vec![e.entrada("solido", "piezas/brazo.step")],
-        json!({ "malla": { "generada": true, "ruta": "salida/malla/brazo.stl", "sha256": sha256(texto),
-                           "tolerancia_mm": 0.01, "triangulos": 1 } }),
+        vec![e.entrada("solid", "parts/brazo.step")],
+        json!({ "mesh": { "generated": true, "path": "output/mesh/brazo.stl", "sha256": sha256(texto),
+                           "tolerance_mm": 0.01, "triangles": 1 } }),
     );
-    e.publicar("recibos/brazo_y_mano/brazo.medir.json", &medir);
+    e.publicar("receipts/brazo_y_mano/brazo.measure.json", &medir);
     let s = arrancar_en(&e);
-    assert_eq!(motivo(&s, 0)["motivo"], "stl_no_binario");
-    assert_eq!(motivo(&s, 1)["motivo"], "stl_no_binario");
+    assert_eq!(motivo(&s, 0)["reason"], "stl_not_binary");
+    assert_eq!(motivo(&s, 1)["reason"], "stl_not_binary");
 }
 
 #[test]
 fn sin_recibo_de_medir_publicado_y_al_dia_no_hay_malla_y_se_dice_sin_medir() {
     // Sin recibo.
     let (e, _) = Escenario::de_prueba("sin-medir");
-    std::fs::remove_file(e.proyecto.join("recibos/brazo_y_mano/brazo.medir.json")).unwrap();
+    std::fs::remove_file(e.proyecto.join("receipts/brazo_y_mano/brazo.measure.json")).unwrap();
     let s = arrancar_en(&e);
-    assert_eq!(motivo(&s, 0)["motivo"], "sin_medir");
+    assert_eq!(motivo(&s, 0)["reason"], "not_measured");
     drop(s);
     // Con el recibo caducado (el sólido cambió).
     let (e, _) = Escenario::de_prueba("medir-caducado");
-    e.escribir("piezas/brazo.step", b"ISO-10303-21; otro brazo");
+    e.escribir("parts/brazo.step", b"ISO-10303-21; otro brazo");
     let s = arrancar_en(&e);
-    assert_eq!(motivo(&s, 0)["motivo"], "sin_medir");
+    assert_eq!(motivo(&s, 0)["reason"], "not_measured");
     drop(s);
     // Con el del estado distinto del publicado.
     let (e, _) = Escenario::de_prueba("medir-distinto");
-    e.en_trabajo(T_MEDIR, "recibo.json", b"{\"formato\":\"talos-recibo/1\"}");
+    e.en_trabajo(T_MEDIR, "receipt.json", b"{\"format\":\"talos-receipt/1\"}");
     let s = arrancar_en(&e);
-    assert_eq!(motivo(&s, 0)["motivo"], "sin_medir");
+    assert_eq!(motivo(&s, 0)["reason"], "not_measured");
 }
 
 #[test]
 fn un_solido_que_falta_o_de_tipo_desconocido_lo_dice() {
-    let (e, _) = Escenario::de_prueba("solidos");
-    std::fs::remove_file(e.proyecto.join("piezas/brazo.step")).unwrap();
-    e.escribir("piezas/mano.obj", b"o mano");
+    let (e, _) = Escenario::de_prueba("solids");
+    std::fs::remove_file(e.proyecto.join("parts/brazo.step")).unwrap();
+    e.escribir("parts/mano.obj", b"o mano");
     let mut c: Value =
         serde_json::from_slice(&std::fs::read(e.proyecto.join("brazo_y_mano.json")).unwrap())
             .unwrap();
-    c["piezas"][1]["solido"] = json!("piezas/mano.obj");
+    c["parts"][1]["solid"] = json!("parts/mano.obj");
     e.escribir_json("brazo_y_mano.json", &c);
     let s = arrancar_en(&e);
-    let c = s.json("/api/v1/conjuntos/brazo_y_mano");
-    validar("conjunto", &c);
-    assert_eq!(c["piezas"][0]["solido"]["existe"], false);
-    assert_eq!(c["piezas"][0]["malla"]["motivo"], "solido_no_existe");
-    assert_eq!(c["piezas"][1]["solido"]["tipo"], "desconocido");
-    assert_eq!(c["piezas"][1]["solido"]["existe"], true);
-    assert_eq!(c["piezas"][1]["malla"]["motivo"], "tipo_desconocido");
+    let c = s.json("/api/v1/assemblies/brazo_y_mano");
+    validar("assembly", &c);
+    assert_eq!(c["parts"][0]["solid"]["exists"], false);
+    assert_eq!(c["parts"][0]["mesh"]["reason"], "solid_not_found");
+    assert_eq!(c["parts"][1]["solid"]["type"], "unknown");
+    assert_eq!(c["parts"][1]["solid"]["exists"], true);
+    assert_eq!(c["parts"][1]["mesh"]["reason"], "unknown_type");
 }
 
 #[test]
@@ -109,27 +109,27 @@ fn una_malla_solo_se_sirve_si_se_dio_y_sigue_siendo_la_misma() {
     let (e, ids) = Escenario::de_prueba("malla-dada");
     let s = arrancar_en(&e);
     // Aún no se ha dado.
-    let r = s.get(&format!("/api/v1/mallas/{}", ids.malla_brazo));
+    let r = s.get(&format!("/api/v1/meshes/{}", ids.malla_brazo));
     assert_eq!(r.estado, 404);
     validar("error", &r.json());
-    s.json("/api/v1/conjuntos/brazo_y_mano");
+    s.json("/api/v1/assemblies/brazo_y_mano");
     assert_eq!(
-        s.get(&format!("/api/v1/mallas/{}", ids.malla_mano)).estado,
+        s.get(&format!("/api/v1/meshes/{}", ids.malla_mano)).estado,
         200
     );
     assert_eq!(
-        s.get(&format!("/api/v1/mallas/{}", ids.malla_brazo)).estado,
+        s.get(&format!("/api/v1/meshes/{}", ids.malla_brazo)).estado,
         200
     );
     // Cambia después de darse: ya no es esa.
     std::fs::write(malla_del_brazo(&e), stl_binario(4, b'Y')).unwrap();
     assert_eq!(
-        s.get(&format!("/api/v1/mallas/{}", ids.malla_brazo)).estado,
+        s.get(&format!("/api/v1/meshes/{}", ids.malla_brazo)).estado,
         404
     );
-    for malo in ["corto", &"G".repeat(64), &ids.malla_brazo.to_uppercase()] {
+    for malo in ["short", &"G".repeat(64), &ids.malla_brazo.to_uppercase()] {
         assert_eq!(
-            s.get(&format!("/api/v1/mallas/{malo}")).estado,
+            s.get(&format!("/api/v1/meshes/{malo}")).estado,
             404,
             "{malo}"
         );
@@ -141,7 +141,7 @@ fn una_malla_de_60_mb_se_sirve_entera_sin_que_el_proceso_suba_mas_de_unos_pocos_
     let (e, _) = Escenario::de_prueba("malla-grande");
     // 60 MB: 84 + 50·n.
     let n: u32 = (60_000_000 - 84) / 50;
-    let ruta = e.proyecto.join("piezas/mano.stl");
+    let ruta = e.proyecto.join("parts/mano.stl");
     let mut huella = Sha256::new();
     {
         let mut w = BufWriter::new(std::fs::File::create(&ruta).unwrap());
@@ -159,19 +159,19 @@ fn una_malla_de_60_mb_se_sirve_entera_sin_que_el_proceso_suba_mas_de_unos_pocos_
     let id = talos_contrato::hex(&huella.finalize());
     let bytes = 84 + 50 * u64::from(n);
     let s = arrancar_en(&e);
-    s.json("/api/v1/salud");
+    s.json("/api/v1/health");
     let (antes, _) = memoria_kib(s.pid);
-    let c = s.json("/api/v1/conjuntos/brazo_y_mano");
-    assert_eq!(c["piezas"][1]["malla"]["id"], json!(id));
-    assert_eq!(c["piezas"][1]["malla"]["bytes"], json!(bytes));
-    assert_eq!(c["piezas"][1]["malla"]["triangulos"], json!(n));
+    let c = s.json("/api/v1/assemblies/brazo_y_mano");
+    assert_eq!(c["parts"][1]["mesh"]["id"], json!(id));
+    assert_eq!(c["parts"][1]["mesh"]["bytes"], json!(bytes));
+    assert_eq!(c["parts"][1]["mesh"]["triangles"], json!(n));
     // Se lee a trozos, sin guardarla: la memoria de la prueba tampoco sube.
     let inicio = Instant::now();
     let mut con = TcpStream::connect(("127.0.0.1", s.puerto)).unwrap();
     con.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     write!(
         con,
-        "GET /api/v1/mallas/{id} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        "GET /api/v1/meshes/{id} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
     )
     .unwrap();
@@ -223,7 +223,7 @@ fn una_malla_de_60_mb_se_sirve_entera_sin_que_el_proceso_suba_mas_de_unos_pocos_
     let mut muda = TcpStream::connect(("127.0.0.1", s.puerto)).unwrap();
     write!(
         muda,
-        "GET /api/v1/mallas/{id} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        "GET /api/v1/meshes/{id} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
     )
     .unwrap();
@@ -247,7 +247,7 @@ fn escuchar(s: &Servidor) -> (TcpStream, String) {
         .unwrap();
     write!(
         c,
-        "GET /api/v1/eventos HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+        "GET /api/v1/events HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
     )
     .unwrap();
@@ -290,13 +290,13 @@ fn cambios(flujo: &str) -> Vec<Vec<String>> {
         .filter_map(|ev| {
             let mut lineas = ev.lines();
             let tipo = lineas.find(|l| l.starts_with("event: "))?;
-            if tipo != "event: cambio" {
+            if tipo != "event: change" {
                 return None;
             }
             let datos = ev.lines().find_map(|l| l.strip_prefix("data: "))?;
             let v: Value = serde_json::from_str(datos).unwrap();
             Some(
-                v["rutas"]
+                v["paths"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -314,17 +314,17 @@ fn tocar_tres_ficheros_seguidos_da_un_solo_evento_con_los_tres() {
     let (mut c, mut leido) = escuchar(&s);
     // El vigilante hace su foto de partida en su primer paso tras la suscripción (cada 100 ms).
     std::thread::sleep(umbral(Duration::from_millis(400)));
-    e.escribir("piezas/brazo.step", b"ISO-10303-21; brazo nuevo");
-    e.escribir("notas/nueva.txt", b"nota");
+    e.escribir("parts/brazo.step", b"ISO-10303-21; brazo nuevo");
+    e.escribir("notas/nueva.txt", b"note");
     e.escribir(
-        "fichas/servo.json",
-        b"{\"formato\":\"talos-ficha/1\",\"nombre\":\"otro\"}",
+        "datasheets/servo.json",
+        b"{\"format\":\"talos-datasheet/1\",\"name\":\"otro\"}",
     );
     assert!(
         leer_hasta(
             &mut c,
             &mut leido,
-            "event: cambio",
+            "event: change",
             umbral(Duration::from_secs(3))
         ),
         "no llegó ningún cambio: {leido:?}"
@@ -340,9 +340,9 @@ fn tocar_tres_ficheros_seguidos_da_un_solo_evento_con_los_tres() {
     assert_eq!(
         eventos,
         vec![vec![
-            "fichas/servo.json".to_string(),
+            "datasheets/servo.json".to_string(),
             "notas/nueva.txt".to_string(),
-            "piezas/brazo.step".to_string()
+            "parts/brazo.step".to_string()
         ]],
         "{leido:?}"
     );
@@ -360,22 +360,22 @@ fn tocar_tres_ficheros_seguidos_da_un_solo_evento_con_los_tres() {
 
 #[test]
 fn un_cambio_en_la_carpeta_de_simulaciones_da_su_evento() {
-    // §9.5: `simulaciones/` está dentro del proyecto y avisa como cualquier otro fichero.
+    // §9.5: `simulations/` está dentro del proyecto y avisa como cualquier otro fichero.
     let (e, _) = Escenario::de_prueba("rafaga-simulaciones");
-    e.escribir("simulaciones/aire/simulacion.json", b"{}");
+    e.escribir("simulations/aire/simulation.json", b"{}");
     let s = arrancar_en(&e);
     let (mut c, mut leido) = escuchar(&s);
     std::thread::sleep(umbral(Duration::from_millis(400)));
     e.escribir(
-        "simulaciones/aire/simulacion.json",
-        b"{\"formato\":\"talos-simulacion/1\"}",
+        "simulations/aire/simulation.json",
+        b"{\"format\":\"talos-simulation/1\"}",
     );
-    e.escribir("simulaciones/aire/von_mises.f32", &[0u8; 16]);
+    e.escribir("simulations/aire/von_mises.f32", &[0u8; 16]);
     assert!(
         leer_hasta(
             &mut c,
             &mut leido,
-            "event: cambio",
+            "event: change",
             umbral(Duration::from_secs(3))
         ),
         "no llegó ningún cambio: {leido:?}"
@@ -389,8 +389,8 @@ fn un_cambio_en_la_carpeta_de_simulaciones_da_su_evento() {
     assert_eq!(
         cambios(&leido),
         vec![vec![
-            "simulaciones/aire/simulacion.json".to_string(),
-            "simulaciones/aire/von_mises.f32".to_string()
+            "simulations/aire/simulation.json".to_string(),
+            "simulations/aire/von_mises.f32".to_string()
         ]],
         "{leido:?}"
     );
@@ -400,15 +400,15 @@ fn un_cambio_en_la_carpeta_de_simulaciones_da_su_evento() {
 fn el_latido_llega_aunque_no_cambie_nada() {
     let (e, _) = Escenario::de_prueba("latido");
     let s = arrancar(
-        &["--proyecto", e.proyecto.to_str().unwrap()],
-        &[("TALOS_VENTANA_LATIDO_MS", "200")],
+        &["--project", e.proyecto.to_str().unwrap()],
+        &[("TALOS_APP_HEARTBEAT_MS", "200")],
     );
     let (mut c, mut leido) = escuchar(&s);
     assert!(
         leer_hasta(
             &mut c,
             &mut leido,
-            "event: latido\ndata: {}\n\n",
+            "event: heartbeat\ndata: {}\n\n",
             umbral(Duration::from_secs(3))
         ),
         "{leido:?}"
@@ -420,12 +420,12 @@ fn el_latido_llega_aunque_no_cambie_nada() {
 fn sin_latido_de_pruebas_el_latido_es_de_quince_segundos() {
     // No se espera 15 s: se comprueba que en 1 s no llega ninguno (el de pruebas, a 200 ms, sí llega arriba).
     let (e, _) = Escenario::de_prueba("latido-serie");
-    let s = arrancar(&["--proyecto", e.proyecto.to_str().unwrap()], &[]);
+    let s = arrancar(&["--project", e.proyecto.to_str().unwrap()], &[]);
     let (mut c, mut leido) = escuchar(&s);
     assert!(!leer_hasta(
         &mut c,
         &mut leido,
-        "event: latido",
+        "event: heartbeat",
         Duration::from_secs(1)
     ));
 }

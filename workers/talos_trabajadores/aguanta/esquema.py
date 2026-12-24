@@ -1,5 +1,5 @@
 """Validar un JSON contra un esquema de contracts/ sin jsonschema (solo está en el entorno de pruebas): el subconjunto
-de JSON Schema 2020-12 que usan `cargas.schema.json` y `materiales.schema.json` (type, const, enum, required,
+de JSON Schema 2020-12 que usan `loads.schema.json` y `materials.schema.json` (type, const, enum, required,
 properties, additionalProperties, items, minItems, maxItems, minProperties, minLength, pattern, minimum,
 exclusiveMinimum, anyOf y $ref locales). Una palabra clave que no conoce → ValueError (así un esquema nuevo no se
 valida a medias). Las pruebas lo comparan con jsonschema sobre los dos esquemas y sus mutaciones."""

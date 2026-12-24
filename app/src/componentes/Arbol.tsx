@@ -5,7 +5,7 @@ import { t } from '../idioma/idioma.ts'
 const HONDURA_MAX = 24
 const ENTRADAS_MAX = 400
 
-/** Los `datos` de un resultado en un árbol plegable. Se enseñan tal cual: la página no los interpreta. */
+/** Los `data` de un resultado en un árbol plegable. Se enseñan tal cual: la página no los interpreta. */
 export function Arbol({ valor, nombre, abierto = true, nivel = 0 }: { valor: unknown; nombre?: string; abierto?: boolean; nivel?: number }): ReactElement {
   const clave = nombre !== undefined ? <span className="clave">{nombre}: </span> : null
   if (valor !== null && typeof valor === 'object') {

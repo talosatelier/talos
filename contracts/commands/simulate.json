@@ -1,0 +1,297 @@
+{
+  "format": "talos-command/1",
+  "name": "simulate",
+  "version": "0.3.0",
+  "description": "Checks that each joint's actuator holds the assembly still in its worst pose; it does not simulate movement. It writes the MJCF (masses from `measure`, datasheets and screws), checks that MuJoCo loads it, finds each worst pose with `mj_inverse` and writes each cut's loads to a file with a fingerprint (`talos-loads/1`) for `holds`. The actuator's body goes with the side in `actuator_body_on`.",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "assembly",
+      "solids",
+      "measure_receipts"
+    ],
+    "properties": {
+      "assembly": {
+        "description": "Path of the assembly (`talos-assembly/1`).",
+        "type": "string",
+        "x-role": "assembly"
+      },
+      "solids": {
+        "description": "Paths of all the STEP files the assembly and its datasheets name. What the assembly names and is not here is rejected.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "solid"
+      },
+      "datasheets": {
+        "description": "Paths of the datasheets of the bought components the assembly names.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-role": "datasheet"
+      },
+      "measure_receipts": {
+        "description": "Receipts of `measure` for the printed parts, with the mass from the slicing. They are matched to each part by the fingerprint of the solid.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1,
+        "x-role": "measure_receipt",
+        "x-receipt-of": "measure"
+      },
+      "voltage_v": {
+        "description": "Supply voltage: it chooses the stall torque of the datasheet (the row for that voltage or, if there is none, the one for the nearest lower voltage). If missing, the recommended one of the datasheet.",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "step_deg": {
+        "description": "Step of the grid used to search for the worst pose when several joints influence it (and of the sweep `torque_by_angle` of the loads file). If missing, 5°. The two limits and zero are looked at as well; with a single joint the maximum is exact and does not depend on the step.",
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 30
+      },
+      "min_margin": {
+        "description": "Stall torque divided by the maximum torque that is asked for to say “the motors hold the pose”. If missing, 2 (a proposal, without a source).",
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "temperature_c": {
+        "description": "Temperature of use. It is only carried over to the loads file (`usage`) for `holds`.",
+        "type": "number"
+      },
+      "holding_hours": {
+        "description": "Hours the part spends holding its pose. It is only carried over to the loads file (`usage`).",
+        "type": "number",
+        "minimum": 0
+      },
+      "cycles": {
+        "description": "Times the movement is repeated in the life of the part. It is only carried over to the loads file (`usage`).",
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "data": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "mjcf",
+      "total_mass_g",
+      "masses",
+      "joints",
+      "loads",
+      "to_review"
+    ],
+    "properties": {
+      "mjcf": {
+        "description": "`path` (`output/model.xml`, relative to `context.detail_path`) and `sha256`; null if the request was stopped before.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "total_mass_g": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "masses": {
+        "description": "Each mass of the model: `id`, `type` (part, component, screw, payload), `body` (that of MuJoCo: the rigid group), `moves` (whether it turns with some joint), `mass_g`, `center_mm` in the coordinate system of the assembly with the joints at zero, `mass_status`, `center_status` and `inertia_status` (measured, source, declared or assumed) and `origin` (which receipt, datasheet or calculation it comes from).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "joints": {
+        "description": "Each joint: `max_torque_nm`, what it takes to hold it still in the worst pose found, `pose` (the angle of all the joints in it) and `angle_deg` (that of the joint), `torque_bound_nm` (safe bound: g·Σ m·longest distance to the axis, in any pose) and `margin_bound`, `search` (`method`: `closed_form`, exact with a single joint, or `grid_and_climb`; `joints` that influence it; `poses` evaluated; `steps_deg`; with a very long single chain it may not finish within the time limit of the executor, 30 s by default, and then the command gives `timed_out`: 20 joints in series, 8 s of CPU; 40, 59 s), `stall_torque_nm` of its actuator at `voltage_v`, which row it comes from (`stall_origin`, `stall_status`) and `margin` = stall / maximum torque (null if it needs no torque). With `not_enough_torque`, the tightest joint has `fix` (checked by searching again).",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "loads": {
+        "description": "The loads file (`talos-loads/1`, contracts/loads.schema.json): `path` (`output/loads.json`) and `sha256`.",
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "to_review": {
+        "description": "What does not let it say “the motors hold the pose” without reservations: the worst pose of a joint that is not proved (`worst_pose_not_proven`), an actuator without connections to its parent or its child (`actuator_without_connections`), datasheet values that are used and not measured, assumed masses of bodies that move, a voltage above the maximum and the warnings of MuJoCo. Each one with `type` and `text`.",
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "short": {
+    "rows": {
+      "masses": {
+        "passes_if": [
+          {
+            "schema": {
+              "type": "object",
+              "required": [
+                "mass_g"
+              ],
+              "properties": {
+                "mass_g": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        ],
+        "because": "it has mass; those that move with an assumed mass go in to_review",
+        "condensed": [
+          "id",
+          "mass_g",
+          "mass_status"
+        ]
+      }
+    },
+    "thresholds": {
+      "enough_torque": [
+        "min_margin"
+      ],
+      "low_torque_margin": [
+        "min_margin"
+      ],
+      "enough_torque_unverified": [
+        "min_margin"
+      ],
+      "not_enough_torque": [
+        "min_margin"
+      ],
+      "assumed_mass": [
+        "screw_density_g_cm3"
+      ],
+      "mass_mismatch": [
+        "mass_tolerance"
+      ],
+      "voltage_outside_datasheet": [
+        "voltage_v"
+      ],
+      "worst_pose_not_proven": [
+        "step_deg"
+      ]
+    },
+    "yardstick": {
+      "min_margin": {
+        "default": 2
+      },
+      "step_deg": {
+        "default": 5
+      },
+      "voltage_v": {
+        "default": "the recommended one of the datasheet"
+      }
+    }
+  },
+  "codes": [
+    {
+      "code": "enough_torque",
+      "verdict": "passes",
+      "sentence": "MuJoCo loads the model ({mass} g) and each actuator holds its worst pose. The tightest: {joint}, with a margin of {margin}×."
+    },
+    {
+      "code": "low_torque_margin",
+      "verdict": "to_review",
+      "sentence": "The motors hold the pose, but {joint} is left with a margin of {margin}× and {minimum}× is asked for."
+    },
+    {
+      "code": "enough_torque_unverified",
+      "verdict": "to_review",
+      "sentence": "The motors hold the pose with a margin of {margin}× ({joint}); things not verified: {n}; the first: {first}."
+    },
+    {
+      "code": "not_enough_torque",
+      "verdict": "fails",
+      "sentence": "The motor of {joint} cannot hold the pose: the pose takes {torque} N·m at {angle}° and the motor gives {stall} N·m at {voltage} V. It would hold it with {what}."
+    },
+    {
+      "code": "mass_mismatch",
+      "verdict": "not_evaluable",
+      "sentence": "The mass of the model ({model} g) is not the sum of the receipts ({receipts} g).",
+      "what_would_work": "It is a fault of the command, not of the assembly: keep the detail folder and report it."
+    },
+    {
+      "code": "model_does_not_load",
+      "verdict": "not_evaluable",
+      "sentence": "MuJoCo does not load the model: {reason}.",
+      "what_would_work": "Open the MJCF in the detail folder; the message of MuJoCo says which line."
+    },
+    {
+      "code": "part_without_mass",
+      "verdict": "rejected",
+      "sentence": "Part {part} has no measurement with the mass from the slicing.",
+      "what_would_work": "Run `measure`, `prints` and `measure` again with `mesh` and `print_receipt`, and give that receipt in `measure_receipts`."
+    },
+    {
+      "code": "measure_receipt_of_another_solid",
+      "verdict": "rejected",
+      "sentence": "The measurement {path} is not of any solid of the assembly.",
+      "what_would_work": "The receipt of `measure` of the same STEP the assembly names."
+    },
+    {
+      "code": "invalid_measure_receipt",
+      "verdict": "rejected",
+      "sentence": "The measurement {path} is not valid: {reason}.",
+      "what_would_work": "The receipt of `measure` exactly as the core publishes it (with `inputs`), of a part of the assembly and with its mass from the slicing."
+    },
+    {
+      "code": "no_joints",
+      "verdict": "rejected",
+      "sentence": "The assembly has no joints: there is nothing to simulate.",
+      "what_would_work": "An assembly with at least one joint and its actuator."
+    },
+    {
+      "code": "datasheet_without_actuator",
+      "verdict": "rejected",
+      "sentence": "The datasheet of {component} gives neither torque nor output axis, and it is the actuator of {joint}.",
+      "what_would_work": "An actuator datasheet with stall torque by voltage and output axis."
+    },
+    {
+      "code": "incomplete_datasheet",
+      "verdict": "not_evaluable",
+      "sentence": "The datasheet of {component} is missing a value this command needs: {datum}.",
+      "what_would_work": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “measured”."
+    },
+    {
+      "code": "invalid_assembly",
+      "verdict": "rejected",
+      "sentence": "The assembly is not valid: {reason}.",
+      "what_would_work": "An assembly that follows `talos-assembly/1`, with unique identifiers and references to bodies that exist."
+    },
+    {
+      "code": "reference_without_input",
+      "verdict": "rejected",
+      "sentence": "The assembly names {path} and that file has not come in as an input.",
+      "what_would_work": "Pass that file in `solids`, `datasheets` or the argument it belongs to, with the same path the assembly uses."
+    },
+    {
+      "code": "unreadable_solid",
+      "verdict": "rejected",
+      "sentence": "The solid {path} cannot be read: {reason}.",
+      "what_would_work": "A STEP with a single closed solid per part; `measure` says whether it is one."
+    },
+    {
+      "code": "invalid_datasheet",
+      "verdict": "rejected",
+      "sentence": "The datasheet {path} is not valid: {reason}.",
+      "what_would_work": "A datasheet that follows `talos-datasheet/1`."
+    }
+  ]
+}

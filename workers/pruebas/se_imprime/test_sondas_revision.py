@@ -57,10 +57,10 @@ def _piezas():
     cupula = (np.asarray(cu.vertices), np.asarray(cu.faces))
     dos = {"bloque": xz((0, 0, 10, 5)), "flotante": xz((15, 3, 25, 4))}
     return {
-        "s12_normal": ({"bloque": bloque2, "placa": placa_aleta}, NORMAL),
-        "s12_arbol": ({"bloque": bloque2, "placa": placa_aleta}, ARBOL),
-        "s13_normal": ({"bloque": bloque2, "placa": placa58}, {**NORMAL, **suelo1}),
-        "s13_arbol": ({"bloque": bloque2, "placa": placa58}, {**ARBOL, **suelo1}),
+        "s12_normal": ({"bloque": bloque2, "plate": placa_aleta}, NORMAL),
+        "s12_arbol": ({"bloque": bloque2, "plate": placa_aleta}, ARBOL),
+        "s13_normal": ({"bloque": bloque2, "plate": placa58}, {**NORMAL, **suelo1}),
+        "s13_arbol": ({"bloque": bloque2, "plate": placa58}, {**ARBOL, **suelo1}),
         "s1_normal": (puente, NORMAL),
         "s1_arbol": (puente, ARBOL),
         "s1_balsa": (puente, BALSA),
@@ -70,7 +70,7 @@ def _piezas():
                       {"wall_loops": "6", "sparse_infill_density": "0%"}),
         "s4_global": ({"bloque": xz((0, 0, 20, 10), largo=20.0)}, {"wall_loops": "6", "sparse_infill_density": "0%"}),
         # S8: caras inclinadas y curvas con top_shell_layers 0 (Bambu Studio no pone ninguna capa maciza arriba,
-        # tampoco con top_shell_thickness); y la cúpula de serie, que no puede dar falta_tapa
+        # tampoco con top_shell_thickness); y la cúpula de serie, que no puede dar missing_skin
         "s8_cupula_sin_tapa": ({"cupula": cupula}, SIN_TAPA),
         "s8_rampa10_sin_tapa": ({"rampa10": rampa(10)}, SIN_TAPA),
         "s8_rampa6_sin_tapa": ({"rampa6": rampa(6)}, SIN_TAPA),
@@ -135,128 +135,128 @@ class SondasDeLaRevision(ConNeutro):
             else:
                 shutil.copyfile(cls.neutro, lanzar / PROYECTO)
             stls = [p.name for p in _malla.escribir_partes(lanzar, partes)]
-            x = cls.correr(f"{nombre}/trabajo", [*(("pieza", s) for s in stls), ("proyecto", PROYECTO)],
-                           {"cambios": cambios} if cambios else {}, lanzar)
-            pu = x["rec"]["datos"].get("puerta") or {}
-            x["puerta"] = (json.loads((x["salida"].parent / pu["recibo"]).read_text()) if pu.get("recibo") else None)
+            x = cls.correr(f"{nombre}/trabajo", [*(("part", s) for s in stls), ("project", PROYECTO)],
+                           {"overrides": cambios} if cambios else {}, lanzar)
+            pu = x["rec"]["data"].get("gate") or {}
+            x["gate"] = (json.loads((x["output"].parent / pu["receipt"]).read_text()) if pu.get("receipt") else None)
             cls.x[nombre] = x
             rec = x["rec"]
-            print(f"\n[sonda] {nombre:<14} da {rec['veredicto']}/{rec['codigo']} en {x['segundos']} s — "
-                  f"{rec['mensaje'][:200]}", file=sys.stderr)
+            print(f"\n[sonda] {nombre:<14} da {rec['verdict']}/{rec['code']} en {x['seconds']} s — "
+                  f"{rec['message'][:200]}", file=sys.stderr)
 
     def zonas(self, nombre):
-        return self.x[nombre]["rec"]["datos"]["puerta"]["zonas"]
+        return self.x[nombre]["rec"]["data"]["gate"]["zones"]
 
     def test_cada_recibo_cumple_el_contrato(self):
         for nombre, x in self.x.items():
             with self.subTest(nombre):
-                self.assertEqual([], C.errores_de_contrato(x["rec"], x["trabajo"], x["salida"]))
+                self.assertEqual([], C.errores_de_contrato(x["rec"], x["trabajo"], x["output"]))
 
     def test_s12_la_aleta_en_la_primera_capa_de_una_placa_tras_un_hueco_de_solo_soporte_falla(self):
-        # antes: a_mirar/listo_con_a_mirar («se imprime»): esa capa salía con alto 3,2 y plano medio 3,6
+        # antes: to_review/ready_with_items_to_review («se imprime»): esa capa salía con alto 3,2 y plano medio 3,6
         for nombre in ("s12_normal", "s12_arbol"):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "fallas_en_gcode"), rec["mensaje"])
-                z = [zo["caja"]["z"] for zo in self.zonas(nombre) if "detalle_z" in zo["comprobaciones"]]
+                self.assertEqual((rec["verdict"], rec["code"]), ("fails", "failures_in_gcode"), rec["message"])
+                z = [zo["box"]["z"] for zo in self.zonas(nombre) if "detail_z" in zo["checks"]]
                 self.assertIn([5.0, 5.2], z, self.zonas(nombre))
 
     def test_s12_cada_capa_de_pieza_tras_el_hueco_mide_lo_que_dice_el_g_code(self):
         for nombre in ("s12_normal", "s12_arbol"):
             with self.subTest(nombre):
-                cap = self.x[nombre]["puerta"]["capas"]
-                self.assertTrue(cap["no_pieza"]["solo_soporte"], cap)
+                cap = self.x[nombre]["gate"]["layers"]
+                self.assertTrue(cap["not_part"]["support_only"], cap)
 
     def test_s13_un_solo_suelo_macizo_tras_un_hueco_de_solo_soporte_no_es_falta_tapa(self):
-        # antes: falla/falta_tapa «la de abajo en la capa 29» (el CAD se cortaba en z 3,6, vacío)
+        # antes: fails/missing_skin «la de abajo en la capa 29» (el CAD se cortaba en z 3,6, vacío)
         for nombre in ("s13_normal", "s13_arbol"):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
-                self.assertNotEqual(rec["codigo"], "falta_tapa", rec["mensaje"])
-                self.assertEqual(rec["datos"]["tapas"]["n_caras_sin_tapa"], 0, rec["datos"]["tapas"])
+                self.assertNotEqual(rec["code"], "missing_skin", rec["message"])
+                self.assertEqual(rec["data"]["skins"]["n_faces_without_skin"], 0, rec["data"]["skins"])
 
     def test_s1_la_pared_fina_falla_en_sus_capas_y_la_placa_de_arriba_no_sobra(self):
         # antes: «sobra» y la pared en la capa 24 con z 3,0–3,2, que es la primera de la placa (z 5,0–5,2)
         for nombre in ("s1_normal", "s1_arbol", "s1_balsa"):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "fallas_en_gcode"), rec["mensaje"])
+                self.assertEqual((rec["verdict"], rec["code"]), ("fails", "failures_in_gcode"), rec["message"])
                 zs = self.zonas(nombre)
-                self.assertFalse([z for z in zs if "sobra" in z["comprobaciones"]], zs)
-                pared = [z["caja"]["z"] for z in zs if "paredes" in z["comprobaciones"]]
+                self.assertFalse([z for z in zs if "excess" in z["checks"]], zs)
+                pared = [z["box"]["z"] for z in zs if "walls" in z["checks"]]
                 self.assertTrue(pared, zs)
                 self.assertTrue(all(1.0 - 1e-6 <= a and b <= 5.0 + 1e-6 for a, b in pared), pared)
-                self.assertIn("in a gap between part layers of the G-code", rec["mensaje"])
+                self.assertIn("in a gap between part layers of the G-code", rec["message"])
 
     def test_s3_con_balsa_el_suelo_sale_de_la_balsa_no_de_una_capa_de_soporte(self):
         # antes: suelo 2,0 (casaba con el soporte de z 1,8): «sobra» de 9,9 mm y «capas 19–23 no están en el G-code»
         rec = self.x["s3_balsa_c02"]["rec"]
-        self.assertNotIn("(z 2–3 mm) are not in the G-code", rec["mensaje"])
-        if rec["veredicto"] != "no_evaluable":
-            self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "fallas_en_gcode"), rec["mensaje"])
-            self.assertEqual(self.x["s3_balsa_c02"]["puerta"]["capas"]["no_pieza"]["suelo_pieza_gcode_mm"], 1.0)
-            self.assertFalse([z for z in self.zonas("s3_balsa_c02") if "sobra" in z["comprobaciones"]])
-            self.assertIn("(z 0–1 mm) are not in the G-code", rec["mensaje"])      # el pie fino, que no se lamina
+        self.assertNotIn("(z 2–3 mm) are not in the G-code", rec["message"])
+        if rec["verdict"] != "not_evaluable":
+            self.assertEqual((rec["verdict"], rec["code"]), ("fails", "failures_in_gcode"), rec["message"])
+            self.assertEqual(self.x["s3_balsa_c02"]["gate"]["layers"]["not_part"]["part_floor_gcode_mm"], 1.0)
+            self.assertFalse([z for z in self.zonas("s3_balsa_c02") if "excess" in z["checks"]])
+            self.assertIn("(z 0–1 mm) are not in the G-code", rec["message"])      # el pie fino, que no se lamina
 
     def test_s4_lo_que_el_objeto_anula_es_lo_que_se_aplica_y_da_lo_mismo_que_el_global(self):
-        # antes: pasa/listo con perimetros 2 y relleno_pct 15 (la cabecera); el G-code es el de 6 paredes y 0 %
+        # antes: passes/ready con perimetros 2 y infill_pct 15 (la cabecera); el G-code es el de 6 paredes y 0 %
         obj, glob = self.x["s4_objeto"]["rec"], self.x["s4_global"]["rec"]
-        self.assertEqual((glob["veredicto"], glob["codigo"]), ("a_mirar", "relleno_vacio"), glob["mensaje"])
-        self.assertEqual((obj["veredicto"], obj["codigo"]), (glob["veredicto"], glob["codigo"]), obj["mensaje"])
-        i = obj["datos"]["impresion"]
-        self.assertEqual((i["perimetros"], i["relleno_pct"]), (6, 0.0))
-        self.assertEqual((i["fuentes"]["perimetros"], i["fuentes"]["relleno_pct"]), ("objeto", "objeto"))
-        self.assertEqual(glob["datos"]["impresion"]["fuentes"]["perimetros"], "cabecera")
+        self.assertEqual((glob["verdict"], glob["code"]), ("to_review", "empty_infill"), glob["message"])
+        self.assertEqual((obj["verdict"], obj["code"]), (glob["verdict"], glob["code"]), obj["message"])
+        i = obj["data"]["print_settings"]
+        self.assertEqual((i["perimeters"], i["infill_pct"]), (6, 0.0))
+        self.assertEqual((i["sources"]["perimeters"], i["sources"]["infill_pct"]), ("object", "object"))
+        self.assertEqual(glob["data"]["print_settings"]["sources"]["perimeters"], "header")
 
     def test_s9_relleno_combinado_no_es_pieza_vacia(self):
-        # antes: a_mirar/relleno_vacio «vacía por dentro en 21 de 50 capas»
+        # antes: to_review/empty_infill «vacía por dentro en 21 de 50 capas»
         rec = self.x["s9_combinado"]["rec"]
-        self.assertNotEqual(rec["codigo"], "relleno_vacio", rec["mensaje"])
-        self.assertEqual(rec["datos"]["tapas"]["n_capas_vacias"], 0)
-        self.assertEqual(rec["veredicto"], "pasa", rec["mensaje"])
+        self.assertNotEqual(rec["code"], "empty_infill", rec["message"])
+        self.assertEqual(rec["data"]["skins"]["n_empty_layers"], 0)
+        self.assertEqual(rec["verdict"], "passes", rec["message"])
 
     def test_s8_caras_inclinadas_o_curvas_sin_capas_macizas_arriba_no_pasan(self):
-        # antes: la cúpula pasa/listo y la rampa de 10° sin falta_tapa (las tiras de cada capa son más estrechas que
+        # antes: la cúpula passes/ready y la rampa de 10° sin missing_skin (las tiras de cada capa son más estrechas que
         # las paredes y no se miraban)
         for nombre in ("s8_cupula_sin_tapa", "s8_rampa10_sin_tapa", "s8_rampa6_sin_tapa", "s8_chaflan_sin_tapa"):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("falla", "falta_tapa"), rec["mensaje"])
+                self.assertEqual((rec["verdict"], rec["code"]), ("fails", "missing_skin"), rec["message"])
         rec = self.x["s8_cupula_sin_tapa"]["rec"]
-        [m] = rec["datos"]["tapas"]["sin_capas_macizas"]
-        self.assertEqual((m["lado"], m["lineas"]), ("arriba", 0))
-        self.assertGreater(m["area_malla_mm2"], 100)
-        self.assertIn("top_shell_layers 0", rec["mensaje"])
+        [m] = rec["data"]["skins"]["no_solid_layers"]
+        self.assertEqual((m["side"], m["lines"]), ("top", 0))
+        self.assertGreater(m["mesh_area_mm2"], 100)
+        self.assertIn("top_shell_layers 0", rec["message"])
 
     def test_s8_la_cupula_de_serie_no_da_falta_tapa(self):
         rec = self.x["s8_cupula_de_serie"]["rec"]
-        self.assertNotEqual(rec["codigo"], "falta_tapa", rec["mensaje"])
-        self.assertEqual(rec["datos"]["tapas"]["sin_capas_macizas"], [])
+        self.assertNotEqual(rec["code"], "missing_skin", rec["message"])
+        self.assertEqual(rec["data"]["skins"]["no_solid_layers"], [])
 
     def test_s13_las_capas_macizas_del_recibo_son_las_del_g_code(self):
-        # antes: capas_macizas_arriba 5 con capa de 0,08 (el G-code lleva 13: manda top_shell_thickness 1)
+        # antes: top_solid_layers 5 con capa de 0,08 (el G-code lleva 13: manda top_shell_thickness 1)
         for nombre in ("s13_lh008", "s13_lh012", "s13_suelo0_grosor1", "s4_global", "s9_combinado"):
             with self.subTest(nombre):
                 x = self.x[nombre]
-                i = x["rec"]["datos"]["impresion"]
-                abajo, arriba = _macizas_en_gcode(x["salida"].parent / x["rec"]["datos"]["laminado"]["3mf"])
-                self.assertEqual((i["capas_macizas_abajo"], i["capas_macizas_arriba"]), (abajo, arriba))
-        i = self.x["s13_lh008"]["rec"]["datos"]["impresion"]
-        self.assertEqual((i["capas_macizas_abajo"], i["capas_macizas_arriba"]), (11, 13))
-        self.assertIn("top_shell_thickness", i["derivados"]["capas_macizas_arriba"])
+                i = x["rec"]["data"]["print_settings"]
+                abajo, arriba = _macizas_en_gcode(x["output"].parent / x["rec"]["data"]["slicing"]["3mf"])
+                self.assertEqual((i["bottom_solid_layers"], i["top_solid_layers"]), (abajo, arriba))
+        i = self.x["s13_lh008"]["rec"]["data"]["print_settings"]
+        self.assertEqual((i["bottom_solid_layers"], i["top_solid_layers"]), (11, 13))
+        self.assertIn("top_shell_thickness", i["derived"]["top_solid_layers"])
 
 
     def test_s2_una_parte_entera_sobre_soporte_queda_a_mirar_y_un_voladizo_no(self):
-        # antes: pasa/listo sin ningún aviso (con soporte normal, de árbol y con balsa)
+        # antes: passes/ready sin ningún aviso (con soporte normal, de árbol y con balsa)
         for nombre in ("s2_normal", "s2_arbol", "s2_balsa"):
             with self.subTest(nombre):
                 rec = self.x[nombre]["rec"]
-                self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "parte_sobre_soporte"), rec["mensaje"])
-                self.assertIn("“flotante”", rec["mensaje"])
-                self.assertIn("sits entirely on support", rec["mensaje"])
+                self.assertEqual((rec["verdict"], rec["code"]), ("to_review", "body_only_on_support"), rec["message"])
+                self.assertIn("“flotante”", rec["message"])
+                self.assertIn("sits entirely on support", rec["message"])
         rec = self.x["voladizo_soporte"]["rec"]
-        self.assertNotEqual(rec["codigo"], "parte_sobre_soporte", rec["mensaje"])
-        self.assertIn(rec["veredicto"], ("pasa", "a_mirar"), rec["mensaje"])
+        self.assertNotEqual(rec["code"], "body_only_on_support", rec["message"])
+        self.assertIn(rec["verdict"], ("passes", "to_review"), rec["message"])
 
     def test_s14_una_cara_en_el_plano_medio_de_una_capa_da_lo_mismo_que_a_una_decima_de_micra(self):
         # antes: el escalón a 5,1 daba «sobra» de 14 mm y la mesa a 5,1 «detalle» (el corte del CAD justo en la cara
@@ -264,9 +264,9 @@ class SondasDeLaRevision(ConNeutro):
         for forma in ("escalon", "mesa"):
             with self.subTest(forma):
                 a, b = self.x[f"s14_{forma}_5.1"]["rec"], self.x[f"s14_{forma}_5.0999"]["rec"]
-                self.assertEqual((a["veredicto"], a["codigo"]), (b["veredicto"], b["codigo"]), a["mensaje"])
-                self.assertNotEqual(a["veredicto"], "falla", a["mensaje"])
-                self.assertNotEqual(a["codigo"], "parte_sobre_soporte", a["mensaje"])
+                self.assertEqual((a["verdict"], a["code"]), (b["verdict"], b["code"]), a["message"])
+                self.assertNotEqual(a["verdict"], "fails", a["message"])
+                self.assertNotEqual(a["code"], "body_only_on_support", a["message"])
 
 def _macizas_en_gcode(lam3mf) -> tuple:
     """(abajo, arriba): capas de la pieza seguidas desde el suelo y desde el techo sin relleno ralo y con algo macizo

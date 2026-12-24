@@ -25,9 +25,9 @@ const copia = (cambia: (r: Respuestas) => void = () => undefined): Respuestas =>
   cambia(r)
   return r
 }
-const sims = (r: Respuestas) => r.simulaciones!.banco.simulaciones as any[]
+const sims = (r: Respuestas) => r.simulaciones!.banco.simulations as any[]
 const apartado = (page: Page) => page.locator('[data-apartado="simulaciones"]')
-const linea = (page: Page, pieza: string) => apartado(page).locator(`[data-linea="elementos_finitos"][data-pieza="${pieza}"]`)
+const linea = (page: Page, pieza: string) => apartado(page).locator(`[data-linea="finite_elements"][data-pieza="${pieza}"]`)
 const elegir = async (page: Page, pieza: string) => {
   const cab = page.locator('.lista-cuerpos__cabecera')
   if ((await cab.getAttribute('aria-expanded')) === 'false') await cab.click()
@@ -67,8 +67,8 @@ for (const [ancho, alto] of [[1440, 900], [1100, 640]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const a = await abrirContraMalo(page, {
       r: copia((r) => {
-        const l = r.recibos.banco.recibos as any[]
-        for (let i = 0; i < 40; i++) l.push({ ...structuredClone(l[0]), id: i.toString(16).padStart(64, 'b'), orden: `prueba_${i}`, ruta: `recibos/x${i}.json` })
+        const l = r.recibos.banco.receipts as any[]
+        for (let i = 0; i < 40; i++) l.push({ ...structuredClone(l[0]), id: i.toString(16).padStart(64, 'b'), command: `prueba_${i}`, path: `receipts/x${i}.json` })
       }),
     })
     let cerrado = false
@@ -87,16 +87,16 @@ for (const [ancho, alto] of [[1440, 900], [1100, 640]] as const) {
       expect(await lista.evaluate((e) => e.scrollTop), 'lo abierto se desplaza por dentro').toBeGreaterThan(50)
       await enSuSitio(page, 'con una abierta y desplazada')
       await page.keyboard.press('Escape')
-      await page.locator('.panel--derecha button[data-orden="encaja"]').first().click()
+      await page.locator('.panel--derecha button[data-orden="fits"]').first().click()
       await expect(page.locator('[data-recibo-abierto]')).toBeVisible()
       await enSuSitio(page, 'con un resultado abierto')
       await page.locator('[data-volver]').click()
-      a.malo.esc.r = copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulaciones: [], avisos: [] } })
+      a.malo.esc.r = copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulations: [], warnings: [] } })
       a.malo.emitir()
       await expect(apartado(page).locator('[data-accion="no_se_puede"]')).toHaveCount(5)
       await expect(apartado(page).locator('[data-linea] .fila__texto')).toHaveText(NOMBRES)
       await enSuSitio(page, 'sin ninguna hecha')
-      a.malo.esc.r = copia((r) => { r.proyecto.conjuntos = [] })
+      a.malo.esc.r = copia((r) => { r.proyecto.assemblies = [] })
       a.malo.emitir()
       await expect(apartado(page).locator('[role="tooltip"]').first()).toHaveText('Ahora no se puede: este proyecto no tiene ningún conjunto.')
       await enSuSitio(page, 'sin conjunto')
@@ -143,7 +143,7 @@ test('si se cae la columna de pruebas o algo de las simulaciones, lo demás sigu
 test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»; si falla, «Reintentar» y el motivo al pulsar', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteSimulaciones(page)
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulaciones: [] } }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulations: [] } }) })
   try {
     await trasPrimeraImagen(page)
     await elegir(page, 'base')
@@ -151,13 +151,13 @@ test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»;
     await expect(apartado(page).locator('[data-hace="generar-simulacion"]')).toHaveText(Array(5).fill('Generar'))
     // Doble pulsación: se pide una vez.
     await t.locator('[data-hace="generar-simulacion"]').dblclick()
-    expect(await pegaSim(page, (p) => p.pedidas)).toEqual([{ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base' }])
+    expect(await pegaSim(page, (p) => p.pedidas)).toEqual([{ tipo: 'finite_elements', conjunto: 'banco', pieza: 'base' }])
     await expect(t.locator('[data-fase]'), 'el segundo clic cae en «Parar», que sale en el mismo sitio: no para').toHaveText('preparando')
     expect(await pegaSim(page, (p) => p.canceladas)).toBe(0)
-    await pegaSim(page, (p) => { p.poner({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base', fase: 'mallando', hecho: 2, total: 5 }) })
+    await pegaSim(page, (p) => { p.poner({ tipo: 'finite_elements', conjunto: 'banco', pieza: 'base', fase: 'meshing', hecho: 2, total: 5 }) })
     await expect(t.locator('[data-fase]')).toHaveText('mallando 2/5')
     // Mientras, las demás esperan y dicen por qué; no se esconden.
-    const calor = apartado(page).locator('[data-linea="calor"] [data-hace="generar-simulacion"]')
+    const calor = apartado(page).locator('[data-linea="heat"] [data-hace="generar-simulacion"]')
     await expect(calor).toBeDisabled()
     expect(await porque(page, calor)).toBe('Espera a que acabe la de ahora, o párala.')
     // Con otra pieza elegida se sigue viendo y se puede parar.
@@ -168,7 +168,7 @@ test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»;
     await apartado(page).getByRole('button', { name: 'Parar Tensiones de base' }).click()
     expect(await pegaSim(page, (p) => p.canceladas)).toBe(1)
     await expect(apartado(page).locator('[data-fase]')).toHaveCount(0)
-    await pegaSim(page, (p) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands” <b>now</b>.' }) })
+    await pegaSim(page, (p) => { p.poner(null, { tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands” <b>now</b>.' }) })
     const s = linea(page, 'tapa')
     await expect(s.locator('[data-hace="reintentar-generar"]')).toHaveText('Reintentar')
     await expect(page.locator('[data-motivo-simulacion]')).toHaveCount(0)
@@ -176,7 +176,7 @@ test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»;
     await expect(page.locator('[data-motivo-simulacion]')).toHaveText('No se pudo generar: First run “Stands” <b>now</b>.')
     await page.waitForTimeout(500)
     await s.locator('[data-hace="reintentar-generar"]').click()
-    expect((await pegaSim(page, (p) => p.pedidas)).at(-1)).toEqual({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa' })
+    expect((await pegaSim(page, (p) => p.pedidas)).at(-1)).toEqual({ tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa' })
   } finally {
     await a.cerrar()
   }
@@ -185,14 +185,14 @@ test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»;
 test('si la pieza ha cambiado, «Regenerar» en ámbar, y la de antes se puede abrir aparte; hecha y al día, su fecha y sin botón', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteSimulaciones(page)
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulaciones = sims(r).filter((s) => s.id !== 'tapa_tal_cual') }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulations = sims(r).filter((s) => s.id !== 'tapa_tal_cual') }) })
   try {
     await trasPrimeraImagen(page)
     await elegir(page, 'tapa')
     const t = linea(page, 'tapa')
     await expect(t.locator('[data-fecha-sim]')).toHaveText('4-12-2026')
     await expect(t.getByRole('button')).toHaveCount(1)
-    sims(a.malo.esc.r).find((s) => s.id === 'tapa_tensiones').al_dia = false
+    sims(a.malo.esc.r).find((s) => s.id === 'tapa_tensiones').up_to_date = false
     a.malo.emitir()
     const b = t.locator('[data-hace="regenerar-simulacion"]')
     await expect(b).toHaveText('Regenerar')
@@ -208,10 +208,10 @@ test('si la pieza ha cambiado, «Regenerar» en ámbar, y la de antes se puede a
     await page.keyboard.press('Space')
     await page.keyboard.press('Space')
     expect(await pegaSim(page, (p) => p.canceladas)).toBe(0)
-    expect(await pegaSim(page, (p) => p.pedidas)).toEqual([{ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa' }])
+    expect(await pegaSim(page, (p) => p.pedidas)).toEqual([{ tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa' }])
     await expect(page.locator('[data-titulo-simulacion]'), 'la de antes sigue a la vista mientras').toBeVisible()
     // Al acabar, se vuelve a leer el proyecto sin esperar al aviso del servicio.
-    sims(a.malo.esc.r).find((s) => s.id === 'tapa_tensiones').al_dia = true
+    sims(a.malo.esc.r).find((s) => s.id === 'tapa_tensiones').up_to_date = true
     await pegaSim(page, (p) => { p.poner(null) })
     await expect(t.locator('[data-fecha-sim]')).toBeVisible()
   } finally {
@@ -225,43 +225,43 @@ test('con el conjunto elegido, Tensiones se despliega por piezas; los demás se 
   const a = await abrirContraMalo(page, { r: copia() })
   try {
     await trasPrimeraImagen(page)
-    const g = apartado(page).locator('[data-tipo="elementos_finitos"]')
+    const g = apartado(page).locator('[data-tipo="finite_elements"]')
     await expect(g.locator('[data-hechas]')).toHaveText('1 de 3')
     await g.click()
-    await expect(apartado(page).locator('[data-linea="elementos_finitos"][data-accion]')).toHaveCount(4)
+    await expect(apartado(page).locator('[data-linea="finite_elements"][data-accion]')).toHaveCount(4)
     await linea(page, 'soporte').locator('[data-hace="generar-simulacion"]').click()
-    expect(await pegaSim(page, (p) => p.pedidas.at(-1))).toEqual({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'soporte' })
+    expect(await pegaSim(page, (p) => p.pedidas.at(-1))).toEqual({ tipo: 'finite_elements', conjunto: 'banco', pieza: 'soporte' })
     // Plegado sigue diciendo por dónde va y cómo pararlo.
     await g.click()
     await expect(apartado(page).locator('[data-fase]')).toHaveText('soporte · preparando')
     await page.waitForTimeout(500)
     await apartado(page).locator('[data-hace="parar-simulacion"]').click()
     await page.waitForTimeout(500)
-    await apartado(page).locator('[data-linea="vibracion"] [data-hace="generar-simulacion"]').click()
-    expect(await pegaSim(page, (p) => p.pedidas.at(-1))).toEqual({ tipo: 'vibracion', conjunto: 'banco', pieza: null })
+    await apartado(page).locator('[data-linea="vibration"] [data-hace="generar-simulacion"]').click()
+    expect(await pegaSim(page, (p) => p.pedidas.at(-1))).toEqual({ tipo: 'vibration', conjunto: 'banco', pieza: null })
   } finally {
     await a.cerrar()
   }
 })
 
-const grupo = (page: Page) => apartado(page).locator('.sim-linea:has([data-tipo="elementos_finitos"])')
+const grupo = (page: Page) => apartado(page).locator('.sim-linea:has([data-tipo="finite_elements"])')
 const pedir = (page: Page) => pegaSim(page, (p) => p.pedidas.map((x) => x.pieza))
-const va = (page: Page, pieza: string, hecho: number) => pegaSim(page, (p, [z, n]) => { p.poner({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: z, fase: 'mallando', hecho: n, total: 5 }) }, [pieza, hecho] as [string, number])
+const va = (page: Page, pieza: string, hecho: number) => pegaSim(page, (p, [z, n]) => { p.poner({ tipo: 'finite_elements', conjunto: 'banco', pieza: z, fase: 'meshing', hecho: n, total: 5 }) }, [pieza, hecho] as [string, number])
 const acaba = (page: Page) => pegaSim(page, (p) => { p.poner(null) })
-const hecha = (pieza: string, al_dia: boolean) => ({ ...structuredClone(sims(base).find((s) => s.id === 'tapa_tensiones')), id: `${pieza}_x`, pieza, al_dia })
+const hecha = (pieza: string, al_dia: boolean) => ({ ...structuredClone(sims(base).find((s) => s.id === 'tapa_tensiones')), id: `${pieza}_x`, part: pieza, up_to_date: al_dia })
 
 test('lo que se ha desplegado sigue desplegado aunque una lectura de la lista falle', async ({ page, vigilancia }) => {
   vigilancia.permitidos.push(/500/, /Failed to load/)
   await ponerPuenteSimulaciones(page)
   let falla = false
   const a = await abrirContraMalo(page, { r: copia(), gancho: (u, _res, json) => {
-    if (!falla || u.pathname !== '/api/v1/simulaciones') return false
-    json({ formato: 'talos-ventana-error/1', codigo: 'interno', texto: 'A medio escribir.' }, 500)
+    if (!falla || u.pathname !== '/api/v1/simulations') return false
+    json({ format: 'talos-app-error/1', code: 'internal', text: 'A medio escribir.' }, 500)
     return true
   } })
   try {
     await trasPrimeraImagen(page)
-    const g = apartado(page).locator('[data-tipo="elementos_finitos"]')
+    const g = apartado(page).locator('[data-tipo="finite_elements"]')
     await g.click()
     await expect(linea(page, 'soporte')).toBeVisible()
     falla = true
@@ -299,7 +299,7 @@ test('la fila plegada enseña la acción: «Generar» hace las que faltan una de
     await expect(linea(page, 'soporte').locator('[data-en-cola]')).toHaveText('en cola')
     await expect(linea(page, 'base').locator('[data-fase]')).toHaveText('mallando 2/5')
     await g.locator('[data-tipo]').click()
-    expect(await porque(page, apartado(page).locator('[data-linea="vibracion"] button[data-hace]'))).toBe('Espera a que acabe la de ahora, o párala.')
+    expect(await porque(page, apartado(page).locator('[data-linea="vibration"] button[data-hace]'))).toBe('Espera a que acabe la de ahora, o párala.')
     sims(a.malo.esc.r).push(hecha('base', true))
     await acaba(page)
     await expect(g.locator('[data-fase]')).toHaveText('soporte · preparando')
@@ -318,7 +318,7 @@ test('la fila plegada enseña la acción: «Generar» hace las que faltan una de
 test('plegada y con alguna caducada, «Regenerar» en ámbar rehace solo las caducadas; parar a mitad vacía la cola', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteSimulaciones(page)
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulaciones = [hecha('tapa', false), hecha('base', false)] }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulations = [hecha('tapa', false), hecha('base', false)] }) })
   try {
     await trasPrimeraImagen(page)
     const g = grupo(page)
@@ -349,7 +349,7 @@ test('plegada y con alguna caducada, «Regenerar» en ámbar rehace solo las cad
 test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada y queda con «Reintentar»', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteSimulaciones(page)
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulaciones = [] }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulations = [] }) })
   try {
     await trasPrimeraImagen(page)
     const g = grupo(page)
@@ -358,7 +358,7 @@ test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada 
     for (const falla of [true, false, false]) {
       const pieza = (await pedir(page)).at(-1)!
       orden.push(pieza)
-      if (falla) await pegaSim(page, (p, z) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: z, texto: 'First run “Stands”.' }) }, pieza)
+      if (falla) await pegaSim(page, (p, z) => { p.poner(null, { tipo: 'finite_elements', conjunto: 'banco', pieza: z, texto: 'First run “Stands”.' }) }, pieza)
       else {
         sims(a.malo.esc.r).push(hecha(pieza, true))
         await acaba(page)
@@ -369,7 +369,7 @@ test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada 
     await expect(r).toHaveText('Reintentar')
     await expect(r).toHaveAccessibleName(`Reintentar Tensiones, las que fallaron: ${orden[0]}`)
     // Si además hay otra caducada, manda «Regenerar», y la fallida no se calla.
-    sims(a.malo.esc.r)[0].al_dia = false
+    sims(a.malo.esc.r)[0].up_to_date = false
     a.malo.emitir()
     await expect(g.locator('[data-hace="regenerar-simulacion"]')).toBeVisible()
     await expect(g.locator('[data-fallidas]')).toHaveText('1 falló')
@@ -387,7 +387,7 @@ test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada 
 test('elegir otra pieza con la cola en marcha: la cola sigue con lo suyo y se puede parar', async ({ page, vigilancia }) => {
   void vigilancia
   await ponerPuenteSimulaciones(page)
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulaciones = [] }) })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco.simulations = [] }) })
   try {
     await trasPrimeraImagen(page)
     await grupo(page).locator('[data-hace="generar-simulacion"]').click()
@@ -412,8 +412,8 @@ test('elegir otra pieza con la cola en marcha: la cola sigue con lo suyo y se pu
 
 test('lo que no se puede calcular dice «no se puede» con el motivo del programa (y «Coming soon» solo lo que aún no existe), entero a la vista al pasar; un puente que contesta mal no rompe nada', async ({ page, vigilancia }) => {
   void vigilancia
-  await ponerPuenteSimulaciones(page, { quePuede: { tipos: [{ tipo: 'elementos_finitos', se_puede: 'si', motivo: 7 }, null, { tipo: 'calor', se_puede: false, motivo: 'Falta la temperatura de trabajo en el proyecto.' }, { tipo: 'vibracion', se_puede: false, todavia: true, motivo: 'x' }] }, enMarcha: { tipo: 3 }, fallo: 'nada' })
-  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulaciones: [], avisos: [] } }) })
+  await ponerPuenteSimulaciones(page, { quePuede: { tipos: [{ tipo: 'finite_elements', se_puede: 'si', motivo: 7 }, null, { tipo: 'heat', se_puede: false, motivo: 'Falta la temperatura de trabajo en el proyecto.' }, { tipo: 'vibration', se_puede: false, todavia: true, motivo: 'x' }] }, enMarcha: { tipo: 3 }, fallo: 'nothing' })
+  const a = await abrirContraMalo(page, { r: copia((r) => { r.simulaciones!.banco = { ...r.simulaciones!.banco, simulations: [], warnings: [] } }) })
   try {
     await trasPrimeraImagen(page)
     await expect(apartado(page).locator('[data-accion="no_se_puede"]')).toHaveCount(4)
@@ -430,10 +430,10 @@ test('lo que no se puede calcular dice «no se puede» con el motivo del program
       })
       expect(corto, (await globo.innerText())).toEqual([])
     }
-    await expect(apartado(page).locator('[data-linea="calor"] [role="tooltip"]')).toHaveText('Ahora no se puede: Falta la temperatura de trabajo en el proyecto.')
-    await expect(apartado(page).locator('[data-linea="calor"]')).toContainText('no se puede')
-    await expect(apartado(page).locator('[data-linea="vibracion"] .luego')).toHaveText('Coming soon')
-    await expect(apartado(page).locator('[data-linea="vibracion"] [role="tooltip"]')).toHaveText('Coming soon. Con qué ritmo vibra, y por dónde.')
+    await expect(apartado(page).locator('[data-linea="heat"] [role="tooltip"]')).toHaveText('Ahora no se puede: Falta la temperatura de trabajo en el proyecto.')
+    await expect(apartado(page).locator('[data-linea="heat"]')).toContainText('no se puede')
+    await expect(apartado(page).locator('[data-linea="vibration"] .luego')).toHaveText('Coming soon')
+    await expect(apartado(page).locator('[data-linea="vibration"] [role="tooltip"]')).toHaveText('Coming soon. Con qué ritmo vibra, y por dónde.')
   } finally {
     await a.cerrar()
   }
@@ -448,7 +448,7 @@ test('se pierde la conexión: lo hecho se sigue viendo y no se lanza nada sobre 
   await a.malo.cerrar()
   await expect(page.locator('[data-servicio="caido"]')).toBeVisible({ timeout: 30_000 })
   await expect(apartado(page).locator('button[data-simulacion="aire_demo"]')).toBeVisible()
-  await expect(apartado(page).locator('[data-linea="calor"] [data-hace="generar-simulacion"]')).toBeDisabled()
+  await expect(apartado(page).locator('[data-linea="heat"] [data-hace="generar-simulacion"]')).toBeDisabled()
   await page.close()
 })
 
@@ -477,7 +477,7 @@ test.describe('tan poco texto como en el boceto C', () => {
       await expect(page.locator('[data-gasto]').first()).toBeVisible()
       await expect(page.locator('.panel--derecha [data-marca="version-anterior"]')).toHaveCount(4)
       await expect(page.locator('[data-leyenda-antes]')).toHaveText('hecho con una versión anterior de la prueba')
-      await expect(page.locator('.panel--derecha button[data-orden="encaja"] .fila__sub')).toHaveAttribute('title', /without measuring them on the component/)
+      await expect(page.locator('.panel--derecha button[data-orden="fits"] .fila__sub')).toHaveAttribute('title', /without measuring them on the component/)
     } finally {
       await a.cerrar()
     }

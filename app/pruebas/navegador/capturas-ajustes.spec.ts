@@ -1,13 +1,13 @@
 // Capturas de la hoja de ajustes (cada sección, en claro y en oscuro, a 1920 × 1080 y 1440 × 900) para mirarlas y
-// ponerlas junto al boceto. Solo con TALOS_CAPTURAS=<carpeta>; no comparan nada.
+// ponerlas junto al boceto. Solo con TALOS_SCREENSHOTS=<carpeta>; no comparan nada.
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { ESPACIO_FALSO, ponerPuenteFalso } from './puente-ajustes.ts'
 
-const salida = process.env.TALOS_CAPTURAS ?? ''
+const salida = process.env.TALOS_SCREENSHOTS ?? ''
 
 for (const [ancho, alto] of [[1920, 1080], [1440, 900]] as const) {
   test(`capturas de los ajustes a ${ancho}×${alto}`, async ({ page, abrir }) => {
-    test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+    test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
     test.setTimeout(240_000)
     await page.setViewportSize({ width: ancho, height: alto })
     await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: 'claro', acento: 'azul', letra: 'normal' }, aviso: null }, espacio: ESPACIO_FALSO })

@@ -47,7 +47,7 @@ class Decidir(unittest.TestCase):
 
     def test_lo_que_usan_los_dos_toca_a_los_dos(self):
         # core/ y workers/: el `talos` y el .venv con los que trabaja el agente encerrado en las pruebas de la ventana.
-        for f in ("contracts/ordenes/medir.json", "datasheets/xl330-m288-t.json", "core/talos/src/main.rs",
+        for f in ("contracts/commands/measure.json", "datasheets/xl330-m288-t.json", "core/talos/src/main.rs",
                   "rust-toolchain.toml", "workers/probar.sh", "workers/requirements.lock"):
             with self.subTest(f):
                 self.assertEqual(C.decidir([f]), TODO)

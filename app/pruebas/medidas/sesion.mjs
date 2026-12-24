@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Capturas y medidas de la app de verdad (Electron construido en dist/), dirigida con Playwright.
 //
-//   node pruebas/medidas/sesion.mjs --proyecto <carpeta> [--estado <carpeta>] [--servidor <programa>]
-//        --salida <carpeta> [--nombre conjunto] [--tamanos 1366x768,1920x1080,2490x1300]
-//        [--estados reposo,pieza,resultado,corte,despiece,anteriores] [--pieza <id>] [--corte z]
+//   node pruebas/medidas/sesion.mjs --project <carpeta> [--state <carpeta>] [--server <programa>]
+//        --output <carpeta> [--nombre conjunto] [--tamanos 1366x768,1920x1080,2490x1300]
+//        [--estados reposo,pieza,resultado,corte,despiece,anteriores] [--part <id>] [--cut z]
 //        [--pantalla] [--medir] [--segundos-cpu 30]
 //
 // Sin --pantalla, la app va sin pantalla (Chromium «headless», WebGL por SwiftShader): vale para ver la
@@ -30,16 +30,16 @@ function argumentos(argv) {
     else if (k === '--segundos-cpu') { a.segundosCpu = Number(v); i++ }
     else if (k.startsWith('--')) { a[k.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v; i++ }
   }
-  if (!a.proyecto || !a.salida) {
-    process.stderr.write('faltan --proyecto y --salida\n')
+  if (!a.project || !a.output) {
+    process.stderr.write('faltan --project y --output\n')
     process.exit(2)
   }
-  a.servidor ??= path.join(RAIZ, 'pruebas', 'servidor-pega.mjs')
+  a.server ??= path.join(RAIZ, 'pruebas', 'servidor-pega.mjs')
   return a
 }
 
 const a = argumentos(process.argv.slice(2))
-mkdirSync(a.salida, { recursive: true })
+mkdirSync(a.output, { recursive: true })
 const ticksPorSegundo = Number(execFileSync('getconf', ['CLK_TCK']).toString().trim())
 
 // ---------------------------------------------------------------- procesos (/proc)
@@ -104,11 +104,11 @@ function listo() {
 }
 
 async function lanzar(tamano) {
-  const args = [RAIZ, '--proyecto', a.proyecto, '--servidor', a.servidor, '--tamano', tamano]
-  if (a.estado) args.push('--estado', a.estado)
+  const args = [RAIZ, '--project', a.project, '--server', a.server, '--size', tamano]
+  if (a.state) args.push('--state', a.state)
   // Modo pruebas: deja `window.__talosPruebas` para saber cuándo está dibujado y dónde pulsar.
   // En español, como las demás pruebas: los estados se buscan por su nombre en pantalla.
-  const env = { ...process.env, TALOS_VENTANA_PRUEBAS: '1', TALOS_VENTANA_IDIOMA: 'es' }
+  const env = { ...process.env, TALOS_APP_TESTS: '1', TALOS_APP_LANGUAGE: 'es' }
   if (a.pantalla) env.DISPLAY = ':1'
   else { env.DISPLAY = ''; env.WAYLAND_DISPLAY = ''; args.push(...SIN_PANTALLA) }
   const t0 = Date.now()
@@ -161,8 +161,8 @@ async function elegirPieza(v, id) {
 
 const ESTADOS = {
   reposo: async () => {},
-  // Sin --pieza, la primera pieza dibujada del conjunto.
-  pieza: async (v) => elegirPieza(v, a.pieza ?? (await v.evaluate(() => window.__talosPruebas.dibujable.entrada.piezas[0]?.id))),
+  // Sin --part, la primera pieza dibujada del conjunto.
+  pieza: async (v) => elegirPieza(v, a.part ?? (await v.evaluate(() => window.__talosPruebas.dibujable.entrada.piezas[0]?.id))),
   resultado: async (v) => {
     // El primer resultado de una prueba del conjunto (o el primero que haya).
     const delConjunto = v.locator('button[data-recibo][data-pieza=""]')
@@ -170,7 +170,7 @@ const ESTADOS = {
     await v.locator('[data-recibo-abierto]').waitFor()
   },
   corte: async (v) => {
-    await v.getByRole('button', { name: `Cortar con un plano perpendicular a ${(a.corte ?? 'z').toUpperCase()}` }).click()
+    await v.getByRole('button', { name: `Cortar con un plano perpendicular a ${(a.cut ?? 'z').toUpperCase()}` }).click()
   },
   despiece: async (v) => {
     const s = v.getByRole('slider', { name: 'Despiece' })
@@ -274,7 +274,7 @@ async function medirEleccion(v, ids) {
 }
 
 // ---------------------------------------------------------------- sesión
-const resultado = { nombre: a.nombre, pantalla: !!a.pantalla, servidor: a.servidor, tamanos: {} }
+const resultado = { nombre: a.nombre, pantalla: !!a.pantalla, servidor: a.server, tamanos: {} }
 for (const tamano of a.tamanos.split(',')) {
   const { app, v, t0, primera, errores } = await lanzar(tamano)
   const r = { errores_consola: errores }
@@ -286,7 +286,7 @@ for (const tamano of a.tamanos.split(',')) {
       await quieto(v)
       const [w, h] = await v.evaluate(() => [window.innerWidth, window.innerHeight])
       if (`${w}x${h}` !== tamano) process.stderr.write(`aviso: captura ${e} a ${w}x${h}, no ${tamano}\n`)
-      const f = path.join(a.salida, `${a.nombre}_${e}_${tamano}.png`)
+      const f = path.join(a.output, `${a.nombre}_${e}_${tamano}.png`)
       await v.screenshot({ path: f })
       process.stdout.write(`captura ${f}\n`)
     }
@@ -301,6 +301,6 @@ for (const tamano of a.tamanos.split(',')) {
   }
   resultado.tamanos[tamano] = r
 }
-const fj = path.join(a.salida, `${a.nombre}_${a.pantalla ? 'pantalla' : 'sin-pantalla'}.json`)
+const fj = path.join(a.output, `${a.nombre}_${a.pantalla ? 'pantalla' : 'sin-pantalla'}.json`)
 writeFileSync(fj, JSON.stringify(resultado, null, 1) + '\n')
 process.stdout.write(JSON.stringify(resultado, null, 1) + '\n')

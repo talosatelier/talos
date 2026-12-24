@@ -1,5 +1,5 @@
 // Lo que la página sabe de «Exportar»: qué formatos se pueden, qué se está exportando y en qué acabó lo último. Habla con el
-// proceso principal por `window.talosExportar` (contracts/ventana §9.10) y no manda rutas: solo el id del conjunto, el
+// proceso principal por `window.talosExportar` (contracts/app §9.10) y no manda rutas: solo el id del conjunto, el
 // formato y si van las cargas. Lo que llega se comprueba antes de creerlo. Vive fuera de React.
 
 import { entero, objeto, QUIETO_MS, texto } from './simulador.ts'

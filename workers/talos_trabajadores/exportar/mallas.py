@@ -43,7 +43,7 @@ def hacer(S, pieza: str, solido, colocacion: dict, giro: dict | None, carpeta: P
     tolerancia, angulo = TOLERANCIA_MM, ANGULO_RAD
     for _ in range(VECES_MAX + 1):
         puesto = colocar(solido, colocacion)           # una copia cada vez: OCCT se queda con la malla más fina que tenga
-        girado = puesto if giro is None else colocar(puesto, {"posicion_mm": [0, 0, 0], "giro": giro})
+        girado = puesto if giro is None else colocar(puesto, {"position_mm": [0, 0, 0], "rotation": giro})
         try:
             S.exportar_stl(girado, destino, tolerancia, angulo)
         except OSError as e:
@@ -59,5 +59,5 @@ def hacer(S, pieza: str, solido, colocacion: dict, giro: dict | None, carpeta: P
             destino.write_bytes(CABECERA + np.uint32(len(t)).tobytes() + t.tobytes())
             return Malla(pieza, puesto, len(t), tolerancia, angulo)
         tolerancia, angulo = 2 * tolerancia, min(2 * angulo, 1.5)
-    raise Fallo("malla_grande", f"The mesh of {pieza} has more than {TRIANGULOS_MAX} triangles, which "
+    raise Fallo("mesh_too_large", f"The mesh of {pieza} has more than {TRIANGULOS_MAX} triangles, which "
                                 f"is what MuJoCo reads, even with a tolerance of {tolerancia / 2:g} mm.")

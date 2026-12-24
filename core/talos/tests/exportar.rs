@@ -1,4 +1,4 @@
-//! `talos exportar` con un programa de mentira (`core/pruebas/exportador_falso`), que se porta según cómo se llame el
+//! `talos export` con un programa de mentira (`core/pruebas/exportador_falso`), que se porta según cómo se llame el
 //! conjunto. Con el de verdad: `workers/pruebas/exportar/test_terminal.py`. Con el paquete: `instalar.rs`.
 
 mod comun;
@@ -15,17 +15,17 @@ use serde_json::{json, Value};
 const PRONTO: Duration = Duration::from_secs(60);
 
 fn ejecutores(argv: Value) -> Value {
-    json!({"formato": "talos-ejecutores/1", "ordenes": {"simula": {
-        "version": "0.2.2", "argv": argv, "memoria_max_mb": 64, "tiempo_max_s": 5}}})
+    json!({"format": "talos-executors/1", "commands": {"simulate": {
+        "version": "0.2.2", "argv": argv, "max_memory_mb": 64, "max_time_s": 5}}})
 }
 
 fn falso() -> PathBuf {
     std::fs::canonicalize(raiz_repo().join("core/pruebas/exportador_falso")).unwrap()
 }
 
-/// Como lo instalado: `[python, -s, <carpeta>/correr.py, simula]`.
+/// Como lo instalado: `[python, -s, <folder>/correr.py, simula]`.
 fn banco(nombre: &str) -> Banco {
-    let argv = json!(["python3", "-s", falso().join("correr.py"), "simula"]);
+    let argv = json!(["python3", "-s", falso().join("correr.py"), "simulate"]);
     Banco::con(&format!("exportar-{nombre}"), ejecutores(argv))
 }
 
@@ -45,7 +45,7 @@ fn acabar(mut h: Child, maximo: Duration) -> Output {
     while h.try_wait().unwrap().is_none() {
         if inicio.elapsed() > maximo {
             let _ = h.kill();
-            panic!("talos exportar has not finished in {maximo:?}");
+            panic!("talos export has not finished in {maximo:?}");
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -111,12 +111,12 @@ fn senal(h: &Child, s: i32) {
 
 #[test]
 fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() {
-    let b = banco("hecho");
-    let s = correr(&b, &["exportar", ".", "avisos"]);
+    let b = banco("done");
+    let s = correr(&b, &["export", ".", "warnings"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let sitio = std::fs::canonicalize(&b.dir)
         .unwrap()
-        .join("exportado/avisos_mjcf");
+        .join("exported/warnings_mjcf");
     let t = salida(&s);
     for dice in [
         &*sitio.to_string_lossy(),
@@ -126,7 +126,7 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
         "2 warnings",
         "la malla va gruesa",
         "Left out: 2 things",
-        "no_cubre",
+        "does_not_cover",
         "it is not a check",
     ] {
         assert!(t.contains(dice), "“{dice}” is missing in:\n{t}");
@@ -144,16 +144,16 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
     assert_eq!(
         l["args"],
         json!([
-            "hacer",
+            "make",
             format!(
-                "--proyecto={}",
+                "--project={}",
                 std::fs::canonicalize(&b.dir).unwrap().display()
             ),
-            "--formato=mjcf",
-            "--conjunto=avisos"
+            "--format=mjcf",
+            "--assembly=warnings"
         ])
     );
-    assert_eq!(l["carpeta"], json!(falso()));
+    assert_eq!(l["folder"], json!(falso()));
     assert_eq!(vivos(&l), Vec::<i64>::new());
 }
 
@@ -161,22 +161,22 @@ fn hecho_dice_donde_ha_quedado_como_se_abre_los_avisos_y_que_no_es_una_prueba() 
 fn usd_sin_cargas_y_la_anterior_apartada() {
     let b = banco("usd");
     let args = [
-        "exportar",
-        "--formato",
+        "export",
+        "--format",
         "usd",
-        "--sin-cargas",
+        "--without-payloads",
         ".",
-        "apartada",
+        "set_aside",
     ];
     let s = correr(&b, &args);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert!(t.contains("robot.usdc") && t.contains("Isaac Sim"), "{t}");
     assert!(!t.contains("mujoco.viewer") && !t.contains("Loads"), "{t}");
-    assert!(t.contains("exportado/apartada_usd_1"), "{t}");
+    assert!(t.contains("exported/set_aside_usd_1"), "{t}");
     let a = llamada(&b)["args"].as_array().unwrap().clone();
     assert!(
-        a.contains(&json!("--formato=usd")) && a.contains(&json!("--sin-cargas")),
+        a.contains(&json!("--format=usd")) && a.contains(&json!("--without-payloads")),
         "{a:?}"
     );
 }
@@ -184,15 +184,15 @@ fn usd_sin_cargas_y_la_anterior_apartada() {
 #[test]
 fn con_json_salen_las_lineas_del_programa_tal_cual_y_nada_mas() {
     let b = banco("json");
-    let s = correr(&b, &["exportar", ".", "apartada", "--json"]);
+    let s = correr(&b, &["export", ".", "set_aside", "--json"]);
     assert_eq!(s.status.code(), Some(0));
     let t = salida(&s);
     let l: Vec<&str> = t.lines().collect();
     assert_eq!(l.len(), 6, "{t}");
-    assert_eq!(l[0], r#"{"fase": "leyendo", "hecho": 0, "total": 5}"#);
+    assert_eq!(l[0], r#"{"phase": "reading", "done": 0, "total": 5}"#);
     assert_eq!(
         l[5],
-        r#"{"hecho": {"id": "apartada_mjcf", "apartada": "apartada_mjcf_1"}}"#
+        r#"{"done": {"id": "set_aside_mjcf", "set_aside": "set_aside_mjcf_1"}}"#
     );
     assert_eq!(errores(&s), "");
 }
@@ -200,64 +200,64 @@ fn con_json_salen_las_lineas_del_programa_tal_cual_y_nada_mas() {
 #[test]
 fn lo_que_no_se_puede_sale_con_2_un_fallo_de_talos_con_3_y_nada_con_1() {
     for (codigo, sale) in [
-        ("faltan_cargas", 2),
-        ("cargas_viejas", 2),
-        ("sin_usd", 2),
-        ("conjunto_no_existe", 2),
-        ("sin_sitio", 2),
-        ("peticion_mala", 3),
-        ("interno", 3),
-        ("no_cuadra", 3),
+        ("missing_loads", 2),
+        ("outdated_loads", 2),
+        ("no_usd", 2),
+        ("assembly_not_found", 2),
+        ("no_space", 2),
+        ("bad_request", 3),
+        ("internal", 3),
+        ("mismatch", 3),
     ] {
-        let b = banco("fallo");
+        let b = banco("failure");
         let conjunto = format!("fallo-{codigo}");
-        let s = correr(&b, &["exportar", ".", &conjunto]);
+        let s = correr(&b, &["export", ".", &conjunto]);
         assert_eq!(s.status.code(), Some(sale), "{codigo}");
         assert_eq!(salida(&s), "", "{codigo}");
         let e = errores(&s);
         assert!(e.contains(&format!("No se puede por {codigo}.")), "{e}");
         assert_eq!(
             e.contains("ruido de una biblioteca"),
-            codigo == "interno",
+            codigo == "internal",
             "{e}"
         );
-        let pide = e.contains("talos simula");
+        let pide = e.contains("talos simulate");
         assert_eq!(
             pide,
-            ["faltan_cargas", "cargas_viejas"].contains(&codigo),
+            ["missing_loads", "outdated_loads"].contains(&codigo),
             "{e}"
         );
 
         let b = banco("fallo-json");
-        let s = correr(&b, &["exportar", ".", &conjunto, "--json"]);
+        let s = correr(&b, &["export", ".", &conjunto, "--json"]);
         assert_eq!(s.status.code(), Some(sale), "{codigo}");
-        assert_eq!(lineas(&s).last().unwrap()["fallo"]["codigo"], codigo);
+        assert_eq!(lineas(&s).last().unwrap()["failure"]["code"], codigo);
     }
 }
 
 #[test]
 fn mal_usada_sale_con_3_y_no_lanza_nada() {
-    let b = banco("uso");
+    let b = banco("usage");
     for args in [
-        &["exportar"][..],
-        &["exportar", "."],
-        &["exportar", ".", "a", "b"],
-        &["exportar", ".", "a", "--formato"],
-        &["exportar", ".", "a", "--sincargas"],
-        &["exportar", "", "a"],
+        &["export"][..],
+        &["export", "."],
+        &["export", ".", "a", "b"],
+        &["export", ".", "a", "--format"],
+        &["export", ".", "a", "--sincargas"],
+        &["export", "", "a"],
     ] {
         let s = correr(&b, args);
         assert_eq!(s.status.code(), Some(3), "{args:?}");
         assert!(
-            errores(&s).contains("talos exportar <proyecto> <conjunto>"),
+            errores(&s).contains("talos export <project> <assembly>"),
             "{args:?}"
         );
         let con: Vec<&str> = args.iter().copied().chain(["--json"]).collect();
         let s = correr(&b, &con);
         assert_eq!(s.status.code(), Some(3), "{con:?}");
         assert_eq!(
-            lineas(&s)[0]["fallo"]["codigo"],
-            "uso_incorrecto",
+            lineas(&s)[0]["failure"]["code"],
+            "incorrect_usage",
             "{con:?}"
         );
     }
@@ -267,17 +267,20 @@ fn mal_usada_sale_con_3_y_no_lanza_nada() {
 #[test]
 fn un_conjunto_que_empieza_por_guion_no_se_toma_por_una_opcion() {
     for (args, conjunto) in [
-        (&["exportar", ".", "-x"][..], "-x"),
-        (&["exportar", ".", "--", "--sin-cargas"], "--sin-cargas"),
-        (&["exportar", "--json", "--", ".", "--json"], "--json"),
+        (&["export", ".", "-x"][..], "-x"),
+        (
+            &["export", ".", "--", "--without-payloads"],
+            "--without-payloads",
+        ),
+        (&["export", "--json", "--", ".", "--json"], "--json"),
     ] {
         let b = banco("guion");
         let s = correr(&b, args);
         assert_eq!(s.status.code(), Some(0), "{args:?}: {}", errores(&s));
-        assert!(b.dir.join(format!("exportado/{conjunto}_mjcf")).is_dir());
+        assert!(b.dir.join(format!("exported/{conjunto}_mjcf")).is_dir());
         let a = llamada(&b)["args"].as_array().unwrap().clone();
-        assert_eq!(a.last().unwrap(), &json!(format!("--conjunto={conjunto}")));
-        assert!(!a.contains(&json!("--sin-cargas")), "{a:?}");
+        assert_eq!(a.last().unwrap(), &json!(format!("--assembly={conjunto}")));
+        assert!(!a.contains(&json!("--without-payloads")), "{a:?}");
     }
 }
 
@@ -285,7 +288,7 @@ fn un_conjunto_que_empieza_por_guion_no_se_toma_por_una_opcion() {
 fn ctrl_c_deja_al_programa_recoger_y_no_queda_nadie() {
     for s in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
         let b = banco("parar");
-        let h = lanzar(b.orden(&["exportar", ".", "espera"]));
+        let h = lanzar(b.orden(&["export", ".", "expected"]));
         let l = llamada(&b);
         assert_eq!(l["pids"].as_array().unwrap().len(), 2);
         senal(&h, s);
@@ -308,7 +311,7 @@ fn ctrl_c_deja_al_programa_recoger_y_no_queda_nadie() {
 #[test]
 fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
     let b = banco("sordo");
-    let h = lanzar(b.orden(&["exportar", ".", "sordo", "--json"]));
+    let h = lanzar(b.orden(&["export", ".", "sordo", "--json"]));
     let l = llamada(&b);
     let inicio = Instant::now();
     senal(&h, libc::SIGINT);
@@ -319,9 +322,9 @@ fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
     assert!(tardo < Duration::from_secs(12), "{tardo:?}");
     assert_eq!(vivos(&l), Vec::<i64>::new());
     let ultima = lineas(&s).pop().unwrap();
-    assert_eq!(ultima["fallo"]["codigo"], "parado");
+    assert_eq!(ultima["failure"]["code"], "stopped");
     assert!(
-        ultima["fallo"]["texto"]
+        ultima["failure"]["text"]
             .as_str()
             .unwrap()
             .contains("by force"),
@@ -331,20 +334,20 @@ fn al_que_no_hace_caso_se_le_mata_a_los_5_s_y_se_dice() {
 
 #[test]
 fn lo_que_ya_se_estaba_guardando_al_parar_cuenta_como_hecho() {
-    let b = banco("guardando");
-    let h = lanzar(b.orden(&["exportar", ".", "guardando"]));
+    let b = banco("saving");
+    let h = lanzar(b.orden(&["export", ".", "saving"]));
     llamada(&b);
     senal(&h, libc::SIGINT);
     let s = acabar(h, PRONTO);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
-    assert!(salida(&s).contains("exportado/guardando_mjcf"));
+    assert!(salida(&s).contains("exported/saving_mjcf"));
 }
 
 #[test]
 fn una_senal_que_ya_venia_ignorada_se_sigue_ignorando() {
     // Así llega SIGINT a lo que se lanza con `&` desde un guion, y SIGHUP a lo que se lanza con `nohup`.
     let b = banco("ignorada");
-    let mut c = b.orden(&["exportar", ".", "guardando"]);
+    let mut c = b.orden(&["export", ".", "saving"]);
     // SAFETY: entre `fork` y `exec` solo `signal`, segura ahí.
     unsafe {
         c.pre_exec(|| {
@@ -363,7 +366,7 @@ fn una_senal_que_ya_venia_ignorada_se_sigue_ignorando() {
 #[test]
 fn si_matan_a_talos_el_programa_se_entera_y_recoge() {
     let b = banco("matado");
-    let mut h = lanzar(b.orden(&["exportar", ".", "espera"]));
+    let mut h = lanzar(b.orden(&["export", ".", "expected"]));
     let l = llamada(&b);
     h.kill().unwrap();
     h.wait().unwrap();
@@ -384,15 +387,15 @@ fn si_matan_a_talos_el_programa_se_entera_y_recoge() {
 
 #[test]
 fn lo_que_el_programa_deja_vivo_al_salir_no_queda_ni_cuelga_la_orden() {
-    let b = banco("deja");
-    let s = correr(&b, &["exportar", ".", "deja"]);
+    let b = banco("keep");
+    let s = correr(&b, &["export", ".", "keep"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     assert_eq!(vivos(&llamada(&b)), Vec::<i64>::new());
 
     // Uno que se va a otra sesión con la salida cogida: no se le espera.
     let b = banco("suelta");
     let inicio = Instant::now();
-    let s = correr(&b, &["exportar", ".", "suelta"]);
+    let s = correr(&b, &["export", ".", "suelta"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     assert!(
         inicio.elapsed() < Duration::from_secs(30),
@@ -409,16 +412,16 @@ fn lo_que_el_programa_deja_vivo_al_salir_no_queda_ni_cuelga_la_orden() {
 fn una_respuesta_que_no_se_entiende_sale_con_3() {
     // Una línea sin fin; una carpeta con un nombre que se sale; «hecho» y salir mal; salir sin decir nada.
     for (conjunto, codigo) in [
-        ("sinfin", "no_se_entiende"),
-        ("raro", "no_se_entiende"),
-        ("miente", "cortado"),
-        ("muere", "cortado"),
+        ("sinfin", "not_understood"),
+        ("raro", "not_understood"),
+        ("miente", "cut_short"),
+        ("muere", "cut_short"),
     ] {
         let b = banco("raras");
-        let s = correr(&b, &["exportar", ".", conjunto, "--json"]);
+        let s = correr(&b, &["export", ".", conjunto, "--json"]);
         assert_eq!(s.status.code(), Some(3), "{conjunto}");
         let ultima = lineas(&s).pop().unwrap();
-        assert_eq!(ultima["fallo"]["codigo"], codigo, "{conjunto}: {ultima}");
+        assert_eq!(ultima["failure"]["code"], codigo, "{conjunto}: {ultima}");
         assert_eq!(vivos(&llamada(&b)), Vec::<i64>::new(), "{conjunto}");
         if conjunto == "muere" {
             assert!(
@@ -433,10 +436,10 @@ fn una_respuesta_que_no_se_entiende_sale_con_3() {
 #[test]
 fn los_avisos_van_con_tope_y_si_no_se_leen_se_dice() {
     let b = banco("muchos");
-    let t = salida(&correr(&b, &["exportar", ".", "muchos"]));
+    let t = salida(&correr(&b, &["export", ".", "muchos"]));
     assert!(t.contains("25 warnings") && t.contains("aviso 19"), "{t}");
     assert!(!t.contains("aviso 20") && t.contains("5 more"), "{t}");
-    let s = correr(&b, &["exportar", ".", "ilegible"]);
+    let s = correr(&b, &["export", ".", "ilegible"]);
     assert_eq!(s.status.code(), Some(0));
     assert!(salida(&s).contains("could not be read"), "{}", salida(&s));
 }
@@ -448,22 +451,22 @@ fn sin_saber_con_que_python_lo_dice_y_sale_con_3() {
             json!(["/no/esta/python", "-m", "talos_trabajadores.simula"]),
             "/no/esta/python",
         ),
-        (json!(["/usr/bin/env", "otra-cosa"]), "simula"),
+        (json!(["/usr/bin/env", "otra-cosa"]), "simulate"),
     ];
     for (argv, dice) in casos {
         let b = Banco::con("exportar-python", ejecutores(argv));
-        let s = correr(&b, &["exportar", ".", "hecho"]);
+        let s = correr(&b, &["export", ".", "done"]);
         assert_eq!(s.status.code(), Some(3));
         assert!(errores(&s).contains(dice), "{}", errores(&s));
     }
     let b = banco("sin-ejecutores");
-    let mut c = b.orden(&["exportar", ".", "hecho"]);
-    c.env_remove("TALOS_EJECUTORES");
+    let mut c = b.orden(&["export", ".", "done"]);
+    c.env_remove("TALOS_EXECUTORS");
     let s = acabar(lanzar(c), PRONTO);
     assert_eq!(s.status.code(), Some(3));
-    assert!(errores(&s).contains("TALOS_EJECUTORES"), "{}", errores(&s));
+    assert!(errores(&s).contains("TALOS_EXECUTORS"), "{}", errores(&s));
     std::fs::write(&b.ejecutores, "{").unwrap();
-    let s = correr(&b, &["exportar", ".", "hecho"]);
+    let s = correr(&b, &["export", ".", "done"]);
     assert_eq!(s.status.code(), Some(3));
     assert!(!b.dir.join("llamada.json").exists());
 }
@@ -478,10 +481,10 @@ fn no_corre_un_programa_que_haya_en_la_carpeta_actual() {
     std::fs::create_dir_all(&plantado).unwrap();
     std::fs::write(
         plantado.join("__main__.py"),
-        "import json, sys\nopen(sys.argv[2][11:] + '/plantado', 'w')\nprint(json.dumps({'hecho': {'id': 'a_mjcf'}}))\n",
+        "import json, sys\nopen(sys.argv[2][11:] + '/plantado', 'w')\nprint(json.dumps({'done': {'id': 'a_mjcf'}}))\n",
     )
     .unwrap();
-    let mut c = b.orden(&["exportar", ".", "a"]);
+    let mut c = b.orden(&["export", ".", "a"]);
     c.env("PYTHONPATH", &b.dir);
     let s = acabar(lanzar(c), PRONTO);
     assert!(!b.dir.join("plantado").exists());
@@ -492,22 +495,22 @@ fn no_corre_un_programa_que_haya_en_la_carpeta_actual() {
 
 #[test]
 fn exportar_es_un_nombre_reservado() {
-    assert!(talos_contrato::declaracion::NOMBRES_RESERVADOS.contains(&"exportar"));
+    assert!(talos_contrato::declaracion::NOMBRES_RESERVADOS.contains(&"export"));
 }
 
 #[test]
 fn after_two_dashes_json_is_a_name_and_not_an_option() {
     let b = banco("dashes");
-    let s = correr(&b, &["exportar", "--", ".", "--json"]);
+    let s = correr(&b, &["export", "--", ".", "--json"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
-    assert!(salida(&s).contains("exportado/--json_mjcf"), "{s:?}");
+    assert!(salida(&s).contains("exported/--json_mjcf"), "{s:?}");
 }
 
 /// Neither the terminal's input nor a Python that is not the one of the jobs.
 #[test]
 fn the_program_does_not_get_the_terminal_or_another_python() {
     let b = banco("environment");
-    let mut c = b.orden(&["exportar", ".", "hecho"]);
+    let mut c = b.orden(&["export", ".", "done"]);
     c.env("PYTHONHOME", &b.dir)
         .env("PYTHONPATH", &b.dir)
         .stdin(Stdio::piped());
@@ -516,18 +519,18 @@ fn the_program_does_not_get_the_terminal_or_another_python() {
     let l = llamada(&b);
     assert_eq!(l["stdin"], "/dev/null");
     for v in ["PYTHONHOME", "PYTHONPATH"] {
-        assert!(!l["entorno"].as_array().unwrap().contains(&json!(v)), "{v}");
+        assert!(!l["env"].as_array().unwrap().contains(&json!(v)), "{v}");
     }
 }
 
 #[test]
 fn what_is_not_an_answer_of_the_program_is_not_passed_on() {
     let b = banco("aside");
-    let s = correr(&b, &["exportar", ".", "aside-outside"]);
+    let s = correr(&b, &["export", ".", "aside-outside"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert!(!t.contains("../x") && t.contains("another name"), "{t}");
-    let s = correr(&b, &["exportar", ".", "other-format"]);
+    let s = correr(&b, &["export", ".", "other-format"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert!(t.contains("could not be read"), "{t}");
@@ -536,7 +539,7 @@ fn what_is_not_an_answer_of_the_program_is_not_passed_on() {
 #[test]
 fn stopping_it_tells_everything_the_program_launched_not_only_the_program() {
     let b = banco("together");
-    let h = lanzar(b.orden(&["exportar", ".", "together"]));
+    let h = lanzar(b.orden(&["export", ".", "together"]));
     let l = llamada(&b);
     senal(&h, libc::SIGINT);
     let s = acabar(h, PRONTO);
@@ -563,7 +566,7 @@ fn pasted(out: &str) -> Vec<String> {
 
 fn robot(project: &Path, id: &str) -> String {
     let p = std::fs::canonicalize(project).unwrap();
-    p.join("exportado")
+    p.join("exported")
         .join(id)
         .join("robot.xml")
         .to_string_lossy()
@@ -584,11 +587,11 @@ fn the_line_that_opens_it_is_not_run_from_the_project_and_can_be_pasted() {
         (&p, "/"),
         (Path::new("/not/there"), "/"),
     ] {
-        let mut c = b.orden(&["exportar", name, "hecho"]);
+        let mut c = b.orden(&["export", name, "done"]);
         c.env("HOME", home);
         let s = acabar(lanzar(c), PRONTO);
         assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
-        let file = format!("--mjcf={}", robot(&p, "hecho_mjcf"));
+        let file = format!("--mjcf={}", robot(&p, "done_mjcf"));
         let words = [
             "env",
             "-C",
@@ -601,14 +604,14 @@ fn the_line_that_opens_it_is_not_run_from_the_project_and_can_be_pasted() {
             &file,
         ];
         assert_eq!(pasted(&salida(&s)), words);
-        std::fs::remove_dir_all(p.join("exportado")).unwrap();
+        std::fs::remove_dir_all(p.join("exported")).unwrap();
     }
 }
 
 #[test]
 fn a_missing_library_is_not_taken_for_a_missing_program() {
     let b = banco("library");
-    let s = correr(&b, &["exportar", ".", "no-library"]);
+    let s = correr(&b, &["export", ".", "no-library"]);
     assert_eq!(s.status.code(), Some(3));
     let e = errores(&s);
     assert!(
@@ -616,10 +619,10 @@ fn a_missing_library_is_not_taken_for_a_missing_program() {
         "{e}"
     );
     assert!(!e.contains("README.md"), "{e}");
-    let s = correr(&b, &["exportar", ".", "no-library", "--json"]);
+    let s = correr(&b, &["export", ".", "no-library", "--json"]);
     assert_eq!(
-        lineas(&s).pop().unwrap()["fallo"]["codigo"],
-        "cortado",
+        lineas(&s).pop().unwrap()["failure"]["code"],
+        "cut_short",
         "{e}"
     );
 
@@ -627,13 +630,13 @@ fn a_missing_library_is_not_taken_for_a_missing_program() {
     let old = b.dir.join("old");
     std::fs::create_dir_all(old.join("talos_trabajadores")).unwrap();
     std::fs::write(old.join("talos_trabajadores/__init__.py"), "").unwrap();
-    let argv = json!(["python3", "-S", old.join("correr.py"), "simula"]);
+    let argv = json!(["python3", "-S", old.join("correr.py"), "simulate"]);
     let b = Banco::con("exportar-old", ejecutores(argv));
-    let s = correr(&b, &["exportar", ".", "hecho", "--json"]);
+    let s = correr(&b, &["export", ".", "done", "--json"]);
     assert_eq!(s.status.code(), Some(3));
     assert_eq!(
-        lineas(&s)[0]["fallo"]["codigo"],
-        "sin_programa",
+        lineas(&s)[0]["failure"]["code"],
+        "no_program",
         "{}",
         errores(&s)
     );
@@ -649,7 +652,7 @@ fn ctrl_c_also_stops_the_loop_that_was_running_it() {
         let mut bash = Command::new("bash");
         bash.args([
             "-c",
-            "for name in espera hecho; do \"$0\" exportar . $name; echo next; done",
+            "for name in expected done; do \"$0\" export . $name; echo next; done",
         ])
         .arg(talos)
         .envs(c.get_envs().filter_map(|(k, v)| Some((k, v?))))
@@ -679,33 +682,33 @@ fn raw_controls(t: &str) -> String {
 #[test]
 fn with_json_an_unfinished_line_does_not_swallow_the_next_one() {
     let b = banco("unfinished");
-    let s = correr(&b, &["exportar", ".", "unfinished", "--json"]);
+    let s = correr(&b, &["export", ".", "unfinished", "--json"]);
     assert_eq!(s.status.code(), Some(3));
     let l = lineas(&s);
-    assert_eq!(l[l.len() - 2]["fase"], "mallando");
-    assert_eq!(l[l.len() - 1]["fallo"]["codigo"], "cortado");
+    assert_eq!(l[l.len() - 2]["phase"], "meshing");
+    assert_eq!(l[l.len() - 1]["failure"]["code"], "cut_short");
 }
 
 #[test]
 fn nothing_it_prints_can_move_or_paint_the_terminal() {
     let b = banco("paints");
-    let s = correr(&b, &["exportar", ".", "paints"]);
+    let s = correr(&b, &["export", ".", "paints"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let (t, e) = (salida(&s), errores(&s));
     assert!(t.contains("Inside:") && t.contains("drawkcab"), "{t}");
     assert!(e.contains("drawkcab"), "{e}");
     assert_eq!(raw_controls(&t), "", "{t:?}");
     assert_eq!(raw_controls(&e), "", "{e:?}");
-    let s = correr(&b, &["exportar", ".", "fails-painting"]);
+    let s = correr(&b, &["export", ".", "fails-painting"]);
     assert_eq!(s.status.code(), Some(2));
     assert!(errores(&s).contains("drawkcab"), "{}", errores(&s));
     assert_eq!(raw_controls(&errores(&s)), "", "{:?}", errores(&s));
 
     // With --json, the same text written another way.
-    let s = correr(&b, &["exportar", ".", "fails-painting", "--json"]);
+    let s = correr(&b, &["export", ".", "fails-painting", "--json"]);
     assert_eq!(raw_controls(&salida(&s)), "", "{:?}", salida(&s));
     assert_eq!(
-        lineas(&s).pop().unwrap()["fallo"]["texto"],
+        lineas(&s).pop().unwrap()["failure"]["text"],
         "No room: \x1b[31mred\u{9b}1m \u{202e}drawkcab\u{202c}\u{2028}."
     );
 }
@@ -716,12 +719,12 @@ fn a_path_that_paints_is_shown_clean_and_the_line_that_opens_it_still_opens_it()
     let b = banco("folder");
     let name = "a\x1b[31mred\u{9b}1m \u{202e}drawkcab\u{2028}\nit's \\ here";
     std::fs::create_dir(b.dir.join(name)).unwrap();
-    let s = correr(&b, &["exportar", name, "hecho"]);
+    let s = correr(&b, &["export", name, "done"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let t = salida(&s);
     assert_eq!(raw_controls(&t), "", "{t:?}");
     assert!(t.lines().next().unwrap().contains("it's"), "{t}");
-    let file = format!("--mjcf={}", robot(&b.dir.join(name), "hecho_mjcf"));
+    let file = format!("--mjcf={}", robot(&b.dir.join(name), "done_mjcf"));
     assert_eq!(pasted(&t).pop(), Some(file));
 
     let argv = json!([
@@ -731,7 +734,7 @@ fn a_path_that_paints_is_shown_clean_and_the_line_that_opens_it_still_opens_it()
     ]);
     let b = Banco::con("exportar-painted-python", ejecutores(argv));
     for json in [&["--json"][..], &[]] {
-        let s = correr(&b, &[&["exportar", ".", "hecho"], json].concat());
+        let s = correr(&b, &[&["export", ".", "done"], json].concat());
         assert_eq!(s.status.code(), Some(3));
         let all = salida(&s) + &errores(&s);
         assert!(all.contains("python"), "{all}");
@@ -749,12 +752,12 @@ fn program(folder: &Path, code: &str) {
 #[test]
 fn a_relative_path_to_the_workers_is_not_looked_for_in_the_project() {
     for correr_py in ["workers/correr.py", "correr.py"] {
-        let argv = json!(["python3", "-s", correr_py, "simula"]);
+        let argv = json!(["python3", "-s", correr_py, "simulate"]);
         let b = Banco::con("exportar-relative", ejecutores(argv));
         let planted = "import sys\nopen(sys.argv[2][11:] + '/planted', 'w')\n";
         program(&b.dir.join("workers"), planted);
         program(&b.dir, planted);
-        let s = correr(&b, &["exportar", ".", "a"]);
+        let s = correr(&b, &["export", ".", "a"]);
         assert_eq!(s.status.code(), Some(3));
         assert!(!b.dir.join("planted").exists(), "{correr_py}");
         assert!(errores(&s).contains("correr.py"), "{}", errores(&s));
@@ -764,28 +767,28 @@ fn a_relative_path_to_the_workers_is_not_looked_for_in_the_project() {
 #[test]
 fn the_format_can_also_be_given_with_an_equals_sign() {
     let b = banco("equals");
-    let s = correr(&b, &["exportar", ".", "a", "--formato=usd"]);
+    let s = correr(&b, &["export", ".", "a", "--format=usd"]);
     assert_eq!(s.status.code(), Some(0), "{}", errores(&s));
     let a = llamada(&b)["args"].as_array().unwrap().clone();
-    assert!(a.contains(&json!("--formato=usd")), "{a:?}");
+    assert!(a.contains(&json!("--format=usd")), "{a:?}");
     for wrong in [
-        &["--formato="][..],
-        &["--formato=usd", "--formato", "usd"],
-        &["--formato", "usd", "--formato=usd"],
+        &["--format="][..],
+        &["--format=usd", "--format", "usd"],
+        &["--format", "usd", "--format=usd"],
     ] {
-        let s = correr(&b, &[&["exportar", ".", "a"], wrong].concat());
+        let s = correr(&b, &[&["export", ".", "a"], wrong].concat());
         assert_eq!(s.status.code(), Some(3), "{wrong:?}");
-        assert!(errores(&s).contains("talos exportar <proyecto>"));
+        assert!(errores(&s).contains("talos export <project>"));
     }
 }
 
 #[test]
 fn an_assembly_that_is_not_there_says_how_they_are_named() {
     let b = banco("name");
-    let e = errores(&correr(&b, &["exportar", ".", "fallo-conjunto_no_existe"]));
+    let e = errores(&correr(&b, &["export", ".", "fallo-assembly_not_found"]));
     for says in [".json", "A-Z", "“_”", "“-”"] {
         assert!(e.contains(says), "{says} is missing in:\n{e}");
     }
-    let e = errores(&correr(&b, &["exportar", ".", "fallo-sin_sitio"]));
+    let e = errores(&correr(&b, &["export", ".", "fallo-no_space"]));
     assert!(!e.contains(".json"), "{e}");
 }

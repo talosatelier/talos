@@ -2,7 +2,7 @@
 export const LANZADOR = {
   'lz.sinPrecio': 'Este modelo no tiene precio en la lista: lo que gasta no se puede contar, así que el tope de gasto no vale. Se para solo por vueltas.',
   'lz.terminado.clave': 'Terminado: la clave no vale (dicho arriba). Añade otra vez la cuenta, con una clave que valga, y lanza otro agente.',
-  'lz.terminado.contexto': 'Terminado: el contexto del modelo está lleno (dicho arriba). Para seguir, lanza otro agente: leerá PROYECTO.md.',
+  'lz.terminado.contexto': 'Terminado: el contexto del modelo está lleno (dicho arriba). Para seguir, lanza otro agente: leerá PROJECT.md.',
   'lz.terminado': 'Terminado: el motor de TALOS no puede seguir (dicho arriba). Se puede retomar.',
   'lz.sinEncierro': 'bubblewrap no funciona en este equipo: es el programa con el que el motor de TALOS encierra cada orden de terminal del agente (sin red y, de tus ficheros, solo con los del proyecto), y sin él no se lanza. No se ha gastado nada. En Ubuntu 24.04 lo para AppArmor: dale permiso solo a bubblewrap, con el perfil que trae Ubuntu, sacado de su paquete sin instalarlo (activaría otros), en una terminal: `cd "$(mktemp -d)" && apt-get download apparmor-profiles && dpkg-deb -x apparmor-profiles_*.deb . && sudo install -m 644 usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/ && sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict`. Comprueba que `bwrap --unshare-all --ro-bind / / true` sale sin error; después vuelve a intentarlo.',
   'lz.contextoSupuesto': 'No se sabe cuánto contexto tiene este modelo: se supone 32 768 tokens (supuesto, sin comprobar) y el agente para al 85 %. Si el modelo tiene menos, puede perder el principio de la conversación sin decirlo.',

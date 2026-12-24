@@ -35,7 +35,7 @@ type Respuesta = { estado: number; cuerpo?: unknown; esperaMs?: number; cabecera
 
 /**
  * Un servidor que hace de todos los proveedores: la red de la prueba le manda cada dirección de la lista como
- * `/<host>/<ruta>`. Lo que contesta lo decide `responder` de cada prueba; por defecto, 401 con la clave en el cuerpo.
+ * `/<host>/<path>`. Lo que contesta lo decide `responder` de cada prueba; por defecto, 401 con la clave en el cuerpo.
  */
 async function pega(t: TestContext, responder: (p: Pedido) => Respuesta | undefined = () => undefined) {
   const pedidos: Pedido[] = []
@@ -158,6 +158,23 @@ test('una lista mal formada no se carga', () => {
     c(l)
     assert.throws(() => cargar(l))
   }
+})
+
+test('what is said of a malformed list names its fields as they are in the list', () => {
+  const said = (c: (p: Record<string, any>[]) => void): string[] => {
+    const l = structuredClone(LISTA) as { proveedores: Record<string, any>[] }
+    c(l.proveedores)
+    try {
+      cargar(l)
+    } catch (e) {
+      return [...(e as Error).message.matchAll(/`(\w+)`/g)].map((m) => m[1]!)
+    }
+    return assert.fail('it was loaded')
+  }
+  const con = (id: string) => LISTA.proveedores.findIndex((p) => p.id === id)
+  assert.deepEqual(said((p) => { delete p[0]!.nombre }), ['nombre', 'grupo'])
+  assert.deepEqual(said((p) => { delete p[0]!.fuente }), ['fuente', 'datos'])
+  assert.deepEqual(said((p) => { p[con('qwen')]!.campos = ['clave', 'acceso'] }), ['espacio'])
 })
 
 // ---------------------------------------------------------------- opciones y dirección

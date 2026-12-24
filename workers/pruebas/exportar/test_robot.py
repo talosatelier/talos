@@ -40,36 +40,36 @@ class Giros(unittest.TestCase):
                   (3e-5, -2e-6, 1), (1e-9, 0, -1), *rng.normal(size=(50, 3))]:
             with self.subTest(g):
                 a, x = np.asarray(g, dtype=float) / np.linalg.norm(g), hacia_abajo(g)
-                self.assertEqual({"eje", "grados"}, set(x))
-                self.assertAlmostEqual(1.0, float(np.linalg.norm(x["eje"])), delta=1e-14)
-                for R in (M.rotacion({"giro": x}), matriz(giro_de({"giro": x}))):
+                self.assertEqual({"axis", "degrees"}, set(x))
+                self.assertAlmostEqual(1.0, float(np.linalg.norm(x["axis"])), delta=1e-14)
+                for R in (M.rotacion({"rotation": x}), matriz(giro_de({"rotation": x}))):
                     np.testing.assert_allclose(R @ a, [0, 0, -1], atol=2e-13)
-                self.assertAlmostEqual(math.degrees(math.atan2(np.linalg.norm(a[:2]), -a[2])), x["grados"], delta=1e-10)
+                self.assertAlmostEqual(math.degrees(math.atan2(np.linalg.norm(a[:2]), -a[2])), x["degrees"], delta=1e-10)
 
     def test_ya_hacia_abajo_no_gira_nada(self):
         self.assertEqual((1.0, 0.0, 0.0, 0.0), giro_entre((0, 0, -3), (0, 0, -1)))
         self.assertIsNone(hacia_abajo((0, 0, -3)))
 
     def test_justo_al_reves_es_media_vuelta_siempre_en_el_mismo_eje(self):
-        self.assertEqual({"eje": [1.0, 0.0, 0.0], "grados": 180.0}, hacia_abajo((0, 0, 2)))
+        self.assertEqual({"axis": [1.0, 0.0, 0.0], "degrees": 180.0}, hacia_abajo((0, 0, 2)))
 
     def test_el_giro_de_una_colocacion_es_el_de_simula(self):
-        self.assertEqual((1.0, 0.0, 0.0, 0.0), giro_de({"posicion_mm": [1, 2, 3]}))
+        self.assertEqual((1.0, 0.0, 0.0, 0.0), giro_de({"position_mm": [1, 2, 3]}))
         for eje, grados in (((0, 1, 0), 180), ((1, 0, 0), -90), ((1, 2, -3), 37.5), ((0, 0, 2), 270)):
             with self.subTest(eje, grados=grados):
-                c = {"posicion_mm": [0, 0, 0], "giro": {"eje": eje, "grados": grados}}
+                c = {"position_mm": [0, 0, 0], "rotation": {"axis": eje, "degrees": grados}}
                 np.testing.assert_allclose(matriz(giro_de(c)), M.rotacion(c), atol=1e-15)
 
     def test_una_forma_de_ficha_va_girada_como_su_componente(self):
         # las medidas, todas distintas: con dos iguales, un giro de 90° perdido no se ve
-        colocacion = {"posicion_mm": [3, -4, 5], "giro": {"eje": [1, 2, -3], "grados": 37.5}}
-        caja = _de_ficha("x", {"tipo": "caja", "min": [1, 2, 3], "max": [5, 12, 23]}, colocacion)
+        colocacion = {"position_mm": [3, -4, 5], "rotation": {"axis": [1, 2, -3], "degrees": 37.5}}
+        caja = _de_ficha("x", {"type": "box", "min": [1, 2, 3], "max": [5, 12, 23]}, colocacion)
         esquinas = [(a, b, c) for a in (1, 5) for b in (2, 12) for c in (3, 23)]
         signos = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
         np.testing.assert_allclose([caja.centro + matriz(caja.giro) @ (np.array(s) * caja.medidas) for s in signos],
                                    [M.colocar_punto(colocacion, e) / 1000 for e in esquinas], atol=1e-15)
         eje = np.array([2, -1, 2]) / 3
-        cil = _de_ficha("x", {"tipo": "cilindro", "centro": [1, 2, 3], "eje": list(eje), "radio": 4, "largo": 10}, colocacion)
+        cil = _de_ficha("x", {"type": "cylinder", "center": [1, 2, 3], "axis": list(eje), "radius": 4, "length": 10}, colocacion)
         self.assertEqual((0.004, 0.005), cil.medidas)
         largo = matriz(cil.giro)[:, 2] * cil.medidas[1]
         np.testing.assert_allclose([cil.centro - largo, cil.centro + largo],

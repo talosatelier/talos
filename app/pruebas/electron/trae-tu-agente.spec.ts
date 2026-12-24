@@ -1,5 +1,5 @@
 // «Usar TALOS desde tu agente» (MOTOR.md §5, D-247) con la app de verdad: en Ajustes, para el proyecto abierto, la orden de
-// talos-mcp y el bloque de cada programa, que se copia tal cual; sin proyecto, se dice. Con TALOS_CAPTURAS, capturas claro y oscuro.
+// talos-mcp y el bloque de cada programa, que se copia tal cual; sin proyecto, se dice. Con TALOS_SCREENSHOTS, capturas claro y oscuro.
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -7,10 +7,10 @@ import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { hoja } from './ayuda-espacio.ts'
 import { esperarDibujo, expect, lanzarApp, PEGA, test } from './ayuda.ts'
 
-const CAPTURAS = process.env.TALOS_CAPTURAS
+const CAPTURAS = process.env.TALOS_SCREENSHOTS
 const captura = async (v: Page, nombre: string) => { if (CAPTURAS) { await v.waitForTimeout(400); await v.screenshot({ path: join(CAPTURAS, `${nombre}.png`) }) } }
 
-/** Un talos-mcp que solo tiene que estar (no se arranca). */
+/** Un talos-mcp what solo tiene que estar (no se arranca). */
 function talosMcp(carpeta: string): string {
   mkdirSync(join(carpeta, 'bin'), { recursive: true })
   const bin = join(carpeta, 'bin', 'talos-mcp')
@@ -27,7 +27,7 @@ async function abrirApartado(v: Page): Promise<void> {
 test('con un proyecto abierto: la orden con su raíz y su estado, un bloque por programa con su fuente, y se copia tal cual', async ({ carpeta }) => {
   const { proyecto, estado } = crearProyecto(join(carpeta, 'mi proyecto'), 'completo')
   const bin = talosMcp(carpeta)
-  const { app, ventana: v, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_MCP_BIN: bin, TALOS_VENTANA_DATOS: join(carpeta, 'datos') })
+  const { app, ventana: v, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_MCP_BIN: bin, TALOS_APP_DATA: join(carpeta, 'datos') })
   try {
     await esperarDibujo(v)
     await abrirApartado(v)
@@ -36,12 +36,12 @@ test('con un proyecto abierto: la orden con su raíz y su estado, un bloque por 
     await expect(apartado.locator('[data-no-cubre]')).toContainText('no los de TALOS')
     await expect(apartado.locator('[data-programa]')).toHaveCount(6)
     const cc = apartado.locator('[data-programa="claude-code"] pre')
-    await expect(cc).toContainText(`claude mcp add --env 'TALOS_ESTADO=${estado}' --transport stdio talos -- ${bin}`)
-    await expect(cc).toContainText(`--raiz '${proyecto}'`)
+    await expect(cc).toContainText(`claude mcp add --env 'TALOS_STATE=${estado}' --transport stdio talos -- ${bin}`)
+    await expect(cc).toContainText(`--root '${proyecto}'`)
     const cursor = JSON.parse((await apartado.locator('[data-programa="cursor"] pre').textContent())!) as { mcpServers: { talos: { command: string; args: string[]; env: Record<string, string> } } }
     expect(cursor.mcpServers.talos.command).toBe(bin)
-    expect(cursor.mcpServers.talos.args.slice(-2)).toEqual(['--raiz', proyecto])
-    expect(cursor.mcpServers.talos.env).toEqual({ TALOS_ESTADO: estado })
+    expect(cursor.mcpServers.talos.args.slice(-2)).toEqual(['--root', proyecto])
+    expect(cursor.mcpServers.talos.env).toEqual({ TALOS_STATE: estado })
     for (const id of ['claude-code', 'claude-desktop', 'codex', 'hermes', 'cursor', 'generico']) await expect(apartado.locator(`[data-programa="${id}"] .tu-agente__fuente`)).toContainText('https://')
     // Copiar: lo que queda en el portapapeles es el texto del bloque, entero.
     await app.evaluate(({ clipboard }) => clipboard.writeText('nada'))
@@ -65,7 +65,7 @@ test('con un proyecto abierto: la orden con su raíz y su estado, un bloque por 
 })
 
 test('sin proyecto abierto lo dice, y sin talos-mcp también', async ({ carpeta }) => {
-  const { app, ventana: v } = await lanzarApp(['--servidor', PEGA], { TALOS_MCP_BIN: join(carpeta, 'no-esta'), TALOS_VENTANA_DATOS: join(carpeta, 'datos') })
+  const { app, ventana: v } = await lanzarApp(['--server', PEGA], { TALOS_MCP_BIN: join(carpeta, 'no-esta'), TALOS_APP_DATA: join(carpeta, 'datos') })
   try {
     await abrirApartado(v)
     await expect(hoja(v).locator('[data-sin-conexion]')).toContainText('Abre un proyecto', { timeout: 30_000 })
@@ -73,7 +73,7 @@ test('sin proyecto abierto lo dice, y sin talos-mcp también', async ({ carpeta 
     await app.close()
   }
   const { proyecto, estado } = crearProyecto(join(carpeta, 'p'), 'completo')
-  const otra = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_MCP_BIN: join(carpeta, 'no-esta'), TALOS_VENTANA_DATOS: join(carpeta, 'datos') })
+  const otra = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { TALOS_MCP_BIN: join(carpeta, 'no-esta'), TALOS_APP_DATA: join(carpeta, 'datos') })
   try {
     await esperarDibujo(otra.ventana)
     await abrirApartado(otra.ventana)

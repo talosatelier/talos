@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-tornillo-al-borde): la rodilla sana con el muslo de 19 mm de ancho: frente_3 y frente_4 (en x = ±8) quedan
 a 1,5 mm del borde, menos de 1,5·d = 3 mm.
 
-Uso: python test_parts/aguanta_rodilla_tornillo_al_borde.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_tornillo_al_borde.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_tornillo_al_borde",
-    "que_prueba": "A screw less than 1.5·d from the edge of the part does not hold, by rule.",
-    "cotas": dict(R.cotas(PA.SANA), muslo_ancho_mm=19.0, borde_mm=1.5),
-    "caso": "rodilla-tornillo-al-borde",
+    "name": "aguanta_rodilla_tornillo_al_borde",
+    "what_it_tests": "A screw less than 1.5·d from the edge of the part does not hold, by rule.",
+    "upper_bounds": dict(R.cotas(PA.SANA), muslo_ancho_mm=19.0, borde_mm=1.5),
+    "case": "rodilla-tornillo-al-borde",
 }
 ESTRECHO = R.replace(PA.SANA, muslo_x=(-9.5, 9.5))
 

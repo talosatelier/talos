@@ -3,7 +3,7 @@
 02.08.02.61 no la lamina (sale con 156: «found slicing or export error for partplate 1») sin que lo cause ningún
 ajuste pedido.
 
-Uso: python test_parts/lamina_0_05.py --salida DIR"""
+Uso: python test_parts/lamina_0_05.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ LADO = 20.0
 ALTO = 0.05
 
 FICHA = {
-    "nombre": "lamina_0_05",
-    "que_prueba": "A part thinner than the first layer: the slicer produces no layer from it.",
-    "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
-    "caso": "lamina-mas-fina-que-una-capa",
+    "name": "lamina_0_05",
+    "what_it_tests": "A part thinner than the first layer: the slicer produces no layer from it.",
+    "upper_bounds": {"lado_mm": LADO, "height_mm": ALTO},
+    "case": "lamina-mas-fina-que-una-capa",
 }
 
 

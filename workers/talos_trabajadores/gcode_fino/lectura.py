@@ -54,18 +54,18 @@ def leer_laminado(ruta: Path, mostrar: str | None = None) -> dict:
         g = gb.decode("utf-8")
     except UnicodeDecodeError as e:
         raise NoEvaluable(f"the G-code of {ruta.name} is not UTF-8 text ({e})") from e
-    return {"ruta": ruta, "sha256": sha256(crudo), "gcode": g, "gcode_nombre": gs[0], "gcode_sha256": sha256(gb),
+    return {"path": ruta, "sha256": sha256(crudo), "gcode": g, "gcode_name": gs[0], "gcode_sha256": sha256(gb),
             "gcode_bytes": len(gb), "md5_3mf": md5,
-            "md5_coincide": None if md5 is None else md5.lower() == hashlib.md5(gb).hexdigest(),
-            "modelos": modelos, "ajustes_modelo": ajustes_modelo, "perfil_capas": perfil_capas}
+            "md5_matches": None if md5 is None else md5.lower() == hashlib.md5(gb).hexdigest(),
+            "modelos": modelos, "model_settings": ajustes_modelo, "layer_profile": perfil_capas}
 
 
 def objetos_placa(lam: dict, cab: dict) -> dict:
-    """{objeto: {etiqueta (identify_id del G-code), altura_capa}} de los objetos de la placa (model_settings.config).
+    """{objeto: {etiqueta (identify_id del G-code), layer_height}} de los objetos de la placa (model_settings.config).
     Varios objetos con distinta altura de capa (propia del objeto o perfil variable) → NoEvaluable: Bambu Studio
     intercala sus capas y la cabecera «; LAYER_HEIGHT:» de cada capa deja de ser la de cada pieza (medido: 0,0099 en
     una capa de 0,17)."""
-    ms = lam["ajustes_modelo"]
+    ms = lam["model_settings"]
     inst = re.findall(r'<model_instance>\s*<metadata key="object_id" value="(\d+)"/>.*?'
                       r'<metadata key="identify_id" value="(\d+)"/>', ms, re.S)
     alto = {}
@@ -74,15 +74,15 @@ def objetos_placa(lam: dict, cab: dict) -> dict:
         mh = re.search(r'<metadata key="layer_height" value="([^"]+)"', cab_obj)
         alto[mo.group(1)] = float(mh.group(1)) if mh else None
     glob = _mm(cab, "layer_height", None)
-    out = {o: {"etiqueta": e, "altura_capa": alto.get(o) or glob} for o, e in inst}
+    out = {o: {"label": e, "layer_height": alto.get(o) or glob} for o, e in inst}
     if len(out) > 1:
-        alturas = sorted({v["altura_capa"] for v in out.values()}, key=lambda x: (x is None, x))
+        alturas = sorted({v["layer_height"] for v in out.values()}, key=lambda x: (x is None, x))
         if len(alturas) > 1:
             raise NoEvaluable("different layer height per object (" + ", ".join(
-                f"object {o}: {v['altura_capa']}" for o, v in out.items()) + "): not supported yet (the layers "
+                f"object {o}: {v['layer_height']}" for o, v in out.items()) + "): not supported yet (the layers "
                                                                              "interleave and “; LAYER_HEIGHT:” is no "
                                                                              "longer that of each part)")
-        if lam.get("perfil_capas") and lam["perfil_capas"].strip():
+        if lam.get("layer_profile") and lam["layer_profile"].strip():
             raise NoEvaluable(f"variable layer height profile with {len(out)} objects on the plate: not supported "
                               "yet (the layers interleave)")
     return out
@@ -94,8 +94,8 @@ _META = re.compile(r'<metadata key="([^"]+)" value="([^"]*)"\s*/>')
 def ajustes_de_la_pieza(cab: dict, ajustes_modelo: str) -> tuple:
     """Los ajustes que se aplicaron a la pieza: la cabecera del G-code (`cab`, los globales) con lo que la placa y los
     objetos del 3MF laminado (Metadata/model_settings.config) ponen por encima, el objeto después de la placa. Solo
-    cuentan las claves que también están en la cabecera. (ajustes, {"fuentes": {clave: "objeto" | "placa"},
-    "dudosas": {clave: motivo}}).
+    cuentan las claves que también están en la cabecera. (ajustes, {"sources": {clave: "object" | "plate"},
+    "doubtful": {clave: motivo}}).
 
     Medido con Bambu Studio 02.08.02.61 (revisión C7-R, 30-11-2026): un objeto con wall_loops 6 y relleno 0 % deja la
     cabecera en 2 y 15 % (el G-code es el mismo que con esos valores globales). Lo que no se puede resolver con
@@ -108,7 +108,7 @@ def ajustes_de_la_pieza(cab: dict, ajustes_modelo: str) -> tuple:
     if m:
         for k, v in _META.findall(re.sub(r"<model_instance>.*?</model_instance>", "", m.group(1), flags=re.S)):
             if k in cab:
-                out[k], fuentes[k] = html.unescape(v), "placa"
+                out[k], fuentes[k] = html.unescape(v), "plate"
     objetos = []
     for mo in re.finditer(r"<object [^>]*>(.*?)</object>", ajustes_modelo, re.S):
         cuerpo = mo.group(1)
@@ -126,11 +126,11 @@ def ajustes_de_la_pieza(cab: dict, ajustes_modelo: str) -> tuple:
             dudosas.setdefault(k, "the objects on the plate have different values for it (" + ", ".join(
                 str(o.get(k, "that of the plate or the header")) for o in objetos) + ")")
         else:
-            out[k], fuentes[k] = valores.pop(), "objeto"
+            out[k], fuentes[k] = valores.pop(), "object"
     for k in dudosas:
         out[k] = ""
         fuentes.pop(k, None)
-    return out, {"fuentes": fuentes, "dudosas": dudosas}
+    return out, {"sources": fuentes, "doubtful": dudosas}
 
 
 def anotar_objetos(g: str) -> tuple:
@@ -351,14 +351,14 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
     extrusión, o con algo que no es soporte, se queda. Sin balsa, una capa de solo soporte por debajo de la primera de
     pieza se queda (la pieza tiene que apoyar en z = 0). Cada capa que queda lleva `z_gcode` (la del G-code) si se
     movió o se le cambió el alto; las que no se tocan quedan iguales.
-    info = {"balsa": [n…], "solo_soporte": [n…], "suelo_pieza_gcode_mm": z del suelo de la pieza en el G-code}."""
+    info = {"raft": [n…], "support_only": [n…], "part_floor_gcode_mm": z del suelo de la pieza en el G-code}."""
     try:
         balsa = int(float(str(cab.get("raft_layers") or "0").strip()))
     except ValueError as e:
         raise NoEvaluable(f"unreadable raft_layers in the header (“{cab.get('raft_layers')}”)") from e
     if altos is None:
         altos = {c["z"]: {t: c["h"] for t in tipos.get(c["z"], set())} for c in capas}
-    info = {"balsa": [], "solo_soporte": [], "suelo_pieza_gcode_mm": 0.0}
+    info = {"raft": [], "support_only": [], "part_floor_gcode_mm": 0.0}
 
     def solo_soporte(c):
         t = tipos.get(c["z"], set())
@@ -397,8 +397,8 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
                 f"not match the top layer of the raft + raft_contact_distance ({contacto:g}); layers that could be "
                 f"the top one of a raft of {balsa}: {', '.join(f'{c:g}' for c in cimas) or 'none'}: there is no way "
                 "to know where the part starts")
-        info["balsa"] = [c["n"] for c in capas[:i0]]
-        info["suelo_pieza_gcode_mm"] = suelo
+        info["raft"] = [c["n"] for c in capas[:i0]]
+        info["part_floor_gcode_mm"] = suelo
         previas, abajo = [], None
     else:
         previas, abajo = list(capas[:i0]), None
@@ -406,7 +406,7 @@ def capas_de_pieza(capas: list, tipos: dict, cab: dict, altos: dict | None = Non
     saltada = i0 > 0
     for c in capas[i0:]:
         if solo_soporte(c):
-            info["solo_soporte"].append(c["n"])
+            info["support_only"].append(c["n"])
             saltada = True
             continue
         if saltada or suelo:

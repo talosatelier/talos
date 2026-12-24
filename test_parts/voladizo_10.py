@@ -3,7 +3,7 @@
 soporte activado, Bambu Studio pone soporte bajo el voladizo (y, con planchado de soporte, «; FEATURE: Support
 ironing»).
 
-Uso: python test_parts/voladizo_10.py --salida DIR"""
+Uso: python test_parts/voladizo_10.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ GROSOR_TECHO = 1.0
 LARGO = 10.0
 
 FICHA = {
-    "nombre": "voladizo_10",
-    "que_prueba": "A roof that sticks out 10 mm from its column with nothing below: with support enabled, it gets "
+    "name": "voladizo_10",
+    "what_it_tests": "A roof that sticks out 10 mm from its column with nothing below: with support enabled, it gets "
                   "support.",
-    "cotas": {"voladizo_mm": VOLADIZO, "alto_bajo_voladizo_mm": ALTO_COLUMNA, "alto_mm": ALTO_COLUMNA + GROSOR_TECHO,
-              "largo_mm": LARGO},
-    "caso": "planchado-de-soporte",
+    "upper_bounds": {"voladizo_mm": VOLADIZO, "alto_bajo_voladizo_mm": ALTO_COLUMNA, "height_mm": ALTO_COLUMNA + GROSOR_TECHO,
+              "length_mm": LARGO},
+    "case": "planchado-de-soporte",
 }
 
 
