@@ -22,7 +22,7 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
   "threads":     ["M2", "M2.5", "M3"],
   "library":     [{"id": "servo_bracket", "name": {"en": "", "es": ""}, "subsystem": "servo_mounts", "description": {"en": "", "es": ""},
                    "params": [{"id": "thickness", "name": {"en": "", "es": ""}, "unit": "mm", "default": 4, "min": 3, "max": 12, "step": 0.5}],
-                   "material": "al6061", "difficulty": 1, "needs": "router3", "minutes": 12.5,
+                   "material": "al6061", "holding": null, "difficulty": 1, "needs": "router3", "minutes": 12.5,
                    "critical": [{"en": "", "es": ""}], "thumb": {}}],
   "programs":    {"camotics": {"available": false, "version": null, "why": {"en": "", "es": ""}},
                   "freecad":  {"available": false, "version": null, "why": {"en": "", "es": ""}}}
@@ -31,7 +31,8 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 
 - `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
   `plates`, `gears`, `pulleys`, `covers`. `unit` of a parameter: `"mm"`, or null if it is a count (teeth).
-  `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `thumb`: a
+  `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `holding`: how the part
+  has to be held if flat jaws do not do (`tabs`), or null, as the person likes. `thumb`: a
   drawing (below) of at most 6 KB, without texts.
 
 ## `hacer --proyecto FOLDER --request JSON [--preview FOLDER]`
@@ -55,8 +56,9 @@ Codes of `fallo`: `peticion_mala`, `part_unreadable`, `part_changed` (it is not 
 that one in its language, and `texto` if it is missing.
 
 Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, `leftover`, `shank_hit` (or its holder),
-`fixture_hit`, `too_deep`, `out_of_travel`, `plunge`, `falls_fast`, `stock_differs`, `tabs_left`, `shank_unknown`, `holder_unknown`; from
-the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way_in`, `held_below`, `not_through`, `not_spotted`, `cone_left`, `clamp_in_the_way`,
+`fixture_hit`, `too_deep`, `out_of_travel`, `plunge` (also more steeply than the ramp of the plan, and a tap or a reamer without its hole),
+`falls_fast`, `deeper_than_ap` (a pass cuts deeper than the `ap_mm` of its step), `grip_gone` (a jaw or a clamp has nothing left to hold),
+`loose_piece`, `stock_differs`, `tabs_left`, `shank_unknown`, `holder_unknown`; from the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way_in`, `held_below`, `not_through`, `not_spotted`, `cone_left`, `clamp_in_the_way`,
 `something_in_the_way`, `nothing_to_cut`, `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
 `gcode_differs` and those of the linter. The window shows their text and never decides by a code it does not know: it goes by `level`.
 
@@ -64,6 +66,15 @@ A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `g
 with a notice of level `error`, of the plan or of a step: what the simulation of the material does not see, such as being held by a thin
 wall or asking for more power than the spindle has. `simulation.ok` is only about the simulation: whoever gives files looks at `blocked`.
 `fallo` is for when there is no plan to show.
+
+Codes of `notices` about how the part is held: `thin_grip`, `round_outline` (both may be `error`), `short_grip`, `hollow_grip`, `no_rest`,
+`low_grip`. They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of
+`keepout` are the jaws, and those after them, if any, the blocks that go beside a thin wall and that the person has to have ready: `clamping`
+says their size. `outline_too_narrow`: the tool that cuts the part out does not get into some places of the outline.
+
+Codes of the `notices` of a step: `over_power` (an `error` if it asks for more than the whole spindle, a `warning` if for more than what
+reaches the tool), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
+spindle turns back), `dangerous_value` (a value set by hand, outside what is published).
 
 The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
 

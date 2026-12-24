@@ -415,8 +415,9 @@
       ]
     },
     "safety": {
-      "description": "The check list the person ticks before getting the files.",
+      "description": "The check list the person ticks before getting the files. Without it there is no plan: each line has its own id.",
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -1198,6 +1199,7 @@
           "minimum": 0
         },
         "keepout": {
+          "description": "Boxes the tool must not touch: [x0, y0, z0, x1, y1, z1], frame of the setup. In jaws (grip_mm over 0), the two jaws and then the blocks beside a thin wall, if any; on a sheet, the clamps or the screws.",
           "type": "array",
           "items": {
             "type": "array",
