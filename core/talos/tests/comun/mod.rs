@@ -490,6 +490,18 @@ pub fn escribir_ejecutable(ruta: &Path, contenido: &str) {
     );
 }
 
+/// Copies a program that is going to be run, as `escribir_ejecutable`: another process writes it. For where a hard link is
+/// no good (another file system, or a program of the system).
+pub fn copy_executable(from: &Path, to: &Path) {
+    let status = Command::new("cp").arg("--").arg(from).arg(to).status();
+    assert!(
+        status.expect("cp does not start").success(),
+        "{} could not be copied to {}",
+        from.display(),
+        to.display()
+    );
+}
+
 /// Un umbral de tiempo de «tiene que ser rápido», multiplicado por `TALOS_TESTS_TIME_FACTOR` (un número ≥ 1; sin la
 /// variable, 1). El CI la pone a 5: un corredor compartido va varias veces más lento que un portátil. Un valor que no
 /// sea un número ≥ 1 hace fallar la prueba, no se ignora. No vale para topes de espera de un bucle ni para los plazos

@@ -167,10 +167,12 @@ fn el_trabajo_sobrevive_a_sigkill_de_quien_lo_lanzo_y_de_su_grupo() {
     let cgroup = std::fs::read_to_string(&grupo_lanzador).unwrap();
     let cgroup = format!("/sys/fs/cgroup{}", cgroup.trim().trim_start_matches("0::"));
 
-    // Muere el grupo de procesos de quien lanzó y todo su grupo de control.
+    // The whole control group of whoever launched it dies, and its process group. In this order: the control group is
+    // there for sure while its shell is alive, and once empty systemd removes it at any moment; the process group is
+    // there until `wait`.
+    std::fs::write(format!("{cgroup}/cgroup.kill"), "1").unwrap();
     let pgid = hijo.id() as i32;
     matar(-pgid, libc::SIGKILL);
-    std::fs::write(format!("{cgroup}/cgroup.kill"), "1").unwrap();
     let _ = hijo.wait();
     let antes = b.talos(&["status", &id]);
     assert_eq!(
