@@ -1,5 +1,5 @@
-"""Volume, centre, inertia and area of solids with free-form faces (NURBS), against the formula of each shape and not
-against what OCCT returns. OCCT's own integration, without a precision, gives a NURBS cylinder 0.86 % too much volume; with
+"""Volume, centre, inertia and area of solids with free-form faces (NURBS) or edges, against the formula of each shape and
+not against what OCCT returns. OCCT's own integration, without a precision, gives a NURBS cylinder 0.86 % too much volume; with
 a precision of 1e-6, an extruded B-spline profile 2.9 % too little, and it reports an error of 1e-16 (D-387)."""
 
 from __future__ import annotations
@@ -70,8 +70,14 @@ def wavy_slab(n: int, side: float = 40.0, thick: float = 30.0) -> tuple:
     return BRepPrimAPI_MakePrism(face, gp_Vec(0, 0, -thick)).Shape(), side * side * thick, [side / 2, side / 2, mean - thick / 2]
 
 
+def half_a_torus(big: float, small: float):
+    """What is left of a torus under a plane through its centre, tilted 20°: by symmetry, half."""
+    above = cq.Solid.makeBox(100, 100, 100, V(-50, -50, 0)).moved(cq.Location(V(), V(1, 0, 0), 20))
+    return cq.Solid.makeTorus(big, small).cut(above)
+
+
 def known() -> dict:
-    """name → (shape, volume, centre, inertia / volume or None, area or None)"""
+    """name → (shape, volume, centre, inertia / volume, area), None where there is no formula at hand"""
     r, h = 12.0, 20.0
     cylinder = (math.pi * r * r * h, [0, 0, h / 2], np.diag([(3 * r * r + h * h) / 12] * 2 + [r * r / 2]),
                 2 * math.pi * r * (r + h))
@@ -80,6 +86,7 @@ def known() -> dict:
     cx, cy = m[1] / m[0], m[2] / m[0]
     xx, yy, xy, zz = m[3] / m[0] - cx * cx, m[4] / m[0] - cy * cy, m[5] / m[0] - cx * cy, h * h / 12
     box, drill = cq.Solid.makeBox(40, 40, 10, V(-20, -20, 0)), cq.Solid.makeCylinder(8, 30, V(0, 0, -10))
+    drilled = math.pi * 640
     slab, slab_volume, slab_centre = wavy_slab(6)
     return {
         "NURBS cylinder": (nurbs(cq.Solid.makeCylinder(r, h)), *cylinder),
@@ -95,8 +102,11 @@ def known() -> dict:
                             np.array([[yy + zz, -xy, 0], [-xy, xx + zz, 0], [0, 0, xx + yy]]), None),
         "revolved spline": (cq.Solid.revolve(wire, [], 360, V(), V(0, 1, 0)).wrapped, 2 * math.pi * m[1],
                             [0, m[5] / m[1], 0], None, None),
-        "box with a NURBS hole": (box.cut(cq.Shape.cast(nurbs(drill))).wrapped, 16000 - math.pi * 640, [0, 0, 5], None,
+        "box with a NURBS hole": (box.cut(cq.Shape.cast(nurbs(drill))).wrapped, 16000 - drilled, [0, 0, 5],
+                                 (np.diag([1700, 1700, 3200]) * 16000 - np.diag([292, 292, 384]) * drilled)
+                                 / 12 / (16000 - drilled),
                                   2 * (1600 - math.pi * 64) + 1600 + math.pi * 160),
+        "torus cut by a tilted plane": (half_a_torus(big, small).wrapped, math.pi ** 2 * big * small ** 2, None, None, None),
         "wavy slab": (slab, slab_volume, slab_centre, None, None),
     }
 
@@ -106,8 +116,9 @@ class KnownSolids(unittest.TestCase):
         for name, (shape, volume, centre, inertia, area) in known().items():
             with self.subTest(name):
                 got = MP.mass_properties(shape, area=True)
-                self.assertAlmostEqual(got.volume / volume, 1, delta=RELATIVE)
-                np.testing.assert_allclose(got.center, centre, atol=1e-7)
+                self.assertAlmostEqual(got.volume / volume, 1, delta=10 * RELATIVE if "cut" in name else RELATIVE)
+                if centre is not None:
+                    np.testing.assert_allclose(got.center, centre, atol=1e-7)
                 if inertia is not None:
                     np.testing.assert_allclose(got.inertia / got.volume, inertia, atol=RELATIVE * np.abs(inertia).max())
                 if area is not None:
@@ -156,6 +167,18 @@ class KnownSolids(unittest.TestCase):
         self.assertEqual(cq.Shape.cast(solid).Edges(), [])
         self.assertAlmostEqual(abs(MP.mass_properties(solid).volume) / volume, 1, delta=RELATIVE)
 
+    def test_a_face_that_crosses_the_seam_of_a_periodic_surface(self):
+        """In each direction, one face from before the seam to after it measures the same as its two halves."""
+        shape = known()["NURBS torus (periodic)"][0]
+        surface = BRep_Tool.Surface_s(cq.Shape.cast(shape).Faces()[0].wrapped)
+        turn = 2 * math.pi
+
+        def area(u0, u1, v0, v1) -> float:
+            return MP.mass_properties(BRepBuilderAPI_MakeFace(surface, u0, u1, v0, v1, 1e-7).Face(), area=True).area
+        for whole, halves in (((5, 8, 1, 3), ((5, turn, 1, 3), (0, 8 - turn, 1, 3))),
+                              ((1, 3, 4, 7), ((1, 3, 4, turn), (1, 3, 0, 7 - turn)))):
+            self.assertAlmostEqual(area(*whole) / sum(area(*h) for h in halves), 1, delta=RELATIVE)
+
     def test_two_solids_in_a_compound_add_up(self):
         shape, volume, *_ = known()["NURBS cylinder"]
         other = cq.Shape.cast(shape).moved(cq.Location(V(50, 0, 0)))
@@ -164,14 +187,16 @@ class KnownSolids(unittest.TestCase):
         np.testing.assert_allclose(got.center, [25, 0, 10], atol=1e-7)
 
 
-class WithoutFreeFaces(unittest.TestCase):
-    """What has only planes, cylinders, cones, spheres and tori was right: it does not change by one bit."""
+class WithNothingToApproximate(unittest.TestCase):
+    """What has only planes, cylinders, cones, spheres and tori, with lines, circles and ellipses between them, was right: it
+    does not change by one bit."""
 
     def test_the_numbers_are_the_ones_from_before(self):
-        crossed = cq.Solid.makeCylinder(10, 40, V(0, 0, -20)).cut(cq.Solid.makeCylinder(4, 60, V(-30, 0, 0), V(1, 0, 0)))
+        tilted = cq.Solid.makeBox(50, 50, 50, V(-25, -25, 0)).moved(cq.Location(V(0, 0, 20), V(1, 0, 0), 35))
+        oblique = cq.Solid.makeCylinder(10, 40).cut(tilted)
         rounded = cq.Workplane().box(30, 20, 10).edges("|Z").fillet(3).faces(">Z").workplane().hole(5).val()
         empty = cq.Compound.makeCompound([])
-        for shape in (crossed, rounded, cq.Solid.makeTorus(20, 6), cq.Solid.makeCone(12, 3, 20), empty):
+        for shape in (oblique, rounded, cq.Solid.makeTorus(20, 6), cq.Solid.makeCone(12, 3, 20), empty):
             g, s = GProp_GProps(), GProp_GProps()
             BRepGProp.VolumeProperties_s(shape.wrapped, g)
             BRepGProp.SurfaceProperties_s(shape.wrapped, s)

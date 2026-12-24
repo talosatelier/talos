@@ -1,16 +1,16 @@
 """Volume, centre of mass, inertia and area of an OCCT shape. It is the only place where they are computed: `measure`, `fits`,
 `simulate` and `export` all come here.
 
-If the shape has only planes, cylinders, cones, spheres and tori, OCCT computes them (`BRepGProp`), and it is right (the worst
-seen, a cylinder with a hole across it, is 2e-5 % off). With a free-form face (NURBS, extruded, revolved or offset curve), or an
-edge that is a rational B-spline, it is not, and asking it for a precision does not fix it. Measured on 24-12-2026: without a
-precision, a NURBS cylinder comes out with 0.86 % too much volume; with 1e-6, an extruded B-spline profile loses 2.9 % of its
-volume and OCCT says that its error is 1e-16 (D-387).
+OCCT computes them (`BRepGProp`), and it is right, if every face is a plane, a cylinder, a cone, a sphere or a torus and every
+edge a line, a circle or an ellipse. With any other face or edge it can be wrong, it does not say so, and asking it for a
+precision does not fix it. Measured on 24-12-2026: a NURBS cylinder comes out with 0.86 % too much volume, and a torus cut by a
+tilted plane, 0.24 %; with a precision of 1e-6, an extruded B-spline profile loses 2.9 % and OCCT says that its error is 1e-16
+(D-387).
 
-Those shapes are integrated here, face by face. The divergence theorem takes the volume to the faces, and Green's theorem
-takes each face to its edges in the (u, v) plane: ∫∫ f du dv = ∮ (∫ f du) dv. Both integrals are cut where the surface or the
-edge changes from one polynomial to another (its knots) and go with Gauss points of two orders; where the two do not agree,
-the piece is halved."""
+The faces that OCCT can get wrong are integrated here, and the others of the same shape are still OCCT's. The divergence
+theorem takes the volume to the faces, and Green's theorem takes each face to its edges in the (u, v) plane:
+∫∫ f du dv = ∮ (∫ f du) dv. Both integrals are cut where the surface or the edge changes from one polynomial to another (its
+knots) and go with Gauss points of two orders; where the two do not agree, the piece is halved."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Curve2d, BRepAdaptor_Surface
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-from OCP.BRepGProp import BRepGProp
+from OCP.BRepGProp import BRepGProp, BRepGProp_Domain, BRepGProp_Face, BRepGProp_Vinert
 from OCP.BRepTools import BRepTools
 from OCP.Geom import Geom_BSplineSurface
-from OCP.GeomAbs import (GeomAbs_BezierCurve, GeomAbs_BSplineCurve, GeomAbs_BSplineSurface, GeomAbs_CN, GeomAbs_Cone,
-                         GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus)
+from OCP.GeomAbs import (GeomAbs_BSplineSurface, GeomAbs_Circle, GeomAbs_CN, GeomAbs_Cone, GeomAbs_Cylinder,
+                         GeomAbs_Ellipse, GeomAbs_Line, GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus)
 from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec, gp_Vec2d
 from OCP.GProp import GProp_GProps
 from OCP.TColStd import TColStd_Array1OfReal
@@ -34,7 +34,8 @@ from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_FORWARD, TopAbs_REVERSED
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS
 
-EXACT_IN_OCCT = {GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Cone, GeomAbs_Sphere, GeomAbs_Torus}
+EXACT_SURFACES = {GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Cone, GeomAbs_Sphere, GeomAbs_Torus}
+EXACT_EDGES = {GeomAbs_Line, GeomAbs_Circle, GeomAbs_Ellipse}
 ORDERS = 8, 12                          # Gauss points of the two integrals of each piece
 TOLERANCE = 1e-10                       # how much they may differ, over the shape's diagonal to the power of each integral
 HALVINGS = 8                            # at most; with the last one, what comes out is taken
@@ -52,8 +53,8 @@ class MassProperties:
 
 
 def mass_properties(shape, area: bool = False) -> MassProperties:
-    if _has_free_form(shape):
-        return _integrated(shape)
+    if not all(_is_exact_in_occt(f) for f in _each(shape, TopAbs_FACE, TopoDS.Face_s)):
+        return _by_faces(shape)
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(shape, g)
     c, m = g.CentreOfMass(), g.MatrixOfInertia()
@@ -71,25 +72,16 @@ def _each(shape, kind, cast):
         e.Next()
 
 
-def _has_free_form(shape) -> bool:
-    if any(BRepAdaptor_Surface(f, False).GetType() not in EXACT_IN_OCCT for f in _each(shape, TopAbs_FACE, TopoDS.Face_s)):
-        return True
-    return any(_is_rational(e) for e in _each(shape, TopAbs_EDGE, TopoDS.Edge_s))
-
-
-def _is_rational(edge) -> bool:
-    if BRep_Tool.Degenerated_s(edge):
-        return False
-    c = BRepAdaptor_Curve(edge)
-    kind = c.GetType()
-    return (kind == GeomAbs_BSplineCurve and c.BSpline().IsRational()) or (
-        kind == GeomAbs_BezierCurve and c.Bezier().IsRational())
+def _is_exact_in_occt(face) -> bool:
+    return (BRepAdaptor_Surface(face, False).GetType() in EXACT_SURFACES
+            and all(BRepAdaptor_Curve(e).GetType() in EXACT_EDGES for e in _each(face, TopAbs_EDGE, TopoDS.Edge_s)
+                    if not BRep_Tool.Degenerated_s(e)))
 
 
 # ------------------------------------------------------------------------------------------------------------------
 # The integral over the faces
 # ------------------------------------------------------------------------------------------------------------------
-def _integrated(shape) -> MassProperties:
+def _by_faces(shape) -> MassProperties:
     box = Bnd_Box()
     BRepBndLib.Add_s(shape, box, False)
     corners = np.array(box.Get()).reshape(2, 3)
@@ -98,12 +90,27 @@ def _integrated(shape) -> MassProperties:
     total = np.zeros(len(allowed))
     for face in _each(shape, TopAbs_FACE, TopoDS.Face_s):
         if (sign := SIGN.get(face.Orientation())) is not None:
-            of_face = _face(TopoDS.Face_s(face.Oriented(TopAbs_FORWARD)), middle, allowed)
-            total += np.r_[abs(of_face[0]), sign * of_face[1:]]
+            if _is_exact_in_occt(face):
+                total += _face_of_occt(face, middle)
+            else:
+                of_face = _face(TopoDS.Face_s(face.Oriented(TopAbs_FORWARD)), middle, allowed)
+                total += np.r_[abs(of_face[0]), sign * of_face[1:]]
     area, volume, first, (xx, yy, zz, xy, xz, yz) = total[0], total[1], total[2:5], total[5:]
     center = first / volume if volume else np.zeros(3)
     second = np.array([[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]]) - volume * np.outer(center, center)
     return MassProperties(float(volume), center + middle, np.trace(second) * np.eye(3) - second, float(area))
+
+
+def _face_of_occt(face, middle) -> np.ndarray:
+    """The same as `_face`, computed by OCCT (which already looks at the orientation of the face)."""
+    point, surface, g = gp_Pnt(*middle.tolist()), BRepGProp_Face(face), GProp_GProps()
+    v = BRepGProp_Vinert(surface, BRepGProp_Domain(face), point, point)
+    BRepGProp.SurfaceProperties_s(face, g)
+    volume, c, m = v.Mass(), v.CentreOfMass(), v.MatrixOfInertia()
+    c = _xyz(c) - middle
+    about = np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)])
+    second = np.trace(about) / 2 * np.eye(3) - about + volume * np.outer(c, c)
+    return np.r_[g.Mass(), volume, volume * c, second[[0, 1, 2, 0, 0, 1], [0, 1, 2, 1, 2, 2]]]
 
 
 def _face(face, middle, allowed) -> np.ndarray:
