@@ -1,7 +1,7 @@
 {
   "format": "talos-command/1",
   "name": "simulate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Checks that each joint's actuator holds the assembly still in its worst pose; it does not simulate movement. It writes the MJCF (masses from `measure`, datasheets and screws), checks that MuJoCo loads it, finds each worst pose with `mj_inverse` and writes each cut's loads to a file with a fingerprint (`talos-loads/1`) for `holds`. The actuator's body goes with the side in `actuator_body_on`.",
   "flags": {
     "read_only": true,

@@ -91,6 +91,13 @@ test('la conexión: sin proyecto no hay; empaquetada, la copia de preparar (no l
     assert.deepEqual(pack, { ok: { orden: join(bin, 'talos-mcp'), args: ['--root', '/p'], env: { TALOS_STATE: '/e' }, proyecto: '/p' } })
     const otra = conexionParaFuera({ ...base, empaquetada: true, env: { TALOS_DATA: join(raiz, 'otra') } })
     assert.ok('error' in otra, 'TALOS_DATA manda, como en preparar')
+    // With another data folder, `talos-mcp` finds what `talos setup` left only if it is told: the other agent does not have the app's variables.
+    const other = join(raiz, 'otra', 'bin')
+    mkdirSync(other, { recursive: true })
+    writeFileSync(join(other, 'talos-mcp'), '#!/bin/sh\n')
+    chmodSync(join(other, 'talos-mcp'), 0o755)
+    const moved = conexionParaFuera({ ...base, empaquetada: true, env: { TALOS_DATA: join(raiz, 'otra') } })
+    assert.deepEqual(moved, { ok: { orden: join(other, 'talos-mcp'), args: ['--root', '/p'], env: { TALOS_STATE: '/e', TALOS_DATA: join(raiz, 'otra') }, proyecto: '/p' } })
   } finally {
     rmSync(raiz, { recursive: true, force: true })
   }

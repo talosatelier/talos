@@ -18,12 +18,10 @@ from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import (BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex,
                                 BRepBuilderAPI_MakeWire)
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.BRepGProp import BRepGProp
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
 from OCP.Extrema import Extrema_ExtFlag_MIN
 from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cylinder
 from OCP.gp import gp_Ax1, gp_Ax2, gp_Ax3, gp_Circ, gp_Dir, gp_Lin, gp_Pln, gp_Pnt, gp_Trsf, gp_Vec
-from OCP.GProp import GProp_GProps
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_SOLID, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
@@ -31,6 +29,7 @@ from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 from ..comun.ficha import colocar
+from ..comun.mass_properties import mass_properties
 
 DECIMALES = 6
 
@@ -210,16 +209,11 @@ def caja_exacta(forma) -> tuple:
 
 
 def volumen(forma) -> float:
-    g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(forma, g)
-    return g.Mass()
+    return mass_properties(forma).volume
 
 
 def centro(forma) -> np.ndarray:
-    g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(forma, g)
-    c = g.CentreOfMass()
-    return np.array([c.X(), c.Y(), c.Z()])
+    return mass_properties(forma).center
 
 
 def comun(a, b, caja_a: Bnd_Box | None = None, caja_b: Bnd_Box | None = None) -> float:

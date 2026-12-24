@@ -334,15 +334,10 @@ def _bloqueos(c: dict, fichas: dict, pedida: float | None) -> tuple:
 # Masas
 # ------------------------------------------------------------------------------------------------------------------
 def _propiedades_de_formas(ficha: dict) -> dict:
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from ..comun.mass_properties import mass_properties
 
-    forma = _unir(list(solidos_de_ficha(ficha).values()))
-    g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(forma, g)
-    v, c, m = g.Mass(), g.CentreOfMass(), g.MatrixOfInertia()
-    return {"volume_mm3": v, "center_mm": [c.X(), c.Y(), c.Z()],
-            "inertia_per_mass_mm2": [[m.Value(i, j) / v for j in (1, 2, 3)] for i in (1, 2, 3)]}
+    g = mass_properties(_unir(list(solidos_de_ficha(ficha).values())))
+    return {"volume_mm3": g.volume, "center_mm": g.center.tolist(), "inertia_per_mass_mm2": (g.inertia / g.volume).tolist()}
 
 
 def _masas(L: Lectura) -> list:

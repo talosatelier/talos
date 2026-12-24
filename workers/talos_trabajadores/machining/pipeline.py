@@ -13,16 +13,13 @@ from pathlib import Path
 import numpy as np
 from manifold3d import Manifold
 from OCP.BRep import BRep_Tool
-from OCP.BRepGProp import BRepGProp
 from OCP.GeomLib import GeomLib_IsPlanarSurface
-from OCP.GProp import GProp_GProps
 
 from . import VERSION, camotics, cutting, drawing, features, part, planner, post, setups, sheet, simulate, toolpath
 from .model import Check, PartRef, Request, Text, to_json
 
 FORMAT, INSPECT_FORMAT = "talos-machining-plan/1", "talos-machining-inspect/1"
 BOX, EXACT = 0.02, 1e-5          # mm the box of the mesh may stray, which is twice what its points may; and, of the volume, what is rounding
-PRECISE = 1e-6           # of the volume: without asking for it, OCCT is out by 0.9 % on a round part drawn with free-form faces
 CHANGE_MIN = {"manual": 4.0, "atc": 0.2, "none": 0.0}      # ours, not measured: the plan says so
 NOT_COVERED = (
     ("What the machine is really like: how stiff it is, its play, how much the tool runs out. The figures are a start, not a promise.",
@@ -123,14 +120,13 @@ def _another(solid: Manifold, shape, found) -> list:
     and its volume against the exact ones of the solid. A chord leaves out, or puts in, two thirds of how far it strays, and only on what is
     curved."""
     import cadquery as cq
-    shape, props = getattr(shape, "wrapped", shape), GProp_GProps()
-    BRepGProp.VolumeProperties_s(shape, props, PRECISE)
+    shape = getattr(shape, "wrapped", shape)
     low, high = np.reshape(solid.bounding_box(), (2, 3))
     box = float(max(np.abs(low - found.box_min).max(), np.abs(high - found.box_max).max()))
     faces = cq.Shape.cast(shape).Faces()
     curved = sum(f.Area() for f in faces if not GeomLib_IsPlanarSurface(BRep_Tool.Surface_s(f.wrapped), 1e-4).IsPlanar())
-    volume = abs(solid.volume() - props.Mass())
-    if box <= BOX and volume <= part.TOLERANCE * curved * 2 / 3 + EXACT * props.Mass():
+    volume = abs(solid.volume() - found.volume_mm3)
+    if box <= BOX and volume <= part.TOLERANCE * curved * 2 / 3 + EXACT * found.volume_mm3:
         return []
     return [Check("mesh_differs", "error", cutting.text(
         "TALOS has not read this part well: the mesh it works with differs from it by {v} mm³, and by {b} mm in its size, so the simulation "

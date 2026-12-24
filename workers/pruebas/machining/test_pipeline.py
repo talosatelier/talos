@@ -215,10 +215,14 @@ class AnotherPart(unittest.TestCase):
                 self.assertEqual(pipeline._another(part.manifold(solid), solid, features.find(solid)), [])
 
     def test_a_round_part_exported_with_free_form_faces_is_the_same_part(self):
-        """OCCT gets its volume wrong by 0.9 % unless it is asked for a precision: the mesh was right, and the plan was left without files."""
+        """OCCT gets its volume wrong by 0.9 %: the mesh was right, and the plan was left without files. Asking it for a precision made it worse
+        with a spline outline, by 8.5 % (D-387)."""
         import cadquery as cq
+        turns = [2 * math.pi * i / 16 for i in range(16)]
+        lobes = [(30 * math.cos(t) * (1 + 0.15 * math.cos(3 * t)), 20 * math.sin(t) * (1 + 0.15 * math.cos(3 * t))) for t in turns]
         for name, shape in (("roller", cq.Workplane().circle(12).extrude(20)), ("pin", cq.Workplane().circle(4).extrude(10)),
-                            ("disc", cq.Workplane().circle(30).extrude(10)), ("ball", cq.Workplane().sphere(8))):
+                            ("disc", cq.Workplane().circle(30).extrude(10)), ("ball", cq.Workplane().sphere(8)),
+                            ("spline outline", cq.Workplane().spline(lobes, periodic=True).close().extrude(8))):
             with self.subTest(name):
                 solid = free_form(shape.val().wrapped)
                 found, mesh = features.find(solid), part.manifold(solid)
