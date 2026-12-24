@@ -10,12 +10,25 @@ import { conDelante, type Programas } from './programas.ts'
 import type { EnDisco } from './proyectos.ts'
 import { t, type ClaveSimple } from '../src/idioma/idioma.ts'
 
+/** What the person has to do something about, by its path. */
+export interface LeftToDo {
+  /** What was a link, and is not in the copy. */
+  links: string[]
+  /** The loads files, which carry the fingerprint of a `simulate` that has to be run again. */
+  loads: string[]
+  /** What was accepted in the check of the G-code, or its rules: not in the copy. */
+  gate: string[]
+  /** Files of the person (a script, a note) that still name something by its old name. */
+  names: string[]
+  /** What a conversion that was killed left next to the copy. */
+  leftovers: string[]
+  /** Any other warning. */
+  look: string[]
+}
+
 export type Converted =
-  /**
-   * `stopped`: it was asked to stop when it had already finished. `links`: what was a link, and is not in the copy. `loads`: the loads
-   * files, which carry the fingerprint of a `simulate` that has to be run again.
-   */
-  | { done: true; stopped: boolean; links: string[]; loads: string[] }
+  /** `stopped`: it was asked to stop when it had already finished. */
+  | ({ done: true; stopped: boolean } & LeftToDo)
   | { done: false; stopped: true }
   | { done: false; stopped: false; why: string }
 
@@ -65,6 +78,7 @@ export function shortList(all: readonly string[]): string {
 function whyNot(x: Record<string, unknown>): string {
   const code = typeof x.code === 'string' ? x.code : ''
   if (Object.hasOwn(REASONS, code)) return t(REASONS[code]!)
+  if (code === 'same_name') return t('convert.why.sameName', { list: shortList(pathsWith(x.problems, (c) => c === code)) })
   const problems = (Array.isArray(x.problems) ? x.problems : []).flatMap((p) => {
     const said = texto(objeto(p)?.text, MAX_LENGTH)
     const path = texto(objeto(p)?.path, MAX_LENGTH)
@@ -75,12 +89,37 @@ function whyNot(x: Record<string, unknown>): string {
   return /[.!?…]$/.test(said) ? said : `${said}.`
 }
 
-/** The path in the copy if the converter says it, and if not, the one in the project. */
-const pathsWith = (all: unknown, ...codes: string[]): string[] => (Array.isArray(all) ? all : []).flatMap((y) => {
+/** The warnings that have their own sentence, and the one that asks for nothing (a file copied without looking inside). */
+const NOT_TO_LOOK = ['loads', 'names_old', 'leftover', 'not_read']
+
+/** The path in the copy if the converter says it, and if not, the one in the project; each one once. */
+const pathsWith = (all: unknown, wanted: (code: string) => boolean): string[] => [...new Set((Array.isArray(all) ? all : []).flatMap((y) => {
   const o = objeto(y)
   const path = texto(o?.new_path, MAX_LENGTH) ?? texto(o?.path, MAX_LENGTH)
-  return path !== null && codes.includes(String(o?.code)) ? [path] : []
+  return path !== null && wanted(String(o?.code)) ? [path] : []
+}))]
+
+const leftIn = (x: Record<string, unknown>): LeftToDo => ({
+  links: pathsWith(x.left_out, (c) => c === 'link' || c === 'not_a_file'),
+  gate: pathsWith(x.left_out, (c) => c === 'gcode_gate'),
+  loads: pathsWith(x.warnings, (c) => c === 'loads'),
+  names: pathsWith(x.warnings, (c) => c === 'names_old'),
+  leftovers: pathsWith(x.warnings, (c) => c === 'leftover'),
+  look: pathsWith(x.warnings, (c) => !NOT_TO_LOOK.includes(c)),
 })
+
+/** What is said when the copy opens, or nothing. The terminal says the same, with its reason next to each path. */
+export function leftToDo(done: LeftToDo, folder: string): string {
+  const say = (paths: string[], sentence: (n: number, list: string) => string) => (paths.length > 0 ? [sentence(paths.length, shortList(paths))] : [])
+  return [
+    ...say(done.links, (n, list) => t('convert.links', { n, folder, list })),
+    ...say(done.loads, (n, list) => t('convert.loads', { n, list })),
+    ...say(done.gate, (_, list) => t('convert.gate', { list })),
+    ...say(done.names, (n, list) => t('convert.names', { n, list })),
+    ...say(done.look, (_, list) => t('convert.look', { list })),
+    ...say(done.leftovers, (_, list) => t('convert.leftovers', { list })),
+  ].join(' ')
+}
 
 export class Converter {
   private readonly d: ConverterData
@@ -131,10 +170,7 @@ export class Converter {
         this.child = null
         this.d.tell(false)
         const x = tooLong ? null : readAnswer(output)
-        // What the person has to do something about: the copy may need the links, and `holds` rejects loads with the old fingerprint.
-        if (code === 0 && x?.done === true) {
-          return ready({ done: true, stopped, links: pathsWith(x.left_out, 'link', 'not_a_file'), loads: pathsWith(x.warnings, 'loads') })
-        }
+        if (code === 0 && x?.done === true) return ready({ done: true, stopped, ...leftIn(x) })
         if (stopped) return ready({ done: false, stopped })
         if (errors) console.warn(`[talos] when converting: ${errors.trim()}`)
         ready(no(x && x.done !== true ? whyNot(x) : code === 0 || tooLong ? t('convert.why.garbled') : t('convert.why.cut', { code: code ?? '?' })))
