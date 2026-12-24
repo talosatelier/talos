@@ -367,6 +367,9 @@ class Masa(C.ConCarpeta):
         for nombre, cambio in (("sin_laminado", sin_laminado), ("sin_gramos", sin_gramos),
                                ("sin_entradas", sin_entradas), ("otro_formato", otro_formato)):
             casos[nombre] = self.impresion(self.m, f"recibos/{nombre}.json", cambiar=cambio)
+        for name in ("gramos_pieza", "gramos_soporte", "filamento_densidad_g_cm3"):          # JSON allows integers of any length
+            casos[f"huge_{name}"] = self.impresion(self.m, f"recibos/huge_{name}.json",
+                                                   cambiar=lambda r, name=name: r["datos"]["laminado"].update({name: 10 ** 400}))
         for nombre, imp in casos.items():
             with self.subTest(recibo=nombre):
                 rec = self.con_impresion(imp, nombre=nombre)

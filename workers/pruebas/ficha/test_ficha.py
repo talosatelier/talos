@@ -216,6 +216,8 @@ class FichaRota(unittest.TestCase):
             "caja plana": (forma(0, max=[10, 9.5, -19.5]), "formas[0]"),
             "cilindro sin largo": (lambda f: f["formas"][1].pop("largo"), "formas[1].largo"),
             "cilindro de radio 0": (forma(1, radio=0), "formas[1].radio"),
+            "box with an integer of 400 digits": (forma(0, max=[10, 10 ** 400, 3.5]), "formas[0].max"),
+            "cylinder with a radius of 400 digits": (forma(1, radio=10 ** 400), "formas[1].radio"),
             "cilindro de largo negativo": (forma(1, largo=-3), "formas[1].largo"),
             "cilindro de eje nulo": (forma(1, eje=[0, 0, 0]), "formas[1].eje"),
             "cilindro con el centro en texto": (forma(1, centro="0,0,3.5"), "formas[1].centro"),
