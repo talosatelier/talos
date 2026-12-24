@@ -11,7 +11,9 @@ to notice a tool that goes in, and 0.05 and 0.15 mm outside, to notice what is l
 sideways and 0.02 mm in depth; material left on a wall, from 0.05 mm; anywhere else, from the size of the grid.
 
 **The plan, against the real cut.** How deep each pass cuts is measured on the material there is, and compared with `ap_mm` (what is only
-the skin of a wall does not count); how steeply a mill goes down, with `ramp_deg`. And at the beginning of each setup and after each step
+the skin of a wall does not count); how steeply a mill goes down, with `ramp_deg`; how fast it cuts, with `feed_mm_min`; how far a drill
+goes in before it comes out, with `peck_mm`. At the end (`holes`), whether what has to go right through does, and whether what has a fit is
+within its limits. And at the beginning of each setup and after each step
 that cuts, whether the jaws and the clamps still have something to hold, and whether a piece is loose. How hard they hold is not known.
 
 **Not simulated:** bending, vibration, temperature, wear, chips, or how fast the machine really speeds up. The nut that holds the tool
@@ -28,7 +30,7 @@ from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from .cutting import text
+from .cutting import NAME, data, text
 from .model import Check, Text
 
 SIDE = 0.02             # mm a tool may be inside a wall: the mesh of a curved wall is that far from it at most, and some
@@ -57,6 +59,8 @@ CORE = 0.8              # of the radius: beyond it, what a mill has under it as 
 PILOT = 0.6             # of the radius: a tap or a reamer needs the hole made at least up to there
 DEEPER = 0.25           # a pass may be this much deeper than the depth of cut of the plan, and 0.02 mm, without a word
 SKIN = 0.4              # mm: of something narrower than this it does not matter how deep it is cut: it is the skin of a wall
+WIDE = 8.0, 20.0        # times its depth by its width of cut that a pass may take off at once: more, a word; and much more, an error. The
+                        # first cut in a sheet is as wide as the tool, and in a corner it is more: five times, in the plans of the catalogue
 TOO_DEEP = 2.0          # times that depth: an error, if it is also a tenth of the tool more: a finishing pass takes tenths of a millimetre
 GONE = -1e6             # height of a column with nothing
 REACHES = 0.3           # mm between a jaw or a clamp and the material, and it still holds it: they are closed until they touch
@@ -65,6 +69,10 @@ UNDER_CLAMP = 0.25      # of the foot of a clamp there has to be material under
 FOIL = 0.05             # mm: what is thinner than this does not hold two pieces together
 CRUMB = 10.0            # mm³: a loose piece smaller than this is one more chip
 PART = 0.1              # of the volume of the part that a piece has, and it is the part
+FASTER = 1.05           # times the feed of the step that a move may go at: the figures are rounded
+PECK = 0.02             # mm a drill may go in over what the step says
+OPEN = 0.5              # of the radius of a hole: with nothing left within it, it is open
+ROUND = 0.001           # mm a hole may be over the most its fit allows: the moves are rounded, and so is the fit
 
 
 # ---------------------------------------------------------------------------------------------------- the part, as heights
@@ -375,6 +383,7 @@ class Simulator:
         self.fields = {s.id: Field(s, part, self.cell_mm) for s in sorted(setups, key=lambda s: s.n)}
         self.gouge_max_mm, self.leftover_max_mm = 0.0, None
         self._threads, self._cut_out, self._free, self._said, self._pending = [], {}, set(), set(), {}
+        self._made = {}                  # {(setup, hole): (its field, the hole, the last step that makes it, [limits of its fit])}
         for group in self._axes():
             self._witnesses(group)
 
@@ -497,6 +506,12 @@ class Simulator:
             self._threads += [(f, h["x"], h["y"], h["d_mm"] / 2 + 0.6) for h in op.holes]
         if op.kind == "cutout":
             self._cut_out[f.setup.id] = (op.tabs or {}).get("height_mm", 0.0) if (op.tabs or {}).get("count") else 0.0
+        if op.kind in ("drill", "bore", "ream"):
+            fit = next(((q["nominal_mm"] - (q["minus_mm"] or 0.0), q["nominal_mm"] + q["plus_mm"]) for q in op.quality
+                        if q.get("plus_mm") is not None and q["nominal_mm"]), None)
+            for h in op.holes:
+                known = self._made.get((op.setup, h["id"]))
+                self._made[op.setup, h["id"]] = f, h, op.id, fit or (known and known[3])
         if not toolpath.moves:
             return found.checks()
         shape = Shape(tool, op.holes[0]["d_mm"] / 2 if op.kind == "tap" and op.holes else None)
@@ -516,6 +531,9 @@ class Simulator:
             self._holding(f, op, found)
         self._limits(f, shape, a, b, found)
         self._falls(op, toolpath.moves, a[1:], b[1:], rapid[1:], index[1:], found)
+        self._feeds(op, toolpath.moves, a[1:], b[1:], rapid[1:], index[1:], found)
+        if op.kind == "drill":
+            self._pecks(f, op, tool, shape, a, b, before, found)
         if not (tool.flute_length_mm and tool.stickout_mm) and tool.id not in self._said:
             self._said.add(tool.id)
             found.other.append(Check("shank_unknown", "info", text(
@@ -543,6 +561,53 @@ class Simulator:
                 f=round(float(speed[k])), most=round(op.plunge_mm_min)), op.id, found.setup.id,
                 tuple(round(float(c), 2) for c in b[k])))
 
+    def _feeds(self, op, moves, a, b, rapid, index, found) -> None:
+        """Whether it cuts faster than the step says. Straight up or down, its plunge feed counts too: of how fast it falls, `_falls`."""
+        if not op.feed_mm_min or not len(a):
+            return
+        flat = np.hypot(*(b - a)[:, :2].T) > 1e-6
+        most = np.where(flat, op.feed_mm_min, max(op.feed_mm_min, op.plunge_mm_min))
+        over = np.where(rapid, 0.0, np.array([m.f for m in moves])[index] / most)
+        k = int(np.argmax(over))
+        if over[k] > FASTER:
+            found.other.append(Check("over_feed", "error", text(
+                "The tool cuts at {f} mm/min here, and the step says {most}: it may break.",
+                "Aquí la herramienta corta a {f} mm/min, y el paso dice {most}: se puede romper.",
+                f=round(float(over[k] * most[k])), most=round(float(most[k]))), op.id, found.setup.id,
+                tuple(round(float(c), 2) for c in b[k])))
+
+    def _pecks(self, f: Field, op, tool, shape: Shape, a, b, before, found) -> None:
+        """How far the drill goes into material each time, until it comes out of the hole: against the step, and, if the step says in one
+        go, against what is published."""
+        where, at, worst, top, start, low = None, None, 0.0, GONE, GONE, GONE       # `start`: how low it had got when it came out last
+        for p, q in zip(a, b):
+            if where is None or math.hypot(q[0] - where[0], q[1] - where[1]) > 1e-6:           # another hole: where it begins to cut
+                where = q[:2]
+                j, i = f.window(p * (0, 0, 1) + (*where, 0), p * (0, 0, 1) + (*where, 0), shape.r)
+                off = np.hypot(f.xs[None, i] - where[0], f.ys[j, None] - where[1])
+                top = start = low = float(np.where(off <= shape.r, before[j, i] - shape.up(off), GONE).max(initial=GONE))
+            if q[2] >= top - 1e-6:
+                start = low                                          # out: the chips come out with it
+            low = min(low, float(q[2]))
+            if start - low > worst:
+                worst, at = start - low, (*where, low)
+        if not worst:
+            return
+        if op.peck_mm > 0:
+            if worst > FASTER * op.peck_mm + PECK:
+                found.note("long_peck", worst, at, None, None, op.peck_mm)
+            return
+        deepest = max((h["z_top"] - h["z_bottom"] for h in op.holes), default=0.0)
+        times = data()["rules"]["peck"]["start_peck_depth_xd"]
+        if min(worst, deepest) > times * tool.d_mm + PECK:
+            found.other.append(Check("no_pecks", "warning", text(
+                "The drill goes {deep} mm down in one go. From {times} times its diameter on, what is published is to pull it out now and "
+                "then, or the chips jam in the hole and it breaks: write in «{en_}» of this step how far each time.",
+                "La broca baja {deep} mm de una vez. A partir de {times} veces su diámetro, lo publicado es sacarla cada poco, o la viruta "
+                "se atasca en el agujero y se parte: escribe en «{es_}» de este paso cuánto cada vez.", deep=round(deepest, 1),
+                times=f"{times:g}", en_=NAME["peck_mm"][0], es_=NAME["peck_mm"][1]), op.id, f.setup.id,
+                tuple(round(float(c), 2) for c in at), round(deepest, 3)))
+
     def _material(self, f: Field, tool, shape: Shape, a, b, rapid, index, before, found) -> None:
         h, highest = f.h, float(f.h.max())
         begins = np.flatnonzero(np.append(True, np.diff(index) != 0))
@@ -556,10 +621,12 @@ class Simulator:
         flute, stick = tool.flute_length_mm or math.inf, tool.stickout_mm or math.inf
         low = np.minimum(a[:, 2], b[:, 2])
         fall, way, mill, ap = a[:, 2] - b[:, 2], np.hypot(*(a - b)[:, :2].T), tool.kind in MILLS, found.op.ap_mm
+        long = np.hypot(way, fall)
         steep = (fall > 1e-6) & (fall > way * math.tan(math.radians((found.op.ramp_deg or RAMP) + STEEPER))) & ~rapid
         steep &= mill and found.op.entry != "plunge"
         descent, sunk, been = np.cumsum(~steep), np.zeros(h.shape) if steep.any() else None, []
         bites, most_ap = None, (1 + DEEPER) * ap + 0.02
+        chip = np.zeros((2, len(a))) if mill and ap and found.op.ae_mm and found.op.kind != "chamfer" else None
         # along a curved face it goes down with the face, and cuts with its side: there, its depth of cut
         most = np.where((way > 1e-6) & (found.op.kind == "surface_finish"), max(PLUNGE, most_ap if ap else math.inf), PLUNGE)
         for i in np.flatnonzero(low < highest):
@@ -590,6 +657,8 @@ class Simulator:
                     found.worse("no_hole", float(over.max()), f, over, j, k, low[i])
             if mill and (ap or steep[i]):
                 over = here - np.maximum(left, f.under[j, k])
+                if chip is not None and not steep[i] and over.max() > 0:
+                    chip[:, i] = self._chip(xs, ys, a[i], b[i], over, way[i], long[i], shape.r)
                 if ap and over.max() > most_ap:
                     bites = np.zeros(h.shape) if bites is None else bites
                     np.maximum(bites[j, k], over, out=bites[j, k])
@@ -603,6 +672,8 @@ class Simulator:
                     if sunk[j, k].max() > most[i]:
                         found.worse("plunge", float(sunk[j, k].max()), f, sunk[j, k], j, k, low[i])
             np.minimum(here, left, out=here)
+        if chip is not None:
+            self._wide(chip, b, long, rapid | steep, shape.r, found)
         if bites is not None:
             deep = ndimage.binary_opening(bites > most_ap, np.ones((math.floor(SKIN / f.cell) + 1,) * 2))
             much = float(bites[deep].max(initial=0.0))
@@ -610,6 +681,35 @@ class Simulator:
                 j, i = np.unravel_index(np.argmax(np.where(deep, bites, 0.0)), h.shape)
                 found.note("much_deeper" if much > max(TOO_DEEP * ap, ap + 0.1 * tool.d_mm) else "deeper", much,
                            (f.xs[i], f.ys[j], before[j, i] - much))
+
+    def _chip(self, xs, ys, a, b, over, way: float, long: float, stretch: float) -> tuple:
+        """(mm³ that a move takes off; and, if it is longer than `stretch`, mm² of the thickest chip of one of its stretches).
+        `way`: seen from above; `long`: as it goes, up and down too."""
+        over = np.maximum(over, 0.0)
+        volume, n = float(over.sum()) * self.cell_mm ** 2, int(way / stretch)
+        if n < 1:
+            return volume, 0.0
+        along = ((xs - a[0]) * (b[0] - a[0]) + (ys - a[1]) * (b[1] - a[1])) / way ** 2 * n
+        each = np.bincount(np.clip(along, 0, n - 1).astype(int).ravel(), over.ravel(), n)
+        return volume, float(each.max()) * self.cell_mm ** 2 * n / long
+
+    def _wide(self, chip, b, way, apart, stretch: float, found) -> None:
+        """How thick a chip it cuts, square to its way, against the depth by the width of cut of the step: a finishing pass where nothing was
+        roughed is no deeper than it should, and as wide as the tool. Over a stretch of half a diameter, to leave out how it goes in."""
+        whole, worst, at = found.op.ap_mm * found.op.ae_mm, 0.0, 0
+        volume, length, first = 0.0, 0.0, 0
+        for i in range(len(b)):
+            if apart[i] or chip[1, i]:
+                volume, length, first, much = 0.0, 0.0, i + 1, chip[1, i]
+            else:
+                volume, length = volume + chip[0, i], length + way[i]
+                while length - way[first] >= stretch:
+                    volume, length, first = volume - chip[0, first], length - way[first], first + 1
+                much = volume / max(length, stretch)
+            if much > worst:
+                worst, at = much, i
+        if worst > WIDE[0] * whole:
+            found.note("much_wider" if worst > WIDE[1] * whole else "wider", float(worst), tuple(b[at]), None, None, round(worst / whole))
 
     def _walls(self, f: Field, tool, shape: Shape, a, b, found) -> None:
         """The same at the witnesses. And whether the smooth part of the tool rubs on a wall that is higher than its cutting length."""
@@ -906,10 +1006,71 @@ class Simulator:
             out = out[:10] + [Check("leftover", "warning", more, None, out[10].setup)]
         return out
 
+    def holes(self) -> list:
+        """At the end, of each hole that has steps of its own: whether it is open, if it goes right through the part; and, if it has a fit,
+        whether it is within its limits. From the moves, not from the grid."""
+        out = []
+        for f, h, op, fit in self._made.values():
+            sz, r = f.setup.stock_mm[2], h["d_mm"] / 2
+            turn = np.arange(8) * math.pi / 4
+            xy = np.array([(h["x"], h["y"]), *np.column_stack([h["x"] + OPEN * r * np.cos(turn), h["y"] + OPEN * r * np.sin(turn)])])
+            if f.surface.at(xy).max() > GONE:                # there is some of the part there: it does not go right through
+                continue
+            steps = np.arange(-sz + 0.01, 0.0, 0.05)
+            left = self._left_at(f, np.column_stack([np.repeat(xy, len(steps), axis=0), np.tile(steps, len(xy))])).reshape(len(xy), -1)
+            much = float(np.median(left.sum(axis=1)) * 0.05)            # crumbs that hold on to nothing do not close it
+            if much:
+                k = int(np.argmax(left.sum(axis=1)))
+                out.append(Check("hole_closed", "error", text(
+                    "Hole {name} (Ø{d}) goes right through the part, and is left closed: {much} mm of material stay in it. Take back what "
+                    "you have changed by hand in its steps, or in those that leave the faces flat; if you have changed nothing, it does "
+                    "not come out from this side: it takes another way of holding the part.",
+                    "El agujero {name} (Ø{d}) atraviesa la pieza y se queda tapado: dentro quedan {much} mm de material. Deshaz lo que "
+                    "hayas cambiado a mano en sus pasos o en los que dejan planas las caras; si no has cambiado nada, desde este lado no "
+                    "sale: hace falta otra forma de sujetar la pieza.", name=h["id"], d=round(h["d_mm"], 2), much=round(much, 1)), op,
+                    f.setup.id, tuple(round(float(c), 2) for c in (*xy[k], steps[np.flatnonzero(left[k])[-1]])), round(much, 3)))
+        for f, h, op, fit in self._made.values():
+            if fit is None:
+                continue
+            narrow, wide = self._across_hole(f, h, max(fit))
+            tight = narrow < fit[0] - ROUND
+            if tight or wide > fit[1] + ROUND:
+                size = narrow if tight else wide
+                values = {"name": h["id"], "d": round(size, 3), "low": fit[0], "high": fit[1]}
+                out.append(Check("fit_missed", "warning" if tight else "error", text(
+                    "Hole {name} is left at {d} mm, and its fit goes from {low} to {high}: what goes in it will not go in. Take back what "
+                    "you have changed by hand in the steps of this hole.",
+                    "El agujero {name} se queda en {d} mm, y su ajuste va de {low} a {high}: lo que va dentro no entra. Deshaz lo que hayas "
+                    "cambiado a mano en los pasos de este agujero.", **values) if tight else text(
+                    "Hole {name} is left at {d} mm, and its fit goes from {low} to {high}: what goes in it will be loose, and there is no "
+                    "way back. Take back what you have changed by hand in the steps of this hole.",
+                    "El agujero {name} se queda en {d} mm, y su ajuste va de {low} a {high}: lo que va dentro queda suelto, y eso ya no "
+                    "tiene arreglo. Deshaz lo que hayas cambiado a mano en los pasos de este agujero.", **values), op, f.setup.id,
+                    (round(h["x"], 2), round(h["y"], 2), round(h["z_top"], 2)), round(abs(size - fit[0 if tight else 1]), 4)))
+        return out
+
+    def _across_hole(self, f: Field, h: dict, most: float) -> tuple:
+        """(narrowest, widest) diameter that is left of a hole, at three heights and in eight directions, from the moves themselves."""
+        sizes, turn = [], np.arange(16) * math.pi / 8
+        for part in (0.1, 0.5, 0.9):
+            z = h["z_bottom"] + part * (h["z_top"] - h["z_bottom"])
+            walls_at, step = np.zeros(16), 0.02
+            tries = np.tile(np.arange(0.0, most / 2 + 0.3, step), (16, 1))
+            for finer in (0.02, 0.0005):
+                x, y = h["x"] + tries * np.cos(turn)[:, None], h["y"] + tries * np.sin(turn)[:, None]
+                left = self._left_at(f, np.column_stack([x.ravel(), y.ravel(), np.full(x.size, z)])).reshape(tries.shape)
+                first = np.where(left.any(axis=1), np.argmax(left, axis=1), tries.shape[1] - 1)
+                walls_at = tries[np.arange(16), first]
+                if finer == 0.02:
+                    tries = np.maximum(walls_at[:, None] - step + np.arange(41) * 0.0005, 0.0)
+            sizes.append(walls_at[:8] + walls_at[8:])
+        return float(np.min(sizes)), float(np.max(sizes))
+
     def _leftover(self, f: Field, group: list, run: list) -> list:
         shape, cell = f.length.shape, self.cell_mm
         top, bottom, length = (v.reshape(shape) for v in self.columns(f, run))
         there, part = length > 0, f.length > 1e-6
+        self._true_ends(f, run, there, part, top, bottom)
         solid, tabs = there.copy(), np.zeros(shape, dtype=bool)
         for g in group:
             if g.setup.id in self._cut_out:
@@ -961,6 +1122,26 @@ class Simulator:
                              None, f.setup.id, tuple(round(float(c), 2) for c in (f.xs[i], f.ys[j], top[j, i])),
                              round(float(length[j, i]), 3)))
         return out + self._leftover_walls(f, on_walls, ndimage.binary_dilation(tabs | seen, iterations=3), skins)
+
+    def _true_ends(self, f: Field, run: list, there, part, top, bottom) -> None:
+        """Where a setup that looks sideways cut a column, its end is only known to half a point of the grid of that one. Beside a face of
+        the part, that decides whether what is left is thick or a skin on a wall: there the end is looked for in the moves."""
+        cell = self.cell_mm
+        if all(abs(abs(g.matrix[2, :3] @ f.matrix[2, :3]) - 1) < 1e-9 for g in run):
+            return
+        for face, wall, sign in ((top, f.top, 1), (bottom, f.bottom, -1)):
+            high = ndimage.maximum_filter(np.where(part, wall * sign, GONE), 5)         # the face of the part beside it
+            some = there & ~(part & (np.abs(face - wall) < cell)) & (np.abs(face * sign - high) < cell)
+            name, n = ndimage.label(some, np.ones((3, 3)))
+            for k, box in enumerate(ndimage.find_objects(name), 1):
+                j, i = np.nonzero(name[box] == k)
+                j, i = j + box[0].start, i + box[1].start
+                full, free = face[j, i] - sign * cell, face[j, i] + sign * cell
+                for _ in range(8):
+                    middle = (full + free) / 2
+                    left = self._left_at(f, np.column_stack([f.xs[i], f.ys[j], middle]))
+                    full, free = np.where(left, middle, full), np.where(left, free, middle)
+                face[j, i] = full
 
     def _tabs(self, f: Field, g: Field) -> np.ndarray:
         """Where, on the grid of `f`, what `g` cut out goes no higher than its tabs: measured from the lowest of the part, as they were."""
@@ -1077,13 +1258,14 @@ class Found:
         out = list(self.other)
         for code, (much, at, more) in self.worst.items():
             level, en, es = SAID[code]
-            values = {"much": round(much, 2), "axis": more[0] if more else "", "needs": round(more[1]) if more else "", "ap": self.op.ap_mm}
+            axis, needs, said = (*more, *(None,) * 3)[:3]
+            values = {"much": round(much, 2), "axis": axis or "", "needs": round(needs) if needs else "", "ap": self.op.ap_mm, "said": said or ""}
             out.append(Check(SAME.get(code, code), level, text(en, es, **values), self.op.id, self.setup.id, at, round(much, 3)))
         return out
 
 
 SAME = {"holder_hit": "shank_hit", "shank_rubs": "shank_hit", "no_hole": "plunge", "deeper": "deeper_than_ap",
-        "much_deeper": "deeper_than_ap"}
+        "much_deeper": "deeper_than_ap", "wider": "wider_than_ae", "much_wider": "wider_than_ae"}
 SAID = {
     "rapid_in_material": ("error", "A rapid move goes through material: {much} mm deep.",
                           "Un movimiento rápido atraviesa material: {much} mm."),
@@ -1098,6 +1280,16 @@ SAID = {
     "much_deeper": ("error", "This step cuts {much} mm deep at once, and the plan says {ap} mm: the tool may break or pull the part out.",
                     "Este paso corta {much} mm de hondo de una vez, y el plan dice {ap} mm: la herramienta se puede romper o arrancar la "
                     "pieza."),
+    "wider": ("warning", "This step takes off up to {said} times the material its depth and its width of cut say: a chip of {much} mm². Watch "
+              "the tool there.",
+              "Este paso arranca hasta {said} veces el material que dicen su profundidad y su ancho de pasada: una viruta de {much} mm². "
+              "Vigila ahí la herramienta."),
+    "much_wider": ("error", "This step takes off {said} times the material its depth and its width of cut say: a chip of {much} mm². It "
+                   "finds something that no step before it has roughed, and the tool may break or pull the part out.",
+                   "Este paso arranca {said} veces el material que dicen su profundidad y su ancho de pasada: una viruta de {much} mm². "
+                   "Encuentra algo que ningún paso anterior ha desbastado, y la herramienta se puede romper o arrancar la pieza."),
+    "long_peck": ("error", "The drill goes {much} mm into material without coming out, and the step says {said} mm each time: it may break.",
+                  "La broca entra {much} mm en el material sin salir, y el paso dice {said} mm cada vez: se puede partir."),
     "gouge": ("error", "The tool cuts into the part: {much} mm.", "La herramienta se mete en la pieza: {much} mm."),
     "shank_hit": ("error", "The shank of the tool hits material: its cutting length is {much} mm short.",
                   "El mango de la herramienta choca con el material: le faltan {much} mm de longitud de corte."),

@@ -10,6 +10,7 @@
     "id",
     "made_at",
     "version",
+    "rules",
     "part",
     "request",
     "material",
@@ -39,6 +40,10 @@
     },
     "version": {
       "type": "string"
+    },
+    "rules": {
+      "type": "integer",
+      "minimum": 1
     },
     "part": {
       "type": "object",
@@ -598,7 +603,7 @@
         },
         "spindle_w": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0
         },
         "rigidity": {
           "enum": [

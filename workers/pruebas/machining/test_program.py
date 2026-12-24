@@ -14,7 +14,8 @@ from pathlib import Path
 from unittest import mock
 
 from talos_trabajadores.comun import demostracion as D
-from talos_trabajadores.machining import __main__ as P, freecad, model as M
+from talos_trabajadores import machining
+from talos_trabajadores.machining import __main__ as P, freecad, model as M, post
 
 from .test_sheet import plan as whole_plan
 
@@ -229,7 +230,8 @@ class Real(unittest.TestCase):
         self.assertEqual(out.count("\n"), 1)
         self.assertLess(len(out), 200_000)
         x = json.loads(out)["machining"]
-        self.assertEqual(set(x), {"version", "materials", "controllers", "machines", "tools", "threads", "library", "programs"})
+        self.assertEqual(set(x), {"version", "rules", "materials", "controllers", "machines", "tools", "threads", "library", "programs"})
+        self.assertEqual((x["version"], x["rules"]), (machining.VERSION, post.RULES))
         self.assertEqual([m["id"] for m in x["materials"]], list(M.MATERIALS))
         self.assertEqual({c["id"]: c["atc"] for c in x["controllers"]},
                          {"linuxcnc": True, "grbl": False, "grblhal": False, "fluidnc": False})

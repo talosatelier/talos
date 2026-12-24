@@ -91,6 +91,17 @@ class _Face:
         return np.where((np.einsum("ij,ij->i", out, n) < 0)[:, None], -out, out)
 
 
+    def upright(self) -> list:
+        """The axes of the part this free surface goes along everywhere, as the wall of a pocket drawn with an ellipse or a spline. It is
+        asked of the surface itself, on a grid of its own coordinates: the triangles of its mesh lean ten times FLAT."""
+        if self.exact is not None or self.type in (GeomAbs_Plane, GeomAbs_Sphere, GeomAbs_Torus):
+            return []
+        u0, u1, v0, v1 = BRepTools.UVBounds_s(self.face)
+        look = [BRepLProp_SLProps(self.surface, float(u), float(v), 1, 1e-7) for u in np.linspace(u0, u1, 41) for v in np.linspace(v0, v1, 9)]
+        n = np.array([p.Normal().Coord() for p in look if p.IsNormalDefined()])
+        return [k for k in range(3) if len(n) and np.abs(n[:, k]).max() < FLAT]
+
+
 class _Body:
     """The solid with its mesh; each triangle knows its face."""
 
@@ -120,6 +131,10 @@ class _Body:
             if f.recognised:
                 mine = self.owner == k
                 self.n[mine] = f.normals(v[self.tri[mine]].mean(axis=1), self.n[mine])
+            for along in f.upright():
+                mine = np.flatnonzero(self.owner == k)
+                self.n[mine, along] = 0.0
+                self.n[mine] /= np.linalg.norm(self.n[mine], axis=1)[:, None]
         self.plane = np.array([f.type == GeomAbs_Plane for f in self.faces])[self.owner]
         self.solid = manifold(shape)
         self.lo, self.hi = v.min(axis=0), v.max(axis=0)

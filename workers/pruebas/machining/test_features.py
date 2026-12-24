@@ -1,4 +1,5 @@
 """What `features.find` says of solids whose answer is known by construction."""
+import math
 import unittest
 
 from OCP.BRepBuilderAPI import BRepBuilderAPI_NurbsConvert
@@ -309,6 +310,32 @@ class Curves(unittest.TestCase):
         self.assertIsNone(view(f, TOP).min_gap_mm)
         cone = find(cq.Workplane(cq.Solid.makeCone(10, 5, 20)))
         self.assertGreater(cone.min_wall_mm, 9)
+
+    def test_a_pocket_with_a_curved_outline_has_upright_walls(self):
+        """The triangles of a free curve lean up to 0.001: some of the wall was said to be out of reach, and some, to be a slope."""
+        curve = [(12, 0), (8, 8), (-2, 9), (-10, 5), (-9, -6), (2, -8)]
+        for name, tool, least in (("ellipse", cq.Workplane("XY").ellipse(9, 7), 49 / 9),
+                                  ("spline", cq.Workplane("XY").spline(curve, periodic=True).close(), None)):
+            part = cq.Workplane("XY").box(60, 50, 10).cut(tool.extrude(10))
+            nurbs = cq.Workplane(cq.Shape.cast(BRepBuilderAPI_NurbsConvert(part.val().wrapped).Shape()))
+            for how, w in (("as drawn", part), ("nurbs", nurbs)):
+                with self.subTest(name=name, how=how):
+                    f = find(w)
+                    self.assertNotIn("unreachable", [x.code for x in f.warnings])
+                    self.assertEqual([v.freeform_mm2 for v in f.views], [0.0] * 6)
+                    if least:
+                        self.assertAlmostEqual(view(f, TOP).min_corner_radius_mm, least, places=2)
+
+    def test_a_curved_wall_that_does_lean_is_still_a_slope_or_out_of_reach(self):
+        """Half a degree is enough: only what is upright to the last decimal is taken for a wall."""
+        def pocket(lean, deep):
+            return cq.Workplane("XY").box(60, 50, 10).cut(cq.Workplane("XY").ellipse(9, 7).extrude(deep, taper=lean))
+        area = 2 * math.pi * math.sqrt((9 ** 2 + 7 ** 2) / 2) * 5
+        opens = find(pocket(-0.5, 10))                                          # wider upwards
+        self.assertAlmostEqual(view(opens, TOP).freeform_mm2, area, delta=0.03 * area)
+        closes = find(pocket(0.5, 10))                                          # and narrower
+        self.assertIn("unreachable", [w.code for w in closes.warnings])
+        self.assertAlmostEqual(F.hidden_from(pocket(0.5, 10).val().wrapped, F.UPS)[0], area, delta=0.03 * area)
 
     def test_a_tilted_block_has_no_chamfers(self):
         f = find(box(40, 30, 10).rotate((0, 0, 0), (1, 2, 3), 37))

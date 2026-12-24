@@ -11,8 +11,8 @@ from scipy.sparse.csgraph import connected_components
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
-from .clear import SLIVER, down, limits, pieces, side, start_height, tangent
-from .ground import EPS, SLACK, grow, opened, polygons, rings
+from .clear import SKIM, SLIVER, down, limits, outlines, pieces, side, start_height, tangent
+from .ground import EPS, SLACK, disc, grow, opened, polygons, rings
 from .path import turned
 
 LEAD = (0.5, 0.3, 0.15)     # radius of the arc it comes in by, in diameters
@@ -27,7 +27,8 @@ def arc_line(cx: float, cy: float, r: float, a: float, turn: float):
 
 
 def lead_in(g, line, z: float, inside):
-    """The line (closed: begun where it is best) and the centre and radius of an arc that comes to its beginning without a corner."""
+    """The line (closed: begun where it is best) and the centre and radius of an arc that comes to its beginning without a corner. The
+    widest that begins where there is next to nothing left; if none does, the widest that fits."""
     s, places = side(g), [0.0]
     if line.is_ring:
         xy = np.asarray(line.coords)[:, :2]
@@ -45,12 +46,10 @@ def lead_in(g, line, z: float, inside):
                 continue
             begin = c[0] - tx * r, c[1] - ty * r
             found = (turned(line, d) if line.is_ring else line), c, r, begin
-            if g.free(Point(begin).buffer(g.probe), z):
+            if g.free(disc(*begin, g.probe), z + SKIM):
                 return found
             best = best or found
-        if best:
-            return best
-    return None
+    return best
 
 
 def along_wall(g, w, line, z: float, forbidden) -> None:
@@ -59,7 +58,7 @@ def along_wall(g, w, line, z: float, forbidden) -> None:
     lead = lead_in(g, line, z, inside)
     if lead:
         line, (cx, cy), r, begin = lead
-        if not w.touches(*begin, z) or g.op.entry == "plunge":
+        if not w.touches(*begin, z + SKIM) or g.op.entry == "plunge":
             w.approach(*begin, z)
             w.feed(*begin, z, w.f_down)
         else:
@@ -97,19 +96,21 @@ def contour_finish(g, w, inside: bool) -> None:
     op, (top, low) = g.op, limits(g)
     top = max(top, g.highest())
     n = max(1, math.ceil((top - low) / (op.ap_mm or top - low or 1) - 1e-6))
-    outer = grow(g.silhouette(), g.r + op.leave_side_mm + SLACK)
-    outer = unary_union([LineString(p.exterior.coords) for p in polygons(outer)]).buffer(0.02) if inside else Polygon()
+    outline = outlines(g.silhouette()).buffer(0.05) if inside else Polygon()
     for k in range(1, n + 1):
         z0, z = top - (top - low) * (k - 1) / n, top - (top - low) * k / n
         deeper = None
         for h in [z, *(e + op.leave_floor_mm for e in reversed(g.wall_ends(z - op.leave_floor_mm, z0 - op.leave_floor_mm)))]:
             near, blocked = g.near_part(h, op.leave_side_mm), g.fixtures(h)
+            walls = g.part_above(h - op.leave_floor_mm).boundary.difference(outline) if inside else None
+            # only while it touches a wall that is not the outline: beyond the end of a step there is nothing to finish
+            along = walls.buffer(g.r + op.leave_side_mm + SLACK + 0.05, cap_style="flat") if inside else None
             lines = []
             for ring in rings(near):
                 if g.alone(ring, h).length < 0.05:
                     continue
                 part = ring if deeper is None else ring.difference(deeper.boundary.buffer(0.02))
-                part = part.difference(outer) if inside else part
+                part = part.intersection(along) if inside else part
                 kept = part.intersection(blocked)
                 if kept.length > 0.5:
                     left = polygons(g.remains(g.alone(kept.buffer(g.r).difference(g.part_above(h - op.leave_floor_mm)), h), h))

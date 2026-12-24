@@ -4,8 +4,9 @@ What each kind reads from the `Operation` (all of them: `z_top`, `z_bottom`, the
 
 - `face`: rows over the block, from `z_top` to `z_bottom`, `ap_mm` deep and `ae_mm` apart.
 - `rough`: everything between the block and the part, by levels of `ap_mm` at most, leaving `leave_side_mm` and `leave_floor_mm`; the
-  floors of the part are found, not asked for. With `inside`, only what is over the part itself (the frame around it is for `cutout`), or
-  also the gaps of its outline too narrow for the tool that cuts it out.
+  floors of the part are found, not asked for; over a slope no step higher than a quarter of the tool is left, whatever `ap_mm` says. With
+  `inside`, only what is over the part itself (the frame around it is for `cutout`), or also the gaps of its outline too narrow for the
+  tool that cuts it out; and, where a step gets to the outline, a groove outside it, for the finishing pass of its wall to go through.
 - `floor_finish`: the flat floors at the heights of `levels` (none: all between `z_top` and `z_bottom`).
 - `contour_finish`: all the walls between `z_top` and `z_bottom`, each to where it ends. `inside`: not the outline.
 - `surface_finish`: the sloped and curved faces, in rows `ae_mm` apart.

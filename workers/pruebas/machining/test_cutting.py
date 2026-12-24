@@ -44,7 +44,7 @@ def value(p, name):
 def outside(p) -> list:
     """What is proposed out of what is published without the machine being the reason, as whoever shows it compares it."""
     out, why = [], set(p["limited_by"])
-    slow, thin = {"rpm_max", "feed_max", "plunge_max"}, {"feed_max", "plunge_max"}
+    slow, thin = {"rpm_max", "feed_max", "plunge_max", "power"}, {"feed_max", "plunge_max"}
     for name, under, over in (("vc_m_min", slow, {"rpm_min"}), ("fz_mm", thin, set())):
         lo, hi = p["ranges"].get(name) or (0, math.inf)
         if p[name] < lo and not under & why or p[name] > hi and not over & why:
@@ -179,7 +179,7 @@ class Milling(unittest.TestCase):
         weak = Machine("grbl", rpm_min=1000, rpm_max=10000, spindle_w=20)
         q = C.parameters("rough", flat(z=2), "steel", weak)
         self.assertIn("power", q["limited_by"])
-        self.assertLessEqual(q["power_w"], 20 * C.SHAFT + 0.1)
+        self.assertLessEqual(q["power_w"], C.SHAFT * C.gives(weak, q["rpm"])[0] + 0.1)
 
     def test_without_kc_there_is_no_power_and_it_is_said(self):
         for material in ("pom", "mdf", "cfrp"):
@@ -229,6 +229,38 @@ class Published(unittest.TestCase):
                         self.assertEqual(outside(p), [])
         self.assertGreater(tried, 3000)
 
+    def test_the_feed_of_a_router_of_ten_teeth_is_not_shared_out_among_those_of_an_end_mill(self):
+        """Carbon, 3 mm and 2 flutes on a LongMill: 85 mm/min at 12 000 rpm, 0.0035 mm each edge. The one of 2 mm went at 0.023."""
+        for name, machine in MACHINES.items():
+            thin, small, wide = (C.parameters("rough", t, "cfrp", machine)["fz_mm"] for t in (flat(2, z=2), flat(3, z=2), flat(6, z=2)))
+            with self.subTest(name):
+                self.assertTrue(thin < small and 0.02 < small < 0.05, (thin, small, wide))
+        p = C.parameters("rough", flat(3, z=2), "cfrp", MACHINES["longmill-mk2-30x30"])
+        self.assertNotIn("amana_cfrp", p["sources"])
+        self.assertEqual([n.level for n in p["notices"] if n.code == "row_other_tool"], ["warning"])
+        q = C.parameters("rough", flat(3, z=2), "cfrp", MACHINES["longmill-mk2-30x30"], overrides={"rpm": 12000, "feed_mm_min": 700})
+        self.assertNotIn("row_other_tool", [n.code for n in q["notices"]])            # its own figures, written by the person
+
+    def test_a_small_carbide_drill_has_figures_of_its_own_in_steel(self):
+        """2.05 mm: 0.067 mm/rev, stretched from the 3 mm of another maker, and "nobody publishes". Harvey: .00205 in/rev at .078 in."""
+        for name in ("sherline-5410", "tormach-1100mx", "longmill-mk2-30x30"):
+            p = C.parameters("drill", drill(2.05), "steel", MACHINES[name], geometry={"depth_mm": 6})
+            with self.subTest(name):
+                self.assertAlmostEqual(p["feed_mm_min"] / p["rpm"], 0.0539, delta=0.0005)
+                self.assertIn("harvey_20020", p["sources"])
+                self.assertNotIn("row_other_diameter", [n.code for n in p["notices"]])
+
+    def test_a_spindle_slowed_down_by_the_feed_of_the_machine_is_said(self):
+        """POM with 3 flutes on a Sherline: 860 rpm, 16 m/min, and only `limited_by` knew it."""
+        small = MACHINES["sherline-5410"]
+        told = {z: next((n for n in C.parameters("rough", flat(6, z=z), "pom", small)["notices"] if n.code == "slow_for_its_feed"), None)
+                for z in (1, 3)}
+        self.assertIsNone(told[1])                                                  # with one flute there is nothing the person can do
+        self.assertRegex(told[3].text.en, r"500 mm/min.* rpm.* m/min.*fewer flutes")
+        self.assertRegex(told[3].text.es, r"500 mm/min.* rpm.* m/min.*menos filos")
+        self.assertEqual([n.code for n in C.parameters("rough", flat(6, z=3), "pom", MACHINES["tormach-1100mx"])["notices"]
+                          if n.code == "slow_for_its_feed"], [])
+
     def test_the_speeds_published_for_a_hobby_router_are_part_of_the_range_there(self):
         """12 000 rpm in aluminium, for any end mill: under what the makers of a 3 mm one say."""
         p = C.parameters("rough", flat(3, z=2), "al6061", ROUTER)
@@ -249,90 +281,281 @@ class Published(unittest.TestCase):
 
 
 class Power(unittest.TestCase):
-    """A step never asks for more than the spindle gives without saying so; and if it asks for more than the whole motor, it is an error."""
-    FAST = replace(MILL, rpm_max=10000, plunge_max_mm_min=5000)
+    """A step never asks for more than the spindle gives at that speed without saying so; and if not even for a moment, it is an error."""
+    OWN = Machine("linuxcnc", kind="mill", rpm_min=100, rpm_max=10000, plunge_max_mm_min=5000, spindle_w=1500, rigidity="medium")
+    METALS = ("al6061", "al7075", "brass", "steel")
 
-    def test_no_step_of_any_kind_asks_for_more_than_reaches_the_tool_without_saying_so(self):
-        tools = [flat(), flat(3, z=2), flat(10), drill(2.5), drill(4.5), drill(10), drill(4.5, "hss"), spot(), spot(10), ball()]
+    def test_no_step_of_any_kind_asks_for_more_than_the_spindle_gives_there_without_saying_so(self):
+        tools = [flat(), flat(3, z=2), flat(10), drill(2.5), drill(4.5), drill(10), drill(4.5, "hss"), drill(12, "hss"), spot(),
+                 spot(10), ball()]
         kinds = {"flat": [k for k in C.MILLS if k != "surface_finish"], "ball": ["surface_finish"], "drill": ["drill"], "spot": ["spot"]}
         tried, lowered = 0, 0
-        for (name, machine), tool, material in itertools.product(MACHINES.items(), tools, ("al6061", "al7075", "brass", "steel")):
+        machines = [*MACHINES.items(), ("own", self.OWN), ("router", ROUTER)]
+        for (name, machine), tool, material in itertools.product(machines, tools, self.METALS):
             for kind, alone in itertools.product(kinds[tool.kind], (False, True) if tool.kind == "drill" else (False,)):
                 p = C.parameters(kind, tool, material, machine, geometry={"depth_mm": 6.0, "d_mm": 2 * tool.d_mm, "alone": alone})
                 with self.subTest(kind=kind, tool=tool.id, of=tool.material, material=material, machine=name, alone=alone):
                     tried, lowered = tried + 1, lowered + ("power" in p["limited_by"])
                     self.assertIsNotNone(p["power_w"])
+                    always, most, _ = C.gives(machine, p["rpm"])
                     if not over(p):
-                        self.assertLessEqual(p["power_w"], C.SHAFT * machine.spindle_w + 0.1)
+                        self.assertLessEqual(p["power_w"], always + 0.1)
                     elif kind in ("drill", "spot"):
-                        self.assertEqual(over(p), ["error" if p["power_w"] > machine.spindle_w else "warning"])
+                        self.assertEqual(over(p), ["error" if p["power_w"] > most + 0.1 else "warning"])
                     self.assertEqual(outside(p), [])
         self.assertGreater(tried, 500)
         self.assertGreater(lowered, 10)
 
+    def test_the_torque_is_looked_at_and_not_only_the_watts(self):
+        """554 W at 10 610 rpm fit in "700 W", and are 0.50 N·m: over four times what a hand router gives without stopping."""
+        long = MACHINES["longmill-mk2-30x30"]
+        p = C.parameters("drill", drill(4.5), "al6061", long, geometry={"depth_mm": 6})
+        self.assertEqual(over(p), ["error"])
+        self.assertEqual(over(C.parameters("drill", drill(3.3), "al6061", long, geometry={"depth_mm": 6})), ["warning"])
+        self.assertEqual(over(C.parameters("drill", drill(2.5), "al6061", long, geometry={"depth_mm": 6})), [])
+        p = C.parameters("drill", drill(12, "hss"), "steel", MACHINES["tormach-1100mx"], geometry={"depth_mm": 6})
+        self.assertEqual(over(p), ["error"])
+
+    def test_turning_slower_does_not_silence_a_drill_that_asks_for_too_much_torque(self):
+        for name, machine in {**MACHINES, "router": ROUTER, "own": self.OWN}.items():
+            for tool, material in itertools.product((drill(3.3), drill(4.5), drill(6), spot()), ("al6061", "steel")):
+                kind, level = tool.kind, {(): 0, ("warning",): 1, ("error",): 2}
+                p = C.parameters(kind, tool, material, machine, geometry={"depth_mm": 6})
+                slow = max(machine.rpm_min, 0.5 * p["rpm"])
+                turn = p["feed_mm_min"] / p["rpm"]
+                if name == "tormach-1100mx" or turn * slow < 5:                    # its curve does give more torque at fewer turns
+                    continue
+                q = C.parameters(kind, tool, material, machine, geometry={"depth_mm": 6},
+                                 overrides={"rpm": slow, "feed_mm_min": turn * slow})
+                with self.subTest(machine=name, tool=tool.id, material=material):
+                    self.assertGreaterEqual(level[tuple(over(q))], level[tuple(over(p))])
+
+    def test_what_a_spindle_gives_at_each_speed(self):
+        tormach, sherline, long = (MACHINES[x] for x in ("tormach-1100mx", "sherline-5410", "longmill-mk2-30x30"))
+        self.assertEqual(C.gives(tormach, 10000), (552, 552, True))
+        self.assertEqual(C.gives(tormach, 2500), (1490, 1850, True))
+        self.assertAlmostEqual(C.gives(tormach, 9500)[0], (552 + 600) / 2, delta=1)
+        self.assertAlmostEqual(C.gives(sherline, 2800)[0], 45, delta=1)
+        for n in (300, 1400):                                                      # the same torque from there down
+            self.assertAlmostEqual(C.gives(sherline, n)[0] / n, 40.7 / 2525, delta=1e-5)
+        self.assertEqual(C.gives(long, 25000), (360, 720, False))
+        self.assertAlmostEqual(C.gives(long, 12000)[0] / (12000 * math.pi / 30), 0.1375, delta=1e-4)      # N·m
+        # of one that nobody publishes: the same torque at any speed
+        self.assertEqual(C.gives(ROUTER, 24000), (800, 1600, False))
+        self.assertEqual(C.gives(ROUTER, 6000), (200, 400, False))
+        self.assertEqual(C.gives(self.OWN, 1000), (150, 1500, False))              # a mill may have pulleys
+        # what the person writes is what counts: it is another spindle
+        self.assertEqual(C.gives(replace(tormach, spindle_w=3000), 10000), (3000, 6000, False))
+
+    def test_each_spindle_with_figures_of_its_own_is_one_of_the_catalogue(self):
+        rows = C.data()["rules"]["spindles"]["table"]
+        self.assertEqual([k for k, m in MACHINES.items() if C.spindle_row(m) is None], ["altmill-4x4"])
+        for row in rows:
+            self.assertTrue(any(all(getattr(m, k) == v for k, v in row["machine"].items()) for m in MACHINES.values()), row["machine"])
+            turns = [w[0] for w in row["watts"]]
+            self.assertEqual(turns, sorted(set(turns)))
+            for n, always, moment in row["watts"]:
+                self.assertTrue(0 < always <= (always if moment is None else moment), (n, always, moment))
+            self.assertTrue(row.get("supposed") or all(w[2] for w in row["watts"]), row["machine"])       # what nobody publishes, as ours
+
     def test_a_drill_that_stalls_the_spindle_goes_in_slower_and_never_under_what_is_published(self):
-        strong, weak = (C.parameters("drill", drill(6), "al6061", replace(self.FAST, spindle_w=w), geometry={"depth_mm": 6})
-                        for w in (5000, 1400))
-        self.assertGreater(strong["power_w"], 980)
-        self.assertLessEqual(weak["power_w"], 980)
+        strong, weak = (C.parameters("drill", drill(6), "al6061", replace(self.OWN, spindle_w=w), geometry={"depth_mm": 6})
+                        for w in (6000, 1800))
+        self.assertGreater(strong["power_w"], C.SHAFT * C.gives(replace(self.OWN, spindle_w=1800), strong["rpm"])[0])
+        self.assertLessEqual(weak["power_w"], C.SHAFT * C.gives(replace(self.OWN, spindle_w=1800), weak["rpm"])[0] + 0.1)
         self.assertIn("power", weak["limited_by"])
+        self.assertEqual(weak["rpm"], strong["rpm"])                                # less feed, and not fewer turns
         self.assertLess(weak["fz_mm"], strong["fz_mm"])
         self.assertGreaterEqual(weak["fz_mm"], weak["ranges"]["fz_mm"][0])
         self.assertEqual(over(weak), [])
 
-    def test_with_the_least_feed_it_turns_slower_and_never_under_what_is_published(self):
-        """In steel, 102 to 122 m/min are published for it: at the slowest and with the least feed, 708 W."""
-        p = C.parameters("drill", drill(4.5), "steel", replace(self.FAST, spindle_w=1050, rigidity="high"), geometry={"depth_mm": 6})
+    def test_it_turns_slower_only_where_the_maker_says_that_there_it_has_more_torque(self):
+        """In steel, 102 to 122 m/min are published for it. The Tormach gives 720 W at 7 900 rpm and 850 at 7 200."""
+        p = C.parameters("drill", drill(4.5), "steel", MACHINES["tormach-1100mx"], geometry={"depth_mm": 6})
         self.assertEqual((over(p), p["limited_by"]), ([], ["power"]))
         self.assertAlmostEqual(p["fz_mm"], p["ranges"]["fz_mm"][0], delta=1e-4)
         self.assertTrue(p["ranges"]["vc_m_min"][0] <= p["vc_m_min"] < 110, p["vc_m_min"])
-        self.assertLessEqual(p["power_w"], 735)
+        # a 6 mm drill in aluminium: at the 7 960 rpm of the 150 m/min that are published it would ask for 894 W, and there are 720
+        p = C.parameters("drill", drill(6), "al6061", MACHINES["tormach-1100mx"], geometry={"depth_mm": 6})
+        self.assertEqual((over(p), p["limited_by"]), ([], ["power"]))
+        self.assertTrue(100 < p["vc_m_min"] < 150)
+        self.assertAlmostEqual(p["fz_mm"], p["ranges"]["fz_mm"][0], delta=1e-4)     # the chip, never under what is published
+        for (name, machine), d, material in itertools.product(MACHINES.items(), (2.5, 3.3, 4.5, 6, 8), self.METALS):
+            p = C.parameters("drill", drill(d), material, machine, geometry={"depth_mm": 6})
+            if name != "tormach-1100mx" and not {"rpm_max", "plunge_max"} & set(p["limited_by"]):
+                self.assertGreaterEqual(round(p["vc_m_min"], 1), p["ranges"]["vc_m_min"][0], (name, d, material))
+        q = C.parameters("drill", drill(4.5), "steel", replace(self.OWN, spindle_w=1200, rigidity="high"), geometry={"depth_mm": 6})
+        self.assertIn("power", q["limited_by"])
+        self.assertGreater(q["vc_m_min"], 110)                                      # the same torque at any speed: nothing to gain
+
+    def test_the_row_that_asks_for_least_torque_wins_and_not_the_one_with_fewest_watts(self):
+        """The drills of the review: 0.174 mm/rev of a high performance row, in the weakest machines."""
+        for name, d in (("sherline-5410", 3.3), ("sherline-5410", 4.5), ("generic-3018", 2.05), ("generic-3018", 2.5),
+                        ("generic-3018", 4.5)):
+            with self.subTest(machine=name, d=d):
+                weak, strong = (C.parameters("drill", drill(d), "al6061", MACHINES[m], geometry={"depth_mm": 6})
+                                for m in (name, "tormach-1100mx"))
+                self.assertNotIn("harvey_ava0150", weak["sources"])
+                self.assertLessEqual(weak["fz_mm"], 1.05 * strong["fz_mm"])
+                rows = C._tables("al6061", "drill", drill(d))[0]
+                self.assertLessEqual(weak["fz_mm"] * 2, 1.05 * min(C.at_diameter(r["f_mm_rev"], d)[0] for r in rows) + 1e-4)
+
+    def test_of_two_rows_that_ask_for_the_same_torque_the_slowest_one(self):
+        """Brass, 3.3 mm, on a LongMill: 28 740 rpm and 2 240 mm/min down, or 11 025 and 870, for 1 % of torque."""
+        p = C.parameters("drill", drill(3.3), "brass", MACHINES["longmill-mk2-30x30"], geometry={"depth_mm": 6})
+        self.assertLess(p["rpm"], 12000)
+
+    def test_the_speed_where_the_makers_stop_is_that_of_the_fastest_of_them(self):
+        """Steel, 3.3 mm: Harvey says 73 m/min, and Dormer 122. The 104 of a router at its slowest are among what is published."""
+        p = C.parameters("drill", drill(3.3), "steel", MACHINES["longmill-mk2-30x30"], geometry={"depth_mm": 6})
+        self.assertIn("harvey_20020", p["sources"])
+        self.assertNotIn("too_fast", [n.code for n in p["notices"]])
+
+    def test_the_figures_of_a_high_performance_drill_are_never_those_of_an_ordinary_one(self):
+        high = [r for m in C.data()["materials"].values() for r in (m["drilling"]["carbide"] or {}).get("alternatives", [])
+                if r.get("high_performance")]
+        self.assertTrue(high)
+        for material, d in itertools.product(MATERIALS, (1, 2.05, 3.3, 6)):
+            self.assertFalse([r for r in C._tables(material, "drill", drill(d))[0] if r.get("high_performance")])
 
     def test_another_published_row_is_taken_if_the_first_one_does_not_fit(self):
-        """For small carbide drills in brass, 298 m/min and 114 m/min are published."""
-        p = C.parameters("drill", drill(4.5), "brass", MACHINES["longmill-mk2-30x30"], geometry={"depth_mm": 6})
-        self.assertEqual(over(p), [])
+        """For small carbide drills in aluminium, from 0.102 mm/rev and 0.099 are published."""
+        small = replace(ROUTER, spindle_w=600)
+        p = C.parameters("drill", drill(3.3), "al6061", small, geometry={"depth_mm": 6})
         self.assertIn("harvey_20020", p["sources"])
-        q = C.parameters("drill", drill(4.5), "brass", MACHINES["longmill-mk2-30x30"], geometry={"depth_mm": 6}, overrides={"peck_mm": 2})
+        q = C.parameters("drill", drill(3.3), "al6061", small, geometry={"depth_mm": 6}, overrides={"peck_mm": 2})
         self.assertEqual((q["rpm"], q["feed_mm_min"]), (p["rpm"], p["feed_mm_min"]))
 
     def test_a_drill_too_big_for_the_whole_motor_is_an_error_that_says_what_to_lower(self):
-        """The one of the review: 204 W asked of a 60 W motor."""
+        """The one of the review: 204 W asked of a motor that gives 100 there, and only for five minutes."""
         small = MACHINES["sherline-5410"]
         p = C.parameters("drill", drill(4.5), "steel", small, geometry={"depth_mm": 10})
-        self.assertGreater(p["power_w"], 60)
         told = next(n for n in p["notices"] if n.code == "over_power")
         self.assertEqual(told.level, "error")
-        self.assertIn("60 W", told.text.en)
-        self.assertRegex(told.text.en, r"(?i)in two goes, first with a thinner drill, or lower the feed")
-        self.assertRegex(told.text.es, r"(?i)en dos veces, primero con una broca más fina, o baja el avance")
+        self.assertIn(f"{C.gives(small, p['rpm'])[1]:.0f} W", told.text.en)
+        self.assertIn(f"{p['rpm']:.0f} rpm", told.text.es)
+        self.assertRegex(told.text.en, r"(?i)an end mill that is thinner than the hole .* or lower the feed")
+        self.assertRegex(told.text.es, r"(?i)una fresa más fina que el agujero .* o baja el avance")
+
+    def test_whether_its_maker_says_it_or_it_is_a_sum_of_ours_is_told(self):
+        own = replace(ROUTER, spindle_w=500)
+        for machine, en, es in ((MACHINES["sherline-5410"], "high-torque groove", "ranura de par alto"),
+                                (MACHINES["longmill-mk2-30x30"], "360 W of your machine are a sum of ours",
+                                 "360 W de tu máquina son una cuenta nuestra"),
+                                (MACHINES["generic-3018"], "60 W of a 3018 are supposed", "60 W de una 3018 son supuestos"),
+                                (own, "from the 500 W", "de los 500 W")):
+            told = next(n.text for n in C.parameters("drill", drill(6), "steel", machine, geometry={"depth_mm": 6})["notices"]
+                        if n.code == "over_power")
+            with self.subTest(machine.name):
+                self.assertRegex(told.en, "(?i)" + en)
+                self.assertRegex(told.es, "(?i)" + es)
+                self.assertEqual(("we take it that it stalls" in told.en, "damos por hecho que se para" in told.es),
+                                 (machine.name != MACHINES["sherline-5410"].name,) * 2)          # twice is ours, and not of its maker
+                if machine.kind == "router":                                        # what the person does about it
+                    self.assertIn("«Machine»", told.en)
+                    self.assertIn("«Máquina»", told.es)
+
+    def test_whoever_is_asked_for_a_power_is_told_which_one(self):
+        """With the 932 W of the box of its router, a LongMill was let through with a drill that it cannot turn."""
+        for machine in (MACHINES["longmill-mk2-30x30"], MACHINES["generic-3018"], replace(ROUTER, spindle_w=500), Machine("grbl")):
+            for t in (n.text for n in C.parameters("drill", drill(6), "steel", machine, geometry={"depth_mm": 6})["notices"]
+                      if n.code in ("over_power", "spindle_unknown")):
+                with self.subTest(machine.name):
+                    self.assertRegex(t.en, r"«Machine».* neither what it takes from the wall nor the maximum on its box")
+                    self.assertRegex(t.es, r"«Máquina».* ni la que gasta ni el máximo de la caja")
+        told = C.parameters("drill", drill(4.5), "steel", MACHINES["sherline-5410"], geometry={"depth_mm": 10})["notices"]
+        self.assertNotIn("the wall", " ".join(n.text.en for n in told))                    # its maker says it: nothing is asked for
+
+    def test_a_mill_typed_by_hand_is_told_that_it_needs_a_low_gear(self):
+        """1067 W at 900 rpm, where without one it gives 225: it was only said that it may stall."""
+        mill = Machine("linuxcnc", kind="mill", rpm_min=100, rpm_max=6000, plunge_max_mm_min=2000, spindle_w=1500, rigidity="medium")
+        for d, gear in ((12, True), (4.5, False)):
+            p = C.parameters("drill", drill(d, "hss"), "steel", mill, geometry={"depth_mm": 12})
+            always, told = C.gives(mill, p["rpm"])[0], [n for n in p["notices"] if n.code == "over_power"]
+            with self.subTest(d):
+                self.assertEqual(p["power_w"] > C.MOMENT * always, gear)
+                self.assertEqual(any("low gear" in n.text.en and "marcha lenta" in n.text.es for n in told), gear)
+
+    def test_the_warning_begins_at_what_the_spindle_gives_and_the_error_at_twice(self):
+        """LongMill: 360 W at 25 000 rpm. `SHAFT` is what we ask for if we can choose, and no other discount: nothing is said at 252."""
+        long = MACHINES["longmill-mk2-30x30"]
+        for n, there in ((30000, 360), (25000, 360), (12500, 180)):
+            for watts, level in ((0.7 * there + 1, None), (there, None), (there + 1, "warning"), (2 * there, "warning"),
+                                 (2 * there + 1, "error")):
+                s = C.Sum(long)
+                s.stalls(watts, n, C.Text("", ""))
+                with self.subTest(n=n, watts=watts):
+                    self.assertEqual([x.level for x in s.notices], [level] if level else [])
+
+    def test_in_the_weakest_machines_the_dimple_is_as_narrow_as_the_spindle_can_drive(self):
+        """With its whole width it would stop almost every plan: 669 W asked of a LongMill that gives 144 at 10 000 rpm."""
+        weakest = ("longmill-mk2-30x30", "sherline-5410", "generic-3018")
+        for name, material, d in itertools.product(weakest, self.METALS, (2.05, 2.5, 3.3, 4.5)):
+            machine, whole = MACHINES[name], 1.1 * d
+            wide = C.dimple(spot(), material, machine, whole, d)
+            p = C.parameters("spot", spot(), material, machine,
+                             geometry={"d_mm": wide, "whole_mm": whole, "drill_mm": d, "guide_mm": 0.8 * d})
+            with self.subTest(machine=name, material=material, d=d):
+                self.assertNotIn("error", over(p))
+                self.assertGreaterEqual(wide, C.DIMPLE * d - 1e-3)                  # and never narrower than what guides the drill
+                if wide > C.DIMPLE * d + 0.05:
+                    self.assertEqual(over(p), [])
+
+    def test_a_spindle_that_can_do_more_for_five_minutes_says_which_five_and_which_groove(self):
+        small = MACHINES["sherline-5410"]
+        for d, level in ((3.3, "warning"), (4.5, "error")):
+            p = C.parameters("drill", drill(d), "al6061", small, geometry={"depth_mm": 6})
+            told = next(n for n in p["notices"] if n.code == "over_power")
+            self.assertEqual(told.level, level)
+            self.assertIn("5 minutes of every 20", told.text.en)
+            self.assertIn("5 minutos de cada 20", told.text.es)
+            self.assertRegex(told.text.en, "high-torque groove")
+            self.assertRegex(told.text.es, "ranura de par alto")
 
     def test_what_it_says_to_lower_is_the_feed_and_that_puts_it_right(self):
         """Turning slower does not lower the torque: at few turns the motor may stall just the same."""
         small = MACHINES["sherline-5410"]
-        for kind, tool, material in (("drill", drill(4.5), "al6061"), ("drill", drill(4.5), "steel"), ("spot", spot(), "brass")):
-            with self.subTest(kind=kind, material=material):
+        for kind, tool, material in (("drill", drill(4.5), "al6061"), ("drill", drill(3.3), "al6061"), ("spot", spot(), "brass")):
+            with self.subTest(kind=kind, material=material, d=tool.d_mm):
                 p = C.parameters(kind, tool, material, small, geometry={"depth_mm": 6})
                 self.assertEqual(outside(p), [])
                 told = next(n.text for n in p["notices"] if n.code == "over_power")
                 self.assertRegex(told.en, r"(?i)lower the feed")
                 self.assertRegex(told.es, r"(?i)baja el avance")
-                self.assertNotRegex(told.en + told.es, r"(?i)spindle speed|giro")
-                self.assertEqual(("thinner drill" in told.en, "broca más fina" in told.es), (kind == "drill",) * 2)
-                by_hand = {"feed_mm_min": round(p["feed_mm_min"] * (0.6 * 60 / p["power_w"]) ** (4 / 3))}
+                self.assertNotRegex(told.en + told.es, r"(?i)spindle speed|lower the speed|baja el giro")
+                self.assertEqual(("thinner" in told.en, "más fina" in told.es), (kind == "drill",) * 2)
+                there = C.gives(small, p["rpm"])[0]
+                by_hand = {"feed_mm_min": round(p["feed_mm_min"] * (0.9 * there / p["power_w"]) ** (4 / 3))}
                 q = C.parameters(kind, tool, material, small, geometry={"depth_mm": 6}, overrides=by_hand)
                 self.assertEqual((over(q), q["rpm"]), ([], p["rpm"]))
                 self.assertIn("dangerous_value", [n.code for n in q["notices"]])
 
-    def test_a_cut_set_by_hand_warns_up_to_the_motor_and_is_an_error_over_it(self):
+    def test_a_cut_set_by_hand_warns_up_to_what_it_gives_for_a_moment_and_is_an_error_over_it(self):
         """The one of the app: 20 mm deep at the top feed."""
-        long = flat(flute_length_mm=22, stickout_mm=24)
-        p = C.parameters("rough", long, "al6061", MACHINES["longmill-mk2-30x30"], overrides={"ap_mm": 20, "feed_mm_min": 4000})
+        long, router = flat(flute_length_mm=22, stickout_mm=24), MACHINES["longmill-mk2-30x30"]
+        p = C.parameters("rough", long, "al6061", router, overrides={"ap_mm": 20, "feed_mm_min": 4000})
         self.assertEqual(over(p), ["error"])
-        self.assertIn("700 W", next(n.text.es for n in p["notices"] if n.code == "over_power"))
-        got = {tuple(over(C.parameters("rough", long, "al6061", MACHINES["longmill-mk2-30x30"], overrides={"ap_mm": ap})))
-               for ap in (1, 4, 12)}
+        self.assertIn(f"{C.gives(router, p['rpm'])[1]:.0f} W", next(n.text.es for n in p["notices"] if n.code == "over_power"))
+        got = {tuple(over(C.parameters("rough", long, "al6061", router, overrides={"ap_mm": ap}))) for ap in (1, 2, 5)}
         self.assertEqual(got, {(), ("warning",), ("error",)})
+
+    def test_a_machine_whose_power_nobody_has_written_is_not_given_one(self):
+        """800 W were made up, and nothing was said."""
+        blank = Machine("grbl")
+        self.assertEqual(blank.spindle_w, 0)
+        for kind, tool in (("rough", flat()), ("drill", drill(4.5)), ("spot", spot())):
+            with self.subTest(kind):
+                p = C.parameters(kind, tool, "al6061", blank, geometry={"depth_mm": 6})
+                told = [n for n in p["notices"] if n.code == "spindle_unknown"]
+                self.assertEqual([n.level for n in told], ["warning"])
+                self.assertRegex(told[0].text.en, "(?i)write the power")
+                self.assertRegex(told[0].text.es, "(?i)escribe la potencia")
+                self.assertGreater(p["power_w"], 0)                                # what it asks for is known all the same
+                self.assertEqual((over(p), "power" in p["limited_by"]), ([], False))
+                q = C.parameters(kind, tool, "al6061", replace(blank, spindle_w=300), geometry={"depth_mm": 6})
+                self.assertNotIn("spindle_unknown", [n.code for n in q["notices"]])
+        p = C.parameters("rough", flat(), "pom", blank)
+        self.assertNotIn("spindle_unknown", [n.code for n in p["notices"]])         # there is no sum there
 
     def test_where_the_power_is_not_worked_out_it_is_said(self):
         tap = Tool("t", 1, "tap", 3, 3, material="hss_e", thread="M3")
@@ -359,7 +582,8 @@ class Layers(unittest.TestCase):
                 self.assertLessEqual(p["ap_mm"], p["editable"]["ap_mm"]["max"])
                 if p["power_w"] is not None:
                     self.assertEqual(over(p), [])
-                    self.assertLess(p["ap_mm"] * tool.d_mm * p["feed_mm_min"] * value(p, "kc") / 60000, C.SHAFT * machine.spindle_w * 1.3)
+                    self.assertLess(p["ap_mm"] * tool.d_mm * p["feed_mm_min"] * value(p, "kc") / 60000,
+                                    C.SHAFT * C.gives(machine, p["rpm"])[0] * 1.3)
 
     def test_on_a_router_that_bends_it_goes_as_deep_as_its_roughing(self):
         p = C.parameters("surface_finish", ball(), "al6061", ROUTER)
@@ -411,11 +635,29 @@ class Holes(unittest.TestCase):
         self.assertAlmostEqual(p["feed_mm_min"], p["rpm"] * 0.5, places=1)
         self.assertLessEqual(p["vc_m_min"], 10)
 
-    def test_a_reamer_has_no_published_figures_and_says_so(self):
-        reamer = Tool("r", 1, "reamer", 8, 6, 30, 40, 8, "hss")
-        p = C.parameters("ream", reamer, "al6061", MILL)
-        self.assertIn("no_reaming_data", [n.code for n in p["notices"]])
-        self.assertIsNone(C.parameters("ream", reamer, "al6061", ROUTER))           # it cannot turn that slowly
+    def test_a_reamer_turns_and_goes_down_as_its_maker_publishes(self):
+        """It was the speed of a tap and the lowest feed of a drill, with a notice that nobody could get rid of."""
+        def reamer(d, of):
+            return Tool("r", 1, "reamer", d, 6, 30, 40, 8, material=of)
+        for material, of, d, vc, f in (
+                ("al6061", "hss_e", 8, 15, 0.20), ("al6061", "hss", 8, 15, 0.20), ("al7075", "carbide", 8.01, 40, 0.25),
+                ("pom", "hss_e", 5, 25, 0.15), ("brass", "carbide", 20, 30, 0.40), ("steel", "hss_e", 16, 12, 0.25),
+                ("steel", "carbide", 3, 20, 0.10)):
+            with self.subTest(material=material, of=of, d=d):
+                p = C.parameters("ream", reamer(d, of), material, MACHINES["tormach-1100mx"])
+                self.assertAlmostEqual(p["vc_m_min"], vc, delta=0.1)
+                self.assertAlmostEqual(p["feed_mm_min"] / p["rpm"], f, places=4)
+                self.assertEqual((outside(p), p["sources"][:1]), ([], ["beck_reamers"]))
+                self.assertEqual([n.code for n in p["notices"]], ["no_power_data"])
+        for material, machine in (("mdf", MILL), ("cfrp", MILL), ("al6061", ROUTER), ("al6061", MACHINES["longmill-mk2-30x30"])):
+            self.assertIsNone(C.parameters("ream", reamer(8, "hss_e"), material, machine))      # nobody publishes it, or it turns too fast
+        # a machine that goes down slowly turns slower: the feed of each turn is what makes the size
+        p = C.parameters("ream", reamer(8, "carbide"), "al6061", MACHINES["sherline-5410"])
+        self.assertEqual((p["rpm"], p["feed_mm_min"], p["limited_by"]), (1250, 250, ["plunge_max"]))
+        for fixed, level in (({"feed_mm_min": 1200}, "error"), ({"feed_mm_min": 500}, "warning"), ({"feed_mm_min": 100}, "warning"),
+                             ({"rpm": 3000}, "warning")):
+            p = C.parameters("ream", reamer(8, "carbide"), "al6061", MACHINES["tormach-1100mx"], overrides=fixed)
+            self.assertEqual({n.level for n in p["notices"] if n.code == "dangerous_value"}, {level}, fixed)
 
 
 class Changes(unittest.TestCase):
@@ -450,9 +692,8 @@ class Changes(unittest.TestCase):
                 self.assertLessEqual(p["feed_mm_min"], 5)
 
     def test_an_edge_that_takes_more_than_is_published_is_dangerous_whoever_set_the_feed(self):
-        """8 rpm with the feed that was good at 14 800: each value is among its own limits, and each edge would take 25 mm."""
         slow = replace(ROUTER, rpm_min=0)
-        for kind, tool, rpm, feed in (("rough", flat(), 8, 609), ("rough", flat(), 12000, 5000), ("drill", drill(3.3), 5000, 1300)):
+        for kind, tool, rpm, feed in (("rough", flat(), 12000, 5000), ("drill", drill(3.3), 5000, 900)):
             with self.subTest(kind=kind, rpm=rpm):
                 p = C.parameters(kind, tool, "al6061", replace(slow, feed_max_mm_min=9000), geometry={"depth_mm": 6},
                                  overrides={"rpm": rpm, "feed_mm_min": feed})
@@ -460,6 +701,71 @@ class Changes(unittest.TestCase):
                 said = [n.text for n in p["notices"] if n.code == "dangerous_value"]
                 self.assertTrue([t for t in said if "edge takes" in t.en and "cada filo" in t.es.lower()], said)
         self.assertEqual([n.code for n in C.parameters("rough", flat(), "al6061", ROUTER, overrides={"rpm": 14000})["notices"]], [])
+
+    def test_a_chip_of_twice_what_anybody_publishes_is_an_error_whoever_set_it(self):
+        """8 rpm with the feed that was good at 14 800: each value is among its own limits, and each edge would take 25 mm. And 4 000 mm/min
+        with the thinnest mills, in what has no figures of power."""
+        slow = replace(ROUTER, rpm_min=0)
+        for kind, tool, material, fixed in (
+                ("rough", flat(), "al6061", {"rpm": 8, "feed_mm_min": 609}), ("cutout", flat(2, z=2), "cfrp", {"feed_mm_min": 4000}),
+                ("rough", flat(2, z=2), "pom", {"plunge_mm_min": 3000, "rpm": 10000}),
+                ("drill", drill(2.5), "cfrp", {"feed_mm_min": 3000})):
+            with self.subTest(kind=kind, material=material):
+                p = C.parameters(kind, tool, material, slow, geometry={"depth_mm": 6}, overrides=fixed)
+                said = [n for n in p["notices"] if n.code == "dangerous_value"]
+                self.assertEqual([n.level for n in said], ["error"])
+                self.assertRegex(said[0].text.en, r"for each edge, \d+(\.\d)? times the most that is published")
+                self.assertRegex(said[0].text.es, r"por filo, \d+(,\d)? veces lo más que se publica")
+        # a finishing pass takes a thin chip off a wall: there the same feed is no such thing
+        wall = {"ae_mm": 0.1}
+        quick = replace(MILL, feed_max_mm_min=9000)
+        p = C.parameters("contour_finish", flat(z=2), "al6061", quick, geometry=wall)
+        q = C.parameters("contour_finish", flat(z=2), "al6061", quick, geometry=wall,
+                         overrides={"feed_mm_min": 2.5 * p["ranges"]["fz_mm"][1] * 2 * p["rpm"]})
+        self.assertEqual([n.level for n in q["notices"] if n.code == "dangerous_value"][:1], ["warning"])
+        self.assertNotIn("error", [n.level for n in q["notices"]])
+
+    def test_deeper_than_anybody_publishes_is_an_error_with_or_without_figures_of_power(self):
+        """22 mm deep with a 6 mm mill in POM and MDF: it was a warning, and there were files."""
+        long = flat(flute_length_mm=22, stickout_mm=24)
+        for material, (name, machine) in itertools.product(MATERIALS, MACHINES.items()):
+            for ap, level in ((17.9, "warning"), (18.1, "error"), (22, "error")):
+                with self.subTest(material=material, machine=name, ap=ap):
+                    p = C.parameters("rough", long, material, machine, overrides={"ap_mm": ap})
+                    self.assertEqual({n.level for n in p["notices"] if n.code == "dangerous_value"}, {level})
+        # a finishing pass goes as deep as its flutes, with the little that it takes off
+        p = C.parameters("contour_finish", long, "pom", MILL, geometry={"ae_mm": 0.1}, overrides={"ap_mm": 22})
+        self.assertNotIn("error", {n.level for n in p["notices"]})
+        rows = [r for m in C.data()["materials"].values() for t in m["milling"].values() for r in t if r["ap_xd"] and r["use"] != "finish"]
+        self.assertLessEqual(max(r["ap_xd"][1] for r in rows), C.data()["rules"]["depth_factor"]["table"][-1]["ap_xd"])
+
+    def test_the_feed_of_a_stiff_machine_is_dangerous_in_one_that_gives_way(self):
+        """Aluminium on a LongMill: 4 000 mm/min where 609 are worked out, and nothing was said."""
+        for kind in ("rough", "cutout"):
+            p = C.parameters(kind, flat(), "al6061", MACHINES["longmill-mk2-30x30"], overrides={"feed_mm_min": 4000})
+            self.assertEqual([n.level for n in p["notices"] if n.code == "dangerous_value"], ["warning"], kind)
+            self.assertRegex(next(n.text.en for n in p["notices"] if n.code == "dangerous_value"), r"a machine like yours \(\d+\)")
+
+    def test_more_turns_than_the_feed_can_follow_rub_and_it_is_said(self):
+        """A 4.5 mm drill on a 3018: 3 330 rpm by its feed; at 10 000, 0.04 mm/rev for the 0.12 that are published."""
+        for name, kind, tool, material in (("generic-3018", "drill", drill(4.5), "al6061"), ("sherline-5410", "rough", flat(), "pom")):
+            machine = MACHINES[name]
+            p = C.parameters(kind, tool, material, machine, geometry={"depth_mm": 6}, overrides={"rpm": machine.rpm_max})
+            told = [n for n in p["notices"] if n.code == "dangerous_value"]
+            with self.subTest(name):
+                self.assertEqual(len(told), 1)
+                self.assertRegex(told[0].text.en, "takes only .* It rubs")
+                self.assertRegex(told[0].text.es, "arranca solo .* Roza")
+        # deeper, the makers themselves publish less feed: that is no slip of the person
+        p = C.parameters("rough", flat(z=2), "mdf", MACHINES["longmill-mk2-30x30"], overrides={"ap_mm": 12, "rpm": 16000})
+        self.assertFalse([n for n in p["notices"] if "takes only" in n.text.en])
+
+    def test_a_deep_hole_in_one_go_is_said(self):
+        """0 in the pecks is all of the hole at once."""
+        for depth, codes in ((12, ["dangerous_value"]), (5, [])):
+            own = C.parameters("drill", drill(2.5), "al6061", ROUTER, geometry={"depth_mm": depth})
+            p = C.parameters("drill", drill(2.5), "al6061", ROUTER, geometry={"depth_mm": depth}, overrides={"peck_mm": 0})
+            self.assertEqual((own["peck_mm"] > 0, [n.code for n in p["notices"] if n.code == "dangerous_value"]), (bool(codes), codes))
 
     def test_our_own_value_is_never_marked_as_dangerous(self):
         tools = {"rough": flat(), "contour_finish": flat(3, z=2), "drill": drill(3.3),

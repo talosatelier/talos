@@ -12,10 +12,11 @@ from pathlib import Path
 import numpy as np
 from manifold3d import Manifold
 
-from . import camotics, cutting, drawing, features, part, planner, post, setups, sheet, simulate, toolpath
+from . import VERSION, camotics, cutting, drawing, features, part, planner, post, setups, sheet, simulate, toolpath
 from .model import Check, PartRef, Request, Text, to_json
 
-FORMAT, INSPECT_FORMAT, VERSION = "talos-machining-plan/1", "talos-machining-inspect/1", "0.1.0"
+FORMAT, INSPECT_FORMAT = "talos-machining-plan/1", "talos-machining-inspect/1"
+BOX, EXACT = 0.02, 1e-5          # mm the box of the mesh may stray, which is twice what its points may; and, of the volume, what is rounding
 CHANGE_MIN = {"manual": 4.0, "atc": 0.2, "none": 0.0}      # ours, not measured: the plan says so
 NOT_COVERED = (
     ("What the machine is really like: how stiff it is, its play, how much the tool runs out. The figures are a start, not a promise.",
@@ -57,15 +58,15 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
     say("features")
     found = features.find(loaded.shape, loaded.declared, request.annotations)
     say("planning")
-    places = setups.choose(found, request.stock, request.machine, request.holding, loaded.shape, material=request.material)
+    places = setups.choose(found, request.stock, request.machine, request.holding, loaded.shape, material=request.material, tools=request.tools)
     operations, tools, notices = planner.plan(found, request, places)
     notices = [*loaded.notices, *notices, *setups.notices(found, places, loaded.shape, material=request.material)]
     solid = part.manifold(loaded.shape)
-    files = {"part.stl": stl(solid)}
+    files, other = {"part.stl": stl(solid)}, _another(solid, loaded.shape, found)
 
     operations, paths, alone, checks, sim = _cut(request, places, operations, tools, solid, how, files, say)
     say("simulating")
-    checks += sim.leftover()
+    checks += other + sim.leftover() + sim.holes()
     checks.sort(key=lambda c: ("error", "warning", "info").index(c.level))
 
     danger, written = _danger(notices, operations), []
@@ -90,7 +91,7 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
                 o.files.append(f.file)
     materials = cutting.data()["materials"][request.material]
     plan = to_json({
-        "format": FORMAT, "version": VERSION,
+        "format": FORMAT, "version": VERSION, "rules": post.RULES,
         "part": {"ref": request.part, "name": loaded.name, "solid": loaded.solid, "sha256": loaded.sha256, "volume_mm3": found.volume_mm3,
                  "box_mm": [b - a for a, b in zip(found.box_min, found.box_max)], "mass_g": _mass(found.volume_mm3, materials)},
         "request": request, "tools": tools, "features": found, "setups": places, "operations": operations, "notices": notices,
@@ -108,6 +109,25 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
     return plan, files
 
 
+def _another(solid: Manifold, shape, found) -> list:
+    """What is wrong with the mesh, if it is not the part: the moves and the simulation both come from it, so neither would notice. Its box
+    and its volume against the exact ones of the solid. A chord leaves out, or puts in, two thirds of how far it strays, and only on what is
+    curved."""
+    import cadquery as cq
+    low, high = np.reshape(solid.bounding_box(), (2, 3))
+    box = float(max(np.abs(low - found.box_min).max(), np.abs(high - found.box_max).max()))
+    curved = sum(f.Area() for f in cq.Shape.cast(getattr(shape, "wrapped", shape)).Faces() if f.geomType() != "PLANE")
+    volume = abs(solid.volume() - found.volume_mm3)
+    if box <= BOX and volume <= part.TOLERANCE * curved * 2 / 3 + EXACT * found.volume_mm3:
+        return []
+    return [Check("mesh_differs", "error", cutting.text(
+        "TALOS has not read this part well: the mesh it works with differs from it by {v} mm³, and by {b} mm in its size, so the simulation "
+        "proves nothing. It is not something of the plan: export the part as STEP again from your CAD program and repeat the plan.",
+        "TALOS no ha leído bien esta pieza: la malla con la que trabaja se aparta de ella {v} mm³, y {b} mm en su medida, así que la "
+        "simulación no demuestra nada. No es cosa del plan: vuelve a exportar la pieza en STEP desde tu programa de CAD y repite el plan.",
+        v=round(volume, 1), b=round(box, 2)), value_mm=round(box, 4))]
+
+
 def _cut(request: Request, places: list, planned: list, tools: list, solid: Manifold, how: str, files: dict, say) -> tuple:
     """Each step in its order: its moves, from the material that is left, and what it leaves. A step with nothing to cut is taken out, and
     its tool change with it: who changes the tool, and where Z is touched off, is worked out on those that stay.
@@ -123,7 +143,10 @@ def _cut(request: Request, places: list, planned: list, tools: list, solid: Mani
         s, tool = setup_of[o.setup], by_id[o.tool]
         path = toolpath.generate(o, s, tool, seen_from[s.id], sim.seen(s), planner.inside(o, planned))
         stays = bool(path.moves) or o.manual
-        checks += [Check(n.code, n.level, n.text, o.id if stays else None, o.setup, n.at) for n in path.notices]
+        by_hand = {} if stays else {k: v for k, v in request.overrides.get(o.id, {}).items() if k.startswith(("ap_", "ae_", "leave_"))}
+        checks += [_gone(o, by_hand)] if by_hand else []
+        checks += [Check(n.code, n.level, n.text, o.id if stays else None, o.setup, n.at) for n in path.notices
+                   if not (by_hand and n.code == "nothing_to_cut")]
         if stays:
             if path.moves:
                 before = _change(o, before, s, tool, request.machine, how, sim, alone)
@@ -138,6 +161,18 @@ def _cut(request: Request, places: list, planned: list, tools: list, solid: Mani
         if k + 1 == len(planned) or planned[k + 1].setup != o.setup:
             files[f"result-{s.id}.stl"] = sim.result_mesh(s)
     return kept, paths, alone, checks, sim
+
+
+def _gone(o, by_hand: dict) -> Check:
+    """A step the person has changed, and that has nothing to cut with what they wrote: it is out of the plan, and its warnings with it."""
+    names = [cutting.NAME.get(k, (k, k)) for k in by_hand]
+    values = [cutting.text("{n} {v}", "{n} {v}", n=Text(*n), v=v) for n, v in zip(names, by_hand.values())]
+    return Check("nothing_to_cut", "warning", cutting.text(
+        "The step «{step}» is no longer in the plan: with what you wrote in it ({what}) it finds nothing to cut, and what it had to take off is "
+        "left for the next ones. Go back to the calculated value, and make the plan again.",
+        "El paso «{step}» ya no está en el plan: con lo que escribiste en él ({what}) no encuentra nada que cortar, y lo que tenía que quitar "
+        "queda para los siguientes. Vuelve al valor calculado y genera el plan otra vez.", step=o.title,
+        what=Text(", ".join(v.en for v in values), ", ".join(v.es for v in values))), None, o.setup)
 
 
 def _change(o, before, s, tool, machine, how: str, sim, alone: dict):

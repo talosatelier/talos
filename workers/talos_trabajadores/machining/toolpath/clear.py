@@ -10,11 +10,13 @@ import shapely
 from shapely import LineString, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
-from .ground import AIR, EPS, disc, grow, opened, polygons, rings
+from .ground import AIR, EPS, ON_BOARD, SLACK, disc, grow, opened, polygons, rings
 from .path import turned
 
 LEAST = 0.02            # mm²: less than this left to cut is not worth a pass
 SLIVER = 0.15           # roughing leaves alone what is thinner than twice this: it is for finishing
+SKIM = 0.25             # mm it may go straight down into: what roughing leaves on a floor
+STAIR = 0.25            # diameters: the highest step that roughing leaves on a slope, if its depth of cut would leave a higher one
 HELIX = (0.4, 0.3, 0.2, 0.1)    # radius of the helix, in diameters: more than half would leave a post in the middle
 
 
@@ -33,9 +35,9 @@ def pieces(lines) -> list:
     return [p for p in shapely.get_parts(joined) if p.length > 1e-3]
 
 
-def parallel(g, area, forbidden, ae: float) -> list:
+def parallel(g, area, forbidden, ae: float, reach) -> list:
     """Lines at 0, 1, 2… times `ae` from the walls that touch `area`, each with those further from the wall `under` it. Climb."""
-    reach, touch = area.buffer(g.r + AIR), area.buffer(g.r - 0.02)
+    touch = area.buffer(g.r - 0.02)
     out, last, k = [], [], 0
     while True:
         off = grow(forbidden, k * ae, 5.0)
@@ -51,16 +53,16 @@ def parallel(g, area, forbidden, ae: float) -> list:
         last, k = now, k + 1
 
 
-def rows(g, area, forbidden, ae: float, one_way: bool) -> list:
+def rows(g, area, forbidden, ae: float, one_way: bool, reach) -> list:
     """Straight rows that cover `area`, along its longer side, in the order they are cut. One way: climb in all of them."""
     x0, y0, x1, y1 = area.bounds
     lying = x1 - x0 >= y1 - y0
     if not lying:                        # a quarter turn and back: climb stays climb
-        area, forbidden = (shapely.transform(s, lambda p: np.column_stack([-p[:, 1], p[:, 0]])) for s in (area, forbidden))
+        area, forbidden, reach = (shapely.transform(s, lambda p: np.column_stack([-p[:, 1], p[:, 0]])) for s in (area, forbidden, reach))
         x0, y0, x1, y1 = area.bounds
     high = y1 - y0 + 0.05
     n = max(1, math.ceil(high / ae - 1e-6))
-    out, reach = [], area.buffer(g.r + AIR)
+    out = []
     for i in range(n):
         y = y0 + (i + 1) * high / n - g.r
         whole = LineString([(x1 + 3 * g.r, y), (x0 - 3 * g.r, y)])
@@ -72,9 +74,9 @@ def rows(g, area, forbidden, ae: float, one_way: bool) -> list:
 
 
 class Clearing:
-    """Clears `area` at height z. The walls keep `leave` of material."""
-    def __init__(self, g, w, z: float, leave: float, level: str):
-        self.g, self.w, self.z, self.level = g, w, z, level
+    """Clears `area` at height z. The walls keep `leave` of material. The lines go on `beyond` past where the tool leaves the area."""
+    def __init__(self, g, w, z: float, leave: float, level: str, beyond: float = AIR):
+        self.g, self.w, self.z, self.level, self.beyond = g, w, z, level, beyond
         self.forbidden, self.part = g.forbidden(z, leave), g.part_above(z - g.op.leave_floor_mm).buffer(leave)
         self.inside = self.forbidden.buffer(-0.02)
         self.ae = min(g.op.ae_mm or 0.4 * g.tool.d_mm, 0.95 * g.tool.d_mm)
@@ -84,12 +86,13 @@ class Clearing:
         if area.is_empty or area.area < LEAST:
             return
         self.left = area
+        reach = area.buffer(g.r + self.beyond)
         if straight or not self.forbidden.intersects(area.buffer(g.r)):
-            for line in rows(g, area, self.forbidden, self.ae, g.op.strategy != "none"):
+            for line in rows(g, area, self.forbidden, self.ae, g.op.strategy != "none", reach):
                 self.pass_along(line if g.op.strategy != "conventional" else line.reverse())
         else:
-            self.in_order(parallel(g, area, self.forbidden, self.ae))
-        centres = area.buffer(g.r + AIR).difference(self.forbidden)
+            self.in_order(parallel(g, area, self.forbidden, self.ae, reach))
+        centres = reach.difference(self.forbidden)
         reach = grow(centres, g.r)
         self.corners(centres, reach)
         g.not_reached(area.difference(reach), self.part, self.z, self.level)
@@ -200,11 +203,12 @@ def down(w, line, z: float, forbidden):
             line = turned(line, line.project(on))
             w.feed(*line.coords[0], z)
             return line
-    if not w.touches(x, y, z) or w.op.entry == "plunge":
+    short = line.length < 0.5 * w.g.tool.d_mm
+    if not w.touches(x, y, z + (SKIM if short else 0)) or w.op.entry == "plunge":
         w.approach(x, y, z)
         w.feed(x, y, z, w.f_down)
         return line
-    if line.length < 0.5 * w.g.tool.d_mm:
+    if short:
         w.g.say("no_way_in", "info" if w.op.kind == "rough" else "warning",
                 "There is no room here for the tool to go down little by little: it is left.",
                 "Aquí la herramienta no tiene sitio para ir bajando poco a poco: se deja sin hacer.", (x, y, z))
@@ -257,7 +261,7 @@ def limits(g) -> tuple:
 
 def face(g, w) -> None:
     top, low = limits(g)
-    low += g.op.leave_floor_mm
+    top, low = max(top, g.highest()) if g.raised else top, low + g.op.leave_floor_mm
     n = max(1, math.ceil((top - low) / (g.op.ap_mm or top - low or 1) - 1e-6))
     for k in range(1, n + 1):
         z = top - (top - low) * k / n
@@ -273,24 +277,79 @@ def rough(g, w, inside: bool | float) -> None:
         low += leave
     top = max(top, g.highest())
     n = max(1, math.ceil((top - low) / (op.ap_mm or top - low or 1) - 1e-6))
+    levels = []
     for k in range(1, n + 1):
         z0, z = top - (top - low) * (k - 1) / n, top - (top - low) * k / n
-        level(g, w, z, inside)
-        for f in reversed(g.floors(z - leave + 0.01, z0 - leave - 0.01)):
-            level(g, w, f + leave, inside, g.floor(f))
+        levels += [(h, None) for h in (*stairs(g, z0, z), z)]
+        levels += [(f + leave, g.floor(f)) for f in reversed(g.floors(z - leave + 0.01, z0 - leave - 0.01))]
+    whole = unary_union([Polygon(p.exterior) for p in polygons(g.silhouette())]) if inside else None
+    whole = whole if inside is True or not inside else whole.buffer(inside).buffer(-inside)
+    ways = grooves(g, whole, {z for z, _ in levels}) if inside is True else {}      # in the gaps no finishing pass goes after it
+    for z, only in levels:
+        level(g, w, z, whole, ways.get(z, []), only)
 
 
-def level(g, w, z: float, inside: bool | float, only=None) -> None:
+def stairs(g, high: float, low: float) -> list:
+    """Heights between two levels, so that over a sloped or curved face no step higher than STAIR is left: at the lower level alone, the
+    part may already fill everything."""
+    most = STAIR * g.tool.d_mm
+    if high - low <= most:
+        return []
+    z = g.tri[(g.nz > 0.02) & (g.nz < 0.9999) & (g.area > 0)][:, :, 2]
+    ends, out, leave = [], [], g.op.leave_floor_mm
+    for a, b in sorted(zip(np.clip(z.min(axis=1), low, high).tolist(), np.clip(z.max(axis=1), low, high).tolist())):
+        if ends and a <= ends[-1][1] + 0.01:
+            ends[-1][1] = max(ends[-1][1], b)
+        elif b > a:
+            ends.append([a, b])
+    for a, b in ends:
+        n = math.ceil((b - a) / most - 1e-6)
+        out += [a + (b - a) * k / n + leave for k in range(n if n > 1 else 0)]
+    return sorted((v for v in out if low + 0.01 < v < high - 0.01), reverse=True)
+
+
+def level(g, w, z: float, whole, ways: list, only=None) -> None:
+    """`whole`: what is cleared, if it is not all the block; `ways`: the grooves outside it, that go first. `only`: a part of it."""
     op = g.op
     part = g.part_above(z - op.leave_floor_mm)
     left = g.material(g.block, z).difference(part.buffer(op.leave_side_mm) if op.leave_side_mm else part)
-    if inside:
-        whole = unary_union([Polygon(p.exterior) for p in polygons(g.silhouette())])
-        left = left.intersection(whole if inside is True else whole.buffer(inside).buffer(-inside))
+    if whole is not None:
+        for way in ways:
+            groove = Clearing(g, w, z, op.leave_side_mm, "info")
+            groove.left = opened(left.intersection(way.buffer(g.r)), SLIVER)
+            still = way.intersection(groove.left.buffer(g.r))                            # another tool may have gone by already
+            for line in [way] if still.length > way.length - 1e-6 else pieces(still):
+                groove.pass_along(line)
+        left = left.intersection(whole)
     left = g.alone(left, z)
     if only is not None:
         left = left.intersection(only)
-    Clearing(g, w, z, op.leave_side_mm, "info").run(opened(left, SLIVER))
+    Clearing(g, w, z, op.leave_side_mm, "info", AIR if whole is None else 0.0).run(opened(left, SLIVER))
+
+
+def outlines(region):
+    return unary_union([LineString(p.exterior.coords) for p in polygons(region)])
+
+
+def grooves(g, whole, heights) -> dict:
+    """{height: [line]} around the outline (`whole`), beside what is cleared inside it. A step that gets to the outline is open there: the
+    tool goes on outside, to clear it and to finish its walls, and in a sheet that is not air. So it is cut first, no wider than the cut
+    around the part, which is going to take it anyway. The same way at all the heights over it, or each one would take a bit more of what
+    the others left, of all its height at once. If there is no wall under it, it is all cleared alike and there is none."""
+    op, zone, out = g.op, Polygon(), {}
+    around = [r if side(g) > 0 else r.reverse() for r in rings(grow(whole, g.r + op.leave_side_mm + SLACK))]
+    outline = outlines(whole).buffer(0.05)
+    for z in sorted(heights):
+        part = g.part_above(z - op.leave_floor_mm)
+        free = opened(whole.difference(part.buffer(op.leave_side_mm)), SLIVER)
+        if not (zone.is_empty and part.boundary.difference(outline).is_empty):
+            zone = zone.union(free.buffer(g.tool.d_mm))
+        blocked = g.forbidden(z, op.leave_side_mm).buffer(-0.02)
+        out[z] = []
+        for ring in around:
+            cut = ring.intersection(zone).difference(blocked)
+            out[z] += [ring] if cut.length > ring.length - 1e-6 else [p for p in pieces(cut) if p.length > 0.5]
+    return out
 
 
 def floor_finish(g, w) -> None:
@@ -299,4 +358,4 @@ def floor_finish(g, w) -> None:
         floor = g.floor(f)
         if floor.is_empty:
             g.say("no_floor", "warning", "There is no flat floor at Z {z}.", "No hay ningún suelo plano en Z {z}.", z=round(f, 2))
-        Clearing(g, w, f + op.leave_floor_mm, op.leave_side_mm, "warning").run(floor)
+        Clearing(g, w, f + op.leave_floor_mm, op.leave_side_mm, "warning", 0.0 if g.setup.holding in ON_BOARD else AIR).run(floor)

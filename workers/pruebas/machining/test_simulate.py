@@ -475,6 +475,25 @@ class TwoSides(unittest.TestCase):
         self.assertAlmostEqual(sim.state("s2").volume(), sim.remaining_volume(), delta=0.01 * part.volume())
         self.assertAlmostEqual(sim.leftover_max_mm if sim.leftover() else 0, 1.02, delta=0.2)
 
+    def test_a_hole_from_the_side_leaves_nothing(self):
+        """Into a face that another setup cut: seen from the side, where that face is, is only known to half a point of the grid. Beside a
+        hole that is 0.01 mm narrow, that is still a skin, not a piece as high as the hole is deep."""
+        block, first = box(0, 0, -20, 60, 43, 0), setup((60, 43, 20))
+        side = setup((60, 20, 40), "s2", 2, (0, -1, 0), [[1, 0, 0, 0], [0, 0, 1, 20], [0, -1, 0, 3], [0, 0, 0, 1]])
+        mill = tool("flat", 10.0, flute_length_mm=40.0, stickout_mm=50.0)
+        for d, deep, short in ((4.5, 5.0, 0.0), (5.0, 5.0, 0.0), (12.0, 6.0, 0.0), (5.0, 5.0, 0.4)):
+            with self.subTest(d=d, short=short):
+                t = tool("flat", d - 0.02, flute_length_mm=40.0, stickout_mm=50.0)
+                part = box(0, 3, -20, 60, 43, 0) - cylinder(30, 0, 0, deep, d).rotate((-90, 0, 0)).translate((0, 3, -10))
+                sim = S.Simulator([first, side], part, block, [mill, t], cell=0.11)
+                sim.run(operation("contour_finish", mill, 0, -20), slot(-20, -2, -6, 66))
+                sim.run(operation("bore", t, 0, -deep, "s2", entry="plunge"),
+                        path(("r", 30, 10, SAFE), ("f", 30, 10, short - deep), ("r", 30, 10, SAFE)))
+                left = [c.value_mm for c in sim.leftover() if c.code == "leftover"]
+                self.assertEqual(len(left), 1 if short else 0, left)
+                if short:
+                    self.assertAlmostEqual(left[0], short, delta=0.05)
+
 
 class CutOut(unittest.TestCase):
     block = box(0, 0, -5, 60, 50, 0)
@@ -912,6 +931,136 @@ class Results(unittest.TestCase):
     def test_only_a_block(self):
         with self.assertRaises(ValueError):
             S.Simulator([setup((10, 10, 10))], box(0, 0, -5, 5, 5, 0), cylinder(5, 5, -10, 0, 10), [tool()])
+
+
+class AsTheStepSays(unittest.TestCase):
+    """What the step says, against what the moves do: how fast it cuts and how far the drill goes in at once."""
+    block = box(0, 0, -20, 20, 20, 0)
+
+    def test_faster_than_its_feed(self):
+        for f, said in ((1000.0, []), (1040.0, []), (1100.0, ["over_feed"]), (3000.0, ["over_feed"])):
+            with self.subTest(f):
+                _, checks = Flat.run_one(Flat(), Toolpath("op", [Move(m.kind, m.x, m.y, m.z, f if m.f else 0.0) for m in slot(-4).moves]))
+                self.assertEqual(codes(checks), said)
+        self.assertIn("3000 mm/min", checks[0].text.en)
+        self.assertIn("1000", checks[0].text.es)
+
+    def test_an_arc_too_fast_counts_and_a_plunge_faster_than_the_feed_does_not(self):
+        moves = [Move("rapid", 10, 20, SAFE), Move("rapid", 10, 20, 0.5), Move("feed", 10, 20, 0.4, 300)]
+        arc = Move("ccw", 10, 20, 0.4, 3000, 5, 0)
+        for more, said in ((arc, ["over_feed"]), (Move("feed", 10, 20, 0.3, 300), [])):
+            _, checks = Flat.run_one(Flat(), Toolpath("op", [*moves, more]), op={"feed_mm_min": 200.0 if not said else 1000.0})
+            self.assertEqual(codes(checks), said)
+
+    def test_as_deep_as_it_should_and_much_wider(self):
+        """A finishing pass where nothing was roughed: a slot 4 mm deep and as wide as the tool, with 0.1 mm of width of cut."""
+        flat = Flat()
+        for ap, ae, y, said in ((4.0, 0.1, 20, "error"), (4.0, 0.6, 20, "warning"), (4.0, 2.4, 20, None), (4.0, 0.1, -2.9, None),
+                                (4.0, 0.1, -2.4, None), (4.0, 0.0, 20, None)):
+            with self.subTest(ae=ae, y=y):
+                _, checks = flat.run_one(slot(-4, y), op={"ap_mm": ap, "ae_mm": ae}, part=flat.low if y < 0 else None)
+                self.assertEqual([(c.code, c.level) for c in checks], [("wider_than_ae", said)] if said else [])
+                if said:
+                    self.assertAlmostEqual(checks[0].value_mm, 24.0, delta=1.5)
+                    self.assertIn(f"{checks[0].value_mm / ap / ae:.0f} times", checks[0].text.en)
+
+    def test_a_short_wide_bit_in_a_long_pass_counts(self):
+        """What is left standing across the way of a finishing pass, 3 mm thick."""
+        part = box(0, 0, -10, 40, 40, -5)
+        done = [p for y in (3, 8, 13, 18, 23, 28, 33, 38) for p in (("r", -5, y, SAFE), ("f", -5, y, -4), ("f", 18 if y == 18 else 45, y, -4),
+                                                                      ("r", 18 if y == 18 else 45, y, SAFE))]
+        t = tool()
+        sim = S.Simulator([setup((40, 40, 10))], part, box(0, 0, -10, 40, 40, 0), [t])
+        sim.run(operation("rough", t, 0, -4), path(*done))
+        checks = sim.run(operation("contour_finish", t, 0, -4, ap_mm=4.0, ae_mm=0.1), slot(-4, 18))
+        self.assertEqual([(c.code, c.level) for c in checks], [("wider_than_ae", "error")])
+
+    def drilled(self, heights, peck, out=SAFE, z=-15.0, d=2.5, before=None) -> list:
+        """Down to each height, out to `out` after each one."""
+        drill, part = tool("drill", d, tip_angle_deg=118, flute_length_mm=30.0), self.block - cylinder(10, 10, -21, 1, d)
+        sim = S.Simulator([setup((20, 20, 20), holding="clamps")], part, self.block, [drill])
+        points = [("r", 10, 10, SAFE)]
+        for h in heights:
+            points += [("f", 10, 10, h), ("r", 10, 10, out)]
+        holes = [{"id": "h1", "x": 10, "y": 10, "z_top": 0, "z_bottom": z, "d_mm": d, "through": True}]
+        op = operation("drill", drill, 0, z, holes=holes, peck_mm=peck, feed_mm_min=300.0)
+        return [c for c in sim.run(op, path(*points)) if c.level != "info"]
+
+    def test_a_drill_that_does_not_come_out_as_often_as_the_step_says(self):
+        five = [-5, -10, -15]
+        self.assertEqual(self.drilled(five, 5.0), [])
+        self.assertEqual(codes(self.drilled([-15], 5.0)), ["long_peck"])
+        self.assertAlmostEqual(self.drilled([-15], 5.0)[0].value_mm, 15.0, delta=0.06)
+        self.assertEqual(codes(self.drilled([-4, -15], 5.0)), ["long_peck"])
+        self.assertEqual(codes(self.drilled(five, 5.0, out=-1.0)), ["long_peck"], "without coming out the chips stay in the hole")
+
+    def test_a_deep_hole_in_one_go(self):
+        """The step says so, and nobody publishes it: it is said, and how not to see it any more."""
+        checks = self.drilled([-15], 0.0)
+        self.assertEqual([(c.code, c.level) for c in checks], [("no_pecks", "warning")])
+        self.assertIn("Peck", checks[0].text.en)
+        self.assertIn("Picada", checks[0].text.es)
+        self.assertEqual(self.drilled([-7.5], 0.0, z=-7.5), [])                  # 3 times its diameter
+        self.assertEqual(self.drilled([-15], 0.0, d=5.0), [])
+
+
+class AtTheEnd(unittest.TestCase):
+    """Whether the holes are what the part needs: open, if they go right through; and within their fit."""
+    block = box(0, 0, -20, 40, 40, 0)
+
+    def test_a_hole_that_does_not_come_out(self):
+        drill, mill = tool("drill", 5.0, tip_angle_deg=118, flute_length_mm=30.0), tool(flute_length_mm=30.0)
+        part = box(0, 0, -20, 40, 40, -1) - cylinder(10, 10, -21, 1, 5) - cylinder(30, 30, -8, 1, 5)
+        holes = [{"id": f"h{n}", "x": x, "y": x, "z_top": -1, "z_bottom": z, "d_mm": 5.0, "through": n == 1}
+                 for n, x, z in ((1, 10, -20), (2, 30, -8))]
+        rows = [p for y in np.arange(0, 44, 5) for p in (("r", -5, y, SAFE), ("f", -5, y, -1), ("f", 45, y, -1), ("r", 45, y, SAFE))]
+        for z, faced, much in ((-21.8, True, None), (-19.2, True, 1.55), (-20.2, True, 0.55), (-21.8, False, None)):
+            with self.subTest(z=z, faced=faced):
+                sim = S.Simulator([setup((40, 40, 20), holding="clamps")], part, self.block, [drill, mill])
+                if faced:
+                    sim.run(operation("face", mill, 0, -1), path(*rows))
+                sim.run(operation("drill", drill, -1, -20, holes=holes),
+                        path(("r", 10, 10, SAFE), ("f", 10, 10, z), ("r", 10, 10, SAFE), ("r", 30, 30, SAFE), ("f", 30, 30, -8),
+                             ("r", 30, 30, SAFE)))
+                checks = sim.holes()
+                self.assertEqual([(c.code, c.level, c.op) for c in checks], [("hole_closed", "error", "s1-drill")] if much else [])
+                if much:
+                    self.assertAlmostEqual(checks[0].value_mm, much, delta=0.06)
+                    self.assertIn("h1", checks[0].text.en)
+                    self.assertIn("h1", checks[0].text.es)
+
+    def test_a_hole_covered_by_a_face_that_was_left_high(self):
+        """It was drilled from the other side, and not up to there."""
+        back = np.array([[1, 0, 0, 0], [0, -1, 0, 40], [0, 0, -1, -20], [0, 0, 0, 1.0]]).tolist()
+        drill, part = tool("drill", 5.0, tip_angle_deg=118, flute_length_mm=30.0), box(0, 0, -18, 40, 40, 0) - cylinder(10, 10, -21, 1, 5)
+        sim = S.Simulator([setup((40, 40, 20), holding="clamps"), setup((40, 40, 20), "s2", 2, (0, 0, -1), back, holding="clamps")], part,
+                          self.block, [drill, tool()])
+        holes = [{"id": "h1", "x": 10, "y": 10, "z_top": 0, "z_bottom": -18, "d_mm": 5.0, "through": True}]
+        sim.run(operation("drill", drill, 0, -18, holes=holes), path(("r", 10, 10, SAFE), ("f", 10, 10, -19.8), ("r", 10, 10, SAFE)))
+        rows = lambda z: [p for y in np.arange(0, 44, 5) for p in (("r", -5, y, SAFE), ("f", -5, y, z), ("f", 45, y, z), ("r", 45, y, SAFE))]
+        sim.run(operation("face", tool(), 0, -2, setup="s2"), path(*rows(-0.5)))
+        self.assertEqual([c.code for c in sim.holes()], ["hole_closed"])
+        sim.run(operation("face", tool(), 0, -2, setup="s2"), path(*rows(-2)))
+        self.assertEqual(sim.holes(), [])
+
+    def test_a_fit(self):
+        """An H7 of 9 mm: from 9 to 9.015."""
+        part, mill = self.block - cylinder(20, 20, -21, 1, 9, 512), tool(flute_length_mm=30.0)
+        holes = [{"id": "h1", "x": 20, "y": 20, "z_top": 0, "z_bottom": -20, "d_mm": 9.015, "through": True}]
+        quality = [{"what": NONE, "nominal_mm": 9.0, "plus_mm": 0.015, "minus_mm": 0.0, "with": NONE}]
+        for d, level in ((9.0075, None), (9.001, None), (9.015, None), (8.98, "warning"), (8.9, "warning"), (9.03, "error")):
+            with self.subTest(d):
+                r = (d - 6) / 2
+                turns = [Move("ccw", 20 + r, 20, -0.5 * k, 200, -r, 0) for k in range(1, 42)] + [Move("ccw", 20 + r, 20, -20.5, 200, -r, 0)]
+                sim = S.Simulator([setup((40, 40, 20), holding="clamps")], part, self.block, [mill])
+                sim.run(operation("bore", mill, 0, -20, holes=holes, quality=quality),
+                        Toolpath("op", [Move("rapid", 20 + r, 20, SAFE), Move("feed", 20 + r, 20, 0, 300), *turns, Move("rapid", 20 + r, 20, SAFE)]))
+                checks = sim.holes()
+                self.assertEqual([(c.code, c.level) for c in checks], [("fit_missed", level)] if level else [])
+                if level:
+                    self.assertAlmostEqual(checks[0].value_mm, 9 - d if level == "warning" else d - 9.015, delta=0.004)
+                    self.assertIn("9.015", checks[0].text.en)
+                    self.assertIn("9,015", checks[0].text.es)
 
 
 class Words(unittest.TestCase):

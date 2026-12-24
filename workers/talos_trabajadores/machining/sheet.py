@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from . import cutting
 from .model import Text, to_json
 from .post import tool_name
 
@@ -114,6 +115,11 @@ def safety(plan: dict) -> list:
                     "published: I have read the notice, and I start slowly with a hand on the stop.",
                     f"{_listed('El paso', 'Los pasos', risky, 'y')} {'llevan' if len(risky) > 1 else 'lleva'} valores puestos a mano fuera "
                     "de lo publicado: he leído el aviso, y empiezo despacio y con la mano en la parada."))
+    if plan["second_opinion"]["state"] == "differs":
+        out.append(("second_opinion", "CAMotics, the other simulator, does not leave the same material as TALOS. I have looked at the place this "
+                                      "sheet gives and I know what it is; if I do not, I do not cut.",
+                    "CAMotics, el otro simulador, no deja el mismo material que TALOS. He mirado el sitio que da esta hoja y sé a qué se "
+                    "debe; si no lo sé, no corto."))
     out.append(("limits", f"The machine is homed and the job fits in its travel ({travel} mm).",
                 f"La máquina ha hecho su referencia y el trabajo cabe en su recorrido ({travel} mm).") if m["homing"] else
                ("limits", "This machine does not stop at its ends: with the tool up, I have gone round the corners of the block and it "
@@ -123,6 +129,9 @@ def safety(plan: dict) -> list:
     out.append(("zero", "X, Y and Z are at the zero of this setup (G54), and no offset of another job is left on (G92, tool length).",
                 "X, Y y Z están en el cero de este montaje (G54) y no queda ningún desplazamiento de otro trabajo (G92, longitud de "
                 "herramienta)."))
+    belt = (cutting.spindle_row(SimpleNamespace(**m)) or {}).get("belt")
+    if belt:
+        out.append(("belt", belt["en"], belt["es"]))
     if manual:
         out.append(("z_each_tool", "After each tool change I write the Z this sheet says, which is not always 0.",
                     "Tras cada cambio de herramienta escribo la Z que dice esta hoja, que no siempre es 0."))
@@ -131,10 +140,14 @@ def safety(plan: dict) -> list:
                     "Cada herramienta está en la tabla con su número y su longitud medida."))
     out += [("tool", "The tool is the one of the file, it is sharp, clean and tight, and it sticks out what this sheet says.",
              "La herramienta es la del fichero, está afilada, limpia y apretada, y sobresale lo que dice esta hoja."),
-            ("dry_run", "I have run the file in the air first, with the Z zero raised, and I have looked at where it goes.",
-             "Antes he pasado el fichero en el aire, con el cero de Z más alto, y he mirado por dónde va."),
-            ("ppe", "Glasses and hearing protection on; hair and sleeves tied back, and no gloves while the spindle turns.",
-             "Gafas y protección para los oídos puestas; pelo y mangas recogidos, y sin guantes mientras gire el husillo.")]
+            ("dry_run", "Each file on its own: first in the air, with the Z zero raised, looking at where it goes; then I put the zero back "
+                        "and cut it, before going on to the next. Never all of them in the air first.",
+             "Cada fichero, por separado: primero en el aire, con el cero de Z más alto, mirando por dónde va; luego devuelvo el cero a su "
+             "sitio y lo corto, antes de pasar al siguiente. Nunca todos seguidos en el aire."),
+            ("ppe", "Glasses and hearing protection on; hair and sleeves tied back. No gloves near the spindle: only to clean, with it "
+                    "stopped.",
+             "Gafas y protección para los oídos puestas; pelo y mangas recogidos. Sin guantes cerca del husillo: solo para limpiar, con él "
+             "parado.")]
     if material in ("mdf", "cfrp"):
         out.append(("dust", "The dust extraction is on and I am wearing a mask for fine dust.",
                     "La aspiración está en marcha y llevo mascarilla para polvo fino."))

@@ -12,6 +12,7 @@ from scipy import ndimage
 
 from talos_trabajadores.machining import simulate as S
 from talos_trabajadores.machining.model import Machine
+from talos_trabajadores.machining.setups import STOCK_OVER
 from talos_trabajadores.machining.toolpath import generate
 from talos_trabajadores.machining.toolpath.ground import SAFE
 from talos_trabajadores.machining.toolpath.surface import Dropper
@@ -265,7 +266,67 @@ class Milling(Case):
         self.assertLess(sorted(away)[len(away) - 5], 3.01)                                      # all but the way in and out
 
 
+class LargerBlock(Case):
+    """The block of the person may be up to 0.3 mm larger than the one of the plan, and what is cut has to stand it."""
+    def grown(self, part, stock, steps, high=0.0, **more):
+        """The moves made for `stock`, on a block 0.3 mm larger to all sides, and `high` mm higher."""
+        job, m = Job(part, stock, **more), STOCK_OVER
+        job.setup.by_height = bool(high)
+        job.run(*steps)
+        self.clean(job)
+        there = setup((stock[0] + 2 * m, stock[1] + 2 * m, stock[2] + high), matrix=[[1, 0, 0, m], [0, 1, 0, m], [0, 0, 1, -high], [0, 0, 0, 1]],
+                      **more)
+        sim, out = S.Simulator([there], part, box(-m, -m, -stock[2], stock[0] + m, stock[1] + m, high), [t for t, _ in steps], cell=0.15), []
+        for (_, op), path in zip(steps, job.paths):
+            moves = [dataclasses.replace(k, x=k.x + m, y=k.y + m, z=k.z - high) for k in path.moves]
+            out += sim.run(dataclasses.replace(op, z_top=op.z_top - high, z_bottom=op.z_bottom - high), dataclasses.replace(path, moves=moves))
+        return job, sim, [(c.code, c.op, c.value_mm) for c in out if c.level != "info"]
+
+    def test_no_wall_is_left_around_it(self):
+        """A plate in a block that is as good as its size: what it is larger is roughed too, not left for the finishing pass."""
+        part = box(0.1, 0.1, -10, 24.1, 20.1, -1)
+        _, _, said = self.grown(part, (24.2, 20.2, 10), [
+            (F6, operation("face", F6, 0, -1, ap_mm=0.6, ae_mm=2.5)), (F6, operation("rough", F6, -1, -10, ap_mm=0.6, ae_mm=2.5, leave_side_mm=0.2)),
+            (F6, operation("contour_finish", F6, -1, -10, ap_mm=0.6, ae_mm=0.1))])
+        self.assertEqual(said, [])
+
+    def test_a_raw_top_that_is_higher(self):
+        part = box(0, 0, -10, 40, 32, -1.2)
+        steps = [(F6, operation("face", F6, 0, -1.2, ap_mm=0.6, ae_mm=2.5))]
+        job, _, said = self.grown(part, (40, 32, 10), steps, high=STOCK_OVER)
+        self.assertEqual(said, [])
+        self.assertEqual(len({m.z for m in job.paths[0].moves if m.kind == "feed" and m.z < 0.3}), 3)
+        self.assertEqual(len({m.z for m in Job(part, (40, 32, 10)).run(*steps).paths[0].moves if m.kind == "feed"}), 2, "it was touched")
+
+    def test_it_comes_down_clear_of_the_margin(self):
+        """In rapid, beside the block: with what it may be larger, there still is air."""
+        part = box(4, 4, -30, 36, 28, -1)
+        job = Job(part, (40, 32, 30)).run((F6, operation("rough", F6, 0, -20, ap_mm=2, ae_mm=2.4)))
+        a, b, rapid, _ = S.straight(job.paths[0].moves)
+        down = b[rapid & (b[:, 2] < a[:, 2]) & (b[:, 2] < 0)]
+        off = np.hypot(np.maximum(np.maximum(-down[:, 0], down[:, 0] - 40), 0), np.maximum(np.maximum(-down[:, 1], down[:, 1] - 32), 0))
+        beside = off[off > 1e-6]
+        self.assertTrue(len(beside))
+        self.assertGreater(beside.min(), 3 + STOCK_OVER + 0.2)
+
+
 class Surfaces(Case):
+    def test_the_jaws_only_stop_it_at_their_height(self):
+        """A rounded edge over the jaws: finished up to the end. With higher jaws it is not, and it is said."""
+        r = 4.0
+        outer = box(0, 0, -20, 40, 30, -r) + (box(0, 0, -r, 40, 30, 0) ^ Manifold.hull(
+            cylinder(0, r, 0, 40, 2 * r, 256).rotate((0, 90, 0)).translate((0, 0, -r))
+            + cylinder(0, 30 - r, 0, 40, 2 * r, 256).rotate((0, 90, 0)).translate((0, 0, -r))))
+        for top, held in ((-6.5, False), (-1.0, True)):
+            with self.subTest(top):
+                jaws = [[-10, -15, -20, 50, 0, top], [-10, 30, -20, 50, 45, top]]
+                job = Job(outer, (40, 30, 20), holding="vise", grip_mm=8.0, keepout=jaws)
+                job.run((F6, operation("rough", F6, 0, -r, ap_mm=0.5, ae_mm=2.4)), (B6, operation("surface_finish", B6, 0, -7.5, ae_mm=0.4)))
+                self.assertEqual("clamp_in_the_way" in {n.code for n in job.paths[1].notices}, held)
+                self.assertEqual([c for c in job.checks if c.code == "fixture_hit"], [])
+                job.sim.leftover()
+                (self.assertGreater if held else self.assertLess)(job.sim.leftover_max_mm, 0.1)
+
     def test_a_rounded_edge(self):
         r = 6.0
         corner = box(-1, -1, -r, r, 41, 1) - Manifold.cylinder(60, r, r, 256).rotate((90, 0, 0)).translate((r, 50, -r))
@@ -276,6 +337,17 @@ class Surfaces(Case):
         self.clean(job)
         self.nothing_left(job)
         self.assertAlmostEqual(job.over(), 0, delta=40 * 9.4 * 0.012)                  # scallops of ae²/8r, and the 0.004 it stays over
+
+    def test_it_goes_straight_down_no_more_than_it_may(self):
+        """Beside a bevel, where between two points of its own grid there is more material than at them."""
+        for bevel, step, d in ((1.0, 0.3, 4.0), (1.0, 0.3, 6.0), (1.5, 0.3, 6.0)):
+            with self.subTest(bevel=bevel, step=step, d=d):
+                top = [(x, y, -1.0) for x in (3 + bevel, 57 - bevel) for y in (3 + bevel, 47 - bevel)]
+                foot, ball = [(x, y, -1.0 - bevel) for x in (3, 57) for y in (3, 47)], tool("ball", d)
+                job = Job(box(3, 3, -12, 57, 47, -1 - bevel) + Manifold.hull_points(np.array(foot + top)), (60, 50, 12), cell=0.12).run(
+                    (F6, operation("rough", F6, 0, -12, ap_mm=1, ae_mm=2.4, leave_side_mm=0.3, leave_floor_mm=0.2)),
+                    (F3, operation("contour_finish", F3, -1, -12, ap_mm=4)), (ball, operation("surface_finish", ball, -1, -11, ae_mm=step)))
+                self.clean(job)
 
     def test_a_block_rounded_all_around_its_top(self):
         """Where two rounded edges meet, the corner has no rows of its own: it is gone over in both ways."""
@@ -580,6 +652,37 @@ class CuttingOut(Case):
         self.assertAlmostEqual(job.over(), (70 * 55 - 50 * 35) * 5 + (4 - math.pi) * 1.5 ** 2 * 3, delta=5)
         outside = generate(operation("rough", F3, 0, -5, ap_mm=1.5, ae_mm=1.2), job.setup, F3, part, inside=False)
         self.assertTrue(any(m.x < 9 for m in outside.moves))
+
+    def test_a_step_that_gets_to_the_outline(self):
+        """Outside there is sheet, not air: the finishing pass of its wall does not go through what nobody has roughed."""
+        plate, wheel, frame = box(20, 20, -10, 70, 60, -5), cylinder(45, 40, -10, -5, 42), (90, 80, 10)
+        for name, part in (("across", plate + box(35, 20, -5, 55, 60, 0)), ("3 mm in", plate + box(35, 23, -5, 55, 57, 0)),
+                           ("corner", plate + box(20, 20, -5, 35, 35, 0)), ("wheel", wheel + cylinder(45, 40, -5, 0, 36))):
+            for ap in (0.6, 3.0):
+                with self.subTest(name, ap=ap):
+                    job = Job(part, frame, holding="tabs")
+                    job.run((F6, operation("rough", F6, 0, -10, ap_mm=ap, ae_mm=2.5, leave_side_mm=0.1, leave_floor_mm=0.1)),
+                            (F6, operation("floor_finish", F6, 0, -10, ap_mm=0.1, ae_mm=2.5)),
+                            (F6, operation("contour_finish", F6, 0, -10, ap_mm=1.8 * ap, ae_mm=0.1)))
+                    self.clean(job)
+                    self.assertGreater(min(m.x for p in job.paths for m in p.moves if m.kind == "feed"), 20 - 2 * 6)
+
+    def test_a_curve_that_gets_to_the_outline(self):
+        """Half a cylinder across the sheet: at each height the wall ends further out."""
+        part = box(20, 20, -14, 70, 50, -10) + (cylinder(0, 0, 0, 30, 24).rotate((90, 0, 0)).translate((45, 50, -12)) ^ box(20, 20, -12, 70, 50, 0))
+        job = Job(part, (90, 70, 14), holding="tabs").run((F6, operation("rough", F6, 0, -14, ap_mm=0.6, ae_mm=2.5, leave_side_mm=0.1)),
+                                                          (F6, operation("contour_finish", F6, 0, -14, ap_mm=0.6, ae_mm=0.1)))
+        self.assertEqual([(c.code, c.op, c.value_mm) for c in job.checks if c.level == "error"], [])
+
+    def test_a_depth_of_cut_higher_than_the_slope(self):
+        """At the lower level alone the part fills everything: it goes also in between, or all is left for the finishing."""
+        part = box(0, 0, -10, 40, 30, -5) + Manifold.hull_points(np.array(
+            [(x, y, z) for x in (0.0, 40.0) for y, z in ((0.0, -5.0), (30.0, -5.0), (5.0, 0.0), (25.0, 0.0))]))
+        for ap in (1.0, 5.0, 22.0):
+            job = Job(part, (40, 30, 10)).run((F6, operation("rough", F6, 0, -5, ap_mm=ap, ae_mm=2.4)))
+            self.assertTrue(job.paths[0].moves)
+            left = job.sim.state(job.setup) - part
+            self.assertLess(left.volume(), 2 * 40 * 5 * 1.5 / 2 + 5, ap)
 
     def test_the_gaps_of_the_outline_the_wide_tool_does_not_get_into(self):
         """Slots of 3 mm in the outline: with the radius of the tool that cuts out, they are roughed before it; the frame, not. And cutting

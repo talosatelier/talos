@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 import numpy as np
 from manifold3d import Manifold
 
-from talos_trabajadores.machining import pipeline, sheet as S
+from talos_trabajadores.machining import cutting, pipeline, sheet as S
 from talos_trabajadores.machining.model import Features, Hole, Machine, Notice, Operation, PartRef, Request, Setup, Text, Tool, to_json
 
 T = Text
@@ -321,6 +321,31 @@ class Lists(unittest.TestCase):
         self.assertIn("1 and 4", line["text"]["en"])
         self.assertIn("1 y 4", line["text"]["es"])
 
+    def test_when_the_other_simulator_does_not_agree_it_has_to_be_ticked(self):
+        p = plan()
+        for state in ("not_installed", "failed", "agrees", "differs"):
+            p["second_opinion"]["state"] = state
+            line = [x["text"] for x in S.safety(p) if x["id"] == "second_opinion"]
+            self.assertEqual(len(line), state == "differs")
+        self.assertIn("I do not cut", line[0]["en"])
+        self.assertIn("no corto", line[0]["es"])
+
+    def test_no_file_is_run_in_the_air_after_another(self):
+        """Touching off for the next one writes its Z again, and what the zero had been raised is lost: it would cut."""
+        for k in ({}, {"controller": "linuxcnc", "mode": "m6"}):
+            said = next(x["text"] for x in plan(**k)["safety"] if x["id"] == "dry_run")
+            self.assertIn("before going on to the next", said["en"])
+            self.assertIn("Never all of them in the air first", said["en"])
+            self.assertIn("antes de pasar al siguiente", said["es"])
+            self.assertIn("Nunca todos seguidos en el aire", said["es"])
+
+    def test_gloves_are_only_for_cleaning(self):
+        """Fine dust asks for gloves, and the spindle catches them."""
+        for material in ("cfrp", "al6061"):
+            said = next(x["text"] for x in plan(material=material)["safety"] if x["id"] == "ppe")
+            self.assertIn("only to clean, with it stopped", said["en"])
+            self.assertIn("solo para limpiar, con él parado", said["es"])
+
     def test_a_grip_with_a_warning_is_ticked_with_its_setup(self):
         p = plan()
         self.assertNotIn("grip", {x["id"] for x in S.safety(p)})
@@ -335,6 +360,15 @@ class Lists(unittest.TestCase):
         p["operations"][0]["notices"].append({"code": "dangerous_value", "level": "warning", "text": {"en": "", "es": ""}, "at": None})
         every = [x["id"] for x in S.safety(p)]
         self.assertEqual(len(every), len(set(every)), "the app refuses a list with an id twice")
+
+    def test_where_the_belt_goes_is_ticked_in_the_mills_that_have_two_places_for_it(self):
+        """The plan counts on the force of one of them; the machine does not know which one it has."""
+        belts = [r["machine"] for r in cutting.data()["rules"]["spindles"]["table"] if "belt" in r]
+        self.assertEqual(sorted(x["rpm_max"] for x in belts), [2800, 10000])
+        for machine in belts:
+            line = next(x for x in S.safety(plan(**machine)) if x["id"] == "belt")
+            self.assertIn("rápida", line["text"]["es"])
+        self.assertNotIn("belt", {x["id"] for x in S.safety(plan())})
 
     def test_the_csv_is_read_back_and_no_cell_is_a_formula(self):
         p = plan()

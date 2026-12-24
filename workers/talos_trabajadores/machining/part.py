@@ -26,6 +26,8 @@ from . import library
 from .model import Notice, PartRef, Text
 
 TOLERANCE, ANGLE = 0.01, 0.1       # mm and rad the mesh may stray from the solid
+FINER = (1, 2, 4)                  # times: when it does not come out at TOLERANCE, it is tried finer
+TO_SPARE = 0.4                     # of TOLERANCE, that a finer mesh may move to lose triangles: with its own half, 0.9 of it
 IMPORTED = "machining/imported"
 TYPES = {".step": ".step", ".stp": ".step", ".dxf": ".dxf"}
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}\.(step|dxf)")
@@ -353,13 +355,24 @@ def import_file(project: Path, path: Path) -> str:
 
 # ------------------------------------------------------------------------------------------------------------------ the mesh
 def _closed(shape):
-    from ..encaja.malla import MallaRota, Mixto
-    try:
-        base = Mixto(TOLERANCE, ANGLE).malla(shape).base
-        return base, base.manifold
-    except MallaRota:
-        raise fail("part_unreadable", "A closed mesh of this part cannot be made: check it in your CAD.",
-                   "No se puede sacar una malla cerrada de esta pieza: revísala en tu CAD.") from None
+    """At TOLERANCE, or finer: OCCT meshes some faces (from a rectangle to a circle) worse with a step than with half of it. The finer one
+    has ten times the triangles, too many for a plan: those that can go without moving the rest more than what is still allowed, do."""
+    from ..encaja.malla import Base, MallaRota, Mixto
+    for finer in FINER:
+        try:
+            base = Mixto(TOLERANCE / finer, ANGLE).malla(shape).base
+            if finer > 1:
+                base = Base(manifold=base.manifold.simplify(TO_SPARE * TOLERANCE))
+            return base, base.manifold
+        except MallaRota:
+            continue
+    raise fail("part_unreadable",
+               f"TALOS cannot make a closed mesh of this part that stays within {TOLERANCE} mm of it, and it needs one to make the plan. The "
+               "part may well be right: it happens with curved faces that change shape a lot, as from a long rectangle to a circle. Draw that "
+               "transition with less change of shape and export it again.",
+               f"TALOS no consigue una malla cerrada de esta pieza que no se aparte de ella más de {str(TOLERANCE).replace('.', ',')} mm, y la "
+               "necesita para hacer el plan. Puede que la pieza esté bien: pasa con caras curvas que cambian mucho de forma, como de un "
+               "rectángulo alargado a un círculo. Dibuja ese paso con menos cambio de forma y vuelve a exportarla.")
 
 
 def mesh(shape) -> tuple:

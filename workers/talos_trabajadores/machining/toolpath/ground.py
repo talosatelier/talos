@@ -1,7 +1,11 @@
 """Where a tool may go: the part, the clamps and what is left of the block, as flat regions at each height (setup frame).
 
 At height z the tool is a disc, and it must stay out of everything of the part that is at z or higher: the projection of what
-`trim_by_plane` leaves above. Every curve is approximated from outside the part: a path never comes nearer than it should."""
+`trim_by_plane` leaves above. Every curve is approximated from outside the part: a path never comes nearer than it should.
+
+The block of the person may be up to `STOCK_OVER` larger than the one of the plan, and the simulator does not know. Here it is taken to be
+that much larger where its raw sides still stand (to all sides: which one it is depends on how it was turned over) and, after a flip
+(`by_height`), over its raw top."""
 
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ from shapely.ops import unary_union
 
 from ..cutting import notice
 from ..model import Text
+from ..setups import STOCK_OVER
 
 EPS = 1e-3              # what is not higher than this over z is "at z": a floor does not forbid itself
 SAGITTA = 0.003         # of the chords that stand for an arc
@@ -26,6 +31,7 @@ SIDE_AIR = 0.3          # and has this much free around the tool
 SAFE = 5.0              # over the block and the clamps
 FIXTURE_GAP = 1.0       # to jaws and clamps
 TOUCH = 0.05            # the tool is taken this much narrower to ask if it touches something: the slack of the paths is not a touch
+RAW = 0.02              # what is left this near a face of the block has that face still on it
 SHAPE = 1e-4            # mm²: less than this is rounding noise
 BOARD = 1.0             # into the sacrificial board under the block, where there is one
 ON_BOARD = ("clamps", "tabs", "vacuum")
@@ -80,9 +86,10 @@ class Ground:
         """`stock`: a Manifold, None (the whole block) or anything with `above(z)` → region (the simulator's `seen`)."""
         self.op, self.setup, self.tool, self.part = op, setup, tool, part
         sx, sy, sz = setup.stock_mm
-        self.block = shapely.box(0, 0, sx, sy)
+        self.block = shapely.box(-STOCK_OVER, -STOCK_OVER, sx + STOCK_OVER, sy + STOCK_OVER)      # the largest it may be
         self.stock = stock if stock is not None else Manifold.cube((sx, sy, sz)).translate((0, 0, -sz))
         self.r = tool.d_mm / 2
+        self.raised = STOCK_OVER if getattr(setup, "by_height", False) and self._top() > -RAW else 0.0
         self.nose = self.r if tool.kind == "ball" else min(tool.corner_radius_mm or 0.0, self.r)  # height at which it has its full width
         self.flat = self.r - self.nose
         self.probe = self.r - TOUCH      # radius that is asked about before going down
@@ -97,7 +104,7 @@ class Ground:
         self.area = size / 2
         self.notices, self._stays = [], []
         self._part, self._stock, self._cuts, self._removed = {}, {}, [], {}
-        self._ladder = sorted({0.0, -sz, *(-float(i) for i in range(1, math.ceil(sz))), op.z_top, op.z_bottom, *op.levels})
+        self._ladder = sorted({0.0, -sz, *(-float(i) for i in range(1, math.ceil(sz))), op.z_top, op.z_bottom, *op.levels, self.raised})
 
     def pointed(self, slope: float) -> None:
         """The tool ends in a cone, `slope` mm wider to each side per mm of height."""
@@ -118,8 +125,22 @@ class Ground:
     def stock_above(self, z: float):
         key = round(z, 4)
         if key not in self._stock:
-            self._stock[key] = self._above(self.stock, z)
+            left = self._above(self.stock, min(z, -RAW) if self.raised and z < self.raised - EPS else z)
+            self._stock[key] = unary_union([left, *self._beyond(left)])
         return self._stock[key]
+
+    def _beyond(self, left) -> list:
+        """What a larger block has outside the one of the plan, beside what is left at its raw sides."""
+        (sx, sy, _), m, out = self.setup.stock_mm, STOCK_OVER, []
+        for k, size, other in ((0, sx, sy), (1, sy, sx)):
+            for at, a, b in ((RAW, -m, 2 * RAW), (size - RAW, size - 2 * RAW, size + m)):
+                side = LineString([(at, 0), (at, other)] if k == 0 else [(0, at), (other, at)])
+                for piece in shapely.get_parts(left.intersection(side)):
+                    if piece.length > 0:
+                        c, d = piece.bounds[1 - k], piece.bounds[3 - k]
+                        c, d = c - (m if c < 2 * RAW else 0), d + (m if d > other - 2 * RAW else 0)
+                        out.append(shapely.box(a, c, b, d) if k == 0 else shapely.box(c, a, d, b))
+        return out
 
     def silhouette(self):
         return self.part_above(-1e6)
@@ -156,6 +177,19 @@ class Ground:
                 r = max(self.r, self.tool.shank_d_mm / 2) if self.tool.flute_length_mm and top > z + self.tool.flute_length_mm else self.r
                 out.append(shapely.box(x0, y0, x1, y1).buffer(r + FIXTURE_GAP, join_style="mitre"))
         return unary_union(out) if out else Polygon()
+
+    def held_off(self, path: np.ndarray) -> np.ndarray:
+        """How much higher the tool would have to be at each point of a path (x, y, z of the tip) because of them. As `fixtures`, each
+        point at its own height."""
+        out = np.zeros(len(path))
+        x, y, z = path.T
+        for x0, y0, _, x1, y1, top in self.setup.keepout:
+            long = self.tool.flute_length_mm and self.tool.shank_d_mm / 2 > self.r
+            r = np.where(top > z + self.tool.flute_length_mm, self.tool.shank_d_mm / 2, self.r) if long else self.r
+            r = r + FIXTURE_GAP
+            over = (x > x0 - r) & (x < x1 + r) & (y > y0 - r) & (y < y1 + r)
+            out = np.maximum(out, np.where(over, top + FIXTURE_GAP / 2 - z, 0.0))
+        return out
 
     def near_part(self, z: float, leave: float):
         """Where the centre cannot be because of the part. Its outline is the finishing path of the walls."""
@@ -221,6 +255,9 @@ class Ground:
 
     def highest(self) -> float:
         """Where the material begins. The plan says the height a face was left at; until it is finished it is a little higher."""
+        return self._top() + self.raised
+
+    def _top(self) -> float:
         return self.stock.highest() if hasattr(self.stock, "highest") else self.stock.bounding_box()[5]
 
     def alone(self, region, z: float):

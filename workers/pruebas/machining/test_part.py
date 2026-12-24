@@ -337,6 +337,31 @@ class Meshes(unittest.TestCase):
         r = np.hypot(v[:, 0] - 10, v[:, 1] - 12)
         self.assertAlmostEqual(float(r.min()), 2.5, places=6)
 
+    def test_from_a_rectangle_to_a_circle(self):
+        """A sound solid whose mesh at the first step strays more than it may, and at half of it does not."""
+        for name, w in (("up", cq.Workplane("XY").rect(40, 20).workplane(offset=15).circle(8).loft()),
+                        ("down", cq.Workplane("XY").circle(8).workplane(offset=15).rect(40, 20).loft())):
+            with self.subTest(name=name):
+                self.assertTrue(w.val().isValid())
+                m = P.manifold(w.val().wrapped)
+                self.assertAlmostEqual(m.volume(), w.val().Volume(), delta=0.01 * w.val().Area())
+                self.assertLess(m.num_tri(), 40000)                             # with 194 000 a plan takes more than 4 GB
+                v, t = P.mesh(w.val().wrapped)
+                self.assertEqual(len(t), m.num_tri())
+                some = np.concatenate([v[::97], v[t[::97]].mean(axis=1)])
+                off = max(w.val().distance(cq.Vertex.makeVertex(*map(float, p))) for p in some)
+                self.assertLess(off, P.TOLERANCE)
+
+    def test_if_there_is_no_mesh_the_part_is_not_to_blame(self):
+        from unittest import mock
+
+        from talos_trabajadores.encaja import malla
+        with mock.patch.object(malla.Mixto, "malla", side_effect=malla.MallaRota("no")) as tried, self.assertRaises(Fallo) as e:
+            P.manifold(plate().val().wrapped)
+        self.assertEqual((e.exception.codigo, tried.call_count), ("part_unreadable", len(P.FINER)))
+        self.assertIn("may well be right", e.exception.text.en)
+        self.assertIn("Puede que la pieza esté bien", e.exception.text.es)
+
     def test_stl(self):
         shape = plate().val().wrapped
         with tempfile.TemporaryDirectory() as t:

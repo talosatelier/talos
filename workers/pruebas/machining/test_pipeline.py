@@ -10,7 +10,7 @@ from unittest import mock
 
 import numpy as np
 
-from talos_trabajadores.machining import part, pipeline, planner, post, setups, simulate
+from talos_trabajadores.machining import __main__ as program, features, part, pipeline, planner, post, setups, simulate, toolpath
 from talos_trabajadores.machining.model import Machine, Move, Notice, PartRef, Request, Stock, Text, Tool, Toolpath
 
 HERE = Path(__file__).resolve().parents[2] / "talos_trabajadores/machining/data"
@@ -103,6 +103,15 @@ class ServoBracket(unittest.TestCase):
                 tool = next(t for t in self.plan["tools"] if t["id"] == o["tool"])
                 self.assertAlmostEqual(o["vc_m_min"], math.pi * tool["d_mm"] * o["rpm"] / 1000, delta=0.02 * o["vc_m_min"] + 0.1)
 
+    def test_it_says_which_rules_it_was_made_by(self):
+        """The app compares it with the number of `options`, and gives no files if it is another one."""
+        now = program.what_can_be_done()
+        self.assertEqual((self.plan["version"], self.plan["rules"]), (now["version"], now["rules"]))
+        self.assertIs(type(self.plan["rules"]), int)
+        self.assertGreaterEqual(self.plan["rules"], 1)
+        with mock.patch.object(post, "RULES", 7):
+            self.assertEqual(program.what_can_be_done()["rules"], 7)
+
     def test_what_is_in_the_folder_is_what_the_plan_names(self):
         named = {"part.stl", "tools.csv", *(r["file"] for r in self.plan["simulation"]["results"]),
                  *(o["path"] for o in self.plan["operations"] if o["path"]), *(f["file"] for f in self.plan["gcode"]["files"])}
@@ -169,6 +178,54 @@ class AtTheMachine(unittest.TestCase):
         self.assertTrue(self.ask(part=PartRef("imported", id="plate.step", sha256=seen))[0]["operations"])
 
 
+class AnotherPart(unittest.TestCase):
+    """The mesh is what the moves and the simulation are made from: if it is not the part, both agree and both are wrong."""
+    def test_a_mesh_that_is_not_the_part_leaves_no_file(self):
+        real = part.manifold
+        stud = simulate.Manifold.cube((4, 4, 2.5)).translate((-2, 8, 5))
+        for name, wrong in (("larger", lambda m: m.scale((1.01, 1.01, 1.0))), ("aside", lambda m: m.translate((0.1, 0, 0))),
+                            ("with something more inside its box", lambda m: m + stud), ("with a hole less", lambda m: m.hull())):
+            with self.subTest(name), mock.patch.object(part, "manifold", lambda shape, wrong=wrong: wrong(real(shape))):
+                solid = part.load(PartRef("library", id="bearing_608"), Path(".")).shape
+                found = features.find(solid)
+                said = pipeline._another(part.manifold(solid), solid, found)
+                self.assertEqual([(c.code, c.level) for c in said], [("mesh_differs", "error")])
+        with mock.patch.object(part, "manifold", lambda shape: real(shape).scale((1.01, 1.01, 1.0))):
+            plan, files = ask("bearing_608")
+        self.assertIn("mesh_differs", [x[0] for x in problems(plan)])
+        self.assertTrue(plan["gcode"]["blocked"])
+        self.assertEqual((plan["gcode"]["files"], [f for f in files if f.startswith("gcode/")]), ([], []))
+
+    def test_the_chords_of_what_is_curved_are_not_another_part(self):
+        import cadquery as cq
+        plate = cq.Workplane().box(50, 50, 16)
+        for name, shape in (("ball", cq.Workplane().sphere(8)), ("pin", cq.Workplane().circle(1).extrude(6)),
+                            ("bowl", plate.cut(cq.Workplane(origin=(0, 0, 12)).sphere(14))),
+                            ("torus", cq.Workplane("XZ").center(20, 0).circle(4).revolve(360, (-20, 0, 0), (-20, 1, 0))),
+                            ("round edges", plate.edges().fillet(2)),
+                            ("many holes", cq.Workplane().box(60, 60, 2).faces(">Z").workplane().rarray(4, 4, 14, 14).hole(2))):
+            with self.subTest(name):
+                solid = shape.val().wrapped
+                self.assertEqual(pipeline._another(part.manifold(solid), solid, features.find(solid)), [])
+
+
+class ByHand(unittest.TestCase):
+    def test_a_step_that_is_left_with_nothing_to_cut_says_the_value(self):
+        """It is out of the plan, and the warning about its value with it."""
+        real = toolpath.generate
+        for by_hand, level in (({"ae_mm": 2.1, "rpm": 14000}, "warning"), ({"rpm": 14000}, "info")):
+            with mock.patch.object(toolpath, "generate", lambda op, *a, **k: Toolpath(op.id, [], [], [Notice(
+                    "nothing_to_cut", "info", Text("x", "x"))]) if op.id == "s1-floor_finish-1" else real(op, *a, **k)):
+                plan, _ = ask("bearing_608", overrides={"s1-floor_finish-1": by_hand})
+            self.assertNotIn("s1-floor_finish-1", [o["id"] for o in plan["operations"]])
+            said = [c for c in plan["simulation"]["checks"] if c["code"] == "nothing_to_cut"]
+            self.assertEqual([c["level"] for c in said], [level])
+            if level == "warning":
+                self.assertIn("(Width of cut 2.1)", said[0]["text"]["en"])
+                self.assertIn("(Ancho de pasada 2,1)", said[0]["text"]["es"])
+        self.assertTrue(plan["gcode"]["files"])
+
+
 class Blocked(unittest.TestCase):
     def test_with_an_error_there_is_no_file_for_the_machine(self):
         real = simulate.Simulator.run
@@ -190,9 +247,9 @@ class Blocked(unittest.TestCase):
         told = {}
         choose, notices = setups.choose, setups.notices
 
-        def choosing(*x, material=None):
+        def choosing(*x, material=None, **more):
             told["choose"] = material
-            return choose(*x, material=material)
+            return choose(*x, material=material, **more)
 
         def judging(*x, material=None):
             told["notices"] = material

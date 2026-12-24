@@ -249,7 +249,7 @@
         },
         "spindle_w": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0
         },
         "rigidity": {
           "enum": [

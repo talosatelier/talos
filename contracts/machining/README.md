@@ -15,6 +15,7 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 ```json
 {"machining": {
   "version": "0.1.0",
+  "rules": 1,
   "materials":   [{"id": "al6061", "name": {"en": "", "es": ""}, "coolant": {"preferred": [], "allowed": [], "forbidden": []}, "hazards": [{"en": "", "es": ""}]}],
   "controllers": [{"id": "grbl", "name": "grbl 1.1", "atc": false, "canned_cycles": false}],
   "machines":    [{"id": "", "name": "", "machine": {}, "source": "https://…"}],
@@ -29,6 +30,8 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
 }}
 ```
 
+- `rules`: a whole number from 1, that goes up each time what stops a plan or how it is cut changes; each plan carries the one it was
+  made with (`plan.rules`). `version` is only to be read by a person.
 - `machine`, `tools`: as `Machine` and `Tool`. `subsystem`: `structure`, `servo_mounts`, `motor_mounts`, `bearing_housings`,
   `plates`, `gears`, `pulleys`, `covers`. `unit` of a parameter: `"mm"`, or null if it is a count (teeth).
   `difficulty`: 1 to 3. `needs`: `router3`, `mill3` or `axis4`. `minutes`: with the reference machine and tools, or null. `holding`: how the part
@@ -68,13 +71,17 @@ with a notice of level `error`, of the plan or of a step: what the simulation of
 wall or asking for more power than the spindle has. `simulation.ok` is only about the simulation: whoever gives files looks at `blocked`.
 `failure` is for when there is no plan to show.
 
-Codes of `notices` about how the part is held: `thin_grip`, `round_outline` (both may be `error`), `short_grip`, `hollow_grip`, `no_rest`,
-`low_grip`. They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of
+Codes of `notices` about how the part is held: `thin_grip`, `round_outline`, `short_grip`, `low_grip` (the four may be `error`),
+`hollow_grip`, `no_rest`. They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of
 `keepout` are the jaws, and those after them, if any, the blocks that go beside a thin wall and that the person has to have ready: `clamping`
 says their size. `outline_too_narrow`: the tool that cuts the part out does not get into some places of the outline.
 
-Codes of the `notices` of a step: `over_power` (an `error` if it asks for more than the whole spindle, a `warning` if for more than what
-reaches the tool), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
+`spindle_w` of a machine is what its spindle gives at its top speed without stopping, not what it takes from the wall. 0, or nothing, is
+that it is not known.
+
+Codes of the `notices` of a step: `over_power` (a `warning` if it asks for more than the spindle gives at that speed without stopping, an
+`error` if for more than it gives for a moment), `spindle_unknown` (no power was given: nobody has checked it), `slow_for_its_feed` (the
+machine cannot feed as fast as the published speed asks for, and so it turns slower), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
 spindle turns back), `dangerous_value` (a value set by hand, outside what is published).
 
 The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
@@ -96,3 +103,14 @@ with `M L A Z` and numbers.
 | `gcode/by_operation/<operation>.nc` | each step on its own (`kind: operation`) |
 | `sheet.en.html`, `sheet.es.html` | process sheet: self-contained, without scripts or network |
 | `tools.csv`, `machining.json` | tool list; fingerprints of what was written, to know if the person touched it |
+
+### When the app gives nothing of a plan
+
+Before it shows the G-code folder, or prints the sheet, the main process of the app looks at the folder again, and refuses:
+
+- if `rules` of the plan is missing, or is not the one of `options`; or if `options` does not answer;
+- if `machining.json` (`{"format": "talos-machining-files/1", "files": [{"file", "bytes", "sha256"}]}`) is missing, or `plan.json`, any
+  file of `gcode.files` or the sheet to print is not there or is not, byte by byte, the one it lists. A file that nobody lists is not looked at;
+- if the solid of the part is another one, is gone, or the project does not answer which one it is now.
+
+And the G-code, also with an error said anywhere in the plan or without the safety list confirmed.

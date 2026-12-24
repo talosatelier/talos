@@ -126,6 +126,33 @@ class CuttingData(unittest.TestCase):
             ae = row["ae_xd"]
             self.assertAlmostEqual(1 / (2 * math.sqrt(ae - ae * ae)), row["fz"], delta=0.015)
 
+    def test_nobody_is_told_to_wear_gloves_while_the_spindle_turns(self):
+        """The same screen asked for gloves against the dust of carbon and forbade them near the spindle."""
+        said = [(n["en"], n["es"]) for _, n in nodes(DATA) if isinstance(n.get("en"), str) and "glove" in n["en"].lower()]
+        self.assertTrue(said)
+        for en, es in said:
+            self.assertIn("gloves only to clean, with the spindle stopped", en)
+            self.assertIn("guantes solo para limpiar, con el husillo parado", es)
+
+    def test_the_wall_and_the_reaming_allowance_say_what_their_source_does_not(self):
+        wall, ream = DATA["rules"]["min_wall_mm"], DATA["rules"]["reaming_allowance_mm"]
+        for kind in ("metal", "plastic"):
+            self.assertLess(wall["feasible"][kind], wall[kind])
+        self.assertEqual([(r["to_mm"], r["mm"]) for r in ream["table"]], [(5, 0.1), (8, 0.15), (16, 0.2), (50, 0.3)])
+        self.assertEqual((ream["on"], ream["unverified"]), ("diameter", ["on"]))        # the catalogue does not say on what it is
+
+    def test_the_reaming_chart_is_that_of_the_source(self):
+        """Pages 401 and 405: speed, and feed of each range of diameters. Nothing for MDF nor carbon."""
+        aluminium, wide, steel = [.15, .20, .20, .25, .30, .40], [.15, .20, .25, .30, .40, .50], [.10, .15, .20, .25, .30, .40]
+        want = {"al6061": ((15, aluminium), (40, wide)), "al7075": ((15, aluminium), (40, wide)), "brass": ((20, aluminium), (30, wide)),
+                "pom": ((25, aluminium), (40, wide)), "steel": ((12, steel), (20, steel)), "mdf": None, "cfrp": None}
+        for name, both in want.items():
+            rows = [DATA["materials"][name]["reaming"][k] for k in ("hss_e", "carbide")]
+            self.assertEqual([r and (r["vc_m_min"], [x["f"] for x in r["f_mm_rev"]]) for r in rows],
+                             [([vc, vc], f) for vc, f in both] if both else [None, None], name)
+            for r in filter(None, rows):
+                self.assertEqual([x["to_mm"] for x in r["f_mm_rev"]], [5, 8, 12, 16, 30, 50])
+
     def test_stickout_factors_only_go_down(self):
         rows = DATA["rules"]["stickout"]["table"]
         for before, after in zip(rows, rows[1:]):

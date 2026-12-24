@@ -14,9 +14,9 @@ import traceback
 from pathlib import Path
 
 from ..comun import demostracion as D
+from . import VERSION
 from . import model as M
 
-VERSION = "0.1.0"
 DATA = Path(__file__).with_name("data")
 ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -131,7 +131,7 @@ _part = _object(
 _machine = _object(
     M.Machine, ("controller",), controller=_one_of(*M.CONTROLLERS), kind=_one_of("router", "mill"), travel_mm=_VEC,
     rpm_min=_number(0, 500_000), rpm_max=_number(0, 500_000, above=True), feed_max_mm_min=_FAST, plunge_max_mm_min=_FAST,
-    rapid_mm_min=_FAST, spindle_w=_number(0, 200_000, above=True), rigidity=_one_of("low", "medium", "high"),
+    rapid_mm_min=_FAST, spindle_w=_number(0, 200_000), rigidity=_one_of("low", "medium", "high"),
     atc=_yes_no, homing=_yes_no, probe=_yes_no, coolant=_list(_one_of("air", "mist", "flood", "vacuum"), 0, 4), spinup_s=_number(1, 60),
     rigid_tapping=_yes_no, name=_words(200, empty=True))
 _tool = _object(
@@ -193,11 +193,11 @@ def _one_part(part):
 
 # ---------------------------------------------------------------------------------------------------- the three orders
 def what_can_be_done() -> dict:
-    from . import camotics, freecad, library
+    from . import camotics, freecad, library, post
     known = {k: json.loads((DATA / f"{k}.json").read_text(encoding="utf-8")) for k in ("cutting_data", "dialects", "machines", "tools")}
     fields = M.Tool.__dataclass_fields__
     return {
-        "version": VERSION,
+        "version": VERSION, "rules": post.RULES,
         "materials": [{"id": k, "name": m["name"], "coolant": {x: m["coolant"][x] for x in ("preferred", "allowed", "forbidden")},
                        "hazards": [{x: h[x] for x in ("en", "es")} for h in m["hazards"]]}
                       for k, m in known["cutting_data"]["materials"].items()],

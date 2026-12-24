@@ -52,7 +52,7 @@ class Machine:
     feed_max_mm_min: float = 3000.0
     plunge_max_mm_min: float = 1000.0
     rapid_mm_min: float = 3000.0
-    spindle_w: float = 800.0
+    spindle_w: float = 0.0                   # what the spindle gives, not what it takes from the wall. 0: not known, and then it is said
     rigidity: str = "low"                    # "low" (hobby router) | "medium" (heavy router, small mill) | "high" (knee mill, VMC)
     atc: bool = False
     homing: bool = False                     # has limit switches and is homed: only then its soft limits protect. G53 and G28 are never written
