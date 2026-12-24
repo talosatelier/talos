@@ -1,0 +1,137 @@
+/* "Machining": the plan on screen. List of operations, viewer and detail side by side, and the step "Export". It measures itself, not the
+   window: the left column of the app may be there or not. Nothing in green: neither a plan nor its simulation is a test (D-083). */
+.plan-view { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; container: plan / size; }
+.plan-view__grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(14rem, 17.5rem) minmax(0, 1fr) minmax(20rem, 25rem); }
+.plan-view__grid > * { min-width: 0; min-height: 0; }
+.plan-ops { overflow: auto; padding: 0 var(--sangria-lateral) var(--esp-3); border-right: 1px solid var(--raya-suave); }
+.plan-side { display: flex; flex-direction: column; border-left: 1px solid var(--raya-suave); }
+.plan-side__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--esp-2) var(--esp-3) var(--esp-4); }
+/* Narrow: the viewer on top of the list, and the detail keeps its column. */
+@container plan (max-width: 68rem) {
+  .plan-view__grid { grid-template: minmax(0, 5fr) minmax(8rem, 3fr) / minmax(0, 1fr) 21.5rem; }
+  .plan-stage { grid-area: 1 / 1; }
+  .plan-ops { grid-area: 2 / 1; border-right: 0; border-top: 1px solid var(--raya-suave); }
+  .plan-side { grid-area: 1 / 2 / 3 / 3; }
+}
+
+/* ---------------------------------------------------------------- operations */
+.plan-ops .fila--doble { min-height: 0; }
+.plan-ops__n { font-size: var(--letra-mini); color: var(--tinta-3); }
+.plan-ops .fila__linea { align-items: baseline; }
+.plan-ops .fila__nombre { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; }
+.plan-ops .insignia--falla { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA on --fondo-falla; with --falla, 4.41 in light */
+.plan-ops__none { padding-top: var(--esp-4); }
+.plan-ops__marks { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-top: var(--esp-05); }
+.plan-change { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-15) var(--esp-2) var(--esp-1); font-size: var(--letra-mini); color: var(--acento-texto); }
+.plan-change::before, .plan-change::after { content: ""; flex: 0 0 var(--esp-3); height: 1px; background: var(--acento-borde); }
+.plan-change::after { flex: 1 1 auto; }
+
+/* ---------------------------------------------------------------- viewer */
+.plan-stage__body { margin-left: auto; flex: 0 0 auto; }
+.plan-stage__body .segmentado__opcion { font-size: var(--letra-mini); line-height: 1.125rem; padding: 0 var(--esp-2); }
+.plan-axis { position: absolute; left: 0; top: 0; pointer-events: none; font-size: var(--letra-mini); font-weight: var(--peso-fuerte); line-height: 1; color: var(--visor-ejes); }
+/* Close up, the part is behind them: they keep their own ground. */
+.plan-stage :is(.visor-ejes, .visor-regla) { background: color-mix(in srgb, var(--visor-fondo) 72%, transparent); }
+.plan-stage .visor-ejes { border-radius: 50%; }
+.plan-stage__trouble { position: absolute; left: var(--esp-3); top: var(--esp-2); z-index: 3; max-width: calc(100% - var(--esp-6)); margin: 0; padding: var(--esp-2) var(--esp-3); list-style: none;
+  font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--letra-mirar, var(--mirar)); overflow-wrap: anywhere; }
+.plan-transport { flex: 0 0 auto; display: flex; align-items: center; gap: var(--esp-2); min-height: var(--alto-pestana); padding: 0 var(--esp-4); color: var(--tinta-3); }
+.plan-transport > .deslizador { flex: 1 1 auto; width: auto; min-width: 4rem; }
+.plan-transport__time { flex: 0 0 auto; font-size: var(--letra-mini); white-space: nowrap; }
+.plan-transport .segmentado__opcion { font-size: var(--letra-mini); line-height: 1.125rem; padding: 0 var(--esp-15); }
+.plan-transport .boton-icono:disabled { opacity: 0.45; }
+
+/* ---------------------------------------------------------------- detail and simulation */
+.plan-side .pieza-elegida__titulo { margin: var(--esp-1) 0 var(--esp-1); }
+.plan-point { padding-top: var(--esp-3); }
+.plan-point > .rotulo-gris { margin: 0 0 var(--esp-1); padding-left: 0; }
+.plan-point__n { flex: 0 0 auto; min-width: 1rem; letter-spacing: 0; color: var(--acento-texto); }
+.plan-text { margin: 0 0 var(--esp-1); font-size: var(--letra-peq); line-height: var(--interlineado-peq); overflow-wrap: anywhere; user-select: text; }
+.plan-text.texto-3 { color: var(--tinta-3); }
+.plan-text.estado--mirar { color: var(--letra-mirar, var(--mirar)); }
+.plan-side .lista-puntos { padding: 0 0 0 1.1rem; user-select: text; }
+.plan-side .propiedades, .plan-export .propiedades { margin: 0; }
+.plan-side .propiedades { padding: 0; }
+.plan-side .propiedades > *, .plan-export .propiedades > * { padding: var(--esp-05) 0; }
+.plan-level { flex: 0 0 var(--icono-peq); display: inline-flex; justify-content: center; align-self: flex-start; }
+.plan-level > .punto { margin-top: calc((1lh - 0.375rem) / 2); }
+.plan-side .hallazgo { padding-left: 0; }
+.plan-notices { margin: var(--esp-1) 0 0; padding: 0; list-style: none; }
+.plan-values th:first-child, .plan-values td:first-child { padding-left: 0; }
+.plan-values th:last-child, .plan-values td:last-child { padding-right: 0; }
+.plan-values tr:has(+ .plan-values__says) > td { border-bottom: 0; }
+.plan-values__says > td { padding-top: 0; }
+.plan-values__says p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--esp-15); margin: 0 0 var(--esp-05); font-size: var(--letra-mini); line-height: 1.35; }
+.plan-values__says .icono { align-self: center; }
+.plan-values__says .boton--texto { font-size: inherit; line-height: inherit; color: var(--acento-texto); }
+.plan-field { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--esp-1); }
+.plan-field .campo { width: 4.25rem; margin: calc(var(--esp-1) * -1) 0; padding-block: var(--esp-05); text-align: right; }
+.plan-field .campo[aria-invalid="true"] { border-color: var(--falla); }
+.plan-field__unit { min-width: 2.75rem; text-align: left; color: var(--tinta-3); }
+.plan-formulas { margin: 0; padding: 0 0 0 calc(var(--esp-2) + var(--icono-peq) + var(--esp-15)); list-style: none; font-size: var(--letra-peq); line-height: 1.5; user-select: text; }
+.plan-formulas li { display: flex; flex-direction: column; margin-bottom: var(--esp-15); }
+.plan-formulas li > span + span { padding-left: var(--esp-4); }
+.plan-formulas b { font-weight: var(--peso-fuerte); color: var(--tinta); }
+.plan-side .desplegable { margin: 0 calc(var(--esp-2) * -1) var(--esp-1); }
+.plan-changes { flex: 0 0 auto; padding: var(--esp-2) var(--esp-3); border-top: 1px solid var(--raya); }
+.plan-check { width: 100%; border: 0; background: transparent; text-align: left; padding-inline: var(--esp-15) !important; margin-inline: calc(var(--esp-15) * -1); width: calc(100% + var(--esp-3)); }
+.plan-check__where { display: block; font-size: var(--letra-mini); color: var(--tinta-3); }
+
+/* The Z to write after a tool change: the number is what is looked for with a hand on the machine. */
+.plan-touch { margin: var(--esp-1) 0; }
+div.plan-touch { padding: var(--esp-2) var(--esp-3); border: 1px solid var(--acento-borde); border-radius: var(--radio-caja); background: var(--fondo); }
+.plan-touch__z { display: flex; align-items: center; gap: var(--esp-3); margin: 0 0 var(--esp-1); font-size: 1.5rem; line-height: 1.3; color: var(--tinta); user-select: text; }
+.plan-touch__z b { font-weight: var(--peso-fuerte); }
+.plan-touch__measure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
+.plan-touch__measure .campo { width: 5.5rem; margin: 0; }
+.plan-touch > .plan-text:last-child { margin-bottom: 0; }
+.plan-dry { margin: var(--esp-1) 0 0; padding: 0; list-style: none; font-size: var(--letra-peq); color: var(--tinta-2); }
+.plan-dry li { padding: var(--esp-1) 0; border-top: 1px solid var(--raya-tabla); overflow-wrap: anywhere; }
+.plan-dry .ruta { display: block; }
+.plan-look__times { font-weight: var(--peso-fuerte); }
+.plan-look__place { margin: 0 var(--esp-2) 0 0; font-size: inherit; color: var(--acento-texto); }
+.plan-axis--touch { padding: 1px var(--esp-1); margin-top: -1.1rem; background: color-mix(in srgb, var(--visor-fondo) 82%, transparent); color: var(--acento-texto); font-family: var(--letra-mono); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- export */
+.plan-export { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr); align-content: start; gap: var(--esp-4) var(--esp-8); padding: var(--esp-3) var(--esp-4) var(--esp-6); }
+.plan-export > section { min-width: 0; }
+.plan-export .rotulo-gris { padding-left: 0; }
+.plan-export__what > .rotulo-gris:first-child { margin-top: 0; }
+.plan-export .propiedades, .plan-export .tabla th:first-child, .plan-export .tabla tr:not(.plan-files__change) > td:first-child { padding-left: 0; }
+.plan-export .lista-puntos { padding-left: 1.1rem; }
+.plan-export__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: var(--esp-2) 0; }
+.plan-export__no { margin: var(--esp-2) 0; }
+.plan-export__no .boton { margin-top: var(--esp-1); }
+.plan-export__no .lista-puntos { margin-bottom: var(--esp-1); }
+.plan-safety { min-width: 0; margin: var(--esp-4) 0 0; padding: 0; border: 0; }
+.plan-safety:disabled { opacity: 0.55; }
+.plan-safety > legend { padding: 0; }
+.plan-safety__line { display: flex; align-items: flex-start; gap: var(--esp-2); padding: var(--esp-15) 0; border-top: 1px solid var(--raya-tabla); font-size: var(--letra-base); cursor: pointer; }
+.plan-safety:disabled .plan-safety__line { cursor: default; }
+.plan-safety__line input { flex: 0 0 auto; accent-color: var(--acento); width: 0.875rem; height: 0.875rem; margin: calc((1lh - 0.875rem) / 2) 0 0; }
+.plan-safety__line > span { min-width: 0; overflow-wrap: anywhere; }
+.plan-files .ruta { display: block; }
+/* A name without spaces is cut into lines: a table takes it as its width if not. */
+.plan-files td { overflow-wrap: anywhere; }
+.plan-files__tools { margin: 0; padding: 0; list-style: none; }
+.plan-export .hallazgo { padding-left: 0; }
+.plan-files__change > td { padding-block: var(--esp-1); background: var(--fondo-suave); font-size: var(--letra-mini); color: var(--tinta-2); }
+.plan-files__change ol { display: flex; flex-wrap: wrap; gap: 0 var(--esp-4); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.plan-files__touch { flex: 1 0 100%; display: flex; gap: var(--esp-1); }
+.plan-files__change li { counter-increment: step; overflow-wrap: anywhere; }
+.plan-files__change li::before { flex: none; content: counter(step) ". "; color: var(--acento-texto); }
+.plan-files__steps { display: block; font-size: var(--letra-mini); color: var(--tinta-3); }
+@container plan (max-width: 48rem) { .plan-export { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------------------------------------------------------- a drawing of the contract (Drawing.tsx): lines as wide on a thumbnail as on a whole plan */
+.machining-drawing { display: block; width: 100%; height: 100%; overflow: visible; }
+.machining-drawing path { fill: none; stroke: var(--tinta); stroke-width: 1.25px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.machining-drawing text { fill: var(--tinta-2); font-family: var(--letra); font-variant-numeric: tabular-nums; }
+.machining-drawing .machining-drawing__hidden { stroke: var(--tinta-3); stroke-width: 1px; stroke-dasharray: 4 3; }
+.machining-drawing .machining-drawing__centre { stroke: var(--tinta-4); stroke-width: 1px; stroke-dasharray: 9 3 2 3; }
+.machining-drawing .machining-drawing__dimension { stroke: var(--tinta-3); stroke-width: 1px; }
+.machining-drawing .machining-drawing__section { stroke: var(--tinta-3); stroke-width: 1px; fill: color-mix(in srgb, var(--tinta) 7%, transparent); }
+.machining-drawing .machining-drawing__stock { stroke: var(--tinta-4); stroke-width: 1px; stroke-dasharray: 6 4; fill: color-mix(in srgb, var(--tinta) 4%, transparent); }
+.machining-drawing .machining-drawing__jaw { stroke: var(--tinta-3); fill: color-mix(in srgb, var(--tinta) 18%, transparent); }
+.machining-drawing .machining-drawing__tool { stroke: var(--acento-texto); fill: color-mix(in srgb, var(--acento) 14%, transparent); }
+.machining-drawing__mark { fill: var(--acento-halo); stroke: var(--acento-texto); stroke-width: 2px; vector-effect: non-scaling-stroke; }

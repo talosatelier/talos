@@ -116,6 +116,8 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
   comments in messages (D-190–D-192) and a queue of notes per project (D-194).
 - *Settings → Accounts*: add, check and delete provider keys, and see the models on this computer (Ollama, LM Studio).
 - The interface in English and Spanish, chosen in *Settings → Appearance*.
+- *Machining*: from a part to its setups, tools, speeds, G-code, simulation and process sheet, for 3-axis machines with
+  grbl, grblHAL, FluidNC or LinuxCNC (D-390–D-402).
 - Packaged as AppImage and `.deb` (see packaging).
 
 **Missing**
@@ -125,6 +127,10 @@ bigger, open an [idea issue](https://github.com/talosatelier/talos/issues/new/ch
   material, manufacturing and checks before starting), viewing and editing each part's code, and hooks. Each needs a
   design before code: start with an idea issue. Voice notes have their own issue.
 - Other interface languages are not decided yet: start with an idea issue.
+
+- Machining: nothing has been cut on a real machine. The most useful help is to cut one of the 14 parts of the library on
+  yours and say what happened: speeds, noise, measures. Also missing: soft jaws and other fixtures made for a part, a
+  drill hole made in two goes when the spindle is weak, and a fourth axis.
 
 **How to start:** [`app/README.md`](app/README.md), then `cd app && npm ci && bash probar.sh --no-install`.
 

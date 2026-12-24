@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react'
 import type { EstadoDatos } from '../datos.ts'
 import type { Camara, Elegido } from '../guardado.ts'
 import { desplazamientos, motivoSinDespiece, type PasoMontaje } from '../dominio/despiece.ts'
@@ -22,12 +22,29 @@ const dosCifras = (x: number): number => Number(x.toPrecision(2))
 
 export type { Camara, Elegido } from '../guardado.ts'
 
+type Corte = { eje: Eje | null; fraccion: number; invertir: boolean }
+/** What the viewer keeps when «Machining» takes its place, besides the camera: whoever mounts it holds it, and it opens with it. */
+export interface RememberedView {
+  conjunto: string | null
+  corte: Corte
+  despiece: number
+  sim: {
+    id: string
+    /** Its presentation, as text: with another one, the new one counts. */
+    presentacion: string
+    campo: number; deformada: boolean; exageracion: number; verOriginal: boolean; modo: ModoSimulacion; luces: boolean; aristas: boolean
+    /** Where the camera goes back to on closing it. */
+    camaraAntes: Camara | null
+  } | null
+}
+
 interface Props {
   datos: EstadoDatos
   elegido: Elegido | null
   alElegir: (e: Elegido | null) => void
   camaraInicial: Camara | null
   alMoverCamara: (c: Camara) => void
+  remembered: RefObject<RememberedView | null>
   /** Qué resultado hay abierto en la columna derecha (para la cabecera), o null. */
   resultadoAbierto: string | null
   /** Solo si la app se lanzó para pruebas: deja `window.__talosPruebas` para inspeccionar el visor. */
@@ -69,11 +86,14 @@ export function textoReintento(d: EstadoDatos): string {
 
 const VISTAS: [Vista, ClaveSimple][] = [['frente', 'visor.vista.frente'], ['lado', 'visor.vista.lado'], ['planta', 'visor.vista.planta'], ['iso', 'visor.vista.iso']]
 
-export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCamara, resultadoAbierto, pruebas, alReintentar, simulacion = null, alCerrarSimulacion = () => {}, fuerza = null }: Props): ReactElement {
+export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCamara, remembered, resultadoAbierto, pruebas, alReintentar, simulacion = null, alCerrarSimulacion = () => {}, fuerza = null }: Props): ReactElement {
   const host = useRef<HTMLDivElement>(null)
   const visor = useRef<Visor | null>(null)
-  const [corte, setCorte] = useState<{ eje: Eje | null; fraccion: number; invertir: boolean }>({ eje: null, fraccion: 0.5, invertir: false })
-  const [despiece, setDespiece] = useState(0)
+  /** How it was left, if it is of this assembly. Only counts on opening. */
+  const [before] = useState(() => (remembered.current?.conjunto === datos.conjuntoId ? remembered.current : null))
+  const [opened, setOpened] = useState(false)
+  const [corte, setCorte] = useState<Corte>(before?.corte ?? { eje: null, fraccion: 0.5, invertir: false })
+  const [despiece, setDespiece] = useState(before?.despiece ?? 0)
   // En pantallas anchas la lista cabe al lado de la pieza; en las demás empieza plegada para no taparla.
   const [listaAbierta, setListaAbierta] = useState(() => window.innerWidth >= 2200)
   const [tornillosAbiertos, setTornillosAbiertos] = useState(false)
@@ -112,6 +132,7 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
   useEffect(() => {
     const v = new Visor(host.current!)
     visor.current = v
+    setOpened(true)
     if (pruebas) window.__talosPruebas = { visor: v, primeraImagen: null, versionDibujada: 0, dibujable: null }
     const quitar = v.alElegir((id, tipo) => alElegirRef.current(id && tipo ? { id, tipo } : null))
     let espera = 0
@@ -125,6 +146,8 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
     return () => {
       quitar()
       quitarDibujo()
+      // Moved just now and still to be told: it is not lost.
+      if (espera) alMoverRef.current(v.camaraActual())
       clearTimeout(espera)
       v.destruir()
       visor.current = null
@@ -173,17 +196,20 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
   const armada = simulacion?.carga.armada ?? null
   const simEnVisor = simulacion && armada ? simulacion : null
   const simImagen = simulacion && !armada ? simulacion : null
-  const [campoSim, setCampoSim] = useState(0)
-  const [deformada, setDeformada] = useState(false)
-  const [exageracion, setExageracion] = useState(1)
-  const [verOriginal, setVerOriginal] = useState(false)
-  const [valorAqui, setValorAqui] = useState<number | null>(null)
-  // Cómo se ve (§9.8): la pieza sola o en el conjunto, con o sin luces, con o sin aristas.
-  const [modoSim, setModoSim] = useState<ModoSimulacion>('conjunto')
-  const [lucesSim, setLucesSim] = useState(false)
-  const [aristasSim, setAristasSim] = useState(false)
   // Cómo se enseña viaja con la simulación (D-087): si cambia con ella abierta, manda lo nuevo, como al abrirla.
   const presentacionSim = simEnVisor ? JSON.stringify(simEnVisor.s.presentacion ?? null) : null
+  /** How the same simulation was being seen, until it is open again. */
+  const simBefore = useRef(before?.sim && before.sim.id === simEnVisor?.s.id && before.sim.presentacion === presentacionSim ? before.sim : null)
+  const camaraAntesDeSim = useRef<Camara | null>(null)
+  const [campoSim, setCampoSim] = useState(simBefore.current?.campo ?? 0)
+  const [deformada, setDeformada] = useState(simBefore.current?.deformada ?? false)
+  const [exageracion, setExageracion] = useState(simBefore.current?.exageracion ?? 1)
+  const [verOriginal, setVerOriginal] = useState(simBefore.current?.verOriginal ?? false)
+  const [valorAqui, setValorAqui] = useState<number | null>(null)
+  // Cómo se ve (§9.8): la pieza sola o en el conjunto, con o sin luces, con o sin aristas.
+  const [modoSim, setModoSim] = useState<ModoSimulacion>(simBefore.current?.modo ?? 'conjunto')
+  const [lucesSim, setLucesSim] = useState(simBefore.current?.luces ?? false)
+  const [aristasSim, setAristasSim] = useState(simBefore.current?.aristas ?? false)
   const presentacionAbierta = useRef<string | null>(null)
   useEffect(() => {
     const v = visor.current
@@ -194,12 +220,18 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
     }
     if (v.simulacionAbierta()?.id === simEnVisor.s.id && presentacionAbierta.current !== presentacionSim) v.cerrarSimulacion()
     presentacionAbierta.current = presentacionSim
+    const again = simBefore.current
+    simBefore.current = null
+    if (again?.camaraAntes) v.ponerCamara(again.camaraAntes)
+    if (!v.simulacionAbierta()) camaraAntesDeSim.current = v.camaraActual()
     // El visor abre como la enseñó quien simuló (o como se estaba viendo, si es la misma con datos nuevos) y la
     // página se pone con lo que él dice.
     const st = v.abrirSimulacion({
       id: simEnVisor.s.id, pieza: simEnVisor.s.pieza, sistema: simEnVisor.s.malla!.sistema, colocacion: simEnVisor.colocacion, armada,
       presentacion: simEnVisor.s.presentacion, cargas: simEnVisor.s.cargas, apoyos: simEnVisor.apoyos ?? undefined,
     })
+    // Coming back to it, the page already has how it was being seen: the effects below put it in the viewer.
+    if (again) return
     setCampoSim(st.campo)
     setDeformada(st.exageracion !== null)
     setExageracion(st.exageracion ?? armada.exageracion ?? 1)
@@ -306,7 +338,7 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
     o.observe(caja)
     for (const el of caja.querySelectorAll('[data-titulo-en-visor], .sim-abajo, .escala-sim')) o.observe(el)
     return () => o.disconnect()
-  }, [simulacion, modoSim, deformada, verOriginal, campoSim])
+  }, [opened, simulacion, modoSim, deformada, verOriginal, campoSim])
   useEffect(() => { visor.current?.ponerLucesSimulacion(lucesSim) }, [lucesSim])
   useEffect(() => { visor.current?.ponerAristasSimulacion(aristasSim) }, [aristasSim])
   // El deslizador llega al doble del factor de quien simuló (si lo hay) y a cuatro veces el de serie, y baja hasta su
@@ -325,6 +357,20 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
     v.ponerDesplazamientos(desplazamientos(montaje as PasoMontaje[], despiece), despiece > 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [despiece])
+
+  // After all that has just been put back, some of which frames on its own: the camera, where it was.
+  useEffect(() => {
+    if (before && camaraInicial) visor.current?.ponerCamara(camaraInicial)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    remembered.current = {
+      conjunto: datos.conjuntoId, corte, despiece,
+      sim: simEnVisor && presentacionSim !== null ? {
+        id: simEnVisor.s.id, presentacion: presentacionSim, campo: campoSim, deformada, exageracion, verOriginal, modo: modoSim, luces: lucesSim, aristas: aristasSim, camaraAntes: camaraAntesDeSim.current,
+      } : null,
+    }
+  })
 
   const lista = dibujable?.lista ?? []
   const piezas = lista.filter((x) => x.tipo === 'pieza')

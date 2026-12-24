@@ -252,6 +252,11 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     return this.palabras.cortado((e as NodeJS.ErrnoException).code ?? '?')
   }
 
+  /** What a failure of the program says to the person. */
+  protected porque(failure: Record<string, unknown>): unknown {
+    return failure.text
+  }
+
   /** Sigue a un programa hasta que sale. `despues`: lo que va detrás si ha ido bien (sin él, se ha acabado); recibe lo que dijo. */
   protected correr(h: ChildProcess, p: P, mia: number, despues?: (dicho: Record<string, unknown>) => void | Promise<void>): void {
     this.hijo = h
@@ -265,8 +270,8 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
       if (!x) return
       if (objeto(x.done)) hecho = objeto(x.done)
       else if (objeto(x.failure)) {
-        const { code: codigo, text: porque } = objeto(x.failure)!
-        fallo = { texto: texto(porque, this.largoFallo) ?? this.palabras.sinPorque(), ...(this.conCodigo && typeof codigo === 'string' && /^[a-z_]{1,40}$/.test(codigo) ? { codigo } : {}) }
+        const { code: codigo } = objeto(x.failure)!
+        fallo = { texto: texto(this.porque(objeto(x.failure)!), this.largoFallo) ?? this.palabras.sinPorque(), ...(this.conCodigo && typeof codigo === 'string' && /^[a-z_]{1,40}$/.test(codigo) ? { codigo } : {}) }
       } else if (typeof x.phase === 'string') this.poner({ estado: { ...p, fase: x.phase.slice(0, 40), hecho: cuenta(x.done), total: cuenta(x.total) }, fallo: null })
     }
     let resto = ''
