@@ -9,11 +9,14 @@
 # Sale con 0 si todo pasa y con el código del primer grupo de pruebas que falle; un grupo que no corre ninguna prueba
 # (carpeta vacía o que unittest no encuentra) también falla, con 5.
 # --setup-only: deja .venv al día y sale con 0, sin correr pruebas (lo usa el CI antes de scripts/check.sh).
+# The tests of machining take about as long as all the others together: they go by files, as many at once as cores. In the CI they have
+# their own job, so each job says which part is its own: --without-machining, everything else; --only-machining, only those. Without
+# either, everything.
 set -euo pipefail
 
 case "${1:-}" in
-    ""|--setup-only) ;;
-    *) echo "usage: workers/probar.sh [--setup-only]" >&2; exit 2 ;;
+    ""|--setup-only|--without-machining|--only-machining) ;;
+    *) echo "usage: workers/probar.sh [--setup-only | --without-machining | --only-machining]" >&2; exit 2 ;;
 esac
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,24 +55,56 @@ fi
 cd "$raiz"
 "$py" --version
 registro="$(mktemp)"
-trap 'rm -f "$registro"' EXIT
+partes="$(mktemp -d)"
+trap 'rm -rf "$registro" "$partes"' EXIT
 codigo=0
 ninguna() {     # ¿el grupo que empezó en la línea $1 del registro no corrió ninguna prueba? (Python 3.10 sale con 0)
     [ "$(tail -n +"$1" "$registro" | grep -oP '^Ran \K[0-9]+' | awk '{s += $1} END {print s + 0}')" -eq 0 ]
 }
-echo "== workers/pruebas"
-"$py" -m unittest discover -s workers/pruebas -v 2>&1 | tee -a "$registro" || codigo=${PIPESTATUS[0]}
-if ninguna 1; then
-    echo "WARNING: workers/pruebas ran no tests"
-    [ "$codigo" -ne 0 ] || codigo=5
+if [ "${1:-}" != --only-machining ]; then
+    echo "== workers/pruebas (without machining)"
+    "$py" workers/tests_without.py machining 2>&1 | tee -a "$registro" || codigo=${PIPESTATUS[0]}
+    if ninguna 1; then
+        echo "WARNING: workers/pruebas ran no tests"
+        [ "$codigo" -ne 0 ] || codigo=5
+    fi
+    desde=$(( $(wc -l < "$registro") + 1 ))
+    echo "== test_parts/pruebas"
+    "$py" -m unittest discover -s test_parts/pruebas -t . -v 2>&1 | tee -a "$registro" \
+        || { r=${PIPESTATUS[0]}; [ "$codigo" -ne 0 ] || codigo=$r; }
+    if ninguna "$desde"; then
+        echo "WARNING: test_parts/pruebas ran no tests"
+        [ "$codigo" -ne 0 ] || codigo=5
+    fi
 fi
-desde=$(( $(wc -l < "$registro") + 1 ))
-echo "== test_parts/pruebas"
-"$py" -m unittest discover -s test_parts/pruebas -t . -v 2>&1 | tee -a "$registro" \
-    || { r=${PIPESTATUS[0]}; [ "$codigo" -ne 0 ] || codigo=$r; }
-if ninguna "$desde"; then
-    echo "WARNING: test_parts/pruebas ran no tests"
-    [ "$codigo" -ne 0 ] || codigo=5
+
+if [ "${1:-}" != --without-machining ]; then
+    # Each file in its process; what it says is shown whole when it ends, so that the lines of two do not mix.
+    echo "== workers/pruebas/machining, $(nproc) files at once"
+    una() {
+        local nombre; nombre="$(basename "$1" .py)"
+        "$py" -m unittest discover -s workers/pruebas/machining -t workers/pruebas -p "$nombre.py" -v > "$partes/$nombre.log" 2>&1
+        local r=$?
+        if [ "$r" -eq 0 ] && ! grep -qE '^Ran [1-9]' "$partes/$nombre.log"; then
+            echo "WARNING: $1 ran no tests" >> "$partes/$nombre.log"
+            r=5
+        fi
+        echo "$r" > "$partes/$nombre.code"
+        flock "$partes/turn" bash -c 'echo "== $1: code $2"; cat "$3"' _ "$1" "$r" "$partes/$nombre.log"
+    }
+    export -f una
+    export py partes
+    mapfile -t ficheros < <(find workers/pruebas/machining -name 'test_*.py' | sort)
+    # The longest first, so that it does not start when the others are ending.
+    printf '%s\n' workers/pruebas/machining/test_planner.py workers/pruebas/machining/test_pipeline.py "${ficheros[@]}" | awk '!seen[$0]++' \
+        | xargs -P "$(nproc)" -I{} bash -c 'una "$1"' _ {} || true
+    for f in "${ficheros[@]}"; do
+        nombre="$(basename "$f" .py)"
+        r="$(cat "$partes/$nombre.code" 2>/dev/null || echo 1)"
+        [ "$r" = 0 ] || { echo "WARNING: $f failed (code $r)"; [ "$codigo" -ne 0 ] || codigo=$r; }
+        cat "$partes/$nombre.log" >> "$registro" 2>/dev/null || true
+    done
+    [ "${#ficheros[@]}" -gt 0 ] || { echo "WARNING: there are no tests of machining"; [ "$codigo" -ne 0 ] || codigo=5; }
 fi
 
 # Resumen: lo cuenta de la salida de unittest -v («Ran N tests», una línea «… skipped '<motivo>'» por prueba saltada)

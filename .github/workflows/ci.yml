@@ -153,7 +153,34 @@ jobs:
       - name: Tests of workers/ and test_parts/ (without Bambu Studio)
         env:
           TALOS_BIN: core/target/debug/talos
-        run: bash workers/probar.sh
+        run: bash workers/probar.sh --without-machining
+
+  # The tests of machining, apart: with them, «Core and checks» would go over its limit. It took 58 min 33 s on 24-12-2026, and these take
+  # 19 min 36 s one after another, tied to two cores of a laptop, which on GitHub is about 37 (estimated). By files, as many at once as
+  # cores, 14 min 52 s with the same two cores: about 28 on GitHub (estimated), and two runs can differ by up to 40 %.
+  # What `motor` leaves out, this runs: scripts/pruebas/test_ci_que_correr.py checks that the two go together.
+  # It is not one of the checks that `main` requires by name: whoever merges has to look at it.
+  machining:
+    name: Machining
+    needs: basico
+    if: needs.basico.outputs.motor == 'si'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache of pip wheels (those of requirements.lock)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-py310-${{ hashFiles('workers/requirements.lock', 'workers/requirements-pruebas.lock', 'contracts/pruebas/requisitos.txt') }}
+
+      - name: Tests of machining
+        env:
+          TALOS_TESTS_TIME_FACTOR: "5"
+        run: bash workers/probar.sh --only-machining
 
   # The desktop app (app/): types and unit tests, without browsers or Electron (those are in app/probar.sh).
   ventana:
