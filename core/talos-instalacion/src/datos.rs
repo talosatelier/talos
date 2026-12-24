@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use talos_nucleo::disco::{escribir_atomico, leer_acotado};
+use talos_nucleo::rutas::carpeta_estado;
+use talos_nucleo::shell::quoted;
 
 use crate::{del_disco, Fallo};
 
@@ -53,6 +55,85 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
         ));
     }
     Ok(ruta)
+}
+
+/// That a variable of the beta is set, and what to do about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OldVariable {
+    /// Its item in `talos doctor` and its step in `talos setup --json`.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub text: String,
+    pub what_to_do: String,
+}
+
+impl std::fmt::Display for OldVariable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}\n{}", self.text, self.what_to_do)
+    }
+}
+
+/// `TALOS_DATOS` and `TALOS_ESTADO`, the ones that are set: `setup`, `doctor` and `uninstall` say that they are no longer read
+/// and, if what the beta left is there, what to do with that folder (D-385). Here it is only looked at.
+pub fn old_variables(var: impl Fn(&str) -> Option<OsString>) -> Vec<OldVariable> {
+    let told = |old: &str, today: &str, now: Option<PathBuf>, beta: fn(&Path) -> bool| {
+        let value = var(old).filter(|v| !v.is_empty())?;
+        let there = Path::new(&value);
+        let real = |r: &Path| std::fs::canonicalize(r).unwrap_or_else(|_| r.into());
+        let shown = quoted(&value);
+        Some((
+            format!("{old} is set ({shown}), and TALOS no longer reads it: that variable is now called {today}."),
+            // The beta took no relative path, and one that is not UTF-8 text could not be copied from here.
+            there.is_absolute() && value.to_str().is_some() && beta(there),
+            now.is_some_and(|n| real(&n) == real(there)),
+            shown,
+        ))
+    };
+    let data = told("TALOS_DATOS", "TALOS_DATA", carpeta_datos(&var).ok(), |r| {
+        r.join(BETA_MARK).is_file()
+    })
+    .map(|(mut text, beta, todays, folder)| {
+        // If it is also the data folder of today, `setup` and `uninstall` already see to what the beta left in it.
+        let what_to_do = if todays {
+            "Unset TALOS_DATOS: the data folder is already that one.".into()
+        } else if beta {
+            text.push_str(
+                " What TALOS 0.1.0-beta set up is still in that folder, taking up space: this TALOS does not use it, \
+                 and nothing in it has been touched.",
+            );
+            format!(
+                "To go on in that folder: export TALOS_DATA={folder} (leave it set for good) and then `talos setup`, \
+                 which puts this TALOS there and removes the beta. To remove the beta, without setting up anything: \
+                 TALOS_DATA={folder} talos uninstall"
+            )
+        } else {
+            "If TALOS has to go in that folder, set TALOS_DATA to it. And unset TALOS_DATOS.".into()
+        };
+        OldVariable { id: "old_data_variable", name: "Data folder of the beta", text, what_to_do }
+    });
+    let state = told("TALOS_ESTADO", "TALOS_STATE", carpeta_estado(&var).ok(), |r| {
+        r.join("trabajos").is_dir() && r.join("turnos").is_dir()
+    })
+    .map(|(mut text, beta, todays, folder)| {
+        if beta {
+            text.push_str(
+                " The jobs of TALOS 0.1.0-beta are still in that folder, in `trabajos`: this TALOS does not read them, \
+                 not even with TALOS_STATE, and nothing in it has been touched.",
+            );
+        }
+        let what_to_do = if todays {
+            "Unset TALOS_ESTADO: the new jobs already go in that folder.".into()
+        } else if beta {
+            format!(
+                "To keep the new jobs in that folder too: export TALOS_STATE={folder} (leave it set for good). They go \
+                 apart, in `jobs`. And unset TALOS_ESTADO."
+            )
+        } else {
+            "If the jobs have to go in that folder, set TALOS_STATE to it. And unset TALOS_ESTADO.".into()
+        };
+        OldVariable { id: "old_state_variable", name: "Jobs folder of the beta", text, what_to_do }
+    });
+    data.into_iter().chain(state).collect()
 }
 
 /// Qué hay instalado. Es lo último que escribe `preparar`.

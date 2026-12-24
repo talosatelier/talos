@@ -24,7 +24,7 @@ import { idiomaDelEquipo } from './idioma.ts'
 import { cargarAjustes, FICHERO_AJUSTES, fondoDeVentana, guardarCambio, textoDeErrorAlGuardar } from './ajustes.ts'
 import { crearComprobador, type Comprobacion } from './comprobacion.ts'
 import { barrerTemporales } from './fichero.ts'
-import { Converter, freeName, shortList } from './converter.ts'
+import { Converter, freeName, leftToDo } from './converter.ts'
 import { cerrarConLaApp } from './programa-aparte-canal.ts'
 import type { Programas } from './programas.ts'
 import { apuntarReciente, buscarReciente, cargarRecientes, FICHERO_RECIENTES, idDeReciente, mirarCarpeta, type EnDisco, type Reciente } from './proyectos.ts'
@@ -347,12 +347,8 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     const cannot = porLosAgentes() ?? (motor.ocupado() ? yaSeAbre() : null)
     if (cannot) return notOpened(cannot)
     // The page reads it when it loads with the copy open; if it does not start, `cambiar` puts its own.
-    const [n, loads] = [done.links.length, done.loads.length]
-    const said = [
-      ...(n > 0 ? [t('convert.links', { n, folder, list: shortList(done.links) })] : []),
-      ...(loads > 0 ? [t('convert.loads', { n: loads, list: shortList(done.loads) })] : []),
-    ]
-    if (said.length > 0) aviso = { n: ++avisos, texto: said.join(' ') }
+    const said = leftToDo(done, folder)
+    if (said) aviso = { n: ++avisos, texto: said }
     return cambiar(c.proyecto, c.estado, c.estado ? 'convencion' : null)
   }
   ipcMain.handle('talos:project:convert', async (e, id: unknown): Promise<Respuesta> => {

@@ -286,7 +286,8 @@ size, the open project with «Open another…» and its recent projects, the sho
 - A project from an earlier TALOS (Spanish names in its files) is not opened: the notice says so and offers «Convert a copy…».
   The system dialog asks where to leave it, and it proposes a free name next to the project; the app launches `talos convert`
   (`electron/converter.ts`), one at a time, and opens the copy. The project is not touched, and the results of the checks, the
-  sign-offs and what was exported do not go to the copy: the notice says it before starting. It can be stopped, and closing the
+  sign-offs and what was exported do not go to the copy: the notice says it before starting. When the copy opens it says what is left to
+  do by hand (links, loads, what was accepted in the G-code, files with old names inside, and any other warning). It can be stopped, and closing the
   app stops it too and waits for it to tidy up. The page only sends the id its notice came with, never a path.
 - The folder about to be opened (recent, «Open another…», state, or another instance with `--project`) is checked whole
   by another process (`electron/comprobacion.ts`) with a 5 s timeout: if the disk does not answer it says which and
