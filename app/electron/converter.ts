@@ -32,7 +32,7 @@ const LAST_NAME = 9
 /** What the page says for each code. Any other goes with the words of the program. */
 const REASONS: Readonly<Record<string, ClaveSimple>> = {
   folder_exists: 'convert.why.folderExists', folder_inside: 'convert.why.folderInside', no_space: 'convert.why.noSpace', disk: 'convert.why.disk',
-  not_set_up: 'convert.why.notSetUp', already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder',
+  not_set_up: 'convert.why.notSetUp', already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder', not_whole: 'convert.why.notWhole',
 }
 
 export interface ConverterData {

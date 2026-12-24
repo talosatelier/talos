@@ -21,6 +21,7 @@ export const CONVERT = {
   'convert.why.folderInside': 'la copia no puede ir dentro del proyecto ni al revés. Elige otro sitio.',
   'convert.why.noSpace': 'no queda sitio en el disco.',
   'convert.why.disk': 'el disco no deja leer el proyecto o escribir la copia. Mira los permisos de las dos carpetas.',
+  'convert.why.notWhole': 'algo cambió mientras se copiaba. Deja quieto el proyecto y vuelve a intentarlo.',
   'convert.why.notSetUp': 'TALOS no está preparado en este equipo. En una terminal, `talos setup`; después vuelve a intentarlo.',
   'convert.why.alreadyNew': 'ya tiene los nombres de ahora.',
   'convert.why.notAFolder': 'su carpeta ya no está.',

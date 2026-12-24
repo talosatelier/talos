@@ -67,6 +67,7 @@ test('a second one while the first is in progress does not start another job', a
 for (const [how, why] of [
   ['problems', /no entiende.*part_1\.json: unknown field «x1» · part_2\.json.* · part_3\.json.* · y 2 más\.$/],
   ['code:not_set_up', /talos setup/],
+  ['code:not_whole', /algo cambió mientras se copiaba/],
   ['code:no_space', /no queda sitio/],
   ['code:folder_exists', /ya hay algo con ese nombre/],
   ['code:one_from_tomorrow', /^In English: one_from_tomorrow\.$/],
