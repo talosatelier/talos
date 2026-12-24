@@ -276,6 +276,38 @@ class Blocked(unittest.TestCase):
             ask("bearing_608", material="pom")
         self.assertEqual(told, {"choose": "pom", "notices": "pom"})
 
+    def test_what_the_simulation_is_told(self):
+        """All the holes of the part, and which ones the plan already says that it does not make; and how much each mill takes off in a slot."""
+        said = Notice("no_tool_for_hole", "warning", Text("Not made: h2 (Ø3).", "Sin hacer: h2 (Ø3)."))
+        with mock.patch.object(simulate.Simulator, "holes", autospec=True, return_value=[]) as looked, \
+                mock.patch.object(setups, "notices", return_value=[said]):
+            plan, _ = ask("motor_mount")
+        sim, every, told = looked.call_args.args
+        self.assertEqual([h.id for h in every], [h["id"] for h in plan["features"]["holes"]])
+        self.assertGreater(len(every), 2)
+        self.assertEqual(told, {"h2"})
+        rough = next(o for o in plan["operations"] if o["kind"] == "rough")
+        d = next(t["d_mm"] for t in plan["tools"] if t["id"] == rough["tool"])
+        self.assertAlmostEqual(sim.slots[rough["tool"]], d * rough["ap_mm"])
+
+    def test_a_jaw_in_the_way_of_what_is_done_at_the_end_is_not_told(self):
+        """Another setup got there. With something left over, or if it is an error, it is."""
+        real, of_the_part = toolpath.generate, simulate.Simulator.leftover
+        for level, over, stays in (("warning", 0.0, False), ("warning", 0.5, True), ("error", 0.0, True)):
+            def generate(*x, level=level):
+                path = real(*x)
+                path.notices.append(Notice("clamp_in_the_way", level, Text("A jaw.", "Una mordaza.")))
+                return path
+
+            def leftover(sim, over=over):
+                out = of_the_part(sim)
+                sim.leftover_max_mm = max(sim.leftover_max_mm, over)
+                return out
+            with self.subTest(level, over=over), mock.patch.object(toolpath, "generate", generate), \
+                    mock.patch.object(simulate.Simulator, "leftover", leftover):
+                plan, _ = ask("bearing_608")
+                self.assertEqual("clamp_in_the_way" in {c["code"] for c in plan["simulation"]["checks"]}, stays)
+
     def test_a_plan_that_warns_of_a_danger_has_no_files_even_if_the_simulation_is_clean(self):
         real = planner.plan
 

@@ -48,6 +48,7 @@ NAMES = {"flat": ("end_mill", "any"), "o_flute": ("single_flute", "any"), "ball"
          "face_mill": ("face_mill_insert", "surfacing_bit")}
 STEP = {"rpm": 100, "feed_mm_min": 10, "plunge_mm_min": 10, "ap_mm": 0.05, "ae_mm": 0.1, "peck_mm": 0.5}
 LEAST = {"feed_mm_min": 5, "plunge_mm_min": 5, "ap_mm": 0.02, "ae_mm": 0.05, "peck_mm": 0.2}
+PASSES = 60             # one on top of another, at most, with a depth of cut set by hand: with many more the plan runs out of memory
 NAME = {"rpm": ("Spindle speed", "Giro del husillo"), "feed_mm_min": ("Feed", "Avance"),
         "plunge_mm_min": ("Plunge feed", "Avance de bajada"), "ap_mm": ("Depth of cut", "Profundidad de pasada"),
         "ae_mm": ("Width of cut", "Ancho de pasada"), "peck_mm": ("Peck", "Picada"),
@@ -406,8 +407,8 @@ class Sum:
 def parameters(kind: str, tool: Tool, material: str, machine: Machine, mode: str = "final", geometry: dict | None = None,
                overrides: dict | None = None) -> dict | None:
     """`geometry`, what is known of the cut: "depth_mm" of a hole, "alone" if nothing guides the drill, "d_mm" of a bore, "ap_mm" and
-    "ae_mm" that are given (what the pass before left), "pitch_mm" of a thread. `overrides`: {name of `editable`: value}; one that cannot be
-    is a PeticionMala."""
+    "ae_mm" that are given (what the pass before left), "pitch_mm" of a thread, "down_mm" from the top to the bottom of
+    what is milled. `overrides`: {name of `editable`: value}; one that cannot be is a PeticionMala."""
     of = _mill if kind in MILLS else {"spot": _axial, "drill": _axial, "ream": _ream, "tap": _tap, "chamfer": _bevel}[kind]
     own = of(kind, tool, material, machine, mode, geometry or {}, {})
     if own is None or not overrides:
@@ -677,7 +678,8 @@ def _mill(kind, tool, material, machine, mode, geometry, fixed) -> dict:
                 "feed_mm_min": limits("feed_mm_min", f, top, n * fz_all[1] * gives_way * z * inner, n * fz_all[0] * z * inner),
                 "plunge_mm_min": limits("plunge_mm_min", down, machine.plunge_max_mm_min, f)}
     if kind != "floor_finish":
-        editable["ap_mm"] = limits("ap_mm", ap, tool.flute_length_mm or 3 * d, deepest)
+        least = max(LEAST["ap_mm"], math.ceil(geometry.get("down_mm", 0.0) / PASSES * 100 - 1e-6) / 100)
+        editable["ap_mm"] = limits("ap_mm", ap, tool.flute_length_mm or 3 * d, deepest, low=least)
     if kind in ("face", "rough", "floor_finish", "surface_finish"):
         editable["ae_mm"] = limits("ae_mm", ae, 0.95 * d, rules["pocket_stepover_xd"]["range"][1] * d)
     s.cite(*ends)

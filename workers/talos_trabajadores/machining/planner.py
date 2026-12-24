@@ -25,21 +25,25 @@ import json
 import math
 from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import shapely
 from shapely import Polygon
 from shapely.ops import unary_union
 
+from ..comun.demostracion import Fallo
 from . import cutting, setups as holding
 from .cutting import fail, notice, text
 from .model import Features, Hole, Machine, Operation, Request, Setup, Text, Tool
+from .toolpath.ground import FIXTURE_GAP
 from .toolpath.holes import SPOT
 
 MILLS = ("flat", "o_flute")
 EXACT = 0.05                # mm a drill may differ from its hole
 TURNS = 1.1                 # a hole is opened in a helix from this many times the tool on
 WIDE = 1.7                  # and from this many times on, the roughing does it
+MOUTH = 2.5                 # x its diameter: how wide the bevel, the countersink or the round over a hole may be to be taken as its mouth
 CORNER = 0.1                # mm that a corner may come out rounder than drawn: 0.04 mm of material in it
 PLATE = 25.0                # mm of flat surface that a common touch plate needs
 TABS = {"count": 4, "width_mm": 6.0}
@@ -57,6 +61,8 @@ WALLS = {"pom": "plastic", "mdf": None, "cfrp": None}       # which figure of th
 AIR = 0.15                  # mm between a tool and a wall, which may still have the last pass on it
 HOLDER = 34.0               # mm of holder that are supposed if the tool does not say
 HIGH = 500.0                # mm: over anything
+OFF_JAWS = FIXTURE_GAP / 2 + 0.01     # mm that the milling stays over the jaws: lower, `toolpath` goes round them, and leaves a rim beside
+                            # them. At just that gap, the heights are rounded and it may go round them too
 TAP_OUT = 0.5               # mm of the thread of a tap that stay out of the hole, when its shank does not fit in it
 ENOUGH = 1.5                # x its diameter: this much thread is taken as enough for a screw
 FLOOR = 0.5                 # mm, the most that may be left on a floor for its last pass
@@ -98,6 +104,17 @@ def inside(op: Operation, operations: list) -> bool | float:
 
 
 # ---------------------------------------------------------------------------------------------------- one setup
+class Pocket(NamedTuple):
+    """What goes down from a side between two heights."""
+    top: float
+    low: float
+    region: object          # what has to be opened: halfway down, or at the top if its floor is not flat
+    mouth: object           # with what a bevel opens at the top
+    foot: object            # at its lowest, if anything of it is flat there
+    uneven: bool            # its floor slopes, or is round
+    through: bool           # there is nothing under its foot
+
+
 class Place:
     """The part as it is in a setup: heights in its frame."""
     def __init__(self, f: Features, setup: Setup, before: list):
@@ -107,10 +124,18 @@ class Place:
         self.sheet, self.side, self.raw = setup.holding in holding.SHEET, setup.side, setup.side and setup.raw
         self.turned = None if self.side else next((p for p in before if not p.side), None)
         self.near = NEAR if self.side and not self.raw else 0.0
-        self.pockets, self.left = [], None              # of a side: [(top, bottom, region)]; mm that the roughing leaves on the walls
+        self.pockets, self.left = [], None              # of a side: [Pocket]; mm that the roughing leaves on the walls
         self.outline, self.low, self.around, self.covered = False, None, None, -math.inf
+        self.opened = set()             # the holes with a fit that the roughing opens
+        self.mouths = {}                # {hole: (height, diameter, a cone)} of those that open out above their cylinder: `funnels`
         self.top, self.bottom, sz = float(self.hi[2]), float(self.lo[2]), setup.stock_mm[2]
         self.limit = -sz + setup.grip_mm if setup.grip_mm > 0 else -sz - (1.0 if self.sheet else 0.0)
+        self.through = holding.SHEET_THROUGH if self.sheet else THROUGH                         # how far what goes through goes past it
+
+    @functools.cached_property
+    def there(self):
+        """The part, in the frame of the setup; None if the solid is not known."""
+        return holding._there(self.setup.solid, self.setup)
 
     def at(self, p) -> np.ndarray:
         return (self.m @ [*p, 1.0])[:3]
@@ -136,41 +161,81 @@ class Place:
         return max(there.bounding_box()[5] - q["z_top"], 0.0) if there.volume() > 1e-3 else 0.0
 
     def closed(self, mains: list) -> list:
-        """[(top, bottom, region)] of what goes down from this side and no tool gets into from the setups that look along `mains`: at each
-        height, what has part at both ends of them. Without the round holes: they have their own steps."""
-        solid = holding._there(self.setup.solid, self.setup)
+        """[Pocket] of what goes down from this side and no tool gets into from the setups that look along `mains`: at each height, what has
+        part at both ends of them. Without the round holes: they have their own steps."""
+        solid = self.there
         ways = {tuple(int(x) for x in (self.m[:3, :3] @ up).round()) for up in mains}
         if solid is None or not ways or any(w[2] for w in ways):
             return []
         k = 0 if next(iter(ways))[0] else 1
         ends = [w[k] for w in ways]
-        under = holding.view(self.f, holding._minus(self.setup.up)).floors
-        heights = sorted({round(z, 3) for z in (self.top, self.bottom, *(self.z(v["z"]) for v in self.view.floors),
-                                                *(self.z(-v["z"]) for v in under))}, reverse=True)
+        heights = sorted({round(self.top, 3), round(self.bottom, 3), *_flats(solid)}, reverse=True)
         holes, out, step = [], [], 0.25
         for h in self.f.holes:
             if holding.along(h, self.setup.up):
-                a, b = self.ends(h)
-                holes.append((a[2] + 0.02, b[2] - 0.02, shapely.Point(a[:2]).buffer(h.d_mm / 2 + CORNER)))
-        for top, low in zip(heights, heights[1:]):
-            middle = (top + low) / 2
-            section = _region(solid.slice(middle))
-            if top - low < 0.02 or section.is_empty:
-                continue
+                (a, b), (high, wide) = self.ends(h), self.mouths.get(h.id, (-math.inf, 0.0))[:2]
+                holes += [(a[2] + 0.02, b[2] - (0.02 if h.bottom == "flat" else h.d_mm), shapely.Point(a[:2]).buffer(h.d_mm / 2 + CORNER)),
+                          (high, a[2], shapely.Point(a[:2]).buffer(wide / 2 + CORNER))]
+
+        @functools.lru_cache(maxsize=None)
+        def open_at(z: float):
+            section = _region(solid.slice(z))
+            if section.is_empty:
+                return section
             x0, y0, x1, y1 = section.bounds
             at = np.arange((x0, y0)[1 - k] + step / 2, (x1, y1)[1 - k], step)
             lines = shapely.linestrings([[(x0 - 1, v), (x1 + 1, v)] if k == 0 else [(v, y0 - 1), (v, y1 + 1)] for v in at])
             strips = []
             for v, b in zip(at, shapely.bounds(shapely.intersection(lines, section))):
-                if not np.isnan(b[0]):                                          # with one setup only, the other end is shut by the board
+                if not np.isnan(b[0]):                                             # with one setup only, the other end is shut by the board
                     lo, hi = b[k] if -1 in ends else (x0, y0)[k], b[k + 2] if 1 in ends else (x1, y1)[k]
                     strips.append(shapely.box(lo, v - step / 2, hi, v + step / 2) if k == 0 else
                                   shapely.box(v - step / 2, lo, v + step / 2, hi))
-            over = _region(solid.trim_by_plane((0.0, 0.0, 1.0), middle).project())
-            region = unary_union(strips).difference(unary_union([over, *(o for a, b, o in holes if b < middle < a)]))
-            region = unary_union([p for p in shapely.get_parts(region.buffer(-step).buffer(step)) if p.area > 1.0])
-            if not region.is_empty:
-                out.append((top, low, region))
+            over = _region(solid.trim_by_plane((0.0, 0.0, 1.0), z).project())
+            region = unary_union(strips).difference(unary_union([over, *(o for a, b, o in holes if b < z < a)]))
+            return unary_union([p for p in shapely.get_parts(region.buffer(-step).buffer(step)) if p.area > 1.0])
+
+        def end_of(high: float, low: float) -> float:
+            """How low it gets, if at `low` there is nothing of it any more."""
+            for _ in range(8):
+                middle = (high + low) / 2
+                high, low = (high, middle) if open_at(middle).is_empty else (middle, low)
+            return round(high, 3)
+        for top, low in zip(heights, heights[1:]):
+            if top - low < 0.02:
+                continue
+            edge = min(0.05, (top - low) / 4)
+            mouth, middle, foot = open_at(top - edge), open_at((top + low) / 2), open_at(low + edge)
+            region, end = mouth if middle.is_empty else middle, low
+            if region.is_empty:
+                continue
+            if foot.is_empty:
+                end = end_of(top - edge if middle.is_empty else (top + low) / 2, low + edge)
+            uneven, whole = region.difference(foot.buffer(0.05)).area > 1.0, unary_union([mouth, region])
+            under = _region(solid.slice(low - 0.02)) if low > self.bottom + 0.03 else Polygon()
+            out.append(Pocket(top, end, whole if uneven else region, whole, foot, uneven, foot.difference(under).area > 1.0))
+        return out
+
+    def funnels(self) -> dict:
+        """{hole: (how high its mouth begins, how wide it is there, whether it is a cone)} of the holes with a countersink, a bevel or a
+        round over their cylinder: that is still there when they are drilled, so the drill goes in from its top, and no mill gets into it
+        before the step that cuts it."""
+        if self.there is None or self.raw:
+            return {}
+        out, levels = {}, sorted({*_flats(self.there), self.top})
+        section = functools.lru_cache(maxsize=None)(lambda z: _region(self.there.slice(z)))
+        for h in self.f.holes:
+            if not holding.along(h, self.setup.up):
+                continue
+            x, y, low = self.ends(h)[0]
+            for top in (z for z in levels if z > low + 0.03):
+                free = []
+                for z in np.linspace(low + 0.01, top - 0.01, 6).round(3):
+                    region = section(float(z))
+                    free.append(float(region.distance(shapely.Point(x, y))) if not region.is_empty else math.inf)
+                if not free[0] > 0.45 * h.d_mm or not free[-1] <= MOUTH * h.d_mm / 2 or min(np.diff(free)) < 1e-3:
+                    break
+                out[h.id] = float(top), round(2 * free[-1] + 0.04, 3), bool(np.ptp(np.diff(free)) < 0.02)
         return out
 
     def opens(self, q: dict) -> bool:
@@ -180,15 +245,15 @@ class Place:
 
     def outline_from_above(self):
         """The outline of the part, filled; None if the solid is not known."""
-        if self.setup.solid is None:
+        if self.there is None:
             return None
-        rings = [Polygon(r) for r in holding._there(self.setup.solid, self.setup).project().to_polygons()]
+        rings = [Polygon(r) for r in self.there.project().to_polygons()]
         return unary_union([Polygon(r.exterior).buffer(0) for r in rings if r.exterior.is_ccw])
 
     def tight_inside(self, d: float) -> tuple | None:
         """(widest tool, mm deep) that all that is open to this face takes, without its round holes nor its outline; None if a tool of
         diameter `d` does."""
-        solid, filled = holding._there(self.setup.solid, self.setup), self.outline_from_above().buffer(CORNER)
+        solid, filled = self.there, self.outline_from_above().buffer(CORNER)
         holes = [shapely.Point(self.ends(h)[0][:2]).buffer(h.d_mm / 2 + CORNER) for h in self.f.holes if self.sees(h)]
         sections = {}
         for z in {self.bottom, *self.floors}:
@@ -232,10 +297,24 @@ class Place:
             body.append(_cylinder(x, y, r, r, tip + tool.stickout_mm, HIGH))
         return all((b.trim_by_plane((0.0, 0.0, 1.0), q["z_top"] + 0.02) ^ self.around).volume() < 1e-3 for b in body)
 
-    def hole(self, h) -> dict:
+    def hole(self, h, bare: bool = False) -> dict:
+        """What its steps are told. It begins at the top of its mouth, or, `bare`, where its cylinder does."""
         a, b = self.ends(h)
-        return {"id": h.id, "x": round(float(a[0]), 4), "y": round(float(a[1]), 4), "z_top": 0.0 if self.raw else round(float(a[2]), 4),
+        top = 0.0 if self.raw else self.mouths[h.id][0] if h.id in self.mouths and not bare else float(a[2])
+        return {"id": h.id, "x": round(float(a[0]), 4), "y": round(float(a[1]), 4), "z_top": round(top, 4),
                 "z_bottom": round(float(b[2]), 4), "d_mm": h.d_mm, "through": h.bottom == "open"}
+
+    def kept(self, h) -> dict:
+        """The same for the mills that go by it: as wide as its mouth."""
+        return {**self.hole(h), "d_mm": self.mouths[h.id][1]} if h.id in self.mouths else self.hole(h)
+
+
+def _flats(solid) -> set:
+    """Heights of its flat level faces, also of those with something in front: the back of a wall is only seen from inside."""
+    tri, n, size = holding._triangles(solid)
+    level = np.abs(n[:, 2]) > (1 - 1e-6) * np.maximum(size, 1e-9)
+    heights, which = np.unique(np.round(tri[level][:, 0, 2], 3), return_inverse=True)
+    return {float(z) for z, area in zip(heights, np.bincount(which.ravel(), size[level])) if area > 1.0}
 
 
 def _region(section):
@@ -332,6 +411,11 @@ class Planner:
                     "más que eso de la pinza. Si no la encuentras tan larga, divide la pieza en el diseño en otras más bajas que se "
                     "unan después.", l=math.ceil(depth * 2) / 2)
 
+    @staticmethod
+    def through(place: Place, tool: Tool, high: float) -> float:
+        """How deep a tool that gets `THROUGH` under something `high` goes there: in a sheet lower than that, but not past its reach."""
+        return high + min(place.through, max(reach(tool) - high, THROUGH))
+
     # ------------------------------------------------------------------------------------------------ one step
     def step(self, place: Place, kind: str, tool: Tool, title, goal, why, z_top: float, z_bottom: float, geometry: dict | None = None,
              name: str | None = None, rank: float | None = None, after=(), notices=(), most: dict | None = None,
@@ -351,7 +435,8 @@ class Planner:
                         "danger_above": None, "danger_below": None} for n, v in most.items()}
         fixed = cutting.checked({n: v for n, v in asked.items() if n in editable}, editable)
         more.update(fixed)
-        figures = cutting.parameters(kind, tool, self.material, self.machine, self.r.mode, geometry,
+        figures = cutting.parameters(kind, tool, self.material, self.machine, self.r.mode,
+                                     {"down_mm": z_top - z_bottom, **(geometry or {})},
                                      {n: v for n, v in asked.items() if n not in editable})
         if figures is None:
             return None
@@ -430,17 +515,19 @@ class Planner:
             mates = [out[o.id] for o in self.f.holes if o.stack and o.stack == h.stack and o.id in out]
             tip = 0.3 * h.d_mm if self.drill_for(h, h.depth_mm) else 0.0
             under = tip + 0.35 if h.bottom == "open" else 0.0                                             # what comes out below
+            own = bool(h.thread) or h.d_mm < WIDE * self.widest()                          # its tool may go down between the jaws
 
-            def whole(p, h=h, under=under) -> bool:
-                return p.ends(h)[1][2] - (under if p.setup.grip_mm > 0 else 0) >= p.limit - 0.01
+            def whole(p, h=h, under=under, own=own) -> bool:
+                x, y, low = p.ends(h)[1]
+                return low - (under if p.setup.grip_mm > 0 else 0) >= (holding.lowest(p.setup, x, y, h.d_mm / 2) if own else p.limit) - 0.01
 
             def worse(p, h=h) -> tuple:
                 q = p.hole(h)
                 tool = self.maker(h, p, q)
                 spotted = tool is None or tool.kind != "drill" or self.spot_for(h, p, q) is not None
                 shut = self.turning(h.thread) is not None and not p.opens(q)
-                return not whole(p), tool is None and h.d_mm < WIDE * self.widest(), p not in mates, not spotted, shut, round(
-                    p.above(q, HOLDER / 2)), self.places.index(p)
+                return not whole(p), tool is None and h.d_mm < WIDE * self.widest(), p not in mates, h.id not in p.mouths, not spotted, \
+                    shut, round(p.above(q, HOLDER / 2)), self.places.index(p)
             out[h.id] = best = min(able, key=worse, default=None)
             if best is None and any(holding.along(h, up) for t in self.setups for up, _ in t.not_held):
                 continue                                      # there is no holding the part from that side: `setups.notices` says so
@@ -449,11 +536,12 @@ class Planner:
                                            "Hole {name} is slanted, or no setup looks along it: it is not made.",
                                            "El agujero {name} está inclinado, o ningún montaje mira a lo largo de él: no se hace.",
                                            at=tuple(h.position), name=h.id))
-            elif not whole(best) and (self.maker(h, best, best.hole(h)) or not best.side and h.d_mm >= WIDE * self.widest()):
-                self.notices.append(notice("hole_not_whole", "warning",
-                                           "Hole {name} cannot be made whole from any setup: the jaws are in its way.",
-                                           "El agujero {name} no se puede hacer entero desde ningún montaje: las mordazas estorban.",
-                                           at=tuple(h.position), name=h.id))
+            elif not whole(best) and (self.maker(h, best, best.hole(h)) or not best.side and h.d_mm >= WIDE * self.widest()) \
+                    and not self.from_both(h):
+                self.notices.append(notice(
+                    "hole_not_whole", "warning", "Hole {name} cannot be made whole from any setup: the jaws are in its way. {what}",
+                    "El agujero {name} no se puede hacer entero desde ningún montaje: las mordazas estorban. {what}", at=tuple(h.position),
+                    name=h.id, what=self.out_of_the_jaws(self.higher_block(lambda p, h=h, fits=whole: fits(p, h)))))
         return out
 
     def drill_for(self, h, depth: float, place: Place | None = None, q: dict | None = None) -> Tool | None:
@@ -463,12 +551,13 @@ class Planner:
             return None
         able = [t for t in self.tools if t.kind == "drill" and -0.05 <= h.d_mm - t.d_mm <= EXACT and reach(t) >= depth + 0.3 * t.d_mm]
         able = [t for t in able if cutting.parameters("drill", t, self.material, self.machine) is not None]
-        able = [t for t in able if place is None or place.fits(t, q, q["z_bottom"] - 0.3 * t.d_mm - 0.4 * (h.bottom == "open"))]
+        able = [t for t in able if place is None or place.fits(t, q, q["z_bottom"] - 0.3 * t.d_mm -
+                                                                      (place.through + 0.1) * (h.bottom == "open"))]
         return min(able, key=lambda t: (abs(h.d_mm - t.d_mm), t.material != "carbide", t.number), default=None)
 
     def helix_for(self, d: float, place: Place, q: dict) -> Tool | None:
         """The end mill that opens a hole going round."""
-        long, below = q["z_top"] - q["z_bottom"], 0.3 if q["through"] and not place.raw else 0.0                    # to come out clean
+        long, below = q["z_top"] - q["z_bottom"], place.through if q["through"] and not place.raw else 0.0          # to come out clean
         able = [t for t in self.mills(long, d / TURNS) if t.shank_d_mm <= t.d_mm or t.flute_length_mm >= long + below]
         low = q["z_bottom"] - below
         return next((t for t in able if place.fits(t, q, low + self.short(place, t, d, q, below), (d - t.d_mm) / 2)), None)
@@ -516,7 +605,7 @@ class Planner:
 
     def reamer_for(self, h, place: Place, q: dict) -> Tool | None:
         able = [t for t in self.tools if t.kind == "reamer" and abs(t.d_mm - h.d_mm) < 0.005 and reach(t) >= q["z_top"] - q["z_bottom"]]
-        return next((t for t in able if place.fits(t, q, q["z_bottom"] - 0.3 * q["through"])
+        return next((t for t in able if place.fits(t, q, q["z_bottom"] - place.through * q["through"])
                      and cutting.parameters("ream", t, self.material, self.machine) is not None), None)
 
     # ------------------------------------------------------------------------------------------------ all of it
@@ -528,6 +617,11 @@ class Planner:
         for place in self.places:
             if place.side:
                 flat, done = self.pocketed(place)
+                if done or any(where.get(i) is place for i in place.mouths):
+                    self.bevels(place, place.top, done)
+                    place.setup.pockets += [(place.mouths[h.id][0], place.ends(h)[0][2],                  # cut, or said: `setups.notices`
+                                             shapely.Point(place.ends(h)[0][:2]).buffer(place.mouths[h.id][1] / 2))
+                                            for h in self.f.holes if place.mouths.get(h.id, (0, 0, False))[2] and place.view.chamfers]
                 self.holes(place, [h for h in self.f.holes if where.get(h.id) is place], flat, done)
             else:
                 self.milled(place, where)
@@ -536,6 +630,7 @@ class Planner:
             ordered += self.in_order([o for o in self.operations if o.setup == place.setup.id], ordered)
         self.operations = ordered
         self.changes()
+        holding.comes_out(self.setups, self.operations)
         self.left_out()
         self.not_from_the_side()
         self.long_job()
@@ -550,8 +645,10 @@ class Planner:
         """How far down each setup goes and what is around its holes; and where each hole is made: `assign`."""
         self.notices, mains = [], [p.setup.up for p in self.places if not p.side]
         for place in self.places:
+            place.mouths = place.funnels()
             if place.side:
                 place.pockets = place.closed(mains)
+                place.setup.pockets = [(p.top, p.low, p.mouth) for p in place.pockets]                         # for `setups.notices`
             else:
                 self.how_deep(place)
             place.around = holding.around(place.setup, place.low if place.outline else None)
@@ -560,7 +657,7 @@ class Planner:
     def idle(self, where: dict) -> bool:
         """Takes out of the list of setups those of a side in which nothing can be done, notes what is lost with them, and numbers the
         others again. Whether there was any."""
-        kept, dropped = [], []
+        kept = []
         for p in self.places:
             holes = [h for h in self.f.holes if where.get(h.id) is p]
             if not p.side or any(self.maker(h, p, p.hole(h)) for h in holes) or self.for_pockets(p):
@@ -569,12 +666,12 @@ class Planner:
             self.missing += [(p, h, p.hole(h)) for h in holes]
             self.lost |= {h.id for h in holes}
             self.unmade += [p] if p.pockets else []
-            dropped += [tuple(p.setup.up)] if holes or p.pockets else []
         if len(kept) == len(self.places):
             return False
+        gone = tuple(p.setup for p in self.places if p not in kept)
         self.places = kept
         self.setups[:] = [p.setup for p in kept]
-        self.setups[0].dropped = tuple(dropped)                # what is missing there has its own notice, and `setups.notices` lets it be
+        self.setups[0].gone = gone                           # their holes and pockets have their own notice: `setups.notices` says the rest
         holding.number(self.f, self.setups, self.machine)
         return True
 
@@ -641,40 +738,88 @@ class Planner:
 
     # ------------------------------------------------------------------------------------------------ what a mill does
     def how_deep(self, place: Place) -> None:
-        """How far down the outline goes in this setup, which floors are made and how far the roughing goes. A floor no tool gets down to is
-        left, and said."""
+        """How far down the outline goes in this setup, which floors are made and how far the roughing goes. A floor no tool gets down to,
+        or lower than the jaws, is left, and said."""
         mills, high = [t for t in self.tools if t.kind in MILLS], place.hi[2] - place.lo[2]
         edge, most = (max((how(t) for t in mills), default=0.0) for how in (reach, deep))
         seen = [h for h in self.f.holes if place.sees(h)]
         place.last_sheet = place.sheet and not any(p.sheet for p in self.places[self.places.index(place) + 1:])
         place.over = 0.0 if place.sheet else place.top                                                   # the height of what is around
-        floors = self.floors(place, seen, WIDE * self.widest())
-        place.floors = [z for z in floors if place.over - z <= most + 1e-6]
+        floors = self.floors(place, seen, WIDE * self.widest(), True)
+        gone, shut = [z for z in floors if place.over - z > most + 1e-6], [z for z in floors if z < place.limit - 0.01]
+        place.floors = [z for z in floors if z not in gone and z not in shut]
         below, turned = place.bottom - holding.UNDER, place.turned
         if not place.sheet and turned is None:
-            place.outline, low = True, max(below, place.limit + (0.05 if below < place.limit else 0.0))
+            place.outline, low = True, max(below, place.limit + OFF_JAWS)
             if edge < place.top - low <= 2 * edge - 1:                                                                 # from both sides
                 low = place.top - math.floor(edge)
             place.made = place.top - low                                                                  # of its height
         elif not place.sheet and turned.made < high - 0.01:
-            place.outline, low = True, max(place.bottom + turned.made - 0.3, place.limit)
+            place.outline, low = True, max(place.bottom + turned.made - 0.3, place.limit + OFF_JAWS)
             low = min([low, *place.floors])
         else:
             low = min([place.top, *place.floors])
             if place.last_sheet and self.opens(place, seen):
-                low = place.bottom - 0.3
+                low = -min([self.through(place, t, -place.bottom) for t in mills if reach(t) >= THROUGH - place.bottom - 1e-6],
+                           default=place.through - place.bottom)
         place.low, place.under = low, min([low, *place.floors])
-        gone = [z for z in floors if z not in place.floors]
+        if gone:                                                                                  # as far as they get, over the jaws
+            place.under = min(place.under, max(place.over - math.floor(2 * most) / 2, place.limit + 0.05 if shut else -math.inf))
+        if gone or shut:
+            place.covered = place.under
         if gone:
-            place.covered = place.over - math.floor(2 * most) / 2
-            place.under = min(place.under, place.covered)
             self.notices.append(notice(
                 "floor_too_deep", "warning",
                 "In setup {n} there is a floor {l} mm down, and your tools only get {m} mm down: it is left unfinished, at {z}. It takes "
                 "an end mill that can stick out {o} mm.",
                 "En el montaje {n} hay un suelo a {l} mm de hondo, y tus herramientas solo bajan {m} mm: se queda sin acabar, en {z}. Hace "
                 "falta una fresa que pueda salir {o} mm.", n=place.setup.n, l=round(place.over - min(gone), 2),
-                m=round(place.over - place.covered, 1), z=_z(place.covered), o=math.ceil(place.over - min(gone) + 1)))
+                m=math.floor(2 * most) / 2, z=_z(place.covered), o=math.ceil(place.over - min(gone) + 1)))
+        if shut:
+            v = min(shut) - float(place.m[2, 3])
+            self.notices.append(notice(
+                "floor_in_the_jaws", "warning",
+                "In setup {n} the jaws hold the block higher than a floor that is {l} mm down: it is left {m} mm short, at {z}. {what}",
+                "En el montaje {n} las mordazas cogen el bloque más arriba que un suelo que está a {l} mm de hondo: se queda {m} mm corto, "
+                "en {z}. {what}", n=place.setup.n, l=round(place.over - min(shut), 2), m=round(place.covered - min(shut), 2),
+                z=_z(place.covered), what=self.out_of_the_jaws(self.higher_block(lambda p: p.z(v) >= p.limit - 0.01) if place.setup.raw else
+                                                               None)))
+
+    def from_both(self, h) -> bool:
+        """Whether the roughing opens it like one more wall, half from each face, so that it does come out whole."""
+        mains = [p for p in self.places if not p.side and p.sees(h)]
+        rough = [next(iter(self.mills(p.over - p.under, rough=True)), None) for p in mains]
+        return h.through and not h.stack and len(mains) == 2 and all(t and not self.own(h, p, t) for p, t in zip(mains, rough)) and \
+            sum(p.top - p.low for p in mains) >= mains[0].top - mains[0].bottom - 1e-6
+
+    def higher_block(self, clear) -> float | None:
+        """How high the block of the person would have to be for `clear(place)` in the first setup, tried out with those that it would give;
+        None if none is the way out."""
+        stock, main = self.r.stock, next(p for p in self.places if not p.side)
+        if stock.auto or main.sheet:
+            return None
+        k, up, size = holding._k(main.setup.up), main.setup.up, [float(v) for v in stock.size_mm]
+        for more in range(1, 81):
+            high = math.ceil(2 * size[k]) / 2 + more / 2
+            try:
+                higher = replace(stock, size_mm=tuple(high if i == k else v for i, v in enumerate(size)))
+                first = holding._both(self.f, higher, self.machine, self.r.holding, up, holding._minus(up), None,
+                                      holding._limits(self.material), mills=holding.Mills.of(self.tools))[0]
+            except Fallo:                                                                                    # out of the machine
+                return None
+            if clear(Place(self.f, first, [])):
+                return high
+        return None
+
+    @staticmethod
+    def out_of_the_jaws(high: float | None) -> Text:
+        """What to do about jaws that are in the way."""
+        if high:
+            return text("Start from a block {h} mm high or more, or let the plan choose it: then they hold it under the part.",
+                        "Parte de un bloque de {h} mm de alto o más, o deja que lo elija el plan: así lo cogen por debajo de la pieza.",
+                        h=high)
+        return text("Cut the part from a sheet, with tabs: there are no jaws there.",
+                    "Saca la pieza de una plancha, con puentes: ahí no hay mordazas.")
 
     def milled(self, place: Place, where: dict) -> None:
         """A setup that takes material off: outline, floors, walls and its holes."""
@@ -760,7 +905,8 @@ class Planner:
             over_it = done[-1].leave_floor_mm if done[-1] else finish
         if work or under < place.top - 0.01 or (place.sheet and place.top < -0.05):
             top = 0.0 if place.sheet else place.top
-            skip = [place.hole(h) for h in own if not (h.fit and h.d_mm >= WIDE * rough.d_mm)]
+            place.opened = {h.id for h in own if h.fit and h.d_mm >= WIDE * rough.d_mm}
+            skip = [place.kept(h) for h in own if h.id not in place.opened]
             more = [self.chips(over - under, rough)] if over - under > 3 * rough.d_mm else []
             more.append(notice("listen", "info",
                                "If it sings or shakes, lower the speed 10 % at a time or the depth of cut; if it goes on, stop.",
@@ -773,12 +919,12 @@ class Planner:
                                    "herramienta girando quieta."))
             both = {"leave_side_mm": leave, "leave_floor_mm": under_it}
             can = {**side, **(floor if flats else {})}
-            goal = text("Takes off what is over the part and around it, down to {z}, and leaves {s} mm on the walls{more}.",
-                        "Quita lo que hay por encima de la pieza y alrededor, hasta {z}, y deja {s} mm en las paredes{mas}.", z=_z(under),
-                        s=leave,
-                        more=" and on the floors" if self.final else "", mas=" y en los suelos" if self.final else "") if outline else \
-                text("Opens what goes down from this face, to {z}, and leaves {s} mm on the walls.",
-                     "Abre lo que baja desde esta cara, hasta {z}, y deja {s} mm en las paredes.", z=_z(under), s=leave)
+            rest = _leaves(leave, under_it if self.final and flats else None)
+            goal = text("Takes off what is over the part and around it, down to {z}, and leaves {rest}.",
+                        "Quita lo que hay por encima de la pieza y alrededor, hasta {z}, y deja {rest}.", z=_z(under), rest=rest) \
+                if outline else \
+                text("Opens what goes down from this face, to {z}, and leaves {rest}.",
+                     "Abre lo que baja desde esta cara, hasta {z}, y deja {rest}.", z=_z(under), rest=rest)
             done.append(self.step(
                 place, "rough", rough, text("Rough with the {d} mm tool", "Desbastar con la herramienta de {d} mm", d=rough.d_mm), goal,
                 text("With the widest tool that reaches: it bends least and takes material off soonest. The good surface is left for "
@@ -818,7 +964,7 @@ class Planner:
         flat = done[:]
         place.left = leave
         if walls:
-            skip = [place.hole(h) for h in own]
+            skip = [place.kept(h) for h in own]
             for tool, bottom in ((fine, foot), (small, min(floors, default=low)))[:1 + (small is not fine)]:
                 bottom = max(min(bottom, under), place.top - reach(tool)) if under < bottom and tool is fine else \
                     max(bottom, over - reach(tool))
@@ -826,10 +972,7 @@ class Planner:
                 done.append(self.step(
                     place, "contour_finish", tool,
                     text("Finish the walls", "Acabar las paredes") if tool is fine else text("Finish the corners", "Acabar las esquinas"),
-                    text("Takes the last {s} mm off the walls and leaves them at size, down to {z}.",
-                         "Quita los últimos {s} mm de las paredes y las deja a medida, hasta {z}.", s=leave, z=_z(bottom)),
-                    text("After the floors: only this thin skin is left, the same everywhere, and so the wall comes out straight.",
-                         "Después de los suelos: solo queda esta piel fina, igual en todas partes, y por eso la pared sale recta."),
+                    *_walls(leave, bottom),
                     0.0 if place.sheet else place.top, bottom, {"ae_mm": max(leave, TOUCHED)},
                     name="contour_finish" if outline and tool is fine else "contour_finish-in", entry="outside", after=done[:], holes=skip,
                     notices=[notice(
@@ -853,11 +996,11 @@ class Planner:
         of that, or nothing to do it with, or it cannot be done with the part held like this."""
         if not place.pockets or place.raw:
             return None
-        regions, low = [q for *_, q in place.pockets], min(b for _, b, _ in place.pockets)
-        flat = {round(place.z(v["z"]), 3) for v in place.view.floors}
-        floors = [b for _, b, q in place.pockets if b in flat and
-                  q.difference(unary_union([x for t, _, x in place.pockets if abs(t - b) < 1e-6])).area > 1.0]
-        if low not in floors:                                                                      # right through: no skin is left
+        regions, low = [p.region for p in place.pockets], min(p.low for p in place.pockets)
+        flat = [place.z(v["z"]) for v in place.view.floors]
+        floors = [p.low for p in place.pockets if any(abs(p.low - z) < 0.005 for z in flat) and
+                  p.foot.difference(unary_union([x.region for x in place.pockets if abs(x.top - p.low) < 1e-6])).area > 1.0]
+        if any(p.through for p in place.pockets if p.low == low):                                                  # no skin is left
             low -= THROUGH
         if low < place.limit - 0.01:
             return None
@@ -881,9 +1024,12 @@ class Planner:
             return [], []
         place.setup.milled = True
         wide, fine, low, floors = found
-        skip, done, final = [place.hole(h) for h in self.f.holes if place.sees(h)], [], self.final and floors
-        side, floor = {"leave_side_mm": self.takes(fine)}, {"leave_floor_mm": FLOOR} if final else {}
-        leave, finish = self.leaves(place, "rough-in", "leave_side_mm", self.leave, side["leave_side_mm"]), self.leave if final else 0.0
+        skip, done, final = [place.kept(h) for h in self.f.holes if place.sees(h)], [], self.final and floors
+        # beside a floor that is not flat the roughing leaves steps, too much for a finishing pass: there it takes the walls to size itself
+        uneven = any(p.uneven for p in place.pockets)
+        side, floor = {} if uneven else {"leave_side_mm": self.takes(fine)}, {"leave_floor_mm": FLOOR} if final else {}
+        own, finish = 0.0 if uneven else self.leave, self.leave if final else 0.0
+        leave = own if uneven else self.leaves(place, "rough-in", "leave_side_mm", own, side["leave_side_mm"])
         under = self.leaves(place, "rough-in", "leave_floor_mm", finish, FLOOR) if final else 0.0
         for tool in dict.fromkeys((wide.id, fine.id)):
             tool = next(t for t in self.tools if t.id == tool)
@@ -892,13 +1038,14 @@ class Planner:
                 place, "rough", tool, text("Rough the corners with the {d} mm tool", "Desbastar los rincones con la herramienta de {d} mm",
                                            d=tool.d_mm) if again else
                 text("Open the pockets of this side with the {d} mm tool", "Vaciar este costado con la herramienta de {d} mm", d=tool.d_mm),
-                text("Opens what goes down from this side, to {z}, and leaves {s} mm on the walls.",
-                     "Abre lo que baja desde este costado, hasta {z}, y deja {s} mm en las paredes.", z=_z(low), s=leave),
+                text("Opens what goes down from this side, to {z}, and leaves {rest}.",
+                     "Abre lo que baja desde este costado, hasta {z}, y deja {rest}.", z=_z(low),
+                     rest=_leaves(leave, under if final else None)),
                 text("From this side, because from the others there is part in the way and no tool gets in.",
                      "Desde este costado, porque desde los demás hay pieza en medio y no entra ninguna herramienta."),
                 place.top, low, entry="helix", name="rough-in", after=done[-1:], holes=skip,
                 notices=[self.chips(depth, tool)] if depth > 3 * tool.d_mm else [], most={**side, **floor},
-                leave_side_mm=leave if again else self.leave, leave_floor_mm=under if again else finish))
+                leave_side_mm=leave if again else own, leave_floor_mm=under if again else finish))
             if done[-1]:
                 leave, under = max(leave, done[-1].leave_side_mm) if again else done[-1].leave_side_mm, done[-1].leave_floor_mm
         if final:
@@ -910,14 +1057,25 @@ class Planner:
                 max(floors) + under, min(floors), {"ap_mm": max(under, TOUCHED)}, levels=[round(v, 4) for v in floors], entry="helix",
                 after=done[-1:], leave_side_mm=leave, quality=self.heights(place, floors, place.hi[2] - place.lo[2])))
         flat = done[:]
-        done.append(self.step(
-            place, "contour_finish", fine, text("Finish the walls", "Acabar las paredes"),
-            text("Takes the last {s} mm off the walls and leaves them at size, down to {z}.",
-                 "Quita los últimos {s} mm de las paredes y las deja a medida, hasta {z}.", s=leave, z=_z(low)),
-            text("After the floors: only this thin skin is left, the same everywhere, and so the wall comes out straight.",
-                 "Después de los suelos: solo queda esta piel fina, igual en todas partes, y por eso la pared sale recta."),
-            place.top, low, {"ae_mm": max(leave, TOUCHED)}, name="contour_finish-in", entry="outside", after=done[:], holes=skip))
-        if any(left_in(q, fine.d_mm) for *_, q in place.pockets) and place.view.min_corner_radius_mm is not None:
+        if not uneven:
+            done.append(self.step(
+                place, "contour_finish", fine, text("Finish the walls", "Acabar las paredes"),
+                *_walls(leave, low),
+                place.top, low, {"ae_mm": max(leave, TOUCHED)}, name="contour_finish-in", entry="outside", after=done[:], holes=skip))
+        else:
+            self.curves(place, place.top, low, done)
+            ball = next((t for t in self.tools if done[-1] and done[-1].kind == "surface_finish" and t.id == done[-1].tool), None)
+            self.notices.append(notice(
+                "side_floor_not_flat", "warning",
+                "In setup {n}, what goes down from the {a} side has a floor that is not flat. Its walls stay as the roughing leaves them, "
+                "without a finishing pass, and that floor {what}. If something has to fit there, measure it and finish it with a file.",
+                "En el montaje {n}, lo que baja desde la cara {a} tiene un fondo que no es plano. Sus paredes se quedan como las deja el "
+                "desbaste, sin pasada de acabado, y ese fondo {what}. Si ahí tiene que encajar algo, mídelo y repásalo a lima.",
+                n=place.setup.n, a=holding._axis(place.setup.up),
+                what=text("is only finished where the ball nose of radius {r} mm gets in",
+                          "solo queda acabado donde entra la fresa de bola de radio {r} mm", r=ball.d_mm / 2) if ball else
+                text("stays in steps", "se queda en escalones")))
+        if any(left_in(p.region, fine.d_mm) for p in place.pockets) and place.view.min_corner_radius_mm is not None:
             self.notices.append(notice(
                 "corner_rounder", "info", "In setup {n} an inner corner comes out with radius {t} mm, that of the tool.",
                 "En el montaje {n} una esquina interior sale con radio {t} mm, el de la herramienta.", n=place.setup.n, t=fine.d_mm / 2))
@@ -926,7 +1084,7 @@ class Planner:
     def not_from_the_side(self) -> None:
         """What goes down from a side and is not made: why, and what it would take."""
         for place in self.unmade:
-            low, name = min(b for _, b, _ in place.pockets), holding._axis(place.setup.up)
+            low, name = min(p.low for p in place.pockets), holding._axis(place.setup.up)
             depth, sides = place.top - low, {"a": name, "l": round(place.top - low, 2)}
             if place.raw or low < place.limit - 0.01:
                 self.notices.append(notice(
@@ -939,7 +1097,7 @@ class Planner:
             lo, hi = 0.0, 50.0
             for _ in range(12):
                 d = (lo + hi) / 2
-                fits = max(left_in(q, d) for *_, q in place.pockets) <= SHARP * d + 0.02
+                fits = max(left_in(p.region, d) for p in place.pockets) <= SHARP * d + 0.02
                 lo, hi = (d, hi) if fits else (lo, d)
             self.notices.append(notice(
                 "side_not_milled", "warning",
@@ -951,8 +1109,9 @@ class Planner:
     def widest(self) -> float:
         return max((t.d_mm for t in self.tools if t.kind in MILLS), default=0.0)
 
-    def floors(self, place: Place, seen: list, narrow: float) -> list:
-        """Heights of the flat floors under the top, but for the bottoms of the holes narrower than that."""
+    def floors(self, place: Place, seen: list, narrow: float, all_: bool = False) -> list:
+        """Heights of the flat floors under the top, but for the bottoms of the holes narrower than that. `all_`: those the jaws are in the
+        way of too."""
         out = []
         for v in place.view.floors:
             z, area = place.z(v["z"]), v["area_mm2"]
@@ -961,7 +1120,7 @@ class Planner:
                 if h.bottom == "flat" and abs(b[2] - z) < 0.02 and h.d_mm < narrow:
                     inner = max((o.d_mm for o in self.f.holes if o.stack and o.stack == h.stack and o.d_mm < h.d_mm), default=0.0)
                     area -= math.pi / 4 * (h.d_mm ** 2 - inner ** 2)
-            if place.limit - 0.01 <= z < place.top - 0.01 and area > 1.0:
+            if (all_ or z >= place.limit - 0.01) and z < place.top - 0.01 and area > 1.0:
                 out.append(z)
         return out
 
@@ -995,6 +1154,10 @@ class Planner:
 
     def slopes(self, place: Place, over: float, low: float, done: list) -> None:
         """Bevels and curved faces."""
+        self.bevels(place, over, done)
+        self.curves(place, over, low, done)
+
+    def bevels(self, place: Place, over: float, done: list) -> None:
         view = place.view
         for angle in sorted({round(c["angle_deg"]) for c in view.chamfers}):
             tool = next((t for t in self.tools if t.kind in ("chamfer", "spot") and abs((t.tip_angle_deg or 90) / 2 - angle) <= 1), None)
@@ -1019,6 +1182,8 @@ class Planner:
                                            "A chamfer tool of {a}° is missing for the bevels: they are left as sharp edges.",
                                            "Falta una herramienta de achaflanar de {a}° para los chaflanes: se quedan en canto vivo.",
                                            a=2 * angle))
+
+    def curves(self, place: Place, over: float, low: float, done: list) -> None:
         if self.curved(place):
             balls = sorted((t for t in self.tools if t.kind == "ball"), key=lambda t: (-min(reach(t), over - low), -t.d_mm))
             if not balls:
@@ -1074,7 +1239,7 @@ class Planner:
                 drilled.setdefault(tool.id, []).append((h, q))
             else:
                 right = q["through"] and not place.raw
-                up = self.short(place, tool, h.d_mm, q, THROUGH if right else 0.0)
+                up = self.short(place, tool, h.d_mm, q, place.through if right else 0.0)
                 bored.setdefault((h.d_mm, name, tool.id), []).append((h, {**q, "through": right, "z_bottom": round(q["z_bottom"] + up, 4)}))
         spotted, alone = self.spots(place, [x for group in drilled.values() for x in group], before)
         for ident, group in sorted(drilled.items(), key=lambda g: number[g[0]]):
@@ -1086,7 +1251,10 @@ class Planner:
         for (d, fit, ident), group in sorted(bored.items(), key=lambda g: (g[0][0], str(g[0][1]), number[g[0][2]])):
             out += self.bored(place, next(t for t in self.tools if t.id == ident), d, fit, group, before, heavy)
         made = {q["id"] for o in out if o for q in o.holes}
-        self.threads(place, [(h, place.hole(h)) for h in own if h.thread and h.id in made], [o for o in out if o])
+        self.threads(place, [(h, place.hole(h, True)) for h in own if h.thread and h.id in made], [o for o in out if o])
+        for o in self.operations:                             # a bevel over a hole, with the hole open: its tool has no edges in the middle
+            if o.setup == place.setup.id and o.kind == "chamfer":
+                o.after = [*o.after, *(x for x in out if x and any(q["id"] in place.mouths for q in x.holes))]
 
     def left_out(self) -> None:
         """The holes nothing gets to: what it would take, or by hand."""
@@ -1203,7 +1371,7 @@ class Planner:
     def instead(self, place: Place, group: list) -> list:
         """What would open the holes that the spindle cannot drill: a longer end mill, or one of those there are if they were wider."""
         h, q = max(group, key=lambda x: x[1]["z_top"] - x[1]["z_bottom"])
-        long = math.ceil(2 * (q["z_top"] - q["z_bottom"] + (THROUGH if q["through"] else 0.0) + NEAR)) / 2
+        long = math.ceil(2 * (q["z_top"] - q["z_bottom"] + (place.through if q["through"] else 0.0) + NEAR)) / 2
         out = math.ceil(long + place.above(q, HOLDER / 2 + AIR) + 1)
 
         def opens(t: Tool, d: float) -> bool:
@@ -1257,14 +1425,16 @@ class Planner:
         plus = table["upper_um"] / 1000 if table and fit == "H7" else None
         reamer = next((t for t in (self.reamer_for(h, place, q) for h, q in group) if t), None)
         left = self.leave if place.left is None else place.left
-        if reamer or d < WIDE * tool.d_mm or place.side:                  # the roughing did not open it, or not to what a reamer asks for
+        if reamer or place.side or not all(h.id in place.opened for h, _ in group):       # or not opened to what a reamer asks for
             left, can = (self.for_reamer(d), None) if reamer else (self.leave, {"leave_side_mm": self.takes(tool)})
             own, name = left, "bore"
             left = self.leaves(place, name, "leave_side_mm", own, can["leave_side_mm"]) if can else own
             out.append(self.step(
                 place, "bore", tool, text("Open {what}, leaving a little", "Abrir {what}, dejando un poco", what=what),
                 text("Goes round and down, and leaves {s} mm on the wall for the last pass.",
-                     "Baja dando vueltas, y deja {s} mm en la pared para la última pasada.", s=left),
+                     "Baja dando vueltas, y deja {s} mm en la pared para la última pasada.", s=left) if left else
+                text("Goes round and down, to {d} mm. The last pass opens it to its fit.",
+                     "Baja dando vueltas, hasta {d} mm. La última pasada lo abre hasta su ajuste.", d=d),
                 text("The heavy cutting is done first: the last pass, with hardly any material, is what gives the size.",
                      "Lo que arranca más material va antes: la última pasada, casi sin material, es la que da la medida."),
                 top, low, geometry, holes=holes, entry="helix", leave_side_mm=own, most=can,
@@ -1287,17 +1457,26 @@ class Planner:
         middle = round((plus or 0.0) / 4, 5)
         least = min(OWN[0], middle)              # in what the fit allows, and off its ends: the moves are rounded
         most = {"leave_side_mm": round(max(plus / 2 - OWN[1], middle), 5)} if plus else None
+        last = text("The last {s} mm", "Los últimos {s} mm", s=left) if left else text("Once more", "Una vuelta más")
+        thin, said = cutting.data()["rules"]["finishing_allowance_mm"], []
+        if left < thin["range"][0] - 1e-6:
+            said = [notice(
+                "little_to_finish", "warning",
+                "The last pass of a fit needs something to cut: from {a} to {b} mm on the wall are published. With {s} mm the tool rubs, "
+                "and the size may not be the one calculated. Set «{en_}» to {b} mm in the step before.",
+                "La última pasada de un ajuste necesita material que cortar: lo publicado es de {a} a {b} mm en la pared. Con {s} mm la "
+                "herramienta roza, y puede que la medida no sea la calculada. Pon «{es_}» a {b} mm en el paso de antes.",
+                a=thin["range"][0], b=thin["range"][1], s=left, en_=cutting.NAME["leave_side_mm"][0], es_=cutting.NAME["leave_side_mm"][1])]
         o = self.step(
             place, "bore", tool, text("Finish {what} {name}", "Acabar {what} {name}", what=what, name=fit),
-            text("The last {s} mm, in a helix, to the middle of what the fit allows: {d} mm, from 0 to +{p}.",
-                 "Los últimos {s} mm, en hélice, al centro de lo que permite el ajuste: {d} mm, de 0 a +{p}.", s=left, d=d,
-                 p=plus) if plus else
-            text("The last {s} mm, in a helix.", "Los últimos {s} mm, en hélice.", s=left),
+            text("{what}, in a helix, to the middle of what the fit allows: {d} mm, from 0 to +{p}.",
+                 "{what}, en hélice, al centro de lo que permite el ajuste: {d} mm, de 0 a +{p}.", what=last, d=d, p=plus) if plus else
+            text("{what}, in a helix.", "{what}, en hélice.", what=last),
             text("At the end of the setup, with the part cold and nothing heavy left to cut: it is the measure that matters most.",
                  "Al final del montaje, con la pieza fría y sin nada pesado por cortar: es la medida que más importa."),
             top, low, {**geometry, "ae_mm": max(left, TOUCHED)}, name="bore-fit", rank=11, holes=holes, entry="helix",
             leave_side_mm=middle, after=heavy, least=least, most=most,
-            quality=measure, notices=[notice(
+            quality=measure, notices=[*said, notice(
                 "measure_before_unloading", "warning",
                 "Measure it before letting go of the part. Tight: run this same step again, which takes off what the tool bent{more}. "
                 "Large: there is no way back.",
@@ -1307,7 +1486,8 @@ class Planner:
                     "allows",
                     "; si sigue justo, baja «{es_}» en este paso y vuelve a hacer el plan: con {v} llega al máximo del ajuste", v=least,
                     en_=cutting.NAME["leave_side_mm"][0], es_=cutting.NAME["leave_side_mm"][1]) if plus else Text("", ""))])
-        o.sources += [i for i in cutting.ids(table["source"]) if i not in o.sources] if table else []
+        for ids in [table["source"]] * bool(table) + [thin["source"]] * bool(said):
+            o.sources += [i for i in cutting.ids(ids) if i not in o.sources]
         out.append(o)
         return out
 
@@ -1378,11 +1558,11 @@ class Planner:
         in the spindle (`turned`), stays out."""
         out = []
         for _, q in some:
-            low, full = q["z_bottom"] - 0.3 * q["through"], q["z_top"] - q["z_bottom"]
+            low, full = q["z_bottom"] - place.through * q["through"], q["z_top"] - q["z_bottom"]
             for wide, up, room in self.over_tap(tap, turned):
                 if wide / 2 > q["d_mm"] / 2 - 0.05:
                     low = max(low, q["z_top"] + place.above(q, wide / 2 + AIR) + room - up)
-            if low > q["z_bottom"] - 0.3 * q["through"] + 1e-6:
+            if low > q["z_bottom"] - place.through * q["through"] + 1e-6:
                 q = {**q, "z_bottom": round(low, 4), "through": False}
             out.append((q, min(round(q["z_top"] - low, 3), full), full))
         return out
@@ -1529,7 +1709,7 @@ class Planner:
         if not left:
             return tool, TABS["width_mm"]
         fine = next((t for t in self.mills(-place.bottom) if t.d_mm < tool.d_mm - 0.01 and not gaps(outline, t.d_mm)), None)
-        low = max(place.bottom - THROUGH, -reach(fine)) if fine else 0.0
+        low = max(place.bottom - place.through, -reach(fine)) if fine else 0.0
         o = fine and self.step(
             place, "rough", fine, text("Open the gaps of the outline with the {d} mm tool",
                                        "Abrir los huecos del contorno con la herramienta de {d} mm", d=fine.d_mm),
@@ -1572,7 +1752,7 @@ class Planner:
             d=math.floor(lo * 10) / 10, t=tool.d_mm, m=round(left, 1), l=math.ceil(-2 * place.bottom) / 2))
 
     def cut_out(self, place: Place, tool: Tool, wide: float, before: list) -> None:
-        depth = place.setup.stock_mm[2] + THROUGH
+        depth = self.through(place, tool, place.setup.stock_mm[2])
         high = place.hi[2] - place.lo[2]
         tabs = None if place.setup.holding == "vacuum" else \
             {**TABS, "width_mm": wide, "height_mm": round(min(max(0.3 * high, 0.8), 2.0), 1)}
@@ -1585,12 +1765,13 @@ class Planner:
                            "The part is held only by the vacuum at the end: if it is small it may fly off. Better with tabs.",
                            "Al final a la pieza solo la sujeta el vacío: si es pequeña puede salir despedida. Mejor con puentes."))
         self.step(place, "cutout", tool, text("Cut the part out", "Recortar la pieza"),
-                  text("Goes round the outline down to {z}, just into the board, and leaves {n} tabs of {w} × {h} mm that hold the part.",
-                       "Rodea el contorno hasta {z}, entrando apenas en el tablero, y deja {n} puentes de {w} × {h} mm que sujetan la "
-                       "pieza.", z=_z(-depth),
+                  text("Goes round the outline down to {z}, {b} mm into the board, and leaves {n} tabs of {w} × {h} mm that hold the part.",
+                       "Rodea el contorno hasta {z}, entrando {b} mm en el tablero, y deja {n} puentes de {w} × {h} mm que sujetan la "
+                       "pieza.", z=_z(-depth), b=round(depth - place.setup.stock_mm[2], 2),
                        n=tabs["count"], w=tabs["width_mm"], h=tabs["height_mm"]) if tabs else
-                  text("Goes round the outline down to {z}, just into the board.",
-                       "Rodea el contorno hasta {z}, entrando apenas en el tablero.", z=_z(-depth)),
+                  text("Goes round the outline down to {z}, {b} mm into the board.",
+                       "Rodea el contorno hasta {z}, entrando {b} mm en el tablero.", z=_z(-depth),
+                       b=round(depth - place.setup.stock_mm[2], 2)),
                   text("The last thing: until now the whole sheet was holding the part.",
                        "Lo último: hasta ahora sujetaba la pieza la plancha entera."),
                   0.0, -depth, entry="ramp", tabs=tabs, after=before, notices=more, quality=self.outline(place))
@@ -1626,6 +1807,33 @@ class Planner:
 
 
 # ---------------------------------------------------------------------------------------------------- words
+def _leaves(wall: float, floor: float | None) -> Text:
+    """What a roughing leaves, each with its figure. `floor` is None if it takes the floors to size, or there are none."""
+    if floor is None or max(wall, floor) == 0:
+        return text("{s} mm on the walls", "{s} mm en las paredes", s=wall) if wall else \
+            text("the walls at size", "las paredes a medida") if floor is None else \
+            text("the walls and the floors at size", "las paredes y los suelos a medida")
+    if wall == floor:
+        return text("{s} mm on the walls and on the floors", "{s} mm en las paredes y en los suelos", s=wall)
+    if wall and floor:
+        return text("{s} mm on the walls and {f} mm on the floors", "{s} mm en las paredes y {f} mm en los suelos", s=wall, f=floor)
+    return text("{f} mm on the floors and the walls at size", "{f} mm en los suelos y las paredes a medida", f=floor) if floor else \
+        text("{s} mm on the walls and the floors at size", "{s} mm en las paredes y los suelos a medida", s=wall)
+
+
+def _walls(left: float, low: float) -> tuple:
+    """(what a finishing pass of the walls does, why then), for what the roughing left on them."""
+    if not left:
+        return (text("Goes round the walls, which the roughing left at size already, down to {z}.",
+                     "Repasa las paredes, que el desbaste ya dejó a medida, hasta {z}.", z=_z(low)),
+                text("After the floors: it takes off what the tool bent in the roughing.",
+                     "Después de los suelos: quita lo que la herramienta se dobló en el desbaste."))
+    return (text("Takes the last {s} mm off the walls and leaves them at size, down to {z}.",
+                 "Quita los últimos {s} mm de las paredes y las deja a medida, hasta {z}.", s=left, z=_z(low)),
+            text("After the floors: only this thin skin is left, the same everywhere, and so the wall comes out straight.",
+                 "Después de los suelos: solo queda esta piel fina, igual en todas partes, y por eso la pared sale recta."))
+
+
 def _z(v: float) -> str:
     return f"Z = {v + 0.0:.2f}"
 

@@ -227,8 +227,10 @@ def surface_finish(g, w) -> None:
     held = np.flatnonzero(g.held_off(np.column_stack([axis, tip])) * n[:, 2] > STAYS)          # what stays on the face, not over it
     if area[held].sum() > 0.5:
         at = faces[held[np.argmax(area[held])]].mean(axis=0)
-        g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this sloped or curved face.",
-              "Una brida o una mordaza no deja llegar a esta cara inclinada o curva.", at)
+        g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this sloped or curved face, and something is left there. "
+              "Move the clamp; in a vise, a higher block is held lower down.",
+              "Una brida o una mordaza no deja llegar a esta cara inclinada o curva, y ahí queda material. Mueve la brida; en la mordaza, un "
+              "bloque más alto se coge más abajo.", at)
     for patch in polygons(region(np.arange(len(faces)))):
         inside = shapely.contains_xy(patch, middle[:, 0], middle[:, 1])
         size = np.abs(n[inside] * g.area[mine][inside, None]).sum(axis=0)

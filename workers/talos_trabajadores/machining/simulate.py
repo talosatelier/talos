@@ -12,9 +12,10 @@ sideways and 0.02 mm in depth; material left on a wall, from 0.05 mm; anywhere e
 
 **The plan, against the real cut.** How deep each pass cuts is measured on the material there is, and compared with `ap_mm` (what is only
 the skin of a wall does not count); how steeply a mill goes down, with `ramp_deg`; how fast it cuts, with `feed_mm_min`; how far a drill
-goes in before it comes out, with `peck_mm`. At the end (`holes`), whether what has to go right through does, and whether what has a fit is
-within its limits. And at the beginning of each setup and after each step
-that cuts, whether the jaws and the clamps still have something to hold, and whether a piece is loose. How hard they hold is not known.
+goes in before it comes out, with `peck_mm`; how thick a chip a finishing pass takes off, with `ap_mm` by `ae_mm` and with a slot of its
+tool. At the end (`holes`), whether what has to go right through does, and whether what has a fit is within its limits. And at the beginning
+of each setup and after each step that cuts, whether the jaws and the clamps still have something to hold, and whether a piece is loose;
+and once the part is cut out of its sheet, whether its tabs hold it, and from both sides. How hard they hold is not known.
 
 **Not simulated:** bending, vibration, temperature, wear, chips, or how fast the machine really speeds up. The nut that holds the tool
 is taken as a cylinder of `holder_d_mm`, or of `HOLDER_D` mm if the tool does not say it."""
@@ -32,6 +33,7 @@ from scipy.sparse.csgraph import connected_components
 
 from .cutting import NAME, data, text
 from .model import Check, Text
+from .setups import lowest
 
 SIDE = 0.02             # mm a tool may be inside a wall: the mesh of a curved wall is that far from it at most, and some
 DEPTH = 0.02            # mm it may be under a floor
@@ -53,20 +55,27 @@ TOUCH_ROOM = 1.0        # mm flat around the tool where Z is touched off
 FLAT = 0.005            # mm two points may differ and still be the same flat
 NEAR = 4.0              # mm around what is told of a place that belong to it
 MILLS = ("flat", "o_flute", "ball", "face_mill")
+OPENS = ("face", "rough", "cutout", "bore")            # the steps that open their own way in the block
+OWN = ("spot", "drill", "bore", "ream", "tap")         # the steps of the holes, which in a vise may go down between the jaws
 PLUNGE = 0.35           # mm a mill may go straight down into material, or by a slope steeper than the ramp of the plan
 RAMP, STEEPER = 3.0, 2.0        # degrees: the ramp, if the operation does not say it; and how much steeper is still that ramp
 CORE = 0.8              # of the radius: beyond it, what a mill has under it as it goes down is a cut from the side
 PILOT = 0.6             # of the radius: a tap or a reamer needs the hole made at least up to there
 DEEPER = 0.25           # a pass may be this much deeper than the depth of cut of the plan, and 0.02 mm, without a word
 SKIN = 0.4              # mm: of something narrower than this it does not matter how deep it is cut: it is the skin of a wall
-WIDE = 8.0, 20.0        # times its depth by its width of cut that a pass may take off at once: more, a word; and much more, an error. The
-                        # first cut in a sheet is as wide as the tool, and in a corner it is more: five times, in the plans of the catalogue
+WIDE = 8.0, 20.0        # times its depth by its width of cut that a pass over what others left may take off at once: more, a word; and much
+                        # more, or over what the tool takes in a slot, an error. In a corner it is over once: 7.2 at the most, and half a slot,
+                        # in the 30 plans of the catalogue
+WIDE_BEVEL = 2.0, 4.0   # and the same of a bevel, which goes in passes as wide as is published: ours
+BEVEL, UNDER_EDGE = 0.08, 1.0          # that width, of the diameter (Haas, for its chamfer mills); and mm the tip of the tool goes under the edge
 TOO_DEEP = 2.0          # times that depth: an error, if it is also a tenth of the tool more: a finishing pass takes tenths of a millimetre
 GONE = -1e6             # height of a column with nothing
 REACHES = 0.3           # mm between a jaw or a clamp and the material, and it still holds it: they are closed until they touch
 HOLDS = 2.0             # mm² a jaw has to touch to hold something; `setups` is who says whether that is enough
 UNDER_CLAMP = 0.25      # of the foot of a clamp there has to be material under
 FOIL = 0.05             # mm: what is thinner than this does not hold two pieces together
+TAB = 1.2               # mm of the outline, by the height of the tabs, that one has to be joined to, to hold the part: ours
+AROUND = 0.1            # of the size of the part that its middle may be outside what its tabs embrace, and they are not all on one side
 CRUMB = 10.0            # mm³: a loose piece smaller than this is one more chip
 PART = 0.1              # of the volume of the part that a piece has, and it is the part
 FASTER = 1.05           # times the feed of the step that a move may go at: the figures are rounded
@@ -304,6 +313,7 @@ class Field:
         self.w = self.off = self.wh = self.wtop = self.wall = self.out = None
         self.done = []                   # (tool, from, to) of all its moves
         self.let_go, self.apart = False, None        # what has been said already: that nothing holds it, and the pieces that are loose
+        self.kerf = self.tabs = self.filed = None    # where the part was cut out along; its tabs; and up to where they are filed after it
         self.solid = None, None          # what is under its heights, and after how many steps
 
     def _lines(self, axis: int, size: float) -> np.ndarray:
@@ -350,6 +360,10 @@ class Seen:
         """The region where there is something over z, to the size of a point of the grid."""
         return self._region(self.h > z + 0.01)
 
+    def at(self, z: float):
+        """The region where there is something right at z."""
+        return self._region((self.h > z) & (self.under < z))
+
     def ended(self, z: float):
         """The region where the other side is already cut up to z: once cut down to z, there is nothing there."""
         return self._region(self.under > z - 0.01)
@@ -371,8 +385,10 @@ class Seen:
 
 # ---------------------------------------------------------------------------------------------------- all of them
 class Simulator:
-    def __init__(self, setups: list, part: Manifold, stock: Manifold, tools: list, machine=None, cell: float | None = None):
-        """`part` and `stock` (the block, a box) in the frame of the part. Without `machine` its travel is not looked at."""
+    def __init__(self, setups: list, part: Manifold, stock: Manifold, tools: list, machine=None, cell: float | None = None,
+                 slots: dict | None = None):
+        """`part` and `stock` (the block, a box) in the frame of the part. Without `machine` its travel is not looked at. `slots`: {tool: mm²
+        that it takes off at its full width, roughing this material}."""
         self.part, self.machine, self.tools = part, machine, {t.id: t for t in tools}
         box = stock.bounding_box()
         self.block = np.asarray(box[:3]), np.asarray(box[3:])
@@ -383,6 +399,7 @@ class Simulator:
         self.fields = {s.id: Field(s, part, self.cell_mm) for s in sorted(setups, key=lambda s: s.n)}
         self.gouge_max_mm, self.leftover_max_mm = 0.0, None
         self._threads, self._cut_out, self._free, self._said, self._pending = [], {}, set(), set(), {}
+        self.slots = slots or {}
         self._made = {}                  # {(setup, hole): (its field, the hole, the last step that makes it, [limits of its fit])}
         for group in self._axes():
             self._witnesses(group)
@@ -524,6 +541,8 @@ class Simulator:
         f.done.append((shape, a, b))
         before, wbefore = f.h.copy(), f.wh.copy()
         self._material(f, tool, shape, a, b, rapid, index, before, found)
+        if op.kind == "cutout" and self._cut_out[f.setup.id]:
+            self._hangs(f, op, found)
         self._walls(f, tool, shape, a, b, found)
         self._gouges(f, op, tool, before, wbefore, found)
         self._clamps(f, tool, shape, a, b, found)
@@ -626,7 +645,12 @@ class Simulator:
         steep &= mill and found.op.entry != "plunge"
         descent, sunk, been = np.cumsum(~steep), np.zeros(h.shape) if steep.any() else None, []
         bites, most_ap = None, (1 + DEEPER) * ap + 0.02
-        chip = np.zeros((2, len(a))) if mill and ap and found.op.ae_mm and found.op.kind != "chamfer" else None
+        if found.op.kind == "cutout" and f.kerf is None:
+            f.kerf = np.zeros(h.shape, dtype=bool)
+        # what opens its own way does it as wide as the tool, whatever its width of cut: its figures are those of a slot, and how deep it goes
+        # is looked at apart
+        bevel = found.op.kind == "chamfer"
+        chip = np.zeros((2, len(a))) if ap and found.op.ae_mm and (bevel or mill and found.op.kind not in OPENS) else None
         # along a curved face it goes down with the face, and cuts with its side: there, its depth of cut
         most = np.where((way > 1e-6) & (found.op.kind == "surface_finish"), max(PLUNGE, most_ap if ap else math.inf), PLUNGE)
         for i in np.flatnonzero(low < highest):
@@ -651,15 +675,17 @@ class Simulator:
                 np.minimum(here, shape.lowest(xs, ys, a[i], b[i]), out=here)
                 continue
             left = shape.lowest(xs, ys, a[i], b[i])
+            if found.op.kind == "cutout":
+                f.kerf[j, k] |= np.isfinite(left)
             if found.op.kind in ("ream", "tap"):
                 over = np.where(near_way(xs, ys, a[i], b[i]) < PILOT * shape.r, here - np.maximum(left, f.under[j, k]), 0.0)
                 if over.max() > PLUNGE:
                     found.worse("no_hole", float(over.max()), f, over, j, k, low[i])
-            if mill and (ap or steep[i]):
+            if bevel and chip is not None or mill and (ap or steep[i]):
                 over = here - np.maximum(left, f.under[j, k])
                 if chip is not None and not steep[i] and over.max() > 0:
                     chip[:, i] = self._chip(xs, ys, a[i], b[i], over, way[i], long[i], shape.r)
-                if ap and over.max() > most_ap:
+                if ap and over.max() > most_ap and not bevel:
                     bites = np.zeros(h.shape) if bites is None else bites
                     np.maximum(bites[j, k], over, out=bites[j, k])
                 if steep[i]:                                                    # all of the same descent counts, though it comes in bits
@@ -683,20 +709,27 @@ class Simulator:
                            (f.xs[i], f.ys[j], before[j, i] - much))
 
     def _chip(self, xs, ys, a, b, over, way: float, long: float, stretch: float) -> tuple:
-        """(mm³ that a move takes off; and, if it is longer than `stretch`, mm² of the thickest chip of one of its stretches).
-        `way`: seen from above; `long`: as it goes, up and down too."""
+        """(mm³ that a move takes off; and, if it is longer than `stretch`, mm² of the thickest chip of one of its stretches: without what it
+        has in front as it ends, nor behind as it begins, that are of no stretch). `way`: seen from above; `long`: as it goes, up and down
+        too."""
         over = np.maximum(over, 0.0)
         volume, n = float(over.sum()) * self.cell_mm ** 2, int(way / stretch)
         if n < 1:
             return volume, 0.0
         along = ((xs - a[0]) * (b[0] - a[0]) + (ys - a[1]) * (b[1] - a[1])) / way ** 2 * n
-        each = np.bincount(np.clip(along, 0, n - 1).astype(int).ravel(), over.ravel(), n)
+        there = (along >= 0) & (along < n)
+        each = np.bincount(along[there].astype(int), over[there], n)
         return volume, float(each.max()) * self.cell_mm ** 2 * n / long
 
     def _wide(self, chip, b, way, apart, stretch: float, found) -> None:
         """How thick a chip it cuts, square to its way, against the depth by the width of cut of the step: a finishing pass where nothing was
-        roughed is no deeper than it should, and as wide as the tool. Over a stretch of half a diameter, to leave out how it goes in."""
-        whole, worst, at = found.op.ap_mm * found.op.ae_mm, 0.0, 0
+        roughed is no deeper than it should, and as wide as the tool. A bevel, against both sides of the groove it opens in a sheet, as wide
+        as a pass of it is. Over a stretch of half a diameter, to leave out how it goes in."""
+        op, tool, most, worst, at = found.op, self.tools[found.op.tool], WIDE, 0.0, 0
+        whole, slot = op.ap_mm * op.ae_mm, self.slots.get(op.tool, math.inf)
+        if op.kind == "chamfer":
+            high = op.ap_mm / math.tan(math.radians((tool.tip_angle_deg or 90.0) / 2)) + UNDER_EDGE
+            whole, most, slot = 2 * BEVEL * tool.d_mm * high, WIDE_BEVEL, math.inf
         volume, length, first = 0.0, 0.0, 0
         for i in range(len(b)):
             if apart[i] or chip[1, i]:
@@ -708,8 +741,9 @@ class Simulator:
                 much = volume / max(length, stretch)
             if much > worst:
                 worst, at = much, i
-        if worst > WIDE[0] * whole:
-            found.note("much_wider" if worst > WIDE[1] * whole else "wider", float(worst), tuple(b[at]), None, None, round(worst / whole))
+        if worst > min(most[0] * whole, slot):
+            found.note("much_wider" if worst > min(most[1] * whole, slot) else "wider", float(worst), tuple(b[at]), None, None,
+                       round(worst / whole))
 
     def _walls(self, f: Field, tool, shape: Shape, a, b, found) -> None:
         """The same at the witnesses. And whether the smooth part of the tool rubs on a wall that is higher than its cutting length."""
@@ -827,10 +861,70 @@ class Simulator:
         mine = np.bincount(name.ravel(), f.length.ravel(), n + 1) * self.cell_mm ** 2 > PART * self.part.volume()
         told = np.zeros(n + 1, dtype=bool)
         told[np.unique(name[f.apart])] = True
+        said = any(c.code == "tabs_do_not_hold" and c.level == "error" for c in found.other)               # and what to do about it
         for piece in sorted(np.flatnonzero(~held & ~told & (size > CRUMB)), key=lambda p: -size[p]):
-            if piece and (mine[piece] or not begins):
+            if piece and (mine[piece] or not begins) and not (mine[piece] and said):
                 found.other.append(self._loose(f, op, name == piece, mine[piece]))
         f.apart |= ~held[name] & (name > 0)
+
+    def _hangs(self, f: Field, op, found) -> None:
+        """What the cut around the part has left in its way (`f.tabs`: 1 its tabs, 2 what is joined to the part and is no tab, or is too high
+        for one, 3 the rest), and whether the tabs hold it. One does if it is joined, at the same height, to the part and to what the clamps
+        have; and the part has to be held from more than one side."""
+        high, cell, there = self._cut_out[f.setup.id], self.cell_mm, f.h - f.under > FOIL
+        part, corners = f.length > 1e-6, np.ones((3, 3))
+        name, n = ndimage.label(f.kerf & there & ~part, corners)
+        beside = np.where((name == 0) & there & ~part, ndimage.maximum_filter(name, 3), 0)          # a point of the grid more: the cut
+        most = ndimage.maximum(f.h, name, np.arange(n + 1)) if n else np.zeros(1)                   # goes a hair off the part
+        name = np.where((beside > 0) & (f.h < most[beside] + FOIL), beside, name)
+        frame, m = pieces(np.where(part | (name > 0), f.under, f.h), f.under)
+        held = np.append(False, np.ones(m, dtype=bool))
+        if f.setup.keepout:
+            held[:] = False
+            for b in f.setup.keepout:
+                held[np.unique(frame[(f.xs[None, :] > b[0]) & (f.xs[None, :] < b[3]) & (f.ys[:, None] > b[1]) & (f.ys[:, None] < b[4])])] = True
+            held[0] = False
+        mine, theirs, base, at = np.zeros(n + 1), np.zeros(n + 1), np.full(n + 1, GONE), [[] for _ in range(n + 1)]
+        whole = slice(None)
+        for one, two in (((whole, slice(1, None)), (whole, slice(None, -1))), ((slice(1, None), whole), (slice(None, -1), whole))):
+            for a, b in ((one, two), (two, one)):                               # each point of a tab, against the ones beside it
+                low = np.maximum(np.maximum(f.under[a], f.under[b]), np.where(part[b], f.bottom[b], GONE))
+                joined = np.where(name[a] > 0, np.minimum(f.h[a], f.h[b]) - low, 0.0)
+                for other, area in ((part[b] & there[b], mine), (held[frame[b]], theirs)):
+                    j, i = np.nonzero((joined > FOIL) & other)
+                    np.add.at(area, name[a][j, i], joined[j, i] * cell)
+                    if area is mine:
+                        np.maximum.at(base, name[a][j, i], low[j, i])
+                        for k, x, y in zip(name[a][j, i], f.xs[a[1]][i], f.ys[a[0]][j]):
+                            at[k].append((x, y))
+        tab = (mine > 0) & (theirs > 0) & (most <= base + high + FOIL) & (np.arange(n + 1) > 0)
+        f.tabs = np.where(tab, 1, np.where(mine > 0, 2, 3))[name] * (name > 0)
+        f.filed = np.maximum(f.bottom[part].min() + high + FOIL,
+                             ndimage.maximum_filter(np.where(f.tabs == 1, f.h + FOIL, GONE), 2 * math.ceil(OUTSIDE[-1] / cell) + 3))
+        holds = [k for k in range(1, n + 1) if min(mine[k], theirs[k]) >= TAB * high]
+        middle = np.array([(f.length * v).sum() / f.length.sum() for v in (f.xs[None, :], f.ys[:, None])])
+        off = shapely.distance(shapely.convex_hull(shapely.multipoints([p for k in holds for p in at[k]])), shapely.points(middle)) \
+            if holds else math.inf
+        size = math.sqrt(part.sum()) * cell
+        place = tuple(round(float(c), 2) for c in (*middle, f.h[tuple(v[0] for v in f.index(middle[None])[::-1])]))
+        if len(holds) < 2 or off > AROUND * size:
+            what = text("no tab gets hold of the part", "ningún puente coge la pieza") if not holds else \
+                text("the part hangs from a single tab", "la pieza cuelga de un solo puente") if len(holds) == 1 else \
+                text("the {n} tabs that hold the part are all on one side of it", "los {n} puentes que sujetan la pieza están todos a un lado",
+                     n=len(holds))
+            found.other.append(Check("tabs_do_not_hold", "error", text(
+                "When it is cut out, {what}: it may turn, come off and be thrown while the rest is still being cut. Do not cut it like this. "
+                "Hold it in the vise instead of in a sheet; or, in the design, leave it a straight edge of {w} mm or more on two opposite sides "
+                "for the tabs to hold.",
+                "Al recortarla, {what}: puede girar, soltarse y salir despedida mientras se corta lo que falta. No la cortes así. Sujétala en "
+                "la mordaza en vez de en una plancha; o, en el diseño, déjale en dos lados opuestos un borde recto de {w} mm o más del que "
+                "puedan cogerla los puentes.", what=what, w=op.tabs.get("width_mm", 6.0)), op.id, f.setup.id, place, float(len(holds))))
+        elif len(holds) < tab.sum():
+            found.other.append(Check("tabs_do_not_hold", "warning", text(
+                "Of the {m} tabs that this step leaves, only {n} get hold of the part: it is held worse than it seems. If it goes in the vise, "
+                "it is safer there.",
+                "De los {m} puentes que deja este paso, solo {n} cogen la pieza: está peor sujeta de lo que parece. Si cabe en la mordaza, ahí "
+                "va más segura.", m=int(tab.sum()), n=len(holds)), op.id, f.setup.id, place, float(len(holds))))
 
     def _loose(self, f: Field, op, there: np.ndarray, part: bool) -> Check:
         j, i = np.nonzero(there)
@@ -845,12 +939,19 @@ class Simulator:
             "quítalo.", a=round(a, 1), b=round(b, 1), c=round(float(f.h[there].max() - f.under[there].min()), 1)), op.id, f.setup.id, at)
 
     def _limits(self, f: Field, shape: Shape, a, b, found) -> None:
+        """Whether it goes lower than it may, and whether the machine gets that far."""
         sx, sy, sz = f.setup.stock_mm
         low = np.minimum(a[:, 2], b[:, 2])
         if f.setup.grip_mm > 0:
             ways = shapely.linestrings(np.stack([a[:, :2], b[:, :2]], axis=1))
             over = shapely.dwithin(ways, shapely.box(0, 0, sx, sy), shape.r - GRAZE)
-            deep = np.where(over, -sz + f.setup.grip_mm - low, -sz - low)
+            floor = np.where(over, -sz + f.setup.grip_mm, -sz)
+            if found.op.kind in OWN:                                            # between the jaws a hole may go on down
+                low_ones = np.flatnonzero(over & (low < floor - 0.01))
+                spots, which = np.unique(np.round(np.concatenate([a[low_ones, :2], b[low_ones, :2]]), 3), axis=0, return_inverse=True)
+                limit = np.array([lowest(f.setup, *xy, shape.r) for xy in spots])[which.ravel()] if len(spots) else np.zeros(0)
+                floor[low_ones] = np.maximum(limit[:len(low_ones)], limit[len(low_ones):])
+            deep = floor - low
         else:
             deep = -sz - BOARD - (low + shape.full) if f.setup.holding in ON_BOARD else -sz - low
         i = int(np.argmax(deep))
@@ -939,7 +1040,8 @@ class Simulator:
         for g in self._run():
             q = in_part @ g.matrix.T
             if g.setup.id in self._free:                     # the tabs are filed
-                tab = g.bottom[g.length > 0].min() + self._cut_out[g.setup.id] + 0.05
+                i, j = g.index(q[:, :2])
+                tab = g.bottom[g.length > 0].min() + 0.05 if g.filed is None else g.filed[j, i]
                 left &= (q[:, 2] > tab) | (g.surface.at(q[:, :2]) > GONE)
             lo, hi = q[:, :2].min(axis=0), q[:, :2].max(axis=0)
             for shape, a, b in g.done:
@@ -1006,11 +1108,14 @@ class Simulator:
             out = out[:10] + [Check("leftover", "warning", more, None, out[10].setup)]
         return out
 
-    def holes(self) -> list:
-        """At the end, of each hole that has steps of its own: whether it is open, if it goes right through the part; and, if it has a fit,
-        whether it is within its limits. From the moves, not from the grid."""
-        out = []
-        for f, h, op, fit in self._made.values():
+    def holes(self, every=(), told=()) -> list:
+        """At the end, of each hole: whether it is open, if it goes right through the part, with its own steps or because the roughing opens it;
+        and, if it has a fit, whether it is within its limits. From the moves, not from the grid. `every`: the `Hole`s of the part; `told`:
+        the names of those that the plan already says that it does not make."""
+        out, own = [], {h["id"] for _, h, _, _ in self._made.values()}
+        found = [(f, h, op) for f, h, op, _ in self._made.values()] + [
+            (f, h, None) for f, h in map(self._seen_along, (h for h in every if h.bottom == "open" and h.id not in own | set(told))) if f]
+        for f, h, op in found:
             sz, r = f.setup.stock_mm[2], h["d_mm"] / 2
             turn = np.arange(8) * math.pi / 4
             xy = np.array([(h["x"], h["y"]), *np.column_stack([h["x"] + OPEN * r * np.cos(turn), h["y"] + OPEN * r * np.sin(turn)])])
@@ -1019,16 +1124,31 @@ class Simulator:
             steps = np.arange(-sz + 0.01, 0.0, 0.05)
             left = self._left_at(f, np.column_stack([np.repeat(xy, len(steps), axis=0), np.tile(steps, len(xy))])).reshape(len(xy), -1)
             much = float(np.median(left.sum(axis=1)) * 0.05)            # crumbs that hold on to nothing do not close it
-            if much:
-                k = int(np.argmax(left.sum(axis=1)))
-                out.append(Check("hole_closed", "error", text(
+            if not much:
+                continue
+            k = int(np.argmax(left.sum(axis=1)))
+            at = tuple(round(float(c), 2) for c in (*xy[k], steps[np.flatnonzero(left[k])[-1]]))
+            within = (steps > h["z_bottom"] - 0.03) & (steps < h["z_top"] + 0.03)
+            values = {"name": h["id"], "d": round(h["d_mm"], 2), "much": round(much, 1)}
+            if op and np.median(left[:, within].sum(axis=1)):
+                said = text(
                     "Hole {name} (Ø{d}) goes right through the part, and is left closed: {much} mm of material stay in it. Take back what "
                     "you have changed by hand in its steps, or in those that leave the faces flat; if you have changed nothing, it does "
                     "not come out from this side: it takes another way of holding the part.",
                     "El agujero {name} (Ø{d}) atraviesa la pieza y se queda tapado: dentro quedan {much} mm de material. Deshaz lo que "
                     "hayas cambiado a mano en sus pasos o en los que dejan planas las caras; si no has cambiado nada, desde este lado no "
-                    "sale: hace falta otra forma de sujetar la pieza.", name=h["id"], d=round(h["d_mm"], 2), much=round(much, 1)), op,
-                    f.setup.id, tuple(round(float(c), 2) for c in (*xy[k], steps[np.flatnonzero(left[k])[-1]])), round(much, 3)))
+                    "sale: hace falta otra forma de sujetar la pieza.", **values)
+            else:                                            # its own steps are right
+                op, said = None, text(
+                    "Hole {name} (Ø{d}) goes right through the part, and is left covered by {much} mm of material that no step gets to take "
+                    "off. What it takes to get there is in the warnings of this plan about floors that are left unfinished: an end mill that "
+                    "sticks out more, or another block. If you have changed by hand the steps that rough or leave the faces flat, take it "
+                    "back.",
+                    "El agujero {name} (Ø{d}) atraviesa la pieza y se queda tapado por {much} mm de material que ningún paso llega a quitar. "
+                    "Lo que hace falta para llegar está en los avisos de este plan sobre suelos que se quedan sin acabar: una fresa que "
+                    "salga más, u otro bloque. Si has cambiado a mano los pasos de desbaste o los que dejan planas las caras, deshazlo.",
+                    **values)
+            out.append(Check("hole_closed", "error", said, op, f.setup.id, at, round(much, 3)))
         for f, h, op, fit in self._made.values():
             if fit is None:
                 continue
@@ -1048,6 +1168,16 @@ class Simulator:
                     "tiene arreglo. Deshaz lo que hayas cambiado a mano en los pasos de este agujero.", **values), op, f.setup.id,
                     (round(h["x"], 2), round(h["y"], 2), round(h["z_top"], 2)), round(abs(size - fit[0 if tight else 1]), 4)))
         return out
+
+    def _seen_along(self, hole) -> tuple:
+        """(the last setup that looks along a `Hole` of the part, the hole as its steps have it); (None, None) if none does."""
+        for f in reversed(self.fields.values()):
+            along = float(f.matrix[2, :3] @ np.asarray(hole.axis))
+            if abs(along) > 1 - 1e-6:
+                x, y, z = (f.matrix @ [*hole.position, 1])[:3]
+                low, high = sorted((float(z), float(z - along * hole.depth_mm)))
+                return f, {"id": hole.id, "x": float(x), "y": float(y), "z_top": high, "z_bottom": low, "d_mm": hole.d_mm}
+        return None, None
 
     def _across_hole(self, f: Field, h: dict, most: float) -> tuple:
         """(narrowest, widest) diameter that is left of a hole, at three heights and in eight directions, from the moves themselves."""
@@ -1074,10 +1204,10 @@ class Simulator:
         solid, tabs = there.copy(), np.zeros(shape, dtype=bool)
         for g in group:
             if g.setup.id in self._cut_out:
-                tab = self._tabs(f, g) & there & ~part
-                tabs |= tab
-                name, _ = ndimage.label(there & ~tab)
-                solid &= np.isin(name, np.unique(name[part & there])) & (name > 0)
+                left = np.where(there & ~part, self._tabs(f, g), 0)
+                tabs |= left == 1
+                name, _ = ndimage.label(there & (left == 0))
+                solid &= np.isin(name, np.unique(name[part & there])) & (name > 0) | (left == 2)
         above = np.where(solid, np.where(part, top - f.top, length), 0.0)
         below = np.where(solid & part, f.bottom - bottom, 0.0)
         for t, x, y, r in self._threads:
@@ -1121,7 +1251,11 @@ class Simulator:
                                                        "Quedan los puentes que sujetan la pieza: se cortan y se liman a mano."),
                              None, f.setup.id, tuple(round(float(c), 2) for c in (f.xs[i], f.ys[j], top[j, i])),
                              round(float(length[j, i]), 3)))
-        return out + self._leftover_walls(f, on_walls, ndimage.binary_dilation(tabs | seen, iterations=3), skins)
+        told = ndimage.binary_dilation(tabs | seen, iterations=3)
+        if tabs.any():                                       # beside the wall a tab ends as round as the tool, thinner than the grid sees
+            foot = math.sqrt(2 * max(g.done[-1][0].r for g in group if g.tabs is not None) * cell)
+            told |= ndimage.binary_dilation(tabs, iterations=math.ceil(foot / cell) + 1)
+        return out + self._leftover_walls(f, on_walls, told, skins)
 
     def _true_ends(self, f: Field, run: list, there, part, top, bottom) -> None:
         """Where a setup that looks sideways cut a column, its end is only known to half a point of the grid of that one. Beside a face of
@@ -1144,16 +1278,18 @@ class Simulator:
                 face[j, i] = full
 
     def _tabs(self, f: Field, g: Field) -> np.ndarray:
-        """Where, on the grid of `f`, what `g` cut out goes no higher than its tabs: measured from the lowest of the part, as they were."""
-        high = self._cut_out[g.setup.id]
+        """On the grid of `f`, the `tabs` that `g` left."""
+        if g.tabs is None:
+            return np.zeros(f.length.shape, dtype=int)
         xy = f.grid()
         there = np.column_stack([xy, np.zeros(len(xy)), np.ones(len(xy))]) @ (g.matrix @ np.linalg.inv(f.matrix)).T
-        return ((high > 0) & (g.look(there[:, :2]) < g.bottom[g.length > 0].min() + high + 0.05)).reshape(f.length.shape)
+        i, j = g.index(there[:, :2])
+        return g.tabs[j, i].reshape(f.length.shape)
 
     def _alone(self, g: Field) -> None:
         """The part, once it was cut out and taken off the board: without the frame, and the tabs already cut and filed by hand."""
         there, part = self.columns(g, self._run(g))[2].reshape(g.length.shape) > 0, g.length > 1e-6
-        tabs = self._tabs(g, g) & ~part
+        tabs = (self._tabs(g, g) % 2 > 0) & ~part
         name, _ = ndimage.label(there & ~tabs)
         gone = ~part & (tabs | ~np.isin(name, np.unique(name[part & there])) | (name == 0))
         g.h[gone] = GONE
@@ -1280,14 +1416,16 @@ SAID = {
     "much_deeper": ("error", "This step cuts {much} mm deep at once, and the plan says {ap} mm: the tool may break or pull the part out.",
                     "Este paso corta {much} mm de hondo de una vez, y el plan dice {ap} mm: la herramienta se puede romper o arrancar la "
                     "pieza."),
-    "wider": ("warning", "This step takes off up to {said} times the material its depth and its width of cut say: a chip of {much} mm². Watch "
-              "the tool there.",
-              "Este paso arranca hasta {said} veces el material que dicen su profundidad y su ancho de pasada: una viruta de {much} mm². "
-              "Vigila ahí la herramienta."),
-    "much_wider": ("error", "This step takes off {said} times the material its depth and its width of cut say: a chip of {much} mm². It "
-                   "finds something that no step before it has roughed, and the tool may break or pull the part out.",
-                   "Este paso arranca {said} veces el material que dicen su profundidad y su ancho de pasada: una viruta de {much} mm². "
-                   "Encuentra algo que ningún paso anterior ha desbastado, y la herramienta se puede romper o arrancar la pieza."),
+    "wider": ("warning", "This step takes off at once up to {said} times what it should: a chip of {much} mm². Watch the tool there, and slow "
+              "it down if it complains.",
+              "Este paso arranca de una vez hasta {said} veces lo que le toca: una viruta de {much} mm². Vigila ahí la herramienta, y baja "
+              "el avance si se queja."),
+    "much_wider": ("error", "This step takes off at once {said} times what it should: a chip of {much} mm². It finds something that no step "
+                   "before it has roughed, and the tool may break or pull the part out. Undo what you have changed by hand; and if you have "
+                   "changed nothing, try another way of holding the part, or another tool.",
+                   "Este paso arranca de una vez {said} veces lo que le toca: una viruta de {much} mm². Encuentra algo que ningún paso "
+                   "anterior ha desbastado, y la herramienta se puede romper o arrancar la pieza. Deshaz lo que hayas cambiado a mano; y si "
+                   "no has cambiado nada, prueba otra forma de sujetar la pieza u otra fresa."),
     "long_peck": ("error", "The drill goes {much} mm into material without coming out, and the step says {said} mm each time: it may break.",
                   "La broca entra {much} mm en el material sin salir, y el paso dice {said} mm cada vez: se puede partir."),
     "gouge": ("error", "The tool cuts into the part: {much} mm.", "La herramienta se mete en la pieza: {much} mm."),

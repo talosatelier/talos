@@ -11,11 +11,13 @@ of the block, marked A, B and C.
 the tool cuts. If in the second setup it is a wall too thin for that, another way is looked for that takes no more setups: closing the
 other way, the other face first, or flat blocks in the gaps beside the wall, that the jaws hold with it and the part rests on (they go in
 `keepout`, after the two jaws). If there is none, the notice is an error. It is only geometry: no force and no bending is worked out here.
+They hold under everything that is cut in that setup, but a hole with its own steps may go down between them, away from both (`lowest`):
+that is counted on where little would be held otherwise.
 
 `shape` (the solid) is needed to know for certain that no face is left without a direction and that the jaws get hold of something;
 without it, the features decide. `Setup.zero` comes with X and Y: `planner.zero_steps` puts Z after them, with what the block measures if
-`by_height`. `block(setups)`: the block, in the frame of the part. `around(setup, low)`: what there is around the holes. `notices(…)`: what
-should be known before cutting.
+`by_height`. `block(setups)`: the block, in the frame of the part. `around(setup, low)`: what there is around the holes. `comes_out(setups,
+operations)`: where not to put the parallels. `notices(…)`: what should be known before cutting.
 
 Ours, and not of a source: the constants below, and the vise and the clamps being of these sizes."""
 
@@ -27,6 +29,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from ..comun.demostracion import Fallo
 from .cutting import fail, notice, text
 from .model import Features, Machine, Setup, Stock, Text
 
@@ -39,6 +42,7 @@ STOCK_OVER = 0.3            # mm that the block may be longer, wider and higher 
                             # person, and the toolpaths have to stand it. Of X and Y it is all at the right and at the back, as the left and
                             # the front are touched; of Z, underneath in the first setup and on top once it is turned over
 SHEET_THROUGH = STOCK_OVER + 0.2       # mm under a sheet that goes what cuts it through: with the thickest one there is no skin left
+LOOSE = 5.0                 # times what is held: with this much over the jaws, or more, it is said even if much is held. Ours, not published
 OVER_JAW = 0.6              # mm between the jaws and the lowest thing that is cut
 BESIDE_JAW = 2.0            # mm of material left between a hole and the jaw that presses there. Ours, not published
 UNDER_BLOCK = 5.0           # mm that the tip of a drill may come out under the block, between the parallels: the setup says it
@@ -70,6 +74,21 @@ FACES = {"en": ("on top", "at the bottom", "on the left", "on the right", "at th
          "es": ("arriba", "abajo", "a la izquierda", "a la derecha", "hacia ti", "al fondo")}
 
 
+class Mills(NamedTuple):
+    """What there is to cut with, or what is supposed if it is not said."""
+    ball: float = BALL      # mm across, of the widest ball nose
+    wide: float = 6.0       # mm across, of the widest end mill
+    wall: float = math.inf  # how deep the end mill that gets deepest leaves a wall finished
+    floor: float = math.inf # and how deep it gets to a floor
+
+    @classmethod
+    def of(cls, tools) -> Mills:
+        from .planner import MILLS, deep, reach
+        own, flat = cls(), [t for t in tools if t.kind in MILLS]
+        return cls(max((t.d_mm for t in tools if t.kind == "ball"), default=own.ball), max((t.d_mm for t in flat), default=own.wide),
+                   max(map(reach, flat), default=own.wall), max(map(deep, flat), default=own.floor))
+
+
 class Grip(NamedTuple):
     """How two jaws that close along X or Y (`k`: 0 or 1) get hold of what is between them."""
     k: int
@@ -81,6 +100,7 @@ class Grip(NamedTuple):
     arm: float = 0.0        # how far from what they hold the tool cuts: over the jaws or out of it, the farther
     turn: float = 0.0       # the same from where they touch
     wall: float = math.inf  # how thick the plain wall is that is as slender as the thinnest section of what they hold
+    tall: float = math.inf  # how high the flat face is that they touch, on the side where it is lower
 
     @property
     def length(self) -> float:
@@ -115,8 +135,10 @@ class Held(Setup):
     raw = False             # it holds the block by its raw sides
     side = False            # it is one of the sides, after or before the two faces: only holes are made in it, unless
     milled = False          # something is milled in it too (the planner says so)
-    dropped = ()            # in the first setup, directions of the sides the planner has taken out for lack of a tool: it says what
-                            # is missing
+    gone = ()               # in the first setup, the sides (Held) the planner has taken out, as nothing can be done from them
+    pockets = None          # of a side, even one that is gone: [(top, bottom, region)] in its frame, of what the planner mills from
+                            # there or says by name that it does not; the rest that is only seen from there is said by `notices`. None: not
+                            # known
     by_height = False       # its top is a raw face: where it is depends on what the block of each one measures
     marks = None            # {letter: direction it looks, in the frame of the part}: the raw faces everything is measured from
     hold = None             # Grip, in the jaws
@@ -152,11 +174,23 @@ def along(hole, up) -> bool:
     return abs(np.dot(hole.axis, up)) > 0.999
 
 
-def worked(f: Features, up) -> float:
-    """How high over the bottom is the lowest thing that is only cut from `up`, besides the top face; the height of the part if nothing."""
+def _bottom(h, up) -> float:
+    """Height, along `up`, of the lower end of a hole."""
+    return min(np.dot(h.position, up), np.dot(np.subtract(h.position, np.multiply(h.axis, h.depth_mm)), up))
+
+
+def worked(f: Features, up, free=(), floors=None) -> float:
+    """How high over the bottom is the lowest thing that is only cut from `up`, besides the top face; the height of the part if nothing.
+    `free`: ids of the blind holes that are not to be counted, nor their bottoms. `floors`: those of its view that are, if not all."""
     low, top = _span(f, up)
-    heights = [v["z"] - low for v in view(f, up).floors if v["z"] < top - 0.01]
-    heights += [np.dot(h.position, up) - h.depth_mm - low for h in f.holes if not h.through and np.dot(h.axis, up) > 0.999]
+    blind = [h for h in f.holes if not h.through and np.dot(h.axis, up) > 0.999]
+    out = [h for h in blind if h.id in free]
+    heights = [np.dot(h.position, up) - h.depth_mm - low for h in blind if h.id not in free]
+    for v in view(f, up).floors if floors is None else floors:
+        inner = ((h, max((o.d_mm for o in f.holes if o.stack and o.stack == h.stack and o.d_mm < h.d_mm), default=0.0))
+                 for h in out if h.bottom == "flat" and abs(_bottom(h, up) - v["z"]) < 0.02)
+        if v["z"] < top - 0.01 and v["area_mm2"] - sum(math.pi / 4 * (h.d_mm ** 2 - d ** 2) for h, d in inner) > (1.0 if out else -1.0):
+            heights.append(v["z"] - low)
     return min([top - low, *heights])
 
 
@@ -230,14 +264,32 @@ def _sides(f: Features, up) -> list:
     return sorted(set(out))
 
 
+def _axes() -> list:
+    return [tuple(float(i == k) for i in range(3)) for k in (2, 1, 0)]
+
+
 def _unseen(f: Features, shape, ups: list) -> tuple:
     return (sum(view(f, u).hidden_mm2 for u in ups[:2]) / 1e3, None) if shape is None else _hidden(shape, tuple(sorted(ups)))
 
 
+@functools.lru_cache(maxsize=4)
+def _body(shape):
+    from .features import _Body
+    return _Body(shape)
+
+
 @functools.lru_cache(maxsize=32)
-def _hidden(shape, ups: tuple) -> tuple:
-    from .features import hidden_from
-    return hidden_from(shape, list(ups))
+def _seen(shape, up: tuple) -> np.ndarray:
+    """Which samples of the surface a tool coming from `up` touches."""
+    return _body(shape).visible(up)
+
+
+def _hidden(shape, ups: tuple, f: Features | None = None) -> tuple:
+    """(mm² that no tool coming from any of those directions touches, a point of it). With `f`, without the holes along them: each one has
+    its own step, or a notice with its name."""
+    from .features import _nobody
+    body = _body(shape)
+    return _nobody(body, [*(_seen(shape, _vec(u)) for u in ups), *(_in_holes(f, u, body.samples[0]) for u in ups if f)])
 
 
 def _round(f: Features, shape, up) -> bool:
@@ -250,16 +302,17 @@ def _round(f: Features, shape, up) -> bool:
     return abs(a - b) < 0.02 * a and abs(_solid(shape).transform(turn).project().area() / (math.pi / 4 * a * b) - 1) < 0.03
 
 
-def directions(f: Features, shape=None) -> tuple:
+def directions(f: Features, shape=None, up=None) -> tuple:
     """(up, [side, …]): it is done from `up` and its opposite, and from each side. As few setups as possible, without standing the part on
-    end; then, that nothing is left unseen; then, a round body on its end; then, the lower it lies the better."""
-    axes = [tuple(float(i == k) for i in range(3)) for k in (2, 1, 0)]
+    end; then, that nothing is left unseen; then, a round body on its end; then, the lower it lies the better. `up`: this one, whatever it
+    costs."""
+    axes = _axes()
     highs = {a: _span(f, a)[1] - _span(f, a)[0] for a in axes}
     cost = {a: len(_sides(f, a)) + 2 * (highs[a] > max(TALL[0], TALL[1] * min(highs.values()))) for a in axes}
     ways = []
     for a in axes:
         sides = _sides(f, a)
-        if cost[a] == min(cost.values()):
+        if cost[a] == min(cost.values()) if up is None else a == up:
             low, top = _span(f, a)
             ways.append((round(_unseen(f, shape, [a, _minus(a), *sides])[0], -1), top - low > STANDS or not _round(f, shape, a),
                          round(top - low, 3), len(ways), a, sides))
@@ -275,6 +328,18 @@ def directions(f: Features, shape=None) -> tuple:
     return up, sides
 
 
+def _too_deep(f: Features, shape, ups: list, mills: Mills) -> float:
+    """mm² of the part, besides its holes, that no end mill gets down to from any of those directions."""
+    p, n, area, _ = _body(shape).samples
+    got = np.zeros(len(p), dtype=bool)
+    for up in {_vec(h.axis) for h in f.holes if max(map(abs, h.axis)) > 0.999}:
+        got |= _in_holes(f, up, p)
+    for up in ups:
+        under = _span(f, up)[1] - p @ np.asarray(up)
+        got |= _seen(shape, _vec(up)) & (under < np.where(n @ np.asarray(up) > 0.02, mills.floor, mills.wall) + 0.05)
+    return float(area[~got].sum())
+
+
 def _much(f: Features, up) -> tuple:
     """How much there is to do from `up`; between two the same, the positive side."""
     top = _span(f, up)[1]
@@ -282,13 +347,14 @@ def _much(f: Features, up) -> tuple:
     return floors + len(view(f, up).chamfers) + sum(not h.through and np.dot(h.axis, up) > 0.999 for h in f.holes), up
 
 
-def _hold(f: Features, up, done: float | None = None, shape=None, ball: float = BALL) -> float:
-    """How many mm of the part the jaws can hold when it is cut from `up`. `done`: how high its outline is already finished. They stay under
-    the slanted and curved faces too, and under the tip of the ball nose that finishes them unless that leaves less than the least a block
-    is held by; but if there is nothing to hold it by under them, what the jaws cover is left uncut, and the simulation says it."""
+def _hold(f: Features, up, done: float | None = None, shape=None, ball: float = BALL, free=()) -> float:
+    """How many mm of the part the jaws can hold when it is cut from `up`. `done`: how high its outline is already finished. `free`: ids of
+    the holes that may go down between them. They stay under the slanted and curved faces too, and under the tip of the ball nose that
+    finishes them unless that leaves less than the least a block is held by; but if there is nothing to hold it by under them, what the
+    jaws cover is left uncut, and the simulation says it."""
     low, top = _span(f, up)
     high = top - low
-    most = min(min(worked(f, up), high if done is None else done) - OVER_JAW, max(0.6 * high, GOOD_GRIP), TOP_GRIP)
+    most = min(min(worked(f, up, free), high if done is None else done) - OVER_JAW, max(0.6 * high, GOOD_GRIP), TOP_GRIP)
     under = min(most, _curved(f, up, shape) - OVER_JAW)
     return max(min(under, _curved(f, up, shape, ball) - OVER_JAW), min(under, GRIP[0])) if under >= GOOD_GRIP else most
 
@@ -430,7 +496,7 @@ def _contact(solid, low: float, high: float) -> dict:
         if lo > hi:                                                             # they do not face each other: held by nothing
             lo = hi = float(side.min() + side.max()) / 2
         out[k] = Grip(k, a, b, float(min(size[q].sum() for q in faces)), (lo, hi), (float(side.min()), float(side.max())),
-                      wall=_wall(zone, low, high, k, a, b))
+                      wall=_wall(zone, low, high, k, a, b), tall=min(float(np.ptp(tri[q][:, :, 2])) if q.any() else 0.0 for q in faces))
     return out
 
 
@@ -453,8 +519,9 @@ def _with_arm(g: Grip, jaw: float, cut: np.ndarray) -> Grip:
     return g._replace(arm=max(over, far(*g.held)), turn=max(over, far(*g.along)))
 
 
-def _jaws(s: Held, solid, box, cut: np.ndarray, limits: tuple) -> None:
-    """Puts the jaws on it. `box`: what they hold, if the solid is not known."""
+def _jaws(s: Held, solid, box, cut: np.ndarray, limits: tuple, near=None) -> None:
+    """Puts the jaws on it. `box`: what they hold, if the solid is not known. `near(s)`: what there is too near to them; if there is
+    something, the other way round if there is nothing then and it is held as well."""
     grip, floor = s.grip_mm, -s.stock_mm[2]
     ways = _contact(solid, floor, floor + grip) if solid is not None else {}
     if not ways:
@@ -467,7 +534,64 @@ def _jaws(s: Held, solid, box, cut: np.ndarray, limits: tuple) -> None:
     k = 1 if ways[1].touched >= 0.8 * ways[0].touched else 0              # along the X of the machine, unless the other way is much better
     if ways[k].turns and not ways[1 - k].turns:
         k = 1 - k
-    _close(s, ways[1 - k] if well(ways[1 - k]) and not well(ways[k]) else ways[k])
+    first, other = (ways[1 - k], ways[k]) if well(ways[1 - k]) and not well(ways[k]) else (ways[k], ways[1 - k])
+    _close(s, first)
+    if near and near(s) and well(other):
+        _close(s, other)
+        if near(s):
+            _close(s, first)
+
+
+def _beside(f: Features, s: Held, holes) -> set:
+    """The ids of those holes whose tool would come nearer to a jaw than it may: `lowest`."""
+    m, out = np.array(s.matrix), set()
+    for h in holes:
+        ends = (h.position, np.subtract(h.position, np.multiply(h.axis, h.depth_mm)))
+        x, y, z = min(((m @ [*p, 1.0])[:3] for p in ends), key=lambda p: p[2])
+        if lowest(s, x, y, h.d_mm / 2) > z - (0.3 * h.d_mm + 0.4 if h.bottom != "flat" else 0.0) + 1e-6:
+            out.add(h.id)
+    return out
+
+
+def _past_holes(f: Features, s: Held, holes: list, hold, close) -> None:
+    """Little is left to hold it by under those holes. What the jaws do not press on may go down between them: it is held by
+    `hold(ids of the holes that need not be counted)`, closing with `close(what is too near)`; those beside a jaw do count."""
+    free = {h.id for h in holes}
+    while True:
+        def near(t: Held, free=free) -> set:
+            return _beside(f, t, [h for h in holes if h.id in free])
+        s.grip_mm = round(hold(free), 2)
+        close(near)
+        found = near(s)
+        if not found:
+            return
+        free = free - found
+
+
+def _best(f: Features, s: Held, holes: list, hold, close, limits: tuple) -> None:
+    """Holds it under all that is cut there. If that is little, and it is because of those holes, past them; but not if it is held worse."""
+    def ill() -> tuple:
+        return 2 if s.hold.turns else s.hold.bad(limits), _hardly(s)
+    s.grip_mm = round(hold(), 2)
+    close()
+    if s.grip_mm >= GRIP[0] or not holes:
+        return
+    was, before = s.grip_mm, ill()
+    _past_holes(f, s, holes, hold, close)
+    if s.grip_mm < was + 0.01 or any(now > then for now, then in zip(ill(), before)):
+        s.grip_mm = was
+        close()
+
+
+def _blind(f: Features, up, wide: float) -> list:
+    """The blind holes that are made from `up` with steps of their own."""
+    return [h for h in f.holes if not h.through and np.dot(h.axis, up) > 0.999 and _own(h, wide)]
+
+
+def _own(h, wide: float) -> bool:
+    """Whether a hole has its own steps, and not those of a pocket: only they go down between the jaws. `wide`: of the widest end mill."""
+    from .planner import WIDE
+    return bool(h.thread) or h.d_mm < WIDE * wide
 
 
 def _close(s: Held, g: Grip, blocks=()) -> None:
@@ -536,15 +660,40 @@ def _on_the_sheet(holding: str, sx: float, sy: float) -> list:
 def choose(features: Features, stock: Stock, machine: Machine, holding: str, shape=None, material: str | None = None,
            tools: list | tuple = ()) -> list:
     """The setups, in order. `too_big` if the part does not fit in the block, or the block in the machine. `material`: None is a metal.
-    `tools`: those there are, for how low the ball nose has to go."""
+    `tools`: those there are, for how low the ball nose has to go and how deep the end mills get. If from the way it lies best there is
+    something too deep for them, and lying another way they get to all of it and it is held well, that other way."""
     up, sides = directions(features, shape)
+    mills = Mills.of(tools)
+    out = _lying(features, stock, machine, holding, shape, material, up, sides, mills)
+    left = _too_deep(features, shape, [up, _minus(up), *sides], mills) if shape is not None and tools and holding not in SHEET else 0.0
+    if left > 2:
+        for other in (a for a in _axes() if a != up):
+            if _too_deep(features, shape, [other, _minus(other)], mills) > max(2.0, left / 10):
+                continue
+            try:
+                tried = _lying(features, stock, machine, holding, shape, material, *directions(features, shape, other), mills)
+            except Fallo:                                                       # the block does not fit in the machine like that
+                continue
+            if not any(s.not_held for s in tried) and not any(n.level == "error" for n in notices(features, tried, shape, material)):
+                return tried
+    return out
+
+
+def _lying(features: Features, stock: Stock, machine: Machine, holding: str, shape, material: str | None, up, sides: list,
+           mills: Mills) -> list:
+    """The setups of a part that is cut from `up` and its opposite, and from those sides."""
     solid, limits = _solid(shape) if shape is not None else None, _limits(material)
     out = _sheet(features, stock, machine, holding, up, shape) if holding in SHEET else \
-        _held(features, stock, machine, holding, up, solid, limits, shape, max((t.d_mm for t in tools if t.kind == "ball"), default=BALL))
-    after = [_from_the_side(features, machine, side, sides, solid, "vise" if holding in SHEET else holding, limits) for side in sides]
-    before = []
+        _held(features, stock, machine, holding, up, solid, limits, shape, mills)
+
+    def side_of(side, past=None) -> Held:
+        return _from_the_side(features, machine, side, sides, solid, "vise" if holding in SHEET else holding, limits, past, shape,
+                              [up, _minus(up)])
+    after, before = [side_of(side) for side in sides], []
     if holding not in SHEET and any(_badly(s, limits) for s in after):
         before = [_before(features, machine, side, sides, *block(out), holding, limits) for side in sides]
+    if not before or not all(before):
+        after = [side_of(s.up, mills.wide) if s.grip_mm < GRIP[0] else s for s in after]
     out = [*before, *out] if before and all(before) else [*out, *(s for s in after if s.grip_mm >= LEAST_GRIP)]
     for s in out:
         s.solid = solid
@@ -574,16 +723,16 @@ def _tips(f: Features, up) -> float:
     return max([0.0, *deep])
 
 
-def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid, limits: tuple, shape=None, ball: float = BALL) -> list:
+def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid, limits: tuple, shape=None, mills: Mills = Mills()) -> list:
     """In the jaws, from the two sides. If what is left to hold it by in the second one is too thin, the other way round; and if not even
     so, with blocks beside it."""
     def wrong(g: Grip) -> int:
         return 2 if g.turns else g.bad(limits)
     order = _order(f, up, shape)
-    out = _both(f, stock, machine, holding, *order, solid, limits, shape, ball)
+    out = _both(f, stock, machine, holding, *order, solid, limits, shape, mills)
     b, bad = out[1], wrong(out[1].hold)
     if bad:
-        other = _both(f, stock, machine, holding, *order[::-1], solid, limits, shape, ball)
+        other = _both(f, stock, machine, holding, *order[::-1], solid, limits, shape, mills)
         if other[1].grip_mm >= GOOD_GRIP and wrong(other[1].hold) < bad and not other[1].hold.short:
             return other
     if bad == 2 and solid is not None:
@@ -592,7 +741,8 @@ def _held(f: Features, stock: Stock, machine: Machine, holding: str, up, solid, 
 
 
 def _both(f: Features, stock: Stock, machine: Machine, holding: str, first, second, solid, limits: tuple, shape=None,
-          ball: float = BALL) -> list:
+          mills: Mills = Mills()) -> list:
+    from .toolpath.ground import FIXTURE_GAP
     low, top = _span(f, first)
     high, k = top - low, _k(first)
     clear = math.ceil(2 * max(UNDER + 0.5, _tips(f, first))) / 2
@@ -606,25 +756,41 @@ def _both(f: Features, stock: Stock, machine: Machine, holding: str, first, seco
         lo[k], hi[k] = (lo[k] - under, hi[k] + over) if first[k] > 0 else (lo[k] - over, hi[k] + under)
     else:
         lo, hi = _given(f, stock)
-        over = under = (hi[k] - lo[k] - high) / 2
-        if under - clear >= GOOD_GRIP:
-            grip = min(under - clear, TOP_GRIP)
-        else:                                                                   # nothing to spare under it: by the part, and the rest after
-            grip = max(min(under + max(4.0, 0.25 * high), under + 0.45 * high), 1.0)
+        spare = hi[k] - lo[k] - high
+        by_part = spare / 2 - clear < GOOD_GRIP                                 # nothing to spare under it: by the part, and the rest after
+        under = spare / 2 if by_part else max(spare / 2, min(grip + clear, spare - 1.0))     # where it is held by; 1 mm is left to face off
+        over = spare - under
+        lo[k], hi[k] = (lo[k] + spare / 2 - under, hi[k] + spare / 2 - under) if first[k] > 0 else \
+            (lo[k] + under - spare / 2, hi[k] + under - spare / 2)
+        lost = OVER_JAW + FIXTURE_GAP / 2                                       # of the part, between the two grips: nothing holds it there
+        grip = max(under + min(max(4.0, 0.25 * high), 0.45 * (high - lost)), 1.0) if by_part else min(under - clear, TOP_GRIP)
     size = hi - lo
     x = _longer(first, size, machine, CUT_AROUND)
     y = np.cross(first, x)
     a = _setup(1, first, _matrix(first, x, lo, hi), (abs(size @ x), abs(size @ y), size[k]), holding, grip_mm=round(grip, 2))
     raw = np.array([0, 0]), np.array(a.stock_mm[:2])
     a.raw = True
-    _jaws(a, None, raw, _cut(a), limits)
+    if not stock.auto and by_part:
+        def under_floors(free) -> float:
+            """Under the lowest thing this setup cuts, unless that is to hold it badly: then the planner says what is left uncut."""
+            lowest_ = min(worked(f, first, free), _curved(f, first, shape, mills.ball))
+            most = under + max(lowest_, high - mills.floor) - OVER_JAW                      # what no tool gets to is not a reason
+            return most if GOOD_GRIP <= most < grip and size[k] - most < LOOSE * most else grip
+        _past_holes(f, a, _blind(f, first, mills.wide), under_floors, lambda near: _jaws(a, None, raw, _cut(a), limits, near))
+        grip = a.grip_mm
+    else:
+        _jaws(a, None, raw, _cut(a), limits)
     # the second one finds the block without what was faced off
     lo2, hi2 = lo.copy(), hi.copy()
     lo2[k], hi2[k] = (lo[k], f.box_max[k]) if first[k] > 0 else (f.box_min[k], hi[k])
-    done = high if under >= grip else high - (grip - under)                      # of the outline, from the face that is now down
-    b = _setup(2, second, _matrix(second, x, lo2, hi2), (*a.stock_mm[:2], high + under), holding,
-               grip_mm=round(max(_hold(f, second, done, shape, ball), 0.5), 2))
-    _jaws(b, _there(solid, b), placed(f, b), _cut(b), limits)
+    done = high - max(grip + FIXTURE_GAP / 2 - under, 0.0)                       # of the outline, from the face that is now down: the tools
+                                                                                 # stay that far over the jaws (`toolpath`)
+    b = _setup(2, second, _matrix(second, x, lo2, hi2), (*a.stock_mm[:2], high + under), holding)
+    there = _there(solid, b)
+
+    def hold(free=()) -> float:
+        return max(_hold(f, second, done, shape, mills.ball, free), 0.5)
+    _best(f, b, _blind(f, second, mills.wide), hold, lambda near=None: _jaws(b, there, placed(f, b), _cut(b), limits, near), limits)
     return [a, b]
 
 
@@ -678,18 +844,34 @@ def _comes_out(f: Features, holes: list, up) -> float:
     return min((_span(f, up)[1] - _deep(f, h, up) - (0.3 * h.d_mm + 0.4 if h.bottom != "flat" else 0.0) for h in holes), default=math.inf)
 
 
-def _from_the_side(f: Features, machine: Machine, up, sides: list, solid, holding: str, limits: tuple) -> Held:
-    """The finished part, held by what is under the holes that are made from there."""
+def _from_the_side(f: Features, machine: Machine, up, sides: list, solid, holding: str, limits: tuple, past=None, shape=None,
+                   mains=()) -> Held:
+    """The finished part, held by what is under the holes that are made from there. `past`: how wide the widest end mill is, to let those
+    holes go down between the jaws if it is held by little otherwise. `mains`: the ways it is already cut from."""
     lo, hi = np.array(f.box_min, float), np.array(f.box_max, float)
     low, top = _span(f, up)
     size, x = hi - lo, _longer(up, hi - lo, machine, 0.0)
-    limit = min(worked(f, up), _comes_out(f, [h for h in _made_from(f, up, sides) if h.through], up) - low)
-    hold = min(limit - OVER_JAW, 0.6 * (top - low), TOP_GRIP)
-    s = _setup(0, up, _matrix(up, x, lo, hi), (abs(size @ x), abs(size @ np.cross(up, x)), top - low), holding,
-               grip_mm=round(max(hold, 0.5), 2))
-    _jaws(s, _there(solid, s), placed(f, s), _cut(s, _made_from(f, up, sides)), limits)
+    made, floors = _made_from(f, up, sides), _floors_only_from(f, up, shape, mains)
+
+    def hold(free=()) -> float:
+        limit = min(worked(f, up, free, floors), _comes_out(f, [h for h in made if h.through and h.id not in free], up) - low)
+        return max(min(limit - OVER_JAW, 0.6 * (top - low), TOP_GRIP), 0.5)
+    s = _setup(0, up, _matrix(up, x, lo, hi), (abs(size @ x), abs(size @ np.cross(up, x)), top - low), holding)
+    there, holes = _there(solid, s), [h for h in made if past and _own(h, past)]
+    _best(f, s, holes, hold, lambda near=None: _jaws(s, there, placed(f, s), _cut(s, made), limits, near), limits)
     s.side = True
     return s
+
+
+def _floors_only_from(f: Features, up, shape, mains) -> list:
+    """The flat faces seen from a side, but for those that another setup cuts as a wall: what is seen through a window."""
+    floors = view(f, up).floors
+    if shape is None or not mains:
+        return floors
+    p, n, area, _ = _body(shape).samples
+    mine = _seen(shape, _vec(up)) & (n @ np.asarray(up) > 0.9999) & ~np.any([_seen(shape, _vec(u)) for u in mains], axis=0)
+    height, area = p[mine] @ np.asarray(up), area[mine]
+    return [v for v in floors if area[np.abs(height - v["z"]) < 0.02].sum() > 1.0]
 
 
 def _hardly(s: Held) -> bool:
@@ -850,6 +1032,33 @@ def _block_words(s: Setup) -> None:
                        "pillado, el centro está a medio diámetro más el papel (0,1 mm). Con una herramienta de 6 mm, a 3,1 mm."),
                   *_by_marks(s)]
         s.reference = _faces()
+
+
+def comes_out(setups: list, operations: list) -> None:
+    """Says in each setup in the jaws which holes come out under the block, so that the parallels are not under them. Once the steps are
+    known: `planner`. Past the bottom of a hole go the point of a drill and, if it is through, 0.3 mm (`toolpath`) and 0.1 to spare."""
+    for s in (s for s in setups if s.grip_mm > 0 and not s.blocks):
+        found = {}                                                  # {hole: (mm under the block, how far its edge is from a jaw)}
+        k, a, b = _closes(s), *s.keepout[:2]
+        for o in (o for o in operations if o.setup == s.id and o.kind in ("drill", "bore", "ream", "tap")):
+            for h in o.holes:
+                deep = -s.stock_mm[2] - h["z_bottom"] + 0.4 * bool(h["through"]) + 0.3 * h["d_mm"] * (o.kind == "drill")
+                at = h["xy"[k]]
+                if deep > 0.05 and deep > found.get(h["id"], (0.0,))[0]:
+                    found[h["id"]] = deep, min(at - a[k + 3], b[k] - at) - h["d_mm"] / 2
+        if not found:
+            continue
+        deep, room = max(d for d, _ in found.values()), math.floor(min(r for _, r in found.values()) - 1)
+        names = ", ".join(sorted(found, key=lambda n: (len(n), n))) if len(found) <= 6 else text("{n} holes", "{n} agujeros", n=len(found))
+        how = text("against the jaws, and {w} mm thick at most", "pegadas a las mordazas, y de {w} mm de grueso como mucho", w=room) \
+            if room >= 3 else text("put them between one and the next", "ponlas entre uno y otro")
+        said = text("Some tools come out under it: {names}, up to {d} mm. No parallel may be under those holes: {how}. And leave {g} mm of "
+                    "nothing under it, at least, down to the vise.",
+                    "Por debajo asoman herramientas: {names}, hasta {d} mm. Que no quede ninguna paralela debajo de esos agujeros: {how}. "
+                    "Y deja debajo {g} mm de hueco como poco, hasta la mordaza.", names=names, how=how, d=math.ceil(deep * 10) / 10,
+                    g=math.ceil(deep) + 1)
+        at = next((i for i, t in enumerate(s.clamping) if " parallels" in t.en), len(s.clamping) - 2)
+        s.clamping.insert(at + 1, said)
 
 
 def _faces() -> Text:
@@ -1235,14 +1444,85 @@ def _badly_held(f: Features, s: Held, solid, limits: tuple, empty: float) -> lis
     return out
 
 
+def _in_holes(f: Features, up, points: np.ndarray) -> np.ndarray:
+    """Which of those points are of the holes along `up`."""
+    out = np.zeros(len(points), dtype=bool)
+    for h in (h for h in f.holes if along(h, up)):
+        off = points - np.asarray(h.position)
+        deep = off @ h.axis
+        away = np.linalg.norm(off - np.outer(deep, h.axis), axis=1)
+        out |= (away < h.d_mm / 2 + 0.05) & (deep < 0.05) & (deep > -h.depth_mm - 0.35 * h.d_mm - 0.05)              # and its tip
+    return out
+
+
+def _told(f: Features, s: Held, points: np.ndarray) -> np.ndarray:
+    """Which of those points are of something that is made from a side or that has a notice with its name: the holes along it, and
+    `pockets`. All of them if it is not known what the planner does there."""
+    if s.pockets is None:
+        return np.ones(len(points), dtype=bool)
+    out = _in_holes(f, s.up, points)
+    x, y, z = (np.column_stack([points, np.ones(len(points))]) @ np.array(s.matrix).T)[:, :3].T
+    for top, bottom, region in s.pockets:
+        import shapely
+        out |= (z < top + 0.05) & (z > bottom - 0.05) & shapely.contains_xy(region.buffer(0.3), x, y)
+    return out
+
+
+def _untold(f: Features, setups: list, shape, below: list, not_held=()) -> list:
+    """[(side, mm², a point of it)] of what is only seen from a side, and there nobody makes it nor says that it does not. `below`: another
+    way that is seen from; `not_held`: sides nothing is made from, and only their holes are said by name."""
+    p, _, area, _ = _body(shape).samples
+    sides = {_vec(s.up): functools.partial(_told, f, s) for s in (*setups[0].gone, *(s for s in setups if s.side))}
+    sides.update({_vec(up): functools.partial(_in_holes, f, up) for up in not_held})
+    left = ~np.any([_seen(shape, _vec(u)) for u in (*(s.up for s in setups if not s.side), *below)], axis=0)
+    seen = {up: left & _seen(shape, up) for up in sides}
+    for up, told in sides.items():
+        left[seen[up]] &= ~told(p[seen[up]])
+    out = []
+    for up in sides:
+        mine = left & seen[up]
+        left &= ~mine
+        if area[mine].sum() > 2:
+            middle = np.average(p[mine], axis=0, weights=area[mine])
+            out.append((up, float(area[mine].sum()), p[mine][np.linalg.norm(p[mine] - middle, axis=1).argmin()]))
+    return out
+
+
+def _no_spare(f: Features, setups: list) -> list:
+    """With a block as high as the part none of its two faces is cut: they are those of the block."""
+    main = next(s for s in setups if not s.side)
+    (lo, hi), k, (low, top) = block(setups), _k(main.up), _span(f, main.up)
+    if hi[k] - lo[k] - (top - low) > 0.1:
+        return []
+    what = text("sheet", "plancha") if main.holding in SHEET else text("block", "bloque")
+    return [notice("no_spare_height", "info",
+                   "Your {b} is as thick as the part along {x}, {h} mm: neither of those two faces is planed, so the part comes out as "
+                   "thick as your {b} is, with its faces as they are. If it has to measure {h} mm, start from one at least 1 mm thicker.",
+                   "Tu {b} mide lo mismo que la pieza en {x}, {h} mm: ninguna de esas dos caras se planea, así que la pieza saldrá tan "
+                   "gruesa como sea tu {b}, y con esas caras como vengan. Si tiene que medir {h} mm, parte de una medida 1 mm mayor como "
+                   "poco.", b=what, x="XYZ"[k], h=round(top - low, 2))]
+
+
 def notices(features: Features, setups: list, shape=None, material: str | None = None) -> list:
     """Of the whole plan: what no setup sees, with where (part frame), and what is held badly."""
     out, sheets = [], [s for s in setups if s.holding in SHEET]
-    not_held = {up: grip for s in setups for up, grip in s.not_held if not any(t.up == up for t in setups)}
+    not_held, more = {up: grip for s in setups for up, grip in s.not_held if not any(t.up == up for t in setups)}, {}
     if shape is not None:
-        said = [*not_held, *(up for s in setups for up in s.dropped)]                    # what is missing there is said in another place
         below = [_minus(sheets[0].up)] if len(sheets) == 1 else []                       # that of the sheet itself
-        much, where = _unseen(features, shape, [*(s.up for s in setups), *below, *map(_vec, said)])
+        said = [*not_held, *(s.up for s in setups[0].gone)]                              # what is missing there is said apart
+        for up, much, where in _untold(features, setups, shape, below, not_held):
+            if up in map(_vec, not_held):
+                more[up] = round(much)
+                continue
+            out.append(notice("cannot_reach", "warning",
+                              "{a} mm² on the {f} side of the part are not made, besides its holes and what has its own notice: from a "
+                              "side only holes, closed pockets with straight walls and their bevels are cut. Draw it like that, or "
+                              "finish it by hand afterwards.",
+                              "En la cara {f} de la pieza quedan {a} mm² sin hacer, aparte de sus agujeros y de lo que ya tiene su aviso: "
+                              "desde un costado solo se hacen agujeros, cajeras cerradas de paredes rectas y sus biseles. Dibújalo así, "
+                              "o acábalo a mano después.",
+                              at=tuple(round(float(x), 2) for x in where), a=round(much), f=_axis(up)))
+        much, where = _hidden(shape, tuple({_vec(up) for up in (*(s.up for s in setups), *below, *said)}), features)
         if much > 2:
             out.append(notice("cannot_reach", "warning",
                               "{a} mm² of the part cannot be touched by a straight tool from any of these setups: that will not come out "
@@ -1251,39 +1531,46 @@ def notices(features: Features, setups: list, shape=None, material: str | None =
                               "como en el diseño.",
                               at=tuple(round(float(x), 2) for x in where) if where is not None else None, a=round(much)))
     for up, grip in not_held.items():
-        names = ", ".join(h.id for h in features.holes if _from(features, h, [up]) and not _from(features, h, [s.up for s in setups]))
+        lost = [h for h in features.holes if _from(features, h, [up]) and not _from(features, h, [s.up for s in setups])]
+        names, across = ", ".join(h.id for h in lost), bool(lost) and all(h.through for h in lost)
+        rest = text(" and {a} mm² more", " y {a} mm² más", a=more[_vec(up)]) if more.get(_vec(up)) else ""
         out.append(notice("low_grip", "warning",
                           "What goes in from the {a} side of the part{h} is not made: it gets so far down that only {g} mm would be left to "
-                          "hold the part by. Make it afterwards by hand, on a drill press, or draw it shallower.",
+                          "hold the part by. Make it afterwards by hand, on a drill press{o}",
                           "Lo que entra por la cara {a} de la pieza{h} no se hace: baja tanto que solo quedarían {g} mm por donde sujetarla. "
-                          "Hazlo después a mano, en un taladro de columna, o dibújalo menos hondo.", a=_axis(up), g=grip,
-                          h=f" ({names})" if names else ""))
+                          "Hazlo después a mano, en un taladro de columna{o}", a=_axis(up), g=grip,
+                          o=text(", half of it from each end; or on a lathe, if it goes along the axis of a round part.",
+                                 ", la mitad por cada lado; o en un torno, si va por el eje de una pieza redonda.") if across else
+                          text(", or draw it shallower.", ", o dibújalo menos hondo."),
+                          h=text(" ({n}{r})", " ({n}{r})", n=names, r=rest) if names else ""))
     solid = _solid(shape) if shape is not None else None
     for s in setups:
         if s.holding in SHEET:
             continue
-        if s.grip_mm < LEAST_GRIP:
+        firm = round(s.grip_mm if s.raw or s.blocks or _hardly(s) else min(s.grip_mm, s.hold.tall), 2)       # over that, they do not touch
+        high = s.stock_mm[2] - firm
+        if firm < LEAST_GRIP:
             out.append(notice("low_grip", "error",
                               "In setup {n} there are only {g} mm to hold it by: it would come loose while it is cut. Do not hold it like "
                               "that: cut it from a sheet with tabs{m}.",
                               "En el montaje {n} solo hay {g} mm por donde sujetarla: se soltaría al cortarla. No la sujetes así: sácala de "
-                              "una plancha con puentes{m}.", n=s.n, g=s.grip_mm,
+                              "una plancha con puentes{m}.", n=s.n, g=firm,
                               m=text(", or start from a higher block", ", o parte de un bloque más alto") if s.raw else ""))
-        elif s.grip_mm < GOOD_GRIP:
+        elif firm < GOOD_GRIP:
             out.append(notice("low_grip", "warning",
                               "In setup {n} there are only {g} mm to hold it by: it may come loose. Better on a sheet with tabs, or glued "
                               "to a plate.",
                               "En el montaje {n} solo hay {g} mm por donde sujetarla: se puede soltar. Mejor en plancha con puentes, o "
                               "pegada a una placa.",
-                              n=s.n, g=s.grip_mm))
-        elif s.grip_mm < 5:
-            high = s.stock_mm[2] - s.grip_mm
-            out.append(notice("low_grip", "warning" if high > 4 * s.grip_mm else "info",
+                              n=s.n, g=firm))
+        elif firm < GRIP[0] or high >= LOOSE * firm:
+            out.append(notice("low_grip", "warning" if high > 4 * firm else "info",
                               "In setup {n} it is held by {g} mm only, with {h} mm above the jaws: tighten well and stop at the first "
                               "chatter.",
                               "En el montaje {n} se sujeta solo por {g} mm, con {h} mm por encima de las mordazas: aprieta bien y para a "
-                              "la primera vibración.", n=s.n, g=s.grip_mm, h=high))
+                              "la primera vibración.", n=s.n, g=firm, h=high))
         out += _badly_held(features, s, _there(solid, s), _limits(material), _empty(material))
+    out += _no_spare(features, setups)
     if len(sheets) == 2:
         other = sheets[0].up
         low, top = _span(features, other)

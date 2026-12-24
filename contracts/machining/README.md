@@ -62,8 +62,9 @@ Besides `text`, in English, a `failure` may carry `texts` (Text, both languages)
 Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, `leftover`, `shank_hit` (or its holder),
 `fixture_hit`, `too_deep`, `out_of_travel`, `plunge` (also more steeply than the ramp of the plan, and a tap or a reamer without its hole),
 `falls_fast`, `over_feed` (faster than its step says), `deeper_than_ap` (a pass cuts deeper than the `ap_mm` of its step), `wider_than_ae`
-(it takes off many times what `ap_mm` by `ae_mm` is), `long_peck` (the drill goes in further than `peck_mm` without coming out), `no_pecks`
-(it goes deep in one go), `hole_closed` (what goes right through is left closed), `fit_missed` (a hole is left outside the limits of its fit), `grip_gone` (a jaw or a clamp has nothing left to hold),
+(it takes off many times what `ap_mm` by `ae_mm` is, or more than the tool takes in a slot), `tabs_do_not_hold` (once cut out of its sheet, fewer than
+two tabs get hold of the part, or all are on one side: `error`; some of them do not: `warning`), `long_peck` (the drill goes in further than `peck_mm` without coming out), `no_pecks`
+(it goes deep in one go), `hole_closed` (what goes right through is left closed, by its own steps or because nothing gets to what covers it), `fit_missed` (a hole is left outside the limits of its fit), `grip_gone` (a jaw or a clamp has nothing left to hold),
 `loose_piece`, `stock_differs`, `tabs_left`, `shank_unknown`, `holder_unknown`; from the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way_in`, `held_below`, `not_through`, `not_spotted`, `cone_left`, `clamp_in_the_way`,
 `something_in_the_way`, `nothing_to_cut` (a `warning` if it comes of a value set by hand), `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
 `gcode_differs` and those of the linter; and, of the part itself, `mesh_differs` (the mesh it works with is not the part). The window shows their text and never decides by a code it does not know: it goes by `level`.
@@ -74,9 +75,14 @@ wall or asking for more power than the spindle has. `simulation.ok` is only abou
 `failure` is for when there is no plan to show.
 
 Codes of `notices` about how the part is held: `thin_grip`, `round_outline`, `short_grip`, `low_grip` (the four may be `error`),
-`hollow_grip`, `no_rest`. They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of
+`hollow_grip`, `no_rest`; and `no_spare_height` (`info`: the block is as thick as the part, and those two faces are not planed). They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of
 `keepout` are the jaws, and those after them, if any, the blocks that go beside a thin wall and that the person has to have ready: `clamping`
 says their size. `outline_too_narrow`: the tool that cuts the part out does not get into some places of the outline.
+Of what is left undone: `cannot_reach` (no setup gets to it, or it is only seen from a side and is not made there), `floor_too_deep` (for the
+tools), `floor_in_the_jaws` (it is lower than what the jaws hold), `hole_not_whole` (the jaws are in the way of a hole). And of a fit:
+`little_to_finish` (its last pass has less to cut than is published).
+In a vise the steps of a hole (`spot`, `drill`, `bore`, `ream`, `tap`) may go lower than the jaws, between them, and even come out under the
+block: `clamping` says which ones, so that no parallel is under them. Nothing else goes lower than the jaws.
 
 `spindle_w` of a machine is what its spindle gives at its top speed without stopping, not what it takes from the wall. 0, or nothing, is
 that it is not known.

@@ -20,7 +20,7 @@ from shapely.ops import unary_union
 
 from ..cutting import notice
 from ..model import Text
-from ..setups import STOCK_OVER
+from ..setups import SHEET_THROUGH, STOCK_OVER, lowest
 
 EPS = 1e-3              # what is not higher than this over z is "at z": a floor does not forbid itself
 SAGITTA = 0.003         # of the chords that stand for an arc
@@ -34,6 +34,7 @@ TOUCH = 0.05            # the tool is taken this much narrower to ask if it touc
 RAW = 0.02              # what is left this near a face of the block has that face still on it
 SHAPE = 1e-4            # mm²: less than this is rounding noise
 BOARD = 1.0             # into the sacrificial board under the block, where there is one
+BREAK = 0.3             # mm the full diameter goes past a through hole; what opens it in a sheet, `SHEET_THROUGH`
 ON_BOARD = ("clamps", "tabs", "vacuum")
 
 
@@ -128,6 +129,21 @@ class Ground:
             left = self._above(self.stock, min(z, -RAW) if self.raised and z < self.raised - EPS else z)
             self._stock[key] = unary_union([left, *self._beyond(left)])
         return self._stock[key]
+
+    def stock_at(self, z: float):
+        """The region where there is something of the block right at height z, whatever there is over it or under it."""
+        return self.stock.at(z) if hasattr(self.stock, "at") else flat(self.stock.slice(float(z)))
+
+    def under(self, h: dict, opens: bool = True) -> float:
+        """How low the full width of the tool of a through hole should get. `opens`: it is this step that leaves it open."""
+        return h["z_bottom"] - (SHEET_THROUGH if opens and self.setup.holding in ON_BOARD else BREAK)
+
+    def limit(self, h: dict, tip: float = 0.0) -> float:
+        """How low the tip of the tool of a hole may go: in a vise, between the jaws, lower than anything else (`setups.lowest`). `tip`: how
+        much of it is a point, which into the board does not count."""
+        if self.setup.grip_mm > 0:
+            return lowest(self.setup, h["x"], h["y"], h["d_mm"] / 2)
+        return self.bottom - (tip if self.bottom < -self.setup.stock_mm[2] else 0.0)
 
     def _beyond(self, left) -> list:
         """What a larger block has outside the one of the plan, beside what is left at its raw sides."""

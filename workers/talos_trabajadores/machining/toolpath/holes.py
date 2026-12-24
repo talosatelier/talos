@@ -8,13 +8,11 @@ import numpy as np
 from shapely import Point
 
 from ..model import Cycle
-from .clear import limits
 from .ground import SHAPE, disc
 from .path import TOUCH
 
 POINT_DEG = 118.0       # of a twist drill, if the tool does not say
 SPOT = 0.8              # of the diameter of the hole: the drill opens the rest
-BREAK = 0.3             # mm the full diameter goes past a through hole
 BACK = 0.5              # mm over where it had got to: from there the drill goes on at feed
 START = 0.2             # mm over the material where a helix begins
 
@@ -49,6 +47,26 @@ def blocked(g, h: dict, r: float) -> bool:
 def in_the_way(g, h: dict) -> None:
     refuse(g, h, "something_in_the_way", "There is something of the part, or a clamp, inside this hole or over it.",
            "Dentro de este agujero, o encima, hay algo de la pieza o una brida.")
+
+
+def not_through(g, h: dict, low: float) -> None:
+    g.say("not_through", "warning", "The hole does not go right through from here: below it is the vise or the table.",
+          "Desde aquí el agujero no sale entero por el otro lado: debajo está la mordaza o la mesa.", (h["x"], h["y"], low))
+
+
+def cut_short(g, h: dict, low: float) -> None:
+    g.say("held_below", "warning", "This hole stops at Z {z}, {much} mm before its bottom: below that is the vise or the table.",
+          "Este agujero se queda en Z {z}, a {much} mm de su fondo: más abajo está la mordaza o la mesa.", (h["x"], h["y"], low),
+          z=round(low, 2), much=round(low - h["z_bottom"], 2))
+
+
+def bottom(g, h: dict, blind: float = 0.0, opens: bool = True) -> float:
+    """How low a tool without a point goes in a hole, and if that is not to its bottom, it says so. `blind`: what it leaves there in one that
+    does not go through; `opens`: see `Ground.under`."""
+    wanted, low = g.under(h, opens) if h["through"] else h["z_bottom"] + blind, g.limit(h)
+    if h["z_bottom"] < low - 0.01:
+        (not_through if h["through"] else cut_short)(g, h, low)
+    return max(wanted, low)
 
 
 def deepest(g, h: dict, wanted: float, limit: float, slope: float) -> float:
@@ -100,16 +118,17 @@ def drill(g, w) -> list:
             in_the_way(g, h)
             continue
         if h["through"]:
-            z = h["z_bottom"] - tip - BREAK
-            lowest = g.bottom - (tip if g.setup.grip_mm <= 0 and g.bottom < -g.setup.stock_mm[2] else 0)
-            if z < lowest:
-                if h["z_bottom"] - tip < lowest - 0.01:
-                    g.say("not_through", "warning", "The hole does not go right through from here: below it is the vise or the table.",
-                          "Desde aquí el agujero no sale entero por el otro lado: debajo está la mordaza o la mesa.", (x, y, lowest))
-                z = lowest
+            z, low = g.under(h) - tip, g.limit(h, tip)
+            if z < low:
+                if h["z_bottom"] - tip < low - 0.01:
+                    not_through(g, h, low)
+                z = low
         else:
-            z = max(deepest(g, h, h["z_bottom"] - tip, h["z_bottom"], slope), g.bottom)
-            if z > h["z_bottom"] - tip + 0.05:
+            low = g.limit(h)
+            z = max(deepest(g, h, h["z_bottom"] - tip, h["z_bottom"], slope), low)
+            if h["z_bottom"] < low - 0.01:
+                cut_short(g, h, low)
+            elif z > h["z_bottom"] - tip + 0.05:
                 g.say("cone_left", "info", "The point of the drill leaves a cone of up to {much} mm at the bottom.",
                       "La punta de la broca deja en el fondo un cono de hasta {much} mm.", (x, y, h["z_bottom"]),
                       much=round(z + tip - h["z_bottom"], 2))
@@ -139,7 +158,7 @@ def straight(g, w) -> None:
         if blocked(g, h, min(g.r, h["d_mm"] / 2)):
             in_the_way(g, h)
             continue
-        z = max(h["z_bottom"] - (BREAK if h["through"] else 0.0), g.bottom)
+        z = bottom(g, h, opens=False)
         w.approach(h["x"], h["y"], z)
         up, f = w.z, op.feed_mm_min
         w.feed(h["x"], h["y"], z, f)
@@ -150,10 +169,9 @@ def bore(g, w) -> None:
     """In a helix down to the bottom, as many times as it takes from the middle outwards; the last one, at size."""
     op = g.op
     ae = min(op.ae_mm or 0.4 * g.tool.d_mm, 0.95 * g.tool.d_mm)
-    limits(g)
     for h in in_turn(g, w):
         x, y, r = h["x"], h["y"], h["d_mm"] / 2 - op.leave_side_mm - g.r
-        z = max(h["z_bottom"] - BREAK if h["through"] else h["z_bottom"] + op.leave_floor_mm, g.bottom)
+        z = bottom(g, h, op.leave_floor_mm)
         if r < 0.05:
             refuse(g, h, "tool_too_big", "The {d} mm tool cannot go round inside this {hole} mm hole.",
                    "La herramienta de {d} mm no puede girar dentro de este agujero de {hole} mm.")

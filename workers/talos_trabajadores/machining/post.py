@@ -24,7 +24,7 @@ from .model import Check, Machine, Move, Notice, Setup, Text
 # The number of the rules a plan is made by. The app does not give the files of a plan of any other number: it asks to make it again.
 # One more each time that a change of this engine, or of its data, would block a plan that went through, or would cut another way what was
 # dangerous or spoiled the part. Not for words, for what is seen or for speed: each time, everybody has to make all their plans again.
-RULES = 1
+RULES = 2
 
 DATA = Path(__file__).with_name("data")
 SAME = 0.002                       # mm between what was asked for and what is read

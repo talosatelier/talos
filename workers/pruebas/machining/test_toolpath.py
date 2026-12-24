@@ -7,12 +7,13 @@ import random
 import unittest
 
 import numpy as np
+import shapely
 from manifold3d import Manifold
 from scipy import ndimage
 
 from talos_trabajadores.machining import simulate as S
 from talos_trabajadores.machining.model import Machine
-from talos_trabajadores.machining.setups import STOCK_OVER
+from talos_trabajadores.machining.setups import SHEET_THROUGH, STOCK_OVER
 from talos_trabajadores.machining.toolpath import generate
 from talos_trabajadores.machining.toolpath.ground import SAFE
 from talos_trabajadores.machining.toolpath.surface import Dropper
@@ -472,7 +473,7 @@ class Holes(Case):
         self.nothing_left(job)
         path, tip = job.paths[0], 2.5 / math.tan(math.radians(59))
         cycle = path.cycles[0]
-        self.assertAlmostEqual(cycle.z_bottom, -10 - tip - 0.3, places=3)
+        self.assertAlmostEqual(cycle.z_bottom, -10 - tip - SHEET_THROUGH, places=3)
         self.assertEqual((cycle.x, cycle.y, cycle.z_retract, cycle.peck_mm, cycle.f), (20, 20, 1.0, 3, 300.0))
         before, inside = path.moves[cycle.start - 1], path.moves[cycle.start:cycle.end]
         self.assertEqual((before.x, before.y, before.z, inside[-1].z), (20, 20, 1.0, 1.0))
@@ -480,6 +481,29 @@ class Holes(Case):
         self.assertEqual(downs, [-2.0, -5.0, -8.0, -11.0, cycle.z_bottom])
         again = [b.z for a, b in zip(inside, inside[1:]) if b.kind == "rapid" and b.z < a.z]
         self.assertEqual(again, [-1.5, -4.5, -7.5, -10.5])
+
+    def test_between_the_jaws(self):
+        """In a vise a hole goes down between the jaws, right through the block; beside one of them, only to its top, and it is said."""
+        jaws, tip = [[-20, -30, -10, 80, 0, -4], [-20, 40, -10, 80, 70, -4]], 2.5 / math.tan(math.radians(59))
+        for kind, t, d, y, through, low, said in (
+                ("drill", D5, 5.0, 20, True, -10 - tip - 0.3, []), ("drill", D5, 5.0, 20, False, -8, []),
+                ("bore", F3, 5.0, 20, True, -10.3, []), ("bore", F3, 5.0, 20, False, -8, []),
+                ("ream", RE, 5.0, 20, True, -10.3, []), ("drill", D5, 5.0, 4.6, True, -10 - tip - 0.3, []),
+                ("drill", D5, 5.0, 4, True, -4, ["not_through"]), ("bore", F3, 5.0, 36, True, -4, ["not_through"]),
+                ("drill", D5, 5.0, 4, False, -4, ["held_below"]), ("bore", F3, 5.0, 36, False, -4, ["held_below"])):
+            with self.subTest(kind, y=y, through=through):
+                z = -10 if through else -8
+                part = self.block - cylinder(30, y, -11 if through else z, 1, d)
+                op = operation(kind, t, 0, z, ap_mm=1.0, ae_mm=1.2, holes=[hole(30, y, 0, z, d, through)])
+                job = Job(part, (60, 40, 10), grip_mm=6.0, keepout=jaws)
+                if kind == "ream":
+                    d48 = tool("drill", 4.8, tip_angle_deg=118, flute_length_mm=40.0, stickout_mm=50.0)
+                    job.run((d48, operation("drill", d48, 0, z, holes=op.holes)))
+                job.run((t, op))
+                self.clean(job)
+                self.assertAlmostEqual(min(m.z for m in job.paths[-1].moves), low, delta=0.01)
+                self.assertEqual([n.code for n in job.paths[-1].notices if n.level != "info"], said)
+                self.assertEqual([c.code for c in job.sim.holes()], ["hole_closed"] if said and through else [])
 
     def test_blind_holes_keep_their_bottom(self):
         tip = 2.0 / math.tan(math.radians(59))
@@ -599,6 +623,33 @@ class Edges(Case):
         fresh.sim.tools[CH.id] = CH
         self.assertEqual(codes(fresh.sim.run(deeper, job.paths[-1])), ["gouge"])                       # 0.4 where 0.2 were asked for
 
+    def test_a_wide_bevel_goes_in_several_passes(self):
+        """The cone of a countersunk screw, around its hole, and a bevel in a sheet, where the tool opens its own way: each pass takes off, sideways,
+        what is published for a tool of 6 mm at the most. If the cone is wider than the edge of the tool, it is said."""
+        block, most = box(0, 0, -8, 40, 30, 0), 0.08 * 6 * 1.15
+        bevelled = Manifold.hull_points(np.array([(x, y, -2.0) for x in (6, 34) for y in (6, 24)] + [(x, y, 0) for x in (8, 32) for y in (8, 22)],
+                                                 dtype=float)) + box(6, 6, -8, 34, 24, -2)
+        for name, part, wide, solid in (("screw", 2.25, 2.25, 0.0), ("wide screw", 3.3, 3.1, 0.0), ("sheet", bevelled, 2.0, 1.0)):
+            with self.subTest(name):
+                op, steps = operation("chamfer", CH, 0, -4, ap_mm=wide, ae_mm=wide, entry="outside"), []
+                if not solid:
+                    r, d = part, tool("drill", 2 * part, tip_angle_deg=118)
+                    part = block - cylinder(20, 15, -9, 1, 2 * r) - Manifold.cylinder(wide, r, r + wide, 128).translate((20, 15, -wide))
+                    steps = [(d, operation("drill", d, 0, -8, holes=[hole(20, 15, -wide, -8, 2 * r, True)]))]
+                job = Job(part, (40, 30, 8), holding="clamps").run(*steps, (CH, op))
+                self.clean(job)
+                if wide > 3:
+                    self.assertEqual((job.paths[-1].moves, [n.code for n in job.notices]), ([], ["not_reached"]))
+                    self.assertIn("3.1 mm wide", job.notices[0].text.en)
+                    continue
+                self.assertEqual(job.notices, [])
+                level = sorted({round(m.z, 3) for a, m in zip(job.paths[-1].moves, job.paths[-1].moves[1:]) if m.kind != "rapid" and a.z == m.z},
+                               reverse=True)
+                self.assertGreater(len(level), 3)
+                self.assertLess(max(a - b for a, b in zip(level, level[1:])), most)
+                self.assertAlmostEqual(level[0], level[-1] + wide + solid, delta=most)
+                self.assertLess(job.over(), 1 if not solid else 1e9)
+
     def test_no_bevel(self):
         path = generate(operation("chamfer", CH, 0, -10), setup((60, 40, 10)), CH, box(5, 5, -10, 55, 35, 0))
         self.assertEqual((path.moves, [n.code for n in path.notices]), ([], ["no_edge"]))
@@ -643,6 +694,57 @@ class CuttingOut(Case):
                     self.assertEqual(count, 4)
                     for area in ndimage.sum(middle & (field.h > -5.29), name, range(1, 5)) * 0.1 ** 2 / 0.4:
                         self.assertAlmostEqual(area, 4, delta=0.4)                      # as long as was asked for, and no wedge after it
+
+    def held_by(self, sim, id, part, d) -> list:
+        """The tabs that join the part to the frame, from the moves alone, without the grid: [(x, y, mm² of the part they touch)]."""
+        f, z = sim.fields[id], np.arange(-sim.fields[id].setup.stock_mm[2] + 0.05, 0, 0.1)
+        inner = max((shapely.Polygon(p) for p in part.project().to_polygons()), key=lambda p: p.area)
+        ring = inner.buffer(d / 2).exterior
+        at = shapely.line_interpolate_point(ring, np.arange(0, ring.length, 0.5))
+        ways = [shapely.get_coordinates(shapely.line_interpolate_point(e, shapely.line_locate_point(e, at)))
+                for e in (inner.buffer(-0.1).exterior, inner.buffer(0.2).exterior, ring, inner.buffer(d + 0.7).exterior)]
+        joined = np.logical_and.reduce([[sim._left_at(f, np.column_stack([np.tile(q, (len(z), 1)), z])) for q in way] for way in ways])
+        name, _ = ndimage.label(np.roll(joined.any(axis=1), -int(np.argmin(joined.any(axis=1)))))          # begun where there is none
+        name = np.roll(name, int(np.argmin(joined.any(axis=1))))
+        return [(*ways[2][name == k].mean(axis=0), joined[name == k].sum() * 0.5 * 0.1) for k in range(1, name.max() + 1)]
+
+    def test_each_tab_at_the_height_the_part_gets_to_its_outline(self):
+        """A plate that only gets down to the bottom of the sheet on one edge, on one half or nowhere: with all the tabs at the bottom, it hung
+        from one of them. What the other setup took off outside it is no sheet to hold it by."""
+        plate = box(20, 20, -9, 80, 60, -5)
+        over = [[1, 0, 0, 0], [0, -1, 0, 80], [0, 0, -1, -14], [0, 0, 0, 1]]
+        for name, part in (("one edge", plate + box(20, 20, -13, 80, 28, -5) + box(20, 52, -9, 80, 60, -1)),
+                           ("one half", box(20, 20, -13, 50, 60, -10) + box(50, 20, -4, 80, 60, -1) + box(46, 20, -13, 54, 60, -1)),
+                           ("a lip", box(20, 20, -8, 80, 60, -6) + box(25, 25, -13, 75, 55, -1)),
+                           ("a thin lip", box(20, 20, -8, 80, 60, -7) + box(25, 25, -13, 75, 55, -1))):
+            with self.subTest(name):
+                down, up = setup((100, 80, 14), holding="tabs", up=(0, 0, -1), matrix=over), setup((100, 80, 14), "s2", 2, holding="tabs")
+                sim = S.Simulator([down, up], part, box(0, 0, -14, 100, 80, 0), [F6], cell=CELL)
+                seen = part.transform(np.array(over, dtype=float)[:3])
+                tabs = {"count": 4, "width_mm": 6, "height_mm": 2.0}
+                for s, solid, op in ((down, seen, operation("rough", F6, 0, -13, "s1", ap_mm=1.5, ae_mm=2.5)),
+                                     (up, part, operation("rough", F6, 0, -13, "s2", ap_mm=1.5, ae_mm=2.5)),
+                                     (up, part, operation("cutout", F6, 0, -14.3, "s2", ap_mm=1.5, entry="ramp", tabs=tabs))):
+                    path = generate(op, s, F6, solid, sim.seen(s))
+                    self.assertEqual([(c.code, c.value_mm, c.at) for c in sim.run(op, path) if c.level != "info"], [], op.id)
+                self.assertEqual([n for n in path.notices if n.code == "fewer_tabs"], [])
+                self.assertEqual([c for c in sim.leftover() if c.code == "leftover"], [])
+                held = self.held_by(sim, "s2", part, 6.0)
+                self.assertEqual(len(held), 4, held)
+                self.assertGreater(min(area for _, _, area in held), 5 if name == "a thin lip" else 10, held)
+                turn = np.sort([math.atan2(y - 40, x - 50) for x, y, _ in held])
+                self.assertLess(np.diff(np.append(turn, turn[0] + 2 * math.pi)).max(), math.radians(130))
+
+    def test_two_tabs_at_least(self):
+        """Around the smallest parts there is not much room: two, one opposite the other, before leaving it hanging from one."""
+        for size, stock in ((5, 41), (10, 46)):
+            part = box(18, 18, -5, 18 + size, 18 + size, 0)
+            op = operation("cutout", F6, 0, -5.3, ap_mm=0.8, entry="ramp", tabs={"count": 4, "width_mm": 6, "height_mm": 1.5})
+            job = Job(part, (stock, stock, 5), holding="tabs").run((F6, op))
+            self.clean(job)
+            self.assertEqual([n.code for n in job.notices], ["fewer_tabs"])
+            (xa, ya, _), (xb, yb, _) = self.held_by(job.sim, "s1", part, 6.0)
+            self.assertGreater(math.hypot(xa - xb, ya - yb), size + 4)
 
     def test_roughing_inside_leaves_the_frame(self):
         part = box(10, 10, -5, 60, 45, 0) - box(20, 20, -3, 35, 35, 1) - cylinder(48, 28, -6, 1, 12)

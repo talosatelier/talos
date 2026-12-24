@@ -12,12 +12,16 @@ from shapely import LineString, Point, Polygon
 from shapely.ops import substring, unary_union
 
 from .clear import SKIM, SLIVER, down, limits, outlines, pieces, side, start_height, tangent
-from .ground import EPS, SLACK, disc, grow, opened, polygons, rings
+from .ground import EPS, SLACK, disc, flat, grow, opened, polygons, rings
 from .path import turned
 
 LEAD = (0.5, 0.3, 0.15)     # radius of the arc it comes in by, in diameters
 OVERLAP = 1.0               # mm a closed wall is gone over twice, so that the beginning leaves no mark
-BREAK = 0.3                 # mm under the part, to cut it through
+EDGE, EDGE_HIGH = 0.25, 0.5             # mm along the outline, and up it, between the points where it is looked at for the tabs
+FRAME = 0.6                 # mm past the cut around the part, where a tab has to find the frame
+BEVEL = 1.0                 # mm behind the edge that it is looked at too: with a bevel, the part gets lower than its edge
+TAB_HOLD = 1.5              # mm of edge that is the least a tab holds the part by: ours, the same as in `planner`
+BEVEL_PASS = 0.08           # of the diameter, sideways, that a pass of a bevelling tool takes off: the most that Haas publishes for them
 CHAMFER_TIP = (1.0, 0.6, 0.3, 0.15)     # mm the tip goes under the edge: what is nearer the tip cuts badly
 
 
@@ -116,8 +120,10 @@ def contour_finish(g, w, inside: bool) -> None:
                     left = polygons(g.remains(g.alone(kept.buffer(g.r).difference(g.part_above(h - op.leave_floor_mm)), h), h))
                     if left:                                        # and not where the other setup had already made the wall
                         p = max(left, key=lambda q: q.area).representative_point()
-                        g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this wall.",
-                              "Una brida o una mordaza no deja llegar a esta pared.", (p.x, p.y, h))
+                        g.say("clamp_in_the_way", "warning", "A clamp or a jaw keeps the tool away from this wall, and something is left there. "
+                              "Move the clamp; in a vise, a higher block is held lower down.",
+                              "Una brida o una mordaza no deja llegar a esta pared, y ahí queda material. Mueve la brida; en la mordaza, un "
+                              "bloque más alto se coge más abajo.", (p.x, p.y, h))
                 part = part.difference(blocked)
                 lines += [ring] if part.length > ring.length - 1e-6 else [p for p in pieces(part) if p.length > 0.05]
             forbidden = unary_union([near, blocked])
@@ -132,19 +138,86 @@ def contour_finish(g, w, inside: bool) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------- cutting the part out
-def tab_places(ring, count: int, width: float, between: float) -> list:
-    """Where along the line the tabs go: evenly, each moved to the straightest place nearby, and never nearer to the next than
-    `between`."""
-    out, gap = [], ring.length / count
+class Edge:
+    """What a tab would get hold of at each point along the line that cuts the part out: at which heights the part gets to its outline there,
+    and there is sheet from it to the frame. A step, or a lip half way up, gets to it higher than the bottom of the part; and what the other
+    setup took off outside the outline is no sheet any more."""
+    def __init__(self, g, ring, outline, low: float):
+        n = max(8, math.ceil(ring.length / EDGE))
+        self.at, self.length = np.arange(n) * ring.length / n, ring.length
+        points = shapely.line_interpolate_point(ring, self.at)
+        wall = outline.exterior
+        along = shapely.line_locate_point(wall, points)
+        p, q = shapely.get_coordinates(points), shapely.get_coordinates(shapely.line_interpolate_point(wall, along))
+        inward = (q - p) / np.maximum(np.hypot(*(q - p).T), 1e-9)[:, None]
+        go = np.abs(np.roll(along, -1) - along)
+        go, straight = np.minimum(go, wall.length - go), np.hypot(*(np.roll(q, -1, axis=0) - q).T)
+        self.long = np.where(go > 1.6 * straight + 0.01, 0.0, np.minimum(go, ring.length / n))      # from tooth to tooth there is no edge
+        flats = g.tri[(np.abs(g.nz) > 0.99999) & (g.area > 0)][:, 0, 2]
+        ends = sorted({low, *np.round([*flats, g.tri[:, :, 2].max()], 3).tolist()})
+        self.z = np.array([a + (b - a) * k / m for a, b in zip(ends, ends[1:]) if b > low + 1e-6
+                           for m in [math.ceil((b - a) / EDGE_HIGH - 1e-6)] for k in range(m)] + ends[-1:])
+        across = [p - inward * (g.r * far) for far in (-0.9, 0.0, 0.9)] + [p - inward * (g.r + FRAME)]
+        self.held, self.behind = np.zeros((2, n, len(self.z) - 1), dtype=bool)       # `behind` the bevel that the edge may have
+        for k, z in enumerate((self.z[1:] + self.z[:-1]) / 2):
+            sheet, part = g.stock_at(z), flat(g.part.slice(float(z)))
+            there = np.logical_and.reduce([shapely.contains_xy(sheet, some) for some in across])
+            self.held[:, k], self.behind[:, k] = (there & shapely.contains_xy(part, q + far * inward) for far in (0.1, BEVEL))
+
+    def tab(self, d: float, width: float, height: float) -> tuple:
+        """A tab with its middle at `d`: (how well it holds: 2 all it should, 1 enough, 0 next to nothing; how thick it is, negative; where
+        its top goes)."""
+        off = np.abs((self.at - d + self.length / 2) % self.length - self.length / 2)
+        some = off <= width / 2
+        long = self.long[some] @ self.held[some]                                     # mm of edge at each height
+        share = self.held[some].mean(axis=0)                                         # and how much of the tab has edge in front
+        there = np.flatnonzero(long >= min(TAB_HOLD, width / 2))
+        if not len(there):
+            return 0, 0.0, None
+        first = np.flatnonzero((self.long[some] @ self.behind[some])[:there[0] + 1] >= min(TAB_HOLD, width / 2))
+        first, best = int(first[0]) if len(first) else int(there[0]), None
+        for k in range(first, there[-1] + 1):
+            top = min(float(self.z[k]) + height, float(self.z[there[-1] + 1]))
+            high = np.clip(np.minimum(self.z[1:], top) - np.maximum(self.z[:-1], self.z[k]), 0, None)
+            thick = round(top - float(self.z[first]), 2)
+            much = round(min(1.0, float(high @ share) / height), 1)
+            what = 0 if high @ long < 0.7 * TAB_HOLD * height else 1 + much if much >= 0.7 and thick <= 1.5 * height else 1
+            found = what, -thick, top
+            best = max(best or found, found, key=lambda t: t[:2])
+        return best
+
+
+def tab_places(ring, count: int, width: float, between: float, tab) -> list:
+    """Where along the line the tabs go, and how high: [(mm along it, height)]. Evenly, each moved to where it holds best, and there to the
+    straightest place, never nearer to the next than `between`. What would hold nothing goes anywhere else it does, far from the others,
+    or is left out. `tab(d)`: what one holds there."""
+    out, lost, gap = [], 0, ring.length / count
+
+    def worth(d: float) -> tuple:
+        a, b = ring.interpolate((d - width / 2) % ring.length), ring.interpolate((d + width / 2) % ring.length)
+        what, thin, top = tab(d % ring.length)
+        return (what, thin, round(a.distance(b) / width, 3)), d % ring.length, top
     for i in range(count):
-        best = (-1.0, 0.0)
+        best = None
         for move in np.linspace(0, min(gap / 4, (gap - width - between) / 2), 13):
             for d in ((i + 0.5) * gap + move, (i + 0.5) * gap - move):
-                a, b = ring.interpolate((d - width / 2) % ring.length), ring.interpolate((d + width / 2) % ring.length)
-                straight = round(a.distance(b) / width, 3)
-                if straight > best[0]:
-                    best = (straight, d % ring.length)
-        out.append(best[1])
+                found = worth(d)
+                best = found if best is None or found[0] > best[0] else best
+        if best[0][0]:
+            out.append(best[1:])
+        else:
+            lost += 1
+    for _ in range(lost):
+        found = []
+        for d in np.arange(0, ring.length, 1.0):
+            far = min((abs((d - o + ring.length / 2) % ring.length - ring.length / 2) for o, _ in out), default=math.inf)
+            if far >= width + between:
+                how, at, top = worth(d)
+                if how[0]:
+                    found.append((far, how, at, top))
+        if not found:
+            break
+        out.append(max(found)[2:])
     return sorted(out)
 
 
@@ -152,7 +225,7 @@ def cutout(g, w) -> None:
     """Around the part, `ap_mm` per lap at most, to under it. The tabs are gone over."""
     op, (top, low) = g.op, limits(g)
     outline = grow(g.part_above(low), g.r + op.leave_side_mm + SLACK)
-    blocked, bottom = g.fixtures(low), float(g.tri[:, :, 2].min())
+    blocked = g.fixtures(low)
     for solid in (Polygon(p.exterior) for p in polygons(outline)):
         ring = rings(solid)[0] if side(g) > 0 else rings(solid)[0].reverse()
         if ring.intersects(blocked):
@@ -160,36 +233,43 @@ def cutout(g, w) -> None:
             g.say("clamp_in_the_way", "error", "A clamp is in the way of the cut around the part: move it.",
                   "Una brida estorba al corte que rodea la pieza: hay que moverla.", (c.x, c.y, low))
             continue
-        tabs, high = [], low
+        tabs, whole = [], unary_union([Polygon(q.exterior) for q in polygons(g.part_above(low))])
         if op.tabs and op.tabs.get("count"):
-            ring, tabs = with_tabs(g, ring, op.tabs)
-            high = max(low, bottom + op.tabs["height_mm"])
-        around(w, ring, start_height(w, *ring.coords[0], low, ring), low, high, tabs)
-        g.cut(ring, high if tabs else low)
+            ring, tabs = with_tabs(g, ring, whole.intersection(solid), op.tabs, low)
+        around(w, ring, start_height(w, *ring.coords[0], low, ring), low, tabs)
+        g.cut(ring, max([low, *(h for _, _, h in tabs)]))
         covered = solid.buffer(-(g.r + op.leave_side_mm + SLACK))
-        whole = unary_union([Polygon(q.exterior) for q in polygons(g.part_above(low))])
         g.not_reached(opened(g.material(covered.difference(whole), low), SLIVER), whole, low, "warning")
 
 
-def with_tabs(g, ring, wanted: dict) -> tuple:
-    """The line, begun where the last tab ends, and where along it each tab begins and ends: [(from, to)]."""
+def with_tabs(g, ring, outline, wanted: dict, low: float) -> tuple:
+    """The line, begun where the highest tab ends, and where along it each tab begins and ends, and its top: [(from, to, height)]."""
     width = wanted["width_mm"] + g.tool.d_mm
-    count = min(int(wanted["count"]), int(ring.length / (width + 2 * g.tool.d_mm)))
-    if count < wanted["count"]:
-        g.say("fewer_tabs", "warning", "Only {n} tabs fit around the part.", "Alrededor de la pieza solo caben {n} puentes.", n=count)
-    if not count:
+    count = max(int(ring.length / (width + 2 * g.tool.d_mm)), min(2, int(ring.length / (width + g.tool.d_mm))))     # a part does not
+    count = min(int(wanted["count"]), count)                                                                         # hang from one
+    places = []
+    if count:
+        edge = Edge(g, ring, max(polygons(outline), key=lambda p: p.area), max(low, -g.setup.stock_mm[2]))
+        places = tab_places(ring, count, width, g.tool.d_mm, lambda d: edge.tab(d, wanted["width_mm"], wanted["height_mm"]))
+    if len(places) < wanted["count"]:
+        g.say("fewer_tabs", "warning",
+              "This step should leave {count} tabs, and leaves {n}: there is no room for more, or nothing of the part for them to hold. If it "
+              "goes in the vise, it is safer there.",
+              "Este paso debería dejar {count} puentes y deja {n}: no caben más, o en el resto del contorno no hay de dónde coger la pieza. "
+              "Si cabe en la mordaza, ahí va más segura.", n=len(places), count=int(wanted["count"]))
+    if not places:
         return ring, []
-    places = tab_places(ring, count, width, g.tool.d_mm)
-    begin = places[-1] + width / 2
-    return turned(ring, begin), [((t - begin) % ring.length - width / 2, (t - begin) % ring.length + width / 2) for t in places]
+    begin = max(places, key=lambda t: (t[1], t[0]))[0] + width / 2
+    return turned(ring, begin), sorted(((t - begin) % ring.length - width / 2, (t - begin) % ring.length + width / 2, high)
+                                       for t, high in places)
 
 
-def around(w, ring, top: float, low: float, high: float, tabs: list) -> None:
-    """Laps along a closed line, going down all the time from `top`, and a last one level, at `low`. With tabs that one is at `high`, and
-    from there on only what is between them is cut, level by level: into each stretch it goes down where it has already been, and then
-    there and back along the stretch itself."""
+def around(w, ring, top: float, low: float, tabs: list) -> None:
+    """Laps along a closed line, going down all the time from `top`, and a last one level, at `low`. With tabs that one is at the highest of
+    them, and from there on only what is between those that are higher is cut, level by level: into each stretch it goes down where it has
+    already been, and then there and back along the stretch itself. The height of each tab is a level, for it to be cut at."""
     size, ap = ring.length, w.op.ap_mm or math.inf
-    flat = min(high, top) if tabs else low
+    flat = min(max(h for _, _, h in tabs), top) if tabs else low
     laps = math.ceil((top - flat) / min(w.slope * size, ap) - 1e-9)
     own = np.cumsum(np.hypot(*np.diff(np.asarray(ring.coords)[:, :2], axis=0).T))
     for k in range(laps):
@@ -198,17 +278,22 @@ def around(w, ring, top: float, low: float, high: float, tabs: list) -> None:
     w.follow(ring, flat)
     if not tabs:
         return
-    levels = max(1, math.ceil((flat - low) / ap - 1e-6))
-    ends = [0.0, *(b for _, b in tabs)]
-    between = [(substring(ring, a, b), substring(ring, b, c)) for a, (b, c) in zip(ends, tabs)]
-    for k in range(levels):
-        before, z = flat - (flat - low) * k / levels, flat - (flat - low) * (k + 1) / levels
-        for stretch, tab in between:
-            w.feed(*stretch.coords[0], before, w.f_down)
-            w.ramp(stretch, before, z)
-            w.follow(stretch, z)
-            w.feed(*stretch.coords[-1], flat)
-            w.follow(tab, flat)
+    before, heights = flat, sorted({h for _, _, h in tabs if low + 1e-6 < h < flat - 1e-6} | {flat, low}, reverse=True)
+    for high, end in zip(heights, heights[1:]):
+        levels = max(1, math.ceil((high - end) / ap - 1e-6))
+        for k in range(levels):
+            z, begin = high - (high - end) * (k + 1) / levels, 0.0
+            for a, b, h in tabs:
+                if h < z + 1e-6:                                                    # it is not there yet: it is cut like the rest
+                    continue
+                stretch, tab, over = substring(ring, begin, a), substring(ring, a, b), min(h, flat)
+                w.feed(*stretch.coords[0], before, w.f_down)
+                w.ramp(stretch, before, z)
+                w.follow(stretch, z)
+                w.feed(*stretch.coords[-1], over)
+                w.follow(tab, over)
+                begin = b
+            before = z
 
 
 # ---------------------------------------------------------------------------------------------------- edges
@@ -241,7 +326,8 @@ def cone_forbidden(g, tip: float, slope: float, skip: tuple = (1.0, 0.0)):
 
 
 def chamfer(g, w) -> None:
-    """The sloped faces the solid has, with a tool of the same angle; if it has none, `chamfer_mm` off the edges of its flat faces."""
+    """The sloped faces the solid has, with a tool of the same angle; if it has none, `chamfer_mm` off the edges of its flat faces. A wide
+    one, in several passes, each a little lower."""
     op, slope = g.op, math.tan(math.radians((g.tool.tip_angle_deg or 90.0) / 2))
     g.pointed(slope)
     faces = sloped_faces(g, math.sin(math.atan(slope)), op.z_bottom, op.z_top)
@@ -268,11 +354,20 @@ def chamfer(g, w) -> None:
                 best, length = (deep, lines, forbidden), sum(p.length for p in lines)
         if not best:
             c = where.representative_point()
-            g.say("not_reached", "warning", "The bevelling tool does not fit at this edge.",
-                  "La herramienta de achaflanar no cabe en este borde.",
-                  (c.x, c.y, high))
+            if high - low > g.r / slope - 0.1:
+                g.say("not_reached", "warning", "This bevel is {w} mm wide, and the edge of the bevelling tool only {r} mm: it is not made. It "
+                      "takes a wider tool, or doing it by hand.",
+                      "Este chaflán tiene {w} mm de ancho, y el filo de la herramienta de achaflanar solo {r}: no se hace. Hace falta una más "
+                      "ancha, o hacerlo a mano.", (c.x, c.y, high), w=round((high - low) * slope, 2), r=round(g.r, 2))
+            else:
+                g.say("not_reached", "warning", "The bevelling tool does not fit at this edge: do it by hand, with a file.",
+                      "La herramienta de achaflanar no cabe en este borde: hazlo a mano, con una lima.", (c.x, c.y, high))
             continue
         deep, lines, forbidden = best
         g.probe = deep * slope
-        for line in in_turn(w, lines):
-            along_wall(g, w, line if side(g) > 0 else line.reverse(), low - deep, forbidden)
+        solid = g.stock_at(low - deep / 2)
+        for line in in_turn(w, lines):                                               # and where its way is not open, from the face
+            much = high - low + (deep if solid.intersection(line).length > 0.1 * line.length else 0.0)
+            n = max(1, math.ceil(much * slope / (BEVEL_PASS * g.tool.d_mm) - 0.1))
+            for k in reversed(range(n)):
+                along_wall(g, w, line if side(g) > 0 else line.reverse(), low - deep + k * much / n, forbidden)

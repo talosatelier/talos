@@ -1,5 +1,6 @@
 """setups.py: that every face can be reached, that the block and the part are where the matrix says, and that what holds is not cut."""
 import functools
+import json
 import math
 import sys
 import unittest
@@ -7,12 +8,14 @@ from pathlib import Path
 
 import manifold3d
 import numpy as np
+import shapely
 
 from talos_trabajadores.comun.demostracion import Fallo
 from talos_trabajadores.machining import features, library
 from talos_trabajadores.machining import setups as S
+from talos_trabajadores.machining.cutting import text
 from talos_trabajadores.machining.library.catalog import PARTS
-from talos_trabajadores.machining.model import DirectionView, Features, Hole, Machine, Stock, Tool
+from talos_trabajadores.machining.model import DirectionView, Features, Hole, Machine, Operation, Stock, Tool
 from talos_trabajadores.machining.toolpath.ground import FIXTURE_GAP
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -84,6 +87,15 @@ def drawn(name: str) -> tuple:
     def step(half):
         return profile([(-half, 0), (half, 0), (half, 8), (15, 8), (15, 38), (-15, 38), (-15, 8), (-half, 8)], 12).cut(
             drilled((0, -6, 38), (0, 0, -1)))
+    def blind(above, below):
+        """A 40 × 30 × 12 block with a flat-bottomed 7 mm hole, 10 deep, in each of its two faces."""
+        return box(40, 30, 12).cut(cq.Workplane(origin=(*above, 2)).circle(3.5).extrude(11)).cut(
+            cq.Workplane(origin=(*below, 0)).circle(3.5).extrude(10))
+
+    def bracket(long, high, thick):
+        """An angle, with four holes in its foot."""
+        return box(long, 40, thick).union(box(thick, 40, high, ((thick - long) / 2, 0, 0))).cut(
+            cq.Workplane(origin=(thick / 2, 0, -1)).rect(24, 24, forConstruction=True).vertices().circle(2.25).extrude(thick + 2))
     make = {
         "pinwheel": lambda: box(15, 15, 20, (-12.5, -12.5, 0)).union(box(15, 15, 20, (12.5, 12.5, 0))).union(box(24, 24, 20)),
         "flats 2.2": lambda: flats(2.2), "flats 6": lambda: flats(6), "flats 10.2": lambda: flats(10.2),
@@ -113,7 +125,28 @@ def drawn(name: str) -> tuple:
             drilled((25, 0, 10), (-1, 0, 0))),
         "holes across": lambda: box(50, 30, 16).cut(cq.Workplane("XZ").pushPoints([(0, 8), (-16, 8), (16, 8)]).circle(1.7).extrude(
             30, both=True)),
+        "holes across, thin": lambda: box(50, 30, 7).cut(cq.Workplane("XZ").pushPoints([(0, 3.5), (-22.5, 3.5), (22.5, 3.5)]).circle(
+            1.7).extrude(30, both=True)),
+        "deep hole in a thin side": lambda: box(50, 30, 7).cut(drilled((22.5, -15, 3.5), (0, 1, 0), 3.4, 28)),
+        "blind from both faces": lambda: blind((10, 0), (-10, 0)), "blind near two sides": lambda: blind((10, 10.5), (-10, -10.5)),
+        "blind near four sides": lambda: blind((15.5, 10.5), (-15.5, -10.5)),
+        "wide pockets from both faces": lambda: box(60, 40, 12).cut(cq.Workplane(origin=(14, 0, 2)).circle(7).extrude(11)).cut(
+            cq.Workplane(origin=(-14, 0, 0)).circle(7).extrude(10)),
+        "window and a hole": lambda: box(60, 50, 22).cut(box(50, 40, 19, (0, 0, 4)).edges("|Z").fillet(4)).cut(
+            cq.Workplane("YZ", origin=(24, 0, 12)).slot2D(14, 7).extrude(10)).cut(cq.Workplane("YZ", origin=(24, 14, 12)).circle(2.25)
+                                                                                  .extrude(10)),
+        **{f"pocket {deep} in {high}": lambda deep=deep, high=high: box(60, 60, high).cut(box(25, 25, deep, (0, 0, high - deep)).edges(
+            "|Z").fillet(4)) for deep, high in ((20, 24), (25, 30), (28, 30))},
+        **{f"pyramid on {low}": lambda low=low: cq.Workplane().rect(60, 60).extrude(low).faces(">Z").workplane().rect(60, 60).workplane(
+            offset=23 - low).rect(30, 30).loft(combine=True) for low in (3, 5.7)},
+        "angle 50 × 40 × 40": lambda: bracket(50, 40, 6), "angle 50 × 40 × 24": lambda: bracket(50, 24, 5),
+        "deep box": lambda: box(60, 60, 40).cut(box(40, 40, 31, (0, 0, 10)).edges("|Z").fillet(5)),
         "pocket in a side": lambda: box(60, 40, 20).cut(box(20, 6, 8, (0, -20, 6))),
+        "round slot in a side": lambda: box(50, 40, 24).cut(cq.Workplane("XZ", origin=(25, 16, 12)).circle(3).extrude(16)),
+        "round slot and a hole in a side": lambda: box(50, 40, 24).cut(cq.Workplane("XZ", origin=(25, 16, 12)).circle(3).extrude(16)).cut(
+            cq.Workplane("YZ", origin=(13, -12, 12)).circle(2.25).extrude(13)),
+        "sunk hole in a side": lambda: box(50, 40, 24).cut(cq.Workplane("YZ", origin=(13, 0, 12)).circle(2.25).extrude(13)).cut(
+            cq.Workplane("YZ", origin=(25, 0, 12)).circle(4.5).workplane(offset=-2.25).circle(2.25).loft()),
         "slot along a side": lambda: box(60, 40, 20).cut(box(80, 6, 6, (0, -20, 7))),
         "bar 5 × 5 × 8": lambda: box(5, 5, 8), "bar 5.5 × 5.5 × 6": lambda: box(5.5, 5.5, 6), "bar 4 × 4 × 4": lambda: box(4, 4, 4),
         "hexagon 8": lambda: cq.Workplane("XY").polygon(6, 8 / math.cos(math.pi / 6)).extrude(10),
@@ -501,9 +534,9 @@ class SecondReview(unittest.TestCase):
                     self.assertEqual(codes(drawn(name), holding="tabs"), [])
 
     def test_the_first_setup_is_also_said_if_it_is_held_by_little(self):
-        f = box_part((40, 30, 15))
-        setups = S.choose(f, Stock(auto=False, size_mm=(46, 36, 24)), ROUTER, "vise")
-        self.assertTrue(setups[0].grip_mm < 4 and setups[0].stock_mm[2] == 24, setups[0].grip_mm)
+        f = box_part((40, 30, 30))
+        setups = S.choose(f, Stock(auto=False, size_mm=(46, 36, 38)), ROUTER, "vise")
+        self.assertTrue(setups[0].grip_mm * 5 < 38 - setups[0].grip_mm and setups[0].stock_mm[2] == 38, setups[0].grip_mm)
         said_of = [n.text.en for n in S.notices(f, setups) if n.code == "low_grip" and n.level == "warning"]
         self.assertTrue(any("setup 1 " in t for t in said_of), said_of)
 
@@ -543,15 +576,21 @@ class SecondReview(unittest.TestCase):
         self.assertGreater(held("tapered block")[-1].grip_mm, 5)
 
     def test_holes_that_leave_nothing_to_hold_it_by_are_left_out_and_said(self):
-        f, shape = drawn("holes across")
-        setups = held("holes across")
+        f, shape = drawn("holes across, thin")
+        setups = held("holes across, thin")
         self.assertEqual([s.n for s in setups], [1, 2])
         found = S.notices(f, setups, shape)
-        self.assertEqual([(n.code, n.level) for n in found], [("low_grip", "warning")])
+        self.assertEqual([(n.code, n.level) for n in found if n.level != "info"], [("low_grip", "warning")])
         for text, words in ((found[0].text.en, "side of the part ({}) is not made"), (found[0].text.es, "de la pieza ({}) no se hace")):
             self.assertIn(words.format(", ".join(h.id for h in f.holes)), text)
         self.assertEqual(len(f.holes), 3)
         self.assertNotIn("setup 3", found[0].text.en)
+        self.assertIn("half of it from each end", found[0].text.en)              # it goes right through: it cannot be any shallower
+        self.assertNotIn("shallower", found[0].text.en)
+        found = [n.text.en for n in S.notices(drawn("deep hole in a thin side")[0], held("deep hole in a thin side"),
+                                              drawn("deep hole in a thin side")[1]) if n.code == "low_grip" and n.level == "warning"]
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("draw it shallower", found[0])
         setups[0].not_held = (((0, 1, 0), 0.5), ((1, 0, 0), 0.5))
         found = [n.text.en for n in S.notices(f, setups, shape) if n.code == "low_grip"]
         self.assertTrue(any("+X side of the part is not made" in t for t in found), found)       # no hole goes in from there
@@ -572,10 +611,41 @@ class SecondReview(unittest.TestCase):
         f, shape = drawn("pocket in a side")
         setups = held("pocket in a side")
         self.assertEqual(tuple(setups[-1].up), (0, -1, 0))
-        del setups[-1]                                                           # as the planner does, if no tool gets there
-        self.assertIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
-        setups[0].dropped = ((0, -1, 0),)
         self.assertNotIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
+        side = setups.pop()                                                      # as the planner does, if no tool gets there
+        self.assertIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
+        setups[0].gone, m = (side,), np.array(side.matrix)
+        a, b = sorted(((m @ [*p, 1.0])[:3] for p in ((-10, -20, 6), (10, -17, 14))), key=lambda p: p[2])
+        side.pockets = [(float(b[2]), float(a[2]), shapely.box(*np.minimum(a, b)[:2], *np.maximum(a, b)[:2]))]
+        self.assertNotIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
+
+    def test_what_has_its_own_notice_in_a_side_does_not_hide_the_rest_of_that_side(self):
+        """A hole without a tool took the side out of the plan, and nobody said that a slot beside it was not made either."""
+        for name, much in (("round slot and a hole in a side", 179), ("round slot in a side", 179), ("sunk hole in a side", 67)):
+            for stays in (True, False):                                          # the side is still there, for something else, or not
+                with self.subTest(name=name, stays=stays):
+                    f, shape = drawn(name)
+                    setups = held(name)
+                    self.assertEqual(tuple(setups[-1].up), (1, 0, 0))
+                    setups[-1].pockets = []
+                    if not stays:
+                        setups[0].gone = (setups.pop(),)
+                    found = [n for n in S.notices(f, setups, shape) if n.code == "cannot_reach"]
+                    self.assertEqual(len(found), 1, [n.text.en for n in found])
+                    self.assertIn("on the +X side", found[0].text.en)
+                    self.assertAlmostEqual(float(found[0].text.en.split()[0]), much, delta=3)
+                    self.assertGreater(found[0].at[0], 20)
+
+    def test_the_holes_of_a_side_are_not_said_as_a_surface(self):
+        for name in ("three sides", "round ends"):
+            f, shape = drawn(name)
+            sides = [s for s in held(name) if s.side]
+            setups = [s for s in held(name) if not s.side]
+            for s in sides:
+                s.pockets = []
+            setups[0].gone = tuple(sides)
+            self.assertTrue(sides)
+            self.assertNotIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
 
     def test_the_face_under_a_sheet_cut_in_one_go_is_that_of_the_sheet(self):
         f, shape = drawn("holes in a sheet")
@@ -666,6 +736,178 @@ class BetweenTheJaws(unittest.TestCase):
     def test_on_a_sheet_there_are_no_jaws(self):
         s = S.choose(box_part((40, 30, 10)), Stock(), ROUTER, "tabs")[0]
         self.assertEqual(S.lowest(s, 20, 20, 2), -s.stock_mm[2])
+
+
+class UnderWhatIsCut(unittest.TestCase):
+    """How much is held, against what is cut: the third review."""
+    TOOLS = tuple(Tool(**{k: v for k, v in t.items() if k in Tool.__dataclass_fields__}) for t in json.loads(
+        (Path(S.__file__).parent / "data" / "tools.json").read_text(encoding="utf-8"))["tools"])
+
+    def held(self, name: str, size=None, tools=TOOLS) -> list:
+        f, shape = drawn(name)
+        return S.choose(f, Stock(auto=False, size_mm=size) if size else Stock(), ROUTER, "vise", shape, tools=tools)
+
+    def notes(self, name: str, setups: list) -> list:
+        f, shape = drawn(name)
+        return [(n.code, n.level) for n in S.notices(f, setups, shape) if n.level != "info"]
+
+    def spared(self, name: str, s) -> None:
+        """No blind hole made from there meets a jaw, nor comes nearer than it may."""
+        holes = [h for h in drawn(name)[0].holes if np.dot(h.axis, s.up) > 0.999 and not h.through]
+        self.assertTrue(holes)
+        for h in holes:
+            x, y, z = at(s, np.subtract(h.position, np.multiply(h.axis, h.depth_mm)))
+            self.assertLessEqual(S.lowest(s, x, y, h.d_mm / 2), z + 1e-6, h.id)
+
+    def test_a_block_of_ones_own_is_held_under_the_floors_that_are_cut_in_that_setup(self):
+        """The floor of the pocket ended under the jaws, and came out 3 mm short without a word."""
+        first = self.held("pocket 20 in 24", (66, 66, 27))[0]
+        self.assertAlmostEqual(first.grip_mm, 1.5 + 4 - S.OVER_JAW, places=2)
+        first = self.held("pocket 25 in 30", (66, 66, 33), tools=())[0]
+        self.assertAlmostEqual(first.grip_mm, 1.5 + 5 - S.OVER_JAW, places=2)
+
+    def test_the_second_grip_counts_what_the_first_outline_leaves_over_the_jaws(self):
+        import cadquery as cq
+        for high in (10, 20):
+            shape = cq.Workplane("XY").box(50, 40, high).val().wrapped
+            a, b = S.choose(features.find(shape, {}, {}), Stock(auto=False, size_mm=(51, 41, high + 1)), ROUTER, "vise", shape)
+            under = b.stock_mm[2] - high                                                                    # of the block, below the part
+            self.assertLessEqual(b.grip_mm + S.OVER_JAW, high - (a.grip_mm + 0.5 - under) + 1e-6, high)
+
+    def test_a_block_with_height_to_spare_leaves_most_of_it_where_it_is_held(self):
+        import cadquery as cq
+        for high, more, grip in ((16, 10, 5.0), (30, 8, 6.0), (30, 40, 15.0)):
+            shape = cq.Workplane("XY").box(50, 40, high).val().wrapped
+            f = features.find(shape, {}, {})
+            setups = S.choose(f, Stock(auto=False, size_mm=(56, 46, high + more)), ROUTER, "vise", shape)
+            lo, hi = S.block(setups)
+            self.assertAlmostEqual(setups[0].grip_mm, grip, msg=high)
+            self.assertAlmostEqual(hi[2] - lo[2], high + more)
+            self.assertGreaterEqual(min(hi[2] - f.box_max[2], f.box_min[2] - lo[2]), 1.0 - 1e-6)                 # both faces are planed
+            self.assertGreaterEqual(at(setups[0], f.box_min)[2] + setups[0].stock_mm[2] - grip, S.UNDER)       # the outline comes out whole
+
+    def test_but_not_so_low_that_it_comes_loose_nor_for_what_no_tool_gets_to(self):
+        self.assertEqual(self.held("pocket 28 in 30", (66, 66, 33), tools=())[0].grip_mm, 9.0)              # 2.9 mm would be left
+        self.assertAlmostEqual(self.held("pocket 25 in 30", (66, 66, 33))[0].grip_mm, 1.5 + 7 - S.OVER_JAW, places=2)       # they get to 23
+        self.assertEqual(self.held("pocket 20 in 24")[0].grip_mm, 6.0)                                       # there is block to hold it by
+
+    def test_a_blind_hole_between_the_jaws_does_not_take_the_grip_away(self):
+        """10 mm holes in both faces of a 12 mm block: held under them there were 1.4 mm, and no plan."""
+        for name in ("blind from both faces", "blind near two sides"):
+            with self.subTest(name=name):
+                last = self.held(name)[-1]
+                self.assertGreaterEqual(last.grip_mm, S.GRIP[0])
+                self.spared(name, last)
+                self.assertNotIn("low_grip", [c for c, _ in self.notes(name, self.held(name))])
+        self.assertEqual(S._closes(self.held("blind near two sides")[-1]), 0)                      # the other way they would meet it
+        self.assertEqual(S._closes(self.held("blind from both faces")[-1]), 1)
+
+    def test_a_blind_hole_beside_a_jaw_or_one_that_is_cut_like_a_pocket_still_does(self):
+        for name in ("blind near four sides", "wide pockets from both faces"):
+            with self.subTest(name=name):
+                setups = self.held(name)
+                self.assertAlmostEqual(setups[-1].grip_mm, 2 - S.OVER_JAW, places=2)
+                self.assertIn(("low_grip", "error"), self.notes(name, setups))
+
+    def test_a_seat_that_the_roughing_opens_is_a_floor_and_not_a_hole(self):
+        """The end mill goes round in it with its shank over the jaws: the seat of a bearing was left 1.5 mm short."""
+        import cadquery as cq
+        shape = cq.Workplane("XY").box(60, 50, 10, centered=(True, True, False)).cut(
+            cq.Workplane("XY", origin=(0, 0, 3)).circle(11).extrude(8)).val().wrapped
+        f = features.find(shape, {}, {"h1": {"fit": "H7"}})
+        self.assertEqual([h.fit for h in f.holes], ["H7"])
+        a = S.choose(f, Stock(auto=False, size_mm=(66, 56, 13)), ROUTER, "vise", shape)[0]
+        self.assertAlmostEqual(a.grip_mm, 1.5 + 3 - S.OVER_JAW)
+
+    def test_a_thin_part_is_shared_out_between_the_two_grips(self):
+        """Between them there are 1.1 mm that nothing holds: taken from the second one alone it was left with nothing."""
+        import cadquery as cq
+        for high, least in ((4, 1.6), (6, 2.6)):
+            shape = cq.Workplane("XY").box(60, 50, high).val().wrapped
+            a, b = S.choose(features.find(shape, {}, {}), Stock(auto=False, size_mm=(66, 56, high + 3)), ROUTER, "vise", shape)
+            self.assertGreaterEqual(b.grip_mm, least - 0.01)
+            self.assertGreater(a.grip_mm, 1.5 + S.LEAST_GRIP - 0.3)
+
+    def test_a_hole_right_across_is_drilled_between_the_jaws(self):
+        last = self.held("holes across")[-1]
+        self.assertTrue(last.side and last.grip_mm >= S.GRIP[0], last.grip_mm)
+        for h in drawn("holes across")[0].holes:
+            x, y, _ = at(last, h.position)
+            self.assertLess(S.lowest(last, x, y, h.d_mm / 2), -last.stock_mm[2])
+
+    def test_what_is_seen_through_a_window_does_not_lower_the_jaws(self):
+        """The wall in front, that is cut from above, was taken for a floor: 4.4 mm of grip with 55.6 over it."""
+        last = self.held("window and a hole")[-1]
+        self.assertTrue(last.side)
+        self.assertEqual(last.grip_mm, S.TOP_GRIP)
+
+    def test_the_wall_of_a_hole_is_not_what_no_tool_touches(self):
+        """The drill makes it, however it is seen along its axis: 33 mm² of a Ø4.5 were said to come out wrong."""
+        f, shape = drawn("window and a hole")
+        setups = self.held("window and a hole")
+        setups[-1].pockets = [(0.0, -5.0, shapely.box(-1e3, -1e3, 1e3, 1e3))]                              # the window, made from its side
+        self.assertGreater(S._hidden(shape, tuple(tuple(s.up) for s in setups))[0], 2)
+        self.assertNotIn("cannot_reach", [n.code for n in S.notices(f, setups, shape)])
+
+    def test_it_is_said_when_little_is_held_for_what_is_over_it(self):
+        setups = self.held("pyramid on 5.7")
+        self.assertEqual(setups[-1].grip_mm, 5.0)
+        self.assertIn(("low_grip", "warning"), self.notes("pyramid on 5.7", setups))
+        self.assertNotIn("low_grip", [c for c, _ in self.notes("pocket 20 in 24", self.held("pocket 20 in 24"))])
+
+    def test_what_the_jaws_do_not_touch_does_not_hold(self):
+        """13.8 mm of jaw on a slope, of which 3 are upright: that is all there is."""
+        f, shape = drawn("pyramid on 3")
+        setups = self.held("pyramid on 3")
+        self.assertGreater(setups[-1].grip_mm, 10)
+        found = [n.text.en for n in S.notices(f, setups, shape) if n.code == "low_grip" and n.level == "warning"]
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("held by 3 mm only, with 27 mm above", found[0])
+
+    def test_a_part_whose_floor_is_too_deep_lies_the_way_the_tools_get_to_all_of_it(self):
+        for name, up in (("angle 50 × 40 × 40", 1), ("angle 50 × 40 × 24", 2)):                              # 34 mm down, and 19
+            for size in (None, (56, 46, 43 if up == 1 else 27)):
+                with self.subTest(name=name, size=size):
+                    setups = self.held(name, size)
+                    self.assertEqual([abs(s.up[up]) for s in setups[:2]], [1, 1])
+                    self.assertNotIn("error", [level for _, level in self.notes(name, setups)])
+                    self.assertEqual(self.held(name, size, tools=())[0].up[2] != 0, True)                    # nobody says how deep they get
+
+    def test_a_pocket_that_is_as_deep_from_everywhere_is_not_turned_for_nothing(self):
+        self.assertEqual(self.held("deep box")[0].up[2] != 0, True)
+
+    def test_no_part_of_the_library_lies_another_way_because_of_the_tools(self):
+        for part in (p["id"] for p in PARTS):
+            f, shape = catalogue(part)
+            for holding in ("vise", "fixture_plate"):
+                with self.subTest(part=part, holding=holding):
+                    ways = [[(s.up, s.grip_mm) for s in S.choose(f, Stock(), ROUTER, holding, shape, tools=t)] for t in ((), self.TOOLS)]
+                    self.assertEqual(*ways)
+
+
+class Underneath(unittest.TestCase):
+    def said(self, *holes, kind="drill", grip=5.0) -> list:
+        s = S.choose(box_part((40, 30, 10)), Stock(), ROUTER, "vise")[1]                                      # it rests on a finished face
+        before = [t.en for t in s.clamping]
+        rows = [{"id": f"h{i + 1}", "x": x, "y": y, "z_top": -1.0, "z_bottom": -s.stock_mm[2] + up, "d_mm": d, "through": up == 0}
+                for i, (x, y, d, up) in enumerate(holes)]
+        S.comes_out([s], [Operation(f"{s.id}-{kind}-1", 1, s.id, kind, *[text("", "")] * 3, "t", -1.0, -10.0, holes=rows)])
+        return [t for t in s.clamping if t.en not in before]
+
+    def test_the_parallels_are_kept_away_from_what_comes_out_under_the_block(self):
+        found = self.said((23, 18, 3.4, 0), (10, 10, 4.5, 0))
+        self.assertEqual(len(found), 1)
+        self.assertIn("h1, h2, up to 1.8 mm", found[0].en)                       # 0.3 × 4.5 of point, 0.3 more and 0.1 to spare
+        self.assertIn("leave 3 mm of nothing", found[0].en)
+        self.assertRegex(found[0].en, r"against the jaws, and [34] mm thick at most")
+
+    def test_near_a_jaw_there_is_no_room_for_one(self):
+        found = self.said((23, 6.5, 3.4, 0))
+        self.assertIn("between one and the next", found[0].en)
+
+    def test_nothing_is_said_of_what_does_not_come_out(self):
+        self.assertEqual(self.said((23, 18, 3.4, 4)), [])
+        self.assertEqual(self.said((23, 18, 3.4, 0), kind="spot"), [])
 
 
 class Turning(unittest.TestCase):
@@ -767,6 +1009,18 @@ class Words(unittest.TestCase):
             self.assertIn(f"{S.STOCK_OVER:g} mm".replace(".", ","), t.es)
             self.assertIn("«Material»", t.en)
             self.assertIn("«Material»", t.es)
+
+    def test_a_block_as_thick_as_the_part_leaves_it_as_thick_as_the_block(self):
+        f = box_part((40, 30, 10))
+        for holding, size in (("vise", (46, 36)), ("tabs", (100, 100))):
+            for high, told in ((10, True), (11, False), (13, False)):
+                with self.subTest(holding=holding, high=high):
+                    found = [n for n in S.notices(f, S.choose(f, Stock(auto=False, size_mm=(*size, high)), ROUTER, holding))
+                             if n.code == "no_spare_height"]
+                    self.assertEqual(len(found), told)
+                    if told:
+                        self.assertIn("along Z, 10 mm", found[0].text.en)
+                        self.assertIn("at least 1 mm thicker", found[0].text.en)
 
     def test_the_block_has_to_be_square_as_the_same_sides_give_x_and_y_once_it_is_turned_over(self):
         for f, shape in ((box_part(), None), knee("tibia")):

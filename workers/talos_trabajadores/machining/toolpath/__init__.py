@@ -10,10 +10,13 @@ What each kind reads from the `Operation` (all of them: `z_top`, `z_bottom`, the
 - `floor_finish`: the flat floors at the heights of `levels` (none: all between `z_top` and `z_bottom`).
 - `contour_finish`: all the walls between `z_top` and `z_bottom`, each to where it ends. `inside`: not the outline.
 - `surface_finish`: the sloped and curved faces, in rows `ae_mm` apart.
-- `spot`, `drill`, `ream`, `bore`, `tap`: `holes`. `z_bottom` of a hole is where the **full diameter** has to get to: the point of the
-  drill, and what it takes to come out of a through hole, are added here. `spot` with `chamfer_mm` leaves the bevel done.
-- `chamfer`: the sloped faces the part has, with a tool of the same angle; if it has none, `chamfer_mm` off its upper edges.
-- `cutout`: around the whole part down to `z_bottom`, over the `tabs`; after each one it goes down by the ramp again.
+- `spot`, `drill`, `ream`, `bore`, `tap`: `holes`, the only ones that in a vise go lower than its jaws, between them (`setups.lowest`).
+  `z_bottom` of a hole is where the **full diameter** has to get to: the point of the drill, and what it takes to come out of a through
+  hole, are added here. `spot` with `chamfer_mm` leaves the bevel done.
+- `chamfer`: the sloped faces the part has, with a tool of the same angle; if it has none, `chamfer_mm` off its upper edges. A wide one, in
+  several passes.
+- `cutout`: around the whole part down to `z_bottom`, over the `tabs`; after each one it goes down by the ramp again. The tabs go where
+  the part gets to its outline and there is sheet up to the frame, each as high as it takes there: over a step, higher.
 
 No pass of the ones that mill cuts deeper than `ap_mm`, if the operation says it: where there is more, others go first, higher up.
 

@@ -679,6 +679,16 @@ class Changes(unittest.TestCase):
             self.assertEqual(e.exception.codigo, "bad_request")
             self.assertTrue(e.exception.text.en and e.exception.text.es)
 
+    def test_the_least_depth_of_cut_is_what_goes_down_in_a_bearable_number_of_passes(self):
+        def least(down: float) -> float:
+            return C.parameters("rough", flat(), "al6061", ROUTER, geometry={"down_mm": down})["editable"]["ap_mm"]["min"]
+        self.assertEqual([least(v) for v in (0.0, 0.5, 9.0, 30.0)], [0.02, 0.02, 0.15, 0.5])
+        with self.assertRaises(PeticionMala) as e:
+            C.parameters("rough", flat(), "al6061", ROUTER, geometry={"down_mm": 9.0}, overrides={"ap_mm": 0.14})
+        self.assertIn("0.15", e.exception.text.en)
+        own = C.parameters("rough", flat(), "al6061", ROUTER, geometry={"down_mm": 500.0})                # never over the one worked out
+        self.assertEqual(own["editable"]["ap_mm"]["min"], own["ap_mm"])
+
     def test_a_spindle_that_hardly_turns_is_dangerous_and_the_feed_comes_down_with_it(self):
         """8 rpm for 8000: the slip of «8.000»."""
         slow = replace(ROUTER, rpm_min=0)

@@ -7,6 +7,7 @@ says that something is dangerous (a notice of level «error»), the plan is show
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import numpy as np
@@ -71,7 +72,10 @@ def run(request: Request, project: Path, say=lambda phase, done=None, total=None
 
     operations, paths, alone, checks, sim = _cut(request, places, operations, tools, solid, how, files, say)
     say("simulating")
-    checks += other + sim.leftover() + sim.holes()
+    told = {h.id for h in found.holes if any(re.search(rf"\b{h.id}\b", n.text.en) for n in notices if n.level != "info")}
+    checks += other + sim.leftover() + sim.holes(found.holes, told)
+    if sim.leftover_max_mm <= simulate.SMALL:                       # what a jaw did not let one setup do, another did
+        checks = [c for c in checks if (c.code, c.level) != ("clamp_in_the_way", "warning")]
     checks.sort(key=lambda c: ("error", "warning", "info").index(c.level))
 
     danger, written = _danger(notices, operations), []
@@ -142,7 +146,9 @@ def _cut(request: Request, places: list, planned: list, tools: list, solid: Mani
     ([Operation], {id: Toolpath}, {id: where to touch off if it is run on its own}, [Check], Simulator)"""
     low, high = setups.block(places)
     block = Manifold.cube([float(x) for x in high - low]).translate([float(x) for x in low])
-    sim = simulate.Simulator(places, solid, block, tools, request.machine)
+    slots = {t.id: t.d_mm * cutting.parameters("rough", t, request.material, request.machine, request.mode)["ap_mm"]
+             for t in tools if t.kind in cutting.NAMES}
+    sim = simulate.Simulator(places, solid, block, tools, request.machine, slots=slots)
     by_id, setup_of = {t.id: t for t in tools}, {s.id: s for s in places}
     seen_from = {s.id: simulate.moved(solid, np.array(s.matrix)) for s in places}
     kept, paths, alone, checks, before = [], {}, {}, [], None       # `before`: the last step the machine has done
