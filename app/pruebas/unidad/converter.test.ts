@@ -47,7 +47,7 @@ function bench(how = 'ok', o: { programs?: Partial<Programas>; env?: Record<stri
 
 test('it launches `talos convert PROJECT NEW_FOLDER --json` once, with the executors file of the app, and says it is done', async () => {
   const b = bench()
-  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: [] })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: [], loads: [] })
   assert.deepEqual(b.calls().map(({ args, executors }) => ({ args, executors })), [{ args: ['convert', b.project, b.target, '--json'], executors: b.programs.ejecutores }])
   assert.deepEqual([b.said, b.left(), b.c.hayVivos()], [[true, false], ['new one'], false])
 })
@@ -67,6 +67,7 @@ test('a second one while the first is in progress does not start another job', a
 for (const [how, why] of [
   ['problems', /no entiende.*part_1\.json: unknown field «x1» · part_2\.json.* · part_3\.json.* · y 2 más\.$/],
   ['code:not_set_up', /talos setup/],
+  ['code:not_whole', /algo cambió mientras se copiaba/],
   ['code:no_space', /no queda sitio/],
   ['code:folder_exists', /ya hay algo con ese nombre/],
   ['code:one_from_tomorrow', /^In English: one_from_tomorrow\.$/],
@@ -92,7 +93,12 @@ test('with a single problem nothing is counted', async () => {
 
 test('the links it leaves out are told, and only them: the rest was said before starting', async () => {
   const b = bench('ok', { env: { FAKE_LINKS: 'cad/lib model.step' } })
-  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: ['cad/lib', 'model.step'] })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: ['cad/lib', 'model.step'], loads: [] })
+})
+
+test('the loads files that need `simulate` again are told; the other warnings are not', async () => {
+  const b = bench('ok', { env: { FAKE_LOADS: 'loads.json legs/standing.json' } })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: [], loads: ['loads.json', 'legs/standing.json'] })
 })
 
 test('without `talos`, or without its Python, nothing is launched and it says what is missing', async () => {
@@ -137,7 +143,7 @@ test('one that had just finished when it was stopped is done, and it says it was
   const r = b.c.convert(b.project, b.target)
   await until(() => b.calls().length === 1 && b.left().length === 1, 'that it starts')
   await b.c.parar()
-  assert.deepEqual(await r, { done: true, stopped: true, links: [] })
+  assert.deepEqual(await r, { done: true, stopped: true, links: [], loads: [] })
   assert.equal(existsSync(b.target), true)
 })
 

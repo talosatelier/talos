@@ -1055,6 +1055,7 @@ conversion, and all of them are said at once.
 
 With `--json`, one line at the end (`talos-convert/1`): `done`, `code` and `text` (null when all is well), `project`, `new_folder`, how
 many `converted`, `copied`, `receipts` and `sign_offs`, and three lists of `{code, path, text}`: `left_out`, `warnings`, `problems`.
+`path` is the one in the project; the warning about a loads file (`loads`) also has the one in the copy, `new_path`.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

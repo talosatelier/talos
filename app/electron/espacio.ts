@@ -354,8 +354,12 @@ export function prepararEspacio(motor: Motor, carpeta: string | null) {
     const cannot = whyNotNow() ?? (motor.ocupado() ? yaSeAbre() : null)
     if (cannot) return notOpened(cannot)
     // The page reads it when it loads with the copy open; if it does not start, `cambiar` puts its own.
-    const n = done.links.length
-    if (n > 0) aviso = { n: ++avisos, texto: t('convert.links', { n, folder, list: shortList(done.links) }) }
+    const [n, loads] = [done.links.length, done.loads.length]
+    const said = [
+      ...(n > 0 ? [t('convert.links', { n, folder, list: shortList(done.links) })] : []),
+      ...(loads > 0 ? [t('convert.loads', { n: loads, list: shortList(done.loads) })] : []),
+    ]
+    if (said.length > 0) aviso = { n: ++avisos, texto: said.join(' ') }
     return cambiar(c.proyecto, c.estado, c.estado ? 'convencion' : null)
   }
   ipcMain.handle('talos:project:convert', async (e, id: unknown): Promise<Respuesta> => {

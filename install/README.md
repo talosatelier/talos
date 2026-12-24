@@ -31,6 +31,8 @@ TALOS uninstall                                              # removes what «se
 - What the beta (v0.1.0-beta) set up is brought up to date in the same way, with nothing to empty by hand: `setup` puts this version
   in the same folder, with its own Python (a whole download), and then removes the beta's. Bambu Studio has to be pointed to again
   with `--bambu`.
+- `uninstall` deletes the folders of TALOS in the data folder with all that is in them, also what somebody has put there (in `bin/`, for
+  instance). A file or a folder of yours next to them stays.
 - The **jobs** folder (`TALOS_STATE`, `~/.local/state/talos`) cannot contain spaces, quotes or accented letters or «ñ» if
   Bambu Studio is used: it does not start with them in its temporary folder. The project folders and the data folder can.
 

@@ -112,7 +112,7 @@ for (const { idioma, tema, estilo } of CASOS) {
         await expect(panel.locator('[data-exportar="no_se_puede"]')).toBeVisible()
         await foto('11_no_se_puede')
         await page.keyboard.press('Escape')
-        a.malo.esc.r = { ...comoElBoceto(b.r), proyecto: { ...b.r.proyecto, conjuntos: [] } }
+        a.malo.esc.r = { ...comoElBoceto(b.r), proyecto: { ...b.r.proyecto, assemblies: [] } }
         a.malo.emitir()
         const apagado = page.locator('.barra-titulo .todavia', { has: page.locator('button.boton-icono') })
         await expect(apagado).toBeVisible()

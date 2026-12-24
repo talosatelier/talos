@@ -284,8 +284,8 @@ class Project:
     def leave(self, code: str, path: str, text: str):
         self.left_out.append({"code": code, "path": path, "text": text})
 
-    def warn(self, code: str, path: str, text: str):
-        self.warnings.append({"code": code, "path": path, "text": text})
+    def warn(self, code: str, path: str, text: str, **more):
+        self.warnings.append({"code": code, "path": path, "text": text, **more})
 
     # -------------------------------------------------------------------------------------------- files
     def read(self):
@@ -383,7 +383,11 @@ class Project:
                 servo_ids.in_assembly(x, self.source, self.names, DATA["servo_ids"])
             self.put(rel, text, self.document(rel, x, name, DATA["schemas"][name]))
             if name == "cargas":
-                self.warn("loads", rel, "converted, but its fingerprint changes: repeat `simulate` and copy its new one before `holds`")
+                there = self.names.path(rel)
+                # The commands of the TALOS that will open the copy: going back, those of before.
+                simulate, holds = ("simula", "aguanta") if self.names.undo else ("simulate", "holds")
+                self.warn("loads", rel, f"converted, but its fingerprint changes: repeat `{simulate}` and copy its new one into {there} before "
+                                        f"`{holds}`", new_path=there)
             if name == "ventana/simulacion":
                 self.warn("simulation", rel, "converted, but if it names an assembly or a loads file it is no longer up to date: generate it again")
         elif isinstance(kind, str) and kind.startswith("talos-"):

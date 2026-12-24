@@ -5,7 +5,7 @@
 // until it is stopped, and then it tidies up) · stubborn (like slow, and it ignores SIGTERM) · late (told to stop, it ends
 // what it was doing) · garbage · silent (it breaks without a word) · liar (it says it is done and there is nothing) · endless
 // (an answer that never ends). FAKE_LINKS: the
-// links it leaves out. With FAKE_LOG, it writes there each call: { pid, args, executors }.
+// links it leaves out, and FAKE_LOADS the loads files it warns about. With FAKE_LOG, it writes there each call: { pid, args, executors }.
 import { appendFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
@@ -14,10 +14,12 @@ const args = process.argv.slice(2)
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, `${JSON.stringify({ pid: process.pid, args, executors: process.env.TALOS_EXECUTORS ?? null })}\n`)
 const [command, project, target] = args
 const say = (x) => process.stdout.write(`${JSON.stringify(x)}\n`)
+const loads = (process.env.FAKE_LOADS ?? '').split(' ').filter(Boolean).map((path) => ({ code: 'loads', path: `old/${path}`, new_path: path, text: 'loads' }))
 const links = (process.env.FAKE_LINKS ?? '').split(' ').filter(Boolean).map((path) => ({ code: 'link', path, text: 'link' }))
 const answer = (code, more = {}) => ({
   format: 'talos-convert/1', done: code === null, code, text: code && `In English: ${code}.`, project, new_folder: target,
-  converted: code ? 0 : 3, copied: code ? 0 : 2, receipts: 4, sign_offs: 1, left_out: [{ code: 'export', path: 'exportado/x', text: 'exports' }, ...links], problems: [], ...more,
+  converted: code ? 0 : 3, copied: code ? 0 : 2, receipts: 4, sign_offs: 1, left_out: [{ code: 'export', path: 'exportado/x', text: 'exports' }, ...links],
+  warnings: [{ code: 'not_read', path: 'cad/x.json', text: 'not read' }, ...loads], problems: [], ...more,
 })
 const refuse = (code, exit, more) => {
   say(answer(code, more))

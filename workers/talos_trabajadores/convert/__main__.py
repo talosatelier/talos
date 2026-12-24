@@ -9,7 +9,7 @@ nothing. `--undo` goes back to the names of before, for whoever stays with a TAL
 With `--json`, a single line when it ends (`talos-convert/1`):
 
     {"format", "done", "code", "text", "project", "new_folder", "converted", "copied", "receipts", "sign_offs",
-     "left_out": [{"code", "path", "text"}], "warnings": [the same], "problems": [the same]}
+     "left_out": [{"code", "path", "text"}], "warnings": [the same; `loads`, also "new_path"], "problems": [the same]}
 
 `code` is null when all is well: with `--check`, `done` is false all the same. Exit codes: 0 done (or it can be done), 2 it cannot, and why,
 3 badly called or a failure, and the signal itself if it is stopped. Never 1: that is Python not finding this program."""

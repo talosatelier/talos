@@ -588,6 +588,21 @@ test('el aislamiento de Chromium está activo en el paquete: la página corre co
   }
 })
 
+test('when it starts it asks for nothing outside this computer, not even the dictionary of the spellchecker', async ({ carpeta }) => {
+  // Chromium's own log: what it asks for by itself does not go through the session, where the app cuts the rest.
+  const log = join(carpeta, 'net.json')
+  const { app, ventana } = await lanzarApp([`--log-net-log=${log}`])
+  try {
+    await expect(ventana.locator('[data-sin-servicio="sin_proyecto"]')).toBeVisible({ timeout: 60_000 })
+  } finally {
+    await app.close()
+  }
+  const said = readFileSync(log, 'utf8')
+  expect(said).toContain('"logEventTypes"')
+  const outside = (said.match(/https?:\/\/[^"\\\s]+/g) ?? []).filter((u) => !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])([:/]|$)/.test(u))
+  expect([...new Set(outside)]).toEqual([])
+})
+
 test('el AppImage en una ruta con espacios y eñes, lanzado desde otra carpeta de trabajo, arranca su servicio y dibuja', async ({ carpeta }) => {
   test.skip(!EJECUTABLE!.endsWith('.AppImage'), 'solo para el AppImage')
   test.setTimeout(180_000)

@@ -240,9 +240,11 @@ the package (`pruebas/paquete/`); `--install-local` installs without administrat
   `talos doctor` with the .deb), the app opens no window: it is a terminal command (D-149). What is missing to run the
   tests (a Python with its libraries, a 416 MB download) is set up by `setup`, with permission:
   `install/README.md`.
-- Linux x86_64 only; no signing or automatic updates. The app asks for nothing outside 127.0.0.1; what is downloaded is
-  at build time, the first time (electron-builder: its tools from GitHub; see `LICENCIAS.md`). Without network and
-  without that cache, `empaquetar.sh` exits with 3 and says so.
+- Linux x86_64 only; no signing or automatic updates. With no accounts in it, the app only talks to 127.0.0.1 (a test
+  looks at its start; 8 minutes with a project open were measured by hand on 2026-12-24). With an account, it talks to its
+  provider: to check it, and while an agent works. What is downloaded is at build time, the first time (electron-builder:
+  its tools from GitHub; see `LICENCIAS.md`). Without network and without that cache, `empaquetar.sh` exits with 3 and says
+  so.
 - It does not open without Chromium's sandbox: launched with `--no-sandbox` (the AppImage launcher adds it if
   `unshare -Ur true` fails, as on Ubuntu 24.04 with AppArmor) or with another flag that removes or weakens it
   (`BANDERAS_SIN_AISLAMIENTO` in `electron/arranque.ts`), it exits with 1 and the warning (in a window if there is a

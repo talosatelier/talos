@@ -20,6 +20,8 @@ async function con(o: OpcionesPega, f: (a: Agentes, p: Pega, m: ReturnType<typeo
   a.iniciar()
   try {
     await hasta(() => a.estado.conexion !== 'conectando' && (a.estado.cuentas[0]?.sesion ?? null) !== null, 'conectar')
+    // The agents of the list are shown up to 50 ms after the connection is ready.
+    await hasta(() => a.estado.conexion !== 'lista' || a.estado.agentes.length >= (o.semilla?.length ?? 0), 'the agents of the list')
     await f(a, p, m)
   } finally {
     a.parar()

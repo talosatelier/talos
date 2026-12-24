@@ -159,16 +159,16 @@ test('the page cannot ask for another folder: only for the id of a notice', asyn
   }
 })
 
-test('another instance asks for an earlier one: the notice comes with its button, and the links the copy goes without are told', async ({ carpeta }) => {
+test('another instance asks for an earlier one: the notice comes with its button, and what is left to do by hand is told', async ({ carpeta }) => {
   test.setTimeout(180_000)
-  const b = await bench(carpeta, 'ok', { FAKE_LINKS: 'cad/lib a b c' })
+  const b = await bench(carpeta, 'ok', { FAKE_LINKS: 'cad/lib a b c', FAKE_LOADS: 'loads.json' })
   try {
     await saveDialog(b.app, 'offered')
     await lanzarSuelta(['--project', b.earlier, '--server', PEGA], { TALOS_APP_DATA: b.data })
     await expect(hoja(b.ventana).locator('[data-espacio-aviso]')).toContainText('versión anterior de TALOS', { timeout: 60_000 })
     await does(b.ventana, 'convert-copy').click()
     await esperarProyecto(b.ventana, b.copy)
-    await expect(hoja(b.ventana).locator('[data-espacio-aviso]')).toHaveText(`La copia está hecha, en ${b.copy}, menos 4 enlaces, que no se copian: cad/lib · a · b · y 1 más. Si le hacen falta, ponlos tú.`)
+    await expect(hoja(b.ventana).locator('[data-espacio-aviso]')).toHaveText(`La copia está hecha, en ${b.copy}, menos 4 enlaces, que no se copian: cad/lib · a · b · y 1 más. Si le hacen falta, ponlos tú. Antes de volver a pasar \`holds\`, repite \`simulate\` y copia su huella nueva en loads.json.`)
   } finally {
     await b.app.close()
   }
