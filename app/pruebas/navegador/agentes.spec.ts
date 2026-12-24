@@ -316,6 +316,49 @@ test('la conversación se lee entera y sigue lo nuevo; si la persona ha subido a
   await page.keyboard.press('Escape')
 })
 
+const REPLY = [
+  '## Tibia ready', '', 'New tibia (`parts/tibia.step`), **4 mm longer**. See [the guide](https://a.example/g).', '',
+  '| Check | Result |', '|---|--:|', '| `fits` | **to review** |', `| ${'a long name of a check '.repeat(12)} | 10.80 |`, '',
+  '1. Print it lying down', '2. Put the servo in', '   - with its two screws', '', '```', 'talos stages', '  **as written**', '```', '',
+  '<img src=x onerror="window.__in = 1"><b>not html</b>',
+].join('\n')
+
+test('what an agent writes is read with its format, whole or half written; it never becomes HTML, and the row above the box has it in plain words', async ({ page, abrir }) => {
+  await abrirCon(page, abrir, conUno())
+  await page.locator('[data-hace="abrir-conversacion"]').click()
+  const body = page.locator('[data-cuerpo-conversacion]')
+  // While it is being written: the table that has only begun is already one, and nothing is left with its marks.
+  await emitir(page, 0, { tipo: 'agente.texto_parcial', texto: REPLY.slice(0, REPLY.indexOf('| a long name')) })
+  const writing = body.locator('[data-escribiendo]')
+  await expect(writing.getByRole('heading', { name: 'Tibia ready' })).toBeVisible()
+  await expect(writing.getByRole('cell', { name: 'to review' })).toBeVisible()
+  await emitir(page, 0, { tipo: 'agente.texto', texto: REPLY })
+  await expect(writing).toHaveCount(0)
+  const reply = body.locator('.reply').last()
+  await expect(reply.locator('strong').first()).toHaveText('4 mm longer')
+  await expect(reply.locator('p code')).toHaveText('parts/tibia.step')
+  await expect(reply.getByRole('columnheader')).toHaveText(['Check', 'Result'])
+  expect(await reply.locator('td').nth(1).evaluate((e) => getComputedStyle(e).textAlign)).toBe('right')
+  await expect(reply.locator('ol > li')).toHaveCount(2)
+  await expect(reply.locator('ol ul > li')).toHaveText('with its two screws')
+  expect(await reply.locator('ol').evaluate((e) => getComputedStyle(e).listStyleType)).toBe('decimal')
+  await expect(reply.locator('pre')).toHaveText('talos stages\n  **as written**')
+  // A link is told, not pressed; and what looks like HTML is text.
+  await expect(reply).toContainText('the guide (https://a.example/g)')
+  await expect(reply.locator('a, img, b')).toHaveCount(0)
+  await expect(reply).toContainText('<b>not html</b>')
+  expect(await page.evaluate(() => (window as any).__in)).toBeUndefined()
+  // The table is wider than the conversation: the bar is its own.
+  const wide = (l: Locator) => l.evaluate((e) => e.scrollWidth > e.clientWidth)
+  expect(await wide(reply.locator('.reply__table'))).toBe(true)
+  expect(await wide(body)).toBe(false)
+  await page.keyboard.press('Escape')
+  const row = page.locator('[data-ultima]').first()
+  await expect(row).toContainText('talos stages')
+  await expect(row).not.toContainText('```')
+  await expect(row).not.toContainText('|')
+})
+
 test('con 5 000 eventos seguidos la ventana sigue respondiendo y la página no crece sin fin', async ({ page, abrir }) => {
   await abrirCon(page, abrir, conUno())
   // Que la pausa medida sea de esto y no de la GPU por software recién abierta la página (N-10).
