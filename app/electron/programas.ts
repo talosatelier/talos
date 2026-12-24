@@ -60,6 +60,13 @@ export function carpetaDeDatos(env: Entorno, home: string): string {
 }
 
 /**
+ * TALOS_DATA, for whoever starts `talos-mcp` or `talos` with a closed list of variables: without it they look in the usual folder and
+ * do not find what `talos setup` left in this one. Only when it is the one that the app uses (`carpetaDeDatos`).
+ */
+export const dataFolderVariable = (env: Entorno): Record<string, string> =>
+  env.TALOS_DATA && isAbsolute(env.TALOS_DATA) ? { TALOS_DATA: env.TALOS_DATA } : {}
+
+/**
  * Lo que dejó «talos setup» en la carpeta de datos de TALOS (`$TALOS_DATA`, `$XDG_DATA_HOME/talos` o `~/.local/share/talos`):
  * las rutas, las de `core/talos-instalacion/src/datos.rs`. null si no se ha preparado.
  */

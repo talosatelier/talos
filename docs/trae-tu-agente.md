@@ -12,7 +12,8 @@ you can give it the TALOS commands over MCP and keep seeing the result in the de
 3. Copy the block for your program and paste it where it says. Each block carries the documentation page it comes from.
 
 What it gives is the `talos-mcp` command for that project: `talos-mcp --root <project folder>`, with `TALOS_STATE` pointing to the
-same state folder as the desktop app (otherwise your agent's jobs would not show up in it). When packaged, it uses the copy that
+same state folder as the desktop app (otherwise your agent's jobs would not show up in it). If you opened the app with another data
+folder in `TALOS_DATA`, that goes in too (otherwise `talos-mcp` would not find what `setup` left there). When packaged, it uses the copy that
 `setup` leaves in `~/.local/share/talos/bin/talos-mcp`, because the AppImage's own copy moves every time it is opened. Without `setup`, it says so.
 
 | Program | Where it goes | Documentation (read on 20-12-2026) |
@@ -22,7 +23,7 @@ same state folder as the desktop app (otherwise your agent's jobs would not show
 | Codex | `[mcp_servers.talos]` in `~/.codex/config.toml` (or `codex mcp add`) | https://learn.chatgpt.com/docs/extend/mcp?surface=cli (formerly developers.openai.com/codex/mcp) |
 | Hermes Agent | `mcp_servers.talos` in `~/.hermes/config.yaml`; then `/reload mcp` | https://hermesagent.com/docs/user-guide/features/mcp (formerly hermes-agent.nousresearch.com) |
 | Grok Build (Cursor until 30-11-2026) | `mcpServers.talos` with `"type": "stdio"` in the project's `.cursor/mcp.json`: the name changed, the folder did not. Restart it and approve the server; in the terminal, open `grok` in the project folder and trust it (`grok --trust`) | https://docs.grok.com/build/agents-window/mcp (formerly cursor.com/docs/context/mcp, which now redirects there; read on 22-12-2026) |
-| Other | the command, with `TALOS_STATE` in its environment; stdio MCP server called `talos` | https://modelcontextprotocol.io/docs/develop/connect-local-servers |
+| Other | the command, with `TALOS_STATE` (and `TALOS_DATA`, if you use another data folder) in its environment; stdio MCP server called `talos` | https://modelcontextprotocol.io/docs/develop/connect-local-servers |
 
 ## What it does not cover
 

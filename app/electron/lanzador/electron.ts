@@ -13,7 +13,7 @@ import type { Respuesta } from '../../src/api/agentes.ts'
 import type { Cifrador } from './cuentas.ts'
 import { conexionParaFuera, ordenPreparar } from './conexion-mcp.ts'
 import { Lanzador } from './lanzador.ts'
-import { conDelante, enElPath, type Programas } from '../programas.ts'
+import { conDelante, dataFolderVariable, enElPath, type Programas } from '../programas.ts'
 import type { Orden } from './perfil.ts'
 
 export const CANAL_PETICIONES = 'talos:agentes'
@@ -106,11 +106,11 @@ export function registrarLanzador(g: Enganche): Lanzador {
       const { talosMcp, ejecutores, path } = g.programas()
       if (!talosMcp) return null
       const { estado } = g.proyecto()
-      return { orden: talosMcp, args: ejecutores ? ['--executors', ejecutores] : [], env: { PATH: conDelante(path, env.PATH), ...(estado ? { TALOS_STATE: estado } : {}) } }
+      return { orden: talosMcp, args: ejecutores ? ['--executors', ejecutores] : [], env: { PATH: conDelante(path, env.PATH), ...dataFolderVariable(env), ...(estado ? { TALOS_STATE: estado } : {}) } }
     },
     talos: () => {
       const { talos, ejecutores, path } = g.programas()
-      return { orden: talos !== null, env: { PATH: conDelante(path, env.PATH), ...(ejecutores ? { TALOS_EXECUTORS: ejecutores } : {}) } }
+      return { orden: talos !== null, env: { PATH: conDelante(path, env.PATH), ...dataFolderVariable(env), ...(ejecutores ? { TALOS_EXECUTORS: ejecutores } : {}) } }
     },
     socat: () => enElPath('socat', env.PATH) !== null,
     ...(env.APPIMAGE ? { preparar: ordenPreparar(env.APPIMAGE) } : {}),
