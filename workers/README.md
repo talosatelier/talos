@@ -1045,9 +1045,13 @@ conversion, and all of them are said at once.
 - **The names inside the servo's datasheet** (`servo_ids.py`: `plato_1` is now `output_1`) change in a datasheet called
   `XL330-M288-T` and in the screws of the assembly that go into a component with it. Those of any other datasheet are the person's.
 - **What does not go over**, said before starting and at the end: receipts and sign-offs, because they carry the fingerprints of the
-  files of before; the state folder; what was exported; the G-code gate's accepted findings; links.
+  files of before; the state folder; what was exported; the G-code gate's accepted findings; links. Of an export, only the files its
+  page lists and that are still as TALOS left them: what the person put or changed there goes over, and it is said.
 - **It is written** in a hidden folder next to the new one (`.talos-convert-…`), which takes its name when it is whole. If it
-  fails, is stopped or the disk fills up, nothing is left; after a SIGKILL that folder stays, and the next conversion there removes it.
+  fails, is stopped or the disk fills up, nothing is left. Before that change of name, every file of the copy is counted and its size
+  compared, and the project has to be as it was when it was read (`not_whole`).
+- **It deletes nothing that it has not just made.** After a SIGKILL its hidden folder stays; the next conversion there says so
+  (`leftover`) and the person deletes it: where the copy goes is a folder of theirs (D-383).
 
 With `--json`, one line at the end (`talos-convert/1`): `done`, `code` and `text` (null when all is well), `project`, `new_folder`, how
 many `converted`, `copied`, `receipts` and `sign_offs`, and three lists of `{code, path, text}`: `left_out`, `warnings`, `problems`.

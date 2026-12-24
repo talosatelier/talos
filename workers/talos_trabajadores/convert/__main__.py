@@ -29,13 +29,14 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from ..comun.demostracion import quitar, restos
+from ..comun.demostracion import quitar
 from .project import GATE, RECEIPTS, SCHEMA_OF, Names, Project, formats_at_root, is_project
 
 FORMAT = "talos-convert/1"
 MARK = "talos-convert"
+LEFTOVER = re.compile(rf"\.{MARK}-(\d+)-[a-z0-9_]{{8}}")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
-FAILED = ("incorrect_usage", "disk", "stopped", "internal")         # the others are a «it cannot be done»: 2, and not 3
+FAILED = ("incorrect_usage", "disk", "not_whole", "stopped", "internal")         # the others are a «it cannot be done»: 2, and not 3
 # What could move the terminal, paint it, start a line or show a text in another order.
 DISTURBS = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]")
 
@@ -119,15 +120,31 @@ def understood(p: Project) -> Cannot | None:
     return Cannot("not_understood", f"{'1 thing is' if n == 1 else f'{n} things are'} not understood, and nothing has been written:\n{some}")
 
 
+def leftovers(where: Path, project: Path) -> list:
+    """What conversions that were killed left in `where`. It is only told: `where` is a folder of the person, and there nothing is deleted
+    because of its name. A conversion in another container looks dead from here."""
+    try:
+        with os.scandir(where) as there:
+            names = sorted(x.name for x in there if x.is_dir(follow_symlinks=False))
+    except OSError:
+        return []
+    return [where / n for n in names if (m := LEFTOVER.fullmatch(n)) and where / n != project and not os.path.exists(f"/proc/{m[1]}")]
+
+
 def write(p: Project, new_folder: Path):
     where = new_folder.parent
     needed, free = p.bytes_to_write(), shutil.disk_usage(where).free
     if needed > free:
         raise Cannot("no_space", f"There is no room for the copy in {where}: it takes {needed / 1e6:.0f} MB and {free / 1e6:.0f} are free.")
-    restos(where, MARK)                                             # what was left by one that was killed
+    for x in leftovers(where.resolve(), p.source):
+        p.warn("leftover", str(x), "left by a conversion that was killed: nothing uses it, and it can be deleted")
     hidden = Path(tempfile.mkdtemp(prefix=f".{MARK}-{os.getpid()}-", dir=where))
     try:
         p.write(hidden)
+        if wrong := p.wrong(hidden):
+            more = f" and {len(wrong) - 6} more" if len(wrong) > 6 else ""
+            raise Cannot("not_whole", f"The copy is not the same as the project: {', '.join(wrong[:6])}{more}. Something has changed while it was "
+                                      "being made. Nothing has been left half done: try again.")
         os.chmod(hidden, p.source.stat().st_mode & 0o777 | 0o700)
         no_more_stops()                                             # from here, a change of name: it is done
         if os.path.lexists(new_folder):

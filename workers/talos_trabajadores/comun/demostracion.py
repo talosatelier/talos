@@ -117,7 +117,7 @@ def nueva(raiz: Path, nombre: str, marca: str):
     oculta = None
     try:
         todas.mkdir(exist_ok=True)
-        restos(todas, marca)
+        restos(todas, marca, oculta=True)
         oculta = Path(tempfile.mkdtemp(prefix=f".{marca}-{os.getpid()}-", dir=todas))
         os.chmod(oculta, 0o755)                                     # mkdtemp la hace solo del dueño
         yield todas, oculta
@@ -206,10 +206,13 @@ def apartar(escrita: Path, sitio: Path) -> str:
     return vieja.name
 
 
-def restos(carpeta: Path, marca: str):
-    """Fuera las carpetas a medias de procesos que ya no existen (los mataron sin avisar)."""
-    temporal = re.compile(rf"\.?{re.escape(marca)}-(\d+)-[A-Za-z0-9_]+")
-    for nombre in os.listdir(carpeta):
+def restos(carpeta: Path, marca: str, oculta: bool = False):
+    """Fuera las carpetas a medias de procesos que ya no existen (los mataron sin avisar). Only in folders of TALOS or in the temporary one,
+    and only a real folder with the exact name `mkdtemp` gives, with a dot if `oculta`: anything else may be of the person."""
+    temporal = re.compile(rf"{re.escape('.' if oculta else '')}{re.escape(marca)}-(\d+)-[a-z0-9_]{{8}}")
+    with os.scandir(carpeta) as dentro:
+        nombres = [x.name for x in dentro if x.is_dir(follow_symlinks=False)]
+    for nombre in nombres:
         m = temporal.fullmatch(nombre)
         if m and not os.path.exists(f"/proc/{m[1]}"):
             quitar(carpeta / nombre)

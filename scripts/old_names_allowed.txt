@@ -12,6 +12,7 @@ workers/pruebas/gcode_fino/test_rules_in_english.py | * | The notice about a fil
 docs/esquema.md scripts/README.md | motor | A job of the CI, by its name.
 scripts/informe_proyecto.py | bien mal pasa | Its own marks, and the styles of the page it writes.
 DECISIONS.md | orden ruta modelo plantilla motores | Names of the engine's tools, of the app's accounts and of the code.
+DECISIONS.md workers/pruebas/ficha/test_ficha.py | zonas tramo_libre_mm | Names from before that a datasheet must not have (D-382).
 
 core/talos-instalacion/src/datos.rs | DE-TALOS.txt ejecutores.json instalado.json | What the beta left in its data folder: only to know it is TALOS's and to delete it.
 core/talos/tests/instalar.rs | programa formato talos-instalado entorno ejecutores.json instalado.json DE-TALOS.txt | The data folder as the beta leaves it.

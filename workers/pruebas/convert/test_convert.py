@@ -222,8 +222,8 @@ class WhatIsSaid(Base):
             "recibos/muslo.medir.json": self.RECEIPT, "recibos/conjunto.aguanta.json": {**self.RECEIPT, "orden": "aguanta"},
             "recibos/suelto.medir.json": self.RECEIPT, "recibos/antiguos/x.json": self.RECEIPT,
             "recibos/muslo.se_imprime.json": {**self.RECEIPT, "formato": "talos-recibo-corto/1", "orden": "se_imprime"},
-            "aceptados.json": {"formato": "gcode_fino.aceptados 1"}, "conjunto_mjcf/exportado.json": {"formato": "talos-exportado/1"},
-            "conjunto_mjcf/robot.xml": "x", ".claude/skills/talos/SKILL.md": "x", ".claude/skills/mine/SKILL.md": "y",
+            "aceptados.json": {"formato": "gcode_fino.aceptados 1"}, "conjunto_mjcf/exportado.json": {"formato": "talos-exportado/1", "ficheros": [
+                {"ruta": "robot.xml", "bytes": 1, "sha256": hashlib.sha256(b"x").hexdigest()}]}, "conjunto_mjcf/robot.xml": "x", ".claude/skills/talos/SKILL.md": "x", ".claude/skills/mine/SKILL.md": "y",
             "cad/a.py": "open('piezas/a.step')\n", ".mcp.json": {"args": ["--raiz", "."]}})
 
     def test_the_json(self):
@@ -530,6 +530,58 @@ class Files(Base):
         *_, target = self.convert({"conjunto.json": ASSEMBLY, "piezas/A.step": "1", "piezas/a.step": "2"})
         self.assertEqual([(target / f"parts/{n}.step").read_text() for n in "Aa"], ["1", "2"])
 
+    @staticmethod
+    def exported(files: dict) -> dict:
+        """What the exporter leaves: its files, and the page that says which ones they are."""
+        rows = [{"ruta": p, "bytes": len(x.encode()), "sha256": hashlib.sha256(x.encode()).hexdigest()} for p, x in sorted(files.items())]
+        return {**files, "exportado.json": {"formato": "talos-exportado/1", "ficheros": rows}}
+
+    def left(self, out: str) -> tuple:
+        x = json.loads(out)
+        return [r["path"] for r in x["left_out"]], {r["path"]: r["text"] for r in x["warnings"] if r["code"] == "export"}
+
+    def test_of_an_export_only_what_talos_made_stays_behind(self):
+        whole = {f"exportado/a_mjcf/{k}": v for k, v in self.exported({"robot.xml": "x", "meshes/a.stl": "a"}).items()}
+        rc, out, _, _, there = self.convert({"conjunto.json": ASSEMBLY, **whole}, "--json")
+        self.assertEqual((rc, self.left(out)), (0, (["exportado/a_mjcf"], {})))
+        self.assertFalse((there / "exported").exists())
+
+    def test_what_the_person_put_or_changed_in_an_export_goes_over_and_is_told(self):
+        files = {f"exportado/a_mjcf_1/{k}": v for k, v in self.exported({"robot.xml": "x", "meshes/a.stl": "a", "meshes/b.stl": "b"}).items()}
+        files |= {"exportado/a_mjcf_1/robot.xml": "mine", "exportado/a_mjcf_1/notes/today.txt": "mine too"}
+        rc, out, _, _, there = self.convert({"conjunto.json": ASSEMBLY, **files}, "--json")
+        self.assertEqual(rc, 0, out)
+        left, told = self.left(out)
+        self.assertEqual((left, list(told)), (["exportado/a_mjcf_1"], ["exportado/a_mjcf_1"]))
+        self.assertIn("notes/today.txt, robot.xml", told["exportado/a_mjcf_1"])
+        self.assertEqual({p.relative_to(there).as_posix(): p.read_text() for p in (there / "exported").rglob("*") if p.is_file()},
+                         {"exported/a_mjcf_1/robot.xml": "mine", "exported/a_mjcf_1/notes/today.txt": "mine too"})
+
+    def test_an_export_saved_among_the_parts_does_not_take_them_with_it(self):
+        assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "piezas/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
+        for page in (self.exported({})["exportado.json"], {"formato": "talos-exportado/1"}, {"formato": "talos-exportado/1", "ficheros": [3]}):
+            with self.subTest(page):
+                rc, out, _, _, there = self.convert({"conjunto.json": assembly, "piezas/a.step": "a", "piezas/exportado.json": page}, "--json")
+                self.assertEqual((rc, self.left(out)[0]), (0, ["piezas/exportado.json"]), out)
+                self.assertEqual((there / "parts/a.step").read_text(), "a")
+
+    def test_a_part_that_is_named_and_stays_behind_is_told(self):
+        assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "exportado/x/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
+        files = {f"exportado/x/{k}": v for k, v in self.exported({"a.step": "a"}).items()}
+        rc, out, *_ = self.convert({"conjunto.json": assembly, **files}, "--json")
+        self.assertEqual(rc, 0, out)
+        self.assertIn(("missing", "exportado/x/a.step"), {(r["code"], r["path"]) for r in json.loads(out)["warnings"]})
+
+    def test_folders_keep_who_can_read_them(self):
+        source = write(self.tmp / "p", {"conjunto.json": ASSEMBLY, "piezas/mine/a.step": "a", "piezas/all/b.step": "b"})
+        (source / "empty").mkdir()
+        for name, mode in (("piezas/mine", 0o700), ("piezas/all", 0o755), ("empty", 0o700), ("piezas", 0o750)):
+            (source / name).chmod(mode)
+        rc, out, _ = run(source, self.tmp / "new", "--json")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual({n: (self.tmp / "new" / n).stat().st_mode & 0o777 for n in ("parts/mine", "parts/all", "empty", "parts")},
+                         {"parts/mine": 0o700, "parts/all": 0o755, "empty": 0o700, "parts": 0o750})
+
     def test_empty_folders_go_over(self):
         source = write(self.tmp / "p", {"conjunto.json": ASSEMBLY})
         (source / "piezas").mkdir()
@@ -656,13 +708,73 @@ class CutShort(Base):
                 self.assertEqual((p.returncode, json.loads(out)["code"]), (-number, "stopped"))
                 self.as_it_was()
 
-    def test_what_one_that_was_killed_left_is_removed_by_the_next(self):
+    def test_nothing_next_to_the_copy_is_deleted_whatever_its_name(self):
+        """Where the copy goes is a folder of the person. What one that was killed left there is told, and the person deletes it."""
         dead = subprocess.Popen(["true"])
         dead.wait()
-        write(self.tmp / f".talos-convert-{dead.pid}-abc", {"x": "x"})
-        write(self.tmp / f".talos-convert-{os.getpid()}-abc", {"x": "x"})
-        self.assertEqual(run(self.p, self.tmp / "new")[0], 0)
-        self.assertEqual(sorted(x.name for x in self.tmp.iterdir()), [f".talos-convert-{os.getpid()}-abc", "new", "p"])
+        left = f".talos-convert-{dead.pid}-abcd_123"
+        theirs = [f"talos-convert-{dead.pid}-notes", f"talos-convert-{dead.pid}-abcd_123", f".talos-convert-{dead.pid}-my_own_notes",
+                  f".talos-convert-{os.getpid()}-abcd_123"]
+        for n in (left, *theirs):
+            write(self.tmp / n, {"x": "x"})
+        os.symlink(self.p, self.tmp / f".talos-convert-{dead.pid}-abcd_124")
+        write(self.tmp, {f".talos-convert-{dead.pid}-abcd_125": "a file"})
+        there = sorted(self.tmp.iterdir())
+        was = [as_it_is(x) for x in there]
+        rc, out, _ = run(self.p, self.tmp / "new", "--json")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([as_it_is(x) for x in there if os.path.lexists(x)], was)
+        self.assertEqual([r["path"] for r in json.loads(out)["warnings"] if r["code"] == "leftover"], [str(self.tmp / left)])
+
+    def test_a_project_whose_name_looks_like_a_leftover_is_converted_and_stays(self):
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        for n, name in enumerate((f"talos-convert-{dead.pid}-knee", f".talos-convert-{dead.pid}-abcd_123")):
+            with self.subTest(name):
+                source = self.tmp / name
+                shutil.copytree(BEFORE, source)
+                was = as_it_is(source)
+                rc, out, err = run(source, self.tmp / f"new_{n}", "--json")
+                self.assertEqual((rc, json.loads(out)["done"]), (0, True), err)
+                self.assertEqual(as_it_is(source), was)
+                self.assertTrue((self.tmp / f"new_{n}" / "assembly.json").is_file())
+
+    def halfway(self, does):
+        """`does(hidden folder, file just copied)`, after the fifth file that is copied."""
+        real, calls = shutil.copy2, []
+
+        def copy(a, b):
+            real(a, b)
+            calls.append(a)
+            if len(calls) == 5:
+                does(next(self.tmp.glob(".talos-convert-*")), Path(b))
+        shutil.copy2 = copy
+        try:
+            rc, out, _ = run(self.p, self.tmp / "new", "--json")
+        finally:
+            shutil.copy2 = real
+        return rc, json.loads(out)
+
+    def test_if_the_copy_is_taken_away_halfway_it_is_not_given_as_done(self):
+        rc, x = self.halfway(lambda hidden, _: shutil.rmtree(hidden))
+        self.assertEqual((rc, x["done"], x["code"]), (3, False, "disk"), x)
+        self.as_it_was()
+
+    def test_what_is_missing_or_cut_in_the_copy_is_seen_before_giving_it_its_name(self):
+        for what, does in (("missing", lambda _, b: b.unlink()), ("cut", lambda _, b: b.write_bytes(b"x")),
+                           ("one more", lambda hidden, _: (hidden / "other").write_bytes(b"x"))):
+            with self.subTest(what):
+                rc, x = self.halfway(does)
+                self.assertEqual((rc, x["done"], x["code"]), (3, False, "not_whole"), x)
+                self.as_it_was()
+
+    def test_if_the_project_is_saved_meanwhile_the_copy_is_not_given_as_done(self):
+        part = self.p / "piezas/39.step"
+        rc, x = self.halfway(lambda *_: part.write_text("y" * 200_001))
+        self.assertEqual((rc, x["done"], x["code"]), (3, False, "not_whole"), x)
+        self.assertIn("piezas/39.step", x["text"])
+        self.assertEqual(part.read_text(), "y" * 200_001)
+        self.assertEqual(sorted(x.name for x in self.tmp.iterdir()), ["p"])
 
     def test_whoever_reads_goes_away(self):
         p = self.launch()

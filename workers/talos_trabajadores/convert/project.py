@@ -11,6 +11,7 @@ name or sentence the person wrote. A sign-off keeps its words and its fingerprin
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -272,6 +273,8 @@ class Project:
         self.source, self.names, self.problems = source, names, []
         self.new = {}                       # path in the source -> (new path, bytes, or None if it is copied as it is)
         self.empty = []                     # folders with nothing in them
+        self.folders = {}                   # path in the source -> who can read it
+        self.was = {}                       # path in the source -> its size and its date when it was read
         self.receipts, self.left_out, self.warnings, self.unsigned = [], [], [], []
         self.paths, self.converted, self.exports = [], set(), []
 
@@ -288,6 +291,8 @@ class Project:
     def read(self):
         files = []
         for folder, subfolders, inside in os.walk(self.source, onerror=_unreadable):
+            if Path(folder) != self.source:
+                self.folders[Path(folder).relative_to(self.source).as_posix()] = os.stat(folder).st_mode & 0o777
             for n in sorted(subfolders):
                 p = Path(folder, n)
                 rel = p.relative_to(self.source).as_posix()
@@ -307,19 +312,43 @@ class Project:
             rel = f.relative_to(self.source).as_posix()
             if f.is_symlink() or not f.is_file():
                 self.leave("link" if f.is_symlink() else "not_a_file", rel, "a link" if f.is_symlink() else "it is not a file")
-            elif f.suffix.lower() == ".json":
+                continue
+            self.was[rel] = self.now(rel)
+            if f.suffix.lower() == ".json":
                 self.json(rel, f)
             elif f.suffix.lower() == ".md":
                 self.page(rel, f)
             else:
                 self.new[rel] = (self.names.path(rel), None)
-        for rel in self.exports:
-            folder = rel.rpartition("/")[0]
-            for x in [x for x in self.new if folder and x.startswith(f"{folder}/")]:
-                del self.new[x]                                     # half an export is of no use: the whole folder stays behind
-            self.leave("export", folder or rel, "exported by TALOS: export it again")
+        for rel, x in self.exports:
+            self.export(rel, x)
         self.check_names()
         self.find_mentions()
+
+    def now(self, rel: str) -> tuple:
+        s = (self.source / rel).stat()
+        return s.st_size, s.st_mtime_ns
+
+    def export(self, page: str, x: dict):
+        """What TALOS exported stays behind, and only that: the files that `page` lists and that are still as it left them. Whatever the person
+        has put or changed there is not made again by exporting."""
+        folder = page.rpartition("/")[0]
+        inside = f"{folder}/" if folder else ""
+        rows = x.get(self.names.of("ficheros", "files"))
+        listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else {}
+        own = [r for r, sha in listed.items() if r in self.new and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha]
+        for r in own:
+            del self.new[r]
+            self.converted.discard(r)
+        self.leave("export", folder if own and folder else page, "exported by TALOS: export it again")
+        theirs = sorted(r[len(inside):] for r in self.new if r.startswith(inside)) if folder else []
+        if theirs and (own or not listed):
+            n = len(theirs)
+            more = f" and {n - 6} more" if n > 6 else ""
+            self.warn("export", folder, f"{'1 file' if n == 1 else f'{n} files'} here {'is' if n == 1 else 'are'} not as TALOS exported "
+                                        f"{'it' if n == 1 else 'them'}, or not of the export, and {'goes' if n == 1 else 'go'} over: "
+                                        f"{', '.join(theirs[:6])}{more}. Before exporting to a folder with this name, move "
+                                        f"{'it' if n == 1 else 'them'}")
 
     def json(self, rel: str, f: Path):
         raw = f.read_bytes()
@@ -343,7 +372,7 @@ class Project:
         if spanish in RECEIPTS:
             self.receipts.append((rel, x))
         elif spanish == EXPORT:
-            self.exports.append(rel)
+            self.exports.append((rel, x))
         elif spanish in GATE:
             self.leave("gcode_gate", rel, "of the check of the G-code: accept it or write it again after repeating `prints`")
         elif spanish in SCHEMA_OF:
@@ -510,6 +539,9 @@ class Project:
         receipts = {r for r, _ in self.receipts}
         for p in sorted({p for _, _, p in self.paths if p not in self.new and p not in receipts and not (self.source / p).exists()}):
             self.warn("missing", p, "it is named and it was not there before either")
+        behind = [x["path"] for x in self.left_out]
+        for p in sorted({p for _, _, p in self.paths if p not in self.new and any(p == b or p.startswith(f"{b}/") for b in behind)}):
+            self.warn("missing", p, "it is named and it stays behind: put it in the copy, or change what names it")
 
     # -------------------------------------------------------------------------------------------- output
     def bytes_to_write(self) -> int:
@@ -517,17 +549,38 @@ class Project:
 
     def write(self, to: Path):
         """Everything, in the folder `to`, which exists and is empty."""
+        def folder(path: PurePosixPath):
+            # One by one, and never `to`: with `parents=True`, if somebody takes it away halfway it would start again with what is left.
+            for x in [*reversed(path.parents), path]:
+                if x.parts:
+                    (to / x).mkdir(exist_ok=True)
         if self.receipts:
-            (to / self.names.path(self.names.of("recibos", "receipts"))).mkdir()               # where today's have to go
+            folder(PurePosixPath(self.names.path(self.names.of("recibos", "receipts"))))       # where today's have to go
         for rel in self.empty:
-            (to / self.names.path(rel)).mkdir(parents=True, exist_ok=True)
+            folder(PurePosixPath(self.names.path(rel)))
         for rel, (new, content) in self.new.items():
-            (to / new).parent.mkdir(parents=True, exist_ok=True)
+            folder(PurePosixPath(new).parent)
             if content is None:
                 shutil.copy2(self.source / rel, to / new)
             else:
                 (to / new).write_bytes(content)
                 shutil.copystat(self.source / rel, to / new)
+        for rel, mode in self.folders.items():
+            if (there := to / self.names.path(rel)).is_dir():
+                there.chmod(mode | 0o700)
+
+    def wrong(self, to: Path) -> list:
+        """What is in the copy and should not be, what is missing or cut, and what has changed in the project since it was read."""
+        there = {f.relative_to(to).as_posix(): f.lstat().st_size for f in to.rglob("*") if not f.is_dir() or f.is_symlink()}
+        should = {new: (rel, len(content) if content is not None else self.was[rel][0]) for rel, (new, content) in self.new.items()}
+        out = sorted(set(there) - set(should)) + [rel for new, (rel, size) in should.items() if there.get(new) != size]
+        for rel in self.new:
+            try:
+                if self.now(rel) != self.was[rel]:
+                    out.append(rel)
+            except FileNotFoundError:
+                out.append(rel)
+        return list(dict.fromkeys(out))
 
     def to_repeat(self) -> list:
         """[(receipt of before, the order that makes it again, or why there is none)], in the order they are run; without the ones put aside."""
