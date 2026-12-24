@@ -124,6 +124,30 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .conversacion__abajo { position: absolute; bottom: var(--esp-3); left: 50%; transform: translateX(-50%); box-shadow: var(--sombra-flotante); }
 .texto-llano { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mensaje--nota { font-size: var(--letra-mini); color: var(--tinta-3); }
+/* What an agent writes, with its format (Reply.tsx, D-388). */
+.reply { --reply-code: color-mix(in srgb, var(--tinta) 7%, transparent); overflow-wrap: anywhere; }
+.reply p, .reply ul, .reply ol, .reply blockquote, .reply__heading, .reply__code, .reply__table { margin: 0 0 var(--esp-2); }
+.reply :is(p, ul, ol, blockquote, .reply__heading, .reply__code, .reply__table):last-child { margin-bottom: 0; }
+.reply p { white-space: pre-wrap; }
+.reply strong, .reply__heading, .reply th { font-weight: var(--peso-fuerte); color: var(--tinta); }
+.reply > * + .reply__heading { margin-top: var(--esp-3); }
+.reply ul, .reply ol { padding-left: 1.4em; }
+.reply ul { list-style: disc; }
+.reply ol { list-style: decimal; }
+.reply li { margin: 0 0 var(--esp-05); }
+.reply li > p { margin-bottom: var(--esp-05); }
+.reply li::marker { color: var(--tinta-3); }
+.reply code { padding: 0.05em 0.3em; border-radius: var(--radio-control); background: var(--reply-code); font-family: var(--letra-mono); font-size: 0.88em; }
+.reply__code { padding: var(--esp-15) var(--esp-2); max-height: 18rem; overflow: auto; border-radius: var(--radio-caja); background: var(--reply-code);
+  font: var(--peso-normal) var(--letra-mini) / 1.5 var(--letra-mono); color: var(--tinta-2); white-space: pre-wrap; }
+.reply blockquote { padding-left: var(--esp-2); border-left: 2px solid var(--raya); color: var(--tinta-2); }
+.reply hr { margin: var(--esp-3) 0; border: 0; border-top: 1px solid var(--raya-suave); }
+/* A wide table scrolls by itself, and its words are not broken: the conversation never gets a bar at the bottom. */
+.reply__table { overflow-x: auto; }
+.reply table { border-collapse: collapse; font-size: var(--letra-peq); overflow-wrap: normal; }
+.reply th, .reply td { padding: var(--esp-1) var(--esp-3) var(--esp-1) 0; border-bottom: 1px solid var(--raya-suave); text-align: left; vertical-align: top; }
+.reply [data-align="right"] { text-align: right; }
+.reply [data-align="center"] { text-align: center; }
 .mensaje--error { display: flex; align-items: flex-start; gap: var(--esp-15); padding: var(--esp-15) var(--esp-2); border-left: 2px solid var(--acento); background: var(--fondo-suave); font-size: var(--letra-peq); line-height: var(--interlineado-peq); color: var(--tinta-2); }
 .mensaje--error .icono { flex: 0 0 auto; margin-top: 0.1rem; color: var(--acento-texto); }
 .mensaje--error b { font-weight: var(--peso-fuerte); color: var(--tinta); }

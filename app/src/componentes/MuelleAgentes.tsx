@@ -4,11 +4,13 @@ import { ElegirCarpeta, nombreDelProyecto } from '../ajustes/ElegirCarpeta.tsx'
 import { A_LA_VEZ, aLaVista, comoSalenLosHooks, lineaDeHerramienta, leerTopes, nombreLibre, POR_BLOQUE, porcentajeDeUso, shortProblem, textoDeLleno, TOPES_MAXIMOS, type Linea, type TopesEscritos } from '../dominio/agentes.ts'
 import { Hace, IconoDeEstado, palabras, textoDeGasto, urge, useAgentes } from './ColumnaAgentes.tsx'
 import { IconoAbajo, IconoAviso, IconoCerrar, IconoDerecha, IconoEnviar, IconoMas, IconoMicro } from './iconos.tsx'
+import { Reply } from './Reply.tsx'
 import { TarjetaPendiente } from './TarjetaPendiente.tsx'
 import { HARA, Luego } from './Apagado.tsx'
 import { Info, type InfoRow } from './Info.tsx'
 import { irACuentas } from '../cuentas/cuentas.ts'
 import { BandejaDeFotos, FotosMandadas, useFotos } from './VentanaFotos.tsx'
+import { plainText } from '../dominio/markdown.ts'
 import { miles, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { useIdioma } from '../idioma/react.ts'
 
@@ -57,7 +59,7 @@ function UnaLinea({ agentes, sesion, l }: { agentes: Agentes; sesion: string; l:
           {l.fotos > 0 && l.adjuntas.length === 0 && <div className="mensaje__quien">{t('muelle.conFotos', { n: l.fotos })}</div>}
         </div>
       )
-    case 'agente': return <div className="mensaje"><div className="texto-llano">{l.texto}</div>{l.cortado && <div className="mensaje__quien">{t('muelle.seCorto')}</div>}</div>
+    case 'agente': return <div className="mensaje"><Reply text={l.texto} />{l.cortado && <div className="mensaje__quien">{t('muelle.seCorto')}</div>}</div>
     case 'herramienta': return <Herramienta l={l} />
     case 'error': return <div className="mensaje mensaje--error" data-codigo={l.codigo}><IconoAviso /><span className="texto-llano"><b>{t(COMO_SE_LLAMA.get(l.codigo) ?? 'muelle.error')}.</b> {l.texto}</span></div>
     case 'nota': return <div className="mensaje mensaje--nota texto-llano">{l.texto}</div>
@@ -126,7 +128,7 @@ function Conversacion({ agentes, v, alCerrar }: { agentes: Agentes; v: AgenteVis
         )}
         {v.historial === 'cargando' && <p className="mensaje mensaje--nota">{t('muelle.leyendoAnterior')}</p>}
         {bloques}
-        {v.escribiendo !== '' && <div className="mensaje" data-escribiendo><div className="texto-llano">{v.escribiendo}</div></div>}
+        {v.escribiendo !== '' && <div className="mensaje" data-escribiendo><Reply text={v.escribiendo} /></div>}
         {v.historial === 'error' && (
           <div className="mensaje mensaje--nota" data-error-historial>{t('muelle.noLeido', { error: v.errorHistorial ?? '' })}<button type="button" className="boton boton--texto" onClick={() => agentes.releerHistorial(v.sesion)} data-hace="releer-historial">{t('muelle.volverIntentar')}</button></div>
         )}
@@ -136,6 +138,10 @@ function Conversacion({ agentes, v, alCerrar }: { agentes: Agentes; v: AgenteVis
     </section>
   )
 }
+
+/** What one line shows of a reply, without its format: how it ends while it is being written, how it begins once it is whole. Only that part is
+    read: it is painted again with every word that comes in. */
+const inOneLine = (v: AgenteVista): string => (v.escribiendo !== '' ? plainText(v.escribiendo.slice(-2000)).slice(-400) : plainText((v.ultima?.texto ?? '').slice(0, 2000)).slice(0, 400))
 
 /** Lo último de cada agente, encima de la caja. */
 function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; alAbrir: () => void }): ReactElement | null {
@@ -155,7 +161,7 @@ function Ultimas({ agentes, e, alAbrir }: { agentes: Agentes; e: EstadoAgentes; 
       {vistas && con.slice(0, FILAS_PLEGADA).map((v) => (
         <button key={v.sesion} type="button" className="pila-estado__fila" onClick={abrir(v.sesion)} data-hace="abrir-conversacion-de" data-ultima={v.sesion}>
           <span className="pila-estado__quien"><span className={`agente__icono${urge(v) ? ' agente__guia--urge' : ''}`}><IconoDeEstado v={v} /></span><span className="recortar">{v.nombre}</span></span>
-          <span className="pila-estado__texto">{(v.escribiendo || v.ultima?.texto || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')).slice(-400).replace(/\s+/g, ' ')}</span>
+          <span className="pila-estado__texto">{inOneLine(v) || t(v.historial === 'cargando' ? 'muelle.leyendo' : 'muelle.aunNada')}</span>
           {v.ultima && v.escribiendo === '' && <span className="pila-estado__hora"><Hace t={v.ultima.t} /></span>}
         </button>
       ))}

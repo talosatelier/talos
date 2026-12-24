@@ -251,7 +251,7 @@ export class Conversacion {
         return
       }
       case 'permiso.pedido':
-        this.pedidos.set(e.peticion, t('agentes.permisoPara', { herramienta: e.herramienta }))
+        this.pedidos.set(e.peticion, t('agentes.permisoPara', { action: actionOf(e.herramienta) }))
         return
       case 'pregunta.pedida':
         this.preguntas.set(e.peticion, e.preguntas)
@@ -262,7 +262,7 @@ export class Conversacion {
         return
       case 'agente.fin_respuesta':
         this.cortar()
-        if (e.negados.length > 0) this.nota(t('agentes.noSeLeDejo', { lista: [...new Set(e.negados)].join(', ') }), e.t)
+        if (e.negados.length > 0) this.nota(t('agentes.noSeLeDejo', { lista: [...new Set(e.negados.map(actionOf))].join(', ') }), e.t)
         return
       case 'agente.contexto':
         this.contexto = { usado: e.usado, maximo: e.maximo }
@@ -370,8 +370,8 @@ export function describirPermiso(herramienta: string, entrada: string, recortada
   const campoOrden = ORDEN_DE_TERMINAL.get(herramienta)
   const terminal = campoOrden !== undefined
   const escribe = ESCRIBEN.get(herramienta)
-  const titulo = terminal ? t('agentes.quiere.terminal') : escribe ? t(escribe.titulo) : t('agentes.quiere.usar', { h: aLaVista(herramienta) })
-  const enSesion = terminal ? t('agentes.sesion.terminal') : escribe ? t(escribe.enSesion) : t('agentes.sesion.usar', { h: aLaVista(herramienta) })
+  const titulo = terminal ? t('agentes.quiere.terminal') : escribe ? t(escribe.titulo) : t('agentes.quiere.usar', { action: actionOf(herramienta) })
+  const enSesion = terminal ? t('agentes.sesion.terminal') : escribe ? t(escribe.enSesion) : t('agentes.sesion.usar', { action: actionOf(herramienta) })
   const o = recortada ? null : comoObjeto(entrada)
   const partes: PermisoDescrito['partes'] = []
   let dice: string | null = null
@@ -626,6 +626,16 @@ export function hace(ms: number): string {
 const VERBOS = new Map<string, ClaveSimple>([['Bash', 'agentes.verbo.terminal'], ['Read', 'agentes.verbo.lee'], ['Write', 'agentes.verbo.escribe'], ['Edit', 'agentes.verbo.cambia'], ['NotebookEdit', 'agentes.verbo.cambia'], ['Glob', 'agentes.verbo.busca'], ['Grep', 'agentes.verbo.busca'], ['Skill', 'agentes.verbo.habilidad'], ['AskUserQuestion', 'agentes.verbo.pregunta'],
   // Las del motor de TALOS (D-233).
   ['terminal', 'agentes.verbo.terminal'], ['leer', 'agentes.verbo.lee'], ['listar', 'agentes.verbo.mira'], ['buscar', 'agentes.verbo.busca'], ['escribir', 'agentes.verbo.escribe'], ['editar', 'agentes.verbo.cambia'], ['ver_imagen', 'agentes.verbo.mira']])
+/** What each tool does, as an action («write a file»): its own name is internal, and it is not said to the person. */
+const ACTIONS = new Map<string, ClaveSimple>([
+  ['Bash', 'agents.action.terminal'], ['Read', 'agents.action.read'], ['Write', 'agents.action.write'], ['Edit', 'agents.action.change'], ['NotebookEdit', 'agents.action.notebook'], ['Glob', 'agents.action.search'], ['Grep', 'agents.action.search'],
+  // Those of the TALOS engine (D-233).
+  ['terminal', 'agents.action.terminal'], ['leer', 'agents.action.read'], ['listar', 'agents.action.list'], ['buscar', 'agents.action.search'], ['escribir', 'agents.action.write'], ['editar', 'agents.action.change'], ['ver_imagen', 'agents.action.image']])
+/** One that is not known, or of another program, is said by its name. */
+export function actionOf(tool: string): string {
+  const key = ACTIONS.get(tool)
+  return key ? t(key) : t('agents.action.use', { tool: aLaVista(tool) })
+}
 const LO_QUE_IMPORTA = ['command', 'orden', 'file_path', 'notebook_path', 'ruta', 'pattern', 'patron', 'skill', 'part', 'assembly', 'path']
 
 /** Una herramienta en una línea: qué hace y con qué. */

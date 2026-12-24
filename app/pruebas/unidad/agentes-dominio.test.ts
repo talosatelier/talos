@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Evento } from '../../src/api/agentes.ts'
 import {
-  aLaVista, comoSalenLosHooks, Conversacion, describirPermiso, duracion, duracionBreve, estadoEnPalabras, hace, leerCuentas, leerEvento, leerHistorial, leerListado, leerTopes, leerUso, shortProblem,
+  actionOf, aLaVista, comoSalenLosHooks, Conversacion, describirPermiso, duracion, duracionBreve, estadoEnPalabras, hace, leerCuentas, leerEvento, leerHistorial, leerListado, leerTopes, leerUso, shortProblem,
   lineaDeHerramienta, nombreLibre, OrdenDeEventos, porcentajeDeUso, preguntasDeEntrada, TOPES_DE_LA_CAJA, TOPES_MAXIMOS, trasResponder, usd,
 } from '../../src/dominio/agentes.ts'
+import { DEFINICIONES } from '../../electron/motor/herramientas.ts'
 
 const A = 'ag_0123456789abcdef'
 const S = '00000000-0000-4000-8000-000000000001'
@@ -103,6 +104,17 @@ test('si la respuesta se corta, lo que llevaba escrito se queda y se marca como 
   assert.equal(c.escribiendo, '')
   assert.equal(c.lineas.at(-1)?.clase, 'nota')
   assert.equal(c.desde, null)
+})
+
+test('what a tool does is said in words, not with its internal name', () => {
+  const c = new Conversacion()
+  c.aplicar(ev(1, { tipo: 'permiso.pedido', peticion: 'p', herramienta: 'escribir', entrada: '{}', recortada: false }))
+  c.aplicar(ev(2, { tipo: 'permiso.retirado', peticion: 'p', motivo: 'Contestado: sí.' }))
+  c.aplicar(ev(3, { tipo: 'agente.fin_respuesta', como: 'bien', negados: ['escribir', 'Write', 'terminal', 'mcp__otro__borrar'], coste_estimado_usd: null, tokens: null }))
+  assert.deepEqual(c.lineas.map((l) => l.clase === 'nota' && l.texto), ['Permiso para escribir un fichero. Contestado: sí.', 'No se le dejó: escribir un fichero, ejecutar una orden de terminal, usar «mcp__otro__borrar».'])
+  assert.equal(describirPermiso('leer', '{"ruta":"a"}', false).titulo, 'Quiere leer un fichero')
+  // Every tool of the engine has its words.
+  for (const tool of Object.keys(DEFINICIONES)) assert.doesNotMatch(actionOf(tool), /«/, tool)
 })
 
 test('un mensaje apilado a mitad de respuesta no corta lo que está escribiendo ni reinicia el reloj', () => {
