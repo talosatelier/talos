@@ -172,6 +172,22 @@ Starting a separate program, following its lines and stopping it with everything
 and for exporting: `electron/programa-aparte.ts`, and its channel with the page in `electron/programa-aparte-canal.ts`.
 Each one adds what is its own (`simulador.ts`, `exportador.ts`).
 
+## Machining
+
+«Machining», in the left column, takes the place of the viewer: seven steps, from the part to the files. The page
+(`src/machining/`) asks and shows; everything is worked out by `python -m talos_trabajadores.machining`, started and stopped
+by `electron/machining.ts` like the programs above. Contract: `contracts/machining/README.md`; where the cutting figures come
+from: `docs/machining/cutting-data.md`.
+
+- The person's machine, tools and work holding are kept in the data of the app; each plan, in `machining/<id>/` of the
+  project, with its G-code, its process sheet and its simulation.
+- The files are shown when the safety list is ticked, and only if the plan in sight is still the one on the disk and its
+  part has not changed since (`filesHeld` in `store.ts`; the program checks it again before giving them).
+- With an error, of the simulation or of the plan, there is no G-code: it says why, with the way to the step.
+- CAMotics, if it is installed, gives a second opinion on the material that is left. It is a separate program (GPL): TALOS
+  runs it and does not include it.
+- Nothing here is green nor says «passes» (D-391), and TALOS sends nothing to the machine.
+
 ## Packaging and installing
 
 ```bash
@@ -347,9 +363,9 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 
 - Without the agents bridge (`window.talosAgentes`) there are no agents: the left column and the input box are greyed
   out and say what is wrong. Choosing an agent's role, instructions and skills is not possible with it either.
-- Except for generating simulations (and first repeating their stale tests) and exporting, the desktop app changes
-  nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
-  sent (D-190); the notes, in the app's data (D-194).
+- Except for generating simulations (and first repeating their stale tests), exporting and making machining plans, the
+  desktop app changes nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the
+  project when it is sent (D-190); the notes, in the app's data (D-194).
 - More than two agents at once: still to do (D-160 says what is missing).
 - The cap of an agent already launched cannot be changed (contract `AGENTES.md` §4): it is chosen before sending.
 - It does not draw STEP: a part is only seen if the service gives its STL mesh (if not, it comes out under «No mesh» with
