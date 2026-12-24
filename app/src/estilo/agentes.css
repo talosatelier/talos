@@ -113,7 +113,7 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .texto-llano { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mensaje--nota { font-size: var(--letra-mini); color: var(--tinta-3); }
 /* What an agent writes, with its format (Reply.tsx, D-388). */
-.reply { overflow-wrap: anywhere; }
+.reply { --reply-code: color-mix(in srgb, var(--tinta) 7%, transparent); overflow-wrap: anywhere; }
 .reply p, .reply ul, .reply ol, .reply blockquote, .reply__heading, .reply__code, .reply__table { margin: 0 0 var(--esp-2); }
 .reply :is(p, ul, ol, blockquote, .reply__heading, .reply__code, .reply__table):last-child { margin-bottom: 0; }
 .reply p { white-space: pre-wrap; }
@@ -125,8 +125,8 @@ button.pila-estado__fila { width: 100%; border: 0; background: transparent; text
 .reply li { margin: 0 0 var(--esp-05); }
 .reply li > p { margin-bottom: var(--esp-05); }
 .reply li::marker { color: var(--tinta-3); }
-.reply code { padding: 0.05em 0.3em; border-radius: var(--radio-control); background: var(--fondo-suave); font-family: var(--letra-mono); font-size: 0.88em; }
-.reply__code { padding: var(--esp-15) var(--esp-2); max-height: 18rem; overflow: auto; border-radius: var(--radio-caja); background: var(--fondo-suave);
+.reply code { padding: 0.05em 0.3em; border-radius: var(--radio-control); background: var(--reply-code); font-family: var(--letra-mono); font-size: 0.88em; }
+.reply__code { padding: var(--esp-15) var(--esp-2); max-height: 18rem; overflow: auto; border-radius: var(--radio-caja); background: var(--reply-code);
   font: var(--peso-normal) var(--letra-mini) / 1.5 var(--letra-mono); color: var(--tinta-2); white-space: pre-wrap; }
 .reply blockquote { padding-left: var(--esp-2); border-left: 2px solid var(--raya); color: var(--tinta-2); }
 .reply hr { margin: var(--esp-3) 0; border: 0; border-top: 1px solid var(--raya-suave); }

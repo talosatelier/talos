@@ -318,7 +318,7 @@ test('la conversación se lee entera y sigue lo nuevo; si la persona ha subido a
 
 const REPLY = [
   '## Tibia ready', '', 'New tibia (`parts/tibia.step`), **4 mm longer**. See [the guide](https://a.example/g).', '',
-  '| Check | Result |', '|---|--:|', '| `fits` | **to review** |', `| ${'a long name of a check '.repeat(12)} | 10.80 |`, '',
+  '| Check | Result |', '|---|--:|', '| `fits` | **to review** |', `| parts/${'a_long_name_'.repeat(20)}.step | 10.80 |`, '',
   '1. Print it lying down', '2. Put the servo in', '   - with its two screws', '', '```', 'talos stages', '  **as written**', '```', '',
   '<img src=x onerror="window.__in = 1"><b>not html</b>',
 ].join('\n')
@@ -328,7 +328,7 @@ test('what an agent writes is read with its format, whole or half written; it ne
   await page.locator('[data-hace="abrir-conversacion"]').click()
   const body = page.locator('[data-cuerpo-conversacion]')
   // While it is being written: the table that has only begun is already one, and nothing is left with its marks.
-  await emitir(page, 0, { tipo: 'agente.texto_parcial', texto: REPLY.slice(0, REPLY.indexOf('| a long name')) })
+  await emitir(page, 0, { tipo: 'agente.texto_parcial', texto: REPLY.slice(0, REPLY.indexOf('| parts/a_long')) })
   const writing = body.locator('[data-escribiendo]')
   await expect(writing.getByRole('heading', { name: 'Tibia ready' })).toBeVisible()
   await expect(writing.getByRole('cell', { name: 'to review' })).toBeVisible()
