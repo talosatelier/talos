@@ -61,10 +61,12 @@ Besides `text`, in English, a `failure` may carry `texts` (Text, both languages)
 
 Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, `leftover`, `shank_hit` (or its holder),
 `fixture_hit`, `too_deep`, `out_of_travel`, `plunge` (also more steeply than the ramp of the plan, and a tap or a reamer without its hole),
-`falls_fast`, `deeper_than_ap` (a pass cuts deeper than the `ap_mm` of its step), `grip_gone` (a jaw or a clamp has nothing left to hold),
+`falls_fast`, `over_feed` (faster than its step says), `deeper_than_ap` (a pass cuts deeper than the `ap_mm` of its step), `wider_than_ae`
+(it takes off many times what `ap_mm` by `ae_mm` is), `long_peck` (the drill goes in further than `peck_mm` without coming out), `no_pecks`
+(it goes deep in one go), `hole_closed` (what goes right through is left closed), `fit_missed` (a hole is left outside the limits of its fit), `grip_gone` (a jaw or a clamp has nothing left to hold),
 `loose_piece`, `stock_differs`, `tabs_left`, `shank_unknown`, `holder_unknown`; from the toolpaths, what they leave undone and why: `not_reached`, `not_cut`, `no_way_in`, `held_below`, `not_through`, `not_spotted`, `cone_left`, `clamp_in_the_way`,
-`something_in_the_way`, `nothing_to_cut`, `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
-`gcode_differs` and those of the linter. The window shows their text and never decides by a code it does not know: it goes by `level`.
+`something_in_the_way`, `nothing_to_cut` (a `warning` if it comes of a value set by hand), `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
+`gcode_differs` and those of the linter; and, of the part itself, `mesh_differs` (the mesh it works with is not the part). The window shows their text and never decides by a code it does not know: it goes by `level`.
 
 A plan whose simulation finds errors **is done** (`done`): it is shown, with `gcode.blocked` saying why and no G-code file. So is one
 with a notice of level `error`, of the plan or of a step: what the simulation of the material does not see, such as being held by a thin
@@ -82,7 +84,8 @@ that it is not known.
 Codes of the `notices` of a step: `over_power` (a `warning` if it asks for more than the spindle gives at that speed without stopping, an
 `error` if for more than it gives for a moment), `spindle_unknown` (no power was given: nobody has checked it), `slow_for_its_feed` (the
 machine cannot feed as fast as the published speed asks for, and so it turns slower), `small_dimple` (a narrower spot than usual, for lack of power), `tap_runs_on` (the tap goes on past its Z until the
-spindle turns back), `dangerous_value` (a value set by hand, outside what is published).
+spindle turns back), `dangerous_value` (a value set by hand, outside what is published; an `error` if it would break the tool), `leave_not_used` (a value set by
+hand that no later step could take off), `mill_instead` (what would open a hole that the spindle cannot drill).
 
 The second opinion runs the `camsim` of CAMotics: that of the variable `TALOS_CAMSIM` or, without it, the one in the `PATH`.
 
