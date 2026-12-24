@@ -243,6 +243,11 @@ class WhatIsSaid(Base):
             ("missing", "recibos/conjunto.simula.json"), ("missing", "recibos/tibia.medir.json"), ("missing", "recibos/tibia.se_imprime.json")})
         self.assertTrue(all(r["text"] for r in x["left_out"] + x["warnings"]))
         self.assertEqual([r["new_path"] for r in x["warnings"] if r["code"] == "loads"], ["loads.json"])
+        # Whoever goes back has a TALOS that only knows the commands of before.
+        rc, out, _ = run(there, self.tmp / "back", "--json", "--undo")
+        for told, commands in ((x, ("simulate", "holds")), (json.loads(out), ("simula", "aguanta"))):
+            text = [r["text"] for r in told["warnings"] if r["code"] == "loads"]
+            self.assertEqual((len(text), re.findall(r"`(\w+)`", text[0])), (1, [*commands]))
         self.assertEqual(sum(1 for f in there.rglob("*") if f.is_file()), x["converted"] + x["copied"])
         for gone in ("aceptados.json", "conjunto_mjcf", ".claude/skills/talos", "link"):
             self.assertFalse(os.path.lexists(there / gone), gone)

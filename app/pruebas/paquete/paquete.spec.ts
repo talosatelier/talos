@@ -588,7 +588,7 @@ test('el aislamiento de Chromium está activo en el paquete: la página corre co
   }
 })
 
-test('it asks for nothing outside this computer, not even the dictionary of the spellchecker', async ({ carpeta }) => {
+test('when it starts it asks for nothing outside this computer, not even the dictionary of the spellchecker', async ({ carpeta }) => {
   // Chromium's own log: what it asks for by itself does not go through the session, where the app cuts the rest.
   const log = join(carpeta, 'net.json')
   const { app, ventana } = await lanzarApp([`--log-net-log=${log}`])

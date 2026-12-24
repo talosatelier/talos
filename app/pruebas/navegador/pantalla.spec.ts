@@ -1,7 +1,7 @@
 // La página en un navegador de verdad (Chromium) contra el servidor de pega y un proyecto sintético.
 import type { Page } from '@playwright/test'
 import { cambiarSimula } from '../proyecto-sintetico.mjs'
-import { abrirLista, esperarDibujo, expect, test } from './ayuda.ts'
+import { abrirLista, esperarDibujo, expect, pulsarSimulacion, test, trasPrimeraImagen } from './ayuda.ts'
 
 type V = { x: number; y: number } | null
 
@@ -43,11 +43,24 @@ test('abre el conjunto: se ven las piezas, lo comprado y los tornillos; lo que n
   await expect(page.locator('[data-apartado="agentes"]')).toContainText('la parte de TALOS que lanza a los agentes no ha arrancado')
 })
 
-test('if the graphics process starts again, the viewer comes back the same, without touching anything', async ({ page, abrir }) => {
+const WITH: [string, (page: Page) => Promise<void>][] = [
+  ['a part chosen', async (page) => {
+    await pulsarEnLienzo(page, (await punto(page, 'base'))!)
+    await expect.poll(() => elegidoEnVisor(page)).toBe('base')
+  }],
+  ['a section', async (page) => {
+    await page.getByRole('button', { name: 'Cortar con un plano perpendicular a Z' }).click()
+    await expect(page.getByRole('slider', { name: 'Posición del corte' })).toBeEnabled()
+  }],
+  ['a simulation open', async (page) => {
+    await pulsarSimulacion(page, 'tapa_tal_cual')
+    await expect.poll(() => page.evaluate(() => (window as any).__talosPruebas.visor.simulacionAbierta()?.id ?? null), { timeout: 30_000 }).toBe('tapa_tal_cual')
+  }],
+]
+for (const [what, prepare] of WITH) test(`if the graphics process starts again, the viewer comes back the same, without touching anything: with ${what}`, async ({ page, abrir }) => {
   await abrir(page)
-  await esperarDibujo(page)
-  await pulsarEnLienzo(page, (await punto(page, 'base'))!)
-  await expect.poll(() => elegidoEnVisor(page)).toBe('base')
+  await trasPrimeraImagen(page)
+  await prepare(page)
   await page.mouse.move(2, 2)
   // One drawing and one reading of the whole canvas: drawn by software, one per point does not fit in the time of a test.
   const colors = () => page.evaluate(() => {
