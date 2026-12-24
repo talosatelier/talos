@@ -156,8 +156,8 @@ jobs:
         run: bash workers/probar.sh --without-machining
 
   # The tests of machining, apart: with them, «Core and checks» would go over its limit. It took 58 min 33 s on 24-12-2026, and these take
-  # 19 min 36 s one after another, tied to two cores of a laptop, which on GitHub is about 37 (estimated). By files, as many at once as
-  # cores, 14 min 52 s with the same two cores: about 28 on GitHub (estimated), and two runs can differ by up to 40 %.
+  # 19 min 36 s one after another, tied to two cores of a laptop, which on GitHub is about 37 (estimated). By files, two at
+  # once, 14 min 52 s with the same two cores: about 28 on GitHub (estimated), and two runs can differ by up to 40 %.
   # What `motor` leaves out, this runs: scripts/pruebas/test_ci_que_correr.py checks that the two go together.
   # It is not one of the checks that `main` requires by name: whoever merges has to look at it.
   machining:
