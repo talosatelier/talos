@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { comoElBoceto } from './como-el-boceto.ts'
-import { abrirContraMalo, borrarCarpeta, respuestasBase } from './malo.ts'
+import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase } from './malo.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { onMachining, putMachiningBridge } from './puente-machining.ts'
 
@@ -10,6 +10,11 @@ import { onMachining, putMachiningBridge } from './puente-machining.ts'
 const hace = (page: Page, x: string) => page.locator(`[data-hace="${x}"]`)
 const viewer = (page: Page) => page.evaluate(() => (window as any).__planViewer.state())
 const op = (page: Page, id: string) => page.locator(`[data-op="${id}"]`)
+/** «Generate» takes no notice of a click less than 400 ms after something ended, where «Stop» was: a person is slower than that. */
+const generate = async (page: Page, where = '') => {
+  await dormir(500)
+  await page.locator(`${where} [data-hace="machining-generate"]`).click()
+}
 
 /** Opens the app, goes through the wizard and generates the plan. `twist` changes each plan before it reaches the page. */
 async function withPlan(page: Page, how: 'clean' | 'blocked' | 'big', body: () => Promise<void>, twist: (plan: any) => void = () => {}): Promise<void> {
@@ -35,7 +40,7 @@ async function withPlan(page: Page, how: 'clean' | 'blocked' | 'big', body: () =
     await hace(page, 'machining-machine').first().check()
     await hace(page, 'machining-next').click()
     await hace(page, 'machining-next').click()
-    await hace(page, 'machining-generate').click()
+    await generate(page)
     await expect(page.locator('[data-plan]')).toBeVisible()
     if (await page.locator('[data-op]').count() > 0) await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible({ timeout: 60_000 })
     await body()
@@ -127,7 +132,7 @@ test('a value by hand: warned outside what is published, more if dangerous, refu
     await fz.press('Enter')
     await expect(page.locator('[data-plan-changes="1"]')).toBeVisible()
     await expect(op(page, 's1-rough-1').locator('[data-plan-touched]')).toBeVisible()
-    await page.locator('[data-machining-bar="pending"] [data-hace="machining-generate"]').click()
+    await generate(page, '[data-machining-bar="pending"]')
     await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
     expect(await onMachining(page, (s) => s.asked.at(-1).overrides)).toEqual({ 's1-rough-1': { fz_mm: 0.1 } })
     // It is in the new plan, marked as put by hand, and it can go back.
@@ -137,7 +142,7 @@ test('a value by hand: warned outside what is published, more if dangerous, refu
     await hace(page, 'plan-volver-al-calculado').click()
     await expect(page.locator('[data-plan-state="back"]')).toBeVisible()
     await expect(fz).toHaveValue(was)
-    await page.locator('[data-machining-bar="pending"] [data-hace="machining-generate"]').click()
+    await generate(page, '[data-machining-bar="pending"]')
     await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
     expect(await onMachining(page, (s) => s.asked.at(-1).overrides)).toEqual({})
   })
