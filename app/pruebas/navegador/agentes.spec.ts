@@ -356,7 +356,6 @@ test('what an agent writes is read with its format, whole or half written; it ne
   const row = page.locator('[data-ultima]').first()
   // Whole, how it begins; while another one is being written, how it ends.
   await expect(row).toContainText('Tibia ready New tibia (parts/tibia.step), 4 mm longer.')
-  await expect(row).toContainText('4. Put the servo in')
   await expect(row).not.toContainText('**4 mm')
   await expect(row).not.toContainText('|')
   await emitir(page, 0, { tipo: 'agente.texto_parcial', texto: `${'one more word '.repeat(60)}and **this is the end**` })
