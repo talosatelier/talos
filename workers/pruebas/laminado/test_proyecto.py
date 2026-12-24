@@ -28,19 +28,19 @@ class ConCarpeta(unittest.TestCase):
 
 class EntradaMala(ConCarpeta):
     def test_proyecto_que_no_existe_es_proyecto_invalido_con_su_nombre(self):
-        with self.assertRaisesRegex(ProyectoInvalido, r"no-esta\.3mf no existe"):
+        with self.assertRaisesRegex(ProyectoInvalido, r"no-esta\.3mf does not exist"):
             P.ajustes_proyecto(self.t / "no-esta.3mf")
 
     def test_proyecto_truncado_es_proyecto_invalido_danado(self):
         f = C.proyecto(self.t / "entero.3mf")
         trunc = self.t / "truncado.3mf"
         trunc.write_bytes(f.read_bytes()[: f.stat().st_size // 2])
-        with self.assertRaisesRegex(ProyectoInvalido, r"truncado\.3mf está dañado"):
+        with self.assertRaisesRegex(ProyectoInvalido, r"truncado\.3mf is damaged"):
             P.ajustes_proyecto(trunc)
 
     def test_proyecto_sin_project_settings_no_es_de_bambu_studio(self):
         f = C.proyecto(self.t / "sin.3mf", quitar={"Metadata/project_settings.config"})
-        with self.assertRaisesRegex(ProyectoInvalido, r"le falta Metadata/project_settings\.config"):
+        with self.assertRaisesRegex(ProyectoInvalido, r"Metadata/project_settings\.config is missing"):
             P.ajustes_proyecto(f)
 
     def test_project_settings_que_no_es_json_o_no_es_diccionario(self):
@@ -52,13 +52,13 @@ class EntradaMala(ConCarpeta):
 
     def test_proyecto_con_dos_items_en_la_placa_no_admitido(self):
         f = C.proyecto(self.t / "dos.3mf", items=2)
-        with self.assertRaisesRegex(ProyectoNoAdmitido, r"dos\.3mf tiene 2 <item>.*no admitido todavía"):
+        with self.assertRaisesRegex(ProyectoNoAdmitido, r"dos\.3mf has 2 <item>.*not supported yet"):
             P.ajustes_objeto_proyecto(f)
 
     def test_pieza_que_no_es_stl_o_no_se_lee_es_formato_no_admitido(self):
         step = self.t / "pieza.step"
         step.write_text("ISO-10303-21;")
-        with self.assertRaisesRegex(FormatoNoAdmitido, r"pieza\.step no es un STL"):
+        with self.assertRaisesRegex(FormatoNoAdmitido, r"pieza\.step is not an STL"):
             P.leer_malla(step)
         roto = self.t / "roto.stl"
         roto.write_bytes(b"\x00" * 80 + b"\xff\xff\xff\x7f")
@@ -72,10 +72,10 @@ class Cambios(unittest.TestCase):
         nuevo, det = P.aplicar_cambios(cfg, {"sparse_infill_speed": "200"})
         self.assertEqual(nuevo["sparse_infill_speed"], ["200", "200"])
         self.assertEqual(cfg["sparse_infill_speed"], ["270", "370"])
-        self.assertEqual(det, {"sparse_infill_speed": {"proyecto": ["270", "370"], "nuevo": ["200", "200"]}})
+        self.assertEqual(det, {"sparse_infill_speed": {"project": ["270", "370"], "new": ["200", "200"]}})
         nuevo, _ = P.aplicar_cambios(cfg, {"sparse_infill_speed": "1,2"})
         self.assertEqual(nuevo["sparse_infill_speed"], ["1", "2"])
-        with self.assertRaisesRegex(CambioInvalido, r"sparse_infill_speed: 3 valores para una lista de 2"):
+        with self.assertRaisesRegex(CambioInvalido, r"sparse_infill_speed: 3 values for a list of 2"):
             P.aplicar_cambios(cfg, {"sparse_infill_speed": "1,2,3"})
 
     def test_clave_que_no_esta_en_el_proyecto_es_ajuste_desconocido_y_solo_se_nombra_ella(self):
@@ -89,9 +89,9 @@ class Cambios(unittest.TestCase):
             f = C.proyecto(Path(t) / "objeto.3mf", ajustes={**C.AJUSTES, "enable_support": "1"},
                            objeto_meta='\n    <metadata key="enable_support" value="0"/>')
             sobre = P.ajustes_objeto_proyecto(f)
-            self.assertEqual(sobre["objeto"], {"enable_support": "0"})
-            self.assertEqual(sobre["objeto_otros"], {"extruder": "1"})
-            self.assertEqual(sobre["placa"], {})
+            self.assertEqual(sobre["object"], {"enable_support": "0"})
+            self.assertEqual(sobre["object_others"], {"extruder": "1"})
+            self.assertEqual(sobre["plate"], {})
             ms = zipfile.ZipFile(f).read(P.MODEL_SETTINGS).decode()
             cambiado = P.cambiar_sobre_objeto(ms, {"enable_support": "1"})
             self.assertIn('<metadata key="enable_support" value="1"/>', cambiado.split("<part ", 1)[0])
@@ -104,13 +104,13 @@ class CambiosQueNoSonNumero(unittest.TestCase):
         for k, v in (("layer_height", "abc"), ("wall_loops", "abc"), ("sparse_infill_density", "mucho"),
                      ("nozzle_diameter", "grande")):
             with self.subTest(k=k):
-                with self.assertRaisesRegex(CambioInvalido, f"^{k}: «{v}» no es un número"):
+                with self.assertRaisesRegex(CambioInvalido, f"^{k}: “{v}” is not a number"):
                     P.aplicar_cambios(cfg, {k: v})
         # números escritos de cualquier forma, sí/no (0/1: no se adivina) y enumerados pasan a Bambu Studio
         for k, v in (("layer_height", "-1"), ("wall_loops", "1.5"), ("sparse_infill_density", "20"),
                      ("nozzle_diameter", "0.6"), ("enable_support", "true"), ("seam_slope_type", "all")):
             with self.subTest(k=k, v=v):
-                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["proyecto"], cfg[k])
+                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["project"], cfg[k])
 
     def test_en_una_clave_que_vale_0_o_1_solo_pasan_numeros_y_true_o_false(self):
         # print_flow_ratio y bridge_flow valen 1 en el neutro: con «abc», Bambu Studio 02.08.02.61 muere con SIGSEGV
@@ -118,18 +118,18 @@ class CambiosQueNoSonNumero(unittest.TestCase):
         for k, v in (("print_flow_ratio", "abc"), ("enable_support", "abc"), ("enable_support", ""),
                      ("filament_map", "1,x"), ("filament_map", ["1", "sí"]), ("enable_support", "True")):
             with self.subTest(k=k, v=v):
-                with self.assertRaisesRegex(CambioInvalido, f"^{k}: «.*» no es un número"):
+                with self.assertRaisesRegex(CambioInvalido, f"^{k}: “.*” is not a number"):
                     P.aplicar_cambios(cfg, {k: v})
         for k, v in (("print_flow_ratio", "0.95"), ("enable_support", "true"), ("enable_support", "false"),
                      ("filament_map", "1,2"), ("filament_map", ["true", "2"])):
             with self.subTest(k=k, v=v):
-                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["proyecto"], cfg[k])
+                self.assertEqual(P.aplicar_cambios(cfg, {k: v})[1][k]["project"], cfg[k])
 
     def test_un_valor_de_mas_de_1000_caracteres_o_una_lista_de_mas_de_64_no_se_admiten(self):
         cfg = {"wall_loops": "2", "filament_notes": "", "nozzle_diameter": ["0.4"]}
-        for cambios, texto in (({"wall_loops": "a" * 1_100_000}, "wall_loops: un valor de 1100000 caracteres"),
-                               ({"filament_notes": "x" * 1001}, "filament_notes: un valor de 1001 caracteres"),
-                               ({"nozzle_diameter": ["0.4"] * 50_000}, "nozzle_diameter: una lista de 50000 valores")):
+        for cambios, texto in (({"wall_loops": "a" * 1_100_000}, "wall_loops: a value of 1100000 characters"),
+                               ({"filament_notes": "x" * 1001}, "filament_notes: a value of 1001 characters"),
+                               ({"nozzle_diameter": ["0.4"] * 50_000}, "nozzle_diameter: a list of 50000 values")):
             with self.subTest(texto=texto):
                 with self.assertRaisesRegex(CambioInvalido, f"^{texto}") as e:
                     P.aplicar_cambios(cfg, cambios)
@@ -147,8 +147,8 @@ class AjustesDeLaImpresora(unittest.TestCase):
         cfg = {k: "0.4" for k in P.CLAVES_DE_MAQUINA} | {"layer_height": "0.2"}
         for k in sorted(P.CLAVES_DE_MAQUINA):
             with self.subTest(k=k):
-                with self.assertRaisesRegex(CambioInvalido, f"^{k} es un ajuste de la impresora del proyecto: no se "
-                                                            "cambia desde la petición$") as e:
+                with self.assertRaisesRegex(CambioInvalido, f"^{k} is a setting of the project's printer: it cannot "
+                                                            "be changed from the request$") as e:
                     P.aplicar_cambios(cfg, {"layer_height": "0.16", k: "0.2"}, P.CLAVES_DE_MAQUINA)
                 self.assertNotIsInstance(e.exception, AjusteDesconocido)
         self.assertEqual(P.aplicar_cambios(cfg, {"layer_height": "0.16"}, P.CLAVES_DE_MAQUINA)[0]["layer_height"],
@@ -168,37 +168,37 @@ class Colocacion(ConCarpeta):
     def test_pieza_que_se_sale_de_la_cama_o_del_alto_no_cabe(self):
         grande = C.stl_caja(self.t / "grande.stl", 0, 0, 0, 400, 400, 2)
         alta = C.stl_caja(self.t / "alta.stl", 0, 0, 0, 10, 10, 160)
-        with self.assertRaisesRegex(PiezaNoCabe, r"grande no cabe.*x 95\.0…495\.0 mm \(cama 0…200\)"):
+        with self.assertRaisesRegex(PiezaNoCabe, r"grande does not fit.*x 95\.0…495\.0 mm \(bed 0…200\)"):
             P.caja_en_cama(C.AJUSTES, [("grande", grande)], [95, 95, 0])
-        with self.assertRaisesRegex(PiezaNoCabe, r"alto 160\.0 mm \(máximo 150\)"):
+        with self.assertRaisesRegex(PiezaNoCabe, r"height 160\.0 mm \(maximum 150\)"):
             P.caja_en_cama(C.AJUSTES, [("alta", alta)], [95, 95, 0])
 
     def test_pieza_que_se_sale_de_la_cama_por_menos_de_un_milimetro_tampoco_cabe(self):
         # 0,9 mm fuera en x (95 + 105,9 = 200,9 con la cama hasta 200): la holgura es numérica, no de un milímetro
         justa = C.stl_caja(self.t / "justa.stl", 0, 0, 0, 105.9, 10, 3)
-        with self.assertRaisesRegex(PiezaNoCabe, r"x 95\.0…200\.9 mm \(cama 0…200\)"):
+        with self.assertRaisesRegex(PiezaNoCabe, r"x 95\.0…200\.9 mm \(bed 0…200\)"):
             P.caja_en_cama(C.AJUSTES, [("justa", justa)], [95, 95, 0])
 
     def test_pieza_hundida_o_flotando_no_apoya_y_dice_su_punto_mas_bajo(self):
-        for z0, texto in ((-2.0, "z = −2,00 mm"), (3.0, "z = 3,00 mm"), (-0.5, "z = −0,50 mm"), (0.5, "z = 0,50 mm")):
+        for z0, texto in ((-2.0, "z = −2.00 mm"), (3.0, "z = 3.00 mm"), (-0.5, "z = −0.50 mm"), (0.5, "z = 0.50 mm")):
             with self.subTest(z0=z0):
                 s = C.stl_caja(self.t / f"z{z0}.stl", 0, 0, z0, 20, 20, 4)
-                with self.assertRaisesRegex(PiezaNoApoya, f"el punto más bajo está en {texto}"):
-                    P.caja_en_cama(C.AJUSTES, [("pieza", s)], [95, 95, 0])
+                with self.assertRaisesRegex(PiezaNoApoya, f"the lowest point is at {texto}"):
+                    P.caja_en_cama(C.AJUSTES, [("part", s)], [95, 95, 0])
 
     def test_apoya_el_conjunto_aunque_una_parte_flote_y_no_apoya_si_una_parte_se_hunde(self):
         a = C.stl_caja(self.t / "a.stl", 0, 0, 0, 10, 10, 3)
         arriba = C.stl_caja(self.t / "arriba.stl", 20, 0, 3, 10, 10, 3)
         abajo = C.stl_caja(self.t / "abajo.stl", 20, 0, -5, 10, 10, 4)
         self.assertEqual(P.caja_en_cama(C.AJUSTES, [("a", a), ("arriba", arriba)], [95, 95, 0])[0][2], 0.0)
-        with self.assertRaisesRegex(PiezaNoApoya, r"a, abajo no apoya.*z = −5,00 mm"):
+        with self.assertRaisesRegex(PiezaNoApoya, r"a, abajo does not rest.*z = −5.00 mm"):
             P.caja_en_cama(C.AJUSTES, [("a", a), ("abajo", abajo)], [95, 95, 0])
 
     def test_un_error_de_redondeo_en_z_menor_que_la_holgura_si_apoya(self):
         for z0 in (0.005, -0.005, 1e-6, -1e-6):
             with self.subTest(z0=z0):
                 s = C.stl_caja(self.t / f"r{z0}.stl", 0, 0, z0, 20, 20, 4)
-                caja = P.caja_en_cama(C.AJUSTES, [("pieza", s)], [95, 95, 0])
+                caja = P.caja_en_cama(C.AJUSTES, [("part", s)], [95, 95, 0])
                 self.assertAlmostEqual(caja[0][2], z0, places=4)
 
     def test_proyecto_sin_cama_legible_es_proyecto_invalido(self):
@@ -249,13 +249,13 @@ class Colocacion(ConCarpeta):
 
     def test_objeto_escalado_girado_o_en_espejo_no_admitido_antes_de_laminar(self):
         a = C.stl_caja(self.t / "a.stl", 0, 0, 0, 10, 10, 3)
-        for item, que in (("2 0 0 0 2 0 0 0 2 95 95 0", "escalado"), ("2 0 0 0 2 0 0 0 1 95 95 0", "escalado"),
-                          ("1 0 0 0 -1 0 0 0 -1 95 95 10", "girado"), ("1 0 0 0 0 1 0 -1 0 95 95 0", "girado"),
-                          ("-1 0 0 0 1 0 0 0 1 105 95 0", "en espejo"), ("0 0 0 0 0 0 0 0 0 95 95 0", "escalado")):
+        for item, que in (("2 0 0 0 2 0 0 0 2 95 95 0", "scaled"), ("2 0 0 0 2 0 0 0 1 95 95 0", "scaled"),
+                          ("1 0 0 0 -1 0 0 0 -1 95 95 10", "rotated"), ("1 0 0 0 0 1 0 -1 0 95 95 0", "rotated"),
+                          ("-1 0 0 0 1 0 0 0 1 105 95 0", "mirrored"), ("0 0 0 0 0 0 0 0 0 95 95 0", "scaled")):
             with self.subTest(item=item):
                 f = self.proyecto_con(item=item)
-                with self.assertRaisesRegex(ProyectoNoAdmitido, f"p\\.3mf: el objeto del proyecto está {que} .*<item>"
-                                                                f".*«{item}».*no admitido"):
+                with self.assertRaisesRegex(ProyectoNoAdmitido, f"p\\.3mf: the object of the project is {que} "
+                                                                f".*<item>.*“{item}”.*not supported"):
                     P.desplazamiento_plantilla(f, [a])
                 with self.assertRaises(ProyectoNoAdmitido):
                     P.proyecto_con_piezas(f, [("a", a)], self.t / "entrada.3mf", [95, 95, 0])
@@ -263,9 +263,9 @@ class Colocacion(ConCarpeta):
 
     def test_componente_o_matriz_de_la_parte_que_no_son_una_traslacion_tampoco(self):
         a = C.stl_caja(self.t / "a.stl", 0, 0, 0, 10, 10, 3)
-        for kw, que in (({"componente": "0 1 0 -1 0 0 0 0 1 5 5 5"}, "girado .*<component>"),
-                        ({"matriz": "2 0 0 5 0 2 0 5 0 0 2 5 0 0 0 1"}, "escalado .*matrix"),
-                        ({"matriz": "1 0 0 5 0 1 0 5 0 0 1 5 0 0 0.5 1"}, "deformado .*matrix")):
+        for kw, que in (({"componente": "0 1 0 -1 0 0 0 0 1 5 5 5"}, "rotated .*<component>"),
+                        ({"matriz": "2 0 0 5 0 2 0 5 0 0 2 5 0 0 0 1"}, "scaled .*matrix"),
+                        ({"matriz": "1 0 0 5 0 1 0 5 0 0 1 5 0 0 0.5 1"}, "deformed .*matrix")):
             with self.subTest(kw=kw):
                 with self.assertRaisesRegex(ProyectoNoAdmitido, que):
                     P.desplazamiento_plantilla(self.proyecto_con(**kw), [a])
@@ -276,7 +276,7 @@ class Colocacion(ConCarpeta):
                    {"item": "nan 0 0 0 1 0 0 0 1 95 95 0"}, {"item": "1 0 0 0 1 0 0 0 1 95 inf 0"},
                    {"componente": "1 0 0 0 1 0 0 0 1 5 5 5 5"}, {"matriz": "1 0 0 5 0 1 0 5 0 0 1 5"}):
             with self.subTest(kw=kw):
-                with self.assertRaisesRegex(ProyectoInvalido, "no se entiende") as e:
+                with self.assertRaisesRegex(ProyectoInvalido, "cannot be understood") as e:
                     P.desplazamiento_plantilla(self.proyecto_con(**kw), [a])
                 self.assertNotIsInstance(e.exception, ProyectoNoAdmitido)
 

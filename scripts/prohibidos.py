@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Comprueba que en el repo no hay nada de lo que «no entra nunca» (D-003, D-004, D-020).
+"""Checks that the repo holds none of what «never goes in» (D-003, D-004, D-020).
 
-Mira los ficheros registrados en HEAD o, con --indice, los del índice (lo que
+Mira los ficheros registrados en HEAD o, con --index, los del índice (lo que
 iría en el próximo commit). Lee el contenido de git, no de la carpeta de
 trabajo: un fichero borrado del disco pero aún registrado sigue contando.
 
 Los nombres privados que no pueden salir (D-298) no están en este guion ni en
 el repo: se leen de una lista fuera del árbol, cuya ruta da la variable
-TALOS_TERMINOS_PRIVADOS (una expresión regular de Python por línea, sin
+TALOS_PRIVATE_TERMS (una expresión regular de Python por línea, sin
 distinguir mayúsculas). Sin la variable corren solo las reglas públicas y el
 guion lo dice. Ningún mensaje escribe un término de la lista: se cita por su
 número de línea, y en las rutas que se enseñan lo que casa sale tapado.
@@ -35,7 +35,9 @@ DECISION_EXTENSION = "D-003, D-004"
 NOMBRES = (
     ("ref-visual", "D-004"),
 )
-VARIABLE_TERMINOS = "TALOS_TERMINOS_PRIVADOS"
+VARIABLE_TERMINOS = "TALOS_PRIVATE_TERMS"
+# Its name until 23-12-2026: nobody reads it any more, and whoever has it set believes that the list is looked at.
+VARIABLE_OF_BEFORE = "TALOS_TERMINOS_PRIVADOS"
 DECISION_TERMINOS = "D-003, D-004"
 TAPADO = "***"
 CONFIG_BAMBU = re.compile(r"bambu[\s_.-]*studio", re.IGNORECASE)
@@ -74,10 +76,10 @@ def git(repo, *args, entrada=None):
         r = subprocess.run(["git", "-C", repo, *args], input=entrada,
                            capture_output=True, check=False)
     except FileNotFoundError as e:
-        raise NoSePudoComprobar(f"no se encuentra git: {e}") from e
+        raise NoSePudoComprobar(f"git was not found: {e}") from e
     if r.returncode != 0:
         detalle = r.stderr.decode("utf-8", "replace").strip()
-        raise NoSePudoComprobar(f"git {' '.join(args)} falló ({r.returncode}): {detalle}")
+        raise NoSePudoComprobar(f"git {' '.join(args)} failed ({r.returncode}): {detalle}")
     return r.stdout
 
 
@@ -109,7 +111,7 @@ def entradas(repo, indice):
         git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     except NoSePudoComprobar as e:
         raise NoSePudoComprobar(
-            "el repo no tiene commits (HEAD no existe); para mirar lo que va a entrar usa --indice"
+            "the repo has no commits (HEAD does not exist); to check what is about to go in, use --index"
         ) from e
     for registro in git(repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD").split(b"\0"):
         if not registro:
@@ -132,7 +134,7 @@ def contenidos(repo, objetos):
         fin = salida.index(b"\n", pos)
         cabecera = salida[pos:fin].decode("utf-8", "replace").split(" ")
         if len(cabecera) != 3 or cabecera[0] != objeto:
-            raise NoSePudoComprobar(f"git cat-file no devolvió el objeto {objeto}: {' '.join(cabecera)}")
+            raise NoSePudoComprobar(f"git cat-file did not return the object {objeto}: {' '.join(cabecera)}")
         tamano = int(cabecera[2])
         resultado[objeto] = salida[fin + 1:fin + 1 + tamano]
         pos = fin + 1 + tamano + 1
@@ -141,7 +143,8 @@ def contenidos(repo, objetos):
 
 def leer_decisiones(contenido):
     if contenido is None:
-        raise NoSePudoComprobar(f"no está {DECISIONES}: no se puede saber qué decisión ampara cada excepción")
+        raise NoSePudoComprobar(f"{DECISIONES} is missing: there is no way to know which decision covers each "
+                                "exception")
     return set(re.findall(r"^\|\s*(D-\d{3})\s*\|", contenido.decode("utf-8", "replace"), re.MULTILINE))
 
 
@@ -159,12 +162,12 @@ def leer_excepciones(contenido, decisiones):
         citadas = re.findall(r"D-\d{3}", comentario)
         if not citadas:
             raise NoSePudoComprobar(
-                f"{EXCEPCIONES}:{n}: «{visible(limpia)}» no dice qué decisión la ampara (formato: ruta  # D-NNN)"
+                f"{EXCEPCIONES}:{n}: «{visible(limpia)}» does not say which decision covers it (format: path  # D-NNN)"
             )
         desconocidas = [d for d in citadas if d not in decisiones]
         if desconocidas:
             raise NoSePudoComprobar(
-                f"{EXCEPCIONES}:{n}: {', '.join(desconocidas)} no está en {DECISIONES}"
+                f"{EXCEPCIONES}:{n}: {', '.join(desconocidas)} not found in {DECISIONES}"
             )
         excepciones[ruta] = ", ".join(citadas)
     return excepciones
@@ -185,12 +188,15 @@ def leer_terminos(entorno=None):
     entorno = os.environ if entorno is None else entorno
     ruta = entorno.get(VARIABLE_TERMINOS, "")
     if not ruta:
+        if entorno.get(VARIABLE_OF_BEFORE):
+            raise NoSePudoComprobar(f"{VARIABLE_OF_BEFORE} is set, and that variable is now called {VARIABLE_TERMINOS}: the private "
+                                    "list has not been looked at. Set it with its new name")
         return None
     try:
         with open(ruta, encoding="utf-8") as f:
             lineas = f.read().splitlines()
     except (OSError, UnicodeDecodeError) as e:
-        raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: no se puede leer la lista privada ({type(e).__name__})") from e
+        raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: cannot read the private list ({type(e).__name__})") from e
     terminos = []
     for n, linea in enumerate(lineas, 1):
         limpia = linea.strip()
@@ -200,9 +206,9 @@ def leer_terminos(entorno=None):
             terminos.append((n, re.compile(limpia, re.IGNORECASE)))
         except re.error as e:
             # Sin el texto de la línea: el mensaje puede acabar en un registro público.
-            raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: la línea {n} no es una expresión regular válida ({e.msg})") from e
+            raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: line {n} is not a valid regular expression ({e.msg})") from e
     if not terminos:
-        raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: la lista privada no tiene ningún término")
+        raise NoSePudoComprobar(f"{VARIABLE_TERMINOS}: the private list has no terms")
     return terminos
 
 
@@ -224,20 +230,20 @@ def revisar(ruta, modo, datos, terminos=None):
     nombre = baja.rsplit("/", 1)[-1]
 
     if modo == MODO_ENLACE_GIT:
-        return [("submódulo: repo de terceros enlazado", "D-004")]
+        return [("submodule: linked third-party repo", "D-004")]
 
     for n, patron in terminos or ():
         if patron.search(ruta):
-            hallazgos.append((f"la ruta contiene el término de la línea {n} de la lista privada", DECISION_TERMINOS))
+            hallazgos.append((f"the path contains the term on line {n} of the private list", DECISION_TERMINOS))
 
     for ext in EXTENSIONES:
         if baja.endswith(ext):
-            hallazgos.append((f"extensión prohibida {ext}", DECISION_EXTENSION))
+            hallazgos.append((f"forbidden extension {ext}", DECISION_EXTENSION))
             break
 
     for palabra, decision in NOMBRES:
         if palabra in baja:
-            hallazgos.append((f"la ruta contiene «{palabra}»", decision))
+            hallazgos.append((f"the path contains «{palabra}»", decision))
 
     base, punto, ext = nombre.rpartition(".")
     if not punto:
@@ -245,32 +251,32 @@ def revisar(ruta, modo, datos, terminos=None):
     else:
         ext = "." + ext
     if CONFIG_BAMBU.search(base) and ext in EXT_CONFIG_BAMBU:
-        hallazgos.append(("configuración de Bambu Studio", "D-004"))
+        hallazgos.append(("Bambu Studio configuration", "D-004"))
 
     binario = es_binario(datos)
     if baja.endswith(EXT_IMAGEN_O_BINARIO):
-        hallazgos.append(("imagen o binario por extensión, fuera de la lista de permitidos", "D-004"))
+        hallazgos.append(("image or binary by its extension, not in the list of allowed files", "D-004"))
     elif binario:
-        hallazgos.append(("binario por contenido, fuera de la lista de permitidos", "D-004"))
+        hallazgos.append(("binary by its content, not in the list of allowed files", "D-004"))
 
     if len(datos) > LIMITE_BYTES:
-        hallazgos.append((f"pesa {len(datos)} bytes, más de {LIMITE_BYTES} (1 MiB)", "D-004"))
+        hallazgos.append((f"it is {len(datos)} bytes, more than {LIMITE_BYTES} (1 MiB)", "D-004"))
 
     if not binario:
         contenido = datos.decode("utf-8")
         for m in RUTA_DE_USUARIO.finditer(contenido):
             if m.group(1).lower() not in USUARIOS_DE_EJEMPLO:
-                hallazgos.append((f"carpeta personal de un usuario (/home/… o /Users/…) en la línea "
+                hallazgos.append((f"personal folder of a user (/home/… or /Users/…) on line "
                                   f"{linea_de(contenido, m.start())}", "D-020"))
                 break
         m = RUTA_PERSONAL.search(contenido)
         if m:
-            hallazgos.append((f"carpeta personal con «~/» en la línea {linea_de(contenido, m.start())}", "D-020"))
+            hallazgos.append((f"personal folder with «~/» on line {linea_de(contenido, m.start())}", "D-020"))
         for n, patron in terminos or ():
             m = patron.search(contenido)
             if m:
-                hallazgos.append((f"contiene el término de la línea {n} de la lista privada (primera vez en la "
-                                  f"línea {linea_de(contenido, m.start())})", DECISION_TERMINOS))
+                hallazgos.append((f"contains the term on line {n} of the private list (first time on "
+                                  f"line {linea_de(contenido, m.start())})", DECISION_TERMINOS))
 
     return hallazgos
 
@@ -278,11 +284,11 @@ def revisar(ruta, modo, datos, terminos=None):
 def comprobar(directorio, indice, exigir_privados=False):
     terminos = leer_terminos()
     if terminos is None and exigir_privados:
-        raise NoSePudoComprobar(f"se pidió la lista privada y {VARIABLE_TERMINOS} no está puesta")
+        raise NoSePudoComprobar(f"the private list was asked for and {VARIABLE_TERMINOS} is not set")
     repo = raiz_del_repo(directorio)
     lista = entradas(repo, indice)
     if not lista:
-        raise NoSePudoComprobar("git no devolvió ningún fichero: no hay nada que comprobar")
+        raise NoSePudoComprobar("git returned no files: there is nothing to check")
     datos = contenidos(repo, [obj for modo, obj, _ in lista if modo != MODO_ENLACE_GIT])
     por_ruta = {ruta: datos.get(obj) for modo, obj, ruta in lista if modo != MODO_ENLACE_GIT}
 
@@ -300,22 +306,22 @@ def comprobar(directorio, indice, exigir_privados=False):
             if (ruta, regla) in vistos:
                 continue
             vistos.add((ruta, regla))
-            hallazgos.append({"fichero": tapar(visible(ruta), terminos), "regla": regla, "decision": decision})
+            hallazgos.append({"file": tapar(visible(ruta), terminos), "rule": regla, "decision": decision})
 
     avisos = [
-        f"excepción huérfana: {tapar(visible(ruta), terminos)} ({decision}) no corresponde a ningún fichero; "
-        f"quítala de {EXCEPCIONES}"
+        f"orphan exception: {tapar(visible(ruta), terminos)} ({decision}) matches no file; "
+        f"remove it from {EXCEPCIONES}"
         for ruta, decision in excepciones.items() if ruta not in usadas
     ]
     return {
-        "modo": "indice" if indice else "HEAD",
-        "ficheros": len({ruta for _, _, ruta in lista}),
-        "excepciones": len(excepciones),
-        "lista_privada": len(terminos) if terminos else None,
-        "hallazgos": hallazgos,
-        "avisos": avisos,
-        "errores": [],
-        "codigo": 1 if hallazgos else 0,
+        "mode": "index" if indice else "HEAD",
+        "files": len({ruta for _, _, ruta in lista}),
+        "exceptions": len(excepciones),
+        "private_list": len(terminos) if terminos else None,
+        "findings": hallazgos,
+        "warnings": avisos,
+        "errors": [],
+        "code": 1 if hallazgos else 0,
     }
 
 
@@ -323,45 +329,45 @@ def imprimir(informe, como_json):
     if como_json:
         print(json.dumps(informe, ensure_ascii=False, indent=2))
         return
-    for error in informe["errores"]:
+    for error in informe["errors"]:
         print(f"ERROR     {error}", file=sys.stderr)
-    for aviso in informe["avisos"]:
-        print(f"AVISO     {aviso}")
-    for h in informe["hallazgos"]:
-        print(f"PROHIBIDO {h['fichero']}: {h['regla']} ({h['decision']})")
-    if informe["codigo"] == 2:
-        print("NO COMPROBADO: no se pudo mirar el repo; esto no es un «limpio».", file=sys.stderr)
+    for aviso in informe["warnings"]:
+        print(f"WARNING   {aviso}")
+    for h in informe["findings"]:
+        print(f"FORBIDDEN {h['file']}: {h['rule']} ({h['decision']})")
+    if informe["code"] == 2:
+        print("NOT CHECKED: the repo could not be read; this does not mean it is clean.", file=sys.stderr)
         return
-    if informe["codigo"] == 1:
-        print(f"{len(informe['hallazgos'])} hallazgo(s) en {informe['ficheros']} ficheros ({informe['modo']}).")
+    if informe["code"] == 1:
+        print(f"{len(informe['findings'])} finding(s) in {informe['files']} files ({informe['mode']}).")
     else:
-        print(f"Limpio: {informe['ficheros']} ficheros mirados ({informe['modo']}), "
-              f"{informe['excepciones']} excepción(es).")
-    if informe.get("lista_privada"):
-        print(f"Lista privada: {informe['lista_privada']} término(s) buscados en rutas y contenido.")
+        print(f"Clean: {informe['files']} files checked ({informe['mode']}), "
+              f"{informe['exceptions']} exception(s).")
+    if informe.get("private_list"):
+        print(f"Private list: {informe['private_list']} term(s) searched for in paths and content.")
     else:
-        print(f"Lista privada: sin configurar ({VARIABLE_TERMINOS}); solo se miran las reglas públicas.")
+        print(f"Private list: not set up ({VARIABLE_TERMINOS}); only the public rules are checked.")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--indice", action="store_true",
-                   help="mirar el índice (lo que iría en el próximo commit) en vez de HEAD")
-    p.add_argument("--json", action="store_true", help="salida en JSON")
-    p.add_argument("--repo", default=".", help="carpeta dentro del repo (por defecto, la actual)")
-    p.add_argument("--exigir-privados", action="store_true",
-                   help=f"salir con 2 si {VARIABLE_TERMINOS} no está puesta (para comprobar antes de publicar)")
+    p.add_argument("--index", dest="indice", action="store_true",
+                   help="check the index (what would go in the next commit) instead of HEAD")
+    p.add_argument("--json", action="store_true", help="output as JSON")
+    p.add_argument("--repo", default=".", help="folder inside the repo (by default, the current one)")
+    p.add_argument("--require-private", dest="exigir_privados", action="store_true",
+                   help=f"exit with 2 if {VARIABLE_TERMINOS} is not set (to check before publishing)")
     args = p.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     try:
         informe = comprobar(args.repo, args.indice, args.exigir_privados)
     except Exception as e:  # cualquier fallo es «no comprobado», nunca «limpio» ni «prohibido»
-        mensaje = str(e) if isinstance(e, NoSePudoComprobar) else f"fallo inesperado: {type(e).__name__}: {e}"
-        informe = {"modo": "indice" if args.indice else "HEAD", "ficheros": 0, "excepciones": 0,
-                   "lista_privada": None, "hallazgos": [], "avisos": [], "errores": [mensaje], "codigo": 2}
+        mensaje = str(e) if isinstance(e, NoSePudoComprobar) else f"unexpected failure: {type(e).__name__}: {e}"
+        informe = {"mode": "index" if args.indice else "HEAD", "files": 0, "exceptions": 0,
+                   "private_list": None, "findings": [], "warnings": [], "errors": [mensaje], "code": 2}
     imprimir(informe, args.json)
-    return informe["codigo"]
+    return informe["code"]
 
 
 if __name__ == "__main__":

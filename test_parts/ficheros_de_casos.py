@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Junta en una carpeta base los ficheros que nombran los casos de contracts/casos/se_imprime.json y no son la probeta
+"""Junta en una carpeta base los ficheros que nombran los casos de contracts/cases/prints.json y no son la probeta
 del caso: los auxiliares de `test_parts.AUXILIARES` (con sus guiones, cada uno en la ruta que le da la tabla), los de
 `test_parts.PROPUESTOS` (casos propuestos que aún no están en la tabla) y, con Bambu Studio, el proyecto neutro en
-`proyecto.3mf` (`proyecto_neutro.generar`). Es la vía única: la usan el corredor
+`project.3mf` (`proyecto_neutro.generar`). Es la vía única: la usan el corredor
 de casos del núcleo y las pruebas de workers/.
 
-- Sin Bambu Studio (ni `--appimage` ni BAMBU_APPIMAGE) se genera lo que no lo necesita; `proyecto.3mf`,
-  `aceptados/uno.json` y `proyectos/dos_filamentos.3mf` salen en `no_generados` con su motivo, y si ya estaban no se
+- Sin Bambu Studio (ni `--appimage` ni BAMBU_APPIMAGE) se genera lo que no lo necesita; `project.3mf`,
+  `accepted/uno.json` y `projects/dos_filamentos.3mf` salen en `not_generated` con su motivo, y si ya estaban no se
   tocan.
-- `aceptados/uno.json` se hace siempre con el `proyecto.3mf` de la misma pasada: el aceptado caduca si cambia la huella
+- `accepted/uno.json` se hace siempre con el `project.3mf` de la misma pasada: el aceptado caduca si cambia la huella
   de ajustes del proyecto.
-- `proyectos/truncado.3mf` es siempre el del 3MF mínimo de `proyecto_truncado`, no el del neutro: mismos bytes con o
+- `projects/truncado.3mf` es siempre el del 3MF mínimo de `proyecto_truncado`, no el del neutro: mismos bytes con o
   sin Bambu Studio y con cualquier versión, así que el caso `proyecto-truncado` es el mismo trabajo en todo equipo. Que
-  el origen no cambia el código lo comprueban las pruebas (los dos dan `proyecto_invalido`).
+  el origen no cambia el código lo comprueban las pruebas (los dos dan `invalid_project`).
 - Idempotente rehaciéndolo todo: dos pasadas sobre la misma base dan los mismos bytes en todo salvo
-  `aceptados/uno.json` (el laminado no es determinista), que se vuelve a laminar con el neutro de esa pasada (el
+  `accepted/uno.json` (el laminado no es determinista), que se vuelve a laminar con el neutro de esa pasada (el
   neutro sí sale igual con el mismo Bambu Studio).
 - Todo se genera primero en una carpeta temporal dentro de la base y se mueve a su sitio al final: con un error, la base
   queda como estaba.
 
-Uso: python test_parts/ficheros_de_casos.py --salida DIR [--appimage RUTA]
-Salida: JSON {"base", "ficheros": {ruta relativa: sha256}, "no_generados": {ruta relativa: motivo}, "bambu_studio",
-"perfiles"}; código 0. Error: mensaje llano en stderr y código 2."""
+Uso: python test_parts/ficheros_de_casos.py --output DIR [--appimage PATH]
+Salida: JSON {"base", "files": {ruta relativa: sha256}, "not_generated": {ruta relativa: motivo}, "bambu_studio",
+"profiles"}; código 0. Error: mensaje llano en stderr y código 2."""
 
 from __future__ import annotations
 
@@ -41,10 +41,10 @@ else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from test_parts import AUXILIARES, PROPUESTOS, _malla, proyecto_neutro
 
-PROYECTO = "proyecto.3mf"
+PROYECTO = "project.3mf"
 # Auxiliares que necesitan Bambu Studio → lo que se les pasa: aceptados_uno lamina con PROYECTO
 CON_BAMBU = {"aceptados_uno": ("proyecto", "appimage"), "proyecto_dos_filamentos": ("appimage",)}
-SIN_BAMBU = "falta Bambu Studio (--appimage o la variable BAMBU_APPIMAGE)"
+SIN_BAMBU = "Bambu Studio is missing (--appimage or the BAMBU_APPIMAGE variable)"
 
 
 def bambu(appimage: Path | str | None = None) -> Path | None:
@@ -55,20 +55,20 @@ def bambu(appimage: Path | str | None = None) -> Path | None:
         return None
     p = Path(ruta)
     if not (p.is_file() and os.access(p, os.X_OK)):
-        raise _malla.ErrorProbeta(f"Bambu Studio no es un fichero ejecutable: {p}")
+        raise _malla.ErrorProbeta(f"Bambu Studio is not an executable file: {p}")
     return p
 
 
 def generar(base: Path, appimage: Path | str | None = None) -> dict:
-    """Deja los ficheros en `base` (que ya tiene que existir) → {"ficheros": {ruta: sha256}, "no_generados":
-    {ruta: motivo}, "bambu_studio": versión, "perfiles": los del neutro (los dos None sin Bambu Studio)}. Lanza
+    """Deja los ficheros en `base` (que ya tiene que existir) → {"files": {ruta: sha256}, "not_generated":
+    {ruta: motivo}, "bambu_studio": versión, "profiles": los del neutro (los dos None sin Bambu Studio)}. Lanza
     `_malla.ErrorProbeta` sin tocar la base."""
     base = _malla.carpeta_de_salida(Path(base))
     app = bambu(appimage)
     try:
         tmp = Path(tempfile.mkdtemp(prefix=".ficheros_de_casos-", dir=base))
     except OSError as e:
-        raise _malla.ErrorProbeta(f"no se puede escribir en {base}: {e.strerror or e}") from e
+        raise _malla.ErrorProbeta(f"cannot write in {base}: {e.strerror or e}") from e
     hechos, no_generados, version, perfiles = [], {}, None, None
     try:
         if app is None:
@@ -77,9 +77,9 @@ def generar(base: Path, appimage: Path | str | None = None) -> dict:
             try:
                 info = proyecto_neutro.generar(app, tmp / PROYECTO, trabajo=str(tmp / ".neutro"))
             except (proyecto_neutro.ErrorNeutro, OSError) as e:
-                raise _malla.ErrorProbeta(f"no se generó el proyecto neutro: {e}") from e
+                raise _malla.ErrorProbeta(f"the neutral project was not generated: {e}") from e
             hechos.append(PROYECTO)
-            version, perfiles = info["bambu_studio"], info["perfiles"]
+            version, perfiles = info["bambu_studio"], info["profiles"]
         for ruta, nombre in {**AUXILIARES, **PROPUESTOS}.items():
             opciones = {}
             if nombre in CON_BAMBU:
@@ -92,32 +92,32 @@ def generar(base: Path, appimage: Path | str | None = None) -> dict:
             destino.parent.mkdir(parents=True, exist_ok=True)
             escritos = importlib.import_module("test_parts." + nombre).generar(destino.parent, **opciones)
             if [Path(p) for p in escritos] != [destino]:
-                raise _malla.ErrorProbeta(f"{nombre} no escribió {ruta}: {[Path(p).name for p in escritos]}")
+                raise _malla.ErrorProbeta(f"{nombre} did not write {ruta}: {[Path(p).name for p in escritos]}")
             hechos.append(ruta)
         for ruta in hechos:
             (base / ruta).parent.mkdir(parents=True, exist_ok=True)
             os.replace(tmp / ruta, base / ruta)
     except OSError as e:
-        raise _malla.ErrorProbeta(f"no se pudo dejar los ficheros en {base}: {e.strerror or e}") from e
+        raise _malla.ErrorProbeta(f"the files could not be left in {base}: {e.strerror or e}") from e
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for ruta in no_generados:
         if (base / ruta).exists():
-            no_generados[ruta] += "; se deja el que ya había"
-    return {"ficheros": {r: hashlib.sha256((base / r).read_bytes()).hexdigest() for r in hechos},
-            "no_generados": no_generados, "bambu_studio": version, "perfiles": perfiles}
+            no_generados[ruta] += "; the one already there is kept"
+    return {"files": {r: hashlib.sha256((base / r).read_bytes()).hexdigest() for r in hechos},
+            "not_generated": no_generados, "bambu_studio": version, "profiles": perfiles}
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ficheros_de_casos.py",
-                                description="Ficheros auxiliares de los casos de se_imprime y el proyecto neutro.")
-    p.add_argument("--salida", required=True, type=Path, help="carpeta base que ya existe")
-    p.add_argument("--appimage", type=Path, help="Bambu Studio (si no, la variable BAMBU_APPIMAGE)")
+                                description="Auxiliary files of the prints cases, and the neutral project.")
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", required=True, type=Path, help="base folder that already exists")
+    p.add_argument("--appimage", type=Path, help="Bambu Studio (if not given, the BAMBU_APPIMAGE variable)")
     a = p.parse_args(argv)
     try:
         res = generar(a.salida, a.appimage)
     except _malla.ErrorProbeta as e:
-        print(f"No se generaron los ficheros de los casos: {e}", file=sys.stderr)
+        print(f"The files of the cases were not generated: {e}", file=sys.stderr)
         return 2
     print(json.dumps({"base": str(a.salida), **res}, indent=1, ensure_ascii=False))
     return 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta: bloque macizo de 20 × 20 × 4 mm, sin pared, hueco ni detalle fino.
 
-Uso: python test_parts/bloque_sano.py --salida DIR"""
+Uso: python test_parts/bloque_sano.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ LADO = 20.0
 ALTO = 4.0
 
 FICHA = {
-    "nombre": "bloque_sano",
-    "que_prueba": "Un bloque macizo sin nada fino: lo que se mira de él no depende de la geometría.",
-    "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
-    "caso": "parcial-sin-fallas",
+    "name": "bloque_sano",
+    "what_it_tests": "A solid block with nothing thin: what is looked at in it does not depend on the geometry.",
+    "upper_bounds": {"lado_mm": LADO, "height_mm": ALTO},
+    "case": "parcial-sin-fallas",
 }
 
 

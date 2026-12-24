@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta: placa de 400 × 400 × 2 mm, mayor que cualquier cama razonable (la de 256 × 256 incluida). 12 triángulos.
 
-Uso: python test_parts/bloque_mayor_que_la_cama.py --salida DIR"""
+Uso: python test_parts/bloque_mayor_que_la_cama.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ LADO = 400.0
 ALTO = 2.0
 
 FICHA = {
-    "nombre": "bloque_mayor_que_la_cama",
-    "que_prueba": "Una pieza de 400 mm de lado, que no cabe en la cama.",
-    "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
-    "caso": "pieza-no-cabe",
+    "name": "bloque_mayor_que_la_cama",
+    "what_it_tests": "A part 400 mm wide, which does not fit on the print bed.",
+    "upper_bounds": {"lado_mm": LADO, "height_mm": ALTO},
+    "case": "pieza-no-cabe",
 }
 
 

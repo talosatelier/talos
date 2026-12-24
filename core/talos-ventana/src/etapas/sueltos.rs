@@ -22,28 +22,28 @@ fn leer(c: &Carpeta, nombre: &str) -> Option<Value> {
 }
 
 fn formato(v: &Value) -> Option<&str> {
-    v.get("formato").and_then(Value::as_str)
+    v.get("format").and_then(Value::as_str)
 }
 
 /// Por qué un JSON que parece un conjunto no lo es para TALOS; `None` si no lo parece (o si lo es).
 fn formato_malo(v: &Value) -> Option<String> {
     match formato(v) {
         Some(FORMATO_CONJUNTO) => None,
-        Some(f) if f.starts_with("talos-conjunto/") => {
-            Some(format!("su formato es «{f}» y se lee {FORMATO_CONJUNTO}"))
-        }
+        Some(f) if f.starts_with("talos-assembly/") => Some(format!(
+            "its format is “{f}” and the one read is {FORMATO_CONJUNTO}"
+        )),
         // Otro formato de TALOS (una ficha, unas cargas) dice lo que es.
         Some(f) if f.starts_with("talos-") => None,
         _ => {
-            let otros = ["juntas", "uniones", "componentes", "montaje"];
-            let lo_parece = !lista(v, "piezas").is_empty()
+            let otros = ["joints", "connections", "components", "assembly_steps"];
+            let lo_parece = !lista(v, "parts").is_empty()
                 && otros.iter().any(|k| v.get(k).is_some_and(Value::is_array));
-            lo_parece.then(|| format!("no lleva «formato»: \"{FORMATO_CONJUNTO}\""))
+            lo_parece.then(|| format!("it does not have `format`: \"{FORMATO_CONJUNTO}\""))
         }
     }
 }
 
-/// Los de las subcarpetas de `c`, sin `recibos/` ni las ocultas.
+/// Los de las subcarpetas de `c`, sin `receipts/` ni las ocultas.
 fn bajar(c: &Carpeta, rel: &str, hondura: usize, quedan: &mut usize, vistos: &mut Vec<String>) {
     let Ok(mut entradas) = c.listar() else {
         return;
@@ -62,7 +62,7 @@ fn bajar(c: &Carpeta, rel: &str, hondura: usize, quedan: &mut usize, vistos: &mu
             _ => format!("{rel}/{nombre}"),
         };
         if e.tipo.is_dir() {
-            if hondura < HONDURA_MAX && ruta != "recibos" {
+            if hondura < HONDURA_MAX && ruta != "receipts" {
                 if let Ok(sub) = c.abrir_subcarpeta(nombre) {
                     bajar(&sub, &ruta, hondura + 1, quedan, vistos);
                 }
@@ -84,23 +84,23 @@ pub fn avisos(p: &Proyecto) -> Vec<Value> {
         };
         let porque = match formato_malo(&v) {
             None if formato(&v) == Some(FORMATO_CONJUNTO) && !nombre.ends_with(".json") => {
-                "su extensión tiene que ser «.json», en minúsculas".to_string()
+                "its extension has to be `.json`, in lower case".to_string()
             }
             None => continue,
             Some(porque) => porque,
         };
         avisos.push(motivo(
-            "conjunto_que_no_cuenta",
-            format!("{nombre} parece un conjunto y no cuenta: {porque}."),
+            "assembly_that_does_not_count",
+            format!("{nombre} looks like an assembly and does not count: {porque}."),
         ));
     }
     let (mut vistos, mut quedan) = (Vec::new(), ENTRADAS_MAX);
     bajar(&p.carpeta, "", 0, &mut quedan, &mut vistos);
     if !vistos.is_empty() {
         avisos.push(motivo(
-            "conjunto_que_no_cuenta",
+            "assembly_that_does_not_count",
             format!(
-                "Solo cuentan los conjuntos de la raíz del proyecto, y hay otros en subcarpetas: {}.",
+                "Only the assemblies at the project root count, and there are others in subfolders: {}.",
                 juntos(&vistos)
             ),
         ));

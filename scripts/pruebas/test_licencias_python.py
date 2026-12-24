@@ -16,8 +16,8 @@ def fijadas(ruta: str) -> set:
 
 class LicenciasPython(unittest.TestCase):
     def test_hay_una_fila_por_cada_paquete_fijado_y_ninguna_de_mas(self):
-        python = json.loads((RAIZ / "install" / "entorno.json").read_text(encoding="utf-8"))["python"]
-        quiere = {(python["nombre"], python["version"])}
+        python = json.loads((RAIZ / "install" / "environment.json").read_text(encoding="utf-8"))["python"]
+        quiere = {(python["name"], python["version"])}
         for ruta in (*(f"workers/requirements{x}.lock" for x in ("", "-pruebas", "-gmsh")),
                      "contracts/pruebas/requisitos.txt"):
             suyas = fijadas(ruta)
@@ -25,7 +25,7 @@ class LicenciasPython(unittest.TestCase):
             quiere |= suyas
         filas = FILA.findall((RAIZ / "docs" / "licencias-python.md").read_text(encoding="utf-8"))
         self.assertEqual(sorted(filas), sorted(quiere),
-                         "lee la licencia en el fichero de cada paquete (D-016) y pon su fila en docs/licencias-python.md")
+                         "read the licence in the file of each package (D-016) and add its row to docs/licencias-python.md")
 
 
 if __name__ == "__main__":

@@ -32,8 +32,8 @@ class Postura:
                 continue
             j = cu.junta
             Rp, tp = self.R[cu.padre], self.t[cu.padre]
-            q0 = np.asarray(j["eje"]["punto_mm"], dtype=float)
-            e0 = np.asarray(j["eje"]["direccion"], dtype=float)
+            q0 = np.asarray(j["axis"]["point_mm"], dtype=float)
+            e0 = np.asarray(j["axis"]["direction"], dtype=float)
             e0 = e0 / np.linalg.norm(e0)
             Rt = giro(e0, float(postura.get(j["id"], 0.0)))
             self.R[nombre] = Rp @ Rt

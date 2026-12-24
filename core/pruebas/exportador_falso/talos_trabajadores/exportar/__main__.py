@@ -1,4 +1,4 @@
-"""El programa que exporta, de mentira, para las pruebas de `talos exportar` (core/talos/tests/exportar.rs). Contesta como el
+"""El programa que exporta, de mentira, para las pruebas de `talos export` (core/talos/tests/exportar.rs). Contesta como el
 de verdad (workers/talos_trabajadores/exportar) y se porta según cómo se llame el conjunto. Deja en el proyecto
 `llamada.json`: con qué se le ha llamado, y los procesos que haya."""
 
@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-FASES = ("leyendo", "mallando", "escribiendo", "comprobando", "guardando")
+FASES = ("reading", "meshing", "writing", "checking", "saving")
 PAINT = "\x1b[31mred\x9b1m \u202edrawkcab\u202c\u2028"       # C0, C1, direction and line: the real one also prints them as they are
 
 
@@ -20,16 +20,16 @@ def decir(x):
 
 
 def fase(n):
-    decir({"fase": FASES[n], "hecho": n, "total": len(FASES)})
+    decir({"phase": FASES[n], "done": n, "total": len(FASES)})
 
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("orden", choices=["hacer"])
-    a.add_argument("--proyecto", type=Path, required=True)
-    a.add_argument("--conjunto", required=True)
-    a.add_argument("--formato", default="mjcf")
-    a.add_argument("--sin-cargas", action="store_true")
+    a.add_argument("orden", metavar="command", choices=["make"])
+    a.add_argument("--project", dest="proyecto", metavar="PROJECT", type=Path, required=True)
+    a.add_argument("--assembly", dest="conjunto", metavar="ASSEMBLY", required=True)
+    a.add_argument("--format", dest="formato", metavar="FORMAT", default="mjcf")
+    a.add_argument("--without-payloads", dest="sin_cargas", action="store_true")
     x = a.parse_args()
     como, pids = x.conjunto, [os.getpid()]
 
@@ -43,8 +43,8 @@ def main():
     def parar(_s, _m):
         (x.proyecto / "limpio").write_text("")
         sys.exit(143)
-    signal.signal(signal.SIGTERM, signal.SIG_IGN if como in ("sordo", "guardando") else parar)
-    if como in ("espera", "sordo", "deja"):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN if como in ("sordo", "saving") else parar)
+    if como in ("expected", "sordo", "keep"):
         hijo()
     if como == "suelta":
         hijo(start_new_session=True)
@@ -62,7 +62,7 @@ def main():
             finally:
                 os._exit(143)
         signal.signal(signal.SIGTERM, wait_for_it)
-    llamada = {"args": sys.argv[1:], "carpeta": os.getcwd(), "pids": pids, "entorno": sorted(os.environ),
+    llamada = {"args": sys.argv[1:], "folder": os.getcwd(), "pids": pids, "env": sorted(os.environ),
                "stdin": os.readlink("/proc/self/fd/0")}
     (x.proyecto / "llamada.parcial").write_text(json.dumps(llamada), encoding="utf-8")
     os.rename(x.proyecto / "llamada.parcial", x.proyecto / "llamada.json")
@@ -70,7 +70,7 @@ def main():
     fase(0)
     print("ruido de una biblioteca", file=sys.stderr)
     if como.startswith("fallo-"):
-        decir({"fallo": {"codigo": como[6:], "texto": f"No se puede por {como[6:]}."}})
+        decir({"failure": {"code": como[6:], "text": f"No se puede por {como[6:]}."}})
         sys.exit(1)
     if como == "muere":
         print("Traceback: se ha roto por aquí", file=sys.stderr)
@@ -78,36 +78,36 @@ def main():
     if como == "no-library":
         import a_library_that_is_not_there  # noqa: F401
     if como == "unfinished":
-        sys.stdout.write('{"fase": "mallando"}')
+        sys.stdout.write('{"phase": "meshing"}')
         sys.exit(1)
     if como == "fails-painting":
-        print('{"fallo":\r', json.dumps({"codigo": "sin_sitio", "texto": f"No room: {PAINT}."}, ensure_ascii=False), "}", flush=True)
+        print('{"failure":\r', json.dumps({"code": "no_space", "text": f"No room: {PAINT}."}, ensure_ascii=False), "}", flush=True)
         sys.exit(1)
     if como == "paints":
-        decir({"fase": PAINT})
-    if como in ("espera", "sordo", "together"):
+        decir({"phase": PAINT})
+    if como in ("expected", "sordo", "together"):
         time.sleep(120)
     if como == "sinfin":
         while True:
             sys.stdout.write("x" * 65536)
-    if como == "guardando":
+    if como == "saving":
         time.sleep(1.5)
     for n in range(1, 5):
         fase(n)
     ident = "../fuera" if como == "raro" else f"{x.conjunto}_{x.formato}"
-    sitio = x.proyecto / "exportado" / ident
+    sitio = x.proyecto / "exported" / ident
     sitio.mkdir(parents=True)
-    avisos = ["la malla va gruesa", "con \x1b[31mcolor\x07 dentro"] if como == "avisos" else []
+    avisos = ["la malla va gruesa", "con \x1b[31mcolor\x07 dentro"] if como == "warnings" else []
     muchos = [f"aviso {n}" for n in range(25)] if como == "muchos" else []
-    datos = {"formato": "talos-exportado/1", "avisos": avisos + muchos, "no_cubre": ["amortiguación: no lleva", "cables"],
-             "cargas": {"lista": ["pie"] if como == "avisos" else [], "texto": "Dentro: pie (100 g)."}}
+    datos = {"format": "talos-export/1", "warnings": avisos + muchos, "does_not_cover": ["amortiguación: no lleva", "cables"],
+             "payloads": {"list": ["pie"] if como == "warnings" else [], "text": "Dentro: pie (100 g)."}}
     if como == "paints":
-        datos["cargas"] = {"lista": ["foot"], "texto": f"Inside: {PAINT}."}
+        datos["payloads"] = {"list": ["foot"], "text": f"Inside: {PAINT}."}
     if como == "other-format":
-        datos["formato"] = "something-else/1"
-    (sitio / "exportado.json").write_text("{" if como == "ilegible" else json.dumps(datos), encoding="utf-8")
-    apartada = {"apartada": f"{ident}_1", "aside-outside": "../x"}.get(como)
-    decir({"hecho": {"id": ident, **({"apartada": apartada} if apartada else {})}})
+        datos["format"] = "something-else/1"
+    (sitio / "export.json").write_text("{" if como == "ilegible" else json.dumps(datos), encoding="utf-8")
+    apartada = {"set_aside": f"{ident}_1", "aside-outside": "../x"}.get(como)
+    decir({"done": {"id": ident, **({"set_aside": apartada} if apartada else {})}})
     if como == "miente":
         sys.exit(1)
 

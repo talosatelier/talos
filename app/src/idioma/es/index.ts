@@ -14,9 +14,10 @@ import { MOTOR } from './motor.ts'
 import { RESTO } from './resto.ts'
 import { CUENTAS } from './cuentas.ts'
 import { EXPORTAR } from './exportar.ts'
+import { CONVERT } from './convert.ts'
 import { MACHINING } from './machining.ts'
 import { MACHINING_PLAN } from './machining-plan.ts'
 
-export const GRUPOS = { AJUSTES, APP, PRUEBAS, SIM, VISOR, FOTOS, AGENTES, DATOS, PRINCIPAL, LANZADOR, MOTOR, RESTO, CUENTAS, EXPORTAR, MACHINING, MACHINING_PLAN } as const
+export const GRUPOS = { AJUSTES, APP, PRUEBAS, SIM, VISOR, FOTOS, AGENTES, DATOS, PRINCIPAL, LANZADOR, MOTOR, RESTO, CUENTAS, EXPORTAR, CONVERT, MACHINING, MACHINING_PLAN } as const
 
-export const ES = { ...AJUSTES, ...APP, ...PRUEBAS, ...SIM, ...VISOR, ...FOTOS, ...AGENTES, ...DATOS, ...PRINCIPAL, ...LANZADOR, ...MOTOR, ...RESTO, ...CUENTAS, ...EXPORTAR, ...MACHINING, ...MACHINING_PLAN } as const
+export const ES = { ...AJUSTES, ...APP, ...PRUEBAS, ...SIM, ...VISOR, ...FOTOS, ...AGENTES, ...DATOS, ...PRINCIPAL, ...LANZADOR, ...MOTOR, ...RESTO, ...CUENTAS, ...EXPORTAR, ...CONVERT, ...MACHINING, ...MACHINING_PLAN } as const

@@ -2,7 +2,7 @@
 """Probeta de medir: un fichero de texto que no es ni un STEP ni un STL escrito en `pieza.step` (desde la revisión
 F2b-R, M4: el STL con extensión de STEP de solido_stl ya dice que es un STL).
 
-Uso: python test_parts/solido_sin_formato.py --salida DIR"""
+Uso: python test_parts/solido_sin_formato.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_sin_formato",
-    "que_prueba": "Un fichero que no es ni STEP ni STL donde va el STEP: no se admite.",
-    "cotas": {"bytes": 43},
-    "caso": "ni-step-ni-stl",
+    "name": "solido_sin_formato",
+    "what_it_tests": "A file that is neither STEP nor STL where the STEP should be: it is not accepted.",
+    "upper_bounds": {"bytes": 43},
+    "case": "ni-step-ni-stl",
 }
 TEXTO = b"esto no es una pieza: ni un STEP ni un STL\n"
 

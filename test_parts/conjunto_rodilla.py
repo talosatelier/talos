@@ -2,7 +2,7 @@
 """Probeta de encaja (rodilla-sana): la rodilla de serie de `_rodilla.py` (muslo, tibia, el XL330 y doce tornillos M2), con el
 conjunto, los dos STEP en su sistema de impresión y la ficha del servo.
 
-Uso: python test_parts/conjunto_rodilla.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 RODILLA = R.SERIE
 
 FICHA = {
-    "nombre": "conjunto_rodilla",
-    "que_prueba": "La rodilla bien hecha: encaja, a mirar solo porque la ficha del servo no está medida.",
-    "cotas": R.cotas(RODILLA),
-    "caso": "rodilla-sana",
+    "name": "conjunto_rodilla",
+    "what_it_tests": "The knee done right: it fits, to review only because the servo's datasheet is not measured.",
+    "upper_bounds": R.cotas(RODILLA),
+    "case": "rodilla-sana",
 }
 
 

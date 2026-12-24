@@ -33,39 +33,39 @@ class Cuerpo:
 
 def arbol(c: dict, raices: dict, nodo) -> dict:
     """{nombre: Cuerpo} en orden de la base hacia fuera. `nodo(x)`: el nodo de grupos de un cuerpo del conjunto. Un
-    grupo que cuelga de dos juntas, o que no llega a la base por juntas → Parada conjunto_invalido."""
+    grupo que cuelga de dos juntas, o que no llega a la base por juntas → Parada invalid_assembly."""
     base = raices[nodo(c["base"])]
     por_raiz = {base: Cuerpo(c["base"], base)}
-    pendientes = list(c["juntas"])
+    pendientes = list(c["joints"])
     hijo_de: dict = {}
     for j in pendientes:
-        r = raices[nodo(j["hijo"])]
+        r = raices[nodo(j["child"])]
         if r == base:
-            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} mueve la base ({c['base']}), que queda fija")
+            raise Parada("invalid_assembly", reason=f"joint {j['id']} moves the base ({c['base']}), which stays fixed")
         if r in hijo_de:
-            raise Parada("conjunto_invalido", motivo=f"{j['hijo']} cuelga de dos juntas ({hijo_de[r]['id']} y "
-                                                     f"{j['id']}): simula solo admite cadenas abiertas")
+            raise Parada("invalid_assembly", reason=f"{j['child']} hangs from two joints ({hijo_de[r]['id']} and "
+                                                     f"{j['id']}): simulate only accepts open chains")
         hijo_de[r] = j
     while pendientes:
         avanza = False
         for j in list(pendientes):
-            rp, rh = raices[nodo(j["padre"])], raices[nodo(j["hijo"])]
+            rp, rh = raices[nodo(j["parent"])], raices[nodo(j["child"])]
             if rp in por_raiz:
                 padre = por_raiz[rp]
-                por_raiz[rh] = Cuerpo(j["hijo"], rh, padre.nombre, j)
-                padre.hijos.append(j["hijo"])
+                por_raiz[rh] = Cuerpo(j["child"], rh, padre.nombre, j)
+                padre.hijos.append(j["child"])
                 pendientes.remove(j)
                 avanza = True
         if not avanza:
             j = pendientes[0]
-            raise Parada("conjunto_invalido", motivo=f"la junta {j['id']} no llega a la base {c['base']}: su padre "
-                                                     f"{j['padre']} no está unido a ella ni por uniones ni por juntas")
+            raise Parada("invalid_assembly", reason=f"joint {j['id']} does not reach the base {c['base']}: its parent "
+                                                     f"{j['parent']} is not connected to it by connections or by joints")
     cuerpos = {cu.nombre: cu for cu in por_raiz.values()}
     sueltos = sorted({r for r in raices.values()} - set(por_raiz))
     if sueltos:
         nombres = sorted(n for n, r in raices.items() if r == sueltos[0] and "." not in n) or [sueltos[0]]
-        raise Parada("conjunto_invalido", motivo=f"{nombres[0]} no está unido a la base {c['base']} ni por uniones ni "
-                                                 "por juntas")
+        raise Parada("invalid_assembly", reason=f"{nombres[0]} is not connected to the base {c['base']} by "
+                                                 "connections or by joints")
     return cuerpos
 
 
@@ -95,9 +95,9 @@ def inercial(lista: list) -> str | None:
 
 def eje_y_limites(j: dict) -> tuple:
     """(punto m, dirección unitaria, (de, a) rad) de una junta del conjunto."""
-    d = np.asarray(j["eje"]["direccion"], dtype=float)
-    return (np.asarray(j["eje"]["punto_mm"], dtype=float) / 1000, d / np.linalg.norm(d),
-            tuple(math.radians(a) for a in j["limites_grados"]))
+    d = np.asarray(j["axis"]["direction"], dtype=float)
+    return (np.asarray(j["axis"]["point_mm"], dtype=float) / 1000, d / np.linalg.norm(d),
+            tuple(math.radians(a) for a in j["limits_deg"]))
 
 
 def articulacion(nombre: str, punto, eje, limites: tuple) -> str:
@@ -118,9 +118,9 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     por_cuerpo: dict = {}
     for x in masas:
         por_cuerpo.setdefault(x.cuerpo, []).append(x)
-    lineas = ['<mujoco model=' + quoteattr(f"talos-simula {nombre}") + '>',
-              "  <!-- Escrito por la orden simula de TALOS. Sistema del conjunto con las juntas a cero; m, kg, N·m, "
-              "rad. Un cuerpo por grupo rígido. -->",
+    lineas = ['<mujoco model=' + quoteattr(f"talos-simulate {nombre}") + '>',
+              "  <!-- Written by the simulate command of TALOS. Coordinate system of the assembly with the joints at "
+              "zero; m, kg, N·m, rad. One body per rigid group. -->",
               '  <compiler angle="radian" autolimits="true"/>',
               f'  <option gravity="{_v(g)}"/>',
               "  <worldbody>"]
@@ -138,8 +138,8 @@ def mjcf(nombre: str, cuerpos: dict, masas: list, gravedad, bloqueos: dict) -> s
     base = next(cu for cu in cuerpos.values() if cu.junta is None)
     escribir(base, "    ")
     lineas.append("  </worldbody>")
-    lineas.append(f"  <!-- Actuadores de posición: forcerange = ± par de bloqueo; kp (supuesto) da ese par a "
-                  f"{KP_GRADOS:g}° de error. -->")
+    lineas.append("  <!-- Position actuators: forcerange = ± stall torque; kp (assumed) gives that torque at "
+                  f"{KP_GRADOS:g}° of error. -->")
     lineas.append("  <actuator>")
     for cu in cuerpos.values():
         if cu.junta is None:
@@ -157,7 +157,7 @@ def _mujoco():
 
 
 def cargar(xml: str, avisos: list | None = None):
-    """El modelo de MuJoCo, o Parada modelo_no_carga con su mensaje. Los avisos de MuJoCo van a `avisos` (sin
+    """El modelo de MuJoCo, o Parada model_does_not_load con su mensaje. Los avisos de MuJoCo van a `avisos` (sin
     manejador, MuJoCo los escribe en MUJOCO_LOG.TXT de la carpeta en que corre)."""
     mj = _mujoco()
     recogidos = [] if avisos is None else avisos
@@ -167,7 +167,7 @@ def cargar(xml: str, avisos: list | None = None):
         return mj.MjModel.from_xml_string(xml)
     except ValueError as e:
         motivo = " ".join(str(e).split())
-        raise Parada("modelo_no_carga", motivo=motivo[:400]) from None
+        raise Parada("model_does_not_load", reason=motivo[:400]) from None
     finally:
         mj.set_mju_user_warning(antes)
 

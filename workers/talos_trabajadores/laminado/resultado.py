@@ -22,22 +22,22 @@ def leer_3mf(ruta: Path) -> dict:
 
 
 def leer_slice_info(info: str) -> dict:
-    res = {"avisos_3mf": []}
+    res = {"warnings_3mf": []}
     m = re.search(r'key="prediction" value="([\d.]+)"', info)
-    res["tiempo_s"] = float(m.group(1)) if m else None
+    res["time_s"] = float(m.group(1)) if m else None
     m = re.search(r'key="weight" value="([\d.]+)"', info)
-    res["gramos_total"] = float(m.group(1)) if m else None
+    res["total_g"] = float(m.group(1)) if m else None
     m = re.search(r'key="support_used" value="(\w+)"', info)
-    res["soporte_usado"] = m.group(1) if m else None
+    res["support_used"] = m.group(1) if m else None
     for w in re.finditer(r"<warning ([^>]*)/>", info):
         atr = dict(re.findall(r'(\w+)="([^"]*)"', w.group(1)))
-        res["avisos_3mf"].append(atr)
+        res["warnings_3mf"].append(atr)
     fil = re.findall(r"<filament ([^>]*)/>", info)
-    res["filamentos"] = [dict(re.findall(r'(\w+)="([^"]*)"', f)) for f in fil]
+    res["filaments"] = [dict(re.findall(r'(\w+)="([^"]*)"', f)) for f in fil]
     return res
 
 
-SIN_ETIQUETA = "sin etiqueta"      # tipo de la extrusión anterior al primer «; FEATURE:»
+SIN_ETIQUETA = "no label"      # tipo de la extrusión anterior al primer «; FEATURE:»
 # La suma de los gramos por categoría cuadra con el peso de la cabecera si se aparta como mucho 0,01 g (el peso va con
 # dos decimales) + 0,1 % del peso. Medido con Bambu Studio 02.08.02.61 en el cubo de 20 (de serie y al 100 %): 0,002 g.
 CUADRE_G, CUADRE_REL = 0.01, 0.001
@@ -48,14 +48,14 @@ def categoria(tipo: str) -> str:
     máquina: purga de arranque, cambio de filamento y final; también lo extruido antes del primer «; FEATURE:»)."""
     t = tipo.lower()
     if t.startswith("support"):
-        return "soporte"
+        return "support"
     if t in ("brim", "skirt"):
-        return "borde"
+        return "brim"
     if "tower" in t:
-        return "torre"
+        return "tower"
     if t in ("custom", SIN_ETIQUETA):
         return "custom"
-    return "pieza"
+    return "part"
 
 
 def _numeros(texto: str):
@@ -74,7 +74,7 @@ def leer_gcode(gcode: str) -> dict:
     purga sin moverse. Lo extruido antes del primer «; FEATURE:» va al tipo SIN_ETIQUETA (categoría custom).
     Gramos por categoría = mm × gramos por mm: con un filamento, densidad × sección de la cabecera (la cuenta con la que
     Bambu saca el peso, sin su redondeo a 0,01 g); con varios o sin ellas, peso / longitud de la cabecera.
-    `gramos_cuadran`: si la suma de las categorías se aparta del peso de la cabecera hasta CUADRE_G + CUADRE_REL."""
+    `grams_match`: si la suma de las categorías se aparta del peso de la cabecera hasta CUADRE_G + CUADRE_REL."""
     if not gcode:
         return {}
     capas = 0
@@ -102,20 +102,20 @@ def leer_gcode(gcode: str) -> dict:
                     por_tipo[tipo] = por_tipo.get(tipo, 0.0) + e
     m = re.search(r"; total layer number: (\d+)", gcode)
     ver = re.search(r"^; BambuStudio ([\d.]+)", gcode[:2000], re.M)
-    res = {"capas": int(m.group(1)) if m else capas, "capas_contadas": capas, "z_max_gcode": z_max,
-           "version_laminador": ver.group(1) if ver else None,
-           "relativa_M83": "M83" in gcode,
-           "filamento_mm_por_tipo": {k: round(v, 1) for k, v in sorted(por_tipo.items())}}
-    for clave, patron in (("filamento_mm_total", r"; total filament length \[mm\] : ([\d.,]+)"),
-                          ("filamento_g_total", r"; total filament weight \[g\] : ([\d.,]+)"),
-                          ("tiempo_modelo", r"; model printing time: ([^;\n]+)"),
-                          ("tiempo_total", r"; total estimated time: ([^;\n]+)")):
+    res = {"layers": int(m.group(1)) if m else capas, "layers_counted": capas, "gcode_max_z": z_max,
+           "slicer_version": ver.group(1) if ver else None,
+           "relative_M83": "M83" in gcode,
+           "filament_mm_by_type": {k: round(v, 1) for k, v in sorted(por_tipo.items())}}
+    for clave, patron in (("filament_total_mm", r"; total filament length \[mm\] : ([\d.,]+)"),
+                          ("filament_total_g", r"; total filament weight \[g\] : ([\d.,]+)"),
+                          ("model_time", r"; model printing time: ([^;\n]+)"),
+                          ("total_time", r"; total estimated time: ([^;\n]+)")):
         m = re.search(patron, gcode)
         if m:
             v = m.group(1).strip()
-            res[clave] = sum(float(x) for x in v.split(",")) if clave.startswith("filamento") else v
-    for clave, nombre in (("filamento_densidad_g_cm3", "filament_density"),
-                          ("filamento_diametro_mm", "filament_diameter")):
+            res[clave] = sum(float(x) for x in v.split(",")) if clave.startswith("filament") else v
+    for clave, nombre in (("filament_density_g_cm3", "filament_density"),
+                          ("filament_diameter_mm", "filament_diameter")):
         m = re.search(rf"^; {nombre}(?::| =) ?([^\n]*)$", gcode, re.M)
         v = _numeros(m.group(1)) if m else None
         if v is not None:
@@ -124,18 +124,18 @@ def leer_gcode(gcode: str) -> dict:
     cats: dict = {}
     for k, v in por_tipo.items():
         cats[categoria(k)] = cats.get(categoria(k), 0.0) + v
-    res["filamento_mm_por_categoria"] = {k: round(v, 1) for k, v in sorted(cats.items())}
-    g_total = res.get("filamento_g_total")
+    res["filament_mm_by_category"] = {k: round(v, 1) for k, v in sorted(cats.items())}
+    g_total = res.get("filament_total_g")
     if g_total and tot:
-        rho, d = res.get("filamento_densidad_g_cm3"), res.get("filamento_diametro_mm")
+        rho, d = res.get("filament_density_g_cm3"), res.get("filament_diameter_mm")
         if isinstance(rho, float) and isinstance(d, float) and rho > 0 and d > 0:
             g_mm = rho / 1000 * math.pi * d * d / 4
         else:
-            g_mm = g_total / (res.get("filamento_mm_total") or tot)
-        res["gramos_por_categoria"] = {k: round(v * g_mm, 2) for k, v in sorted(cats.items())}
-        res["gramos_pieza"] = res["gramos_por_categoria"].get("pieza", 0.0)
-        res["gramos_soporte"] = res["gramos_por_categoria"].get("soporte", 0.0)
-        res["gramos_borde"] = res["gramos_por_categoria"].get("borde", 0.0)
-        res["gramos_custom"] = res["gramos_por_categoria"].get("custom", 0.0)
-        res["gramos_cuadran"] = abs(tot * g_mm - g_total) <= CUADRE_G + CUADRE_REL * g_total
+            g_mm = g_total / (res.get("filament_total_mm") or tot)
+        res["grams_by_category"] = {k: round(v * g_mm, 2) for k, v in sorted(cats.items())}
+        res["part_g"] = res["grams_by_category"].get("part", 0.0)
+        res["support_g"] = res["grams_by_category"].get("support", 0.0)
+        res["brim_g"] = res["grams_by_category"].get("brim", 0.0)
+        res["custom_g"] = res["grams_by_category"].get("custom", 0.0)
+        res["grams_match"] = abs(tot * g_mm - g_total) <= CUADRE_G + CUADRE_REL * g_total
     return res

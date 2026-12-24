@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de simula (rodilla-sin-base): la rodilla de serie sin `base` en el conjunto (medidas sin laminado: se para antes).
 
-Uso: python test_parts/simula_rodilla_sin_base.py --salida DIR"""
+Uso: python test_parts/simula_rodilla_sin_base.py --output DIR"""
 
 from __future__ import annotations
 
@@ -26,15 +26,15 @@ def _conjunto() -> dict:
     return c
 
 FICHA = {
-    "nombre": "simula_rodilla_sin_base",
-    "que_prueba": "Sin cuerpo fijo al mundo.",
-    "cotas": {"base": None},
-    "caso": "rodilla-sin-base",
+    "name": "simula_rodilla_sin_base",
+    "what_it_tests": "Without a body fixed to the world.",
+    "upper_bounds": {"base": None},
+    "case": "rodilla-sin-base",
 }
 
 
 def generar(carpeta: Path) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="sin_masa"))
+    return PS.generar(carpeta, lambda: PS.ficheros(c=_conjunto(), modo="no_mass"))
 
 
 if __name__ == "__main__":

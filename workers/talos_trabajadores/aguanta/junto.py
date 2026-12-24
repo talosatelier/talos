@@ -24,11 +24,11 @@ ACABA_MM = 0.5                     # la tira no sale por el otro lado de lo anch
 TOPE_CAPAS = 10.0                  # lo mismo, para lo que va de capa a capa junto a una esquina (D-202)
 PERFIL_GRADOS = 5.0                # el corte casi de través a la tira: la esquina, de perfil en su plano (D-292)
 CAPAS_GRADOS = 15.0                # un corte vale para una tira si su normal va a menos de esto de ella (D-202, D-292)
-DEMASIADOS = f"tiene más de {MAX_SITIOS} cambios de forma que podrían mandar y no se miden todos"
-FUERA = "hay un hueco tan alargado o con la punta tan afilada que se sale de lo que vale su fórmula"
-SIN_SECCION = "hay un cambio de forma que podría mandar y no tiene al lado ninguna sección calculada de través"
-SIN_TIRA = ("hay una esquina viva sin ninguna sección de través a sus dos tiras: lo que va de capa a capa junto a ella no se "
-            "calcula")
+DEMASIADOS = f"it has more than {MAX_SITIOS} shape changes that could govern and not all are measured"
+FUERA = "there is an opening so long or with such a sharp tip that it is outside the range of its formula"
+SIN_SECCION = "there is a shape change that could govern and has no section calculated straight across next to it"
+SIN_TIRA = ("there is a sharp corner with no section straight across either of its two strips: what goes from layer to layer next "
+            "to it is not calculated")
 LEJOS_MM = 5.0                     # la sección con la que se juzga un cambio de forma que no tiene ninguna al lado
 JUSTO_MM = 1e-4                    # una sección a menos de esto de una arista no está a ninguno de sus dos lados
 TOCA_MM = 0.25                     # el punto está en la sección si cae a esto o menos de ella
@@ -122,11 +122,11 @@ def ventana(f: dict, r):
     medio = sum(r.ventana) / 2
     inercia = sum(float(w @ p.j @ w) for p in props)
     lejos = max(float(np.abs(p.vertices @ w).max()) for p in props)
-    v = max(abs(float(c[5] @ w)) for c in f["campos"])
-    c = f.get("corte")
+    v = max(abs(float(c[5] @ w)) for c in f["fields"])
+    c = f.get("cut")
     s = f["s_mm"] if c is None else c.altura
     extra = v * abs(s - medio) * lejos / inercia
-    f["ventana_mpa"] = extra
+    f["window_mpa"] = extra
     f["sigma_mpa"] += extra
     f["sigma_eq_mpa"] = math.sqrt(f["sigma_mpa"] ** 2 + 3 * f["tau_mpa"] ** 2)
 
@@ -148,7 +148,7 @@ def por_la_esquina(x: CO.Sitio, hueco: tuple | None) -> float:
 
 
 def dudas(filas: list, e, t, cargas: list, delta_nm: float):
-    """`duda_mpa` de cada brazo de una horquilla: lo que podría llevar de más y la sección compuesta no ve. Como voladizo
+    """`doubt_mpa` de cada brazo de una horquilla: lo que podría llevar de más y la sección compuesta no ve. Como voladizo
     desde donde entra la carga: el par de fuerzas con que pasa la torsión; y en el brazo de la rueda loca, el empujón en
     su eje que le toca al flexarse el de la salida, 1,5·T/(1 + k) de momento donde se juntan (marco de dos brazos, k =
     rigidez del de la salida entre la del otro)."""
@@ -156,20 +156,20 @@ def dudas(filas: list, e, t, cargas: list, delta_nm: float):
         return
     s_k, largo = e.horquilla
     dist = abs(e.s - s_k)
-    props = [f["corte"].rama.calc().propiedades() for f in filas]
-    centros = np.array([f["punto_mm"] for f in filas])
+    props = [f["cut"].rama.calc().propiedades() for f in filas]
+    centros = np.array([f["point_mm"] for f in filas])
     lejos = max(((i, j) for i in range(len(filas)) for j in range(i + 1, len(filas))),
                 key=lambda x: float(np.linalg.norm(centros[x[0]] - centros[x[1]])))
     h = centros[lejos[1]] - centros[lejos[0]]
     h = h / np.linalg.norm(h)
     for i, (f, p) in enumerate(zip(filas, props)):
-        m = [f["fuerza_par_n"] * dist / 1000 * h]
+        m = [f["torque_force_n"] * dist / 1000 * h]
         for k in cargas:
-            if k.par_eje is None or "cerca" not in k.extra or not k.extra.get("loca") or \
+            if k.par_eje is None or "near" not in k.extra or not k.extra.get("idler") or \
                     abs(float((k.punto - t.origen) @ t.u) - s_k) > 1e-6:
                 continue
             ee = np.asarray(k.par_eje[0], dtype=float)
-            sal = int(np.argmin(np.linalg.norm(centros - k.extra["cerca"], axis=1)))
+            sal = int(np.argmin(np.linalg.norm(centros - k.extra["near"], axis=1)))
             if i == sal:
                 continue
             w = np.cross(ee, t.u)
@@ -177,8 +177,8 @@ def dudas(filas: list, e, t, cargas: list, delta_nm: float):
             rig = [float(w2 @ q.j @ w2) for q in (props[sal], p)]
             par = abs(float(k.par_eje[1])) + delta_nm
             m.append(1.5 * par / (1 + rig[0] / rig[1]) * min(dist / largo, 1.0) * ee)
-        f["duda_de"] = "horquilla"
-        f["duda_mpa"] = sum(float(np.max(np.abs(p.vertices @ SE.gradiente(p, [x @ t.e1, x @ t.e2])))) for x in m)
+        f["doubt_about"] = "fork"
+        f["doubt_mpa"] = sum(float(np.max(np.abs(p.vertices @ SE.gradiente(p, [x @ t.e1, x @ t.e2])))) for x in m)
 
 
 class Junto:
@@ -369,11 +369,11 @@ class Junto:
         solo es una cota o depende de qué se trabe se mira aparte: no tapa lo que es seguro."""
         suyas: dict = {}
         for f in filas:
-            suyas.setdefault(id(f["corte"]), []).append(f)
+            suyas.setdefault(id(f["cut"]), []).append(f)
         self._suyas = suyas
 
         def clave(f):
-            return f["cota"], f["si"]
+            return f["upper_bound"], f["si"]
         a, candidatos = self.a, []
         sin_seccion = set(self.lejos)
         fijo: dict = {}                    # por fila, lo que no depende de la arista
@@ -381,16 +381,16 @@ class Junto:
         def cotas(j, c, f):
             """(la de la K, la de capa a capa): el coeficiente por debajo del que no puede quedar lo que se mire allí."""
             if id(f) not in fijo:
-                g = max(float(np.linalg.norm(k[1])) for k in f["campos"])
-                fijo[id(f)] = (g * math.sqrt(c.rama.maciza.area), f.get("ventana_mpa", 0.0),
-                               max(float(np.linalg.norm(k[5])) for k in f["campos"]))
+                g = max(float(np.linalg.norm(k[1])) for k in f["fields"])
+                fijo[id(f)] = (g * math.sqrt(c.rama.maciza.area), f.get("window_mpa", 0.0),
+                               max(float(np.linalg.norm(k[5])) for k in f["fields"]))
             crece, ventana_, v = fijo[id(f)]
-            s = max(abs(float(k[0]) + x) for k in f["campos"] for x in (self._puntas(j, c, k[4]) @ k[1]).tolist()) + ventana_
+            s = max(abs(float(k[0]) + x) for k in f["fields"] for x in (self._puntas(j, c, k[4]) @ k[1]).tolist()) + ventana_
             tope = TOPE_K * (s + crece + f["tau_mpa"])
             largo = self._largos[j]
             tope_tau = TOPE_CAPAS * (s + crece + f["tau_mpa"] + v / (largo * largo))
-            return (SE.coeficiente(tope, f["tau_mpa"], f["adm"], f["adm_tau"]) or math.inf,
-                    f["adm_tau"] / tope_tau if tope_tau > 1e-12 else math.inf)
+            return (SE.coeficiente(tope, f["tau_mpa"], f["allowable"], f["allowable_tau"]) or math.inf,
+                    f["allowable_tau"] / tope_tau if tope_tau > 1e-12 else math.inf)
         for j, q in self.pares + self.lejos:
             c = self.cortes[q]
             for f in suyas.get(id(c), []):
@@ -415,8 +415,8 @@ class Junto:
         candidatos.sort(key=lambda x: x[:4])
         menor: dict = {}
         for f in filas:
-            if f["coef"] is not None:
-                menor[clave(f)] = min(f["coef"], menor.get(clave(f), math.inf))
+            if f["factor"] is not None:
+                menor[clave(f)] = min(f["factor"], menor.get(clave(f), math.inf))
         nuevas, zonas, sin_tira = [], [], set()
         for cota, j, q, cual, f, tira in candidatos:
             if cota >= max(menor.get(clave(f), math.inf), minimo):      # ni con esa K manda ni baja del mínimo
@@ -437,21 +437,21 @@ class Junto:
                     zonas.append((f["s_mm"], DEMASIADOS, None))
                 continue
             x = self._sitio(j, c)
-            if x is None or x.tipo == "liso":
+            if x is None or x.tipo == "plain":
                 continue
             for g in (self._fila(f, c, x, j), None if x.distancia is not None else self._entre_capas(f, c, x, j)):
-                if g is None or g["coef"] is None:
+                if g is None or g["factor"] is None:
                     continue
-                if not x.vale and g["coef"] < minimo:
-                    zonas.append((f["s_mm"], FUERA, g["coef"]))
+                if not x.vale and g["factor"] < minimo:
+                    zonas.append((f["s_mm"], FUERA, g["factor"]))
                     break
                 if (j, q) in sin_seccion:
-                    if g["coef"] < minimo:
-                        zonas.append((f["s_mm"], SIN_SECCION, g["coef"]))
+                    if g["factor"] < minimo:
+                        zonas.append((f["s_mm"], SIN_SECCION, g["factor"]))
                         break
                     continue
-                if g["coef"] < menor.get(clave(f), math.inf):
-                    menor[clave(f)] = g["coef"]
+                if g["factor"] < menor.get(clave(f), math.inf):
+                    menor[clave(f)] = g["factor"]
                     nuevas.append(_entera(g))
         return nuevas, zonas
 
@@ -484,16 +484,16 @@ class Junto:
             return
         cerca = [(s, q, f) for s, q, f in pasan if s <= CERCA_MM] or pasan[:1]
         filas = [g for g in (self._entre_capas(f, self.cortes[q], self._de_perfil(j, q, d, x, anchos[q]), j)
-                             for _, q, f in cerca) if g is not None and g["coef"] is not None]
+                             for _, q, f in cerca) if g is not None and g["factor"] is not None]
         if not filas:
             return
-        g = min(filas, key=lambda g: g["coef"])
+        g = min(filas, key=lambda g: g["factor"])
         if cerca[0][0] > CERCA_MM:
-            if g["coef"] < minimo:
-                zonas.append((g["s_mm"], SIN_SECCION, g["coef"]))
+            if g["factor"] < minimo:
+                zonas.append((g["s_mm"], SIN_SECCION, g["factor"]))
             return
-        if g["coef"] < menor.get(clave(g), math.inf):
-            menor[clave(g)] = g["coef"]
+        if g["factor"] < menor.get(clave(g), math.inf):
+            menor[clave(g)] = g["factor"]
             nuevas.append(_entera(g))
 
     def _de_perfil(self, j: int, q: int, d: np.ndarray, x: CO.Sitio, ancho: float) -> CO.Sitio:
@@ -520,7 +520,7 @@ class Junto:
         if (j, id(c)) not in self._bordes:
             medio = (a.p0[j] + a.p1[j]) / 2
             # las dos puntas y, de un agujero, su eje a la altura de la arista
-            sitios = [a.p0[j], a.p1[j], *([medio + float((x.centro - medio) @ x.hacia) * x.hacia] if x.tipo == "agujero" else [])]
+            sitios = [a.p0[j], a.p1[j], *([medio + float((x.centro - medio) @ x.hacia) * x.hacia] if x.tipo == "hole" else [])]
             self._bordes[j, id(c)] = (sitios, [c.en_plano(p) for p in sitios], np.array([x.hacia @ c.e1, x.hacia @ c.e2]),
                                       np.array([a.eje[j] @ c.e1, a.eje[j] @ c.e2]))
         sitios, planos, hacia, hondo2 = self._bordes[j, id(c)]
@@ -530,10 +530,10 @@ class Junto:
             """(σ, K, σ de la viga, punto) de la peor punta y el peor signo del par añadido. Con el par añadido, que va entero
             hasta el final del tramo, lo que tira de un ojo no se le suma: al sostener ya está."""
             mejor = None
-            sube = x.sube * (x.con_pasador if x.tipo == "agujero" and not f["bloqueo"] and self._cuelga(x, a.eje[j]) else 1.0)
-            for sigma_c, g, tau_todo, tau, centro, _ in fila["campos"]:
+            sube = x.sube * (x.con_pasador if x.tipo == "hole" and not f["stall"] and self._cuelga(x, a.eje[j]) else 1.0)
+            for sigma_c, g, tau_todo, tau, centro, _ in fila["fields"]:
                 vigas = [sigma_c + float(g @ (p - centro)) for p in planos]
-                if x.tipo == "agujero":
+                if x.tipo == "hole":
                     s0 = vigas[2]
                     # la torsión retuerce la placa alrededor del agujero: como un cortante, menos en una placa fina
                     torsion = max(0.0, tau_todo - float(np.linalg.norm(tau)))
@@ -548,25 +548,25 @@ class Junto:
                 for o in op:
                     if mejor is None or o[0] > mejor[0]:
                         mejor = o
-            extra, por = fila.get("ventana_mpa", 0.0), mejor[1] or 1.0
-            if x.tipo == "agujero":
+            extra, por = fila.get("window_mpa", 0.0), mejor[1] or 1.0
+            if x.tipo == "hole":
                 extra = de_la_ventana(extra, c.rama.ventana, x.radio, x.redondo)
                 por = por_la_esquina(x, c.rama.ventana)
             return mejor[0] + por * extra, mejor[1], mejor[2] + extra, mejor[3]
         s, k, viga_, p = mirar(f)
         if s <= 1e-9:
             return None
-        tau = 0.0 if x.tipo == "agujero" else f["tau_mpa"]
+        tau = 0.0 if x.tipo == "hole" else f["tau_mpa"]
         viva = x.distancia is not None
-        return {**f, "punto_mm": sitios[p], "sigma_mpa": s, "tau_mpa": tau, "sigma_eq_mpa": math.sqrt(s * s + 3 * tau * tau),
-                "sigma_maciza": lambda: mirar(f["maciza"])[0], "tau_maciza": 0.0 if x.tipo == "agujero" else f["tau_maciza"],
-                "coef": SE.coeficiente(s, tau, f["adm"], f["adm_tau"]), "torsion_ramas_mpa": 0.0,
-                "concentracion": {"tipo": ("esquina_viva" if viva else x.tipo),
-                                  "k": _r(k) if s <= TOPE_K * viga_ else None, "sigma_viga_mpa": _r(viga_),
-                                  "radio_mm": None if viva else _r(x.radio), "alto_mm": _r(x.alto),
-                                  "fino_mm": _r(x.fino), "ancho_mm": _r(x.ancho) if x.tipo == "agujero" else None,
+        return {**f, "point_mm": sitios[p], "sigma_mpa": s, "tau_mpa": tau, "sigma_eq_mpa": math.sqrt(s * s + 3 * tau * tau),
+                "solid_sigma": lambda: mirar(f["solid"])[0], "solid_tau": 0.0 if x.tipo == "hole" else f["solid_tau"],
+                "factor": SE.coeficiente(s, tau, f["allowable"], f["allowable_tau"]), "torsion_branches_mpa": 0.0,
+                "stress_concentration": {"type": ("sharp_corner" if viva else x.tipo),
+                                  "k": _r(k) if s <= TOPE_K * viga_ else None, "sigma_beam_mpa": _r(viga_),
+                                  "radius_mm": None if viva else _r(x.radio), "height_mm": _r(x.alto),
+                                  "thin_mm": _r(x.fino), "width_mm": _r(x.ancho) if x.tipo == "hole" else None,
                                   "a_mm": _r(x.distancia) if viva else _r(desde - x.radio) if desde else 0.0,
-                                  "redondo": x.redondo if x.tipo == "agujero" else None, "tornillo": desde is not None}}
+                                  "round": x.redondo if x.tipo == "hole" else None, "screw": desde is not None}}
 
     def _entre_capas(self, f: dict, c: Corte, x: CO.Sitio, j: int) -> dict | None:
         """Lo que va de capa a capa junto a esa esquina (D-202): una fila aparte, solo con τ. En el canto de la placa, a media
@@ -583,18 +583,18 @@ class Junto:
             return max((CO.entre_capas(x.fino, x.alto_lado, x.fondo, x.hondo, float(g @ e2) * x.hondo / 2, float(v @ e2),
                                        max(0.0, tau_todo - float(np.linalg.norm(tau))), None if viva else x.radio,
                                        ranura=x.ranura, acaba=gira[min(i, len(gira) - 1)]), tau_todo)
-                       for i, (_, g, tau_todo, tau, _, v) in enumerate(fila["campos"]))
+                       for i, (_, g, tau_todo, tau, _, v) in enumerate(fila["fields"]))
         tau, viga = mirar(f)
         if tau <= viga:
             return None
-        return {**f, "punto_mm": (a.p0[j] + a.p1[j]) / 2, "sigma_mpa": 0.0, "tau_mpa": tau, "sigma_eq_mpa": math.sqrt(3) * tau,
-                "sigma_maciza": 0.0, "tau_maciza": lambda: mirar(f["maciza"])[0], "coef": SE.coeficiente(0.0, tau, f["adm"], f["adm_tau"]),
-                "torsion_ramas_mpa": 0.0,
-                "concentracion": {"tipo": "esquina_viva" if viva else x.tipo, "entre_capas": True,
-                                  "k": _r(tau / viga) if tau <= TOPE_K * viga else None, "sigma_viga_mpa": _r(viga),
-                                  "radio_mm": None if viva else _r(x.radio), "alto_mm": _r(x.alto_lado), "fino_mm": _r(x.fino),
-                                  "ancho_mm": None, "a_mm": _r(x.distancia) if viva else 0.0, "redondo": None,
-                                  "tornillo": False}}
+        return {**f, "point_mm": (a.p0[j] + a.p1[j]) / 2, "sigma_mpa": 0.0, "tau_mpa": tau, "sigma_eq_mpa": math.sqrt(3) * tau,
+                "solid_sigma": 0.0, "solid_tau": lambda: mirar(f["solid"])[0], "factor": SE.coeficiente(0.0, tau, f["allowable"], f["allowable_tau"]),
+                "torsion_branches_mpa": 0.0,
+                "stress_concentration": {"type": "sharp_corner" if viva else x.tipo, "between_layers": True,
+                                  "k": _r(tau / viga) if tau <= TOPE_K * viga else None, "sigma_beam_mpa": _r(viga),
+                                  "radius_mm": None if viva else _r(x.radio), "height_mm": _r(x.alto_lado), "thin_mm": _r(x.fino),
+                                  "width_mm": None, "a_mm": _r(x.distancia) if viva else 0.0, "round": None,
+                                  "screw": False}}
 
     def _de_placa(self, j: int) -> bool:
         """¿La esquina viva j, de perfil de través a alguna de sus dos tiras, es una esquina de placa (lleva fila de capa a
@@ -612,11 +612,11 @@ class Junto:
         entre la tira y lo que sigue, cada uno llevado con su cortante hasta la mitad de lo ancho. Lo que sigue recto (una T
         cargada igual a los dos lados, o la tira que pasa junto a un brazo) no retuerce nada; un trozo que sigue sin carga,
         todo (un saliente de 0,6 a 16 mm en una L: elementos finitos de 0,81 a 0,83, como sin él). Sin nada de eso, 1."""
-        uno = [1.0] * len(f["maciza"]["campos"])
+        uno = [1.0] * len(f["solid"]["fields"])
         if x.al_ancho is None or x.sigue <= x.fondo + ACABA_MM:
             return uno
         t = np.asarray(x.al_ancho, dtype=float)
-        momento = [abs(float((self._j(c) @ g) @ e2)) for _, g, *_ in f["maciza"]["campos"]]     # N·mm
+        momento = [abs(float((self._j(c) @ g) @ e2)) for _, g, *_ in f["solid"]["fields"]]     # N·mm
         lado = self._torsion_de_lo_ancho(f, j, t)
         if lado is not None:
             return [1.0 if m < 1e-9 else min(1.0, lado / m) for m in momento]
@@ -639,12 +639,12 @@ class Junto:
                     break
                 o = self.cortes[q]
                 otra = next((g for g in self._suyas.get(id(o), []) if g["sigma_mpa"] is not None and
-                             (g["cota"], g["si"]) == (f["cota"], f["si"])), None)
+                             (g["upper_bound"], g["si"]) == (f["upper_bound"], f["si"])), None)
                 if otra is None:
                     continue
                 k_t = o.rama.k_torsion_maciza or SE.k_torsion_maciza(o.rama.maciza)
                 return max(max(0.0, tau_todo - float(np.linalg.norm(tau))) * k_t
-                           for _, _, tau_todo, tau, _, _ in otra["maciza"]["campos"])
+                           for _, _, tau_todo, tau, _, _ in otra["solid"]["fields"])
         return None
 
     def _equilibrio(self, f: dict, c: Corte, x: CO.Sitio, j: int, e2, t: np.ndarray) -> list | None:
@@ -671,7 +671,7 @@ class Junto:
             if o.rama.maciza.distance(Point(*o.en_plano(mitad + s * t))) > TOCA_MM:
                 continue
             otra = next((g for g in self._suyas.get(id(o), []) if g["sigma_mpa"] is not None and
-                         (g["cota"], g["si"]) == (f["cota"], f["si"])), None)
+                         (g["upper_bound"], g["si"]) == (f["upper_bound"], f["si"])), None)
             if otra is not None:
                 mejor = (s, o, otra)
         if mejor is None:
@@ -685,7 +685,7 @@ class Junto:
             s, signo = donde(corte)
             jc = self._j(corte)
             return [(float((jc @ g) @ e) + signo * float(v @ e) * (medio - s), float((jc @ g) @ e))
-                    for _, g, _, _, _, v in fila["maciza"]["campos"]]
+                    for _, g, _, _, _, v in fila["solid"]["fields"]]
         sigue = en_medio(otra, o, e2o)
         return [1.0 if abs(m) < 1e-9 else min(1.0, max(abs(mm - n) for n, _ in sigue) / abs(m))
                 for mm, m in en_medio(f, c, e2)]
@@ -695,13 +695,13 @@ def _de_placa(x: CO.Sitio | None, zona: bool = False) -> bool:
     """¿Lleva fila de capa a capa (D-202)? Un escalón o una entalla medidos, y no un resalte en el grueso: la arista va a lo
     largo de lo grueso (un cubo, un saliente). `zona`: para dar la esquina por sin calcular, además lo que sube lo ancho no
     es menos que lo grueso (el borde de un cubo, de perfil subiendo por él, no es una esquina de placa)."""
-    return x is not None and x.tipo in ("escalon", "entalla") and min(x.hondo, x.fondo, x.fino, x.alto_lado) > 0 and \
+    return x is not None and x.tipo in ("step_change", "notch") and min(x.hondo, x.fondo, x.fino, x.alto_lado) > 0 and \
         x.hondo <= x.fino and (not zona or x.hondo <= x.alto_lado)
 
 
 def _entera(f: dict) -> dict:
     """La fila con lo que daría maciza: solo se calcula en las que se quedan."""
-    return {**f, **{k: f[k]() for k in ("sigma_maciza", "tau_maciza") if callable(f[k])}}
+    return {**f, **{k: f[k]() for k in ("solid_sigma", "solid_tau") if callable(f[k])}}
 
 
 def _r(x):

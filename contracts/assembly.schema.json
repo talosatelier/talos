@@ -1,0 +1,427 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-assembly/1",
+  "title": "TALOS assembly (v0, draft)",
+  "description": "An assembly: printed parts, bought components, connections and joints. It is what `fits`, `simulate` and `holds` read. Fixed units: millimetres, grams and degrees. Every point and every direction is in the assembly's coordinate system, with the joints at zero. A file is named by its path relative to the base folder and also has to arrive as an input of the command (that way the core copies it and takes its size and fingerprint); a path that does not arrive as an input is rejected with `reference_without_input`. What a schema cannot check (identifiers that are repeated or do not exist, a joint between a body and itself, an actuator that is not a component) is checked by the operation, which answers `invalid_assembly`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "name",
+    "parts"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-assembly/1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "note": {
+      "type": "string"
+    },
+    "base": {
+      "description": "The body that stays fixed to the world. `simulate` requires it.",
+      "$ref": "#/$defs/id"
+    },
+    "gravity": {
+      "description": "Direction of gravity. If missing, [0, 0, -1].",
+      "$ref": "#/$defs/vec3"
+    },
+    "parts": {
+      "description": "Printed parts. The identifiers of parts and components are not repeated between them: both are «bodies».",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/part"
+      }
+    },
+    "components": {
+      "description": "Bought components, each with its datasheet.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "connections": {
+      "description": "What makes two or more bodies rigid to each other.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connection"
+      }
+    },
+    "joints": {
+      "description": "What moves.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/joint"
+      }
+    },
+    "clearances": {
+      "description": "Named clearances: `fits` measures each one and compares it with its minimum.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clearance"
+      }
+    },
+    "assembly_steps": {
+      "description": "The assembly sequence, in order. `fits` simulates it step by step; without it, it cannot say that the assembly can be put together.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "payloads": {
+      "description": "Masses the assembly has to move that are not a body (what it lifts).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/payload"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "In lowercase, with digits and «_», and it starts with a letter.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "path": {
+      "description": "Relative to the base folder and inside it.",
+      "type": "string",
+      "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+    },
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "placement": {
+      "description": "Where the body sits in the assembly: first the rotation about the body's origin, then the translation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "position_mm"
+      ],
+      "properties": {
+        "position_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "axis",
+            "degrees"
+          ],
+          "properties": {
+            "axis": {
+              "$ref": "#/$defs/vec3"
+            },
+            "degrees": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "part": {
+      "description": "A printed part. The solid's own coordinate system is the printing one: +Z up and the lowest point at z = 0. It is the orientation `prints` slices and the one `holds` uses for the layers. The mass and the material do not go here: they come from the receipts of `measure` and `prints`, which are matched to the part by the solid's fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "solid",
+        "placement"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "solid": {
+          "description": "STEP with a single closed solid, or STL (`.stl`, since fits 0.5.0): a closed, oriented mesh with a single body, in millimetres. `simulate` and `holds` only read STEP.",
+          "$ref": "#/$defs/path"
+        },
+        "placement": {
+          "$ref": "#/$defs/placement"
+        }
+      }
+    },
+    "component": {
+      "description": "A bought component. Dimensions, mass, fixings, axis and torque come from its datasheet (`talos-datasheet/1`, block C1), never from the assembly.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "datasheet",
+        "placement"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "datasheet": {
+          "$ref": "#/$defs/path"
+        },
+        "placement": {
+          "$ref": "#/$defs/placement"
+        }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "joins",
+        "screw",
+        "position_mm",
+        "axis"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "description": "Only screws for now. Clips, snap fits and bayonets will come in with their own type.",
+          "enum": [
+            "screw"
+          ]
+        },
+        "joins": {
+          "description": "Bodies it goes through, from the head to the thread.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2
+        },
+        "mounting_hole": {
+          "description": "If it threads into a component: the identifier of that fixing in its datasheet. The datasheet says whether it is on the component's body or on its output (a servo's output plate): a body connected to the output moves with the joint's child.",
+          "$ref": "#/$defs/id"
+        },
+        "screw": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "designation",
+            "threads_into"
+          ],
+          "properties": {
+            "designation": {
+              "description": "Metric size by length under the head, e.g. «M2x8».",
+              "type": "string",
+              "minLength": 1
+            },
+            "head": {
+              "description": "The shape of the head: `socket_head` (socket head, DIN 912), `button_head` (pan head, the default if missing) or `countersunk` (countersunk; not modelled: it is left to review).",
+              "enum": [
+                "socket_head",
+                "button_head",
+                "countersunk"
+              ]
+            },
+            "threads_into": {
+              "enum": [
+                "plastic",
+                "metal",
+                "insert",
+                "nut"
+              ]
+            },
+            "mass_g": {
+              "description": "Mass of the screw (with its nut or washer if it has them), weighed or from a catalogue. `simulate` uses it; if missing, it assumes steel over the cylinder of the shank and the assumed head, and it is marked «supuesta».",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "position_mm": {
+          "description": "Point under the head.",
+          "$ref": "#/$defs/vec3"
+        },
+        "axis": {
+          "description": "Direction it goes in, from the head to the tip.",
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    },
+    "joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "actuator_body_on": [
+          "actuator"
+        ]
+      },
+      "required": [
+        "id",
+        "type",
+        "parent",
+        "child",
+        "axis",
+        "limits_deg"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "revolute"
+          ]
+        },
+        "parent": {
+          "$ref": "#/$defs/id"
+        },
+        "child": {
+          "$ref": "#/$defs/id"
+        },
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "point_mm",
+            "direction"
+          ],
+          "properties": {
+            "point_mm": {
+              "$ref": "#/$defs/vec3"
+            },
+            "direction": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        "limits_deg": {
+          "description": "[minimum, maximum] relative to the assembly's zero.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "actuator": {
+          "description": "The component that moves the joint. Its body goes with the side given by `actuator_body_on` (by default, the parent), and its output and its idler with the other. A component moves one joint at most.",
+          "$ref": "#/$defs/id"
+        },
+        "actuator_body_on": {
+          "description": "Which side of the joint the actuator's body goes with (its shapes, its `on: body` fixings, its zones on that part and its mass): `parent` (the default: the servo screwed to the fixed part and the output plate to the one that turns) or `child` (the servo mounted the other way round: its body turns with the child, and its output and its idler stay with the parent). The axis, the zero and the sign of the joint do not change: the angle is that of the child relative to the parent about `axis.direction`. A connection to a fixing on the body has to connect a part on that side, and one to the output or the idler, a part on the other; if not, `invalid_assembly` saying which one. Only in a joint with `actuator` (without it, `invalid_assembly`).",
+          "enum": [
+            "parent",
+            "child"
+          ]
+        },
+        "origin": {
+          "description": "Where the axis and the limits come from (file, repository and licence).",
+          "type": "string"
+        }
+      }
+    },
+    "clearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "between",
+        "min_mm",
+        "origin"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/id"
+        },
+        "between": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "min_mm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "origin": {
+          "enum": [
+            "project",
+            "gcode_header",
+            "house_rule",
+            "source",
+            "measured",
+            "proposal",
+            "request",
+            "derived",
+            "tool_decision"
+          ]
+        },
+        "origin_detail": {
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "description": "An assembly step: what moves reaches its place in a straight line. `fits` goes through it backwards and measures the collision against everything already in place.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "moves",
+        "direction",
+        "travel_mm"
+      ],
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/id"
+        },
+        "moves": {
+          "description": "Bodies or connections that go in at this step.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        },
+        "direction": {
+          "description": "Which way they move when assembling.",
+          "$ref": "#/$defs/vec3"
+        },
+        "travel_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "mass_g",
+        "on",
+        "position_mm"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "mass_g": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "on": {
+          "description": "The body that carries it.",
+          "$ref": "#/$defs/id"
+        },
+        "position_mm": {
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    }
+  }
+}

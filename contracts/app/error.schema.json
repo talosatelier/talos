@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-error/1",
+  "title": "talos-ventana error (§3)",
+  "description": "Comes with its HTTP status: host_not_allowed 403, origin_not_allowed 403, no_key 401, not_found 404, method_not_allowed 405, unreadable_project 500, internal 500, busy 503 (no free slot: the page retries, §8.8). The technical detail goes to the log (stderr), not here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "code", "text"],
+  "properties": {
+    "format": { "const": "talos-app-error/1" },
+    "code": {
+      "enum": ["host_not_allowed", "origin_not_allowed", "no_key", "not_found", "method_not_allowed",
+               "unreadable_project", "internal", "busy"]
+    },
+    "text": { "type": "string", "minLength": 1 }
+  }
+}

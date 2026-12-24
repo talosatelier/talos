@@ -21,7 +21,7 @@ sus cajas y sus medidas con OCCT no cambian. Un conjunto de solo STEP no pasa po
   son: AJUSTE_MAX).
 - Si el motor de malla no puede con algo (manifold3d no acepta una malla, OCCT no tesela una cara, o cualquier otra
   excepción dentro de una medida con una malla), sale `MallaRota` con los cuerpos que medía, y la orden acaba en un
-  recibo `malla_no_evaluable` (operacion.encaja), nunca en una caída."""
+  recibo `mesh_not_evaluable` (operacion.encaja), nunca en una caída."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def _manifold(vertices: np.ndarray, caras: np.ndarray):
     m = mf.Manifold(mf.Mesh64(vert_properties=np.ascontiguousarray(vertices, dtype=np.float64),
                               tri_verts=np.ascontiguousarray(caras, dtype=np.uint64)))
     if m.status() != mf.Error.NoError:
-        raise MallaRota(f"manifold3d no la acepta como sólido cerrado ({m.status().name})")
+        raise MallaRota(f"manifold3d does not accept it as a closed solid ({m.status().name})")
     return m
 
 
@@ -447,9 +447,10 @@ def unir_nodos(v: np.ndarray) -> tuple:
     return v[primero], grupo
 
 
-def _del_motor(f):
+def _del_motor(f, *, meshes: bool = False):
     """Lo que falla dentro de una medida con una malla (o al teselar) sale como MallaRota con los cuerpos que se
-    medían; lo que falla con dos cuerpos de OCCT sale tal cual (es de geometria, no del motor de malla)."""
+    medían; lo que falla con dos cuerpos de OCCT sale tal cual (es de geometria, no del motor de malla).
+    `meshes`: the function is the one that makes the mesh, so what fails in it is always of the mesh engine."""
     @functools.wraps(f)
     def medida(self, *args, **kw):
         try:
@@ -459,7 +460,7 @@ def _del_motor(f):
                 e.cuerpos = self._cuerpos(args)
             raise
         except Exception as e:
-            if f.__name__ != "malla" and not any(isinstance(x, Malla) for x in args):
+            if not meshes and not any(isinstance(x, Malla) for x in args):
                 raise
             raise MallaRota(f"{type(e).__name__}: {e}", self._cuerpos(args)) from e
     return medida
@@ -492,10 +493,10 @@ class Mixto:
         """El cuerpo que es x (una malla o un sólido de OCCT), «un trozo sin nombre» si no se sabe, None si no es un
         cuerpo (una caja, un punto)."""
         if isinstance(x, Malla):
-            return x.base.nombre or "un trozo sin nombre"
+            return x.base.nombre or "an unnamed piece"
         if hasattr(x, "Located"):
             clave = hash(x.Located(TopLoc_Location()))
-            return self.nombres.get(clave) or self._trozos.get(clave) or "un trozo sin nombre"
+            return self.nombres.get(clave) or self._trozos.get(clave) or "an unnamed piece"
         return None
 
     def _cuerpos(self, args) -> list:
@@ -503,8 +504,8 @@ class Mixto:
 
     def _trozo_de(self, forma, trozo):
         """El trozo (una malla o un sólido de OCCT sacado de `forma`) con el nombre de su cuerpo (los de OCCT, aparte
-        de `nombres`: en datos.motor_de_malla cuentan entre los otros teselados)."""
-        nombre = f"{self._nombre(forma)} (trozo)"
+        de `nombres`: en data.mesh_engine cuentan entre los otros teselados)."""
+        nombre = f"{self._nombre(forma)} (piece)"
         if isinstance(trozo, Malla):
             trozo.base.nombre = nombre
         else:
@@ -512,7 +513,7 @@ class Mixto:
         return trozo
 
     # -------------------------------------------------------------------------------- mallas de lo que es de OCCT
-    @_del_motor
+    @functools.partial(_del_motor, meshes=True)
     def malla(self, x) -> Malla:
         if isinstance(x, Malla):
             return x
@@ -522,7 +523,7 @@ class Mixto:
             muestreo = []
             v, f, curvas = self._teselar(base, muestreo)
             b = Base(v, f, nombre=self.nombres.get(clave) or self._trozos.get(clave))
-            self.muestreados += [{"cuerpo": b.nombre or "un trozo sin nombre", **x} for x in muestreo]
+            self.muestreados += [{"body": b.nombre or "an unnamed piece", **x} for x in muestreo]
             b.curvas, b.desvio = curvas, self._desvio(base)
             b.manifold                     # aquí, para que un fallo de manifold3d nombre este cuerpo
             self._teselas[clave] = (base, b)
@@ -583,7 +584,7 @@ class Mixto:
                 loc = TopLoc_Location()
                 tri = BRep_Tool.Triangulation_s(cara, loc)
                 if tri is None:
-                    raise MallaRota("OCCT no teseló una de sus caras")
+                    raise MallaRota("OCCT did not tessellate one of its faces")
                 curva = BRepAdaptor_Surface(cara).GetType() != GeomAbs_Plane
                 if curva:
                     desvio = max(desvio, tri.Deflection())
@@ -595,25 +596,25 @@ class Mixto:
                 tope = self.tolerancia / MARGEN_MUESTREO
                 medido, puntos, tarde = _desvio_muestreado(
                     [h for h in hechas if h[3] and h[2].Deflection() > self.tolerancia], tope)
-                como = f"con un paso de {paso:g} mm su medida (Deflection) se queda en {desvio:.4f} mm al refinar"
+                como = f"with a step of {paso:g} mm its measure (Deflection) stays at {desvio:.4f} mm when refining"
                 if tarde:
-                    raise MallaRota(f"OCCT no lo tesela a menos de {self.tolerancia} mm de su forma según su medida "
-                                    f"({como}) y medir la malla por muestreo no acaba en {TIEMPO_MUESTREO:g} s "
-                                    f"({puntos} puntos)")
+                    raise MallaRota(f"OCCT does not tessellate it to within {self.tolerancia} mm of its shape "
+                                    f"according to its own measure ({como}), and measuring the mesh by sampling does "
+                                    f"not finish in {TIEMPO_MUESTREO:g} s ({puntos} points)")
                 if medido > tope:
-                    raise MallaRota(f"OCCT no lo tesela a menos de {self.tolerancia} mm de su forma: {como} y, medida "
-                                    f"por muestreo ({puntos} puntos de la malla proyectados sobre sus caras curvas), "
-                                    f"la malla se aparta {medido:.4f} mm en un punto, más que la mitad de la "
-                                    "tolerancia")
+                    raise MallaRota(f"OCCT does not tessellate it to within {self.tolerancia} mm of its shape: {como} "
+                                    f"and, measured by sampling ({puntos} points of the mesh projected onto its curved "
+                                    f"faces), the mesh is {medido:.4f} mm off at one point, more than half the "
+                                    "tolerance")
                 if muestreo is not None:
-                    muestreo.append({"paso_mm": paso, "desvio_occt_mm": round(desvio, 6),
-                                     "desvio_medido_mm": round(medido, 6), "puntos": puntos})
+                    muestreo.append({"step_mm": paso, "occt_deviation_mm": round(desvio, 6),
+                                     "measured_deviation_mm": round(medido, 6), "points": puntos})
                 break
             previa = desvio
             paso /= 2
         else:
-            raise MallaRota(f"OCCT no lo tesela a menos de {self.tolerancia} mm de su forma: tras {REFINADOS} "
-                            f"refinados, una cara curva se aparta {desvio:.4f} mm")
+            raise MallaRota(f"OCCT does not tessellate it to within {self.tolerancia} mm of its shape: after "
+                            f"{REFINADOS} refinements, a curved face is {desvio:.4f} mm off")
         vs, fs, cs, n = [], [], [], 0
         for cara, loc, tri, curva in hechas:
             t = loc.Transformation()
@@ -657,13 +658,13 @@ class Mixto:
 
     @_del_motor
     def volumen(self, forma) -> float:
-        return abs(forma.base.props["volumen"]) if isinstance(forma, Malla) else G.volumen(forma)
+        return abs(forma.base.props["volume"]) if isinstance(forma, Malla) else G.volumen(forma)
 
     @_del_motor
     def centro(self, forma) -> np.ndarray:
         if not isinstance(forma, Malla):
             return G.centro(forma)
-        return forma.t[:3, :3] @ forma.base.props["centro"] + forma.t[:3, 3]
+        return forma.t[:3, :3] @ forma.base.props["center"] + forma.t[:3, 3]
 
     # -------------------------------------------------------------------------------- pares
     @_del_motor
@@ -840,7 +841,7 @@ class Mixto:
         """Como geometria.agujero con la pieza en malla: el corte por el plano normal al eje que pasa por el centro
         de lo que tienen en común y, primero, la abertura (un contorno que no es el de fuera de la pieza) por la que
         pasa la recta del vástago, la que la contiene o, si ninguna, la más cercana a menos de d: si es una
-        circunferencia (_circunferencia), su desvío; si no (una ranura), lo dice (`abertura_no_redonda`): hay por
+        circunferencia (_circunferencia), su desvío; si no (una ranura), lo dice (`opening_not_round`): hay por
         donde pasa, pero su desvío no se mide (revisión F2b-R, H4). Solo si la recta no pasa por ninguna abertura, la
         circunferencia más cercana a menos de 3·d (revisión F2b-R2, R4: con un agujero redondo al lado de una ranura,
         se daba el desvío del vecino)."""
@@ -848,7 +849,7 @@ class Mixto:
             return G.agujero(pieza, vastago, punto, eje, d)
         u = G.unitario(eje)
         comun = self.malla(pieza).manifold() ^ self.malla(vastago).manifold()
-        nada = {"desvio_mm": None, "diametro_mm": None}
+        nada = {"deviation_mm": None, "diameter_mm": None}
         if comun.volume() <= 1e-12:
             return nada
         c = self.centro(Malla(Base(manifold=comun)))
@@ -861,8 +862,8 @@ class Mixto:
         if aberturas:
             ajuste = _circunferencia(min(aberturas, key=lambda x: x[0])[1])
             if ajuste is None:
-                return {**nada, "abertura_no_redonda": True}
-            return {"desvio_mm": G.r(float(np.linalg.norm(ajuste[0] - recta))), "diametro_mm": G.r(2 * ajuste[1])}
+                return {**nada, "opening_not_round": True}
+            return {"deviation_mm": G.r(float(np.linalg.norm(ajuste[0] - recta))), "diameter_mm": G.r(2 * ajuste[1])}
         mejor = None
         for p in contornos:
             ajuste = _circunferencia(p)
@@ -873,23 +874,23 @@ class Mixto:
                 mejor = (desvio, 2 * ajuste[1])
         if mejor is None:
             return nada
-        return {"desvio_mm": G.r(mejor[0]), "diametro_mm": G.r(mejor[1])}
+        return {"deviation_mm": G.r(mejor[0]), "diameter_mm": G.r(mejor[1])}
 
     # -------------------------------------------------------------------------------- para el recibo
     def resumen(self, piezas: list) -> dict:
-        """datos.motor_de_malla: el motor, la regla, las piezas en malla [(id, ruta, Malla, formato)] y lo teselado."""
+        """data.mesh_engine: el motor, la regla, las piezas en malla [(id, ruta, Malla, formato)] y lo teselado."""
         return {
-            "motor": f"manifold3d {metadata.version('manifold3d')}",
-            "regla": "un par en el que hay una pieza en STL se mide sobre mallas con manifold3d (volumen común exacto "
-                     "entre poliedros; distancia mínima entre triángulos, Manifold.min_gap con la búsqueda acotada por "
-                     "los vértices más cercanos); un par de solo STEP, fichas y tornillos, con OCCT, como siempre. Lo "
-                     "de OCCT que hace pareja con una malla se tesela una vez con la tolerancia y el ángulo de serie "
-                     "de medir",
-            "piezas": [{"pieza": i, "ruta": ruta, "triangulos": m.base.triangulos, "formato": formato}
+            "engine": f"manifold3d {metadata.version('manifold3d')}",
+            "rule": "a pair with an STL part in it is measured on meshes with manifold3d (exact common volume "
+                     "between polyhedra; minimum distance between triangles, Manifold.min_gap with the search bounded "
+                     "by the nearest vertices); a pair with only STEP parts, datasheets and screws, with OCCT, as "
+                     "always. What comes from OCCT and is paired with a mesh is tessellated once, with measure's "
+                     "default tolerance and angle",
+            "parts": [{"part": i, "path": ruta, "triangles": m.base.triangulos, "format": formato}
                        for i, ruta, m, formato in piezas],
-            "tolerancia_teselado_mm": self.tolerancia, "angular_teselado_rad": self.angular,
-            "teselados": [{"cuerpo": n, "triangulos": t} for n, t in sorted(self.teselados.items())],
-            "otros_teselados": self.otros,
-            "desvio_por_muestreo": self.muestreados,
-            "lados_cilindro_eje": LADOS,
+            "tessellation_tolerance_mm": self.tolerancia, "tessellation_angle_rad": self.angular,
+            "tessellations": [{"body": n, "triangles": t} for n, t in sorted(self.teselados.items())],
+            "other_tessellations": self.otros,
+            "sampled_deviation": self.muestreados,
+            "shaft_cylinder_sides": LADOS,
         }

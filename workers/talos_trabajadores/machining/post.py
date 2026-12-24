@@ -74,7 +74,7 @@ def pitches() -> dict:
 
 
 def _bad(en: str, es: str) -> PeticionMala:
-    e = PeticionMala("peticion_mala", es)
+    e = PeticionMala("bad_request", en)
     e.text = Text(en, es)
     return e
 

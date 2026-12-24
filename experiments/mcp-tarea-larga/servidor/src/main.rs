@@ -48,12 +48,12 @@ fn leer_opciones(args: &[String]) -> Result<OpcionesServidor, String> {
     };
     let mut resto = args.iter();
     while let Some(clave) = resto.next() {
-        let valor = resto.next().ok_or_else(|| format!("falta el valor de {clave}"))?;
+        let valor = resto.next().ok_or_else(|| format!("the value of {clave} is missing"))?;
         let ruta = std::path::absolute(valor).map_err(|e| format!("{clave} {valor}: {e}"))?;
         match clave.as_str() {
             "--estado" => opciones.estado = Some(ruta),
             "--registro" => opciones.registro = Some(ruta),
-            otra => return Err(format!("argumento desconocido {otra}")),
+            otra => return Err(format!("unknown argument {otra}")),
         }
     }
     Ok(opciones)
@@ -63,14 +63,14 @@ fn servir(args: &[String]) -> ExitCode {
     let opciones = match leer_opciones(args) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("tarea-larga: {e}\nuso: tarea-larga [--estado DIR] [--registro FICHERO]");
+            eprintln!("tarea-larga: {e}\nusage: tarea-larga [--estado DIR] [--registro FILE]");
             return ExitCode::from(2);
         }
     };
     let registro = match Registro::abrir(opciones.registro.as_deref()) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("tarea-larga: no se puede abrir el registro: {e}");
+            eprintln!("tarea-larga: cannot open the log: {e}");
             return ExitCode::from(2);
         }
     };
@@ -86,7 +86,7 @@ fn servir(args: &[String]) -> ExitCode {
     let tiempo_de_ejecucion = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
         Ok(t) => t,
         Err(e) => {
-            registro.anotar("salida", json!({ "motivo": "sin tokio", "error": e.to_string(), "codigo": 1 }));
+            registro.anotar("salida", json!({ "motivo": "no tokio", "error": e.to_string(), "codigo": 1 }));
             return ExitCode::FAILURE;
         }
     };
@@ -98,16 +98,16 @@ fn servir(args: &[String]) -> ExitCode {
 
 async fn atender(estado: Option<PathBuf>, registro: Registro) -> (i32, String) {
     if let Err(e) = vigilar_senales(&registro) {
-        return (1, format!("no se pueden vigilar las señales: {e}"));
+        return (1, format!("cannot watch the signals: {e}"));
     }
     let (entrada, salida) = stdio_pipes();
     let transporte = TransporteRegistrado::new(AsyncRwTransport::new_server(entrada, salida), registro.clone());
     match TareaLarga::new(estado, registro).serve(transporte).await {
         Ok(servicio) => match servicio.waiting().await {
             Ok(motivo) => (0, format!("{motivo:?}")),
-            Err(e) => (1, format!("el servicio acabó mal: {e}")),
+            Err(e) => (1, format!("the service ended badly: {e}")),
         },
-        Err(e) => (1, format!("falló el saludo: {e}")),
+        Err(e) => (1, format!("the handshake failed: {e}")),
     }
 }
 
@@ -125,7 +125,7 @@ fn vigilar_senales(registro: &Registro) -> std::io::Result<()> {
         tokio::spawn(async move {
             if flujo.recv().await.is_some() {
                 registro.anotar("senal", json!({ "senal": nombre }));
-                registro.anotar("salida", json!({ "motivo": format!("señal {nombre}"), "codigo": null }));
+                registro.anotar("salida", json!({ "motivo": format!("signal {nombre}"), "codigo": null }));
                 morir_por(numero);
             }
         });

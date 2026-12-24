@@ -24,8 +24,8 @@ from test_parts.pruebas import _medidas as M
 from test_parts.pruebas.test_proyecto_neutro import appimage
 
 RAIZ = Path(__file__).resolve().parents[2]
-CASOS = RAIZ / "contracts" / "casos" / "se_imprime.json"
-CASOS_MEDIR = RAIZ / "contracts" / "casos" / "medir.json"
+CASOS = RAIZ / "contracts" / "cases" / "prints.json"
+CASOS_MEDIR = RAIZ / "contracts" / "cases" / "measure.json"
 TOL = 1e-6
 
 
@@ -67,7 +67,7 @@ class TodasLasProbetas(ConCarpeta):
                     tri = np.frombuffer(datos[84:], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)),
                                                                     ("a", "<u2")]))
                     self.assertTrue(np.allclose(np.linalg.norm(tri["n"], axis=1), 1.0, atol=1e-6))
-                    self.assertTrue(_malla.es_estanca(ruta), f"{ruta.name} no es estanca")
+                    self.assertTrue(_malla.es_estanca(ruta), f"{ruta.name} is not watertight")
 
     def test_cada_probeta_da_los_mismos_bytes_en_dos_pasadas(self):
         for nombre in PROBETAS:
@@ -77,21 +77,21 @@ class TodasLasProbetas(ConCarpeta):
                 self.assertEqual([sha(r) for r in a], [sha(r) for r in b])
 
     def test_la_ficha_dice_nombre_frase_cotas_y_un_caso_del_contrato_que_la_nombra(self):
-        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["casos"]}
+        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["cases"]}
         for nombre in PROBETAS:
             with self.subTest(probeta=nombre):
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                self.assertIsInstance(ficha["que_prueba"], str)
-                self.assertTrue(ficha["que_prueba"])
-                self.assertIsInstance(ficha["cotas"], dict)
-                self.assertTrue(ficha["cotas"])
-                if ficha["caso"] is not None:
-                    self.assertIn(ficha["caso"], casos)
-                    self.assertEqual(casos[ficha["caso"]]["probeta"], f"test_parts/{nombre}.py")
+                self.assertEqual(ficha["name"], nombre)
+                self.assertIsInstance(ficha["what_it_tests"], str)
+                self.assertTrue(ficha["what_it_tests"])
+                self.assertIsInstance(ficha["upper_bounds"], dict)
+                self.assertTrue(ficha["upper_bounds"])
+                if ficha["case"] is not None:
+                    self.assertIn(ficha["case"], casos)
+                    self.assertEqual(casos[ficha["case"]]["test_part"], f"test_parts/{nombre}.py")
                 # el primer caso de la tabla que la nombra, o null si no la nombra ninguno
-                primero = next((i for i, c in casos.items() if c["probeta"] == f"test_parts/{nombre}.py"), None)
-                self.assertEqual(ficha["caso"], primero)
+                primero = next((i for i, c in casos.items() if c["test_part"] == f"test_parts/{nombre}.py"), None)
+                self.assertEqual(ficha["case"], primero)
 
     def test_las_seis_probetas_de_los_casos_existen_con_su_nombre_de_fichero(self):
         for nombre in ("hueco_0_20", "hueco_0_38_tramo_0_20", "hueco_0_38", "aleta_0_09", "bloque_sano",
@@ -114,13 +114,13 @@ class Ejecutable(ConCarpeta):
         for nombre in PROBETAS:
             with self.subTest(probeta=nombre):
                 salida = Path(tempfile.mkdtemp(dir=self.tmp))
-                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida))
+                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(salida))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual(res["probeta"], nombre)
-                self.assertEqual(res["ficha"], json.loads(json.dumps(cargar(nombre).FICHA)))
-                self.assertTrue(res["ficheros"])
-                for f in res["ficheros"]:
+                self.assertEqual(res["test_part"], nombre)
+                self.assertEqual(res["datasheet"], json.loads(json.dumps(cargar(nombre).FICHA)))
+                self.assertTrue(res["files"])
+                for f in res["files"]:
                     ruta = Path(f)
                     self.assertTrue(ruta.is_file())
                     self.assertEqual(ruta.parent, salida)
@@ -128,32 +128,32 @@ class Ejecutable(ConCarpeta):
 
     def test_tambien_arranca_como_modulo_desde_la_raiz(self):
         salida = Path(tempfile.mkdtemp(dir=self.tmp))
-        r = subprocess.run([sys.executable, "-m", "test_parts.hueco_0_20", "--salida", str(salida)],
+        r = subprocess.run([sys.executable, "-m", "test_parts.hueco_0_20", "--output", str(salida)],
                            capture_output=True, text=True, cwd=str(RAIZ), timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout)["probeta"], "hueco_0_20")
+        self.assertEqual(json.loads(r.stdout)["test_part"], "hueco_0_20")
 
     def test_salida_a_carpeta_inexistente_sale_con_2_y_mensaje_llano(self):
-        r = self.correr(str(RAIZ / "test_parts" / "hueco_0_20.py"), "--salida", str(self.tmp / "no_existe"))
+        r = self.correr(str(RAIZ / "test_parts" / "hueco_0_20.py"), "--output", str(self.tmp / "no_existe"))
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stdout, "")
-        self.assertIn("no existe", r.stderr)
+        self.assertIn("does not exist", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 
     def test_salida_a_carpeta_no_escribible_sale_con_2_y_mensaje_llano_sin_dejar_nada(self):
         if os.geteuid() == 0:
-            self.skipTest("como root todo es escribible")
+            self.skipTest("as root everything can be written")
         carpeta = self.tmp / "solo_lectura"
         carpeta.mkdir()
         os.chmod(carpeta, 0o500)
-        r = self.correr(str(RAIZ / "test_parts" / "hueco_0_38.py"), "--salida", str(carpeta))
+        r = self.correr(str(RAIZ / "test_parts" / "hueco_0_38.py"), "--output", str(carpeta))
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no se puede escribir", r.stderr)
+        self.assertIn("cannot write", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(list(carpeta.iterdir()), [])
 
     def test_un_argumento_desconocido_sale_con_2(self):
-        r = self.correr(str(RAIZ / "test_parts" / "cubo_20.py"), "--salida", str(self.tmp), "--nada")
+        r = self.correr(str(RAIZ / "test_parts" / "cubo_20.py"), "--output", str(self.tmp), "--nada")
         self.assertEqual(r.returncode, 2)
 
 
@@ -165,7 +165,7 @@ class ProbetasEnStep(ConCarpeta):
     def test_cada_una_es_un_solo_solido_cerrado_con_los_mismos_bytes_en_dos_pasadas_y_su_caso(self):
         from talos_trabajadores.comun import solido as S
 
-        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["casos"]}
+        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["cases"]}
         for nombre in SOLIDOS:
             with self.subTest(probeta=nombre):
                 self.assertNotIn(nombre, PROBETAS)
@@ -174,12 +174,12 @@ class ProbetasEnStep(ConCarpeta):
                 self.assertEqual([sha(r) for r in a], [sha(r) for r in b])
                 self.assertEqual([p.name for p in a[0].parent.iterdir()], [a[0].name])           # sin parciales
                 forma = S.leer_step(a[0])
-                self.assertEqual(S.contar(forma)["solidos"], 1)
+                self.assertEqual(S.contar(forma)["solids"], 1)
                 S.un_solido(forma)
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                primero = next((i for i, c in casos.items() if c["probeta"] == f"test_parts/{nombre}.py"), None)
-                self.assertEqual(ficha["caso"], primero)
+                self.assertEqual(ficha["name"], nombre)
+                primero = next((i for i, c in casos.items() if c["test_part"] == f"test_parts/{nombre}.py"), None)
+                self.assertEqual(ficha["case"], primero)
 
     def test_bloque_sano_step_es_el_bloque_de_bloque_sano(self):
         import trimesh
@@ -188,30 +188,30 @@ class ProbetasEnStep(ConCarpeta):
 
         med = S.medidas(S.un_solido(S.leer_step(self.generar("bloque_sano_step")[0])))
         malla = trimesh.load(str(self.generar("bloque_sano")[0]), file_type="stl")
-        cotas = cargar("bloque_sano_step").FICHA["cotas"]
-        self.assertEqual((cotas["lado_mm"], cotas["alto_mm"]), (20.0, 4.0))
-        self.assertAlmostEqual(med["volumen_mm3"], 20 * 20 * 4, places=6)
-        self.assertAlmostEqual(med["volumen_mm3"], float(malla.volume), places=3)
-        np.testing.assert_allclose([med["caja_mm"]["min"], med["caja_mm"]["max"]], malla.bounds, atol=1e-6)
+        cotas = cargar("bloque_sano_step").FICHA["upper_bounds"]
+        self.assertEqual((cotas["lado_mm"], cotas["height_mm"]), (20.0, 4.0))
+        self.assertAlmostEqual(med["volume_mm3"], 20 * 20 * 4, places=6)
+        self.assertAlmostEqual(med["volume_mm3"], float(malla.volume), places=3)
+        np.testing.assert_allclose([med["box_mm"]["min"], med["box_mm"]["max"]], malla.bounds, atol=1e-6)
 
     def test_el_ejecutable_imprime_json_y_sale_con_0_y_sin_carpeta_con_2(self):
         for nombre in SOLIDOS:
             with self.subTest(probeta=nombre):
                 salida = Path(tempfile.mkdtemp(dir=self.tmp))
-                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida))
+                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(salida))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
-                [f] = res["ficheros"]
+                self.assertEqual((res["test_part"], res["datasheet"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
+                [f] = res["files"]
                 self.assertEqual((Path(f).parent, res["sha256"][f]), (salida, sha(Path(f))))
-                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(self.tmp / "no_existe"))
+                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(self.tmp / "no_existe"))
                 self.assertEqual(r.returncode, 2)
-                self.assertIn("no existe", r.stderr)
+                self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
 
 
 def casos_medir() -> dict:
-    return {c["id"]: c for c in json.loads(CASOS_MEDIR.read_text(encoding="utf-8"))["casos"]}
+    return {c["id"]: c for c in json.loads(CASOS_MEDIR.read_text(encoding="utf-8"))["cases"]}
 
 
 def sin_bambu():
@@ -225,7 +225,7 @@ def arbol(carpeta: Path) -> dict:
 
 
 class ProbetasDeMedir(ConCarpeta):
-    """Las de MEDIR, una por caso de contracts/casos/medir.json (salvo el que solo cambia un argumento): dejan lo que nombra la petición de su caso, con los
+    """Las de MEDIR, una por caso de contracts/cases/measure.json (salvo el que solo cambia un argumento): dejan lo que nombra la petición de su caso, con los
     mismos bytes en cada pasada y nada a medias; sin Bambu Studio, las que laminan dicen su recibo en no_generados."""
 
     def correr(self, *args, env=None):
@@ -239,21 +239,21 @@ class ProbetasDeMedir(ConCarpeta):
         casos = casos_medir()
         # El de la tolerancia que pone quien pide es el del cubo con otro argumento, y los que retocan un recibo parten de
         # los ficheros de otro caso: no necesitan probeta propia.
-        con_la_suya = {i: c for i, c in casos.items() if i != "tolerancia-de-quien-pide" and "retoca" not in c}
-        self.assertEqual(casos["tolerancia-de-quien-pide"]["probeta"], "test_parts/solido_cubo_20.py")
-        self.assertEqual(sorted(c["probeta"] for c in con_la_suya.values()), sorted(f"test_parts/{n}.py" for n in MEDIR))
+        con_la_suya = {i: c for i, c in casos.items() if i != "tolerancia-de-quien-pide" and "edits" not in c}
+        self.assertEqual(casos["tolerancia-de-quien-pide"]["test_part"], "test_parts/solido_cubo_20.py")
+        self.assertEqual(sorted(c["test_part"] for c in con_la_suya.values()), sorted(f"test_parts/{n}.py" for n in MEDIR))
         self.assertEqual(set(MEDIR) & (set(PROBETAS) | set(SOLIDOS)), set())
         self.assertLessEqual(set(LAMINAN), set(MEDIR))
         for nombre in MEDIR:
             with self.subTest(probeta=nombre):
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                self.assertIsInstance(ficha["que_prueba"], str)
-                self.assertTrue(ficha["que_prueba"])
-                self.assertIsInstance(ficha["cotas"], dict)
-                self.assertTrue(ficha["cotas"])
-                primero = next((i for i, c in casos.items() if c["probeta"] == f"test_parts/{nombre}.py"), None)
-                self.assertEqual(ficha["caso"], primero)
+                self.assertEqual(ficha["name"], nombre)
+                self.assertIsInstance(ficha["what_it_tests"], str)
+                self.assertTrue(ficha["what_it_tests"])
+                self.assertIsInstance(ficha["upper_bounds"], dict)
+                self.assertTrue(ficha["upper_bounds"])
+                primero = next((i for i, c in casos.items() if c["test_part"] == f"test_parts/{nombre}.py"), None)
+                self.assertEqual(ficha["case"], primero)
 
     def test_cada_una_deja_lo_que_nombra_su_caso_con_los_mismos_bytes_en_dos_pasadas_y_sin_parciales(self):
         casos = casos_medir()
@@ -261,7 +261,7 @@ class ProbetasDeMedir(ConCarpeta):
             for nombre in MEDIR:
                 with self.subTest(probeta=nombre):
                     mod = cargar(nombre)
-                    caso = casos[mod.FICHA["caso"]]
+                    caso = casos[mod.FICHA["case"]]
                     a, b = Path(tempfile.mkdtemp(dir=self.tmp)), Path(tempfile.mkdtemp(dir=self.tmp))
                     escritos = mod.generar(a)
                     mod.generar(b)
@@ -270,7 +270,7 @@ class ProbetasDeMedir(ConCarpeta):
                     self.assertEqual([p for p in a.rglob("*") if p.name.startswith(".")], [])
                     no = mod.no_generados() if nombre in LAMINAN else {}
                     self.assertEqual(no, {PS.IMPRESION: PS.SIN_BAMBU} if nombre in LAMINAN else {})
-                    nombrados = {caso["peticion"].get("solido", PS.SOLIDO), *caso["peticion"].values()}
+                    nombrados = {caso["request"].get("solid", PS.SOLIDO), *caso["request"].values()}
                     self.assertEqual(nombrados - set(arbol(a)), set(no))
                     self.assertLessEqual(set(arbol(a)) - nombrados, {PS.MALLA})
 
@@ -289,23 +289,23 @@ class ProbetasDeMedir(ConCarpeta):
                        "solido_cubo_20_malla_ajena", "solido_cubo_20_recibo_de_malla", "solido_cubo_20_recibo_ajeno",
                        "solido_cubo_20_recibo_de_medir"):
             with self.subTest(probeta=nombre):
-                cotas = cargar(nombre).FICHA["cotas"]
+                cotas = cargar(nombre).FICHA["upper_bounds"]
                 med = S.medidas(S.un_solido(S.leer_step(leer(nombre) / PS.SOLIDO)))
-                self.assertAlmostEqual(med["volumen_mm3"], cotas.get("volumen_mm3", cotas.get("lado_mm", 0) ** 3),
+                self.assertAlmostEqual(med["volume_mm3"], cotas.get("volume_mm3", cotas.get("lado_mm", 0) ** 3),
                                        places=6)
-                if "centro_mm" in cotas:
-                    np.testing.assert_allclose(med["centro_mm"], cotas["centro_mm"], atol=1e-6)
-        caja = S.medidas(S.un_solido(S.leer_step(leer("solido_ele") / PS.SOLIDO)))["caja_mm"]
+                if "center_mm" in cotas:
+                    np.testing.assert_allclose(med["center_mm"], cotas["center_mm"], atol=1e-6)
+        caja = S.medidas(S.un_solido(S.leer_step(leer("solido_ele") / PS.SOLIDO)))["box_mm"]
         np.testing.assert_allclose(np.add(caja["min"], caja["max"]) / 2,
-                                   cargar("solido_ele").FICHA["cotas"]["centro_caja_mm"], atol=1e-6)
+                                   cargar("solido_ele").FICHA["upper_bounds"]["centro_caja_mm"], atol=1e-6)
         entero = (leer("solido_cubo_20") / PS.SOLIDO).read_bytes()
         cortado = (leer("solido_truncado") / PS.SOLIDO).read_bytes()
         self.assertEqual(cortado, entero[:len(entero) // 2])
         for nombre, solidos in (("solido_cascara_abierta", 0), ("solido_dos_cuerpos", 2)):
             with self.subTest(probeta=nombre):
                 forma = S.leer_step(leer(nombre) / PS.SOLIDO)
-                self.assertEqual(S.contar(forma)["solidos"], solidos)
-                self.assertEqual(S.contar(forma)["solidos"], cargar(nombre).FICHA["cotas"]["solidos"])
+                self.assertEqual(S.contar(forma)["solids"], solidos)
+                self.assertEqual(S.contar(forma)["solids"], cargar(nombre).FICHA["upper_bounds"]["solids"])
                 with self.assertRaises(Parada):
                     S.un_solido(forma)
         with self.assertRaises(Parada):
@@ -314,7 +314,7 @@ class ProbetasDeMedir(ConCarpeta):
         self.assertFalse(stl.startswith(b"ISO-10303-21"))
         self.assertEqual(stl, (leer("solido_cubo_20_recibo_gordo") / PS.MALLA).read_bytes())
         texto = leer("solido_sin_formato") / PS.SOLIDO
-        self.assertEqual(texto.stat().st_size, cargar("solido_sin_formato").FICHA["cotas"]["bytes"])
+        self.assertEqual(texto.stat().st_size, cargar("solido_sin_formato").FICHA["upper_bounds"]["bytes"])
         self.assertFalse(texto.read_bytes().startswith(b"ISO-10303-21"))
         from talos_trabajadores.comun import malla as M
         with self.assertRaises(Parada):
@@ -333,16 +333,16 @@ class ProbetasDeMedir(ConCarpeta):
         for nombre in ("solido_malla_caja", "solido_malla_laminado"):
             with self.subTest(probeta=nombre):
                 med = M.medidas(M.leer(leer(nombre)))
-                self.assertAlmostEqual(med["volumen_mm3"], cargar(nombre).FICHA["cotas"]["volumen_mm3"], places=3)
-                np.testing.assert_allclose(med["centro_mm"], [0, 0, 5], atol=1e-5)
+                self.assertAlmostEqual(med["volume_mm3"], cargar(nombre).FICHA["upper_bounds"]["volume_mm3"], places=3)
+                np.testing.assert_allclose(med["center_mm"], [0, 0, 5], atol=1e-5)
         self.assertEqual(leer("solido_malla_caja").read_bytes(), leer("solido_malla_laminado").read_bytes())
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_abierta"))
-        self.assertEqual(cm.exception.codigo, "solido_no_cerrado")
-        self.assertIn("3 aristas con un solo triángulo", cm.exception.valores["motivo"])
+        self.assertEqual(cm.exception.codigo, "solid_not_closed")
+        self.assertIn("3 edges with only one triangle", cm.exception.valores["reason"])
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_dos_cuerpos"))
-        self.assertEqual((cm.exception.codigo, cm.exception.valores["n"]), ("varios_solidos", 2))
+        self.assertEqual((cm.exception.codigo, cm.exception.valores["n"]), ("several_solids", 2))
 
     def test_la_malla_es_la_que_saca_medir_y_la_ajena_es_la_del_cubo_de_21(self):
         import trimesh
@@ -355,13 +355,13 @@ class ProbetasDeMedir(ConCarpeta):
             cargar("solido_cubo_20_recibo_gordo").generar(d)
             ajena = Path(tempfile.mkdtemp(dir=self.tmp))
             cargar("solido_cubo_20_malla_ajena").generar(ajena)
-        base, salida = self.tmp / "medir" / "entradas", self.tmp / "medir" / "salida"
+        base, salida = self.tmp / "medir" / "inputs", self.tmp / "medir" / "output"
         base.mkdir(parents=True)
-        rec = medir(mc.montar(d, base, [("solido", PS.SOLIDO)]), base, salida)
-        self.assertEqual(rec["codigo"], "medido_sin_masa", rec["mensaje"])
-        self.assertEqual((salida.parent / rec["datos"]["malla"]["ruta"]).read_bytes(), (d / PS.MALLA).read_bytes())
+        rec = medir(mc.montar(d, base, [("solid", PS.SOLIDO)]), base, salida)
+        self.assertEqual(rec["code"], "measured_without_mass", rec["message"])
+        self.assertEqual((salida.parent / rec["data"]["mesh"]["path"]).read_bytes(), (d / PS.MALLA).read_bytes())
         self.assertEqual((ajena / PS.SOLIDO).read_bytes(), (d / PS.SOLIDO).read_bytes())
-        lado = cargar("solido_cubo_20_malla_ajena").FICHA["cotas"]["lado_malla_mm"]
+        lado = cargar("solido_cubo_20_malla_ajena").FICHA["upper_bounds"]["lado_malla_mm"]
         np.testing.assert_allclose(trimesh.load(str(ajena / PS.MALLA), file_type="stl").extents, [lado] * 3,
                                    atol=1e-6)
 
@@ -375,9 +375,9 @@ class ProbetasDeMedir(ConCarpeta):
         for nombre in ("solido_cubo_20_recibo_gordo", "solido_cubo_20_recibo_de_malla", "solido_cubo_20_recibo_ajeno"):
             with self.subTest(probeta=nombre):
                 d, rec = recibo(nombre)
-                cotas = cargar(nombre).FICHA["cotas"]
-                self.assertEqual((rec["formato"], rec["orden"]), ("talos-recibo/1", "se_imprime"))
-                [pieza] = [e for e in rec["entradas"] if e["papel"] == "pieza"]
+                cotas = cargar(nombre).FICHA["upper_bounds"]
+                self.assertEqual((rec["format"], rec["command"]), ("talos-receipt/1", "prints"))
+                [pieza] = [e for e in rec["inputs"] if e["role"] == "part"]
                 malla = sha(d / PS.MALLA)
                 if "lado_laminado_mm" in cotas:
                     otra = PS.malla_de_medir(PS.texto_step(PS.cubo(cotas["lado_laminado_mm"])))
@@ -385,14 +385,14 @@ class ProbetasDeMedir(ConCarpeta):
                     self.assertNotEqual(pieza["sha256"], malla)
                 else:
                     self.assertEqual(pieza["sha256"], malla)
-                self.assertAlmostEqual(rec["datos"]["laminado"]["gramos_pieza"], cotas["gramos_pieza"], delta=0.01)
-                self.assertEqual({k: rec["contexto"][k] for k in PS.CONTEXTO}, PS.CONTEXTO)
+                self.assertAlmostEqual(rec["data"]["slicing"]["part_g"], cotas["part_g"], delta=0.01)
+                self.assertEqual({k: rec["context"][k] for k in PS.CONTEXTO}, PS.CONTEXTO)
                 texto = (d / PS.IMPRESION).read_text(encoding="utf-8")
                 for ruta in (str(self.tmp), tempfile.gettempdir() + os.sep, str(Path.home()), str(RAIZ)):
                     self.assertNotIn(ruta, texto)
         d, rec = recibo("solido_cubo_20_recibo_de_medir")
-        self.assertEqual((rec["formato"], rec["orden"]), ("talos-recibo/1", "medir"))
-        self.assertEqual([(e["papel"], e["sha256"]) for e in rec["entradas"]], [("solido", sha(d / PS.SOLIDO))])
+        self.assertEqual((rec["format"], rec["command"]), ("talos-receipt/1", "measure"))
+        self.assertEqual([(e["role"], e["sha256"]) for e in rec["inputs"]], [("solid", sha(d / PS.SOLIDO))])
 
     def test_el_ejecutable_imprime_json_y_sale_con_0_y_sin_carpeta_o_sin_permiso_con_2_sin_dejar_nada(self):
         env = self.entorno_sin_bambu()
@@ -400,23 +400,23 @@ class ProbetasDeMedir(ConCarpeta):
             with self.subTest(probeta=nombre):
                 guion = str(RAIZ / "test_parts" / f"{nombre}.py")
                 salida = Path(tempfile.mkdtemp(dir=self.tmp))
-                r = self.correr(guion, "--salida", str(salida), env=env)
+                r = self.correr(guion, "--output", str(salida), env=env)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
-                self.assertEqual(sorted(str(Path(f).relative_to(salida)) for f in res["ficheros"]), sorted(arbol(salida)))
-                self.assertEqual({f: sha(Path(f)) for f in res["ficheros"]}, res["sha256"])
-                self.assertEqual(res.get("no_generados"), {PS.IMPRESION: PS.SIN_BAMBU} if nombre in LAMINAN else None)
-                r = self.correr(guion, "--salida", str(self.tmp / "no_existe"), env=env)
+                self.assertEqual((res["test_part"], res["datasheet"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
+                self.assertEqual(sorted(str(Path(f).relative_to(salida)) for f in res["files"]), sorted(arbol(salida)))
+                self.assertEqual({f: sha(Path(f)) for f in res["files"]}, res["sha256"])
+                self.assertEqual(res.get("not_generated"), {PS.IMPRESION: PS.SIN_BAMBU} if nombre in LAMINAN else None)
+                r = self.correr(guion, "--output", str(self.tmp / "no_existe"), env=env)
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
-                self.assertIn("no existe", r.stderr)
+                self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 if os.geteuid() != 0:
                     carpeta = Path(tempfile.mkdtemp(dir=self.tmp))
                     os.chmod(carpeta, 0o500)
-                    r = self.correr(guion, "--salida", str(carpeta), env=env)
+                    r = self.correr(guion, "--output", str(carpeta), env=env)
                     self.assertEqual(r.returncode, 2)
-                    self.assertIn("no se puede escribir", r.stderr)
+                    self.assertIn("cannot write", r.stderr)
                     self.assertNotIn("Traceback", r.stderr)
                     self.assertEqual(list(carpeta.iterdir()), [])
 
@@ -426,10 +426,10 @@ class ProbetasDeMedir(ConCarpeta):
         for nombre in LAMINAN:
             with self.subTest(probeta=nombre):
                 salida = Path(tempfile.mkdtemp(dir=self.tmp))
-                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida),
+                r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(salida),
                                 env={**self.entorno_sin_bambu(), "BAMBU_APPIMAGE": str(falso)})
                 self.assertEqual(r.returncode, 2)
-                self.assertIn("no es un fichero ejecutable", r.stderr)
+                self.assertIn("is not an executable file", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 self.assertEqual(list(salida.iterdir()), [])
 
@@ -450,19 +450,19 @@ class ProbetasDeMedirConBambu(ConCarpeta):
                 self.assertIn(d / PS.IMPRESION, escritos)
                 self.assertEqual([p for p in d.rglob("*") if p.name.startswith(".")], [])
                 rec = json.loads((d / PS.IMPRESION).read_text(encoding="utf-8"))
-                lam = rec["datos"]["laminado"]
-                self.assertEqual(rec["orden"], "se_imprime")
+                lam = rec["data"]["slicing"]
+                self.assertEqual(rec["command"], "prints")
                 self.assertNotIn("error", lam)
-                peticion = casos[mod.FICHA["caso"]]["peticion"]          # la pieza en STL la nombra «solido»
-                laminada = PS.MALLA if "malla" in peticion else peticion.get("solido", PS.SOLIDO)
-                [pieza] = [e for e in rec["entradas"] if e["papel"] == "pieza"]
-                self.assertEqual((pieza["ruta"], pieza["sha256"]), (laminada, sha(d / laminada)))
-                self.assertGreater(lam["gramos_pieza"], 0)
-                print(f"\n[probeta] {nombre}: {laminada} laminado, {lam['gramos_pieza']} g de pieza",
+                peticion = casos[mod.FICHA["case"]]["request"]          # la pieza en STL la nombra «solido»
+                laminada = PS.MALLA if "mesh" in peticion else peticion.get("solid", PS.SOLIDO)
+                [pieza] = [e for e in rec["inputs"] if e["role"] == "part"]
+                self.assertEqual((pieza["path"], pieza["sha256"]), (laminada, sha(d / laminada)))
+                self.assertGreater(lam["part_g"], 0)
+                print(f"\n[test part] {nombre}: {laminada} sliced, {lam['part_g']} g of the part",
                       file=sys.stderr)
-                if mod.FICHA["cotas"].get("relleno_pct") == 100:
-                    macizo = mod.FICHA["cotas"]["volumen_mm3"] / 1000 * lam["filamento_densidad_g_cm3"]
-                    self.assertGreater(lam["gramos_pieza"], 0.9 * macizo)
+                if mod.FICHA["upper_bounds"].get("infill_pct") == 100:
+                    macizo = mod.FICHA["upper_bounds"]["volume_mm3"] / 1000 * lam["filament_density_g_cm3"]
+                    self.assertGreater(lam["part_g"], 0.9 * macizo)
 
 
 class CotasMedidas(ConCarpeta):
@@ -471,39 +471,39 @@ class CotasMedidas(ConCarpeta):
     def corte(self, nombre: str, **opciones):
         mod = cargar(nombre)
         rutas = self.generar(nombre, **opciones)
-        return mod, M.seccion(rutas, mod.FICHA["cotas"]["alto_mm"] / 2)
+        return mod, M.seccion(rutas, mod.FICHA["upper_bounds"]["height_mm"] / 2)
 
     def test_hueco_0_20_es_uniforme_de_0_20_entre_dos_cuerpos(self):
         mod, mat = self.corte("hueco_0_20")
-        cotas = mod.FICHA["cotas"]
-        self.assertEqual(cotas["hueco_min_mm"], 0.20)
+        cotas = mod.FICHA["upper_bounds"]
+        self.assertEqual(cotas["min_gap_mm"], 0.20)
         self.assertEqual(len(mat.geoms), 2)
         tramos = M.perfil_hueco(mat)
         self.assertEqual(len(tramos), 1)
         y0, y1, ancho = tramos[0]
-        self.assertAlmostEqual(ancho, cotas["hueco_min_mm"], delta=TOL)
+        self.assertAlmostEqual(ancho, cotas["min_gap_mm"], delta=TOL)
         self.assertAlmostEqual(y1 - y0, cotas["largo_hueco_mm"], delta=TOL)
 
     def test_hueco_0_38_es_uniforme_de_0_38(self):
         mod, mat = self.corte("hueco_0_38")
-        cotas = mod.FICHA["cotas"]
-        self.assertEqual(cotas["hueco_min_mm"], 0.38)
+        cotas = mod.FICHA["upper_bounds"]
+        self.assertEqual(cotas["min_gap_mm"], 0.38)
         self.assertEqual(len(mat.geoms), 2)
         tramos = M.perfil_hueco(mat)
         self.assertEqual(len(tramos), 1)
         y0, y1, ancho = tramos[0]
-        self.assertAlmostEqual(ancho, cotas["hueco_min_mm"], delta=TOL)
+        self.assertAlmostEqual(ancho, cotas["min_gap_mm"], delta=TOL)
         self.assertAlmostEqual(y1 - y0, cotas["largo_hueco_mm"], delta=TOL)
 
     def test_hueco_0_38_con_tramo_tiene_minimo_0_20_en_3_mm_y_0_38_en_el_resto(self):
         mod, mat = self.corte("hueco_0_38_tramo_0_20")
-        cotas = mod.FICHA["cotas"]
-        self.assertEqual((cotas["hueco_min_mm"], cotas["ancho_resto_mm"]), (0.20, 0.38))
+        cotas = mod.FICHA["upper_bounds"]
+        self.assertEqual((cotas["min_gap_mm"], cotas["ancho_resto_mm"]), (0.20, 0.38))
         self.assertEqual(len(mat.geoms), 2)
         tramos = M.perfil_hueco(mat)
         self.assertEqual(len(tramos), 2)
         anchos = [t[2] for t in tramos]
-        self.assertAlmostEqual(min(anchos), cotas["hueco_min_mm"], delta=TOL)
+        self.assertAlmostEqual(min(anchos), cotas["min_gap_mm"], delta=TOL)
         self.assertAlmostEqual(max(anchos), cotas["ancho_resto_mm"], delta=TOL)
         estrecho = min(tramos, key=lambda t: t[2])
         ancho_tramos = max(tramos, key=lambda t: t[2])
@@ -516,7 +516,7 @@ class CotasMedidas(ConCarpeta):
 
     def test_aleta_0_09_es_un_unico_rasgo_de_0_09_que_sale_0_3_del_bloque(self):
         mod, mat = self.corte("aleta_0_09")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         self.assertEqual(cotas["grosor_aleta_mm"], 0.09)
         finas = M.partes_finas(mat, 0.1)
         self.assertEqual(len(finas), 1)
@@ -527,7 +527,7 @@ class CotasMedidas(ConCarpeta):
 
     def test_pared_1_0_tiene_1_0_de_grosor(self):
         mod, mat = self.corte("pared_1_0")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         self.assertEqual(cotas["grosor_pared_mm"], 1.0)
         self.assertEqual(mat.geom_type, "Polygon")
         self.assertEqual(len(mat.interiors), 0)
@@ -540,7 +540,7 @@ class CotasMedidas(ConCarpeta):
         for nombre in ("cubo_20", "bloque_sano"):
             with self.subTest(probeta=nombre):
                 mod, mat = self.corte(nombre)
-                cotas = mod.FICHA["cotas"]
+                cotas = mod.FICHA["upper_bounds"]
                 self.assertEqual(mat.geom_type, "Polygon")
                 self.assertEqual(len(mat.interiors), 0)
                 self.assertEqual(M.partes_finas(mat, 1.0), [])
@@ -555,37 +555,37 @@ class CotasMedidas(ConCarpeta):
         malla = M.leer(rutas[0])
         dx, dy, _dz = malla.extents
         self.assertGreater(max(dx, dy), 256)
-        self.assertAlmostEqual(dx, mod.FICHA["cotas"]["lado_mm"], delta=TOL)
+        self.assertAlmostEqual(dx, mod.FICHA["upper_bounds"]["lado_mm"], delta=TOL)
         self.assertLess(rutas[0].stat().st_size, 4096)
 
     def test_lamina_0_05_tiene_0_05_de_alto_menos_que_una_capa_de_0_2(self):
         mod, mat = self.corte("lamina_0_05")
-        cotas = mod.FICHA["cotas"]
-        self.assertEqual(cotas["alto_mm"], 0.05)
+        cotas = mod.FICHA["upper_bounds"]
+        self.assertEqual(cotas["height_mm"], 0.05)
         malla = M.leer(self.generar("lamina_0_05")[0])
-        self.assertAlmostEqual(malla.extents[2], cotas["alto_mm"], delta=TOL)
+        self.assertAlmostEqual(malla.extents[2], cotas["height_mm"], delta=TOL)
         self.assertLess(malla.extents[2], 0.2)
         self.assertEqual(mat.geom_type, "Polygon")
         self.assertAlmostEqual(mat.area, cotas["lado_mm"] ** 2, delta=TOL)
 
     def test_bloque_hundido_es_el_bloque_de_20_por_4_con_z_de_menos_2_a_2(self):
         mod = cargar("bloque_hundido")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         self.assertEqual(cotas["z_min_mm"], -2.0)
         malla = M.leer(self.generar("bloque_hundido")[0])
         self.assertAlmostEqual(float(malla.bounds[0][2]), cotas["z_min_mm"], delta=TOL)
-        self.assertAlmostEqual(float(malla.bounds[1][2]), cotas["z_min_mm"] + cotas["alto_mm"], delta=TOL)
-        self.assertAlmostEqual(malla.volume, cotas["lado_mm"] ** 2 * cotas["alto_mm"], delta=1e-3)
+        self.assertAlmostEqual(float(malla.bounds[1][2]), cotas["z_min_mm"] + cotas["height_mm"], delta=TOL)
+        self.assertAlmostEqual(malla.volume, cotas["lado_mm"] ** 2 * cotas["height_mm"], delta=1e-3)
         mat = M.seccion(self.generar("bloque_hundido"), 0.0)
         self.assertAlmostEqual(mat.area, cotas["lado_mm"] ** 2, delta=TOL)
 
     def test_pasador_arriba_es_un_pasador_de_0_25_de_z_4_a_7_sobre_el_bloque_en_un_solo_cuerpo(self):
         mod = cargar("pasador_arriba")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         rutas = self.generar("pasador_arriba")
         malla = M.leer(rutas[0])
         self.assertEqual(len(malla.split(only_watertight=False)), 1)
-        self.assertAlmostEqual(float(malla.bounds[1][2]), cotas["alto_mm"], delta=TOL)
+        self.assertAlmostEqual(float(malla.bounds[1][2]), cotas["height_mm"], delta=TOL)
         pasador = M.seccion(rutas, cotas["alto_base_mm"] + cotas["alto_pasador_mm"] / 2)
         self.assertEqual(pasador.geom_type, "Polygon")
         corto, largo = M.lados(pasador)
@@ -595,18 +595,18 @@ class CotasMedidas(ConCarpeta):
 
     def test_voladizo_10_sale_10_mm_de_su_columna_sin_nada_debajo(self):
         mod = cargar("voladizo_10")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         rutas = self.generar("voladizo_10")
         abajo = M.seccion(rutas, cotas["alto_bajo_voladizo_mm"] / 2)
-        arriba = M.seccion(rutas, (cotas["alto_bajo_voladizo_mm"] + cotas["alto_mm"]) / 2)
+        arriba = M.seccion(rutas, (cotas["alto_bajo_voladizo_mm"] + cotas["height_mm"]) / 2)
         self.assertEqual((abajo.geom_type, arriba.geom_type), ("Polygon", "Polygon"))
         # a media altura de la columna, solo la columna; en el techo, columna + voladizo
-        self.assertAlmostEqual(arriba.area - abajo.area, cotas["voladizo_mm"] * cotas["largo_mm"], delta=TOL)
+        self.assertAlmostEqual(arriba.area - abajo.area, cotas["voladizo_mm"] * cotas["length_mm"], delta=TOL)
         self.assertAlmostEqual(arriba.bounds[2] - abajo.bounds[2], cotas["voladizo_mm"], delta=TOL)
-        self.assertAlmostEqual(M.leer(rutas[0]).extents[2], cotas["alto_mm"], delta=TOL)
+        self.assertAlmostEqual(M.leer(rutas[0]).extents[2], cotas["height_mm"], delta=TOL)
 
     def test_voladizo_aleta_es_el_voladizo_con_una_pared_de_0_09_debajo_del_techo(self):
-        cotas = cargar("voladizo_aleta").FICHA["cotas"]
+        cotas = cargar("voladizo_aleta").FICHA["upper_bounds"]
         rutas = self.generar("voladizo_aleta")
         abajo = M.seccion(rutas, 2.5)
         self.assertEqual(abajo.geom_type, "MultiPolygon")             # columna y pared, separadas
@@ -616,7 +616,7 @@ class CotasMedidas(ConCarpeta):
         arriba = M.seccion(rutas, 5.5)
         self.assertEqual(arriba.geom_type, "Polygon")                 # el techo las une: un solo cuerpo
         self.assertAlmostEqual(arriba.bounds[2] - arriba.bounds[0], 5.0 + cotas["voladizo_mm"], delta=TOL)
-        self.assertAlmostEqual(M.leer(rutas[0]).extents[2], cotas["alto_mm"], delta=TOL)
+        self.assertAlmostEqual(M.leer(rutas[0]).extents[2], cotas["height_mm"], delta=TOL)
 
     def test_las_probetas_de_las_pruebas_migradas_no_se_solapan_entre_si(self):
         cajas = []
@@ -627,7 +627,7 @@ class CotasMedidas(ConCarpeta):
             for j in range(i + 1, len(cajas)):
                 (a0, a1), (b0, b1) = cajas[i], cajas[j]
                 se_cortan = all(a0[k] < b1[k] and b0[k] < a1[k] for k in range(2))
-                self.assertFalse(se_cortan, f"cajas {i} y {j} se solapan")
+                self.assertFalse(se_cortan, f"boxes {i} and {j} overlap")
 
 
 class PlacaMuchosRasgos(ConCarpeta):
@@ -637,9 +637,9 @@ class PlacaMuchosRasgos(ConCarpeta):
         mod = cargar("placa_muchos_rasgos")
         rutas = self.generar("placa_muchos_rasgos", n=n, m=m)
         ficha = mod.ficha(n, m)
-        mat = M.seccion(rutas, ficha["cotas"]["alto_mm"] / 2)
+        mat = M.seccion(rutas, ficha["upper_bounds"]["height_mm"] / 2)
         huecos = M.huecos_interiores(mat)
-        ranuras = [h for h in huecos if abs(M.lados(h)[0] - ficha["cotas"]["ancho_ranura_mm"]) < self.TOL_PLACA]
+        ranuras = [h for h in huecos if abs(M.lados(h)[0] - ficha["upper_bounds"]["ancho_ranura_mm"]) < self.TOL_PLACA]
         aletas = M.partes_finas(mat, 0.1)
         return ficha, rutas, huecos, ranuras, aletas
 
@@ -647,18 +647,18 @@ class PlacaMuchosRasgos(ConCarpeta):
         for n, m in ((1, 1), (3, 4), (7, 2)):
             with self.subTest(n=n, m=m):
                 ficha, _rutas, huecos, ranuras, aletas = self.contar(n, m)
-                self.assertEqual(ficha["cotas"]["ranuras"], n * m)
-                self.assertEqual(ficha["cotas"]["aletas"], n * m)
+                self.assertEqual(ficha["upper_bounds"]["ranuras"], n * m)
+                self.assertEqual(ficha["upper_bounds"]["aletas"], n * m)
                 self.assertEqual(len(huecos), 2 * n * m)
                 self.assertEqual(len(ranuras), n * m)
                 self.assertEqual(len(aletas), n * m)
                 for a in aletas:
-                    self.assertAlmostEqual(M.lados(a)[0], ficha["cotas"]["grosor_aleta_mm"], delta=self.TOL_PLACA)
+                    self.assertAlmostEqual(M.lados(a)[0], ficha["upper_bounds"]["grosor_aleta_mm"], delta=self.TOL_PLACA)
 
     def test_por_defecto_da_cientos_de_rasgos_en_menos_de_5_mb(self):
         mod = cargar("placa_muchos_rasgos")
         rutas = self.generar("placa_muchos_rasgos")
-        cotas = mod.FICHA["cotas"]
+        cotas = mod.FICHA["upper_bounds"]
         self.assertGreaterEqual(cotas["ranuras"] + cotas["aletas"], 500)
         self.assertLess(sum(r.stat().st_size for r in rutas), 5 * 1024 * 1024)
 
@@ -668,11 +668,11 @@ class PlacaMuchosRasgos(ConCarpeta):
 
     def test_el_ejecutable_acepta_n_y_m(self):
         salida = Path(tempfile.mkdtemp(dir=self.tmp))
-        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "placa_muchos_rasgos.py"), "--salida",
+        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "placa_muchos_rasgos.py"), "--output",
                             str(salida), "--n", "2", "--m", "3"], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr)
         res = json.loads(r.stdout)
-        self.assertEqual(res["ficha"]["cotas"]["ranuras"], 6)
+        self.assertEqual(res["datasheet"]["upper_bounds"]["ranuras"], 6)
 
 
 class BancosDelGcode(ConCarpeta):
@@ -697,9 +697,9 @@ class BancosDelGcode(ConCarpeta):
 
     def test_banco_huecos_tiene_la_holgura_de_0_02_y_los_cinco_huecos_de_la_placa(self):
         p = self.partes("banco_huecos")
-        ((_y0, _y1, ancho),) = M.perfil_hueco(M.seccion([p["holgura"]], 0.6))
+        ((_y0, _y1, ancho),) = M.perfil_hueco(M.seccion([p["clearance"]], 0.6))
         self.assertAlmostEqual(ancho, 0.02, delta=self.TOL_BANCO)
-        self.assertEqual(len(M.huecos_interiores(M.seccion([p["agujeros"]], 1.0))), 5)
+        self.assertEqual(len(M.huecos_interiores(M.seccion([p["holes"]], 1.0))), 5)
 
     def test_banco_paredes_tiene_el_volumen_de_sus_formas(self):
         p = self.partes("banco_paredes")

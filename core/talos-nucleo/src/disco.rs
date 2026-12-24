@@ -157,7 +157,7 @@ pub fn abrir_regular(ruta: &Path, seguir_enlaces: bool) -> io::Result<File> {
             if e.raw_os_error() == Some(libc::ELOOP) {
                 io::Error::new(
                     io::ErrorKind::InvalidInput,
-                    "es un enlace simbólico y no se sigue",
+                    "it is a symbolic link and is not followed",
                 )
             } else {
                 e
@@ -172,17 +172,17 @@ fn exigir_regular(f: File) -> io::Result<File> {
     let tipo = f.metadata()?.file_type();
     if !tipo.is_file() {
         let que = if tipo.is_dir() {
-            "una carpeta"
+            "a folder"
         } else if tipo.is_fifo() {
-            "un FIFO"
+            "a FIFO"
         } else if tipo.is_char_device() || tipo.is_block_device() {
-            "un dispositivo"
+            "a device"
         } else {
-            "algo que no es un fichero regular"
+            "something that is not a regular file"
         };
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!("es {que}, no un fichero regular"),
+            format!("it is {que}, not a regular file"),
         ));
     }
     Ok(f)
@@ -224,8 +224,12 @@ pub fn abrir_carpeta_bajo(base: &File, ruta: &str) -> io::Result<File> {
 }
 
 fn ruta_c(ruta: &str) -> io::Result<std::ffi::CString> {
-    std::ffi::CString::new(ruta)
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidFilename, "la ruta lleva un byte nulo"))
+    std::ffi::CString::new(ruta).map_err(|_| {
+        io::Error::new(
+            io::ErrorKind::InvalidFilename,
+            "the path contains a null byte",
+        )
+    })
 }
 
 fn abrir_bajo_openat2(base: &File, ruta: &str, carpeta: bool) -> io::Result<File> {
@@ -259,19 +263,19 @@ fn abrir_bajo_openat2(base: &File, ruta: &str, carpeta: bool) -> io::Result<File
             Some(libc::EAGAIN) | Some(libc::EINTR) => continue,
             Some(libc::EXDEV) => {
                 return Err(no_admitida(
-                    "sale de la carpeta base (por un enlace simbólico que apunta fuera o a una ruta absoluta)",
+                    "it leaves the base folder (through a symbolic link that points outside or to an absolute path)",
                 ))
             }
             Some(libc::ELOOP) => {
                 return Err(no_admitida(
-                    "pasa por demasiados enlaces simbólicos o por un enlace de /proc",
+                    "it goes through too many symbolic links or through a /proc link",
                 ))
             }
             _ => return Err(e),
         }
     }
     Err(no_admitida(
-        "cambia mientras se abre (el sistema avisó de una carrera al resolverla)",
+        "it changes while being opened (the system reported a race when resolving it)",
     ))
 }
 
@@ -287,11 +291,11 @@ fn abrir_bajo_por_componentes(base: &File, ruta: &str, carpeta: bool) -> io::Res
         if carpeta {
             return base.try_clone();
         }
-        return Err(no_admitida("es la carpeta base, no un fichero regular"));
+        return Err(no_admitida("it is the base folder, not a regular file"));
     };
     let abrir = |dir: &File, parte: &str, banderas: i32| -> io::Result<File> {
         if parte == ".." {
-            return Err(no_admitida("sale de la carpeta base («..»)"));
+            return Err(no_admitida("it leaves the base folder (`..`)"));
         }
         let c = ruta_c(parte)?;
         // SAFETY: `openat` con un descriptor nuestro y una ruta terminada en nulo.
@@ -305,7 +309,7 @@ fn abrir_bajo_por_componentes(base: &File, ruta: &str, carpeta: bool) -> io::Res
             && es_enlace_en(dir, &c)
         {
             return Err(no_admitida(
-                "pasa por un enlace simbólico (este sistema no tiene openat2: no se sigue ninguno)",
+                "it goes through a symbolic link (this system has no openat2: none are followed)",
             ));
         }
         Err(e)
@@ -360,7 +364,7 @@ pub fn leer_hasta(r: impl io::Read, max: u64) -> io::Result<Vec<u8>> {
     if bytes.len() as u64 > max {
         return Err(io::Error::new(
             io::ErrorKind::FileTooLarge,
-            format!("pasa de {max} bytes"),
+            format!("it is over {max} bytes"),
         ));
     }
     Ok(bytes)
@@ -422,22 +426,22 @@ mod pruebas {
     /// prueba `fallos.rs`). La carpeta hermana con el mismo prefijo no cuenta; los escapes se deshacen.
     #[test]
     fn los_montajes_bajo_una_carpeta_salen_de_mountinfo_del_mas_hondo_al_menos() {
-        let t = "/e/trabajos/abc";
+        let t = "/e/jobs/abc";
         let mountinfo = format!(
             "29 1 259:4 / / rw,relatime shared:1 - ext4 /dev/nvme0n1p4 rw\n\
-             5684 29 0:123 / {t}/salida/montaje ro,nosuid,nodev,relatime shared:1034 - fuse.talosprueba talosprueba ro,user_id=1000\n\
-             5685 5684 0:124 / {t}/salida/montaje/dentro rw shared:9 master:3 - fuse.otro otro rw\n\
+             5684 29 0:123 / {t}/output/montaje ro,nosuid,nodev,relatime shared:1034 - fuse.talosprueba talosprueba ro,user_id=1000\n\
+             5685 5684 0:124 / {t}/output/montaje/dentro rw shared:9 master:3 - fuse.otro otro rw\n\
              5686 29 0:125 / {t}/tmp/con\\040espacio rw - tmpfs tmpfs rw\n\
-             5687 29 0:126 / /e/trabajos/abcd/salida rw - fuse.x x rw\n\
-             5688 29 0:127 / /e/trabajos rw - tmpfs tmpfs rw\n"
+             5687 29 0:126 / /e/jobs/abcd/output rw - fuse.x x rw\n\
+             5688 29 0:127 / /e/jobs rw - tmpfs tmpfs rw\n"
         );
         let m = montajes_bajo(&mountinfo, Path::new(t));
         let rutas: Vec<String> = m.iter().map(|(p, _)| p.display().to_string()).collect();
         assert_eq!(
             rutas,
             [
-                format!("{t}/salida/montaje/dentro"),
-                format!("{t}/salida/montaje"),
+                format!("{t}/output/montaje/dentro"),
+                format!("{t}/output/montaje"),
                 format!("{t}/tmp/con espacio"),
             ]
         );
@@ -458,10 +462,10 @@ mod pruebas {
     #[test]
     fn publicar_sin_reemplazar_deja_ganar_al_primero_y_no_deja_temporales() {
         let d = carpeta("publicar");
-        let r = d.join("recibo.json");
-        assert!(publicar_sin_reemplazar(&r, b"primero").unwrap());
+        let r = d.join("receipt.json");
+        assert!(publicar_sin_reemplazar(&r, b"first").unwrap());
         assert!(!publicar_sin_reemplazar(&r, b"segundo").unwrap());
-        assert_eq!(std::fs::read(&r).unwrap(), b"primero");
+        assert_eq!(std::fs::read(&r).unwrap(), b"first");
         let restos: Vec<_> = std::fs::read_dir(&d).unwrap().collect();
         assert_eq!(restos.len(), 1, "quedan temporales: {restos:?}");
         std::fs::remove_dir_all(&d).unwrap();
@@ -470,7 +474,7 @@ mod pruebas {
     #[test]
     fn escribir_atomico_sustituye_entero() {
         let d = carpeta("atomico");
-        let r = d.join("estado.json");
+        let r = d.join("status.json");
         escribir_atomico(&r, b"uno").unwrap();
         escribir_atomico(&r, b"dos").unwrap();
         assert_eq!(std::fs::read(&r).unwrap(), b"dos");

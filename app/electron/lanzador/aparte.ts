@@ -77,7 +77,7 @@ export class Aparte {
         decir(new SinRespuesta(tr('resto.disco.noContesta')))
         return
       }
-      const h = spawn(this.orden.orden, this.orden.args, { env: { ...this.orden.env, TALOS_VENTANA_IDIOMA: idioma() }, stdio: ['pipe', 'pipe', 'pipe'] })
+      const h = spawn(this.orden.orden, this.orden.args, { env: { ...this.orden.env, TALOS_APP_LANGUAGE: idioma() }, stdio: ['pipe', 'pipe', 'pipe'] })
       this.vivos.add(h)
       let salida = ''
       let dijo = ''
@@ -99,7 +99,7 @@ export class Aparte {
       })
       h.on('close', (codigo) => {
         clearTimeout(plazo)
-        decir(codigo === 0 ? null : new Error(`el proceso aparte (${p.que}) ha salido con ${codigo}: ${dijo}`), salida)
+        decir(codigo === 0 ? null : new Error(`the separate process (${p.que}) exited with ${codigo}: ${dijo}`), salida)
       })
     })
   }

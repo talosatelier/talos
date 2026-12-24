@@ -123,8 +123,8 @@ test('lo que no se entiende del puente, o un fallo al guardar, se dice; la venta
 
 test('espacio de trabajo: lo que manda el proceso principal se comprueba campo a campo', () => {
   const bueno = {
-    proyecto: '/a/proyecto', estado: '/a/estado', origenEstado: 'convencion',
-    recientes: [{ id: '0123456789abcdef', proyecto: '/a/proyecto', estado: '/a/estado', abierto: '2026-12-05T10:00:00Z', existe: true }, { id: 3 }],
+    proyecto: '/a/project', estado: '/a/status', origenEstado: 'convencion',
+    recientes: [{ id: '0123456789abcdef', proyecto: '/a/project', estado: '/a/status', abierto: '2026-12-05T10:00:00Z', existe: true }, { id: 3 }],
     aviso: { n: 2, texto: 'No se pudo abrir' },
   }
   assert.deepEqual(leerEspacio(bueno), { ...bueno, recientes: [bueno.recientes[0]] })
@@ -134,7 +134,7 @@ test('espacio de trabajo: lo que manda el proceso principal se comprueba campo a
 })
 
 test('espacio de trabajo: si la carpeta de un reciente sigue en el disco llega tal cual (sí, no, no contesta); sin el dato (o raro), no se sabe', () => {
-  const r = { id: '0123456789abcdef', proyecto: '/a/proyecto', estado: null, abierto: '2026-12-05T10:00:00Z' }
+  const r = { id: '0123456789abcdef', proyecto: '/a/project', estado: null, abierto: '2026-12-05T10:00:00Z' }
   const leidos = leerEspacio({
     recientes: [{ ...r, existe: false }, { ...r, id: '1', existe: true }, { ...r, id: '2', existe: 'no_contesta' }, { ...r, id: '3' }, { ...r, id: '4', existe: 'no' }, { ...r, id: '5', existe: null }],
   })!.recientes
@@ -142,7 +142,7 @@ test('espacio de trabajo: si la carpeta de un reciente sigue en el disco llega t
 })
 
 test('lo que se sabe después de si sigue en el disco llega por el puente y se guarda por id; lo de antes se queda hasta entonces', () => {
-  const r = { id: '0123456789abcdef', proyecto: '/a/proyecto', estado: null, abierto: '2026-12-05T10:00:00Z' }
+  const r = { id: '0123456789abcdef', proyecto: '/a/project', estado: null, abierto: '2026-12-05T10:00:00Z' }
   let mandar: (x: unknown) => void = () => undefined
   const almacen = new AlmacenAjustes({ espacio: { recientes: [{ ...r, existe: null }] }, alRecientes: (f) => { mandar = f } }, { setAttribute: () => undefined }, null)
   assert.deepEqual(almacen.leer().enDisco, { [r.id]: null })
@@ -153,4 +153,28 @@ test('lo que se sabe después de si sigue en el disco llega por el puente y se g
   assert.equal(avisos, 1)
   mandar('raro')
   assert.deepEqual(almacen.leer().enDisco, {})
+})
+
+test('a notice about a project from an earlier TALOS keeps the id its copy is asked with; anything else in its place is left out', () => {
+  const notice = (convert: unknown) => leerEspacio({ aviso: { n: 1, texto: 'x', convert } })!.aviso
+  assert.deepEqual(notice('0123456789abcdef'), { n: 1, texto: 'x', convert: '0123456789abcdef' })
+  for (const bad of [3, null, undefined, {}]) assert.deepEqual(notice(bad), { n: 1, texto: 'x' })
+})
+
+test('converting: the store follows what the main process says, and keeps the answer whoever asked is no longer there to read', () => {
+  let tell: ((x: unknown) => void) | null = null
+  const al = new AlmacenAjustes({ onConverting: (f) => { tell = f } }, raiz(), null)
+  assert.equal(al.estado.converting, false)
+  tell!(true)
+  assert.equal(al.estado.converting, true)
+  tell!('yes')
+  assert.equal(al.estado.converting, false)
+  al.notify({ ok: false, texto: 'It could not be converted', convert: '0123456789abcdef' })
+  const first = al.estado.avisoEspacio!
+  assert.deepEqual([first.texto, first.convert], ['It could not be converted', '0123456789abcdef'])
+  al.notify({ ok: false, texto: 'Again' })
+  assert.notEqual(al.estado.avisoEspacio!.n, first.n, 'each one is a new notice')
+  al.notify({ ok: false, texto: null })
+  al.notify({ ok: true, texto: null })
+  assert.equal(al.estado.avisoEspacio!.texto, 'Again', 'nothing to say, nothing changes')
 })

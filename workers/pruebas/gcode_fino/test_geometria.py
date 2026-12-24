@@ -82,10 +82,10 @@ class ContornoDeMuchosLados(unittest.TestCase):
         from talos_trabajadores.gcode_fino.lectura import cabecera
         u, _ = umbrales(cabecera(g), {})
         _E.clear()
-        _E.update(umbrales=u, tramos={}, cache_capa={}, n_actual=1, descartes={"huecos": 0, "paredes": 0},
-                  descartes_huecos=[], capas={1: {"n": 1, "z": 0.2, "h": 0.2, "zmid": 0.1}})
+        _E.update(thresholds=u, segments={}, cache_capa={}, n_current=1, discards={"gaps": 0, "walls": 0},
+                  gap_discards=[], layers={1: {"n": 1, "z": 0.2, "h": 0.2, "zmid": 0.1}})
         t0 = time.time()
-        hs = PA.comprobar_paredes(_E["capas"][1], {"nombre": "disco", "parte_3mf": "disco", "T_inv": np.eye(4)}, S)
+        hs = PA.comprobar_paredes(_E["layers"][1], {"name": "disco", "part_3mf": "disco", "T_inv": np.eye(4)}, S)
         self.assertLess(time.time() - t0, 5)
         self.assertIsInstance(hs, list)
         _E.clear()
@@ -98,18 +98,18 @@ class PartesEnElAire(unittest.TestCase):
     @staticmethod
     def _pieza(nombre, *cajas):
         import trimesh
-        return {"nombre": nombre, "malla": trimesh.util.concatenate(
+        return {"name": nombre, "mesh": trimesh.util.concatenate(
             [trimesh.creation.box(bounds=[[a, b, c], [d, e, f]]) for a, b, c, d, e, f in cajas])}
 
     def test_una_parte_que_no_toca_la_cama_ni_otra_parte_esta_en_el_aire(self):
         from talos_trabajadores.gcode_fino.mallas import partes_en_el_aire
-        out = partes_en_el_aire([self._pieza("bloque", (0, 0, 0, 10, 10, 5)), self._pieza("placa", (15, 0, 3, 25, 10, 4))])
-        self.assertEqual(out, [{"parte": "placa", "z_min": 3.0}])
+        out = partes_en_el_aire([self._pieza("bloque", (0, 0, 0, 10, 10, 5)), self._pieza("plate", (15, 0, 3, 25, 10, 4))])
+        self.assertEqual(out, [{"component_part": "plate", "z_min": 3.0}])
 
     def test_un_voladizo_de_un_solo_cuerpo_o_una_parte_apoyada_en_otra_no(self):
         from talos_trabajadores.gcode_fino.mallas import partes_en_el_aire
         ele = self._pieza("voladizo", (0, 0, 0, 5, 10, 6), (0, 0, 5, 15, 10, 6))      # columna y techo que se tocan
-        encima = self._pieza("encima", (0, 0, 6, 15, 10, 7))
+        encima = self._pieza("above", (0, 0, 6, 15, 10, 7))
         self.assertEqual(partes_en_el_aire([ele, encima]), [])
         # una mesa: la columna toca el tablero en medio de su cara de abajo (ningún vértice del tablero toca la columna;
         # medido con Bambu real: salía «en el aire»); y un pasador metido 2 mm dentro de un bloque
@@ -118,7 +118,7 @@ class PartesEnElAire(unittest.TestCase):
         self.assertEqual(partes_en_el_aire([mesa, self._pieza("bloque", (0, 0, 0, 10, 10, 5)), pasador]), [])
         # dos cuerpos en la misma parte: el que flota se ve igual
         self.assertEqual(partes_en_el_aire([self._pieza("dos", (0, 0, 0, 5, 5, 2), (10, 0, 1, 15, 5, 2))]),
-                         [{"parte": "dos", "z_min": 1.0}])
+                         [{"component_part": "dos", "z_min": 1.0}])
 
 if __name__ == "__main__":
     unittest.main()

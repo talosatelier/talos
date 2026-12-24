@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-receipts/1",
+  "title": "GET /api/v1/receipts?assembly={id} (§4.4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "assembly", "receipts", "missing"],
+  "properties": {
+    "format": { "const": "talos-app-receipts/1" },
+    "warnings": {
+      "description": "Only if some receipt of the assembly, or its published copy, was not read because of the limit on what is read in one request (§8.12): that receipt comes out in `receipts` with cross_check too_large, and no check whose newest receipt was not read is taken out of `missing`.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "path", "text"],
+        "properties": {
+          "code": { "const": "too_large" },
+          "path": { "type": "string" },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "assembly": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "receipts": {
+      "description": "Order: prints, measure, fits, simulate, holds, the rest alphabetically; within each, assembly before parts, parts in the order of the assembly; on a tie, most recent generated_at first.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "command", "command_version", "version_now", "verdict", "code", "message",
+                     "complete", "generated_at", "seconds", "job_id", "target", "inputs", "up_to_date", "cross_check",
+                     "does_not_cover"],
+        "properties": {
+          "id": { "description": "sha256 of the receipt file.", "$ref": "#/$defs/sha256" },
+          "path": { "description": "Relative to the project.", "type": "string" },
+          "command": { "description": "From the receipt, unchanged (null if missing)." },
+          "command_version": { "description": "From the receipt, unchanged (null if missing)." },
+          "version_now": { "description": "The one salud gives for that command, or null.", "type": ["string", "null"] },
+          "verdict": { "description": "From the receipt, unchanged (null if missing)." },
+          "code": { "description": "From the receipt, unchanged (null if missing)." },
+          "message": { "description": "From the receipt, unchanged (null if missing)." },
+          "complete": { "description": "From the receipt, unchanged (null if missing)." },
+          "generated_at": { "description": "context.generated_at, unchanged (null if missing)." },
+          "seconds": { "description": "context.seconds, unchanged (null if missing)." },
+          "job_id": { "description": "From the receipt, unchanged (null if missing). If it is not 64 hexadecimal digits, the cross_check is no_job." },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object", "additionalProperties": false, "required": ["type"],
+                "properties": { "type": { "const": "assembly" } }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["type", "part"],
+                "properties": { "type": { "const": "part" }, "part": { "type": "string" } }
+              }
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["role", "path", "sha256_in_receipt", "sha256_now", "up_to_date"],
+              "properties": {
+                "role": { "description": "Unchanged." },
+                "path": { "description": "Unchanged." },
+                "sha256_in_receipt": { "description": "inputs[].sha256 of the receipt, unchanged." },
+                "sha256_now": {
+                  "description": "Today's fingerprint of <project>/<path>; null if it does not exist, or the path is not valid or leaves the project.",
+                  "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
+                },
+                "up_to_date": { "type": "boolean" }
+              }
+            }
+          },
+          "up_to_date": { "description": "All its inputs up to date.", "type": "boolean" },
+          "cross_check": { "description": "too_large (§8.12): the receipt or its published copy did not fit in the request's limit; for one that was not read, only id, path, command, generated_at and target come out (the rest null, inputs empty and up_to_date false).", "enum": ["published", "different", "no_job", "no_state_folder", "too_large"] },
+          "does_not_cover": { "description": "scope.does_not_cover of the receipt, unchanged (null if missing)." }
+        }
+      }
+    },
+    "missing": {
+      "description": "From the assembly's chain, what has no up-to-date receipt. Same order as receipts.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "target"],
+        "properties": {
+          "command": { "enum": ["prints", "measure", "fits", "simulate", "holds"] },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object", "additionalProperties": false, "required": ["type"],
+                "properties": { "type": { "const": "assembly" } }
+              },
+              {
+                "type": "object", "additionalProperties": false, "required": ["type", "part"],
+                "properties": { "type": { "const": "part" }, "part": { "type": "string" } }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

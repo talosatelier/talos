@@ -3,7 +3,7 @@
 
 Es el control de `hueco_0_38_tramo_0_20`: los mismos bloques sin el tramo estrecho. Caras del hueco en x = 0 y x = 0,38.
 
-Uso: python test_parts/hueco_0_38.py --salida DIR"""
+Uso: python test_parts/hueco_0_38.py --output DIR"""
 
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ LARGO = 10.0
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "hueco_0_38",
-    "que_prueba": "Un hueco uniforme de 0,38 mm entre dos cuerpos, por encima del mínimo de hueco.",
-    "cotas": {"hueco_min_mm": HUECO, "largo_hueco_mm": LARGO, "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
-    "caso": "hueco-0-38-uniforme",
+    "name": "hueco_0_38",
+    "what_it_tests": "A uniform 0.38 mm gap between two bodies, above the gap minimum.",
+    "upper_bounds": {"min_gap_mm": HUECO, "largo_hueco_mm": LARGO, "height_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
+    "case": "hueco-0-38-uniforme",
 }
 
 

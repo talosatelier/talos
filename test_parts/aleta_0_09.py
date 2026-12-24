@@ -4,7 +4,7 @@
 Ningún cordón cabe en 0,09 mm: la aleta queda sin plástico en el G-code. La aleta va centrada en x = 0 (de −0,045 a
 0,045) y se mete 0,01 mm en el bloque para que la planta sea un solo polígono.
 
-Uso: python test_parts/aleta_0_09.py --salida DIR"""
+Uso: python test_parts/aleta_0_09.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ SALIENTE = 0.3
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "aleta_0_09",
-    "que_prueba": "Una aleta de 0,09 mm de grueso, más fina que cualquier cordón.",
-    "cotas": {"grosor_aleta_mm": GROSOR, "saliente_aleta_mm": SALIENTE, "alto_mm": ALTO, "bloque_mm": [12.0, 6.0, ALTO]},
-    "caso": "aleta-0-09",
+    "name": "aleta_0_09",
+    "what_it_tests": "A fin 0.09 mm thick, thinner than any bead.",
+    "upper_bounds": {"grosor_aleta_mm": GROSOR, "saliente_aleta_mm": SALIENTE, "height_mm": ALTO, "bloque_mm": [12.0, 6.0, ALTO]},
+    "case": "aleta-0-09",
 }
 
 

@@ -61,10 +61,10 @@ pub fn fin_de_cada_paso(segundos: u64, paso_s: u64) -> Vec<u64> {
 /// `Err` con el detalle si la duración pedida no vale.
 pub fn validar_duracion(segundos: u64, paso_s: u64) -> Result<(), String> {
     if segundos == 0 || segundos > SEGUNDOS_MAXIMOS {
-        return Err(format!("segundos debe estar entre 1 y {SEGUNDOS_MAXIMOS}; llegó {segundos}"));
+        return Err(format!("segundos has to be between 1 and {SEGUNDOS_MAXIMOS}; got {segundos}"));
     }
     if paso_s == 0 {
-        return Err("paso_s debe ser al menos 1".into());
+        return Err("paso_s has to be at least 1".into());
     }
     Ok(())
 }
@@ -152,7 +152,7 @@ fn soltar_desde_el_servidor(estado: &Path, carpeta: &Path, id: &str, segundos: u
         .stderr(registro_del_trabajo)
         .status()?;
     if !salida.success() {
-        return Err(io::Error::other(format!("`soltar` salió con {salida}")));
+        return Err(io::Error::other(format!("`soltar` exited with {salida}")));
     }
     Ok(())
 }
@@ -181,23 +181,23 @@ fn leer_args_trabajo(args: &[String]) -> Result<ArgsTrabajo, String> {
     let (mut estado, mut id, mut segundos, mut paso_s) = (None, None, None, None);
     let mut resto = args.iter();
     while let Some(clave) = resto.next() {
-        let valor = resto.next().ok_or_else(|| format!("falta el valor de {clave}"))?;
+        let valor = resto.next().ok_or_else(|| format!("the value of {clave} is missing"))?;
         match clave.as_str() {
             "--estado" => estado = Some(PathBuf::from(valor)),
             "--id" => id = Some(valor.clone()),
             "--segundos" => segundos = Some(valor.parse().map_err(|e| format!("--segundos: {e}"))?),
             "--paso-s" => paso_s = Some(valor.parse().map_err(|e| format!("--paso-s: {e}"))?),
-            otra => return Err(format!("argumento desconocido {otra}")),
+            otra => return Err(format!("unknown argument {otra}")),
         }
     }
     let args = ArgsTrabajo {
-        estado: estado.ok_or("falta --estado")?,
-        id: id.ok_or("falta --id")?,
-        segundos: segundos.ok_or("falta --segundos")?,
-        paso_s: paso_s.ok_or("falta --paso-s")?,
+        estado: estado.ok_or("--estado is missing")?,
+        id: id.ok_or("--id is missing")?,
+        segundos: segundos.ok_or("--segundos is missing")?,
+        paso_s: paso_s.ok_or("--paso-s is missing")?,
     };
     if !id_valido(&args.id) {
-        return Err(format!("--id {} no tiene la forma de un identificador", args.id));
+        return Err(format!("--id {} does not have the form of an identifier", args.id));
     }
     validar_duracion(args.segundos, args.paso_s)?;
     Ok(args)
@@ -215,7 +215,7 @@ pub fn soltar(args: &[String]) -> ExitCode {
     let ejecutable = match std::env::current_exe() {
         Ok(ruta) => ruta,
         Err(e) => {
-            eprintln!("tarea-larga soltar: no se encuentra el propio ejecutable: {e}");
+            eprintln!("tarea-larga soltar: cannot find its own executable: {e}");
             return ExitCode::FAILURE;
         }
     };
@@ -238,11 +238,11 @@ pub fn soltar(args: &[String]) -> ExitCode {
     }
     match orden.spawn() {
         Ok(hijo) => {
-            eprintln!("{} soltar: trabajo {} en el pid {}", hora(), a.id, hijo.id());
+            eprintln!("{} soltar: job {} in pid {}", hora(), a.id, hijo.id());
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("{} soltar: no se pudo arrancar el trabajo {}: {e}", hora(), a.id);
+            eprintln!("{} soltar: could not start the job {}: {e}", hora(), a.id);
             ExitCode::FAILURE
         }
     }
@@ -275,7 +275,7 @@ pub fn trabajar(args: &[String]) -> ExitCode {
     };
     eprintln!("{inicio} trabajar: empieza {} ({} s, {pasos} pasos)", a.id, a.segundos);
     if let Err(err) = escribir_estado(&a.estado, &e) {
-        eprintln!("{} trabajar: no se pudo escribir el estado: {err}", hora());
+        eprintln!("{} trabajar: could not write the state: {err}", hora());
         return ExitCode::FAILURE;
     }
     for (i, fin_del_paso) in plan.iter().enumerate() {
@@ -297,7 +297,7 @@ pub fn trabajar(args: &[String]) -> ExitCode {
             }));
         }
         if let Err(err) = escribir_estado(&a.estado, &e) {
-            eprintln!("{} trabajar: no se pudo escribir el paso {}: {err}", hora(), e.paso);
+            eprintln!("{} trabajar: could not write step {}: {err}", hora(), e.paso);
             return ExitCode::FAILURE;
         }
     }

@@ -796,7 +796,7 @@ class Changes(unittest.TestCase):
             on, up, away = (next(i for i, w in enumerate(words) if x in w) for x in ("pon un taco", "por encima del taco", "quita el taco"))
             self.assertTrue(on < up < away)
             self.assertTrue(all(words[i].startswith("Z:") for i in (on, up, away)))
-            self.assertFalse([w for w in words[:away] if "fichero" in w and "Carga" in w])
+            self.assertFalse([w for w in words[:away] if all(x in w for x in ("Carga", "fichero"))])
 
     def test_on_a_raw_face_after_turning_it_over_what_the_block_measures_is_added_with_an_example(self):
         s = self.places[1]

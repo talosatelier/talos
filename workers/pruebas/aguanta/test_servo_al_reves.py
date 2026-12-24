@@ -1,10 +1,10 @@
-"""`actuador_cuerpo_en` en aguanta (encargo D2, D-059 ampliado), con el fichero de cargas de simula corrido en el
+"""`actuator_body_on` en aguanta (encargo D2, D-059 ampliado), con el fichero de cargas de simula corrido en el
 proceso. Lo esperado sale de las masas del recibo de simula y de la estática escrita aquí.
 
 - La rodilla de pie (X'): por cada corte pasa el peso de lo que cuelga de él (a 1e-6 N) y, en sostener, el momento
   del corte de la salida alrededor de la recta del eje es el par de simula (a 1e-6 N·m).
 - La pata con dos servos en el muslo: aguanta corre sin rechazar, cada corte lleva el peso de lo que cuelga y, en
-  `bloqueo_rodilla`, el par añadido pasa por todos los cortes y las piezas del camino hasta la base (D-062)."""
+  `stall_rodilla`, el par añadido pasa por todos los cortes y las piezas del camino hasta la base (D-062)."""
 
 from __future__ import annotations
 
@@ -32,33 +32,33 @@ G = SIM.G
 def recibo_de_simula(ficheros: dict, peticion: dict) -> tuple:
     """(recibo, fichero de cargas) de simula de verdad sobre estos ficheros (lo mismo que hace la probeta)."""
     with tempfile.TemporaryDirectory(prefix="prueba_simula_") as t:
-        lanzar, base, salida = Path(t) / "lanzar", Path(t) / "entradas", Path(t) / "salida"
+        lanzar, base, salida = Path(t) / "lanzar", Path(t) / "inputs", Path(t) / "output"
         for ruta, datos in ficheros.items():
             (lanzar / ruta).parent.mkdir(parents=True, exist_ok=True)
             (lanzar / ruta).write_bytes(datos)
         base.mkdir()
         entradas, _ = SIM.entradas_de(peticion)
-        trabajo = SC.montar(lanzar, base, entradas, None, None, orden="simula", version=SIM.VERSION)
+        trabajo = SC.montar(lanzar, base, entradas, None, None, orden="simulate", version=SIM.VERSION)
         rec = simula(trabajo, base, salida)
-        return rec, json.loads((salida / "cargas.json").read_text(encoding="utf-8"))
+        return rec, json.loads((salida / "loads.json").read_text(encoding="utf-8"))
 
 
 class Comun(C.ConCarpeta):
     def pesos_por_corte(self, rec_a: dict, rec_s: dict, cargas: dict):
         """Cada corte de cada caso de aguanta (sus filas en datos.casos, sin los construidos) lleva el peso de lo que
         cuelga de él según el fichero de cargas y las masas de simula."""
-        peso = {m["id"]: m["masa_g"] / 1000 * G for m in rec_s["datos"]["masas"]}
-        por_caso = {x["id"]: x for x in cargas["casos"]}
+        peso = {m["id"]: m["mass_g"] / 1000 * G for m in rec_s["data"]["masses"]}
+        por_caso = {x["id"]: x for x in cargas["cases"]}
         n = 0
-        for caso in rec_a["datos"]["casos"]:
-            k = {tuple(x["entre"]): x for x in por_caso[caso["id"]]["cortes"]}
-            for fila in caso["cortes"]:
-                if fila["construido"]:
+        for caso in rec_a["data"]["cases"]:
+            k = {tuple(x["between"]): x for x in por_caso[caso["id"]]["cuts"]}
+            for fila in caso["cuts"]:
+                if fila["built"]:
                     continue
-                self.assertFalse(fila["hiperestatico"], (caso["id"], fila["entre"]))
-                esperado = sum(peso[i] for i in k[tuple(fila["entre"])]["cuelgan"])
-                self.assertAlmostEqual(float(np.linalg.norm(fila["fuerza_n"])), esperado, delta=1e-6,
-                                       msg=(caso["id"], fila["entre"]))
+                self.assertFalse(fila["statically_indeterminate"], (caso["id"], fila["between"]))
+                esperado = sum(peso[i] for i in k[tuple(fila["between"])]["hanging"])
+                self.assertAlmostEqual(float(np.linalg.norm(fila["force_n"])), esperado, delta=1e-6,
+                                       msg=(caso["id"], fila["between"]))
                 n += 1
         self.assertGreater(n, 0)
 
@@ -71,54 +71,54 @@ class RodillaDePie(Comun):
         rec_s, cargas = recibo_de_simula(ficheros, {**PA.PETICION})
         self.assertEqual(cargas, json.loads(ficheros[PA.CARGAS]))
         rec, _ = self.con(ficheros)
-        self.assertNotEqual(rec["veredicto"], "rechazado", rec["mensaje"])
+        self.assertNotEqual(rec["verdict"], "rejected", rec["message"])
         self.pesos_por_corte(rec, rec_s, cargas)
         # sostener: el momento del corte de la salida (tibia con el plato) alrededor de la recta del eje = par de simula
-        j = c["juntas"][0]
-        q, e = np.asarray(j["eje"]["punto_mm"], float), np.asarray(j["eje"]["direccion"], float)
-        [fila_j] = rec_s["datos"]["juntas"]
-        caso = next(x for x in rec["datos"]["casos"] if x["id"] == "sostener_rodilla")
-        [salida] = [x for x in caso["cortes"] if x["entre"] == ["tibia", "servo_rodilla"]]
+        j = c["joints"][0]
+        q, e = np.asarray(j["axis"]["point_mm"], float), np.asarray(j["axis"]["direction"], float)
+        [fila_j] = rec_s["data"]["joints"]
+        caso = next(x for x in rec["data"]["cases"] if x["id"] == "hold_rodilla")
+        [salida] = [x for x in caso["cuts"] if x["between"] == ["tibia", "servo_rodilla"]]
         # la postura del caso: la tibia es la base, así que el corte de la salida no se mueve
-        p, F, M = (np.asarray(salida[k], float) for k in ("punto_mm", "fuerza_n", "momento_nm"))
+        p, F, M = (np.asarray(salida[k], float) for k in ("point_mm", "force_n", "moment_nm"))
         m_eje = float((M + np.cross((p - q) / 1000, F)) @ e)
-        self.assertAlmostEqual(abs(m_eje), abs(fila_j["par_nm"]), delta=1e-6)
-        self.assertAlmostEqual(abs(fila_j["par_nm"]), fila_j["par_max_nm"], delta=1e-9)
+        self.assertAlmostEqual(abs(m_eje), abs(fila_j["torque_nm"]), delta=1e-6)
+        self.assertAlmostEqual(abs(fila_j["torque_nm"]), fila_j["max_torque_nm"], delta=1e-9)
 
 
 class PataDosServos(Comun):
     def test_corre_cada_corte_lleva_su_peso_y_el_bloqueo_de_la_rodilla_llega_a_la_base(self):
-        ficheros = P2.ficheros("aguanta")
+        ficheros = P2.ficheros("holds")
         rec_s, cargas = recibo_de_simula(ficheros, P2.PETICION_SIMULA)
         self.assertEqual(cargas, json.loads(ficheros[P2.CARGAS]))
         lanzar = self.t / "lanzar_pata"
         self.dejar(ficheros, lanzar)
         entradas, extra = C.entradas_de(P2.PETICION_AGUANTA)
         rec, _, _ = self.correr(entradas, extra, nombre="pata", lanzar=lanzar)
-        self.assertNotEqual(rec["veredicto"], "rechazado", rec["mensaje"])
+        self.assertNotEqual(rec["verdict"], "rejected", rec["message"])
         self.pesos_por_corte(rec, rec_s, cargas)
-        casos = {x["id"]: x for x in rec["datos"]["casos"]}
-        self.assertEqual(sorted(casos), ["bloqueo_cadera_cabeceo", "bloqueo_rodilla", "sostener_cadera_cabeceo",
-                                         "sostener_rodilla"])
-        # D-062: en bloqueo_rodilla el par añadido pasa por la salida (tibia) y por cada corte hasta la base
-        b = casos["bloqueo_rodilla"]
+        casos = {x["id"]: x for x in rec["data"]["cases"]}
+        self.assertEqual(sorted(casos), ["hold_cadera_cabeceo", "hold_rodilla", "stall_cadera_cabeceo",
+                                         "stall_rodilla"])
+        # D-062: en stall_rodilla el par añadido pasa por la salida (tibia) y por cada corte hasta la base
+        b = casos["stall_rodilla"]
         self.assertIsNotNone(b["delta_nm"])
-        construidos = {tuple(x["entre"]) for x in b["cortes"] if x["construido"]}
+        construidos = {tuple(x["between"]) for x in b["cuts"] if x["built"]}
         self.assertEqual(construidos, {("muslo", "servo_rodilla"), ("muslo", "servo_cadera"),
                                        ("cadera", "servo_cadera")})
-        for x in b["cortes"]:
-            if x["construido"]:
+        for x in b["cuts"]:
+            if x["built"]:
                 self.assertAlmostEqual(abs(x["delta_nm"]), abs(b["delta_nm"]), delta=1e-9)
         piezas = {p for k in construidos | {("tibia", "servo_rodilla")} for p in k if p in P2.PIEZAS}
         self.assertEqual(piezas, {"tibia", "muslo", "cadera"})
-        # en bloqueo_cadera_cabeceo, el cuerpo de su servo va en el muslo (hijo): el par entra por la salida (cadera)
+        # en stall_cadera_cabeceo, el cuerpo de su servo va en el muslo (hijo): el par entra por la salida (cadera)
         # y sale por el cuerpo (muslo)
-        bc = casos["bloqueo_cadera_cabeceo"]
-        self.assertEqual({tuple(x["entre"]) for x in bc["cortes"] if x["construido"]}, {("muslo", "servo_cadera")})
-        # las secciones de las tres piezas se miran en algún caso (la cadera es la base: pieza_sin_sujecion)
-        estados = {(s["pieza"], s["estado"]) for s in rec["datos"]["secciones"]}
-        self.assertIn(("muslo", "calculada"), estados)
-        self.assertIn(("tibia", "calculada"), estados)
+        bc = casos["stall_cadera_cabeceo"]
+        self.assertEqual({tuple(x["between"]) for x in bc["cuts"] if x["built"]}, {("muslo", "servo_cadera")})
+        # las secciones de las tres piezas se miran en algún caso (la cadera es la base: part_not_held_anywhere)
+        estados = {(s["part"], s["status"]) for s in rec["data"]["sections"]}
+        self.assertIn(("muslo", "calculated"), estados)
+        self.assertIn(("tibia", "calculated"), estados)
 
 
 if __name__ == "__main__":

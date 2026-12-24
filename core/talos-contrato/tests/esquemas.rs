@@ -61,7 +61,7 @@ struct Caso {
 
 fn casos(tabla: &Value) -> Vec<Caso> {
     let base = tabla["base"].clone();
-    tabla["casos"]
+    tabla["cases"]
         .as_array()
         .expect("casos no es lista")
         .iter()
@@ -72,7 +72,7 @@ fn casos(tabla: &Value) -> Vec<Caso> {
                     poner(&mut documento, puntero, valor.clone());
                 }
             }
-            if let Some(lista) = c.get("quitar").and_then(Value::as_array) {
+            if let Some(lista) = c.get("remove").and_then(Value::as_array) {
                 for puntero in lista {
                     quitar(
                         &mut documento,
@@ -81,7 +81,7 @@ fn casos(tabla: &Value) -> Vec<Caso> {
                 }
             }
             Caso {
-                nombre: c["nombre"].as_str().expect("caso sin nombre").to_string(),
+                nombre: c["name"].as_str().expect("caso sin nombre").to_string(),
                 valido: c["valido"].as_bool().expect("caso sin `valido`"),
                 documento,
             }
@@ -99,7 +99,7 @@ fn correr_tabla(nombre_tabla: &str) -> Vec<Caso> {
     let esquema = leer_json(
         &raiz_repo()
             .join("contracts")
-            .join(tabla["esquema"].as_str().unwrap()),
+            .join(tabla["schema"].as_str().unwrap()),
     );
     let validador = jsonschema::validator_for(&esquema).expect("el esquema del repo no compila");
     let casos = casos(&tabla);
@@ -123,18 +123,18 @@ fn correr_tabla(nombre_tabla: &str) -> Vec<Caso> {
 
 #[test]
 fn el_esquema_del_recibo_acepta_los_buenos_y_rechaza_los_malos() {
-    let casos = correr_tabla("recibo.json");
+    let casos = correr_tabla("receipt.json");
     assert!(casos.len() >= 20, "la tabla del recibo se ha quedado corta");
 }
 
 #[test]
 fn el_esquema_de_la_orden_acepta_los_buenos_y_rechaza_los_malos() {
-    correr_tabla("orden.json");
+    correr_tabla("command.json");
 }
 
 #[test]
 fn la_validacion_del_nucleo_coincide_con_el_esquema_en_cada_caso_del_recibo() {
-    for caso in correr_tabla("recibo.json") {
+    for caso in correr_tabla("receipt.json") {
         let del_nucleo = talos_contrato::validar_recibo(&caso.documento);
         assert_eq!(
             del_nucleo.is_ok(),
@@ -148,7 +148,10 @@ fn la_validacion_del_nucleo_coincide_con_el_esquema_en_cada_caso_del_recibo() {
 
 #[test]
 fn los_recibos_validos_se_leen_con_los_tipos_de_rust_y_vuelven_iguales() {
-    for caso in correr_tabla("recibo.json").into_iter().filter(|c| c.valido) {
+    for caso in correr_tabla("receipt.json")
+        .into_iter()
+        .filter(|c| c.valido)
+    {
         let recibo: talos_contrato::Recibo = serde_json::from_value(caso.documento.clone())
             .unwrap_or_else(|e| panic!("«{}» no entra en el tipo Recibo: {e}", caso.nombre));
         // Se compara en forma canónica: `0` y `0.0` son el mismo número en JSON.
@@ -165,6 +168,6 @@ fn los_recibos_validos_se_leen_con_los_tipos_de_rust_y_vuelven_iguales() {
 #[test]
 fn el_nucleo_valida_con_el_mismo_fichero_del_repo_no_con_una_copia() {
     let en_disco =
-        std::fs::read_to_string(raiz_repo().join("contracts/recibo.schema.json")).unwrap();
+        std::fs::read_to_string(raiz_repo().join("contracts/receipt.schema.json")).unwrap();
     assert_eq!(talos_contrato::ESQUEMA_RECIBO, en_disco);
 }

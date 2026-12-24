@@ -1,5 +1,5 @@
 //! STL binario: 80 bytes de cabecera, el número de triángulos (u32, bytes 80–83, little endian) y 50 bytes por
-//! triángulo. Si `84 + 50·n` no es el tamaño del fichero, no es un STL binario (§4.3: `stl_no_binario`).
+//! triángulo. Si `84 + 50·n` no es el tamaño del fichero, no es un STL binario (§4.3: `stl_not_binary`).
 
 use std::fs::File;
 use std::os::unix::fs::FileExt;

@@ -59,7 +59,7 @@ function comprobacion(c: unknown, donde: string): Comprobacion | null {
   if (c === null) return null
   const o = c as Partial<Comprobacion>
   if (o?.metodo !== 'GET' || typeof o.url !== 'string' || !CABECERAS.includes(o.cabecera as Cabecera) || !LECTURAS.includes(o.lectura as Lectura) || typeof o.fuente !== 'string') {
-    throw new Error(`proveedores.json: comprobación mal formada en ${donde}`)
+    throw new Error(`proveedores.json: malformed check in ${donde}`)
   }
   new URL(o.url)
   return o as Comprobacion
@@ -68,31 +68,31 @@ function comprobacion(c: unknown, donde: string): Comprobacion | null {
 /** Lee y comprueba `proveedores.json`. Una lista mal formada es un fallo del programa: no arranca con ella. */
 export function cargar(json: unknown): Proveedor[] {
   const l = json as { formato?: unknown; proveedores?: unknown }
-  if (l?.formato !== 'talos-proveedores/1' || !Array.isArray(l.proveedores)) throw new Error('proveedores.json: formato desconocido')
+  if (l?.formato !== 'talos-proveedores/1' || !Array.isArray(l.proveedores)) throw new Error('proveedores.json: unknown format')
   const vistos = new Set<string>()
   return l.proveedores.map((x: unknown) => {
     const p = x as Proveedor
-    if (typeof p?.id !== 'string' || !/^[a-z][a-z0-9_]{1,30}$/.test(p.id) || vistos.has(p.id)) throw new Error('proveedores.json: id repetido o mal formado')
+    if (typeof p?.id !== 'string' || !/^[a-z][a-z0-9_]{1,30}$/.test(p.id) || vistos.has(p.id)) throw new Error('proveedores.json: repeated or malformed id')
     vistos.add(p.id)
-    if (typeof p.nombre !== 'string' || !['nube', 'equipo', 'otro'].includes(p.grupo)) throw new Error(`proveedores.json: ${p.id} sin nombre o grupo`)
+    if (typeof p.nombre !== 'string' || !['nube', 'equipo', 'otro'].includes(p.grupo)) throw new Error(`proveedores.json: ${p.id} without \`nombre\` or \`grupo\``)
     if (p.protocolo !== null && p.protocolo !== 'anthropic' && p.protocolo !== 'openai') throw new Error(`proveedores.json: ${p.id} protocolo`)
     if (!CABECERAS.includes(p.cabecera)) throw new Error(`proveedores.json: ${p.id} cabecera`)
     if (!Array.isArray(p.campos) || p.campos.some((c) => !CAMPOS.includes(c))) throw new Error(`proveedores.json: ${p.id} campos`)
     if (p.comprobado !== false && p.comprobado !== true) throw new Error(`proveedores.json: ${p.id} comprobado`)
-    if (typeof p.fuente !== 'string' || typeof p.datos !== 'string') throw new Error(`proveedores.json: ${p.id} sin fuente o datos`)
+    if (typeof p.fuente !== 'string' || typeof p.datos !== 'string') throw new Error(`proveedores.json: ${p.id} without \`fuente\` or \`datos\``)
     comprobacion(p.comprobar, p.id)
     if (p.url !== null) new URL(p.url)
     if (p.accesos !== undefined) {
       if (!Array.isArray(p.accesos) || p.accesos.length === 0 || !p.campos.includes('acceso')) throw new Error(`proveedores.json: ${p.id} accesos`)
       for (const a of p.accesos) {
-        if (typeof a.id !== 'string' || typeof a.nombre !== 'string' || typeof a.url !== 'string' || typeof a.fuente !== 'string') throw new Error(`proveedores.json: ${p.id} acceso mal formado`)
+        if (typeof a.id !== 'string' || typeof a.nombre !== 'string' || typeof a.url !== 'string' || typeof a.fuente !== 'string') throw new Error(`proveedores.json: ${p.id} malformed access`)
         comprobacion(a.comprobar, `${p.id}/${a.id}`)
-        if (a.url.includes('{espacio}') && !p.campos.includes('espacio')) throw new Error(`proveedores.json: ${p.id} pide espacio sin campo`)
+        if (a.url.includes('{espacio}') && !p.campos.includes('espacio')) throw new Error(`proveedores.json: ${p.id} asks for \`espacio\` without the field`)
       }
-    } else if (p.url === null && p.id !== 'compatible') throw new Error(`proveedores.json: ${p.id} sin url ni accesos`)
+    } else if (p.url === null && p.id !== 'compatible') throw new Error(`proveedores.json: ${p.id} without \`url\` or \`accesos\``)
     if (!Array.isArray(p.modelos)) throw new Error(`proveedores.json: ${p.id} modelos`)
     for (const m of p.modelos) {
-      if (typeof m.id !== 'string' || !RE_ID_MODELO.test(m.id) || typeof m.fuente !== 'string') throw new Error(`proveedores.json: ${p.id} modelo mal formado`)
+      if (typeof m.id !== 'string' || !RE_ID_MODELO.test(m.id) || typeof m.fuente !== 'string') throw new Error(`proveedores.json: ${p.id} malformed model`)
       const pr = m.precio_usd_mtok
       for (const k of ['entrada', 'salida', 'cache_leida'] as const) {
         if (pr?.[k] !== null && !(typeof pr?.[k] === 'number' && pr[k]! >= 0)) throw new Error(`proveedores.json: ${p.id}/${m.id} precio`)
@@ -221,7 +221,7 @@ export function resolver(id: string, clave: string | undefined, op: Opciones | u
     // Sin verificar por servidor: la ruta de la lista de modelos de cada API (§4.3 de la investigación).
     // Se lanza con la misma cabecera con la que se comprueba (H8): la de la API que habla, no la de la lista.
     cabecera = clave ? (o.protocolo === 'anthropic' ? 'x-api-key' : 'bearer') : 'ninguna'
-    comprobar = { metodo: 'GET', url: o.protocolo === 'anthropic' ? `${url}/v1/models` : `${url}/models`, cabecera, lectura: 'modelos', fuente: 'sin verificar' }
+    comprobar = { metodo: 'GET', url: o.protocolo === 'anthropic' ? `${url}/v1/models` : `${url}/models`, cabecera, lectura: 'modelos', fuente: 'not checked' }
   }
   if (!url || !protocolo) return { error: t('proveedores.sinDireccion', { proveedor: nombre }) }
   return { proveedor: p, protocolo, url, cabecera, comprobar, opciones: guardar, deLaPagina }

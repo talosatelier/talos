@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Recorre las cinco pruebas del ejemplo por MCP, como un agente sin modelo: lo usa `probar-en-limpio.sh`.
 
-    python3 install/cliente_mcp.py --servidor <talos-mcp> --proyecto <carpeta de «talos ejemplo»>
+    python3 install/cliente_mcp.py --server <talos-mcp> --project <carpeta de «talos example»>
 
-Habla con `talos-mcp` por su entrada y salida, sin TALOS_EJECUTORES: los pone `talos preparar`. Copia cada recibo a recibos/ y las
-cargas de simula a cargas.json, como manda la habilidad. Sale con 0 si las cinco dan recibo y ninguna falla. Solo biblioteca
+Habla con `talos-mcp` por su entrada y salida, sin TALOS_EXECUTORS: los pone `talos setup`. Copia cada recibo a receipts/ y las
+cargas de simula a loads.json, como manda la habilidad. Sale con 0 si las cinco dan recibo y ninguna falla. Solo biblioteca
 estándar."""
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ import sys
 import time
 from pathlib import Path
 
-CADENA = (("muslo", "se_imprime"), ("tibia", "se_imprime"), ("muslo", "medir"), ("tibia", "medir"),
-          ("conjunto", "encaja"), ("conjunto", "simula"), ("conjunto", "aguanta"))
+CADENA = (("muslo", "prints"), ("tibia", "prints"), ("muslo", "measure"), ("tibia", "measure"),
+          ("assembly", "fits"), ("assembly", "simulate"), ("assembly", "holds"))
 
 
 class Servidor:
@@ -42,7 +42,7 @@ class Servidor:
                 if "error" in r:
                     sys.exit(f"{metodo}: {r['error']}")
                 return r["result"]
-        sys.exit(f"{metodo}: el servidor se ha cerrado (código {self.p.wait()})")
+        sys.exit(f"{metodo}: the server has closed (code {self.p.wait()})")
 
     def herramienta(self, nombre: str, argumentos: dict) -> dict:
         return self.pedir("tools/call", {"name": nombre, "arguments": argumentos})["structuredContent"]
@@ -50,33 +50,33 @@ class Servidor:
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--servidor", required=True)
-    p.add_argument("--proyecto", type=Path, required=True)
+    p.add_argument("--server", dest="servidor", metavar="SERVER", required=True)
+    p.add_argument("--project", dest="proyecto", metavar="PROJECT", type=Path, required=True)
     a = p.parse_args()
     base = a.proyecto.resolve()
-    s = Servidor([a.servidor, "--raiz", str(base)])
-    print("herramientas:", ", ".join(h["name"] for h in s.pedir("tools/list", {})["tools"]))
+    s = Servidor([a.servidor, "--root", str(base)])
+    print("tools:", ", ".join(h["name"] for h in s.pedir("tools/list", {})["tools"]))
     mal = 0
     for que, orden in CADENA:
         t0 = time.monotonic()
         args = json.loads((base / "args" / f"{que}.{orden}.json").read_text(encoding="utf-8"))
-        r = s.herramienta(orden, {**args, "carpeta_base": str(base)})
-        while "veredicto" not in r and r.get("estado") in ("lanzando", "en_cola", "corriendo"):
-            r = s.herramienta("estado", {"id_trabajo": r["id_trabajo"], "esperar_s": 25})
-        print(f"{orden:10} {que:9} {r.get('veredicto', r.get('estado'))!s:13} {time.monotonic() - t0:4.0f} s  "
-              f"{r.get('mensaje', '')}", flush=True)
-        if r.get("veredicto") not in ("pasa", "a_mirar"):
+        r = s.herramienta(orden, {**args, "base_folder": str(base)})
+        while "verdict" not in r and r.get("status") in ("starting", "queued", "running"):
+            r = s.herramienta("status", {"job_id": r["job_id"], "wait_s": 25})
+        print(f"{orden:10} {que:9} {r.get('verdict', r.get('status'))!s:13} {time.monotonic() - t0:4.0f} s  "
+              f"{r.get('message', '')}", flush=True)
+        if r.get("verdict") not in ("passes", "to_review"):
             mal = 1
-        if "recibo" not in r:
+        if "receipt" not in r:
             print(json.dumps(r, ensure_ascii=False)[:800])
             continue
-        ruta = Path(r["recibo"]["ruta"])
-        shutil.copyfile(ruta, base / "recibos" / f"{que}.{orden}.json")
-        if orden == "simula" and (ruta.parent / "salida" / "cargas.json").is_file():
-            shutil.copyfile(ruta.parent / "salida" / "cargas.json", base / "cargas.json")
+        ruta = Path(r["receipt"]["path"])
+        shutil.copyfile(ruta, base / "receipts" / f"{que}.{orden}.json")
+        if orden == "simulate" and (ruta.parent / "output" / "loads.json").is_file():
+            shutil.copyfile(ruta.parent / "output" / "loads.json", base / "loads.json")
     s.p.stdin.close()
     codigo = s.p.wait(30)
-    print("Las cinco pruebas han corrido por MCP y ninguna falla." if not mal else "Algo ha fallado.", f"(servidor: {codigo})")
+    print("The five checks have run through MCP and none fails." if not mal else "Something has failed.", f"(server: {codigo})")
     return mal
 
 

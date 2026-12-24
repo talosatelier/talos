@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Un motor de TALOS de pega para las pruebas del lanzador: habla `talos-motor/1` (`contracts/ventana/MOTOR.md` §3) por stdin y
+// Un motor de TALOS de pega para las pruebas del lanzador: habla `talos-motor/1` (`contracts/app/MOTOR.md` §3) por stdin y
 // stdout, sin modelo ni red. M1 hace el de verdad; este solo hace lo que el lanzador necesita ver.
 //
 //   node motor-pega.mjs --pega-config <conf.json>
@@ -78,11 +78,11 @@ function bloquesDe(m) {
     const rel = isAbsolute(f.ruta) ? relative(e.proyecto, f.ruta) : f.ruta
     let huella = null
     try { huella = createHash('sha256').update(readFileSync(isAbsolute(f.ruta) ? f.ruta : join(e.proyecto, f.ruta))).digest('hex') } catch { /* no está */ }
-    const dice = (f.comentario ?? '').trim() === '' ? 'La persona no ha escrito nada de ella.' : `La persona dice de ella: «${f.comentario.trim()}»`
-    return [{ texto: `Foto ${i + 1} de ${fotos.length}, guardada en ${rel}. ${dice}` }, { imagen: f.tipo, huella }]
+    const dice = (f.comentario ?? '').trim() === '' ? 'The person wrote nothing about it.' : `The person says about it: “${f.comentario.trim()}”`
+    return [{ texto: `Photo ${i + 1} of ${fotos.length}, saved in ${rel}. ${dice}` }, { imagen: f.tipo, huella }]
   })
   if (fotos.length === 0) return [{ texto: m.texto }]
-  return m.texto.trim() === '' ? b : [...b, { texto: `El mensaje de la persona:\n${m.texto}` }]
+  return m.texto.trim() === '' ? b : [...b, { texto: `The person's message:\n${m.texto}` }]
 }
 const marcasDe = (texto) => [...texto.matchAll(/\[pega:([a-z-]+)(?: ([^\]]*))?\]/g)].map((x) => [x[1], x[2] ?? ''])
 

@@ -2,7 +2,7 @@
 """Probeta de medir: dos sólidos separados en un mismo STEP (`pieza.step`): el cubo de 20 mm y una caja
 [30, 40] × [0, 10] × [0, 10].
 
-Uso: python test_parts/solido_dos_cuerpos.py --salida DIR"""
+Uso: python test_parts/solido_dos_cuerpos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 OTRA = (30, 0, 0, 40, 10, 10)
 
 FICHA = {
-    "nombre": "solido_dos_cuerpos",
-    "que_prueba": "Dos sólidos en un STEP: no son una pieza.",
-    "cotas": {"lado_mm": 20.0, "otra_caja_mm": list(OTRA), "solidos": 2},
-    "caso": "dos-solidos",
+    "name": "solido_dos_cuerpos",
+    "what_it_tests": "Two solids in one STEP: they are not one part.",
+    "upper_bounds": {"lado_mm": 20.0, "otra_caja_mm": list(OTRA), "solids": 2},
+    "case": "dos-solidos",
 }
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de aguanta (lengueta-entre-tornillos): una lengüeta de 18 × 2 mm con un cubo de 30 mm y 1 kg en la punta.
 
-Uso: python test_parts/aguanta_lengueta.py --salida DIR"""
+Uso: python test_parts/aguanta_lengueta.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,10 +18,11 @@ else:
     import _malla
 
 FICHA = {
-    "nombre": "aguanta_lengueta",
-    "que_prueba": "La lengüeta flexa a lo fino y no aguanta entre los agujeros de sus tornillos, donde la pieza cambia de dirección.",
-    "cotas": {"lengueta_mm": [18.0, 16.0, 2.0], "cubo_mm": 30.0, "masa_g": 1000.0},
-    "caso": "lengueta-entre-tornillos",
+    "name": "aguanta_lengueta",
+    "what_it_tests": "The tongue bends across its thin side and does not hold between its screw holes, where the part "
+                  "changes direction.",
+    "upper_bounds": {"lengueta_mm": [18.0, 16.0, 2.0], "cubo_mm": 30.0, "mass_g": 1000.0},
+    "case": "lengueta-entre-tornillos",
 }
 
 

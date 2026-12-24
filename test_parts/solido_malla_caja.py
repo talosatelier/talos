@@ -2,7 +2,7 @@
 """Probeta de medir: la caja de 30 × 20 × 10 con un agujero de Ø6 (polígono de 64 lados) en STL
 binario, en `pieza.stl`: la pieza llega como malla.
 
-Uso: python test_parts/solido_malla_caja.py --salida DIR"""
+Uso: python test_parts/solido_malla_caja.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,11 +17,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_malla_caja",
-    "que_prueba": "Una pieza en STL: se mide el poliedro sin pasar por OCCT.",
-    "cotas": {"caja_mm": [30.0, 20.0, 10.0], "agujero_d_mm": 6.0,
-              "lados_agujero": 64, "volumen_mm3": round(S.volumen_caja_agujero(), 6)},
-    "caso": "malla-stl-sin-laminar",
+    "name": "solido_malla_caja",
+    "what_it_tests": "A part in STL: the polyhedron is measured without going through OCCT.",
+    "upper_bounds": {"box_mm": [30.0, 20.0, 10.0], "hole_d_mm": 6.0,
+              "lados_agujero": 64, "volume_mm3": round(S.volumen_caja_agujero(), 6)},
+    "case": "malla-stl-sin-laminar",
 }
 
 def generar(carpeta: Path) -> list[Path]:

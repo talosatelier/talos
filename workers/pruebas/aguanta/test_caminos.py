@@ -31,7 +31,7 @@ from test_parts import _aguanta_formas as F  # noqa: E402 — tras _comun, que p
 
 G = 9.80665
 X, Y, Z = np.eye(3)
-SOSTENER, BLOQUEO = "sostener_rodilla", "bloqueo_rodilla"
+SOSTENER, BLOQUEO = "hold_rodilla", "stall_rodilla"
 
 
 def cajas(grueso: float, *cuales):
@@ -41,65 +41,65 @@ def cajas(grueso: float, *cuales):
 
 
 class ConPieza(C.ConCarpeta):
-    def de(self, hecha: tuple, nombre: str = "pieza") -> tuple:
+    def de(self, hecha: tuple, nombre: str = "part") -> tuple:
         """(recibo, la peor fila de la tibia en cada caso, sus estaciones)."""
         rec, salida = self.con(hecha[0], nombre=nombre)
-        peor = {x["caso"]: x for x in rec["datos"]["secciones"] if x["pieza"] == "tibia"}
-        return rec, peor, [e for e in C.estaciones(rec, salida) if e["pieza"] == "tibia"]
+        peor = {x["case"]: x for x in rec["data"]["sections"] if x["part"] == "tibia"}
+        return rec, peor, [e for e in C.estaciones(rec, salida) if e["part"] == "tibia"]
 
 
 class CadaCargaConSuCamino(ConPieza):
     def test_h1_el_brazo_de_lado_con_la_carga_se_mira_y_no_aguanta(self):
         """0.4.0: 2,01 al sostener, mirando solo la barra. A mano, 6·M/(b·h²) en la raíz del brazo: 14,7 MPa de 3,9."""
         rec, peor, est = self.de(F.brazo_de_lado())
-        self.assertEqual(rec["codigo"], "seccion_no_aguanta", rec["mensaje"])
+        self.assertEqual(rec["code"], "section_does_not_hold", rec["message"])
         x = peor[SOSTENER]
-        self.assertAlmostEqual(x["punto_mm"][0], 10.0, delta=1.1)
-        self.assertAlmostEqual(abs(x["punto_mm"][1] - 40), 2.0, delta=0.3)
-        self.assertLess(x["coeficiente"], 0.30)                       # elementos finitos, a 1 mm de la esquina
-        self.assertGreater(x["coeficiente"], 0.18)
+        self.assertAlmostEqual(x["point_mm"][0], 10.0, delta=1.1)
+        self.assertAlmostEqual(abs(x["point_mm"][1] - 40), 2.0, delta=0.3)
+        self.assertLess(x["safety_factor"], 0.30)                       # elementos finitos, a 1 mm de la esquina
+        self.assertGreater(x["safety_factor"], 0.18)
         # los cortes del brazo van de través a él, con su área y solo con lo que cuelga de él
-        brazo = [e for e in est if e["caso"] == SOSTENER and abs(e["u"][0]) > 0.999 and 12 < e["punto_mm"][0] < 20]
+        brazo = [e for e in est if e["case"] == SOSTENER and abs(e["u"][0]) > 0.999 and 12 < e["point_mm"][0] < 20]
         self.assertGreater(len(brazo), 5)
         for e in brazo:
             self.assertAlmostEqual(e["area_mm2"], 12.0, delta=0.05)
             self.assertAlmostEqual(e["v_n"], G, delta=0.02 * G)
-            self.assertAlmostEqual(e["m_nm"], G * (22 - e["punto_mm"][0]) / 1000, delta=0.003)
+            self.assertAlmostEqual(e["m_nm"], G * (22 - e["point_mm"][0]) / 1000, delta=0.003)
 
     def test_h4_un_brazo_con_5_g_no_se_come_la_carga_entera_en_una_esquirla(self):
         """0.4.0: 0,000005 en el corte oblicuo de una punta de 0,01 mm², que cargaba con todo."""
         forma = F._con_plato(cajas(3.0, (-10, -9, 10, 80), (9, 35, 36, 45)), 3.0)
         c = F._conjunto(10.0, (0, 76, F.Z0 + 1.5), (0, 1, 0), 3.0, quieta=True, mas=((5.0, (33, 40, F.Z0 + 1.5)),))
         rec, peor, est = self.de(F._ficheros(forma, c))
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 10)
-        self.assertEqual(rec["datos"]["zonas_sin_calcular"], [])
-        self.assertGreater(rec["datos"]["coeficiente_min"], 1.0)
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 10)
+        self.assertEqual(rec["data"]["zones_not_calculated"], [])
+        self.assertGreater(rec["data"]["min_safety_factor"], 1.0)
         self.assertGreater(min(e["area_mm2"] for e in est), 20.0)
 
     def test_h6_un_ojo_con_la_carga_declarada_en_su_centro(self):
         """0.4.0: 0,014, del corte que pasa por el centro del ojo con el par entero de un lado."""
         rec, peor, _ = self.de(F.ojo())
-        self.assertEqual(rec["datos"]["zonas_sin_calcular"], [])
+        self.assertEqual(rec["data"]["zones_not_calculated"], [])
         # al bloquearse, la barra de 12 × 3 con 0,52 N·m: 6·520/(3·12²) = 7,2 MPa, y algo más en el arranque
-        self.assertLess(peor[BLOQUEO]["coeficiente"], 9.75 / 7.2)
-        self.assertGreater(peor[BLOQUEO]["coeficiente"], 1.0)
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 3.0)        # elementos finitos, 0,71 MPa en el ojo: 5,5
+        self.assertLess(peor[BLOQUEO]["safety_factor"], 9.75 / 7.2)
+        self.assertGreater(peor[BLOQUEO]["safety_factor"], 1.0)
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 3.0)        # elementos finitos, 0,71 MPa en el ojo: 5,5
 
     def test_el_mismo_ojo_con_la_carga_declarada_en_la_otra_cara(self):
         """El tramo, algo inclinado, se salía de la pieza antes de llegar a donde se cierra el ojo: volvía el 0,014."""
         rec, peor, _ = self.de(F.ojo(alto=0.0))
-        self.assertEqual(rec["datos"]["zonas_sin_calcular"], [])
-        self.assertGreater(peor[BLOQUEO]["coeficiente"], 0.8)
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 3.0)
+        self.assertEqual(rec["data"]["zones_not_calculated"], [])
+        self.assertGreater(peor[BLOQUEO]["safety_factor"], 0.8)
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 3.0)
 
     def test_h9_una_barra_lisa_con_el_punto_de_carga_a_media_pared_no_deja_zonas(self):
         rec, peor, _ = self.de(F.barra_lisa())
-        self.assertEqual(rec["datos"]["zonas_sin_calcular"], [])
+        self.assertEqual(rec["data"]["zones_not_calculated"], [])
         # entre los tornillos del plato: 12 kg en 18 × 6 menos un agujero de Ø2,4, y la K del agujero desde su cabeza, < 3
         sigma = 12 * G / ((18 - 2.4) * 6)
-        self.assertLess(peor[SOSTENER]["coeficiente"], 3.9 / sigma)
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 3.9 / sigma / 3)
-        self.assertGreater(peor[BLOQUEO]["coeficiente"], 2.0)
+        self.assertLess(peor[SOSTENER]["safety_factor"], 3.9 / sigma)
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 3.9 / sigma / 3)
+        self.assertGreater(peor[BLOQUEO]["safety_factor"], 2.0)
 
     def test_una_pieza_en_c_se_corta_por_donde_va_el_material(self):
         """De la sujeción a la carga, en línea recta, hay aire: la carga da la vuelta por los tres lados de la C."""
@@ -107,11 +107,11 @@ class CadaCargaConSuCamino(ConPieza):
         c = F._conjunto(50.0, (0, 55, F.Z0 + 2.5), (0, 1, 0), 5.0, quieta=True)
         rec, peor, est = self.de(F._ficheros(F._con_plato(forma, 5.0), c))
         # 0,52 N·m en el codo de 10 × 5: 6·520/(5·10²) = 6,24 MPa, y más en la esquina
-        self.assertLess(peor[BLOQUEO]["coeficiente"], 9.75 / 6.24)
-        self.assertGreater(peor[BLOQUEO]["coeficiente"], 1.0)
-        self.assertEqual(rec["datos"]["zonas_sin_calcular"], [])
+        self.assertLess(peor[BLOQUEO]["safety_factor"], 9.75 / 6.24)
+        self.assertGreater(peor[BLOQUEO]["safety_factor"], 1.0)
+        self.assertEqual(rec["data"]["zones_not_calculated"], [])
         for eje, x0, x1, y0, y1 in ((0, 12, 18, 7, 21), (1, 19, 31, 25, 45), (0, 0, 18, 49, 61)):      # a lo largo de qué, dónde
-            hay = [e for e in est if abs(e["u"][eje]) > 0.99 and x0 < e["punto_mm"][0] < x1 and y0 < e["punto_mm"][1] < y1]
+            hay = [e for e in est if abs(e["u"][eje]) > 0.99 and x0 < e["point_mm"][0] < x1 and y0 < e["point_mm"][1] < y1]
             self.assertTrue(hay, (eje, x0, x1, y0, y1))
 
     def test_el_tramo_va_de_la_sujecion_a_una_carga_y_no_de_carga_a_carga(self):
@@ -120,32 +120,32 @@ class CadaCargaConSuCamino(ConPieza):
         forma = F._con_plato(cajas(5.0, (-6, -9, 6, 41), (-45, 40, 45, 50)), 5.0)
         c = F._conjunto(400.0, (42, 45, F.Z0 + 2.5), (0, 1, 0), 5.0, quieta=True, mas=((400.0, (-42, 45, F.Z0 + 2.5)),))
         rec, peor, est = self.de(F._ficheros(forma, c))
-        pie = [e for e in est if e["caso"] == SOSTENER and 15 < e["punto_mm"][1] < 35 and abs(e["u"][1]) > 0.97]
+        pie = [e for e in est if e["case"] == SOSTENER and 15 < e["point_mm"][1] < 35 and abs(e["u"][1]) > 0.97]
         self.assertGreater(len(pie), 10)
         for e in pie:
             self.assertAlmostEqual(e["area_mm2"], 60.0, delta=0.6)
             self.assertAlmostEqual(abs(e["n_n"]), 0.8 * G, delta=0.06 * 0.8 * G)        # las dos cargas (y un poco de peso)
-        ala = [e for e in est if e["caso"] == SOSTENER and 20 < abs(e["punto_mm"][0]) < 35 and abs(e["u"][0]) > 0.97]
-        self.assertEqual({e["punto_mm"][0] > 0 for e in ala}, {True, False})
+        ala = [e for e in est if e["case"] == SOSTENER and 20 < abs(e["point_mm"][0]) < 35 and abs(e["u"][0]) > 0.97]
+        self.assertEqual({e["point_mm"][0] > 0 for e in ala}, {True, False})
         for e in ala:                                                                    # cada ala, con la suya
-            self.assertAlmostEqual(e["m_nm"], 0.4 * G * (42 - abs(e["punto_mm"][0])) / 1000, delta=0.004)
+            self.assertAlmostEqual(e["m_nm"], 0.4 * G * (42 - abs(e["point_mm"][0])) / 1000, delta=0.004)
 
 
 class LoQueNoSeMira(ConPieza):
     @staticmethod
     def zonas(rec: dict) -> set:
-        return {(z["pieza"], z["motivo"]) for z in rec["datos"]["zonas_sin_calcular"]}
+        return {(z["part"], z["reason"]) for z in rec["data"]["zones_not_calculated"]}
 
     def test_h8_el_mensaje_no_promete_un_coeficiente_que_luego_no_sale(self):
         """0.4.0, de pie: «impresa tumbada: coeficiente 1,418»; tumbada, no se sabe (la cota del hueco baja de 1)."""
         de_pie, _, _ = self.de(F.marco(lado=5.0, abre=8.0, alto=17.16, de_pie=True), "de_pie")
-        self.assertEqual(de_pie["codigo"], "seccion_no_aguanta", de_pie["mensaje"])
-        self.assertNotIn("coeficiente 1,", de_pie["mensaje"])
-        zonas = de_pie["datos"]["zonas_sin_calcular"]
-        self.assertEqual({z["pieza"] for z in zonas}, {"tibia"})
+        self.assertEqual(de_pie["code"], "section_does_not_hold", de_pie["message"])
+        self.assertNotIn("safety factor 1.", de_pie["message"])
+        zonas = de_pie["data"]["zones_not_calculated"]
+        self.assertEqual({z["part"] for z in zonas}, {"tibia"})
         # la del hueco y, desde D-292, la de sus cuatro esquinas a 115°, que no tienen ningún corte de través a sus tiras
-        self.assertTrue(any("los dos lados del hueco" in z["motivo"] for z in zonas), zonas)
-        self.assertTrue(all("los dos lados del hueco" in z["motivo"] or z["motivo"] == JU.SIN_TIRA for z in zonas), zonas)
+        self.assertTrue(any("the two sides of the opening" in z["reason"] for z in zonas), zonas)
+        self.assertTrue(all("the two sides of the opening" in z["reason"] or z["reason"] == JU.SIN_TIRA for z in zonas), zonas)
 
     def test_sin_material_en_una_seccion_o_sin_equilibrio_no_hay_coeficiente(self):
         """D-173, tres de los sitios que ninguna prueba miraba."""
@@ -157,16 +157,16 @@ class LoQueNoSeMira(ConPieza):
             return geo
         with unittest.mock.patch.object(O, "_geometria_de_estaciones", con_un_hueco):
             rec, _, _ = self.de(hecha, "vacia")
-        self.assertTrue(any("no hay material en la recta" in m for _, m in self.zonas(rec)))
-        self.assertIsNone(rec["datos"]["coeficiente_min"])
+        self.assertTrue(any("there is no material on the straight line" in m for _, m in self.zonas(rec)))
+        self.assertIsNone(rec["data"]["min_safety_factor"])
         with unittest.mock.patch.object(O, "AREA_MIN_MM2", 200.0):
-            rec, _, _ = self.de(hecha, "sin_material")
-        self.assertIn(("tibia", "el camino recto entre sus cargas se sale del material"), self.zonas(rec))
-        self.assertIsNone(rec["datos"]["coeficiente_min"])
+            rec, _, _ = self.de(hecha, "without_material")
+        self.assertIn(("tibia", "the straight path between its loads leaves the material"), self.zonas(rec))
+        self.assertIsNone(rec["data"]["min_safety_factor"])
         with unittest.mock.patch.object(O, "_equilibrio", lambda *a: False):
-            rec, _, _ = self.de(hecha, "sin_equilibrio")
-        self.assertEqual(self.zonas(rec), {("tibia", "sus cargas no se equilibran")})
-        self.assertIsNone(rec["datos"]["coeficiente_min"])
+            rec, _, _ = self.de(hecha, "not_in_equilibrium")
+        self.assertEqual(self.zonas(rec), {("tibia", "its loads do not balance")})
+        self.assertIsNone(rec["data"]["min_safety_factor"])
 
     def test_lo_que_solo_es_una_cota_deja_zona_y_no_se_da_como_coeficiente(self):
         """Un brazo fino con 20 g: si es él lo que se traba, el par de bloqueo sale por ahí y no aguanta; el conjunto no lo
@@ -174,11 +174,11 @@ class LoQueNoSeMira(ConPieza):
         forma = F._con_plato(cajas(5.0, (-10, -9, 10, 60), (9, 34, 30, 38)), 5.0)
         c = F._conjunto(100.0, (0, 57, F.Z0 + 2.5), (0, 1, 0), 5.0, quieta=True, mas=((20.0, (27, 36, F.Z0 + 2.5)),))
         rec, peor, est = self.de(F._ficheros(forma, c))
-        [cota] = [z["cota"] for z in rec["datos"]["zonas_sin_calcular"] if "traba" in z["motivo"]]
+        [cota] = [z["upper_bound"] for z in rec["data"]["zones_not_calculated"] if "if what jams" in z["reason"]]
         self.assertLess(cota, 1.0)
-        self.assertAlmostEqual(min(e["coeficiente"] for e in est if e["caso"] == BLOQUEO), cota, places=3)
-        self.assertGreater(peor[BLOQUEO]["coeficiente"], 1.0)
-        self.assertEqual(rec["codigo"], "zona_sin_calcular", rec["mensaje"])
+        self.assertAlmostEqual(min(e["safety_factor"] for e in est if e["case"] == BLOQUEO), cota, places=3)
+        self.assertGreater(peor[BLOQUEO]["safety_factor"], 1.0)
+        self.assertEqual(rec["code"], "zone_not_calculated", rec["message"])
 
     def test_un_brazo_que_arranca_delante_de_un_agujero_no_se_da_por_bueno(self):
         """La carga del brazo entra por una pared de 1,2 mm con un agujero de 10 detrás. La raíz del brazo da 1,15; el borde
@@ -189,25 +189,25 @@ class LoQueNoSeMira(ConPieza):
             c = F._conjunto(460.0, (0, 58, F.Z0 + 2.5), (0, 1, 0), 5.0, quieta=True, mas=((920.0, (27, 38, F.Z0 + 2.5)),))
             return self.de(F._ficheros(F._con_plato(forma, 5.0), c), f"x{x}")
         pegado, peor, _ = con(3.8)
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 1.0)
-        [cota] = [z["cota"] for z in pegado["datos"]["zonas_sin_calcular"] if "hueco justo detrás" in z["motivo"] and
-                  z["caso"] == SOSTENER]
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 1.0)
+        [cota] = [z["upper_bound"] for z in pegado["data"]["zones_not_calculated"] if "opening right behind" in z["reason"] and
+                  z["case"] == SOSTENER]
         self.assertLess(cota, 0.74)
-        self.assertEqual(pegado["codigo"], "zona_sin_calcular", pegado["mensaje"])
+        self.assertEqual(pegado["code"], "zone_not_calculated", pegado["message"])
         for x in (None, -4.0):
             rec, peor, _ = con(x)
-            self.assertFalse([m for _, m in self.zonas(rec) if "hueco justo detrás" in m], x)
-            self.assertGreater(peor[SOSTENER]["coeficiente"], 1.0)
+            self.assertFalse([m for _, m in self.zonas(rec) if "opening right behind" in m], x)
+            self.assertGreater(peor[SOSTENER]["safety_factor"], 1.0)
 
     def test_cada_motivo_de_una_duda_deja_zona_si_con_el_no_llega_al_minimo(self):
-        base = dict(s_mm=3.0, sigma_mpa=4.0, tau_mpa=0.0, adm=10.0, adm_tau=3.0, coef=2.5, cota=False, si=None,
-                    concentracion=None)
+        base = dict(s_mm=3.0, sigma_mpa=4.0, tau_mpa=0.0, allowable=10.0, allowable_tau=3.0, factor=2.5, upper_bound=False, si=None,
+                    stress_concentration=None)
         self.assertEqual(CB.dudosas([base], 1.0), [])
-        self.assertEqual(CB.dudosas([{**base, "coef": 0.6, "cota": True}], 1.0), [(3.0, "cota", 0.6)])
-        self.assertEqual(CB.dudosas([{**base, "coef": 0.6, "si": "traba"}], 1.0), [(3.0, "traba", 0.6)])
-        [(_, que, c)] = CB.dudosas([{**base, "duda_de": "horquilla", "duda_mpa": 8.0}], 1.0)
-        self.assertEqual((que, round(c, 4)), ("horquilla", round(10 / 12, 4)))
-        self.assertEqual(CB.dudosas([{**base, "duda_de": "horquilla", "duda_mpa": 1.0}], 1.0), [])
+        self.assertEqual(CB.dudosas([{**base, "factor": 0.6, "upper_bound": True}], 1.0), [(3.0, "upper_bound", 0.6)])
+        self.assertEqual(CB.dudosas([{**base, "factor": 0.6, "si": "locks"}], 1.0), [(3.0, "locks", 0.6)])
+        [(_, que, c)] = CB.dudosas([{**base, "doubt_about": "fork", "doubt_mpa": 8.0}], 1.0)
+        self.assertEqual((que, round(c, 4)), ("fork", round(10 / 12, 4)))
+        self.assertEqual(CB.dudosas([{**base, "doubt_about": "fork", "doubt_mpa": 1.0}], 1.0), [])
 
 
 def barra(largo: float = 100.0, lado: float = 10.0, mas=()):
@@ -310,16 +310,16 @@ class JuntoAUnHueco(unittest.TestCase):
         p = np.array([0, s, 0])
         c = JU.Corte(N(suelto=None, derechas=None, cota=False, s=s, propios=None), 0, r, p, Y, X, Z, False, Y, p)
         campo = (sigma, np.zeros(2), v, np.array([v, 0.0]), np.zeros(2), np.array([v * 96, 0.0]))
-        f = dict(corte=c, cota=False, si=None, bloqueo=bloqueo, s_mm=s, sigma_mpa=sigma, tau_mpa=v, campos=[campo], adm=10.0,
-                 adm_tau=3.0, coef=SE.coeficiente(sigma, v, 10.0, 3.0), tau_maciza=v)
-        return JU.Junto(self.malla, self.aristas, [c], [], list(cargas)).mirar([{**f, "maciza": f}], minimo)
+        f = dict(cut=c, upper_bound=False, si=None, stall=bloqueo, s_mm=s, sigma_mpa=sigma, tau_mpa=v, fields=[campo], allowable=10.0,
+                 allowable_tau=3.0, factor=SE.coeficiente(sigma, v, 10.0, 3.0), solid_tau=v)
+        return JU.Junto(self.malla, self.aristas, [c], [], list(cargas)).mirar([{**f, "solid": f}], minimo)
 
     def test_el_cortante_junto_a_un_agujero(self):
         """Mutante: sin el cortante, la tensión del borde en el eje neutro sale 0. Placa ancha: 4·τ (Kirsch)."""
         nuevas, zonas = self.mirar(0.01, 0.0, 1.0, minimo=5.0)
         self.assertEqual(zonas, [])
         self.assertAlmostEqual(nuevas[-1]["sigma_mpa"], 4.0, delta=0.05)
-        self.assertIsNone(nuevas[-1]["concentracion"]["k"])           # la viga sola, ahí, no tiene tensión que multiplicar
+        self.assertIsNone(nuevas[-1]["stress_concentration"]["k"])           # la viga sola, ahí, no tiene tensión que multiplicar
 
     def test_el_agujero_del_que_tira_un_pasador_sube_mas(self):
         """d/W = 0,2 y 1 MPa en la sección neta: 2,51 en el agujero y 5,52 si la carga cuelga de él (Pilkey). Con el par de
@@ -358,10 +358,10 @@ class ConcentracionDeVerdad(ConPieza):
     def test_h3_la_esquina_viva_no_desaparece_al_inclinar_la_pared(self):
         """0.4.0: 0,81 a plomo y 1,21 con las paredes a 15°, por medir la esquina desde la pared inclinada."""
         a, b = (self.de(F.ranura_de_un_lado(g), f"g{g}")[1][BLOQUEO] for g in (0, 15))
-        self.assertLess(a["coeficiente"], 0.84)                       # elementos finitos
-        self.assertGreater(a["coeficiente"], 0.75)
-        self.assertAlmostEqual(b["coeficiente"], a["coeficiente"], delta=0.02 * a["coeficiente"])
-        self.assertEqual(a["concentracion"]["tipo"], "esquina_viva")
+        self.assertLess(a["safety_factor"], 0.84)                       # elementos finitos
+        self.assertGreater(a["safety_factor"], 0.75)
+        self.assertAlmostEqual(b["safety_factor"], a["safety_factor"], delta=0.02 * a["safety_factor"])
+        self.assertEqual(a["stress_concentration"]["type"], "sharp_corner")
 
     def test_la_esquina_de_un_hombro_que_cae_justo_en_una_seccion(self):
         """Con cotas redondas y la carga en la cara, una sección pasa justo por la cara del hombro, y es la ancha: tapaba a la
@@ -370,20 +370,20 @@ class ConcentracionDeVerdad(ConPieza):
         for z in (2.0, 1.0):
             c = F._conjunto(100.0, (0, 78, F.Z0 + z), (0, 1, 0), 2.0, quieta=True)
             x = self.de(F._ficheros(forma, c), f"z{z}")[1][BLOQUEO]
-            self.assertEqual(x["concentracion"]["tipo"], "esquina_viva", z)
-            self.assertLess(x["coeficiente"], 0.87)                   # elementos finitos
-            self.assertGreater(x["coeficiente"], 0.68)
+            self.assertEqual(x["stress_concentration"]["type"], "sharp_corner", z)
+            self.assertLess(x["safety_factor"], 0.87)                   # elementos finitos
+            self.assertGreater(x["safety_factor"], 0.68)
 
     def test_h5_un_agujero_a_8_decimas_del_borde(self):
         """0.4.0: 1,057, como si estuviera en el medio."""
         rec, peor, _ = self.de(F.agujero_al_borde())
-        self.assertEqual(rec["codigo"], "seccion_no_aguanta", rec["mensaje"])
-        self.assertLess(peor[SOSTENER]["coeficiente"], 0.79)          # elementos finitos
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 0.65)
+        self.assertEqual(rec["code"], "section_does_not_hold", rec["message"])
+        self.assertLess(peor[SOSTENER]["safety_factor"], 0.79)          # elementos finitos
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 0.65)
 
     def test_h7_girada_y_reflejada_da_lo_mismo(self):
         """0.4.0: 1,186 o 0,994 según la postura. Elementos finitos: 1,27 a 1 mm de la esquina del hombro."""
-        coefs = [self.de(F.hombro_de_un_lado(v, e), f"v{v}{e}")[1][BLOQUEO]["coeficiente"] for v, e in ((0, False), (1, True))]
+        coefs = [self.de(F.hombro_de_un_lado(v, e), f"v{v}{e}")[1][BLOQUEO]["safety_factor"] for v, e in ((0, False), (1, True))]
         self.assertAlmostEqual(coefs[0], coefs[1], delta=0.005 * coefs[0])
         self.assertTrue(1.0 < coefs[0] < 1.27, coefs)
 
@@ -398,13 +398,13 @@ class EntreCapas(ConPieza):
         c = F._conjunto(135.0, (30, 48, F.Z0 + 1.5), (0, 0, -1), 9.0, quieta=True, tornillo="M2x12")
         rec, peor, est = self.de(F._ficheros(F._con_plato(forma, 9.0), c))
         x = peor[SOSTENER]
-        self.assertLess(x["coeficiente"], 0.81)                       # elementos finitos, a 2 mm de la esquina
-        self.assertGreater(x["coeficiente"], 0.65)
-        self.assertEqual(x["concentracion"]["tipo"], "esquina_viva")
-        self.assertTrue(x["concentracion"].get("entre_capas"))
-        self.assertAlmostEqual(x["punto_mm"][0], 10.0, delta=0.1)
-        self.assertAlmostEqual(x["punto_mm"][1], 44.0, delta=0.1)
-        self.assertAlmostEqual(x["punto_mm"][2], F.Z0 + 1.5, delta=0.1)         # a media hondura, no en una cara
+        self.assertLess(x["safety_factor"], 0.81)                       # elementos finitos, a 2 mm de la esquina
+        self.assertGreater(x["safety_factor"], 0.65)
+        self.assertEqual(x["stress_concentration"]["type"], "sharp_corner")
+        self.assertTrue(x["stress_concentration"].get("between_layers"))
+        self.assertAlmostEqual(x["point_mm"][0], 10.0, delta=0.1)
+        self.assertAlmostEqual(x["point_mm"][1], 44.0, delta=0.1)
+        self.assertAlmostEqual(x["point_mm"][2], F.Z0 + 1.5, delta=0.1)         # a media hondura, no en una cara
         self.assertEqual(x["sigma_mpa"], 0.0)
 
     def test_en_una_l_con_la_base_mas_ancha_el_corte_oblicuo_del_codo_no_cuenta(self):
@@ -415,11 +415,11 @@ class EntreCapas(ConPieza):
         forma = forma.fuse(F._disco(9.9, 13.0)).clean()
         c = F._conjunto(487.0, (42.07, 43.42, F.Z0 + 2.5), (0, 0, -1), 13.0, quieta=True, tornillo="M2x16")
         x = self.de(F._ficheros(F._con_plato(forma, 13.0), c))[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.894)                      # elementos finitos, a 2,5 mm de la esquina del brazo
-        self.assertGreater(x["coeficiente"], 0.7)
-        self.assertTrue(x["concentracion"].get("entre_capas"))
-        self.assertAlmostEqual(x["punto_mm"][0], 17.7, delta=0.1)
-        self.assertAlmostEqual(x["punto_mm"][1], 33.74, delta=0.1)
+        self.assertLess(x["safety_factor"], 0.894)                      # elementos finitos, a 2,5 mm de la esquina del brazo
+        self.assertGreater(x["safety_factor"], 0.7)
+        self.assertTrue(x["stress_concentration"].get("between_layers"))
+        self.assertAlmostEqual(x["point_mm"][0], 17.7, delta=0.1)
+        self.assertAlmostEqual(x["point_mm"][1], 33.74, delta=0.1)
 
     def test_la_pared_de_una_esquina_viva_se_mide_como_en_la_0_5_0(self):
         """La pieza 2026_149 del barrido (un tronco de 19,4 × 4 con una ranura, espejada y girada 268°, tirada a lo largo
@@ -435,10 +435,10 @@ class EntreCapas(ConPieza):
         c = F._conjunto(4478.104845804024, (66.3042628308164, -2.302432487830268, F.Z0 + 2.0),
                         (0.9993976230291095, -0.03470433811162299, 0.0), 4.0, quieta=True)
         x = self.de(F._ficheros(F._con_plato(forma, 4.0), c))[1][BLOQUEO]
-        self.assertAlmostEqual(x["coeficiente"], 0.925, delta=0.005)
-        self.assertEqual(x["concentracion"]["tipo"], "esquina_viva")
-        self.assertAlmostEqual(x["punto_mm"][0], 41.06, delta=0.05)
-        self.assertAlmostEqual(x["punto_mm"][1], 1.21, delta=0.05)
+        self.assertAlmostEqual(x["safety_factor"], 0.925, delta=0.005)
+        self.assertEqual(x["stress_concentration"]["type"], "sharp_corner")
+        self.assertAlmostEqual(x["point_mm"][0], 41.06, delta=0.05)
+        self.assertAlmostEqual(x["point_mm"][1], 1.21, delta=0.05)
     def test_un_brazo_lejos_no_hace_mas_alto_el_hombro_de_la_base(self):
         """La pieza 2026_82 del barrido: un tronco de 21,6 × 5 que entra en una base de 33, y 31 mm más arriba un brazo que sale
         22. Con lo que sube el brazo tomado como lo que sube el hombro de la base, la fila de capa a capa daba 0,862 donde los
@@ -454,9 +454,9 @@ class EntreCapas(ConPieza):
         c = F._conjunto(299.4629133269569, (-54.12517855310756, 0.0, F.Z0 + 2.5), (0, 0, -1), 5.0, quieta=True,
                         mas=((89.83887399808707, (-60.68296534344859, 28.778240671538377, F.Z0 + 2.5)),))
         peor = self.de(F._ficheros(F._con_plato(forma, 5.0), c))[1]
-        self.assertAlmostEqual(peor[BLOQUEO]["coeficiente"], 1.022, delta=0.005)
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 1.1)
-        self.assertFalse((peor[SOSTENER]["concentracion"] or {}).get("entre_capas"))
+        self.assertAlmostEqual(peor[BLOQUEO]["safety_factor"], 1.022, delta=0.005)
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 1.1)
+        self.assertFalse((peor[SOSTENER]["stress_concentration"] or {}).get("between_layers"))
 
     # La L de arriba con una cosa cambiada cada vez (revisión de C14, 21-12-2026). Los elementos finitos: la misma cadena que
     # contrastó la ley (tetraedros cuadráticos, sin el plato ni a 5,5 mm de la carga), a media hondura junto a la esquina del brazo
@@ -475,9 +475,9 @@ class EntreCapas(ConPieza):
         return self.de(F._ficheros(F._con_plato(forma, 9.0), c), nombre)
 
     def junto_a_la_esquina(self, x, punto=(10.0, 44.0)):
-        self.assertTrue(x["concentracion"].get("entre_capas"), x["concentracion"])
-        self.assertAlmostEqual(x["punto_mm"][0], punto[0], delta=0.1)
-        self.assertAlmostEqual(x["punto_mm"][1], punto[1], delta=0.1)
+        self.assertTrue(x["stress_concentration"].get("between_layers"), x["stress_concentration"])
+        self.assertAlmostEqual(x["point_mm"][0], punto[0], delta=0.1)
+        self.assertAlmostEqual(x["point_mm"][1], punto[1], delta=0.1)
 
     def test_la_esquina_viva_se_mide_aunque_el_corte_de_al_lado_vaya_oblicuo(self):
         """Hallazgo 1 de la revisión: con el tronco 4 mm más alto que el brazo, las secciones más cercanas a la esquina eran
@@ -485,8 +485,8 @@ class EntreCapas(ConPieza):
         contrastar». Elementos finitos, 0,866. Ahora se mira desde el brazo, con su corte de través (D-292)."""
         rec, peor, _ = self.l(tronco=56.0)
         x = peor[SOSTENER]
-        self.assertLess(x["coeficiente"], 0.866)
-        self.assertGreater(x["coeficiente"], 0.65)
+        self.assertLess(x["safety_factor"], 0.866)
+        self.assertGreater(x["safety_factor"], 0.65)
         self.junto_a_la_esquina(x)
 
     def test_un_brazo_inclinado_se_mide_con_el_ancho_de_su_corte(self):
@@ -502,28 +502,28 @@ class EntreCapas(ConPieza):
         q = o + 20 * d
         c = F._conjunto(148.0, (q[0], q[1], F.Z0 + 1.5), (0, 0, -1), 9.0, quieta=True, tornillo="M2x12")
         x = self.de(F._ficheros(F._con_plato(forma, 9.0), c))[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.850)
-        self.assertGreater(x["coeficiente"], 0.62)
+        self.assertLess(x["safety_factor"], 0.850)
+        self.assertGreater(x["safety_factor"], 0.62)
         self.junto_a_la_esquina(x, (10.0, 43.94))
-        self.assertAlmostEqual(x["concentracion"]["fino_mm"], 8.0, delta=0.05)
+        self.assertAlmostEqual(x["stress_concentration"]["thin_mm"], 8.0, delta=0.05)
 
     def test_un_corte_oblicuo_que_pasa_por_lo_ancho_no_mide_la_tira(self):
         """Hallazgo 2: con el tronco 16 mm más alto, el corte de al lado iba a 12° del brazo (pasaba el filtro de ±15°) y medía
         un ancho de 24,5 a través del tronco; a 138 g, 1,001 y «aguanta sin contrastar». Elementos finitos, 0,868."""
         x = self.l(138.0, tronco=68.0)[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.868)
-        self.assertGreater(x["coeficiente"], 0.65)
+        self.assertLess(x["safety_factor"], 0.868)
+        self.assertGreater(x["safety_factor"], 0.65)
         self.junto_a_la_esquina(x)
-        self.assertAlmostEqual(x["concentracion"]["fino_mm"], 8.0, delta=0.05)
+        self.assertAlmostEqual(x["stress_concentration"]["thin_mm"], 8.0, delta=0.05)
 
     def test_con_radio_la_l_sigue_siendo_una_l(self):
         """Hallazgo 3 (a): con r = 3 en la esquina, lo que sigue la tira se medía desde la esquina y lo ancho desde pasada la
         curva: 3 mm de más daban la tira por seguida y quitaban el giro de la L (0,861). Elementos finitos, 0,790 (D-293)."""
         x = self.l(radio=3.0)[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.790)
-        self.assertGreater(x["coeficiente"], 0.6)
-        self.assertTrue(x["concentracion"].get("entre_capas"))
-        self.assertEqual(x["concentracion"]["tipo"], "escalon")
+        self.assertLess(x["safety_factor"], 0.790)
+        self.assertGreater(x["safety_factor"], 0.6)
+        self.assertTrue(x["stress_concentration"].get("between_layers"))
+        self.assertEqual(x["stress_concentration"]["type"], "step_change")
 
     def test_un_saliente_sin_carga_al_otro_lado_no_alivia_la_esquina(self):
         """Hallazgo 3 (b): con el brazo asomando 0,6 mm por el otro lado del tronco, 0.6.0 lo daba por seguido (0,900, y a
@@ -532,8 +532,8 @@ class EntreCapas(ConPieza):
         for asoma, ef in ((0.6, 0.809), (16.0, 0.807)):
             with self.subTest(asoma=asoma):
                 x = self.l(desde=-10.0 - asoma)[1][SOSTENER]
-                self.assertLess(x["coeficiente"], ef)
-                self.assertGreater(x["coeficiente"], 0.65)
+                self.assertLess(x["safety_factor"], ef)
+                self.assertGreater(x["safety_factor"], 0.65)
                 self.junto_a_la_esquina(x)
 
     def test_una_t_cargada_igual_a_los_dos_lados_no_gira_en_el_tronco(self):
@@ -542,21 +542,21 @@ class EntreCapas(ConPieza):
         tronco, como una L, saldría 0,74 junto a la esquina; con un 30 % al otro lado, elementos finitos 0,868, y sin carga,
         0,818 (como la L)."""
         x = self.l(desde=-34.0, otra=1.0)[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.993)
-        self.assertGreater(x["coeficiente"], 0.8)
+        self.assertLess(x["safety_factor"], 0.993)
+        self.assertGreater(x["safety_factor"], 0.8)
         # sin la torsión del tronco, por el equilibrio entre los dos brazos llevados con su cortante hasta su mitad: lo mismo.
         # Con el 30 %, gira casi todo (p = 1: 0,746, como con la torsión); con el signo del cortante al revés saldría 0,864
         with unittest.mock.patch.object(JU.Junto, "_torsion_de_lo_ancho", lambda *_: None):
             x = self.l(desde=-34.0, otra=1.0, marca="_equilibrio")[1][SOSTENER]
-            self.assertLess(x["coeficiente"], 0.993)
-            self.assertGreater(x["coeficiente"], 0.8)
+            self.assertLess(x["safety_factor"], 0.993)
+            self.assertGreater(x["safety_factor"], 0.8)
             x = self.l(desde=-34.0, otra=0.3, marca="_equilibrio")[1][SOSTENER]
-            self.assertLess(x["coeficiente"], 0.8)
+            self.assertLess(x["safety_factor"], 0.8)
         for otra, ef in ((0.3, 0.868), (0.0, 0.818)):
             with self.subTest(otra=otra):
                 x = self.l(desde=-34.0, otra=otra)[1][SOSTENER]
-                self.assertLess(x["coeficiente"], ef)
-                self.assertGreater(x["coeficiente"], 0.7)
+                self.assertLess(x["safety_factor"], ef)
+                self.assertGreater(x["safety_factor"], 0.7)
 
     def test_el_tronco_que_pasa_junto_a_un_brazo_no_lo_retuerce(self):
         """D-294: el tronco de 20 sigue 14 mm por encima de un brazo de 4 × 12 con 300 g arriba y otros 300 en la mitad del
@@ -567,8 +567,8 @@ class EntreCapas(ConPieza):
         c = F._conjunto(300.0, (0, 60, F.Z0 + 1.5), (0, 0, -1), 9.0, quieta=True, tornillo="M2x12",
                         mas=((300.0, (20, 48, F.Z0 + 1.5)),))
         x = self.de(F._ficheros(F._con_plato(forma, 9.0), c))[1][SOSTENER]
-        self.assertLess(x["coeficiente"], 0.44)
-        self.assertGreater(x["coeficiente"], 0.3)
+        self.assertLess(x["safety_factor"], 0.44)
+        self.assertGreater(x["safety_factor"], 0.3)
 
     def test_una_esquina_viva_sin_cortes_de_traves_a_sus_tiras_es_una_zona(self):
         """Hallazgo 1, lo mínimo: si ningún corte va de través a ninguna de las dos tiras, la esquina no se calla. La L sin ellos:
@@ -577,11 +577,11 @@ class EntreCapas(ConPieza):
         with unittest.mock.patch.object(JU.Junto, "_tiras",
                                         lambda s: {j: [(d, n, []) for d, n, _ in t] for j, t in tiras(s).items()}):
             rec, peor, _ = self.l()
-        self.assertGreater(peor[SOSTENER]["coeficiente"], 1.0)
-        zonas = [z for z in rec["datos"]["zonas_sin_calcular"] if z["caso"] == SOSTENER and z["motivo"] == JU.SIN_TIRA]
-        self.assertTrue(zonas, rec["datos"]["zonas_sin_calcular"])
-        self.assertLess(min(z["cota"] for z in zonas), 0.74)
-        self.assertNotEqual(rec["veredicto"], "aguanta")
+        self.assertGreater(peor[SOSTENER]["safety_factor"], 1.0)
+        zonas = [z for z in rec["data"]["zones_not_calculated"] if z["case"] == SOSTENER and z["reason"] == JU.SIN_TIRA]
+        self.assertTrue(zonas, rec["data"]["zones_not_calculated"])
+        self.assertLess(min(z["upper_bound"] for z in zonas), 0.74)
+        self.assertNotEqual(rec["verdict"], "holds")
 
 
 if __name__ == "__main__":

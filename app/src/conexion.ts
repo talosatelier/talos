@@ -10,7 +10,7 @@ export interface Puente {
   url: string | null
   clave: string | null
   version: string | null
-  /** Solo cuando la app se lanza para pruebas (TALOS_VENTANA_PRUEBAS=1): deja inspeccionar el visor. */
+  /** Solo cuando la app se lanza para pruebas (TALOS_APP_TESTS=1): deja inspeccionar el visor. */
   pruebas?: boolean
   /** Pide a la app que vuelva a arrancar el servicio (cuando no arrancó o se paró). */
   reintentar?: () => void

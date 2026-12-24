@@ -45,7 +45,7 @@ test('cada texto tiene en inglés los mismos huecos que en español, y es plural
 
 test('el inglés no lleva letras ni comillas del español', () => {
   // Lo que se nombra tal cual (una orden, un fichero del proyecto) va en su idioma: son nombres, no texto.
-  const NOMBRES = /talos preparar|PROYECTO\.md|perfiles\.json|Español/g
+  const NOMBRES = /talos setup|PROJECT\.md|perfiles\.json|Español/g
   for (const en of Object.values(GRUPOS_EN as Record<string, Grupo>)) {
     for (const [k, v] of Object.entries(en)) {
       for (const s of typeof v === 'string' ? [v] : [v.one, v.other]) {
@@ -111,84 +111,16 @@ test('el aviso de la terminal es una frase entera en los dos idiomas, con una co
 // --- Español escrito a mano en lo que ve la persona ---
 
 // Ficheros enteros cuyo texto no lo lee la persona en la ventana.
-const FICHEROS: Readonly<Record<string, string>> = {
-  'electron/motor/herramientas.ts': 'las herramientas del motor: sus definiciones y sus resultados los lee el modelo',
-  'electron/motor/conversacion.ts': 'lo que se le manda al modelo (las fotos y lo que no se puede mandar de ellas)',
-  'electron/motor/permisos.ts': 'por qué no se deja algo: se le dice al modelo, como resultado de su herramienta',
-  'electron/motor/copia.ts': 'lo que vuelve de una orden de la terminal, dicho al modelo; lo que ve la persona va por t() (motor.copia.*, lo mira motor-encierro-copia.test.ts en inglés)',
-  'electron/lanzador/relevo.ts': 'el relevo MCP de los permisos: lo lee Claude Code',
-  'electron/lanzador/validar.ts': 'lo que pide la página, validado: solo falla con una petición mal hecha (un fallo del programa); hace de contrato',
-  'electron/motor/protocolo.ts': 'los mensajes entre el lanzador y el motor, validados: contrato interno',
-  'src/ajustes/licencias.ts': 'lee LICENCIAS.md por sus títulos, que están en español',
-}
+const FICHEROS: Readonly<Record<string, string>> = {}
 
 // Textos sueltos: [fichero, trozo del texto, por qué no se traduce].
 const SUELTOS: readonly (readonly [string, string, string])[] = [
-  ['src/App.tsx', 'fallo provocado por la prueba', 'solo en modo pruebas'],
   ['src/App.tsx', 'la caja de los agentes', 'nombre de zona del límite de errores: es la clave de su texto (limite.zona.*)'],
   ['src/App.tsx', 'la columna de pruebas', 'nombre de zona del límite de errores: es la clave de su texto (limite.zona.*)'],
   ['src/componentes/Limite.tsx', 'la caja de los agentes', 'nombre de zona (clave de limite.zona.*)'],
   ['src/componentes/Limite.tsx', 'la columna de pruebas', 'nombre de zona (clave de limite.zona.*)'],
-  ['src/ajustes/forma.ts', 'no se conoce y se ignora', 'nota de lo leído: solo va al registro'],
-  ['src/ajustes/forma.ts', 'el fichero de ajustes', 'nota de lo leído: solo va al registro'],
-  ['src/dominio/pruebas.ts', 'grupo vacío', 'error del programa, no de la persona'],
   ['src/dominio/veredictos.ts', 'no se pudo evaluar', 'categoría del contrato de veredictos; se traduce por su clave'],
-  ['src/fotos.ts', 'no se abre', 'error interno del almacén de fotos: se recoge y se dice con fotos.noGuardada'],
-  ['src/fotos.ts', 'no se guarda', 'error interno del almacén de fotos'],
-  ['src/fotos.ts', 'no se codifica', 'error interno del almacén de fotos'],
-  ['electron/arranque.ts', 'AppImage', 'la orden --perfil-apparmor: se lee en la terminal'],
-  ['electron/cadena.ts', 'entrada que no se entiende', 'error interno: se recoge y no se enseña'],
-  ['electron/lanzador/almacen.ts', 'no se pudo guardar el evento', 'error interno: va al registro'],
-  ['electron/lanzador/almacen.ts', 'sesión no válida', 'error del programa'],
-  ['electron/lanzador/almacen.ts', 'al leerlo se saltaría', 'error interno: va al registro'],
-  ['electron/lanzador/catalogo.ts', 'Las órdenes de TALOS (se_imprime', 'descripción del servidor MCP para el agente'],
-  ['electron/lanzador/electron.ts', 'Solo la página de la ventana habla', 'solo lo ve quien no es la página'],
-  ['electron/lanzador/lanzador.ts', 'la imagen número', 'las fotos, dichas al agente'],
-  ['electron/lanzador/lanzador.ts', 'de este mensaje), guardada en', 'las fotos, dichas al agente'],
-  ['electron/lanzador/lanzador.ts', 'La persona no ha escrito nada de ella', 'las fotos, dichas al agente'],
-  ['electron/lanzador/lanzador.ts', 'La persona dice de ella', 'las fotos, dichas al agente'],
-  ['electron/lanzador/lanzador.ts', '»', 'cierre de la cita de una foto, dicha al agente'],
-  ['electron/lanzador/lanzador.ts', 'El mensaje de la persona:', 'para el agente'],
-  ['electron/lanzador/lanzador.ts', 'Petición de permiso', 'protocolo del relevo de permisos'],
-  ['electron/lanzador/lanzador.ts', 'no se puede leer la ficha de la sesión', 'error interno: va al registro'],
-  ['electron/lanzador/lanzador.ts', 'El agente se está parando.', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/lanzador.ts', 'Esa herramienta es de la aplicación', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/lanzador.ts', 'Fuera de la carpeta del proyecto: no se deja.', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/lanzador.ts', 'La carpeta de estado de TALOS se lee', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/lanzador.ts', 'Demasiados permisos sin contestar', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/lanzador.ts', 'La persona ha dicho que no.', 'respuesta a un permiso: la lee el agente'],
-  ['electron/lanzador/perfil.ts', '- ', 'instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', '## ', 'instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', 'Skills del perfil', 'instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', '»', 'cierre de «Skills del perfil «…»», instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', 'Sus ficheros están en', 'instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', 'se lee y no se escribe', 'instrucciones para el agente'],
-  ['electron/lanzador/perfil.ts', 'Son las únicas que dejan recibos', 'instrucciones para el agente'],
   ['electron/lanzador/sitios.ts', '/no/hay', 'una ruta que no existe'],
-  ['electron/motor/cliente-openai.ts', 'la llamada no dice qué herramienta', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/encierro.ts', 'No se ha podido lanzar el encierro', 'salida de la orden: la lee el modelo'],
-  ['electron/motor/http.ts', 'los argumentos no son', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/mcp.ts', 'talos-mcp', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/mcp.ts', 'no se sabe si esa orden de TALOS se ha hecho', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', '## Dónde trabajas', 'instrucciones para el modelo'],
-  ['electron/motor/motor.ts', '- ', 'instrucciones para el modelo'],
-  ['electron/motor/motor.ts', 'se lee y no se escribe', 'instrucciones para el modelo'],
-  ['electron/motor/motor.ts', 'las rutas relativas van desde ahí', 'instrucciones para el modelo'],
-  ['electron/motor/motor.ts', 'está fuera del proyecto y no se manda', 'las fotos, dichas al modelo'],
-  ['electron/motor/motor.ts', 'La persona dice de ella', 'las fotos, dichas al modelo'],
-  ['electron/motor/motor.ts', '»', 'cierre de la cita de una foto, dicha al modelo'],
-  ['electron/motor/motor.ts', 'No se ha hecho', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'entrada no válida', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'Vuelve a llamarla con un objeto JSON', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'No se deja: ', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'Entrada no válida: ', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'La persona ha dicho que no', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/motor.ts', 'Las órdenes de TALOS no están (', 'resultado de herramienta: lo lee el modelo'],
-  ['electron/motor/sesion.ts', 'La sesión se cortó antes de acabar esta herramienta', 'resultado de herramienta al retomar: lo lee el modelo'],
-  ['electron/preload.ts', 'alEvento espera una función', 'error del programa'],
-  ['electron/lanzador/proveedores.ts', 'comprobación mal formada en ', 'error del programa: proveedores.json del repo mal formado (lo mira proveedores.test.ts)'],
-  ['electron/lanzador/proveedores.ts', ' sin url ni accesos', 'error del programa: proveedores.json del repo mal formado (lo mira proveedores.test.ts)'],
-  ['electron/programa-aparte-canal.ts', 'el servicio contestó', 'error interno: se recoge y se dice con resto.sim.noLee'],
 ]
 
 // Español: una letra o un signo suyo, o dos palabras suyas distintas, en un texto de dos palabras o más.
@@ -196,7 +128,7 @@ const PALABRAS = /(?<![\p{L}\d_.-])(?:de|la|el|los|las|no|se|que|en|con|por|para
 const RAROS = /[áéíóúñ¿¡«»]/i
 const pareceEspanol = (s: string) => /\p{L}{2,}[\s\p{P}]+\p{L}{2,}/u.test(s) && (RAROS.test(s) || new Set((s.match(PALABRAS) ?? []).map((x) => x.toLowerCase())).size >= 2)
 // Lo que va al registro (con su prefijo, o dentro de console.*) no lo ve la persona.
-const deRegistro = (texto: string, antes: string) => /^\s*(?:\[talos\]|lanzador:)/.test(texto) || /\b(?:console\.\w+|registrar|process\.std(?:err|out)\.write)\(/.test(antes)
+const deRegistro = (texto: string, antes: string) => /^\s*(?:\[talos\]|launcher:)/.test(texto) || /\b(?:console\.\w+|registrar|process\.std(?:err|out)\.write)\(/.test(antes)
 
 function fuentes(): string[] {
   const r: string[] = []
@@ -230,6 +162,19 @@ test('no queda español escrito a mano en lo que ve la persona (src/ y electron/
   // Una excepción que ya no hace falta se quita: si no, tapa lo que venga después.
   assert.deepEqual(SUELTOS.filter(([f, trozo]) => !usados.has(`${f}|${trozo}`)).map(([f, trozo]) => `${f}: ${trozo}`), [])
   for (const f of Object.keys(FICHEROS)) assert.ok(statSync(join(RAIZ, f)).isFile(), `${f} ya no está`)
+})
+
+test('no label is written by hand and no number has a comma whatever the language: both go through src/idioma', () => {
+  const bad: string[] = []
+  for (const f of fuentes()) {
+    const r = relative(RAIZ, f).split('\\').join('/')
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      const label = /setAttribute\('(?:aria-label|title|alt|placeholder)', *['"`]/.test(line) || (r.endsWith('.tsx') && /\s(?:aria-label|title|alt|placeholder)="[^"]*\p{L}{2}/u.test(line))
+      const comma = /replace\('\.', ','\)/.test(line) && !/idioma\(\) === 'es'/.test(line)
+      if (label || comma) bad.push(`${r}:${i + 1}: ${line.trim().slice(0, 100)}`)
+    })
+  }
+  assert.deepEqual(bad, [])
 })
 
 test('el detector ve el español donde está (cadenas y texto de JSX) y no en el inglés, los comentarios, las expresiones regulares ni el código', () => {

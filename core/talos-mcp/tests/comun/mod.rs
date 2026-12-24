@@ -1,5 +1,5 @@
 //! Banco de pruebas del adaptador MCP: carpeta de estado propia, ejecutores con la operación falsa, las
-//! declaraciones de prueba (`TALOS_ORDENES_EXTRA`) y un cliente MCP mínimo por stdio.
+//! declaraciones de prueba (`TALOS_EXTRA_COMMANDS`) y un cliente MCP mínimo por stdio.
 //!
 //! El cliente habla JSON-RPC, un mensaje por línea, con el saludo que usa Claude Code 2.1.332 (protocolo
 //! `2026-07-28`: `server/discover` y `_meta` en cada petición; medido en `experiments/mcp-tarea-larga/`). A
@@ -51,19 +51,19 @@ pub fn operacion_falsa() -> PathBuf {
 }
 
 pub fn ordenes_de_prueba() -> PathBuf {
-    raiz_repo().join("core/pruebas/ordenes")
+    raiz_repo().join("core/pruebas/commands")
 }
 
 pub fn ejecutores(turnos: u32, memoria_max_mb: u64, tiempo_max_s: u64) -> Value {
     json!({
-        "formato": "talos-ejecutores/1",
-        "turnos": turnos,
-        "ordenes": {
+        "format": "talos-executors/1",
+        "slots": turnos,
+        "commands": {
             "operacion_falsa": {
                 "version": "0.1.0",
                 "argv": ["python3", operacion_falsa()],
-                "memoria_max_mb": memoria_max_mb,
-                "tiempo_max_s": tiempo_max_s
+                "max_memory_mb": memoria_max_mb,
+                "max_time_s": tiempo_max_s
             }
         }
     })
@@ -92,20 +92,20 @@ pub fn escribir_ejecutable(ruta: &Path, contenido: &str) {
     );
 }
 
-/// Un umbral de tiempo de «tiene que ser rápido», multiplicado por `TALOS_PRUEBAS_FACTOR_TIEMPO` (un número ≥ 1; sin la
+/// Un umbral de tiempo de «tiene que ser rápido», multiplicado por `TALOS_TESTS_TIME_FACTOR` (un número ≥ 1; sin la
 /// variable, 1). El CI la pone a 5: un corredor compartido va varias veces más lento que un portátil. Un valor que no
 /// sea un número ≥ 1 hace fallar la prueba, no se ignora. No vale para topes de espera de un bucle ni para los plazos
 /// que son contrato (D-025).
 pub fn umbral(d: Duration) -> Duration {
-    match std::env::var("TALOS_PRUEBAS_FACTOR_TIEMPO") {
+    match std::env::var("TALOS_TESTS_TIME_FACTOR") {
         Err(std::env::VarError::NotPresent) => d,
         Ok(v) => match v.trim().parse::<f64>() {
             Ok(f) if f.is_finite() && f >= 1.0 => d.mul_f64(f),
             _ => panic!(
-                "TALOS_PRUEBAS_FACTOR_TIEMPO={v:?} no vale: tiene que ser un número ≥ 1 (sin la variable, 1)"
+                "TALOS_TESTS_TIME_FACTOR={v:?} no vale: tiene que ser un número ≥ 1 (sin la variable, 1)"
             ),
         },
-        Err(e) => panic!("TALOS_PRUEBAS_FACTOR_TIEMPO no se puede leer: {e}"),
+        Err(e) => panic!("TALOS_TESTS_TIME_FACTOR no se puede leer: {e}"),
     }
 }
 
@@ -131,29 +131,29 @@ pub fn validar_con(esquema: &str, valor: &Value) {
     );
 }
 
-/// Todo lo que sale de TALOS cumple su contrato: recibo, estado (y su `que_si_funcionaria`, el de codigos.json) o
+/// Todo lo que sale de TALOS cumple su contrato: recibo, estado (y su `what_would_work`, el de codes.json) o
 /// explicación.
 pub fn validar_salida(v: &Value) {
-    match v["formato"].as_str() {
-        Some("talos-recibo/1") => validar_con("contracts/recibo.schema.json", v),
-        Some("talos-estado/1") => {
-            validar_con("contracts/nucleo/estado.schema.json", v);
-            if v["estado"] == "error" {
-                let lista = leer_json(&raiz_repo().join("contracts/nucleo/codigos.json"));
-                let c = lista["codigos"]
+    match v["format"].as_str() {
+        Some("talos-receipt/1") => validar_con("contracts/receipt.schema.json", v),
+        Some("talos-status/1") => {
+            validar_con("contracts/core/status.schema.json", v);
+            if v["status"] == "error" {
+                let lista = leer_json(&raiz_repo().join("contracts/core/codes.json"));
+                let c = lista["codes"]
                     .as_array()
                     .unwrap()
                     .iter()
-                    .find(|c| c["codigo"] == v["codigo"] && c["veredicto"] == "error")
-                    .unwrap_or_else(|| panic!("código de error fuera de codigos.json: {v}"));
-                assert_eq!(v["que_si_funcionaria"], c["que_si_funcionaria"], "{v}");
+                    .find(|c| c["code"] == v["code"] && c["verdict"] == "error")
+                    .unwrap_or_else(|| panic!("código de error fuera de codes.json: {v}"));
+                assert_eq!(v["what_would_work"], c["what_would_work"], "{v}");
             }
         }
-        Some("talos-recibo-corto/1") => validar_con("contracts/nucleo/recibo-corto.schema.json", v),
-        Some("talos-recibo-detalle/1") => {
-            validar_con("contracts/nucleo/recibo-detalle.schema.json", v)
+        Some("talos-short-receipt/1") => validar_con("contracts/core/short-receipt.schema.json", v),
+        Some("talos-receipt-detail/1") => {
+            validar_con("contracts/core/receipt-detail.schema.json", v)
         }
-        Some("talos-explicacion/2") => validar_con("contracts/nucleo/explicacion.schema.json", v),
+        Some("talos-explanation/2") => validar_con("contracts/core/explanation.schema.json", v),
         _ => panic!("salida sin formato conocido: {v}"),
     }
 }
@@ -163,7 +163,7 @@ pub struct Banco {
     pub estado: PathBuf,
     pub ejecutores: PathBuf,
     pub env_extra: Vec<(String, String)>,
-    /// `--raiz` de `talos-mcp` (D-029); de serie, `base/`. Vacía = sin `--raiz` (la raíz es la carpeta actual).
+    /// `--root` de `talos-mcp` (D-029); de serie, `base/`. Vacía = sin `--root` (la raíz es la carpeta actual).
     pub raices: Vec<PathBuf>,
 }
 
@@ -187,12 +187,12 @@ impl Banco {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("base")).unwrap();
         let banco = Banco {
-            estado: dir.join("estado"),
-            ejecutores: dir.join("ejecutores.json"),
+            estado: dir.join("state"),
+            ejecutores: dir.join("executors.json"),
             raices: vec![dir.join("base")],
             dir,
             env_extra: vec![(
-                "TALOS_ORDENES_EXTRA".into(),
+                "TALOS_EXTRA_COMMANDS".into(),
                 ordenes_de_prueba().to_string_lossy().into_owned(),
             )],
         };
@@ -208,14 +208,14 @@ impl Banco {
     }
 
     pub fn poner_ejecutores(&self, v: &Value) {
-        validar_con("contracts/nucleo/ejecutores.schema.json", v);
+        validar_con("contracts/core/executors.schema.json", v);
         std::fs::write(&self.ejecutores, serde_json::to_vec_pretty(v).unwrap()).unwrap();
     }
 
     pub fn entorno(&self, c: &mut Command) {
-        c.env("TALOS_ESTADO", &self.estado)
-            .env("TALOS_EJECUTORES", &self.ejecutores)
-            .env_remove("TALOS_ORDENES_EXTRA");
+        c.env("TALOS_STATE", &self.estado)
+            .env("TALOS_EXECUTORS", &self.ejecutores)
+            .env_remove("TALOS_EXTRA_COMMANDS");
         for (k, v) in &self.env_extra {
             c.env(k, v);
         }
@@ -225,7 +225,7 @@ impl Banco {
         let mut c = Command::new(bin_mcp());
         self.entorno(&mut c);
         for r in &self.raices {
-            c.arg("--raiz").arg(r);
+            c.arg("--root").arg(r);
         }
         c.current_dir(&self.dir);
         c
@@ -273,11 +273,11 @@ impl Banco {
     }
 
     pub fn carpeta_trabajo(&self, id: &str) -> PathBuf {
-        self.estado.join("trabajos").join(id)
+        self.estado.join("jobs").join(id)
     }
 
     pub fn trabajos(&self) -> usize {
-        std::fs::read_dir(self.estado.join("trabajos"))
+        std::fs::read_dir(self.estado.join("jobs"))
             .map(|d| d.count())
             .unwrap_or(0)
     }
@@ -317,11 +317,11 @@ impl Drop for Banco {
 }
 
 pub fn matar_ambitos(estado: &Path) {
-    if let Ok(trabajos) = std::fs::read_dir(estado.join("trabajos")) {
+    if let Ok(trabajos) = std::fs::read_dir(estado.join("jobs")) {
         for t in trabajos.flatten() {
-            if let Ok(bytes) = std::fs::read(t.path().join("estado.json")) {
+            if let Ok(bytes) = std::fs::read(t.path().join("status.json")) {
                 if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
-                    if let Some(g) = v["grupo"].as_str() {
+                    if let Some(g) = v["group"].as_str() {
                         let _ = std::fs::write(Path::new(g).join("cgroup.kill"), "1");
                     }
                 }
@@ -343,13 +343,13 @@ pub struct Resultado {
 impl Resultado {
     /// El recibo, en corto (lo que se contesta) o entero (`estado` con «todo»).
     pub fn es_recibo(&self) -> bool {
-        ["talos-recibo-corto/1", "talos-recibo/1"]
+        ["talos-short-receipt/1", "talos-receipt/1"]
             .iter()
-            .any(|f| self.json["formato"] == *f)
+            .any(|f| self.json["format"] == *f)
     }
 
     pub fn en_curso(&self) -> bool {
-        self.json["formato"] == "talos-estado/1" && self.json["estado"] != "error"
+        self.json["format"] == "talos-status/1" && self.json["status"] != "error"
     }
 }
 
@@ -471,19 +471,19 @@ impl ClienteMcp {
         assert!(!texto.is_empty(), "sin texto: {res}");
         let es_error = res["isError"] == true;
         // El texto sale del JSON (D-012) y un recibo nunca es un error MCP.
-        if json["formato"] == "talos-recibo/1" || json["formato"] == "talos-recibo-corto/1" {
+        if json["format"] == "talos-receipt/1" || json["format"] == "talos-short-receipt/1" {
             assert!(!es_error, "un recibo no es un error MCP: {res}");
-            assert_eq!(texto, json["mensaje"].as_str().unwrap());
-        } else if json["estado"] == "error" {
+            assert_eq!(texto, json["message"].as_str().unwrap());
+        } else if json["status"] == "error" {
             assert!(es_error, "un error sin trabajo es isError: {res}");
             assert!(
-                texto.starts_with(json["mensaje"].as_str().unwrap()),
+                texto.starts_with(json["message"].as_str().unwrap()),
                 "{res}"
             );
-        } else if json["formato"] == "talos-estado/1" {
+        } else if json["format"] == "talos-status/1" {
             assert!(!es_error, "{res}");
-            let id = json["id_trabajo"].as_str().unwrap();
-            assert!(texto.contains(id) && texto.contains("estado"), "{texto}");
+            let id = json["job_id"].as_str().unwrap();
+            assert!(texto.contains(id) && texto.contains("status"), "{texto}");
         }
         Resultado {
             es_error,
@@ -508,24 +508,20 @@ impl ClienteMcp {
                 "sin recibo en {maximo:?}: {}",
                 r.json
             );
-            let id = r.json["id_trabajo"].as_str().unwrap().to_string();
+            let id = r.json["job_id"].as_str().unwrap().to_string();
             r = self.llamar(
-                "estado",
-                json!({ "id_trabajo": id, "esperar_s": 25 }),
+                "status",
+                json!({ "job_id": id, "wait_s": 25 }),
                 Duration::from_secs(40),
             );
         }
         r
     }
 
-    /// El recibo entero de un trabajo acabado, por MCP: `estado` con `detalle: "todo"`.
+    /// El recibo entero de un trabajo acabado, por MCP: `estado` con `detalle: "all"`.
     pub fn recibo_entero(&mut self, id: &str) -> Value {
-        let r = self.llamar(
-            "estado",
-            json!({ "id_trabajo": id, "detalle": "todo" }),
-            PLAZO,
-        );
-        assert_eq!(r.json["formato"], "talos-recibo/1", "{}", r.json);
+        let r = self.llamar("status", json!({ "job_id": id, "detail": "all" }), PLAZO);
+        assert_eq!(r.json["format"], "talos-receipt/1", "{}", r.json);
         r.json
     }
 

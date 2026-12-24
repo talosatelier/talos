@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-explanation/2",
+  "title": "What `talos explain` (and the MCP tool explain) returns",
+  "description": "Everything comes from the contract files: the declarations in contracts/commands/ (and TALOS_EXTRA_COMMANDS) and contracts/core/codes.json. Without command: the list of the ones that can be called (declared and with an executor of the same version). With command: what is needed to call it and to understand its answer; with `detail`, one whole part. Exit code 0; an error comes out as talos-status/1 (3). In version 1, the one for a command always carried all the codes, those of the core and the description of each field twice (D-099).",
+  "oneOf": [
+    { "$ref": "#/$defs/list" },
+    { "$ref": "#/$defs/one" },
+    { "$ref": "#/$defs/detail_of_one" },
+    { "$ref": "#/$defs/core_codes" }
+  ],
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "commands", "without_executor", "more"],
+      "properties": {
+        "format": { "const": "talos-explanation/2" },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version", "description", "flags"],
+            "properties": {
+              "name": { "$ref": "#/$defs/name" },
+              "version": { "$ref": "#/$defs/version" },
+              "description": { "type": "string" },
+              "flags": { "type": "object" }
+            }
+          }
+        },
+        "without_executor": {
+          "description": "Declared commands that the executors file does not have: they cannot be called here.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "more": { "description": "How to ask for the manual of one command and for the core's codes.", "type": "string" }
+      }
+    },
+    "one": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "command", "more"],
+      "properties": {
+        "format": { "const": "talos-explanation/2" },
+        "command": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "description", "flags", "available", "fields", "codes"],
+          "properties": {
+            "name": { "$ref": "#/$defs/name" },
+            "version": { "$ref": "#/$defs/version" },
+            "description": { "type": "string" },
+            "flags": { "type": "object" },
+            "available": { "description": "It has an executor of its same version: it can be called.", "type": "boolean" },
+            "fields": {
+              "description": "The first-level fields of its input, by name.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["field", "description", "required", "file", "schema"],
+                "properties": {
+                  "field": { "type": "string" },
+                  "description": { "type": ["string", "null"] },
+                  "required": { "type": "boolean" },
+                  "file": { "description": "It is a path (or a list of paths) relative to the base folder (x-role).", "type": "boolean" },
+                  "schema": { "description": "The schema of the field in the declaration, without its description or x-role.", "type": "object" }
+                }
+              }
+            },
+            "codes": {
+              "description": "Verdict → the codes it can end with (without the retired ones). Its sentence arrives in the receipt's `message`; all of them, with `detail` `codes`.",
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^(passes|to_review|fails|not_evaluable|rejected)$": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "more": { "description": "What else there is and how to ask for it: the full codes, the fields of `data` and the core's codes.", "type": "string" }
+      }
+    },
+    "detail_of_one": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "command"],
+      "minProperties": 3,
+      "maxProperties": 3,
+      "properties": {
+        "format": { "const": "talos-explanation/2" },
+        "command": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": { "name": { "$ref": "#/$defs/name" }, "version": { "$ref": "#/$defs/version" } }
+        },
+        "codes": {
+          "description": "With `detail` `codes`: those of the declaration, unchanged (verdict, sentence and what would make it work).",
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "data": { "description": "With `detail` `data`: the schema of the receipt's `data`, unchanged.", "type": "object" },
+        "assembly": { "description": "With `detail` `assembly`, if the command reads one: the fields of that file, taken from `contracts/assembly.schema.json`. Those that are not required end in “?”; each value, with its type and what it is (D-123).", "type": "object" }
+      }
+    },
+    "core_codes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "core_codes"],
+      "properties": {
+        "format": { "const": "talos-explanation/2" },
+        "core_codes": {
+          "description": "The codes of contracts/core/codes.json, unchanged, common to all commands.",
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    }
+  }
+}

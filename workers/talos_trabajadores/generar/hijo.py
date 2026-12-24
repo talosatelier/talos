@@ -14,24 +14,24 @@ from pathlib import Path
 
 from .fallos import Fallo
 
-FASES = ("leyendo", "mallando", "calculando", "mallando más fino", "calculando más fino", "guardando")
+FASES = ("reading", "meshing", "solving", "meshing finer", "solving finer", "saving")
 
 
 def calcular(proyecto: str, conjunto: str, pieza: str, ident: str, gmsh: str, nueva: str, trabajo: str, fase):
-    fase("leyendo")
+    fase("reading")
     from . import calculo, mallador, proyecto as PR, simulacion
     datos = PR.reunir(Path(proyecto), conjunto, pieza)
     from importlib.metadata import version
     from . import caso
-    programas = [{"nombre": "gmsh", "version": mallador.version(gmsh), "licencia": "GPL-2.0-or-later"},
-                 {"nombre": "scikit-fem", "version": version("scikit-fem"), "licencia": "BSD-3-Clause"},
-                 {"nombre": "SciPy", "version": version("scipy"), "licencia": "BSD-3-Clause"}]
+    programas = [{"name": "gmsh", "version": mallador.version(gmsh), "license": "GPL-2.0-or-later"},
+                 {"name": "scikit-fem", "version": version("scikit-fem"), "license": "BSD-3-Clause"},
+                 {"name": "SciPy", "version": version("scipy"), "license": "BSD-3-Clause"}]
     lec = caso.Lectura(datos)
     p = caso.plantear(lec, pieza)
     material = simulacion.rigidez(p.material)
     paso = lec.step(pieza)
     final = calculo.calcular(p, paso.camino, gmsh, Path(trabajo), material["young_xy_mpa"], calculo.POISSON, fase)
-    fase("guardando")
+    fase("saving")
     simulacion.guardar(Path(nueva), ident, datos, p, paso.sha256, final, material, calculo.POISSON, programas)
 
 
@@ -46,25 +46,25 @@ def main(argv=None) -> int:
         salida.flush()
 
     def fase(nombre: str):
-        decir({"fase": nombre, "hecho": FASES.index(nombre), "total": len(FASES)})
+        decir({"phase": nombre, "done": FASES.index(nombre), "total": len(FASES)})
     try:
         calcular(*args, fase)
-        decir({"listo": True})
+        decir({"ready": True})
         return 0
     except Fallo as e:
-        decir({"fallo": {"codigo": e.codigo, "texto": e.texto}})
+        decir({"failure": {"code": e.codigo, "text": e.texto}})
         return e.salida
     except MemoryError:
-        decir({"fallo": {"codigo": "sin_memoria", "texto": "No hay memoria para calcular esta pieza."}})
+        decir({"failure": {"code": "out_of_memory", "text": "There is not enough memory to calculate this part."}})
         return 1
     except OSError as e:
         if e.errno in (errno.ENOSPC, errno.EDQUOT, errno.EFBIG):
-            decir({"fallo": {"codigo": "sin_sitio", "texto": "No queda sitio en el disco."}})
+            decir({"failure": {"code": "no_space", "text": "There is no space left on the disk."}})
             return 1
         traceback.print_exc()
     except Exception:  # noqa: BLE001 — fallo nuestro: la traza, al registro de la ventana
         traceback.print_exc()
-    decir({"fallo": {"codigo": "interno", "texto": "TALOS ha fallado al calcular. El detalle está en el registro."}})
+    decir({"failure": {"code": "internal", "text": "TALOS failed during the calculation. The detail is in the log."}})
     return 1
 
 

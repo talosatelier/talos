@@ -1,4 +1,4 @@
-//! `install/entorno.json` (`talos-entorno/1`): el Python y las ruedas que se bajan, cada uno con su dirección, sus
+//! `install/environment.json` (`talos-environment/1`): el Python y las ruedas que se bajan, cada uno con su dirección, sus
 //! bytes y su sha256. Lo escribe `install/fijar_entorno.py` a partir de `workers/requirements.lock`.
 
 use std::path::Path;
@@ -10,13 +10,15 @@ use talos_nucleo::disco::leer_acotado;
 use crate::paquete::hexadecimal;
 use crate::Fallo;
 
-pub const RUTA: &str = "install/entorno.json";
+pub const RUTA: &str = "install/environment.json";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Descarga {
+    #[serde(rename = "name")]
     pub nombre: String,
     pub version: String,
+    #[serde(rename = "file")]
     pub fichero: String,
     pub url: String,
     pub bytes: u64,
@@ -26,10 +28,14 @@ pub struct Descarga {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Forma {
+    #[serde(rename = "format")]
     formato: String,
+    #[serde(rename = "min_glibc")]
     glibc_min: [u32; 2],
+    #[serde(rename = "takes_bytes")]
     ocupa_bytes: u64,
     python: Descarga,
+    #[serde(rename = "wheels")]
     ruedas: Vec<Descarga>,
 }
 
@@ -49,17 +55,17 @@ impl Entorno {
         let ruta = programa.join(RUTA);
         let mal = |por: String| {
             Fallo::new(
-                "paquete_danado",
+                "damaged_package",
                 format!(
-                    "{} no vale ({por}): vuelve a descargar TALOS.",
+                    "{} is not valid ({por}): download TALOS again.",
                     ruta.display()
                 ),
             )
         };
         let bytes = leer_acotado(&ruta, 4 << 20, false).map_err(|e| mal(e.to_string()))?;
         let f: Forma = serde_json::from_slice(&bytes).map_err(|e| mal(e.to_string()))?;
-        if f.formato != "talos-entorno/1" {
-            return Err(mal(format!("formato «{}»", f.formato)));
+        if f.formato != "talos-environment/1" {
+            return Err(mal(format!("format “{}”", f.formato)));
         }
         let e = Entorno {
             id: hexadecimal(Sha256::digest(&bytes))[..16].to_string(),
@@ -71,7 +77,10 @@ impl Entorno {
         for d in e.descargas() {
             let huella_ok = d.sha256.len() == 64 && d.sha256.bytes().all(|b| b.is_ascii_hexdigit());
             if !huella_ok || d.fichero.contains('/') || d.fichero.starts_with('.') {
-                return Err(mal(format!("«{}» sin huella o con mal nombre", d.fichero)));
+                return Err(mal(format!(
+                    "“{}” has no fingerprint or a bad name",
+                    d.fichero
+                )));
             }
         }
         Ok(e)

@@ -46,10 +46,10 @@ function ejecutable(ruta: string): boolean {
 
 /**
  * El motor de TALOS (MOTOR.md §0): el de la aplicación (`motor.cjs`, junto a este fichero, con el Node de Electron). En pruebas,
- * `TALOS_MOTOR_BIN` (un ejecutable) lo cambia por uno de pega; fuera de ellas no se hace caso: el motor es siempre el de la app.
+ * `TALOS_ENGINE_BIN` (un ejecutable) lo cambia por uno de pega; fuera de ellas no se hace caso: el motor es siempre el de la app.
  */
 export function buscarMotor(env: Readonly<Record<string, string | undefined>>, pruebas: boolean, dir: string): Orden | null {
-  if (pruebas && env.TALOS_MOTOR_BIN) return isAbsolute(env.TALOS_MOTOR_BIN) && ejecutable(env.TALOS_MOTOR_BIN) ? { orden: env.TALOS_MOTOR_BIN, args: [], env: {} } : null
+  if (pruebas && env.TALOS_ENGINE_BIN) return isAbsolute(env.TALOS_ENGINE_BIN) && ejecutable(env.TALOS_ENGINE_BIN) ? { orden: env.TALOS_ENGINE_BIN, args: [], env: {} } : null
   const guion = join(dir, 'motor.cjs')
   return existsSync(guion) ? { orden: process.execPath, args: [guion], env: { ELECTRON_RUN_AS_NODE: '1' } } : null
 }
@@ -87,7 +87,7 @@ export function registrarLanzador(g: Enganche): Lanzador {
   let temporal: string | null = null
   let datos: string
   if (g.pruebas) {
-    datos = env.TALOS_AGENTES_DATOS && isAbsolute(env.TALOS_AGENTES_DATOS) ? env.TALOS_AGENTES_DATOS : (temporal = mkdtempSync(join(tmpdir(), 'talos-agentes-')))
+    datos = env.TALOS_AGENTS_DATA && isAbsolute(env.TALOS_AGENTS_DATA) ? env.TALOS_AGENTS_DATA : (temporal = mkdtempSync(join(tmpdir(), 'talos-agentes-')))
   } else datos = join(app.getPath('userData'), 'agentes')
   const deLaApp = (guion: string): Orden => ({ orden: process.execPath, args: [join(__dirname, guion)], env: { ELECTRON_RUN_AS_NODE: '1' } })
   const lz = new Lanzador({
@@ -106,26 +106,26 @@ export function registrarLanzador(g: Enganche): Lanzador {
       const { talosMcp, ejecutores, path } = g.programas()
       if (!talosMcp) return null
       const { estado } = g.proyecto()
-      return { orden: talosMcp, args: ejecutores ? ['--ejecutores', ejecutores] : [], env: { PATH: conDelante(path, env.PATH), ...(estado ? { TALOS_ESTADO: estado } : {}) } }
+      return { orden: talosMcp, args: ejecutores ? ['--executors', ejecutores] : [], env: { PATH: conDelante(path, env.PATH), ...(estado ? { TALOS_STATE: estado } : {}) } }
     },
     talos: () => {
       const { talos, ejecutores, path } = g.programas()
-      return { orden: talos !== null, env: { PATH: conDelante(path, env.PATH), ...(ejecutores ? { TALOS_EJECUTORES: ejecutores } : {}) } }
+      return { orden: talos !== null, env: { PATH: conDelante(path, env.PATH), ...(ejecutores ? { TALOS_EXECUTORS: ejecutores } : {}) } }
     },
     socat: () => enElPath('socat', env.PATH) !== null,
     ...(env.APPIMAGE ? { preparar: ordenPreparar(env.APPIMAGE) } : {}),
   })
   const listo = lz.arrancar().then(
     (r) => {
-      if (r.huerfanos > 0) console.error(`lanzador: ${r.huerfanos} agentes huérfanos parados al arrancar`)
-      if (r.registroRoto) console.error('lanzador: el registro de agentes estaba roto; no se ha parado nada')
+      if (r.huerfanos > 0) console.error(`launcher: orphan agents stopped at start: ${r.huerfanos}`)
+      if (r.registroRoto) console.error('launcher: the agent registry was broken; nothing was stopped')
     },
-    (e) => console.error('lanzador: no arranca', e),
+    (e) => console.error('launcher: it does not start', e),
   )
 
   const deLaPagina = (e: IpcMainInvokeEvent) => g.esLaPagina(e.senderFrame?.url ?? '')
   ipcMain.handle(CANAL_PETICIONES, async (e, m: unknown): Promise<Respuesta> => {
-    if (!deLaPagina(e)) return { id: null, ok: false, error: { codigo: 'mensaje_no_valido', texto: 'Solo la página de la ventana habla con el lanzador.' } }
+    if (!deLaPagina(e)) return { id: null, ok: false, error: { codigo: 'mensaje_no_valido', texto: 'Only the page of the app talks to the launcher.' } }
     // «Usar TALOS desde tu agente» (D-247): no es del lanzador; lo contesta esto con lo que ya sabe de los programas.
     if (m !== null && typeof m === 'object' && (m as { tipo?: unknown }).tipo === 'talos.conexion') {
       const id = typeof (m as { id?: unknown }).id === 'string' ? (m as { id: string }).id : null
@@ -164,7 +164,7 @@ export function registrarLanzador(g: Enganche): Lanzador {
       lz.matarTodoYa()
       salir()
     }, 8000)
-    void listo.then(() => lz.cerrarTodo()).catch((err) => console.error('lanzador: cierre', err)).finally(salir)
+    void listo.then(() => lz.cerrarTodo()).catch((err) => console.error('launcher: closing', err)).finally(salir)
   })
   process.on('exit', () => lz.matarTodoYa())
   return lz

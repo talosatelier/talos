@@ -17,11 +17,10 @@ ORDEN = "python -m talos_trabajadores.puerta"
 ORDEN_ANALISIS = "python -m talos_trabajadores.gcode_fino"
 ZONA = ZoneInfo("Europe/Madrid")
 TOPE = 8000                       # caracteres de la salida estándar (resumen y consulta)
-ABREV = {"paredes": "pa", "huecos": "hu", "detalle": "de", "detalle_z": "dz", "sobra": "so", "anchos": "an"}
+ABREV = {"walls": "pa", "gaps": "hu", "detail": "de", "detail_z": "dz", "excess": "so", "widths": "an"}
 REGLAS = tuple(ABREV)
-NO_EVALUABLE_PARCIAL = "no evaluable (análisis parcial)"
-CADUCA_SI = ("caduca si cambia la geometría u orientación de alguna parte, cualquier regla de proceso o cualquier "
-             "ajuste de laminado")
+NO_EVALUABLE_PARCIAL = "not evaluable (partial analysis)"
+CADUCA_SI = ("expires if the geometry or orientation of any piece, any process rule or any slicing setting changes")
 
 
 class Error(Exception):
@@ -38,7 +37,7 @@ def hoy(reloj=None) -> str:
     datetime con zona (por defecto, reloj_local); uno sin zona es un error."""
     t = (reloj or reloj_local)()
     if t.tzinfo is None or t.utcoffset() is None:
-        raise ValueError("el reloj de la puerta tiene que dar la hora con zona horaria")
+        raise ValueError("the clock of the gate has to give the time with a time zone")
     return t.isoformat(timespec="seconds")
 
 

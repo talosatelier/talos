@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const args = process.argv.slice(2)
-const i = args.indexOf('--proyecto')
+const i = args.indexOf('--project')
 const proyecto = i >= 0 ? args[i + 1] : undefined
 if (proyecto && existsSync(join(proyecto, 'NO_ARRANCA'))) {
   process.stderr.write('error: este proyecto no arranca (prueba)\n')

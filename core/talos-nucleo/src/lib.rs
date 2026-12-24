@@ -10,10 +10,12 @@ pub mod disco;
 pub mod ejecutores;
 pub mod grupo;
 pub mod lanzar;
+pub mod old_project;
 pub mod ordenes;
 pub mod recibos;
 pub mod reloj;
 pub mod rutas;
+pub mod shell;
 pub mod supervisor;
 pub mod trabajo;
 
@@ -32,17 +34,17 @@ use crate::trabajo::{CierrePendiente, EstadoInterno, Fase};
 /// Latido más viejo que esto con el supervisor vivo = supervisor colgado: `estado` lo mata y cierra el trabajo.
 pub const LATIDO_MAX_POR_DEFECTO: Duration = Duration::from_secs(60);
 /// Lo más que espera un supervisor a que haya sitio en el disco para cerrar; después sale y deja el cierre anotado
-/// para el siguiente `estado` (`TALOS_ESPERA_SITIO_MAX_S`).
+/// para el siguiente `estado` (`TALOS_MAX_SPACE_WAIT_S`).
 pub const ESPERA_SITIO_MAX_POR_DEFECTO: Duration = Duration::from_secs(600);
 /// D-036: lo que tiene un trabajo para limpiar entre SIGTERM y `cgroup.kill` al pararlo (`cancelar`, tiempo agotado,
-/// cierre sin supervisor). `TALOS_GRACIA_S` la cambia (pensada para pruebas; `gracia_s` por orden, pendiente).
+/// cierre sin supervisor). `TALOS_GRACE_S` la cambia (pensada para pruebas; `gracia_s` por orden, pendiente).
 pub const GRACIA_POR_DEFECTO: Duration = Duration::from_secs(5);
 /// D-041: tope de la gracia (por debajo de los 10 s de `cancelar`, D-025).
 pub const GRACIA_MAX: Duration = Duration::from_secs(8);
 
-/// La gracia de D-036: `TALOS_GRACIA_S` (segundos enteros) o [`GRACIA_POR_DEFECTO`].
+/// La gracia de D-036: `TALOS_GRACE_S` (segundos enteros) o [`GRACIA_POR_DEFECTO`].
 pub fn gracia_del_entorno() -> Duration {
-    gracia_de(std::env::var("TALOS_GRACIA_S").ok().as_deref())
+    gracia_de(std::env::var("TALOS_GRACE_S").ok().as_deref())
 }
 
 /// D-041 (H6): la gracia de un texto. Sin él, o si no es un entero sin signo, [`GRACIA_POR_DEFECTO`]; si pasa de
@@ -81,20 +83,20 @@ impl Nucleo {
         }
     }
 
-    /// Una línea en `registro.log` del trabajo. Si no se puede escribir, se pierde la línea, no el trabajo.
+    /// Una línea en `log.txt` del trabajo. Si no se puede escribir, se pierde la línea, no el trabajo.
     pub fn registrar(&self, rt: &RutasTrabajo, nivel: &str, mensaje: &str) {
         let linea = format!("{} [{nivel}] {mensaje}", self.reloj.ahora().iso8601());
         let _ = disco::anadir_linea(&rt.registro, &linea);
     }
 
     pub fn guardar_estado(&self, rt: &RutasTrabajo, e: &EstadoInterno) -> io::Result<()> {
-        let bytes = serde_json::to_vec_pretty(e).expect("el estado siempre se pasa a JSON");
+        let bytes = serde_json::to_vec_pretty(e).expect("the state always converts to JSON");
         disco::escribir_atomico(&rt.estado, &bytes)
     }
 
     /// Publica el recibo y marca el trabajo como acabado. Solo lo llama quien tiene el cerrojo de cierre, y solo
-    /// vale lo que publica el núcleo (A1): antes de enlazar `recibo.json` anota su huella en `estado.json`, y un
-    /// `recibo.json` que ya estuviera y no sea el anotado (lo escribió otro, o es un enlace) se aparta.
+    /// vale lo que publica el núcleo (A1): antes de enlazar `receipt.json` anota su huella en `status.json`, y un
+    /// `receipt.json` que ya estuviera y no sea el anotado (lo escribió otro, o es un enlace) se aparta.
     /// `fin_ms` (reloj monótono) es hasta dónde cuenta `segundos`; `None` = ahora (B3: quien cierra sin supervisor da
     /// el último latido anotado). Devuelve el recibo que quedó publicado.
     pub fn cerrar(
@@ -123,7 +125,7 @@ impl Nucleo {
             .lanzado_monotono_ms
             .map(|l| tramo(l, e.corriendo_monotono_ms.unwrap_or(ahora)));
         let recibo = &recibo;
-        let bytes = serde_json::to_vec_pretty(recibo).expect("un recibo siempre se pasa a JSON");
+        let bytes = serde_json::to_vec_pretty(recibo).expect("a receipt always converts to JSON");
         let tmp = disco::escribir_temporal(&rt.recibo, &bytes, true)?;
         let antes = (e.fase, e.recibo_sha256.take());
         e.fase = Fase::Acabado;
@@ -139,7 +141,7 @@ impl Nucleo {
                 }
             }
             Err(io::Error::other(
-                "recibo.json vuelve a aparecer cada vez que se aparta",
+                "receipt.json comes back every time it is moved aside",
             ))
         });
         let _ = std::fs::remove_file(&tmp);
@@ -153,7 +155,7 @@ impl Nucleo {
             Err(err) if err.kind() != io::ErrorKind::NotFound => self.registrar(
                 rt,
                 "aviso",
-                &format!("no se pudo borrar tmp/ del trabajo: {err}"),
+                &format!("could not delete the job's tmp/: {err}"),
             ),
             _ => {}
         }
@@ -161,7 +163,7 @@ impl Nucleo {
             rt,
             "info",
             &format!(
-                "recibo publicado: {} / {}",
+                "receipt published: {} / {}",
                 recibo.codigo,
                 veredicto(recibo)
             ),
@@ -170,7 +172,7 @@ impl Nucleo {
     }
 
     /// D-036 (2): lo que quede montado bajo la carpeta del trabajo (un FUSE muerto de un AppImage) se desmonta con
-    /// `fusermount -u -z`. Si no hay con qué, o falla, una línea en `registro.log` con la ruta y la orden que lo
+    /// `fusermount -u -z`. Si no hay con qué, o falla, una línea en `log.txt` con la ruta y la orden que lo
     /// arregla. Nunca hace fallar el cierre.
     fn desmontar_restos(&self, rt: &RutasTrabajo) {
         let Ok(mountinfo) = std::fs::read_to_string("/proc/self/mountinfo") else {
@@ -191,24 +193,24 @@ impl Nucleo {
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::piped())
                     .output()
-                    .map_err(|e| format!("{} no arranca: {e}", p.display()))
+                    .map_err(|e| format!("{} does not start: {e}", p.display()))
                     .and_then(|o| match o.status.success() {
                         true => Ok(()),
                         false => Err(format!(
-                            "{} -u -z salió con {}: {}",
+                            "{} -u -z exited with {}: {}",
                             p.display(),
                             o.status,
                             String::from_utf8_lossy(&o.stderr).trim()
                         )),
                     }),
-                None => Err("no hay fusermount3 ni fusermount en el PATH".into()),
+                None => Err("neither fusermount3 nor fusermount is on the PATH".into()),
             };
             match hecho {
                 Ok(()) => self.registrar(
                     rt,
                     "info",
                     &format!(
-                        "desmontado {} ({tipo}), que dejó el trabajo",
+                        "unmounted {} ({tipo}), left behind by the job",
                         punto.display()
                     ),
                 ),
@@ -223,13 +225,13 @@ impl Nucleo {
                                 .unwrap_or_else(|| "fusermount3".into()),
                             punto.display()
                         ),
-                        false => format!("umount -l '{}' (como root)", punto.display()),
+                        false => format!("umount -l '{}' (as root)", punto.display()),
                     };
                     self.registrar(
                         rt,
                         "aviso",
                         &format!(
-                            "queda montado {} ({tipo}) y no se pudo desmontar ({motivo}): se arregla con «{orden}»",
+                            "still mounted: {} ({tipo}); it could not be unmounted ({motivo}): fix it with `{orden}`",
                             punto.display()
                         ),
                     )
@@ -238,7 +240,7 @@ impl Nucleo {
         }
     }
 
-    /// El recibo que corresponde a un cierre anotado: el del trabajador (leído de nuevo de `salida/` con tope y
+    /// El recibo que corresponde a un cierre anotado: el del trabajador (leído de nuevo de `output/` con tope y
     /// validado) o el del núcleo con su código. Lo usan el supervisor y quien cierre si el supervisor ya no está.
     pub fn recibo_pendiente(
         &self,
@@ -261,7 +263,7 @@ impl Nucleo {
         recibo_del_nucleo(codigo, mensaje, &datos, self.reloj.ahora())
     }
 
-    /// Lee `salida/recibo.json` sin seguir enlaces, sin bloquear y con tope, y monta el recibo final. `Err` lleva
+    /// Lee `output/receipt.json` sin seguir enlaces, sin bloquear y con tope, y monta el recibo final. `Err` lleva
     /// el código del núcleo y el mensaje; el detalle va al registro.
     pub fn recibo_del_trabajador(
         &self,
@@ -272,44 +274,49 @@ impl Nucleo {
         let bytes = match disco::leer_acotado(&rt.salida_recibo(), RECIBO_TRABAJADOR_MAX, false) {
             Ok(b) => b,
             Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                self.registrar(rt, "error", "el trabajador acabó bien sin recibo");
+                self.registrar(
+                    rt,
+                    "error",
+                    "the worker finished without errors but left no receipt",
+                );
                 return Err((
                     CodigoNucleo::Caida,
-                    "El trabajador acabó sin escribir su recibo.".into(),
+                    "The worker finished without writing its receipt.".into(),
                 ));
             }
             Err(err) => {
-                self.registrar(rt, "error", &format!("recibo del trabajador: {err}"));
+                self.registrar(rt, "error", &format!("worker's receipt: {err}"));
                 let m = if err.kind() == io::ErrorKind::FileTooLarge {
                     format!(
-                        "El recibo del trabajador pasa de {} MiB: el recibo es pequeño y el detalle va en la carpeta \
-                         de detalle.",
+                        "The worker's receipt is over {} MiB: the receipt is small and the details go in the details \
+                         folder.",
                         RECIBO_TRABAJADOR_MAX >> 20
                     )
                 } else {
-                    format!("El recibo del trabajador no se puede leer: {err}.")
+                    format!("The worker's receipt cannot be read: {err}.")
                 };
                 return Err((CodigoNucleo::ReciboInvalido, m));
             }
         };
         montar_recibo_del_trabajador(&bytes, datos, self.reloj.ahora(), segundos).map_err(|fallos| {
             for f in &fallos {
-                self.registrar(rt, "error", &format!("recibo del trabajador: {f}"));
+                self.registrar(rt, "error", &format!("worker's receipt: {f}"));
             }
             (
                 CodigoNucleo::ReciboInvalido,
                 format!(
-                    "El trabajador devolvió un recibo que no cumple talos-recibo/1 ({} fallos; detalle en registro.log).",
+                    "The worker returned a receipt that does not comply with talos-receipt/1 (failures: {}; details \
+                     in log.txt).",
                     fallos.len()
                 ),
             )
         })
     }
 
-    /// Un `recibo.json` que no publicó el núcleo no gana: se le cambia el nombre (no se borra, para poder mirarlo).
+    /// Un `receipt.json` que no publicó el núcleo no gana: se le cambia el nombre (no se borra, para poder mirarlo).
     fn apartar_recibo_ajeno(&self, rt: &RutasTrabajo) {
         let nombre = format!(
-            "recibo.ajeno-{}-{}.json",
+            "receipt.foreign-{}-{}.json",
             self.reloj.ahora().unix_ms,
             std::process::id()
         );
@@ -318,13 +325,14 @@ impl Nucleo {
                 rt,
                 "error",
                 &format!(
-                    "había un recibo.json que no lo publicó el núcleo: apartado como {nombre}, no vale"
+                    "there was a receipt.json that the core did not publish: moved aside as {nombre}, it does not \
+                     count"
                 ),
             ),
             Err(err) => self.registrar(
                 rt,
                 "error",
-                &format!("no se pudo apartar un recibo.json ajeno: {err}"),
+                &format!("could not move aside a receipt.json that is not the core's: {err}"),
             ),
         }
     }
@@ -352,18 +360,18 @@ fn veredicto(r: &Recibo) -> String {
         .unwrap_or_default()
 }
 
-/// Tope del recibo que escribe el trabajador en `salida/` (A3): el detalle va en la carpeta de detalle.
+/// Tope del recibo que escribe el trabajador en `output/` (A3): el detalle va en la carpeta de detalle.
 pub const RECIBO_TRABAJADOR_MAX: u64 = 1 << 20;
-/// Tope de lectura de `estado.json`, que escribe el núcleo (lo controla el núcleo, pero vive junto al trabajador).
+/// Tope de lectura de `status.json`, que escribe el núcleo (lo controla el núcleo, pero vive junto al trabajador).
 pub const ESTADO_MAX: u64 = 1 << 20;
-/// Tope de lectura de `peticion.json` del trabajo y del recibo publicado (llevan la lista de entradas).
+/// Tope de lectura de `request.json` del trabajo y del recibo publicado (llevan la lista de entradas).
 pub const PUBLICADO_MAX: u64 = 32 << 20;
 /// Tope de la petición que recibe `lanzar` (B2): 10.000 entradas caben de sobra.
 pub const PETICION_MAX: u64 = 8 << 20;
 /// Tope del fichero de ejecutores (B2).
 pub const EJECUTORES_MAX: u64 = 1 << 20;
 
-/// Un `estado.json` que escribió otra versión de TALOS (D-031): otro formato de la familia `talos-estado-interno/`,
+/// Un `status.json` que escribió otra versión de TALOS (D-031): otro formato de la familia `talos-estado-interno/`,
 /// o el de este binario con campos que no conoce. Quien lo lee no toca nada.
 #[derive(Debug)]
 pub struct EstadoDeOtraVersion(pub String);
@@ -381,7 +389,7 @@ pub fn es_de_otra_version(e: &io::Error) -> bool {
     e.get_ref().is_some_and(|i| i.is::<EstadoDeOtraVersion>())
 }
 
-/// Lee `estado.json`. Si es de otra versión, el error lleva [`EstadoDeOtraVersion`] ([`es_de_otra_version`]);
+/// Lee `status.json`. Si es de otra versión, el error lleva [`EstadoDeOtraVersion`] ([`es_de_otra_version`]);
 /// cualquier otro error (truncado, basura, falta un campo) es un estado dañado.
 pub fn leer_estado(rt: &RutasTrabajo) -> io::Result<EstadoInterno> {
     use crate::trabajo::{
@@ -394,35 +402,35 @@ pub fn leer_estado(rt: &RutasTrabajo) -> io::Result<EstadoInterno> {
         io::Error::new(
             io::ErrorKind::InvalidData,
             EstadoDeOtraVersion(format!(
-                "{que}; este binario lee «{FORMATO_ESTADO_INTERNO}»"
+                "{que}; this binary reads “{FORMATO_ESTADO_INTERNO}”"
             )),
         )
     };
     if let Some(campos) = valor.as_object() {
-        match campos.get("formato").and_then(|f| f.as_str()) {
+        match campos.get("format").and_then(|f| f.as_str()) {
             Some(f) if f == FORMATO_ESTADO_INTERNO => {
                 // A cualquier nivel (R5): un campo nuevo dentro de `ejecutor` también es de otra versión.
                 let mut ajenos = vec![];
                 crate::trabajo::campos_ajenos(&valor, &plantilla_estado_interno(), "", &mut ajenos);
                 if !ajenos.is_empty() {
                     return Err(otra(format!(
-                        "tiene campos que este binario no conoce ({})",
+                        "it has fields this binary does not know ({})",
                         ajenos.join(", ")
                     )));
                 }
             }
             Some(f) if f.starts_with(FAMILIA_ESTADO_INTERNO) => {
-                return Err(otra(format!("es del formato «{f}»")))
+                return Err(otra(format!("it is in format “{f}”")))
             }
             // S6: sin `formato` de la familia no es un estado de TALOS de ninguna versión: está dañado.
             _ => {
                 let formato = campos
-                    .get("formato")
-                    .map_or("ninguno".into(), |v| v.to_string());
+                    .get("format")
+                    .map_or("none".into(), |v| v.to_string());
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
                     format!(
-                        "su formato ({formato}) no es de la familia «{FAMILIA_ESTADO_INTERNO}»"
+                        "its format ({formato}) is not of the “{FAMILIA_ESTADO_INTERNO}” family"
                     ),
                 ));
             }
@@ -431,14 +439,14 @@ pub fn leer_estado(rt: &RutasTrabajo) -> io::Result<EstadoInterno> {
     serde_json::from_value(valor).map_err(danado)
 }
 
-/// D-040: `Some(formato)` si `estado.json` es de la familia `talos-estado-interno/` con un número MENOR que el de este
+/// D-040: `Some(formato)` si `status.json` es de la familia `talos-estado-interno/` con un número MENOR que el de este
 /// binario (lo escribió una versión anterior): un entero sin signo ni ceros delante, de 1 al de este binario − 1. Solo
 /// se mira `formato`: lo demás no se interpreta.
 pub fn formato_anterior(rt: &RutasTrabajo) -> Option<String> {
     use crate::trabajo::{FAMILIA_ESTADO_INTERNO, FORMATO_ESTADO_INTERNO};
     let bytes = disco::leer_acotado(&rt.estado, ESTADO_MAX, false).ok()?;
     let valor: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    let formato = valor.get("formato")?.as_str()?;
+    let formato = valor.get("format")?.as_str()?;
     // H8: un entero escrito sin signo ni ceros delante (`/0`, `/01`, `/+1`, `/1.5` no son «anteriores»).
     let numero = |f: &str| {
         let n = f.strip_prefix(FAMILIA_ESTADO_INTERNO)?;
@@ -470,15 +478,15 @@ pub fn reservar_cierre(rt: &RutasTrabajo) -> io::Result<()> {
 /// Escribe lo anotado encima del hueco reservado (relleno con espacios hasta el final): no necesita sitio nuevo.
 pub fn escribir_cierre_reservado(rt: &RutasTrabajo, cp: &CierrePendiente) -> io::Result<()> {
     use std::os::unix::fs::FileExt;
-    let mut bytes = serde_json::to_vec(cp).expect("lo anotado siempre se pasa a JSON");
+    let mut bytes = serde_json::to_vec(cp).expect("the note always converts to JSON");
     if bytes.len() as u64 > RESERVA_CIERRE {
-        return Err(io::Error::other("lo anotado no cabe en cierre.reserva"));
+        return Err(io::Error::other("the note does not fit in cierre.reserva"));
     }
     bytes.resize(RESERVA_CIERRE as usize, b' ');
     let f = OpenOptions::new().write(true).open(&rt.reserva)?;
     if f.metadata()?.len() < RESERVA_CIERRE {
         return Err(io::Error::other(
-            "cierre.reserva no tiene su hueco reservado",
+            "cierre.reserva does not have its space reserved",
         ));
     }
     f.write_all_at(&bytes, 0)?;
@@ -499,8 +507,8 @@ pub fn leer_trabajo(rt: &RutasTrabajo) -> io::Result<Trabajo> {
     serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// El recibo que publicó el núcleo (A1). `Ok(None)` si todavía no hay ninguno anotado en `estado.json` o si el
-/// anotado aún no está en disco. `Err` (con el motivo) si hay un `recibo.json` que no vale: no es un fichero
+/// El recibo que publicó el núcleo (A1). `Ok(None)` si todavía no hay ninguno anotado en `status.json` o si el
+/// anotado aún no está en disco. `Err` (con el motivo) si hay un `receipt.json` que no vale: no es un fichero
 /// regular, no es el que se anotó, no cumple el esquema o es de otro trabajo. Nunca lee más de [`PUBLICADO_MAX`].
 pub fn recibo_publicado(rt: &RutasTrabajo, e: &EstadoInterno) -> Result<Option<Recibo>, String> {
     let Some(anotada) = e.recibo_sha256.as_deref() else {
@@ -509,22 +517,23 @@ pub fn recibo_publicado(rt: &RutasTrabajo, e: &EstadoInterno) -> Result<Option<R
     let bytes = match disco::leer_acotado(&rt.recibo, PUBLICADO_MAX, false) {
         Ok(b) => b,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(format!("recibo.json {err}")),
+        Err(err) => return Err(format!("receipt.json: {err}")),
     };
     if sha256_hex(&bytes) != anotada {
         return Err(
-            "recibo.json no es el que publicó el núcleo (su huella no es la anotada)".into(),
+            "receipt.json is not the one the core published (its fingerprint is not the recorded one)".into(),
         );
     }
     let valor: serde_json::Value =
-        serde_json::from_slice(&bytes).map_err(|err| format!("recibo.json no es JSON: {err}"))?;
-    validar_recibo(&valor).map_err(|f| format!("recibo.json no cumple el esquema: {f:?}"))?;
-    if valor.get("id_trabajo").and_then(|v| v.as_str()) != Some(e.id_trabajo.as_str()) {
-        return Err("recibo.json es de otro trabajo".into());
+        serde_json::from_slice(&bytes).map_err(|err| format!("receipt.json is not JSON: {err}"))?;
+    validar_recibo(&valor)
+        .map_err(|f| format!("receipt.json does not comply with the schema: {f:?}"))?;
+    if valor.get("job_id").and_then(|v| v.as_str()) != Some(e.id_trabajo.as_str()) {
+        return Err("receipt.json belongs to another job".into());
     }
     serde_json::from_value(valor)
         .map(Some)
-        .map_err(|err| format!("recibo.json no entra en el tipo: {err}"))
+        .map_err(|err| format!("receipt.json does not fit the type: {err}"))
 }
 
 #[cfg(test)]

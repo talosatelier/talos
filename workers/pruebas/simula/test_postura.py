@@ -142,7 +142,7 @@ class PeorPostura(unittest.TestCase):
         esperado = 0.1 * G * 0.072
         self.assertAlmostEqual(abs(cadera.par), esperado, delta=1e-9)
         self.assertAlmostEqual(cadera.cota, esperado, delta=1e-12)
-        self.assertEqual(cadera.metodo, "rejilla_y_ascenso")
+        self.assertEqual(cadera.metodo, "grid_and_climb")
         self.assertEqual(cadera.juntas, ["cadera", "rodilla"])
         self.assertAlmostEqual(cadera.postura["rodilla"], -90.0, delta=1e-6)
         rodilla = B.buscar("rodilla")
@@ -171,7 +171,7 @@ class PeorPostura(unittest.TestCase):
         for paso in (5.0, 30.0):
             juntas, ms = modelo_de([("codo", (0, 0, 0), (1, 0, 0))], {"codo": [(611.8, (0, r, r))]})
             res = buscador(juntas, ms, [0, 0, -1], paso).buscar("codo")
-            self.assertEqual(res.metodo, "cerrado")
+            self.assertEqual(res.metodo, "closed_form")
             self.assertAlmostEqual(abs(res.par), 0.6118 * G * 0.1, delta=1e-9)
             self.assertAlmostEqual(res.postura["codo"], -45.0, delta=1e-6)
             self.assertEqual(res.posturas, 4)
@@ -184,7 +184,7 @@ class PeorPostura(unittest.TestCase):
               puntual("md", "pd", 10, (0, -10, -30), 1.0)]
         B = buscador([j1, j2], ms, [0, 0, -1])
         self.assertEqual(B.influyen("izq"), ["izq"])
-        self.assertEqual(B.buscar("der").metodo, "cerrado")
+        self.assertEqual(B.buscar("der").metodo, "closed_form")
 
 
 class Rejilla(unittest.TestCase):
@@ -195,41 +195,41 @@ class Rejilla(unittest.TestCase):
         cadena = [(f"j{i}", (0, 0, -10 * i), ((1, 0, 0), (0, 1, 0), (1, 1, 1))[i % 3]) for i in range(n)]
         juntas, ms = modelo_de(cadena, {f"j{n - 1}": [(5, (0, 3, -10 * n))]})
         for i, j in enumerate(juntas):
-            j["limites_grados"] = [-20.0 - i, 90.0 - 2 * i]
+            j["limits_deg"] = [-20.0 - i, 90.0 - 2 * i]
         B = buscador(juntas, ms, [0, 0, -1], paso)
         B.tau = lambda q: np.zeros(n)
         return B
 
     def lista_entera(self, B: P.Buscador, paso: float) -> list:
-        return list(itertools.product(*[MO.angulos(j["limites_grados"], paso) for j in B.juntas]))
+        return list(itertools.product(*[MO.angulos(j["limits_deg"], paso) for j in B.juntas]))
 
     def test_si_caben_todas_las_mira_todas_en_el_orden_de_siempre(self):
         B = self.buscador_de(4, 30.0)
         r = B._rejilla(tuple(B.ids))
-        todas = self.lista_entera(B, r["paso"])
+        todas = self.lista_entera(B, r["step"])
         self.assertGreater(len(todas), 200)
-        self.assertFalse(r["muestreo"])
+        self.assertFalse(r["sampling"])
         self.assertTrue(np.array_equal(r["Q"], np.radians(np.array(todas, dtype=float))))
 
     def test_si_no_caben_la_muestra_es_la_que_sale_de_la_lista_entera(self):
         for n in (10, 11):
             B = self.buscador_de(n)
             r = B._rejilla(tuple(B.ids))
-            todas = self.lista_entera(B, r["paso"])
+            todas = self.lista_entera(B, r["step"])
             self.assertEqual(len(todas), 3 ** n)
             elegidas = np.random.default_rng(0).choice(len(todas), P.POSTURAS_MAX, replace=False)
             esperada = np.radians(np.array([todas[i] for i in sorted(elegidas)], dtype=float))
-            self.assertTrue(r["muestreo"])
+            self.assertTrue(r["sampling"])
             self.assertTrue(np.array_equal(r["Q"], esperada))
 
     def test_con_justo_20000_posturas_las_mira_todas_y_con_una_mas_por_junta_toma_la_muestra(self):
         juntas, ms = modelo_de([(f"j{i}", (0, 0, -10 * i), (1, 0, 0)) for i in range(4)], {"j3": [(5, (0, 3, -40))]})
         for j, hasta in zip(juntas, (45, 45, 45, 95)):          # de 5 en 5 grados: 10 · 10 · 10 · 20 posturas
-            j["limites_grados"] = [0.0, float(hasta)]
+            j["limits_deg"] = [0.0, float(hasta)]
         B = buscador(juntas, ms, [0, 0, -1], 5.0)
         B.tau = lambda q: np.zeros(4)
         r = B._rejilla(tuple(B.ids))
-        self.assertEqual((r["muestreo"], r["paso"], len(r["Q"])), (False, 5.0, P.POSTURAS_MAX))
+        self.assertEqual((r["sampling"], r["step"], len(r["Q"])), (False, 5.0, P.POSTURAS_MAX))
         self.assertTrue(np.array_equal(r["Q"], np.radians(np.array(self.lista_entera(B, 5.0), dtype=float))))
         self.assertTrue(np.array_equal(np.array(P._cuales([2, 10000], 20000)).T,
                                        list(itertools.product(range(2), range(10000)))))
@@ -263,12 +263,12 @@ class Rejilla(unittest.TestCase):
             finally:
                 tracemalloc.stop()
             self.assertLess(pico, 60e6)
-            self.assertTrue(r["muestreo"])
+            self.assertTrue(r["sampling"])
             self.assertEqual(r["Q"].shape, (P.POSTURAS_MAX, n))
             self.assertEqual(len(np.unique(r["Q"], axis=0)), P.POSTURAS_MAX)
             for i, j in enumerate(B.juntas):        # cada junta, en sus límites y en cero, los tres a menudo
                 valores, veces = np.unique(r["Q"][:, i], return_counts=True)
-                self.assertTrue(np.array_equal(valores, np.radians(MO.angulos(j["limites_grados"], r["paso"]))))
+                self.assertTrue(np.array_equal(valores, np.radians(MO.angulos(j["limits_deg"], r["step"]))))
                 self.assertGreater(veces.min(), P.POSTURAS_MAX / 4)
 
 

@@ -5,62 +5,63 @@ from __future__ import annotations
 import importlib.metadata as md
 
 from ..medir.recibo import herramientas as _herramientas
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from . import concentracion as CO
 from . import materiales as MA
 
 NO_CUBRE = [
-    "las propiedades del material son de la ficha del fabricante (probetas suyas, no de este proceso ni de esta "
-    "impresora): hasta romper probetas impresas así, nada pasa de «a mirar» (D-048)",
-    "el apriete de los tornillos: precarga, par de apriete y aflojamiento por fluencia del plástico",
-    "la cabeza del tornillo atravesando la placa, lo que pasa debajo de ella (el contacto) y los insertos: la sección junto "
-    "a un tornillo se mira desde el borde de su cabeza",
-    "una pieza de varias ramas se calcula como una sección compuesta que se mantiene plana (las ramas unidas por "
-    "material en algún sitio del tramo); una rama que no une puntos de carga (un cabo, una aleta) no se cuenta",
-    "por dónde va cada carga: se sigue su camino por dentro del material hasta la sujeción y se corta de través; la parte de "
-    "la pieza por la que no va el camino de ninguna carga declarada no se mira, y si un trozo del camino no se puede cortar "
-    "de través, la zona queda sin calcular (zonas_sin_calcular)",
-    "los dos lados de un hueco que no es redondo flexan cada uno por su cuenta: se acota como un marco de dos lados, sin "
-    "la torsión que pasa por ellos, y solo si al cortar la pieza se ven separados",
-    "una sección oblicua al material: hasta 15° entre el tramo y la línea de los centros de cada rama se calcula con "
-    "la sección recta al tramo (error admitido ≈ 7 %); más, con la perpendicular al material",
-    "el reparto real entre las interfaces de un corte (plato y rueda loca) y entre los tornillos: cada interfaz se "
-    "calcula como si llevara ella sola todo el corte (salvo el momento a lo largo del eje de la junta, que va entero por "
-    "la salida en todos los casos, también el par de bloqueo de otra junta camino de la base: la rueda loca gira libre; "
-    "si los ejes no son paralelos, solo la componente a lo largo del eje de la junta) y los tornillos como sólido rígido",
-    "en `bloqueo_<junta>`, la reacción del tope (el conjunto no lo declara): el par añadido pasa entero por los cortes "
-    "del camino y constante por todas las secciones de sus piezas, cuando de verdad baja hasta cero en el tope. Se supone que "
-    "se traba la carga más lejana de la junta; si con otra de las declaradas no llega al mínimo, es una zona sin calcular; lo "
-    "que se traba donde el conjunto no declara ninguna carga no se mira",
-    "lo que cambia la sección en menos de 0,2 mm sin una esquina viva: las estaciones van entre cada dos cotas de los "
-    "vértices de la malla a lo largo del tramo, a 0,2 mm como poco, y a los dos lados de cada esquina viva",
-    "la concentración de tensiones se aplica a la tracción y a la flexión, con fórmulas de pieza plana y sacando el perfil "
-    "de la malla; en un agujero cuentan también el cortante y la torsión, el borde que tenga cerca y los agujeros de al lado. "
-    "En un escalón, una ranura o una esquina viva de una placa, lo que va de capa a capa a media hondura junto a la esquina "
-    "(la flexión a lo fino, el cortante y la torsión) se mira aparte con una ley sacada de un cálculo propio por elementos "
-    "finitos de placas en L, hombros y ranuras de 1,75 a 10 veces más anchas que gruesas (D-202). En una esquina viva se mira "
-    "desde cada una de sus dos tiras, con las secciones de través a ella; si no tiene ninguna, la esquina es una zona sin "
-    "calcular (D-292). Si la tira sigue al otro lado de lo ancho, en la esquina gira solo lo que lo ancho lleva "
-    "retorciéndose (D-294). En el plano de la placa, el "
-    "cortante y la torsión junto a un cambio de forma se toman sin concentrar. Un resalte en el grueso (un cubo, un saliente), "
-    "o una tira más fina que gruesa, no lleva esa fila. Salvo entre agujeros, dos cambios de forma cercanos no se suman",
-    "el cortante de una tira ancha cargada de frente se toma 1,5·V/A en toda ella: en sus cantos, a media hondura, es de 2,3 a "
-    "4,6 veces eso con 4 a 10 veces más ancha que gruesa (Saint-Venant); cerca de la carga, donde la flexión aún no manda, "
-    "puede quedarse corto",
-    "una carga declarada se toma como un punto, que entra por lo que tiene más cerca del material (en el centro de un agujero, "
-    "por todo su borde): lo que aprieta allí, no se mira",
-    "una esquina viva: en el papel su tensión no tiene límite; se da la que hay a media pared de ella (1 mm como poco), "
-    "y un redondeo pequeño se mira en el redondeo mismo, donde sale más: redondear una esquina puede bajar el coeficiente, "
-    "y quitarle el redondeo a una pieza no la arregla",
-    "lo que aguanta junto a una entalla el plástico impreso (capas, dirección de las líneas): se compara la tensión local "
-    "con el admisible de la ficha, sin probetas con agujeros ni escalones rotas con este proceso",
-    "el cortante en pared delgada se toma 3·V/A (aproximado) y la torsión de una cáscara abierta o con agujeros con "
-    "la piel más fina como grueso",
-    "el pandeo, la flecha, la fatiga, los golpes y las caídas; la fluencia más allá del factor de carga",
-    "la temperatura: el servo trabaja hasta 70 °C y el PLA se ablanda hacia los 57 °C",
-    "los componentes comprados por dentro (el servo, sus engranajes, su carcasa) y la rosca en ellos",
-    "la pieza que sale impresa: se calcula la del CAD con la cáscara uniforme de los ajustes de impresión (paredes, "
-    "tapas), sin el relleno ni las uniones entre líneas",
+    "the material properties are those of the manufacturer's datasheet (their test parts, not from this process or this "
+    "printer): until test parts printed like this are broken, nothing goes beyond “to review” (D-048)",
+    "the tightening of the screws: preload, tightening torque and loosening by creep of the plastic",
+    "the head of the screw going through the plate, what happens under it (the contact) and the inserts: the section next to "
+    "a screw is looked at from the edge of its head",
+    "a part with several branches is calculated as one compound section that stays plane (the branches joined by "
+    "material somewhere along the stretch); a branch that does not join load points (a stub, a fin) is not counted",
+    "which way each load goes: its path is followed inside the material to where the part is held, and it is cut straight across; "
+    "the area of the part that the path of no declared load goes through is not looked at, and if a piece of the path cannot be "
+    "cut straight across, the zone is left uncalculated (zones_not_calculated)",
+    "the two sides of an opening that is not round bend each on its own: this is bounded as a frame with two sides, without "
+    "the torsion that goes through them, and only if they are seen apart when the part is cut",
+    "a section oblique to the material: up to 15° between the stretch and the line of centers of each branch, it is calculated with "
+    "the section straight across the stretch (accepted error ≈ 7%); beyond that, with the one perpendicular to the material",
+    "the real sharing between the interfaces of a cut (output plate and idler) and between the screws: each interface is "
+    "calculated as if it carried the whole cut on its own (except the moment along the axis of the joint, which goes entirely through "
+    "the output in every case, also the stall torque of another joint on its way to the base: the idler turns freely; "
+    "if the axes are not parallel, only the component along the axis of the joint), and the screws as a rigid body",
+    "in `stall_<joint>`, the reaction of the stop (the assembly does not declare it): the added torque goes whole through the cuts "
+    "of the path and constant through every section of its parts, when in fact it goes down to zero at the stop. It is assumed that "
+    "what jams is the load farthest from the joint; if with another of the declared ones it does not reach the minimum, it is a zone "
+    "not calculated; something that jams where the assembly declares no load is not looked at",
+    "what changes the section in less than 0.2 mm without a sharp corner: the stations go between every two heights of the "
+    "mesh vertices along the stretch, at least 0.2 mm apart, and at both sides of each sharp corner",
+    "stress concentration is applied to tension and bending, with flat-part formulas and taking the profile "
+    "from the mesh; at a hole, the shear and the torsion, the edge it has nearby and the holes next to it also count. "
+    "At a step, a slot or a sharp corner of a plate, what goes from layer to layer at mid-depth next to the corner "
+    "(the bending in the thin direction, the shear and the torsion) is looked at separately with a law taken from our own finite "
+    "element calculation of L-shaped plates, shoulders and slots 1.75 to 10 times wider than thick (D-202). A sharp corner is looked "
+    "at from each of its two strips, with the sections straight across it; if it has none, the corner is a zone not "
+    "calculated (D-292). If the strip goes on at the other side of the wide part, only what the wide part carries by twisting turns "
+    "at the corner (D-294). In the plane of the plate, the "
+    "shear and the torsion next to a shape change are taken without concentration. A raised area in the thickness (a hub, a "
+    "protrusion), or a strip thinner than it is deep, does not have that row. Except between holes, two shape changes close to each "
+    "other are not added up",
+    "the shear of a wide strip loaded face-on is taken as 1.5·V/A over all of it: at its edges, at mid-depth, it is 2.3 to "
+    "4.6 times that when it is 4 to 10 times wider than thick (Saint-Venant); near the load, where bending does not govern yet, "
+    "it may fall short",
+    "a declared load is taken as a point, which enters through the material it has nearest (at the center of a hole, "
+    "through its whole edge): what presses there is not looked at",
+    "a sharp corner: on paper its stress has no limit; what is given is the stress at half a wall from it (1 mm at least), "
+    "and a small rounding is looked at on the rounding itself, where it comes out higher: rounding a corner may lower the safety "
+    "factor, and removing the rounding from a part does not fix it",
+    "what the printed plastic holds next to a notch (layers, direction of the lines): the local stress is compared "
+    "with the allowable of the datasheet, without test parts with holes or steps broken with this process",
+    "the shear in a thin wall is taken as 3·V/A (approximate), and the torsion of a shell that is open or has holes, with "
+    "the thinnest skin as its thickness",
+    "buckling, deflection, fatigue, impacts and drops; creep beyond the load factor",
+    "the temperature: the servo works up to 70 °C and PLA softens at about 57 °C",
+    "the inside of the bought components (the servo, its gears, its housing) and the thread in them",
+    "the part that comes out printed: what is calculated is the CAD part with the uniform shell of the print settings (walls, "
+    "top and bottom), without the infill or the bonds between lines",
 ]
 
 
@@ -68,7 +69,7 @@ def herramientas() -> list:
     out = _herramientas()
     for nombre in ("shapely",):
         try:
-            out.append({"nombre": nombre, "version": md.version(nombre)})
+            out.append({"name": nombre, "version": md.version(nombre)})
         except md.PackageNotFoundError:
             pass
     return out
@@ -76,98 +77,98 @@ def herramientas() -> list:
 
 def umbrales(pet, ctx) -> dict:
     from . import operacion as O
-    coef = ({"valor": pet.coeficiente_min, "unidad": "×", "origen": "peticion",
-             "detalle_origen": "coeficiente_min de la petición: admisible ya rebajado / solicitación"}
+    coef = ({"value": pet.coeficiente_min, "unit": "×", "origin": "request",
+             "origin_detail": "min_safety_factor of the request: allowable, already reduced / demand"}
             if pet.coeficiente_min is not None else
-            {"valor": O.COEFICIENTE_MIN, "unidad": "×", "origen": "propuesta",
-             "detalle_origen": "propuesta: 1 sobre el admisible ya rebajado por el factor de carga"})
-    paso = ({"valor": pet.paso_seccion_mm, "unidad": "mm", "origen": "peticion",
-             "detalle_origen": "paso_seccion_mm de la petición: distancia entre estaciones"}
+            {"value": O.COEFICIENTE_MIN, "unit": "×", "origin": "proposal",
+             "origin_detail": "proposal: 1 on the allowable already reduced by the load factor"})
+    paso = ({"value": pet.paso_seccion_mm, "unit": "mm", "origin": "request",
+             "origin_detail": "section_step_mm of the request: distance between stations"}
             if pet.paso_seccion_mm is not None else
-            {"valor": O.PASO_SECCION_MM, "unidad": "mm", "origen": "decision_herramienta",
-             "detalle_origen": "distancia entre estaciones de serie"})
+            {"value": O.PASO_SECCION_MM, "unit": "mm", "origin": "tool_decision",
+             "origin_detail": "default distance between stations"})
     return {
-        "coeficiente_min": coef,
-        "paso_seccion_mm": paso,
-        "factor_carga_breve": {"valor": MA.FACTOR_CARGA["breve"], "unidad": "×", "origen": "propuesta",
-                               "detalle_origen": "Ticona, Designing With Plastic, tabla 7.01: extremo bajo de "
-                                                 "«intermitente, fallo no crítico» (25–50 %)"},
-        "factor_carga_mantenida": {"valor": MA.FACTOR_CARGA["mantenida"], "unidad": "×", "origen": "propuesta",
-                                   "detalle_origen": "Ticona, Designing With Plastic, tabla 7.01: extremo bajo de "
-                                                     "«continua, fallo no crítico» (10–25 %)"},
-        "z_sobre_xy_max": {"valor": MA.Z_SOBRE_XY_MAX, "unidad": "×", "origen": "propuesta",
-                           "detalle_origen": "Z* = min(Z, 0,5·XY): las fichas dan Z/XY entre 0,33 y 0,90 según "
-                                             "filamento y máquina; sin probeta propia, 0,5 como mucho"},
-        "rm_tornillo_mpa": {"valor": MA.RM_ACERO_MPA, "unidad": "MPa", "origen": "propuesta",
-                            "detalle_origen": "SUPUESTO: clase 4.8 (el conjunto no declara la clase del tornillo)"},
-        "re_tornillo_mpa": {"valor": MA.RE_ACERO_MPA, "unidad": "MPa", "origen": "fuente",
-                            "detalle_origen": "límite elástico de la clase 4.8 supuesta = 0,8 × Rm (ISO 898-1: el «8» "
-                                              "de la designación): el tornillo se mira contra él, tracción Re·As y "
-                                              "cizalla 0,6·Re·As"},
-        "cizalla_sobre_rm": {"valor": MA.CIZALLA_SOBRE_RM, "unidad": "×", "origen": "propuesta",
-                             "detalle_origen": "NASA RP-1228, Fastener Design Manual (1990), p. 21: cizalla última del "
-                                               "acero al carbono = 0,6 × tracción última; aquí, 0,6 × Re (propuesta)"},
-        "admisible_oblicuo": {"valor": "Tsai-Hill", "unidad": "", "origen": "propuesta",
-                              "detalle_origen": "1/adm² = c⁴/X² + s⁴/Z² + s²c²·(1/S² − 1/X²) con X = XY, Z = Z*, "
-                                                "S = Z*/√3, s = nz, c² = 1 − nz²; × factor de carga"},
-        "criterio_seccion": {"valor": "σ–τ", "unidad": "", "origen": "propuesta",
-                             "detalle_origen": "coeficiente = 1/√((σ/adm_σ)² + (τ/adm_τ)²), adm_σ el oblicuo a lo largo "
-                                               "del tramo y adm_τ = Z*·factor/√3 siempre (el cortante contra la unión "
-                                               "entre capas, del lado seguro)"},
-        "cortante_cascara": {"valor": 3.0, "unidad": "× V/A", "origen": "propuesta",
-                             "detalle_origen": "en cáscara τ = 3·V/A (pared delgada, aproximado); maciza 1,5·V/A"},
-        "borde_regla": {"valor": 1.5, "unidad": "× d", "origen": "fuente",
-                        "detalle_origen": "NASA RP-1228 p. 21: distancia al borde nunca menor que 1,5·D desde el centro "
-                                          "del agujero; por debajo, no aguanta por regla"},
-        "borde_a_mirar": {"valor": 3.0, "unidad": "× d", "origen": "propuesta",
-                          "detalle_origen": "en impreso el agujero cerca del borde rompe antes: por debajo de 3·d, a "
-                                            "mirar"},
-        "equilibrio": {"valor": O.EQUILIBRIO, "unidad": "relativa", "origen": "decision_herramienta",
-                       "detalle_origen": "|ΣF| y |ΣM| de las cargas de una pieza frente a la mayor fuerza o momento: "
-                                         "por encima, la pieza no se comprueba en ese caso"},
-        "cotejo_mm": {"valor": O.COTEJO_MM, "unidad": "mm", "origen": "decision_herramienta",
-                      "detalle_origen": "el centro de las uniones de cada corte con la cinemática propia frente al "
-                                        "punto_mm del fichero de cargas"},
-        "area_min_seccion_mm2": {"valor": O.AREA_MIN_MM2, "unidad": "mm²", "origen": "decision_herramienta",
-                                 "detalle_origen": "una estación con menos sección maciza que una línea de extrusión "
-                                                   "(0,4 × 0,2 mm) no es una sección que falla: el tramo se sale del "
-                                                   "material; no se calcula y queda a mirar "
-                                                   "(`tramo_fuera_del_material`)"},
-        "concentracion": {"valor": "fórmulas de placa", "unidad": "", "origen": "fuente",
-                          "detalle_origen": "agujero y escalón con radio: Pilkey, Formulas for Stress, Strain, and Structural "
-                                            "Matrices (2005), 0 ≤ d/W ≤ 1 y 0,1 ≤ h/r ≤ 20; campo del agujero: Kirsch (1898); "
-                                            "entalla: Noda, Takase y Monda (1996), error ≤ 7 %. Contrastadas con un cálculo "
-                                            "plano: de −6 % a +26 %; agujero con cortante, de −12 % a +41 %; ranura viva, "
-                                            "hasta +55 % (D-170)"},
-        "concentracion_hueco": {"valor": "elipse equivalente", "unidad": "", "origen": "fuente",
-                                "detalle_origen": "hueco alargado, descentrado y ojo con pasador: Pilkey (2005), 0,5 ≤ a/b ≤ 10; "
-                                                  "fuera de ahí, zona sin calcular. Contra un cálculo plano: alargado, de −3 % a "
-                                                  "+6 %; ventana de esquinas redondas, de −2 % a +22 %; junto al borde, de 0 a "
-                                                  "+35 %; con otro agujero al lado, de −1 % a +28 % (D-196)"},
-        "distancia_esquina_viva_mm": {"valor": CO.VIVA_MIN_MM, "unidad": "mm", "origen": "propuesta",
-                                      "detalle_origen": "la tensión junto a una esquina viva se da a media pared de ella, "
-                                                        "esto como poco (D-151, D-171): la de una entalla de radio 8 veces "
-                                                        "esa distancia (Creager y Paris, 1967)"},
-        "separa_estaciones_mm": {"valor": O.SEPARA_MM, "unidad": "mm", "origen": "decision_herramienta",
-                                 "detalle_origen": "entre dos estaciones de una curva, esto como poco: media línea impresa "
-                                                   "(0,4 mm). Con 0,05 los coeficientes cambian un 0,3 % como mucho"},
-        "agrupa_mm": {"valor": O.AGRUPA_MM, "unidad": "mm", "origen": "decision_herramienta",
-                      "detalle_origen": "dos caras de una estación a menos de esto, unidas por material a menos de "
-                                        "esto del plano, son una sola rama (las separa un agujero)"},
+        "min_safety_factor": coef,
+        "section_step_mm": paso,
+        "short_term_load_factor": {"value": MA.FACTOR_CARGA["short_term"], "unit": "×", "origin": "proposal",
+                               "origin_detail": "Ticona, Designing With Plastic, table 7.01: low end of "
+                                                 "“intermittent, non-critical failure” (25–50%)"},
+        "sustained_load_factor": {"value": MA.FACTOR_CARGA["sustained"], "unit": "×", "origin": "proposal",
+                                   "origin_detail": "Ticona, Designing With Plastic, table 7.01: low end of "
+                                                     "“continuous, non-critical failure” (10–25%)"},
+        "max_z_to_xy": {"value": MA.Z_SOBRE_XY_MAX, "unit": "×", "origin": "proposal",
+                           "origin_detail": "Z* = min(Z, 0.5·XY): the datasheets give Z/XY between 0.33 and 0.90 "
+                                             "depending on filament and machine; without our own test part, 0.5 at most"},
+        "screw_tensile_strength_mpa": {"value": MA.RM_ACERO_MPA, "unit": "MPa", "origin": "proposal",
+                            "origin_detail": "ASSUMED: class 4.8 (the assembly does not declare the class of the screw)"},
+        "screw_yield_strength_mpa": {"value": MA.RE_ACERO_MPA, "unit": "MPa", "origin": "source",
+                            "origin_detail": "yield strength of the assumed class 4.8 = 0.8 × Rm (ISO 898-1: the “8” "
+                                              "of the designation): the screw is checked against it, tension Re·As and "
+                                              "shear 0.6·Re·As"},
+        "shear_to_tensile_ratio": {"value": MA.CIZALLA_SOBRE_RM, "unit": "×", "origin": "proposal",
+                             "origin_detail": "NASA RP-1228, Fastener Design Manual (1990), p. 21: ultimate shear of "
+                                               "carbon steel = 0.6 × ultimate tension; here, 0.6 × Re (proposal)"},
+        "oblique_allowable": {"value": "Tsai-Hill", "unit": "", "origin": "proposal",
+                              "origin_detail": "1/adm² = c⁴/X² + s⁴/Z² + s²c²·(1/S² − 1/X²) with X = XY, Z = Z*, "
+                                                "S = Z*/√3, s = nz, c² = 1 − nz²; × load factor"},
+        "section_criterion": {"value": "σ–τ", "unit": "", "origin": "proposal",
+                             "origin_detail": "safety factor = 1/√((σ/adm_σ)² + (τ/adm_τ)²), adm_σ the oblique one along "
+                                               "the stretch and adm_τ = Z*·factor/√3 always (the shear against the bond "
+                                               "between layers, on the safe side)"},
+        "shell_shear": {"value": 3.0, "unit": "× V/A", "origin": "proposal",
+                             "origin_detail": "in a shell τ = 3·V/A (thin wall, approximate); solid, 1.5·V/A"},
+        "edge_rule": {"value": 1.5, "unit": "× d", "origin": "source",
+                        "origin_detail": "NASA RP-1228 p. 21: edge distance never less than 1.5·D from the center "
+                                          "of the hole; below that, it does not hold, by rule"},
+        "edge_to_review": {"value": 3.0, "unit": "× d", "origin": "proposal",
+                          "origin_detail": "in a printed part, a hole near the edge breaks sooner: below 3·d, to "
+                                            "review"},
+        "equilibrium": {"value": O.EQUILIBRIO, "unit": "relative", "origin": "tool_decision",
+                       "origin_detail": "|ΣF| and |ΣM| of the loads of a part against the largest force or moment: "
+                                         "above it, the part is not checked in that case"},
+        "cross_check_mm": {"value": O.COTEJO_MM, "unit": "mm", "origin": "tool_decision",
+                      "origin_detail": "the center of the connections of each cut, with our own kinematics, against "
+                                        "point_mm of the loads file"},
+        "min_section_area_mm2": {"value": O.AREA_MIN_MM2, "unit": "mm²", "origin": "tool_decision",
+                                 "origin_detail": "a station with less solid section than one extrusion line "
+                                                   "(0.4 × 0.2 mm) is not a section that fails: the stretch leaves the "
+                                                   "material; it is not calculated and is left to review "
+                                                   "(`stretch_outside_material`)"},
+        "stress_concentration": {"value": "plate formulas", "unit": "", "origin": "source",
+                          "origin_detail": "hole, and step with radius: Pilkey, Formulas for Stress, Strain, and Structural "
+                                            "Matrices (2005), 0 ≤ d/W ≤ 1 and 0.1 ≤ h/r ≤ 20; field of the hole: Kirsch (1898); "
+                                            "notch: Noda, Takase and Monda (1996), error ≤ 7%. Checked against a plane "
+                                            "calculation: from −6% to +26%; hole with shear, from −12% to +41%; sharp slot, "
+                                            "up to +55% (D-170)"},
+        "gap_stress_concentration": {"value": "equivalent ellipse", "unit": "", "origin": "source",
+                                "origin_detail": "long opening, off-center opening and eye with a pin: Pilkey (2005), 0.5 ≤ a/b ≤ 10; "
+                                                  "outside that, zone not calculated. Against a plane calculation: long, from −3% to "
+                                                  "+6%; window with round corners, from −2% to +22%; next to the edge, from 0 to "
+                                                  "+35%; with another hole next to it, from −1% to +28% (D-196)"},
+        "sharp_corner_distance_mm": {"value": CO.VIVA_MIN_MM, "unit": "mm", "origin": "proposal",
+                                      "origin_detail": "the stress next to a sharp corner is given at half a wall from it, "
+                                                        "this at least (D-151, D-171): that of a notch with a radius 8 times "
+                                                        "that distance (Creager and Paris, 1967)"},
+        "station_spacing_mm": {"value": O.SEPARA_MM, "unit": "mm", "origin": "tool_decision",
+                                 "origin_detail": "between two stations of a curve, this at least: half a printed line "
+                                                   "(0.4 mm). With 0.05 the safety factors change by 0.3% at most"},
+        "group_within_mm": {"value": O.AGRUPA_MM, "unit": "mm", "origin": "tool_decision",
+                      "origin_detail": "two faces of a station closer than this, joined by material closer than "
+                                        "this to the plane, are a single branch (a hole separates them)"},
     }
 
 
 def alcance(medido: dict | None) -> dict:
     if medido is None:
-        return {"medido_sobre": "nada: la petición se paró antes de calcular (el conjunto, lo que nombra, sus medidas, "
-                                "las cargas, los materiales o las impresiones)",
-                "no_cubre": ["el conjunto entero: no se llegó a calcular", *NO_CUBRE]}
-    return {"medido_sobre": f"{medido['casos']} casos del fichero de cargas, {medido['cortes']} cortes con fuerzas, "
-                            f"{medido['tornillos']} tornillos y {medido['piezas']} piezas impresas con "
-                            f"{medido['estaciones']} estaciones por caso en total (fórmulas de unión y de viga sobre "
-                            "el sólido del CAD, con la concentración de sus agujeros, escalones y esquinas, y la cáscara "
-                            "de los ajustes de impresión)",
-            "no_cubre": list(NO_CUBRE) + list(medido.get("no_cubre", []))}
+        return {"measured_on": "nothing: the request stopped before calculating (the assembly, what it names, its "
+                                "measurements, the loads, the materials or the prints)",
+                "does_not_cover": ["the whole assembly: nothing was calculated", *NO_CUBRE]}
+    return {"measured_on": f"cases of the loads file: {medido['cases']}; cuts with forces: {medido['cuts']}; "
+                            f"screws: {medido['screws']}; printed parts: {medido['parts']}, with "
+                            f"{medido['stations']} stations per case in all (connection and beam formulas on "
+                            "the CAD solid, with the concentration of its holes, steps and corners, and the shell "
+                            "of the print settings)",
+            "does_not_cover": list(NO_CUBRE) + list(medido.get("does_not_cover", []))}
 
 
 __all__ = ["herramientas", "umbrales", "alcance", "NO_CUBRE", "_num"]

@@ -4,7 +4,7 @@
 El bloque derecho tiene un escalón: su cara va en x = 0,38 de y = 0 a y = 7 y en x = 0,20 de y = 7 a y = 10. El ancho
 medio del hueco (0,326 mm) pasa del mínimo de hueco y el mínimo (0,20) no: es lo que debe decidir.
 
-Uso: python test_parts/hueco_0_38_tramo_0_20.py --salida DIR"""
+Uso: python test_parts/hueco_0_38_tramo_0_20.py --output DIR"""
 
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ TRAMO = 3.0
 ALTO = 3.0
 
 FICHA = {
-    "nombre": "hueco_0_38_tramo_0_20",
-    "que_prueba": "Un hueco de 0,38 mm con un tramo de 0,20 mm de 3 mm de largo: manda el ancho mínimo, no el medio.",
-    "cotas": {"hueco_min_mm": ESTRECHO, "ancho_resto_mm": ANCHO, "largo_tramo_mm": TRAMO, "largo_hueco_mm": LARGO,
-              "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
-    "caso": "hueco-0-38-con-tramo-0-20",
+    "name": "hueco_0_38_tramo_0_20",
+    "what_it_tests": "A 0.38 mm gap with a 0.20 mm stretch 3 mm long: the minimum width counts, not the average.",
+    "upper_bounds": {"min_gap_mm": ESTRECHO, "ancho_resto_mm": ANCHO, "largo_tramo_mm": TRAMO, "largo_hueco_mm": LARGO,
+              "height_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
+    "case": "hueco-0-38-con-tramo-0-20",
 }
 
 

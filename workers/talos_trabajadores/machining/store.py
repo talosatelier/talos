@@ -28,7 +28,7 @@ LONGEST = 48                                                        # of the 64 
 
 
 def save(plan: dict, files: dict, project) -> dict:
-    """Puts the id, the date and the sheets, and leaves the folder. {"id", "apartada": name the one before has now, or None}"""
+    """Puts the id, the date and the sheets, and leaves the folder. {"id", "set_aside": name the one before has now, or None}"""
     project = Path(project).resolve()
     for name in files:
         path = PurePosixPath(name)
@@ -39,7 +39,7 @@ def save(plan: dict, files: dict, project) -> dict:
     with D.nueva(project, FOLDER, MARK) as (everything, hidden):
         for name, data in files.items():
             _write(hidden / name, data)
-        with D.turno(everything, TURN_S, "Otro plan de este proyecto se está guardando y no acaba: prueba otra vez."):
+        with D.turno(everything, TURN_S, "Another plan of this project is being saved and does not end: try again."):
             ident = _free(everything, _base(plan), who)
             whole = {**plan, "id": ident, "made_at": made}
             _write(hidden / "plan.json", _text(whole))
@@ -48,7 +48,7 @@ def save(plan: dict, files: dict, project) -> dict:
             _sign(hidden, {"format": FORMAT, "id": ident, "made_at": made, "of": who})
             D.ya_no_se_para()                                       # from here on only names change
             aside = _put(hidden, everything / ident)
-    return {"id": ident, "apartada": aside}
+    return {"id": ident, "set_aside": aside}
 
 
 def _put(hidden: Path, place: Path) -> str | None:
@@ -164,6 +164,6 @@ def preview(inspected: dict, solid: bytes, folder) -> dict:
         _write(folder / "part.stl", solid)
         _write(folder / "inspect.json", _text(inspected))
     except OSError:
-        raise fail("sin_permiso", "The folder of the preview cannot be written.",
+        raise fail("no_permission", "The folder of the preview cannot be written.",
                    "No se puede escribir en la carpeta de la vista previa.") from None
     return {"id": "preview"}

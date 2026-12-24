@@ -1,6 +1,6 @@
-//! El recibo en corto (`talos-recibo-corto/1`, D-098): lo que decide, entero; lo demás, dicho y a petición.
+//! El recibo en corto (`talos-short-receipt/1`, D-098): lo que decide, entero; lo demás, dicho y a petición.
 //!
-//! Un solo recorte para todas las órdenes, guiado por el `corto` de cada declaración (`contracts/orden.schema.json`).
+//! Un solo recorte para todas las órdenes, guiado por el `corto` de cada declaración (`contracts/command.schema.json`).
 //! La declaración dice lo que **sale**, no lo que se queda: un campo que nadie ha nombrado va entero. Nada sale sin
 //! quedar apuntado en `al_detalle`, y lo que lleve dentro un veredicto que no es «pasa» no sale aunque la declaración
 //! lo mande. El recibo de verdad no se toca: esto es una lectura suya.
@@ -12,19 +12,19 @@ use serde_json::{json, Map, Value};
 
 use crate::declaracion::Orden;
 
-pub const FORMATO_CORTO: &str = "talos-recibo-corto/1";
-pub const FORMATO_DETALLE: &str = "talos-recibo-detalle/1";
+pub const FORMATO_CORTO: &str = "talos-short-receipt/1";
+pub const FORMATO_DETALLE: &str = "talos-receipt-detail/1";
 /// Lo que se pide para tener el recibo entero.
-pub const TODO: &str = "todo";
+pub const TODO: &str = "all";
 /// Una lista o un objeto que ocupa esto o menos se queda: decir que falta costaría lo mismo.
 const CABE: usize = 60;
 /// Lo que sale de todo recibo, sea de la orden que sea.
-const COMUN: [&str; 3] = ["contexto", "entradas", "herramientas"];
+const COMUN: [&str; 3] = ["context", "inputs", "tools"];
 /// Un valor igual a uno de estos dentro de una parte la deja en el corto.
-const NO_ES_PASA: [&str; 4] = ["a_mirar", "falla", "no_evaluable", "rechazado"];
+const NO_ES_PASA: [&str; 4] = ["to_review", "fails", "not_evaluable", "rejected"];
 pub const COMO_PEDIR: &str =
-    "Cada nombre de al_detalle es una parte del recibo entero que aquí no está entera. Por MCP: estado con este \
-     id_trabajo y «detalle» con esos nombres (uno o varios), o «todo».";
+    "Each name in to_detail is a part of the whole receipt that is not whole here. Through MCP: status with this \
+     job_id and `detail` with those names (one or several), or `all`.";
 
 /// El `corto` de una declaración. Las rutas van con puntos, dentro de `datos`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,17 +32,21 @@ pub const COMO_PEDIR: &str =
 pub struct Recorte {
     /// Campos de `datos` que nunca dicen si algo va mal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(rename = "to_detail")]
     pub al_detalle: Vec<String>,
     /// Listas de las que salen las filas que pasan.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(rename = "rows")]
     pub filas: BTreeMap<String, Filas>,
-    /// Código del recibo, o un texto que salga en lo que se queda (el `tipo` de algo a mirar…) → los umbrales que lo
+    /// Código del recibo, o un texto que salga en lo que se queda (el `type` de algo a mirar…) → los umbrales que lo
     /// decidieron (`holgura_*`: los que empiezan así). Un umbral cuyo nombre sale tal cual en lo que se queda va sin
     /// apuntarlo.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(rename = "thresholds")]
     pub umbrales: BTreeMap<String, Vec<String>>,
     /// Argumento opcional que mueve el veredicto sin ser lo que se comprueba → lo que vale si nadie lo pide (D-120).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(rename = "yardstick")]
     pub vara: BTreeMap<String, Vara>,
 }
 
@@ -50,9 +54,11 @@ pub struct Recorte {
 #[serde(deny_unknown_fields)]
 pub struct Vara {
     /// Un número (el del umbral del mismo nombre) o, en una frase, de dónde sale.
+    #[serde(rename = "default")]
     pub de_serie: Value,
     /// La parte de `datos` que dice qué se pidió, si no basta con su valor: con lo pedido, no sale al detalle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "at")]
     pub en: Option<String>,
 }
 
@@ -60,14 +66,18 @@ pub struct Vara {
 #[serde(deny_unknown_fields)]
 pub struct Filas {
     /// Una fila sale si cumple alguna de estas condiciones.
+    #[serde(rename = "passes_if")]
     pub pasa_si: Vec<PasaSi>,
     /// Qué tienen en común las que salen, en una frase.
+    #[serde(rename = "because")]
     pub porque: String,
     /// Los campos que se dejan de cada una de las que salen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(rename = "condensed")]
     pub en_breve: Vec<String>,
     /// De las que salen, cuál va más justa.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "tightest")]
     pub mas_justa: Option<MasJusta>,
 }
 
@@ -75,8 +85,10 @@ pub struct Filas {
 #[serde(deny_unknown_fields)]
 pub struct MasJusta {
     /// El número que se compara: gana el menor.
+    #[serde(rename = "field")]
     pub campo: String,
     /// Los campos que se dejan de ella.
+    #[serde(rename = "keep")]
     pub deja: Vec<String>,
 }
 
@@ -86,9 +98,11 @@ pub struct MasJusta {
 pub struct PasaSi {
     /// La fila cumple este esquema JSON.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "schema")]
     pub esquema: Option<Value>,
     /// Cada campo de la fila es un número no menor que ese umbral del mismo recibo.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(rename = "at_least")]
     pub al_menos: BTreeMap<String, String>,
 }
 
@@ -102,7 +116,7 @@ impl Recorte {
                 || obligatorios.is_some_and(|o| o.iter().any(|x| x == argumento))
             {
                 return Err(format!(
-                    "corto: «{argumento}» de vara no es un argumento opcional de la orden"
+                    "short: `{argumento}` in yardstick is not an optional argument of the command"
                 ));
             }
         }
@@ -116,18 +130,18 @@ impl Recorte {
             let campo = ruta.split('.').next().unwrap_or_default();
             if datos["properties"].get(campo).is_none() {
                 return Err(format!(
-                    "corto: «{ruta}» no empieza por un campo declarado en datos"
+                    "short: `{ruta}` does not start with a field declared in data"
                 ));
             }
         }
         for (ruta, f) in &self.filas {
             for c in &f.pasa_si {
                 if c.esquema.is_none() && c.al_menos.is_empty() {
-                    return Err(format!("corto: una condición de «{ruta}» no pide nada"));
+                    return Err(format!("short: a condition of `{ruta}` asks for nothing"));
                 }
                 if let Some(e) = &c.esquema {
                     jsonschema::validator_for(e).map_err(|e| {
-                        format!("corto: un esquema de «{ruta}» no es un esquema JSON válido: {e}")
+                        format!("short: a schema of `{ruta}` is not a valid JSON schema: {e}")
                     })?;
                 }
             }
@@ -175,10 +189,9 @@ struct AlDetalle(BTreeMap<String, (usize, usize)>);
 
 impl AlDetalle {
     fn a_json(&self) -> Value {
-        let partes = self
-            .0
-            .iter()
-            .map(|(parte, (faltan, de))| (parte.clone(), json!({ "faltan": faltan, "de": de })));
+        let partes = self.0.iter().map(|(parte, (faltan, de))| {
+            (parte.clone(), json!({ "missing": faltan, "total": de }))
+        });
         Value::Object(partes.collect())
     }
 }
@@ -211,15 +224,15 @@ fn sacar(datos: &mut Value, entero: &Value, ruta: &str, fuera: &mut AlDetalle) {
         }
         fuera
             .0
-            .insert(format!("datos.{ruta}"), (cuantos(v), cuantos(v)));
+            .insert(format!("data.{ruta}"), (cuantos(v), cuantos(v)));
     } else {
         // Un valor suelto se cuenta en lo que lo lleva: nombrarlos uno a uno ocuparía más que ellos.
         let (nombre, de) = match ruta.rsplit_once('.') {
             Some((p, _)) => (
-                format!("datos.{p}"),
+                format!("data.{p}"),
                 cuantos(p.split('.').fold(entero, |v, k| &v[k])),
             ),
-            None => ("datos".to_string(), cuantos(entero)),
+            None => ("data".to_string(), cuantos(entero)),
         };
         fuera.0.entry(nombre).or_insert((0, de)).0 += 1;
     }
@@ -251,23 +264,23 @@ fn sin_las_que_pasan(
     let Some(lista) = m[campo].as_array() else {
         return;
     };
-    let condiciones: Vec<_> =
-        f.pasa_si
-            .iter()
-            .map(|c| {
-                let esquema = c.esquema.as_ref().map(|e| {
-                    jsonschema::validator_for(e).expect("se comprobó al leer la declaración")
-                });
-                (esquema, &c.al_menos)
-            })
-            .collect();
+    let condiciones: Vec<_> = f
+        .pasa_si
+        .iter()
+        .map(|c| {
+            let esquema = c.esquema.as_ref().map(|e| {
+                jsonschema::validator_for(e).expect("it was checked when the declaration was read")
+            });
+            (esquema, &c.al_menos)
+        })
+        .collect();
     let pasa = |fila: &Value| {
         !lleva_algo_que_mirar(fila)
             && condiciones.iter().any(|(esquema, al_menos)| {
                 esquema.as_ref().is_none_or(|e| e.is_valid(fila))
                     && al_menos.iter().all(|(campo, umbral)| {
                         let medido = fila[campo.as_str()].as_f64();
-                        let pedido = umbrales[umbral.as_str()]["valor"].as_f64();
+                        let pedido = umbrales[umbral.as_str()]["value"].as_f64();
                         medido.zip(pedido).is_some_and(|(m, p)| m >= p)
                     })
             })
@@ -278,9 +291,9 @@ fn sin_las_que_pasan(
     }
     let cuenta = (pasan.len(), lista.len());
     let mut corta =
-        json!({ "filas": quedan, "al_detalle": cuenta.0, "de": cuenta.1, "porque": f.porque });
+        json!({ "rows": quedan, "to_detail": cuenta.0, "total": cuenta.1, "because": f.porque });
     if !f.en_breve.is_empty() {
-        corta["en_breve"] = pasan.iter().map(|fila| dejar(fila, &f.en_breve)).collect();
+        corta["condensed"] = pasan.iter().map(|fila| dejar(fila, &f.en_breve)).collect();
     }
     if let Some(j) = &f.mas_justa {
         let numero = |fila: &Value| fila[j.campo.as_str()].as_f64();
@@ -290,27 +303,27 @@ fn sin_las_que_pasan(
             .min_by(|a, b| {
                 numero(a)
                     .partial_cmp(&numero(b))
-                    .expect("un JSON no lleva NaN")
+                    .expect("a JSON carries no NaN")
             });
         if let Some(fila) = justa {
-            corta["mas_justa"] = dejar(fila, &j.deja);
+            corta["tightest"] = dejar(fila, &j.deja);
         }
     }
     if largo(&corta) < largo(&m[campo]) {
-        fuera.0.insert(format!("datos.{ruta}"), cuenta);
+        fuera.0.insert(format!("data.{ruta}"), cuenta);
         m.insert(campo.to_string(), corta);
     }
 }
 
 /// El `corto` de la declaración, si es la de la versión del recibo: con otra no se sabe qué dice cada campo.
 fn recorte_de<'a>(recibo: &Value, orden: Option<&'a Orden>) -> Option<(&'a Orden, &'a Recorte)> {
-    let orden = orden.filter(|o| recibo["version_orden"] == o.declaracion.version.as_str())?;
+    let orden = orden.filter(|o| recibo["command_version"] == o.declaracion.version.as_str())?;
     Some((orden, orden.declaracion.corto.as_ref()?))
 }
 
 /// Lo que se pidió distinto de lo de serie, y mueve el veredicto: `{argumento, valor, de_serie, en}` por cada argumento de
-/// la `vara` de la declaración (D-120). Se lee del recibo: el umbral del mismo nombre con origen `peticion`, el fichero que
-/// llegó con su papel o, si no es ninguna de las dos cosas, la parte de `datos` que lo dice. `valor` falta en ese último
+/// la `vara` de la declaración (D-120). Se lee del recibo: el umbral del mismo nombre con origen `request`, el fichero que
+/// llegó con su papel o, si no es ninguna de las dos cosas, la parte de `datos` que lo dice. `value` falta en ese último
 /// caso; `en`, si no hay más que ver.
 pub fn no_de_serie(recibo: &Value, orden: &Orden) -> Vec<Value> {
     let Some((orden, recorte)) = recorte_de(recibo, Some(orden)) else {
@@ -318,42 +331,42 @@ pub fn no_de_serie(recibo: &Value, orden: &Orden) -> Vec<Value> {
     };
     let campos = orden.campos();
     let pedido = |argumento: &str, v: &Vara| -> Option<Value> {
-        let mut dicho = json!({ "argumento": argumento });
+        let mut dicho = json!({ "argument": argumento });
         let papel = campos
             .iter()
             .find(|c| c.nombre == argumento)
             .and_then(|c| c.papel);
-        let umbral = &recibo["umbrales"][argumento];
+        let umbral = &recibo["thresholds"][argumento];
         if let Some(papel) = papel {
-            let rutas: Vec<&Value> = recibo["entradas"]
+            let rutas: Vec<&Value> = recibo["inputs"]
                 .as_array()
                 .map_or(&[][..], Vec::as_slice)
                 .iter()
-                .filter(|e| e["papel"] == papel)
-                .map(|e| &e["ruta"])
+                .filter(|e| e["role"] == papel)
+                .map(|e| &e["path"])
                 .collect();
-            dicho["valor"] = match rutas[..] {
+            dicho["value"] = match rutas[..] {
                 [] => return None,
                 [una] => una.clone(),
                 _ => json!(rutas),
             };
         } else if umbral.is_object() {
-            let igual = umbral["valor"] == v.de_serie
-                || umbral["valor"].as_f64().is_some()
-                    && umbral["valor"].as_f64() == v.de_serie.as_f64();
-            if umbral["origen"] != "peticion" || igual {
+            let igual = umbral["value"] == v.de_serie
+                || umbral["value"].as_f64().is_some()
+                    && umbral["value"].as_f64() == v.de_serie.as_f64();
+            if umbral["origin"] != "request" || igual {
                 return None;
             }
-            dicho["valor"] = umbral["valor"].clone();
+            dicho["value"] = umbral["value"].clone();
         } else {
-            let hay = recibo["datos"].pointer(&format!("/{}", v.en.as_ref()?.replace('.', "/")))?;
+            let hay = recibo["data"].pointer(&format!("/{}", v.en.as_ref()?.replace('.', "/")))?;
             if hay.is_null() || cuantos(hay) == 0 {
                 return None;
             }
         }
-        dicho["de_serie"] = v.de_serie.clone();
+        dicho["default"] = v.de_serie.clone();
         if let Some(en) = &v.en {
-            dicho["en"] = format!("datos.{en}").into();
+            dicho["at"] = format!("data.{en}").into();
         }
         Some(dicho)
     };
@@ -372,18 +385,18 @@ pub fn en_corto(recibo: &Value, orden: Option<&Orden>, guardado: Value) -> Value
     let nada = Recorte::default();
     let recorte = recorte_de(recibo, orden).map_or(&nada, |(_, r)| r);
     let movida = orden.map(|o| no_de_serie(recibo, o)).unwrap_or_default();
-    let suyo = |ruta: &str| movida.iter().any(|m| m["en"] == format!("datos.{ruta}"));
+    let suyo = |ruta: &str| movida.iter().any(|m| m["at"] == format!("data.{ruta}"));
     for ruta in recorte.al_detalle.iter().filter(|r| !suyo(r)) {
-        sacar(&mut c["datos"], &recibo["datos"], ruta, &mut fuera);
+        sacar(&mut c["data"], &recibo["data"], ruta, &mut fuera);
     }
     for (ruta, f) in &recorte.filas {
-        sin_las_que_pasan(&mut c["datos"], ruta, f, &recibo["umbrales"], &mut fuera);
+        sin_las_que_pasan(&mut c["data"], ruta, f, &recibo["thresholds"], &mut fuera);
     }
     // Los umbrales que decidieron: los del código, los de cada cosa que se queda y los que se nombran en ella. Y
     // siempre los que cambió quien pide: mover la vara decide.
     let mut dichos = BTreeSet::new();
-    textos(&c["datos"], &mut dichos);
-    dichos.extend(recibo["codigo"].as_str());
+    textos(&c["data"], &mut dichos);
+    dichos.extend(recibo["code"].as_str());
     let deciden: BTreeSet<&str> = dichos
         .iter()
         .filter_map(|t| recorte.umbrales.get(*t))
@@ -397,19 +410,23 @@ pub fn en_corto(recibo: &Value, orden: Option<&Orden>, guardado: Value) -> Value
                 None => nombre == *d,
             })
     };
-    let todos = recibo["umbrales"].as_object().cloned().unwrap_or_default();
+    let todos = recibo["thresholds"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
     let de = todos.len();
     let quedan: Map<String, Value> = todos
         .into_iter()
-        .filter(|(nombre, u)| decide(nombre) || u["origen"] == "peticion")
+        .filter(|(nombre, u)| decide(nombre) || u["origin"] == "request")
         .collect();
     if quedan.len() < de {
-        fuera.0.insert("umbrales".into(), (de - quedan.len(), de));
+        fuera.0.insert("thresholds".into(), (de - quedan.len(), de));
     }
-    c["umbrales"] = Value::Object(quedan);
-    let conocida = orden.is_some_and(|o| recibo["version_orden"] == o.declaracion.version.as_str());
+    c["thresholds"] = Value::Object(quedan);
+    let conocida =
+        orden.is_some_and(|o| recibo["command_version"] == o.declaracion.version.as_str());
     for campo in COMUN {
-        if campo == "entradas" && !conocida {
+        if campo == "inputs" && !conocida {
             continue; // sin la declaración de su versión no se sabe si alguna movió la vara
         }
         // Una vacía (un recibo del núcleo sin entradas) no se apunta: no falta nada suyo.
@@ -420,12 +437,12 @@ pub fn en_corto(recibo: &Value, orden: Option<&Orden>, guardado: Value) -> Value
         }
     }
     if !movida.is_empty() {
-        c["no_de_serie"] = movida.into();
+        c["non_default"] = movida.into();
     }
-    c["formato"] = FORMATO_CORTO.into();
-    c["recibo"] = guardado;
-    c["al_detalle"] = fuera.a_json();
-    c["como_pedir_el_detalle"] = COMO_PEDIR.into();
+    c["format"] = FORMATO_CORTO.into();
+    c["receipt"] = guardado;
+    c["to_detail"] = fuera.a_json();
+    c["how_to_get_detail"] = COMO_PEDIR.into();
     c
 }
 
@@ -449,14 +466,14 @@ fn parte(recibo: &Value, ruta: &str) -> Result<Value, String> {
                 .ok_or_else(|| m.keys().cloned().collect::<Vec<_>>().join(", ")),
             Value::Array(l) => de_la_lista(l, trozo).ok_or_else(|| {
                 format!(
-                    "{} elementos: uno por su posición, desde 0, o un tramo («0-39»)",
+                    "{} items: one by its position, from 0, or a range (`0-39`)",
                     l.len()
                 )
             }),
-            _ => Err("nada más dentro".into()),
+            _ => Err("nothing further inside".into()),
         };
         v = siguiente.map_err(|hay| {
-            format!("«{ruta}» no es una parte de este recibo: «{trozo}» no está. Ahí hay: {hay}.")
+            format!("`{ruta}` is not a part of this receipt: `{trozo}` is not there. What is there: {hay}.")
         })?;
     }
     Ok(v)
@@ -477,74 +494,74 @@ mod pruebas {
     use super::*;
 
     fn orden(corto: Value) -> Orden {
-        let archivo = |papel: &str| json!({ "type": "string", "x-papel": papel });
+        let archivo = |papel: &str| json!({ "type": "string", "x-role": papel });
         let mut d = json!({
-            "formato": "talos-orden/1", "nombre": "prueba", "version": "1.2.3", "descripcion": "De prueba.",
-            "marcas": { "solo_lectura": true, "idempotente": true, "larga": false },
-            "entrada": { "type": "object", "additionalProperties": false, "required": ["pieza"], "properties": {
-                "pieza": archivo("pieza"), "tabla": archivo("tabla"), "minimo": { "type": "number" },
-                "ajustes": { "type": "object" }
+            "format": "talos-command/1", "name": "prueba", "version": "1.2.3", "description": "De prueba.",
+            "flags": { "read_only": true, "idempotent": true, "long_running": false },
+            "input": { "type": "object", "additionalProperties": false, "required": ["part"], "properties": {
+                "part": archivo("part"), "table": archivo("table"), "minimum": { "type": "number" },
+                "settings": { "type": "object" }
             } },
-            "datos": { "type": "object", "properties": { "filas": {}, "como": {}, "a_mirar": {}, "nota": {},
-                                                         "tabla": {} } },
-            "codigos": [{ "codigo": "hecho", "veredicto": "pasa", "frase": "Hecho." }]
+            "data": { "type": "object", "properties": { "rows": {}, "how": {}, "to_review": {}, "note": {},
+                                                         "table": {} } },
+            "codes": [{ "code": "done", "verdict": "passes", "sentence": "Hecho." }]
         });
-        d["corto"] = corto;
+        d["short"] = corto;
         Orden::leer("prueba", &d.to_string()).unwrap()
     }
 
     fn recibo(datos: Value) -> Value {
         json!({
-            "formato": "talos-recibo/1", "orden": "prueba", "version_orden": "1.2.3", "id_trabajo": "a".repeat(64),
-            "veredicto": "a_mirar", "codigo": "justo", "mensaje": "Justo.", "completo": true,
-            "entradas": [{ "papel": "pieza", "ruta": "p.step", "sha256": "0", "bytes": 1 }],
-            "herramientas": [{ "nombre": "t", "version": "1" }],
-            "umbrales": {
-                "minimo": { "valor": 2, "origen": "propuesta" },
-                "cerca": { "valor": 0.2, "origen": "propuesta" },
-                "otro": { "valor": 9, "origen": "fuente" }
+            "format": "talos-receipt/1", "command": "prueba", "command_version": "1.2.3", "job_id": "a".repeat(64),
+            "verdict": "to_review", "code": "justo", "message": "Justo.", "complete": true,
+            "inputs": [{ "role": "part", "path": "p.step", "sha256": "0", "bytes": 1 }],
+            "tools": [{ "name": "time", "version": "1" }],
+            "thresholds": {
+                "minimum": { "value": 2, "origin": "proposal" },
+                "near": { "value": 0.2, "origin": "proposal" },
+                "otro": { "value": 9, "origin": "source" }
             },
-            "alcance": { "medido_sobre": "nada", "no_cubre": ["todo"] },
-            "contexto": { "generado": "hoy", "segundos": 1 },
-            "datos": datos
+            "scope": { "measured_on": "nothing", "does_not_cover": ["all"] },
+            "context": { "generated_at": "hoy", "seconds": 1 },
+            "data": datos
         })
     }
 
     fn corto(datos: Value, regla: Value) -> Value {
-        en_corto(&recibo(datos), Some(&orden(regla)), json!({ "ruta": "/r" }))
+        en_corto(&recibo(datos), Some(&orden(regla)), json!({ "path": "/r" }))
     }
 
     /// Una fila larga, para que sacarla compense.
     fn fila(id: &str, coef: Value) -> Value {
-        json!({ "id": id, "coeficiente": coef, "relleno": "x".repeat(120) })
+        json!({ "id": id, "safety_factor": coef, "padding": "x".repeat(120) })
     }
 
     fn por_coeficiente() -> Value {
-        json!({ "filas": { "filas": {
-            "pasa_si": [{ "al_menos": { "coeficiente": "minimo" } }], "porque": "llegan", "en_breve": ["id"]
+        json!({ "rows": { "rows": {
+            "passes_if": [{ "at_least": { "safety_factor": "minimum" } }], "because": "llegan", "condensed": ["id"]
         } } })
     }
 
     #[test]
     fn salen_solo_las_filas_que_se_sabe_que_pasan() {
         let filas = json!([
-            fila("bien", json!(2.0)),
+            fila("ok", json!(2.0)),
             fila("baja", json!(1.99)),
             fila("sin_numero", Value::Null),
-            { "id": "sin_campo", "relleno": "x".repeat(120) }
+            { "id": "sin_campo", "padding": "x".repeat(120) }
         ]);
-        let c = corto(json!({ "filas": filas }), por_coeficiente());
-        let l = &c["datos"]["filas"];
-        assert_eq!(l["en_breve"], json!([{ "id": "bien" }]));
+        let c = corto(json!({ "rows": filas }), por_coeficiente());
+        let l = &c["data"]["rows"];
+        assert_eq!(l["condensed"], json!([{ "id": "ok" }]));
         assert_eq!(
-            l["filas"],
+            l["rows"],
             json!([filas[1], filas[2], filas[3]]),
             "lo que no llega, lo que no se sabe y lo que no lo dice se quedan enteros"
         );
-        assert_eq!((&l["al_detalle"], &l["de"]), (&json!(1), &json!(4)));
+        assert_eq!((&l["to_detail"], &l["total"]), (&json!(1), &json!(4)));
         assert_eq!(
-            c["al_detalle"]["datos.filas"],
-            json!({ "faltan": 1, "de": 4 })
+            c["to_detail"]["data.rows"],
+            json!({ "missing": 1, "total": 4 })
         );
     }
 
@@ -552,221 +569,235 @@ mod pruebas {
     fn una_fila_o_un_campo_con_un_veredicto_que_no_es_pasa_no_sale_aunque_lo_mande_la_declaracion()
     {
         let mut mala = fila("mala", json!(50));
-        mala["detalle"] = json!([{ "veredicto": "no_evaluable" }]);
-        let como = json!({ "pasos": ["x".repeat(80), { "nivel": "falla" }] });
+        mala["detail"] = json!([{ "verdict": "not_evaluable" }]);
+        let como = json!({ "pasos": ["x".repeat(80), { "level": "fails" }] });
         let mut regla = por_coeficiente();
-        regla["al_detalle"] = json!(["como"]);
-        let datos = json!({ "filas": [fila("bien", json!(50)), mala], "como": como });
+        regla["to_detail"] = json!(["how"]);
+        let datos = json!({ "rows": [fila("ok", json!(50)), mala], "how": como });
         let c = corto(datos, regla);
-        assert_eq!(c["datos"]["filas"]["filas"], json!([mala]));
-        assert_eq!(c["datos"]["como"], como);
-        assert!(c["al_detalle"].get("datos.como").is_none());
+        assert_eq!(c["data"]["rows"]["rows"], json!([mala]));
+        assert_eq!(c["data"]["how"], como);
+        assert!(c["to_detail"].get("data.how").is_none());
     }
 
     #[test]
     fn lo_que_nadie_ha_nombrado_se_queda_y_lo_que_sale_se_cuenta() {
         let datos = json!({
-            "como": { "ajustes": { "a": "x".repeat(80), "b": 2 }, "log": "x", "nuevo": { "z": "x".repeat(80) },
-                      "corto": [1, 2] },
-            "nota": "n"
+            "how": { "settings": { "a": "x".repeat(80), "b": 2 }, "log": "x", "new": { "z": "x".repeat(80) },
+                      "short": [1, 2] },
+            "note": "n"
         });
-        let regla = json!({ "al_detalle": ["como.ajustes", "como.log", "como.corto", "como.no_esta", "nota"] });
+        let regla =
+            json!({ "to_detail": ["how.settings", "how.log", "how.short", "how.no_esta", "note"] });
         let c = corto(datos.clone(), regla);
         assert_eq!(
-            c["datos"],
-            json!({ "como": { "nuevo": datos["como"]["nuevo"], "corto": [1, 2] } }),
+            c["data"],
+            json!({ "how": { "new": datos["how"]["new"], "short": [1, 2] } }),
             "lo nuevo se queda; una lista que ocupa menos que decir que falta, también"
         );
         assert_eq!(
-            c["al_detalle"],
+            c["to_detail"],
             json!({
-                "contexto": { "faltan": 2, "de": 2 }, "entradas": { "faltan": 1, "de": 1 },
-                "herramientas": { "faltan": 1, "de": 1 }, "umbrales": { "faltan": 3, "de": 3 },
-                "datos": { "faltan": 1, "de": 2 }, "datos.como": { "faltan": 1, "de": 4 },
-                "datos.como.ajustes": { "faltan": 2, "de": 2 }
+                "context": { "missing": 2, "total": 2 }, "inputs": { "missing": 1, "total": 1 },
+                "tools": { "missing": 1, "total": 1 }, "thresholds": { "missing": 3, "total": 3 },
+                "data": { "missing": 1, "total": 2 }, "data.how": { "missing": 1, "total": 4 },
+                "data.how.settings": { "missing": 2, "total": 2 }
             })
         );
     }
 
     #[test]
     fn van_los_umbrales_que_decidieron_y_se_dice_cuantos_no() {
-        let regla = json!({ "umbrales": { "justo": ["min*"], "paso_justo": ["cerca"], "ninguno": ["otro"] } });
-        let c = corto(json!({ "a_mirar": [{ "tipo": "paso_justo" }] }), regla);
-        let van: Vec<&String> = c["umbrales"].as_object().unwrap().keys().collect();
+        let regla = json!({ "thresholds": { "justo": ["min*"], "tight_step": ["near"], "ninguno": ["otro"] } });
+        let c = corto(json!({ "to_review": [{ "type": "tight_step" }] }), regla);
+        let van: Vec<&String> = c["thresholds"].as_object().unwrap().keys().collect();
         assert_eq!(
             van,
-            ["cerca", "minimo"],
+            ["minimum", "near"],
             "el del código (por cómo empieza su nombre) y el del tipo a mirar"
         );
         assert_eq!(
-            c["umbrales"]["cerca"],
-            json!({ "valor": 0.2, "origen": "propuesta" })
+            c["thresholds"]["near"],
+            json!({ "value": 0.2, "origin": "proposal" })
         );
-        assert_eq!(c["al_detalle"]["umbrales"], json!({ "faltan": 1, "de": 3 }));
+        assert_eq!(
+            c["to_detail"]["thresholds"],
+            json!({ "missing": 1, "total": 3 })
+        );
         // Y uno que se nombra tal cual en lo que se queda, sin apuntarlo en la declaración.
-        let c = corto(json!({ "a_mirar": [{ "regla": "otro" }] }), json!({}));
-        assert!(c["umbrales"].get("otro").is_some());
+        let c = corto(json!({ "to_review": [{ "rule": "otro" }] }), json!({}));
+        assert!(c["thresholds"].get("otro").is_some());
         // Quien pide ha movido la vara: eso se ve siempre, pase lo que pase.
         let mut r = recibo(json!({}));
-        r["umbrales"]["otro"]["origen"] = json!("peticion");
+        r["thresholds"]["otro"]["origin"] = json!("request");
         let c = en_corto(&r, Some(&orden(json!({}))), json!({}));
-        assert_eq!(c["umbrales"], json!({ "otro": r["umbrales"]["otro"] }));
+        assert_eq!(c["thresholds"], json!({ "otro": r["thresholds"]["otro"] }));
     }
 
     fn con_vara() -> Value {
         json!({
-            "al_detalle": ["tabla", "como.ajustes"],
-            "umbrales": { "justo": ["minimo"] },
-            "vara": {
-                "minimo": { "de_serie": 2 },
-                "tabla": { "de_serie": "la de la orden", "en": "tabla" },
-                "ajustes": { "de_serie": "los del proyecto", "en": "como.ajustes" }
+            "to_detail": ["table", "how.settings"],
+            "thresholds": { "justo": ["minimum"] },
+            "yardstick": {
+                "minimum": { "default": 2 },
+                "table": { "default": "la de la orden", "at": "table" },
+                "settings": { "default": "los del proyecto", "at": "how.settings" }
             }
         })
     }
 
     #[test]
     fn lo_que_cambio_quien_pide_se_dice_con_su_valor_y_el_de_serie_y_va_entero() {
-        let larga = json!([{ "material": "PLA", "valor": 390, "fuente": "x".repeat(200) }]);
-        let datos = json!({ "tabla": larga, "como": { "ajustes": {}, "otro": 1 } });
+        let larga = json!([{ "material": "PLA", "value": 390, "source": "x".repeat(200) }]);
+        let datos = json!({ "table": larga, "how": { "settings": {}, "otro": 1 } });
         // Con lo de serie no se dice nada, y la tabla va al detalle: es la de siempre.
         let c = corto(datos.clone(), con_vara());
-        assert!(c.get("no_de_serie").is_none(), "{c}");
-        assert!(c["datos"].get("tabla").is_none());
+        assert!(c.get("non_default").is_none(), "{c}");
+        assert!(c["data"].get("table").is_none());
         assert_eq!(
-            c["al_detalle"]["datos.tabla"],
-            json!({ "faltan": 1, "de": 1 })
+            c["to_detail"]["data.table"],
+            json!({ "missing": 1, "total": 1 })
         );
         // La tabla de quien pide: un fichero de entrada que no es el diseño.
         let con = |r: &Value| en_corto(r, Some(&orden(con_vara())), json!({}));
         let mut r = recibo(datos);
-        let suya = json!({ "papel": "tabla", "ruta": "t/mia.json", "sha256": "1", "bytes": 2 });
-        r["entradas"].as_array_mut().unwrap().push(suya);
+        let suya = json!({ "role": "table", "path": "t/mia.json", "sha256": "1", "bytes": 2 });
+        r["inputs"].as_array_mut().unwrap().push(suya);
         let c = con(&r);
         assert_eq!(
-            c["no_de_serie"],
-            json!([{ "argumento": "tabla", "valor": "t/mia.json", "de_serie": "la de la orden", "en": "datos.tabla" }])
+            c["non_default"],
+            json!([{ "argument": "table", "value": "t/mia.json", "default": "la de la orden", "at": "data.table" }])
         );
-        assert_eq!(c["datos"]["tabla"], larga);
-        assert!(c["al_detalle"].get("datos.tabla").is_none());
+        assert_eq!(c["data"]["table"], larga);
+        assert!(c["to_detail"].get("data.table").is_none());
         // Un número pedido, aunque nadie diga que decidió; el mismo que el de serie no cambia nada.
-        r["umbrales"]["minimo"] = json!({ "valor": 0.1, "origen": "peticion" });
+        r["thresholds"]["minimum"] = json!({ "value": 0.1, "origin": "request" });
         let c = con(&r);
         assert_eq!(
-            c["no_de_serie"][0],
-            json!({ "argumento": "minimo", "valor": 0.1, "de_serie": 2 })
+            c["non_default"][0],
+            json!({ "argument": "minimum", "value": 0.1, "default": 2 })
         );
-        assert_eq!(c["no_de_serie"].as_array().unwrap().len(), 2);
-        r["umbrales"]["minimo"]["valor"] = json!(2.0);
-        assert_eq!(con(&r)["no_de_serie"].as_array().unwrap().len(), 1);
+        assert_eq!(c["non_default"].as_array().unwrap().len(), 2);
+        r["thresholds"]["minimum"]["value"] = json!(2.0);
+        assert_eq!(con(&r)["non_default"].as_array().unwrap().len(), 1);
         // Y lo que solo se ve en los datos del recibo.
-        r["datos"]["como"]["ajustes"] = json!({ "relleno": { "nuevo": "x".repeat(80) } });
+        r["data"]["how"]["settings"] = json!({ "padding": { "new": "x".repeat(80) } });
         let c = con(&r);
         assert_eq!(
-            c["no_de_serie"][0],
-            json!({ "argumento": "ajustes", "de_serie": "los del proyecto", "en": "datos.como.ajustes" })
+            c["non_default"][0],
+            json!({ "argument": "settings", "default": "los del proyecto", "at": "data.how.settings" })
         );
-        assert_eq!(c["datos"]["como"], r["datos"]["como"]);
+        assert_eq!(c["data"]["how"], r["data"]["how"]);
     }
 
     #[test]
     fn de_las_filas_que_pasan_se_dice_la_mas_justa() {
         let mut regla = por_coeficiente();
-        regla["filas"]["filas"]["en_breve"] = Value::Null;
-        regla["filas"]["filas"]
+        regla["rows"]["rows"]["condensed"] = Value::Null;
+        regla["rows"]["rows"]
             .as_object_mut()
             .unwrap()
-            .remove("en_breve");
-        regla["filas"]["filas"]["mas_justa"] =
-            json!({ "campo": "coeficiente", "deja": ["id", "coeficiente"] });
+            .remove("condensed");
+        regla["rows"]["rows"]["tightest"] =
+            json!({ "field": "safety_factor", "keep": ["id", "safety_factor"] });
         let filas = json!([
             fila("holgada", json!(90)),
             fila("baja", json!(1)),
             fila("justa", json!(2.0000001)),
             fila("sobrada", json!(5))
         ]);
-        let c = corto(json!({ "filas": filas }), regla.clone());
+        let c = corto(json!({ "rows": filas }), regla.clone());
         assert_eq!(
-            c["datos"]["filas"]["mas_justa"],
-            json!({ "id": "justa", "coeficiente": 2.0000001 })
+            c["data"]["rows"]["tightest"],
+            json!({ "id": "justa", "safety_factor": 2.0000001 })
         );
-        assert_eq!(c["datos"]["filas"]["filas"], json!([filas[1]]));
+        assert_eq!(c["data"]["rows"]["rows"], json!([filas[1]]));
         // Sin ningún número entre las que salen no hay más justa que decir.
-        regla["filas"]["filas"]["pasa_si"] =
-            json!([{ "esquema": { "type": "object", "required": ["id"] } }]);
-        let sin = corto(json!({ "filas": [fila("a", Value::Null)] }), regla);
-        assert!(sin["datos"]["filas"].get("mas_justa").is_none(), "{sin}");
+        regla["rows"]["rows"]["passes_if"] =
+            json!([{ "schema": { "type": "object", "required": ["id"] } }]);
+        let sin = corto(json!({ "rows": [fila("a", Value::Null)] }), regla);
+        assert!(sin["data"]["rows"].get("tightest").is_none(), "{sin}");
     }
 
-    /// `aguanta` 0.7.0 trae de cada unión su peor fila; `sin_calcular` dice que otra no tiene número (encargo 5b, M1).
+    /// `holds` 0.7.0 trae de cada unión su peor fila; `not_calculated` dice que otra no tiene número (encargo 5b, M1).
     #[test]
     fn de_aguanta_no_sale_una_union_con_algo_sin_calcular() {
         let catalogo = crate::declaracion::Catalogo::cargar(None).unwrap();
-        let orden = catalogo.buscar("aguanta").unwrap();
+        let orden = catalogo.buscar("holds").unwrap();
         let union = |id: &str, coeficiente: Value, solicitacion: f64| {
-            json!({ "union": id, "caso": "c", "modo": "aplastamiento", "coeficiente": coeficiente,
-                    "solicitacion": solicitacion, "filas": 10, "relleno": "x".repeat(300) })
+            json!({ "connection": id, "case": "c", "mode": "bearing", "safety_factor": coeficiente,
+                    "demand": solicitacion, "rows": 10, "padding": "x".repeat(300) })
         };
         let mut tapada = union("tapada", json!(1.5), 3.0);
-        tapada["sin_calcular"] = json!(2);
+        tapada["not_calculated"] = json!(2);
         // La primera de sus filas sin número no tiene nada que aguantar; otra, sí.
         let mut toda = union("toda", Value::Null, 0.0);
-        toda["sin_calcular"] = json!(4);
+        toda["not_calculated"] = json!(4);
         let uniones = json!([
-            union("bien", json!(2.0), 3.0),
+            union("ok", json!(2.0), 3.0),
             tapada,
             union("quieta", Value::Null, 0.0),
             toda
         ]);
-        let mut r = recibo(json!({ "uniones": uniones }));
-        r["orden"] = json!("aguanta");
-        r["version_orden"] = json!(orden.declaracion.version);
-        r["umbrales"] = json!({ "coeficiente_min": { "valor": 1.0, "origen": "propuesta" } });
+        let mut r = recibo(json!({ "connections": uniones }));
+        r["command"] = json!("holds");
+        r["command_version"] = json!(orden.declaracion.version);
+        r["thresholds"] = json!({ "min_safety_factor": { "value": 1.0, "origin": "proposal" } });
         let c = en_corto(&r, Some(orden), json!({}));
-        assert_eq!(c["datos"]["uniones"]["filas"], json!([tapada, toda]), "{c}");
-        assert_eq!(c["datos"]["uniones"]["al_detalle"], json!(2));
+        assert_eq!(
+            c["data"]["connections"]["rows"],
+            json!([tapada, toda]),
+            "{c}"
+        );
+        assert_eq!(c["data"]["connections"]["to_detail"], json!(2));
     }
 
     #[test]
     fn con_otra_version_de_la_orden_o_sin_declaracion_los_datos_van_enteros() {
-        let datos = json!({ "filas": [fila("bien", json!(9))] });
+        let datos = json!({ "rows": [fila("ok", json!(9))] });
         let mut r = recibo(datos.clone());
         // Y las entradas: no se sabe cuáles puso quien pide para mover la vara.
         let sin = en_corto(&r, None, json!({}));
-        assert_eq!((&sin["datos"], &sin["entradas"]), (&datos, &r["entradas"]));
-        assert!(sin["al_detalle"].get("entradas").is_none());
-        r["version_orden"] = json!("1.2.2");
+        assert_eq!((&sin["data"], &sin["inputs"]), (&datos, &r["inputs"]));
+        assert!(sin["to_detail"].get("inputs").is_none());
+        r["command_version"] = json!("1.2.2");
         let c = en_corto(&r, Some(&orden(por_coeficiente())), json!({}));
-        assert_eq!(c["datos"], datos);
-        assert_eq!(c["al_detalle"]["umbrales"], json!({ "faltan": 3, "de": 3 }));
+        assert_eq!(c["data"], datos);
+        assert_eq!(
+            c["to_detail"]["thresholds"],
+            json!({ "missing": 3, "total": 3 })
+        );
     }
 
     #[test]
     fn una_declaracion_con_un_corto_que_no_vale_no_se_lee() {
         for (corto, dice) in [
-            (json!({ "al_detalle": ["cmo.x"] }), "«cmo.x»"),
+            (json!({ "to_detail": ["cmo.x"] }), "`cmo.x`"),
             (
-                json!({ "filas": { "filas": { "pasa_si": [{ "esquema": { "type": 3 } }], "porque": "p" } } }),
-                "no es un esquema JSON válido",
+                json!({ "rows": { "rows": { "passes_if": [{ "schema": { "type": 3 } }], "because": "p" } } }),
+                "is not a valid JSON schema",
             ),
             (
-                json!({ "filas": { "filas": { "pasa_si": [{}], "porque": "p" } } }),
-                "orden.schema.json",
+                json!({ "rows": { "rows": { "passes_if": [{}], "because": "p" } } }),
+                "command.schema.json",
             ),
-            (json!({ "quedan": ["como"] }), "orden.schema.json"),
-            (json!({ "vara": { "mnimo": { "de_serie": 1 } } }), "«mnimo»"),
+            (json!({ "quedan": ["how"] }), "command.schema.json"),
             (
-                json!({ "vara": { "tabla": { "de_serie": "x", "en": "tbla" } } }),
-                "«tbla»",
+                json!({ "yardstick": { "mnimo": { "default": 1 } } }),
+                "`mnimo`",
+            ),
+            (
+                json!({ "yardstick": { "table": { "default": "x", "at": "tbla" } } }),
+                "`tbla`",
             ),
             // Un argumento obligatorio es lo que se comprueba, no con qué vara.
             (
-                json!({ "vara": { "pieza": { "de_serie": "x" } } }),
-                "«pieza»",
+                json!({ "yardstick": { "part": { "default": "x" } } }),
+                "`part`",
             ),
         ] {
             let mut d = serde_json::to_value(&orden(json!({})).declaracion).unwrap();
-            d["corto"] = corto.clone();
+            d["short"] = corto.clone();
             let e = Orden::leer("prueba", &d.to_string()).unwrap_err();
             assert!(e.contains(dice), "{corto} → {e}");
         }
@@ -774,24 +805,24 @@ mod pruebas {
 
     #[test]
     fn las_partes_se_piden_por_su_nombre_y_una_lista_por_tramos() {
-        let r = recibo(json!({ "filas": [{ "id": 0 }, { "id": 1 }, { "id": 2 }] }));
+        let r = recibo(json!({ "rows": [{ "id": 0 }, { "id": 1 }, { "id": 2 }] }));
         let pedir = |p: &str| partes(&r, &[p.to_string()]);
         for (p, v) in [
-            ("umbrales", r["umbrales"].clone()),
-            ("datos.filas", r["datos"]["filas"].clone()),
-            ("datos.filas.1", json!({ "id": 1 })),
-            ("datos.filas.1.id", json!(1)),
-            ("datos.filas.1-9", json!([{ "id": 1 }, { "id": 2 }])),
+            ("thresholds", r["thresholds"].clone()),
+            ("data.rows", r["data"]["rows"].clone()),
+            ("data.rows.1", json!({ "id": 1 })),
+            ("data.rows.1.id", json!(1)),
+            ("data.rows.1-9", json!([{ "id": 1 }, { "id": 2 }])),
         ] {
             assert_eq!(pedir(p).unwrap()[p], v, "{p}");
         }
         for (p, dice) in [
-            ("datos.fils", "filas"),
-            ("nada", "umbrales"),
-            ("datos.filas.3", "3 elementos"),
-            ("datos.filas.2-1", "3 elementos"),
-            ("datos.filas.0.id.x", "nada más dentro"),
-            ("", "datos"),
+            ("data.fils", "rows"),
+            ("nothing", "thresholds"),
+            ("data.rows.3", "3 items"),
+            ("data.rows.2-1", "3 items"),
+            ("data.rows.0.id.x", "nothing further inside"),
+            ("", "data"),
         ] {
             let e = pedir(p).unwrap_err();
             assert!(e.contains(dice), "{p} → {e}");

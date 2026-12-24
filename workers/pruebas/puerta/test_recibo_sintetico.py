@@ -1,5 +1,5 @@
 """Los hallazgos sembrados de `_comun` tienen la forma de los de verdad: mismas claves (y anidadas) que los que da
-`gcode_fino.analizar` sobre 3MF sintéticos para detalle, sobra, anchos y huecos (paredes y detalle_z se comprueban
+`gcode_fino.analizar` sobre 3MF sintéticos para detalle, sobra, anchos y huecos (paredes y detail_z se comprueban
 contra laminados de verdad en `test_bambu_real`)."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from ._comun import GC
 class FormaReal(C.ConCarpeta):
     def assertMismaForma(self, sembrado: dict, real: dict):
         self.assertEqual(C.claves(sembrado), C.claves(real), (sembrado, real))
-        for k in ("regla", "unidad", "umbral"):
+        for k in ("rule", "unit", "threshold"):
             self.assertEqual(sembrado[k], real[k], k)
 
     def test_detalle_sobra_y_anchos_sembrados_tienen_las_claves_de_los_de_verdad(self):
@@ -23,22 +23,22 @@ class FormaReal(C.ConCarpeta):
         f, s = C.cubo_3mf(self.t, capas=4, lineas_capa=lambda n: (
             [] if n == 2 else GC.loop(100, 100, 110, 110) + (extra if n == 3 else []) + (fino if n == 4 else [])))
         r = analizar(f, [s], base=self.t)
-        c = r["comprobaciones"]
-        self.assertMismaForma(C.detalle(2, 5, 5), c["detalle"]["hallazgos"][0])
-        self.assertMismaForma(C.sobra(3, 5, 5), c["sobra"]["hallazgos"][0])
-        self.assertMismaForma(C.ancho(4, 5, 5), c["anchos"]["hallazgos"][0])
+        c = r["checks"]
+        self.assertMismaForma(C.detalle(2, 5, 5), c["detail"]["findings"][0])
+        self.assertMismaForma(C.sobra(3, 5, 5), c["excess"]["findings"][0])
+        self.assertMismaForma(C.ancho(4, 5, 5), c["widths"]["findings"][0])
 
     def test_huecos_sembrados_tienen_las_claves_de_los_de_verdad(self):
         f, s = C.bloques_3mf(self.t, 0.2, capas=3, soldar_capas=(2,))
-        hs = analizar(f, [s], base=self.t)["comprobaciones"]["huecos"]["hallazgos"]
+        hs = analizar(f, [s], base=self.t)["checks"]["gaps"]["findings"]
         self.assertEqual(len(hs), 3)
         for h in hs:
-            self.assertMismaForma(C.hueco(h["capa"], 5, 5), h)
-        self.assertEqual({h["detalle"]["estado"] for h in hs} - {"abierto"}, {"soldado"})
+            self.assertMismaForma(C.hueco(h["layer"], 5, 5), h)
+        self.assertEqual({h["detail"]["status"] for h in hs} - {"open"}, {"fused"})
 
     def test_el_recibo_base_es_el_de_verdad_sin_hallazgos_y_completo(self):
         r = C.recibo_base()
-        self.assertEqual((r["modulo"], r["codigo"], r["completo"], r["capas"]["total"]), ("gcode_fino", 0, True, C.CAPAS))
-        self.assertTrue(all(c["veredicto"] == "pasa" for c in r["comprobaciones"].values()))
-        self.assertEqual(r["entradas"]["stl"][0]["desplazamiento_a_cama"][:2], list(C.DESPLAZA))
+        self.assertEqual((r["module"], r["code"], r["complete"], r["layers"]["total"]), ("gcode_fino", 0, True, C.CAPAS))
+        self.assertTrue(all(c["verdict"] == "passes" for c in r["checks"].values()))
+        self.assertEqual(r["inputs"]["stl"][0]["offset_to_bed"][:2], list(C.DESPLAZA))
         self.assertEqual(C.rutas_absolutas(r, ("/tmp", "/home")), [])

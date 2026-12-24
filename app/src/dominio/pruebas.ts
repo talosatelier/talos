@@ -4,7 +4,7 @@
 //
 // Regla para elegir el principal de cada grupo (encargo U2p-arreglos §B):
 // 1. Candidatos: los resultados al día. El principal es el más reciente que esté publicado (cotejo `publicado`).
-//    Uno sin contrastar (`distinto`, `sin_trabajo`, `sin_estado`, desconocido) nunca va delante de uno publicado
+//    Uno sin contrastar (`distinto`, `no_job`, `no_state_folder`, desconocido) nunca va delante de uno publicado
 //    y al día.
 // 2. Si hay uno al día más nuevo sin contrastar, la fila lo dice.
 // 3. Si no hay ninguno al día y publicado: el más reciente al día (con su aviso de cotejo, nunca en verde). Si no hay
@@ -51,13 +51,13 @@ export function porFecha(lista: ReciboResumen[]): ReciboResumen[] {
 }
 
 export function elegirPrincipal(lista: ReciboResumen[]): { principal: ReciboResumen; masNuevoSinContrastar: ReciboResumen | null } {
-  if (lista.length === 0) throw new Error('grupo vacío')
+  if (lista.length === 0) throw new Error('empty group')
   const ordenados = porFecha(lista)
   const alDia = ordenados.filter(alDiaConfirmado)
-  const publicado = alDia.find((r) => r.cotejo === 'publicado')
+  const publicado = alDia.find((r) => r.cotejo === 'published')
   if (publicado) {
     const t = instante(publicado.generado)
-    const masNuevo = alDia.find((r) => r.cotejo !== 'publicado' && instante(r.generado) > t) ?? null
+    const masNuevo = alDia.find((r) => r.cotejo !== 'published' && instante(r.generado) > t) ?? null
     return { principal: publicado, masNuevoSinContrastar: masNuevo }
   }
   if (alDia.length > 0) return { principal: alDia[0]!, masNuevoSinContrastar: null }
@@ -68,7 +68,7 @@ export function elegirPrincipal(lista: ReciboResumen[]): { principal: ReciboResu
 
 /** Los publicados y al día de un grupo si no dicen todos lo mismo (N-7); si coinciden o hay uno solo, vacío. */
 export function queNoCoinciden(lista: ReciboResumen[]): ReciboResumen[] {
-  const publicados = porFecha(lista).filter((r) => alDiaConfirmado(r) && r.cotejo === 'publicado')
+  const publicados = porFecha(lista).filter((r) => alDiaConfirmado(r) && r.cotejo === 'published')
   return new Set(publicados.map((r) => r.veredicto)).size > 1 ? publicados : []
 }
 
@@ -139,7 +139,7 @@ export interface PruebasDeUnaPieza {
   faltanConjunto: Falta[]
 }
 
-const PAPELES_DE_SOLIDO = new Set(['solido', 'pieza'])
+const PAPELES_DE_SOLIDO = new Set(['solid', 'part'])
 
 /** ¿Este resultado del conjunto usó el sólido de la pieza como entrada? */
 export function entraLaPieza(r: ReciboResumen, rutaSolido: string): boolean {

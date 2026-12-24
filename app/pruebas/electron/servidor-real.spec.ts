@@ -1,23 +1,23 @@
 // La app con el servidor de verdad (talos-ventana, en Rust) sobre un proyecto de verdad. Solo corre si se le dan:
 //
-//   TALOS_REAL_SERVIDOR=<ruta de talos-ventana> TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=<carpeta>] \
+//   TALOS_REAL_SERVER=<ruta de talos-ventana> TALOS_REAL_PROJECT=<carpeta> [TALOS_REAL_STATE=<carpeta>] \
 //     npx playwright test --config pruebas/electron/playwright.config.ts servidor-real
 //
 // Sin esas variables se salta (el repo no lleva proyectos reales). Solo lee el proyecto y el estado.
 import { expect, test } from '@playwright/test'
 import { esperarDibujo, lanzarApp, vivo } from './ayuda.ts'
 
-const servidor = process.env.TALOS_REAL_SERVIDOR ?? ''
-const proyecto = process.env.TALOS_REAL_PROYECTO ?? ''
-const estado = process.env.TALOS_REAL_ESTADO ?? ''
+const servidor = process.env.TALOS_REAL_SERVER ?? ''
+const proyecto = process.env.TALOS_REAL_PROJECT ?? ''
+const estado = process.env.TALOS_REAL_STATE ?? ''
 
-test.skip(servidor === '' || proyecto === '', 'sin TALOS_REAL_SERVIDOR y TALOS_REAL_PROYECTO')
+test.skip(servidor === '' || proyecto === '', 'sin TALOS_REAL_SERVER y TALOS_REAL_PROJECT')
 
 test('con el servidor de verdad: arranca, dibuja cada conjunto, abre un resultado y lo cierra todo al salir', async () => {
   // Un proyecto de verdad puede tener muchos conjuntos (el del T-rex, 9; con la máquina cargada, más de 90 s).
   test.setTimeout(600_000)
-  const args = ['--proyecto', proyecto, '--servidor', servidor]
-  if (estado !== '') args.push('--estado', estado)
+  const args = ['--project', proyecto, '--server', servidor]
+  if (estado !== '') args.push('--state', estado)
   const { app, ventana, errores } = await lanzarApp(args)
   try {
     await esperarDibujo(ventana)
@@ -37,8 +37,8 @@ test('con el servidor de verdad: arranca, dibuja cada conjunto, abre un resultad
       const n = await ventana.evaluate(() => (window as any).__talosPruebas.visor.idsDeCuerpos().length)
       const sinMalla = await ventana.locator('[data-sin-malla]').count()
       vistos.push(`${id}: ${n} cuerpos, ${sinMalla} sin malla`)
-      // Con TALOS_CAPTURAS=<carpeta>, una captura de cada conjunto (para mirarla, no para comparar).
-      if (process.env.TALOS_CAPTURAS) await ventana.screenshot({ path: `${process.env.TALOS_CAPTURAS}/real_${id}.png` })
+      // Con TALOS_SCREENSHOTS=<carpeta>, una captura de cada conjunto (para mirarla, no para comparar).
+      if (process.env.TALOS_SCREENSHOTS) await ventana.screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/real_${id}.png` })
     }
     process.stdout.write(`conjuntos vistos con el servidor de verdad: ${vistos.join('; ')}\n`)
     // Un resultado del conjunto se abre y enseña lo que no cubre.

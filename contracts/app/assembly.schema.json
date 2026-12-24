@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-assembly/1",
+  "title": "GET /api/v1/assemblies/{id} (§4.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "path", "sha256", "assembly", "parts", "datasheets", "warnings"],
+  "properties": {
+    "format": { "const": "talos-app-assembly/1" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "path": { "type": "string" },
+    "sha256": { "$ref": "#/$defs/sha256" },
+    "assembly": { "description": "The file's JSON, unchanged (talos-assembly/1).", "type": "object" },
+    "parts": {
+      "description": "In the order of assembly.parts[].",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "solid", "mesh"],
+        "properties": {
+          "id": { "description": "assembly.parts[].id (null if it is not text).", "type": ["string", "null"] },
+          "solid": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "type", "exists", "sha256", "bytes"],
+            "properties": {
+              "path": { "description": "As written in the assembly (null if it is not text).", "type": ["string", "null"] },
+              "type": { "enum": ["step", "stl", "unknown"] },
+              "exists": { "type": "boolean" },
+              "sha256": { "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+              "bytes": { "type": ["integer", "null"], "minimum": 0 }
+            },
+            "if": { "properties": { "exists": { "const": true } } },
+            "then": { "properties": { "sha256": { "$ref": "#/$defs/sha256" }, "bytes": { "type": "integer" } } },
+            "else": { "properties": { "sha256": { "type": "null" }, "bytes": { "type": "null" } } }
+          },
+          "mesh": { "oneOf": [{ "$ref": "#/$defs/mesh_available" }, { "$ref": "#/$defs/mesh_not_available" }] }
+        }
+      }
+    },
+    "datasheets": {
+      "description": "One entry for each distinct datasheet in assembly.components[], by its path as it is written.",
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sha256", "datasheet"],
+            "properties": {
+              "sha256": { "$ref": "#/$defs/sha256" },
+              "datasheet": { "description": "The datasheet's JSON, unchanged." }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["error"],
+            "properties": {
+              "error": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["code", "text"],
+                "properties": {
+                  "code": { "enum": ["not_found", "unreadable_json", "invalid_path", "too_large"] },
+                  "text": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "path", "text"],
+        "properties": {
+          "code": { "type": "string" },
+          "path": { "type": "string" },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "mesh_available": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "id", "origin", "frame", "triangles", "bytes", "tolerance_mm", "receipt"],
+      "properties": {
+        "available": { "const": true },
+        "id": { "description": "sha256 of the mesh: ask for it with GET /api/v1/meshes/{id}.", "$ref": "#/$defs/sha256" },
+        "origin": { "enum": ["measure", "stl_solid"] },
+        "frame": { "const": "part" },
+        "triangles": { "description": "The number in the header of the binary STL.", "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 84 },
+        "tolerance_mm": { "type": ["number", "null"] },
+        "receipt": { "description": "Id (sha256 of the file) of the measure receipt the mesh comes from; null with origin stl_solid.", "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] }
+      },
+      "if": { "properties": { "origin": { "const": "stl_solid" } } },
+      "then": { "properties": { "tolerance_mm": { "type": "null" }, "receipt": { "type": "null" } } },
+      "else": { "properties": { "receipt": { "$ref": "#/$defs/sha256" } } }
+    },
+    "mesh_not_available": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "reason", "text"],
+      "properties": {
+        "available": { "const": false },
+        "reason": {
+          "description": "invalid_path is not in the list of §4.3: a conservative reading by the server for a solid or mesh path that is absolute, contains `..` or leaves through a link (DUDAS-servidor.md). too_large (§8.12): a measure receipt of the part, as recent as or more recent than the one that would give the mesh, did not fit in the request's limit.",
+          "enum": ["solid_not_found", "no_state_folder", "not_measured", "mesh_deleted", "mesh_changed", "stl_not_binary",
+                   "unknown_type", "invalid_path", "too_large"]
+        },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

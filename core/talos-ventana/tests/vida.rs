@@ -12,9 +12,9 @@ use comun::*;
 
 fn como_la_app(e: &Escenario) -> Servidor {
     arrancar_como_la_app(&[
-        "--proyecto",
+        "--project",
         e.proyecto.to_str().unwrap(),
-        "--estado",
+        "--state",
         e.estado.to_str().unwrap(),
     ])
 }
@@ -28,10 +28,10 @@ fn romper_registro(s: &mut Servidor) {
 fn con_el_registro_roto_sale_con_cero_al_cerrarle_la_entrada_estandar() {
     let (e, _) = Escenario::de_prueba("vida-stdin");
     let mut s = como_la_app(&e);
-    assert_eq!(s.get("/api/v1/salud").estado, 200);
+    assert_eq!(s.get("/api/v1/health").estado, 200);
     romper_registro(&mut s);
     // Una petición más: el servidor intenta apuntarla en el registro roto.
-    assert_eq!(s.get("/api/v1/salud").estado, 200);
+    assert_eq!(s.get("/api/v1/health").estado, 200);
     let inicio = Instant::now();
     drop(s.entrada.take());
     let st = s.esperar_salida(umbral(Duration::from_secs(1)));
@@ -49,7 +49,7 @@ fn con_el_registro_roto_sigterm_y_sigint_lo_paran() {
     for senal in [libc::SIGTERM, libc::SIGINT] {
         let mut s = como_la_app(&e);
         romper_registro(&mut s);
-        assert_eq!(s.get("/api/v1/salud").estado, 200);
+        assert_eq!(s.get("/api/v1/health").estado, 200);
         s.senal(senal);
         let st = s.esperar_salida(umbral(Duration::from_secs(1)));
         assert_eq!(
@@ -62,16 +62,16 @@ fn con_el_registro_roto_sigterm_y_sigint_lo_paran() {
 
 #[test]
 fn con_el_registro_roto_los_recibos_y_los_conjuntos_siguen_contestando() {
-    // El proyecto de prueba tiene en recibos/ un JSON roto y unas cargas: las dos cosas van al registro.
+    // El proyecto de prueba tiene en receipts/ un JSON roto y unas cargas: las dos cosas van al registro.
     let (e, ids) = Escenario::de_prueba("vida-registro-roto");
     let mut s = como_la_app(&e);
     romper_registro(&mut s);
     for _ in 0..3 {
-        let r = s.json("/api/v1/recibos?conjunto=brazo_y_mano");
-        assert_eq!(r["recibos"].as_array().unwrap().len(), 5);
-        let c = s.json("/api/v1/conjuntos/brazo_y_mano");
-        assert_eq!(c["piezas"][0]["malla"]["id"], ids.malla_brazo.as_str());
-        assert_eq!(s.get("/api/v1/conjuntos/nada").estado, 404);
+        let r = s.json("/api/v1/receipts?assembly=brazo_y_mano");
+        assert_eq!(r["receipts"].as_array().unwrap().len(), 5);
+        let c = s.json("/api/v1/assemblies/brazo_y_mano");
+        assert_eq!(c["parts"][0]["mesh"]["id"], ids.malla_brazo.as_str());
+        assert_eq!(s.get("/api/v1/assemblies/nada").estado, 404);
     }
 }
 
@@ -80,7 +80,7 @@ fn con_el_registro_lleno_y_sin_leer_sigue_contestando_y_sale_al_cerrarle_la_entr
     // La app deja de leer el registro (sin cerrarlo): la tubería y la cola del registro se llenan.
     let (e, _) = Escenario::de_prueba("vida-registro-lleno");
     let mut s = como_la_app(&e);
-    let ruta = format!("/api/v1/conjuntos/{}", "n".repeat(2000));
+    let ruta = format!("/api/v1/assemblies/{}", "n".repeat(2000));
     let peticion = format!(
         "GET {ruta} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAuthorization: Bearer {}\r\n\r\n",
         s.puerto, s.clave
@@ -106,7 +106,7 @@ fn con_el_registro_lleno_y_sin_leer_sigue_contestando_y_sale_al_cerrarle_la_entr
 }
 
 /// Variable con la que el binario de pruebas hace de padre (`ayudante_padre`).
-const PADRE: &str = "TALOS_VENTANA_PRUEBA_PADRE";
+const PADRE: &str = "TALOS_APP_TEST_PARENT";
 
 /// No es una prueba: es el padre que lanza `talos-ventana` como la app (tres tuberías, leyendo el registro) para que
 /// `si_quien_lo_lanzo_muere_de_golpe_no_queda_vivo` lo mate con SIGKILL. Sin la variable, no hace nada.
@@ -117,7 +117,7 @@ fn ayudante_padre() {
         return;
     };
     let mut hijo = Command::new(binario())
-        .args(["--proyecto", &proyecto])
+        .args(["--project", &proyecto])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

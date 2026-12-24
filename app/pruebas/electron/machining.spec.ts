@@ -14,8 +14,8 @@ async function open(folder: string, how: string, env: Record<string, string> = {
   const { proyecto, estado } = crearProyecto(folder, 'completo')
   const log = join(folder, 'log')
   writeFileSync(log, '')
-  const x = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], {
-    TALOS_PYTHON: join(RAIZ, 'pruebas', 'machining-pega.mjs'), TALOS_TRABAJADORES: folder, PEGA_MACHINING: how, PEGA_REGISTRO: log, DBUS_SESSION_BUS_ADDRESS: 'disabled:', ...env,
+  const x = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+    TALOS_PYTHON: join(RAIZ, 'pruebas', 'machining-pega.mjs'), TALOS_WORKERS: folder, PEGA_MACHINING: how, PEGA_REGISTRO: log, DBUS_SESSION_BUS_ADDRESS: 'disabled:', ...env,
   })
   const step = join(folder, 'pata de fuera.step')
   writeFileSync(step, 'ISO-10303-21;')
@@ -63,7 +63,7 @@ test('from the part to the plan: looked at, imported, generated, read back, prin
     await expect(plan).toBeVisible({ timeout: 20_000 })
     const id = readdirSync(join(project, 'machining')).find((x) => x !== 'imported')!
     const folder = join(project, 'machining', id)
-    expect(started().filter((x) => x.order === 'hacer').every((x) => x.args[0] === '--proyecto' && x.args[1] === project)).toBe(true)
+    expect(started().filter((x) => x.order === 'make').every((x) => x.args[0] === '--project' && x.args[1] === project)).toBe(true)
 
     // A project from somebody else may bring a link where the PDF is half made.
     const own = join(carpeta, 'of the person')
@@ -118,13 +118,13 @@ test('the list says when a plan is no longer of the part of the assembly: its fi
     expect(await design()).toBe('same')
     const bank = join(project, 'banco.json')
     const text = readFileSync(bank, 'utf8')
-    writeFileSync(bank, text.replaceAll('piezas/tapa.step', 'piezas/soporte.step'))
+    writeFileSync(bank, text.replaceAll('parts/tapa.step', 'parts/soporte.step'))
     await expect.poll(design).toBe('changed')
     writeFileSync(bank, text.replaceAll('"tapa"', '"lid"'))
     await expect.poll(design).toBe('gone')
     writeFileSync(bank, text)
     await expect.poll(design).toBe('same')
-    writeFileSync(join(project, 'piezas', 'tapa.step'), 'another one')
+    writeFileSync(join(project, 'parts', 'tapa.step'), 'another one')
     expect(await design()).toBe('changed')
   } finally {
     await app.close().catch(() => undefined)
@@ -150,7 +150,7 @@ test('with a plan on screen, the part changed or the plan made again since: the 
     const show = hace('plan-ensenar-ficheros')
     await expect(show).toBeEnabled()
     // What the page read before does not count: it is looked at on pressing.
-    const solid = join(project, 'piezas', 'tapa.step')
+    const solid = join(project, 'parts', 'tapa.step')
     const before = readFileSync(solid)
     writeFileSync(solid, 'another one')
     await show.click()

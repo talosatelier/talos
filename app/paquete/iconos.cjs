@@ -19,12 +19,12 @@ app.whenReady().then(() => {
   let codigo = 0
   try {
     const imagen = nativeImage.createFromPath(entrada)
-    if (imagen.isEmpty()) throw new Error(`no se pudo leer la imagen ${entrada}`)
+    if (imagen.isEmpty()) throw new Error(`the image ${entrada} could not be read`)
     mkdirSync(salida, { recursive: true })
     for (const n of TAMANOS) writeFileSync(join(salida, `${n}x${n}.png`), imagen.resize({ width: n, height: n, quality: 'best' }).toPNG())
-    console.log(`iconos: ${TAMANOS.map((n) => `${n}x${n}`).join(', ')} en ${salida}`)
+    console.log(`icons: ${TAMANOS.map((n) => `${n}x${n}`).join(', ')} in ${salida}`)
   } catch (e) {
-    console.error(`iconos: ${e.message}`)
+    console.error(`icons: ${e.message}`)
     codigo = 1
   }
   rmSync(datos, { recursive: true, force: true })

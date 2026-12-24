@@ -1,5 +1,5 @@
 // Capturas de Ajustes → Cuentas (cada pantalla, en claro y en oscuro, en inglés y en español, a 1440 × 900 como el boceto)
-// para mirarlas y ponerlas junto al boceto. Solo con TALOS_CAPTURAS=<carpeta>; no comparan nada. Lanzador de verdad y
+// para mirarlas y ponerlas junto al boceto. Solo con TALOS_SCREENSHOTS=<carpeta>; no comparan nada. Lanzador de verdad y
 // proveedores de pega (puente-cuentas.ts): ninguna clave de verdad.
 import type { Page } from '@playwright/test'
 import { ponerIdioma } from '../../src/idioma/idioma.ts'
@@ -7,7 +7,7 @@ import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { BUENA, lanzadorDePrueba, MALA, ponerPuenteConCuentas, SIN_ALMACEN, type ConCuentas } from './puente-cuentas.ts'
 
-const salida = process.env.TALOS_CAPTURAS ?? ''
+const salida = process.env.TALOS_SCREENSHOTS ?? ''
 const hoja = (page: Page) => page.locator('[data-hoja-ajustes]')
 const cuentas = (page: Page) => hoja(page).locator('[data-cuentas]')
 
@@ -41,7 +41,7 @@ const volver = (page: Page) => cuentas(page).locator('[data-hace="cuentas-cancel
 
 for (const idioma of ['es', 'en'] as const) {
   test(`capturas de Cuentas (${idioma})`, async ({ page, abrir }) => {
-    test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+    test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
     test.setTimeout(400_000)
     const c = await lanzadorDePrueba()
     try {
@@ -99,7 +99,7 @@ for (const idioma of ['es', 'en'] as const) {
   })
 
   test(`capturas de Cuentas con Ollama apagado y sin almacén (${idioma})`, async ({ page, abrir }) => {
-    test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+    test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
     test.setTimeout(300_000)
     const c = await lanzadorDePrueba({ cifrador: SIN_ALMACEN, ollama: false })
     try {

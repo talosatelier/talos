@@ -33,12 +33,12 @@ def cambiar_gcode(base: Path, destino: Path, cambio) -> Path:
 def _desplaza_base(base: Path, ref: Path | None):
     from .analisis import analizar
     if ref is None:
-        raise ValueError("hace falta `desplaza` (STL → cama) o `ref` (un STL de la pieza) para pasar del marco del STL "
-                         "a la cama")
+        raise ValueError("`desplaza` (STL → bed) or `ref` (an STL of the part) is needed to go from the STL's frame "
+                         "to the bed")
     r = analizar(base, [ref], solo_colocar=True)
-    d = r["entradas"]["stl"][0].get("desplazamiento_a_cama")
+    d = r["inputs"]["stl"][0].get("offset_to_bed")
     if d is None:
-        raise ValueError(f"no se pudo colocar {Path(ref).name} en {Path(base).name}: {r['mensaje']}")
+        raise ValueError(f"{Path(ref).name} could not be placed in {Path(base).name}: {r['message']}")
     return d
 
 

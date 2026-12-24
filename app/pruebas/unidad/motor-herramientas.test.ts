@@ -22,12 +22,12 @@ function montar(t: { after: (f: () => void) => void }, dentro?: string) {
   const raiz = realpathSync(mkdtempSync(join(dentro ?? tmpdir(), dentro ? '.prueba-motor-' : 'motor-herr-')))
   t.after(() => rmSync(raiz, { recursive: true, force: true }))
   const proyecto = join(raiz, 'proyecto')
-  const estado = join(raiz, 'estado')
+  const estado = join(raiz, 'state')
   const fuera = join(raiz, 'fuera')
   for (const d of [proyecto, estado, fuera, join(proyecto, '.git', 'hooks')]) mkdirSync(d, { recursive: true })
   writeFileSync(join(proyecto, '.git', 'config'), '[core]\n')
-  writeFileSync(join(proyecto, 'PROYECTO.md'), 'Una base.\nSegunda línea.\n')
-  writeFileSync(join(estado, 'recibo.json'), '{"ok":true}\n')
+  writeFileSync(join(proyecto, 'PROJECT.md'), 'Una base.\nSegunda línea.\n')
+  writeFileSync(join(estado, 'receipt.json'), '{"ok":true}\n')
   writeFileSync(join(fuera, 'secreto.txt'), 'NO-DEBE-SALIR\n')
   const ctx: Contexto = { raices: { proyecto, estado }, estricto: false, existen: new Set(['leer', 'listar', 'buscar', 'escribir', 'editar', 'terminal', 'ver_imagen', 'mcp__talos__probar']) }
   const ent: Entorno = { raices: { proyecto, estado }, encierro: { programa: BWRAP, proyecto, estado }, imagenes: true }
@@ -38,48 +38,48 @@ const senal = () => new AbortController().signal
 test('permisos: leer dentro del proyecto y del estado sin preguntar; fuera, negado, también por un enlace', (t) => {
   const m = montar(t)
   symlinkSync(join(m.fuera, 'secreto.txt'), join(m.proyecto, 'enlace.txt'))
-  assert.deepEqual(decidir('leer', { ruta: 'PROYECTO.md' }, m.ctx), { como: 'si' })
-  assert.deepEqual(decidir('leer', { ruta: join(m.estado, 'recibo.json') }, m.ctx), { como: 'si' })
+  assert.deepEqual(decidir('leer', { ruta: 'PROJECT.md' }, m.ctx), { como: 'si' })
+  assert.deepEqual(decidir('leer', { ruta: join(m.estado, 'receipt.json') }, m.ctx), { como: 'si' })
   assert.deepEqual(decidir('listar', {}, m.ctx), { como: 'si' })
   assert.deepEqual(decidir('leer', { ruta: '../fuera/secreto.txt' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera })
   assert.deepEqual(decidir('leer', { ruta: 'enlace.txt' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera }, 'el enlace sale fuera')
   assert.deepEqual(decidir('buscar', { patron: 'x', ruta: '/etc' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera })
-  assert.deepEqual(decidir('mcp__talos__probar', { carpeta_base: '/' }, m.ctx), { como: 'si' }, 'TALOS por MCP: sin preguntar (talos-mcp mira su raíz)')
+  assert.deepEqual(decidir('mcp__talos__probar', { base_folder: '/' }, m.ctx), { como: 'si' }, 'TALOS por MCP: sin preguntar (talos-mcp mira su raíz)')
   assert.deepEqual(decidir('Bash', {}, m.ctx), { como: 'no', motivo: MOTIVOS.desconocida })
 })
 
 test('permisos: escribir pregunta dentro del proyecto; en el estado, fuera, en .git o .claude, negado; «estricto» no escribe ni usa la terminal', (t) => {
   const m = montar(t)
-  assert.deepEqual(decidir('escribir', { ruta: 'piezas/base.step', contenido: '' }, m.ctx), { como: 'preguntar' })
+  assert.deepEqual(decidir('escribir', { ruta: 'parts/base.step', contenido: '' }, m.ctx), { como: 'preguntar' })
   assert.deepEqual(decidir('terminal', { orden: 'ls' }, m.ctx), { como: 'preguntar' })
-  assert.deepEqual(decidir('escribir', { ruta: join(m.estado, 'recibo.json'), contenido: '' }, m.ctx), { como: 'no', motivo: MOTIVOS.estado })
+  assert.deepEqual(decidir('escribir', { ruta: join(m.estado, 'receipt.json'), contenido: '' }, m.ctx), { como: 'no', motivo: MOTIVOS.estado })
   assert.deepEqual(decidir('editar', { ruta: '../fuera/secreto.txt', buscar: 'a', poner: 'b' }, m.ctx), { como: 'no', motivo: MOTIVOS.fuera })
   assert.deepEqual(decidir('escribir', { ruta: '.git/hooks/pre-commit', contenido: '' }, m.ctx), { como: 'no', motivo: MOTIVOS.protegida })
   assert.deepEqual(decidir('escribir', { ruta: '.claude/settings.json', contenido: '' }, m.ctx), { como: 'no', motivo: MOTIVOS.protegida })
   // El estado dentro del proyecto: sigue sin escribirse.
-  const conEstadoDentro: Contexto = { ...m.ctx, raices: { proyecto: m.proyecto, estado: join(m.proyecto, 'estado') } }
-  assert.deepEqual(decidir('escribir', { ruta: 'estado/x.json', contenido: '' }, conEstadoDentro), { como: 'no', motivo: MOTIVOS.estado })
+  const conEstadoDentro: Contexto = { ...m.ctx, raices: { proyecto: m.proyecto, estado: join(m.proyecto, 'state') } }
+  assert.deepEqual(decidir('escribir', { ruta: 'state/x.json', contenido: '' }, conEstadoDentro), { como: 'no', motivo: MOTIVOS.estado })
   const estricto: Contexto = { ...m.ctx, estricto: true }
   assert.deepEqual(decidir('escribir', { ruta: 'a.txt', contenido: '' }, estricto), { como: 'no', motivo: MOTIVOS.estricto })
   assert.deepEqual(decidir('terminal', { orden: 'ls' }, estricto), { como: 'no', motivo: MOTIVOS.estricto })
-  assert.deepEqual(decidir('leer', { ruta: 'PROYECTO.md' }, estricto), { como: 'si' })
+  assert.deepEqual(decidir('leer', { ruta: 'PROJECT.md' }, estricto), { como: 'si' })
   assert.equal(noSeRecuerda('terminal', { orden: 'echo hola | claude -p x' }, m.estado), true)
-  assert.equal(noSeRecuerda('terminal', { orden: `cat ${m.estado}/recibo.json` }, m.estado), true)
+  assert.equal(noSeRecuerda('terminal', { orden: `cat ${m.estado}/receipt.json` }, m.estado), true)
   assert.equal(noSeRecuerda('terminal', { orden: 'ls -la' }, m.estado), false)
 })
 
 test('herramientas: leer con número de línea; listar; escribir y editar sin seguir un enlace que sale fuera', async (t) => {
   const m = montar(t)
-  const leido = await hacer('leer', { ruta: 'PROYECTO.md' }, m.ent, senal())
+  const leido = await hacer('leer', { ruta: 'PROJECT.md' }, m.ent, senal())
   assert.deepEqual(leido, { error: false, texto: '1\tUna base.\n2\tSegunda línea.\n3\t', imagenes: [] })
-  assert.match((await hacer('listar', {}, m.ent, senal())).texto, /PROYECTO\.md\t\d+ B/)
-  const e = await hacer('escribir', { ruta: 'piezas/base.step', contenido: 'ISO-10303-21;\n' }, m.ent, senal())
+  assert.match((await hacer('listar', {}, m.ent, senal())).texto, /PROJECT\.md\t\d+ B/)
+  const e = await hacer('escribir', { ruta: 'parts/base.step', contenido: 'ISO-10303-21;\n' }, m.ent, senal())
   assert.equal(e.error, false, e.texto)
-  assert.equal(readFileSync(join(m.proyecto, 'piezas', 'base.step'), 'utf8'), 'ISO-10303-21;\n')
-  const ed = await hacer('editar', { ruta: 'piezas/base.step', buscar: '21;', poner: '21; editado' }, m.ent, senal())
+  assert.equal(readFileSync(join(m.proyecto, 'parts', 'base.step'), 'utf8'), 'ISO-10303-21;\n')
+  const ed = await hacer('editar', { ruta: 'parts/base.step', buscar: '21;', poner: '21; editado' }, m.ent, senal())
   assert.equal(ed.error, false, ed.texto)
-  assert.equal(readFileSync(join(m.proyecto, 'piezas', 'base.step'), 'utf8'), 'ISO-10303-21; editado\n')
-  assert.match((await hacer('editar', { ruta: 'PROYECTO.md', buscar: 'n', poner: 'N' }, m.ent, senal())).texto, /sale \d+ veces/)
+  assert.equal(readFileSync(join(m.proyecto, 'parts', 'base.step'), 'utf8'), 'ISO-10303-21; editado\n')
+  assert.match((await hacer('editar', { ruta: 'PROJECT.md', buscar: 'n', poner: 'N' }, m.ent, senal())).texto, /appears \d+ times/)
   // Un enlace puesto en el proyecto (por una orden aprobada, p. ej.) que apunta fuera: no se escribe a través de él.
   symlinkSync(join(m.fuera, 'secreto.txt'), join(m.proyecto, 'trampa.txt'))
   const tr = await hacer('escribir', { ruta: 'trampa.txt', contenido: 'pisado' }, m.ent, senal())
@@ -89,7 +89,7 @@ test('herramientas: leer con número de línea; listar; escribir y editar sin se
   assert.equal((await hacer('escribir', { ruta: 'carpeta-trampa/nuevo.txt', contenido: 'x' }, m.ent, senal())).error, true)
   assert.equal(existsSync(join(m.fuera, 'nuevo.txt')), false)
   assert.equal((await hacer('leer', { ruta: 'trampa.txt' }, m.ent, senal())).error, true)
-  assert.match((await hacer('escribir', { ruta: 'a.txt' }, m.ent, senal())).texto, /falta «contenido»/)
+  assert.match((await hacer('escribir', { ruta: 'a.txt' }, m.ent, senal())).texto, /`contenido` is missing/)
 })
 
 test('encierro: bwrap funciona aquí; los argumentos llevan sin red, sin entorno, el estado y .git en solo lectura', { skip: sinBwrap }, async (t) => {
@@ -100,19 +100,23 @@ test('encierro: bwrap funciona aquí; los argumentos llevan sin red, sin entorno
   const ro = (p: string) => a.some((x, i) => x === '--ro-bind' && a[i + 1] === p)
   assert.ok(ro(m.estado) && ro(join(m.proyecto, '.git')))
   assert.equal(await probarEncierro({ ...m.ent.encierro, programa: '/no/esta/bwrap' }), 'no está /no/esta/bwrap')
+  // A program that is there but cannot be started (a file without permission to run).
+  const sinPermiso = join(m.proyecto, 'bwrap')
+  writeFileSync(sinPermiso, '', { mode: 0o600 })
+  assert.match((await probarEncierro({ ...m.ent.encierro, programa: sinPermiso })) ?? '', /No se ha podido lanzar el encierro: spawn .*EACCES/)
 })
 
 test('encierro: la orden escribe en el proyecto, lee el estado y no lo escribe, no toca los hooks de git, no ve el entorno ni la red', { skip: sinBwrap }, async (t) => {
   const m = montar(t)
-  process.env.TALOS_PRUEBA_SECRETO = 'sk-no-debe-verse'
-  t.after(() => { delete process.env.TALOS_PRUEBA_SECRETO })
+  process.env.TALOS_TEST_SECRET = 'sk-no-debe-verse'
+  t.after(() => { delete process.env.TALOS_TEST_SECRET })
   const srv = createServer((_q, r) => r.end('DENTRO-DE-LA-RED'))
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok))
   t.after(() => srv.close())
   const puerto = (srv.address() as AddressInfo).port
   const orden = [
     'echo hola > hecho.txt && echo escrito',
-    `cat ${m.estado}/recibo.json`,
+    `cat ${m.estado}/receipt.json`,
     `(echo x > ${m.estado}/nuevo.json) 2>/dev/null || echo estado-no`,
     '(echo x > .git/hooks/pre-commit) 2>/dev/null || echo hooks-no',
     '(echo x >> .git/config) 2>/dev/null || echo config-no',
@@ -151,7 +155,7 @@ test('encierro: una orden no cambia .git (ni moviéndolo ni con commondir), y un
   const entornoGit = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: m.raiz, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }
   const git = (...a: string[]) => execFileSync(GIT, a, { cwd: m.proyecto, env: entornoGit, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   git('init', '-q')
-  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', 'PROYECTO.md')
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', 'PROJECT.md')
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base')
   const marca1 = join(m.fuera, 'PWNED1')
   const marca2 = join(m.fuera, 'PWNED2')
@@ -259,17 +263,17 @@ test('terminal: plazo y parar matan la orden (y lo que lanzó); la salida se rec
   const r = await hacer('terminal', { orden: 'sleep 30 & sleep 30; echo nunca', plazo_s: 1 }, m.ent, senal())
   assert.ok(Date.now() - inicio < 10_000)
   assert.equal(r.error, true)
-  assert.match(r.texto, /cortada: pasó de 1 s/)
+  assert.match(r.texto, /cut off: it went over 1 s/)
   const ac = new AbortController()
   setTimeout(() => ac.abort(), 300)
   const p = await hacer('terminal', { orden: 'sleep 30' }, m.ent, ac.signal)
-  assert.match(p.texto, /parada por la persona/)
+  assert.match(p.texto, /stopped by the person/)
   const g = await hacer('terminal', { orden: 'seq 1 200000' }, m.ent, senal())
-  assert.ok(g.texto.startsWith('1\n2\n') && g.texto.includes('…(recortado)…') && g.texto.endsWith('\n200000'), `recorte: ${g.texto.length} caracteres, final «${g.texto.slice(-40)}»`)
+  assert.ok(g.texto.startsWith('1\n2\n') && g.texto.includes('…(cut short)…') && g.texto.endsWith('\n200000'), `recorte: ${g.texto.length} caracteres, final «${g.texto.slice(-40)}»`)
   const b = await hacer('buscar', { patron: 'Segunda' }, m.ent, senal())
-  assert.equal(b.texto.trim(), 'PROYECTO.md:2:Segunda línea.')
+  assert.equal(b.texto.trim(), 'PROJECT.md:2:Segunda línea.')
   const n = await hacer('buscar', { patron: '', nombres: '*.md' }, m.ent, senal())
-  assert.match(n.texto, /PROYECTO\.md/)
+  assert.match(n.texto, /PROJECT\.md/)
 })
 
 // Alguien intercambia sin parar `d` (una carpeta) y `l` (un enlace a fuera) mientras un agente lee o escribe en `d`. Lo que se

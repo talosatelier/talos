@@ -2,7 +2,7 @@
 """Probeta de medir: el STL binario del cubo de 20 mm (la malla que saca `medir` de su STEP) escrito en `pieza.step`:
 la extensión es la de un STEP y los bytes, los de un STL.
 
-Uso: python test_parts/solido_stl.py --salida DIR"""
+Uso: python test_parts/solido_stl.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_stl",
-    "que_prueba": "Un STL donde va el STEP: no es un STEP.",
-    "cotas": {"lado_mm": 20.0},
-    "caso": "stl-como-solido",
+    "name": "solido_stl",
+    "what_it_tests": "An STL where the STEP should be: it is not a STEP.",
+    "upper_bounds": {"lado_mm": 20.0},
+    "case": "stl-como-solido",
 }
 
 

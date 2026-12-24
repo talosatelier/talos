@@ -113,8 +113,8 @@ class ProbarSh(unittest.TestCase):
             with self.subTest(con_una_prueba_en_trabajadores=una):
                 r = self.correr(una)
                 self.assertEqual(r.returncode, 5, r.stdout[-2000:] + r.stderr[-2000:])
-                self.assertIn("test_parts/pruebas no corrió ninguna prueba", r.stdout)
-                self.assertEqual("workers/pruebas no corrió ninguna prueba" in r.stdout, not una)
+                self.assertIn("test_parts/pruebas ran no tests", r.stdout)
+                self.assertEqual("workers/pruebas ran no tests" in r.stdout, not una)
 
 
 if __name__ == "__main__":

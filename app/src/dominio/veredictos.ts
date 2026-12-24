@@ -17,11 +17,11 @@ import { idioma, t, tEn, type ClaveSimple, type Idioma } from '../idioma/idioma.
 export type Tono = 'bien' | 'mirar' | 'falla' | 'gris'
 
 const PALABRAS = new Map<string, ClaveSimple>([
-  ['pasa', 'veredicto.bien'],
-  ['a_mirar', 'veredicto.a_mirar'],
-  ['falla', 'veredicto.falla'],
-  ['no_evaluable', 'veredicto.no_evaluable'],
-  ['rechazado', 'veredicto.rechazado'],
+  ['passes', 'veredicto.bien'],
+  ['to_review', 'veredicto.a_mirar'],
+  ['fails', 'veredicto.falla'],
+  ['not_evaluable', 'veredicto.no_evaluable'],
+  ['rejected', 'veredicto.rechazado'],
 ])
 
 /** La palabra de un veredicto tal cual (sin mirar si está al día). Uno que no está en la lista se dice tal cual. */
@@ -32,11 +32,11 @@ export function palabraDeVeredicto(v: string | null, i: Idioma = idioma()): stri
 }
 
 const NOMBRES = new Map<string, ClaveSimple>([
-  ['se_imprime', 'prueba.se_imprime'],
-  ['medir', 'prueba.medir'],
-  ['encaja', 'prueba.encaja'],
-  ['simula', 'prueba.simula'],
-  ['aguanta', 'prueba.aguanta'],
+  ['prints', 'prueba.se_imprime'],
+  ['measure', 'prueba.medir'],
+  ['fits', 'prueba.encaja'],
+  ['simulate', 'prueba.simula'],
+  ['holds', 'prueba.aguanta'],
 ])
 
 /** Nombre llano de una prueba. Una prueba nueva que no está en la lista sale con su nombre sin guiones. */
@@ -49,9 +49,9 @@ export function nombreDePrueba(orden: string | null): string {
 }
 
 const PAPELES = new Map<string, ClaveSimple>([
-  ['conjunto', 'papel.conjunto'], ['solido', 'papel.solido'], ['pieza', 'papel.pieza'], ['ficha', 'papel.ficha'],
-  ['impresion', 'papel.impresion'], ['medida', 'papel.medida'], ['cargas', 'papel.cargas'],
-  ['proyecto', 'papel.proyecto'],
+  ['assembly', 'papel.conjunto'], ['solid', 'papel.solido'], ['part', 'papel.pieza'], ['datasheet', 'papel.ficha'],
+  ['print_receipt', 'papel.impresion'], ['measure_receipt', 'papel.medida'], ['loads', 'papel.cargas'],
+  ['project', 'papel.proyecto'],
 ])
 
 export function nombreDePapel(papel: string | null): string {
@@ -72,9 +72,9 @@ export const textoNoCoinciden = (n: number): string => t('texto.noCoinciden', { 
 
 /** Qué se dice del cotejo con el original (la carpeta de estado). `publicado` no dice nada: es lo normal. */
 export function textoDeCotejo(c: string): string | null {
-  if (c === 'publicado') return null
-  if (c === 'distinto') return t('cotejo.distinto')
-  if (c === 'sin_trabajo' || c === 'sin_estado') return t('cotejo.sinContrastar')
+  if (c === 'published') return null
+  if (c === 'different') return t('cotejo.distinto')
+  if (c === 'no_job' || c === 'no_state_folder') return t('cotejo.sinContrastar')
   return t('cotejo.desconocido', { c })
 }
 
@@ -92,7 +92,7 @@ export interface ContextoDeFila {
 
 /** ¿Se puede decir «bien» (en verde)? Solo con todas las condiciones de arriba a la vez y con datos recién leídos. */
 export function esBien(r: Campos, viejo = false, ctx: ContextoDeFila = {}): boolean {
-  return r.veredicto === 'pasa' && r.completo === true && alDiaConfirmado(r) && r.cotejo === 'publicado'
+  return r.veredicto === 'passes' && r.completo === true && alDiaConfirmado(r) && r.cotejo === 'published'
     && typeof r.version_hoy === 'string' && r.version_hoy === r.version_orden && (ctx.noCoinciden ?? 0) === 0 && !viejo
 }
 
@@ -128,7 +128,7 @@ export function estadoDeFila(r: Campos, viejo = false, ctx: ContextoDeFila = {})
     palabra = t('veredicto.bien')
     categoria = 'bien'
     tono = 'bien'
-  } else if (r.veredicto === 'pasa') {
+  } else if (r.veredicto === 'passes') {
     // Dijo «pasa», pero algo impide confirmarlo hoy (caducado, sin contrastar, incompleto, otra versión, resultados
     // que no coinciden o datos viejos).
     palabra = t('veredicto.sinConfirmar')
@@ -138,8 +138,8 @@ export function estadoDeFila(r: Campos, viejo = false, ctx: ContextoDeFila = {})
     palabra = palabraDeVeredicto(r.veredicto)
     categoria = palabraDeVeredicto(r.veredicto, 'es')
     if (caducado) tono = 'gris'
-    else if (r.veredicto === 'falla') tono = 'falla'
-    else if (r.veredicto === 'a_mirar') tono = 'mirar'
+    else if (r.veredicto === 'fails') tono = 'falla'
+    else if (r.veredicto === 'to_review') tono = 'mirar'
     else tono = 'gris'
   }
   return {

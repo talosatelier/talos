@@ -27,18 +27,19 @@ SIN_BAMBU = [n for n in AUXILIARES.values() if n not in ("aceptados_uno", "proye
 
 class Auxiliares(ConCarpeta):
     def test_cada_auxiliar_lo_nombra_su_caso_y_escribe_el_fichero_con_ese_nombre(self):
-        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["casos"]}
+        casos = {c["id"]: c for c in json.loads(CASOS.read_text(encoding="utf-8"))["cases"]}
         for ruta, nombre in AUXILIARES.items():
             with self.subTest(auxiliar=nombre):
                 self.assertNotIn(nombre, PROBETAS)
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                self.assertTrue(ficha["que_prueba"] and ficha["cotas"])
-                pet = casos[ficha["caso"]]["peticion"]
-                self.assertIn(ruta, [*pet.get("piezas", []), *[pet.get(k) for k in ("proyecto", "reglas", "aceptados")]])
-                primero = next(i for i, c in casos.items() if ruta in [*c["peticion"].get("piezas", []), *[
-                    c["peticion"].get(k) for k in ("proyecto", "reglas", "aceptados")]])
-                self.assertEqual(ficha["caso"], primero, "la ficha lleva el primer caso de la tabla que la nombra")
+                self.assertEqual(ficha["name"], nombre)
+                self.assertTrue(ficha["what_it_tests"] and ficha["upper_bounds"])
+                pet = casos[ficha["case"]]["request"]
+                self.assertIn(ruta, [*pet.get("parts", []), *[pet.get(k) for k in ("project", "rules", "accepted")]])
+                primero = next(i for i, c in casos.items() if ruta in [*c["request"].get("parts", []), *[
+                    c["request"].get(k) for k in ("project", "rules", "accepted")]])
+                self.assertEqual(ficha["case"], primero, "the datasheet carries the first case of the table that "
+                                                         "names it")
                 if nombre in SIN_BAMBU:
                     self.assertEqual([p.name for p in self.generar(nombre)], [Path(ruta).name])
 
@@ -50,19 +51,19 @@ class Auxiliares(ConCarpeta):
                 self.assertEqual([p.name for p in a[0].parent.iterdir()], [a[0].name])
 
     def test_las_reglas_son_las_de_serie_salvo_la_cambiada(self):
-        serie = {r["regla"]: r["valor"] for r in PR.generar({}) if r["regla"] not in PR.DEL_3MF}
-        for nombre, cambio in (("reglas_incoherentes", {"hueco_min_imprimible": 0.5}),
-                               ("reglas_hueco_min_relajado", {"hueco_min": 0.35})):
+        serie = {r["rule"]: r["value"] for r in PR.generar({}) if r["rule"] not in PR.DEL_3MF}
+        for nombre, cambio in (("reglas_incoherentes", {"min_printable_gap": 0.5}),
+                               ("reglas_hueco_min_relajado", {"min_gap": 0.35})):
             with self.subTest(auxiliar=nombre):
                 ruta = self.generar(nombre)[0]
-                reglas = {r["regla"]: r["valor"] for r in PR.cargar(ruta)}
+                reglas = {r["rule"]: r["value"] for r in PR.cargar(ruta)}
                 self.assertEqual(reglas, {**serie, **cambio})
 
     def test_las_incoherentes_no_pasan_y_las_relajadas_si(self):
-        with self.assertRaisesRegex(PR.ProcesoRoto, "no puede superar hueco_min"):
+        with self.assertRaisesRegex(PR.ProcesoRoto, "cannot exceed min_gap"):
             PR.efectivas({}, self.generar("reglas_incoherentes")[0], None)
         reglas, _ = PR.efectivas({}, self.generar("reglas_hueco_min_relajado")[0], None)
-        self.assertEqual(PR.valor(reglas, "hueco_min"), 0.35)
+        self.assertEqual(PR.valor(reglas, "min_gap"), 0.35)
 
     def test_el_proyecto_truncado_no_se_abre_y_es_la_mitad_del_origen(self):
         origen = self.tmp / "origen.3mf"
@@ -79,16 +80,16 @@ class Auxiliares(ConCarpeta):
             with self.subTest(auxiliar=nombre):
                 salida = self.tmp / nombre
                 salida.mkdir()
-                r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida)],
+                r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(salida)],
                                    capture_output=True, text=True, timeout=120)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
+                self.assertEqual((res["test_part"], res["datasheet"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
 
     def test_aceptados_uno_sin_proyecto_es_error_llano(self):
-        with self.assertRaisesRegex(_malla.ErrorProbeta, "hace falta --proyecto"):
+        with self.assertRaisesRegex(_malla.ErrorProbeta, "--project is required"):
             self.generar("aceptados_uno")
-        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "aceptados_uno.py"), "--salida", str(self.tmp)],
+        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "aceptados_uno.py"), "--output", str(self.tmp)],
                            capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 2)
         self.assertNotIn("Traceback", r.stderr)
@@ -100,7 +101,7 @@ class Auxiliares(ConCarpeta):
         ruta = self.generar("proyecto_dos_objetos")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         self.assertIsInstance(ajustes_proyecto(ruta), dict)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> y 2 objetos"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> and 2 objects"):
             ajustes_objeto_proyecto(ruta)
 
     def test_los_aceptados_a_medias_no_se_leen_y_son_la_mitad_de_un_fichero_que_si(self):
@@ -108,7 +109,7 @@ class Auxiliares(ConCarpeta):
 
         mod = cargar("aceptados_a_medias")
         ruta = self.generar("aceptados_a_medias")[0]
-        with self.assertRaisesRegex(PU.Error, "roto o a medias"):
+        with self.assertRaisesRegex(PU.Error, "damaged or incomplete"):
             PU.leer_aceptados(ruta, ruta.name)
         entero = self.tmp / "entero.json"
         entero.write_text(json.dumps(mod.ENTERO, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -119,11 +120,11 @@ class Auxiliares(ConCarpeta):
     def test_proyecto_dos_filamentos_sin_bambu_es_error_llano(self):
         env = {k: v for k, v in os.environ.items() if k != "BAMBU_APPIMAGE"}
         with mock.patch.dict(os.environ, env, clear=True):
-            with self.assertRaisesRegex(_malla.ErrorProbeta, "no se generó el proyecto de dos filamentos"):
+            with self.assertRaisesRegex(_malla.ErrorProbeta, "the two-filament project was not generated"):
                 self.generar("proyecto_dos_filamentos")
         salida = self.tmp / "vacia"
         salida.mkdir()
-        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "proyecto_dos_filamentos.py"), "--salida",
+        r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "proyecto_dos_filamentos.py"), "--output",
                             str(salida)], capture_output=True, text=True, timeout=120, env=env)
         self.assertEqual(r.returncode, 2)
         self.assertNotIn("Traceback", r.stderr)
@@ -143,9 +144,9 @@ class Propuestos(ConCarpeta):
                 self.assertNotIn(nombre, PROBETAS)
                 self.assertNotIn(ruta, AUXILIARES)
                 ficha = cargar(nombre).FICHA
-                self.assertEqual(ficha["nombre"], nombre)
-                self.assertTrue(ficha["que_prueba"] and ficha["cotas"])
-                self.assertIsNone(ficha["caso"])
+                self.assertEqual(ficha["name"], nombre)
+                self.assertTrue(ficha["what_it_tests"] and ficha["upper_bounds"])
+                self.assertIsNone(ficha["case"])
                 if nombre in SIN_BAMBU_PROPUESTOS:
                     self.assertEqual([p.name for p in self.generar(nombre)], [Path(ruta).name])
 
@@ -161,11 +162,11 @@ class Propuestos(ConCarpeta):
             with self.subTest(auxiliar=nombre):
                 salida = self.tmp / nombre
                 salida.mkdir()
-                r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida)],
+                r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / f"{nombre}.py"), "--output", str(salida)],
                                    capture_output=True, text=True, timeout=120)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 res = json.loads(r.stdout)
-                self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
+                self.assertEqual((res["test_part"], res["datasheet"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
 
     def test_el_proyecto_escalado_se_abre_y_no_se_admite_por_la_escala(self):
         from talos_trabajadores.laminado import errores as LE
@@ -175,7 +176,7 @@ class Propuestos(ConCarpeta):
         ruta = self.generar("proyecto_escalado")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         ajustes_objeto_proyecto(ruta)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "el objeto del proyecto está escalado"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "the object of the project is scaled"):
             minimo_objeto_proyecto(ruta)
         # a escala 1 el mismo 3MF sí se admite: lo que se rechaza es la escala, no otra cosa del proyecto mínimo
         with mock.patch.object(mod, "ESCALA", 1):

@@ -14,6 +14,7 @@ from talos_trabajadores.machining import part as P
 from talos_trabajadores.machining.model import Notice, PartRef
 
 cq = S.cq
+REPO = Path(__file__).resolve().parents[3]
 
 
 def plate():
@@ -27,7 +28,7 @@ class Project(unittest.TestCase):
         self.dir = Path(t.name)
         self.outside = self.dir / "elsewhere"
         self.project = self.dir / "robot"
-        for d in (self.outside, self.project / "piezas"):
+        for d in (self.outside, self.project / "parts"):
             d.mkdir(parents=True)
 
     def step(self, w, path: Path) -> Path:
@@ -39,31 +40,45 @@ class Project(unittest.TestCase):
             f(*args)
         self.assertEqual(e.exception.codigo, code)
         self.assertTrue(e.exception.text.en and e.exception.text.es)
-        self.assertEqual(e.exception.texto, e.exception.text.es)
+        self.assertEqual(e.exception.texto, e.exception.text.en)
         return e.exception
 
     def assembly(self, solid: str, name="pierna", part="femur"):
         (self.project / f"{name}.json").write_text(json.dumps(
-            {"formato": "talos-conjunto/1", "nombre": name,
-             "piezas": [{"id": part, "solido": solid, "colocacion": {"posicion_mm": [0, 0, 0]}}]}))
+            {"format": "talos-assembly/1", "name": name,
+             "parts": [{"id": part, "solid": solid, "placement": {"position_mm": [0, 0, 0]}}]}))
         return PartRef("assembly", assembly=name, id=part)
 
 
 class FromAssembly(Project):
     def test_step(self):
-        file = self.step(plate(), self.project / "piezas/femur.step")
-        x = P.load(self.assembly("piezas/femur.step"), self.project)
-        self.assertEqual((x.name.en, x.name.es, x.solid, x.declared), ("femur", "femur", "piezas/femur.step", {}))
+        file = self.step(plate(), self.project / "parts/femur.step")
+        x = P.load(self.assembly("parts/femur.step"), self.project)
+        self.assertEqual((x.name.en, x.name.es, x.solid, x.declared), ("femur", "femur", "parts/femur.step", {}))
         self.assertEqual(x.sha256, hashlib.sha256(file.read_bytes()).hexdigest())
-        self.assertAlmostEqual(S.medidas(x.shape)["volumen_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
+        self.assertAlmostEqual(S.medidas(x.shape)["volume_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
+
+    def test_the_assembly_of_the_contract(self):
+        """The example that the contract gives, as it is: if a field had another name, there would be no part."""
+        (self.project / "knee.json").write_bytes((REPO / "contracts/examples/assembly_knee.json").read_bytes())
+        self.step(plate(), self.project / "parts/muslo.step")
+        x = P.load(PartRef("assembly", assembly="knee", id="muslo"), self.project)
+        self.assertEqual((x.name.en, x.solid), ("muslo", "parts/muslo.step"))
+        self.fails("bad_request", P.load, PartRef("assembly", assembly="knee", id="servo_rodilla"), self.project)
+
+    def test_a_project_of_before_is_refused(self):
+        """One whose files still have their names in Spanish, as the converter gets it: a failure, not an assembly without parts."""
+        before = REPO / "workers/pruebas/convert/before/conjunto.json"
+        (self.project / "knee.json").write_bytes(before.read_bytes())
+        self.fails("bad_request", P.load, PartRef("assembly", assembly="knee", id="muslo"), self.project)
 
     def test_a_mesh_is_not_a_solid(self):
-        (self.project / "piezas/femur.stl").write_bytes(b"solid x\nendsolid x\n")
-        self.assertIn("STL", self.fails("part_unreadable", P.load, self.assembly("piezas/femur.stl"), self.project).text.en)
+        (self.project / "parts/femur.stl").write_bytes(b"solid x\nendsolid x\n")
+        self.assertIn("STL", self.fails("part_unreadable", P.load, self.assembly("parts/femur.stl"), self.project).text.en)
 
     def test_cut_file_and_several_solids(self):
-        file = self.step(plate(), self.project / "piezas/femur.step")
-        ref = self.assembly("piezas/femur.step")
+        file = self.step(plate(), self.project / "parts/femur.step")
+        ref = self.assembly("parts/femur.step")
         file.write_bytes(file.read_bytes()[:-400])
         self.fails("part_unreadable", P.load, ref, self.project)
         two = cq.Compound.makeCompound([plate().val(), plate().val().moved(cq.Location(cq.Vector(0, 0, 50)))])
@@ -71,29 +86,29 @@ class FromAssembly(Project):
         self.assertIn("2", self.fails("part_unreadable", P.load, ref, self.project).text.en)
 
     def test_what_is_not_there(self):
-        self.fails("part_unreadable", P.load, self.assembly("piezas/no.step"), self.project)
+        self.fails("part_unreadable", P.load, self.assembly("parts/no.step"), self.project)
         self.step(plate(), self.outside / "x.step")
         self.fails("part_unreadable", P.load, self.assembly("../elsewhere/x.step"), self.project)
-        self.assembly("piezas/femur.step")
-        self.fails("peticion_mala", P.load, PartRef("assembly", assembly="pierna", id="tibia"), self.project)
-        self.fails("peticion_mala", P.load, PartRef("assembly", assembly="brazo", id="tibia"), self.project)
-        self.fails("peticion_mala", P.load, PartRef("assembly", id="tibia"), self.project)
-        self.fails("peticion_mala", P.load, PartRef("other", id="tibia"), self.project)
+        self.assembly("parts/femur.step")
+        self.fails("bad_request", P.load, PartRef("assembly", assembly="pierna", id="tibia"), self.project)
+        self.fails("bad_request", P.load, PartRef("assembly", assembly="brazo", id="tibia"), self.project)
+        self.fails("bad_request", P.load, PartRef("assembly", id="tibia"), self.project)
+        self.fails("bad_request", P.load, PartRef("other", id="tibia"), self.project)
 
     def test_a_name_the_schema_does_not_let_through(self):
         """The names of an assembly of someone else end up in the comments of the G-code."""
-        self.step(plate(), self.project / "piezas/femur.step")
+        self.step(plate(), self.project / "parts/femur.step")
         for bad in ("femur) M3 (", "Femur", "femur\n", "1femur", "", "fémur"):
             with self.subTest(bad):
-                self.fails("peticion_mala", P.load, self.assembly("piezas/femur.step", part=bad), self.project)
-        self.assertEqual(P.load(self.assembly("piezas/femur.step", part="femur_2"), self.project).name.en, "femur_2")
+                self.fails("bad_request", P.load, self.assembly("parts/femur.step", part=bad), self.project)
+        self.assertEqual(P.load(self.assembly("parts/femur.step", part="femur_2"), self.project).name.en, "femur_2")
 
     def test_hash_changes_only_with_the_part(self):
-        self.step(plate(), self.project / "piezas/femur.step")
-        ref = self.assembly("piezas/femur.step")
+        self.step(plate(), self.project / "parts/femur.step")
+        ref = self.assembly("parts/femur.step")
         looked = P.load(ref, self.project).sha256
         self.assertEqual(P.load(ref, self.project).sha256, looked)
-        self.step(plate().edges("|Z").chamfer(1), self.project / "piezas/femur.step")
+        self.step(plate().edges("|Z").chamfer(1), self.project / "parts/femur.step")
         self.assertNotEqual(P.load(ref, self.project).sha256, looked)
 
 
@@ -107,7 +122,7 @@ class Imported(Project):
     def volume(self, name, thickness=5.0) -> float:
         x = P.load(PartRef("imported", id=name, thickness_mm=thickness), self.project)
         self.assertEqual(x.solid, f"machining/imported/{name}")
-        return S.medidas(x.shape)["volumen_mm3"]
+        return S.medidas(x.shape)["volume_mm3"]
 
     def test_step(self):
         name = P.import_file(self.project, self.step(plate(), self.outside / "Mi pieza (v2).STEP"))
@@ -127,13 +142,13 @@ class Imported(Project):
         folder.mkdir(parents=True)
         folder.chmod(0o500)
         self.addCleanup(folder.chmod, 0o700)
-        self.fails("sin_permiso", P.import_file, self.project, a)
+        self.fails("no_permission", P.import_file, self.project, a)
 
     def test_names_that_are_not_names(self):
         self.step(plate(), self.outside / "x.step")
         for bad in ("../../elsewhere/x.step", "/etc/passwd", "", ".x.step", "x.stl", "no.step"):
             with self.subTest(bad):
-                self.fails("part_unreadable" if bad == "no.step" else "peticion_mala", P.load, PartRef("imported", id=bad), self.project)
+                self.fails("part_unreadable" if bad == "no.step" else "bad_request", P.load, PartRef("imported", id=bad), self.project)
         (self.outside / "x.stl").write_bytes(b"x")
         self.fails("part_unreadable", P.import_file, self.project, self.outside / "x.stl")
         self.fails("part_unreadable", P.import_file, self.project, self.outside / "nothing.step")
@@ -152,7 +167,7 @@ class Imported(Project):
             m.add_circle((10, 12), 2.5)
             m.add_text("PLACA")
         x = P.load(PartRef("imported", id=self.dxf(draw), thickness_mm=6), self.project)
-        self.assertAlmostEqual(S.medidas(x.shape)["volumen_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
+        self.assertAlmostEqual(S.medidas(x.shape)["volume_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
         self.assertEqual([n.code for n in x.notices], ["dxf_ignored"])
 
     def test_dxf_loose_lines_arcs_and_blocks(self):
@@ -182,7 +197,7 @@ class Imported(Project):
     def left_out(self, draw, name="placa.dxf") -> Notice:
         """Reads it, checks that it is the rectangle with its Ø5 and gives back what it says of the rest."""
         x = P.load(PartRef("imported", id=self.dxf(draw, name), thickness_mm=6), self.project)
-        self.assertAlmostEqual(S.medidas(x.shape)["volumen_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
+        self.assertAlmostEqual(S.medidas(x.shape)["volume_mm3"], 7200 - np.pi * 6.25 * 6, places=2)
         self.assertEqual([n.code for n in x.notices], ["dxf_ignored"])
         return x.notices[0]
 
@@ -288,7 +303,7 @@ class Imported(Project):
             square(m, _)
             m.add_circle((50, 0), 5)
         name = self.dxf(square)
-        self.assertIn("thick", self.fails("peticion_mala", P.load, PartRef("imported", id=name), self.project).text.en)
+        self.assertIn("thick", self.fails("bad_request", P.load, PartRef("imported", id=name), self.project).text.en)
         for what, draw in (("open", opened), ("two", two), ("empty", lambda m, _: None)):
             with self.subTest(what):
                 self.fails("part_unreadable", P.load, PartRef("imported", id=self.dxf(draw, f"{what}.dxf"), thickness_mm=2), self.project)
@@ -308,7 +323,7 @@ class FromLibrary(Project):
         self.assertTrue(x.declared)
 
     def test_unknown(self):
-        self.fails("peticion_mala", P.load, PartRef("library", id="nothing"), self.project)
+        self.fails("bad_request", P.load, PartRef("library", id="nothing"), self.project)
 
 
 class Meshes(unittest.TestCase):
@@ -317,7 +332,7 @@ class Meshes(unittest.TestCase):
         v, t = P.mesh(shape)
         m = P.manifold(shape)
         self.assertEqual(m.num_tri(), len(t))
-        volume = S.medidas(shape)["volumen_mm3"]
+        volume = S.medidas(shape)["volume_mm3"]
         self.assertAlmostEqual(m.volume(), volume, delta=np.pi * 5 * 6 * 0.01)
         r = np.hypot(v[:, 0] - 10, v[:, 1] - 12)
         self.assertAlmostEqual(float(r.min()), 2.5, places=6)
@@ -327,7 +342,7 @@ class Meshes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             P.write_stl(shape, Path(t) / "part.stl")
             m = S.leer_stl(Path(t) / "part.stl", "part.stl")
-            self.assertTrue(S.resumen_malla(m)["cerrada"])
+            self.assertTrue(S.resumen_malla(m)["closed"])
             self.assertAlmostEqual(m.volume, P.manifold(shape).volume(), places=1)
             self.assertEqual([p.name for p in Path(t).iterdir()], ["part.stl"])
 

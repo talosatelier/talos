@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probeta de aguanta (cargas-que-no-cuadran): la rodilla sana con el `punto_mm` del corte tibia–servo_rodilla de `sostener_rodilla`
+"""Probeta de aguanta (cargas-que-no-cuadran): la rodilla sana con el `point_mm` del corte tibia–servo_rodilla de `hold_rodilla`
 movido 0,01 mm en x: el fichero valida contra su esquema, pero no cuadra con el conjunto en su postura.
 
-Uso: python test_parts/aguanta_rodilla_cargas_movidas.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_cargas_movidas.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,19 +21,19 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_cargas_movidas",
-    "que_prueba": "Un punto de corte movido 0,01 mm: la cinemática propia lo ve.",
-    "cotas": dict(R.cotas(PA.SANA), punto_movido_mm=0.01),
-    "caso": "cargas-que-no-cuadran",
+    "name": "aguanta_rodilla_cargas_movidas",
+    "what_it_tests": "A cut point moved by 0.01 mm: the command's own kinematics sees it.",
+    "upper_bounds": dict(R.cotas(PA.SANA), punto_movido_mm=0.01),
+    "case": "cargas-que-no-cuadran",
 }
 
 
 def _mover(b: bytes, _) -> bytes:
     import json
     c = json.loads(b)
-    caso = next(x for x in c["casos"] if x["id"] == "sostener_rodilla")
-    corte = next(k for k in caso["cortes"] if k["entre"] == ["tibia", "servo_rodilla"])
-    corte["punto_mm"][0] += 0.01
+    caso = next(x for x in c["cases"] if x["id"] == "hold_rodilla")
+    corte = next(k for k in caso["cuts"] if k["between"] == ["tibia", "servo_rodilla"])
+    corte["point_mm"][0] += 0.01
     return (json.dumps(c, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 
 

@@ -55,7 +55,7 @@ async function abrir(carpeta: string, conf: Record<string, unknown> = {}, arranq
   writeFileSync(bwrap, '#!/bin/sh\nexit 0\n')
   chmodSync(bwrap, 0o755)
   const lanzarLaApp = async () => {
-    const r = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { HOME: home, TMPDIR: temporal, TALOS_MOTOR_BIN: bin, TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: talos, TALOS_AGENTES_DATOS: datos })
+    const r = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], { HOME: home, TMPDIR: temporal, TALOS_ENGINE_BIN: bin, TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: talos, TALOS_AGENTS_DATA: datos })
     await r.ventana.waitForFunction(() => typeof (window as any).talosAgentes === 'object', undefined, { timeout: 30_000 })
     // La página junta los eventos que le llegan por el puente.
     await r.ventana.evaluate(() => {
@@ -112,7 +112,7 @@ test('§2.1 el puente: la página ve solo pedir y alEvento, congelados; sin Node
     expect(visto).toEqual({ claves: ['alEvento', 'pedir'], congelado: true, require: 'undefined', process: 'undefined', ipc: 'undefined' })
     const r = await ventana.evaluate(() => (window as any).talosAgentes.pedir({ id: '1', tipo: 'agente.lanzar', cuenta: 'cta_local', perfil: 'x', encargo: 'x', carpeta: '/' }))
     expect(r).toMatchObject({ id: '1', ok: false, error: { codigo: 'mensaje_no_valido' } })
-    expect(await ventana.evaluate(() => { try { (window as any).talosAgentes.alEvento('no') ; return 'sin error' } catch (e) { return String(e) } })).toContain('función')
+    expect(await ventana.evaluate(() => { try { (window as any).talosAgentes.alEvento('no') ; return 'sin error' } catch (e) { return String(e) } })).toContain('expects a function')
     const c = await ventana.evaluate(() => (window as any).talosAgentes.pedir({ id: '2', tipo: 'cuentas.listar' }))
     // La sesión de Claude Code no se ofrece para lanzar (D-243): solo las cuentas del motor, con lo que dice M2 de cada una (D-241).
     expect(c).toEqual({ id: '2', ok: true, dato: [{ id: CUENTA, nombre: 'Ollama de casa', tipo: 'proveedor', proveedor: 'ollama', modelo: 'qwen-pega', para_lanzar: true, comprobada: true }] })
@@ -204,7 +204,7 @@ test('con un agente trabajando no se cambia de proyecto (seguiría gastando sin 
   const b = crearProyecto(join(carpeta, 'b'), 'completo')
   const otra = async () => {
     const datosApp = await app.evaluate(({ app: a }) => a.getPath('userData'))
-    const r = await lanzarSuelta(['--proyecto', b.proyecto, '--estado', b.estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datosApp })
+    const r = await lanzarSuelta(['--project', b.proyecto, '--state', b.estado, '--server', PEGA], { TALOS_APP_DATA: datosApp })
     expect(r.codigo, r.salida).toBe(0)
   }
   try {

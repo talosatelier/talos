@@ -1,7 +1,7 @@
 # Licences of what the desktop app uses
 
 Versions pinned by `package-lock.json`. Licence read in the `LICENSE` file of each installed package
-(`node_modules/<paquete>/LICENSE*`), not only in its `package.json`. Reviewed on 4-12-2026 (the packaging part, at the
+(`node_modules/<package>/LICENSE*`), not only in its `package.json`. Reviewed on 4-12-2026 (the packaging part, at the
 end, on 7-12-2026).
 
 ## What goes inside the page

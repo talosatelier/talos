@@ -77,7 +77,7 @@ export interface Opciones {
   /** Si es false, la página se abre sin el puente (como si no la abriera la app). */
   puente?: boolean
   hash?: string
-  /** Si es false, el puente no dice `pruebas: true` (como la app sin TALOS_VENTANA_PRUEBAS). */
+  /** Si es false, el puente no dice `pruebas: true` (como la app sin TALOS_APP_TESTS). */
   pruebas?: boolean
 }
 
@@ -127,15 +127,15 @@ export const test = base.extend<Fixtures>({
       const estatico = await lanzar(process.execPath, [join(RAIZ, 'pruebas/herramientas/servidor-estatico.mjs')])
       procesos.push(estatico)
       const url = String(estatico.linea.url)
-      const args = ['--proyecto', proyecto, '--origen', url]
-      if (!o.sinEstado) args.push('--estado', estado)
-      let pega = await lanzar(process.execPath, [join(RAIZ, 'pruebas/servidor-pega.mjs'), ...args], { TALOS_PEGA_CLAVE: CLAVE_FIJA })
+      const args = ['--project', proyecto, '--origin', url]
+      if (!o.sinEstado) args.push('--state', estado)
+      let pega = await lanzar(process.execPath, [join(RAIZ, 'pruebas/servidor-pega.mjs'), ...args], { TALOS_FAKE_KEY: CLAVE_FIJA })
       procesos.push(pega)
       const puerto = Number(/:(\d+)$/.exec(String(pega.linea.url))![1])
       if (o.puente !== false) {
         await page.addInitScript((c) => {
           Object.defineProperty(window, 'talos', { value: Object.freeze({ ...c, ...((window as any).__talosPuenteExtra?.() ?? {}) }), writable: false })
-        }, { url: String(pega.linea.url), clave: String(pega.linea.clave), version: String(pega.linea.version), pruebas: o.pruebas !== false })
+        }, { url: String(pega.linea.url), clave: String(pega.linea.key), version: String(pega.linea.version), pruebas: o.pruebas !== false })
       }
       await page.goto(`${url}/index.html${o.hash ?? ''}`)
       const abierto: Abierto = {
@@ -145,7 +145,7 @@ export const test = base.extend<Fixtures>({
           await new Promise<void>((r) => { h.once('exit', () => r()); h.kill('SIGKILL') })
         },
         relanzarServicio: async () => {
-          pega = await lanzar(process.execPath, [join(RAIZ, 'pruebas/servidor-pega.mjs'), ...args, '--puerto', String(puerto)], { TALOS_PEGA_CLAVE: CLAVE_FIJA })
+          pega = await lanzar(process.execPath, [join(RAIZ, 'pruebas/servidor-pega.mjs'), ...args, '--port', String(puerto)], { TALOS_FAKE_KEY: CLAVE_FIJA })
           procesos.push(pega)
           abierto.pega = pega
         },

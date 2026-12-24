@@ -3,7 +3,7 @@
 aceptados bien formado con una entrada (hecho aquí, con huella y fecha fijas: mismos bytes cada vez), como queda si
 se corta la escritura. No es JSON: la orden lo rechaza antes de laminar.
 
-Uso: python test_parts/aceptados_a_medias.py --salida DIR"""
+Uso: python test_parts/aceptados_a_medias.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,20 +17,20 @@ else:
     import _auxiliares
     import _malla
 
-FORMATO = "gcode_fino.aceptados 1"      # puerta.aceptados.FORMATO_ACEPTADOS
+FORMATO = "fine_gcode.accepted 1"      # puerta.aceptados.FORMATO_ACEPTADOS
 FRACCION = 0.5
-ENTERO = {"formato": FORMATO, "aceptados": [{
+ENTERO = {"format": FORMATO, "accepted": [{
     "id": "G-hu-0000000000",
-    "motivo": "probeta aceptados_a_medias: entrada de ejemplo, el fichero se corta antes de cerrarla",
-    "fecha": "2026-11-28T12:00:00.000+01:00",
-    "huella": {"geometria": "0" * 64, "proceso": "0" * 64},
+    "reason": "test part aceptados_a_medias: example entry, the file is cut before it is closed",
+    "date": "2026-11-28T12:00:00.000+01:00",
+    "fingerprint": {"geometry": "0" * 64, "process": "0" * 64},
 }]}
 
 FICHA = {
-    "nombre": "aceptados_a_medias",
-    "que_prueba": "Un fichero de aceptados cortado a la mitad: no se puede leer.",
-    "cotas": {"fraccion_que_queda": FRACCION, "aceptados_en_el_entero": len(ENTERO["aceptados"])},
-    "caso": "aceptados-a-medias",
+    "name": "aceptados_a_medias",
+    "what_it_tests": "A file of accepted findings cut in half: it cannot be read.",
+    "upper_bounds": {"fraccion_que_queda": FRACCION, "aceptados_en_el_entero": len(ENTERO["accepted"])},
+    "case": "aceptados-a-medias",
 }
 
 

@@ -69,7 +69,7 @@ export function textosDeLicencia(dentro, raiz) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [lista, salida, ...otros] = process.argv.slice(2)
   if (!lista || !salida) {
-    console.error('uso: node paquete/licencias-npm.mjs <dist/npm-dentro.json> <fichero de salida> [<otro paquete>…]')
+    console.error('usage: node paquete/licencias-npm.mjs <dist/npm-dentro.json> <output file> [<another package>…]')
     process.exit(2)
   }
   const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -77,9 +77,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const k of [...deProduccion(JSON.parse(readFileSync(join(raiz, 'package-lock.json'), 'utf8'))), ...otros.map((o) => `node_modules/${o}`)]) dentro[k] ??= []
   const { partes, faltan } = textosDeLicencia(dentro, raiz)
   if (faltan.length) {
-    console.error(`licencias: sin texto de licencia en su paquete de npm, no se puede repartir: ${faltan.join(', ')}`)
+    console.error(`licences: no licence text in its npm package, it cannot be distributed: ${faltan.join(', ')}`)
     process.exit(1)
   }
   writeFileSync(salida, `Licences of the npm packages inside the TALOS app (${partes.length}). Each one with the text of the licence files it ships.\n\n${partes.join('\n')}\n`)
-  console.log(`licencias de npm: ${partes.length} paquetes en ${salida}`)
+  console.log(`npm licences: ${partes.length} packages in ${salida}`)
 }

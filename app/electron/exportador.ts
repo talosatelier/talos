@@ -1,5 +1,5 @@
 // Exporta un conjunto para los simuladores: arranca el programa aparte `python -m talos_trabajadores.exportar`, que deja
-// `<proyecto>/exportado/<id>/`. La página solo manda el id del conjunto, el formato y si van las cargas; aquí se comprueban
+// `<project>/exported/<id>/`. La página solo manda el id del conjunto, el formato y si van las cargas; aquí se comprueban
 // contra el proyecto abierto y contra lo que el programa dice que se puede, y la ruta la pone este proceso. Lanzarlo,
 // seguirlo y pararlo es lo común de `programa-aparte.ts`. Sin Electron: se prueba con `node --test`.
 
@@ -9,9 +9,9 @@ import { no, objeto, opcion, ProgramaAparte, texto, type Contesta, type DatosPro
 import { t as tr } from '../src/idioma/idioma.ts'
 
 const FORMATOS = ['mjcf', 'usd']
-/** El nombre de una carpeta de `exportado/`: lo que puede salir de un id de conjunto (contrato §4.2), nunca una ruta. */
+/** El nombre de una carpeta de `exported/`: lo que puede salir de un id de conjunto (contrato §4.2), nunca una ruta. */
 const CARPETA = /^[A-Za-z0-9_-]{1,255}$/
-/** `exportado.json` crece con el robot (de decenas de KB a algo más de 1 MB); más no es suyo. */
+/** `export.json` crece con el robot (de decenas de KB a algo más de 1 MB); más no es suyo. */
 const MAX_JSON = 4 * 1024 * 1024
 /** De los avisos, y de lo que dice que no lleva. */
 const MAX_LINEAS = 20
@@ -21,15 +21,15 @@ const PLAZO_DISCO = 5000
 
 export interface Peticion { conjunto: string; formato: string; cargas: boolean }
 export interface Hecho extends Peticion {
-  /** Dentro del proyecto: `exportado/<id>`. */
+  /** Dentro del proyecto: `exported/<id>`. */
   carpeta: string
-  /** Los de `exportado.json`, con tope; `mas`: cuántos quedan sin decir. */
+  /** Los de `export.json`, con tope; `mas`: cuántos quedan sin decir. */
   avisos: string[]
   mas: number
-  /** Lo que dice que no lleva (`no_cubre`), igual. */
+  /** Lo que dice que no lleva (`does_not_cover`), igual. */
   noCubre: string[]
   masNoCubre: number
-  /** Se ha podido leer `exportado.json`. */
+  /** Se ha podido leer `export.json`. */
   leido: boolean
   /** Dónde está la anterior, si la persona la había tocado y se ha apartado; '' si no se sabe con qué nombre. */
   apartada: string | null
@@ -70,11 +70,11 @@ async function delDisco<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-/** El `exportado.json` de esa carpeta, por su ruta de verdad. Falla si no está o si un enlace lo lleva fuera de `exportado/`. */
+/** El `export.json` de esa carpeta, por su ruta de verdad. Falla si no está o si un enlace lo lleva fuera de `exported/`. */
 async function ficheroDe(proyecto: string, carpeta: string): Promise<string> {
   const raiz = await realpath(proyecto)
-  const fichero = await realpath(join(raiz, carpeta, 'exportado.json'))
-  if (!fichero.startsWith(join(raiz, 'exportado') + sep)) throw new Error('exportado/')
+  const fichero = await realpath(join(raiz, carpeta, 'export.json'))
+  if (!fichero.startsWith(join(raiz, 'exported') + sep)) throw new Error('exported/')
   return fichero
 }
 
@@ -83,17 +83,17 @@ const textos = (x: unknown[]): string[] => x.flatMap((a) => texto(a, Infinity) ?
 async function leerExportado(proyecto: string, carpeta: string): Promise<{ avisos: string[]; noCubre: string[] }> {
   const fichero = await ficheroDe(proyecto, carpeta)
   const s = await stat(fichero)
-  if (!s.isFile() || s.size > MAX_JSON) throw new Error('exportado.json')
+  if (!s.isFile() || s.size > MAX_JSON) throw new Error('export.json')
   const x = objeto(JSON.parse(await readFile(fichero, 'utf8')))
-  if (x?.formato !== 'talos-exportado/1' || !Array.isArray(x.avisos) || !Array.isArray(x.no_cubre)) throw new Error('exportado.json')
-  return { avisos: textos(x.avisos), noCubre: textos(x.no_cubre) }
+  if (x?.format !== 'talos-export/1' || !Array.isArray(x.warnings) || !Array.isArray(x.does_not_cover)) throw new Error('export.json')
+  return { avisos: textos(x.warnings), noCubre: textos(x.does_not_cover) }
 }
 
 export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportador, Hecho> {
   protected readonly modulo = 'talos_trabajadores.exportar'
   protected readonly palabras = PALABRAS
   protected readonly codigoSinPrograma = 'sin_programa'
-  protected readonly registro = { alPreguntar: '[talos] el que exporta', alHacer: '[talos] al exportar' }
+  protected readonly registro = { alPreguntar: '[talos] the exporter', alHacer: '[talos] when exporting' }
   // Lo que dice el que exporta se enseña entero.
   protected override readonly largoFallo = 4000
   protected override readonly conCodigo = true
@@ -101,17 +101,17 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
   protected override readonly esperaAlParar = 5000
   protected override readonly acabaAunqueSePare = true
   private ultimo: QuePuede | null = null
-  /** De antes de `que-se-puede`: solo MJCF, y no conoce `--formato`. */
+  /** De antes de `options`: solo MJCF, y no conoce `--format`. */
   private deAntes = false
 
   protected leerQuePuede(lineas: Record<string, unknown>[]): QuePuede | null {
-    this.deAntes = lineas.some((x) => objeto(x.fallo)?.codigo === 'peticion_mala')
+    this.deAntes = lineas.some((x) => objeto(x.failure)?.code === 'bad_request')
     if (this.deAntes) return { formatos: [{ formato: 'mjcf', se_puede: true }], motivo: null }
     const formatos: QuePuede['formatos'] = []
-    for (const f of (lineas.find((x) => Array.isArray(x.formatos))?.formatos as unknown[] | undefined) ?? []) {
+    for (const f of (lineas.find((x) => Array.isArray(x.formats))?.formats as unknown[] | undefined) ?? []) {
       const o = objeto(f)
-      const motivo = texto(o?.motivo)
-      if (typeof o?.formato === 'string' && FORMATOS.includes(o.formato)) formatos.push({ formato: o.formato, se_puede: o.se_puede === true, ...(motivo ? { motivo } : {}) })
+      const motivo = texto(o?.reason)
+      if (typeof o?.format === 'string' && FORMATOS.includes(o.format)) formatos.push({ formato: o.format, se_puede: o.possible === true, ...(motivo ? { motivo } : {}) })
     }
     return formatos.length > 0 ? { formatos, motivo: null } : null
   }
@@ -140,7 +140,7 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
   }
 
   protected hacer(p: Peticion, proyecto: string, donde: Sitio, mia: number): void {
-    const args = ['hacer', '--proyecto', proyecto, ...opcion('--conjunto', p.conjunto), ...(this.deAntes ? [] : ['--formato', p.formato]), ...(p.cargas ? [] : ['--sin-cargas'])]
+    const args = ['make', '--project', proyecto, ...opcion('--assembly', p.conjunto), ...(this.deAntes ? [] : ['--format', p.formato]), ...(p.cargas ? [] : ['--without-payloads'])]
     this.correr(this.lanzar(donde, args), p, mia, (dicho) => this.terminar(p, proyecto, mia, dicho))
   }
 
@@ -149,16 +149,16 @@ export class Exportador extends ProgramaAparte<Peticion, QuePuede, DatosExportad
       this.vuelta++
       return this.poner({ estado: null, fallo: { ...p, texto: this.palabras.noSeEntiende() } })
     }
-    const carpeta = `exportado/${dicho.id}`
+    const carpeta = `exported/${dicho.id}`
     const x = await delDisco(leerExportado(proyecto, carpeta))
     if (this.vuelta !== mia) return
     this.vuelta++
-    const { apartada } = dicho
+    const { set_aside: apartada } = dicho
     this.poner({
       estado: null, fallo: null, hecho: {
         ...p, carpeta, avisos: (x?.avisos ?? []).slice(0, MAX_LINEAS), mas: Math.max(0, (x?.avisos.length ?? 0) - MAX_LINEAS),
         noCubre: (x?.noCubre ?? []).slice(0, MAX_LINEAS), masNoCubre: Math.max(0, (x?.noCubre.length ?? 0) - MAX_LINEAS), leido: x !== null,
-        apartada: apartada === undefined || apartada === null ? null : typeof apartada === 'string' && CARPETA.test(apartada) ? `exportado/${apartada}` : '',
+        apartada: apartada === undefined || apartada === null ? null : typeof apartada === 'string' && CARPETA.test(apartada) ? `exported/${apartada}` : '',
       },
     })
   }

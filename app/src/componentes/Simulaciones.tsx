@@ -40,7 +40,7 @@ export function MarcaSimulacion({ s }: { s: Simulacion }): ReactElement {
 /** Qué es cada dibujo de §9.8 en el visor (como el pie de las imágenes de quien simuló: «negro: zona empotrada; flecha: fuerza»). */
 function leyendaDeDibujos(s: Simulacion, contorno: boolean): string[] {
   return [
-    ...s.apoyos.map((a) => t('sim.leyenda.negro', { que: a.tipo === 'empotrado' ? t('sim.leyenda.empotrada') : t('sim.leyenda.apoyo', { tipo: a.tipo }), texto: a.texto })),
+    ...s.apoyos.map((a) => t('sim.leyenda.negro', { que: a.tipo === 'fixed' ? t('sim.leyenda.empotrada') : t('sim.leyenda.apoyo', { tipo: a.tipo }), texto: a.texto })),
     ...s.cargas.map((c) => t('sim.leyenda.flecha', { tipo: c.tipo, texto: c.texto })),
     ...(contorno ? [t('sim.leyenda.gris')] : []),
   ]

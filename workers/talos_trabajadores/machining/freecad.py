@@ -20,7 +20,7 @@ def find() -> str | None:
 
 
 def available() -> dict:
-    """As `programs.freecad` of `que-se-puede`."""
+    """As `programs.freecad` of `options`."""
     exe = find()
     if exe is None:
         return {"available": False, "version": None, "why": Text(

@@ -20,7 +20,7 @@ from test_parts.pruebas.test_probetas import RAIZ, ConCarpeta, cargar, sha
 from test_parts.pruebas.test_proyecto_neutro import appimage
 
 GUION = RAIZ / "test_parts" / "ficheros_de_casos.py"
-CON_BAMBU = {"proyecto.3mf", "aceptados/uno.json", "proyectos/dos_filamentos.3mf"}
+CON_BAMBU = {"project.3mf", "accepted/uno.json", "projects/dos_filamentos.3mf"}
 TODOS = {**AUXILIARES, **PROPUESTOS}
 requiere_bambu = unittest.skipUnless(appimage(), "falta la variable BAMBU_APPIMAGE con la ruta del AppImage de Bambu "
                                                  "Studio")
@@ -36,7 +36,7 @@ class FicherosDeCasos(ConCarpeta):
         env = {k: v for k, v in os.environ.items() if k != "BAMBU_APPIMAGE"}
         if bambu is not None:
             env["BAMBU_APPIMAGE"] = bambu
-        return subprocess.run([sys.executable, str(GUION), "--salida", str(base), *extra], cwd=RAIZ, env=env,
+        return subprocess.run([sys.executable, str(GUION), "--output", str(base), *extra], cwd=RAIZ, env=env,
                               capture_output=True, text=True, timeout=900)
 
     def base(self) -> Path:
@@ -48,16 +48,16 @@ class FicherosDeCasos(ConCarpeta):
         self.assertEqual(r.returncode, 0, r.stderr)
         res = json.loads(r.stdout)
         sin = set(TODOS) - CON_BAMBU
-        self.assertEqual(set(res["ficheros"]), sin)
-        self.assertEqual(res["ficheros"], arbol(base), "deja algo más (o menos) que lo que lista")
-        self.assertEqual(set(res["no_generados"]), CON_BAMBU)
-        for motivo in res["no_generados"].values():
-            self.assertIn("falta Bambu Studio", motivo)
-        self.assertEqual((res["bambu_studio"], res["perfiles"]), (None, None))
+        self.assertEqual(set(res["files"]), sin)
+        self.assertEqual(res["files"], arbol(base), "it leaves something more (or less) than what it lists")
+        self.assertEqual(set(res["not_generated"]), CON_BAMBU)
+        for motivo in res["not_generated"].values():
+            self.assertIn("Bambu Studio is missing", motivo)
+        self.assertEqual((res["bambu_studio"], res["profiles"]), (None, None))
         for ruta in sin:
             with self.subTest(ruta=ruta):
                 solo = cargar(TODOS[ruta]).generar(self.base())
-                self.assertEqual(sha(solo[0]), res["ficheros"][ruta])
+                self.assertEqual(sha(solo[0]), res["files"][ruta])
 
     def test_el_json_no_lleva_mas_ruta_del_equipo_que_la_base(self):
         base = self.base()
@@ -73,28 +73,28 @@ class FicherosDeCasos(ConCarpeta):
         uno = self.orden(base)
         dos = self.orden(base)
         self.assertEqual((uno.returncode, dos.returncode), (0, 0), dos.stderr)
-        self.assertEqual(json.loads(uno.stdout)["ficheros"], json.loads(dos.stdout)["ficheros"])
+        self.assertEqual(json.loads(uno.stdout)["files"], json.loads(dos.stdout)["files"])
 
     def test_sin_bambu_no_toca_el_proyecto_ni_los_aceptados_que_ya_habia(self):
         base = self.base()
-        (base / "aceptados").mkdir()
-        (base / "proyectos").mkdir()
-        (base / "proyecto.3mf").write_bytes(b"de antes")
-        (base / "aceptados" / "uno.json").write_bytes(b"{}")
-        (base / "proyectos" / "dos_filamentos.3mf").write_bytes(b"dos de antes")
+        (base / "accepted").mkdir()
+        (base / "projects").mkdir()
+        (base / "project.3mf").write_bytes(b"de antes")
+        (base / "accepted" / "uno.json").write_bytes(b"{}")
+        (base / "projects" / "dos_filamentos.3mf").write_bytes(b"dos de antes")
         r = self.orden(base)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(((base / "proyecto.3mf").read_bytes(), (base / "aceptados" / "uno.json").read_bytes(),
-                          (base / "proyectos" / "dos_filamentos.3mf").read_bytes()),
+        self.assertEqual(((base / "project.3mf").read_bytes(), (base / "accepted" / "uno.json").read_bytes(),
+                          (base / "projects" / "dos_filamentos.3mf").read_bytes()),
                          (b"de antes", b"{}", b"dos de antes"))
-        for motivo in json.loads(r.stdout)["no_generados"].values():
-            self.assertIn("se deja el que ya había", motivo)
+        for motivo in json.loads(r.stdout)["not_generated"].values():
+            self.assertIn("the one already there is kept", motivo)
 
     def test_una_base_que_no_existe_es_un_error_llano_con_codigo_2(self):
         base = self.tmp / "no_existe"
         r = self.orden(base)
         self.assertEqual((r.returncode, r.stdout), (2, ""))
-        self.assertIn("No se generaron los ficheros de los casos", r.stderr)
+        self.assertIn("The files of the cases were not generated", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse(base.exists())
 
@@ -102,21 +102,21 @@ class FicherosDeCasos(ConCarpeta):
         base = self.base()
         r = self.orden(base, str(self.tmp / "no_hay_bambu.AppImage"))
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no es un fichero ejecutable", r.stderr)
+        self.assertIn("is not an executable file", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(list(base.iterdir()), [])
 
     def test_un_error_a_medias_deja_la_base_como_estaba_y_sin_temporales(self):
         base = self.base()
-        (base / "reglas").mkdir()
-        (base / "reglas" / "incoherentes.json").write_bytes(b"de antes")
+        (base / "rules").mkdir()
+        (base / "rules" / "incoherentes.json").write_bytes(b"de antes")
         antes = arbol(base)
-        falla = mock.patch.object(cargar("pieza_step"), "generar", side_effect=_malla.ErrorProbeta("probeta rota"))
+        falla = mock.patch.object(cargar("pieza_step"), "generar", side_effect=_malla.ErrorProbeta("broken test part"))
         with mock.patch.dict(os.environ, {"BAMBU_APPIMAGE": ""}), falla:
-            with self.assertRaisesRegex(_malla.ErrorProbeta, "probeta rota"):
+            with self.assertRaisesRegex(_malla.ErrorProbeta, "broken test part"):
                 ficheros_de_casos.generar(base)
         self.assertEqual(arbol(base), antes)
-        self.assertEqual(sorted(p.name for p in base.iterdir()), ["reglas"])
+        self.assertEqual(sorted(p.name for p in base.iterdir()), ["rules"])
 
     def test_una_base_sin_permiso_de_escritura_es_un_error_con_codigo_2(self):
         base = self.base()
@@ -135,19 +135,19 @@ class FicherosDeCasos(ConCarpeta):
         r = self.orden(base, appimage())
         self.assertEqual(r.returncode, 0, r.stderr)
         res = json.loads(r.stdout)
-        self.assertEqual(set(res["ficheros"]), set(TODOS) | {"proyecto.3mf"})
-        self.assertEqual(res["no_generados"], {})
-        self.assertEqual(res["ficheros"], arbol(base))
-        self.assertTrue(res["bambu_studio"] and res["perfiles"])
-        aceptados = json.loads((base / "aceptados" / "uno.json").read_text(encoding="utf-8"))
-        self.assertEqual([a["pieza"] for a in aceptados["aceptados"]], ["hueco_0_38"])
+        self.assertEqual(set(res["files"]), set(TODOS) | {"project.3mf"})
+        self.assertEqual(res["not_generated"], {})
+        self.assertEqual(res["files"], arbol(base))
+        self.assertTrue(res["bambu_studio"] and res["profiles"])
+        aceptados = json.loads((base / "accepted" / "uno.json").read_text(encoding="utf-8"))
+        self.assertEqual([a["part"] for a in aceptados["accepted"]], ["hueco_0_38"])
         dos = self.orden(base, appimage())
         self.assertEqual(dos.returncode, 0, dos.stderr)
         res2 = json.loads(dos.stdout)
-        # El neutro y lo que no lamina, mismos bytes; aceptados/uno.json se vuelve a laminar (puede cambiar de bytes)
-        self.assertEqual({k: v for k, v in res2["ficheros"].items() if k != "aceptados/uno.json"},
-                         {k: v for k, v in res["ficheros"].items() if k != "aceptados/uno.json"})
-        self.assertEqual(res2["ficheros"], arbol(base))
+        # El neutro y lo que no lamina, mismos bytes; accepted/uno.json se vuelve a laminar (puede cambiar de bytes)
+        self.assertEqual({k: v for k, v in res2["files"].items() if k != "accepted/uno.json"},
+                         {k: v for k, v in res["files"].items() if k != "accepted/uno.json"})
+        self.assertEqual(res2["files"], arbol(base))
 
 
 if __name__ == "__main__":

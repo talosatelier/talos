@@ -1,4 +1,4 @@
-"""Umbrales de las comprobaciones: de la cabecera del G-code y de las reglas de proceso (`proceso.opciones_de`),
+"""Umbrales de las comprobaciones: de la cabecera del G-code y de las reglas de proceso (`process.opciones_de`),
 cada uno con su valor, unidad y origen."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from .lectura import NoEvaluable, _mm, desplazamiento_extrusor
 # min_bead_width 85 %. Con el tope, un hueco de 0,20 con resolution 0.5 sigue saliendo (antes se tiraba como ruido), un
 # cubo con elefant_foot_compensation 3 o xy_contour_compensation −2 ya no pasa (antes pasaba con la primera capa o la
 # pieza entera más pequeñas).
-TOPE_RESOLUCION = 0.025        # mm: ancho_hueco_ruido ≤ 0,05, largo_hueco_ruido ≤ 0,25, simplifica_contorno ≤ 0,0125
+TOPE_RESOLUCION = 0.025        # mm: noise_gap_width ≤ 0,05, noise_gap_length ≤ 0,25, simplify_outline ≤ 0,0125
 TOPE_PATA_ELEFANTE = 0.2       # mm (serie 0,15)
 TOPE_COMPENSACION_XY = 0.1     # mm, cada una de xy_contour_compensation y xy_hole_compensation (serie 0)
 CORDON_MIN_SERIE = 0.85        # × nozzle_diameter (serie 85 %): un cordón más fino nunca cuenta como pared completa
@@ -31,20 +31,20 @@ def misma_boquilla(cab: dict):
     except ValueError:
         v, bs = None, []
     if v is None or not bs or any(abs(b - v) > 1e-9 for b in bs):
-        dice = " / ".join(dict.fromkeys(x.strip().replace(".", ",") for x in boq.split(",")))
-        raise NoEvaluable(f"el G-code dice boquilla {dice} y la impresora del proyecto es de {var.replace('.', ',')} "
-                          "(printer_variant): no se imprime así en ella")
+        dice = " / ".join(dict.fromkeys(x.strip() for x in boq.split(",")))
+        raise NoEvaluable(f"the G-code says nozzle {dice} and the project's printer has {var} (printer_variant): it "
+                          "cannot be printed like that on it")
 
 
 def _umbral(valor, unidad, origen):
-    return {"valor": valor, "unidad": unidad, "origen": origen}
+    return {"value": valor, "unit": unidad, "origin": origen}
 
 
 def _topado(u: dict, pedido, nota: str) -> dict:
     """El umbral `u` con el valor que salía de la cabecera (`pedido`) si se le ha puesto el tope de la herramienta."""
-    if pedido is not None and pedido != u["valor"]:
-        u["pedido"] = pedido
-        u["origen"] += f" — tope de la herramienta: la cabecera daba {pedido:g} y se usa {u['valor']:g} ({nota})"
+    if pedido is not None and pedido != u["value"]:
+        u["requested"] = pedido
+        u["origin"] += f" — tool's limit: the header gave {pedido:g} and {u['value']:g} is used ({nota})"
     return u
 
 
@@ -59,116 +59,117 @@ def umbrales(cab: dict, op: dict) -> tuple:
     capas_pata = cab.get("elefant_foot_compensation_layers")
     try:
         capas_pata = int(capas_pata) if capas_pata not in (None, "", "nil") else 1
-        origen_cp = "cabecera elefant_foot_compensation_layers" if cab.get("elefant_foot_compensation_layers") \
-            else "no está en la cabecera: Bambu Studio la aplica a la primera capa (supuesto)"
+        origen_cp = "header elefant_foot_compensation_layers" if cab.get("elefant_foot_compensation_layers") \
+            else "not in the header: Bambu Studio applies it to the first layer (assumed)"
     except ValueError:
-        capas_pata, origen_cp = 1, "valor ilegible en la cabecera: 1 (supuesto)"
+        capas_pata, origen_cp = 1, "unreadable value in the header: 1 (assumed)"
     xyc = _mm(cab, "xy_contour_compensation", boq) or 0.0
     xyh = _mm(cab, "xy_hole_compensation", boq) or 0.0
     u = {}
     no_ev = {}
-    nl = op.get("umbral_lineas") or 3
-    u["umbral_lineas"] = _umbral(nl, "cordones", "--umbral-lineas" if op.get("umbral_lineas") else
-                                 "regla del dueño: «todo detalle < 3 anchos de línea»")
-    u["ancho_linea"] = _umbral(ancho, "mm", "cabecera line_width" + (" (% de nozzle_diameter)"
+    nl = op.get("min_lines") or 3
+    u["min_lines"] = _umbral(nl, "beads", "--min-lines" if op.get("min_lines") else
+                                 "house rule: “every detail < 3 line widths”")
+    u["line_width"] = _umbral(ancho, "mm", "header line_width" + (" (% of nozzle_diameter)"
                                                                       if "%" in cab.get("line_width", "") else ""))
-    if op.get("zona_pared"):
-        u["zona_pared"] = _umbral(op["zona_pared"], "mm", "--zona-pared")
+    if op.get("wall_zone"):
+        u["wall_zone"] = _umbral(op["wall_zone"], "mm", "--wall-zone")
     elif ancho:
-        u["zona_pared"] = _umbral(round(2 * nl * ancho, 4), "mm",
-                                  "2 × umbral_lineas × ancho_linea (decisión de gcode_fino: zonas de la sección más "
-                                  "finas que esto se miran como pared)")
+        u["wall_zone"] = _umbral(round(2 * nl * ancho, 4), "mm",
+                                  "2 × min_lines × line_width (gcode_fino decision: areas of the cross section "
+                                  "thinner than this are checked as a wall)")
     else:
-        no_ev["paredes"] = "la cabecera no trae line_width"
+        no_ev["walls"] = "the header has no line_width"
     if cordon:
-        u["ancho_cordon_min"] = _topado(_umbral(cordon, "mm", "cabecera min_bead_width (cordón completo; más fino es "
-                                                              "relleno de hueco y no cuenta como línea)"),
-                                        cordon_cab, f"mínimo {CORDON_MIN_SERIE:g} × nozzle_diameter")
+        u["min_bead_width"] = _topado(_umbral(cordon, "mm", "header min_bead_width (full bead; anything thinner "
+                                                              "is gap infill and does not count as a line)"),
+                                        cordon_cab, f"minimum {CORDON_MIN_SERIE:g} × nozzle_diameter")
     else:
-        no_ev["paredes"] = "la cabecera no trae min_bead_width"
-    rc_ = bool(op.get("relleno_cuenta"))
-    u["relleno_cuenta"] = _umbral(rc_, "sí/no", "--relleno-cuenta: un relleno de hueco (Gap infill) de ancho ≥ "
-                                  "min_bead_width cuenta como cordón" if rc_ else
-                                  "decisión PENDIENTE DEL DUEÑO (por defecto lo conservador): un relleno de hueco "
-                                  "(Gap infill) no cuenta como cordón, mida lo que mida; --relleno-cuenta para lo "
-                                  "contrario")
-    u["largo_pared_min"] = _umbral(op.get("largo_pared_min") or 1.0, "mm",
-                                   "--largo-pared-min" if op.get("largo_pared_min") else
-                                   "decisión de gcode_fino: tramo de pared mínimo para avisar")
-    u["hueco_min"] = _umbral(op.get("hueco_min") or 0.4, "mm", "--hueco-min" if op.get("hueco_min") else
-                             "regla del dueño: «todo hueco < 0,4 mm»")
-    u["tolerancia_detalle"] = _umbral(op.get("tolerancia_detalle") or 0.1, "mm",
-                                      "--tolerancia-detalle" if op.get("tolerancia_detalle") else
-                                      "decisión de gcode_fino: CAD a más de esto del plástico = sin extruir")
-    u["detalle_min"] = _umbral(op.get("detalle_min") or 0.1, "mm", "--detalle-min" if op.get("detalle_min") else
-                               "decisión de gcode_fino: trozo sin extruir más ancho que esto (apertura)")
+        no_ev["walls"] = "the header has no min_bead_width"
+    rc_ = bool(op.get("infill_counts"))
+    u["infill_counts"] = _umbral(rc_, "yes/no", "--infill-counts: a gap infill of width ≥ min_bead_width counts as "
+                                                "a bead" if rc_ else
+                                  "decision PENDING FROM THE OWNER (the conservative one by default): a gap infill "
+                                  "does not count as a bead, whatever its size; --infill-counts for the opposite")
+    u["min_wall_length"] = _umbral(op.get("min_wall_length") or 1.0, "mm",
+                                   "--min-wall-length" if op.get("min_wall_length") else
+                                   "gcode_fino decision: minimum stretch of wall to report")
+    u["min_gap"] = _umbral(op.get("min_gap") or 0.4, "mm", "--min-gap" if op.get("min_gap") else
+                             "house rule: “every gap < 0.4 mm”")
+    u["detail_tolerance"] = _umbral(op.get("detail_tolerance") or 0.1, "mm",
+                                      "--detail-tolerance" if op.get("detail_tolerance") else
+                                      "gcode_fino decision: CAD further than this from the plastic = not extruded")
+    u["min_detail"] = _umbral(op.get("min_detail") or 0.1, "mm", "--min-detail" if op.get("min_detail") else
+                               "gcode_fino decision: patch not extruded that is wider than this (opening)")
     banda = exterior or ancho
     if banda:
-        u["banda_contorno"] = _umbral(banda, "mm", "cabecera outer_wall_line_width" if exterior else
-                                      "cabecera line_width")
+        u["outline_band"] = _umbral(banda, "mm", "header outer_wall_line_width" if exterior else
+                                      "header line_width")
     else:
-        no_ev["detalle"] = "la cabecera no trae outer_wall_line_width ni line_width"
-    u["pata_elefante"] = _topado(_umbral(pata, "mm", "cabecera elefant_foot_compensation"), pata_cab,
-                                 f"máximo {TOPE_PATA_ELEFANTE:g} mm")
-    u["capas_pata_elefante"] = _umbral(capas_pata, "capas", origen_cp)
+        no_ev["detail"] = "the header has neither outer_wall_line_width nor line_width"
+    u["elephant_foot"] = _topado(_umbral(pata, "mm", "header elefant_foot_compensation"), pata_cab,
+                                 f"maximum {TOPE_PATA_ELEFANTE:g} mm")
+    u["elephant_foot_layers"] = _umbral(capas_pata, "layers", origen_cp)
 
     def tope_xy(v):
         return min(max(0.0, v), TOPE_COMPENSACION_XY)
-    u["compensacion_xy"] = _topado(
+    u["xy_compensation"] = _topado(
         _umbral(round(tope_xy(-xyc) + tope_xy(xyh), 4), "mm",
-                "cabecera xy_contour_compensation (si < 0) + xy_hole_compensation (si > 0)"),
-        round(max(0.0, -xyc) + max(0.0, xyh), 4), f"máximo {TOPE_COMPENSACION_XY:g} mm cada una")
-    td, dm = u["tolerancia_detalle"]["valor"], u["detalle_min"]["valor"]
-    u["tolerancia_efectiva_detalle"] = _umbral(
-        round(max(td, dm), 4), "mm", "max(tolerancia_detalle, detalle_min): un trozo del CAD sale en detalle/detalle_z "
-        "si está a más de tolerancia_detalle del plástico Y es más ancho que detalle_min (medido: capa corrida 0,15 "
-        "sale; antes hacía falta 0,2); en detalle, el contorno del CAD se encoge antes (inglete) pata_elefante en sus "
-        "capas y compensacion_xy; en detalle_z se suman a la tolerancia")
-    u["tolerancia_sobra"] = _umbral(
+                "header xy_contour_compensation (if < 0) + xy_hole_compensation (if > 0)"),
+        round(max(0.0, -xyc) + max(0.0, xyh), 4), f"maximum {TOPE_COMPENSACION_XY:g} mm each")
+    td, dm = u["detail_tolerance"]["value"], u["min_detail"]["value"]
+    u["effective_detail_tolerance"] = _umbral(
+        round(max(td, dm), 4), "mm", "max(detail_tolerance, min_detail): a patch of the CAD shows up in "
+                                     "detail/detail_z if it is more than detail_tolerance from the plastic AND "
+                                     "it is wider than min_detail (measured: a layer shifted 0.15 shows up; it "
+                                     "used to take 0.2); in detail, the CAD contour is first shrunk (mitered) by "
+                                     "elephant_foot in its layers and by xy_compensation; in detail_z they are "
+                                     "added to the tolerance")
+    u["excess_tolerance"] = _umbral(
         round(td + tope_xy(xyc) + tope_xy(-xyh), 4), "mm",
-        "tolerancia_detalle + cabecera xy_contour_compensation (si > 0) + |xy_hole_compensation| (si < 0): plástico "
-        "de pieza a más de esto del CAD y más ancho que detalle_min = sobra (decisión de gcode_fino, ronda 2: la "
-        "compensación pedida en el proyecto no es hallazgo)")
-    _topado(u["tolerancia_sobra"], round(td + max(0.0, xyc) + max(0.0, -xyh), 4),
-            f"máximo {TOPE_COMPENSACION_XY:g} mm cada compensación")
-    if op.get("ancho_min"):
-        u["ancho_min"] = _umbral(op["ancho_min"], "mm", "--ancho-min")
+        "detail_tolerance + header xy_contour_compensation (if > 0) + |xy_hole_compensation| (if < 0): plastic of "
+        "the part further than this from the CAD and wider than min_detail = excess (gcode_fino decision, round 2: "
+        "the compensation requested in the project is not a finding)")
+    _topado(u["excess_tolerance"], round(td + max(0.0, xyc) + max(0.0, -xyh), 4),
+            f"maximum {TOPE_COMPENSACION_XY:g} mm each compensation")
+    if op.get("min_width"):
+        u["min_width"] = _umbral(op["min_width"], "mm", "--min-width")
     elif boq:
-        u["ancho_min"] = _umbral(round(boq / 2, 4), "mm", "nozzle_diameter / 2 de la cabecera (decisión de "
-                                                          "gcode_fino: más fino que media boquilla)")
+        u["min_width"] = _umbral(round(boq / 2, 4), "mm", "nozzle_diameter / 2 from the header (gcode_fino "
+                                                          "decision: thinner than half a nozzle)")
     else:
-        no_ev["anchos"] = "la cabecera no trae nozzle_diameter y no se dio --ancho-min"
-    u["boquilla"] = _umbral(boq, "mm", "cabecera nozzle_diameter (primer valor)")
+        no_ev["widths"] = "the header has no nozzle_diameter and --min-width was not given"
+    u["nozzle"] = _umbral(boq, "mm", "header nozzle_diameter (first value)")
     res_cab = _mm(cab, "resolution", boq)
     res_ = min(res_cab, TOPE_RESOLUCION) if res_cab else res_cab
-    u["ancho_hueco_ruido"] = _umbral(round(2 * res_, 4) if res_ else 0.01, "mm",
-                                     "2 × cabecera resolution (el laminador simplifica los contornos a esa distancia): "
-                                     "un hueco que en ningún punto llega a este ancho y además es corto "
-                                     "(largo_hueco_ruido), o una transversal de pared más fina, es ruido de la "
-                                     "teselación y se cuenta aparte, no es hallazgo" if res_ else
-                                     "0,01 mm (la cabecera no trae resolution)")
-    u["simplifica_contorno"] = _umbral(round(res_ / 2, 4) if res_ else 0.005, "mm",
-                                       "resolution / 2 de la cabecera (el laminador simplifica a resolution): el "
-                                       "contorno se simplifica a esto antes del eje medio de paredes" if res_ else
-                                       "0,005 mm (la cabecera no trae resolution)")
-    u["largo_hueco_ruido"] = _umbral(round(10 * res_, 4) if res_ else 0.1, "mm",
-                                     "10 × cabecera resolution (decisión de gcode_fino, ronda 2): un hueco más fino "
-                                     "que ancho_hueco_ruido solo es ruido si su línea media es más corta que esto; "
-                                     "uno largo (holgura de 0,02 a lo largo de una cara) es hallazgo" if res_ else
-                                     "0,1 mm (la cabecera no trae resolution)")
+    u["noise_gap_width"] = _umbral(round(2 * res_, 4) if res_ else 0.01, "mm",
+                                     "2 × header resolution (the slicer simplifies contours to that distance): a "
+                                     "gap that never reaches this width at any point and is also short "
+                                     "(noise_gap_length), or a wall cross line thinner than this, is tessellation "
+                                     "noise and is counted separately, it is not a finding" if res_ else
+                                     "0.01 mm (the header has no resolution)")
+    u["simplify_outline"] = _umbral(round(res_ / 2, 4) if res_ else 0.005, "mm",
+                                       "resolution / 2 from the header (the slicer simplifies to resolution): the "
+                                       "contour is simplified to this before the medial axis of walls" if res_ else
+                                       "0.005 mm (the header has no resolution)")
+    u["noise_gap_length"] = _umbral(round(10 * res_, 4) if res_ else 0.1, "mm",
+                                     "10 × header resolution (gcode_fino decision, round 2): a gap thinner than "
+                                     "noise_gap_width is only noise if its centerline is shorter than this; a "
+                                     "long one (0.02 clearance along a face) is a finding" if res_ else
+                                     "0.1 mm (the header has no resolution)")
     if res_cab and res_cab > res_:
-        nota = f"resolution {res_cab:g} > tope {TOPE_RESOLUCION:g} mm"
-        for k, f in (("ancho_hueco_ruido", 2), ("simplifica_contorno", 0.5), ("largo_hueco_ruido", 10)):
+        nota = f"resolution {res_cab:g} > limit {TOPE_RESOLUCION:g} mm"
+        for k, f in (("noise_gap_width", 2), ("simplify_outline", 0.5), ("noise_gap_length", 10)):
             _topado(u[k], round(f * res_cab, 4), nota)
-    u["cierre_laminador"] = _umbral(_mm(cab, "slice_closing_radius", boq), "mm",
-                                    "cabecera slice_closing_radius (el laminador cierra al cortar los huecos < 2×; "
-                                    "solo informa)")
+    u["slicer_closing_radius"] = _umbral(_mm(cab, "slice_closing_radius", boq), "mm",
+                                    "header slice_closing_radius (when it cuts, the slicer closes gaps < 2× this; "
+                                    "for information only)")
     de = desplazamiento_extrusor(cab)
-    u["desplazamiento_extrusor"] = _umbral(
+    u["extruder_offset"] = _umbral(
         [de[0], de[1]] if de else [0.0, 0.0], "mm",
-        "cabecera extruder_offset (Bambu Studio escribe el G-code en cama − extruder_offset: se suma a cada cordón "
-        "para llevarlo al marco del 3MF y del CAD; xy_cama de los hallazgos ya va en la cama)" if de else
-        "no está en la cabecera: 0 (supuesto; si el laminador desplazó el G-code, todo sale corrido)")
+        "header extruder_offset (Bambu Studio writes the G-code in bed − extruder_offset: it is added to each bead "
+        "to bring it to the frame of the 3MF and the CAD; bed_xy_point in the findings is already on the bed)" if de else
+        "not in the header: 0 (assumed; if the slicer shifted the G-code, everything comes out offset)")
     return u, no_ev
 
 

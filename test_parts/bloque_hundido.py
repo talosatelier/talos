@@ -3,7 +3,7 @@
 centrada en el origen exportada tal cual. Bambu Studio 02.08.02.61 lamina solo la mitad de encima (10 capas en vez de
 20) sin decir nada; la orden tiene que pararlo antes de laminar.
 
-Uso: python test_parts/bloque_hundido.py --salida DIR"""
+Uso: python test_parts/bloque_hundido.py --output DIR"""
 
 from __future__ import annotations
 
@@ -22,10 +22,11 @@ ALTO = 4.0
 Z_MIN = -2.0
 
 FICHA = {
-    "nombre": "bloque_hundido",
-    "que_prueba": "Una pieza con su punto más bajo bajo la cama (z = −2): no apoya, no se lamina.",
-    "cotas": {"lado_mm": LADO, "alto_mm": ALTO, "z_min_mm": Z_MIN},
-    "caso": "bloque-hundido",
+    "name": "bloque_hundido",
+    "what_it_tests": "A part whose lowest point is below the print bed (z = −2): it does not rest on it and is not "
+                  "sliced.",
+    "upper_bounds": {"lado_mm": LADO, "height_mm": ALTO, "z_min_mm": Z_MIN},
+    "case": "bloque-hundido",
 }
 
 

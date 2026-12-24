@@ -16,7 +16,7 @@ export interface Programas {
   /** La orden `talos` (terminal) y el servidor `talos-mcp` (herramientas del agente). null: no está. */
   talos: string | null
   talosMcp: string | null
-  /** El `SKILL.md` de la habilidad de TALOS; al lado, `plantilla/`. */
+  /** El `SKILL.md` de la habilidad de TALOS; al lado, `template/`. */
   habilidad: string | null
   /** El fichero de ejecutores. null en la app empaquetada: `talos-mcp` sabe cuál es el suyo. */
   ejecutores: string | null
@@ -53,27 +53,25 @@ const ejecutable = (r: string): boolean => {
   }
 }
 
-/** La carpeta de datos de TALOS: `$TALOS_DATOS`, `$XDG_DATA_HOME/talos` o `~/.local/share/talos` (`talos-instalacion/src/datos.rs`). */
+/** La carpeta de datos de TALOS: `$TALOS_DATA`, `$XDG_DATA_HOME/talos` o `~/.local/share/talos` (`talos-instalacion/src/datos.rs`). */
 export function carpetaDeDatos(env: Entorno, home: string): string {
-  return env.TALOS_DATOS && isAbsolute(env.TALOS_DATOS) ? env.TALOS_DATOS
+  return env.TALOS_DATA && isAbsolute(env.TALOS_DATA) ? env.TALOS_DATA
     : env.XDG_DATA_HOME && isAbsolute(env.XDG_DATA_HOME) ? join(env.XDG_DATA_HOME, 'talos') : join(home, '.local', 'share', 'talos')
 }
 
 /**
- * Lo que dejó «talos preparar» en la carpeta de datos de TALOS (`$TALOS_DATOS`, `$XDG_DATA_HOME/talos` o `~/.local/share/talos`):
+ * Lo que dejó «talos setup» en la carpeta de datos de TALOS (`$TALOS_DATA`, `$XDG_DATA_HOME/talos` o `~/.local/share/talos`):
  * las rutas, las de `core/talos-instalacion/src/datos.rs`. null si no se ha preparado.
  */
 function loInstalado(env: Entorno, home: string): { python: string; trabajadores: string } | null {
   const datos = carpetaDeDatos(env, home)
   try {
-    const i = JSON.parse(readFileSync(join(datos, 'instalado.json'), 'utf8')) as { formato?: unknown; paquete?: unknown; entorno?: unknown }
+    const i = JSON.parse(readFileSync(join(datos, 'installed.json'), 'utf8')) as { format?: unknown; package?: unknown; environment?: unknown }
     const simple = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9]+$/.test(x)
-    if (i.formato !== 'talos-instalado/1' || !simple(i.paquete) || !simple(i.entorno)) return null
-    const python = join(datos, 'python', i.entorno, 'python', 'bin', 'python3.10')
-    // `trabajadores`: its name in what a TALOS from before the folders were renamed left prepared.
-    const programa = join(datos, 'programa', i.paquete)
-    const trabajadores = ['workers', 'trabajadores'].map((c) => join(programa, c)).find((c) => existsSync(c))
-    return ejecutable(python) && trabajadores ? { python, trabajadores } : null
+    if (i.format !== 'talos-installed/1' || !simple(i.package) || !simple(i.environment)) return null
+    const python = join(datos, 'python', i.environment, 'python', 'bin', 'python3.10')
+    const trabajadores = join(datos, 'program', i.package, 'workers')
+    return ejecutable(python) && existsSync(trabajadores) ? { python, trabajadores } : null
   } catch {
     return null
   }
@@ -87,7 +85,7 @@ export function buscarProgramas({ env, home, empaquetada, recursos, repo }: DeDo
     const talos = si(en('talos'))
     return {
       talos, talosMcp: si(en('talos-mcp')), habilidad: si(en('skill', 'SKILL.md')), ejecutores: null,
-      // El Python no va en el paquete: lo pone «talos preparar», con su copia de los trabajadores.
+      // El Python no va en el paquete: lo pone «talos setup», con su copia de los trabajadores.
       python: instalado?.python ?? null, trabajadores: instalado?.trabajadores ?? null, path: talos ? [dirname(talos)] : [],
     }
   }
@@ -101,10 +99,10 @@ export function buscarProgramas({ env, home, empaquetada, recursos, repo }: DeDo
   // `talos` es el que se compiló con ese `talos-mcp`: los dos hablan con la misma carpeta de estado.
   const talos = de('TALOS_BIN', ejecutable, [...(talosMcp ? [join(dirname(talosMcp), 'talos')] : []), ...compilado('talos')])
   const python = de('TALOS_PYTHON', ejecutable, [join(repo, '.venv', 'bin', 'python')])
-  const trabajadores = de('TALOS_TRABAJADORES', existsSync, [join(repo, 'workers')])
+  const trabajadores = de('TALOS_WORKERS', existsSync, [join(repo, 'workers')])
   return {
-    talos, talosMcp, habilidad: de('TALOS_HABILIDAD', esFichero, [join(repo, 'skill', 'SKILL.md')]),
-    ejecutores: de('TALOS_EJECUTORES', esFichero, [join(repo, 'workers', 'ejecutores.ejemplo.json')]), python, trabajadores,
+    talos, talosMcp, habilidad: de('TALOS_SKILL', esFichero, [join(repo, 'skill', 'SKILL.md')]),
+    ejecutores: de('TALOS_EXECUTORS', esFichero, [join(repo, 'workers', 'ejecutores.ejemplo.json')]), python, trabajadores,
     path: [...(talos ? [dirname(talos)] : []), ...(python ? [dirname(python)] : [])],
   }
 }
@@ -118,10 +116,10 @@ export const conDelante = (path: readonly string[], PATH: string | undefined): s
 
 /**
  * La carpeta de estado cuando el proyecto se abre sin ninguna: la misma que usan `talos` y `talos-mcp`
- * (`core/talos-nucleo/src/rutas.rs`): `$TALOS_ESTADO`, `$XDG_STATE_HOME/talos` o `~/.local/state/talos`.
+ * (`core/talos-nucleo/src/rutas.rs`): `$TALOS_STATE`, `$XDG_STATE_HOME/talos` o `~/.local/state/talos`.
  */
 export function estadoDeSerie(env: Entorno, home: string): string {
-  if (env.TALOS_ESTADO && isAbsolute(env.TALOS_ESTADO)) return resolve(env.TALOS_ESTADO)
+  if (env.TALOS_STATE && isAbsolute(env.TALOS_STATE)) return resolve(env.TALOS_STATE)
   if (env.XDG_STATE_HOME && isAbsolute(env.XDG_STATE_HOME)) return join(env.XDG_STATE_HOME, 'talos')
   return join(home, '.local', 'state', 'talos')
 }

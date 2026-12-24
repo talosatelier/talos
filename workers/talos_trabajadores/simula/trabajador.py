@@ -1,7 +1,7 @@
-"""El trabajador que arranca el núcleo (core/README.md): `python -m talos_trabajadores.simula <peticion.json>
-<salida/>`.
+"""El trabajador que arranca el núcleo (core/README.md): `python -m talos_trabajadores.simula <request.json>
+<output/>`.
 
-Escribe en `salida/` `progreso.jsonl`, `modelo.xml` y `cargas.json` (si llega a hacerlos) y `recibo.json` (temporal +
+Escribe en `output/` `progress.jsonl`, `model.xml` y `loads.json` (si llega a hacerlos) y `receipt.json` (temporal +
 cambio de nombre: entero o ausente). Sale con 0 siempre que haya escrito un recibo. Sin recibo: 2 con una línea en
 stderr si la petición no tiene la forma de la orden o falta cadquery o mujoco; 1 con un fallo nuestro (traza en
 stderr); 128 + señal con SIGTERM / SIGINT."""

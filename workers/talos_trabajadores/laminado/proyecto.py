@@ -1,5 +1,5 @@
 """Leer y escribir el proyecto 3MF de Bambu Studio: sus ajustes, los que pone su objeto o su placa, los cambios
-`clave=valor`, y la copia con las piezas STL metidas como partes de su único objeto, en el sitio de ese objeto."""
+`key=value`, y la copia con las piezas STL metidas como partes de su único objeto, en el sitio de ese objeto."""
 
 from __future__ import annotations
 
@@ -52,26 +52,26 @@ def ajustes_proyecto(proyecto: Path) -> dict:
     """project_settings.config del 3MF de proyecto: {clave: texto o lista de textos}."""
     proyecto = Path(proyecto)
     if not proyecto.is_file():
-        raise ProyectoInvalido(f"el proyecto {proyecto.name} no existe")
+        raise ProyectoInvalido(f"the project {proyecto.name} does not exist")
     try:
         with zipfile.ZipFile(proyecto) as z:
             if AJUSTES not in z.namelist():
-                raise ProyectoInvalido(f"{proyecto.name} no es un proyecto de Bambu Studio: le falta {AJUSTES}")
+                raise ProyectoInvalido(f"{proyecto.name} is not a Bambu Studio project: {AJUSTES} is missing")
             cfg = json.loads(z.read(AJUSTES))
     except _ERRORES_ZIP as e:
-        raise ProyectoInvalido(f"{proyecto.name} está dañado o truncado: no se abre como 3MF ({e})") from e
+        raise ProyectoInvalido(f"{proyecto.name} is damaged or truncated: it does not open as a 3MF ({e})") from e
     except (json.JSONDecodeError, UnicodeDecodeError) as e:
-        raise ProyectoInvalido(f"{proyecto.name}: {AJUSTES} no es JSON ({e})") from e
+        raise ProyectoInvalido(f"{proyecto.name}: {AJUSTES} is not JSON ({e})") from e
     if not isinstance(cfg, dict):
-        raise ProyectoInvalido(f"{proyecto.name}: {AJUSTES} no es un diccionario de ajustes")
+        raise ProyectoInvalido(f"{proyecto.name}: {AJUSTES} is not a dictionary of settings")
     return cfg
 
 
 def ajustes_objeto_proyecto(proyecto: Path, cfg: dict | None = None) -> dict:
     """Ajustes que el objeto del proyecto (<object> de Metadata/model_settings.config) y su placa (<plate>) ponen por
     encima de los globales de project_settings.config (en Bambu Studio: clic derecho en el objeto → añadir ajuste).
-    {"objeto": {clave: valor}, "placa": {clave: valor}} con las claves que también son ajustes globales (esas anulan
-    al global para la pieza); "objeto_otros": los demás metadatos del objeto salvo el nombre (p. ej. `extruder`).
+    {"object": {clave: valor}, "plate": {clave: valor}} con las claves que también son ajustes globales (esas anulan
+    al global para la pieza); "object_others": los demás metadatos del objeto salvo el nombre (p. ej. `extruder`).
     ProyectoNoAdmitido si el proyecto tiene más de un objeto o de un <item>: la pieza se mete en EL objeto."""
     proyecto = Path(proyecto)
     cfg = cfg if cfg is not None else ajustes_proyecto(proyecto)
@@ -80,22 +80,22 @@ def ajustes_objeto_proyecto(proyecto: Path, cfg: dict | None = None) -> dict:
             modelo = z.read(MODELO).decode(errors="replace")
             ms = z.read(MODEL_SETTINGS).decode(errors="replace") if MODEL_SETTINGS in z.namelist() else ""
     except KeyError as e:
-        raise ProyectoInvalido(f"{proyecto.name} no es un proyecto de Bambu Studio: le falta {e}") from e
+        raise ProyectoInvalido(f"{proyecto.name} is not a Bambu Studio project: {e} is missing") from e
     except _ERRORES_ZIP as e:
-        raise ProyectoInvalido(f"{proyecto.name} está dañado o truncado: no se abre como 3MF ({e})") from e
+        raise ProyectoInvalido(f"{proyecto.name} is damaged or truncated: it does not open as a 3MF ({e})") from e
     items, objetos = len(re.findall(r"<item\b", modelo)), len(re.findall(r"<object id=", ms))
     if items > 1 or objetos > 1:
-        raise ProyectoNoAdmitido(f"{proyecto.name} tiene {items} <item> y {objetos} objetos en la placa: no admitido "
-                                 "todavía (la pieza se mete en el único objeto del proyecto)")
-    out = {"objeto": {}, "placa": {}, "objeto_otros": {}}
+        raise ProyectoNoAdmitido(f"{proyecto.name} has {items} <item> and {objetos} objects on the plate: not "
+                                 "supported yet (the part is put into the only object of the project)")
+    out = {"object": {}, "plate": {}, "object_others": {}}
     m = re.search(_CABECERA_OBJETO, ms, re.S)
     for k, v in _META.findall(m.group(1) if m else ""):
         if k != "name":
-            out["objeto" if k in cfg else "objeto_otros"][k] = html.unescape(v)
+            out["object" if k in cfg else "object_others"][k] = html.unescape(v)
     m = re.search(_PLACA, ms, re.S)
     for k, v in _META.findall(re.sub(r"<model_instance>.*?</model_instance>", "", m.group(1), flags=re.S) if m else ""):
         if k in cfg:
-            out["placa"][k] = html.unescape(v)
+            out["plate"][k] = html.unescape(v)
     return out
 
 
@@ -123,7 +123,7 @@ def _numero_o_si_no(v) -> bool:
 
 
 def aplicar_cambios(cfg: dict, cambios: dict | None, fijas=()) -> tuple:
-    """(ajustes con los cambios, {clave: {"proyecto", "nuevo"}}). En una clave de lista, un texto «a,b,…» con tantos
+    """(ajustes con los cambios, {clave: {"project", "new"}}). En una clave de lista, un texto «a,b,…» con tantos
     valores como la lista, o uno solo, que vale para todas sus posiciones (las variantes de boquilla). Una clave cuyo
     valor en el proyecto es un número (o lista de números, o porcentaje; también 0 o 1) no admite un valor que no es
     número ni «true»/«false»: CambioInvalido antes de lanzar Bambu Studio (con «abc» revienta, también en
@@ -132,30 +132,30 @@ def aplicar_cambios(cfg: dict, cambios: dict | None, fijas=()) -> tuple:
     cambios = cambios or {}
     faltan = [k for k in cambios if k not in cfg]
     if faltan:
-        raise AjusteDesconocido("clave que no está en el proyecto: " + ", ".join(faltan)
-                                + " (Bambu Studio la ignoraría y el laminado no sería el pedido)")
+        raise AjusteDesconocido("key that is not in the project: " + ", ".join(faltan)
+                                + " (Bambu Studio would ignore it and the slicing would not be the one requested)")
     for k, v in cambios.items():
         texto = ",".join(map(str, v)) if isinstance(v, list) else str(v)
         if isinstance(v, list) and len(v) > TOPE_LISTA_CAMBIO:
-            raise CambioInvalido(f"{k}: una lista de {len(v)} valores (como mucho {TOPE_LISTA_CAMBIO})")
+            raise CambioInvalido(f"{k}: a list of {len(v)} values (at most {TOPE_LISTA_CAMBIO})")
         if len(texto) > TOPE_VALOR_CAMBIO:
-            raise CambioInvalido(f"{k}: un valor de {len(texto)} caracteres (como mucho {TOPE_VALOR_CAMBIO})")
+            raise CambioInvalido(f"{k}: a value of {len(texto)} characters (at most {TOPE_VALOR_CAMBIO})")
         if k in fijas:
-            raise CambioInvalido(f"{k} es un ajuste de la impresora del proyecto: no se cambia desde la petición")
+            raise CambioInvalido(f"{k} is a setting of the project's printer: it cannot be changed from the request")
     nuevo, detalle = dict(cfg), {}
     for k, v in cambios.items():
         antes = cfg[k]
         if numeros(antes) is not None and not _numero_o_si_no(v):
-            raise CambioInvalido(f"{k}: «{v}» no es un número y en el proyecto vale {antes}")
+            raise CambioInvalido(f"{k}: “{v}” is not a number and in the project it is {antes}")
         if isinstance(antes, list) and not isinstance(v, list):
             partes = str(v).split(",")
             if len(partes) == 1:
                 partes = partes * len(antes)
             elif len(partes) != len(antes):
-                raise CambioInvalido(f"{k}: {len(partes)} valores para una lista de {len(antes)} en el proyecto")
+                raise CambioInvalido(f"{k}: {len(partes)} values for a list of {len(antes)} in the project")
             v = partes
         nuevo[k] = v
-        detalle[k] = {"proyecto": antes, "nuevo": v}
+        detalle[k] = {"project": antes, "new": v}
     return nuevo, detalle
 
 
@@ -169,14 +169,14 @@ def leer_malla(stl: Path) -> tuple:
 
     stl = Path(stl)
     if stl.suffix.lower() != ".stl":
-        raise FormatoNoAdmitido(f"la pieza {stl.name} no es un STL")
+        raise FormatoNoAdmitido(f"the part {stl.name} is not an STL")
     try:
         m = trimesh.load(str(stl), file_type="stl", force="mesh", process=True)
         v, f = np.asarray(m.vertices, float), np.asarray(m.faces, int)
     except Exception as e:                       # trimesh no tiene una excepción propia para un STL roto
-        raise FormatoNoAdmitido(f"la pieza {stl.name} no se lee como STL ({type(e).__name__}: {e})") from e
+        raise FormatoNoAdmitido(f"the part {stl.name} cannot be read as an STL ({type(e).__name__}: {e})") from e
     if len(v) == 0 or len(f) == 0:
-        raise FormatoNoAdmitido(f"la pieza {stl.name} no tiene ningún triángulo")
+        raise FormatoNoAdmitido(f"the part {stl.name} has no triangles")
     return v, f
 
 
@@ -190,8 +190,8 @@ def _transformacion(texto: str, n: int, donde: str, nombre: str) -> "np.ndarray"
     except ValueError:
         v = None
     if v is None or len(v) != n or not np.isfinite(v).all():
-        raise ProyectoInvalido(f"{nombre}: la transformación de {donde} no se entiende («{texto[:120]}»: hacen falta "
-                               f"{n} números)")
+        raise ProyectoInvalido(f"{nombre}: the transform of {donde} cannot be understood (“{texto[:120]}”: {n} "
+                               "numbers are needed)")
     if n == 16:
         return v.reshape(4, 4)
     a = np.eye(4)
@@ -210,14 +210,14 @@ def _solo_traslacion(a: "np.ndarray", texto: str, donde: str, nombre: str):
             np.abs(a[3] - [0, 0, 0, 1]).max() <= TOL_TRANSFORMACION:
         return
     u, s, vt = np.linalg.svd(lineal)
-    que = ["escalado"] if np.abs(s - 1).max() > TOL_TRANSFORMACION else []
+    que = ["scaled"] if np.abs(s - 1).max() > TOL_TRANSFORMACION else []
     if np.linalg.det(lineal) < 0:
-        que.append("en espejo")
+        que.append("mirrored")
     elif np.abs(u @ vt - np.eye(3)).max() > TOL_TRANSFORMACION:
-        que.append("girado")
-    raise ProyectoNoAdmitido(f"{nombre}: el objeto del proyecto está {' y '.join(que) or 'deformado'} ({donde}: "
-                             f"«{texto[:120]}»); no admitido (las piezas se meten donde está su objeto, solo "
-                             "trasladadas: en Bambu Studio, el objeto sin girar, escalar ni voltear)")
+        que.append("rotated")
+    raise ProyectoNoAdmitido(f"{nombre}: the object of the project is {' and '.join(que) or 'deformed'} ({donde}: "
+                             f"“{texto[:120]}”); not supported (the parts are put where its object is, only moved: "
+                             "in Bambu Studio, leave the object without rotating, scaling or flipping it)")
 
 
 def _transformaciones(z: zipfile.ZipFile, nombre: str):
@@ -231,12 +231,12 @@ def _transformaciones(z: zipfile.ZipFile, nombre: str):
             for etiqueta, atributos in re.findall(r"<(item|component)\b([^>]*)>", texto):
                 t = re.search(r'\btransform="([^"]*)"', atributos)
                 if t:
-                    donde = f"un <{etiqueta}> de {n}"
+                    donde = f"the <{etiqueta}> of {n}"
                     _solo_traslacion(_transformacion(t.group(1), 12, donde, nombre), t.group(1), donde, nombre)
     if MODEL_SETTINGS in z.namelist():
         ms = re.sub(r"<assemble>.*?</assemble>", "", z.read(MODEL_SETTINGS).decode(errors="replace"), flags=re.S)
         for t in re.findall(r'<metadata key="matrix" value="([^"]*)"', ms):
-            donde = f"una matrix de {MODEL_SETTINGS}"
+            donde = f"a matrix of {MODEL_SETTINGS}"
             _solo_traslacion(_transformacion(t, 16, donde, nombre), t, donde, nombre)
 
 
@@ -249,11 +249,11 @@ def _colocacion(z: zipfile.ZipFile, nombre: str) -> tuple:
         ruta_obj = re.search(r'p:path="([^"]+)"', m).group(1)
         comps_t = re.findall(r'<component [^>]*objectid="(\d+)"[^>]*transform="([^"]+)"', m)
     except (AttributeError, KeyError) as e:
-        raise ProyectoNoAdmitido(f"{nombre}: el objeto no está hecho de componentes con su colocación (<item> y "
-                                 f"<component> con transform): no admitido todavía") from e
+        raise ProyectoNoAdmitido(f"{nombre}: the object is not made of components with their placement (<item> and "
+                                 "<component> with transform): not supported yet") from e
     _transformaciones(z, nombre)
-    item = _transformacion(item_t, 12, f"el <item> de {MODELO}", nombre)[:3, 3]
-    comps = {k: _transformacion(t, 12, f"un <component> de {MODELO}", nombre)[:3, 3] for k, t in comps_t}
+    item = _transformacion(item_t, 12, f"the <item> of {MODELO}", nombre)[:3, 3]
+    comps = {k: _transformacion(t, 12, f"a <component> of {MODELO}", nombre)[:3, 3] for k, t in comps_t}
     return m, item, ruta_obj, comps
 
 
@@ -267,16 +267,16 @@ def minimo_objeto_proyecto(plantilla: Path) -> "np.ndarray":
         try:
             o = z.read(ruta_obj.lstrip("/")).decode()
         except KeyError as e:
-            raise ProyectoInvalido(f"{plantilla.name}: le falta {ruta_obj}, la malla de su objeto") from e
+            raise ProyectoInvalido(f"{plantilla.name}: {ruta_obj}, the mesh of its object, is missing") from e
     mins = []
     for ob in re.split(r"<object ", o)[1:]:
         oid = re.match(r'id="(\d+)"', ob).group(1)
         vs = np.array([[float(a) for a in v] for v in re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', ob)])
         if oid not in comps or len(vs) == 0:
-            raise ProyectoInvalido(f"{plantilla.name}: la malla {oid} de {ruta_obj} no tiene componente o vértices")
+            raise ProyectoInvalido(f"{plantilla.name}: the mesh {oid} of {ruta_obj} has no component or no vertices")
         mins.append((vs + comps[oid] + item).min(axis=0))
     if not mins:
-        raise ProyectoInvalido(f"{plantilla.name}: {ruta_obj} no tiene ninguna malla")
+        raise ProyectoInvalido(f"{plantilla.name}: {ruta_obj} has no mesh")
     return np.min(mins, axis=0)
 
 
@@ -300,8 +300,8 @@ def volumen_util(maquina: dict) -> dict:
     alto = float(maquina["printable_height"])
     alto_ext = [float(a) for a in maquina.get("extruder_printable_height", [])]
     excluida = maquina.get("bed_exclude_area", [])
-    return {"cama_xy": area, "extrusores_xy": por_ext, "alto": alto, "alto_extrusores": alto_ext,
-            "excluida": excluida}
+    return {"bed_xy": area, "extruders_xy": por_ext, "height": alto, "extruders_height": alto_ext,
+            "excluded": excluida}
 
 
 def caja_en_cama(cfg: dict, piezas: list, desplaza) -> list:
@@ -316,23 +316,23 @@ def caja_en_cama(cfg: dict, piezas: list, desplaza) -> list:
     try:
         vol = volumen_util(cfg)
     except (KeyError, ValueError, TypeError, IndexError) as e:
-        raise ProyectoInvalido(f"el proyecto no trae una cama legible (printable_area, printable_height): {e}") from e
-    cx0, cx1, cy0, cy1 = vol["cama_xy"]
+        raise ProyectoInvalido(f"the project does not have a readable bed (printable_area, printable_height): {e}") from e
+    cx0, cx1, cy0, cy1 = vol["bed_xy"]
     fuera = []
     if lo[0] < cx0 - TOL_CAMA or hi[0] > cx1 + TOL_CAMA:
-        fuera.append(f"x {lo[0]:.1f}…{hi[0]:.1f} mm (cama {cx0:g}…{cx1:g})")
+        fuera.append(f"x {lo[0]:.1f}…{hi[0]:.1f} mm (bed {cx0:g}…{cx1:g})")
     if lo[1] < cy0 - TOL_CAMA or hi[1] > cy1 + TOL_CAMA:
-        fuera.append(f"y {lo[1]:.1f}…{hi[1]:.1f} mm (cama {cy0:g}…{cy1:g})")
-    if hi[2] > vol["alto"] + TOL_CAMA:
-        fuera.append(f"alto {hi[2]:.1f} mm (máximo {vol['alto']:g})")
+        fuera.append(f"y {lo[1]:.1f}…{hi[1]:.1f} mm (bed {cy0:g}…{cy1:g})")
+    if hi[2] > vol["height"] + TOL_CAMA:
+        fuera.append(f"height {hi[2]:.1f} mm (maximum {vol['height']:g})")
     if fuera:
-        raise PiezaNoCabe(", ".join(n for n, _ in piezas) + " no cabe en la cama del proyecto puesta donde está su "
-                          "objeto (no se recoloca): " + "; ".join(fuera))
+        raise PiezaNoCabe(", ".join(n for n, _ in piezas) + " does not fit on the bed of the project placed where its "
+                          "object is (it is not moved): " + "; ".join(fuera))
     if abs(lo[2]) > TOL_CAMA:
-        z = f"{lo[2]:.2f}".replace(".", ",").replace("-", "−")
-        raise PiezaNoApoya(", ".join(n for n, _ in piezas) + " no apoya en la cama del proyecto puesta donde está su "
-                           f"objeto (no se recoloca): el punto más bajo está en z = {z} mm y la cama en z = 0 ("
-                           + ("hundida: solo se laminaría lo de encima" if lo[2] < 0 else "flotando") + ")")
+        z = f"{lo[2]:.2f}".replace("-", "−")
+        raise PiezaNoApoya(", ".join(n for n, _ in piezas) + " does not rest on the bed of the project placed where its "
+                           f"object is (it is not moved): the lowest point is at z = {z} mm and the bed at z = 0 ("
+                           + ("sunk: only what is above would be sliced" if lo[2] < 0 else "floating") + ")")
     return [lo.round(4).tolist(), hi.round(4).tolist()]
 
 
@@ -351,7 +351,8 @@ def proyecto_con_piezas(plantilla: Path, piezas: list, destino: Path, desplaza, 
     with zipfile.ZipFile(plantilla) as z:
         m, item, ruta_obj, _comps = _colocacion(z, plantilla.name)
         if MODEL_SETTINGS not in z.namelist():
-            raise ProyectoNoAdmitido(f"{plantilla.name}: le falta {MODEL_SETTINGS}, donde van las partes del objeto")
+            raise ProyectoNoAdmitido(f"{plantilla.name}: {MODEL_SETTINGS}, where the pieces of the object go, is "
+                                     "missing")
         objs, comps, prts = [], [], []
         for k, (nombre, stl) in enumerate(piezas, 1):
             v, f = leer_malla(stl)
@@ -372,7 +373,7 @@ def proyecto_con_piezas(plantilla: Path, piezas: list, destino: Path, desplaza, 
         try:
             cab = re.match(r"(.*?<resources>)", z.read(ruta_obj.lstrip("/")).decode(), re.S).group(1)
         except (KeyError, AttributeError) as e:
-            raise ProyectoInvalido(f"{plantilla.name}: no se lee {ruta_obj}, la malla de su objeto") from e
+            raise ProyectoInvalido(f"{plantilla.name}: {ruta_obj}, the mesh of its object, cannot be read") from e
         obj_xml = cab + "".join(objs) + "</resources><build/></model>"
         m2 = re.sub(r"<components>.*?</components>", "<components>" + "".join(comps) + "</components>", m, flags=re.S)
         ms = z.read(MODEL_SETTINGS).decode()

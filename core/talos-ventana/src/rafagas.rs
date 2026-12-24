@@ -126,14 +126,14 @@ fn recorrer(c: &Carpeta, rel: &str, hondura: usize, f: &mut Foto, carpetas: &mut
     if hondura > HONDURA_MAX {
         decir_una_vez(
             &DICHO_HONDURA,
-            &format!("hay carpetas de más de {HONDURA_MAX} de hondo: lo de más abajo no se vigila"),
+            &format!("there are folders more than {HONDURA_MAX} deep: what is further down is not watched"),
         );
         return;
     }
     if f.len() >= FICHEROS_MAX {
         decir_una_vez(
             &DICHO_FICHEROS,
-            &format!("el proyecto pasa de {FICHEROS_MAX} ficheros: los demás no se vigilan"),
+            &format!("the project has more than {FICHEROS_MAX} files: the rest are not watched"),
         );
         return;
     }
@@ -162,7 +162,9 @@ fn recorrer(c: &Carpeta, rel: &str, hondura: usize, f: &mut Foto, carpetas: &mut
         } else {
             decir_una_vez(
                 &DICHO_FICHEROS,
-                &format!("el proyecto pasa de {FICHEROS_MAX} ficheros: los demás no se vigilan"),
+                &format!(
+                    "the project has more than {FICHEROS_MAX} files: the rest are not watched"
+                ),
             );
         }
     }
@@ -633,7 +635,7 @@ mod pruebas {
         let mut v = Vigilancia::default();
         // El disco no se toca: lo que cambia es lo que se lee (como un `mmap` sobre una página ya sucia, que no mueve
         // las fechas).
-        let contenido = std::cell::Cell::new("primero");
+        let contenido = std::cell::Cell::new("first");
         let leidos = std::cell::Cell::new(0usize);
         let mut leer = |_: &Carpeta, ruta: &str| {
             leidos.set(leidos.get() + 1);

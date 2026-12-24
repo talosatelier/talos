@@ -1,0 +1,91 @@
+{
+  "format": "talos-command/1",
+  "name": "operacion_falsa",
+  "version": "0.1.0",
+  "description": "Operación de pruebas del núcleo: no mide nada. Tarda lo que se le pide y acaba con el veredicto del modo; si se le da una probeta, la rechaza cuando no empieza por «solid».",
+  "flags": {
+    "read_only": true,
+    "idempotent": true,
+    "long_running": true
+  },
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "mode"
+    ],
+    "properties": {
+      "mode": {
+        "description": "Qué hace: tarda (passes), to_review, fails, not_measured (not_evaluable) o come_memoria (reserva memoria sin fin).",
+        "enum": [
+          "tarda",
+          "to_review",
+          "fails",
+          "not_measured",
+          "come_memoria"
+        ]
+      },
+      "seconds": {
+        "description": "Lo que tarda en el modo tarda, en segundos.",
+        "type": "number",
+        "minimum": 0,
+        "maximum": 600
+      },
+      "pasos": {
+        "description": "En cuántos pasos informa de su avance en el modo tarda.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "etiqueta": {
+        "description": "Texto libre que vuelve en data.etiqueta; otra etiqueta es otro trabajo.",
+        "type": "string"
+      },
+      "test_part": {
+        "description": "Ruta de un fichero de texto relativa a la carpeta base. Si no empieza por «solid», la orden lo rechaza.",
+        "type": "string",
+        "x-role": "test_part"
+      },
+      "extras": {
+        "description": "Rutas de más ficheros, relativas a la carpeta base: solo se pesan.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "x-role": "extra"
+      }
+    }
+  },
+  "data": {
+    "type": "object"
+  },
+  "codes": [
+    {
+      "code": "done",
+      "verdict": "passes",
+      "sentence": "Hecho en {seconds} s."
+    },
+    {
+      "code": "hecho_con_a_mirar",
+      "verdict": "to_review",
+      "sentence": "Hecho, con {n} cosas a mirar."
+    },
+    {
+      "code": "falla_simulada",
+      "verdict": "fails",
+      "sentence": "Falla a propósito."
+    },
+    {
+      "code": "not_measured",
+      "verdict": "not_evaluable",
+      "sentence": "No se pudo medir: {reason}.",
+      "what_would_work": "Repetir con el modo tarda: esta es una operación de pruebas."
+    },
+    {
+      "code": "probeta_no_valida",
+      "verdict": "rejected",
+      "sentence": "La probeta {path} no empieza por «solid».",
+      "what_would_work": "Una probeta de texto que empiece por «solid»."
+    }
+  ]
+}

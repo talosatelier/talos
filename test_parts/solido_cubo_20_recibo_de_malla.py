@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `mallas/pieza.stl` y, en
-`recibos/pieza.se_imprime.json`, el recibo sintético de `se_imprime` de esa malla (`_solido.recibo_sintetico`): laminó
+"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `meshes/pieza.stl` y, en
+`receipts/pieza.prints.json`, el recibo sintético de `se_imprime` de esa malla (`_solido.recibo_sintetico`): laminó
 la malla, no el STEP.
 
-Uso: python test_parts/solido_cubo_20_recibo_de_malla.py --salida DIR"""
+Uso: python test_parts/solido_cubo_20_recibo_de_malla.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ else:
 GRAMOS = 9.5
 
 FICHA = {
-    "nombre": "solido_cubo_20_recibo_de_malla",
-    "que_prueba": "El recibo de impresión de la malla del cubo, no de su STEP.",
-    "cotas": {"lado_mm": 20.0, "gramos_pieza": GRAMOS},
-    "caso": "impresion-sin-malla",
+    "name": "solido_cubo_20_recibo_de_malla",
+    "what_it_tests": "The print receipt of the cube's mesh, not of its STEP.",
+    "upper_bounds": {"lado_mm": 20.0, "part_g": GRAMOS},
+    "case": "impresion-sin-malla",
 }
 
 

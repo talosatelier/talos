@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Auxiliar: fichero de reglas incoherente (`incoherentes.json`): hueco_min_imprimible de 0,5 mm, mayor que hueco_min
+"""Auxiliar: fichero de reglas incoherente (`incoherentes.json`): min_printable_gap de 0,5 mm, mayor que min_gap
 (0,4 mm, la de serie). Las demás reglas, las de serie.
 
-Uso: python test_parts/reglas_incoherentes.py --salida DIR"""
+Uso: python test_parts/reglas_incoherentes.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,16 +18,16 @@ else:
 IMPRIMIBLE = 0.5
 
 FICHA = {
-    "nombre": "reglas_incoherentes",
-    "que_prueba": "Un mínimo imprimible de hueco mayor que el mínimo de hueco: las reglas no son coherentes.",
-    "cotas": {"hueco_min_mm": 0.4, "hueco_min_imprimible_mm": IMPRIMIBLE},
-    "caso": "reglas-incoherentes",
+    "name": "reglas_incoherentes",
+    "what_it_tests": "A printable gap minimum greater than the gap minimum: the rules are not consistent.",
+    "upper_bounds": {"min_gap_mm": 0.4, "min_printable_gap_mm": IMPRIMIBLE},
+    "case": "reglas-incoherentes",
 }
 
 
 def generar(carpeta: Path) -> list[Path]:
     return [_auxiliares.escribir(carpeta, "incoherentes.json",
-                                 _auxiliares.reglas({"hueco_min_imprimible": IMPRIMIBLE}))]
+                                 _auxiliares.reglas({"min_printable_gap": IMPRIMIBLE}))]
 
 
 if __name__ == "__main__":

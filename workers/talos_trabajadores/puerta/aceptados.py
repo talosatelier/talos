@@ -9,7 +9,8 @@ from pathlib import Path
 
 from .comun import Error, escribir_atomico
 
-FORMATO_ACEPTADOS = "gcode_fino.aceptados 1"
+FORMATO_ACEPTADOS = "fine_gcode.accepted 1"
+EN_ESPANOL = {"formato", "aceptados"}      # old names
 
 
 def leer_aceptados(ruta: Path | None, nombre: str | None = None) -> list:
@@ -22,16 +23,21 @@ def leer_aceptados(ruta: Path | None, nombre: str | None = None) -> list:
         d = json.loads(Path(ruta).read_text())
     except (OSError, ValueError) as e:
         que = e.strerror if isinstance(e, OSError) and e.strerror else e
-        raise Error(f"fichero de aceptados {nombre} roto o a medias ({type(e).__name__}: {que})") from e
-    if not isinstance(d, dict) or d.get("formato") != FORMATO_ACEPTADOS or not isinstance(d.get("aceptados"), list):
-        raise Error(f"fichero de aceptados {nombre} roto: se espera {{\"formato\": \"{FORMATO_ACEPTADOS}\", "
-                    "\"aceptados\": [...]}")
-    for e in d["aceptados"]:
-        if not (isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("motivo"), str)
-                and e["motivo"].strip() and isinstance(e.get("fecha"), str) and isinstance(e.get("huella"), dict)
-                and e["huella"].get("geometria") and e["huella"].get("proceso")):
-            raise Error(f"fichero de aceptados {nombre} roto: entrada sin id, motivo, fecha o huella: {e!r:.120}")
-    return d["aceptados"]
+        raise Error(f"file of accepted findings {nombre} damaged or incomplete ({type(e).__name__}: {que})") from e
+    if isinstance(d, dict) and EN_ESPANOL & set(d):
+        raise Error(f"file of accepted findings {nombre} is from before the names were in English: what it accepts was checked "
+                    "against rules with other names, so nothing in it is valid any more. Accept each finding again, with its "
+                    "reason, in a new file")
+    if not isinstance(d, dict) or d.get("format") != FORMATO_ACEPTADOS or not isinstance(d.get("accepted"), list):
+        raise Error(f"file of accepted findings {nombre} damaged: {{\"format\": \"{FORMATO_ACEPTADOS}\", "
+                    f"\"accepted\": [...]}} expected")
+    for e in d["accepted"]:
+        if not (isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("reason"), str)
+                and e["reason"].strip() and isinstance(e.get("date"), str) and isinstance(e.get("fingerprint"), dict)
+                and e["fingerprint"].get("geometry") and e["fingerprint"].get("process")):
+            raise Error(f"file of accepted findings {nombre} damaged: entry without id, reason, date or fingerprint: "
+                        f"{e!r:.120}")
+    return d["accepted"]
 
 
 def anadir_aceptado(ruta: Path, entrada: dict, nombre: str | None = None) -> list:
@@ -45,6 +51,6 @@ def anadir_aceptado(ruta: Path, entrada: dict, nombre: str | None = None) -> lis
         previo = [e for e in lst if e["id"] == entrada["id"]]
         lst = [e for e in lst if e["id"] != entrada["id"]]
         lst.append(entrada)
-        escribir_atomico(ruta, json.dumps({"formato": FORMATO_ACEPTADOS, "aceptados": lst}, indent=1,
+        escribir_atomico(ruta, json.dumps({"format": FORMATO_ACEPTADOS, "accepted": lst}, indent=1,
                                           ensure_ascii=False))
     return previo

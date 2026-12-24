@@ -1,0 +1,55 @@
+# Exceptions of scripts/old_names.py: «paths | names | reason», one per line. Paths and names are separated by spaces;
+# a path can have `*`, and `*` alone as a name frees the whole file. A path or a name that is not needed also fails.
+
+# What stays, by decision
+docs/revisiones/* experiments/* core/AVANCE.md | * | Dated reports: they stay as they were said that day.
+app/* contracts/app/AGENTES.md contracts/app/MOTOR.md DECISIONS.md ROADMAP.md | cuentas.json ajustes.json proveedores.json sesion.jsonl talos-agentes-registro talos-agentes-restos talos-cuentas talos-motor talos-motor-sesion talos-perfiles talos-proveedores talos-ventana-ajustes talos-ventana-proyecto talos-ventana-recientes | What the app keeps in its own folder: whoever has the beta would lose accounts and conversations (D-376).
+app/* contracts/app/AGENTES.md | no_existe sin_programa peticion_mala stl_no_binario sin_usd | Codes between the page, the launcher and the engine (D-376).
+app/src/dominio/* app/src/componentes/CajonResultado.tsx app/pruebas/* | al_dia version_hoy version_orden tope_escala no_cubre | Fields of the app's own types, and marks of its page (D-376).
+app/electron/proyectos.ts app/pruebas/unidad/proyectos.test.ts | PROYECTO.md talos-conjunto | The notice about a project of before (D-373).
+workers/pruebas/gcode_fino/test_rules_in_english.py | * | The notice about a file of rules, or of accepted findings, of before.
+.github/workflows/ci.yml DECISIONS.md scripts/README.md scripts/prohibidos.py scripts/pruebas/test_prohibidos.py | TALOS_TERMINOS_PRIVADOS | The secret of the repo keeps its name, and whoever still has the variable of before is told.
+docs/esquema.md scripts/README.md | motor | A job of the CI, by its name.
+scripts/informe_proyecto.py | bien mal pasa | Its own marks, and the styles of the page it writes.
+DECISIONS.md | orden ruta modelo plantilla motores | Names of the engine's tools, of the app's accounts and of the code.
+DECISIONS.md workers/pruebas/ficha/test_ficha.py | zonas tramo_libre_mm | Names from before that a datasheet must not have (D-382).
+
+core/talos-instalacion/src/datos.rs | DE-TALOS.txt ejecutores.json instalado.json | What the beta left in its data folder: only to know it is TALOS's and to delete it.
+core/talos/tests/instalar.rs | programa formato talos-instalado entorno ejecutores.json instalado.json DE-TALOS.txt | The data folder as the beta leaves it.
+app/pruebas/unidad/lanzador-fotos.test.ts | encargo fotos | The photos of the conversations that the beta saved.
+contracts/pruebas/test_names.py | AVANCE.md | A log that keeps its name.
+
+# The converter, and the notice about a project of before
+workers/talos_trabajadores/convert/* workers/pruebas/convert/* core/talos-nucleo/src/old_project.rs core/talos/tests/old_project.rs | * | What reads a project of before, and its tests: they are about the old names.
+core/talos-mcp/tests/mcp.rs | conjunto.json formato talos-conjunto modo | A project of before, to see its notice over MCP.
+core/talos-ventana/tests/servidor.rs | etapas PROYECTO.md | A project of before, to see its notice in the app's server.
+app/pruebas/convert-fake.mjs app/pruebas/electron/convert.spec.ts | exportado PROYECTO.md talos-conjunto | A project of before, to convert it from the app.
+
+# The code, by its name: modules, functions and their arguments
+workers/talos_trabajadores/__init__.py workers/pruebas/se_imprime/test_step.py workers/README.md | se_imprime carpeta_base relleno_cuenta | Modules, functions and arguments of the workers.
+workers/talos_trabajadores/aguanta/operacion.py | cerca_de salidas_delta tornillos_delta | Arguments given in a dictionary.
+workers/pruebas/exportar/* | base_libre entrenable | Arguments given in a dictionary.
+workers/pruebas/aguanta/* | ajustes cargas bloqueo | Arguments given in a dictionary.
+workers/pruebas/encaja/test_sujecion.py | cabeza | An argument given in a dictionary.
+workers/pruebas/laminado/* | proyecto componente | Arguments given in a dictionary.
+workers/pruebas/se_imprime/test_codigos.py | hueco parametros | Arguments given in a dictionary.
+test_parts/pruebas/test_auxiliares.py | origen | An argument given in a dictionary.
+scripts/pruebas/test_informe_proyecto.py | codigo mensaje | Arguments given in a dictionary.
+scripts/pruebas/test_dibujar_conjunto.py | arriba | A key of what the program of the test prints for the test.
+test_parts/* | solido_stl | A test part, which is a module.
+
+# Made-up data of the tests
+scripts/pruebas/test_old_names.py | * | The breaks on purpose.
+core/pruebas/* core/talos/tests/* core/talos-mcp/tests/* | etiqueta primera dentro lista pasa | The made-up commands of the core's tests.
+core/talos-nucleo/src/trabajo.rs | arriba | A field that does not exist, on purpose.
+core/talos/tests/instalar.rs core/talos-mcp/tests/mcp.rs core/talos-ventana/tests/simulaciones.rs | sin_red talos-estado falta_fichero | A mark for the fake downloader, a folder that is not there and the id of a simulation.
+workers/pruebas/simula/* | giro | The id of a joint.
+workers/pruebas/encaja/test_revision_f2b.py | nucleo | A folder of the test.
+workers/pruebas/encaja/* | arriba caja placa | The ids of made-up parts.
+app/electron/lanzador/catalogo.ts app/pruebas/unidad/lanzador-perfil.test.ts | regla: | The ids that the app gives to the rules of an agent (D-376).
+scripts/pruebas/* test_parts/pruebas/* workers/pruebas/se_imprime/* | no_existe solo_lectura | Folders of the tests.
+app/pruebas/unidad/motor-encierro-copia.test.ts | PROYECTO.md LEEME.txt piezas fotos | Files of a made-up folder.
+app/pruebas/* | sin_piezas ancho_mm envolvente_entre_solido programa | The id of an assembly, and answers of fake programs.
+
+# Machining
+contracts/machining/plan.schema.json workers/talos_trabajadores/machining/data/*.json | en | The language of a text, which goes in {"en", "es"}, and not the field of before.

@@ -102,18 +102,18 @@ function funcionEnTexto(f: Perfil['funcion']): string {
 
 /** Lo que el agente tiene de TALOS en este proyecto. La habilidad dice cómo se trabaja; esto, dónde está cada cosa. */
 const conTalos = (c: Pick<Contexto, 'proyecto' | 'estado' | 'orden' | 'python'>): string[] => [
-  '## TALOS en este proyecto',
-  `- Las pruebas se piden con las herramientas de \`talos\` (MCP), con \`carpeta_base\` = \`${c.proyecto}\`. Son las únicas que dejan recibos que cuentan.`,
+  '## TALOS in this project',
+  `- The TALOS checks are requested with the \`talos\` tools (MCP), with \`base_folder\` = \`${c.proyecto}\`. They are the only ones that leave receipts that count.`,
   c.orden
-    ? '- En la terminal está la orden `talos`, para mirar: `talos etapas .` dice qué etapa toca y `talos explicar`, qué órdenes hay.'
-    : '- En la terminal no está la orden `talos`: la etapa que toca se ve en `recibos/`.',
+    ? '- The terminal has the `talos` command, for looking: `talos stages .` says which stage is next and `talos explain`, which commands there are.'
+    : '- The terminal does not have the `talos` command: the stage that is next can be seen in `receipts/`.',
   ...(c.python === undefined ? [] : [c.python
-    ? '- En la terminal tienes `python3` con CadQuery: cada pieza se escribe con un script (en `cad/`) que guarda su STEP. Sin red ni los ficheros de la persona de fuera del proyecto: no se instala nada.'
-    : '- En la terminal no está el Python de TALOS (con CadQuery): no puedes escribir piezas con un script. Díselo a la persona antes de buscar otro.']),
-  '- La habilidad de TALOS, si el proyecto la lleva, está en `.claude/skills/talos/`; el encargo, en `PROYECTO.md`.',
-  '- Las fotos que manda la persona se quedan en `encargo/fotos-…/` (las del encargo) y en `fotos/`, con lo que dijo de cada una en `comentarios.txt`: ábrelas cuando necesites volver a verlas.',
-  ...(c.estado ? [`- La carpeta de estado, \`${c.estado}\`, se lee y no se escribe.`] : []),
-  '- Puede haber otro agente trabajando en esta carpeta: antes de cambiar un fichero, vuelve a leerlo.',
+    ? '- In the terminal you have `python3` with CadQuery: each part is written with a script (in `cad/`) that saves its STEP. No network, and none of the files the person has outside the project: nothing gets installed.'
+    : '- The terminal does not have the TALOS Python (with CadQuery): you cannot write parts with a script. Tell the person before looking for another one.']),
+  '- The TALOS skill, if the project has it, is in `.claude/skills/talos/`; the brief, in `PROJECT.md`.',
+  '- The photos the person sends are kept in `brief/photos-…/` (those of the brief) and in `photos/`, with what they said about each one in `comments.txt`: open them when you need to see them again.',
+  ...(c.estado ? [`- The state folder, \`${c.estado}\`, is read and not written.`] : []),
+  '- There may be another agent working in this folder: before changing a file, read it again.',
 ]
 
 /** Las instrucciones fijas del perfil, leídas del catálogo de ahora (un id viejo no se adivina: no se lanza). */
@@ -130,16 +130,20 @@ function leerFijas(perfil: Perfil, cat: CatalogoInterno): { r: CatalogoInterno['
   return fijas
 }
 
+/** In every agent's instructions, with either engine: they are in English and the person may not be. */
+export const IDIOMA_DE_LA_RESPUESTA = 'Reply to the person in the language they write in. The project files that TALOS reads keep the form the TALOS skill asks for.'
+
 /** Las instrucciones que van detrás de las del programa: quién es, cómo actúa, TALOS en este proyecto y sus instrucciones fijas. */
 function textoDeInstrucciones(perfil: Perfil, c: Pick<Contexto, 'proyecto' | 'estado' | 'orden' | 'python'> & { conTalos: boolean }, fijas: { r: { nombre: string; origen: string }; texto: string }[]): string[] {
   return [
-    `# Agente de TALOS: ${perfil.nombre}`,
-    `Función: ${funcionEnTexto(perfil.funcion)}`,
+    `# TALOS agent: ${perfil.nombre}`,
+    `Role: ${funcionEnTexto(perfil.funcion)}`,
+    IDIOMA_DE_LA_RESPUESTA,
     '',
-    '## Cómo actúa',
-    perfil.como_actua.trim() === '' ? '(sin indicaciones)' : perfil.como_actua,
+    '## How it acts',
+    perfil.como_actua.trim() === '' ? '(no directions)' : perfil.como_actua,
     ...(c.conTalos ? ['', ...conTalos(c)] : []),
-    ...fijas.flatMap(({ r, texto }) => ['', `## Instrucción fija: ${r.nombre} (${r.origen})`, texto.trimEnd()]),
+    ...fijas.flatMap(({ r, texto }) => ['', `## Fixed instruction: ${r.nombre} (${r.origen})`, texto.trimEnd()]),
   ]
 }
 
@@ -169,13 +173,13 @@ export function prepararLanzamiento(perfil: Perfil, cat: CatalogoInterno, c: Con
 
   const servidores: Record<string, unknown> = {}
   if (c.talosMcp) {
-    servidores[SERVIDOR_TALOS] = { type: 'stdio', command: c.talosMcp.orden, args: [...c.talosMcp.args, '--raiz', c.proyecto], env: c.talosMcp.env }
+    servidores[SERVIDOR_TALOS] = { type: 'stdio', command: c.talosMcp.orden, args: [...c.talosMcp.args, '--root', c.proyecto], env: c.talosMcp.env }
   } else {
     avisos.push(tr('resto.perfil.sinMcp'))
   }
   servidores[SERVIDOR_PERMISOS] = {
     type: 'stdio', command: c.relevo.orden, args: c.relevo.args,
-    env: { ...c.relevo.env, TALOS_RELEVO_SOCKET: c.socket, TALOS_RELEVO_FICHA: c.ficha, TALOS_RELEVO_PARADA: join(c.carpeta, PARADA) },
+    env: { ...c.relevo.env, TALOS_RELAY_SOCKET: c.socket, TALOS_RELAY_TOKEN: c.ficha, TALOS_RELAY_STOP: join(c.carpeta, PARADA) },
     timeout: PLAZO_PERMISOS_MS,
   }
   const rutaMcp = join(c.carpeta, 'mcp.json')
@@ -196,7 +200,7 @@ export function prepararLanzamiento(perfil: Perfil, cat: CatalogoInterno, c: Con
   if (skills.length > 0) {
     const carpeta = join(c.carpeta, 'plugin')
     plugin = { carpeta, skills }
-    ficheros.set(join(carpeta, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: 'talos-perfil', version: '0.0.0', description: `Skills del perfil «${perfil.nombre}»` }, null, 1)}\n`)
+    ficheros.set(join(carpeta, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: 'talos-perfil', version: '0.0.0', description: `Skills of the profile “${perfil.nombre}”` }, null, 1)}\n`)
     argv.push('--plugin-dir', carpeta)
   }
   if (c.estado && c.estado !== c.proyecto && !c.estado.startsWith(`${c.proyecto}/`)) argv.push('--add-dir', c.estado)
@@ -224,7 +228,7 @@ export function instruccionesDelMotor(perfil: Perfil, cat: CatalogoInterno, c: P
     const texto = leerDentro(join(s.carpeta, 'SKILL.md'), s.raices)
     if (texto === null) return { error: tr('resto.perfil.noLeeSkill', { nombre: s.nombre }) }
     if (Buffer.byteLength(texto) > MAX_SKILL_MOTOR) return { error: tr('resto.perfil.skillGrande', { nombre: s.nombre }) }
-    partes.push('', `## Skill: ${s.nombre} (${s.origen})`, `Sus ficheros están en \`${s.carpeta}\`.`, '', texto.trimEnd())
+    partes.push('', `## Skill: ${s.nombre} (${s.origen})`, `Its files are in \`${s.carpeta}\`.`, '', texto.trimEnd())
   }
   const texto = [...partes, ''].join('\n')
   if (Buffer.byteLength(texto) > MAX_INSTRUCCIONES_MOTOR) return { error: tr('resto.perfil.muyGrande') }
@@ -241,7 +245,7 @@ const PASAN = new Set(['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANG
  * arranca la aplicación, ni `LD_PRELOAD`, ni `NODE_OPTIONS`), sin memoria automática, sin plazo de inactividad para
  * las herramientas MCP (la de permisos espera), y lo de su cuenta: la carpeta de configuración o la clave de API, solo
  * en el entorno de este agente. `temporal`: su carpeta temporal, propia, que se quita cuando acaba. `talos`: lo que necesita la
- * orden `talos` (PATH, TALOS_ESTADO, TALOS_EJECUTORES).
+ * orden `talos` (PATH, TALOS_STATE, TALOS_EXECUTORS).
  */
 /**
  * El entorno del motor de TALOS: la misma lista cerrada del sistema, su carpeta temporal y lo que diga su orden (Electron como

@@ -35,11 +35,11 @@ CENTRE_LAYER = re.compile(r"(?<![a-z])(ax[ei]s|ejes?|cent(er|re)[-_ ]?(lines?)?|
 MAX_BYTES = 100 << 20
 JOIN = 1e-3                        # mm: ends of DXF lines closer than this are the same point
 SOLID_CODES = {
-    "solido_ilegible": Text("It cannot be read as a STEP file: it may be cut or damaged.",
+    "unreadable_solid": Text("It cannot be read as a STEP file: it may be cut or damaged.",
                             "No se puede leer como STEP: puede estar cortado o dañado."),
-    "varios_solidos": Text("The file has {n} separate solids and only one part is machined at a time: export it on its own.",
+    "several_solids": Text("The file has {n} separate solids and only one part is machined at a time: export it on its own.",
                            "El fichero trae {n} sólidos sueltos y se mecaniza una sola pieza cada vez: expórtala sola."),
-    "solido_no_cerrado": Text("The file has no closed solid, only surfaces or a damaged one: repair it in your CAD and export it again.",
+    "solid_not_closed": Text("The file has no closed solid, only surfaces or a damaged one: repair it in your CAD and export it again.",
                               "El fichero no trae un sólido cerrado, solo superficies o uno dañado: arréglalo en tu CAD y vuelve a "
                               "exportarlo."),
 }
@@ -56,8 +56,8 @@ class Loaded:
 
 
 def fail(code: str, en: str, es: str) -> Fallo:
-    """A Fallo with both languages: `texto`, as always; `text`, for whoever can choose."""
-    e = (PeticionMala if code == "peticion_mala" else Fallo)(code, es)
+    """A Fallo with both languages: `texto`, in English, as always; `text`, for whoever can choose."""
+    e = (PeticionMala if code == "bad_request" else Fallo)(code, en)
     e.text = Text(en, es)
     return e
 
@@ -69,24 +69,24 @@ def load(ref: PartRef, project: Path) -> Loaded:
         return _of_library(ref)
     if ref.source == "imported":
         return _imported(ref, project)
-    raise fail("peticion_mala", "The part has to come from the project, the library or a file.",
+    raise fail("bad_request", "The part has to come from the project, the library or a file.",
                "La pieza tiene que salir del proyecto, del catálogo o de un fichero.")
 
 
 # ------------------------------------------------------------------------------------------------------------------ the three sources
 def _of_assembly(ref: PartRef, project: Path) -> Loaded:
     if not isinstance(ref.id, str) or not PART_ID.fullmatch(ref.id):
-        raise fail("peticion_mala", "That is not the name of a part of an assembly.", "Ese no es el nombre de una pieza de un conjunto.")
+        raise fail("bad_request", "That is not the name of a part of an assembly.", "Ese no es el nombre de una pieza de un conjunto.")
     folder = Carpeta(project)
     try:
         _, assembly = leer_conjunto(folder, ref.assembly)
     except PeticionMala:
-        raise fail("peticion_mala", "That assembly is not in the project.", "Ese conjunto no está en el proyecto.") from None
-    parts = assembly.get("piezas")
+        raise fail("bad_request", "That assembly is not in the project.", "Ese conjunto no está en el proyecto.") from None
+    parts = assembly.get("parts")
     parts = [p for p in parts if isinstance(p, dict)] if isinstance(parts, list) else []
-    path = next((p.get("solido") for p in parts if p.get("id") == ref.id), None)
+    path = next((p.get("solid") for p in parts if p.get("id") == ref.id), None)
     if not isinstance(path, str):
-        raise fail("peticion_mala", "That part is not in the assembly.", "Esa pieza no está en el conjunto.")
+        raise fail("bad_request", "That part is not in the assembly.", "Esa pieza no está en el conjunto.")
     if path.lower().endswith(".stl"):
         raise fail("part_unreadable", "This part is an STL, a mesh of triangles without exact holes or radii: export it as STEP to "
                                       "machine it.",
@@ -108,11 +108,11 @@ def _print(what: dict) -> str:
 
 def _imported(ref: PartRef, project: Path) -> Loaded:
     if not isinstance(ref.id, str) or not NAME.fullmatch(ref.id):
-        raise fail("peticion_mala", "That is not the name of an imported file.", "Ese no es el nombre de un fichero importado.")
+        raise fail("bad_request", "That is not the name of an imported file.", "Ese no es el nombre de un fichero importado.")
     path = f"{IMPORTED}/{ref.id}"
     notices: list = []
     if ref.id.endswith(".dxf") and not (ref.thickness_mm and 0 < ref.thickness_mm <= 1000):
-        raise fail("peticion_mala", "A DXF is flat: say how thick the part is.", "Un DXF es plano: di qué grosor tiene la pieza.")
+        raise fail("bad_request", "A DXF is flat: say how thick the part is.", "Un DXF es plano: di qué grosor tiene la pieza.")
     stem, kind = ref.id.rsplit(".", 1)
     read = _read(Carpeta(project), path, (lambda f: _dxf(f, ref.thickness_mm, notices)) if kind == "dxf" else _step)
     return Loaded(**read, solid=path, name=Text(stem, stem), notices=notices)
@@ -320,7 +320,7 @@ def import_file(project: Path, path: Path) -> str:
     stem = re.sub(r"[^A-Za-z0-9-]+", "_", plain).strip("_-")[:80] or "part"
     folder = Carpeta(project).camino(IMPORTED)
     if folder is None:
-        raise fail("carpeta_mala", "The folder of imported files leaves the project.", "La carpeta de lo importado se sale del proyecto.")
+        raise fail("bad_folder", "The folder of imported files leaves the project.", "La carpeta de lo importado se sale del proyecto.")
     try:
         folder.mkdir(parents=True, exist_ok=True)
         n = 1
@@ -346,8 +346,8 @@ def import_file(project: Path, path: Path) -> str:
         return name
     except OSError as e:
         if e.errno in (errno.ENOSPC, errno.EDQUOT):
-            raise fail("sin_sitio", "There is no room left on the disk.", "No queda sitio en el disco.") from None
-        raise fail("sin_permiso", "The project's folder cannot be written to.",
+            raise fail("no_space", "There is no room left on the disk.", "No queda sitio en el disco.") from None
+        raise fail("no_permission", "The project's folder cannot be written to.",
                    "No se puede escribir en la carpeta del proyecto.") from None
 
 

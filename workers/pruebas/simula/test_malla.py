@@ -1,6 +1,6 @@
 """Una pieza en STL en simula (F2b): simula lee cada pieza en STEP (comprueba que es un sólido y toma su huella para
-casar la medida). Con una pieza en malla, aunque llegue con el recibo de `medir` de esa malla, se rechaza con
-`solido_ilegible` y un motivo que dice que es un STL y que simula pide el STEP; nunca cae ni da «sostiene». Lo mismo
+casar la medida). Con una pieza en malla, aunque llegue con el recibo de `measure` de esa malla, se rechaza con
+`unreadable_solid` y un motivo que dice que es un STL y que simula pide el STEP; nunca cae ni da «sostiene». Lo mismo
 en aguanta, que lee el conjunto por el mismo camino (aguanta sobre mallas queda fuera de F2b)."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from test_parts import _aguanta as PA  # noqa: E402
 from test_parts import _rodilla as R  # noqa: E402
 from test_parts import _simula as PS  # noqa: E402
 
-MUSLO_STL = "piezas/muslo.stl"
+MUSLO_STL = "parts/muslo.stl"
 
 
 def stl_de_step(step: bytes, carpeta) -> bytes:
@@ -30,9 +30,9 @@ def stl_de_step(step: bytes, carpeta) -> bytes:
 def con_muslo_stl(ficheros: dict, carpeta) -> tuple:
     """(ficheros, conjunto) de la rodilla con el muslo en STL en lugar de su STEP."""
     c = json.loads(ficheros[R.CONJUNTO])
-    for p in c["piezas"]:
-        if p["solido"] == R.MUSLO:
-            p["solido"] = MUSLO_STL
+    for p in c["parts"]:
+        if p["solid"] == R.MUSLO:
+            p["solid"] = MUSLO_STL
     out = {k: v for k, v in ficheros.items() if k != R.MUSLO}
     out[MUSLO_STL] = stl_de_step(ficheros[R.MUSLO], carpeta)
     out[R.CONJUNTO] = (json.dumps(c, ensure_ascii=False, indent=1) + "\n").encode()
@@ -42,22 +42,22 @@ def con_muslo_stl(ficheros: dict, carpeta) -> tuple:
 class SimulaConMalla(C.ConCarpeta):
 
     def test_muslo_en_stl_con_su_medida_se_rechaza_diciendo_que_simula_pide_el_step(self):
-        ficheros, no = PS.ficheros(modo="sin_masa")
+        ficheros, no = PS.ficheros(modo="no_mass")
         self.assertEqual(no, {})
         ficheros, _ = con_muslo_stl(ficheros, self.t)
         # la medida del muslo: el recibo de medir de esa misma malla (medir 0.2.0 la mide)
         ficheros[PS.MEDIDAS[R.MUSLO]] = PS.recibo_de_medir(MUSLO_STL, ficheros[MUSLO_STL])
-        self.assertEqual("medir", json.loads(ficheros[PS.MEDIDAS[R.MUSLO]])["orden"])
+        self.assertEqual("measure", json.loads(ficheros[PS.MEDIDAS[R.MUSLO]])["command"])
         self.dejar(ficheros)
-        pet = {**PS.PETICION, "solidos": [MUSLO_STL, R.TIBIA]}
+        pet = {**PS.PETICION, "solids": [MUSLO_STL, R.TIBIA]}
         entradas, extra = C.entradas_de(pet)
         rec, _, _ = self.correr(entradas, extra)
-        self.assertEqual(("rechazado", "solido_ilegible"), (rec["veredicto"], rec["codigo"]), rec["mensaje"])
-        self.assertIn(MUSLO_STL, rec["mensaje"])
-        self.assertIn("aguanta leen cada pieza en STEP", rec["mensaje"])
-        self.assertIn("STL", rec["mensaje"])
-        self.assertIn("simula y aguanta leen cada pieza en STEP", rec["mensaje"])
-        self.assertNotIn("cortado", rec["mensaje"])
+        self.assertEqual(("rejected", "unreadable_solid"), (rec["verdict"], rec["code"]), rec["message"])
+        self.assertIn(MUSLO_STL, rec["message"])
+        self.assertIn("holds read each part as a STEP", rec["message"])
+        self.assertIn("STL", rec["message"])
+        self.assertIn("simulate and holds read each part as a STEP", rec["message"])
+        self.assertNotIn("cut short", rec["message"])
 
 
 class AguantaConMalla(AC.ConCarpeta):
@@ -66,8 +66,8 @@ class AguantaConMalla(AC.ConCarpeta):
         ficheros, no = PA.ficheros(modo="sintetico")
         self.assertEqual(no, {})
         ficheros, _ = con_muslo_stl(ficheros, self.t)
-        rec, _ = self.con(ficheros, {"solidos": [MUSLO_STL, R.TIBIA]})
-        self.assertEqual("rechazado", rec["veredicto"], rec["mensaje"])
-        self.assertEqual("solido_ilegible", rec["codigo"], rec["mensaje"])
-        self.assertIn(MUSLO_STL, rec["mensaje"])
-        self.assertIn("aguanta leen cada pieza en STEP", rec["mensaje"])
+        rec, _ = self.con(ficheros, {"solids": [MUSLO_STL, R.TIBIA]})
+        self.assertEqual("rejected", rec["verdict"], rec["message"])
+        self.assertEqual("unreadable_solid", rec["code"], rec["message"])
+        self.assertIn(MUSLO_STL, rec["message"])
+        self.assertIn("holds read each part as a STEP", rec["message"])

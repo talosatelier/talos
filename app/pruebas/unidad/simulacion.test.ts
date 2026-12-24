@@ -16,9 +16,9 @@ const u32 = (xs: number[]): ArrayBuffer => new Uint32Array(xs).buffer
 const turbo = (i: number): [number, number, number] => [TURBO_SRGB[i * 3]!, TURBO_SRGB[i * 3 + 1]!, TURBO_SRGB[i * 3 + 2]!]
 
 test('el tipo se dice en llano; uno que no se conoce, tal cual', () => {
-  assert.equal(nombreDeTipo('elementos_finitos'), 'Tensiones')
-  assert.equal(nombreDeTipo('fluidos'), 'Fluidos')
-  assert.equal(nombreDeTipo('calor'), 'Calor')
+  assert.equal(nombreDeTipo('finite_elements'), 'Tensiones')
+  assert.equal(nombreDeTipo('fluids'), 'Fluidos')
+  assert.equal(nombreDeTipo('heat'), 'Calor')
   assert.equal(nombreDeTipo('vibraciones_raras'), 'vibraciones_raras')
   assert.equal(nombreDeTipo('__proto__'), '__proto__')
 })
@@ -116,11 +116,11 @@ test('la exageración de serie hace que el desplazamiento mayor sea ~5 % del tam
 })
 
 const malla = (o: Partial<NonNullable<Simulacion['malla']>> = {}): NonNullable<Simulacion['malla']> => ({
-  sistema: 'pieza', n_vertices: 3, n_triangulos: 1,
+  sistema: 'part', n_vertices: 3, n_triangulos: 1,
   vertices: { id: 'a'.repeat(64), bytes: 36 }, triangulos: { id: 'b'.repeat(64), bytes: 12 }, ...o,
 })
 const sim = (o: Partial<Simulacion> = {}): Simulacion => ({
-  id: 's', tipo: 'elementos_finitos', titulo: 'T', pieza: 'p', generado: null, al_dia: true, programas: null,
+  id: 's', tipo: 'finite_elements', titulo: 'T', pieza: 'p', generado: null, al_dia: true, programas: null,
   supuestos: ['x (supuesto)'], no_cubre: ['y'], comprobacion: null, numeros: null, malla: malla(),
   campos: [
     { id: 'vm', nombre: 'von Mises', unidad: 'MPa', componentes: 1, min: 0, max: 2, tope_escala: 1, datos: { id: 'c'.repeat(64), bytes: 12 } },
@@ -164,32 +164,32 @@ const H = (c: string) => c.repeat(64)
 /** Con la forma de la respuesta del servidor de verdad (campos que faltan en el fichero, `null`; listas vacías, `[]`). */
 function respuesta(): Record<string, unknown> {
   return {
-    avisos: [{ codigo: 'simulacion_ilegible', ruta: 'simulaciones/rota/simulacion.json', texto: 'No se puede leer como JSON.' }],
-    conjunto: 'banco',
-    formato: 'talos-ventana-simulaciones/1',
-    simulaciones: [
+    warnings: [{ code: 'unreadable_simulation', path: 'simulations/rota/simulation.json', text: 'It cannot be read as JSON.' }],
+    assembly: 'banco',
+    format: 'talos-app-simulations/1',
+    simulations: [
       {
-        id: 'tapa_tensiones', tipo: 'elementos_finitos', titulo: 'Tensiones en la tapa', pieza: 'tapa', generado: '2026-12-04T22:26:45+01:00', al_dia: true,
-        programas: [{ nombre: 'gmsh', version: '4.15.2', licencia: 'GPL-2.0-or-later' }],
-        supuestos: ['10 N hacia arriba (supuesto)'], no_cubre: ['La pieza impresa no es maciza.'],
-        comprobacion: { texto: 'Voladizo contra su fórmula', error_pct: 0.2582499205282224 },
-        numeros: [{ nombre: 'von Mises máximo', valor: 9.843, unidad: 'MPa', nota: 'en la punta' }, { nombre: 'Celdas', valor: 14900, unidad: '', nota: null }],
-        malla: { sistema: 'pieza', unidad: 'mm', n_vertices: 4280, n_triangulos: 8556, vertices: { bytes: 51360, id: H('a') }, triangulos: { bytes: 102672, id: H('b') } },
-        campos: [
-          { id: 'von_mises', nombre: 'Tensión de von Mises', unidad: 'MPa', componentes: 1, min: 0.00975936558097601, max: 9.843033790588379, tope_escala: 3.5, datos: { bytes: 17120, id: H('c') } },
-          { id: 'desplazamiento', nombre: 'Desplazamiento', unidad: 'mm', componentes: 3, min: 0.0, max: 0.010531879961490631, tope_escala: null, datos: { bytes: 51360, id: H('d') } },
+        id: 'tapa_tensiones', type: 'finite_elements', title: 'Tensiones en la tapa', part: 'tapa', generated_at: '2026-12-04T22:26:45+01:00', up_to_date: true,
+        programs: [{ name: 'gmsh', version: '4.15.2', license: 'GPL-2.0-or-later' }],
+        assumptions: ['10 N hacia arriba (supuesto)'], does_not_cover: ['La pieza impresa no es maciza.'],
+        check: { text: 'Voladizo contra su fórmula', error_pct: 0.2582499205282224 },
+        numbers: [{ name: 'von Mises máximo', value: 9.843, unit: 'MPa', note: 'en la punta' }, { name: 'Celdas', value: 14900, unit: '', note: null }],
+        mesh: { frame: 'part', unit: 'mm', n_vertices: 4280, n_triangles: 8556, vertices: { bytes: 51360, id: H('a') }, triangles: { bytes: 102672, id: H('b') } },
+        fields: [
+          { id: 'von_mises', name: 'Tensión de von Mises', unit: 'MPa', components: 1, min: 0.00975936558097601, max: 9.843033790588379, scale_cap: 3.5, data: { bytes: 17120, id: H('c') } },
+          { id: 'desplazamiento', name: 'Desplazamiento', unit: 'mm', components: 3, min: 0.0, max: 0.010531879961490631, scale_cap: null, data: { bytes: 51360, id: H('d') } },
         ],
-        imagenes: [],
+        images: [],
       },
       {
-        id: 'aire', tipo: 'fluidos', titulo: 'Aire alrededor de una caja (ejemplo)', pieza: null, generado: null, al_dia: null,
-        programas: null, supuestos: [], no_cubre: ['Caja de ejemplo.'], comprobacion: null, numeros: null,
-        malla: null, campos: [], imagenes: [{ titulo: 'Velocidad', datos: { bytes: 75282, id: H('e') } }],
+        id: 'aire', type: 'fluids', title: 'Aire alrededor de una caja (ejemplo)', part: null, generated_at: null, up_to_date: null,
+        programs: null, assumptions: [], does_not_cover: ['Caja de ejemplo.'], check: null, numbers: null,
+        mesh: null, fields: [], images: [{ title: 'Velocidad', data: { bytes: 75282, id: H('e') } }],
       },
     ],
   }
 }
-const sims = (j: Record<string, unknown>) => j.simulaciones as Record<string, unknown>[]
+const sims = (j: Record<string, unknown>) => j.simulations as Record<string, unknown>[]
 
 test('la lista de simulaciones con la forma del servidor pasa entera', () => {
   const r = leerSimulaciones(respuesta(), 'banco')
@@ -197,7 +197,7 @@ test('la lista de simulaciones con la forma del servidor pasa entera', () => {
   assert.deepEqual(r.raras, [])
   assert.equal(r.avisos.length, 1)
   const [a, b] = r.simulaciones
-  assert.equal(a!.malla!.sistema, 'pieza')
+  assert.equal(a!.malla!.sistema, 'part')
   assert.equal(a!.campos[0]!.tope_escala, 3.5)
   assert.equal(a!.campos[1]!.componentes, 3)
   assert.deepEqual(a!.comprobacion, { texto: 'Voladizo contra su fórmula', error_pct: 0.2582499205282224 })
@@ -209,30 +209,30 @@ test('la lista de simulaciones con la forma del servidor pasa entera', () => {
 
 test('una respuesta que no es la lista, o de otro conjunto, no se entiende entera', () => {
   assert.throws(() => leerSimulaciones([], 'banco'), RespuestaRara)
-  assert.throws(() => leerSimulaciones({ ...respuesta(), simulaciones: {} }, 'banco'), (e: unknown) => e instanceof RespuestaRara && e.campo === 'simulaciones')
-  assert.throws(() => leerSimulaciones({ ...respuesta(), conjunto: 'otro' }, 'banco'), (e: unknown) => e instanceof RespuestaRara && e.campo === 'conjunto')
+  assert.throws(() => leerSimulaciones({ ...respuesta(), simulations: {} }, 'banco'), (e: unknown) => e instanceof RespuestaRara && e.campo === 'simulations')
+  assert.throws(() => leerSimulaciones({ ...respuesta(), assembly: 'otro' }, 'banco'), (e: unknown) => e instanceof RespuestaRara && e.campo === 'assembly')
 })
 
 test('una simulación de la lista que no cumple el contrato se aparta con el campo que falla; las demás salen', () => {
   const casos: [string, (s: Record<string, unknown>) => void][] = [
     ['id', (s) => { s.id = 'Con Mayúsculas' }],
-    ['titulo', (s) => { s.titulo = 3 }],
-    ['al_dia', (s) => { s.al_dia = 'sí' }],
-    ['no_cubre', (s) => { s.no_cubre = [] }],
-    ['supuestos', (s) => { s.supuestos = [1] }],
-    ['malla.sistema', (s) => { (s.malla as Record<string, unknown>).sistema = 'mundo' }],
-    ['malla.sistema', (s) => { s.pieza = null }],
-    ['malla.unidad', (s) => { (s.malla as Record<string, unknown>).unidad = 'm' }],
-    ['malla.n_vertices', (s) => { (s.malla as Record<string, unknown>).n_vertices = 0 }],
-    ['malla.vertices', (s) => { (s.malla as Record<string, unknown>).vertices = { id: H('a'), bytes: 51361 } }],
-    ['malla.triangulos', (s) => { (s.malla as Record<string, unknown>).triangulos = { id: 'x', bytes: 102672 } }],
-    ['campos[0].datos', (s) => { ((s.campos as Record<string, unknown>[])[0]!).datos = { id: H('c'), bytes: 17124 } }],
-    ['campos[0].componentes', (s) => { ((s.campos as Record<string, unknown>[])[0]!).componentes = 2 }],
-    ['campos[0].tope_escala', (s) => { ((s.campos as Record<string, unknown>[])[0]!).tope_escala = 0 }],
-    ['campos[0].max', (s) => { ((s.campos as Record<string, unknown>[])[0]!).max = -1 }],
-    ['campos[1].id', (s) => { ((s.campos as Record<string, unknown>[])[1]!).id = 'von_mises' }],
-    ['campos', (s) => { s.malla = null }],
-    ['imagenes[0]', (s) => { s.imagenes = [{ titulo: 'x' }] }],
+    ['title', (s) => { s.title = 3 }],
+    ['up_to_date', (s) => { s.up_to_date = 'sí' }],
+    ['does_not_cover', (s) => { s.does_not_cover = [] }],
+    ['assumptions', (s) => { s.assumptions = [1] }],
+    ['mesh.frame', (s) => { (s.mesh as Record<string, unknown>).frame = 'mundo' }],
+    ['mesh.frame', (s) => { s.part = null }],
+    ['mesh.unit', (s) => { (s.mesh as Record<string, unknown>).unit = 'm' }],
+    ['mesh.n_vertices', (s) => { (s.mesh as Record<string, unknown>).n_vertices = 0 }],
+    ['mesh.vertices', (s) => { (s.mesh as Record<string, unknown>).vertices = { id: H('a'), bytes: 51361 } }],
+    ['mesh.triangles', (s) => { (s.mesh as Record<string, unknown>).triangles = { id: 'x', bytes: 102672 } }],
+    ['fields[0].data', (s) => { ((s.fields as Record<string, unknown>[])[0]!).data = { id: H('c'), bytes: 17124 } }],
+    ['fields[0].components', (s) => { ((s.fields as Record<string, unknown>[])[0]!).components = 2 }],
+    ['fields[0].scale_cap', (s) => { ((s.fields as Record<string, unknown>[])[0]!).scale_cap = 0 }],
+    ['fields[0].max', (s) => { ((s.fields as Record<string, unknown>[])[0]!).max = -1 }],
+    ['fields[1].id', (s) => { ((s.fields as Record<string, unknown>[])[1]!).id = 'von_mises' }],
+    ['fields', (s) => { s.mesh = null }],
+    ['images[0]', (s) => { s.images = [{ title: 'x' }] }],
   ]
   for (const [campo, romper] of casos) {
     const j = respuesta()
@@ -250,9 +250,9 @@ test('una simulación de la lista que no cumple el contrato se aparta con el cam
 test('lo «tal cual» de quien simuló (números, programas, comprobación) raro no rompe la fila: va null o con su tipo', () => {
   const j = respuesta()
   const s = sims(j)[0]!
-  s.numeros = [{ nombre: 7, valor: '9,8', unidad: null }, 'no es un objeto']
-  s.programas = [{ nombre: 'gmsh' }, 3]
-  s.comprobacion = { texto: ['x'], error_pct: 'mucho' }
+  s.numbers = [{ name: 7, value: '9,8', unit: null }, 'no es un objeto']
+  s.programs = [{ name: 'gmsh' }, 3]
+  s.check = { text: ['x'], error_pct: 'mucho' }
   const r = leerSimulaciones(j, 'banco').simulaciones[0]!
   assert.deepEqual(r.numeros, [{ nombre: null, valor: '9,8', unidad: null, nota: null }])
   assert.deepEqual(r.programas, [{ nombre: 'gmsh', version: null, licencia: null }])
@@ -281,9 +281,9 @@ test('las simulaciones del proyecto sintético pasan enteras por la puerta, con 
     const r = leerSimulaciones(await lector.simulacionesDe({ proyecto: p.proyecto, estado: p.estado, ordenes: [] }, 'banco', null), 'banco')
     assert.deepEqual(r.raras, [])
     assert.deepEqual(r.simulaciones.map((s) => `${s.id}:${s.tipo}:${s.pieza}:${s.al_dia}`), [
-      'aire_demo:fluidos:null:null', 'tapa_tal_cual:elementos_finitos:tapa:true', 'tapa_tensiones:elementos_finitos:tapa:true',
+      'aire_demo:fluids:null:null', 'tapa_tal_cual:finite_elements:tapa:true', 'tapa_tensiones:finite_elements:tapa:true',
     ])
-    assert.deepEqual(r.avisos.map((a) => a.codigo), ['simulacion_ilegible'])
+    assert.deepEqual(r.avisos.map((a) => a.codigo), ['unreadable_simulation'])
     assert.equal(r.simulaciones[2]!.presentacion, null)
     assert.equal(r.simulaciones[1]!.presentacion!.deformada!.factor, 300)
     assert.equal(r.simulaciones[1]!.apoyos[0]!.vertices.bytes, r.simulaciones[1]!.malla!.n_vertices)
@@ -299,31 +299,31 @@ test('las simulaciones del proyecto sintético pasan enteras por la puerta, con 
 
 test('una malla de más de 4 000 000 vértices o triángulos no se acepta (tope de §9.2), aunque sus ficheros casen', () => {
   const casos: [string, (m: Record<string, unknown>, s: Record<string, unknown>) => void][] = [
-    ['malla.n_vertices', (m, s) => {
+    ['mesh.n_vertices', (m, s) => {
       m.n_vertices = 4_000_001
       m.vertices = { id: H('a'), bytes: 4_000_001 * 12 }
-      const campos = s.campos as Record<string, unknown>[]
-      campos[0]!.datos = { id: H('c'), bytes: 4_000_001 * 4 }
-      campos[1]!.datos = { id: H('d'), bytes: 4_000_001 * 12 }
+      const campos = s.fields as Record<string, unknown>[]
+      campos[0]!.data = { id: H('c'), bytes: 4_000_001 * 4 }
+      campos[1]!.data = { id: H('d'), bytes: 4_000_001 * 12 }
     }],
-    ['malla.n_triangulos', (m) => {
-      m.n_triangulos = 4_000_001
-      m.triangulos = { id: H('b'), bytes: 4_000_001 * 12 }
+    ['mesh.n_triangles', (m) => {
+      m.n_triangles = 4_000_001
+      m.triangles = { id: H('b'), bytes: 4_000_001 * 12 }
     }],
   ]
   for (const [campo, romper] of casos) {
     const j = respuesta()
     const s = sims(j)[0]!
-    romper(s.malla as Record<string, unknown>, s)
+    romper(s.mesh as Record<string, unknown>, s)
     const r = leerSimulaciones(j, 'banco')
     assert.deepEqual(r.raras.map((x) => x.campo), [campo], campo)
     assert.deepEqual(r.simulaciones.map((x) => x.id), ['aire'], campo)
   }
   // 4 000 000 justos sí.
   const j = respuesta()
-  const m = sims(j)[0]!.malla as Record<string, unknown>
-  m.n_triangulos = 4_000_000
-  m.triangulos = { id: H('b'), bytes: 4_000_000 * 12 }
+  const m = sims(j)[0]!.mesh as Record<string, unknown>
+  m.n_triangles = 4_000_000
+  m.triangles = { id: H('b'), bytes: 4_000_000 * 12 }
   assert.deepEqual(leerSimulaciones(j, 'banco').raras, [])
 })
 
@@ -428,12 +428,12 @@ test('los números de la escala no salen nunca con punto, «e», «NaN» ni «In
 
 /** La garra de E0 tal como la pasa el servidor (forma de §9.8; números de la salida de FEM, fuera del repo; ver INFORME-ARREGLOS). */
 function talCual(s: Record<string, unknown>): void {
-  s.presentacion = {
-    campo: 'von_mises', deformada: { campo: 'desplazamiento', factor: 140, contorno_sin_deformar: true },
-    vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, aristas: false, luces: true,
+  s.presentation = {
+    field: 'von_mises', deformed: { field: 'desplazamiento', factor: 140, undeformed_outline: true },
+    view: { from: [0, -1, 0], up: [0, 0, 1] }, edges: false, lights: true,
   }
-  s.cargas = [{ tipo: 'fuerza', punto: [97.84372810764768, 0.04453102779550892, 6.089838833561421], vector: [0, 0, 10], unidad: 'N', texto: '10 N hacia arriba en la punta (supuesto)' }]
-  s.apoyos = [{ tipo: 'empotrado', vertices: { id: H('f'), bytes: 4280 }, texto: 'raíz empotrada (supuesto)' }]
+  s.loads = [{ type: 'force', point: [97.84372810764768, 0.04453102779550892, 6.089838833561421], vector: [0, 0, 10], unit: 'N', text: '10 N hacia arriba en la punta (supuesto)' }]
+  s.support_points = [{ type: 'fixed', vertices: { id: H('f'), bytes: 4280 }, text: 'raíz empotrada (supuesto)' }]
 }
 
 test('§9.8: presentación, cargas y apoyos con la forma del contrato pasan tal cual; sin ellos, null y listas vacías', () => {
@@ -447,7 +447,7 @@ test('§9.8: presentación, cargas y apoyos con la forma del contrato pasan tal 
     vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, aristas: false, luces: true,
   })
   assert.deepEqual(a!.cargas, [{ tipo: 'fuerza', punto: [97.84372810764768, 0.04453102779550892, 6.089838833561421], vector: [0, 0, 10], unidad: 'N', texto: '10 N hacia arriba en la punta (supuesto)' }])
-  assert.deepEqual(a!.apoyos, [{ tipo: 'empotrado', vertices: { id: H('f'), bytes: 4280 }, texto: 'raíz empotrada (supuesto)' }])
+  assert.deepEqual(a!.apoyos, [{ tipo: 'fixed', vertices: { id: H('f'), bytes: 4280 }, texto: 'raíz empotrada (supuesto)' }])
   assert.equal(b!.presentacion, null)
   assert.deepEqual(b!.cargas, [])
   assert.deepEqual(b!.apoyos, [])
@@ -455,44 +455,44 @@ test('§9.8: presentación, cargas y apoyos con la forma del contrato pasan tal 
   const k = respuesta()
   const s = sims(k)[0]!
   talCual(s)
-  s.presentacion = { campo: 'von_mises', vista: { desde: [0, -1, 0], arriba: [0, 0, 1] } }
+  s.presentation = { field: 'von_mises', view: { from: [0, -1, 0], up: [0, 0, 1] } }
   assert.deepEqual(leerSimulaciones(k, 'banco').simulaciones[0]!.presentacion, {
     campo: 'von_mises', deformada: null, vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, aristas: false, luces: true,
   })
-  s.presentacion = { campo: 'von_mises', vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, deformada: { campo: 'desplazamiento', factor: 1e6 } }
+  s.presentation = { field: 'von_mises', view: { from: [0, -1, 0], up: [0, 0, 1] }, deformed: { field: 'desplazamiento', factor: 1e6 } }
   assert.deepEqual(leerSimulaciones(k, 'banco').simulaciones[0]!.presentacion!.deformada, { campo: 'desplazamiento', factor: 1e6, contorno_sin_deformar: false })
 })
 
 test('§9.8: una presentación, carga o apoyo que no cumple sus reglas aparta la simulación entera con su campo (nunca media presentación)', () => {
   type S = Record<string, unknown>
-  const pr = (s: S) => s.presentacion as S
+  const pr = (s: S) => s.presentation as S
   const casos: [string, (s: S) => void][] = [
-    ['presentacion', (s) => { s.presentacion = 3 }],
-    ['presentacion.campo', (s) => { pr(s).campo = 'no_existe' }],
-    ['presentacion.vista', (s) => { delete pr(s).vista }],
-    ['presentacion.vista.desde', (s) => { (pr(s).vista as S).desde = [0, 0, 0] }],
-    ['presentacion.vista.desde', (s) => { (pr(s).vista as S).desde = ['0', -1, 0] }],
-    ['presentacion.vista.arriba', (s) => { (pr(s).vista as S).arriba = [0, 0] }],
-    ['presentacion.vista.arriba', (s) => { (pr(s).vista as S).arriba = [0, -2, 0] }],
-    ['presentacion.deformada.campo', (s) => { (pr(s).deformada as S).campo = 'von_mises' }],
-    ['presentacion.deformada.campo', (s) => { ((s.campos as S[])[1]!).unidad = 'm/s' }],
-    ['presentacion.deformada.factor', (s) => { (pr(s).deformada as S).factor = 0 }],
-    ['presentacion.deformada.factor', (s) => { (pr(s).deformada as S).factor = 1e6 + 1 }],
-    ['presentacion.deformada.factor', (s) => { (pr(s).deformada as S).factor = '140' }],
-    ['presentacion.deformada.contorno_sin_deformar', (s) => { (pr(s).deformada as S).contorno_sin_deformar = 'sí' }],
-    ['presentacion.aristas', (s) => { pr(s).aristas = 1 }],
-    ['presentacion.luces', (s) => { pr(s).luces = 'no' }],
-    ['cargas', (s) => { s.cargas = {} }],
-    ['cargas', (s) => { s.cargas = Array.from({ length: 65 }, () => (s.cargas as S[])[0]) }],
-    ['cargas[0].tipo', (s) => { (s.cargas as S[])[0]!.tipo = 'par' }],
-    ['cargas[0].punto', (s) => { (s.cargas as S[])[0]!.punto = [1, 2] }],
-    ['cargas[0].vector', (s) => { (s.cargas as S[])[0]!.vector = [0, 0, 0] }],
-    ['cargas[0].unidad', (s) => { (s.cargas as S[])[0]!.unidad = 10 }],
-    ['cargas[0].texto', (s) => { (s.cargas as S[])[0]!.texto = 'x'.repeat(201) }],
-    ['apoyos', (s) => { s.apoyos = Array.from({ length: 17 }, () => (s.apoyos as S[])[0]) }],
-    ['apoyos[0].tipo', (s) => { (s.apoyos as S[])[0]!.tipo = 7 }],
-    ['apoyos[0].vertices', (s) => { (s.apoyos as S[])[0]!.vertices = { id: H('f'), bytes: 4281 } }],
-    ['apoyos[0].texto', (s) => { (s.apoyos as S[])[0]!.texto = 'x'.repeat(201) }],
+    ['presentation', (s) => { s.presentation = 3 }],
+    ['presentation.field', (s) => { pr(s).field = 'not_found' }],
+    ['presentation.view', (s) => { delete pr(s).view }],
+    ['presentation.view.from', (s) => { (pr(s).view as S).from = [0, 0, 0] }],
+    ['presentation.view.from', (s) => { (pr(s).view as S).from = ['0', -1, 0] }],
+    ['presentation.view.up', (s) => { (pr(s).view as S).up = [0, 0] }],
+    ['presentation.view.up', (s) => { (pr(s).view as S).up = [0, -2, 0] }],
+    ['presentation.deformed.field', (s) => { (pr(s).deformed as S).field = 'von_mises' }],
+    ['presentation.deformed.field', (s) => { ((s.fields as S[])[1]!).unit = 'm/s' }],
+    ['presentation.deformed.factor', (s) => { (pr(s).deformed as S).factor = 0 }],
+    ['presentation.deformed.factor', (s) => { (pr(s).deformed as S).factor = 1e6 + 1 }],
+    ['presentation.deformed.factor', (s) => { (pr(s).deformed as S).factor = '140' }],
+    ['presentation.deformed.undeformed_outline', (s) => { (pr(s).deformed as S).undeformed_outline = 'sí' }],
+    ['presentation.edges', (s) => { pr(s).edges = 1 }],
+    ['presentation.lights', (s) => { pr(s).lights = 'no' }],
+    ['loads', (s) => { s.loads = {} }],
+    ['loads', (s) => { s.loads = Array.from({ length: 65 }, () => (s.loads as S[])[0]) }],
+    ['loads[0].type', (s) => { (s.loads as S[])[0]!.type = 'torque' }],
+    ['loads[0].point', (s) => { (s.loads as S[])[0]!.point = [1, 2] }],
+    ['loads[0].vector', (s) => { (s.loads as S[])[0]!.vector = [0, 0, 0] }],
+    ['loads[0].unit', (s) => { (s.loads as S[])[0]!.unit = 10 }],
+    ['loads[0].text', (s) => { (s.loads as S[])[0]!.text = 'x'.repeat(201) }],
+    ['support_points', (s) => { s.support_points = Array.from({ length: 17 }, () => (s.support_points as S[])[0]) }],
+    ['support_points[0].type', (s) => { (s.support_points as S[])[0]!.type = 7 }],
+    ['support_points[0].vertices', (s) => { (s.support_points as S[])[0]!.vertices = { id: H('f'), bytes: 4281 } }],
+    ['support_points[0].text', (s) => { (s.support_points as S[])[0]!.text = 'x'.repeat(201) }],
   ]
   for (const [campo, romper] of casos) {
     const j = respuesta()
@@ -507,14 +507,14 @@ test('§9.8: una presentación, carga o apoyo que no cumple sus reglas aparta la
   const j = respuesta()
   const s = sims(j)[0]!
   talCual(s)
-  s.cargas = Array.from({ length: 64 }, () => ({ ...(s.cargas as S[])[0], texto: 'x'.repeat(200) }))
-  s.apoyos = Array.from({ length: 16 }, () => (s.apoyos as S[])[0])
+  s.loads = Array.from({ length: 64 }, () => ({ ...(s.loads as S[])[0], text: 'x'.repeat(200) }))
+  s.support_points = Array.from({ length: 16 }, () => (s.support_points as S[])[0])
   assert.deepEqual(leerSimulaciones(j, 'banco').raras, [])
   // Cargas o apoyos sin malla no se pueden poner en ningún sitio.
   const k = respuesta()
   const aire = sims(k)[1]!
-  aire.cargas = [{ tipo: 'fuerza', punto: [0, 0, 0], vector: [0, 0, 1], unidad: 'N', texto: 'x' }]
-  assert.deepEqual(leerSimulaciones(k, 'banco').raras.map((x) => x.campo), ['cargas'])
+  aire.loads = [{ type: 'force', point: [0, 0, 0], vector: [0, 0, 1], unit: 'N', text: 'x' }]
+  assert.deepEqual(leerSimulaciones(k, 'banco').raras.map((x) => x.campo), ['loads'])
 })
 
 test('§9.8: armar trae la máscara de cada apoyo (0 o 1 por vértice) y la deformada del campo que dice la presentación', () => {
@@ -528,7 +528,7 @@ test('§9.8: armar trae la máscara de cada apoyo (0 o 1 por vértice) y la defo
   ])
   const base = sim()
   const s = sim({
-    apoyos: [{ tipo: 'empotrado', vertices: { id: 'e'.repeat(64), bytes: 3 }, texto: 'x' }],
+    apoyos: [{ tipo: 'fixed', vertices: { id: 'e'.repeat(64), bytes: 3 }, texto: 'x' }],
     campos: [...base.campos, { id: 'u2', nombre: 'Otro desplazamiento', unidad: 'mm', componentes: 3, min: 0, max: 0.2, tope_escala: null, datos: { id: 'f'.repeat(64), bytes: 36 } }],
     presentacion: { campo: 'vm', deformada: { campo: 'u2', factor: 3, contorno_sin_deformar: true }, vista: { desde: [0, -1, 0], arriba: [0, 0, 1] }, aristas: false, luces: true },
   })

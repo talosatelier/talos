@@ -358,7 +358,7 @@ mod pruebas {
     #[test]
     fn la_forma_unica_se_calcula_una_vez_y_nunca_vale_para_otros_bytes_con_la_misma_firma() {
         let d = temporal("canon");
-        let ruta = d.join("recibo.json");
+        let ruta = d.join("receipt.json");
         let a = br#"{"b": 1, "a": [1, 2]}"#;
         std::fs::write(&ruta, a).unwrap();
         let m = std::fs::metadata(&ruta).unwrap();

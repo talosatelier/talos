@@ -130,7 +130,7 @@ def _paredes_en(n: int, corte) -> int | None:
 
 
 CARA_HACIA = 0.1             # |normal z| por encima de esto: la cara mira hacia arriba o hacia abajo (no es vertical)
-SUPERFICIE = {"arriba": ("top_shell_layers", {"Top surface"}), "abajo": ("bottom_shell_layers", {"Bottom surface"})}
+SUPERFICIE = {"top": ("top_shell_layers", {"Top surface"}), "bottom": ("bottom_shell_layers", {"Bottom surface"})}
 
 
 def sin_capas_macizas(cab: dict, piezas: list, capas: list) -> list:
@@ -138,10 +138,10 @@ def sin_capas_macizas(cab: dict, piezas: list, capas: list) -> list:
     con 0 capas Bambu Studio 02.08.02.61 no pone ninguna aunque top_shell_thickness sea 1 o 2, medido el 30-11-2026)
     y la malla tiene caras hacia ese lado (abajo: fuera de las que apoyan en la cama) de al menos AREA_CARA. Así se
     ven las caras inclinadas o curvas, cuyas tiras en cada capa son más estrechas que las paredes y no se miran capa
-    a capa (C7-R hallazgo 6). → [{"lado", "ajuste", "area_malla_mm2", "lineas"}] con `lineas` = tramos de superficie
+    a capa (C7-R hallazgo 6). → [{"side", "setting", "mesh_area_mm2", "lines"}] con `lineas` = tramos de superficie
     (Top surface o Bottom surface) de la pieza en el G-code."""
     out = []
-    zcama = min((float(p["malla"].bounds[0][2]) for p in piezas), default=0.0)
+    zcama = min((float(p["mesh"].bounds[0][2]) for p in piezas), default=0.0)
     for lado, (clave, tipos) in SUPERFICIE.items():
         try:
             n = int(float(str(cab.get(clave, "")).split(",")[0]))
@@ -151,10 +151,10 @@ def sin_capas_macizas(cab: dict, piezas: list, capas: list) -> list:
             continue
         area = 0.0
         for p in piezas:
-            m = p["malla"]
+            m = p["mesh"]
             nz = m.face_normals[:, 2]
-            sel = nz > CARA_HACIA if lado == "arriba" else nz < -CARA_HACIA
-            if lado == "abajo":
+            sel = nz > CARA_HACIA if lado == "top" else nz < -CARA_HACIA
+            if lado == "bottom":
                 sel &= m.triangles_center[:, 2] > zcama + 0.01
             area += float(m.area_faces[sel].sum())
         if area < AREA_CARA:
@@ -163,16 +163,16 @@ def sin_capas_macizas(cab: dict, piezas: list, capas: list) -> list:
         for c in capas:
             _T, tipo, _lin, _arbol = _capa_tramos(c["n"])
             lineas += int(sum(1 for t in tipo if t in tipos))
-        out.append({"lado": lado, "ajuste": f"{clave} 0", "area_malla_mm2": round(area, 2), "lineas": lineas})
+        out.append({"side": lado, "setting": f"{clave} 0", "mesh_area_mm2": round(area, 2), "lines": lineas})
     return out
 
 
 def mirar(capas: list, cab: dict) -> dict:
     """Tapas y relleno de las piezas de `_E` (las del análisis y las otras partes) en las `capas` de pieza (en orden,
-    con sus cordones en `_E["tramos"]`). → {"mirado", "ancho_paredes_mm", "caras_sin_tapa", "n_caras_sin_tapa",
-    "caras_miradas", "capas_vacias", "n_capas_vacias", "capas_con_interior", "umbrales"} o {"mirado": False,
-    "motivo"}."""
-    piezas = list(_E["piezas"]) + list(_E.get("otras") or [])
+    con sus cordones en `_E["tramos"]`). → {"checked", "walls_width_mm", "faces_without_skin", "n_faces_without_skin",
+    "faces_checked", "empty_layers", "n_empty_layers", "layers_with_interior", "thresholds"} o {"checked": False,
+    "reason"}."""
+    piezas = list(_E["parts"]) + list(_E.get("others") or [])
 
     def corte(c):
         if c is None:
@@ -186,11 +186,11 @@ def mirar(capas: list, cab: dict) -> dict:
     paso = max(1, len(medio) // CAPAS_PAREDES)
     cuentas = [k for k in (_paredes_en(c["n"], corte(c)) for c in medio[::paso][:CAPAS_PAREDES]) if k is not None]
     en_gcode = sorted(cuentas)[len(cuentas) // 2] if cuentas else None
-    perimetros = {"ajuste": _paredes_ajuste(cab), "en_gcode": en_gcode, "capas_contadas": len(cuentas)}
-    w = ancho_paredes(cab, en_gcode) if perimetros["ajuste"] is not None else None
+    perimetros = {"setting": _paredes_ajuste(cab), "in_gcode": en_gcode, "layers_counted": len(cuentas)}
+    w = ancho_paredes(cab, en_gcode) if perimetros["setting"] is not None else None
     if w is None:
-        return {"mirado": False, "motivo": "la cabecera no trae wall_loops y los anchos de línea de las paredes",
-                "perimetros": perimetros}
+        return {"checked": False, "reason": "the header does not have wall_loops and the line widths of the walls",
+                "perimeters": perimetros}
     boq = _mm(cab, "nozzle_diameter", None) or 0.4
     retiro = w + boq / 2
 
@@ -199,7 +199,7 @@ def mirar(capas: list, cab: dict) -> dict:
     for i, c in enumerate(capas):
         siguiente = corte(capas[i + 1]) if i + 1 < len(capas) else Polygon()
         if not actual.is_empty:
-            for lado, otra in (("abajo", previo), ("arriba", siguiente)):
+            for lado, otra in (("bottom", previo), ("top", siguiente)):
                 cara = actual.difference(otra) if not otra.is_empty else actual
                 for trozo in _poligonos(_interior(cara, actual, retiro)):
                     if trozo.area < AREA_CARA:
@@ -208,9 +208,9 @@ def mirar(capas: list, cab: dict) -> dict:
                     cub = _cubierta(c["n"], trozo)
                     if cub < TAPA_CUBIERTA_MIN:
                         rp = trozo.representative_point()
-                        sin_tapa.append({"lado": lado, "capa": c["n"], "z": round(c["z"], 4),
-                                         "area_mm2": round(trozo.area, 2), "cubierta": round(cub, 3),
-                                         "xy_cama": [round(rp.x, 2), round(rp.y, 2)]})
+                        sin_tapa.append({"side": lado, "layer": c["n"], "z": round(c["z"], 4),
+                                         "area_mm2": round(trozo.area, 2), "covered": round(cub, 3),
+                                         "bed_xy_point": [round(rp.x, 2), round(rp.y, 2)]})
             dentro = _interior(actual, actual, retiro)
             if dentro.area >= AREA_RELLENO:
                 con_interior += 1
@@ -224,12 +224,12 @@ def mirar(capas: list, cab: dict) -> dict:
     for c, dentro, cub in interiores:
         if cub < RELLENO_CUBIERTA_MIN and not any(abs(z - c["z"]) < boq - 1e-6 and d.intersects(dentro)
                                                   for z, d in llenas):
-            vacias.append({"capa": c["n"], "z": round(c["z"], 4), "area_mm2": round(dentro.area, 2),
-                           "cubierta": round(cub, 3)})
-    sin_tapa.sort(key=lambda x: (x["cubierta"], -x["area_mm2"]))
-    return {"mirado": True, "ancho_paredes_mm": round(w, 4), "perimetros": perimetros,
-            "sin_capas_macizas": sin_capas_macizas(cab, piezas, capas), "caras_miradas": miradas,
-            "n_caras_sin_tapa": len(sin_tapa), "caras_sin_tapa": sin_tapa[:TOPE_LISTA],
-            "capas_con_interior": con_interior, "n_capas_vacias": len(vacias), "capas_vacias": vacias[:TOPE_LISTA],
-            "umbrales": {"tapa_cubierta_min": TAPA_CUBIERTA_MIN, "relleno_cubierta_min": RELLENO_CUBIERTA_MIN,
-                         "area_cara_mm2": AREA_CARA, "area_relleno_mm2": AREA_RELLENO, "apertura_mm": APERTURA}}
+            vacias.append({"layer": c["n"], "z": round(c["z"], 4), "area_mm2": round(dentro.area, 2),
+                           "covered": round(cub, 3)})
+    sin_tapa.sort(key=lambda x: (x["covered"], -x["area_mm2"]))
+    return {"checked": True, "walls_width_mm": round(w, 4), "perimeters": perimetros,
+            "no_solid_layers": sin_capas_macizas(cab, piezas, capas), "faces_checked": miradas,
+            "n_faces_without_skin": len(sin_tapa), "faces_without_skin": sin_tapa[:TOPE_LISTA],
+            "layers_with_interior": con_interior, "n_empty_layers": len(vacias), "empty_layers": vacias[:TOPE_LISTA],
+            "thresholds": {"min_skin_coverage": TAPA_CUBIERTA_MIN, "min_infill_coverage": RELLENO_CUBIERTA_MIN,
+                         "face_area_mm2": AREA_CARA, "infill_area_mm2": AREA_RELLENO, "opening_mm": APERTURA}}

@@ -261,7 +261,7 @@ export class Datos {
         errorConjunto = textoDe(c.reason)
         if (esPasajero(c.reason)) pasajero = true
         // El conjunto desapareció entre una petición y otra: se vuelve a pedir la lista (una vez).
-        if (c.reason instanceof ErrorServicio && c.reason.codigo === 'no_existe' && !this.tras404) {
+        if (c.reason instanceof ErrorServicio && c.reason.codigo === 'not_found' && !this.tras404) {
           this.tras404 = true
           this.otraCarga = true
         }
@@ -343,7 +343,7 @@ export class Datos {
       this.caido(e.message)
       return
     }
-    if (!(e instanceof ErrorServicio || e instanceof RespuestaRara)) console.warn('[talos] carga:', e)
+    if (!(e instanceof ErrorServicio || e instanceof RespuestaRara)) console.warn('[talos] loading:', e)
     // El servicio responde, pero no se pudo leer lo pedido: se dice, lo que había se marca como viejo y se reintenta.
     const n = this.e.reintentos + 1
     const espera = esperaDeReintento(n)

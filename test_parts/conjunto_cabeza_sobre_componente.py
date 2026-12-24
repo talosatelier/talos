@@ -4,11 +4,11 @@ con las cabezas apoyadas en ella. Hasta `encaja` 0.5.0 la orden se caía.
 
 - `base`: placa de 50 × 30 × 8 (z = 0 a 8) con agujeros guía de Ø1,6 en (±18, 0). `controladora`: 44 × 24 × 1,6 encima
   (z = 8 a 9,6); su ficha, sintética y toda «medido», da una caja maciza y no declara los
-  agujeros (podría: una fijación con rosca de tipo `paso`, como en conjunto_agujero_declarado.py).
+  agujeros (podría: una fijación con rosca de tipo `step`, como en conjunto_agujero_declarado.py).
 - Dos M2x6 en plástico desde arriba (cabeza en z = 9,6, punta en z = 3,6). Montaje: la controladora baja y luego los dos.
 - Queda «a mirar», y solo por eso: la cabeza apoya, pero si la controladora tiene ahí su agujero no lo dice nadie.
 
-Uso: python test_parts/conjunto_cabeza_sobre_componente.py --salida DIR"""
+Uso: python test_parts/conjunto_cabeza_sobre_componente.py --output DIR"""
 
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ else:
     import _rodilla as R
     import _solido as S
 
-BASE = "piezas/base.step"
-FICHA_PLACA = "fichas/controladora.json"
+BASE = "parts/base.step"
+FICHA_PLACA = "datasheets/controladora.json"
 AGUJEROS = ((18, 0), (-18, 0))
 ALTO_BASE, ALTO_PLACA = 8.0, 1.6
-PETICION = {"solidos": [BASE], "fichas": [FICHA_PLACA]}       # lo que cambia el caso de la petición de la rodilla
-NOTA = "SINTÉTICO de prueba (test_parts/conjunto_cabeza_sobre_componente.py): no es una placa de verdad ni una medida"
+PETICION = {"solids": [BASE], "datasheets": [FICHA_PLACA]}       # lo que cambia el caso de la petición de la rodilla
+NOTA = "SYNTHETIC, for testing (test_parts/conjunto_cabeza_sobre_componente.py): not a real board and not a measurement"
 
 
 def base():
@@ -41,37 +41,38 @@ def base():
 
 def ficha_placa() -> dict:
     def dato(valor):
-        return {"valor": valor, "estado": "medido", "nota": NOTA}
-    return {"formato": "talos-ficha/1", "nombre": "controladora (prueba)", "fabricante": "prueba", "tipo": "pasivo",
-            "nota": NOTA,
-            "fuentes": [{"id": "hoja", "titulo": "Dato sintético de la probeta", "url": "https://example.com/hoja",
-                         "leida": "2026-12-22"}],
-            "masa_g": dato(5.0), "caja_mm": {"x": dato(44), "y": dato(24), "z": dato(ALTO_PLACA)},
-            "formas": [{"tipo": "caja", "parte": "cuerpo", "min": [-22, -12, 0], "max": [22, 12, ALTO_PLACA],
-                        "estado": "medido", "nota": NOTA}],
-            "fijaciones": []}
+        return {"value": valor, "status": "measured", "note": NOTA}
+    return {"format": "talos-datasheet/1", "name": "controladora (prueba)", "manufacturer": "prueba", "type": "passive",
+            "note": NOTA,
+            "sources": [{"id": "hoja", "title": "Synthetic value of the test part", "url": "https://example.com/hoja",
+                         "read_on": "2026-12-22"}],
+            "mass_g": dato(5.0), "box_mm": {"x": dato(44), "y": dato(24), "z": dato(ALTO_PLACA)},
+            "shapes": [{"type": "box", "component_part": "body", "min": [-22, -12, 0], "max": [22, 12, ALTO_PLACA],
+                        "status": "measured", "note": NOTA}],
+            "mounting_holes": []}
 
 
 def conjunto() -> dict:
-    tornillos = [{"id": f"t{i}", "tipo": "tornillo", "une": ["controladora", "base"],
-                  "tornillo": {"designacion": "M2x6", "cabeza": "alomada", "rosca_en": "plastico"},
-                  "posicion_mm": [float(x), float(y), ALTO_BASE + ALTO_PLACA], "eje": [0, 0, -1]}
+    tornillos = [{"id": f"t{i}", "type": "screw", "joins": ["controladora", "base"],
+                  "screw": {"designation": "M2x6", "head": "button_head", "threads_into": "plastic"},
+                  "position_mm": [float(x), float(y), ALTO_BASE + ALTO_PLACA], "axis": [0, 0, -1]}
                  for i, (x, y) in enumerate(AGUJEROS, 1)]
     return {
-        "formato": "talos-conjunto/1", "nombre": "controladora_atornillada", "base": "base",
-        "piezas": [{"id": "base", "solido": BASE, "colocacion": {"posicion_mm": [0, 0, 0]}}],
-        "componentes": [{"id": "controladora", "ficha": FICHA_PLACA, "colocacion": {"posicion_mm": [0, 0, ALTO_BASE]}}],
-        "uniones": tornillos,
-        "montaje": [{"paso": "poner_controladora", "mueve": ["controladora"], "direccion": [0, 0, -1], "recorrido_mm": 10},
-                    {"paso": "atornillar", "mueve": ["t1", "t2"], "direccion": [0, 0, -1], "recorrido_mm": 15}],
+        "format": "talos-assembly/1", "name": "controladora_atornillada", "base": "base",
+        "parts": [{"id": "base", "solid": BASE, "placement": {"position_mm": [0, 0, 0]}}],
+        "components": [{"id": "controladora", "datasheet": FICHA_PLACA, "placement": {"position_mm": [0, 0, ALTO_BASE]}}],
+        "connections": tornillos,
+        "assembly_steps": [{"step": "poner_controladora", "moves": ["controladora"], "direction": [0, 0, -1], "travel_mm": 10},
+                    {"step": "atornillar", "moves": ["t1", "t2"], "direction": [0, 0, -1], "travel_mm": 15}],
     }
 
 
 FICHA = {
-    "nombre": "conjunto_cabeza_sobre_componente",
-    "que_prueba": "Dos tornillos con la cabeza sobre una placa comprada: su ficha no declara los agujeros, queda a mirar.",
-    "cotas": {"base_mm": [50, 30, 8], "controladora_mm": [44, 24, 1.6], "guia_d_mm": 1.6, "tornillos": "2 × M2x6"},
-    "caso": "cabeza-sobre-un-componente",
+    "name": "conjunto_cabeza_sobre_componente",
+    "what_it_tests": "Two screws with the head on a bought board: its datasheet does not declare the holes, so it is "
+                  "left to review.",
+    "upper_bounds": {"base_mm": [50, 30, 8], "controladora_mm": [44, 24, 1.6], "guia_d_mm": 1.6, "screws": "2 × M2x6"},
+    "case": "cabeza-sobre-un-componente",
 }
 
 

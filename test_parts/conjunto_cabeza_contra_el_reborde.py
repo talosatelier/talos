@@ -10,7 +10,7 @@ a ella. El reborde queda a 1,8 mm del eje de uno de los tornillos: 0,2 mm dentro
   a más de 1,8 mm de su centro, 4 · acos(0,9) − 1,8 · √(4 − 1,8²) = 0,2349 mm², por 1,6 de alto: 0,3758 mm³. `t2`, en
   x = −14, no tiene nada cerca.
 
-Uso: python test_parts/conjunto_cabeza_contra_el_reborde.py --salida DIR"""
+Uso: python test_parts/conjunto_cabeza_contra_el_reborde.py --output DIR"""
 
 from __future__ import annotations
 
@@ -26,11 +26,11 @@ else:
     import _rodilla as R
     import _solido as S
 
-BASE = "piezas/base.step"
-TAPA = "piezas/tapa.step"
+BASE = "parts/base.step"
+TAPA = "parts/tapa.step"
 AGUJEROS = ((14, 0), (-14, 0))
 ALTO_BASE, ALTO_TAPA, REBORDE_X, ALTO_REBORDE, AIRE_TAPA = 5.0, 2.0, 15.8, 5.0, 0.3
-PETICION = {"solidos": [BASE, TAPA], "fichas": []}       # lo que cambia el caso de la petición de la rodilla
+PETICION = {"solids": [BASE, TAPA], "datasheets": []}       # lo que cambia el caso de la petición de la rodilla
 
 
 def base():
@@ -49,24 +49,24 @@ def tapa():
 
 def conjunto() -> dict:
     return {
-        "formato": "talos-conjunto/1", "nombre": "cabeza_contra_el_reborde", "base": "base",
-        "piezas": [{"id": "base", "solido": BASE, "colocacion": {"posicion_mm": [0, 0, 0]}},
-                   {"id": "tapa", "solido": TAPA, "colocacion": {"posicion_mm": [0, 0, ALTO_BASE]}}],
-        "uniones": [{"id": f"t{i}", "tipo": "tornillo", "une": ["tapa", "base"],
-                     "tornillo": {"designacion": "M2x6", "cabeza": "alomada", "rosca_en": "plastico"},
-                     "posicion_mm": [float(x), float(y), ALTO_BASE + ALTO_TAPA], "eje": [0, 0, -1]}
+        "format": "talos-assembly/1", "name": "cabeza_contra_el_reborde", "base": "base",
+        "parts": [{"id": "base", "solid": BASE, "placement": {"position_mm": [0, 0, 0]}},
+                   {"id": "tapa", "solid": TAPA, "placement": {"position_mm": [0, 0, ALTO_BASE]}}],
+        "connections": [{"id": f"t{i}", "type": "screw", "joins": ["tapa", "base"],
+                     "screw": {"designation": "M2x6", "head": "button_head", "threads_into": "plastic"},
+                     "position_mm": [float(x), float(y), ALTO_BASE + ALTO_TAPA], "axis": [0, 0, -1]}
                     for i, (x, y) in enumerate(AGUJEROS, 1)],
-        "montaje": [{"paso": "poner_tapa", "mueve": ["tapa"], "direccion": [0, 0, -1], "recorrido_mm": 10},
-                    {"paso": "atornillar", "mueve": ["t1", "t2"], "direccion": [0, 0, -1], "recorrido_mm": 15}],
+        "assembly_steps": [{"step": "poner_tapa", "moves": ["tapa"], "direction": [0, 0, -1], "travel_mm": 10},
+                    {"step": "atornillar", "moves": ["t1", "t2"], "direction": [0, 0, -1], "travel_mm": 15}],
     }
 
 
 FICHA = {
-    "nombre": "conjunto_cabeza_contra_el_reborde",
-    "que_prueba": "El reborde de la pieza donde rosca un tornillo, 0,2 mm dentro de su cabeza: choca montada.",
-    "cotas": {"base_mm": [40, 20, 5], "tapa_mm": [35.5, 20, 2], "reborde_al_eje_mm": 1.8, "cabeza_d_mm": 4.0,
-              "tornillos": "2 × M2x6 en plástico", "comun_mm3": 0.3758},
-    "caso": "cabeza-contra-la-pieza-donde-rosca",
+    "name": "conjunto_cabeza_contra_el_reborde",
+    "what_it_tests": "The rim of the part a screw threads into, 0.2 mm inside its head: it collides as assembled.",
+    "upper_bounds": {"base_mm": [40, 20, 5], "tapa_mm": [35.5, 20, 2], "reborde_al_eje_mm": 1.8, "cabeza_d_mm": 4.0,
+              "screws": "2 × M2x6 in plastic", "comun_mm3": 0.3758},
+    "case": "cabeza-contra-la-pieza-donde-rosca",
 }
 
 

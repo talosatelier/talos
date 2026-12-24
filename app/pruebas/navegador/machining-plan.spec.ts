@@ -378,7 +378,7 @@ for (const theme of ['claro', 'oscuro']) {
     await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: theme, estilo: 'hoy', acento: 'indigo', letra: 'normal' }, aviso: null } })
     await withPlan(page, 'clean', async () => {
       expect((await viewer(page)).rests).toBe(1)
-      if (process.env.TALOS_CAPTURAS) await page.locator('.plan-view').screenshot({ path: `${process.env.TALOS_CAPTURAS}/taco_${theme}.png` })
+      if (process.env.TALOS_SCREENSHOTS) await page.locator('.plan-view').screenshot({ path: `${process.env.TALOS_SCREENSHOTS}/taco_${theme}.png` })
       // On the board there are no jaws: what holds it down is painted as always.
       await op(page, 's2-face-1').click()
       await expect.poll(async () => (await viewer(page)).setup).toBe('s2')

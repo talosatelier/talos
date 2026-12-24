@@ -1,5 +1,5 @@
-"""La rodilla de la rebanada 2 (casos de contracts/casos/encaja.json): muslo y tibia paramétricos en CadQuery, su
-conjunto (`talos-conjunto/1`) con la ficha del XL330-M288-T (`fichas/xl330-m288-t.json`) y los ficheros de cada
+"""La rodilla de la rebanada 2 (casos de contracts/cases/fits.json): muslo y tibia paramétricos en CadQuery, su
+conjunto (`talos-assembly/1`) con la ficha del XL330-M288-T (`datasheets/xl330-m288-t.json`) y los ficheros de cada
 probeta. Cada cota es un campo con nombre de `Rodilla`; las variantes rotas cambian uno (`dataclasses.replace`) o
 cambian un dato del conjunto.
 
@@ -8,7 +8,7 @@ la gravedad va hacia +Y. El servo: cuerpo x ∈ [−10, 10], y ∈ [−24,5; 9,5
 6,5; rueda loca Ø16 de z = −22,5 a −19,5.
 
 - Muslo (en L): placa de `muslo_grosor` sobre la cara delantera del servo (z = 3,5 a 6,0), con el paso del plato
-  (Ø17) y cuatro agujeros de Ø2,4 en las fijaciones frente_1…4; ala sobre el lado de arriba del servo, a 0,5 mm de él
+  (Ø17) y cuatro agujeros de Ø2,4 en las fijaciones front_1…4; ala sobre el lado de arriba del servo, a 0,5 mm de él
   (y = −27,5 a −25,0, z = −19,5 a 6,0). Se monta de frente, a lo largo de −Z. Se imprime con la placa en la cama.
 - Tibia (horquilla): dos brazos de 3 mm (delantero z = 6,5 a 9,5, sobre el plato; trasero z = −25,5 a −22,5, sobre
   la rueda loca), cada uno un disco centrado en el eje unido a una barra de 12 mm de ancho que baja hasta y = 46; cuatro
@@ -44,17 +44,17 @@ else:
     import _solido as S
 
 RAIZ = Path(__file__).resolve().parents[1]
-FICHA = "fichas/xl330-m288-t.json"
-CONJUNTO = "conjunto.json"
-MUSLO = "piezas/muslo.step"
-TIBIA = "piezas/tibia.step"
+FICHA = "datasheets/xl330-m288-t.json"
+CONJUNTO = "assembly.json"
+MUSLO = "parts/muslo.step"
+TIBIA = "parts/tibia.step"
 # La petición base de la tabla de encaja (casos_encaja.rs y workers/pruebas/encaja/test_contrato.py)
-PETICION = {"conjunto": CONJUNTO, "solidos": [MUSLO, TIBIA], "fichas": [FICHA]}
+PETICION = {"assembly": CONJUNTO, "solids": [MUSLO, TIBIA], "datasheets": [FICHA]}
 
 FRENTE = (("frente_1", (8, 7.5)), ("frente_2", (-8, 7.5)), ("frente_3", (-8, -22.5)), ("frente_4", (8, -22.5)))
-CIRCULO = (("1", (6, 0)), ("2", (0, 6)), ("3", (-6, 0)), ("4", (0, -6)))     # plato_n y apoyo_n de la ficha
-COLOCACION_MUSLO = {"posicion_mm": [0, 0, 6.0], "giro": {"eje": [0, 1, 0], "grados": 180}}
-COLOCACION_TIBIA = {"posicion_mm": [0, 46, 0], "giro": {"eje": [1, 0, 0], "grados": 90}}
+CIRCULO = (("1", (6, 0)), ("2", (0, 6)), ("3", (-6, 0)), ("4", (0, -6)))     # output_n and idler_n of the datasheet
+COLOCACION_MUSLO = {"position_mm": [0, 0, 6.0], "rotation": {"axis": [0, 1, 0], "degrees": 180}}
+COLOCACION_TIBIA = {"position_mm": [0, 46, 0], "rotation": {"axis": [1, 0, 0], "degrees": 90}}
 
 
 @dataclass(frozen=True)
@@ -168,10 +168,10 @@ def a_su_sistema(forma, colocacion: dict):
     """La forma dibujada en el conjunto, en su sistema propio: la inversa de `colocacion` (deshacer el traslado y
     después el giro, alrededor del origen)."""
     cq = _cq()
-    f = forma.translate(cq.Vector(*(-v for v in colocacion["posicion_mm"])))
-    g = colocacion.get("giro")
+    f = forma.translate(cq.Vector(*(-v for v in colocacion["position_mm"])))
+    g = colocacion.get("rotation")
     if g:
-        f = f.rotate(cq.Vector(0, 0, 0), cq.Vector(*g["eje"]), -g["grados"])
+        f = f.rotate(cq.Vector(0, 0, 0), cq.Vector(*g["axis"]), -g["degrees"])
     return f
 
 
@@ -179,23 +179,23 @@ def a_su_sistema(forma, colocacion: dict):
 # El conjunto
 # ------------------------------------------------------------------------------------------------------------------
 def _union(ident, une, fijacion, designacion, posicion, eje) -> dict:
-    return {"id": ident, "tipo": "tornillo", "une": une, "fijacion": fijacion,
-            "tornillo": {"designacion": designacion, "cabeza": "alomada", "rosca_en": "plastico"},
-            "posicion_mm": [float(v) for v in posicion], "eje": list(eje)}
+    return {"id": ident, "type": "screw", "joins": une, "mounting_hole": fijacion,
+            "screw": {"designation": designacion, "head": "button_head", "threads_into": "plastic"},
+            "position_mm": [float(v) for v in posicion], "axis": list(eje)}
 
 
 def montaje() -> list:
     """El orden de montaje: muslo al servo, la tibia, y después todos los tornillos (CAMBIO: en el encargo, los del
     muslo iban antes que la tibia)."""
     return [
-        {"paso": "muslo_al_servo", "mueve": ["muslo"], "direccion": [0, 0, -1], "recorrido_mm": 30},
-        {"paso": "tibia_al_servo", "mueve": ["tibia"], "direccion": [0, -1, 0], "recorrido_mm": 25},
-        {"paso": "tornillos_del_muslo", "mueve": [i for i, _ in FRENTE], "direccion": [0, 0, -1],
-         "recorrido_mm": 15},
-        {"paso": "tornillos_del_plato", "mueve": [f"plato_{n}" for n, _ in CIRCULO], "direccion": [0, 0, -1],
-         "recorrido_mm": 15},
-        {"paso": "tornillos_de_la_rueda_loca", "mueve": [f"apoyo_{n}" for n, _ in CIRCULO], "direccion": [0, 0, 1],
-         "recorrido_mm": 15},
+        {"step": "muslo_al_servo", "moves": ["muslo"], "direction": [0, 0, -1], "travel_mm": 30},
+        {"step": "tibia_al_servo", "moves": ["tibia"], "direction": [0, -1, 0], "travel_mm": 25},
+        {"step": "tornillos_del_muslo", "moves": [i for i, _ in FRENTE], "direction": [0, 0, -1],
+         "travel_mm": 15},
+        {"step": "tornillos_del_plato", "moves": [f"plato_{n}" for n, _ in CIRCULO], "direction": [0, 0, -1],
+         "travel_mm": 15},
+        {"step": "tornillos_de_la_rueda_loca", "moves": [f"apoyo_{n}" for n, _ in CIRCULO], "direction": [0, 0, 1],
+         "travel_mm": 15},
     ]
 
 
@@ -206,41 +206,41 @@ def montaje_del_encargo() -> list:
 
 
 def conjunto(r: Rodilla = SERIE) -> dict:
-    uniones = [_union(i, ["muslo", "servo_rodilla"], i, r.tornillo_muslo, (x, y, r.muslo_z1), (0, 0, -1))
+    uniones = [_union(i, ["muslo", "servo_rodilla"], i.replace("frente", "front"), r.tornillo_muslo, (x, y, r.muslo_z1), (0, 0, -1))
                for i, (x, y) in FRENTE]
-    uniones += [_union(f"plato_{n}", ["tibia", "servo_rodilla"], f"plato_{n}", r.tornillo_plato,
+    uniones += [_union(f"plato_{n}", ["tibia", "servo_rodilla"], f"output_{n}", r.tornillo_plato,
                        (x, y, r.brazo_delantero_z1), (0, 0, -1)) for n, (x, y) in CIRCULO]
-    uniones += [_union(f"apoyo_{n}", ["tibia", "servo_rodilla"], f"apoyo_{n}", r.tornillo_apoyo,
+    uniones += [_union(f"apoyo_{n}", ["tibia", "servo_rodilla"], f"idler_{n}", r.tornillo_apoyo,
                        (x, y, r.brazo_trasero_z0), (0, 0, 1)) for n, (x, y) in CIRCULO]
     return {
-        "formato": "talos-conjunto/1",
-        "nombre": "rodilla",
-        "nota": "La rodilla de la rebanada 2, generada por test_parts/_rodilla.py: sistema del servo (origen en el eje de "
-                "salida, +Z hacia el plato), el muslo sube hacia -Y y la gravedad va hacia +Y.",
+        "format": "talos-assembly/1",
+        "name": "rodilla",
+        "note": "The knee of slice 2, generated by test_parts/_rodilla.py: the servo's frame (origin on the output axis, "
+                "+Z towards the output plate), the thigh goes up towards -Y and gravity points to +Y.",
         "base": "servo_rodilla",
-        "gravedad": [0, 1, 0],
-        "piezas": [{"id": "muslo", "solido": MUSLO, "colocacion": copy.deepcopy(COLOCACION_MUSLO)},
-                   {"id": "tibia", "solido": TIBIA, "colocacion": copy.deepcopy(COLOCACION_TIBIA)}],
-        "componentes": [{"id": "servo_rodilla", "ficha": FICHA, "colocacion": {"posicion_mm": [0, 0, 0]}}],
-        "uniones": uniones,
-        "juntas": [{"id": "rodilla", "tipo": "giro", "padre": "muslo", "hijo": "tibia",
-                    "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90],
-                    "actuador": "servo_rodilla",
-                    "origen": "Límites de la rodilla de MicroDuck (`left_knee`, robot_walk.xml, Apache-2.0). El eje es "
-                              "el de salida del servo (ficha)."}],
-        "holguras": [{"nombre": "muslo_tibia", "entre": ["muslo", "tibia"], "minimo_mm": 0.5,
-                      "origen": "regla_de_ale",
-                      "detalle_origen": "FDM: 0,5 mm entre piezas que se mueven una junto a otra, hasta calibrar con "
-                                        "probeta"}],
-        "montaje": montaje(),
-        "cargas": [{"id": "pie", "masa_g": 100, "en": "tibia",
-                    "posicion_mm": [0, r.tobillo_y, (r.brazo_trasero_z0 + r.brazo_delantero_z1) / 2]}],
+        "gravity": [0, 1, 0],
+        "parts": [{"id": "muslo", "solid": MUSLO, "placement": copy.deepcopy(COLOCACION_MUSLO)},
+                   {"id": "tibia", "solid": TIBIA, "placement": copy.deepcopy(COLOCACION_TIBIA)}],
+        "components": [{"id": "servo_rodilla", "datasheet": FICHA, "placement": {"position_mm": [0, 0, 0]}}],
+        "connections": uniones,
+        "joints": [{"id": "rodilla", "type": "revolute", "parent": "muslo", "child": "tibia",
+                    "axis": {"point_mm": [0, 0, 0], "direction": [0, 0, 1]}, "limits_deg": [-90, 90],
+                    "actuator": "servo_rodilla",
+                    "origin": "Limits of the MicroDuck knee (`left_knee`, robot_walk.xml, Apache-2.0). The axis is "
+                              "the servo's output axis (datasheet)."}],
+        "clearances": [{"name": "muslo_tibia", "between": ["muslo", "tibia"], "min_mm": 0.5,
+                      "origin": "house_rule",
+                      "origin_detail": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a "
+                                        "test part"}],
+        "assembly_steps": montaje(),
+        "payloads": [{"id": "pie", "mass_g": 100, "on": "tibia",
+                    "position_mm": [0, r.tobillo_y, (r.brazo_trasero_z0 + r.brazo_delantero_z1) / 2]}],
     }
 
 
 def desde_la_tibia(c: dict) -> dict:
     """La misma rodilla descrita de pie (encargo D2, prueba de invariancia): base la tibia, padre la tibia, hijo el
-    muslo y `actuador_cuerpo_en: hijo` (el cuerpo del servo sigue atornillado al muslo). El eje es el mismo y los
+    muslo y `actuator_body_on: child` (el cuerpo del servo sigue atornillado al muslo). El eje es el mismo y los
     límites cambian de signo ([a, b] → [−b, −a]): el ángulo del muslo respecto a la tibia es el de la tibia respecto al
     muslo cambiado de signo. El montaje, con la tibia fija: lo que estaba puesto antes de que entrara la tibia (la base
     de antes y lo de los pasos anteriores) entra de una vez en sentido contrario (el mismo movimiento relativo) y
@@ -248,16 +248,16 @@ def desde_la_tibia(c: dict) -> dict:
     c = copy.deepcopy(c)
     antes = [c["base"]]
     c["base"] = "tibia"
-    j = c["juntas"][0]
-    a, b = j["limites_grados"]
-    j.update(padre="tibia", hijo="muslo", actuador_cuerpo_en="hijo", limites_grados=[-b + 0.0, -a + 0.0])
-    i = next(n for n, p in enumerate(c["montaje"]) if "tibia" in p["mueve"])
-    tibia = c["montaje"][i]
-    for p in c["montaje"][:i]:
-        antes += p["mueve"]
-    c["montaje"] = [{"paso": "lo_de_antes_a_la_tibia", "mueve": antes,
-                     "direccion": [-v + 0.0 for v in tibia["direccion"]], "recorrido_mm": tibia["recorrido_mm"]}] + \
-        c["montaje"][i + 1:]
+    j = c["joints"][0]
+    a, b = j["limits_deg"]
+    j.update(parent="tibia", child="muslo", actuator_body_on="child", limits_deg=[-b + 0.0, -a + 0.0])
+    i = next(n for n, p in enumerate(c["assembly_steps"]) if "tibia" in p["moves"])
+    tibia = c["assembly_steps"][i]
+    for p in c["assembly_steps"][:i]:
+        antes += p["moves"]
+    c["assembly_steps"] = [{"step": "lo_de_antes_a_la_tibia", "moves": antes,
+                     "direction": [-v + 0.0 for v in tibia["direction"]], "travel_mm": tibia["travel_mm"]}] + \
+        c["assembly_steps"][i + 1:]
     return c
 
 
@@ -292,9 +292,9 @@ def en_stl(out: dict, step: str, *, cambiar=None) -> dict:
     función(bytes) → bytes sobre el STL."""
     stl = step[:-len(".step")] + ".stl"
     c = json.loads(out[CONJUNTO])
-    for p in c["piezas"]:
-        if p["solido"] == step:
-            p["solido"] = stl
+    for p in c["parts"]:
+        if p["solid"] == step:
+            p["solid"] = stl
     malla = S.malla_de_medir(out[step])
     out = {k: v for k, v in out.items() if k != step}
     out[CONJUNTO] = texto_json(c)
@@ -306,7 +306,7 @@ def cotas(r: Rodilla = SERIE) -> dict:
     """Las cotas de la ficha de una probeta de la rodilla."""
     return {"muslo_grosor_mm": r.muslo_grosor, "holgura_muslo_tibia_mm": r.brazo_delantero_z0 - r.muslo_z1,
             "disco_delantero_d_mm": r.disco_delantero_d, "rodilla_tobillo_mm": r.tobillo_y,
-            "limites_grados": [-90, 90]}
+            "limits_deg": [-90, 90]}
 
 
 def generar(carpeta: Path, hacer) -> list[Path]:

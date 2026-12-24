@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Probeta de encaja (step-truncado): la rodilla de serie con piezas/tibia.step cortado por la mitad de sus bytes.
+"""Probeta de encaja (step-truncado): la rodilla de serie con parts/tibia.step cortado por la mitad de sus bytes.
 
-Uso: python test_parts/conjunto_rodilla_step_truncado.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_step_truncado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ else:
     import _rodilla as R
 
 FICHA = {
-    "nombre": "conjunto_rodilla_step_truncado",
-    "que_prueba": "Un sólido del conjunto cortado a medias.",
-    "cotas": {"cortado": R.TIBIA, "fraccion": 0.5},
-    "caso": "step-truncado",
+    "name": "conjunto_rodilla_step_truncado",
+    "what_it_tests": "A solid of the assembly cut halfway.",
+    "upper_bounds": {"cut_short": R.TIBIA, "fraction": 0.5},
+    "case": "step-truncado",
 }
 
 

@@ -48,7 +48,7 @@ let contador = 0
 async function montar(t: TestContext, o: Ajustes = {}) {
   const raiz = mkdtempSync(join(tmpdir(), 'lanzador-'))
   const proyecto = join(raiz, 'proyecto')
-  const estado = join(raiz, 'estado')
+  const estado = join(raiz, 'state')
   const home = join(raiz, 'home')
   const datos = join(raiz, 'datos')
   const temporal = join(raiz, 'tmp')
@@ -79,7 +79,7 @@ async function montar(t: TestContext, o: Ajustes = {}) {
     const lz = new Lanzador({
       datos: d, home, temporal, aparte: o.disco ?? DISCO, claude: () => (o.sinClaude ? null : bin), relevo, talosMcp: () => talos.orden,
       habilidadTalos: o.habilidad ?? null, proyecto: () => ({ ...abierto }),
-      talos: () => ({ env: { PATH: `/carpeta/de/talos:${process.env.PATH}`, TALOS_EJECUTORES: '/ejecutores.json' }, orden: true }), socat: () => o.socat ?? true,
+      talos: () => ({ env: { PATH: `/carpeta/de/talos:${process.env.PATH}`, TALOS_EXECUTORS: '/executors.json' }, orden: true }), socat: () => o.socat ?? true,
       // Lo que no debe pasar al agente: claves y carpetas de Claude de quien arranca la app, y opciones de Node.
       entorno: { ...process.env, ANTHROPIC_API_KEY: 'heredada-no-pasar', CLAUDE_CONFIG_DIR: '/no/heredar', NODE_OPTIONS: '--require /no/existe.js', LD_PRELOAD: '/no/existe.so' },
       cifrador: o.cifrador === undefined ? CIFRADOR : o.cifrador,
@@ -237,11 +237,11 @@ test('§2.3 menor M2: el socket del relevo es solo del usuario, y quien tenga la
   const { agente } = await lanzar(m, 'Espera [pega:tarda 20000]')
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto_parcial')
   const env = (JSON.parse(readFileSync(join(m.datos, 'agentes', agente, 'mcp.json'), 'utf8')) as { mcpServers: Record<string, { env: Record<string, string> }> }).mcpServers.talos_permisos!.env
-  assert.equal(fs.statSync(env.TALOS_RELEVO_SOCKET!).mode & 0o777, 0o600)
+  assert.equal(fs.statSync(env.TALOS_RELAY_SOCKET!).mode & 0o777, 0o600)
   const pedir = (i: number) => new Promise<string>((ok) => {
-    const s = connect(env.TALOS_RELEVO_SOCKET!)
+    const s = connect(env.TALOS_RELAY_SOCKET!)
     let buf = ''
-    s.on('connect', () => s.write(`${JSON.stringify({ ficha: env.TALOS_RELEVO_FICHA, args: { tool_name: 'Bash', input: { command: `echo ${i}` } } })}\n`))
+    s.on('connect', () => s.write(`${JSON.stringify({ ficha: env.TALOS_RELAY_TOKEN, args: { tool_name: 'Bash', input: { command: `echo ${i}` } } })}\n`))
     s.on('data', (d) => { buf += d })
     s.on('close', () => ok(buf.trim()))
     s.on('error', () => ok('error'))
@@ -255,7 +255,7 @@ test('§2.3 menor M2: el socket del relevo es solo del usuario, y quien tenga la
   assert.equal(l.vivos[0]!.pendientes.length, 16)
   await Promise.all(pedidos.map((p) => m.pedir('permiso.responder', { peticion: peticion(p), decision: 'no' })))
   const r = await Promise.all(respuestas)
-  assert.equal(r.filter((x) => x.includes('Demasiados permisos')).length, 4)
+  assert.equal(r.filter((x) => x.includes('Too many unanswered permission requests')).length, 4)
   assert.ok(r.every((x) => x.includes('"deny"')), 'ninguna se aprueba')
 })
 
@@ -356,6 +356,8 @@ test('pregunta del agente (AskUserQuestion): llega como pregunta y la respuesta 
   assert.deepEqual(p.preguntas, [{ pregunta: '¿Qué color prefieres?', opciones: ['Rojo', 'Azul'], varias: false }])
   assert.equal(error(await m.pedir('permiso.responder', { peticion: p.peticion, decision: 'si' })), 'mensaje_no_valido')
   dato(await m.pedir('pregunta.responder', { peticion: p.peticion, respuesta: { '¿Qué color prefieres?': 'Azul' } }))
+  const r = await m.hasta((e) => e.tipo === 'permiso.retirado' && e.peticion === p.peticion)
+  assert.equal(r.tipo === 'permiso.retirado' && r.motivo, 'Contestada.')
   await m.hasta(fin(agente))
   const texto = m.eventos.find((e) => e.tipo === 'agente.texto')
   assert.ok(texto?.tipo === 'agente.texto' && texto.texto.includes('Azul'))
@@ -1023,7 +1025,7 @@ test('§6 I7 un programa de TALOS que no arranca (failed al iniciar): el agente 
 })
 
 test('§6 I7 si el programa de TALOS muere a mitad, el agente se para y lo dice', async (t) => {
-  const m = await montar(t, { talos: { ...TALOS, env: { TALOS_PEGA_MUERE_MS: '800' } } })
+  const m = await montar(t, { talos: { ...TALOS, env: { TALOS_FAKE_DIES_MS: '800' } } })
   const { agente } = await lanzar(m, 'Cuenta [pega:tarda 20000]')
   const ini = await m.hasta((x) => x.tipo === 'agente.inicio')
   assert.ok(ini.tipo === 'agente.inicio' && ini.mcp.some((s) => s.nombre === 'talos' && s.estado === 'connected'))
@@ -1055,13 +1057,13 @@ test('§3 B2 una vigilancia con una ficha que no es de ningún agente se cierra 
   await m.hasta((e) => e.agente === agente && e.tipo === 'agente.texto_parcial')
   const env = (JSON.parse(readFileSync(join(m.datos, 'agentes', agente, 'mcp.json'), 'utf8')) as { mcpServers: Record<string, { env: Record<string, string> }> }).mcpServers.talos_permisos!.env
   const cerrada = (ficha: string) => new Promise<boolean>((ok) => {
-    const s = connect(env.TALOS_RELEVO_SOCKET!)
+    const s = connect(env.TALOS_RELAY_SOCKET!)
     s.on('connect', () => s.write(`${JSON.stringify({ ficha, vigilar: true })}\n`))
     s.on('error', () => undefined)
     s.on('close', () => ok(true))
     setTimeout(() => { ok(false); s.destroy() }, 1500)
   })
-  const [ajena, suya] = await Promise.all([cerrada('f'.repeat(64)), cerrada(env.TALOS_RELEVO_FICHA!)])
+  const [ajena, suya] = await Promise.all([cerrada('f'.repeat(64)), cerrada(env.TALOS_RELAY_TOKEN!)])
   assert.equal(ajena, true, 'la vigilancia de nadie conocido se cierra')
   assert.equal(suya, false, 'la del agente sigue abierta')
   assert.equal(m.lz.pids().length, 1, 'el agente sigue')
@@ -1106,7 +1108,7 @@ test('relevo: si el lanzador corta una petición sin contestar dice «no»; si s
   // El relevo bajo un jefe de grupo propio (como Claude Code bajo el lanzador), con un nieto en el grupo que no muere
   // con su jefe (como un servidor MCP o una orden que siguen solos), y un vecino fuera del grupo.
   const jefe = spawn(process.execPath, ['-e', `const cp = require('node:child_process'); cp.spawn(process.execPath, [${JSON.stringify(RELEVO)}], { stdio: 'inherit' }); cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); setInterval(() => {}, 1000)`],
-    { detached: true, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, TALOS_RELEVO_SOCKET: sock, TALOS_RELEVO_FICHA: 'f'.repeat(64) } })
+    { detached: true, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, TALOS_RELAY_SOCKET: sock, TALOS_RELAY_TOKEN: 'f'.repeat(64) } })
   const vecino = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
   let arbol: number[] = []
   t.after(() => {
@@ -1202,7 +1204,7 @@ test('D-160 dos por proyecto como mucho: el tercero no arranca y se dice quiéne
   const { texto } = (r as { error: { texto: string } }).error
   assert.match(texto, /dos agentes en marcha \(«Diseñadora» y «Revisor»\), que es lo más que admite un proyecto.*cierra uno.*se puede retomar/)
   assert.equal(arranques(m).length, 2)
-  assert.deepEqual(readdirSync(m.proyecto).filter((n) => n === 'PROYECTO.md'), [], 'si no se va a lanzar, no se prepara nada')
+  assert.deepEqual(readdirSync(m.proyecto).filter((n) => n === 'PROJECT.md'), [], 'si no se va a lanzar, no se prepara nada')
   dato(await m.pedir('agente.cerrar', { agente: a.agente }))
   await lanzar(m, 'tres')
   assert.equal(m.lz.pids().length, 2)
@@ -1224,26 +1226,26 @@ test('§4 un encargo nuevo (`preparar`) deja la habilidad y la plantilla en el p
   const m = await montar(t, { habilidad: HABILIDAD })
   const sin = await lanzar(m, 'Hola')
   await m.hasta(fin(sin.agente))
-  assert.equal(existsSync(join(m.proyecto, 'PROYECTO.md')), false)
-  writeFileSync(join(m.proyecto, 'PROYECTO.md'), 'mío')
+  assert.equal(existsSync(join(m.proyecto, 'PROJECT.md')), false)
+  writeFileSync(join(m.proyecto, 'PROJECT.md'), 'mío')
   const { agente } = await lanzar(m, 'Haz una caja', { preparar: true })
   const aviso = await m.hasta((e) => e.agente === agente && e.tipo === 'agente.error')
-  assert.ok(aviso.tipo === 'agente.error' && aviso.codigo === 'aviso' && /Se ha puesto en el proyecto: «\.claude\/skills\/talos», «etapas\/»\. Ya estaba, y no se ha tocado: «PROYECTO\.md»/.test(aviso.texto), JSON.stringify(aviso))
+  assert.ok(aviso.tipo === 'agente.error' && aviso.codigo === 'aviso' && /Se ha puesto en el proyecto: «\.claude\/skills\/talos», «stages\/»\. Ya estaba, y no se ha tocado: «PROJECT\.md»/.test(aviso.texto), JSON.stringify(aviso))
   await m.hasta(fin(agente))
-  assert.equal(readFileSync(join(m.proyecto, 'PROYECTO.md'), 'utf8'), 'mío')
+  assert.equal(readFileSync(join(m.proyecto, 'PROJECT.md'), 'utf8'), 'mío')
   assert.ok(existsSync(join(m.proyecto, '.claude', 'skills', 'talos', 'SKILL.md')))
   assert.equal(error(await m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: 'x', preparar: 'si' })), 'mensaje_no_valido')
 })
 
 test('el agente tiene `talos` en su PATH y la carpeta de estado, que se crea si no estaba', async (t) => {
   const m = await montar(t)
-  m.abierto.estado = join(m.raiz, 'nueva', 'estado')
+  m.abierto.estado = join(m.raiz, 'nueva', 'state')
   const { agente } = await lanzar(m, 'Hola')
   await m.hasta(fin(agente))
   const { env, argv, path } = arranques(m)[0]!
   assert.ok(path.startsWith('/carpeta/de/talos:'))
-  assert.equal(env.TALOS_ESTADO, m.abierto.estado)
-  assert.equal(env.TALOS_EJECUTORES, '/ejecutores.json')
+  assert.equal(env.TALOS_STATE, m.abierto.estado)
+  assert.equal(env.TALOS_EXECUTORS, '/executors.json')
   assert.equal(argv[argv.indexOf('--add-dir') + 1], m.abierto.estado)
   assert.equal(fs.statSync(m.abierto.estado).mode & 0o777, 0o700)
 })
@@ -1251,7 +1253,7 @@ test('el agente tiene `talos` en su PATH y la carpeta de estado, que se crea si 
 test('D-161 la carpeta de estado no se escribe: Write se niega solo (también por un enlace, roto o no, y con Write recordado); una orden que la nombra pregunta siempre', async (t) => {
   const m = await montar(t, { entradas: {
     rota: { tool: 'Write', input: { file_path: 'atajo-roto', content: 'x' } },
-    orden: { tool: 'Bash', input: { command: `touch ${'$'}TALOS_ESTADO/recibo.json` } },
+    orden: { tool: 'Bash', input: { command: `touch ${'$'}TALOS_STATE/receipt.json` } },
     normal: { tool: 'Bash', input: { command: 'ls' } },
   } })
   symlinkSync(m.estado, join(m.proyecto, 'atajo'))
@@ -1270,7 +1272,7 @@ test('D-161 la carpeta de estado no se escribe: Write se niega solo (también po
   dato(await m.pedir('permiso.responder', { peticion: peticion(b), decision: 'si', recordar_en_sesion: true }))
   await m.hasta(fin(agente, 3))
   dato(await m.pedir('agente.mensaje', { agente, texto: '[pega:pide normal] [pega:pide orden]' }))
-  const o = await m.hasta((e) => e.tipo === 'permiso.pedido' && e.entrada.includes('TALOS_ESTADO'))
+  const o = await m.hasta((e) => e.tipo === 'permiso.pedido' && e.entrada.includes('TALOS_STATE'))
   assert.equal(m.eventos.filter((e) => e.tipo === 'permiso.pedido' && e.herramienta === 'Bash').length, 2)
   dato(await m.pedir('permiso.responder', { peticion: peticion(o), decision: 'no' }))
   await m.hasta(fin(agente, 4))
@@ -1279,14 +1281,14 @@ test('D-161 la carpeta de estado no se escribe: Write se niega solo (también po
 test('lo que falta se dice antes de escribir: TALOS sin preparar (con lo que él dice) o sin socat; y no se lanza ni se prepara nada', async (t) => {
   const guion = join(mkdtempSync(join(tmpdir(), 'mcp-')), 'talos-mcp')
   t.after(() => rmSync(join(guion, '..'), { recursive: true, force: true }))
-  writeFileSync(guion, `#!/bin/sh\necho '{"formato":"talos-estado/1","mensaje":"TALOS aún no está preparado en este equipo: ejecuta «talos preparar»"}' >&2\nexit 3\n`)
+  writeFileSync(guion, `#!/bin/sh\necho '{"format":"talos-status/1","message":"TALOS is not set up on this computer yet: run \`talos setup\`"}' >&2\nexit 3\n`)
   chmodSync(guion, 0o755)
   const m = await montar(t, { talos: { orden: guion, args: [], env: {} } })
   const estado = async () => dato<{ sesion: boolean; falta?: { codigo: string; texto: string } }>(await m.pedir('cuenta.estado', { cuenta: 'suscripcion' }))
   const e = await estado()
   assert.equal(e.sesion, true)
   assert.equal(e.falta?.codigo, 'sin_talos')
-  assert.match(e.falta!.texto, /no está preparado en este equipo: ejecuta «talos preparar»/)
+  assert.match(e.falta!.texto, /not set up on this computer yet: run `talos setup`/)
   const r = await m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: 'x', preparar: true })
   assert.equal(error(r), 'sin_talos')
   assert.deepEqual(readdirSync(m.proyecto), [])
@@ -1330,17 +1332,17 @@ const FOTOS = [
 ]
 const enProyecto = (m: Montaje, r: string) => (existsSync(join(m.proyecto, r)) ? readdirSync(join(m.proyecto, r)) : null)
 
-test('D-190 encargo con tres fotos: cada comentario va pegado delante de su foto, y las tres quedan en `encargo/` con lo que se dijo', async (t) => {
+test('D-190 encargo con tres fotos: cada comentario va pegado delante de su foto, y las tres quedan en `brief/` con lo que se dijo', async (t) => {
   const m = await montar(t, { habilidad: HABILIDAD })
   const { agente, sesion } = await lanzar(m, 'Hazme un soporte como este', { fotos: FOTOS, preparar: true })
   await m.hasta(fin(agente))
   const b = recibido(m, 'Hazme un soporte')!
   assert.deepEqual(b.map((x) => x.imagen ?? 'texto'), ['texto', 'image/png', 'texto', 'image/jpeg', 'texto', 'image/png', 'texto'])
   assert.deepEqual([b[1]!.huella, b[3]!.huella, b[5]!.huella], FOTOS.map((f) => huella(f.datos)))
-  assert.match(b[0]!.texto!, /^Foto 1 de 3 \(la imagen número 1 de este mensaje\), guardada en encargo\/fotos-\S+\/foto-1\.png\. La persona dice de ella: «La curva de arriba»$/)
-  assert.match(b[2]!.texto!, /^Foto 2 de 3 .*foto-2\.jpg\. La persona no ha escrito nada de ella\.$/)
-  assert.match(b[4]!.texto!, /^Foto 3 de 3 .*foto-3\.png\. La persona dice de ella: «El hueco, más ancho\n\/clear»$/)
-  assert.equal(b[6]!.texto, 'El mensaje de la persona:\nHazme un soporte como este')
+  assert.match(b[0]!.texto!, /^Photo 1 of 3 \(image number 1 in this message\), saved in brief\/photos-\S+\/foto-1\.png\. The person says about it: “La curva de arriba”$/)
+  assert.match(b[2]!.texto!, /^Photo 2 of 3 .*foto-2\.jpg\. The person wrote nothing about it\.$/)
+  assert.match(b[4]!.texto!, /^Photo 3 of 3 .*foto-3\.png\. The person says about it: “El hueco, más ancho\n\/clear”$/)
+  assert.equal(b[6]!.texto, 'The person\'s message:\nHazme un soporte como este')
   const e = await m.hasta((x) => x.tipo === 'persona.mensaje')
   assert.ok(e.tipo === 'persona.mensaje' && e.fotos === 3)
   assert.deepEqual(e.adjuntas?.map((f) => f.comentario), ['La curva de arriba', '', 'El hueco, más ancho\n/clear'])
@@ -1349,12 +1351,12 @@ test('D-190 encargo con tres fotos: cada comentario va pegado delante de su foto
     const leida: { tipo: string; datos: Uint8Array } = dato(await m.pedir('foto.leer', { sesion, n: e.n, foto: i + 1 }))
     assert.deepEqual([leida.tipo, leida.datos], [FOTOS[i]!.tipo, FOTOS[i]!.datos])
   }
-  assert.ok(enProyecto(m, 'encargo')!.some((x) => x.startsWith('fotos-')))
+  assert.ok(enProyecto(m, 'brief')!.some((x) => x.startsWith('photos-')))
   assert.equal(error(await m.pedir('foto.leer', { sesion, n: e.n, foto: 4 })), 'no_existe')
   assert.equal(error(await m.pedir('foto.leer', { sesion, n: e.n + 1, foto: 1 })), 'no_existe')
 })
 
-test('D-190 fotos en un mensaje mientras trabaja: se apilan con su comentario, sin pararlo, y quedan en `fotos/`', async (t) => {
+test('D-190 fotos en un mensaje mientras trabaja: se apilan con su comentario, sin pararlo, y quedan en `photos/`', async (t) => {
   const m = await montar(t)
   const { agente } = await lanzar(m, '[pega:herramienta 700] Empieza')
   await m.hasta((e) => e.tipo === 'agente.usa_herramienta')
@@ -1362,7 +1364,7 @@ test('D-190 fotos en un mensaje mientras trabaja: se apilan con su comentario, s
   await m.hasta(fin(agente))
   const b = recibido(m, 'La curva de arriba')!
   assert.deepEqual(b.map((x) => x.imagen ?? 'texto'), ['texto', 'image/png'])
-  assert.equal(enProyecto(m, 'fotos')!.length, 1)
+  assert.equal(enProyecto(m, 'photos')!.length, 1)
   assert.equal(arranques(m).length, 1)
   assert.equal(m.eventos.filter((e) => e.tipo === 'agente.estado' && e.estado === 'parado').length, 0)
 })
@@ -1379,40 +1381,40 @@ test('D-190 si el mensaje no sale, sus fotos no se quedan en el proyecto (ni su 
   lleno.si = false
   assert.equal(error(r), 'interno')
   assert.match(!r.ok ? r.error.texto : '', /^No se puede (guardar el historial|apuntar lo que hay en el proyecto)/, 'según si su proceso sigue en pie o hay que retomarlo')
-  assert.equal(enProyecto(m, 'fotos'), null)
+  assert.equal(enProyecto(m, 'photos'), null)
   assert.equal(recibido(m, 'mira'), undefined)
   // Y al repetirlo con sitio, sale.
   dato(await m.pedir('agente.mensaje', { agente, texto: 'mira', fotos: FOTOS }))
   await m.hasta(fin(agente, 2))
   assert.equal(recibido(m, 'mira')?.length, 7)
-  assert.equal(enProyecto(m, 'fotos')!.length, 1)
+  assert.equal(enProyecto(m, 'photos')!.length, 1)
 })
 
 test('D-190 un encargo que no arranca: sus fotos tampoco se quedan', async (t) => {
   const m = await montar(t)
   m.talos.orden = null
   assert.equal(error(await m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: 'x', fotos: FOTOS })), 'sin_talos')
-  assert.equal(enProyecto(m, 'fotos'), null)
+  assert.equal(enProyecto(m, 'photos'), null)
   // Se cambia de proyecto mientras se guardan: ya no se lanza, y lo puesto se quita.
   m.talos.orden = TALOS
   const otro = join(m.raiz, 'otro')
   mkdirSync(otro)
   const pide = m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: 'x', fotos: FOTOS })
   const t0 = Date.now()
-  while (enProyecto(m, 'fotos') === null && Date.now() - t0 < 5000) await dormir(1)
+  while (enProyecto(m, 'photos') === null && Date.now() - t0 < 5000) await dormir(1)
   m.abierto.carpeta = otro
   assert.equal(error(await pide), 'ocupado')
-  assert.equal(enProyecto(m, 'fotos'), null)
+  assert.equal(enProyecto(m, 'photos'), null)
   assert.equal(arranques(m).length, 0)
 })
 
 test('D-190 las fotos no se pueden guardar (`fotos` es un enlace): se dice y no se manda nada', async (t) => {
-  const m = await montar(t, { antes: ({ proyecto, home }) => symlinkSync(home, join(proyecto, 'fotos')) })
+  const m = await montar(t, { antes: ({ proyecto, home }) => symlinkSync(home, join(proyecto, 'photos')) })
   const { agente } = await lanzar(m, 'Hola')
   await m.hasta(fin(agente))
   const r = await m.pedir('agente.mensaje', { agente, texto: 'mira', fotos: FOTOS })
   assert.equal(error(r), 'interno')
-  assert.match(!r.ok ? r.error.texto : '', /^No se pueden guardar las fotos en el proyecto: «fotos» no es una carpeta \(o es un enlace\).* No se ha mandado nada\.$/)
+  assert.match(!r.ok ? r.error.texto : '', /^No se pueden guardar las fotos en el proyecto: «photos» no es una carpeta \(o es un enlace\).* No se ha mandado nada\.$/)
   assert.equal(recibido(m, 'mira'), undefined)
   assert.deepEqual(readdirSync(m.home).filter((x) => x.startsWith('20')), [])
 })
@@ -1427,7 +1429,7 @@ test('D-190 la foto de una sesión de otro proyecto no se lee', async (t) => {
   m.abierto.carpeta = otro
   assert.equal(error(await m.pedir('foto.leer', { sesion, n: e.n, foto: 1 })), 'no_existe')
   m.abierto.carpeta = m.proyecto
-  rmSync(join(m.proyecto, 'fotos'), { recursive: true })
+  rmSync(join(m.proyecto, 'photos'), { recursive: true })
   assert.deepEqual(dato(await m.pedir('foto.leer', { sesion, n: e.n, foto: 1 })), { falta: 'no_esta' })
 })
 
@@ -2002,7 +2004,7 @@ test('§2.5 J3 una orden de `claude` no llega como orden, ni en el encargo ni en
   const m = await montar(t)
   const orden = await m.pedir('agente.lanzar', { cuenta: 'suscripcion', perfil: PERFIL, encargo: '/clear' })
   assert.equal(error(orden), 'mensaje_no_valido')
-  assert.match(textoDe(orden), /«\/clear».*orden de Claude Code/)
+  assert.match(textoDe(orden), /El encargo empieza por «\/clear».*orden de Claude Code/)
   const { agente } = await lanzar(m, '/home/ana/pieza.step mídela')
   await m.hasta(fin(agente))
   for (const texto of ['/new', '/reset ', ' /clear', '/compact resume', '/talos-perfil:medir a']) assert.equal(error(await m.pedir('agente.mensaje', { agente, texto })), 'mensaje_no_valido', texto)
@@ -2447,9 +2449,9 @@ function pedirPorElRelevo(m: Montaje, agente: string) {
   const env = (JSON.parse(readFileSync(join(m.datos, 'agentes', agente, 'mcp.json'), 'utf8')) as { mcpServers: Record<string, { env: Record<string, string> }> }).mcpServers.talos_permisos!.env
   return (herramienta: string, input: Record<string, unknown>) => {
     const r = { contestado: null as { behavior: string } | null }
-    const s = connect(env.TALOS_RELEVO_SOCKET!)
+    const s = connect(env.TALOS_RELAY_SOCKET!)
     let buf = ''
-    s.on('connect', () => s.write(`${JSON.stringify({ ficha: env.TALOS_RELEVO_FICHA, args: { tool_name: herramienta, input } })}\n`))
+    s.on('connect', () => s.write(`${JSON.stringify({ ficha: env.TALOS_RELAY_TOKEN, args: { tool_name: herramienta, input } })}\n`))
     s.on('data', (d) => { buf += d })
     s.on('close', () => { if (buf !== '') r.contestado = (JSON.parse(buf) as { resultado: { behavior: string } }).resultado })
     s.on('error', () => undefined)

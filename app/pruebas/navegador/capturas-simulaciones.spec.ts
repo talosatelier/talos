@@ -1,6 +1,6 @@
 // Capturas y cuenta de caracteres para ponerlas al lado del boceto C («agente lanzado» y «simulaciones»). Solo cuando se
 // piden:
-//   TALOS_CAPTURAS=<carpeta> [TALOS_BOCETO=<carpeta del boceto C>] npx playwright test --config pruebas/navegador/playwright.config.ts capturas-simulaciones
+//   TALOS_SCREENSHOTS=<carpeta> [TALOS_SKETCH=<carpeta del boceto C>] npx playwright test --config pruebas/navegador/playwright.config.ts capturas-simulaciones
 import { writeFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
@@ -11,10 +11,10 @@ import { permiso, ponerPuenteAgentes } from './puente-agentes.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { pegaSim, ponerPuenteSimulaciones } from './puente-simulaciones.ts'
 
-const salida = process.env.TALOS_CAPTURAS
-const boceto = process.env.TALOS_BOCETO
+const salida = process.env.TALOS_SCREENSHOTS
+const boceto = process.env.TALOS_SKETCH
 /** Lo que contesta hoy el generador de verdad: tensiones sí, lo demás todavía no. */
-const SOLO_TENSIONES = { tipos: [{ tipo: 'elementos_finitos', se_puede: true }, ...['fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => ({ tipo, se_puede: false, motivo: 'TALOS aún no sabe calcularlo.' }))] }
+const SOLO_TENSIONES = { tipos: [{ tipo: 'finite_elements', se_puede: true }, ...['fluids', 'heat', 'motion', 'vibration'].map((tipo) => ({ tipo, se_puede: false, motivo: 'TALOS cannot do it yet.' }))] }
 const COLUMNAS = ['.panel--izquierda', '.panel--derecha', '.muelle']
 
 async function cuenta(page: Page, nombre: string): Promise<void> {
@@ -24,7 +24,7 @@ async function cuenta(page: Page, nombre: string): Promise<void> {
 }
 
 test.describe('como el boceto C', () => {
-  test.skip(!salida, 'solo cuando se piden capturas (TALOS_CAPTURAS=<carpeta>)')
+  test.skip(!salida, 'solo cuando se piden capturas (TALOS_SCREENSHOTS=<carpeta>)')
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const tema of ['claro', 'oscuro']) {
@@ -44,11 +44,11 @@ test.describe('como el boceto C', () => {
         await cuenta(page, `agente_${tema}`)
         // Las simulaciones: una abierta en el visor, otra generándose.
         const r = comoElBoceto(b.r)
-        for (const s of r.simulaciones!.banco.simulaciones as { tipo: string; al_dia: boolean }[]) if (s.tipo === 'elementos_finitos') s.al_dia = false
+        for (const s of r.simulaciones!.banco.simulations as { type: string; up_to_date: boolean }[]) if (s.type === 'finite_elements') s.up_to_date = false
         a.malo.esc.r = r
         a.malo.emitir()
-        await pegaSim(page, (p) => { p.poner({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base', fase: 'mallando', hecho: 2, total: 5 }) })
-        await page.locator('[data-tipo="elementos_finitos"]').click()
+        await pegaSim(page, (p) => { p.poner({ tipo: 'finite_elements', conjunto: 'banco', pieza: 'base', fase: 'meshing', hecho: 2, total: 5 }) })
+        await page.locator('[data-tipo="finite_elements"]').click()
         await page.locator('[data-hace="regenerar-simulacion"]').first().waitFor()
         await page.locator('.panel--derecha').screenshot({ path: `${salida}/estados_${tema}.png` })
         await page.locator('button[data-simulacion="tapa_tal_cual"]').click()
@@ -73,9 +73,9 @@ test.describe('como el boceto C', () => {
       const r = structuredClone({ ...b.r, mallas: {}, datos: {} }) as typeof b.r
       r.mallas = b.r.mallas
       r.datos = b.r.datos
-      const lista = r.simulaciones!.banco.simulaciones as any[] // eslint-disable-line @typescript-eslint/no-explicit-any
+      const lista = r.simulaciones!.banco.simulations as any[] // eslint-disable-line @typescript-eslint/no-explicit-any
       const base = structuredClone(lista.find((s) => s.id === 'tapa_tensiones'))
-      const con = (...x: [string, boolean][]) => { r.simulaciones!.banco.simulaciones = x.map(([pieza, al_dia]) => ({ ...base, id: `${pieza}_ef`, pieza, al_dia })) }
+      const con = (...x: [string, boolean][]) => { r.simulaciones!.banco.simulations = x.map(([pieza, al_dia]) => ({ ...base, id: `${pieza}_ef`, part: pieza, up_to_date: al_dia })) }
       con(['tapa', true])
       const a = await abrirContraMalo(page, { r })
       try {
@@ -88,7 +88,7 @@ test.describe('como el boceto C', () => {
           await page.waitForTimeout(400)
           await ap.screenshot({ path: `${salida}/plegada_${nombre}_${tema}.png` })
         }
-        const marcha = (pieza: string, fallo: unknown = null) => pegaSim(page, (p, [z, f]) => { p.poner(z ? { tipo: 'elementos_finitos', conjunto: 'banco', pieza: z, fase: 'mallando', hecho: 2, total: 5 } : null, f) }, [pieza, fallo] as [string, unknown])
+        const marcha = (pieza: string, fallo: unknown = null) => pegaSim(page, (p, [z, f]) => { p.poner(z ? { tipo: 'finite_elements', conjunto: 'banco', pieza: z, fase: 'meshing', hecho: 2, total: 5 } : null, f) }, [pieza, fallo] as [string, unknown])
         await foto('1_generar', '[data-hace="generar-simulacion"]')
         con(['tapa', false])
         await foto('2_regenerar', '[data-hace="regenerar-simulacion"]')
@@ -96,7 +96,7 @@ test.describe('como el boceto C', () => {
         await marcha('tapa')
         await foto('3_marcha', '[data-fase]')
         con(['tapa', true], ['soporte', true])
-        await marcha('', { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'base', texto: 'Primero pasa «Se sostiene».' })
+        await marcha('', { tipo: 'finite_elements', conjunto: 'banco', pieza: 'base', texto: 'First run “Stands”.' })
         await foto('4_fallo', '[data-hace="reintentar-generar"]')
         con(['tapa', true], ['soporte', true], ['base', true])
         await foto('5_hechas', '.sim-linea[data-grupo] [data-fecha-sim]')
@@ -108,10 +108,10 @@ test.describe('como el boceto C', () => {
   }
 
   test('la cuenta del boceto', async ({ browser }) => {
-    test.skip(!boceto, 'sin TALOS_BOCETO')
+    test.skip(!boceto, 'sin TALOS_SKETCH')
     const c = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const p = await c.newPage()
-    for (const f of ['agente-lanzado', 'simulaciones']) {
+    for (const f of ['agente-lanzado', 'simulations']) {
       await p.goto(`file://${boceto}/${f}.html`)
       await p.waitForTimeout(500)
       await cuenta(p, `boceto_${f}`)

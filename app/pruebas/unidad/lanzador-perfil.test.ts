@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { catalogoParaPagina, leerCatalogo, problemaDeSkill } from '../../electron/lanzador/catalogo.ts'
-import { entornoDelAgente, HERRAMIENTA_PERMISOS, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
+import { entornoDelAgente, HERRAMIENTA_PERMISOS, IDIOMA_DE_LA_RESPUESTA, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
 import type { Perfil } from '../../src/api/agentes.ts'
 
 function montar(t: { after: (f: () => void) => void }) {
@@ -70,10 +70,10 @@ test('catálogo: sin proyecto, sin carpeta personal o con ficheros rotos, lista 
 function preparar(m: ReturnType<typeof montar>, perfil: Perfil, extra: Partial<Parameters<typeof prepararLanzamiento>[2]> = {}) {
   const cat = leerCatalogo({ home: m.home, proyecto: m.proyecto, habilidadTalos: m.habilidad })
   return prepararLanzamiento(perfil, cat, {
-    proyecto: m.proyecto, estado: join(m.raiz, 'estado'), carpeta: join(m.raiz, 'datos', 'ag_1'), sesion: { nueva: '0b6c1f9e-3a52-4c1e-9d0a-2f6b8c1d4e5f' },
+    proyecto: m.proyecto, estado: join(m.raiz, 'state'), carpeta: join(m.raiz, 'datos', 'ag_1'), sesion: { nueva: '0b6c1f9e-3a52-4c1e-9d0a-2f6b8c1d4e5f' },
     modelo: 'opus', esfuerzo: 'low', topes: { vueltas: 30, gasto_usd: 1 },
     relevo: { orden: '/usr/bin/node', args: ['/app/relevo.cjs'], env: {} }, socket: '/run/s.sock', ficha: 'f'.repeat(64),
-    talosMcp: { orden: '/opt/talos-mcp', args: [], env: { TALOS_EJECUTORES: '/opt/ejec.json' } },
+    talosMcp: { orden: '/opt/talos-mcp', args: [], env: { TALOS_EXECUTORS: '/opt/ejec.json' } },
     ...extra,
   })
 }
@@ -97,10 +97,10 @@ test('§2.6 aislado: sin fuentes de ajustes, MCP estrictos, permisos por la herr
   for (const prohibido of ['--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', 'bypassPermissions', 'acceptEdits', 'auto', 'dontAsk', '--bare', '--continue', '--add-dir=/']) {
     assert.ok(!a.includes(prohibido), prohibido)
   }
-  assert.equal(valor(a, '--add-dir'), join(m.raiz, 'estado'))
+  assert.equal(valor(a, '--add-dir'), join(m.raiz, 'state'))
   const mcp = JSON.parse(l.ficheros.get(valor(a, '--mcp-config')!)!)
   assert.deepEqual(Object.keys(mcp.mcpServers).sort(), ['talos', 'talos_permisos'])
-  assert.deepEqual(mcp.mcpServers.talos.args, ['--raiz', m.proyecto])
+  assert.deepEqual(mcp.mcpServers.talos.args, ['--root', m.proyecto])
   assert.equal(mcp.mcpServers.talos_permisos.timeout, 2147483647)
   const ajustes = JSON.parse(l.ficheros.get(valor(a, '--settings')!)!)
   assert.equal(ajustes.permissions.blockReadsOutsideWorkingDirectories, true)
@@ -112,7 +112,9 @@ test('§2.6 aislado: sin fuentes de ajustes, MCP estrictos, permisos por la herr
   assert.equal(ajustes.hooks, undefined, 'sin hooks si el perfil no marca ninguno')
   // Las instrucciones: función, cómo actúa; nada de la persona si no se marca.
   const instr = l.ficheros.get(valor(a, '--append-system-prompt-file')!)!
-  assert.match(instr, /Función: diseñar/)
+  assert.match(instr, /Role: diseñar/)
+  assert.match(IDIOMA_DE_LA_RESPUESTA, /^Reply to the person in the language they write in\. The project files that TALOS reads keep the form the TALOS skill asks for\.$/)
+  assert.equal(instr.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   assert.match(instr, /Primero mide, luego dibuja\./)
   assert.doesNotMatch(instr, /No hagas X|Nada de push/)
   assert.equal(l.plugin, null)
@@ -125,8 +127,8 @@ test('§6: instrucciones fijas, skills y hooks elegidos llegan, y solo esos', (t
   const l = preparar(m, { ...PERFIL, funcion: { propia: 'Dibuja garras' }, instrucciones_fijas: ['usuario:regla:git.md'], skills: ['talos:talos', 'usuario:flujo-pr'], hooks: [hookBash] })
   if ('error' in l) throw new Error(l.error)
   const instr = l.ficheros.get(valor(l.argv, '--append-system-prompt-file')!)!
-  assert.match(instr, /Función: Dibuja garras/)
-  assert.match(instr, /## Instrucción fija: git\.md \(usuario\)\n# Git — reglas duras\nNada de push\./)
+  assert.match(instr, /Role: Dibuja garras/)
+  assert.match(instr, /## Fixed instruction: git\.md \(usuario\)\n# Git — reglas duras\nNada de push\./)
   assert.doesNotMatch(instr, /No hagas X/)
   assert.deepEqual(l.plugin?.skills.map((s) => s.nombre), ['talos', 'flujo-pr'])
   assert.equal(valor(l.argv, '--plugin-dir'), l.plugin?.carpeta)
@@ -135,7 +137,7 @@ test('§6: instrucciones fijas, skills y hooks elegidos llegan, y solo esos', (t
   assert.equal(ajustes.permissions.allow.length, 1, 'el `allow: [Bash]` de los ajustes de la persona no entra')
 })
 
-test('§6: lo que no está en el catálogo no se lanza (no_existe), y «estricto» quita escribir y la terminal', (t) => {
+test('§6: lo que no está en el catálogo no se lanza (not_found), y «estricto» quita escribir y la terminal', (t) => {
   const m = montar(t)
   for (const p of [{ ...PERFIL, skills: ['usuario:no-existe'] }, { ...PERFIL, hooks: ['usuario:hook:000000000000'] }, { ...PERFIL, instrucciones_fijas: ['usuario:regla:../../etc/passwd'] }]) {
     const l = preparar(m, p)
@@ -169,7 +171,7 @@ test('la carpeta de estado se lee y no se escribe (D-161): va en --add-dir y neg
   const m = montar(t)
   const l = preparar(m, PERFIL, { orden: true })
   if ('error' in l) throw new Error(l.error)
-  const estado = join(m.raiz, 'estado')
+  const estado = join(m.raiz, 'state')
   assert.equal(valor(l.argv, '--add-dir'), estado)
   const { deny } = JSON.parse(l.ficheros.get(valor(l.argv, '--settings')!)!).permissions as { deny: string[] }
   // `//` delante: ruta desde la raíz del disco. Una regla de Edit vale para todo lo que edita ficheros.
@@ -177,10 +179,10 @@ test('la carpeta de estado se lee y no se escribe (D-161): va en --add-dir y neg
   assert.ok(deny.includes('Edit(~/.local/state/talos/**)'))
   assert.ok(!deny.some((r) => r.startsWith('Read(') && r.includes(estado)), 'leerla, sí')
   const instr = l.ficheros.get(valor(l.argv, '--append-system-prompt-file')!)!
-  assert.ok(instr.includes(`\`${estado}\`, se lee y no se escribe`) && instr.includes('`talos etapas .`') && instr.includes(`\`carpeta_base\` = \`${m.proyecto}\``), instr)
+  assert.ok(instr.includes(`\`${estado}\`, is read and not written`) && instr.includes('`talos stages .`') && instr.includes(`\`base_folder\` = \`${m.proyecto}\``), instr)
   const sin = preparar(m, PERFIL, { estado: null })
   if ('error' in sin) throw new Error(sin.error)
-  assert.ok(sin.ficheros.get(valor(sin.argv, '--append-system-prompt-file')!)!.includes('no está la orden `talos`'))
+  assert.ok(sin.ficheros.get(valor(sin.argv, '--append-system-prompt-file')!)!.includes('does not have the `talos` command'))
 })
 
 test('§2.2 entorno: lista cerrada; ni CLAUDE*/ANTHROPIC* heredados, ni LD_PRELOAD ni NODE_OPTIONS; la cuenta pone lo suyo', () => {
@@ -257,8 +259,8 @@ test('H6: las skills y el CLAUDE.md del proyecto no se leen por enlaces que sale
   const m = montar(t)
   const fuera = join(m.raiz, 'secreto.txt')
   writeFileSync(fuera, 'SECRETO-DE-FUERA\n')
-  process.env.TALOS_PRUEBA_H6 = 'VARIABLE-DEL-PROCESO'
-  t.after(() => { delete process.env.TALOS_PRUEBA_H6 })
+  process.env.TALOS_TEST_H6 = 'VARIABLE-DEL-PROCESO'
+  t.after(() => { delete process.env.TALOS_TEST_H6 })
   const skills = join(m.proyecto, '.claude', 'skills')
   for (const [n, destino] of [['diseno', fuera], ['entorno', '/proc/self/environ'], ['raiz', '/sys/kernel/hostname']] as const) {
     mkdirSync(join(skills, n), { recursive: true })
@@ -303,14 +305,15 @@ test('motor (D-279): las instrucciones dicen en una línea si la terminal encerr
     return r.texto
   }
   const con = texto({ orden: true, python: true })
+  assert.equal(con.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   const lineas = con.split('\n').filter((l) => l.includes('`python3`'))
   assert.equal(lineas.length, 1)
   assert.match(lineas[0]!, /CadQuery/)
-  assert.match(lineas[0]!, /[Ss]in red/)
-  assert.match(con, /En la terminal está la orden `talos`/)
+  assert.match(lineas[0]!, /[Nn]o network/)
+  assert.match(con, /The terminal has the `talos` command/)
   const sin = texto({ orden: false, python: false })
-  assert.match(sin, /no está el Python de TALOS/)
-  assert.match(sin, /En la terminal no está la orden `talos`/)
+  assert.match(sin, /does not have the TALOS Python/)
+  assert.match(sin, /The terminal does not have the `talos` command/)
   // Sin dato (Claude Code): no se dice nada del Python.
-  assert.ok(!texto({ orden: false }).includes('Python de TALOS') && !texto({ orden: false }).includes('`python3`'))
+  assert.ok(!texto({ orden: false }).includes('TALOS Python') && !texto({ orden: false }).includes('`python3`'))
 })

@@ -1,6 +1,6 @@
 """Lo común de las probetas: extruir un polígono de shapely a una malla estanca, escribir el STL binario determinista
 con normales no nulas (Bambu Studio 02.08 rechaza un STL con normales a cero), comprobar que es estanca, y la orden
-común `--salida DIR` de cada probeta.
+común `--output DIR` de cada probeta.
 
 Una malla es la pareja (vértices float64 (n, 3), caras int (m, 3)) con las caras hacia fuera. Las tapas se cierran con
 `shapely.constrained_delaunay_triangles`, que no añade vértices: las aristas de las tapas son las de las paredes."""
@@ -33,10 +33,10 @@ def _poligonos(geom) -> list[Polygon]:
     elif isinstance(geom, MultiPolygon):
         lista = list(geom.geoms)
     else:
-        raise ErrorProbeta(f"solo se extruyen polígonos, no {geom.geom_type}")
+        raise ErrorProbeta(f"only polygons are extruded, not {geom.geom_type}")
     lista = [orient(shapely.simplify(p, 0), sign=1.0) for p in lista if not p.is_empty]
     if not lista:
-        raise ErrorProbeta("no hay nada que extruir: el polígono está vacío")
+        raise ErrorProbeta("there is nothing to extrude: the polygon is empty")
     return lista
 
 
@@ -45,7 +45,7 @@ def _extruir_uno(pol: Polygon, alto: float, z0: float):
     planta = [p for anillo in anillos for p in anillo]
     indice = {p: i for i, p in enumerate(planta)}
     if len(indice) != len(planta):
-        raise ErrorProbeta("el polígono repite un vértice: no se puede cerrar como malla estanca")
+        raise ErrorProbeta("the polygon repeats a vertex: it cannot be closed as a watertight mesh")
     n = len(planta)
     xy = np.array(planta, float)
     vertices = np.vstack([np.c_[xy, np.full(n, z0)], np.c_[xy, np.full(n, z0 + alto)]])
@@ -62,7 +62,7 @@ def _extruir_uno(pol: Polygon, alto: float, z0: float):
         try:
             i, j, k = (indice[p] for p in list(t.exterior.coords)[:3])
         except KeyError as e:
-            raise ErrorProbeta("la triangulación de la tapa añadió un vértice: la malla no sería estanca") from e
+            raise ErrorProbeta("the triangulation of the cap added a vertex: the mesh would not be watertight") from e
         caras += [(i + n, j + n, k + n), (i, k, j)]
     return vertices, np.array(caras, dtype=np.int64)
 
@@ -70,7 +70,7 @@ def _extruir_uno(pol: Polygon, alto: float, z0: float):
 def extruir(geom, alto: float, z0: float = 0.0):
     """Malla estanca del prisma de `geom` (Polygon o MultiPolygon, con agujeros) entre z0 y z0 + alto."""
     if not alto > 0:
-        raise ErrorProbeta(f"el alto de una extrusión tiene que ser positivo, no {alto}")
+        raise ErrorProbeta(f"the height of an extrusion has to be positive, not {alto}")
     return unir(*(_extruir_uno(p, float(alto), float(z0)) for p in _poligonos(geom)))
 
 
@@ -87,14 +87,14 @@ def escalonar(abajo, arriba, z0: float, z1: float, z2: float):
     prismas de `arriba` (Polygon o MultiPolygon dentro de `abajo` sin tocar su borde) entre z1 y z2. El escalón en z1 es
     `abajo` menos `arriba`, cerrado sin vértices añadidos: un pasador, un nervio o una pestaña sobre su base."""
     if not (z0 < z1 < z2):
-        raise ErrorProbeta(f"las alturas del escalón tienen que crecer: {z0}, {z1}, {z2}")
+        raise ErrorProbeta(f"the heights of the step have to increase: {z0}, {z1}, {z2}")
     bases = _poligonos(abajo)
     if len(bases) != 1 or bases[0].interiors:
-        raise ErrorProbeta("la base de un escalón es un solo polígono sin agujeros")
+        raise ErrorProbeta("the base of a step is a single polygon without holes")
     base, altos = bases[0], _poligonos(arriba)
     for p in altos:
         if p.interiors or not base.contains(p) or p.intersects(base.exterior):
-            raise ErrorProbeta("lo de arriba de un escalón va dentro de la base, sin agujeros ni tocar su borde")
+            raise ErrorProbeta("the top of a step goes inside the base, without holes and without touching its edge")
     vertices, caras, indice = [], [], {}
 
     def anillo(pol, z) -> list:
@@ -116,7 +116,8 @@ def escalonar(abajo, arriba, z0: float, z1: float, z2: float):
             try:
                 i, j, k = (indice[(p, z)] for p in list(orient(tri, sign=1.0).exterior.coords)[:3])
             except KeyError as e:
-                raise ErrorProbeta("la triangulación del escalón añadió un vértice: la malla no sería estanca") from e
+                raise ErrorProbeta("the triangulation of the step added a vertex: the mesh would not be "
+                                   "watertight") from e
             caras.append((i, j, k) if arriba_fuera else (i, k, j))
 
     pared(anillo(base, z0), anillo(base, z1))
@@ -127,7 +128,7 @@ def escalonar(abajo, arriba, z0: float, z1: float, z2: float):
     for p in altos:
         tapa(p, z2, True)
     if len(indice) != len(vertices):
-        raise ErrorProbeta("el escalón repite un vértice: no se puede cerrar como malla estanca")
+        raise ErrorProbeta("the step repeats a vertex: it cannot be closed as a watertight mesh")
     return np.array(vertices, float), np.array(caras, dtype=np.int64)
 
 
@@ -167,7 +168,7 @@ def stl_binario(malla) -> bytes:
     normal = np.cross(t64[:, 1] - t64[:, 0], t64[:, 2] - t64[:, 0])
     largo = np.linalg.norm(normal, axis=1)
     if len(tri) == 0 or np.any(largo == 0):
-        raise ErrorProbeta("la malla tiene triángulos degenerados (normal nula) o ninguno")
+        raise ErrorProbeta("the mesh has degenerate triangles (zero normal) or none at all")
     registros = np.zeros(len(tri), dtype=_REGISTRO)
     registros["n"] = normal / largo[:, None]
     registros["v"] = tri
@@ -184,7 +185,7 @@ def escribir_stl(malla, ruta: Path) -> Path:
         os.replace(parcial, ruta)
     except OSError as e:
         parcial.unlink(missing_ok=True)
-        raise ErrorProbeta(f"no se puede escribir {ruta}: {e.strerror or e}") from e
+        raise ErrorProbeta(f"cannot write {ruta}: {e.strerror or e}") from e
     return ruta
 
 
@@ -199,9 +200,9 @@ def es_estanca(ruta: Path) -> bool:
 def carpeta_de_salida(carpeta: Path) -> Path:
     carpeta = Path(carpeta)
     if not carpeta.is_dir():
-        raise ErrorProbeta(f"la carpeta de salida no existe: {carpeta}")
+        raise ErrorProbeta(f"the output folder does not exist: {carpeta}")
     if not os.access(carpeta, os.W_OK | os.X_OK):
-        raise ErrorProbeta(f"no se puede escribir en la carpeta de salida: {carpeta}")
+        raise ErrorProbeta(f"cannot write in the output folder: {carpeta}")
     return carpeta
 
 
@@ -214,27 +215,34 @@ def escribir_partes(carpeta: Path, partes: dict) -> list[Path]:
 # ----------------------------------------------------------------------------------------------------------------
 # Orden común
 # ----------------------------------------------------------------------------------------------------------------
+INSIDE = {"--project": "proyecto", "--origin": "origen"}      # the argument of `generar` that each option is
+
+
+def dentro(bandera: str) -> str:
+    return INSIDE.get(bandera, bandera.lstrip("-").replace("-", "_"))
+
+
 def principal(nombre: str, generar, ficha, argv=None, argumentos=(), no_generados=None) -> int:
-    """`python test_parts/<nombre>.py --salida DIR [opciones]`: JSON con las rutas, sus sha256 y la ficha; código 0, o 2
+    """`python test_parts/<name>.py --output DIR [opciones]`: JSON con las rutas, sus sha256 y la ficha; código 0, o 2
     con mensaje llano en stderr. `argumentos` = (bandera, tipo, por defecto, ayuda) que pasan a `generar` y, si
-    `ficha` es una función, a `ficha`. `no_generados(**opciones)`, si se da: {ruta relativa a --salida: motivo} de lo
-    que la probeta no pudo hacer (p. ej. sin Bambu Studio), y va en el JSON como `no_generados`."""
-    p = argparse.ArgumentParser(prog=f"{nombre}.py", description=f"Genera la probeta {nombre} (STL).")
-    p.add_argument("--salida", required=True, type=Path, help="carpeta que ya existe")
+    `ficha` es una función, a `ficha`. `no_generados(**opciones)`, si se da: {ruta relativa a --output: motivo} de lo
+    que la probeta no pudo hacer (p. ej. sin Bambu Studio), y va en el JSON como `not_generated`."""
+    p = argparse.ArgumentParser(prog=f"{nombre}.py", description=f"Generates the test part {nombre} (STL).")
+    p.add_argument("--output", dest="salida", metavar="OUTPUT", required=True, type=Path, help="folder that already exists")
     for bandera, tipo, defecto, ayuda in argumentos:
-        p.add_argument(bandera, type=tipo, default=defecto, help=ayuda)
+        p.add_argument(bandera, dest=dentro(bandera), metavar=bandera.lstrip('-').upper(), type=tipo, default=defecto, help=ayuda)
     a = p.parse_args(argv)
-    opciones = {b.lstrip("-").replace("-", "_"): getattr(a, b.lstrip("-").replace("-", "_")) for b, *_ in argumentos}
+    opciones = {dentro(b): getattr(a, dentro(b)) for b, *_ in argumentos}
     try:
         rutas = generar(a.salida, **opciones)
         datos_ficha = ficha(**opciones) if callable(ficha) else ficha
         sin_hacer = None if no_generados is None else no_generados(**opciones)
     except ErrorProbeta as e:
-        print(f"No se generó la probeta {nombre}: {e}", file=sys.stderr)
+        print(f"The test part {nombre} was not generated: {e}", file=sys.stderr)
         return 2
     ficheros = [str(r) for r in rutas]
-    res = {"probeta": nombre, "ficheros": ficheros,
+    res = {"test_part": nombre, "files": ficheros,
            "sha256": {f: hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in ficheros},
-           "ficha": datos_ficha, **({} if sin_hacer is None else {"no_generados": sin_hacer})}
+           "datasheet": datos_ficha, **({} if sin_hacer is None else {"not_generated": sin_hacer})}
     print(json.dumps(res, indent=1, ensure_ascii=False))
     return 0

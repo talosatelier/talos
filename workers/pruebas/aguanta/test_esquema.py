@@ -1,5 +1,5 @@
 """El validador propio de aguanta (esquema.py, sin jsonschema en el trabajador) dice lo mismo que jsonschema sobre
-cargas.schema.json y materiales.schema.json: el ejemplo de cargas y la tabla de serie valen, y cada mutación que
+loads.schema.json y materials.schema.json: el ejemplo de cargas y la tabla de serie valen, y cada mutación que
 jsonschema rechaza la rechaza también (y al revés)."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def mutaciones(objeto) -> list:
         if isinstance(x, dict):
             out.append(("extra", camino, None))
             for k, v in x.items():
-                out.append(("quitar", camino + [k], None))
+                out.append(("uninstall", camino + [k], None))
                 rec(v, camino + [k])
         elif isinstance(x, list):
             out.append(("vaciar", camino, None))
@@ -49,7 +49,7 @@ def aplicar(objeto, m):
         for k in camino:
             dest = dest[k]
         dest["clave_extrana"] = 1
-    elif tipo == "quitar":
+    elif tipo == "uninstall":
         del x[camino[-1]]
     elif tipo == "vaciar":
         dest = o
@@ -80,13 +80,13 @@ class Validador(unittest.TestCase):
         self.assertEqual(1, len(esquema.errores(10 ** 400, {"type": "number"})))
 
     def test_cargas_igual_que_jsonschema(self):
-        ejemplo = json.loads((C.CONTRATOS / "ejemplos" / "cargas_rodilla.json").read_text(encoding="utf-8"))
-        ejemplo["juntas"][0]["par_por_angulo"] = ejemplo["juntas"][0]["par_por_angulo"][:3]
-        self.assertGreater(self.comparar(ejemplo, "cargas.schema.json"), 300)
+        ejemplo = json.loads((C.CONTRATOS / "examples" / "loads_knee.json").read_text(encoding="utf-8"))
+        ejemplo["joints"][0]["torque_by_angle"] = ejemplo["joints"][0]["torque_by_angle"][:3]
+        self.assertGreater(self.comparar(ejemplo, "loads.schema.json"), 300)
 
     def test_materiales_igual_que_jsonschema(self):
         _, tabla = MA.leer(None)
-        self.assertGreater(self.comparar(tabla, "materiales.schema.json"), 100)
+        self.assertGreater(self.comparar(tabla, "materials.schema.json"), 100)
 
     def test_una_palabra_clave_que_no_conoce_no_se_valida_a_medias(self):
         with self.assertRaises(ValueError):

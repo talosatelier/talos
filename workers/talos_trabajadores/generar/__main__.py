@@ -1,13 +1,13 @@
 """Genera una simulación (contrato `generar-simulacion-v1`): lo arranca la ventana, sin IA.
 
-    python -m talos_trabajadores.generar que-se-puede
-    python -m talos_trabajadores.generar hacer --tipo elementos_finitos --proyecto CARPETA --conjunto ID --pieza ID
+    python -m talos_trabajadores.generar options
+    python -m talos_trabajadores.generar make --type finite_elements --project CARPETA --assembly ID --part ID
 
-`que-se-puede` contesta una línea JSON con cada tipo y, si no se puede, por qué. `hacer` contesta una línea por fase
-(`{"fase", "hecho", "total"}`) y al final `{"hecho": {"id"}}` o `{"fallo": {"codigo", "texto"}}`. Sale con 0 hecho, 1 no
+`options` contesta una línea JSON con cada tipo y, si no se puede, por qué. `make` contesta una línea por fase
+(`{"phase", "done", "total"}`) y al final `{"done": {"id"}}` o `{"failure": {"code", "text"}}`. Sale con 0 hecho, 1 no
 se pudo calcular, 2 petición mala, y 128 + señal si lo paran (SIGTERM, SIGINT).
 
-Deja `<proyecto>/simulaciones/<pieza>_<tipo>/` de golpe: la escribe en una carpeta oculta al lado y la cambia de nombre;
+Deja `<project>/simulations/<part>_<type>/` de golpe: la escribe en una carpeta oculta al lado y la cambia de nombre;
 si había una, la sustituye. Parado o caído, la que había sigue como estaba y no queda nada a medias."""
 
 from __future__ import annotations
@@ -27,10 +27,10 @@ from . import mallador
 from .fallos import Fallo, PeticionMala
 from .proyecto import Carpeta, leer_conjunto
 
-TIPOS = ("elementos_finitos", "fluidos", "calor", "movimiento", "vibracion")
-TODAVIA = "TALOS aún no sabe hacerla."
+TIPOS = ("finite_elements", "fluids", "heat", "motion", "vibration")
+TODAVIA = "TALOS cannot do it yet."
 ID_MAX = 64
-SIMULACIONES = "simulaciones"
+SIMULACIONES = "simulations"
 TURNO_S = 20                       # lo que se espera a que otro acabe de poner la suya (es un cambio de nombre)
 MARCA = "talos-generar"            # el nombre de sus carpetas a medias
 
@@ -38,32 +38,32 @@ MARCA = "talos-generar"            # el nombre de sus carpetas a medias
 def que_se_puede() -> list:
     out = []
     for t in TIPOS:
-        if t != "elementos_finitos":
-            # `todavia`: no hay con qué calcularla en ningún equipo. Sin él, falta algo en este, y `motivo` dice qué.
-            out.append({"tipo": t, "se_puede": False, "todavia": True, "motivo": TODAVIA})
+        if t != "finite_elements":
+            # `not_yet`: no hay con qué calcularla en ningún equipo. Sin él, falta algo en este, y `reason` dice qué.
+            out.append({"type": t, "possible": False, "not_yet": True, "reason": TODAVIA})
             continue
         try:
             _gmsh()
-            out.append({"tipo": t, "se_puede": True})
+            out.append({"type": t, "possible": True})
         except Fallo as e:
-            out.append({"tipo": t, "se_puede": False, "motivo": e.texto})
+            out.append({"type": t, "possible": False, "reason": e.texto})
     return out
 
 
 def _gmsh() -> str:
     from importlib.util import find_spec
     if find_spec("skfem") is None:
-        raise Fallo("sin_calculo", "Falta scikit-fem, con lo que se calcula.")
+        raise Fallo("no_solver", "scikit-fem, which does the calculation, is missing.")
     exe = mallador.localizar()
     if exe is None:
-        raise Fallo("sin_gmsh", mallador.SIN_GMSH)
+        raise Fallo("no_gmsh", mallador.SIN_GMSH)
     mallador.version(exe)
     return exe
 
 
 def elegir_id(raiz: Path, conjunto: str, pieza: str, tipo: str) -> str:
-    """`<pieza>_<tipo>`; si ese nombre ya es de otra cosa (la misma pieza en otro conjunto, o dos que solo cambian en las
-    mayúsculas), `<conjunto>_<pieza>_<tipo>`. Nunca se pisa la simulación de otro."""
+    """`<part>_<type>`; si ese nombre ya es de otra cosa (la misma pieza en otro conjunto, o dos que solo cambian en las
+    mayúsculas), `<conjunto>_<part>_<type>`. Nunca se pisa la simulación de otro."""
     for nombre in (f"{pieza}_{tipo}", f"{conjunto}_{pieza}_{tipo}"):
         ident = re.sub(r"[^a-z0-9_-]", "-", nombre.lower())
         if len(ident) > ID_MAX:
@@ -72,22 +72,22 @@ def elegir_id(raiz: Path, conjunto: str, pieza: str, tipo: str) -> str:
         if not os.path.lexists(sitio):
             return ident
         try:
-            x = json.loads((sitio / "simulacion.json").read_bytes().decode("utf-8"))
+            x = json.loads((sitio / "simulation.json").read_bytes().decode("utf-8"))
         except (OSError, UnicodeDecodeError, ValueError, RecursionError):
             continue
-        if isinstance(x, dict) and (x.get("conjunto"), x.get("pieza"), x.get("tipo")) == (conjunto, pieza, tipo):
+        if isinstance(x, dict) and (x.get("assembly"), x.get("part"), x.get("type")) == (conjunto, pieza, tipo):
             return ident
-    raise Fallo("sin_nombre", f"No hay un nombre libre para la simulación de {pieza} en «{SIMULACIONES}»: quita o cambia "
-                              "de nombre la que lo ocupa.")
+    raise Fallo("no_free_name", f"There is no free name for the simulation of {pieza} in “{SIMULACIONES}”: remove or "
+                              "rename the one that takes it.")
 
 
 def _turno(todas: Path):
-    return D.turno(todas, TURNO_S, "Otra simulación de este proyecto se está guardando y no acaba: prueba otra vez.")
+    return D.turno(todas, TURNO_S, "Another simulation of this project is being saved and does not finish: try again.")
 
 
 def _llamar(nueva: Path, ident: str):
     """El `id` de dentro es el nombre de la carpeta: se cambia si ese nombre lo ha cogido otro mientras se calculaba."""
-    f = nueva / "simulacion.json"
+    f = nueva / "simulation.json"
     x = json.loads(f.read_text(encoding="utf-8"))
     if x["id"] != ident:
         x["id"] = ident
@@ -104,16 +104,16 @@ def poner(nueva: Path, sitio: Path):
 def hacer(tipo: str, proyecto: str, conjunto: str, pieza: str | None) -> str:
     """Calcula y deja la simulación; contesta su id."""
     if tipo not in TIPOS:
-        raise PeticionMala("tipo_desconocido", f"TALOS no conoce la simulación «{tipo}».")
-    if tipo != "elementos_finitos":
-        raise Fallo("todavia_no", TODAVIA)
+        raise PeticionMala("unknown_type", f"TALOS does not know the simulation “{tipo}”.")
+    if tipo != "finite_elements":
+        raise Fallo("not_yet", TODAVIA)
     carpeta = Carpeta(Path(proyecto))
     _, c = leer_conjunto(carpeta, conjunto)
     if pieza is None:
-        raise PeticionMala("falta_pieza", "Elige una pieza: las tensiones se calculan de una en una.")
-    piezas = c.get("piezas") if isinstance(c.get("piezas"), list) else []
+        raise PeticionMala("missing_part", "Choose a part: stresses are calculated one part at a time.")
+    piezas = c.get("parts") if isinstance(c.get("parts"), list) else []
     if pieza not in [p.get("id") for p in piezas if isinstance(p, dict)]:
-        raise PeticionMala("pieza_no_existe", f"La pieza {pieza} no está en ese conjunto.")
+        raise PeticionMala("part_not_found", f"The part {pieza} is not in that assembly.")
     exe = _gmsh()
     raiz = carpeta.raiz.resolve()
     with D.nueva(raiz, SIMULACIONES, MARCA) as (todas, nueva):
@@ -153,7 +153,7 @@ def _hijo(args: list):
         signal.pthread_sigmask(signal.SIG_UNBLOCK, senales)
         for linea in p.stdout:
             x = json.loads(linea)
-            if "fase" in x:
+            if "phase" in x:
                 decir(x)
             else:
                 fin = x
@@ -167,29 +167,29 @@ def _hijo(args: list):
                 pass
             p.wait()
             p.stdout.close()
-    if fin is None or (p.returncode != 0 and "fallo" not in fin):
-        raise Fallo("cortado", "El cálculo se ha cortado a medias: puede que falte memoria.")
-    if "fallo" in fin:
+    if fin is None or (p.returncode != 0 and "failure" not in fin):
+        raise Fallo("cut_short", "The calculation stopped halfway: there may not be enough memory.")
+    if "failure" in fin:
         tipo = PeticionMala if p.returncode == 2 else Fallo
-        raise tipo(fin["fallo"]["codigo"], fin["fallo"]["texto"])
+        raise tipo(fin["failure"]["code"], fin["failure"]["text"])
 
 
 def main(argv=None) -> int:
     def atender():
-        a = D.Argumentos(prog="python -m talos_trabajadores.generar", description="Genera una simulación del proyecto.")
-        ordenes = a.add_subparsers(dest="orden", required=True, parser_class=D.Argumentos)
-        ordenes.add_parser("que-se-puede", help="qué tipos se pueden generar aquí")
-        h = ordenes.add_parser("hacer", help="calcula una y la deja en el proyecto")
-        h.add_argument("--tipo", required=True)
-        h.add_argument("--proyecto", required=True)
-        h.add_argument("--conjunto", required=True)
-        h.add_argument("--pieza")
+        a = D.Argumentos(prog="python -m talos_trabajadores.generar", description="Generates a simulation of the project.")
+        ordenes = a.add_subparsers(dest="command", required=True, parser_class=D.Argumentos)
+        ordenes.add_parser("options", help="which types can be generated here")
+        h = ordenes.add_parser("make", help="calculates one and leaves it in the project")
+        h.add_argument("--type", dest="tipo", metavar="TYPE", required=True)
+        h.add_argument("--project", dest="proyecto", metavar="PROJECT", required=True)
+        h.add_argument("--assembly", dest="conjunto", metavar="ASSEMBLY", required=True)
+        h.add_argument("--part", dest="pieza", metavar="PART")
         x = a.parse_args(argv)
-        if x.orden == "que-se-puede":
-            decir({"tipos": que_se_puede()})
+        if x.command == "options":
+            decir({"types": que_se_puede()})
         else:
-            decir({"hecho": {"id": hacer(x.tipo, x.proyecto, x.conjunto, x.pieza)}})
-    return D.correr("generar", atender)
+            decir({"done": {"id": hacer(x.tipo, x.proyecto, x.conjunto, x.pieza)}})
+    return D.correr("generate", atender)
 
 
 if __name__ == "__main__":

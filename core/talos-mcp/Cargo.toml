@@ -1,6 +1,6 @@
 [package]
 name = "talos-mcp"
-description = "Adaptador MCP de TALOS por stdio: una herramienta por orden declarada, más estado, cancelar y explicar"
+description = "TALOS MCP adapter over stdio: one tool per declared command, plus status, cancel and explain"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

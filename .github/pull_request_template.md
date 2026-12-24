@@ -9,7 +9,7 @@ Closes #
 ## How I tested it
 
 <!-- Exact commands and their result. The CI commands are in CONTRIBUTING.md (section "Pull requests").
-     If you touched app/, paste the result of `bash probar.sh --sin-instalar`: those tests do not run in CI. -->
+     If you touched app/, paste the result of `bash probar.sh --no-install`: those tests do not run in CI. -->
 
 ## What I could not test
 

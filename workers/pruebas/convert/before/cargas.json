@@ -1,0 +1,399 @@
+{
+ "formato": "talos-cargas/1",
+ "conjunto": {
+  "ruta": "conjunto.json",
+  "sha256": "ae3c0d5c11d5b66b2392ef5e5174c05e8d68642a27bd7b10ebd5c30eeb08ba3a"
+ },
+ "gravedad": {
+  "direccion": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "m_s2": 9.80665
+ },
+ "tension_v": 5.0,
+ "margen_minimo": 2.0,
+ "uso": {
+  "temperatura_c": null,
+  "horas_sosteniendo": null,
+  "ciclos": null,
+  "sin_declarar": [
+   "temperatura_c",
+   "horas_sosteniendo",
+   "ciclos"
+  ]
+ },
+ "juntas": [
+  {
+   "id": "rodilla",
+   "actuador": "servo_rodilla",
+   "eje": {
+    "punto_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "direccion": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "limites_grados": [
+    -90,
+    90
+   ],
+   "par_bloqueo_nm": 0.52,
+   "tension_v": 5.0,
+   "par_max_nm": 0.042209045,
+   "angulo_grados": 90.0,
+   "par_por_angulo": [
+    {
+     "angulo_grados": -90.0,
+     "par_nm": -0.042209045
+    },
+    {
+     "angulo_grados": -85.0,
+     "par_nm": -0.042048427
+    },
+    {
+     "angulo_grados": -80.0,
+     "par_nm": -0.041567795
+    },
+    {
+     "angulo_grados": -75.0,
+     "par_nm": -0.040770807
+    },
+    {
+     "angulo_grados": -70.0,
+     "par_nm": -0.039663528
+    },
+    {
+     "angulo_grados": -65.0,
+     "par_nm": -0.038254386
+    },
+    {
+     "angulo_grados": -60.0,
+     "par_nm": -0.036554105
+    },
+    {
+     "angulo_grados": -55.0,
+     "par_nm": -0.034575626
+    },
+    {
+     "angulo_grados": -50.0,
+     "par_nm": -0.032334004
+    },
+    {
+     "angulo_grados": -45.0,
+     "par_nm": -0.029846302
+    },
+    {
+     "angulo_grados": -40.0,
+     "par_nm": -0.027131451
+    },
+    {
+     "angulo_grados": -35.0,
+     "par_nm": -0.024210114
+    },
+    {
+     "angulo_grados": -30.0,
+     "par_nm": -0.021104523
+    },
+    {
+     "angulo_grados": -25.0,
+     "par_nm": -0.017838313
+    },
+    {
+     "angulo_grados": -20.0,
+     "par_nm": -0.014436344
+    },
+    {
+     "angulo_grados": -15.0,
+     "par_nm": -0.010924505
+    },
+    {
+     "angulo_grados": -10.0,
+     "par_nm": -0.007329524
+    },
+    {
+     "angulo_grados": -5.0,
+     "par_nm": -0.003678761
+    },
+    {
+     "angulo_grados": 0.0,
+     "par_nm": 0.0
+    },
+    {
+     "angulo_grados": 5.0,
+     "par_nm": 0.003678761
+    },
+    {
+     "angulo_grados": 10.0,
+     "par_nm": 0.007329524
+    },
+    {
+     "angulo_grados": 15.0,
+     "par_nm": 0.010924505
+    },
+    {
+     "angulo_grados": 20.0,
+     "par_nm": 0.014436344
+    },
+    {
+     "angulo_grados": 25.0,
+     "par_nm": 0.017838313
+    },
+    {
+     "angulo_grados": 30.0,
+     "par_nm": 0.021104523
+    },
+    {
+     "angulo_grados": 35.0,
+     "par_nm": 0.024210114
+    },
+    {
+     "angulo_grados": 40.0,
+     "par_nm": 0.027131451
+    },
+    {
+     "angulo_grados": 45.0,
+     "par_nm": 0.029846302
+    },
+    {
+     "angulo_grados": 50.0,
+     "par_nm": 0.032334004
+    },
+    {
+     "angulo_grados": 55.0,
+     "par_nm": 0.034575626
+    },
+    {
+     "angulo_grados": 60.0,
+     "par_nm": 0.036554105
+    },
+    {
+     "angulo_grados": 65.0,
+     "par_nm": 0.038254386
+    },
+    {
+     "angulo_grados": 70.0,
+     "par_nm": 0.039663528
+    },
+    {
+     "angulo_grados": 75.0,
+     "par_nm": 0.040770807
+    },
+    {
+     "angulo_grados": 80.0,
+     "par_nm": 0.041567795
+    },
+    {
+     "angulo_grados": 85.0,
+     "par_nm": 0.042048427
+    },
+    {
+     "angulo_grados": 90.0,
+     "par_nm": 0.042209045
+    }
+   ]
+  }
+ ],
+ "casos": [
+  {
+   "id": "sostener_rodilla",
+   "tipo": "mantenida",
+   "junta": "rodilla",
+   "postura": {
+    "rodilla": 90.0
+   },
+   "nota": "the worst pose of rodilla under gravity that simula found (all the joints in `postura`; closed): the actuator gives 0.042 N·m to hold it still",
+   "cortes": [
+    {
+     "entre": [
+      "muslo",
+      "servo_rodilla"
+     ],
+     "sobre": "muslo",
+     "de": "servo_rodilla",
+     "interfaces": [
+      {
+       "parte": "cuerpo",
+       "uniones": [
+        "frente_1",
+        "frente_2",
+        "frente_3",
+        "frente_4"
+       ]
+      }
+     ],
+     "punto_mm": [
+      0.0,
+      -7.5,
+      6.0
+     ],
+     "hiperestatico": false,
+     "fuerza_n": [
+      0.0,
+      -0.039499171,
+      0.0
+     ],
+     "momento_nm": [
+      -0.000218115,
+      0.0,
+      0.0
+     ],
+     "junta": null,
+     "momento_eje_nm": null,
+     "cuelgan": [
+      "muslo",
+      "frente_1",
+      "frente_2",
+      "frente_3",
+      "frente_4"
+     ]
+    },
+    {
+     "entre": [
+      "tibia",
+      "servo_rodilla"
+     ],
+     "sobre": "tibia",
+     "de": "servo_rodilla",
+     "interfaces": [
+      {
+       "parte": "salida",
+       "uniones": [
+        "plato_1",
+        "plato_2",
+        "plato_3",
+        "plato_4"
+       ]
+      },
+      {
+       "parte": "apoyo",
+       "uniones": [
+        "apoyo_1",
+        "apoyo_2",
+        "apoyo_3",
+        "apoyo_4"
+       ]
+      }
+     ],
+     "punto_mm": [
+      0.0,
+      0.0,
+      -8.0
+     ],
+     "hiperestatico": false,
+     "fuerza_n": [
+      0.0,
+      -1.050159051,
+      0.0
+     ],
+     "momento_nm": [
+      -2.2645e-05,
+      0.0,
+      0.042209045
+     ],
+     "junta": "rodilla",
+     "momento_eje_nm": 0.042209045,
+     "cuelgan": [
+      "tibia",
+      "plato_1",
+      "plato_2",
+      "plato_3",
+      "plato_4",
+      "apoyo_1",
+      "apoyo_2",
+      "apoyo_3",
+      "apoyo_4",
+      "pie"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bloqueo_rodilla",
+   "tipo": "breve",
+   "junta": "rodilla",
+   "postura": {
+    "rodilla": 90.0
+   },
+   "nota": "rodilla jammed in that pose and its actuator pushing with its stall torque (0.52 N·m) in the direction it holds in: only the cut with the actuator's output; along the axis only the stall torque goes through (the rest is taken by the stop). The reaction of the stop is MISSING (stall torque divided by the lever arm of the stop), which the assembly does not declare: the force of the cut is only that of the weight",
+   "cortes": [
+    {
+     "entre": [
+      "tibia",
+      "servo_rodilla"
+     ],
+     "sobre": "tibia",
+     "de": "servo_rodilla",
+     "interfaces": [
+      {
+       "parte": "salida",
+       "uniones": [
+        "plato_1",
+        "plato_2",
+        "plato_3",
+        "plato_4"
+       ]
+      },
+      {
+       "parte": "apoyo",
+       "uniones": [
+        "apoyo_1",
+        "apoyo_2",
+        "apoyo_3",
+        "apoyo_4"
+       ]
+      }
+     ],
+     "punto_mm": [
+      0.0,
+      0.0,
+      -8.0
+     ],
+     "hiperestatico": false,
+     "fuerza_n": [
+      0.0,
+      -1.050159051,
+      0.0
+     ],
+     "momento_nm": [
+      -2.2645e-05,
+      0.0,
+      0.52
+     ],
+     "junta": "rodilla",
+     "momento_eje_nm": 0.52,
+     "cuelgan": [
+      "tibia",
+      "plato_1",
+      "plato_2",
+      "plato_3",
+      "plato_4",
+      "apoyo_1",
+      "apoyo_2",
+      "apoyo_3",
+      "apoyo_4",
+      "pie"
+     ]
+    }
+   ]
+  }
+ ],
+ "no_cubre": [
+  "impacts, starts and stops: it is not integrated over time; there are only cases of holding still (`mantenida`) and of pushing while jammed (`breve`), and none `repetida` or `golpe`",
+  "the worst pose of a joint that others influence is searched for, not proved (the simula receipt says whether its safe bound proves it); `par_por_angulo` is the sweep of the joint with the others in the pose found, and its maximum may end up slightly below `par_max_nm`",
+  "the split between two interfaces of the same cut (a servo's output plate and idler): it is statically indeterminate; the sum over the whole cut is given, and the torque along the axis goes whole through the output (the idler turns freely)",
+  "the split between the connections of one interface (each screw)",
+  "in `bloqueo_<junta>`, only the cut with the actuator's output, and the reaction of the stop is MISSING (stall torque divided by the lever arm of the stop), which the assembly does not declare: its force is only that of the weight; what goes through the other cuts is not calculated",
+  "an actuator without connections to its parent or its child: on that side there is no cut (it goes in the receipt's `a_mirar`)",
+  "statically indeterminate cuts (a body connected to the base by two paths): they go with `hiperestatico` and without forces",
+  "friction, backlash and elasticity of the gearbox and of the parts",
+  "the heat of the motor while holding: the stall torque is instantaneous, not continuous",
+  "nothing is assembled or weighed for real: masses from slicing, from the datasheets and assumed"
+ ]
+}

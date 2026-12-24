@@ -1,4 +1,4 @@
-"""Los códigos de «aguanta»: la lista cerrada de contracts/ordenes/aguanta.json copiada aquí (el paquete no lee el
+"""Los códigos de «aguanta»: la lista cerrada de contracts/commands/holds.json copiada aquí (el paquete no lee el
 repo; una prueba comprueba que es la misma, frase a frase), el orden en que se miran y el mensaje con los valores.
 
 Los de leer el conjunto, las fichas, los sólidos y las medidas son los de `simula` (el mismo camino, los mismos
@@ -10,60 +10,65 @@ from __future__ import annotations
 from ..comun.codigos import Parada, frase
 from ..simula.codigos import CODIGOS as _SIMULA
 
-ORDEN = "aguanta"
+ORDEN = "holds"
 
-_DE_SIMULA = ("conjunto_invalido", "sin_juntas", "referencia_sin_entrada", "ficha_invalida", "ficha_sin_actuador",
-              "solido_ilegible", "medida_invalida", "medida_de_otro_solido", "pieza_sin_masa", "ficha_incompleta")
+_DE_SIMULA = ("invalid_assembly", "no_joints", "reference_without_input", "invalid_datasheet", "datasheet_without_actuator",
+              "unreadable_solid", "invalid_measure_receipt", "measure_receipt_of_another_solid", "part_without_mass", "incomplete_datasheet")
 
 # código → (veredicto, frase con {valores}, qué sí funcionaría o None)
 CODIGOS = {
-    "aguanta": ("pasa", "Aguanta: coeficiente mínimo {coeficiente} en {donde} (mínimo {minimo}), con propiedades "
-                        "contrastadas con probeta; {piezas}.", None),
-    "aguanta_sin_contrastar": ("a_mirar", "Por cálculo aguanta: coeficiente mínimo {coeficiente} en {donde} (mínimo "
-                                          "{minimo}); {piezas}; con {n} cosas a mirar; la primera: {primero}.", None),
-    "union_no_aguanta": ("falla", "La unión {union} no aguanta por {modo} en {caso}: coeficiente {coeficiente}, mínimo "
-                                  "{minimo}. Aguantaría con {que}. ({piezas}.)", None),
-    "seccion_no_aguanta": ("falla", "La pieza {pieza} no aguanta en {donde}: coeficiente {coeficiente}, mínimo "
-                                    "{minimo}. Aguantaría con {que}. ({piezas}.)", None),
-    "zona_sin_calcular": ("a_mirar", "No se sabe si aguanta: {zona}. El menor de lo que sí se calcula es {coeficiente} en "
-                                     "{donde} (mínimo {minimo}), y no es el de la pieza. ({piezas}.)", None),
-    "material_desconocido": ("no_evaluable", "No hay propiedades para el material {material} de la pieza {pieza}.",
-                             "Dar una tabla en `materiales` con ese material y su fuente, o imprimir con uno de los de "
-                             "serie (PLA o PETG)."),
-    "recibo_demasiado_grande": ("no_evaluable", "El cálculo está hecho, pero su recibo no cabe: ocuparía {ocupa} KiB y el "
-                                                "tope es {tope}. Está entero en {ruta}, y lo que ha salido es: {resultado}.",
-                                "Leer ese fichero, que lleva todas las filas; o comprobar el robot por partes, con un "
-                                "conjunto para cada una."),
-    "cargas_de_otro_conjunto": ("rechazado", "El fichero de cargas es de otro conjunto (huella {huella}).",
-                                "Repetir `simula` con este conjunto y pasar sus cargas."),
-    "cargas_invalidas": ("rechazado", "El fichero de cargas no vale: {motivo}.",
-                         "El fichero `talos-cargas/1` que saca `simula`, sin tocar."),
-    "simulacion_invalida": ("rechazado", "El recibo de simulación {ruta} no vale: {motivo}.",
-                            "El recibo de `simula` tal como lo publica el núcleo, de una simulación que sacó su "
-                            "fichero de cargas."),
-    "cargas_de_otra_simula": ("rechazado", "El fichero de cargas {ruta} no es el que sacó la simulación {simulacion}: "
-                                           "su huella es {huella} y la simulación publicó {publicada}.",
-                              "El fichero de cargas y el recibo de la misma simulación, sin tocar; si no se tienen los "
-                              "dos, repetir `simula` y pasar lo que saque."),
-    "pieza_sin_impresion": ("rechazado", "La pieza {pieza} no tiene recibo de impresión.",
-                            "Pasar su STEP por `se_imprime` y dar su recibo en `impresiones`."),
-    "impresion_invalida": ("rechazado", "El recibo de impresión {ruta} no vale: {motivo}.",
-                           "El recibo de `se_imprime` tal como lo publica el núcleo (con `entradas`), de una pieza del "
-                           "conjunto en STEP, uno por pieza."),
-    "materiales_invalidos": ("rechazado", "La tabla de materiales no vale: {motivo}.",
-                             "Una tabla `talos-materiales/1` con cada propiedad, su valor > 0 y su fuente."),
+    "holds": ("passes", "It holds: lowest safety factor {safety_factor} in {where} (minimum {minimum}), with "
+                "properties verified with test parts; {parts}.", None),
+    "holds_unverified": ("to_review", "By calculation it holds: lowest safety factor {safety_factor} in "
+                               "{where} (minimum {minimum}); {parts}; things to review: {n}; the first: "
+                               "{first}.", None),
+    "connection_does_not_hold": ("fails", "Connection {connection} does not hold because of {mode} in {case}: safety factor "
+                         "{safety_factor}, minimum {minimum}. It would hold with {what}. ({parts}.)", None),
+    "section_does_not_hold": ("fails", "Part {part} does not hold in {where}: safety factor {safety_factor}, minimum "
+                           "{minimum}. It would hold with {what}. ({parts}.)", None),
+    "zone_not_calculated": ("to_review", "It is not known whether it holds: {zone}. The lowest safety factor of what "
+                          "can be calculated is {safety_factor} in {where} (minimum {minimum}), and it is not the "
+                          "safety factor of the part. ({parts}.)", None),
+    "unknown_material": ("not_evaluable", "There are no properties for the material {material} of part "
+                             "{part}.",
+                             "Give a table in `materials` with that material and its source, or print with one "
+                             "of the default ones (PLA or PETG)."),
+    "result_too_large": ("not_evaluable", "The calculation is done, but its receipt does not fit: it would "
+                                "take {takes} KiB and the limit is {limit}. It is complete in {path}, and the "
+                                "result is: {result}.",
+                                "Read that file, which has every row; or check the robot in pieces, with one "
+                                "assembly for each."),
+    "loads_of_another_assembly": ("rejected", "The loads file is from another assembly (fingerprint {fingerprint}).",
+                                "Run `simulate` again with this assembly and pass its loads."),
+    "invalid_loads": ("rejected", "The loads file is not valid: {reason}.",
+                         "The `talos-loads/1` file that `simulate` writes, untouched."),
+    "invalid_simulate_receipt": ("rejected", "The simulation receipt {path} is not valid: {reason}.",
+                            "The receipt of `simulate` exactly as the core publishes it, from a simulation that "
+                            "wrote its loads file."),
+    "loads_of_another_simulation": ("rejected", "The loads file {path} is not the one written by the simulation "
+                              "{simulate_receipt}: its fingerprint is {fingerprint} and the simulation published "
+                              "{published}.",
+                              "The loads file and the receipt of the same simulation, untouched; if you do not "
+                              "have both, run `simulate` again and pass what it writes."),
+    "part_without_print_receipt": ("rejected", "Part {part} has no print receipt.",
+                            "Run `prints` on its STEP and give its receipt in `print_receipts`."),
+    "invalid_print_receipt": ("rejected", "The print receipt {path} is not valid: {reason}.",
+                           "The receipt of `prints` exactly as the core publishes it (with `inputs`), of a "
+                           "part of the assembly in STEP, one per part."),
+    "invalid_materials": ("rejected", "The table of materials is not valid: {reason}.",
+                             "A `talos-materials/1` table with each property, its value > 0 and its source."),
     **{k: _SIMULA[k] for k in _DE_SIMULA},
 }
 
 # El orden en que se miran. Lo de simula, por su orden (el conjunto solo, sus referencias, las fichas, los sólidos y
 # las medidas); después el recibo de simula, el fichero de cargas (forma, conjunto, cotejo y que sea el suyo), la tabla de materiales y las impresiones; al
 # final, ya calculado, si el recibo no cabe, y el veredicto.
-PRECEDENCIA = ("conjunto_invalido", "sin_juntas", "referencia_sin_entrada", "ficha_invalida", "ficha_sin_actuador",
-               "solido_ilegible", "medida_invalida", "medida_de_otro_solido", "pieza_sin_masa", "ficha_incompleta",
-               "simulacion_invalida", "cargas_invalidas", "cargas_de_otro_conjunto", "cargas_de_otra_simula",
-               "materiales_invalidos", "impresion_invalida", "pieza_sin_impresion", "material_desconocido",
-               "recibo_demasiado_grande", "union_no_aguanta", "seccion_no_aguanta", "zona_sin_calcular", "aguanta_sin_contrastar",
-               "aguanta")
+PRECEDENCIA = ("invalid_assembly", "no_joints", "reference_without_input", "invalid_datasheet", "datasheet_without_actuator",
+               "unreadable_solid", "invalid_measure_receipt", "measure_receipt_of_another_solid", "part_without_mass", "incomplete_datasheet",
+               "invalid_simulate_receipt", "invalid_loads", "loads_of_another_assembly", "loads_of_another_simulation",
+               "invalid_materials", "invalid_print_receipt", "part_without_print_receipt", "unknown_material",
+               "result_too_large", "connection_does_not_hold", "section_does_not_hold", "zone_not_calculated", "holds_unverified",
+               "holds")
 
 __all__ = ["CODIGOS", "ORDEN", "PRECEDENCIA", "Parada", "mensaje"]
 

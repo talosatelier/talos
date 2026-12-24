@@ -34,8 +34,8 @@ impl DeHoy {
     pub fn para_la_huella(&self) -> &str {
         match self {
             DeHoy::Huella(sha) => sha,
-            DeHoy::NoEsta => "no_esta",
-            DeHoy::NoSeLee(_) => "no_se_lee",
+            DeHoy::NoEsta => "not_there",
+            DeHoy::NoSeLee(_) => "unreadable",
         }
     }
 }
@@ -45,7 +45,7 @@ pub type Ficheros = BTreeMap<String, DeHoy>;
 /// Por qué no se abre algo que está, en llano.
 pub fn porque(e: &std::io::Error) -> String {
     match e.kind() {
-        ErrorKind::PermissionDenied => "no hay permiso para leerlo".into(),
+        ErrorKind::PermissionDenied => "there is no permission to read it".into(),
         _ => e.to_string(),
     }
 }
@@ -64,7 +64,7 @@ pub fn de_hoy(
     let mut queda = tope.unwrap_or(u64::MAX);
     let mut uno = |ruta: &str| -> DeHoy {
         if !crate::es_ruta_aceptable(ruta) {
-            return DeHoy::NoSeLee("la ruta no es relativa al proyecto".into());
+            return DeHoy::NoSeLee("the path is not relative to the project".into());
         }
         let mut f = match p.carpeta.abrir_fichero(ruta) {
             Ok(f) => f,
@@ -76,8 +76,8 @@ pub fn de_hoy(
         let bytes = f.metadata().map_or(0, |m| m.len());
         if bytes > queda {
             return DeHoy::NoSeLee(format!(
-                "ocupa {} MiB y de lo que cubre este vale se leen {} MiB como mucho: déjalo en otra carpeta y di en \
-                 PROYECTO.md dónde está",
+                "it takes up {} MiB, and at most {} MiB are read of what this sign-off covers: leave it in another \
+                 folder and say in PROJECT.md where it is",
                 mib(bytes),
                 mib(tope.unwrap_or(u64::MAX))
             ));
@@ -123,8 +123,8 @@ pub fn recorrer(p: &Proyecto, carpeta: &str) -> Recorrido {
         r.sin_leer.insert(
             format!("{carpeta}/"),
             DeHoy::NoSeLee(format!(
-                "tiene más de {FICHEROS_MAX} ficheros, y son los que se miran como mucho: deja solo los que sirven de \
-                 referencia"
+                "it has more than {FICHEROS_MAX} files, the most that are looked at: leave only the ones that serve \
+                 as reference"
             )),
         );
     }
@@ -138,7 +138,7 @@ fn bajar(c: &Carpeta, rel: &str, hondura: usize, r: &mut Recorrido) {
     if hondura > HONDURA_MAX {
         no_se_lee(
             rel.into(),
-            format!("está a más de {HONDURA_MAX} carpetas de hondo"),
+            format!("it is more than {HONDURA_MAX} folders deep"),
         );
         return;
     }
@@ -158,7 +158,7 @@ fn bajar(c: &Carpeta, rel: &str, hondura: usize, r: &mut Recorrido) {
         let ruta = format!("{rel}/{visible}");
         let Some(nombre) = e.nombre.to_str() else {
             r.sin_leer
-                .insert(ruta, DeHoy::NoSeLee("su nombre no es texto UTF-8".into()));
+                .insert(ruta, DeHoy::NoSeLee("its name is not UTF-8 text".into()));
             continue;
         };
         if !e.tipo.is_dir() {
@@ -174,10 +174,10 @@ fn bajar(c: &Carpeta, rel: &str, hondura: usize, r: &mut Recorrido) {
     }
 }
 
-/// Los ficheros del encargo que nombra la página entre acentos graves: los de `fichas/` y `encargo/` y los `.3mf`.
+/// Los ficheros del encargo que nombra la página entre acentos graves: los de `datasheets/` y `brief/` y los `.3mf`.
 pub fn nombrados(p: &Proyecto, encargo: &str) -> BTreeSet<String> {
     let es_del_encargo =
-        |r: &str| r.starts_with("fichas/") || r.starts_with("encargo/") || acaba_en(r, &[".3mf"]);
+        |r: &str| r.starts_with("datasheets/") || r.starts_with("brief/") || acaba_en(r, &[".3mf"]);
     let es_fichero = |r: &str| {
         crate::es_ruta_aceptable(r)
             && !r.contains(['<', '*', '?'])
@@ -198,7 +198,7 @@ pub fn juntos(nombres: &[String]) -> String {
     let dichos = nombres[..nombres.len().min(NOMBRES_MAX)].join(", ");
     match nombres.len().saturating_sub(NOMBRES_MAX) {
         0 => dichos,
-        n => format!("{dichos} y {n} más"),
+        n => format!("{dichos} and {n} more"),
     }
 }
 
@@ -219,14 +219,14 @@ pub fn motivos(ficheros: &Ficheros) -> Vec<Value> {
     let mut m = Vec::new();
     if !faltan.is_empty() {
         m.push(motivo(
-            "falta_fichero",
-            format!("No está en el proyecto: {}.", juntos(&faltan)),
+            "missing_file",
+            format!("Not in the project: {}.", juntos(&faltan)),
         ));
     }
     if !sin_leer.is_empty() {
         m.push(motivo(
-            "no_se_lee",
-            format!("Está y no se puede leer: {}.", juntos(&sin_leer)),
+            "unreadable",
+            format!("There, but cannot be read: {}.", juntos(&sin_leer)),
         ));
     }
     m

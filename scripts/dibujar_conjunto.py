@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Dibuja un conjunto (`talos-conjunto/1`) en PNG para que una persona lo vea: por cada ángulo, una lámina con cuatro
-vistas (isométrica por delante, isométrica por detrás, de frente desde +Z y de lado desde +X), cada cuerpo de un
-color, aristas del CAD encima, leyenda y medidas en mm.
+"""Draws an assembly (`talos-assembly/1`) as PNG for a person to look at: for each angle, one sheet with four views
+(isometric from the front, isometric from the back, front view from +Z and side view from +X), each body in its own
+colour, CAD edges on top, legend and measurements in mm.
 
 Las cuatro vistas salen de `rasterizar.py`: proyección ortográfica con memoria de profundidad por píxel, así que lo
 de delante tapa a lo de detrás de verdad (matplotlib 3D no lo hace: ordena por colección y engaña). Las aristas son
@@ -9,19 +9,19 @@ las del CAD (las de OCCT, sin las costuras de los cilindros) y se pintan solo do
 
 Reutiliza la geometría de `encaja` (`talos_trabajadores.encaja.operacion._leer`): los mismos cuerpos colocados (las
 piezas desde su STEP, los componentes desde su ficha, los tornillos desde su designación) y los mismos grupos que gira
-cada junta (el cuerpo de cada actuador con el lado de su junta que dice `actuador_cuerpo_en`, de serie el padre). Lo
+cada junta (el cuerpo de cada actuador con el lado de su junta que dice `actuator_body_on`, de serie el padre). Lo
 que se ve es lo que mide `encaja`.
 
 Uso (con el Python de .venv, que trae cadquery y matplotlib):
-    .venv/bin/python scripts/dibujar_conjunto.py CONJUNTO BASE SALIDA [--angulos 0 60 -60] [--junta ID]
-                                                 [--corte z=8]
+    .venv/bin/python scripts/dibujar_conjunto.py ASSEMBLY BASE OUTPUT [--angles 0 60 -60] [--joint ID]
+                                                 [--cut z=8]
 
 - CONJUNTO: el JSON del conjunto; BASE: la carpeta de la que cuelgan las rutas de sus sólidos y fichas; SALIDA: la
-  carpeta donde deja `<nombre>_<ángulo>.png` (`<nombre>_<ángulo>_corte_z8.png` con corte).
-- `--angulos`: ángulos de la junta (de serie, 0); `--junta`: cuál (de serie, la primera; sin juntas, solo 0).
-- `--corte eje=valor`: quita todo lo que tenga esa coordenada mayor que el valor (en las cuatro vistas), para ver
+  carpeta donde deja `<nombre>_<ángulo>.png` (`<nombre>_<ángulo>_cut_z8.png` con corte).
+- `--angles`: ángulos de la junta (de serie, 0); `--joint`: cuál (de serie, la primera; sin juntas, solo 0).
+- `--cut axis=valor`: quita todo lo que tenga esa coordenada mayor que el valor (en las cuatro vistas), para ver
   por dentro; lo cortado del material se ve claro y rayado.
-- «Arriba» en las vistas es lo contrario de la `gravedad` del conjunto (de serie, +Z).
+- «Arriba» en las vistas es lo contrario de la `gravity` del conjunto (de serie, +Z).
 - Las `zonas` de las fichas (sitios que un componente necesita libres: conectores, cables; no son material) se
   dibujan encima de todo, translúcidas y rayadas en magenta, para que se vean aunque queden detrás o dentro de algo, y
   salen en la leyenda con su tipo y su componente. Giran con su parte.
@@ -41,8 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rasterizar as R  # noqa: E402
 
 COLORES_PIEZAS = ("#4C78A8", "#E45756", "#54A24B", "#B279A2", "#9D755D", "#72B7B2")
-COLORES_PARTES = {"cuerpo": "#3B3B3B", "salida": "#F58518", "apoyo": "#EECA3B"}
-NOMBRE_PARTE = {"cuerpo": "cuerpo", "salida": "plato (salida)", "apoyo": "rueda loca (apoyo)"}
+COLORES_PARTES = {"body": "#3B3B3B", "output": "#F58518", "idler": "#EECA3B"}
+NOMBRE_PARTE = {"body": "body", "output": "output plate", "idler": "idler"}
 COLOR_TORNILLO = "#BAB0AC"
 COLOR_ZONA = "#D6249F"      # magenta: no lo usa ninguna pieza ni parte
 ALFA_ZONA = 0.45            # lo que tapa la zona del color de debajo (fuera de las rayas)
@@ -63,14 +63,14 @@ def leer(conjunto: Path, base: Path):
     try:
         c = json.loads(conjunto.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        raise NoSePuede(f"no se lee {conjunto}: {e}") from None
+        raise NoSePuede(f"cannot read {conjunto}: {e}") from None
 
     def entrada(papel, ruta):
         return SimpleNamespace(papel=papel, ruta=ruta, camino=base / ruta)
-    pet = SimpleNamespace(conjunto=entrada("conjunto", str(conjunto)),
-                          solidos=[entrada("solido", r) for r in dict.fromkeys(p["solido"] for p in c["piezas"])
+    pet = SimpleNamespace(conjunto=entrada("assembly", str(conjunto)),
+                          solidos=[entrada("solid", r) for r in dict.fromkeys(p["solid"] for p in c["parts"])
                                    if (base / r).is_file()],
-                          fichas=[entrada("ficha", r) for r in dict.fromkeys(x["ficha"] for x in c.get("componentes", []))
+                          fichas=[entrada("datasheet", r) for r in dict.fromkeys(x["datasheet"] for x in c.get("components", []))
                                   if (base / r).is_file()])
     pet.conjunto.camino = conjunto
     try:
@@ -116,21 +116,21 @@ def cuerpos_a(G, m, junta: str | None, angulo: float) -> list:
     giro = None
     moviles = set()
     if junta is not None and angulo:
-        j = next(x for x in m.c["juntas"] if x["id"] == junta)
-        giro = G.giro(j["eje"]["punto_mm"], j["eje"]["direccion"], angulo)
+        j = next(x for x in m.c["joints"] if x["id"] == junta)
+        giro = G.giro(j["axis"]["point_mm"], j["axis"]["direction"], angulo)
         moviles = m.moviles[junta]
-    piezas = [p["id"] for p in m.c["piezas"]]
-    n_tornillos = sum(1 for c in m.cuerpos.values() if c.tipo == "tornillo")
+    piezas = [p["id"] for p in m.c["parts"]]
+    n_tornillos = sum(1 for c in m.cuerpos.values() if c.tipo == "screw")
     out = []
     for nombre, c in m.cuerpos.items():
         forma = G.mover(c.forma, giro) if nombre in moviles else c.forma
-        if c.tipo == "pieza":
+        if c.tipo == "part":
             etiqueta, color = nombre, COLORES_PIEZAS[piezas.index(nombre) % len(COLORES_PIEZAS)]
-        elif c.tipo == "componente":
+        elif c.tipo == "component":
             parte = nombre.split(".", 1)[1]
             etiqueta, color = f"{c.dueno} · {NOMBRE_PARTE.get(parte, parte)}", COLORES_PARTES.get(parte, "#888888")
         else:
-            etiqueta, color = f"tornillos ({n_tornillos})", COLOR_TORNILLO
+            etiqueta, color = f"screws ({n_tornillos})", COLOR_TORNILLO
         out.append((nombre, etiqueta, color, forma))
     return out
 
@@ -140,12 +140,12 @@ def zonas_a(G, m, junta: str | None, angulo: float) -> list:
     con su parte)."""
     giro = None
     if junta is not None and angulo:
-        j = next(x for x in m.c["juntas"] if x["id"] == junta)
-        giro = G.giro(j["eje"]["punto_mm"], j["eje"]["direccion"], angulo)
+        j = next(x for x in m.c["joints"] if x["id"] == junta)
+        giro = G.giro(j["axis"]["point_mm"], j["axis"]["direction"], angulo)
     out = []
     for z in m.zonas:
         mueve = giro is not None and z.nodo in m.nodos_moviles[junta]
-        out.append((f"{z.componente}.{z.ficha['id']}", f"zona libre: {z.ficha['tipo']} ({z.componente})", COLOR_ZONA,
+        out.append((f"{z.componente}.{z.ficha['id']}", f"free zone: {z.ficha['type']} ({z.componente})", COLOR_ZONA,
                     G.mover(z.forma, giro) if mueve else z.forma))
     return out
 
@@ -178,7 +178,7 @@ def arriba_de(conjunto: dict):
     """Arriba de las vistas: lo contrario de la gravedad del conjunto (de serie [0, 0, −1])."""
     import numpy as np
 
-    g = np.asarray(conjunto.get("gravedad", [0, 0, -1]), dtype=float)
+    g = np.asarray(conjunto.get("gravity", [0, 0, -1]), dtype=float)
     return -g / np.linalg.norm(g)
 
 
@@ -215,10 +215,10 @@ def vistas(arriba) -> list:
     import numpy as np
 
     d = iso_delante(arriba)
-    return [(f"isométrica por delante (desde {_desde(d)})", d),
-            (f"isométrica por detrás (desde {_desde(-d)})", -d),
-            ("de frente (desde +z)", np.array([0.0, 0.0, 1.0])),
-            ("de lado (desde +x)", np.array([1.0, 0.0, 0.0]))]
+    return [(f"isometric, front (from {_desde(d)})", d),
+            (f"isometric, back (from {_desde(-d)})", -d),
+            ("front view (from +z)", np.array([0.0, 0.0, 1.0])),
+            ("side view (from +x)", np.array([1.0, 0.0, 0.0]))]
 
 
 def malla(cuerpos: list, con_aristas: bool = True) -> SimpleNamespace:
@@ -353,18 +353,18 @@ def leer_corte(texto: str | None):
     eje, _, valor = texto.partition("=")
     eje = eje.strip().lower()
     if eje not in EJES or not valor.strip():
-        raise ValueError(f"--corte tiene que ser eje=valor con eje x, y o z (p. ej. z=8), no «{texto}»")
+        raise ValueError(f"--cut has to be axis=value with axis x, y or z (e.g. z=8), not «{texto}»")
     return EJES.index(eje), float(valor)
 
 
 def principal(argv=None) -> int:
     p = argparse.ArgumentParser(prog="dibujar_conjunto.py", description=__doc__.splitlines()[0])
-    p.add_argument("conjunto", type=Path)
+    p.add_argument("conjunto", metavar="assembly", type=Path)
     p.add_argument("base", type=Path)
-    p.add_argument("salida", type=Path)
-    p.add_argument("--angulos", type=float, nargs="+", default=[0.0])
-    p.add_argument("--junta", default=None)
-    p.add_argument("--corte", default=None, help="eje=valor: quita lo que tenga esa coordenada mayor (p. ej. z=8)")
+    p.add_argument("salida", metavar="output", type=Path)
+    p.add_argument("--angles", dest="angulos", metavar="ANGLES", type=float, nargs="+", default=[0.0])
+    p.add_argument("--joint", dest="junta", metavar="JOINT", default=None)
+    p.add_argument("--cut", dest="corte", metavar="CUT", default=None, help="axis=value: removes everything above that coordinate (e.g. z=8)")
     a = p.parse_args(argv)
     try:
         corte = leer_corte(a.corte)
@@ -376,23 +376,23 @@ def principal(argv=None) -> int:
     except NoSePuede as e:
         print(f"dibujar_conjunto: {e}", file=sys.stderr)
         return 2
-    juntas = [j["id"] for j in m.c.get("juntas", [])]
+    juntas = [j["id"] for j in m.c.get("joints", [])]
     junta = a.junta or (juntas[0] if juntas else None)
     if junta is not None and junta not in juntas:
-        print(f"dibujar_conjunto: el conjunto no tiene la junta {junta}", file=sys.stderr)
+        print(f"dibujar_conjunto: the assembly has no joint {junta}", file=sys.stderr)
         return 2
     angulos = a.angulos if junta is not None else [0.0]
     # Mismos límites en todas las imágenes: los de todos los ángulos juntos (y los mismos con corte o sin él)
     por_angulo = {ang: cuerpos_a(G, m, junta, ang) for ang in angulos}
     limites = limites_de(por_angulo.values())
     arriba = arriba_de(m.c)
-    sufijo = f"_corte_{EJES[corte[0]]}{corte[1]:g}".replace("-", "menos") if corte else ""
+    sufijo = f"_cut_{EJES[corte[0]]}{corte[1]:g}".replace("-", "minus") if corte else ""
     for ang, cs in por_angulo.items():
-        txt = f"{ang:+g}".replace("+", "mas").replace("-", "menos") if ang else "0"
-        destino = a.salida / f"{m.c['nombre']}_{txt}{sufijo}.png"
-        titulo = f"{m.c['nombre']}" + (f" · junta {junta} a {ang:g}°" if junta else "")
+        txt = f"{ang:+g}".replace("+", "plus").replace("-", "minus") if ang else "0"
+        destino = a.salida / f"{m.c['name']}_{txt}{sufijo}.png"
+        titulo = f"{m.c['name']}" + (f" · joint {junta} at {ang:g}°" if junta else "")
         if corte:
-            titulo += f" · corte: quitado {EJES[corte[0]]} > {corte[1]:g} mm"
+            titulo += f" · section: removed {EJES[corte[0]]} > {corte[1]:g} mm"
         dibujar(cs, titulo, destino, limites, arriba, corte, zonas_a(G, m, junta, ang))
         print(destino)
     return 0

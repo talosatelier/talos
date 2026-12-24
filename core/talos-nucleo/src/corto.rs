@@ -16,14 +16,14 @@ fn guardado(n: &Nucleo, recibo: &Recibo) -> Option<Value> {
     if serde_json::from_slice::<Recibo>(&bytes).ok()? != *recibo {
         return None;
     }
-    Some(json!({ "ruta": ruta.to_str()?, "sha256": sha256_hex(&bytes), "bytes": bytes.len() }))
+    Some(json!({ "path": ruta.to_str()?, "sha256": sha256_hex(&bytes), "bytes": bytes.len() }))
 }
 
 fn a_json(recibo: &Recibo) -> Value {
-    serde_json::to_value(recibo).expect("un recibo siempre se pasa a JSON")
+    serde_json::to_value(recibo).expect("a receipt always converts to JSON")
 }
 
-/// `talos-recibo-corto/1`. Si no se puede decir dónde está el entero, va el entero.
+/// `talos-short-receipt/1`. Si no se puede decir dónde está el entero, va el entero.
 pub fn en_corto(n: &Nucleo, cat: &Catalogo, recibo: &Recibo) -> Value {
     let entero = a_json(recibo);
     match guardado(n, recibo) {
@@ -32,23 +32,22 @@ pub fn en_corto(n: &Nucleo, cat: &Catalogo, recibo: &Recibo) -> Value {
     }
 }
 
-/// Las partes pedidas (`talos-recibo-detalle/1`), o el recibo entero si entre ellas está «todo».
+/// Las partes pedidas (`talos-receipt-detail/1`), o el recibo entero si entre ellas está «todo».
 pub fn detalle(n: &Nucleo, recibo: &Recibo, pedidas: &[String]) -> Result<Value, Respuesta> {
     let entero = a_json(recibo);
     if pedidas.iter().any(|p| p == TODO) {
         return Ok(entero);
     }
-    let partes = corto::partes(&entero, pedidas).map_err(|e| {
-        Respuesta::error("argumentos_invalidos", format!("El campo «detalle»: {e}"))
-    })?;
+    let partes = corto::partes(&entero, pedidas)
+        .map_err(|e| Respuesta::error("invalid_arguments", format!("Field `detail`: {e}")))?;
     let guardado = guardado(n, recibo).ok_or_else(|| {
         Respuesta::error(
-            "fallo_interno",
-            "No se puede leer el recibo guardado.".to_string(),
+            "internal_failure",
+            "The stored receipt cannot be read.".to_string(),
         )
     })?;
     Ok(
-        json!({ "formato": FORMATO_DETALLE, "id_trabajo": recibo.id_trabajo, "recibo": guardado,
-               "partes": partes }),
+        json!({ "format": FORMATO_DETALLE, "job_id": recibo.id_trabajo, "receipt": guardado,
+               "selected": partes }),
     )
 }

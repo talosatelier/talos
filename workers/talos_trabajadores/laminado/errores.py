@@ -1,5 +1,5 @@
 """Errores del laminado. Cada uno lleva un mensaje llano para quien llama; la operación saca de su clase el código del
-contrato (`contracts/ordenes/se_imprime.json`)."""
+contrato (`contracts/commands/prints.json`)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class FormatoNoAdmitido(ProyectoInvalido):
 
 
 class CambioInvalido(ErrorLaminado, ValueError):
-    """Un cambio `clave=valor` que no se puede aplicar al proyecto."""
+    """Un cambio `key=value` que no se puede aplicar al proyecto."""
 
 
 class AjusteDesconocido(CambioInvalido):

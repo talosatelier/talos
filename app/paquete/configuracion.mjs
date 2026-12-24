@@ -53,7 +53,7 @@ export const DEPENDENCIAS_DEB = {
 
 /**
  * Lo que piden las ruedas de Python de los trabajadores y no traen dentro (D-145): no lo enlaza nada del paquete, pero sin
- * ello «talos preparar» acaba y las pruebas no cargan. Sacado con `readelf -d` de las de install/entorno.json; la misma
+ * ello «talos setup» acaba y las pruebas no cargan. Sacado con `readelf -d` de las de install/environment.json; la misma
  * tabla, para decirlo en un AppImage, en core/talos-instalacion/src/revisar.rs. Un Ubuntu sin escritorio no las trae.
  */
 export const DEPENDENCIAS_TRABAJADORES = ['libgl1', 'libx11-6', 'libxrender1', 'libexpat1', 'libstdc++6']
@@ -68,7 +68,7 @@ export function configuracion({ raiz, obra, servicio, iconos, licencias, program
   const version = JSON.parse(readFileSync(join(raiz, 'node_modules', 'electron', 'package.json'), 'utf8')).version
   const sumas = JSON.parse(readFileSync(join(raiz, 'node_modules', 'electron', 'checksums.json'), 'utf8'))
   const zip = `electron-v${version}-linux-x64.zip`
-  if (!sumas[zip]) throw new Error(`node_modules/electron/checksums.json no trae la huella de ${zip}`)
+  if (!sumas[zip]) throw new Error(`node_modules/electron/checksums.json does not have the fingerprint of ${zip}`)
   return {
     // Configuration.productName: el nombre que se ve (ventana, menú, nombre del fichero).
     productName: 'TALOS',
@@ -79,7 +79,7 @@ export function configuracion({ raiz, obra, servicio, iconos, licencias, program
     // empaquetada por Vite en dist/pagina; sin esto electron-builder mete las «dependencies» de package.json.
     files: ['dist/pagina/**/*', 'dist/electron/**/*', 'package.json', '!node_modules/**/*'],
     // Configuration.extraResources (FileSet from/to): el servicio, las licencias y los programas (con sus rutas tal cual:
-    // paquete.json las nombra), junto a app.asar en resources/.
+    // talos-package.json las nombra), junto a app.asar en resources/.
     extraResources: [
       { from: programa, to: '.' },
       { from: servicio, to: 'talos-ventana' },

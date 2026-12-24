@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-job/1",
+  "title": "What the worker reads (`request.json` in the job folder)",
+  "description": "The core writes it when it accepts the request and passes it to the worker as its first argument (the second is its output folder). The inputs already carry their fingerprint and size, and are read from `base_folder`, which holds the read-only copies the core measured.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "job_id", "base_folder", "command", "command_version", "inputs", "thresholds", "parameters"],
+  "properties": {
+    "format": { "const": "talos-job/1" },
+    "job_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "base_folder": {
+      "description": "Absolute folder of the copies of the inputs (`jobs/<id>/inputs`). The paths in `inputs` are relative to it.",
+      "type": "string",
+      "pattern": "^/"
+    },
+    "command": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "command_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "path", "sha256", "bytes"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "path": {
+            "type": "string",
+            "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+          },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value", "origin"],
+        "properties": {
+          "value": {},
+          "unit": { "type": "string" },
+          "origin": {
+            "enum": ["project", "gcode_header", "house_rule", "source", "measured", "proposal", "request", "derived", "tool_decision"]
+          },
+          "origin_detail": { "type": "string" },
+          "rule": { "type": "string" }
+        }
+      }
+    },
+    "parameters": { "type": "object" }
+  }
+}

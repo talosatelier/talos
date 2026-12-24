@@ -20,7 +20,7 @@ from talos_trabajadores.aguanta import junto as JU
 from talos_trabajadores.aguanta import operacion as O
 from talos_trabajadores.aguanta import ramales as RA
 from talos_trabajadores.aguanta import secciones as SE
-from talos_trabajadores.puerta.comun import _num
+from talos_trabajadores.puerta.comun import _fmt as _num
 
 from . import _comun as C
 from ._comun import PA, R
@@ -32,12 +32,12 @@ from test_parts import _pata_dos_servos as P2  # noqa: E402
 def sin_tapa() -> dict:
     """La rodilla sana con la tibia sin capas macizas arriba: falla una sección de la tibia, y maciza llegaría."""
     return PA.ficheros(PA.SANA, PA.conjunto_sano(), colocaciones={"tibia": PA.TUMBADA},
-                       ajustes={R.TIBIA: {**PA.AJUSTES, "capas_macizas_arriba": 0}})[0]
+                       ajustes={R.TIBIA: {**PA.AJUSTES, "top_solid_layers": 0}})[0]
 
 
 def brazos_con_relleno() -> dict:
     """Una tibia con relleno a la que no le basta el 100 %, y sí otro material."""
-    with mock.patch.object(PA, "MACIZA", {"perimetros": 7, "capas_macizas_arriba": 6, "capas_macizas_abajo": 6}):
+    with mock.patch.object(PA, "MACIZA", {"perimeters": 7, "top_solid_layers": 6, "bottom_solid_layers": 6}):
         return F.brazos_estrechos(10.2)[0]
 
 
@@ -163,19 +163,19 @@ class LosMismosBits(C.ConCarpeta):
                 np.testing.assert_array_equal(j._puntas(0, c, centro), np.array([[2.0, 1.0], [5.0, 1.0]]) - centro)
 
     def test_las_estaciones_escritas_una_a_una(self):
-        filas = [{"pieza": "biela «ñ»", "punto_mm": [1.0, -0.0, 1e-7], "cota": False, "concentracion": None},
-                 {"pieza": "b\n", "punto_mm": [], "concentracion": {"tipo": "agujero", "lados": [1, 2.5]}}]
+        filas = [{"part": "biela «ñ»", "point_mm": [1.0, -0.0, 1e-7], "upper_bound": False, "stress_concentration": None},
+                 {"part": "b\n", "point_mm": [], "stress_concentration": {"type": "hole", "lados": [1, 2.5]}}]
         for n in range(3):
             with O._Estaciones(self.t) as e:
                 for f in filas[:n]:
                     e.append(f)
-            bien = O._en_json({"estaciones": filas[:n]})
-            self.assertEqual((self.t / "secciones.json").read_bytes(), bien)
-            self.assertEqual(e.escrito, {"ruta": "salida/secciones.json", "sha256": hashlib.sha256(bien).hexdigest()})
+            bien = O._en_json({"stations": filas[:n]})
+            self.assertEqual((self.t / "sections.json").read_bytes(), bien)
+            self.assertEqual(e.escrito, {"path": "output/sections.json", "sha256": hashlib.sha256(bien).hexdigest()})
         with self.assertRaises(ValueError), O._Estaciones(self.t) as e:        # a medias no se publica nada
             e.append({"s_mm": math.nan})
         self.assertIsNone(e.escrito)
-        self.assertEqual(sorted(x.name for x in self.t.iterdir() if x.is_file()), ["secciones.json"])
+        self.assertEqual(sorted(x.name for x in self.t.iterdir() if x.is_file()), ["sections.json"])
 
 
 class SinRepetir(C.ConCarpeta):
@@ -213,15 +213,15 @@ class SinRepetir(C.ConCarpeta):
             return codigo(ctx, datos, arreglos)
         with mock.patch.object(O, "_codigo", espia):
             rec, _ = self.con(sin_tapa(), nombre="falla_una_seccion")
-            self.assertEqual(rec["codigo"], "seccion_no_aguanta", rec["mensaje"])
-            self.assertGreater(len({f["pieza"] for f in rec["datos"]["secciones"]}), 1)
+            self.assertEqual(rec["code"], "section_does_not_hold", rec["message"])
+            self.assertGreater(len({f["part"] for f in rec["data"]["sections"]}), 1)
             # y lo que se propone sale de su peor fila, que no es la primera
-            otra, peor = [f for f in rec["datos"]["secciones"] if f["coeficiente"] is not None]
-            self.assertLess(peor["coeficiente"], otra["coeficiente"])
-            self.assertIn(f"{_num(round(1 / peor['coeficiente'], 3))} veces menos tensión en esa sección (hoy σ = "
-                          f"{_num(round(peor['sigma_mpa'], 3))} MPa", rec["mensaje"])
+            otra, peor = [f for f in rec["data"]["sections"] if f["safety_factor"] is not None]
+            self.assertLess(peor["safety_factor"], otra["safety_factor"])
+            self.assertIn(f"{_num(round(1 / peor['safety_factor'], 3))} times less stress in that section (now σ = "
+                          f"{_num(round(peor['sigma_mpa'], 3))} MPa", rec["message"])
             rec, _ = self.con(C.sana(r=C.R.replace(PA.SANA, rebaje_r=(8.5, 13.5), rebaje_z1=7.0))[0], nombre="falla_una_union")
-            self.assertEqual(rec["codigo"], "union_no_aguanta", rec["mensaje"])
+            self.assertEqual(rec["code"], "connection_does_not_hold", rec["message"])
         self.assertEqual(vistos, [({}, {"tibia": str}), ({}, {})])
 
 
@@ -241,17 +241,17 @@ class QueSeccion(C.ConCarpeta):
 
     def test_lo_que_se_mide_antes_no_cambia_lo_que_se_propone(self):
         (suelto, pocas), (con_todo, todas) = self.con_memoria(False), self.con_memoria(True)
-        self.assertEqual(suelto["codigo"], "seccion_no_aguanta", suelto["mensaje"])
-        self.assertIn("en PETG: coeficiente", suelto["mensaje"])            # el 100 %, que va antes, se ha descartado
-        self.assertEqual((suelto["mensaje"], json.dumps(suelto["datos"])), (con_todo["mensaje"], json.dumps(con_todo["datos"])))
+        self.assertEqual(suelto["code"], "section_does_not_hold", suelto["message"])
+        self.assertIn("in PETG: safety factor", suelto["message"])            # el 100 %, que va antes, se ha descartado
+        self.assertEqual((suelto["message"], json.dumps(suelto["data"])), (con_todo["message"], json.dumps(con_todo["data"])))
         self.assertLess(pocas, todas)
 
     def test_si_lo_que_se_mide_depende_de_lo_ya_medido_se_mira_todo_y_en_el_mismo_orden(self):
         """Dos casos y tres cambios. El primero ya no llega sin los cambios de forma; el segundo, con ellos, en el primer caso;
         el tercero llega. Sin depender, lo que no hace falta no se mide."""
         def fila():
-            return {"concentracion": None, "cascara": False, "nz": 0.5, "sigma_mpa": 1.0, "tau_mpa": 0.0, "adm_tau": 9.0,
-                    "coef": 0.1, "cota": False, "si": None, "s_mm": 0.0}
+            return {"stress_concentration": None, "shell": False, "nz": 0.5, "sigma_mpa": 1.0, "tau_mpa": 0.0, "allowable_tau": 9.0,
+                    "factor": 0.1, "upper_bound": False, "si": None, "s_mm": 0.0}
         propio = mock.Mock(clave="PLA", traccion=lambda nz: 0.5)
         otros = [mock.Mock(clave=c, traccion=lambda nz, x=x: x, cortante_capas=9.0) for c, x in (("PETG", 2.0), ("ABS", 3.0))]
         props = {c: (mock.Mock(factor=1.0, id=c), [fila()]) for c in "ab"}
@@ -264,26 +264,26 @@ class QueSeccion(C.ConCarpeta):
                     return not depende
 
                 def mirar(self, filas, minimo):
-                    adm = filas[0]["adm"]
+                    adm = filas[0]["allowable"]
                     miradas.append(adm)
-                    return [{**filas[0], "coef": 0.6 if adm < 3 else 1.5}], []
+                    return [{**filas[0], "factor": 0.6 if adm < 3 else 1.5}], []
             ctx = mock.Mock(piezas={"p": mock.Mock(material=propio)}, junto={"p": Falso()}, zonas=[],
                             materiales={m.clave: m for m in (propio, *otros)})
-            return O._que_seccion(ctx, "p", props, 1.0, {"coeficiente": 0.1}), miradas
-        self.assertEqual(con(False), ("p en ABS: coeficiente 1,5", [2.0, 3.0, 3.0]))
-        self.assertEqual(con(True), ("p en ABS: coeficiente 1,5", [0.5, 0.5, 2.0, 2.0, 3.0, 3.0]))
+            return O._que_seccion(ctx, "p", props, 1.0, {"safety_factor": 0.1}), miradas
+        self.assertEqual(con(False), ("p in ABS: safety factor 1.5", [2.0, 3.0, 3.0]))
+        self.assertEqual(con(True), ("p in ABS: safety factor 1.5", [0.5, 0.5, 2.0, 2.0, 3.0, 3.0]))
 
     def test_con_dos_piezas_empatadas_manda_la_primera_y_se_dice_que_la_arregla(self):
         """Un robot simétrico: el mismo coeficiente, a millonésimas, en las dos patas."""
         lanzar, fila = self.t / "lanzar", O._fila_seccion
-        self.dejar(P2.ficheros("aguanta"), lanzar)
+        self.dejar(P2.ficheros("holds"), lanzar)
         entradas, extra = C.entradas_de(P2.PETICION_AGUANTA)
-        with mock.patch.object(O, "_fila_seccion", lambda *a: {**fila(*a), "coeficiente": 0.05}):
-            rec, _, _ = self.correr(entradas, {**extra, "paso_seccion_mm": 5}, lanzar=lanzar)
-        self.assertEqual({f["pieza"] for f in rec["datos"]["secciones"] if f["coeficiente"]}, {"muslo", "tibia"})
-        self.assertEqual(rec["codigo"], "seccion_no_aguanta")
-        self.assertIn("La pieza muslo no aguanta", rec["mensaje"])
-        self.assertIn("Aguantaría con 20 veces menos tensión en esa sección", rec["mensaje"])
+        with mock.patch.object(O, "_fila_seccion", lambda *a: {**fila(*a), "safety_factor": 0.05}):
+            rec, _, _ = self.correr(entradas, {**extra, "section_step_mm": 5}, lanzar=lanzar)
+        self.assertEqual({f["part"] for f in rec["data"]["sections"] if f["safety_factor"]}, {"muslo", "tibia"})
+        self.assertEqual(rec["code"], "section_does_not_hold")
+        self.assertIn("Part muslo does not hold", rec["message"])
+        self.assertIn("It would hold with 20 times less stress in that section", rec["message"])
 
     def test_depende_de_lo_medido_si_no_caben_o_si_dos_direcciones_casi_iguales_se_guardan_juntas(self):
         def junto(*normales):

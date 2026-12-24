@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `mallas/pieza.stl` y, en
-`recibos/pieza.se_imprime.json`, el recibo sintético de `se_imprime` de esa malla (`_solido.recibo_sintetico`) con la
+"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `meshes/pieza.stl` y, en
+`receipts/pieza.prints.json`, el recibo sintético de `se_imprime` de esa malla (`_solido.recibo_sintetico`) con la
 pieza pesando el doble que el cubo macizo: 2 × 8 cm³ × 1,26 g/cm³ (la densidad del recibo sintético).
 
-Uso: python test_parts/solido_cubo_20_recibo_gordo.py --salida DIR"""
+Uso: python test_parts/solido_cubo_20_recibo_gordo.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ DENSIDAD = 1.26                          # g/cm³, la del recibo sintético (med
 GRAMOS = 2 * 8 * DENSIDAD
 
 FICHA = {
-    "nombre": "solido_cubo_20_recibo_gordo",
-    "que_prueba": "Un recibo de impresión cuya pieza pesa el doble que el cubo macizo: no da masa.",
-    "cotas": {"lado_mm": 20.0, "gramos_pieza": GRAMOS, "gramos_macizo": 8 * DENSIDAD},
-    "caso": "laminado-pesa-mas-que-macizo",
+    "name": "solido_cubo_20_recibo_gordo",
+    "what_it_tests": "A print receipt whose part weighs twice as much as the solid cube: it gives no mass.",
+    "upper_bounds": {"lado_mm": 20.0, "part_g": GRAMOS, "gramos_macizo": 8 * DENSIDAD},
+    "case": "laminado-pesa-mas-que-macizo",
 }
 
 

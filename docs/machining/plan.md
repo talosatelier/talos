@@ -18,14 +18,14 @@ cutting values are **indicative starting values to adjust on your machine**, and
 |---|---|---|
 | **A. Own planner and 2.5D engine in the Python workers; CAMotics and FreeCAD as optional external programs** (chosen) | Works after installing TALOS, with nothing else; the same geometry kernel (OCCT) and mesh library (manifold3d) that are already in; every step can be explained, because we decide it; MIT | We write and test the toolpaths ourselves; free-form surfaces only with ball-nose raster passes |
 | B. FreeCAD CAM does everything | Mature toolpaths | ~1 GB more to install, API that changes between versions, minutes instead of seconds, and FreeCAD does not choose operations or tools: the planner is still ours |
-| C. FastAPI + a web page of its own, as in the first proposal | Common stack | TALOS already has an Electron app, a Rust service and Python programs launched per request (`generar`, `exportar`); a second server would duplicate keys, lifecycle and packaging |
+| C. FastAPI + a web page of its own, as in the first proposal | Common stack | TALOS already has an Electron app, a Rust service and Python programs launched per request (`talos_trabajadores.generar`, `talos_trabajadores.exportar`); a second server would duplicate keys, lifecycle and packaging |
 
 ## Pieces
 
 ```
 app/src/machining/…            pages, viewer, texts
 app/electron/machining*.ts     launches the program, validates what the page asks, serves files, PDF
-        │  python -m talos_trabajadores.machining  (one JSON line per phase, like `exportar`)
+        │  python -m talos_trabajadores.machining  (one JSON line per phase, like the exporter)
 workers/talos_trabajadores/machining/
   model.py        the shapes that pass between modules (this is the contract; schemas in contracts/)
   part.py         where the solid comes from: assembly part, library part with its parameters, imported STEP/DXF

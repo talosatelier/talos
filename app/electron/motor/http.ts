@@ -53,12 +53,12 @@ export const REINTENTOS = 3
 /** Lo más que se espera entre dos intentos aunque el proveedor pida más. */
 export const ESPERA_MAX_MS = 60_000
 /** Sin nada del proveedor en este tiempo (ni un `ping`), la llamada se da por cortada. */
-export const PLAZO_INACTIVO_MS = Number(process.env.TALOS_MOTOR_PLAZO_INACTIVO_MS) || 300_000
+export const PLAZO_INACTIVO_MS = Number(process.env.TALOS_ENGINE_IDLE_TIMEOUT_MS) || 300_000
 /** De un error del proveedor se lee como mucho esto, y durante este tiempo: solo se enseñan unas letras. */
 export const MAX_CUERPO_ERROR = 20_000
 const PLAZO_ERROR_MS = 10_000
 /** Base de la espera entre intentos: 1×, 2×, 4×. */
-const ESPERA_BASE_MS = Number(process.env.TALOS_MOTOR_ESPERA_BASE_MS) || 2000
+const ESPERA_BASE_MS = Number(process.env.TALOS_ENGINE_BASE_WAIT_MS) || 2000
 
 export const esperaDeIntento = (intento: number, pedida: number | null): number =>
   Math.min(ESPERA_MAX_MS, pedida ?? ESPERA_BASE_MS * 2 ** (intento - 1))
@@ -177,14 +177,14 @@ export async function enviar(p: Peticion): Promise<Response> {
   try {
     r = await fetch(p.url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'talos-motor/1', ...p.cabeceras }, body: JSON.stringify(p.cuerpo), signal: p.senal, redirect: 'error' })
   } catch (e) {
-    if (p.senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+    if (p.senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
     const causa = (e as Error).cause instanceof Error ? ((e as Error).cause as Error).message : (e as Error).message
     if (/redirect/i.test(causa)) throw new ErrorProveedor('peticion', tr('motor.http.redirige'))
     throw new ErrorProveedor('reintentable', tr('motor.http.noLlega', { causa }))
   }
   if (r.ok) return r
   const cuerpo = await leerCuerpoDeError(r, p.senal, p.plazoErrorMs ?? PLAZO_ERROR_MS)
-  if (p.senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+  if (p.senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
   const texto = textoDeError(cuerpo.texto, p.clave, cuerpo.cortado)
   if (r.status === 401 || r.status === 403) throw new ErrorProveedor('clave', tr('motor.http.clave', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status })
   if (REINTENTABLES.has(r.status)) throw new ErrorProveedor('reintentable', tr('motor.http.ahoraNo', { estado: r.status, texto: texto ? `: ${texto}` : '' }), { estado: r.status, esperaMs: leerRetryAfter(r.headers.get('retry-after')) })
@@ -226,10 +226,10 @@ export async function* leerSSE(r: Response, senal: AbortSignal, alCortar: (por: 
       try {
         trozo = await lector.read()
       } catch (e) {
-        if (senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+        if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
         throw alCortar(tr('motor.http.cortada', { error: (e as Error).message }))
       }
-      if (senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+      if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
       if (porInactivo) throw alCortar(tr('motor.http.inactivo', { s: Math.round(PLAZO_INACTIVO_MS / 1000) }))
       if (trozo.done) break
       armar()
@@ -256,7 +256,7 @@ export async function* leerSSE(r: Response, senal: AbortSignal, alCortar: (por: 
       }
       if (resto.length > 64 * 1024 * 1024) throw alCortar(tr('motor.http.lineaGrande'))
     }
-    if (senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+    if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
     if (datos.length > 0) yield { evento: evento || 'message', datos: datos.join('\n') }
   } finally {
     if (inactivo) clearTimeout(inactivo)
@@ -271,9 +271,9 @@ export function leerArgumentos(t: string): { entrada: Record<string, unknown> } 
   try {
     v = JSON.parse(t)
   } catch (e) {
-    return { malformada: `los argumentos no son JSON válido (${(e as Error).message.slice(0, 120)})` }
+    return { malformada: `the arguments are not valid JSON (${(e as Error).message.slice(0, 120)})` }
   }
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { malformada: 'los argumentos no son un objeto JSON' }
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return { malformada: 'the arguments are not a JSON object' }
   return { entrada: v as Record<string, unknown> }
 }
 

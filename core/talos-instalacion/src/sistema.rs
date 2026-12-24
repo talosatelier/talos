@@ -71,7 +71,7 @@ pub fn en_uso(dir: &Path) -> Vec<(u32, PathBuf)> {
         .collect()
 }
 
-/// Si este proceso muere, el hijo también: un `talos preparar` matado no deja nada escribiendo por detrás.
+/// Si este proceso muere, el hijo también: un `talos setup` matado no deja nada escribiendo por detrás.
 pub fn morir_conmigo(c: &mut Command) -> &mut Command {
     // SAFETY: entre `fork` y `exec` solo se llama a `prctl`, que es segura ahí.
     unsafe {
@@ -97,7 +97,7 @@ pub fn correr(c: &mut Command, tope: Duration) -> Result<Dicho, String> {
             .stderr(Stdio::piped()),
     )
     .spawn()
-    .map_err(|e| format!("{nombre} no arranca: {e}"))?;
+    .map_err(|e| format!("{nombre} does not start: {e}"))?;
     let leer = |f: Option<Box<dyn std::io::Read + Send>>| {
         std::thread::spawn(move || {
             let mut b = Vec::new();
@@ -123,7 +123,7 @@ pub fn correr(c: &mut Command, tope: Duration) -> Result<Dicho, String> {
             _ => {
                 let _ = hijo.kill();
                 let _ = hijo.wait();
-                return Err(format!("{nombre} no ha acabado en {} s", tope.as_secs()));
+                return Err(format!("{nombre} did not finish in {} s", tope.as_secs()));
             }
         }
     }

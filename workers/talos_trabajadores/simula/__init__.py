@@ -1,6 +1,6 @@
-"""La orden «simula» (contracts/ordenes/simula.json): del conjunto (`talos-conjunto/1`) al MJCF de MuJoCo con las
+"""La orden «simula» (contracts/commands/simulate.json): del conjunto (`talos-assembly/1`) al MJCF de MuJoCo con las
 masas de los recibos de `medir`, las fichas y los tornillos; el par que pide cada junta para sostener cada postura
-quieta (`mj_inverse`) frente al par de bloqueo de su actuador; y el fichero de cargas (`talos-cargas/1`) con lo que
+quieta (`mj_inverse`) frente al par de bloqueo de su actuador; y el fichero de cargas (`talos-loads/1`) con lo que
 pasa por cada corte entre cuerpos, para `aguanta`.
 
 Módulos: `operacion` (`simula`: petición del trabajador → recibo), `peticion`, `masas` (cada masa con su centro, su

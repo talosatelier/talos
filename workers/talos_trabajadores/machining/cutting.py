@@ -72,7 +72,7 @@ def notice(code: str, level: str, en: str, es: str, at=None, **v) -> Notice:
 def fail(code: str, en: str, es: str, **v) -> Fallo:
     """With both languages, as `part.fail`, but without loading CadQuery."""
     t = text(en, es, **v)
-    e = (PeticionMala if code == "peticion_mala" else Fallo)(code, t.es)
+    e = (PeticionMala if code == "bad_request" else Fallo)(code, t.en)
     e.text = t
     return e
 
@@ -329,13 +329,13 @@ def parameters(kind: str, tool: Tool, material: str, machine: Machine, mode: str
 def checked(overrides: dict, editable: dict) -> dict:
     for name, v in overrides.items():
         if name not in editable:
-            raise fail("peticion_mala", "One of the values changed is not of this step.",
+            raise fail("bad_request", "One of the values changed is not of this step.",
                        "Uno de los valores cambiados no es de este paso.")
         e, (en, es) = editable[name], NAME[name]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise fail("peticion_mala", en + ": a number is needed.", es + ": hace falta un número.")
+            raise fail("bad_request", en + ": a number is needed.", es + ": hace falta un número.")
         if not e["min"] - 1e-9 <= v <= e["max"] + 1e-9:
-            raise fail("peticion_mala", en + ": from {lo} to {hi}.", es + ": de {lo} a {hi}.", lo=e["min"], hi=e["max"])
+            raise fail("bad_request", en + ": from {lo} to {hi}.", es + ": de {lo} a {hi}.", lo=e["min"], hi=e["max"])
     return dict(overrides)
 
 

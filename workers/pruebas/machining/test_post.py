@@ -121,7 +121,7 @@ class Mode(unittest.TestCase):
         for c in ("grbl", "grblhal", "fluidnc"):
             with self.subTest(c), self.assertRaises(PeticionMala) as e:
                 P.mode(machine(c), "m6")
-            self.assertEqual(e.exception.codigo, "peticion_mala")
+            self.assertEqual(e.exception.codigo, "bad_request")
             self.assertTrue(e.exception.text.en)
 
 

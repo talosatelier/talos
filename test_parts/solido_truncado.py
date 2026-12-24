@@ -2,7 +2,7 @@
 """Probeta de medir: la primera mitad de los bytes del STEP de `solido_cubo_20` en `pieza.step` (empieza como un STEP
 y acaba a medias, sin END-ISO-10303-21).
 
-Uso: python test_parts/solido_truncado.py --salida DIR"""
+Uso: python test_parts/solido_truncado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 FRACCION = 0.5
 
 FICHA = {
-    "nombre": "solido_truncado",
-    "que_prueba": "Un STEP cortado a medias: no se lee como sólido.",
-    "cotas": {"lado_mm": 20.0, "fraccion_de_bytes": FRACCION},
-    "caso": "step-truncado",
+    "name": "solido_truncado",
+    "what_it_tests": "A STEP cut halfway: it does not read as a solid.",
+    "upper_bounds": {"lado_mm": 20.0, "fraccion_de_bytes": FRACCION},
+    "case": "step-truncado",
 }
 
 

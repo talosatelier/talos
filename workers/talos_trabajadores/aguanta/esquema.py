@@ -1,5 +1,5 @@
 """Validar un JSON contra un esquema de contracts/ sin jsonschema (solo está en el entorno de pruebas): el subconjunto
-de JSON Schema 2020-12 que usan `cargas.schema.json` y `materiales.schema.json` (type, const, enum, required,
+de JSON Schema 2020-12 que usan `loads.schema.json` y `materials.schema.json` (type, const, enum, required,
 properties, additionalProperties, items, minItems, maxItems, minProperties, minLength, pattern, minimum,
 exclusiveMinimum, anyOf y $ref locales). Una palabra clave que no conoce → ValueError (así un esquema nuevo no se
 valida a medias). Las pruebas lo comparan con jsonschema sobre los dos esquemas y sus mutaciones."""
@@ -39,20 +39,20 @@ def _tipo(v, t: str) -> bool:
         return abs(v) <= sys.float_info.max                        # math.isfinite fails with a huge int
     if t == "integer":
         return isinstance(v, int) or (math.isfinite(v) and float(v).is_integer())
-    raise ValueError(f"tipo de esquema desconocido: {t}")
+    raise ValueError(f"unknown schema type: {t}")
 
 
 def errores(v, esquema: dict, raiz: dict | None = None, donde: str = "") -> list:
     """Lista de errores («donde: motivo»), vacía si `v` cumple `esquema`."""
     raiz = esquema if raiz is None else raiz
-    sitio = donde or "(raíz)"
+    sitio = donde or "(root)"
     desconocidas = set(esquema) - CONOCIDAS - IGNORADAS
     if desconocidas:
-        raise ValueError(f"palabras clave de esquema sin validar: {sorted(desconocidas)}")
+        raise ValueError(f"schema keywords not validated: {sorted(desconocidas)}")
     if "$ref" in esquema:
         ref = esquema["$ref"]
         if not ref.startswith("#/"):
-            raise ValueError(f"$ref no local: {ref}")
+            raise ValueError(f"$ref is not local: {ref}")
         destino = raiz
         for parte in ref[2:].split("/"):
             destino = destino[parte]
@@ -61,40 +61,40 @@ def errores(v, esquema: dict, raiz: dict | None = None, donde: str = "") -> list
             return out
     if "anyOf" in esquema:
         if not any(not errores(v, s, raiz, donde) for s in esquema["anyOf"]):
-            return [f"{sitio}: no cumple ninguna de las opciones"]
+            return [f"{sitio}: it matches none of the options"]
     if "type" in esquema:
         tipos = esquema["type"] if isinstance(esquema["type"], list) else [esquema["type"]]
         if not any(_tipo(v, t) for t in tipos):
-            return [f"{sitio}: tiene que ser {' o '.join(tipos)}"]
+            return [f"{sitio}: it has to be {' or '.join(tipos)}"]
     if "const" in esquema and not _igual(v, esquema["const"]):
-        return [f"{sitio}: tiene que valer {esquema['const']!r}"]
+        return [f"{sitio}: it has to be {esquema['const']!r}"]
     if "enum" in esquema and not any(_igual(v, x) for x in esquema["enum"]):
-        return [f"{sitio}: tiene que ser uno de {esquema['enum']!r}"]
+        return [f"{sitio}: it has to be one of {esquema['enum']!r}"]
     out = []
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         if "minimum" in esquema and v < esquema["minimum"]:
-            out.append(f"{sitio}: tiene que ser ≥ {esquema['minimum']}")
+            out.append(f"{sitio}: it has to be ≥ {esquema['minimum']}")
         if "exclusiveMinimum" in esquema and v <= esquema["exclusiveMinimum"]:
-            out.append(f"{sitio}: tiene que ser > {esquema['exclusiveMinimum']}")
+            out.append(f"{sitio}: it has to be > {esquema['exclusiveMinimum']}")
     if isinstance(v, str):
         if "minLength" in esquema and len(v) < esquema["minLength"]:
-            out.append(f"{sitio}: vacío")
+            out.append(f"{sitio}: it is empty")
         if "pattern" in esquema and not re.search(esquema["pattern"], v):
-            out.append(f"{sitio}: no cumple el patrón {esquema['pattern']}")
+            out.append(f"{sitio}: it does not match the pattern {esquema['pattern']}")
     if isinstance(v, list):
         if "minItems" in esquema and len(v) < esquema["minItems"]:
-            out.append(f"{sitio}: tiene que tener al menos {esquema['minItems']} elementos")
+            out.append(f"{sitio}: too few items (at least {esquema['minItems']})")
         if "maxItems" in esquema and len(v) > esquema["maxItems"]:
-            out.append(f"{sitio}: tiene que tener como mucho {esquema['maxItems']} elementos")
+            out.append(f"{sitio}: too many items (at most {esquema['maxItems']})")
         if "items" in esquema:
             for i, x in enumerate(v):
                 out += errores(x, esquema["items"], raiz, f"{donde}[{i}]")
     if isinstance(v, dict):
         for k in esquema.get("required", []):
             if k not in v:
-                out.append(f"{sitio}: falta «{k}»")
+                out.append(f"{sitio}: “{k}” is missing")
         if "minProperties" in esquema and len(v) < esquema["minProperties"]:
-            out.append(f"{sitio}: tiene que tener al menos {esquema['minProperties']} claves")
+            out.append(f"{sitio}: too few keys (at least {esquema['minProperties']})")
         props = esquema.get("properties", {})
         extra = esquema.get("additionalProperties", True)
         for k, x in v.items():
@@ -102,7 +102,7 @@ def errores(v, esquema: dict, raiz: dict | None = None, donde: str = "") -> list
             if k in props:
                 out += errores(x, props[k], raiz, sub)
             elif extra is False:
-                out.append(f"{sitio}: clave no admitida «{k}»")
+                out.append(f"{sitio}: key not allowed: “{k}”")
             elif isinstance(extra, dict):
                 out += errores(x, extra, raiz, sub)
     return out

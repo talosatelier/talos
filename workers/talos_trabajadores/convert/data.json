@@ -1,0 +1,4817 @@
+{
+ "about": "The names TALOS had in Spanish, until TALOS 0.1.0-beta, and the ones it has now: {kind: {Spanish: [[English, [contract#path where it is that one]]]}}. The places are only given when one Spanish name has several English ones. `schemas` and `commands`: the contracts as they were then, without their descriptions. `servo_ids`: the names inside the servo's datasheet. What `talos convert` reads, and the only table of names of the repository.",
+ "schemas": {
+  "conjunto": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "formato",
+    "nombre",
+    "piezas"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-conjunto/1"
+    },
+    "nombre": {
+     "type": "string",
+     "minLength": 1
+    },
+    "nota": {
+     "type": "string"
+    },
+    "base": {
+     "$ref": "#/$defs/id"
+    },
+    "gravedad": {
+     "$ref": "#/$defs/vec3"
+    },
+    "piezas": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/pieza"
+     }
+    },
+    "componentes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/componente"
+     }
+    },
+    "uniones": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/union"
+     }
+    },
+    "juntas": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/junta"
+     }
+    },
+    "holguras": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/holgura"
+     }
+    },
+    "montaje": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/paso"
+     }
+    },
+    "cargas": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/carga"
+     }
+    }
+   },
+   "$defs": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "ruta": {
+     "type": "string",
+     "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+    },
+    "vec3": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "colocacion": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "posicion_mm"
+     ],
+     "properties": {
+      "posicion_mm": {
+       "$ref": "#/$defs/vec3"
+      },
+      "giro": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "eje",
+        "grados"
+       ],
+       "properties": {
+        "eje": {
+         "$ref": "#/$defs/vec3"
+        },
+        "grados": {
+         "type": "number"
+        }
+       }
+      }
+     }
+    },
+    "pieza": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "solido",
+      "colocacion"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "solido": {
+       "$ref": "#/$defs/ruta"
+      },
+      "colocacion": {
+       "$ref": "#/$defs/colocacion"
+      }
+     }
+    },
+    "componente": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "ficha",
+      "colocacion"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "ficha": {
+       "$ref": "#/$defs/ruta"
+      },
+      "colocacion": {
+       "$ref": "#/$defs/colocacion"
+      }
+     }
+    },
+    "union": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "tipo",
+      "une",
+      "tornillo",
+      "posicion_mm",
+      "eje"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "tipo": {
+       "enum": [
+        "tornillo"
+       ]
+      },
+      "une": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/id"
+       },
+       "minItems": 2
+      },
+      "fijacion": {
+       "$ref": "#/$defs/id"
+      },
+      "tornillo": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "designacion",
+        "rosca_en"
+       ],
+       "properties": {
+        "designacion": {
+         "type": "string",
+         "minLength": 1
+        },
+        "cabeza": {
+         "enum": [
+          "cilindrica",
+          "alomada",
+          "avellanada"
+         ]
+        },
+        "rosca_en": {
+         "enum": [
+          "plastico",
+          "metal",
+          "inserto",
+          "tuerca"
+         ]
+        },
+        "masa_g": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       }
+      },
+      "posicion_mm": {
+       "$ref": "#/$defs/vec3"
+      },
+      "eje": {
+       "$ref": "#/$defs/vec3"
+      }
+     }
+    },
+    "junta": {
+     "type": "object",
+     "additionalProperties": false,
+     "dependentRequired": {
+      "actuador_cuerpo_en": [
+       "actuador"
+      ]
+     },
+     "required": [
+      "id",
+      "tipo",
+      "padre",
+      "hijo",
+      "eje",
+      "limites_grados"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "tipo": {
+       "enum": [
+        "giro"
+       ]
+      },
+      "padre": {
+       "$ref": "#/$defs/id"
+      },
+      "hijo": {
+       "$ref": "#/$defs/id"
+      },
+      "eje": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "punto_mm",
+        "direccion"
+       ],
+       "properties": {
+        "punto_mm": {
+         "$ref": "#/$defs/vec3"
+        },
+        "direccion": {
+         "$ref": "#/$defs/vec3"
+        }
+       }
+      },
+      "limites_grados": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "actuador": {
+       "$ref": "#/$defs/id"
+      },
+      "actuador_cuerpo_en": {
+       "enum": [
+        "padre",
+        "hijo"
+       ]
+      },
+      "origen": {
+       "type": "string"
+      }
+     }
+    },
+    "holgura": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "nombre",
+      "entre",
+      "minimo_mm",
+      "origen"
+     ],
+     "properties": {
+      "nombre": {
+       "$ref": "#/$defs/id"
+      },
+      "entre": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/id"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "minimo_mm": {
+       "type": "number",
+       "minimum": 0
+      },
+      "origen": {
+       "enum": [
+        "proyecto",
+        "cabecera_gcode",
+        "regla_de_ale",
+        "fuente",
+        "medido",
+        "propuesta",
+        "peticion",
+        "derivado",
+        "decision_herramienta"
+       ]
+      },
+      "detalle_origen": {
+       "type": "string"
+      }
+     }
+    },
+    "paso": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "paso",
+      "mueve",
+      "direccion",
+      "recorrido_mm"
+     ],
+     "properties": {
+      "paso": {
+       "$ref": "#/$defs/id"
+      },
+      "mueve": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/id"
+       },
+       "minItems": 1
+      },
+      "direccion": {
+       "$ref": "#/$defs/vec3"
+      },
+      "recorrido_mm": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "carga": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "masa_g",
+      "en",
+      "posicion_mm"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "masa_g": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "en": {
+       "$ref": "#/$defs/id"
+      },
+      "posicion_mm": {
+       "$ref": "#/$defs/vec3"
+      }
+     }
+    }
+   }
+  },
+  "ficha": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "formato",
+    "nombre",
+    "fabricante",
+    "tipo",
+    "fuentes",
+    "masa_g",
+    "caja_mm",
+    "formas",
+    "fijaciones"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-ficha/1"
+    },
+    "nombre": {
+     "type": "string",
+     "minLength": 1
+    },
+    "fabricante": {
+     "type": "string",
+     "minLength": 1
+    },
+    "tipo": {
+     "enum": [
+      "actuador",
+      "pasivo"
+     ]
+    },
+    "nota": {
+     "type": "string"
+    },
+    "fuentes": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/fuente"
+     }
+    },
+    "masa_g": {
+     "$ref": "#/$defs/positivo"
+    },
+    "centro_de_masas_mm": {
+     "$ref": "#/$defs/punto"
+    },
+    "caja_mm": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "x",
+      "y",
+      "z"
+     ],
+     "properties": {
+      "x": {
+       "$ref": "#/$defs/positivo"
+      },
+      "y": {
+       "$ref": "#/$defs/positivo"
+      },
+      "z": {
+       "$ref": "#/$defs/positivo"
+      }
+     }
+    },
+    "formas": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/forma"
+     }
+    },
+    "temperatura_c": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "min",
+      "max"
+     ],
+     "properties": {
+      "min": {
+       "$ref": "#/$defs/numero"
+      },
+      "max": {
+       "$ref": "#/$defs/numero"
+      }
+     }
+    },
+    "material_carcasa": {
+     "$ref": "#/$defs/texto"
+    },
+    "fijaciones": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/fijacion"
+     }
+    },
+    "zonas": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/zona"
+     }
+    },
+    "actuador": {
+     "$ref": "#/$defs/actuador"
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "tipo": {
+        "const": "actuador"
+       }
+      },
+      "required": [
+       "tipo"
+      ]
+     },
+     "then": {
+      "required": [
+       "actuador"
+      ]
+     }
+    }
+   ],
+   "$defs": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "vec3": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "fuente": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "titulo",
+      "url",
+      "leida"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "titulo": {
+       "type": "string",
+       "minLength": 1
+      },
+      "url": {
+       "type": "string",
+       "pattern": "^https://"
+      },
+      "leida": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "pattern": "^[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|[12][0-9]))$"
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      },
+      "nota": {
+       "type": "string"
+      }
+     }
+    },
+    "numero": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "valor",
+      "estado"
+     ],
+     "properties": {
+      "valor": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "medido",
+        "supuesto",
+        "no_publicado",
+        "sin_leer"
+       ]
+      },
+      "fuente": {
+       "$ref": "#/$defs/id"
+      },
+      "nota": {
+       "type": "string"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "fuente"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "fuente"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "medido"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "supuesto"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "enum": [
+           "no_publicado",
+           "sin_leer"
+          ]
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "properties": {
+         "valor": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "positivo": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "valor",
+      "estado"
+     ],
+     "properties": {
+      "valor": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "exclusiveMinimum": 0
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "medido",
+        "supuesto",
+        "no_publicado",
+        "sin_leer"
+       ]
+      },
+      "fuente": {
+       "$ref": "#/$defs/id"
+      },
+      "nota": {
+       "type": "string"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "fuente"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "fuente"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "medido"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "supuesto"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "enum": [
+           "no_publicado",
+           "sin_leer"
+          ]
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "properties": {
+         "valor": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "punto": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "valor",
+      "estado"
+     ],
+     "properties": {
+      "valor": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "number"
+         },
+         "minItems": 3,
+         "maxItems": 3
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "medido",
+        "supuesto",
+        "no_publicado",
+        "sin_leer"
+       ]
+      },
+      "fuente": {
+       "$ref": "#/$defs/id"
+      },
+      "nota": {
+       "type": "string"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "fuente"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "fuente"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "medido"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "supuesto"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "enum": [
+           "no_publicado",
+           "sin_leer"
+          ]
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "properties": {
+         "valor": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "texto": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "valor",
+      "estado"
+     ],
+     "properties": {
+      "valor": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "medido",
+        "supuesto",
+        "no_publicado",
+        "sin_leer"
+       ]
+      },
+      "fuente": {
+       "$ref": "#/$defs/id"
+      },
+      "nota": {
+       "type": "string"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "fuente"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "fuente"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "medido"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "supuesto"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ],
+        "properties": {
+         "valor": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "enum": [
+           "no_publicado",
+           "sin_leer"
+          ]
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "properties": {
+         "valor": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    },
+    "parte": {
+     "enum": [
+      "cuerpo",
+      "salida",
+      "apoyo"
+     ]
+    },
+    "forma": {
+     "type": "object",
+     "required": [
+      "tipo",
+      "parte",
+      "estado"
+     ],
+     "oneOf": [
+      {
+       "additionalProperties": false,
+       "required": [
+        "min",
+        "max"
+       ],
+       "properties": {
+        "tipo": {
+         "const": "caja"
+        },
+        "parte": {
+         "$ref": "#/$defs/parte"
+        },
+        "min": {
+         "$ref": "#/$defs/vec3"
+        },
+        "max": {
+         "$ref": "#/$defs/vec3"
+        },
+        "estado": {
+         "enum": [
+          "fuente",
+          "medido",
+          "supuesto"
+         ]
+        },
+        "fuente": {
+         "$ref": "#/$defs/id"
+        },
+        "nota": {
+         "type": "string"
+        }
+       }
+      },
+      {
+       "additionalProperties": false,
+       "required": [
+        "centro",
+        "eje",
+        "radio",
+        "largo"
+       ],
+       "properties": {
+        "tipo": {
+         "const": "cilindro"
+        },
+        "parte": {
+         "$ref": "#/$defs/parte"
+        },
+        "centro": {
+         "$ref": "#/$defs/vec3"
+        },
+        "eje": {
+         "$ref": "#/$defs/vec3"
+        },
+        "radio": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "largo": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "estado": {
+         "enum": [
+          "fuente",
+          "medido",
+          "supuesto"
+         ]
+        },
+        "fuente": {
+         "$ref": "#/$defs/id"
+        },
+        "nota": {
+         "type": "string"
+        }
+       }
+      }
+     ]
+    },
+    "fijacion": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "en",
+      "posicion_mm",
+      "eje",
+      "rosca"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "en": {
+       "$ref": "#/$defs/parte"
+      },
+      "posicion_mm": {
+       "$ref": "#/$defs/punto"
+      },
+      "eje": {
+       "$ref": "#/$defs/vec3"
+      },
+      "rosca": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "tipo",
+        "designacion",
+        "profundidad_util_mm"
+       ],
+       "properties": {
+        "tipo": {
+         "enum": [
+          "forma_rosca_en_plastico",
+          "metrica",
+          "paso"
+         ]
+        },
+        "designacion": {
+         "$ref": "#/$defs/texto"
+        },
+        "profundidad_util_mm": {
+         "$ref": "#/$defs/positivo"
+        },
+        "diametro_agujero_mm": {
+         "$ref": "#/$defs/positivo"
+        },
+        "tramo_libre_mm": {
+         "$ref": "#/$defs/numero"
+        }
+       }
+      },
+      "par_apriete_nm": {
+       "$ref": "#/$defs/positivo"
+      }
+     }
+    },
+    "actuador": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "eje",
+      "par_bloqueo",
+      "tension_v"
+     ],
+     "properties": {
+      "eje": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "punto_mm",
+        "direccion"
+       ],
+       "properties": {
+        "punto_mm": {
+         "$ref": "#/$defs/punto"
+        },
+        "direccion": {
+         "$ref": "#/$defs/vec3"
+        }
+       }
+      },
+      "rango_grados": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "tension_v": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "min",
+        "max",
+        "recomendada"
+       ],
+       "properties": {
+        "min": {
+         "$ref": "#/$defs/positivo"
+        },
+        "max": {
+         "$ref": "#/$defs/positivo"
+        },
+        "recomendada": {
+         "$ref": "#/$defs/positivo"
+        }
+       }
+      },
+      "par_bloqueo": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "tension_v",
+         "par_nm"
+        ],
+        "properties": {
+         "tension_v": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "par_nm": {
+          "$ref": "#/$defs/positivo"
+         },
+         "corriente_a": {
+          "$ref": "#/$defs/positivo"
+         }
+        }
+       }
+      },
+      "velocidad_sin_carga": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "tension_v",
+         "rpm"
+        ],
+        "properties": {
+         "tension_v": {
+          "type": "number",
+          "exclusiveMinimum": 0
+         },
+         "rpm": {
+          "$ref": "#/$defs/positivo"
+         }
+        }
+       }
+      },
+      "reductora": {
+       "$ref": "#/$defs/positivo"
+      },
+      "carga_radial_n": {
+       "$ref": "#/$defs/positivo"
+      },
+      "carga_axial_n": {
+       "$ref": "#/$defs/positivo"
+      },
+      "dinamica": {
+       "$ref": "#/$defs/dinamica"
+      }
+     }
+    },
+    "dinamica": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "inercia_rotor_kgm2",
+      "rozamiento_seco_nm",
+      "rozamiento_viscoso_nms_rad",
+      "kt_nm_a",
+      "resistencia_ohm",
+      "error_a_par_maximo_grados"
+     ],
+     "properties": {
+      "inercia_rotor_kgm2": {
+       "$ref": "#/$defs/positivo_con_valor"
+      },
+      "rozamiento_seco_nm": {
+       "$ref": "#/$defs/positivo_con_valor"
+      },
+      "rozamiento_viscoso_nms_rad": {
+       "$ref": "#/$defs/positivo_con_valor"
+      },
+      "kt_nm_a": {
+       "$ref": "#/$defs/positivo_con_valor"
+      },
+      "resistencia_ohm": {
+       "$ref": "#/$defs/positivo_con_valor"
+      },
+      "error_a_par_maximo_grados": {
+       "$ref": "#/$defs/positivo_con_valor"
+      }
+     }
+    },
+    "positivo_con_valor": {
+     "allOf": [
+      {
+       "$ref": "#/$defs/positivo"
+      },
+      {
+       "properties": {
+        "valor": {
+         "type": "number"
+        }
+       }
+      }
+     ]
+    },
+    "geometria": {
+     "type": "object",
+     "required": [
+      "tipo"
+     ],
+     "oneOf": [
+      {
+       "additionalProperties": false,
+       "required": [
+        "min",
+        "max"
+       ],
+       "properties": {
+        "tipo": {
+         "const": "caja"
+        },
+        "min": {
+         "$ref": "#/$defs/vec3"
+        },
+        "max": {
+         "$ref": "#/$defs/vec3"
+        }
+       }
+      },
+      {
+       "additionalProperties": false,
+       "required": [
+        "centro",
+        "eje",
+        "radio",
+        "largo"
+       ],
+       "properties": {
+        "tipo": {
+         "const": "cilindro"
+        },
+        "centro": {
+         "$ref": "#/$defs/vec3"
+        },
+        "eje": {
+         "$ref": "#/$defs/vec3"
+        },
+        "radio": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        },
+        "largo": {
+         "type": "number",
+         "exclusiveMinimum": 0
+        }
+       }
+      }
+     ]
+    },
+    "zona": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "tipo",
+      "parte",
+      "forma",
+      "para",
+      "estado"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "tipo": {
+       "enum": [
+        "conector",
+        "cable",
+        "acceso",
+        "ventilacion"
+       ]
+      },
+      "parte": {
+       "$ref": "#/$defs/parte"
+      },
+      "forma": {
+       "$ref": "#/$defs/geometria"
+      },
+      "para": {
+       "type": "string",
+       "minLength": 1
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "medido",
+        "supuesto"
+       ]
+      },
+      "fuente": {
+       "$ref": "#/$defs/id"
+      },
+      "nota": {
+       "type": "string"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "const": "fuente"
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "fuente"
+        ]
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "estado": {
+          "enum": [
+           "medido",
+           "supuesto"
+          ]
+         }
+        },
+        "required": [
+         "estado"
+        ]
+       },
+       "then": {
+        "required": [
+         "nota"
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  "cargas": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "formato",
+    "conjunto",
+    "gravedad",
+    "tension_v",
+    "margen_minimo",
+    "uso",
+    "juntas",
+    "casos",
+    "no_cubre"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-cargas/1"
+    },
+    "conjunto": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "ruta",
+      "sha256"
+     ],
+     "properties": {
+      "ruta": {
+       "type": "string"
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     }
+    },
+    "gravedad": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "direccion",
+      "m_s2"
+     ],
+     "properties": {
+      "direccion": {
+       "$ref": "#/$defs/vec3"
+      },
+      "m_s2": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     }
+    },
+    "tension_v": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number"
+       }
+      }
+     ]
+    },
+    "margen_minimo": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "uso": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "temperatura_c",
+      "horas_sosteniendo",
+      "ciclos",
+      "sin_declarar"
+     ],
+     "properties": {
+      "temperatura_c": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "horas_sosteniendo": {
+       "type": [
+        "number",
+        "null"
+       ],
+       "minimum": 0
+      },
+      "ciclos": {
+       "type": [
+        "integer",
+        "null"
+       ],
+       "minimum": 0
+      },
+      "sin_declarar": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "temperatura_c",
+         "horas_sosteniendo",
+         "ciclos"
+        ]
+       }
+      }
+     }
+    },
+    "juntas": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/junta"
+     }
+    },
+    "casos": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/caso"
+     }
+    },
+    "no_cubre": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "$defs": {
+    "vec3": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "junta": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "actuador",
+      "eje",
+      "limites_grados",
+      "par_bloqueo_nm",
+      "tension_v",
+      "par_max_nm",
+      "angulo_grados",
+      "par_por_angulo"
+     ],
+     "properties": {
+      "id": {
+       "$ref": "#/$defs/id"
+      },
+      "actuador": {
+       "$ref": "#/$defs/id"
+      },
+      "eje": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "punto_mm",
+        "direccion"
+       ],
+       "properties": {
+        "punto_mm": {
+         "$ref": "#/$defs/vec3"
+        },
+        "direccion": {
+         "$ref": "#/$defs/vec3"
+        }
+       }
+      },
+      "limites_grados": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "par_bloqueo_nm": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "tension_v": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "par_max_nm": {
+       "type": "number",
+       "minimum": 0
+      },
+      "angulo_grados": {
+       "type": "number"
+      },
+      "par_por_angulo": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "angulo_grados",
+         "par_nm"
+        ],
+        "properties": {
+         "angulo_grados": {
+          "type": "number"
+         },
+         "par_nm": {
+          "type": "number"
+         }
+        }
+       }
+      }
+     }
+    },
+    "caso": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "tipo",
+      "junta",
+      "postura",
+      "nota",
+      "cortes"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "tipo": {
+       "enum": [
+        "mantenida",
+        "breve",
+        "repetida",
+        "golpe"
+       ]
+      },
+      "junta": {
+       "$ref": "#/$defs/id"
+      },
+      "postura": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "number"
+       }
+      },
+      "nota": {
+       "type": "string"
+      },
+      "cortes": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/corte"
+       }
+      }
+     }
+    },
+    "corte": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "entre",
+      "sobre",
+      "de",
+      "interfaces",
+      "punto_mm",
+      "hiperestatico",
+      "fuerza_n",
+      "momento_nm",
+      "junta",
+      "momento_eje_nm",
+      "cuelgan"
+     ],
+     "properties": {
+      "entre": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/id"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "sobre": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/id"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "de": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/id"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "interfaces": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "parte",
+         "uniones"
+        ],
+        "properties": {
+         "parte": {
+          "enum": [
+           "cuerpo",
+           "salida",
+           "apoyo",
+           null
+          ]
+         },
+         "uniones": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+         }
+        }
+       }
+      },
+      "punto_mm": {
+       "$ref": "#/$defs/vec3"
+      },
+      "hiperestatico": {
+       "type": "boolean"
+      },
+      "fuerza_n": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/vec3"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "momento_nm": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/vec3"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "junta": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/id"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "momento_eje_nm": {
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "cuelgan": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "materiales": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "formato",
+    "materiales"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-materiales/1"
+    },
+    "nota": {
+     "type": "string"
+    },
+    "materiales": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "$ref": "#/$defs/material"
+     }
+    }
+   },
+   "$defs": {
+    "material": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "traccion_xy_mpa",
+      "traccion_z_mpa",
+      "alargamiento_rotura_z_pct",
+      "contrastado_con_probeta"
+     ],
+     "properties": {
+      "traccion_xy_mpa": {
+       "$ref": "#/$defs/dato"
+      },
+      "traccion_z_mpa": {
+       "$ref": "#/$defs/dato"
+      },
+      "alargamiento_rotura_z_pct": {
+       "$ref": "#/$defs/dato"
+      },
+      "contrastado_con_probeta": {
+       "type": "boolean"
+      },
+      "nota": {
+       "type": "string"
+      }
+     }
+    },
+    "dato": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "valor",
+      "estado",
+      "fuente"
+     ],
+     "properties": {
+      "valor": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "estado": {
+       "enum": [
+        "fuente",
+        "probeta"
+       ]
+      },
+      "fuente": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "titulo",
+        "url",
+        "leida"
+       ],
+       "properties": {
+        "titulo": {
+         "type": "string",
+         "minLength": 1
+        },
+        "url": {
+         "type": "string",
+         "minLength": 1
+        },
+        "leida": {
+         "type": "string",
+         "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "ventana/simulacion": {
+   "type": "object",
+   "required": [
+    "formato",
+    "id",
+    "tipo",
+    "titulo",
+    "conjunto",
+    "supuestos",
+    "no_cubre"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-simulacion/1"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "tipo": {
+     "type": "string"
+    },
+    "titulo": {
+     "type": "string"
+    },
+    "conjunto": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "pieza": {
+     "type": "string"
+    },
+    "pieza_sha256": {
+     "$ref": "#/$defs/sha256"
+    },
+    "generado": {
+     "type": "string"
+    },
+    "entradas": {
+     "type": "array",
+     "maxItems": 256,
+     "items": {
+      "type": "object",
+      "required": [
+       "ruta",
+       "sha256"
+      ],
+      "properties": {
+       "ruta": {
+        "type": "string",
+        "minLength": 1
+       },
+       "sha256": {
+        "$ref": "#/$defs/sha256"
+       }
+      }
+     }
+    },
+    "programas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "nombre": {},
+       "version": {},
+       "licencia": {}
+      }
+     }
+    },
+    "supuestos": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "no_cubre": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1
+    },
+    "comprobacion": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "texto": {},
+      "error_pct": {}
+     }
+    },
+    "numeros": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "nombre": {},
+       "valor": {},
+       "unidad": {},
+       "nota": {}
+      }
+     }
+    },
+    "malla": {
+     "type": "object",
+     "required": [
+      "sistema",
+      "unidad",
+      "n_vertices",
+      "n_triangulos",
+      "vertices",
+      "triangulos"
+     ],
+     "properties": {
+      "sistema": {
+       "enum": [
+        "pieza",
+        "conjunto"
+       ]
+      },
+      "unidad": {
+       "const": "mm"
+      },
+      "n_vertices": {
+       "$ref": "#/$defs/cuantos"
+      },
+      "n_triangulos": {
+       "$ref": "#/$defs/cuantos"
+      },
+      "vertices": {
+       "$ref": "#/$defs/fichero"
+      },
+      "triangulos": {
+       "$ref": "#/$defs/fichero"
+      }
+     }
+    },
+    "campos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "id",
+       "nombre",
+       "unidad",
+       "componentes",
+       "fichero",
+       "min",
+       "max"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1
+       },
+       "nombre": {
+        "type": "string"
+       },
+       "unidad": {
+        "type": "string"
+       },
+       "componentes": {
+        "enum": [
+         1,
+         3
+        ]
+       },
+       "fichero": {
+        "$ref": "#/$defs/fichero"
+       },
+       "min": {
+        "type": "number"
+       },
+       "max": {
+        "type": "number"
+       },
+       "tope_escala": {
+        "type": "number"
+       }
+      }
+     }
+    },
+    "imagenes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "fichero",
+       "titulo"
+      ],
+      "properties": {
+       "fichero": {
+        "$ref": "#/$defs/fichero"
+       },
+       "titulo": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "presentacion": {
+     "type": "object",
+     "properties": {
+      "campo": {
+       "type": "string"
+      },
+      "deformada": {
+       "type": "object",
+       "required": [
+        "campo",
+        "factor"
+       ],
+       "properties": {
+        "campo": {
+         "type": "string"
+        },
+        "factor": {
+         "type": "number",
+         "exclusiveMinimum": 0,
+         "maximum": 1000000
+        },
+        "contorno_sin_deformar": {
+         "type": "boolean"
+        }
+       }
+      },
+      "vista": {
+       "type": "object",
+       "required": [
+        "desde",
+        "arriba"
+       ],
+       "properties": {
+        "desde": {
+         "$ref": "#/$defs/tres"
+        },
+        "arriba": {
+         "$ref": "#/$defs/tres"
+        }
+       }
+      },
+      "aristas": {
+       "type": "boolean"
+      },
+      "luces": {
+       "type": "boolean"
+      },
+      "reescalar_carga": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "lineal": {},
+        "min": {},
+        "max": {}
+       }
+      }
+     }
+    },
+    "cargas": {
+     "type": "array",
+     "maxItems": 64,
+     "items": {
+      "type": "object",
+      "required": [
+       "tipo",
+       "punto",
+       "vector",
+       "unidad"
+      ],
+      "properties": {
+       "tipo": {
+        "type": "string"
+       },
+       "punto": {
+        "$ref": "#/$defs/tres"
+       },
+       "vector": {
+        "$ref": "#/$defs/tres"
+       },
+       "unidad": {
+        "type": "string"
+       },
+       "texto": {
+        "type": "string",
+        "maxLength": 200
+       }
+      }
+     }
+    },
+    "apoyos": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "required": [
+       "tipo",
+       "vertices"
+      ],
+      "properties": {
+       "tipo": {
+        "type": "string"
+       },
+       "vertices": {
+        "$ref": "#/$defs/fichero"
+       },
+       "texto": {
+        "type": "string",
+        "maxLength": 200
+       }
+      }
+     }
+    }
+   },
+   "dependentRequired": {
+    "pieza": [
+     "pieza_sha256"
+    ],
+    "pieza_sha256": [
+     "pieza"
+    ],
+    "campos": [
+     "malla"
+    ],
+    "presentacion": [
+     "malla"
+    ],
+    "cargas": [
+     "malla"
+    ],
+    "apoyos": [
+     "malla"
+    ]
+   },
+   "if": {
+    "required": [
+     "malla"
+    ],
+    "properties": {
+     "malla": {
+      "required": [
+       "sistema"
+      ],
+      "properties": {
+       "sistema": {
+        "const": "pieza"
+       }
+      }
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "pieza"
+    ]
+   },
+   "$defs": {
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "cuantos": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 4000000
+    },
+    "tres": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number"
+     }
+    },
+    "fichero": {
+     "type": "string",
+     "pattern": "^[^/\\\\\u0000]+$",
+     "allOf": [
+      {
+       "not": {
+        "pattern": "\\.\\."
+       }
+      },
+      {
+       "not": {
+        "const": "."
+       }
+      }
+     ]
+    }
+   }
+  },
+  "training": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "formato",
+    "base",
+    "delante",
+    "pies",
+    "juntas"
+   ],
+   "properties": {
+    "formato": {
+     "const": "talos-para-entrenar/1"
+    },
+    "base": {
+     "type": "string"
+    },
+    "delante": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "pies": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "izq",
+      "der"
+     ],
+     "properties": {
+      "izq": {
+       "type": "string"
+      },
+      "der": {
+       "type": "string"
+      }
+     }
+    },
+    "juntas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "grupo",
+       "postura_grados"
+      ],
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "grupo": {
+        "enum": [
+         "pata_izq",
+         "pata_der",
+         "cuello",
+         "otro"
+        ]
+       },
+       "postura_grados": {
+        "type": "number"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "commands": {
+  "aguanta": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "conjunto",
+    "solidos",
+    "medidas",
+    "impresiones",
+    "cargas",
+    "simulacion"
+   ],
+   "properties": {
+    "conjunto": {
+     "type": "string",
+     "x-papel": "conjunto"
+    },
+    "solidos": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "solido"
+    },
+    "fichas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "x-papel": "ficha"
+    },
+    "medidas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "medida",
+     "x-recibo-de": "medir"
+    },
+    "impresiones": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "impresion",
+     "x-recibo-de": "se_imprime"
+    },
+    "cargas": {
+     "type": "string",
+     "x-papel": "cargas"
+    },
+    "simulacion": {
+     "type": "string",
+     "x-papel": "simulacion",
+     "x-recibo-de": "simula"
+    },
+    "materiales": {
+     "type": "string",
+     "x-papel": "materiales"
+    },
+    "coeficiente_min": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "paso_seccion_mm": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 5
+    }
+   }
+  },
+  "encaja": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "conjunto",
+    "solidos"
+   ],
+   "properties": {
+    "conjunto": {
+     "type": "string",
+     "x-papel": "conjunto"
+    },
+    "solidos": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "solido"
+    },
+    "fichas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "x-papel": "ficha"
+    },
+    "paso_grados": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    }
+   }
+  },
+  "medir": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "solido"
+   ],
+   "properties": {
+    "solido": {
+     "type": "string",
+     "x-papel": "solido"
+    },
+    "malla": {
+     "type": "string",
+     "x-papel": "malla"
+    },
+    "impresion": {
+     "type": "string",
+     "x-papel": "impresion",
+     "x-recibo-de": "se_imprime"
+    },
+    "tolerancia_malla_mm": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    }
+   }
+  },
+  "se_imprime": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "piezas",
+    "proyecto"
+   ],
+   "properties": {
+    "piezas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "pieza"
+    },
+    "proyecto": {
+     "type": "string",
+     "x-papel": "proyecto"
+    },
+    "reglas": {
+     "type": "string",
+     "x-papel": "reglas"
+    },
+    "aceptados": {
+     "type": "string",
+     "x-papel": "aceptados"
+    },
+    "cambios": {
+     "type": "object"
+    },
+    "capas": {
+     "type": "array",
+     "items": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   }
+  },
+  "simula": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "conjunto",
+    "solidos",
+    "medidas"
+   ],
+   "properties": {
+    "conjunto": {
+     "type": "string",
+     "x-papel": "conjunto"
+    },
+    "solidos": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "solido"
+    },
+    "fichas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "x-papel": "ficha"
+    },
+    "medidas": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "x-papel": "medida",
+     "x-recibo-de": "medir"
+    },
+    "tension_v": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "paso_grados": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 30
+    },
+    "margen_minimo": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "temperatura_c": {
+     "type": "number"
+    },
+    "horas_sosteniendo": {
+     "type": "number",
+     "minimum": 0
+    },
+    "ciclos": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  }
+ },
+ "names": {
+  "case_table": {
+   "al_repetir": [["on_repeat", []]],
+   "completo": [["complete", []]],
+   "datos_contiene": [["data_contains", []]],
+   "error": [["error", []]],
+   "espera": [["expected", []]],
+   "id_distinto_de": [["id_other_than", []]],
+   "peticion": [["request", []]],
+   "probeta": [["test_part", []]],
+   "que_prueba": [["what_it_tests", []]],
+   "retoca": [["edits", []]],
+   "salida": [["exit_code", []]]
+  },
+  "code": {
+   "aceptados_invalido": [["invalid_accepted", []]],
+   "aguanta": [["holds", []]],
+   "aguanta_sin_contrastar": [["holds_unverified", []]],
+   "ajuste_desconocido": [["unknown_setting", []]],
+   "ajuste_no_llego": [["setting_not_applied", []]],
+   "ajustes_sin_causa": [["unexplained_settings", []]],
+   "argumentos_invalidos": [["invalid_arguments", []]],
+   "aviso_del_laminador": [["slicer_warning", []]],
+   "caida": [["crashed", []]],
+   "cambio_invalido": [["invalid_override", []]],
+   "cancelado": [["canceled", []]],
+   "capas_invalidas": [["invalid_layers", []]],
+   "cargas_de_otra_simula": [["loads_of_another_simulation", []]],
+   "cargas_de_otro_conjunto": [["loads_of_another_assembly", []]],
+   "cargas_invalidas": [["invalid_loads", []]],
+   "carpeta_base_no_permitida": [["base_folder_not_allowed", []]],
+   "carpeta_estado_invalida": [["invalid_state_folder", []]],
+   "choque_al_girar": [["collision_when_turning", []]],
+   "choque_montado": [["collision_when_assembled", []]],
+   "comprobacion_sin_mirar": [["check_not_done", []]],
+   "conjunto_invalido": [["invalid_assembly", []]],
+   "declaraciones_invalidas": [["invalid_declarations", []]],
+   "demasiadas_ordenes": [["too_many_commands", []]],
+   "demasiado_grande": [["too_large", []]],
+   "ejecutores_invalidos": [["invalid_executors", []]],
+   "encaja": [["fits", []]],
+   "encaja_con_a_mirar": [["fits_with_items_to_review", []]],
+   "entrada_ilegible": [["unreadable_input", []]],
+   "entrada_no_admitida": [["input_not_allowed", []]],
+   "estado_de_otra_version": [["state_of_another_version", []]],
+   "estado_ilegible": [["unreadable_state", []]],
+   "fallas_en_gcode": [["failures_in_gcode", []]],
+   "fallo_interno": [["internal_failure", []]],
+   "falta_tapa": [["missing_skin", []]],
+   "ficha_incompleta": [["incomplete_datasheet", []]],
+   "ficha_invalida": [["invalid_datasheet", []]],
+   "ficha_sin_actuador": [["datasheet_without_actuator", []]],
+   "formato_no_admitido": [["unsupported_format", []]],
+   "holgura_insuficiente": [["not_enough_clearance", []]],
+   "host_no_permitido": [["host_not_allowed", []]],
+   "id_invalido": [["invalid_id", []]],
+   "impresion_de_otra_malla": [["print_receipt_of_another_mesh", []]],
+   "impresion_invalida": [["invalid_print_receipt", []]],
+   "impresion_sin_malla": [["print_receipt_without_mesh", []]],
+   "interno": [["internal", []]],
+   "json_ilegible": [["unreadable_json", []]],
+   "laminado_fallido": [["slicing_failed", []]],
+   "listo": [["ready", []]],
+   "listo_con_a_mirar": [["ready_with_items_to_review", []]],
+   "malla_de_otro_solido": [["mesh_of_another_solid", []]],
+   "malla_no_evaluable": [["mesh_not_evaluable", []]],
+   "masa_incoherente": [["inconsistent_mass", []]],
+   "masa_no_cuadra": [["mass_mismatch", []]],
+   "material_desconocido": [["unknown_material", []]],
+   "materiales_invalidos": [["invalid_materials", []]],
+   "medida_de_otro_solido": [["measure_receipt_of_another_solid", []]],
+   "medida_invalida": [["invalid_measure_receipt", []]],
+   "medido": [["measured", []]],
+   "medido_sin_masa": [["measured_without_mass", []]],
+   "memoria": [["out_of_memory", []]],
+   "metodo_no_permitido": [["method_not_allowed", []]],
+   "modelo_no_carga": [["model_does_not_load", []]],
+   "montaje_sin_declarar": [["assembly_steps_not_declared", []]],
+   "no_existe": [["not_found", []]],
+   "no_se_puede_montar": [["cannot_be_assembled", []]],
+   "no_sostiene": [["not_enough_torque", []]],
+   "nombre_no_valido": [["invalid_name", []]],
+   "ocupado": [["busy", []]],
+   "orden_desconocida": [["unknown_command", []]],
+   "orden_sin_ejecutor": [["command_without_executor", []]],
+   "origen_no_permitido": [["origin_not_allowed", []]],
+   "parcial_con_fallas": [["partial_with_failures", []]],
+   "parcial_sin_fallas": [["partial_without_failures", []]],
+   "parte_sobre_soporte": [["body_only_on_support", []]],
+   "peticion_invalida": [["invalid_request", []]],
+   "pieza_no_apoya": [["part_not_on_bed", []]],
+   "pieza_no_cabe": [["part_larger_than_bed", []]],
+   "pieza_no_existe": [["part_not_found", []]],
+   "pieza_sin_impresion": [["part_without_print_receipt", []]],
+   "pieza_sin_masa": [["part_without_mass", []]],
+   "proyecto_ilegible": [["unreadable_project", []]],
+   "proyecto_invalido": [["invalid_project", []]],
+   "proyecto_no_admitido": [["unsupported_project", []]],
+   "recibo_ilegible": [["unreadable_receipt", []]],
+   "recibo_invalido": [["invalid_receipt", []]],
+   "recibo_no_cabe": [["receipt_too_large", []]],
+   "recibo_retocado": [["edited_receipt", []]],
+   "recibo_sin_contrastar": [["receipt_not_checked", []]],
+   "recibo_sin_trabajo": [["receipt_without_job", []]],
+   "referencia_sin_entrada": [["reference_without_input", []]],
+   "regla_relajada_sin_aceptar": [["relaxed_rule_not_accepted", []]],
+   "reglas_invalidas": [["invalid_rules", []]],
+   "reintentar_no_permitido": [["retry_not_allowed", []]],
+   "relleno_vacio": [["empty_infill", []]],
+   "ruta_no_valida": [["invalid_path", []]],
+   "seccion_no_aguanta": [["section_does_not_hold", []]],
+   "simulacion_ilegible": [["unreadable_simulation", []]],
+   "simulacion_invalida": [["invalid_simulate_receipt", []]],
+   "sin_capas": [["no_layers", []]],
+   "sin_clave": [["no_key", []]],
+   "sin_espacio": [["no_space", []]],
+   "sin_juntas": [["no_joints", []]],
+   "solido_ilegible": [["unreadable_solid", []]],
+   "solido_no_cerrado": [["solid_not_closed", []]],
+   "solido_no_valido": [["invalid_solid", []]],
+   "sostiene": [["enough_torque", []]],
+   "sostiene_justo": [["low_torque_margin", []]],
+   "sostiene_sin_contrastar": [["enough_torque_unverified", []]],
+   "tiempo_agotado": [["timed_out", []]],
+   "tipo_de_linea_desconocido": [["unknown_line_type", []]],
+   "tope_no_disponible": [["limit_not_available", []]],
+   "tornillo_no_cabe": [["screw_does_not_go_in", []]],
+   "tornillo_no_sujeta": [["screw_does_not_clamp", []]],
+   "trabajo_danado": [["damaged_job", []]],
+   "trabajo_desconocido": [["unknown_job", []]],
+   "union_desalineada": [["misaligned_connection", []]],
+   "union_no_aguanta": [["connection_does_not_hold", []]],
+   "uso_incorrecto": [["incorrect_usage", []]],
+   "varios_solidos": [["several_solids", []]],
+   "zona_invadida": [["zone_invaded", []]],
+   "zona_sin_calcular": [["zone_not_calculated", []]]
+  },
+  "command": {
+   "aguanta": [["holds", []]],
+   "encaja": [["fits", []]],
+   "medir": [["measure", []]],
+   "se_imprime": [["prints", []]],
+   "simula": [["simulate", []]]
+  },
+  "env": {
+   "TALOS_AGENTES_DATOS": [["TALOS_AGENTS_DATA", []]],
+   "TALOS_BIN": [["TALOS_BIN", []]],
+   "TALOS_BOCETO": [["TALOS_SKETCH", []]],
+   "TALOS_BWRAP_BIN": [["TALOS_BWRAP_BIN", []]],
+   "TALOS_CAPTURAS": [["TALOS_SCREENSHOTS", []]],
+   "TALOS_CAPTURAS_CUENTAS_ELECTRON": [["TALOS_SCREENSHOTS_ACCOUNTS_ELECTRON", []]],
+   "TALOS_CLAUDE_BIN": [["TALOS_CLAUDE_BIN", []]],
+   "TALOS_CONTRATOS": [["TALOS_CONTRACTS", []]],
+   "TALOS_DATOS": [["TALOS_DATA", []]],
+   "TALOS_DIAGNOSTICO_MARCA": [["TALOS_DIAGNOSTIC_MARK", []]],
+   "TALOS_EJECUTORES": [["TALOS_EXECUTORS", []]],
+   "TALOS_ESPERA_SITIO_MAX_S": [["TALOS_MAX_SPACE_WAIT_S", []]],
+   "TALOS_ESTADO": [["TALOS_STATE", []]],
+   "TALOS_FICHAS": [["TALOS_DATASHEETS", []]],
+   "TALOS_GMSH": [["TALOS_GMSH", []]],
+   "TALOS_GRACIA_S": [["TALOS_GRACE_S", []]],
+   "TALOS_HABILIDAD": [["TALOS_SKILL", []]],
+   "TALOS_LATIDO_MAX_S": [["TALOS_MAX_HEARTBEAT_S", []]],
+   "TALOS_MCP_BIN": [["TALOS_MCP_BIN", []]],
+   "TALOS_MOTOR_BIN": [["TALOS_ENGINE_BIN", []]],
+   "TALOS_MOTOR_ESPERA_BASE_MS": [["TALOS_ENGINE_BASE_WAIT_MS", []]],
+   "TALOS_MOTOR_OLLAMA_INFORME": [["TALOS_ENGINE_OLLAMA_REPORT", []]],
+   "TALOS_MOTOR_OLLAMA_MODELO": [["TALOS_ENGINE_OLLAMA_MODEL", []]],
+   "TALOS_MOTOR_PEGA": [["TALOS_ENGINE_FAKE", []]],
+   "TALOS_MOTOR_PLAZO_INACTIVO_MS": [["TALOS_ENGINE_IDLE_TIMEOUT_MS", []]],
+   "TALOS_MUDO": [["TALOS_QUIET", []]],
+   "TALOS_NADA": [["TALOS_NOTHING", []]],
+   "TALOS_ORDENES_EXTRA": [["TALOS_EXTRA_COMMANDS", []]],
+   "TALOS_PAQUETE_EJECUTABLE": [["TALOS_PACKAGE_EXECUTABLE", []]],
+   "TALOS_PAQUETE_GEMELO": [["TALOS_PACKAGE_TWIN", []]],
+   "TALOS_PAQUETE_SERVICIO_SHA": [["TALOS_PACKAGE_SERVICE_SHA", []]],
+   "TALOS_PEGA": [["TALOS_FAKE", []]],
+   "TALOS_PEGA_CLAVE": [["TALOS_FAKE_KEY", []]],
+   "TALOS_PEGA_ENTORNO": [["TALOS_FAKE_ENV", []]],
+   "TALOS_PEGA_IMAGEN": [["TALOS_FAKE_IMAGE", []]],
+   "TALOS_PEGA_MUERE_MS": [["TALOS_FAKE_DIES_MS", []]],
+   "TALOS_PRUEBAS_FACTOR_TIEMPO": [["TALOS_TESTS_TIME_FACTOR", []]],
+   "TALOS_PRUEBAS_RECIBOS": [["TALOS_TESTS_RECEIPTS", []]],
+   "TALOS_PRUEBAS_SIN_TRABAJADORES": [["TALOS_TESTS_WITHOUT_WORKERS", []]],
+   "TALOS_PRUEBAS_SIN_UNSHARE": [["TALOS_TESTS_WITHOUT_UNSHARE", []]],
+   "TALOS_PRUEBA_H6": [["TALOS_TEST_H6", []]],
+   "TALOS_PRUEBA_PERMITIDA": [["TALOS_TEST_ALLOWED", []]],
+   "TALOS_PRUEBA_RUTA": [["TALOS_TEST_PATH", []]],
+   "TALOS_PRUEBA_SECRETO": [["TALOS_TEST_SECRET", []]],
+   "TALOS_PYTHON": [["TALOS_PYTHON", []]],
+   "TALOS_PYTHON_PROBETAS": [["TALOS_PYTHON_TEST_PARTS", []]],
+   "TALOS_REAL_CONJUNTO": [["TALOS_REAL_ASSEMBLY", []]],
+   "TALOS_REAL_ESTADO": [["TALOS_REAL_STATE", []]],
+   "TALOS_REAL_ESTADO_2": [["TALOS_REAL_STATE_2", []]],
+   "TALOS_REAL_PROYECTO": [["TALOS_REAL_PROJECT", []]],
+   "TALOS_REAL_PROYECTO_2": [["TALOS_REAL_PROJECT_2", []]],
+   "TALOS_REAL_SERVIDOR": [["TALOS_REAL_SERVER", []]],
+   "TALOS_REAL_SIMULACION": [["TALOS_REAL_SIMULATION", []]],
+   "TALOS_REF_XL330_STEP": [["TALOS_REF_XL330_STEP", []]],
+   "TALOS_RELEVO_FICHA": [["TALOS_RELAY_TOKEN", []]],
+   "TALOS_RELEVO_LATIDO_MS": [["TALOS_RELAY_HEARTBEAT_MS", []]],
+   "TALOS_RELEVO_PARADA": [["TALOS_RELAY_STOP", []]],
+   "TALOS_RELEVO_SOCKET": [["TALOS_RELAY_SOCKET", []]],
+   "TALOS_TERMINOS_PRIVADOS": [["TALOS_PRIVATE_TERMS", []]],
+   "TALOS_TRABAJADORES": [["TALOS_WORKERS", []]],
+   "TALOS_VENTANA_AVISO_AISLAMIENTO": [["TALOS_APP_ISOLATION_WARNING", []]],
+   "TALOS_VENTANA_BIN": [["TALOS_APP_BIN", []]],
+   "TALOS_VENTANA_DATOS": [["TALOS_APP_DATA", []]],
+   "TALOS_VENTANA_ESPERA_MS": [["TALOS_APP_WAIT_MS", []]],
+   "TALOS_VENTANA_IDIOMA": [["TALOS_APP_LANGUAGE", []]],
+   "TALOS_VENTANA_LATIDO_MS": [["TALOS_APP_HEARTBEAT_MS", []]],
+   "TALOS_VENTANA_PRUEBAS": [["TALOS_APP_TESTS", []]],
+   "TALOS_VENTANA_PRUEBAS_SIN_LISTA": [["TALOS_APP_TESTS_WITHOUT_LIST", []]],
+   "TALOS_VENTANA_PRUEBA_PADRE": [["TALOS_APP_TEST_PARENT", []]],
+   "TALOS_VENTANA_REARRANQUE_MS": [["TALOS_APP_RESTART_MS", []]],
+   "TALOS_VIGIA_INICIO": [["TALOS_WATCHER_START", []]],
+   "TALOS_VIGIA_PID": [["TALOS_WATCHER_PID", []]]
+  },
+  "field": {
+   "a_mirar": [["to_review", []]],
+   "aceptados": [["accepted", []]],
+   "activados": [["enabled", []]],
+   "actuador": [["actuator", []]],
+   "actuador_cuerpo_en": [["actuator_body_on", []]],
+   "actualizado": [["updated", []]],
+   "al_detalle": [["to_detail", []]],
+   "al_dia": [["up_to_date", []]],
+   "al_menos": [["at_least", []]],
+   "alargamiento_rotura_z_pct": [["elongation_at_break_z_pct", []]],
+   "alcance": [["scope", []]],
+   "altura_capa_mm": [["layer_height_mm", []]],
+   "altura_primera_capa_mm": [["first_layer_height_mm", []]],
+   "ancho_linea_mm": [["line_width_mm", []]],
+   "ancho_mm": [["width_mm", []]],
+   "angular_teselado_rad": [["tessellation_angle_rad", []]],
+   "angulo_grados": [["angle_deg", []]],
+   "apoyos": [["support_points", []]],
+   "apunta": [["line_to_add", []]],
+   "argumento": [["argument", []]],
+   "argv": [["argv", []]],
+   "aristas": [["edges", []]],
+   "arriba": [["up", []]],
+   "avisos": [["warnings", []]],
+   "balsa": [["raft", []]],
+   "barrido": [["sweep", []]],
+   "base": [["base", []]],
+   "boquilla_mm": [["nozzle_mm", []]],
+   "borde": [["brim", []]],
+   "borrado": [["deleted", []]],
+   "bytes": [["bytes", []]],
+   "cabeza": [["head", []]],
+   "caja_mm": [["box_mm", []]],
+   "calculadas": [["calculated", []]],
+   "cama": [["bed", []]],
+   "cambios": [["changes", ["recibo-corto#cambios", "recibo#cambios"]], ["overrides", ["se_imprime#entrada.cambios"]]],
+   "campo": [["field", []]],
+   "campos": [["fields", []]],
+   "cancelacion_pedida": [["cancel_requested", []]],
+   "capas": [["layers", []]],
+   "capas_macizas_abajo": [["bottom_solid_layers", []]],
+   "capas_macizas_arriba": [["top_solid_layers", []]],
+   "carga_axial_n": [["axial_load_n", []]],
+   "carga_radial_n": [["radial_load_n", []]],
+   "cargas": [["payloads", ["conjunto#cargas"]], ["loads", ["ventana/simulacion#cargas", "ventana/simulaciones#simulaciones.cargas", "aguanta#entrada.cargas", "simula#datos.cargas"]]],
+   "carpeta": [["folder", []]],
+   "carpeta_base": [["base_folder", []]],
+   "carpeta_datos": [["data_folder", []]],
+   "carpeta_estado": [["state_folder", []]],
+   "caso": [["case", []]],
+   "casos": [["cases", []]],
+   "centro": [["center", []]],
+   "centro_de_masas_mm": [["center_of_mass_mm", []]],
+   "centro_mm": [["center_mm", []]],
+   "choques": [["collisions", []]],
+   "ciclos": [["cycles", []]],
+   "clave": [["key", []]],
+   "claves": [["keys", []]],
+   "codigo": [["code", []]],
+   "codigos": [["codes", []]],
+   "codigos_nucleo": [["core_codes", []]],
+   "coeficiente": [["safety_factor", []]],
+   "coeficiente_min": [["min_safety_factor", []]],
+   "colocacion": [["placement", []]],
+   "commit": [["commit", []]],
+   "como": [["condition", []]],
+   "como_pedir_el_detalle": [["how_to_get_detail", []]],
+   "completo": [["complete", []]],
+   "componentes": [["components", []]],
+   "comprobacion": [["check", []]],
+   "comprobaciones": [["checks", []]],
+   "conjunto": [["assembly", []]],
+   "conjuntos": [["assemblies", []]],
+   "contexto": [["context", []]],
+   "contorno_sin_deformar": [["undeformed_outline", []]],
+   "contrastado_con_probeta": [["verified_with_test_part", []]],
+   "corriente_a": [["current_a", []]],
+   "cortes": [["cuts", []]],
+   "corto": [["short", []]],
+   "cosas": [["items", []]],
+   "cota": [["upper_bound", []]],
+   "cotejo": [["cross_check", []]],
+   "creado": [["created", []]],
+   "cuelgan": [["hanging", []]],
+   "cuerpo": [["body", []]],
+   "datos": [["data", []]],
+   "de": [["from_body", ["cargas#corte.de"]], ["total", ["estado#en_curso.progreso.de", "recibo-corto#al_detalle.de"]]],
+   "de_serie": [["default", []]],
+   "deformada": [["deformed", []]],
+   "deja": [["keep", []]],
+   "delante": [["forward", []]],
+   "densidad_g_cm3": [["density_g_cm3", []]],
+   "der": [["right", []]],
+   "derivados": [["derived", []]],
+   "descripcion": [["description", []]],
+   "desde": [["from", []]],
+   "desde_mm": [["from_mm", []]],
+   "designacion": [["designation", []]],
+   "desvio_medido_mm": [["measured_deviation_mm", []]],
+   "desvio_occt_mm": [["occt_deviation_mm", []]],
+   "desvio_por_muestreo": [["sampled_deviation", []]],
+   "detalle_origen": [["origin_detail", []]],
+   "diametro_agujero_mm": [["hole_diameter_mm", []]],
+   "diametro_mm": [["diameter_mm", []]],
+   "dinamica": [["dynamics", []]],
+   "direccion": [["direction", ["cargas#gravedad.direccion", "cargas#junta.eje.direccion", "conjunto#junta.eje.direccion", "conjunto#paso.direccion", "ficha#actuador.eje.direccion"]], ["download_url", ["revision#cosas.direccion"]]],
+   "disponible": [["available", []]],
+   "donde": [["where", []]],
+   "eje": [["axis", []]],
+   "en": [["on", ["conjunto#carga.en", "ficha#fijacion.en"]], ["at", ["recibo-corto#no_de_serie.en", "orden#corto.vara.en"]]],
+   "en_breve": [["condensed", []]],
+   "entorno": [["env", []]],
+   "entrada": [["input", []]],
+   "entrada_max_mb": [["max_input_mb", []]],
+   "entradas": [["inputs", []]],
+   "entre": [["between", []]],
+   "equipo": [["machine", []]],
+   "error": [["error", []]],
+   "error_a_par_maximo_grados": [["error_at_max_torque_deg", []]],
+   "error_pct": [["error_pct", []]],
+   "esquema": [["schema", []]],
+   "estaciones": [["stations", []]],
+   "estado": [["status", ["ficha#numero.estado", "ficha#positivo.estado", "ficha#punto.estado", "ficha#texto.estado", "ficha#forma.estado", "ficha#zona.estado", "materiales#dato.estado", "estado#en_curso.estado", "estado#error.estado", "etapas#etapa.estado"]], ["state", ["ventana/salud#estado"]]],
+   "etapa": [["stage", []]],
+   "etapas": [["stages", []]],
+   "existe": [["exists", []]],
+   "fabricante": [["manufacturer", []]],
+   "factor": [["factor", []]],
+   "falta": [["missing", []]],
+   "faltan": [["missing", []]],
+   "fecha": [["date", []]],
+   "ficha": [["datasheet", []]],
+   "fichas": [["datasheets", []]],
+   "fichero": [["file", []]],
+   "ficheros": [["files", []]],
+   "fijacion": [["mounting_hole", []]],
+   "fijaciones": [["mounting_holes", []]],
+   "filas": [["rows", []]],
+   "forma": [["shape", []]],
+   "formas": [["shapes", []]],
+   "formato": [["format", []]],
+   "frase": [["sentence", []]],
+   "fuente": [["source", []]],
+   "fuentes": [["sources", []]],
+   "fuera_de_montaje": [["not_in_assembly_steps", []]],
+   "fuerza_n": [["force_n", []]],
+   "generado": [["generated_at", []]],
+   "giro": [["rotation", []]],
+   "giro2_mm2": [["inertia_per_mass_mm2", []]],
+   "grados": [["degrees", []]],
+   "gravedad": [["gravity", []]],
+   "grosor_macizo_min_abajo_mm": [["min_bottom_solid_thickness_mm", []]],
+   "grosor_macizo_min_arriba_mm": [["min_top_solid_thickness_mm", []]],
+   "grupo": [["group", []]],
+   "hasta_mm": [["to_mm", []]],
+   "hecha": [["done", []]],
+   "herramientas": [["tools", []]],
+   "hijo": [["child", []]],
+   "hiperestatico": [["statically_indeterminate", []]],
+   "holguras": [["clearances", []]],
+   "horas_sosteniendo": [["holding_hours", []]],
+   "huella": [["fingerprint", []]],
+   "id": [["id", []]],
+   "id_trabajo": [["job_id", []]],
+   "idempotente": [["idempotent", []]],
+   "imagenes": [["images", []]],
+   "impresion": [["print_receipt", ["medir#entrada.impresion"]], ["print_settings", ["se_imprime#datos.impresion"]]],
+   "impresiones": [["print_receipts", []]],
+   "inercia_rotor_kgm2": [["rotor_inertia_kgm2", []]],
+   "interfaces": [["interfaces", []]],
+   "izq": [["left", []]],
+   "junta": [["joint", []]],
+   "juntas": [["joints", []]],
+   "kt_nm_a": [["kt_nm_a", []]],
+   "lados_cilindro_eje": [["shaft_cylinder_sides", []]],
+   "laminado": [["slicing", []]],
+   "lanzado": [["submitted_at", []]],
+   "larga": [["long_running", []]],
+   "largo": [["length", []]],
+   "latido": [["heartbeat_at", []]],
+   "leida": [["read_on", []]],
+   "licencia": [["license", []]],
+   "limites_grados": [["limits_deg", []]],
+   "lineal": [["linear", []]],
+   "lo_calculado": [["calculated_only", []]],
+   "luces": [["lights", []]],
+   "m_s2": [["m_s2", []]],
+   "malla": [["mesh", []]],
+   "mallas": [["meshes", []]],
+   "marcas": [["flags", []]],
+   "margen_minimo": [["min_margin", []]],
+   "mas": [["more", []]],
+   "mas_justa": [["tightest", []]],
+   "masa": [["mass", []]],
+   "masa_g": [["mass_g", []]],
+   "masa_total_g": [["total_mass_g", []]],
+   "masas": [["masses", []]],
+   "material": [["material", []]],
+   "material_carcasa": [["housing_material", []]],
+   "materiales": [["materials", []]],
+   "max": [["max", []]],
+   "medidas": [["measure_receipts", []]],
+   "medido_sobre": [["measured_on", []]],
+   "memoria_max_mb": [["max_memory_mb", []]],
+   "mensaje": [["message", []]],
+   "min": [["min", []]],
+   "minimo_mm": [["min_mm", []]],
+   "mirado": [["checked", []]],
+   "mismo_id": [["same_id", []]],
+   "mjcf": [["mjcf", []]],
+   "modo_jarron": [["vase_mode", []]],
+   "momento_eje_nm": [["axis_moment_nm", []]],
+   "momento_nm": [["moment_nm", []]],
+   "montaje": [["assembly_steps", []]],
+   "motivo": [["reason", []]],
+   "motivos": [["reasons", []]],
+   "motor": [["engine", []]],
+   "motor_de_malla": [["mesh_engine", []]],
+   "mueve": [["moves", []]],
+   "n_triangulos": [["n_triangles", []]],
+   "n_vertices": [["n_vertices", []]],
+   "no_comprobado": [["not_checked", []]],
+   "no_cubre": [["does_not_cover", []]],
+   "no_de_serie": [["non_default", []]],
+   "nombre": [["name", []]],
+   "nota": [["note", []]],
+   "numero": [["number", []]],
+   "numeros": [["numbers", []]],
+   "obligatorio": [["required", []]],
+   "orden": [["command", []]],
+   "ordenes": [["commands", []]],
+   "orientacion": [["orientation", []]],
+   "origen": [["origin", []]],
+   "otros_teselados": [["other_tessellations", []]],
+   "padre": [["parent", []]],
+   "pagina": [["page", []]],
+   "papel": [["role", []]],
+   "par_apriete_nm": [["tightening_torque_nm", []]],
+   "par_bloqueo": [["stall_torque", []]],
+   "par_bloqueo_nm": [["stall_torque_nm", []]],
+   "par_max_nm": [["max_torque_nm", []]],
+   "par_nm": [["torque_nm", []]],
+   "par_por_angulo": [["torque_by_angle", []]],
+   "para": [["purpose", []]],
+   "para_las_pruebas": [["needed_for_checks", []]],
+   "parametros": [["parameters", []]],
+   "parte": [["component_part", []]],
+   "partes": [["selected", []]],
+   "pasa_si": [["passes_if", []]],
+   "paso": [["step", []]],
+   "paso_grados": [["step_deg", []]],
+   "paso_mm": [["step_mm", []]],
+   "paso_seccion_mm": [["section_step_mm", []]],
+   "perfil": [["profile", []]],
+   "perimetros": [["perimeters", []]],
+   "permitir_sin_tope": [["allow_without_limit", []]],
+   "pid": [["pid", []]],
+   "pies": [["feet", []]],
+   "pieza": [["part", []]],
+   "pieza_sha256": [["part_sha256", []]],
+   "piezas": [["parts", []]],
+   "porque": [["because", []]],
+   "posicion_mm": [["position_mm", []]],
+   "postura": [["pose", []]],
+   "postura_grados": [["pose_deg", []]],
+   "presentacion": [["presentation", []]],
+   "procesos": [["processes", []]],
+   "profundidad_util_mm": [["usable_depth_mm", []]],
+   "programas": [["programs", []]],
+   "progreso": [["progress", []]],
+   "proyecto": [["project", []]],
+   "puerta": [["gate", []]],
+   "punto": [["point", []]],
+   "punto_mm": [["point_mm", []]],
+   "puntos": [["points", []]],
+   "que": [["what", []]],
+   "que_hacer": [["what_to_do", []]],
+   "que_si_funcionaria": [["what_would_work", []]],
+   "quien": [["who", []]],
+   "radio": [["radius", []]],
+   "rango_grados": [["range_deg", []]],
+   "recibo": [["receipt", []]],
+   "recibos": [["receipts", []]],
+   "recomendada": [["recommended", []]],
+   "recorrido_mm": [["travel_mm", []]],
+   "reductora": [["gear_ratio", []]],
+   "reescalar_carga": [["rescale_load", []]],
+   "registro_max_mb": [["max_log_mb", []]],
+   "regla": [["rule", []]],
+   "reglas": [["rules", []]],
+   "relanzado": [["relaunched", []]],
+   "relleno_patron": [["infill_pattern", []]],
+   "relleno_pct": [["infill_pct", []]],
+   "resistencia_ohm": [["resistance_ohm", []]],
+   "retirado": [["retired", []]],
+   "rosca": [["thread", []]],
+   "rosca_en": [["threads_into", []]],
+   "rozamiento_seco_nm": [["dry_friction_nm", []]],
+   "rozamiento_viscoso_nms_rad": [["viscous_friction_nms_rad", []]],
+   "rpm": [["rpm", []]],
+   "ruta": [["path", []]],
+   "ruta_detalle": [["detail_path", []]],
+   "se_puede": [["possible", []]],
+   "secciones": [["sections", []]],
+   "secciones_por_pieza": [["sections_by_part", []]],
+   "segundos": [["seconds", []]],
+   "segundos_en_cola": [["seconds_queued", []]],
+   "sha256": [["sha256", []]],
+   "sha256_hoy": [["sha256_now", []]],
+   "sha256_recibo": [["sha256_in_receipt", []]],
+   "simulacion": [["simulate_receipt", []]],
+   "simulaciones": [["simulations", []]],
+   "sin_calcular": [["not_calculated", []]],
+   "sin_cambios": [["unchanged", []]],
+   "sin_declarar": [["undeclared", []]],
+   "sin_ejecutor": [["without_executor", []]],
+   "sin_resolver": [["unresolved", []]],
+   "sin_tope": [["without_limit", []]],
+   "sistema": [["frame", []]],
+   "sobre": [["on_body", ["cargas#corte.sobre"]], ["target", ["etapas#comprobacion.sobre", "ventana/recibos#recibos.sobre", "ventana/recibos#faltan.sobre"]]],
+   "solido": [["solid", []]],
+   "solidos": [["solids", []]],
+   "solo_desde_la_cama": [["from_bed_only", []]],
+   "solo_lectura": [["read_only", []]],
+   "soportes": [["supports", []]],
+   "supuestos": [["assumptions", []]],
+   "sustituye_a": [["replaces", []]],
+   "t": [["time", []]],
+   "tapas": [["skins", []]],
+   "temperatura_boquilla_c": [["nozzle_temperature_c", []]],
+   "temperatura_boquilla_primera_capa_c": [["first_layer_nozzle_temperature_c", []]],
+   "temperatura_c": [["temperature_c", []]],
+   "temperatura_cama_c": [["bed_temperature_c", []]],
+   "tension_v": [["voltage_v", []]],
+   "teselados": [["tessellations", []]],
+   "texto": [["text", []]],
+   "tiempo_max_s": [["max_time_s", []]],
+   "tipo": [["type", []]],
+   "titulo": [["title", []]],
+   "toca": [["next", []]],
+   "todo": [["all_possible", []]],
+   "tolerancia_malla_mm": [["mesh_tolerance_mm", []]],
+   "tolerancia_mm": [["tolerance_mm", []]],
+   "tolerancia_teselado_mm": [["tessellation_tolerance_mm", []]],
+   "tope_escala": [["scale_cap", []]],
+   "tornillo": [["screw", []]],
+   "traccion_xy_mpa": [["tensile_strength_xy_mpa", []]],
+   "traccion_z_mpa": [["tensile_strength_z_mpa", []]],
+   "tramo_libre_mm": [["free_length_mm", []]],
+   "triangulos": [["triangles", []]],
+   "turno": [["slot", []]],
+   "turnos": [["slots", []]],
+   "umbrales": [["thresholds", []]],
+   "une": [["joins", []]],
+   "unidad": [["unit", []]],
+   "uniones": [["connections", []]],
+   "url": [["url", []]],
+   "uso": [["usage", []]],
+   "vale": [["sign_off", []]],
+   "valor": [["value", []]],
+   "vara": [["yardstick", []]],
+   "vector": [["vector", []]],
+   "velocidad_sin_carga": [["no_load_speed", []]],
+   "veredicto": [["verdict", []]],
+   "version": [["version", []]],
+   "version_hoy": [["version_now", []]],
+   "version_orden": [["command_version", []]],
+   "vertices": [["vertices", []]],
+   "vista": [["view", []]],
+   "volumen_mm3": [["volume_mm3", []]],
+   "x": [["x", []]],
+   "y": [["y", []]],
+   "z": [["z", []]],
+   "zonas": [["zones", []]],
+   "zonas_sin_calcular": [["zones_not_calculated", []]]
+  },
+  "file": {
+   "1-encargo.md": [["1-brief.md", []]],
+   "2-forma.md": [["2-shape.md", []]],
+   "3-piezas.md": [["3-parts.md", []]],
+   "4-conjunto.md": [["4-assembly.md", []]],
+   "5-informe.md": [["5-report.md", []]],
+   "AVANCE.md": [["PROGRESS.md", []]],
+   "DE-TALOS.txt": [["FROM-TALOS.txt", []]],
+   "INFORME.md": [["REPORT.md", []]],
+   "LEEME.txt": [["README.txt", []]],
+   "PROYECTO.md": [["PROJECT.md", []]],
+   "SKILL.md": [["SKILL.md", []]],
+   "aceptados.json": [["accepted.json", []]],
+   "ajustes.json": [["settings.json", []]],
+   "arranque.schema.json": [["start.schema.json", []]],
+   "cargas.json": [["loads.json", []]],
+   "cargas.schema.json": [["loads.schema.json", []]],
+   "cargas_rodilla.json": [["loads_knee.json", []]],
+   "cierre.lock": [["close.lock", []]],
+   "codigos.json": [["codes.json", []]],
+   "comentarios.txt": [["comments.txt", []]],
+   "conjunto.json": [["assembly.json", []]],
+   "conjunto.schema.json": [["assembly.schema.json", []]],
+   "conjunto_rodilla.json": [["assembly_knee.json", []]],
+   "cuentas.json": [["accounts.json", []]],
+   "desplazamiento.f32": [["displacement.f32", []]],
+   "desplazamiento_xyz.f32": [["displacement_xyz.f32", []]],
+   "ejecutores.json": [["executors.json", []]],
+   "ejecutores.schema.json": [["executors.schema.json", []]],
+   "empotrado.u8": [["fixed.u8", []]],
+   "entorno.json": [["environment.json", []]],
+   "entrenable.json": [["trainable.json", []]],
+   "error.schema.json": [["error.schema.json", []]],
+   "espacio.lock": [["space.lock", []]],
+   "estado.json": [["status.json", []]],
+   "estado.schema.json": [["status.schema.json", []]],
+   "etapas.schema.json": [["stages.schema.json", []]],
+   "explicacion.schema.json": [["explanation.schema.json", []]],
+   "exportado.json": [["export.json", []]],
+   "ficha.schema.json": [["datasheet.schema.json", []]],
+   "filas.json": [["rows.json", []]],
+   "gcode_fino.json": [["fine_gcode.json", []]],
+   "gcode_fino.txt": [["fine_gcode.txt", []]],
+   "instalado.json": [["installed.json", []]],
+   "laminado.3mf": [["sliced.3mf", []]],
+   "laminado.log": [["sliced.log", []]],
+   "laminar.log": [["slice.log", []]],
+   "materiales.json": [["materials.json", []]],
+   "materiales.schema.json": [["materials.schema.json", []]],
+   "modelo.xml": [["model.xml", []]],
+   "orden.schema.json": [["command.schema.json", []]],
+   "paquete.json": [["talos-package.json", []]],
+   "peticion.json": [["request.json", []]],
+   "peticion.schema.json": [["request.schema.json", []]],
+   "proceso.json": [["process.json", []]],
+   "progreso.jsonl": [["progress.jsonl", []]],
+   "proveedores.json": [["providers.json", []]],
+   "proyecto.3mf": [["project.3mf", []]],
+   "proyecto.schema.json": [["project.schema.json", []]],
+   "recibo-corto.schema.json": [["short-receipt.schema.json", []]],
+   "recibo-detalle.schema.json": [["receipt-detail.schema.json", []]],
+   "recibo.json": [["receipt.json", []]],
+   "recibo.schema.json": [["receipt.schema.json", []]],
+   "recibos.md": [["receipts.md", []]],
+   "recibos.schema.json": [["receipts.schema.json", []]],
+   "registro.cola": [["log.tail", []]],
+   "registro.log": [["log.txt", []]],
+   "resultado.json": [["result.json", []]],
+   "revision.schema.json": [["doctor.schema.json", []]],
+   "rigidez.json": [["stiffness.json", []]],
+   "robot.usdc": [["robot.usdc", []]],
+   "robot.xml": [["robot.xml", []]],
+   "salud.schema.json": [["health.schema.json", []]],
+   "secciones.json": [["sections.json", []]],
+   "sesion.jsonl": [["session.jsonl", []]],
+   "simulacion.json": [["simulation.json", []]],
+   "simulacion.schema.json": [["simulation.schema.json", []]],
+   "simulaciones.schema.json": [["simulations.schema.json", []]],
+   "trabajo.schema.json": [["job.schema.json", []]],
+   "triangulos.u32": [["triangles.u32", []]]
+  },
+  "folder": {
+   "aceptados/": [["accepted/", []]],
+   "args/": [["args/", []]],
+   "cad/": [["cad/", []]],
+   "cargas/": [["loads/", []]],
+   "casos/": [["cases/", []]],
+   "conjuntos/": [["assemblies/", []]],
+   "descargas/": [["downloads/", []]],
+   "ejemplos/": [["examples/", []]],
+   "encargo/": [["brief/", []]],
+   "entradas/": [["inputs/", []]],
+   "etapas/": [["stages/", []]],
+   "exportado/": [["exported/", []]],
+   "fichas/": [["datasheets/", []]],
+   "fotos/": [["photos/", []]],
+   "informe/": [["report/", []]],
+   "intentos/": [["attempts/", []]],
+   "malla/": [["mesh/", []]],
+   "mallas/": [["meshes/", []]],
+   "materiales/": [["materials/", []]],
+   "nucleo/": [["core/", []]],
+   "ordenes/": [["commands/", []]],
+   "piezas/": [["parts/", []]],
+   "plantilla/": [["template/", []]],
+   "programa/": [["program/", []]],
+   "proyectos/": [["projects/", []]],
+   "recibos/": [["receipts/", []]],
+   "reglas/": [["rules/", []]],
+   "salida/": [["output/", []]],
+   "simulaciones/": [["simulations/", []]],
+   "tmp/": [["tmp/", []]],
+   "trabajos/": [["jobs/", []]],
+   "turnos/": [["slots/", []]],
+   "ventana/": [["app/", []]]
+  },
+  "format": {
+   "gcode_fino.aceptados 1": [["fine_gcode.accepted 1", []]],
+   "gcode_fino.proceso 1": [["fine_gcode.process 1", []]],
+   "talos-agentes-registro": [["talos-agents-log", []]],
+   "talos-agentes-restos": [["talos-agents-leftovers", []]],
+   "talos-cargas": [["talos-loads", []]],
+   "talos-casos": [["talos-cases", []]],
+   "talos-codigos-nucleo": [["talos-core-codes", []]],
+   "talos-conjunto": [["talos-assembly", []]],
+   "talos-cuentas": [["talos-accounts", []]],
+   "talos-ejecutores": [["talos-executors", []]],
+   "talos-entorno": [["talos-environment", []]],
+   "talos-estado": [["talos-status", []]],
+   "talos-estado-interno": [["talos-internal-status", []]],
+   "talos-etapas": [["talos-stages", []]],
+   "talos-explicacion": [["talos-explanation", []]],
+   "talos-exportado": [["talos-export", []]],
+   "talos-ficha": [["talos-datasheet", []]],
+   "talos-instalado": [["talos-installed", []]],
+   "talos-materiales": [["talos-materials", []]],
+   "talos-motor": [["talos-engine", []]],
+   "talos-motor-sesion": [["talos-engine-session", []]],
+   "talos-orden": [["talos-command", []]],
+   "talos-paquete": [["talos-package", []]],
+   "talos-para-entrenar": [["talos-for-training", []]],
+   "talos-perfiles": [["talos-profiles", []]],
+   "talos-peticion": [["talos-request", []]],
+   "talos-preparar": [["talos-setup", []]],
+   "talos-progreso": [["talos-progress", []]],
+   "talos-proveedores": [["talos-providers", []]],
+   "talos-recibo": [["talos-receipt", []]],
+   "talos-recibo-corto": [["talos-short-receipt", []]],
+   "talos-recibo-detalle": [["talos-receipt-detail", []]],
+   "talos-revision": [["talos-doctor", []]],
+   "talos-rigidez": [["talos-stiffness", []]],
+   "talos-simulacion": [["talos-simulation", []]],
+   "talos-trabajo": [["talos-job", []]],
+   "talos-ventana-ajustes": [["talos-app-settings", []]],
+   "talos-ventana-arranque": [["talos-app-start", []]],
+   "talos-ventana-conjunto": [["talos-app-assembly", []]],
+   "talos-ventana-error": [["talos-app-error", []]],
+   "talos-ventana-proyecto": [["talos-app-project", []]],
+   "talos-ventana-prueba-colocacion": [["talos-app-placement-test", []]],
+   "talos-ventana-recibo": [["talos-app-receipt", []]],
+   "talos-ventana-recibos": [["talos-app-receipts", []]],
+   "talos-ventana-recientes": [["talos-app-recent", []]],
+   "talos-ventana-salud": [["talos-app-health", []]],
+   "talos-ventana-simulaciones": [["talos-app-simulations", []]]
+  },
+  "keyword": {
+   "x-papel": [["x-role", []]],
+   "x-recibo-de": [["x-receipt-of", []]]
+  },
+  "make_failure": {
+   "argumentos": [["arguments", []]],
+   "base_sin_sujecion": [["base_not_held", []]],
+   "carga_fuera": [["load_outside", []]],
+   "cargas_perdidas": [["lost_loads", []]],
+   "cargas_viejas": [["outdated_loads", []]],
+   "carpeta_mala": [["bad_folder", []]],
+   "conjunto_no_existe": [["assembly_not_found", []]],
+   "cortado": [["cut_short", []]],
+   "demasiadas_cargas": [["too_many_loads", []]],
+   "demasiado_detalle": [["too_much_detail", []]],
+   "falta_fichero": [["missing_file", []]],
+   "falta_impresion": [["missing_print_receipt", []]],
+   "falta_pieza": [["missing_part", []]],
+   "faltan_cargas": [["missing_loads", []]],
+   "ha_cambiado": [["has_changed", []]],
+   "hiperestatica": [["statically_indeterminate", []]],
+   "impresion_vieja": [["outdated_print_receipt", []]],
+   "interno": [["internal", []]],
+   "junta_sin_giro": [["joint_without_rotation", []]],
+   "malla_grande": [["mesh_too_large", []]],
+   "malla_mala": [["bad_mesh", []]],
+   "malla_tarda": [["mesh_too_slow", []]],
+   "material_sin_rigidez": [["material_without_stiffness", []]],
+   "modelo_no_cuadra": [["model_mismatch", []]],
+   "no_cuadra": [["mismatch", []]],
+   "no_se_resuelve": [["does_not_solve", []]],
+   "ocupado": [["busy", []]],
+   "paso_imposible": [["impossible_step", []]],
+   "peticion_mala": [["bad_request", []]],
+   "pieza_no_existe": [["part_not_found", []]],
+   "pieza_pequena": [["part_too_small", []]],
+   "pieza_sin_sujecion": [["part_not_held_anywhere", []]],
+   "proyecto_no_existe": [["project_not_found", []]],
+   "recibo_malo": [["bad_receipt", []]],
+   "sin_calculo": [["no_solver", []]],
+   "sin_cargas": [["no_loads", []]],
+   "sin_gmsh": [["no_gmsh", []]],
+   "sin_malla": [["no_mesh", []]],
+   "sin_nombre": [["no_free_name", []]],
+   "sin_permiso": [["no_permission", []]],
+   "sin_programa": [["no_program", []]],
+   "sin_sitio": [["no_space", []]],
+   "sin_sujecion": [["not_held", []]],
+   "sin_usd": [["no_usd", []]],
+   "tipo_desconocido": [["unknown_type", []]],
+   "todavia_no": [["not_yet", []]],
+   "tope_desconocido": [["unknown_stop", []]],
+   "tornillos_fuera": [["screws_outside", []]],
+   "tornillos_juntos": [["screws_too_close", []]]
+  },
+  "make_field": {
+   "al_girar": [["when_turning", []]],
+   "apartada": [["set_aside", []]],
+   "choca": [["collides", []]],
+   "cuerpos": [["bodies", []]],
+   "excluidos": [["excluded", []]],
+   "fallo": [["failure", []]],
+   "fase": [["phase", []]],
+   "formatos": [["formats", []]],
+   "hecho": [["done", []]],
+   "penetracion_mm": [["penetration_mm", []]],
+   "se_tocan": [["touching", []]],
+   "tipos": [["types", []]],
+   "todavia": [["not_yet", []]],
+   "total": [["total", []]]
+  },
+  "make_value": {
+   "calculando": [["calculating", []]],
+   "calor": [["heat", []]],
+   "comprobando": [["checking", []]],
+   "elementos_finitos": [["finite_elements", []]],
+   "escribiendo": [["writing", []]],
+   "fluidos": [["fluids", []]],
+   "guardando": [["saving", []]],
+   "leyendo": [["reading", []]],
+   "mallando": [["meshing", []]],
+   "mjcf": [["mjcf", []]],
+   "movimiento": [["motion", []]],
+   "usd": [["usd", []]],
+   "vibracion": [["vibration", []]]
+  },
+  "mcp_argument": {
+   "carpeta_base": [["base_folder", []]],
+   "detalle": [["detail", []]],
+   "esperar_s": [["wait_s", []]],
+   "id_trabajo": [["job_id", []]],
+   "orden": [["command", []]],
+   "partes": [["selected", []]],
+   "reintentar": [["retry", []]]
+  },
+  "option": {
+   "--3mf": [["--3mf", []]],
+   "--aceptados": [["--accepted", []]],
+   "--ancho-min": [["--min-width", []]],
+   "--angulos": [["--angles", []]],
+   "--appimage": [["--appimage", []]],
+   "--arrange": [["--arrange", []]],
+   "--bambu": [["--bambu", []]],
+   "--base": [["--base", []]],
+   "--base-libre": [["--free-base", []]],
+   "--binarios": [["--binaries", []]],
+   "--capa": [["--layer", []]],
+   "--capas": [["--layers", []]],
+   "--clave": [["--key", []]],
+   "--completo": [["--full", []]],
+   "--conjunto": [["--assembly", []]],
+   "--conservar-trabajo": [["--keep-work-dir", []]],
+   "--corte": [["--cut", []]],
+   "--datadir": [["--datadir", []]],
+   "--debug": [["--debug", []]],
+   "--desde": [["--from", []]],
+   "--desinstalar-local": [["--uninstall-local", []]],
+   "--detalle": [["--detail", []]],
+   "--detalle-min": [["--min-detail", []]],
+   "--ejecutores": [["--executors", []]],
+   "--entrenable": [["--trainable", []]],
+   "--esperar": [["--wait", []]],
+   "--estado": [["--state", []]],
+   "--exigir-privados": [["--require-private", []]],
+   "--export-3mf": [["--export-3mf", []]],
+   "--extraer-stl": [["--extract-stl", []]],
+   "--familia": [["--family", []]],
+   "--fd-cierre": [["--fd-close", []]],
+   "--fd-imagen": [["--fd-image", []]],
+   "--fd-tubo": [["--fd-pipe", []]],
+   "--fecha": [["--date", []]],
+   "--filamento": [["--filament", []]],
+   "--filamentos": [["--filaments", []]],
+   "--formato": [["--format", []]],
+   "--gracia-ms": [["--grace-ms", []]],
+   "--grupo": [["--group", []]],
+   "--hasta-acabar": [["--until-done", []]],
+   "--hueco-min": [["--min-gap", []]],
+   "--impresora": [["--printer", []]],
+   "--indice": [["--index", []]],
+   "--instalar-local": [["--install-local", []]],
+   "--json": [["--json", []]],
+   "--junta": [["--joint", []]],
+   "--largo-pared-min": [["--min-wall-length", []]],
+   "--limite": [["--limit", []]],
+   "--motivo": [["--reason", []]],
+   "--nivel": [["--level", []]],
+   "--ocupa-mb": [["--size-mb", []]],
+   "--orient": [["--orient", []]],
+   "--origen": [["--origin", []]],
+   "--parcial": [["--partial", []]],
+   "--peores": [["--worst", []]],
+   "--perfil-apparmor": [["--apparmor-profile", []]],
+   "--perfiles": [["--profiles", []]],
+   "--pieza": [["--part", []]],
+   "--placa": [["--bed", []]],
+   "--prefijo": [["--prefix", []]],
+   "--probar": [["--test", []]],
+   "--proceso": [["--process", []]],
+   "--procesos": [["--processes", []]],
+   "--proyecto": [["--project", []]],
+   "--puerto": [["--port", []]],
+   "--que": [["--what", []]],
+   "--raiz": [["--root", []]],
+   "--recibo": [["--receipt", []]],
+   "--recibos": [["--receipts", []]],
+   "--reintentar": [["--retry", []]],
+   "--relleno-cuenta": [["--infill-counts", []]],
+   "--revisar": [["--doctor", []]],
+   "--rutas-completas": [["--full-paths", []]],
+   "--salida": [["--output", []]],
+   "--servidor": [["--server", []]],
+   "--set": [["--set", []]],
+   "--si": [["--yes", []]],
+   "--sin-cargas": [["--without-payloads", []]],
+   "--sin-instalar": [["--no-install", []]],
+   "--sin-laminas": [["--without-drawings", []]],
+   "--sin-perfil-capas": [["--without-layer-profile", []]],
+   "--sin-tope": [["--without-limit", []]],
+   "--slice": [["--slice", []]],
+   "--solo-montar": [["--setup-only", []]],
+   "--solo-stl": [["--only-stl", []]],
+   "--stl": [["--stl", []]],
+   "--tamano": [["--size", []]],
+   "--tiempo-max": [["--max-time", []]],
+   "--tipo": [["--type", []]],
+   "--titulo": [["--title", []]],
+   "--tolerancia-detalle": [["--detail-tolerance", []]],
+   "--trabajo": [["--work-dir", []]],
+   "--umbral-lineas": [["--min-lines", []]],
+   "--version-servicio": [["--service-version", []]],
+   "--zona": [["--zone", []]],
+   "--zona-pared": [["--wall-zone", []]]
+  },
+  "option_value": {
+   "codigos": [["codes", []]],
+   "codigos_nucleo": [["core_codes", []]],
+   "conjunto": [["assembly", []]],
+   "datos": [["data", []]],
+   "todo": [["all", []]]
+  },
+  "option_word": {
+   "servidor": [["server", []]],
+   "tamano": [["size", []]]
+  },
+  "placeholder": {
+   "bloqueo": [["stall", []]],
+   "gramos": [["grams", []]],
+   "hasta": [["until", []]],
+   "macizo": [["solid_grams", []]],
+   "minimo": [["minimum", []]],
+   "modelo": [["model", []]],
+   "n": [["n", []]],
+   "n_holguras": [["n_clearances", []]],
+   "n_pasos": [["n_steps", []]],
+   "n_zonas": [["n_zones", []]],
+   "par": [["torque", []]],
+   "partes": [["parts", []]],
+   "peor": [["worst", []]],
+   "primera": [["first", []]],
+   "primero": [["first", []]],
+   "publicada": [["published", []]],
+   "tension": [["voltage", []]],
+   "tiempo": [["time", []]],
+   "volumen": [["volume", []]]
+  },
+  "reason": {
+   "caducado": [["out_of_date", []]],
+   "cargas_de_otra_simula": [["loads_of_another_simulation", []]],
+   "comprobaciones_pendientes": [["pending_checks", []]],
+   "conjunto_que_no_cuenta": [["assembly_that_does_not_count", []]],
+   "conjunto_sin_leer": [["assembly_not_read", []]],
+   "etapas_antes": [["earlier_stages", []]],
+   "falta_fichero": [["missing_file", []]],
+   "incompleto": [["incomplete", []]],
+   "laminado_fuera_del_encargo": [["slicing_outside_brief", []]],
+   "no_cabe": [["too_large", []]],
+   "no_coinciden": [["do_not_match", []]],
+   "no_de_serie": [["non_default", []]],
+   "no_se_lee": [["unreadable", []]],
+   "no_se_puede_comprobar": [["cannot_be_checked", []]],
+   "pagina_larga": [["page_too_long", []]],
+   "pagina_sin_leer": [["page_not_read", []]],
+   "pieza_suelta": [["loose_part", []]],
+   "recibo_que_no_cuenta": [["receipt_that_does_not_count", []]],
+   "sin_3mf": [["no_3mf", []]],
+   "sin_conjunto": [["no_assembly", []]],
+   "sin_contrastar": [["not_checked", []]],
+   "sin_decir": [["not_stated", []]],
+   "sin_informe": [["no_report", []]],
+   "sin_masa": [["no_mass", []]],
+   "sin_pagina": [["no_page", []]],
+   "sin_piezas": [["no_parts", []]],
+   "sin_recibo": [["no_receipt", []]],
+   "sin_rellenar": [["not_filled_in", []]],
+   "sin_vale": [["no_sign_off", []]],
+   "sin_vales": [["no_sign_offs", []]],
+   "vale_de_mas": [["extra_sign_off", []]],
+   "vale_de_otra_version": [["sign_off_of_another_version", []]],
+   "vale_ilegible": [["unreadable_sign_off", []]],
+   "veredicto_desconocido": [["unknown_verdict", []]],
+   "version_anterior": [["older_version", []]]
+  },
+  "receipt_field": {
+   "a": [["a", []]],
+   "a_la_pieza_incertidumbre_mm": [["to_part_uncertainty_mm", []]],
+   "a_la_pieza_mm": [["to_part_mm", []]],
+   "a_mm": [["a_mm", []]],
+   "abierto": [["open", []]],
+   "aceptacion": [["acceptance", []]],
+   "aceptados_fichero": [["accepted_file", []]],
+   "aceptados_sin_hallazgo": [["accepted_without_finding", []]],
+   "adm_traccion_mpa": [["allowable_tension_mpa", []]],
+   "admisible": [["allowable", []]],
+   "admisible_mpa": [["allowable_mpa", []]],
+   "admisible_oblicuo": [["oblique_allowable", []]],
+   "admisible_tau_mpa": [["allowable_tau_mpa", []]],
+   "agarre_mm": [["grip_mm", []]],
+   "agrupa_mm": [["group_within_mm", []]],
+   "agujero_d_mm": [["hole_d_mm", []]],
+   "agujeros": [["holes", []]],
+   "aire_angulo": [["air_gap_angle", []]],
+   "aire_contra": [["air_gap_against", []]],
+   "aire_de": [["air_gap_of", []]],
+   "aire_en_mm": [["air_gap_at_mm", []]],
+   "aire_incertidumbre_mm": [["air_gap_uncertainty_mm", []]],
+   "aire_junta": [["air_gap_joint", []]],
+   "aire_min_mm": [["min_air_gap_mm", []]],
+   "aire_mm": [["air_gap_mm", []]],
+   "ajuste": [["setting", []]],
+   "ajustes": [["settings", []]],
+   "ajustes_objeto": [["object_settings", []]],
+   "alineada": [["aligned", []]],
+   "alto": [["height", []]],
+   "alto_capa": [["layer_height", []]],
+   "alto_impresion": [["print_height", []]],
+   "alto_mm": [["height_mm", []]],
+   "ancho": [["width", []]],
+   "ancho_cordon_min": [["min_bead_width", []]],
+   "ancho_hueco_min": [["min_gap_width", []]],
+   "ancho_hueco_ruido": [["noise_gap_width", []]],
+   "ancho_linea": [["line_width", []]],
+   "ancho_linea_min": [["min_line_width", []]],
+   "ancho_min": [["min_width", []]],
+   "ancho_pared_exterior": [["outer_wall_width", []]],
+   "ancho_paredes_mm": [["walls_width_mm", []]],
+   "angulo": [["angle", []]],
+   "angulos_mirados": [["angles_checked", []]],
+   "apertura_mm": [["opening_mm", []]],
+   "appimage": [["appimage", []]],
+   "aprieta_luego": [["tightens_later", []]],
+   "arco_max_mm": [["max_arc_mm", []]],
+   "area_cara_mm2": [["face_area_mm2", []]],
+   "area_malla_mm2": [["mesh_area_mm2", []]],
+   "area_min_seccion_mm2": [["min_section_area_mm2", []]],
+   "area_mm2": [["area_mm2", []]],
+   "area_relleno_mm2": [["infill_area_mm2", []]],
+   "area_resistente_mm2": [["stress_area_mm2", []]],
+   "asiento_max_mm": [["max_seating_mm", []]],
+   "asoma_mm": [["sticks_out_mm", []]],
+   "astilla_cobertura_min": [["min_sliver_coverage", []]],
+   "atraviesa_mm": [["goes_through_mm", []]],
+   "avisos_3mf": [["warnings_3mf", []]],
+   "axil_n": [["axial_n", []]],
+   "b": [["b", []]],
+   "banda_contorno": [["outline_band", []]],
+   "bloqueo_estado": [["stall_status", []]],
+   "bloqueo_origen": [["stall_origin", []]],
+   "boquilla": [["nozzle", []]],
+   "borde_a_mirar": [["edge_to_review", []]],
+   "borde_regla": [["edge_rule", []]],
+   "busca_agujero": [["hole_search", []]],
+   "busqueda": [["search", []]],
+   "cabe": [["goes_in", []]],
+   "cabeza_cilindrica_alto": [["socket_head_height", []]],
+   "cabeza_tornillo_alto": [["screw_head_height", []]],
+   "cabeza_tornillo_diametro": [["screw_head_diameter", []]],
+   "caducados": [["out_of_date", []]],
+   "caja": [["box", []]],
+   "caja_en_cama": [["box_on_bed", []]],
+   "cama_xy": [["bed_xy", []]],
+   "capa": [["layer", []]],
+   "capas_con_interior": [["layers_with_interior", []]],
+   "capas_contadas": [["layers_counted", []]],
+   "capas_pata_elefante": [["elephant_foot_layers", []]],
+   "capas_vacias": [["empty_layers", []]],
+   "caras": [["faces", []]],
+   "caras_miradas": [["faces_checked", []]],
+   "caras_sin_tapa": [["faces_without_skin", []]],
+   "carga": [["load", []]],
+   "cascaras": [["shells", []]],
+   "caso_fuerza": [["force_case", []]],
+   "caso_momento": [["moment_case", []]],
+   "centro_estado": [["center_status", []]],
+   "cerca": [["near", []]],
+   "cerca_sin_holgura_mm": [["near_without_clearance_mm", []]],
+   "cerrada": [["closed", []]],
+   "cerrado": [["closed", []]],
+   "cierre_laminador": [["slicer_closing_radius", []]],
+   "cizalla_sobre_rm": [["shear_to_tensile_ratio", []]],
+   "claves_cabecera": [["header_keys", []]],
+   "claves_proyecto": [["project_keys", []]],
+   "cobertura_min": [["min_coverage", []]],
+   "cobertura_ventana": [["coverage_window", []]],
+   "coeficiente_sobre_ficha": [["safety_factor_on_datasheet", []]],
+   "color": [["color", []]],
+   "compensacion_agujero": [["hole_compensation", []]],
+   "compensacion_contorno": [["outline_compensation", []]],
+   "compensacion_xy": [["xy_compensation", []]],
+   "componente": [["component", []]],
+   "comprobado": [["verified", []]],
+   "concentracion": [["stress_concentration", []]],
+   "concentracion_hueco": [["gap_stress_concentration", []]],
+   "construido": [["built", []]],
+   "cortante_cascara": [["shell_shear", []]],
+   "cortante_n": [["shear_n", []]],
+   "corte": [["cut", []]],
+   "cotas": [["upper_bounds", []]],
+   "cotejo_mm": [["cross_check_mm", []]],
+   "criterio_niveles": [["level_criteria", []]],
+   "criterio_seccion": [["section_criterion", []]],
+   "cubierta": [["covered", []]],
+   "cuentan": [["counting", []]],
+   "cumple": [["met", []]],
+   "custom": [["custom", []]],
+   "d_mm": [["d_mm", []]],
+   "dato": [["datum", []]],
+   "delta_nm": [["delta_nm", []]],
+   "densidad_tornillo_g_cm3": [["screw_density_g_cm3", []]],
+   "desplazamiento": [["offset", []]],
+   "desplazamiento_extrusor": [["extruder_offset", []]],
+   "desvio_max_mm": [["max_deviation_mm", []]],
+   "desvio_max_union_mm": [["max_connection_deviation_mm", []]],
+   "desvio_mm": [["deviation_mm", []]],
+   "detalle_min": [["min_detail", []]],
+   "diferencias": [["differences", []]],
+   "distancia_esquina_viva_mm": [["sharp_corner_distance_mm", []]],
+   "distancia_mm": [["distance_mm", []]],
+   "editadas": [["edited", []]],
+   "eje_a_mm": [["axis_to_mm", []]],
+   "empeorados": [["worsened", []]],
+   "en_gcode": [["in_gcode", []]],
+   "en_mm": [["at_mm", []]],
+   "entra_mm": [["goes_in_mm", []]],
+   "entre_capas": [["between_layers", []]],
+   "equilibrio": [["equilibrium", []]],
+   "es_la_pieza": [["is_the_part", []]],
+   "escrito_distinto": [["written_differently", []]],
+   "explicadas_por_motivo": [["explained_by_reason", []]],
+   "factor_carga": [["load_factor", []]],
+   "factor_carga_breve": [["short_term_load_factor", []]],
+   "factor_carga_mantenida": [["sustained_load_factor", []]],
+   "falla": [["fails", []]],
+   "falla_sin_aceptar": [["fails_not_accepted", []]],
+   "familia": [["family", []]],
+   "familias": [["families", []]],
+   "filamento": [["filament", []]],
+   "filamento_densidad_g_cm3": [["filament_density_g_cm3", []]],
+   "filamento_diametro_mm": [["filament_diameter_mm", []]],
+   "filamento_g_total": [["filament_total_g", []]],
+   "filamento_mm_por_categoria": [["filament_mm_by_category", []]],
+   "filamento_mm_por_tipo": [["filament_mm_by_type", []]],
+   "filamento_mm_total": [["filament_total_mm", []]],
+   "filamentos": [["filaments", []]],
+   "fino_mm": [["thin_mm", []]],
+   "fraccion": [["fraction", []]],
+   "generada": [["generated", []]],
+   "general": [["general", []]],
+   "geometria": [["geometry", []]],
+   "gramos_borde": [["brim_g", []]],
+   "gramos_cuadran": [["grams_match", []]],
+   "gramos_custom": [["custom_g", []]],
+   "gramos_pieza": [["part_g", []]],
+   "gramos_por_categoria": [["grams_by_category", []]],
+   "gramos_soporte": [["support_g", []]],
+   "gramos_total": [["total_g", []]],
+   "gravedad_m_s2": [["gravity_m_s2", []]],
+   "grosor_mm": [["thickness_mm", []]],
+   "grupo": [["group", []]],
+   "grupos": [["groups", []]],
+   "hallazgos": [["findings", []]],
+   "herramienta": [["tool", []]],
+   "hueco_incertidumbre_mm": [["gap_uncertainty_mm", []]],
+   "hueco_min": [["min_gap", []]],
+   "hueco_min_imprimible": [["min_printable_gap", []]],
+   "hueco_min_imprimible_mm": [["min_printable_gap_mm", []]],
+   "hueco_min_mm": [["min_gap_mm", []]],
+   "hueco_mm": [["gap_mm", []]],
+   "hueco_sin_material": [["gap_without_material", []]],
+   "hueco_tramo_min": [["min_gap_stretch", []]],
+   "hueco_union_max_mm": [["max_connection_gap_mm", []]],
+   "huecos": [["gaps", []]],
+   "iguales": [["equal", []]],
+   "impresion_sha256": [["print_receipt_sha256", []]],
+   "impresora": [["printer", []]],
+   "incertidumbre_mm": [["uncertainty_mm", []]],
+   "inercia_estado": [["inertia_status", []]],
+   "interfaz": [["interface", []]],
+   "invadida": [["invaded", []]],
+   "invasiones": [["invasions", []]],
+   "k": [["k", []]],
+   "la_ignora_la_linea_de_ordenes": [["ignored_by_command_line", []]],
+   "la_pone_el_laminador": [["set_by_slicer", []]],
+   "lado": [["side", []]],
+   "largo_hueco_ruido": [["noise_gap_length", []]],
+   "largo_mm": [["length_mm", []]],
+   "largo_pared_min": [["min_wall_length", []]],
+   "libre": [["free", []]],
+   "libre_desde_grados": [["free_from_deg", []]],
+   "libre_hasta_grados": [["free_to_deg", []]],
+   "licencia": [["license", []]],
+   "lineas": [["lines", []]],
+   "lista_vacia": [["empty_list", []]],
+   "log": [["log", []]],
+   "m_nm": [["m_nm", []]],
+   "marco": [["frame", []]],
+   "margen": [["margin", []]],
+   "margen_cota": [["margin_bound", []]],
+   "masa_estado": [["mass_status", []]],
+   "medida": [["measurement", []]],
+   "medida_mm": [["measured_mm", []]],
+   "metodo": [["method", []]],
+   "metrica_ficha": [["datasheet_metric", []]],
+   "metrica_tornillo": [["screw_metric", []]],
+   "metricas_ficha": [["datasheet_metrics", []]],
+   "mm": [["mm", []]],
+   "modo": [["mode", []]],
+   "montado_mm": [["assembled_mm", []]],
+   "muestra_vertices_malla": [["mesh_vertex_sample", []]],
+   "mueven": [["moving", []]],
+   "n_aceptados": [["n_accepted", []]],
+   "n_avisos": [["n_warnings", []]],
+   "n_caducados": [["n_out_of_date", []]],
+   "n_capas_vacias": [["n_empty_layers", []]],
+   "n_caras_sin_tapa": [["n_faces_without_skin", []]],
+   "n_diferencias": [["n_differences", []]],
+   "n_empeorados": [["n_worsened", []]],
+   "n_familias": [["n_families", []]],
+   "n_grupos": [["n_groups", []]],
+   "n_hallazgos": [["n_findings", []]],
+   "n_n": [["n_n", []]],
+   "n_no_evaluados": [["n_not_evaluated", []]],
+   "n_nuevos_en_familia_aceptada": [["n_new_in_accepted_family", []]],
+   "n_sin_causa": [["n_unexplained", []]],
+   "n_solo_en_cabecera": [["n_only_in_header", []]],
+   "n_zonas_falla": [["n_failing_zones", []]],
+   "nil": [["nil", []]],
+   "nil_en_la_variante": [["nil_in_variant", []]],
+   "nivel": [["level", []]],
+   "nivel_anchos": [["widths_level", []]],
+   "nivel_detalle": [["detail_level", []]],
+   "nivel_detalle_z": [["detail_z_level", []]],
+   "nivel_hueco_abierto": [["open_gap_level", []]],
+   "nivel_hueco_no_imprimible": [["unprintable_gap_level", []]],
+   "nivel_hueco_soldado": [["fused_gap_level", []]],
+   "nivel_pared_perimetros_min": [["wall_min_perimeters_level", []]],
+   "nivel_sobra": [["excess_level", []]],
+   "no_evaluados": [["not_evaluated", []]],
+   "no_sujeta": [["not_clamped", []]],
+   "nucleo_memoria_max": [["core_max_memory", []]],
+   "nucleo_tiempo_max": [["core_max_time", []]],
+   "nuevo": [["new", []]],
+   "nz": [["nz", []]],
+   "objeto": [["object", []]],
+   "objeto_otros": [["object_others", []]],
+   "ok": [["ok", []]],
+   "origen_ajustes": [["settings_origin", []]],
+   "par_cero_nm": [["zero_torque_nm", []]],
+   "par_cota_nm": [["torque_bound_nm", []]],
+   "parametro": [["parameter", []]],
+   "parcial": [["partial", []]],
+   "pared_exterior": [["outer_wall", []]],
+   "pared_interior": [["inner_wall", []]],
+   "pared_min_lineas": [["wall_min_lines", []]],
+   "pasa": [["goes_through", []]],
+   "paso_pedido": [["requested_step", []]],
+   "pasos_grados": [["steps_deg", []]],
+   "pata_elefante": [["elephant_foot", []]],
+   "peores": [["worst", []]],
+   "peores_fuera": [["worst_left_out", []]],
+   "peso_n": [["weight_n", []]],
+   "placa": [["plate", []]],
+   "por": [["by", []]],
+   "por_dentro": [["inside", []]],
+   "posturas": [["poses", []]],
+   "primer_choque_negativo": [["first_negative_collision", []]],
+   "primer_choque_positivo": [["first_positive_collision", []]],
+   "primera_capa": [["first_layer", []]],
+   "primera_negativa": [["first_negative", []]],
+   "primera_positiva": [["first_positive", []]],
+   "proceso": [["process", []]],
+   "radio_max_mm": [["max_radius_mm", []]],
+   "radio_mm": [["radius_mm", []]],
+   "ramas": [["branches", []]],
+   "ramas_descartadas": [["discarded_branches", []]],
+   "rasgo_salto_capas_max": [["max_feature_layer_jump", []]],
+   "re_tornillo_mpa": [["screw_yield_strength_mpa", []]],
+   "recorrido_corto": [["short_travel", []]],
+   "recorte_por_boquilla": [["trimmed_by_nozzle", []]],
+   "recorte_por_boquilla_en_pares": [["trimmed_by_nozzle_in_pairs", []]],
+   "redondo": [["round", []]],
+   "referencia": [["reference", []]],
+   "regla_nivel": [["level_rule", []]],
+   "reglas_cambiadas": [["changed_rules", []]],
+   "relativa_M83": [["relative_M83", []]],
+   "relleno": [["infill", []]],
+   "relleno_cubierta_min": [["min_infill_coverage", []]],
+   "relleno_cuenta": [["infill_counts", []]],
+   "relleno_macizo": [["solid_infill", []]],
+   "repeticion": [["repetition", []]],
+   "resolucion": [["resolution", []]],
+   "resolucion_cordon_detalle": [["bead_resolution_detail", []]],
+   "resolucion_cordon_detalle_area": [["bead_resolution_detail_area", []]],
+   "resolucion_cordon_esquina": [["bead_resolution_corner", []]],
+   "resolucion_cordon_rasgo_capas": [["bead_resolution_feature_layers", []]],
+   "resolucion_cordon_rasgo_capas_mm": [["bead_resolution_feature_layers_mm", []]],
+   "resolucion_cordon_rasgo_grosor": [["bead_resolution_feature_thickness", []]],
+   "resultado": [["result", []]],
+   "rm_tornillo_mpa": [["screw_tensile_strength_mpa", []]],
+   "s_mm": [["s_mm", []]],
+   "salida_mm": [["output_mm", []]],
+   "seccion": [["section", []]],
+   "seguir": [["next_commands", []]],
+   "segundos_laminado": [["slicing_seconds", []]],
+   "separa_estaciones_mm": [["station_spacing_mm", []]],
+   "sigma_eq_mpa": [["sigma_eq_mpa", []]],
+   "sigma_mpa": [["sigma_mpa", []]],
+   "sigma_viga_mpa": [["sigma_beam_mpa", []]],
+   "simplifica_contorno": [["simplify_outline", []]],
+   "sin_cabecera": [["not_in_header", []]],
+   "sin_capas_macizas": [["no_solid_layers", []]],
+   "sin_causa": [["unexplained", []]],
+   "sin_metrica": [["no_metric", []]],
+   "soldado_mm": [["fused_mm", []]],
+   "solicitacion": [["demand", []]],
+   "soporte": [["support", []]],
+   "soporte_usado": [["support_used", []]],
+   "sujeta": [["clamped", []]],
+   "superficie_superior": [["top_surface", []]],
+   "t_nm": [["t_nm", []]],
+   "tabla": [["table", []]],
+   "tamano_mm": [["size_mm", []]],
+   "tapa_cubierta_min": [["min_skin_coverage", []]],
+   "tau_mpa": [["tau_mpa", []]],
+   "tiempo_modelo": [["model_time", []]],
+   "tiempo_s": [["time_s", []]],
+   "tiempo_total": [["total_time", []]],
+   "tipo_zona": [["zone_type", []]],
+   "todas_las_filas": [["all_rows", []]],
+   "tolerancia_angular_malla_rad": [["mesh_angular_tolerance_rad", []]],
+   "tolerancia_choque_mm3": [["collision_tolerance_mm3", []]],
+   "tolerancia_detalle": [["detail_tolerance", []]],
+   "tolerancia_efectiva_detalle": [["effective_detail_tolerance", []]],
+   "tolerancia_masa": [["mass_tolerance", []]],
+   "tolerancia_masa_maciza": [["solid_mass_tolerance", []]],
+   "tolerancia_roce_mm3": [["contact_tolerance_mm3", []]],
+   "tolerancia_sobra": [["excess_tolerance", []]],
+   "tolerancia_volumen_malla_mm3": [["mesh_volume_tolerance_mm3", []]],
+   "tramo_mm": [["stretch_mm", []]],
+   "tramo_montaje_mm": [["assembly_step_stretch_mm", []]],
+   "tuerca_alto": [["nut_height", []]],
+   "u": [["u", []]],
+   "ultima_con_material_mm": [["last_with_material_mm", []]],
+   "umbral": [["threshold", []]],
+   "umbral_aviso": [["warning_threshold", []]],
+   "umbral_falla": [["failure_threshold", []]],
+   "umbral_lineas": [["min_lines", []]],
+   "umbrales_mm": [["thresholds_mm", []]],
+   "umbrales_paredes": [["wall_thresholds", []]],
+   "union": [["connection", []]],
+   "v_n": [["v_n", []]],
+   "valor_g": [["value_g", []]],
+   "veredicto_crudo": [["raw_verdict", []]],
+   "version_laminador": [["slicer_version", []]],
+   "volumen_comun_mm3": [["shared_volume_mm3", []]],
+   "volumen_entre_mm3": [["volume_between_mm3", []]],
+   "xy": [["xy", []]],
+   "xy_cama": [["bed_xy_point", []]],
+   "z_max_gcode": [["gcode_max_z", []]],
+   "z_sobre_xy_max": [["max_z_to_xy", []]],
+   "zona": [["zone", []]],
+   "zona_distancia": [["zone_distance", []]],
+   "zona_isla_distancia": [["zone_island_distance", []]],
+   "zona_pared": [["wall_zone", []]],
+   "zona_sin_calcular_mm": [["zone_not_calculated_mm", []]]
+  },
+  "receipt_value": {
+   "CAD": [["CAD", []]],
+   "abajo": [["bottom", []]],
+   "agujero": [["hole", []]],
+   "anchos": [["widths", []]],
+   "aplastamiento": [["bearing", []]],
+   "arrancamiento": [["pull_out", []]],
+   "arriba": [["top", []]],
+   "barrido": [["sweep", []]],
+   "cabecera": [["header", []]],
+   "calculada": [["calculated", []]],
+   "cama": [["bed", []]],
+   "carga": [["payload", []]],
+   "cerrado": [["closed_form", []]],
+   "choque": [["collision", []]],
+   "cizalla_tornillo": [["screw_shear", []]],
+   "componente": [["component", []]],
+   "detalle": [["detail", []]],
+   "detalle_z": [["detail_z", []]],
+   "distancia_al_borde": [["edge_distance", []]],
+   "duda": [["undecided", []]],
+   "entalla": [["notch", []]],
+   "escalon": [["step_change", []]],
+   "esquina_viva": [["sharp_corner", []]],
+   "formula": [["formula", []]],
+   "huecos": [["gaps", []]],
+   "laminado": [["slicing", []]],
+   "liso": [["plain", []]],
+   "malla": [["mesh", []]],
+   "montado": [["assembled", []]],
+   "montaje": [["assembly_steps", []]],
+   "objeto": [["object", []]],
+   "paredes": [["walls", []]],
+   "placa": [["plate", []]],
+   "regla": [["rule", []]],
+   "rejilla_y_ascenso": [["grid_and_climb", []]],
+   "roce": [["contact", []]],
+   "sin_ajustes": [["no_settings", []]],
+   "sin_area": [["no_area", []]],
+   "sin_calcular": [["not_calculated", []]],
+   "sin_equilibrio": [["not_in_equilibrium", []]],
+   "sin_estaciones": [["no_stations", []]],
+   "sin_sujecion": [["not_held", []]],
+   "sin_tramo": [["no_length", []]],
+   "sobra": [["excess", []]],
+   "traccion_tornillo": [["screw_tension", []]],
+   "union": [["connection", []]],
+   "vastago": [["shank", []]]
+  },
+  "role": {
+   "aceptados": [["accepted", []]],
+   "cargas": [["loads", []]],
+   "conjunto": [["assembly", []]],
+   "ficha": [["datasheet", []]],
+   "impresion": [["print_receipt", []]],
+   "malla": [["mesh", []]],
+   "materiales": [["materials", []]],
+   "medida": [["measure_receipt", []]],
+   "pieza": [["part", []]],
+   "proyecto": [["project", []]],
+   "reglas": [["rules", []]],
+   "simulacion": [["simulate_receipt", []]],
+   "solido": [["solid", []]]
+  },
+  "route": {
+   "/api/v1/conjuntos/{id}": [["/api/v1/assemblies/{id}", []]],
+   "/api/v1/datos/{id}": [["/api/v1/data/{id}", []]],
+   "/api/v1/eventos": [["/api/v1/events", []]],
+   "/api/v1/mallas/{id}": [["/api/v1/meshes/{id}", []]],
+   "/api/v1/proyecto": [["/api/v1/project", []]],
+   "/api/v1/recibos": [["/api/v1/receipts", []]],
+   "/api/v1/recibos/{id}": [["/api/v1/receipts/{id}", []]],
+   "/api/v1/salud": [["/api/v1/health", []]],
+   "/api/v1/simulaciones": [["/api/v1/simulations", []]],
+   "?clave": [["?key", []]],
+   "?conjunto": [["?assembly", []]],
+   "cambio": [["change", []]],
+   "latido": [["heartbeat", []]]
+  },
+  "setup": {
+   "baja_bytes": [["download_bytes", []]],
+   "bajando": [["downloading", []]],
+   "bajar": [["download", []]],
+   "bambu": [["bambu", []]],
+   "bambu_no_vale": [["unsuitable_bambu", []]],
+   "carpeta_ajena": [["folder_not_ours", []]],
+   "con_cambios": [["with_changes", []]],
+   "en_uso": [["in_use", []]],
+   "entorno": [["environment", []]],
+   "equipo_no_vale": [["unsuitable_machine", []]],
+   "espacio": [["space", []]],
+   "falta_permiso": [["needs_permission", []]],
+   "glibc_min": [["min_glibc", []]],
+   "hace_falta_bytes": [["needed_bytes", []]],
+   "hecho": [["done", []]],
+   "huella_distinta": [["different_fingerprint", []]],
+   "instalado": [["installed", []]],
+   "libre_bytes": [["free_bytes", []]],
+   "listo": [["ready", []]],
+   "no_se_monta": [["cannot_be_built", []]],
+   "ocupa_bytes": [["takes_bytes", []]],
+   "paquete": [["package", []]],
+   "paquete_danado": [["damaged_package", []]],
+   "paso": [["step", []]],
+   "programa": [["program", []]],
+   "ruedas": [["wheels", []]],
+   "sin_bajador": [["no_downloader", []]],
+   "sin_paquete": [["no_package", []]],
+   "sin_preparar": [["not_set_up", []]],
+   "sin_red": [["no_network", []]],
+   "ya_en_marcha": [["already_running", []]]
+  },
+  "state_file": {
+   "acabado": [["finished", []]],
+   "arranque_supervisor": [["supervisor_start", []]],
+   "arranque_trabajador": [["worker_start", []]],
+   "cierre_pendiente": [["pending_close", []]],
+   "corriendo_monotono_ms": [["running_monotonic_ms", []]],
+   "ejecutor": [["executor", []]],
+   "fase": [["phase", []]],
+   "grupo": [["group", []]],
+   "lanzado_monotono_ms": [["submitted_monotonic_ms", []]],
+   "lanzado_ms": [["submitted_ms", []]],
+   "latido_monotono_ms": [["heartbeat_monotonic_ms", []]],
+   "latido_ms": [["heartbeat_ms", []]],
+   "pid_supervisor": [["supervisor_pid", []]],
+   "pid_trabajador": [["worker_pid", []]],
+   "recibo_sha256": [["receipt_sha256", []]]
+  },
+  "subcommand": {
+   "cancelar": [["cancel", []]],
+   "ejemplo": [["example", []]],
+   "estado": [["status", []]],
+   "etapas": [["stages", []]],
+   "explicar": [["explain", []]],
+   "exportar": [["export", []]],
+   "generar": [["generate", []]],
+   "guardia": [["guard", []]],
+   "lanzar": [["submit", []]],
+   "preparar": [["setup", []]],
+   "quitar": [["uninstall", []]],
+   "revisar": [["doctor", []]],
+   "supervisar": [["supervise", []]]
+  },
+  "subcommand_worker": {
+   "aceptados": [["accepted", []]],
+   "aceptar": [["accept", []]],
+   "consultar": [["query", []]],
+   "explicar": [["explain", []]],
+   "hacer": [["make", []]],
+   "mirar": [["inspect", []]],
+   "que-se-puede": [["options", []]],
+   "resumen": [["summary", []]]
+  },
+  "text": {
+   "## Vales": [["## Sign-offs", []]],
+   "- Sin comprobar: ORDEN sobre CONJUNTO": [["- Not checked: COMMAND on ASSEMBLY", []]],
+   "<conjunto>_mjcf": [["<assembly>_mjcf", []]],
+   "<pieza>_elementos_finitos": [["<part>_finite_elements", []]],
+   "<rellenar": [["<fill in", []]],
+   "G-xx-…": [["G-xx-…", []]],
+   "PASA CON n A MIRAR": [["PASSES WITH n TO REVIEW", []]],
+   "_estado": [["_status", []]],
+   "_sin_decidir": [["_undecided", []]],
+   "bloqueo_<junta>": [["stall_<joint>", []]],
+   "holgura_<nombre>_mm": [["clearance_<name>_mm", []]],
+   "nada": [["nothing", []]],
+   "nucleo_": [["core_", []]],
+   "regla:NOMBRE": [["rule:NAME", []]],
+   "sin vale": [["no sign-off", []]],
+   "sostener_<junta>": [["hold_<joint>", []]],
+   "vale de QUIÉN, AAAA-MM-DD, huella HUELLA": [["sign-off by WHO, YYYY-MM-DD, fingerprint FINGERPRINT", []]],
+   "{coeficiente} {donde} {minimo} … (placeholders of `frase`)": [["same words as the fields", []]]
+  },
+  "to_review_type": {
+   "actuador_sin_uniones": [["actuator_without_connections", []]],
+   "agujero_abierto": [["open_hole", []]],
+   "agujero_sin_comprobar": [["hole_not_checked", []]],
+   "alturas_borde_recortadas": [["edge_heights_trimmed", []]],
+   "asiento_sin_decidir": [["seating_undecided", []]],
+   "aviso_de_mujoco": [["mujoco_warning", []]],
+   "barrido_grueso": [["coarse_sweep", []]],
+   "bloqueo_sin_salida": [["stall_without_output", []]],
+   "bloqueo_sin_sostener": [["stall_without_hold", []]],
+   "borde_cerca": [["edge_too_close", []]],
+   "borde_sin_medir": [["edge_not_measured", []]],
+   "cabeza_sin_modelar": [["head_not_modelled", []]],
+   "camino_fuera_del_eje": [["path_off_axis", []]],
+   "caso_sin_factor": [["case_without_factor", []]],
+   "corte_sin_fuerzas": [["cut_without_forces", []]],
+   "cuerpo_sin_union": [["body_without_connection", []]],
+   "ejes_distintos": [["different_axes", []]],
+   "estaciones_recortadas": [["stations_trimmed", []]],
+   "ficha_sin_medir": [["datasheet_not_measured", []]],
+   "holgura_sin_decidir": [["clearance_undecided", []]],
+   "hueco_sin_medir": [["gap_not_measured", []]],
+   "impresion_no_pasa": [["print_receipt_does_not_pass", []]],
+   "impresion_sin_ajustes": [["print_receipt_without_settings", []]],
+   "interferencia_pequena": [["small_interference", []]],
+   "largo_sin_comprobar": [["length_not_checked", []]],
+   "masa_supuesta": [["assumed_mass", []]],
+   "material_sin_contrastar": [["unverified_material", []]],
+   "par_cercano_sin_holgura": [["close_pair_without_clearance", []]],
+   "paso_justo": [["tight_step", []]],
+   "peor_postura_sin_demostrar": [["worst_pose_not_proven", []]],
+   "pieza_sin_equilibrio": [["part_not_in_equilibrium", []]],
+   "pieza_sin_estaciones": [["part_without_stations", []]],
+   "pieza_sin_sujecion": [["part_not_held_anywhere", []]],
+   "punta_sale": [["tip_sticks_out", []]],
+   "rama_sin_camino": [["branch_without_path", []]],
+   "rosca_sin_agarre": [["thread_without_grip", []]],
+   "rosca_sin_dato": [["thread_without_data", []]],
+   "rosca_sin_metrica": [["thread_without_metric", []]],
+   "tension_fuera_de_ficha": [["voltage_outside_datasheet", []]],
+   "tornillo_sin_paso": [["screw_without_pitch", []]],
+   "tornillo_sin_tramo": [["screw_without_length", []]],
+   "torsion_en_ramas": [["torsion_in_branches", []]],
+   "tramo_fuera_del_material": [["stretch_outside_material", []]],
+   "union_con_hueco": [["connection_with_gap", []]],
+   "union_sin_brazo": [["connection_without_lever_arm", []]],
+   "volumen_sin_decidir": [["volume_undecided", []]],
+   "zona_supuesta_invadida": [["assumed_zone_invaded", []]]
+  },
+  "value": {
+   "Conjunto": [["Assembly", []]],
+   "Encargo": [["Brief", []]],
+   "Forma": [["Shape", []]],
+   "Informe": [["Report", []]],
+   "PROYECTO.md": [["PROJECT.md", []]],
+   "Piezas": [["Parts", []]],
+   "a_mirar": [["to_review", []]],
+   "acceso": [["access", []]],
+   "actuador": [["actuator", []]],
+   "agente": [["agent", []]],
+   "aguanta": [["holds", []]],
+   "alomada": [["button_head", []]],
+   "apoyo": [["idler", []]],
+   "ascii": [["ascii", []]],
+   "avellanada": [["countersunk", []]],
+   "bien": [["ok", []]],
+   "binario": [["binary", []]],
+   "breve": [["short_term", []]],
+   "bwrap": [["bwrap", []]],
+   "cabecera": [["header", []]],
+   "cabecera_gcode": [["gcode_header", []]],
+   "cable": [["cable", []]],
+   "caja": [["box", []]],
+   "carpeta_base": [["base_folder", []]],
+   "ciclos": [["cycles", []]],
+   "cilindrica": [["socket_head", []]],
+   "cilindro": [["cylinder", []]],
+   "claude": [["claude", []]],
+   "conector": [["connector", []]],
+   "conjunto": [["assembly", []]],
+   "corriendo": [["running", []]],
+   "cuello": [["neck", []]],
+   "cuerpo": [["body", []]],
+   "decision_herramienta": [["tool_decision", []]],
+   "demasiado_grande": [["too_large", []]],
+   "derivado": [["derived", []]],
+   "desconocido": [["unknown", []]],
+   "distinto": [["different", []]],
+   "en_cola": [["queued", []]],
+   "encaja": [["fits", []]],
+   "error": [["error", []]],
+   "esperar_s": [["wait_s", []]],
+   "estado": [["state_folder", []]],
+   "falla": [["fails", []]],
+   "falta": [["missing", []]],
+   "forma_rosca_en_plastico": [["thread_forming_in_plastic", []]],
+   "fuente": [["source", []]],
+   "fuerza": [["force", []]],
+   "giro": [["revolute", []]],
+   "golpe": [["impact", []]],
+   "hecha": [["done", []]],
+   "hijo": [["child", []]],
+   "horas_sosteniendo": [["holding_hours", []]],
+   "inserto": [["insert", []]],
+   "la del fichero de la pieza: +Z hacia arriba": [["as in the part file: +Z up", []]],
+   "laminador": [["slicer", []]],
+   "lanzando": [["starting", []]],
+   "mal": [["broken", []]],
+   "malla_borrada": [["mesh_deleted", []]],
+   "malla_distinta": [["mesh_changed", []]],
+   "mantenida": [["sustained", []]],
+   "medido": [["measured", []]],
+   "medir": [["measure", []]],
+   "metal": [["metal", []]],
+   "metrica": [["metric", []]],
+   "mm": [["mm", []]],
+   "no_cabe": [["too_large", []]],
+   "no_evaluable": [["not_evaluable", []]],
+   "no_publicado": [["not_published", []]],
+   "object": [["object", []]],
+   "objeto": [["object", []]],
+   "orcaslicer": [["orcaslicer", []]],
+   "otro": [["other", []]],
+   "padre": [["parent", []]],
+   "pasa": [["passes", []]],
+   "pasivo": [["passive", []]],
+   "paso": [["through", []]],
+   "pata_der": [["right_leg", []]],
+   "pata_izq": [["left_leg", []]],
+   "pendiente": [["pending", []]],
+   "persona": [["person", []]],
+   "peticion": [["request", []]],
+   "pieza": [["part", []]],
+   "placa": [["plate", []]],
+   "plastico": [["plastic", []]],
+   "preparado": [["setup", []]],
+   "probeta": [["test_part", []]],
+   "programas": [["programs", []]],
+   "propuesta": [["proposal", []]],
+   "proyecto": [["project", []]],
+   "publicado": [["published", []]],
+   "rechazado": [["rejected", []]],
+   "recibos": [["receipts", []]],
+   "regla_de_ale": [["house_rule", []]],
+   "reintentar": [["retry", []]],
+   "repetida": [["cyclic", []]],
+   "ruta_no_valida": [["invalid_path", []]],
+   "salida": [["output", []]],
+   "se_imprime": [["prints", []]],
+   "simula": [["simulate", []]],
+   "sin_espacio": [["no_space", []]],
+   "sin_estado": [["no_state_folder", []]],
+   "sin_leer": [["not_read", []]],
+   "sin_medir": [["not_measured", []]],
+   "sin_trabajo": [["no_job", []]],
+   "solido_no_existe": [["solid_not_found", []]],
+   "solido_stl": [["stl_solid", []]],
+   "step": [["step", []]],
+   "stl": [["stl", []]],
+   "stl_no_binario": [["stl_not_binary", []]],
+   "supuesto": [["assumed", []]],
+   "temperatura_c": [["temperature_c", []]],
+   "tipo_desconocido": [["unknown_type", []]],
+   "tope_memoria": [["memory_limit", []]],
+   "tornillo": [["screw", []]],
+   "tuerca": [["nut", []]],
+   "ventilacion": [["ventilation", []]]
+  },
+  "worker_key": {
+   "a_grados": [["to_deg", []]],
+   "abertura_no_redonda": [["opening_not_round", []]],
+   "aceptado": [["accepted", []]],
+   "adm": [["allowable", []]],
+   "adm_tau": [["allowable_tau", []]],
+   "admisible_mm": [["allowable_mm", []]],
+   "admisible_n": [["allowable_n", []]],
+   "agujeros_de_ficha": [["datasheet_holes", []]],
+   "ajustes_excluidos": [["excluded_settings", []]],
+   "ajustes_leidos": [["settings_read", []]],
+   "ajustes_modelo": [["model_settings", []]],
+   "ajustes_pieza": [["part_settings", []]],
+   "alimentacion": [["supply", []]],
+   "alto_extrusores": [["extruders_height", []]],
+   "altura_capa": [["layer_height", []]],
+   "altura_inicial_m": [["initial_height_m", []]],
+   "amortiguacion_nms_rad": [["damping_nms_rad", []]],
+   "ancho_circulo_inscrito_mm": [["inscribed_circle_width_mm", []]],
+   "ancho_cordon_min_mm": [["min_bead_width_mm", []]],
+   "ancho_hueco_min_mm": [["min_gap_width_mm", []]],
+   "ancho_hueco_mm": [["gap_width_mm", []]],
+   "ancho_max_mm": [["max_width_mm", []]],
+   "ancho_min_mm": [["min_width_mm", []]],
+   "ancho_pared": [["wall_width", []]],
+   "ancho_trozo_mm": [["piece_width_mm", []]],
+   "anchos_mm": [["widths_mm", []]],
+   "angulo_cuna_grados": [["wedge_angle_deg", []]],
+   "angulo_enfrentado_grados": [["facing_angle_deg", []]],
+   "angulo_opuesto_grados": [["opposite_angle_deg", []]],
+   "angulo_rad": [["angle_rad", []]],
+   "area_3mf_mm2": [["area_3mf_mm2", []]],
+   "area_min_mm2": [["min_area_mm2", []]],
+   "area_stl_mm2": [["area_stl_mm2", []]],
+   "area_total": [["total_area", []]],
+   "area_total_mm2": [["total_area_mm2", []]],
+   "arranque": [["start", []]],
+   "arreglo": [["fix", []]],
+   "astilla_cubierta": [["covered_sliver", []]],
+   "banda_mm": [["band_mm", []]],
+   "base_fija": [["fixed_base", []]],
+   "base_libre": [["free_base", []]],
+   "cad_encogido_mm": [["shrunk_cad_mm", []]],
+   "caja_cad": [["cad_box", []]],
+   "caja_cama": [["bed_box", []]],
+   "cajas": [["boxes", []]],
+   "cambios_pedidos": [["requested_overrides", []]],
+   "capa_fin": [["last_layer", []]],
+   "capa_ini": [["first_layer", []]],
+   "capa_peor": [["worst_layer", []]],
+   "capas_abajo": [["layers_below", []]],
+   "capas_arriba": [["layers_above", []]],
+   "capas_con_corte": [["layers_with_section", []]],
+   "capas_con_error": [["layers_with_error", []]],
+   "capas_miradas": [["layers_inspected", []]],
+   "capas_sin_gcode_con_corte": [["layers_with_section_without_gcode", []]],
+   "caras_z": [["z_faces", []]],
+   "casa_por": [["matched_by", []]],
+   "cascara": [["shell", []]],
+   "cerca_de": [["near", []]],
+   "cobertura": [["coverage", []]],
+   "cobertura_cerca_mm": [["near_coverage_mm", []]],
+   "cobertura_mediana": [["median_coverage", []]],
+   "cobertura_motivo": [["coverage_reason", []]],
+   "cobertura_rasgo": [["feature_coverage", []]],
+   "cobertura_rasgo_min": [["min_feature_coverage", []]],
+   "coef": [["factor", []]],
+   "colgado": [["hanging", []]],
+   "comun_caja_mm3": [["box_overlap_mm3", []]],
+   "contar": [["count", []]],
+   "cordones_max": [["max_beads", []]],
+   "cordones_min": [["min_beads", []]],
+   "cordones_por_pieza": [["beads_per_part", []]],
+   "cordones_todos_mediana": [["median_all_beads", []]],
+   "cortes_sin_gcode": [["sections_without_gcode", []]],
+   "de_grados": [["from_deg", []]],
+   "debajo": [["below", []]],
+   "declaracion_mala": [["bad_declaration", []]],
+   "declarado": [["declared", []]],
+   "dedup_cruce_mm": [["crossing_dedup_mm", []]],
+   "defecto": [["default", []]],
+   "dentro": [["inside", []]],
+   "descartados_ancho_max_mm": [["discarded_max_width_mm", []]],
+   "descartados_largo_max_mm": [["discarded_max_length_mm", []]],
+   "descartados_por_ruido": [["discarded_as_noise", []]],
+   "descartes": [["discards", []]],
+   "descartes_huecos": [["gap_discards", []]],
+   "desplazamiento_a_cama": [["offset_to_bed", []]],
+   "desvio_caja_mm": [["box_deviation_mm", []]],
+   "desvio_max_vertices_mm": [["max_vertex_deviation_mm", []]],
+   "desvio_volumen_mm3": [["volume_deviation_mm3", []]],
+   "detras": [["behind", []]],
+   "diametro_medio_mm": [["mean_diameter_mm", []]],
+   "distancia_max_mm": [["max_distance_mm", []]],
+   "distancia_min_mm": [["min_distance_mm", []]],
+   "donde_stl": [["where_stl", []]],
+   "duda_de": [["doubt_about", []]],
+   "duda_mpa": [["doubt_mpa", []]],
+   "duda_tau_mpa": [["tau_doubt_mpa", []]],
+   "dudosas": [["doubtful", []]],
+   "dura_capas": [["lasts_layers", []]],
+   "ejecutable": [["executable", []]],
+   "empeora": [["gets_worse", []]],
+   "empeorado": [["worsened", []]],
+   "en_grados": [["in_deg", []]],
+   "en_medio": [["in_between", []]],
+   "encima": [["above", []]],
+   "entra": [["goes_in", []]],
+   "entrenable": [["trainable", []]],
+   "envolvente_corta_mm": [["hull_shortfall_mm", []]],
+   "envolvente_entre_solido": [["envelope_to_solid", []]],
+   "error_pct": [["error_pct", []]],
+   "errores": [["errors", []]],
+   "errores_detalle": [["error_details", []]],
+   "escena": [["scene", []]],
+   "esfera": [["sphere", []]],
+   "estados": [["statuses", []]],
+   "estanca": [["watertight", []]],
+   "etiqueta": [["label", []]],
+   "evaluado": [["evaluated", []]],
+   "excluida": [["excluded", []]],
+   "excluido": [["excluded", []]],
+   "explicadas": [["explained", []]],
+   "extrusores_xy": [["extruders_xy", []]],
+   "falta_grosor_max_mm": [["max_missing_thickness_mm", []]],
+   "falta_grosor_mm": [["missing_thickness_mm", []]],
+   "falta_mm2": [["missing_mm2", []]],
+   "fila_v": [["row_v", []]],
+   "fina": [["fine", []]],
+   "fino_de_mm": [["thin_of_mm", []]],
+   "firma": [["signature", []]],
+   "flexa": [["bends", []]],
+   "fraccion_area": [["area_fraction", []]],
+   "fuera_bajo_resolucion": [["outside_below_resolution", []]],
+   "fuera_del_material": [["outside_the_material", []]],
+   "fuerza_par_n": [["torque_force_n", []]],
+   "ganancia_nm_rad": [["gain_nm_rad", []]],
+   "gcode_nombre": [["gcode_name", []]],
+   "grosor_cad_mm": [["cad_thickness_mm", []]],
+   "gruesa": [["coarse", []]],
+   "grupos_aceptados": [["accepted_groups", []]],
+   "grupos_caducados": [["expired_groups", []]],
+   "grupos_falla_sin_aceptar": [["failing_groups_not_accepted", []]],
+   "hace_falta_mm": [["needed_mm", []]],
+   "holgura": [["clearance", []]],
+   "horquilla": [["fork", []]],
+   "hueco": [["gap", []]],
+   "islas": [["islands", []]],
+   "islas_por_fila": [["islands_per_row", []]],
+   "la_deriva_el_laminador": [["derived_by_the_slicer", []]],
+   "largo_bajo_imprimible_mm": [["length_below_printable_mm", []]],
+   "largo_linea_media_mm": [["centerline_length_mm", []]],
+   "largo_roscado_mm": [["threaded_length_mm", []]],
+   "las_deriva_el_laminador": [["derived_by_the_slicer", []]],
+   "las_pone_el_laminador": [["set_by_the_slicer", []]],
+   "limite_rad": [["limit_rad", []]],
+   "linea": [["line", []]],
+   "lista": [["list", []]],
+   "loca": [["idler", []]],
+   "log_orden": [["command_log", []]],
+   "m_eje_nm": [["axis_moment_nm", []]],
+   "maciza": [["solid", []]],
+   "malla_3mf": [["mesh_3mf", []]],
+   "malla_de_serie": [["default_mesh", []]],
+   "masa_kg": [["mass_kg", []]],
+   "masa_max_g": [["max_mass_g", []]],
+   "masa_min_g": [["min_mass_g", []]],
+   "maxima_v": [["max_v", []]],
+   "mayor": [["largest", []]],
+   "md5_coincide": [["md5_matches", []]],
+   "medidas_stl": [["stl_size", []]],
+   "menor": [["smallest", []]],
+   "menor_que_cierre_del_laminador": [["below_slicer_closing", []]],
+   "metida_mm": [["inserted_mm", []]],
+   "miradas": [["inspected", []]],
+   "mismo_numero": [["same_number", []]],
+   "modulo": [["module", []]],
+   "momento": [["moment", []]],
+   "momento_nmm": [["moment_nmm", []]],
+   "motores": [["motors", []]],
+   "muestra": [["sample", []]],
+   "muestreo": [["sampling", []]],
+   "n_actual": [["n_current", []]],
+   "n_capas": [["n_layers", []]],
+   "n_tramos": [["n_segments", []]],
+   "nada_extruido_cerca": [["nothing_extruded_nearby", []]],
+   "no_evaluadas": [["not_evaluated", []]],
+   "no_evaluado": [["not_evaluated", []]],
+   "no_imprimible": [["unprintable", []]],
+   "no_pieza": [["not_part", []]],
+   "nuevo_en_familia": [["new_in_family", []]],
+   "nuevos_en_familia_aceptada": [["new_in_accepted_family", []]],
+   "objetos_distinguidos": [["objects_told_apart", []]],
+   "objetos_placa": [["plate_objects", []]],
+   "ocupa": [["takes", []]],
+   "opcion": [["option", []]],
+   "origen_m": [["origin_m", []]],
+   "otras": [["others", []]],
+   "parte_3mf": [["part_3mf", []]],
+   "partes_3mf": [["parts_3mf", []]],
+   "partes_en_el_aire": [["parts_in_the_air", []]],
+   "partes_sin_mirar": [["parts_not_inspected", []]],
+   "paso_borde_mm": [["edge_step_mm", []]],
+   "pedido": [["requested", []]],
+   "peor_medida": [["worst_measurement", []]],
+   "perfil_capas": [["layer_profile", []]],
+   "perimetros_completos": [["complete_perimeters", []]],
+   "pisa_mm": [["overlaps_mm", []]],
+   "plano": [["plane", []]],
+   "plano_medio_vecino": [["neighbour_mid_plane", []]],
+   "postura_grados": [["pose_deg", []]],
+   "postura_rad": [["pose_rad", []]],
+   "procede_de": [["comes_from", []]],
+   "proyecto_efectivo": [["effective_project", []]],
+   "punta_abierta_min_mm": [["min_open_tip_mm", []]],
+   "que_es": [["what_it_is", []]],
+   "raices": [["roots", []]],
+   "raiz": [["root", []]],
+   "rama": [["branch", []]],
+   "rasgo_mm2": [["feature_mm2", []]],
+   "recibo_demasiado_grande": [["result_too_large", []]],
+   "recortado": [["trimmed", []]],
+   "regla_proceso": [["process_rule", []]],
+   "relajadas_sin_aceptar": [["relaxed_not_accepted", []]],
+   "relativa": [["relative", []]],
+   "rellenos": [["infills", []]],
+   "representante": [["representative", []]],
+   "representante_capas": [["representative_layers", []]],
+   "representante_xy": [["representative_xy", []]],
+   "resolucion_cordon_rasgo": [["bead_resolution_feature", []]],
+   "robot_entrenable": [["trainable_robot", []]],
+   "salidas_delta": [["exits_delta", []]],
+   "segundos_capas": [["layers_seconds", []]],
+   "segundos_lectura_gcode": [["gcode_reading_seconds", []]],
+   "segundos_total": [["total_seconds", []]],
+   "sentido": [["direction", []]],
+   "sentido_contrario": [["opposite_direction", []]],
+   "sigma_formula_mpa": [["formula_sigma_mpa", []]],
+   "sigma_maciza": [["solid_sigma", []]],
+   "sigma_maciza_mpa": [["solid_sigma_mpa", []]],
+   "sigma_max_mpa": [["max_sigma_mpa", []]],
+   "siguiente": [["next", []]],
+   "sin_gcode": [["without_gcode", []]],
+   "sin_gcode_fuera_de_capas": [["without_gcode_outside_layers", []]],
+   "sin_laminar": [["not_sliced", []]],
+   "sin_material": [["without_material", []]],
+   "sin_memoria": [["out_of_memory", []]],
+   "sin_verificar": [["unverified", []]],
+   "sobre_ficha_n": [["over_datasheet_n", []]],
+   "sobre_maxima": [["over_max", []]],
+   "sobrescrita_mm": [["overwritten_mm", []]],
+   "sobrescritas": [["overwritten", []]],
+   "soldado": [["fused", []]],
+   "soldado_parcial": [["partly_fused", []]],
+   "solicitacion_mm": [["demand_mm", []]],
+   "solicitacion_mpa": [["demand_mpa", []]],
+   "solicitacion_n": [["demand_n", []]],
+   "solo_en_cabecera": [["only_in_header", []]],
+   "solo_soporte": [["support_only", []]],
+   "sube": [["goes_up", []]],
+   "subtipo": [["subtype", []]],
+   "suelo_pieza_gcode_mm": [["part_floor_gcode_mm", []]],
+   "suma": [["sum", []]],
+   "suma_anchos_mm_mediana": [["median_width_sum_mm", []]],
+   "superficie": [["surface", []]],
+   "talos_aristas": [["talos_edges", []]],
+   "tau_maciza": [["solid_tau", []]],
+   "tipo_de_linea": [["line_type", []]],
+   "tipos_en_la_transversal": [["types_across", []]],
+   "tira": [["strip", []]],
+   "todos": [["all", []]],
+   "tol_malla_mm": [["mesh_tol_mm", []]],
+   "tol_volumen_fraccion": [["volume_tol_fraction", []]],
+   "tolerancia_aplicada_mm": [["applied_tolerance_mm", []]],
+   "tornillos": [["screws", []]],
+   "tornillos_delta": [["screws_delta", []]],
+   "torre": [["tower", []]],
+   "torsion_nmm": [["torsion_nmm", []]],
+   "torsion_ramas": [["torsion_branches", []]],
+   "torsion_ramas_mpa": [["torsion_branches_mpa", []]],
+   "traba": [["locks", []]],
+   "tramos": [["segments", []]],
+   "tramos_dentro": [["segments_inside", []]],
+   "traza": [["trace", []]],
+   "trozo": [["patch", []]],
+   "tuerca_alto_mm": [["nut_height_mm", []]],
+   "usado": [["used", []]],
+   "valor_orden": [["command_value", []]],
+   "valor_proceso": [["process_value", []]],
+   "vecina_abajo": [["neighbour_below", []]],
+   "vecina_arriba": [["neighbour_above", []]],
+   "ventana_mm": [["window_mm", []]],
+   "ventana_mpa": [["window_mpa", []]],
+   "vertices_mirados": [["vertices_inspected", []]],
+   "volumen_3mf_mm3": [["volume_3mf_mm3", []]],
+   "volumen_distinto": [["different_volume", []]],
+   "volumen_stl_mm3": [["volume_stl_mm3", []]],
+   "z_capa": [["z_layer", []]],
+   "z_corte": [["z_section", []]],
+   "z_primera": [["z_first", []]],
+   "z_ultima": [["z_last", []]]
+  }
+ },
+ "servo_ids": {
+  "datasheet": "XL330-M288-T",
+  "mounting_hole": {
+   "frente_1": "front_1",
+   "frente_2": "front_2",
+   "frente_3": "front_3",
+   "frente_4": "front_4",
+   "trasera_1": "rear_1",
+   "trasera_2": "rear_2",
+   "trasera_3": "rear_3",
+   "trasera_4": "rear_4",
+   "plato_1": "output_1",
+   "plato_2": "output_2",
+   "plato_3": "output_3",
+   "plato_4": "output_4",
+   "apoyo_1": "idler_1",
+   "apoyo_2": "idler_2",
+   "apoyo_3": "idler_3",
+   "apoyo_4": "idler_4"
+  },
+  "source": {
+   "plano": "drawing"
+  }
+ }
+}

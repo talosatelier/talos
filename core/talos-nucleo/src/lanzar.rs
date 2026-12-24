@@ -1,4 +1,4 @@
-//! `talos lanzar`: escribe el trabajo en disco, suelta su supervisor y vuelve enseguida con el id.
+//! `talos submit`: escribe el trabajo en disco, suelta su supervisor y vuelve enseguida con el id.
 
 use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
@@ -25,6 +25,7 @@ use crate::disco::{
     poner_cloexec,
 };
 use crate::ejecutores::{Ejecutores, VERSION_DESCONOCIDA};
+use crate::old_project;
 use crate::recibos::{es_reintentable, recibo_del_nucleo, CodigoNucleo, REINTENTABLES};
 use crate::rutas::{problema_carpeta_estado, RutasTrabajo};
 use crate::trabajo::{EstadoInterno, Fase, Respuesta, FORMATO_ESTADO_INTERNO};
@@ -34,7 +35,7 @@ use crate::{leer_estado, recibo_publicado, Nucleo};
 const ESPERA_ARRANQUE: Duration = Duration::from_secs(10);
 /// Entradas como mucho en una petición (D-034); `entrada_max_mb` es el tope de la suma.
 pub const ENTRADAS_MAX: usize = 64;
-/// Intentos anteriores que se guardan en `intentos/` (D-040); al apartar uno más, se borra el más antiguo.
+/// Intentos anteriores que se guardan en `attempts/` (D-040); al apartar uno más, se borra el más antiguo.
 pub const INTENTOS_MAX: usize = 5;
 
 /// La carpeta base de una llamada, ya abierta: las entradas se abren bajando desde este descriptor (D-030) y las
@@ -62,11 +63,16 @@ impl CarpetaBase {
         Ok(CarpetaBase { dir, ruta })
     }
 
+    /// What to say if it is a project of before ([`crate::old_project`]).
+    pub fn old_project(&self) -> Option<String> {
+        old_project::in_folder(&self.dir, &self.ruta)
+    }
+
     /// D-038: `rel` (relativa, sin `..`) bajando desde el descriptor de la raíz, sin salir de ella
     /// ([`crate::disco::abrir_carpeta_bajo`]). La ruta es la de la raíz más `rel`, sin volver a resolver nada.
     pub fn bajo_raiz(raiz: &Raiz, rel: &Path) -> io::Result<CarpetaBase> {
         let texto = rel.to_str().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidFilename, "la ruta no es texto UTF-8")
+            io::Error::new(io::ErrorKind::InvalidFilename, "the path is not UTF-8 text")
         })?;
         let dir = crate::disco::abrir_carpeta_bajo(&raiz.dir, texto)?;
         let ruta = match rel.as_os_str().is_empty() {
@@ -126,22 +132,22 @@ pub struct Lanzamiento<'a> {
     pub catalogo: &'a Catalogo,
     /// Las raíces del servidor MCP (D-038); `None` por la terminal.
     pub raices: Option<&'a [Raiz]>,
-    /// `--reintentar` (D-021): volver a ejecutar un trabajo cerrado por el núcleo con un código reintentable.
+    /// `--retry` (D-021): volver a ejecutar un trabajo cerrado por el núcleo con un código reintentable.
     pub reintentar: bool,
 }
 
 pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
     let peticion = match Peticion::leer(l.peticion) {
         Ok(p) => p,
-        Err(e) => return Respuesta::error("peticion_invalida", e.to_string()),
+        Err(e) => {
+            let r = Respuesta::error("invalid_request", e.to_string());
+            return or_old_project(r, CarpetaBase::abrir(l.cwd).ok().as_ref());
+        }
     };
     let ejecutores = match l.ejecutores.and_then(|b| Ejecutores::leer(&b)) {
         Ok(e) => e,
         Err(e) => {
-            return Respuesta::error(
-                "ejecutores_invalidos",
-                format!("Fichero de ejecutores inválido: {e}"),
-            )
+            return Respuesta::error("invalid_executors", format!("Invalid executors file: {e}"))
         }
     };
     let abierta;
@@ -154,8 +160,8 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
             }
             Err(e) => {
                 return Respuesta::error(
-                    "fallo_interno",
-                    format!("No se puede abrir la carpeta base {}: {e}", l.cwd.display()),
+                    "internal_failure",
+                    format!("The base folder {} cannot be opened: {e}", l.cwd.display()),
                 )
             }
         },
@@ -174,9 +180,14 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
         Ok(e) => e,
         Err(r) => {
             let _ = quitar_carpeta(&nueva);
-            return r;
+            return or_old_project(r, Some(base));
         }
     };
+    // Before a job is launched on a file that no check reads: the error would not say what happens.
+    if let Some(said) = old_input(base, &entradas, &RutasTrabajo::en(nueva.clone()).entradas) {
+        let _ = quitar_carpeta(&nueva);
+        return old_project::answer(said);
+    }
     // D-140: antes de mirar si el trabajo ya existe. Con un recibo retocado tampoco se sirve lo que se hizo con él.
     if let Err(r) = cotejar(
         n,
@@ -270,8 +281,8 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
         Ok(None) => return consulta::estado(n, &id, Duration::ZERO),
         Err(e) => {
             return Respuesta::error(
-                "fallo_interno",
-                format!("No se pudo escribir el trabajo en disco: {e}"),
+                "internal_failure",
+                format!("The job could not be written to disk: {e}"),
             )
         }
     };
@@ -280,7 +291,7 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
         &rt,
         "info",
         &format!(
-            "trabajo lanzado: orden «{}» {}",
+            "job launched: command `{}` {}",
             estado.orden, estado.version_orden
         ),
     );
@@ -288,10 +299,10 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
     if estado.ejecutor.is_none() {
         let conocidas: Vec<&str> = ejecutores.ordenes.keys().map(String::as_str).collect();
         let mensaje = format!(
-            "La orden «{}» no está en el fichero de ejecutores (hay: {}).",
+            "The command `{}` is not in the executors file (it has: {}).",
             estado.orden,
             if conocidas.is_empty() {
-                "ninguna".to_string()
+                "none".to_string()
             } else {
                 conocidas.join(", ")
             }
@@ -312,13 +323,13 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
             n.registrar(
                 &rt,
                 "error",
-                &format!("no se pudo abrir el ámbito con tope de memoria: {detalle}"),
+                &format!("the scope with a memory limit could not be opened: {detalle}"),
             );
             if estado.permitir_sin_tope {
                 n.registrar(
                     &rt,
                     "aviso",
-                    "permitir_sin_tope: el trabajo corre sin tope de memoria",
+                    "allow_without_limit: the job runs without a memory limit",
                 );
                 match soltar_y_esperar(n, &rt, &id, &cierre, true) {
                     Arranque::Arrancado => consulta::estado(n, &id, Duration::ZERO),
@@ -326,9 +337,9 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
                         n.registrar(
                             &rt,
                             "error",
-                            &format!("el supervisor sin tope tampoco arrancó: {d}"),
+                            &format!("the supervisor without a limit did not start either: {d}"),
                         );
-                        let mensaje = "El supervisor del trabajo no llegó a arrancar.".to_string();
+                        let mensaje = "The job's supervisor never started.".to_string();
                         cerrar_aqui(n, &rt, &mut estado, &trabajo, CodigoNucleo::Caida, mensaje)
                     }
                 }
@@ -339,7 +350,7 @@ pub fn lanzar(n: &Nucleo, l: Lanzamiento<'_>) -> Respuesta {
                     .map(|e| e.memoria_max_mb)
                     .unwrap_or(0);
                 let mensaje = format!(
-                    "No se pudo poner el tope de memoria de {mb} MiB: no se abrió un ámbito de systemd de usuario."
+                    "The memory limit of {mb} MiB could not be set: no user systemd scope was opened."
                 );
                 cerrar_aqui(
                     n,
@@ -371,13 +382,13 @@ fn cerrar_aqui(
     match n.cerrar(rt, estado, &recibo, None) {
         Ok(r) => Respuesta::Recibo(Box::new(r)),
         Err(e) => Respuesta::error(
-            "fallo_interno",
-            format!("No se pudo escribir el recibo: {e}"),
+            "internal_failure",
+            format!("The receipt could not be written: {e}"),
         ),
     }
 }
 
-/// Carpeta temporal donde se monta un trabajo antes de publicarlo: `trabajos/.nuevo-<pid>-<nanos>-<n>`.
+/// Carpeta temporal donde se monta un trabajo antes de publicarlo: `jobs/.nuevo-<pid>-<nanos>-<n>`.
 fn carpeta_nueva(n: &Nucleo) -> io::Result<PathBuf> {
     static SECUENCIA: AtomicU64 = AtomicU64::new(0);
     let trabajos = n.rutas.trabajos();
@@ -403,25 +414,52 @@ fn quitar_carpeta(dir: &Path) -> io::Result<()> {
 fn error_de_carpeta_estado(n: &Nucleo, e: &io::Error) -> Respuesta {
     if es_sin_espacio(e) {
         return Respuesta::error(
-            "sin_espacio",
+            "no_space",
             format!(
-                "No queda sitio en el disco de la carpeta de estado {}: libera espacio y vuelve a llamar.",
+                "No room left on the disk of the state folder {}: free some space and call again.",
                 n.rutas.raiz.display()
             ),
         );
     }
     let mensaje = problema_carpeta_estado(&n.rutas.raiz, true).unwrap_or_else(|| {
         format!(
-            "No se pudo crear ni usar la carpeta de estado {} ({e}). Es donde TALOS guarda los trabajos: \
-             tiene que ser una carpeta con permiso de escritura (o un sitio donde se pueda crear); se elige \
-             con TALOS_ESTADO (ruta absoluta), XDG_STATE_HOME o HOME.",
+            "The state folder {} could not be created or used ({e}). It is where TALOS keeps the jobs: it has to be \
+             a folder with write permission (or a place where one can be created); it is chosen with TALOS_STATE \
+             (absolute path), XDG_STATE_HOME or HOME.",
             n.rutas.raiz.display()
         )
     });
-    Respuesta::error("carpeta_estado_invalida", mensaje)
+    Respuesta::error("invalid_state_folder", mensaje)
 }
 
-/// Copia cada entrada a `<destino>/<ruta>` y calcula su huella en la misma pasada, por bloques (C1): el
+/// A call from a project of before that is not understood, or that asks for a file that is not there, fails because of that:
+/// it is what is said. Any other error stays as it is.
+pub fn or_old_project(r: Respuesta, base: Option<&CarpetaBase>) -> Respuesta {
+    const BECAUSE: [&str; 4] = [
+        "incorrect_usage",
+        "invalid_request",
+        "invalid_arguments",
+        "unreadable_input",
+    ];
+    let because = matches!(&r, Respuesta::Error { codigo, .. } if BECAUSE.contains(codigo));
+    match base.filter(|_| because).and_then(CarpetaBase::old_project) {
+        Some(said) => old_project::answer(said),
+        None => r,
+    }
+}
+
+/// The first of the inputs, already copied to `copies`, that is a file of before.
+fn old_input(base: &CarpetaBase, inputs: &[Entrada], copies: &Path) -> Option<String> {
+    inputs
+        .iter()
+        .filter(|e| e.ruta.to_ascii_lowercase().ends_with(".json"))
+        .find_map(|e| {
+            let head = old_project::beginning(File::open(copies.join(&e.ruta)).ok()?);
+            old_project::in_file(&base.dir, &base.ruta, &e.ruta, &head)
+        })
+}
+
+/// Copia cada entrada a `<destino>/<path>` y calcula su huella en la misma pasada, por bloques (C1): el
 /// trabajador lee esa copia y el recibo lleva su huella. Cada entrada se abre bajando desde el descriptor de la
 /// carpeta base, sin salir de ella (D-023, D-030), y se copia y se pesa lo que se abrió: la ruta no se vuelve a
 /// resolver. Solo ficheros regulares; como mucho [`ENTRADAS_MAX`] y `tope` bytes entre todas (D-034). La misma ruta
@@ -438,28 +476,28 @@ fn copiar_entradas(
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     if pedidas.len() > ENTRADAS_MAX {
         return Err(Respuesta::error(
-            "entrada_no_admitida",
+            "input_not_allowed",
             format!(
-                "La petición trae {} entradas y el tope es {ENTRADAS_MAX} por petición.",
+                "The request has {} inputs and the limit is {ENTRADAS_MAX} per request.",
                 pedidas.len()
             ),
         ));
     }
     let demasiado = |ruta: &str, bytes: u64| {
         Respuesta::error(
-            "entrada_no_admitida",
+            "input_not_allowed",
             format!(
-                "Con la entrada «{ruta}», las entradas llegan a {bytes} bytes o más y el tope de la petición es {} \
-                 MiB entre todas (entrada_max_mb del fichero de ejecutores).",
+                "With the input “{ruta}”, the inputs reach {bytes} bytes or more, and the limit for the request is \
+                 {} MiB for all of them together (max_input_mb in the executors file).",
                 tope >> 20
             ),
         )
     };
     let no_admitida = |ruta: &str, e: &dyn std::fmt::Display| {
         Respuesta::error(
-            "entrada_no_admitida",
+            "input_not_allowed",
             format!(
-                "La entrada «{ruta}» no vale: {e}. Tiene que ser un fichero regular dentro de la carpeta base {}.",
+                "The input “{ruta}” is not valid: {e}. It has to be a regular file inside the base folder {}.",
                 base.ruta.display()
             ),
         )
@@ -486,9 +524,9 @@ fn copiar_entradas(
             Err(e) if e.kind() == io::ErrorKind::InvalidInput => return Err(no_admitida(ruta, &e)),
             Err(e) => {
                 return Err(Respuesta::error(
-                    "entrada_ilegible",
+                    "unreadable_input",
                     format!(
-                        "No se pudo leer la entrada «{ruta}» en {}: {e}",
+                        "The input “{ruta}” could not be read in {}: {e}",
                         base.ruta.display()
                     ),
                 ))
@@ -496,8 +534,8 @@ fn copiar_entradas(
         };
         let meta = origen.metadata().map_err(|e| {
             Respuesta::error(
-                "entrada_ilegible",
-                format!("No se pudo leer la entrada «{ruta}»: {e}"),
+                "unreadable_input",
+                format!("The input “{ruta}” could not be read: {e}"),
             )
         })?;
         let de_origen = (meta.dev(), meta.ino());
@@ -506,7 +544,7 @@ fn copiar_entradas(
             if *ya != de_origen {
                 return Err(no_admitida(
                     ruta,
-                    &format!("va a la misma copia que «{primera}» y no es el mismo fichero"),
+                    &format!("it goes to the same copy as “{primera}” and is not the same file"),
                 ));
             }
             entradas.push(entrada(sha, *bytes));
@@ -518,16 +556,16 @@ fn copiar_entradas(
         let escribir = |e: io::Error| {
             if es_sin_espacio(&e) {
                 Respuesta::error(
-                    "sin_espacio",
+                    "no_space",
                     format!(
-                        "No queda sitio en la carpeta de estado {} para copiar la entrada «{ruta}».",
+                        "No room left in the state folder {} to copy the input “{ruta}”.",
                         raiz_estado.display()
                     ),
                 )
             } else {
                 Respuesta::error(
-                    "fallo_interno",
-                    format!("No se pudo copiar la entrada «{ruta}» al trabajo: {e}"),
+                    "internal_failure",
+                    format!("The input “{ruta}” could not be copied to the job: {e}"),
                 )
             }
         };
@@ -549,8 +587,8 @@ fn copiar_entradas(
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Err(e) => {
                     return Err(Respuesta::error(
-                        "entrada_ilegible",
-                        format!("No se pudo leer la entrada «{ruta}»: {e}"),
+                        "unreadable_input",
+                        format!("The input “{ruta}” could not be read: {e}"),
                     ))
                 }
             };
@@ -572,9 +610,9 @@ fn copiar_entradas(
     Ok(entradas)
 }
 
-/// `--reintentar` sobre un trabajo que ya existe (D-021). Con su cerrojo de cierre cogido: solo si su recibo es
+/// `--retry` sobre un trabajo que ya existe (D-021). Con su cerrojo de cierre cogido: solo si su recibo es
 /// del núcleo y de un código reintentable, o si su estado es de un formato anterior (D-040, sin interpretarlo), aparta
-/// el intento a `intentos/<n>/` (petición, estado, recibo, registro, progreso, salida y copias), pone las copias recién
+/// el intento a `attempts/<n>/` (petición, estado, recibo, registro, progreso, salida y copias), pone las copias recién
 /// hechas y deja el trabajo listo para soltar su supervisor otra vez. Se guardan los [`INTENTOS_MAX`] últimos.
 /// `Ok(Err(r))` = la respuesta que hay que dar en su lugar.
 fn preparar_reintento(
@@ -600,7 +638,7 @@ fn preparar_reintento(
     // D-040: de un formato anterior y sin supervisor (el cerrojo es nuestro): se aparta entero, sin leer nada más.
     let anterior = crate::formato_anterior(rt);
     let que = match &anterior {
-        Some(formato) => format!("estado de formato «{formato}», sin interpretar"),
+        Some(formato) => format!("state in format “{formato}”, not interpreted"),
         None => {
             let guardado = leer_estado(rt)
                 .ok()
@@ -616,16 +654,16 @@ fn preparar_reintento(
                     .first()
                     .is_some_and(|h| h.nombre == "talos-nucleo")
                 {
-                    "del núcleo"
+                    "from the core"
                 } else {
-                    "de la operación"
+                    "from the operation"
                 };
                 return Ok(Err(Respuesta::Error {
-                    codigo: "reintentar_no_permitido",
+                    codigo: "retry_not_allowed",
                     mensaje: format!(
-                        "El recibo guardado es «{}» {de_quien}: reintentar (--reintentar por terminal, reintentar: \
-                         true por MCP) solo vuelve a ejecutar trabajos que cerró el núcleo con {}. Sin pedirlo, la \
-                         misma llamada devuelve ese recibo. {}",
+                        "The stored receipt is `{}`, {de_quien}: retrying (--retry from the terminal, \
+                         retry: true over MCP) only runs again the jobs that the core closed with {}. Without \
+                         asking for it, the same call returns that receipt. {}",
                         recibo.codigo,
                         REINTENTABLES.map(|c| c.codigo()).join(", "),
                         recibo.que_si_funcionaria.unwrap_or_default()
@@ -633,19 +671,19 @@ fn preparar_reintento(
                     id_trabajo: Some(id.clone()),
                 }));
             }
-            format!("«{}»", recibo.codigo)
+            format!("`{}`", recibo.codigo)
         }
     };
-    let intentos = rt.dir.join("intentos");
+    let intentos = rt.dir.join("attempts");
     // H7: `intentos` tiene que ser una carpeta de verdad; un enlace o un fichero no se sigue ni se toca.
     match std::fs::symlink_metadata(&intentos) {
         Ok(m) if m.is_dir() => {}
         Ok(_) => {
             return Ok(Err(Respuesta::Error {
-                codigo: "estado_ilegible",
+                codigo: "unreadable_state",
                 mensaje: format!(
-                    "{} no es una carpeta (es un enlace o un fichero): para reintentar se apartaría ahí el intento \
-                     anterior, así que no se mueve ni se borra nada. Hace falta una persona que mire esa carpeta.",
+                    "{} is not a folder (it is a link or a file): a retry would put the previous attempt there, so \
+                     nothing is moved or deleted. A person has to look at that folder.",
                     intentos.display()
                 ),
                 id_trabajo: Some(id.clone()),
@@ -676,7 +714,7 @@ fn preparar_reintento(
     for f in std::fs::read_dir(&rt.dir)?.flatten() {
         let nombre = f.file_name();
         let s = nombre.to_string_lossy();
-        let se_queda = matches!(s.as_ref(), "intentos" | "cierre.lock" | "espacio.lock");
+        let se_queda = matches!(s.as_ref(), "attempts" | "close.lock" | "space.lock");
         if !se_queda {
             std::fs::rename(f.path(), destino.join(&nombre))?;
         }
@@ -686,21 +724,22 @@ fn preparar_reintento(
         std::fs::rename(&copias, &rt.entradas)?;
     }
     std::fs::create_dir(&rt.salida)?;
-    let bytes = serde_json::to_vec_pretty(trabajo).expect("el trabajo siempre se pasa a JSON");
+    let bytes = serde_json::to_vec_pretty(trabajo).expect("the job always converts to JSON");
     escribir_atomico(&rt.peticion, &bytes)?;
     n.guardar_estado(rt, estado)?;
     let _ = quitar_carpeta(nueva);
     n.registrar(
         rt,
         "info",
-        &format!("reintento pedido: el intento anterior ({que}) queda en intentos/{k}/"),
+        &format!("retry requested: the previous attempt ({que}) stays in attempts/{k}/"),
     );
     if let Some(ambito) = &parado {
         n.registrar(
             rt,
             "aviso",
             &format!(
-                "antes de apartarlo se paró lo que quedaba vivo del ámbito {} del intento anterior",
+                "before moving it aside, whatever was still alive in the scope {} of the previous attempt was \
+                 stopped",
                 ambito.display()
             ),
         );
@@ -713,12 +752,12 @@ fn preparar_reintento(
             Ok(()) => n.registrar(
                 rt,
                 "info",
-                &format!("intentos/{viejo}/ borrado: se guardan los {INTENTOS_MAX} últimos"),
+                &format!("attempts/{viejo}/ deleted: the last {INTENTOS_MAX} are kept"),
             ),
             Err(e) => n.registrar(
                 rt,
                 "aviso",
-                &format!("no se pudo borrar intentos/{viejo}/: {e}"),
+                &format!("could not delete attempts/{viejo}/: {e}"),
             ),
         }
     }
@@ -740,12 +779,9 @@ fn crear_trabajo(
         abrir_para_cerrojo(&rtmp.espacio)?;
         let cierre = abrir_para_cerrojo(&rtmp.cierre)?;
         if !intentar_cerrojo(&cierre)? {
-            return Err(io::Error::other(
-                "el cerrojo de un trabajo recién creado está cogido",
-            ));
+            return Err(io::Error::other("the lock of a newly created job is taken"));
         }
-        let peticion =
-            serde_json::to_vec_pretty(trabajo).expect("el trabajo siempre se pasa a JSON");
+        let peticion = serde_json::to_vec_pretty(trabajo).expect("the job always converts to JSON");
         escribir_atomico(&rtmp.peticion, &peticion)?;
         n.guardar_estado(&rtmp, estado)?;
         OpenOptions::new()
@@ -789,7 +825,7 @@ fn soltar_y_esperar(
 ) -> Arranque {
     let mut hijo = match soltar_supervisor(n, rt, id, cierre, sin_tope) {
         Ok(h) => h,
-        Err(e) => return Arranque::Fallo(format!("no se pudo ejecutar: {e}")),
+        Err(e) => return Arranque::Fallo(format!("could not run: {e}")),
     };
     let inicio = Instant::now();
     loop {
@@ -806,14 +842,14 @@ fn soltar_y_esperar(
                 };
             }
             Ok(None) => {}
-            Err(e) => return Arranque::Fallo(format!("no se pudo esperar al supervisor: {e}")),
+            Err(e) => return Arranque::Fallo(format!("could not wait for the supervisor: {e}")),
         }
         if inicio.elapsed() > ESPERA_ARRANQUE {
-            // Sin `en_cola` no hay trabajador todavía: basta con matar al hijo.
+            // Sin `queued` no hay trabajador todavía: basta con matar al hijo.
             let _ = hijo.kill();
             let _ = hijo.wait();
             return Arranque::Fallo(format!(
-                "no dijo que arrancaba en {} s y se le mató",
+                "it did not say it was starting within {} s and was killed",
                 ESPERA_ARRANQUE.as_secs()
             ));
         }
@@ -838,9 +874,9 @@ fn arrancado(rt: &RutasTrabajo) -> bool {
 fn describir(st: ExitStatus) -> String {
     use std::os::unix::process::ExitStatusExt;
     match (st.code(), st.signal()) {
-        (Some(c), _) => format!("salió con código {c}"),
-        (_, Some(s)) => format!("murió por la señal {s}"),
-        _ => "acabó sin código".into(),
+        (Some(c), _) => format!("it exited with code {c}"),
+        (_, Some(s)) => format!("it was killed by signal {s}"),
+        _ => "it ended without a code".into(),
     }
 }
 
@@ -861,16 +897,16 @@ fn soltar_supervisor(
     let fd_imagen = imagen.as_raw_fd();
     let programa = PathBuf::from(format!("/proc/self/fd/{fd_imagen}"));
     let mut argumentos: Vec<OsString> = vec![
-        "supervisar".into(),
-        "--estado".into(),
+        "supervise".into(),
+        "--state".into(),
         n.rutas.raiz.clone().into_os_string(),
-        "--fd-cierre".into(),
+        "--fd-close".into(),
         fd.to_string().into(),
-        "--fd-imagen".into(),
+        "--fd-image".into(),
         fd_imagen.to_string().into(),
     ];
     if sin_tope {
-        argumentos.push("--sin-tope".into());
+        argumentos.push("--without-limit".into());
     }
     if let Some(f) = &n.fusermount {
         argumentos.push("--fusermount".into());
@@ -900,7 +936,7 @@ fn soltar_supervisor(
             &id[..16],
             std::process::id()
         ))
-        .arg(format!("--description=TALOS trabajo {}", &id[..16]))
+        .arg(format!("--description=TALOS job {}", &id[..16]))
         .arg("--")
         .arg(&programa)
         .args(&argumentos);

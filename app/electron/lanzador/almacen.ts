@@ -113,7 +113,7 @@ function* lineasDesdeElFinal(fd: number, tam: number, trozo: number): Generator<
 export class NoGuardado extends Error {
   readonly evento: Evento
   constructor(evento: Evento, causa: unknown) {
-    super(`no se pudo guardar el evento ${evento.n} de ${evento.sesion}`, { cause: causa })
+    super(`event ${evento.n} of ${evento.sesion} could not be saved`, { cause: causa })
     this.evento = evento
   }
 }
@@ -135,7 +135,7 @@ export class Historial {
   }
 
   private ruta(sesion: string, ext: 'jsonl' | 'json'): string {
-    if (!RE_UUID.test(sesion)) throw new Error('sesión no válida')
+    if (!RE_UUID.test(sesion)) throw new Error('invalid session')
     return join(this.dir, `${sesion}.${ext}`)
   }
 
@@ -223,7 +223,7 @@ export class Historial {
     try {
       const linea = `${this.rotas.has(ev.sesion) ? '\n' : ''}${JSON.stringify(completo)}\n`
       const bytes = Buffer.byteLength(linea)
-      if (bytes > MAX_LINEA) throw new Error(`el evento ocupa ${bytes} bytes: al leerlo se saltaría`)
+      if (bytes > MAX_LINEA) throw new Error(`the event is ${bytes} bytes: it would be skipped when read`)
       appendFileSync(ruta, linea, { mode: 0o600 })
       this.rotas.delete(ev.sesion)
       this.tamanos.set(ev.sesion, (this.tamanos.get(ev.sesion) ?? 0) + bytes)

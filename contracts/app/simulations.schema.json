@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-app-simulations/1",
+  "title": "GET /api/v1/simulations?assembly={id} (§9.3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "assembly", "simulations", "warnings"],
+  "properties": {
+    "format": { "const": "talos-app-simulations/1" },
+    "assembly": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "simulations": {
+      "description": "The valid ones whose assembly is the one asked for, by id byte by byte. Texts and numbers from whoever simulated, with their bytes; the server adds up_to_date and the fingerprints.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "title", "part", "generated_at", "up_to_date", "programs", "assumptions", "does_not_cover",
+                     "check", "numbers", "mesh", "fields", "images"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "part": { "description": "null if the simulation does not name a part.", "type": ["string", "null"] },
+          "generated_at": { "description": "Unchanged; null if missing.", "type": ["string", "null"] },
+          "up_to_date": { "description": "true if part_sha256 is today's fingerprint of the part's solid; false if not; null without a part.", "type": ["boolean", "null"] },
+          "programs": { "description": "Unchanged; null if missing.", "type": ["array", "null"] },
+          "assumptions": { "type": "array", "items": { "type": "string" } },
+          "does_not_cover": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "check": { "description": "Unchanged; null if missing.", "type": ["object", "null"] },
+          "numbers": { "description": "Unchanged; null if missing.", "type": ["array", "null"] },
+          "mesh": {
+            "description": "null if the simulation has no mesh.",
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["frame", "unit", "n_vertices", "n_triangles", "vertices", "triangles"],
+                "properties": {
+                  "frame": { "enum": ["part", "assembly"] },
+                  "unit": { "const": "mm" },
+                  "n_vertices": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+                  "n_triangles": { "type": "integer", "minimum": 1, "maximum": 4000000 },
+                  "vertices": { "$ref": "#/$defs/data" },
+                  "triangles": { "$ref": "#/$defs/data" }
+                }
+              }
+            ]
+          },
+          "fields": {
+            "description": "Empty if it has no fields.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "unit", "components", "min", "max", "scale_cap", "data"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "name": { "type": "string" },
+                "unit": { "type": "string" },
+                "components": { "enum": [1, 3] },
+                "min": { "type": "number" },
+                "max": { "type": "number" },
+                "scale_cap": { "description": "null if whoever simulated does not propose a cut-off.", "type": ["number", "null"] },
+                "data": { "$ref": "#/$defs/data" }
+              }
+            }
+          },
+          "images": {
+            "description": "Empty if it has no images.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["title", "data"],
+              "properties": {
+                "title": { "type": "string" },
+                "data": { "$ref": "#/$defs/data" }
+              }
+            }
+          },
+          "presentation": {
+            "description": "§9.8, unchanged (including what the server does not know). Only if the simulation has it.",
+            "type": "object",
+            "properties": {
+              "field": { "type": "string" },
+              "deformed": {
+                "type": "object",
+                "required": ["field", "factor"],
+                "properties": {
+                  "field": { "type": "string" },
+                  "factor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+                  "undeformed_outline": { "type": "boolean" }
+                }
+              },
+              "view": {
+                "type": "object",
+                "required": ["from", "up"],
+                "properties": {
+                  "from": { "$ref": "#/$defs/three" },
+                  "up": { "$ref": "#/$defs/three" }
+                }
+              },
+              "edges": { "type": "boolean" },
+              "lights": { "type": "boolean" }
+            }
+          },
+          "loads": {
+            "description": "§9.8, unchanged. Only if the simulation has them.",
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": ["type", "point", "vector", "unit"],
+              "properties": {
+                "type": { "type": "string" },
+                "point": { "$ref": "#/$defs/three" },
+                "vector": { "$ref": "#/$defs/three" },
+                "unit": { "type": "string" },
+                "text": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "support_points": {
+            "description": "§9.8. Only if the simulation has them. vertices: n_vertices bytes (0 or 1), by GET /api/v1/data/{id}.",
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "text", "vertices"],
+              "properties": {
+                "type": { "type": "string" },
+                "text": { "description": "null if it has none.", "type": ["string", "null"], "maxLength": 200 },
+                "vertices": { "$ref": "#/$defs/data" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "description": "Simulations that do not come out, with the reason in plain words. Those known to belong to another assembly give no notice here.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "path", "text"],
+        "properties": {
+          "code": { "enum": ["unreadable_simulation", "too_large"] },
+          "path": { "description": "simulations/<id> or simulations/<id>/simulation.json, relative to the project.", "type": "string" },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "three": {
+      "description": "Three numbers, in the system and the unit of the mesh.",
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "data": {
+      "description": "A data file, downloaded by GET /api/v1/data/{id} (§9.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "bytes"],
+      "properties": {
+        "id": { "description": "sha256 of the file.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

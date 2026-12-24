@@ -483,7 +483,7 @@ def part_drawing(shape, features: Features) -> dict:
 
 def thumb(shape) -> dict:
     """Seen from a corner, only what is visible, in at most THUMB_BYTES."""
-    m = S.medidas(shape)["caja_mm"]
+    m = S.medidas(shape)["box_mm"]
     strokes = _seen(shape, CORNER, 0.001 * math.dist(m["min"], m["max"]))[0]
     points = np.array([s[1] for stroke in strokes for s in stroke if len(s) > 1] + _bulges(strokes))
     lo, hi = points.min(axis=0), points.max(axis=0)

@@ -1,4 +1,4 @@
-// El motor de TALOS (`talos-motor/1`, contracts/ventana/MOTOR.md §3 y §4; D-230): el bucle de un agente con cualquier modelo de
+// El motor de TALOS (`talos-motor/1`, contracts/app/MOTOR.md §3 y §4; D-230): el bucle de un agente con cualquier modelo de
 // la lista, sin Claude Code. Habla con el lanzador por stdin/stdout (una línea JSON por mensaje; stderr es registro), con el
 // modelo por HTTP (API de mensajes de Anthropic o chat completions), ejecuta sus herramientas encerradas, pide permiso, lleva
 // vueltas, gasto y contexto, y guarda la sesión en disco. No enseña nada, no lee `cuentas.json` y no elige carpeta, proveedor
@@ -39,7 +39,7 @@ export const MAX_SIN_LEER = 1024 * 1024
 /** Espera a que el lanzador lea lo pendiente (o a que se pare). */
 function esperarAlLanzador(senal: AbortSignal): Promise<void> {
   if (process.stdout.writableLength <= MAX_SIN_LEER) return Promise.resolve()
-  registrar(`el lanzador no lee (${process.stdout.writableLength} bytes sin leer): no se llama al modelo hasta que lea`)
+  registrar(`the launcher is not reading (${process.stdout.writableLength} bytes unread): the model is not called until it reads`)
   return new Promise((ok) => {
     const listo = () => {
       process.stdout.off('drain', listo)
@@ -173,7 +173,7 @@ class Motor {
     let proyecto: string
     try {
       proyecto = realpathSync(c.proyecto)
-      if (!statSync(proyecto).isDirectory()) throw new Error('no es carpeta')
+      if (!statSync(proyecto).isDirectory()) throw new Error('not a folder')
     } catch {
       this.morir(tr('motor.sinProyecto'), 'proyecto')
       return
@@ -244,7 +244,7 @@ class Motor {
       await this.mcp.arrancar(30_000)
       if (this.saliendo) return
       mcp.push({ nombre: 'talos', estado: this.mcp.estado })
-      if (this.mcp.estado !== 'conectado') emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinOrdenes', { motivo: String(this.mcp.motivo) }) })
+      if (this.mcp.estado !== 'conectado') emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinOrdenes', { motivo: this.mcp.motivoPersona }) })
     } else emitir({ tipo: 'error', codigo: 'sin_talos', texto: tr('motor.sinTalosMcp') })
     const propias = Object.values(DEFINICIONES).filter((d) => {
       if (c.permisos === 'estricto' && (d.nombre === 'escribir' || d.nombre === 'editar' || d.nombre === 'terminal')) return false
@@ -267,13 +267,13 @@ class Motor {
     return [
       c.instrucciones.trimEnd(),
       '',
-      '## Dónde trabajas (motor de TALOS)',
-      `- La carpeta del proyecto es \`${this.raices.proyecto}\`: las rutas relativas van desde ahí. Fuera de ella no se lee ni se escribe.`,
-      ...(this.raices.estado ? [`- La carpeta de estado de TALOS, \`${this.raices.estado}\`, se lee y no se escribe.`] : []),
-      '- Escribir, cambiar ficheros y cada orden de terminal piden permiso a la persona; si dice que no, no insistas con lo mismo: pregunta qué prefiere.',
-      '- La terminal está encerrada: sin red (no se instala nada), sin la carpeta personal, y lo que escribas fuera del proyecto se pierde.',
-      ...(this.sinProgramas.length > 0 ? ['- En esta sesión no se han podido montar en la terminal algunas carpetas de programas de TALOS: si `python3` no tiene CadQuery o no está `talos`, díselo a la persona en vez de buscarlos.'] : []),
-      ...(this.mcp?.estado === 'conectado' ? ['- Las pruebas de TALOS se piden con las herramientas `mcp__talos__…` (son las únicas que dejan recibos que cuentan).'] : []),
+      '## Where you work (TALOS engine)',
+      `- The project folder is \`${this.raices.proyecto}\`: relative paths start there. Nothing is read or written outside it.`,
+      ...(this.raices.estado ? [`- The TALOS state folder, \`${this.raices.estado}\`, is read and not written.`] : []),
+      '- Writing, changing files and every terminal command ask the person for permission; if they say no, do not insist on the same thing: ask what they prefer.',
+      '- The terminal is sandboxed: no network (nothing gets installed), no home folder, and what you write outside the project is lost.',
+      ...(this.sinProgramas.length > 0 ? ['- In this session some TALOS program folders could not be mounted in the terminal: if `python3` does not have CadQuery or `talos` is not there, tell the person instead of looking for them.'] : []),
+      ...(this.mcp?.estado === 'conectado' ? ['- The TALOS checks are requested with the `mcp__talos__…` tools (they are the only ones that leave receipts that count).'] : []),
     ].join('\n')
   }
 
@@ -298,10 +298,10 @@ class Motor {
       const abs = isAbsolute(f.ruta) ? resolve(f.ruta) : resolve(this.raices.proyecto, f.ruta)
       const real = rutaReal(abs, '/')
       if (real === null || !dentroDe(real, this.raices.proyecto)) {
-        partes.push({ texto: `(foto ${i + 1}: está fuera del proyecto y no se manda)` })
+        partes.push({ texto: `(photo ${i + 1}: it is outside the project and is not sent)` })
         return
       }
-      partes.push({ texto: `Foto ${i + 1} (${f.ruta})${f.comentario.trim() !== '' ? `. La persona dice de ella: «${f.comentario}»` : ''}` })
+      partes.push({ texto: `Photo ${i + 1} (${f.ruta})${f.comentario.trim() !== '' ? `. The person says about it: “${f.comentario}”` : ''}` })
       partes.push({ imagen: { ruta: real, tipo: f.tipo } })
     })
     return { rol: 'persona', partes }
@@ -376,7 +376,7 @@ class Motor {
           sinPensarProbado = true
           this.pensarDesde = this.historial.length
           llamada.pensarDesde = this.pensarDesde
-          registrar(`400 de firma de razonamiento: se repite una vez sin el razonamiento de los ${this.pensarDesde} mensajes de antes (${e.message})`)
+          registrar(`400 about the reasoning signature: repeated once without the reasoning of the ${this.pensarDesde} earlier messages (${e.message})`)
           emitir({ tipo: 'error', codigo: 'aviso', texto: tr('motor.razonamiento') })
           intento--
           continue
@@ -389,7 +389,7 @@ class Motor {
           const t = setTimeout(ok, espera)
           senal.addEventListener('abort', () => { clearTimeout(t); ok() }, { once: true })
         })
-        if (senal.aborted) throw new ErrorProveedor('parado', 'Parado.')
+        if (senal.aborted) throw new ErrorProveedor('parado', 'Stopped.')
         // Lo cobrado a medias cuenta: antes de repetir se vuelve a mirar el tope.
         this.comprobarTopes()
       }
@@ -474,8 +474,8 @@ class Motor {
         const resultados: ResultadoHerramienta[] = []
         for (const l of r.llamadas) {
           let h: ResultadoHerramienta
-          if (lleno) h = { id: l.id, nombre: l.nombre, error: true, texto: 'No se ha hecho: el contexto está casi lleno y el agente para.', imagenes: [] }
-          else if (ac.signal.aborted) h = { id: l.id, nombre: l.nombre, error: true, texto: 'No se ha hecho: la persona ha parado al agente.', imagenes: [] }
+          if (lleno) h = { id: l.id, nombre: l.nombre, error: true, texto: 'Not done: the context is almost full and the agent is stopping.', imagenes: [] }
+          else if (ac.signal.aborted) h = { id: l.id, nombre: l.nombre, error: true, texto: 'Not done: the person stopped the agent.', imagenes: [] }
           else h = await this.hacerLlamada(l, ac.signal, negados)
           resultados.push(h)
           const v = limpiarTexto(h.texto, MAX.resultado)
@@ -509,7 +509,7 @@ class Motor {
         emitir({ tipo: 'error', codigo: 'sesion', texto: e.message })
       } else {
         como = 'error'
-        registrar(`error interno: ${(e as Error).stack ?? e}`)
+        registrar(`internal error: ${(e as Error).stack ?? e}`)
         emitir({ tipo: 'error', codigo: 'interno', texto: tr('motor.error', { error: (e as Error).message }) })
       }
     }
@@ -556,34 +556,34 @@ class Motor {
 
   private async hacerLlamada(l: Llamada, senal: AbortSignal, negados: string[]): Promise<ResultadoHerramienta> {
     const c = this.cfg!
-    const r = (error: boolean, texto: string, imagenes: Imagen[] = []): ResultadoHerramienta => ({ id: l.id, nombre: l.nombre, error, texto: texto.length > MAX_RESULTADO ? `${texto.slice(0, MAX_RESULTADO)}\n…(recortado)` : texto, imagenes })
-    if (l.entrada === null) return r(true, `No se ha hecho: ${l.malformada ?? 'entrada no válida'}. Vuelve a llamarla con un objeto JSON válido.`)
+    const r = (error: boolean, texto: string, imagenes: Imagen[] = []): ResultadoHerramienta => ({ id: l.id, nombre: l.nombre, error, texto: texto.length > MAX_RESULTADO ? `${texto.slice(0, MAX_RESULTADO)}\n…(cut short)` : texto, imagenes })
+    if (l.entrada === null) return r(true, `Not done: ${l.malformada ?? 'invalid input'}. Call it again with a valid JSON object.`)
     const e = l.entrada
     const existen = new Set(this.herramientas.map((h) => h.nombre))
     const d = decidir(l.nombre, e, { raices: this.raices, estricto: c.permisos === 'estricto', existen })
     if (d.como === 'no') {
       negados.push(llano(l.nombre, MAX.nombre))
-      return r(true, `No se deja: ${d.motivo}`)
+      return r(true, `Not allowed: ${d.motivo}`)
     }
     if (d.como === 'preguntar') {
       const def = DEFINICIONES[l.nombre]
       const problema = def ? problemaDeEntrada(def.esquema, e) : null
-      if (problema) return r(true, `Entrada no válida: ${problema}.`)
+      if (problema) return r(true, `Invalid input: ${problema}.`)
       const recortada = entradaFiel(e).recortada
       const sinPreguntar = this.recordadas.has(l.nombre) && !noSeRecuerda(l.nombre, e, this.raices.estado) && !recortada
       if (!sinPreguntar) {
         const resp = await this.pedirPermiso(l.nombre, e, senal)
         if (!senal.aborted) this.cambiarEstado('trabajando')
-        if (resp === null) return r(true, 'No se ha hecho: la persona ha parado al agente.')
+        if (resp === null) return r(true, 'Not done: the person stopped the agent.')
         if (resp.decision === 'no') {
           negados.push(llano(l.nombre, MAX.nombre))
-          return r(true, `La persona ha dicho que no${resp.motivo ? `: ${resp.motivo}` : '.'}`)
+          return r(true, `The person said no${resp.motivo ? `: ${resp.motivo}` : '.'}`)
         }
         if (resp.recordar && !recortada && !noSeRecuerda(l.nombre, e, this.raices.estado)) this.recordadas.add(l.nombre)
       }
     }
     if (l.nombre.startsWith(PREFIJO_TALOS)) {
-      if (!this.mcp || this.mcp.estado !== 'conectado') return r(true, `Las órdenes de TALOS no están (${this.mcp?.motivo ?? 'sin talos-mcp'}).`)
+      if (!this.mcp || this.mcp.estado !== 'conectado') return r(true, `The TALOS commands are not available (${this.mcp?.motivo ?? 'no talos-mcp'}).`)
       const x = await this.mcp.llamar(l.nombre.slice(PREFIJO_TALOS.length), e, senal)
       const imagenes: Imagen[] = []
       x.imagenes.slice(0, 8).forEach((im, i) => {
@@ -595,7 +595,7 @@ class Motor {
         writeFileSync(ruta, Buffer.from(im.base64, 'base64'), { mode: 0o600 })
         imagenes.push({ ruta, tipo: im.tipo })
       })
-      return r(x.error, x.texto === '' && imagenes.length === 0 ? '(sin salida)' : x.texto, c.proveedor.imagenes ? imagenes : [])
+      return r(x.error, x.texto === '' && imagenes.length === 0 ? '(no output)' : x.texto, c.proveedor.imagenes ? imagenes : [])
     }
     const h = await hacer(l.nombre, e, this.entorno(), senal)
     if (h.aviso) {
@@ -630,7 +630,7 @@ class Motor {
 }
 
 // Los textos que ve la persona, en el idioma de la app (se lo pasa el lanzador).
-const idiomaDado = process.env.TALOS_VENTANA_IDIOMA
+const idiomaDado = process.env.TALOS_APP_LANGUAGE
 if (esIdioma(idiomaDado)) ponerIdioma(idiomaDado)
 const motor = new Motor()
 let resto = ''
@@ -652,7 +652,7 @@ process.stdin.on('end', () => void motor.salir(0))
 process.on('SIGTERM', () => void motor.salir(0))
 process.on('SIGINT', () => motor.atender('{"tipo":"parar"}'))
 process.on('uncaughtException', (e) => {
-  registrar(`error sin capturar: ${e.stack ?? e}`)
+  registrar(`uncaught error: ${e.stack ?? e}`)
   emitir({ tipo: 'error', codigo: 'interno', texto: tr('motor.error', { error: e.message }) })
   process.exit(1)
 })

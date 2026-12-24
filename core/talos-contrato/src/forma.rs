@@ -4,13 +4,14 @@
 
 use serde_json::{Map, Value};
 
-/// El esquema del conjunto (`talos-conjunto/1`).
-const ESQUEMA_CONJUNTO: &str = include_str!("../../../contracts/conjunto.schema.json");
+/// El esquema del conjunto (`talos-assembly/1`).
+const ESQUEMA_CONJUNTO: &str = include_str!("../../../contracts/assembly.schema.json");
 
 /// Los campos de un conjunto.
 pub fn conjunto() -> Value {
     forma(
-        &serde_json::from_str(ESQUEMA_CONJUNTO).expect("contracts/conjunto.schema.json no es JSON"),
+        &serde_json::from_str(ESQUEMA_CONJUNTO)
+            .expect("contracts/assembly.schema.json is not JSON"),
     )
 }
 
@@ -89,10 +90,10 @@ fn dato(s: &Value, e: &Value, defs: &Value) -> String {
         };
     }
     match (s["$ref"].as_str(), e["type"].as_str()) {
-        (Some("#/$defs/ruta"), _) => "ruta".into(),
+        (Some("#/$defs/path"), _) => "path".into(),
         (_, Some("string")) if *e == defs["id"] => "id".into(),
-        (_, Some("number")) => "número".into(),
-        (_, Some("string")) => "texto".into(),
+        (_, Some("number")) => "number".into(),
+        (_, Some("string")) => "text".into(),
         (_, otro) => otro.unwrap_or("?").into(),
     }
 }
@@ -126,38 +127,35 @@ mod pruebas {
 
     #[test]
     fn el_ejemplo_del_contrato_tiene_la_forma_que_se_da() {
-        let ejemplo = include_str!("../../../contracts/ejemplos/conjunto_rodilla.json");
+        let ejemplo = include_str!("../../../contracts/examples/assembly_knee.json");
         casa(
             &serde_json::from_str(ejemplo).unwrap(),
             &conjunto(),
-            "conjunto",
+            "assembly",
         );
     }
 
     #[test]
     fn dice_que_hace_falta_que_es_cada_dato_y_cabe_en_una_pantalla() {
         let f = conjunto();
-        assert_eq!(f["formato"], "talos-conjunto/1");
+        assert_eq!(f["format"], "talos-assembly/1");
         assert_eq!(
-            f["uniones?"][0]["posicion_mm"],
-            "[x, y, z]: Punto bajo la cabeza."
+            f["connections?"][0]["position_mm"],
+            "[x, y, z]: Point under the head."
         );
         assert_eq!(
-            f["uniones?"][0]["tornillo"]["rosca_en"],
-            "plastico | metal | inserto | tuerca"
+            f["connections?"][0]["screw"]["threads_into"],
+            "plastic | metal | insert | nut"
         );
-        assert_eq!(f["juntas?"][0]["padre"], "id");
-        assert_eq!(f["holguras?"][0]["entre"], "[id, id]");
-        assert!(f["piezas"][0]["colocacion"]["giro?"].is_object());
+        assert_eq!(f["joints?"][0]["parent"], "id");
+        assert_eq!(f["clearances?"][0]["between"], "[id, id]");
+        assert!(f["parts"][0]["placement"]["rotation?"].is_object());
         assert_eq!(
-            f["uniones?"][0]["tornillo"]["designacion"],
-            "texto: Métrica por largo bajo cabeza, p. ej. «M2x8»."
+            f["connections?"][0]["screw"]["designation"],
+            "text: Metric size by length under the head, e.g. «M2x8»."
         );
-        assert!(f["gravedad?"].as_str().unwrap().contains("[0, 0, -1]"));
-        assert!(f["piezas"][0]["id"]
-            .as_str()
-            .unwrap()
-            .contains("minúsculas"));
+        assert!(f["gravity?"].as_str().unwrap().contains("[0, 0, -1]"));
+        assert!(f["parts"][0]["id"].as_str().unwrap().contains("lowercase"));
         let largo = f.to_string().chars().count();
         assert!(largo < 3500, "{largo} caracteres: {f}");
         assert!(!f.to_string().contains("\"?\""), "{f}");
@@ -166,7 +164,7 @@ mod pruebas {
     #[test]
     fn una_lista_de_numeros_se_dice_por_sus_topes() {
         let l = |min: u64, max: Value| json!({ "type": "array", "items": { "type": "number" }, "minItems": min, "maxItems": max });
-        assert_eq!(forma(&l(2, json!(2))), "[número, número]");
-        assert_eq!(forma(&l(1, Value::Null)), "[número, …]");
+        assert_eq!(forma(&l(2, json!(2))), "[number, number]");
+        assert_eq!(forma(&l(1, Value::Null)), "[number, …]");
     }
 }

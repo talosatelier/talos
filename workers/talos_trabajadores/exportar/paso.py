@@ -59,5 +59,5 @@ def paso_s(modelo) -> float:
     for p in PASOS_S:
         if p * w <= FRECUENCIA_POR_PASO:
             return p
-    raise Fallo("paso_imposible", f"Lo que mueve algún servo es muy ligero para su par: ni con un paso de {PASOS_S[-1]:g} s se podría "
-                                  "simular. Mira lo que pesan sus piezas.")
+    raise Fallo("impossible_step", "What some servo moves is too light for its torque: it could not be simulated "
+                                  f"even with a time step of {PASOS_S[-1]:g} s. Check what its parts weigh.")

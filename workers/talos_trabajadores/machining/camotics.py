@@ -48,7 +48,7 @@ def find() -> str | None:
 
 
 def available() -> dict:
-    """As `programs.camotics` of `que-se-puede`."""
+    """As `programs.camotics` of `options`."""
     exe = find()
     if exe is None:
         return {"available": False, "version": None, "why": _missing()}

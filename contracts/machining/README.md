@@ -4,11 +4,11 @@ Between the app (`app/electron/machining.ts`, `app/src/machining/`) and the prog
 `python -m talos_trabajadores.machining` (`workers/talos_trabajadores/machining/`). The shapes and their meaning:
 `model.py`; here, their schemas: `request.schema.json` and `plan.schema.json`.
 
-Same treatment as `generar` and `exportar` (`contracts/ventana` §9.10): one JSON line per thing said, exit code 0 done, 1 could
-not be done, 2 bad request, 128 + signal stopped. The names of the two orders and of the lines (`que-se-puede`, `hacer`,
-`fase`, `hecho`, `total`, `fallo`, `codigo`, `texto`) are those the app's runner (`programa-aparte.ts`) already speaks.
+Same treatment as `talos_trabajadores.generar` and `talos_trabajadores.exportar` (`contracts/app` §9.10): one JSON line per
+thing said, exit code 0 done, 1 could not be done, 2 bad request, 128 + signal stopped. The names of the two orders and of the lines (`options`, `make`,
+`phase`, `done`, `total`, `failure`, `code`, `text`) are those the app's runner (`programa-aparte.ts`) already speaks.
 
-## `que-se-puede`
+## `options`
 
 One line, under 200 000 characters, without loading CadQuery (< 1 s):
 
@@ -35,25 +35,26 @@ One line, under 200 000 characters, without loading CadQuery (< 1 s):
   has to be held if flat jaws do not do (`tabs`), or null, as the person likes. `thumb`: a
   drawing (below) of at most 6 KB, without texts.
 
-## `hacer --proyecto FOLDER --request JSON [--preview FOLDER]`
+## `make --project FOLDER --request JSON [--preview FOLDER]`
 
 `{"do": "inspect", "part": {…}}`: looks at a part before asking anything. Leaves in the `--preview` folder (the app's own,
 outside the project) `part.stl` and `inspect.json`:
 `{"format": "talos-machining-inspect/1", "name": Text, "sha256", "features": Features, "mass_g": {material id: g},
 "drawing": {…}, "holes": {hole id: [x, y]}}` (`holes`: where each one is on the drawing, to point at it;
 a slanted hole has no place there and is left out).
-Answers `{"hecho": {"id": "preview"}}`.
+Answers `{"done": {"id": "preview"}}`.
 
-`{"do": "plan", …Request}`: leaves `<project>/machining/<id>/` in one go. Answers `{"hecho": {"id": "<id>", "apartada": null}}`;
-`apartada`: the name the previous one now has, if the person had changed something in it.
+`{"do": "plan", …Request}`: leaves `<project>/machining/<id>/` in one go. Answers `{"done": {"id": "<id>", "set_aside": null}}`;
+`set_aside`: the name the previous one now has, if the person had changed something in it.
 
-`importar --proyecto FOLDER --file PATH`: copies a STEP or DXF chosen with the system dialog to
-`<project>/machining/imported/`. Answers `{"hecho": {"id": "<file name>"}}`.
+`import --project FOLDER --file PATH`: copies a STEP or DXF chosen with the system dialog to
+`<project>/machining/imported/`. Answers `{"done": {"id": "<file name>"}}`.
 
-Phases (`fase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
-Codes of `fallo`: `peticion_mala`, `part_unreadable`, `part_changed` (it is not the one that was looked at: `part.sha256`),
-`not_machinable`, `no_tool`, `too_big`, `sin_permiso`, `sin_sitio`, `carpeta_mala`, `ocupado`, `interno`. Besides `texto`, in Spanish, a `fallo` may carry `text` (Text, both languages): the window shows
-that one in its language, and `texto` if it is missing.
+Phases (`phase`): `reading`, `features`, `planning`, `toolpaths`, `simulating`, `second_opinion`, `writing`, `saving`.
+Codes of `failure`: `bad_request`, `part_unreadable`, `part_changed` (it is not the one that was looked at: `part.sha256`),
+`not_machinable`, `no_tool`, `too_big`, `no_permission`, `no_space`, `bad_folder`, `busy`, `internal`.
+Besides `text`, in English, a `failure` may carry `texts` (Text, both languages): the window shows that one in its language, and
+`text` if it is missing.
 
 Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, `leftover`, `shank_hit` (or its holder),
 `fixture_hit`, `too_deep`, `out_of_travel`, `plunge` (also more steeply than the ramp of the plan, and a tap or a reamer without its hole),
@@ -62,10 +63,10 @@ Codes of `simulation.checks`, from the simulator: `rapid_in_material`, `gouge`, 
 `something_in_the_way`, `nothing_to_cut`, `fewer_tabs`, `bevel_short`, `no_floor`, `no_edge`, `no_surface`, `tool_too_big`; from the files:
 `gcode_differs` and those of the linter. The window shows their text and never decides by a code it does not know: it goes by `level`.
 
-A plan whose simulation finds errors **is done** (`hecho`): it is shown, with `gcode.blocked` saying why and no G-code file. So is one
+A plan whose simulation finds errors **is done** (`done`): it is shown, with `gcode.blocked` saying why and no G-code file. So is one
 with a notice of level `error`, of the plan or of a step: what the simulation of the material does not see, such as being held by a thin
 wall or asking for more power than the spindle has. `simulation.ok` is only about the simulation: whoever gives files looks at `blocked`.
-`fallo` is for when there is no plan to show.
+`failure` is for when there is no plan to show.
 
 Codes of `notices` about how the part is held: `thin_grip`, `round_outline` (both may be `error`), `short_grip`, `hollow_grip`, `no_rest`,
 `low_grip`. They come from the shape of what is held, not from a force. In a setup held by jaws (`grip_mm` over 0) the first two boxes of

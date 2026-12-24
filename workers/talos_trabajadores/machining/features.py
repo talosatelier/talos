@@ -641,7 +641,7 @@ def find(shape, declared: dict | None = None, annotations: dict | None = None) -
             f"puede hacerla así."), at))
     wall = float(body.thickness(-1).min())
     m = S.medidas(shape)
-    return Features(box_min=tuple(m["caja_mm"]["min"]), box_max=tuple(m["caja_mm"]["max"]), volume_mm3=m["volumen_mm3"],
+    return Features(box_min=tuple(m["box_mm"]["min"]), box_max=tuple(m["box_mm"]["max"]), volume_mm3=m["volume_mm3"],
                     area_mm2=m["area_mm2"], holes=holes, views=views,
                     min_wall_mm=round(wall, 3) if wall < math.inf else None, warnings=warnings)
 

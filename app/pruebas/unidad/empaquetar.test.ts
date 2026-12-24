@@ -2,7 +2,7 @@
 // salidas/paquete/ cuando la autocomprobación no pasa. El recorrido de verdad es `bash empaquetar.sh`.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -23,7 +23,7 @@ function empaquetar(raiz: string, comprobacion: string) {
     'case "$*" in',
     `  *"require('electron')"*) echo '${join(bin, 'electron')}' ;;`,
     '  *paquete/construir.mjs*) touch "$2/TALOS-0.1.0-x86_64.AppImage" "$2/TALOS-0.1.0-amd64.deb" ;;',
-    `  *paquete/autocomprobacion.mjs*) ls salidas/paquete/*.parcial > '${join(raiz, 'comprobados')}'; ${comprobacion} ;;`,
+    `  *paquete/autocomprobacion.mjs*) ls salidas/paquete/*.parcial > '${join(raiz, 'comprobados')}'; printf '%s\\n' "$@" > '${join(raiz, 'self-check-args')}'; ${comprobacion} ;;`,
     '  *) echo 0.1.0 ;;',
     'esac',
   ].join('\n')
@@ -45,7 +45,7 @@ for (const [cuando, comprobacion, codigo] of [
       assert.equal(r.codigo, codigo, r.salida)
       assert.ok(r.comprobo, `no llegó a la autocomprobación: ${r.salida}`)
       assert.deepEqual(r.quedan, [], r.salida)
-      for (const f of ['TALOS-0.1.0-x86_64.AppImage.parcial', 'TALOS-0.1.0-amd64.deb.parcial']) assert.ok(r.salida.includes(`borrado ${f}`), r.salida)
+      for (const f of ['TALOS-0.1.0-x86_64.AppImage.parcial', 'TALOS-0.1.0-amd64.deb.parcial']) assert.ok(r.salida.includes(`deleted ${f}`), r.salida)
     } finally {
       rmSync(raiz, { recursive: true, force: true })
     }
@@ -60,5 +60,20 @@ test('si todo casa, quedan los dos paquetes con su nombre final', () => {
     assert.deepEqual(r.quedan, ['TALOS-0.1.0-amd64.deb', 'TALOS-0.1.0-x86_64.AppImage'])
   } finally {
     rmSync(raiz, { recursive: true, force: true })
+  }
+})
+
+test('the self-check takes every option empaquetar.sh gives it', () => {
+  const root = mkdtempSync(join(tmpdir(), 'talos-empaquetar-'))
+  try {
+    const r = empaquetar(root, 'exit 0')
+    assert.equal(r.codigo, 0, r.salida)
+    // The options as empaquetar.sh writes them, to the real self-check, with packages that are not there: it has to get as far as opening them.
+    const args = readFileSync(join(root, 'self-check-args'), 'utf8').trimEnd().split('\n').slice(1).map((a) => (a.endsWith('.parcial') ? join(root, 'not-there', a) : a || 'x'))
+    const c = spawnSync(process.execPath, [join(VENTANA, 'paquete', 'autocomprobacion.mjs'), ...args], { encoding: 'utf8', timeout: 60_000 })
+    assert.equal(c.status, 1, `${c.stdout}${c.stderr}`)
+    assert.match(`${c.stdout}${c.stderr}`, /ENOENT/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

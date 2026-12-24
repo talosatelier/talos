@@ -35,64 +35,66 @@ def cabecera_gcode(ruta_3mf: Path) -> dict:
 
 # Claves del proyecto que la cabecera no lleva y no son un ajuste perdido
 SIN_CABECERA = {
-    "name": "nombre del fichero de ajustes del proyecto («project_settings»), no es un ajuste de impresión",
-    "from": "origen del fichero de ajustes («project»), no es un ajuste de impresión",
-    "version": "versión de Bambu Studio que guardó el proyecto, no es un ajuste de impresión",
+    "name": "name of the project's settings file (“project_settings”), not a print setting",
+    "from": "origin of the settings file (“project”), not a print setting",
+    "version": "Bambu Studio version that saved the project, not a print setting",
 }
 # Claves cuyo valor pone el laminador, no el proyecto
 LAS_PONE_EL_LAMINADOR = {
-    "filament_map": "extrusor de cada filamento: lo elige el laminador (filament_map_mode «Auto For Flush»); medido "
-                    "1 → 2 en una impresora de dos extrusores, también laminando desde la interfaz",
-    "filament_nozzle_map": "boquilla (desde 0) del extrusor elegido; va con filament_map: proyecto 1 → cabecera 0 con "
-                           "perfiles de serie de un extrusor",
-    "filament_map_2": "valor por defecto que escribe la exportación por línea de órdenes (también sin ningún perfil); "
-                      "cambia igual que filament_nozzle_map: proyecto 1 → cabecera 0 con perfiles de serie",
-    "extruder_ams_count": "AMS por extrusor (estado de la impresora): la cabecera lleva el de cada extrusor, p. ej. "
-                          "«1#0|4#0», «1#0|4#1» → «1#0|4#1;1#0|4#1» en una impresora de dos extrusores",
+    "filament_map": "extruder of each filament: the slicer chooses it (filament_map_mode “Auto For Flush”); "
+                    "measured 1 → 2 on a printer with two extruders, also when slicing from the interface",
+    "filament_nozzle_map": "nozzle (from 0) of the chosen extruder; it goes with filament_map: project 1 → header 0 "
+                           "with the default profiles of one extruder",
+    "filament_map_2": "default value written by the command-line export (also without any profile); it changes just "
+                      "like filament_nozzle_map: project 1 → header 0 with the default profiles",
+    "extruder_ams_count": "AMS by extruder (state of the printer): the header has that of each extruder, e.g. "
+                          "“1#0|4#0”, “1#0|4#1” → “1#0|4#1;1#0|4#1” on a printer with two extruders",
 }
 # Claves que el laminador calcula de otras: {clave: cuándo} (_deriva)
 LA_DERIVA_EL_LAMINADOR = {
-    "has_scarf_joint_seam": "proyecto 0 → cabecera 1 si la cabecera trae seam_slope_type ≠ none o algún "
-                            "filament_scarf_seam_type ≠ none (costura en bisel); medido el 29-11-2026 con el neutro X1C: "
-                            "seam_slope_type all y external y filament_scarf_seam_type all → 1, sin nada → 0, y pedido 1 "
-                            "sin costura en bisel → 1 (es un O, no la pone siempre el laminador)",
+    "has_scarf_joint_seam": "project 0 → header 1 if the header has seam_slope_type ≠ none or some "
+                            "filament_scarf_seam_type ≠ none (scarf seam); measured on 29-11-2026 with the neutral "
+                            "X1C: seam_slope_type all and external and filament_scarf_seam_type all → 1, with "
+                            "neither → 0, and 1 requested without a scarf seam → 1 (it is an OR, the slicer does "
+                            "not always set it)",
 }
 # Claves que difieren y cuya causa no se conoce: NO cambian el código de salida (no consta que sea un ajuste perdido),
-# pero se nombran siempre (resultado `ajustes.sin_causa`, mensaje y stderr de la orden).
+# pero se nombran siempre (resultado `settings.unexplained`, mensaje y stderr de la orden).
 SIN_CAUSA = {
-    "filament_prime_volume": "proyecto 30 (perfil de serie del filamento) → cabecera 45 (valor por defecto del "
-                             "programa), también con el extrusor fijado a mano. Con más de un filamento, o sin saber "
-                             "cuántos, causa sin verificar (con uno: la_ignora_la_linea_de_ordenes)",
+    "filament_prime_volume": "project 30 (default filament profile) → header 45 (default value of the program), "
+                             "also with the extruder set by hand. With more than one filament, or without knowing "
+                             "how many, cause not verified (with one: ignored_by_command_line)",
 }
 # Claves cuyo valor del proyecto la línea de órdenes no usa y que, en lo medido, no cambian el G-code: {clave: valor
 # que escribe siempre en la cabecera}. Solo con UN filamento en el proyecto (filament_settings_id de un elemento).
 LA_IGNORA_LA_LINEA_DE_ORDENES = {"filament_prime_volume": "45"}
 MOTIVOS = {
-    "escrito_distinto": "mismo valor escrito como Bambu escribe la cabecera: saltos de línea como \\n, listas de "
-                        "textos con «;» y comillas, grupos de puntos con «#»",
-    "recorte_por_boquilla": "lista con un valor por variante de boquilla recortada a la variante que usa cada extrusor "
-                            "o filamento según print_extruder_variant / printer_extruder_variant / "
-                            "filament_extruder_variant de la cabecera",
-    "recorte_por_boquilla_en_pares": "como recorte_por_boquilla con dos valores por variante (límites de máquina: normal "
-                                     "y silencioso); el orden de los pares no se ha podido medir: sin verificar",
-    "nil": "lista de «nil» = el filamento no tiene valor propio y manda el de la impresora: Bambu no la escribe",
-    "nil_en_la_variante": "lista por variante de boquilla cuyo valor para la variante en uso es «nil»: el filamento no "
-                          "tiene valor propio para ella y manda la impresora; Bambu no la escribe (medido: "
-                          "filament_retraction_length [nil, 0.4] con «Direct Drive Standard» → la cabecera trae "
-                          "retraction_length 0.8 de la impresora y el G-code retrae 0,8)",
-    "lista_vacia": "lista vacía [] en el proyecto que la cabecera no trae: no hay ningún valor que pudiera llegar",
-    "la_ignora_la_linea_de_ordenes": "filament_prime_volume (purga en la torre al cambiar de filamento) con un solo "
-                                     "filamento: Bambu Studio 02.08.02.61 por línea de órdenes escribe 45 sea cual sea "
-                                     "el valor del proyecto (medido con 15, 30, 60 y 500 en el proyecto neutro X1C: "
-                                     "bloque de ajustes del G-code igual byte a byte y 45 también en el 3MF laminado; "
-                                     "con 0 se niega a laminar, así que lo lee y lo valida) y el G-code no cambia (las "
-                                     "mismas variantes que sin tocarlo, sin «; FEATURE: Prime tower»: con un filamento "
-                                     "no hay torre)",
-    "mismo_numero": "clave pedida en `cambios` con el mismo número escrito de otra forma: «0.10» = «0.1», 3.0 = «3», "
-                    "«03» = «3», «20.0%» = «20%», «15» = «15%» en una clave de porcentaje, también en listas «a,b»",
-    "la_deriva_el_laminador": "ver LA_DERIVA_EL_LAMINADOR",
-    "sin_cabecera": "ver SIN_CABECERA",
-    "la_pone_el_laminador": "ver LAS_PONE_EL_LAMINADOR",
+    "written_differently": "same value written the way Bambu writes the header: line breaks as \\n, lists of texts "
+                        "with “;” and quotation marks, groups of points with “#”",
+    "trimmed_by_nozzle": "list with one value per nozzle variant cut down to the variant each extruder or "
+                            "filament uses according to print_extruder_variant / printer_extruder_variant / "
+                            "filament_extruder_variant in the header",
+    "trimmed_by_nozzle_in_pairs": "like trimmed_by_nozzle with two values per variant (machine limits: normal "
+                                     "and silent); the order of the pairs could not be measured: not verified",
+    "nil": "list of “nil” = the filament has no value of its own and that of the printer wins: Bambu does not write it",
+    "nil_in_variant": "list by nozzle variant whose value for the variant in use is “nil”: the filament has no "
+                          "value of its own for it and the printer wins; Bambu does not write it (measured: "
+                          "filament_retraction_length [nil, 0.4] with “Direct Drive Standard” → the header has "
+                          "retraction_length 0.8 from the printer and the G-code retracts 0.8)",
+    "empty_list": "empty list [] in the project that the header does not have: there is no value that could arrive",
+    "ignored_by_command_line": "filament_prime_volume (purge in the tower when changing filament) with a "
+                                     "single filament: Bambu Studio 02.08.02.61 from the command line writes 45 "
+                                     "whatever the value in the project (measured with 15, 30, 60 and 500 in the "
+                                     "neutral X1C project: settings block of the G-code identical byte for byte and "
+                                     "45 also in the sliced 3MF; with 0 it refuses to slice, so it does read and "
+                                     "validate it) and the G-code does not change (the same variants as without "
+                                     "touching it, without “; FEATURE: Prime tower”: with one filament there is no "
+                                     "tower)",
+    "same_number": "key requested in `overrides` with the same number written in another way: “0.10” = “0.1”, 3.0 = "
+                    "“3”, “03” = “3”, “20.0%” = “20%”, “15” = “15%” in a percentage key, also in “a,b” lists",
+    "derived_by_the_slicer": "see LA_DERIVA_EL_LAMINADOR",
+    "not_in_header": "see SIN_CABECERA",
+    "set_by_slicer": "see LAS_PONE_EL_LAMINADOR",
 }
 
 
@@ -183,22 +185,22 @@ def _variantes(cfg: dict, cab: dict) -> list:
 
 def _corto(v):
     t = json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v
-    return t if len(t) <= 300 else t[:300] + f"… ({len(t)} caracteres)"
+    return t if len(t) <= 300 else t[:300] + f"… ({len(t)} characters)"
 
 
 def _motivo_sin_cabecera(k: str, v, variantes: list) -> str | None:
     """Por qué una clave del proyecto que la cabecera no trae no es un ajuste perdido, o None."""
     if k in SIN_CABECERA:
-        return "sin_cabecera"
+        return "not_in_header"
     if not isinstance(v, list):
         return None
     if not v:
-        return "lista_vacia"
+        return "empty_list"
     if all(x == "nil" for x in v):
         return "nil"
     for n, pos in variantes:
         if len(v) == n and all(v[i] == "nil" for i in pos):
-            return "nil_en_la_variante"
+            return "nil_in_variant"
     return None
 
 
@@ -208,7 +210,7 @@ def comparar_ajustes(cfg: dict, cab: dict, pedidas=()) -> dict:
     cómo se escriben, que pone el laminador, que la línea de órdenes ignora sin efecto medido o que no tienen valor que
     pudiera llegar (MOTIVOS, SIN_CABECERA, LAS_PONE_EL_LAMINADOR, LA_IGNORA_LA_LINEA_DE_ORDENES); `sin_causa` = las de
     SIN_CAUSA que difieren (no son `diferencias`, pero hay que decirlas). `pedidas`: las claves de `cambios`; en ellas,
-    dos valores que son los mismos números (numeros()) son el mismo valor (mismo_numero)."""
+    dos valores que son los mismos números (numeros()) son el mismo valor (same_number)."""
     variantes = _variantes(cfg, cab)
     iguales, explicadas, diferencias = 0, {}, {}
     for k in sorted(cfg):
@@ -218,57 +220,57 @@ def comparar_ajustes(cfg: dict, cab: dict, pedidas=()) -> dict:
             if motivo:
                 explicadas[k] = motivo
             else:
-                diferencias[k] = {"proyecto": _corto(v), "cabecera": None}
+                diferencias[k] = {"project": _corto(v), "header": None}
             continue
         h = cab[k]
         if k in LAS_PONE_EL_LAMINADOR:
-            explicadas[k] = "la_pone_el_laminador"
+            explicadas[k] = "set_by_slicer"
             continue
         if _deriva(k, v, cab):
-            explicadas[k] = "la_deriva_el_laminador"
+            explicadas[k] = "derived_by_the_slicer"
             continue
         if isinstance(v, str):
             if h == v:
                 iguales += 1
             elif _desescapa(h) == v or _textos(h) == [v]:
-                explicadas[k] = "escrito_distinto"
+                explicadas[k] = "written_differently"
             elif k in pedidas and numeros(v) is not None and numeros(v) == numeros(h):
-                explicadas[k] = "mismo_numero"
+                explicadas[k] = "same_number"
             else:
-                diferencias[k] = {"proyecto": _corto(v), "cabecera": _corto(h)}
+                diferencias[k] = {"project": _corto(v), "header": _corto(h)}
             continue
         e = [str(x) for x in v] if isinstance(v, list) else [json.dumps(v)]
         if h == ",".join(e):
             iguales += 1
             continue
         if _misma_lista(e, h):
-            explicadas[k] = "escrito_distinto"
+            explicadas[k] = "written_differently"
             continue
         if k in pedidas and numeros(e) is not None and numeros(e) == numeros(h):
-            explicadas[k] = "mismo_numero"
+            explicadas[k] = "same_number"
             continue
         motivo = None
         for n, pos in variantes:
             if len(e) == n and _misma_lista([e[i] for i in pos], h):
-                motivo = "recorte_por_boquilla"
+                motivo = "trimmed_by_nozzle"
             elif len(e) == 2 * n and _misma_lista([e[j] for i in pos for j in (2 * i, 2 * i + 1)], h):
-                motivo = "recorte_por_boquilla_en_pares"
+                motivo = "trimmed_by_nozzle_in_pairs"
             if motivo:
                 break
         if motivo:
             explicadas[k] = motivo
         else:
-            diferencias[k] = {"proyecto": _corto(v), "cabecera": _corto(h)}
+            diferencias[k] = {"project": _corto(v), "header": _corto(h)}
     un_filamento = isinstance(cfg.get("filament_settings_id"), list) and len(cfg["filament_settings_id"]) == 1
     for k in [k for k in diferencias if k in LA_IGNORA_LA_LINEA_DE_ORDENES]:
         if un_filamento and cab.get(k) == LA_IGNORA_LA_LINEA_DE_ORDENES[k]:
             del diferencias[k]
-            explicadas[k] = "la_ignora_la_linea_de_ordenes"
-    sin_causa = {k: dict(diferencias.pop(k), motivo=SIN_CAUSA[k]) for k in list(diferencias) if k in SIN_CAUSA}
-    return {"claves_proyecto": len(cfg), "claves_cabecera": len(cab), "iguales": iguales,
-            "diferencias": diferencias, "sin_causa": sin_causa, "explicadas": explicadas,
-            "motivos": {m: MOTIVOS[m] for m in sorted(set(explicadas.values()))},
-            "las_pone_el_laminador": {k: LAS_PONE_EL_LAMINADOR[k] for k in explicadas if k in LAS_PONE_EL_LAMINADOR},
-            "las_deriva_el_laminador": {k: LA_DERIVA_EL_LAMINADOR[k] for k, m in explicadas.items()
-                                        if m == "la_deriva_el_laminador"},
-            "solo_en_cabecera": sorted(set(cab) - set(cfg))}
+            explicadas[k] = "ignored_by_command_line"
+    sin_causa = {k: dict(diferencias.pop(k), reason=SIN_CAUSA[k]) for k in list(diferencias) if k in SIN_CAUSA}
+    return {"project_keys": len(cfg), "header_keys": len(cab), "equal": iguales,
+            "differences": diferencias, "unexplained": sin_causa, "explained": explicadas,
+            "reasons": {m: MOTIVOS[m] for m in sorted(set(explicadas.values()))},
+            "set_by_the_slicer": {k: LAS_PONE_EL_LAMINADOR[k] for k in explicadas if k in LAS_PONE_EL_LAMINADOR},
+            "derived_by_the_slicer": {k: LA_DERIVA_EL_LAMINADOR[k] for k, m in explicadas.items()
+                                        if m == "derived_by_the_slicer"},
+            "only_in_header": sorted(set(cab) - set(cfg))}

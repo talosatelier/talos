@@ -1,24 +1,24 @@
 """El fichero de ejecutores de ejemplo (workers/ejecutores.ejemplo.json) y el trabajador lanzado por el núcleo de
-verdad con él: `talos lanzar` desde la carpeta base, con `<repo>/.venv/bin` delante en el PATH (el `argv` es
-`python -m …`, sin rutas), `TALOS_EJECUTORES` = el ejemplo y una `TALOS_ESTADO` propia de cada prueba.
+verdad con él: `talos submit` desde la carpeta base, con `<repo>/.venv/bin` delante en el PATH (el `argv` es
+`python -m …`, sin rutas), `TALOS_EXECUTORS` = el ejemplo y una `TALOS_STATE` propia de cada prueba.
 
 El binario: `TALOS_BIN` o, si no está, core/target/debug/talos desde la raíz. Sin binario, las que lo usan se saltan
 con el motivo «falta el binario talos (TALOS_BIN o core/target/debug/talos)» y workers/probar.sh las cuenta
-aparte. Si el núcleo responde `tope_no_disponible` (sin systemd de usuario o sin cgroup v2), se saltan con ese motivo.
+aparte. Si el núcleo responde `limit_not_available` (sin systemd de usuario o sin cgroup v2), se saltan con ese motivo.
 
-- Sin Bambu Studio: una pieza en STEP sin ningún sólido → `rechazado / solido_no_valido`, salida 2 (la operación lo
+- Sin Bambu Studio: una pieza en STEP sin ningún sólido → `rechazado / invalid_solid`, salida 2 (la operación lo
   decide al sacar la malla del STEP, antes de abrir el proyecto o buscar el laminador); y, por la orden genérica
-  (`talos se-imprime argumentos.json`, la cara de un agente), el caso `pieza-no-existe` de la tabla → error
-  `entrada_ilegible`, salida 3, sin trabajo.
-- Con Bambu Studio (solo con BAMBU_APPIMAGE): hueco_0_20 → `falla / fallas_en_gcode`, salida 1, con el recibo publicado
+  (`talos prints arguments.json`, la cara de un agente), el caso `pieza-no-existe` de la tabla → error
+  `unreadable_input`, salida 3, sin trabajo.
+- Con Bambu Studio (solo con BAMBU_APPIMAGE): hueco_0_20 → `falla / failures_in_gcode`, salida 1, con el recibo publicado
   contra contracts/, por `lanzar` y por la orden genérica; la misma petición dos veces → mismo trabajo, sin relanzar;
-  la cadena nueva por la orden genérica, `se_imprime` del STEP de bloque_sano_step → `medir` con su recibo → «medido»
-  (los dos trabajadores como procesos del núcleo, con sus topes), comparada con `se_imprime` de bloque_sano en STL; y
-  cancelar a mitad de un laminado real → `cancelado`, sin procesos del trabajo ni `trabajos/<id>/tmp`.
+  la cadena nueva por la orden genérica, `prints` del STEP de bloque_sano_step → `measure` con su recibo → «medido»
+  (los dos trabajadores como procesos del núcleo, con sus topes), comparada con `prints` de bloque_sano en STL; y
+  cancelar a mitad de un laminado real → `cancelado`, sin procesos del trabajo ni `jobs/<id>/tmp`.
 
 Fallo esperado (del núcleo, para la ventana A): al cancelar, el núcleo mata el grupo con SIGKILL sin dar antes SIGTERM
 al trabajador; el AppImage de Bambu Studio no llega a desmontar su imagen y queda un montaje FUSE muerto en
-`trabajos/<id>/salida/laminado/.bambu_tmp_*/.mount_*` («Transport endpoint is not connected»). La prueba lo desmonta al
+`jobs/<id>/output/slicing/.bambu_tmp_*/.mount_*` («Transport endpoint is not connected»). La prueba lo desmonta al
 acabar (`fusermount -u -z`)."""
 
 from __future__ import annotations
@@ -39,13 +39,13 @@ from laminado import _comun as LC
 from . import _comun as C
 
 EJEMPLO = C.RAIZ / "workers" / "ejecutores.ejemplo.json"
-ESQUEMA_EJECUTORES = json.loads((C.CONTRATOS / "nucleo" / "ejecutores.schema.json").read_text(encoding="utf-8"))
+ESQUEMA_EJECUTORES = json.loads((C.CONTRATOS / "core" / "executors.schema.json").read_text(encoding="utf-8"))
 SIN_BINARIO = "falta el binario talos (TALOS_BIN o core/target/debug/talos)"
-SIN_TOPE = ("el núcleo respondió tope_no_disponible: este equipo no tiene systemd de usuario o cgroup v2 para el tope "
+SIN_TOPE = ("el núcleo respondió limit_not_available: este equipo no tiene systemd de usuario o cgroup v2 para el tope "
             "de memoria")
 ESPERA_MAX = 120         # s por trabajo: hueco_0_20 tarda ~1 s por el núcleo (medido el 29-11-2026)
 ESPERA_LAMINANDO = 60    # s hasta ver a Bambu Studio laminando la placa (la etapa 2 empieza a ~0,3 s del lanzar)
-ESPERA_MUERTOS = 20      # s hasta que no quede ningún proceso del trabajo tras cancelar (`cancelar` espera ≤ 10 s)
+ESPERA_MUERTOS = 20      # s hasta que no quede ningún proceso del trabajo tras cancelar (`cancel` espera ≤ 10 s)
 
 
 def binario() -> Path | None:
@@ -123,7 +123,7 @@ def desmontar_bajo(ruta: Path):
 class Ejemplo(unittest.TestCase):
     def setUp(self):
         self.ejemplo = json.loads(EJEMPLO.read_text(encoding="utf-8"))
-        self.orden = self.ejemplo["ordenes"]["se_imprime"]
+        self.orden = self.ejemplo["commands"]["prints"]
 
     def test_el_ejemplo_cumple_el_esquema_de_ejecutores(self):
         errores = [f"{'/'.join(map(str, e.absolute_path)) or '(raíz)'}: {e.message}"
@@ -133,7 +133,7 @@ class Ejemplo(unittest.TestCase):
     def test_la_version_del_ejemplo_es_la_de_la_declaracion_de_la_orden(self):
         self.assertEqual(self.orden["version"], C.DECLARACION["version"],
                          "D-028: sube la versión de workers/ejecutores.ejemplo.json a la de "
-                         "contracts/ordenes/se_imprime.json")
+                         "contracts/commands/prints.json")
 
     def test_el_argv_no_lleva_rutas_absolutas_ni_la_carpeta_personal(self):
         casa, usuario = str(Path.home()), Path.home().name
@@ -144,17 +144,17 @@ class Ejemplo(unittest.TestCase):
                 self.assertNotIn(usuario, Path(arg).parts)
 
     def test_pasa_bambu_appimage_al_trabajador(self):
-        self.assertIn("BAMBU_APPIMAGE", self.orden["entorno"])
+        self.assertIn("BAMBU_APPIMAGE", self.orden["env"])
 
 
 @requiere_talos
 class PorElNucleo(unittest.TestCase):
-    """t/base (desde donde se lanza) y t/estado (TALOS_ESTADO), nuevas en cada prueba."""
+    """t/base (desde donde se lanza) y t/status (TALOS_STATE), nuevas en cada prueba."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(prefix="se_imprime_nucleo_", ignore_cleanup_errors=True)
         self.t = Path(self._tmp.name)
-        self.base, self.estado = self.t / "base", self.t / "estado"
+        self.base, self.estado = self.t / "base", self.t / "status"
         self.base.mkdir()
         self.estado.mkdir()
         self.addCleanup(self._limpiar)
@@ -169,7 +169,7 @@ class PorElNucleo(unittest.TestCase):
         self._tmp.cleanup()
 
     def talos(self, *args, sin_bambu: bool = False, timeout: float = ESPERA_MAX) -> tuple:
-        env = {**os.environ, "TALOS_ESTADO": str(self.estado), "TALOS_EJECUTORES": str(EJEMPLO),
+        env = {**os.environ, "TALOS_STATE": str(self.estado), "TALOS_EXECUTORS": str(EJEMPLO),
                "PATH": bin_del_entorno() + os.pathsep + os.environ.get("PATH", "")}
         if sin_bambu:
             env.pop("BAMBU_APPIMAGE", None)
@@ -181,52 +181,52 @@ class PorElNucleo(unittest.TestCase):
             self.fail(f"talos {' '.join(args)} no dio JSON (código {r.returncode}): {r.stdout[:500]} {r.stderr[:500]}")
         return r.returncode, salida
 
-    def peticion(self, pieza: str, proyecto: str = "proyecto.3mf") -> str:
-        (self.base / "peticion.json").write_text(json.dumps(
-            {"formato": "talos-peticion/1", "orden": "se_imprime",
-             "entradas": [{"papel": "pieza", "ruta": pieza}, {"papel": "proyecto", "ruta": proyecto}],
-             "umbrales": {}, "parametros": {}}), encoding="utf-8")
-        return "peticion.json"
+    def peticion(self, pieza: str, proyecto: str = "project.3mf") -> str:
+        (self.base / "request.json").write_text(json.dumps(
+            {"format": "talos-request/1", "command": "prints",
+             "inputs": [{"role": "part", "path": pieza}, {"role": "project", "path": proyecto}],
+             "thresholds": {}, "parameters": {}}), encoding="utf-8")
+        return "request.json"
 
     def lanzar(self, **kw) -> tuple:
-        rc, s = self.talos("lanzar", "peticion.json", **kw)
-        if s.get("codigo") == "tope_no_disponible":
+        rc, s = self.talos("submit", "request.json", **kw)
+        if s.get("code") == "limit_not_available":
             self.skipTest(SIN_TOPE)
         self.assertIn(rc, (0, 1, 2), s)
-        self.assertIn("id_trabajo", s, s)
+        self.assertIn("job_id", s, s)
         return rc, s
 
     def esperar(self, ident: str, **kw) -> tuple:
         fin = time.monotonic() + ESPERA_MAX
         while True:
-            rc, s = self.talos("estado", ident, "--esperar", "30", **kw)
+            rc, s = self.talos("status", ident, "--wait", "30", **kw)
             if rc != 75 or time.monotonic() > fin:
                 return rc, s
 
     def neutro(self):
         from test_parts import proyecto_neutro
 
-        proyecto_neutro.generar(C.appimage(), self.base / "proyecto.3mf", trabajo=str(self.t / "neutro"))
+        proyecto_neutro.generar(C.appimage(), self.base / "project.3mf", trabajo=str(self.t / "neutro"))
 
-    def orden_generica(self, argumentos: dict, orden: str = "se-imprime", **kw) -> tuple:
-        """`talos <orden> argumentos.json --hasta-acabar` desde la base (la cara que usa un agente por terminal: los
-        argumentos son los de la `entrada` de contracts/ordenes/<orden>.json) → (código de salida, JSON)."""
-        (self.base / "argumentos.json").write_text(json.dumps(argumentos), encoding="utf-8")
-        rc, s = self.talos(orden, "argumentos.json", "--hasta-acabar", **kw)
-        if s.get("codigo") == "tope_no_disponible":
+    def orden_generica(self, argumentos: dict, orden: str = "prints", **kw) -> tuple:
+        """`talos <orden> arguments.json --until-done` desde la base (la cara que usa un agente por terminal: los
+        argumentos son los de la `entrada` de contracts/commands/<command>.json) → (código de salida, JSON)."""
+        (self.base / "arguments.json").write_text(json.dumps(argumentos), encoding="utf-8")
+        rc, s = self.talos(orden, "arguments.json", "--until-done", **kw)
+        if s.get("code") == "limit_not_available":
             self.skipTest(SIN_TOPE)
         return rc, s
 
     def test_el_caso_pieza_no_existe_por_la_orden_generica_es_el_error_de_la_tabla_sin_trabajo(self):
         caso = next(c for c in C.CASOS if c["id"] == "pieza-no-existe")
-        LC.proyecto(self.base / "proyecto.3mf")
-        rc, s = self.orden_generica({"piezas": caso["peticion"]["piezas"], "proyecto": "proyecto.3mf"}, sin_bambu=True)
-        e = caso["espera"]
-        self.assertEqual((s.get("formato"), s.get("estado"), s.get("codigo"), rc),
-                         ("talos-estado/1", "error", e["error"], e["salida"]), s)
-        self.assertIsNone(s.get("id_trabajo"))
-        self.assertIn("no/existe.stl", s["mensaje"])
-        self.assertFalse((self.estado / "trabajos").exists() and any((self.estado / "trabajos").iterdir()))
+        LC.proyecto(self.base / "project.3mf")
+        rc, s = self.orden_generica({"parts": caso["request"]["parts"], "project": "project.3mf"}, sin_bambu=True)
+        e = caso["expected"]
+        self.assertEqual((s.get("format"), s.get("status"), s.get("code"), rc),
+                         ("talos-status/1", "error", e["error"], e["exit_code"]), s)
+        self.assertIsNone(s.get("job_id"))
+        self.assertIn("no/existe.stl", s["message"])
+        self.assertFalse((self.estado / "jobs").exists() and any((self.estado / "jobs").iterdir()))
 
     @C.requiere_bambu
     def test_hueco_0_20_por_la_orden_generica_es_falla_con_salida_1(self):
@@ -234,25 +234,25 @@ class PorElNucleo(unittest.TestCase):
 
         hueco_0_20.generar(self.base)
         self.neutro()
-        rc, rec = self.orden_generica({"piezas": ["hueco_0_20.stl"], "proyecto": "proyecto.3mf"})
-        self.assertEqual((rec.get("veredicto"), rec.get("codigo"), rc), ("falla", "fallas_en_gcode", 1),
+        rc, rec = self.orden_generica({"parts": ["hueco_0_20.stl"], "project": "project.3mf"})
+        self.assertEqual((rec.get("verdict"), rec.get("code"), rc), ("fails", "failures_in_gcode", 1),
                          json.dumps(rec, ensure_ascii=False)[:2000])
-        self.assertEqual((rec["orden"], rec["version_orden"]), ("se_imprime", C.VERSION))
-        self.assertEqual([(e["papel"], e["ruta"]) for e in rec["entradas"]],
-                         [("pieza", "hueco_0_20.stl"), ("proyecto", "proyecto.3mf")])
-        self.assertTrue((self.estado / "trabajos" / rec["id_trabajo"] / "recibo.json").is_file())
+        self.assertEqual((rec["command"], rec["command_version"]), ("prints", C.VERSION))
+        self.assertEqual([(e["role"], e["path"]) for e in rec["inputs"]],
+                         [("part", "hueco_0_20.stl"), ("project", "project.3mf")])
+        self.assertTrue((self.estado / "jobs" / rec["job_id"] / "receipt.json").is_file())
 
     def test_una_pieza_en_step_sin_solido_se_rechaza_sin_bambu_studio_con_salida_2(self):
         from test_parts import pieza_step
 
         pieza_step.generar(self.base)
-        LC.proyecto(self.base / "proyecto.3mf")
+        LC.proyecto(self.base / "project.3mf")
         self.peticion("pieza.step")
         rc, s = self.lanzar(sin_bambu=True)
-        rc, rec = self.esperar(s["id_trabajo"], sin_bambu=True)
-        self.assertEqual((rec.get("veredicto"), rec.get("codigo"), rc), ("rechazado", "solido_no_valido", 2),
+        rc, rec = self.esperar(s["job_id"], sin_bambu=True)
+        self.assertEqual((rec.get("verdict"), rec.get("code"), rc), ("rejected", "invalid_solid", 2),
                          json.dumps(rec, ensure_ascii=False)[:2000])
-        self.assertEqual(rec["version_orden"], C.VERSION)
+        self.assertEqual(rec["command_version"], C.VERSION)
 
     @C.requiere_bambu
     def test_hueco_0_20_es_falla_con_salida_1_y_el_recibo_publicado_cumple_el_contrato(self):
@@ -262,25 +262,25 @@ class PorElNucleo(unittest.TestCase):
         self.neutro()
         self.peticion("hueco_0_20.stl")
         rc, s = self.lanzar()
-        ident = s["id_trabajo"]
-        self.assertIs(s.get("sin_tope"), False, s)
+        ident = s["job_id"]
+        self.assertIs(s.get("without_limit"), False, s)
         rc, rec = self.esperar(ident)
-        self.assertEqual((rec.get("veredicto"), rec.get("codigo"), rc), ("falla", "fallas_en_gcode", 1),
+        self.assertEqual((rec.get("verdict"), rec.get("code"), rc), ("fails", "failures_in_gcode", 1),
                          json.dumps(rec, ensure_ascii=False)[:2000])
-        carpeta = self.estado / "trabajos" / ident
-        self.assertEqual(rec["id_trabajo"], ident)
-        self.assertEqual(rec["contexto"]["carpeta_base"], str(self.base))
-        self.assertEqual(Path(rec["contexto"]["ruta_detalle"]), carpeta)
-        self.assertEqual([(e["papel"], e["ruta"], e["sha256"]) for e in rec["entradas"]],
+        carpeta = self.estado / "jobs" / ident
+        self.assertEqual(rec["job_id"], ident)
+        self.assertEqual(rec["context"]["base_folder"], str(self.base))
+        self.assertEqual(Path(rec["context"]["detail_path"]), carpeta)
+        self.assertEqual([(e["role"], e["path"], e["sha256"]) for e in rec["inputs"]],
                          [(papel, ruta, C.huella((self.base / ruta).read_bytes()))
-                          for papel, ruta in (("pieza", "hueco_0_20.stl"), ("proyecto", "proyecto.3mf"))])
-        self.assertEqual(rec, json.loads((carpeta / "recibo.json").read_text(encoding="utf-8")))
+                          for papel, ruta in (("part", "hueco_0_20.stl"), ("project", "project.3mf"))])
+        self.assertEqual(rec, json.loads((carpeta / "receipt.json").read_text(encoding="utf-8")))
         # Lo que escribió el trabajador frente a contracts/ (como en _comun.errores_de_contrato, que ya busca las
-        # rutas de la base, de salida/, de la carpeta personal y del repo): sin id_trabajo, contexto ni entradas
-        trabajo = {"id_trabajo": ident, "carpeta_base": str(self.base), "orden": "se_imprime",
-                   "version_orden": C.VERSION, "entradas": rec["entradas"], "umbrales": {}}
-        suyo = {k: v for k, v in rec.items() if k not in ("id_trabajo", "contexto", "entradas")}
-        self.assertEqual([], C.errores_de_contrato(suyo, trabajo, carpeta / "salida"))
+        # rutas de la base, de output/, de la carpeta personal y del repo): sin job_id, contexto ni entradas
+        trabajo = {"job_id": ident, "base_folder": str(self.base), "command": "prints",
+                   "command_version": C.VERSION, "inputs": rec["inputs"], "thresholds": {}}
+        suyo = {k: v for k, v in rec.items() if k not in ("job_id", "context", "inputs")}
+        self.assertEqual([], C.errores_de_contrato(suyo, trabajo, carpeta / "output"))
         texto = json.dumps(suyo, ensure_ascii=False)
         for ruta in (carpeta, self.estado, self.t):
             self.assertNotIn(str(ruta), texto)
@@ -292,33 +292,33 @@ class PorElNucleo(unittest.TestCase):
         bloque_sano.generar(self.base)
         bloque_sano_step.generar(self.base)
         self.neutro()
-        rc_stl, stl = self.orden_generica({"piezas": ["bloque_sano.stl"], "proyecto": "proyecto.3mf"})
-        rc, step = self.orden_generica({"piezas": ["bloque_sano.step"], "proyecto": "proyecto.3mf"})
+        rc_stl, stl = self.orden_generica({"parts": ["bloque_sano.stl"], "project": "project.3mf"})
+        rc, step = self.orden_generica({"parts": ["bloque_sano.step"], "project": "project.3mf"})
         for r, x in ((rc_stl, stl), (rc, step)):
-            self.assertEqual((x.get("veredicto"), x.get("codigo"), r), ("pasa", "listo", 0),
+            self.assertEqual((x.get("verdict"), x.get("code"), r), ("passes", "ready", 0),
                              json.dumps(x, ensure_ascii=False)[:2000])
-        [m] = step["datos"]["mallas"]
-        self.assertEqual(m["pieza"], "bloque_sano.step")
-        # toda ruta de detalle del recibo (laminado, puerta, mallas) se sigue desde contexto.ruta_detalle (C7, D)
+        [m] = step["data"]["meshes"]
+        self.assertEqual(m["part"], "bloque_sano.step")
+        # toda ruta de detalle del recibo (laminado, puerta, mallas) se sigue desde context.detail_path (C7, D)
         for x in (stl, step):
             rutas = C.rutas_de_detalle(x)
             self.assertGreaterEqual(len(rutas), 5, rutas)
             for ruta in rutas:
-                self.assertTrue((Path(x["contexto"]["ruta_detalle"]) / ruta).is_file(), ruta)
-        (self.base / "recibos").mkdir()
-        (self.base / "recibos" / "bloque.se_imprime.json").write_text(json.dumps(step, ensure_ascii=False))
-        rc_m, med = self.orden_generica({"solido": "bloque_sano.step", "impresion": "recibos/bloque.se_imprime.json"},
-                                        orden="medir")
-        self.assertEqual((med.get("veredicto"), med.get("codigo"), rc_m), ("pasa", "medido", 0),
+                self.assertTrue((Path(x["context"]["detail_path"]) / ruta).is_file(), ruta)
+        (self.base / "receipts").mkdir()
+        (self.base / "receipts" / "bloque.prints.json").write_text(json.dumps(step, ensure_ascii=False))
+        rc_m, med = self.orden_generica({"solid": "bloque_sano.step", "print_receipt": "receipts/bloque.prints.json"},
+                                        orden="measure")
+        self.assertEqual((med.get("verdict"), med.get("code"), rc_m), ("passes", "measured", 0),
                          json.dumps(med, ensure_ascii=False)[:2000])
-        self.assertEqual(med["datos"]["masa"]["valor_g"], step["datos"]["laminado"]["gramos_pieza"])
-        huella = {e["papel"]: e["sha256"] for e in med["entradas"]}
-        self.assertEqual(huella["solido"], next(e["sha256"] for e in step["entradas"] if e["papel"] == "pieza"))
-        self.assertTrue((Path(med["contexto"]["ruta_detalle"]) / med["datos"]["malla"]["ruta"]).is_file())
-        print(f"\n[núcleo] se_imprime bloque_sano: STL {stl['contexto']['segundos']:.2f} s "
-              f"({stl['datos']['laminado']['gramos_pieza']} g), STEP {step['contexto']['segundos']:.2f} s "
-              f"({step['datos']['laminado']['gramos_pieza']} g, {m['triangulos']} triángulos); medir con el recibo "
-              f"{med['contexto']['segundos']:.2f} s", file=sys.stderr)
+        self.assertEqual(med["data"]["mass"]["value_g"], step["data"]["slicing"]["part_g"])
+        huella = {e["role"]: e["sha256"] for e in med["inputs"]}
+        self.assertEqual(huella["solid"], next(e["sha256"] for e in step["inputs"] if e["role"] == "part"))
+        self.assertTrue((Path(med["context"]["detail_path"]) / med["data"]["mesh"]["path"]).is_file())
+        print(f"\n[núcleo] prints bloque_sano: STL {stl['context']['seconds']:.2f} s "
+              f"({stl['data']['slicing']['part_g']} g), STEP {step['context']['seconds']:.2f} s "
+              f"({step['data']['slicing']['part_g']} g, {m['triangles']} triángulos); medir con el recibo "
+              f"{med['context']['seconds']:.2f} s", file=sys.stderr)
 
     @C.requiere_bambu
     def test_la_misma_peticion_dos_veces_es_el_mismo_trabajo_y_no_se_relanza(self):
@@ -328,19 +328,19 @@ class PorElNucleo(unittest.TestCase):
         self.neutro()
         self.peticion("hueco_0_20.stl")
         _, s = self.lanzar()
-        rc1, rec1 = self.esperar(s["id_trabajo"])
+        rc1, rec1 = self.esperar(s["job_id"])
         rc2, otra = self.lanzar()
-        self.assertEqual(otra.get("id_trabajo"), s["id_trabajo"])
+        self.assertEqual(otra.get("job_id"), s["job_id"])
         self.assertEqual((rc2, otra), (rc1, rec1), "la segunda vez tiene que devolver el recibo guardado")
-        self.assertEqual([p.name for p in (self.estado / "trabajos").iterdir()], [s["id_trabajo"]])
-        registro = (self.estado / "trabajos" / s["id_trabajo"] / "registro.log").read_text(encoding="utf-8")
-        self.assertEqual(registro.count("arrancado en el turno"), 1, registro)
+        self.assertEqual([p.name for p in (self.estado / "jobs").iterdir()], [s["job_id"]])
+        registro = (self.estado / "jobs" / s["job_id"] / "log.txt").read_text(encoding="utf-8")
+        self.assertEqual(registro.count("started in slot"), 1, registro)
 
 
 @requiere_talos
 @C.requiere_bambu
 class CancelarLaminando(unittest.TestCase):
-    """`talos cancelar` mientras Bambu Studio lamina placa_muchos_rasgos de 30 × 20 celdas (lamina ~3,7 s y la
+    """`talos cancel` mientras Bambu Studio lamina placa_muchos_rasgos de 30 × 20 celdas (lamina ~3,7 s y la
     puerta tarda ~110 s más; medido el 29-11-2026): se cancela en cuanto Bambu Studio está en el ámbito del trabajo."""
 
     @classmethod
@@ -355,21 +355,21 @@ class CancelarLaminando(unittest.TestCase):
             p.neutro()
             p.peticion("placa_muchos_rasgos.stl")
             _, s = p.lanzar()
-            cls.ident = s["id_trabajo"]
-            cls.carpeta = p.estado / "trabajos" / cls.ident
+            cls.ident = s["job_id"]
+            cls.carpeta = p.estado / "jobs" / cls.ident
             cls.ambito = Path((cls.carpeta / "ambito").read_text(encoding="utf-8").strip())
             fin = time.monotonic() + ESPERA_LAMINANDO
             while True:
-                _, e = p.talos("estado", cls.ident)
+                _, e = p.talos("status", cls.ident)
                 cls.antes = procesos_del_ambito(cls.ambito)
                 bambu = [pid for pid, (_, orden) in cls.antes.items() if "BambuStudio" in orden]
-                if (e.get("progreso") or {}).get("etapa") == 2 and bambu:
+                if (e.get("progress") or {}).get("stage") == 2 and bambu:
                     break
-                if e.get("formato") == "talos-recibo/1" or time.monotonic() > fin:
+                if e.get("format") == "talos-receipt/1" or time.monotonic() > fin:
                     raise AssertionError(f"no se vio a Bambu Studio laminando: {json.dumps(e)[:1000]}")
                 time.sleep(0.05)
             cls.bambu = bambu
-            cls.rc_cancelar, cls.cancelado = p.talos("cancelar", cls.ident)
+            cls.rc_cancelar, cls.cancelado = p.talos("cancel", cls.ident)
             cls.rc, cls.rec = p.esperar(cls.ident)
             fin = time.monotonic() + ESPERA_MUERTOS
             while time.monotonic() < fin and (cls.quedan() or procesos_que_nombran(cls.carpeta)):
@@ -389,11 +389,11 @@ class CancelarLaminando(unittest.TestCase):
 
     def test_cancelar_a_mitad_del_laminado_da_cancelado_y_no_deja_procesos_ni_tmp(self):
         self.assertTrue(self.bambu)
-        self.assertEqual((self.cancelado.get("codigo"), self.rc_cancelar), ("cancelado", 2), self.cancelado)
-        self.assertEqual((self.rec.get("veredicto"), self.rec.get("codigo"), self.rc), ("no_evaluable", "cancelado", 2),
+        self.assertEqual((self.cancelado.get("code"), self.rc_cancelar), ("canceled", 2), self.cancelado)
+        self.assertEqual((self.rec.get("verdict"), self.rec.get("code"), self.rc), ("not_evaluable", "canceled", 2),
                          self.rec)
-        progreso = [json.loads(ln) for ln in (self.carpeta / "progreso.jsonl").read_text().splitlines()]
-        self.assertEqual(progreso[-1]["etapa"], 2, "el trabajo pasó del laminado antes de cancelarlo")
+        progreso = [json.loads(ln) for ln in (self.carpeta / "progress.jsonl").read_text().splitlines()]
+        self.assertEqual(progreso[-1]["stage"], 2, "el trabajo pasó del laminado antes de cancelarlo")
         self.assertEqual({}, self.quedan())
         self.assertEqual({}, procesos_del_ambito(self.ambito))
         self.assertEqual([], procesos_que_nombran(self.carpeta))
@@ -401,7 +401,7 @@ class CancelarLaminando(unittest.TestCase):
 
     def test_cancelar_a_mitad_del_laminado_no_deja_montada_la_imagen_de_bambu_studio(self):
         # Hasta el 29-11-2026 el núcleo cancelaba con SIGKILL (cgroup.kill) sin SIGTERM antes y quedaba un FUSE muerto
-        # en salida/laminado/.bambu_tmp_*/.mount_*. Desde D-036 (SIGTERM, gracia y después cgroup.kill; desmontar al
+        # en output/slicing/.bambu_tmp_*/.mount_*. Desde D-036 (SIGTERM, gracia y después cgroup.kill; desmontar al
         # cerrar) no queda: medido con Bambu Studio 02.08.02.61 por la ventana A.
         self.assertEqual([], [str(Path(m).relative_to(self.carpeta)) for m in montajes_bajo(self.carpeta)])
 

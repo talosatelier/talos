@@ -14,7 +14,7 @@ use serde_json::Value;
 pub const ENTERO_EXACTO_MAX: f64 = 9_007_199_254_740_992.0;
 
 /// Comprueba un texto que `serde_json` ya aceptó como JSON (sintaxis y profundidad ya validadas). `Err` dice qué y
-/// dónde (ruta con `/`), para el mensaje de `peticion_invalida`.
+/// dónde (ruta con `/`), para el mensaje de `invalid_request`.
 pub fn comprobar(texto: &str) -> Result<(), String> {
     let mut l = Lector {
         b: texto.as_bytes(),
@@ -93,14 +93,14 @@ impl Lector<'_> {
                             continue;
                         }
                         b'"' => {}
-                        _ => return Err(format!("JSON mal formado en «{ruta}/»")),
+                        _ => return Err(format!("malformed JSON at “{ruta}/”")),
                     }
                     let crudo = self.cadena().to_string();
                     let clave: String = serde_json::from_str(&crudo).unwrap_or(crudo);
                     let dentro = format!("{ruta}/{clave}");
                     if !vistas.insert(clave) {
                         return Err(format!(
-                            "la clave «{dentro}» está repetida: en un objeto cada clave va una sola vez"
+                            "the key “{dentro}” is repeated: in an object each key goes only once"
                         ));
                     }
                     self.blancos();
@@ -124,7 +124,7 @@ impl Lector<'_> {
                             self.i += 1;
                             continue;
                         }
-                        0 => return Err(format!("JSON mal formado en «{ruta}/»")),
+                        0 => return Err(format!("malformed JSON at “{ruta}/”")),
                         _ => {}
                     }
                     self.valor(&format!("{ruta}/{k}"))?;
@@ -147,10 +147,10 @@ impl Lector<'_> {
                     self.i += 1;
                 }
                 if self.i == inicio {
-                    return Err(format!("JSON mal formado en «{ruta}»"));
+                    return Err(format!("malformed JSON at “{ruta}”"));
                 }
                 numero_exacto(&self.t[inicio..self.i]).map_err(|por| {
-                    format!("el número {} de «{ruta}» {por}", &self.t[inicio..self.i])
+                    format!("the number {} at “{ruta}” {por}", &self.t[inicio..self.i])
                 })
             }
         }
@@ -161,18 +161,19 @@ impl Lector<'_> {
 fn numero_exacto(texto: &str) -> Result<(), String> {
     let f: f64 = texto
         .parse()
-        .map_err(|_| "no se puede leer como número".to_string())?;
+        .map_err(|_| "cannot be read as a number".to_string())?;
     if !f.is_finite() || f.abs() > ENTERO_EXACTO_MAX {
         return Err(
-            "pasa de ±2^53 (9007199254740992): no se representa sin pérdida; si es un identificador, \
-             mándalo como texto"
+            "is over ±2^53 (9007199254740992): it cannot be represented without loss; if it is an identifier, send \
+             it as text"
                 .into(),
         );
     }
     let escrito = decimal(texto);
     if escrito.is_none() || escrito != decimal(&format!("{f:e}")) {
         return Err(format!(
-            "no se representa sin pérdida en doble precisión (se leería como {f}); escríbelo con menos cifras"
+            "cannot be represented without loss in double precision (it would be read as {f}); write it with fewer \
+             digits"
         ));
     }
     Ok(())
@@ -214,7 +215,7 @@ mod pruebas {
             r#"{"x":{"a":1,"a":2}}"#,
         ] {
             let e = comprobar(malo).unwrap_err();
-            assert!(e.contains("repetida"), "{malo}: {e}");
+            assert!(e.contains("repeated"), "{malo}: {e}");
         }
         comprobar(r#"{"x":[{"k":1},{"k":2}],"y":{"k":{"k":1}}}"#).unwrap();
     }

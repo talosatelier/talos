@@ -43,12 +43,12 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
       <div className="plan-side__body">
         <h3 className="pieza-elegida__titulo">{op.n}. {say(op.title)}</h3>
 
-        <Point n={1} title="machining.plan.p.goal">
+        <Point n={1} name="machining.plan.p.goal">
           <p className="plan-text">{say(op.goal)}</p>
           <p className="plan-text texto-3">{t('machining.plan.whyHere')} {say(op.why_here)}</p>
         </Point>
 
-        <Point n={2} title="machining.plan.p.tool">
+        <Point n={2} name="machining.plan.p.tool">
           <p className="plan-text">T{tool.number} · {toolName(tool)}</p>
           <p className="plan-text texto-3">
             {together([t(`machining.tool.material.${tool.material}`), tool.coating === 'none' ? null : t('machining.plan.coating', { name: tool.coating.toUpperCase() }),
@@ -56,7 +56,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
           </p>
         </Point>
 
-        <Point n={3} title="machining.plan.p.cut">
+        <Point n={3} name="machining.plan.p.cut">
           {op.manual && <p className="plan-text">{t('machining.plan.cut.byHand')}</p>}
           {all.length > 0 && (
             <table className="tabla plan-values">
@@ -93,18 +93,18 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
           )}
         </Point>
 
-        <Point n={4} title="machining.plan.p.coolant">
+        <Point n={4} name="machining.plan.p.coolant">
           <p className="plan-text">{t(op.manual ? 'machining.plan.coolant.byHand' : `machining.plan.coolant.${op.coolant}`)}{op.coolant_codes.length > 0 && <> · <span className="mono">{op.coolant_codes.join(' ')}</span></>}</p>
           {op.coolant_why && <p className="plan-text texto-3">{say(op.coolant_why)}</p>}
         </Point>
 
-        <Point n={5} title="machining.plan.p.change">
+        <Point n={5} name="machining.plan.p.change">
           <p className="plan-text">{change !== null ? t(changeKey(change), { n: change.tool.number }) : t(opens ? 'machining.plan.change.staysNew' : 'machining.plan.change.none', { n: tool.number })}</p>
           <Steps texts={op.change_steps} />
           <TouchOff key={plan.made_at} plan={plan} op={op} />
         </Point>
 
-        <Point n={6} title="machining.plan.p.hold">
+        <Point n={6} name="machining.plan.p.hold">
           <p className="plan-text">{t('machining.plan.hold', { how: t(`machining.holding.${setup.holding}`), wcs: setup.wcs })}{setup.grip_mm > 0 && ` ${t('machining.plan.grip', { mm: numero(setup.grip_mm) })}`}</p>
           {setup.reference && <p className="plan-text">{say(setup.reference)}</p>}
           <Steps texts={setup.clamping} />
@@ -112,7 +112,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
           <Steps texts={setup.zero} />
         </Point>
 
-        <Point n={7} title="machining.plan.p.quality">
+        <Point n={7} name="machining.plan.p.quality">
           {op.quality.length === 0 ? <p className="plan-text texto-3">{t('machining.plan.quality.none')}</p> : (
             <ul className="lista-puntos">
               {op.quality.map((q, i) => <li key={i}>{say(q.what)}{q.nominal_mm !== null && <>: <b>{numero(q.nominal_mm, 3)}{tolerance(q.plus_mm, q.minus_mm)} mm</b></>}<span className="texto-3"> · {say(q.with)}</span></li>)}
@@ -120,7 +120,7 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
           )}
         </Point>
 
-        <Point n={8} title="machining.plan.p.time">
+        <Point n={8} name="machining.plan.p.time">
           <p className="plan-text" data-plan-op-time>
             {op.manual ? t('machining.plan.byHand') : t('machining.plan.time', { total: duration(op.time.total), cut: duration(op.time.cut), rapid: duration(op.time.rapid), change: duration(op.time.change) })}
           </p>
@@ -132,11 +132,11 @@ export function OperationDetail({ store, state, plan, op }: { store: Machining; 
   )
 }
 
-function Point({ n, title, children }: { n: number; title: ClaveSimple; children: ReactNode }): ReactElement {
+function Point({ n, name, children }: { n: number; name: ClaveSimple; children: ReactNode }): ReactElement {
   const id = useId()
   return (
     <section className="plan-point" aria-labelledby={id} data-plan-point={n}>
-      <h4 id={id} className="rotulo-gris"><span className="plan-point__n">{n}</span>{t(title)}</h4>
+      <h4 id={id} className="rotulo-gris"><span className="plan-point__n">{n}</span>{t(name)}</h4>
       {children}
     </section>
   )

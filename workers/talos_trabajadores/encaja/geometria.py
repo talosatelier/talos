@@ -76,7 +76,7 @@ def _cara_de(forma, tipo):
         if BRepAdaptor_Surface(f).GetType() == tipo:
             return f
         e.Next()
-    raise RuntimeError("OCCT no dio la cara pedida de un cilindro")
+    raise RuntimeError("OCCT did not give the requested face of a cylinder")
 
 
 def banda_al_eje(forma, punto, direccion) -> tuple:
@@ -174,7 +174,7 @@ def cilindro(base, eje, radio: float, largo: float):
 def unir(a, b):
     f = BRepAlgoAPI_Fuse(a, b)
     if not f.IsDone():
-        raise RuntimeError("OCCT no unió dos formas")
+        raise RuntimeError("OCCT did not join two shapes")
     return f.Shape()
 
 
@@ -228,7 +228,7 @@ def comun(a, b, caja_a: Bnd_Box | None = None, caja_b: Bnd_Box | None = None) ->
         return 0.0
     c = BRepAlgoAPI_Common(a, b)
     if not c.IsDone():
-        raise RuntimeError("OCCT no calculó el volumen común de dos cuerpos")
+        raise RuntimeError("OCCT did not calculate the common volume of two bodies")
     return max(0.0, volumen(c.Shape()))
 
 
@@ -253,7 +253,7 @@ def incertidumbre_max() -> float:
 def forma_comun(a, b):
     c = BRepAlgoAPI_Common(a, b)
     if not c.IsDone():
-        raise RuntimeError("OCCT no calculó el volumen común de dos cuerpos")
+        raise RuntimeError("OCCT did not calculate the common volume of two bodies")
     return c.Shape()
 
 
@@ -273,7 +273,7 @@ def distancia(a, b, caja_a: Bnd_Box | None = None, caja_b: Bnd_Box | None = None
     d.LoadS2(b)
     d.Perform()
     if not d.IsDone():
-        raise RuntimeError("OCCT no midió la distancia entre dos cuerpos")
+        raise RuntimeError("OCCT did not measure the distance between two bodies")
     return d.Value()
 
 
@@ -303,8 +303,8 @@ def mover_caja(b: Bnd_Box, t: gp_Trsf) -> Bnd_Box:
 # ------------------------------------------------------------------------------------------------------------------
 def agujero(pieza, vastago, punto, eje, d: float) -> dict:
     """El agujero de la pieza más cercano a la recta del vástago que lo pisa: corta la pieza con el plano normal al eje
-    que pasa por el centro de lo que tienen en común y busca las circunferencias de eje paralelo. → {desvio_mm:
-    distancia del centro del agujero a la recta del vástago, diametro_mm} o, si no hay ninguna a menos de 3·d, los dos
+    que pasa por el centro de lo que tienen en común y busca las circunferencias de eje paralelo. → {deviation_mm:
+    distancia del centro del agujero a la recta del vástago, diameter_mm} o, si no hay ninguna a menos de 3·d, los dos
     None."""
     u = unitario(eje)
     c = centro(forma_comun(pieza, vastago))
@@ -325,8 +325,8 @@ def agujero(pieza, vastago, punto, eje, d: float) -> dict:
                         mejor = (desvio, 2 * circ.Radius())
             e.Next()
     if mejor is None:
-        return {"desvio_mm": None, "diametro_mm": None}
-    return {"desvio_mm": r(mejor[0]), "diametro_mm": r(mejor[1])}
+        return {"deviation_mm": None, "diameter_mm": None}
+    return {"deviation_mm": r(mejor[0]), "diameter_mm": r(mejor[1])}
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -345,7 +345,7 @@ def tramos_en_eje(forma_local, radio: float, z0: float, z1: float) -> list:
     tubo = cilindro((0, 0, z0), (0, 0, 1), radio, z1 - z0)
     c = BRepAlgoAPI_Common(forma_local, tubo)
     if not c.IsDone():
-        raise RuntimeError("OCCT no calculó el material alrededor del eje de un tornillo")
+        raise RuntimeError("OCCT did not calculate the material around the axis of a screw")
     zs = []
     e = TopExp_Explorer(c.Shape(), TopAbs_SOLID)
     while e.More():
@@ -369,7 +369,7 @@ def solidos_en_eje(forma_local, radio: float, z0: float, z1: float) -> list:
     tubo = cilindro((0, 0, z0), (0, 0, 1), radio, z1 - z0)
     c = BRepAlgoAPI_Common(forma_local, tubo)
     if not c.IsDone():
-        raise RuntimeError("OCCT no calculó el material alrededor del eje de un tornillo")
+        raise RuntimeError("OCCT did not calculate the material around the axis of a screw")
     out = []
     e = TopExp_Explorer(c.Shape(), TopAbs_SOLID)
     while e.More():
@@ -393,7 +393,7 @@ def bajo_el_disco(formas_locales: list, radio: float, sube: float, z1: float):
         if TopExp_Explorer(corte, TopAbs_FACE).More():
             c = BRepAlgoAPI_Cut(tubo, BRepPrimAPI_MakePrism(corte, gp_Vec(0, 0, z1 + sube)).Shape())
             if not c.IsDone():
-                raise RuntimeError("OCCT no separó lo que queda bajo la cabeza de un tornillo")
+                raise RuntimeError("OCCT did not separate what is left under the head of a screw")
             tubo = c.Shape()
     zs = []
     for x in formas_locales:

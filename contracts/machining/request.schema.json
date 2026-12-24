@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-machining-request/1",
   "description": "One JSON object, in the argument --request. Mirrors workers/talos_trabajadores/machining/model.py.",
-  "title": "What the app asks of `machining hacer`",
+  "title": "What the app asks of `machining make`",
   "oneOf": [
     {
       "type": "object",

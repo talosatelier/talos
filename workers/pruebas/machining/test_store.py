@@ -39,7 +39,7 @@ class Store(unittest.TestCase):
 
     def test_everything_is_there_with_its_id_and_its_date(self):
         said = self.save()
-        self.assertEqual(said, {"id": "servo_plate-al6061", "apartada": None})
+        self.assertEqual(said, {"id": "servo_plate-al6061", "set_aside": None})
         folder = self.all / said["id"]
         self.assertEqual({f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file()},
                          {*FILES, "plan.json", "machining.json", "sheet.en.html", "sheet.es.html"})
@@ -53,7 +53,7 @@ class Store(unittest.TestCase):
     def test_made_again_it_takes_its_place(self):
         self.save()
         said = self.save(files={**FILES, "tools.csv": b"other\n"})
-        self.assertEqual(said, {"id": "servo_plate-al6061", "apartada": None})
+        self.assertEqual(said, {"id": "servo_plate-al6061", "set_aside": None})
         self.assertEqual((self.all / said["id"] / "tools.csv").read_bytes(), b"other\n")
         self.assertEqual(len(list(self.all.iterdir())), 1)
 
@@ -69,8 +69,8 @@ class Store(unittest.TestCase):
                 touch(folder)
                 was = sorted(x.relative_to(folder).as_posix() for x in folder.rglob("*"))
                 said = self.save()
-                self.assertEqual(said, {"id": "servo_plate-al6061", "apartada": f"servo_plate-al6061_{n}"})
-                aside = self.all / said["apartada"]
+                self.assertEqual(said, {"id": "servo_plate-al6061", "set_aside": f"servo_plate-al6061_{n}"})
+                aside = self.all / said["set_aside"]
                 self.assertEqual(sorted(x.relative_to(aside).as_posix() for x in aside.rglob("*")), was)
                 self.assertTrue(store.untouched(folder))
 
@@ -83,21 +83,21 @@ class Store(unittest.TestCase):
     def test_a_sheet_the_app_printed_is_not_a_change(self):
         self.save()
         self.printed(said=b"%PDF")
-        self.assertIsNone(self.save()["apartada"])
+        self.assertIsNone(self.save()["set_aside"])
 
     def test_a_printed_sheet_somebody_wrote_on_is_kept(self):
         for name, said in (("written on", b"%PDF before"), ("nobody knows whose", None)):
             with self.subTest(name):
                 self.save()
                 self.printed(b"%PDF with my measures", said)
-                aside = self.save()["apartada"]
+                aside = self.save()["set_aside"]
                 self.assertEqual((self.all / aside / "sheet.es.pdf").read_bytes(), b"%PDF with my measures")
         for text in ("", "[]", '{"sheet.es.pdf": 3}', '{"notes.txt": "x"}'):
             with self.subTest(text):
                 self.save()
                 self.printed()
                 (self.all / "servo_plate-al6061/printed.json").write_text(text)
-                self.assertIsNotNone(self.save()["apartada"])
+                self.assertIsNotNone(self.save()["set_aside"])
 
     def test_a_change_saved_while_it_is_being_replaced_is_kept(self):
         for exchange in (D.cambiar, lambda a, b: False):
@@ -112,7 +112,7 @@ class Store(unittest.TestCase):
                     return good
                 and_then_the_person_saves.__defaults__[0][:] = [True]
                 with mock.patch.object(store, "untouched", and_then_the_person_saves), mock.patch.object(D, "cambiar", exchange):
-                    aside = self.save()["apartada"]
+                    aside = self.save()["set_aside"]
                 self.assertIsNotNone(aside)
                 self.assertEqual((self.all / aside / "gcode/01_s1_flat-6.nc").read_text(), "mine")
                 self.assertTrue(store.untouched(self.all / "servo_plate-al6061"))
@@ -179,7 +179,7 @@ class Store(unittest.TestCase):
             self.all.symlink_to(out)
             with self.assertRaises(D.Fallo) as e:
                 self.save()
-            self.assertEqual((e.exception.codigo, os.listdir(out)), ("carpeta_mala", []))
+            self.assertEqual((e.exception.codigo, os.listdir(out)), ("bad_folder", []))
 
     def test_a_machining_json_somebody_wrote_does_not_break_it(self):
         for text in ("", "[]", "{", '{"format": "talos-machining-files/1", "of": 3}', "[" * 5000):

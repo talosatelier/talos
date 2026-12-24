@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de aguanta (cargas-rotas): la rodilla sana con el fichero de cargas cortado a la mitad (no se lee como JSON).
 
-Uso: python test_parts/aguanta_rodilla_cargas_rotas.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_cargas_rotas.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_cargas_rotas",
-    "que_prueba": "Un fichero de cargas a medias.",
-    "cotas": dict(R.cotas(PA.SANA), cargas_cortadas=True),
-    "caso": "cargas-rotas",
+    "name": "aguanta_rodilla_cargas_rotas",
+    "what_it_tests": "A loads file cut halfway.",
+    "upper_bounds": dict(R.cotas(PA.SANA), cargas_cortadas=True),
+    "case": "cargas-rotas",
 }
 
 

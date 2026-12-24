@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de medir: dos cajas con agujero separadas 10 mm en un solo `pieza.stl`.
 
-Uso: python test_parts/solido_malla_dos_cuerpos.py --salida DIR"""
+Uso: python test_parts/solido_malla_dos_cuerpos.py --output DIR"""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_malla_dos_cuerpos",
-    "que_prueba": "Dos cuerpos en un STL no son una pieza.",
-    "cotas": {"solidos": 2, "separacion_mm": 10.0},
-    "caso": "malla-stl-dos-cuerpos",
+    "name": "solido_malla_dos_cuerpos",
+    "what_it_tests": "Two bodies in one STL are not one part.",
+    "upper_bounds": {"solids": 2, "separacion_mm": 10.0},
+    "case": "malla-stl-dos-cuerpos",
 }
 
 def generar(carpeta: Path) -> list[Path]:

@@ -16,64 +16,64 @@ from . import _comun as C
 
 class Explicar(unittest.TestCase):
     def test_cada_tema_cabe_y_sin_tema_dice_cuales_hay(self):
-        rc, txt = C.orden("explicar")
+        rc, txt = C.orden("explain")
         self.assertEqual(rc, 0)
         self.assertTrue(all(t in txt for t in PU.TEMAS))
         for tema in PU.TEMAS:
             with self.subTest(tema=tema):
-                rc, txt = C.orden("explicar", tema)
+                rc, txt = C.orden("explain", tema)
                 self.assertEqual(rc, 0)
                 self.assertTrue(300 < len(txt) < 8000, len(txt))
-        self.assertEqual(C.orden("explicar", "nada")[0], 2)
-        self.assertIn("explicar", C.orden("--help")[1])
+        self.assertEqual(C.orden("explain", "nothing")[0], 2)
+        self.assertIn("explain", C.orden("--help")[1])
 
     def test_comprobaciones_tiene_una_linea_por_comprobacion_y_habla_de_cobertura_zona_y_astilla(self):
-        txt = PU.explicar("comprobaciones")
+        txt = PU.explicar("checks")
         self.assertTrue(all(re.search(rf"^{r}\b", txt, re.M) for r in REGLAS), txt)
-        self.assertIn("astilla_cubierta", txt)
-        self.assertIn("zona", txt.lower())
+        self.assertIn("covered_sliver", txt)
+        self.assertIn("zone", txt.lower())
         self.assertNotIn("puerta.py", txt)
 
     def test_las_reglas_se_generan_de_proceso_con_su_valor_exigencia_y_origen(self):
-        txt = PU.explicar("reglas")
+        txt = PU.explicar("rules")
         for r in PR.generar({}):
-            self.assertRegex(txt, rf"(?m)^{r['regla']}\b")
-        linea = next(x for x in txt.splitlines() if x.startswith("hueco_min_imprimible"))
-        self.assertIn("0,3 mm", linea)
-        self.assertIn("mayor", linea)
-        self.assertIn("Ale 24-11-2026", linea)
-        linea = next(x for x in txt.splitlines() if x.startswith("nivel_hueco_no_imprimible"))
-        self.assertIn("falla > a_mirar", linea)
-        for n in ("astilla_cobertura_min", "cobertura_ventana", "zona_distancia"):
+            self.assertRegex(txt, rf"(?m)^{r['rule']}\b")
+        linea = next(x for x in txt.splitlines() if x.startswith("min_printable_gap"))
+        self.assertIn("0.3 mm", linea)
+        self.assertIn("higher", linea)
+        self.assertIn("house rule 24-11-2026", linea)
+        linea = next(x for x in txt.splitlines() if x.startswith("unprintable_gap_level"))
+        self.assertIn("fails > to_review", linea)
+        for n in ("min_sliver_coverage", "coverage_window", "zone_distance"):
             self.assertIn(n, txt)
         orig = PR.generar
         with mock.patch.object(PR, "generar", lambda cab: orig(cab) + [
-                PR._r("regla_de_prueba", "p", 7, "u", None, "origen de prueba", "propuesta")]):
-            txt2 = PU.explicar("reglas")
+                PR._r("regla_de_prueba", "p", 7, "u", None, "origen de prueba", "proposal")]):
+            txt2 = PU.explicar("rules")
         self.assertRegex(txt2, r"(?m)^regla_de_prueba\b.*7")
 
     def test_las_reglas_de_zona_no_vienen_del_3mf_ni_deciden(self):
-        for n in ("zona_distancia", "zona_isla_distancia"):
-            ln = next(x for x in PU.explicar("reglas").splitlines() if x.startswith(n + " ="))
-            self.assertIn("más exigente: no decide", ln)
+        for n in ("zone_distance", "zone_island_distance"):
+            ln = next(x for x in PU.explicar("rules").splitlines() if x.startswith(n + " ="))
+            self.assertIn("stricter: does not decide", ln)
 
     def test_codigos_dice_los_tres_y_que_parcial_nunca_es_0(self):
-        txt = PU.explicar("codigos")
-        for x in ("rc 0", "rc 1", "rc 2", "PARCIAL", "a_mirar no bloquea", "nunca rc 0"):
+        txt = PU.explicar("codes")
+        for x in ("rc 0", "rc 1", "rc 2", "PARTIAL", "to_review does not block", "never rc 0"):
             self.assertIn(x, txt)
-        self.assertNotIn("convertir", txt)
-        self.assertNotIn("ver:", txt)
+        self.assertNotIn("convert", txt)
+        self.assertNotIn("see:", txt)
 
     def test_campos_explica_cada_campo_de_las_vistas_y_las_rutas(self):
-        txt = PU.explicar("campos")
-        for x in ("cad_encogido_mm", "xy_cama", "A@B", "veredicto_crudo", "antes de aplicar niveles", "cuentan",
-                  "cobertura", "falta_grosor_mm", "zona", "dura_capas", "repeticion", "rutas", "--base"):
+        txt = PU.explicar("fields")
+        for x in ("shrunk_cad_mm", "bed_xy_point", "A@B", "raw_verdict", "before applying levels", "counting",
+                  "coverage", "missing_thickness_mm", "zone", "lasts_layers", "repetition", "paths", "--base"):
             self.assertIn(x, txt)
 
     def test_ningun_texto_de_ayuda_lleva_el_interprete_ni_un_guion_con_ruta(self):
         textos = [PU.explicar(t) for t in (None, *PU.TEMAS)]
-        for args in (["--help"], *([o, "--help"] for o in ("mirar", "resumen", "consultar", "aceptar", "aceptados",
-                                                           "explicar"))):
+        for args in (["--help"], *([o, "--help"] for o in ("inspect", "summary", "query", "accept", "accepted",
+                                                           "explain"))):
             textos.append(C.orden(*args)[1])
         for t in textos:
             self.assertNotIn("puerta.py", t)
@@ -85,12 +85,12 @@ class Explicar(unittest.TestCase):
 class ExplicarConRecibo(C.ConCarpeta):
     def test_con_recibo_ensena_el_valor_de_cada_regla_en_ese_recibo(self):
         r = C.recibo()
-        for x in r["proceso"]["reglas"]:
-            if x["regla"] == "nivel_anchos":
-                x["valor"] = "falla"
+        for x in r["process"]["rules"]:
+            if x["rule"] == "widths_level":
+                x["value"] = "fails"
         rec = self.guardado(PU.evaluar(PU.enriquecer(r), [], reloj=C.reloj))
-        rc, txt = C.orden("explicar", "reglas", "--recibo", rec, "--base", self.t)
+        rc, txt = C.orden("explain", "rules", "--receipt", rec, "--base", self.t)
         self.assertEqual(rc, 0)
-        self.assertIn("el del recibo", txt)
-        linea = next(x for x in txt.splitlines() if x.startswith("nivel_anchos"))
-        self.assertTrue(linea.startswith("nivel_anchos = falla nivel (por defecto a_mirar"), linea)
+        self.assertIn("that of the receipt", txt)
+        linea = next(x for x in txt.splitlines() if x.startswith("widths_level"))
+        self.assertTrue(linea.startswith("widths_level = fails level (default to_review"), linea)

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Humo de se_imprime para personas: monta una carpeta base temporal (fuera del repo) con la probeta bloque_sano y el
-# proyecto neutro, llama por la terminal `talos se_imprime argumentos.json --hasta-acabar` con el fichero de ejecutores
+# proyecto neutro, llama por la terminal `talos prints arguments.json --until-done` con el fichero de ejecutores
 # de ejemplo e imprime el recibo. Sale con el código de la orden (D-022: 0 pasa o a mirar, 1 falla, 2 no evaluable o
 # rechazado, 3 error sin trabajo) y con 64 si no se pudo preparar (falta Bambu Studio, .venv o el binario).
 #
 # Necesita BAMBU_APPIMAGE=<ruta del AppImage> (el proyecto neutro y el laminado los hace Bambu Studio), el entorno de
-# trabajadores (`bash workers/probar.sh --solo-montar`; otro Python: TALOS_PYTHON_PROBETAS) y el binario
+# trabajadores (`bash workers/probar.sh --setup-only`; otro Python: TALOS_PYTHON_TEST_PARTS) y el binario
 # (TALOS_BIN, o core/target/debug/talos: `cd core && cargo build`). La carpeta de estado es una temporal: se
 # borra al acabar con todo lo demás.
 set -euo pipefail
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-py="${TALOS_PYTHON_PROBETAS:-$raiz/.venv/bin/python}"
+py="${TALOS_PYTHON_TEST_PARTS:-$raiz/.venv/bin/python}"
 talos="${TALOS_BIN:-$raiz/core/target/debug/talos}"
 
 no_se_puede() {
@@ -19,26 +19,26 @@ no_se_puede() {
     exit 64
 }
 
-[ -n "${BAMBU_APPIMAGE:-}" ] || no_se_puede "falta BAMBU_APPIMAGE=<ruta del AppImage de Bambu Studio>"
+[ -n "${BAMBU_APPIMAGE:-}" ] || no_se_puede "BAMBU_APPIMAGE=<path of the Bambu Studio AppImage> is missing"
 "$py" -c "import talos_trabajadores" 2>/dev/null \
-    || no_se_puede "falta el entorno de trabajadores en $py: bash workers/probar.sh --solo-montar"
-[ -x "$talos" ] || no_se_puede "falta el binario $talos: cd core && cargo build"
+    || no_se_puede "the workers' environment is missing in $py: bash workers/probar.sh --setup-only"
+[ -x "$talos" ] || no_se_puede "the binary $talos is missing: cd core && cargo build"
 
 tmp="$(mktemp -d)"
 # Las copias de las entradas de cada trabajo son de solo lectura.
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
 base="$tmp/base"
 mkdir "$base"
-"$py" "$raiz/test_parts/bloque_sano.py" --salida "$base" > /dev/null || no_se_puede "no se generó la probeta bloque_sano"
-"$py" "$raiz/test_parts/proyecto_neutro.py" --salida "$base/proyecto.3mf" --trabajo "$tmp/neutro" > /dev/null \
-    || no_se_puede "no se generó el proyecto neutro"
-printf '{"piezas": ["bloque_sano.stl"], "proyecto": "proyecto.3mf"}\n' > "$tmp/argumentos.json"
+"$py" "$raiz/test_parts/bloque_sano.py" --output "$base" > /dev/null || no_se_puede "the test part bloque_sano was not generated"
+"$py" "$raiz/test_parts/proyecto_neutro.py" --output "$base/project.3mf" --work-dir "$tmp/neutro" > /dev/null \
+    || no_se_puede "the neutral project was not generated"
+printf '{"parts": ["bloque_sano.stl"], "project": "project.3mf"}\n' > "$tmp/arguments.json"
 
 codigo=0
 (
     cd "$base"
-    PATH="$raiz/.venv/bin:$PATH" TALOS_EJECUTORES="$raiz/workers/ejecutores.ejemplo.json" \
-        TALOS_ESTADO="$tmp/estado" "$talos" se_imprime "$tmp/argumentos.json" --hasta-acabar
+    PATH="$raiz/.venv/bin:$PATH" TALOS_EXECUTORS="$raiz/workers/ejecutores.ejemplo.json" \
+        TALOS_STATE="$tmp/estado" "$talos" prints "$tmp/arguments.json" --until-done
 ) || codigo=$?
-echo "humo_se_imprime: talos se_imprime salió con $codigo" >&2
+echo "humo_se_imprime: talos prints exited with $codigo" >&2
 exit "$codigo"

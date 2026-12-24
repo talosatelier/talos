@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "talos_trabajadores"
 dynamic = ["version"]
-description = "Trabajadores de TALOS: laminar y mirar el G-code (Python)."
+description = "TALOS workers: slice and look at the G-code (Python)."
 # 3.10 es el Python del CI (ubuntu-22.04) y de los trabajadores (D-017).
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 figuras = ["matplotlib>=3.8,<4"]
-# Solo la importa `exportar --formato usd` (con licencia propia, docs/licencias-python.md). 218 MB: la pone quien quiera USD.
+# Solo la importa `exportar --format usd` (con licencia propia, docs/licencias-python.md). 218 MB: la pone quien quiera USD.
 # La 26.8 es la última con Python 3.10; la misma que en requirements-pruebas.lock.
 usd = ["usd-core==26.8"]
 

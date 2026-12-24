@@ -121,13 +121,13 @@ def mallas_de_la_revision() -> dict:
     lo que `medir` daba con ella antes de F2b-A)}."""
     fuera = caja(0, 0, 0, 10, 10, 10)
     return {
-        "hueco_enorme": (con_hueco(fuera, caja(9, 9, 9, 100, 100, 100), (9, 9, 9)), "el volumen total sale -752571",
-                         "a_mirar, «Medido: -752571 mm³»"),
+        "hueco_enorme": (con_hueco(fuera, caja(9, 9, 9, 100, 100, 100), (9, 9, 9)), "the total volume comes out as -752571",
+                         "to_review, «Medido: -752571 mm³»"),
         "hueco_por_la_pared": (con_hueco(fuera, caja(2, 2, 2, 12, 8, 8), (2, 2, 2)),
-                               "un hueco toca o cruza la cáscara de fuera", "640 mm³ (son 712) y la caja hasta x = 12"),
+                               "a cavity touches or crosses the outer shell", "640 mm³ (son 712) y la caja hasta x = 12"),
         "huecos_que_se_pisan": (juntar(fuera, al_reves(*caja(2, 2, 2, 6, 6, 6)), al_reves(*caja(4, 4, 4, 8, 8, 8))),
-                                "dos huecos se tocan o se cruzan", "872 mm³ (son 880)"),
-        "estrella": (prisma_estrella(), "la malla se corta a sí misma", "734,73 mm³ (son 561,29)"),
+                                "two cavities touch or cross each other", "872 mm³ (son 880)"),
+        "estrella": (prisma_estrella(), "the mesh cuts through itself", "734,73 mm³ (son 561,29)"),
     }
 
 
@@ -169,9 +169,9 @@ def mallas_de_la_revision2() -> dict:
     """Las mallas de la revisión F2b-R2 (R1) cuyos cruces son todos entre triángulos con un vértice en común: {nombre:
     (malla, lo que tiene que decir el motivo del rechazo, lo que `medir` daba con ella antes de F2b-A2)}."""
     return {
-        "bipiramide_5_2": (bipiramide(5, 2), "la malla se corta a sí misma", "489,821 mm³ (son 374,19)"),
-        "bipiramide_7_3": (bipiramide(7, 3), "la malla se corta a sí misma", "506,198 mm³"),
-        "cubo_con_aleta": (cubo_con_aleta(), "la malla se corta a sí misma", "1000 mm³ y la caja hasta z = 14"),
+        "bipiramide_5_2": (bipiramide(5, 2), "the mesh cuts through itself", "489,821 mm³ (son 374,19)"),
+        "bipiramide_7_3": (bipiramide(7, 3), "the mesh cuts through itself", "506,198 mm³"),
+        "cubo_con_aleta": (cubo_con_aleta(), "the mesh cuts through itself", "1000 mm³ y la caja hasta z = 14"),
     }
 
 

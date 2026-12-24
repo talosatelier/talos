@@ -9,7 +9,7 @@ import { t as tr } from '../src/idioma/idioma.ts'
 
 export { buscarTrabajadores as buscarGenerador } from './programa-aparte.ts'
 
-const TIPOS = ['elementos_finitos', 'fluidos', 'calor', 'movimiento', 'vibracion']
+const TIPOS = ['finite_elements', 'fluids', 'heat', 'motion', 'vibration']
 
 export interface Peticion { tipo: string; conjunto: string; pieza: string | null }
 export type EstadoGenerador = EstadoPrograma<Peticion>
@@ -42,15 +42,15 @@ export class Generador extends ProgramaAparte<Peticion, QuePuede, DatosGenerador
   protected readonly modulo = 'talos_trabajadores.generar'
   protected readonly palabras = PALABRAS
   protected readonly codigoSinPrograma = 'sin_generador'
-  protected readonly registro = { alPreguntar: '[talos] el generador de simulaciones', alHacer: '[talos] al generar una simulación' }
+  protected readonly registro = { alPreguntar: '[talos] the simulation generator', alHacer: '[talos] when generating a simulation' }
 
   protected leerQuePuede(lineas: Record<string, unknown>[]): QuePuede | null {
     const tipos: QuePuede['tipos'] = []
-    for (const t of (lineas.find((x) => Array.isArray(x.tipos))?.tipos as unknown[] | undefined) ?? []) {
+    for (const t of (lineas.find((x) => Array.isArray(x.types))?.types as unknown[] | undefined) ?? []) {
       const o = objeto(t)
-      const tipo = texto(o?.tipo, 60)
-      const motivo = texto(o?.motivo)
-      if (o && tipo) tipos.push({ tipo, se_puede: o.se_puede === true, ...(o.todavia === true ? { todavia: true as const } : {}), ...(motivo ? { motivo } : {}) })
+      const tipo = texto(o?.type, 60)
+      const motivo = texto(o?.reason)
+      if (o && tipo) tipos.push({ tipo, se_puede: o.possible === true, ...(o.not_yet === true ? { todavia: true as const } : {}), ...(motivo ? { motivo } : {}) })
     }
     return tipos.length > 0 ? { tipos, motivo: null } : null
   }
@@ -76,7 +76,7 @@ export class Generador extends ProgramaAparte<Peticion, QuePuede, DatosGenerador
 
   protected hacer(p: Peticion, proyecto: string, donde: Sitio, mia: number): void {
     const hacer = () => this.correr(
-      this.lanzar(donde, ['hacer', '--tipo', p.tipo, '--proyecto', proyecto, ...opcion('--conjunto', p.conjunto), ...(p.pieza === null ? [] : opcion('--pieza', p.pieza))]), p, mia,
+      this.lanzar(donde, ['make', '--type', p.tipo, '--project', proyecto, ...opcion('--assembly', p.conjunto), ...(p.pieza === null ? [] : opcion('--part', p.pieza))]), p, mia,
     )
     const previas = this.d.previas?.(p, proyecto)
     if (previas) this.correr(this.arrancar(previas, proyecto), p, mia, hacer)

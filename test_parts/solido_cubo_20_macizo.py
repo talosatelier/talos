@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Probeta de medir: como `solido_cubo_20_laminado_de_stl`, con la malla laminada al 100 % de relleno (zig-zag, el
 patrón de serie no admite el 100 %): con Bambu Studio, el recibo de verdad de esa malla en
-`recibos/pieza.se_imprime.json`; sin él, solo el STEP y la malla, y el recibo en `no_generados`.
+`receipts/pieza.prints.json`; sin él, solo el STEP y la malla, y el recibo en `not_generated`.
 
-Uso: python test_parts/solido_cubo_20_macizo.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/solido_cubo_20_macizo.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ else:
 CAMBIOS = {"sparse_infill_density": "100%", "sparse_infill_pattern": "zig-zag"}
 
 FICHA = {
-    "nombre": "solido_cubo_20_macizo",
-    "que_prueba": "El cubo de 20 mm con el recibo de su malla laminada al 100 % de relleno.",
-    "cotas": {"lado_mm": 20.0, "volumen_mm3": 8000.0, "relleno_pct": 100},
-    "caso": "cubo-macizo-masa-cuadra",
+    "name": "solido_cubo_20_macizo",
+    "what_it_tests": "The 20 mm cube with the receipt of its mesh sliced at 100 % infill.",
+    "upper_bounds": {"lado_mm": 20.0, "volume_mm3": 8000.0, "infill_pct": 100},
+    "case": "cubo-macizo-masa-cuadra",
 }
 
 

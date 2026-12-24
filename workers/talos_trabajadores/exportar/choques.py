@@ -41,7 +41,7 @@ def cargar(camino: Path):
         return mj.MjModel.from_xml_path(str(camino))
     except ValueError as e:
         motivo = " ".join(str(e).replace(f"{Path(camino).parent}{os.sep}", "").split())
-        raise Fallo("modelo_no_carga", f"MuJoCo no carga lo exportado: {motivo[:300]}.") from None
+        raise Fallo("model_does_not_load", f"MuJoCo does not load what was exported: {motivo[:300]}.") from None
 
 
 def _tocan(modelo, datos) -> dict:
@@ -101,8 +101,8 @@ def al_girar(modelo, limites: dict) -> list:
         for par, suyos in sorted(tramos.items()):
             for xs in suyos:
                 _, angulo, (mete, *formas) = max(xs, key=lambda x: x[2][0])
-                out.append({"junta": junta, "cuerpos": list(par), "excluido": par in excluidos, "formas": formas,
-                            "de_grados": xs[0][1], "a_grados": xs[-1][1], "penetracion_mm": round(mete, 3), "en_grados": angulo})
+                out.append({"joint": junta, "bodies": list(par), "excluded": par in excluidos, "shapes": formas,
+                            "from_deg": xs[0][1], "to_deg": xs[-1][1], "penetration_mm": round(mete, 3), "in_deg": angulo})
     return out
 
 

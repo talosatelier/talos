@@ -84,8 +84,8 @@ test('looking at a part: it is left outside the project, it is read by name, and
   await ended()
   assert.equal(readdirSync(previews).length, 1)
   assert.notDeepEqual(readdirSync(previews), first)
-  const args = started().filter((s) => s.order === 'hacer').at(-1)!.args
-  assert.deepEqual(args.slice(0, 3), ['--proyecto', project, '--request'])
+  const args = started().filter((s) => s.order === 'make').at(-1)!.args
+  assert.deepEqual(args.slice(0, 3), ['--project', project, '--request'])
   assert.deepEqual((JSON.parse(args[3]!) as { do: string; part: { params: unknown } }).part.params, { thickness: 10 })
   assert.equal(args[4], '--preview')
   await m.parar()
@@ -135,7 +135,7 @@ test('what is asked for is checked before launching anything', async () => {
   assert.deepEqual(await m.do(assembly('leg')), { ok: false, codigo: 'peticion_mala', texto: 'Esa pieza ya no está en el proyecto.' })
   assert.equal(code(await m.do(assembly('cover', 'other'))), 'peticion_mala')
   assert.deepEqual(await m.do({ do: 'inspect', part: { source: 'library', id: 'none' } }), { ok: false, codigo: 'peticion_mala', texto: 'Esa pieza no está en el catálogo.' })
-  assert.deepEqual(started().filter((s) => s.order === 'hacer'), [])
+  assert.deepEqual(started().filter((s) => s.order === 'make'), [])
   assert.deepEqual(await m.do(assembly('cover')), { ok: true })
   assert.equal(code(await m.do(PLAN)), 'ocupado')
   await m.parar()
@@ -155,7 +155,7 @@ test('if it fails, the words of the program whole and their code; if what it say
   }
 })
 
-test('why it fails, in the language of the window; if it only comes in Spanish, that one', async () => {
+test('why it fails, in the language of the window; if it only comes in English, that one', async () => {
   const said = async (lang: 'en' | 'es', env = {}) => {
     ponerIdioma(lang)
     try {
@@ -169,7 +169,7 @@ test('why it fails, in the language of the window; if it only comes in Spanish, 
   }
   assert.match(await said('en'), /^There is no 2\.5 mm drill/)
   assert.match(await said('es'), /^No hay ninguna broca/)
-  assert.match(await said('en', { PEGA_ONLY_SPANISH: '1' }), /^No hay ninguna broca/)
+  assert.match(await said('es', { PEGA_ONLY_ENGLISH: '1' }), /^There is no 2\.5 mm drill/)
 })
 
 test('stop: nothing of it is left alive, even if it does not heed; and one that is already saving ends', async () => {

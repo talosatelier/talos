@@ -434,7 +434,7 @@ class Changes(unittest.TestCase):
                     {"rpm": math.nan}, {"rpm": True}):
             with self.subTest(bad), self.assertRaises(PeticionMala) as e:
                 C.parameters("rough", flat(), "al6061", ROUTER, overrides=bad)
-            self.assertEqual(e.exception.codigo, "peticion_mala")
+            self.assertEqual(e.exception.codigo, "bad_request")
             self.assertTrue(e.exception.text.en and e.exception.text.es)
 
     def test_a_spindle_that_hardly_turns_is_dangerous_and_the_feed_comes_down_with_it(self):

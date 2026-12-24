@@ -2,7 +2,7 @@
 """Probeta de medir: la caja con agujero en `pieza.stl` sin su primer triángulo: una malla abierta
 (tres aristas con un solo triángulo).
 
-Uso: python test_parts/solido_malla_abierta.py --salida DIR"""
+Uso: python test_parts/solido_malla_abierta.py --output DIR"""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_malla_abierta",
-    "que_prueba": "Una malla a la que le falta un triángulo no es un sólido.",
-    "cotas": {"triangulos_quitados": 1, "aristas_abiertas": 3},
-    "caso": "malla-stl-abierta",
+    "name": "solido_malla_abierta",
+    "what_it_tests": "A mesh with one triangle missing is not a solid.",
+    "upper_bounds": {"triangulos_quitados": 1, "aristas_abiertas": 3},
+    "case": "malla-stl-abierta",
 }
 
 def generar(carpeta: Path) -> list[Path]:

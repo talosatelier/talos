@@ -29,15 +29,15 @@ use talos_nucleo::trabajo::Respuesta;
 use talos_nucleo::{Nucleo, EJECUTORES_MAX};
 
 /// Las herramientas propias del adaptador, además de una por orden.
-pub const FIJAS: [&str; 3] = ["estado", "cancelar", "explicar"];
-/// `esperar_s` cuando no se da.
+pub const FIJAS: [&str; 3] = ["status", "cancel", "explain"];
+/// `wait_s` cuando no se da.
 pub const ESPERA_POR_DEFECTO: Duration = Duration::from_secs(25);
 /// Partes del recibo que se pueden pedir en una llamada.
 const DETALLE_MAX: usize = 32;
 /// Lo que se añade al estado «en curso» para el agente: cómo seguir.
 pub const QUE_HACER: &str =
-    "Sin recibo todavía: llamar a la herramienta estado con este id_trabajo (esperar_s hasta \
-                             30). El trabajo sigue aunque se cierre el cliente o este servidor.";
+    "No receipt yet: call the status tool with this job_id (wait_s up to 30). The job goes on even if the \
+     client or this server closes.";
 
 /// Lo que se lee al arrancar. Si algo no vale, no se sirve nada.
 pub struct Config {
@@ -56,23 +56,25 @@ pub struct Config {
 
 fn uso() -> Respuesta {
     Respuesta::error(
-        "uso_incorrecto",
-        "uso: talos-mcp [--ejecutores <ruta>] [--raiz <carpeta>]… (o TALOS_EJECUTORES); servidor MCP por stdio. \
-         Sin --raiz, la única raíz permitida es la carpeta en la que arranca.",
+        "incorrect_usage",
+        "usage: talos-mcp [--executors <path>] [--root <folder>]… (or TALOS_EXECUTORS); MCP server over stdio. \
+         Without --root, the only allowed root is the folder it starts in.",
     )
 }
 
 /// Carpetas del sistema que no pueden ser (ni contener) una raíz: no son de ningún proyecto.
 const SIN_RAIZ: [&str; 3] = ["/proc", "/sys", "/dev"];
 
-/// Las raíces de `--raiz` (o la carpeta actual si no hay ninguna), resueltas. Una que no existe, que no es una
+/// Las raíces de `--root` (o la carpeta actual si no hay ninguna), resueltas. Una que no existe, que no es una
 /// carpeta, que es `/` o que queda dentro de `/proc`, `/sys` o `/dev` no deja arrancar (D-029).
 fn resolver_raices(dadas: Vec<PathBuf>) -> Result<Vec<Raiz>, Respuesta> {
     let dadas = if dadas.is_empty() {
         vec![std::env::current_dir().map_err(|e| {
             Respuesta::error(
-                "uso_incorrecto",
-                format!("Sin --raiz, la raíz es la carpeta actual, y no se puede leer: {e}"),
+                "incorrect_usage",
+                format!(
+                    "Without --root, the root is the current folder, and it cannot be read: {e}"
+                ),
             )
         })?]
     } else {
@@ -82,26 +84,26 @@ fn resolver_raices(dadas: Vec<PathBuf>) -> Result<Vec<Raiz>, Respuesta> {
     for dada in dadas {
         let mal = |por: String| {
             Respuesta::error(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "La raíz permitida {} no vale: {por}. Una raíz es la carpeta de un proyecto (--raiz <carpeta>).",
+                    "The allowed root {} is not valid: {por}. A root is the folder of a project (--root <folder>).",
                     dada.display()
                 ),
             )
         };
         let real = std::fs::canonicalize(&dada).map_err(|e| mal(format!("{e}")))?;
         if !real.is_dir() {
-            return Err(mal("no es una carpeta".into()));
+            return Err(mal("it is not a folder".into()));
         }
         if real == Path::new("/") || SIN_RAIZ.iter().any(|s| real.starts_with(s)) {
             return Err(mal(format!(
-                "resuelve a {}, y no puede ser / ni quedar dentro de {}",
+                "it resolves to {}, and it cannot be / or be inside {}",
                 real.display(),
                 SIN_RAIZ.join(", ")
             )));
         }
         // D-038: abierta ya; las carpetas base se abren bajando desde este descriptor.
-        raices.push(Raiz::abrir(&dada).map_err(|e| mal(format!("no se puede abrir ({e})")))?);
+        raices.push(Raiz::abrir(&dada).map_err(|e| mal(format!("it cannot be opened ({e})")))?);
     }
     Ok(raices)
 }
@@ -112,9 +114,9 @@ impl Config {
         let mut raices: Vec<PathBuf> = vec![];
         let mut resto = args.iter();
         while let Some(a) = resto.next() {
-            if a == "--ejecutores" && ejecutores.is_none() {
+            if a == "--executors" && ejecutores.is_none() {
                 ejecutores = Some(resto.next().cloned().ok_or_else(uso)?);
-            } else if a == "--raiz" {
+            } else if a == "--root" {
                 raices.push(PathBuf::from(resto.next().ok_or_else(uso)?));
             } else {
                 return Err(uso());
@@ -136,9 +138,9 @@ impl Config {
             Some(ruta) => {
                 fuera_de_las_raices(&ruta, &raices).map_err(|por| {
                     Respuesta::error(
-                        "uso_incorrecto",
+                        "incorrect_usage",
                         format!(
-                            "systemd-run ({}) {por}. Arrancar con --raiz <carpeta del proyecto>.",
+                            "systemd-run ({}): {por}. Start with --root <project folder>.",
                             ruta.display()
                         ),
                     )
@@ -153,9 +155,9 @@ impl Config {
                 Some(ruta) => {
                     fuera_de_las_raices(&ruta, &raices).map_err(|por| {
                         Respuesta::error(
-                            "uso_incorrecto",
+                            "incorrect_usage",
                             format!(
-                                "{} {por}. Arrancar con --raiz <carpeta del proyecto>.",
+                                "{}: {por}. Start with --root <project folder>.",
                                 ruta.display()
                             ),
                         )
@@ -166,31 +168,31 @@ impl Config {
             };
         let exe = std::env::current_exe().map_err(|e| {
             Respuesta::error(
-                "fallo_interno",
-                format!("No se sabe dónde está el binario talos-mcp: {e}"),
+                "internal_failure",
+                format!("The location of the talos-mcp binary is unknown: {e}"),
             )
         })?;
         fuera_de_las_raices(&exe, &raices).map_err(|por| {
             Respuesta::error(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "El binario del servidor {} {por}: quien escribe ahí cambiaría lo que ejecuta el servidor. \
-                     Instalarlo fuera del proyecto, o arrancar con --raiz <carpeta del proyecto> sin el binario dentro.",
+                    "The server's binary {}: {por}. Whoever writes there would change what the server runs. Install \
+                     it outside the project, or start with --root <project folder> without the binary inside.",
                     exe.display()
                 ),
             )
         })?;
         let raiz_estado = carpeta_estado(|k| std::env::var_os(k))
-            .map_err(|e| Respuesta::error("carpeta_estado_invalida", e))?;
+            .map_err(|e| Respuesta::error("invalid_state_folder", e))?;
         // Si aún no existe, se mira su primer antecesor que exista: es donde se creará.
         let existente = primer_antecesor_que_existe(&raiz_estado);
         fuera_de_las_raices(existente, &raices).map_err(|por| {
             Respuesta::error(
-                "carpeta_estado_invalida",
+                "invalid_state_folder",
                 format!(
-                    "La carpeta de estado {} (se mira {}) {por}: quien escribe ahí podría forjar recibos y cambiar lo \
-                     que ejecuta el servidor. Poner TALOS_ESTADO con una carpeta fuera del proyecto (la de serie es \
-                     ~/.local/state/talos), o arrancar con --raiz <carpeta del proyecto>.",
+                    "The state folder {} (checked at {}): {por}. Whoever writes there could forge receipts and \
+                     change what the server runs. Set TALOS_STATE to a folder outside the project (the default is \
+                     ~/.local/state/talos), or start with --root <project folder>.",
                     raiz_estado.display(),
                     existente.display()
                 ),
@@ -200,11 +202,11 @@ impl Config {
         if let Ok(estado_real) = std::fs::canonicalize(&raiz_estado) {
             if let Some(raiz) = raices.iter().find(|r| r.starts_with(&estado_real)) {
                 return Err(Respuesta::error(
-                    "carpeta_estado_invalida",
+                    "invalid_state_folder",
                     format!(
-                        "La carpeta de estado {} (resuelta, {}) contiene la raíz permitida {}: quien escribe en la \
-                         raíz escribiría en el estado (recibos, lo que ejecuta el servidor). Poner la raíz fuera de \
-                         la carpeta de estado (--raiz <carpeta del proyecto>) o TALOS_ESTADO en otra carpeta.",
+                        "The state folder {} (resolved, {}) contains the allowed root {}: whoever writes in the root \
+                         would write in the state (receipts, what the server runs). Put the root outside the state \
+                         folder (--root <project folder>) or set TALOS_STATE to another folder.",
                         raiz_estado.display(),
                         estado_real.display(),
                         raiz.display()
@@ -213,20 +215,20 @@ impl Config {
             }
         }
         let ejecutores = ejecutores
-            .or_else(|| std::env::var_os("TALOS_EJECUTORES").filter(|v| !v.is_empty()))
+            .or_else(|| std::env::var_os("TALOS_EXECUTORS").filter(|v| !v.is_empty()))
             .map(PathBuf::from)
             .map_or_else(talos_instalacion::serie::ejecutores, Ok)
             .map_err(|por| {
                 Respuesta::error(
-                    "ejecutores_invalidos",
-                    format!("Fichero de ejecutores inválido: {por}."),
+                    "invalid_executors",
+                    format!("Invalid executors file: {por}."),
                 )
             })?;
         fuera_de_las_raices(&ejecutores, &raices).map_err(|por| {
             Respuesta::error(
-                "ejecutores_invalidos",
+                "invalid_executors",
                 format!(
-                    "Fichero de ejecutores inválido para el servidor MCP: {} {por}.",
+                    "Invalid executors file for the MCP server, {}: {por}.",
                     ejecutores.display()
                 ),
             )
@@ -241,11 +243,10 @@ impl Config {
                 })
                 .map_err(|por| {
                 Respuesta::error(
-                    "ejecutores_invalidos",
+                    "invalid_executors",
                     format!(
-                        "Fichero de ejecutores inválido para el servidor MCP: en el argv de «{orden}», {por}. \
-                         Lo que ejecuta una orden va fuera de las raíces (o arrancar con --raiz <carpeta del \
-                         proyecto> sin eso dentro)."
+                        "Invalid executors file for the MCP server: in the argv of `{orden}`, {por}. What a command \
+                         runs goes outside the roots (or start with --root <project folder> without that inside)."
                     ),
                 )
             })?;
@@ -255,16 +256,16 @@ impl Config {
             }
         }
         let bytes_ejecutores =
-            Ok(serde_json::to_vec(&ej).expect("los ejecutores siempre se pasan a JSON"));
-        let extra = std::env::var_os("TALOS_ORDENES_EXTRA")
+            Ok(serde_json::to_vec(&ej).expect("the executors always convert to JSON"));
+        let extra = std::env::var_os("TALOS_EXTRA_COMMANDS")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from);
         if let Some(dir) = &extra {
             fuera_de_las_raices(dir, &raices).map_err(|por| {
                 Respuesta::error(
-                    "declaraciones_invalidas",
+                    "invalid_declarations",
                     format!(
-                        "La carpeta de TALOS_ORDENES_EXTRA {} no vale para el servidor MCP: {por}.",
+                        "The TALOS_EXTRA_COMMANDS folder {} is not valid for the MCP server: {por}.",
                         dir.display()
                     ),
                 )
@@ -293,15 +294,15 @@ impl Config {
     }
 }
 
-/// D-033: lo que configura qué ejecuta el servidor (el fichero de ejecutores y `TALOS_ORDENES_EXTRA`) va con ruta
+/// D-033: lo que configura qué ejecuta el servidor (el fichero de ejecutores y `TALOS_EXTRA_COMMANDS`) va con ruta
 /// absoluta y fuera de las raíces permitidas, donde escribe el agente. Se mira la ruta resuelta y también la carpeta
 /// en la que está (un enlace dentro de una raíz no vale aunque apunte fuera). `Err` dice por qué.
 fn fuera_de_las_raices(ruta: &Path, raices: &[PathBuf]) -> Result<(), String> {
     if !ruta.is_absolute() {
-        return Err("tiene que ser una ruta absoluta".into());
+        return Err("it has to be an absolute path".into());
     }
     let resuelta =
-        std::fs::canonicalize(ruta).map_err(|e| format!("no se puede resolver ({e})"))?;
+        std::fs::canonicalize(ruta).map_err(|e| format!("it cannot be resolved ({e})"))?;
     let carpeta = ruta
         .parent()
         .and_then(|p| std::fs::canonicalize(p).ok())
@@ -309,7 +310,7 @@ fn fuera_de_las_raices(ruta: &Path, raices: &[PathBuf]) -> Result<(), String> {
     for raiz in raices {
         if resuelta.starts_with(raiz) || carpeta.starts_with(raiz) {
             return Err(format!(
-                "queda dentro de la raíz permitida {} (donde escribe quien llama): tiene que estar fuera de las raíces",
+                "it is inside the allowed root {} (where the caller writes): it has to be outside the roots",
                 raiz.display()
             ));
         }
@@ -318,8 +319,8 @@ fn fuera_de_las_raices(ruta: &Path, raices: &[PathBuf]) -> Result<(), String> {
     for enlace in enlaces_de_la_cadena(ruta)? {
         if let Some(raiz) = raices.iter().find(|r| enlace.starts_with(r)) {
             return Err(format!(
-                "pasa por el enlace {}, que queda dentro de la raíz permitida {} (donde escribe quien llama y podría \
-                 redirigirlo): ningún enlace de la cadena puede estar dentro de una raíz",
+                "it goes through the link {}, which is inside the allowed root {} (where the caller writes and could \
+                 redirect it): no link in the chain can be inside a root",
                 enlace.display(),
                 raiz.display()
             ));
@@ -352,10 +353,10 @@ fn enlaces_de_la_cadena(ruta: &Path) -> Result<Vec<PathBuf>, String> {
         match std::fs::symlink_metadata(&siguiente) {
             Ok(m) if m.file_type().is_symlink() => {
                 if enlaces.len() >= 40 {
-                    return Err("tiene más de 40 enlaces encadenados".into());
+                    return Err("it has more than 40 chained links".into());
                 }
                 let destino = std::fs::read_link(&siguiente).map_err(|e| {
-                    format!("no se puede leer el enlace {} ({e})", siguiente.display())
+                    format!("the link {} cannot be read ({e})", siguiente.display())
                 })?;
                 enlaces.push(siguiente);
                 if destino.is_absolute() {
@@ -381,10 +382,10 @@ fn sin_home_en_las_raices(raices: &[PathBuf]) -> Result<(), Respuesta> {
     let resuelto = std::fs::canonicalize(&dado).unwrap_or_else(|_| dado.clone());
     match raices.iter().find(|r| resuelto.starts_with(r) || dado.starts_with(r)) {
         Some(raiz) => Err(Respuesta::error(
-            "uso_incorrecto",
+            "incorrect_usage",
             format!(
-                "La raíz permitida {} contiene el HOME del servidor ({}): ahí están la configuración y el código que \
-                 cargan el servidor y los trabajadores. Arrancar con --raiz <carpeta del proyecto>.",
+                "The allowed root {} contains the server's HOME ({}): that is where the configuration and code that \
+                 the server and the workers load are. Start with --root <project folder>.",
                 raiz.display(),
                 dado.display()
             ),
@@ -424,7 +425,7 @@ fn normalizar(ruta: &Path) -> PathBuf {
 /// D-037: el programa de un ejecutor y cada argumento que sea una ruta, fuera de las raíces. Sin `/`, el programa se
 /// busca en el PATH del servidor (que es el del trabajador), y las carpetas del PATH que se miran antes de
 /// encontrarlo también tienen que quedar fuera (un fichero puesto después en una de ellas ganaría). Una ruta relativa
-/// va relativa a la carpeta de salida del trabajo (`<estado>/trabajos/<id>/salida`): si sale de ella, se mira donde
+/// va relativa a la carpeta de salida del trabajo (`<state>/jobs/<id>/output`): si sale de ella, se mira donde
 /// cae. Una ruta que aún no existe se mira por su primer antecesor que exista (donde se podría crear).
 fn argv_fuera_de_las_raices(
     argv: &[String],
@@ -437,27 +438,27 @@ fn argv_fuera_de_las_raices(
     if !programa.contains('/') {
         let candidato = buscar_en_el_path(programa).ok_or_else(|| {
             format!(
-                "el programa «{programa}» no está en el PATH del servidor: no se puede comprobar dónde queda"
+                "the program “{programa}” is not on the server's PATH: there is no way to check where it is"
             )
         })?;
         fuera_de_las_raices(&candidato, raices)
-            .map_err(|e| format!("el programa «{programa}» ({}) {e}", candidato.display()))?;
+            .map_err(|e| format!("the program “{programa}” ({}): {e}", candidato.display()))?;
         resuelto = Some(candidato);
     }
-    let salida = raiz_estado.join("trabajos").join("<id>").join("salida");
+    let salida = raiz_estado.join("jobs").join("<id>").join("output");
     for (i, arg) in argv.iter().enumerate() {
         // D-039 (3), contra descuidos: un argumento que nombra una raíz como texto (`--guion=<raíz>/w.py`,
         // `-c "…<raíz>/…"`). Lo que el argv manda hacer no se interpreta (límite de D-039).
         if let Some(raiz) = nombra_una_raiz(arg, textos) {
-            return Err(format!("«{arg}» nombra la raíz permitida {raiz}"));
+            return Err(format!("“{arg}” names the allowed root {raiz}"));
         }
         if !arg.contains('/') {
             continue;
         }
         if i == 0 && !arg.starts_with('/') {
             return Err(format!(
-                "el programa «{arg}» es una ruta relativa (iría contra la carpeta de salida de cada trabajo): \
-                 tiene que ser absoluta o un nombre del PATH"
+                "the program “{arg}” is a relative path (it would be looked up from each job's output folder): it \
+                 has to be absolute or a name on the PATH"
             ));
         }
         let ruta = normalizar(&salida.join(arg));
@@ -465,10 +466,10 @@ fn argv_fuera_de_las_raices(
             continue;
         }
         if i == 0 && std::fs::symlink_metadata(&ruta).is_err() {
-            return Err(format!("el programa «{arg}» no existe"));
+            return Err(format!("the program “{arg}” does not exist"));
         }
         fuera_de_las_raices(primer_antecesor_que_existe(&ruta), raices)
-            .map_err(|e| format!("«{arg}» ({}) {e}", ruta.display()))?;
+            .map_err(|e| format!("“{arg}” ({}): {e}", ruta.display()))?;
     }
     Ok(resuelto)
 }
@@ -501,12 +502,16 @@ fn entorno_fuera_de_las_raices(
         let valor = valor.to_string_lossy();
         if let Some(raiz) = nombra_una_raiz(&valor, textos) {
             return Err(format!(
-                "la variable «{nombre}» de su entorno vale «{valor}» y nombra la raíz permitida {raiz}"
+                "the variable {nombre} of its environment is “{valor}” and names the allowed root {raiz}"
             ));
         }
         for trozo in valor.split([':', ' ']).filter(|t| t.starts_with('/')) {
             fuera_de_las_raices(primer_antecesor_que_existe(Path::new(trozo)), raices).map_err(
-                |e| format!("la variable «{nombre}» de su entorno vale «{valor}» y {trozo} {e}"),
+                |e| {
+                    format!(
+                        "the variable {nombre} of its environment is “{valor}”, and {trozo}: {e}"
+                    )
+                },
             )?;
         }
     }
@@ -527,26 +532,26 @@ fn entorno_del_servidor_fuera_de_las_raices(
         let valor = valor.to_string_lossy().into_owned();
         let mal = |por: String| {
             Respuesta::error(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "{nombre} del servidor vale «{valor}» y {por}: cargaría código de donde escribe el agente. \
-                     Quitarla del entorno con el que arranca el servidor, o arrancar con --raiz <carpeta del \
-                     proyecto> sin eso dentro."
+                    "The server's {nombre} is “{valor}”, and {por}. It would load code from where the agent writes. \
+                     Remove it from the environment the server starts with, or start with --root <project folder> \
+                     without that inside."
                 ),
             )
         };
         if let Some(raiz) = nombra_una_raiz(&valor, textos) {
-            return Err(mal(format!("nombra la raíz permitida {raiz}")));
+            return Err(mal(format!("it names the allowed root {raiz}")));
         }
         for trozo in valor.split([':', ' ']).filter(|t| t.starts_with('/')) {
             fuera_de_las_raices(primer_antecesor_que_existe(Path::new(trozo)), raices)
-                .map_err(|e| mal(format!("{trozo} {e}")))?;
+                .map_err(|e| mal(format!("{trozo}: {e}")))?;
         }
     }
     Ok(())
 }
 
-/// El primer `<carpeta del PATH>/<programa>` ejecutable, como lo buscaría `execvp` (sin resolver enlaces: el nombre
+/// El primer `<carpeta del PATH>/<program>` ejecutable, como lo buscaría `execvp` (sin resolver enlaces: el nombre
 /// con el que se ejecuta no cambia). Solo carpetas absolutas: las demás no dejan arrancar (D-039).
 fn buscar_en_el_path(programa: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
@@ -571,23 +576,23 @@ fn path_fuera_de_las_raices(raices: &[PathBuf]) -> Result<(), Respuesta> {
     for dir in std::env::split_paths(&path) {
         if !dir.is_absolute() {
             return Err(Respuesta::error(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "La entrada «{}» del PATH del servidor está vacía o es relativa: se buscaría contra la carpeta \
-                     de cada trabajo y no se puede comprobar que quede fuera de las raíces permitidas ({lista}). \
-                     Quitarla del PATH con el que arranca el servidor.",
+                    "The entry “{}” of the server's PATH is empty or relative: it would be looked up from each job's \
+                     folder and there is no way to check that it is outside the allowed roots ({lista}). Remove it \
+                     from the PATH the server starts with.",
                     dir.display()
                 ),
             ));
         }
         fuera_de_las_raices(primer_antecesor_que_existe(&dir), raices).map_err(|por| {
             Respuesta::error(
-                "uso_incorrecto",
+                "incorrect_usage",
                 format!(
-                    "La carpeta del PATH del servidor {} {por}: lo que el servidor y los trabajadores ejecutan por \
-                     su nombre (systemd-run, el intérprete de un «#!/usr/bin/env …») saldría de ahí. Quitarla del \
-                     PATH (p. ej. desactivar el entorno virtual del proyecto) o arrancar con --raiz <carpeta del \
-                     proyecto>.",
+                    "The folder {} of the server's PATH: {por}. What the server and the workers run by name \
+                     (systemd-run, the interpreter of a “#!/usr/bin/env …”) would come from there. Remove it from \
+                     the PATH (e.g. deactivate the project's virtual environment) or start with --root <project \
+                     folder>.",
                     dir.display()
                 ),
             )
@@ -604,7 +609,7 @@ fn es_ejecutable(ruta: &Path) -> bool {
 /// El fichero de ejecutores, con tope; solo al arrancar (D-033).
 fn leer(ruta: &Path) -> Result<Vec<u8>, String> {
     leer_acotado(ruta, EJECUTORES_MAX, true)
-        .map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))
+        .map_err(|e| format!("{} could not be read: {e}", ruta.display()))
 }
 
 fn objeto(v: Value) -> Arc<Map<String, Value>> {
@@ -616,13 +621,13 @@ fn objeto(v: Value) -> Arc<Map<String, Value>> {
 
 fn campo_esperar() -> Value {
     json!({ "type": "number", "minimum": 0, "maximum": ESPERA_MAX.as_secs(), "default": ESPERA_POR_DEFECTO.as_secs(),
-            "description": "Cuánto esperar al recibo, en segundos (0–30). Si no ha acabado, vuelve «en curso» con su \
-                            id_trabajo y se sigue con la herramienta estado." })
+            "description": "How long to wait for the receipt, in seconds (0–30). If it has not finished, it comes \
+                            back in progress with its job_id, and you carry on with the status tool." })
 }
 
 fn campo_id() -> Value {
     json!({ "type": "string", "pattern": "^[0-9a-f]{64}$",
-            "description": "El id_trabajo que devolvió la orden." })
+            "description": "The job_id the command returned." })
 }
 
 /// La herramienta de una orden: nombre, descripción y entrada de su declaración, más los campos del adaptador.
@@ -632,24 +637,23 @@ fn herramienta_de_orden(o: &Orden, raices: &[PathBuf]) -> Tool {
     let propiedades = esquema.entry("properties").or_insert_with(|| json!({}));
     if let Value::Object(p) = propiedades {
         p.insert(
-            "carpeta_base".into(),
+            "base_folder".into(),
             json!({ "type": "string",
-                    "description": format!("Carpeta absoluta de la que cuelgan las rutas de los campos que son \
-                                            ficheros. Tiene que quedar dentro de una raíz permitida de este servidor: \
-                                            {}.", raices.iter().map(|r| r.display().to_string())
+                    "description": format!("Absolute folder that the paths in the file fields are relative to. It \
+                                            has to be inside an allowed root of this server: {}.", raices.iter().map(|r| r.display().to_string())
                                                         .collect::<Vec<_>>().join(", ")) }),
         );
-        p.insert("esperar_s".into(), campo_esperar());
+        p.insert("wait_s".into(), campo_esperar());
         p.insert(
-            "reintentar".into(),
+            "retry".into(),
             json!({ "type": "boolean", "default": false,
-                    "description": "Volver a ejecutar un trabajo que el núcleo cerró con un código que lo admite \
-                                    (memoria, caida, tiempo_agotado, cancelado…); con otro recibo guardado es un error." }),
+                    "description": "Run again a job that the core closed with a code that allows it (out_of_memory, crashed, \
+                                    timed_out, canceled…); with any other stored receipt it is an error." }),
         );
     }
     let requeridos = esquema.entry("required").or_insert_with(|| json!([]));
     if let Value::Array(r) = requeridos {
-        r.push(json!("carpeta_base"));
+        r.push(json!("base_folder"));
     }
     let anotaciones = ToolAnnotations::new()
         .read_only(d.marcas.solo_lectura)
@@ -666,29 +670,29 @@ fn herramienta_de_orden(o: &Orden, raices: &[PathBuf]) -> Tool {
 /// `detalle` de `estado`: las partes del recibo que se quieren enteras (D-098).
 fn campo_detalle() -> Value {
     json!({ "type": ["string", "array"], "items": { "type": "string" }, "minItems": 1, "maxItems": DETALLE_MAX,
-            "description": "Las partes del recibo que se quieren enteras, con los nombres de su al_detalle \
-                            («datos.uniones», «umbrales»; de una lista larga, un tramo: «datos.uniones.0-39»). \
-                            «todo»: el recibo entero." })
+            "description": "The parts of the receipt you want whole, with the names in its to_detail \
+                            (`data.connections`, `thresholds`; from a long list, a range: `data.connections.0-39`). `all`: \
+                            the whole receipt." })
 }
 
 fn herramientas_fijas() -> Vec<Tool> {
     let solo_lectura = || ToolAnnotations::new().read_only(true).open_world(false);
     vec![
         Tool::new(
-            "estado",
-            "Estado de un trabajo lanzado por una orden: su recibo en corto si ya acabó; si no, espera como mucho \
-             esperar_s (hasta 30) y devuelve «en curso» con el último progreso. Con detalle, las partes del recibo que \
-             se pidan, enteras.",
-            objeto(json!({ "type": "object", "additionalProperties": false, "required": ["id_trabajo"],
-                           "properties": { "id_trabajo": campo_id(), "esperar_s": campo_esperar(),
-                                           "detalle": campo_detalle() } })),
+            "status",
+            "State of a job launched by a command: its short receipt if it has finished; if not, it waits at most \
+             wait_s (up to 30) and comes back in progress, with the latest progress. With detail, the requested \
+             parts of the receipt, whole.",
+            objeto(json!({ "type": "object", "additionalProperties": false, "required": ["job_id"],
+                           "properties": { "job_id": campo_id(), "wait_s": campo_esperar(),
+                                           "detail": campo_detalle() } })),
         )
         .with_annotations(solo_lectura().idempotent(true)),
         Tool::new(
-            "cancelar",
-            "Cancela un trabajo (en cola o corriendo) y devuelve su recibo «cancelado», o el que ya tuviera.",
-            objeto(json!({ "type": "object", "additionalProperties": false, "required": ["id_trabajo"],
-                           "properties": { "id_trabajo": campo_id() } })),
+            "cancel",
+            "Cancels a job (queued or running) and returns its `canceled` receipt, or the one it already had.",
+            objeto(json!({ "type": "object", "additionalProperties": false, "required": ["job_id"],
+                           "properties": { "job_id": campo_id() } })),
         )
         .with_annotations(
             ToolAnnotations::new()
@@ -698,18 +702,19 @@ fn herramientas_fijas() -> Vec<Tool> {
                 .open_world(false),
         ),
         Tool::new(
-            "explicar",
-            "Sin orden: las órdenes que se pueden llamar. Con orden: lo que hace falta para llamarla (campos, cuáles \
-             son ficheros, los códigos con los que puede acabar). Con detalle, una parte entera.",
+            "explain",
+            "Without command: the commands that can be called. With command: what is needed to call it (fields, which \
+             ones are files, the codes it can end with). With detail, one whole part.",
             objeto(json!({ "type": "object", "additionalProperties": false,
                            "properties": {
-                               "orden": { "type": "string",
-                                   "description": "Nombre de la orden (como en la lista de herramientas)." },
-                               "detalle": { "type": "string", "enum": DETALLES,
-                                   "description": "codigos: los de la orden, con su frase y qué sí funcionaría. datos: \
-                                                   qué es cada campo de datos de su recibo. conjunto: los campos \
-                                                   del fichero de conjunto que lee. codigos_nucleo: los \
-                                                   comunes a todas (no hace falta orden)." } } })),
+                               "command": { "type": "string",
+                                   "description": "Name of the command (as in the list of tools)." },
+                               "detail": { "type": "string", "enum": DETALLES,
+                                   "description": "codes: those of the command, with their sentence and what would \
+                                                   make it work. data: what each field of its receipt's data is. \
+                                                   assembly: the fields of the assembly file it reads. \
+                                                   core_codes: those common to all commands (command is not \
+                                                   needed)." } } })),
         )
         .with_annotations(solo_lectura().idempotent(true)),
     ]
@@ -721,10 +726,10 @@ pub struct Servidor {
 }
 
 fn invalidos(mensaje: String) -> Respuesta {
-    Respuesta::error("argumentos_invalidos", mensaje)
+    Respuesta::error("invalid_arguments", mensaje)
 }
 
-/// `esperar_s`: un número de 0 a 30; si falta, [`ESPERA_POR_DEFECTO`].
+/// `wait_s`: un número de 0 a 30; si falta, [`ESPERA_POR_DEFECTO`].
 fn leer_esperar(v: Option<&Value>) -> Result<Duration, Respuesta> {
     match v {
         None => Ok(ESPERA_POR_DEFECTO),
@@ -733,7 +738,7 @@ fn leer_esperar(v: Option<&Value>) -> Result<Duration, Respuesta> {
                 Ok(Duration::from_secs_f64(s))
             }
             _ => Err(invalidos(format!(
-                "El campo «esperar_s» vale {n} y tiene que ser un número de 0 a 30."
+                "The field `wait_s` is {n} and has to be a number from 0 to 30."
             ))),
         },
     }
@@ -751,8 +756,8 @@ fn leer_detalle(v: Option<&Value>) -> Result<Option<Vec<String>>, Respuesta> {
     };
     nombres.map(Some).ok_or_else(|| {
         invalidos(format!(
-            "El campo «detalle» vale {v} y tiene que ser el nombre de una parte del recibo, o una lista de 1 a \
-             {DETALLE_MAX} nombres."
+            "The field `detail` is {v} and has to be the name of a part of the receipt, or a list of 1 to \
+             {DETALLE_MAX} names."
         ))
     })
 }
@@ -761,7 +766,7 @@ fn leer_detalle(v: Option<&Value>) -> Result<Option<Vec<String>>, Respuesta> {
 fn solo_campos(args: &Map<String, Value>, admitidos: &[&str]) -> Result<(), Respuesta> {
     match args.keys().find(|k| !admitidos.contains(&k.as_str())) {
         Some(k) => Err(invalidos(format!(
-            "El campo «{k}» no es de esta herramienta: admite {}.",
+            "The field `{k}` does not belong to this tool: it accepts {}.",
             admitidos.join(", ")
         ))),
         None => Ok(()),
@@ -772,10 +777,10 @@ fn texto_obligatorio<'a>(args: &'a Map<String, Value>, campo: &str) -> Result<&'
     match args.get(campo) {
         Some(Value::String(s)) => Ok(s),
         Some(otro) => Err(invalidos(format!(
-            "El campo «{campo}» vale {otro} y tiene que ser texto."
+            "The field `{campo}` is {otro} and has to be text."
         ))),
         None => Err(invalidos(format!(
-            "El campo «{campo}» es obligatorio y falta."
+            "The field `{campo}` is required and is missing."
         ))),
     }
 }
@@ -792,7 +797,7 @@ impl Servidor {
             Rutas::new(self.config.raiz_estado.clone()),
             Box::new(RelojSistema),
         );
-        if let Some(s) = std::env::var("TALOS_LATIDO_MAX_S")
+        if let Some(s) = std::env::var("TALOS_MAX_HEARTBEAT_S")
             .ok()
             .and_then(|s| s.parse::<u64>().ok())
         {
@@ -810,24 +815,24 @@ impl Servidor {
         // Las partes del recibo que se piden enteras (solo con `estado`).
         let mut detalle = None;
         let r = match nombre {
-            "estado" => (|| {
-                solo_campos(&args, &["id_trabajo", "esperar_s", "detalle"])?;
-                let id = texto_obligatorio(&args, "id_trabajo")?;
-                let esperar = leer_esperar(args.get("esperar_s"))?;
-                detalle = leer_detalle(args.get("detalle"))?;
+            "status" => (|| {
+                solo_campos(&args, &["job_id", "wait_s", "detail"])?;
+                let id = texto_obligatorio(&args, "job_id")?;
+                let esperar = leer_esperar(args.get("wait_s"))?;
+                detalle = leer_detalle(args.get("detail"))?;
                 let n = self.nucleo();
                 consulta::visible_desde(&n, id, &c.raices)?;
                 Ok(consulta::estado(&n, id, esperar))
             })(),
-            "cancelar" => (|| {
-                solo_campos(&args, &["id_trabajo"])?;
-                let id = texto_obligatorio(&args, "id_trabajo")?;
+            "cancel" => (|| {
+                solo_campos(&args, &["job_id"])?;
+                let id = texto_obligatorio(&args, "job_id")?;
                 let n = self.nucleo();
                 consulta::visible_desde(&n, id, &c.raices)?;
                 Ok(consulta::cancelar(&n, id))
             })(),
-            "explicar" => (|| {
-                solo_campos(&args, &["orden", "detalle"])?;
+            "explain" => (|| {
+                solo_campos(&args, &["command", "detail"])?;
                 let texto = |campo: &str| match args.get(campo) {
                     None => Ok(None),
                     Some(_) => texto_obligatorio(&args, campo).map(Some),
@@ -835,23 +840,23 @@ impl Servidor {
                 Ok(ordenes::explicar(
                     &c.catalogo,
                     &c.ejecutores,
-                    texto("orden")?,
-                    texto("detalle")?,
+                    texto("command")?,
+                    texto("detail")?,
                 ))
             })(),
             _ if c.herramientas.iter().any(|t| t.name == nombre) => (|| {
-                let carpeta = PathBuf::from(texto_obligatorio(&args, "carpeta_base")?);
-                let esperar = leer_esperar(args.get("esperar_s"))?;
-                let reintentar = match args.get("reintentar") {
+                let carpeta = PathBuf::from(texto_obligatorio(&args, "base_folder")?);
+                let esperar = leer_esperar(args.get("wait_s"))?;
+                let reintentar = match args.get("retry") {
                     None => false,
                     Some(Value::Bool(b)) => *b,
                     Some(otro) => {
                         return Err(invalidos(format!(
-                            "El campo «reintentar» vale {otro} y tiene que ser true o false."
+                            "The field `retry` is {otro} and has to be true or false."
                         )))
                     }
                 };
-                for campo in ["carpeta_base", "esperar_s", "reintentar"] {
+                for campo in ["base_folder", "wait_s", "retry"] {
                     args.remove(campo);
                 }
                 Ok(ordenes::llamar(
@@ -888,7 +893,7 @@ impl Servidor {
                         corto::en_corto(&n, &self.config.catalogo, recibo),
                     ),
                     Some(partes) => match corto::detalle(&n, recibo, partes) {
-                        Ok(v) if v["formato"] == FORMATO_RECIBO => {
+                        Ok(v) if v["format"] == FORMATO_RECIBO => {
                             (recibo.mensaje.clone(), false, v)
                         }
                         Ok(v) => (v.to_string(), false, v),
@@ -898,7 +903,7 @@ impl Servidor {
             }
             Respuesta::Estado(_) => {
                 let mut v = r.a_json();
-                v["que_hacer"] = QUE_HACER.into();
+                v["what_to_do"] = QUE_HACER.into();
                 (linea_de_estado(&v), false, v)
             }
             Respuesta::Explicacion(v) => (v.to_string(), false, v.clone()),
@@ -906,8 +911,8 @@ impl Servidor {
                 let v = r.a_json();
                 let texto = format!(
                     "{} {}",
-                    v["mensaje"].as_str().unwrap_or_default(),
-                    v["que_si_funcionaria"].as_str().unwrap_or_default()
+                    v["message"].as_str().unwrap_or_default(),
+                    v["what_would_work"].as_str().unwrap_or_default()
                 );
                 (texto, true, v)
             }
@@ -926,24 +931,24 @@ impl Servidor {
 /// Una línea con lo que dice el estado «en curso»: sale del JSON, no se redacta (D-012).
 fn linea_de_estado(v: &Value) -> String {
     let mut linea = format!(
-        "{}: id_trabajo {}",
-        v["estado"].as_str().unwrap_or_default(),
-        v["id_trabajo"].as_str().unwrap_or_default()
+        "{}: job_id {}",
+        v["status"].as_str().unwrap_or_default(),
+        v["job_id"].as_str().unwrap_or_default()
     );
-    if let Some(p) = v["progreso"].as_object() {
+    if let Some(p) = v["progress"].as_object() {
         linea.push_str(&format!(
-            "; progreso {}/{}: {}",
-            p["etapa"],
-            p["de"],
-            p["texto"].as_str().unwrap_or_default()
+            "; progress {}/{}: {}",
+            p["stage"],
+            p["total"],
+            p["text"].as_str().unwrap_or_default()
         ));
     }
-    if let Some(m) = v["mensaje"].as_str() {
+    if let Some(m) = v["message"].as_str() {
         linea.push_str(&format!("; {m}"));
     }
     linea.push_str(&format!(
         ". {}",
-        v["que_hacer"].as_str().unwrap_or_default()
+        v["what_to_do"].as_str().unwrap_or_default()
     ));
     linea
 }
@@ -960,12 +965,12 @@ impl ServerHandler for Servidor {
         let quien = nombre.clone();
         let r = tokio::task::spawn_blocking(move || yo.atender(&quien, args))
             .await
-            .map_err(|e| McpError::internal_error(format!("la llamada se cayó: {e}"), None))?;
+            .map_err(|e| McpError::internal_error(format!("the call crashed: {e}"), None))?;
         match r {
             Some(resultado) => Ok(resultado.into()),
             None => Err(McpError::invalid_params(
                 format!(
-                    "No hay ninguna herramienta «{nombre}»: hay {}.",
+                    "There is no tool “{nombre}”: there are {}.",
                     self.config.nombres().join(", ")
                 ),
                 None,
@@ -987,12 +992,12 @@ impl ServerHandler for Servidor {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("talos", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "TALOS: cada herramienta de orden lanza un trabajo en la cola de TALOS y devuelve su recibo en corto: \
-                 lo que no pasa, entero; lo que falta lo dice al_detalle, y se pide con estado y detalle. Si no \
-                 acaba en esperar_s (hasta 30 s), devuelve «en curso» con id_trabajo y se sigue con estado. Las \
-                 rutas de los ficheros van relativas a carpeta_base, que es absoluta y queda dentro de una raíz \
-                 permitida (la dice la descripción de carpeta_base). explicar, con la orden que \
-                 se va a llamar, dice sus campos y los códigos con los que puede acabar.",
+                "TALOS: each command tool launches a job in the TALOS queue and returns its short receipt: what does \
+                 not pass, whole; to_detail says what is missing, and it is asked for with status and detail. If \
+                 it does not finish within wait_s (up to 30 s), it comes back in progress with job_id, and \
+                 you carry on with status. File paths are relative to base_folder, which is absolute and inside an \
+                 allowed root (the description of base_folder says which). explain, with the command you are going \
+                 to call, gives its fields and the codes it can end with.",
             )
     }
 }
@@ -1005,12 +1010,12 @@ pub async fn servir(config: Config) -> i32 {
         Ok(servicio) => match servicio.waiting().await {
             Ok(_) => 0,
             Err(e) => {
-                eprintln!("talos-mcp: el servicio acabó mal: {e}");
+                eprintln!("talos-mcp: the service ended badly: {e}");
                 1
             }
         },
         Err(e) => {
-            eprintln!("talos-mcp: falló el saludo: {e}");
+            eprintln!("talos-mcp: the handshake failed: {e}");
             1
         }
     }

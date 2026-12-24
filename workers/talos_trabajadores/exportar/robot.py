@@ -26,9 +26,9 @@ from ..simula import modelo as MO
 
 ABAJO = (0.0, 0.0, -1.0)
 CARGA_R_MM = 3.0                   # la bolita con que se ve una carga, que es un punto
-CHOQUE = ".choque"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
-DINAMICA = ("inercia_rotor_kgm2", "rozamiento_seco_nm", "rozamiento_viscoso_nms_rad", "kt_nm_a", "resistencia_ohm",
-            "error_a_par_maximo_grados")
+CHOQUE = ".collision"                 # lo que lleva detrás el nombre de una forma que choca (la que se ve va sin él)
+DINAMICA = ("rotor_inertia_kgm2", "dry_friction_nm", "viscous_friction_nms_rad", "kt_nm_a", "resistance_ohm",
+            "error_at_max_torque_deg")
 
 
 @dataclass
@@ -102,14 +102,14 @@ def giro_entre(a, b) -> tuple:
 
 
 def hacia_abajo(gravedad) -> dict | None:
-    """El giro más corto que lleva esa dirección a −Z, como el `giro` de una `colocacion` ({"eje", "grados"}), o None si ya va
+    """El giro más corto que lleva esa dirección a −Z, como el `giro` de una `colocacion` ({"axis", "degrees"}), o None si ya va
     ahí. Si va justo al revés, media vuelta en X."""
     g = np.asarray(gravedad, dtype=float) / np.linalg.norm(gravedad)
     eje = np.cross(g, ABAJO)
     seno = float(np.linalg.norm(eje))
     if seno < 1e-12:
-        return None if g[2] < 0 else {"eje": [1.0, 0.0, 0.0], "grados": 180.0}
-    return {"eje": [float(v) for v in eje / seno], "grados": math.degrees(math.atan2(seno, float(g @ ABAJO)))}
+        return None if g[2] < 0 else {"axis": [1.0, 0.0, 0.0], "degrees": 180.0}
+    return {"axis": [float(v) for v in eje / seno], "degrees": math.degrees(math.atan2(seno, float(g @ ABAJO)))}
 
 
 def mirando(gravedad, delante) -> dict | None:
@@ -119,7 +119,7 @@ def mirando(gravedad, delante) -> dict | None:
     x = x / np.linalg.norm(x)
     v = Rotation.from_matrix(np.array([x, np.cross(z, x), z])).as_rotvec()
     n = float(np.linalg.norm(v))
-    return None if n < 1e-12 else {"eje": [float(a) for a in v / n], "grados": math.degrees(n)}
+    return None if n < 1e-12 else {"axis": [float(a) for a in v / n], "degrees": math.degrees(n)}
 
 
 def _por(a: tuple, b: tuple) -> tuple:
@@ -131,28 +131,28 @@ def _por(a: tuple, b: tuple) -> tuple:
 
 def giro_de(colocacion: dict) -> tuple:
     """El cuaternión del giro de una `colocacion` (el de `masas.rotacion`)."""
-    g = colocacion.get("giro")
+    g = colocacion.get("rotation")
     if not g:
         return (1.0, 0.0, 0.0, 0.0)
-    k = np.asarray(g["eje"], dtype=float)
-    a = math.radians(g["grados"]) / 2
+    k = np.asarray(g["axis"], dtype=float)
+    a = math.radians(g["degrees"]) / 2
     return (math.cos(a), *(float(v) for v in k / np.linalg.norm(k) * math.sin(a)))
 
 
 def dinamica_de(ficha: dict, componente: str) -> Dinamica | None:
     """La de la ficha de ese componente, o None si no la trae. A medias no vale: lo que faltara iría a cero sin decirlo."""
-    d = ficha["actuador"].get("dinamica")
+    d = ficha["actuator"].get("dynamics")
     if d is None:
         return None
     v = {}
     for campo in DINAMICA:
         x = d.get(campo) if isinstance(d, dict) else None
-        v[campo] = x.get("valor") if isinstance(x, dict) else None
+        v[campo] = x.get("value") if isinstance(x, dict) else None
         if not (K.numero(v[campo]) and v[campo] > 0):
-            raise Fallo("ficha_invalida", f"La ficha de {componente} trae `actuador.dinamica`, y en ella {campo} no es un número "
-                                          "mayor que cero. Complétala o quita el bloque entero.")
-    return Dinamica(v["inercia_rotor_kgm2"], v["rozamiento_seco_nm"],
-                    v["kt_nm_a"] ** 2 / v["resistencia_ohm"] + v["rozamiento_viscoso_nms_rad"], v["error_a_par_maximo_grados"])
+            raise Fallo("invalid_datasheet", f"The datasheet of {componente} has `actuator.dynamics`, and in it {campo} "
+                                          "is not a number greater than zero. Complete it or remove the whole block.")
+    return Dinamica(v["rotor_inertia_kgm2"], v["dry_friction_nm"],
+                    v["kt_nm_a"] ** 2 / v["resistance_ohm"] + v["viscous_friction_nms_rad"], v["error_at_max_torque_deg"])
 
 
 def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
@@ -164,20 +164,20 @@ def describir(L, masas: list, mallas: dict, giro: dict | None) -> Robot:
     cuerpos = {}
     for cu in L.cuerpos.values():
         junta = None if cu.junta is None else Junta(cu.junta["id"], *MO.eje_y_limites(cu.junta),
-                                                    L.bloqueos[cu.junta["id"]]["par"],
-                                                    dinamica_de(L.fichas[cu.junta["actuador"]], cu.junta["actuador"]))
+                                                    L.bloqueos[cu.junta["id"]]["torque"],
+                                                    dinamica_de(L.fichas[cu.junta["actuator"]], cu.junta["actuator"]))
         cuerpos[cu.nombre] = Cuerpo(cu.nombre, cu.padre, junta, MO.inercia(por_cuerpo[cu.nombre]))
     formas = list(_formas(L))
     for cuerpo, forma in [*formas, *_cargas(masas, [f.nombre for _, f in formas])]:
         cuerpos[cuerpo].formas.append(forma)
     if giro is not None:                                           # sin giro, ni un bit distinto de los de `simula`
         _girar(cuerpos, giro)
-    return Robot(L.c["nombre"], MO.G0 * np.asarray(ABAJO), cuerpos, mallas, giro)
+    return Robot(L.c["name"], MO.G0 * np.asarray(ABAJO), cuerpos, mallas, giro)
 
 
 def _girar(cuerpos: dict, giro: dict):
     """Gira alrededor del origen todo lo de los cuerpos. Las mallas ya lo están (`mallas.hacer`)."""
-    R, q = M.rotacion({"giro": giro}), giro_de({"giro": giro})
+    R, q = M.rotacion({"rotation": giro}), giro_de({"rotation": giro})
     for cu in cuerpos.values():
         kg, centro, i = cu.inercia
         cu.inercia = (kg, R @ centro, R @ i @ R.T)
@@ -186,55 +186,55 @@ def _girar(cuerpos: dict, giro: dict):
         for f in cu.formas:
             if f.malla is None:
                 f.centro = R @ f.centro
-                if f.tipo != "esfera":
+                if f.tipo != "sphere":
                     f.giro = _por(q, f.giro)
 
 
 def _formas(L):
     """(cuerpo, Forma) de cada pieza, componente y tornillo, en el orden del conjunto."""
-    for p in L.c["piezas"]:
-        yield L.cuerpo(p["id"]), Forma(p["id"], "malla", "pieza", True, np.zeros(3), (1.0, 0.0, 0.0, 0.0),
+    for p in L.c["parts"]:
+        yield L.cuerpo(p["id"]), Forma(p["id"], "mesh", "part", True, np.zeros(3), (1.0, 0.0, 0.0, 0.0),
                                        malla=p["id"])
-    for comp in L.c.get("componentes", []):
-        for i, f in enumerate(L.fichas[comp["id"]]["formas"]):
-            nodo = f"{comp['id']}.{f['parte']}"
-            yield L.cuerpo(nodo), _de_ficha(f"{nodo}.{i}", f, comp["colocacion"])
-    for u in L.c.get("uniones", []):
-        d, largo = K.designacion(u["tornillo"]["designacion"])
+    for comp in L.c.get("components", []):
+        for i, f in enumerate(L.fichas[comp["id"]]["shapes"]):
+            nodo = f"{comp['id']}.{f['component_part']}"
+            yield L.cuerpo(nodo), _de_ficha(f"{nodo}.{i}", f, comp["placement"])
+    for u in L.c.get("connections", []):
+        d, largo = K.designacion(u["screw"]["designation"])
         _, cabeza_d, cabeza_h = E._cabeza(u, d)
-        p, e = np.asarray(u["posicion_mm"], dtype=float), np.asarray(u["eje"], dtype=float)
+        p, e = np.asarray(u["position_mm"], dtype=float), np.asarray(u["axis"], dtype=float)
         e = e / np.linalg.norm(e)
-        yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.vastago", "tornillo", False, p, e, d / 2, largo)
+        yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.shank", "screw", False, p, e, d / 2, largo)
         if cabeza_d is not None:                                   # la avellanada no se modela (encaja)
-            yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.cabeza", "tornillo", False, p, -e, cabeza_d / 2, cabeza_h)
+            yield L.cuerpo(u["id"]), _cilindro(f"{u['id']}.head", "screw", False, p, -e, cabeza_d / 2, cabeza_h)
 
 
 def _cargas(masas: list, nombres: list):
-    """(cuerpo, Forma) de cada carga: `carga.<id>`, con un número detrás si ese nombre ya está cogido (`nombres`, los de las
+    """(cuerpo, Forma) de cada carga: `payload.<id>`, con un número detrás si ese nombre ya está cogido (`nombres`, los de las
     demás formas). Al id de una carga el conjunto no le pide que sea único."""
     cogidos = {*nombres, *(n + CHOQUE for n in nombres)}
     for m in masas:
-        if m.tipo == "carga":
-            nombre, n = f"carga.{m.id}", 1
+        if m.tipo == "payload":
+            nombre, n = f"payload.{m.id}", 1
             while nombre in cogidos:
                 n += 1
-                nombre = f"carga.{m.id}.{n}"
+                nombre = f"payload.{m.id}.{n}"
             cogidos.add(nombre)
-            yield m.cuerpo, Forma(nombre, "esfera", "carga", False, m.centro_mm / 1000, (1.0, 0.0, 0.0, 0.0),
+            yield m.cuerpo, Forma(nombre, "sphere", "payload", False, m.centro_mm / 1000, (1.0, 0.0, 0.0, 0.0),
                                   (CARGA_R_MM / 1000,))
 
 
 def _de_ficha(nombre: str, f: dict, colocacion: dict) -> Forma:
-    if f["tipo"] == "caja":
+    if f["type"] == "box":
         a, b = np.asarray(f["min"], dtype=float), np.asarray(f["max"], dtype=float)
-        return Forma(nombre, "caja", "componente", True, M.colocar_punto(colocacion, (a + b) / 2) / 1000,
+        return Forma(nombre, "box", "component", True, M.colocar_punto(colocacion, (a + b) / 2) / 1000,
                      giro_de(colocacion), tuple((b - a) / 2000))
-    return _cilindro(nombre, "componente", True, M.colocar_punto(colocacion, f["centro"]),
-                     M.rotacion(colocacion) @ np.asarray(f["eje"], dtype=float), f["radio"], f["largo"])
+    return _cilindro(nombre, "component", True, M.colocar_punto(colocacion, f["center"]),
+                     M.rotacion(colocacion) @ np.asarray(f["axis"], dtype=float), f["radius"], f["length"])
 
 
 def _cilindro(nombre: str, de: str, choca: bool, desde, eje, radio: float, largo: float) -> Forma:
     """El cilindro que va de `desde` (mm, el centro de su tapa) a lo largo de `eje`."""
     e = np.asarray(eje, dtype=float) / np.linalg.norm(eje)
-    return Forma(nombre, "cilindro", de, choca, (np.asarray(desde, dtype=float) + e * largo / 2) / 1000,
+    return Forma(nombre, "cylinder", de, choca, (np.asarray(desde, dtype=float) + e * largo / 2) / 1000,
                  giro_entre((0, 0, 1), e), (radio / 1000, largo / 2000))

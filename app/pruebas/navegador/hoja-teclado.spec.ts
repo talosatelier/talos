@@ -16,7 +16,7 @@ test('Esc con la hoja abierta solo cierra la hoja aunque el foco esté en un tex
   await abrirLista(page)
   await page.getByLabel('Piezas del conjunto').locator('[data-cuerpo="tapa"]').click()
   await expect.poll(() => elegido(page)).toBe('tapa')
-  await columna(page).locator('button[data-orden="encaja"]').first().click()
+  await columna(page).locator('button[data-orden="fits"]').first().click()
   await expect(columna(page).locator('[data-recibo-abierto]')).toBeVisible()
   await page.keyboard.press('Control+,')
   await expect(hoja(page)).toBeVisible()

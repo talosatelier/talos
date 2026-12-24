@@ -56,7 +56,7 @@ export function crearPegaExportar(o: OpcionesPegaExportar = {}): PegaExportar {
       hacer: (x) => {
         p.pedidas.push(x)
         if (o.niega !== undefined) return Promise.resolve(o.niega)
-        p.poner({ estado: { ...x, fase: 'leyendo', hecho: 0, total: 5 } })
+        p.poner({ estado: { ...x, fase: 'reading', hecho: 0, total: 5 } })
         return Promise.resolve({ ok: true })
       },
       cancelar: () => {

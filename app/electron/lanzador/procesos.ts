@@ -171,7 +171,7 @@ export function apartarCopia(ruta: string): string | null {
     copyFileSync(ruta, `${dirname(ruta)}/${copia}`, constants.COPYFILE_EXCL)
     return copia
   } catch (e) {
-    console.error('lanzador: no se pudo apartar una copia de', ruta, e)
+    console.error('launcher: a copy could not be set aside of', ruta, e)
     return null
   }
 }

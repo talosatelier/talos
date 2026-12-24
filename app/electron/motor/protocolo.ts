@@ -1,4 +1,4 @@
-// `talos-motor/1` (contracts/ventana/MOTOR.md §3): lo que el lanzador manda al motor y lo que el motor le contesta, una línea
+// `talos-motor/1` (contracts/app/MOTOR.md §3): lo que el lanzador manda al motor y lo que el motor le contesta, una línea
 // JSON por mensaje. Aquí solo la forma y su comprobación; sin efectos (las carpetas de programas del encierro se miran en el
 // disco, sin cambiarlo). Lo que no cuadra se rechaza entero (`mensaje_no_valido`): el motor no adivina. Los campos que no conoce
 // se ignoran (el lanzador puede ir por delante).
@@ -201,10 +201,10 @@ export function leerEntrada(linea: string): { ok: true; m: Entrada } | { ok: fal
   try {
     v = JSON.parse(linea)
   } catch {
-    return { ok: false, error: 'no es JSON' }
+    return { ok: false, error: 'it is not JSON' }
   }
   const m = objeto(v)
-  if (!m) return { ok: false, error: 'no es un objeto' }
+  if (!m) return { ok: false, error: 'it is not an object' }
   try {
     switch (m.tipo) {
       case 'empezar': return { ok: true, m: leerEmpezar(m) }
@@ -221,8 +221,8 @@ export function leerEntrada(linea: string): { ok: true; m: Entrada } | { ok: fal
           return { ruta: o.ruta, tipo: o.tipo as FotoMensaje['tipo'], comentario }
         })
         const total = Buffer.byteLength(m.texto) + leidas.reduce((s, f) => s + Buffer.byteLength(f.comentario), 0)
-        exigir(total <= LIMITES.textoMensaje, 'texto (pasa de 200 KiB)')
-        exigir(m.texto.trim() !== '' || leidas.length > 0, 'texto vacío')
+        exigir(total <= LIMITES.textoMensaje, 'texto (over 200 KiB)')
+        exigir(m.texto.trim() !== '' || leidas.length > 0, 'texto (empty)')
         return { ok: true, m: { tipo: 'mensaje', texto: m.texto, fotos: leidas } }
       }
       case 'permiso': {
@@ -234,7 +234,7 @@ export function leerEntrada(linea: string): { ok: true; m: Entrada } | { ok: fal
       }
       case 'parar': return { ok: true, m: { tipo: 'parar' } }
       case 'salir': return { ok: true, m: { tipo: 'salir' } }
-      default: return { ok: false, error: 'tipo desconocido' }
+      default: return { ok: false, error: 'unknown tipo' }
     }
   } catch (e) {
     if (e instanceof NoVale) return { ok: false, error: e.message }

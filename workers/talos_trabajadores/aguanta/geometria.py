@@ -103,9 +103,9 @@ class _Aristas:
 
 
 def _aristas_de_la_malla(m) -> _Aristas:
-    if "talos_aristas" not in m.metadata:
-        m.metadata["talos_aristas"] = _Aristas(m)
-    return m.metadata["talos_aristas"]
+    if "talos_edges" not in m.metadata:
+        m.metadata["talos_edges"] = _Aristas(m)
+    return m.metadata["talos_edges"]
 
 
 def _poligonos(anillos: list, mano: float) -> list:

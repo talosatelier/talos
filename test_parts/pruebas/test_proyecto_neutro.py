@@ -48,8 +48,8 @@ class ProyectoNeutro(unittest.TestCase):
         cls.tmp = Path(cls._tmp.name)
         cls.salida_orden = cls.tmp / "orden.3mf"
         cls.r_orden = subprocess.run(
-            [sys.executable, str(GUION), "--appimage", appimage(), "--salida", str(cls.salida_orden),
-             "--trabajo", str(cls.tmp / "trabajo_orden")],
+            [sys.executable, str(GUION), "--appimage", appimage(), "--output", str(cls.salida_orden),
+             "--work-dir", str(cls.tmp / "trabajo_orden")],
             capture_output=True, text=True, timeout=600)
         cls.salida_funcion = cls.tmp / "funcion.3mf"
         cls.res_funcion = proyecto_neutro.generar(None, cls.salida_funcion, trabajo=str(cls.tmp / "trabajo_funcion"))
@@ -62,7 +62,7 @@ class ProyectoNeutro(unittest.TestCase):
         self.assertEqual(self.r_orden.returncode, 0, self.r_orden.stderr[-2000:])
         res = json.loads(self.r_orden.stdout)
         self.assertTrue(res["ok"])
-        self.assertEqual(Path(res["salida"]), self.salida_orden.resolve())
+        self.assertEqual(Path(res["output"]), self.salida_orden.resolve())
 
     def test_dos_pasadas_dan_el_mismo_sha256(self):
         res = json.loads(self.r_orden.stdout)
@@ -71,7 +71,7 @@ class ProyectoNeutro(unittest.TestCase):
 
     def test_con_bambu_02_08_02_61_el_neutro_por_defecto_es_el_del_experimento(self):
         if self.res_funcion["bambu_studio"] != "02.08.02.61":
-            self.skipTest(f"Bambu Studio {self.res_funcion['bambu_studio']}: el sha de referencia es de 02.08.02.61")
+            self.skipTest(f"Bambu Studio {self.res_funcion['bambu_studio']}: the reference sha is from 02.08.02.61")
         self.assertTrue(self.res_funcion["sha256"].startswith(SHA_X1C_02_08_02_61), self.res_funcion["sha256"])
 
     def test_el_zip_no_trae_ningun_png(self):
@@ -81,10 +81,10 @@ class ProyectoNeutro(unittest.TestCase):
         self.assertEqual([n for n in nombres if n.lower().endswith(".png")], [])
 
     def test_el_objeto_se_llama_probeta(self):
-        self.assertEqual(self.res_funcion["objeto"], "probeta")
+        self.assertEqual(self.res_funcion["object"], "test_part")
         with zipfile.ZipFile(self.salida_funcion) as z:
             ms = z.read("Metadata/model_settings.config").decode("utf-8")
-        self.assertIn('<metadata key="name" value="probeta"', ms)
+        self.assertIn('<metadata key="name" value="test_part"', ms)
         self.assertEqual(ms.count("<object id="), 1)
 
     def test_las_carpetas_de_trabajo_se_borran_y_no_queda_ningun_proceso_vivo(self):
@@ -94,11 +94,11 @@ class ProyectoNeutro(unittest.TestCase):
 
     def test_un_perfil_inexistente_sale_con_2_y_mensaje_llano(self):
         r = subprocess.run(
-            [sys.executable, str(GUION), "--appimage", appimage(), "--salida", str(self.tmp / "no.3mf"),
-             "--impresora", "Impresora que no existe", "--trabajo", str(self.tmp / "trabajo_malo")],
+            [sys.executable, str(GUION), "--appimage", appimage(), "--output", str(self.tmp / "no.3mf"),
+             "--printer", "Impresora que no existe", "--work-dir", str(self.tmp / "trabajo_malo")],
             capture_output=True, text=True, timeout=600)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no hay perfil de serie", r.stderr)
+        self.assertIn("there is no default", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse((self.tmp / "no.3mf").exists())
 
@@ -111,20 +111,20 @@ class SinBambu(unittest.TestCase):
     def test_sin_appimage_la_orden_sale_con_2_y_dice_que_falta(self):
         env = {k: v for k, v in os.environ.items() if k != "BAMBU_APPIMAGE"}
         with tempfile.TemporaryDirectory() as d:
-            r = subprocess.run([sys.executable, str(GUION), "--salida", str(Path(d) / "x.3mf"),
-                                "--trabajo", str(Path(d) / "t")], capture_output=True, text=True, env=env,
+            r = subprocess.run([sys.executable, str(GUION), "--output", str(Path(d) / "x.3mf"),
+                                "--work-dir", str(Path(d) / "t")], capture_output=True, text=True, env=env,
                                timeout=60)
         self.assertEqual(r.returncode, 2)
         self.assertIn("BAMBU_APPIMAGE", r.stderr)
 
     def test_cero_filamentos_sale_con_2_y_mensaje_llano_sin_lanzar_nada(self):
         with tempfile.TemporaryDirectory() as d:
-            r = subprocess.run([sys.executable, str(GUION), "--salida", str(Path(d) / "x.3mf"), "--filamentos", "0",
+            r = subprocess.run([sys.executable, str(GUION), "--output", str(Path(d) / "x.3mf"), "--filaments", "0",
                                 "--appimage", str(Path(d) / "no_hace_falta")], capture_output=True, text=True,
                                timeout=60)
             self.assertEqual(os.listdir(d), [])
         self.assertEqual(r.returncode, 2)
-        self.assertIn("--filamentos tiene que ser 1 o más", r.stderr)
+        self.assertIn("--filaments has to be 1 or more", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 
 

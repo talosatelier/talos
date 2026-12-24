@@ -11,7 +11,7 @@ import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { dialogoDevuelve, esperarProyecto } from './ayuda-espacio.ts'
 import { esperarDibujo, expect, lanzarApp, PEGA, RAIZ, test, vivo } from './ayuda.ts'
 
-const CAPTURAS = process.env.TALOS_CAPTURAS
+const CAPTURAS = process.env.TALOS_SCREENSHOTS
 const captura = async (v: Page, nombre: string) => { if (CAPTURAS) { await v.waitForTimeout(400); await v.screenshot({ path: join(CAPTURAS, `${nombre}.png`) }) } }
 const caja = (v: Page) => v.getByLabel('Escribir al agente', { exact: true })
 const pids = (app: ElectronApplication) => app.evaluate(() => (globalThis as any).__talosAgentes.pids() as number[])
@@ -44,10 +44,10 @@ function equipo(carpeta: string, conf: Record<string, unknown> = {}, o: { sinCue
   }
   if (!o.sinCuenta) ponerCuenta()
   const env = {
-    HOME: home, TMPDIR: join(carpeta, 't'), XDG_STATE_HOME: join(home, 'estado-xdg'), TALOS_MOTOR_BIN: guion('motor', 'motor-pega.mjs', '--pega-config', join(carpeta, 'pega.json')),
-    TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: guion('talos-mcp', 'talos-mcp-pega.mjs'), TALOS_AGENTES_DATOS: datos, TALOS_VENTANA_DATOS: join(carpeta, 'datos-ventana'),
+    HOME: home, TMPDIR: join(carpeta, 't'), XDG_STATE_HOME: join(home, 'estado-xdg'), TALOS_ENGINE_BIN: guion('motor', 'motor-pega.mjs', '--pega-config', join(carpeta, 'pega.json')),
+    TALOS_BWRAP_BIN: bwrap, TALOS_MCP_BIN: guion('talos-mcp', 'talos-mcp-pega.mjs'), TALOS_AGENTS_DATA: datos, TALOS_APP_DATA: join(carpeta, 'datos-ventana'),
   }
-  return { env, home, configurar, registro, ponerCuenta, abrir: (args: string[] = []) => lanzarApp(['--servidor', PEGA, ...args], env) }
+  return { env, home, configurar, registro, ponerCuenta, abrir: (args: string[] = []) => lanzarApp(['--server', PEGA, ...args], env) }
 }
 
 /** La pregunta del cierre, contestada por la prueba; devuelve lo que se ha preguntado. */
@@ -64,7 +64,7 @@ test('un encargo con tres fotos comentadas y tres notas mientras trabaja: todo l
   test.setTimeout(240_000)
   const { proyecto, estado } = crearProyecto(join(carpeta, 'hecho'), 'completo')
   const eq = equipo(carpeta)
-  const args = ['--proyecto', proyecto, '--estado', estado]
+  const args = ['--project', proyecto, '--state', estado]
   const recibidos = () => readFileSync(eq.registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.bloques || x.texto !== undefined) as { pid: number; texto?: string; bloques?: { texto?: string; imagen?: string; huella?: string }[] }[]
   const huella = (f: string) => createHash('sha256').update(readFileSync(join(proyecto, f))).digest('hex')
   let r = await eq.abrir(args)
@@ -100,15 +100,15 @@ test('un encargo con tres fotos comentadas y tres notas mientras trabaja: todo l
     await expect.poll(() => recibidos().some((x) => x.bloques), { timeout: 15_000 }).toBe(true)
     const primero = recibidos().find((x) => x.bloques)!
     expect(primero.bloques).toHaveLength(7)
-    const [carpetaFotos] = readdirSync(join(proyecto, 'encargo')).filter((x) => x.startsWith('fotos-'))
+    const [carpetaFotos] = readdirSync(join(proyecto, 'brief')).filter((x) => x.startsWith('photos-'))
     for (const [i, t] of dichos.entries()) {
-      const f = `encargo/${carpetaFotos}/foto-${i + 1}.png`
+      const f = `brief/${carpetaFotos}/foto-${i + 1}.png`
       expect(primero.bloques![i * 2]!.texto).toContain(f)
       expect(primero.bloques![i * 2]!.texto).toContain(t)
       expect(primero.bloques![i * 2 + 1]!.huella).toBe(huella(f))
     }
     expect(primero.bloques![6]!.texto).toContain('Un soporte como estos')
-    expect(readFileSync(join(proyecto, 'encargo', carpetaFotos!, 'comentarios.txt'), 'utf8')).toContain('El hueco, más ancho')
+    expect(readFileSync(join(proyecto, 'brief', carpetaFotos!, 'comments.txt'), 'utf8')).toContain('El hueco, más ancho')
 
     // Tres notas con él trabajando, mirando una pieza.
     const [pid] = await pids(r.app)
@@ -155,8 +155,8 @@ test('un encargo con tres fotos comentadas y tres notas mientras trabaja: todo l
     await expect(mias.nth(1)).toContainText('El hueco, más ancho')
     await expect(v.locator('[data-foto-mandada="bien"]').first()).toBeVisible({ timeout: 30_000 })
     // Otra foto puesta en su sitio: no se enseña como si fuera la suya.
-    writeFileSync(join(proyecto, `encargo/${carpetaFotos}/foto-1.png`), Buffer.from(png(20, 20, [0, 0, 0])))
-    rmSync(join(proyecto, `encargo/${carpetaFotos}/foto-2.png`))
+    writeFileSync(join(proyecto, `brief/${carpetaFotos}/foto-1.png`), Buffer.from(png(20, 20, [0, 0, 0])))
+    rmSync(join(proyecto, `brief/${carpetaFotos}/foto-2.png`))
     await v.keyboard.press('Escape')
     await v.locator('[data-hace="abrir-conversacion"]').click()
     await expect(mias.nth(0)).toContainText('Ha cambiado desde que la mandaste', { timeout: 30_000 })
@@ -176,8 +176,8 @@ test('de cero a una pieza con sus pruebas: carpeta vacía, encargo, permisos, vi
   const eq = equipo(carpeta, {
     entradas: {
       guion: { herramienta: 'escribir', entrada: { ruta: join(mia, 'cad.py'), contenido: 'import cadquery\n' } },
-      pieza: { herramienta: 'terminal', entrada: { orden: 'python3 cad.py', descripcion: 'Saca la pieza y su conjunto' }, copia: ['banco.json', 'fichas', 'piezas'].map((x) => [join(hecho.proyecto, x), x]) },
-      pruebas: { herramienta: 'terminal', entrada: { orden: 'talos lanzar peticion.json', descripcion: 'Pasa las pruebas' }, copia: [[join(hecho.proyecto, 'recibos', 'banco'), 'recibos/banco']] },
+      pieza: { herramienta: 'terminal', entrada: { orden: 'python3 cad.py', descripcion: 'Saca la pieza y su conjunto' }, copia: ['banco.json', 'datasheets', 'parts'].map((x) => [join(hecho.proyecto, x), x]) },
+      pruebas: { herramienta: 'terminal', entrada: { orden: 'talos submit request.json', descripcion: 'Pasa las pruebas' }, copia: [[join(hecho.proyecto, 'receipts', 'banco'), 'receipts/banco']] },
     },
   })
   let r = await eq.abrir()
@@ -208,7 +208,7 @@ test('de cero a una pieza con sus pruebas: carpeta vacía, encargo, permisos, vi
     await expect(caja(v)).toHaveValue('', { timeout: 60_000 })
 
     const permiso = v.locator('[data-permiso]')
-    for (const [que, fichero] of [['cad.py', 'cad.py'], ['python3 cad.py', 'banco.json'], ['talos lanzar', 'recibos/banco/encaja.json']] as const) {
+    for (const [que, fichero] of [['cad.py', 'cad.py'], ['python3 cad.py', 'banco.json'], ['talos submit', 'receipts/banco/fits.json']] as const) {
       await expect(permiso).toContainText(que, { timeout: 30_000 })
       expect(existsSync(join(mia, fichero)), `${fichero} antes del sí`).toBe(false)
       if (que === 'python3 cad.py') await captura(v, 'permiso')
@@ -218,10 +218,10 @@ test('de cero a una pieza con sus pruebas: carpeta vacía, encargo, permisos, vi
     }
     // El proyecto quedó preparado.
     expect(existsSync(join(mia, '.claude/skills/talos/SKILL.md'))).toBe(true)
-    expect(readFileSync(join(mia, 'PROYECTO.md'), 'utf8')).toBe(readFileSync(join(RAIZ, '..', 'skill', 'plantilla', 'PROYECTO.md'), 'utf8'))
+    expect(readFileSync(join(mia, 'PROJECT.md'), 'utf8')).toBe(readFileSync(join(RAIZ, '..', 'skill', 'template', 'PROJECT.md'), 'utf8'))
     // La pieza y las pruebas salen solas.
     await expect(v.getByLabel('Piezas del conjunto')).toBeVisible({ timeout: 60_000 })
-    await expect(v.locator('button[data-orden="encaja"]').first()).toBeVisible({ timeout: 60_000 })
+    await expect(v.locator('button[data-orden="fits"]').first()).toBeVisible({ timeout: 60_000 })
     const fila = v.locator('[data-agente]')
     await expect(fila).toContainText('espera tu mensaje')
     await captura(v, 'pieza_y_pruebas')
@@ -286,7 +286,7 @@ test('lo que falta se dice antes de escribir, con su arreglo, y al arreglarlo se
   const guardado = readFileSync(bwrap)
   rmSync(bwrap)
   const antes = foto({ proyecto })
-  const { app, ventana: v } = await eq.abrir(['--proyecto', proyecto, '--estado', estado])
+  const { app, ventana: v } = await eq.abrir(['--project', proyecto, '--state', estado])
   try {
     const problema = v.locator('[data-problema-de-la-cuenta]')
     const volver = () => v.evaluate(() => { window.dispatchEvent(new Event('focus')) })
@@ -317,7 +317,7 @@ test('lo que falta se dice antes de escribir, con su arreglo, y al arreglarlo se
     // «Nuevo agente» no es un encargo: no pone la plantilla en el proyecto. Con el motor, solo la habilidad de TALOS en
     // `.claude/skills/talos/`, para que pueda leer sus etapas (D-268).
     const nuevos = [...foto({ proyecto }).keys()].filter((k) => !antes.has(k))
-    expect(nuevos.filter((k) => !/^proyecto\/\.claude(\/skills(\/talos(\/.*)?)?)?$/.test(k) && /skills|PROYECTO|etapas/.test(k))).toEqual([])
+    expect(nuevos.filter((k) => !/^proyecto\/\.claude(\/skills(\/talos(\/.*)?)?)?$/.test(k) && /skills|PROJECT|stages/.test(k))).toEqual([])
     expect(nuevos, 'la habilidad de TALOS, en el proyecto (D-268)').toContain('proyecto/.claude/skills/talos/SKILL.md')
   } finally {
     await app.close()

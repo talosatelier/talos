@@ -47,7 +47,7 @@ impl Registro {
             Err(envenenado) => envenenado.into_inner(),
         };
         if let Err(e) = fichero.write_all(texto.as_bytes()).and_then(|()| fichero.flush()) {
-            eprintln!("tarea-larga: no se pudo anotar «{hecho}» en el registro: {e}");
+            eprintln!("tarea-larga: could not write «{hecho}» to the log: {e}");
         }
     }
 }

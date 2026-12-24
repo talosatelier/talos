@@ -1,0 +1,165 @@
+{
+  "schema": "command.schema.json",
+  "what_it_is": "Casos del esquema de la declaración de una orden. Mismo formato que receipt.json.",
+  "base": {
+    "format": "talos-command/1",
+    "name": "operacion_falsa",
+    "version": "0.1.0",
+    "description": "Operación de pruebas del núcleo: tarda, falla o se cae a propósito.",
+    "flags": {
+      "read_only": true,
+      "idempotent": true,
+      "long_running": true
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "data": {
+      "type": "object"
+    },
+    "codes": [
+      {
+        "code": "done",
+        "verdict": "passes",
+        "sentence": "Hecho en {seconds} s."
+      },
+      {
+        "code": "falla_simulada",
+        "verdict": "fails",
+        "sentence": "Falla a propósito."
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "base",
+      "valido": true
+    },
+    {
+      "name": "código retirado y nombres antiguos",
+      "valido": true,
+      "poner": {
+        "/codes/1/retired": true,
+        "/replaces": [
+          "falsa"
+        ],
+        "/codes/0/what_would_work": "Nada."
+      }
+    },
+    {
+      "name": "sin códigos",
+      "valido": false,
+      "poner": {
+        "/codes": []
+      }
+    },
+    {
+      "name": "código con veredicto inventado",
+      "valido": false,
+      "poner": {
+        "/codes/0/verdict": "casi"
+      }
+    },
+    {
+      "name": "código sin frase",
+      "valido": false,
+      "remove": [
+        "/codes/0/sentence"
+      ]
+    },
+    {
+      "name": "falta una marca",
+      "valido": false,
+      "remove": [
+        "/flags/long_running"
+      ]
+    },
+    {
+      "name": "marca sin declarar",
+      "valido": false,
+      "poner": {
+        "/flags/rapida": true
+      }
+    },
+    {
+      "name": "descripción de más de 400 caracteres",
+      "valido": false,
+      "poner": {
+        "/description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    },
+    {
+      "name": "nombre con guiones",
+      "valido": false,
+      "poner": {
+        "/name": "operacion-falsa"
+      }
+    },
+    {
+      "name": "formato ajeno",
+      "valido": false,
+      "poner": {
+        "/format": "talos-receipt/1"
+      }
+    },
+    {
+      "name": "campo sin declarar",
+      "valido": false,
+      "poner": {
+        "/autor": "x"
+      }
+    },
+    {
+      "name": "campo fichero de primer nivel",
+      "valido": true,
+      "poner": {
+        "/input/properties/part": {
+          "type": "string",
+          "x-role": "part"
+        }
+      }
+    },
+    {
+      "name": "entrada abierta (D-032)",
+      "valido": false,
+      "poner": {
+        "/input/additionalProperties": true
+      }
+    },
+    {
+      "name": "entrada sin additionalProperties (D-032)",
+      "valido": false,
+      "remove": [
+        "/input/additionalProperties"
+      ]
+    },
+    {
+      "name": "entrada sin properties",
+      "valido": false,
+      "remove": [
+        "/input/properties"
+      ]
+    },
+    {
+      "name": "campo del adaptador en la entrada (D-028)",
+      "valido": false,
+      "poner": {
+        "/input/properties/base_folder": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "name": "papel que no cumple el patrón",
+      "valido": false,
+      "poner": {
+        "/input/properties/part": {
+          "type": "string",
+          "x-role": "Pieza"
+        }
+      }
+    }
+  ]
+}

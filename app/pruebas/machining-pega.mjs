@@ -18,11 +18,11 @@ const note = (x) => { if (process.env.PEGA_REGISTRO) appendFileSync(process.env.
 
 // The window also asks the other two programs on loading: here there are none.
 if (module === 'talos_trabajadores.generar') {
-  say({ tipos: [{ tipo: 'elementos_finitos', se_puede: false, motivo: 'Aquí solo se mecaniza.' }] })
+  say({ types: [{ type: 'finite_elements', possible: false, reason: 'Aquí solo se mecaniza.' }] })
   process.exit(0)
 }
 if (module === 'talos_trabajadores.exportar') {
-  say({ formatos: [{ formato: 'mjcf', se_puede: false, motivo: 'Aquí solo se mecaniza.' }] })
+  say({ formats: [{ format: 'mjcf', possible: false, reason: 'Aquí solo se mecaniza.' }] })
   process.exit(0)
 }
 note({ order, args: rest })
@@ -32,7 +32,7 @@ if (how === 'no_module') {
   process.exit(1)
 }
 const bad = (text) => {
-  say({ fallo: { codigo: 'peticion_mala', texto: text } })
+  say({ failure: { code: 'bad_request', text } })
   process.exit(2)
 }
 const value = (name) => rest.find((x) => x.startsWith(`${name}=`))?.slice(name.length + 1) ?? (rest.includes(name) ? rest[rest.indexOf(name) + 1] : null)
@@ -47,36 +47,36 @@ function leave(folder, files) {
   renameSync(half, folder)
 }
 
-if (order === 'que-se-puede') {
+if (order === 'options') {
   if (how === 'mute') setInterval(() => undefined, 1000)
   else {
     say({ machining: how === 'other' ? { version: 3 } : whatCan() })
     process.exit(0)
   }
-} else if (order === 'importar') {
+} else if (order === 'import') {
   const file = value('--file')
   if (!existsSync(file)) bad('No such file.')
-  const folder = join(value('--proyecto'), 'machining', 'imported')
+  const folder = join(value('--project'), 'machining', 'imported')
   mkdirSync(folder, { recursive: true })
   copyFileSync(file, join(folder, basename(file)))
-  say({ hecho: { id: basename(file) } })
+  say({ done: { id: basename(file) } })
   process.exit(0)
-} else if (order === 'hacer') {
+} else if (order === 'make') {
   let request
   try {
     request = JSON.parse(value('--request'))
   } catch {
     bad('The request is not JSON.')
   }
-  const project = value('--proyecto')
+  const project = value('--project')
   const looking = request.do === 'inspect'
   if (how === 'deaf') process.on('SIGTERM', () => undefined)
   const phases = looking ? ['reading', 'features'] : ['reading', 'features', 'planning', 'toolpaths', 'simulating', 'second_opinion', 'writing', 'saving']
-  const phase = (i) => say({ fase: phases[i], hecho: i, total: phases.length })
+  const phase = (i) => say({ phase: phases[i], done: i, total: phases.length })
   phase(0)
   if (how === 'garbage') {
     say('Traceback: this is not JSON')
-    say({ fase: { a: 1 }, hecho: -3, total: 'many' })
+    say({ phase: { a: 1 }, done: -3, total: 'many' })
     process.stderr.write('it broke inside\n')
     process.exit(7)
   }
@@ -91,24 +91,25 @@ if (order === 'que-se-puede') {
     if (how === 'fails') {
       const es = 'No hay ninguna broca de 2,5 mm en tu almacén: los cuatro agujeros se quedan sin hacer.'
       const en = 'There is no 2.5 mm drill in your magazine: the four holes are left undone.'
-      say({ fallo: { codigo: 'no_tool', texto: es, ...(process.env.PEGA_ONLY_SPANISH ? {} : { text: { en, es } }) } })
+      say({ failure: { code: 'no_tool', text: en, ...(process.env.PEGA_ONLY_ENGLISH ? {} : { texts: { en, es } }) } })
       process.exit(1)
     }
     if (how === 'quiet') process.exit(0)
     if (how === 'saving') {
       process.on('SIGTERM', () => undefined)
-      say({ fase: 'saving', hecho: 7, total: 8 })
+      say({ phase: 'saving', done: 7, total: 8 })
       await sleep(400)
     }
     let id = 'preview'
     // A part of the project has its file there: its fingerprint is that of the file.
     const { source, assembly, id: name } = request.part
     const bank = source === 'assembly' && join(project, `${assembly}.json`)
-    const solid = source === 'imported' ? `machining/imported/${name}` : bank && existsSync(bank) ? JSON.parse(readFileSync(bank, 'utf8')).piezas.find((p) => p.id === name).solido : null
+    const solid = source === 'imported' ? `machining/imported/${name}` : bank && existsSync(bank) ? JSON.parse(readFileSync(bank, 'utf8')).parts.find((p) => p.id === name).solid : null
     const sha256 = solid && existsSync(join(project, solid)) ? createHash('sha256').update(readFileSync(join(project, solid))).digest('hex') : shaOf(request.part)
     if (!looking && request.part.sha256 && request.part.sha256 !== sha256) {
       const es = 'La pieza ha cambiado desde que la miraste.'
-      say({ fallo: { codigo: 'part_changed', texto: es, text: { en: 'The part has changed since you looked at it.', es } } })
+      const en = 'The part has changed since you looked at it.'
+      say({ failure: { code: 'part_changed', text: en, texts: { en, es } } })
       process.exit(1)
     }
     if (looking) {
@@ -123,7 +124,7 @@ if (order === 'que-se-puede') {
       mkdirSync(join(project, 'machining'), { recursive: true })
       leave(join(project, 'machining', id), files)
     }
-    say({ hecho: { id: how === 'odd' ? '../..' : id, ...(looking ? {} : { apartada: process.env.PEGA_ASIDE ?? null }) } })
+    say({ done: { id: how === 'odd' ? '../..' : id, ...(looking ? {} : { set_aside: process.env.PEGA_ASIDE ?? null }) } })
     process.exit(0)
   }
 } else bad('The order is missing.')

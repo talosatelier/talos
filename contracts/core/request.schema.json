@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-request/1",
+  "title": "Request that `talos submit` receives",
+  "description": "What the caller sends. The core also rejects (invalid_request) what a schema cannot say: repeated keys at any level, numbers that cannot be represented without loss in double precision (absolute value over 2^53, or a decimal that changes when it goes through f64) and inputs whose symbolic link leaves the base folder. `1`, `1.0` and `1e0` are the same value and the worker receives `1`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "command"],
+  "properties": {
+    "format": { "const": "talos-request/1" },
+    "command": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "inputs": {
+      "description": "Files the command reads. The core copies each one to the job and works out its fingerprint: the id depends on the role and the fingerprint, not on the path. The order matters.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "path"],
+        "properties": {
+          "role": { "type": "string", "minLength": 1 },
+          "path": {
+            "description": "Relative to the folder it is launched from and inside it (D-023): no leading slash, no `~`, no drive or scheme, no backslashes and no `..` components.",
+            "type": "string",
+            "pattern": "^(?!/)(?!~)(?![A-Za-z][A-Za-z0-9+.-]*:)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "description": "Requested thresholds, with their origin. They have to come back in the receipt with the same value, unit and origin. The `core_` prefix is for the limits the core sets.",
+      "type": "object",
+      "propertyNames": { "not": { "pattern": "^core_" } },
+      "additionalProperties": { "$ref": "#/$defs/threshold" }
+    },
+    "parameters": {
+      "description": "What is specific to the command; the core does not look at it (except for the id).",
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "threshold": {
+      "description": "The same threshold as in contracts/receipt.schema.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "origin"],
+      "properties": {
+        "value": {},
+        "unit": { "type": "string" },
+        "origin": {
+          "enum": ["project", "gcode_header", "house_rule", "source", "measured", "proposal", "request", "derived", "tool_decision"]
+        },
+        "origin_detail": { "type": "string" },
+        "rule": { "type": "string" }
+      }
+    }
+  }
+}

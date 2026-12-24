@@ -9,7 +9,8 @@
 import { atributosDeAjustes, DE_FABRICA, idiomaEfectivo, validarAjustes, type Ajustes } from './forma.ts'
 import { esIdioma, idioma, idiomaDelSistema, ponerIdioma, t, type Idioma } from '../idioma/idioma.ts'
 
-export type Respuesta = { ok: boolean; texto: string | null }
+/** `convert`: it is a project from an earlier TALOS, and this id is what a converted copy of it is asked with. */
+export type Respuesta = { ok: boolean; texto: string | null; convert?: string }
 
 /** Lo que el preload de la app da para los ajustes y el espacio de trabajo (ver electron/preload.ts). */
 export interface PuenteAjustes {
@@ -26,6 +27,11 @@ export interface PuenteAjustes {
   nuevoProyecto?: () => Promise<Respuesta>
   cambiarEstado?: () => Promise<Respuesta>
   abrirReciente?: (id: string) => Promise<Respuesta>
+  /** Converts a copy of the project from an earlier TALOS with that id (where, the system dialog asks) and opens it. */
+  convertProject?: (id: string) => Promise<Respuesta>
+  stopConverting?: () => Promise<unknown>
+  /** Whether a copy is being converted: now, and each time it changes. */
+  onConverting?: (f: (converting: unknown) => void) => void
 }
 
 export interface MediaOscura {
@@ -36,6 +42,8 @@ export interface MediaOscura {
 export interface Raiz {
   setAttribute: (k: string, v: string) => void
 }
+
+export interface Aviso { n: number; texto: string; convert?: string }
 
 export interface EstadoAjustes {
   ajustes: Ajustes
@@ -49,7 +57,9 @@ export interface EstadoAjustes {
   /** El idioma del sistema (con la app, el que dice el proceso principal; sin ella, el del navegador). */
   sistemaIdioma: Idioma
   /** El último aviso del espacio de trabajo: el que trajo la página al cargar o uno que llegó después. */
-  avisoEspacio: { n: number; texto: string } | null
+  avisoEspacio: Aviso | null
+  /** A copy of a project from an earlier TALOS is being converted. */
+  converting: boolean
   /** Si la carpeta de cada reciente (por id) sigue en el disco, según lo último que dijo el proceso principal. */
   enDisco: Readonly<Record<string, Reciente['existe']>>
 }
@@ -81,6 +91,7 @@ export class AlmacenAjustes {
       sistemaOscuro: delPrincipal ? (dados!.sistemaOscuro as boolean) : (media?.matches ?? false),
       sistemaIdioma,
       avisoEspacio: leerEspacio(puente?.espacio)?.aviso ?? null,
+      converting: false,
       enDisco: enDiscoPorId(leerEspacio(puente?.espacio)?.recientes ?? []),
     }
     if (typeof puente?.alAviso === 'function') {
@@ -92,6 +103,7 @@ export class AlmacenAjustes {
     if (typeof puente?.alRecientes === 'function') {
       puente.alRecientes((x) => this.cambiarEstado({ enDisco: enDiscoPorId(leerEspacio({ recientes: x })?.recientes ?? []) }))
     }
+    if (typeof puente?.onConverting === 'function') puente.onConverting((x) => this.cambiarEstado({ converting: x === true }))
     if (delPrincipal) puente!.alCambiarSistema!((oscuro) => this.cambiarEstado({ sistemaOscuro: oscuro === true }))
     else {
       media?.addEventListener('change', () => {
@@ -120,6 +132,14 @@ export class AlmacenAjustes {
     this.cambiarEstado({ ajustes: { ...this.estado.ajustes, ...cambio } })
   }
 
+  /** What the app answered, for when whoever asked is no longer there to say it (the sheet was closed): as a notice of its own. */
+  notify(r: Respuesta): void {
+    if (r.ok || typeof r.texto !== 'string') return
+    // Below zero: those of the main process count up from one.
+    const n = Math.min(0, this.estado.avisoEspacio?.n ?? 0, -Date.now()) - 1
+    this.cambiarEstado({ avisoEspacio: { n, texto: r.texto, ...(r.convert ? { convert: r.convert } : {}) } })
+  }
+
   restablecer(): void {
     this.poner({ ...DE_FABRICA })
   }
@@ -135,7 +155,7 @@ export class AlmacenAjustes {
         else this.cambiarEstado({ errorGuardar: (r && typeof r.texto === 'string' ? r.texto : null) ?? t('almacen.noGuardados') })
       } catch (e) {
         // En llano; el detalle, a la consola.
-        console.warn('[talos] guardar los ajustes:', e instanceof Error ? e.message : String(e))
+        console.warn('[talos] saving the settings:', e instanceof Error ? e.message : String(e))
         this.cambiarEstado({ errorGuardar: t('almacen.noContesto') })
       }
     })
@@ -178,7 +198,7 @@ export interface Espacio {
   estado: string | null
   origenEstado: OrigenEstado
   recientes: Reciente[]
-  aviso: { n: number; texto: string } | null
+  aviso: Aviso | null
 }
 
 const ORIGENES = new Set(['dado', 'convencion', 'serie', 'elegido', 'reciente'])
@@ -202,7 +222,7 @@ export function leerEspacio(x: unknown): Espacio | null {
     estado: texto(o.estado),
     origenEstado: typeof o.origenEstado === 'string' && ORIGENES.has(o.origenEstado) ? (o.origenEstado as OrigenEstado) : null,
     recientes,
-    aviso: av && typeof av === 'object' && typeof av.n === 'number' && typeof av.texto === 'string' ? { n: av.n, texto: av.texto } : null,
+    aviso: av && typeof av === 'object' && typeof av.n === 'number' && typeof av.texto === 'string' ? { n: av.n, texto: av.texto, ...(typeof av.convert === 'string' ? { convert: av.convert } : {}) } : null,
   }
 }
 

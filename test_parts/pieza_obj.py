@@ -2,7 +2,7 @@
 """Auxiliar: pieza en OBJ (`pieza.obj`): un tetraedro en texto Wavefront OBJ, bien formado. Ni STL ni STEP: sirve para
 que la orden diga que se exporte a STEP o a STL (decide por la extensión, no por la forma).
 
-Uso: python test_parts/pieza_obj.py --salida DIR"""
+Uso: python test_parts/pieza_obj.py --output DIR"""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ f 2 3 4
 """
 
 FICHA = {
-    "nombre": "pieza_obj",
-    "que_prueba": "Una pieza en un formato que la orden no admite (OBJ).",
-    "cotas": {"vertices": 4, "caras": 4},
-    "caso": "pieza-en-obj",
+    "name": "pieza_obj",
+    "what_it_tests": "A part in a format the command does not accept (OBJ).",
+    "upper_bounds": {"vertices": 4, "faces": 4},
+    "case": "pieza-en-obj",
 }
 
 

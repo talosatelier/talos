@@ -2,7 +2,7 @@
 """Probeta de encaja (rodilla-tornillo-largo): M2x8 en el plato: atraviesa los 3 mm del brazo y entra 5 en el plato, donde el plano
 de ROBOTIS da 3 mm de agujero.
 
-Uso: python test_parts/conjunto_rodilla_tornillo_largo.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_tornillo_largo.py --output DIR"""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ else:
 RODILLA = R.replace(R.SERIE, tornillo_plato="M2x8")
 
 FICHA = {
-    "nombre": "conjunto_rodilla_tornillo_largo",
-    "que_prueba": "Un M2x8 en el plato con el brazo de 3 mm entra 5 mm donde caben 3.",
-    "cotas": {**R.cotas(RODILLA), "tornillo_plato": RODILLA.tornillo_plato, "entra_mm": 5.0, "caben_mm": 3.0},
-    "caso": "rodilla-tornillo-largo",
+    "name": "conjunto_rodilla_tornillo_largo",
+    "what_it_tests": "An M2x8 in the output plate with the 3 mm arm goes in 5 mm where 3 fit.",
+    "upper_bounds": {**R.cotas(RODILLA), "tornillo_plato": RODILLA.tornillo_plato, "goes_in_mm": 5.0, "caben_mm": 3.0},
+    "case": "rodilla-tornillo-largo",
 }
 
 

@@ -18,7 +18,7 @@ WHOLE = {"teeth"}                  # parameters that only take whole numbers
 
 
 def _bad(en: str, es: str) -> PeticionMala:
-    e = PeticionMala("peticion_mala", es)
+    e = PeticionMala("bad_request", en)
     e.text = Text(en, es)
     return e
 
@@ -33,7 +33,7 @@ def _computed() -> dict:
 
 
 def entries() -> list:
-    """What `que-se-puede` says of each part, without loading CadQuery."""
+    """What `options` says of each part, without loading CadQuery."""
     return [{**{k: v for k, v in p.items() if k != "sources"}, "needs": needs(p["id"], {}),
              **_computed().get(p["id"], {"minutes": None, "thumb": {"size": [1, 1], "paths": [], "texts": []}})} for p in PARTS]
 

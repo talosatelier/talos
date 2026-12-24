@@ -31,14 +31,14 @@ export async function piezasDe(s: { url: string; clave: string } | null, conjunt
 
 /** The same, each with its solid as the assembly says it (null if it does not). */
 export async function solidosDe(s: { url: string; clave: string } | null, conjunto: string): Promise<Map<string, string | null> | null> {
-  if (!s) throw new Error('sin servicio')
-  const r = await fetch(`${s.url}/api/v1/conjuntos/${encodeURIComponent(conjunto)}`, { headers: { Authorization: `Bearer ${s.clave}` }, signal: AbortSignal.timeout(20_000) })
+  if (!s) throw new Error('no service')
+  const r = await fetch(`${s.url}/api/v1/assemblies/${encodeURIComponent(conjunto)}`, { headers: { Authorization: `Bearer ${s.clave}` }, signal: AbortSignal.timeout(20_000) })
   if (r.status === 404 || r.status === 400) return null
-  if (!r.ok) throw new Error(`el servicio contestó ${r.status}`)
-  const c = (await r.json()) as { id?: unknown; conjunto?: { piezas?: unknown } }
+  if (!r.ok) throw new Error(`the service replied ${r.status}`)
+  const c = (await r.json()) as { id?: unknown; assembly?: { parts?: unknown } }
   if (c.id !== conjunto) return null
-  const piezas = (Array.isArray(c.conjunto?.piezas) ? c.conjunto.piezas : []) as ({ id?: unknown; solido?: unknown } | null)[]
-  return new Map(piezas.flatMap((p) => (typeof p?.id === 'string' ? [[p.id, typeof p.solido === 'string' ? p.solido : null]] : [])))
+  const parts = (Array.isArray(c.assembly?.parts) ? c.assembly.parts : []) as ({ id?: unknown; solid?: unknown } | null)[]
+  return new Map(parts.flatMap((p) => (typeof p?.id === 'string' ? [[p.id, typeof p.solid === 'string' ? p.solid : null]] : [])))
 }
 
 /** `crear` recibe con qué avisar de cada cambio; `ordenes`, lo que se le puede pedir además de lo de todos. */
@@ -64,14 +64,20 @@ export function registrarPrograma<G extends Programa>(
   for (const [nombre, hacer] of Object.entries(todas)) {
     ipcMain.handle(`${canal}:${nombre}`, (e, ...args: unknown[]) => (o.deLaPagina(e) ? hacer(...args) : no('peticion_mala', tr('resto.sim.soloVentana'))))
   }
-  // Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, si no hace caso en su plazo, SIGKILL) y entonces sale. Convive
-  // con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
-  // siga vivo.
+  cerrarConLaApp(g)
+  return g
+}
+
+/**
+ * Al cerrar, la app espera a que salga lo que se esté haciendo (SIGTERM y, si no hace caso en su plazo, SIGKILL) y entonces sale. Convive
+ * con el `before-quit` de main.ts (los servicios) y con el de otro programa: cada uno corta la salida mientras lo suyo
+ * siga vivo.
+ */
+export function cerrarConLaApp(g: Pick<Programa, 'hayVivos' | 'parar' | 'matar'>): void {
   app.on('before-quit', (e) => {
     if (!g.hayVivos()) return
     e.preventDefault()
     void g.parar().then(() => app.quit())
   })
   process.on('exit', () => g.matar())
-  return g
 }

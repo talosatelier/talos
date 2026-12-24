@@ -61,7 +61,7 @@ class Mutaciones(C.ConCarpeta):
         self.assertEqual(g.count("; LINE_WIDTH: 0.42"), 3)
 
     def test_sin_desplazamiento_ni_pieza_de_referencia_es_un_error_claro(self):
-        with self.assertRaisesRegex(ValueError, "hace falta `desplaza`"):
+        with self.assertRaisesRegex(ValueError, r"`desplaza` \(STL → bed\) or `ref`"):
             MU.soldar(self.f, self.t / "m.3mf", 2, (1, 1), (2, 1))
 
     @C.requiere_corte

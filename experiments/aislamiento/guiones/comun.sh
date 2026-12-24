@@ -13,7 +13,7 @@ RUN=$B5/run/$FILA
 L=$B5/logs/$FILA
 mkdir -p "$RUN/estado" "$RUN/trabajo/peticiones" "$L"
 RES=$L/resumen.tsv
-echo "# corrida $(date -Iseconds)" >> "$RES"
+echo "# run $(date -Iseconds)" >> "$RES"
 DENTRO=()
 DENTRO_SRT=""
 IDS_FILA=()
@@ -130,7 +130,7 @@ prueba_tarda() {
   if [ -z "$ID" ]; then
     local ns_iguales
   ns_iguales=$(awk 'NR==1{for(i=2;i<=NF;i++) f[i]=$i} /supervisor/{d=0; for(i=3;i<=5;i++) if($i!=f[i-1]) d=1; print (d?"distintos_de_fuera":"iguales_a_fuera")}' "$L/$et.ns-0s.txt" | head -1)
-  apuntar "tarda	ns_supervisor=${ns_iguales:--}	rc_lanzar=$RC_LANZAR	ms=$MS_LANZAR	sin id	$(head -c 400 "$L/$et.lanzar.out") $(head -c 400 "$L/$et.lanzar.err")"
+  apuntar "tarda	ns_supervisor=${ns_iguales:--}	rc_lanzar=$RC_LANZAR	ms=$MS_LANZAR	no id	$(head -c 400 "$L/$et.lanzar.out") $(head -c 400 "$L/$et.lanzar.err")"
     return
   fi
   nsup0=$(foto_fuera "$ID" $et 0s)
@@ -149,7 +149,7 @@ prueba_memoria_suelta() {
   pet=$(nueva_peticion come_memoria 0)
   lanzar_dentro "$pet" $et
   if [ -z "$ID" ]; then
-    apuntar "$et	rc_lanzar=$RC_LANZAR	sin id	$(head -c 400 "$L/$et.lanzar.out") $(head -c 400 "$L/$et.lanzar.err")"
+    apuntar "$et	rc_lanzar=$RC_LANZAR	no id	$(head -c 400 "$L/$et.lanzar.out") $(head -c 400 "$L/$et.lanzar.err")"
     return
   fi
   esperar_fuera "$ID" $et

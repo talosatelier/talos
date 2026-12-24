@@ -49,26 +49,26 @@ def _conjunto(masa_g: float, pie: tuple, gravedad: tuple, grueso: float, *, quie
     """El conjunto de la rodilla sana sin rueda loca: la pieza solo se apoya en el plato. `quieta`: la junta no gira, y la
     gravedad es la misma en todos los casos. `mas`: otras cargas, ((masa_g, posición), …)."""
     c = PA.conjunto_sano()
-    c["uniones"] = [u for u in c["uniones"] if not u["id"].startswith("apoyo_")]
-    c["montaje"] = [p for p in c["montaje"] if not any(x.startswith("apoyo_") for x in p["mueve"])]
-    c["gravedad"] = list(gravedad)
+    c["connections"] = [u for u in c["connections"] if not u["id"].startswith("apoyo_")]
+    c["assembly_steps"] = [p for p in c["assembly_steps"] if not any(x.startswith("apoyo_") for x in p["moves"])]
+    c["gravity"] = list(gravedad)
     if quieta:
-        c["juntas"][0]["limites_grados"] = [-0.01, 0.01]
-    c["cargas"] = [{"id": "pie", "masa_g": masa_g, "en": "tibia", "posicion_mm": list(pie)}]
-    c["cargas"] += [{"id": f"lado{i}", "masa_g": m, "en": "tibia", "posicion_mm": list(p)} for i, (m, p) in enumerate(mas)]
-    for u in c["uniones"]:
+        c["joints"][0]["limits_deg"] = [-0.01, 0.01]
+    c["payloads"] = [{"id": "pie", "mass_g": masa_g, "on": "tibia", "position_mm": list(pie)}]
+    c["payloads"] += [{"id": f"lado{i}", "mass_g": m, "on": "tibia", "position_mm": list(p)} for i, (m, p) in enumerate(mas)]
+    for u in c["connections"]:
         if u["id"].startswith("plato_"):
-            u["posicion_mm"][2] = Z0 + grueso
+            u["position_mm"][2] = Z0 + grueso
             if tornillo:
-                u["tornillo"]["designacion"] = tornillo
+                u["screw"]["designation"] = tornillo
     return c
 
 
 def _ficheros(forma, c: dict, *, de_pie: bool = False) -> tuple:
     b = forma.BoundingBox()
-    tumbada = {"posicion_mm": [round(b.center.x, 6), round(b.center.y, 6), round(b.zmin, 6)]}
+    tumbada = {"position_mm": [round(b.center.x, 6), round(b.center.y, 6), round(b.zmin, 6)]}
     if de_pie:
-        tumbada = {"posicion_mm": [0, b.ymax, 0], "giro": {"eje": [1, 0, 0], "grados": 90}}
+        tumbada = {"position_mm": [0, b.ymax, 0], "rotation": {"axis": [1, 0, 0], "degrees": 90}}
     return PA.ficheros(PA.SANA, c, colocaciones={"tibia": tumbada}, tibia=forma,
                        ajustes={R.TIBIA: {**PA.AJUSTES, **PA.MACIZA}})
 

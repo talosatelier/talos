@@ -1,0 +1,380 @@
+{
+  "format": "talos-cases/1",
+  "command": "fits",
+  "note": "Each test part leaves in the base folder the assembly (`assembly.json`), its STEP or STL files (`parts/`) and the datasheet of the servo (`datasheets/xl330-m288-t.json`); the base request is that of the knee: {\"assembly\": \"assembly.json\", \"solids\": [\"parts/muslo.step\", \"parts/tibia.step\"], \"datasheets\": [\"datasheets/xl330-m288-t.json\"]} (test_parts/_rodilla.py, PETICION), and each case changes its own things. No case needs Bambu Studio. The knee with the real servo cannot give `passes` while its datasheet has dimensions not verified with a servo in hand (D-044).",
+  "cases": [
+    {
+      "id": "dos-piezas-sanas",
+      "what_it_tests": "Two printed parts screwed together, with their assembly steps and their clearance: a clean pass",
+      "test_part": "test_parts/conjunto_dos_piezas.py",
+      "request": {
+        "solids": [
+          "parts/base.step",
+          "parts/tapa.step"
+        ],
+        "datasheets": []
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "fits",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-sana",
+      "what_it_tests": "The knee done right fits, and is left to review because the servo's datasheet is not verified",
+      "test_part": "test_parts/conjunto_rodilla.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "fits_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-con-hueco",
+      "what_it_tests": "The fork knee of the agent (brief D1, case A): twelve screws that close a 0.25 mm gap and the idler arm in the assumed cable zones of the servo: to review",
+      "test_part": "test_parts/conjunto_rodilla_horquilla.py",
+      "request": {},
+      "expected": {
+        "verdict": "to_review",
+        "code": "fits_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-choca-montada",
+      "what_it_tests": "The tibia cuts into the body of the servo as assembled",
+      "test_part": "test_parts/conjunto_rodilla_choca_montada.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "collision_when_assembled",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-choca-al-girar",
+      "what_it_tests": "No collision as assembled; at 58.8° the tibia hits the thigh, within the declared limits",
+      "test_part": "test_parts/conjunto_rodilla_choca_al_girar.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "collision_when_turning",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-no-se-monta",
+      "what_it_tests": "No collision as assembled, but the servo does not go into the thigh the way the assembly steps say",
+      "test_part": "test_parts/conjunto_rodilla_servo_encerrado.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "cannot_be_assembled",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-tapado",
+      "what_it_tests": "A screw has no way in: the tibia covers its head",
+      "test_part": "test_parts/conjunto_rodilla_tornillo_tapado.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "cannot_be_assembled",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-zona-invadida",
+      "what_it_tests": "The assembled tibia takes up the cable zones of a servo datasheet that gives them as `source` (in the real one they are an assumption): a fail",
+      "test_part": "test_parts/conjunto_rodilla_zona_invadida.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "zone_invaded",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-holgura-corta",
+      "what_it_tests": "The clearance declared between thigh and tibia measures less than its minimum",
+      "test_part": "test_parts/conjunto_rodilla_holgura_corta.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "not_enough_clearance",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-desalineado",
+      "what_it_tests": "The hole of the thigh is 1 mm away from the fixing of the servo",
+      "test_part": "test_parts/conjunto_rodilla_agujero_corrido.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "misaligned_connection",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-largo",
+      "what_it_tests": "An M2x8 in the output plate with the 3 mm arm goes in 5 mm where the hole of the plate gives 3: it hits the housing (the ROBOTIS e-manual warns about it)",
+      "test_part": "test_parts/conjunto_rodilla_tornillo_largo.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "screw_does_not_go_in",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-tornillo-corto",
+      "what_it_tests": "A thigh screw that does not reach the hole where it grips (it stays in the free stretch)",
+      "test_part": "test_parts/conjunto_rodilla_tornillo_corto.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "screw_does_not_go_in",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-cabeza-en-el-aire",
+      "what_it_tests": "An M2x8 at plato_1 with its head 2 mm above the tibia: it goes in 3 mm counted from where it is declared, but it does not hold because the head rests on nothing",
+      "test_part": "test_parts/conjunto_rodilla_cabeza_en_el_aire.py",
+      "request": {},
+      "expected": {
+        "verdict": "fails",
+        "code": "screw_does_not_clamp",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "cabeza-sobre-un-componente",
+      "what_it_tests": "Two screws with the head resting on a bought component: its datasheet gives solid shapes and does not declare the holes, so it cannot be said that they hold it and it is left to review (up to 0.5.0, the command crashed)",
+      "test_part": "test_parts/conjunto_cabeza_sobre_componente.py",
+      "request": {
+        "solids": [
+          "parts/base.step"
+        ],
+        "datasheets": [
+          "datasheets/controladora.json"
+        ]
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "fits_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "agujero-de-paso-declarado",
+      "what_it_tests": "The same bought board with its two clearance holes (Ø2.4) declared and measured in the datasheet: the M2 screws go through, the head does not slip through and rests on it, and nothing is left to review",
+      "test_part": "test_parts/conjunto_agujero_declarado.py",
+      "request": {
+        "solids": [
+          "parts/base.step"
+        ],
+        "datasheets": [
+          "datasheets/controladora.json"
+        ]
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "fits",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "salida-del-servo-contra-sus-tornillos",
+      "what_it_tests": "A bar drawn on the output of the servo hits, when turning, the heads of the screws that hold its ears: the head is also checked against the component it clamps",
+      "test_part": "test_parts/conjunto_servo_por_las_orejas.py",
+      "request": {
+        "solids": [
+          "parts/base.step",
+          "parts/brazo.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_de_orejas.json"
+        ]
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "collision_when_turning",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "cabeza-contra-la-pieza-donde-rosca",
+      "what_it_tests": "The rim of a printed tray is 0.2 mm inside the head of a screw that threads into it: the head is also checked against the part it threads into (up to 0.5.1, it fitted)",
+      "test_part": "test_parts/conjunto_cabeza_contra_el_reborde.py",
+      "request": {
+        "solids": [
+          "parts/base.step",
+          "parts/tapa.step"
+        ],
+        "datasheets": []
+      },
+      "expected": {
+        "verdict": "fails",
+        "code": "collision_when_assembled",
+        "exit_code": 1
+      }
+    },
+    {
+      "id": "rodilla-sin-montaje",
+      "what_it_tests": "Without `assembly_steps` there is no `passes`: not colliding once assembled does not mean it can be assembled",
+      "test_part": "test_parts/conjunto_rodilla_sin_montaje.py",
+      "request": {},
+      "expected": {
+        "verdict": "not_evaluable",
+        "code": "assembly_steps_not_declared",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "conjunto-id-repetido",
+      "what_it_tests": "Two bodies with the same identifier",
+      "test_part": "test_parts/conjunto_id_repetido.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_assembly",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "junta-a-cuerpo-que-no-existe",
+      "what_it_tests": "A joint whose child is not in the assembly",
+      "test_part": "test_parts/conjunto_junta_huerfana.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_assembly",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "solido-sin-pasar",
+      "what_it_tests": "The assembly names a STEP that does not come in `solids`",
+      "test_part": "test_parts/conjunto_rodilla_falta_solido.py",
+      "request": {
+        "solids": [
+          "parts/muslo.step"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "reference_without_input",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "ficha-rota",
+      "what_it_tests": "A datasheet that does not meet its contract",
+      "test_part": "test_parts/conjunto_rodilla_ficha_rota.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "invalid_datasheet",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "step-truncado",
+      "what_it_tests": "A solid of the assembly cut halfway",
+      "test_part": "test_parts/conjunto_rodilla_step_truncado.py",
+      "request": {},
+      "expected": {
+        "verdict": "rejected",
+        "code": "unreadable_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "pata-dos-servos",
+      "what_it_tests": "Two servos in the thigh: the hip one with its body on the child (`actuator_body_on: child`, the output to the hip) and the knee one on the parent. No collisions when turning the two joints from −90° to 90°, eight M2x6 that hold and fit; with the test servo all “measured”, it fits",
+      "test_part": "test_parts/conjunto_pata_dos_servos.py",
+      "request": {
+        "solids": [
+          "parts/pata2_cadera.step",
+          "parts/pata2_muslo.step",
+          "parts/pata2_tibia.step"
+        ],
+        "datasheets": [
+          "datasheets/servo_pata.json"
+        ]
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "fits",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "dos-piezas-en-stl",
+      "what_it_tests": "The two screwed plates of dos-piezas-sanas, both in STL (the mesh measure makes of each STEP): same verdict as in STEP, through the mesh engine (fits 0.5.0)",
+      "test_part": "test_parts/conjunto_dos_piezas_stl.py",
+      "request": {
+        "solids": [
+          "parts/base.stl",
+          "parts/tapa.stl"
+        ],
+        "datasheets": []
+      },
+      "expected": {
+        "verdict": "passes",
+        "code": "fits",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "rodilla-muslo-en-stl",
+      "what_it_tests": "The default knee with the thigh in STL and the tibia in STEP: pairs and screws of the thigh on the mesh; same verdict as all in STEP (fits 0.5.0)",
+      "test_part": "test_parts/conjunto_rodilla_muslo_stl.py",
+      "request": {
+        "solids": [
+          "parts/muslo.stl",
+          "parts/tibia.step"
+        ]
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "fits_with_items_to_review",
+        "exit_code": 0
+      }
+    },
+    {
+      "id": "stl-abierto",
+      "what_it_tests": "An STL part with one triangle missing: it is not repaired, it is rejected saying how many edges are left open (fits 0.5.0)",
+      "test_part": "test_parts/conjunto_rodilla_stl_abierto.py",
+      "request": {
+        "solids": [
+          "parts/muslo.stl",
+          "parts/tibia.step"
+        ]
+      },
+      "expected": {
+        "verdict": "rejected",
+        "code": "unreadable_solid",
+        "exit_code": 2
+      }
+    },
+    {
+      "id": "paso-de-quien-pide",
+      "what_it_tests": "The knee done right with the turning step set by whoever asks (2.5°), and the short receipt says so",
+      "test_part": "test_parts/conjunto_rodilla.py",
+      "request": {
+        "step_deg": 2.5
+      },
+      "expected": {
+        "verdict": "to_review",
+        "code": "fits_with_items_to_review",
+        "exit_code": 0
+      }
+    }
+  ]
+}

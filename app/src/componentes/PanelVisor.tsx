@@ -417,7 +417,7 @@ export function PanelVisor({ datos, elegido, alElegir, camaraInicial, alMoverCam
     mensajeVacio = (
       <div className={claseVacio} data-vacio="proyecto_sin_conjuntos">
         <strong>{t('visor.vacio.sinConjuntos')}</strong>
-        <span>{t('visor.vacio.sinConjuntos.texto1')}<span className="codigo-linea">.json</span>{t('visor.vacio.sinConjuntos.texto2')}<span className="codigo-linea">"formato": "talos-conjunto/1"</span>{t('visor.vacio.sinConjuntos.texto3')}</span>
+        <span>{t('visor.vacio.sinConjuntos.texto1')}<span className="codigo-linea">.json</span>{t('visor.vacio.sinConjuntos.texto2')}<span className="codigo-linea">"format": "talos-assembly/1"</span>{t('visor.vacio.sinConjuntos.texto3')}</span>
       </div>
     )
   } else if (datos.conjunto && datos.conjunto.piezas.length === 0 && lista.length === 0 && sinDibujo.length === 0) {

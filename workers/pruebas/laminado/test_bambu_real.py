@@ -73,10 +73,10 @@ class ConBambuStudio(unittest.TestCase):
     def laminar(cls, nombre: str, piezas: list, extra: tuple = ()) -> dict:
         t = cls.tmp / nombre
         t.mkdir()
-        args = ["--proyecto", cls.neutro, *[a for p in piezas for a in ("--pieza", p)], "--appimage", appimage(),
-                "--tiempo-max", "300", *extra]
+        args = ["--project", cls.neutro, *[a for p in piezas for a in ("--part", p)], "--appimage", appimage(),
+                "--max-time", "300", *extra]
         rc, out, err, res = C.orden(args, t, tiempo=600)
-        return {"t": t, "rc": rc, "out": out, "err": err, "res": res, "salida": t / "salida"}
+        return {"t": t, "rc": rc, "out": out, "err": err, "res": res, "output": t / "output"}
 
     def cifras_comparables(self):
         if self.info["bambu_studio"] != VERSION_REFERENCIA:
@@ -85,66 +85,66 @@ class ConBambuStudio(unittest.TestCase):
 
     def test_el_trio_lamina_con_codigo_0_y_g_code_dentro(self):
         r = self.trio
-        self.assertEqual(r["rc"], 0, (r["err"], r["res"] and r["res"].get("ajustes", {}).get("diferencias")))
+        self.assertEqual(r["rc"], 0, (r["err"], r["res"] and r["res"].get("settings", {}).get("differences")))
         res = r["res"]
-        self.assertEqual(res["ajustes"]["diferencias"], {})
-        self.assertEqual(res["ajustes"]["sin_causa"], {})
-        self.assertEqual(res["ajustes"]["explicadas"]["filament_prime_volume"], "la_ignora_la_linea_de_ordenes")
-        with zipfile.ZipFile(r["salida"] / res["3mf"]) as z:
+        self.assertEqual(res["settings"]["differences"], {})
+        self.assertEqual(res["settings"]["unexplained"], {})
+        self.assertEqual(res["settings"]["explained"]["filament_prime_volume"], "ignored_by_command_line")
+        with zipfile.ZipFile(r["output"] / res["3mf"]) as z:
             self.assertIn("Metadata/plate_1.gcode", z.namelist())
-        self.assertEqual(res["version_laminador"], self.info["bambu_studio"])
-        self.assertEqual(res["piezas"], ["cubo_20.stl", "pared_1_0.stl", "hueco_0_20.stl"])
+        self.assertEqual(res["slicer_version"], self.info["bambu_studio"])
+        self.assertEqual(res["parts"], ["cubo_20.stl", "pared_1_0.stl", "hueco_0_20.stl"])
 
     def test_el_trio_da_20_capas_y_tiempo_y_gramos_dentro_del_margen(self):
         self.cifras_comparables()
         res = self.trio["res"]
-        self.assertEqual(res["capas"], 20)
-        self.assertLessEqual(abs(res["tiempo_s"] - TIEMPO_S), 5, res["tiempo_s"])
-        self.assertLessEqual(abs(res["gramos_total"] - GRAMOS), 0.02 * GRAMOS, res["gramos_total"])
+        self.assertEqual(res["layers"], 20)
+        self.assertLessEqual(abs(res["time_s"] - TIEMPO_S), 5, res["time_s"])
+        self.assertLessEqual(abs(res["total_g"] - GRAMOS), 0.02 * GRAMOS, res["total_g"])
 
     def test_las_tres_reglas_nuevas_explican_lo_que_antes_daba_codigo_1(self):
         self.cifras_comparables()
-        exp = self.trio["res"]["ajustes"]["explicadas"]
-        self.assertEqual(exp.get("filament_retraction_length"), "nil_en_la_variante")
-        self.assertEqual(exp.get("filament_z_hop"), "nil_en_la_variante")
-        self.assertEqual(exp.get("extruder_printable_height"), "lista_vacia")
-        self.assertEqual(exp.get("filament_map_2"), "la_pone_el_laminador")
+        exp = self.trio["res"]["settings"]["explained"]
+        self.assertEqual(exp.get("filament_retraction_length"), "nil_in_variant")
+        self.assertEqual(exp.get("filament_z_hop"), "nil_in_variant")
+        self.assertEqual(exp.get("extruder_printable_height"), "empty_list")
+        self.assertEqual(exp.get("filament_map_2"), "set_by_slicer")
 
     def test_con_home_vacio_funciona_no_escribe_en_el_y_no_deja_carpetas_ni_procesos(self):
         r = self.trio
         self.assertEqual(r["rc"], 0, r["err"])
         self.assertEqual([str(p) for p in (r["t"] / "home").rglob("*")], [])
-        self.assertEqual([p.name for p in r["salida"].iterdir() if p.name.startswith(".bambu_")], [])
-        self.assertTrue(C.esperar(lambda: not procesos_con(str(r["salida"])), 10), procesos_con(str(r["salida"])))
-        texto = (r["salida"] / "resultado.json").read_text()
+        self.assertEqual([p.name for p in r["output"].iterdir() if p.name.startswith(".bambu_")], [])
+        self.assertTrue(C.esperar(lambda: not procesos_con(str(r["output"])), 10), procesos_con(str(r["output"])))
+        texto = (r["output"] / "result.json").read_text()
         self.assertNotIn(str(self.tmp), texto)
         self.assertNotIn(str(Path.home()), texto)
 
     def test_set_layer_height_0_16_cambia_el_numero_de_capas(self):
         r = self.laminar("capa_016", self.piezas["cubo_20"], ("--set", "layer_height=0.16"))
         self.assertEqual(r["rc"], 0, r["err"])
-        self.assertEqual(r["res"]["cambios"]["layer_height"], {"proyecto": "0.2", "nuevo": "0.16"})
-        self.assertNotEqual(r["res"]["capas"], 20)
+        self.assertEqual(r["res"]["overrides"]["layer_height"], {"project": "0.2", "new": "0.16"})
+        self.assertNotEqual(r["res"]["layers"], 20)
         self.cifras_comparables()
-        self.assertEqual(r["res"]["capas"], 25)
+        self.assertEqual(r["res"]["layers"], 25)
 
     def test_bloque_mayor_que_la_cama_no_cabe(self):
-        r = self.laminar("no_cabe", self.piezas["bloque_mayor_que_la_cama"])
+        r = self.laminar("too_large", self.piezas["bloque_mayor_que_la_cama"])
         self.assertEqual((r["rc"], r["res"]["error"]), (2, "PiezaNoCabe"), r["err"])
-        self.assertIn("no cabe en la cama", r["err"])
+        self.assertIn("does not fit on the bed", r["err"])
 
     def test_dos_partes_se_laminan_como_un_objeto(self):
         r = self.laminar("dos_partes", self.piezas["dos_partes"])
         self.assertEqual(r["rc"], 0, r["err"])
-        self.assertEqual(r["res"]["piezas"], ["parte_a.stl", "parte_b.stl"])
-        with zipfile.ZipFile(r["salida"] / r["res"]["3mf"]) as z:
+        self.assertEqual(r["res"]["parts"], ["parte_a.stl", "parte_b.stl"])
+        with zipfile.ZipFile(r["output"] / r["res"]["3mf"]) as z:
             self.assertIn("Metadata/plate_1.gcode", z.namelist())
             ms = z.read("Metadata/model_settings.config").decode()
         self.assertEqual(len(re.findall(r"<object id=", ms)), 1)
         partes = re.findall(r'<part id="\d+"[^>]*>\s*<metadata key="name" value="([^"]+)"', ms)
         self.assertEqual(partes, ["parte_a", "parte_b"])
         self.cifras_comparables()
-        self.assertEqual(r["res"]["capas"], 15)
+        self.assertEqual(r["res"]["layers"], 15)
 
 
 if __name__ == "__main__":

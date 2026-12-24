@@ -2,9 +2,9 @@
 """Probeta de aguanta (rodilla-sana): la rodilla sana de aguanta (`_aguanta.SANA`: sin frente_1 ni frente_2, muslo de 22 mm,
 sin rebaje, discos de Ø18; tibia tumbada y maciza) con sus impresiones de verdad (Bambu Studio, proyecto neutro; la tibia
 con `sparse_infill_density` = 100 %), sus medidas y sus cargas de `simula`. Sin Bambu Studio deja el conjunto, los STEP y la
-ficha, y lo demás va en `no_generados`.
+ficha, y lo demás va en `not_generated`.
 
-Uso: python test_parts/aguanta_rodilla_sana.py --salida DIR [--appimage RUTA]"""
+Uso: python test_parts/aguanta_rodilla_sana.py --output DIR [--appimage PATH]"""
 
 from __future__ import annotations
 
@@ -23,17 +23,17 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_sana",
-    "que_prueba": "La rodilla sana aguanta por cálculo: a mirar, con el material sin contrastar.",
-    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="tumbada y maciza"),
-    "caso": "rodilla-sana",
+    "name": "aguanta_rodilla_sana",
+    "what_it_tests": "The sound knee holds by calculation: to review, because the material is not verified.",
+    "upper_bounds": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
+    "case": "rodilla-sana",
 }
 # sin Bambu Studio, las pruebas de workers/ completan la carpeta con estos ajustes sintéticos (PA.sin_bambu)
 AJUSTES_SIN_BAMBU = {R.TIBIA: {**PA.AJUSTES, **PA.MACIZA}}
 
 
 def generar(carpeta: Path, appimage: Path | None = None) -> list[Path]:
-    return PA.generar(carpeta, lambda: PA.ficheros(PA.SANA, c=PA.conjunto_sano(), modo="laminado", appimage=appimage,
+    return PA.generar(carpeta, lambda: PA.ficheros(PA.SANA, c=PA.conjunto_sano(), modo="slicing", appimage=appimage,
                                                    colocaciones={"tibia": PA.TUMBADA},
                                                    cambios={R.TIBIA: PA.CAMBIOS_MACIZA}))
 

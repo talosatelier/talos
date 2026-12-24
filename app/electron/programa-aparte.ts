@@ -1,6 +1,6 @@
 // Lo común de los programas aparte que lanza la ventana y que contestan líneas JSON (`python -m talos_trabajadores.…`):
 // uno cada vez, se lee por dónde va y se para entero (con lo que él haya lanzado) al pedirlo, al cambiar de proyecto y al
-// cerrar. `que-se-puede` contesta una línea; `hacer`, una por fase (`{fase, hecho, total}`) y al final `{hecho}` o
+// cerrar. `options` contesta una línea; `hacer`, una por fase (`{fase, hecho, total}`) y al final `{hecho}` o
 // `{fallo: {codigo, texto}}`. Qué se pide, cómo se comprueba y con qué palabras se dice lo pone cada uno
 // (`simulador.ts`, `exportador.ts`). Sin Electron: se prueba con `node --test`.
 
@@ -45,7 +45,7 @@ const MAX_LINEA = 1024 * 1024
 export const opcion = (nombre: string, valor: string): string[] => (valor.startsWith('-') ? [`${nombre}=${valor}`] : [nombre, valor])
 
 /** Para un programa y todo lo que cuelgue de él (va en su propio grupo): SIGTERM y, si no hace caso, SIGKILL. */
-function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
+export function pararGrupo(h: ChildProcess, plazo: number): Promise<void> {
   const senal = (s: NodeJS.Signals) => {
     try {
       if (h.pid) process.kill(-h.pid, s)
@@ -98,7 +98,7 @@ export interface Palabras {
   noSeEntiende: () => string
 }
 
-/** `P`: lo que se le pide. `Q`: lo que contesta a `que-se-puede`. `H`: lo que se cuenta de lo último hecho. */
+/** `P`: lo que se le pide. `Q`: lo que contesta a `options`. `H`: lo que se cuenta de lo último hecho. */
 export abstract class ProgramaAparte<P extends object, Q, D extends DatosPrograma<P, H>, H = never> {
   readonly d: D
   protected e: EstadoPrograma<P, H> = { estado: null, fallo: null }
@@ -135,7 +135,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     this.d = d
   }
 
-  /** Lo que se entiende de lo que contestó a `que-se-puede`, o null si nada. */
+  /** Lo que se entiende de lo que contestó a `options`, o null si nada. */
   protected abstract leerQuePuede(lineas: Record<string, unknown>[]): Q | null
   /** No puede con nada, y por qué. */
   protected abstract conNada(motivo: string): Q
@@ -191,7 +191,7 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     return new Promise((listo) => {
       let salida = ''
       let errores = ''
-      const h = this.lanzar(donde, ['que-se-puede'])
+      const h = this.lanzar(donde, ['options'])
       const reloj = setTimeout(() => {
         listo(this.conNada(this.palabras.noContesta()))
         void pararGrupo(h, this.plazoParar)
@@ -253,8 +253,8 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
   }
 
   /** What a failure of the program says to the person. */
-  protected porque(fallo: Record<string, unknown>): unknown {
-    return fallo.texto
+  protected porque(failure: Record<string, unknown>): unknown {
+    return failure.text
   }
 
   /** Sigue a un programa hasta que sale. `despues`: lo que va detrás si ha ido bien (sin él, se ha acabado); recibe lo que dijo. */
@@ -268,11 +268,11 @@ export abstract class ProgramaAparte<P extends object, Q, D extends DatosProgram
     const leer = (l: string) => {
       const x = this.vuelta === mia ? linea(l) : null
       if (!x) return
-      if (objeto(x.hecho)) hecho = objeto(x.hecho)
-      else if (objeto(x.fallo)) {
-        const { codigo } = objeto(x.fallo)!
-        fallo = { texto: texto(this.porque(objeto(x.fallo)!), this.largoFallo) ?? this.palabras.sinPorque(), ...(this.conCodigo && typeof codigo === 'string' && /^[a-z_]{1,40}$/.test(codigo) ? { codigo } : {}) }
-      } else if (typeof x.fase === 'string') this.poner({ estado: { ...p, fase: x.fase.slice(0, 40), hecho: cuenta(x.hecho), total: cuenta(x.total) }, fallo: null })
+      if (objeto(x.done)) hecho = objeto(x.done)
+      else if (objeto(x.failure)) {
+        const { code: codigo } = objeto(x.failure)!
+        fallo = { texto: texto(this.porque(objeto(x.failure)!), this.largoFallo) ?? this.palabras.sinPorque(), ...(this.conCodigo && typeof codigo === 'string' && /^[a-z_]{1,40}$/.test(codigo) ? { codigo } : {}) }
+      } else if (typeof x.phase === 'string') this.poner({ estado: { ...p, fase: x.phase.slice(0, 40), hecho: cuenta(x.done), total: cuenta(x.total) }, fallo: null })
     }
     let resto = ''
     let pasado = false

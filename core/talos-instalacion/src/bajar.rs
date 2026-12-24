@@ -12,7 +12,7 @@ use crate::{del_disco, Fallo};
 
 /// Argumentos: dirección y destino; sin destino solo pregunta si está.
 const PYTHON: &str = "import sys,shutil,urllib.request as u\n\
-    q=u.Request(sys.argv[1],method='GET' if len(sys.argv)>2 else 'HEAD',headers={'User-Agent':'talos-preparar'})\n\
+    q=u.Request(sys.argv[1],method='GET' if len(sys.argv)>2 else 'HEAD',headers={'User-Agent':'talos-setup'})\n\
     r=u.urlopen(q,timeout=30)\n\
     if len(sys.argv)>2:\n    with open(sys.argv[2],'wb') as f: shutil.copyfileobj(r,f)\n";
 
@@ -31,8 +31,8 @@ impl Bajador {
             .or_else(|| en_el_path("python3").map(Bajador::Python))
             .ok_or_else(|| {
                 Fallo::new(
-                    "sin_bajador",
-                    "Para bajar lo que falta hace falta curl, wget o python3, y este equipo no tiene ninguno.",
+                    "no_downloader",
+                    "Downloading what is missing needs curl, wget or python3, and this computer has none of them.",
                 )
             })
     }
@@ -102,9 +102,9 @@ impl Bajador {
             Err(e) => e,
         };
         Err(Fallo::new(
-            "sin_red",
+            "no_network",
             format!(
-                "Sin red, o {} no contesta ({por}). No se ha empezado a bajar nada.",
+                "No network, or {} does not answer ({por}). Nothing has started downloading.",
                 sitio(url)
             ),
         ))
@@ -127,12 +127,17 @@ impl Bajador {
                 .stderr(Stdio::piped()),
         )
         .spawn()
-        .map_err(|e| Fallo::new("sin_bajador", format!("No arranca lo que baja: {e}")))?;
+        .map_err(|e| {
+            Fallo::new(
+                "no_downloader",
+                format!("The downloader does not start: {e}"),
+            )
+        })?;
         let estado = loop {
             match hijo.try_wait() {
                 Ok(Some(s)) => break s,
                 Ok(None) => {}
-                Err(e) => return Err(del_disco("Bajando", &e)),
+                Err(e) => return Err(del_disco("Downloading", &e)),
             }
             avance(
                 std::fs::metadata(&parcial)
@@ -151,18 +156,19 @@ impl Bajador {
             // El parcial ya está borrado: si ni así cabe lo que faltaba, es el disco y no la red.
             if libre(carpeta).is_ok_and(|l| l < d.bytes) {
                 return Err(Fallo::new(
-                    "sin_sitio",
+                    "no_space",
                     format!(
-                        "El disco se ha llenado bajando {}. Haz sitio y repite la orden: lo que ya estaba bajado se \
-                         aprovecha.",
+                        "The disk filled up while downloading {}. Make room and repeat the command: what was already \
+                         downloaded is reused.",
                         d.fichero
                     ),
                 ));
             }
             return Err(Fallo::new(
-                "sin_red",
+                "no_network",
                 format!(
-                    "Se ha cortado bajando {} de {} ({}). Repite la orden: lo que ya estaba bajado se aprovecha.",
+                    "The download of {} from {} was cut off ({}). Repeat the command: what was already downloaded is \
+                     reused.",
                     d.fichero,
                     sitio(&d.url),
                     final_de(&dicho)
@@ -172,17 +178,17 @@ impl Bajador {
         if !es_la_fijada(d, &parcial) {
             let _ = std::fs::remove_file(&parcial);
             return Err(Fallo::new(
-                "huella_distinta",
+                "different_fingerprint",
                 format!(
-                    "Lo que ha llegado de {} no es {} (no casa su huella): se ha borrado y no se usa. Puede ser un \
-                     portal de wifi o un filtro de la red; si se repite, dilo.",
+                    "What arrived from {} is not {} (its fingerprint does not match): it has been deleted and is not \
+                     used. It may be a wifi portal or a network filter; if it happens again, report it.",
                     sitio(&d.url),
                     d.fichero
                 ),
             ));
         }
         std::fs::rename(&parcial, carpeta.join(&d.fichero))
-            .map_err(|e| del_disco("No se pudo guardar lo bajado", &e))
+            .map_err(|e| del_disco("What was downloaded could not be saved", &e))
     }
 }
 

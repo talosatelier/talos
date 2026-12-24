@@ -171,7 +171,7 @@ export interface DatosRef {
 
 export interface MallaSimulacion {
   /** «pieza»: en el sistema del sólido de la pieza (se le aplica su colocación); «conjunto»: ya colocada. */
-  sistema: 'pieza' | 'conjunto'
+  sistema: 'part' | 'assembly'
   n_vertices: number
   n_triangulos: number
   vertices: DatosRef

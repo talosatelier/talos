@@ -14,7 +14,7 @@ the result? It is an experiment, not product.
 
 - **A, `tarea_falsa(segundos=300, paso_s=5)`**: the job lives inside the server. If the request declares the
   `io.modelcontextprotocol/tasks` extension, it returns an MCP task (TTL = duration + 10 min, `statusMessage`
-  «paso N de M», result in `tasks/get`). If not, it blocks until done and, if a `progressToken` arrived, sends
+  «step N of M», result in `tasks/get`). If not, it blocks until done and, if a `progressToken` arrived, sends
   `notifications/progress` at each step.
 - **B, `lanzar(segundos, paso_s)` + `estado(id, esperar_s=0)`**: `lanzar` answers at once with `{"id","estado"}` and
   detaches the job into another process (`tarea-larga soltar` → `tarea-larga trabajar`, in its own session and orphaned: it is not

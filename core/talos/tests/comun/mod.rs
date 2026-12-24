@@ -22,24 +22,24 @@ pub fn operacion_falsa() -> PathBuf {
     raiz_repo().join("core/pruebas/operacion_falsa.py")
 }
 
-/// Carpeta de declaraciones de prueba (`TALOS_ORDENES_EXTRA`): la de `operacion_falsa`.
+/// Carpeta de declaraciones de prueba (`TALOS_EXTRA_COMMANDS`): la de `operacion_falsa`.
 pub fn ordenes_de_prueba() -> PathBuf {
-    raiz_repo().join("core/pruebas/ordenes")
+    raiz_repo().join("core/pruebas/commands")
 }
 
-/// Un error sin trabajo lleva el `que_si_funcionaria` de su código en `contracts/nucleo/codigos.json`.
+/// Un error sin trabajo lleva el `what_would_work` de su código en `contracts/core/codes.json`.
 pub fn comprobar_que_si_funcionaria(error: &Value) {
-    let lista = leer_json(&raiz_repo().join("contracts/nucleo/codigos.json"));
-    let entrada = lista["codigos"]
+    let lista = leer_json(&raiz_repo().join("contracts/core/codes.json"));
+    let entrada = lista["codes"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["codigo"] == error["codigo"] && c["veredicto"] == "error")
-        .unwrap_or_else(|| panic!("código de error fuera de codigos.json: {error}"));
+        .find(|c| c["code"] == error["code"] && c["verdict"] == "error")
+        .unwrap_or_else(|| panic!("error code that is not in codes.json: {error}"));
     assert_eq!(
-        error["que_si_funcionaria"], entrada["que_si_funcionaria"],
-        "que_si_funcionaria de {} no es el de codigos.json",
-        error["codigo"]
+        error["what_would_work"], entrada["what_would_work"],
+        "what_would_work of {} is not the one in codes.json",
+        error["code"]
     );
 }
 
@@ -59,14 +59,14 @@ pub struct Banco {
 
 pub fn ejecutores(turnos: u32, memoria_max_mb: u64, tiempo_max_s: u64) -> Value {
     json!({
-        "formato": "talos-ejecutores/1",
-        "turnos": turnos,
-        "ordenes": {
+        "format": "talos-executors/1",
+        "slots": turnos,
+        "commands": {
             "operacion_falsa": {
                 "version": "0.1.0",
                 "argv": ["python3", operacion_falsa()],
-                "memoria_max_mb": memoria_max_mb,
-                "tiempo_max_s": tiempo_max_s
+                "max_memory_mb": memoria_max_mb,
+                "max_time_s": tiempo_max_s
             }
         }
     })
@@ -85,8 +85,8 @@ impl Banco {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let banco = Banco {
-            estado: dir.join("estado"),
-            ejecutores: dir.join("ejecutores.json"),
+            estado: dir.join("state"),
+            ejecutores: dir.join("executors.json"),
             dir,
             env_extra: vec![],
         };
@@ -94,17 +94,17 @@ impl Banco {
         banco
     }
 
-    /// Pone un fichero de ejecutores bueno (cumple `contracts/nucleo/ejecutores.schema.json`); los malos se
+    /// Pone un fichero de ejecutores bueno (cumple `contracts/core/executors.schema.json`); los malos se
     /// escriben a mano.
     pub fn poner_ejecutores(&self, v: &Value) {
-        validar_con("contracts/nucleo/ejecutores.schema.json", v);
+        validar_con("contracts/core/executors.schema.json", v);
         std::fs::write(&self.ejecutores, serde_json::to_vec_pretty(v).unwrap()).unwrap();
     }
 
-    /// Escribe una petición de la operación falsa (cumple `contracts/nucleo/peticion.schema.json`) y devuelve su ruta.
+    /// Escribe una petición de la operación falsa (cumple `contracts/core/request.schema.json`) y devuelve su ruta.
     pub fn peticion(&self, parametros: Value) -> PathBuf {
-        let p = json!({ "formato": "talos-peticion/1", "orden": "operacion_falsa", "parametros": parametros });
-        validar_con("contracts/nucleo/peticion.schema.json", &p);
+        let p = json!({ "format": "talos-request/1", "command": "operacion_falsa", "parameters": parametros });
+        validar_con("contracts/core/request.schema.json", &p);
         self.peticion_texto(&p.to_string())
     }
 
@@ -122,8 +122,8 @@ impl Banco {
     pub fn orden(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_talos"));
         c.args(args)
-            .env("TALOS_ESTADO", &self.estado)
-            .env("TALOS_EJECUTORES", &self.ejecutores)
+            .env("TALOS_STATE", &self.estado)
+            .env("TALOS_EXECUTORS", &self.ejecutores)
             .current_dir(&self.dir)
             .stdin(Stdio::null());
         for (k, v) in &self.env_extra {
@@ -137,7 +137,7 @@ impl Banco {
         let out = self
             .orden(args)
             .output()
-            .expect("no arranca el binario talos");
+            .expect("the talos binary does not start");
         salida_de(args, out, inicio.elapsed())
     }
 
@@ -153,12 +153,12 @@ pub fn salida_con_limite(mut c: Command, maximo: Duration) -> Salida {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("no arranca el binario talos");
+        .expect("the talos binary does not start");
     while hijo.try_wait().unwrap().is_none() {
         if inicio.elapsed() > maximo {
             let _ = hijo.kill();
             let _ = hijo.wait();
-            panic!("la orden no acabó en {maximo:?}: se colgó");
+            panic!("the command did not finish in {maximo:?}: it hung");
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -171,29 +171,29 @@ fn salida_de(args: &[&str], out: std::process::Output, duracion: Duration) -> Sa
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         assert!(
             !stderr.contains("panicked"),
-            "talos {args:?} entró en pánico: {stderr}"
+            "talos {args:?} panicked: {stderr}"
         );
         let json: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
             panic!(
-                "talos {args:?} no sacó un JSON por stdout ({e}): {:?} / {stderr}",
+                "talos {args:?} did not print a JSON to stdout ({e}): {:?} / {stderr}",
                 String::from_utf8_lossy(&out.stdout)
             )
         });
-        let codigo = out.status.code().expect("talos murió por una señal");
-        // Todo lo que imprime el binario cumple su contrato (contracts/nucleo/).
-        if json["formato"] == "talos-estado/1" {
-            validar_con("contracts/nucleo/estado.schema.json", &json);
-            if json["estado"] == "error" {
+        let codigo = out.status.code().expect("talos was killed by a signal");
+        // Todo lo que imprime el binario cumple su contrato (contracts/core/).
+        if json["format"] == "talos-status/1" {
+            validar_con("contracts/core/status.schema.json", &json);
+            if json["status"] == "error" {
                 comprobar_que_si_funcionaria(&json);
             }
-        } else if json["formato"] == "talos-recibo/1" {
+        } else if json["format"] == "talos-receipt/1" {
             validar_recibo(&json);
-        } else if json["formato"] == "talos-explicacion/2" {
-            validar_con("contracts/nucleo/explicacion.schema.json", &json);
-        } else if json["formato"] == "talos-etapas/1" {
-            validar_con("contracts/nucleo/etapas.schema.json", &json);
+        } else if json["format"] == "talos-explanation/2" {
+            validar_con("contracts/core/explanation.schema.json", &json);
+        } else if json["format"] == "talos-stages/1" {
+            validar_con("contracts/core/stages.schema.json", &json);
         } else {
-            panic!("talos {args:?} sacó un JSON sin formato conocido: {json}");
+            panic!("talos {args:?} printed a JSON without a known format: {json}");
         }
         Salida {
             codigo,
@@ -205,56 +205,56 @@ fn salida_de(args: &[&str], out: std::process::Output, duracion: Duration) -> Sa
 }
 
 impl Banco {
-    /// `talos lanzar` con unos parámetros de la operación falsa. Devuelve el id y la salida.
+    /// `talos submit` con unos parámetros de la operación falsa. Devuelve el id y la salida.
     pub fn lanzar(&self, parametros: Value) -> (String, Salida) {
         let p = self.peticion(parametros);
-        let s = self.talos(&["lanzar", p.to_str().unwrap()]);
-        let id = s.json["id_trabajo"]
+        let s = self.talos(&["submit", p.to_str().unwrap()]);
+        let id = s.json["job_id"]
             .as_str()
-            .unwrap_or_else(|| panic!("lanzar sin id: {}", s.json))
+            .unwrap_or_else(|| panic!("submit without an id: {}", s.json))
             .to_string();
         (id, s)
     }
 
-    /// Pregunta con `estado --esperar` hasta que hay recibo; lo valida contra el esquema del repo.
+    /// Pregunta con `estado --wait` hasta que hay recibo; lo valida contra el esquema del repo.
     pub fn esperar_recibo(&self, id: &str, maximo: Duration) -> Salida {
         let inicio = Instant::now();
         loop {
-            let s = self.talos(&["estado", id, "--esperar", "5"]);
-            if s.json["formato"] == "talos-recibo/1" {
+            let s = self.talos(&["status", id, "--wait", "5"]);
+            if s.json["format"] == "talos-receipt/1" {
                 validar_recibo(&s.json);
-                assert_eq!(s.json["id_trabajo"], id);
-                // Lo que leyó el trabajador cumple talos-trabajo/1 (si la prueba no lo dañó a propósito).
-                if let Ok(t) = std::fs::read(self.carpeta_trabajo(id).join("peticion.json")) {
+                assert_eq!(s.json["job_id"], id);
+                // Lo que leyó el trabajador cumple talos-job/1 (si la prueba no lo dañó a propósito).
+                if let Ok(t) = std::fs::read(self.carpeta_trabajo(id).join("request.json")) {
                     if let Ok(v) = serde_json::from_slice::<Value>(&t) {
-                        validar_con("contracts/nucleo/trabajo.schema.json", &v);
+                        validar_con("contracts/core/job.schema.json", &v);
                     }
                 }
                 return s;
             }
             assert_eq!(
                 s.codigo, 75,
-                "estado sin recibo debe salir con 75: {}",
+                "status without a receipt must exit with 75: {}",
                 s.json
             );
             assert!(
                 inicio.elapsed() < maximo,
-                "el trabajo {id} no acabó en {maximo:?}: {}",
+                "job {id} did not finish in {maximo:?}: {}",
                 s.json
             );
         }
     }
 
     pub fn carpeta_trabajo(&self, id: &str) -> PathBuf {
-        self.estado.join("trabajos").join(id)
+        self.estado.join("jobs").join(id)
     }
 
     pub fn estado_interno(&self, id: &str) -> Value {
-        let bytes = std::fs::read(self.carpeta_trabajo(id).join("estado.json")).unwrap();
+        let bytes = std::fs::read(self.carpeta_trabajo(id).join("status.json")).unwrap();
         serde_json::from_slice(&bytes).unwrap()
     }
 
-    /// Espera a que `estado.json` cumpla una condición.
+    /// Espera a que `status.json` cumpla una condición.
     pub fn esperar_estado(
         &self,
         id: &str,
@@ -263,7 +263,7 @@ impl Banco {
     ) -> Value {
         let inicio = Instant::now();
         loop {
-            if let Ok(bytes) = std::fs::read(self.carpeta_trabajo(id).join("estado.json")) {
+            if let Ok(bytes) = std::fs::read(self.carpeta_trabajo(id).join("status.json")) {
                 if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
                     if cond(&v) {
                         return v;
@@ -272,25 +272,25 @@ impl Banco {
             }
             assert!(
                 inicio.elapsed() < maximo,
-                "estado.json de {id} no llegó a la condición en {maximo:?}"
+                "status.json of {id} did not reach the condition in {maximo:?}"
             );
             std::thread::sleep(Duration::from_millis(20));
         }
     }
 
     pub fn registro(&self, id: &str) -> String {
-        std::fs::read_to_string(self.carpeta_trabajo(id).join("registro.log")).unwrap_or_default()
+        std::fs::read_to_string(self.carpeta_trabajo(id).join("log.txt")).unwrap_or_default()
     }
 }
 
 impl Drop for Banco {
     /// Si una prueba falla a medias, que no queden trabajadores vivos: se mata el ámbito de cada trabajo.
     fn drop(&mut self) {
-        if let Ok(trabajos) = std::fs::read_dir(self.estado.join("trabajos")) {
+        if let Ok(trabajos) = std::fs::read_dir(self.estado.join("jobs")) {
             for t in trabajos.flatten() {
-                if let Ok(bytes) = std::fs::read(t.path().join("estado.json")) {
+                if let Ok(bytes) = std::fs::read(t.path().join("status.json")) {
                     if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
-                        if let Some(g) = v["grupo"].as_str() {
+                        if let Some(g) = v["group"].as_str() {
                             let _ = std::fs::write(Path::new(g).join("cgroup.kill"), "1");
                         }
                     }
@@ -303,9 +303,9 @@ impl Drop for Banco {
     }
 }
 
-/// Valida un recibo contra `contracts/recibo.schema.json` del repo, leído del disco en cada llamada.
+/// Valida un recibo contra `contracts/receipt.schema.json` del repo, leído del disco en cada llamada.
 pub fn validar_recibo(recibo: &Value) {
-    validar_con("contracts/recibo.schema.json", recibo);
+    validar_con("contracts/receipt.schema.json", recibo);
 }
 
 /// Valida `valor` contra un esquema del repo (ruta relativa a la raíz), leído del disco en cada llamada.
@@ -323,13 +323,13 @@ pub fn validar_con(esquema: &str, valor: &Value) {
     );
 }
 
-/// Espera a que el supervisor del trabajo haya salido (nadie tiene ya `cierre.lock`): después ya no escribe nada.
+/// Espera a que el supervisor del trabajo haya salido (nadie tiene ya `close.lock`): después ya no escribe nada.
 pub fn esperar_cierre(b: &Banco, id: &str) {
     let e = b.estado_interno(id);
-    if let Some(pid) = e["pid_supervisor"].as_i64() {
+    if let Some(pid) = e["supervisor_pid"].as_i64() {
         assert!(
             esperar_muerte(pid as i32, Duration::from_secs(10)),
-            "el supervisor {pid} no salió"
+            "supervisor {pid} did not exit"
         );
     }
 }
@@ -366,7 +366,7 @@ pub fn esperar_fichero(ruta: &Path, maximo: Duration) -> String {
         }
         assert!(
             inicio.elapsed() < maximo,
-            "{} no apareció en {maximo:?}",
+            "{} did not appear in {maximo:?}",
             ruta.display()
         );
         std::thread::sleep(Duration::from_millis(20));
@@ -376,7 +376,7 @@ pub fn esperar_fichero(ruta: &Path, maximo: Duration) -> String {
 pub fn matar(pid: i32, senal: i32) {
     // SAFETY: `kill` no toca memoria.
     let r = unsafe { libc::kill(pid, senal) };
-    assert_eq!(r, 0, "no se pudo mandar la señal {senal} a {pid}");
+    assert_eq!(r, 0, "signal {senal} could not be sent to {pid}");
 }
 
 const ESPACIO_PROPIO: [&str; 3] = ["-m", "--map-current-user", "--keep-caps"];
@@ -404,7 +404,7 @@ fn no_deja_espacio_propio() -> Option<String> {
     let restringe = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
     let quien = match std::fs::read_to_string(restringe) {
         Ok(v) if v.trim() == "1" => {
-            "; lo restringe AppArmor, como viene Ubuntu 24.04 (kernel.apparmor_restrict_unprivileged_userns = 1)"
+            "; AppArmor restricts it, as Ubuntu 24.04 comes (kernel.apparmor_restrict_unprivileged_userns = 1)"
         }
         _ => "",
     };
@@ -419,14 +419,14 @@ fn no_deja_espacio_propio() -> Option<String> {
 pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     if let Some(motivo) = no_deja_espacio_propio() {
         let texto = format!(
-            "PRUEBA DE DISCO LLENO NO HECHA ({}): este sistema no deja crear un espacio de nombres de usuario, que es como \
-             monta sin sudo un disco pequeño (unshare {}): {motivo}",
+            "FULL DISK TEST NOT DONE ({}): this system does not let a user namespace be created, which is how it mounts a \
+             small disk without sudo (unshare {}): {motivo}",
             std::thread::current().name().unwrap_or("?"),
             ESPACIO_PROPIO.join(" "),
         );
         assert!(
             std::env::var_os("CI").is_none_or(|v| v.is_empty()),
-            "{texto}. En el CI tiene que correr."
+            "{texto}. In the CI it has to run."
         );
         use std::io::Write;
         let _ = writeln!(std::io::stderr().lock(), "{texto}");
@@ -437,8 +437,8 @@ pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(&d).unwrap();
     std::fs::create_dir_all(&out).unwrap();
     let todo = format!(
-        "set -u\nmount -t tmpfs -o size={kib}k tmpfs \"$D\" || {{ echo 'mount: no se pudo montar el tmpfs' >&2; exit 90; }}\n\
-         export TALOS_ESTADO=\"$D/est\"\n{guion}\n"
+        "set -u\nmount -t tmpfs -o size={kib}k tmpfs \"$D\" || {{ echo 'mount: the tmpfs could not be mounted' >&2; exit 90; }}\n\
+         export TALOS_STATE=\"$D/est\"\n{guion}\n"
     );
     let ruta = b.dir.join("guion.sh");
     std::fs::write(&ruta, todo).unwrap();
@@ -447,7 +447,7 @@ pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
         .arg("bash")
         .arg(&ruta)
         .env("TALOS", env!("CARGO_BIN_EXE_talos"))
-        .env("TALOS_EJECUTORES", &b.ejecutores)
+        .env("TALOS_EXECUTORS", &b.ejecutores)
         .env("D", &d)
         .env("BASE", &b.dir)
         .env("OUT", &out)
@@ -457,13 +457,13 @@ pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     let fallo = match &st {
         Ok(o) if o.status.success() => return Some(out),
         Ok(o) => format!(
-            "el guion salió con {:?}: {}",
+            "the script exited with {:?}: {}",
             o.status.code(),
             String::from_utf8_lossy(&o.stderr)
         ),
-        Err(e) => format!("no se pudo ejecutar unshare: {e}"),
+        Err(e) => format!("unshare could not be run: {e}"),
     };
-    panic!("prueba de disco lleno sin hacer: {fallo}");
+    panic!("full disk test not done: {fallo}");
 }
 
 /// Deja `contenido` como ejecutable (0755) en `ruta` sin que este proceso tenga nunca abierto un descriptor de
@@ -485,31 +485,31 @@ pub fn escribir_ejecutable(ruta: &Path, contenido: &str) {
         .unwrap();
     assert!(
         hijo.wait().unwrap().success(),
-        "no se pudo escribir {}",
+        "{} could not be written",
         ruta.display()
     );
 }
 
-/// Un umbral de tiempo de «tiene que ser rápido», multiplicado por `TALOS_PRUEBAS_FACTOR_TIEMPO` (un número ≥ 1; sin la
+/// Un umbral de tiempo de «tiene que ser rápido», multiplicado por `TALOS_TESTS_TIME_FACTOR` (un número ≥ 1; sin la
 /// variable, 1). El CI la pone a 5: un corredor compartido va varias veces más lento que un portátil. Un valor que no
 /// sea un número ≥ 1 hace fallar la prueba, no se ignora. No vale para topes de espera de un bucle ni para los plazos
 /// que son contrato (D-025).
 pub fn umbral(d: Duration) -> Duration {
-    match std::env::var("TALOS_PRUEBAS_FACTOR_TIEMPO") {
+    match std::env::var("TALOS_TESTS_TIME_FACTOR") {
         Err(std::env::VarError::NotPresent) => d,
         Ok(v) => match v.trim().parse::<f64>() {
             Ok(f) if f.is_finite() && f >= 1.0 => d.mul_f64(f),
             _ => panic!(
-                "TALOS_PRUEBAS_FACTOR_TIEMPO={v:?} no vale: tiene que ser un número ≥ 1 (sin la variable, 1)"
+                "TALOS_TESTS_TIME_FACTOR={v:?} is not valid: it has to be a number ≥ 1 (without the variable, 1)"
             ),
         },
-        Err(e) => panic!("TALOS_PRUEBAS_FACTOR_TIEMPO no se puede leer: {e}"),
+        Err(e) => panic!("TALOS_TESTS_TIME_FACTOR cannot be read: {e}"),
     }
 }
 
 pub fn leer_json(ruta: &Path) -> Value {
     let texto = std::fs::read_to_string(ruta)
-        .unwrap_or_else(|e| panic!("no se lee {}: {e}", ruta.display()));
+        .unwrap_or_else(|e| panic!("{} cannot be read: {e}", ruta.display()));
     serde_json::from_str(&texto)
-        .unwrap_or_else(|e| panic!("{} no es JSON ({e}): {texto}", ruta.display()))
+        .unwrap_or_else(|e| panic!("{} is not JSON ({e}): {texto}", ruta.display()))
 }

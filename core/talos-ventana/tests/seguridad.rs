@@ -28,10 +28,10 @@ fn sin_clave_da_401_sin_clave() {
     let (e, _) = Escenario::de_prueba("sin-clave");
     let s = arrancar_en(&e);
     let host = format!("127.0.0.1:{}", s.puerto);
-    for ruta in ["/api/v1/salud", "/api/v1/proyecto", "/api/v1/eventos"] {
+    for ruta in ["/api/v1/health", "/api/v1/project", "/api/v1/events"] {
         let r = pedir(s.puerto, "GET", ruta, &cab(&[("Host", &host)]));
         assert_eq!(r.estado, 401, "{ruta}");
-        assert_eq!(r.json()["codigo"], "sin_clave");
+        assert_eq!(r.json()["code"], "no_key");
         validar("error", &r.json());
         sin_comodin(&r);
     }
@@ -39,7 +39,7 @@ fn sin_clave_da_401_sin_clave() {
     let r = pedir(
         s.puerto,
         "GET",
-        "/api/v1/salud",
+        "/api/v1/health",
         &cab(&[("Host", &host), ("Authorization", &otra)]),
     );
     assert_eq!(r.estado, 401);
@@ -53,16 +53,16 @@ fn la_clave_en_la_direccion_da_401_y_no_va_al_registro() {
     let r = pedir(
         s.puerto,
         "GET",
-        &format!("/api/v1/salud?clave={}", s.clave),
+        &format!("/api/v1/health?key={}", s.clave),
         &cab(&[("Host", &host)]),
     );
     assert_eq!(r.estado, 401);
-    assert_eq!(r.json()["codigo"], "sin_clave");
+    assert_eq!(r.json()["code"], "no_key");
     // Ni aunque además venga bien en la cabecera.
     let r = pedir(
         s.puerto,
         "GET",
-        &format!("/api/v1/salud?clave={}", s.clave),
+        &format!("/api/v1/health?key={}", s.clave),
         &s.cabeceras(),
     );
     assert_eq!(r.estado, 401);
@@ -70,14 +70,14 @@ fn la_clave_en_la_direccion_da_401_y_no_va_al_registro() {
     let r = pedir(
         s.puerto,
         "GET",
-        &format!("/api/v1/salud?c={}", s.clave.to_ascii_uppercase()),
+        &format!("/api/v1/health?c={}", s.clave.to_ascii_uppercase()),
         &s.cabeceras(),
     );
     assert_eq!(r.estado, 401, "la clave en mayúsculas en la dirección");
     // El registro va en orden: cuando sale la línea de esta última petición, ya están las de antes.
-    assert_eq!(s.get("/api/v1/proyecto").estado, 200);
+    assert_eq!(s.get("/api/v1/project").estado, 200);
     assert!(s.esperar_registro(
-        "GET /api/v1/proyecto → 200",
+        "GET /api/v1/project → 200",
         umbral(std::time::Duration::from_secs(2))
     ));
     assert!(!s.registro().contains(&s.clave), "{}", s.registro());
@@ -102,18 +102,18 @@ fn un_host_ajeno_da_403_host_no_permitido() {
         let r = pedir(
             s.puerto,
             "GET",
-            "/api/v1/salud",
+            "/api/v1/health",
             &cab(&[("Host", &host), ("Authorization", &bearer)]),
         );
         assert_eq!(r.estado, 403, "{host}");
-        assert_eq!(r.json()["codigo"], "host_no_permitido");
+        assert_eq!(r.json()["code"], "host_not_allowed");
         validar("error", &r.json());
         sin_comodin(&r);
     }
     let r = pedir(
         s.puerto,
         "GET",
-        "/api/v1/salud",
+        "/api/v1/health",
         &cab(&[("Authorization", &bearer)]),
     );
     assert_eq!(r.estado, 403, "sin Host");
@@ -121,7 +121,7 @@ fn un_host_ajeno_da_403_host_no_permitido() {
     let r = pedir(
         s.puerto,
         "GET",
-        "/api/v1/salud",
+        "/api/v1/health",
         &cab(&[("Host", &local), ("Authorization", &bearer)]),
     );
     assert_eq!(r.estado, 200, "localhost:<puerto> sí vale");
@@ -129,20 +129,20 @@ fn un_host_ajeno_da_403_host_no_permitido() {
 
 #[test]
 fn un_origen_no_permitido_da_403_y_uno_permitido_recibe_su_origen_nunca_un_asterisco() {
-    let (e, _) = Escenario::de_prueba("origen");
+    let (e, _) = Escenario::de_prueba("origin");
     let s = arrancar_en(&e);
     for origen in ["https://evil.example", "null", "talos://otra"] {
         let mut c = s.cabeceras();
         c.push(("Origin".into(), origen.into()));
-        let r = pedir(s.puerto, "GET", "/api/v1/salud", &c);
+        let r = pedir(s.puerto, "GET", "/api/v1/health", &c);
         assert_eq!(r.estado, 403, "{origen}");
-        assert_eq!(r.json()["codigo"], "origen_no_permitido");
+        assert_eq!(r.json()["code"], "origin_not_allowed");
         assert_eq!(r.cabecera("access-control-allow-origin"), None);
         validar("error", &r.json());
     }
     let mut c = s.cabeceras();
     c.push(("Origin".into(), "talos://ventana".into()));
-    for ruta in ["/api/v1/salud", "/api/v1/conjuntos/nada"] {
+    for ruta in ["/api/v1/health", "/api/v1/assemblies/nada"] {
         let r = pedir(s.puerto, "GET", ruta, &c);
         assert_eq!(
             r.cabecera("access-control-allow-origin"),
@@ -152,12 +152,12 @@ fn un_origen_no_permitido_da_403_y_uno_permitido_recibe_su_origen_nunca_un_aster
         assert_eq!(r.cabecera("vary"), Some("Origin"), "{ruta}");
         sin_comodin(&r);
     }
-    // Sin `--origen`, ningún origen vale.
-    let solo = arrancar(&["--proyecto", e.proyecto.to_str().unwrap()], &[]);
+    // Sin `--origin`, ningún origen vale.
+    let solo = arrancar(&["--project", e.proyecto.to_str().unwrap()], &[]);
     let mut c = solo.cabeceras();
     c.push(("Origin".into(), "talos://ventana".into()));
-    assert_eq!(pedir(solo.puerto, "GET", "/api/v1/salud", &c).estado, 403);
-    assert_eq!(solo.get("/api/v1/salud").estado, 200, "sin Origin, sí");
+    assert_eq!(pedir(solo.puerto, "GET", "/api/v1/health", &c).estado, 403);
+    assert_eq!(solo.get("/api/v1/health").estado, 200, "sin Origin, sí");
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn la_pregunta_previa_de_un_origen_permitido_da_204_sin_clave_con_sus_cabeceras(
     let r = pedir(
         s.puerto,
         "OPTIONS",
-        "/api/v1/conjuntos/brazo_y_mano",
+        "/api/v1/assemblies/brazo_y_mano",
         &cab(&[
             ("Host", &host),
             ("Origin", "talos://ventana"),
@@ -191,7 +191,7 @@ fn la_pregunta_previa_de_un_origen_permitido_da_204_sin_clave_con_sus_cabeceras(
     let r = pedir(
         s.puerto,
         "OPTIONS",
-        "/api/v1/salud",
+        "/api/v1/health",
         &cab(&[("Host", &host), ("Origin", "https://evil.example")]),
     );
     assert_eq!(r.estado, 403);
@@ -205,18 +205,18 @@ fn todo_lo_que_no_es_get_da_405_aunque_lleve_cuerpo() {
         let r = pedir_con_cuerpo(
             s.puerto,
             metodo,
-            "/api/v1/proyecto",
+            "/api/v1/project",
             &s.cabeceras(),
             b"{\"x\":1}",
         );
         assert_eq!(r.estado, 405, "{metodo}");
-        assert_eq!(r.json()["codigo"], "metodo_no_permitido");
+        assert_eq!(r.json()["code"], "method_not_allowed");
         assert_eq!(r.cabecera("allow"), Some("GET, OPTIONS"));
         validar("error", &r.json());
     }
     // Nada cambió en el disco.
     assert_eq!(
-        s.json("/api/v1/proyecto")["conjuntos"]
+        s.json("/api/v1/project")["assemblies"]
             .as_array()
             .unwrap()
             .len(),
@@ -235,7 +235,7 @@ fn algo_que_no_es_http_se_cierra_sin_respuesta_y_el_servidor_sigue() {
     let mut todo = Vec::new();
     c.read_to_end(&mut todo).unwrap();
     assert!(todo.is_empty());
-    assert_eq!(s.get("/api/v1/salud").estado, 200);
+    assert_eq!(s.get("/api/v1/health").estado, 200);
 }
 
 /// El proyecto hostil: rutas escritas dentro de sus ficheros que apuntan fuera, y un secreto fuera con su huella.
@@ -251,115 +251,115 @@ fn hostil() -> Hostil {
     std::fs::write(e.fuera.join("secreto.stl"), &secreto_stl).unwrap();
     std::fs::write(
         e.fuera.join("ficha.json"),
-        br#"{"formato":"talos-ficha/1","nombre":"SECRETO"}"#,
+        br#"{"format":"talos-datasheet/1","name":"SECRETO"}"#,
     )
     .unwrap();
     let secreto_abs = e.fuera.join("secreto.stl");
     std::os::unix::fs::symlink(
         "../../fuera/secreto.stl",
-        e.proyecto.join("piezas/enlace.stl"),
+        e.proyecto.join("parts/enlace.stl"),
     )
     .unwrap();
-    std::os::unix::fs::symlink(&secreto_abs, e.proyecto.join("piezas/absoluto.stl")).unwrap();
+    std::os::unix::fs::symlink(&secreto_abs, e.proyecto.join("parts/absoluto.stl")).unwrap();
     // Una pieza STEP cuyo recibo de medir (publicado) apunta su malla fuera de la carpeta del trabajo.
-    e.escribir("piezas/hostil.step", b"ISO-10303-21; hostil");
+    e.escribir("parts/hostil.step", b"ISO-10303-21; hostil");
     let t_hostil = "7777777777777777777777777777777777777777777777777777777777777777";
     let medir = e.recibo(
-        "medir",
+        "measure",
         t_hostil,
         "2026-12-02T10:00:00.000+01:00",
-        vec![e.entrada("solido", "piezas/hostil.step")],
-        json!({ "malla": { "cerrada": true, "generada": true, "ruta": "../../../fuera/secreto.stl",
-                           "sha256": secreto, "tolerancia_mm": 0.01, "triangulos": 5 } }),
+        vec![e.entrada("solid", "parts/hostil.step")],
+        json!({ "mesh": { "closed": true, "generated": true, "path": "../../../fuera/secreto.stl",
+                           "sha256": secreto, "tolerance_mm": 0.01, "triangles": 5 } }),
     );
-    e.publicar("recibos/hostil/hostil.medir.json", &medir);
+    e.publicar("receipts/hostil/hostil.measure.json", &medir);
     // Otra con la malla del trabajo como enlace que sale del estado.
-    e.escribir("piezas/enlazada.step", b"ISO-10303-21; enlazada");
+    e.escribir("parts/enlazada.step", b"ISO-10303-21; enlazada");
     let t_enl = "8888888888888888888888888888888888888888888888888888888888888888";
     let medir = e.recibo(
-        "medir",
+        "measure",
         t_enl,
         "2026-12-02T10:00:00.000+01:00",
-        vec![e.entrada("solido", "piezas/enlazada.step")],
-        json!({ "malla": { "cerrada": true, "generada": true, "ruta": "salida/malla/x.stl",
-                           "sha256": secreto, "tolerancia_mm": 0.01, "triangulos": 5 } }),
+        vec![e.entrada("solid", "parts/enlazada.step")],
+        json!({ "mesh": { "closed": true, "generated": true, "path": "output/mesh/x.stl",
+                           "sha256": secreto, "tolerance_mm": 0.01, "triangles": 5 } }),
     );
-    e.publicar("recibos/hostil/enlazada.medir.json", &medir);
-    let malla = e.estado.join("trabajos").join(t_enl).join("salida/malla");
+    e.publicar("receipts/hostil/enlazada.measure.json", &medir);
+    let malla = e.estado.join("jobs").join(t_enl).join("output/mesh");
     std::fs::create_dir_all(&malla).unwrap();
     std::os::unix::fs::symlink(&secreto_abs, malla.join("x.stl")).unwrap();
     e.escribir_json(
         "hostil.json",
         &json!({
-            "formato": "talos-conjunto/1", "nombre": "hostil",
-            "piezas": [
-                { "id": "absoluta", "solido": secreto_abs.to_string_lossy(), "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "sube", "solido": "../fuera/secreto.stl", "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "enlace", "solido": "piezas/enlace.stl", "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "absoluto", "solido": "piezas/absoluto.stl", "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "malla_sube", "solido": "piezas/hostil.step", "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "malla_enlazada", "solido": "piezas/enlazada.step", "colocacion": { "posicion_mm": [0, 0, 0] } }
+            "format": "talos-assembly/1", "name": "hostil",
+            "parts": [
+                { "id": "absoluta", "solid": secreto_abs.to_string_lossy(), "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "sube", "solid": "../fuera/secreto.stl", "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "enlace", "solid": "parts/enlace.stl", "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "absoluto", "solid": "parts/absoluto.stl", "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "malla_sube", "solid": "parts/hostil.step", "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "malla_enlazada", "solid": "parts/enlazada.step", "placement": { "position_mm": [0, 0, 0] } }
             ],
-            "componentes": [
-                { "id": "f1", "ficha": "../fuera/ficha.json", "colocacion": { "posicion_mm": [0, 0, 0] } },
-                { "id": "f2", "ficha": e.fuera.join("ficha.json").to_string_lossy(), "colocacion": { "posicion_mm": [0, 0, 0] } }
+            "components": [
+                { "id": "f1", "datasheet": "../fuera/ficha.json", "placement": { "position_mm": [0, 0, 0] } },
+                { "id": "f2", "datasheet": e.fuera.join("ficha.json").to_string_lossy(), "placement": { "position_mm": [0, 0, 0] } }
             ]
         }),
     );
-    // Recibos con id_trabajo que no son 64 hexadecimales, ruta_detalle que apunta a otro sitio y una entrada que sube.
+    // Recibos con job_id que no son 64 hexadecimales, detail_path que apunta a otro sitio y una entrada que sube.
     let mut raro = e.recibo(
-        "encaja",
+        "fits",
         T_ENCAJA,
         "2026-12-02T11:00:00.000+01:00",
-        vec![e.entrada("conjunto", "hostil.json")],
+        vec![e.entrada("assembly", "hostil.json")],
         json!({}),
     );
-    raro["id_trabajo"] = json!("../../fuera");
-    e.escribir_json("recibos/hostil/id_raro.json", &raro);
-    // `ruta_detalle` apunta a una carpeta de fuera con una copia idéntica: si se usara, saldría «publicado».
+    raro["job_id"] = json!("../../fuera");
+    e.escribir_json("receipts/hostil/id_raro.json", &raro);
+    // `detail_path` apunta a una carpeta de fuera con una copia idéntica: si se usara, saldría «publicado».
     let t_sin = "9999999999999999999999999999999999999999999999999999999999999999";
     let mut detalle = e.recibo(
-        "simula",
+        "simulate",
         t_sin,
         "2026-12-02T11:00:00.000+01:00",
-        vec![e.entrada("conjunto", "hostil.json")],
+        vec![e.entrada("assembly", "hostil.json")],
         json!({}),
     );
-    detalle["contexto"]["ruta_detalle"] = json!(e.fuera.join("trabajo").to_string_lossy());
-    e.escribir_json("recibos/hostil/detalle.json", &detalle);
+    detalle["context"]["detail_path"] = json!(e.fuera.join("trabajo").to_string_lossy());
+    e.escribir_json("receipts/hostil/detalle.json", &detalle);
     std::fs::create_dir_all(e.fuera.join("trabajo")).unwrap();
-    std::fs::write(e.fuera.join("trabajo/recibo.json"), detalle.to_string()).unwrap();
+    std::fs::write(e.fuera.join("trabajo/receipt.json"), detalle.to_string()).unwrap();
     let mut sube = e.recibo(
-        "aguanta",
+        "holds",
         T_AGUANTA,
         "2026-12-02T11:00:00.000+01:00",
-        vec![e.entrada("conjunto", "hostil.json")],
+        vec![e.entrada("assembly", "hostil.json")],
         json!({}),
     );
-    sube["entradas"].as_array_mut().unwrap().push(
-        json!({ "papel": "cargas", "ruta": "../fuera/secreto.stl", "sha256": secreto, "bytes": 1 }),
+    sube["inputs"].as_array_mut().unwrap().push(
+        json!({ "role": "loads", "path": "../fuera/secreto.stl", "sha256": secreto, "bytes": 1 }),
     );
-    e.escribir_json("recibos/hostil/sube.json", &sube);
+    e.escribir_json("receipts/hostil/sube.json", &sube);
     Hostil { e, secreto }
 }
 
 fn malla_de<'a>(c: &'a Value, id: &str) -> &'a Value {
-    &c["piezas"]
+    &c["parts"]
         .as_array()
         .unwrap()
         .iter()
         .find(|p| p["id"] == id)
-        .unwrap_or_else(|| panic!("sin pieza {id}"))["malla"]
+        .unwrap_or_else(|| panic!("sin pieza {id}"))["mesh"]
 }
 
 #[test]
 fn las_rutas_hostiles_de_un_conjunto_no_leen_nada_de_fuera_y_dicen_por_que() {
     let h = hostil();
     let s = arrancar_en(&h.e);
-    let r = s.get("/api/v1/conjuntos/hostil");
+    let r = s.get("/api/v1/assemblies/hostil");
     assert_eq!(r.estado, 200, "{}", r.texto());
     let c = r.json();
-    validar("conjunto", &c);
+    validar("assembly", &c);
     assert!(
         !r.texto().contains(&h.secreto) && !r.texto().contains("SECRETO"),
         "se leyó algo de fuera: {}",
@@ -374,68 +374,68 @@ fn las_rutas_hostiles_de_un_conjunto_no_leen_nada_de_fuera_y_dicen_por_que() {
         "malla_enlazada",
     ] {
         let m = malla_de(&c, id);
-        assert_eq!(m["disponible"], false, "{id}");
-        assert_eq!(m["motivo"], "ruta_no_valida", "{id}: {m}");
-        assert!(!m["texto"].as_str().unwrap().is_empty());
+        assert_eq!(m["available"], false, "{id}");
+        assert_eq!(m["reason"], "invalid_path", "{id}: {m}");
+        assert!(!m["text"].as_str().unwrap().is_empty());
     }
     for id in ["absoluta", "sube", "enlace", "absoluto"] {
-        let p = c["piezas"]
+        let p = c["parts"]
             .as_array()
             .unwrap()
             .iter()
             .find(|p| p["id"] == id)
             .unwrap();
-        assert_eq!(p["solido"]["existe"], false, "{id}");
-        assert_eq!(p["solido"]["sha256"], Value::Null, "{id}");
+        assert_eq!(p["solid"]["exists"], false, "{id}");
+        assert_eq!(p["solid"]["sha256"], Value::Null, "{id}");
     }
     for (ruta, codigo) in [
-        ("../fuera/ficha.json", "ruta_no_valida"),
+        ("../fuera/ficha.json", "invalid_path"),
         (
             h.e.fuera.join("ficha.json").to_str().unwrap(),
-            "ruta_no_valida",
+            "invalid_path",
         ),
     ] {
-        assert_eq!(c["fichas"][ruta]["error"]["codigo"], codigo, "{ruta}");
+        assert_eq!(c["datasheets"][ruta]["error"]["code"], codigo, "{ruta}");
     }
     // Y la malla de fuera no se sirve aunque se pida por su huella.
-    assert_eq!(s.get(&format!("/api/v1/mallas/{}", h.secreto)).estado, 404);
+    assert_eq!(s.get(&format!("/api/v1/meshes/{}", h.secreto)).estado, 404);
 }
 
 #[test]
 fn los_recibos_hostiles_no_abren_nada_de_fuera_y_lo_dicen_en_su_cotejo_y_su_entrada() {
     let h = hostil();
     let s = arrancar_en(&h.e);
-    let r = s.get("/api/v1/recibos?conjunto=hostil");
+    let r = s.get("/api/v1/receipts?assembly=hostil");
     assert_eq!(r.estado, 200);
     assert!(!r.texto().contains("SECRETO"));
     let lista = r.json();
-    validar("recibos", &lista);
+    validar("receipts", &lista);
     let por_ruta = |ruta: &str| -> Value {
-        lista["recibos"]
+        lista["receipts"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|f| f["ruta"] == ruta)
+            .find(|f| f["path"] == ruta)
             .unwrap_or_else(|| panic!("sin {ruta}"))
             .clone()
     };
-    let raro = por_ruta("recibos/hostil/id_raro.json");
-    assert_eq!(raro["id_trabajo"], "../../fuera", "se enseña tal cual");
-    assert_eq!(raro["cotejo"], "sin_trabajo");
-    let detalle = por_ruta("recibos/hostil/detalle.json");
-    assert_eq!(detalle["cotejo"], "sin_trabajo", "ruta_detalle no se usa");
-    let sube = por_ruta("recibos/hostil/sube.json");
-    let e = sube["entradas"]
+    let raro = por_ruta("receipts/hostil/id_raro.json");
+    assert_eq!(raro["job_id"], "../../fuera", "se enseña tal cual");
+    assert_eq!(raro["cross_check"], "no_job");
+    let detalle = por_ruta("receipts/hostil/detalle.json");
+    assert_eq!(detalle["cross_check"], "no_job", "detail_path no se usa");
+    let sube = por_ruta("receipts/hostil/sube.json");
+    let e = sube["inputs"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["ruta"] == "../fuera/secreto.stl")
+        .find(|e| e["path"] == "../fuera/secreto.stl")
         .unwrap();
-    assert_eq!(e["sha256_hoy"], Value::Null);
-    assert_eq!(e["al_dia"], false);
-    assert_eq!(sube["al_dia"], false);
+    assert_eq!(e["sha256_now"], Value::Null);
+    assert_eq!(e["up_to_date"], false);
+    assert_eq!(sube["up_to_date"], false);
     assert!(s.esperar_registro(
-        "id_trabajo no son 64 hexadecimales",
+        "job_id is not 64 hexadecimal digits",
         umbral(std::time::Duration::from_secs(2))
     ));
 }

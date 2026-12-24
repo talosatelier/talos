@@ -20,12 +20,12 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 
-const SOCKET = process.env.TALOS_RELEVO_SOCKET ?? ''
-const FICHA = process.env.TALOS_RELEVO_FICHA ?? ''
+const SOCKET = process.env.TALOS_RELAY_SOCKET ?? ''
+const FICHA = process.env.TALOS_RELAY_TOKEN ?? ''
 /** Dónde se deja dicho que se paró al agente por falta de latido (el lanzador lo lee al volver). */
-const PARADA = process.env.TALOS_RELEVO_PARADA ?? ''
+const PARADA = process.env.TALOS_RELAY_STOP ?? ''
 /** Cada cuánto da señales el lanzador, cuántos tics sin ninguna se aguantan y cuánto se espera tras interrumpir. */
-const LATIDO_MS = Number(process.env.TALOS_RELEVO_LATIDO_MS) || 1000
+const LATIDO_MS = Number(process.env.TALOS_RELAY_HEARTBEAT_MS) || 1000
 const TICS_SIN_LATIDO = 5
 const TICS_TRAS_INTERRUMPIR = 2
 const MAX_LINEA = 64 * 1024 * 1024
@@ -71,7 +71,7 @@ const porContestar = new Map<string | number, (r: Record<string, unknown>) => vo
 function matarAgente(): void {
   if (saliendo) return
   saliendo = true
-  for (const c of [...porContestar.values()]) c(no('La aplicación no está: no se hace.'))
+  for (const c of [...porContestar.values()]) c(no('The app is not there: it is not done.'))
   try {
     if (GRUPO !== null && GRUPO === PADRE && grupoDe(process.pid) === GRUPO) process.kill(-GRUPO, 'SIGKILL')
     else if (process.ppid === PADRE && PADRE > 1) process.kill(PADRE, 'SIGKILL')
@@ -127,7 +127,7 @@ function pedir(id: string | number, args: unknown): void {
   }
   porContestar.set(id, contestar)
   if (SOCKET === '' || FICHA === '') {
-    contestar(no('El lanzador de TALOS no está: no se hace.'))
+    contestar(no('The TALOS launcher is not there: it is not done.'))
     return
   }
   const s = connect(SOCKET)
@@ -152,8 +152,8 @@ function pedir(id: string | number, args: unknown): void {
     s.end()
   })
   // Se cortó sin contestar (la aplicación se cerró, o se canceló): no.
-  s.on('error', () => contestar(no('La aplicación no ha contestado: no se hace.')))
-  s.on('close', () => contestar(no('La aplicación no ha contestado: no se hace.')))
+  s.on('error', () => contestar(no('The app did not reply: it is not done.')))
+  s.on('close', () => contestar(no('The app did not reply: it is not done.')))
 }
 
 let buf = ''
@@ -221,7 +221,7 @@ function atender(l: string): void {
         result: {
           tools: [{
             name: 'pedir',
-            description: 'Uso interno de la aplicación TALOS: pregunta a la persona si deja usar una herramienta. No la llames tú.',
+            description: 'Internal use of the TALOS app: it asks the person whether a tool may be used. Do not call it yourself.',
             inputSchema: { type: 'object', properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } }, required: ['tool_name', 'input'], additionalProperties: true },
           }],
         },
@@ -237,6 +237,6 @@ function atender(l: string): void {
       return
     }
     default:
-      enviar({ jsonrpc: '2.0', id, error: { code: -32601, message: 'método desconocido' } })
+      enviar({ jsonrpc: '2.0', id, error: { code: -32601, message: 'unknown method' } })
   }
 }

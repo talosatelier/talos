@@ -1,6 +1,6 @@
 // «Machining» with the real program instead of the stand-in: a part of the library, from choosing it to its files. It needs the Python with
 // CadQuery and takes minutes, so it only runs when it is given one. And a part from a file that changes meanwhile:
-//   TALOS_REAL_PYTHON=<python> [TALOS_CAPTURAS=<folder>] npx playwright test --config pruebas/electron/playwright.config.ts machining-real
+//   TALOS_REAL_PYTHON=<python> [TALOS_SCREENSHOTS=<folder>] npx playwright test --config pruebas/electron/playwright.config.ts machining-real
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +10,7 @@ import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { expect, lanzarApp, PEGA, RAIZ, test } from './ayuda.ts'
 
 const python = process.env.TALOS_REAL_PYTHON
-const out = process.env.TALOS_CAPTURAS
+const out = process.env.TALOS_SCREENSHOTS
 const MINUTES = 60_000
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -35,8 +35,8 @@ for (const [part, holding] of [['servo_bracket', 'vise'], ['bearing_608', 'vise'
     test.skip(!python, 'only with TALOS_REAL_PYTHON=<python>')
     test.setTimeout(12 * MINUTES)
     const { proyecto, estado } = crearProyecto(carpeta, 'completo')
-    const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], {
-      TALOS_PYTHON: python!, TALOS_TRABAJADORES: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+    const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+      TALOS_PYTHON: python!, TALOS_WORKERS: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
     })
     await withoutScreen(app, '')
     const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
@@ -101,8 +101,8 @@ test('a part from a file that changes: looked at again before planning, and the 
   /** A plate with a hole of that diameter, in a real STEP. */
   const plate = (d: number, where: string) => execFileSync(python!, ['-c', `import cadquery as cq; cq.exporters.export(cq.Workplane().box(50, 30, 8).faces('>Z').workplane().hole(${d}), ${JSON.stringify(where)})`])
   plate(6, file)
-  const { app, ventana, errores } = await lanzarApp(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], {
-    TALOS_PYTHON: python!, TALOS_TRABAJADORES: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+  const { app, ventana, errores } = await lanzarApp(['--project', proyecto, '--state', estado, '--server', PEGA], {
+    TALOS_PYTHON: python!, TALOS_WORKERS: join(RAIZ, '..', 'workers'), DBUS_SESSION_BUS_ADDRESS: 'disabled:',
   })
   await withoutScreen(app, file)
   const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)

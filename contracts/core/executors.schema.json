@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-executors/1",
+  "title": "Executors file: how the core runs each command",
+  "description": "Written by whoever installs TALOS (not by the request) and given with TALOS_EXECUTORS or --executors. If it does not comply with this, `submit` starts nothing (invalid_executors). At most 1 MiB is read.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "commands"],
+  "properties": {
+    "format": { "const": "talos-executors/1" },
+    "slots": {
+      "description": "Jobs at the same time in this state folder. Default 1.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "allow_without_limit": {
+      "description": "Only with true does a job run if the memory limit cannot be set. Default false.",
+      "type": "boolean"
+    },
+    "max_input_mb": {
+      "description": "Limit for the sum of a request's inputs, in MiB (D-034). Default 512.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_log_mb": {
+      "description": "Limit for the worker's output kept in log.txt, in MiB. Default 64.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "commands": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "argv", "max_memory_mb", "max_time_s"],
+        "properties": {
+          "version": {
+            "description": "Part of the job id: changing it runs the same request again. 0.0.0 is the version of an unknown command.",
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "not": { "const": "0.0.0" }
+          },
+          "argv": {
+            "description": "The worker is launched with argv + [path of request.json, output folder].",
+            "type": "array",
+            "minItems": 1,
+            "prefixItems": [{ "type": "string", "minLength": 1, "pattern": "^[^\\u0000]+$" }],
+            "items": { "type": "string", "pattern": "^[^\\u0000]*$" }
+          },
+          "max_memory_mb": { "type": "integer", "minimum": 1 },
+          "max_time_s": { "type": "integer", "minimum": 1 },
+          "env": {
+            "description": "Variables the worker receives besides PATH, HOME, LANG, TZ, LC_* and TMPDIR (which is the job's tmp/ folder).",
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[^=\\u0000]+$" }
+          }
+        }
+      }
+    }
+  }
+}

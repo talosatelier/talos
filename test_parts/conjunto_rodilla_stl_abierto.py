@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Probeta de encaja (stl-abierto, encargo F2b): la rodilla de serie con el muslo en STL al que le falta su último
 triángulo (el contador de la cabecera dice uno menos: el fichero es coherente, la malla no cierra). Se rechaza con
-solido_ilegible diciendo cuántas aristas quedan abiertas y dónde; no se repara.
+unreadable_solid diciendo cuántas aristas quedan abiertas y dónde; no se repara.
 
-Uso: python test_parts/conjunto_rodilla_stl_abierto.py --salida DIR"""
+Uso: python test_parts/conjunto_rodilla_stl_abierto.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,14 +18,14 @@ else:
     import _malla
     import _rodilla as R
 
-MUSLO = "piezas/muslo.stl"
-PETICION = {"solidos": [MUSLO, R.TIBIA]}                  # lo que cambia el caso de la petición de la rodilla
+MUSLO = "parts/muslo.stl"
+PETICION = {"solids": [MUSLO, R.TIBIA]}                  # lo que cambia el caso de la petición de la rodilla
 
 FICHA = {
-    "nombre": "conjunto_rodilla_stl_abierto",
-    "que_prueba": "Una pieza en STL a la que le falta un triángulo: rechazo con solido_ilegible, sin reparar.",
-    "cotas": {"abierta": MUSLO, "triangulos_quitados": 1},
-    "caso": "stl-abierto",
+    "name": "conjunto_rodilla_stl_abierto",
+    "what_it_tests": "A part in STL with one triangle missing: rejected with unreadable_solid, without repairing it.",
+    "upper_bounds": {"abierta": MUSLO, "triangulos_quitados": 1},
+    "case": "stl-abierto",
 }
 
 

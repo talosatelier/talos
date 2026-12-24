@@ -1,15 +1,15 @@
 //! `talos-mcp`: adaptador MCP de TALOS por stdio (D-007, D-025). Adaptador fino, sin reglas: las herramientas salen
-//! de las declaraciones de `contracts/ordenes/` y cada llamada pasa por `talos_nucleo::ordenes`, igual que la orden
+//! de las declaraciones de `contracts/commands/` y cada llamada pasa por `talos_nucleo::ordenes`, igual que la orden
 //! de terminal.
 //!
 //! ```text
-//! talos-mcp [--ejecutores <ruta>] [--raiz <carpeta>]…
+//! talos-mcp [--executors <ruta>] [--root <carpeta>]…
 //! ```
-//! `--raiz`, repetible: las carpetas dentro de las que puede quedar `carpeta_base` (D-029); sin ninguna, la carpeta en
-//! la que arranca. Variables: `TALOS_EJECUTORES` (si no se da `--ejecutores`; en el
-//! paquete, sin ninguno, el que generó `talos preparar`, D-146), `TALOS_ESTADO`, `TALOS_ORDENES_EXTRA`. A stdout solo
-//! va protocolo. Si la configuración no vale, el error (`talos-estado/1`) va a stderr y sale con 3 sin servir nada.
-//! `talos-mcp supervisar …` y `talos-mcp guardia …` son internas: el propio binario hace de supervisor de los
+//! `--root`, repetible: las carpetas dentro de las que puede quedar `base_folder` (D-029); sin ninguna, la carpeta en
+//! la que arranca. Variables: `TALOS_EXECUTORS` (si no se da `--executors`; en el
+//! paquete, sin ninguno, el que generó `talos setup`, D-146), `TALOS_STATE`, `TALOS_EXTRA_COMMANDS`. A stdout solo
+//! va protocolo. Si la configuración no vale, el error (`talos-status/1`) va a stderr y sale con 3 sin servir nada.
+//! `talos-mcp supervise …` y `talos-mcp guard …` son internas: el propio binario hace de supervisor de los
 //! trabajos que lanza.
 
 mod servidor;
@@ -28,13 +28,13 @@ fn main() {
         Ok(c) => c,
         Err(r) => {
             let texto =
-                serde_json::to_string(&r.a_json()).expect("la respuesta siempre se pasa a JSON");
+                serde_json::to_string(&r.a_json()).expect("the answer always converts to JSON");
             eprintln!("{texto}");
             std::process::exit(r.codigo_salida());
         }
     };
     eprintln!(
-        "talos-mcp {}: herramientas {}",
+        "talos-mcp {}: tools {}",
         env!("CARGO_PKG_VERSION"),
         config.nombres().join(", ")
     );
@@ -44,7 +44,7 @@ fn main() {
     {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("talos-mcp: no arranca el entorno asíncrono: {e}");
+            eprintln!("talos-mcp: the async runtime does not start: {e}");
             std::process::exit(1);
         }
     };

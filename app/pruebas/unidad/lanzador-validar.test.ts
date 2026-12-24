@@ -3,6 +3,7 @@
 // entorno, los servidores MCP fuera del catálogo, los hooks sueltos ni el modo que salta los permisos.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import { LIMITES, tipoDeFoto, validarPeticion, validarPerfil } from '../../electron/lanzador/validar.ts'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
@@ -82,7 +83,7 @@ test('validar §4: lo que no tiene la forma exacta → mensaje_no_valido', () =>
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 0, foto: 1 },
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 0 },
     { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 9 },
-    { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 1, ruta: 'fotos/x.png' },
+    { id: 'a', tipo: 'foto.leer', sesion: SES, n: 1, foto: 1, ruta: 'photos/x.png' },
     { ...LANZAR, topes: { vueltas: 0 } },
     { ...LANZAR, topes: { vueltas: 2.5 } },
     { ...LANZAR, topes: { gasto_usd: -1 } },
@@ -173,4 +174,32 @@ test('§2.5 J3 un mensaje que es una orden de Claude Code → mensaje_no_valido;
     assert.deepEqual(de(s), s === '/' ? ['ok', 'ok'] : ['mensaje_no_valido', 'mensaje_no_valido'], JSON.stringify(s))
   }
   for (const s of ['/home/ana/pieza.step', '/home/ana/pieza.step mídela', '/tmp/', 'mira /clear', 'a/b', '1/2 partes', '// nota', '/ hola']) assert.deepEqual(de(s), ['ok', 'ok'], JSON.stringify(s))
+})
+
+test('what the person can cause by typing or attaching is said in the language of the app', (t) => {
+  t.after(() => ponerIdioma('es'))
+  const foto = (mas: object) => [{ tipo: 'image/png', datos: PNG, ...mas }]
+  const enorme = new Uint8Array(LIMITES.fotoBytes + 1)
+  enorme.set(PNG)
+  const largo = 'x'.repeat(LIMITES.textoBytes + 1)
+  const mensaje = { id: 'a', tipo: 'agente.mensaje', agente: AG }
+  const cuenta = { id: 'a', tipo: 'cuenta.guardar', nombre: 'x', proveedor: 'deepseek', modelo: 'deepseek-flash', clave: 'con espacio' }
+  for (const [m, es, en] of [
+    [{ ...LANZAR, fotos: Array.from({ length: 9 }, () => foto({})[0]) }, 'Como mucho 8 fotos por mensaje.', 'At most 8 photos per message.'],
+    [{ ...LANZAR, fotos: foto({ datos: enorme }) }, 'Cada foto, como mucho 5 MiB.', 'Each photo, at most 5 MiB.'],
+    [{ ...LANZAR, fotos: foto({ comentario: 'x'.repeat(2001) }) }, 'El comentario de cada foto, como mucho 2000 caracteres.', 'The comment on each photo, at most 2000 characters.'],
+    [{ ...LANZAR, encargo: largo.slice(1), fotos: foto({ comentario: 'x' }) }, 'El texto y los comentarios de las fotos pasan juntos de 200 KiB. Deja parte en un fichero del proyecto y dile al agente que lo lea.', 'The text and the photo comments together are over 200 KiB. Leave part of it in a project file and tell the agent to read it.'],
+    [{ ...LANZAR, encargo: largo }, 'El encargo pasa de 200 KiB. Déjalo en un fichero del proyecto y dile al agente que lo lea.', 'The task is over 200 KiB. Leave it in a project file and tell the agent to read it.'],
+    [{ ...mensaje, texto: largo }, 'El mensaje pasa de 200 KiB. Déjalo en un fichero del proyecto y dile al agente que lo lea.', 'The message is over 200 KiB. Leave it in a project file and tell the agent to read it.'],
+    [{ ...LANZAR, encargo: '/clear ya' }, 'El encargo empieza por «/clear», que es una orden de Claude Code y no un mensaje: no se manda. Si es texto para el agente, pon una palabra delante.', 'The task starts with “/clear”, which is a Claude Code command and not a message: it is not sent. If it is text for the agent, put a word in front.'],
+    [{ ...mensaje, texto: '/new' }, 'El mensaje empieza por «/new», que es una orden de Claude Code y no un mensaje: no se manda. Si es texto para el agente, pon una palabra delante.', 'The message starts with “/new”, which is a Claude Code command and not a message: it is not sent. If it is text for the agent, put a word in front.'],
+    [cuenta, 'la clave no tiene forma de clave (de 8 a 400 caracteres, sin espacios)', 'the key does not look like a key (8 to 400 characters, no spaces)'],
+    [{ id: 'a', tipo: 'cuenta.guardar', nombre: 'x', clave_api: 'corta' }, 'la clave de API no tiene forma de clave', 'the API key does not look like a key'],
+  ] as const) {
+    for (const [idioma, dicho] of [['es', es], ['en', en]] as const) {
+      ponerIdioma(idioma)
+      const r = validarPeticion(m)
+      assert.equal(r.ok ? 'ok' : r.texto, dicho)
+    }
+  }
 })

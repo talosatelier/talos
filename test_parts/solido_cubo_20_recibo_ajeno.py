@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `mallas/pieza.stl` y, en
-`recibos/pieza.se_imprime.json`, el recibo sintético de `se_imprime` de la malla del cubo de 21 mm
+"""Probeta de medir: el cubo de 20 mm en `pieza.step`, su malla (la que saca `medir`) en `meshes/pieza.stl` y, en
+`receipts/pieza.prints.json`, el recibo sintético de `se_imprime` de la malla del cubo de 21 mm
 (`_solido.recibo_sintetico`): laminó otra malla.
 
-Uso: python test_parts/solido_cubo_20_recibo_ajeno.py --salida DIR"""
+Uso: python test_parts/solido_cubo_20_recibo_ajeno.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ LADO_LAMINADO = 21.0
 GRAMOS = 9.5
 
 FICHA = {
-    "nombre": "solido_cubo_20_recibo_ajeno",
-    "que_prueba": "El recibo de impresión de otra malla (la del cubo de 21 mm) junto a la del cubo de 20.",
-    "cotas": {"lado_mm": 20.0, "lado_laminado_mm": LADO_LAMINADO, "gramos_pieza": GRAMOS},
-    "caso": "impresion-de-otra-malla",
+    "name": "solido_cubo_20_recibo_ajeno",
+    "what_it_tests": "The print receipt of another mesh (that of the 21 mm cube) next to that of the 20 mm cube.",
+    "upper_bounds": {"lado_mm": 20.0, "lado_laminado_mm": LADO_LAMINADO, "part_g": GRAMOS},
+    "case": "impresion-de-otra-malla",
 }
 
 

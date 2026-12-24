@@ -60,11 +60,11 @@ OBJETO = (f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml
 MODEL_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <config>
   <object id="2">
-    <metadata key="name" value="objeto"/>
+    <metadata key="name" value="object"/>
     <metadata key="extruder" value="1"/>{objeto_meta}
     <metadata face_count="12"/>
     <part id="1" subtype="normal_part" uuid="00000000-0000-4000-8000-000000000001">
-      <metadata key="name" value="objeto"/>
+      <metadata key="name" value="object"/>
       <metadata key="matrix" value="1 0 0 5 0 1 0 5 0 0 1 5 0 0 0 1"/>
       <metadata key="source_file" value="objeto.stl"/>
       <mesh_stat face_count="12" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>
@@ -275,12 +275,12 @@ def entorno_sin_bambu(home: Path, extra: dict | None = None) -> dict:
 
 def orden(args: list, t: Path, extra_env: dict | None = None, tiempo: float = 300, salida: Path | None = None,
           json_salida: bool = True) -> tuple:
-    """(rc, stdout, stderr, resultado.json o None) de `python -m talos_trabajadores.laminado` como proceso, con HOME
+    """(rc, stdout, stderr, result.json o None) de `python -m talos_trabajadores.laminado` como proceso, con HOME
     vacío en t/home y salida en t/salida."""
-    salida = salida or t / "salida"
-    r = subprocess.run([sys.executable, "-m", "talos_trabajadores.laminado", *map(str, args), "--salida", str(salida)]
+    salida = salida or t / "output"
+    r = subprocess.run([sys.executable, "-m", "talos_trabajadores.laminado", *map(str, args), "--output", str(salida)]
                        + (["--json"] if json_salida else []),
                        capture_output=True, text=True, timeout=tiempo, env=entorno_sin_bambu(t / "home", extra_env),
                        cwd=str(t))
-    f = salida / "resultado.json"
+    f = salida / "result.json"
     return r.returncode, r.stdout, r.stderr, (json.loads(f.read_text()) if f.exists() else None)

@@ -37,10 +37,10 @@ function banco(como: string, o: { conjuntos?: Record<string, string[]>; /** Un g
     plazoParar: 400,
     ...(o.previas ? { previas: () => ({ programa: process.execPath, args: ['-e', o.previas!], env: process.env }) } : {}),
   })
-  const apuntado = () => readFileSync(registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { pid: number; nieto?: number; orden?: string; proyecto?: string; pieza?: string })
+  const apuntado = () => readFileSync(registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { pid: number; nieto?: number; orden?: string; project?: string; part?: string })
   return { g, vistos, proyecto, x, apuntado }
 }
-const TAPA = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa' }
+const TAPA = { tipo: 'finite_elements', conjunto: 'banco', pieza: 'tapa' }
 
 test('dónde está el generador: el Python y los trabajadores que dice programas.ts; si falta uno, cuál', () => {
   assert.deepEqual(buscarGenerador({ python: PEGA, trabajadores: base }), { programa: PEGA, carpeta: base })
@@ -50,7 +50,7 @@ test('dónde está el generador: el Python y los trabajadores que dice programas
 
 test('qué puede: lo que dice el programa; si no está, no trae el generador o no contesta, ninguno y por qué', async () => {
   const b = await banco('bien').g.quePuede()
-  assert.deepEqual(b.tipos.map((t) => [t.tipo, t.se_puede, t.todavia]), [['elementos_finitos', true, undefined], ['fluidos', false, true], ['calor', false, true], ['movimiento', false, true], ['vibracion', false, undefined]])
+  assert.deepEqual(b.tipos.map((t) => [t.tipo, t.se_puede, t.todavia]), [['finite_elements', true, undefined], ['fluids', false, true], ['heat', false, true], ['motion', false, true], ['vibration', false, undefined]])
   assert.deepEqual(await banco('sin_modulo').g.quePuede(), { tipos: [], motivo: 'este TALOS aún no trae el generador de simulaciones.' })
   const sin = new Generador({ donde: () => ({ motivo: 'falta el Python de TALOS.' }), env: {}, proyecto: () => '/x', piezas: async () => [], avisar: () => undefined })
   assert.deepEqual(await sin.quePuede(), { tipos: [], motivo: 'falta el Python de TALOS.' })
@@ -66,17 +66,17 @@ test('bien: dice las fases, escribe la simulación y acaba sin fallo', async () 
   assert.deepEqual(await g.generar(TAPA), { ok: true })
   assert.deepEqual(vistos[0], { estado: { ...TAPA, fase: '', hecho: null, total: null }, fallo: null })
   await hasta(() => g.ahora().estado === null, 'que acabe')
-  assert.ok(vistos.some((v) => v.estado?.fase === 'mallando' && v.estado.hecho === 1 && v.estado.total === 3))
+  assert.ok(vistos.some((v) => v.estado?.fase === 'meshing' && v.estado.hecho === 1 && v.estado.total === 3))
   assert.deepEqual(vistos.at(-1), { estado: null, fallo: null })
-  assert.ok(existsSync(join(proyecto, 'simulaciones', 'tapa_elementos_finitos', 'simulacion.json')))
-  assert.equal(apuntado()[0]!.proyecto, proyecto)
+  assert.ok(existsSync(join(proyecto, 'simulations', 'tapa_finite_elements', 'simulation.json')))
+  assert.equal(apuntado()[0]!.project, proyecto)
 })
 
 test('si falla, el motivo del programa; si se rompe sin decir nada, se dice que se rompió; repetir lo borra', async () => {
   const f = banco('falla')
   await f.g.generar(TAPA)
   await hasta(() => f.g.ahora().estado === null, 'que acabe')
-  assert.deepEqual(f.g.ahora().fallo, { ...TAPA, texto: 'Primero pasa «Se sostiene».' })
+  assert.deepEqual(f.g.ahora().fallo, { ...TAPA, texto: 'First run “Stands”.' })
   assert.deepEqual(await f.g.generar(TAPA), { ok: true })
   assert.equal(f.g.ahora().fallo, null)
   await f.g.parar()
@@ -91,7 +91,7 @@ test('cancelar lo para entero, también lo que hubiera lanzado él, y no es un f
   for (const como of ['lenta', 'sorda']) {
     const { g, apuntado } = banco(como)
     await g.generar(TAPA)
-    await hasta(() => apuntado().some((a) => a.nieto) && g.ahora().estado?.fase === 'mallando', 'que esté en ello')
+    await hasta(() => apuntado().some((a) => a.nieto) && g.ahora().estado?.fase === 'meshing', 'que esté en ello')
     // Pulsar dos veces no lo da por parado antes de que lo esté.
     const dos = Promise.all([g.cancelar(), g.cancelar()])
     assert.notEqual(g.ahora().estado, null, como)
@@ -109,13 +109,13 @@ test('una a la vez: otra petición, ocupado, también si llegan juntas', async (
   assert.equal(((await g.generar(TAPA)) as { codigo: string }).codigo, 'ocupado')
   await hasta(() => apuntado().length > 0, 'que arranque')
   await g.parar()
-  assert.equal(apuntado().filter((x) => x.orden === 'hacer').length, 1)
+  assert.equal(apuntado().filter((x) => x.orden === 'make').length, 1)
 })
 
 test('ids inventados, rutas y formas raras no llegan al programa', async () => {
   const { g, apuntado, x } = banco('bien')
   for (const p of [
-    null, 'tapa', {}, { ...TAPA, tipo: 'acustica' }, { ...TAPA, tipo: '--proyecto' }, { ...TAPA, conjunto: 'otro' }, { ...TAPA, conjunto: '../otro' }, { ...TAPA, pieza: 'inventada' },
+    null, 'tapa', {}, { ...TAPA, tipo: 'acustica' }, { ...TAPA, tipo: '--project' }, { ...TAPA, conjunto: 'otro' }, { ...TAPA, conjunto: '../otro' }, { ...TAPA, pieza: 'inventada' },
     { ...TAPA, pieza: '../../etc' }, { ...TAPA, pieza: 3 }, { tipo: TAPA.tipo, conjunto: 'banco' }, { ...TAPA, conjunto: '__proto__' },
   ]) assert.equal(((await g.generar(p)) as { codigo?: string }).codigo, 'peticion_mala', JSON.stringify(p))
   x.proyecto = null
@@ -160,15 +160,15 @@ test('lo que pide una página de antes de cambiar de proyecto no se genera en el
 })
 
 test('antes de calcular van las pruebas previas, con su fase; si no salen, se dice y no se calcula; y se paran como lo demás', async () => {
-  const fase = `process.stdout.write('{"fase":"Se imprime · tapa","hecho":0,"total":3}\\n');`
-  const b = banco('bien', { previas: `${fase}setTimeout(() => process.stdout.write('{"hecho":{}}\\n'), 100)` })
+  const fase = `process.stdout.write('{"phase":"Se imprime · tapa","done":0,"total":3}\\n');`
+  const b = banco('bien', { previas: `${fase}setTimeout(() => process.stdout.write('{"done":{}}\\n'), 100)` })
   assert.deepEqual(await b.g.generar(TAPA), { ok: true })
   await hasta(() => b.g.ahora().estado === null, 'que acabe')
   const fases = b.vistos.map((v) => v.estado?.fase)
-  assert.ok(fases.indexOf('Se imprime · tapa') > 0 && fases.indexOf('mallando') > fases.indexOf('Se imprime · tapa'), fases.join())
+  assert.ok(fases.indexOf('Se imprime · tapa') > 0 && fases.indexOf('meshing') > fases.indexOf('Se imprime · tapa'), fases.join())
   assert.deepEqual(b.vistos.at(-1), { estado: null, fallo: null })
 
-  const mal = banco('bien', { previas: `process.stdout.write('{"fallo":{"codigo":"previas","texto":"No ha podido ser."}}\\n'); process.exitCode = 1` })
+  const mal = banco('bien', { previas: `process.stdout.write('{"failure":{"code":"previas","text":"No ha podido ser."}}\\n'); process.exitCode = 1` })
   await mal.g.generar(TAPA)
   await hasta(() => mal.g.ahora().fallo !== null, 'que falle')
   assert.deepEqual([mal.g.ahora().fallo!.texto, mal.apuntado()], ['No ha podido ser.', []])

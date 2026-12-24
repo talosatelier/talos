@@ -45,8 +45,8 @@ class Asked(unittest.TestCase):
     def wrong(self, x) -> str:
         with self.assertRaises(D.PeticionMala) as e:
             P.request(x if isinstance(x, str) else json.dumps(x))
-        self.assertEqual(e.exception.codigo, "peticion_mala")
-        self.assertTrue(e.exception.text.en and e.exception.text.es and e.exception.texto == e.exception.text.es)
+        self.assertEqual(e.exception.codigo, "bad_request")
+        self.assertTrue(e.exception.text.en and e.exception.text.es and e.exception.texto == e.exception.text.en)
         return e.exception.texto
 
     def test_a_good_one_is_read_whole(self):
@@ -117,7 +117,7 @@ class Asked(unittest.TestCase):
             for k in known:
                 if at + k != "do":
                     with self.subTest(at + k):
-                        self.assertNotIn("no existe", self.wrong(but(at + k, [None])))
+                        self.assertNotIn("does not exist", self.wrong(but(at + k, [None])))
 
 
 class Answers(unittest.TestCase):
@@ -140,7 +140,7 @@ class Answers(unittest.TestCase):
         return code, [json.loads(x) for x in out.getvalue().splitlines()]
 
     def ask(self, x, *more, **k):
-        return self.run_it("hacer", "--proyecto", self.project, "--request", json.dumps(x), *more, **k)
+        return self.run_it("make", "--project", self.project, "--request", json.dumps(x), *more, **k)
 
     def fake(self, run=None):
         def ok(request, project, say):
@@ -156,14 +156,14 @@ class Answers(unittest.TestCase):
 
     def test_a_plan_is_left_in_the_project_and_said(self):
         code, said = self.ask(ASK, pipeline=self.fake())
-        self.assertEqual((code, said), (0, [{"fase": "reading"}, {"fase": "toolpaths", "hecho": 1, "total": 4}, {"fase": "saving"},
-                                            {"hecho": {"id": "servo_plate-al6061", "apartada": None}}]))
+        self.assertEqual((code, said), (0, [{"phase": "reading"}, {"phase": "toolpaths", "done": 1, "total": 4}, {"phase": "saving"},
+                                            {"done": {"id": "servo_plate-al6061", "set_aside": None}}]))
         self.assertTrue((self.project / "machining/servo_plate-al6061/plan.json").is_file())
 
     def test_a_part_that_is_looked_at_leaves_nothing_in_the_project(self):
         with tempfile.TemporaryDirectory() as preview:
             code, said = self.ask({"do": "inspect", "part": ASK["part"]}, "--preview", preview, pipeline=self.fake())
-            self.assertEqual((code, said[-1]), (0, {"hecho": {"id": "preview"}}))
+            self.assertEqual((code, said[-1]), (0, {"done": {"id": "preview"}}))
             self.assertEqual(sorted(os.listdir(preview)), ["inspect.json", "part.stl"])
         self.assertEqual(os.listdir(self.project), [])
         self.assertEqual(self.ask({"do": "inspect", "part": ASK["part"]}, pipeline=self.fake())[0], 2, "without where to leave it")
@@ -173,33 +173,34 @@ class Answers(unittest.TestCase):
             def run(*_):
                 raise e
             return self.fake(run)
-        own = D.Fallo("no_tool", "No hay fresa.")
+        own = D.Fallo("no_tool", "There is no mill.")
         own.text = M.Text("There is no mill.", "No hay fresa.")
         for e, name, en in ((own, "no_tool", "There is no mill."),
-                            (D.Fallo("sin_sitio", "No queda sitio."), "sin_sitio", "The disk is full."),
-                            (RuntimeError("x"), "interno", "TALOS has failed."), (OSError(5, "x"), "interno", "TALOS has failed.")):
+                            (D.Fallo("no_space", "There is no room left on the disk."), "no_space", "The disk is full."),
+                            (RuntimeError("x"), "internal", "TALOS has failed."), (OSError(5, "x"), "internal", "TALOS has failed.")):
             with self.subTest(name):
                 got, said = self.ask(ASK, pipeline=fails(e))
-                self.assertEqual((got, said[-1]["fallo"]["codigo"]), (1, name))
-                self.assertTrue(said[-1]["fallo"]["text"]["en"].startswith(en))
-                self.assertEqual(said[-1]["fallo"]["texto"], said[-1]["fallo"]["text"]["es"])
+                self.assertEqual((got, said[-1]["failure"]["code"]), (1, name))
+                self.assertTrue(said[-1]["failure"]["texts"]["en"].startswith(en))
+                self.assertEqual(said[-1]["failure"]["text"], said[-1]["failure"]["texts"]["en"])
+                self.assertNotEqual(said[-1]["failure"]["texts"]["es"], said[-1]["failure"]["text"])
         self.assertFalse((self.project / "machining").exists())
 
     def test_a_bad_request_is_code_2_and_loads_nothing(self):
         with mock.patch.object(P, "_pipeline", side_effect=AssertionError):
-            for args in (("hacer", "--proyecto", self.project, "--request", "{"), ("hacer",), (), ("erase",),
-                         ("hacer", "--proyecto", self.project / "no", "--request", json.dumps(ASK))):
+            for args in (("make", "--project", self.project, "--request", "{"), ("make",), (), ("erase",),
+                         ("make", "--project", self.project / "no", "--request", json.dumps(ASK))):
                 with self.subTest(args):
                     code, said = self.run_it(*args)
-                    self.assertEqual((code, said[-1]["fallo"]["codigo"]), (2, "peticion_mala"))
+                    self.assertEqual((code, said[-1]["failure"]["code"]), (2, "bad_request"))
 
     def test_a_file_is_brought_in(self):
         source = self.project / "Mi pieza.dxf"
         source.write_text("0\nEOF\n")
-        code, said = self.run_it("importar", "--proyecto", self.project, "--file", source)
-        self.assertEqual((code, said[-1]), (0, {"hecho": {"id": "Mi_pieza.dxf"}}))
+        code, said = self.run_it("import", "--project", self.project, "--file", source)
+        self.assertEqual((code, said[-1]), (0, {"done": {"id": "Mi_pieza.dxf"}}))
         self.assertEqual((self.project / "machining/imported/Mi_pieza.dxf").read_text(), "0\nEOF\n")
-        self.assertEqual(self.run_it("importar", "--proyecto", self.project, "--file", self.project / "x.stl")[1][-1]["fallo"]["codigo"],
+        self.assertEqual(self.run_it("import", "--project", self.project, "--file", self.project / "x.stl")[1][-1]["failure"]["code"],
                          "part_unreadable")
 
     def test_freecad_is_only_said_to_be_there_if_it_answers(self):
@@ -223,7 +224,7 @@ class Real(unittest.TestCase):
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 
     def test_what_can_be_done_is_one_short_line_and_loads_no_cad(self):
-        out, err = self.run_it("que-se-puede", python=("-X", "importtime")).communicate(timeout=60)
+        out, err = self.run_it("options", python=("-X", "importtime")).communicate(timeout=60)
         self.assertNotRegex(err, r"\b(cadquery|OCP|ezdxf|manifold3d)\b")
         self.assertEqual(out.count("\n"), 1)
         self.assertLess(len(out), 200_000)
@@ -237,7 +238,7 @@ class Real(unittest.TestCase):
 
     def test_what_it_offers_is_what_it_accepts(self):
         """The magazine and the machines of the reference, sent back as they are: the first plan of whoever has touched nothing."""
-        x = json.loads(self.run_it("que-se-puede").communicate(timeout=60)[0])["machining"]
+        x = json.loads(self.run_it("options").communicate(timeout=60)[0])["machining"]
         for m in x["machines"]:
             with self.subTest(m["id"]):
                 P.request(json.dumps({**ASK, "machine": m["machine"], "tools": x["tools"]}))
@@ -246,16 +247,16 @@ class Real(unittest.TestCase):
     def test_looked_at_for_real_and_stopped_half_way(self):
         with tempfile.TemporaryDirectory() as project, tempfile.TemporaryDirectory() as preview:
             x = {"do": "inspect", "part": {"source": "library", "id": "bearing_608"}}
-            p = self.run_it("hacer", "--proyecto", project, "--request", json.dumps(x), "--preview", preview)
+            p = self.run_it("make", "--project", project, "--request", json.dumps(x), "--preview", preview)
             out, err = p.communicate(timeout=180)
-            self.assertEqual((p.returncode, json.loads(out.splitlines()[-1])), (0, {"hecho": {"id": "preview"}}), err)
+            self.assertEqual((p.returncode, json.loads(out.splitlines()[-1])), (0, {"done": {"id": "preview"}}), err)
             seen = json.loads(Path(preview, "inspect.json").read_text(encoding="utf-8"))
             self.assertGreater(seen["features"]["volume_mm3"], 0)
             self.assertEqual(set(seen["mass_g"]), set(M.MATERIALS))
             tools = json.loads((HERE / "talos_trabajadores/machining/data/tools.json").read_text(encoding="utf-8"))["tools"]
             tools = [{k: v for k, v in t.items() if k in M.Tool.__dataclass_fields__} for t in tools]
             x = {"do": "plan", "part": x["part"], "material": "al6061", "machine": {"controller": "grbl"}, "tools": tools}
-            p = self.run_it("hacer", "--proyecto", project, "--request", json.dumps(x))
+            p = self.run_it("make", "--project", project, "--request", json.dumps(x))
             before = ""
             while "toolpaths" not in (line := p.stdout.readline()):
                 self.assertTrue(line, f"it ended before its toolpaths: {before}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de encaja (conjunto-id-repetido): la rodilla de serie con la tibia llamada también «muslo».
 
-Uso: python test_parts/conjunto_id_repetido.py --salida DIR"""
+Uso: python test_parts/conjunto_id_repetido.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,15 +18,15 @@ else:
 
 def _conjunto() -> dict:
     c = R.conjunto()
-    c["piezas"][1]["id"] = "muslo"
+    c["parts"][1]["id"] = "muslo"
     return c
 
 
 FICHA = {
-    "nombre": "conjunto_id_repetido",
-    "que_prueba": "Dos cuerpos con el mismo identificador: el conjunto no vale.",
-    "cotas": {"identificador_repetido": "muslo"},
-    "caso": "conjunto-id-repetido",
+    "name": "conjunto_id_repetido",
+    "what_it_tests": "Two bodies with the same identifier: the assembly is not valid.",
+    "upper_bounds": {"identificador_repetido": "muslo"},
+    "case": "conjunto-id-repetido",
 }
 
 

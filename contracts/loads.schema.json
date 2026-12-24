@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "talos-loads/1",
+  "title": "TALOS loads file (v0, draft)",
+  "description": "What `simulate` leaves in `output/loads.json` and `holds` will read: for each case (a pose and a type of load), what goes through each cut between two bodies. Units: N, N·m, mm, degrees, V. Every vector is in the coordinate system of the assembly, in the pose of the case. Force and moment are what `on_body` (the body on the side of the cut that hangs, seen from the base) receives from `from_body`, with the moment about `point_mm`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "assembly",
+    "gravity",
+    "voltage_v",
+    "min_margin",
+    "usage",
+    "joints",
+    "cases",
+    "does_not_cover"
+  ],
+  "properties": {
+    "format": {
+      "const": "talos-loads/1"
+    },
+    "assembly": {
+      "description": "The assembly it comes from, with its fingerprint.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "gravity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direction",
+        "m_s2"
+      ],
+      "properties": {
+        "direction": {
+          "description": "Unit vector.",
+          "$ref": "#/$defs/vec3"
+        },
+        "m_s2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "voltage_v": {
+      "description": "The voltage requested, or the recommended one of the datasheet (one per joint if they differ).",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      ]
+    },
+    "min_margin": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "usage": {
+      "description": "What the request says about the use, for `holds`; what it does not say is null and is listed in `undeclared`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "temperature_c",
+        "holding_hours",
+        "cycles",
+        "undeclared"
+      ],
+      "properties": {
+        "temperature_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "holding_hours": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cycles": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "undeclared": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "temperature_c",
+              "holding_hours",
+              "cycles"
+            ]
+          }
+        }
+      }
+    },
+    "joints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/joint"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    "does_not_cover": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "actuator",
+        "axis",
+        "limits_deg",
+        "stall_torque_nm",
+        "voltage_v",
+        "max_torque_nm",
+        "angle_deg",
+        "torque_by_angle"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "actuator": {
+          "$ref": "#/$defs/id"
+        },
+        "axis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "point_mm",
+            "direction"
+          ],
+          "properties": {
+            "point_mm": {
+              "$ref": "#/$defs/vec3"
+            },
+            "direction": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        "limits_deg": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "stall_torque_nm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "voltage_v": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max_torque_nm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The torque of the worst pose that simulate found (that of `hold_<joint>`)."
+        },
+        "angle_deg": {
+          "type": "number",
+          "description": "The angle of the joint in that pose."
+        },
+        "torque_by_angle": {
+          "description": "The torque the actuator makes at each angle of the sweep of the joint (limits, zero and `step_deg`) with the other joints in the worst pose found (the `pose` of `hold_<joint>`), with its sign (right hand around the axis). Its maximum may be a little below `max_torque_nm`, which is that of the worst pose.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "angle_deg",
+              "torque_nm"
+            ],
+            "properties": {
+              "angle_deg": {
+                "type": "number"
+              },
+              "torque_nm": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "joint",
+        "pose",
+        "note",
+        "cuts"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "type": {
+          "description": "`sustained`: it holds still (hours); `short_term`: a push of a few seconds; `cyclic`: cycles; `impact`: impact. simulate 0.1.0 only gives `sustained` (hold_<joint>) and `short_term` (stall_<joint>).",
+          "enum": [
+            "sustained",
+            "short_term",
+            "cyclic",
+            "impact"
+          ]
+        },
+        "joint": {
+          "$ref": "#/$defs/id"
+        },
+        "pose": {
+          "description": "Degrees of each joint.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "note": {
+          "type": "string"
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cut"
+          }
+        }
+      }
+    },
+    "cut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "between",
+        "on_body",
+        "from_body",
+        "interfaces",
+        "point_mm",
+        "statically_indeterminate",
+        "force_n",
+        "moment_nm",
+        "joint",
+        "axis_moment_nm",
+        "hanging"
+      ],
+      "properties": {
+        "between": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "on_body": {
+          "description": "The body that receives the force and the moment (the one on the hanging side); null if it is statically indeterminate.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "from_body": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interfaces": {
+          "description": "The connections of the cut, by the part of the component they grip (`body`, `output`, `idler`; null if neither of the two is a component).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "component_part",
+              "connections"
+            ],
+            "properties": {
+              "component_part": {
+                "enum": [
+                  "body",
+                  "output",
+                  "idler",
+                  null
+                ]
+              },
+              "connections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "point_mm": {
+          "description": "Center of the positions of the connections of the cut, in the pose.",
+          "$ref": "#/$defs/vec3"
+        },
+        "statically_indeterminate": {
+          "description": "Removing the cut leaves nothing hanging (there is another path to the base): it is not calculated.",
+          "type": "boolean"
+        },
+        "force_n": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moment_nm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "joint": {
+          "description": "The joint whose actuator grips by its output in this cut, or null.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "axis_moment_nm": {
+          "description": "With `joint`: the moment along its axis about the line of the axis, the one that goes entirely through the output: in `hold_<joint>`, the torque of `mj_inverse`; in `stall_<joint>`, only the stall torque with the sign it holds with (the stop takes that of the weight). In `stall_<joint>` the reaction of the stop is missing (stall torque divided by the arm of the stop): `force_n` is only that of the weight.",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hanging": {
+          "description": "The masses on the hanging side.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

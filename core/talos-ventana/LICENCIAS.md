@@ -22,7 +22,7 @@ four new ones are pinned with `=` in `Cargo.toml`. All are MIT or «MIT OR Apach
 | `serde_json` | 1.0.154 | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Reading and writing the JSON files. |
 | `sha2` | 0.10.9 | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | The sha256 fingerprints of files read in chunks. |
 | `libc` | 0.2.191 | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | The `O_PATH`, `O_DIRECTORY` and `O_CLOEXEC` flags when opening the folders, and the SIGTERM and SIGINT numbers; `kill` in the tests. No `unsafe` in the crate (only in the tests, for `kill`). |
-| `jsonschema` (tests only) | 0.63.2 | MIT (`LICENSE`) | Validating each real response against `contracts/ventana/*.schema.json`. |
+| `jsonschema` (tests only) | 0.63.2 | MIT (`LICENSE`) | Validating each real response against `contracts/app/*.schema.json`. |
 
 And the repo's own crates: `talos-contrato` and `talos-nucleo` (opening beneath a folder, command catalogue, path and
 fingerprint utilities).

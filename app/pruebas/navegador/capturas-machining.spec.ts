@@ -1,6 +1,6 @@
 // Pictures of «Machining» at each step, in both languages, light and dark, wide and narrow, and with a frame, to look at them. Only when
 // asked for; they compare nothing:
-//   TALOS_CAPTURAS=<folder> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-machining.spec
+//   TALOS_SCREENSHOTS=<folder> npx playwright test --config pruebas/navegador/playwright.config.ts capturas-machining.spec
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { comoElBoceto, dosAgentes } from './como-el-boceto.ts'
 import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase } from './malo.ts'
@@ -8,7 +8,7 @@ import { ponerPuenteAgentes } from './puente-agentes.ts'
 import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { onMachining, putMachiningBridge } from './puente-machining.ts'
 
-const out = process.env.TALOS_CAPTURAS
+const out = process.env.TALOS_SCREENSHOTS
 const CASES = [
   ...(['es', 'en'] as const).flatMap((lang) => (['claro', 'oscuro'] as const).flatMap((theme) => [1440, 1100].map((width) => ({ lang, theme, width, style: 'hoy' })))),
   ...['marco', 'piezas', 'mesa'].flatMap((style) => (['claro', 'oscuro'] as const).map((theme) => ({ lang: 'es' as const, theme, width: 1440, style }))),
@@ -16,7 +16,7 @@ const CASES = [
 ]
 for (const { lang, theme, width, style } of CASES) {
   test.describe(`${lang} ${theme} ${width} ${style}`, () => {
-    test.skip(!out, 'only when pictures are asked for (TALOS_CAPTURAS=<folder>)')
+    test.skip(!out, 'only when pictures are asked for (TALOS_SCREENSHOTS=<folder>)')
     test.use({ locale: lang === 'es' ? 'es-ES' : 'en-US', viewport: { width, height: 900 } })
     test('«Machining» at each step', async ({ page, vigilancia }) => {
       void vigilancia

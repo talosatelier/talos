@@ -2,7 +2,7 @@
 """Probeta de aguanta (rodilla-pared-fina): la rodilla sana con el rebaje anular de la de serie bajo el brazo delantero de la tibia: deja
 1,4 mm de pared (12 × 1,4 con el par de bloqueo: 6·520/(1,4·12²) = 15,5 MPa contra 9,75).
 
-Uso: python test_parts/aguanta_rodilla_pared_fina.py --salida DIR"""
+Uso: python test_parts/aguanta_rodilla_pared_fina.py --output DIR"""
 
 from __future__ import annotations
 
@@ -21,10 +21,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "aguanta_rodilla_pared_fina",
-    "que_prueba": "La tibia con 1,4 mm de pared en el rebaje no aguanta el par de bloqueo aunque vaya tumbada y maciza.",
-    "cotas": dict(R.cotas(PA.SANA), rebaje_grosor_mm=1.4),
-    "caso": "rodilla-pared-fina",
+    "name": "aguanta_rodilla_pared_fina",
+    "what_it_tests": "The tibia with a 1.4 mm wall in the recess does not hold the stall torque even lying down and "
+                  "solid.",
+    "upper_bounds": dict(R.cotas(PA.SANA), rebaje_grosor_mm=1.4),
+    "case": "rodilla-pared-fina",
 }
 FINA = R.replace(PA.SANA, rebaje_r=(8.5, 13.5))
 

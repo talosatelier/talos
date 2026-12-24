@@ -137,9 +137,9 @@ def _redondo(malla, pasos: list, w) -> bool:
 
 
 def dudas(filas: list, los_huecos: list):
-    """`duda_mpa` y `duda_tau_mpa` de cada sección que cruza un hueco no redondo: lo que le falta a la sección compuesta
-    para llegar a la cota del marco. La flexión a lo fino de un lado torcido lo retuerce: `duda_tau_mpa`."""
-    suya = {id(f["corte"]): f for f in filas}
+    """`doubt_mpa` y `tau_doubt_mpa` de cada sección que cruza un hueco no redondo: lo que le falta a la sección compuesta
+    para llegar a la cota del marco. La flexión a lo fino de un lado torcido lo retuerce: `tau_doubt_mpa`."""
+    suya = {id(f["cut"]): f for f in filas}
     for h in los_huecos:
         fs = [suya.get(id(c)) for c in h.cortes]
         cs = [(c, f) for c, f in zip(h.cortes, fs) if f is not None and f["sigma_mpa"] is not None]
@@ -148,8 +148,8 @@ def dudas(filas: list, los_huecos: list):
         props = [c.rama.calc_maciza().propiedades() for c, _ in cs]
         torsion = [c.rama.k_torsion_maciza or SE.k_torsion_maciza(c.rama.maciza) for c, _ in cs]
         s = np.array([c.altura for c, _ in cs])
-        for q in range(max(len(f["maciza"]["campos"]) for _, f in cs)):
-            campos = [f["maciza"]["campos"][min(q, len(f["maciza"]["campos"]) - 1)] for _, f in cs]
+        for q in range(max(len(f["solid"]["fields"]) for _, f in cs)):
+            campos = [f["solid"]["fields"][min(q, len(f["solid"]["fields"]) - 1)] for _, f in cs]
             n = np.array([k[0] * p.area for k, p in zip(campos, props)])
             par = np.array([p.j @ k[1] for k, p in zip(campos, props)])            # ∫σ·r dA (N·mm)
             m = par @ h.w + n * np.array([float(p.centro @ h.w) for p in props])
@@ -158,9 +158,9 @@ def dudas(filas: list, los_huecos: list):
             for i, ((_, f), k, p) in enumerate(zip(cs, campos, props)):
                 a_lo_ancho = abs(k[0]) + abs(float(k[1] @ h.w)) * float(np.abs(p.vertices @ h.w).max())
                 escala = p.area / f["area_mm2"]
-                sigue = max(0.0, float(sigma[i]) - a_lo_ancho - f.get("ventana_mpa", 0.0)) * escala
+                sigue = max(0.0, float(sigma[i]) - a_lo_ancho - f.get("window_mpa", 0.0)) * escala
                 retuerce = abs(float(par[i] @ otra)) * float(tangente[i]) / torsion[i] * escala
-                if sigue > f.get("duda_mpa", 0.0) or retuerce > f.get("duda_tau_mpa", 0.0):
-                    f["duda_mpa"] = max(sigue, f.get("duda_mpa", 0.0))
-                    f["duda_tau_mpa"] = max(retuerce, f.get("duda_tau_mpa", 0.0))
-                    f["duda_de"] = "marco"
+                if sigue > f.get("doubt_mpa", 0.0) or retuerce > f.get("tau_doubt_mpa", 0.0):
+                    f["doubt_mpa"] = max(sigue, f.get("doubt_mpa", 0.0))
+                    f["tau_doubt_mpa"] = max(retuerce, f.get("tau_doubt_mpa", 0.0))
+                    f["doubt_about"] = "frame"

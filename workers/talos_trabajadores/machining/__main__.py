@@ -1,8 +1,8 @@
-"""`python -m talos_trabajadores.machining`: `que-se-puede`, `hacer` and `importar` (contracts/machining). One JSON line per thing said;
+"""`python -m talos_trabajadores.machining`: `options`, `make` and `import` (contracts/machining). One JSON line per thing said;
 exit code 0 done, 1 could not be done, 2 bad request, 128 + signal stopped.
 
 The request is looked at by hand and whole before anything is done: it comes from another process, and a number out of its place ends
-up in what a machine executes. What takes long to load (CadQuery) is loaded only for `hacer` and `importar`."""
+up in what a machine executes. What takes long to load (CadQuery) is loaded only for `make` and `import`."""
 
 from __future__ import annotations
 
@@ -20,19 +20,19 @@ VERSION = "0.1.0"
 DATA = Path(__file__).with_name("data")
 ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
-SAID = {k: M.Text(*v) for k, v in {                                 # those of `comun`, which only speak Spanish
-    "sin_permiso": ("The folder of the project cannot be written.", "No se puede escribir en la carpeta del proyecto."),
-    "sin_sitio": ("The disk is full.", "No queda sitio en el disco."),
-    "carpeta_mala": ("The folder «machining» is not a folder of this project: nothing is written in it.",
+SAID = {k: M.Text(*v) for k, v in {                                 # those of `comun`, which only speak English
+    "no_permission": ("The folder of the project cannot be written.", "No se puede escribir en la carpeta del proyecto."),
+    "no_space": ("The disk is full.", "No queda sitio en el disco."),
+    "bad_folder": ("The folder «machining» is not a folder of this project: nothing is written in it.",
                      "«machining» no es una carpeta de este proyecto: no se escribe en ella."),
-    "ocupado": ("Another plan of this project is being saved and does not end: try again.",
+    "busy": ("Another plan of this project is being saved and does not end: try again.",
                 "Otro plan de este proyecto se está guardando y no acaba: prueba otra vez."),
-    "interno": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
+    "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
 }.items()}
 
 
 def _bad(en: str, es: str) -> D.PeticionMala:
-    e = D.PeticionMala("peticion_mala", es)
+    e = D.PeticionMala("bad_request", en)
     e.text = M.Text(en, es)
     return e
 
@@ -219,7 +219,7 @@ def _pipeline():
 
 
 def _say(phase: str, done: int | None = None, total: int | None = None):
-    D.decir({"fase": phase} if total is None else {"fase": phase, "hecho": done, "total": total})
+    D.decir({"phase": phase} if total is None else {"phase": phase, "done": done, "total": total})
 
 
 def _project(path: str) -> Path:
@@ -253,19 +253,19 @@ def bring(project: str, file: str) -> dict:
 def _order(argv):
     a = D.Argumentos(prog="python -m talos_trabajadores.machining", description="Plans how to machine a part.")
     orders = a.add_subparsers(dest="order", required=True, parser_class=D.Argumentos)
-    orders.add_parser("que-se-puede", help="materials, machines, tools and parts there are")
-    h = orders.add_parser("hacer", help="looks at a part, or leaves its plan in the project")
-    h.add_argument("--proyecto", required=True)
+    orders.add_parser("options", help="materials, machines, tools and parts there are")
+    h = orders.add_parser("make", help="looks at a part, or leaves its plan in the project")
+    h.add_argument("--project", required=True)
     h.add_argument("--request", required=True)
     h.add_argument("--preview")
-    i = orders.add_parser("importar", help="copies a STEP or DXF into the project")
-    i.add_argument("--proyecto", required=True)
+    i = orders.add_parser("import", help="copies a STEP or DXF into the project")
+    i.add_argument("--project", required=True)
     i.add_argument("--file", required=True)
     x = a.parse_args(argv)
-    if x.order == "que-se-puede":
+    if x.order == "options":
         D.decir({"machining": M.to_json(what_can_be_done())})
     else:
-        D.decir({"hecho": do(x.proyecto, x.request, x.preview) if x.order == "hacer" else bring(x.proyecto, x.file)})
+        D.decir({"done": do(x.project, x.request, x.preview) if x.order == "make" else bring(x.project, x.file)})
 
 
 def main(argv=None) -> int:
@@ -277,12 +277,12 @@ def main(argv=None) -> int:
             _order(argv)
         except D.Fallo as e:
             text = getattr(e, "text", None) or SAID.get(e.codigo)
-            line = {"codigo": e.codigo, "texto": text.es if text else e.texto}
-            D.decir({"fallo": {**line, "text": M.to_json(text)} if text else line})
+            line = {"code": e.codigo, "text": text.en if text else e.texto}
+            D.decir({"failure": {**line, "texts": M.to_json(text)} if text else line})
             code = e.salida
         except Exception:  # noqa: BLE001 — ours: the trace to the log, and to whoever called, its line
             traceback.print_exc()
-            D.decir({"fallo": {"codigo": "interno", "texto": SAID["interno"].es, "text": M.to_json(SAID["interno"])}})
+            D.decir({"failure": {"code": "internal", "text": SAID["internal"].en, "texts": M.to_json(SAID["internal"])}})
             code = 1
     return D.correr("machining", attend) or code
 

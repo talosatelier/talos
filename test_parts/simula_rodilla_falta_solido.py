@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probeta de simula (solido-sin-pasar): la rodilla de serie sin el STEP de la tibia (el conjunto lo nombra y el caso no lo pasa en `solidos`).
 
-Uso: python test_parts/simula_rodilla_falta_solido.py --salida DIR"""
+Uso: python test_parts/simula_rodilla_falta_solido.py --output DIR"""
 
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "simula_rodilla_falta_solido",
-    "que_prueba": "El conjunto nombra un STEP (piezas/tibia.step) que no llega en `solidos`.",
-    "cotas": {"falta": R.TIBIA},
-    "caso": "solido-sin-pasar",
+    "name": "simula_rodilla_falta_solido",
+    "what_it_tests": "The assembly names a STEP (parts/tibia.step) that does not arrive in `solids`.",
+    "upper_bounds": {"missing": R.TIBIA},
+    "case": "solido-sin-pasar",
 }
 
 
 def generar(carpeta: Path) -> list[Path]:
-    return PS.generar(carpeta, lambda: PS.ficheros(modo="sin_masa", sin=(R.TIBIA,)))
+    return PS.generar(carpeta, lambda: PS.ficheros(modo="no_mass", sin=(R.TIBIA,)))
 
 
 if __name__ == "__main__":

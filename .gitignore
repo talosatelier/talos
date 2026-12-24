@@ -19,4 +19,4 @@ __pycache__/
 *.brep
 *.stl
 banco-externo/
-salida/
+output/

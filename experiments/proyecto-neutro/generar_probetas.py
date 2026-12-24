@@ -47,7 +47,7 @@ def stl_binario(triangulos: list) -> bytes:
         n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
         ln = sum(x * x for x in n) ** 0.5
         if ln == 0:
-            raise ValueError("triángulo degenerado")
+            raise ValueError("degenerate triangle")
         out.append(struct.pack("<3f", *(x / ln for x in n)))
         for p in (a, b, c):
             out.append(struct.pack("<3f", *p))
@@ -56,7 +56,7 @@ def stl_binario(triangulos: list) -> bytes:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="Probetas STL sintéticas.")
+    p = argparse.ArgumentParser(description="Synthetic STL test parts.")
     p.add_argument("--salida", required=True, type=Path)
     p.add_argument("--solo", nargs="*", choices=sorted(PROBETAS))
     a = p.parse_args(argv)

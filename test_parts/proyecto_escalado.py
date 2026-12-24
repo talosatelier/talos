@@ -5,7 +5,7 @@ en 3D/Objects, un objeto en Metadata/model_settings.config) y el `transform` de 
 pero la orden mete las piezas donde está el objeto del proyecto solo trasladadas: un objeto escalado no se admite
 (antes de lanzar Bambu Studio).
 
-Uso: python test_parts/proyecto_escalado.py --salida DIR"""
+Uso: python test_parts/proyecto_escalado.py --output DIR"""
 
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ _NS = ('xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
        'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"')
 
 FICHA = {
-    "nombre": "proyecto_escalado",
-    "que_prueba": "Un proyecto que se abre pero tiene su objeto escalado: no es de un tipo admitido.",
-    "cotas": {"escala": ESCALA, "items": 1, "objetos": 1},
-    "caso": "proyecto-escalado",
+    "name": "proyecto_escalado",
+    "what_it_tests": "A project that opens but has its object scaled: it is not of an accepted type.",
+    "upper_bounds": {"escala": ESCALA, "items": 1, "objetos": 1},
+    "case": "proyecto-escalado",
 }
 
 
@@ -61,7 +61,7 @@ def _objeto() -> str:
 
 def _ajustes_objetos() -> str:
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="2">\n'
-            '    <metadata key="name" value="objeto"/>\n  </object>\n</config>\n')
+            '    <metadata key="name" value="object"/>\n  </object>\n</config>\n')
 
 
 def _datos() -> bytes:

@@ -184,8 +184,8 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
 
   /** In the language of the window if it comes in both; if not, as it comes. */
   protected override porque(failure: Record<string, unknown>): unknown {
-    const own = objeto(failure.text)?.[idioma()]
-    return typeof own === 'string' && own.trim() !== '' ? own : failure.texto
+    const own = objeto(failure.texts)?.[idioma()]
+    return typeof own === 'string' && own.trim() !== '' ? own : failure.text
   }
 
   do(x: unknown, turn: unknown = this.turno): Promise<Contesta> {
@@ -238,12 +238,12 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
 
   private async args(p: Request, project: string): Promise<{ args: string[]; preview: string | null }> {
     const more = this.launch.get(p)
-    if (more && 'file' in more) return { args: ['importar', '--proyecto', project, ...opcion('--file', more.file)], preview: null }
-    if (more) return { args: ['hacer', '--proyecto', project, '--request', JSON.stringify({ do: 'plan', ...more.request })], preview: null }
+    if (more && 'file' in more) return { args: ['import', '--project', project, ...opcion('--file', more.file)], preview: null }
+    if (more) return { args: ['make', '--project', project, '--request', JSON.stringify({ do: 'plan', ...more.request })], preview: null }
     // A new folder each time: whoever is reading the one before does not find half of each.
     await mkdir(this.d.previewFolder, { recursive: true })
     const folder = await mkdtemp(join(this.d.previewFolder, 'part-'))
-    return { args: ['hacer', '--proyecto', project, '--request', JSON.stringify({ do: 'inspect', part: p.part }), '--preview', folder], preview: folder }
+    return { args: ['make', '--project', project, '--request', JSON.stringify({ do: 'inspect', part: p.part }), '--preview', folder], preview: folder }
   }
 
   private async finish(p: Request, mine: number, preview: string | null, said: Record<string, unknown>): Promise<void> {
@@ -256,7 +256,7 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
     if (this.vuelta !== mine) return
     this.vuelta++
     if (!good) return this.poner({ estado: null, fallo: { ...p, texto: this.palabras.noSeEntiende() } })
-    const aside = said.apartada
+    const aside = said.set_aside
     this.poner({ estado: null, fallo: null, hecho: { ...p, id: id as string, setAside: aside === undefined || aside === null ? null : isPlanId(aside) ? `${FOLDER}/${aside}` : '' } })
   }
 

@@ -2,7 +2,7 @@
 //! módulo no sabe qué manda sacar `corto`, solo lo que nunca puede faltar.
 //!
 //! 1. Nada se pierde: lo que el corto no lleva igual que el entero está apuntado en `al_detalle`, con sus cuentas.
-//! 2. Nada se esconde: todo lo que en `datos` no es «pasa» está entero en el corto.
+//! 2. Nada se esconde: todo lo que en `data` no es «pasa» está entero en el corto.
 //! 3. La vara se ve: lo que puso quien pide y no es lo que se comprueba, y la más justa de las filas que no van (D-120).
 
 use std::collections::BTreeSet;
@@ -11,66 +11,66 @@ use serde_json::{Map, Value};
 
 /// Listas (u objetos) que son, enteras, algo que mirar.
 const LISTAS_QUE_AVISAN: [&str; 23] = [
-    "a_mirar",
-    "avisos",
-    "avisos_3mf",
-    "caducados",
-    "capas_vacias",
-    "caras_sin_tapa",
-    "choques",
-    "diferencias",
-    "empeorados",
-    "faltan",
-    "fuera_de_montaje",
-    "hueco_sin_material",
-    "invasiones",
-    "no_evaluados",
-    "no_sujeta",
+    "to_review",
+    "warnings",
+    "warnings_3mf",
+    "out_of_date",
+    "empty_layers",
+    "faces_without_skin",
+    "collisions",
+    "differences",
+    "worsened",
+    "missing",
+    "not_in_assembly_steps",
+    "gap_without_material",
+    "invasions",
+    "not_evaluated",
+    "not_clamped",
     "partes_sobre_soporte",
-    "peores",
-    "relajadas_sin_aceptar",
-    "sin_calcular",
-    "sin_capas_macizas",
-    "sin_causa",
+    "worst",
+    "relaxed_not_accepted",
+    "not_calculated",
+    "no_solid_layers",
+    "unexplained",
     "sin_mirar",
-    "zonas",
+    "zones",
 ];
 /// Preguntas de sí o no: con `false` (no) o `null` (no se sabe) la fila que las lleva es algo que mirar.
 const PREGUNTAS: [&str; 10] = [
-    "alineada",
-    "cabe",
-    "cerrada",
-    "cerrado",
-    "cumple",
-    "gramos_cuadran",
-    "libre",
+    "aligned",
+    "goes_in",
+    "closed",
+    "closed_form",
+    "met",
+    "grams_match",
+    "free",
     "ok",
-    "pasa",
-    "sujeta",
+    "passes",
+    "clamped",
 ];
 /// Números que tienen que llegar a un umbral del recibo (a 1 si no lo trae).
 const NUMEROS: [(&str, &str); 2] = [
-    ("coeficiente", "coeficiente_min"),
-    ("margen", "margen_minimo"),
+    ("safety_factor", "min_safety_factor"),
+    ("margin", "min_margin"),
 ];
 /// Sin número, la masa no se sabe.
-const MASAS: [&str; 2] = ["masa_g", "valor_g"];
+const MASAS: [&str; 2] = ["mass_g", "value_g"];
 /// Los papeles de lo que se comprueba. Un fichero con otro papel es con qué se comprueba: lo puso quien pide y se dice.
 const LO_QUE_SE_COMPRUEBA: [&str; 12] = [
-    "cargas",
-    "conjunto",
+    "loads",
+    "assembly",
     "extra", // este y «probeta» son de la operación de prueba
-    "ficha",
-    "impresion",
-    "malla",
-    "medida",
-    "pieza",
-    "probeta",
-    "proyecto",
-    "simulacion",
-    "solido",
+    "datasheet",
+    "print_receipt",
+    "mesh",
+    "measure_receipt",
+    "part",
+    "test_part",
+    "project",
+    "simulate_receipt",
+    "solid",
 ];
-const NO_ES_PASA: [&str; 4] = ["a_mirar", "falla", "no_evaluable", "rechazado"];
+const NO_ES_PASA: [&str; 4] = ["to_review", "fails", "not_evaluable", "rejected"];
 
 fn vacio(v: &Value) -> bool {
     match v {
@@ -84,79 +84,79 @@ fn vacio(v: &Value) -> bool {
 /// Los fallos del corto de `entero` (vacío = cumple).
 pub fn comprobar_corto(entero: &Value, corto: &Value) -> Vec<String> {
     let mut fallos = vec![];
-    if corto["formato"] != "talos-recibo-corto/1" {
-        return vec![format!("no es un corto: {}", corto["formato"])];
+    if corto["format"] != "talos-short-receipt/1" {
+        return vec![format!("no es un corto: {}", corto["format"])];
     }
     for campo in [
-        "orden",
-        "version_orden",
-        "id_trabajo",
-        "veredicto",
-        "codigo",
-        "mensaje",
-        "que_si_funcionaria",
-        "completo",
-        "alcance",
-        "cambios",
+        "command",
+        "command_version",
+        "job_id",
+        "verdict",
+        "code",
+        "message",
+        "what_would_work",
+        "complete",
+        "scope",
+        "overrides",
     ] {
         if entero.get(campo) != corto.get(campo) {
             fallos.push(format!("«{campo}» no es el del entero"));
         }
     }
-    let ruta_estado = entero["contexto"]["ruta_detalle"].as_str().unwrap_or("?");
-    if !corto["recibo"]["ruta"]
+    let ruta_estado = entero["context"]["detail_path"].as_str().unwrap_or("?");
+    if !corto["receipt"]["path"]
         .as_str()
         .is_some_and(|r| r.starts_with(ruta_estado))
     {
         fallos.push(format!("la ruta del recibo no es de {ruta_estado}"));
     }
     let mut usadas = BTreeSet::new();
-    for campo in ["contexto", "entradas", "herramientas", "umbrales", "datos"] {
+    for campo in ["context", "inputs", "tools", "thresholds", "data"] {
         nada_se_pierde(
             &entero[campo],
             corto.get(campo),
             campo,
-            &corto["al_detalle"],
+            &corto["to_detail"],
             &mut usadas,
             &mut fallos,
         );
     }
-    for parte in corto["al_detalle"].as_object().into_iter().flatten() {
+    for parte in corto["to_detail"].as_object().into_iter().flatten() {
         if !usadas.contains(parte.0) {
             fallos.push(format!(
-                "al_detalle apunta «{}» y no falta nada ahí",
+                "to_detail apunta «{}» y no falta nada ahí",
                 parte.0
             ));
         }
     }
     nada_se_esconde(
-        &entero["datos"],
-        &corto["datos"],
-        "datos",
-        &entero["umbrales"],
+        &entero["data"],
+        &corto["data"],
+        "data",
+        &entero["thresholds"],
         &mut fallos,
     );
     // Un umbral que cambió quien pide, o que nombra el mensaje, decidió algo: va.
-    let mensaje = entero["mensaje"].as_str().unwrap_or_default();
+    let mensaje = entero["message"].as_str().unwrap_or_default();
     let palabras: BTreeSet<&str> = mensaje
         .split(|c: char| !c.is_alphanumeric() && c != '_')
         .collect();
-    for (nombre, u) in entero["umbrales"].as_object().into_iter().flatten() {
-        let decide = u["origen"] == "peticion" || palabras.contains(nombre.as_str());
-        if decide && corto["umbrales"].get(nombre).is_none() {
+    for (nombre, u) in entero["thresholds"].as_object().into_iter().flatten() {
+        let decide = u["origin"] == "request" || palabras.contains(nombre.as_str());
+        if decide && corto["thresholds"].get(nombre).is_none() {
             fallos.push(format!("el umbral «{nombre}» decidió algo y no va"));
         }
     }
-    for e in entero["entradas"].as_array().into_iter().flatten() {
-        let papel = e["papel"].as_str().unwrap_or("?");
-        let mut dicho = corto["no_de_serie"].as_array().into_iter().flatten();
+    for e in entero["inputs"].as_array().into_iter().flatten() {
+        let papel = e["role"].as_str().unwrap_or("?");
+        let mut dicho = corto["non_default"].as_array().into_iter().flatten();
         if !LO_QUE_SE_COMPRUEBA.contains(&papel)
-            && corto["entradas"] != entero["entradas"]
-            && !dicho.any(|d| d["valor"] == e["ruta"] && d["de_serie"].is_string())
+            && corto["inputs"] != entero["inputs"]
+            && !dicho.any(|d| d["value"] == e["path"] && d["default"].is_string())
         {
             fallos.push(format!(
                 "{} («{papel}») la puso quien pide y no se dice",
-                e["ruta"]
+                e["path"]
             ));
         }
     }
@@ -176,7 +176,7 @@ fn nada_se_pierde(
         return;
     }
     let apunte = &al_detalle[ruta];
-    let (faltan, de) = (apunte["faltan"].as_u64(), apunte["de"].as_u64());
+    let (faltan, de) = (apunte["missing"].as_u64(), apunte["total"].as_u64());
     let cuantos = |v: &Value| match v {
         Value::Array(l) => l.len() as u64,
         Value::Object(m) => m.len() as u64,
@@ -189,7 +189,7 @@ fn nada_se_pierde(
         usadas.insert(ruta.into());
         if faltan != Some(cuantos(entero)) || de != faltan {
             fallos.push(format!(
-                "«{ruta}» falta entero ({} elementos) y al_detalle dice {apunte}",
+                "«{ruta}» falta entero ({} elementos) y to_detail dice {apunte}",
                 cuantos(entero)
             ));
         }
@@ -213,7 +213,7 @@ fn nada_se_pierde(
                 usadas.insert(ruta.into());
                 if faltan != Some(sueltos) || de != Some(e.len() as u64) {
                     fallos.push(format!(
-                        "de «{ruta}» faltan {sueltos} de {} y al_detalle dice {apunte}",
+                        "de «{ruta}» faltan {sueltos} de {} y to_detail dice {apunte}",
                         e.len()
                     ));
                 }
@@ -221,32 +221,32 @@ fn nada_se_pierde(
         }
         (Value::Array(e), Value::Object(c)) => {
             usadas.insert(ruta.into());
-            let filas = c["filas"].as_array().cloned().unwrap_or_default();
+            let filas = c["rows"].as_array().cloned().unwrap_or_default();
             let salen = e.len() - filas.len().min(e.len());
             if filas.iter().any(|f| !e.contains(f)) {
                 fallos.push(format!("«{ruta}»: una fila del corto no es del entero"));
             }
-            if c["al_detalle"].as_u64() != Some(salen as u64)
-                || c["de"].as_u64() != Some(e.len() as u64)
+            if c["to_detail"].as_u64() != Some(salen as u64)
+                || c["total"].as_u64() != Some(e.len() as u64)
                 || faltan != Some(salen as u64)
                 || de != Some(e.len() as u64)
             {
                 fallos.push(format!(
-                    "«{ruta}»: salen {salen} de {}; la lista dice {} de {} y al_detalle {apunte}",
+                    "«{ruta}»: salen {salen} de {}; la lista dice {} de {} y to_detail {apunte}",
                     e.len(),
-                    c["al_detalle"],
-                    c["de"]
+                    c["to_detail"],
+                    c["total"]
                 ));
             }
-            // De lo que no va, el número más justo: en `mas_justa` o en `en_breve`.
+            // De lo que no va, el número más justo: en `tightest` o en `en_breve`.
             for (campo, _) in NUMEROS {
                 let numero = |f: &Value| f[campo].as_f64();
                 let salen = e.iter().filter(|f| !filas.contains(f));
                 let Some(menor) = salen.filter_map(numero).min_by(f64::total_cmp) else {
                     continue;
                 };
-                let en_breve = c.get("en_breve").and_then(Value::as_array);
-                let dichos = en_breve.into_iter().flatten().chain(c.get("mas_justa"));
+                let en_breve = c.get("condensed").and_then(Value::as_array);
+                let dichos = en_breve.into_iter().flatten().chain(c.get("tightest"));
                 if dichos.filter_map(numero).min_by(f64::total_cmp) != Some(menor) {
                     fallos.push(format!(
                         "«{ruta}»: no se dice cuál va más justa ({campo} {menor})"
@@ -254,11 +254,11 @@ fn nada_se_pierde(
                 }
             }
             for b in c
-                .get("en_breve")
+                .get("condensed")
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .chain(c.get("mas_justa").filter(|j| j.is_object()))
+                .chain(c.get("tightest").filter(|j| j.is_object()))
             {
                 let es_de = |f: &Value| b.as_object().unwrap().iter().all(|(k, v)| &f[k] == v);
                 if !e.iter().any(es_de) {
@@ -294,7 +294,7 @@ fn nada_se_esconde(
             }
         }
         Value::Array(l) => {
-            let filas = corto.as_array().or_else(|| corto["filas"].as_array());
+            let filas = corto.as_array().or_else(|| corto["rows"].as_array());
             for (i, fila) in l.iter().enumerate() {
                 if tiene_algo_que_mirar(fila, umbrales) && !filas.is_some_and(|f| f.contains(fila))
                 {
@@ -324,9 +324,9 @@ fn campo_avisa(m: &Map<String, Value>, k: &str, v: &Value, umbrales: &Value) -> 
     if let Some((_, umbral)) = NUMEROS.iter().find(|(campo, _)| *campo == k) {
         // Sin número, salvo que no haya nada que aguantar, no se sabe.
         let Some(x) = v.as_f64() else {
-            return m.get("solicitacion").and_then(Value::as_f64) != Some(0.0);
+            return m.get("demand").and_then(Value::as_f64) != Some(0.0);
         };
-        return x < umbrales[*umbral]["valor"].as_f64().unwrap_or(1.0);
+        return x < umbrales[*umbral]["value"].as_f64().unwrap_or(1.0);
     }
     (PREGUNTAS.contains(&k) && v != &Value::Bool(true))
         || (MASAS.contains(&k) && v.is_null())

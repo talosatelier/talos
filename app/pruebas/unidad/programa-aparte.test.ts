@@ -15,19 +15,19 @@ writeFileSync(PROGRAMA, `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs'
 const [, , orden, ...args] = process.argv.slice(2)
 const decir = (x) => process.stdout.write(JSON.stringify(x) + '\\n')
-if (orden === 'que-se-puede') decir({ tipos: [{ tipo: 'calor', se_puede: true }], formatos: [{ formato: 'mjcf', se_puede: true }, { formato: 'usd', se_puede: true }] })
+if (orden === 'options') decir({ types: [{ type: 'heat', possible: true }], formats: [{ format: 'mjcf', possible: true }, { format: 'usd', possible: true }] })
 else {
   appendFileSync(process.env.REGISTRO, JSON.stringify({ pid: process.pid, args }) + '\\n')
   if (process.env.COMO === 'larga') {
-    process.stdout.write('{"fase":"mallando","relleno":"')
+    process.stdout.write('{"phase":"meshing","infill":"')
     const trozo = 'x'.repeat(65536)
     let n = 0
     const mas = () => { while (n++ < 200) if (!process.stdout.write(trozo)) return process.stdout.once('drain', mas) }
     mas()
     setInterval(() => undefined, 1000)
   } else {
-    decir({ fase: 'preparando', hecho: 0, total: 1 })
-    decir({ hecho: { id: 'lo_que_sea' } })
+    decir({ phase: 'preparing', done: 0, total: 1 })
+    decir({ done: { id: 'lo_que_sea' } })
   }
 }
 `, { mode: 0o755 })
@@ -46,7 +46,7 @@ let n = 0
 const LOS_DOS = [
   ['generar', (d: ReturnType<typeof datos>) => {
     const g = new Generador({ ...d.comun, piezas: async () => { await d.comprobar(); return ['tapa'] } })
-    return { g, pide: (conjunto = 'banco') => g.generar({ tipo: 'calor', conjunto, pieza: 'tapa' }) }
+    return { g, pide: (conjunto = 'banco') => g.generar({ tipo: 'heat', conjunto, pieza: 'tapa' }) }
   }],
   ['exportar', (d: ReturnType<typeof datos>) => {
     const g = new Exportador({ ...d.comun, hayConjunto: async () => { await d.comprobar(); return true }, ensenar: () => undefined })
@@ -103,11 +103,11 @@ for (const [cual, crear] of LOS_DOS) {
   test(`${cual}: un conjunto que empieza por guion llega como conjunto, no como otra opción`, async () => {
     const d = datos()
     const { g, pide } = crear(d)
-    for (const id of ['-x', '--sin-cargas', '-1']) {
+    for (const id of ['-x', '--without-payloads', '-1']) {
       assert.deepEqual(await pide(id), { ok: true })
       await hasta(() => g.ahora().estado === null, 'que acabe')
       const { args } = d.llamadas().at(-1)!
-      assert.ok(args.includes(`--conjunto=${id}`), args.join(' '))
+      assert.ok(args.includes(`--assembly=${id}`), args.join(' '))
       assert.ok(!args.includes(id), args.join(' '))
     }
   })
@@ -126,10 +126,10 @@ for (const [cual, crear] of LOS_DOS) {
 
 test('generar: si lo que no arranca es el cálculo, después de sus pruebas previas, se dice y no se queda en marcha', async () => {
   const d = datos()
-  const previas = () => ({ programa: process.execPath, args: ['-e', `console.log('{"hecho":{}}')`], env: process.env })
+  const previas = () => ({ programa: process.execPath, args: ['-e', `console.log('{"done":{}}')`], env: process.env })
   const g = new Generador({ ...d.comun, piezas: async () => ['tapa'], previas })
   d.x.trabajadores = PROGRAMA
-  assert.deepEqual(await g.generar({ tipo: 'calor', conjunto: 'banco', pieza: 'tapa' }), { ok: true })
+  assert.deepEqual(await g.generar({ tipo: 'heat', conjunto: 'banco', pieza: 'tapa' }), { ok: true })
   await hasta(() => g.ahora().estado === null, 'que se suelte')
   assert.match(g.ahora().fallo!.texto, /sin decir por qué \(salida ENOTDIR\)\.$/)
   assert.deepEqual(d.vistos.at(-1), g.ahora())

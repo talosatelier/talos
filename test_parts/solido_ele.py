@@ -3,7 +3,7 @@
 B = [0, 10] × [10, 30] × [0, 10] (`_solido.CAJAS_ELE`). Volumen 5 000 mm³ y centro de masas en (11, 11, 5), fuera
 del centro de su caja (15, 15, 5).
 
-Uso: python test_parts/solido_ele.py --salida DIR"""
+Uso: python test_parts/solido_ele.py --output DIR"""
 
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ else:
     import _solido as S
 
 FICHA = {
-    "nombre": "solido_ele",
-    "que_prueba": "Una L en STEP: el centro de masas y la inercia son los de la fórmula, no los de su caja.",
-    "cotas": {"cajas_mm": [list(c) for c in S.CAJAS_ELE], "volumen_mm3": 5000.0, "centro_mm": [11.0, 11.0, 5.0],
-              "centro_caja_mm": [15.0, 15.0, 5.0], "solidos": 1},
-    "caso": "pieza-en-ele-centro-fuera",
+    "name": "solido_ele",
+    "what_it_tests": "An L in STEP: the centre of mass and the inertia are those of the formula, not those of its box.",
+    "upper_bounds": {"cajas_mm": [list(c) for c in S.CAJAS_ELE], "volume_mm3": 5000.0, "center_mm": [11.0, 11.0, 5.0],
+              "centro_caja_mm": [15.0, 15.0, 5.0], "solids": 1},
+    "case": "pieza-en-ele-centro-fuera",
 }
 
 

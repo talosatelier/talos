@@ -61,13 +61,13 @@ me with throwaway `HOME` and `HERMES_HOME`: **rc 0, 7 of 7 tests fine** [C]. Wha
 
 ### 2.2 Herdr / `herdr-core`
 
-Source: `RN/pruebas/herdr-core/` (official binary `hc` 0.1.22 [C], `descargas/tar/LICENSE`, `descargas/status.rs`).
+Source: `RN/pruebas/herdr-core/` (official binary `hc` 0.1.22 [C], `downloads/tar/LICENSE`, `downloads/status.rs`).
 Licence: **Apache-2.0** read in the official package's `LICENSE` [C]; the GitHub API gives `Apache-2.0` and branch `master`
 [C]. The `LICENSE` of the installed desktop app is also Apache-2.0 [C].
 
 | Piece | Where | Way in | v1? | What it needs on our side | Verified |
 |---|---|---|---|---|---|
-| State declared by the program (OSC 7501: `idle`, `working`, `done`, `blocked`, `error`, with `progress`) | `descargas/status.rs` | Pattern: the same state names in the job receipt; emitting the OSC line is optional | Names yes; emission later | Job `estado` field in `contracts/` (A's path) | Fields read in `status.rs` [C]. It shows in the Herdr app [A]; its TUI ignores it [A] |
+| State declared by the program (OSC 7501: `idle`, `working`, `done`, `blocked`, `error`, with `progress`) | `downloads/status.rs` | Pattern: the same state names in the job receipt; emitting the OSC line is optional | Names yes; emission later | Job `status` field in `contracts/` (A's path) | Fields read in `status.rs` [C]. It shows in the Herdr app [A]; its TUI ignores it [A] |
 | `herdr-core` as a job queue | binary `hc` | **Does not go in as a dependency.** Optional as a separate executable for whoever already uses it | No | — | Does not tell a memory cut from a `kill -9` [A]; loses output beyond ~1 000 lines [A] |
 | Memory cap per job with `systemd-run --wait` in service mode | — (not Herdr's) | Pattern for the core's queue | Yes, A decides | Test it inside `core/` | Gives an explicit `oom-kill` [A] |
 | Window and «mods» | — | Does not go in | — | — | A mod cannot draw 3D [A] |
@@ -189,7 +189,7 @@ Ideas without code, which are only rewritten (none read by me in its source; all
 
 | From whom | Idea | v1? |
 |---|---|---|
-| MCP specification and guides | Job identifier = fingerprint of input + command + version; fixed surface of ≤ 10 tools; `estado(id, esperar ≤ 30 s)` | Yes: D-007 and D-008 |
+| MCP specification and guides | Job identifier = fingerprint of input + command + version; fixed surface of ≤ 10 tools; `status(id, esperar ≤ 30 s)` | Yes: D-007 and D-008 |
 | A commercial AI CAD assistant | Planning and executing kept separate; health gates that knock down the result; closed vocabulary of «why I don't know» | Yes as the shape of the receipt (A decides), rewritten; nothing of theirs goes into the repo |
 | implicit.build | Publish your own error against a case with a known solution | Yes as a rule for the test batteries |
 | PTC / Onshape, Braid | The command is written once and can only produce manufacturable geometry | Later |

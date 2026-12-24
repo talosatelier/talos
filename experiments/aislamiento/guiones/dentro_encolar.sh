@@ -6,7 +6,7 @@ cp "$P" "$C/$n.tmp" || exit 10
 mv "$C/$n.tmp" "$C/$n.peticion.json" || exit 11
 i=0
 while [ ! -e "$C/$n.respuesta.json" ]; do
-  i=$((i + 1)); [ $i -gt 500 ] && { echo '{"error":"el atendedor no respondió en 10 s"}'; exit 12; }
+  i=$((i + 1)); [ $i -gt 500 ] && { echo '{"error":"the attendant did not answer in 10 s"}'; exit 12; }
   sleep 0.02
 done
 cat "$C/$n.respuesta.json"

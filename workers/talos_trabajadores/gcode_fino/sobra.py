@@ -11,12 +11,12 @@ from .metodo import AREA_MIN, NO_PIEZA
 
 
 def comprobar_sobra(capa: dict, piezas_capa: list, S_cad, finos) -> list:
-    """Plástico de pieza (sin soporte, borde, falda, planchado, Custom) que queda a más de tolerancia_sobra del CAD
-    (todas las partes del 3MF) y fuera de los huecos finos (esos los mira huecos), tras abrir con detalle_min: capa
-    corrida, agujero ≥ hueco_min que se cierra o encoge, contorno que sale fuera."""
-    U = _E["umbrales"]
-    tol = U["tolerancia_sobra"]["valor"]
-    e = U["detalle_min"]["valor"] / 2
+    """Plástico de pieza (sin soporte, borde, falda, planchado, Custom) que queda a más de excess_tolerance del CAD
+    (todas las partes del 3MF) y fuera de los huecos finos (esos los mira huecos), tras abrir con min_detail: capa
+    corrida, agujero ≥ min_gap que se cierra o encoge, contorno que sale fuera."""
+    U = _E["thresholds"]
+    tol = U["excess_tolerance"]["value"]
+    e = U["min_detail"]["value"] / 2
     T, tipo, lin, arbol = _capa_tramos(capa["n"])
     if arbol is None or S_cad.is_empty:
         return []
@@ -33,7 +33,7 @@ def comprobar_sobra(capa: dict, piezas_capa: list, S_cad, finos) -> list:
     fuera = M.difference(S_cad)
     if not finos.is_empty:
         fuera = fuera.difference(finos)
-    fuera = _abrir(fuera, e)                     # primero la apertura (más ancho que detalle_min) …
+    fuera = _abrir(fuera, e)                     # primero la apertura (más ancho que min_detail) …
     if not fuera.is_empty:
         fuera = fuera.difference(S_cad.buffer(tol, quad_segs=6))     # … luego la tolerancia (como en detalle)
     out = []
@@ -46,8 +46,8 @@ def comprobar_sobra(capa: dict, piezas_capa: list, S_cad, finos) -> list:
         pz = min(piezas_capa, key=lambda q: q[1].distance(comp))[0] if piezas_capa else None
         mic = shapely.maximum_inscribed_circle(comp, 0.005)
         rp = comp.representative_point()
-        out.append(_recibo("sobra", tol, round(dmax, 3), "mm de plástico fuera del CAD", capa, pz, rp.x, rp.y,
-                           tipo[jn], {"area_mm2": round(comp.area, 4), "ancho_trozo_mm": round(2 * mic.length, 3),
-                                      "tolerancia_aplicada_mm": round(tol, 3),
-                                      "caja_cama": [round(v, 2) for v in comp.bounds]}))
+        out.append(_recibo("excess", tol, round(dmax, 3), "mm of plastic outside the CAD", capa, pz, rp.x, rp.y,
+                           tipo[jn], {"area_mm2": round(comp.area, 4), "piece_width_mm": round(2 * mic.length, 3),
+                                      "applied_tolerance_mm": round(tol, 3),
+                                      "bed_box": [round(v, 2) for v in comp.bounds]}))
     return out

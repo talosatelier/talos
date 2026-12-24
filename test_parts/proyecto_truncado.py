@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Auxiliar: proyecto 3MF cortado a medias (`truncado.3mf`): la primera mitad de los bytes de `--origen` (un proyecto,
+"""Auxiliar: proyecto 3MF cortado a medias (`truncado.3mf`): la primera mitad de los bytes de `--origin` (un proyecto,
 p. ej. el neutro) o, sin él, de un 3MF mínimo hecho aquí (zip sin comprimir con fecha fija: mismos bytes cada vez). Sin
 el final del zip falta su directorio central: no se abre.
 
-Uso: python test_parts/proyecto_truncado.py --salida DIR [--origen PROYECTO.3mf]"""
+Uso: python test_parts/proyecto_truncado.py --output DIR [--origin PROYECTO.3mf]"""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ FRACCION = 0.5
 FECHA_ZIP = (1980, 1, 1, 0, 0, 0)
 
 FICHA = {
-    "nombre": "proyecto_truncado",
-    "que_prueba": "Un 3MF de proyecto cortado a la mitad: no se puede leer.",
-    "cotas": {"fraccion_que_queda": FRACCION},
-    "caso": "proyecto-truncado",
+    "name": "proyecto_truncado",
+    "what_it_tests": "A 3MF project cut in half: it cannot be read.",
+    "upper_bounds": {"fraccion_que_queda": FRACCION},
+    "case": "proyecto-truncado",
 }
 
 
@@ -49,10 +49,10 @@ def generar(carpeta: Path, origen: Path | None = None) -> list[Path]:
         try:
             datos = Path(origen).read_bytes()
         except OSError as e:
-            raise _malla.ErrorProbeta(f"no se lee el proyecto de origen {Path(origen).name}: {e.strerror or e}") from e
+            raise _malla.ErrorProbeta(f"cannot read the source project {Path(origen).name}: {e.strerror or e}") from e
     return [_auxiliares.escribir(carpeta, "truncado.3mf", datos[:int(len(datos) * FRACCION)])]
 
 
 if __name__ == "__main__":
     sys.exit(_malla.principal("proyecto_truncado", generar, FICHA, argumentos=(
-        ("--origen", Path, None, "proyecto 3MF que se corta (por defecto, uno mínimo hecho aquí)"),)))
+        ("--origin", Path, None, "3MF project to cut (by default, a minimal one made here)"),)))

@@ -3,7 +3,7 @@ import { leerStlBinario, type MallaLeida } from '../dominio/stl.ts'
 import { t } from '../idioma/idioma.ts'
 import { Visor } from '../visor/visor.ts'
 
-const AT_ORIGIN = { posicion_mm: [0, 0, 0] as [number, number, number] }
+const AT_ORIGIN = { position_mm: [0, 0, 0] as [number, number, number] }
 
 /** The part looked at, in 3D, on its own. `load` gives its STL; `name` says which part it is: when it changes, it is loaded again. */
 export function PartView({ name, load }: { name: string; load: () => Promise<Uint8Array> }): ReactElement {
