@@ -329,10 +329,19 @@ class Project:
                 self.page(rel, f)
             else:
                 self.new[rel] = (self.names.path(rel), None)
+                if f.name == ".git":
+                    self.git(rel, f)
         for rel, x in self.exports:
             self.export(rel, x)
         self.check_names()
         self.find_mentions()
+
+    def git(self, rel: str, f: Path):
+        """In a worktree or a submodule, `.git` is a file that says where its git is. It goes over as it is: only the person knows what they want."""
+        leads = f.read_bytes().decode("utf-8", "replace").partition("gitdir:")[2].strip()
+        if leads and (os.path.isabs(leads) or not Path(os.path.normpath(f.parent / leads)).is_relative_to(self.source)):
+            self.warn("git", rel, "the copy is still tied to the git of the original (it is a worktree or a submodule): what is staged or committed in "
+                                  "the copy changes the original's. Before using git in the copy, delete this file there; with `git init` it starts its own")
 
     def now(self, rel: str) -> tuple:
         s = (self.source / rel).stat()

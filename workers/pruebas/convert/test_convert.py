@@ -615,6 +615,32 @@ class Files(Base):
         self.assertEqual({n: (self.tmp / "new" / n).stat().st_mode & 0o777 for n in ("parts/mine", "parts/all", "empty", "parts")},
                          {"parts/mine": 0o700, "parts/all": 0o755, "empty": 0o700, "parts": 0o750})
 
+    def test_a_git_worktree_goes_over_as_it_is_and_it_is_told(self):
+        """Its `.git` is a file that leads to the git of the original: what is staged in the copy is staged there."""
+        def git(where, *args):
+            return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args], cwd=where, check=True, capture_output=True,
+                                  text=True, env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
+        main = write(self.tmp / "main", {"conjunto.json": ASSEMBLY})
+        for args in (("init", "-q"), ("add", "conjunto.json"), ("commit", "-qm", "x"), ("worktree", "add", "-q", str(self.tmp / "tree"))):
+            git(main, *args)
+        # A submodule of the project itself leads inside the copy; one of whatever holds the project does not.
+        write(self.tmp / "tree", {"lib/.git": "gitdir: ../kept/lib\n"})
+        write(self.tmp / "sub", {"conjunto.json": ASSEMBLY, ".git": "gitdir: ../main/.git/modules/sub\n"})
+        for name, told in (("tree", [".git"]), ("sub", [".git"]), ("main", [])):
+            with self.subTest(name):
+                there = self.tmp / f"{name}_new"
+                rc, out, _ = run(self.tmp / name, there, "--json")
+                self.assertEqual(rc, 0, out)
+                said = {r["path"]: r["text"] for r in json.loads(out)["warnings"] if r["code"] == "git"}
+                self.assertEqual(list(said), told)
+                self.assertTrue(all("git of the original" in x and "delete" in x for x in said.values()))
+        self.assertEqual((self.tmp / "tree_new/.git").read_bytes(), (self.tmp / "tree/.git").read_bytes())
+        # What it says to do is enough: git in the copy no longer reaches the original.
+        (self.tmp / "tree_new/.git").unlink()
+        git(self.tmp / "tree_new", "init", "-q")
+        git(self.tmp / "tree_new", "add", "assembly.json")
+        self.assertEqual(git(self.tmp / "tree", "status", "--short", "--untracked-files=no"), "")
+
     def test_empty_folders_go_over(self):
         source = write(self.tmp / "p", {"conjunto.json": ASSEMBLY})
         (source / "piezas").mkdir()
