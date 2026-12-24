@@ -2,9 +2,9 @@
 OCCT un sólido por parte (`body`, `output`, `idler`: la unión de sus formas, en el sistema del componente) y colocar
 un sólido con una `colocacion` del conjunto. Lo usarán encaja, simula y aguanta.
 
-El paquete no lee el repo, así que el esquema no llega aquí: `leer_ficha` comprueba a mano la forma de lo que usa este
-módulo (formato y formas) y para con `invalid_datasheet` (el código de las tres órdenes) y un motivo llano. El resto de la
-ficha lo valida el esquema en las pruebas de contracts/. OCCT se importa solo al construir o colocar: leer una ficha no
+El paquete no lee el repo, así que el esquema no llega aquí: `leer_ficha` comprueba a mano que no haya campos que el contrato no
+conoce y la forma de lo que usa este módulo (formato y formas), y para con `invalid_datasheet` (el código de las tres órdenes) y un
+motivo llano. El resto de la ficha lo valida el esquema en las pruebas de contracts/. OCCT se importa solo al construir o colocar: leer una ficha no
 paga su arranque."""
 
 from __future__ import annotations
@@ -18,10 +18,46 @@ from .codigos import Parada
 
 FORMATO = "talos-datasheet/1"
 PARTES = ("body", "output", "idler")
+# The fields of each object of a datasheet, by where it is; any other object in it is a value with where it comes from. The same as the
+# schema (workers/pruebas/ficha/test_ficha.py compares them).
+VALUE = {"value", "status", "source", "note"}
+FIELDS = {
+    "": {"format", "name", "manufacturer", "type", "note", "sources", "mass_g", "center_of_mass_mm", "box_mm", "shapes", "temperature_c",
+         "housing_material", "mounting_holes", "zones", "actuator"},
+    "sources[]": {"id", "title", "url", "read_on", "sha256", "note"},
+    "box_mm": {"x", "y", "z"},
+    "temperature_c": {"min", "max"},
+    "shapes[]": {"type", "component_part", "min", "max", "center", "axis", "radius", "length", "status", "source", "note"},
+    "mounting_holes[]": {"id", "on", "position_mm", "axis", "thread", "tightening_torque_nm"},
+    "mounting_holes[].thread": {"type", "designation", "usable_depth_mm", "hole_diameter_mm", "free_length_mm"},
+    "zones[]": {"id", "type", "component_part", "shape", "purpose", "status", "source", "note"},
+    "zones[].shape": {"type", "min", "max", "center", "axis", "radius", "length"},
+    "actuator": {"axis", "range_deg", "voltage_v", "stall_torque", "no_load_speed", "gear_ratio", "radial_load_n", "axial_load_n", "dynamics"},
+    "actuator.axis": {"point_mm", "direction"},
+    "actuator.voltage_v": {"min", "max", "recommended"},
+    "actuator.stall_torque[]": {"voltage_v", "torque_nm", "current_a"},
+    "actuator.no_load_speed[]": {"voltage_v", "rpm"},
+    "actuator.dynamics": {"rotor_inertia_kgm2", "dry_friction_nm", "viscous_friction_nms_rad", "kt_nm_a", "resistance_ohm",
+                          "error_at_max_torque_deg"},
+}
 
 
 def _mal(ruta: str, motivo: str) -> Parada:
     return Parada("invalid_datasheet", path=ruta, reason=motivo)
+
+
+def _unknown(x, at: str = "", where: str = "") -> str | None:
+    """Why there is a field too many, or None. Read past, a name from before (`zonas`, `tramo_libre_mm`) would leave a check without what it
+    has to look at, and it would pass."""
+    if isinstance(x, dict):
+        if more := sorted(map(str, set(x) - FIELDS.get(at, VALUE))):
+            return f"{where or 'it'} has {', '.join(f'{m:.40}' for m in more[:6])}, which the schema does not allow"
+        inside = [(v, f"{at}.{k}" if at else k, f"{where}.{k}" if where else k) for k, v in x.items()]
+    elif isinstance(x, list):
+        inside = [(v, f"{at}[]", f"{where}[{i}]") for i, v in enumerate(x)]
+    else:
+        return None
+    return next((r for y in inside if (r := _unknown(*y))), None)
 
 
 def _numero(x) -> bool:
@@ -83,6 +119,8 @@ def leer_ficha(camino, ruta: str | None = None) -> dict:
     if not isinstance(ficha, dict) or ficha.get("format") != FORMATO:
         formato = ficha.get("format") if isinstance(ficha, dict) else None
         raise _mal(ruta, f"it is not a {FORMATO} (format “{formato!s:.40}”)")
+    if motivo := _unknown(ficha):
+        raise _mal(ruta, motivo)
     formas = ficha.get("shapes")
     if not isinstance(formas, list) or not formas:
         raise _mal(ruta, "it has no shapes (a list with at least one is needed)")

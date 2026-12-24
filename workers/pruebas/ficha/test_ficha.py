@@ -25,7 +25,7 @@ from OCP.TopoDS import TopoDS
 
 from talos_trabajadores.comun import solido
 from talos_trabajadores.comun.codigos import Parada, frase
-from talos_trabajadores.comun.ficha import colocar, leer_ficha, solidos_de_ficha
+from talos_trabajadores.comun.ficha import FIELDS, VALUE, colocar, leer_ficha, solidos_de_ficha
 
 RAIZ = Path(__file__).resolve().parents[3]
 CONTRATOS = RAIZ / "contracts"
@@ -226,6 +226,48 @@ class FichaRota(unittest.TestCase):
             with self.subTest(caso=nombre):
                 texto = self.assertParaCon(self.con(mutar), palabra)
                 self.assertTrue(texto.startswith("The datasheet datasheets/rota.json is not valid: "), texto)
+
+    def test_a_field_that_the_contract_does_not_know_stops_wherever_it_is(self):
+        """Also the names from before: read past, the zones or the free length were not looked at and the check passed."""
+        def objects(x, at=()):
+            if isinstance(x, dict):
+                yield at
+            for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
+                yield from objects(v, (*at, k))
+        entera = json.loads(XL330.read_text(encoding="utf-8"))
+        where = list(objects(entera))
+        self.assertGreater(len(where), 40)
+        for at in where:
+            for name in ("zonas", "tramo_libre_mm", "mine"):
+                datos = json.loads(json.dumps(entera))
+                x = datos
+                for k in at:
+                    x = x[k]
+                x[name] = 1
+                with self.subTest(at=at, name=name):
+                    self.assertParaCon(self.escribir(datos), name)
+
+    def test_the_fields_are_the_ones_of_the_contract(self):
+        found = {}
+
+        def nodes(n):
+            yield n
+            if "$ref" in n:
+                yield from nodes(ESQUEMA["$defs"][n["$ref"].rsplit("/", 1)[1]])
+            for k in ("oneOf", "anyOf", "allOf"):
+                for x in n.get(k, []):
+                    yield from nodes(x)
+
+        def walk(n, at):
+            for x in nodes(n):
+                if "items" in x:
+                    walk(x["items"], f"{at}[]")
+                for k, v in x.get("properties", {}).items():
+                    found.setdefault(at, set()).add(k)
+                    if isinstance(v, dict):
+                        walk(v, f"{at}.{k}" if at else k)
+        walk(ESQUEMA, "")
+        self.assertEqual({at: x for at, x in found.items() if x != VALUE}, FIELDS)
 
     def test_sin_ruta_la_frase_lleva_solo_el_nombre_del_fichero(self):
         with self.assertRaises(Parada) as c:
