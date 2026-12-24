@@ -262,8 +262,8 @@ def documentation(text):
             tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return set()
-    lines = text.split("\n")
-    starts = [0, *itertools.accumulate(len(line) + 1 for line in lines)]
+    lines = re.split(r"(?<=\n)|(?<=\r)(?!\n)", text)               # as Python counts them: a lone carriage return ends a line too
+    starts = [0, *itertools.accumulate(map(len, lines))]
     alone = [n.value for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)]
     return {starts[s.lineno - 1] + len(lines[s.lineno - 1].encode()[:s.col_offset].decode()) for s in alone}
 

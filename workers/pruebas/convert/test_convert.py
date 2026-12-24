@@ -619,6 +619,14 @@ class Files(Base):
                 self.assertEqual((rc, self.left(out)[0]), (0, ["piezas/exportado.json"]), out)
                 self.assertEqual((there / "parts/a.step").read_text(), "a")
 
+    def test_the_page_of_an_export_in_the_folder_of_the_project_takes_nothing_with_it(self):
+        """It lists the assembly, still as it was exported: the assembly was left behind, and the conversion said that it was done."""
+        files = self.exported({"conjunto.json": json.dumps(ASSEMBLY), "robot.xml": "x"})
+        rc, out, _, _, there = self.convert(files, "--json")
+        self.assertEqual((rc, self.left(out)[0]), (0, ["exportado.json"]), out)
+        self.assertEqual(sorted(p.name for p in there.iterdir()), ["assembly.json", "robot.xml"])
+        self.stops(self.exported({"conjunto.json": json.dumps({**ASSEMBLY, "uno": 1})}), "conjunto.json: (root): unknown field “uno”", "1 thing")
+
     def test_a_part_that_is_named_and_stays_behind_is_told(self):
         assembly = {**ASSEMBLY, "piezas": [{"id": "a", "solido": "exportado/x/a.step", "colocacion": {"posicion_mm": [0, 0, 0]}}]}
         files = {f"exportado/x/{k}": v for k, v in self.exported({"a.step": "a"}).items()}
@@ -879,7 +887,7 @@ class CutShort(Base):
         for words in ("CAD and cad", "piezas/Knee.stl and piezas/knee.stl", "capital letters", str(self.tmp)):
             self.assertIn(words, x["text"])
         self.assertNotIn("try again", x["text"])
-        self.assertEqual([p["path"] for p in x["problems"]], ["CAD and cad", "piezas/Knee.stl and piezas/knee.stl"])
+        self.assertEqual([p["path"] for p in x["problems"]], ["CAD", "cad", "piezas/Knee.stl", "piezas/knee.stl"])
         self.as_it_was()
         # On a disk that does tell them apart, there is nothing to say.
         os.path.lexists = real

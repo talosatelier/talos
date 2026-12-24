@@ -1037,7 +1037,8 @@ python -m talos_trabajadores.convert PROJECT NEW_FOLDER [--check] [--json] [--un
 It needs nothing but Python. `data.json` is the table of names, the only one there is: `names` (`{kind: {before: [[today,
 [where]]]}}`, with `where` only when a name of before has several of today) and the contracts of before (`schemas`, `commands`),
 which say, field by field, what is a name of TALOS and what is a word of the person. An unknown field or value stops the whole
-conversion, and all of them are said at once.
+conversion, and all of them are said at once. Not inside an export: what stays behind does not have to be understood, and an answer of
+TALOS that was saved there goes over as it is, and it is said (`unknown_format`).
 
 - **What changes:** the assembly, the datasheets, the loads, the materials, what is declared for training, the simulations, the
   arguments files (`args/`), the pages (`PROJECT.md`, `stages/`, `REPORT.md`) and the names of files and folders, with the paths
@@ -1055,7 +1056,9 @@ conversion, and all of them are said at once.
 
 With `--json`, one line at the end (`talos-convert/1`): `done`, `code` and `text` (null when all is well), `project`, `new_folder`, how
 many `converted`, `copied`, `receipts` and `sign_offs`, and three lists of `{code, path, text}`: `left_out`, `warnings`, `problems`.
-`path` is the one in the project; the warning about a loads file (`loads`) also has the one in the copy, `new_path`.
+`path` is the one in the project; the warnings about a loads file (`loads`) and about a file that mentions names of before
+(`names_old`) also have the one in the copy, `new_path`. If the disk of the copy does not tell capital letters apart and two names
+would be one, it stops with `same_name`, with one problem for each name; `--check` does not write, so it does not see it.
 
 ## Datasheet of a component (`talos_trabajadores.comun.ficha`)
 

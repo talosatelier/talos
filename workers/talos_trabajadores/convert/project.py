@@ -351,11 +351,12 @@ class Project:
     def export(self, page: str, x: dict):
         """What TALOS exported stays behind, and only that: the files that `page` lists and that are still as it left them. Whatever the person
         has put or changed there is not made again by exporting. What stays does not have to be understood, and an answer of TALOS that was saved
-        there does not stop the conversion of the project."""
+        there does not stop the conversion of the project. A page in the folder of the project itself takes nothing with it: what it lists is the
+        project."""
         folder = page.rpartition("/")[0]
         inside = f"{folder}/" if folder else ""
         rows = x.get(self.names.of("ficheros", "files"))
-        listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if isinstance(rows, list) else {}
+        listed = {f"{inside}{r.get(self.names.of('ruta', 'path'))}": r.get("sha256") for r in rows if isinstance(r, dict)} if folder and isinstance(rows, list) else {}
         own = {r for r, sha in listed.items() if r in self.was and hashlib.sha256((self.source / r).read_bytes()).hexdigest() == sha}
         for r in own:
             self.new.pop(r, None)

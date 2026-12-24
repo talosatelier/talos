@@ -223,6 +223,10 @@ class TheTable(unittest.TestCase):
         cls.data = json.loads(Path(cls.O.TABLE).read_text(encoding="utf-8"))
         cls.table = cls.O.Table(cls.data)
 
+    def test_a_lone_carriage_return_does_not_stop_it(self):
+        """It is the end of a line for Python: the texts that document something are found where they are."""
+        self.assertEqual(self.O.documentation('a = 1\r"""one"""\r\n"""two"""\n'), {6, 17})
+
     def test_a_kind_of_name_that_the_script_does_not_know_is_not_checked(self):
         with self.assertRaises(self.O.P.NoSePudoComprobar):
             self.O.Table({**self.data, "names": {"another": {"uno": [["one", []]]}}})

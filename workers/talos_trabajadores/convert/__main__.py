@@ -138,13 +138,15 @@ def leftovers(where: Path, project: Path) -> list:
 
 
 def one_on_this_disk(p: Project, hidden: Path) -> list:
-    """The names of the project that only differ in capitals and that in `hidden`, still empty, are one."""
+    """[(name, another one)] of the project that only differ in capitals and that in `hidden`, still empty, are one."""
     out = []
     for a, b, new_a, new_b in p.only_capitals():
-        (hidden / new_a).touch()
-        if os.path.lexists(hidden / new_b):
-            out.append(f"{a} and {b}")
-        (hidden / new_a).unlink()
+        here = Path(tempfile.mkdtemp(dir=hidden))                   # each in its own: a disk may remember the names it has just been asked for
+        (here / new_a).touch()
+        if os.path.lexists(here / new_b):
+            out.append((a, b))
+        (here / new_a).unlink()
+        here.rmdir()
     return sorted(out)
 
 
@@ -158,11 +160,11 @@ def write(p: Project, new_folder: Path):
     hidden = Path(tempfile.mkdtemp(prefix=f".{MARK}-{os.getpid()}-", dir=where))
     try:
         if same := one_on_this_disk(p, hidden):
-            for names in same:
-                p.problem("same_name", names, "they only differ in capital letters")
+            for name in dict.fromkeys(name for names in same for name in names):
+                p.problem("same_name", name, "on that disk it would be one with another name that only differs in capital letters")
             more = f", and {len(same) - 6} more" if len(same) > 6 else ""
             raise Cannot("same_name", f"The disk of {shown(where)} does not tell capital letters apart, and there these would be one: "
-                                      f"{shown(', '.join(same[:6]))}{more}. Leave the copy on another disk, or change one of the names.")
+                                      f"{shown(', '.join(f'{a} and {b}' for a, b in same[:6]))}{more}. Leave the copy on another disk, or change one of the names.")
         p.write(hidden)
         if wrong := p.wrong(hidden):
             more = f" and {len(wrong) - 6} more" if len(wrong) > 6 else ""
