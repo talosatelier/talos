@@ -651,6 +651,23 @@ class Touching(unittest.TestCase):
                                 self.touches(s, k, s.zero[k])
 
 
+class BetweenTheJaws(unittest.TestCase):
+    def test_a_hole_may_go_lower_than_the_jaws_but_not_beside_them(self):
+        """The jaws press from the sides: what is between them is only held."""
+        found = box_part((40, 30, 10))
+        s = S.choose(found, Stock(auto=False, size_mm=(46, 36, 13)), ROUTER, "vise")[0]
+        jaw, bottom = s.keepout[0], -s.stock_mm[2]
+        k = 0 if s.keepout[1][0] >= jaw[3] else 1                               # the axis they close along
+        for r in (0.5, 1.7, 6.0):
+            for off, low in ((S.BESIDE_JAW + r, bottom - S.UNDER_BLOCK), (S.BESIDE_JAW + r - 0.01, bottom + s.grip_mm), (0.0, bottom + s.grip_mm)):
+                x, y = (jaw[3] + off, 18.0) if k == 0 else (23.0, jaw[4] + off)
+                self.assertAlmostEqual(S.lowest(s, x, y, r), low, places=6, msg=(r, off))
+
+    def test_on_a_sheet_there_are_no_jaws(self):
+        s = S.choose(box_part((40, 30, 10)), Stock(), ROUTER, "tabs")[0]
+        self.assertEqual(S.lowest(s, 20, 20, 2), -s.stock_mm[2])
+
+
 class Turning(unittest.TestCase):
     """What the person is told to do between two setups is what goes from the matrix of one to that of the other."""
     @staticmethod

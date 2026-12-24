@@ -38,7 +38,10 @@ TOP_GRIP = 15.0             # mm: a vise does not get hold of more
 STOCK_OVER = 0.3            # mm that the block may be longer, wider and higher than what is written, each in all: the plan says so to the
                             # person, and the toolpaths have to stand it. Of X and Y it is all at the right and at the back, as the left and
                             # the front are touched; of Z, underneath in the first setup and on top once it is turned over
+SHEET_THROUGH = STOCK_OVER + 0.2       # mm under a sheet that goes what cuts it through: with the thickest one there is no skin left
 OVER_JAW = 0.6              # mm between the jaws and the lowest thing that is cut
+BESIDE_JAW = 2.0            # mm of material left between a hole and the jaw that presses there. Ours, not published
+UNDER_BLOCK = 5.0           # mm that the tip of a drill may come out under the block, between the parallels: the setup says it
 BALL = 6.0                  # mm across: the ball nose that is taken to finish the curved faces, if it is not said which there is
 STAYS = 0.05                # mm that may be left on a curved face beside the jaws: half of what the simulation says
 TALL = (25.0, 1.5)          # a part higher than this, and than this many times its lowest side, is standing on end: tools do not reach
@@ -320,6 +323,17 @@ def block(setups: list) -> tuple:
     back, (sx, sy, sz) = np.linalg.inv(np.array(setups[0].matrix)), setups[0].stock_mm
     ends = np.array([(back @ [*p, 1.0])[:3] for p in ((0, 0, -sz), (sx, sy, 0))])
     return np.round(ends.min(axis=0), 6) + 0.0, np.round(ends.max(axis=0), 6) + 0.0
+
+
+def lowest(s: Setup, x: float, y: float, r: float) -> float:
+    """How low the tool of a hole of radius `r` may go there. In a vise, what is between the jaws can be drilled lower than their top, as the
+    jaws press from the sides: down to the bottom of the block, and its tip `UNDER_BLOCK` more; but not at less than `BESIDE_JAW` from what
+    presses. It is only for the steps of the holes: the rest stays over the jaws."""
+    bottom = -s.stock_mm[2]
+    if s.grip_mm <= 0:
+        return bottom
+    near = [b[5] for b in s.keepout if np.hypot(max(b[0] - x, x - b[3], 0.0), max(b[1] - y, y - b[4], 0.0)) < r + BESIDE_JAW - 1e-6]
+    return max(near) if near else bottom - UNDER_BLOCK
 
 
 def _across(up) -> list:
