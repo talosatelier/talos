@@ -399,7 +399,8 @@ test('el uso de la cuenta y el contexto salen de sus eventos; antes, «no se sab
   await expect(page.locator('[data-cuenta-agentes]')).toContainText('uso: no se sabe')
   await expect(page.locator('[data-problema-cuenta]')).toContainText('claude auth login')
   await page.getByLabel('A quién se le escribe').selectOption({ label: 'agente nuevo' })
-  await expect(page.locator('[data-problema-de-la-cuenta]')).toContainText('Sin sesión iniciada')
+  await expect(page.locator('[data-problema-de-la-cuenta]')).toHaveText('ojo: Sin sesión iniciada')
+  await expect(page.locator('[data-info-text]')).toContainText('claude auth login')
   await emitir(page, 0, { tipo: 'cuenta.limite', cuenta: 'suscripcion', utilizacion: 0.39, se_reinicia: 1, ventana: 'seven_day', estado: 'allowed' })
   await expect(page.locator('[data-cuenta-agentes]')).toContainText('39 %')
   await expect(page.locator('[data-quien-paga]')).toContainText('39 % usado')
@@ -407,6 +408,77 @@ test('el uso de la cuenta y el contexto salen de sus eventos; antes, «no se sab
   await expect(page.locator('[data-contexto]')).toContainText('no se sabe')
   await emitir(page, 0, { tipo: 'agente.contexto', usado: 50_000, maximo: 200_000 })
   await expect(page.locator('[data-contexto]')).toContainText('25 % lleno')
+})
+
+test('the (i) under the box: it opens on hover, with the keyboard and with a click, and Esc closes it; what is wrong with the account stays in view, in short, and its fix is inside', async ({ page, abrir }) => {
+  const missing = 'Falta bubblewrap en este equipo: es el programa que encierra las órdenes del agente. Instálalo en una terminal: `sudo apt install bubblewrap`; después vuelve a intentarlo.'
+  await abrirCon(page, abrir, { cuentaEstado: { tipo: 'proveedor', sesion: true, falta: { codigo: 'sin_motor', texto: missing }, gasto: { de: 'desconocido' }, contexto: { texto: 'Contexto supuesto: 32 768.' } } })
+  const line = page.locator('[data-con-que]')
+  const bubble = line.locator('[data-info-text]')
+  const button = line.getByRole('button', { name: 'Más sobre el próximo agente' })
+  // In view without asking: what stops the agent, and that there is no spending limit.
+  await expect(line.locator('[data-problema-de-la-cuenta]')).toHaveText('ojo: Falta bubblewrap en este equipo')
+  await expect(line.locator('[data-sin-precio]')).toBeVisible()
+  await expect(button).toHaveText('Qué hacer')
+  await expect(bubble).toBeHidden()
+  // A screen reader gets the whole text with the button, also while it is hidden.
+  expect(await button.getAttribute('aria-describedby')).toBe(await bubble.getAttribute('id'))
+  await button.hover()
+  await expect(bubble).toBeVisible()
+  for (const text of [missing, 'no se puede contar en USD', 'Contexto supuesto: 32 768.']) await expect(bubble).toContainText(text)
+  // The pointer can go up to the text without losing it.
+  const b = (await bubble.boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 })
+  await page.waitForTimeout(400)
+  await expect(bubble).toBeVisible()
+  await page.mouse.move(5, 5)
+  await expect(bubble).toBeHidden()
+  // A click leaves it open when the pointer goes away; so the order can be selected and copied.
+  await button.click()
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(400)
+  await expect(bubble).toBeVisible()
+  await bubble.click()
+  await expect(bubble).toBeVisible()
+  expect(await bubble.evaluate((e) => getComputedStyle(e).userSelect)).toBe('text')
+  // A click elsewhere closes it (not on the box, which is under the text).
+  await page.locator('.barra-estado').click()
+  await expect(bubble).toBeHidden()
+  // With the keyboard: focus shows it, Esc hides it and the focus stays.
+  await page.mouse.move(5, 5)
+  await line.locator('[data-hace="tope-de-vueltas"]').focus()
+  await page.keyboard.press('Tab')
+  await expect(button).toBeFocused()
+  await expect(bubble).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bubble).toBeHidden()
+  await expect(button).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(bubble).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(bubble).toBeHidden()
+  // Closed with the pointer still on it, it does not come back over the box when the focus goes there.
+  await button.click()
+  await page.keyboard.press('Escape')
+  await page.mouse.move(5, 5)
+  await page.waitForTimeout(400)
+  await expect(bubble).toBeHidden()
+  await button.click()
+  await page.keyboard.press('Escape')
+  await caja(page).focus()
+  await page.waitForTimeout(400)
+  await expect(bubble).toBeHidden()
+  // Writing with the pointer resting on it closes it; the pointer has to leave and come back.
+  await page.mouse.move(5, 5)
+  await button.hover()
+  await expect(bubble).toBeVisible()
+  await page.keyboard.type('a')
+  await expect(bubble).toBeHidden()
+  await expect(caja(page)).toHaveValue('a')
+  await page.mouse.move(5, 5)
+  await button.hover()
+  await expect(bubble).toBeVisible()
 })
 
 test('si otra ventana lleva los agentes, o el puente no es un puente, no se inventa nada', async ({ page, abrir }) => {
@@ -533,6 +605,7 @@ const HACE_AGENTES: [string, Comprobacion][] = [
   ['elegir-cuenta', async (page, el) => { await el.selectOption('api_1'); await expect(page.locator('[data-quien-paga]')).toContainText('paga Mi clave') }],
   ['tope-de-gasto', async (_p, el) => { await el.fill('2,5'); await expect(el).toHaveValue('2,5') }],
   ['tope-de-vueltas', async (_p, el) => { await el.fill('30'); await expect(el).toHaveValue('30') }],
+  ['about-the-next-agent', async (page, el) => { await el.click(); await expect(page.locator('[data-info-text]')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('[data-info-text]')).toBeHidden() }],
   ['escribir-al-agente', async (_p, el) => { await el.fill('hola'); await expect(el).toHaveValue('hola') }],
   ['enviar', async (page, el) => { await el.click(); await espera(async () => (await peticiones(page, 'agente.lanzar')).length, 1); await expect(caja(page)).toHaveValue('') }],
   ['elegir-agente', async (page, el) => { await el.click(); await expect(el).toHaveAttribute('aria-pressed', 'true') }],
@@ -562,7 +635,7 @@ const HACE_AGENTES: [string, Comprobacion][] = [
   ['releer-historial', async (page, el) => { const n = (await peticiones(page, 'sesion.historial')).length; await el.click(); await expect.poll(async () => (await peticiones(page, 'sesion.historial')).length).toBeGreaterThan(n) }],
 ]
 /** Comprobados en su prueba de arriba («la conversación se lee entera…»). */
-const EN_OTRAS = new Set(['ver-lo-anterior', 'ir-al-final', /* en cuentas.spec.ts, con el lanzador de verdad: */ 'anadir-cuenta', 'modelos-del-equipo'])
+const EN_OTRAS = new Set(['ver-lo-anterior', 'ir-al-final', /* en cuentas.spec.ts, con el lanzador de verdad: */ 'anadir-cuenta', 'add-account-from-the-box', 'modelos-del-equipo'])
 
 test('inventario con agentes: cada control hace algo comprobable o está apagado y dice «Coming soon» y qué hará', async ({ page, abrir }) => {
   test.setTimeout(300_000)
