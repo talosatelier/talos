@@ -70,10 +70,10 @@ class Rodilla(C.ConCarpeta):
         simula = json.loads(self.base[PA.SIMULACION])
         sin_cargas = copy.deepcopy(simula)
         del sin_cargas["datos"]["cargas"]
-        casos = {"b": (b"{", "no se lee como JSON"), "lista": (b"[]", "no es un recibo"),
-                 "cargas": (self.base[PA.CARGAS], "no es un recibo"),
-                 "impresion": (self.base[PA.IMPRESIONES[R.TIBIA]], "no de simula"),
-                 "sin": (json.dumps(sin_cargas).encode(), "no sacó fichero de cargas")}
+        casos = {"b": (b"{", "it cannot be read as JSON"), "lista": (b"[]", "it is not a talos-recibo/1 receipt"),
+                 "cargas": (self.base[PA.CARGAS], "it is not a talos-recibo/1 receipt"),
+                 "impresion": (self.base[PA.IMPRESIONES[R.TIBIA]], "not of simula"),
+                 "sin": (json.dumps(sin_cargas).encode(), "wrote no loads file")}
         for nombre, (dentro, dice) in casos.items():
             with self.subTest(simulacion=nombre):
                 rec = self.con_cambio(f"simula_{nombre}", **{PA.SIMULACION: dentro})
@@ -174,7 +174,7 @@ class Rodilla(C.ConCarpeta):
     def test_coeficiente_min_y_paso_de_seccion(self):
         rec = self.con(self.base, parametros={"coeficiente_min": 1.5}, nombre="min15")[0]
         self.assertEqual(rec["codigo"], "seccion_no_aguanta")
-        self.assertIn("mínimo 1,5", rec["mensaje"])
+        self.assertIn("minimum 1.5", rec["mensaje"])
         self.assertEqual(rec["umbrales"]["coeficiente_min"]["origen"], "peticion")
         rec = self.con(self.base, parametros={"paso_seccion_mm": 2.0}, nombre="paso2")[0]
         self.assertEqual(rec["codigo"], "aguanta_sin_contrastar")
@@ -190,7 +190,7 @@ class Rodilla(C.ConCarpeta):
         doble = copy.deepcopy(tabla)
         doble["materiales"]["pla"] = doble["materiales"]["PLA"]
         for nombre, contenido, palabra in (("cero", json.dumps(cero).encode(), "> 0"),
-                                           ("doble", json.dumps(doble).encode(), "mayúsculas"),
+                                           ("doble", json.dumps(doble).encode(), "upper and lower case"),
                                            ("rota", b"[", "JSON")):
             with self.subTest(tabla=nombre):
                 f = {**self.base, "materiales/m.json": contenido}

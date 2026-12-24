@@ -27,8 +27,8 @@ PETICION = {"solidos": [BASE, TAPA], "fichas": []}       # lo que cambia el caso
 
 FICHA = {
     "nombre": "conjunto_dos_piezas_stl",
-    "que_prueba": "Las dos placas atornilladas, en STL: encaja limpio por el motor de malla, como en STEP.",
-    "cotas": {**D.FICHA["cotas"], "malla": "la de medir: 0,01 mm de cuerda y 0,1 rad"},
+    "que_prueba": "The two screwed plates, in STL: a clean fit through the mesh engine, as in STEP.",
+    "cotas": {**D.FICHA["cotas"], "malla": "the one from medir: 0.01 mm chord and 0.1 rad"},
     "caso": "dos-piezas-en-stl",
 }
 

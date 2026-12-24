@@ -219,7 +219,7 @@ test('sin aislamiento de Chromium no se abre: con --no-sandbox o ELECTRON_DISABL
     const r = await lanzarSuelta(['--proyecto', a.proyecto, ...args], { TALOS_VENTANA_DATOS: join(carpeta, 'datos'), ...env }, 60_000)
     expect(r.codigo, r.salida).toBe(1)
     expect(r.salida).toContain(TEXTO_SIN_AISLAMIENTO)
-    expect(r.salida).not.toContain('escuchando en')
+    expect(r.salida).not.toContain('listening on http://127.0.0.1')
   }
 })
 
@@ -369,7 +369,7 @@ test('cuando el lanzador del AppImage ve que `unshare -Ur true` falla (como en U
   expect(r.salida.includes('sudo apt install ./TALOS-0.1.0-amd64.deb'), 'orden del .deb').toBe(existsSync('/usr/bin/apt'))
   expect(r.salida.includes(ordenPerfilAppImage(realpathSync(EJECUTABLE!))!), 'orden del perfil').toBe(restringe && parser)
   expect(r.salida.includes('AppArmor no se lo deja'), 'culpa a AppArmor').toBe(restringe)
-  expect(r.salida).not.toContain('escuchando en')
+  expect(r.salida).not.toContain('listening on http://127.0.0.1')
 })
 
 test('--perfil-apparmor escribe en la salida solo el perfil para la ruta del AppImage y sale con 0, sin ventana ni carpeta de datos (también con el lanzador poniendo --no-sandbox)', async ({ carpeta }) => {
@@ -399,7 +399,7 @@ test('--perfil-apparmor con la tubería o la salida cerradas sale con 1 y una l�
       env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', TALOS_VENTANA_DATOS: datos }, encoding: 'utf8', timeout: 60_000,
     })
     expect(r.status, `${nombre}: ${r.stderr}`).toBe(1)
-    expect(r.stderr, nombre).toContain('[talos] No se ha podido escribir el perfil')
+    expect(r.stderr, nombre).toContain('[talos] The profile could not be written')
     expect(r.stderr, nombre).not.toMatch(/JavaScript error|Uncaught|at writeSync/)
     expect(existsSync(datos), nombre).toBe(false)
   }
@@ -566,11 +566,11 @@ test('la autocomprobación no da por bueno un paquete cuyo servicio no es el rec
     env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '', XDG_CONFIG_HOME: join(carpeta, 'config'), TMPDIR: carpeta },
   })
   expect(r.status, `${r.stdout}${r.stderr}`).toBe(1)
-  for (const f of ['AppImage: sha256 del servicio de dentro', '.deb: sha256 del servicio de dentro', 'AppImage: sha256 del servicio que corre', '.deb: sha256 del servicio que corre']) {
-    expect(r.stdout, f).toContain(`NO CASA: ${f}`)
+  for (const f of ['AppImage: sha256 of the service inside', '.deb: sha256 of the service inside', 'AppImage: sha256 of the running service', '.deb: sha256 of the running service']) {
+    expect(r.stdout, f).toContain(`MISMATCH: ${f}`)
   }
   // Lo demás sí casa: solo falla por las huellas.
-  expect(r.stdout.split('\n').filter((l) => l.includes('NO CASA'))).toHaveLength(4)
+  expect(r.stdout.split('\n').filter((l) => l.includes('MISMATCH'))).toHaveLength(4)
 })
 
 test('el aislamiento de Chromium está activo en el paquete: la página corre con seccomp y sin poder ganar privilegios', async () => {

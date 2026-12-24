@@ -72,15 +72,15 @@ def leer(contenido: bytes | None) -> tuple:
     try:
         tabla = json.loads(contenido.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise MaterialesMal("no se lee como JSON") from None
+        raise MaterialesMal("it cannot be read as JSON") from None
     errs = esquema.errores(tabla, esquema.cargar(ESQUEMA))
     if errs:
-        raise MaterialesMal(f"no cumple {FORMATO}: {'; '.join(errs[:3])}")
+        raise MaterialesMal(f"it does not follow {FORMATO}: {'; '.join(errs[:3])}")
     out = {}
     for clave, m in tabla["materiales"].items():
         k = clave.strip().lower()
         if k in out:
-            raise MaterialesMal(f"dos materiales con la misma clave sin mirar mayúsculas: {out[k].clave} y {clave}")
+            raise MaterialesMal(f"two materials have the same key, ignoring upper and lower case: {out[k].clave} and {clave}")
         out[k] = Material(clave, float(m["traccion_xy_mpa"]["valor"]), float(m["traccion_z_mpa"]["valor"]),
                           float(m["alargamiento_rotura_z_pct"]["valor"]), bool(m["contrastado_con_probeta"]), m)
     return out, tabla

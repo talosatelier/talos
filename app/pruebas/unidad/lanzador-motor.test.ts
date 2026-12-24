@@ -147,7 +147,7 @@ test('lanza el motor con lo de §3: la clave solo por su entrada, TALOS con la r
   assert.equal(a!.permisos, 'normal')
   assert.deepEqual(a!.encierro, { programa: '/usr/bin/bwrap-de-pega' })
   // Las instrucciones: el perfil, TALOS en este proyecto y la habilidad entera (el motor no carga skills).
-  assert.match(a!.instrucciones, /# Agente de TALOS: Diseñadora/)
+  assert.match(a!.instrucciones, /# TALOS agent: Diseñadora/)
   assert.match(a!.instrucciones, /carpeta_base/)
   assert.ok(a!.instrucciones.includes(readFileSync(HABILIDAD, 'utf8').trim().slice(0, 200)), 'lleva la habilidad')
   const inicio = await m.hasta((e) => e.tipo === 'agente.inicio')
@@ -234,7 +234,7 @@ test('permisos por la misma tarjeta: fuera del proyecto y escribir en el estado 
   assert.ok(m.eventos.slice(n).some((e) => e.tipo === 'agente.error' && e.codigo === 'linea_rota'))
   assert.equal(m.eventos.slice(n).filter((e) => e.tipo === 'permiso.pedido').length, 0, 'ninguno de estos se pregunta')
   const negados = m.pega().filter((x) => x.que === 'permiso_contestado' && (x.d as { decision: string }).decision === 'no').map((x) => (x.d as { motivo: string }).motivo)
-  assert.deepEqual(negados, ['Fuera de la carpeta del proyecto: no se deja.', 'La carpeta de estado de TALOS se lee, no se escribe: solo la cambian las órdenes de TALOS.', 'Petición de permiso mal formada.'])
+  assert.deepEqual(negados, ['Outside the project folder: not allowed.', 'The TALOS state folder is read, not written: only the TALOS commands change it.', 'Malformed permission request.'])
   assert.equal(existsSync('/etc/talos-pega.txt'), false)
   assert.equal(existsSync(join(m.estado, 'recibo.json')), false)
 })
@@ -362,8 +362,8 @@ test('fotos: se guardan en el proyecto y el motor recibe dónde está cada una y
   await lanzar(m, 'Como esta', { fotos: [{ tipo: 'image/png', datos: PNG, comentario: 'La curva' }], preparar: true })
   await m.hasta((e) => e.tipo === 'agente.fin_respuesta')
   const msj = m.pega().find((x) => x.que === 'mensaje') as { bloques: { texto?: string; imagen?: string; huella?: string }[] }
-  const ruta = /guardada en (encargo\/fotos-[^/]+\/foto-1\.png)/.exec(msj.bloques[0]!.texto!)![1]!
-  assert.match(msj.bloques[0]!.texto!, /«La curva»/)
+  const ruta = /saved in (encargo\/fotos-[^/]+\/foto-1\.png)/.exec(msj.bloques[0]!.texto!)![1]!
+  assert.match(msj.bloques[0]!.texto!, /“La curva”/)
   assert.equal(msj.bloques[1]!.huella, createHash('sha256').update(PNG).digest('hex'))
   assert.match(msj.bloques[2]!.texto!, /Como esta/)
   assert.ok(existsSync(join(m.proyecto, ruta)))

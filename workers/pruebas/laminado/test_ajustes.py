@@ -99,7 +99,7 @@ class Comparar(unittest.TestCase):
         self.assertEqual(r["diferencias"], {})
         self.assertEqual(r["sin_causa"]["filament_prime_volume"]["cabecera"], "45")
         self.assertIn("30", r["sin_causa"]["filament_prime_volume"]["proyecto"])
-        self.assertIn("sin verificar", r["sin_causa"]["filament_prime_volume"]["motivo"])
+        self.assertIn("not verified", r["sin_causa"]["filament_prime_volume"]["motivo"])
 
     def test_cada_motivo_usado_trae_su_texto(self):
         r = comparar({"name": "project_settings", "sparse_infill_speed": ["270", "370"]},
@@ -257,7 +257,7 @@ class GramosDelLaminado(unittest.TestCase):
     def test_la_extrusion_antes_del_primer_feature_va_a_custom_y_no_infla_la_pieza(self):
         g = "\n".join(cabecera_bambu(110 + 3000) + ["M83", "G1 X10 Y0 E60", "G1 X20 Y0 E50"] + capas_pieza())
         r = leer_gcode(g)
-        self.assertEqual(r["filamento_mm_por_tipo"]["sin etiqueta"], 110.0)
+        self.assertEqual(r["filamento_mm_por_tipo"]["no label"], 110.0)
         self.assertEqual(r["filamento_mm_por_categoria"], {"custom": 110.0, "pieza": 3000.0})
         self.assertEqual((r["gramos_pieza"], r["gramos_custom"]), (round(3000 * G_MM_PLA, 2), round(110 * G_MM_PLA, 2)))
         self.assertTrue(r["gramos_cuadran"])

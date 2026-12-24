@@ -48,7 +48,7 @@ class ConjuntoInvalido(C.ConCarpeta):
                          rec["mensaje"])
         for p in palabras:
             self.assertIn(p, rec["mensaje"])
-        self.assertTrue(rec["mensaje"].startswith("El conjunto no vale: "))
+        self.assertTrue(rec["mensaje"].startswith("The assembly is not valid: "))
         return rec
 
     def test_un_fichero_que_no_es_json_o_no_es_un_conjunto_se_rechaza(self):
@@ -70,23 +70,23 @@ class ConjuntoInvalido(C.ConCarpeta):
                 self.assertIs(is_one, numero(x))
         c, _ = C.dos_piezas()
         c["piezas"][0]["colocacion"]["posicion_mm"][0] = 10 ** 400
-        self.invalido(c, ["posicion_mm no son tres números"])
+        self.invalido(c, ["posicion_mm is not three numbers"])
 
     def test_identificadores_repetidos_entre_cuerpos_uniones_juntas_holguras_o_pasos(self):
         c, _ = C.dos_piezas()
         casos = []
         d = copy.deepcopy(c)
         d["piezas"][1]["id"] = "abajo"
-        casos.append((d, ["abajo", "repetido"]))
+        casos.append((d, ["abajo", "repeated"]))
         d = copy.deepcopy(c)
         d["uniones"][0]["id"] = "arriba"
-        casos.append((d, ["arriba", "repetido"]))
+        casos.append((d, ["arriba", "repeated"]))
         d = copy.deepcopy(c)
         d["montaje"][1]["paso"] = "placa_de_arriba"
-        casos.append((d, ["placa_de_arriba", "repetido"]))
+        casos.append((d, ["placa_de_arriba", "repeated"]))
         d = copy.deepcopy(c)
         d["holguras"][0]["nombre"] = "t1"
-        casos.append((d, ["t1", "repetido"]))
+        casos.append((d, ["t1", "repeated"]))
         for d, palabras in casos:
             with self.subTest(palabras=palabras):
                 self.invalido(d, palabras)
@@ -121,22 +121,22 @@ class ConjuntoInvalido(C.ConCarpeta):
         casos = []
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "hijo": "abajo"}]
-        casos.append((d, ["j", "abajo", "él mismo"]))
+        casos.append((d, ["j", "abajo", "to itself"]))
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "actuador": "arriba"}]
-        casos.append((d, ["arriba", "componente"]))
+        casos.append((d, ["arriba", "component"]))
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 0]}}]
-        casos.append((d, ["j", "nul"]))
+        casos.append((d, ["j", "zero vector"]))
         d = copy.deepcopy(c)
         d["uniones"][0]["eje"] = [0, 0, 0]
-        casos.append((d, ["t1", "nul"]))
+        casos.append((d, ["t1", "zero vector"]))
         d = copy.deepcopy(c)
         d["montaje"][0]["direccion"] = [0, 0, 0]
-        casos.append((d, ["placa_de_arriba", "nul"]))
+        casos.append((d, ["placa_de_arriba", "zero vector"]))
         d = copy.deepcopy(c)
         d["juntas"] = [{**junta, "limites_grados": [10, 20]}]
-        casos.append((d, ["j", "cero"]))
+        casos.append((d, ["j", "zero"]))
         for d, palabras in casos:
             with self.subTest(palabras=palabras):
                 self.invalido(d, palabras)
@@ -159,7 +159,7 @@ class ConjuntoInvalido(C.ConCarpeta):
         self.invalido(d, ["f9", "bloque"], solidos, {"fichas/bloque.json": ficha})
         d["uniones"][0]["une"] = ["arriba", "abajo"]
         d["uniones"][0]["fijacion"] = "f1"
-        self.invalido(d, ["t1", "abajo", "componente"], solidos, {"fichas/bloque.json": ficha})
+        self.invalido(d, ["t1", "abajo", "component"], solidos, {"fichas/bloque.json": ficha})
 
     def test_un_campo_que_el_esquema_no_admite_se_rechaza_nombrandolo(self):
         c, _ = C.dos_piezas()
@@ -174,8 +174,8 @@ class OtrosRechazos(C.ConCarpeta):
         entradas = [e for e in self.escribir(c, solidos) if e[1] != "piezas/arriba.step"]
         rec = self.correr(entradas)[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "referencia_sin_entrada"))
-        self.assertEqual(rec["mensaje"], "El conjunto nombra piezas/arriba.step y ese fichero no ha llegado como "
-                                         "entrada.")
+        self.assertEqual(rec["mensaje"], "The assembly names piezas/arriba.step and that file has not come in as an "
+                                         "input.")
 
     def test_una_ficha_que_llega_como_solido_tampoco_vale(self):
         c, solidos = C.dos_piezas()
@@ -209,12 +209,12 @@ class OtrosRechazos(C.ConCarpeta):
         rec = self.correr(entradas, nombre="cortado")[0]
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("rechazado", "solido_ilegible"))
         self.assertIn("piezas/arriba.step", rec["mensaje"])
-        self.assertIn("cortado", rec["mensaje"])
+        self.assertIn("cut short", rec["mensaje"])
         dos = C.caja(0, 0, 0, 1, 1, 1).union(C.caja(5, 5, 0, 6, 6, 1)).val()
         C.step(dos, self.lanzar / "piezas/arriba.step")
         rec = self.correr(entradas, nombre="dos")[0]
         self.assertEqual(rec["codigo"], "solido_ilegible")
-        self.assertIn("2 sólidos", rec["mensaje"])
+        self.assertIn("2 solids", rec["mensaje"])
 
     def test_un_dato_de_ficha_sin_valor_que_hace_falta_es_ficha_incompleta(self):
         c, solidos = C.dos_piezas()
@@ -228,15 +228,15 @@ class OtrosRechazos(C.ConCarpeta):
         rec = self.encaja(c, solidos, {"fichas/bloque.json": ficha})
         self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"]),
                          ("no_evaluable", "ficha_incompleta", False))
-        self.assertEqual(rec["mensaje"], "A la ficha de bloque le falta un dato que esta orden necesita: la posición "
-                                         "de la fijación f1 (sin_leer).")
+        self.assertEqual(rec["mensaje"], "The datasheet of bloque is missing a value this command needs: the position "
+                                         "of fixing f1 (sin_leer).")
 
     def test_la_ficha_del_xl330_sin_eje_del_actuador_es_ficha_incompleta(self):
         ficha = copy.deepcopy(C.FICHA_XL330)
         ficha["actuador"]["eje"]["punto_mm"] = {"valor": None, "estado": "no_publicado"}
         rec = self.rodilla(fichas={C.FICHA_XL330_RUTA: ficha})
         self.assertEqual(rec["codigo"], "ficha_incompleta")
-        self.assertIn("eje del actuador", rec["mensaje"])
+        self.assertIn("the actuator's axis", rec["mensaje"])
 
 
 if __name__ == "__main__":

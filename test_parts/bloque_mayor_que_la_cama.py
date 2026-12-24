@@ -20,7 +20,7 @@ ALTO = 2.0
 
 FICHA = {
     "nombre": "bloque_mayor_que_la_cama",
-    "que_prueba": "Una pieza de 400 mm de lado, que no cabe en la cama.",
+    "que_prueba": "A part 400 mm wide, which does not fit on the print bed.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
     "caso": "pieza-no-cabe",
 }

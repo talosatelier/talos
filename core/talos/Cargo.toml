@@ -1,6 +1,6 @@
 [package]
 name = "talos"
-description = "Orden de terminal de TALOS: lanzar, estado, cancelar"
+description = "TALOS terminal command: launch, status and cancel jobs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

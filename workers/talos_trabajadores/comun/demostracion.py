@@ -50,7 +50,7 @@ class Parado(BaseException):
 
 class Argumentos(argparse.ArgumentParser):
     def error(self, message):
-        raise PeticionMala("peticion_mala", f"No se entiende la petición: {message}.")
+        raise PeticionMala("peticion_mala", f"The request cannot be understood: {message}.")
 
 
 def _parar(senal, _marco):
@@ -96,10 +96,10 @@ def correr(orden: str, atender) -> int:
         return e.salida
     except OSError:                # algo del disco que no se esperaba: la traza al registro, y a la ventana su línea
         traceback.print_exc()
-        decir({"fallo": {"codigo": "interno", "texto": "TALOS ha fallado al guardar. El detalle está en el registro."}})
+        decir({"fallo": {"codigo": "interno", "texto": "TALOS failed while saving. The details are in the log."}})
         return 1
     except Parado as e:
-        print(f"{orden}: parado; no queda nada a medias.", file=sys.stderr)
+        print(f"{orden}: stopped; nothing is left half done.", file=sys.stderr)
         return 128 + e.senal
 
 
@@ -113,7 +113,7 @@ def nueva(raiz: Path, nombre: str, marca: str):
     todas = raiz / nombre
     estaba = os.path.lexists(todas)
     if estaba and (not todas.is_dir() or raiz not in todas.resolve().parents):
-        raise Fallo("carpeta_mala", f"«{nombre}» no es una carpeta de este proyecto: no se escribe en ella.")
+        raise Fallo("carpeta_mala", f"“{nombre}” is not a folder of this project: nothing is written in it.")
     oculta = None
     try:
         todas.mkdir(exist_ok=True)
@@ -123,9 +123,9 @@ def nueva(raiz: Path, nombre: str, marca: str):
         yield todas, oculta
     except OSError as e:
         if isinstance(e, PermissionError) or e.errno == errno.EROFS:
-            raise Fallo("sin_permiso", "No se puede escribir en la carpeta del proyecto.") from None
+            raise Fallo("sin_permiso", "The project folder cannot be written to.") from None
         if e.errno in (errno.ENOSPC, errno.EDQUOT):
-            raise Fallo("sin_sitio", "No queda sitio en el disco.") from None
+            raise Fallo("sin_sitio", "There is no room left on the disk.") from None
         raise
     finally:
         if oculta is not None and os.path.lexists(oculta):

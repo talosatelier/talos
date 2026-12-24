@@ -10,16 +10,16 @@
     "nombre": { "type": "string" },
     "carpeta": { "type": "string" },
     "conjuntos": {
-      "description": "Cada *.json de la raíz del proyecto con formato talos-conjunto/1 y nombre válido, ordenados por id.",
+      "description": "Each *.json at the project root with format talos-conjunto/1 and a valid name, sorted by id.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "ruta", "nombre", "sha256", "piezas", "componentes", "juntas", "uniones"],
         "properties": {
-          "id": { "description": "Nombre del fichero sin .json.", "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+          "id": { "description": "File name without .json.", "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
           "ruta": { "type": "string" },
-          "nombre": { "description": "El campo nombre del conjunto, tal cual (null si no lo tiene)." },
+          "nombre": { "description": "The assembly's nombre field, unchanged (null if it has none)." },
           "sha256": { "$ref": "#/$defs/sha256" },
           "piezas": { "type": "integer", "minimum": 0 },
           "componentes": { "type": "integer", "minimum": 0 },

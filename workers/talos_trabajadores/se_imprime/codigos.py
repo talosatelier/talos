@@ -10,54 +10,57 @@ ORDEN = "se_imprime"
 
 # código → (veredicto, frase con {valores}, qué sí funcionaría o None)
 CODIGOS = {
-    "listo": ("pasa", "Se imprime: {capas} capas, {gramos} g, {tiempo}. Ningún hallazgo.", None),
-    "listo_con_a_mirar": ("a_mirar", "Se imprime, con {n} hallazgos a mirar.", None),
-    "ajustes_sin_causa": ("a_mirar", "Laminado hecho, pero {n} ajustes del G-code difieren del proyecto sin causa "
-                                     "conocida.", None),
-    "fallas_en_gcode": ("falla", "No se imprime como está: {n_zonas} zonas con falla. La peor: {peor}.", None),
-    "regla_relajada_sin_aceptar": ("falla", "Las reglas {reglas} están relajadas respecto a las de serie y nadie lo ha "
-                                            "aceptado.", None),
-    "pieza_no_cabe": ("falla", "La pieza no cabe en la cama del proyecto.", None),
-    "pieza_no_apoya": ("falla", "La pieza no apoya en la cama: {motivo}.", None),
-    "sin_capas": ("falla", "El laminador no saca ninguna capa de la pieza: {motivo}.", None),
-    "ajuste_no_llego": ("falla", "Laminado hecho, pero {n} ajustes del proyecto no llegaron al G-code.", None),
-    "falta_tapa": ("falla", "Falta la capa maciza en {n} caras de la pieza (la peor: {peor}): se lamina abierta, no "
-                            "como el sólido del CAD.", None),
-    "relleno_vacio": ("a_mirar", "Se imprime, pero va vacía por dentro en {n} de {de} capas: no reparte la masa ni "
-                                 "aguanta como el sólido del CAD.", None),
-    "parte_sobre_soporte": ("a_mirar", "Se imprime, pero {partes} va entera sobre soporte: no apoya en la cama ni en "
-                                       "otra parte; mira que el soporte la aguante y que se pueda quitar.", None),
-    "parcial_con_fallas": ("falla", "Solo se miró una parte y ya hay {n_zonas} zonas con falla.", None),
-    "parcial_sin_fallas": ("no_evaluable", "Solo se miró una parte, sin fallas en ella.",
-                           "Repetir sin `capas` para mirar la pieza entera."),
-    "comprobacion_sin_mirar": ("no_evaluable", "No se pudo mirar: {que}.",
-                               "Laminar con un proyecto cuyo G-code traiga los datos que faltan en la cabecera."),
-    "tipo_de_linea_desconocido": ("no_evaluable", "El G-code trae un tipo de línea que la orden no conoce: {tipo}.",
-                                  "Usar una versión del laminador admitida, o una versión de la orden que conozca ese "
-                                  "tipo."),
-    "laminado_fallido": ("no_evaluable", "El laminador no terminó: {motivo}.",
-                         "Abrir el registro del laminado en la carpeta de detalle."),
-    "aviso_del_laminador": ("no_evaluable", "El laminador avisa de algo que esta orden no mira: {avisos}.",
-                            "Corregir lo que dice el aviso (por ejemplo, apoyar la pieza o activar soportes en el "
-                            "proyecto) y repetir; la orden no mira voladizos ni partes en el aire."),
-    "proyecto_invalido": ("rechazado", "El proyecto no se puede leer: {motivo}.",
-                          "Un 3MF de proyecto guardado por el laminador, completo."),
-    "proyecto_no_admitido": ("rechazado", "El proyecto no es de un tipo admitido: {motivo}.",
-                             "Un proyecto de los tipos que lista `explicar`."),
-    "formato_no_admitido": ("rechazado", "La pieza {ruta} no es un STL ni un STEP.",
-                            "Exportar la pieza a STEP (un sólido) o a STL."),
-    "solido_no_valido": ("rechazado", "La pieza {ruta} no es un sólido STEP válido: {motivo}.",
-                         "Un STEP con un solo sólido cerrado por fichero; `medir` dice qué le pasa a este."),
-    "reglas_invalidas": ("rechazado", "Las reglas no valen: {motivo}.",
-                         "Un fichero de reglas con nombres conocidos y valores coherentes (`explicar` los lista)."),
-    "ajuste_desconocido": ("rechazado", "El ajuste {clave} no existe en el laminador.",
-                           "Una clave de ajuste que exista en el proyecto."),
-    "cambio_invalido": ("rechazado", "El cambio {clave} = {valor} no es válido.",
-                        "Un valor del tipo y rango que admite ese ajuste."),
-    "capas_invalidas": ("rechazado", "Las capas pedidas no valen: {motivo}.",
-                        "`capas` como [desde, hasta] con desde ≤ hasta, o sin `capas` para mirar la pieza entera."),
-    "aceptados_invalido": ("rechazado", "El fichero de aceptados no se puede leer: {motivo}.",
-                           "Un fichero de aceptados escrito por la orden de aceptar."),
+    "listo": ("pasa", "It prints: {capas} layers, {gramos} g, {tiempo}. No findings.", None),
+    "listo_con_a_mirar": ("a_mirar", "It prints, with {n} findings to review.", None),
+    "ajustes_sin_causa": ("a_mirar", "Sliced, but {n} settings of the G-code differ from the project with no known "
+                                     "cause.", None),
+    "fallas_en_gcode": ("falla", "It does not print as it is: {n_zonas} zones with failures. The worst: {peor}.", None),
+    "regla_relajada_sin_aceptar": ("falla", "The rules {reglas} are relaxed compared with the default ones and "
+                                            "nobody has accepted it.", None),
+    "pieza_no_cabe": ("falla", "The part does not fit on the project's bed.", None),
+    "pieza_no_apoya": ("falla", "The part does not rest on the bed: {motivo}.", None),
+    "sin_capas": ("falla", "The slicer produces no layers for the part: {motivo}.", None),
+    "ajuste_no_llego": ("falla", "Sliced, but {n} settings of the project did not reach the G-code.", None),
+    "falta_tapa": ("falla", "The solid layer is missing on {n} faces of the part (the worst: {peor}): it is sliced "
+                            "open, not like the solid of the CAD.", None),
+    "relleno_vacio": ("a_mirar", "It prints, but it is empty inside in {n} of {de} layers: it does not spread the "
+                                 "mass or hold like the solid of the CAD.", None),
+    "parte_sobre_soporte": ("a_mirar", "It prints, but {partes} sits entirely on support: it rests neither on the "
+                                       "bed nor on another piece; check that the support holds it and that it can be"
+                                       " removed.", None),
+    "parcial_con_fallas": ("falla", "Only a portion was checked and there are already {n_zonas} zones with failures.", None),
+    "parcial_sin_fallas": ("no_evaluable", "Only a portion was checked, with no failures in it.",
+                           "Run it again without `capas` to check the whole part."),
+    "comprobacion_sin_mirar": ("no_evaluable", "Could not be checked: {que}.",
+                               "Slice with a project whose G-code has the data missing from the header."),
+    "tipo_de_linea_desconocido": ("no_evaluable", "The G-code has a line type that the command does not know: "
+                                                  "{tipo}.",
+                                  "Use a supported version of the slicer, or a version of the command that knows "
+                                  "that type."),
+    "laminado_fallido": ("no_evaluable", "The slicer did not finish: {motivo}.",
+                         "Open the slicing log in the detail folder."),
+    "aviso_del_laminador": ("no_evaluable", "The slicer warns about something this command does not check: {avisos}.",
+                            "Fix what the warning says (for example, rest the part on the bed or turn on supports in"
+                            " the project) and run it again; the command does not check overhangs or regions in mid-"
+                            "air."),
+    "proyecto_invalido": ("rechazado", "The project cannot be read: {motivo}.",
+                          "A complete project 3MF saved by the slicer."),
+    "proyecto_no_admitido": ("rechazado", "The project is not of a supported type: {motivo}.",
+                             "A project of one of the types that `explicar` lists."),
+    "formato_no_admitido": ("rechazado", "The part {ruta} is neither an STL nor a STEP.",
+                            "Export the part to STEP (one solid) or to STL."),
+    "solido_no_valido": ("rechazado", "The part {ruta} is not a valid STEP solid: {motivo}.",
+                         "A STEP with a single closed solid per file; `medir` says what is wrong with this one."),
+    "reglas_invalidas": ("rechazado", "The rules are not valid: {motivo}.",
+                         "A rules file with known names and consistent values (`explicar` lists them)."),
+    "ajuste_desconocido": ("rechazado", "The setting {clave} does not exist in the slicer.",
+                           "A setting key that exists in the project."),
+    "cambio_invalido": ("rechazado", "The change {clave} = {valor} is not valid.",
+                        "A value of the type and range that setting accepts."),
+    "capas_invalidas": ("rechazado", "The requested layers are not valid: {motivo}.",
+                        "`capas` as [from, to] with from ≤ to, or without `capas` to check the whole part."),
+    "aceptados_invalido": ("rechazado", "The file of accepted findings cannot be read: {motivo}.",
+                           "A file of accepted findings written by `aceptar`."),
 }
 
 # Cuando aplican varios gana el primero de esta lista. Primero el veredicto peor: rechazado (la petición no vale y no

@@ -24,7 +24,7 @@ FACTOR = 0.2
 
 FICHA = {
     "nombre": "aguanta_rodilla_cargas_retocadas",
-    "que_prueba": "Unas cargas rebajadas a mano no son las que publicó la simulación.",
+    "que_prueba": "Loads lowered by hand are not the ones the simulation published.",
     "cotas": dict(R.cotas(), factor_de_las_cargas=FACTOR),
     "caso": "cargas-retocadas",
 }

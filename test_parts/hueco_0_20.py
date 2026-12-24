@@ -25,7 +25,7 @@ ALTO = 3.0
 
 FICHA = {
     "nombre": "hueco_0_20",
-    "que_prueba": "Un hueco uniforme de 0,20 mm entre dos cuerpos, más estrecho que el mínimo de hueco.",
+    "que_prueba": "A uniform 0.20 mm gap between two bodies, narrower than the gap minimum.",
     "cotas": {"hueco_min_mm": HUECO, "largo_hueco_mm": LARGO, "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
     "caso": "hueco-0-20",
 }

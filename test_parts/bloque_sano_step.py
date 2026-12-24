@@ -24,7 +24,7 @@ NOMBRE = "bloque_sano.step"
 
 FICHA = {
     "nombre": "bloque_sano_step",
-    "que_prueba": "El bloque de bloque_sano en STEP: se lamina como su STL y da lo mismo.",
+    "que_prueba": "The block of bloque_sano in STEP: it is sliced like its STL and gives the same.",
     "cotas": {"lado_mm": bloque_sano.LADO, "alto_mm": bloque_sano.ALTO, "solidos": 1},
     "caso": "bloque-sano-en-step",
 }

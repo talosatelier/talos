@@ -20,7 +20,7 @@ RODILLA = R.replace(R.SERIE, agujeros_muslo=((8, 6.5),) + R.SERIE.agujeros_muslo
 
 FICHA = {
     "nombre": "conjunto_rodilla_agujero_corrido",
-    "que_prueba": "El agujero del muslo está a 1 mm de la fijación del servo: el tornillo frente_1 pisa la pared.",
+    "que_prueba": "The thigh hole is 1 mm away from the servo's fixing: screw frente_1 runs into the wall.",
     "cotas": {**R.cotas(RODILLA), "agujero_frente_1_mm": [8, 6.5], "fijacion_frente_1_mm": [8, 7.5], "desvio_mm": 1.0},
     "caso": "rodilla-tornillo-desalineado",
 }

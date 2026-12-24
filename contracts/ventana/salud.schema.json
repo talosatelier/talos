@@ -7,18 +7,18 @@
   "required": ["formato", "version", "proyecto", "estado", "ordenes"],
   "properties": {
     "formato": { "const": "talos-ventana-salud/1" },
-    "version": { "description": "Versión del servidor.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "version": { "description": "Server version.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "proyecto": {
       "type": "object",
       "additionalProperties": false,
       "required": ["nombre", "carpeta"],
       "properties": {
-        "nombre": { "description": "Nombre de la carpeta.", "type": "string" },
-        "carpeta": { "description": "Ruta absoluta, resuelta al arrancar.", "type": "string" }
+        "nombre": { "description": "Name of the folder.", "type": "string" },
+        "carpeta": { "description": "Absolute path, resolved on start.", "type": "string" }
       }
     },
     "estado": {
-      "description": "null sin --estado.",
+      "description": "null without --estado.",
       "oneOf": [
         { "type": "null" },
         {
@@ -30,7 +30,7 @@
       ]
     },
     "ordenes": {
-      "description": "Las órdenes declaradas en este TALOS (contracts/ordenes/) con su versión de hoy. Vacía si no se pudieron leer (y se dice en el registro).",
+      "description": "The commands declared in this TALOS (contracts/ordenes/) with today's version. Empty if they could not be read (and the log says so).",
       "type": "array",
       "items": {
         "type": "object",

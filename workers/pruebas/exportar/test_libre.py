@@ -174,12 +174,12 @@ class BaseLibre(ConLibre):
         fija = self.exportar_usd(bipedo())
         suelta = self.exportar_libre()
         self.assertTrue((fija.carpeta / "robot.usdc").exists())
-        self.assertIn("la base, fija al mundo", fija.json["supuestos"])
-        self.assertNotIn("la base, fija al mundo", suelta.json["supuestos"])
+        self.assertIn("the base, fixed to the world", fija.json["supuestos"])
+        self.assertNotIn("the base, fixed to the world", suelta.json["supuestos"])
         self.assertNotIn("base", fija.json)
-        self.assertTrue(any("suelo" in x for x in suelta.json["no_cubre"]))
-        [probado] = [x for x in suelta.json["no_cubre"] if x.startswith("los simuladores:")]
-        self.assertIn("en Isaac Lab 3.0.0 (con Newton), en el procesador; en Isaac Sim, no", probado)
+        self.assertTrue(any("the ground" in x for x in suelta.json["no_cubre"]))
+        [probado] = [x for x in suelta.json["no_cubre"] if x.startswith("the simulators:")]
+        self.assertIn("in Isaac Lab 3.0.0 (with Newton), on the CPU; in Isaac Sim, it was not", probado)
 
     def test_el_paso_de_tiempo_vale_con_la_base_suelta(self):
         """Suelta, la base también se mueve y el muelle del servo tiene menos masa que mover: en la cadena, oscila seis veces más deprisa."""
@@ -189,7 +189,7 @@ class BaseLibre(ConLibre):
         suelto = espec.compile()
         self.assertLess(u.json["paso"]["s"], e.json["paso"]["s"] / 5)
         self.assertLessEqual(u.json["paso"]["s"] * paso.frecuencia(suelto), paso.FRECUENCIA_POR_PASO)
-        with self.assertRaisesRegex(Fallo, "el paso de tiempo"):     # y el juez no da por bueno el de la base fija
+        with self.assertRaisesRegex(Fallo, "the time step"):     # y el juez no da por bueno el de la base fija
             juez.ritmo_suelto(e.carpeta / "robot.xml", e.json["paso"]["s"])
 
 

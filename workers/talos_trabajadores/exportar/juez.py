@@ -60,8 +60,8 @@ BORDES = np.array([(np.cos(a), np.sin(a), z) for z in (-1, 1) for a in np.arange
 
 
 def _mal(que: str) -> Fallo:
-    return Fallo("no_cuadra", f"Lo exportado no es lo de «Se sostiene»: {que}. No se deja nada; es un fallo de TALOS, no "
-                              "del conjunto.")
+    return Fallo("no_cuadra", f"What was exported does not match “Stands”: {que}. No export "
+                              "was saved; it is a fault in TALOS, not in the assembly.")
 
 
 def _matriz(quat) -> np.ndarray:
@@ -132,61 +132,61 @@ def como_simula(robot, modelo, giro, quitadas: list, suyos: dict):
     las cargas que se han dejado fuera. `suyos`: lo de `motores`."""
     a, b = _cuerpos(robot), _cuerpos(modelo)
     if [(n, x[0]) for n, x in a.items()] != [(n, x[0]) for n, x in b.items()]:
-        raise _mal("los cuerpos no son los mismos o no cuelgan igual")
+        raise _mal("the bodies are not the same, or they do not hang the same way")
     for n, (_, kg, c, i) in b.items():
         kg0 = kg
         kg, c, i = _sin_puntos(kg, c, i, [(m, p) for cuerpo, m, p in quitadas if cuerpo == n])
         c, i = giro @ c, giro @ i @ giro.T
         _, kg1, c1, i1 = a[n]
         if abs(kg1 - kg) > RELATIVA * kg0:
-            raise _mal(f"{n} pesa {kg1 * 1000:.6g} g y tiene que pesar {kg * 1000:.6g} g")
+            raise _mal(f"{n} weighs {kg1 * 1000:.6g} g and has to weigh {kg * 1000:.6g} g")
         if np.abs(c1 - c).max() > CENTRO_M:
-            raise _mal(f"el centro de masas de {n} se aparta {np.abs(c1 - c).max() * 1000:.3g} mm")
+            raise _mal(f"the center of mass of {n} is off by {np.abs(c1 - c).max() * 1000:.3g} mm")
         if np.abs(i1 - i).max() > RELATIVA * max(np.trace(b[n][3]), kg0 * 1e-6):
-            raise _mal(f"la inercia de {n} no es la suya")
+            raise _mal(f"the inertia of {n} is not its own")
     de_la_ficha = _con_motores(modelo, suyos)
     for que, nombres, campos in (
-            ("las juntas", lambda m: [(m.joint(j).name, m.body(m.jnt_bodyid[j]).name) for j in range(m.njnt)],
+            ("the joints", lambda m: [(m.joint(j).name, m.body(m.jnt_bodyid[j]).name) for j in range(m.njnt)],
              ("jnt_type", "jnt_range", "jnt_limited", "dof_damping", "dof_armature", "dof_frictionloss")),
-            ("los actuadores", lambda m: [(m.actuator(i).name, m.joint(m.actuator_trnid[i, 0]).name) for i in range(m.nu)],
+            ("the actuators", lambda m: [(m.actuator(i).name, m.joint(m.actuator_trnid[i, 0]).name) for i in range(m.nu)],
              ("actuator_trntype", "actuator_gainprm", "actuator_biasprm", "actuator_forcerange", "actuator_ctrlrange",
               "actuator_gear"))):
         if nombres(robot) != nombres(modelo):
-            raise _mal(f"{que} no coinciden")
+            raise _mal(f"{que} do not match")
         for campo in campos:
             es, margen = de_la_ficha.get(campo, (getattr(modelo, campo), None))
             hay = getattr(robot, campo)
             if not (np.array_equal(hay, es) if margen is None else (np.abs(hay - es) <= margen).all()):
-                raise _mal(f"{que} cambian ({campo})")
+                raise _mal(f"{que} differ ({campo})")
     for j in range(modelo.njnt):
         # MuJoCo entiende unos límites [0, 0] como ninguno, y en modelo.xml le pasa lo mismo
         if not robot.jnt_limited[j]:
-            raise _mal(f"la junta {modelo.joint(j).name} no tiene límites")
+            raise _mal(f"joint {modelo.joint(j).name} has no limits")
         if np.abs(robot.jnt_pos[j] - giro @ modelo.jnt_pos[j]).max() > CENTRO_M:
-            raise _mal(f"la junta {modelo.joint(j).name} no pasa por su punto")
+            raise _mal(f"joint {modelo.joint(j).name} does not go through its point")
         if np.abs(robot.jnt_axis[j] - giro @ modelo.jnt_axis[j]).max() > RELATIVA:
-            raise _mal(f"la junta {modelo.joint(j).name} no gira en su eje")
+            raise _mal(f"joint {modelo.joint(j).name} does not turn about its axis")
     for i, (j, _) in enumerate(robot.actuator_trnid):
         if not (robot.jnt_actfrclimited[j] and np.array_equal(robot.jnt_actfrcrange[j], robot.actuator_forcerange[i])):
-            raise _mal(f"la junta {robot.joint(j).name} no lleva el par máximo de su actuador")
+            raise _mal(f"joint {robot.joint(j).name} does not carry the maximum torque of its actuator")
         if not robot.actuator_ctrllimited[i]:
-            raise _mal(f"la consigna de {robot.joint(j).name} no tiene límites")
+            raise _mal(f"the target of {robot.joint(j).name} has no limits")
     if robot.body_pos.any() or (robot.body_quat != [1, 0, 0, 0]).any():
-        raise _mal("algún cuerpo no tiene el sistema de todos")
+        raise _mal("some body does not have everyone's coordinate system")
     if robot.opt.gravity[:2].any() or abs(robot.opt.gravity[2] + MO.G0) > RELATIVA * MO.G0:
-        raise _mal("la gravedad no va hacia -Z")
+        raise _mal("gravity does not point to -Z")
     if np.abs(robot.opt.gravity - giro @ modelo.opt.gravity).max() > RELATIVA * MO.G0:
-        raise _mal("el giro no lleva la gravedad del conjunto hacia -Z")
+        raise _mal("the turn does not take the gravity of the assembly to -Z")
     if robot.opt.integrator != mj.mjtIntegrator.mjINT_RK4:
-        raise _mal("no se integra con RK4")
+        raise _mal("it is not integrated with RK4")
     for x in dir(robot.opt):
         if not x.startswith("_") and x not in OPCIONES and not np.array_equal(getattr(robot.opt, x), getattr(modelo.opt, x)):
-            raise _mal(f"en <option> hay algo cambiado o apagado ({x})")
+            raise _mal(f"something in <option> is changed or switched off ({x})")
     for q in _posturas(modelo):
         pide, tiene = pares(robot, q), pares(modelo, q, quitadas)
         # sobre lo que piden con las cargas; con todas en equilibrio (ejes verticales), sobre 1 mN·m
         if np.abs(pide - tiene).max(initial=0) > RELATIVA * max(1e-3, np.abs(pares(modelo, q)).max(initial=0)):
-            raise _mal("las juntas no piden el mismo par")
+            raise _mal("the joints do not ask for the same torque")
 
 
 def _posturas(modelo) -> list:
@@ -223,7 +223,7 @@ def piezas(o, mallas: dict) -> dict:
         if (abs(hay["volumen_mm3"] - volumen) > PESADO_MM * hay["area_mm2"]
                 or np.abs(hay["centro_mm"] - m.centro_mm).max() > PESADO_MM
                 or np.abs(hay["giro2_mm2"] - m.inercia_g_mm2 / m.masa_g).max() > PESADO_MM * np.sqrt(np.trace(hay["giro2_mm2"]))):
-            raise _mal(f"{p['id']} no es el sólido que se pesó, o no está en su sitio")
+            raise _mal(f"{p['id']} is not the solid that was weighed, or it is not in its place")
         out[p["id"]] = replace(mallas[p["id"]], solido=solido)
     return out
 
@@ -253,24 +253,24 @@ def en_su_sitio(S, robot, giro, esperado: dict, cargas: list):
     nombres = [robot.geom(g).name for g in range(robot.ngeom)]
     suyos, faltan = {*esperado, *(n + CHOQUE for n, x in esperado.items() if x[3])}, list(cargas)
     if not suyos <= set(nombres) or len(nombres) != len(suyos) + len(cargas):
-        raise _mal("no están todas las formas, o sobra alguna")
+        raise _mal("some shape is missing, or there is one too many")
     medidas = {n: S.medidas(x[1]) for n, x in esperado.items()}
     for g, nombre in enumerate(nombres):
         cuerpo = robot.body(robot.geom_bodyid[g]).name
         n = nombre if nombre in esperado else nombre.removesuffix(CHOQUE)
         choca = nombre in suyos and n != nombre
         if (robot.geom_contype[g], robot.geom_conaffinity[g]) != ((1, 1) if choca else (0, 0)):
-            raise _mal(f"{nombre} {'no choca' if choca else 'choca'}")
+            raise _mal(f"{nombre} {'does not collide' if choca else 'collides'}")
         centro, R = giro.T @ datos.geom_xpos[g], giro.T @ datos.geom_xmat[g].reshape(3, 3)      # en el conjunto
         if nombre not in suyos:
             es = [i for i, (k, en, p) in enumerate(faltan) if re.fullmatch(rf"carga\.{k}(\.\d+)?", nombre) and en == cuerpo
                   and np.abs(centro - p).max() <= CENTRO_M]
             if not es:
-                raise _mal(f"{nombre} no está en su sitio")
+                raise _mal(f"{nombre} is not in its place")
             del faltan[es[0]]
             continue
         if cuerpo != esperado[n][0]:
-            raise _mal(f"{nombre} no va en {esperado[n][0]}")
+            raise _mal(f"{nombre} does not go in {esperado[n][0]}")
         if esperado[n][2] is not None:
             _malla(S, robot, g, centro, R, nombre, esperado[n], medidas[n])
         else:
@@ -287,15 +287,15 @@ def _cierra(caras: np.ndarray) -> bool:
 
 def _malla(S, robot, g: int, centro, R, nombre: str, esperado: tuple, med: dict):
     if robot.geom_type[g] != mj.mjtGeom.mjGEOM_MESH:
-        raise _mal(f"{nombre} no es una malla")
+        raise _mal(f"{nombre} is not a mesh")
     v, caras = _puntos(robot, g, centro, R)
     if not _cierra(caras):
-        raise _mal(f"la malla de {nombre} no cierra")
+        raise _mal(f"the mesh of {nombre} is not closed")
     malla = trimesh.Trimesh(v, caras, process=False)
     try:
         S.comparar_malla(esperado[1], med, malla, esperado[2], MUESTRA)
     except Parada as p:
-        raise _mal(f"la malla de {nombre} no es la de su pieza: {p.valores['motivo']}") from None
+        raise _mal(f"the mesh of {nombre} is not that of its part: {p.valores['motivo']}") from None
 
 
 def _puntos(robot, g: int, centro, R) -> tuple:
@@ -314,11 +314,11 @@ def _primitiva(S, robot, g: int, centro, R, nombre: str, solido, med: dict):
     elif robot.geom_type[g] == mj.mjtGeom.mjGEOM_CYLINDER:
         volumen, puntos = 2 * np.pi * x[0] ** 2 * x[1], BORDES * x[[0, 0, 1]]
     else:
-        raise _mal(f"{nombre} no es ni caja ni cilindro")
+        raise _mal(f"{nombre} is neither a box nor a cylinder")
     lejos = _a_la_superficie(S, solido, puntos @ R.T + centro * 1000)
     if lejos > FORMA_MM or abs(volumen - med["volumen_mm3"]) > FORMA_MM * med["area_mm2"]:
-        raise _mal(f"{nombre} no está donde o como dice su ficha o su unión (se aparta {lejos:.3g} mm; ocupa {volumen:.6g} mm³ y "
-                   f"son {med['volumen_mm3']:.6g})")
+        raise _mal(f"{nombre} is not where or how its datasheet or its connection says (it is off by "
+                   f"{lejos:.3g} mm; it takes up {volumen:.6g} mm³ and it should be {med['volumen_mm3']:.6g})")
 
 
 def _a_la_superficie(S, solido, puntos) -> float:
@@ -328,7 +328,7 @@ def _a_la_superficie(S, solido, puntos) -> float:
     for p in puntos:
         dist.LoadS2(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, p))).Vertex())
         if not dist.Perform():
-            raise RuntimeError("OCCT no midió la distancia de un punto a un sólido")
+            raise RuntimeError("OCCT did not measure the distance from a point to a solid")
         lejos = max(lejos, dist.Value())
     return lejos
 
@@ -349,8 +349,8 @@ def es_la_de_occt(S, m, giro: dict | None, hay: np.ndarray, caras: np.ndarray):
     toca = _nodos(S, solido, m.tolerancia_mm, m.angulo_rad)
     lejos = max(cKDTree(a).query(b)[0].max() for a, b in ((toca, hay), (hay, toca)))
     if len(caras) != m.triangulos or lejos > 1e-5 + 1e-6 * np.abs(toca).max():
-        raise _mal(f"la malla de {m.pieza} no es la que da OCCT a {m.tolerancia_mm:g} mm y {m.angulo_rad:g} rad (se aparta "
-                   f"{lejos:.3g} mm)")
+        raise _mal(f"the mesh of {m.pieza} is not the one OCCT gives at {m.tolerancia_mm:g} "
+                   f"mm and {m.angulo_rad:g} rad (it is off by {lejos:.3g} mm)")
 
 
 def _nodos(S, solido, tolerancia: float, angulo: float) -> np.ndarray:
@@ -379,7 +379,7 @@ def no_se_empujan(robot, L, excluidos: list):
     son = {frozenset((cu.padre, cu.nombre)) for cu in L.cuerpos.values() if cu.junta is not None}
     son |= {frozenset(par) for par in choques.montado(suelto, con_padres=True)}
     if not _pares(robot) == son == {frozenset(par) for par in excluidos}:
-        raise _mal("los pares que no se empujan no son los que tienen que ser")
+        raise _mal("the pairs that do not push each other are not the ones they have to be")
 
 
 def _ritmo(robot) -> float:
@@ -407,7 +407,7 @@ def ritmo_suelto(camino, paso_s: float):
     espec.worldbody.first_body().add_freejoint()
     robot = espec.compile()
     if paso_s * _ritmo(robot) > RITMO_POR_PASO:
-        raise _mal(f"con la base suelta, el paso de tiempo, {paso_s:g} s, es largo para lo rápido que oscila")
+        raise _mal(f"with the base free, the time step, {paso_s:g} s, is long for how fast it oscillates")
 
 
 def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluidos: list):
@@ -424,7 +424,7 @@ def juzgar(camino, o, mallas: dict, giro: dict | None, sin_cargas: bool, excluid
     no_se_empujan(robot, o.L, excluidos)
     tocan = choques.montado(robot)
     if tocan:
-        raise _mal(f"montado, {' y '.join(next(iter(tocan)))} se empujan")
+        raise _mal(f"assembled, {' and '.join(next(iter(tocan)))} push each other")
     if robot.opt.timestep * _ritmo(robot) > RITMO_POR_PASO:
-        raise _mal(f"el paso de tiempo, {robot.opt.timestep:g} s, es largo para lo rápido que oscila")
+        raise _mal(f"the time step, {robot.opt.timestep:g} s, is long for how fast it oscillates")
     return robot

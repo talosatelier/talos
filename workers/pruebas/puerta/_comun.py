@@ -140,7 +140,7 @@ def hueco(capa, x, y, ancho=0.38, ancho_min=None, largo_bajo=0.0, estado="abiert
           forma="alargado (línea media)", pieza="cubo", piezas=None) -> dict:
     """Hallazgo de huecos (umbral 0,4 = hueco_min; medido = mm de línea media soldados)."""
     amin = ancho if ancho_min is None else ancho_min
-    return _h("huecos", capa, x, y, 0.4, soldado, "mm de línea media soldados", None,
+    return _h("huecos", capa, x, y, 0.4, soldado, "mm of fused centerline", None,
               {"estado": estado, "ancho_hueco_mm": ancho, "ancho_hueco_min_mm": amin,
                "largo_bajo_imprimible_mm": largo_bajo, "ancho_max_mm": ancho, "ancho_circulo_inscrito_mm": ancho,
                "menor_que_cierre_del_laminador": False, "largo_linea_media_mm": largo,
@@ -149,7 +149,7 @@ def hueco(capa, x, y, ancho=0.38, ancho_min=None, largo_bajo=0.0, estado="abiert
 
 def detalle(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, cubierta=0.5, falta_grosor=0.4, pieza="cubo") -> dict:
     """Hallazgo de detalle: trozo del contorno del CAD sin plástico (medido = mm al plástico más cercano)."""
-    h = _h("detalle", capa, x, y, 0.1, medido, "mm del CAD al plástico más cercano", "Outer wall",
+    h = _h("detalle", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
            {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "nada_extruido_cerca": False,
             "tolerancia_aplicada_mm": 0.1, "caja_cama": _caja(x, y), "cad_encogido_mm": 0.0}, pieza)
     if cubierta is not None:
@@ -159,20 +159,20 @@ def detalle(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, cubierta=0.5, fal
 
 def detalle_z(capa, x, y, ancho_trozo=0.5, area=0.3, medido=0.6, corte="techo", pieza="cubo") -> dict:
     zc = round(0.2 * capa - 0.005, 4) if corte == "techo" else round(0.2 * capa - 0.195, 4)
-    return _h("detalle_z", capa, x, y, 0.1, medido, "mm del CAD al plástico más cercano", "Outer wall",
+    return _h("detalle_z", capa, x, y, 0.1, medido, "mm from the CAD to the nearest plastic", "Outer wall",
               {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "nada_extruido_cerca": False,
                "tolerancia_aplicada_mm": 0.1, "caja_cama": _caja(x, y), "corte": corte, "z_corte": zc,
                "plano_medio_vecino": round(0.2 * capa + (0.1 if corte == "techo" else -0.3), 4)}, pieza)
 
 
 def sobra(capa, x, y, medido=0.5, ancho_trozo=0.4, area=0.5, pieza="cubo") -> dict:
-    return _h("sobra", capa, x, y, 0.1, medido, "mm de plástico fuera del CAD", "Inner wall",
+    return _h("sobra", capa, x, y, 0.1, medido, "mm of plastic outside the CAD", "Inner wall",
               {"area_mm2": area, "ancho_trozo_mm": ancho_trozo, "tolerancia_aplicada_mm": 0.1,
                "caja_cama": _caja(x, y)}, pieza)
 
 
 def ancho(capa, x, y, medido=0.06, tipo="Gap infill", pieza="cubo") -> dict:
-    return _h("anchos", capa, x, y, 0.2, medido, "mm de ancho de línea", tipo,
+    return _h("anchos", capa, x, y, 0.2, medido, "mm of line width", tipo,
               {"n_tramos": 3, "largo_mm": 1.2, "caja_cama": _caja(x, y, 1.0)}, pieza)
 
 

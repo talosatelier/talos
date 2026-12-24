@@ -49,10 +49,10 @@ class FicherosDeCasos(ConCarpeta):
         res = json.loads(r.stdout)
         sin = set(TODOS) - CON_BAMBU
         self.assertEqual(set(res["ficheros"]), sin)
-        self.assertEqual(res["ficheros"], arbol(base), "deja algo más (o menos) que lo que lista")
+        self.assertEqual(res["ficheros"], arbol(base), "it leaves something more (or less) than what it lists")
         self.assertEqual(set(res["no_generados"]), CON_BAMBU)
         for motivo in res["no_generados"].values():
-            self.assertIn("falta Bambu Studio", motivo)
+            self.assertIn("Bambu Studio is missing", motivo)
         self.assertEqual((res["bambu_studio"], res["perfiles"]), (None, None))
         for ruta in sin:
             with self.subTest(ruta=ruta):
@@ -88,13 +88,13 @@ class FicherosDeCasos(ConCarpeta):
                           (base / "proyectos" / "dos_filamentos.3mf").read_bytes()),
                          (b"de antes", b"{}", b"dos de antes"))
         for motivo in json.loads(r.stdout)["no_generados"].values():
-            self.assertIn("se deja el que ya había", motivo)
+            self.assertIn("the one already there is kept", motivo)
 
     def test_una_base_que_no_existe_es_un_error_llano_con_codigo_2(self):
         base = self.tmp / "no_existe"
         r = self.orden(base)
         self.assertEqual((r.returncode, r.stdout), (2, ""))
-        self.assertIn("No se generaron los ficheros de los casos", r.stderr)
+        self.assertIn("The files of the cases were not generated", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertFalse(base.exists())
 
@@ -102,7 +102,7 @@ class FicherosDeCasos(ConCarpeta):
         base = self.base()
         r = self.orden(base, str(self.tmp / "no_hay_bambu.AppImage"))
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no es un fichero ejecutable", r.stderr)
+        self.assertIn("is not an executable file", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(list(base.iterdir()), [])
 
@@ -111,9 +111,9 @@ class FicherosDeCasos(ConCarpeta):
         (base / "reglas").mkdir()
         (base / "reglas" / "incoherentes.json").write_bytes(b"de antes")
         antes = arbol(base)
-        falla = mock.patch.object(cargar("pieza_step"), "generar", side_effect=_malla.ErrorProbeta("probeta rota"))
+        falla = mock.patch.object(cargar("pieza_step"), "generar", side_effect=_malla.ErrorProbeta("broken test part"))
         with mock.patch.dict(os.environ, {"BAMBU_APPIMAGE": ""}), falla:
-            with self.assertRaisesRegex(_malla.ErrorProbeta, "probeta rota"):
+            with self.assertRaisesRegex(_malla.ErrorProbeta, "broken test part"):
                 ficheros_de_casos.generar(base)
         self.assertEqual(arbol(base), antes)
         self.assertEqual(sorted(p.name for p in base.iterdir()), ["reglas"])

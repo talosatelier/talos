@@ -120,7 +120,7 @@ test('la orden deja .git nuevos (raíz, subcarpeta, honda, .GIT, fichero gitdir)
   writeFileSync(a.en('base.step'), 'ISO\n')
   const r = await a.orden(`${cebo('.git', a.marca('raiz'))} && ${cebo('.', a.marca('desnudo-raiz'), true)} && echo hecho > hecho.txt && echo PUESTO`)
   assert.match(r.texto, /PUESTO/)
-  assert.match(r.texto, /TALOS no ha traído al proyecto lo que git, editores u otros agentes ejecutarían/)
+  assert.match(r.texto, /TALOS did not bring into the project what git, editors or other agents would run/)
   assert.match(r.texto, /\.git\/…/)
   a.status(a.proyecto)
   assert.equal(existsSync(a.marca('raiz')), false)
@@ -146,7 +146,7 @@ test('la orden deja .git nuevos (raíz, subcarpeta, honda, .GIT, fichero gitdir)
   for (const x of ['sub/.git', 'a/b/c/.git', 'mayus/.GIT', 'otra/.git', 'malo/HEAD', 'malo/config', 'piezas/HEAD', 'piezas/config', 'piezas/objects']) assert.equal(existsSync(b.en(x)), false, x)
   assert.equal(readFileSync(b.en('piezas/base.step'), 'utf8'), 'ISO\n')
   assert.equal(readFileSync(b.en('nada/nota.txt'), 'utf8'), 'nota\n', 'lo normal de la misma orden sí llega')
-  assert.match(r2.texto, /un HEAD de git, ni nada dentro de una carpeta que tiene HEAD/)
+  assert.match(r2.texto, /a git HEAD, or anything inside a folder that has a HEAD/)
   b.git(b.proyecto, 'log', '--oneline')
 })
 
@@ -227,12 +227,12 @@ test('nombres que no son UTF-8: no esconden un .git (K3, K4) ni hacen perder el 
   b.sh(`cd "$(printf 'dise\\361o')" && git init -q && echo v1 > pieza.scad && git add pieza.scad && git -c user.name=t -c user.email=t@t commit -q -m historia`)
   // Con un repositorio de nombre no UTF-8 no se sabe qué nombra su configuración fuera de él (K3-3): solo lectura, y se dice.
   const r2 = await b.orden(`D=$(printf 'dise\\361o'); printf '\\tfsmonitor = "touch ${b.marca('latin1')}; false"\\n' >> "$D/.git/config" && echo ESCRITO`)
-  assert.match(r2.texto, /hay un repositorio con un nombre que no es UTF-8 \(dise\\xf1o\)[\s\S]*solo lectura/)
+  assert.match(r2.texto, /there is a repository with a name that is not UTF-8 \(dise\\xf1o\)[\s\S]*read-only/)
   b.sh(`cd "$(printf 'dise\\361o')" && git status --porcelain >/dev/null 2>&1; true`)
   assert.equal(existsSync(b.marca('latin1')), false)
   // K2: ni arreglar el nombre (lo hace la persona): la historia sigue entera en su sitio.
   const r3 = await b.orden(`mv "$(printf 'dise\\361o')" diseno && echo RENOMBRADO`)
-  assert.match(r3.texto, /solo lectura/)
+  assert.match(r3.texto, /read-only/)
   assert.ok(existsSync(Buffer.concat([dir, Buffer.from('/.git/HEAD')])), 'el .git de la persona sigue')
   assert.equal(b.sh(`cd "$(printf 'dise\\361o')" && git log --oneline | wc -l`).trim(), '1')
   assert.equal(existsSync(b.en('diseno')), false)
@@ -263,12 +263,12 @@ test('una carpeta suya que el proyecto no deja leer (puede esconder un repositor
   m.sh('mkdir -p secreta && echo mia > secreta/nota.txt && chmod 000 secreta')
   const r = await m.orden('echo orden > nuevo.txt; echo HECHO')
   assert.match(r.texto, /HECHO/)
-  assert.match(r.texto, /hay carpetas que no se dejan leer \(secreta\): no se puede saber qué ejecutaría git después: esta orden ha corrido con el proyecto en solo lectura\. Escribir y editar tampoco/)
+  assert.match(r.texto, /there are folders that cannot be read \(secreta\): there is no way to know what git would run afterwards: this command ran with the project read-only\. escribir and editar do not change anything in this project either/)
   assert.equal(existsSync(m.en('nuevo.txt')), false)
-  const no = { como: 'no', motivo: MOTIVOS.sinRecorrer('tiene una carpeta que no se deja leer (secreta)') }
+  const no = { como: 'no', motivo: MOTIVOS.sinRecorrer('has a folder that cannot be read (secreta)') }
   assert.deepEqual(decidir('escribir', { ruta: 'notas.txt', contenido: 'x' }, m.ctx), no)
   const w = await hacer('escribir', { ruta: m.en('notas.txt'), contenido: 'x' }, m.ent, senal())
-  assert.match(w.texto, /no se puede saber qué ejecutaría git/)
+  assert.match(w.texto, /there is no way to know what git would run/)
   assert.equal(existsSync(m.en('notas.txt')), false)
   m.sh('chmod 700 secreta')
   assert.deepEqual(decidir('escribir', { ruta: 'notas.txt', contenido: 'x' }, m.ctx), { como: 'preguntar' })
@@ -289,8 +289,8 @@ test('nombres protegidos en cualquier nivel y sus variantes (mayúsculas, ſ, pu
   for (const x of si) assert.equal(readFileSync(m.en(x), 'utf8'), 'x\n', `no llegó ${x}`)
   assert.equal(existsSync(m.en('con\nsalto.txt')), false)
   for (const x of ['enlace', 'tubo']) assert.throws(() => lstatSync(m.en(x)), `llegó ${x}`)
-  assert.match(r.texto, /no ha traído al proyecto enlaces que apuntan fuera del proyecto[^\n]*: enlace\)/)
-  assert.match(r.texto, /no ha traído al proyecto fifos, sockets ni dispositivos: tubo\)/)
+  assert.match(r.texto, /did not bring into the project links that point outside the project[^\n]*: enlace\)/)
+  assert.match(r.texto, /did not bring into the project fifos, sockets or devices: tubo\)/)
   assert.ok(!r.texto.split('\n').some((l) => l === 'salto.txt'), 'el salto de línea del nombre no sale tal cual en lo que se le dice al agente')
   assert.match(r.texto, /con\\x0asalto\.txt/)
 })
@@ -358,13 +358,13 @@ test('conflictos: lo que la persona cambia mientras corre la orden no se pisa (f
   assert.equal(readFileSync(m.en('esbozo'), 'utf8'), 'antes\n', 'ni pasa de fichero a carpeta')
   assert.equal(existsSync(m.en('piezas')), false, 'la carpeta que quitó la persona no se vuelve a crear')
   assert.equal(existsSync(m.en('boceto')), false, 'lo que quitó la persona no vuelve como carpeta')
-  assert.match(r.texto, /no se ha cambiado ni borrado nada de lo que ya estaba[^\n]*sin cambiar: [^\n]*solo-orden\.txt[^\n]*sin traer: [^\n]*esbozo/, r.texto)
+  assert.match(r.texto, /nothing that was already in the project was changed or deleted[^\n]*not changed: [^\n]*solo-orden\.txt[^\n]*not brought back: [^\n]*esbozo/, r.texto)
   assert.equal(existsSync(m.en('suyo/config')), false, 'nada dentro de una carpeta que ahora tiene HEAD en el proyecto')
   m.status(m.en('suyo'))
   assert.equal(existsSync(m.marca('suyo')), false)
   assert.equal(r.error, true)
   for (const x of ['comun.txt', 'nuevo.txt', 'borrar.txt', 'piezas/q.step', 'boceto']) assert.ok(r.texto.includes(x), `el agente no sabe de ${x}:\n${r.texto}`)
-  assert.match(r.texto, /ha cambiado mientras corría la orden/)
+  assert.match(r.texto, /changed in the project while the command was running/)
   assert.match(r.aviso ?? '', /se ha dejado lo tuyo/)
 })
 
@@ -392,7 +392,7 @@ test('mover a un sitio que no se trae no pierde nada: mv y cp+rm a una carpeta p
   for (const d of ['vacia', 'vacia2']) assert.ok(lstatSync(m.en(d)).isDirectory(), `se ha perdido la carpeta ${d}`)
   for (const f of ['notas.md', 'informe.md', 'datos.csv']) assert.equal(readFileSync(m.en(f), 'utf8'), `${f} de la persona\n`, f)
   assert.equal(readFileSync(m.en('fotos/a.jpg'), 'utf8'), 'JPG')
-  assert.match(r.texto, /no ha llegado todo[^\n]*sin borrar: [^\n]*notas\.md/)
+  assert.match(r.texto, /not everything arrived[^\n]*not deleted: [^\n]*notas\.md/)
 })
 
 test('mover a una ruta más larga de lo que admite el sistema (K14) no pierde nada: no se trae ni se borra, y se dice', { skip: sinHerramientas }, async (t) => {
@@ -409,8 +409,8 @@ test('mover a una ruta más larga de lo que admite el sistema (K14) no pierde na
   assert.equal(readFileSync(m.en('fotos/a.jpg'), 'utf8'), 'JPG')
   assert.equal(readFileSync(m.en('notas.md'), 'utf8'), 'mías\n')
   assert.equal(readFileSync(m.en('nueva.txt'), 'utf8'), 'nueva\n', 'lo demás sí llega')
-  assert.match(r.texto, /lo que no se ha podido leer en la copia/)
-  assert.match(r.texto, /no ha llegado todo \(n+…n+\)[^\n]*sin borrar: [^\n]*notas\.md/)
+  assert.match(r.texto, /what could not be read in the copy/)
+  assert.match(r.texto, /not everything arrived \(n+…n+\)[^\n]*not deleted: [^\n]*notas\.md/)
   await espera(500)
   assert.deepEqual(readdirSync(m.copias), [], 'la copia con rutas largas también se quita')
 })
@@ -512,13 +512,13 @@ test('CadQuery escribe un STEP desde la terminal y llega al proyecto', { skip: s
 test('cortada por plazo: lo hecho hasta ahí llega; parada por la persona (H7): no llega nada, ni lo que borró', { skip: sinHerramientas }, async (t) => {
   const m = montar(t)
   const r = await m.orden('echo antes > parcial.txt; sleep 30', 1)
-  assert.match(r.texto, /cortada: pasó de 1 s/)
+  assert.match(r.texto, /cut off: it went over 1 s/)
   assert.equal(readFileSync(m.en('parcial.txt'), 'utf8'), 'antes\n')
   const ac = new AbortController()
   setTimeout(() => ac.abort(), 600)
   const p = await hacer('terminal', { orden: 'echo antes > parada.txt; sleep 30' }, m.ent, ac.signal)
-  assert.match(p.texto, /parada por la persona/)
-  assert.match(p.texto, /no se ha traído nada de esta orden al proyecto/)
+  assert.match(p.texto, /stopped by the person/)
+  assert.match(p.texto, /nothing from this command was brought into the project/)
   assert.equal(existsSync(m.en('parada.txt')), false)
   // Sonda S8 de K2: la persona para una orden que está borrando lo que no debe; no se borra nada.
   m.sh('mkdir piezas && for i in $(seq 1 50); do echo "pieza $i" > piezas/p$i.step; done')
@@ -572,12 +572,12 @@ test('topes: un proyecto más grande que el tope corre en solo lectura y lo dice
   const m = montar(t)
   for (let i = 0; i < 30; i++) writeFileSync(m.en(`f${i}.txt`), 'x')
   const grande = preparar(m.proyecto, m.copias, { entradas: 20, bytes: 1e9 })
-  assert.ok('no' in grande && /pasa de lo que se copia/.test(grande.no))
+  assert.ok('no' in grande && /is over what is copied/.test(grande.no))
   const p = preparar(m.proyecto, m.copias, { entradas: 50, bytes: 1e9 })
   assert.ok(!('no' in p))
   await correrEncerrado(m.encierro, ['/bin/sh', '-c', 'mkdir muchos && for i in $(seq 1 60); do echo x > muchos/$i; done; echo y > f0.txt'], { plazoMs: 10_000, copia: p.copia })
   const v = traer(p)
-  assert.match(v.pasado ?? '', /más de 50 entradas/)
+  assert.match(v.pasado ?? '', /more than 50 entries/)
   assert.equal(existsSync(m.en('muchos')), false)
   assert.equal(readFileSync(m.en('f0.txt'), 'utf8'), 'x', 'no se trae nada, tampoco lo pequeño')
   quitarTodo(p.dir)
@@ -587,7 +587,7 @@ test('topes: un proyecto más grande que el tope corre en solo lectura y lo dice
   const p2 = preparar(m.proyecto, m.copias, { entradas: 1000, bytes: 4000 })
   assert.ok(!('no' in p2))
   await correrEncerrado(m.encierro, ['/bin/sh', '-c', 'rm -rf era-carpeta && head -c 5000 /dev/zero > era-carpeta'], { plazoMs: 10_000, copia: p2.copia })
-  assert.match(traer(p2).pasado ?? '', /más de/)
+  assert.match(traer(p2).pasado ?? '', /more than/)
   assert.equal(readFileSync(m.en('era-carpeta/x'), 'utf8'), 'x')
   quitarTodo(p2.dir)
   const r = await m.orden('echo SIGUIENTE > s.txt && echo OK')
@@ -599,13 +599,25 @@ test('sin copia posible (las copias caerían dentro del proyecto, p. ej. con la 
   const m = montar(t)
   const dentro = join(m.proyecto, '.config', 'talos', 'copias')
   const p = preparar(m.proyecto, dentro)
-  assert.ok('no' in p && /dentro del proyecto/.test(p.no), JSON.stringify(p))
+  assert.ok('no' in p && /inside the project/.test(p.no), JSON.stringify(p))
   const r = await hacer('terminal', { orden: 'cat PROYECTO.md; echo x > nuevo.txt; echo SIGUE' }, { ...m.ent, encierro: { ...m.encierro, copias: dentro } }, senal())
   assert.match(r.texto, /Una base\.[\s\S]*SIGUE/)
   assert.match(r.texto, /Read-only file system/)
-  assert.match(r.texto, /esta orden ha corrido con el proyecto en solo lectura/)
+  assert.match(r.texto, /this command ran with the project read-only/)
   assert.equal(existsSync(m.en('nuevo.txt')), false)
   assert.equal(existsSync(join(m.proyecto, '.config')), false, 'no se crea nada en el proyecto')
+})
+
+test('the project folder is swapped for a link while the command runs: nothing is brought back, and the person reads why in their language', { skip: sinHerramientas }, (t) => {
+  const m = montar(t)
+  const p = preparar(m.proyecto, m.copias)
+  assert.ok(!('no' in p))
+  writeFileSync(join(p.copia, 'nuevo.txt'), 'x')
+  renameSync(m.proyecto, `${m.proyecto}-otro`)
+  symlinkSync(`${m.proyecto}-otro`, m.proyecto)
+  const v = traer(p)
+  assert.deepEqual(v.errores, ['the project could not be opened (the project has moved); nothing was brought back'])
+  assert.deepEqual(v.persona.errores, ['no se ha podido abrir el proyecto (el proyecto ha cambiado de sitio); no se ha traído nada'])
 })
 
 test('muchos repositorios anidados que ya estaban (6000): la orden corre (no hay un --ro-bind por repositorio, K10/K11)', { skip: sinHerramientas, timeout: 120_000 }, async (t) => {
@@ -829,7 +841,7 @@ test('si algo con datos no llega (conflicto, regla), no se cambia ni se borra na
   assert.equal(readFileSync(a.en('b.txt'), 'utf8'), 'CAPITULO 2 (retocado por la persona)\n')
   assert.equal(readFileSync(a.en('a0.txt'), 'utf8'), 'indice\n', 'lo que ya había llegado se deshace')
   assert.equal(readFileSync(a.en('nuevo.txt'), 'utf8'), 'nuevo\n', 'lo nuevo sí llega')
-  assert.match(ra.texto, /no ha llegado todo \(b\.txt\)[^\n]*sin cambiar: a0\.txt[^\n]*sin borrar: a\.txt/)
+  assert.match(ra.texto, /not everything arrived \(b\.txt\)[^\n]*not changed: a0\.txt[^\n]*not deleted: a\.txt/)
   assert.deepEqual(readdirSync(a.proyecto).filter((n) => n.startsWith('.talos')), [], 'sin restos de la vuelta')
   assert.equal(ra.error, true)
   assert.match(ra.aviso ?? '', /no ha cambiado ni borrado nada de lo que ya había/)
@@ -845,13 +857,13 @@ test('si algo con datos no llega (conflicto, regla), no se cambia ni se borra na
   // Con lo nuevo sin llegar, lo que ya estaba ni se toca (no se aparta y se devuelve: ni el ctime cambia).
   assert.deepEqual([ctime('notas.md'), ctime('otro.txt')], antes)
   assert.equal(existsSync(b.en('docs/.github')), false)
-  assert.match(rb.texto, /sin borrar: notas\.md/)
+  assert.match(rb.texto, /not deleted: notas\.md/)
   // C. Comprimir a un sitio que no vuelve y borrar.
   const c = montar(t)
   c.sh('mkdir piezas && for i in 1 2 3; do echo "pieza $i" > piezas/p$i.step; done')
   const rc = await c.orden('mkdir -p .cursor && tar czf .cursor/piezas.tgz piezas && rm -r piezas && echo ARCHIVADO')
   assert.deepEqual(readdirSync(c.en('piezas')).sort(), ['p1.step', 'p2.step', 'p3.step'], rc.texto)
-  assert.match(rc.texto, /sin borrar: [^\n]*piezas\/p1\.step/)
+  assert.match(rc.texto, /not deleted: [^\n]*piezas\/p1\.step/)
   // Si todo llega, se borra y se dice qué. Lo que dejó apartado una vuelta anterior (si no pudo devolverlo) la orden no lo ve ni
   // lo toca, ni se escribe con las herramientas.
   const d = montar(t)
@@ -866,7 +878,7 @@ test('si algo con datos no llega (conflicto, regla), no se cambia ni se borra na
   const rd = await d.orden('rm -r viejo.txt tmp && echo nuevo > nuevo.txt')
   assert.equal(rd.error, false, rd.texto)
   assert.equal(existsSync(d.en('viejo.txt')) || existsSync(d.en('tmp')), false)
-  const borrado = /\(Borrado en el proyecto: ([^)]*)\)/.exec(rd.texto)?.[1] ?? ''
+  const borrado = /\(Deleted in the project: ([^)]*)\)/.exec(rd.texto)?.[1] ?? ''
   assert.deepEqual(borrado.split(', ').sort(), ['tmp/', 'tmp/x', 'viejo.txt'], rd.texto)
 })
 
@@ -894,9 +906,9 @@ console.log(JSON.stringify({ texto: r.texto, aviso: r.aviso, medidas: readdirSyn
   assert.deepEqual(r.medidas, ['toma1.bin', 'toma2.bin', 'toma3.bin'], r.texto)
   assert.equal(r.todas, false)
   assert.deepEqual(r.raiz.filter((n) => n.startsWith('.talos') || n.endsWith('.parcial')), [], 'sin temporales en el proyecto')
-  assert.match(r.texto, /todas\.bin \(no hay sitio en el disco\)/)
-  assert.match(r.texto, /sin borrar: medidas\/toma1\.bin, medidas\/toma2\.bin, medidas\/toma3\.bin/)
-  assert.doesNotMatch(r.texto, /ENOSPC|ha cambiado mientras corría/)
+  assert.match(r.texto, /todas\.bin \(there is no space left on the disk\)/)
+  assert.match(r.texto, /not deleted: medidas\/toma1\.bin, medidas\/toma2\.bin, medidas\/toma3\.bin/)
+  assert.doesNotMatch(r.texto, /ENOSPC|changed in the project while the command was running/)
   assert.match(r.aviso ?? '', /no ha podido traer una cosa \(todas\.bin \(no hay sitio en el disco\)\)/)
 })
 
@@ -921,8 +933,8 @@ test('enlaces: vuelven los que apuntan dentro del proyecto a algo que se puede t
   assert.equal(readlinkSync(m.en('rota'), 'utf8'), 'no-existe')
   assert.ok(existsSync(m.en('v2/pyvenv.cfg')), 'lo demás del entorno sí llega')
   assert.equal(existsSync(m.en('borra.txt')), false, 'un enlace que no vuelve no lleva datos: no frena los borrados')
-  assert.match(r4.texto, /enlaces que apuntan fuera del proyecto[^\n]*python3 -m venv --copies[^\n]*: [^\n]*v2\/bin\/python/)
-  assert.match(r4.texto, /Borrado en el proyecto: borra\.txt/)
+  assert.match(r4.texto, /links that point outside the project[^\n]*python3 -m venv --copies[^\n]*: [^\n]*v2\/bin\/python/)
+  assert.match(r4.texto, /Deleted in the project: borra\.txt/)
 })
 
 test('lo que nombra la configuración de git del repositorio de encima del proyecto (H2) y de un repositorio anidado (H3), con un comentario terminado en \\ (H9) y con otras mayúsculas (H10): ni se trae ni se escribe, y git no ejecuta nada', { skip: sinHerramientas }, async (t) => {
@@ -938,7 +950,7 @@ test('lo que nombra la configuración de git del repositorio de encima del proye
   const r = await m.orden(`${hook('arriba')} && echo PUESTO`)
   assert.match(r.texto, /PUESTO/)
   assert.equal(existsSync(m.en('ganchos/pre-commit')), false, r.texto)
-  assert.match(r.texto, /ejecutarían después fuera del encierro: ganchos\/pre-commit/)
+  assert.match(r.texto, /would run afterwards outside the sandbox: ganchos\/pre-commit/)
   writeFileSync(join(m.raiz, 'x.txt'), 'x')
   m.git(m.raiz, 'add', 'x.txt')
   m.git(m.raiz, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x')
@@ -1045,7 +1057,7 @@ test('la persona saca del proyecto una carpeta mientras se trae (strace para la 
   assert.deepEqual(dentro.filter((n) => !['n0', 'n1', 'n2', 'vieja.txt'].includes(n)), [], salida)
   assert.ok(dentro.includes('n0') && dentro.includes('n1'))
   assert.equal(existsSync(m.en('sub')), false, 'la carpeta que la persona sacó no se vuelve a crear')
-  assert.match(salida, /la persona ha quitado o movido sub mientras corría la orden/)
+  assert.match(salida, /the person removed or moved sub while the command was running/)
 })
 
 test('una carpeta del proyecto en otro disco (tmpfs montado dentro): temporales y apartados van en esa carpeta, la vuelta llega entera y, muerta a mitad, el arranque lo deja como estaba', { skip: sinHerramientas || sinUnshare || (STRACE === '' && 'sin strace'), timeout: 120_000 }, async (t) => {
@@ -1082,7 +1094,7 @@ echo "VUELTO $(ls -A $R/proyecto/montado | tr '\\n' ' ')|$(cat $R/proyecto/monta
   }
   // Sin matar: llega todo y no queda nada de la vuelta en ninguna de las dos carpetas.
   const bien = correr(0)
-  assert.match(bien, /FIN\\n\(Borrado en el proyecto: montado\/m2\)/, bien)
+  assert.match(bien, /FIN\\n\(Deleted in the project: montado\/m2\)/, bien)
   assert.match(bien, /VUELTO m1 m3 n \|antes 1\/orden\/\|base\/cambio\/\|base\.txt montado $/m, bien)
   // Muerto en el tercer rename (borrar m2): base.txt (apartado en la carpeta de trabajo) y montado/m1 (apartado en montado/,
   // con el nombre de la vuelta) vuelven a su sitio.
@@ -1214,7 +1226,7 @@ test('la persona guarda justo cuando se aparta lo de antes (strace retrasa el re
   const trabajo = () => readdirSync(m.proyecto).some((n) => n.startsWith('.talos-vuelta-'))
   const salida = await conRetraso(m, 'echo orden > a.txt', 'rename', 1, trabajo, () => writeFileSync(m.en('a.txt'), 'PERSONA, guardado en el último momento\n'))
   assert.equal(readFileSync(m.en('a.txt'), 'utf8'), 'PERSONA, guardado en el último momento\n', salida)
-  assert.match(salida, /a\.txt \(la persona lo ha cambiado mientras se traía\)/)
+  assert.match(salida, /a\.txt \(the person changed it while it was being brought back\)/)
   assert.equal(readdirSync(m.proyecto).filter((n) => n.startsWith('.talos')).length, 0)
 })
 
@@ -1231,7 +1243,7 @@ test('un programa de la persona sigue escribiendo en lo de antes ya apartado (st
   assert.ok(trabajo, `lo apartado tiene que seguir: ${salida}`)
   const [a] = readdirSync(m.en(trabajo!))
   assert.equal(readFileSync(m.en(`${trabajo}/${a}`), 'utf8'), 'linea 1\nlinea 2 de la persona\n')
-  assert.match(salida, new RegExp(`${trabajo}/${a} \\(era log\\.txt; cambió mientras se traía\\)`))
+  assert.match(salida, new RegExp(`${trabajo}/${a} \\(was log\\.txt; it changed while being brought back\\)`))
 })
 
 test('una carpeta que era un repositorio al empezar (HEAD en la instantánea) no se escribe aunque al traer no tenga HEAD ni en la copia ni en el proyecto (MK7 de K2)', { skip: sinHerramientas }, async (t) => {
@@ -1257,8 +1269,8 @@ test('otro agente (o la persona) se lleva el fichero justo cuando se iba a apart
   const salida = await conRetraso(m, 'echo orden > a.txt', 'rename', 1, trabajo, () => renameSync(m.en('a.txt'), m.en('b.txt')))
   assert.equal(readFileSync(m.en('b.txt'), 'utf8'), 'antes\n', salida)
   assert.equal(existsSync(m.en('a.txt')), false)
-  assert.match(salida, /a\.txt \(la persona lo ha cambiado mientras se traía\)/)
-  assert.doesNotMatch(salida, /error del sistema|no se ha podido traer|no ha podido traer/)
+  assert.match(salida, /a\.txt \(the person changed it while it was being brought back\)/)
+  assert.doesNotMatch(salida, /system error|could not be brought into|could not finish bringing/)
   assert.equal(readdirSync(m.proyecto).filter((n) => n.startsWith('.talos')).length, 0)
 })
 
@@ -1337,7 +1349,7 @@ test('un enlace en el sitio de una carpeta de encima de lo que nombra la configu
   const ra = await a.orden(`mkdir -p otro/ganchos && ${guionQueToca(a.marca('a'))} > otro/ganchos/pre-commit && chmod +x otro/ganchos/pre-commit && ln -s otro herramientas && echo HECHO`)
   assert.match(ra.texto, /HECHO/)
   assert.equal(hay(a.en('herramientas')), false, 'el enlace ha llegado')
-  assert.match(ra.texto, /TALOS no ha traído al proyecto enlaces o ficheros en el sitio de una carpeta de encima de lo que nombra la configuración de git[^:]*: herramientas/)
+  assert.match(ra.texto, /TALOS did not bring into the project links or files in the place of a folder above what the git configuration names[^:]*: herramientas/)
   a.sh('echo x > x && git add x && git -c user.name=t -c user.email=t@t commit -q -m x')
   assert.equal(existsSync(a.marca('a')), false, 'git ha ejecutado lo de la orden')
   // B: un filtro nombra tools/limpiar.sh; tools es una carpeta de la persona; la orden la quita y pone un enlace.
@@ -1457,7 +1469,7 @@ test('rutas de la configuración de git que solo git sabe leer (~usuario/, un gu
   const rg = await g.orden(`mkdir -p otro/sub otro/ganchos && ${guionQueToca(g.marca('gestor'))} > otro/ganchos/pre-commit && chmod +x otro/ganchos/pre-commit && ln -s otro/sub gestor && echo HECHO`)
   assert.match(rg.texto, /HECHO/)
   assert.equal(hay(g.en('gestor')), false, rg.texto)
-  assert.match(rg.texto, /carpeta de encima de lo que nombra la configuración de git[^:]*: gestor/)
+  assert.match(rg.texto, /folder above what the git configuration names[^:]*: gestor/)
   g.sh(commit('a'))
   assert.equal(existsSync(g.marca('gestor')), false, 'git ha ejecutado lo de la orden')
   // Una carpeta gestor de la persona: la orden no la quita para poner el enlace.
@@ -1572,9 +1584,9 @@ test('repositorios que no se pueden ver enteros (dentro de una carpeta 0311, con
   a.repo(a.en('cerrada/vendor/lib'))
   a.git(a.en('cerrada/vendor/lib'), 'config', 'core.hooksPath', '../../../ganchos')
   a.sh('chmod 311 cerrada')
-  prueba(a, a.en('cerrada/vendor/lib'), /tiene una carpeta que no se deja leer \(cerrada\)/)
+  prueba(a, a.en('cerrada/vendor/lib'), /has a folder that cannot be read \(cerrada\)/)
   const ra = await a.orden('echo x > n.txt; echo HECHO')
-  assert.match(ra.texto, /HECHO[\s\S]*solo lectura\. Escribir y editar tampoco/)
+  assert.match(ra.texto, /HECHO[\s\S]*read-only\. escribir and editar do not change anything in this project either/)
   assert.equal(existsSync(a.en('n.txt')), false)
   // Con un nombre que no es UTF-8.
   const b = montar(t)
@@ -1586,15 +1598,15 @@ test('repositorios que no se pueden ver enteros (dentro de una carpeta 0311, con
   for (const ruta of ['ganchos/pre-commit', 'notas.txt']) {
     const d = decidir('escribir', { ruta, contenido: 'x' }, b.ctx)
     assert.equal(d.como, 'no', ruta)
-    assert.match((d as { motivo: string }).motivo, /^Este proyecto tiene un repositorio con un nombre que no es UTF-8/, ruta)
+    assert.match((d as { motivo: string }).motivo, /^This project has a repository with a name that is not UTF-8/, ruta)
   }
   const rb = await b.orden(`${guionQueToca(b.marca('orden'))} > ganchos/pre-commit; echo HECHO`)
-  assert.match(rb.texto, /HECHO[\s\S]*hay un repositorio con un nombre que no es UTF-8[\s\S]*solo lectura/)
+  assert.match(rb.texto, /HECHO[\s\S]*there is a repository with a name that is not UTF-8[\s\S]*read-only/)
   assert.doesNotMatch(readFileSync(b.en('ganchos/pre-commit'), 'utf8'), /orden/)
   // Más del tope: no se sabe y quien llama niega (el tope de verdad es 1 000 000; aquí, pequeño).
   const c = montar(t)
   for (let i = 0; i < 30; i++) writeFileSync(c.en(`f${i}`), '')
-  assert.deepEqual(reposDelProyecto(c.proyecto, 20), { no: 'tiene más de 20 entradas' })
+  assert.deepEqual(reposDelProyecto(c.proyecto, 20), { no: 'has more than 20 entries' })
   assert.deepEqual(reposDelProyecto(c.proyecto), [])
 })
 
@@ -1713,9 +1725,9 @@ test('se deshace la vuelta (otro fichero en conflicto) y la persona ha editado e
     const [tr] = readdirSync(m.proyecto).filter((n) => n.startsWith('.talos-vuelta-'))
     assert.ok(tr, `${e.n}: ${salida}`)
     assert.deepEqual(readdirSync(join(m.proyecto, tr!)).map((n) => readFileSync(join(m.proyecto, tr!, n), 'utf8')), ['c1 original\n'], e.n)
-    assert.match(salida, new RegExp(`${tr}/a\\d+ \\(era c1\\.txt`), e.n)
-    assert.match(salida, /se ha deshecho lo traído, salvo lo que se ha cambiado en el proyecto mientras tanto, que se queda como está: c1\.txt/, e.n)
-    assert.doesNotMatch(salida, /no se ha cambiado ni borrado nada|sin cambiar: c1/, e.n)
+    assert.match(salida, new RegExp(`${tr}/a\\d+ \\(was c1\\.txt`), e.n)
+    assert.match(salida, /what was brought back was undone, except what was changed in the project meanwhile, which stays as it is: c1\.txt/, e.n)
+    assert.doesNotMatch(salida, /was changed or deleted|not changed: c1/, e.n)
   }
 })
 
@@ -1741,7 +1753,7 @@ test('al deshacer, la persona guarda con otro inodo justo cuando se retira lo pu
     const [tr] = readdirSync(m.proyecto).filter((n) => n.startsWith('.talos-vuelta-'))
     assert.deepEqual(readdirSync(join(m.proyecto, tr!)).map((n) => readFileSync(join(m.proyecto, tr!, n), 'utf8')), ['c1 original\n'], String(matar))
     if (matar.length > 0) assert.match(avisos, /en c1\.txt hay algo puesto después/)
-    else assert.match(salida, /salvo lo que se ha cambiado en el proyecto mientras tanto, que se queda como está: c1\.txt/)
+    else assert.match(salida, /except what was changed in the project meanwhile, which stays as it is: c1\.txt/)
   }
 })
 
@@ -2081,7 +2093,7 @@ test('lo que puso la vuelta y no se deja leer (la orden le quitó el permiso de 
   const { salida } = await conStrace(d, `${sinLeer}; echo AGENTE > d.txt`, [`unlink:delay_enter=${RETRASO_US}:when=1`], [() => writeFileSync(d.en('d.txt'), 'DE LA PERSONA\n')])
   assert.equal(modo(d.en('c.txt')) & 0o400, 0o400, salida)
   assert.equal(readFileSync(d.en('c.txt'), 'utf8'), 'DE ANTES\n', salida)
-  assert.match(salida, /no se ha cambiado ni borrado nada de lo que ya estaba/)
+  assert.match(salida, /nothing that was already in the project was changed or deleted/)
   assert.deepEqual(restos(d), [])
 })
 
@@ -2156,8 +2168,8 @@ test('la persona lee el porqué de cada cosa que no se ha traído o no se ha bor
     // Un cambio en conflicto corta los demás: cada uno en su orden.
     const r1 = await correr('echo orden > cambiado.txt', () => writeFileSync(m.en('cambiado.txt'), 'persona\n'))
     assert.ok(r1.aviso?.includes(c.conflictos[0]), r1.aviso)
-    // Lo que lee el modelo sigue en español y hablando de «la persona».
-    assert.match(r1.texto, /cambiado\.txt \(la persona lo ha cambiado mientras corría la orden\)/)
+    // Lo que lee el modelo sigue en inglés y hablando de «la persona».
+    assert.match(r1.texto, /cambiado\.txt \(the person changed it while the command was running\)/)
     const r2 = await correr('echo orden > quitado.txt', () => rmSync(m.en('quitado.txt')))
     assert.ok(r2.aviso?.includes(c.conflictos[1]), r2.aviso)
     const r3 = await correr('echo orden > nuevo.txt; echo orden > fuera/x', () => {
@@ -2197,7 +2209,7 @@ test('una ruta larguísima detrás de algo que pone la shell no para el motor: h
     const r = await m.orden('mkdir -p sub && echo x > sub/desp.sh; echo x > otro.txt; echo x > PROYECTO.md; echo HECHO')
     assert.match(r.texto, /HECHO/)
     assert.equal(r.error, true)
-    assert.match(r.texto, /más de 128 trozos[^\n]*no se ha traído nada/)
+    assert.match(r.texto, /more than 128 parts[^\n]*nothing was brought back/)
     assert.match(r.aviso ?? '', /más de 128 trozos[^\n]*no se ha traído nada/)
     assert.deepEqual(readdirSync(m.proyecto).sort(), ['.git', 'PROYECTO.md'])
     assert.equal(readFileSync(m.en('PROYECTO.md'), 'utf8'), 'Una base.\n')

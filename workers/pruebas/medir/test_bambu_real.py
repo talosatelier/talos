@@ -111,7 +111,7 @@ class Cadena(unittest.TestCase):
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("pasa", "medido"), rec["mensaje"])
         self.assertEqual(rec["datos"]["masa"]["valor_g"], self.desde_step["rec"]["datos"]["laminado"]["gramos_pieza"])
         self.assertEqual(rec["datos"]["malla"]["generada"], True)
-        self.assertIn("que laminó este mismo STEP", rec["alcance"]["medido_sobre"])
+        self.assertIn("which sliced this same STEP", rec["alcance"]["medido_sobre"])
 
     def test_el_stl_de_medir_lamina_y_su_recibo_da_la_masa_de_la_pieza(self):
         lam = self.serie["rec"]["datos"]["laminado"]

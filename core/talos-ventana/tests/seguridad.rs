@@ -435,7 +435,7 @@ fn los_recibos_hostiles_no_abren_nada_de_fuera_y_lo_dicen_en_su_cotejo_y_su_entr
     assert_eq!(e["al_dia"], false);
     assert_eq!(sube["al_dia"], false);
     assert!(s.esperar_registro(
-        "id_trabajo no son 64 hexadecimales",
+        "id_trabajo is not 64 hexadecimal digits",
         umbral(std::time::Duration::from_secs(2))
     ));
 }

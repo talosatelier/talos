@@ -121,8 +121,8 @@ class SeCaeriaDeLado(ConPiezas):
         x = (masas["brazo"] * 30 + 30 * 60) / sum(masas.values())
         self.assertGreater(x, 10)
         self.assertEqual(rec["codigo"], "sostiene_sin_contrastar", rec["mensaje"])
-        [dice] = [t for t in rec["alcance"]["no_cubre"] if "se vuelca" in t]
-        self.assertIn("la base está fija al mundo", dice)
+        [dice] = [t for t in rec["alcance"]["no_cubre"] if "tips over" in t]
+        self.assertIn("the base is fixed to the world", dice)
 
 
 class CaderaYRodilla(ConPiezas):
@@ -170,7 +170,7 @@ class CaderaYRodilla(ConPiezas):
         rec, _ = self.correr_conjunto(c, {"fichas/servo.json": f})
         self.assertEqual(rec["codigo"], "no_sostiene")
         # la junta más justa es la de menos margen; aquí las dos fallan y la cadera, que pide más, es la peor
-        self.assertTrue(rec["mensaje"].startswith("cadera no sostiene"))
+        self.assertTrue(rec["mensaje"].startswith("The motor of cadera cannot hold the pose"))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-ventana-error/1",
-  "title": "Error de talos-ventana (§3)",
-  "description": "Va con su estado HTTP: host_no_permitido 403, origen_no_permitido 403, sin_clave 401, no_existe 404, metodo_no_permitido 405, proyecto_ilegible 500, interno 500, ocupado 503 (sin plaza libre: la página reintenta, §8.8). El detalle técnico va al registro (stderr), no aquí.",
+  "title": "talos-ventana error (§3)",
+  "description": "Comes with its HTTP status: host_no_permitido 403, origen_no_permitido 403, sin_clave 401, no_existe 404, metodo_no_permitido 405, proyecto_ilegible 500, interno 500, ocupado 503 (no free slot: the page retries, §8.8). The technical detail goes to the log (stderr), not here.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "codigo", "texto"],

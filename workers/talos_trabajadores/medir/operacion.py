@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 from ..comun.peticion import SALIDA, sha256
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from . import peticion, recibo
 from .codigos import CODIGOS, Parada, mensaje
 
@@ -56,8 +56,8 @@ def _solido():
     try:
         from ..comun import solido
     except ImportError as e:
-        raise SinCadquery(f"falta cadquery ({e.name or e}): está en workers/pyproject.toml y "
-                          "workers/probar.sh monta el entorno") from e
+        raise SinCadquery(f"cadquery is missing ({e.name or e}): it is in workers/pyproject.toml and "
+                          "workers/probar.sh sets up the environment") from e
     return solido
 
 
@@ -69,7 +69,7 @@ def medir(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -> 
     avisa = progreso or (lambda etapa, de, texto: None)
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
-    avisa(1, ETAPAS, "validar la petición")
+    avisa(1, ETAPAS, "checking the request")
     pet = peticion.leer(trabajo, Path(carpeta_base))
     es_stl = es_malla(pet.solido.ruta)
     S = None if es_stl else _solido()
@@ -79,17 +79,17 @@ def medir(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -> 
     try:
         try:
             if es_stl:
-                avisa(2, ETAPAS, "leer y medir el sólido")
+                avisa(2, ETAPAS, "reading and measuring the solid")
                 _medir_malla(pet, estado)
-                avisa(3, ETAPAS, "la malla")
+                avisa(3, ETAPAS, "the mesh")
             else:
                 _formato(pet.solido)
-                avisa(2, ETAPAS, "leer y medir el sólido")
+                avisa(2, ETAPAS, "reading and measuring the solid")
                 forma = S.leer_step(pet.solido.camino)
                 estado["contar"] = S.contar(forma)
                 solido = S.un_solido(forma)
                 estado["med"] = S.medidas(solido)
-                avisa(3, ETAPAS, "la malla")
+                avisa(3, ETAPAS, "the mesh")
                 _malla(S, solido, pet, salida, estado)
             masa, densidad = _masa(pet, estado["malla"], es_stl)
             if densidad is not None:
@@ -98,9 +98,9 @@ def medir(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -> 
                     raise Parada("masa_incoherente", gramos=_num(masa["valor_g"]), macizo=_num(macizo))
             estado["masa"] = masa
         except Parada as p:
-            avisa(4, ETAPAS, "componer el recibo")
+            avisa(4, ETAPAS, "writing the receipt")
             return _recibo(trabajo, pet, p.codigo, {"fichero": "STL" if es_stl else "STEP", **p.valores}, estado)
-        avisa(4, ETAPAS, "componer el recibo")
+        avisa(4, ETAPAS, "writing the receipt")
         med, masa = estado["med"], estado["masa"]
         if masa["valor_g"] is None:
             return _recibo(trabajo, pet, "medido_sin_masa", {"volumen": _num(med["volumen_mm3"])}, estado)
@@ -128,8 +128,9 @@ def _medir_malla(pet, estado: dict):
                         "triangulos": P.triangulos, "formato": P.formato, "cascaras": P.cascaras}
     estado["med"] = M.medidas(P)
     if pet.malla is not None and pet.malla.sha256 != pet.solido.sha256:
-        raise Parada("malla_de_otro_solido", motivo=f"con una pieza en STL, la malla es la pieza ({pet.solido.ruta}) y "
-                                                    f"{pet.malla.ruta} es otro fichero (otra huella)")
+        raise Parada("malla_de_otro_solido", motivo="with a part given as an STL, the mesh is the part "
+                                                    f"({pet.solido.ruta}) and {pet.malla.ruta} is another file "
+                                                    "(another fingerprint)")
     estado["malla"] = {"ruta": pet.solido.ruta, "sha256": pet.solido.sha256, "triangulos": P.triangulos,
                        "tolerancia_mm": None, "generada": False, "cerrada": True, "comprobacion": None,
                        "es_la_pieza": True}
@@ -147,7 +148,7 @@ def _formato(e):
             M.leer_stl(e.camino)
         except Parada:
             raise Parada("formato_no_admitido", ruta=e.ruta) from None
-        raise Parada("solido_ilegible", motivo="es un STL con extensión de STEP")
+        raise Parada("solido_ilegible", motivo="it is an STL with a STEP extension")
 
 
 def _malla(S, solido, pet, salida: Path, estado: dict):
@@ -181,51 +182,53 @@ def _masa(pet, malla: dict, es_stl: bool = False) -> tuple:
     try:
         r = json.loads(pet.impresion.camino.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
-        raise invalida(f"{pet.impresion.ruta} no se lee como JSON ({type(e).__name__})") from e
+        raise invalida(f"{pet.impresion.ruta} cannot be read as JSON ({type(e).__name__})") from e
     if not isinstance(r, dict):
-        raise invalida(f"{pet.impresion.ruta} no es un objeto JSON")
+        raise invalida(f"{pet.impresion.ruta} is not a JSON object")
     if r.get("formato") != "talos-recibo/1":
-        raise invalida(f"no es un recibo talos-recibo/1 (formato «{r.get('formato')!s:.40}»)")
+        raise invalida(f"it is not a talos-recibo/1 receipt (formato “{r.get('formato')!s:.40}”)")
     if r.get("orden") != "se_imprime":
-        raise invalida(f"es un recibo de la orden «{r.get('orden')!s:.40}», no de se_imprime")
+        raise invalida(f"it is a receipt of the command “{r.get('orden')!s:.40}”, not of se_imprime")
     lam = r["datos"].get("laminado") if isinstance(r.get("datos"), dict) else None
     if not isinstance(lam, dict) or "error" in lam:
         por_que = f" ({lam.get('error')}: {str(lam.get('motivo'))[:200]})" if isinstance(lam, dict) else ""
-        raise invalida(f"su laminado no terminó{por_que}")
+        raise invalida(f"its slicing did not finish{por_que}")
     gramos = lam.get("gramos_pieza")
     if not _numero(gramos) or gramos <= 0:
-        raise invalida("su laminado no trae los gramos de la pieza (gramos_pieza)")
+        raise invalida("its slicing result does not have the grams of the part (gramos_pieza)")
     otros = {k: lam.get(k) for k in ("gramos_soporte", "gramos_borde")}
     if any(v is not None and (not _numero(v) or v < 0) for v in otros.values()):
-        raise invalida("los gramos de soporte o de borde de su laminado no son números ≥ 0")
+        raise invalida("the support or brim grams in its slicing result are not numbers ≥ 0")
     if lam.get("gramos_cuadran") is False:
-        raise invalida("los gramos de sus partes (pieza, soporte, borde, purga…) no suman el peso total que da el "
-                       "laminador (gramos_cuadran falso), así que no se sabe cuántos son de la pieza: repetir "
-                       "se_imprime de esta pieza y, si vuelve a pasar, mirar el G-code de ese laminado")
+        raise invalida("the grams of its pieces (part, support, brim, purge…) do not add up to the total weight the "
+                       "slicer gives (gramos_cuadran is false), so there is no way to know how many belong to the "
+                       "part: run se_imprime again on this part and, if it happens again, look at the G-code of "
+                       "that slicing")
     densidad = lam.get("filamento_densidad_g_cm3")
     if densidad is None:
-        raise invalida("su laminado no trae la densidad del filamento (filamento_densidad_g_cm3), que hace falta para "
-                       "mirar si los gramos caben en la pieza maciza: repetir se_imprime de esta pieza con un proyecto "
-                       "cuyo G-code diga filament_density (los recibos de se_imprime anteriores a 0.4.1 no la traen)")
+        raise invalida("its slicing result does not have the filament density (filamento_densidad_g_cm3), which is "
+                       "needed to check whether the grams fit in the fully solid part: run se_imprime again on this "
+                       "part with a project whose G-code gives filament_density (se_imprime receipts older than "
+                       "0.4.1 do not have it)")
     if isinstance(densidad, list):
         valores = [_num(x) for x in densidad[:10]]
-        raise invalida(f"laminó con un proyecto de {len(densidad)} filamentos (densidades "
-                       f"{', '.join(valores[:-1])} y {valores[-1]} g/cm³) y no se sabe cuál hizo la pieza: laminar con "
-                       "un proyecto de un solo filamento")
+        raise invalida(f"it was sliced with a project of {len(densidad)} filaments (densities "
+                       f"{', '.join(valores[:-1])} and {valores[-1]} g/cm³) and there is no way to know which one "
+                       "made the part: slice with a project of a single filament")
     if not _numero(densidad) or densidad <= 0:
-        raise invalida("la densidad del filamento de su laminado no es un número > 0")
+        raise invalida("the filament density in its slicing result is not a number > 0")
     entradas = r.get("entradas")
     if not isinstance(entradas, list):
-        raise invalida("no trae entradas: no es el recibo que publica el núcleo")
+        raise invalida("it has no entradas: it is not the receipt that the core publishes")
     piezas = [e for e in entradas if isinstance(e, dict) and e.get("papel") == "pieza"]
     if not piezas:
-        raise invalida("no laminó ninguna pieza (ninguna entrada con papel pieza)")
+        raise invalida("it sliced no part (no input with papel pieza)")
     if len(piezas) > 1:
-        raise invalida(f"laminó {len(piezas)} piezas ({', '.join(str(e.get('ruta'))[:80] for e in piezas)}) y los "
-                       "gramos de una sola no se separan del laminado")
+        raise invalida(f"it sliced {len(piezas)} parts ({', '.join(str(e.get('ruta'))[:80] for e in piezas)}) and "
+                       "the grams of just one cannot be told apart in the slicing result")
     huella = piezas[0].get("sha256")
     if not isinstance(huella, str) or not HUELLA.match(huella):
-        raise invalida("su pieza no trae huella sha256")
+        raise invalida("its part has no sha256 fingerprint")
     if es_stl:
         if huella != pet.solido.sha256:
             raise Parada("impresion_de_otra_malla", huella=huella)

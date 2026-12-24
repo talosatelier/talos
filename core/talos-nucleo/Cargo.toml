@@ -1,6 +1,6 @@
 [package]
 name = "talos-nucleo"
-description = "Núcleo de TALOS: trabajos en disco, turnos, supervisor, estado y cancelar"
+description = "TALOS core: jobs on disk, slots, supervisor, status and cancel"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

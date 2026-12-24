@@ -79,7 +79,7 @@ test('herramientas: leer con número de línea; listar; escribir y editar sin se
   const ed = await hacer('editar', { ruta: 'piezas/base.step', buscar: '21;', poner: '21; editado' }, m.ent, senal())
   assert.equal(ed.error, false, ed.texto)
   assert.equal(readFileSync(join(m.proyecto, 'piezas', 'base.step'), 'utf8'), 'ISO-10303-21; editado\n')
-  assert.match((await hacer('editar', { ruta: 'PROYECTO.md', buscar: 'n', poner: 'N' }, m.ent, senal())).texto, /sale \d+ veces/)
+  assert.match((await hacer('editar', { ruta: 'PROYECTO.md', buscar: 'n', poner: 'N' }, m.ent, senal())).texto, /appears \d+ times/)
   // Un enlace puesto en el proyecto (por una orden aprobada, p. ej.) que apunta fuera: no se escribe a través de él.
   symlinkSync(join(m.fuera, 'secreto.txt'), join(m.proyecto, 'trampa.txt'))
   const tr = await hacer('escribir', { ruta: 'trampa.txt', contenido: 'pisado' }, m.ent, senal())
@@ -89,7 +89,7 @@ test('herramientas: leer con número de línea; listar; escribir y editar sin se
   assert.equal((await hacer('escribir', { ruta: 'carpeta-trampa/nuevo.txt', contenido: 'x' }, m.ent, senal())).error, true)
   assert.equal(existsSync(join(m.fuera, 'nuevo.txt')), false)
   assert.equal((await hacer('leer', { ruta: 'trampa.txt' }, m.ent, senal())).error, true)
-  assert.match((await hacer('escribir', { ruta: 'a.txt' }, m.ent, senal())).texto, /falta «contenido»/)
+  assert.match((await hacer('escribir', { ruta: 'a.txt' }, m.ent, senal())).texto, /`contenido` is missing/)
 })
 
 test('encierro: bwrap funciona aquí; los argumentos llevan sin red, sin entorno, el estado y .git en solo lectura', { skip: sinBwrap }, async (t) => {
@@ -100,6 +100,10 @@ test('encierro: bwrap funciona aquí; los argumentos llevan sin red, sin entorno
   const ro = (p: string) => a.some((x, i) => x === '--ro-bind' && a[i + 1] === p)
   assert.ok(ro(m.estado) && ro(join(m.proyecto, '.git')))
   assert.equal(await probarEncierro({ ...m.ent.encierro, programa: '/no/esta/bwrap' }), 'no está /no/esta/bwrap')
+  // A program that is there but cannot be started (a file without permission to run).
+  const sinPermiso = join(m.proyecto, 'bwrap')
+  writeFileSync(sinPermiso, '', { mode: 0o600 })
+  assert.match((await probarEncierro({ ...m.ent.encierro, programa: sinPermiso })) ?? '', /No se ha podido lanzar el encierro: spawn .*EACCES/)
 })
 
 test('encierro: la orden escribe en el proyecto, lee el estado y no lo escribe, no toca los hooks de git, no ve el entorno ni la red', { skip: sinBwrap }, async (t) => {
@@ -259,13 +263,13 @@ test('terminal: plazo y parar matan la orden (y lo que lanzó); la salida se rec
   const r = await hacer('terminal', { orden: 'sleep 30 & sleep 30; echo nunca', plazo_s: 1 }, m.ent, senal())
   assert.ok(Date.now() - inicio < 10_000)
   assert.equal(r.error, true)
-  assert.match(r.texto, /cortada: pasó de 1 s/)
+  assert.match(r.texto, /cut off: it went over 1 s/)
   const ac = new AbortController()
   setTimeout(() => ac.abort(), 300)
   const p = await hacer('terminal', { orden: 'sleep 30' }, m.ent, ac.signal)
-  assert.match(p.texto, /parada por la persona/)
+  assert.match(p.texto, /stopped by the person/)
   const g = await hacer('terminal', { orden: 'seq 1 200000' }, m.ent, senal())
-  assert.ok(g.texto.startsWith('1\n2\n') && g.texto.includes('…(recortado)…') && g.texto.endsWith('\n200000'), `recorte: ${g.texto.length} caracteres, final «${g.texto.slice(-40)}»`)
+  assert.ok(g.texto.startsWith('1\n2\n') && g.texto.includes('…(cut short)…') && g.texto.endsWith('\n200000'), `recorte: ${g.texto.length} caracteres, final «${g.texto.slice(-40)}»`)
   const b = await hacer('buscar', { patron: 'Segunda' }, m.ent, senal())
   assert.equal(b.texto.trim(), 'PROYECTO.md:2:Segunda línea.')
   const n = await hacer('buscar', { patron: '', nombres: '*.md' }, m.ent, senal())

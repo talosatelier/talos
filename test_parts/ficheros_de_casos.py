@@ -44,7 +44,7 @@ else:
 PROYECTO = "proyecto.3mf"
 # Auxiliares que necesitan Bambu Studio → lo que se les pasa: aceptados_uno lamina con PROYECTO
 CON_BAMBU = {"aceptados_uno": ("proyecto", "appimage"), "proyecto_dos_filamentos": ("appimage",)}
-SIN_BAMBU = "falta Bambu Studio (--appimage o la variable BAMBU_APPIMAGE)"
+SIN_BAMBU = "Bambu Studio is missing (--appimage or the BAMBU_APPIMAGE variable)"
 
 
 def bambu(appimage: Path | str | None = None) -> Path | None:
@@ -55,7 +55,7 @@ def bambu(appimage: Path | str | None = None) -> Path | None:
         return None
     p = Path(ruta)
     if not (p.is_file() and os.access(p, os.X_OK)):
-        raise _malla.ErrorProbeta(f"Bambu Studio no es un fichero ejecutable: {p}")
+        raise _malla.ErrorProbeta(f"Bambu Studio is not an executable file: {p}")
     return p
 
 
@@ -68,7 +68,7 @@ def generar(base: Path, appimage: Path | str | None = None) -> dict:
     try:
         tmp = Path(tempfile.mkdtemp(prefix=".ficheros_de_casos-", dir=base))
     except OSError as e:
-        raise _malla.ErrorProbeta(f"no se puede escribir en {base}: {e.strerror or e}") from e
+        raise _malla.ErrorProbeta(f"cannot write in {base}: {e.strerror or e}") from e
     hechos, no_generados, version, perfiles = [], {}, None, None
     try:
         if app is None:
@@ -77,7 +77,7 @@ def generar(base: Path, appimage: Path | str | None = None) -> dict:
             try:
                 info = proyecto_neutro.generar(app, tmp / PROYECTO, trabajo=str(tmp / ".neutro"))
             except (proyecto_neutro.ErrorNeutro, OSError) as e:
-                raise _malla.ErrorProbeta(f"no se generó el proyecto neutro: {e}") from e
+                raise _malla.ErrorProbeta(f"the neutral project was not generated: {e}") from e
             hechos.append(PROYECTO)
             version, perfiles = info["bambu_studio"], info["perfiles"]
         for ruta, nombre in {**AUXILIARES, **PROPUESTOS}.items():
@@ -92,32 +92,32 @@ def generar(base: Path, appimage: Path | str | None = None) -> dict:
             destino.parent.mkdir(parents=True, exist_ok=True)
             escritos = importlib.import_module("test_parts." + nombre).generar(destino.parent, **opciones)
             if [Path(p) for p in escritos] != [destino]:
-                raise _malla.ErrorProbeta(f"{nombre} no escribió {ruta}: {[Path(p).name for p in escritos]}")
+                raise _malla.ErrorProbeta(f"{nombre} did not write {ruta}: {[Path(p).name for p in escritos]}")
             hechos.append(ruta)
         for ruta in hechos:
             (base / ruta).parent.mkdir(parents=True, exist_ok=True)
             os.replace(tmp / ruta, base / ruta)
     except OSError as e:
-        raise _malla.ErrorProbeta(f"no se pudo dejar los ficheros en {base}: {e.strerror or e}") from e
+        raise _malla.ErrorProbeta(f"the files could not be left in {base}: {e.strerror or e}") from e
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     for ruta in no_generados:
         if (base / ruta).exists():
-            no_generados[ruta] += "; se deja el que ya había"
+            no_generados[ruta] += "; the one already there is kept"
     return {"ficheros": {r: hashlib.sha256((base / r).read_bytes()).hexdigest() for r in hechos},
             "no_generados": no_generados, "bambu_studio": version, "perfiles": perfiles}
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="ficheros_de_casos.py",
-                                description="Ficheros auxiliares de los casos de se_imprime y el proyecto neutro.")
-    p.add_argument("--salida", required=True, type=Path, help="carpeta base que ya existe")
-    p.add_argument("--appimage", type=Path, help="Bambu Studio (si no, la variable BAMBU_APPIMAGE)")
+                                description="Auxiliary files of the se_imprime cases, and the neutral project.")
+    p.add_argument("--salida", required=True, type=Path, help="base folder that already exists")
+    p.add_argument("--appimage", type=Path, help="Bambu Studio (if not given, the BAMBU_APPIMAGE variable)")
     a = p.parse_args(argv)
     try:
         res = generar(a.salida, a.appimage)
     except _malla.ErrorProbeta as e:
-        print(f"No se generaron los ficheros de los casos: {e}", file=sys.stderr)
+        print(f"The files of the cases were not generated: {e}", file=sys.stderr)
         return 2
     print(json.dumps({"base": str(a.salida), **res}, indent=1, ensure_ascii=False))
     return 0

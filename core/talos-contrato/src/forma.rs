@@ -10,7 +10,8 @@ const ESQUEMA_CONJUNTO: &str = include_str!("../../../contracts/conjunto.schema.
 /// Los campos de un conjunto.
 pub fn conjunto() -> Value {
     forma(
-        &serde_json::from_str(ESQUEMA_CONJUNTO).expect("contracts/conjunto.schema.json no es JSON"),
+        &serde_json::from_str(ESQUEMA_CONJUNTO)
+            .expect("contracts/conjunto.schema.json is not JSON"),
     )
 }
 
@@ -89,10 +90,10 @@ fn dato(s: &Value, e: &Value, defs: &Value) -> String {
         };
     }
     match (s["$ref"].as_str(), e["type"].as_str()) {
-        (Some("#/$defs/ruta"), _) => "ruta".into(),
+        (Some("#/$defs/ruta"), _) => "path".into(),
         (_, Some("string")) if *e == defs["id"] => "id".into(),
-        (_, Some("number")) => "número".into(),
-        (_, Some("string")) => "texto".into(),
+        (_, Some("number")) => "number".into(),
+        (_, Some("string")) => "text".into(),
         (_, otro) => otro.unwrap_or("?").into(),
     }
 }
@@ -140,7 +141,7 @@ mod pruebas {
         assert_eq!(f["formato"], "talos-conjunto/1");
         assert_eq!(
             f["uniones?"][0]["posicion_mm"],
-            "[x, y, z]: Punto bajo la cabeza."
+            "[x, y, z]: Point under the head."
         );
         assert_eq!(
             f["uniones?"][0]["tornillo"]["rosca_en"],
@@ -151,13 +152,10 @@ mod pruebas {
         assert!(f["piezas"][0]["colocacion"]["giro?"].is_object());
         assert_eq!(
             f["uniones?"][0]["tornillo"]["designacion"],
-            "texto: Métrica por largo bajo cabeza, p. ej. «M2x8»."
+            "text: Metric size by length under the head, e.g. «M2x8»."
         );
         assert!(f["gravedad?"].as_str().unwrap().contains("[0, 0, -1]"));
-        assert!(f["piezas"][0]["id"]
-            .as_str()
-            .unwrap()
-            .contains("minúsculas"));
+        assert!(f["piezas"][0]["id"].as_str().unwrap().contains("lowercase"));
         let largo = f.to_string().chars().count();
         assert!(largo < 3500, "{largo} caracteres: {f}");
         assert!(!f.to_string().contains("\"?\""), "{f}");
@@ -166,7 +164,7 @@ mod pruebas {
     #[test]
     fn una_lista_de_numeros_se_dice_por_sus_topes() {
         let l = |min: u64, max: Value| json!({ "type": "array", "items": { "type": "number" }, "minItems": min, "maxItems": max });
-        assert_eq!(forma(&l(2, json!(2))), "[número, número]");
-        assert_eq!(forma(&l(1, Value::Null)), "[número, …]");
+        assert_eq!(forma(&l(2, json!(2))), "[number, number]");
+        assert_eq!(forma(&l(1, Value::Null)), "[number, …]");
     }
 }

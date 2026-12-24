@@ -21,7 +21,7 @@ RODILLA = R.replace(R.SERIE, barra_ancho_delantera=21.0)
 
 FICHA = {
     "nombre": "conjunto_rodilla_tornillo_tapado",
-    "que_prueba": "Un tornillo no tiene camino de entrada: la tibia tapa su cabeza.",
+    "que_prueba": "A screw has no way in: the tibia covers its head.",
     "cotas": {**R.cotas(RODILLA), "barra_ancho_delantera_mm": RODILLA.barra_ancho_delantera},
     "caso": "rodilla-tornillo-tapado",
 }

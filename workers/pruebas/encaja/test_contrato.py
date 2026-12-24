@@ -50,25 +50,26 @@ class CodigosDeLaDeclaracion(unittest.TestCase):
 # Lo que tiene que nombrar el mensaje de cada variante rota: la pieza, el tornillo, la junta o el ángulo que toca
 NOMBRA = {
     "rodilla-choca-montada": ("tibia", "servo_rodilla.cuerpo", "414 mm³"),
-    "rodilla-choca-al-girar": ("rodilla", "tibia", "muslo", "a 58,8°", "-90° a 57,6°"),     # paso de serie 1,2°
+    "rodilla-choca-al-girar": ("rodilla", "tibia", "muslo", "at 58.8°", "from -90° to 57.6°"),     # paso de serie 1,2°
     "rodilla-no-se-monta": ("muslo_al_servo", "muslo", "servo_rodilla.cuerpo"),
     "rodilla-tornillo-tapado": ("tornillos_del_muslo", "frente_1", "tibia"),
-    "rodilla-holgura-corta": ("muslo_tibia", "0,2 mm", "(montado)", "0,5 mm"),
+    "rodilla-holgura-corta": ("muslo_tibia", "0.2 mm", "(as assembled)", "0.5 mm"),
     # el disco trasero de la tibia (r = 9, z −25,5 a −22,5) 1 mm dentro de cable_1 (x 6,1 a 9,9; y −14 a −4)
-    "rodilla-zona-invadida": ("tibia ocupa la zona cable_1 de servo_rodilla", "2,895 mm³ montado"),
-    "rodilla-tornillo-desalineado": ("frente_1", "1 mm de desvío", "agujero de muslo"),
-    "rodilla-tornillo-largo": ("plato_1", "M2x8", "entra 5 mm"),
-    "rodilla-tornillo-corto": ("frente_1", "M2x5", "tramo libre"),
-    "rodilla-cabeza-en-el-aire": ("plato_1", "tibia", "a 2 mm", "no apoya"),
-    "cabeza-sobre-un-componente": ("con 2 cosas a mirar", "t1", "controladora", "no declara el agujero por el que pasa"),
-    "salida-del-servo-contra-sus-tornillos": ("giro", "servo.salida", "t1", "a 71,3°", "-69° a 69°"),     # toca a 70,5°
-    "cabeza-contra-la-pieza-donde-rosca": ("base con t1", "0,376 mm³"),       # a mano, 0,2349 mm² × 1,6 = 0,3758
-    "conjunto-id-repetido": ("muslo", "repetido"),
+    "rodilla-zona-invadida": ("tibia takes up zone cable_1 of servo_rodilla", "2.895 mm³ as assembled"),
+    "rodilla-tornillo-desalineado": ("frente_1", "1 mm off", "hole of muslo"),
+    "rodilla-tornillo-largo": ("plato_1", "M2x8", "it goes 5 mm into"),
+    "rodilla-tornillo-corto": ("frente_1", "M2x5", "free stretch"),
+    "rodilla-cabeza-en-el-aire": ("plato_1", "tibia", "is 2 mm", "does not rest"),
+    "cabeza-sobre-un-componente": ("things to review: 2.", "t1", "controladora", "does not declare the hole it goes "
+                                                                                "through"),
+    "salida-del-servo-contra-sus-tornillos": ("giro", "servo.salida", "t1", "at 71.3°", "from -69° to 69°"),     # toca a 70,5°
+    "cabeza-contra-la-pieza-donde-rosca": ("base with t1", "0.376 mm³"),       # a mano, 0,2349 mm² × 1,6 = 0,3758
+    "conjunto-id-repetido": ("muslo", "repeated"),
     "junta-a-cuerpo-que-no-existe": ("rodilla", "pie"),
     "solido-sin-pasar": ("piezas/tibia.step",),
     "ficha-rota": ("fichas/xl330-m288-t.json", "motor"),
-    "step-truncado": ("piezas/tibia.step", "cortado"),
-    "stl-abierto": ("piezas/muslo.stl", "aristas"),
+    "step-truncado": ("piezas/tibia.step", "cut short"),
+    "stl-abierto": ("piezas/muslo.stl", "edges"),
 }
 
 
@@ -117,7 +118,7 @@ class TablaDeCasos(C.ConCarpeta):
         area = ((x1 * math.sqrt(81 - x1 ** 2) + 81 * math.asin(x1 / 9)) / 2
                 - (x0 * math.sqrt(81 - x0 ** 2) + 81 * math.asin(x0 / 9)) / 2 - 4 * (x1 - x0))
         for z in d["a_mirar"][1:3]:
-            self.assertEqual((z["cuerpo"], z["donde"]), ("tibia", "montado"))
+            self.assertEqual((z["cuerpo"], z["donde"]), ("tibia", "as assembled"))
             self.assertAlmostEqual(z["volumen_mm3"], area, places=4)
         self.assertEqual([(x["paso"], x["a"], x["b"], x["aire_mm"]) for x in d["a_mirar"][3:]],
                          [("tibia_al_servo", "tibia", "servo_rodilla", 0.0),

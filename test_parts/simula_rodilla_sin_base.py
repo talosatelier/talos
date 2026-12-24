@@ -27,7 +27,7 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "simula_rodilla_sin_base",
-    "que_prueba": "Sin cuerpo fijo al mundo.",
+    "que_prueba": "Without a body fixed to the world.",
     "cotas": {"base": None},
     "caso": "rodilla-sin-base",
 }

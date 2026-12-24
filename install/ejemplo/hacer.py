@@ -59,8 +59,8 @@ def hacer(salida: Path, bambu: str | None) -> list[str]:
         shutil.copy(AQUI / nombre, salida / nombre)
     (salida / "probar.sh").chmod(0o755)
     if not bambu:
-        return [f"Falta {PROYECTO}: sale de Bambu Studio, y no se ha dicho dónde está. «talos revisar» dice cómo "
-                "ponerlo; después, haz otra vez el ejemplo en una carpeta nueva."]
+        return [f"{PROYECTO} is missing: it comes from Bambu Studio, and TALOS has not been told where that is. "
+                "«talos revisar» says how to set it up; then make the example again in a new folder."]
     # La carpeta de trabajo, en la temporal del sistema: Bambu Studio no arranca con espacios ni eñes en la suya.
     with tempfile.TemporaryDirectory(prefix="talos_ejemplo_") as t:
         proyecto_neutro.generar(Path(bambu), Path(t) / PROYECTO, trabajo=str(Path(t) / "trabajo"))
@@ -69,13 +69,13 @@ def hacer(salida: Path, bambu: str | None) -> list[str]:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Deja el proyecto de ejemplo de TALOS en una carpeta nueva.")
+    p = argparse.ArgumentParser(description="Puts the TALOS example project in a new folder.")
     p.add_argument("--salida", type=Path, required=True)
     p.add_argument("--bambu", default=os.environ.get("BAMBU_APPIMAGE") or None)
     a = p.parse_args()
     salida = a.salida.absolute()
     if salida.exists() and (not salida.is_dir() or any(salida.iterdir())):
-        print(f"{salida} ya existe y no está vacía: elige una carpeta nueva.", file=sys.stderr)
+        print(f"{salida} already exists and is not empty: choose a new folder.", file=sys.stderr)
         return 2
     # Se llena al lado y se le da su nombre al final: un fallo no deja un ejemplo a medias.
     parcial = salida.with_name(f".{salida.name}.parcial-{os.getpid()}")
@@ -88,8 +88,9 @@ def main() -> int:
         return 2
     finally:
         shutil.rmtree(parcial, ignore_errors=True)
-    print(f"Ejemplo en {salida}: una rodilla con dos piezas impresas y un servo.")
-    print("\n".join(falta) if falta else f"Córrelo con: '{salida / 'probar.sh'}'  (unos minutos; README.md dice qué sale)")
+    print(f"Example in {salida}: a robot knee with two printed parts and a servo.")
+    print("\n".join(falta) if falta else
+          f"Run it with: '{salida / 'probar.sh'}'  (a few minutes; README.md says what comes out)")
     return 0
 
 

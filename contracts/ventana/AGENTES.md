@@ -301,7 +301,7 @@ instead of the USD field. The launcher reads them through `lanzador/cuenta-motor
 ## 9. What v2 does not do
 
 Voice (transcribed separately and locally; it is another block). ~~Agents other than Claude Code~~ (done with the TALOS
-engine, D-230). Agents on another machine. Editing code from the desktop app (block U6). Launching TALOS tests directly
+engine, D-230). Agents on another machine. Editing code from the desktop app (block U6). Launching TALOS checks directly
 from a button without an agent (U4).
 
 ## 10. Which account the agent works with (decided, D-230)

@@ -44,14 +44,14 @@ def _firma(regla: str, g: dict, rep: dict) -> dict:
     if regla == "paredes":
         return {"forma": f"{d.get('forma')}, {rep['medido']} perímetros", "medida": _redondea(d.get("grosor_cad_mm"),
                                                                                               0.05),
-                "unidad": "mm de grosor del CAD", "dura_capas": capas}
+                "unidad": "mm of CAD thickness", "dura_capas": capas}
     if regla == "huecos":
         return {"forma": f"{d.get('estado')}, {d.get('forma')}", "medida": _redondea(d.get("ancho_hueco_mm"), 0.05),
-                "unidad": "mm de ancho", "dura_capas": capas}
+                "unidad": "mm of width", "dura_capas": capas}
     if regla == "anchos":
         return {"forma": str(rep["tipo_de_linea"]), "medida": _redondea(rep["medido"], 0.01),
-                "unidad": "mm de ancho de línea", "dura_capas": capas}
-    return {"forma": "trozo", "medida": _redondea(d.get("ancho_trozo_mm"), 0.05), "unidad": "mm de ancho del trozo",
+                "unidad": "mm of line width", "dura_capas": capas}
+    return {"forma": "trozo", "medida": _redondea(d.get("ancho_trozo_mm"), 0.05), "unidad": "mm of patch width",
             "dura_capas": capas}
 
 
@@ -197,7 +197,7 @@ def _repeticion(xy, d_isla: float) -> dict:
     C = np.array([P[ra == r].mean(0) for r in np.unique(ra)])
     n = len(C)
     if n == 1:
-        return {"islas": 1, "filas": 1, "islas_por_fila": [1], "paso_mm": None, "texto": "1 isla"}
+        return {"islas": 1, "filas": 1, "islas_por_fila": [1], "paso_mm": None, "texto": "1 island"}
     c = C - C.mean(0)
     eje = np.linalg.svd(c, full_matrices=False)[2][0]
     lo, pe = c @ eje, c @ np.array([-eje[1], eje[0]])
@@ -218,14 +218,14 @@ def _repeticion(xy, d_isla: float) -> dict:
         if m > 0 and all(abs(d - m) <= PASO_TOL * m for d in difs):
             paso = round(m, 2)
     if len(filas) == n and n > 2:
-        txt = f"{n} islas sueltas"
+        txt = f"{n} separate islands"
     elif len(filas) == 1:
-        txt = f"{n} islas en fila"
+        txt = f"{n} islands in a row"
     elif len(set(por_fila)) == 1:
-        txt = f"{len(filas)} filas de {por_fila[0]} islas"
+        txt = f"{len(filas)} rows of {por_fila[0]} islands"
     else:
-        txt = f"{n} islas en {len(filas)} filas ({', '.join(map(str, por_fila))})"
-    txt += f", paso {_fmt(paso)} mm" if paso is not None else (", sin paso regular" if n > 2 and len(filas) < n
+        txt = f"{n} islands in {len(filas)} rows ({', '.join(map(str, por_fila))})"
+    txt += f", pitch {_fmt(paso)} mm" if paso is not None else (", no regular pitch" if n > 2 and len(filas) < n
                                                                else "")
     return {"islas": n, "filas": len(filas), "islas_por_fila": por_fila, "paso_mm": paso, "texto": txt}
 

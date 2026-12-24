@@ -11,41 +11,44 @@ ORDEN = "encaja"
 
 # código → (veredicto, frase con {valores}, qué sí funcionaría o None)
 CODIGOS = {
-    "encaja": ("pasa", "Encaja: sin choques montado ni al girar, {n_pasos} pasos de montaje libres, {n_holguras} "
-                       "holguras cumplen.", None),
-    "encaja_con_a_mirar": ("a_mirar", "Encaja, con {n} cosas a mirar. La primera: {primera}.", None),
-    "choque_montado": ("falla", "Choca en posición montada: {a} con {b}, {volumen} mm³ en común.", None),
-    "choque_al_girar": ("falla", "Choca al girar {junta}: {a} con {b} a {angulo}°. Libre de {desde}° a {hasta}°.",
-                        None),
-    "no_se_puede_montar": ("falla", "No se puede montar en el orden declarado: en el paso {paso}, {motivo}.", None),
-    "holgura_insuficiente": ("falla", "La holgura {nombre} mide {medida} mm ({donde}) y su mínimo es {minimo} mm.",
-                             None),
-    "zona_invadida": ("falla", "{cuerpo} ocupa la zona {zona} de {componente} ({para}): {volumen} mm³ {donde}.",
-                      "Apartar la pieza de esa zona o abrirle una ventana; la zona no se quita de la ficha: es lo que "
-                      "el componente necesita libre."),
-    "union_desalineada": ("falla", "El tornillo {union} no coincide con su agujero: {motivo}.", None),
-    "tornillo_no_sujeta": ("falla", "El tornillo {union} no sujeta {pieza}: {motivo}.", None),
-    "tornillo_no_cabe": ("falla", "El tornillo {union} ({designacion}) no cabe: {motivo}.", None),
-    "montaje_sin_declarar": ("no_evaluable", "Sin choques montado ni al girar, pero el conjunto no declara cómo se "
-                                             "monta.",
-                             "Añadir `montaje` al conjunto: un paso por cada cuerpo y cada grupo de tornillos, con su "
-                             "dirección y su recorrido."),
-    "ficha_incompleta": ("no_evaluable", "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
-                         "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como "
-                         "«medido»."),
-    "malla_no_evaluable": ("no_evaluable", "El motor de malla no pudo medir {cuerpos} al mirar {paso}: {motivo}.",
-                           "Pasar por `medir` las piezas en STL que nombra: si alguna no es un sólido, arreglarla; si "
-                           "todas lo son, es un fallo de TALOS con esa geometría: guardar este recibo y avisar. Lo "
-                           "medido antes de ese paso está en `datos`."),
-    "conjunto_invalido": ("rechazado", "El conjunto no vale: {motivo}.",
-                          "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a "
-                          "cuerpos que existen."),
-    "referencia_sin_entrada": ("rechazado", "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
-                               "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma "
-                               "ruta que usa el conjunto."),
-    "solido_ilegible": ("rechazado", "No se puede leer el sólido {ruta}: {motivo}.",
-                        "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."),
-    "ficha_invalida": ("rechazado", "La ficha {ruta} no vale: {motivo}.", "Una ficha que cumpla `talos-ficha/1`."),
+    "encaja": ("pasa", "It fits: no collisions as assembled or when turning; free assembly steps: {n_pasos}; "
+               "clearances met: {n_holguras}.", None),
+    "encaja_con_a_mirar": ("a_mirar", "It fits, with things to review: {n}. The first: {primera}.", None),
+    "choque_montado": ("falla", "Collision as assembled: {a} with {b}, {volumen} mm³ in common.", None),
+    "choque_al_girar": ("falla", "Collision when turning {junta}: {a} with {b} at {angulo}°. Free from {desde}° to "
+                        "{hasta}°.", None),
+    "no_se_puede_montar": ("falla", "It cannot be assembled in the declared order: at step {paso}, {motivo}.", None),
+    "holgura_insuficiente": ("falla", "Clearance {nombre} measures {medida} mm ({donde}) and its minimum is {minimo} "
+                             "mm.", None),
+    "zona_invadida": ("falla", "{cuerpo} takes up zone {zona} of {componente} ({para}): {volumen} mm³ {donde}.",
+                      "Move the part away from that zone, or open a window in the part. Do not remove the zone from "
+                      "the datasheet: it is what the component needs free."),
+    "union_desalineada": ("falla", "Screw {union} does not line up with its hole: {motivo}.", None),
+    "tornillo_no_sujeta": ("falla", "Screw {union} does not hold {pieza}: {motivo}.", None),
+    "tornillo_no_cabe": ("falla", "Screw {union} ({designacion}) does not fit: {motivo}.", None),
+    "montaje_sin_declarar": ("no_evaluable", "No collisions as assembled or when turning, but the assembly does not "
+                             "declare how it is put together.",
+                             "Add `montaje` to the assembly: one step for each body and each group of screws, with "
+                             "its direction and its travel."),
+    "ficha_incompleta": ("no_evaluable", "The datasheet of {componente} is missing a value this command needs: "
+                         "{dato}.",
+                         "Fill in that value in the datasheet with its source, or measure it on the component and "
+                         "note it down as “medido”."),
+    "malla_no_evaluable": ("no_evaluable", "The mesh engine could not measure {cuerpos} while checking {paso}: "
+                           "{motivo}.",
+                           "Run `medir` on the STL parts it names: if any of them is not a solid, fix it; if they "
+                           "all are, it is a fault of TALOS with that geometry: keep this receipt and report it. "
+                           "What was measured before that step is in `datos`."),
+    "conjunto_invalido": ("rechazado", "The assembly is not valid: {motivo}.",
+                          "An assembly that follows `talos-conjunto/1`, with unique identifiers and references to "
+                          "bodies that exist."),
+    "referencia_sin_entrada": ("rechazado", "The assembly names {ruta} and that file has not come in as an input.",
+                               "Pass that file in `solidos`, `fichas` or the argument it belongs to, with the same "
+                               "path the assembly uses."),
+    "solido_ilegible": ("rechazado", "The solid {ruta} cannot be read: {motivo}.",
+                        "A STEP with a single closed solid per part; `medir` says whether it is one."),
+    "ficha_invalida": ("rechazado", "The datasheet {ruta} is not valid: {motivo}.",
+                       "A datasheet that follows `talos-ficha/1`."),
 }
 
 # Cuál gana cuando aplican varios: los rechazos en el orden en que se leen, la ficha incompleta (para antes de medir),

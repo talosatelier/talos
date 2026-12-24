@@ -35,10 +35,10 @@ pub fn comprobar_que_si_funcionaria(error: &Value) {
         .unwrap()
         .iter()
         .find(|c| c["codigo"] == error["codigo"] && c["veredicto"] == "error")
-        .unwrap_or_else(|| panic!("código de error fuera de codigos.json: {error}"));
+        .unwrap_or_else(|| panic!("error code that is not in codigos.json: {error}"));
     assert_eq!(
         error["que_si_funcionaria"], entrada["que_si_funcionaria"],
-        "que_si_funcionaria de {} no es el de codigos.json",
+        "que_si_funcionaria of {} is not the one in codigos.json",
         error["codigo"]
     );
 }
@@ -137,7 +137,7 @@ impl Banco {
         let out = self
             .orden(args)
             .output()
-            .expect("no arranca el binario talos");
+            .expect("the talos binary does not start");
         salida_de(args, out, inicio.elapsed())
     }
 
@@ -153,12 +153,12 @@ pub fn salida_con_limite(mut c: Command, maximo: Duration) -> Salida {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("no arranca el binario talos");
+        .expect("the talos binary does not start");
     while hijo.try_wait().unwrap().is_none() {
         if inicio.elapsed() > maximo {
             let _ = hijo.kill();
             let _ = hijo.wait();
-            panic!("la orden no acabó en {maximo:?}: se colgó");
+            panic!("the command did not finish in {maximo:?}: it hung");
         }
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -171,15 +171,15 @@ fn salida_de(args: &[&str], out: std::process::Output, duracion: Duration) -> Sa
         let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
         assert!(
             !stderr.contains("panicked"),
-            "talos {args:?} entró en pánico: {stderr}"
+            "talos {args:?} panicked: {stderr}"
         );
         let json: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
             panic!(
-                "talos {args:?} no sacó un JSON por stdout ({e}): {:?} / {stderr}",
+                "talos {args:?} did not print a JSON to stdout ({e}): {:?} / {stderr}",
                 String::from_utf8_lossy(&out.stdout)
             )
         });
-        let codigo = out.status.code().expect("talos murió por una señal");
+        let codigo = out.status.code().expect("talos was killed by a signal");
         // Todo lo que imprime el binario cumple su contrato (contracts/nucleo/).
         if json["formato"] == "talos-estado/1" {
             validar_con("contracts/nucleo/estado.schema.json", &json);
@@ -193,7 +193,7 @@ fn salida_de(args: &[&str], out: std::process::Output, duracion: Duration) -> Sa
         } else if json["formato"] == "talos-etapas/1" {
             validar_con("contracts/nucleo/etapas.schema.json", &json);
         } else {
-            panic!("talos {args:?} sacó un JSON sin formato conocido: {json}");
+            panic!("talos {args:?} printed a JSON without a known format: {json}");
         }
         Salida {
             codigo,
@@ -211,7 +211,7 @@ impl Banco {
         let s = self.talos(&["lanzar", p.to_str().unwrap()]);
         let id = s.json["id_trabajo"]
             .as_str()
-            .unwrap_or_else(|| panic!("lanzar sin id: {}", s.json))
+            .unwrap_or_else(|| panic!("lanzar without an id: {}", s.json))
             .to_string();
         (id, s)
     }
@@ -234,12 +234,12 @@ impl Banco {
             }
             assert_eq!(
                 s.codigo, 75,
-                "estado sin recibo debe salir con 75: {}",
+                "estado without a receipt must exit with 75: {}",
                 s.json
             );
             assert!(
                 inicio.elapsed() < maximo,
-                "el trabajo {id} no acabó en {maximo:?}: {}",
+                "job {id} did not finish in {maximo:?}: {}",
                 s.json
             );
         }
@@ -272,7 +272,7 @@ impl Banco {
             }
             assert!(
                 inicio.elapsed() < maximo,
-                "estado.json de {id} no llegó a la condición en {maximo:?}"
+                "estado.json of {id} did not reach the condition in {maximo:?}"
             );
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -329,7 +329,7 @@ pub fn esperar_cierre(b: &Banco, id: &str) {
     if let Some(pid) = e["pid_supervisor"].as_i64() {
         assert!(
             esperar_muerte(pid as i32, Duration::from_secs(10)),
-            "el supervisor {pid} no salió"
+            "supervisor {pid} did not exit"
         );
     }
 }
@@ -366,7 +366,7 @@ pub fn esperar_fichero(ruta: &Path, maximo: Duration) -> String {
         }
         assert!(
             inicio.elapsed() < maximo,
-            "{} no apareció en {maximo:?}",
+            "{} did not appear in {maximo:?}",
             ruta.display()
         );
         std::thread::sleep(Duration::from_millis(20));
@@ -376,7 +376,7 @@ pub fn esperar_fichero(ruta: &Path, maximo: Duration) -> String {
 pub fn matar(pid: i32, senal: i32) {
     // SAFETY: `kill` no toca memoria.
     let r = unsafe { libc::kill(pid, senal) };
-    assert_eq!(r, 0, "no se pudo mandar la señal {senal} a {pid}");
+    assert_eq!(r, 0, "signal {senal} could not be sent to {pid}");
 }
 
 const ESPACIO_PROPIO: [&str; 3] = ["-m", "--map-current-user", "--keep-caps"];
@@ -404,7 +404,7 @@ fn no_deja_espacio_propio() -> Option<String> {
     let restringe = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
     let quien = match std::fs::read_to_string(restringe) {
         Ok(v) if v.trim() == "1" => {
-            "; lo restringe AppArmor, como viene Ubuntu 24.04 (kernel.apparmor_restrict_unprivileged_userns = 1)"
+            "; AppArmor restricts it, as Ubuntu 24.04 comes (kernel.apparmor_restrict_unprivileged_userns = 1)"
         }
         _ => "",
     };
@@ -419,14 +419,14 @@ fn no_deja_espacio_propio() -> Option<String> {
 pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     if let Some(motivo) = no_deja_espacio_propio() {
         let texto = format!(
-            "PRUEBA DE DISCO LLENO NO HECHA ({}): este sistema no deja crear un espacio de nombres de usuario, que es como \
-             monta sin sudo un disco pequeño (unshare {}): {motivo}",
+            "FULL DISK TEST NOT DONE ({}): this system does not let a user namespace be created, which is how it mounts a \
+             small disk without sudo (unshare {}): {motivo}",
             std::thread::current().name().unwrap_or("?"),
             ESPACIO_PROPIO.join(" "),
         );
         assert!(
             std::env::var_os("CI").is_none_or(|v| v.is_empty()),
-            "{texto}. En el CI tiene que correr."
+            "{texto}. In the CI it has to run."
         );
         use std::io::Write;
         let _ = writeln!(std::io::stderr().lock(), "{texto}");
@@ -437,7 +437,7 @@ pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(&d).unwrap();
     std::fs::create_dir_all(&out).unwrap();
     let todo = format!(
-        "set -u\nmount -t tmpfs -o size={kib}k tmpfs \"$D\" || {{ echo 'mount: no se pudo montar el tmpfs' >&2; exit 90; }}\n\
+        "set -u\nmount -t tmpfs -o size={kib}k tmpfs \"$D\" || {{ echo 'mount: the tmpfs could not be mounted' >&2; exit 90; }}\n\
          export TALOS_ESTADO=\"$D/est\"\n{guion}\n"
     );
     let ruta = b.dir.join("guion.sh");
@@ -457,13 +457,13 @@ pub fn en_disco_pequeno(b: &Banco, kib: u32, guion: &str) -> Option<PathBuf> {
     let fallo = match &st {
         Ok(o) if o.status.success() => return Some(out),
         Ok(o) => format!(
-            "el guion salió con {:?}: {}",
+            "the script exited with {:?}: {}",
             o.status.code(),
             String::from_utf8_lossy(&o.stderr)
         ),
-        Err(e) => format!("no se pudo ejecutar unshare: {e}"),
+        Err(e) => format!("unshare could not be run: {e}"),
     };
-    panic!("prueba de disco lleno sin hacer: {fallo}");
+    panic!("full disk test not done: {fallo}");
 }
 
 /// Deja `contenido` como ejecutable (0755) en `ruta` sin que este proceso tenga nunca abierto un descriptor de
@@ -485,7 +485,7 @@ pub fn escribir_ejecutable(ruta: &Path, contenido: &str) {
         .unwrap();
     assert!(
         hijo.wait().unwrap().success(),
-        "no se pudo escribir {}",
+        "{} could not be written",
         ruta.display()
     );
 }
@@ -500,16 +500,16 @@ pub fn umbral(d: Duration) -> Duration {
         Ok(v) => match v.trim().parse::<f64>() {
             Ok(f) if f.is_finite() && f >= 1.0 => d.mul_f64(f),
             _ => panic!(
-                "TALOS_PRUEBAS_FACTOR_TIEMPO={v:?} no vale: tiene que ser un número ≥ 1 (sin la variable, 1)"
+                "TALOS_PRUEBAS_FACTOR_TIEMPO={v:?} is not valid: it has to be a number ≥ 1 (without the variable, 1)"
             ),
         },
-        Err(e) => panic!("TALOS_PRUEBAS_FACTOR_TIEMPO no se puede leer: {e}"),
+        Err(e) => panic!("TALOS_PRUEBAS_FACTOR_TIEMPO cannot be read: {e}"),
     }
 }
 
 pub fn leer_json(ruta: &Path) -> Value {
     let texto = std::fs::read_to_string(ruta)
-        .unwrap_or_else(|e| panic!("no se lee {}: {e}", ruta.display()));
+        .unwrap_or_else(|e| panic!("{} cannot be read: {e}", ruta.display()));
     serde_json::from_str(&texto)
-        .unwrap_or_else(|e| panic!("{} no es JSON ({e}): {texto}", ruta.display()))
+        .unwrap_or_else(|e| panic!("{} is not JSON ({e}): {texto}", ruta.display()))
 }

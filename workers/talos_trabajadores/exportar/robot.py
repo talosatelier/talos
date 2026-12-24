@@ -149,8 +149,8 @@ def dinamica_de(ficha: dict, componente: str) -> Dinamica | None:
         x = d.get(campo) if isinstance(d, dict) else None
         v[campo] = x.get("valor") if isinstance(x, dict) else None
         if not (K.numero(v[campo]) and v[campo] > 0):
-            raise Fallo("ficha_invalida", f"La ficha de {componente} trae `actuador.dinamica`, y en ella {campo} no es un número "
-                                          "mayor que cero. Complétala o quita el bloque entero.")
+            raise Fallo("ficha_invalida", f"The datasheet of {componente} has `actuador.dinamica`, and in it {campo} "
+                                          "is not a number greater than zero. Complete it or remove the whole block.")
     return Dinamica(v["inercia_rotor_kgm2"], v["rozamiento_seco_nm"],
                     v["kt_nm_a"] ** 2 / v["resistencia_ohm"] + v["rozamiento_viscoso_nms_rad"], v["error_a_par_maximo_grados"])
 

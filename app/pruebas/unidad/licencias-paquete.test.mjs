@@ -72,7 +72,7 @@ test('licencias-npm.mjs sale con 1 y dice cuál si un paquete no trae licencia, 
   enCarpeta({ 'dentro.json': '{"node_modules/.bin":[]}' }, (raiz) => {
     const r = spawnSync(process.execPath, [join(VENTANA, 'paquete', 'licencias-npm.mjs'), join(raiz, 'dentro.json'), join(raiz, 'salida.txt')], { encoding: 'utf8' })
     assert.equal(r.status, 1, r.stderr)
-    assert.match(r.stderr, /no se puede repartir: node_modules\/\.bin/)
+    assert.match(r.stderr, /it cannot be distributed: node_modules\/\.bin/)
     assert.throws(() => readFileSync(join(raiz, 'salida.txt')))
   })
 })
@@ -92,7 +92,7 @@ test('un crate de fuera sin licencia en su paquete, y sin leer en su repositorio
     const correr = () => spawnSync(process.execPath, [join(VENTANA, 'paquete', 'licencias-servicio.mjs'), nucleo, join(raiz, 'crates.txt'), 'programa'], { encoding: 'utf8' })
     const r = correr()
     assert.equal(r.status, 1, r.stderr)
-    assert.match(r.stderr, /no se puede repartir.*: sin 1\.0\.0 \(MIT; sin repositorio\)/)
+    assert.match(r.stderr, /it cannot be distributed.*: sin 1\.0\.0 \(MIT; no repository\)/)
     writeFileSync(join(raiz, 'sin', 'LICENSE'), 'licencia de sin')
     const b = correr()
     assert.equal(b.status, 0, b.stderr)

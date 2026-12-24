@@ -21,13 +21,13 @@ else:
     import _malla
     import hueco_0_38
 
-MOTIVO = ("probeta hueco_0_38: hueco uniforme de 0,38 mm que queda a mirar; aceptado a propósito para el caso "
+MOTIVO = ("test part hueco_0_38: a uniform 0.38 mm gap that is left to review; accepted on purpose for the case "
           "aceptados-cambian-el-id")
 HORA = datetime(2026, 11, 28, 12, 0, tzinfo=ZoneInfo("Europe/Madrid"))
 
 FICHA = {
     "nombre": "aceptados_uno",
-    "que_prueba": "Un fichero de aceptados con un aceptado de verdad: el hueco de 0,38 mm de hueco_0_38.",
+    "que_prueba": "A file of accepted findings with one real entry: the 0.38 mm gap of hueco_0_38.",
     "cotas": {"hueco_mm": hueco_0_38.HUECO, "aceptados": 1},
     "caso": "aceptados-cambian-el-id",
 }
@@ -43,7 +43,7 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
 
     carpeta = _malla.carpeta_de_salida(carpeta)
     if proyecto is None:
-        raise _malla.ErrorProbeta("hace falta --proyecto: el proyecto 3MF con el que se laminará el caso")
+        raise _malla.ErrorProbeta("--proyecto is required: the 3MF project the case will be sliced with")
     with tempfile.TemporaryDirectory(prefix="aceptados_uno_") as d:
         d = Path(d)
         (d / "stl").mkdir()
@@ -52,7 +52,7 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
         try:
             laminar_proyecto(Path(proyecto), tmf, d / "laminado", {}, stls, appimage=appimage, tiempo_max=600)
         except ErrorLaminado as e:
-            raise _malla.ErrorProbeta(f"no se pudo laminar hueco_0_38: {e}") from e
+            raise _malla.ErrorProbeta(f"hueco_0_38 could not be sliced: {e}") from e
         res = PU.mirar(tmf, stls, base=d, reloj=_reloj)
         rec = PU.guardar(res, d / "puerta", base=d, reloj=_reloj)
         c = res["comprobaciones"]["huecos"]
@@ -62,8 +62,8 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
         elif len(familias) == 1:
             ident = familias[0]["id"]
         else:
-            raise _malla.ErrorProbeta(f"hueco_0_38 da {len(grupos)} grupos y {len(familias)} familias de huecos: no "
-                                      "sé cuál aceptar")
+            raise _malla.ErrorProbeta(f"hueco_0_38 gives {len(grupos)} groups and {len(familias)} families of gaps: "
+                                      "it is not clear which one to accept")
         PU.aceptar(rec, ident, MOTIVO, d / "uno.json", base=d, reloj=_reloj)
         datos = (d / "uno.json").read_bytes()
     return [_auxiliares.escribir(carpeta, "uno.json", datos)]
@@ -71,5 +71,5 @@ def generar(carpeta: Path, proyecto: Path | None = None, appimage: Path | None =
 
 if __name__ == "__main__":
     sys.exit(_malla.principal("aceptados_uno", generar, FICHA, argumentos=(
-        ("--proyecto", Path, None, "proyecto 3MF con el que se lamina (el del caso)"),
-        ("--appimage", Path, None, "Bambu Studio (si no, la variable BAMBU_APPIMAGE)"))))
+        ("--proyecto", Path, None, "3MF project it is sliced with (the case's)"),
+        ("--appimage", Path, None, "Bambu Studio (if not given, the BAMBU_APPIMAGE variable)"))))

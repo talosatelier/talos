@@ -49,7 +49,7 @@ ls -A "$T" > "$OUT/final.ls"
         let nombres = std::fs::read_to_string(out.join(ls)).unwrap();
         assert!(
             !nombres.contains(".tmp-"),
-            "quedan temporales en {ls}: {nombres}"
+            "temporary files are left in {ls}: {nombres}"
         );
     }
 }
@@ -91,7 +91,7 @@ sleep 3
     assert_eq!(
         leer("supervisor"),
         "salio",
-        "el supervisor sigue esperando sitio"
+        "the supervisor is still waiting for room"
     );
     let lleno = leer_json(&out.join("lleno.json"));
     validar_con("contracts/nucleo/estado.schema.json", &lleno);
@@ -111,7 +111,7 @@ sleep 3
     let segundos = final_["contexto"]["segundos"].as_f64().unwrap();
     assert!(
         segundos >= 1.5 && segundos <= corrio_como_mucho,
-        "segundos {segundos}: el trabajador durmió 1,5 s y todo pasó en {corrio_como_mucho:.2} s"
+        "segundos {segundos}: the worker slept 1.5 s and everything happened in {corrio_como_mucho:.2} s"
     );
 }
 
@@ -151,7 +151,7 @@ rm -f "$D/relleno"
     assert_eq!(
         leer("orden"),
         "volvio",
-        "--hasta-acabar sigue esperando con el disco lleno"
+        "--hasta-acabar is still waiting with the disk full"
     );
     let v = leer_json(&out.join("orden.json"));
     validar_con("contracts/nucleo/estado.schema.json", &v);
@@ -160,5 +160,5 @@ rm -f "$D/relleno"
         ("75", Some("sin_espacio")),
         "{v}"
     );
-    assert!(v["mensaje"].as_str().unwrap().contains("lleno"), "{v}");
+    assert!(v["mensaje"].as_str().unwrap().contains("is full"), "{v}");
 }

@@ -25,14 +25,14 @@ The caller gives the arguments its `entrada` describes; the core validates them 
 launches the job (`contracts/README.md`, «From the declaration to the job request»).
 
 ```sh
-talos se-imprime argumentos.json                  # o `se_imprime`; `-` lee los argumentos de la entrada estándar
-talos se-imprime argumentos.json --esperar 30     # espera el recibo como mucho S segundos (0–30; por defecto 0)
-talos se-imprime argumentos.json --hasta-acabar   # espera hasta el recibo (para personas y pruebas)
-talos se-imprime argumentos.json --reintentar     # como «lanzar --reintentar» (D-021)
-talos explicar                                    # las órdenes que se pueden llamar aquí
-talos explicar se-imprime                         # lo que hace falta para llamarla: campos (cuáles son ficheros) y códigos
-talos explicar se-imprime --detalle codigos       # una parte entera: codigos, datos (los de su recibo) o codigos_nucleo
-talos etapas .                                    # qué etapa del proyecto toca (D-096); solo lee
+talos se-imprime argumentos.json                  # or `se_imprime`; `-` reads the arguments from standard input
+talos se-imprime argumentos.json --esperar 30     # waits for the receipt at most S seconds (0–30; default 0)
+talos se-imprime argumentos.json --hasta-acabar   # waits until the receipt (for people and tests)
+talos se-imprime argumentos.json --reintentar     # like `lanzar --reintentar` (D-021)
+talos explicar                                    # the commands that can be called here
+talos explicar se-imprime                         # what is needed to call it: fields (which are files) and codes
+talos explicar se-imprime --detalle codigos       # a whole part: codigos, datos (those of its receipt) or codigos_nucleo
+talos etapas .                                    # which stage of the project is next (D-096); it only reads
 ```
 
 (`se-imprime` or `se_imprime`; `-` reads the arguments from standard input. `--esperar S` waits for the receipt at most
@@ -82,7 +82,7 @@ what can be exported, and why not, is up to that program (`workers/README.md`, *
 its file, without `.json` (only plain letters, digits, `_` and `-`); one named like an option goes after `--`.
 
 - **What it says:** the phases, on standard error; on standard output, where it is, how to open it, the loads, the warnings
-  and that it is not a test. The line that opens it can be pasted in the project's folder and runs nothing from it.
+  and that it is not a check. The line that opens it can be pasted in the project's folder and runs nothing from it.
   With `--json`, the program's lines as they are, on standard output; if it leaves without saying how it ended, or was
   never launched, the last line is one with the same shape: `{"fallo": {"codigo", "texto"}}`. Characters that could move or
   paint the terminal, or turn a text around, come out as spaces; with `--json`, as `\uXXXX`.
@@ -139,15 +139,15 @@ exits with 0 even if stages are left pending; 3 if the folder cannot be read.
 
 ```sh
 cd core && cargo build              # target/debug/talos-mcp
-claude mcp add --scope user talos -e TALOS_EJECUTORES=/ruta/ejecutores.json -- /ruta/core/target/debug/talos-mcp \
-    --raiz /ruta/del/proyecto          # repetible; sin --raiz, la carpeta en la que arranca el servidor
+claude mcp add --scope user talos -e TALOS_EJECUTORES=/path/ejecutores.json -- /path/core/target/debug/talos-mcp \
+    --raiz /path/to/project          # repeatable; without --raiz, the folder the server starts in
 ```
 
-(`--raiz` can be repeated; without it, the folder the server starts in. `-e TALOS_ESTADO=/ruta/absoluta` if the default
+(`--raiz` can be repeated; without it, the folder the server starts in. `-e TALOS_ESTADO=/absolute/path` if the default
 does not suit; the same one the terminal uses, so that `talos estado` sees the jobs launched over MCP, but only without
 isolation: an isolated agent speaks only over MCP and the server's state folder stays outside what its isolation lets it
 write, D-037.) The binary, the state folder and what the executors run go outside the roots: with the example,
-`/ruta/core` cannot be inside `/ruta/del/proyecto`. With real Claude Code (2.1.332) a single short call was tested
+`/path/core` cannot be inside `/path/to/project`. With real Claude Code (2.1.332) a single short call was tested
 with `claude -p` (`core/AVANCE.md`): the model receives the JSON of `structuredContent`, not the text block. The long
 cases (more than 30 s, `estado`, SIGINT halfway) are only tested with the tests' MCP client.
 
@@ -265,11 +265,11 @@ released `cierre.lock` (D-181). It runs `pruebas/casos/operacion_falsa.json` (`c
 ## How it is used
 
 ```sh
-cd core && cargo build              # binario en core/target/debug/talos
-export TALOS_EJECUTORES=/ruta/ejecutores.json    # o --ejecutores <ruta> en `lanzar`
-talos lanzar peticion.json          # o `-` para leerla de la entrada estándar
-talos lanzar --reintentar peticion.json   # vuelve a ejecutarla si el núcleo la cerró con un código reintentable
-talos estado <id> --esperar 30      # S de 0 a 30; sin --esperar vuelve enseguida
+cd core && cargo build              # binary in core/target/debug/talos
+export TALOS_EJECUTORES=/path/ejecutores.json    # or --ejecutores <path> in `lanzar`
+talos lanzar peticion.json          # or `-` to read it from standard input
+talos lanzar --reintentar peticion.json   # runs it again if the core closed it with a retryable code
+talos estado <id> --esperar 30      # S from 0 to 30; without --esperar it returns at once
 talos cancelar <id>
 ```
 
@@ -290,7 +290,7 @@ nothing:
 
 ```json
 { "formato": "talos-ejecutores/1", "turnos": 2, "permitir_sin_tope": false,
-  "ordenes": { "operacion_falsa": { "version": "0.1.0", "argv": ["python3", "/ruta/operacion_falsa.py"],
+  "ordenes": { "operacion_falsa": { "version": "0.1.0", "argv": ["python3", "/path/operacion_falsa.py"],
                                     "memoria_max_mb": 512, "tiempo_max_s": 600 } } }
 ```
 

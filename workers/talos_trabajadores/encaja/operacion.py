@@ -54,7 +54,7 @@ from pathlib import Path
 import numpy as np
 
 from ..comun.ficha import PARTES, _motivo_de_forma, _solido_de_forma, colocar, leer_ficha, solidos_de_ficha
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from . import conjunto as K
 from . import peticion, recibo
 from .codigos import CODIGOS, PRECEDENCIA, Parada, mensaje
@@ -78,8 +78,8 @@ def _occt():
         from ..comun import solido
         from . import geometria
     except ImportError as e:
-        raise SinCadquery(f"falta cadquery ({e.name or e}): está en workers/pyproject.toml y "
-                          "workers/probar.sh monta el entorno") from e
+        raise SinCadquery(f"cadquery is missing ({e.name or e}): it is in workers/pyproject.toml and "
+                          "workers/probar.sh sets up the environment") from e
     return solido, geometria
 
 
@@ -138,53 +138,53 @@ def encaja(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) ->
     recibo (no deja nada en `salida`)."""
     avisa = progreso or (lambda etapa, de, texto: None)
     Path(salida).mkdir(parents=True, exist_ok=True)
-    avisa(1, ETAPAS, "validar la petición")
+    avisa(1, ETAPAS, "checking the request")
     pet = peticion.leer(trabajo, Path(carpeta_base))
     S, G = _occt()
     datos = {"choques": [], "holguras": [], "uniones": [], "barrido": [], "montaje": [], "a_mirar": [],
              "fuera_de_montaje": [], "zonas": []}
     from .malla import MallaRota
     try:
-        avisa(2, ETAPAS, "leer el conjunto, las fichas y los sólidos")
+        avisa(2, ETAPAS, "reading the assembly, the datasheets and the solids")
         m = _leer(S, G, pet)
     except Parada as p:
-        avisa(ETAPAS, ETAPAS, "componer el recibo")
+        avisa(ETAPAS, ETAPAS, "writing the receipt")
         return _recibo(trabajo, pet, p.codigo, p.valores, datos, None, None, completo=False)
     except MallaRota as e:             # al colocar una pieza en STL (sus cajas): no evaluable, como al medir
-        avisa(ETAPAS, ETAPAS, "componer el recibo")
-        paso, cuerpos = "las piezas en STL al colocarlas", " y ".join(e.cuerpos) or "una pieza en STL"
+        avisa(ETAPAS, ETAPAS, "writing the receipt")
+        paso, cuerpos = "the STL parts when they are placed", " and ".join(e.cuerpos) or "an STL part"
         return _recibo(trabajo, pet, "malla_no_evaluable", {"cuerpos": cuerpos, "paso": paso, "motivo": e.motivo},
                        datos, None, None, completo=False, parado=(paso, cuerpos))
     G = m.motor or G                   # con una pieza en STL, el motor de malla (malla.Mixto); si no, geometria
     paso = ""
     try:
-        avisa(3, ETAPAS, "choques en posición montada y tornillos")
-        paso = "los choques en posición montada"
+        avisa(3, ETAPAS, "collisions as assembled and screws")
+        paso = "the collisions as assembled"
         _montado(G, m, datos)
-        paso = "las uniones atornilladas"
+        paso = "the screw connections"
         _uniones(G, m, datos)
-        avisa(4, ETAPAS, "barrido de las juntas y holguras")
-        paso = "el barrido de las juntas"
+        avisa(4, ETAPAS, "sweep of the joints and clearances")
+        paso = "the sweep of the joints"
         en_barrido = _barrido(G, m, datos, pet.paso_grados)
-        paso = "las holguras"
+        paso = "the clearances"
         _holguras(G, m, datos, en_barrido)
-        paso = "las zonas de las fichas"
+        paso = "the zones of the datasheets"
         _zonas(G, m, datos, en_barrido)
-        avisa(5, ETAPAS, "montaje paso a paso")
-        paso = "el montaje paso a paso"
+        avisa(5, ETAPAS, "assembly step by step")
+        paso = "the assembly step by step"
         montaje_completo = _montaje(G, m, datos)
-        paso = "lo que queda a mirar"
+        paso = "what is left to review"
         _a_mirar(G, m, datos)
         _a_mirar_de_lo_medido(G, m, datos)
     except MallaRota as e:             # el motor de malla no pudo: no evaluable, con el cuerpo y el paso
         if m.motor is None:
             raise
-        avisa(6, ETAPAS, "componer el recibo")
+        avisa(6, ETAPAS, "writing the receipt")
         datos["motor_de_malla"] = m.motor.resumen(m.piezas_malla)
-        cuerpos = " y ".join(e.cuerpos) or "un cuerpo"
+        cuerpos = " and ".join(e.cuerpos) or "a body"
         return _recibo(trabajo, pet, "malla_no_evaluable", {"cuerpos": cuerpos, "paso": paso, "motivo": e.motivo},
                        datos, m, _medido(m, datos), completo=False, parado=(paso, cuerpos))
-    avisa(6, ETAPAS, "componer el recibo")
+    avisa(6, ETAPAS, "writing the receipt")
     codigo, valores = _codigo(m, datos, montaje_completo)
     if m.motor is not None:
         datos["motor_de_malla"] = m.motor.resumen(m.piezas_malla)
@@ -207,41 +207,41 @@ def _ficha_mal(ruta: str, motivo: str) -> Parada:
 def _dato(d, donde: str, ruta: str, tipo: str):
     """Un dato con procedencia ({valor, estado}) cuyo valor es None o de `tipo` (vec3, positivo, no_negativo)."""
     if not (isinstance(d, dict) and "valor" in d and isinstance(d.get("estado"), str)):
-        raise _ficha_mal(ruta, f"{donde} no es un dato con valor y estado")
+        raise _ficha_mal(ruta, f"{donde} is not a value with valor and estado")
     v = d["valor"]
     if v is None:
         return
     if tipo == "vec3" and not K.es_vec3(v):
-        raise _ficha_mal(ruta, f"{donde} no son tres números")
+        raise _ficha_mal(ruta, f"{donde} is not three numbers")
     if tipo == "positivo" and not (K.numero(v) and v > 0):
-        raise _ficha_mal(ruta, f"{donde} no es un número > 0")
+        raise _ficha_mal(ruta, f"{donde} is not a number greater than 0")
     if tipo == "no_negativo" and not (K.numero(v) and v >= 0):
-        raise _ficha_mal(ruta, f"{donde} no es un número ≥ 0")
+        raise _ficha_mal(ruta, f"{donde} is not a number ≥ 0")
 
 
 def _validar_ficha(f: dict, ruta: str):
     """Lo que usa encaja de la ficha, además de las formas que ya mira `leer_ficha`: fijaciones y actuador."""
     if f.get("tipo") not in ("actuador", "pasivo"):
-        raise _ficha_mal(ruta, f"tipo «{f.get('tipo')!s:.40}» no es actuador ni pasivo")
+        raise _ficha_mal(ruta, f"tipo “{f.get('tipo')!s:.40}” is neither actuador nor pasivo")
     fijaciones = f.get("fijaciones")
     if not isinstance(fijaciones, list):
-        raise _ficha_mal(ruta, "no trae fijaciones (una lista, que puede estar vacía)")
+        raise _ficha_mal(ruta, "it has no fijaciones (a list, which may be empty)")
     vistas = set()
     for i, x in enumerate(fijaciones):
         d = f"fijaciones[{i}]"
         if not (isinstance(x, dict) and isinstance(x.get("id"), str)):
-            raise _ficha_mal(ruta, f"{d} no es una fijación con id")
+            raise _ficha_mal(ruta, f"{d} is not a fixing with an id")
         if x["id"] in vistas:
-            raise _ficha_mal(ruta, f"la fijación {x['id']} está repetida")
+            raise _ficha_mal(ruta, f"fixing {x['id']} is repeated")
         vistas.add(x["id"])
         if x.get("en") not in PARTES:
-            raise _ficha_mal(ruta, f"{d}.en «{x.get('en')!s:.40}» no es {', '.join(PARTES)}")
+            raise _ficha_mal(ruta, f"{d}.en “{x.get('en')!s:.40}” is not one of {', '.join(PARTES)}")
         _dato(x.get("posicion_mm"), f"{d}.posicion_mm", ruta, "vec3")
         if not K.es_vec3(x.get("eje")) or not any(x["eje"]):
-            raise _ficha_mal(ruta, f"{d}.eje no son tres números o es nulo")
+            raise _ficha_mal(ruta, f"{d}.eje is not three numbers, or is the zero vector")
         rosca = x.get("rosca")
         if not isinstance(rosca, dict):
-            raise _ficha_mal(ruta, f"{d}.rosca no es un objeto")
+            raise _ficha_mal(ruta, f"{d}.rosca is not an object")
         _dato(rosca.get("profundidad_util_mm"), f"{d}.rosca.profundidad_util_mm", ruta, "positivo")
         if "tramo_libre_mm" in rosca:
             _dato(rosca["tramo_libre_mm"], f"{d}.rosca.tramo_libre_mm", ruta, "no_negativo")
@@ -252,10 +252,10 @@ def _validar_ficha(f: dict, ruta: str):
         a = f.get("actuador")
         eje = a.get("eje") if isinstance(a, dict) else None
         if not isinstance(eje, dict):
-            raise _ficha_mal(ruta, "es un actuador y no trae actuador.eje")
+            raise _ficha_mal(ruta, "it is an actuator and has no actuador.eje")
         _dato(eje.get("punto_mm"), "actuador.eje.punto_mm", ruta, "vec3")
         if not K.es_vec3(eje.get("direccion")) or not any(eje["direccion"]):
-            raise _ficha_mal(ruta, "actuador.eje.direccion no son tres números o es nula")
+            raise _ficha_mal(ruta, "actuador.eje.direccion is not three numbers, or is the zero vector")
 
 
 def _validar_zonas(f: dict, ruta: str):
@@ -264,27 +264,27 @@ def _validar_zonas(f: dict, ruta: str):
         return
     zonas = f["zonas"]
     if not isinstance(zonas, list):
-        raise _ficha_mal(ruta, "zonas no es una lista")
+        raise _ficha_mal(ruta, "zonas is not a list")
     vistas = set()
     for i, z in enumerate(zonas):
         d = f"zonas[{i}]"
         if not (isinstance(z, dict) and isinstance(z.get("id"), str) and K.ID.match(z["id"])):
-            raise _ficha_mal(ruta, f"{d} no es una zona con id")
+            raise _ficha_mal(ruta, f"{d} is not a zone with an id")
         if z["id"] in vistas:
-            raise _ficha_mal(ruta, f"la zona {z['id']} está repetida")
+            raise _ficha_mal(ruta, f"zone {z['id']} is repeated")
         vistas.add(z["id"])
         if z.get("tipo") not in TIPOS_DE_ZONA:
-            raise _ficha_mal(ruta, f"{d}.tipo «{z.get('tipo')!s:.40}» no es {', '.join(TIPOS_DE_ZONA)}")
+            raise _ficha_mal(ruta, f"{d}.tipo “{z.get('tipo')!s:.40}” is not one of {', '.join(TIPOS_DE_ZONA)}")
         if z.get("parte") not in PARTES:
-            raise _ficha_mal(ruta, f"{d}.parte «{z.get('parte')!s:.40}» no es {', '.join(PARTES)}")
+            raise _ficha_mal(ruta, f"{d}.parte “{z.get('parte')!s:.40}” is not one of {', '.join(PARTES)}")
         forma = z.get("forma")
         motivo = _motivo_de_forma({**forma, "parte": z["parte"]} if isinstance(forma, dict) else forma, f"{d}.forma")
         if motivo:
             raise _ficha_mal(ruta, motivo)
         if not (isinstance(z.get("para"), str) and z["para"]):
-            raise _ficha_mal(ruta, f"{d}.para no dice qué necesita ese sitio")
+            raise _ficha_mal(ruta, f"{d}.para does not say what that place needs")
         if z.get("estado") not in ESTADOS_DE_ZONA:
-            raise _ficha_mal(ruta, f"{d}.estado «{z.get('estado')!s:.40}» no es {', '.join(ESTADOS_DE_ZONA)}")
+            raise _ficha_mal(ruta, f"{d}.estado “{z.get('estado')!s:.40}” is not one of {', '.join(ESTADOS_DE_ZONA)}")
 
 
 def _fijacion(fichas: dict, u: dict) -> dict:
@@ -301,8 +301,8 @@ def _nodo(c: dict, fichas: dict, x: str, u: dict | None = None) -> str:
     return f"{x}.cuerpo"
 
 
-DE_PARTE = {"cuerpo": "del cuerpo", "salida": "de la salida", "apoyo": "del apoyo"}
-A_PARTE = {"cuerpo": "al cuerpo", "salida": "a la salida", "apoyo": "al apoyo"}
+DE_PARTE = {"cuerpo": "of the body", "salida": "of the output", "apoyo": "of the idler (`apoyo`)"}
+A_PARTE = {"cuerpo": "to the body", "salida": "to the output", "apoyo": "to the idler (`apoyo`)"}
 
 
 def _coherencia(c: dict, fichas: dict, actuadores: dict):
@@ -356,24 +356,26 @@ def _coherencia(c: dict, fichas: dict, actuadores: dict):
         u, x, con_fijacion, parte, mal = falla
         con_el_otro = primera_mal(otro)
         if con_fijacion:
-            une = f"une {x} a la fijación {u['fijacion']} {DE_PARTE[parte]} de {comp}"
+            une = f"joins {x} to fixing {u['fijacion']} {DE_PARTE[parte]} of {comp}"
         else:
-            une = (f"une {x} {A_PARTE[parte]} de {comp} (no nombra `fijacion`, y una unión sin `fijacion` se toma por "
-                   "el cuerpo)")
-        texto = (f"la junta {j['id']} no mueve nada: la unión {u['id']} {une}, y {x} va con el {mal} de la junta "
-                 f"({j[mal]}). Con `actuador_cuerpo_en: {cuerpo_en}`"
-                 f"{'' if 'actuador_cuerpo_en' in j else ' (el de serie)'} el cuerpo de {comp} va con el {cuerpo_en} "
-                 f"({j[cuerpo_en]}) y su salida y su apoyo con el {otro} ({j[otro]})")
+            une = (f"joins {x} {A_PARTE[parte]} of {comp} (it does not name `fijacion`, and a connection without "
+                   "`fijacion` is taken to be on the body)")
+        texto = (f"joint {j['id']} moves nothing: connection {u['id']} {une}, and {x} goes with the `{mal}` of the "
+                 f"joint ({j[mal]}). With `actuador_cuerpo_en: "
+                 f"{cuerpo_en}`{'' if 'actuador_cuerpo_en' in j else ' (the default)'} the body of {comp} goes with "
+                 f"the `{cuerpo_en}` ({j[cuerpo_en]}), and its output and its idler (`apoyo`) with the `{otro}` "
+                 f"({j[otro]})")
         if not con_fijacion:
-            texto += (f"; si {u['id']} agarra la salida o el apoyo de {comp}, declara su `fijacion` (la de la ficha "
-                      f"de {comp})")
+            texto += (f"; if {u['id']} grips the output or the idler of {comp}, declare its `fijacion` (the "
+                      f"one in the datasheet of {comp})")
         if con_el_otro is None:
-            texto += f"; si el cuerpo va atornillado al {otro}, es `actuador_cuerpo_en: {otro}`"
+            texto += f"; if the body is screwed to the `{otro}`, it is `actuador_cuerpo_en: {otro}`"
         else:
             u2, x2, f2, p2, _ = con_el_otro
-            texto += (f"; cambiar el campo a `{otro}` no lo arregla: entonces no cuadra la unión {u2['id']}, que une "
-                      f"{x2} " + (f"a la fijación {u2['fijacion']} {DE_PARTE[p2]} de {comp}" if f2 else
-                                  f"{A_PARTE[p2]} de {comp} sin `fijacion`"))
+            texto += (f"; changing the field to `{otro}` does not fix it: then the one that does not match is "
+                      f"connection {u2['id']}, which joins {x2} "
+                      + (f"to fixing {u2['fijacion']} {DE_PARTE[p2]} of {comp}" if f2 else
+                         f"{A_PARTE[p2]} of {comp} without `fijacion`"))
         raise K.mal(texto)
 
 
@@ -426,8 +428,8 @@ def _grupos(c: dict, fichas: dict) -> tuple:
             vistos.add(g)
             pila.extend(aristas.get(g, ()))
         if de in vistos:
-            raise K.mal(f"la junta {j['id']} no mueve nada: {j['hijo']} queda unido a {j['padre']} (por uniones o por "
-                        "otra junta)")
+            raise K.mal(f"joint {j['id']} moves nothing: {j['hijo']} is left joined to {j['padre']} (by connections or "
+                        "by another joint)")
         moviles[j["id"]] = {n for n, g in raices.items() if g in vistos}
     return raices, moviles
 
@@ -439,7 +441,7 @@ def _con_fichas(G, c: dict, fichas: dict, rutas: dict):
         if "fijacion" in u:
             comp = u["une"][-1]
             if u["fijacion"] not in {x["id"] for x in fichas[comp]["fijaciones"]}:
-                raise K.mal(f"la fijación {u['fijacion']} de la unión {u['id']} no está en la ficha de {comp} "
+                raise K.mal(f"fixing {u['fijacion']} of connection {u['id']} is not in the datasheet of {comp} "
                             f"({rutas[comp]})")
     colocacion = {p["id"]: p["colocacion"] for p in c.get("componentes", [])}
     for j in c.get("juntas", []):
@@ -447,7 +449,8 @@ def _con_fichas(G, c: dict, fichas: dict, rutas: dict):
             continue
         a = j["actuador"]
         if fichas[a]["tipo"] != "actuador":
-            raise K.mal(f"el actuador {a} de la junta {j['id']} no es un actuador según su ficha ({rutas[a]})")
+            raise K.mal(f"the actuator {a} of joint {j['id']} is not an actuator according to its datasheet "
+                        f"({rutas[a]})")
         eje = fichas[a]["actuador"]["eje"]
         if eje["punto_mm"]["valor"] is None:
             continue
@@ -455,8 +458,8 @@ def _con_fichas(G, c: dict, fichas: dict, rutas: dict):
         d = G.unitario(G.vector_colocado(colocacion[a], eje["direccion"]))
         desvio = max(G.distancia_a_recta(q, j["eje"]["punto_mm"], j["eje"]["direccion"]) for q in (p, p + 10 * d))
         if desvio > recibo.DESVIO_MAX + EPS:
-            raise K.mal(f"la junta {j['id']} no gira por el eje de su actuador {a}: {_num(desvio)} mm de desvío a "
-                        "10 mm de su punto")
+            raise K.mal(f"joint {j['id']} does not turn about the axis of its actuator {a}: it is {_num(desvio)} mm "
+                        "off at 10 mm from its point")
 
 
 def _incompleta(c: dict, fichas: dict):
@@ -468,20 +471,20 @@ def _incompleta(c: dict, fichas: dict):
             continue
         comp, f = u["une"][-1], _fijacion(fichas, u)
         if f["posicion_mm"]["valor"] is None:
-            falta(comp, f"la posición de la fijación {f['id']}", f["posicion_mm"])
+            falta(comp, f"the position of fixing {f['id']}", f["posicion_mm"])
         rosca = f["rosca"]
         if rosca["profundidad_util_mm"]["valor"] is None:
-            falta(comp, f"la profundidad útil de la fijación {f['id']}", rosca["profundidad_util_mm"])
+            falta(comp, f"the usable depth of fixing {f['id']}", rosca["profundidad_util_mm"])
         if "tramo_libre_mm" in rosca and rosca["tramo_libre_mm"]["valor"] is None:
-            falta(comp, f"el tramo libre de la fijación {f['id']}", rosca["tramo_libre_mm"])
+            falta(comp, f"the free stretch of fixing {f['id']}", rosca["tramo_libre_mm"])
         des = rosca.get("designacion")
         if isinstance(des, dict) and des.get("valor") is None:
-            falta(comp, f"la designación de la rosca de la fijación {f['id']}", {"estado": des.get("estado", "sin estado")})
+            falta(comp, f"the thread designation of fixing {f['id']}", {"estado": des.get("estado", "no estado")})
     for j in c.get("juntas", []):
         if "actuador" in j:
             punto = fichas[j["actuador"]]["actuador"]["eje"]["punto_mm"]
             if punto["valor"] is None:
-                falta(j["actuador"], "el punto del eje del actuador", punto)
+                falta(j["actuador"], "the point of the actuator's axis", punto)
 
 
 def _leer(S, G, pet) -> Modelo:
@@ -540,7 +543,7 @@ def _leer_pieza(S, entrada, ruta: str) -> tuple:
 
 def _ilegible(p: Parada, ruta: str) -> Parada:
     if p.codigo == "varios_solidos":
-        return Parada("solido_ilegible", ruta=ruta, motivo=f"trae {p.valores['n']} sólidos y una pieza es uno solo")
+        return Parada("solido_ilegible", ruta=ruta, motivo=f"it has {p.valores['n']} solids and a part is a single one")
     return Parada("solido_ilegible", ruta=ruta, motivo=p.valores.get("motivo", p.codigo))
 
 
@@ -582,7 +585,7 @@ def _modelo(G, c, fichas, formas, raices, moviles) -> Modelo:
         m.cuerpos[u["id"]] = Cuerpo(u["id"], u["id"], "tornillo", entero, G.caja(entero), cabeza, vastago)
         m.tornillos[u["id"]] = (d, largo, np.asarray(u["posicion_mm"], dtype=float), eje)
         m.cabezas[u["id"]] = (tipo, cd, ch)
-        for x, nombre in ((entero, u["id"]), (cabeza, f"{u['id']} (cabeza)"), (vastago, f"{u['id']} (vástago)")):
+        for x, nombre in ((entero, u["id"]), (cabeza, f"{u['id']} (head)"), (vastago, f"{u['id']} (shank)")):
             if x is not None:
                 nombrar(x, nombre)
     m.moviles = {j: {n for n in nodos if n in m.cuerpos} for j, nodos in moviles.items()}
@@ -590,7 +593,7 @@ def _modelo(G, c, fichas, formas, raices, moviles) -> Modelo:
         for z in fichas[comp["id"]].get("zonas", []):
             f = colocar(_solido_de_forma(z["forma"]), comp["colocacion"])
             m.zonas.append(Zona(comp["id"], z, f"{comp['id']}.{z['parte']}", f, G.caja(f)))
-            nombrar(f, f"zona {z['id']} de {comp['id']}")
+            nombrar(f, f"zone {z['id']} of {comp['id']}")
     return m
 
 
@@ -734,13 +737,13 @@ def _uniones(G, m: Modelo, datos: dict):
             prof = rosca["profundidad_util_mm"]["valor"]
             motivo = None
             if entra <= EPS:
-                motivo = f"no entra en {comp}: se queda a {_num(G.r(-entra))} mm de su cara"
+                motivo = f"it does not go into {comp}: it stays {_num(G.r(-entra))} mm short of its face"
             elif entra <= tramo + EPS:
-                motivo = (f"entra {_num(G.r(entra))} mm en {comp} y no pasa de los {_num(tramo)} mm de tramo libre: no "
-                          "llega a donde agarra")
+                motivo = (f"it goes {_num(G.r(entra))} mm into {comp} and does not get past the {_num(tramo)} mm of "
+                          "free stretch: it does not reach where it grips")
             elif entra > tramo + prof + EPS:
-                motivo = (f"entra {_num(G.r(entra))} mm en {comp} y caben {_num(G.r(tramo + prof))} mm"
-                          + (f" ({_num(tramo)} de tramo libre y {_num(prof)} de rosca)" if tramo else ""))
+                motivo = (f"it goes {_num(G.r(entra))} mm into {comp} and {_num(G.r(tramo + prof))} mm fit"
+                          + (f" ({_num(tramo)} of free stretch and {_num(prof)} of thread)" if tramo else ""))
             fila["largo"] = {"largo_mm": largo, "atraviesa_mm": G.r(atraviesa), "entra_mm": G.r(entra),
                              "tramo_libre_mm": tramo, "profundidad_util_mm": prof, "cabe": motivo is None,
                              "motivo": motivo}
@@ -748,12 +751,11 @@ def _uniones(G, m: Modelo, datos: dict):
             metricas = _metricas(texto)
             cabe, motivo = True, None
             if rosca.get("tipo") == "paso" and u["tornillo"]["rosca_en"] != "tuerca":
-                cabe, motivo = False, (f"la fijación {f['id']} de {comp} es un agujero de paso, sin rosca: hace falta "
-                                       "tuerca")
+                cabe, motivo = False, (f"fixing {f['id']} of {comp} is a clearance hole, without a thread: it needs a "
+                                       "nut")
             elif metricas and not any(abs(x - d) <= EPS for x in metricas):
-                cabe, motivo = False, (f"la fijación {f['id']} de {comp} es de "
-                                       f"{' o '.join(f'M{_num(x)}' for x in metricas)} (la ficha dice «{texto}») y el "
-                                       f"tornillo es M{_num(d)}")
+                cabe, motivo = False, (f"fixing {f['id']} of {comp} is {' or '.join(f'M{_num(x)}' for x in metricas)} "
+                                       f"(the datasheet says “{texto}”) and the screw is M{_num(d)}")
             fila["rosca"] = {"ficha": texto, "tipo": rosca.get("tipo"), "metrica_ficha": metricas[0] if metricas else None,
                              "metricas_ficha": metricas, "metrica_tornillo": d, "sin_metrica": not metricas,
                              "cabe": cabe, "motivo": motivo}
@@ -844,33 +846,33 @@ def _largo_sin_fijacion(G, m: Modelo, ident: str) -> dict:
     fila = {"largo_mm": largo, "rosca_en": rosca_en, "pieza": ultima, "atraviesa_mm": None, "cabe": True,
             "motivo": None}
     if ultima in m.fichas:                 # un componente sin fijación: su envolvente no dice dónde rosca
-        fila.update(cabe=None, motivo=None, sin_medir=f"{ultima} es un componente comprado y la unión no nombra su "
-                                                      "fijación: no se sabe dónde rosca")
+        fila.update(cabe=None, motivo=None, sin_medir=f"{ultima} is a bought component and the connection does not "
+                                                      "name its fixing: it is not known where it threads in")
         return fila
     _, tramo, _ = _perfil(G, m, ident, ultima)
     if rosca_en == "tuerca":
         tuerca = G.r(recibo.TUERCA_ALTO * d)
         fila["tuerca_alto_mm"], fila["hace_falta_mm"] = tuerca, None
         if tramo is None:
-            fila.update(cabe=False, motivo=f"su eje no pasa por {ultima}")
+            fila.update(cabe=False, motivo=f"its axis does not go through {ultima}")
             return fila
         grueso = tramo[1]
         falta = G.r(grueso + tuerca)
         fila.update(atraviesa_mm=G.r(grueso), hace_falta_mm=falta)
         if largo < falta - EPS:
-            fila.update(cabe=False, motivo=f"atraviesa {_num(G.r(grueso))} mm y con la tuerca supuesta "
-                                           f"({_num(tuerca)} mm) hacen falta {_num(falta)} mm")
+            fila.update(cabe=False, motivo=f"it goes through {_num(G.r(grueso))} mm and with the assumed nut "
+                                           f"({_num(tuerca)} mm) it needs {_num(falta)} mm")
         return fila
     fila.update(agarre_mm=None, asoma_mm=None)
     if tramo is None:
-        fila.update(cabe=False, motivo=f"no llega a {ultima}: su eje no pasa por ella")
+        fila.update(cabe=False, motivo=f"it does not reach {ultima}: its axis does not go through it")
         return fila
     entrada, salida = tramo
     agarre = G.r(min(largo, salida) - entrada)
     asoma = G.r(largo - salida) if largo > salida + EPS else 0.0
     fila.update(atraviesa_mm=G.r(entrada), agarre_mm=agarre, salida_mm=G.r(salida), asoma_mm=asoma)
     if agarre <= EPS:
-        fila.update(cabe=False, motivo=f"no llega a {ultima}: le faltan {_num(G.r(entrada - largo))} mm")
+        fila.update(cabe=False, motivo=f"it does not reach {ultima}: it is {_num(G.r(entrada - largo))} mm short")
     return fila
 
 
@@ -952,19 +954,19 @@ def _sujeta(G, m: Modelo, ident: str, fila: dict):
     for h in fila["agujeros"]:
         motivo = None
         if h["por_dentro"] is False:
-            motivo = f"no pasa por ella: el eje queda a {_num(h['eje_a_mm'])} mm"
+            motivo = f"it does not go through it: the axis is {_num(h['eje_a_mm'])} mm away"
         elif h["por_dentro"] and h["pieza"] == primera and cd is not None:
             if h["abierto"] and h["ancho_mm"] >= cd - EPS:
-                motivo = f"la cabeza (Ø{_num(G.r(cd))}) se cuela por su ranura abierta de {_num(h['ancho_mm'])} mm"
+                motivo = f"the head (Ø{_num(G.r(cd))}) slips through its open slot of {_num(h['ancho_mm'])} mm"
             elif not h["abierto"] and h["agujero_d_mm"] >= cd - EPS:
-                motivo = f"la cabeza (Ø{_num(G.r(cd))}) se cuela por su agujero de Ø{_num(h['agujero_d_mm'])}"
+                motivo = f"the head (Ø{_num(G.r(cd))}) slips through its hole of Ø{_num(h['agujero_d_mm'])}"
             elif cab["a_la_pieza_mm"] - inc > recibo.ASIENTO_MAX + EPS:
-                motivo = f"la cabeza queda a {_num(cab['a_la_pieza_mm'])} mm de ella: no apoya"
+                motivo = f"the head is {_num(cab['a_la_pieza_mm'])} mm from it: it does not rest on it"
             elif cab["a_la_pieza_mm"] + inc > recibo.ASIENTO_MAX + EPS:
                 fila["sujeta"], fila["no_sujeta"] = None, {
                     "pieza": h["pieza"],
-                    "motivo": f"la cabeza queda a {_num(cab['a_la_pieza_mm'])} mm de ella con la malla teselada (± "
-                              f"{_num(inc)} mm): no se puede decidir si apoya (a no más de "
+                    "motivo": f"the head is {_num(cab['a_la_pieza_mm'])} mm from it with the tessellated mesh (± "
+                              f"{_num(inc)} mm): it cannot be decided whether it rests on it (at no more than "
                               f"{_num(recibo.ASIENTO_MAX)} mm)"}
         if motivo:
             fila["sujeta"], fila["no_sujeta"] = False, {"pieza": h["pieza"], "motivo": motivo}
@@ -1004,39 +1006,39 @@ def _componentes(G, m: Modelo, ident: str, largo_: dict) -> dict:
         if ultimo and "fijacion" not in u:
             falta = falta or {"pieza": x, "motivo": largo_["sin_medir"]}
         if k > 0 and any(estorba):
-            cabeza = (f"una parte suya ocupa el sitio de la cabeza: sube {_num(estorba[0])} mm por encima de su cara"
-                      if estorba[0] else f"una parte suya pisa la cabeza {_num(estorba[1])} mm")
+            cabeza = (f"a part of it takes up the place of the head: it rises {_num(estorba[0])} mm above its face"
+                      if estorba[0] else f"a part of it cuts {_num(estorba[1])} mm into the head")
         sin_asiento = k == 0 and (cd is None or cabeza != APOYA)
         if not (agujero or sin_asiento or any(estorba)):
             continue
         motivo = "; ".join(t for t in (agujero, cabeza) if t)
         if any(estorba):
-            motivo += ", y tampoco se sabe si entra hasta ahí"
+            motivo += ", and it is not known either whether it goes in that far"
         falta = falta or {"pieza": x, "motivo": motivo}
-        nombre = "la cabeza" + ("" if cd is None else f" (Ø{_num(G.r(cd))} mm)")
-        que = [f"que el M{_num(d)} pase"] if agujero else []
+        nombre = "the head" + ("" if cd is None else f" (Ø{_num(G.r(cd))} mm)")
+        que = [f"that the M{_num(d)} passes"] if agujero else []
         if any(estorba):
-            que.append(f"que {nombre} tenga sitio")
+            que.append(f"that {nombre} has room")
         elif sin_asiento:
-            que.append(f"que {nombre} asiente")
+            que.append(f"that {nombre} seats")
         elif k == 0:
-            que.append(f"que {nombre} no se cuele")
-        declarar = "su ficha, con su diámetro medido (una fijación con rosca de tipo «paso»)"
-        quitar = [f"declarando ese agujero en {declarar}"] if agujero else []
+            que.append(f"that {nombre} does not slip through")
+        declarar = "its datasheet, with its measured diameter (a fixing with a thread of type `paso`)"
+        quitar = [f"by declaring that hole in {declarar}"] if agujero else []
         if any(estorba):
-            quitar.append("dibujando en las formas de su ficha el sitio de la cabeza")
-        como = f". El aviso se quita {' y '.join(quitar)}" if quitar else ""
+            quitar.append("by drawing the place of the head in the shapes of its datasheet")
+        como = f". The warning goes away {' and '.join(quitar)}" if quitar else ""
         if sin_asiento and not any(estorba):
-            como = f". Con ese agujero declarado en {declarar}, quedaría solo lo de la cabeza" if agujero else ""
+            como = f". With that hole declared in {declarar}, only the question of the head would be left" if agujero else ""
         m.sin_agujero.append({
             "tipo": "agujero_sin_comprobar", "union": ident, "componente": x, "metida_mm": estorba[0],
             "pisa_mm": estorba[1],
-            "texto": f"no se ha comprobado que el tornillo {ident} sujete {x}: {motivo}. A mirar en el componente: "
-                     f"{' y '.join(que)}{como}"})
+            "texto": f"it has not been checked that screw {ident} holds {x}: {motivo}. To review on the component: "
+                     f"{' and '.join(que)}{como}"})
     return {"sujeta": False if falla else None if falta else True, "no_sujeta": falla or falta}
 
 
-APOYA = "la cabeza apoya en sus formas"
+APOYA = "the head rests on the component's shapes"
 
 
 def _locales(G, m: Modelo, ident: str, x: str) -> list:
@@ -1092,16 +1094,18 @@ def _formas_en_el_eje(G, m: Modelo, ident: str, x: str, primera: bool) -> tuple:
         else:
             fuera = min(G.distancia_a_segmento(m.cuerpos[n].forma, p - eje * lejos, p + eje * lejos) for n in nombres)
             if fuera > EPS:
-                return (f"el eje no pasa por las formas de su ficha: queda a {_num(G.r(fuera))} mm de ellas", desde, None)
+                return (f"the axis does not go through the shapes of its datasheet: it is {_num(G.r(fuera))} mm from "
+                        "them", desde, None)
     if desde is None and hueco is None and (cd is not None or not primera):
-        return ("debajo de la cabeza no queda nada suyo: las formas de su ficha acaban por encima de su cara", None, None)
+        return ("nothing of it is left under the head: the shapes of its datasheet end above the face of the head", None,
+                None)
     if desde is None and primera and cd is not None:
-        return f"la cabeza (Ø{_num(G.r(cd))}) se cuela por el hueco de {_num(hueco)} mm que dejan sus formas", None, hueco
+        return f"the head (Ø{_num(G.r(cd))}) slips through the gap of {_num(hueco)} mm its shapes leave", None, hueco
     llega = min((t[0] for f in locales for t in G.tramos_en_eje(f, d / 2, 0, lejos)), default=desde)
     if llega is not None and llega > largo - EPS:
         falta = G.r(llega - largo)
-        return (f"no llega a las formas de su ficha: le faltan {_num(falta)} mm" if falta > EPS else
-                "no llega a entrar en las formas de su ficha: la punta se queda en su cara", desde, hueco)
+        return (f"it does not reach the shapes of its datasheet: it is {_num(falta)} mm short" if falta > EPS else
+                "it does not go into the shapes of its datasheet: the tip stays at their face", desde, hueco)
     return None, desde, hueco
 
 
@@ -1132,21 +1136,22 @@ def _agujero_declarado(G, m: Modelo, ident: str, x: str, primera: bool, hueco) -
             continue
         m.agujeros_de_ficha.setdefault(ident, []).append((x, f))
         if diametro is None or None in hondo:
-            faltan.append(f"su ficha declara ahí un agujero de paso ({f['id']}) sin su "
-                          f"{'diámetro' if diametro is None else 'profundidad'}")
+            faltan.append(f"its datasheet declares a clearance hole there ({f['id']}) without its "
+                          f"{'diameter' if diametro is None else 'depth'}")
             continue
         suyos.append((z0, z1, diametro, desvio, f["id"]))
     for z0, _, diametro, _, nombre in suyos:
         if diametro < d - EPS:
-            return f"el M{_num(d)} no pasa por el agujero de Ø{_num(diametro)} mm que declara su ficha ({nombre})", None
+            return (f"the M{_num(d)} does not go through the Ø{_num(diametro)} mm hole its datasheet declares "
+                    f"({nombre})"), None
         if primera and cd is not None and z0 <= recibo.ASIENTO_MAX and diametro >= cd - EPS:
-            return (f"la cabeza (Ø{_num(G.r(cd))}) se cuela por el agujero de Ø{_num(diametro)} mm que declara su ficha "
+            return (f"the head (Ø{_num(G.r(cd))}) slips through the Ø{_num(diametro)} mm hole its datasheet declares "
                     f"({nombre})"), None
     if faltan:
         return None, faltan[0]
     if not suyos:
-        return None, "su ficha no declara el agujero por el que pasa" + (
-            " y sus formas son macizas" if hueco is None else f" (sus formas dejan ahí un hueco de {_num(hueco)} mm)")
+        return None, "its datasheet does not declare the hole it goes through" + (
+            " and its shapes are solid" if hueco is None else f" (its shapes leave a gap of {_num(hueco)} mm there)")
     macizo = [t for f in _locales(G, m, ident, x) for t in G.tramos_en_eje(f, d / 2, 0, largo)]
     for a, b in macizo:
         for z0, z1, *_ in sorted(suyos):
@@ -1156,12 +1161,13 @@ def _agujero_declarado(G, m: Modelo, ident: str, x: str, primera: bool, hueco) -
                 b = min(b, z0)
                 break
         if b - a > recibo.ASIENTO_MAX:
-            return None, (f"el agujero que declara su ficha ({', '.join(s[4] for s in suyos)}) no llega a todo lo que "
-                          f"atraviesa: entre {_num(G.r(a))} y {_num(G.r(b))} mm bajo la cabeza sus formas son macizas")
+            return None, (f"the hole its datasheet declares ({', '.join(s[4] for s in suyos)}) does not cover "
+                          f"everything it goes through: between {_num(G.r(a))} and {_num(G.r(b))} mm under the head "
+                          "its shapes are solid")
     for _, _, diametro, desvio, nombre in suyos:
         if diametro < d + 2 * desvio - EPS:
-            return None, (f"el agujero de Ø{_num(diametro)} mm que declara su ficha ({nombre}) queda a "
-                          f"{_num(G.r(desvio))} mm del eje: al M{_num(d)} no le queda aire")
+            return None, (f"the Ø{_num(diametro)} mm hole its datasheet declares ({nombre}) is {_num(G.r(desvio))} mm "
+                          f"from the axis: the M{_num(d)} is left without clearance")
     return None, None
 
 
@@ -1175,7 +1181,7 @@ def _fijacion_de_paso(m: Modelo, ident: str, x: str):
         return None
     m.agujeros_de_ficha.setdefault(ident, []).append((x, f))
     if diametro < d - EPS:
-        return f"el M{_num(d)} no pasa por el agujero de Ø{_num(diametro)} mm que declara su ficha ({f['id']})"
+        return f"the M{_num(d)} does not go through the Ø{_num(diametro)} mm hole its datasheet declares ({f['id']})"
     return None
 
 
@@ -1189,27 +1195,28 @@ def _cabeza_sobre(G, m: Modelo, ident: str, x: str, desde, hueco, estorba: tuple
     if cd is None:
         sube = min((t[0] for f in locales for t in _tramos_desde_arriba(G, f, recibo.CABEZA_D * d / 2) if t[1] > EPS),
                    default=0.0)
-        return None, "la cabeza avellanada no se modela: " + (
-            "sus formas acaban en el punto bajo la cabeza o por encima" if desde is None else
-            f"sus formas empiezan {_num(desde)} mm más allá del punto bajo la cabeza" if desde > EPS else
-            f"el punto bajo la cabeza queda {_num(G.r(-sube))} mm dentro de sus formas" if sube < -EPS else
-            "sus formas empiezan en el punto bajo la cabeza")
+        return None, "the `avellanada` head is not modeled: " + (
+            "the component's shapes end at the point under the head or above it" if desde is None else
+            f"the component's shapes start {_num(desde)} mm beyond the point under the head" if desde > EPS else
+            f"the point under the head is {_num(G.r(-sube))} mm inside the component's shapes" if sube < -EPS else
+            "the component's shapes start at the point under the head")
     metida, pisa = estorba
     bajo = G.bajo_el_disco(locales, cd / 2, recibo.ASIENTO_MAX, largo + 100)
     junto = G.bajo_el_disco(locales, d / 2, recibo.ASIENTO_MAX, largo + 100)
     if metida and (bajo is None or (junto is None and hueco is None)):     # lo de debajo sigue por encima de la cara
-        como = (f"la cabeza queda metida {_num(metida)} mm en sus formas: o ahí hay un rebaje que la ficha no dibuja, o "
-                "choca")
-        return None, como + (f"; otra parte suya la pisa {_num(pisa)} mm" if pisa else "")
+        como = (f"the head is {_num(metida)} mm inside the component's shapes: either there is a recess there that the "
+                "datasheet does not draw, or it collides")
+        return None, como + (f"; another part of it cuts {_num(pisa)} mm into the head" if pisa else "")
     if bajo is not None and bajo > recibo.ASIENTO_MAX + EPS:
-        return f"la cabeza queda a {_num(bajo)} mm de las formas de su ficha: no apoya", None
+        return f"the head is {_num(bajo)} mm from the shapes of its datasheet: it does not rest on them", None
     como = APOYA
     if junto is not None and junto > recibo.ASIENTO_MAX + EPS:
-        como = f"la cabeza solo toca sus formas con el borde: junto al eje quedan a {_num(round(junto, 2))} mm"
+        como = ("the head only touches the component's shapes with its edge: next to the axis they are "
+                f"{_num(round(junto, 2))} mm away")
     if metida:
-        como += f", pero otra parte suya ocupa su sitio: sube {_num(metida)} mm por encima de su cara"
+        como += f", but another part of it takes up its place: it rises {_num(metida)} mm above its face"
     if pisa:
-        como += f", pero otra parte suya la pisa {_num(pisa)} mm"
+        como += f", but another part of it cuts {_num(pisa)} mm into it"
     return None, como
 
 
@@ -1700,10 +1707,10 @@ def _peor_invasion(fila: dict) -> tuple:
     del ángulo más cerca del cero (el positivo antes), con el tramo libre de su junta."""
     montadas = [x for x in fila["invasiones"] if x["donde"] == "montado"]
     if montadas:
-        return max(montadas, key=lambda x: x["volumen_mm3"]), "montado"
+        return max(montadas, key=lambda x: x["volumen_mm3"]), "as assembled"
     x = min(fila["invasiones"], key=lambda x: (abs(x["angulo"]), x["angulo"] < 0, -x["volumen_mm3"]))
     b = next(b for b in fila["barrido"] if b["junta"] == x["junta"])
-    return x, (f"al girar {x['junta']} a {_num(x['angulo'])}° (libre de {_num(b['libre_desde_grados'])}° a "
+    return x, (f"when turning {x['junta']} to {_num(x['angulo'])}° (free from {_num(b['libre_desde_grados'])}° to "
                f"{_num(b['libre_hasta_grados'])}°)")
 
 
@@ -1766,7 +1773,7 @@ def _montaje(G, m: Modelo, datos: dict) -> bool:
             if t.tipo == "tornillo":
                 for x in sorted(_roscado_en(m, n) & duenos_que_mueven):
                     fila["choques"].append({"a": x, "b": n, "mm": tramos[0], "volumen_mm3": None,
-                                            "motivo": f"el tornillo {n} sigue roscado en {x}"})
+                                            "motivo": f"screw {n} is still threaded into {x}"})
         fila.update(aire_min_mm=None, aire_incertidumbre_mm=0.0, aire_de=None, aire_contra=None, aire_en_mm=None)
         dudoso = False                     # un tramo con un choque que no se puede decidir: el paso no es libre
         metidas = set(m.cabeza_metida)     # lo que ya estaba en la cabeza montada, hasta que la cabeza sale de ello
@@ -1817,7 +1824,7 @@ def _montaje(G, m: Modelo, datos: dict) -> bool:
                 rosca_en = [b for b in puestos if m.cuerpos[b].tipo == "pieza" and _solo_la_cabeza(m, ca, m.cuerpos[b])]
                 for que, forma, contra in (
                         (a, ca.forma, [b for b in puestos if not _excluido(m, ca, m.cuerpos[b])]),
-                        (f"la cabeza de {a}", ca.cabeza, rosca_en)):      # el vástago, en la pieza donde rosca, no cuenta
+                        (f"the head of {a}", ca.cabeza, rosca_en)):      # el vástago, en la pieza donde rosca, no cuenta
                     if not contra:
                         continue
                     caja = G.caja_ajustada(G.mover(forma, t))
@@ -1827,9 +1834,9 @@ def _montaje(G, m: Modelo, datos: dict) -> bool:
                         if v > recibo.TOLERANCIA_CHOQUE:
                             fila["choques"].append({"a": a, "b": b, "mm": tramos[-1], "volumen_mm3": None,
                                                     "comun_caja_mm3": G.r(v),
-                                                    "motivo": f"al final de sus {_num(p['recorrido_mm'])} mm la caja que "
-                                                              f"envuelve a {que} todavía se mete en {b}: el recorrido es "
-                                                              "corto"})
+                                                    "motivo": f"at the end of its {_num(p['recorrido_mm'])} mm the box "
+                                                              f"around {que} still goes into {b}: the travel is too "
+                                                              "short"})
             fila["recorrido_corto"] = bool(fila["choques"])
         fila["libre"] = False if fila["choques"] else (None if dudoso else True)
         for ch in fila["choques"]:
@@ -1852,74 +1859,75 @@ def _a_mirar(G, m: Modelo, datos: dict):
             datos["a_mirar"].append({
                 "tipo": "ficha_sin_medir", "componente": p["id"], "ficha": p["ficha"],
                 "datos": [donde for donde, _ in sin_medir],
-                "texto": f"la ficha de {p['id']} tiene {len(sin_medir)} datos que usa esta orden sin medir en el "
-                         f"componente ({', '.join(estados)}): sin contrastar con el componente en la mano"})
+                "texto": f"values of the datasheet of {p['id']} that this command uses and that are not measured on the "
+                         f"component ({', '.join(estados)}): {len(sin_medir)}; not verified with the component in hand"})
     for u in datos["uniones"]:
         if u["cabeza"]["diametro_mm"] is None:
             datos["a_mirar"].append({
                 "tipo": "cabeza_sin_modelar", "union": u["union"], "cabeza": u["cabeza"]["tipo"],
-                "texto": f"la cabeza {u['cabeza']['tipo']} del tornillo {u['union']} no se modela: ni su asiento ni si "
-                         "se cuela por el agujero se han mirado"})
+                "texto": f"the `{u['cabeza']['tipo']}` head of screw {u['union']} is not modeled: neither its seat nor "
+                         "whether it slips through the hole has been checked"})
     datos["a_mirar"].extend(m.sin_agujero)
     for u in datos["uniones"]:
         rosca = u.get("rosca")
         if rosca is not None and rosca["sin_metrica"]:
             datos["a_mirar"].append({
                 "tipo": "rosca_sin_metrica", "union": u["union"], "fijacion": u["fijacion"], "ficha": rosca["ficha"],
-                "texto": f"la rosca de la fijación {u['fijacion']} de {u['une'][-1]} no nombra una métrica legible "
-                         f"(la ficha dice {'«' + rosca['ficha'] + '»' if isinstance(rosca['ficha'], str) else 'nada'}): "
-                         f"no se ha comparado con el M{_num(rosca['metrica_tornillo'])} del tornillo {u['union']}"})
+                "texto": f"the thread of fixing {u['fijacion']} of {u['une'][-1]} does not name a metric size that can "
+                         "be read (the datasheet says "
+                         f"{'“' + rosca['ficha'] + '”' if isinstance(rosca['ficha'], str) else 'nothing'}): it has not "
+                         f"been compared with the M{_num(rosca['metrica_tornillo'])} of screw {u['union']}"})
     for u in datos["uniones"]:
         largo = u["largo"]
         if largo is not None and largo.get("cabe") is None:
             datos["a_mirar"].append({"tipo": "largo_sin_comprobar", "union": u["union"],
-                                     "texto": f"el largo del tornillo {u['union']} no se ha comprobado: "
+                                     "texto": f"the length of screw {u['union']} has not been checked: "
                                               f"{largo['sin_medir']}"})
     for u in datos["uniones"]:
         for h in u["agujeros"]:
             if h["abierto"]:
                 datos["a_mirar"].append({
                     "tipo": "agujero_abierto", "union": u["union"], "pieza": h["pieza"], "ancho_mm": h["ancho_mm"],
-                    "texto": f"el tornillo {u['union']} pasa por una ranura abierta de {h['pieza']} "
-                             f"({_num(h['ancho_mm'])} mm de ancho): puede salirse de lado"})
+                    "texto": f"screw {u['union']} goes through an open slot of {h['pieza']} ({_num(h['ancho_mm'])} mm "
+                             "wide): it may come out sideways"})
     for u in datos["uniones"]:
         largo = u["largo"]
         if largo is not None and largo.get("asoma_mm"):
             datos["a_mirar"].append({
                 "tipo": "punta_sale", "union": u["union"], "pieza": largo["pieza"], "asoma_mm": largo["asoma_mm"],
-                "texto": f"el tornillo {u['union']} asoma {_num(largo['asoma_mm'])} mm por el otro lado de "
+                "texto": f"screw {u['union']} sticks out {_num(largo['asoma_mm'])} mm on the other side of "
                          f"{largo['pieza']}"})
     for u in datos["uniones"]:
         inc = u["hueco_incertidumbre_mm"]
         if u["hueco_mm"] is not None and u["hueco_mm"] + inc > recibo.HUECO_UNION_MAX + EPS:
             a, b = u["une"][0], u["une"][-1]
-            cierra = (f"cierra {_num(u['hueco_mm'])} mm de hueco entre {a} y {b}"
+            cierra = (f"closes a gap of {_num(u['hueco_mm'])} mm between {a} and {b}"
                       if u["hueco_mm"] - inc > recibo.HUECO_UNION_MAX + EPS else
-                      f"cierra {_num(u['hueco_mm'])} mm de hueco entre {a} y {b} con la malla teselada (± "
-                      f"{_num(inc)} mm): puede que más de {_num(recibo.HUECO_UNION_MAX)} mm, y entonces")
+                      f"closes a gap of {_num(u['hueco_mm'])} mm between {a} and {b} with the tessellated mesh (± "
+                      f"{_num(inc)} mm): it may be more than {_num(recibo.HUECO_UNION_MAX)} mm, and then")
             datos["a_mirar"].append({
                 "tipo": "union_con_hueco", "union": u["union"], "piezas": list(u["une"]), "hueco_mm": u["hueco_mm"],
                 "incertidumbre_mm": inc, "huecos": u["huecos"],
-                "texto": f"el tornillo {u['union']} {cierra}: al apretar se dobla la pieza; la orden no calcula esa "
-                         "tensión"})
+                "texto": f"screw {u['union']} {cierra}: tightening it bends the part; the command does not calculate "
+                         "that stress"})
         elif u["hueco_sin_material"]:
             sin = u["hueco_sin_material"]
             sin_dibujar = [x for x in sin if not _cuerpos_de_une(m, m.uniones[u["union"]], x)]
             sin_nada = [x for x in sin if x not in sin_dibujar]
             cd = u["cabeza"]["diametro_mm"]
-            disco = (f"el cilindro de Ø{_num(cd)} de su cabeza" if cd is not None else
-                     f"el cilindro de Ø{_num(G.r(recibo.CABEZA_D * m.tornillos[u['union']][0]))} (el de una cabeza "
-                     "supuesta)")
+            disco = (f"the Ø{_num(cd)} cylinder of its head" if cd is not None else
+                     f"the Ø{_num(G.r(recibo.CABEZA_D * m.tornillos[u['union']][0]))} cylinder (that of an assumed "
+                     "head)")
             porque = []
             if sin_nada:
-                porque.append(f"{' ni '.join(sin_nada)} no {'queda' if len(sin_nada) == 1 else 'quedan'} bajo la cabeza "
-                              f"del tornillo {u['union']}: no {'tiene' if len(sin_nada) == 1 else 'tienen'} material en "
-                              f"{disco} alrededor de su eje (un agujero mayor que la cabeza)")
-            porque += [f"la ficha de {x} no dibuja su {_fijacion(m.fichas, m.uniones[u['union']])['en']}, donde rosca el "
-                       f"tornillo {u['union']}" for x in sin_dibujar]
+                porque.append(f"{' and '.join(sin_nada)} {'is' if len(sin_nada) == 1 else 'are'} not under the head of "
+                              f"screw {u['union']}: {'it has' if len(sin_nada) == 1 else 'they have'} no material in "
+                              f"{disco} around its axis (a hole larger than the head)")
+            porque += [f"the datasheet of {x} does not draw its `{_fijacion(m.fichas, m.uniones[u['union']])['en']}`, "
+                       f"which screw {u['union']} threads into" for x in sin_dibujar]
             datos["a_mirar"].append({
                 "tipo": "hueco_sin_medir", "union": u["union"], "piezas": list(u["une"]), "sin_material": list(sin),
-                "texto": f"{' y '.join(porque)}, así que no se ha medido el hueco que cierra el tornillo al apretar"})
+                "texto": f"{' and '.join(porque)}, so the gap the screw closes when tightened has not been measured"})
     for z in datos["zonas"]:
         if z["invadida"] and z["estado"] == "supuesto":
             x, donde = _peor_invasion(z)
@@ -1927,8 +1935,8 @@ def _a_mirar(G, m: Modelo, datos: dict):
                 "tipo": "zona_supuesta_invadida", "zona": z["zona"], "componente": z["componente"],
                 "tipo_zona": z["tipo"], "para": z["para"], "cuerpo": x["cuerpo"], "volumen_mm3": x["volumen_mm3"],
                 "donde": donde, "junta": x["junta"], "angulo": x["angulo"], "nota": z.get("nota"),
-                "texto": f"{x['cuerpo']} ocupa la zona {z['zona']} de {z['componente']} ({z['para']}): "
-                         f"{_num(x['volumen_mm3'])} mm³ {donde}; la zona lleva datos supuestos"
+                "texto": f"{x['cuerpo']} takes up zone {z['zona']} of {z['componente']} ({z['para']}): "
+                         f"{_num(x['volumen_mm3'])} mm³ {donde}; the zone has assumed values"
                          + (f" ({z['nota']})" if z.get("nota") else "")})
     cuerpos = [p["id"] for p in m.c["piezas"]] + [p["id"] for p in m.c.get("componentes", [])]
     unidos = {x for u in m.uniones.values() for x in u["une"]}
@@ -1936,7 +1944,7 @@ def _a_mirar(G, m: Modelo, datos: dict):
         for x in cuerpos:
             if x not in unidos:
                 datos["a_mirar"].append({"tipo": "cuerpo_sin_union", "cuerpo": x,
-                                         "texto": f"{x} no está unido a nada: ninguna unión lo nombra"})
+                                         "texto": f"{x} is not joined to anything: no connection names it"})
     con_holgura = {frozenset(h["entre"]) for h in m.c.get("holguras", [])}
     cercanos: dict = {}
     chocan = {frozenset((ch["a"], ch["b"])) for ch in datos["choques"] if ch["donde"] == "montado"}
@@ -1969,14 +1977,14 @@ def _cercano(m: Modelo, na: str, nb: str, d: float, junta, angulo, inc: float = 
     """El par cercano sin holgura; con la malla teselada (`inc`), si la distancia más la incertidumbre no baja de CERCA,
     dice que puede que esté a menos."""
     a, b = m.cuerpos[na], m.cuerpos[nb]
-    donde = f" al girar {junta} a {_num(angulo)}°" if junta else ""
-    quedan = (f"quedan a {_num(d)} mm, menos de {_num(recibo.CERCA)} mm" if d + inc < recibo.CERCA - EPS else
-              f"quedan a {_num(d)} mm con la malla teselada (± {_num(inc)} mm): puede que a menos de "
+    donde = f" when turning {junta} to {_num(angulo)}°" if junta else ""
+    quedan = (f"are {_num(d)} mm apart, less than {_num(recibo.CERCA)} mm" if d + inc < recibo.CERCA - EPS else
+              f"are {_num(d)} mm apart with the tessellated mesh (± {_num(inc)} mm): it may be less than "
               f"{_num(recibo.CERCA)} mm")
     return {"tipo": "par_cercano_sin_holgura", "a": na, "b": nb, "distancia_mm": d, "incertidumbre_mm": inc,
             "junta": junta, "angulo": angulo,
-            "texto": f"{na} y {nb} se mueven uno respecto al otro y{donde} {quedan}, sin holgura declarada entre "
-                     f"{a.dueno} y {b.dueno}"}
+            "texto": f"{na} and {nb} move with respect to each other and{donde} {quedan}, with no clearance declared "
+                     f"between {a.dueno} and {b.dueno}"}
 
 
 def _a_mirar_de_lo_medido(G, m: Modelo, datos: dict):
@@ -1984,54 +1992,55 @@ def _a_mirar_de_lo_medido(G, m: Modelo, datos: dict):
     roces (interferencia pequeña) y los pasos que salen rozando."""
     for h in datos["holguras"]:
         if h["cumple"] is None:
-            donde = f" (al girar {h['junta']} a {_num(h['angulo'])}°)" if h["junta"] else ""
+            donde = f" (when turning {h['junta']} to {_num(h['angulo'])}°)" if h["junta"] else ""
             falta = G.r(h["minimo_mm"] - (h["medida_mm"] - h["incertidumbre_mm"]))
             datos["a_mirar"].append({
                 "tipo": "holgura_sin_decidir", "nombre": h["nombre"], "medida_mm": h["medida_mm"],
                 "incertidumbre_mm": h["incertidumbre_mm"], "minimo_mm": h["minimo_mm"], "junta": h["junta"],
                 "angulo": h["angulo"],
-                "texto": f"la holgura {h['nombre']} mide {_num(h['medida_mm'])} mm{donde} con la malla teselada (± "
-                         f"{_num(h['incertidumbre_mm'])} mm) y su mínimo es {_num(h['minimo_mm'])} mm: con esa malla "
-                         f"no se puede decidir si cumple; para asegurarlo faltan {_num(falta)} mm (la medida menos "
-                         "la incertidumbre tiene que llegar al mínimo)"})
+                "texto": f"clearance {h['nombre']} measures {_num(h['medida_mm'])} mm{donde} with the tessellated mesh "
+                         f"(± {_num(h['incertidumbre_mm'])} mm) and its minimum is {_num(h['minimo_mm'])} mm: with "
+                         f"that mesh it cannot be decided whether it is met; to be sure of it, {_num(falta)} mm more "
+                         "are needed (the measurement minus the uncertainty has to reach the minimum)"})
     for x in m.dudas.values():
-        donde = {"montado": "montado", "vastago": "montado", "zona": "montado",
-                 "barrido": f"al girar {x.get('junta')} a {_num(x.get('angulo'))}°",
-                 "montaje": f"en el paso {x.get('paso')}, a {_num(x.get('mm'))} mm de su sitio"}[x["donde"]]
+        donde = {"montado": "as assembled", "vastago": "as assembled", "zona": "as assembled",
+                 "barrido": f"when turning {x.get('junta')} to {_num(x.get('angulo'))}°",
+                 "montaje": f"at step {x.get('paso')}, {_num(x.get('mm'))} mm from its place"}[x["donde"]]
         if x["donde"] == "zona" and x.get("junta"):
-            donde = f"al girar {x['junta']} a {_num(x['angulo'])}°"
-        quien = {"vastago": f"el vástago del tornillo {x['a']} y {x['b']}",
-                 "zona": f"{x['a']} y la zona {x.get('zona')} de {x['b']}"}.get(x["donde"], f"{x['a']} y {x['b']}")
+            donde = f"when turning {x['junta']} to {_num(x['angulo'])}°"
+        quien = {"vastago": f"the shank of screw {x['a']} and {x['b']}",
+                 "zona": f"{x['a']} and zone {x.get('zona')} of {x['b']}"}.get(x["donde"], f"{x['a']} and {x['b']}")
         lo, hi = x["volumen_entre_mm3"]
         datos["a_mirar"].append({
             "tipo": "volumen_sin_decidir", **x,
-            "texto": f"{quien} tienen {_num(x['volumen_mm3'])} mm³ en común con la malla teselada ({donde}); los "
-                     f"cuerpos de verdad, entre {_num(lo)} y {_num(hi)} mm³: no se puede decidir si pasa de "
+            "texto": f"{quien} have {_num(x['volumen_mm3'])} mm³ in common with the tessellated mesh ({donde}); the "
+                     f"real bodies, between {_num(lo)} and {_num(hi)} mm³: it cannot be decided whether it goes over "
                      f"{_num(recibo.TOLERANCIA_CHOQUE)} mm³ ("
-                     + ("si el vástago pasa por su agujero" if x["donde"] == "vastago" else
-                        "si la invade" if x["donde"] == "zona" else "si chocan") + ")"})
+                     + ("whether the shank goes through its hole" if x["donde"] == "vastago" else
+                        "whether it takes up the zone" if x["donde"] == "zona" else "whether they collide") + ")"})
     for u in datos["uniones"]:
         if u["sujeta"] is None and u["no_sujeta"]["pieza"] not in m.fichas:
             datos["a_mirar"].append({
                 "tipo": "asiento_sin_decidir", "union": u["union"], "pieza": u["no_sujeta"]["pieza"],
                 "a_la_pieza_mm": u["cabeza"]["a_la_pieza_mm"],
                 "incertidumbre_mm": u["cabeza"]["a_la_pieza_incertidumbre_mm"],
-                "texto": f"el tornillo {u['union']}: {u['no_sujeta']['motivo']}"})
+                "texto": f"screw {u['union']}: {u['no_sujeta']['motivo']}"})
     for x in m.roces.values():
-        donde = {"montado": "montado", "barrido": f"al girar {x.get('junta')} a {_num(x.get('angulo'))}°",
-                 "montaje": f"en el paso {x.get('paso')}, a {_num(x.get('mm'))} mm de su sitio"}[x["donde"]]
+        donde = {"montado": "as assembled", "barrido": f"when turning {x.get('junta')} to {_num(x.get('angulo'))}°",
+                 "montaje": f"at step {x.get('paso')}, {_num(x.get('mm'))} mm from its place"}[x["donde"]]
         datos["a_mirar"].append({
             "tipo": "interferencia_pequena", **x,
-            "texto": f"{x['a']} y {x['b']} tienen {_num(x['volumen_mm3'])} mm³ en común ({donde}): menos de "
-                     f"{_num(recibo.TOLERANCIA_CHOQUE)} mm³, no es choque, pero se tocan con algo más que caras"})
+            "texto": f"{x['a']} and {x['b']} have {_num(x['volumen_mm3'])} mm³ in common ({donde}): less than "
+                     f"{_num(recibo.TOLERANCIA_CHOQUE)} mm³, it is not a collision, but they touch with more than "
+                     "faces"})
     for b in datos["barrido"]:
         if b["arco_max_mm"] > recibo.ARCO_MAX + EPS:
             datos["a_mirar"].append({
                 "tipo": "barrido_grueso", "junta": b["junta"], "paso_grados": b["paso_grados"],
                 "arco_max_mm": b["arco_max_mm"],
-                "texto": f"al barrer {b['junta']} con pasos de {_num(b['paso_grados'])}°, entre dos ángulos mirados la "
-                         f"punta recorre {_num(b['arco_max_mm'])} mm (más de {_num(recibo.ARCO_MAX)} mm): un choque "
-                         "entre dos ángulos puede quedar sin ver"})
+                "texto": f"when sweeping {b['junta']} in steps of {_num(b['paso_grados'])}°, between two angles looked "
+                         f"at the tip travels {_num(b['arco_max_mm'])} mm (more than {_num(recibo.ARCO_MAX)} mm): a "
+                         "collision between two angles may go unseen"})
     orden = {x: i for i, p in enumerate(m.c.get("montaje") or []) for x in p["mueve"]}
     for i, p in enumerate(datos["montaje"]):
         if p.get("aire_min_mm") is not None and p["aire_min_mm"] - p["aire_incertidumbre_mm"] < recibo.CERCA - EPS:
@@ -2048,13 +2057,13 @@ def _a_mirar_de_lo_medido(G, m: Modelo, datos: dict):
                 "tipo": "paso_justo", "paso": p["paso"], "a": mueve, "b": contra,
                 "aire_mm": p["aire_min_mm"], "incertidumbre_mm": p["aire_incertidumbre_mm"], "en_mm": p["aire_en_mm"],
                 "aprieta_luego": None if luego is None else luego["id"],
-                "texto": f"en el paso {p['paso']}, {mueve} pasa a {_num(p['aire_min_mm'])} mm de {contra}"
+                "texto": f"at step {p['paso']}, {mueve} passes {_num(p['aire_min_mm'])} mm from {contra}"
                          + ("" if p["aire_min_mm"] + p["aire_incertidumbre_mm"] < recibo.CERCA - EPS else
-                            f" con la malla teselada (± {_num(p['aire_incertidumbre_mm'])} mm): puede que a menos de "
-                            f"{_num(recibo.CERCA)} mm")
+                            f" with the tessellated mesh (± {_num(p['aire_incertidumbre_mm'])} mm): it may be less "
+                            f"than {_num(recibo.CERCA)} mm")
                          + ("" if luego is None else
-                            f": es la cara que luego aprieta un tornillo ({luego['id']}): el roce ahí es lo "
-                            "esperable")})
+                            f": it is the face that a screw clamps later ({luego['id']}): light contact there is to be "
+                            "expected")})
 
 
 def _dueno_de(m: Modelo, nombre: str) -> str:
@@ -2119,7 +2128,7 @@ def _codigo(m: Modelo, datos: dict, montaje_completo: bool) -> tuple:
             break
     for h in datos["holguras"]:
         if h["cumple"] is False:
-            donde = f"a {_num(h['angulo'])}°" if h["junta"] else "montado"
+            donde = f"at {_num(h['angulo'])}°" if h["junta"] else "as assembled"
             aplican["holgura_insuficiente"] = {"nombre": h["nombre"], "medida": _num(h["medida_mm"]), "donde": donde,
                                                "minimo": _num(h["minimo_mm"])}
             break
@@ -2134,7 +2143,7 @@ def _codigo(m: Modelo, datos: dict, montaje_completo: bool) -> tuple:
     for p in datos["montaje"]:
         if p["libre"] is False:
             ch = p["choques"][0]
-            motivo = ch.get("motivo") or f"{ch['a']} choca con {ch['b']} a {_num(ch['mm'])} mm de su sitio"
+            motivo = ch.get("motivo") or f"{ch['a']} collides with {ch['b']} {_num(ch['mm'])} mm from its place"
             aplican["no_se_puede_montar"] = {"paso": p["paso"], "motivo": motivo}
             break
     if not montaje_completo:
@@ -2153,18 +2162,19 @@ def _motivo_desalineada(m: Modelo, u: dict) -> str:
     if u["fijacion"] is not None:
         comp = u["une"][-1]
         if u.get("sentido_contrario"):
-            return f"entra al revés que la fijación {u['fijacion']} de {comp}"
+            return f"it goes in the opposite way to fixing {u['fijacion']} of {comp}"
         if u["desvio_mm"] > recibo.DESVIO_MAX + EPS:
-            return f"{_num(u['desvio_mm'])} mm de desvío de la recta de la fijación {u['fijacion']} de {comp}"
+            return f"it is {_num(u['desvio_mm'])} mm off the line of fixing {u['fijacion']} of {comp}"
     h = next(x for x in u["agujeros"] if x["pasa"] is False)
     d = m.tornillos[u["union"]][0]
     if h["desvio_mm"] is None and h.get("abertura_no_redonda"):
-        return f"la abertura de {h['pieza']} por donde pasa no es un agujero redondo y en malla no se mide su desvío"
+        return (f"the opening of {h['pieza']} it goes through is not a round hole, and on a mesh how far off it is "
+                "cannot be measured")
     if h["desvio_mm"] is None:
-        return f"no hay agujero en {h['pieza']} por donde pasa"
+        return f"there is no hole in {h['pieza']} for it to go through"
     if h["desvio_mm"] <= recibo.DESVIO_MAX + EPS and h["diametro_mm"] < d - EPS:
-        return f"el agujero de {h['pieza']} mide Ø{_num(h['diametro_mm'])} mm y el tornillo Ø{_num(d)} mm"
-    return f"{_num(h['desvio_mm'])} mm de desvío del centro del agujero de {h['pieza']}"
+        return f"the hole of {h['pieza']} measures Ø{_num(h['diametro_mm'])} mm and the screw Ø{_num(d)} mm"
+    return f"it is {_num(h['desvio_mm'])} mm off the center of the hole of {h['pieza']}"
 
 
 def _recibo(trabajo: dict, pet, codigo: str, valores: dict, datos: dict, m: Modelo | None, medido: dict | None, *,

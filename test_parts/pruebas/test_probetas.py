@@ -67,7 +67,7 @@ class TodasLasProbetas(ConCarpeta):
                     tri = np.frombuffer(datos[84:], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)),
                                                                     ("a", "<u2")]))
                     self.assertTrue(np.allclose(np.linalg.norm(tri["n"], axis=1), 1.0, atol=1e-6))
-                    self.assertTrue(_malla.es_estanca(ruta), f"{ruta.name} no es estanca")
+                    self.assertTrue(_malla.es_estanca(ruta), f"{ruta.name} is not watertight")
 
     def test_cada_probeta_da_los_mismos_bytes_en_dos_pasadas(self):
         for nombre in PROBETAS:
@@ -137,18 +137,18 @@ class Ejecutable(ConCarpeta):
         r = self.correr(str(RAIZ / "test_parts" / "hueco_0_20.py"), "--salida", str(self.tmp / "no_existe"))
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stdout, "")
-        self.assertIn("no existe", r.stderr)
+        self.assertIn("does not exist", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
 
     def test_salida_a_carpeta_no_escribible_sale_con_2_y_mensaje_llano_sin_dejar_nada(self):
         if os.geteuid() == 0:
-            self.skipTest("como root todo es escribible")
+            self.skipTest("as root everything can be written")
         carpeta = self.tmp / "solo_lectura"
         carpeta.mkdir()
         os.chmod(carpeta, 0o500)
         r = self.correr(str(RAIZ / "test_parts" / "hueco_0_38.py"), "--salida", str(carpeta))
         self.assertEqual(r.returncode, 2)
-        self.assertIn("no se puede escribir", r.stderr)
+        self.assertIn("cannot write", r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         self.assertEqual(list(carpeta.iterdir()), [])
 
@@ -206,7 +206,7 @@ class ProbetasEnStep(ConCarpeta):
                 self.assertEqual((Path(f).parent, res["sha256"][f]), (salida, sha(Path(f))))
                 r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(self.tmp / "no_existe"))
                 self.assertEqual(r.returncode, 2)
-                self.assertIn("no existe", r.stderr)
+                self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
 
 
@@ -339,7 +339,7 @@ class ProbetasDeMedir(ConCarpeta):
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_abierta"))
         self.assertEqual(cm.exception.codigo, "solido_no_cerrado")
-        self.assertIn("3 aristas con un solo triángulo", cm.exception.valores["motivo"])
+        self.assertIn("3 edges with only one triangle", cm.exception.valores["motivo"])
         with self.assertRaises(Parada) as cm:
             M.leer(leer("solido_malla_dos_cuerpos"))
         self.assertEqual((cm.exception.codigo, cm.exception.valores["n"]), ("varios_solidos", 2))
@@ -409,14 +409,14 @@ class ProbetasDeMedir(ConCarpeta):
                 self.assertEqual(res.get("no_generados"), {PS.IMPRESION: PS.SIN_BAMBU} if nombre in LAMINAN else None)
                 r = self.correr(guion, "--salida", str(self.tmp / "no_existe"), env=env)
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
-                self.assertIn("no existe", r.stderr)
+                self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 if os.geteuid() != 0:
                     carpeta = Path(tempfile.mkdtemp(dir=self.tmp))
                     os.chmod(carpeta, 0o500)
                     r = self.correr(guion, "--salida", str(carpeta), env=env)
                     self.assertEqual(r.returncode, 2)
-                    self.assertIn("no se puede escribir", r.stderr)
+                    self.assertIn("cannot write", r.stderr)
                     self.assertNotIn("Traceback", r.stderr)
                     self.assertEqual(list(carpeta.iterdir()), [])
 
@@ -429,7 +429,7 @@ class ProbetasDeMedir(ConCarpeta):
                 r = self.correr(str(RAIZ / "test_parts" / f"{nombre}.py"), "--salida", str(salida),
                                 env={**self.entorno_sin_bambu(), "BAMBU_APPIMAGE": str(falso)})
                 self.assertEqual(r.returncode, 2)
-                self.assertIn("no es un fichero ejecutable", r.stderr)
+                self.assertIn("is not an executable file", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 self.assertEqual(list(salida.iterdir()), [])
 
@@ -458,7 +458,7 @@ class ProbetasDeMedirConBambu(ConCarpeta):
                 [pieza] = [e for e in rec["entradas"] if e["papel"] == "pieza"]
                 self.assertEqual((pieza["ruta"], pieza["sha256"]), (laminada, sha(d / laminada)))
                 self.assertGreater(lam["gramos_pieza"], 0)
-                print(f"\n[probeta] {nombre}: {laminada} laminado, {lam['gramos_pieza']} g de pieza",
+                print(f"\n[test part] {nombre}: {laminada} sliced, {lam['gramos_pieza']} g of the part",
                       file=sys.stderr)
                 if mod.FICHA["cotas"].get("relleno_pct") == 100:
                     macizo = mod.FICHA["cotas"]["volumen_mm3"] / 1000 * lam["filamento_densidad_g_cm3"]
@@ -627,7 +627,7 @@ class CotasMedidas(ConCarpeta):
             for j in range(i + 1, len(cajas)):
                 (a0, a1), (b0, b1) = cajas[i], cajas[j]
                 se_cortan = all(a0[k] < b1[k] and b0[k] < a1[k] for k in range(2))
-                self.assertFalse(se_cortan, f"cajas {i} y {j} se solapan")
+                self.assertFalse(se_cortan, f"boxes {i} and {j} overlap")
 
 
 class PlacaMuchosRasgos(ConCarpeta):

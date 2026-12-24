@@ -30,8 +30,8 @@ GROSOR_ALETA = 0.09
 
 FICHA = {
     "nombre": "voladizo_aleta",
-    "que_prueba": "Un voladizo de 10 mm con una pared de 0,09 mm debajo del techo: con soporte, la pared fina sigue "
-                  "sin plástico de la pieza.",
+    "que_prueba": "A 10 mm overhang with a 0.09 mm wall under the roof: with support, the thin wall still gets "
+                  "none of the part's plastic.",
     "cotas": {"voladizo_mm": VOLADIZO, "grosor_aleta_mm": GROSOR_ALETA, "alto_mm": ALTO_COLUMNA + GROSOR_TECHO,
               "largo_mm": LARGO},
     "caso": "voladizo-con-aleta-y-soporte",

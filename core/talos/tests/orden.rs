@@ -74,12 +74,16 @@ fn sin_esperar_vuelve_enseguida_con_el_estado_y_sale_con_cero() {
     let b = banco("generica_sin_esperar");
     let a = argumentos(&b, &json!({ "modo": "tarda", "segundos": 3 }));
     let s = b.talos(&["operacion_falsa", &a]);
-    assert_eq!(s.codigo, 0, "aceptado y sin recibo: 0 (D-022): {}", s.json);
+    assert_eq!(
+        s.codigo, 0,
+        "accepted and without a receipt: 0 (D-022): {}",
+        s.json
+    );
     assert_eq!(s.json["formato"], "talos-estado/1");
-    eprintln!("medida: orden genérica sin esperar {:?}", s.duracion);
+    eprintln!("measured: generic command without waiting {:?}", s.duracion);
     assert!(
         s.duracion < umbral(ORDEN_SIN_ESPERAR_MAX),
-        "tardó {:?} (umbral {:?})",
+        "it took {:?} (threshold {:?})",
         s.duracion,
         umbral(ORDEN_SIN_ESPERAR_MAX)
     );
@@ -161,7 +165,7 @@ fn argumentos_malos_se_rechazan_con_codigo_y_que_si_funcionaria_sin_lanzar_nada(
             json!({ "modo": "tarda", "extras": ["a/../../b"] }),
             "extras",
         ),
-        (json!(["modo"]), "objeto"),
+        (json!(["modo"]), "JSON object"),
     ];
     for (args, campo) in casos {
         let a = argumentos(&b, &args);
@@ -193,7 +197,7 @@ fn argumentos_malos_se_rechazan_con_codigo_y_que_si_funcionaria_sin_lanzar_nada(
             s.json
         );
     }
-    assert_eq!(trabajos(&b), 0, "se lanzó algo con argumentos malos");
+    assert_eq!(trabajos(&b), 0, "something was launched with bad arguments");
     // Un fichero que no existe lo dice el núcleo al lanzar, igual que con `talos lanzar`.
     let a = argumentos(&b, &json!({ "modo": "tarda", "probeta": "no/existe.stl" }));
     let s = b.talos(&["operacion_falsa", &a]);
@@ -340,7 +344,7 @@ fn comprobar_explicar(b: &Banco, decl: &Value) {
     ] {
         assert!(
             mas.contains(parte),
-            "«{parte}» no se dice cómo pedirlo: {mas}"
+            "it is not said how to ask for “{parte}”: {mas}"
         );
         let d = b.talos(&["explicar", "operacion-falsa", "--detalle", parte]);
         assert_eq!(d.codigo, 0, "{}", d.json);
@@ -450,7 +454,7 @@ fn explicar_da_los_campos_del_conjunto_en_las_ordenes_que_lo_leen() {
         assert!(s.json["conjunto"]["piezas"][0]["colocacion"]["posicion_mm"].is_string());
         // Y se dice que se puede pedir, solo donde se puede.
         let mas = b.talos(&["explicar", orden]).json["mas"].to_string();
-        assert!(mas.contains("«conjunto»"), "{orden}: {mas}");
+        assert!(mas.contains("`conjunto`"), "{orden}: {mas}");
     }
     let s = b.talos(&["explicar", "medir", "--detalle", "conjunto"]);
     assert_eq!(
@@ -460,13 +464,13 @@ fn explicar_da_los_campos_del_conjunto_en_las_ordenes_que_lo_leen() {
     let m = s.json["mensaje"].as_str().unwrap();
     assert!(m.contains("aguanta, encaja, simula"), "{m}");
     let mas = b.talos(&["explicar", "medir"]).json["mas"].to_string();
-    assert!(!mas.contains("«conjunto»"), "{mas}");
+    assert!(!mas.contains("`conjunto`"), "{mas}");
     let s = b.talos(&["explicar", "--detalle", "conjunto"]);
     assert!(
         s.json["mensaje"]
             .as_str()
             .unwrap()
-            .contains("falta «orden»"),
+            .contains("`orden` is missing"),
         "{}",
         s.json
     );

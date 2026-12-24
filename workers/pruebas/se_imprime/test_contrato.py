@@ -91,7 +91,7 @@ class TablaSinBambu(SinLaminar):
                 if "datos_contiene" in e:
                     self.assertTrue(contiene(rec["datos"], e["datos_contiene"]))
                 if caso["id"] == "proyecto-escalado":           # por la escala, no por otra cosa del 3MF mínimo
-                    self.assertIn("el objeto del proyecto está escalado", rec["mensaje"])
+                    self.assertIn("the object of the project is scaled", rec["mensaje"])
 
     def test_los_casos_con_espera_error_no_se_corren_contra_la_operacion(self):
         # Se saltan, nunca cuentan como pasados: cada uno es un error del núcleo sin trabajo y con salida 3
@@ -148,7 +148,7 @@ class Propuestos(SinLaminar):
                 self.assertEqual((rec["veredicto"], rec["codigo"], rec["completo"], SALIDA[rec["veredicto"]]),
                                  (e["veredicto"], e["codigo"], e["completo"], e["salida"]), rec["mensaje"])
                 if caso["id"] == "proyecto-escalado":           # por la escala, no por otra cosa del 3MF mínimo
-                    self.assertIn("el objeto del proyecto está escalado", rec["mensaje"])
+                    self.assertIn("the object of the project is scaled", rec["mensaje"])
 
 
 if __name__ == "__main__":

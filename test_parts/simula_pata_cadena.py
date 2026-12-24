@@ -38,11 +38,11 @@ IMPRESIONES = {k: f"recibos/pata_{k}.se_imprime.json" for k in CAJAS}
 # lo que cambia el caso de la petición de la rodilla
 PETICION = {"solidos": list(STEPS.values()), "fichas": [FICHA_SERVO], "medidas": list(MEDIDAS.values())}
 PAR_BLOQUEO_NM = 0.12
-NOTA = "SINTÉTICO de prueba (test_parts/simula_pata_cadena.py): no es un servo de verdad ni una medida"
+NOTA = "SYNTHETIC, for testing (test_parts/simula_pata_cadena.py): not a real servo and not a measurement"
 
 FICHA = {
     "nombre": "simula_pata_cadena",
-    "que_prueba": "Una cadena de dos juntas: la peor postura de la cadera es con la rodilla estirada, no a cero.",
+    "que_prueba": "A chain of two joints: the worst posture of the hip is with the knee stretched, not at zero.",
     "cotas": {"cadera_rodilla_mm": 40, "cargas_g": [20, 10, 20, 50], "par_bloqueo_nm": PAR_BLOQUEO_NM},
     "caso": "pata-en-cadena",
 }
@@ -55,7 +55,7 @@ def _dato(valor):
 def ficha_servo() -> dict:
     """Un servo de prueba de 10 g: cubo de 10 mm centrado en su eje (Z por el origen), par de bloqueo 0,12 N·m a 5 V."""
     return {"formato": "talos-ficha/1", "nombre": "servo de prueba", "fabricante": "prueba", "tipo": "actuador",
-            "fuentes": [{"id": "hoja", "titulo": "Dato sintético de la probeta", "url": "https://example.com/hoja",
+            "fuentes": [{"id": "hoja", "titulo": "Synthetic value of the test part", "url": "https://example.com/hoja",
                          "leida": "2026-11-30"}],
             "masa_g": _dato(10.0), "centro_de_masas_mm": _dato([0, 0, 0]),
             "caja_mm": {"x": _dato(10), "y": _dato(10), "z": _dato(10)},

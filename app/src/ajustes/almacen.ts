@@ -135,7 +135,7 @@ export class AlmacenAjustes {
         else this.cambiarEstado({ errorGuardar: (r && typeof r.texto === 'string' ? r.texto : null) ?? t('almacen.noGuardados') })
       } catch (e) {
         // En llano; el detalle, a la consola.
-        console.warn('[talos] guardar los ajustes:', e instanceof Error ? e.message : String(e))
+        console.warn('[talos] saving the settings:', e instanceof Error ? e.message : String(e))
         this.cambiarEstado({ errorGuardar: t('almacen.noContesto') })
       }
     })

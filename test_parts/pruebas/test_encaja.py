@@ -123,14 +123,14 @@ class ProbetasDeEncaja(ConCarpeta):
                 self.assertNotIn("no_generados", res)
                 r = self.correr(guion, "--salida", str(self.tmp / "no_existe"))
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
-                self.assertIn("no existe", r.stderr)
+                self.assertIn("does not exist", r.stderr)
                 self.assertNotIn("Traceback", r.stderr)
                 if os.geteuid() != 0:
                     carpeta = Path(tempfile.mkdtemp(dir=self.tmp))
                     os.chmod(carpeta, 0o500)
                     r = self.correr(guion, "--salida", str(carpeta))
                     self.assertEqual(r.returncode, 2)
-                    self.assertIn("no se puede escribir", r.stderr)
+                    self.assertIn("cannot write", r.stderr)
                     self.assertNotIn("Traceback", r.stderr)
                     self.assertEqual(list(carpeta.iterdir()), [])
 

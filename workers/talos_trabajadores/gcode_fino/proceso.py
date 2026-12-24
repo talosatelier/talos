@@ -196,28 +196,28 @@ def cargar(ruta: Path, mostrar: str | None = None) -> list:
     except (OSError, ValueError) as e:
         # de un OSError solo su texto: el suyo entero lleva la ruta del equipo
         que = e.strerror if isinstance(e, OSError) and e.strerror else e
-        raise ProcesoRoto(f"proceso.json {nombre_r} no se lee ({type(e).__name__}: {que})") from e
+        raise ProcesoRoto(f"proceso.json {nombre_r} cannot be read ({type(e).__name__}: {que})") from e
     if not isinstance(d, dict) or not isinstance(d.get("reglas"), list):
-        raise ProcesoRoto(f"proceso.json {nombre_r}: se espera {{\"reglas\": [...]}}")
+        raise ProcesoRoto(f"proceso.json {nombre_r}: {{\"reglas\": [...]}} expected")
     gen = {r["regla"]: r for r in generar({})}
     conocidas = set(DEL_3MF) | set(DEL_ANALISIS) | set(gen)
     vistas = set()
     for r in d["reglas"]:
         if not isinstance(r, dict) or "regla" not in r or "valor" not in r:
-            raise ProcesoRoto(f"proceso.json {nombre_r}: cada regla necesita «regla» y «valor» ({r!r:.80})")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: every rule needs `regla` and `valor` ({r!r:.80})")
         nombre = f"{r['regla']!s:.60}"
         if r["regla"] not in conocidas:
-            raise ProcesoRoto(f"proceso.json {nombre_r}: regla desconocida «{nombre}»")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: unknown rule “{nombre}”")
         if r["regla"] in vistas:
-            raise ProcesoRoto(f"proceso.json {nombre_r}: regla «{nombre}» repetida")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: rule “{nombre}” is repeated")
         vistas.add(r["regla"])
         if r.get("proceso", "fdm") != "fdm":
-            raise ProcesoRoto(f"proceso.json {nombre_r}: «{nombre}» es de proceso «{r.get('proceso')!s:.30}»; solo fdm")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: “{nombre}” is of proceso “{r.get('proceso')!s:.30}”; only fdm")
         if not _tipo_ok(r["regla"], r["valor"]):
-            raise ProcesoRoto(f"proceso.json {nombre_r}: valor no válido en «{nombre}»: {r['valor']!r:.80}")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: invalid value in “{nombre}”: {r['valor']!r:.80}")
         if "unidad" in r and r["unidad"] != gen[r["regla"]]["unidad"]:
-            raise ProcesoRoto(f"proceso.json {nombre_r}: «{nombre}» con unidad «{r['unidad']!s:.40}»; se espera "
-                              f"«{gen[r['regla']]['unidad']}» (no se convierten unidades)")
+            raise ProcesoRoto(f"proceso.json {nombre_r}: “{nombre}” with unidad “{r['unidad']!s:.40}”; "
+                              f"“{gen[r['regla']]['unidad']}” expected (units are not converted)")
     return d["reglas"]
 
 
@@ -282,7 +282,7 @@ def efectivas(cab: dict, ruta: Path | None, op: dict | None, relleno_cuenta: boo
     las opciones de la orden. info = {fuente, sobrescritas, avisos}. `mostrar`: cómo se nombra el proceso.json en
     «fuente» y en los mensajes (sin rutas del equipo); si falta, la ruta tal cual."""
     base = generar(cab)
-    info = {"fuente": "generado del 3MF (cabecera del G-code) con los valores por defecto", "sobrescritas": [],
+    info = {"fuente": "generated from the 3MF (G-code header) with the default values", "sobrescritas": [],
             "avisos": []}
     if ruta is not None:
         nombre_r = str(ruta) if mostrar is None else mostrar
@@ -293,18 +293,18 @@ def efectivas(cab: dict, ruta: Path | None, op: dict | None, relleno_cuenta: boo
             if u is None:
                 if r["regla"] in DEL_3MF:
                     continue
-                raise ProcesoRoto(f"proceso.json {nombre_r}: falta la regla «{r['regla']}» (ver las reglas de "
-                                  "serie: proceso.generar)")
+                raise ProcesoRoto(f"proceso.json {nombre_r}: the rule “{r['regla']}” is missing (see the default "
+                                  "rules: proceso.generar)")
             if r["regla"] in DEL_3MF:
                 if u["valor"] != r["valor"]:
-                    info["avisos"].append(f"proceso.json dice {r['regla']} = {u['valor']!r} y el 3MF {r['valor']!r}: "
-                                          "manda el 3MF")
+                    info["avisos"].append(f"proceso.json says {r['regla']} = {u['valor']!r} and the 3MF "
+                                          f"{r['valor']!r}: the 3MF wins")
                 continue
             if u["valor"] != r["valor"]:
                 gen = (r["valor"], r["origen"])
                 r["valor"] = u["valor"]
                 r["origen"] = u.get("origen") if u.get("origen") not in (None, "", gen[1]) else \
-                    f"editado en {Path(ruta).name}: antes {gen[0]!r} ({gen[1]})"
+                    f"edited in {Path(ruta).name}: was {gen[0]!r} ({gen[1]})"
                 r["estado"] = u.get("estado") if u.get("estado") in ("medido", "fuente", "propuesta",
                                                                       "sin_verificar") and u.get("origen") not in (
                     None, "", gen[1]) else "sin_verificar"
@@ -322,12 +322,12 @@ def efectivas(cab: dict, ruta: Path | None, op: dict | None, relleno_cuenta: boo
         if v != actual:
             info["sobrescritas"].append({"regla": r["regla"], "opcion": opcion, "valor_proceso": actual,
                                          "valor_orden": v})
-            r["origen"] = f"{opcion} {v} (sobrescribe «{r['regla']}» = {actual!r} de proceso; {r['origen']})"
+            r["origen"] = f"{opcion} {v} (overrides “{r['regla']}” = {actual!r} of proceso; {r['origen']})"
             r["sobrescrita_mm" if r["unidad"].startswith("×") else "valor"] = v
     imp, hmin = valor(base, "hueco_min_imprimible"), valor(base, "hueco_min")
     if imp > hmin:
-        raise ProcesoRoto(f"hueco_min_imprimible ({imp:g}) no puede superar hueco_min ({hmin:g}): los huecos de "
-                          f"{hmin:g} o más no se buscan")
+        raise ProcesoRoto(f"hueco_min_imprimible ({imp:g}) cannot exceed hueco_min ({hmin:g}): gaps of {hmin:g} or "
+                          "more are not looked for")
     return base, info
 
 
@@ -350,7 +350,7 @@ def anotar_umbrales(u: dict, reglas: list):
     R = {r["regla"]: r for r in reglas}
     for n, (k, _) in DEL_ANALISIS.items():
         if k in u:
-            u[k]["origen"] = f"proceso «{n}» ({R[n]['estado']}): {R[n]['origen']}"
+            u[k]["origen"] = f"proceso “{n}” ({R[n]['estado']}): {R[n]['origen']}"
             u[k]["regla_proceso"] = n
 
 

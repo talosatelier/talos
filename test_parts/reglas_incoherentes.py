@@ -19,7 +19,7 @@ IMPRIMIBLE = 0.5
 
 FICHA = {
     "nombre": "reglas_incoherentes",
-    "que_prueba": "Un mínimo imprimible de hueco mayor que el mínimo de hueco: las reglas no son coherentes.",
+    "que_prueba": "A printable gap minimum greater than the gap minimum: the rules are not consistent.",
     "cotas": {"hueco_min_mm": 0.4, "hueco_min_imprimible_mm": IMPRIMIBLE},
     "caso": "reglas-incoherentes",
 }

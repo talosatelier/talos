@@ -36,7 +36,7 @@ fn trabajo_existente(n: &Nucleo, id: &str) -> Result<RutasTrabajo, Respuesta> {
     if !es_id_valido(id) {
         return Err(Respuesta::error(
             "id_invalido",
-            "El id de trabajo no es un SHA-256 en hexadecimal (64 caracteres 0-9a-f).",
+            "The job id is not a SHA-256 in hexadecimal (64 characters 0-9a-f).",
         ));
     }
     let rt = n.rutas.trabajo(id);
@@ -47,7 +47,7 @@ fn trabajo_existente(n: &Nucleo, id: &str) -> Result<RutasTrabajo, Respuesta> {
         return Err(Respuesta::Error {
             codigo: "trabajo_desconocido",
             mensaje: format!(
-                "No hay ningún trabajo con ese id en {}.",
+                "There is no job with that id in {}.",
                 n.rutas.raiz.display()
             ),
             id_trabajo: Some(id.into()),
@@ -86,7 +86,7 @@ pub fn visible_desde(
     Err(Respuesta::Error {
         codigo: "trabajo_desconocido",
         mensaje: format!(
-            "No hay ningún trabajo con ese id en {}.",
+            "There is no job with that id in {}.",
             n.rutas.raiz.display()
         ),
         id_trabajo: Some(id.into()),
@@ -100,9 +100,9 @@ fn danado_con_recibo(rt: &RutasTrabajo, err: &io::Error) -> Option<Respuesta> {
     Some(Respuesta::Error {
         codigo: "estado_ilegible",
         mensaje: format!(
-            "estado.json del trabajo no se puede leer ({err}) y en {} hay un recibo.json sin comprobar: sin el \
-             estado no se sabe si lo publicó el núcleo, así que ni se sirve ni se sustituye. No se ha tocado \
-             nada; hace falta una persona que mire esa carpeta.",
+            "The job's estado.json cannot be read ({err}) and {} holds a recibo.json that has not been checked: \
+             without the state there is no way to know whether the core published it, so it is neither served nor \
+             replaced. Nothing has been touched; a person has to look at that folder.",
             rt.dir.display()
         ),
         id_trabajo: rt.dir.file_name().map(|s| s.to_string_lossy().into_owned()),
@@ -114,7 +114,7 @@ fn de_otra_version(rt: &RutasTrabajo, err: &io::Error) -> Respuesta {
     Respuesta::Error {
         codigo: "estado_de_otra_version",
         mensaje: format!(
-            "El estado del trabajo ({}) lo escribió otra versión de TALOS: {err}. No se ha tocado nada.",
+            "The job's state ({}) was written by another version of TALOS: {err}. Nothing has been touched.",
             rt.estado.display()
         ),
         id_trabajo: rt.dir.file_name().map(|s| s.to_string_lossy().into_owned()),
@@ -166,7 +166,7 @@ fn revisar_hasta(n: &Nucleo, rt: &RutasTrabajo, fin: Instant, limite: Instant) -
             Err(e) => {
                 return Respuesta::error(
                     "fallo_interno",
-                    format!("No se pudo revisar el trabajo: {e}"),
+                    format!("The job could not be checked: {e}"),
                 )
             }
         }
@@ -205,7 +205,7 @@ fn visible(n: &Nucleo, rt: &RutasTrabajo) -> Respuesta {
         Err(e) if es_de_otra_version(&e) => de_otra_version(rt, &e),
         Err(e) => Respuesta::error(
             "estado_ilegible",
-            format!("estado.json no se puede leer: {e}"),
+            format!("estado.json cannot be read: {e}"),
         ),
     }
 }
@@ -242,7 +242,7 @@ fn revisar_supervisor(
             return Ok(Some(Respuesta::Error {
                 codigo: "recibo_ilegible",
                 mensaje: format!(
-                    "{motivo}: no se sirve. El detalle del trabajo está en {}.",
+                    "{motivo}: it is not served. The details of the job are in {}.",
                     rt.dir.display()
                 ),
                 id_trabajo: Some(e.id_trabajo.clone()),
@@ -269,7 +269,7 @@ fn revisar_supervisor(
         n.registrar(
             rt,
             "info",
-            "el supervisor ya no está y dejó anotado cómo acabó: se publica eso",
+            "the supervisor is gone and left a note of how it ended: that is what gets published",
         );
         let recibo = n.recibo_pendiente(rt, &e, &trabajo, &cp);
         // B3: lo que anotó el supervisor del trabajador, o hasta su último latido.
@@ -284,24 +284,24 @@ fn revisar_supervisor(
     let (codigo, mensaje) = if rt.cancelar.exists() {
         (
             CodigoNucleo::Cancelado,
-            "Se canceló; el supervisor ya no estaba.".to_string(),
+            "It was cancelled; the supervisor was already gone.".to_string(),
         )
     } else if e.fase == Fase::Lanzando {
         (
             CodigoNucleo::Caida,
-            "El supervisor del trabajo no llegó a arrancar.".to_string(),
+            "The job's supervisor never started.".to_string(),
         )
     } else {
         (
             CodigoNucleo::Caida,
-            "El supervisor del trabajo murió sin escribir el recibo.".to_string(),
+            "The job's supervisor died without writing the receipt.".to_string(),
         )
     };
     n.registrar(
         rt,
         "error",
         &format!(
-            "trabajo sin supervisor y sin recibo (fase {:?}): se cierra",
+            "job with no supervisor and no receipt (phase {:?}): closing it",
             e.fase
         ),
     );
@@ -339,7 +339,7 @@ fn cerrar_sin_estado(
     n.registrar(
         rt,
         "error",
-        &format!("estado.json ilegible y sin supervisor: {err}"),
+        &format!("estado.json unreadable and no supervisor: {err}"),
     );
     // El ámbito, de `ambito` (lo escribe el supervisor aparte); solo si es el de este trabajo (M2).
     let ambito = disco::leer_acotado(&rt.ambito, 4096, false)
@@ -350,7 +350,7 @@ fn cerrar_sin_estado(
         n.registrar(
             rt,
             "aviso",
-            &format!("se para el ámbito {} del trabajo", g.display()),
+            &format!("stopping the job's scope {}", g.display()),
         );
         parar_ambito(n, &g, limite);
     }
@@ -360,8 +360,8 @@ fn cerrar_sin_estado(
             return Ok(Some(Respuesta::Error {
                 codigo: "estado_ilegible",
                 mensaje: format!(
-                    "Ni estado.json ni peticion.json del trabajo se pueden leer ({err}); lo que quedaba del trabajo \
-                     se ha parado. Para volver a ejecutarlo, borra la carpeta {} y repite la llamada.",
+                    "Neither estado.json nor peticion.json of the job can be read ({err}); whatever was left of the \
+                     job has been stopped. To run it again, delete the folder {} and repeat the call.",
                     rt.dir.display()
                 ),
                 id_trabajo: Some(id),
@@ -398,7 +398,8 @@ fn cerrar_sin_estado(
     };
     let recibo = recibo_del_nucleo(
         CodigoNucleo::Caida,
-        "El estado del trabajo (estado.json) se dañó y su supervisor ya no estaba: se paró lo que quedaba."
+        "The job's state (estado.json) was damaged and its supervisor was already gone: whatever was left was \
+         stopped."
             .into(),
         &e.datos_cierre(&trabajo, &rt.dir),
         ahora,
@@ -431,8 +432,8 @@ fn sin_espacio(n: &Nucleo, rt: &RutasTrabajo) -> Respuesta {
         v["estado"] = "sin_espacio".into();
         v["codigo"] = "sin_espacio".into();
         v["mensaje"] = format!(
-            "El disco de la carpeta de estado {} está lleno: el resultado del trabajo se publica en cuanto haya \
-             sitio. Liberar espacio y volver a preguntar.",
+            "The disk of the state folder {} is full: the job's result is published as soon as there is room. Free \
+             some space and ask again.",
             n.rutas.raiz.display()
         )
         .into();
@@ -455,7 +456,7 @@ fn ambito_valido(
             rt,
             "error",
             &format!(
-                "estado.json dice grupo «{g}», que no es el ámbito talos-{}-*.scope de este trabajo: se ignora",
+                "estado.json says group “{g}”, which is not this job's talos-{}-*.scope scope: ignored",
                 &e.id_trabajo[..16.min(e.id_trabajo.len())]
             ),
         );
@@ -508,7 +509,7 @@ fn matar_si_colgado(n: &Nucleo, rt: &RutasTrabajo, limite: Instant) -> bool {
         rt,
         "error",
         &format!(
-            "supervisor {pid} sin latido desde hace {} s: se le mata",
+            "supervisor {pid} with no heartbeat for {} s: killing it",
             edad_ms / 1000
         ),
     );
@@ -544,10 +545,10 @@ pub fn cancelar(n: &Nucleo, id: &str) -> Respuesta {
     if let Err(e) = escribir_atomico(&rt.cancelar, n.reloj.ahora().iso8601().as_bytes()) {
         return Respuesta::error(
             "fallo_interno",
-            format!("No se pudo dejar la marca de cancelar: {e}"),
+            format!("The cancel mark could not be left: {e}"),
         );
     }
-    n.registrar(&rt, "info", "cancelación pedida");
+    n.registrar(&rt, "info", "cancellation requested");
     // D-036: SIGTERM ya; el que remata tras la gracia es el supervisor. Si no lo hace (parado, colgado), lo hace esta
     // llamada mientras espera el recibo, que no pasa de ESPERA_CANCELAR (D-025). Los dos plazos, una vez (D-041, H2).
     let inicio = Instant::now();

@@ -2,7 +2,7 @@
   "formato": "talos-orden/1",
   "nombre": "se_imprime",
   "version": "0.6.0",
-  "descripcion": "Lamina una pieza con el proyecto de laminador que se le da y mira el G-code en fino (paredes, huecos, detalle, sobras, anchos). Responde si se imprime tal como está, con el recibo de lo que midió.",
+  "descripcion": "Slices a part with the slicer project it is given and looks at the G-code in fine detail (walls, gaps, detail, excess, widths). It answers whether the part prints as it is, with the receipt of what it measured.",
   "marcas": {
     "solo_lectura": true,
     "idempotente": true,
@@ -17,7 +17,7 @@
     ],
     "properties": {
       "piezas": {
-        "description": "Rutas de las piezas, relativas a la carpeta base: STL o STEP con un solo sólido cerrado. Varias = partes de un mismo objeto.",
+        "description": "Paths of the parts, relative to the base folder: STL, or STEP with a single closed solid. Several = pieces of the same object.",
         "type": "array",
         "items": {
           "type": "string"
@@ -26,26 +26,26 @@
         "x-papel": "pieza"
       },
       "proyecto": {
-        "description": "Ruta del proyecto 3MF del laminador: de él salen impresora, material y ajustes. Nunca se modifica.",
+        "description": "Path of the slicer's 3MF project: printer, material and settings come from it. It is never modified.",
         "type": "string",
         "x-papel": "proyecto"
       },
       "reglas": {
-        "description": "Ruta de un fichero de reglas de proceso. Si falta, las de serie de la orden.",
+        "description": "Path of a file of process rules. If missing, the default ones of the command.",
         "type": "string",
         "x-papel": "reglas"
       },
       "aceptados": {
-        "description": "Ruta del fichero de hallazgos aceptados con motivo. Cambia el veredicto: cuenta como entrada, con su huella.",
+        "description": "Path of the file of findings accepted with a reason. It changes the verdict: it counts as an input, with its fingerprint.",
         "type": "string",
         "x-papel": "aceptados"
       },
       "cambios": {
-        "description": "Ajustes del laminador que se piden distintos de los del proyecto, clave → valor.",
+        "description": "Slicer settings requested to be different from those of the project, key → value.",
         "type": "object"
       },
       "capas": {
-        "description": "Mirar solo estas capas [desde, hasta]. El recibo sale con `completo: false` y nunca «pasa».",
+        "description": "Look only at these layers [from, to]. The receipt comes out with `completo: false` and never “passes”.",
         "type": "array",
         "items": {
           "type": "integer",
@@ -65,28 +65,28 @@
     ],
     "properties": {
       "laminado": {
-        "description": "Recibo del laminado. Si el laminador falló, un objeto con `error`, `motivo` y `log`. null si no se llegó a intentar laminar. Abierto: se cierra con el inventario de migración. Sus rutas (`3mf`, `log`, `resultado`, `entrada`) son relativas a `contexto.ruta_detalle` (empiezan por `salida/`), como las de `puerta` y `mallas` (0.6.0). `filamento_densidad_g_cm3` y `filamento_diametro_mm` siguen aquí (los lee `medir`) y son los mismos que `impresion.material`. `gramos_soporte` incluye la balsa.",
+        "description": "Receipt of the slicing. If the slicer failed, an object with `error`, `motivo` and `log`. null if slicing was not even attempted. Open: it is closed with the migration inventory. Its paths (`3mf`, `log`, `resultado`, `entrada`) are relative to `contexto.ruta_detalle` (they start with `salida/`), like those of `puerta` and `mallas` (0.6.0). `filamento_densidad_g_cm3` and `filamento_diametro_mm` are still here (`medir` reads them) and are the same as `impresion.material`. `gramos_soporte` includes the raft.",
         "type": [
           "object",
           "null"
         ]
       },
       "puerta": {
-        "description": "Recibo pequeño de la puerta de G-code, o null si no se llegó a mirar. Toda ruta de fichero que nombra (`recibo`, `proceso`, `entrada.3mf`, las de las órdenes de `seguir` y el fichero de reglas de `reglas_cambiadas`) es relativa a `contexto.ruta_detalle` y empieza por `salida/`; un nombre suelto de pieza o de proyecto es el de la entrada; `proceso` es null si el análisis paró antes de leer las reglas. Abierto en la v0.1.",
+        "description": "Small receipt of the G-code gate, or null if it was not looked at. Every file path it names (`recibo`, `proceso`, `entrada.3mf`, those of the commands in `seguir` and the rules file of `reglas_cambiadas`) is relative to `contexto.ruta_detalle` and starts with `salida/`; a bare name of a part or a project is that of the input; `proceso` is null if the analysis stopped before reading the rules. Open in v0.1.",
         "type": [
           "object",
           "null"
         ]
       },
       "mallas": {
-        "description": "Por cada pieza que llegó en STEP, la malla que se sacó de ella con OCCT y que es la que se laminó y se miró: `pieza` (su ruta de entrada), `ruta` (relativa a `contexto.ruta_detalle`), `sha256`, `triangulos` y `tolerancia_mm`. No está si todas las piezas son STL.",
+        "description": "For each part that came in STEP, the mesh taken from it with OCCT, which is the one that was sliced and looked at: `pieza` (its input path), `ruta` (relative to `contexto.ruta_detalle`), `sha256`, `triangulos` and `tolerancia_mm`. Not there if every part is an STL.",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "impresion": {
-        "description": "Los ajustes que mandan en la masa y en la resistencia de la pieza, tal como se aplicaron a la pieza: el bloque de ajustes del G-code («; clave = valor», los globales) con lo que el objeto y la placa del 3MF laminado ponen por encima (un objeto con wall_loops 6 deja la cabecera en 2), no como los pedía el proyecto. Está siempre que hay laminado. Unidades fijas: mm, %, °C, g/cm³. Con varios filamentos, lo que es por filamento (material, temperaturas) va en lista, en el orden de la cabecera. `claves`: de qué clave de la cabecera sale cada campo (campo con puntos → clave); lo que la cabecera no trae va a null y su campo a `faltan`. `orientacion` es fija: la pieza se lamina como está en su fichero.",
+        "description": "The settings that govern the mass and the strength of the part, as they were applied to the part: the settings block of the G-code (“; key = value”, the global ones) with what the object and the plate of the sliced 3MF put on top (an object with wall_loops 6 leaves the header at 2), not as the project asked for them. It is there whenever there is slicing. Fixed units: mm, %, °C, g/cm³. With several filaments, what is per filament (material, temperatures) is a list, in the order of the header. `claves`: which header key each field comes from (dotted field → key); what the header does not have is null and its field goes to `faltan`. `orientacion` is fixed: the part is sliced as it is in its file.",
         "type": "object",
         "additionalProperties": false,
         "required": [
@@ -180,7 +180,7 @@
             ]
           },
           "ancho_linea_mm": {
-            "description": "Anchos de línea en mm (los que la cabecera da en % de la boquilla, ya pasados a mm): general (line_width), primera_capa (initial_layer_line_width), pared_exterior (outer_wall_line_width), pared_interior (inner_wall_line_width), relleno (sparse_infill_line_width), relleno_macizo (internal_solid_infill_line_width), superficie_superior (top_surface_line_width), soporte (support_line_width).",
+            "description": "Line widths in mm (those the header gives in % of the nozzle, already converted to mm): general (line_width), primera_capa (initial_layer_line_width), pared_exterior (outer_wall_line_width), pared_interior (inner_wall_line_width), relleno (sparse_infill_line_width), relleno_macizo (internal_solid_infill_line_width), superficie_superior (top_surface_line_width), soporte (support_line_width).",
             "type": "object",
             "additionalProperties": {
               "type": [
@@ -190,14 +190,14 @@
             }
           },
           "perimetros": {
-            "description": "Número de paredes (wall_loops).",
+            "description": "Number of walls (wall_loops).",
             "type": [
               "integer",
               "null"
             ]
           },
           "relleno_pct": {
-            "description": "sparse_infill_density, en %.",
+            "description": "sparse_infill_density, in %.",
             "type": [
               "number",
               "null"
@@ -229,14 +229,14 @@
             ]
           },
           "grosor_macizo_min_arriba_mm": {
-            "description": "top_shell_thickness (0: no manda).",
+            "description": "top_shell_thickness (0: it does not govern).",
             "type": [
               "number",
               "null"
             ]
           },
           "grosor_macizo_min_abajo_mm": {
-            "description": "bottom_shell_thickness (0: no manda).",
+            "description": "bottom_shell_thickness (0: it does not govern).",
             "type": [
               "number",
               "null"
@@ -279,7 +279,7 @@
             }
           },
           "borde": {
-            "description": "Brim: `tipo` (brim_type) y `ancho_mm` (brim_width).",
+            "description": "Brim: `tipo` (brim_type) and `ancho_mm` (brim_width).",
             "type": "object",
             "additionalProperties": false,
             "properties": {
@@ -348,7 +348,7 @@
             }
           },
           "temperatura_cama_c": {
-            "description": "La de la cama de `cama` (textured_plate_temp, hot_plate_temp, cool_plate_temp, eng_plate_temp, supertack_plate_temp o textured_cool_plate_temp); null si la cama no es una de esas.",
+            "description": "That of the bed in `cama` (textured_plate_temp, hot_plate_temp, cool_plate_temp, eng_plate_temp, supertack_plate_temp or textured_cool_plate_temp); null if the bed is not one of those.",
             "type": [
               "number",
               "array",
@@ -359,7 +359,7 @@
             }
           },
           "orientacion": {
-            "description": "Siempre «la del fichero de la pieza: +Z hacia arriba»: la orden no gira la pieza; es la misma que usa `aguanta` para las capas.",
+            "description": "Always “la del fichero de la pieza: +Z hacia arriba” (the one of the part file: +Z up): the command does not turn the part; it is the same one `aguanta` uses for the layers.",
             "const": "la del fichero de la pieza: +Z hacia arriba"
           },
           "origen": {
@@ -373,14 +373,14 @@
           },
           "derivados": {
             "type": "object",
-            "description": "Campos que no son el ajuste tal cual sino lo que el laminador hace con él, y cómo se calculan (p. ej. `capas_macizas_arriba`: con top_shell_thickness manda el grosor). Su clave en `claves` es la principal.",
+            "description": "Fields that are not the setting as it is but what the slicer does with it, and how they are calculated (e.g. `capas_macizas_arriba`: with top_shell_thickness, the thickness governs). Their key in `claves` is the main one.",
             "additionalProperties": {
               "type": "string"
             }
           },
           "fuentes": {
             "type": "object",
-            "description": "De dónde sale cada campo (campo con puntos → «cabecera»: el bloque de ajustes del G-code, los globales; «objeto» o «placa»: lo que el objeto o la placa del 3MF laminado ponen por encima, que es lo que se aplicó a la pieza).",
+            "description": "Where each field comes from (dotted field → “cabecera”: the settings block of the G-code, the global ones; “objeto” or “placa”: what the object or the plate of the sliced 3MF put on top, which is what was applied to the part).",
             "additionalProperties": {
               "enum": [
                 "cabecera",
@@ -391,7 +391,7 @@
           },
           "sin_resolver": {
             "type": "object",
-            "description": "Campos cuyo ajuste no se sabe con seguridad cuál se aplicó a la pieza (una parte del objeto lo cambia solo para ella, o los objetos de la placa lo llevan distinto), con el motivo: van a null y a `faltan`, y el veredicto no es «pasa» (comprobacion_sin_mirar).",
+            "description": "Fields for which it is not known for certain which setting was applied to the part (a piece of the object changes it only for itself, or the objects on the plate have it different), with the reason: they are null and go to `faltan`, and the verdict is not “passes” (comprobacion_sin_mirar).",
             "additionalProperties": {
               "type": "string"
             }
@@ -405,7 +405,7 @@
         }
       },
       "tapas": {
-        "description": "Tapas y relleno mirados en el G-code contra la malla (no en los ajustes): `caras_sin_tapa` (caras de arriba o de abajo más anchas que las paredes con menos de `umbrales.tapa_cubierta_min` de su interior bajo plástico de pieza en su capa; las primeras 20, peor primero, y cuántas son en `n_caras_sin_tapa`), `caras_miradas`, `capas_vacias` (capas con el interior por debajo de `umbrales.relleno_cubierta_min`; las primeras 20 y `n_capas_vacias`), `capas_con_interior`, `ancho_paredes_mm` (con las paredes contadas en el G-code si se pudieron contar; si no, con wall_loops), `sin_capas_macizas` (lados en los que el ajuste aplicado deja 0 capas macizas y la malla tiene al menos 2 mm² de caras hacia ese lado, abajo sin contar las que apoyan en la cama: `lado`, `ajuste`, `area_malla_mm2` y `lineas` = tramos de Top surface o Bottom surface de la pieza en el G-code; con 0 líneas aplica falta_tapa, con alguna, comprobacion_sin_mirar), `perimetros` (`ajuste`: wall_loops que se aplicó a la pieza; `en_gcode`: paredes que cruza un rayo hacia dentro desde el lado más largo del corte, mediana de `capas_contadas` capas del medio de la pieza, o null) y `umbrales`. Con `mirado` falso, `motivo` (y `parcial` si fue por `capas`). No está si no se llegó a mirar el G-code.",
+        "description": "Top and bottom layers and infill checked in the G-code against the mesh (not in the settings): `caras_sin_tapa` (faces up or down wider than the walls with less than `umbrales.tapa_cubierta_min` of their interior under plastic of the part in their layer; the first 20, worst first, and how many there are in `n_caras_sin_tapa`), `caras_miradas`, `capas_vacias` (layers with the interior below `umbrales.relleno_cubierta_min`; the first 20 and `n_capas_vacias`), `capas_con_interior`, `ancho_paredes_mm` (with the walls counted in the G-code if they could be counted; if not, with wall_loops), `sin_capas_macizas` (sides where the applied setting leaves 0 solid layers and the mesh has at least 2 mm² of faces toward that side, at the bottom not counting those resting on the bed: `lado`, `ajuste`, `area_malla_mm2` and `lineas` = runs of Top surface or Bottom surface of the part in the G-code; with 0 lines falta_tapa applies, with any, comprobacion_sin_mirar), `perimetros` (`ajuste`: the wall_loops applied to the part; `en_gcode`: walls crossed by a ray going inward from the longest side of the cut, median of `capas_contadas` layers in the middle of the part, or null) and `umbrales`. With `mirado` false, `motivo` (and `parcial` if it was because of `capas`). Not there if the G-code was not looked at.",
         "type": "object",
         "required": [
           "mirado"
@@ -502,15 +502,15 @@
     },
     "vara": {
       "aceptados": {
-        "de_serie": "ninguno",
+        "de_serie": "none",
         "en": "puerta.aceptados"
       },
       "cambios": {
-        "de_serie": "los ajustes del proyecto 3MF",
+        "de_serie": "the settings of the 3MF project",
         "en": "laminado.cambios"
       },
       "reglas": {
-        "de_serie": "las de la orden",
+        "de_serie": "those of the command",
         "en": "puerta.reglas_cambiadas"
       }
     }
@@ -519,158 +519,158 @@
     {
       "codigo": "listo",
       "veredicto": "pasa",
-      "frase": "Se imprime: {capas} capas, {gramos} g, {tiempo}. Ningún hallazgo."
+      "frase": "It prints: {capas} layers, {gramos} g, {tiempo}. No findings."
     },
     {
       "codigo": "listo_con_a_mirar",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, con {n} hallazgos a mirar."
+      "frase": "It prints, with {n} findings to review."
     },
     {
       "codigo": "relleno_vacio",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, pero va vacía por dentro en {n} de {de} capas: no reparte la masa ni aguanta como el sólido del CAD."
+      "frase": "It prints, but it is empty inside in {n} of {de} layers: it does not spread the mass or hold like the solid of the CAD."
     },
     {
       "codigo": "parte_sobre_soporte",
       "veredicto": "a_mirar",
-      "frase": "Se imprime, pero {partes} va entera sobre soporte: no apoya en la cama ni en otra parte; mira que el soporte la aguante y que se pueda quitar."
+      "frase": "It prints, but {partes} sits entirely on support: it rests neither on the bed nor on another piece; check that the support holds it and that it can be removed."
     },
     {
       "codigo": "ajustes_sin_causa",
       "veredicto": "a_mirar",
-      "frase": "Laminado hecho, pero {n} ajustes del G-code difieren del proyecto sin causa conocida."
+      "frase": "Sliced, but {n} settings of the G-code differ from the project with no known cause."
     },
     {
       "codigo": "fallas_en_gcode",
       "veredicto": "falla",
-      "frase": "No se imprime como está: {n_zonas} zonas con falla. La peor: {peor}."
+      "frase": "It does not print as it is: {n_zonas} zones with failures. The worst: {peor}."
     },
     {
       "codigo": "regla_relajada_sin_aceptar",
       "veredicto": "falla",
-      "frase": "Las reglas {reglas} están relajadas respecto a las de serie y nadie lo ha aceptado."
+      "frase": "The rules {reglas} are relaxed compared with the default ones and nobody has accepted it."
     },
     {
       "codigo": "pieza_no_cabe",
       "veredicto": "falla",
-      "frase": "La pieza no cabe en la cama del proyecto."
+      "frase": "The part does not fit on the project's bed."
     },
     {
       "codigo": "pieza_no_apoya",
       "veredicto": "falla",
-      "frase": "La pieza no apoya en la cama: {motivo}."
+      "frase": "The part does not rest on the bed: {motivo}."
     },
     {
       "codigo": "sin_capas",
       "veredicto": "falla",
-      "frase": "El laminador no saca ninguna capa de la pieza: {motivo}."
+      "frase": "The slicer produces no layers for the part: {motivo}."
     },
     {
       "codigo": "ajuste_no_llego",
       "veredicto": "falla",
-      "frase": "Laminado hecho, pero {n} ajustes del proyecto no llegaron al G-code."
+      "frase": "Sliced, but {n} settings of the project did not reach the G-code."
     },
     {
       "codigo": "falta_tapa",
       "veredicto": "falla",
-      "frase": "Falta la capa maciza en {n} caras de la pieza (la peor: {peor}): se lamina abierta, no como el sólido del CAD."
+      "frase": "The solid layer is missing on {n} faces of the part (the worst: {peor}): it is sliced open, not like the solid of the CAD."
     },
     {
       "codigo": "parcial_con_fallas",
       "veredicto": "falla",
-      "frase": "Solo se miró una parte y ya hay {n_zonas} zonas con falla."
+      "frase": "Only a portion was checked and there are already {n_zonas} zones with failures."
     },
     {
       "codigo": "parcial_sin_fallas",
       "veredicto": "no_evaluable",
-      "frase": "Solo se miró una parte, sin fallas en ella.",
-      "que_si_funcionaria": "Repetir sin `capas` para mirar la pieza entera."
+      "frase": "Only a portion was checked, with no failures in it.",
+      "que_si_funcionaria": "Run it again without `capas` to check the whole part."
     },
     {
       "codigo": "comprobacion_sin_mirar",
       "veredicto": "no_evaluable",
-      "frase": "No se pudo mirar: {que}.",
-      "que_si_funcionaria": "Laminar con un proyecto cuyo G-code traiga los datos que faltan en la cabecera."
+      "frase": "Could not be checked: {que}.",
+      "que_si_funcionaria": "Slice with a project whose G-code has the data missing from the header."
     },
     {
       "codigo": "tipo_de_linea_desconocido",
       "veredicto": "no_evaluable",
-      "frase": "El G-code trae un tipo de línea que la orden no conoce: {tipo}.",
-      "que_si_funcionaria": "Usar una versión del laminador admitida, o una versión de la orden que conozca ese tipo."
+      "frase": "The G-code has a line type that the command does not know: {tipo}.",
+      "que_si_funcionaria": "Use a supported version of the slicer, or a version of the command that knows that type."
     },
     {
       "codigo": "laminado_fallido",
       "veredicto": "no_evaluable",
-      "frase": "El laminador no terminó: {motivo}.",
-      "que_si_funcionaria": "Abrir el registro del laminado en la carpeta de detalle."
+      "frase": "The slicer did not finish: {motivo}.",
+      "que_si_funcionaria": "Open the slicing log in the detail folder."
     },
     {
       "codigo": "aviso_del_laminador",
       "veredicto": "no_evaluable",
-      "frase": "El laminador avisa de algo que esta orden no mira: {avisos}.",
-      "que_si_funcionaria": "Corregir lo que dice el aviso (por ejemplo, apoyar la pieza o activar soportes en el proyecto) y repetir; la orden no mira voladizos ni partes en el aire."
+      "frase": "The slicer warns about something this command does not check: {avisos}.",
+      "que_si_funcionaria": "Fix what the warning says (for example, rest the part on the bed or turn on supports in the project) and run it again; the command does not check overhangs or regions in mid-air."
     },
     {
       "codigo": "proyecto_invalido",
       "veredicto": "rechazado",
-      "frase": "El proyecto no se puede leer: {motivo}.",
-      "que_si_funcionaria": "Un 3MF de proyecto guardado por el laminador, completo."
+      "frase": "The project cannot be read: {motivo}.",
+      "que_si_funcionaria": "A complete project 3MF saved by the slicer."
     },
     {
       "codigo": "proyecto_no_admitido",
       "veredicto": "rechazado",
-      "frase": "El proyecto no es de un tipo admitido: {motivo}.",
-      "que_si_funcionaria": "Un proyecto de los tipos que lista `explicar`."
+      "frase": "The project is not of a supported type: {motivo}.",
+      "que_si_funcionaria": "A project of one of the types that `explicar` lists."
     },
     {
       "codigo": "pieza_no_existe",
       "veredicto": "rechazado",
-      "frase": "No existe la pieza {ruta}.",
-      "que_si_funcionaria": "Una ruta relativa a la carpeta base que exista.",
+      "frase": "The part {ruta} does not exist.",
+      "que_si_funcionaria": "An existing path relative to the base folder.",
       "retirado": true
     },
     {
       "codigo": "formato_no_admitido",
       "veredicto": "rechazado",
-      "frase": "La pieza {ruta} no es un STL ni un STEP.",
-      "que_si_funcionaria": "Exportar la pieza a STEP (un sólido) o a STL."
+      "frase": "The part {ruta} is neither an STL nor a STEP.",
+      "que_si_funcionaria": "Export the part to STEP (one solid) or to STL."
     },
     {
       "codigo": "solido_no_valido",
       "veredicto": "rechazado",
-      "frase": "La pieza {ruta} no es un sólido STEP válido: {motivo}.",
-      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por fichero; `medir` dice qué le pasa a este."
+      "frase": "The part {ruta} is not a valid STEP solid: {motivo}.",
+      "que_si_funcionaria": "A STEP with a single closed solid per file; `medir` says what is wrong with this one."
     },
     {
       "codigo": "reglas_invalidas",
       "veredicto": "rechazado",
-      "frase": "Las reglas no valen: {motivo}.",
-      "que_si_funcionaria": "Un fichero de reglas con nombres conocidos y valores coherentes (`explicar` los lista)."
+      "frase": "The rules are not valid: {motivo}.",
+      "que_si_funcionaria": "A rules file with known names and consistent values (`explicar` lists them)."
     },
     {
       "codigo": "ajuste_desconocido",
       "veredicto": "rechazado",
-      "frase": "El ajuste {clave} no existe en el laminador.",
-      "que_si_funcionaria": "Una clave de ajuste que exista en el proyecto."
+      "frase": "The setting {clave} does not exist in the slicer.",
+      "que_si_funcionaria": "A setting key that exists in the project."
     },
     {
       "codigo": "cambio_invalido",
       "veredicto": "rechazado",
-      "frase": "El cambio {clave} = {valor} no es válido.",
-      "que_si_funcionaria": "Un valor del tipo y rango que admite ese ajuste."
+      "frase": "The change {clave} = {valor} is not valid.",
+      "que_si_funcionaria": "A value of the type and range that setting accepts."
     },
     {
       "codigo": "capas_invalidas",
       "veredicto": "rechazado",
-      "frase": "Las capas pedidas no valen: {motivo}.",
-      "que_si_funcionaria": "`capas` como [desde, hasta] con desde ≤ hasta, o sin `capas` para mirar la pieza entera."
+      "frase": "The requested layers are not valid: {motivo}.",
+      "que_si_funcionaria": "`capas` as [from, to] with from ≤ to, or without `capas` to check the whole part."
     },
     {
       "codigo": "aceptados_invalido",
       "veredicto": "rechazado",
-      "frase": "El fichero de aceptados no se puede leer: {motivo}.",
-      "que_si_funcionaria": "Un fichero de aceptados escrito por la orden de aceptar."
+      "frase": "The file of accepted findings cannot be read: {motivo}.",
+      "que_si_funcionaria": "A file of accepted findings written by `aceptar`."
     }
   ]
 }

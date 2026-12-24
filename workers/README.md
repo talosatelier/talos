@@ -60,13 +60,13 @@ Those in `test_parts/pruebas/test_proyecto_neutro.py` and the `test_bambu_real.p
 (laminado, gcode_fino, puerta and se_imprime) launch Bambu Studio and only run with the AppImage's path in the variable:
 
 ```
-BAMBU_APPIMAGE=<ruta del AppImage> workers/probar.sh
+BAMBU_APPIMAGE=<path of the AppImage> workers/probar.sh
 ```
 
 Without it they are skipped with the reason «falta la variable BAMBU_APPIMAGE…» (the BAMBU_APPIMAGE variable is
 missing), and the script ends with a summary (total tests, how many ran, how many were skipped) and, if any did not run
 for that reason, the line
-«ATENCIÓN: N pruebas no corrieron: falta BAMBU_APPIMAGE»; the exit code does not change because of it. The same with
+`WARNING: N tests did not run: BAMBU_APPIMAGE is missing`; the exit code does not change because of it. The same with
 those that launch the worker through the core without the `talos` binary («falta el binario talos…»), with those that
 need gmsh without it (`montar_gmsh.sh`) and with the expected failures. Bambu Studio is launched
 isolated (HOME, XDG_*, TMPDIR and `--datadir` in a temporary folder, without DISPLAY): it does not read or write the
@@ -197,7 +197,7 @@ python -m talos_trabajadores.puerta resumen|consultar RECIBO … ; aceptar ID --
 ```
 
 Code of `mirar` and `resumen`: 0 = everything was looked at and no `falla` or unaccepted relaxed rule is left (with
-`a_mirar` findings, «PASA CON n A MIRAR»); 1 = one is left; 2 = not evaluable. Looked at in part (`--capas`): 1 if there
+`a_mirar` findings, “PASSES WITH n TO REVIEW”); 1 = one is left; 2 = not evaluable. Looked at in part (`--capas`): 1 if there
 are already failures, 2 if not; never 0. The other commands: 0 done, 2 error. A `consultar` page never exceeds 8000
 characters: a zone that does not fit on its own (on the 12 × 10 cell plate, one of 567 groups) comes out trimmed, with
 its counters and how to ask for its groups and families (`--zona Z-… --que grupos`), and the page moves on.
@@ -267,8 +267,7 @@ checks the G-code with the gate. It joins `laminado` and `puerta`; the rules sta
   - a_mirar: `relleno_vacio`, `parte_sobre_soporte`, `listo_con_a_mirar`, `ajustes_sin_causa`; pasa: `listo`.
 
   The rest is seen in `datos`. All the rejections, `pieza_no_cabe` and `pieza_no_apoya` (the lowest point of the parts
-  is not at z = 0, with the reason in plain words: «el punto más bajo está en z = −2,00 mm…», the lowest point is at
-  z = −2.00 mm) come out before launching Bambu
+  is not at z = 0, with the reason in plain words: “the lowest point is at z = −2.00 mm…”) come out before launching Bambu
   Studio. `capas_invalidas`: `capas` with from > to. `sin_capas`: Bambu Studio says «No layers were detected» (a sheet
   thinner than a layer and a broken mesh give the same); `laminado_fallido` is left for anything else that does not
   finish. With `capas` the receipt is always partial, even if the range covers the whole G-code.
@@ -322,10 +321,10 @@ starts the worker with cwd = `salida/` and a clean environment, so `python` come
 
 ```
 export PATH=<repo>/.venv/bin:$PATH TALOS_EJECUTORES=<repo>/workers/ejecutores.ejemplo.json
-export BAMBU_APPIMAGE=<ruta del AppImage>           # pasa al trabajador por "entorno"
-talos lanzar peticion.json                          # → estado en_cola y su id_trabajo
-talos estado <id> --esperar 30                      # → el recibo (salida 0/1/2), o 75 si aún no hay
-talos se-imprime argumentos.json --hasta-acabar     # lo mismo con los argumentos de la declaración (la cara de un agente)
+export BAMBU_APPIMAGE=<path of the AppImage>           # reaches the worker through "entorno"
+talos lanzar peticion.json                          # → state en_cola and its id_trabajo
+talos estado <id> --esperar 30                      # → the receipt (exit 0/1/2), or 75 if there is none yet
+talos se-imprime argumentos.json --hasta-acabar     # the same with the arguments of the declaration (an agent's side)
 ```
 
 (`BAMBU_APPIMAGE` reaches the worker through `entorno`; `talos lanzar` gives state `en_cola` and the `id_trabajo`;
@@ -418,7 +417,7 @@ fits. What is common (the request by roles, the stop with its code, the process,
   the assumed nut (0.8·d); in plastic, metal or insert, the tip past the entry face of the part where it threads (if it
   sticks out the other
   side, it is left to review); and the metric size
-  the datasheet's thread names («M2 autorroscante» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
+  the datasheet's thread names («M2 self-tapping» → M2; «M2/M2.5», either; a `paso` thread requires a nut);
   each joint swept from one limit to the other (the child's group, with the actuator's output and bearing) with the
   clearance to what does not rotate; a screw's head is also checked against the components of its own `une` (its shank is
   not: the datasheet does not draw the hole) and, assembled and along its step, against the printed part it threads into
@@ -536,7 +535,7 @@ and D-292 to D-294) add. It uses no network or gmsh.
   section, every change of shape one beside it and within its formula, and every bound has to reach the minimum. What
   does not, an uncalculated zone.
 - **The locking torque** (`operacion._salidas_del_par`, `apoyo.py`, D-184): it goes out through the farthest load;
-  through another, it is a doubt. The idler wheel's axle pushes whatever it takes not to move (a bent beam, by energy).
+  through another, it is a doubt. The idler's shaft pushes whatever it takes not to move (a bent beam, by energy).
 
 - **Between the screws** (`secciones.en_tornillos`): the force and the torque of a section are shared among its screws
   (the force in equal parts; the torque, by their distance to the centre), and a station carries what belongs to those
@@ -557,7 +556,7 @@ and D-292 to D-294) add. It uses no network or gmsh.
   `ramales.trozos_rectos`).
 - **Holes that are not round** (`marco.py`): the two sides each bend on their own, and the composite section falls up to
   20 times short. They are calculated as a two-sided frame and that counts as a bound: if the bound does not reach the
-  minimum, no coefficient is given.
+  minimum, no safety factor is given.
 - **A hole behind an arm** (`detras.py`, D-200): where an arm joins the part with a hole right behind it, the wall
   between the two bends and no flat section sees it. A table from a plane calculation of our own gives the bound; if it
   does not reach, a zone.
@@ -640,14 +639,14 @@ why; this section's is the beam alone.
 
 **What `aguanta` has not been able to calculate (D-180).** If it leaves in the part a zone that may govern
 (`zonas_sin_calcular`, D-173), the case shown is the worst of those calculated and it says there may be a worse one,
-also next to the coefficient. On the crooked-sided hole specimen, `aguanta` calculates 6.3 MPa in the arm and here 16
+also next to the safety factor. On the crooked-sided hole specimen, `aguanta` calculates 6.3 MPa in the arm and here 16
 come out on the sides of the hole.
 
 What it does not cover: a printed part is not solid or isotropic (that is declared, and how much the worst section goes
 up is said); contact, bearing and threads (`aguanta` checks them); materials other than PLA or PETG; parts in STL
 (`simula` and `aguanta` ask for STEP); a part held by two paths at once (statically indeterminate: it is said and not
 calculated); solid round ones (bars, balls: the mesh gives them flat sides and takes up more than 1 % less; it is said
-and not calculated). With an idler wheel, the result assumes it has no play: on the c9 tibia, without it the maximum
+and not calculated). With an idler, the result assumes it has no play: on the c9 tibia, without it the maximum
 goes from 3.9 to 4.8 MPa and what moves, from 0.20 to 0.30 mm. The project's receipts are not cross-checked with
 TALOS's (D-065).
 

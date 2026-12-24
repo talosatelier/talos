@@ -28,7 +28,7 @@ END-ISO-10303-21;
 
 FICHA = {
     "nombre": "pieza_step",
-    "que_prueba": "Una pieza en STEP sin ningún sólido: no es un sólido STEP válido.",
+    "que_prueba": "A part in STEP without any solid: it is not a valid STEP solid.",
     "cotas": {"entidades": 0},
     "caso": "pieza-en-step",
 }

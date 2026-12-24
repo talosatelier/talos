@@ -108,12 +108,12 @@ class Zonas(unittest.TestCase):
             rp = z["repeticion"]
             self.assertEqual((rp["islas"], rp["filas"], rp["islas_por_fila"]), (10, 1, [10]))
             self.assertAlmostEqual(rp["paso_mm"], 1.0, delta=0.05)
-            self.assertEqual(rp["texto"], "10 islas en fila, paso 1 mm")
-        self.assertIn("; 2 zonas con falla", r["puerta"]["linea"])
+            self.assertEqual(rp["texto"], "10 islands in a row, pitch 1 mm")
+        self.assertIn("; zones with failures: 2", r["puerta"]["linea"])
         txt = C.PU.resumen_texto(r)
-        i = txt.index("Zonas con falla")
-        self.assertLess(txt.index("comprobación  nivel"), i)
-        self.assertIn("10 islas en fila", txt[i:])
+        i = txt.index("Zones with failures")
+        self.assertLess(txt.index("check         level"), i)
+        self.assertIn("10 islands in a row", txt[i:])
         j = C.json.loads(C.PU.resumen_json(r))
         self.assertEqual((len(j["zonas"]), j["n_zonas_falla"]), (2, 2))
 

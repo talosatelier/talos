@@ -35,37 +35,37 @@ const PLAZO_TERMINAL_MAX_S = 600
 export const DEFINICIONES: Record<string, DefHerramienta> = {
   leer: {
     nombre: 'leer',
-    descripcion: 'Lee un fichero de texto del proyecto (o de la carpeta de estado de TALOS) y lo devuelve con número de línea. Rutas relativas al proyecto.',
-    esquema: { type: 'object', properties: { ruta: { type: 'string', description: 'Ruta del fichero' }, desde: { type: 'integer', minimum: 1, description: 'Primera línea (desde 1)' }, lineas: { type: 'integer', minimum: 1, maximum: 5000, description: 'Cuántas líneas (2000 si no se dice)' } }, required: ['ruta'], additionalProperties: false },
+    descripcion: 'Reads a text file from the project (or from the TALOS state folder) and returns it with line numbers. Paths relative to the project.',
+    esquema: { type: 'object', properties: { ruta: { type: 'string', description: 'File path' }, desde: { type: 'integer', minimum: 1, description: 'First line (from 1)' }, lineas: { type: 'integer', minimum: 1, maximum: 5000, description: 'How many lines (2000 if not given)' } }, required: ['ruta'], additionalProperties: false },
   },
   listar: {
     nombre: 'listar',
-    descripcion: 'Lista lo que hay en una carpeta del proyecto (o del estado de TALOS): nombre, tipo y tamaño.',
-    esquema: { type: 'object', properties: { ruta: { type: 'string', description: 'Carpeta (el proyecto si no se dice)' } }, additionalProperties: false },
+    descripcion: 'Lists what is in a folder of the project (or of the TALOS state): name, type and size.',
+    esquema: { type: 'object', properties: { ruta: { type: 'string', description: 'Folder (the project if not given)' } }, additionalProperties: false },
   },
   buscar: {
     nombre: 'buscar',
-    descripcion: 'Busca una expresión regular (grep -E) en los ficheros de texto de una carpeta, o lista los ficheros cuyo nombre casa con un patrón (como *.step).',
-    esquema: { type: 'object', properties: { patron: { type: 'string', description: 'Expresión regular extendida; vacía para solo listar por nombre' }, ruta: { type: 'string', description: 'Carpeta o fichero (el proyecto si no se dice)' }, nombres: { type: 'string', description: 'Patrón de nombre de fichero, como *.py' } }, required: ['patron'], additionalProperties: false },
+    descripcion: 'Searches for a regular expression (grep -E) in the text files of a folder, or lists the files whose name matches a pattern (such as *.step).',
+    esquema: { type: 'object', properties: { patron: { type: 'string', description: 'Extended regular expression; empty to only list by name' }, ruta: { type: 'string', description: 'Folder or file (the project if not given)' }, nombres: { type: 'string', description: 'File name pattern, such as *.py' } }, required: ['patron'], additionalProperties: false },
   },
   escribir: {
     nombre: 'escribir',
-    descripcion: 'Escribe un fichero de texto dentro del proyecto (lo crea o lo sustituye entero). Pide permiso a la persona.',
+    descripcion: 'Writes a text file inside the project (creates it or replaces it whole). Asks the person for permission.',
     esquema: { type: 'object', properties: { ruta: { type: 'string' }, contenido: { type: 'string' } }, required: ['ruta', 'contenido'], additionalProperties: false },
   },
   editar: {
     nombre: 'editar',
-    descripcion: 'Cambia un trozo exacto de un fichero del proyecto por otro. `buscar` tiene que salir una sola vez (o usa `todas`). Pide permiso a la persona.',
+    descripcion: 'Replaces an exact piece of a project file with another. `buscar` has to appear only once (or use `todas`). Asks the person for permission.',
     esquema: { type: 'object', properties: { ruta: { type: 'string' }, buscar: { type: 'string' }, poner: { type: 'string' }, todas: { type: 'boolean' } }, required: ['ruta', 'buscar', 'poner'], additionalProperties: false },
   },
   terminal: {
     nombre: 'terminal',
-    descripcion: 'Corre una orden de shell (/bin/sh -c) en la carpeta del proyecto, encerrada: sin red, sin la carpeta personal, con la carpeta de estado en solo lectura. Pide permiso a la persona. Las pruebas de TALOS no van aquí: usa sus herramientas (mcp__talos__…).',
-    esquema: { type: 'object', properties: { orden: { type: 'string' }, plazo_s: { type: 'integer', minimum: 1, maximum: PLAZO_TERMINAL_MAX_S, description: `Segundos antes de cortarla (${PLAZO_TERMINAL_S} si no se dice)` } }, required: ['orden'], additionalProperties: false },
+    descripcion: 'Runs a shell command (/bin/sh -c) in the project folder, sandboxed: no network, no home folder, with the state folder read-only. Asks the person for permission. The TALOS checks do not go here: use its tools (mcp__talos__…).',
+    esquema: { type: 'object', properties: { orden: { type: 'string' }, plazo_s: { type: 'integer', minimum: 1, maximum: PLAZO_TERMINAL_MAX_S, description: `Seconds before it is cut off (${PLAZO_TERMINAL_S} if not given)` } }, required: ['orden'], additionalProperties: false },
   },
   ver_imagen: {
     nombre: 'ver_imagen',
-    descripcion: 'Mira una imagen del proyecto (PNG, JPEG, WebP o GIF, hasta 5 MiB): una foto de la persona, un render.',
+    descripcion: 'Looks at an image of the project (PNG, JPEG, WebP or GIF, up to 5 MiB): a photo from the person, a render.',
     esquema: { type: 'object', properties: { ruta: { type: 'string' } }, required: ['ruta'], additionalProperties: false },
   },
 }
@@ -73,19 +73,19 @@ export const DEFINICIONES: Record<string, DefHerramienta> = {
 /** Comprobación de la entrada contra el esquema (lo justo: obligatorios, tipos, sin campos de más). null si vale. */
 export function problemaDeEntrada(esquema: Record<string, unknown>, e: Record<string, unknown>): string | null {
   const props = (esquema.properties ?? {}) as Record<string, { type?: string; minimum?: number; maximum?: number }>
-  for (const k of (esquema.required ?? []) as string[]) if (e[k] === undefined) return `falta «${k}»`
+  for (const k of (esquema.required ?? []) as string[]) if (e[k] === undefined) return `\`${k}\` is missing`
   for (const [k, v] of Object.entries(e)) {
     const p = props[k]
     if (!p) {
-      if (esquema.additionalProperties === false) return `sobra «${k}»`
+      if (esquema.additionalProperties === false) return `\`${k}\` is not a field of this tool`
       continue
     }
-    if (p.type === 'string' && typeof v !== 'string') return `«${k}» tiene que ser texto`
-    if (p.type === 'boolean' && typeof v !== 'boolean') return `«${k}» tiene que ser sí o no`
+    if (p.type === 'string' && typeof v !== 'string') return `\`${k}\` has to be text`
+    if (p.type === 'boolean' && typeof v !== 'boolean') return `\`${k}\` has to be true or false`
     if (p.type === 'integer') {
-      if (typeof v !== 'number' || !Number.isSafeInteger(v)) return `«${k}» tiene que ser un número entero`
-      if (p.minimum !== undefined && v < p.minimum) return `«${k}» es menor que ${p.minimum}`
-      if (p.maximum !== undefined && v > p.maximum) return `«${k}» es mayor que ${p.maximum}`
+      if (typeof v !== 'number' || !Number.isSafeInteger(v)) return `\`${k}\` has to be a whole number`
+      if (p.minimum !== undefined && v < p.minimum) return `\`${k}\` is less than ${p.minimum}`
+      if (p.maximum !== undefined && v > p.maximum) return `\`${k}\` is greater than ${p.maximum}`
     }
   }
   return null
@@ -137,15 +137,15 @@ function leerFichero(real: string, max: number, nombre: string, ent: Entorno): {
     fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   } catch (e) {
     const c = (e as NodeJS.ErrnoException).code
-    return { no: c === 'ENOENT' ? 'No existe ese fichero.' : c === 'ELOOP' ? 'Es un enlace: no se sigue.' : c === 'EISDIR' ? 'Es una carpeta: usa listar.' : `No se puede abrir (${c}).` }
+    return { no: c === 'ENOENT' ? 'That file does not exist.' : c === 'ELOOP' ? 'It is a link: it is not followed.' : c === 'EISDIR' ? 'It is a folder: use listar.' : `It cannot be opened (${c}).` }
   }
   try {
     const abierta = rutaAbierta(fd)
     const no = abierta === null ? MOTIVOS.fuera : noSePuede(abierta, nombre, ent)
     if (no) return { no }
     const s = fstatSync(fd)
-    if (s.isDirectory()) return { no: 'Es una carpeta: usa listar.' }
-    if (!s.isFile()) return { no: 'No es un fichero normal.' }
+    if (s.isDirectory()) return { no: 'It is a folder: use listar.' }
+    if (!s.isFile()) return { no: 'It is not a regular file.' }
     const n = Math.min(s.size, max)
     const b = Buffer.alloc(n)
     let leido = 0
@@ -172,7 +172,7 @@ function abrirCarpeta(dirReal: string, ent: Entorno): number | string {
   try {
     fd = openSync(proyecto, constants.O_RDONLY | constants.O_DIRECTORY)
   } catch (e) {
-    return `No se puede abrir el proyecto (${(e as NodeJS.ErrnoException).code}).`
+    return `The project cannot be opened (${(e as NodeJS.ErrnoException).code}).`
   }
   if (rutaAbierta(fd) !== proyecto) {
     closeSync(fd)
@@ -185,7 +185,7 @@ function abrirCarpeta(dirReal: string, ent: Entorno): number | string {
       const c = (e as NodeJS.ErrnoException).code
       if (c !== 'EEXIST') {
         closeSync(fd)
-        return `No se puede crear la carpeta (${c}).`
+        return `The folder cannot be created (${c}).`
       }
     }
     let siguiente: number
@@ -194,7 +194,7 @@ function abrirCarpeta(dirReal: string, ent: Entorno): number | string {
     } catch (e) {
       const c = (e as NodeJS.ErrnoException).code
       closeSync(fd)
-      return c === 'ELOOP' || c === 'ENOTDIR' ? 'Una carpeta del camino es un enlace (o ha cambiado por uno): no se sigue.' : `No se puede abrir la carpeta (${c}).`
+      return c === 'ELOOP' || c === 'ENOTDIR' ? 'A folder on the way is a link (or has been swapped for one): it is not followed.' : `The folder cannot be opened (${c}).`
     }
     closeSync(fd)
     fd = siguiente
@@ -220,7 +220,7 @@ function escribirFichero(real: string, datos: string, ent: Entorno): string | nu
     let modo = 0o644
     try {
       const s = lstatSync(enCarpeta(dir, nombre))
-      if (s.isDirectory()) return 'Ahí hay una carpeta.'
+      if (s.isDirectory()) return 'There is a folder there.'
       if (s.isFile()) modo = s.mode & 0o777
     } catch {
       // nuevo
@@ -243,7 +243,7 @@ function escribirFichero(real: string, datos: string, ent: Entorno): string | nu
       } catch {
         // no llegó a crearse
       }
-      return `No se puede escribir (${(e as NodeJS.ErrnoException).code ?? (e as Error).message}).`
+      return `It cannot be written (${(e as NodeJS.ErrnoException).code ?? (e as Error).message}).`
     }
     // Si entretanto la carpeta ha acabado donde no se escribe, lo escrito no se deja allí.
     const despues = donde()
@@ -261,15 +261,15 @@ function escribirFichero(real: string, datos: string, ent: Entorno): string | nu
   }
 }
 
-const recortar = (t: string, max = MAX_RESULTADO): string => (t.length > max ? `${t.slice(0, max)}\n…(recortado: ${t.length} caracteres)` : t)
+const recortar = (t: string, max = MAX_RESULTADO): string => (t.length > max ? `${t.slice(0, max)}\n…(cut short: ${t.length} characters)` : t)
 
 function leer(e: Record<string, unknown>, ent: Entorno): Hecho {
   const r = rutaParaActuar(e.ruta, 'leer', ent)
   if ('no' in r) return mal(r.no)
   const f = leerFichero(r.real, MAX_LEER, 'leer', ent)
   if ('no' in f) return mal(f.no)
-  if (tipoDeImagen(f.datos.subarray(0, 16))) return mal(`Es una imagen: usa ver_imagen con «${vista(r.real, ent)}».`)
-  if (f.datos.subarray(0, 8192).includes(0)) return mal(`Es un fichero binario (${f.tamano} bytes): no se lee como texto.`)
+  if (tipoDeImagen(f.datos.subarray(0, 16))) return mal(`It is an image: use ver_imagen with “${vista(r.real, ent)}”.`)
+  if (f.datos.subarray(0, 8192).includes(0)) return mal(`It is a binary file (${f.tamano} bytes): it is not read as text.`)
   const lineas = f.datos.toString('utf8').split('\n')
   const desde = typeof e.desde === 'number' ? e.desde : 1
   const cuantas = typeof e.lineas === 'number' ? e.lineas : 2000
@@ -277,9 +277,9 @@ function leer(e: Record<string, unknown>, ent: Entorno): Hecho {
   const ancho = String(desde + trozo.length).length
   let t = trozo.map((l, i) => `${String(desde + i).padStart(ancho)}\t${l.length > 2000 ? `${l.slice(0, 2000)}…` : l}`).join('\n')
   const quedan = lineas.length - (desde - 1 + trozo.length)
-  if (f.tamano > f.datos.length) t += `\n…(el fichero sigue: mide ${f.tamano} bytes y se han leído ${f.datos.length}; usa «desde»)`
-  else if (quedan > 0) t += `\n…(quedan ${quedan} líneas; usa «desde»)`
-  return bien(recortar(t === '' ? '(vacío)' : t))
+  if (f.tamano > f.datos.length) t += `\n…(the file goes on: it is ${f.tamano} bytes and ${f.datos.length} were read; use \`desde\`)`
+  else if (quedan > 0) t += `\n…(lines left: ${quedan}; use \`desde\`)`
+  return bien(recortar(t === '' ? '(empty)' : t))
 }
 
 function listar(e: Record<string, unknown>, ent: Entorno): Hecho {
@@ -290,7 +290,7 @@ function listar(e: Record<string, unknown>, ent: Entorno): Hecho {
     fd = openSync(r.real, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NONBLOCK)
   } catch (x) {
     const c = (x as NodeJS.ErrnoException).code
-    return mal(c === 'ENOTDIR' ? 'No es una carpeta.' : `No se puede listar (${c}).`)
+    return mal(c === 'ENOTDIR' ? 'It is not a folder.' : `It cannot be listed (${c}).`)
   }
   let nombres: string[]
   let filas: string[]
@@ -302,18 +302,18 @@ function listar(e: Record<string, unknown>, ent: Entorno): Hecho {
     filas = nombres.slice(0, 1000).map((n) => {
       try {
         const s = lstatSync(enCarpeta(fd, n))
-        return s.isDirectory() ? `${n}/` : s.isSymbolicLink() ? `${n} (enlace)` : `${n}\t${s.size} B`
+        return s.isDirectory() ? `${n}/` : s.isSymbolicLink() ? `${n} (link)` : `${n}\t${s.size} B`
       } catch {
         return `${n} (?)`
       }
     })
   } catch (x) {
-    return mal(`No se puede listar (${(x as NodeJS.ErrnoException).code}).`)
+    return mal(`It cannot be listed (${(x as NodeJS.ErrnoException).code}).`)
   } finally {
     closeSync(fd)
   }
-  if (nombres.length > 1000) filas.push(`…(y ${nombres.length - 1000} más)`)
-  return bien(filas.length === 0 ? '(carpeta vacía)' : filas.join('\n'))
+  if (nombres.length > 1000) filas.push(`…(and ${nombres.length - 1000} more)`)
+  return bien(filas.length === 0 ? '(empty folder)' : filas.join('\n'))
 }
 
 async function buscar(e: Record<string, unknown>, ent: Entorno, senal: AbortSignal): Promise<Hecho> {
@@ -325,21 +325,21 @@ async function buscar(e: Record<string, unknown>, ent: Entorno, senal: AbortSign
     ? ['find', r.real, '-name', '.git', '-prune', '-o', ...(nombres ? ['-name', nombres] : []), '-type', 'f', '-print']
     : ['grep', '-rInE', '--exclude-dir=.git', '--exclude-dir=node_modules', '-m', '50', ...(nombres ? [`--include=${nombres}`] : []), '-e', patron, '--', r.real]
   const c = await correrEncerrado(ent.encierro, orden, { plazoMs: 30_000, senal, soloLectura: true })
-  if (c.parada) return mal('Parado.')
-  if (c.porPlazo) return mal('La búsqueda ha tardado más de 30 s: acótala (otra carpeta, un patrón de nombre).')
-  if (patron !== '' && c.codigo === 1) return bien('(nada)')
-  if (c.codigo !== 0 && c.codigo !== 1) return mal(`La búsqueda ha fallado: ${c.salida.trim().slice(0, 500)}`)
+  if (c.parada) return mal('Stopped.')
+  if (c.porPlazo) return mal('The search took more than 30 s: narrow it down (another folder, a name pattern).')
+  if (patron !== '' && c.codigo === 1) return bien('(nothing)')
+  if (c.codigo !== 0 && c.codigo !== 1) return mal(`The search failed: ${c.salida.trim().slice(0, 500)}`)
   const salida = c.salida.split(`${ent.raices.proyecto}/`).join('')
-  return bien(recortar(salida.trim() === '' ? '(nada)' : salida))
+  return bien(recortar(salida.trim() === '' ? '(nothing)' : salida))
 }
 
 function escribir(e: Record<string, unknown>, ent: Entorno): Hecho {
   const r = rutaParaActuar(e.ruta, 'escribir', ent)
   if ('no' in r) return mal(r.no)
   const contenido = e.contenido as string
-  if (Buffer.byteLength(contenido) > MAX_ESCRIBIR) return mal('El contenido pasa de 5 MiB.')
+  if (Buffer.byteLength(contenido) > MAX_ESCRIBIR) return mal('The content is over 5 MiB.')
   const no = escribirFichero(r.real, contenido, ent)
-  return no ? mal(no) : bien(`Escrito ${vista(r.real, ent)} (${Buffer.byteLength(contenido)} bytes).`)
+  return no ? mal(no) : bien(`Written ${vista(r.real, ent)} (${Buffer.byteLength(contenido)} bytes).`)
 }
 
 function editar(e: Record<string, unknown>, ent: Entorno): Hecho {
@@ -347,18 +347,18 @@ function editar(e: Record<string, unknown>, ent: Entorno): Hecho {
   if ('no' in r) return mal(r.no)
   const f = leerFichero(r.real, MAX_ESCRIBIR + 1, 'editar', ent)
   if ('no' in f) return mal(f.no)
-  if (f.tamano > MAX_ESCRIBIR) return mal('El fichero pasa de 5 MiB: no se cambia desde aquí.')
+  if (f.tamano > MAX_ESCRIBIR) return mal('The file is over 5 MiB: it is not changed from here.')
   const antes = f.datos.toString('utf8')
   const buscarT = e.buscar as string
   const poner = e.poner as string
-  if (buscarT === '') return mal('«buscar» está vacío.')
+  if (buscarT === '') return mal('`buscar` is empty.')
   const veces = antes.split(buscarT).length - 1
-  if (veces === 0) return mal('No aparece «buscar» en el fichero (tiene que ser exacto, espacios incluidos).')
-  if (veces > 1 && e.todas !== true) return mal(`«buscar» sale ${veces} veces: da más contexto para que salga una, o usa «todas».`)
+  if (veces === 0) return mal('`buscar` does not appear in the file (it has to be exact, spaces included).')
+  if (veces > 1 && e.todas !== true) return mal(`\`buscar\` appears ${veces} times: give more context so that it appears once, or use \`todas\`.`)
   const despues = e.todas === true ? antes.split(buscarT).join(poner) : antes.replace(buscarT, () => poner)
   const no = escribirFichero(r.real, despues, ent)
   const n = e.todas === true ? veces : 1
-  return no ? mal(no) : bien(`Cambiado ${vista(r.real, ent)} (${n} ${n === 1 ? 'vez' : 'veces'}).`)
+  return no ? mal(no) : bien(`Changed ${vista(r.real, ent)} (${n} ${n === 1 ? 'time' : 'times'}).`)
 }
 
 /**
@@ -377,7 +377,7 @@ async function terminal(e: Record<string, unknown>, ent: Entorno, senal: AbortSi
   let c
   if ('no' in p) {
     c = await correrEncerrado(ent.encierro, orden, { plazoMs: plazo * 1000, senal, soloLectura: true })
-    nota = `(TALOS: ${p.no}: esta orden ha corrido con el proyecto en solo lectura. ${p.cerrado ? 'Escribir y editar tampoco cambian nada en este proyecto hasta que la persona lo arregle.' : 'Para cambiar ficheros, usa escribir o editar.'})`
+    nota = `(TALOS: ${p.no}: this command ran with the project read-only. ${p.cerrado ? 'escribir and editar do not change anything in this project either until the person fixes it.' : 'To change files, use escribir or editar.'})`
   } else {
     c = await correrEncerrado(ent.encierro, orden, { plazoMs: plazo * 1000, senal, copia: p.copia })
     let v
@@ -385,17 +385,17 @@ async function terminal(e: Record<string, unknown>, ent: Entorno, senal: AbortSi
       v = c.parada || c.quedaVivo ? null : traer(p)
       if (c.parada) {
         void quitar(p)
-        nota = '(TALOS: parada por la persona: no se ha traído nada de esta orden al proyecto.)'
+        nota = '(TALOS: stopped by the person: nothing from this command was brought into the project.)'
       } else if (c.quedaVivo) {
         // Algo de dentro sigue vivo: lo de la copia aún puede cambiar, y traerlo sería traer cosas a medias.
         void quitar(p)
-        nota = '(TALOS: algo de esta orden sigue vivo en el encierro y no se ha podido parar: no se ha traído nada al proyecto.)'
+        nota = '(TALOS: something from this command is still running in the sandbox and could not be stopped: nothing was brought into the project.)'
         conflictos = true
       }
     } catch (x) {
       // No debería pasar (cada cambio va en su propio intento); si pasa, la copia se queda para no perder lo de la orden.
       v = null
-      nota = `(TALOS no ha podido acabar de traer lo de esta orden al proyecto (${(x as Error).message}); lo que hizo la orden queda en ${p.copia} hasta que el agente vuelva a arrancar.)`
+      nota = `(TALOS could not finish bringing what this command did into the project (${(x as Error).message}); what the command did stays in ${p.copia} until the agent starts again.)`
       aviso = tr('motor.copia.noAcabo', { error: (x as Error).message, ruta: p.copia })
       conflictos = true
     }
@@ -405,25 +405,25 @@ async function terminal(e: Record<string, unknown>, ent: Entorno, senal: AbortSi
       nota = dicho.texto
       aviso = dicho.aviso ?? undefined
       conflictos = v.conflictos.length > 0 || v.errores.length > 0 || v.pasado !== null || v.sinQuitar !== null
-      if (p.sinCopiar.length > 0) nota = [nota, `(No se han podido copiar, y la orden no los ha visto: ${p.sinCopiar.slice(0, 8).map(mostrar).join(', ')}${p.sinCopiar.length > 8 ? ` y ${p.sinCopiar.length - 8} más` : ''})`].filter((x) => x !== '').join('\n')
+      if (p.sinCopiar.length > 0) nota = [nota, `(These could not be copied, and the command did not see them: ${p.sinCopiar.slice(0, 8).map(mostrar).join(', ')}${p.sinCopiar.length > 8 ? ` and ${p.sinCopiar.length - 8} more` : ''})`].filter((x) => x !== '').join('\n')
     }
   }
-  const pie = c.parada ? '(parada por la persona)' : c.porPlazo ? `(cortada: pasó de ${plazo} s)` : c.codigo === 0 ? '' : `(salió con ${c.codigo ?? c.senal})`
+  const pie = c.parada ? '(stopped by the person)' : c.porPlazo ? `(cut off: it went over ${plazo} s)` : c.codigo === 0 ? '' : `(exited with ${c.codigo ?? c.senal})`
   const salida = recortar([c.salida.trimEnd(), pie].filter((x) => x !== '').join('\n'), MAX_RESULTADO - nota.length - 64)
   const t = [salida, nota].filter((x) => x !== '').join('\n')
-  return { error: c.parada || c.porPlazo || c.codigo !== 0 || conflictos, texto: t === '' ? '(sin salida)' : t, imagenes: [], ...(aviso ? { aviso } : {}) }
+  return { error: c.parada || c.porPlazo || c.codigo !== 0 || conflictos, texto: t === '' ? '(no output)' : t, imagenes: [], ...(aviso ? { aviso } : {}) }
 }
 
 function verImagen(e: Record<string, unknown>, ent: Entorno): Hecho {
-  if (!ent.imagenes) return mal('Este modelo no ve imágenes.')
+  if (!ent.imagenes) return mal('This model does not see images.')
   const r = rutaParaActuar(e.ruta, 'ver_imagen', ent)
   if ('no' in r) return mal(r.no)
   const f = leerFichero(r.real, MAX_IMAGEN + 1, 'ver_imagen', ent)
   if ('no' in f) return mal(f.no)
-  if (f.tamano > MAX_IMAGEN) return mal('La imagen pasa de 5 MiB.')
+  if (f.tamano > MAX_IMAGEN) return mal('The image is over 5 MiB.')
   const tipo = tipoDeImagen(f.datos)
-  if (!tipo) return mal('No es una imagen PNG, JPEG, WebP ni GIF.')
-  return bien(`Imagen ${vista(r.real, ent)} (${tipo}, ${Math.ceil(f.tamano / 1024)} KiB).`, [{ ruta: r.real, tipo }])
+  if (!tipo) return mal('It is not a PNG, JPEG, WebP or GIF image.')
+  return bien(`Image ${vista(r.real, ent)} (${tipo}, ${Math.ceil(f.tamano / 1024)} KiB).`, [{ ruta: r.real, tipo }])
 }
 
 /** Hace la herramienta (ya decidido que se puede). */
@@ -431,7 +431,7 @@ export async function hacer(nombre: string, e: Record<string, unknown>, ent: Ent
   const def = DEFINICIONES[nombre]
   if (!def) return mal(MOTIVOS.desconocida)
   const problema = problemaDeEntrada(def.esquema, e)
-  if (problema) return mal(`Entrada no válida: ${problema}.`)
+  if (problema) return mal(`Invalid input: ${problema}.`)
   switch (nombre) {
     case 'leer': return leer(e, ent)
     case 'listar': return listar(e, ent)

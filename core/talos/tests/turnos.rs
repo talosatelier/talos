@@ -34,7 +34,7 @@ fn dos_trabajos(b: &Banco) -> (Value, Value) {
         assert_eq!(
             progreso.lines().count(),
             4,
-            "progreso de {etiqueta}: {progreso}"
+            "progress of {etiqueta}: {progreso}"
         );
     }
     (ra, rb)
@@ -47,7 +47,7 @@ fn con_un_turno_dos_trabajos_distintos_van_en_serie() {
     let ((a0, a1), (b0, b1)) = (intervalo(&ra), intervalo(&rb));
     assert!(
         a1 <= b0 || b1 <= a0,
-        "se solaparon con 1 turno: a {a0}–{a1}, b {b0}–{b1}"
+        "they overlapped with 1 slot: a {a0}–{a1}, b {b0}–{b1}"
     );
 }
 
@@ -58,14 +58,14 @@ fn con_dos_turnos_dos_trabajos_distintos_van_en_paralelo() {
     let ((a0, a1), (b0, b1)) = (intervalo(&ra), intervalo(&rb));
     assert!(
         a0 < b1 && b0 < a1,
-        "no se solaparon con 2 turnos: a {a0}–{a1}, b {b0}–{b1}"
+        "they did not overlap with 2 slots: a {a0}–{a1}, b {b0}–{b1}"
     );
 }
 
 fn contexto(r: &Value, k: &str) -> f64 {
     r["contexto"][k]
         .as_f64()
-        .unwrap_or_else(|| panic!("sin contexto.{k}: {r}"))
+        .unwrap_or_else(|| panic!("without contexto.{k}: {r}"))
 }
 
 #[test]
@@ -93,11 +93,11 @@ fn segundos_cuenta_desde_que_corre_y_segundos_en_cola_lo_que_espero_turno() {
     let tope_cola = umbral(std::time::Duration::from_secs(1)).as_secs_f64();
     assert!(
         cola1 < tope_cola,
-        "el primero no esperó turno: {cola1} (umbral {tope_cola})"
+        "the first one did not wait for a slot: {cola1} (threshold {tope_cola})"
     );
     assert!(
         cola2 >= 1.3,
-        "el segundo esperó lo que tardó el primero: {cola2}"
+        "the second one waited as long as the first one took: {cola2}"
     );
 
     // Cancelado mientras espera turno: no llegó a correr.

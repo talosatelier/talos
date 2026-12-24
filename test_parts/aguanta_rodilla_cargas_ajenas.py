@@ -22,7 +22,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_cargas_ajenas",
-    "que_prueba": "El fichero de cargas es de otro conjunto (otra huella).",
+    "que_prueba": "The loads file belongs to another assembly (another fingerprint).",
     "cotas": dict(R.cotas(PA.SANA), pie_de_las_cargas_g=200),
     "caso": "rodilla-cargas-ajenas",
 }

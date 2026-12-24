@@ -25,7 +25,8 @@ LARGO = 10.0
 
 FICHA = {
     "nombre": "voladizo_10",
-    "que_prueba": "Un techo que sale 10 mm de su columna sin nada debajo: con soporte activado, lleva soporte.",
+    "que_prueba": "A roof that sticks out 10 mm from its column with nothing below: with support enabled, it gets "
+                  "support.",
     "cotas": {"voladizo_mm": VOLADIZO, "alto_bajo_voladizo_mm": ALTO_COLUMNA, "alto_mm": ALTO_COLUMNA + GROSOR_TECHO,
               "largo_mm": LARGO},
     "caso": "planchado-de-soporte",

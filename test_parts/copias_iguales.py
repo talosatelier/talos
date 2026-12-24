@@ -20,7 +20,8 @@ LADO, ALTO, SEPARACION = 10.0, 3.0, 5.0
 
 FICHA = {
     "nombre": "copias_iguales",
-    "que_prueba": "Dos copias iguales de un bloque como partes de un objeto: el recibo dice en cuál está cada hallazgo.",
+    "que_prueba": "Two identical copies of a block as parts of one object: the receipt says which one each finding "
+                  "is in.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO, "separacion_mm": SEPARACION},
     "caso": None,
 }

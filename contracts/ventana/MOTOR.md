@@ -161,7 +161,7 @@ sets them): `inicio` {modelo, herramientas, mcp}, `texto_parcial`, `texto`, `usa
   command changed comes back, leaving out what TALOS recognises as run by other programs (D-301), with the state folder
   and the system read only, **without network** (`--unshare-net`) and without the engine's environment (neither the key
   nor the real `HOME`). Without `bwrap` it is not launched (as D-130). Improvement over today: with Claude Code, an
-  approved command could reach the network. The TALOS tests go over MCP (`talos-mcp` runs outside the sandbox, launched
+  approved command could reach the network. The TALOS checks go over MCP (`talos-mcp` runs outside the sandbox, launched
   by the engine): a `talos` command in the sandboxed shell cannot write to the state folder and that is said
   (`carpeta_estado_invalida`).
 - **Programs in the shell (D-276):** the folders in `encierro.programas.montar` go read only and those in `path`, ahead of

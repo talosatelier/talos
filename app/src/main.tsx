@@ -93,9 +93,9 @@ function Raiz(): ReactNode {
 createRoot(document.getElementById('raiz')!, {
   // Un fallo que recoge un límite ya se enseña en su zona: queda en el registro como aviso, no como error.
   onCaughtError: (error, info) => {
-    console.warn('[talos] fallo recogido por un límite:', error instanceof Error ? error.message : String(error), info.componentStack ?? '')
+    console.warn('[talos] failure caught by a boundary:', error instanceof Error ? error.message : String(error), info.componentStack ?? '')
   },
   onUncaughtError: (error) => {
-    console.error('[talos] fallo sin recoger:', error)
+    console.error('[talos] uncaught failure:', error)
   },
 }).render(<Raiz />)

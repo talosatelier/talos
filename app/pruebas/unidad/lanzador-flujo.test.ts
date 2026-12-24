@@ -89,6 +89,7 @@ test('flujo: líneas rotas o desconocidas no tiran nada; una rota se dice', () =
   assert.equal(traducir('[]', 's').eventos[0]!.tipo, 'agente.error')
   assert.equal(traducir('{"type":"assistant","message":null}', 's').eventos.length, 0)
   assert.equal(traducir('{"type":"result"}', 's').eventos[0]!.tipo, 'agente.fin_respuesta')
+  assert.deepEqual(traducir('{"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"error":"overloaded"}', 's').eventos, [{ tipo: 'agente.error', codigo: 'reintento', texto: 'Reintentando (2 de 10): overloaded' }])
 })
 
 test('cortador de líneas: trozos partidos, CRLF y una línea gigante que no se guarda entera', () => {

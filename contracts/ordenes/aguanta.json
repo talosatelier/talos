@@ -2,7 +2,7 @@
   "formato": "talos-orden/1",
   "nombre": "aguanta",
   "version": "0.7.0",
-  "descripcion": "Con las cargas de `simula` comprueba que el conjunto aguanta: cada unión por fórmula (cizalla, tracción, aplastamiento, borde y arrancamiento) y cada pieza impresa como viga, por el camino de cada carga hasta la sujeción y con lo que sube la tensión junto a agujeros, escalones y esquinas; el material, rebajado por el factor de carga y las capas. Sin probetas rotas, como mucho «a mirar».",
+  "descripcion": "With the loads from `simula` it checks that the assembly holds: each connection by formula (shear, tension, crushing, edge and pull-out) and each printed part as a beam, along the path of each load to where the part is held and with how much the stress rises next to holes, steps and corners; the material, reduced by the load factor and the layers. Without broken test parts, “to review” at best.",
   "marcas": {
     "solo_lectura": true,
     "idempotente": true,
@@ -21,12 +21,12 @@
     ],
     "properties": {
       "conjunto": {
-        "description": "Ruta del conjunto (`talos-conjunto/1`).",
+        "description": "Path of the assembly (`talos-conjunto/1`).",
         "type": "string",
         "x-papel": "conjunto"
       },
       "solidos": {
-        "description": "Rutas de todos los STEP que nombran el conjunto y sus fichas. Lo que el conjunto nombra y no está aquí se rechaza.",
+        "description": "Paths of every STEP named by the assembly and its datasheets. What the assembly names and is not here is rejected.",
         "type": "array",
         "items": {
           "type": "string"
@@ -35,7 +35,7 @@
         "x-papel": "solido"
       },
       "fichas": {
-        "description": "Rutas de las fichas de los componentes comprados que nombra el conjunto.",
+        "description": "Paths of the datasheets of the bought components the assembly names.",
         "type": "array",
         "items": {
           "type": "string"
@@ -43,7 +43,7 @@
         "x-papel": "ficha"
       },
       "medidas": {
-        "description": "Recibos de `medir` de las piezas impresas, con masa del laminado (los mismos que usó `simula`).",
+        "description": "Receipts of `medir` of the printed parts, with the mass from the slicing (the same ones `simula` used).",
         "type": "array",
         "items": {
           "type": "string"
@@ -53,7 +53,7 @@
         "x-recibo-de": "medir"
       },
       "impresiones": {
-        "description": "Recibos de `se_imprime` de cada pieza impresa (su STEP), casados por la huella del STEP: de ellos salen el material, las paredes, las tapas, la altura de capa y el relleno.",
+        "description": "Receipts of `se_imprime` of each printed part (its STEP), matched by the fingerprint of the STEP: the material, the walls, the top and bottom, the layer height and the infill come from them.",
         "type": "array",
         "items": {
           "type": "string"
@@ -63,28 +63,28 @@
         "x-recibo-de": "se_imprime"
       },
       "cargas": {
-        "description": "Ruta del fichero de cargas que sacó `simula` para este mismo conjunto.",
+        "description": "Path of the loads file that `simula` wrote for this same assembly.",
         "type": "string",
         "x-papel": "cargas"
       },
       "simulacion": {
-        "description": "Ruta del recibo de `simula` que sacó ese fichero de cargas: la huella de `cargas` tiene que ser la que publicó (`datos.cargas.sha256`).",
+        "description": "Path of the receipt of `simula` that wrote that loads file: the fingerprint of `cargas` has to be the one it published (`datos.cargas.sha256`).",
         "type": "string",
         "x-papel": "simulacion",
         "x-recibo-de": "simula"
       },
       "materiales": {
-        "description": "Tabla `talos-materiales/1` con las propiedades de cada material y su fuente. Si falta, la de serie de la orden (PLA y PETG de las fichas de Bambu Lab, sin contrastar).",
+        "description": "`talos-materiales/1` table with the properties of each material and their source. If missing, the default one of the command (PLA and PETG from the Bambu Lab datasheets, not verified).",
         "type": "string",
         "x-papel": "materiales"
       },
       "coeficiente_min": {
-        "description": "Coeficiente mínimo sobre el admisible ya rebajado por el factor de carga. Si falta, 1.",
+        "description": "Minimum safety factor on the allowable already reduced by the load factor. If missing, 1.",
         "type": "number",
         "exclusiveMinimum": 0
       },
       "paso_seccion_mm": {
-        "description": "Distancia entre estaciones a lo largo de cada pieza. Si falta, 1 mm.",
+        "description": "Distance between stations along each part. If missing, 1 mm.",
         "type": "number",
         "exclusiveMinimum": 0,
         "maximum": 5
@@ -111,7 +111,7 @@
     ],
     "properties": {
       "uniones": {
-        "description": "Desde 0.7.0, de cada unión solo su peor fila (la de menor `coeficiente`; de iguales, la primera), con cuántas tiene en `filas` y, si alguna tiene algo que aguantar y va sin `coeficiente`, cuántas en `sin_calcular` (si no, sin ese campo); todas, en el fichero de `todas_las_filas`. Hasta 0.6.0, todas aquí y sin esos dos campos. Hay una por tornillo, caso y modo (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` y `distancia_al_borde` en cada pieza impresa que atraviesa, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` o `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (sin factor de carga) y lo que se usó (d, cortante, axil, pieza, grosor, distancia, nz, dirección). Con la rosca en un componente, `admisible` y `coeficiente` a null.",
+        "description": "Since 0.7.0, of each connection only its worst row (the one with the lowest `coeficiente`; if equal, the first), with how many it has in `filas` and, if any has something to hold and has no `coeficiente`, how many in `sin_calcular` (if not, without that field); all of them, in the file of `todas_las_filas`. Up to 0.6.0, all here and without those two fields. There is one per screw, case and mode (`cizalla_tornillo`, `traccion_tornillo`, `aplastamiento` and `distancia_al_borde` in each printed part it goes through, `arrancamiento`): `union`, `caso`, `corte`, `interfaz`, `modo`, `por` (`formula` or `regla`), `unidad`, `solicitacion`, `admisible`, `coeficiente`, `coeficiente_sobre_ficha` (without the load factor) and what was used (d, shear, axial, part, thickness, distance, nz, direction). With the thread in a component, `admisible` and `coeficiente` are null.",
         "type": "array",
         "items": {
           "type": "object",
@@ -126,7 +126,7 @@
         }
       },
       "secciones": {
-        "description": "Por pieza y caso, la peor estación (desde 0.7.0, si el recibo no cabe en 1 MiB, solo la peor de cada pieza, con cuántas tiene en `filas`; todas, en el fichero de `todas_las_filas`): `estado` (`calculada`, `sin_tramo`, `sin_equilibrio`, `sin_sujecion` —desde 0.2.1, la base con dos o más puntos de carga: el conjunto no declara dónde se sujeta—, `sin_ajustes`, `sin_estaciones`, `sin_calcular` —desde 0.4.0, lo único que se sabe de ella es una cota que no llega al mínimo—, `fuera_del_material` —desde 0.2.1, el tramo hasta una carga sale de la pieza—), `estaciones` miradas, `s_mm` y `punto_mm` (sistema del conjunto con las juntas a cero), `u` (la dirección de la sección: la del material, si va torcido respecto a la recta entre sus cargas), `area_mm2`, `ramas`, N, V, M y T, `sigma_mpa`, `tau_mpa`, `sigma_eq_mpa`, `nz`, `material`, `admisible_mpa`, `admisible_tau_mpa`, `coeficiente` (1/√((σ/adm)² + (τ/adm_τ)²)), `coeficiente_sobre_ficha`, `seccion` (`cascara` o `maciza`), `ramas_descartadas`, `zona_sin_calcular_mm` ([desde, hasta] de cada zona de la pieza sin calcular), `cota` y, desde 0.4.0, `concentracion`: null si manda la sección como viga; si manda un cambio de forma, `tipo` (`agujero`, `escalon`, `entalla` o `esquina_viva`), `entre_capas` (desde 0.6.0, solo si es true: la fila es lo que va de capa a capa a media hondura en la pared junto a una esquina de placa, con `sigma_mpa` 0, y `k` y `sigma_viga_mpa` son de la τ de la sección), `k` (veces la tensión de la viga; null si la viga sola casi no tiene tensión ahí), `sigma_viga_mpa`, `radio_mm` (de un agujero que no es redondo, medio ancho), `redondo` (desde 0.5.0; null si no es un agujero), `alto_mm`, `fino_mm`, `ancho_mm`, `a_mm` (a qué distancia del borde es la tensión: en una esquina viva, media pared y 1 mm como poco; en el agujero de un tornillo, el borde de la cabeza) y `tornillo`; en `sin_tramo`, `peso_n`, `fuerza_n`, `momento_nm` y `texto`.",
+        "description": "By part and case, the worst station (since 0.7.0, if the receipt does not fit in 1 MiB, only the worst of each part, with how many it has in `filas`; all of them, in the file of `todas_las_filas`): `estado` (`calculada`, `sin_tramo`, `sin_equilibrio`, `sin_sujecion` —since 0.2.1, the base with two or more load points: the assembly does not declare where it is held—, `sin_ajustes`, `sin_estaciones`, `sin_calcular` —since 0.4.0, all that is known of it is a bound that does not reach the minimum—, `fuera_del_material` —since 0.2.1, the stretch to a load leaves the part—), `estaciones` looked at, `s_mm` and `punto_mm` (coordinate system of the assembly with the joints at zero), `u` (the direction of the section: that of the material, if it goes at an angle to the straight line between its loads), `area_mm2`, `ramas`, N, V, M and T, `sigma_mpa`, `tau_mpa`, `sigma_eq_mpa`, `nz`, `material`, `admisible_mpa`, `admisible_tau_mpa`, `coeficiente` (1/√((σ/adm)² + (τ/adm_τ)²)), `coeficiente_sobre_ficha`, `seccion` (`cascara` or `maciza`), `ramas_descartadas`, `zona_sin_calcular_mm` ([from, to] of each zone of the part not calculated), `cota` and, since 0.4.0, `concentracion`: null if the section as a beam governs; if a shape change governs, `tipo` (`agujero`, `escalon`, `entalla` or `esquina_viva`), `entre_capas` (since 0.6.0, only if true: the row is what goes from layer to layer at mid-depth in the wall next to a corner of a plate, with `sigma_mpa` 0, and `k` and `sigma_viga_mpa` are of the τ of the section), `k` (times the stress of the beam; null if the beam alone has almost no stress there), `sigma_viga_mpa`, `radio_mm` (of a hole that is not round, half its width), `redondo` (since 0.5.0; null if it is not a hole), `alto_mm`, `fino_mm`, `ancho_mm`, `a_mm` (at what distance from the edge the stress is: at a sharp corner, half a wall and 1 mm at least; at the hole of a screw, the edge of the head) and `tornillo`; in `sin_tramo`, `peso_n`, `fuerza_n`, `momento_nm` and `texto`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -138,7 +138,7 @@
         }
       },
       "a_mirar": {
-        "description": "Lo que no deja dar «aguanta»: el material sin contrastar con probeta, cortes sin fuerzas, uniones sin brazo, bordes entre 1,5·d y 3·d, roscas en componentes (desde 0.7.0, con `axil_n`, la mayor tracción que tienen que aguantar, y su `caso`), agujeros abiertos, piezas sin sujeción (`pieza_sin_sujecion`: la base, o una pieza de un solo punto de carga por el que pasa más que su peso, como el par de bloqueo; con la fuerza y el par que pasan y en qué caso), piezas sin equilibrio, sin ajustes de impresión o con el camino fuera del eje, tramos fuera del material (`tramo_fuera_del_material`, desde 0.2.1: el punto de una carga está fuera de la pieza), recibos de impresión que no pasan… Cada uno con `tipo` y `texto`.",
+        "description": "What prevents giving “holds”: the material not verified with test parts, cuts without forces, connections without a lever arm, edges between 1.5·d and 3·d, threads in components (since 0.7.0, with `axil_n`, the largest tension they have to hold, and its `caso`), open holes, parts not held anywhere (`pieza_sin_sujecion`: the base, or a part with a single load point through which more than its weight goes, like the stall torque; with the force and the torque that go through and in which case), parts whose loads do not balance, without print settings or with the path off the axis, stretches outside the material (`tramo_fuera_del_material`, since 0.2.1: the point of a load is outside the part), print receipts that do not pass… Each one with `tipo` and `texto`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -149,21 +149,21 @@
         }
       },
       "coeficiente_min": {
-        "description": "El menor coeficiente de todas las filas: el del conjunto. null si no se calculó ninguna o, desde 0.4.0, si lo calculado llega al mínimo pero queda una zona que puede mandar y no se sabe calcular (`zonas_sin_calcular`): entonces el menor de lo calculado está en `lo_calculado`.",
+        "description": "The lowest safety factor of all the rows: that of the assembly. null if none was calculated or, since 0.4.0, if what was calculated reaches the minimum but there is a zone left that may govern and cannot be calculated (`zonas_sin_calcular`): then the lowest of what was calculated is in `lo_calculado`.",
         "type": [
           "number",
           "null"
         ]
       },
       "donde": {
-        "description": "Dónde está el menor coeficiente; null si `coeficiente_min` es null.",
+        "description": "Where the lowest safety factor is; null if `coeficiente_min` is null.",
         "type": [
           "string",
           "null"
         ]
       },
       "lo_calculado": {
-        "description": "Desde 0.4.0: el menor coeficiente de lo que sí se ha podido calcular y dónde está. Con zonas sin calcular no es el de la pieza. null si no se calculó nada.",
+        "description": "Since 0.4.0: the lowest safety factor of what could be calculated and where it is. With zones not calculated it is not that of the part. null if nothing was calculated.",
         "anyOf": [
           {
             "type": "null"
@@ -187,7 +187,7 @@
         ]
       },
       "zonas_sin_calcular": {
-        "description": "Desde 0.4.0: las zonas que pueden mandar y no se saben calcular: `pieza`, `desde_mm` y `hasta_mm` a lo largo del tramo (null: la pieza entera), `motivo`, `cota` (hasta dónde puede bajar su coeficiente; null si no se sabe) y `caso`. Con alguna, y si nada de lo calculado falla, el código es `zona_sin_calcular`. La base sin sujeción declarada y las piezas de un solo punto de carga no están aquí: es un dato que falta en el conjunto, y va en `a_mirar` y en `secciones_por_pieza`.",
+        "description": "Since 0.4.0: the zones that may govern and cannot be calculated: `pieza`, `desde_mm` and `hasta_mm` along the stretch (null: the whole part), `motivo`, `cota` (how low its safety factor can go; null if not known) and `caso`. With any of them, and if nothing calculated fails, the code is `zona_sin_calcular`. The base with no declared place where it is held and the parts with a single load point are not here: that is data missing from the assembly, and it goes in `a_mirar` and in `secciones_por_pieza`.",
         "type": "array",
         "items": {
           "type": "object",
@@ -235,25 +235,25 @@
         }
       },
       "materiales": {
-        "description": "Los materiales usados con sus valores y sus fuentes (las de la tabla).",
+        "description": "The materials used, with their values and their sources (those of the table).",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "contrastado_con_probeta": {
-        "description": "Verdadero solo si todos los materiales usados salen de probetas impresas y rotas con este proceso.",
+        "description": "True only if all the materials used come from test parts printed and broken with this process.",
         "type": "boolean"
       },
       "casos": {
-        "description": "Los casos del fichero de cargas que se miraron, con su factor de carga y sus cortes; en `bloqueo_<junta>`, `delta_nm` (el par añadido) y los cortes construidos con él (`construido`). Desde 0.7.0, si el recibo no cabe en 1 MiB, sin `cortes`: están en el fichero de `todas_las_filas`.",
+        "description": "The cases of the loads file that were looked at, with their load factor and their cuts; in `bloqueo_<junta>`, `delta_nm` (the added torque) and the cuts built with it (`construido`). Since 0.7.0, if the receipt does not fit in 1 MiB, without `cortes`: they are in the file of `todas_las_filas`.",
         "type": "array",
         "items": {
           "type": "object"
         }
       },
       "todas_las_filas": {
-        "description": "Desde 0.7.0: el fichero (`salida/filas.json`) con las listas del recibo enteras —`uniones`, con todas sus filas, `secciones`, `casos`, `a_mirar` y `zonas_sin_calcular`—, con su huella. Con el código `recibo_demasiado_grande` esas listas van vacías en el recibo y solo están ahí. null si no se llegó a calcular.",
+        "description": "Since 0.7.0: the file (`salida/filas.json`) with the complete lists of the receipt —`uniones`, with all its rows, `secciones`, `casos`, `a_mirar` and `zonas_sin_calcular`—, with its fingerprint. With the code `recibo_demasiado_grande` those lists are empty in the receipt and are only there. null if nothing was calculated.",
         "anyOf": [
           {
             "type": "null"
@@ -278,7 +278,7 @@
         ]
       },
       "secciones_por_pieza": {
-        "description": "Desde 0.2.1: de qué piezas se han calculado secciones (`calculadas`: alguna fila `calculada`) y de cuáles no, con el motivo (`sin_calcular`: `pieza` y `motivo`); el mensaje lo dice («secciones calculadas en 1 de 4 piezas; sin calcular: …»). null si no se llegó a calcular.",
+        "description": "Since 0.2.1: for which parts sections were calculated (`calculadas`: some row `calculada`) and for which not, with the reason (`sin_calcular`: `pieza` and `motivo`); the message says it (“sections calculated in 1 of 4 parts; not calculated: …”). null if nothing was calculated.",
         "anyOf": [
           {
             "type": "null"
@@ -321,7 +321,7 @@
         ]
       },
       "estaciones": {
-        "description": "El fichero con cada estación de cada pieza en cada caso (`salida/secciones.json`), con su huella; desde 0.5.0, cada una con `u`, la dirección de su sección; null si no se llegó a calcular.",
+        "description": "The file with each station of each part in each case (`salida/secciones.json`), with its fingerprint; since 0.5.0, each one with `u`, the direction of its section; null if nothing was calculated.",
         "anyOf": [
           {
             "type": "null"
@@ -386,7 +386,7 @@
             }
           }
         ],
-        "porque": "ninguna de sus filas va sin calcular, y su coeficiente no es menor que coeficiente_min o no hay nada que aguantar (solicitacion 0)",
+        "porque": "none of its rows is left not calculated, and its safety factor is not less than coeficiente_min or there is nothing to hold (solicitacion 0)",
         "mas_justa": {
           "campo": "coeficiente",
           "deja": [
@@ -406,7 +406,7 @@
             }
           }
         ],
-        "porque": "coeficiente no menor que coeficiente_min",
+        "porque": "safety factor not less than coeficiente_min",
         "en_breve": [
           "pieza",
           "caso",
@@ -424,7 +424,7 @@
             }
           }
         ],
-        "porque": "son las cargas con las que se ha mirado, no un resultado",
+        "porque": "they are the loads it was checked with, not a result",
         "en_breve": [
           "id",
           "tipo",
@@ -475,7 +475,7 @@
         "de_serie": 1
       },
       "materiales": {
-        "de_serie": "la de la orden: PLA y PETG de las fichas de Bambu Lab, sin contrastar",
+        "de_serie": "that of the command: PLA and PETG from the Bambu Lab datasheets, not verified",
         "en": "materiales"
       },
       "paso_seccion_mm": {
@@ -487,141 +487,141 @@
     {
       "codigo": "aguanta",
       "veredicto": "pasa",
-      "frase": "Aguanta: coeficiente mínimo {coeficiente} en {donde} (mínimo {minimo}), con propiedades contrastadas con probeta; {piezas}."
+      "frase": "It holds: lowest safety factor {coeficiente} in {donde} (minimum {minimo}), with properties verified with test parts; {piezas}."
     },
     {
       "codigo": "aguanta_sin_contrastar",
       "veredicto": "a_mirar",
-      "frase": "Por cálculo aguanta: coeficiente mínimo {coeficiente} en {donde} (mínimo {minimo}); {piezas}; con {n} cosas a mirar; la primera: {primero}."
+      "frase": "By calculation it holds: lowest safety factor {coeficiente} in {donde} (minimum {minimo}); {piezas}; things to review: {n}; the first: {primero}."
     },
     {
       "codigo": "union_no_aguanta",
       "veredicto": "falla",
-      "frase": "La unión {union} no aguanta por {modo} en {caso}: coeficiente {coeficiente}, mínimo {minimo}. Aguantaría con {que}. ({piezas}.)"
+      "frase": "Connection {union} does not hold because of {modo} in {caso}: safety factor {coeficiente}, minimum {minimo}. It would hold with {que}. ({piezas}.)"
     },
     {
       "codigo": "seccion_no_aguanta",
       "veredicto": "falla",
-      "frase": "La pieza {pieza} no aguanta en {donde}: coeficiente {coeficiente}, mínimo {minimo}. Aguantaría con {que}. ({piezas}.)"
+      "frase": "Part {pieza} does not hold in {donde}: safety factor {coeficiente}, minimum {minimo}. It would hold with {que}. ({piezas}.)"
     },
     {
       "codigo": "zona_sin_calcular",
       "veredicto": "a_mirar",
-      "frase": "No se sabe si aguanta: {zona}. El menor de lo que sí se calcula es {coeficiente} en {donde} (mínimo {minimo}), y no es el de la pieza. ({piezas}.)"
+      "frase": "It is not known whether it holds: {zona}. The lowest safety factor of what can be calculated is {coeficiente} in {donde} (minimum {minimo}), and it is not the safety factor of the part. ({piezas}.)"
     },
     {
       "codigo": "material_desconocido",
       "veredicto": "no_evaluable",
-      "frase": "No hay propiedades para el material {material} de la pieza {pieza}.",
-      "que_si_funcionaria": "Dar una tabla en `materiales` con ese material y su fuente, o imprimir con uno de los de serie (PLA o PETG)."
+      "frase": "There are no properties for the material {material} of part {pieza}.",
+      "que_si_funcionaria": "Give a table in `materiales` with that material and its source, or print with one of the default ones (PLA or PETG)."
     },
     {
       "codigo": "recibo_demasiado_grande",
       "veredicto": "no_evaluable",
-      "frase": "El cálculo está hecho, pero su recibo no cabe: ocuparía {ocupa} KiB y el tope es {tope}. Está entero en {ruta}, y lo que ha salido es: {resultado}.",
-      "que_si_funcionaria": "Leer ese fichero, que lleva todas las filas; o comprobar el robot por partes, con un conjunto para cada una."
+      "frase": "The calculation is done, but its receipt does not fit: it would take {ocupa} KiB and the limit is {tope}. It is complete in {ruta}, and the result is: {resultado}.",
+      "que_si_funcionaria": "Read that file, which has every row; or check the robot in pieces, with one assembly for each."
     },
     {
       "codigo": "ficha_incompleta",
       "veredicto": "no_evaluable",
-      "frase": "A la ficha de {componente} le falta un dato que esta orden necesita: {dato}.",
-      "que_si_funcionaria": "Completar ese dato en la ficha con su fuente, o medirlo en el componente y anotarlo como «medido»."
+      "frase": "The datasheet of {componente} is missing a value this command needs: {dato}.",
+      "que_si_funcionaria": "Fill in that value in the datasheet with its source, or measure it on the component and note it down as “medido”."
     },
     {
       "codigo": "cargas_de_otro_conjunto",
       "veredicto": "rechazado",
-      "frase": "El fichero de cargas es de otro conjunto (huella {huella}).",
-      "que_si_funcionaria": "Repetir `simula` con este conjunto y pasar sus cargas."
+      "frase": "The loads file is from another assembly (fingerprint {huella}).",
+      "que_si_funcionaria": "Run `simula` again with this assembly and pass its loads."
     },
     {
       "codigo": "cargas_invalidas",
       "veredicto": "rechazado",
-      "frase": "El fichero de cargas no vale: {motivo}.",
-      "que_si_funcionaria": "El fichero `talos-cargas/1` que saca `simula`, sin tocar."
+      "frase": "The loads file is not valid: {motivo}.",
+      "que_si_funcionaria": "The `talos-cargas/1` file that `simula` writes, untouched."
     },
     {
       "codigo": "simulacion_invalida",
       "veredicto": "rechazado",
-      "frase": "El recibo de simulación {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "El recibo de `simula` tal como lo publica el núcleo, de una simulación que sacó su fichero de cargas."
+      "frase": "The simulation receipt {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "The receipt of `simula` exactly as the core publishes it, from a simulation that wrote its loads file."
     },
     {
       "codigo": "cargas_de_otra_simula",
       "veredicto": "rechazado",
-      "frase": "El fichero de cargas {ruta} no es el que sacó la simulación {simulacion}: su huella es {huella} y la simulación publicó {publicada}.",
-      "que_si_funcionaria": "El fichero de cargas y el recibo de la misma simulación, sin tocar; si no se tienen los dos, repetir `simula` y pasar lo que saque."
+      "frase": "The loads file {ruta} is not the one written by the simulation {simulacion}: its fingerprint is {huella} and the simulation published {publicada}.",
+      "que_si_funcionaria": "The loads file and the receipt of the same simulation, untouched; if you do not have both, run `simula` again and pass what it writes."
     },
     {
       "codigo": "pieza_sin_impresion",
       "veredicto": "rechazado",
-      "frase": "La pieza {pieza} no tiene recibo de impresión.",
-      "que_si_funcionaria": "Pasar su STEP por `se_imprime` y dar su recibo en `impresiones`."
+      "frase": "Part {pieza} has no print receipt.",
+      "que_si_funcionaria": "Run `se_imprime` on its STEP and give its receipt in `impresiones`."
     },
     {
       "codigo": "impresion_invalida",
       "veredicto": "rechazado",
-      "frase": "El recibo de impresión {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "El recibo de `se_imprime` tal como lo publica el núcleo (con `entradas`), de una pieza del conjunto en STEP, uno por pieza."
+      "frase": "The print receipt {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "The receipt of `se_imprime` exactly as the core publishes it (with `entradas`), of a part of the assembly in STEP, one per part."
     },
     {
       "codigo": "materiales_invalidos",
       "veredicto": "rechazado",
-      "frase": "La tabla de materiales no vale: {motivo}.",
-      "que_si_funcionaria": "Una tabla `talos-materiales/1` con cada propiedad, su valor > 0 y su fuente."
+      "frase": "The table of materials is not valid: {motivo}.",
+      "que_si_funcionaria": "A `talos-materiales/1` table with each property, its value > 0 and its source."
     },
     {
       "codigo": "conjunto_invalido",
       "veredicto": "rechazado",
-      "frase": "El conjunto no vale: {motivo}.",
-      "que_si_funcionaria": "Un conjunto que cumpla `talos-conjunto/1`, con identificadores únicos y referencias a cuerpos que existen."
+      "frase": "The assembly is not valid: {motivo}.",
+      "que_si_funcionaria": "An assembly that follows `talos-conjunto/1`, with unique identifiers and references to bodies that exist."
     },
     {
       "codigo": "sin_juntas",
       "veredicto": "rechazado",
-      "frase": "El conjunto no tiene ninguna junta: no hay nada que simular.",
-      "que_si_funcionaria": "Un conjunto con al menos una junta y su actuador."
+      "frase": "The assembly has no joints: there is nothing to simulate.",
+      "que_si_funcionaria": "An assembly with at least one joint and its actuator."
     },
     {
       "codigo": "referencia_sin_entrada",
       "veredicto": "rechazado",
-      "frase": "El conjunto nombra {ruta} y ese fichero no ha llegado como entrada.",
-      "que_si_funcionaria": "Pasar ese fichero en `solidos`, `fichas` o el argumento que le toque, con la misma ruta que usa el conjunto."
+      "frase": "The assembly names {ruta} and that file has not come in as an input.",
+      "que_si_funcionaria": "Pass that file in `solidos`, `fichas` or the argument it belongs to, with the same path the assembly uses."
     },
     {
       "codigo": "solido_ilegible",
       "veredicto": "rechazado",
-      "frase": "No se puede leer el sólido {ruta}: {motivo}.",
-      "que_si_funcionaria": "Un STEP con un solo sólido cerrado por pieza; `medir` dice si lo es."
+      "frase": "The solid {ruta} cannot be read: {motivo}.",
+      "que_si_funcionaria": "A STEP with a single closed solid per part; `medir` says whether it is one."
     },
     {
       "codigo": "ficha_invalida",
       "veredicto": "rechazado",
-      "frase": "La ficha {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "Una ficha que cumpla `talos-ficha/1`."
+      "frase": "The datasheet {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "A datasheet that follows `talos-ficha/1`."
     },
     {
       "codigo": "ficha_sin_actuador",
       "veredicto": "rechazado",
-      "frase": "La ficha de {componente} no trae par ni eje de salida y es el actuador de {junta}.",
-      "que_si_funcionaria": "Una ficha de actuador con par de bloqueo por tensión y eje de salida."
+      "frase": "The datasheet of {componente} gives neither torque nor output axis, and it is the actuator of {junta}.",
+      "que_si_funcionaria": "An actuator datasheet with stall torque by voltage and output axis."
     },
     {
       "codigo": "medida_invalida",
       "veredicto": "rechazado",
-      "frase": "La medida {ruta} no vale: {motivo}.",
-      "que_si_funcionaria": "El recibo de `medir` tal como lo publica el núcleo (con `entradas`), de una pieza del conjunto y con su masa del laminado."
+      "frase": "The measurement {ruta} is not valid: {motivo}.",
+      "que_si_funcionaria": "The receipt of `medir` exactly as the core publishes it (with `entradas`), of a part of the assembly and with its mass from the slicing."
     },
     {
       "codigo": "medida_de_otro_solido",
       "veredicto": "rechazado",
-      "frase": "La medida {ruta} no es de ningún sólido del conjunto.",
-      "que_si_funcionaria": "El recibo de `medir` del mismo STEP que nombra el conjunto."
+      "frase": "The measurement {ruta} is not of any solid of the assembly.",
+      "que_si_funcionaria": "The receipt of `medir` of the same STEP the assembly names."
     },
     {
       "codigo": "pieza_sin_masa",
       "veredicto": "rechazado",
-      "frase": "La pieza {pieza} no tiene una medida con masa del laminado.",
-      "que_si_funcionaria": "Pasar por `medir`, `se_imprime` y otra vez `medir` con `malla` e `impresion`, y dar ese recibo en `medidas`."
+      "frase": "Part {pieza} has no measurement with the mass from the slicing.",
+      "que_si_funcionaria": "Run `medir`, `se_imprime` and `medir` again with `malla` and `impresion`, and give that receipt in `medidas`."
     }
   ]
 }

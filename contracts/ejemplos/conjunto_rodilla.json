@@ -1,7 +1,7 @@
 {
   "formato": "talos-conjunto/1",
   "nombre": "rodilla",
-  "nota": "Ejemplo de forma para el contrato: la rodilla de la rebanada 2. El sistema del conjunto es el del servo (origen en el eje de salida, +Z hacia el plato); el muslo cuelga hacia -Y y la gravedad va hacia +Y. Las fijaciones, sus posiciones y los tornillos del plato salen de la ficha del XL330 (`fichas/xl330-m288-t.json`): placa del muslo de 2,5 mm sobre la cara delantera (z = 3,5 a 6,0) y brazo de la tibia de 3 mm sobre el plato (z = 6,5 a 9,5). El muslo y la tibia NO ESTÁN DISEÑADOS: sus sólidos, su colocación, el largo de los tornillos del muslo y la secuencia de montaje son de ejemplo. Los 42 mm hasta la carga son la distancia de rodilla a tobillo de MicroDuck (MJCF, Apache-2.0).",
+  "nota": "Example of the form for the contract: the knee of slice 2. The assembly's coordinate system is the servo's (origin on the output axis, +Z towards the output plate); the thigh hangs towards -Y and gravity points towards +Y. The fixings, their positions and the output plate's screws come from the XL330 datasheet (`fichas/xl330-m288-t.json`): thigh plate of 2.5 mm on the front face (z = 3.5 to 6.0) and tibia arm of 3 mm on the output plate (z = 6.5 to 9.5). The thigh and the tibia ARE NOT DESIGNED: their solids, their placement, the length of the thigh's screws and the assembly sequence are examples. The 42 mm to the load are the knee-to-ankle distance of MicroDuck (MJCF, Apache-2.0).",
   "base": "muslo",
   "gravedad": [
     0,
@@ -262,7 +262,7 @@
         90
       ],
       "actuador": "servo_rodilla",
-      "origen": "Límites de la rodilla de MicroDuck (`left_knee`, robot_walk.xml, Apache-2.0). El eje es el de salida del servo (ficha)."
+      "origen": "Limits of the MicroDuck knee (`left_knee`, robot_walk.xml, Apache-2.0). The axis is the servo's output axis (datasheet)."
     }
   ],
   "holguras": [
@@ -274,7 +274,7 @@
       ],
       "minimo_mm": 0.5,
       "origen": "regla_de_ale",
-      "detalle_origen": "FDM: 0,5 mm entre piezas que se mueven una junto a otra, hasta calibrar con probeta"
+      "detalle_origen": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a test part"
     }
   ],
   "montaje": [

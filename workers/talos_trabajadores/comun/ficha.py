@@ -31,35 +31,35 @@ def _numero(x) -> bool:
 def _vec3(forma: dict, clave: str, donde: str) -> str | None:
     v = forma.get(clave)
     if not (isinstance(v, list) and len(v) == 3 and all(_numero(x) for x in v)):
-        return f"{donde}.{clave} no son tres números"
+        return f"{donde}.{clave} is not three numbers"
     return None
 
 
 def _motivo_de_forma(forma, donde: str) -> str | None:
     """Por qué la forma no vale para construirla, o None."""
     if not isinstance(forma, dict):
-        return f"{donde} no es un objeto"
+        return f"{donde} is not an object"
     if forma.get("parte") not in PARTES:
-        return f"{donde}.parte «{forma.get('parte')!s:.40}» no es {', '.join(PARTES)}"
+        return f"{donde}.parte “{forma.get('parte')!s:.40}” is not one of {', '.join(PARTES)}"
     tipo = forma.get("tipo")
     if tipo == "caja":
         motivo = _vec3(forma, "min", donde) or _vec3(forma, "max", donde)
         if motivo:
             return motivo
         if not all(a < b for a, b in zip(forma["min"], forma["max"])):
-            return f"{donde}: la caja no tiene min < max en los tres ejes"
+            return f"{donde}: the box does not have min < max on all three axes"
         return None
     if tipo == "cilindro":
         motivo = _vec3(forma, "centro", donde) or _vec3(forma, "eje", donde)
         if motivo:
             return motivo
         if not any(forma["eje"]):
-            return f"{donde}.eje es nulo"
+            return f"{donde}.eje is the zero vector"
         for clave in ("radio", "largo"):
             if not (_numero(forma.get(clave)) and forma[clave] > 0):
-                return f"{donde}.{clave} no es un número mayor que 0"
+                return f"{donde}.{clave} is not a number greater than 0"
         return None
-    return f"{donde}.tipo «{tipo!s:.40}» no es caja ni cilindro"
+    return f"{donde}.tipo “{tipo!s:.40}” is neither caja nor cilindro"
 
 
 def leer_ficha(camino, ruta: str | None = None) -> dict:
@@ -71,21 +71,21 @@ def leer_ficha(camino, ruta: str | None = None) -> dict:
     try:
         datos = camino.read_bytes()
     except FileNotFoundError:
-        raise _mal(ruta, "el fichero no existe") from None
+        raise _mal(ruta, "the file does not exist") from None
     except OSError as e:
-        raise _mal(ruta, f"no se puede leer ({type(e).__name__})") from None
+        raise _mal(ruta, f"it cannot be read ({type(e).__name__})") from None
     try:
         ficha = json.loads(datos.decode("utf-8"))
     except UnicodeDecodeError:
-        raise _mal(ruta, "no es texto UTF-8") from None
+        raise _mal(ruta, "it is not UTF-8 text") from None
     except json.JSONDecodeError as e:
-        raise _mal(ruta, f"no es JSON (línea {e.lineno}, columna {e.colno}: {e.msg})") from None
+        raise _mal(ruta, f"it is not JSON (line {e.lineno}, column {e.colno}: {e.msg})") from None
     if not isinstance(ficha, dict) or ficha.get("formato") != FORMATO:
         formato = ficha.get("formato") if isinstance(ficha, dict) else None
-        raise _mal(ruta, f"no es una {FORMATO} (formato «{formato!s:.40}»)")
+        raise _mal(ruta, f"it is not a {FORMATO} (formato “{formato!s:.40}”)")
     formas = ficha.get("formas")
     if not isinstance(formas, list) or not formas:
-        raise _mal(ruta, "no trae formas (hace falta una lista con al menos una)")
+        raise _mal(ruta, "it has no formas (a list with at least one is needed)")
     for i, forma in enumerate(formas):
         motivo = _motivo_de_forma(forma, f"formas[{i}]")
         if motivo:
@@ -114,7 +114,7 @@ def _unir(formas: list):
     for otra in formas[1:]:
         fusion = BRepAlgoAPI_Fuse(union, otra)
         if not fusion.IsDone():
-            raise RuntimeError("OCCT no unió las formas de una parte de la ficha")
+            raise RuntimeError("OCCT did not join the shapes of one part of the datasheet")
         union = fusion.Shape()
     solidos, e = [], TopExp_Explorer(union, TopAbs_SOLID)
     while e.More():
@@ -145,7 +145,7 @@ def transformacion(colocacion: dict):
     giro = colocacion.get("giro")
     if giro:
         if not any(giro["eje"]):
-            raise ValueError("el eje del giro de la colocación es nulo")
+            raise ValueError("the rotation axis of the placement is the zero vector")
         rotacion = gp_Trsf()
         rotacion.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(*map(float, giro["eje"]))), math.radians(giro["grados"]))
         traslado = traslado.Multiplied(rotacion)          # traslado ∘ giro: el giro se aplica primero

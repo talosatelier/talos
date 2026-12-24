@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { catalogoParaPagina, leerCatalogo, problemaDeSkill } from '../../electron/lanzador/catalogo.ts'
-import { entornoDelAgente, HERRAMIENTA_PERMISOS, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
+import { entornoDelAgente, HERRAMIENTA_PERMISOS, IDIOMA_DE_LA_RESPUESTA, instruccionesDelMotor, prepararLanzamiento } from '../../electron/lanzador/perfil.ts'
 import type { Perfil } from '../../src/api/agentes.ts'
 
 function montar(t: { after: (f: () => void) => void }) {
@@ -112,7 +112,9 @@ test('§2.6 aislado: sin fuentes de ajustes, MCP estrictos, permisos por la herr
   assert.equal(ajustes.hooks, undefined, 'sin hooks si el perfil no marca ninguno')
   // Las instrucciones: función, cómo actúa; nada de la persona si no se marca.
   const instr = l.ficheros.get(valor(a, '--append-system-prompt-file')!)!
-  assert.match(instr, /Función: diseñar/)
+  assert.match(instr, /Role: diseñar/)
+  assert.match(IDIOMA_DE_LA_RESPUESTA, /^Reply to the person in the language they write in\. The project files that TALOS reads keep the form the TALOS skill asks for\.$/)
+  assert.equal(instr.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   assert.match(instr, /Primero mide, luego dibuja\./)
   assert.doesNotMatch(instr, /No hagas X|Nada de push/)
   assert.equal(l.plugin, null)
@@ -125,8 +127,8 @@ test('§6: instrucciones fijas, skills y hooks elegidos llegan, y solo esos', (t
   const l = preparar(m, { ...PERFIL, funcion: { propia: 'Dibuja garras' }, instrucciones_fijas: ['usuario:regla:git.md'], skills: ['talos:talos', 'usuario:flujo-pr'], hooks: [hookBash] })
   if ('error' in l) throw new Error(l.error)
   const instr = l.ficheros.get(valor(l.argv, '--append-system-prompt-file')!)!
-  assert.match(instr, /Función: Dibuja garras/)
-  assert.match(instr, /## Instrucción fija: git\.md \(usuario\)\n# Git — reglas duras\nNada de push\./)
+  assert.match(instr, /Role: Dibuja garras/)
+  assert.match(instr, /## Fixed instruction: git\.md \(usuario\)\n# Git — reglas duras\nNada de push\./)
   assert.doesNotMatch(instr, /No hagas X/)
   assert.deepEqual(l.plugin?.skills.map((s) => s.nombre), ['talos', 'flujo-pr'])
   assert.equal(valor(l.argv, '--plugin-dir'), l.plugin?.carpeta)
@@ -177,10 +179,10 @@ test('la carpeta de estado se lee y no se escribe (D-161): va en --add-dir y neg
   assert.ok(deny.includes('Edit(~/.local/state/talos/**)'))
   assert.ok(!deny.some((r) => r.startsWith('Read(') && r.includes(estado)), 'leerla, sí')
   const instr = l.ficheros.get(valor(l.argv, '--append-system-prompt-file')!)!
-  assert.ok(instr.includes(`\`${estado}\`, se lee y no se escribe`) && instr.includes('`talos etapas .`') && instr.includes(`\`carpeta_base\` = \`${m.proyecto}\``), instr)
+  assert.ok(instr.includes(`\`${estado}\`, is read and not written`) && instr.includes('`talos etapas .`') && instr.includes(`\`carpeta_base\` = \`${m.proyecto}\``), instr)
   const sin = preparar(m, PERFIL, { estado: null })
   if ('error' in sin) throw new Error(sin.error)
-  assert.ok(sin.ficheros.get(valor(sin.argv, '--append-system-prompt-file')!)!.includes('no está la orden `talos`'))
+  assert.ok(sin.ficheros.get(valor(sin.argv, '--append-system-prompt-file')!)!.includes('does not have the `talos` command'))
 })
 
 test('§2.2 entorno: lista cerrada; ni CLAUDE*/ANTHROPIC* heredados, ni LD_PRELOAD ni NODE_OPTIONS; la cuenta pone lo suyo', () => {
@@ -303,14 +305,15 @@ test('motor (D-279): las instrucciones dicen en una línea si la terminal encerr
     return r.texto
   }
   const con = texto({ orden: true, python: true })
+  assert.equal(con.split('\n').filter((x) => x === IDIOMA_DE_LA_RESPUESTA).length, 1)
   const lineas = con.split('\n').filter((l) => l.includes('`python3`'))
   assert.equal(lineas.length, 1)
   assert.match(lineas[0]!, /CadQuery/)
-  assert.match(lineas[0]!, /[Ss]in red/)
-  assert.match(con, /En la terminal está la orden `talos`/)
+  assert.match(lineas[0]!, /[Nn]o network/)
+  assert.match(con, /The terminal has the `talos` command/)
   const sin = texto({ orden: false, python: false })
-  assert.match(sin, /no está el Python de TALOS/)
-  assert.match(sin, /En la terminal no está la orden `talos`/)
+  assert.match(sin, /does not have the TALOS Python/)
+  assert.match(sin, /The terminal does not have the `talos` command/)
   // Sin dato (Claude Code): no se dice nada del Python.
-  assert.ok(!texto({ orden: false }).includes('Python de TALOS') && !texto({ orden: false }).includes('`python3`'))
+  assert.ok(!texto({ orden: false }).includes('TALOS Python') && !texto({ orden: false }).includes('`python3`'))
 })

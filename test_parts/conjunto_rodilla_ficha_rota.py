@@ -26,7 +26,7 @@ def _ficha() -> bytes:
 
 FICHA = {
     "nombre": "conjunto_rodilla_ficha_rota",
-    "que_prueba": "Una ficha que no cumple su contrato: tipo «motor».",
+    "que_prueba": "A datasheet that does not meet its contract: type «motor».",
     "cotas": {"tipo_de_la_ficha": "motor"},
     "caso": "ficha-rota",
 }

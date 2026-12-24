@@ -13,7 +13,7 @@ fn python_absoluto() -> String {
     path.split(':')
         .map(|d| std::path::Path::new(d).join("python3"))
         .find(|p| p.is_file())
-        .expect("no hay python3 en PATH")
+        .expect("there is no python3 in the PATH")
         .to_string_lossy()
         .into_owned()
 }
@@ -71,8 +71,8 @@ fn recibo_del_trabajador_que_no_cumple_el_esquema_da_recibo_invalido() {
         assert_codigo(&r, "no_evaluable", "recibo_invalido");
         // El detalle técnico va al registro, no al recibo.
         assert!(
-            b.registro(&id).contains("recibo del trabajador:"),
-            "{variante}: sin detalle en el registro"
+            b.registro(&id).contains("worker's receipt:"),
+            "{variante}: no detail in the log"
         );
     }
 }
@@ -92,14 +92,14 @@ fn el_trabajo_que_pasa_de_su_tiempo_maximo_da_tiempo_agotado() {
     let r = recibo_de(&b, json!({ "modo": "tarda", "segundos": 30.0 }));
     assert_codigo(&r, "no_evaluable", "tiempo_agotado");
     eprintln!(
-        "medida: tiempo_agotado con tope de 2 s {:?}",
+        "measured: tiempo_agotado with a cap of 2 s {:?}",
         inicio.elapsed()
     );
     // Medido 28-11: ~1,1 s con tope de 1 s. La cota es relativa al tope: tope + 1 s.
     let tope = umbral(Duration::from_secs(3));
     assert!(
         inicio.elapsed() < tope,
-        "tardó {:?} (umbral {tope:?})",
+        "it took {:?} (threshold {tope:?})",
         inicio.elapsed()
     );
 }
@@ -118,11 +118,11 @@ fn un_nieto_de_un_trabajo_que_acaba_bien_no_sobrevive_ni_deja_el_ambito_vivo() {
     esperar_cierre(&b, &id);
     assert!(
         esperar_muerte(nieto, Duration::from_secs(3)),
-        "el nieto sigue vivo tras un recibo pasa"
+        "the grandchild is still alive after a pasa receipt"
     );
     let grupo = b.estado_interno(&id)["grupo"]
         .as_str()
-        .expect("el trabajo corrió sin ámbito")
+        .expect("the job ran without a scope")
         .to_string();
     let inicio = Instant::now();
     while std::path::Path::new(&grupo).exists() && inicio.elapsed() < Duration::from_secs(5) {
@@ -130,7 +130,7 @@ fn un_nieto_de_un_trabajo_que_acaba_bien_no_sobrevive_ni_deja_el_ambito_vivo() {
     }
     assert!(
         !std::path::Path::new(&grupo).exists(),
-        "el ámbito {grupo} sigue vivo"
+        "scope {grupo} is still alive"
     );
 }
 
@@ -144,7 +144,7 @@ fn un_recibo_valido_con_salida_distinta_de_0_no_se_acepta() {
             r.json["mensaje"]
                 .as_str()
                 .unwrap()
-                .contains(&format!("código {rc}")),
+                .contains(&format!("code {rc}")),
             "{}",
             r.json
         );
@@ -168,14 +168,14 @@ fn cancelar_mata_el_grupo_aunque_el_supervisor_este_parado() {
     let inicio = Instant::now();
     let a_tiempo = esperar_muerte(trabajador, Duration::from_secs(3));
     eprintln!(
-        "medida: cancelar con el supervisor parado mató al trabajador en {:?}",
+        "measured: cancelar with the supervisor stopped killed the worker in {:?}",
         inicio.elapsed()
     );
     matar(supervisor, libc::SIGCONT);
     let out = cancelar.wait_with_output().unwrap();
     assert!(
         a_tiempo,
-        "cancelar no mató al trabajador con el supervisor parado"
+        "cancelar did not kill the worker with the supervisor stopped"
     );
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["codigo"], "cancelado", "{v}");
@@ -194,7 +194,7 @@ fn una_orden_que_no_esta_en_los_ejecutores_da_orden_desconocida_sin_correr_nada(
     assert_codigo(&s, "rechazado", "orden_desconocida");
     assert_eq!(s.json["version_orden"], "0.0.0");
     let id = s.json["id_trabajo"].as_str().unwrap();
-    assert!(!b.registro(id).contains("arrancado"));
+    assert!(!b.registro(id).contains(" started in slot "));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn sin_systemd_run_no_hay_tope_y_el_trabajo_se_rechaza_salvo_que_se_permita_corr
     let r = b.esperar_recibo(&id, ESPERA_LARGA);
     assert_eq!(r.json["veredicto"], "pasa", "{}", r.json);
     assert_eq!(b.estado_interno(&id)["sin_tope"], true);
-    assert!(b.registro(&id).contains("sin tope"));
+    assert!(b.registro(&id).contains("without a memory limit"));
 }
 
 #[test]
@@ -227,21 +227,24 @@ fn sigkill_al_supervisor_no_deja_recibo_a_medias_y_estado_lo_cierra_como_caida()
     let carpeta = b.carpeta_trabajo(&id);
     assert!(
         !carpeta.join("recibo.json").exists(),
-        "quedó un recibo tras matar al supervisor"
+        "a receipt was left after killing the supervisor"
     );
     let temporales: Vec<_> = std::fs::read_dir(&carpeta)
         .unwrap()
         .flatten()
         .filter(|f| f.file_name().to_string_lossy().contains("recibo"))
         .collect();
-    assert!(temporales.is_empty(), "restos de recibo: {temporales:?}");
+    assert!(
+        temporales.is_empty(),
+        "remains of a receipt: {temporales:?}"
+    );
 
     let s = b.talos(&["estado", &id]);
     validar_recibo(&s.json);
     assert_codigo(&s, "no_evaluable", "caida");
     assert!(
         esperar_muerte(trabajador, Duration::from_secs(5)),
-        "el trabajador huérfano sigue vivo"
+        "the orphan worker is still alive"
     );
     let otra = b.talos(&["estado", &id]);
     assert_eq!(otra.json, s.json);
@@ -264,7 +267,7 @@ fn segundos_de_un_trabajo_caido_cuenta_hasta_el_ultimo_latido_y_no_hasta_que_se_
     let segundos = s.json["contexto"]["segundos"].as_f64().unwrap();
     assert!(
         segundos <= hasta_matar,
-        "segundos {segundos}: el supervisor murió a los {hasta_matar:.2} s de lanzar"
+        "segundos {segundos}: the supervisor died {hasta_matar:.2} s after launching"
     );
 }
 
@@ -297,10 +300,10 @@ fn dos_estados_a_la_vez_sobre_un_supervisor_muerto_cierran_el_trabajo_una_sola_v
             recibos.windows(2).all(|w| w[0] == w[1]),
             "recibos distintos: {recibos:?}"
         );
-        let publicados = b.registro(&id).matches("recibo publicado").count();
+        let publicados = b.registro(&id).matches("receipt published").count();
         assert_eq!(
             publicados, 1,
-            "ronda {ronda}: el trabajo se cerró {publicados} veces"
+            "round {ronda}: the job was closed {publicados} times"
         );
         let r = b.esperar_recibo(&id, ESPERA_LARGA);
         assert_eq!(r.json["codigo"], "caida");
@@ -319,15 +322,12 @@ fn un_supervisor_colgado_sin_latido_se_mata_y_el_trabajo_se_cierra() {
     let inicio = Instant::now();
     let r = b.esperar_recibo(&id, Duration::from_secs(20));
     assert_codigo(&r, "no_evaluable", "caida");
-    eprintln!(
-        "medida: supervisor colgado cerrado en {:?}",
-        inicio.elapsed()
-    );
+    eprintln!("measured: hung supervisor closed in {:?}", inicio.elapsed());
     // Medido 28-11: ~2,0 s con TALOS_LATIDO_MAX_S=2.
     let tope = umbral(Duration::from_secs(10));
     assert!(
         inicio.elapsed() < tope,
-        "tardó {:?} (umbral {tope:?})",
+        "it took {:?} (threshold {tope:?})",
         inicio.elapsed()
     );
     assert!(esperar_muerte(supervisor, Duration::from_secs(5)));
@@ -356,16 +356,16 @@ fn cancelar_mata_el_grupo_entero_nieto_incluido_y_deja_recibo_cancelado() {
     let tope = umbral(Duration::from_millis(400));
     assert!(
         s.duracion < tope,
-        "cancelar tardó {:?} (umbral {tope:?})",
+        "cancelar took {:?} (threshold {tope:?})",
         s.duracion
     );
     assert!(
         esperar_muerte(trabajador, Duration::from_secs(5)),
-        "el trabajador sigue vivo"
+        "the worker is still alive"
     );
     assert!(
         esperar_muerte(nieto, Duration::from_secs(5)),
-        "el nieto (otra sesión) sigue vivo"
+        "the grandchild (another session) is still alive"
     );
     // Cancelar otra vez devuelve el mismo recibo.
     assert_eq!(b.talos(&["cancelar", &id]).json, s.json);
@@ -383,7 +383,7 @@ fn cancelar_un_trabajo_en_cola_lo_cierra_sin_correrlo() {
     assert_eq!(s.json["estado"], "en_cola", "{}", s.json);
     let c = b.talos(&["cancelar", &segundo]);
     assert_codigo(&c, "no_evaluable", "cancelado");
-    assert!(!contador.exists(), "el trabajo en cola llegó a correr");
+    assert!(!contador.exists(), "the queued job got to run");
     b.talos(&["cancelar", &primero]);
 }
 
@@ -411,14 +411,14 @@ fn cancelar_avisa_con_sigterm_y_el_que_lo_atrapa_limpia_y_sale_sin_agotar_la_gra
     assert_codigo(&s, "no_evaluable", "cancelado");
     assert!(
         marca.exists(),
-        "el trabajador no recibió SIGTERM antes de morir (no dejó su marca)"
+        "the worker did not receive SIGTERM before dying (it left no mark)"
     );
-    eprintln!("medida: cancelar con SIGTERM atrapado {:?}", s.duracion);
+    eprintln!("measured: cancelar with SIGTERM caught {:?}", s.duracion);
     // Medido 29-11: ~50 ms (como cancelar antes de D-036).
     let tope = umbral(Duration::from_millis(400));
     assert!(
         s.duracion < tope,
-        "cancelar tardó {:?} (umbral {tope:?}): esperó la gracia entera",
+        "cancelar took {:?} (threshold {tope:?}): it waited the whole grace period",
         s.duracion
     );
     assert!(esperar_muerte(trabajador, Duration::from_secs(5)));
@@ -434,23 +434,23 @@ fn cancelar_a_un_trabajador_que_ignora_sigterm_lo_mata_tras_la_gracia_con_su_nie
     let trabajador = pid_en_salida(&b, &id, "trabajador.pid");
     let s = b.talos(&["cancelar", &id]);
     assert_codigo(&s, "no_evaluable", "cancelado");
-    eprintln!("medida: cancelar con SIGTERM ignorado {:?}", s.duracion);
+    eprintln!("measured: cancelar with SIGTERM ignored {:?}", s.duracion);
     // Medido 29-11: ~1,05 s con 1 s de gracia.
     assert!(
         s.duracion >= Duration::from_millis(900),
-        "cancelar volvió en {:?}: no esperó la gracia de 1 s",
+        "cancelar came back in {:?}: it did not wait the 1 s grace period",
         s.duracion
     );
     let tope = umbral(Duration::from_secs(4));
     assert!(
         s.duracion < tope,
-        "cancelar tardó {:?} (umbral {tope:?})",
+        "cancelar took {:?} (threshold {tope:?})",
         s.duracion
     );
     assert!(esperar_muerte(trabajador, Duration::from_secs(5)));
     assert!(
         esperar_muerte(nieto, Duration::from_secs(5)),
-        "el nieto que ignora SIGTERM sigue vivo"
+        "the grandchild that ignores SIGTERM is still alive"
     );
 }
 
@@ -463,14 +463,17 @@ fn el_tiempo_agotado_tambien_para_en_dos_tiempos() {
     let inicio = Instant::now();
     let r = recibo_de(&b, json!({ "modo": "atrapa_term", "marca": marca }));
     assert_codigo(&r, "no_evaluable", "tiempo_agotado");
-    assert!(marca.exists(), "con el tiempo agotado no llegó SIGTERM");
+    assert!(
+        marca.exists(),
+        "SIGTERM did not arrive when the time ran out"
+    );
     eprintln!(
-        "medida: tiempo_agotado con SIGTERM atrapado {:?}",
+        "measured: tiempo_agotado with SIGTERM caught {:?}",
         inicio.elapsed()
     );
     // Medido 29-11: ~1,1 s con tope de 1 s.
     let tope = umbral(Duration::from_secs(3));
-    assert!(inicio.elapsed() < tope, "tardó {:?}", inicio.elapsed());
+    assert!(inicio.elapsed() < tope, "it took {:?}", inicio.elapsed());
 
     let mut b = Banco::con("tiempo_ignora", ejecutores(2, 200, 1));
     b.env_extra.push(("TALOS_GRACIA_S".into(), "1".into()));
@@ -480,12 +483,12 @@ fn el_tiempo_agotado_tambien_para_en_dos_tiempos() {
     let r = b.esperar_recibo(&id, ESPERA_LARGA);
     assert_codigo(&r, "no_evaluable", "tiempo_agotado");
     eprintln!(
-        "medida: tiempo_agotado con SIGTERM ignorado {:?}",
+        "measured: tiempo_agotado with SIGTERM ignored {:?}",
         inicio.elapsed()
     );
     assert!(
         inicio.elapsed() >= Duration::from_millis(1900),
-        "acabó en {:?}: no esperó tope (1 s) + gracia (1 s)",
+        "it finished in {:?}: it did not wait cap (1 s) + grace period (1 s)",
         inicio.elapsed()
     );
     assert!(esperar_muerte(trabajador, Duration::from_secs(5)));
@@ -522,7 +525,7 @@ fn ruta_en_el_path(programa: &str) -> std::path::PathBuf {
     path.split(':')
         .map(|d| std::path::Path::new(d).join(programa))
         .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no hay {programa} en PATH"))
+        .unwrap_or_else(|| panic!("there is no {programa} in the PATH"))
 }
 
 /// D-036 (2): el trabajador deja un montaje FUSE muerto en `salida/` (como el AppImage de Bambu Studio); al cerrar
@@ -539,7 +542,7 @@ fn un_montaje_fuse_que_deja_el_trabajador_se_desmonta_al_cerrar_el_trabajo() {
     assert_eq!(
         montajes_bajo(&b.carpeta_trabajo(&id)),
         vec![std::path::PathBuf::from(punto.trim())],
-        "el trabajador no llegó a montar"
+        "the worker did not get to mount"
     );
     let s = b.talos(&["cancelar", &id]);
     assert_codigo(&s, "no_evaluable", "cancelado");
@@ -547,12 +550,12 @@ fn un_montaje_fuse_que_deja_el_trabajador_se_desmonta_al_cerrar_el_trabajo() {
     assert_eq!(
         montajes_bajo(&b.carpeta_trabajo(&id)),
         Vec::<std::path::PathBuf>::new(),
-        "queda montado algo del trabajo: {}",
+        "something of the job is still mounted: {}",
         b.registro(&id)
     );
-    std::fs::read_dir(punto.trim()).expect("la carpeta del montaje no se puede recorrer");
+    std::fs::read_dir(punto.trim()).expect("the folder of the mount cannot be walked");
     assert!(
-        !b.registro(&id).contains("queda montado"),
+        !b.registro(&id).contains("still mounted"),
         "{}",
         b.registro(&id)
     );
@@ -581,7 +584,7 @@ fn sin_fusermount_el_cierre_no_falla_y_el_registro_dice_como_desmontar() {
     esperar_cierre(&b, &id);
     let registro = b.registro(&id);
     assert!(
-        registro.contains(&format!("queda montado {}", punto.trim()))
+        registro.contains(&format!("still mounted: {}", punto.trim()))
             && registro.contains(&format!("fusermount3 -u -z '{}'", punto.trim())),
         "{registro}"
     );
@@ -603,15 +606,12 @@ fn el_cierre_sin_supervisor_tambien_para_en_dos_tiempos() {
     assert_codigo(&r, "no_evaluable", "caida");
     assert!(
         marca.exists(),
-        "sin supervisor no llegó SIGTERM al trabajador"
+        "without a supervisor, SIGTERM did not reach the worker"
     );
-    eprintln!(
-        "medida: colgado con SIGTERM atrapado {:?}",
-        inicio.elapsed()
-    );
+    eprintln!("measured: hung with SIGTERM caught {:?}", inicio.elapsed());
     // Medido 29-11: ~2,0 s con TALOS_LATIDO_MAX_S=2.
     let tope = umbral(Duration::from_secs(10));
-    assert!(inicio.elapsed() < tope, "tardó {:?}", inicio.elapsed());
+    assert!(inicio.elapsed() < tope, "it took {:?}", inicio.elapsed());
     assert!(esperar_muerte(supervisor, Duration::from_secs(5)));
     assert!(esperar_muerte(trabajador, Duration::from_secs(5)));
 }
@@ -752,7 +752,7 @@ fn ficheros_del_trabajo_danados_dan_error_controlado_sin_panico() {
             .as_str()
             .unwrap()
             .contains(&carpeta.display().to_string()),
-        "no dice qué carpeta borrar: {}",
+        "it does not say which folder to delete: {}",
         s.json
     );
 }
@@ -788,7 +788,7 @@ fn estado_json_danado_sin_supervisor_para_el_ambito_del_trabajo_y_se_puede_reint
     {
         assert!(
             inicio.elapsed() < Duration::from_secs(5),
-            "el ámbito no se abrió"
+            "the scope was not opened"
         );
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -805,7 +805,7 @@ fn estado_json_danado_sin_supervisor_para_el_ambito_del_trabajo_y_se_puede_reint
     let parado = esperar_muerte(pid, Duration::from_secs(5));
     let _ = resto.kill();
     let _ = resto.wait();
-    assert!(parado, "el ámbito del trabajo sigue vivo");
+    assert!(parado, "the scope of the job is still alive");
     assert_eq!(b.talos(&["estado", &id]).json, s.json);
     let otra = b.talos(&["lanzar", "--reintentar", p.to_str().unwrap()]);
     assert_eq!(otra.codigo, 0, "{}", otra.json);
@@ -866,7 +866,7 @@ fn la_peticion_y_los_ejecutores_se_leen_con_tope_y_solo_de_ficheros_regulares() 
     let _ = escritor.join();
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["codigo"], "peticion_invalida", "{v}");
-    assert!(v["mensaje"].as_str().unwrap().contains("pasa de"), "{v}");
+    assert!(v["mensaje"].as_str().unwrap().contains("is over"), "{v}");
 }
 
 /// Un `systemd-run` falso delante en PATH: con `guion` como cuerpo.
@@ -892,7 +892,7 @@ fn si_systemd_run_falla_el_trabajo_se_rechaza_con_tope_no_disponible() {
     assert_codigo(&s, "rechazado", "tope_no_disponible");
     assert!(
         b.registro(&id).contains("Failed to connect to bus"),
-        "sin el detalle en el registro"
+        "without the detail in the log"
     );
 }
 
@@ -907,7 +907,7 @@ fn si_systemd_run_se_cuelga_lanzar_no_deja_el_trabajo_lanzando_para_siempre() {
     let inicio = Instant::now();
     let (_, s) = b.lanzar(json!({ "modo": "tarda", "segundos": 0.1 }));
     eprintln!(
-        "medida: lanzar con systemd-run colgado {:?}",
+        "measured: lanzar with systemd-run hung {:?}",
         inicio.elapsed()
     );
     validar_recibo(&s.json);
@@ -916,7 +916,7 @@ fn si_systemd_run_se_cuelga_lanzar_no_deja_el_trabajo_lanzando_para_siempre() {
     let tope = umbral(Duration::from_secs(12));
     assert!(
         inicio.elapsed() < tope,
-        "tardó {:?} (umbral {tope:?})",
+        "it took {:?} (threshold {tope:?})",
         inicio.elapsed()
     );
     let pid: i32 = std::fs::read_to_string(&pid_falso)
@@ -926,7 +926,7 @@ fn si_systemd_run_se_cuelga_lanzar_no_deja_el_trabajo_lanzando_para_siempre() {
         .unwrap();
     assert!(
         esperar_muerte(pid, Duration::from_secs(5)),
-        "el systemd-run colgado sigue vivo"
+        "the hung systemd-run is still alive"
     );
 }
 
@@ -939,7 +939,7 @@ fn un_recibo_json_que_no_publico_el_nucleo_no_vale_ni_aunque_llegue_primero() {
     assert_codigo(&r, "no_evaluable", "caida");
     assert_ne!(r.json["contexto"]["generado"], "1999-01-01T00:00:00+00:00");
     assert!(
-        b.registro(&id).contains("no lo publicó el núcleo"),
+        b.registro(&id).contains("that the core did not publish"),
         "{}",
         b.registro(&id)
     );
@@ -1001,7 +1001,7 @@ fn un_recibo_del_trabajador_que_es_enlace_fifo_o_demasiado_grande_da_recibo_inva
         // `estado` nunca vuelca más que un recibo pequeño.
         assert!(
             r.json.to_string().len() < 64 * 1024,
-            "{parametros}: recibo de {} bytes",
+            "{parametros}: receipt of {} bytes",
             r.json.to_string().len()
         );
     }
@@ -1016,13 +1016,13 @@ fn un_progreso_que_es_un_fifo_no_cuelga_al_supervisor_y_el_tiempo_maximo_y_cance
     let r = b.esperar_recibo(&id, Duration::from_secs(20));
     assert_codigo(&r, "no_evaluable", "tiempo_agotado");
     eprintln!(
-        "medida: tiempo_agotado con el progreso en FIFO {:?}",
+        "measured: tiempo_agotado with the progress in a FIFO {:?}",
         inicio.elapsed()
     );
     let tope = umbral(Duration::from_secs(6));
     assert!(
         inicio.elapsed() < tope,
-        "tardó {:?} (umbral {tope:?})",
+        "it took {:?} (threshold {tope:?})",
         inicio.elapsed()
     );
 
@@ -1032,11 +1032,14 @@ fn un_progreso_que_es_un_fifo_no_cuelga_al_supervisor_y_el_tiempo_maximo_y_cance
     std::thread::sleep(Duration::from_millis(300));
     let c = b.talos(&["cancelar", &id]);
     assert_codigo(&c, "no_evaluable", "cancelado");
-    eprintln!("medida: cancelar con el progreso en FIFO {:?}", c.duracion);
+    eprintln!(
+        "measured: cancelar with the progress in a FIFO {:?}",
+        c.duracion
+    );
     let tope = umbral(Duration::from_secs(2));
     assert!(
         c.duracion < tope,
-        "cancelar tardó {:?} (umbral {tope:?})",
+        "cancelar took {:?} (threshold {tope:?})",
         c.duracion
     );
 }
@@ -1052,7 +1055,7 @@ fn la_ultima_linea_de_progreso_llega_aunque_el_trabajador_escriba_megas() {
     assert_eq!(ultima["texto"], "ULTIMA", "{ultima}");
     assert!(
         progreso.len() < 4 << 20,
-        "progreso.jsonl de {} bytes",
+        "progreso.jsonl of {} bytes",
         progreso.len()
     );
 }
@@ -1068,19 +1071,19 @@ fn registro_log_tiene_tope_y_guarda_el_principio_el_final_y_cuanto_se_corto() {
     let bytes = std::fs::read(b.carpeta_trabajo(&id).join("registro.log")).unwrap();
     assert!(
         bytes.len() < (1 << 20) + 16 * 1024,
-        "registro.log de {} bytes",
+        "registro.log of {} bytes",
         bytes.len()
     );
     let texto = String::from_utf8_lossy(&bytes);
-    assert!(texto.contains("PRINCIPIO"), "falta el principio");
-    assert!(texto.contains("FINAL"), "falta el final");
+    assert!(texto.contains("PRINCIPIO"), "the beginning is missing");
+    assert!(texto.contains("FINAL"), "the end is missing");
     assert!(
-        texto.contains("bytes de la salida del trabajador"),
-        "no dice cuánto se cortó"
+        texto.contains("bytes of the worker's output"),
+        "it does not say how much was cut"
     );
     assert!(
         !b.carpeta_trabajo(&id).join("registro.cola").exists(),
-        "quedó el fichero de la cola"
+        "the file of the tail was left"
     );
 }
 
@@ -1098,11 +1101,11 @@ fn si_muere_el_supervisor_mueren_el_trabajador_y_sus_nietos_sin_que_nadie_pregun
     matar(e["pid_supervisor"].as_i64().unwrap() as i32, libc::SIGKILL);
     assert!(
         esperar_muerte(trabajador, Duration::from_secs(3)),
-        "el trabajador sigue vivo sin supervisor"
+        "the worker is still alive without a supervisor"
     );
     assert!(
         esperar_muerte(nieto, Duration::from_secs(3)),
-        "el nieto sigue vivo sin supervisor"
+        "the grandchild is still alive without a supervisor"
     );
     // El turno queda libre: otro trabajo corre y acaba.
     let (otro, _) = b.lanzar(json!({ "modo": "tarda", "segundos": 0.2 }));
@@ -1157,8 +1160,8 @@ fn estado_no_mata_un_grupo_de_control_ajeno_aunque_lo_diga_estado_json() {
     let viva = !muerto(pid);
     let _ = victima.kill();
     let _ = victima.wait();
-    assert!(viva, "estado mató el ámbito ajeno {grupo}");
-    assert!(b.registro(&id).contains("se ignora"), "{}", b.registro(&id));
+    assert!(viva, "estado killed somebody else's scope {grupo}");
+    assert!(b.registro(&id).contains("ignored"), "{}", b.registro(&id));
 }
 
 #[test]
@@ -1227,7 +1230,7 @@ fn el_trabajador_recibe_un_entorno_minimo_mas_la_lista_blanca_y_ningun_secreto()
     ] {
         assert!(
             !vistas.iter().any(|v| v == prohibida),
-            "{prohibida} llegó al trabajador: {vistas:?}"
+            "{prohibida} reached the worker: {vistas:?}"
         );
     }
     for necesaria in [
@@ -1239,7 +1242,7 @@ fn el_trabajador_recibe_un_entorno_minimo_mas_la_lista_blanca_y_ningun_secreto()
     ] {
         assert!(
             vistas.iter().any(|v| v == necesaria),
-            "falta {necesaria}: {vistas:?}"
+            "{necesaria} is missing: {vistas:?}"
         );
     }
     for v in &vistas {
@@ -1254,7 +1257,7 @@ fn el_trabajador_recibe_un_entorno_minimo_mas_la_lista_blanca_y_ningun_secreto()
             ]
             .contains(&v.as_str())
                 || v.starts_with("LC_"),
-            "variable de más: {v} ({vistas:?})"
+            "variable that should not be there: {v} ({vistas:?})"
         );
     }
 }
@@ -1279,11 +1282,14 @@ fn el_trabajador_escribe_sus_temporales_en_el_trabajo_y_se_borran_al_cerrarlo() 
         r.json
     );
     esperar_cierre(&b, &id);
-    assert!(!tmp.exists(), "tmp/ del trabajo sigue ahí tras cerrarlo");
+    assert!(
+        !tmp.exists(),
+        "tmp/ of the job is still there after closing it"
+    );
     assert_eq!(
         std::fs::read_dir(&tmp_de_quien_lanza).unwrap().count(),
         0,
-        "el trabajador escribió en el TMPDIR de quien lanza"
+        "the worker wrote in the TMPDIR of whoever launches"
     );
 }
 
@@ -1338,11 +1344,11 @@ fn un_estado_de_otra_version_o_danado_con_recibo_no_aparta_ni_sustituye_el_recib
         ),
         // R5: un campo nuevo dentro de un objeto anidado, con el formato de este binario.
         (
-            "campo desconocido en ejecutor",
+            "unknown field in ejecutor",
             con(&|v| v["ejecutor"]["campo_nuevo"] = json!(1)),
         ),
         (
-            "campo desconocido en cierre_pendiente",
+            "unknown field in cierre_pendiente",
             con(&|v| {
                 v["cierre_pendiente"] =
                     json!({ "codigo": null, "mensaje": "", "segundos": 0.0, "campo_nuevo": 1 })
@@ -1371,20 +1377,20 @@ fn un_estado_de_otra_version_o_danado_con_recibo_no_aparta_ni_sustituye_el_recib
                 "{que} {args:?}: {}",
                 s.json
             );
-            eprintln!("medida: {que} {args:?} {:?}", s.duracion);
+            eprintln!("measured: {que} {args:?} {:?}", s.duracion);
             let tope = umbral(Duration::from_secs(5));
             assert!(
                 s.duracion < tope,
-                "{que} {args:?} esperó {:?} (umbral {tope:?})",
+                "{que} {args:?} waited {:?} (threshold {tope:?})",
                 s.duracion
             );
         }
         assert_eq!(
             ficheros_del_trabajo(&b, &id),
             antes,
-            "{que}: se tocó algo de la carpeta del trabajo"
+            "{que}: something in the job's folder was touched"
         );
-        assert!(!carpeta.join("intentos").exists(), "{que}: se reintentó");
+        assert!(!carpeta.join("intentos").exists(), "{que}: it was retried");
     }
     // Dañado de verdad, con recibo: ni se sirve ni se sustituye; `cancelar` tampoco deja su marca (R12).
     std::fs::write(carpeta.join("estado.json"), &original[..original.len() / 2]).unwrap();
@@ -1407,7 +1413,11 @@ fn un_estado_de_otra_version_o_danado_con_recibo_no_aparta_ni_sustituye_el_recib
             "{m}"
         );
     }
-    assert_eq!(ficheros_del_trabajo(&b, &id), antes, "se tocó algo");
+    assert_eq!(
+        ficheros_del_trabajo(&b, &id),
+        antes,
+        "something was touched"
+    );
     assert_eq!(
         std::fs::read(carpeta.join("recibo.json")).unwrap(),
         antes["recibo.json"]
@@ -1449,7 +1459,7 @@ fn un_estado_de_otra_familia_de_formato_es_un_estado_danado() {
         assert_eq!(
             ficheros_del_trabajo(&b, &id),
             antes,
-            "{formato}: se tocó algo"
+            "{formato}: something was touched"
         );
     }
 }
@@ -1473,7 +1483,7 @@ fn cancelar_a_uno_que_escribe_su_recibo_al_recibir_sigterm_cierra_cancelado_y_se
     assert_eq!(
         leer_json(&salida)["veredicto"],
         "pasa",
-        "el recibo que escribió el trabajador en la gracia se borró"
+        "the receipt the worker wrote in the grace period was deleted"
     );
     let r = b.talos(&["lanzar", "--reintentar", p.to_str().unwrap()]);
     assert_eq!(r.codigo, 0, "{}", r.json);
@@ -1520,7 +1530,7 @@ fn cancelar_un_trabajo_que_ya_publico_su_recibo_lo_devuelve_tal_cual() {
     assert_eq!(b.talos(&["estado", &id]).json, r.json);
     assert!(
         !b.carpeta_trabajo(&id).join("cancelar").exists(),
-        "cancelar dejó su marca en un trabajo cerrado"
+        "cancelar left its mark in a closed job"
     );
 }
 
@@ -1535,13 +1545,13 @@ fn una_gracia_enorme_en_el_entorno_se_queda_en_8_s_sin_caerse() {
     let trabajador = pid_en_salida(&b, &id, "trabajador.pid");
     let s = b.talos(&["cancelar", &id]);
     eprintln!(
-        "medida: cancelar con TALOS_GRACIA_S enorme {:?}",
+        "measured: cancelar with a huge TALOS_GRACIA_S {:?}",
         s.duracion
     );
     assert_codigo(&s, "no_evaluable", "cancelado");
     assert!(
         s.duracion >= Duration::from_millis(7_500),
-        "no esperó la gracia de tope (8 s): {:?}",
+        "it did not wait the capped grace period (8 s): {:?}",
         s.duracion
     );
     // D-025: `cancelar` no pasa de sus 10 s (plazo de contrato, sin `umbral`).
@@ -1568,19 +1578,19 @@ fn cancelar_con_el_supervisor_colgado_no_pasa_de_sus_10_s_y_devuelve_el_recibo()
     matar(supervisor, libc::SIGSTOP);
     let s = b.talos(&["cancelar", &id]);
     eprintln!(
-        "medida: cancelar con el supervisor colgado {:?}",
+        "measured: cancelar with the supervisor hung {:?}",
         s.duracion
     );
     assert!(
         s.duracion < Duration::from_millis(10_500),
-        "cancelar pasó de sus 10 s: {:?}",
+        "cancelar went over its 10 s: {:?}",
         s.duracion
     );
     assert_codigo(&s, "no_evaluable", "cancelado");
     for pid in [trabajador, nieto, supervisor] {
         assert!(
             esperar_muerte(pid, Duration::from_secs(5)),
-            "{pid} sigue vivo"
+            "{pid} is still alive"
         );
     }
 }
@@ -1630,7 +1640,7 @@ fn sin_tope_tras_la_gracia_se_mata_el_grupo_de_procesos_aunque_el_lider_haya_mue
         );
         assert!(
             !vivo,
-            "por_estado={por_estado}: el hijo del mismo grupo sigue vivo tras el recibo"
+            "por_estado={por_estado}: the child of the same group is still alive after the receipt"
         );
     }
 }
@@ -1647,7 +1657,7 @@ fn si_muere_el_supervisor_la_guardia_avisa_con_sigterm_y_deja_la_gracia() {
     let supervisor = b.estado_interno(&id)["pid_supervisor"].as_i64().unwrap() as i32;
     matar(supervisor, libc::SIGKILL);
     assert!(esperar_muerte(trabajador, Duration::from_secs(5)));
-    assert!(marca.exists(), "el trabajador murió sin recibir SIGTERM");
+    assert!(marca.exists(), "the worker died without receiving SIGTERM");
     assert_codigo(
         &b.esperar_recibo(&id, ESPERA_LARGA),
         "no_evaluable",
@@ -1669,16 +1679,16 @@ fn si_muere_el_supervisor_la_guardia_mata_tras_la_gracia_al_que_ignora_sigterm()
     matar(supervisor, libc::SIGKILL);
     assert!(
         !esperar_muerte(trabajador, Duration::from_millis(500)),
-        "murió antes de la gracia: sin dos tiempos"
+        "it died before the grace period: not in two steps"
     );
     for pid in [trabajador, nieto] {
         assert!(
             esperar_muerte(pid, umbral(Duration::from_secs(3))),
-            "{pid} sigue vivo tras la gracia"
+            "{pid} is still alive after the grace period"
         );
     }
     eprintln!(
-        "medida: la guardia mató tras la gracia en {:?}",
+        "measured: the guard killed after the grace period in {:?}",
         inicio.elapsed()
     );
     assert_codigo(
@@ -1699,7 +1709,10 @@ fn el_sigterm_llega_tambien_a_un_subgrupo_de_control_del_trabajador() {
     pid_en_salida(&b, &id, "trabajador.pid");
     let c = b.talos(&["cancelar", &id]);
     assert_codigo(&c, "no_evaluable", "cancelado");
-    assert!(marca.exists(), "el hijo del subgrupo no recibió SIGTERM");
+    assert!(
+        marca.exists(),
+        "the child of the subgroup did not receive SIGTERM"
+    );
 }
 
 /// Mutante M3: si el trabajador sale con el SIGTERM, lo que queda de su grupo (un nieto de otra sesión que tarda en
@@ -1713,7 +1726,10 @@ fn un_nieto_que_tarda_en_limpiar_tiene_el_resto_de_la_gracia_aunque_el_trabajado
     pid_en_salida(&b, &id, "trabajador.pid");
     let c = b.talos(&["cancelar", &id]);
     assert_codigo(&c, "no_evaluable", "cancelado");
-    assert!(marca.exists(), "al nieto no le dieron tiempo de limpiar");
+    assert!(
+        marca.exists(),
+        "the grandchild was given no time to clean up"
+    );
 }
 
 /// Mutante M4: con el supervisor parado (latido de serie: no se le da por colgado), es `cancelar` quien remata tras la
@@ -1737,7 +1753,7 @@ fn con_el_supervisor_parado_cancelar_remata_tras_la_gracia_al_que_ignora_sigterm
     let _ = c.wait_with_output();
     assert!(
         muerto_a_tiempo,
-        "cancelar no remató al trabajador con el supervisor parado"
+        "cancelar did not finish off the worker with the supervisor stopped"
     );
 }
 
@@ -1757,7 +1773,7 @@ fn sin_tope_el_cierre_sin_supervisor_tambien_avisa_con_sigterm() {
     assert_codigo(&r, "no_evaluable", "caida");
     assert!(
         marca.exists(),
-        "sin tope, el cierre sin supervisor mató sin SIGTERM"
+        "without a cap, closing without a supervisor killed without SIGTERM"
     );
 }
 
@@ -1778,7 +1794,7 @@ fn con_la_carpeta_de_estado_por_un_enlace_el_montaje_tambien_se_desmonta() {
     assert_eq!(
         montajes_bajo(&real).len(),
         1,
-        "el trabajador no llegó a montar"
+        "the worker did not get to mount"
     );
     assert_codigo(&b.talos(&["cancelar", &id]), "no_evaluable", "cancelado");
     assert_eq!(

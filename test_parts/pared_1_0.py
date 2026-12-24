@@ -24,7 +24,7 @@ ALTO = 4.0
 
 FICHA = {
     "nombre": "pared_1_0",
-    "que_prueba": "Una pared de 1,0 mm de grueso: cabe en pocos perímetros.",
+    "que_prueba": "A wall 1.0 mm thick: only a few perimeters fit in it.",
     "cotas": {"grosor_pared_mm": GROSOR, "largo_pared_mm": LARGO, "alto_mm": ALTO},
     "caso": None,
 }

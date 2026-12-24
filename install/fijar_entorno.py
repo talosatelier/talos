@@ -57,7 +57,7 @@ def rueda(nombre: str, version: str, orden: dict) -> dict:
             if mejor is not None:
                 valen.append((mejor, f["filename"], f))
     if not valen:
-        sys.exit(f"{nombre} {version}: no hay rueda para CPython 3.10 en Linux x86_64 con glibc {GLIBC[0]}.{GLIBC[1]}")
+        sys.exit(f"{nombre} {version}: there is no wheel for CPython 3.10 on Linux x86_64 with glibc {GLIBC[0]}.{GLIBC[1]}")
     f = min(valen)[2]
     return {"nombre": nombre, "version": version, "fichero": f["filename"], "url": f["url"], "bytes": f["size"],
             "sha256": f["digests"]["sha256"]}
@@ -69,7 +69,7 @@ def fijadas(texto: str) -> list[tuple[str, str]]:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Fija las descargas de «talos preparar».")
+    p = argparse.ArgumentParser(description="Pins the downloads of «talos preparar».")
     p.add_argument("--ocupa-mb", type=int)
     a = p.parse_args()
     if a.ocupa_mb is None:
@@ -80,7 +80,7 @@ def main() -> None:
     d = {"formato": "talos-entorno/1", "glibc_min": list(GLIBC), "ocupa_bytes": a.ocupa_mb << 20, "python": PYTHON,
          "ruedas": ruedas}
     SALIDA.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{SALIDA}: Python {PYTHON['version']} y {len(ruedas)} ruedas, "
+    print(f"{SALIDA}: Python {PYTHON['version']} and {len(ruedas)} wheels, "
           f"{(PYTHON['bytes'] + sum(r['bytes'] for r in ruedas)) / 1e6:.0f} MB")
 
 

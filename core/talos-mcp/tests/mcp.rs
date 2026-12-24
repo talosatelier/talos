@@ -304,10 +304,10 @@ fn ejecutores_o_declaraciones_relativos_o_dentro_de_una_raiz_no_dejan_arrancar()
     )
     .unwrap();
     for (ruta, que) in [
-        (PathBuf::from("ejecutores.json"), "absoluta"),
-        (base.join("ejecutores.json"), "raíz permitida"),
-        (b.dir.join("enlace_a_dentro.json"), "raíz permitida"),
-        (base.join("enlace_a_fuera.json"), "raíz permitida"),
+        (PathBuf::from("ejecutores.json"), "absolute"),
+        (base.join("ejecutores.json"), "allowed root"),
+        (b.dir.join("enlace_a_dentro.json"), "allowed root"),
+        (base.join("enlace_a_fuera.json"), "allowed root"),
     ] {
         b.ejecutores = ruta.clone();
         let (codigo, v) = b.servidor_que_no_arranca();
@@ -333,8 +333,8 @@ fn ejecutores_o_declaraciones_relativos_o_dentro_de_una_raiz_no_dejan_arrancar()
     let dentro = base.join("decl");
     std::fs::create_dir_all(&dentro).unwrap();
     for (extra, que) in [
-        ("core/pruebas/ordenes".to_string(), "absoluta"),
-        (dentro.to_string_lossy().into_owned(), "raíz permitida"),
+        ("core/pruebas/ordenes".to_string(), "absolute"),
+        (dentro.to_string_lossy().into_owned(), "allowed root"),
     ] {
         b.env_extra = vec![("TALOS_ORDENES_EXTRA".into(), extra.clone())];
         let (codigo, v) = b.servidor_que_no_arranca();
@@ -668,7 +668,7 @@ fn carpeta_base_solo_vale_dentro_de_las_raices_del_servidor() {
             let raiz = raiz.canonicalize().unwrap();
             assert!(m.contains(raiz.to_str().unwrap()), "sin la raíz: {m}");
         }
-        assert!(!m.contains("resuelve"), "{m}");
+        assert!(!m.contains("resolves"), "{m}");
     };
     // Lo de fuera solo aparece si es lo que se pidió: el destino de un enlace no se dice.
     let sin_destino = |r: &Resultado| {
@@ -1097,7 +1097,7 @@ fn el_supervisor_sale_del_binario_que_corre_aunque_cambie_el_fichero_de_su_ruta(
     let registro =
         std::fs::read_to_string(b.carpeta_trabajo(id).join("registro.log")).unwrap_or_default();
     assert!(
-        !registro.contains("no arrancó la guardia"),
+        !registro.contains("the slot's guard did not start"),
         "la guardia no salió del binario que corre: {registro}"
     );
 }
@@ -1302,9 +1302,9 @@ fn una_carpeta_del_path_dentro_de_una_raiz_o_una_entrada_vacia_o_relativa_no_dej
             format!("{real}:{}", base.join("no-existe/bin").display()),
             base.join("no-existe/bin").display().to_string(),
         ),
-        (format!("::{real}"), "«»".to_string()),
-        (format!(".:{real}"), "«.»".to_string()),
-        (format!("bin:{real}"), "«bin»".to_string()),
+        (format!("::{real}"), "“”".to_string()),
+        (format!(".:{real}"), "“.”".to_string()),
+        (format!("bin:{real}"), "“bin”".to_string()),
     ] {
         let mut c = b.orden_mcp();
         c.env("PATH", &path);

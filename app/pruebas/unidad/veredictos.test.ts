@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { ponerIdioma } from '../../src/idioma/idioma.ts'
 import {
   duracionLlana,
   estadoDeFila,
@@ -18,6 +20,21 @@ test('cada veredicto del contrato tiene su palabra llana', () => {
   assert.equal(palabraDeVeredicto('falla'), 'falla')
   assert.equal(palabraDeVeredicto('no_evaluable'), 'no se pudo evaluar')
   assert.equal(palabraDeVeredicto('rechazado'), 'rechazada')
+})
+
+test('in English, the receipts and the app call the verdict `a_mirar` by the same name', () => {
+  const declared = (command: string) => JSON.parse(readFileSync(new URL(`../../../contracts/ordenes/${command}.json`, import.meta.url), 'utf8'))
+  ponerIdioma('en')
+  try {
+    const name = palabraDeVeredicto('a_mirar')
+    assert.ok(declared('aguanta').descripcion.includes(`“${name}” at best`), name)
+    for (const [command, code] of [['encaja', 'encaja_con_a_mirar'], ['aguanta', 'aguanta_sin_contrastar'], ['se_imprime', 'listo_con_a_mirar']] as const) {
+      const { frase } = declared(command).codigos.find((c: { codigo: string }) => c.codigo === code)
+      assert.ok(frase.includes(name), `${command}: ${frase}`)
+    }
+  } finally {
+    ponerIdioma('es')
+  }
 })
 
 // Con la forma real: todo resultado trae sus entradas, y «al día» es que todas lo están.

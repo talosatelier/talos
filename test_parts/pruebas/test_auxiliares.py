@@ -38,7 +38,8 @@ class Auxiliares(ConCarpeta):
                 self.assertIn(ruta, [*pet.get("piezas", []), *[pet.get(k) for k in ("proyecto", "reglas", "aceptados")]])
                 primero = next(i for i, c in casos.items() if ruta in [*c["peticion"].get("piezas", []), *[
                     c["peticion"].get(k) for k in ("proyecto", "reglas", "aceptados")]])
-                self.assertEqual(ficha["caso"], primero, "la ficha lleva el primer caso de la tabla que la nombra")
+                self.assertEqual(ficha["caso"], primero, "the datasheet carries the first case of the table that "
+                                                         "names it")
                 if nombre in SIN_BAMBU:
                     self.assertEqual([p.name for p in self.generar(nombre)], [Path(ruta).name])
 
@@ -59,7 +60,7 @@ class Auxiliares(ConCarpeta):
                 self.assertEqual(reglas, {**serie, **cambio})
 
     def test_las_incoherentes_no_pasan_y_las_relajadas_si(self):
-        with self.assertRaisesRegex(PR.ProcesoRoto, "no puede superar hueco_min"):
+        with self.assertRaisesRegex(PR.ProcesoRoto, "cannot exceed hueco_min"):
             PR.efectivas({}, self.generar("reglas_incoherentes")[0], None)
         reglas, _ = PR.efectivas({}, self.generar("reglas_hueco_min_relajado")[0], None)
         self.assertEqual(PR.valor(reglas, "hueco_min"), 0.35)
@@ -86,7 +87,7 @@ class Auxiliares(ConCarpeta):
                 self.assertEqual((res["probeta"], res["ficha"]), (nombre, json.loads(json.dumps(cargar(nombre).FICHA))))
 
     def test_aceptados_uno_sin_proyecto_es_error_llano(self):
-        with self.assertRaisesRegex(_malla.ErrorProbeta, "hace falta --proyecto"):
+        with self.assertRaisesRegex(_malla.ErrorProbeta, "--proyecto is required"):
             self.generar("aceptados_uno")
         r = subprocess.run([sys.executable, str(RAIZ / "test_parts" / "aceptados_uno.py"), "--salida", str(self.tmp)],
                            capture_output=True, text=True, timeout=120)
@@ -100,7 +101,7 @@ class Auxiliares(ConCarpeta):
         ruta = self.generar("proyecto_dos_objetos")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         self.assertIsInstance(ajustes_proyecto(ruta), dict)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> y 2 objetos"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "2 <item> and 2 objects"):
             ajustes_objeto_proyecto(ruta)
 
     def test_los_aceptados_a_medias_no_se_leen_y_son_la_mitad_de_un_fichero_que_si(self):
@@ -108,7 +109,7 @@ class Auxiliares(ConCarpeta):
 
         mod = cargar("aceptados_a_medias")
         ruta = self.generar("aceptados_a_medias")[0]
-        with self.assertRaisesRegex(PU.Error, "roto o a medias"):
+        with self.assertRaisesRegex(PU.Error, "damaged or incomplete"):
             PU.leer_aceptados(ruta, ruta.name)
         entero = self.tmp / "entero.json"
         entero.write_text(json.dumps(mod.ENTERO, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -119,7 +120,7 @@ class Auxiliares(ConCarpeta):
     def test_proyecto_dos_filamentos_sin_bambu_es_error_llano(self):
         env = {k: v for k, v in os.environ.items() if k != "BAMBU_APPIMAGE"}
         with mock.patch.dict(os.environ, env, clear=True):
-            with self.assertRaisesRegex(_malla.ErrorProbeta, "no se generó el proyecto de dos filamentos"):
+            with self.assertRaisesRegex(_malla.ErrorProbeta, "the two-filament project was not generated"):
                 self.generar("proyecto_dos_filamentos")
         salida = self.tmp / "vacia"
         salida.mkdir()
@@ -175,7 +176,7 @@ class Propuestos(ConCarpeta):
         ruta = self.generar("proyecto_escalado")[0]
         self.assertTrue(zipfile.is_zipfile(ruta))
         ajustes_objeto_proyecto(ruta)
-        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "el objeto del proyecto está escalado"):
+        with self.assertRaisesRegex(LE.ProyectoNoAdmitido, "the object of the project is scaled"):
             minimo_objeto_proyecto(ruta)
         # a escala 1 el mismo 3MF sí se admite: lo que se rechaza es la escala, no otra cosa del proyecto mínimo
         with mock.patch.object(mod, "ESCALA", 1):

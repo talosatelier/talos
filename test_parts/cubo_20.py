@@ -23,7 +23,7 @@ ALTO = 4.0
 
 FICHA = {
     "nombre": "cubo_20",
-    "que_prueba": "Un bloque macizo de referencia para laminar junto a otras test_parts.",
+    "que_prueba": "A solid reference block to slice next to other test parts.",
     "cotas": {"lado_mm": LADO, "alto_mm": ALTO},
     "caso": None,
 }

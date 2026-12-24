@@ -25,7 +25,7 @@ class LicenciasPython(unittest.TestCase):
             quiere |= suyas
         filas = FILA.findall((RAIZ / "docs" / "licencias-python.md").read_text(encoding="utf-8"))
         self.assertEqual(sorted(filas), sorted(quiere),
-                         "lee la licencia en el fichero de cada paquete (D-016) y pon su fila en docs/licencias-python.md")
+                         "read the licence in the file of each package (D-016) and add its row to docs/licencias-python.md")
 
 
 if __name__ == "__main__":

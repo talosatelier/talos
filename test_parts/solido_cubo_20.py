@@ -19,7 +19,7 @@ LADO = 20.0
 
 FICHA = {
     "nombre": "solido_cubo_20",
-    "que_prueba": "Un cubo de 20 mm en STEP: 8 000 mm³ con el centro de masas en su centro.",
+    "que_prueba": "A 20 mm cube in STEP: 8,000 mm³ with the centre of mass at its centre.",
     "cotas": {"lado_mm": LADO, "volumen_mm3": LADO ** 3, "centro_mm": [0.0, 0.0, LADO / 2], "solidos": 1},
     "caso": "cubo-sin-laminar",
 }

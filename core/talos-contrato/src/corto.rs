@@ -23,8 +23,8 @@ const COMUN: [&str; 3] = ["contexto", "entradas", "herramientas"];
 /// Un valor igual a uno de estos dentro de una parte la deja en el corto.
 const NO_ES_PASA: [&str; 4] = ["a_mirar", "falla", "no_evaluable", "rechazado"];
 pub const COMO_PEDIR: &str =
-    "Cada nombre de al_detalle es una parte del recibo entero que aquí no está entera. Por MCP: estado con este \
-     id_trabajo y «detalle» con esos nombres (uno o varios), o «todo».";
+    "Each name in al_detalle is a part of the whole receipt that is not whole here. Through MCP: estado with this \
+     id_trabajo and `detalle` with those names (one or several), or `todo`.";
 
 /// El `corto` de una declaración. Las rutas van con puntos, dentro de `datos`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -102,7 +102,7 @@ impl Recorte {
                 || obligatorios.is_some_and(|o| o.iter().any(|x| x == argumento))
             {
                 return Err(format!(
-                    "corto: «{argumento}» de vara no es un argumento opcional de la orden"
+                    "corto: `{argumento}` in vara is not an optional argument of the command"
                 ));
             }
         }
@@ -116,18 +116,18 @@ impl Recorte {
             let campo = ruta.split('.').next().unwrap_or_default();
             if datos["properties"].get(campo).is_none() {
                 return Err(format!(
-                    "corto: «{ruta}» no empieza por un campo declarado en datos"
+                    "corto: `{ruta}` does not start with a field declared in datos"
                 ));
             }
         }
         for (ruta, f) in &self.filas {
             for c in &f.pasa_si {
                 if c.esquema.is_none() && c.al_menos.is_empty() {
-                    return Err(format!("corto: una condición de «{ruta}» no pide nada"));
+                    return Err(format!("corto: a condition of `{ruta}` asks for nothing"));
                 }
                 if let Some(e) = &c.esquema {
                     jsonschema::validator_for(e).map_err(|e| {
-                        format!("corto: un esquema de «{ruta}» no es un esquema JSON válido: {e}")
+                        format!("corto: a schema of `{ruta}` is not a valid JSON schema: {e}")
                     })?;
                 }
             }
@@ -251,16 +251,16 @@ fn sin_las_que_pasan(
     let Some(lista) = m[campo].as_array() else {
         return;
     };
-    let condiciones: Vec<_> =
-        f.pasa_si
-            .iter()
-            .map(|c| {
-                let esquema = c.esquema.as_ref().map(|e| {
-                    jsonschema::validator_for(e).expect("se comprobó al leer la declaración")
-                });
-                (esquema, &c.al_menos)
-            })
-            .collect();
+    let condiciones: Vec<_> = f
+        .pasa_si
+        .iter()
+        .map(|c| {
+            let esquema = c.esquema.as_ref().map(|e| {
+                jsonschema::validator_for(e).expect("it was checked when the declaration was read")
+            });
+            (esquema, &c.al_menos)
+        })
+        .collect();
     let pasa = |fila: &Value| {
         !lleva_algo_que_mirar(fila)
             && condiciones.iter().any(|(esquema, al_menos)| {
@@ -290,7 +290,7 @@ fn sin_las_que_pasan(
             .min_by(|a, b| {
                 numero(a)
                     .partial_cmp(&numero(b))
-                    .expect("un JSON no lleva NaN")
+                    .expect("a JSON carries no NaN")
             });
         if let Some(fila) = justa {
             corta["mas_justa"] = dejar(fila, &j.deja);
@@ -449,14 +449,14 @@ fn parte(recibo: &Value, ruta: &str) -> Result<Value, String> {
                 .ok_or_else(|| m.keys().cloned().collect::<Vec<_>>().join(", ")),
             Value::Array(l) => de_la_lista(l, trozo).ok_or_else(|| {
                 format!(
-                    "{} elementos: uno por su posición, desde 0, o un tramo («0-39»)",
+                    "{} items: one by its position, from 0, or a range (`0-39`)",
                     l.len()
                 )
             }),
-            _ => Err("nada más dentro".into()),
+            _ => Err("nothing further inside".into()),
         };
         v = siguiente.map_err(|hay| {
-            format!("«{ruta}» no es una parte de este recibo: «{trozo}» no está. Ahí hay: {hay}.")
+            format!("`{ruta}` is not a part of this receipt: `{trozo}` is not there. What is there: {hay}.")
         })?;
     }
     Ok(v)
@@ -744,25 +744,25 @@ mod pruebas {
     #[test]
     fn una_declaracion_con_un_corto_que_no_vale_no_se_lee() {
         for (corto, dice) in [
-            (json!({ "al_detalle": ["cmo.x"] }), "«cmo.x»"),
+            (json!({ "al_detalle": ["cmo.x"] }), "`cmo.x`"),
             (
                 json!({ "filas": { "filas": { "pasa_si": [{ "esquema": { "type": 3 } }], "porque": "p" } } }),
-                "no es un esquema JSON válido",
+                "is not a valid JSON schema",
             ),
             (
                 json!({ "filas": { "filas": { "pasa_si": [{}], "porque": "p" } } }),
                 "orden.schema.json",
             ),
             (json!({ "quedan": ["como"] }), "orden.schema.json"),
-            (json!({ "vara": { "mnimo": { "de_serie": 1 } } }), "«mnimo»"),
+            (json!({ "vara": { "mnimo": { "de_serie": 1 } } }), "`mnimo`"),
             (
                 json!({ "vara": { "tabla": { "de_serie": "x", "en": "tbla" } } }),
-                "«tbla»",
+                "`tbla`",
             ),
             // Un argumento obligatorio es lo que se comprueba, no con qué vara.
             (
                 json!({ "vara": { "pieza": { "de_serie": "x" } } }),
-                "«pieza»",
+                "`pieza`",
             ),
         ] {
             let mut d = serde_json::to_value(&orden(json!({})).declaracion).unwrap();
@@ -788,9 +788,9 @@ mod pruebas {
         for (p, dice) in [
             ("datos.fils", "filas"),
             ("nada", "umbrales"),
-            ("datos.filas.3", "3 elementos"),
-            ("datos.filas.2-1", "3 elementos"),
-            ("datos.filas.0.id.x", "nada más dentro"),
+            ("datos.filas.3", "3 items"),
+            ("datos.filas.2-1", "3 items"),
+            ("datos.filas.0.id.x", "nothing further inside"),
             ("", "datos"),
         ] {
             let e = pedir(p).unwrap_err();

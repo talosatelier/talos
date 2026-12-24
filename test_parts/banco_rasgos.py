@@ -32,7 +32,7 @@ MUESCA = (0.01, 0.1)        # ancho, hondo
 
 FICHA = {
     "nombre": "banco_rasgos",
-    "que_prueba": "Paredes, huecos, pasadores, cono, puente, voladizo, cuña y una muesca de ruido, cada uno en su STL.",
+    "que_prueba": "Walls, gaps, pins, cone, bridge, overhang, wedge and a noise notch, each in its own STL.",
     "cotas": {"grosor_paredes_mm": [0.6, 1.0, 2.0], "ancho_huecos_mm": [0.1, 0.2, 0.6],
               "diametro_pasadores_mm": [0.3, 1.2], "semiangulo_cono_grados": ANGULO_CONO, "luz_puente_mm": 20.0,
               "voladizo_mm": 10.0, "muesca_mm": list(MUESCA), "alto_mm": ALTO_PARED},

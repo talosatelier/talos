@@ -20,7 +20,7 @@ else:
 
 FICHA = {
     "nombre": "solido_malla_laminado",
-    "que_prueba": "Una pieza en STL con el recibo del laminado de verdad de ese mismo STL.",
+    "que_prueba": "A part in STL with the receipt of really slicing that same STL.",
     "cotas": {"caja_mm": [30.0, 20.0, 10.0], "agujero_d_mm": 6.0,
               "volumen_mm3": round(S.volumen_caja_agujero(), 6)},
     "caso": "malla-stl-con-laminado",

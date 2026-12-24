@@ -19,7 +19,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_placa_con_agujero",
-    "que_prueba": "La placa no aguanta en el borde del agujero: la sección neta da 2,45 MPa y el agujero la sube 2,24 veces.",
+    "que_prueba": "The plate does not hold at the edge of the hole: the net section gives 2.45 MPa and the hole "
+                  "raises it 2.24 times.",
     "cotas": {"placa_mm": [20.0, 80.0, 3.0], "agujero_d_mm": 8.0, "masa_g": 9000.0},
     "caso": "placa-con-agujero",
 }

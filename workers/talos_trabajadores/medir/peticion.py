@@ -30,18 +30,17 @@ def leer(trabajo: dict, carpeta_base) -> Peticion:
     por_papel, umbrales, parametros = entradas_por_papel(trabajo, carpeta_base, ORDEN, PAPELES)
     desconocidos = sorted(set(parametros) - set(PARAMETROS))
     if desconocidos:
-        raise PeticionMal(f"parámetros desconocidos: {', '.join(desconocidos)} (la orden admite "
-                          f"{', '.join(PARAMETROS)})")
+        raise PeticionMal(f"unknown parameters: {', '.join(desconocidos)} (the command takes {', '.join(PARAMETROS)})")
     tol = parametros.get("tolerancia_malla_mm")
     if tol is not None and (isinstance(tol, bool) or not isinstance(tol, (int, float)) or not math.isfinite(tol)
                             or tol <= 0):
-        raise PeticionMal(f"«tolerancia_malla_mm» tiene que ser un número > 0 (llegó {tol!r:.40})")
+        raise PeticionMal(f"`tolerancia_malla_mm` has to be a number > 0 (got {tol!r:.40})")
     if umbrales:
-        raise PeticionMal("la petición trae umbrales (" + ", ".join(sorted(umbrales)) + "); esta orden no los "
-                          "admite: la tolerancia de la malla va en el parámetro tolerancia_malla_mm")
+        raise PeticionMal("the request has umbrales (" + ", ".join(sorted(umbrales)) + "); this command does not "
+                          "take them: the mesh tolerance goes in the parameter tolerancia_malla_mm")
     if tol is not None and por_papel["solido"][0].ruta.lower().endswith(".stl"):
-        raise PeticionMal("con una pieza en STL la malla es la propia pieza: «tolerancia_malla_mm» no se usa "
-                          "(quitarla de la petición)")
+        raise PeticionMal("with a part given as an STL the mesh is the part itself: `tolerancia_malla_mm` is not "
+                          "used (remove it from the request)")
     return Peticion(solido=por_papel["solido"][0], malla=(por_papel["malla"] or [None])[0],
                     impresion=(por_papel["impresion"] or [None])[0],
                     tolerancia=None if tol is None else float(tol))

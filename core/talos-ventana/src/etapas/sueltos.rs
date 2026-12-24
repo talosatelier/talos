@@ -29,16 +29,16 @@ fn formato(v: &Value) -> Option<&str> {
 fn formato_malo(v: &Value) -> Option<String> {
     match formato(v) {
         Some(FORMATO_CONJUNTO) => None,
-        Some(f) if f.starts_with("talos-conjunto/") => {
-            Some(format!("su formato es «{f}» y se lee {FORMATO_CONJUNTO}"))
-        }
+        Some(f) if f.starts_with("talos-conjunto/") => Some(format!(
+            "its format is “{f}” and the one read is {FORMATO_CONJUNTO}"
+        )),
         // Otro formato de TALOS (una ficha, unas cargas) dice lo que es.
         Some(f) if f.starts_with("talos-") => None,
         _ => {
             let otros = ["juntas", "uniones", "componentes", "montaje"];
             let lo_parece = !lista(v, "piezas").is_empty()
                 && otros.iter().any(|k| v.get(k).is_some_and(Value::is_array));
-            lo_parece.then(|| format!("no lleva «formato»: \"{FORMATO_CONJUNTO}\""))
+            lo_parece.then(|| format!("it does not have `formato`: \"{FORMATO_CONJUNTO}\""))
         }
     }
 }
@@ -84,14 +84,14 @@ pub fn avisos(p: &Proyecto) -> Vec<Value> {
         };
         let porque = match formato_malo(&v) {
             None if formato(&v) == Some(FORMATO_CONJUNTO) && !nombre.ends_with(".json") => {
-                "su extensión tiene que ser «.json», en minúsculas".to_string()
+                "its extension has to be `.json`, in lower case".to_string()
             }
             None => continue,
             Some(porque) => porque,
         };
         avisos.push(motivo(
             "conjunto_que_no_cuenta",
-            format!("{nombre} parece un conjunto y no cuenta: {porque}."),
+            format!("{nombre} looks like an assembly and does not count: {porque}."),
         ));
     }
     let (mut vistos, mut quedan) = (Vec::new(), ENTRADAS_MAX);
@@ -100,7 +100,7 @@ pub fn avisos(p: &Proyecto) -> Vec<Value> {
         avisos.push(motivo(
             "conjunto_que_no_cuenta",
             format!(
-                "Solo cuentan los conjuntos de la raíz del proyecto, y hay otros en subcarpetas: {}.",
+                "Only the assemblies at the project root count, and there are others in subfolders: {}.",
                 juntos(&vistos)
             ),
         ));

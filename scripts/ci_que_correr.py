@@ -90,7 +90,7 @@ def cambiados(base):
 def main(argv):
     ficheros = cambiados(argv[1] if len(argv) > 1 else "")
     if ficheros is None:
-        print("No sé qué ha cambiado: corre todo.", file=sys.stderr)
+        print("Cannot tell what has changed: everything runs.", file=sys.stderr)
     hacen_falta = decidir(ficheros or [])
     for t in TRABAJOS:
         print(f"{t}={'si' if t in hacen_falta else 'no'}")

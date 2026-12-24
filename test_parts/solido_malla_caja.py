@@ -18,7 +18,7 @@ else:
 
 FICHA = {
     "nombre": "solido_malla_caja",
-    "que_prueba": "Una pieza en STL: se mide el poliedro sin pasar por OCCT.",
+    "que_prueba": "A part in STL: the polyhedron is measured without going through OCCT.",
     "cotas": {"caja_mm": [30.0, 20.0, 10.0], "agujero_d_mm": 6.0,
               "lados_agujero": 64, "volumen_mm3": round(S.volumen_caja_agujero(), 6)},
     "caso": "malla-stl-sin-laminar",

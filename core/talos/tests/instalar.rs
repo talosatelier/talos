@@ -191,7 +191,7 @@ fn sin_permiso_dice_cuanto_es_y_no_hace_nada() {
     assert_eq!(s.status.code(), Some(2));
     let t = errores(&s);
     assert!(
-        t.contains("Se bajan:") && t.contains("Ocupan:") && t.contains("--si"),
+        t.contains("Download:") && t.contains("On disk:") && t.contains("--si"),
         "{t}"
     );
     assert!(!b.datos().exists());
@@ -282,7 +282,7 @@ fn cortado_a_medias_no_parece_listo_y_se_retoma() {
     b.preparar();
     let pedido = std::fs::read_to_string(b.dir.join("llamadas")).unwrap();
     let bajadas: Vec<&str> = pedido.lines().filter(|l| !l.contains("--head")).collect();
-    assert_eq!(bajadas.len(), 1, "solo lo que faltaba: {pedido}");
+    assert_eq!(bajadas.len(), 1, "only what was missing: {pedido}");
     assert_eq!(b.cosa("preparado")["como"], "bien");
 }
 
@@ -296,7 +296,7 @@ fn un_paquete_nuevo_con_lo_viejo_preparado_se_nota_y_se_pone_al_dia_sin_red() {
     assert!(c["texto"].as_str().unwrap().contains("1.0"), "{c}");
     let s = b.talos(&["medir", "x.json"]);
     assert_eq!(s.status.code(), Some(3));
-    assert!(String::from_utf8_lossy(&s.stdout).contains("no es el que se prepar"));
+    assert!(String::from_utf8_lossy(&s.stdout).contains("is not the one that was set up"));
 
     escribir(&b.dir.join("sin_red"), "", 0o644);
     b.preparar();
@@ -304,7 +304,7 @@ fn un_paquete_nuevo_con_lo_viejo_preparado_se_nota_y_se_pone_al_dia_sin_red() {
     let programas = std::fs::read_dir(b.datos().join("programa"))
         .unwrap()
         .count();
-    assert_eq!(programas, 1, "el viejo se borra");
+    assert_eq!(programas, 1, "the old one is deleted");
 }
 
 #[test]

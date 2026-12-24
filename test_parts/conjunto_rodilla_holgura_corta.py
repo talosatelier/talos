@@ -20,7 +20,7 @@ RODILLA = R.replace(R.SERIE, muslo_grosor=2.8)
 
 FICHA = {
     "nombre": "conjunto_rodilla_holgura_corta",
-    "que_prueba": "La holgura declarada entre muslo y tibia mide 0,2 mm, menos que su mínimo de 0,5.",
+    "que_prueba": "The clearance declared between thigh and tibia measures 0.2 mm, less than its minimum of 0.5.",
     "cotas": {**R.cotas(RODILLA)},
     "caso": "rodilla-holgura-corta",
 }

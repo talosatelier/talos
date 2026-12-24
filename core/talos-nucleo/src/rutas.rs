@@ -15,10 +15,10 @@ pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf,
             return Ok(ruta);
         }
         return Err(format!(
-            "TALOS_ESTADO=«{}» es una ruta relativa: cada carpeta desde la que se lanzara tendría su propia cola y \
-             sus propios turnos. Pon una ruta absoluta fuera de la carpeta del proyecto (por ejemplo \
-             TALOS_ESTADO=\"$HOME/.local/state/talos\"; dentro, el servidor MCP no arranca) o quita la variable para \
-             usar $XDG_STATE_HOME/talos o ~/.local/state/talos.",
+            "TALOS_ESTADO=“{}” is a relative path: each folder it was launched from would have its own queue and its \
+             own slots. Set an absolute path outside the project folder (for example \
+             TALOS_ESTADO=\"$HOME/.local/state/talos\"; inside it, the MCP server does not start) or unset the \
+             variable to use $XDG_STATE_HOME/talos or ~/.local/state/talos.",
             ruta.display()
         ));
     }
@@ -29,8 +29,8 @@ pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf,
         return Ok(casa.join(".local/state/talos"));
     }
     Err(
-        "No hay carpeta de estado: faltan TALOS_ESTADO, XDG_STATE_HOME y HOME (o no son absolutas). Pon \
-         TALOS_ESTADO con la ruta absoluta de una carpeta donde guardar los trabajos."
+        "There is no state folder: TALOS_ESTADO, XDG_STATE_HOME and HOME are missing (or are not absolute). Set \
+         TALOS_ESTADO to the absolute path of a folder to keep the jobs in."
             .into(),
     )
 }
@@ -39,11 +39,11 @@ pub fn carpeta_estado(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf,
 /// raro. `escribir`: además, que se pueda escribir en ella (para `lanzar`; `estado` solo lee).
 pub fn problema_carpeta_estado(raiz: &Path, escribir: bool) -> Option<String> {
     let r = raiz.display();
-    let otra = "o elige otra con TALOS_ESTADO (ruta absoluta)";
+    let otra = "or choose another one with TALOS_ESTADO (absolute path)";
     match std::fs::symlink_metadata(raiz) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => Some(format!(
-            "La carpeta de estado {r} no se puede mirar ({e}): revisa los permisos de las carpetas que la contienen \
+            "The state folder {r} cannot be checked ({e}): review the permissions of the folders that contain it \
              {otra}."
         )),
         Ok(m) if m.file_type().is_symlink() && std::fs::metadata(raiz).is_err() => {
@@ -51,16 +51,16 @@ pub fn problema_carpeta_estado(raiz: &Path, escribir: bool) -> Option<String> {
                 .map(|d| d.display().to_string())
                 .unwrap_or_default();
             Some(format!(
-                "La carpeta de estado {r} es un enlace simbólico roto (apunta a «{destino}», que no existe): crea la \
-                 carpeta a la que apunta, borra el enlace para que TALOS la cree, {otra}."
+                "The state folder {r} is a broken symbolic link (it points to “{destino}”, which does not exist): \
+                 create the folder it points to, delete the link so that TALOS creates it, {otra}."
             ))
         }
         Ok(_) if !raiz.is_dir() => Some(format!(
-            "La carpeta de estado {r} existe pero es un fichero, no una carpeta: muévelo o bórralo para que TALOS \
-             cree ahí la carpeta, {otra}."
+            "The state folder {r} exists but is a file, not a folder: move it or delete it so that TALOS creates the \
+             folder there, {otra}."
         )),
         Ok(_) if escribir && !se_puede_escribir(raiz) => Some(format!(
-            "No tienes permiso de escritura en la carpeta de estado {r}: dale permiso (chmod u+rwx), {otra}."
+            "You do not have write permission on the state folder {r}: give it permission (chmod u+rwx), {otra}."
         )),
         Ok(_) => None,
     }
@@ -185,7 +185,7 @@ mod pruebas {
     fn talos_estado_relativa_es_un_error_que_dice_que_poner() {
         for relativa in ["est", "./est", "../est", "~/est"] {
             let e = carpeta_estado(con(&[("TALOS_ESTADO", relativa), ("HOME", "/h")])).unwrap_err();
-            assert!(e.contains(relativa) && e.contains("ruta absoluta"), "{e}");
+            assert!(e.contains(relativa) && e.contains("absolute path"), "{e}");
             // R1: el ejemplo no puede llevarla dentro del proyecto (la raíz de serie del servidor MCP).
             assert!(!e.contains("$PWD"), "{e}");
         }

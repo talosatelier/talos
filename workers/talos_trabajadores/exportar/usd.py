@@ -36,18 +36,18 @@ from . import mallas
 from .mjcf import COLORES
 from .robot import Cuerpo, Forma, Robot, giro_entre
 
-COMENTARIO = ("Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). El conjunto, "
-              "girado para que la gravedad vaya hacia -Z. No lleva ni el paso de tiempo ni el integrador: el paso, en "
-              "exportado.json («paso»); en Newton, SolverMuJoCo(model, integrator=\"rk4\"): con el de serie, una pata soltada "
-              "ganó energía ella sola, hasta 21 veces la que tenía.")
+COMENTARIO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does "
+              "not cover). The assembly, turned so that gravity points to -Z. It carries neither the time step nor the "
+              "integrator: the step is in exportado.json (`paso`); in Newton, SolverMuJoCo(model, integrator=\"rk4\"): "
+              "with the default one, a leg that was let go gained energy by itself, up to 21 times what it had.")
 # con todos los motores medidos (`actuador.dinamica` en su ficha), el integrador da igual
-COMENTARIO_MEDIDO = ("Exportado por TALOS: una demostración, no una prueba (exportado.json dice qué supone y qué no cubre). El "
-                     "conjunto, girado para que la gravedad vaya hacia -Z. No lleva el paso de tiempo: en exportado.json («paso»). "
-                     "Cada junta lleva la inercia, el rozamiento y la amortiguación de su motor (exportado.json, «motores»), para "
-                     "Newton y para PhysX: un simulador que ponga los suyos encima no tiene que sumarlos.")
+COMENTARIO_MEDIDO = ("Exported by TALOS: a demonstration, not a check (exportado.json says what it assumes and what it does not "
+                     "cover). The assembly, turned so that gravity points to -Z. It does not carry the time step: it is in "
+                     "exportado.json (`paso`). Each joint carries the inertia, the friction and the damping of its motor "
+                     "(exportado.json, `motores`), for Newton and for PhysX: a simulator that puts its own on top must not add them.")
 # with only some of them measured, the first comment and this
-SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; exportado.json, «motores»): a simulator that "
-                 "puts its own on those must not add them.")
+SOME_MEASURED = (" Only some joints carry the numbers of their motor (inertia, friction and damping; "
+                 "exportado.json, `motores`): a simulator that puts its own on those must not add them.")
 
 
 HUECO = "newton:contactGap"        # m: a qué distancia da Newton dos formas por tocándose, sin que se empujen aún

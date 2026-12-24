@@ -24,7 +24,7 @@ class Entorno(unittest.TestCase):
         fijadas = re.findall(r"^([a-z0-9][a-z0-9.-]*)==(\S+)$", lock, re.MULTILINE)
         self.assertGreater(len(fijadas), 50)
         self.assertEqual([(r["nombre"], r["version"]) for r in ENTORNO["ruedas"]], fijadas,
-                         "corre install/fijar_entorno.py")
+                         "run install/fijar_entorno.py")
 
     def test_cada_descarga_es_por_https_y_de_un_sitio_conocido(self):
         for d in [ENTORNO["python"], *ENTORNO["ruedas"]]:

@@ -88,9 +88,9 @@ class RepoTemporal(unittest.TestCase):
     def assert_hallazgo(self, r, fichero, decision):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         lineas = [l for l in r.stdout.splitlines() if fichero in l]
-        self.assertTrue(lineas, f"no nombra {fichero!r}:\n{r.stdout}")
+        self.assertTrue(lineas, f"it does not name {fichero!r}:\n{r.stdout}")
         self.assertTrue(any(decision in l for l in lineas),
-                        f"no cita {decision} junto a {fichero!r}:\n{r.stdout}")
+                        f"it does not cite {decision} next to {fichero!r}:\n{r.stdout}")
 
 
 class RepoLimpio(RepoTemporal):
@@ -105,7 +105,7 @@ class RepoLimpio(RepoTemporal):
         self.registrar("docs/notas.md")
         r = self.correr()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Lista privada: sin configurar", r.stdout)
+        self.assertIn("Private list: not set up", r.stdout)
         r, datos = self.correr_json()
         self.assertIsNone(datos["lista_privada"])
 
@@ -171,8 +171,8 @@ class ListaPrivada(RepoTemporal):
 
     def sin_el_termino(self, r):
         salida = (r.stdout + r.stderr).lower()
-        self.assertNotIn("zarzaparrilla", salida, "la salida escribe el término de la lista")
-        self.assertNotIn("pepa", salida, "la salida escribe el término de la lista")
+        self.assertNotIn("zarzaparrilla", salida, "the output writes the term of the list")
+        self.assertNotIn("pepa", salida, "the output writes the term of the list")
 
     def test_un_termino_en_el_texto_de_cada_extension_falla_sin_escribir_el_termino(self):
         entorno = self.con_lista()
@@ -183,8 +183,8 @@ class ListaPrivada(RepoTemporal):
                 self.registrar(ruta)
                 r = self.correr(entorno=entorno)
                 self.assert_hallazgo(r, ruta, "D-003")
-                self.assertIn("línea 3 de la lista privada", r.stdout)
-                self.assertIn("primera vez en la línea 2", r.stdout)
+                self.assertIn("line 3 of the private list", r.stdout)
+                self.assertIn("first time on line 2", r.stdout)
                 self.sin_el_termino(r)
                 self.git("rm", "-q", "--", ruta)
                 self.git("commit", "-q", "--no-verify", "-m", "quita")
@@ -195,7 +195,7 @@ class ListaPrivada(RepoTemporal):
         self.registrar(ruta)
         r = self.correr(entorno=self.con_lista())
         self.assert_hallazgo(r, "bancos/mi *** v2/medidas.txt", "D-004")
-        self.assertIn("la ruta contiene el término de la línea 3", r.stdout)
+        self.assertIn("the path contains the term on line 3", r.stdout)
         self.sin_el_termino(r)
         r = self.correr("--json", entorno=self.con_lista())
         self.sin_el_termino(r)
@@ -207,12 +207,12 @@ class ListaPrivada(RepoTemporal):
         self.registrar("docs/a.md")
         r = self.correr(entorno=entorno)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Lista privada: 2 término(s)", r.stdout)
+        self.assertIn("Private list: 2 term(s)", r.stdout)
         self.escribir("docs/a.md", "dijo PEPA ayer\n")
         self.registrar("docs/a.md")
         r = self.correr(entorno=entorno)
         self.assert_hallazgo(r, "docs/a.md", "D-003")
-        self.assertIn("línea 4 de la lista privada", r.stdout)
+        self.assertIn("line 4 of the private list", r.stdout)
         self.sin_el_termino(r)
 
     def test_lista_ilegible_vacia_o_mal_escrita_sale_con_2_sin_escribirla(self):
@@ -305,7 +305,7 @@ class RutasPersonales(RepoTemporal):
                 r = self.correr(entorno=entorno)
                 if esperado == 1:
                     self.assert_hallazgo(r, ruta, "D-020")
-                    self.assertIn("en la línea 2", r.stdout)
+                    self.assertIn("on line 2", r.stdout)
                 else:
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 self.git("rm", "-q", "--", ruta)
@@ -401,7 +401,7 @@ class FuentesDeFicheros(RepoTemporal):
         self.registrar()
         self.escribir("test_parts/nueva.stl", "solid\n")
         self.git("add", "--", "test_parts/nueva.stl")
-        self.assertEqual(self.correr().returncode, 0, "sin la opción mira lo registrado en HEAD")
+        self.assertEqual(self.correr().returncode, 0, "without the option it checks what is in HEAD")
         self.assert_hallazgo(self.correr("--indice"), "test_parts/nueva.stl", "D-004")
 
     def test_fichero_borrado_del_arbol_pero_aun_registrado_sigue_contando(self):

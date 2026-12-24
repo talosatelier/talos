@@ -25,7 +25,7 @@ CONJUNTO, CARGAS, RECIBO = "talos-conjunto/1", "talos-cargas/1", "talos-recibo/1
 TOPE_JSON = 16 << 20               # bytes: un recibo o un conjunto mayor no se lee
 FICHEROS_MAX = 2000                # los *.json que se miran buscando las cargas
 # Cómo se llama cada prueba en la ventana (app/src/dominio/pruebas.ts)
-ROTULO = {"se_imprime": "Se imprime", "medir": "Medidas y masa", "simula": "Se sostiene", "aguanta": "Aguanta"}
+ROTULO = {"se_imprime": "Prints", "medir": "Size and mass", "simula": "Stands", "aguanta": "Holds"}
 
 
 @dataclass
@@ -57,7 +57,7 @@ class Carpeta:
     def __init__(self, raiz: Path):
         self.raiz = Path(raiz)
         if not self.raiz.is_dir():
-            raise PeticionMala("proyecto_no_existe", "No existe la carpeta del proyecto.")
+            raise PeticionMala("proyecto_no_existe", "The project folder does not exist.")
         self._huellas: dict = {}
 
     def camino(self, ruta) -> Path | None:
@@ -129,11 +129,11 @@ def entradas(recibo: dict, papel: str | None = None) -> list:
 def leer_conjunto(carpeta: Carpeta, ident: str) -> tuple:
     """(ruta, conjunto) del conjunto `ident` (el nombre de su fichero en la raíz, sin `.json`)."""
     if not isinstance(ident, str) or not ID.fullmatch(ident):
-        raise PeticionMala("conjunto_no_existe", "Ese conjunto no está en el proyecto.")
+        raise PeticionMala("conjunto_no_existe", "That assembly is not in the project.")
     ruta = f"{ident}.json"
     c = carpeta.json(ruta)
     if c is None or c.get("formato") != CONJUNTO:
-        raise PeticionMala("conjunto_no_existe", f"El conjunto {ident} no está en el proyecto.")
+        raise PeticionMala("conjunto_no_existe", f"The assembly {ident} is not in the project.")
     return ruta, c
 
 
@@ -147,9 +147,9 @@ def reunir(raiz: Path, conjunto: str, pieza: str | None) -> Datos:
     ruta, c = leer_conjunto(carpeta, conjunto)
     ids = [p.get("id") for p in c.get("piezas", []) if isinstance(p, dict)] if isinstance(c.get("piezas"), list) else []
     if pieza is None:
-        raise PeticionMala("falta_pieza", "Elige una pieza: las tensiones se calculan de una en una.")
+        raise PeticionMala("falta_pieza", "Choose a part: stresses are calculated one part at a time.")
     if pieza not in ids:
-        raise PeticionMala("pieza_no_existe", f"La pieza {pieza} no está en ese conjunto.")
+        raise PeticionMala("pieza_no_existe", f"The part {pieza} is not in that assembly.")
     recibos = carpeta.recibos()
     simula = _simula(carpeta, recibos, ruta)
     d = Datos(Path(raiz), conjunto, c)
@@ -161,7 +161,7 @@ def reunir(raiz: Path, conjunto: str, pieza: str | None) -> Datos:
         vistas.add((papel, K.normal(r)))
         h = carpeta.huella(r)
         if h is None:
-            raise Fallo("falta_fichero", f"Falta un fichero del proyecto: {r}.")
+            raise Fallo("falta_fichero", f"A file of the project is missing: {r}.")
         d.entradas.append(Entrada(papel, r, *h))
     for e in entradas(simula[1]):
         if e.get("papel") in ("conjunto", "solido", "ficha", "medida"):
@@ -176,22 +176,22 @@ def reunir(raiz: Path, conjunto: str, pieza: str | None) -> Datos:
     return d
 
 
-def _simula(carpeta: Carpeta, recibos: list, ruta_conjunto: str, para: str = "de ahí salen las fuerzas") -> tuple:
+def _simula(carpeta: Carpeta, recibos: list, ruta_conjunto: str, para: str = "the forces come from it") -> tuple:
     """(ruta, recibo) de la última `simula` de este conjunto con cargas y con todo como hoy. `para`: lo que se dice que sale
     de ella si falta."""
     suyos = [(r, x) for r, x in recibos if x.get("orden") == "simula"
              and any(_igual(e.get("ruta"), ruta_conjunto) for e in entradas(x, "conjunto"))
              and isinstance(x["datos"].get("cargas"), dict)]
     if not suyos:
-        raise Fallo("faltan_cargas", f"Primero pasa «{ROTULO['simula']}»: {para}.")
+        raise Fallo("faltan_cargas", f"First run “{ROTULO['simula']}”: {para}.")
     viejas = None
     for r, x in suyos:
         cambiadas = carpeta.cambiadas(x)
         if not cambiadas:
             return r, x
         viejas = viejas or cambiadas
-    otras = f" y {len(viejas) - 1} más" if len(viejas) > 1 else ""
-    raise Fallo("cargas_viejas", f"Ha cambiado {viejas[0]}{otras}: pasa otra vez «{ROTULO['simula']}» antes.")
+    otras = f" and {len(viejas) - 1} more" if len(viejas) > 1 else ""
+    raise Fallo("cargas_viejas", f"{viejas[0]}{otras} changed: run “{ROTULO['simula']}” again first.")
 
 
 def _impresion(carpeta: Carpeta, recibos: list, ruta_medida: str) -> str:
@@ -201,15 +201,15 @@ def _impresion(carpeta: Carpeta, recibos: list, ruta_medida: str) -> str:
     de, solido = entradas(medida, "impresion"), entradas(medida, "solido")
     que = solido[0].get("ruta") if solido else ruta_medida
     if len(de) != 1 or len(solido) != 1:
-        raise Fallo("falta_impresion", f"Primero pasa «{ROTULO['se_imprime']}» y «{ROTULO['medir']}» de {que}: de ahí "
-                                       "sale el material.")
+        raise Fallo("falta_impresion", f"First run “{ROTULO['se_imprime']}” and “{ROTULO['medir']}” for {que}: the "
+                                       "material comes from them.")
     for r in [de[0].get("ruta")] + [r for r, x in recibos if x.get("orden") == "se_imprime"]:
         if (carpeta.huella(r) or (None,))[0] == de[0].get("sha256"):
             pieza = entradas(carpeta.json(r) or {}, "pieza")
             if [e.get("sha256") for e in pieza] == [solido[0].get("sha256")]:
                 return r
-    raise Fallo("impresion_vieja", f"La impresión de {que} no es de hoy: pasa otra vez «{ROTULO['se_imprime']}» y "
-                                   f"«{ROTULO['medir']}».")
+    raise Fallo("impresion_vieja", f"The print of {que} is out of date: run “{ROTULO['se_imprime']}” and "
+                                   f"“{ROTULO['medir']}” again.")
 
 
 def _cargas(carpeta: Carpeta, recibos: list, simula: tuple) -> str:
@@ -219,8 +219,8 @@ def _cargas(carpeta: Carpeta, recibos: list, simula: tuple) -> str:
     for r in [e.get("ruta") for _, x in recibos for e in entradas(x, "cargas")] + carpeta.jsons():
         if (carpeta.huella(r) or (None,))[0] == huella and (carpeta.json(r) or {}).get("formato") == CARGAS:
             return r
-    raise Fallo("cargas_perdidas", f"El fichero de cargas de «{ROTULO['simula']}» no está en el proyecto: pásala otra vez "
-                                   "y cópialo a su carpeta.")
+    raise Fallo("cargas_perdidas", f"The loads file of “{ROTULO['simula']}” is not in the project: run it again and "
+                                   "copy the file to its folder.")
 
 
 def _materiales(carpeta: Carpeta, recibos: list, d: Datos) -> str | None:

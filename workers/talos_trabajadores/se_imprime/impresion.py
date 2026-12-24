@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ..gcode_fino.lectura import _mm
 
-ORIENTACION = "la del fichero de la pieza: +Z hacia arriba"
+ORIENTACION = "la del fichero de la pieza: +Z hacia arriba"        # fixed value of the contract (const)
 # curr_bed_type → clave de la temperatura de esa cama (Bambu Studio 02.08)
 CAMAS = {"Cool Plate": "cool_plate_temp", "Engineering Plate": "eng_plate_temp", "High Temp Plate": "hot_plate_temp",
          "Textured PEI Plate": "textured_plate_temp", "Supertack Plate": "supertack_plate_temp",
@@ -124,10 +124,11 @@ def impresion(cab: dict, pieza: dict | None = None) -> dict:
 # seguidas desde el techo y el suelo de un bloque, puentes incluidos: 0,08 / 1,0 → 13 arriba; 0,12 / 0,7 → 6; suelo de
 # 1,0 con primera capa 0,2 y 0,08 → 11; con 0 capas no pone ninguna aunque el grosor sea 1 o 2)
 DERIVADOS = {
-    "capas_macizas_arriba": "0 si top_shell_layers es 0; si no, max(top_shell_layers, ⌈top_shell_thickness / "
-                            "layer_height⌉): las que pone el laminador, no solo el ajuste",
-    "capas_macizas_abajo": "0 si bottom_shell_layers es 0; si no, max(bottom_shell_layers, 1 + ⌈(bottom_shell_thickness "
-                           "− initial_layer_print_height) / layer_height⌉): las que pone el laminador, no solo el ajuste",
+    "capas_macizas_arriba": "0 if top_shell_layers is 0; otherwise, max(top_shell_layers, ⌈top_shell_thickness / "
+                            "layer_height⌉): the ones the slicer puts in, not just the setting",
+    "capas_macizas_abajo": "0 if bottom_shell_layers is 0; otherwise, max(bottom_shell_layers, 1 + "
+                           "⌈(bottom_shell_thickness − initial_layer_print_height) / layer_height⌉): the ones the "
+                           "slicer puts in, not just the setting",
 }
 DERIVADOS_DE = {"capas_macizas_arriba": ("top_shell_thickness", "layer_height"),
                 "capas_macizas_abajo": ("bottom_shell_thickness", "layer_height", "initial_layer_print_height")}
@@ -149,9 +150,9 @@ def _macizas(cab: dict, lado: str):
     return max(n, por_grosor)
 
 
-ORIGEN = ("lo que se aplicó a la pieza: la cabecera del G-code laminado (CONFIG_BLOCK, los ajustes globales) con lo que "
-          "el objeto y la placa del 3MF laminado ponen por encima (Metadata/model_settings.config); cada campo dice en "
-          "`fuentes` de cuál sale")
+ORIGEN = ("what was applied to the part: the header of the sliced G-code (CONFIG_BLOCK, the global settings) with "
+          "whatever the object and the plate of the sliced 3MF put on top (Metadata/model_settings.config); for "
+          "each field, `fuentes` says which one it comes from")
 
 
 def _valor(d: dict, campo: str):

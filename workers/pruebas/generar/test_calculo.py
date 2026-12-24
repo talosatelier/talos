@@ -35,7 +35,7 @@ class Voladizo(unittest.TestCase):
             cq.exporters.export(w, str(paso))
             (Path(t) / "t").mkdir()
             f = calculo.calcular(p, paso, mallador.localizar(), Path(t) / "t", E, 0.3, fases.append)
-        self.assertEqual(["mallando", "calculando", "mallando más fino", "calculando más fino"], fases)
+        self.assertEqual(["meshing", "solving", "meshing finer", "solving finer"], fases)
         return f
 
     def test_una_barra_empotrada_da_la_flecha_la_tension_y_las_reacciones_de_la_formula(self):
@@ -125,8 +125,8 @@ class Maximos(unittest.TestCase):
             return calculo.Resultado(None, None, None, None, None, [], maximo, pico, esquina, None, 0, None, None, 0, None, 1)
         for x in (r(3.61, 7.07, 5.23), r(3.0, 9.0, None), r(0.0, 0.0, None)):
             self.assertIsNone(calculo.lo_apartado(x))
-        self.assertEqual((23.0, "junto a tornillos y cargas", 25.0), calculo.lo_apartado(r(0.92, 23.0, 13.0)))
-        self.assertEqual("en las esquinas vivas", calculo.lo_apartado(r(1.0, 2.0, 4.0))[1])
+        self.assertEqual((23.0, "next to screws and loads", 25.0), calculo.lo_apartado(r(0.92, 23.0, 13.0)))
+        self.assertEqual("at the sharp corners", calculo.lo_apartado(r(1.0, 2.0, 4.0))[1])
 
     def test_lo_que_empuja_por_un_tornillo_entra_con_su_par_y_su_fuerza(self):
         # una placa con una cabeza en cada punta, sin gmsh: los apoyos devuelven justo lo que entra por la otra
@@ -149,8 +149,8 @@ class Maximos(unittest.TestCase):
         with self.assertRaises(Fallo) as e:
             calculo.resolver(p, x, t, E, 0.3, 2.0)
         self.assertEqual("malla_mala", e.exception.codigo)
-        self.assertIn("ocupa un 2,9 % menos que barra, y se admite un 1 %", e.exception.texto)
-        self.assertIn("redondas", e.exception.texto)
+        self.assertIn("takes up 2.9% less than barra, and 1% is allowed", e.exception.texto)
+        self.assertIn("round parts", e.exception.texto)
 
     def test_un_corte_que_no_toca_la_pieza_no_da_nada(self):
         from talos_trabajadores.generar import elasticidad as EL

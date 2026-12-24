@@ -21,7 +21,7 @@ else:
 
 FICHA = {
     "nombre": "simula_rodilla_medida_ajena",
-    "que_prueba": "El recibo de `medir` de otro sólido donde va el de la tibia.",
+    "que_prueba": "The `medir` receipt of another solid where the tibia's should be.",
     "cotas": dict(R.cotas(), tobillo_de_la_medida_mm=40.0),
     "caso": "rodilla-medida-ajena",
 }

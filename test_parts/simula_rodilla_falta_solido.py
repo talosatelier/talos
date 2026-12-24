@@ -21,7 +21,7 @@ else:
 
 FICHA = {
     "nombre": "simula_rodilla_falta_solido",
-    "que_prueba": "El conjunto nombra un STEP (piezas/tibia.step) que no llega en `solidos`.",
+    "que_prueba": "The assembly names a STEP (piezas/tibia.step) that does not arrive in `solidos`.",
     "cotas": {"falta": R.TIBIA},
     "caso": "solido-sin-pasar",
 }

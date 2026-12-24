@@ -164,7 +164,7 @@ const H = (c: string) => c.repeat(64)
 /** Con la forma de la respuesta del servidor de verdad (campos que faltan en el fichero, `null`; listas vacías, `[]`). */
 function respuesta(): Record<string, unknown> {
   return {
-    avisos: [{ codigo: 'simulacion_ilegible', ruta: 'simulaciones/rota/simulacion.json', texto: 'No se puede leer como JSON.' }],
+    avisos: [{ codigo: 'simulacion_ilegible', ruta: 'simulaciones/rota/simulacion.json', texto: 'It cannot be read as JSON.' }],
     conjunto: 'banco',
     formato: 'talos-ventana-simulaciones/1',
     simulaciones: [

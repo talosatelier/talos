@@ -112,7 +112,7 @@ def es_ruta_de_contratos(trozo):
 
 def seccion(texto, titulo):
     m = re.search(rf"^## {re.escape(titulo)}\n(.*?)(?=^## |\Z)", texto, flags=re.S | re.M)
-    assert m, f"la habilidad no tiene la sección «{titulo}»"
+    assert m, f"the skill has no section «{titulo}»"
     return m.group(1)
 
 
@@ -143,52 +143,52 @@ class Habilidad(unittest.TestCase):
         cls.recibo = leer_json(CONTRATOS / "recibo.schema.json")
 
     def entrada(self, orden):
-        self.assertIn(orden, self.ordenes, f"«{orden}» no es una orden declarada en contracts/ordenes/")
+        self.assertIn(orden, self.ordenes, f"«{orden}» is not a command declared in contracts/ordenes/")
         e = self.ordenes[orden]["entrada"]
         return set(e["properties"]), set(e.get("required", []))
 
     def test_la_cabecera_yaml_se_llama_talos_y_trae_descripcion(self):
         m = re.match(r"---\n(.*?)\n---\n", self.entrada_md, flags=re.S)
-        self.assertTrue(m, "la habilidad no empieza con una cabecera YAML entre dos líneas ---")
+        self.assertTrue(m, "the skill does not start with a YAML header between two --- lines")
         campos = dict(l.split(":", 1) for l in m.group(1).splitlines() if ":" in l)
         self.assertEqual(campos.get("name", "").strip(), "talos")
-        self.assertTrue(campos.get("description", "").strip(), "la cabecera no trae description")
+        self.assertTrue(campos.get("description", "").strip(), "the header has no description")
 
     def test_nombra_todas_las_ordenes_declaradas(self):
-        self.assertTrue(self.ordenes, "contracts/ordenes/ no tiene declaraciones")
+        self.assertTrue(self.ordenes, "contracts/ordenes/ has no declarations")
         nombradas = set(entre_acentos(sin_bloques_de_codigo(self.texto)))
         faltan = sorted(set(self.ordenes) - nombradas)
-        self.assertFalse(faltan, f"la habilidad no nombra estas órdenes: {faltan}")
+        self.assertFalse(faltan, f"the skill does not name these commands: {faltan}")
 
     def test_los_argumentos_de_cada_ejemplo_existen_en_su_declaracion(self):
         ejemplos = []
         for bloque in bloques_sh(self.texto):
             ejemplos += re.findall(r"echo '(\{.*?\})' > args/\S+?\.([a-z_]+)\.json", bloque)
-        self.assertTrue(ejemplos, "no hay ningún `echo '{…}' > args/<algo>.<orden>.json` en los bloques sh")
+        self.assertTrue(ejemplos, "there is no `echo '{…}' > args/<something>.<command>.json` in the sh blocks")
         for args, orden in ejemplos:
             with self.subTest(orden=orden):
                 propiedades, obligatorios = self.entrada(orden)
                 claves = set(json.loads(args))
                 self.assertEqual((sorted(claves - propiedades), sorted(obligatorios - claves)), ([], []),
-                                 f"el ejemplo de {orden}: (argumentos que no declara, obligatorios que faltan)")
+                                 f"the example of {orden}: (arguments it does not declare, required ones missing)")
 
     def test_las_tablas_de_la_cadena_dan_a_cada_orden_campos_suyos_y_todos_sus_obligatorios(self):
         filas = []
         for texto in self.manuales.values():
             if re.search(r"^## The chain$", texto, flags=re.M):
                 filas += tabla(seccion(texto, "The chain"))
-        self.assertTrue(filas, "ninguna tabla de «The chain» tiene filas")
+        self.assertTrue(filas, "no table of «The chain» has rows")
         self.assertEqual([f["#"] for f in filas], [str(i + 1) for i in range(len(filas))],
-                         "los pasos de la cadena no van seguidos entre los ficheros")
+                         "the steps of the chain are not consecutive across the files")
         self.assertEqual(sorted(entre_acentos(f["Command"])[0] for f in filas), sorted(self.ordenes),
-                         "la cadena no lleva cada orden declarada una vez")
+                         "the chain does not carry each declared command once")
         for fila in filas:
             orden = entre_acentos(fila["Command"])[0]
             with self.subTest(fila=fila["#"], orden=orden):
                 propiedades, obligatorios = self.entrada(orden)
                 campos = {re.match(r"[a-z0-9_]+", c).group(0) for c in entre_acentos(fila["You give"])}
                 self.assertEqual((sorted(campos - propiedades), sorted(obligatorios - campos)), ([], []),
-                                 f"la fila de {orden}: (campos que no declara, obligatorios que no da)")
+                                 f"the row of {orden}: (fields it does not declare, required ones it does not give)")
 
     def test_cada_identificador_que_nombra_es_una_orden_un_campo_un_codigo_o_un_nombre_conocido(self):
         campos = set().union(*(set(d["entrada"]["properties"]) for d in self.ordenes.values()))
@@ -204,15 +204,15 @@ class Habilidad(unittest.TestCase):
                 continue  # las rutas las mira test_las_rutas_de_contratos_que_nombra_existen
             nombrados |= set(IDENTIFICADOR.findall(CON_MARCADOR.sub("", trozo)))
         desconocidos = sorted(nombrados - conocidos)
-        self.assertFalse(desconocidos, f"la habilidad nombra identificadores que no existen: {desconocidos}")
+        self.assertFalse(desconocidos, f"the skill names identifiers that do not exist: {desconocidos}")
 
     def test_los_tipos_a_mirar_que_nombra_existen_en_los_trabajadores(self):
         codigo = "".join(p.read_text(encoding="utf-8") for p in sorted(TRABAJADORES.rglob("*.py")))
         for tipo in TIPOS_A_MIRAR:
             with self.subTest(tipo=tipo):
-                self.assertIn(f"`{tipo}`", self.texto, f"la habilidad ya no nombra «{tipo}»: quitarlo de la prueba")
+                self.assertIn(f"`{tipo}`", self.texto, f"the skill no longer names «{tipo}»: remove it from the test")
                 self.assertRegex(codigo, rf"[\"']{tipo}[\"']",
-                                 f"ningún .py de los trabajadores escribe el tipo «{tipo}»")
+                                 f"no .py of the workers writes the type «{tipo}»")
 
     def test_los_que_el_diseno_no_quita_son_los_mismos_que_separa_el_informe_del_proyecto(self):
         informe = (RAIZ / "scripts" / "informe_proyecto.py").read_text(encoding="utf-8")
@@ -235,7 +235,7 @@ class Habilidad(unittest.TestCase):
         rutas = {t for texto in self.manuales.values() for t in entre_acentos(texto)
                  if re.fullmatch(r"(datos|contexto|alcance)(\.\w+(\[\])?)+", t)}
         self.assertEqual({r for r in rutas if r.startswith("datos.")}, set(RUTAS_DEL_RECIBO),
-                         "las rutas que nombra la habilidad no son las de RUTAS_DEL_RECIBO")
+                         "the paths the skill names are not those of RUTAS_DEL_RECIBO")
         codigo = "".join(p.read_text(encoding="utf-8") for p in sorted(TRABAJADORES.rglob("*.py")))
         for ruta in sorted(rutas):
             primero, *resto = ruta.replace("[]", "").split(".")
@@ -268,7 +268,7 @@ class Habilidad(unittest.TestCase):
         """D-171: la esquina viva sale con más coeficiente que el mismo rincón redondeado. Se dice donde se lee qué falla en
         `aguanta`, que es cuando a un agente se le ocurre quitar el redondeo, y qué hacer en su lugar."""
         donde = " ".join(seccion(self.manuales["etapas/4-conjunto.md"], "Where the failures are").split())
-        self.assertRegex(donde, r"\*\*Removing a fillet to raise the coefficient does not fix the part\*\*: "
+        self.assertRegex(donde, r"\*\*Removing a fillet to raise the safety factor does not fix the part\*\*: "
                                 r"[^.]*sharp corner[^.]*\. More radius or more material\.")
 
     def test_la_entrada_manda_leer_los_avisos_de_etapas(self):
@@ -284,21 +284,21 @@ class Habilidad(unittest.TestCase):
         nombrados = set(re.findall(r"[a-z_]+", " ".join(entre_acentos(self.texto))))
         for campo in CAMPOS_DEL_RECIBO:
             with self.subTest(campo=campo):
-                self.assertTrue(campo in nombrados, f"la habilidad ya no nombra «{campo}»")
-                self.assertIn(campo, propiedades, f"«{campo}» no es propiedad de recibo.schema.json")
+                self.assertTrue(campo in nombrados, f"the skill no longer names «{campo}»")
+                self.assertIn(campo, propiedades, f"«{campo}» is not a property of recibo.schema.json")
         con_tabla = [t for t in self.manuales.values() if re.search(r"^## Reading a receipt$", t, flags=re.M)]
-        self.assertEqual(len(con_tabla), 1, "«Reading a receipt» tiene que estar en un solo fichero")
+        self.assertEqual(len(con_tabla), 1, "«Reading a receipt» has to be in one file only")
         filas = tabla(seccion(con_tabla[0], "Reading a receipt"))
         veredictos = [entre_acentos(f["Verdict"])[0] for f in filas]
         self.assertEqual(sorted(veredictos), sorted(propiedades["veredicto"]["enum"]),
-                         "los veredictos de la tabla no son el enum de veredicto de recibo.schema.json")
-        self.assertEqual(len(veredictos), len(set(veredictos)), f"veredicto repetido en la tabla: {veredictos}")
+                         "the verdicts of the table are not the veredicto enum of recibo.schema.json")
+        self.assertEqual(len(veredictos), len(set(veredictos)), f"repeated verdict in the table: {veredictos}")
 
     def test_la_entrada_manda_a_cada_fichero_y_cada_fichero_existe(self):
         nombrados = {m for m in entre_acentos(self.entrada_md) if re.fullmatch(r"[\w/-]+\.md", m)}
         # Los del proyecto (PROYECTO.md, AVANCE.md) no son de la habilidad.
         self.assertEqual(nombrados - {"PROYECTO.md", "AVANCE.md"}, set(self.manuales) - {HABILIDAD.name},
-                         "la entrada no manda a los mismos ficheros que hay en la carpeta")
+                         "the entry file does not send to the same files that are in the folder")
         self.assertIn("plantilla/", entre_acentos(self.entrada_md))
 
     def test_cada_etapa_tiene_su_manual_y_su_plantilla_y_manda_pedir_solo_lo_de_sus_ordenes(self):
@@ -315,7 +315,7 @@ class Habilidad(unittest.TestCase):
                 # Pide el manual de sus órdenes y de ninguna otra.
                 pide = {o for frase in re.findall(r"`talos explicar[^.]*\.", manual) for o in self.ordenes
                         if re.search(rf"\b{o}\b", frase)}
-                self.assertEqual(pide, set(suyas), "las órdenes de las que manda pedir el manual")
+                self.assertEqual(pide, set(suyas), "the commands whose manual it tells to ask for")
                 plantilla = self.ficheros[f"plantilla/etapas/{nombre}.md"]
                 cabeceras = list(tabla(plantilla)[0])
                 self.assertEqual(cabeceras, ["In", "Out", "Check"])
@@ -337,7 +337,7 @@ class Habilidad(unittest.TestCase):
                     else MAX_LINEAS_PLANTILLA if ruta.startswith("plantilla/") else MAX_LINEAS)
             with self.subTest(fichero=ruta):
                 n = len(texto.splitlines())
-                self.assertLessEqual(n, tope, f"{ruta} tiene {n} líneas; el tope es {tope}")
+                self.assertLessEqual(n, tope, f"{ruta} has {n} lines; the limit is {tope}")
 
     def test_lo_que_lee_un_agente_en_una_etapa_cabe_en_su_presupuesto(self):
         for numero, (nombre, suyas) in ETAPAS.items():
@@ -345,7 +345,7 @@ class Habilidad(unittest.TestCase):
             lee += ["plantilla/PROYECTO.md", f"plantilla/etapas/{nombre}.md"]
             n = sum(len(self.ficheros[r]) for r in lee)
             with self.subTest(etapa=numero):
-                self.assertLessEqual(n, MAX_CARACTERES_ETAPA, f"la etapa {numero} son {n} caracteres")
+                self.assertLessEqual(n, MAX_CARACTERES_ETAPA, f"stage {numero} is {n} characters")
 
 
 if __name__ == "__main__":

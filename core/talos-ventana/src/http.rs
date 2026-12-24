@@ -196,8 +196,8 @@ fn escribir_cuerpo(
     cuerpo: serde_json::Result<Vec<u8>>,
 ) -> u16 {
     let cuerpo = cuerpo.unwrap_or_else(|e| {
-        registrar(&format!("una respuesta no se pudo pasar a JSON: {e}"));
-        br#"{"formato":"talos-ventana-error/1","codigo":"interno","texto":"Algo ha fallado dentro del servidor."}"#
+        registrar(&format!("an answer could not be converted to JSON: {e}"));
+        br#"{"formato":"talos-ventana-error/1","codigo":"interno","texto":"Something failed inside the server."}"#
             .to_vec()
     });
     let mut extra = vec![("Cache-Control", "no-store")];
@@ -222,16 +222,16 @@ fn escribir_cuerpo(
 
 fn texto_de(codigo: &str) -> &'static str {
     match codigo {
-        "host_no_permitido" => "Esta petición no va dirigida a este servidor local: no se atiende.",
-        "origen_no_permitido" => "Esta página no tiene permiso para leer este servidor.",
+        "host_no_permitido" => "This request is not addressed to this local server: it is not served.",
+        "origen_no_permitido" => "This page is not allowed to read this server.",
         "sin_clave" => {
-            "Falta la clave de esta sesión o no es la buena. Va en la cabecera Authorization, nunca en la dirección."
+            "This session's key is missing or wrong. It goes in the Authorization header, never in the address."
         }
-        "no_existe" => "No existe, o ha cambiado desde que se dio: vuelve a pedir la lista.",
-        "metodo_no_permitido" => "Este servidor solo lee: solo admite GET (y OPTIONS).",
-        "proyecto_ilegible" => "La carpeta del proyecto ha dejado de poder leerse.",
-        "ocupado" => "El servidor está atendiendo demasiadas conexiones: vuelve a probar en un momento.",
-        _ => "Algo ha fallado dentro del servidor; el detalle está en su registro.",
+        "no_existe" => "It does not exist, or it has changed since it was given: ask for the list again.",
+        "metodo_no_permitido" => "This server only reads: it only accepts GET (and OPTIONS).",
+        "proyecto_ilegible" => "The project folder can no longer be read.",
+        "ocupado" => "The server is handling too many connections: try again in a moment.",
+        _ => "Something failed inside the server; the details are in its log.",
     }
 }
 
@@ -248,7 +248,7 @@ fn escribir_fallo(w: &mut impl Write, f: Fallo, origen: Option<&str>) -> u16 {
         Fallo::NoExiste => escribir_error(w, 404, "no_existe", origen),
         Fallo::ProyectoIlegible => escribir_error(w, 500, "proyecto_ilegible", origen),
         Fallo::Interno(detalle) => {
-            registrar(&format!("fallo interno: {detalle}"));
+            registrar(&format!("internal failure: {detalle}"));
             escribir_error(w, 500, "interno", origen)
         }
     }
@@ -271,7 +271,7 @@ fn metodo_para_el_registro(m: &str) -> &str {
     if CONOCIDOS.contains(&m) {
         m
     } else {
-        "(otro método)"
+        "(other method)"
     }
 }
 
@@ -294,7 +294,7 @@ fn para_el_registro(objetivo: &str, clave: &str) -> String {
             .windows(clave.len())
             .any(|w| w == clave.as_bytes())
     {
-        return "(dirección con la clave o parte de ella: no se registra)".into();
+        return "(address with the key or part of it: not logged)".into();
     }
     ruta.chars()
         .take(200)
@@ -367,7 +367,9 @@ pub fn atender(s: &Servidor, conexion: TcpStream, plaza: Option<Plaza<'_>>) {
     }) {
         Ok(Some(p)) => p,
         Ok(None) => {
-            registrar("una petición que no es HTTP/1.x o pasa de 16 KiB: se cierra sin responder");
+            registrar(
+                "a request that is not HTTP/1.x or is over 16 KiB: closing without answering",
+            );
             return;
         }
         Err(_) => return,
@@ -387,7 +389,7 @@ pub fn atender(s: &Servidor, conexion: TcpStream, plaza: Option<Plaza<'_>>) {
             escribir_error(&mut salida, 500, "interno", origen.as_deref())
         }
         Err(_) => {
-            registrar("pánico a mitad de una respuesta: se corta");
+            registrar("panic halfway through an answer: cutting it off");
             500
         }
     };
@@ -426,7 +428,7 @@ pub fn ocupado(s: &Servidor, conexion: TcpStream, portero: Option<Plaza<'_>>) {
         plazo: Instant::now() + Duration::from_secs(1),
     };
     escribir_error(&mut salida, 503, "ocupado", origen.as_deref());
-    registrar("sin plaza libre: 503 ocupado");
+    registrar("no free slot: 503 ocupado");
     drop(portero);
     cerrar(salida.conexion);
 }
@@ -531,12 +533,12 @@ fn rutas(s: &Servidor, p: &Peticion, w: &mut Salida, origen: Option<&str>) -> u1
     match r {
         // Algo no cupo en lo que lee el servidor a la vez (§8.12): lo que haya salido no vale.
         _ if crate::proyecto::ocupado_en_este_hilo() => {
-            registrar("lo leído a la vez entre todas las peticiones llegó a su tope: 503 ocupado");
+            registrar("what all the requests are reading at once reached its limit: 503 ocupado");
             escribir_error(w, 503, "ocupado", origen)
         }
         Ok(Ok(v)) => escribir_cuerpo(w, 200, origen, cuerpo_de(&v)),
         Ok(Err(f)) => escribir_fallo(w, f, origen),
-        Err(_) => escribir_fallo(w, Fallo::Interno("pánico al atender".into()), origen),
+        Err(_) => escribir_fallo(w, Fallo::Interno("panic while serving".into()), origen),
     }
 }
 
@@ -559,7 +561,7 @@ fn malla(s: &Servidor, w: &mut Salida, origen: Option<&str>, id: &str) -> u16 {
     );
     if w.write_all(c.as_bytes()).is_ok() {
         if let Err(e) = enviar_comprobando(&mut m.fichero, m.bytes, id, w) {
-            registrar(&format!("la malla {id} no se mandó entera: {e}"));
+            registrar(&format!("the mesh {id} was not sent whole: {e}"));
         }
     }
     200
@@ -585,7 +587,7 @@ fn datos(s: &Servidor, w: &mut Salida, origen: Option<&str>, id: &str) -> u16 {
     );
     if w.write_all(c.as_bytes()).is_ok() {
         if let Err(e) = enviar_comprobando(&mut d.fichero, d.bytes, id, w) {
-            registrar(&format!("los datos {id} no se mandaron enteros: {e}"));
+            registrar(&format!("the data {id} were not sent whole: {e}"));
         }
     }
     200
@@ -622,7 +624,7 @@ pub fn enviar_comprobando(
     if leidos != bytes || huella != id {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("el fichero ha cambiado ({leidos} bytes, sha256 {huella}): se corta"),
+            format!("the file has changed ({leidos} bytes, sha256 {huella}): cutting it off"),
         ));
     }
     w.write_all(&retenido)
@@ -830,7 +832,7 @@ mod pruebas {
             para_el_registro(&format!("/api/v1/mallas/{id}"), clave),
             format!("/api/v1/mallas/{id}")
         );
-        assert_eq!(metodo_para_el_registro(clave), "(otro método)");
+        assert_eq!(metodo_para_el_registro(clave), "(other method)");
         assert_eq!(metodo_para_el_registro("GET"), "GET");
     }
 

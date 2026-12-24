@@ -46,7 +46,7 @@ def conjunto() -> dict:
                    {"id": "tapa", "solido": TAPA, "colocacion": {"posicion_mm": [0, 0, 4]}}],
         "uniones": tornillos,
         "holguras": [{"nombre": "base_tapa", "entre": ["tapa", "base"], "minimo_mm": 0, "origen": "propuesta",
-                      "detalle_origen": "apoyadas cara con cara: no se pide aire entre ellas"}],
+                      "detalle_origen": "resting face to face: no gap is asked for between them"}],
         "montaje": [{"paso": "poner_tapa", "mueve": ["tapa"], "direccion": [0, 0, -1], "recorrido_mm": 10},
                     {"paso": "atornillar", "mueve": ["t1", "t2"], "direccion": [0, 0, -1], "recorrido_mm": 15}],
     }
@@ -54,7 +54,8 @@ def conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_dos_piezas",
-    "que_prueba": "Dos piezas impresas atornilladas con tuerca, con su montaje y su holgura: encaja limpio.",
+    "que_prueba": "Two printed parts joined with screws and nuts, with their assembly steps and their clearance: a "
+                  "clean fit.",
     "cotas": {"base_mm": [40, 20, 4], "tapa_mm": [40, 20, 3], "agujero_d_mm": 2.4, "tornillos": "2 × M2x10",
               "holgura_base_tapa_mm": 0.0},
     "caso": "dos-piezas-sanas",

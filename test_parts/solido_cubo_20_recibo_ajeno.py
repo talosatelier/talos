@@ -22,7 +22,7 @@ GRAMOS = 9.5
 
 FICHA = {
     "nombre": "solido_cubo_20_recibo_ajeno",
-    "que_prueba": "El recibo de impresión de otra malla (la del cubo de 21 mm) junto a la del cubo de 20.",
+    "que_prueba": "The print receipt of another mesh (that of the 21 mm cube) next to that of the 20 mm cube.",
     "cotas": {"lado_mm": 20.0, "lado_laminado_mm": LADO_LAMINADO, "gramos_pieza": GRAMOS},
     "caso": "impresion-de-otra-malla",
 }

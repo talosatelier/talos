@@ -28,13 +28,13 @@ fn main() {
         Ok(c) => c,
         Err(r) => {
             let texto =
-                serde_json::to_string(&r.a_json()).expect("la respuesta siempre se pasa a JSON");
+                serde_json::to_string(&r.a_json()).expect("the answer always converts to JSON");
             eprintln!("{texto}");
             std::process::exit(r.codigo_salida());
         }
     };
     eprintln!(
-        "talos-mcp {}: herramientas {}",
+        "talos-mcp {}: tools {}",
         env!("CARGO_PKG_VERSION"),
         config.nombres().join(", ")
     );
@@ -44,7 +44,7 @@ fn main() {
     {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("talos-mcp: no arranca el entorno asíncrono: {e}");
+            eprintln!("talos-mcp: the async runtime does not start: {e}");
             std::process::exit(1);
         }
     };

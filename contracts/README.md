@@ -13,7 +13,7 @@
 | `casos/{medir,encaja,simula,aguanta}.json` | Their tables: 22, 28, 15 and 26 cases, against the operation, from the terminal and over MCP. 4, 0, 5 and 1 really slice: the ones that, without Bambu Studio, stay «NOT RUN» from the terminal and over MCP |
 | `cargas.schema.json` | The **loads file** (`talos-cargas/1`): what `simula` leaves in `salida/cargas.json` for `aguanta` |
 | `ejemplos/cargas_rodilla.json` | The loads file of the knee from `test_parts/_rodilla.py` through the whole chain with Bambu Studio (30-11-2026) |
-| `materiales.schema.json` | The **materials table** (`talos-materiales/1`) of `aguanta`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`fuente` or `probeta`) and its source, and whether it is confirmed with a test specimen. The default one ships with the command (`workers/talos_trabajadores/aguanta/materiales.json`: PLA and PETG from the Bambu Lab datasheets) |
+| `materiales.schema.json` | The **materials table** (`talos-materiales/1`) of `aguanta`: per filament type, XY and Z tensile strength and Z elongation at break, each with its value, its state (`fuente` or `probeta`) and its source, and whether it is confirmed with a test part. The default one ships with the command (`workers/talos_trabajadores/aguanta/materiales.json`: PLA and PETG from the Bambu Lab datasheets) |
 | `nucleo/` | Formats of the core (request, job, state, executors, explanation, stages, machine check) and their codes (`codigos.json`) |
 
 ## Where v0.2 comes from
@@ -26,7 +26,7 @@ Window B read 89 saved receipts from G-code gate 2.5.0 and 21 from slicing (bloc
 - **Every file that can change the verdict is an input**, with its fingerprint: the rules and the accepted ones too.
 - **`umbrales.origen`** gains `cabecera_gcode`, `derivado` and `decision_herramienta`, and there are `detalle_origen`
   (text) and `regla`. Today the origin is free text.
-- **«A mirar» becomes a verdict.** Today it is `pasa` with a sentence «CON n A MIRAR»; of 24 saved `pasa` receipts, none
+- **«A mirar» becomes a verdict.** Today it is `pasa` with a sentence «PASSES WITH n TO REVIEW»; of 24 saved `pasa` receipts, none
   is clean.
 - **`rechazado` is split from `no_evaluable`.** Today everything that could not be handled comes out the same, with free
   text. `rechazado` = the request is wrong (unreadable project, a part that does not exist, inconsistent rules);
@@ -41,7 +41,7 @@ Window B read 89 saved receipts from G-code gate 2.5.0 and 21 from slicing (bloc
   force joining two interpreters and is not tested. A STEP is rejected with `formato_no_admitido`.
 - **New code `regla_relajada_sin_aceptar`**: today the gate fails on this even with zero failing zones (7 saved receipts
   like that).
-- **«Idempotent» means «returns the saved job»**, not «re-slicing gives the same numbers»: the same test specimen
+- **«Idempotent» means «returns the saved job»**, not «re-slicing gives the same numbers»: the same test part
   re-sliced gave 9 457.0 s and 56.73 g once and 9 466.0 s and 56.74 g another time (measured by an agent).
 - ~~A clean «pasa» needs a three-perimeter project~~ **Corrected in v0.4:** with the default profiles `bloque_sano` passes
   clean; the «a mirar» for two perimeters only fires on thin walls (measured by window B).
@@ -86,7 +86,7 @@ the solid by the STEP's fingerprint (the receipt's `pieza` input). The old chain
 - **The centre of mass and the inertia from `medir` are those of the solid with uniform density.** A part with perimeters
   and infill does not distribute its mass like that: it goes in the receipt's `alcance.no_cubre`.
 - **`aguanta` does not answer «pasa»** while the material properties do not come from printed and broken test
-  specimens: the most it gives is «a mirar» (`aguanta_sin_contrastar`). And `encaja` with a datasheet not confirmed with
+  parts: the most it gives is «a mirar» (`aguanta_sin_contrastar`). And `encaja` with a datasheet not confirmed with
   the component in hand does not pass clean either (`encaja_con_a_mirar`) (D-048).
 - **Without a declared `montaje`, `encaja` is «no evaluable»:** not clashing in the assembled position is not being able
   to assemble.
@@ -122,7 +122,7 @@ tops and infill. `se_imprime` 0.6.0:
   was measured in `datos.tapas` (also `perimetros` counted in the G-code and `sin_capas_macizas`).
 - **After review C7-R (C7-A)**: `datos.impresion` says what was applied to the part (the 3MF's object and plate override
   the header) with `fuentes`, `sin_resolver` and `derivados`; new code `parte_sobre_soporte` (a mirar: a whole part in
-  mid-air held up only by support), with its case `parte-entera-sobre-soporte` and the test specimen
+  mid-air held up only by support), with its case `parte-entera-sobre-soporte` and the test part
   `parte_en_el_aire`.
 - **Detail paths**: every path of a file the command leaves (in `datos.laminado`, `datos.puerta` —also `entrada.3mf`,
   the commands of `seguir` and the `reglas_cambiadas` file— and `datos.mallas`) is relative to `contexto.ruta_detalle`
@@ -135,7 +135,7 @@ tops and infill. `se_imprime` 0.6.0:
 
 - **`simula` implemented.** New inputs: `margen_minimo` (default 2, «proposal, no source»: ROBOTIS does not say what
   fraction of the stall torque to use) and `temperatura_c`, `horas_sosteniendo`, `ciclos`, which are only carried over to
-  the loads file (`uso`). New `datos.a_mirar`. New codes: `sostiene_sin_contrastar` (a mirar: it holds with margin, but
+  the loads file (`uso`). New `datos.a_mirar`. New codes: `sostiene_sin_contrastar` (a mirar: the motors hold the pose with margin, but
   with unmeasured datasheet values or assumed masses of what moves; with the real XL330 datasheet, the knee gives this)
   and `medida_invalida` (rechazado: what arrives in `medidas` is not a `medir` receipt as the core publishes it, or there
   are two for the same solid; without it, a broken JSON had no code).
@@ -185,7 +185,7 @@ tops and infill. `se_imprime` 0.6.0:
   schemas use, compared with jsonschema in the tests), their assembly fingerprint is that of the one that arrives, and
   its own kinematics (without MuJoCo) puts the centre of the connections of each cut at its `punto_mm` (≤ 0.001 mm).
 - **Connections** by formula, each screw and case a row: shear and tension of the screw (4.8 steel assumed, against its
-  yield strength; NASA RP-1228), bearing and edge distance in each printed part (1.5·d rule; a mirar below 3·d) and
+  yield strength; NASA RP-1228), crushing under the screw and edge distance in each printed part (1.5·d rule; a mirar below 3·d) and
   pull-out of the thread formed in plastic (DuPont). A thread in a component is not calculated (`rosca_sin_dato`).
 - **Sections** of each printed part as a beam between its two furthest load points, with the shell of its print
   settings, the allowable reduced by the load factor (Ticona, table 7.01) and by the layer orientation
@@ -197,7 +197,7 @@ tops and infill. `se_imprime` 0.6.0:
   the section changes (mesh vertices) and the edge at every height of the screw's stretch; several branches as a
   composite section (the joint torque and Δ whole to its branch; branches without a path between loads discarded,
   `rama_sin_camino`; torsion as a couple of forces, `torsion_en_ramas`); stations more than 15° off the material, not
-  calculated (`camino_fuera_del_eje`); oblique allowable by Tsai-Hill, σ–τ coefficient with adm_τ = Z*·factor/√3,
+  calculated (`camino_fuera_del_eje`); oblique allowable by Tsai-Hill, σ–τ safety factor with adm_τ = Z*·factor/√3,
   torsion with the inscribed circle or Bredt, 3·V/A in the shell and the screw against Re = 320 MPa. Each section row
   carries `zona_sin_calcular_mm` and `ramas_descartadas`.
 - **`bloqueo_<junta>`:** the added torque Δ goes through the output cut, through the cuts whose `cuelgan` contains its
@@ -271,7 +271,7 @@ servos end up with their body in the child. Up to v0.9 that could not be declare
   child) and leaves through those of the body. `talos-cargas/1` does not change: `aguanta` reads the assembly.
 - **A component that moves no joint** (without an `actuador` naming it) stays the same: it goes whole (body, output and
   support together) with what joins it.
-- New test specimens `conjunto_`, `simula_` and `aguanta_pata_dos_servos` (`test_parts/_pata_dos_servos.py`): case
+- New test parts `conjunto_`, `simula_` and `aguanta_pata_dos_servos` (`test_parts/_pata_dos_servos.py`): case
   `pata-dos-servos` in the three tables (`encaja` «pasa», `simula` «sostiene» with 5.64×, `aguanta`
   `union_no_aguanta`: with D-062 the knee's stall torque reaches the hip plate).
 
@@ -301,8 +301,8 @@ No new or retired code; the case tables do not change (same verdicts and codes).
   moment along that joint's axis goes entirely through the output **in all cases** (also the stall torque of another
   joint on its way to the base); with non-parallel axes, only its component along that axis (H15).
   **`datos.secciones_por_pieza`** (`calculadas` and `sin_calcular` with its reason) and the message of the four verdicts
-  with «secciones calculadas en N de M piezas; sin calcular: …» (H16).
-- Changes in the receipts of the default test specimens (with numbers in `test_parts/README.md`): `encaja`, only the text of
+  with «sections calculated in N of M parts; not calculated: …» (H16).
+- Changes in the receipts of the default test parts (with numbers in `test_parts/README.md`): `encaja`, only the text of
   the gap threshold; `aguanta`, the thigh of the default knee becomes `pieza_sin_sujecion` (0.478 N·m in
   `bloqueo_rodilla`), the hip of the two-servo leg says it is the base and the torque that passes (0.547 N·m), and the
   message and `secciones_por_pieza`.
@@ -329,9 +329,9 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   fingerprinted mesh is the part itself (`datos.malla.es_la_pieza`; with a `malla` from another file,
   `malla_de_otro_solido`; `tolerancia_malla_mm` is not valid); the mass, from a `se_imprime` receipt that sliced **that
   same STL** (`impresion_de_otra_malla` if not). `datos.solido` says `geometria: malla`, `formato` and `triangulos`. A
-  STEP gives the same as with 0.1.x except the version and the text of `formato_no_admitido` («no es un STEP ni un
-  STL»); an STL with a STEP extension is no longer `formato_no_admitido` but `solido_ilegible` («es un STL con extensión
-  de STEP», like the STEP with an STL extension), and the «what would work» of `solido_ilegible` and `varios_solidos`
+  STEP gives the same as with 0.1.x except the version and the text of `formato_no_admitido` («is neither a STEP
+  nor an STL»); an STL with a STEP extension is no longer `formato_no_admitido` but `solido_ilegible` («it is an STL with a
+  STEP extension», like the STEP with an STL extension), and the «what would work» of `solido_ilegible` and `varios_solidos`
   holds for both (review F2b-R, M4; case `stl-como-solido`). Four new cases: `malla-stl-sin-laminar`,
   `malla-stl-con-laminado`, `malla-stl-abierta`, `malla-stl-dos-cuerpos`.
 - **`encaja` 0.5.0.** A part of the assembly can be an STL. Every pair that includes a mesh is measured on meshes with
@@ -363,7 +363,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   clash (assembled, when rotating, at a step, a shank through its hole, a zone) if the lower bound exceeds 0.01 mm³
   (`volumen_entre_mm3`); the head bears or not, the gap of a connection, a close pair or a tight step, with their
   uncertainty. What stays in between goes to «a mirar» (`holgura_sin_decidir`, `volumen_sin_decidir`,
-  `asiento_sin_decidir`; `union_con_hueco`, `par_cercano_sin_holgura` and `paso_justo` with «puede que»), the free range
+  `asiento_sin_decidir`; `union_con_hueco`, `par_cercano_sin_holgura` and `paso_justo` with «may be»), the free range
   of a joint ends before an undecided angle and a step with an undecided stretch stays `libre` null. A rub (less than
   0.01 mm³) that the tessellation does not let you see is not noted. Two meshes, or two OCCT bodies, are measured exactly
   (uncertainty 0): **a part in STL is the part** (what is manufactured); its error against the design it came from is
@@ -375,11 +375,11 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   volume twice in `volumen_entre_mm3`) (checked on the case tables, below). Three new cases: `dos-piezas-en-stl`
   («pasa», as in STEP), `rodilla-muslo-en-stl` («a mirar», as in STEP) and `stl-abierto` (`solido_ilegible`).
 - **`simula` 0.2.1 and `aguanta` 0.2.2** do not read meshes: with a part in STL, `solido_ilegible` saying they need the
-  STEP (before, the same code with «el fichero acaba antes de END-ISO-10303-21: está cortado», which was not true).
+  STEP (before, the same code with «the file ends before “END-ISO-10303-21;” (it is cut short)», which was not true).
   Nothing else changes: their receipts with STEP are the same as before except the version.
 - `conjunto.schema.json`: `piezas[].solido` says STEP or STL.
 - **Out of scope:** `aguanta` on meshes, press fits, 3MF (today `formato_no_admitido` in `medir`; in `encaja` a `.3mf` is
-  read as STEP and gives `solido_ilegible` with «está cortado», which is not the cause: checked on the operation on
+  read as STEP and gives `solido_ilegible` with «it is cut short», which is not the cause: checked on the operation on
   2-12-2026).
 
 ## What is checked and what is not
@@ -396,7 +396,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   the neutral project, 45 of 45 (v0.6, repeated on 30-11-2026 through the three faces). Without it (the CI), only the
   ones that do not slice run and the rest stay «NOT RUN», stated and counted.
 - **`medir`: the table runs through the three faces with the real worker** [C, 29-11-2026]. The base of each case is
-  made by its test specimen (`test_parts/solido_*.py`, one per case; `test_parts/README.md`), the same for all three:
+  made by its test part (`test_parts/solido_*.py`, one per case; `test_parts/README.md`), the same for all three:
   - against the operation in Python (`workers/pruebas/medir/test_contrato.py`): all 19 (18 until review F2b-R,
     which added `ni-step-ni-stl`; 31 s without Bambu Studio, on 2-12-2026, with 18); without Bambu Studio, the four
     «medido» ones with the synthetic receipt in place of the real one;
@@ -414,7 +414,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
     table. The receipt's numbers (volume, centre, inertia) are not checked by the runner, only verdict and code; the
     operation's tests check them.
 - **`encaja`: the table runs through the three faces with the real worker** [C, 30-11-2026]. The base of each case is
-  made by its test specimen (`test_parts/conjunto_*.py`, one per case, on the parametric knee `test_parts/_rodilla.py`): the
+  made by its test part (`test_parts/conjunto_*.py`, one per case, on the parametric knee `test_parts/_rodilla.py`): the
   assembly, its STEP files and the XL330 datasheet; the base request is the knee's and each case changes its own part:
   - against the operation in Python (`workers/pruebas/encaja/test_contrato.py`): all 23 (160 s, on 2-12-2026), and
     the message of each broken variant names the part, the screw, the joint or the angle concerned;
@@ -435,7 +435,7 @@ New dependency: `manifold3d` 3.5.5, Apache-2.0 (D-075).
   checks: 27, 25 die, and the other 2 do not change any output.
   **Not checked:** a mesh that cuts itself, a mesh that `comun/malla` accepts and manifold3d does not (tested with a
   double), screws on the real meshes of the foot (its assembly has none) and the tessellation error of the OCCT bodies
-  that pair with a mesh beyond the control and the test specimens.
+  that pair with a mesh beyond the control and the test parts.
   **Not solved (review F2b-R2, R3):** a valid mesh with thousands of long thin triangles touching in the same area (fan
   tops) puts `medir` above its 300 s cap and it comes out `tiempo_agotado`, honest but with a good part: a R20 × 10
   cylinder with 50 000 sides and fan tops (200 000 triangles) takes 510 s for the reading alone (3-12-2026, one core;
@@ -459,7 +459,7 @@ three must give the same.
 A case that ends in an error with no job (D-027) carries `espera` with `error` (a code from `nucleo/codigos.json` with
 verdict «error») and `salida: 3`, and nothing else: there is no receipt or identifier. That case is only run against the
 command and MCP (over MCP, `isError` true and the same code): the core gives the error before starting the operation.
-The receipts the test specimen leaves (synthetic, or from the operation run in the process) were not published by the
+The receipts the test part leaves (synthetic, or from the operation run in the process) were not published by the
 core: the runner passes them through it before using them (`core/talos-mcp/tests/corredor/publicar.rs`, D-144).
 `espera.codigo` can be a code of the command or one from `nucleo/codigos.json` with a verdict (a core receipt).
 
@@ -541,14 +541,14 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 
 - **The sections carry the concentration of their shape (D-170):** holes, steps, slots and sharp corners, taken from the
   mesh. `datos.secciones[].concentracion` (null if none governs) gives `tipo`, `k`, `radio_mm` and the beam stress
-  without it. With the same files, a 0.3.0 coefficient can drop: the healthy knee goes from 1.33 to 1.15.
+  without it. With the same files, a 0.3.0 safety factor can drop: the healthy knee goes from 1.33 to 1.15.
 - **It calculates where it did not before:** between the screws of a connection the load enters screw by screw
   (`zona_sin_calcular_mm` empty where it said «from 0 to 8 mm»), and where the material goes sideways the section is the
   one perpendicular to it (D-172).
 - **`zona_sin_calcular` (a mirar, exit code 0, D-173):** nothing calculated fails, but a zone that may govern cannot be
   calculated. `datos.coeficiente_min` is null, not that of what was calculated.
 - **Two new fields, always present:** `datos.zonas_sin_calcular` (part, from where to where, reason, how low it could go
-  and in which case) and `datos.lo_calculado` (the lowest coefficient of what was calculated, and where).
+  and in which case) and `datos.lo_calculado` (the lowest safety factor of what was calculated, and where).
 - **New cases:** `brazos-estrechos`, `lengueta-entre-tornillos`, `placa-con-agujero` and `hueco-de-lados-torcidos`.
   `pata-dos-servos` stays at «falla» and changes code: `seccion_no_aguanta` (the tibia, 0.116) for `union_no_aguanta` (the
   hip, 0.266).
@@ -559,11 +559,11 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
 
 - **Each declared load, with its path to the support (D-183).** Up to 0.4.0 the straight line between the two furthest
   loads was checked, and an arm off to one side was not checked. Now it is followed inside the material and cut across;
-  the piece that cannot be cut is a zone in `datos.zonas_sin_calcular`, and then there is no coefficient for the part.
+  the piece that cannot be cut is a zone in `datos.zonas_sin_calcular`, and then there is no safety factor for the part.
 - **The stall torque goes out through the furthest load (D-184).** If with another of the declared ones locked the part
   does not reach the minimum, it is a zone not calculated: the assembly does not say what is locked.
 - **An arm that joins the part right in front of a hole** is a zone not calculated if it could govern (D-200).
-- **A 0.4.0 coefficient can drop:** elongated holes, windows, holes next to an edge or next to another, sloping walls
+- **A 0.4.0 safety factor can drop:** elongated holes, windows, holes next to an edge or next to another, sloping walls
   (D-196, D-197). And rise: an eye with the load at its centre, a light arm, screws almost in line, the torsion of a
   rectangle (D-184, D-198, D-199). Rotating or mirroring the part with its loads does not change it.
 - **Fields:** in `concentracion`, `redondo` (null if it is not a hole) and `k` null if the beam alone has almost no stress
@@ -581,7 +581,7 @@ The caller (terminal or MCP) gives the arguments that `entrada` describes. With 
   calculation gives 0.63 to 0.8). Each step, slot or sharp corner of a plate now carries, besides its usual row, another
   with only that τ; the worse one governs. It goes in `secciones` with `concentracion.entre_capas` true and `sigma_mpa` 0.
   A sharp corner without any cross-section across its two strips is a zone not calculated (D-292), with its reason.
-- **A 0.5.0 coefficient can drop** in parts loaded face-on to the plate with an arm, an L, a shoulder or a slot; loaded in
+- **A 0.5.0 safety factor can drop** in parts loaded face-on to the plate with an arm, an L, a shoulder or a slot; loaded in
   their plane, it hardly changes. A boss on the thickness (a hub) does not carry that row.
 - **Fields:** `entre_capas` in `concentracion`, only in those rows; in them, `alto_mm` is how far the wide side touching
   the corner rises. None changes name or place.

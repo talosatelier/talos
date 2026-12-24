@@ -52,7 +52,7 @@ def _recibo_falta(regla, capa, pieza, comp, M0, idx, tl, extra_det) -> dict:
     rp = comp.representative_point()
     return _recibo(
         regla, U["tolerancia_detalle"]["valor"], None if dmax is None else round(dmax, 3),
-        "mm del CAD al plástico más cercano", capa, pieza, rp.x, rp.y, cercano,
+        "mm from the CAD to the nearest plastic", capa, pieza, rp.x, rp.y, cercano,
         {"area_mm2": round(comp.area, 4), "ancho_trozo_mm": round(2 * mic.length, 3),
          "nada_extruido_cerca": dmax is None, "tolerancia_aplicada_mm": round(tl, 3),
          "caja_cama": [round(v, 2) for v in comp.bounds], **extra_det})
@@ -98,7 +98,7 @@ def cobertura_ventana(S, T: np.ndarray, x: float, y: float, semilado: float, ban
     out = {"ventana_mm": semilado, "banda_mm": banda, "cad_mm2": round(a, 4), "cubierta": None, "falta_mm2": None,
            "falta_grosor_mm": None}
     if a <= AREA_MIN:
-        out["motivo"] = "sin CAD en la ventana"
+        out["motivo"] = "no CAD in the window"
         return out
     if len(T):
         lin = shapely.linestrings(np.stack([T[:, 0:2], T[:, 2:4]], axis=1))
@@ -131,7 +131,7 @@ def cobertura_rasgo(S, T: np.ndarray, x: float, y: float, semilado: float, fino:
     out = {"fino_de_mm": fino, "ventana_mm": semilado, "rasgo_mm2": round(float(sum(q.area for q in trozos)), 5),
            "cubierta": None}
     if not trozos:
-        out["motivo"] = f"sin CAD más fino que {fino} mm junto al punto"
+        out["motivo"] = f"no CAD thinner than {fino} mm next to the point"
         return out
     R = shapely.union_all(trozos)
     if len(T):

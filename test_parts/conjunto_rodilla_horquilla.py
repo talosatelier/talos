@@ -22,8 +22,8 @@ else:
 
 FICHA = {
     "nombre": "conjunto_rodilla_horquilla",
-    "que_prueba": "Doce tornillos que cierran 0,25 mm de hueco y el brazo de la rueda loca en las zonas de cable del "
-                  "servo.",
+    "que_prueba": "Twelve screws that close a 0.25 mm gap, and the idler arm in the servo's cable "
+                  "zones.",
     "cotas": H.cotas(H.SERIE),
     "caso": "rodilla-con-hueco",
 }

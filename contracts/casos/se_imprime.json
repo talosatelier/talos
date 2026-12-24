@@ -1,11 +1,11 @@
 {
   "formato": "talos-casos/1",
   "orden": "se_imprime",
-  "nota": "Borrador v0.4. Los casos de huecos y aleta repiten los que se verificaron sobre la puerta 2.5.0 el 28-11-2026; el resto sale de los mensajes reales leídos en recibos guardados. Corridos contra la operación en Python con el proyecto 3MF neutro de serie (medido por la ventana B el 29-11-2026, sin repetir); contra la orden y el MCP, todavía no. Con los perfiles de serie `bloque_sano` pasa limpio; el «a mirar» por dos perímetros solo salta en paredes finas. Un caso con `espera.error` es un error sin trabajo (D-027): lo da el núcleo antes de arrancar la operación, así que solo se corre contra la orden y el MCP. Los casos desde `bloque-hundido` salen de la revisión adversarial de B4 y del bloque B12 de la ventana B (29-11-2026): medidos por un agente con Bambu Studio 02.08.02.61 y el proyecto neutro, tres pasadas iguales; `planchado-de-soporte`, `modo-jarron`, `extrusion-absoluta`, `cambio-fuera-de-rango` y `dos-filamentos-purga-sin-causa` dependen de esa versión del laminador y de sus perfiles de serie. Con la 0.5.0 (C2c, 29-11-2026) la pieza puede ser un STEP: `pieza-en-step` pasa a `solido_no_valido` y entran `pieza-en-obj` y `bloque-sano-en-step`. Con la 0.6.0 (C7, 29-11-2026) entran los casos desde `voladizo-con-soporte-normal`: soportes y balsa no dan fallas (B14), tapas y relleno se miran en el G-code (B13) y `datos.impresion` trae los ajustes que llegaron al G-code; medidos con Bambu Studio 02.08.02.61 y el proyecto neutro.",
+  "nota": "Draft v0.4. The cases of gaps and fin repeat those that were verified on gate 2.5.0 on 28-11-2026; the rest come from the real messages read in saved receipts. Run against the operation in Python with the stock neutral 3MF project (measured by window B on 29-11-2026, not repeated); against the command and the MCP, not yet. With the stock profiles `bloque_sano` passes cleanly; the “to review” for two perimeters only comes up in thin walls. A case with `espera.error` is an error without a job (D-027): the core gives it before starting the operation, so it is only run against the command and the MCP. The cases from `bloque-hundido` on come from the adversarial review of B4 and from block B12 of window B (29-11-2026): measured by an agent with Bambu Studio 02.08.02.61 and the neutral project, three identical passes; `planchado-de-soporte`, `modo-jarron`, `extrusion-absoluta`, `cambio-fuera-de-rango` and `dos-filamentos-purga-sin-causa` depend on that version of the slicer and on its stock profiles. With 0.5.0 (C2c, 29-11-2026) the part can be a STEP: `pieza-en-step` becomes `solido_no_valido`, and `pieza-en-obj` and `bloque-sano-en-step` come in. With 0.6.0 (C7, 29-11-2026) the cases from `voladizo-con-soporte-normal` on come in: supports and raft do not give failures (B14), top and bottom shells and infill are looked at in the G-code (B13) and `datos.impresion` carries the settings that reached the G-code; measured with Bambu Studio 02.08.02.61 and the neutral project.",
   "casos": [
     {
       "id": "hueco-0-20",
-      "que_prueba": "Un hueco de 0,20 mm es falla aunque el G-code lo deje abierto",
+      "que_prueba": "A 0.20 mm gap is a failure even if the G-code leaves it open",
       "probeta": "test_parts/hueco_0_20.py",
       "peticion": {},
       "espera": {
@@ -16,7 +16,7 @@
     },
     {
       "id": "hueco-0-38-con-tramo-0-20",
-      "que_prueba": "Manda el ancho mínimo del hueco, no el medio: un hueco de 0,38 mm con un tramo de 0,20 mm es falla",
+      "que_prueba": "The minimum width of the gap decides, not the average one: a 0.38 mm gap with a 0.20 mm stretch is a failure",
       "probeta": "test_parts/hueco_0_38_tramo_0_20.py",
       "peticion": {},
       "espera": {
@@ -27,7 +27,7 @@
     },
     {
       "id": "hueco-0-38-uniforme",
-      "que_prueba": "Un hueco uniforme de 0,38 mm no es falla: queda a mirar",
+      "que_prueba": "A uniform 0.38 mm gap is not a failure: it is left to review",
       "probeta": "test_parts/hueco_0_38.py",
       "peticion": {},
       "espera": {
@@ -38,7 +38,7 @@
     },
     {
       "id": "aleta-0-09",
-      "que_prueba": "Una aleta de 0,09 mm sin ningún cordón es falla",
+      "que_prueba": "A 0.09 mm fin without any bead is a failure",
       "probeta": "test_parts/aleta_0_09.py",
       "peticion": {},
       "espera": {
@@ -49,7 +49,7 @@
     },
     {
       "id": "reglas-incoherentes",
-      "que_prueba": "Un mínimo imprimible mayor que el mínimo de hueco se rechaza antes de laminar",
+      "que_prueba": "A minimum printable size greater than the minimum gap is rejected before slicing",
       "probeta": "test_parts/hueco_0_38.py",
       "peticion": {
         "reglas": "reglas/incoherentes.json"
@@ -62,7 +62,7 @@
     },
     {
       "id": "proyecto-truncado",
-      "que_prueba": "Un 3MF cortado a medias se rechaza con su código, sin traza",
+      "que_prueba": "A 3MF cut off halfway is rejected with its code, without a traceback",
       "probeta": "test_parts/hueco_0_38.py",
       "peticion": {
         "proyecto": "proyectos/truncado.3mf"
@@ -75,7 +75,7 @@
     },
     {
       "id": "pieza-no-existe",
-      "que_prueba": "Una ruta de pieza que no existe es un error sin trabajo (D-027): no hay recibo y dice qué sí funcionaría",
+      "que_prueba": "A part path that does not exist is an error without a job (D-027): there is no receipt and it says what would work",
       "probeta": null,
       "peticion": {
         "piezas": [
@@ -89,7 +89,7 @@
     },
     {
       "id": "pieza-no-cabe",
-      "que_prueba": "Una pieza mayor que la cama es falla, no un error",
+      "que_prueba": "A part larger than the bed is a failure, not an error",
       "probeta": "test_parts/bloque_mayor_que_la_cama.py",
       "peticion": {},
       "espera": {
@@ -100,7 +100,7 @@
     },
     {
       "id": "parcial-sin-fallas",
-      "que_prueba": "Mirar solo unas capas nunca da «pasa»",
+      "que_prueba": "Looking at only some layers never gives “pasa”",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "capas": [
@@ -117,7 +117,7 @@
     },
     {
       "id": "capas-al-reves",
-      "que_prueba": "Unas capas con desde > hasta se rechazan con su código, no acaban en un trabajo caído",
+      "que_prueba": "Layers with desde > hasta are rejected with their code, they do not end in a crashed job",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "capas": [
@@ -133,7 +133,7 @@
     },
     {
       "id": "ajuste-desconocido",
-      "que_prueba": "Pedir un ajuste que el laminador no tiene se rechaza",
+      "que_prueba": "Asking for a setting that the slicer does not have is rejected",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -148,7 +148,7 @@
     },
     {
       "id": "aceptados-cambian-el-id",
-      "que_prueba": "La misma pieza con otro fichero de aceptados es otro trabajo: el identificador cambia",
+      "que_prueba": "The same part with another file of accepted findings is another job: the identifier changes",
       "probeta": "test_parts/hueco_0_38.py",
       "peticion": {
         "aceptados": "aceptados/uno.json"
@@ -159,7 +159,7 @@
     },
     {
       "id": "misma-peticion-mismo-recibo",
-      "que_prueba": "Repetir la petición devuelve el trabajo guardado: mismo identificador y mismo recibo, sin volver a laminar",
+      "que_prueba": "Repeating the request returns the saved job: same identifier and same receipt, without slicing again",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {},
       "espera": {
@@ -171,7 +171,7 @@
     },
     {
       "id": "regla-relajada-sin-aceptar",
-      "que_prueba": "Relajar una regla sin aceptarlo es falla aunque no haya ninguna zona con falla",
+      "que_prueba": "Relaxing a rule without accepting it is a failure even if there is no zone with a failure",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "reglas": "reglas/hueco_min_relajado.json"
@@ -184,7 +184,7 @@
     },
     {
       "id": "pieza-en-step",
-      "que_prueba": "Una pieza en STEP sin ningún sólido se rechaza antes de laminar y dice qué sí funcionaría",
+      "que_prueba": "A part in STEP without any solid is rejected before slicing and says what would work",
       "probeta": null,
       "peticion": {
         "piezas": [
@@ -199,7 +199,7 @@
     },
     {
       "id": "pieza-en-obj",
-      "que_prueba": "Una pieza que no es STL ni STEP (un OBJ) se rechaza y dice que se exporte a STEP o a STL",
+      "que_prueba": "A part that is neither an STL nor a STEP (an OBJ) is rejected and says to export it to STEP or to STL",
       "probeta": null,
       "peticion": {
         "piezas": [
@@ -214,7 +214,7 @@
     },
     {
       "id": "dos-partes-de-un-objeto",
-      "que_prueba": "Dos STL que son partes del mismo objeto se laminan y se miran juntos",
+      "que_prueba": "Two STLs that are pieces of the same object are sliced and looked at together",
       "probeta": "test_parts/dos_partes.py",
       "peticion": {
         "piezas": [
@@ -230,7 +230,7 @@
     },
     {
       "id": "bloque-hundido",
-      "que_prueba": "Una pieza con el punto más bajo por debajo de la cama (z de −2 a 2) es falla sin laminar: el laminador imprimiría solo la mitad de arriba",
+      "que_prueba": "A part with its lowest point below the bed (z from −2 to 2) is a failure without slicing: the slicer would print only the upper half",
       "probeta": "test_parts/bloque_hundido.py",
       "peticion": {},
       "espera": {
@@ -241,7 +241,7 @@
     },
     {
       "id": "bloque-sano-listo",
-      "que_prueba": "Un bloque sin nada fino con el proyecto neutro se imprime: pasa, con capas, gramos y tiempo",
+      "que_prueba": "A block with nothing thin and the neutral project prints: it passes, with layers, grams and time",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {},
       "espera": {
@@ -253,7 +253,7 @@
     },
     {
       "id": "bloque-sano-en-step",
-      "que_prueba": "El mismo bloque en STEP se lamina como la malla que se saca de él y da lo mismo que en STL: pasa",
+      "que_prueba": "The same block in STEP is sliced as the mesh made from it and gives the same as in STL: it passes",
       "probeta": "test_parts/bloque_sano_step.py",
       "peticion": {},
       "espera": {
@@ -265,7 +265,7 @@
     },
     {
       "id": "cambio-de-tipo-que-no-vale",
-      "que_prueba": "Un cambio que no es texto, número ni lista se rechaza antes de laminar",
+      "que_prueba": "A change that is not a text, a number or a list is rejected before slicing",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -281,7 +281,7 @@
     },
     {
       "id": "cambio-fuera-de-rango",
-      "que_prueba": "Un cambio que el laminador dice fuera de su rango se rechaza con su clave y su valor",
+      "que_prueba": "A change that the slicer says is out of its range is rejected with its key and its value",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -297,7 +297,7 @@
     },
     {
       "id": "aceptados-a-medias",
-      "que_prueba": "Un fichero de aceptados cortado a medias se rechaza antes de laminar, nunca es «sin aceptados»",
+      "que_prueba": "A file of accepted findings cut off halfway is rejected before slicing, it is never “no accepted findings”",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "aceptados": "aceptados/a_medias.json"
@@ -311,7 +311,7 @@
     },
     {
       "id": "proyecto-de-dos-objetos",
-      "que_prueba": "Un proyecto con dos objetos en la placa se rechaza: la pieza va en el único objeto del proyecto",
+      "que_prueba": "A project with two objects on the plate is rejected: the part goes in the only object of the project",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "proyecto": "proyectos/dos_objetos.3mf"
@@ -325,7 +325,7 @@
     },
     {
       "id": "parcial-con-fallas",
-      "que_prueba": "Mirar solo unas capas y encontrar ya una falla es falla, aunque no se haya mirado todo",
+      "que_prueba": "Looking at only some layers and already finding a failure is a failure, even if not everything has been looked at",
       "probeta": "test_parts/hueco_0_20.py",
       "peticion": {
         "capas": [
@@ -342,7 +342,7 @@
     },
     {
       "id": "extrusion-absoluta",
-      "que_prueba": "Un G-code con extrusión absoluta no se puede mirar: no evaluable, con lo que falta",
+      "que_prueba": "A G-code with absolute extrusion cannot be looked at: not evaluable, with what is missing",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -358,7 +358,7 @@
     },
     {
       "id": "modo-jarron",
-      "que_prueba": "El modo jarrón cambia otros ajustes del proyecto (paredes, relleno, techo): no llegaron al G-code",
+      "que_prueba": "Vase mode changes other settings of the project (walls, infill, top): they did not reach the G-code",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -374,7 +374,7 @@
     },
     {
       "id": "planchado-de-soporte",
-      "que_prueba": "Un tipo de línea que la orden no conoce («Support ironing») da no evaluable, nunca pasa",
+      "que_prueba": "A line type that the command does not know (“Support ironing”) gives not evaluable, it never passes",
       "probeta": "test_parts/voladizo_10.py",
       "peticion": {
         "cambios": {
@@ -391,7 +391,7 @@
     },
     {
       "id": "dos-filamentos-purga-sin-causa",
-      "que_prueba": "Con dos filamentos, la purga que la cabecera cambia queda sin causa conocida: a mirar, no pasa",
+      "que_prueba": "With two filaments, the purge that the header changes is left without a known cause: to review, it does not pass",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "proyecto": "proyectos/dos_filamentos.3mf",
@@ -411,7 +411,7 @@
     },
     {
       "id": "pasador-que-no-se-lamina",
-      "que_prueba": "Un pasador fino por encima de la última capa del G-code no se lamina: falla, no pasa",
+      "que_prueba": "A thin pin above the last layer of the G-code is not sliced: a failure, it does not pass",
       "probeta": "test_parts/pasador_arriba.py",
       "peticion": {},
       "espera": {
@@ -422,7 +422,7 @@
     },
     {
       "id": "cambio-que-afloja-el-ruido",
-      "que_prueba": "Un cambio de resolution no puede subir el umbral de ruido y tapar un hueco de 0,20",
+      "que_prueba": "A change of resolution cannot raise the noise threshold and hide a 0.20 gap",
       "probeta": "test_parts/hueco_0_20.py",
       "peticion": {
         "cambios": {
@@ -437,7 +437,7 @@
     },
     {
       "id": "lamina-mas-fina-que-una-capa",
-      "que_prueba": "Una pieza de la que el laminador no saca ninguna capa (20 × 20 × 0,05) no se imprime: falla, no un error",
+      "que_prueba": "A part from which the slicer gets no layer (20 × 20 × 0.05) does not print: a failure, not an error",
       "probeta": "test_parts/lamina_0_05.py",
       "peticion": {},
       "espera": {
@@ -448,7 +448,7 @@
     },
     {
       "id": "voladizo-sin-soportes",
-      "que_prueba": "Si el laminador avisa de un voladizo en el aire, que la orden no mira, no puede salir pasa",
+      "que_prueba": "If the slicer warns of an overhang in the air, which the command does not look at, it cannot come out as pasa",
       "probeta": "test_parts/voladizo_10.py",
       "peticion": {},
       "espera": {
@@ -459,7 +459,7 @@
     },
     {
       "id": "proyecto-escalado",
-      "que_prueba": "Un proyecto cuyo objeto está escalado (el transform de su <item> a escala 2) se rechaza antes de laminar: las piezas se meten donde está el objeto, solo trasladadas",
+      "que_prueba": "A project whose object is scaled (the transform of its <item> at scale 2) is rejected before slicing: the parts are put where the object is, only moved",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "proyecto": "proyectos/escalado.3mf"
@@ -473,7 +473,7 @@
     },
     {
       "id": "voladizo-con-soporte-normal",
-      "que_prueba": "Con soporte normal (capas de soporte intercaladas, independent_support_layer_height = 1 del neutro) el voladizo se juzga por la pieza: antes daba falla de detalle en las capas de solo soporte",
+      "que_prueba": "With normal support (support layers in between, independent_support_layer_height = 1 of the neutral one) the overhang is judged by the part: before, it gave a detail failure in the support-only layers",
       "probeta": "test_parts/voladizo_10.py",
       "peticion": {
         "cambios": {
@@ -489,7 +489,7 @@
     },
     {
       "id": "voladizo-con-balsa",
-      "que_prueba": "Con balsa el G-code sube la pieza: se compara con el CAD bajada a su suelo; antes, falla de detalle en la balsa y el techo corrido 0,9 mm",
+      "que_prueba": "With a raft the G-code raises the part: it is compared with the CAD after lowering it to its floor; before, a detail failure in the raft and the top shifted by 0.9 mm",
       "probeta": "test_parts/voladizo_10.py",
       "peticion": {
         "cambios": {
@@ -505,7 +505,7 @@
     },
     {
       "id": "voladizo-con-soporte-normal-y-balsa",
-      "que_prueba": "Balsa y soporte normal a la vez: capas de solo soporte dentro de la balsa y encima",
+      "que_prueba": "Raft and normal support at the same time: support-only layers inside the raft and above it",
       "probeta": "test_parts/voladizo_10.py",
       "peticion": {
         "cambios": {
@@ -522,7 +522,7 @@
     },
     {
       "id": "bloque-sano-con-balsa",
-      "que_prueba": "Un bloque sin nada fino sobre balsa pasa (antes, falla en las capas de la balsa)",
+      "que_prueba": "A block with nothing thin on a raft passes (before, a failure in the layers of the raft)",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -537,7 +537,7 @@
     },
     {
       "id": "voladizo-con-aleta-y-soporte",
-      "que_prueba": "Una pared de 0,09 junto al soporte sigue fallando: el soporte no cuenta como plástico de la pieza",
+      "que_prueba": "A 0.09 wall next to the support still fails: the support does not count as plastic of the part",
       "probeta": "test_parts/voladizo_aleta.py",
       "peticion": {
         "cambios": {
@@ -553,7 +553,7 @@
     },
     {
       "id": "voladizo-con-aleta-soporte-y-balsa",
-      "que_prueba": "La misma pared fina con soporte y balsa sigue fallando",
+      "que_prueba": "The same thin wall with support and raft still fails",
       "probeta": "test_parts/voladizo_aleta.py",
       "peticion": {
         "cambios": {
@@ -569,7 +569,7 @@
     },
     {
       "id": "parte-entera-sobre-soporte",
-      "que_prueba": "Una parte entera en el aire sostenida solo por soporte no pasa sin más: a mirar, con la parte (antes «se imprime» sin aviso; sin soporte, el laminador avisa)",
+      "que_prueba": "A whole piece in the air held only by support does not simply pass: to review, with the piece (before, “it prints” without a warning; without support, the slicer warns)",
       "probeta": "test_parts/parte_en_el_aire.py",
       "peticion": {
         "cambios": {
@@ -584,7 +584,7 @@
     },
     {
       "id": "bloque-sin-tapa-arriba",
-      "que_prueba": "Un bloque macizo laminado con top_shell_layers 0 sale sin tapa: no es la pieza del CAD",
+      "que_prueba": "A solid block sliced with top_shell_layers 0 comes out without a top: it is not the part of the CAD",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -599,7 +599,7 @@
     },
     {
       "id": "bloque-sin-tapas-ni-relleno",
-      "que_prueba": "Sin tapas (arriba y abajo) y con relleno 0 % no pasa (B13)",
+      "que_prueba": "Without top or bottom shells and with 0 % infill it does not pass (B13)",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "bloque-relleno-0",
-      "que_prueba": "Con tapas y relleno 0 % se imprime pero va vacío por dentro: a mirar",
+      "que_prueba": "With top and bottom shells and 0 % infill it prints but it is hollow inside: to review",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {
@@ -631,7 +631,7 @@
     },
     {
       "id": "cambios-en-datos-impresion",
-      "que_prueba": "Lo que se cambia con `cambios` (3 perímetros, 40 % de relleno) se ve en datos.impresion, leído del G-code",
+      "que_prueba": "What is changed with `cambios` (3 perimeters, 40 % infill) is seen in datos.impresion, read from the G-code",
       "probeta": "test_parts/bloque_sano.py",
       "peticion": {
         "cambios": {

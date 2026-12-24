@@ -7,7 +7,7 @@ use crate::datos::Datos;
 use crate::paquete::Paquete;
 
 /// Lo que dice un binario del repo, como siempre: ahí el fichero de ejecutores se da.
-const FALTA: &str = "falta la ruta (opción --ejecutores o variable TALOS_EJECUTORES)";
+const FALTA: &str = "the path is missing (option --ejecutores or variable TALOS_EJECUTORES)";
 
 /// El fichero de ejecutores que generó `talos preparar`, si el binario que corre es del paquete que está preparado.
 pub fn ejecutores() -> Result<PathBuf, String> {
@@ -16,9 +16,11 @@ pub fn ejecutores() -> Result<PathBuf, String> {
         .ok_or_else(|| FALTA.to_string())?;
     let datos = Datos::del_entorno().map_err(|f| f.texto)?;
     match datos.leer_instalado() {
-        None => Err("TALOS aún no está preparado en este equipo: ejecuta «talos preparar» (dice antes cuánto baja)".into()),
+        None => Err("TALOS is not set up on this computer yet: run `talos preparar` (it first says how much it \
+                     downloads)".into()),
         Some(i) if i.paquete != paquete.ficha.id => Err(format!(
-            "este TALOS ({} {}) no es el que se preparó ({} {}): ejecuta «talos preparar» con el nuevo para ponerlo al día",
+            "this TALOS ({} {}) is not the one that was set up ({} {}): run `talos preparar` with the new one to \
+             bring it up to date",
             paquete.ficha.version, corto(&paquete.ficha.commit), i.version, corto(&i.commit)
         )),
         Some(_) => Ok(datos.ejecutores()),

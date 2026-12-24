@@ -28,7 +28,8 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "simula_rodilla_brazo_largo",
-    "que_prueba": "Con la carga demasiado lejos el servo no sostiene y el recibo dice cuánto falta.",
+    "que_prueba": "With the load too far away the servo does not have enough torque, and the receipt says how much "
+                  "is missing.",
     "cotas": dict(R.cotas(), pie_g=500, pie_mm=120),
     "caso": "rodilla-brazo-largo",
 }

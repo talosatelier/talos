@@ -24,7 +24,8 @@ ALTO_PASADOR = 3.0
 
 FICHA = {
     "nombre": "pasador_arriba",
-    "que_prueba": "Un rasgo fino por encima de todo lo demás, que el laminador deja fuera del G-code: no se imprime.",
+    "que_prueba": "A thin feature above everything else, which the slicer leaves out of the G-code: it does not get "
+                  "printed.",
     "cotas": {"lado_mm": LADO, "alto_base_mm": ALTO_BASE, "pasador_mm": PASADOR, "alto_pasador_mm": ALTO_PASADOR,
               "alto_mm": ALTO_BASE + ALTO_PASADOR},
     "caso": "pasador-que-no-se-lamina",

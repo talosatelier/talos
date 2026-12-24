@@ -1,11 +1,11 @@
 {
   "formato": "talos-casos/1",
   "orden": "encaja",
-  "nota": "Cada probeta deja en la carpeta base el conjunto (`conjunto.json`), sus STEP o STL (`piezas/`) y la ficha del servo (`fichas/xl330-m288-t.json`); la petición base es la de la rodilla: {\"conjunto\": \"conjunto.json\", \"solidos\": [\"piezas/muslo.step\", \"piezas/tibia.step\"], \"fichas\": [\"fichas/xl330-m288-t.json\"]} (test_parts/_rodilla.py, PETICION), y cada caso cambia lo suyo. Ningún caso necesita Bambu Studio. La rodilla con el servo de verdad no puede dar «pasa» mientras su ficha tenga cotas sin contrastar con un servo en la mano (D-044).",
+  "nota": "Each test part leaves in the base folder the assembly (`conjunto.json`), its STEP or STL files (`piezas/`) and the datasheet of the servo (`fichas/xl330-m288-t.json`); the base request is that of the knee: {\"conjunto\": \"conjunto.json\", \"solidos\": [\"piezas/muslo.step\", \"piezas/tibia.step\"], \"fichas\": [\"fichas/xl330-m288-t.json\"]} (test_parts/_rodilla.py, PETICION), and each case changes its own things. No case needs Bambu Studio. The knee with the real servo cannot give `pasa` while its datasheet has dimensions not verified with a servo in hand (D-044).",
   "casos": [
     {
       "id": "dos-piezas-sanas",
-      "que_prueba": "Dos piezas impresas atornilladas, con su montaje y su holgura: pasa limpio",
+      "que_prueba": "Two printed parts screwed together, with their assembly steps and their clearance: a clean pass",
       "probeta": "test_parts/conjunto_dos_piezas.py",
       "peticion": {
         "solidos": [
@@ -22,7 +22,7 @@
     },
     {
       "id": "rodilla-sana",
-      "que_prueba": "La rodilla bien hecha encaja, y queda «a mirar» porque la ficha del servo no está contrastada",
+      "que_prueba": "The knee done right fits, and is left to review because the servo's datasheet is not verified",
       "probeta": "test_parts/conjunto_rodilla.py",
       "peticion": {},
       "espera": {
@@ -33,7 +33,7 @@
     },
     {
       "id": "rodilla-con-hueco",
-      "que_prueba": "La rodilla en horquilla del agente (encargo D1, caso A): doce tornillos que cierran 0,25 mm de hueco y el brazo de la rueda loca en las zonas de cable supuestas del servo: «a mirar»",
+      "que_prueba": "The fork knee of the agent (brief D1, case A): twelve screws that close a 0.25 mm gap and the idler arm in the assumed cable zones of the servo: to review",
       "probeta": "test_parts/conjunto_rodilla_horquilla.py",
       "peticion": {},
       "espera": {
@@ -44,7 +44,7 @@
     },
     {
       "id": "rodilla-choca-montada",
-      "que_prueba": "La tibia invade el cuerpo del servo en posición montada",
+      "que_prueba": "The tibia cuts into the body of the servo as assembled",
       "probeta": "test_parts/conjunto_rodilla_choca_montada.py",
       "peticion": {},
       "espera": {
@@ -55,7 +55,7 @@
     },
     {
       "id": "rodilla-choca-al-girar",
-      "que_prueba": "Montada no choca; a 58,8° la tibia pega en el muslo, dentro de los límites declarados",
+      "que_prueba": "No collision as assembled; at 58.8° the tibia hits the thigh, within the declared limits",
       "probeta": "test_parts/conjunto_rodilla_choca_al_girar.py",
       "peticion": {},
       "espera": {
@@ -66,7 +66,7 @@
     },
     {
       "id": "rodilla-no-se-monta",
-      "que_prueba": "Montada no choca, pero el servo no entra en el muslo por donde dice el montaje",
+      "que_prueba": "No collision as assembled, but the servo does not go into the thigh the way the assembly steps say",
       "probeta": "test_parts/conjunto_rodilla_servo_encerrado.py",
       "peticion": {},
       "espera": {
@@ -77,7 +77,7 @@
     },
     {
       "id": "rodilla-tornillo-tapado",
-      "que_prueba": "Un tornillo no tiene camino de entrada: la tibia tapa su cabeza",
+      "que_prueba": "A screw has no way in: the tibia covers its head",
       "probeta": "test_parts/conjunto_rodilla_tornillo_tapado.py",
       "peticion": {},
       "espera": {
@@ -88,7 +88,7 @@
     },
     {
       "id": "rodilla-zona-invadida",
-      "que_prueba": "La tibia montada ocupa las zonas de cable de una ficha del servo que las da como fuente (en la de verdad son un supuesto): falla",
+      "que_prueba": "The assembled tibia takes up the cable zones of a servo datasheet that gives them as `fuente` (in the real one they are an assumption): a fail",
       "probeta": "test_parts/conjunto_rodilla_zona_invadida.py",
       "peticion": {},
       "espera": {
@@ -99,7 +99,7 @@
     },
     {
       "id": "rodilla-holgura-corta",
-      "que_prueba": "La holgura declarada entre muslo y tibia mide menos que su mínimo",
+      "que_prueba": "The clearance declared between thigh and tibia measures less than its minimum",
       "probeta": "test_parts/conjunto_rodilla_holgura_corta.py",
       "peticion": {},
       "espera": {
@@ -110,7 +110,7 @@
     },
     {
       "id": "rodilla-tornillo-desalineado",
-      "que_prueba": "El agujero del muslo está a 1 mm de la fijación del servo",
+      "que_prueba": "The hole of the thigh is 1 mm away from the fixing of the servo",
       "probeta": "test_parts/conjunto_rodilla_agujero_corrido.py",
       "peticion": {},
       "espera": {
@@ -121,7 +121,7 @@
     },
     {
       "id": "rodilla-tornillo-largo",
-      "que_prueba": "Un M2x8 en el plato con el brazo de 3 mm entra 5 mm donde el agujero del plato da 3: choca con la carcasa (lo avisa el e-manual de ROBOTIS)",
+      "que_prueba": "An M2x8 in the output plate with the 3 mm arm goes in 5 mm where the hole of the plate gives 3: it hits the housing (the ROBOTIS e-manual warns about it)",
       "probeta": "test_parts/conjunto_rodilla_tornillo_largo.py",
       "peticion": {},
       "espera": {
@@ -132,7 +132,7 @@
     },
     {
       "id": "rodilla-tornillo-corto",
-      "que_prueba": "Un tornillo del muslo que no llega al agujero donde agarra (se queda en el tramo libre)",
+      "que_prueba": "A thigh screw that does not reach the hole where it grips (it stays in the free stretch)",
       "probeta": "test_parts/conjunto_rodilla_tornillo_corto.py",
       "peticion": {},
       "espera": {
@@ -143,7 +143,7 @@
     },
     {
       "id": "rodilla-cabeza-en-el-aire",
-      "que_prueba": "Un M2x8 en plato_1 con la cabeza 2 mm por encima de la tibia: entra 3 mm contado desde donde está declarado, pero no sujeta porque la cabeza no apoya",
+      "que_prueba": "An M2x8 at plato_1 with its head 2 mm above the tibia: it goes in 3 mm counted from where it is declared, but it does not hold because the head rests on nothing",
       "probeta": "test_parts/conjunto_rodilla_cabeza_en_el_aire.py",
       "peticion": {},
       "espera": {
@@ -154,7 +154,7 @@
     },
     {
       "id": "cabeza-sobre-un-componente",
-      "que_prueba": "Dos tornillos con la cabeza apoyada en un componente comprado: su ficha da formas macizas y no declara los agujeros, así que no se puede decir que sujetan y queda «a mirar» (hasta 0.5.0, la orden se caía)",
+      "que_prueba": "Two screws with the head resting on a bought component: its datasheet gives solid shapes and does not declare the holes, so it cannot be said that they hold it and it is left to review (up to 0.5.0, the command crashed)",
       "probeta": "test_parts/conjunto_cabeza_sobre_componente.py",
       "peticion": {
         "solidos": [
@@ -172,7 +172,7 @@
     },
     {
       "id": "agujero-de-paso-declarado",
-      "que_prueba": "La misma placa comprada con sus dos agujeros de paso (Ø2,4) declarados y medidos en la ficha: los M2 pasan, la cabeza no se cuela y apoya, y ya no queda nada a mirar",
+      "que_prueba": "The same bought board with its two clearance holes (Ø2.4) declared and measured in the datasheet: the M2 screws go through, the head does not slip through and rests on it, and nothing is left to review",
       "probeta": "test_parts/conjunto_agujero_declarado.py",
       "peticion": {
         "solidos": [
@@ -190,7 +190,7 @@
     },
     {
       "id": "salida-del-servo-contra-sus-tornillos",
-      "que_prueba": "Una barra dibujada en la salida del servo da, al girar, en las cabezas de los tornillos que sujetan sus orejas: la cabeza se mira también contra el componente que aprieta",
+      "que_prueba": "A bar drawn on the output of the servo hits, when turning, the heads of the screws that hold its ears: the head is also checked against the component it clamps",
       "probeta": "test_parts/conjunto_servo_por_las_orejas.py",
       "peticion": {
         "solidos": [
@@ -209,7 +209,7 @@
     },
     {
       "id": "cabeza-contra-la-pieza-donde-rosca",
-      "que_prueba": "El reborde de una bandeja impresa queda 0,2 mm dentro de la cabeza de un tornillo que rosca en ella: la cabeza se mira también contra la pieza donde rosca (hasta 0.5.1, encajaba)",
+      "que_prueba": "The rim of a printed tray is 0.2 mm inside the head of a screw that threads into it: the head is also checked against the part it threads into (up to 0.5.1, it fitted)",
       "probeta": "test_parts/conjunto_cabeza_contra_el_reborde.py",
       "peticion": {
         "solidos": [
@@ -226,7 +226,7 @@
     },
     {
       "id": "rodilla-sin-montaje",
-      "que_prueba": "Sin `montaje` no hay «pasa»: no chocar montado no es poderse montar",
+      "que_prueba": "Without `montaje` there is no `pasa`: not colliding once assembled does not mean it can be assembled",
       "probeta": "test_parts/conjunto_rodilla_sin_montaje.py",
       "peticion": {},
       "espera": {
@@ -237,7 +237,7 @@
     },
     {
       "id": "conjunto-id-repetido",
-      "que_prueba": "Dos cuerpos con el mismo identificador",
+      "que_prueba": "Two bodies with the same identifier",
       "probeta": "test_parts/conjunto_id_repetido.py",
       "peticion": {},
       "espera": {
@@ -248,7 +248,7 @@
     },
     {
       "id": "junta-a-cuerpo-que-no-existe",
-      "que_prueba": "Una junta cuyo hijo no está en el conjunto",
+      "que_prueba": "A joint whose child is not in the assembly",
       "probeta": "test_parts/conjunto_junta_huerfana.py",
       "peticion": {},
       "espera": {
@@ -259,7 +259,7 @@
     },
     {
       "id": "solido-sin-pasar",
-      "que_prueba": "El conjunto nombra un STEP que no llega en `solidos`",
+      "que_prueba": "The assembly names a STEP that does not come in `solidos`",
       "probeta": "test_parts/conjunto_rodilla_falta_solido.py",
       "peticion": {
         "solidos": [
@@ -274,7 +274,7 @@
     },
     {
       "id": "ficha-rota",
-      "que_prueba": "Una ficha que no cumple su contrato",
+      "que_prueba": "A datasheet that does not meet its contract",
       "probeta": "test_parts/conjunto_rodilla_ficha_rota.py",
       "peticion": {},
       "espera": {
@@ -285,7 +285,7 @@
     },
     {
       "id": "step-truncado",
-      "que_prueba": "Un sólido del conjunto cortado a medias",
+      "que_prueba": "A solid of the assembly cut halfway",
       "probeta": "test_parts/conjunto_rodilla_step_truncado.py",
       "peticion": {},
       "espera": {
@@ -296,7 +296,7 @@
     },
     {
       "id": "pata-dos-servos",
-      "que_prueba": "Dos servos en el muslo: el de la cadera con el cuerpo en el hijo (`actuador_cuerpo_en: hijo`, la salida a la cadera) y el de la rodilla en el padre. Sin choques al girar las dos juntas de −90° a 90°, ocho M2x6 que sujetan y caben; con el servo de prueba todo «medido», encaja",
+      "que_prueba": "Two servos in the thigh: the hip one with its body on the child (`actuador_cuerpo_en: hijo`, the output to the hip) and the knee one on the parent. No collisions when turning the two joints from −90° to 90°, eight M2x6 that hold and fit; with the test servo all “medido”, it fits",
       "probeta": "test_parts/conjunto_pata_dos_servos.py",
       "peticion": {
         "solidos": [
@@ -316,7 +316,7 @@
     },
     {
       "id": "dos-piezas-en-stl",
-      "que_prueba": "Las dos placas atornilladas de dos-piezas-sanas, las dos en STL (la malla que saca medir de cada STEP): mismo veredicto que en STEP, por el motor de malla (encaja 0.5.0)",
+      "que_prueba": "The two screwed plates of dos-piezas-sanas, both in STL (the mesh medir makes of each STEP): same verdict as in STEP, through the mesh engine (encaja 0.5.0)",
       "probeta": "test_parts/conjunto_dos_piezas_stl.py",
       "peticion": {
         "solidos": [
@@ -333,7 +333,7 @@
     },
     {
       "id": "rodilla-muslo-en-stl",
-      "que_prueba": "La rodilla de serie con el muslo en STL y la tibia en STEP: pares y tornillos del muslo sobre la malla; mismo veredicto que toda en STEP (encaja 0.5.0)",
+      "que_prueba": "The default knee with the thigh in STL and the tibia in STEP: pairs and screws of the thigh on the mesh; same verdict as all in STEP (encaja 0.5.0)",
       "probeta": "test_parts/conjunto_rodilla_muslo_stl.py",
       "peticion": {
         "solidos": [
@@ -349,7 +349,7 @@
     },
     {
       "id": "stl-abierto",
-      "que_prueba": "Una pieza en STL a la que le falta un triángulo: no se repara, se rechaza diciendo cuántas aristas quedan abiertas (encaja 0.5.0)",
+      "que_prueba": "An STL part with one triangle missing: it is not repaired, it is rejected saying how many edges are left open (encaja 0.5.0)",
       "probeta": "test_parts/conjunto_rodilla_stl_abierto.py",
       "peticion": {
         "solidos": [
@@ -365,7 +365,7 @@
     },
     {
       "id": "paso-de-quien-pide",
-      "que_prueba": "La rodilla bien hecha con el paso del giro que pone quien pide (2,5°), y el corto lo dice",
+      "que_prueba": "The knee done right with the turning step set by whoever asks (2.5°), and the short receipt says so",
       "probeta": "test_parts/conjunto_rodilla.py",
       "peticion": {
         "paso_grados": 2.5

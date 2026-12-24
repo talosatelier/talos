@@ -31,7 +31,7 @@ def ficha_placa() -> dict:
     def dato(valor):
         return {"valor": valor, "estado": "medido", "nota": P.NOTA}
     f["fijaciones"] = [{"id": f"esquina_{i}", "en": "cuerpo", "posicion_mm": dato([x, y, P.ALTO_PLACA]), "eje": [0, 0, -1],
-                        "rosca": {"tipo": "paso", "designacion": dato("agujero de paso para M2"),
+                        "rosca": {"tipo": "paso", "designacion": dato("clearance hole for M2"),
                                   "profundidad_util_mm": dato(P.ALTO_PLACA), "diametro_agujero_mm": dato(PASO_D)}}
                        for i, (x, y) in enumerate(P.AGUJEROS, 1)]
     return f
@@ -39,7 +39,8 @@ def ficha_placa() -> dict:
 
 FICHA = {
     "nombre": "conjunto_agujero_declarado",
-    "que_prueba": "Dos tornillos con la cabeza sobre una placa comprada cuya ficha declara sus agujeros de paso: sujetan.",
+    "que_prueba": "Two screws with the head on a bought board whose datasheet declares its clearance holes: they "
+                  "hold it down.",
     "cotas": {**P.FICHA["cotas"], "paso_d_mm": PASO_D},
     "caso": "agujero-de-paso-declarado",
 }

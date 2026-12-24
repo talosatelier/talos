@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-recibo-detalle/1",
-  "title": "Lo que contesta «estado» por MCP con `detalle`: partes del recibo, tal cual están en él",
-  "description": "Con `detalle: \"todo\"` contesta el recibo entero (`talos-recibo/1`); con nombres, esto (D-098).",
+  "title": "What `estado` answers over MCP with `detalle`: parts of the receipt, exactly as they are in it",
+  "description": "With `detalle: \"todo\"` it answers the whole receipt (`talos-recibo/1`); with names, this (D-098).",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "id_trabajo", "recibo", "partes"],
@@ -10,7 +10,7 @@
     "formato": { "const": "talos-recibo-detalle/1" },
     "id_trabajo": { "type": "string", "pattern": "^[0-9a-f]{16,64}$" },
     "recibo": {
-      "description": "El recibo del que salen: dónde está y su huella.",
+      "description": "The receipt they come from: where it is and its fingerprint.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ruta", "sha256", "bytes"],
@@ -21,7 +21,7 @@
       }
     },
     "partes": {
-      "description": "Cada parte pedida (ruta con puntos desde la raíz del recibo; en una lista, una posición o un tramo: `datos.uniones.0-39`) → su valor.",
+      "description": "Each requested part (dotted path from the root of the receipt; in a list, a position or a range: `datos.uniones.0-39`) → its value.",
       "type": "object",
       "minProperties": 1
     }

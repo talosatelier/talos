@@ -17,7 +17,7 @@ Only what the person said, dated. What the agent adds starts with «assumed» un
 - <rellenar: which parts are printed and what each one holds>
 - <rellenar: fixed measurements, with units: distances, rotation limits, named clearances>
 - <rellenar: loads: how much, where and in which pose>
-- Command rules, thresholds and coefficients: the defaults.
+- Command rules, thresholds and safety factors: the defaults.
 
 ## Vales
 Sign-offs: the person writes them with the line `talos etapas .` gives. If a file of that stage changes, the sign-off

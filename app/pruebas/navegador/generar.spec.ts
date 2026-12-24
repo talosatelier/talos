@@ -127,7 +127,7 @@ test('sin proyecto o sin servicio, el apartado también está y dice por qué', 
 })
 
 test('si se cae la columna de pruebas o algo de las simulaciones, lo demás sigue', async ({ page, vigilancia }) => {
-  vigilancia.permitidos.push(/fallo provocado/)
+  vigilancia.permitidos.push(/failure caused by the test/)
   const a = await abrirContraMalo(page, { r: copia() })
   try {
     await trasPrimeraImagen(page)
@@ -168,12 +168,12 @@ test('con una pieza elegida: «Generar» si no está hecha; la fase y «Parar»;
     await apartado(page).getByRole('button', { name: 'Parar Tensiones de base' }).click()
     expect(await pegaSim(page, (p) => p.canceladas)).toBe(1)
     await expect(apartado(page).locator('[data-fase]')).toHaveCount(0)
-    await pegaSim(page, (p) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'Primero pasa «Se sostiene» <b>ya</b>.' }) })
+    await pegaSim(page, (p) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands” <b>now</b>.' }) })
     const s = linea(page, 'tapa')
     await expect(s.locator('[data-hace="reintentar-generar"]')).toHaveText('Reintentar')
     await expect(page.locator('[data-motivo-simulacion]')).toHaveCount(0)
     await s.locator('[data-hace="ver-motivo-simulacion"]').click()
-    await expect(page.locator('[data-motivo-simulacion]')).toHaveText('No se pudo generar: Primero pasa «Se sostiene» <b>ya</b>.')
+    await expect(page.locator('[data-motivo-simulacion]')).toHaveText('No se pudo generar: First run “Stands” <b>now</b>.')
     await page.waitForTimeout(500)
     await s.locator('[data-hace="reintentar-generar"]').click()
     expect((await pegaSim(page, (p) => p.pedidas)).at(-1)).toEqual({ tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa' })
@@ -358,7 +358,7 @@ test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada 
     for (const falla of [true, false, false]) {
       const pieza = (await pedir(page)).at(-1)!
       orden.push(pieza)
-      if (falla) await pegaSim(page, (p, z) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: z, texto: 'Primero pasa «Se sostiene».' }) }, pieza)
+      if (falla) await pegaSim(page, (p, z) => { p.poner(null, { tipo: 'elementos_finitos', conjunto: 'banco', pieza: z, texto: 'First run “Stands”.' }) }, pieza)
       else {
         sims(a.malo.esc.r).push(hecha(pieza, true))
         await acaba(page)
@@ -375,7 +375,7 @@ test('en la cola, si una falla se sigue con la otra; la fallida se dice plegada 
     await expect(g.locator('[data-fallidas]')).toHaveText('1 falló')
     await g.locator('[data-tipo]').click()
     await linea(page, orden[0]!).locator('[data-hace="ver-motivo-simulacion"]').click()
-    await expect(page.locator('[data-motivo-simulacion]')).toContainText('Primero pasa «Se sostiene».')
+    await expect(page.locator('[data-motivo-simulacion]')).toContainText('First run “Stands”.')
     await page.waitForTimeout(500)
     await linea(page, orden[0]!).locator('[data-hace="reintentar-generar"]').click()
     expect((await pedir(page)).slice(3)).toEqual([orden[0]])
@@ -477,7 +477,7 @@ test.describe('tan poco texto como en el boceto C', () => {
       await expect(page.locator('[data-gasto]').first()).toBeVisible()
       await expect(page.locator('.panel--derecha [data-marca="version-anterior"]')).toHaveCount(4)
       await expect(page.locator('[data-leyenda-antes]')).toHaveText('hecho con una versión anterior de la prueba')
-      await expect(page.locator('.panel--derecha button[data-orden="encaja"] .fila__sub')).toHaveAttribute('title', /sin medir en el componente/)
+      await expect(page.locator('.panel--derecha button[data-orden="encaja"] .fila__sub')).toHaveAttribute('title', /without measuring them on the component/)
     } finally {
       await a.cerrar()
     }

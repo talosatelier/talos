@@ -187,7 +187,7 @@ class FichaRota(unittest.TestCase):
         return self.escribir(ficha)
 
     def test_un_fichero_que_no_esta_o_no_es_json(self):
-        self.assertParaCon(self.t / "no_esta.json", "no existe")
+        self.assertParaCon(self.t / "no_esta.json", "does not exist")
         self.assertParaCon(self.escribir(b"{\"formato\": "), "JSON")
         self.assertParaCon(self.escribir(b"\xff\xfe{}"), "UTF-8")
         self.assertParaCon(self.escribir(XL330.read_bytes()[:-40]), "JSON")
@@ -225,7 +225,7 @@ class FichaRota(unittest.TestCase):
         for nombre, (mutar, palabra) in casos.items():
             with self.subTest(caso=nombre):
                 texto = self.assertParaCon(self.con(mutar), palabra)
-                self.assertTrue(texto.startswith("La ficha fichas/rota.json no vale: "), texto)
+                self.assertTrue(texto.startswith("The datasheet fichas/rota.json is not valid: "), texto)
 
     def test_sin_ruta_la_frase_lleva_solo_el_nombre_del_fichero(self):
         with self.assertRaises(Parada) as c:

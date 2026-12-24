@@ -1,5 +1,5 @@
 // Ajustes → Cuentas, lo que no es React (src/cuentas/): qué se manda al lanzador con lo escrito, cómo se leen sus
-// respuestas, que los textos de cada proveedor en español son los de `proveedores.json` y que el inglés no se deja nada en
+// respuestas, que los textos de cada proveedor en inglés son los de `proveedores.json` y que el inglés no se deja nada en
 // español, y que la clave no sale en ningún texto, registro ni fichero. Con el lanzador de verdad y un proveedor de pega en
 // el equipo (ninguna clave de verdad ni llamada fuera), en los dos idiomas.
 
@@ -100,8 +100,9 @@ async function lanzador(t: TestContext, cifrador: Cifrador = CIFRADOR, ollama = 
 
 // ---------------------------------------------------------------- los textos de cada proveedor
 
-test('en español, el nombre, los datos, el aviso, los accesos y las notas de cada proveedor son los de proveedores.json', () => {
-  ponerIdioma('es')
+test('en inglés, el nombre, los datos, el aviso, los accesos y las notas de cada proveedor son los de proveedores.json', (t) => {
+  ponerIdioma('en')
+  t.after(() => ponerIdioma('es'))
   for (const p of JSON_PROVEEDORES) {
     assert.equal(nombreDeProveedor(p), p.nombre, p.id)
     assert.equal(datosDeProveedor(p), p.datos, p.id)

@@ -135,9 +135,9 @@ class AisladoPorLlamada(ConCarpeta):
 class LaminadorQueFalla(ConCarpeta):
     def test_bambu_muerto_por_una_senal_o_sin_sitio_en_disco_es_laminador_caido_y_un_codigo_propio_no(self):
         for nombre, cuerpo, texto in (
-                ("segv", "kill -SEGV $$", r"murió por la señal SIGSEGV \(código -11\)"),
-                ("xfsz", "kill -XFSZ $$", r"murió por la señal SIGXFSZ \(código -25\)"),
-                ("disco", 'echo "write: No space left on device" >&2; exit 1', r"sin sitio en disco \(código 1\)")):
+                ("segv", "kill -SEGV $$", r"was killed by signal SIGSEGV \(code -11\)"),
+                ("xfsz", "kill -XFSZ $$", r"was killed by signal SIGXFSZ \(code -25\)"),
+                ("disco", 'echo "write: No space left on device" >&2; exit 1', r"ran out of disk space \(code 1\)")):
             with self.subTest(nombre):
                 d = self.t / nombre
                 d.mkdir()
@@ -157,13 +157,13 @@ class LaminadorQueFalla(ConCarpeta):
                 proy = C.proyecto(d / "proyecto.3mf")
                 trabajo = d / "trabajo"
                 falso = C.falso(d, 'echo "[error] no se lamina $PWD/proyecto__laminado.3mf ni $ent"; exit 156')
-                with self.assertRaisesRegex(LaminadoFallido, r"salió con código 156") as e:
+                with self.assertRaisesRegex(LaminadoFallido, r"exited with code 156") as e:
                     laminar_proyecto(proy, trabajo / "proyecto__laminado.3mf", trabajo, appimage=falso)
                 self.assertNotIsInstance(e.exception, LaminadorCaido)
                 self.assertIn(carpeta, e.exception.log.read_text())
 
     def test_codigo_distinto_de_cero_es_laminado_fallido_con_su_log(self):
-        with self.assertRaisesRegex(LaminadoFallido, r"salió con código 3") as e:
+        with self.assertRaisesRegex(LaminadoFallido, r"exited with code 3") as e:
             self.laminar(C.falso_que_falla(self.t))
         self.assertIn("fallo inventado", e.exception.log.read_text())
         self.assertEqual(len(C.llamadas(self.t)), 1)
@@ -173,20 +173,19 @@ class LaminadorQueFalla(ConCarpeta):
         # C7-R: relleno al 100 % con el patrón grid; Bambu Studio 02.08.02.61 sale con 238 y lo dice en su salida
         falso = C.falso(self.t, 'echo "Param values in 3mf/config error: "; echo "sparse_infill_pattern: grid '
                                 'doesn\'t work at 100%% density "; echo "run found error, return -18, exit..."; exit 238')
-        with self.assertRaisesRegex(LaminadoFallido, r"salió con código 238: el laminador rechaza un ajuste: "
-                                                     r"sparse_infill_pattern: grid doesn't work at 100% density"):
+        with self.assertRaisesRegex(LaminadoFallido, r"exited with code 238: the slicer rejects a setting: "):
             self.laminar(falso)
 
     def test_sin_g_code_es_laminado_fallido(self):
-        with self.assertRaisesRegex(LaminadoFallido, r"sin G-code"):
+        with self.assertRaisesRegex(LaminadoFallido, r"has no G-code"):
             self.laminar(C.falso_sin_gcode(self.t))
 
     def test_salir_con_cero_sin_dejar_el_3mf_es_laminado_fallido(self):
-        with self.assertRaisesRegex(LaminadoFallido, r"sin dejar el 3MF"):
+        with self.assertRaisesRegex(LaminadoFallido, r"without leaving the 3MF"):
             self.laminar(C.falso(self.t, "exit 0"))
 
     def test_se_pasa_de_tiempo_mata_el_grupo_aunque_ignore_sigterm_y_borra_sus_carpetas(self):
-        with self.assertRaisesRegex(LaminadoFallido, r"tiempo agotado"):
+        with self.assertRaisesRegex(LaminadoFallido, r"time limit reached"):
             self.laminar(C.falso_que_tarda(self.t), tiempo_max=1)
         for f in ("pid", "pid_hijo"):
             pid = C.leer_pid(self.t / f)
@@ -195,12 +194,12 @@ class LaminadorQueFalla(ConCarpeta):
         self.assertFalse((self.t / "acabo").exists())
 
     def test_bambu_que_no_arranca_con_126_o_127_es_laminador_no_disponible_con_su_log(self):
-        for codigo, texto in ((127, "no encuentra su programa o sus bibliotecas"), (126, "no se puede ejecutar")):
+        for codigo, texto in ((127, "it does not find its program or its libraries"), (126, "it cannot be run")):
             with self.subTest(codigo=codigo):
                 d = self.t / str(codigo)
                 d.mkdir()
-                with self.assertRaisesRegex(LaminadorNoDisponible, f"no arrancó: código {codigo} \\({texto}\\); su "
-                                                                   "salida, en logs/proyecto__laminado.log") as e:
+                with self.assertRaisesRegex(LaminadorNoDisponible, f"did not start: code {codigo} \\({texto}\\); its "
+                                                                   "output, in logs/proyecto__laminado.log") as e:
                     self.laminar(C.falso(d, f'echo "AppRun: line 9: bin/bambu-studio: No such file or directory"; '
                                             f"exit {codigo}"))
                 self.assertNotIsInstance(e.exception, LaminadoFallido)
@@ -211,26 +210,26 @@ class LaminadorQueFalla(ConCarpeta):
         app = self.t / "Bambu.AppImage"           # solo su cabecera: «AI\x02» en el byte 8
         app.write_bytes(b"\x7fELF\x02\x01\x01\x00AI\x02" + b"\x00" * 64)
         app.chmod(0o755)
-        for nombre, que in (("a b", "espacios"), ("a\tb", "espacios"), ("a'b", "comillas"), ('a"b', "comillas"),
-                            ("a\\b", "barras invertidas"), ("a:b", "«:» o «;»"), ("a;b", "«:» o «;»"),
-                            ("añb", "letras fuera de ASCII"),
-                            ("a b:ñ", "espacios y «:» o «;» y letras fuera de ASCII")):
+        for nombre, que in (("a b", "spaces"), ("a\tb", "spaces"), ("a'b", "quotation marks"), ('a"b', "quotation marks"),
+                            ("a\\b", "backslashes"), ("a:b", "“:” or “;”"), ("a;b", "“:” or “;”"),
+                            ("añb", "non-ASCII letters"),
+                            ("a b:ñ", "spaces and “:” or “;” and non-ASCII letters")):
             with self.subTest(nombre=nombre):
                 trabajo = self.t / nombre / "trabajo"
-                with self.assertRaisesRegex(LaminadorNoDisponible, f"^la carpeta de trabajo tiene {que} y el AppImage "
-                                                                   "de Bambu Studio no arranca desde ahí"):
+                with self.assertRaisesRegex(LaminadorNoDisponible, f"^the work folder has {que} and the Bambu Studio "
+                                                                   "AppImage does not start from there"):
                     laminar_proyecto(self.proy, trabajo / "l.3mf", trabajo, appimage=app)
                 self.assertFalse(trabajo.exists())
         # lo que sí aguanta pasa la comprobación (y aquí no se lanza: la cabecera sola no es un programa)
         trabajo = self.t / "a$b*c&(d)#e%f=g" / "trabajo"
-        with self.assertRaisesRegex(LaminadoFallido, "no se puede lanzar Bambu Studio"):
+        with self.assertRaisesRegex(LaminadoFallido, "cannot launch Bambu Studio"):
             laminar_proyecto(self.proy, trabajo / "l.3mf", trabajo, appimage=app)
 
     def test_programa_que_no_se_puede_lanzar_es_laminado_fallido(self):
         malo = self.t / "malo.AppImage"
         malo.write_text("no es un ejecutable de verdad\n")
         malo.chmod(0o755)
-        with self.assertRaisesRegex(LaminadoFallido, r"no se puede lanzar Bambu Studio \(malo\.AppImage\)"):
+        with self.assertRaisesRegex(LaminadoFallido, r"cannot launch Bambu Studio \(malo\.AppImage\)"):
             self.laminar(malo)
         self.assertEqual(self.restos(), [])
 
@@ -249,7 +248,7 @@ class EntradaMalaNoLlamaAlLaminador(ConCarpeta):
             self.laminar(self.falso, proyecto=self.t / "no-esta.3mf")
 
     def test_pieza_que_no_existe_nombra_la_pieza(self):
-        with self.assertRaisesRegex(PiezaNoExiste, r"no existe la pieza falta\.stl"):
+        with self.assertRaisesRegex(PiezaNoExiste, r"the part does not exist: falta\.stl"):
             self.laminar(self.falso, piezas=[self.t / "falta.stl"])
 
     def test_pieza_que_no_cabe_en_la_cama(self):

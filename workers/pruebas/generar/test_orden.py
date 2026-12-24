@@ -96,7 +96,7 @@ class Orden(ConProyecto):
         (self.p / SIMULA).unlink()
         rc, x, _ = self.correr(self.args(), TALOS_GMSH=self.falso(""))
         self.assertEqual(1, rc)
-        self.assertIn("Primero pasa «Se sostiene»", x[-1]["fallo"]["texto"])
+        self.assertIn("First run “Stands”", x[-1]["fallo"]["texto"])
 
     def test_un_material_del_que_no_se_sabe_la_rigidez_para(self):
         with self.assertRaises(Fallo) as e:
@@ -287,8 +287,8 @@ class Orden(ConProyecto):
         for ap in s["apoyos"]:
             b = np.fromfile(c / ap["vertices"], np.uint8)
             self.assertEqual((len(v), {0, 1}), (len(b), set(b.tolist())))
-        self.assertIn("iguales y contrarios a las cargas", s["comprobacion"]["texto"])
-        self.assertNotIn("NO converge", s["comprobacion"]["texto"])
+        self.assertIn("equal and opposite to the loads", s["comprobacion"]["texto"])
+        self.assertNotIn("does NOT converge", s["comprobacion"]["texto"])
         self.assertLess(s["comprobacion"]["error_pct"], 10)
         self.assertTrue(all(len(y["texto"]) <= 200 for y in s["cargas"] + s["apoyos"]))
         # La ventana aparta entera una simulación con una carga que no sea «fuerza»: los pares van con los números.

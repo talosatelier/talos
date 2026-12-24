@@ -19,10 +19,10 @@ def consultar(res: dict, que: str = "hallazgos", *, tipo: str | None = None, cap
     for q, i in (("familia", familia), ("grupo", grupo)):
         if i and not any(x["id"] == i for c in res["comprobaciones"].values()
                          for x in c.get("familias" if q == "familia" else "grupos", [])):
-            raise Error(f"{'la' if q == 'familia' else 'el'} {q} «{i!s:.60}» no existe en el recibo (ids con «{ORDEN} "
-                        f"consultar RECIBO --que {q}s»)")
+            raise Error(f"the {'family' if q == 'familia' else 'group'} “{i!s:.60}” is not in the receipt (ids with "
+                        f"`{ORDEN} consultar RECIBO --que {q}s`)")
     if zona and not any(z["id"] == zona for z in res.get("zonas") or []):
-        raise Error(f"la zona «{zona!s:.60}» no existe en el recibo (ids con «{ORDEN} consultar RECIBO --que zonas»)")
+        raise Error(f"the zone “{zona!s:.60}” is not in the receipt (ids with `{ORDEN} consultar RECIBO --que zonas`)")
     filas = []
     capa = (capa, capa) if capa is not None else capas
     if que == "zonas":
@@ -136,15 +136,15 @@ def salida_consulta(q: dict, que: str = "hallazgos", *, completo: bool = False, 
         out_f = out_f + [f]
     sig = q["desde"] + len(out_f)
     mas = sig < q["total"]
-    nota = (f"mostrados {len(out_f)} de {q['total']} (desde {q['desde']}); siguiente página: --desde {sig}"
-            + (" (tope de 8000 caracteres)" if len(out_f) < len(filas) else "")) if mas else \
-        f"mostrados {len(out_f)} de {q['total']} (desde {q['desde']}); no hay más"
+    nota = (f"shown {len(out_f)} of {q['total']} (from {q['desde']}); next page: --desde {sig}"
+            + (" (limit of 8000 characters)" if len(out_f) < len(filas) else "")) if mas else \
+        f"shown {len(out_f)} of {q['total']} (from {q['desde']}); there are no more"
     if como_json:
         return json.dumps({**cab, "filas": out_f, "siguiente": sig if mas else None, "nota": nota},
                           ensure_ascii=False, separators=(",", ":"))
-    extra = ([f"umbrales de paredes: {json.dumps(cab['umbrales_paredes'], ensure_ascii=False)}"]
+    extra = ([f"thresholds of paredes: {json.dumps(cab['umbrales_paredes'], ensure_ascii=False)}"]
              if "umbrales_paredes" in cab else [])
-    extra += [f"{k} (todas las filas): {cab[k]}" for k in ("pieza", "cobertura_motivo") if k in cab]
+    extra += [f"{k} (all rows): {cab[k]}" for k in ("pieza", "cobertura_motivo") if k in cab]
     return "\n".join([nota] + extra + [_linea(q["desde"] + j, y) for j, y in enumerate(out_f)]) + "\n"
 
 
@@ -155,8 +155,9 @@ def _zona_recortada(z: dict) -> dict:
                                "hallazgos", "falla_sin_aceptar", "grupos_falla_sin_aceptar", "cobertura_min") if k in z}
     corta.update(n_partes=len(z.get("partes") or []), n_grupos=len(z["grupos"]), n_familias=len(z["familias"]),
                  repeticion=(z.get("repeticion") or {}).get("texto"),
-                 recortada=f"la zona entera no cabe en 8000 caracteres: sus grupos con «{ORDEN} consultar RECIBO "
-                           f"--zona {z['id']} --que grupos» y sus familias con «… --zona {z['id']} --que familias»")
+                 recortada=f"the whole zone does not fit in 8000 characters: its groups with `{ORDEN} consultar "
+                           f"RECIBO --zona {z['id']} --que grupos` and its families with `… --zona {z['id']} --que "
+                           "familias`")
     return corta
 
 

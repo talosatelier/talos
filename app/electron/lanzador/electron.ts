@@ -117,15 +117,15 @@ export function registrarLanzador(g: Enganche): Lanzador {
   })
   const listo = lz.arrancar().then(
     (r) => {
-      if (r.huerfanos > 0) console.error(`lanzador: ${r.huerfanos} agentes huérfanos parados al arrancar`)
-      if (r.registroRoto) console.error('lanzador: el registro de agentes estaba roto; no se ha parado nada')
+      if (r.huerfanos > 0) console.error(`launcher: orphan agents stopped at start: ${r.huerfanos}`)
+      if (r.registroRoto) console.error('launcher: the agent registry was broken; nothing was stopped')
     },
-    (e) => console.error('lanzador: no arranca', e),
+    (e) => console.error('launcher: it does not start', e),
   )
 
   const deLaPagina = (e: IpcMainInvokeEvent) => g.esLaPagina(e.senderFrame?.url ?? '')
   ipcMain.handle(CANAL_PETICIONES, async (e, m: unknown): Promise<Respuesta> => {
-    if (!deLaPagina(e)) return { id: null, ok: false, error: { codigo: 'mensaje_no_valido', texto: 'Solo la página de la ventana habla con el lanzador.' } }
+    if (!deLaPagina(e)) return { id: null, ok: false, error: { codigo: 'mensaje_no_valido', texto: 'Only the page of the app talks to the launcher.' } }
     // «Usar TALOS desde tu agente» (D-247): no es del lanzador; lo contesta esto con lo que ya sabe de los programas.
     if (m !== null && typeof m === 'object' && (m as { tipo?: unknown }).tipo === 'talos.conexion') {
       const id = typeof (m as { id?: unknown }).id === 'string' ? (m as { id: string }).id : null
@@ -164,7 +164,7 @@ export function registrarLanzador(g: Enganche): Lanzador {
       lz.matarTodoYa()
       salir()
     }, 8000)
-    void listo.then(() => lz.cerrarTodo()).catch((err) => console.error('lanzador: cierre', err)).finally(salir)
+    void listo.then(() => lz.cerrarTodo()).catch((err) => console.error('launcher: closing', err)).finally(salir)
   })
   process.on('exit', () => lz.matarTodoYa())
   return lz

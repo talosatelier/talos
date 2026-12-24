@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""El expediente de un diseño en una página: un solo HTML con los recibos de TALOS cotejados, los números que
-importan, lo que queda a mirar y las láminas del conjunto.
+"""The dossier of a design on one page, in a single HTML file.
+
+It holds the TALOS receipts cross-checked, the numbers that matter, what is left to review and the sheets of the assembly.
 
 Uso:
     python3 scripts/informe_proyecto.py PROYECTO --salida expediente.html [--estado CARPETA_DE_ESTADO]
@@ -52,34 +53,34 @@ from types import SimpleNamespace
 
 CADENA = ("se_imprime", "medir", "encaja", "simula", "aguanta")
 QUE_HACE = {
-    "se_imprime": "lamina la pieza con el proyecto del laminador y compara el G-code con ella",
-    "medir": "volumen, centro de masas y masa de la pieza (los gramos del laminado)",
-    "encaja": "choques montado y al girar, holguras, tornillos y la secuencia de montaje paso a paso",
-    "simula": "si el servo sostiene el peso en la peor postura, y las cargas que pasan por cada unión",
-    "aguanta": "si uniones y secciones aguantan esas cargas, calculado por fórmula",
+    "se_imprime": "slices the part with the slicer project and compares the G-code with it",
+    "medir": "volume, centre of mass and mass of the part (the grams from slicing)",
+    "encaja": "collisions as assembled and when turning, clearances, screws and the assembly sequence step by step",
+    "simula": "whether the servo has enough torque for the weight in the worst pose, and the loads that go through each connection",
+    "aguanta": "whether connections and sections hold those loads, calculated by formula",
 }
-ETIQUETA = {"pasa": "pasa", "a_mirar": "a mirar", "falla": "falla", "no_evaluable": "no evaluable",
-            "rechazado": "rechazado"}
+ETIQUETA = {"pasa": "passes", "a_mirar": "to review", "falla": "fails", "no_evaluable": "not evaluable",
+            "rechazado": "rejected"}
 CLASE = {"pasa": "pasa", "a_mirar": "mirar", "falla": "mal", "no_evaluable": "gris", "rechazado": "gris"}
 GRAVEDAD = {"pasa": 0, "a_mirar": 1, "falla": 2, "no_evaluable": 3, "rechazado": 4}   # desconocido: 5
 NO_VALE = ("falla", "no_evaluable", "rechazado")
 NO_QUITA = ("ficha_sin_medir", "agujero_sin_comprobar", "masa_supuesta", "rosca_sin_dato", "material_sin_contrastar",
             "pieza_sin_sujecion")
 QUE_ES = {   # una línea llana por tipo de «a mirar» conocido; los demás salen con su nombre
-    "ficha_sin_medir": "datos de la ficha del componente comprado sin medir con el componente en la mano",
-    "agujero_sin_comprobar": "tornillos sobre un componente comprado sin comprobar su agujero o el sitio de la cabeza: "
-                             "se quita declarando en su ficha el agujero de paso, medido, y ese sitio",
-    "masa_supuesta": "masas supuestas, no pesadas ni sacadas de un laminado",
-    "rosca_sin_dato": "tornillos que roscan en el componente, cuyo material no da la ficha: no se calcula si se "
-                      "arrancan",
-    "material_sin_contrastar": "propiedades del material de la ficha del fabricante, sin probetas impresas y rotas",
-    "pieza_sin_sujecion": "piezas de las que el conjunto no dice dónde se sujetan: sus secciones no se calculan",
-    "union_con_hueco": "tornillos que cierran un hueco al apretar: doblan la pieza y esa tensión no se calcula",
-    "zona_supuesta_invadida": "sitios que el componente necesita libres (conector, cable), con medidas supuestas, "
-                              "ocupados",
-    "paso_justo": "pasos de montaje muy justos",
-    "ejes_distintos": "tornillos de una misma unión que no son paralelos",
-    "laminado": "hallazgos del laminado (el G-code comparado con la pieza), con su capa y su medida",
+    "ficha_sin_medir": "values in the datasheet of the bought component not measured with the component in hand",
+    "agujero_sin_comprobar": "screws on a bought component whose hole or space for the head is not checked: "
+                             "to clear it, declare in its datasheet the clearance hole, measured, and that space",
+    "masa_supuesta": "assumed masses, neither weighed nor taken from slicing",
+    "rosca_sin_dato": "screws that thread into the component, whose material the datasheet does not give: whether they "
+                      "pull out is not calculated",
+    "material_sin_contrastar": "material properties from the manufacturer's datasheet, without test parts printed and broken",
+    "pieza_sin_sujecion": "parts for which the assembly does not say where they are held: their sections are not calculated",
+    "union_con_hueco": "screws that close a gap when tightened: they bend the part and that stress is not calculated",
+    "zona_supuesta_invadida": "places the component needs free (connector, cable), with assumed measurements, that "
+                              "are occupied",
+    "paso_justo": "very tight assembly steps",
+    "ejes_distintos": "screws of the same connection that are not parallel",
+    "laminado": "slicing findings (the G-code compared with the part), with their layer and their measurement",
 }
 RE_ID = re.compile(r"[0-9a-f]{16,64}")
 RAYA = "—"
@@ -124,10 +125,10 @@ def sino(v, si: str, no: str) -> str:
 
 
 def num(v, dec: int = 2, unidad: str = "") -> str:
-    """Número con coma decimal y `dec` decimales; «—» si no es un número."""
+    """Número con punto decimal y `dec` decimales; «—» si no es un número."""
     if not es_num(v):
         return RAYA
-    t = f"{v:.{dec}f}".replace(".", ",")
+    t = f"{v:.{dec}f}"
     return f"{t} {unidad}" if unidad and unidad not in ("×",) else t + unidad
 
 
@@ -135,7 +136,7 @@ def _sin_repetidas(pares: list) -> dict:
     d = {}
     for k, v in pares:
         if k in d:
-            raise ValueError(f"clave repetida: {k}")
+            raise ValueError(f"repeated key: {k}")
         d[k] = v
     return d
 
@@ -187,25 +188,25 @@ def fecha_corta(t) -> str:
 def leer(a) -> SimpleNamespace:
     proyecto = Path(a.proyecto)
     if not proyecto.is_dir():
-        raise NoSePuede(f"no existe la carpeta del proyecto {proyecto}")
+        raise NoSePuede(f"the project folder {proyecto} does not exist")
     proyecto = proyecto.resolve()
     f_conjunto = proyecto / a.conjunto
     if not f_conjunto.is_file():
-        raise NoSePuede(f"no está el conjunto {f_conjunto}")
+        raise NoSePuede(f"the assembly {f_conjunto} is missing")
     try:
         conjunto = json.loads(f_conjunto.read_text(encoding="utf-8"))
     except (OSError, ValueError) as x:
-        raise NoSePuede(f"no se lee el conjunto {f_conjunto}: {x}") from None
+        raise NoSePuede(f"cannot read the assembly {f_conjunto}: {x}") from None
     if not isinstance(conjunto, dict):
-        raise NoSePuede(f"el conjunto {f_conjunto} no es un objeto JSON")
+        raise NoSePuede(f"the assembly {f_conjunto} is not a JSON object")
     d_recibos = proyecto / a.recibos
     if not d_recibos.is_dir():
-        raise NoSePuede(f"no existe la carpeta de recibos {d_recibos}")
+        raise NoSePuede(f"the receipts folder {d_recibos} does not exist")
     estado = None
     if a.estado is not None:
         estado = Path(a.estado).resolve()
         if not (estado / "trabajos").is_dir():
-            raise NoSePuede(f"{estado} no es una carpeta de estado de TALOS: no tiene trabajos/")
+            raise NoSePuede(f"{estado} is not a TALOS state folder: it has no trabajos/")
     recibos, no_recibos = [], []
     for f in sorted(d_recibos.glob("*.json")):
         if not f.is_file():
@@ -214,15 +215,15 @@ def leer(a) -> SimpleNamespace:
         try:
             d = json.loads(b.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            no_recibos.append((f.name, "no es JSON"))
+            no_recibos.append((f.name, "not JSON"))
             continue
         if not isinstance(d, dict) or d.get("formato") != "talos-recibo/1":
-            no_recibos.append((f.name, "no es un talos-recibo/1"))
+            no_recibos.append((f.name, "not a talos-recibo/1"))
             continue
         recibos.append(SimpleNamespace(nombre=f.name, ruta=f.resolve(), bytes=b, d=d, canon=canonico(b),
                                        orden=str(d.get("orden")), veredicto=str(d.get("veredicto"))))
     if not recibos:
-        raise NoSePuede(f"no hay ningún recibo de TALOS en {d_recibos}")
+        raise NoSePuede(f"there is no TALOS receipt in {d_recibos}")
     recibos.sort(key=lambda r: (CADENA.index(r.orden) if r.orden in CADENA else len(CADENA), r.orden,
                                 quien(r), r.nombre))
     diario = proyecto / "AVANCE.md"
@@ -242,7 +243,7 @@ def quien_d(d: dict) -> str:
     """Pieza o conjunto de un recibo leído (un dict), sacado de sus entradas."""
     ent = [x for x in lista(d.get("entradas")) if isinstance(x, dict)]
     if any(x.get("papel") == "conjunto" for x in ent):
-        return "conjunto"
+        return "assembly"
     piezas = [Path(str(x.get("ruta"))).stem for x in ent if x.get("papel") in ("pieza", "solido")]
     return ", ".join(dict.fromkeys(piezas)) or RAYA
 
@@ -270,20 +271,20 @@ def igual_a(pub: bytes, b: bytes, si: str, no: str) -> tuple:
         return ("bien", si)
     c = canonico(pub)
     if c is not None and c == canonico(b):
-        return ("bien", si + " (mismo contenido; los bytes no: otro orden de claves o de espacios)")
+        return ("bien", si + " (same content; not the same bytes: another order of keys or spaces)")
     return ("mal", no)
 
 
 def publicado(P, idt, b: bytes) -> tuple:
     """El recibo de bytes `b` frente al que publicó el trabajo `idt` en la carpeta de estado."""
     if P.estado is None:
-        return ("sin", "sin cotejar con el estado")
+        return ("sin", "not cross-checked with the state folder")
     if not isinstance(idt, str) or RE_ID.fullmatch(idt) is None:
-        return ("mal", "identificador de trabajo no válido: no se puede buscar en el estado")
+        return ("mal", "job identifier not valid: it cannot be looked up in the state folder")
     f = P.estado / "trabajos" / idt / "recibo.json"
     if not f.is_file():
-        return ("mal", "no está en el estado")
-    return igual_a(f.read_bytes(), b, "igual al publicado", "DISTINTO del publicado")
+        return ("mal", "not in the state folder")
+    return igual_a(f.read_bytes(), b, "same as the published one", "DIFFERENT from the published one")
 
 
 def json_de(f: Path, cache: dict) -> tuple:
@@ -306,51 +307,51 @@ def json_de(f: Path, cache: dict) -> tuple:
 
 
 def de_quien(q: str) -> str:
-    return "del conjunto" if q == "conjunto" else f"de {q}"
+    return "of the assembly" if q == "assembly" else f"of {q}"
 
 
 def recibo_pasado(P, r, papel, ruta, f: Path, b: bytes, obj: dict, por_ruta: dict) -> tuple:
     """Un recibo que la orden de `r` usó como entrada: tiene que ser el publicado y el que enseña el expediente para
     esa orden y pieza. (estado, texto, problema o None)."""
-    que = f"{r.orden} usó como {papel}"
+    que = f"{r.orden} used as {papel}"
     mostrado = por_ruta.get(f)
     if mostrado is not None:                    # es uno de los recibos del expediente: su cotejo ya está hecho
         if mostrado.cotejo.publicado[0] == "mal":
-            return ("mal", f"es {mostrado.nombre}, que no es el publicado", None)
-        return ("bien", f"entrada al día; es {mostrado.nombre}, el recibo que enseña el expediente", None)
+            return ("mal", f"it is {mostrado.nombre}, which is not the published one", None)
+        return ("bien", f"input up to date; it is {mostrado.nombre}, the receipt shown in the dossier", None)
     if P.estado is not None:
         pub = publicado(P, obj.get("id_trabajo"), b)
         if pub[0] != "bien":
-            return ("mal", f"un recibo que no es el publicado ({pub[1]})",
-                    f"{que} un recibo que no es el publicado ({ruta})")
+            return ("mal", f"a receipt that is not the published one ({pub[1]})",
+                    f"{que} a receipt that is not the published one ({ruta})")
     orden, pieza = str(obj.get("orden")), quien_d(obj)
     mismos = [s for s in P.recibos if s.orden == orden and quien(s) == pieza]
     cb = canonico(b)
     igual = next((s for s in mismos if s.canon is not None and s.canon == cb), None)
-    cola = ", e igual al publicado" if P.estado is not None else ""
+    cola = ", and the same as the published one" if P.estado is not None else ""
     if igual is not None:
-        return ("bien", f"entrada al día; mismo contenido que {igual.nombre}, el recibo de {orden} {de_quien(pieza)} "
-                        f"que enseña el expediente{cola}", None)
+        return ("bien", f"input up to date; same content as {igual.nombre}, the {orden} receipt {de_quien(pieza)} "
+                        f"shown in the dossier{cola}", None)
     if mismos:
-        txt = f"un recibo de {orden} {de_quien(pieza)} que no es el que enseña este expediente"
+        txt = f"a {orden} receipt {de_quien(pieza)} that is not the one shown in this dossier"
         return ("mal", txt, f"{que} {txt} ({ruta})")
-    return ("ojo", f"un recibo de {orden} {de_quien(pieza)} que este expediente no enseña"
-                   + ("; igual al publicado" if P.estado is not None else "; sin cotejar con el estado"), None)
+    return ("ojo", f"a {orden} receipt {de_quien(pieza)} that this dossier does not show"
+                   + ("; same as the published one" if P.estado is not None else "; not cross-checked with the state folder"), None)
 
 
 def cargas_pasadas(P, r, papel, ruta, huella, b: bytes, sims: list) -> tuple:
     """Un fichero de cargas que la orden de `r` usó como entrada: tiene que ser el que dejó `simula` (su huella, y
     con el estado, igual a su `salida/cargas.json`). (estado, texto, problema o None)."""
-    que = f"{r.orden} usó como {papel} un fichero de cargas"
+    que = f"{r.orden} used as {papel} a loads file"
     if not sims:
-        txt = "un fichero de cargas sin ningún recibo de simula en el expediente que diga que es suyo"
-        return ("mal", txt, f"{que} ({ruta}) y el expediente no tiene ningún recibo de simula que diga que es suyo")
+        txt = "a loads file with no simula receipt in the dossier that claims it"
+        return ("mal", txt, f"{que} ({ruta}) and the dossier has no simula receipt that claims it")
     suyas = [s for s in sims if g(datos(s), "cargas", "sha256") == huella]
     if not suyas:
-        return ("mal", "un fichero de cargas que no es el que dejó simula: su huella no es la del recibo de simula",
-                f"{que} que no es el que dejó simula ({ruta}): su huella no es la del recibo de simula")
+        return ("mal", "a loads file that is not the one simula left: its fingerprint is not the one in the simula receipt",
+                f"{que} that is not the one simula left ({ruta}): its fingerprint is not the one in the simula receipt")
     if P.estado is None:
-        return ("bien", f"entrada al día; es el fichero de cargas que dejó simula (misma huella que "
+        return ("bien", f"input up to date; it is the loads file simula left (same fingerprint as "
                         f"{suyas[0].nombre})", None)
     for s in suyas:
         idt = s.d.get("id_trabajo")
@@ -358,13 +359,13 @@ def cargas_pasadas(P, r, papel, ruta, huella, b: bytes, sims: list) -> tuple:
             continue
         pub = P.estado / "trabajos" / idt / "salida" / "cargas.json"
         if pub.is_file():
-            est = igual_a(pub.read_bytes(), b, f"entrada al día; es el fichero de cargas que dejó simula (misma "
-                                               f"huella que {s.nombre}) e igual al que publicó en la carpeta de "
-                                               "estado", "")
+            est = igual_a(pub.read_bytes(), b, f"input up to date; it is the loads file simula left (same "
+                                               f"fingerprint as {s.nombre}) and the same as the one it published in the state "
+                                               "folder", "")
             if est[0] == "bien":
                 return (*est, None)
-    txt = "un fichero de cargas que no es igual al que publicó simula en la carpeta de estado"
-    return ("mal", txt, f"{r.orden} usó como {papel} {txt} ({ruta})")
+    txt = "a loads file that is not the same as the one simula published in the state folder"
+    return ("mal", txt, f"{r.orden} used as {papel} {txt} ({ruta})")
 
 
 def cotejar(P) -> SimpleNamespace:
@@ -384,7 +385,7 @@ def cotejar(P) -> SimpleNamespace:
             n_igual += 1
         elif c.publicado[0] == "mal":
             problemas.append(f"{r.nombre} ({r.orden}): {c.publicado[1]}"
-                             + (" en la carpeta de estado" if c.publicado[1] == "DISTINTO del publicado" else ""))
+                             + (" in the state folder" if c.publicado[1] == "DIFFERENT from the published one" else ""))
     for r in P.recibos:
         c = r.cotejo
         idt = r.d.get("id_trabajo")
@@ -396,16 +397,16 @@ def cotejar(P) -> SimpleNamespace:
             n_ent += 1
             f = dentro(P.proyecto, ruta)
             if f is None:
-                est = ("mal", f"la entrada {ruta} apunta fuera del proyecto")
+                est = ("mal", f"the input {ruta} points outside the project")
             elif not f.is_file():
-                est = ("mal", f"falta el fichero {ruta}")
+                est = ("mal", f"the file {ruta} is missing")
             elif sha256(f) != huella:
-                est = ("mal", f"la entrada {ruta} ha cambiado desde este recibo")
+                est = ("mal", f"the input {ruta} has changed since this receipt")
             else:
                 est = None
             problema = None if est is None else f"{r.nombre} ({r.orden}): {est[1]}"
             if est is None:
-                est = ("bien", "entrada al día")
+                est = ("bien", "input up to date")
                 n_ent_bien += 1
                 b, obj = json_de(f, cache)
                 if isinstance(obj, dict) and obj.get("formato") == "talos-recibo/1":
@@ -423,21 +424,21 @@ def cotejar(P) -> SimpleNamespace:
         if r.orden == "simula" and P.cargas.is_file():
             h_rec = g(datos(r), "cargas", "sha256")
             if not isinstance(h_rec, str):
-                est = ("mal", "el recibo de simula no da la huella de su fichero de cargas: no se sabe si "
-                              "cargas.json es el suyo")
+                est = ("mal", "the simula receipt does not give the fingerprint of its loads file: there is no way to "
+                              "know whether cargas.json is its own")
             elif sha256(P.cargas) != h_rec:
-                est = ("mal", "cargas.json NO es el que dejó simula: su huella no es la del recibo")
+                est = ("mal", "cargas.json is NOT the one simula left: its fingerprint is not the one in the receipt")
             else:
-                est = ("bien", "cargas.json es el que dejó simula (misma huella que su recibo)")
+                est = ("bien", "cargas.json is the one simula left (same fingerprint as in its receipt)")
             c.cargas.append(est)
             if trabajo is not None:
                 pub = trabajo / "salida" / "cargas.json"
                 if not pub.is_file():
-                    est2 = ("mal", "el estado no tiene el cargas.json de simula")
+                    est2 = ("mal", "the state folder does not have simula's cargas.json")
                 else:
                     est2 = igual_a(pub.read_bytes(), P.cargas.read_bytes(),
-                                   "cargas.json es igual al que publicó simula en la carpeta de estado",
-                                   "cargas.json es DISTINTO del que publicó simula en la carpeta de estado")
+                                   "cargas.json is the same as the one simula published in the state folder",
+                                   "cargas.json is DIFFERENT from the one simula published in the state folder")
                 c.cargas.append(est2)
             for est in c.cargas:
                 if est[0] == "mal":
@@ -448,25 +449,25 @@ def cotejar(P) -> SimpleNamespace:
             try:
                 pet = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError, RecursionError):
-                c.peticion = ("sin", "no se pudo leer su petición en el estado")
+                c.peticion = ("sin", "its request in the state folder could not be read")
             else:
                 fuera = {k: pet.get(k) for k in ("umbrales", "parametros") if pet.get(k)} if isinstance(pet, dict) \
                     else {}
                 if fuera:
-                    c.peticion = ("ojo", "argumentos que no son los de serie: "
+                    c.peticion = ("ojo", "arguments that are not the defaults: "
                                   + json.dumps(fuera, ensure_ascii=False, sort_keys=True))
                     args_fuera.append(f"{r.nombre} ({r.orden}): {json.dumps(fuera, ensure_ascii=False, sort_keys=True)}")
                 else:
-                    c.peticion = ("bien", "con los argumentos de serie")
+                    c.peticion = ("bien", "with the default arguments")
     hay_simula = bool(sims)
     if P.cargas.is_file() and not hay_simula:
-        problemas.append("hay un cargas.json en el proyecto y ningún recibo de simula que diga que es suyo")
+        problemas.append("there is a cargas.json in the project and no simula receipt that claims it")
     distintos = []
     for ruta, por_huella in sorted(huellas.items()):
         if len(por_huella) > 1:
             distintos.append(ruta)
-            problemas.append(f"los recibos no hablan del mismo {ruta}: tiene {len(por_huella)} huellas distintas ("
-                             + "; ".join(f"{h[:12]} en {', '.join(rs)}" for h, rs in sorted(por_huella.items()))
+            problemas.append(f"the receipts do not refer to the same {ruta}: it has {len(por_huella)} different fingerprints ("
+                             + "; ".join(f"{h[:12]} in {', '.join(rs)}" for h, rs in sorted(por_huella.items()))
                              + ")")
     # Los recibos del conjunto: los de otro conjunto no cuentan y se dicen
     rel = str(P.f_conjunto.relative_to(P.proyecto)) if P.f_conjunto.is_relative_to(P.proyecto) else str(P.f_conjunto)
@@ -480,7 +481,7 @@ def cotejar(P) -> SimpleNamespace:
         if any(dentro(P.proyecto, x) == P.f_conjunto for x in rutas):
             del_conjunto.add(id(r))
         elif rutas and r.orden in ("encaja", "simula", "aguanta"):
-            problemas.append(f"{r.nombre} ({r.orden}) es de otro conjunto ({', '.join(map(str, rutas))}), no de {rel}")
+            problemas.append(f"{r.nombre} ({r.orden}) is from another assembly ({', '.join(map(str, rutas))}), not from {rel}")
     # Cadena: lo que falta
     faltan = []
     for p in lista(P.conjunto.get("piezas")):
@@ -494,76 +495,76 @@ def cotejar(P) -> SimpleNamespace:
         for orden, papel in (("se_imprime", "pieza"), ("medir", "solido")):
             if not any(r.orden == orden and any(es_la_pieza(x, papel) for x in lista(r.d.get("entradas")))
                        for r in P.recibos):
-                faltan.append(f"{orden} de {g(p, 'id', defecto=sol)} ({sol})")
+                faltan.append(f"{orden} of {g(p, 'id', defecto=sol)} ({sol})")
     for orden in ("encaja", "simula", "aguanta"):
         if not any(r.orden == orden and id(r) in del_conjunto for r in P.recibos):
-            faltan.append(f"{orden} del conjunto")
+            faltan.append(f"{orden} of the assembly")
     # Resumen
     n = len(P.recibos)
     lineas = []
     if P.estado is None:
-        lineas.append(("mirar", "Recibos: sin cotejar con el estado (no se dio la carpeta de estado): nada garantiza "
-                                "que sean los que publicaron las órdenes, y no se ha podido comprobar que los recibos "
-                                "que unas órdenes pasan a otras sean los publicados."))
+        lineas.append(("mirar", "Receipts: not cross-checked with the state folder (it was not given): nothing guarantees "
+                                "that they are the ones the commands published, and it could not be checked that the "
+                                "receipts some commands pass to others are the published ones."))
     else:
         lineas.append(("pasa" if n_igual == n else "mal",
-                       f"Recibos: {n_igual} de {n} recibos iguales al publicado en la carpeta de estado."))
+                       f"Receipts: {n_igual} of {n} receipts the same as the published one in the state folder."))
     lineas.append(("pasa" if n_ent_bien == n_ent else "mal",
-                   f"Entradas: {n_ent_bien} de {n_ent} entradas al día (la huella de cada fichero que usó cada "
-                   "orden es la del fichero actual del proyecto)."))
+                   f"Inputs: {n_ent_bien} of {n_ent} inputs up to date (the fingerprint of each file each command "
+                   "used is that of the project's current file)."))
     if pasados:
         k = sum(1 for *_, est in pasados if est[0] == "bien")
         cls = "mal" if any(est[0] == "mal" for *_, est in pasados) else "mirar" if k < len(pasados) else "pasa"
-        lineas.append((cls, f"Recibos que pasan de una orden a otra: {k} de {len(pasados)} son "
-                            + ("los publicados y " if P.estado is not None else "")
-                            + "los que enseña este expediente"
-                            + ("" if P.estado is not None else " (sin la carpeta de estado no se sabe si son los "
-                                                               "publicados)")
-                            + ("." if cls == "pasa" else " (ver el cotejo recibo a recibo).")))
+        lineas.append((cls, f"Receipts passed from one command to another: {k} of {len(pasados)} are "
+                            + ("the published ones and " if P.estado is not None else "")
+                            + "the ones shown in this dossier"
+                            + ("" if P.estado is not None else " (without the state folder there is no way to "
+                                                               "know whether they are the published ones)")
+                            + ("." if cls == "pasa" else " (see the cross-check receipt by receipt).")))
     ests_c = [est for r in sims for est in r.cotejo.cargas]
     if cargas_ent:
-        usados = " y ".join(dict.fromkeys(f"{r.orden} ({ruta})" for r, ruta, _ in cargas_ent))
+        usados = " and ".join(dict.fromkeys(f"{r.orden} ({ruta})" for r, ruta, _ in cargas_ent))
         bien = all(est[0] == "bien" for *_, est in cargas_ent) and all(est[0] == "bien" for est in ests_c)
-        lineas.append(("pasa", f"Fichero de cargas: el que usó {usados} es el que dejó simula (misma huella que su "
-                               "recibo" + (" e igual al de la carpeta de estado)." if P.estado else ").")) if bien else
-                      ("mal", f"Fichero de cargas: el que usó {usados} NO es el que dejó simula (ver arriba)."))
+        lineas.append(("pasa", f"Loads file: the one used by {usados} is the one simula left (same fingerprint as in its "
+                               "receipt" + (" and the same as the one in the state folder)." if P.estado else ").")) if bien else
+                      ("mal", f"Loads file: the one used by {usados} is NOT the one simula left (see above)."))
     elif hay_simula and P.cargas.is_file():
         bien = all(est[0] == "bien" for est in ests_c)
         lineas.append(("pasa" if bien else "mal",
-                       "Fichero de cargas: cargas.json es el que dejó simula"
-                       + (" (misma huella que su recibo" + (" e igual al de la carpeta de estado)." if P.estado
-                                                             else ").") if bien else ": NO (ver abajo).")))
+                       "Loads file: cargas.json is the one simula left"
+                       + (" (same fingerprint as in its receipt" + (" and the same as the one in the state folder)." if P.estado
+                                                             else ").") if bien else ": NO (see below).")))
     elif hay_simula:
-        lineas.append(("gris", "Fichero de cargas: ninguna orden usó un fichero de cargas y no hay cargas.json en el "
-                               "proyecto."))
+        lineas.append(("gris", "Loads file: no command used a loads file and there is no cargas.json in the "
+                               "project."))
     lineas.append(("mal" if distintos else "pasa",
-                   "Mismos ficheros: " + ("todas las órdenes hablan de los mismos ficheros." if not distintos
-                                          else "NO: " + ", ".join(distintos) + " con huellas distintas.")))
+                   "Same files: " + ("all the commands refer to the same files." if not distintos
+                                          else "NO: " + ", ".join(distintos) + " with different fingerprints.")))
     if P.estado is None:
-        lineas.append(("mirar", "Argumentos: sin comprobar (hace falta la carpeta de estado)."))
+        lineas.append(("mirar", "Arguments: not checked (the state folder is needed)."))
     elif args_fuera:
-        lineas.append(("mirar", f"Argumentos: {len(args_fuera)} peticiones con argumentos que no son los de serie: "
+        lineas.append(("mirar", f"Arguments: {len(args_fuera)} request(s) with arguments that are not the defaults: "
                                 + " · ".join(args_fuera) + "."))
     else:
         sin_pet = sum(1 for r in P.recibos if r.cotejo.peticion and r.cotejo.peticion[0] == "sin")
         lineas.append(("pasa" if not sin_pet else "mirar",
-                       "Argumentos: todas las peticiones leídas van con los argumentos de serie"
-                       + (f" ({sin_pet} sin petición legible en el estado)." if sin_pet else ".")))
+                       "Arguments: all the requests that were read use the default arguments"
+                       + (f" ({sin_pet} without a readable request in the state folder)." if sin_pet else ".")))
     for nombre, motivo in P.no_recibos:
-        lineas.append(("mirar", f"{nombre}: no es un recibo ({motivo}); no cuenta."))
+        lineas.append(("mirar", f"{nombre}: not a receipt ({motivo}); it does not count."))
     grupos = {}
     for r in P.recibos:
         grupos.setdefault((r.orden, quien(r)), []).append(r)
     for (orden, q), rs in grupos.items():
         if len(rs) > 1:
-            lineas.append(("mirar", f"{len(rs)} recibos de {orden} {de_quien(q)}: "
+            lineas.append(("mirar", f"{len(rs)} {orden} receipts {de_quien(q)}: "
                                     + ", ".join(f"{r.nombre} ({ETIQUETA.get(r.veredicto, r.veredicto)})" for r in rs)
-                                    + "; el expediente los enseña todos y cuenta el peor."))
+                                    + "; the dossier shows them all and the worst one counts."))
     if faltan and P.parcial:
-        lineas.append(("mirar", f"Expediente parcial (pedido con --parcial): faltan {len(faltan)} recibos de la "
-                                "cadena: " + "; ".join(faltan) + "."))
+        lineas.append(("mirar", f"Partial dossier (asked for with --parcial): receipts of the chain missing, "
+                                f"{len(faltan)}: " + "; ".join(faltan) + "."))
     elif faltan:
-        lineas.append(("mal", f"INCOMPLETO: faltan {len(faltan)} recibos de la cadena: " + "; ".join(faltan) + "."))
+        lineas.append(("mal", f"INCOMPLETE: receipts of the chain missing, {len(faltan)}: " + "; ".join(faltan) + "."))
     return SimpleNamespace(problemas=problemas, lineas=lineas, faltan=faltan, n_igual=n_igual, n_ent=n_ent,
                            n_ent_bien=n_ent_bien, args_fuera=args_fuera, notas=notas)
 
@@ -575,7 +576,7 @@ def capas(t) -> str:
     if not isinstance(t, str):
         return RAYA
     a, _, b = t.partition("–")
-    return f"capa {a}" if not b or a == b else f"capas {a}–{b}"
+    return f"layer {a}" if not b or a == b else f"layers {a}–{b}"
 
 
 def a_mirar(P) -> list:
@@ -584,7 +585,7 @@ def a_mirar(P) -> list:
     for r in P.recibos:
         antes = len(out)
         for x in lista(g(r.d, "datos", "a_mirar")):
-            out.append((r.orden, str(g(x, "tipo", defecto="sin tipo")), g(x, "texto", defecto=RAYA), 1))
+            out.append((r.orden, str(g(x, "tipo", defecto="no type")), g(x, "texto", defecto=RAYA), 1))
         if r.orden == "se_imprime":
             pieza = quien(r)
             peores = [p for p in lista(g(r.d, "datos", "puerta", "peores")) if g(p, "nivel") == "a_mirar"]
@@ -594,16 +595,16 @@ def a_mirar(P) -> list:
                 k = k if isinstance(k, int) and k > 0 else 1
                 vistos += k
                 txt = f"{pieza}: {g(p, 'medida', defecto=RAYA)}, {capas(g(p, 'capas'))}" + \
-                      (f" ({k} hallazgos)" if k > 1 else "") + f" [{g(p, 'comprobacion', defecto=RAYA)}]"
+                      (f" ({k} findings)" if k > 1 else "") + f" [{g(p, 'comprobacion', defecto=RAYA)}]"
                 out.append((r.orden, "laminado", txt, k))
             total = sum(g(t, "cuentan") for t in lista(g(r.d, "datos", "puerta", "tabla"))
                         if g(t, "nivel") == "a_mirar" and isinstance(g(t, "cuentan"), int))
             if total > vistos:
-                out.append((r.orden, "laminado", f"{pieza}: {total - vistos} hallazgos más, solo en el detalle del "
-                                                 "trabajo (el recibo no los trae)", total - vistos))
+                out.append((r.orden, "laminado", f"{pieza}: more findings, only in the job's detail (the receipt "
+                                                 f"does not carry them): {total - vistos}", total - vistos))
             vacias = g(r.d, "datos", "tapas", "n_capas_vacias")
             if isinstance(vacias, int) and vacias > 0:
-                out.append((r.orden, "laminado", f"{pieza}: {vacias} capas con el relleno vacío", 1))
+                out.append((r.orden, "laminado", f"{pieza}: layers with empty infill: {vacias}", 1))
         if r.veredicto == "a_mirar" and len(out) == antes:
             out.append((r.orden, str(r.d.get("codigo")), f"{quien(r)}: {r.d.get('mensaje', RAYA)}", 1))
     return out
@@ -614,21 +615,21 @@ def veredicto(P, cot, cosas) -> tuple:
     peor = max(P.recibos, key=lambda r: GRAVEDAD.get(r.veredicto, 5)).veredicto
     n = sum(k for *_, k in cosas)
     if GRAVEDAD.get(peor, 5) >= 2:
-        malos = [f"{r.orden} de {quien(r)}: {ETIQUETA.get(r.veredicto, r.veredicto)}" for r in P.recibos
+        malos = [f"{r.orden} {de_quien(quien(r))}: {ETIQUETA.get(r.veredicto, r.veredicto)}" for r in P.recibos
                  if GRAVEDAD.get(r.veredicto, 5) >= 2]
-        clase, frase = "mal", "NO vale como está (" + "; ".join(malos) + ")."
+        clase, frase = "mal", "NOT valid as it is (" + "; ".join(malos) + ")."
     elif peor == "a_mirar":
-        clase, frase = "mirar", f"Sin ningún falla; quedan {n} cosas a mirar."
+        clase, frase = "mirar", f"Nothing fails; things left to review: {n}."
     else:
-        clase, frase = "pasa", "Todo pasa."
+        clase, frase = "pasa", "Everything passes."
     if cot.faltan and P.parcial:
-        frase += f" Expediente parcial (pedido con --parcial): faltan {len(cot.faltan)} recibos de la cadena."
+        frase += f" Partial dossier (asked for with --parcial): receipts of the chain missing: {len(cot.faltan)}."
     elif cot.faltan:
-        clase, frase = "mal", f"INCOMPLETO: faltan {'; '.join(cot.faltan)}. {frase}"
+        clase, frase = "mal", f"INCOMPLETE: missing {'; '.join(cot.faltan)}. {frase}"
     if cot.problemas:
         k = len(cot.problemas)
-        clase, frase = "mal", (f"EXPEDIENTE NO FIABLE: {cot.problemas[0]}"
-                               + (f" (y {k - 1} problemas más en el cotejo)" if k > 1 else "") + ". " + frase)
+        clase, frase = "mal", (f"DOSSIER NOT RELIABLE: {cot.problemas[0]}"
+                               + (f" (and {k - 1} more in the cross-check)" if k > 1 else "") + ". " + frase)
     return clase, frase, peor
 
 
@@ -650,7 +651,7 @@ def laminas(P, a) -> tuple:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import dibujar_conjunto as D
     except Exception as x:                                       # noqa: BLE001 — sin numpy, cualquier cosa
-        return [], f"este Python no puede cargar el dibujo ({type(x).__name__}: {x}); hace falta el de .venv"
+        return [], f"this Python cannot load the drawing script ({type(x).__name__}: {x}); the one in .venv is needed"
     argv = [str(P.f_conjunto), str(P.proyecto), "", "--angulos", *[f"{x:g}" for x in angulos]]
     if junta is not None:
         argv += ["--junta", str(junta)]
@@ -661,14 +662,14 @@ def laminas(P, a) -> tuple:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 rc = D.principal(argv)
         except ImportError as x:
-            return [], f"este Python no tiene {x.name or x} (las láminas necesitan CadQuery y matplotlib: el Python " \
-                       "de .venv)"
+            return [], f"this Python does not have {x.name or x} (the sheets need CadQuery and matplotlib: the Python " \
+                       "in .venv)"
         except (Exception, SystemExit) as x:                     # noqa: BLE001 — el dibujo no tumba el expediente
-            return [], f"el dibujo falló ({type(x).__name__}: {x})"
+            return [], f"the drawing failed ({type(x).__name__}: {x})"
         if rc != 0:
-            return [], err.getvalue().strip().removeprefix("dibujar_conjunto: ") or f"el dibujo salió con {rc}"
+            return [], err.getvalue().strip().removeprefix("dibujar_conjunto: ") or f"the drawing exited with {rc}"
         rutas = [Path(x) for x in out.getvalue().splitlines() if x.strip()]
-        pies = [f"{P.conjunto.get('nombre', RAYA)}" + (f": junta {junta} a {x:g}°" if junta is not None else "")
+        pies = [f"{P.conjunto.get('nombre', RAYA)}" + (f": joint {junta} at {x:g}°" if junta is not None else "")
                 for x in angulos]
         if len(pies) != len(rutas):
             pies = [r.stem for r in rutas]
@@ -753,7 +754,7 @@ def et(v) -> str:
 def marca(est) -> str:
     """Una frase de cotejo con su señal en texto (no solo color)."""
     cls = {"bien": "pasa", "mal": "mal", "sin": "mirar", "ojo": "mirar"}.get(est[0], "gris")
-    signo = {"bien": "bien", "mal": "MAL", "sin": "ojo", "ojo": "ojo"}.get(est[0], "")
+    signo = {"bien": "ok", "mal": "WRONG", "sin": "to review", "ojo": "to review"}.get(est[0], "")
     return f'<span class="et {cls}">{signo}</span> {e(est[1])}'
 
 
@@ -769,28 +770,28 @@ def tabla(id_, cabeza, filas, numericas=()) -> str:
 def postura(p) -> str:
     if not isinstance(p, dict) or not p:
         return RAYA
-    return ", ".join(f"{e(k)} a {num(v, 0) if es_num(v) and float(v).is_integer() else num(v, 1)}°"
+    return ", ".join(f"{e(k)} at {num(v, 0) if es_num(v) and float(v).is_integer() else num(v, 1)}°"
                      for k, v in p.items())
 
 
 def seccion_numeros(P) -> list:
-    H = ['<h2 id="numeros">Los números que importan</h2>',
-         '<p class="suave peq">Copiados de los recibos. Una raya (—) quiere decir que el recibo no trae ese dato.</p>']
+    H = ['<h2 id="numeros">The numbers that matter</h2>',
+         '<p class="suave peq">Copied from the receipts. A dash (—) means that the receipt does not carry that value.</p>']
     por = {o: [r for r in P.recibos if r.orden == o] for o in CADENA}
     # medir
-    H.append("<h3>Masa de cada pieza <span class=\"suave peq\">(medir)</span></h3>")
+    H.append("<h3>Mass of each part <span class=\"suave peq\">(medir)</span></h3>")
     filas = []
     for r in por["medir"]:
         D = datos(r)
         origen = g(D, "masa", "origen")
         filas.append([e(quien(r)), num(g(D, "masa", "valor_g"), 2, "g"),
-                      e({"laminado": "gramos del laminado", "sin_laminar": "sin laminar: sin masa"}.get(origen, origen)
+                      e({"laminado": "grams from slicing", "sin_laminar": "not sliced: no mass"}.get(origen, origen)
                         if isinstance(origen, str) else RAYA if origen is None else origen),
                       num(g(D, "volumen_mm3"), 1, "mm³")])
-    H.append(tabla("masas", ["Pieza", "Masa", "De dónde sale", "Volumen del sólido"], filas, (1, 3))
-             if filas else "<p>Sin recibo de medir.</p>")
+    H.append(tabla("masas", ["Part", "Mass", "Where it comes from", "Volume of the solid"], filas, (1, 3))
+             if filas else "<p>No medir receipt.</p>")
     # simula
-    H.append("<h3>Par en cada junta <span class=\"suave peq\">(simula)</span></h3>")
+    H.append("<h3>Torque at each joint <span class=\"suave peq\">(simula)</span></h3>")
     filas = []
     for r in por["simula"]:
         for j in lista(g(r.d, "datos", "juntas")):
@@ -798,99 +799,99 @@ def seccion_numeros(P) -> list:
                           num(g(j, "par_bloqueo_nm"), 3, "N·m"), num(g(j, "margen"), 2, "×"),
                           postura(g(j, "postura"))])
         if es_num(g(r.d, "datos", "masa_total_g")):
-            H.append(f"<p>Masa total del conjunto: {num(g(r.d, 'datos', 'masa_total_g'), 1, 'g')}.</p>")
-    H.append(tabla("juntas", ["Junta", "Par que pide sostenerla", "Par de bloqueo del servo",
-                              "Margen (bloqueo ÷ par)", "Peor postura"], filas, (1, 2, 3))
-             if filas else "<p>Sin recibo de simula o sin juntas en él.</p>")
+            H.append(f"<p>Total mass of the assembly: {num(g(r.d, 'datos', 'masa_total_g'), 1, 'g')}.</p>")
+    H.append(tabla("juntas", ["Joint", "Torque needed to hold it up", "Stall torque of the servo",
+                              "Margin (stall ÷ needed)", "Worst pose"], filas, (1, 2, 3))
+             if filas else "<p>No simula receipt, or no joints in it.</p>")
     # aguanta
-    H.append("<h3>Resistencia <span class=\"suave peq\">(aguanta)</span></h3>")
+    H.append("<h3>Strength <span class=\"suave peq\">(aguanta)</span></h3>")
     for r in por["aguanta"]:
         D = datos(r)
         minimo = g(r.d, "umbrales", "coeficiente_min", "valor")
-        H.append(f"<p>Coeficiente mínimo: <b>{num(g(D, 'coeficiente_min'), 3)}</b> en {e(g(D, 'donde', defecto=RAYA))}"
-                 f" (exigido: {num(minimo, 2)}).</p>")
+        H.append(f"<p>Lowest safety factor: <b>{num(g(D, 'coeficiente_min'), 3)}</b> at {e(g(D, 'donde', defecto=RAYA))}"
+                 f" (required: {num(minimo, 2)}).</p>")
         entero = f"<code>{e(g(D, 'todas_las_filas', 'ruta', defecto=RAYA))}</code>"
         if g(r.d, "codigo") == "recibo_demasiado_grande":
-            H.append("<p>El recibo no cabe entero y aquí no están ni las uniones, ni las secciones, ni lo que queda a mirar, ni las "
-                     "zonas que pueden mandar y no se saben calcular (ese coeficiente no las cuenta). Todo está en "
-                     f"{entero}, en la salida de su trabajo.</p>")
+            H.append("<p>The receipt does not fit whole, so this page does not show the connections, the sections, what is left to "
+                     "review, or the zones that may govern and cannot be calculated (that safety factor does not count them). "
+                     f"Everything is in {entero}, in the output of its job.</p>")
             continue
         zonas = lista(g(D, "zonas_sin_calcular"))
         if zonas:
-            H.append("<p>Zonas que pueden mandar y no se saben calcular: los coeficientes de abajo no las cuentan.</p><ul>"
-                     + "".join(f"<li>{e(g(z, 'pieza', defecto=RAYA))}, de {num(g(z, 'desde_mm'), 1)} a "
+            H.append("<p>Zones that may govern and cannot be calculated: the safety factors below do not count them.</p><ul>"
+                     + "".join(f"<li>{e(g(z, 'pieza', defecto=RAYA))}, from {num(g(z, 'desde_mm'), 1)} to "
                                f"{num(g(z, 'hasta_mm'), 1)} mm: {e(g(z, 'motivo', defecto=RAYA))}</li>" for z in zonas) + "</ul>")
         filas = []
         for u in lista(g(D, "uniones")):
             if es_num(g(u, "coeficiente")):
-                filas.append((g(u, "coeficiente"), ["unión " + e(g(u, "union", defecto=RAYA)),
+                filas.append((g(u, "coeficiente"), ["connection " + e(g(u, "union", defecto=RAYA)),
                                                     e(g(u, "modo", defecto=RAYA)), e(g(u, "pieza", defecto=RAYA)),
                                                     e(g(u, "caso", defecto=RAYA))]))
         for s in lista(g(D, "secciones")):
             if es_num(g(s, "coeficiente")):
-                filas.append((g(s, "coeficiente"), ["sección de " + e(g(s, "pieza", defecto=RAYA)),
+                filas.append((g(s, "coeficiente"), ["section of " + e(g(s, "pieza", defecto=RAYA)),
                                                     e(g(s, "seccion", defecto=RAYA)), e(g(s, "pieza", defecto=RAYA)),
                                                     e(g(s, "caso", defecto=RAYA))]))
         filas.sort(key=lambda x: x[0])
         # desde aguanta 0.7.0, la peor de cada unión y, si no caben, también la de cada pieza, con cuántas tenía
-        cortas = [cual for k, cual in (("uniones", "de cada unión"), ("secciones", "de cada pieza"))
+        cortas = [cual for k, cual in (("uniones", "of each connection"), ("secciones", "of each part"))
                   if any("filas" in x for x in lista(g(D, k)) if isinstance(x, dict))]
-        H.append("<p class=\"suave peq\">Los diez coeficientes más bajos de uniones y secciones (cuántas veces cabe "
-                 "la carga en lo que aguanta el material o el tornillo)"
-                 + (f"; {' y '.join(cortas)}, solo el peor (todos, en {entero})" if cortas else "") + ":</p>")
-        H.append(tabla("coeficientes", ["#", "Qué", "Modo", "Pieza", "Caso", "Coeficiente"],
+        H.append("<p class=\"suave peq\">The ten lowest safety factors of connections and sections (how many times the "
+                 "load fits in what the material or the screw can take)"
+                 + (f"; {' and '.join(cortas)}, only the worst (all of them, in {entero})" if cortas else "") + ":</p>")
+        H.append(tabla("coeficientes", ["#", "What", "Mode", "Part", "Case", "Safety factor"],
                        [[str(i)] + f + [num(c, 3)] for i, (c, f) in enumerate(filas[:10], 1)], (0, 5))
-                 if filas else "<p>El recibo no trae coeficientes.</p>")
+                 if filas else "<p>The receipt carries no safety factors.</p>")
     if not por["aguanta"]:
-        H.append("<p>Sin recibo de aguanta.</p>")
+        H.append("<p>No aguanta receipt.</p>")
     # encaja
-    H.append("<h3>Encaje y montaje <span class=\"suave peq\">(encaja)</span></h3>")
+    H.append("<h3>Fit and assembly <span class=\"suave peq\">(encaja)</span></h3>")
     for r in por["encaja"]:
         D = datos(r)
         filas = [[e(g(h, "nombre", defecto=RAYA)), e(" – ".join(map(str, lista(g(h, "entre")))) or RAYA),
                   num(g(h, "medida_mm"), 2, "mm"), num(g(h, "minimo_mm"), 2, "mm"),
                   (num(g(h, "angulo"), 1) + "°") if es_num(g(h, "angulo")) else RAYA,
-                  sino(g(h, "cumple"), "sí", "NO")] for h in lista(g(D, "holguras"))]
-        H.append(tabla("holguras", ["Holgura", "Entre", "Medida", "Mínimo", "En el ángulo", "Cumple"], filas,
-                       (2, 3, 4)) if filas else "<p>Holguras: —</p>")
+                  sino(g(h, "cumple"), "yes", "NO")] for h in lista(g(D, "holguras"))]
+        H.append(tabla("holguras", ["Clearance", "Between", "Measured", "Minimum", "At the angle", "Met"], filas,
+                       (2, 3, 4)) if filas else "<p>Clearances: —</p>")
         filas = [[e(g(b, "junta", defecto=RAYA)),
-                  e(" a ".join(f"{v:g}°" for v in lista(g(b, "limites_grados")) if es_num(v)) or RAYA),
-                  (f"{num(g(b, 'libre_desde_grados'), 1)}° a {num(g(b, 'libre_hasta_grados'), 1)}°"
+                  e(" to ".join(f"{v:g}°" for v in lista(g(b, "limites_grados")) if es_num(v)) or RAYA),
+                  (f"{num(g(b, 'libre_desde_grados'), 1)}° to {num(g(b, 'libre_hasta_grados'), 1)}°"
                    if es_num(g(b, "libre_desde_grados")) and es_num(g(b, "libre_hasta_grados")) else RAYA),
                   e(g(b, "angulos_mirados", defecto=RAYA))] for b in lista(g(D, "barrido"))]
-        H.append(tabla("barrido", ["Junta", "Límites", "Tramo libre del barrido", "Ángulos mirados"], filas, (3,))
-                 if filas else "<p>Barrido: —</p>")
+        H.append(tabla("barrido", ["Joint", "Limits", "Free range of the sweep", "Angles checked"], filas, (3,))
+                 if filas else "<p>Sweep: —</p>")
         filas = [[e(g(m, "paso", defecto=RAYA)), num(g(m, "aire_min_mm"), 2, "mm"),
-                  e(g(m, "aire_contra", defecto=RAYA)), sino(g(m, "libre"), "sí", "NO")]
+                  e(g(m, "aire_contra", defecto=RAYA)), sino(g(m, "libre"), "yes", "NO")]
                  for m in lista(g(D, "montaje"))]
-        H.append(tabla("montaje", ["Paso de montaje", "Aire mínimo", "Contra", "Libre"], filas, (1,))
-                 if filas else "<p>Montaje: —</p>")
+        H.append(tabla("montaje", ["Assembly step", "Minimum gap", "Against", "Free"], filas, (1,))
+                 if filas else "<p>Assembly steps: —</p>")
         uniones = [u for u in lista(g(D, "uniones")) if isinstance(u, dict)]
         con_hueco = [u for u in uniones if "hueco_mm" in u]
         huecos = [u for u in con_hueco if es_num(u.get("hueco_mm"))]
         if not con_hueco:
-            txt = RAYA + " (este recibo no lo trae)"
+            txt = RAYA + " (this receipt does not carry it)"
         elif not huecos:
             txt = RAYA
         else:
             u = max(huecos, key=lambda x: x["hueco_mm"])
             txt = f"{num(u['hueco_mm'], 2, 'mm')} ({e(g(u, 'union', defecto=RAYA))})"
-        H.append(f"<p>Hueco máximo que cierra un tornillo al apretar: {txt}.</p>")
+        H.append(f"<p>Largest gap that a screw closes when tightened: {txt}.</p>")
         if "zonas" not in D:
-            H.append(f"<p>Zonas que el componente necesita libres: {RAYA} (este recibo no las trae).</p>")
+            H.append(f"<p>Zones the component needs free: {RAYA} (this receipt does not carry them).</p>")
         elif not isinstance(D["zonas"], list):
-            H.append(f"<p>Zonas que el componente necesita libres: {RAYA}.</p>")
+            H.append(f"<p>Zones the component needs free: {RAYA}.</p>")
         else:
             filas = [[e(g(z, "zona", defecto=RAYA)), e(g(z, "componente", defecto=RAYA)),
                       e(g(z, "tipo", defecto=RAYA)), e(g(z, "estado", defecto=RAYA)),
-                      sino(g(z, "invadida"), "SÍ", "no"), num(g(z, "aire_min_mm"), 2, "mm"),
+                      sino(g(z, "invadida"), "YES", "no"), num(g(z, "aire_min_mm"), 2, "mm"),
                       e(g(z, "aire_contra", defecto=RAYA))] for z in lista(D.get("zonas"))]
-            H.append(tabla("zonas", ["Zona", "Componente", "Tipo", "Dato", "Invadida", "Aire mínimo", "Contra"],
-                           filas, (5,)) if filas else "<p>Zonas que el componente necesita libres: ninguna.</p>")
+            H.append(tabla("zonas", ["Zone", "Component", "Type", "Value status", "Invaded", "Minimum gap", "Against"],
+                           filas, (5,)) if filas else "<p>Zones the component needs free: none.</p>")
     if not por["encaja"]:
-        H.append("<p>Sin recibo de encaja.</p>")
+        H.append("<p>No encaja receipt.</p>")
     # se_imprime
-    H.append("<h3>Laminado <span class=\"suave peq\">(se_imprime)</span></h3>")
+    H.append("<h3>Slicing <span class=\"suave peq\">(se_imprime)</span></h3>")
     filas = []
     for r in por["se_imprime"]:
         pu = g(datos(r), "puerta", defecto={})
@@ -899,30 +900,31 @@ def seccion_numeros(P) -> list:
                           e(capas(g(p, "capas"))), e(g(p, "medida", defecto=RAYA)),
                           e(g(p, "n_hallazgos", defecto=RAYA))])
         for z in lista(g(pu, "zonas")):
-            filas.append([e(quien(r)), "zona con falla: " + e(", ".join(map(str, lista(g(z, "comprobaciones"))))),
-                          et("falla"), e(capas(g(z, "capas"))), "caja " + e(json.dumps(g(z, "caja"), ensure_ascii=False))
+            filas.append([e(quien(r)), "zone that fails: " + e(", ".join(map(str, lista(g(z, "comprobaciones"))))),
+                          et("falla"), e(capas(g(z, "capas"))), "box " + e(json.dumps(g(z, "caja"), ensure_ascii=False))
                           + " mm (" + e(g(z, "marco", defecto=RAYA)) + ")", e(g(z, "falla_sin_aceptar", defecto=RAYA))])
         if not lista(g(pu, "peores")) and not lista(g(pu, "zonas")):
-            filas.append([e(quien(r)), RAYA, et(r.veredicto), RAYA, "sin hallazgos en el recibo", RAYA])
-    H.append(tabla("laminado", ["Pieza", "Comprobación", "Nivel", "Capa", "Medida", "Hallazgos"], filas, (5,))
-             if filas else "<p>Sin recibo de se_imprime.</p>")
+            filas.append([e(quien(r)), RAYA, et(r.veredicto), RAYA, "no findings in the receipt", RAYA])
+    H.append(tabla("laminado", ["Part", "Check", "Level", "Layer", "Measurement", "Findings"], filas, (5,))
+             if filas else "<p>No se_imprime receipt.</p>")
     return H
 
 
 def seccion_a_mirar(cosas) -> list:
     n = sum(k for *_, k in cosas)
-    H = [f'<h2 id="a-mirar">Lo que queda a mirar ({n})</h2>',
-         '<p class="suave peq">Ninguna de estas es un «falla»: son cosas que una persona tiene que mirar o datos sin '
-         'contrastar. Agrupadas por orden y por tipo, con el texto de cada recibo.</p>']
-    bloques = (("Lo que el diseño no puede quitar hoy", "Dependen de datos que hoy no hay (fichas sin medir o sin sus "
-                "agujeros, masas supuestas, material sin probetas): no se quitan cambiando el diseño.", True),
-               ("Las demás", "Son del diseño: se quitan cambiándolo si se puede; si no, quedan dichas aquí con su "
-                "número.", False))
+    H = [f'<h2 id="a-mirar">What is left to review ({n})</h2>',
+         '<p class="suave peq">None of these counts as «fails»: they are things a person has to look at, or values not '
+         'confirmed. Grouped by command and by type, with the text of each receipt.</p>']
+    bloques = (("What the design cannot remove today", "They depend on data that does not exist today (datasheets not "
+                "measured or without their holes, assumed masses, material without test parts): changing the design "
+                "does not remove them.", True),
+               ("The rest", "They belong to the design: they are removed by changing it if possible; if not, they stay "
+                "stated here with their number.", False))
     for titulo, expl, no_quita in bloques:
         sel = [c for c in cosas if (c[1] in NO_QUITA) == no_quita]
         H.append(f"<h3>{titulo} ({sum(k for *_, k in sel)})</h3><p class=\"suave peq\">{expl}</p>")
         if not sel:
-            H.append("<p>Ninguna.</p>")
+            H.append("<p>None.</p>")
             continue
         grupos = {}
         for orden, tipo, texto, k in sel:
@@ -942,71 +944,72 @@ def figura(pie: str, png: bytes) -> str:
 
 def escribir_html(P, a, cot, cosas, ver, lams, motivo_lams, orden_txt) -> str:
     clase, frase, peor = ver
-    titulo = a.titulo or f"Expediente de {P.conjunto.get('nombre', P.proyecto.name)}"
+    titulo = a.titulo or f"Dossier of {P.conjunto.get('nombre', P.proyecto.name)}"
 
     def carpeta(p: Path) -> str:
         """De serie, solo el nombre de la carpeta; con --rutas-completas, la ruta entera."""
         return str(p) if a.rutas_completas else p.name
 
     # (1) Título y qué es un recibo
-    H = ["<!doctype html>", '<html lang="es"><head><meta charset="utf-8">',
+    H = ["<!doctype html>", '<html lang="en"><head><meta charset="utf-8">',
          '<meta name="viewport" content="width=device-width, initial-scale=1">',
          f"<title>{e(titulo)}</title><style>{ESTILO}</style></head><body><main>",
          f"<h1>{e(titulo)}</h1>",
-         f'<p class="suave">Diseño en <code>{e(carpeta(P.proyecto))}</code> · {len(P.recibos)} recibos · generado '
-         f"el {e(a.fecha)}</p>",
-         "<p>TALOS comprueba diseños de piezas para fabricar: cada orden de TALOS contesta con un recibo: qué miró, "
-         "con qué ficheros y con qué resultado. Este expediente junta los recibos de este diseño, coteja que son "
-         "los que publicaron las órdenes y que hablan de los ficheros actuales, y copia lo que dicen.</p>"]
+         f'<p class="suave">Design in <code>{e(carpeta(P.proyecto))}</code> · {len(P.recibos)} receipt(s) · generated '
+         f"on {e(a.fecha)}</p>",
+         "<p>TALOS checks designs of parts to be made. Each TALOS command answers with a receipt: what it looked at, "
+         "with which files and with what result. This dossier brings together the receipts of this design, "
+         "cross-checks that they are the ones the commands published and that they refer to the current files, and "
+         "copies what they say.</p>"]
     # (2) Veredicto (con el cotejo por delante si falla)
     H.append(f'<div class="caja {clase}"><p class="veredicto">{e(frase)}</p>')
     if cot.problemas:
-        H.append("<p>Qué falla en el cotejo:</p><ul>" + "".join(f"<li>{e(x)}</li>" for x in cot.problemas) + "</ul>")
+        H.append("<p>What fails in the cross-check:</p><ul>" + "".join(f"<li>{e(x)}</li>" for x in cot.problemas) + "</ul>")
     H.append("</div>")
     # (3) Cotejo, en corto
     sal = [x for x in cot.lineas if x[0] in ("mirar",)]
     if sal and not cot.problemas:
-        H.append('<div class="caja mirar"><p><b>Salvedades</b></p><ul>' + "".join(f"<li>{e(t)}</li>" for _, t in sal)
+        H.append('<div class="caja mirar"><p><b>Caveats</b></p><ul>' + "".join(f"<li>{e(t)}</li>" for _, t in sal)
                  + "</ul></div>")
-    H.append('<p><b>Cotejo</b> <span class="suave peq">(lo único que comprueba este expediente por su cuenta)</span>'
+    H.append('<p><b>Cross-check</b> <span class="suave peq">(the only thing this dossier checks on its own)</span>'
              '</p><ul class="cotejo">' + "".join(f"<li>{marca(({'pasa': 'bien', 'mal': 'mal'}.get(c, 'sin'), t))}</li>"
                                                for c, t in cot.lineas) + "</ul>")
     nocubre = {}
     for r in P.recibos:
         for x in lista(g(r.d, "alcance", "no_cubre")):
             nocubre.setdefault(str(x), []).append(r.orden)
-    H.append(f"<p>Los recibos declaran {len(nocubre)} cosas que TALOS no comprueba: "
-             '<a href="#no-cubre">están al final</a>.</p>')
+    H.append(f"<p>Things the receipts declare that TALOS does not check: {len(nocubre)}; "
+             '<a href="#no-cubre">they are at the end</a>.</p>')
     # (4) Láminas
-    H.append('<h2 id="laminas">Láminas del conjunto</h2>')
+    H.append('<h2 id="laminas">Sheets of the assembly</h2>')
     if lams:
-        H.append('<p class="suave peq">Dibujadas con la misma geometría que mide encaja: cuatro vistas por ángulo '
-                 "(isométrica por delante y por detrás, de frente y de lado), medidas en mm.</p>")
+        H.append('<p class="suave peq">Drawn with the same geometry that encaja measures: four views per angle '
+                 "(isometric from the front and from the back, front view and side view), measurements in mm.</p>")
         H.append(figura(*lams[0]))
         if len(lams) > 1:
-            H.append(f'<p class="suave peq">Las otras {len(lams) - 1} láminas (los demás ángulos), en '
-                     '<a href="#mas-laminas">«Más láminas»</a>.</p>')
+            H.append(f'<p class="suave peq">The other sheets, {len(lams) - 1} (the remaining angles), are in '
+                     '<a href="#mas-laminas">«More sheets»</a>.</p>')
     else:
         H.append(f"<p>{e(motivo_lams)}</p>")
     # (5) Tabla de recibos
-    H.append('<h2 id="recibos">Los recibos</h2><p class="suave peq">En el orden de la cadena. Qué mira cada orden: '
+    H.append('<h2 id="recibos">The receipts</h2><p class="suave peq">In the order of the chain. What each command looks at: '
              + "; ".join(f"<b>{o}</b>, {QUE_HACE[o]}" for o in CADENA) + ".</p>")
-    H.append('<table id="tabla-recibos"><thead><tr><th>Orden</th><th>Pieza o conjunto</th><th>Veredicto</th>'
-             '<th class="nw">Versión</th><th>Trabajo</th><th>Cotejo</th><th>Fecha</th></tr>'
-             '<tr><th colspan="7" class="suave">Código y mensaje del recibo (y su fichero)</th></tr></thead>')
+    H.append('<table id="tabla-recibos"><thead><tr><th>Command</th><th>Part or assembly</th><th>Verdict</th>'
+             '<th class="nw">Version</th><th>Job</th><th>Cross-check</th><th>Date</th></tr>'
+             '<tr><th colspan="7" class="suave">Code and message of the receipt (and its file)</th></tr></thead>')
     for r in P.recibos:
         c = r.cotejo
         malas = [x[3][1] for x in c.entradas if x[3][0] == "mal"] + [x[1] for x in c.cargas if x[0] == "mal"]
         ok_ent = sum(1 for x in c.entradas if x[3][0] == "bien")
         cot_txt = e(c.publicado[1]) + "; " + (e("; ".join(malas)) if malas else
-                                               f"{ok_ent} entradas al día")
+                                               f"inputs up to date: {ok_ent}")
         cls = "mal" if c.publicado[0] == "mal" or malas else ("mirar" if c.publicado[0] == "sin" else "pasa")
         idt = r.d.get("id_trabajo")
         H.append(f'<tbody class="recibo"><tr class="cab"><td class="nw"><b>{e(r.orden)}</b></td>'
                  f"<td>{e(quien(r))}</td><td>{et(r.veredicto)}</td>"
                  f'<td class="nw">{e(r.d.get("version_orden", RAYA))}</td>'
                  f'<td class="nw"><code>{e(idt[:12] if isinstance(idt, str) else RAYA)}</code></td>'
-                 f'<td><span class="et {cls}">{ {"mal": "MAL", "mirar": "ojo", "pasa": "bien"}[cls] }</span> '
+                 f'<td><span class="et {cls}">{ {"mal": "WRONG", "mirar": "to review", "pasa": "ok"}[cls] }</span> '
                  f"{cot_txt}</td><td class=\"n\">{e(fecha_corta(g(r.d, 'contexto', 'generado')))}</td></tr>"
                  f'<tr class="mensaje"><td colspan="7"><code>{e(r.d.get("codigo", RAYA))}</code> · '
                  f'{e(r.d.get("mensaje", RAYA))} <span class="peq">({e(r.nombre)})</span></td></tr></tbody>')
@@ -1015,15 +1018,15 @@ def escribir_html(P, a, cot, cosas, ver, lams, motivo_lams, orden_txt) -> str:
     H += seccion_numeros(P)
     H += seccion_a_mirar(cosas)
     if len(lams) > 1:
-        H.append('<h2 id="mas-laminas">Más láminas</h2>' + "".join(figura(pie, png) for pie, png in lams[1:]))
+        H.append('<h2 id="mas-laminas">More sheets</h2>' + "".join(figura(pie, png) for pie, png in lams[1:]))
     # (8) Lo que no cubre: completo, plegado (abierto al imprimir)
-    H.append(f'<h2 id="no-cubre">Lo que TALOS no comprueba ({len(nocubre)})</h2>'
-             '<p class="suave peq">Lo declaran los propios recibos (cada uno en su <code>alcance.no_cubre</code>), '
-             "sin repetir; nada de esto está cubierto. Entre paréntesis, qué orden lo dice.</p>"
-             f"<details class=\"imprimir\"><summary>Ver las {len(nocubre)}</summary><ul class=\"nocubre\">"
+    H.append(f'<h2 id="no-cubre">What TALOS does not check ({len(nocubre)})</h2>'
+             '<p class="suave peq">The receipts themselves declare it (each one in its <code>alcance.no_cubre</code>), '
+             "without repeats; none of this is covered. In brackets, which command says so.</p>"
+             f"<details class=\"imprimir\"><summary>Show all {len(nocubre)}</summary><ul class=\"nocubre\">"
              + "".join(f"<li>{e(t)} <span class=\"suave\">({e(', '.join(dict.fromkeys(os)))})</span></li>"
                        for t, os in nocubre.items()) + "</ul></details>")
-    # (9) Ficheros del diseño y huellas, y el cotejo recibo a recibo
+    # (9) Design files and fingerprints, y el cotejo recibo a recibo
     disenio = {}
     recibos_rutas = {r.ruta.resolve() for r in P.recibos}
     rutas = [str(P.f_conjunto.relative_to(P.proyecto)) if P.f_conjunto.is_relative_to(P.proyecto)
@@ -1038,40 +1041,40 @@ def escribir_html(P, a, cot, cosas, ver, lams, motivo_lams, orden_txt) -> str:
     for ruta in sorted(disenio):
         f = disenio[ruta]
         if f is None or not f.is_file():
-            filas.append([f"<code>{e(ruta)}</code>", RAYA, "falta" if f is not None else "fuera del proyecto"])
+            filas.append([f"<code>{e(ruta)}</code>", RAYA, "missing" if f is not None else "outside the project"])
         else:
             filas.append([f"<code>{e(ruta)}</code>", e(f.stat().st_size), f"<code>{sha256(f)}</code>"])
-    H.append('<h2 id="ficheros">Ficheros del diseño y huellas</h2>'
-             "<p>Huella (SHA-256) de cada fichero del diseño, hoy:</p>"
-             + tabla("huellas", ["Fichero", "Bytes", "SHA-256"], filas, (1,)))
-    H.append('<h3 id="cotejo">El cotejo, recibo a recibo</h3><table id="cotejo-detalle"><thead><tr><th>Recibo</th>'
-             "<th>Qué se cotejó</th><th>Resultado</th></tr></thead><tbody>")
+    H.append('<h2 id="ficheros">Design files and fingerprints</h2>'
+             "<p>Fingerprint (SHA-256) of each design file, today:</p>"
+             + tabla("huellas", ["File", "Bytes", "SHA-256"], filas, (1,)))
+    H.append('<h3 id="cotejo">The cross-check, receipt by receipt</h3><table id="cotejo-detalle"><thead><tr><th>Receipt</th>'
+             "<th>What was cross-checked</th><th>Result</th></tr></thead><tbody>")
     for r in P.recibos:
         c = r.cotejo
-        filas = [("bytes del recibo", marca(c.publicado))]
+        filas = [("bytes of the receipt", marca(c.publicado))]
         filas += [(f"{e(p)}: <code>{e(ruta)}</code>", marca(est)) for p, ruta, _, est in c.entradas]
-        filas += [("fichero de cargas", marca(est)) for est in c.cargas]
+        filas += [("loads file", marca(est)) for est in c.cargas]
         if c.peticion:
-            filas.append(("petición", marca(c.peticion)))
+            filas.append(("request", marca(c.peticion)))
         for i, (q, res) in enumerate(filas):
             H.append(f"<tr><td>{'<b>' + e(r.nombre) + '</b><br>' + e(r.orden) if i == 0 else ''}</td><td>{q}</td>"
                      f"<td>{res}</td></tr>")
     H.append("</tbody></table>")
     # (10) Diario
     if P.diario is not None:
-        H.append('<h2 id="diario">El diario del diseño</h2><details><summary>AVANCE.md, tal cual lo dejó quien '
-                 f"diseñó</summary><pre>{e(P.diario)}</pre></details>")
+        H.append('<h2 id="diario">The design log</h2><details><summary>AVANCE.md, exactly as the designer '
+                 f"left it</summary><pre>{e(P.diario)}</pre></details>")
     # Pie
     versiones = {}
     for r in P.recibos:
         versiones.setdefault(r.orden, []).append(str(r.d.get("version_orden")))
-    H.append(f"<footer><p>Generado el {e(a.fecha)}. Generado por TALOS a partir de los recibos; no añade ninguna "
-             "comprobación propia salvo el cotejo.</p>")
-    H.append("<p>Versión de cada orden: " + ", ".join(f"{e(o)} {e(', '.join(dict.fromkeys(v)))}"
+    H.append(f"<footer><p>Generated on {e(a.fecha)}. Generated by TALOS from the receipts; it adds no check "
+             "of its own except the cross-check.</p>")
+    H.append("<p>Version of each command: " + ", ".join(f"{e(o)} {e(', '.join(dict.fromkeys(v)))}"
                                                      for o, v in versiones.items()) + ".</p>")
-    H.append(f"<p>Proyecto: <code>{e(carpeta(P.proyecto))}</code>"
-             + (f" · estado: <code>{e(carpeta(P.estado))}</code>" if P.estado else "") + "</p>")
-    H.append(f"<p>Orden: <code>{e(orden_txt)}</code></p></footer>")
+    H.append(f"<p>Project: <code>{e(carpeta(P.proyecto))}</code>"
+             + (f" · state: <code>{e(carpeta(P.estado))}</code>" if P.estado else "") + "</p>")
+    H.append(f"<p>Command: <code>{e(orden_txt)}</code></p></footer>")
     H.append("</main></body></html>\n")
     return "\n".join(H)
 
@@ -1091,10 +1094,10 @@ def principal(argv=None) -> int:
     p.add_argument("--junta", default=None)
     p.add_argument("--sin-laminas", action="store_true")
     p.add_argument("--parcial", action="store_true",
-                   help="expediente de menos órdenes que la cadena, a propósito: lo que falta sale como salvedad")
-    p.add_argument("--fecha", default=None, help="fecha de generación que se escribe (de serie, ahora)")
+                   help="dossier with fewer commands than the chain, on purpose: what is missing comes out as a caveat")
+    p.add_argument("--fecha", default=None, help="generation date to write (by default, now)")
     p.add_argument("--rutas-completas", action="store_true",
-                   help="escribir las rutas absolutas del equipo (de serie, solo el nombre de la carpeta y ~)")
+                   help="write this computer's absolute paths (by default, only the folder name and ~)")
     a = p.parse_args(argv)
     global CASA
     CASA = None if a.rutas_completas else os.path.expanduser("~")
@@ -1109,11 +1112,11 @@ def principal(argv=None) -> int:
     cosas = a_mirar(P)
     ver = veredicto(P, cot, cosas)
     if a.sin_laminas:
-        lams, motivo = [], "láminas omitidas (--sin-laminas)."
+        lams, motivo = [], "sheets left out (--sin-laminas)."
     else:
         lams, motivo = laminas(P, a)
         if not lams:
-            motivo = f"láminas no generadas: {motivo or 'el dibujo no dejó ninguna'}."
+            motivo = f"sheets not generated: {motivo or 'the drawing left none'}."
     texto = escribir_html(P, a, cot, cosas, ver, lams, motivo, shlex.join([prog, *argv]))
     a.salida.parent.mkdir(parents=True, exist_ok=True)
     parcial = a.salida.with_name(a.salida.name + ".parcial")
@@ -1121,14 +1124,14 @@ def principal(argv=None) -> int:
     parcial.replace(a.salida)
     peor = ver[2]
     if P.estado is None:
-        cot_txt = "sin cotejar con el estado" + (f", FALLA ({len(cot.problemas)})" if cot.problemas else "")
+        cot_txt = "not cross-checked with the state folder" + (f", FAILS ({len(cot.problemas)})" if cot.problemas else "")
     else:
-        cot_txt = f"FALLA ({len(cot.problemas)} problemas)" if cot.problemas else \
-            f"bien ({cot.n_igual} iguales al publicado, {cot.n_ent_bien} de {cot.n_ent} entradas al día)"
-    cadena = (f" · {'parcial' if P.parcial else 'INCOMPLETO'}: faltan {len(cot.faltan)} recibos de la cadena"
+        cot_txt = f"FAILS (problems: {len(cot.problemas)})" if cot.problemas else \
+            f"ok ({cot.n_igual} the same as the published one, {cot.n_ent_bien} of {cot.n_ent} inputs up to date)"
+    cadena = (f" · {'partial' if P.parcial else 'INCOMPLETE'}: receipts of the chain missing: {len(cot.faltan)}"
               if cot.faltan else "")
-    print(f"informe_proyecto: {len(P.recibos)} recibos · peor veredicto: {ETIQUETA.get(peor, peor)} · "
-          f"cotejo: {cot_txt}{cadena} · {a.salida}")
+    print(f"informe_proyecto: {len(P.recibos)} receipt(s) · worst verdict: {ETIQUETA.get(peor, peor)} · "
+          f"cross-check: {cot_txt}{cadena} · {a.salida}")
     incompleto = bool(cot.faltan) and not P.parcial
     return 1 if cot.problemas or incompleto or peor not in ("pasa", "a_mirar") else 0
 

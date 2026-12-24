@@ -23,7 +23,8 @@ else:
 
 FICHA = {
     "nombre": "simula_rodilla",
-    "que_prueba": "La rodilla con el pie de 100 g a 42 mm: sostiene con margen, a mirar porque la ficha no está medida.",
+    "que_prueba": "The knee with the 100 g foot at 42 mm: enough torque with margin, to review because the datasheet "
+                  "is not measured.",
     "cotas": dict(R.cotas(), pie_g=100, pie_mm=42),
     "caso": "rodilla-sana",
 }

@@ -36,16 +36,16 @@ USD = {"newton:armature": 0.001609, "newton:friction": 0.01909, "newton:damping"
 # Lo que decía de un robot sin ningún motor medido el código de 4575d67, y ya no es verdad: TALOS usa esa medida desde que la trae la
 # ficha del XL330, e Isaac Lab 3.0.0 también integra con Newton
 AMORTIGUACION_ANTES = {
-    "mjcf": "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de Rhoban) "
-            "que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna (en una rodilla tumbada, 0,84° de pico a pico, igual "
-            "en MuJoCo que en Newton, medido el 22-12-2026). Quien simule tiene que poner la suya, con "
-            "`damping` en cada `<joint>`, en una copia de esta carpeta",
-    "usd": "amortiguación: no lleva, porque la ficha del motor no la trae; del Dynamixel XL330 hay una medida publicada (BAM, de "
-           "Rhoban) que TALOS aún no usa. Sin ella el motor oscila alrededor de la consigna; en Isaac Sim e Isaac Lab "
-           "esa oscilación se apaga poco a poco, y en MuJoCo y en Newton no (medido el 22-12-2026). Quien simule tiene "
-           "que poner la suya en la junta, con lo que tenga su simulador, y no en el `damping` del motor: ahí cuenta dentro del par "
-           "máximo, y con el motor a tope no frena nada (medido en MuJoCo el 23-12-2026)"}
-PHYSX_ANTES = "Isaac Sim e Isaac Lab integran con PhysX, que es otro: ahí la energía está sin medir."
+    "mjcf": "damping: there is none, because the datasheet of the motor does not give it; for the Dynamixel XL330 there is a published "
+            "measurement (BAM, by Rhoban) that TALOS does not use yet. Without it the motor oscillates around the target (in a knee lying "
+            "flat, 0.84° peak to peak, the same in MuJoCo as in Newton, measured on 22-12-2026). Whoever simulates has to add their own, "
+            "with `damping` in each `<joint>`, in a copy of this folder",
+    "usd": "damping: there is none, because the datasheet of the motor does not give it; for the Dynamixel XL330 there is a published "
+           "measurement (BAM, by Rhoban) that TALOS does not use yet. Without it the motor oscillates around the target; in Isaac Sim and "
+           "Isaac Lab that oscillation dies out little by little, and in MuJoCo and in Newton it does not (measured on 22-12-2026). Whoever "
+           "simulates has to add their own in the joint, with whatever their simulator has, and not in the `damping` of the motor: there it "
+           "counts inside the maximum torque, and with the motor flat out it brakes nothing (measured in MuJoCo on 23-12-2026)"}
+PHYSX_ANTES = "Isaac Sim and Isaac Lab integrate with PhysX, which is a different one: there the energy has not been measured."
 
 
 def huella(datos: bytes) -> str:
@@ -134,11 +134,12 @@ def a_mano(**de_la_junta) -> robot.Robot:
 class SinDatos(ConProyecto):
     """Una ficha sin `dinamica` se exporta como antes de que existiera. Las huellas, sacadas con el código de 4575d67."""
 
+    # Their sentences are in English since then: with the Spanish comments put back, robot.xml and robot.usdc still gave the bytes of 4575d67
     def test_el_mjcf_y_el_usd_son_los_de_antes_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as t:
             usd.escribir(a_mano(), Path(t), Path(t) / "robot.usdc")
-            self.assertEqual(("0142054c4be9e98783606d175b74e41454b97fb76a21642c76c905ed6cc42b1f",
-                              "cd6f44e6a1782a66954f16be77d17afaa3a3c1bc55fc5d097237120bde7f054b"), (huella(mjcf.escribir(a_mano()).encode()),
+            self.assertEqual(("93e1872ecb05ba76620306ef7f7f1e169b453194b60ec07a5876f8acc6aff150",
+                              "8945d169604030ee72d08b67926b97771f43c192b2f76d39f675e9f08ea4dc49"), (huella(mjcf.escribir(a_mano()).encode()),
                                                huella((Path(t) / "robot.usdc").read_bytes())))
 
     SAID: dict = {}                                                    # format → its exportado.json: exported once for the whole class
@@ -149,16 +150,17 @@ class SinDatos(ConProyecto):
         x = json.loads(self.SAID[formato])
         return [list(x), x["paso"]["que_es"], x["comprobado"], x["supuestos"], x["no_cubre"], x["avisos"]]
 
+    # The two fingerprints are those of the same sentences, in the same order, in English
     def test_lo_que_dice_exportado_json_es_lo_de_antes_menos_lo_que_dejo_de_ser_verdad(self):
         """La huella es la de entonces en cuanto se ponen otra vez las frases de entonces: no cambia nada más."""
-        for formato, es in (("mjcf", "ea972388c50f54f79032386fd3f9d079335f131146c6ecd7c89591b821645abf"),
-                            ("usd", "0239b79e42f1922fb2c4031dbba01b8e3b3fb7ca5866855e4484c6d7e46cd062")):
+        for formato, es in (("mjcf", "146b9863ebe18eb95b1d97a3f4641ceb44482398cca8e44714f7ce96558295f5"),
+                            ("usd", "25175f7aaf4333b22f090f28492ce48e9e8be3459e98c9c58a46d15c255182bd")):
             with self.subTest(formato):
                 claves, paso, comprobado, supuestos, no_cubre, avisos = self.textos(formato)
-                [i] = [i for i, t in enumerate(no_cubre) if t.startswith("amortiguación:")]
+                [i] = [i for i, t in enumerate(no_cubre) if t.startswith("damping:")]
                 no_cubre[i] = AMORTIGUACION_ANTES[formato]
                 if formato == "usd":
-                    paso, veces = re.subn(r"PhysX \(.*sin medir\.", PHYSX_ANTES, paso)
+                    paso, veces = re.subn(r"PhysX \(.*has not been measured\.", PHYSX_ANTES, paso)
                     self.assertEqual(1, veces)
                 textos = [claves, paso, comprobado, supuestos, no_cubre, avisos]
                 # The folder of that README had another name then (D-370).
@@ -171,10 +173,10 @@ class SinDatos(ConProyecto):
         for formato in ("mjcf", "usd"):
             with self.subTest(formato):
                 _, paso, _, _, no_cubre, _ = self.textos(formato)
-                [dice] = [t for t in no_cubre if t.startswith("amortiguación:")]
-                self.assertNotIn("aún no usa", dice)
-                self.assertRegex(dice, "ningún motor de este robot trae en su ficha.*`actuador.dinamica`.*XL330 que viene con TALOS sí")
-                self.assertNotRegex(f"{paso} {dice}", "Isaac Sim e Isaac Lab( integran|,? que integran| esa)")
+                [dice] = [t for t in no_cubre if t.startswith("damping:")]
+                self.assertNotIn("does not use yet", dice)
+                self.assertRegex(dice, "no motor of this robot has in its datasheet.*`actuador.dinamica`.*XL330 that comes with TALOS does")
+                self.assertNotRegex(f"{paso} {dice}", "Isaac Sim and Isaac Lab( integrate|,? which integrate| that)")
 
     def test_la_rodilla_sin_el_bloque_no_lleva_nada_de_el(self):
         e = self.exportar(con_ficha("rodilla", lambda x: x["actuador"].pop("dinamica")))
@@ -193,7 +195,7 @@ class ConDatos(ConProyecto):
         self.assertEqual(0, m.actuator_biasprm[0, 2])                  # nada en el motor: allí cuenta dentro de su par máximo
         np.testing.assert_array_equal([[-0.52, 0.52]], m.actuator_forcerange)
         self.assertEqual(0.002, e.json["paso"]["s"])
-        self.assertNotIn("supuesto", re.search("Actuadores de posición[^-]*", e.xml)[0])
+        self.assertNotIn("assumed", re.search("Position actuators[^-]*", e.xml)[0])
 
     def test_el_usd_lleva_lo_mismo_para_newton_y_para_physx(self):
         _etapa, juntas = juntas_de(self.hacer(ficheros("rodilla"), False, "usd") / "robot.usdc")
@@ -275,27 +277,27 @@ class Dice(ConProyecto):
             [fuente] = m["fuentes"]
             self.assertRegex(fuente["url"], "github.com/Rhoban/bam/blob/[0-9a-f]{40}/")
             self.assertRegex(fuente["sha256"], "^[0-9a-f]{64}$")
-            self.assertRegex(fuente["nota"], "7,5 V.*50 y 300")
+            self.assertRegex(fuente["nota"], r"7\.5 V.*50 and 300")
             todo = json.dumps(x, ensure_ascii=False)
-            self.assertNotRegex(todo, "aún no usa|a 5° de error|unas diez veces|no la trae|no es amortiguación|No es amortiguación")
-            self.assertRegex(" ".join(x["supuestos"]), "de fábrica.*cámbiala")
-            self.assertRegex(" ".join(x["no_cubre"]), "crece con la carga.*TALOS no lo ha comprobado")
-            self.assertRegex(x["paso"]["que_es"], "RK4.*no hace falta")
-            self.assertNotIn("Isaac Sim e Isaac Lab, que integran con PhysX", x["paso"]["que_es"])       # el 3.0.0, también con Newton
+            self.assertNotRegex(todo, "does not use yet|at 5° of error|about ten times|does not give it|is not damping")
+            self.assertRegex(" ".join(x["supuestos"]), "from the factory.*change it here")
+            self.assertRegex(" ".join(x["no_cubre"]), "grows with the load.*TALOS has not checked it")
+            self.assertRegex(x["paso"]["que_es"], "RK4.*not needed")
+            self.assertNotIn("Isaac Sim and Isaac Lab, which integrate with PhysX", x["paso"]["que_es"])       # el 3.0.0, también con Newton
 
     def test_con_unos_si_y_otros_no(self):
         for x in self.los_dos(mezcla()):
             self.assertEqual(["rodilla"], [m["junta"] for m in x["motores"]["lista"]])
-            self.assertRegex(" ".join(x["supuestos"]), "ganancia de rodilla.*de fábrica.*ganancia de cadera_cabeceo: .*a 5° de error")
-            self.assertRegex(" ".join(x["no_cubre"]), "amortiguación de cadera_cabeceo: no lleva")
+            self.assertRegex(" ".join(x["supuestos"]), "gain of rodilla.*from the factory.*gain of cadera_cabeceo: .*at 5° of error")
+            self.assertRegex(" ".join(x["no_cubre"]), "damping of cadera_cabeceo: there is none")
             self.assertRegex(x["paso"]["que_es"], "RK4")
-            self.assertNotRegex(x["paso"]["que_es"], "no hace falta")
+            self.assertNotRegex(x["paso"]["que_es"], "not needed")
 
     def test_el_comentario_del_usd_pide_rk4_solo_si_hace_falta(self):
         for f, pide in ((ficheros("rodilla"), False), (mezcla(), True)):
             s = Sdf.Layer.OpenAsAnonymous(str(self.hacer(f, False, "usd") / "robot.usdc"))
-            self.assertEqual(pide, "ganó energía ella sola" in s.comment)
-            self.assertIn("una demostración, no una prueba", s.comment)
+            self.assertEqual(pide, "gained energy by itself" in s.comment)
+            self.assertIn("a demonstration, not a check", s.comment)
             # with some motors measured and others not, whoever adds their own numbers has to know that some joints carry theirs
             self.assertEqual(pide, "Only some joints carry the numbers of their motor" in s.comment)
             shutil.rmtree(self.p)
@@ -314,21 +316,21 @@ class MotorsAndBase(ConProyecto):
                 with self.subTest(motors=motors, base=base):
                     x = json.loads((self.hacer(None, False, "usd", options) / "exportado.json").read_bytes())
                     step, free = x["paso"]["que_es"], base != "fixed"
-                    self.assertEqual(motors == "all", "con los números del XL330" in step)
-                    self.assertEqual(motors != "all", "está elegido para RK4" in step)
-                    self.assertEqual(motors == "all", "RK4 no hace falta" in step)
-                    self.assertEqual(free, "Con la base suelta, ese paso ya cuenta" in step)
+                    self.assertEqual(motors == "all", "with the numbers of the XL330" in step)
+                    self.assertEqual(motors != "all", "was chosen for RK4" in step)
+                    self.assertEqual(motors == "all", "RK4 is not needed" in step)
+                    self.assertEqual(free, "With the base free, that step already takes into account" in step)
                     self.assertEqual(free, "`use_mujoco_contacts=False`" in step)
                     # without damping and with the base free it can gain energy; with every motor measured, it did not
-                    self.assertEqual(free and motors != "all", "de 134 a 691 mJ" in step)
-                    self.assertEqual(free and motors == "all", "Con la base suelta, tampoco" in step)
+                    self.assertEqual(free and motors != "all", "from 134 to 691 mJ" in step)
+                    self.assertEqual(free and motors == "all", "With the base free it does not gain energy either" in step)
                     self.assertEqual(motors != "none", "motores" in x)
                     limits = " ".join(x["no_cubre"])
                     self.assertEqual({"all": 0, "some": 3, "none": 0}[motors], len(re.findall(
-                        "cadera_d|tobillo_i|tobillo_d", next((t for t in x["no_cubre"] if t.startswith("amortiguación")), ""))))
-                    self.assertEqual(motors != "none", "TALOS no lo ha comprobado" in limits)
-                    self.assertEqual(free, "la base, suelta" in " ".join(x["supuestos"]))
-                    self.assertEqual(free, "el suelo: no lo lleva" in limits)
+                        "cadera_d|tobillo_i|tobillo_d", next((t for t in x["no_cubre"] if t.startswith("damping")), ""))))
+                    self.assertEqual(motors != "none", "TALOS has not checked it" in limits)
+                    self.assertEqual(free, "the base, free" in " ".join(x["supuestos"]))
+                    self.assertEqual(free, "the ground: it is not included" in limits)
 
 
 class LosJueces(ConProyecto):
@@ -363,7 +365,7 @@ class LosJueces(ConProyecto):
         """El robot, mal, y lo escrito, igual de mal: solo lo dice la ficha."""
         describir = robot.describir
         for campo, del_mjcf, del_usd in (("inercia", "dof_armature", "newton:armature"), ("seco", "dof_frictionloss", "newton:friction"),
-                                         ("amortigua", "dof_damping", "newton:damping"), ("grados", "actuator_gainprm", "la rigidez")):
+                                         ("amortigua", "dof_damping", "newton:damping"), ("grados", "actuator_gainprm", "stiffness of")):
             def otro(*a):
                 r = describir(*a)
                 j = r.cuerpos["tibia"].junta
@@ -395,14 +397,14 @@ class LosJueces(ConProyecto):
         casos = {}
         for n in USD:
             casos[f"{n}, un poco más"] = (por(n, 1 + 1e-6), n)
-            casos[f"sin {n}"] = (lambda j, n=n: j.RemoveProperty(n), f"le falta {n}")
+            casos[f"sin {n}"] = (lambda j, n=n: j.RemoveProperty(n), f"is missing {n}")
         casos["newton:damping en radianes"] = (por("newton:damping", 180 / math.pi), "newton:damping")
         casos["mjc:damping en grados"] = (por("mjc:damping", math.pi / 180), "mjc:damping")
-        casos["la rigidez de 5°"] = (por("drive:angular:physics:stiffness", 49.8 / 5), "la rigidez")
-        casos["la amortiguación, en el motor"] = (lambda j: j.GetAttribute("drive:angular:physics:damping").Set(0.0008), "el motor")
+        casos["la rigidez de 5°"] = (por("drive:angular:physics:stiffness", 49.8 / 5), "stiffness of")
+        casos["la amortiguación, en el motor"] = (lambda j: j.GetAttribute("drive:angular:physics:damping").Set(0.0008), "the motor of")
         for esquema in ("NewtonJointAPI", "PhysxJointAxisAPI:angular"):
-            casos[f"sin {esquema}"] = (lambda j, x=esquema: j.RemoveAppliedSchema(x), f"le falta {esquema}")
-        casos["otro esquema que usd-core no conoce"] = (lambda j: j.AddAppliedSchema("PhysxJointAPI"), "le sobra PhysxJointAPI")
+            casos[f"sin {esquema}"] = (lambda j, x=esquema: j.RemoveAppliedSchema(x), f"is missing {esquema}")
+        casos["otro esquema que usd-core no conoce"] = (lambda j: j.AddAppliedSchema("PhysxJointAPI"), "has PhysxJointAPI")
         for que, (romper, motivo) in casos.items():
             with self.subTest(que), con(romper):
                 self.falla("usd", motivo)
@@ -417,7 +419,7 @@ class LosJueces(ConProyecto):
             return rutas
         with mock.patch.object(usd, "escribir", roto), self.assertRaises(Fallo) as f:
             self.hacer(ficheros("pata"), False, "usd")
-        self.assertIn("le sobra NewtonJointAPI", f.exception.texto)
+        self.assertIn("has NewtonJointAPI", f.exception.texto)
         del_xml = mjcf.escribir
         for atributo, campo in (("armature", "dof_armature"), ("frictionloss", "dof_frictionloss"), ("damping", "dof_damping")):
             with self.subTest(atributo), self.assertRaises(Fallo) as f, mock.patch.object(

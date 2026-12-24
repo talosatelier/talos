@@ -19,7 +19,7 @@ else:
 
 FICHA = {
     "nombre": "solido_ele",
-    "que_prueba": "Una L en STEP: el centro de masas y la inercia son los de la fórmula, no los de su caja.",
+    "que_prueba": "An L in STEP: the centre of mass and the inertia are those of the formula, not those of its box.",
     "cotas": {"cajas_mm": [list(c) for c in S.CAJAS_ELE], "volumen_mm3": 5000.0, "centro_mm": [11.0, 11.0, 5.0],
               "centro_caja_mm": [15.0, 15.0, 5.0], "solidos": 1},
     "caso": "pieza-en-ele-centro-fuera",

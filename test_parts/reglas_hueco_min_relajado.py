@@ -19,7 +19,7 @@ HUECO_MIN = 0.35
 
 FICHA = {
     "nombre": "reglas_hueco_min_relajado",
-    "que_prueba": "Una regla relajada respecto a la de serie (hueco_min 0,35 mm en vez de 0,4) que nadie ha aceptado.",
+    "que_prueba": "A rule relaxed from the default one (hueco_min 0.35 mm instead of 0.4) that nobody has accepted.",
     "cotas": {"hueco_min_mm": HUECO_MIN, "hueco_min_de_serie_mm": 0.4},
     "caso": "regla-relajada-sin-aceptar",
 }

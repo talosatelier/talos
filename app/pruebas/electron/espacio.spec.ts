@@ -349,7 +349,7 @@ test('con la carpeta de datos de solo lectura desde el principio la app arranca 
     // Sin proyecto (no arranca ningún servicio): a los 15 s sigue viva; con el cerrojo fallido habría salido sola.
     const r = await lanzarSuelta(['--servidor', PEGA], { TALOS_VENTANA_DATOS: datos }, 15_000)
     expect(r.codigo, r.salida).toBe(null)
-    expect(r.salida).toContain('sin cerrojo de una sola instancia')
+    expect(r.salida).toContain('no single-instance lock')
   } finally {
     chmodSync(datos, 0o755)
   }

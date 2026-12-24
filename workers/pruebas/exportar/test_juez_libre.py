@@ -117,35 +117,35 @@ def stops_in_32_bits(s, name):
 
 # cadera_i y tobillo_i van del revés (en el conjunto, el robot cuelga de pie_i); cadera_d y tobillo_d, no
 DEL_ARBOL = {
-    "sujeta por una junta fija": (sujeta, "las juntas del USD no son"),
-    "la raíz de la articulación, en el robot": (lambda s: raiz_en(s, cuerpo(s, "torso"), s.GetDefaultPrim()), "le sobra PhysicsArticulationRootAPI"),
+    "sujeta por una junta fija": (sujeta, "the joints of the USD are not"),
+    "la raíz de la articulación, en el robot": (lambda s: raiz_en(s, cuerpo(s, "torso"), s.GetDefaultPrim()), "has PhysicsArticulationRootAPI"),
     "la raíz de la articulación, en un pie": (lambda s: raiz_en(s, cuerpo(s, "torso"), cuerpo(s, "pie_i")), "PhysicsArticulationRootAPI"),
-    "sin raíz": (lambda s: cuerpo(s, "torso").RemoveAPI(P.ArticulationRootAPI), "torso le falta PhysicsArticulationRootAPI"),
-    "una junta del revés con el eje sin dar la vuelta": (lambda s: eje_del_reves(s, "cadera_i"), "cadera_i no gira en su eje"),
-    "una que no va del revés, con el eje dado la vuelta": (lambda s: eje_del_reves(s, "cadera_d"), "cadera_d no gira en su eje"),
-    "una junta como en el conjunto, que deja la base colgando": (lambda s: bien_del_reves(s, "cadera_i"), "no cuelgan de torso"),
-    "una junta con los cuerpos cambiados": (lambda s: lados(s, "tobillo_d"), "no cuelgan de torso"),
+    "sin raíz": (lambda s: cuerpo(s, "torso").RemoveAPI(P.ArticulationRootAPI), "torso is missing PhysicsArticulationRootAPI"),
+    "una junta del revés con el eje sin dar la vuelta": (lambda s: eje_del_reves(s, "cadera_i"), "cadera_i does not turn about its axis"),
+    "una que no va del revés, con el eje dado la vuelta": (lambda s: eje_del_reves(s, "cadera_d"), "cadera_d does not turn about its axis"),
+    "una junta como en el conjunto, que deja la base colgando": (lambda s: bien_del_reves(s, "cadera_i"), "do not hang from torso"),
+    "una junta con los cuerpos cambiados": (lambda s: lados(s, "tobillo_d"), "do not hang from torso"),
     "dos juntas al mismo cuerpo": (lambda s: P.Joint(j(s, "tobillo_d")).GetBody1Rel().SetTargets([cuerpo(s, "pata_d").GetPath()]),
-                                   "no cuelgan de torso"),
-    "los límites de una del revés, con el signo cambiado": (lambda s: espejo(s, "tobillo_i"), "los límites de tobillo_i"),
-    "a joint that does not say how soft its stops are": (lambda s: fuera(j(s, "cadera_d"), STOPS), "cadera_d le falta mjc:solreflimit"),
+                                   "do not hang from torso"),
+    "los límites de una del revés, con el signo cambiado": (lambda s: espejo(s, "tobillo_i"), "the limits of tobillo_i"),
+    "a joint that does not say how soft its stops are": (lambda s: fuera(j(s, "cadera_d"), STOPS), "cadera_d is missing mjc:solreflimit"),
     "the stops Newton puts by default": (lambda s: pon(j(s, "tobillo_i"), STOPS, [0.008, 0.253]), "tobillo_i: its stops"),
     "stops a little less damped": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02, 0.99]), "cadera_i: its stops"),
     "half of the stops' numbers": (lambda s: pon(j(s, "cadera_i"), STOPS, [0.02]), "cadera_i: its stops"),
     "the stops without their numbers": (lambda s: j(s, "cadera_d").GetAttribute(STOPS).Clear(), "cadera_d: its stops"),
     "the stops in 32 bits": (lambda s: stops_in_32_bits(s, "tobillo_d"), "tobillo_d: its stops"),
-    "un cuerpo corrido, y nada más": (lambda s: mas(cuerpo(s, "pata_d"), "xformOp:translate", Gf.Vec3d(1e-4, 0, 0)), "el centro de masas de pata_d"),
-    "el origen de un cuerpo, en otro sitio": (lambda s: otro_origen(s, "pata_i"), "el origen de pata_i"),
-    "el origen de la base, en otro sitio": (lambda s: otro_origen(s, "torso", (0, 0, -0.143)), "el origen de torso"),
-    "la base, aparte del robot": (lambda s: robot_aparte(s, (0, 0, -0.01)), "el robot no está puesto en torso"),
-    "el robot sin su sitio": (lambda s: fuera(s.GetDefaultPrim(), "xformOp:translate", "xformOpOrder"), "le falta xformOp"),
-    "el robot girado": (lambda s: UsdGeom.Xformable(s.GetDefaultPrim()).AddOrientOp().Set(Gf.Quatf(1)), "le sobra xformOp:orient"),
+    "un cuerpo corrido, y nada más": (lambda s: mas(cuerpo(s, "pata_d"), "xformOp:translate", Gf.Vec3d(1e-4, 0, 0)), "the center of mass of pata_d"),
+    "el origen de un cuerpo, en otro sitio": (lambda s: otro_origen(s, "pata_i"), "the origin of pata_i"),
+    "el origen de la base, en otro sitio": (lambda s: otro_origen(s, "torso", (0, 0, -0.143)), "the origin of torso"),
+    "la base, aparte del robot": (lambda s: robot_aparte(s, (0, 0, -0.01)), "the robot is not placed at torso"),
+    "el robot sin su sitio": (lambda s: fuera(s.GetDefaultPrim(), "xformOp:translate", "xformOpOrder"), "is missing xformOp"),
+    "el robot girado": (lambda s: UsdGeom.Xformable(s.GetDefaultPrim()).AddOrientOp().Set(Gf.Quatf(1)), "has xformOp:orient"),
     "un robot que no sigue a quien lo mueva": (lambda s: UsdGeom.Xformable(s.GetDefaultPrim()).SetResetXformStack(True),
-                                               "bípedo no se coloca como toca"),
-    "un cuerpo girado": (lambda s: UsdGeom.Xformable(cuerpo(s, "pata_i")).AddOrientOp().Set(Gf.Quatf(1)), "pata_i le sobra xformOp:orient"),
-    "un cuerpo sin su sitio": (lambda s: fuera(cuerpo(s, "pata_i"), "xformOp:translate", "xformOpOrder"), "pata_i le falta xformOp"),
+                                               "bípedo is not placed the way it should be"),
+    "un cuerpo girado": (lambda s: UsdGeom.Xformable(cuerpo(s, "pata_i")).AddOrientOp().Set(Gf.Quatf(1)), "pata_i has xformOp:orient"),
+    "un cuerpo sin su sitio": (lambda s: fuera(cuerpo(s, "pata_i"), "xformOp:translate", "xformOpOrder"), "pata_i is missing xformOp"),
     "un cuerpo que no sigue a quien mueva el robot": (lambda s: UsdGeom.Xformable(cuerpo(s, "pata_i")).SetResetXformStack(True),
-                                                      "pata_i no se coloca como toca"),
+                                                      "pata_i is not placed the way it should be"),
 }
 
 
@@ -170,7 +170,7 @@ class Arbol(ConUnoBueno):
         self.cazarlas(DEL_ARBOL)
 
     def test_no_vale_como_uno_de_base_fija_ni_colgado_de_otro(self):
-        for que, base, dice in (("fija", (), "le falta PhysicsArticulationRootAPI"), ("de un pie", ("pie_i",), "PhysicsArticulationRootAPI")):
+        for que, base, dice in (("fija", (), "is missing PhysicsArticulationRootAPI"), ("de un pie", ("pie_i",), "PhysicsArticulationRootAPI")):
             with self.subTest(que), self.assertRaises(Fallo) as e:
                 juez_usd.juzgar(self.bueno, *self.resto[:3], *base)
             self.assertIn(dice, e.exception.texto)
@@ -251,23 +251,23 @@ def cover_twice(s):
 
 
 DE_LO_QUE_CHOCA = {
-    "a vertex moved as little as can be written": (nudge, "vértices que no son de su malla"),
-    "a face turned over": (flip, "no cierra"),
-    "a face twice more, front and back": (cover_twice, "no es una envolvente"),
-    "la malla entera": (lambda s: poner(s, *leer(s, "visual")), "y caben 64"),
-    "un vértice menos": (lambda s: envolver(s, np.delete(leer(s)[0], 5, axis=0)), "le faltan vértices que sí caben"),
-    "solo 16 vértices": (lambda s: envolver(s, leer(s)[0][:16]), "le faltan vértices que sí caben"),
-    "corrida 1 µm": (lambda s: correr(forma(s, f"{PIEZA}/choque/{PIEZA}"), [1e-6, 0, 0]), "vértices que no son de su malla"),
-    "un poco más grande": (lambda s: envolver(s, leer(s)[0] * np.float32(1.01)), "vértices que no son de su malla"),
-    "con las caras del revés": (lambda s: poner(s, leer(s)[0], leer(s)[1][:, ::-1]), "no es una envolvente"),
-    "hundida": (hundir, "no es una envolvente"),
-    "abierta": (lambda s: poner(s, leer(s)[0], leer(s)[1][1:]), "no cierra"),
+    "a vertex moved as little as can be written": (nudge, "vertices that are not from its mesh"),
+    "a face turned over": (flip, "is not closed"),
+    "a face twice more, front and back": (cover_twice, "is not a convex hull"),
+    "la malla entera": (lambda s: poner(s, *leer(s, "visual")), "and 64 fit"),
+    "un vértice menos": (lambda s: envolver(s, np.delete(leer(s)[0], 5, axis=0)), "is missing vertices that do fit"),
+    "solo 16 vértices": (lambda s: envolver(s, leer(s)[0][:16]), "is missing vertices that do fit"),
+    "corrida 1 µm": (lambda s: correr(forma(s, f"{PIEZA}/choque/{PIEZA}"), [1e-6, 0, 0]), "vertices that are not from its mesh"),
+    "un poco más grande": (lambda s: envolver(s, leer(s)[0] * np.float32(1.01)), "vertices that are not from its mesh"),
+    "con las caras del revés": (lambda s: poner(s, leer(s)[0], leer(s)[1][:, ::-1]), "is not a convex hull"),
+    "hundida": (hundir, "is not a convex hull"),
+    "abierta": (lambda s: poner(s, leer(s)[0], leer(s)[1][1:]), "is not closed"),
     "sin decir que es por su envolvente": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "physics:approximation", "none"),
-                                           "no es por su envolvente"),
+                                           "does not collide by its convex hull"),
     "sin decir a Newton que no busque contactos de lejos": (lambda s: fuera(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap"),
-                                                            "le falta newton:contactGap"),
-    "contactos a 10 mm": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap", 0.01), "contactos de lejos"),
-    "los vértices, todos de una punta": (apinados, "mm de su pieza|le faltan vértices que sí caben"),
+                                                            "is missing newton:contactGap"),
+    "contactos a 10 mm": (lambda s: pon(forma(s, f"{PIEZA}/choque/{PIEZA}"), "newton:contactGap", 0.01), "contacts from a distance"),
+    "los vértices, todos de una punta": (apinados, "mm short of its part|is missing vertices that do fit"),
 }
 
 
@@ -371,7 +371,7 @@ class PartByPart(unittest.TestCase):
                 along = v[np.linalg.norm(v, axis=1) > 0.1].mean(axis=0)
                 without = hull_of(v[v @ (along / np.linalg.norm(along)) > -1e-6])
                 self.assertLess(falls_short(seen, without), juez_usd.CORTA * 120)
-                with self.assertRaisesRegex(Fallo, "mm de su pieza"):
+                with self.assertRaisesRegex(Fallo, "mm short of its part"):
                     judge(seen, without, [0, 0, 0.05])
 
     def test_a_vertex_pushed_inwards_is_seen(self):
@@ -382,14 +382,14 @@ class PartByPart(unittest.TestCase):
         inwards = seen.reshape(-1, 3).mean(axis=0) - which
         for t in (seen, collides):
             t[(t == which).all(axis=2)] += (inwards / np.linalg.norm(inwards) * 2e-6).astype(np.float32)
-        with self.assertRaisesRegex(Fallo, "no es una envolvente"):
+        with self.assertRaisesRegex(Fallo, "is not a convex hull"):
             judge(seen, collides, [0, 0, 0.12])
 
     def test_all_in_one_plane_is_not_a_hull(self):
         seen = mesh(W().box(40, 20, 8))
         v = np.unique(seen.reshape(-1, 3), axis=0)
         a, b, c, d = v[v[:, 2] == v[:, 2].min()][[0, 1, 3, 2]]
-        with self.assertRaisesRegex(Fallo, "no es una envolvente"):
+        with self.assertRaisesRegex(Fallo, "is not a convex hull"):
             judge(seen, np.array([(a, b, c), (a, c, d), (a, c, b), (a, d, c)]))
 
 

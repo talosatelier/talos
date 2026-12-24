@@ -33,7 +33,7 @@ pub fn id_trabajo(c: &Componentes<'_>) -> String {
         "orden": c.orden,
         "version_orden": c.version_orden,
         "entradas": entradas,
-        "umbrales": serde_json::to_value(c.umbrales).expect("los umbrales siempre se pasan a JSON"),
+        "umbrales": serde_json::to_value(c.umbrales).expect("the thresholds always convert to JSON"),
         "parametros": Value::Object(c.parametros.clone()),
     });
     let digest = Sha256::digest(forma_canonica(&todo).as_bytes());
@@ -63,7 +63,7 @@ pub fn forma_canonica(valor: &Value) -> String {
 fn escribir(valor: &Value, salida: &mut String) {
     match valor {
         Value::Null | Value::Bool(_) | Value::String(_) => salida
-            .push_str(&serde_json::to_string(valor).expect("un valor simple siempre se escribe")),
+            .push_str(&serde_json::to_string(valor).expect("a simple value can always be written")),
         Value::Number(n) => match n.as_f64() {
             Some(f) if n.is_f64() && f.fract() == 0.0 && f.abs() < 9_007_199_254_740_992.0 => {
                 salida.push_str(&format!("{}", f as i64))
@@ -89,7 +89,7 @@ fn escribir(valor: &Value, salida: &mut String) {
                     salida.push(',');
                 }
                 salida
-                    .push_str(&serde_json::to_string(clave).expect("una clave siempre se escribe"));
+                    .push_str(&serde_json::to_string(clave).expect("a key can always be written"));
                 salida.push(':');
                 escribir(&mapa[*clave], salida);
             }

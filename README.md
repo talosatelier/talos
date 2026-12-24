@@ -87,7 +87,7 @@ TALOS is a **beta**. Before you try it:
 - **Hooks: Coming soon.** Agents in this version do not run hooks.
 - **Voice: Coming soon.** Notes and messages are typed; dictation is not built.
 - **Also Coming soon:** the *Extended* mode (choose material, manufacturing and checks before starting), viewing or
-  editing the code of each part, the style of the test column, and simulations other than stress (fluids, heat, motion
+  editing the code of each part, the style of the checks column, and simulations other than stress (fluids, heat, motion
   and vibration).
 - **Languages.** The app's interface is in English and Spanish: choose in *Settings → Appearance* (until you choose, it
   follows the system). **The terminal and the receipts are still in Spanish:** command names, their messages, and the

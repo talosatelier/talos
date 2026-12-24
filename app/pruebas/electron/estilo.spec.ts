@@ -83,11 +83,11 @@ test('lo que no trae un fichero de ajustes viejo y lo que esta versión no conoc
   const datos = join(carpeta, 'datos')
   mkdirSync(datos, { recursive: true })
   writeFileSync(join(datos, 'ajustes.json'), JSON.stringify({ formato: 'talos-ventana-ajustes/1', tema: 'oscuro', acento: 'teja', letra: 'grande', columna: 'pildora' }))
-  const r = await lanzarSuelta(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos }, 60_000, /\[talos\] el fichero de ajustes[^\n]*\n/)
+  const r = await lanzarSuelta(['--proyecto', proyecto, '--estado', estado, '--servidor', PEGA], { TALOS_VENTANA_DATOS: datos }, 60_000, /\[talos\] the settings file[^\n]*\n/)
   expect(r.visto, r.salida).toBe(true)
-  const linea = r.salida.split('\n').find((l) => l.startsWith('[talos] el fichero de ajustes'))!
-  expect(linea).toContain('no trae: estilo de la ventana, ambiente, intensidad del marco, degradado o liso, idioma (van de serie)')
-  expect(linea).toContain('no se conoce y se ignora: columna')
+  const linea = r.salida.split('\n').find((l) => l.startsWith('[talos] the settings file'))!
+  expect(linea).toContain('does not have: window style, ambience, frame intensity, gradient or flat, language (the defaults are used)')
+  expect(linea).toContain('has unknown fields, which are ignored: columna')
   expect(linea).toContain(join(datos, 'ajustes.json'))
   // Y el fichero no se toca solo por leerlo.
   expect(JSON.parse(readFileSync(join(datos, 'ajustes.json'), 'utf8')).columna).toBe('pildora')

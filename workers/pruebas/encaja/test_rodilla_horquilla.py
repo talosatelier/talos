@@ -47,7 +47,7 @@ class RodillaHorquilla(C.ConCarpeta):
             self.assertAlmostEqual(u["largo"]["atraviesa_mm"], 3.75, places=6)        # 3,5 + 0,25: no cambia
         huecos = [x for x in d["a_mirar"] if x["tipo"] == "union_con_hueco"]
         self.assertEqual(sorted(x["union"] for x in huecos), sorted(u["union"] for u in d["uniones"]))
-        self.assertIn("muslo_frente_3 cierra 0,25 mm de hueco entre muslo y servo_rodilla", huecos[0]["texto"])
+        self.assertIn("muslo_frente_3 closes a gap of 0.25 mm between muslo and servo_rodilla", huecos[0]["texto"])
         for zona in ("cable_1", "cable_2"):
             z = una(d["zonas"], zona=zona)
             self.assertTrue(z["invadida"])
@@ -56,8 +56,8 @@ class RodillaHorquilla(C.ConCarpeta):
             self.assertAlmostEqual(inv["volumen_mm3"], AREA * 0.75, places=3)
             self.assertEqual(z["aire_min_mm"], 0)
             mirar = una(d["a_mirar"], tipo="zona_supuesta_invadida", zona=zona)
-            self.assertEqual((mirar["cuerpo"], mirar["donde"]), ("tibia", "montado"))
-            self.assertIn("SUPUESTO sin fuente", mirar["texto"])
+            self.assertEqual((mirar["cuerpo"], mirar["donde"]), ("tibia", "as assembled"))
+            self.assertIn("ASSUMED with no source", mirar["texto"])
         self.assertFalse(any(i["cuerpo"] == "muslo" for z in d["zonas"] for i in z["invasiones"]))
         self.assertEqual(sum(x["tipo"] == "zona_supuesta_invadida" for x in d["a_mirar"]), 2)
         self.assertNotIn("paso_justo", [x["tipo"] for x in d["a_mirar"]])        # 0,25 de aire al deslizar
@@ -75,7 +75,7 @@ class RodillaHorquilla(C.ConCarpeta):
                          [("servo_al_muslo", "servo_rodilla", "muslo", 0.0),
                           ("tibia_al_servo", "tibia", "servo_rodilla", 0.0)])
         for x in justos:
-            self.assertIn("es la cara que luego aprieta un tornillo", x["texto"])
+            self.assertIn("it is the face that a screw clamps later", x["texto"])
         self.assertEqual([x["aprieta_luego"] for x in justos], ["muslo_frente_3", "plato_1"])
         for zona in ("cable_1", "cable_2"):
             [inv] = una(d["zonas"], zona=zona)["invasiones"]

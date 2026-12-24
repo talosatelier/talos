@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         if not BINARIO.exists():
-            self.fail(f"falta el binario {BINARIO}: compila antes con `cargo build --locked`")
+            self.fail(f"the binary {BINARIO} is missing: build it first with `cargo build --locked`")
         self.tmp = Path(tempfile.mkdtemp(prefix="talos-tarea-larga-"))
         self.estado = self.tmp / "estado"
         self.registro = self.tmp / "registro.jsonl"
@@ -93,7 +93,7 @@ class Base(unittest.TestCase):
             if isinstance(pid, int):
                 return pid
             time.sleep(0.05)
-        self.fail(f"el trabajo {id_trabajo} no escribió su pid en {plazo} s")
+        self.fail(f"the job {id_trabajo} did not write its pid in {plazo} s")
 
     def lanzar(self, sesion, segundos, paso_s=1):
         respuesta, _, tardanza = sesion.llamar("lanzar", {"segundos": segundos, "paso_s": paso_s})
@@ -163,7 +163,7 @@ class Comunes:
         valores = [p["progress"] for p in progreso]
         self.assertTrue(all(a < b for a, b in zip(valores, valores[1:])), valores)
         self.assertTrue(all(p["total"] == 3 for p in progreso), progreso)
-        self.assertEqual([p["message"] for p in progreso], [f"paso {int(v)} de 3" for v in valores])
+        self.assertEqual([p["message"] for p in progreso], [f"step {int(v)} of 3" for v in valores])
         self.assertEqual(texto_json(respuesta)["modo"], "bloqueante")
 
     def test_lanzar_responde_al_momento_y_estado_espera_hasta_que_acaba(self):
@@ -173,8 +173,8 @@ class Comunes:
         self.assertLess(tardanza, 1.0)
         pid = self.esperar_pid_del_trabajo(id_trabajo)
         _, padre, sesion_del_trabajo = campos_stat(pid)
-        self.assertNotEqual(padre, sesion.servidor.pid, "el trabajo es hijo del servidor")
-        self.assertEqual(sesion_del_trabajo, pid, "el trabajo no va en sesión propia")
+        self.assertNotEqual(padre, sesion.servidor.pid, "the job is a child of the server")
+        self.assertEqual(sesion_del_trabajo, pid, "the job is not in its own session")
 
         respuesta, _, _ = sesion.llamar("estado", {"id": id_trabajo, "esperar_s": 30}, plazo=60)
         transcurrido = time.monotonic() - lanzado_en
@@ -193,7 +193,7 @@ class Comunes:
         self.assertEqual(final["resultado"]["pid"], pid)
         for campo in ("inicio", "actualizado", "fin"):
             self.assertRegex(final[campo], HORA_ISO)
-        self.assertTrue(esperar_que_muera(pid, 10), "el trabajo sigue vivo tras acabar")
+        self.assertTrue(esperar_que_muera(pid, 10), "the job is still alive after finishing")
 
     def test_estado_de_un_id_que_no_existe_es_error_de_herramienta(self):
         sesion = self.arrancar()
@@ -280,7 +280,7 @@ class Tareas(Base):
             if tarea["status"] != "working":
                 return tarea, mensajes
             if time.monotonic() > limite:
-                self.fail(f"la tarea sigue en curso tras {plazo} s: {tarea}")
+                self.fail(f"the task is still running after {plazo} s: {tarea}")
             time.sleep(0.3)
 
     def test_con_extension_de_tareas_devuelve_tarea_y_tasks_get_da_el_resultado(self):
@@ -300,7 +300,7 @@ class Tareas(Base):
         self.assertEqual(resultado["modo"], "tarea")
         self.assertEqual(resultado["pasos"], 3)
         self.assertEqual(resultado["pid"], sesion.servidor.pid)
-        self.assertTrue(any(m and re.fullmatch(r"paso [0-3] de 3", m) for m in mensajes), mensajes)
+        self.assertTrue(any(m and re.fullmatch(r"step [0-3] of 3", m) for m in mensajes), mensajes)
 
     def test_tasks_cancel_deja_cancelada_una_tarea_en_curso(self):
         sesion = self.arrancar()
@@ -336,7 +336,7 @@ class TrabajoAparte(Base):
         matar(sesion.servidor)
         self.assertEqual(sesion.servidor.esperar_salida(15), codigo_esperado)
         self.assertFalse(vivo(sesion.servidor.pid))
-        self.assertTrue(vivo(pid), "el trabajo murió con el servidor")
+        self.assertTrue(vivo(pid), "the job died with the server")
         self.assertEqual(self.estado_en_disco(id_trabajo)["estado"], "trabajando")
 
         nueva = self.arrancar()
@@ -440,7 +440,7 @@ class Diagnostico(Base):
 
     def test_fuera_de_aislamiento_systemd_run_da_0_y_los_ns_son_los_de_la_prueba(self):
         if not systemd_run_scope_funciona_aqui():
-            self.skipTest("`systemd-run --user --scope` no funciona en el proceso de la prueba")
+            self.skipTest("`systemd-run --user --scope` does not work in the test process")
         sesion, informe = self.diagnosticar()
         self.assertEqual(informe["pid"], sesion.servidor.pid)
         self.assertEqual(informe["ppid"], os.getpid())
@@ -452,9 +452,9 @@ class Diagnostico(Base):
         self.assertEqual(pids_con_entorno(VARIABLE_MARCA, informe["superviviente"]["marca"]), [sleep])
         sesion.servidor.senal(signal.SIGKILL)
         sesion.servidor.esperar_salida(10)
-        self.assertTrue(vivo(sleep), "el `sleep` soltado murió con el servidor")
+        self.assertTrue(vivo(sleep), "the released `sleep` died with the server")
 
-    @unittest.skipUnless(shutil.which("bwrap"), "no está bwrap: no se puede probar el caso aislado")
+    @unittest.skipUnless(shutil.which("bwrap"), "bwrap is not installed: the isolated case cannot be tested")
     def test_dentro_de_bwrap_systemd_run_falla_y_el_ns_pid_es_otro(self):
         prefijo = [
             "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
@@ -474,7 +474,7 @@ class Diagnostico(Base):
         limite = time.monotonic() + 10
         while pids_con_entorno(VARIABLE_MARCA, marca) and time.monotonic() < limite:
             time.sleep(0.05)
-        self.assertEqual(pids_con_entorno(VARIABLE_MARCA, marca), [], "el `sleep` sobrevivió al aislamiento")
+        self.assertEqual(pids_con_entorno(VARIABLE_MARCA, marca), [], "the `sleep` survived the isolation")
 
 
 class Senales(Base):

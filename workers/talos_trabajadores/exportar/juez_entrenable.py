@@ -34,10 +34,10 @@ def juzgar(carpeta: Path, o, dicho, giro: dict | None):
     dado al conjunto."""
     x = json.loads((Path(carpeta) / "entrenable.json").read_text(encoding="utf-8"))
     if x.get("formato") != "robot_entrenable/1" or x.get("usd") != "robot.usdc":
-        raise _mal("entrenable.json no es un robot_entrenable/1 de robot.usdc")
+        raise _mal("entrenable.json is not a robot_entrenable/1 of robot.usdc")
     _justo("entrenable.json", set(x) - {"alimentacion"}, CLAVES)
-    for que, tiene, toca in (("«base»", x["base"], DE_BASE), ("«origen»", x["origen"], DE_ORIGEN), ("«pies»", x["pies"], {"izq", "der"}),
-                             *((f"la junta {j.get('nombre')}", j, DE_JUNTA) for j in x["juntas"])):
+    for que, tiene, toca in (("`base`", x["base"], DE_BASE), ("`origen`", x["origen"], DE_ORIGEN), ("`pies`", x["pies"], {"izq", "der"}),
+                             *((f"joint {j.get('nombre')}", j, DE_JUNTA) for j in x["juntas"])):
         _justo(que, set(tiene), toca)
     etapa = Usd.Stage.Open(Sdf.Layer.OpenAsAnonymous(str(Path(carpeta) / x["usd"])))
     robot = etapa.GetDefaultPrim()
@@ -46,45 +46,45 @@ def juzgar(carpeta: Path, o, dicho, giro: dict | None):
     def es(ruta: str, nombre: str, que: str):
         p = robot.GetPrimAtPath(ruta) if ruta and not ruta.startswith("/") else None
         if not p or p.GetDisplayName() != nombre:
-            raise _mal(f"en entrenable.json, {que} es {ruta} y tiene que ser {nombre}")
+            raise _mal(f"in entrenable.json, {que} is {ruta} and has to be {nombre}")
         return p
-    base = es(x["base"]["cuerpo"], dicho.base, "la base")
+    base = es(x["base"]["cuerpo"], dicho.base, "the base")
     if x["base"]["libre"] is not True or not base.HasAPI(UsdPhysics.ArticulationRootAPI):
-        raise _mal(f"{dicho.base} no es la base suelta del robot")
+        raise _mal(f"{dicho.base} is not the free base of the robot")
     pesa = sum(_valor(p, "physics:mass") for p in cuerpos.values())
     if not abs(x["masa_kg"] - pesa) <= KG * pesa:
-        raise _mal(f"entrenable.json dice {x['masa_kg']:.6g} kg y el USD pesa {pesa:.6g} kg")
-    pies = {k: es(x["pies"][k], dicho.pies[k], f"el pie {k}") for k in ("izq", "der")}
+        raise _mal(f"entrenable.json says {x['masa_kg']:.6g} kg and the USD weighs {pesa:.6g} kg")
+    pies = {k: es(x["pies"][k], dicho.pies[k], f"foot {k}") for k in ("izq", "der")}
     delante = matriz_del_giro(giro) @ np.asarray(dicho.delante, dtype=float)
     if not (delante[0] > 0 and abs(delante[1]) <= RAD * np.linalg.norm(delante)):
-        raise _mal("el robot no mira hacia +X")
+        raise _mal("the robot does not face +X")
     _juntas(x["juntas"], o.L, dicho, es)
     volts = {b["tension_v"] for b in o.L.bloqueos.values()}
     if (x.get("alimentacion") or {}).get("nominal_V") != (volts.pop() if len(volts) == 1 else None):
-        raise _mal("la alimentación de entrenable.json no es la de «Se sostiene»")
+        raise _mal("the supply voltage in entrenable.json is not that of “Stands”")
     _de_pie(robot, cuerpos, base, pies, x)
 
 
 def _justo(que: str, tiene: set, toca: set):
     if tiene != toca:
-        raise _mal(f"en {que} falta o sobra {', '.join(sorted(tiene ^ toca))}")
+        raise _mal(f"in {que}, missing or extra: {', '.join(sorted(tiene ^ toca))}")
 
 
 def _juntas(juntas: list, L, dicho, es):
     if [j["nombre"] for j in juntas] != [j["id"] for j in dicho.juntas]:
-        raise _mal("las juntas de entrenable.json no son las que se dijeron, o no van en su orden")
+        raise _mal("the joints of entrenable.json are not the declared ones, or they are not in their order")
     del_conjunto = {j["id"]: j for j in L.c["juntas"]}
     for j, suya in zip(juntas, dicho.juntas, strict=True):
         n = j["nombre"]
-        prim = es(j["prim"], n, f"la junta {n}")
+        prim = es(j["prim"], n, f"joint {n}")
         limites = np.radians(del_conjunto[n]["limites_grados"])
         en_usd = np.radians([_valor(prim, "physics:lowerLimit"), _valor(prim, "physics:upperLimit")])
         if not (np.abs(np.array(j["limite_rad"]) - limites).max() <= RAD and _cerca(en_usd, limites, RAD)):
-            raise _mal(f"los límites de {n} en entrenable.json no son los suyos")
+            raise _mal(f"the limits of {n} in entrenable.json are not its own")
         if abs(j["postura_rad"] - np.radians(suya["postura_grados"])) > RAD:
-            raise _mal(f"la postura de {n} no es la que se dijo")
+            raise _mal(f"the pose of {n} is not the declared one")
         if j["grupo"] != suya["grupo"] or j["motor"] != L.fichas[del_conjunto[n]["actuador"]]["nombre"]:
-            raise _mal(f"el grupo o el motor de {n} no son los suyos")
+            raise _mal(f"the group or the motor of {n} are not its own")
 
 
 def _de_pie(robot, cuerpos: dict, base, pies: dict, x: dict):
@@ -114,19 +114,19 @@ def _de_pie(robot, cuerpos: dict, base, pies: dict, x: dict):
     chocan = {ruta: puestas(p, "choque") for ruta, p in cuerpos.items()}
     bajos = {ruta: min((float(v[:, 2].min()) for v in formas.values()), default=np.inf) for ruta, formas in chocan.items()}
     if abs(min(bajos.values())) > M:
-        raise _mal(f"de pie, lo más bajo queda a {min(bajos.values()) * 1000:.3g} mm del suelo")
+        raise _mal(f"standing, the lowest point is {min(bajos.values()) * 1000:.3g} mm from the ground")
     lados = {}
     for k, p in pies.items():
         if not abs(bajos[p.GetPath()]) <= NIVEL_M + M:
-            raise _mal(f"de pie, el pie {k} queda a {bajos[p.GetPath()] * 1000:.3g} mm del suelo")
+            raise _mal(f"standing, foot {k} is {bajos[p.GetPath()] * 1000:.3g} mm from the ground")
         # de lo que se ve, lo que también choca: la cabeza de un tornillo puede asomar por la suela
         for v in puestas(p, "visual", chocan[p.GetPath()]).values():
             if v[:, 2].min() < -max(NIVEL_M, ASOMA * _grosor(v)) - M:
-                raise _mal(f"de pie, lo que se ve del pie {k} queda {-v[:, 2].min() * 1000:.3g} mm por debajo del suelo")
+                raise _mal(f"standing, what is seen of foot {k} is {-v[:, 2].min() * 1000:.3g} mm below the ground")
         y = np.concatenate(list(chocan[p.GetPath()].values()))[:, 1]
         lados[k] = (y.min() + y.max()) / 2                         # no el origen del cuerpo: es un punto cualquiera de su eje
     if not lados["izq"] > lados["der"]:
-        raise _mal("el pie izquierdo está a la derecha")
+        raise _mal("the left foot is on the right")
 
 
 def _grosor(puntos) -> float:

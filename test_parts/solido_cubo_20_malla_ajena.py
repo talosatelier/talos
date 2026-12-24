@@ -20,7 +20,7 @@ LADO_MALLA = 21.0
 
 FICHA = {
     "nombre": "solido_cubo_20_malla_ajena",
-    "que_prueba": "La malla de un cubo de 21 mm junto al STEP del de 20: no es de este sólido.",
+    "que_prueba": "The mesh of a 21 mm cube next to the STEP of the 20 mm one: it does not belong to this solid.",
     "cotas": {"lado_mm": 20.0, "lado_malla_mm": LADO_MALLA},
     "caso": "malla-de-otro-solido",
 }

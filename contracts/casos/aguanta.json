@@ -1,11 +1,11 @@
 {
   "formato": "talos-casos/1",
   "orden": "aguanta",
-  "nota": "Bloque C6 (30-11-2026). La base de cada caso la deja su probeta (test_parts/aguanta_*.py, lo común en _aguanta.py): el conjunto, sus STEP, la ficha, los recibos de se_imprime y de medir y el fichero de cargas de simula corrido sobre ellos; la petición base es _aguanta.PETICION. Las cuatro últimas, del encargo C12 (20-12-2026): piezas en las que manda un agujero, una esquina o un hueco (_aguanta_formas.py). Solo rodilla-sana lamina de verdad: sin Bambu Studio queda «NO CORRIDO» por la terminal y por MCP y, contra la operación, corre con las impresiones sintéticas. Ningún caso espera «pasa»: la tabla de serie no está contrastada con probetas impresas y rotas (D-048).",
+  "nota": "Block C6 (30-11-2026). The base of each case is left by its probeta (test_parts/aguanta_*.py, the common part in _aguanta.py): the assembly, its STEP files, the datasheet, the receipts of se_imprime and medir and the loads file of simula run on them; the base request is _aguanta.PETICION. The last four, from brief C12 (20-12-2026): parts where a hole, a corner or an opening governs (_aguanta_formas.py). Only rodilla-sana really slices: without Bambu Studio it is left “NO CORRIDO” by the terminal and by MCP and, against the operation, it runs with the synthetic prints. No case expects “passes”: the default table is not verified with test parts printed and broken (D-048).",
   "casos": [
     {
       "id": "rodilla-sana",
-      "que_prueba": "La rodilla sana (sin los tornillos de arriba del muslo, discos de Ø18, tibia tumbada y maciza) con sus impresiones de verdad aguanta por cálculo y sale «a mirar»: material sin contrastar",
+      "que_prueba": "The sound knee (without the top screws of the thigh, Ø18 discs, tibia lying down and solid), with its real prints, holds by calculation and comes out “to review”: material not verified",
       "probeta": "test_parts/aguanta_rodilla_sana.py",
       "peticion": {},
       "espera": {
@@ -16,7 +16,7 @@
     },
     {
       "id": "rodilla-sana-sintetica",
-      "que_prueba": "La misma rodilla sana con impresiones sintéticas (corre sin Bambu Studio): «a mirar»",
+      "que_prueba": "The same sound knee with synthetic prints (runs without Bambu Studio): “to review”",
       "probeta": "test_parts/aguanta_rodilla_sintetica.py",
       "peticion": {},
       "espera": {
@@ -27,7 +27,7 @@
     },
     {
       "id": "rodilla-de-serie",
-      "que_prueba": "La rodilla de serie (la de encaja y simula) no aguanta: el brazo delantero de la tibia, de pie y con 1,4 mm en el rebaje, con el par de bloqueo",
+      "que_prueba": "The default knee (the one of encaja and simula) does not hold: the front arm of the tibia, standing and with 1.4 mm in the recess, with the stall torque",
       "probeta": "test_parts/aguanta_rodilla_de_serie.py",
       "peticion": {},
       "espera": {
@@ -38,7 +38,7 @@
     },
     {
       "id": "rodilla-pared-fina",
-      "que_prueba": "La tibia sana con 1,4 mm de pared en el rebaje no aguanta el par de bloqueo aunque vaya tumbada y maciza",
+      "que_prueba": "The sound tibia with a 1.4 mm wall in the recess does not hold the stall torque even though it is lying down and solid",
       "probeta": "test_parts/aguanta_rodilla_pared_fina.py",
       "peticion": {},
       "espera": {
@@ -49,7 +49,7 @@
     },
     {
       "id": "rodilla-capas-en-contra",
-      "que_prueba": "La misma tibia impresa de pie no aguanta y tumbada sí: la barra trabaja a tracción entre capas y la propuesta es tumbarla",
+      "que_prueba": "The same tibia does not hold printed standing and does lying down: the bar works in tension between layers and the proposal is to lay it down",
       "probeta": "test_parts/aguanta_rodilla_capas_en_contra.py",
       "peticion": {},
       "espera": {
@@ -60,7 +60,7 @@
     },
     {
       "id": "rodilla-tornillo-al-borde",
-      "que_prueba": "Un tornillo del muslo a 1,5 mm del borde, menos de 1,5·d: no aguanta por regla",
+      "que_prueba": "A screw of the thigh 1.5 mm from the edge, less than 1.5·d: it does not hold, by rule",
       "probeta": "test_parts/aguanta_rodilla_tornillo_al_borde.py",
       "peticion": {},
       "espera": {
@@ -71,7 +71,7 @@
     },
     {
       "id": "rodilla-material-desconocido",
-      "que_prueba": "El recibo de impresión de la tibia dice un material que no está en la tabla",
+      "que_prueba": "The print receipt of the tibia names a material that is not in the table",
       "probeta": "test_parts/aguanta_rodilla_material_raro.py",
       "peticion": {},
       "espera": {
@@ -82,7 +82,7 @@
     },
     {
       "id": "rodilla-cargas-ajenas",
-      "que_prueba": "Las cargas son de otro conjunto (el mismo con otro pie)",
+      "que_prueba": "The loads are from another assembly (the same one with another foot)",
       "probeta": "test_parts/aguanta_rodilla_cargas_ajenas.py",
       "peticion": {},
       "espera": {
@@ -93,7 +93,7 @@
     },
     {
       "id": "cargas-rotas",
-      "que_prueba": "Un fichero de cargas a medias",
+      "que_prueba": "A half-written loads file",
       "probeta": "test_parts/aguanta_rodilla_cargas_rotas.py",
       "peticion": {},
       "espera": {
@@ -104,7 +104,7 @@
     },
     {
       "id": "cargas-que-no-cuadran",
-      "que_prueba": "Un punto de corte movido 0,01 mm: la cinemática propia de aguanta no lo pone en el centro de sus uniones",
+      "que_prueba": "A cut point moved 0.01 mm: aguanta's own kinematics does not put it at the center of its connections",
       "probeta": "test_parts/aguanta_rodilla_cargas_movidas.py",
       "peticion": {},
       "espera": {
@@ -115,7 +115,7 @@
     },
     {
       "id": "rodilla-pieza-sin-impresion",
-      "que_prueba": "Falta el recibo de impresión de la tibia",
+      "que_prueba": "The print receipt of the tibia is missing",
       "probeta": "test_parts/aguanta_rodilla_sintetica.py",
       "peticion": {
         "impresiones": [
@@ -130,7 +130,7 @@
     },
     {
       "id": "materiales-sin-fuente",
-      "que_prueba": "Una tabla de materiales con un dato sin fuente",
+      "que_prueba": "A table of materials with a value without a source",
       "probeta": "test_parts/aguanta_rodilla_materiales_rotos.py",
       "peticion": {
         "materiales": "materiales/rotos.json"
@@ -143,7 +143,7 @@
     },
     {
       "id": "solido-sin-pasar",
-      "que_prueba": "El conjunto nombra un STEP que no llega en `solidos`",
+      "que_prueba": "The assembly names a STEP that does not arrive in `solidos`",
       "probeta": "test_parts/aguanta_rodilla_sintetica.py",
       "peticion": {
         "solidos": [
@@ -158,7 +158,7 @@
     },
     {
       "id": "pata-dos-servos",
-      "que_prueba": "La pata con el servo de la cadera al revés corre entera; en bloqueo_rodilla el par añadido pasa por todos los cortes hasta la cadera (D-062). Desde 0.4.0 manda la tibia entre sus dos tornillos (0,116: cada uno lleva 83 N), que antes no se calculaba; la placa de 2,5 mm de la cadera tampoco aguanta el aplastamiento de cadera_a_1 (0,266)",
+      "que_prueba": "The leg with the hip servo the other way round runs whole; in bloqueo_rodilla the added torque goes through every cut up to the hip (D-062). Since 0.4.0 the tibia between its two screws governs (0.116: each one carries 83 N), which was not calculated before; the 2.5 mm plate of the hip does not hold the crushing under cadera_a_1 either (0.266)",
       "probeta": "test_parts/aguanta_pata_dos_servos.py",
       "peticion": {
         "solidos": [
@@ -189,7 +189,7 @@
     },
     {
       "id": "materiales-de-quien-pide",
-      "que_prueba": "La pieza de `rodilla-capas-en-contra`, que con la tabla de serie no aguanta, aguanta con una tabla de quien pide que le da diez veces la resistencia: el corto lleva la tabla entera",
+      "que_prueba": "The part of `rodilla-capas-en-contra`, which does not hold with the default table, holds with a table from the requester that gives it ten times the strength: the short receipt has the whole table",
       "probeta": "test_parts/aguanta_rodilla_materiales_propios.py",
       "peticion": {
         "materiales": "materiales/propios.json"
@@ -202,7 +202,7 @@
     },
     {
       "id": "coeficiente-de-quien-pide",
-      "que_prueba": "La misma pieza con el coeficiente mínimo (0,1 en vez de 1) y el paso de las secciones (2 mm en vez de 1) que pone quien pide: ya no falla, y el corto lo dice",
+      "que_prueba": "The same part with the minimum safety factor (0.1 instead of 1) and the section step (2 mm instead of 1) set by the requester: it no longer fails, and the short receipt says so",
       "probeta": "test_parts/aguanta_rodilla_capas_en_contra.py",
       "peticion": {
         "coeficiente_min": 0.1,
@@ -216,7 +216,7 @@
     },
     {
       "id": "cargas-retocadas",
-      "que_prueba": "Las cargas de la rodilla de serie a la quinta parte (sonda h2 de C8, D-065): cumplen su esquema y son de su conjunto, pero no son las que publicó la simulación (D-142)",
+      "que_prueba": "The loads of the default knee at one fifth (probe h2 of C8, D-065): they follow their schema and are of their assembly, but are not the ones the simulation published (D-142)",
       "probeta": "test_parts/aguanta_rodilla_cargas_retocadas.py",
       "peticion": {},
       "espera": {
@@ -227,7 +227,7 @@
     },
     {
       "id": "simulacion-de-otra-orden",
-      "que_prueba": "Un recibo que no es de `simula` no dice qué cargas son las buenas",
+      "que_prueba": "A receipt that is not from `simula` does not say which loads are the right ones",
       "probeta": "test_parts/aguanta_rodilla_sintetica.py",
       "peticion": {
         "simulacion": "recibos/tibia.se_imprime.json"
@@ -240,7 +240,7 @@
     },
     {
       "id": "impresion-retocada",
-      "que_prueba": "El recibo de `se_imprime` de la tibia con más paredes de las que tiene, cambiado a mano, no llega a calcular (D-140)",
+      "que_prueba": "The `se_imprime` receipt of the tibia with more walls than it has, changed by hand, does not get to calculate (D-140)",
       "probeta": "test_parts/aguanta_rodilla_sintetica.py",
       "peticion": {},
       "retoca": {
@@ -255,7 +255,7 @@
     },
     {
       "id": "brazos-estrechos",
-      "que_prueba": "La rodilla sana con los brazos de 10,6 mm: 0.3.0 le daba 1,03 y por elementos finitos tiene 0,97; no aguanta en el arranque del brazo, junto a los tornillos del plato",
+      "que_prueba": "The sound knee with 10.6 mm arms: 0.3.0 gave it 1.03 and by finite elements it has 0.97; it does not hold at the start of the arm, next to the screws of the output plate",
       "probeta": "test_parts/aguanta_brazos_estrechos.py",
       "peticion": {},
       "espera": {
@@ -266,7 +266,7 @@
     },
     {
       "id": "lengueta-entre-tornillos",
-      "que_prueba": "Una lengüeta de 18 × 2 mm con un cubo y 1 kg: 0.3.0 le daba 1,5 sin calcular la lengüeta; por elementos finitos tiene 0,20",
+      "que_prueba": "An 18 × 2 mm tongue with a hub and 1 kg: 0.3.0 gave it 1.5 without calculating the tongue; by finite elements it has 0.20",
       "probeta": "test_parts/aguanta_lengueta.py",
       "peticion": {},
       "espera": {
@@ -277,7 +277,7 @@
     },
     {
       "id": "placa-con-agujero",
-      "que_prueba": "Una placa con un agujero de Ø8 a tracción: en el borde del agujero la tensión es 2,24 veces la de la sección neta (caso de libro)",
+      "que_prueba": "A plate with a Ø8 hole in tension: at the edge of the hole the stress is 2.24 times that of the net section (textbook case)",
       "probeta": "test_parts/aguanta_placa_con_agujero.py",
       "peticion": {},
       "espera": {
@@ -288,7 +288,7 @@
     },
     {
       "id": "hueco-de-lados-torcidos",
-      "que_prueba": "Un hueco de lados torcidos: lo calculado da 1,5 y por elementos finitos tiene 0,61; no se sabe calcular, se dice qué zona es y no se da coeficiente",
+      "que_prueba": "An opening with skewed sides: what is calculated gives 1.5 and by finite elements it has 0.61; it cannot be calculated, the zone is named and no safety factor is given",
       "probeta": "test_parts/aguanta_hueco_torcido.py",
       "peticion": {},
       "espera": {
@@ -299,7 +299,7 @@
     },
     {
       "id": "rodilla-puente-fino",
-      "que_prueba": "La rodilla sana con el puente de 4 mm entre los dos brazos: 0.4.0 le daba 1,15 sin mirar el puente; no aguanta el par de bloqueo a través de las capas (por elementos finitos, 0,94)",
+      "que_prueba": "The sound knee with a 4 mm bridge between the two arms: 0.4.0 gave it 1.15 without looking at the bridge; it does not hold the stall torque across the layers (by finite elements, 0.94)",
       "probeta": "test_parts/aguanta_rodilla_puente_fino.py",
       "peticion": {},
       "espera": {
@@ -310,7 +310,7 @@
     },
     {
       "id": "brazo-de-lado",
-      "que_prueba": "Un brazo con 1 kg a un lado de la pieza: 0.4.0 le daba 2,01 porque no está en la recta entre el plato y la punta; por elementos finitos tiene 0,30",
+      "que_prueba": "An arm with 1 kg at one side of the part: 0.4.0 gave it 2.01 because it is not on the straight line between the output plate and the tip; by finite elements it has 0.30",
       "probeta": "test_parts/aguanta_brazo_de_lado.py",
       "peticion": {},
       "espera": {
@@ -321,7 +321,7 @@
     },
     {
       "id": "ranura-atravesada",
-      "que_prueba": "Una ranura de ajuste de 13 × 5 mm atravesada a la carga: 0.4.0 la tomaba por entalla y le daba 1,03; por elementos finitos tiene 0,61",
+      "que_prueba": "A 13 × 5 mm adjustment slot across the load: 0.4.0 took it for a notch and gave it 1.03; by finite elements it has 0.61",
       "probeta": "test_parts/aguanta_ranura_atravesada.py",
       "peticion": {},
       "espera": {

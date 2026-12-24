@@ -1,6 +1,6 @@
 [package]
 name = "talos-ventana"
-description = "Servidor local de solo lectura de la ventana de TALOS: conjuntos, recibos, fichas y mallas de un proyecto"
+description = "Read-only local server of the TALOS app: assemblies, receipts, datasheets and meshes of a project"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -11,8 +11,8 @@ use crate::{del_disco, Fallo};
 pub const FORMATO_INSTALADO: &str = "talos-instalado/1";
 pub const MARCA: &str = "DE-TALOS.txt";
 const TEXTO_MARCA: &str =
-    "Esta carpeta es de TALOS: la llena «talos preparar» y la borra «talos quitar».\n\
-                           No guardes nada tuyo aquí.\n";
+    "This folder belongs to TALOS: `talos preparar` fills it and `talos quitar` deletes it.\n\
+     Do not keep anything of yours here.\n";
 
 /// `$TALOS_DATOS` (absoluta), o `$XDG_DATA_HOME/talos`, o `~/.local/share/talos`. Mismas reglas que la carpeta de estado.
 pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, Fallo> {
@@ -22,7 +22,7 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
             return Err(Fallo::new(
                 "uso_incorrecto",
                 format!(
-                    "TALOS_DATOS=«{}» es una ruta relativa: pon una absoluta.",
+                    "TALOS_DATOS=“{}” is a relative path: set an absolute one.",
                     r.display()
                 ),
             ));
@@ -35,7 +35,7 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
     } else {
         return Err(Fallo::new(
             "uso_incorrecto",
-            "No hay carpeta de datos: faltan TALOS_DATOS, XDG_DATA_HOME y HOME (o no son absolutas).",
+            "There is no data folder: TALOS_DATOS, XDG_DATA_HOME and HOME are missing (or are not absolute).",
         ));
     };
     // Va escrita dentro de un JSON y en el argv de los trabajadores.
@@ -43,7 +43,7 @@ pub fn carpeta_datos(var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf, 
         return Err(Fallo::new(
             "uso_incorrecto",
             format!(
-                "La carpeta de datos {} no es texto UTF-8: elige otra con TALOS_DATOS.",
+                "The data folder {} is not UTF-8 text: choose another one with TALOS_DATOS.",
                 ruta.display()
             ),
         ));
@@ -135,10 +135,7 @@ impl Datos {
     pub fn crear(&self) -> Result<(), Fallo> {
         let mal = |e: std::io::Error| {
             del_disco(
-                &format!(
-                    "No se puede usar la carpeta de datos {}",
-                    self.raiz.display()
-                ),
+                &format!("The data folder {} cannot be used", self.raiz.display()),
                 &e,
             )
         };
@@ -156,8 +153,8 @@ impl Datos {
         Fallo::new(
             "carpeta_ajena",
             format!(
-                "La carpeta {} tiene cosas y no la hizo TALOS (le falta {MARCA}): no se toca. Vacíala o elige otra con \
-                 TALOS_DATOS.",
+                "The folder {} has things in it and TALOS did not make it ({MARCA} is missing): it is left alone. \
+                 Empty it or choose another one with TALOS_DATOS.",
                 self.raiz.display()
             ),
         )

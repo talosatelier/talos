@@ -41,7 +41,7 @@ def _interrumpir(signum, frame):
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, signal.SIG_IGN)
     _SENAL["n"] = signum
-    raise KeyboardInterrupt(f"señal {signal.Signals(signum).name}")
+    raise KeyboardInterrupt(f"signal {signal.Signals(signum).name}")
 
 
 def correr(argv, orden: str, operacion, *, sin_recibo: tuple = (), pasajeros: dict | None = None,
@@ -51,7 +51,7 @@ def correr(argv, orden: str, operacion, *, sin_recibo: tuple = (), pasajeros: di
     puede reintentar»; `al_interrumpir`: lo que ya hizo la operación al recibir la señal, para la línea de stderr."""
     args = sys.argv[1:] if argv is None else list(argv)
     if len(args) != 2:
-        print(f"uso: python -m talos_trabajadores.{orden} <peticion.json> <carpeta de salida>", file=sys.stderr)
+        print(f"usage: python -m talos_trabajadores.{orden} <peticion.json> <output folder>", file=sys.stderr)
         return 2
     peticion, salida = Path(args[0]), Path(args[1])
     pasajeros = pasajeros or {}
@@ -61,34 +61,34 @@ def correr(argv, orden: str, operacion, *, sin_recibo: tuple = (), pasajeros: di
         try:
             trabajo = json.loads(peticion.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, ValueError) as e:
-            raise PeticionMal(f"no se lee {peticion.name} como JSON ({type(e).__name__}: {e})") from e
+            raise PeticionMal(f"{peticion.name} cannot be read as JSON ({type(e).__name__}: {e})") from e
         if not isinstance(trabajo, dict) or not isinstance(trabajo.get("carpeta_base"), str):
-            raise PeticionMal("la petición no trae carpeta_base")
+            raise PeticionMal("the request has no carpeta_base")
         salida.mkdir(parents=True, exist_ok=True)
         rec = operacion(trabajo, Path(trabajo["carpeta_base"]), salida, Progreso(salida / "progreso.jsonl"))
         texto = json.dumps(rec, ensure_ascii=False, allow_nan=False, indent=1)
         if len(texto.encode("utf-8")) > TOPE_RECIBO:
-            raise RuntimeError(f"el recibo ocupa {len(texto.encode('utf-8'))} bytes y el tope es {TOPE_RECIBO}")
+            raise RuntimeError(f"the receipt takes {len(texto.encode('utf-8'))} bytes and the limit is {TOPE_RECIBO}")
         for s in (signal.SIGINT, signal.SIGTERM):          # que una señal tardía no corte el recibo a medias
             signal.signal(s, signal.SIG_IGN)
         escribir_atomico(salida / "recibo.json", texto)
         return 0
     except KeyboardInterrupt as e:
-        print(f"{orden}: interrumpido ({e}){': ' + al_interrumpir if al_interrumpir else ''}; sin recibo.",
+        print(f"{orden}: interrupted ({e}){': ' + al_interrumpir if al_interrumpir else ''}; no receipt.",
               file=sys.stderr)
         return 128 + _SENAL.get("n", signal.SIGINT)
     except (PeticionMal, *sin_recibo) as e:
-        print(f"{orden}: {e}; sin recibo.", file=sys.stderr)
+        print(f"{orden}: {e}; no receipt.", file=sys.stderr)
         return 2
     except tuple(pasajeros) as e:
         texto = next(t for tipo, t in pasajeros.items() if isinstance(e, tipo))
-        print(f"{orden}: {texto}: {e}; sin recibo (se puede reintentar).", file=sys.stderr)
+        print(f"{orden}: {texto}: {e}; no receipt (you can try again).", file=sys.stderr)
         return 2
     except OSError as e:
         if e.errno not in (errno.ENOSPC, errno.EFBIG):
             traceback.print_exc()
             return 1
-        print(f"{orden}: sin sitio en disco ({e.strerror}); sin recibo (se puede reintentar).", file=sys.stderr)
+        print(f"{orden}: no room on the disk ({e.strerror}); no receipt (you can try again).", file=sys.stderr)
         return 2
     except Exception:  # noqa: BLE001 — fallo nuestro: sin recibo, con la traza para registro.log
         traceback.print_exc()

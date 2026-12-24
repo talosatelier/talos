@@ -197,7 +197,7 @@ export async function llamarAnthropic(l: LlamadaModelo): Promise<Respuesta> {
     await leer()
   } catch (e) {
     // Parado a mitad: no se repite, pero lo que ya había empezado se cobra y cuenta.
-    if (e instanceof ErrorProveedor && e.clase === 'parado' && empezado) throw new ErrorProveedor('parado', 'Parado.', { cobrado: true, parcial: hastaAhora() })
+    if (e instanceof ErrorProveedor && e.clase === 'parado' && empezado) throw new ErrorProveedor('parado', 'Stopped.', { cobrado: true, parcial: hastaAhora() })
     throw e
   }
   if (!acabado) throw cortado(tr('motor.cli.cortada'))

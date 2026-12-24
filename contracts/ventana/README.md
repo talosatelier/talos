@@ -103,7 +103,7 @@ assemblies]. `id` = file name without `.json`; only `[A-Za-z0-9_-]+` is accepted
              "triangulos":4448,"bytes":222484,"tolerancia_mm":0.01,"recibo":"<id del recibo de medir>"}},
    {"id":"otra",
     "solido":{"ruta":"piezas/otra.step","tipo":"step","existe":true,"sha256":"…","bytes":1},
-    "malla":{"disponible":false,"motivo":"sin_medir","texto":"Esta pieza no tiene todavía un resultado de «medir» al día: sin él no hay malla que enseñar."}}],
+    "malla":{"disponible":false,"motivo":"sin_medir","texto":"This part has no up-to-date `medir` result yet: without it there is no mesh to show."}}],
  "fichas":{"fichas/xl330-m288-t.json":{"sha256":"…","ficha":{ "…tal cual…" }}},
  "avisos":[]}
 ```
@@ -232,7 +232,7 @@ They count as part of the v1 contract. They do not change any route.
 8. **`medir` mesh** (B3): it is enough that the receipt's `solido` input is up to date and the mesh's fingerprint
    matches; the whole receipt does not need to be up to date.
 9. **Results from other times** (C1, C2): §4.4 still gives all the receipts that name the assembly or its parts (also
-   those in `historial/` and `pruebas/`). **It is the page that folds them**: per test and part it shows the most recent
+   those in `historial/` and `pruebas/`). **It is the page that folds them**: per check and part it shows the most recent
    up-to-date result; the others, behind a single label per section, not under each row.
 10. **Server log** (C3): a file in `recibos/` that is not a receipt is noted once per start, not on every request.
 
@@ -288,7 +288,7 @@ They count as part of the v1 contract. They come from review U2s, outside the re
     per request is spent **first on what belongs to the requested assembly, from newest to oldest**; other assemblies'
     receipts do not take its room. A receipt that could not be read or cross-checked because of the cap comes out with
     cross-check **`no_cabe`** (never `distinto` or `publicado`), the response carries the `demasiado_grande` warning, and
-    **no test whose newest receipt could not be read leaves `faltan`** or is accepted with an older one. A part whose
+    **no check whose newest receipt could not be read leaves `faltan`** or is accepted with an older one. A part whose
     `medir` receipt does not fit says `no_disponible` because of `demasiado_grande`, not `sin_medir`.
     There is also a **global** cap on what the server reads at once across all requests; past it, 503 `ocupado`.
 13. **Slots** (M1 and B1 of the 2nd review; refines point 8): the slot is returned when the answer is finished; whatever
@@ -308,7 +308,7 @@ them.
 - A folder `<proyecto>/simulaciones/<id>/` with a `simulacion.json` and its data files next to it. `<id>`:
   `[a-z0-9_-]{1,64}`. It is written by whoever simulates (today, a demonstration script outside the repo; tomorrow, a
   TALOS command).
-- **It is not a receipt.** It carries no cross-check, does not enter `faltan` or the test chain, and **is never green**:
+- **It is not a receipt.** It carries no cross-check, does not enter `faltan` or the chain of checks, and **is never green**:
   its state in the desktop app is «demonstration» (or «the part has changed» if `al_dia` is false). Its assumptions and
   its «does not cover» are always shown next to the result. When the TALOS command with its receipt exists, the receipt
   will go through §4.4 like the others and this section will keep serving the fields.
@@ -317,18 +317,18 @@ them.
 
 ```json
 {"formato":"talos-simulacion/1","id":"garra_central_tensiones","tipo":"elementos_finitos",
- "titulo":"Tensiones en la garra central","conjunto":"pie_garras","pieza":"garra_central",
+ "titulo":"Stresses in the central claw","conjunto":"pie_garras","pieza":"garra_central",
  "pieza_sha256":"…","generado":"2026-12-04T22:26:49+01:00",
  "programas":[{"nombre":"gmsh","version":"4.15.2","licencia":"GPL-2.0-or-later"}],
- "supuestos":["10 N hacia arriba en la punta (supuesto)","raíz empotrada (supuesto)","PLA macizo e isótropo, E = 3500 MPa (supuesto)"],
- "no_cubre":["Una pieza impresa por capas no es maciza ni isótropa.","…"],
- "comprobacion":{"texto":"Voladizo contra su fórmula","error_pct":0.26},
- "numeros":[{"nombre":"von Mises máximo","valor":9.84,"unidad":"MPa","nota":"en la zona de carga; depende de la malla"}],
+ "supuestos":["10 N upwards at the tip (assumption)","root fixed (assumption)","Solid, isotropic PLA, E = 3500 MPa (assumption)"],
+ "no_cubre":["A part printed in layers is neither solid nor isotropic.","…"],
+ "comprobacion":{"texto":"Cantilever against its formula","error_pct":0.26},
+ "numeros":[{"nombre":"maximum von Mises","valor":9.84,"unidad":"MPa","nota":"in the load zone; depends on the mesh"}],
  "malla":{"sistema":"pieza","unidad":"mm","n_vertices":4280,"n_triangulos":8556,
           "vertices":"vertices.f32","triangulos":"triangulos.u32"},
- "campos":[{"id":"von_mises","nombre":"Tensión de von Mises","unidad":"MPa","componentes":1,
+ "campos":[{"id":"von_mises","nombre":"von Mises stress","unidad":"MPa","componentes":1,
             "fichero":"von_mises.f32","min":0.0098,"max":9.843,"tope_escala":3.5},
-           {"id":"desplazamiento","nombre":"Desplazamiento","unidad":"mm","componentes":3,
+           {"id":"desplazamiento","nombre":"Displacement","unidad":"mm","componentes":3,
             "fichero":"desplazamiento_xyz.f32","min":0.0,"max":0.0105}],
  "imagenes":[{"fichero":"vista.png","titulo":"…"}]}
 ```
@@ -387,7 +387,7 @@ cut. Only fingerprints of files named by a valid simulation of the project are s
 
 ### 9.6 What the desktop app does with this
 
-- Right column, **Simulations** section, fixed between the tests (which scroll above it) and Notes **[U5c, D-110]**: it
+- Right column, **Simulations** section, fixed between the checks (which scroll above it) and Notes **[U5c, D-110]**: it
   is always there, with one row per type and in this order: Stresses (`elementos_finitos`), Fluids, Heat, Motion
   (`movimiento`), Vibration (`vibracion`); a type the desktop app does not know goes after them. On the right, its action:
   the date if it is done, «Regenerate» in amber if `al_dia` is `false`, «Generate», the phase with «Stop», «Retry» with
@@ -472,8 +472,8 @@ does not say how to show it»):
                  "vista":{"desde":[0,-1,0],"arriba":[0,0,1]},
                  "aristas":true,"luces":true},
 "cargas": [{"tipo":"fuerza","punto":[97.8,0.0,0.0],"vector":[0,0,10],"unidad":"N",
-            "texto":"10 N hacia arriba en la punta (supuesto)"}],
-"apoyos": [{"tipo":"empotrado","vertices":"empotrado.u8","texto":"raíz empotrada (supuesto)"}]
+            "texto":"10 N upwards at the tip (assumption)"}],
+"apoyos": [{"tipo":"empotrado","vertices":"empotrado.u8","texto":"root fixed (assumption)"}]
 ```
 
 - `vista.desde`: where it is viewed from, in the mesh's coordinate system; `arriba`: which axis points up.
@@ -534,8 +534,8 @@ Readings of this server version (detail in `DUDAS-servidor.md`, section E ter):
 
 It does not go through the server, which stays read only (D-082): the desktop app starts
 `python -m talos_trabajadores.exportar` (`workers/README.md`, *Export*), as it does to generate. It leaves
-`<project>/exportado/<id>/`. It is to look at and simulate, not a test (D-083, D-309): it never comes out in green or in
-the tests column.
+`<project>/exportado/<id>/`. It is to look at and simulate, not a check (D-083, D-309): it never comes out in green or in
+the checks column.
 
 - **What can be done** is said by the program, not by the page: `exportar que-se-puede` →
   `{"formatos": [{"formato": "mjcf", "se_puede": true}, {"formato": "usd", "se_puede": false, "motivo": "…"}]}`. It is

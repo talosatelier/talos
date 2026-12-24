@@ -38,7 +38,7 @@ from ..comun.trabajador import TOPE_RECIBO
 from ..encaja import conjunto as K
 from ..encaja import operacion as E
 from ..encaja import recibo as ER
-from ..puerta.comun import _num
+from ..puerta.comun import _fmt as _num
 from ..simula import operacion as SO
 from . import apoyo as AY
 from . import camino as CM
@@ -91,6 +91,9 @@ DESCARTE_A_MIRAR = 0.20            # rama sin camino con más de esto del área 
 AREA_MIN_MM2 = 0.08
 DECIMALES = 6
 ESQUEMA_CARGAS = "cargas.schema.json"
+# The text of the row of a part that only carries its own weight. `_por_pieza` compares it to tell these parts apart.
+SOLO_SU_PESO = ("a single load point and its cut only carries the weight of the part (with its screws and loads) in every case: "
+                "there is no stretch to check")
 
 
 class SinDependencia(RuntimeError):
@@ -105,8 +108,8 @@ def _dependencias():
         from ..comun import solido
         from ..encaja import geometria
     except ImportError as e:
-        raise SinDependencia(f"falta {e.name or e}: está en workers/pyproject.toml y workers/probar.sh "
-                             "monta el entorno") from e
+        raise SinDependencia(f"{e.name or e} is missing: it is in workers/pyproject.toml and workers/probar.sh "
+                             "sets up the environment") from e
     return solido, geometria
 
 
@@ -193,7 +196,7 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
     avisa = progreso or (lambda etapa, de, texto: None)
     salida = Path(salida)
     salida.mkdir(parents=True, exist_ok=True)
-    avisa(1, ETAPAS, "validar la petición")
+    avisa(1, ETAPAS, "checking the request")
     pet = peticion.leer(trabajo, Path(carpeta_base))
     S, G = _dependencias()
     datos = {"uniones": [], "secciones": [], "a_mirar": [], "coeficiente_min": None, "donde": None,
@@ -201,10 +204,10 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
              "materiales": [], "contrastado_con_probeta": False, "casos": [], "estaciones": None,
              "todas_las_filas": None, "secciones_por_pieza": None}
     try:
-        avisa(2, ETAPAS, "leer el conjunto, las fichas, los sólidos y las medidas")
+        avisa(2, ETAPAS, "reading the assembly, the datasheets, the solids and the measurements")
         pet.tension_v = _tension_de_cargas(pet.cargas.camino)
         L = SO._leer(S, G, pet)
-        avisa(3, ETAPAS, "leer las cargas, los materiales y las impresiones")
+        avisa(3, ETAPAS, "reading the loads, the materials and the prints")
         publicada = _huella_de_las_cargas(pet)
         cargas = _cargas(pet, L)
         if pet.cargas.sha256 != publicada:
@@ -213,9 +216,9 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
         mats, tabla = _materiales(pet)
         piezas = _impresiones(pet, L, mats)
     except Parada as p:
-        avisa(ETAPAS, ETAPAS, "componer el recibo")
+        avisa(ETAPAS, ETAPAS, "writing the receipt")
         return _recibo(trabajo, pet, p.codigo, p.valores, datos, None)
-    avisa(4, ETAPAS, "masas, geometría y casos")
+    avisa(4, ETAPAS, "masses, geometry and cases")
     formas = {}
     solidos = {K.normal(e.ruta): e for e in pet.solidos}
     for p in L.c["piezas"]:
@@ -229,28 +232,28 @@ def aguanta(trabajo: dict, carpeta_base: Path, salida: Path, *, progreso=None) -
                    pet.paso_seccion_mm if pet.paso_seccion_mm is not None else PASO_SECCION_MM)
     for pid, pz in piezas.items():
         if pz.ajustes is None:
-            ctx.mirar("impresion_sin_ajustes", pid, f"el recibo de impresión de {pid} no trae resueltos "
-                      f"{', '.join(pz.extra_faltan)}: sus secciones no se comprueban", pieza=pid)
+            ctx.mirar("impresion_sin_ajustes", pid, f"the print receipt of {pid} does not give "
+                      f"{', '.join(pz.extra_faltan)}: its sections are not checked", pieza=pid)
     casos = _casos(ctx, datos)
-    avisa(5, ETAPAS, "uniones")
+    avisa(5, ETAPAS, "connections")
     filas_u, medido_u = _uniones(ctx, G, casos)
     datos["uniones"] = filas_u
-    avisa(6, ETAPAS, "secciones de cada pieza")
+    avisa(6, ETAPAS, "sections of each part")
     menor_u = _menor(datos)
     with _Estaciones(salida) as estaciones:
         filas_s, _, medido_s, arreglos = _secciones(ctx, casos, estaciones, math.inf if menor_u is None else menor_u[0])
     datos["secciones"] = filas_s
     datos["secciones_por_pieza"] = _por_pieza(ctx, filas_s)
     datos["estaciones"] = estaciones.escrito
-    avisa(7, ETAPAS, "componer el recibo")
+    avisa(7, ETAPAS, "writing the receipt")
     usados = {}
     for pz in piezas.values():
         if pz.material is not None:
             usados[pz.material.clave] = pz.material
     for m in usados.values():
         if not m.contrastado:
-            ctx.mirar("material_sin_contrastar", m.clave, f"las propiedades de {m.clave} son de ficha de fabricante, "
-                      "sin contrastar con probetas impresas y rotas con este proceso (D-048)", material=m.clave)
+            ctx.mirar("material_sin_contrastar", m.clave, f"the properties of {m.clave} come from the manufacturer's datasheet, "
+                      "not verified with test parts printed and broken with this process (D-048)", material=m.clave)
     datos["materiales"] = [{"material": m.clave, **m.fila} for m in usados.values()]
     datos["contrastado_con_probeta"] = bool(usados) and all(m.contrastado for m in usados.values())
     datos["a_mirar"] = ctx.a_mirar
@@ -282,14 +285,14 @@ def _huella_de_las_cargas(pet) -> str:
     try:
         r = json.loads(pet.simulacion.camino.read_bytes().decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
-        raise mala("no se lee como JSON") from None
+        raise mala("it cannot be read as JSON") from None
     if not isinstance(r, dict) or r.get("formato") != "talos-recibo/1":
-        raise mala("no es un recibo talos-recibo/1")
+        raise mala("it is not a talos-recibo/1 receipt")
     if r.get("orden") != "simula":
-        raise mala(f"es un recibo de la orden «{r.get('orden')!s:.40}», no de simula")
+        raise mala(f"it is a receipt of the command “{r.get('orden')!s:.40}”, not of simula")
     cargas = r["datos"].get("cargas") if isinstance(r.get("datos"), dict) else None
     if not isinstance(cargas, dict) or not isinstance(cargas.get("sha256"), str):
-        raise mala(f"esa simulación no sacó fichero de cargas (dio «{r.get('codigo')!s:.40}»)")
+        raise mala(f"that simulation wrote no loads file (it gave “{r.get('codigo')!s:.40}”)")
     return cargas["sha256"]
 
 
@@ -299,45 +302,45 @@ def _cargas(pet, L) -> dict:
     try:
         c = json.loads(pet.cargas.camino.read_bytes().decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise mal("no se lee como JSON") from None
+        raise mal("it cannot be read as JSON") from None
     errs = esquema.errores(c, esquema.cargar(ESQUEMA_CARGAS))
     if errs:
-        raise mal(f"no cumple talos-cargas/1: {'; '.join(errs[:3])}")
+        raise mal(f"it does not follow talos-cargas/1: {'; '.join(errs[:3])}")
     if c["conjunto"]["sha256"] != pet.conjunto.sha256:
         raise Parada("cargas_de_otro_conjunto", huella=c["conjunto"]["sha256"])
     juntas = {j["id"]: j for j in L.c["juntas"]}
     if {j["id"] for j in c["juntas"]} != set(juntas):
-        raise mal("sus juntas no son las del conjunto")
+        raise mal("its joints are not those of the assembly")
     if not any(c["gravedad"]["direccion"]) or abs(np.linalg.norm(c["gravedad"]["direccion"]) - 1) > 1e-6:
-        raise mal("la dirección de la gravedad no es unitaria")
+        raise mal("the direction of gravity is not a unit vector")
     cuerpos = {p["id"] for p in L.c["piezas"]} | {k["id"] for k in L.c.get("componentes", [])}
     uniones = {u["id"]: u for u in L.c.get("uniones", [])}
     ids = set()
     for caso in c["casos"]:
         if caso["id"] in ids:
-            raise mal(f"el caso {caso['id']} sale dos veces")
+            raise mal(f"case {caso['id']} appears twice")
         ids.add(caso["id"])
         if caso["junta"] not in juntas or set(caso["postura"]) - set(juntas):
-            raise mal(f"el caso {caso['id']} nombra juntas que no son del conjunto")
+            raise mal(f"case {caso['id']} names joints that are not in the assembly")
         P = CI.Postura(L.cuerpos, caso["postura"])
         for k in caso["cortes"]:
             nombre = f"{k['entre'][0]}–{k['entre'][1]}"
             if set(k["entre"]) - cuerpos or (k["sobre"] is not None and k["sobre"] not in k["entre"]) or (
                     k["de"] is not None and k["de"] not in k["entre"]):
-                raise mal(f"el corte {nombre} del caso {caso['id']} nombra cuerpos que no son del conjunto")
+                raise mal(f"cut {nombre} of case {caso['id']} names bodies that are not in the assembly")
             us = [x for i in k["interfaces"] for x in i["uniones"]]
             if any(x not in uniones or set(k["entre"]) - set(uniones[x]["une"]) for x in us):
-                raise mal(f"el corte {nombre} del caso {caso['id']} nombra uniones que no lo juntan")
+                raise mal(f"cut {nombre} of case {caso['id']} names connections that do not join it")
             if not k["hiperestatico"] and (k["fuerza_n"] is None or k["momento_nm"] is None or k["sobre"] is None):
-                raise mal(f"el corte {nombre} del caso {caso['id']} no es hiperestático y no trae fuerzas")
+                raise mal(f"cut {nombre} of case {caso['id']} is not statically indeterminate and has no forces")
             if k["junta"] is not None and (k["junta"] not in juntas or k["momento_eje_nm"] is None):
-                raise mal(f"el corte {nombre} del caso {caso['id']} nombra la junta {k['junta']} sin su momento")
+                raise mal(f"cut {nombre} of case {caso['id']} names joint {k['junta']} without its moment")
             centro = np.mean([P.punto(L.cuerpo(x), uniones[x]["posicion_mm"]) for x in us], axis=0)
             d = float(np.linalg.norm(centro - np.asarray(k["punto_mm"], dtype=float)))
             if d > COTEJO_MM:
-                raise mal(f"el punto del corte {nombre} del caso {caso['id']} no cae en el centro de sus uniones con "
-                          f"el conjunto en su postura (a {_num(round(d, 4))} mm): el fichero no cuadra con el "
-                          "conjunto")
+                raise mal(f"the point of cut {nombre} of case {caso['id']} is not at the center of its connections with "
+                          f"the assembly in its pose ({_num(round(d, 4))} mm away): the file does not match the "
+                          "assembly")
     _casos_completos(c, mal)
     return c
 
@@ -354,17 +357,17 @@ def _casos_completos(c: dict, mal):
         for nombre, tipo in ((f"sostener_{j['id']}", "mantenida"), (f"bloqueo_{j['id']}", "breve")):
             caso = por_id.get(nombre)
             if caso is None:
-                raise mal(f"falta el caso {nombre} de la junta {j['id']}")
+                raise mal(f"case {nombre} of joint {j['id']} is missing")
             if caso["tipo"] != tipo or caso["junta"] != j["id"]:
-                raise mal(f"el caso {nombre} no es «{tipo}» de la junta {j['id']}")
+                raise mal(f"case {nombre} is not “{tipo}” of joint {j['id']}")
         bloqueo = por_id[f"bloqueo_{j['id']}"]
         for k in bloqueo["cortes"]:
             if k["junta"] != j["id"] or k["hiperestatico"]:
                 continue
             par = float(j["par_bloqueo_nm"])
             if abs(abs(float(k["momento_eje_nm"])) - par) > PAR_BLOQUEO_TOL:
-                raise mal(f"en bloqueo_{j['id']} el corte de la salida lleva {_num(round(float(k['momento_eje_nm']), 6))} "
-                          f"N·m a lo largo del eje y el par de bloqueo de la junta es {_num(round(par, 6))} N·m")
+                raise mal(f"in bloqueo_{j['id']} the cut of the output carries {_num(round(float(k['momento_eje_nm']), 6))} "
+                          f"N·m along the axis and the stall torque of the joint is {_num(round(par, 6))} N·m")
 
 
 def _materiales(pet) -> tuple:
@@ -387,28 +390,28 @@ def _impresiones(pet, L, mats: dict) -> dict:
         try:
             r = json.loads(e.camino.read_bytes().decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise mala("no se lee como JSON") from None
+            raise mala("it cannot be read as JSON") from None
         if not isinstance(r, dict) or r.get("formato") != "talos-recibo/1":
-            raise mala("no es un recibo talos-recibo/1")
+            raise mala("it is not a talos-recibo/1 receipt")
         if r.get("orden") != "se_imprime":
-            raise mala(f"es un recibo de la orden «{r.get('orden')!s:.40}», no de se_imprime")
+            raise mala(f"it is a receipt of the command “{r.get('orden')!s:.40}”, not of se_imprime")
         entradas = r.get("entradas")
         pieza = [x for x in entradas if isinstance(x, dict) and x.get("papel") == "pieza"] \
             if isinstance(entradas, list) else []
         if len(pieza) != 1 or not isinstance(pieza[0].get("sha256"), str):
-            raise mala("no trae la huella de una sola pieza en entradas: no es el recibo que publica el núcleo de un "
-                       "STEP")
+            raise mala("it does not have the fingerprint of exactly one part in entradas: it is not the receipt the core "
+                       "publishes for a STEP")
         h = pieza[0]["sha256"]
         if h in por_huella:
-            raise mala(f"hay dos recibos de impresión del mismo sólido ({por_huella[h][1]} y {e.ruta})")
+            raise mala(f"there are two print receipts of the same solid ({por_huella[h][1]} and {e.ruta})")
         if not isinstance(r.get("datos"), dict):
-            raise mala("no trae datos")
+            raise mala("it has no datos")
         por_huella[h] = (r, e.ruta)
     solidos = {K.normal(e.ruta): e for e in pet.solidos}
     de_piezas = {solidos[K.normal(p["solido"])].sha256 for p in L.c["piezas"]}
     for h, (r, ruta) in por_huella.items():
         if h not in de_piezas:
-            raise Parada("impresion_invalida", ruta=ruta, motivo="no es de ningún sólido de pieza del conjunto")
+            raise Parada("impresion_invalida", ruta=ruta, motivo="it is not of any part solid of the assembly")
     out = {}
     for p in L.c["piezas"]:
         h = solidos[K.normal(p["solido"])].sha256
@@ -423,7 +426,7 @@ def _impresiones(pet, L, mats: dict) -> dict:
             tipo = tipo[0] if len(set(tipo)) == 1 else None
         if not isinstance(tipo, str) or tipo.strip().lower() not in mats:
             raise Parada("material_desconocido", pieza=p["id"],
-                         material=tipo if isinstance(tipo, str) else "(el recibo no da un solo tipo de filamento)")
+                         material=tipo if isinstance(tipo, str) else "(the receipt does not give a single filament type)")
         normal = MA_normal(p["colocacion"])
         pz = Pieza(p["id"], mats[tipo.strip().lower()], None, normal, ruta)
         anchos = imp.get("ancho_linea_mm") if isinstance(imp.get("ancho_linea_mm"), dict) else {}
@@ -466,8 +469,8 @@ def _casos(ctx: Contexto, datos: dict) -> list:
     for caso in c["casos"]:
         factor = MA.FACTOR_CARGA.get(caso["tipo"])
         if factor is None:
-            ctx.mirar("caso_sin_factor", caso["id"], f"el caso {caso['id']} es «{caso['tipo']}» y aguanta solo tiene "
-                      "factor de carga para «breve» y «mantenida»: no se comprueba", caso=caso["id"])
+            ctx.mirar("caso_sin_factor", caso["id"], f"case {caso['id']} is “{caso['tipo']}” and aguanta only has a "
+                      "load factor for “breve” and “mantenida”: it is not checked", caso=caso["id"])
             continue
         fila = {"id": caso["id"], "tipo": caso["tipo"], "factor_carga": factor, "postura": caso["postura"],
                 "delta_nm": None, "cortes": []}
@@ -479,8 +482,8 @@ def _casos(ctx: Contexto, datos: dict) -> list:
         sostener = por_id.get(f"sostener_{caso['junta']}")
         if caso["id"].startswith("bloqueo_") and caso["tipo"] == "breve":
             if sostener is None:
-                raise_mal = f"el caso {caso['id']} no tiene su sostener_{caso['junta']}"
-                ctx.mirar("bloqueo_sin_sostener", caso["id"], raise_mal + ": se miran solo sus cortes", caso=caso["id"])
+                raise_mal = f"case {caso['id']} does not have its sostener_{caso['junta']}"
+                ctx.mirar("bloqueo_sin_sostener", caso["id"], raise_mal + ": only its cuts are checked", caso=caso["id"])
             else:
                 _construir_bloqueo(ctx, x, caso, sostener, fila)
         datos["casos"].append(fila)
@@ -497,9 +500,9 @@ def _construir_bloqueo(ctx: Contexto, x: Caso, caso: dict, sostener: dict, fila:
     salida_b = [k for k in caso["cortes"] if k["junta"] == j and not k["hiperestatico"]]
     salida_s = [k for k in sostener["cortes"] if k["junta"] == j and not k["hiperestatico"]]
     if not salida_b or not salida_s:
-        ctx.mirar("bloqueo_sin_salida", caso["id"], f"la junta {j} no tiene corte de salida con fuerzas en "
-                  f"{caso['id']} (su actuador no tiene uniones o el corte es hiperestático): el par de bloqueo no se "
-                  "comprueba en ninguna pieza", caso=caso["id"], junta=j)
+        ctx.mirar("bloqueo_sin_salida", caso["id"], f"joint {j} has no output cut with forces in "
+                  f"{caso['id']} (its actuator has no connections or the cut is statically indeterminate): the stall "
+                  "torque is not checked in any part", caso=caso["id"], junta=j)
         return
     kb, ks = salida_b[0], salida_s[0]
     delta = float(kb["momento_eje_nm"]) - float(ks["momento_eje_nm"])
@@ -521,8 +524,8 @@ def _construir_bloqueo(ctx: Contexto, x: Caso, caso: dict, sostener: dict, fila:
         fila["cortes"].append({"entre": k["entre"], "construido": True, "hiperestatico": False,
                                "punto_mm": k["punto_mm"], "fuerza_n": k["fuerza_n"],
                                "momento_nm": _rv(nuevo["momento_nm"]), "delta_nm": _r(signo * delta),
-                               "por": "cuelgan contiene el del corte de la salida" if contiene else
-                                      "cuerpo del actuador (camino por el tope)"})
+                               "por": "`cuelgan` contains that of the output cut" if contiene else
+                                      "body of the actuator (path through the stop)"})
     x.cortes_uniones = list(caso["cortes"]) + construidos
     x.cortes_secciones = list(sostener["cortes"])
     x.construidos = construidos
@@ -588,8 +591,8 @@ def _alturas_borde(ctx: Contexto, m, p, eje, d: float, z0: float, z1: float, cla
         alturas += [z0 + BORDE_EXTREMO_MM, z1 - BORDE_EXTREMO_MM]
     alturas = sorted(set(alturas)) or [(z0 + z1) / 2]
     if len(alturas) > MAX_ALTURAS_BORDE:
-        ctx.mirar("alturas_borde_recortadas", clave, f"la distancia al borde de {clave[0]} en {clave[1]} cambia en "
-                  f"{len(alturas)} alturas y se mide en {MAX_ALTURAS_BORDE} repartidas", union=clave[0],
+        ctx.mirar("alturas_borde_recortadas", clave, f"the edge distance of {clave[0]} in {clave[1]} changes at "
+                  f"{len(alturas)} heights and is measured at {MAX_ALTURAS_BORDE} spread among them", union=clave[0],
                   pieza=clave[1])
         alturas = [alturas[i] for i in np.unique(np.linspace(0, len(alturas) - 1, MAX_ALTURAS_BORDE).round()
                                                  .astype(int))]
@@ -625,8 +628,8 @@ def _uniones(ctx: Contexto, G, casos: list) -> tuple:
             if k["hiperestatico"]:
                 for i in k["interfaces"]:
                     for uid in i["uniones"]:
-                        ctx.mirar("corte_sin_fuerzas", (caso.id, nombre), f"el corte {nombre} es hiperestático en "
-                                  f"{caso.id}: simula no da sus fuerzas y sus uniones no se comprueban", caso=caso.id,
+                        ctx.mirar("corte_sin_fuerzas", (caso.id, nombre), f"cut {nombre} is statically indeterminate in "
+                                  f"{caso.id}: simula does not give its forces and its connections are not checked", caso=caso.id,
                                   corte=k["entre"])
                 continue
             cortes_vistos.add((caso.id, nombre, id(k)))
@@ -654,15 +657,15 @@ def _uniones(ctx: Contexto, G, casos: list) -> tuple:
                 ejes = np.array([em.tornillos[x][3] for x in us])
                 a = ejes.mean(axis=0)
                 if np.linalg.norm(a) < 1e-9 or np.min(ejes @ (a / np.linalg.norm(a))) < 0.999:
-                    ctx.mirar("ejes_distintos", (nombre, i["parte"]), f"los tornillos de {nombre} ({i['parte']}) no "
-                              "son paralelos: se reparte con su eje medio", corte=k["entre"])
+                    ctx.mirar("ejes_distintos", (nombre, i["parte"]), f"the screws of {nombre} ({i['parte']}) are not "
+                              "parallel: the load is shared out with their mean axis", corte=k["entre"])
                     a = ejes[0] if np.linalg.norm(a) < 1e-9 else a
                 radios = [(em.cabezas[x][1] or ER.CABEZA_D * em.tornillos[x][0]) / 2 for x in us]
                 rep = UN.reparto(pos, a, F, Mi, p0, r_cabeza=min(radios))
                 if rep.sin_brazo:
-                    ctx.mirar("union_sin_brazo", (nombre, i["parte"]), f"los tornillos de {nombre} ({i['parte']}) no "
-                              "pueden equilibrar la flexión o el par que les llega (uno solo o en línea): se toma de "
-                              "brazo el radio de la cabeza", corte=k["entre"])
+                    ctx.mirar("union_sin_brazo", (nombre, i["parte"]), f"the screws of {nombre} ({i['parte']}) cannot "
+                              "balance the bending or the torque that reaches them (only one, or in line): the radius "
+                              "of the head is taken as the lever arm", corte=k["entre"])
                 for n_, uid in enumerate(us):
                     tornillos.add(uid)
                     filas += _filas_tornillo(ctx, G, cache, caso, k, i["parte"], uid, rep.cortante[n_],
@@ -694,8 +697,8 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
     filas = []
     geo = {"d_mm": d, "cortante_n": v, "axil_n": axil}
     if MA.paso(d) is None:
-        ctx.mirar("tornillo_sin_paso", uid, f"el tornillo de {uid} es M{_num(d)} y la tabla de pasos de aguanta va de "
-                  "M2 a M5: no se comprueba el tornillo ni su rosca", union=uid)
+        ctx.mirar("tornillo_sin_paso", uid, f"the screw of {uid} is M{_num(d)} and the pitch table of aguanta goes from "
+                  "M2 to M5: neither the screw nor its thread is checked", union=uid)
     else:
         filas.append(_fila(caso, k, parte, uid, "cizalla_tornillo", UN.cizalla_tornillo(v, d), None, **geo))
         filas.append(_fila(caso, k, parte, uid, "traccion_tornillo", UN.traccion_tornillo(axil, d), None, **geo))
@@ -706,8 +709,8 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
         pz = ctx.piezas[x]
         gu = _geo_union(ctx, G, cache, uid, x)
         if gu.tramo is None or not gu.t:
-            ctx.mirar("tornillo_sin_tramo", (uid, x), f"el eje de {uid} no pasa por material de {x}: no se comprueba "
-                      "el aplastamiento ni el borde (encaja dice si sujeta)", union=uid, pieza=x)
+            ctx.mirar("tornillo_sin_tramo", (uid, x), f"the axis of {uid} does not go through material of {x}: neither "
+                      "the crushing under the screw nor the edge is checked (encaja says whether it clamps)", union=uid, pieza=x)
             continue
         adm, nz = MA.admisible(pz.material, direccion, pz.normal, caso.factor)
         extra = {"pieza": x, "material": pz.material.clave, "nz": nz, "direccion": _rv(direccion),
@@ -715,22 +718,22 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
         filas.append(_fila(caso, k, parte, uid, "aplastamiento", UN.aplastamiento(v, d, gu.t, adm), caso.factor,
                            **extra))
         if gu.abierto:
-            ctx.mirar("agujero_abierto", (uid, x), f"{uid} pasa por una ranura abierta de {x}: la distancia al borde "
-                      "no se calcula", union=uid, pieza=x)
+            ctx.mirar("agujero_abierto", (uid, x), f"{uid} goes through an open slot of {x}: the edge distance "
+                      "is not calculated", union=uid, pieza=x)
         elif gu.e is None:
-            ctx.mirar("borde_sin_medir", (uid, x), f"no se pudo medir la distancia al borde de {uid} en {x}",
+            ctx.mirar("borde_sin_medir", (uid, x), f"the edge distance of {uid} in {x} could not be measured",
                       union=uid, pieza=x)
         else:
             b = UN.borde(gu.e, d, v, gu.t, adm, GA.HOLGURA)
             filas.append(_fila(caso, k, parte, uid, "distancia_al_borde", b, caso.factor if b["por"] == "formula"
                                else None, **extra))
             if b["cerca"]:
-                ctx.mirar("borde_cerca", (uid, x), f"{uid} queda a {_num(round(gu.e, 3))} mm del borde de {x}, entre "
-                          f"1,5·d y 3·d (d = {_num(d)}): en impreso el agujero cerca del borde rompe antes",
+                ctx.mirar("borde_cerca", (uid, x), f"{uid} is {_num(round(gu.e, 3))} mm from the edge of {x}, between "
+                          f"1.5·d and 3·d (d = {_num(d)}): in a printed part, a hole near the edge breaks sooner",
                           union=uid, pieza=x, distancia_mm=_r(gu.e))
         if gu.agarre is not None and MA.paso(d) is not None:
             if gu.agarre <= 0:
-                ctx.mirar("rosca_sin_agarre", (uid, x), f"{uid} no rosca en {x}", union=uid, pieza=x)
+                ctx.mirar("rosca_sin_agarre", (uid, x), f"{uid} does not thread into {x}", union=uid, pieza=x)
             else:
                 filas.append(_fila(caso, k, parte, uid, "arrancamiento",
                                    UN.arrancamiento(axil, d, gu.agarre, pz.material.z_estrella, caso.factor),
@@ -740,8 +743,8 @@ def _filas_tornillo(ctx: Contexto, G, cache: dict, caso: Caso, k: dict, parte, u
         filas.append(_fila(caso, k, parte, uid, "arrancamiento", {"solicitacion_n": axil, "admisible_n": None,
                                                                   "coeficiente": None}, None,
                            componente=comp, **geo))
-        ctx.mirar("rosca_sin_dato", uid, f"{uid} rosca en {comp} y su ficha no da el material de la carcasa: el "
-                  "arrancamiento no se calcula", union=uid, componente=comp)       # la tracción, `_traccion_de_las_roscas`
+        ctx.mirar("rosca_sin_dato", uid, f"{uid} threads into {comp} and its datasheet does not give the material of the housing: "
+                  "pull-out is not calculated", union=uid, componente=comp)       # la tracción, `_traccion_de_las_roscas`
     return filas
 
 
@@ -755,8 +758,8 @@ def _traccion_de_las_roscas(ctx: Contexto, filas: list):
     for x in ctx.a_mirar:
         if x["tipo"] == "rosca_sin_dato":
             x["axil_n"], x["caso"] = mayor.get(x["union"], (0.0, None))
-            x["texto"] += (f"; en el peor caso tiene que aguantar {_num(round(x['axil_n'], 3))} N de tracción ({x['caso']})"
-                           if x["axil_n"] else "; en los casos calculados no le llega tracción")
+            x["texto"] += (f"; in the worst case it has to hold {_num(round(x['axil_n'], 3))} N of tension ({x['caso']})"
+                           if x["axil_n"] else "; in the calculated cases no tension reaches it")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -800,12 +803,12 @@ def _puntos_de_carga(ctx: Contexto, pid: str) -> tuple:
             us = [x for i in k["interfaces"] for x in i["uniones"]]
             pos = np.array([em.tornillos[x][2] for x in us])
             out.append({"punto": pos.mean(axis=0), "uniones": us, "salida": k["junta"] is not None,
-                        "nombre": f"corte {k['entre'][0]}–{k['entre'][1]}",
+                        "nombre": f"cut {k['entre'][0]}–{k['entre'][1]}", "carga": None,
                         "interfaces": [(i["parte"], list(i["uniones"])) for i in k["interfaces"]]})
     for c in L.c.get("cargas", []):
         if c["en"] == pid:
             out.append({"punto": np.asarray(c["posicion_mm"], dtype=float), "uniones": [], "salida": False,
-                        "nombre": f"carga {c['id']}", "interfaces": []})
+                        "nombre": f"load {c['id']}", "carga": c["id"], "interfaces": []})
     return out
 
 
@@ -900,8 +903,8 @@ def _estaciones_de_malla(ctx: Contexto, pid: str, origen, u, desde: float, hasta
     juntas = np.unique(np.round(np.concatenate([juntas - JUNTO_MM, juntas + JUNTO_MM]), 6))
     medios = np.unique(np.concatenate([medios, juntas[(juntas > desde) & (juntas < hasta)]]))
     if len(medios) > MAX_ESTACIONES:
-        ctx.mirar("estaciones_recortadas", pid, f"{pid} cambia de sección en {len(medios)} cotas a lo largo de su tramo "
-                  f"y se miran {MAX_ESTACIONES} repartidas: un cambio entre dos de ellas puede quedar sin ver",
+        ctx.mirar("estaciones_recortadas", pid, f"{pid} changes section at {len(medios)} places along its stretch "
+                  f"and {MAX_ESTACIONES} spread among them are checked: a change between two of them may go unseen",
                   pieza=pid, cotas=len(medios))
         medios = medios[np.unique(np.linspace(0, len(medios) - 1, MAX_ESTACIONES).round().astype(int))]
     return [float(x) for x in medios]
@@ -1038,10 +1041,10 @@ def _carga_fuera(ctx: Contexto, t: Tramo, geo: list) -> dict | None:
             continue
         sale = min(vacias) if x is b else max(vacias)
         return {"carga": x["nombre"], "desde": otro["nombre"], "s_mm": _r(sale), "ultima_con_material_mm": _r(ultima),
-                "texto": f"el punto de {x['nombre']} está fuera de {t.pieza}: el tramo recto desde {otro['nombre']} "
-                         f"sale del material entre s = {_num(round(min(ultima, sale), 3))} y "
-                         f"{_num(round(max(ultima, sale), 3))} mm y sus secciones no se calculan (la carga entra en la "
-                         "pieza por otro sitio, que el conjunto no dice: declárala donde entra)"}
+                "texto": f"the point of {x['nombre']} is outside {t.pieza}: the straight stretch from {otro['nombre']} "
+                         f"leaves the material between s = {_num(round(min(ultima, sale), 3))} and "
+                         f"{_num(round(max(ultima, sale), 3))} mm and its sections are not calculated (the load enters the "
+                         "part somewhere else, which the assembly does not say: declare it where it enters)"}
     return None
 
 
@@ -1179,7 +1182,7 @@ def _cargas_de_pieza(ctx: Contexto, caso: Caso, pid: str, P: CI.Postura, cortes:
             if sal:                    # el par entra por los tornillos de la salida
                 extra["cerca"] = np.mean([ctx.em.tornillos[x][2] for x in sal], axis=0)
                 extra["loca"] = len(k["interfaces"]) > 1
-        c = SE.Carga(f"corte {k['entre'][0]}–{k['entre'][1]}", P.a_cero(cu, k["punto_mm"]),
+        c = SE.Carga(f"cut {k['entre'][0]}–{k['entre'][1]}", P.a_cero(cu, k["punto_mm"]),
                      signo * P.vector_a_cero(cu, k["fuerza_n"]), signo * P.vector_a_cero(cu, k["momento_nm"]),
                      punto_de_tramo=True, par_eje=par, extra=extra)
         c.tornillos = _en_tornillos(ctx, k, c, pid)
@@ -1188,17 +1191,17 @@ def _cargas_de_pieza(ctx: Contexto, caso: Caso, pid: str, P: CI.Postura, cortes:
     for m in ctx.masas:
         if m.nodo != pid:
             continue
-        out.append(SE.Carga(f"peso de {m.id}", np.asarray(m.centro_mm, dtype=float), m.masa_g / 1000 * g0, np.zeros(3),
-                            punto_de_tramo=m.tipo == "carga"))
+        out.append(SE.Carga(f"weight of {m.id}", np.asarray(m.centro_mm, dtype=float), m.masa_g / 1000 * g0, np.zeros(3),
+                            punto_de_tramo=m.tipo == "carga", masa=m.id))
     return out
 
 
 def _repartir_cargas(t: Tramo, cargas: list):
     """El peso de una carga declarada que entra en la pieza por varias ramas, entre ellas."""
-    entra = {x["nombre"]: x["entra"] for x in t.puntos if not x["uniones"] and len(x["entra"]) > 1}
+    entra = {x["carga"]: x["entra"] for x in t.puntos if x["carga"] is not None and len(x["entra"]) > 1}
     for k in cargas:
-        ps = entra.get("carga " + k.nombre.removeprefix("peso de "))
-        if ps and k.punto_de_tramo:
+        ps = entra.get(k.masa) if k.masa is not None and k.punto_de_tramo else None
+        if ps:
             k.tornillos = [SE.EnTornillo(p, f, m) for p, f, m in SE.en_tornillos(ps, k.fuerza, k.momento, k.punto)]
 
 
@@ -1265,7 +1268,7 @@ def _apoyo(ctx: Contexto, t: Tramo, arb, cortes: list, sal: list, eje, hechos: d
 
 def _con_su_peso(cargas: list, pid: str, suelto) -> list:
     """Las cargas con el peso de la pieza repartido: el del trozo que se suelta, en su centro."""
-    return [SE.Carga(k.nombre, suelto.centro, suelto.fraccion * k.fuerza, k.momento) if k.nombre == f"peso de {pid}" else k
+    return [SE.Carga(k.nombre, suelto.centro, suelto.fraccion * k.fuerza, k.momento, masa=pid) if k.masa == pid else k
             for k in cargas]
 
 
@@ -1314,12 +1317,12 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
         pid = p["id"]
         pz = ctx.piezas[pid]
         if pz.ajustes is None:
-            ctx.sin_calcular(pid, None, None, "su recibo de impresión no trae los ajustes y no se sabe qué lleva la carga")
+            ctx.sin_calcular(pid, None, None, "its print receipt does not give the settings and it is not known what carries the load")
             filas.append({"pieza": pid, "caso": None, "estado": "sin_ajustes", "coeficiente": None})
             continue
         if pz.no_pasa:
-            ctx.mirar("impresion_no_pasa", pid, f"el recibo de impresión de {pid} dice «{pz.no_pasa[0]}» "
-                      f"({pz.no_pasa[1]}): se calcula la pieza del CAD, no la que saldría impresa", pieza=pid)
+            ctx.mirar("impresion_no_pasa", pid, f"the print receipt of {pid} says “{pz.no_pasa[0]}” "
+                      f"({pz.no_pasa[1]}): what is calculated is the CAD part, not the one that would come out printed", pieza=pid)
         t = _tramo(ctx, pid)
         if t is None:
             filas.append(_sin_tramo(ctx, casos, pid))
@@ -1328,19 +1331,19 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
         fuera = _carga_fuera(ctx, t, geo)
         if fuera is not None:          # encargo D5b, H14: el tramo hasta una carga de fuera de la pieza no se calcula
             ctx.mirar("tramo_fuera_del_material", pid, fuera.pop("texto"), pieza=pid, **fuera)
-            ctx.sin_calcular(pid, None, None, "el tramo hasta una de sus cargas sale de la pieza")
+            ctx.sin_calcular(pid, None, None, "the stretch to one of its loads leaves the part")
             filas.append({"pieza": pid, "caso": None, "estado": "fuera_del_material", "coeficiente": None})
             continue
         if t.vacias:
-            ctx.mirar("camino_fuera_del_eje", pid, f"{pid} no tiene material en {len(t.vacias)} estaciones entre sus "
-                      f"puntos de carga (la primera a {_num(round(t.vacias[0], 3))} mm): no es un tramo recto entre "
-                      "sus cargas y la fórmula no ve el camino", pieza=pid)
-            ctx.sin_calcular(pid, min(t.vacias), max(t.vacias), "no hay material en la recta entre sus puntos de carga, "
-                                                                "así que no se ve por dónde va la carga")
+            ctx.mirar("camino_fuera_del_eje", pid, f"{pid} has no material at {len(t.vacias)} of the stations between its "
+                      f"load points (the first at {_num(round(t.vacias[0], 3))} mm): it is not a straight stretch "
+                      "between its loads and the formula does not see the path", pieza=pid)
+            ctx.sin_calcular(pid, min(t.vacias), max(t.vacias), "there is no material on the straight line between its load "
+                                                                "points, so it cannot be seen which way the load goes")
         if not geo:
-            ctx.mirar("pieza_sin_estaciones", pid, f"{pid}: ninguna estación entre sus puntos de carga tiene material; sin "
-                      "comprobar", pieza=pid)
-            ctx.sin_calcular(pid, None, None, "ninguna sección entre sus puntos de carga tiene material")
+            ctx.mirar("pieza_sin_estaciones", pid, f"{pid}: no station between its load points has material; not "
+                      "checked", pieza=pid)
+            ctx.sin_calcular(pid, None, None, "no section between its load points has material")
             filas.append({"pieza": pid, "caso": None, "estado": "sin_estaciones", "coeficiente": None})
             continue
         props = {}
@@ -1377,10 +1380,10 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
                 filas.append({"pieza": pid, "caso": caso.id, "estado": "sin_sujecion", "coeficiente": None})
                 continue
             if not _equilibrio(cargas, centro):
-                ctx.mirar("pieza_sin_equilibrio", (pid, caso.id), f"las cargas de {pid} en {caso.id} no se equilibran "
-                          "(¿un corte hiperestático?): sus secciones no se comprueban en ese caso", pieza=pid,
+                ctx.mirar("pieza_sin_equilibrio", (pid, caso.id), f"the loads of {pid} in {caso.id} do not balance "
+                          "(a statically indeterminate cut?): its sections are not checked in that case", pieza=pid,
                           caso=caso.id)
-                ctx.sin_calcular(pid, None, None, "sus cargas no se equilibran", caso=caso.id)
+                ctx.sin_calcular(pid, None, None, "its loads do not balance", caso=caso.id)
                 filas.append({"pieza": pid, "caso": caso.id, "estado": "sin_equilibrio", "coeficiente": None})
                 continue
             mirada = True
@@ -1451,8 +1454,8 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
             if not filas_caso:
                 continue
             if any(f["ramas"] > 1 for f in filas_caso) and any(k.par_eje is not None for k in cargas):
-                ctx.no_cubre_mas("en una pieza de varias ramas (horquilla), entre la junta y donde se juntan los brazos el "
-                                 "par de la junta se carga entero al brazo de la salida (sin repartirlo con la rueda loca)")
+                ctx.no_cubre_mas("in a part with several branches (a fork), between the joint and where the arms meet, the torque of the "
+                                 "joint is put entirely on the arm of the output (not shared with the idler)")
             for f in filas_caso:
                 f["coef"] = SE.coeficiente(f["sigma_mpa"], f["tau_mpa"], f["adm"], f["adm_tau"])
             nuevas, zonas = junto.mirar(filas_caso, ctx.coef_min)
@@ -1462,13 +1465,13 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
                        f.get("torsion_ramas_mpa", 0.0) > TORSION_RAMAS_A_MIRAR * f["sigma_eq_mpa"]]
             if torsion:
                 x = max(torsion, key=lambda f: f["torsion_ramas_mpa"] / f["sigma_eq_mpa"])
-                ctx.mirar("torsion_en_ramas", pid, f"{pid} tiene varias ramas y la torsión de la sección pasa por ellas "
-                          f"como un par de fuerzas (a {_num(round(x['s_mm'], 3))} mm, {caso.id}: "
-                          f"{_num(round(100 * x['torsion_ramas_mpa'] / x['sigma_eq_mpa']))} % de σ_eq); la flexión que "
-                          "ese par mete a lo largo de cada brazo no se calcula", pieza=pid, caso=caso.id,
+                ctx.mirar("torsion_en_ramas", pid, f"{pid} has several branches and the torsion of the section goes through them "
+                          f"as a pair of forces (at {_num(round(x['s_mm'], 3))} mm, {caso.id}: "
+                          f"{_num(round(100 * x['torsion_ramas_mpa'] / x['sigma_eq_mpa']))}% of σ_eq); the bending that "
+                          "this pair causes along each arm is not calculated", pieza=pid, caso=caso.id,
                           s_mm=_r(x["s_mm"]))
-                ctx.no_cubre_mas("en una pieza de varias ramas (horquilla), la flexión que mete en cada brazo el par de "
-                                 "fuerzas con que pasa la torsión de la sección")
+                ctx.no_cubre_mas("in a part with several branches (a fork), the bending caused in each arm by the pair of "
+                                 "forces that carries the torsion of the section")
             vigas = [f for f in filas_caso if f["concentracion"] is None]
             MC.dudas(vigas, huecos)
             DT.dudas(vigas, detras, pz.normal, MA.admisible(pz.material, pz.normal, pz.normal, caso.factor)[0])
@@ -1496,20 +1499,20 @@ def _secciones(ctx: Contexto, casos: list, estaciones_json=None, menor: float | 
             s0 = min(sin_material)
             a, b = (x["nombre"] for x in t.extremos)
             ctx.mirar("tramo_fuera_del_material", pid,
-                      f"el punto de {b} está fuera de {pid} o el camino recto hasta él no va por ella: el tramo desde "
-                      f"{a} sale del material a s = {_num(round(s0, 3))} mm (sección de "
-                      f"{_num(round(sin_material[s0], 4))} mm², menos de {_num(AREA_MIN_MM2)} mm², una línea de "
-                      f"extrusión; {len(sin_material)} estaciones así): esas estaciones no se calculan", pieza=pid,
+                      f"the point of {b} is outside {pid} or the straight path to it does not go through the part: the stretch "
+                      f"from {a} leaves the material at s = {_num(round(s0, 3))} mm (section of "
+                      f"{_num(round(sin_material[s0], 4))} mm², less than {_num(AREA_MIN_MM2)} mm², one extrusion "
+                      f"line; stations like this: {len(sin_material)}): those stations are not calculated", pieza=pid,
                       desde=a, hasta=b,
                       s_mm=_r(s0), area_mm2=_r(sin_material[s0]), estaciones=len(sin_material))
-            ctx.sin_calcular(pid, s0, max(sin_material), "el camino recto entre sus cargas se sale del material")
+            ctx.sin_calcular(pid, s0, max(sin_material), "the straight path between its loads leaves the material")
         if sujecion["casos"]:
             (f, cf), (m, cm) = sujecion["fuerza"], sujecion["momento"]
             ctx.mirar("pieza_sin_sujecion", pid,
-                      f"{pid} es la base del conjunto y el conjunto no declara dónde se sujeta al mundo: lo que le llega "
-                      f"por sus {len(t.cargas_s)} puntos de carga sale por esa sujeción ({_num(round(f, 3))} N ({cf}) y "
-                      f"{_num(round(m, 4))} N·m ({cm}) de resultante en el peor caso, tomada en su centro de masas), así "
-                      f"que sus secciones no se comprueban en {', '.join(sujecion['casos'])}", pieza=pid,
+                      f"{pid} is the base of the assembly and the assembly does not declare where it is held to the world: what "
+                      f"reaches it through its {len(t.cargas_s)} load points leaves through there (a resultant of "
+                      f"{_num(round(f, 3))} N ({cf}) and {_num(round(m, 4))} N·m ({cm}) in the worst case, taken at its center "
+                      f"of mass), so its sections are not checked in {', '.join(sujecion['casos'])}", pieza=pid,
                       fuerza_n=_r(f), caso_fuerza=cf, momento_nm=_r(m), caso_momento=cm, casos=sujecion["casos"])
             ctx.no_cubre_mas(_no_cubre_base(pid))
         n_piezas += 1 if mirada else 0
@@ -1843,9 +1846,9 @@ def _descartar(ctx: Contexto, t: Tramo, geo: list) -> tuple:
         total = sum(r.maciza.area for r in ramas)
         perdido = sum(ramas[i].maciza.area for i, x in enumerate(ok) if not x)
         if total > 0 and perdido > DESCARTE_A_MIRAR * total:
-            ctx.mirar("rama_sin_camino", t.pieza, f"{t.pieza} tiene material que no une sus puntos de carga (un cabo o "
-                      f"una aleta: {_num(round(100 * perdido / total))} % del área a {_num(round(s, 3))} mm de su primer "
-                      "punto de carga): no se cuenta en sus secciones; si lleva carga por otro camino, no se ve",
+            ctx.mirar("rama_sin_camino", t.pieza, f"{t.pieza} has material that does not join its load points (a stub or "
+                      f"a fin: {_num(round(100 * perdido / total))}% of the area at {_num(round(s, 3))} mm from its first "
+                      "load point): it is not counted in its sections; if it carries load another way, that is not seen",
                       pieza=t.pieza, s_mm=_r(s), fraccion=_r(perdido / total))
         out.append(Estacion(s, ramas, quedan, fuera))
     _horquillas(t, out)
@@ -1865,7 +1868,7 @@ def _sin_tramo(ctx: Contexto, casos: list, pid: str) -> dict:
         P = CI.Postura(L.cuerpos, caso.postura)
         # lo que de verdad pasa por su corte en el caso: en bloqueo, con el par de bloqueo (encargo D5b, H4)
         cargas = _cargas_de_pieza(ctx, caso, pid, P, _cortes_que_pasan(caso))
-        cortes = [k for k in cargas if k.punto_de_tramo and k.nombre.startswith("corte ")]
+        cortes = [k for k in cargas if k.punto_de_tramo and k.masa is None]
         if not _equilibrio(cargas, centro):
             solo_peso = False
         for k in cortes:
@@ -1883,25 +1886,24 @@ def _sin_tramo(ctx: Contexto, casos: list, pid: str) -> dict:
     fila = {"pieza": pid, "caso": None, "estado": "sin_tramo", "coeficiente": None, "peso_n": _r(peso),
             "fuerza_n": _r(f_max[0]), "momento_nm": _r(m_max[0])}
     if solo_peso:
-        fila["texto"] = ("un solo punto de carga y su corte solo lleva el peso de la pieza (con sus tornillos y "
-                         "cargas) en todos los casos: no hay tramo que comprobar")
+        fila["texto"] = SOLO_SU_PESO
         return fila
-    par = "" if bloqueo is None else (f"; en {bloqueo['caso']} pasa además por ella el par de bloqueo: "
-                                      f"{_num(round(bloqueo['delta_nm'], 3))} N·m más que sosteniendo (el actuador da "
+    par = "" if bloqueo is None else (f"; in {bloqueo['caso']} the stall torque also goes through it: "
+                                      f"{_num(round(bloqueo['delta_nm'], 3))} N·m more than when holding (the actuator gives "
                                       f"{_num(round(bloqueo['par_bloqueo_nm'], 3))} N·m)")
-    pasa = (f"{_num(round(f_max[0], 3))} N ({f_max[1]}) y {_num(round(m_max[0], 4))} N·m ({m_max[1]}) por su corte en "
-            f"el peor caso{par}")
+    pasa = (f"{_num(round(f_max[0], 3))} N ({f_max[1]}) and {_num(round(m_max[0], 4))} N·m ({m_max[1]}) through its cut in "
+            f"the worst case{par}")
     if pid == L.c.get("base"):
-        texto = (f"{pid} es la base del conjunto y tiene un solo punto de carga, por el que pasa más que su peso "
-                 f"({pasa}): el conjunto no declara dónde se sujeta al mundo y sus secciones no se comprueban")
+        texto = (f"{pid} is the base of the assembly and has a single load point, through which more than its weight goes "
+                 f"({pasa}): the assembly does not declare where it is held to the world and its sections are not checked")
         ctx.no_cubre_mas(_no_cubre_base(pid))
     else:
-        texto = (f"{pid} tiene un solo punto de carga y por él pasa más que su peso ({pasa}): no hay un segundo punto "
-                 "donde aplicarlo (lo que la sujeta o la frena, como el tope que traba la junta, no está en el "
-                 "conjunto) y sus secciones no se comprueban")
-        ctx.no_cubre_mas("las piezas con un solo punto de carga por el que pasa más que su peso (el par de bloqueo "
-                         "camino de la base, o la pieza del extremo que empuja trabada): no hay segundo punto donde "
-                         "aplicarlo y sus secciones no se comprueban")
+        texto = (f"{pid} has a single load point and more than its weight goes through it ({pasa}): there is no second point "
+                 "where it can be applied (what holds it or stops it, like the stop that jams the joint, is not in the "
+                 "assembly) and its sections are not checked")
+        ctx.no_cubre_mas("the parts with a single load point through which more than their weight goes (the stall torque "
+                         "on its way to the base, or the end part that pushes while jammed): there is no second point "
+                         "where it can be applied and their sections are not checked")
     ctx.mirar("pieza_sin_sujecion", pid, texto, pieza=pid, fuerza_n=_r(f_max[0]), caso_fuerza=f_max[1],
               momento_nm=_r(m_max[0]), caso_momento=m_max[1], **({} if bloqueo is None else bloqueo))
     fila["texto"] = texto
@@ -1909,8 +1911,8 @@ def _sin_tramo(ctx: Contexto, casos: list, pid: str) -> dict:
 
 
 def _no_cubre_base(pid: str) -> str:
-    return (f"la base del conjunto ({pid}): el conjunto no declara dónde se sujeta al mundo, así que no se sabe por "
-            "dónde sale lo que le llega y sus secciones no se comprueban")
+    return (f"the base of the assembly ({pid}): the assembly does not declare where it is held to the world, so it is not "
+            "known where what reaches it leaves and its sections are not checked")
 
 
 def _tornillos_de(ctx: Contexto, t: Tramo) -> list:
@@ -1969,21 +1971,21 @@ def _menor(datos: dict) -> tuple:
 
 def _donde(tipo: str, f: dict) -> str:
     if tipo == "union":
-        lugar = f" en {f['pieza']}" if f.get("pieza") else ""
-        return f"la unión {f['union']} ({f['modo']}{lugar}, {f['caso']})"
-    return f"{f['pieza']} a {_num(f['s_mm'])} mm de su primer punto de carga ({f['caso']})"
+        lugar = f" in {f['pieza']}" if f.get("pieza") else ""
+        return f"connection {f['union']} ({f['modo']}{lugar}, {f['caso']})"
+    return f"{f['pieza']} at {_num(f['s_mm'])} mm from its first load point ({f['caso']})"
 
 
 def _por_pieza(ctx: Contexto, filas: list) -> dict:
     """De qué piezas se han calculado secciones (alguna fila `calculada`) y, de las demás, por qué no (encargo D5b,
     H16): el mensaje lo dice para que «coeficiente mínimo» no se lea como si se hubiera mirado toda la pieza."""
     motivos = {
-        "sin_ajustes": "su recibo de impresión no trae los ajustes (impresion_sin_ajustes)",
-        "fuera_del_material": "el tramo hasta una carga sale de la pieza (tramo_fuera_del_material)",
-        "sin_estaciones": "ninguna estación entre sus puntos de carga tiene material (pieza_sin_estaciones)",
-        "sin_calcular": "todo lo que se le ha podido calcular es una cota que no llega al mínimo (zonas_sin_calcular)",
-        "sin_sujecion": "es la base y el conjunto no declara dónde se sujeta (pieza_sin_sujecion)",
-        "sin_equilibrio": "sus cargas no se equilibran (pieza_sin_equilibrio)"}
+        "sin_ajustes": "its print receipt does not give the settings (impresion_sin_ajustes)",
+        "fuera_del_material": "the stretch to a load leaves the part (tramo_fuera_del_material)",
+        "sin_estaciones": "no station between its load points has material (pieza_sin_estaciones)",
+        "sin_calcular": "all that could be calculated for it is a bound that does not reach the minimum (zonas_sin_calcular)",
+        "sin_sujecion": "it is the base and the assembly does not declare where it is held (pieza_sin_sujecion)",
+        "sin_equilibrio": "its loads do not balance (pieza_sin_equilibrio)"}
     calculadas, sin = [], []
     for p in ctx.L.c["piezas"]:
         pid = p["id"]
@@ -1994,17 +1996,17 @@ def _por_pieza(ctx: Contexto, filas: list) -> dict:
         porque = []
         for f in suyas:
             if f["estado"] == "sin_tramo":
-                x = ("un solo punto de carga y solo lleva su peso: no hay tramo" if f["texto"].startswith("un solo")
-                     else "es la base, con un solo punto de carga, y el conjunto no declara dónde se sujeta "
+                x = ("a single load point and it only carries its weight: there is no stretch" if f["texto"] == SOLO_SU_PESO
+                     else "it is the base, with a single load point, and the assembly does not declare where it is held "
                           "(pieza_sin_sujecion)" if pid == ctx.L.c.get("base")
-                     else "un solo punto de carga por el que pasa más que su peso (pieza_sin_sujecion)")
+                     else "a single load point through which more than its weight goes (pieza_sin_sujecion)")
             else:
                 x = motivos.get(f["estado"], f["estado"])
             if x not in porque:
                 porque.append(x)
         if not porque:
-            porque.append("ninguna estación queda para calcular: su material no se puede cortar de través o sus ramas no "
-                          "unen sus cargas (zonas_sin_calcular)")
+            porque.append("no station is left to calculate: its material cannot be cut straight across or its branches do not "
+                          "join its loads (zonas_sin_calcular)")
         sin.append({"pieza": pid, "motivo": "; ".join(porque)})
     return {"calculadas": calculadas, "sin_calcular": sin}
 
@@ -2013,21 +2015,21 @@ def _piezas_en_mensaje(datos: dict) -> str:
     x = datos.get("secciones_por_pieza") or {"calculadas": [], "sin_calcular": []}
     n = len(x["calculadas"]) + len(x["sin_calcular"])
     if not x["sin_calcular"]:
-        return f"secciones calculadas en las {n} piezas"
-    return (f"secciones calculadas en {len(x['calculadas'])} de {n} piezas; sin calcular: "
+        return f"sections calculated in every part ({n})"
+    return (f"sections calculated in {len(x['calculadas'])} of {n} parts; not calculated: "
             f"{', '.join(s['pieza'] for s in x['sin_calcular'])}")
 
 
 def _zona_en_mensaje(z: dict) -> str:
     """Una zona sin calcular, para el mensaje: la pieza, de dónde a dónde, por qué y hasta dónde puede bajar."""
     if z["desde_mm"] is None:
-        donde = f"{z['pieza']} entera"
+        donde = f"the whole of {z['pieza']}"
     elif z["hasta_mm"] - z["desde_mm"] < 0.001:
-        donde = f"{z['pieza']} a {_num(round(z['desde_mm'], 3))} mm de su primer punto de carga"
+        donde = f"{z['pieza']} at {_num(round(z['desde_mm'], 3))} mm from its first load point"
     else:
-        donde = (f"{z['pieza']} de {_num(round(z['desde_mm'], 3))} a {_num(round(z['hasta_mm'], 3))} mm de su primer "
-                 "punto de carga")
-    cota = f" (podría bajar hasta {_num(round(z['cota'], 3))})" if z.get("cota") is not None else ""
+        donde = (f"{z['pieza']} from {_num(round(z['desde_mm'], 3))} to {_num(round(z['hasta_mm'], 3))} mm from its first "
+                 "load point")
+    cota = f" (it could go down to {_num(round(z['cota'], 3))})" if z.get("cota") is not None else ""
     return f"{donde}: {z['motivo']}{cota}"
 
 
@@ -2044,28 +2046,28 @@ def _codigo(ctx: Contexto, datos: dict, arreglos: dict) -> tuple:
         datos["coeficiente_min"], datos["donde"] = None, None
         peor = min(zonas, key=lambda z: math.inf if z.get("cota") is None else z["cota"])
         return "zona_sin_calcular", {
-            "zona": _zona_en_mensaje(peor) + (f"; y {len(zonas) - 1} más en `zonas_sin_calcular`" if len(zonas) > 1 else ""),
+            "zona": _zona_en_mensaje(peor) + (f"; and {len(zonas) - 1} more in `zonas_sin_calcular`" if len(zonas) > 1 else ""),
             "coeficiente": "—" if menor is None else _num(round(menor[0], 3)),
-            "donde": "ninguna fila calculada" if menor is None else datos["lo_calculado"]["donde"],
+            "donde": "no calculated row" if menor is None else datos["lo_calculado"]["donde"],
             "minimo": _num(minimo), "piezas": piezas}
     if menor is None:
         datos["coeficiente_min"], datos["donde"] = None, None
         a = ctx.a_mirar
-        return "aguanta_sin_contrastar", {"coeficiente": "—", "donde": "ninguna fila calculada",
+        return "aguanta_sin_contrastar", {"coeficiente": "—", "donde": "no calculated row",
                                           "minimo": _num(minimo), "n": len(a), "piezas": piezas,
-                                          "primero": a[0]["texto"] if a else "nada calculado"}
+                                          "primero": a[0]["texto"] if a else "nothing calculated"}
     coef, tipo, f = menor
     datos["coeficiente_min"] = coef
     datos["donde"] = _donde(tipo, f)
     if coef < minimo:
         if zonas:                                                # falla, y además hay algo que no se sabe (C13, H8)
             peor = min(zonas, key=lambda z: math.inf if z.get("cota") is None else z["cota"])
-            piezas += f"; y además no se sabe si aguanta {_zona_en_mensaje(peor)}" + \
-                (f", ni {len(zonas) - 1} más en `zonas_sin_calcular`" if len(zonas) > 1 else "")
+            piezas += f"; it is also not known whether this zone holds: {_zona_en_mensaje(peor)}" + \
+                (f"; nor whether {len(zonas) - 1} more in `zonas_sin_calcular` do" if len(zonas) > 1 else "")
         if tipo == "union":
             que = _que_union(ctx, f, minimo)
             return "union_no_aguanta", {"union": f["union"], "modo": f["modo"].replace("_", " ") + (
-                f" en {f['pieza']}" if f.get("pieza") else ""), "caso": f["caso"], "coeficiente": _num(round(coef, 3)),
+                f" in {f['pieza']}" if f.get("pieza") else ""), "caso": f["caso"], "coeficiente": _num(round(coef, 3)),
                 "minimo": _num(minimo), "que": que, "piezas": piezas}
         return "seccion_no_aguanta", {"pieza": f["pieza"], "donde": datos["donde"],
                                       "coeficiente": _num(round(coef, 3)), "minimo": _num(minimo), "que": arreglos[f["pieza"]],
@@ -2088,7 +2090,7 @@ def _que_union(ctx: Contexto, f: dict, minimo: float) -> str:
     try:
         return _que_union_cuenta(ctx, f, minimo)
     except ZeroDivisionError:
-        return f"menos carga en {f['union']} (con un dato a 0 en su fila no hay cuenta de qué la arreglaría)"
+        return f"less load on {f['union']} (with a value of 0 in its row, what would fix it cannot be worked out)"
 
 
 def _que_union_cuenta(ctx: Contexto, f: dict, minimo: float) -> str:
@@ -2096,16 +2098,16 @@ def _que_union_cuenta(ctx: Contexto, f: dict, minimo: float) -> str:
     if modo == "aplastamiento":
         t = _arriba(minimo * f["cortante_n"] / (d * f["admisible"]))
         coef = f["admisible"] / (f["cortante_n"] / (d * t))
-        return f"{f['pieza']} de {_num(round(t, 1))} mm de grueso en {f['union']} (hoy {_num(round(f['grosor_mm'], 3))} " \
-               f"mm): coeficiente {_num(round(coef, 3))}"
+        return f"{f['pieza']} {_num(round(t, 1))} mm thick at {f['union']} (now {_num(round(f['grosor_mm'], 3))} " \
+               f"mm): safety factor {_num(round(coef, 3))}"
     if modo == "distancia_al_borde":
         t = f["grosor_mm"]
         adm = f["adm_traccion_mpa"]
         e = _arriba(max(minimo * 1.5 * d, minimo * f["cortante_n"] * math.sqrt(3) / (2 * t * adm)))
         b = UN.borde(e, d, f["cortante_n"], t, adm)
         coef = min(b["coeficiente"], e / (1.5 * d))
-        return f"el eje de {f['union']} a {_num(round(e, 1))} mm del borde de {f['pieza']} (hoy " \
-               f"{_num(round(f['distancia_mm'], 3))} mm): coeficiente {_num(round(coef, 3))}"
+        return f"the axis of {f['union']} {_num(round(e, 1))} mm from the edge of {f['pieza']} (now " \
+               f"{_num(round(f['distancia_mm'], 3))} mm): safety factor {_num(round(coef, 3))}"
     if modo in ("cizalla_tornillo", "traccion_tornillo"):
         carga = f["cortante_n"] if modo == "cizalla_tornillo" else f["axil_n"]
         for dd in sorted(MA.PASO_METRICO):
@@ -2113,14 +2115,14 @@ def _que_union_cuenta(ctx: Contexto, f: dict, minimo: float) -> str:
                 continue
             g = UN.cizalla_tornillo(carga, dd) if modo == "cizalla_tornillo" else UN.traccion_tornillo(carga, dd)
             if g["coeficiente"] is not None and g["coeficiente"] >= minimo:
-                return f"tornillos M{_num(dd)} en {f['union']}: coeficiente {_num(round(g['coeficiente'], 3))}"
-        return f"más tornillos o más gruesos que M5 en {f['union']}: ninguna métrica de la tabla (hasta M5) llega"
+                return f"M{_num(dd)} screws at {f['union']}: safety factor {_num(round(g['coeficiente'], 3))}"
+        return f"more screws, or thicker than M5, at {f['union']}: no size in the table (up to M5) is enough"
     if modo == "arrancamiento":
         por_mm = f["admisible"] / f["largo_roscado_mm"]
         largo = _arriba(minimo * f["axil_n"] / por_mm)
-        return f"{_num(round(largo, 1))} mm de rosca en {f['pieza']} para {f['union']} (hoy " \
-               f"{_num(round(f['largo_roscado_mm'], 3))} mm): coeficiente {_num(round(por_mm * largo / f['axil_n'], 3))}"
-    return "menos carga en esa unión"
+        return f"{_num(round(largo, 1))} mm of thread in {f['pieza']} for {f['union']} (now " \
+               f"{_num(round(f['largo_roscado_mm'], 3))} mm): safety factor {_num(round(por_mm * largo / f['axil_n'], 3))}"
+    return "less load on that connection"
 
 
 def _factor_de(ctx: Contexto, caso_id: str) -> float:
@@ -2133,7 +2135,7 @@ def _que_seccion(ctx: Contexto, pid: str, props: dict, minimo: float, f: dict) -
     capas a lo largo del tramo (nz = 0), otro material; si no, cuánto tiene que bajar la tensión. Con el criterio σ–τ
     de la sección (adm_τ = Z*·factor/√3). Con coeficiente 0, nada que dividir (encargo D5b, H14)."""
     if not f["coeficiente"]:
-        return f"material en esa sección de {pid}: con lo que tiene no lleva nada de la carga"
+        return f"material in that section of {pid}: with what it has it carries none of the load"
     pz = ctx.piezas[pid]
     junto = ctx.junto.get(pid)
     solas = {c: (caso, [x for x in filas if x["concentracion"] is None]) for c, (caso, filas) in props.items()}
@@ -2176,8 +2178,8 @@ def _que_seccion(ctx: Contexto, pid: str, props: dict, minimo: float, f: dict) -
     def con(que, c):
         """Lo que se puede prometer con ese cambio."""
         if sin_ver is None:
-            return f"{que}: coeficiente {_num(round(c, 3))}"
-        return f"{que} lo que se calcula, con coeficiente {_num(round(c, 3))}; pero no se sabe de {_zona_en_mensaje(sin_ver)}"
+            return f"{que}: safety factor {_num(round(c, 3))}"
+        return f"{que}, for what is calculated: safety factor {_num(round(c, 3))}; but it is not known for {_zona_en_mensaje(sin_ver)}"
 
     def entera(x, caso):
         m = x["maciza"]
@@ -2189,24 +2191,24 @@ def _que_seccion(ctx: Contexto, pid: str, props: dict, minimo: float, f: dict) -
     if any(x["cascara"] for _, filas in solas.values() for x in filas):
         c = peor(entera)
         if c >= minimo:
-            return con(f"{pid} impresa con relleno 100 % (recalculada la sección entera)", c)
+            return con(f"{pid} printed with 100% infill (the whole section recalculated)", c)
     if any(x["nz"] > 1e-9 for _, filas in solas.values() for x in filas):
         c = peor(lambda x, caso: {"adm": pz.material.traccion(0.0) * caso.factor})
         if c >= minimo:
-            return con(f"{pid} impresa con las capas a lo largo del tramo (tumbada: la normal a las capas perpendicular a "
-                       "él)", c)
+            return con(f"{pid} printed with the layers along the stretch (lying down: the layer normal perpendicular to "
+                       "it)", c)
     for clave, m in ctx.materiales.items():
         if m is pz.material:
             continue
         c = peor(lambda x, caso, m=m: {"adm": m.traccion(x["nz"]) * caso.factor, "adm_tau": m.cortante_capas * caso.factor})
         if c >= minimo:
-            return con(f"{pid} en {m.clave}", c)
+            return con(f"{pid} in {m.clave}", c)
     if f["sigma_eq_mpa"] is None:
-        return (f"una piel que lleve la carga: con estos ajustes de impresión la sección de {pid} es toda relleno (área "
-                "resistente 0); más perímetros o capas macizas, o relleno 100 %")
-    return f"{_num(round(minimo / f['coeficiente'], 3))} veces menos tensión en esa sección (hoy σ = " \
-           f"{_num(round(f['sigma_mpa'], 3))} MPa y τ = {_num(round(f['tau_mpa'], 3))} MPa{_por_que_sube(f)}): ni el " \
-           "relleno 100 %, ni tumbarla, ni otro material de la tabla llegan solos"
+        return (f"a skin that carries the load: with these print settings the section of {pid} is all infill (load-bearing "
+                "area 0); more perimeters or solid layers, or 100% infill")
+    return f"{_num(round(minimo / f['coeficiente'], 3))} times less stress in that section (now σ = " \
+           f"{_num(round(f['sigma_mpa'], 3))} MPa and τ = {_num(round(f['tau_mpa'], 3))} MPa{_por_que_sube(f)}): on its " \
+           "own, neither 100% infill, nor printing it lying down, nor another material of the table is enough"
 
 
 def _por_que_sube(f: dict) -> str:
@@ -2214,18 +2216,18 @@ def _por_que_sube(f: dict) -> str:
     x = f.get("concentracion")
     if not x:
         return ""
-    que = {"agujero": "el agujero de {d} mm", "escalon": "el escalón de {h} mm con radio {r}",
-           "entalla": "la entalla de {h} mm con radio {r}",
-           "esquina_viva": "la esquina viva, mirada a {a} mm"}[x["tipo"]]
+    que = {"agujero": "the {d} mm hole", "escalon": "the {h} mm step with radius {r} mm",
+           "entalla": "the {h} mm notch with radius {r} mm",
+           "esquina_viva": "the sharp corner, taken at {a} mm"}[x["tipo"]]
     if x["redondo"] is False:
-        que = "el hueco de {d} mm de ancho"
+        que = "the {d} mm wide opening"
     n = {k: None if v is None else _num(round(v * (2 if k == "d" else 1), 2))
          for k, v in (("d", x["radio_mm"]), ("r", x["radio_mm"]), ("h", x["alto_mm"]), ("a", x["a_mm"]))}
     if x.get("entre_capas"):          # D-202: lo que la flexión a lo fino lleva de capa a capa junto a la esquina
-        return f", de capa a capa a media hondura junto a {que.format(**n)}"
+        return f", from layer to layer at mid-depth next to {que.format(**n)}"
     # sin k, la viga sola casi no tiene tensión en ese punto: la pone el hueco (lo que cuelga de un ojo, un cortante)
-    veces = "" if x["k"] is None else f"{_num(round(x['k'], 2))} veces la de la viga "
-    return f", {veces}por {que.format(**n)}"
+    veces = "" if x["k"] is None else f"{_num(round(x['k'], 2))} times that of the beam "
+    return f", {veces}because of {que.format(**n)}"
 
 
 def _la_peor_de_cada(filas: list, campo: str) -> list:

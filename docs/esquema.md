@@ -13,7 +13,7 @@ core; the «no desktop app» part was replaced by D-079). Marks: **done** (in `m
 
 ## 1. Goal
 
-Type «design this part for me» in the application, see it appear in 3D and see its tests, each one with its receipt.
+Type «design this part for me» in the application, see it appear in 3D and see its checks, each one with its receipt.
 
 ## 2. Modules
 
@@ -24,9 +24,9 @@ flowchart TB
   selector["<b>Component picker</b>"] -.-> pagina
   pagina -->|validated messages| lanzador["<b>Agent launcher</b> · app/electron/lanzador<br/>permissions, spend, stop"]
   lanzador -->|starts and watches| agente["<b>Agent</b> · separate program<br/>Claude Code + skill/"]
-  agente -->|asks for tests over MCP| nucleo["<b>Core</b> · core/<br/>talos-mcp, job queue, caps"]
+  agente -->|asks for checks over MCP| nucleo["<b>Core</b> · core/<br/>talos-mcp, job queue, caps"]
   terminal["<b>talos command</b> · terminal"] --> nucleo
-  nucleo --> pruebas["<b>Tests</b> · workers/<br/>se_imprime · medir · encaja · simula · aguanta"]
+  nucleo --> pruebas["<b>Checks</b> · workers/<br/>se_imprime · medir · encaja · simula · aguanta"]
   fichas[("<b>datasheets/</b><br/>bought components")] --> pruebas
   pruebas -->|receipts| disco[("<b>Project folder</b><br/>parts, assembly, receipts")]
   agente -->|writes parts| disco
@@ -49,7 +49,7 @@ Green: in `main`. Amber: done, on a branch. Grey: to do. The installer (on a bra
 | Launcher (`app/electron/lanzador`) | Starts, watches and stops agents; keeps track of the spend | Show anything; touch credentials |
 | Server (`talos-ventana`) | Reads the project and reports changes | Write in the project |
 | Core (`talos-nucleo`) | Queue, caps, receipts on disk | Interpret the `datos` of a receipt |
-| Tests (`workers`) | The rules and the thresholds | Know who called them |
+| Checks (`workers`) | The rules and the thresholds | Know who called them |
 | Contracts (`contracts/`) | Single definition of what passes between modules | Run anything |
 
 ## 3. Flow of a brief
@@ -73,7 +73,7 @@ sequenceDiagram
     A->>T: se_imprime, medir, encaja, simula, aguanta
     T->>D: receipt
     D-->>S: change
-    S-->>V: part and tests up to date
+    S-->>V: part and checks up to date
   end
   A-->>L: finished + spend
   L-->>V: summary
@@ -81,22 +81,22 @@ sequenceDiagram
 ```
 
 The screen does not wait for the agent: part and receipts arrive through the disk and the server, as today. If the launcher fails, what
-has already been tested stays in view.
+has already been checked stays in view.
 
 ## 4. What was measured today [C]
 
 | What | Measurement | Consequence |
 |---|---|---|
-| Adding a test to the chain | The list of the five is written by hand in **4 product files**: `recibos.rs` (twice), `veredictos.ts`, `informe_proyecto.py`, `recibos.schema.json` | D-090 |
-| Dependencies between tests | `simula` and `aguanta` use `encaja` internally; `aguanta`, also `simula`; `comun` depends on `laminado` | D-091 |
+| Adding a check to the chain | The list of the five is written by hand in **4 product files**: `recibos.rs` (twice), `veredictos.ts`, `informe_proyecto.py`, `recibos.schema.json` | D-090 |
+| Dependencies between checks | `simula` and `aguanta` use `encaja` internally; `aguanta`, also `simula`; `comun` depends on `laminado` | D-091 |
 | Tools for the agent | 8 of 10 taken (D-049) | D-092 |
 | CI of a PR | Up to #53, ~37 min when opening it and another ~37 when integrating it, also if it only touched documents. Since #53 it runs only what it touches: #52 (documents) took 32 s | D-094 (done) |
 | Application tests in the CI | Only types and unit. The browser and Electron ones **do not run there**: only on the machine of whoever is programming | D-094 |
 | Branches not integrated | `u9-instalador` goes in clean. `u5a-lanzador` clashes in 3 files (`electron/main.ts`, `preload.ts`, `pruebas/electron/ayuda.ts`). `f1-fuerza` clashes in another 3 (`PanelVisor.tsx`, `Simulaciones.tsx`, `controles.spec.ts`) | D-089 |
 
-## 5. How the coming tests affect it
+## 5. How the coming checks affect it
 
-| New test | Question it answers | Where it goes | What it needs first |
+| New check | Question it answers | Where it goes | What it needs first |
 |---|---|---|---|
 | **Stresses** (finite elements) | The same as `aguanta`, with another method | Inside `aguanta`, as a method to choose. No new command or tool | Comparing against formulas on known cases. Today it is a «demo» (D-083) |
 | **Power** (voltage, current, pins) | «Can this be plugged into this?», which nobody answers today | New command, `alimenta`. Takes slot 9 | Electrical data in the datasheet; defined by the picker sketch |
@@ -104,7 +104,7 @@ has already been tested stays in view.
 | **View** a zone | «Show me where it fails» | Slot 10 | Nothing |
 | **Receipt cross-check** (C11) | «Is this receipt really the one that came out?» | Done (D-140): in the core, before giving a receipt as input to another command. A new command that receives receipts only marks them in its declaration (`x-recibo-de`) | Nothing. It does not protect against whoever writes in the state folder |
 
-Cost in time: each new test lengthens the CI's `motor` job (~37 min on 19-12; its cap is now 75 min), and the month's
+Cost in time: each new check lengthens the CI's `motor` job (~37 min on 19-12; its cap is now 75 min), and the month's
 minutes are limited. That is why D-094 goes **before** the first one, and each new command says in its PR how many minutes it adds.
 
 ## 6. Order

@@ -10,22 +10,22 @@
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
     "ruta": { "type": "string" },
     "sha256": { "$ref": "#/$defs/sha256" },
-    "conjunto": { "description": "El JSON del fichero, tal cual (talos-conjunto/1).", "type": "object" },
+    "conjunto": { "description": "The file's JSON, unchanged (talos-conjunto/1).", "type": "object" },
     "piezas": {
-      "description": "En el orden de conjunto.piezas[].",
+      "description": "In the order of conjunto.piezas[].",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "solido", "malla"],
         "properties": {
-          "id": { "description": "conjunto.piezas[].id (null si no es texto).", "type": ["string", "null"] },
+          "id": { "description": "conjunto.piezas[].id (null if it is not text).", "type": ["string", "null"] },
           "solido": {
             "type": "object",
             "additionalProperties": false,
             "required": ["ruta", "tipo", "existe", "sha256", "bytes"],
             "properties": {
-              "ruta": { "description": "Tal como está escrita en el conjunto (null si no es texto).", "type": ["string", "null"] },
+              "ruta": { "description": "As written in the assembly (null if it is not text).", "type": ["string", "null"] },
               "tipo": { "enum": ["step", "stl", "desconocido"] },
               "existe": { "type": "boolean" },
               "sha256": { "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
@@ -40,7 +40,7 @@
       }
     },
     "fichas": {
-      "description": "Una entrada por cada ficha distinta de conjunto.componentes[], por su ruta tal como está escrita.",
+      "description": "One entry for each distinct datasheet in conjunto.componentes[], by its path as it is written.",
       "type": "object",
       "additionalProperties": {
         "oneOf": [
@@ -50,7 +50,7 @@
             "required": ["sha256", "ficha"],
             "properties": {
               "sha256": { "$ref": "#/$defs/sha256" },
-              "ficha": { "description": "El JSON de la ficha, tal cual." }
+              "ficha": { "description": "The datasheet's JSON, unchanged." }
             }
           },
           {
@@ -94,13 +94,13 @@
       "required": ["disponible", "id", "origen", "sistema", "triangulos", "bytes", "tolerancia_mm", "recibo"],
       "properties": {
         "disponible": { "const": true },
-        "id": { "description": "sha256 de la malla: se pide con GET /api/v1/mallas/{id}.", "$ref": "#/$defs/sha256" },
+        "id": { "description": "sha256 of the mesh: ask for it with GET /api/v1/mallas/{id}.", "$ref": "#/$defs/sha256" },
         "origen": { "enum": ["medir", "solido_stl"] },
         "sistema": { "const": "pieza" },
-        "triangulos": { "description": "El número de la cabecera del STL binario.", "type": "integer", "minimum": 0 },
+        "triangulos": { "description": "The number in the header of the binary STL.", "type": "integer", "minimum": 0 },
         "bytes": { "type": "integer", "minimum": 84 },
         "tolerancia_mm": { "type": ["number", "null"] },
-        "recibo": { "description": "Id (sha256 del fichero) del recibo de medir del que sale la malla; null con origen solido_stl.", "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] }
+        "recibo": { "description": "Id (sha256 of the file) of the medir receipt the mesh comes from; null with origen solido_stl.", "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] }
       },
       "if": { "properties": { "origen": { "const": "solido_stl" } } },
       "then": { "properties": { "tolerancia_mm": { "type": "null" }, "recibo": { "type": "null" } } },
@@ -113,7 +113,7 @@
       "properties": {
         "disponible": { "const": false },
         "motivo": {
-          "description": "ruta_no_valida no está en la lista de §4.3: lectura conservadora del servidor para una ruta de sólido o de malla que es absoluta, lleva «..» o sale por un enlace (DUDAS-servidor.md). demasiado_grande (§8.12): un recibo de medir de la pieza, igual de reciente o más que el que daría la malla, no cupo en el tope de la petición.",
+          "description": "ruta_no_valida is not in the list of §4.3: a conservative reading by the server for a solid or mesh path that is absolute, contains `..` or leaves through a link (DUDAS-servidor.md). demasiado_grande (§8.12): a medir receipt of the part, as recent as or more recent than the one that would give the mesh, did not fit in the request's limit.",
           "enum": ["solido_no_existe", "sin_estado", "sin_medir", "malla_borrada", "malla_distinta", "stl_no_binario",
                    "tipo_desconocido", "ruta_no_valida", "demasiado_grande"]
         },

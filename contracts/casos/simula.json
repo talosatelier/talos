@@ -1,11 +1,11 @@
 {
   "formato": "talos-casos/1",
   "orden": "simula",
-  "nota": "C4 (30-11-2026): la tabla corre contra la operación, por la terminal y por MCP. La petición base es la de la rodilla (test_parts/_simula.py, PETICION: conjunto, los dos STEP, la ficha del XL330 y las dos medidas de medir); cada caso cambia lo suyo. Los cinco casos que necesitan la masa del laminado (rodilla-sana, rodilla-brazo-largo, rodilla-justa, rodilla-a-menos-tension, todo-medido-sostiene) la sacan de un laminado de verdad con Bambu Studio: sin él quedan «NO CORRIDO» por la terminal y por MCP, y contra la operación corren con el laminado sintético. Las probetas declaradas en C0 (conjunto_rodilla*.py) eran las de encaja: las de simula se llaman simula_*.py.",
+  "nota": "C4 (30-11-2026): the table runs against the operation, through the terminal and through MCP. The base request is that of the knee (test_parts/_simula.py, PETICION: assembly, the two STEP files, the datasheet of the XL330 and the two measurements of medir); each case changes its own things. The five cases that need the mass from the slicing (rodilla-sana, rodilla-brazo-largo, rodilla-justa, rodilla-a-menos-tension, todo-medido-sostiene) take it from a real slicing with Bambu Studio: without it they are left “NO CORRIDO” through the terminal and through MCP, and against the operation they run with the synthetic slicing. The test parts declared in C0 (conjunto_rodilla*.py) were those of encaja: those of simula are called simula_*.py.",
   "casos": [
     {
       "id": "rodilla-sana",
-      "que_prueba": "La rodilla con su pie de 100 g a 42 mm: MuJoCo la carga, la masa es la suma y el servo sostiene con margen; a mirar porque la ficha del XL330 no está medida",
+      "que_prueba": "The knee with its 100 g foot at 42 mm: MuJoCo loads it, the mass is the sum and the servo holds with margin; to review because the datasheet of the XL330 is not measured",
       "probeta": "test_parts/simula_rodilla.py",
       "peticion": {},
       "espera": {
@@ -16,7 +16,7 @@
     },
     {
       "id": "todo-medido-sostiene",
-      "que_prueba": "Con una ficha de prueba con todo «medido» y la masa de cada tornillo declarada, sostiene y pasa",
+      "que_prueba": "With a test datasheet with everything “medido” and the mass of each screw declared, the motors hold the pose and it passes",
       "probeta": "test_parts/simula_rodilla_todo_medido.py",
       "peticion": {},
       "espera": {
@@ -27,7 +27,7 @@
     },
     {
       "id": "rodilla-brazo-largo",
-      "que_prueba": "Con la carga demasiado lejos el servo no sostiene, y el recibo dice cuánto falta",
+      "que_prueba": "With the load too far away the servo does not hold, and the receipt says how much is missing",
       "probeta": "test_parts/simula_rodilla_brazo_largo.py",
       "peticion": {},
       "espera": {
@@ -38,7 +38,7 @@
     },
     {
       "id": "rodilla-justa",
-      "que_prueba": "Sostiene con menos margen del pedido",
+      "que_prueba": "The motors hold the pose with less margin than asked for",
       "probeta": "test_parts/simula_rodilla_justa.py",
       "peticion": {},
       "espera": {
@@ -49,7 +49,7 @@
     },
     {
       "id": "rodilla-a-menos-tension",
-      "que_prueba": "El mismo conjunto a 3,7 V usa el par de esa tensión y deja de sostener",
+      "que_prueba": "The same assembly at 3.7 V uses the torque of that voltage and no longer holds",
       "probeta": "test_parts/simula_rodilla_justa.py",
       "peticion": {
         "tension_v": 3.7
@@ -62,7 +62,7 @@
     },
     {
       "id": "rodilla-pieza-sin-masa",
-      "que_prueba": "Una medida sin laminado no da masa: se rechaza, no se estima",
+      "que_prueba": "A measurement without slicing gives no mass: it is rejected, not estimated",
       "probeta": "test_parts/simula_rodilla_medida_sin_masa.py",
       "peticion": {},
       "espera": {
@@ -73,7 +73,7 @@
     },
     {
       "id": "rodilla-medida-ajena",
-      "que_prueba": "El recibo de `medir` de otro sólido",
+      "que_prueba": "The `medir` receipt of another solid",
       "probeta": "test_parts/simula_rodilla_medida_ajena.py",
       "peticion": {},
       "espera": {
@@ -84,7 +84,7 @@
     },
     {
       "id": "dos-piezas-sin-junta",
-      "que_prueba": "Un conjunto sin juntas",
+      "que_prueba": "An assembly without joints",
       "probeta": "test_parts/simula_dos_piezas.py",
       "peticion": {
         "solidos": [
@@ -105,7 +105,7 @@
     },
     {
       "id": "rodilla-sin-base",
-      "que_prueba": "Sin cuerpo fijo al mundo",
+      "que_prueba": "Without a body fixed to the world",
       "probeta": "test_parts/simula_rodilla_sin_base.py",
       "peticion": {},
       "espera": {
@@ -116,7 +116,7 @@
     },
     {
       "id": "rodilla-ficha-sin-par",
-      "que_prueba": "El actuador de la junta es una ficha sin par",
+      "que_prueba": "The actuator of the joint is a datasheet without torque",
       "probeta": "test_parts/simula_rodilla_ficha_sin_par.py",
       "peticion": {},
       "espera": {
@@ -127,7 +127,7 @@
     },
     {
       "id": "solido-sin-pasar",
-      "que_prueba": "El conjunto nombra un STEP que no llega en `solidos`",
+      "que_prueba": "The assembly names a STEP that does not come in `solidos`",
       "probeta": "test_parts/simula_rodilla_falta_solido.py",
       "peticion": {
         "solidos": [
@@ -142,7 +142,7 @@
     },
     {
       "id": "pata-en-cadena",
-      "que_prueba": "Dos juntas en serie con la rodilla doblada a cero: la cadera pide más con la rodilla estirada (0,1 kg · g · 0,072 m ≈ 0,0706 N·m frente a 0,12 N·m de bloqueo, 1,7×), y simula lo encuentra",
+      "que_prueba": "Two joints in series with the knee bent at zero: the hip needs more with the knee stretched (0.1 kg · g · 0.072 m ≈ 0.0706 N·m against 0.12 N·m of stall torque, 1.7×), and simula finds it",
       "probeta": "test_parts/simula_pata_cadena.py",
       "peticion": {
         "solidos": [
@@ -167,7 +167,7 @@
     },
     {
       "id": "pata-dos-servos",
-      "que_prueba": "La pata con el servo de la cadera al revés: la cadera, estirada y horizontal, pide g·Σ m·x de todo lo que cuelga (0,0886 N·m; la carga de 100 g a 84 mm, 0,08238) y la rodilla lo de la tibia (0,0413 N·m); el servo de prueba da 0,5 N·m y todo está medido: sostiene con 5,64×",
+      "que_prueba": "The leg with the hip servo the other way round: the hip, stretched and horizontal, needs g·Σ m·x of everything that hangs from it (0.0886 N·m; the 100 g load at 84 mm, 0.08238) and the knee that of the tibia (0.0413 N·m); the test servo gives 0.5 N·m and everything is measured: it holds with 5.64×",
       "probeta": "test_parts/simula_pata_dos_servos.py",
       "peticion": {
         "solidos": [
@@ -192,7 +192,7 @@
     },
     {
       "id": "margen-de-quien-pide",
-      "que_prueba": "La pata en cadena, que con el margen de serie (2×) queda justa con 1,7×, deja de estarlo con el margen de 1,5× que pone quien pide, también el paso (2,5°): el corto lo dice. Sigue a mirar por sus cuatro lados de servo sin uniones",
+      "que_prueba": "The chain leg, which with the default margin (2×) is just short with 1.7×, is no longer so with the 1.5× margin set by whoever asks, and the step as well (2.5°): the short receipt says so. It is still to review because of its four servo sides without connections",
       "probeta": "test_parts/simula_pata_cadena.py",
       "peticion": {
         "solidos": [
@@ -219,7 +219,7 @@
     },
     {
       "id": "medida-retocada",
-      "que_prueba": "El recibo de `medir` con la masa cambiada a mano no llega a simular (D-140)",
+      "que_prueba": "The `medir` receipt with its mass changed by hand does not get to be simulated (D-140)",
       "probeta": "test_parts/simula_pata_cadena.py",
       "peticion": {
         "solidos": [

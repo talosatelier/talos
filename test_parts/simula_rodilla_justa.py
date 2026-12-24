@@ -29,7 +29,7 @@ def _conjunto() -> dict:
 
 FICHA = {
     "nombre": "simula_rodilla_justa",
-    "que_prueba": "Sostiene a 5 V con menos margen del pedido; a 3,7 V no sostiene.",
+    "que_prueba": "Enough torque at 5 V with less margin than asked for; not enough at 3.7 V.",
     "cotas": dict(R.cotas(), pie_g=1100, pie_mm=42),
     "caso": "rodilla-justa",
 }

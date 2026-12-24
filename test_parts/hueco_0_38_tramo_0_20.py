@@ -26,7 +26,7 @@ ALTO = 3.0
 
 FICHA = {
     "nombre": "hueco_0_38_tramo_0_20",
-    "que_prueba": "Un hueco de 0,38 mm con un tramo de 0,20 mm de 3 mm de largo: manda el ancho mínimo, no el medio.",
+    "que_prueba": "A 0.38 mm gap with a 0.20 mm stretch 3 mm long: the minimum width counts, not the average.",
     "cotas": {"hueco_min_mm": ESTRECHO, "ancho_resto_mm": ANCHO, "largo_tramo_mm": TRAMO, "largo_hueco_mm": LARGO,
               "alto_mm": ALTO, "bloque_mm": [10.0, LARGO, ALTO]},
     "caso": "hueco-0-38-con-tramo-0-20",

@@ -19,9 +19,9 @@ else:
 
 FICHA = {
     "nombre": "conjunto_pata_dos_servos",
-    "que_prueba": "Una pata con dos servos en el muslo: el de la cadera con el cuerpo en el hijo "
-                  "(actuador_cuerpo_en: hijo) y el de la rodilla en el padre; sin choques al girar las dos juntas y "
-                  "el cuerpo del servo de la cadera gira con el muslo.",
+    "que_prueba": "A leg with two servos in the thigh: the hip one with its body on the child "
+                  "(actuador_cuerpo_en: hijo) and the knee one on the parent; no collisions when both joints turn, and "
+                  "the body of the hip servo turns with the thigh.",
     "cotas": {"entre_ejes_mm": P2.RODILLA_X, "carga_g": P2.CARGA_G, "carga_a_la_cadera_mm": P2.CARGA_X,
               "par_bloqueo_nm": P2.PAR_BLOQUEO_NM},
     "caso": "pata-dos-servos",

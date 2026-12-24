@@ -37,11 +37,11 @@ class Aceptar(C.ConCarpeta):
         rc, txt = C.orden("resumen", rec, "--base", self.t)
         self.assertEqual(rc, 0, txt)
         self.assertIn("soldadura a mano", txt)
-        self.assertIn("Aceptados vigentes (1", txt)
+        self.assertIn("Accepted and still valid (1", txt)
         rc, txt = C.orden("aceptados", "--aceptados", self.t / "a.json", "--recibo", rec, "--base", self.t)
         self.assertEqual(rc, 0, txt)
         self.assertIn(fid, txt)
-        self.assertIn("vigente", txt)
+        self.assertIn("still valid", txt)
         self.assertEqual(C.rutas_absolutas(json.loads((self.t / "a.json").read_text()), (str(self.t),)), [])
 
     def test_sin_aceptados_aceptar_y_resumen_usan_el_fichero_que_uso_mirar_relativo_a_la_base(self):
@@ -59,7 +59,7 @@ class Aceptar(C.ConCarpeta):
         rec = self.t / "s" / "gcode_fino.json"
         self.assertEqual(self.aceptar(fid, rec, "uno")[0], 0)
         rc, txt = self.aceptar(fid, rec, "dos")
-        self.assertTrue(txt.startswith("reaceptado (sustituye al de "), txt)
+        self.assertTrue(txt.startswith("accepted again (replaces the one of "), txt)
         self.assertEqual([e["motivo"] for e in json.loads((self.t / "a.json").read_text())["aceptados"]], ["dos"])
 
     def test_aceptado_caduca_si_cambia_la_malla_y_lo_dice(self):
@@ -71,8 +71,8 @@ class Aceptar(C.ConCarpeta):
         self.assertEqual(rc, 1, j["veredicto"])
         c = next(x for x in j["caducados"] if x["id"] == fid)
         self.assertEqual(c["por"], ["geometría"])
-        self.assertIn("orientación", " ".join(c["detalle"]))
-        self.assertIn("1 aceptados caducados", PU.resumen_texto(json.loads((self.t / "s" / "gcode_fino.json").read_text())))
+        self.assertIn("orientation", " ".join(c["detalle"]))
+        self.assertIn("Accepted but expired (they count again): 1", PU.resumen_texto(json.loads((self.t / "s" / "gcode_fino.json").read_text())))
 
     def test_aceptado_caduca_si_cambian_los_ajustes_de_laminado_con_la_misma_malla_y_el_mismo_proceso(self):
         import zipfile
@@ -107,7 +107,7 @@ class Aceptar(C.ConCarpeta):
         self.assertTrue(any("pared_min_lineas 3 → 4" in x for x in c["detalle"]), c)
         rc, txt = C.orden("resumen", self.t / "s" / "gcode_fino.json", "--base", self.t)
         self.assertIn("pared_min_lineas 3 → 4", txt)
-        self.assertIn("caducado por cambio de proceso", txt)
+        self.assertIn("expired because of a change in process", txt)
         # aceptación sin los valores de las reglas: mensaje genérico, caduca igual
         a = json.loads((self.t / "a.json").read_text())
         del a["aceptados"][0]["reglas"]
@@ -115,7 +115,7 @@ class Aceptar(C.ConCarpeta):
         rc, out, j = self.mirar(f, "--stl", s, "--umbral-lineas", "4")
         c = next(x for x in j["caducados"] if x["id"] == fid)
         self.assertEqual((rc, c["por"]), (1, ["proceso"]))
-        self.assertIn("sin detalle", " ".join(c["detalle"]))
+        self.assertIn("no detail", " ".join(c["detalle"]))
 
     def test_aceptado_caduca_si_se_edita_una_regla_en_proceso_json(self):
         f, s, fid = self.falla()
@@ -136,10 +136,10 @@ class Aceptar(C.ConCarpeta):
         for motivo in ("", "   "):
             rc, txt = self.aceptar(g, rec, motivo)
             self.assertEqual(rc, 2, txt)
-            self.assertIn("motivo", txt)
+            self.assertIn("reason", txt)
         rc, txt = self.aceptar("G-hu-0000000000", rec, "x")
         self.assertEqual(rc, 2)
-        self.assertIn("«G-hu-0000000000» no está", txt)
+        self.assertIn("“G-hu-0000000000” is not in the receipt", txt)
         self.assertFalse((self.t / "a.json").exists())
 
     def test_aceptados_rotos_o_a_medias_dan_rc_2_nunca_sin_aceptados(self):
@@ -152,7 +152,7 @@ class Aceptar(C.ConCarpeta):
                 (self.t / "a.json").write_text(roto)
                 rc, out, j = self.mirar(f, "--stl", s)
                 self.assertEqual(rc, 2)
-                self.assertIn("aceptados", j["veredicto"])
+                self.assertIn("file of accepted findings", j["veredicto"])
                 self.assertNotIn(str(self.t), out)
                 rc, txt = C.orden("resumen", self.t / "s" / "gcode_fino.json", "--aceptados", self.t / "a.json",
                                   "--base", self.t)
@@ -166,7 +166,7 @@ class Aceptar(C.ConCarpeta):
         self.assertEqual(rc, 2)
         rc, txt = self.aceptar("G-hu-0000000000", self.t / "s" / "gcode_fino.json", "x")
         self.assertEqual(rc, 2)
-        self.assertIn("huella", txt)
+        self.assertIn("fingerprint", txt)
 
     def test_aceptados_ensena_huellas_fecha_motivo_y_que_la_hace_caducar(self):
         f, s, fid = self.falla()
@@ -175,12 +175,12 @@ class Aceptar(C.ConCarpeta):
         e = json.loads((self.t / "a.json").read_text())["aceptados"][0]
         rc, txt = C.orden("aceptados", "--aceptados", self.t / "a.json", "--recibo", rec, "--base", self.t)
         self.assertEqual(rc, 0)
-        for x in (fid, "vigente", "soldadura de prueba", e["fecha"], *(e["huella"][k][:12] for k in
+        for x in (fid, "still valid", "soldadura de prueba", e["fecha"], *(e["huella"][k][:12] for k in
                                                                          ("geometria", "proceso", "ajustes"))):
             self.assertIn(x, txt)
-        self.assertIn("caduca si cambia la geometría u orientación de alguna parte, cualquier regla de proceso o "
-                      "cualquier ajuste de laminado", " ".join(txt.split()))
-        self.assertIn("aceptados en a.json", txt)
+        self.assertIn("expires if the geometry or orientation of any piece, any process rule or any slicing setting "
+                      "changes", " ".join(txt.split()))
+        self.assertIn("accepted in a.json", txt)
 
     def test_doce_aceptar_a_la_vez_guardan_doce(self):
         hs = [C.hueco(2 + c, 1.0 + 3 * k, 2.0 + 2 * k, ancho=0.2 + 0.01 * k) for k in range(9) for c in range(k % 3 + 1)]
@@ -214,8 +214,8 @@ class FamiliaYEmpeora(C.ConCarpeta):
         f2, _ = C.bloques_3mf(self.t, 0.35, capas=10, soldar_capas=(2, 8), nombre="m2")
         rc, out, j = self.mirar(f2, "--stl", s, salida="m2", json_=False)
         self.assertEqual(rc, 1, out[:600])
-        self.assertIn("1 nuevos en familia aceptada (no cubiertos)", out.splitlines()[0])
-        self.assertIn("NUEVOS en familia aceptada", out)
+        self.assertIn("new in an accepted family (not covered): 1", out.splitlines()[0])
+        self.assertIn("NEW in an accepted family", out)
 
     def test_grupo_aceptado_no_cubre_el_mismo_grupo_si_empeora(self):
         r = C.puerta(C.hueco(2, 5, 5, ancho=0.35, estado="soldado_parcial", soldado=0.5))
@@ -227,7 +227,7 @@ class FamiliaYEmpeora(C.ConCarpeta):
         self.assertEqual(peor["comprobaciones"]["huecos"]["grupos"][0]["id"], g["id"])
         P = peor["puerta"]
         self.assertEqual((P["codigo"], len(P["empeorados"])), (1, 1))
-        self.assertEqual(P["empeorados"][0]["empeora"], ["medida 0.5 → 1.5", "soldado_parcial → soldado"])
+        self.assertEqual(P["empeorados"][0]["empeora"], ["measurement 0.5 → 1.5", "partly fused → fused"])
         j = json.loads(PU.resumen_json(peor))
         self.assertEqual(j["n_empeorados"], 1)
         # dentro de la tolerancia (+0,02 mm) sigue cubierto
@@ -255,9 +255,9 @@ class Parcial(C.ConCarpeta):
         antes = hashlib.sha256((self.t / "a.json").read_bytes()).hexdigest()
         rc, out, _ = self.mirar(f, "--stl", sh, "--solo-stl", salida="parcial", json_=False)
         self.assertEqual(rc, 1, out[:900])
-        self.assertIn("PARCIAL", out.splitlines()[0])
-        self.assertNotIn("cambio de geometría", out)
-        self.assertIn("no evaluable (análisis parcial)", out)
+        self.assertIn("PARTIAL", out.splitlines()[0])
+        self.assertNotIn("change in geometry", out)
+        self.assertIn("not evaluable (partial analysis)", out)
         rec = json.loads((self.t / "parcial" / "gcode_fino.json").read_text())
         est = {g["aceptacion"]["estado"] for c in rec["comprobaciones"].values() for g in c["grupos"] if g.get("aceptacion")}
         self.assertEqual(est, {"no evaluable (análisis parcial)"})
@@ -267,5 +267,5 @@ class Parcial(C.ConCarpeta):
                           self.t / "a.json", "--base", self.t)
         self.assertEqual(rc, 0)
         self.assertIn(fid, txt)
-        self.assertIn("no evaluable (análisis parcial)", txt)
-        self.assertNotIn("caducado por", txt)
+        self.assertIn("not evaluable (partial analysis)", txt)
+        self.assertNotIn("expired because of", txt)

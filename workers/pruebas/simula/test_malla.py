@@ -54,10 +54,10 @@ class SimulaConMalla(C.ConCarpeta):
         rec, _, _ = self.correr(entradas, extra)
         self.assertEqual(("rechazado", "solido_ilegible"), (rec["veredicto"], rec["codigo"]), rec["mensaje"])
         self.assertIn(MUSLO_STL, rec["mensaje"])
-        self.assertIn("aguanta leen cada pieza en STEP", rec["mensaje"])
+        self.assertIn("aguanta read each part as a STEP", rec["mensaje"])
         self.assertIn("STL", rec["mensaje"])
-        self.assertIn("simula y aguanta leen cada pieza en STEP", rec["mensaje"])
-        self.assertNotIn("cortado", rec["mensaje"])
+        self.assertIn("simula and aguanta read each part as a STEP", rec["mensaje"])
+        self.assertNotIn("cut short", rec["mensaje"])
 
 
 class AguantaConMalla(AC.ConCarpeta):
@@ -70,4 +70,4 @@ class AguantaConMalla(AC.ConCarpeta):
         self.assertEqual("rechazado", rec["veredicto"], rec["mensaje"])
         self.assertEqual("solido_ilegible", rec["codigo"], rec["mensaje"])
         self.assertIn(MUSLO_STL, rec["mensaje"])
-        self.assertIn("aguanta leen cada pieza en STEP", rec["mensaje"])
+        self.assertIn("aguanta read each part as a STEP", rec["mensaje"])

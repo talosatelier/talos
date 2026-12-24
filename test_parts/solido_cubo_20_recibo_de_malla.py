@@ -21,7 +21,7 @@ GRAMOS = 9.5
 
 FICHA = {
     "nombre": "solido_cubo_20_recibo_de_malla",
-    "que_prueba": "El recibo de impresión de la malla del cubo, no de su STEP.",
+    "que_prueba": "The print receipt of the cube's mesh, not of its STEP.",
     "cotas": {"lado_mm": 20.0, "gramos_pieza": GRAMOS},
     "caso": "impresion-sin-malla",
 }

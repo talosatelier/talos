@@ -114,8 +114,8 @@ class Cadenas(ConPiezas):
         self.assertEqual((rec["veredicto"], rec["codigo"]), ("a_mirar", "sostiene_sin_contrastar"))
         sin = [x for x in rec["datos"]["a_mirar"] if x["tipo"] == "peor_postura_sin_demostrar"]
         self.assertEqual([x["junta"] for x in sin], ["cadera"])
-        self.assertIn("cosas sin contrastar", rec["mensaje"])
-        self.assertIn("la peor postura de cadera se ha buscado", rec["mensaje"])
+        self.assertIn("things not verified", rec["mensaje"])
+        self.assertIn("the worst pose of cadera was searched for", rec["mensaje"])
         # la rodilla con ±10°: su cota (g·(tibia·30 + 50·60)) deja 0,12/0,0355 ≈ 3,4×: demostrada, sin entrada
         self.assertNotIn("rodilla", [x["junta"] for x in sin])
 
@@ -222,7 +222,7 @@ class EjeFueraDelOrigen(ConPiezas):
         self.assertAlmostEqual(a["masa_max_g"], math.floor(libre / 40 * 10) / 10, delta=1e-9)
         self.assertAlmostEqual(a["distancia_max_mm"], math.floor(libre / 50 * 10) / 10, delta=1e-9)
         self.assertAlmostEqual(a["distancia_mm"], 40.0, delta=1e-9)
-        self.assertIn("comprobado", rec["mensaje"])
+        self.assertIn("checked", rec["mensaje"])
 
 
 if __name__ == "__main__":

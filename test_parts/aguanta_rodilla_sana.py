@@ -24,8 +24,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_sana",
-    "que_prueba": "La rodilla sana aguanta por cálculo: a mirar, con el material sin contrastar.",
-    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="tumbada y maciza"),
+    "que_prueba": "The sound knee holds by calculation: to review, because the material is not verified.",
+    "cotas": dict(R.cotas(PA.SANA), barra_ancho_mm=12.0, disco_d_mm=18.0, tibia="lying down and solid"),
     "caso": "rodilla-sana",
 }
 # sin Bambu Studio, las pruebas de workers/ completan la carpeta con estos ajustes sintéticos (PA.sin_bambu)

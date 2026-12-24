@@ -143,11 +143,11 @@ export function crearPega(o: OpcionesPega = {}): Pega {
   }
   /** Lo que la persona mandó, con cada foto y su comentario, como lo cuenta el lanzador. */
   const dijo = (a: AgentePega, texto: string, fotos: { tipo: string; datos: Uint8Array; comentario?: string }[] = []) => {
-    if (texto.trim() === '' && fotos.length === 0) throw new Fallo('mensaje_no_valido', 'el mensaje está vacío')
+    if (texto.trim() === '' && fotos.length === 0) throw new Fallo('mensaje_no_valido', 'the message is empty')
     if (fotos.length > 8) throw new Fallo('tope', 'Como mucho 8 fotos por mensaje.')
     const de = `fotos/2026-12-20-1433${a.fotos ? `-${Object.keys(a.fotos).length}` : ''}`
     const adjuntas = fotos.map((f, i) => {
-      if (!(f.datos instanceof Uint8Array)) throw new Fallo('mensaje_no_valido', 'foto: los datos no son bytes')
+      if (!(f.datos instanceof Uint8Array)) throw new Fallo('mensaje_no_valido', 'photo: `datos` is not bytes')
       if (f.datos.length > 5 * 1024 * 1024) throw new Fallo('tope', 'Cada foto, como mucho 5 MiB.')
       const ruta = `${de}/foto-${i + 1}.${f.tipo === 'image/png' ? 'png' : f.tipo === 'image/webp' ? 'webp' : 'jpg'}`
       ;(a.fotos ??= {})[ruta] = f.datos
@@ -224,7 +224,7 @@ export function crearPega(o: OpcionesPega = {}): Pega {
       case 'cuenta.uso': return o.cuentaUso ?? { limite: null, gasto_estimado_usd: 0, nota: 'El gasto es una estimación del programa, no la factura.' }
       case 'catalogo.listar':
         return { funciones: ['diseñar'], instrucciones_fijas: [], hooks: o.hooks ?? [], mcp: [], skills: o.habilidad === false ? [] : [{ id: 'talos:talos', nombre: 'talos', origen: 'TALOS', linea: 'Diseñar con recibos.' }] }
-      default: throw new Fallo('mensaje_no_valido', 'tipo de mensaje desconocido')
+      default: throw new Fallo('mensaje_no_valido', 'unknown message type')
     }
   }
 

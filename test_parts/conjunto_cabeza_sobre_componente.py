@@ -29,7 +29,7 @@ FICHA_PLACA = "fichas/controladora.json"
 AGUJEROS = ((18, 0), (-18, 0))
 ALTO_BASE, ALTO_PLACA = 8.0, 1.6
 PETICION = {"solidos": [BASE], "fichas": [FICHA_PLACA]}       # lo que cambia el caso de la petición de la rodilla
-NOTA = "SINTÉTICO de prueba (test_parts/conjunto_cabeza_sobre_componente.py): no es una placa de verdad ni una medida"
+NOTA = "SYNTHETIC, for testing (test_parts/conjunto_cabeza_sobre_componente.py): not a real board and not a measurement"
 
 
 def base():
@@ -44,7 +44,7 @@ def ficha_placa() -> dict:
         return {"valor": valor, "estado": "medido", "nota": NOTA}
     return {"formato": "talos-ficha/1", "nombre": "controladora (prueba)", "fabricante": "prueba", "tipo": "pasivo",
             "nota": NOTA,
-            "fuentes": [{"id": "hoja", "titulo": "Dato sintético de la probeta", "url": "https://example.com/hoja",
+            "fuentes": [{"id": "hoja", "titulo": "Synthetic value of the test part", "url": "https://example.com/hoja",
                          "leida": "2026-12-22"}],
             "masa_g": dato(5.0), "caja_mm": {"x": dato(44), "y": dato(24), "z": dato(ALTO_PLACA)},
             "formas": [{"tipo": "caja", "parte": "cuerpo", "min": [-22, -12, 0], "max": [22, 12, ALTO_PLACA],
@@ -69,7 +69,8 @@ def conjunto() -> dict:
 
 FICHA = {
     "nombre": "conjunto_cabeza_sobre_componente",
-    "que_prueba": "Dos tornillos con la cabeza sobre una placa comprada: su ficha no declara los agujeros, queda a mirar.",
+    "que_prueba": "Two screws with the head on a bought board: its datasheet does not declare the holes, so it is "
+                  "left to review.",
     "cotas": {"base_mm": [50, 30, 8], "controladora_mm": [44, 24, 1.6], "guia_d_mm": 1.6, "tornillos": "2 × M2x6"},
     "caso": "cabeza-sobre-un-componente",
 }

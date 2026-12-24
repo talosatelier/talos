@@ -96,7 +96,7 @@ contextBridge.exposeInMainWorld(
   Object.freeze({
     pedir: (p: unknown) => ipcRenderer.invoke('talos:agentes', p),
     alEvento: (f: unknown) => {
-      if (typeof f !== 'function') throw new TypeError('alEvento espera una función')
+      if (typeof f !== 'function') throw new TypeError('alEvento expects a function')
       const oyente = (_e: IpcRendererEvent, ev: unknown) => (f as (ev: unknown) => void)(ev)
       ipcRenderer.on('talos:agentes:evento', oyente)
       return () => {

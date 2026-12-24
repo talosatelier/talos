@@ -271,9 +271,9 @@ export function nombrePerfilAppImage(ruta: string): string {
  * Probado a mano en Ubuntu 24.04.5 (`kernel.apparmor_restrict_unprivileged_userns = 1`).
  */
 export function perfilApparmor(ruta: string): { nombre: string; texto: string } | { error: string } {
-  if (ruta === '') return { error: 'No se sabe la ruta del AppImage (falta APPIMAGE): --perfil-apparmor solo vale lanzando el fichero TALOS….AppImage.' }
-  if (!isAbsolute(ruta)) return { error: `La ruta del AppImage no es absoluta: ${ruta}` }
-  if (/[\u0000-\u001f\u007f]/.test(ruta)) return { error: 'La ruta del AppImage lleva caracteres de control (saltos de línea, tabuladores…): muévelo a una carpeta con un nombre normal.' }
+  if (ruta === '') return { error: 'The path of the AppImage is not known (APPIMAGE is missing): --perfil-apparmor only works when launching the file TALOS….AppImage.' }
+  if (!isAbsolute(ruta)) return { error: `The path of the AppImage is not absolute: ${ruta}` }
+  if (/[\u0000-\u001f\u007f]/.test(ruta)) return { error: 'The path of the AppImage has control characters (line breaks, tabs…): move it to a folder with a normal name.' }
   // Dentro de las comillas, AppArmor lee \ y " como escapes y * ? [ ] { } ^ como comodines: van escapados.
   const enPerfil = ruta.replace(/[\\"*?[\]{}^]/g, (c) => `\\${c}`)
   const nombre = nombrePerfilAppImage(ruta)
@@ -281,7 +281,7 @@ export function perfilApparmor(ruta: string): { nombre: string; texto: string } 
     'abi <abi/4.0>,',
     'include <tunables/global>',
     '',
-    '# De TALOS: deja al AppImage de esta ruta usar el aislamiento de Chromium.',
+    '# From TALOS: lets the AppImage at this path use the Chromium sandbox.',
     `profile ${nombre} "${enPerfil}" flags=(unconfined) {`,
     '  userns,',
     '}',

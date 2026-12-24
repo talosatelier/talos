@@ -26,7 +26,7 @@ def escribir(carpeta: Path, nombre: str, datos: bytes) -> Path:
         os.replace(parcial, ruta)
     except OSError as e:
         parcial.unlink(missing_ok=True)
-        raise _malla.ErrorProbeta(f"no se puede escribir {nombre} en {carpeta}: {e.strerror or e}") from e
+        raise _malla.ErrorProbeta(f"cannot write {nombre} in {carpeta}: {e.strerror or e}") from e
     return ruta
 
 
@@ -37,10 +37,10 @@ def reglas(cambios: dict) -> bytes:
     lista = [r for r in PR.generar({}) if r["regla"] not in PR.DEL_3MF]
     faltan = sorted(set(cambios) - {r["regla"] for r in lista})
     if faltan:
-        raise _malla.ErrorProbeta(f"reglas que no existen: {', '.join(faltan)}")
+        raise _malla.ErrorProbeta(f"rules that do not exist: {', '.join(faltan)}")
     for r in lista:
         if r["regla"] in cambios:
             r["valor"] = cambios[r["regla"]]
-            r["origen"] = f"probeta: {r['regla']} cambiada a {cambios[r['regla']]!r}"
+            r["origen"] = f"test part: {r['regla']} changed to {cambios[r['regla']]!r}"
             r["estado"] = "sin_verificar"
     return (json.dumps({"formato": PR.FORMATO, "reglas": lista}, indent=1, ensure_ascii=False) + "\n").encode("utf-8")

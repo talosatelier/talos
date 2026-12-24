@@ -51,7 +51,7 @@ export function porFecha(lista: ReciboResumen[]): ReciboResumen[] {
 }
 
 export function elegirPrincipal(lista: ReciboResumen[]): { principal: ReciboResumen; masNuevoSinContrastar: ReciboResumen | null } {
-  if (lista.length === 0) throw new Error('grupo vacío')
+  if (lista.length === 0) throw new Error('empty group')
   const ordenados = porFecha(lista)
   const alDia = ordenados.filter(alDiaConfirmado)
   const publicado = alDia.find((r) => r.cotejo === 'publicado')

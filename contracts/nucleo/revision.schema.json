@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-revision/1",
-  "title": "Lo que devuelve «talos revisar --json»: qué está puesto en el equipo, qué falta y qué pruebas pueden correr",
-  "description": "Solo mira (D-147). Sale con 0 si las cinco pruebas pueden correr y con 1 si alguna no. Los textos son para enseñarlos tal cual a la persona.",
+  "title": "What `talos revisar --json` returns: what is installed on the computer, what is missing and which checks can run",
+  "description": "It only looks (D-147). It exits with 0 if the five checks can run and with 1 if any cannot. The texts are meant to be shown to the person as they are.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "version", "commit", "carpeta_datos", "todo", "cosas", "ordenes"],
   "properties": {
     "formato": { "const": "talos-revision/1" },
-    "version": { "type": ["string", "null"], "description": "La del paquete que pregunta o, si el programa va suelto, la de lo preparado; null si no hay ni lo uno ni lo otro." },
+    "version": { "type": ["string", "null"], "description": "That of the package that asks or, if the program is standalone, that of what is set up; null if there is neither." },
     "commit": { "type": ["string", "null"] },
-    "carpeta_datos": { "type": ["string", "null"], "description": "Donde «talos preparar» pone lo suyo; null si no se puede saber (sin HOME)." },
-    "todo": { "type": "boolean", "description": "Las cinco pruebas pueden correr." },
+    "carpeta_datos": { "type": ["string", "null"], "description": "Where `talos preparar` puts its files; null if it cannot be known (no HOME)." },
+    "todo": { "type": "boolean", "description": "The five checks can run." },
     "cosas": {
       "type": "array",
       "items": {
@@ -19,13 +19,13 @@
         "additionalProperties": false,
         "required": ["id", "nombre", "como", "para_las_pruebas", "texto", "que_hacer", "direccion"],
         "properties": {
-          "id": { "enum": ["preparado", "programas", "tope_memoria", "estado", "laminador", "orcaslicer", "claude", "bwrap"], "description": "`programas` solo sale con todo preparado." },
+          "id": { "enum": ["preparado", "programas", "tope_memoria", "estado", "laminador", "orcaslicer", "claude", "bwrap"], "description": "`programas` only comes out with everything set up." },
           "nombre": { "type": "string" },
           "como": { "enum": ["bien", "falta", "mal"] },
-          "para_las_pruebas": { "type": "boolean", "description": "false: es para otra cosa, y sin ello las pruebas corren." },
+          "para_las_pruebas": { "type": "boolean", "description": "false: it is for something else, and the checks run without it." },
           "texto": { "type": "string" },
           "que_hacer": { "type": ["string", "null"] },
-          "direccion": { "type": ["string", "null"], "description": "De dónde se baja un programa aparte que TALOS no trae ni descarga; null si no hay que bajarlo o es un paquete del sistema." }
+          "direccion": { "type": ["string", "null"], "description": "Where to download a separate program that TALOS neither ships nor downloads; null if there is nothing to download or it is a system package." }
         }
       }
     },
@@ -41,7 +41,7 @@
           "orden": { "enum": ["se_imprime", "medir", "encaja", "simula", "aguanta"] },
           "para": { "type": "string" },
           "se_puede": { "type": "boolean" },
-          "falta": { "type": "array", "items": { "type": "string" }, "description": "Los `id` de lo que le falta." }
+          "falta": { "type": "array", "items": { "type": "string" }, "description": "The `id` of each thing it is missing." }
         }
       }
     }

@@ -151,8 +151,8 @@ def conjunto(h: Horquilla = SERIE) -> dict:
     return {
         "formato": "talos-conjunto/1",
         "nombre": "rodilla_horquilla",
-        "nota": "La rodilla en horquilla del encargo D1 (test_parts/_rodilla_horquilla.py): muslo en U que abraza el "
-                "extremo del servo, tibia en horquilla sobre el plato y la rueda loca.",
+        "nota": "The fork knee of brief D1 (test_parts/_rodilla_horquilla.py): a U-shaped thigh that wraps around the end "
+                "of the servo, and a fork-shaped tibia over the output plate and the idler.",
         "base": "muslo",
         "gravedad": [0, 1, 0],
         "piezas": [{"id": "muslo", "solido": R.MUSLO, "colocacion": copy.deepcopy(col["muslo"])},
@@ -161,11 +161,11 @@ def conjunto(h: Horquilla = SERIE) -> dict:
         "uniones": uniones,
         "juntas": [{"id": "rodilla", "tipo": "giro", "padre": "muslo", "hijo": "tibia",
                     "eje": {"punto_mm": [0, 0, 0], "direccion": [0, 0, 1]}, "limites_grados": [-90, 90],
-                    "actuador": "servo_rodilla", "origen": "El eje de salida del servo (ficha); ±90° como la rodilla "
-                                                          "de test_parts/_rodilla.py."}],
+                    "actuador": "servo_rodilla", "origen": "The servo's output axis (datasheet); ±90° like the knee "
+                                                          "of test_parts/_rodilla.py."}],
         "holguras": [{"nombre": "muslo_tibia", "entre": ["muslo", "tibia"], "minimo_mm": 0.5, "origen": "regla_de_ale",
-                      "detalle_origen": "FDM: 0,5 mm entre piezas que se mueven una junto a otra, hasta calibrar con "
-                                        "probeta"}],
+                      "detalle_origen": "FDM: 0.5 mm between parts that move next to each other, until calibrated with a "
+                                        "test part"}],
         "montaje": [
             {"paso": "servo_al_muslo", "mueve": ["servo_rodilla"], "direccion": [0, -1, 0], "recorrido_mm": 30},
             {"paso": "tornillos_delanteros_del_muslo", "mueve": ["muslo_frente_3", "muslo_frente_4"],

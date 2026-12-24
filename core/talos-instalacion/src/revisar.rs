@@ -23,11 +23,15 @@ pub const CLAUDE_URL: &str = "https://code.claude.com/docs/en/setup";
 /// Las órdenes y lo que necesita cada una (id de `Cosa`). Todas, además, lo de `COMUN`.
 const COMUN: [&str; 4] = ["preparado", "programas", "tope_memoria", "estado"];
 const ORDENES: [(&str, &str, &[&str]); 5] = [
-    ("se_imprime", "ver si una pieza se imprime", &["laminador"]),
-    ("medir", "medir una pieza", &[]),
-    ("encaja", "ver si el conjunto encaja y se monta", &[]),
-    ("simula", "ver si se sostiene", &[]),
-    ("aguanta", "ver si aguanta", &[]),
+    ("se_imprime", "see whether a part prints", &["laminador"]),
+    ("medir", "measure a part", &[]),
+    (
+        "encaja",
+        "see whether the assembly fits and can be put together",
+        &[],
+    ),
+    ("simula", "see whether it stays up", &[]),
+    ("aguanta", "see whether it holds", &[]),
 ];
 
 /// De qué paquete de Ubuntu y Debian sale cada biblioteca que piden las ruedas y no traen dentro.
@@ -99,13 +103,14 @@ fn cosa(id: &'static str, nombre: &'static str, r: Result<String, (Como, String,
 }
 
 type Mirado = Result<String, (Como, String, String)>;
-const PREPARA: &str = "Ejecuta «talos preparar» (dice antes cuánto baja y cuánto ocupa).";
+const PREPARA: &str =
+    "Run `talos preparar` (it first says how much it downloads and how much space it takes).";
 
 fn preparado(datos: Option<&Datos>, paquete: Option<&Paquete>, i: Option<&Instalado>) -> Mirado {
     let (Some(datos), Some(i)) = (datos, i) else {
         return Err((
             Como::Falta,
-            "El Python de TALOS con sus bibliotecas no está puesto en este equipo.".into(),
+            "The TALOS Python with its libraries is not installed on this computer.".into(),
             PREPARA.into(),
         ));
     };
@@ -113,27 +118,28 @@ fn preparado(datos: Option<&Datos>, paquete: Option<&Paquete>, i: Option<&Instal
         return Err((
             Como::Mal,
             format!(
-                "Lo preparado es de otro TALOS ({} {}) y este es {} {}: hasta ponerlo al día no corre ninguna prueba.",
+                "What is set up is from another TALOS ({} {}) and this one is {} {}: no check runs until it is \
+                 brought up to date.",
                 i.version,
                 corto(&i.commit),
                 p.ficha.version,
                 corto(&p.ficha.commit)
             ),
-            "Ejecuta «talos preparar» con este TALOS: solo baja lo que haya cambiado.".into(),
+            "Run `talos preparar` with this TALOS: it only downloads what has changed.".into(),
         ));
     }
     if !es_ejecutable(&datos.interprete(&i.entorno)) || !datos.ejecutores().is_file() {
         return Err((
             Como::Mal,
             format!(
-                "A la carpeta {} le falta parte de lo que puso «talos preparar».",
+                "The folder {} is missing part of what `talos preparar` put there.",
                 datos.raiz.display()
             ),
-            "Ejecuta «talos quitar» y después «talos preparar».".into(),
+            "Run `talos quitar` and then `talos preparar`.".into(),
         ));
     }
     Ok(format!(
-        "Python de TALOS y programas {} {} en {}.",
+        "TALOS Python and programs {} {} in {}.",
         i.version,
         corto(&i.commit),
         datos.raiz.display()
@@ -156,21 +162,21 @@ fn preguntar(datos: &Datos, i: &Instalado, bambu: Option<&str>) -> Result<Value,
 }
 
 fn programas(datos: &Datos, i: &Instalado, dicho: &Result<Value, String>) -> Mirado {
-    let rehacer = "Ejecuta «talos quitar» y después «talos preparar».";
+    let rehacer = "Run `talos quitar` and then `talos preparar`.";
     let cambiados = match Paquete::leer(&datos.programa(&i.paquete)) {
         Ok(Some(p)) => p.cambiados(),
         _ => vec!["paquete.json".into()],
     };
     if !cambiados.is_empty() {
         let mas = if cambiados.len() > 3 {
-            format!(" y {} más", cambiados.len() - 3)
+            format!(" and {} more", cambiados.len() - 3)
         } else {
             String::new()
         };
         return Err((
             Como::Mal,
             format!(
-                "Hay ficheros de TALOS que faltan o han cambiado: {}{mas}.",
+                "Some TALOS files are missing or have changed: {}{mas}.",
                 cambiados[..cambiados.len().min(3)].join(", ")
             ),
             rehacer.into(),
@@ -181,7 +187,7 @@ fn programas(datos: &Datos, i: &Instalado, dicho: &Result<Value, String>) -> Mir
         Err(e) => {
             return Err((
                 Como::Mal,
-                format!("El Python de TALOS no arranca: {e}"),
+                format!("The TALOS Python does not start: {e}"),
                 rehacer.into(),
             ))
         }
@@ -190,37 +196,39 @@ fn programas(datos: &Datos, i: &Instalado, dicho: &Result<Value, String>) -> Mir
         .as_object()
         .and_then(|o| o.iter().find_map(|(n, e)| Some((n, e.as_str()?))));
     let Some((orden, error)) = error else {
-        return Ok("Los programas están enteros y las cinco pruebas cargan.".into());
+        return Ok("The programs are complete and the five checks load.".into());
     };
     // «libGL.so.1: cannot open shared object file: No such file or directory»
     if let Some((b, _)) = error.split_once(": cannot open shared object") {
         let b = b.rsplit(' ').next().unwrap_or(b);
         let que = match BIBLIOTECAS.iter().find(|(l, _)| *l == b) {
             Some((_, p)) => {
-                format!("Instálala: sudo apt install {p} (pide administrador; en otro Linux el paquete se llama distinto).")
+                format!("Install it: sudo apt install {p} (asks for administrator rights; on another Linux the \
+                         package has a different name).")
             }
-            None => format!("Instala el paquete de tu Linux que trae {b}."),
+            None => format!("Install your Linux's package that provides {b}."),
         };
         return Err((
             Como::Falta,
-            format!("Al equipo le falta la biblioteca {b}."),
+            format!("This computer is missing the library {b}."),
             que,
         ));
     }
     Err((
         Como::Mal,
-        format!("La prueba {orden} no carga: {error}"),
+        format!("The check {orden} does not load: {error}"),
         rehacer.into(),
     ))
 }
 
 fn tope() -> Mirado {
     let que =
-        "Abre sesión de escritorio normal, o por ssh con tu usuario (no con «su» ni «sudo»), en un Linux con systemd.";
+        "Open a normal desktop session, or go in over ssh as your user (not with su or sudo), on a Linux with \
+         systemd.";
     let mal = |t: String| (Como::Mal, t, que.to_string());
     let Some(p) = en_el_path("systemd-run") else {
         return Err(mal(
-            "No hay systemd-run: sin él TALOS no puede poner tope de memoria a una prueba, y no la corre.".into(),
+            "There is no systemd-run: without it TALOS cannot put a memory limit on a check, and does not run it.".into(),
         ));
     };
     let mut c = Command::new(p);
@@ -234,13 +242,13 @@ fn tope() -> Mirado {
         "true",
     ]);
     match correr(&mut c, Duration::from_secs(15)) {
-        Ok(d) if d.bien => Ok("Se puede poner tope de memoria a cada prueba.".into()),
+        Ok(d) if d.bien => Ok("A memory limit can be put on each check.".into()),
         Ok(d) => Err(mal(format!(
-            "No se puede poner tope de memoria a una prueba, y sin él no corre ({}).",
+            "A memory limit cannot be put on a check, and without one it does not run ({}).",
             final_de(&d.errores)
         ))),
         Err(e) => Err(mal(format!(
-            "No se puede poner tope de memoria a una prueba, y sin él no corre ({e})."
+            "A memory limit cannot be put on a check, and without one it does not run ({e})."
         ))),
     }
 }
@@ -250,7 +258,7 @@ fn estado() -> (Mirado, Option<PathBuf>) {
         (
             Como::Mal,
             t,
-            "Elige otra con TALOS_ESTADO (ruta absoluta).".to_string(),
+            "Choose another one with TALOS_ESTADO (absolute path).".to_string(),
         )
     };
     match carpeta_estado(|k| std::env::var_os(k)) {
@@ -258,7 +266,7 @@ fn estado() -> (Mirado, Option<PathBuf>) {
         Ok(r) => match problema_carpeta_estado(&r, true) {
             Some(p) => (Err(mal(p)), None),
             None => (
-                Ok(format!("Los trabajos se guardan en {}.", r.display())),
+                Ok(format!("The jobs are kept in {}.", r.display())),
                 Some(r),
             ),
         },
@@ -301,15 +309,15 @@ fn no_arranca_bambu(error: &str) -> (Como, String, String) {
         Some((_, b)) => (
             Como::Falta,
             format!(
-                "Bambu Studio no arranca: al equipo le falta {}, que él no trae.",
+                "Bambu Studio does not start: this computer is missing {}, which it does not bring.",
                 b.split(':').next().unwrap_or(b)
             ),
-            format!("En Ubuntu 24.04: sudo apt install {PARA_BAMBU} (pide administrador)."),
+            format!("On Ubuntu 24.04: sudo apt install {PARA_BAMBU} (asks for administrator rights)."),
         ),
         None => (
             Como::Mal,
-            format!("Bambu Studio no arranca: {error}"),
-            "Ábrelo una vez a mano desde una terminal y mira qué dice.".into(),
+            format!("Bambu Studio does not start: {error}"),
+            "Open it once by hand from a terminal and see what it says.".into(),
         ),
     }
 }
@@ -322,25 +330,26 @@ fn laminador(
     let Some(b) = bambu else {
         let que = match visto() {
             Some(r) => format!(
-                "Parece que está en {}: talos preparar --bambu '{}'",
+                "It seems to be at {}: talos preparar --bambu '{}'",
                 r.display(),
                 r.display()
             ),
-            None => "Baja el AppImage para Linux, dale permiso de ejecución y dile a TALOS dónde está: talos preparar \
-                     --bambu <ruta del AppImage>"
+            None => "Download the AppImage for Linux, give it execute permission and tell TALOS where it is: talos \
+                     preparar --bambu <path of the AppImage>"
                 .into(),
         };
         return Err((
             Como::Falta,
-            "No se ha dicho dónde está Bambu Studio. Es un programa aparte: TALOS no lo baja ni lo trae.".into(),
+            "TALOS has not been told where Bambu Studio is. It is a separate program: TALOS neither downloads it nor \
+             ships it.".into(),
             que,
         ));
     };
     if !es_ejecutable(Path::new(b)) {
         return Err((
             Como::Mal,
-            format!("Bambu Studio no está en {b}, o no tiene permiso de ejecución."),
-            "talos preparar --bambu <ruta del AppImage>".into(),
+            format!("Bambu Studio is not at {b}, or has no execute permission."),
+            "talos preparar --bambu <path of the AppImage>".into(),
         ));
     }
     // Lo mismo que mira `laminado/bambu.py` (NO_AGUANTA), en la carpeta donde corren los trabajos.
@@ -351,18 +360,19 @@ fn laminador(
         {
             return Err((
                 Como::Mal,
-                format!("Bambu Studio no arranca con la carpeta de trabajos en {t}: no aguanta espacios, comillas ni letras con tilde o eñe en esa ruta."),
-                "Pon TALOS_ESTADO con una ruta sin ellos (la de tus proyectos da igual).".into(),
+                format!("Bambu Studio does not start with the jobs folder at {t}: it cannot handle spaces, quotes or \
+                         letters with accents or ñ in that path."),
+                "Set TALOS_ESTADO to a path without them (the path of your projects does not matter).".into(),
             ));
         }
     }
     match dicho {
         Some(Ok(v)) => match (v["bambu"]["version"].as_str(), v["bambu"]["error"].as_str()) {
-            (Some(version), _) => Ok(format!("Bambu Studio {version} en {b}.")),
-            (_, e) => Err(no_arranca_bambu(e.unwrap_or("no contesta"))),
+            (Some(version), _) => Ok(format!("Bambu Studio {version} at {b}.")),
+            (_, e) => Err(no_arranca_bambu(e.unwrap_or("it does not answer"))),
         },
         _ => Ok(format!(
-            "Bambu Studio en {b} (sin probar: TALOS no está preparado)."
+            "Bambu Studio at {b} (not tried: TALOS is not set up)."
         )),
     }
 }
@@ -401,13 +411,13 @@ pub fn revisar() -> Revision {
         (Some(d), Some(i)) if puesto.is_ok() => Some(preguntar(d, i, bambu.as_deref())),
         _ => None,
     };
-    let mut cosas = vec![cosa("preparado", "Python de TALOS", puesto)];
+    let mut cosas = vec![cosa("preparado", "TALOS Python", puesto)];
     if let (Some(d), Some(i), Some(dicho)) = (&datos, &i, &dicho) {
-        cosas.push(cosa("programas", "Programas", programas(d, i, dicho)));
+        cosas.push(cosa("programas", "Programs", programas(d, i, dicho)));
     }
-    cosas.push(cosa("tope_memoria", "Tope de memoria", tope()));
+    cosas.push(cosa("tope_memoria", "Memory limit", tope()));
     let (mirado, estado) = estado();
-    cosas.push(cosa("estado", "Carpeta de trabajos", mirado));
+    cosas.push(cosa("estado", "Jobs folder", mirado));
     cosas.push(Cosa {
         // Solo si hay que bajarlo: no si está apuntado o se ha visto.
         direccion: (bambu.is_none() && visto().is_none()).then_some(BAMBU_URL),
@@ -421,24 +431,24 @@ pub fn revisar() -> Revision {
         "orcaslicer",
         "OrcaSlicer",
         "orca-slicer",
-        "No está en el PATH. Hoy ninguna prueba lo usa: no hace falta.",
-        "Nada.",
+        "It is not on the PATH. No check uses it today: it is not needed.",
+        "Nothing.",
         Some(ORCA_URL),
     ));
     cosas.push(aparte(
         "claude",
         "Claude Code",
         "claude",
-        "No está en el PATH. No hace falta: la aplicación trae su propio agente; las pruebas corren sin él.",
-        "Solo si quieres usar TALOS desde Claude Code (por MCP, «trae tu agente»).",
+        "It is not on the PATH. It is not needed: the app has its own agent; the checks run without it.",
+        "Only if you want to use TALOS from Claude Code (over MCP, “bring your own agent”).",
         Some(CLAUDE_URL),
     ));
     cosas.push(aparte(
         "bwrap",
         "bubblewrap",
         "bwrap",
-        "No está. Solo hace falta para encerrar a un agente en la carpeta de su proyecto; las pruebas corren sin él.",
-        "sudo apt install bubblewrap (pide administrador).",
+        "It is not there. It is only needed to confine an agent to its project folder; the checks run without it.",
+        "sudo apt install bubblewrap (asks for administrator rights).",
         None,
     ));
 
@@ -484,28 +494,28 @@ impl Revision {
 
     pub fn en_llano(&self) -> String {
         let mut t = format!(
-            "TALOS {} {}\n\nLo que hay\n",
-            self.version.as_deref().unwrap_or("(sin paquete)"),
+            "TALOS {} {}\n\nWhat there is\n",
+            self.version.as_deref().unwrap_or("(no package)"),
             self.commit.as_deref().map(corto).unwrap_or("")
         );
         for c in &self.cosas {
             let como = match (&c.como, c.para_las_pruebas) {
-                (Como::Bien, _) => "bien ",
-                (Como::Falta, true) => "FALTA",
-                (Como::Mal, true) => "MAL  ",
-                (_, false) => "no   ",
+                (Como::Bien, _) => "ok     ",
+                (Como::Falta, true) => "MISSING",
+                (Como::Mal, true) => "BAD    ",
+                (_, false) => "no     ",
             };
             t.push_str(&format!("  {como}  {}: {}\n", c.nombre, c.texto));
             if let Some(q) = &c.que_hacer {
-                if c.como != Como::Bien && q != "Nada." {
-                    t.push_str(&format!("         → {q}\n"));
+                if c.como != Como::Bien && q != "Nothing." {
+                    t.push_str(&format!("           → {q}\n"));
                 }
             }
             if let (Some(d), true) = (c.direccion, c.como != Como::Bien) {
-                t.push_str(&format!("         → Se baja de {d}\n"));
+                t.push_str(&format!("           → Download it from {d}\n"));
             }
         }
-        t.push_str("\nLo que se puede hacer ya\n");
+        t.push_str("\nWhat can be done now\n");
         for o in &self.ordenes {
             let nombres: Vec<&str> = o
                 .falta
@@ -513,10 +523,10 @@ impl Revision {
                 .filter_map(|id| self.cosas.iter().find(|c| c.id == id).map(|c| c.nombre))
                 .collect();
             t.push_str(&if o.se_puede {
-                format!("  sí     {} ({})\n", o.orden, o.para)
+                format!("  yes    {} ({})\n", o.orden, o.para)
             } else {
                 format!(
-                    "  NO     {} ({}): falta {}\n",
+                    "  NO     {} ({}): missing {}\n",
                     o.orden,
                     o.para,
                     nombres.join(", ")

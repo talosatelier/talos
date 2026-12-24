@@ -8,7 +8,7 @@
   "properties": {
     "formato": { "const": "talos-ventana-recibos/1" },
     "avisos": {
-      "description": "Solo si algún recibo del conjunto, o su copia publicada, no se ha leído por el tope de lo leído en una petición (§8.12): ese recibo sale en «recibos» con cotejo no_cabe y ninguna prueba cuyo recibo más nuevo no se haya leído deja de estar en «faltan».",
+      "description": "Only if some receipt of the assembly, or its published copy, was not read because of the limit on what is read in one request (§8.12): that receipt comes out in `recibos` with cotejo no_cabe, and no check whose newest receipt was not read is taken out of `faltan`.",
       "type": "array",
       "items": {
         "type": "object",
@@ -23,7 +23,7 @@
     },
     "conjunto": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
     "recibos": {
-      "description": "Orden: se_imprime, medir, encaja, simula, aguanta, resto alfabético; dentro, conjunto antes que piezas, piezas en el orden del conjunto; a igualdad, generado más reciente primero.",
+      "description": "Order: se_imprime, medir, encaja, simula, aguanta, the rest alphabetically; within each, assembly before parts, parts in the order of the assembly; on a tie, most recent generado first.",
       "type": "array",
       "items": {
         "type": "object",
@@ -32,18 +32,18 @@
                      "completo", "generado", "segundos", "id_trabajo", "sobre", "entradas", "al_dia", "cotejo",
                      "no_cubre"],
         "properties": {
-          "id": { "description": "sha256 del fichero del recibo.", "$ref": "#/$defs/sha256" },
-          "ruta": { "description": "Relativa al proyecto.", "type": "string" },
-          "orden": { "description": "Del recibo, tal cual (null si falta)." },
-          "version_orden": { "description": "Del recibo, tal cual (null si falta)." },
-          "version_hoy": { "description": "La de salud para esa orden, o null.", "type": ["string", "null"] },
-          "veredicto": { "description": "Del recibo, tal cual (null si falta)." },
-          "codigo": { "description": "Del recibo, tal cual (null si falta)." },
-          "mensaje": { "description": "Del recibo, tal cual (null si falta)." },
-          "completo": { "description": "Del recibo, tal cual (null si falta)." },
-          "generado": { "description": "contexto.generado, tal cual (null si falta)." },
-          "segundos": { "description": "contexto.segundos, tal cual (null si falta)." },
-          "id_trabajo": { "description": "Del recibo, tal cual (null si falta). Si no son 64 hexadecimales, el cotejo es sin_trabajo." },
+          "id": { "description": "sha256 of the receipt file.", "$ref": "#/$defs/sha256" },
+          "ruta": { "description": "Relative to the project.", "type": "string" },
+          "orden": { "description": "From the receipt, unchanged (null if missing)." },
+          "version_orden": { "description": "From the receipt, unchanged (null if missing)." },
+          "version_hoy": { "description": "The one salud gives for that command, or null.", "type": ["string", "null"] },
+          "veredicto": { "description": "From the receipt, unchanged (null if missing)." },
+          "codigo": { "description": "From the receipt, unchanged (null if missing)." },
+          "mensaje": { "description": "From the receipt, unchanged (null if missing)." },
+          "completo": { "description": "From the receipt, unchanged (null if missing)." },
+          "generado": { "description": "contexto.generado, unchanged (null if missing)." },
+          "segundos": { "description": "contexto.segundos, unchanged (null if missing)." },
+          "id_trabajo": { "description": "From the receipt, unchanged (null if missing). If it is not 64 hexadecimal digits, the cotejo is sin_trabajo." },
           "sobre": {
             "oneOf": [
               {
@@ -63,25 +63,25 @@
               "additionalProperties": false,
               "required": ["papel", "ruta", "sha256_recibo", "sha256_hoy", "al_dia"],
               "properties": {
-                "papel": { "description": "Tal cual." },
-                "ruta": { "description": "Tal cual." },
-                "sha256_recibo": { "description": "entradas[].sha256 del recibo, tal cual." },
+                "papel": { "description": "Unchanged." },
+                "ruta": { "description": "Unchanged." },
+                "sha256_recibo": { "description": "entradas[].sha256 of the receipt, unchanged." },
                 "sha256_hoy": {
-                  "description": "Huella de hoy de <proyecto>/<ruta>; null si no existe, la ruta no vale o sale del proyecto.",
+                  "description": "Today's fingerprint of <project>/<ruta>; null if it does not exist, or the path is not valid or leaves the project.",
                   "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
                 },
                 "al_dia": { "type": "boolean" }
               }
             }
           },
-          "al_dia": { "description": "Todas sus entradas al día.", "type": "boolean" },
-          "cotejo": { "description": "no_cabe (§8.12): el recibo o su copia publicada no cupieron en el tope de la petición; de uno que no se leyó solo salen id, ruta, orden, generado y sobre (lo demás null, entradas vacías y al_dia falso).", "enum": ["publicado", "distinto", "sin_trabajo", "sin_estado", "no_cabe"] },
-          "no_cubre": { "description": "alcance.no_cubre del recibo, tal cual (null si falta)." }
+          "al_dia": { "description": "All its inputs up to date.", "type": "boolean" },
+          "cotejo": { "description": "no_cabe (§8.12): the receipt or its published copy did not fit in the request's limit; for one that was not read, only id, ruta, orden, generado and sobre come out (the rest null, entradas empty and al_dia false).", "enum": ["publicado", "distinto", "sin_trabajo", "sin_estado", "no_cabe"] },
+          "no_cubre": { "description": "alcance.no_cubre of the receipt, unchanged (null if missing)." }
         }
       }
     },
     "faltan": {
-      "description": "De la cadena del conjunto, lo que no tiene ningún recibo al día. Mismo orden que recibos.",
+      "description": "From the assembly's chain, what has no up-to-date receipt. Same order as recibos.",
       "type": "array",
       "items": {
         "type": "object",

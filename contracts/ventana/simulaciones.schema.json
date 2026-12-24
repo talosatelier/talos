@@ -9,7 +9,7 @@
     "formato": { "const": "talos-ventana-simulaciones/1" },
     "conjunto": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
     "simulaciones": {
-      "description": "Las válidas cuyo conjunto es el pedido, por id byte a byte. Textos y números de quien simuló, con sus bytes; el servidor añade al_dia y las huellas.",
+      "description": "The valid ones whose conjunto is the one asked for, by id byte by byte. Texts and numbers from whoever simulated, with their bytes; the server adds al_dia and the fingerprints.",
       "type": "array",
       "items": {
         "type": "object",
@@ -20,16 +20,16 @@
           "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
           "tipo": { "type": "string" },
           "titulo": { "type": "string" },
-          "pieza": { "description": "null si la simulación no nombra pieza.", "type": ["string", "null"] },
-          "generado": { "description": "Tal cual; null si falta.", "type": ["string", "null"] },
-          "al_dia": { "description": "true si pieza_sha256 es la huella de hoy del sólido de la pieza; false si no; null sin pieza.", "type": ["boolean", "null"] },
-          "programas": { "description": "Tal cual; null si falta.", "type": ["array", "null"] },
+          "pieza": { "description": "null if the simulation does not name a part.", "type": ["string", "null"] },
+          "generado": { "description": "Unchanged; null if missing.", "type": ["string", "null"] },
+          "al_dia": { "description": "true if pieza_sha256 is today's fingerprint of the part's solid; false if not; null without a part.", "type": ["boolean", "null"] },
+          "programas": { "description": "Unchanged; null if missing.", "type": ["array", "null"] },
           "supuestos": { "type": "array", "items": { "type": "string" } },
           "no_cubre": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-          "comprobacion": { "description": "Tal cual; null si falta.", "type": ["object", "null"] },
-          "numeros": { "description": "Tal cual; null si falta.", "type": ["array", "null"] },
+          "comprobacion": { "description": "Unchanged; null if missing.", "type": ["object", "null"] },
+          "numeros": { "description": "Unchanged; null if missing.", "type": ["array", "null"] },
           "malla": {
-            "description": "null si la simulación no trae malla.",
+            "description": "null if the simulation has no mesh.",
             "oneOf": [
               { "type": "null" },
               {
@@ -48,7 +48,7 @@
             ]
           },
           "campos": {
-            "description": "Vacía si no trae campos.",
+            "description": "Empty if it has no fields.",
             "type": "array",
             "items": {
               "type": "object",
@@ -61,13 +61,13 @@
                 "componentes": { "enum": [1, 3] },
                 "min": { "type": "number" },
                 "max": { "type": "number" },
-                "tope_escala": { "description": "null si quien simuló no propone tope.", "type": ["number", "null"] },
+                "tope_escala": { "description": "null if whoever simulated does not propose a cut-off.", "type": ["number", "null"] },
                 "datos": { "$ref": "#/$defs/datos" }
               }
             }
           },
           "imagenes": {
-            "description": "Vacía si no trae imágenes.",
+            "description": "Empty if it has no images.",
             "type": "array",
             "items": {
               "type": "object",
@@ -80,7 +80,7 @@
             }
           },
           "presentacion": {
-            "description": "§9.8, tal cual (también lo que el servidor no conoce). Solo si la simulación la trae.",
+            "description": "§9.8, unchanged (including what the server does not know). Only if the simulation has it.",
             "type": "object",
             "properties": {
               "campo": { "type": "string" },
@@ -106,7 +106,7 @@
             }
           },
           "cargas": {
-            "description": "§9.8, tal cual. Solo si la simulación las trae.",
+            "description": "§9.8, unchanged. Only if the simulation has them.",
             "type": "array",
             "maxItems": 64,
             "items": {
@@ -122,7 +122,7 @@
             }
           },
           "apoyos": {
-            "description": "§9.8. Solo si la simulación los trae. vertices: n_vertices bytes (0 o 1), por GET /api/v1/datos/{id}.",
+            "description": "§9.8. Only if the simulation has them. vertices: n_vertices bytes (0 or 1), by GET /api/v1/datos/{id}.",
             "type": "array",
             "maxItems": 16,
             "items": {
@@ -131,7 +131,7 @@
               "required": ["tipo", "texto", "vertices"],
               "properties": {
                 "tipo": { "type": "string" },
-                "texto": { "description": "null si no trae.", "type": ["string", "null"], "maxLength": 200 },
+                "texto": { "description": "null if it has none.", "type": ["string", "null"], "maxLength": 200 },
                 "vertices": { "$ref": "#/$defs/datos" }
               }
             }
@@ -140,7 +140,7 @@
       }
     },
     "avisos": {
-      "description": "Simulaciones que no salen, con el motivo en llano. Las que se sabe que son de otro conjunto no avisan aquí.",
+      "description": "Simulations that do not come out, with the reason in plain words. Those known to belong to another assembly give no notice here.",
       "type": "array",
       "items": {
         "type": "object",
@@ -148,7 +148,7 @@
         "required": ["codigo", "ruta", "texto"],
         "properties": {
           "codigo": { "enum": ["simulacion_ilegible", "demasiado_grande"] },
-          "ruta": { "description": "simulaciones/<id> o simulaciones/<id>/simulacion.json, relativa al proyecto.", "type": "string" },
+          "ruta": { "description": "simulaciones/<id> or simulaciones/<id>/simulacion.json, relative to the project.", "type": "string" },
           "texto": { "type": "string", "minLength": 1 }
         }
       }
@@ -156,19 +156,19 @@
   },
   "$defs": {
     "tres": {
-      "description": "Tres números, en el sistema y la unidad de la malla.",
+      "description": "Three numbers, in the system and the unit of the mesh.",
       "type": "array",
       "minItems": 3,
       "maxItems": 3,
       "items": { "type": "number" }
     },
     "datos": {
-      "description": "Un fichero de datos, que baja por GET /api/v1/datos/{id} (§9.4).",
+      "description": "A data file, downloaded by GET /api/v1/datos/{id} (§9.4).",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "bytes"],
       "properties": {
-        "id": { "description": "sha256 del fichero.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "id": { "description": "sha256 of the file.", "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "bytes": { "type": "integer", "minimum": 0 }
       }
     }

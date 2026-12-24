@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-ventana-arranque/1",
-  "title": "Línea de arranque de talos-ventana (§1)",
-  "description": "La única línea que el servidor escribe en su salida estándar, al estar listo. La clave se genera en cada arranque y no se escribe en ningún otro sitio.",
+  "title": "Start line of talos-ventana (§1)",
+  "description": "The only line the server writes to its standard output, once it is ready. The key is generated on each start and is not written anywhere else.",
   "type": "object",
   "additionalProperties": false,
   "required": ["formato", "url", "clave", "version", "pid"],

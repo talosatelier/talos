@@ -22,7 +22,7 @@ RODILLA = R.replace(R.SERIE, tope=(-10.0, -4.0, 6.0, -9.0, -1.4, 9.0))
 
 FICHA = {
     "nombre": "conjunto_rodilla_choca_al_girar",
-    "que_prueba": "Montada no choca; a 58,8° la tibia pega en un tope del muslo, dentro de los límites declarados.",
+    "que_prueba": "No collision as assembled; at 58.8° the tibia hits a stop on the thigh, within the declared limits.",
     "cotas": {**R.cotas(RODILLA), "tope_mm": list(RODILLA.tope), "angulo_contacto_grados": 57.6, "choca_a_grados": 58.8, "libre_hasta_grados": 57.6},
     "caso": "rodilla-choca-al-girar",
 }

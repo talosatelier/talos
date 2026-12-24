@@ -22,7 +22,7 @@ else:
 
 FICHA = {
     "nombre": "aguanta_rodilla_material_raro",
-    "que_prueba": "El recibo de impresión de la tibia dice un material que no está en la tabla.",
+    "que_prueba": "The print receipt of the tibia names a material that is not in the table.",
     "cotas": dict(R.cotas(PA.SANA), material="ABS"),
     "caso": "rodilla-material-desconocido",
 }

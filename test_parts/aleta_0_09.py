@@ -25,7 +25,7 @@ ALTO = 3.0
 
 FICHA = {
     "nombre": "aleta_0_09",
-    "que_prueba": "Una aleta de 0,09 mm de grueso, más fina que cualquier cordón.",
+    "que_prueba": "A fin 0.09 mm thick, thinner than any bead.",
     "cotas": {"grosor_aleta_mm": GROSOR, "saliente_aleta_mm": SALIENTE, "alto_mm": ALTO, "bloque_mm": [12.0, 6.0, ALTO]},
     "caso": "aleta-0-09",
 }

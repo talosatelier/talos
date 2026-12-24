@@ -73,14 +73,14 @@ pub fn cotejar(
         let repetir: Vec<String> = f.repetir.iter().map(|o| format!("`{o}`")).collect();
         let despues = match f.repetir.len() {
             0 | 1 => "",
-            _ => ", cada una con el recibo nuevo de la anterior",
+            _ => ", each with the new receipt of the one before",
         };
         error(
             f.cotejo,
             format!(
-                "{} No se ha lanzado `{orden}`. Repite {}{despues}, y da el recibo tal como sale.",
+                "{} `{orden}` was not launched. Repeat {}{despues}, and give the receipt exactly as it comes out.",
                 f.que,
-                repetir.join(" y después ")
+                repetir.join(" and then ")
             ),
         )
     })
@@ -120,8 +120,8 @@ impl Cotejador<'_> {
             falla(
                 Cotejo::SinEstado,
                 format!(
-                    "El recibo «{ruta}» no se ha podido comparar con el publicado: {porque}. No se sabe si está bien o \
-                     mal, así que no se usa."
+                    "The receipt “{ruta}” could not be compared with the published one: {porque}. There is no way to \
+                     know whether it is right or wrong, so it is not used."
                 ),
             )
         };
@@ -129,8 +129,8 @@ impl Cotejador<'_> {
             falla(
                 Cotejo::NoCabe,
                 format!(
-                    "El recibo «{ruta}» o el que publicó su trabajo pasa de {} MiB y no se lee: ningún recibo de TALOS \
-                     ocupa tanto.",
+                    "The receipt “{ruta}”, or the one its job published, is over {} MiB and is not read: no TALOS \
+                     receipt is that large.",
                     PUBLICADO_MAX >> 20
                 ),
             )
@@ -139,15 +139,16 @@ impl Cotejador<'_> {
             falla(
                 Cotejo::SinTrabajo,
                 format!(
-                    "El trabajo del recibo «{ruta}» no está en la carpeta de estado de aquí ({}): se hizo en otro equipo \
-                     o con otra carpeta de estado, o se borró. No quiere decir que esté retocado: aquí no se puede saber.",
+                    "The job of the receipt “{ruta}” is not in this state folder ({}): it was made on another \
+                     computer or with another state folder, or it was deleted. This does not mean it was tampered \
+                     with: there is no way to know from here.",
                     self.n.rutas.raiz.display()
                 ),
             )
         };
         if hondura >= HONDURA_MAX {
             return Err(sin_contrastar(format!(
-                "hay más de {HONDURA_MAX} recibos hechos uno con otro"
+                "there are more than {HONDURA_MAX} receipts made one from another"
             )));
         }
         let bytes = match leer_acotado(&copias.join(ruta), PUBLICADO_MAX, false) {
@@ -155,14 +156,14 @@ impl Cotejador<'_> {
             Err(err) if err.kind() == io::ErrorKind::FileTooLarge => return Err(no_cabe()),
             Err(err) => {
                 return Err(sin_contrastar(format!(
-                    "su copia en la carpeta del trabajo no se lee ({err})"
+                    "its copy in the job folder cannot be read ({err})"
                 )))
             }
         };
         // Lo que se mira es lo que leerá el trabajador: los mismos bytes que se pesaron al copiar.
         if sha256_hex(&bytes) != e.sha256 {
             return Err(sin_contrastar(
-                "su copia en la carpeta del trabajo ha cambiado".into(),
+                "its copy in the job folder has changed".into(),
             ));
         }
         let valor: Option<Value> = serde_json::from_slice(&bytes).ok();
@@ -174,7 +175,7 @@ impl Cotejador<'_> {
             return Err(falla(
                 Cotejo::SinTrabajo,
                 format!(
-                    "El fichero «{ruta}» no es un recibo publicado por TALOS: no trae un `id_trabajo` con el que buscarlo."
+                    "The file “{ruta}” is not a receipt published by TALOS: it has no `id_trabajo` to look it up by."
                 ),
             ));
         };
@@ -184,7 +185,7 @@ impl Cotejador<'_> {
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Err(no_esta()),
             Err(err) => {
                 return Err(sin_contrastar(format!(
-                    "la carpeta de su trabajo no se lee ({err})"
+                    "the folder of its job cannot be read ({err})"
                 )))
             }
         }
@@ -197,11 +198,12 @@ impl Cotejador<'_> {
             true => no_esta(),
             false => sin_contrastar(porque),
         };
-        let estado = leer_estado(&rt)
-            .map_err(|err| sin_contrastar(format!("el estado de su trabajo no se lee ({err})")))?;
+        let estado = leer_estado(&rt).map_err(|err| {
+            sin_contrastar(format!("the state of its job cannot be read ({err})"))
+        })?;
         let Some(anotada) = estado.recibo_sha256 else {
             return Err(sin_contrastar(
-                "su trabajo no ha publicado todavía ningún recibo".into(),
+                "its job has not published any receipt yet".into(),
             ));
         };
         let publicado = match leer_acotado(&rt.recibo, PUBLICADO_MAX, false) {
@@ -211,13 +213,13 @@ impl Cotejador<'_> {
             }
             Err(err) => {
                 return Err(sin_contrastar(format!(
-                    "el que publicó su trabajo no se lee ({err})"
+                    "the one its job published cannot be read ({err})"
                 )))
             }
         };
         if sha256_hex(&publicado) != anotada {
             return Err(sin_contrastar(
-                "el que guarda su trabajo no es el que publicó el núcleo".into(),
+                "the one its job keeps is not the one the core published".into(),
             ));
         }
         if !mismo_contenido(&publicado, &bytes) {
@@ -228,30 +230,35 @@ impl Cotejador<'_> {
                 (false, true) => falla(
                     Cotejo::Distinto,
                     format!(
-                        "El recibo «{ruta}» es el recibo en corto, y como entrada hace falta el entero: cópialo de su \
-                         trabajo (`recibo.ruta`) o pídelo con `estado` ({id})."
+                        "The receipt “{ruta}” is the short receipt, and an input needs the whole one: copy it from \
+                         its job (`recibo.ruta`) or ask for it with `estado` ({id})."
                     ),
                 ),
                 (false, false) => falla(
                     Cotejo::Distinto,
                     format!(
-                        "El recibo «{ruta}» está retocado: no es igual que el que publicó TALOS. El bueno lo da `estado` \
-                         ({id})."
+                        "The receipt “{ruta}” has been tampered with: it is not the same as the one TALOS published. \
+                         `estado` gives the right one ({id})."
                     ),
                 ),
             });
         }
         // En cadena, con lo que dice el publicado y las copias que guardó su trabajo.
         let de_el: Value = serde_json::from_slice(&publicado)
-            .map_err(|err| sin_contrastar(format!("el publicado no es JSON ({err})")))?;
+            .map_err(|err| sin_contrastar(format!("the published one is not JSON ({err})")))?;
         let hecho_con: Vec<Entrada> =
             serde_json::from_value(de_el["entradas"].clone()).map_err(|err| {
-                sin_contrastar(format!("las entradas del publicado no se leen ({err})"))
+                sin_contrastar(format!(
+                    "the inputs of the published one cannot be read ({err})"
+                ))
             })?;
         let su_orden = de_el["orden"].as_str().unwrap_or_default();
         self.todos(su_orden, &hecho_con, &rt.entradas, hondura + 1)
             .map_err(|mut f| {
-                f.que = format!("El recibo «{ruta}» se hizo con otro que no vale. {}", f.que);
+                f.que = format!(
+                    "The receipt “{ruta}” was made with another one that is not valid. {}",
+                    f.que
+                );
                 f.repetir.push(de.to_string());
                 f
             })?;

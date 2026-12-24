@@ -207,13 +207,13 @@ def rodilla_en_stl() -> tuple:
 
 
 PUNTOS_DE_ENTRADA = {
-    "_montado": ("los choques en posición montada", lambda: dos_placas(("arriba",))),
-    "_uniones": ("las uniones atornilladas", lambda: dos_placas(("arriba",))),
-    "_barrido": ("el barrido de las juntas", con_junta),
-    "_holguras": ("las holguras", lambda: dos_placas(("arriba",))),
-    "_zonas": ("las zonas de las fichas", rodilla_en_stl),
-    "_montaje": ("el montaje paso a paso", lambda: dos_placas(("arriba",))),
-    "_a_mirar": ("lo que queda a mirar", placas_sueltas),
+    "_montado": ("the collisions as assembled", lambda: dos_placas(("arriba",))),
+    "_uniones": ("the screw connections", lambda: dos_placas(("arriba",))),
+    "_barrido": ("the sweep of the joints", con_junta),
+    "_holguras": ("the clearances", lambda: dos_placas(("arriba",))),
+    "_zonas": ("the zones of the datasheets", rodilla_en_stl),
+    "_montaje": ("the assembly step by step", lambda: dos_placas(("arriba",))),
+    "_a_mirar": ("what is left to review", placas_sueltas),
 }
 
 
@@ -232,7 +232,7 @@ class MotorQueFalla(C.ConCarpeta):
 
                 def doble(*a, **k):
                     llamadas.append(1)
-                    raise EM.MallaRota("manifold3d no la acepta como sólido cerrado (NotManifold)")
+                    raise EM.MallaRota("manifold3d does not accept it as a closed solid (NotManifold)")
 
                 def envuelta(*a, _real=real, **k):
                     with mock.patch.object(EM.Mixto, "malla", side_effect=doble), \
@@ -534,7 +534,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
         # todo STEP: mide 0,2 exactos y falla; placa en STL y pasador en STEP (teselado): antes medía 0,203108 y
         # cumplía; ahora 0,203108 ± 0,01 no decide frente a 0,202 → a mirar; todo STL: la malla es la pieza (lo que se
         # fabrica), sin incertidumbre del teselado: decide su propia medida
-        from talos_trabajadores.puerta.comun import _num
+        from talos_trabajadores.puerta.comun import _fmt as _num
 
         recs = {forma: self.encaja(*pasador_sobre_placa(0.2, placa, pasa, minimo=0.202), nombre=forma)
                 for forma, placa, pasa in (("step", "step", "step"), ("mezcla", "stl", "step"),
@@ -550,8 +550,8 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
         x = una(rec["datos"]["a_mirar"], tipo="holgura_sin_decidir")
         self.assertEqual((x["nombre"], x["medida_mm"], x["incertidumbre_mm"], x["minimo_mm"]),
                          ("pasador_placa", h["medida_mm"], FINA[0], 0.202))
-        self.assertIn("no se puede decidir", x["texto"])
-        self.assertIn(f"faltan {_num(round(0.202 - (h['medida_mm'] - FINA[0]), 6))} mm", x["texto"])
+        self.assertIn("it cannot be decided", x["texto"])
+        self.assertIn(f"{_num(round(0.202 - (h['medida_mm'] - FINA[0]), 6))} mm more are needed", x["texto"])
         rec = recs["stl"]
         [h] = rec["datos"]["holguras"]
         self.assertEqual(h["incertidumbre_mm"], 0.0)
@@ -576,7 +576,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
         lo, hi = x["volumen_entre_mm3"]
         self.assertLessEqual(lo, 0.01)
         self.assertGreater(hi, recs["step"]["datos"]["choques"][0]["volumen_mm3"])
-        self.assertIn("no se puede decidir", x["texto"])
+        self.assertIn("it cannot be decided", x["texto"])
 
     def test_un_choque_hondo_con_malla_teselada_sigue_siendo_choque_y_lleva_sus_cotas(self):
         rec = self.encaja(*pasador_sobre_placa(-0.5))
@@ -607,7 +607,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
                 self.assertEqual(x["incertidumbre_mm"], 0.0 if forma == "step" else FINA[0])
                 if forma == "mezcla":
                     self.assertGreater(x["distancia_mm"], 0.2)
-                    self.assertIn("puede que", x["texto"])
+                    self.assertIn("it may be", x["texto"])
 
     def test_un_hueco_de_union_cerca_del_tope_con_malla_teselada_queda_a_mirar(self):
         # las placas a 0,045 (el tope es 0,05): en STEP y en STL, medido exacto, no queda a mirar; mezclado, el trozo
@@ -622,7 +622,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
                     self.assertEqual(u["hueco_incertidumbre_mm"], FINA[0])
                     x = una(rec["datos"]["a_mirar"], tipo="union_con_hueco")
                     self.assertEqual(x["incertidumbre_mm"], FINA[0])
-                    self.assertIn("puede que", x["texto"])
+                    self.assertIn("it may be", x["texto"])
                 else:
                     self.assertEqual(u["hueco_incertidumbre_mm"], 0.0)
                     self.assertNotIn("union_con_hueco", tipos(rec))
@@ -643,7 +643,7 @@ class IncertidumbreDelTeselado(C.ConCarpeta):
                     self.assertIsNone(u["sujeta"])
                     self.assertEqual(u["cabeza"]["a_la_pieza_incertidumbre_mm"], FINA[0])
                     x = una(rec["datos"]["a_mirar"], tipo="asiento_sin_decidir")
-                    self.assertIn("no se puede decidir", x["texto"])
+                    self.assertIn("it cannot be decided", x["texto"])
                     self.assertNotEqual(rec["codigo"], "tornillo_no_sujeta")
             with self.subTest(forma=forma, a=0.07):
                 rec = self.encaja(subido(c, 0.07, piezas=()), solidos, nombre=f"{forma}_07")
@@ -782,11 +782,11 @@ class DesvioQueOcctNoDa(C.ConCarpeta):
         with self.assertRaises(MallaRota) as cm:
             Mixto(0.005, FINA[1])._teselar(semielipsoide(60, 20, 10).wrapped, [])
         motivo = cm.exception.motivo
-        self.assertRegex(motivo, r"^OCCT no lo tesela a menos de 0.005 mm de su forma: con un paso de 0.0025 mm su "
-                                 r"medida \(Deflection\) se queda en 0.0158 mm al refinar y, medida por muestreo \(\d+ "
-                                 r"puntos de la malla proyectados sobre sus caras curvas\), la malla se aparta "
-                                 r"0.00\d+ mm en un punto, más que la mitad de la tolerancia$")
-        medido = float(re.search(r"se aparta ([0-9.]+) mm", motivo).group(1))
+        self.assertRegex(motivo, "^OCCT does not tessellate it to within 0.005 mm of its shape: with a step of 0.0025 "
+                                 "mm its measure \(Deflection\) stays at 0.0158 mm when refining and, measured by "
+                                 "sampling \(\d+ points of the mesh projected onto its curved faces\), the mesh is "
+                                 "0.00\d+ mm off at one point, more than half the tolerance$")
+        medido = float(re.search("the mesh is ([0-9.]+) mm off", motivo).group(1))
         self.assertGreater(medido, 0.0025)
         self.assertLessEqual(medido, 0.005)
 
@@ -798,13 +798,13 @@ class DesvioQueOcctNoDa(C.ConCarpeta):
                 [h] = rec["datos"]["holguras"]
                 self.assertEqual((h["medida_mm"], h["incertidumbre_mm"], h["cumple"]), (holgura, FINA[0], True))
                 muestreos = rec["datos"]["motor_de_malla"]["desvio_por_muestreo"]
-                linea = [x for x in rec["alcance"]["no_cubre"] if "muestreo, no cota" in x]
+                linea = [x for x in rec["alcance"]["no_cubre"] if "sampling, which is not a bound" in x]
                 if muestreado:
                     [m] = muestreos
                     self.assertEqual(m["cuerpo"], "bola")
                     self.assertLessEqual(m["desvio_medido_mm"], FINA[0] / 2)
                     self.assertEqual(len(linea), 1)
-                    self.assertIn("de bola", linea[0])
+                    self.assertIn("mesh of bola", linea[0])
                 else:
                     self.assertEqual((muestreos, linea), ([], []))
 
@@ -896,11 +896,11 @@ def ranura_con_el_tornillo_desplazado(forma: str, redondo_al_lado: bool = False)
 class LoQueElReciboDiceDeLaMalla(C.ConCarpeta):
     def test_con_una_pieza_en_stl_el_recibo_dice_que_mide_la_malla_y_no_la_pieza_que_representa(self):
         con = self.encaja(*dos_placas(stl=("arriba",)), nombre="malla")
-        [linea] = [x for x in con["alcance"]["no_cubre"] if "error de cuerda" in x]
-        self.assertIn("no se conoce", linea)
-        self.assertIn("las medidas son las de la malla", linea)
+        [linea] = [x for x in con["alcance"]["no_cubre"] if "chord error" in x]
+        self.assertIn("is not known", linea)
+        self.assertIn("the measurements are those of the mesh", linea)
         sin = self.encaja(*dos_placas(), nombre="step")
-        self.assertFalse([x for x in sin["alcance"]["no_cubre"] if "error de cuerda" in x])
+        self.assertFalse([x for x in sin["alcance"]["no_cubre"] if "chord error" in x])
 
     def test_un_tornillo_que_pisa_una_ranura_en_stl_no_dice_que_no_hay_agujero(self):
         # en STEP, OCCT ajusta la circunferencia de un arco de la ranura y da su desvío; en malla, la ranura no es una
@@ -911,8 +911,8 @@ class LoQueElReciboDiceDeLaMalla(C.ConCarpeta):
             with self.subTest(forma=forma):
                 rec = self.encaja(*ranura_con_el_tornillo_desplazado(forma), nombre=forma)
                 self.assertEqual(rec["codigo"], step["codigo"], rec["mensaje"])
-                self.assertNotIn("no hay agujero", rec["mensaje"])
-                self.assertIn("la abertura de arriba por donde pasa no es un agujero redondo", rec["mensaje"])
+                self.assertNotIn("there is no hole", rec["mensaje"])
+                self.assertIn("the opening of arriba it goes through is not a round hole", rec["mensaje"])
                 h = una(una(rec["datos"]["uniones"], union="t1")["agujeros"], pieza="arriba")
                 self.assertEqual((h["pasa"], h["desvio_mm"], h["abertura_no_redonda"]), (False, None, True), h)
 
@@ -923,8 +923,8 @@ class LoQueElReciboDiceDeLaMalla(C.ConCarpeta):
             with self.subTest(forma=forma):
                 rec = self.encaja(*ranura_con_el_tornillo_desplazado(forma, redondo_al_lado=True), nombre=forma)
                 self.assertEqual(rec["codigo"], "union_desalineada", rec["mensaje"])
-                self.assertNotIn("3,7", rec["mensaje"])
-                self.assertIn("la abertura de arriba por donde pasa no es un agujero redondo", rec["mensaje"])
+                self.assertNotIn("3.7", rec["mensaje"])
+                self.assertIn("the opening of arriba it goes through is not a round hole", rec["mensaje"])
                 h = una(una(rec["datos"]["uniones"], union="t1")["agujeros"], pieza="arriba")
                 self.assertEqual((h["pasa"], h["desvio_mm"], h["diametro_mm"], h["abertura_no_redonda"]),
                                  (False, None, None, True), h)
@@ -935,7 +935,7 @@ class LoQueElReciboDiceDeLaMalla(C.ConCarpeta):
         solidos["piezas/arriba.stl"] = C.caja(-10, -10, 0, 10, 10, 3).val()
         rec = self.encaja(c, solidos, nombre="tapado")
         self.assertEqual(rec["codigo"], "union_desalineada", rec["mensaje"])
-        self.assertIn("no hay agujero en arriba por donde pasa", rec["mensaje"])
+        self.assertIn("there is no hole in arriba for it to go through", rec["mensaje"])
         h = una(una(rec["datos"]["uniones"], union="t1")["agujeros"], pieza="arriba")
         self.assertNotIn("abertura_no_redonda", h)
 

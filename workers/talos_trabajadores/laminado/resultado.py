@@ -37,7 +37,7 @@ def leer_slice_info(info: str) -> dict:
     return res
 
 
-SIN_ETIQUETA = "sin etiqueta"      # tipo de la extrusión anterior al primer «; FEATURE:»
+SIN_ETIQUETA = "no label"      # tipo de la extrusión anterior al primer «; FEATURE:»
 # La suma de los gramos por categoría cuadra con el peso de la cabecera si se aparta como mucho 0,01 g (el peso va con
 # dos decimales) + 0,1 % del peso. Medido con Bambu Studio 02.08.02.61 en el cubo de 20 (de serie y al 100 %): 0,002 g.
 CUADRE_G, CUADRE_REL = 0.01, 0.001

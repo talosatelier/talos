@@ -781,7 +781,7 @@ test('M2: un 503 al bajar los datos se reintenta solo con espera creciente, y el
     gancho: (u, _res, json) => {
       if (fallar > 0 && u.pathname.startsWith('/api/v1/datos/')) {
         fallar--
-        json({ formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'El servicio está ocupado; vuelve a pedirlo en un momento.' }, 503)
+        json({ formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'The server is handling too many connections: try again in a moment.' }, 503)
         return true
       }
       return false

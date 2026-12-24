@@ -21,7 +21,8 @@ RODILLA = R.replace(R.SERIE, labio=2.0)
 
 FICHA = {
     "nombre": "conjunto_rodilla_servo_encerrado",
-    "que_prueba": "Montada no choca, pero el servo no entra en el muslo por donde dice el montaje: un labio lo encierra.",
+    "que_prueba": "No collision as assembled, but the servo does not go into the thigh the way the assembly steps "
+                  "say: a lip traps it.",
     "cotas": {**R.cotas(RODILLA), "labio_mm": RODILLA.labio},
     "caso": "rodilla-no-se-monta",
 }

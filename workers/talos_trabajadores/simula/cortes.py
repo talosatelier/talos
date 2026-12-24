@@ -22,22 +22,25 @@ FORMATO = "talos-cargas/1"
 DECIMALES = 9
 
 NO_CUBRE = [
-    "golpes, arranques y frenadas: no se integra en el tiempo; solo hay casos de sostener quieto (`mantenida`) y de "
-    "empujar trabado (`breve`), y ninguno `repetida` ni `golpe`",
-    "la peor postura de una junta en la que influyen otras se busca, no se demuestra (el recibo de simula dice si su "
-    "cota segura la demuestra); `par_por_angulo` es el barrido de la junta con las demás en la postura encontrada y su "
-    "máximo puede quedar algo por debajo de `par_max_nm`",
-    "el reparto entre dos interfaces del mismo corte (el plato y la rueda loca de un servo): es hiperestático; se da "
-    "la suma por el corte entero, y el par a lo largo del eje va entero por la salida (la rueda loca gira libre)",
-    "el reparto entre las uniones de una misma interfaz (cada tornillo)",
-    "en `bloqueo_<junta>`, solo el corte con la salida del actuador, y le FALTA la reacción del tope (par de bloqueo "
-    "entre el brazo del tope), que el conjunto no declara: su fuerza es solo la del peso; lo que pasa por los demás "
-    "cortes no se calcula",
-    "un actuador sin uniones a su padre o a su hijo: por ese lado no hay corte (va en `a_mirar` del recibo)",
-    "cortes hiperestáticos (un cuerpo unido a la base por dos caminos): van con `hiperestatico` y sin fuerzas",
-    "el rozamiento, la holgura y la elasticidad de la reductora y de las piezas",
-    "el calor del motor sosteniendo: el par de bloqueo es instantáneo, no continuo",
-    "nada está montado ni pesado de verdad: masas del laminado, de las fichas y supuestas",
+    "impacts, starts and stops: it is not integrated over time; there are only cases of holding still (`mantenida`) "
+    "and of pushing while jammed (`breve`), and none `repetida` or `golpe`",
+    "the worst pose of a joint that others influence is searched for, not proved (the simula receipt says whether its "
+    "safe bound proves it); `par_por_angulo` is the sweep of the joint with the others in the pose found, and its "
+    "maximum may end up slightly below `par_max_nm`",
+    "the split between two interfaces of the same cut (a servo's output plate and idler): it is statically "
+    "indeterminate; the sum over the whole cut is given, and the torque along the axis goes whole through the output "
+    "(the idler turns freely)",
+    "the split between the connections of one interface (each screw)",
+    "in `bloqueo_<junta>`, only the cut with the actuator's output, and the reaction of the stop is MISSING (stall "
+    "torque divided by the lever arm of the stop), which the assembly does not declare: its force is only that of the "
+    "weight; what goes through the other cuts is not calculated",
+    "an actuator without connections to its parent or its child: on that side there is no cut (it goes in the "
+    "receipt's `a_mirar`)",
+    "statically indeterminate cuts (a body connected to the base by two paths): they go with `hiperestatico` and "
+    "without forces",
+    "friction, backlash and elasticity of the gearbox and of the parts",
+    "the heat of the motor while holding: the stall torque is instantaneous, not continuous",
+    "nothing is assembled or weighed for real: masses from slicing, from the datasheets and assumed",
 ]
 
 

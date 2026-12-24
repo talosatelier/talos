@@ -1,6 +1,6 @@
 {
  "formato": "talos-materiales/1",
- "nota": "Tabla de serie de la orden aguanta: los números de las fichas del fabricante (probetas suyas, no de este proceso). Ninguno está contrastado con probetas impresas y rotas con este proceso (D-048): con esta tabla aguanta da como mucho «a mirar».",
+ "nota": "Default table of the command aguanta: the numbers of the manufacturer's datasheets (their test parts, not from this process). None is verified with test parts printed and broken with this process (D-048): with this table aguanta gives “to review” at best.",
  "materiales": {
   "PLA": {
    "traccion_xy_mpa": {

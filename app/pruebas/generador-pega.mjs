@@ -25,7 +25,7 @@ if (como === 'sin_modulo') {
 if (orden === 'que-se-puede') {
   if (como === 'muda') setInterval(() => undefined, 1000)
   else {
-    decir({ tipos: ['elementos_finitos', 'fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => (tipo === 'elementos_finitos' ? { tipo, se_puede: true } : { tipo, se_puede: false, ...(tipo === 'vibracion' ? { motivo: 'Falta el programa de vibraciones.' } : { todavia: true, motivo: 'TALOS aún no sabe calcularlo.' }) })) })
+    decir({ tipos: ['elementos_finitos', 'fluidos', 'calor', 'movimiento', 'vibracion'].map((tipo) => (tipo === 'elementos_finitos' ? { tipo, se_puede: true } : { tipo, se_puede: false, ...(tipo === 'vibracion' ? { motivo: 'The vibration program is missing.' } : { todavia: true, motivo: 'TALOS cannot do it yet.' }) })) })
     process.exit(0)
   }
 } else if (orden === 'hacer') {
@@ -49,7 +49,7 @@ if (orden === 'que-se-puede') {
     // Playwright mira cada cierto rato: con menos, en un equipo cargado se le pasa la fase.
     await dormir(1200)
     if (como === 'falla') {
-      decir({ fallo: { codigo: 'sin_cargas', texto: 'Primero pasa «Se sostiene».' } })
+      decir({ fallo: { codigo: 'sin_cargas', texto: 'First run “Stands”.' } })
       process.exit(1)
     }
     if (como === 'basura') {

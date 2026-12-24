@@ -20,7 +20,7 @@ FRACCION = 0.5
 
 FICHA = {
     "nombre": "solido_truncado",
-    "que_prueba": "Un STEP cortado a medias: no se lee como sólido.",
+    "que_prueba": "A STEP cut halfway: it does not read as a solid.",
     "cotas": {"lado_mm": 20.0, "fraccion_de_bytes": FRACCION},
     "caso": "step-truncado",
 }

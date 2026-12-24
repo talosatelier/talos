@@ -6,16 +6,16 @@ Source: https://github.com/talosatelier/talos
 Files: *
 Copyright: 2026 AAlexmc and the TALOS contributors
 License: MIT
-Comment: TALOS es la página (opt/TALOS/resources/app.asar) y los programas (opt/TALOS/resources/).
- Lo de terceros que llevan dentro (react, three, las letras Selawik y JetBrains Mono, los crates de Rust)
- conserva su licencia; sus textos van en /opt/TALOS/resources/licencias/.
+Comment: TALOS is the page (opt/TALOS/resources/app.asar) and the programs (opt/TALOS/resources/).
+ The third-party work inside them (react, three, the Selawik and JetBrains Mono fonts, the Rust crates)
+ keeps its own licence; the texts are in /opt/TALOS/resources/licencias/.
 
 Files: opt/TALOS/talos opt/TALOS/chrome-sandbox opt/TALOS/chrome_crashpad_handler opt/TALOS/*.so opt/TALOS/*.so.*
  opt/TALOS/*.pak opt/TALOS/*.bin opt/TALOS/*.dat opt/TALOS/*.json opt/TALOS/locales/* opt/TALOS/LICENSE*
-Copyright: Electron contributors; GitHub Inc.; The Chromium Authors y los de cada componente de Chromium
+Copyright: Electron contributors; GitHub Inc.; The Chromium Authors and those of each Chromium component
 License: Electron-Chromium
- Electron 45.6.1 (MIT) y Chromium con lo que lleva, cada uno con su licencia:
- textos en /opt/TALOS/LICENSE.electron.txt y /opt/TALOS/LICENSES.chromium.html.
+ Electron 45.6.1 (MIT) and Chromium with what it includes, each with its own licence:
+ texts in /opt/TALOS/LICENSE.electron.txt and /opt/TALOS/LICENSES.chromium.html.
 
 License: MIT
  Permission is hereby granted, free of charge, to any person obtaining a copy

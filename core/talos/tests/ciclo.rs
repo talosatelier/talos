@@ -21,7 +21,7 @@ fn lanzar_vuelve_enseguida_con_id_y_estado_esperar_entrega_el_recibo_al_acabar()
     let (id, s) = b.lanzar(json!({ "modo": "tarda", "segundos": 1.5, "pasos": 3 }));
     assert_eq!(
         s.codigo, 0,
-        "lanzar que acepta el trabajo sale con 0 (D-022): {}",
+        "a `lanzar` that accepts the job exits with 0 (D-022): {}",
         s.json
     );
     assert_eq!(s.json["formato"], "talos-estado/1");
@@ -34,7 +34,7 @@ fn lanzar_vuelve_enseguida_con_id_y_estado_esperar_entrega_el_recibo_al_acabar()
     eprintln!("medida: lanzar {:?}", s.duracion);
     assert!(
         s.duracion < umbral(LANZAR_MAX),
-        "lanzar tardó {:?} (umbral {:?})",
+        "lanzar took {:?} (threshold {:?})",
         s.duracion,
         umbral(LANZAR_MAX)
     );
@@ -51,15 +51,15 @@ fn lanzar_vuelve_enseguida_con_id_y_estado_esperar_entrega_el_recibo_al_acabar()
         "registro.log",
         "recibo.json",
     ] {
-        assert!(carpeta.join(f).is_file(), "falta {f}");
+        assert!(carpeta.join(f).is_file(), "{f} is missing");
     }
     // Con recibo, `estado` vuelve enseguida aunque se le pida esperar.
     let otra = b.talos(&["estado", &id, "--esperar", "30"]);
     assert_eq!(otra.json, r.json);
-    eprintln!("medida: estado con recibo {:?}", otra.duracion);
+    eprintln!("measured: estado with a receipt {:?}", otra.duracion);
     assert!(
         otra.duracion < umbral(ESTADO_CON_RECIBO_MAX),
-        "estado con recibo tardó {:?} (umbral {:?})",
+        "estado with a receipt took {:?} (threshold {:?})",
         otra.duracion,
         umbral(ESTADO_CON_RECIBO_MAX)
     );
@@ -83,7 +83,7 @@ fn la_misma_peticion_dos_veces_da_el_mismo_trabajo_y_el_trabajador_corre_una_vez
     assert_eq!(s3.codigo, 0);
     std::thread::sleep(Duration::from_millis(500));
     let veces = std::fs::read_to_string(&contador).unwrap().lines().count();
-    assert_eq!(veces, 1, "el trabajador corrió {veces} veces");
+    assert_eq!(veces, 1, "the worker ran {veces} times");
     let trabajos = std::fs::read_dir(b.estado.join("trabajos"))
         .unwrap()
         .count();
@@ -108,7 +108,7 @@ fn veinte_lanzar_a_la_vez_de_la_misma_peticion_dan_el_mismo_trabajo_sin_ningun_e
     for h in hijos {
         let out = h.wait_with_output().unwrap();
         let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(out.status.code(), Some(0), "un lanzar falló: {v}");
+        assert_eq!(out.status.code(), Some(0), "a `lanzar` failed: {v}");
         assert_ne!(v["estado"], "error", "{v}");
         ids.insert(v["id_trabajo"].as_str().unwrap().to_string());
     }
@@ -119,13 +119,17 @@ fn veinte_lanzar_a_la_vez_de_la_misma_peticion_dan_el_mismo_trabajo_sin_ningun_e
         "pasa"
     );
     let veces = std::fs::read_to_string(&contador).unwrap().lines().count();
-    assert_eq!(veces, 1, "el trabajador corrió {veces} veces");
+    assert_eq!(veces, 1, "the worker ran {veces} times");
     let restos: Vec<_> = std::fs::read_dir(b.estado.join("trabajos"))
         .unwrap()
         .flatten()
         .map(|f| f.file_name())
         .collect();
-    assert_eq!(restos.len(), 1, "carpetas de más: {restos:?}");
+    assert_eq!(
+        restos.len(),
+        1,
+        "folders that should not be there: {restos:?}"
+    );
 }
 
 #[test]
@@ -173,7 +177,7 @@ fn el_trabajo_sobrevive_a_sigkill_de_quien_lo_lanzo_y_de_su_grupo() {
     let antes = b.talos(&["estado", &id]);
     assert_eq!(
         antes.codigo, 75,
-        "el trabajo debía seguir sin recibo tras matar al lanzador: {}",
+        "the job should still have no receipt after killing the launcher: {}",
         antes.json
     );
 
@@ -193,21 +197,21 @@ fn estado_esperar_2_sobre_un_trabajo_de_10_s_vuelve_a_los_2_s_con_corriendo_y_el
     assert_eq!(s.json["estado"], "corriendo", "{}", s.json);
     assert!(
         tardo >= Duration::from_secs(2),
-        "volvió antes de tiempo: {tardo:?}"
+        "it came back too early: {tardo:?}"
     );
     // Vuelve a los 2 s: solo la holgura sobre los 2 s es de rendimiento.
     let tope = Duration::from_secs(2) + umbral(Duration::from_millis(100));
-    assert!(tardo < tope, "volvió tarde: {tardo:?} (tope {tope:?})");
+    assert!(tardo < tope, "it came back late: {tardo:?} (cap {tope:?})");
     let progreso = &s.json["progreso"];
     assert!(progreso["etapa"].as_u64().unwrap() >= 1, "{progreso}");
     assert_eq!(progreso["de"], 10);
     assert!(progreso["t"].is_string());
     // Sin esperar, vuelve enseguida.
     let rapido = b.talos(&["estado", &id]);
-    eprintln!("medida: estado sin esperar {:?}", rapido.duracion);
+    eprintln!("measured: estado without waiting {:?}", rapido.duracion);
     assert!(
         rapido.duracion < umbral(ESTADO_MAX),
-        "estado sin esperar tardó {:?} (umbral {:?})",
+        "estado without waiting took {:?} (threshold {:?})",
         rapido.duracion,
         umbral(ESTADO_MAX)
     );
@@ -244,7 +248,7 @@ fn reordenar_las_claves_de_la_peticion_no_cambia_el_id_y_cambiar_un_umbral_si() 
     assert_eq!(ia, ir);
     assert_ne!(ia, iu);
     let r = b.esperar_recibo(&ia, ESPERA_LARGA);
-    assert_eq!(r.codigo, 1, "veredicto falla sale con 1");
+    assert_eq!(r.codigo, 1, "the verdict falla exits with 1");
     assert_eq!(r.json["umbrales"]["hueco_min"]["valor"], 0.4);
     b.esperar_recibo(&iu, ESPERA_LARGA);
 }

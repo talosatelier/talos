@@ -25,7 +25,7 @@ FECHA_ZIP = (1980, 1, 1, 0, 0, 0)
 
 FICHA = {
     "nombre": "proyecto_dos_objetos",
-    "que_prueba": "Un proyecto que se abre pero tiene dos objetos en la placa: no es de un tipo admitido.",
+    "que_prueba": "A project that opens but has two objects on the plate: it is not of an accepted type.",
     "cotas": {"objetos": OBJETOS, "items": OBJETOS},
     "caso": "proyecto-de-dos-objetos",
 }

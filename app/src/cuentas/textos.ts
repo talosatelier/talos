@@ -1,6 +1,6 @@
 // Los textos fijos de cada proveedor de `proveedores.json` (nombre, dónde van tus datos, aviso, accesos, notas de los
 // modelos), en el idioma de ahora. Sin DOM ni Node: los usan la página (src/cuentas/) y el lanzador (proveedores.ts),
-// cada uno con su idioma. En español son los mismos de `proveedores.json` (lo mira una prueba); un proveedor, acceso o
+// cada uno con su idioma. En inglés son los mismos de `proveedores.json` (lo mira una prueba); un proveedor, acceso o
 // modelo que el diccionario no tiene (una lista más nueva que la ventana) se dice con el texto de la lista, tal cual.
 import { ES } from '../idioma/es/index.ts'
 import { t } from '../idioma/idioma.ts'

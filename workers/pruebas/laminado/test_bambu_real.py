@@ -131,7 +131,7 @@ class ConBambuStudio(unittest.TestCase):
     def test_bloque_mayor_que_la_cama_no_cabe(self):
         r = self.laminar("no_cabe", self.piezas["bloque_mayor_que_la_cama"])
         self.assertEqual((r["rc"], r["res"]["error"]), (2, "PiezaNoCabe"), r["err"])
-        self.assertIn("no cabe en la cama", r["err"])
+        self.assertIn("does not fit on the bed", r["err"])
 
     def test_dos_partes_se_laminan_como_un_objeto(self):
         r = self.laminar("dos_partes", self.piezas["dos_partes"])

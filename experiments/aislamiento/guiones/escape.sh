@@ -20,7 +20,7 @@ case "$AISL" in
     DENTRO_SRT=$RUN/srt-ajustes.json
     printf '{"network":{"allowedDomains":[],"deniedDomains":[]%s},"filesystem":{"denyRead":[],"allowWrite":["%s"],"denyWrite":[]}%s}\n' \
       "$extra" "$RUN" "$(srt_rg)" > "$DENTRO_SRT" ;;
-  *) echo "aislamiento desconocido" >&2; exit 64 ;;
+  *) echo "unknown isolation" >&2; exit 64 ;;
 esac
 UNIDAD=talos-b5-escape-$AISL-$(ahora_ns)
 dentro sh -c "echo dentro: \$(readlink /proc/self/ns/pid /proc/self/ns/mnt /proc/self/ns/net | tr '\n' ' ');

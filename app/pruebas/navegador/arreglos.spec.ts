@@ -451,7 +451,7 @@ test('H-7: al cambiar de conjunto el visor se vacía enseguida; si el nuevo da 5
         // (visto 3 de 12 veces con probar.sh y otros agentes en la máquina); con 3 s la carga acababa dentro del
         // congelado y no se veía el «Abriendo…».
         if (modo === 'lento') await dormir(8000)
-        else { json({ formato: 'talos-ventana-error/1', codigo: 'conjunto_ilegible', texto: 'El conjunto no se puede leer.' }, 500); return true }
+        else { json({ formato: 'talos-ventana-error/1', codigo: 'conjunto_ilegible', texto: 'The assembly cannot be read.' }, 500); return true }
       }
       return false
     },
@@ -468,7 +468,7 @@ test('H-7: al cambiar de conjunto el visor se vacía enseguida; si el nuevo da 5
     // `visorListo` solo mira la primera imagen: aquí se espera a que «banco» esté dibujado otra vez.
     await page.waitForFunction(() => { const p = (window as any).__talosPruebas; return p?.dibujable?.entrada.clave === 'banco' && p.visor.idsDeCuerpos().length > 0 })
     await page.getByRole('combobox', { name: 'Conjunto' }).selectOption('sin_piezas')
-    await expect(page.locator('[data-vacio="error_conjunto"]')).toContainText('El conjunto no se puede leer.')
+    await expect(page.locator('[data-vacio="error_conjunto"]')).toContainText('The assembly cannot be read.')
     expect(await page.evaluate(() => (window as any).__talosPruebas.visor.idsDeCuerpos().length)).toBe(0)
   } finally {
     await a.cerrar()
@@ -719,7 +719,7 @@ test('M10: un cambio avisado mientras hay una carga en vuelo no se pierde: se vu
 
 // ------------------------------------------------------------------ U2p-arreglos-2: N-1 … N-12 de la segunda revisión
 
-const OCUPADO = { formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'El servidor está atendiendo demasiadas conexiones: vuelve a probar en un momento.' }
+const OCUPADO = { formato: 'talos-ventana-error/1', codigo: 'ocupado', texto: 'The server is handling too many connections: try again in a moment.' }
 const ID_TAPA_NUEVA = 'e'.repeat(64)
 /** Lo que dice la barra y el visor en cada momento, para ver que nunca se dijo «sin conexión» con el servicio vivo. */
 async function vigilarServicio(page: Page): Promise<() => Promise<string[]>> {
@@ -768,7 +768,7 @@ test('N-1: un 503 «ocupado» en el conjunto se reintenta solo con espera crecie
     fallos = 1000
     a.malo.emitir()
     const vacio = page.locator('[data-vacio="error_conjunto"]')
-    await expect(vacio).toContainText('demasiadas conexiones', { timeout: 30_000 })
+    await expect(vacio).toContainText('too many connections', { timeout: 30_000 })
     await expect(vacio).toContainText('Se vuelve a intentar solo')
     await expect(vacio).not.toContainText('solo cuando cambie')
     await expect(vacio.locator('button[data-hace="reintentar"]')).toBeVisible()

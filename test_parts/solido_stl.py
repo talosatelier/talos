@@ -18,7 +18,7 @@ else:
 
 FICHA = {
     "nombre": "solido_stl",
-    "que_prueba": "Un STL donde va el STEP: no es un STEP.",
+    "que_prueba": "An STL where the STEP should be: it is not a STEP.",
     "cotas": {"lado_mm": 20.0},
     "caso": "stl-como-solido",
 }

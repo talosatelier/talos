@@ -20,7 +20,7 @@ RODILLA = R.SERIE
 
 FICHA = {
     "nombre": "conjunto_rodilla",
-    "que_prueba": "La rodilla bien hecha: encaja, a mirar solo porque la ficha del servo no está medida.",
+    "que_prueba": "The knee done right: it fits, to review only because the servo's datasheet is not measured.",
     "cotas": R.cotas(RODILLA),
     "caso": "rodilla-sana",
 }

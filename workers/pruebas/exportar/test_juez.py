@@ -46,10 +46,10 @@ class Juez(ConProyecto):
             self.exportar(f)
             vistas: dict = {}
             with self.subTest(nombre, que="sitio"):
-                self.no_pasa("la malla de (muslo|tibia)", self.al_mallar(
+                self.no_pasa("the mesh of (muslo|tibia)", self.al_mallar(
                     lambda p, s, c: (s, vistas.setdefault("sitio", c))))              # todas, donde la primera
             with self.subTest(nombre, que="forma"):
-                self.no_pasa("la malla de (muslo|tibia)", self.al_mallar(
+                self.no_pasa("the mesh of (muslo|tibia)", self.al_mallar(
                     lambda p, s, c: (vistas.setdefault("forma", s), c)))
 
     def test_la_misma_pieza_en_dos_sitios(self):
@@ -58,7 +58,7 @@ class Juez(ConProyecto):
             np.testing.assert_allclose(e.caja(pieza), [[-2, -2, z[0]], [2, 2, z[1]]], atol=1e-4, err_msg=pieza)
         self.assertEqual(e.modelo.mesh("muslo").vertnum[0], e.modelo.mesh("tibia").vertnum[0])
         primera: dict = {}
-        self.no_pasa("la malla de tibia", self.al_mallar(
+        self.no_pasa("the mesh of tibia", self.al_mallar(
             lambda p, s, c: (s, c if p == "pelvis" else primera.setdefault("sitio", c))))
 
     def test_el_solido_con_que_compara_lo_lee_el_y_es_el_que_se_peso(self):
@@ -69,7 +69,7 @@ class Juez(ConProyecto):
         for que, malo in (("sitio", lambda s, c: colocar(s, {**c, "posicion_mm": [0, 0, 6.001]})),
                           ("giro", lambda s, c: colocar(s, {**c, "giro": {"eje": [0, 0, 1], "grados": 0.01}}))):
             with self.subTest(que):
-                self.no_pasa("(muslo|tibia) no es el sólido que se pesó", mock.patch.object(juez, "colocar", malo))
+                self.no_pasa("(muslo|tibia) is not the solid that was weighed", mock.patch.object(juez, "colocar", malo))
 
     def test_una_caja_o_un_cilindro_al_espejo_con_todo_torcido(self):
         # la caja que envuelve una forma inclinada es también la de su espejo: solo se ven por sus esquinas y sus bordes
@@ -109,7 +109,7 @@ class Juez(ConProyecto):
             suyas = list(cargas(masas, nombres))
             self.assertEqual(["carga.pie", "carga.pie.2"], [f.nombre for _, f in suyas])
             return [(cuerpo, replace(f, centro=suyas[0][1].centro)) for cuerpo, f in suyas]
-        self.no_pasa("carga.pie.2 no está en su sitio", mock.patch.object(robot, "_cargas", juntas))
+        self.no_pasa("carga.pie.2 is not in its place", mock.patch.object(robot, "_cargas", juntas))
 
     def test_lo_que_no_se_empuja(self):
         self.exportar(ficheros("pata"))
@@ -121,8 +121,8 @@ class Juez(ConProyecto):
             faltan = [[a, b] for i, a in enumerate(n) for b in n[i + 1:] if [a, b] not in [x["cuerpos"] for x in suyos]]
             self.assertTrue(faltan)
             return suyos + [{**suyos[0], "cuerpos": par} for par in faltan]
-        self.no_pasa("los pares que no se empujan", mock.patch.object(X, "_excluir", todos))
-        self.no_pasa("los pares que no se empujan", mock.patch.object(X, "_excluir", lambda r, tocan: excluir(r, tocan)[1:]))
+        self.no_pasa("the pairs that do not push each other", mock.patch.object(X, "_excluir", todos))
+        self.no_pasa("the pairs that do not push each other", mock.patch.object(X, "_excluir", lambda r, tocan: excluir(r, tocan)[1:]))
         # escritos los que son, y publicado uno de menos
         escribir = mjcf.escribir
 
@@ -130,7 +130,7 @@ class Juez(ConProyecto):
             if r.excluidos:
                 r.excluidos = [tuple(x["cuerpos"]) for x in excluir(r, {})]
             return escribir(r)
-        self.no_pasa("los pares que no se empujan", mock.patch.object(mjcf, "escribir", con_todos),
+        self.no_pasa("the pairs that do not push each other", mock.patch.object(mjcf, "escribir", con_todos),
                      mock.patch.object(X, "_excluir", lambda r, tocan: excluir(r, tocan)[:1]))
 
     def test_nada_apagado_ni_cambiado_en_las_opciones(self):
@@ -147,7 +147,7 @@ class Juez(ConProyecto):
     def test_un_paso_de_tiempo_con_la_frecuencia_mal_calculada(self):
         self.exportar(ficheros("pata"))
         frecuencia = paso.frecuencia
-        self.no_pasa("es largo para lo rápido que oscila", mock.patch.object(paso, "frecuencia", lambda m: frecuencia(m) / 4))
+        self.no_pasa("is long for how fast it oscillates", mock.patch.object(paso, "frecuencia", lambda m: frecuencia(m) / 4))
 
     def test_una_malla_con_otra_tolerancia_u_otro_angulo_que_los_que_se_publican(self):
         exportar_stl = SO.exportar_stl
@@ -159,8 +159,8 @@ class Juez(ConProyecto):
                               ("ángulo", lambda s, d, tol, ang: exportar_stl(s, d, tol, ang * 2)),
                               ("más fina", lambda s, d, tol, ang: exportar_stl(s, d, tol, ang / 2))):
                 with self.subTest(nombre, que=que):
-                    self.no_pasa("la malla de tibia no es la de su pieza" if (nombre, que) == ("rodilla", "más basta") else
-                                 "la malla de (muslo|tibia|cadera) no es la que da OCCT a 0.05 mm y 0.2 rad",
+                    self.no_pasa("the mesh of tibia is not that of its part" if (nombre, que) == ("rodilla", "más basta") else
+                                 "the mesh of (muslo|tibia|cadera) is not the one OCCT gives at 0.05 mm and 0.2 rad",
                                  mock.patch.object(SO, "exportar_stl", malo))
 
 

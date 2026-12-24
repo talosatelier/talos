@@ -17,7 +17,7 @@ def _matriz(t: str | None) -> np.ndarray:
         return A
     v = [float(x) for x in t.split()]
     if len(v) != 12:
-        raise NoEvaluable(f"transformación de 3MF con {len(v)} números")
+        raise NoEvaluable(f"3MF transform with {len(v)} numbers")
     A[:3, :3] = np.array(v[:9]).reshape(3, 3).T
     A[:3, 3] = v[9:12]
     return A
@@ -45,7 +45,7 @@ def mallas_3mf(lam: dict) -> list:
     def bajar(fichero, oid, A, item_oid):
         cuerpo = objs.get((fichero, oid))
         if cuerpo is None:
-            raise NoEvaluable(f"el 3MF apunta al objeto {oid} de {fichero}, que no existe")
+            raise NoEvaluable(f"the 3MF points to object {oid} of {fichero}, which does not exist")
         if "<mesh>" in cuerpo:
             vs = np.array(re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', cuerpo), float)
             fs = np.array(re.findall(r'<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"', cuerpo), np.int64)
@@ -134,13 +134,13 @@ def colocar(stl: Path, mallas: list, arboles: dict, mostrar: str | None = None) 
     stl = Path(stl)
     mostrar = str(stl) if mostrar is None else mostrar
     if not stl.is_file():
-        raise NoEvaluable(f"no existe el STL {mostrar}")
+        raise NoEvaluable(f"the STL {mostrar} does not exist")
     try:
         m = trimesh.load_mesh(str(stl), process=True)
     except Exception as e:  # noqa: BLE001 — cualquier fallo de lectura es «no evaluable»
-        raise NoEvaluable(f"el STL {stl.name} no se lee ({type(e).__name__}: {e})") from e
+        raise NoEvaluable(f"the STL {stl.name} cannot be read ({type(e).__name__}: {e})") from e
     if not isinstance(m, trimesh.Trimesh) or len(m.faces) == 0:
-        raise NoEvaluable(f"el STL {stl.name} no es una malla con caras")
+        raise NoEvaluable(f"the STL {stl.name} is not a mesh with faces")
     P = np.asarray(m.vertices, float)
     lo, hi = P.min(0), P.max(0)
     cands, casi = [], []
@@ -163,17 +163,17 @@ def colocar(stl: Path, mallas: list, arboles: dict, mostrar: str | None = None) 
             casi.append((k, info))
     if not cands and casi:
         k, info = min(casi, key=lambda c: c[1]["distancia_max_mm"])
-        dv = (f"; volumen {info['volumen_stl_mm3']} frente a {info['volumen_3mf_mm3']} mm³, área "
-              f"{info['area_stl_mm2']} frente a {info['area_3mf_mm2']} mm² (tolerancia {TOL_VOLUMEN:.1%})"
+        dv = (f"; volume {info['volumen_stl_mm3']} against {info['volumen_3mf_mm3']} mm³, area "
+              f"{info['area_stl_mm2']} against {info['area_3mf_mm2']} mm² (tolerance {TOL_VOLUMEN:.1%})"
               if info.get("volumen_distinto") or info["distancia_max_mm"] < TOL_MALLA else "")
-        que = "los vértices más alejados están a" if info.get("volumen_distinto") else "las superficies se separan hasta"
-        raise NoEvaluable(f"el STL {stl.name} no es la versión laminada: tiene la caja de la parte "
-                          f"«{mallas[k]['nombre']}» del 3MF, pero {que} {info['distancia_max_mm']} mm (tolerancia "
-                          f"{TOL_MALLA}) en {info['donde_stl']} del STL{dv}")
+        que = "the furthest vertices are off by" if info.get("volumen_distinto") else "the surfaces are apart by up to"
+        raise NoEvaluable(f"the STL {stl.name} is not the sliced version: it has the bounding box of the piece "
+                          f"“{mallas[k]['nombre']}” of the 3MF, but {que} {info['distancia_max_mm']} mm (tolerance "
+                          f"{TOL_MALLA}) at {info['donde_stl']} of the STL{dv}")
     if not cands:
-        raise NoEvaluable(f"la pieza {stl.name} (caja {np.round(hi - lo, 3).tolist()} mm) no casa con ninguna malla del "
-                          "3MF laminado: ¿STL de otra pieza o de otra versión? (si el objeto se giró en Bambu Studio, "
-                          "saca las mallas con --extraer-stl)")
+        raise NoEvaluable(f"the part {stl.name} (bounding box {np.round(hi - lo, 3).tolist()} mm) does not match any "
+                          "mesh of the sliced 3MF: is it the STL of another part or of another version? (if the "
+                          "object was rotated in Bambu Studio, get the meshes with --extraer-stl)")
     out = []
     for k, marco, T, como, info in cands:
         mc = m.copy()
@@ -195,7 +195,7 @@ def pieza_de_malla(mk: dict, k: int) -> dict:
     return {"k": k, "ruta": None, "nombre": mk["nombre"] or f"objeto{mk['objeto']}_parte{mk['parte']}", "malla": m,
             "T": np.eye(4), "giro": False, "desplazamiento_a_cama": [0.0, 0.0, 0.0],
             "malla_3mf": {"objeto": mk["objeto"], "parte": mk["parte"], "nombre": mk["nombre"], "marco": "cama",
-                          "casa_por": "es la malla del 3MF"},
+                          "casa_por": "it is the mesh of the 3MF"},
             "estanca": bool(m.is_watertight),
             "caja_cama": [np.round(m.bounds[0], 4).tolist(), np.round(m.bounds[1], 4).tolist()]}
 

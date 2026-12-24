@@ -21,14 +21,14 @@ export const dosAgentes = (): OpcionesPega => ({
 })
 
 const PRUEBAS: [string, string | null, string, string, boolean][] = [
-  ['encaja', null, 'a_mirar', 'Encaja, con 9 cosas a mirar. La primera: la ficha de motor tiene 26 datos que usa esta orden sin medir en el componente (fuente, supuesto).', true],
-  ['simula', null, 'a_mirar', 'Sostiene con 7,561× de margen (bisagra), con 29 cosas sin contrastar: el par de bloqueo del motor a 5 V es «fuente» (no medido).', true],
-  ['aguanta', null, 'a_mirar', 'Por cálculo aguanta: coeficiente mínimo 1,249 en la unión tornillo_1 (aplastamiento en base, caida) (mínimo 1), con 41 cosas a mirar.', true],
-  ['se_imprime', 'base', 'a_mirar', 'Se imprime, con 4 hallazgos a mirar.', false],
-  ['se_imprime', 'tapa', 'a_mirar', 'Se imprime, con 4 hallazgos a mirar.', false],
-  ['se_imprime', 'soporte', 'a_mirar', 'Se imprime, con 5 hallazgos a mirar.', false],
-  ['se_imprime', 'brazo', 'a_mirar', 'Se imprime, con 3 hallazgos a mirar.', false],
-  ['medir', 'tapa', 'pasa', 'Medido: 10477,077 mm³, 6,42 g del laminado, centro de masas en (-1,982; 0; 6,848) mm.', true],
+  ['encaja', null, 'a_mirar', 'It fits, with things to review: 9. The first: the datasheet of motor has 26 data this command uses without measuring them on the component (fuente, supuesto).', true],
+  ['simula', null, 'a_mirar', 'The motors hold the pose with a margin of 7.561× (bisagra); things not verified: 29; the first: the stall torque of motor at 5 V is «fuente» (not measured).', true],
+  ['aguanta', null, 'a_mirar', 'By calculation it holds: lowest safety factor 1.249 in the connection tornillo_1 (aplastamiento in base, caida) (minimum 1); things to review: 41.', true],
+  ['se_imprime', 'base', 'a_mirar', 'It prints, with 4 findings to review.', false],
+  ['se_imprime', 'tapa', 'a_mirar', 'It prints, with 4 findings to review.', false],
+  ['se_imprime', 'soporte', 'a_mirar', 'It prints, with 5 findings to review.', false],
+  ['se_imprime', 'brazo', 'a_mirar', 'It prints, with 3 findings to review.', false],
+  ['medir', 'tapa', 'pasa', 'Measured: 10,477.077 mm³, 6.42 g from the slicing, center of mass at (-1.982, 0, 6.848) mm.', true],
 ]
 
 /** Las respuestas del proyecto sintético con esas ocho pruebas en lugar de las suyas. */

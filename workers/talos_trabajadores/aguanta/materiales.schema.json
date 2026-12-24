@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "talos-materiales/1",
-  "title": "Tabla de materiales de TALOS (v0, borrador)",
-  "description": "Las propiedades de cada material de impresión que usa `aguanta`, cada una con su valor, de dónde sale y si se ha contrastado con probetas impresas y rotas con ese proceso (D-048). La clave de cada material es el tipo de filamento (`filament_type` del laminador, lo que da `impresion.material.tipo` del recibo de `se_imprime`), sin distinguir mayúsculas: dos claves que solo difieren en mayúsculas no valen. Unidades: MPa y %.",
+  "title": "TALOS table of materials (v0, draft)",
+  "description": "The properties of each printing material that `aguanta` uses, each with its value, where it comes from and whether it has been verified with test parts printed and broken with that process (D-048). The key of each material is the filament type (`filament_type` of the slicer, what `impresion.material.tipo` of the `se_imprime` receipt gives), ignoring upper and lower case: two keys that differ only in case are not valid. Units: MPa and %.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -36,19 +36,19 @@
       ],
       "properties": {
         "traccion_xy_mpa": {
-          "description": "Resistencia a tracción en el plano de las capas.",
+          "description": "Tensile strength in the plane of the layers.",
           "$ref": "#/$defs/dato"
         },
         "traccion_z_mpa": {
-          "description": "Resistencia a tracción a través de las capas.",
+          "description": "Tensile strength across the layers.",
           "$ref": "#/$defs/dato"
         },
         "alargamiento_rotura_z_pct": {
-          "description": "Alargamiento de rotura a través de las capas.",
+          "description": "Elongation at break across the layers.",
           "$ref": "#/$defs/dato"
         },
         "contrastado_con_probeta": {
-          "description": "Verdadero solo si las tres propiedades salen de probetas impresas y rotas con este proceso.",
+          "description": "True only if the three properties come from test parts printed and broken with this process.",
           "type": "boolean"
         },
         "nota": {
@@ -70,7 +70,7 @@
           "exclusiveMinimum": 0
         },
         "estado": {
-          "description": "`fuente`: de una ficha o un documento; `probeta`: de probetas impresas y rotas.",
+          "description": "`fuente`: from a datasheet or a document; `probeta`: from test parts printed and broken.",
           "enum": [
             "fuente",
             "probeta"
@@ -90,12 +90,12 @@
               "minLength": 1
             },
             "url": {
-              "description": "Dónde está la fuente (dirección web o informe del ensayo).",
+              "description": "Where the source is (web address or test report).",
               "type": "string",
               "minLength": 1
             },
             "leida": {
-              "description": "Fecha en que se leyó (o se ensayó), AAAA-MM-DD.",
+              "description": "Date it was read (or tested), YYYY-MM-DD.",
               "type": "string",
               "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
             }

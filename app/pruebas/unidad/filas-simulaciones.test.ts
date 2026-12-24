@@ -79,10 +79,10 @@ test('generando: su fila dice la fase y las demás esperan; otra pieza del mismo
 })
 
 test('si falló, reintentar con su motivo; solo en lo que falló', () => {
-  const fallo = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'Primero pasa «Se sostiene».' }
+  const fallo = { tipo: 'elementos_finitos', conjunto: 'banco', pieza: 'tapa', texto: 'First run “Stands”.' }
   const f = filas({ simulador: listo({ fallos: [fallo] }) })[0]!
   assert.deepEqual(f.lineas.map((l) => l.accion.que), ['generar', 'reintentar'])
-  assert.deepEqual(f.lineas[1]!.accion, { que: 'reintentar', motivo: 'Primero pasa «Se sostiene».', espera: null })
+  assert.deepEqual(f.lineas[1]!.accion, { que: 'reintentar', motivo: 'First run “Stands”.', espera: null })
 })
 
 test('sin la lista no se sabe qué está hecho: no se ofrece generar, se dice por qué; mientras se lee, se espera', () => {

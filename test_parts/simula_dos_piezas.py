@@ -28,7 +28,7 @@ PETICION = {"solidos": [D.BASE, D.TAPA], "fichas": [], "medidas": list(MEDIDAS.v
 
 FICHA = {
     "nombre": "simula_dos_piezas",
-    "que_prueba": "Un conjunto sin juntas: no hay nada que simular.",
+    "que_prueba": "An assembly without joints: there is nothing to simulate.",
     "cotas": {"juntas": 0},
     "caso": "dos-piezas-sin-junta",
 }

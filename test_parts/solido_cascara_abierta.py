@@ -20,7 +20,7 @@ CARAS = 5
 
 FICHA = {
     "nombre": "solido_cascara_abierta",
-    "que_prueba": "Una cáscara sin cerrar: sin sólido y sin volumen.",
+    "que_prueba": "A shell that is not closed: no solid and no volume.",
     "cotas": {"lado_mm": 20.0, "caras": CARAS, "solidos": 0},
     "caso": "superficie-abierta",
 }

@@ -614,7 +614,7 @@ fn hecho(p: &Pedido, t: &Trabajadores, ident: &str, apartada: Option<Option<Stri
             "The previous one was not as it had been left: it is kept {donde}."
         ));
     }
-    d.push("It is for viewing and simulating: it is not a test.".into());
+    d.push("It is for viewing and simulating: it is not a check.".into());
     d.join("\n")
 }
 

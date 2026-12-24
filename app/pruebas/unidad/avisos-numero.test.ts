@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { avisoDeNumero, nombreQueAvisa } from '../../src/dominio/avisos-numero.ts'
+import { ponerIdioma } from '../../src/idioma/idioma.ts'
 
 const FUENTE = readFileSync(new URL('../../../workers/talos_trabajadores/generar/simulacion.py', import.meta.url), 'utf8')
 
@@ -25,22 +26,41 @@ function numerosDe(funcion: string): { nombre: string; nota: string }[] {
   })
 }
 
+/** Each number, with its warning (in Spanish, the language these tests run in) and whether its name already warns. */
+const AS_SHOWN: [name: string, warning: string | null, inTheName: boolean][] = [
+  ['WARNING: the highest stress is {aviso[1]}', 'cambia con la malla', true],
+  ['Maximum stress', 'NO converge', false],
+  ['Peak next to screws and loads', 'no es de fiar', false],
+  ['Peak at sharp corners', 'cambia con la malla', false],
+  ['Largest displacement', 'NO converge', false],
+  ['Applied torque (no arrow)', null, false],
+  ['Worst section of “Holds”, solid', null, false],
+  ['That section, printed', 'no es el de la pieza', false],
+]
+
 test('cada número que escribe «Generar» avisa, o no, como está aquí', () => {
-  assert.deepEqual(numerosDelGenerador().map((n) => [n.nombre, avisoDeNumero(n.nota), nombreQueAvisa(n.nombre)]), [
-    ['OJO: lo más cargado está {aviso[1]}', 'cambia con la malla', true],
-    ['Tensión máxima', 'NO converge', false],
-    ['Pico junto a tornillos y cargas', 'no es de fiar', false],
-    ['Pico en esquinas vivas', 'cambia con la malla', false],
-    ['Se mueve como mucho', 'NO converge', false],
-    ['Par aplicado (sin flecha)', null, false],
-    ['Sección peor de «Aguanta», maciza', null, false],
-    ['Esa sección, impresa', 'no es el de la pieza', false],
-  ], 'simulacion.py ha cambiado sus números o sus avisos: mira qué tiene que verse sin pulsar (src/dominio/avisos-numero.ts)')
+  assert.deepEqual(numerosDelGenerador().map((n) => [n.nombre, avisoDeNumero(n.nota), nombreQueAvisa(n.nombre)]), AS_SHOWN,
+    'simulacion.py ha cambiado sus números o sus avisos: mira qué tiene que verse sin pulsar (src/dominio/avisos-numero.ts)')
 })
 
-test('las palabras son las de la nota; varias, seguidas; sin aviso, nada', () => {
-  assert.equal(avisoDeNumero('a más de 1,5 mm de tornillos y cargas; NO converge'), 'NO converge')
-  assert.equal(avisoDeNumero('No es de fiar: cambia con la malla, y no es poco: cambia con la malla'), 'No es de fiar · cambia con la malla')
-  for (const nota of [null, undefined, '', 'maciza; la impresa, más', 'ya no cambia con la malla']) assert.equal(avisoDeNumero(nota), null)
-  assert.equal(nombreQueAvisa('Tensión máxima'), false)
+test('in English the same numbers warn, with the words of their note exactly as written', () => {
+  ponerIdioma('en')
+  try {
+    const numbers = numerosDelGenerador()
+    assert.deepEqual(numbers.map((n) => avisoDeNumero(n.nota) !== null), AS_SHOWN.map(([, warning]) => warning !== null))
+    for (const n of numbers) {
+      const warning = avisoDeNumero(n.nota)
+      if (warning !== null) assert.ok(n.nota.includes(warning), `“${warning}” is not written like that in the note: ${n.nota}`)
+    }
+  } finally {
+    ponerIdioma('es')
+  }
+})
+
+test('the warnings of the note, each one once and in its order; without a warning, nothing', () => {
+  assert.equal(avisoDeNumero('more than 1.5 mm away from screws and loads; it does NOT converge'), 'NO converge')
+  assert.equal(avisoDeNumero('Not reliable: it changes with the mesh, and by a lot: it changes with the mesh'), 'no es de fiar · cambia con la malla')
+  assert.equal(avisoDeNumero('it changes with the mesh; not reliable'), 'cambia con la malla · no es de fiar')
+  for (const nota of [null, undefined, '', 'solid; the printed part, more', 'it no longer changes with the mesh']) assert.equal(avisoDeNumero(nota), null)
+  assert.equal(nombreQueAvisa('Maximum stress'), false)
 })

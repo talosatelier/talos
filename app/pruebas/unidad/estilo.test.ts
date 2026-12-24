@@ -25,7 +25,7 @@ test('un fichero de la versión anterior (sin estilo) se lee entero: lo suyo, y 
     writeFileSync(join(dir, 'ajustes.json'), JSON.stringify(viejo))
     const c = cargarAjustes(dir)
     assert.equal(c.aviso, null)
-    assert.match(c.registro ?? '', /no trae: estilo de la ventana, ambiente, intensidad del marco, degradado o liso, idioma/)
+    assert.match(c.registro ?? '', /does not have: window style, ambience, frame intensity, gradient or flat, language/)
     // Al guardar un cambio se escribe entero (con los campos nuevos) y lo de antes sigue.
     guardarCambio(dir, { estilo: 'mesa', intensidad: 100 }, c.ajustes)
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'ajustes.json'), 'utf8')),
@@ -57,7 +57,7 @@ test('un campo que esta versión no conoce (de una versión nueva) se ignora sin
   const dir = mkdtempSync(join(tmpdir(), 'talos-estilo-'))
   try {
     writeFileSync(join(dir, 'ajustes.json'), JSON.stringify({ ...viejo, estilo: 'piezas', ambiente: 'indigo', intensidad: 100, marco: 'degradado', columna: 'pildora' }))
-    assert.match(cargarAjustes(dir).registro ?? '', /no se conoce y se ignora: columna/)
+    assert.match(cargarAjustes(dir).registro ?? '', /has unknown fields, which are ignored: columna/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

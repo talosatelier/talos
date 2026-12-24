@@ -29,14 +29,11 @@ The contract tests are not here: `contracts/pruebas/test_contratos.py` (needs `j
 ## prohibidos.py
 
 ```
-python3 scripts/prohibidos.py            # lo registrado en HEAD
-python3 scripts/prohibidos.py --indice   # lo que hay en el índice: lo que iría en el próximo commit
-python3 scripts/prohibidos.py --json     # la misma lista en JSON (hallazgos, avisos, errores, lista_privada, codigo)
-TALOS_TERMINOS_PRIVADOS=/ruta/fuera/del/repo/terminos.txt python3 scripts/prohibidos.py --exigir-privados
+python3 scripts/prohibidos.py            # what is committed in HEAD
+python3 scripts/prohibidos.py --indice   # what is in the index: what would go in the next commit
+python3 scripts/prohibidos.py --json     # the same list in JSON (hallazgos, avisos, errores, lista_privada, codigo)
+TALOS_TERMINOS_PRIVADOS=/path/outside/the/repo/terms.txt python3 scripts/prohibidos.py --exigir-privados
 ```
-
-(Without options it checks what is committed in HEAD; `--indice`, what is in the index, that is, what would go in the
-next commit; `--json`, the same list in JSON.)
 
 Exit code: **0** clean · **1** something forbidden · **2** could not check (not a repo, no git, git fails, a repo
 without commits without `--indice`, a badly written exception, a private list that is unreadable, empty or with a badly
@@ -74,7 +71,7 @@ out in seconds.
 - **Nothing from the list is printed**: a finding says «the term on line N of the private list» and the first line of
   the file where it appears; if the term is in the path, the path is shown with that part masked (`***`).
 - Without the variable, only the public rules run, it exits with 0 if there is nothing else and says so on the last line
-  («Lista privada: sin configurar»). With `--exigir-privados`, without the variable it exits with 2: that is what is used
+  («Private list: not set up»). With `--exigir-privados`, without the variable it exits with 2: that is what is used
   before publishing.
 - In the CI (`.github/workflows/ci.yml`, job `basico`) the list arrives through the repo secret
   `TALOS_TERMINOS_PRIVADOS` (the file's content), which the step writes to a temporary file. PRs that come from a fork
@@ -160,11 +157,11 @@ python3 scripts/informe_proyecto.py PROYECTO --salida expediente.html [--estado 
     [--sin-laminas] [--fecha 2026-12-01T12:00+01:00] [--rutas-completas] [--parcial]
 ```
 
-The quoted verdict phrases below are the script's literal output, in Spanish.
+The quoted phrases below are the script's literal output.
 
 - `PROYECTO` is the base folder (the paths of `entradas` hang from it); `--conjunto` and `--recibos` are relative to it.
   Receipts: the `*.json` of the folder, without subfolders (`historial/` does not count); a file that is not a
-  `talos-recibo/1` is named («no es un recibo») and does not count. If they exist, it reads `cargas.json` and `AVANCE.md`
+  `talos-recibo/1` is named («not a receipt») and does not count. If they exist, it reads `cargas.json` and `AVANCE.md`
   (at the end, escaped and folded).
 - **Cross-check** (at the very top; the only thing the script checks on its own): with `--estado` (the folder that has
   `trabajos/`), each receipt against `trabajos/<id_trabajo>/recibo.json` **by content** (the JSON read, written one
@@ -173,46 +170,45 @@ The quoted verdict phrases below are the script's literal output, in Spanish.
   `simula` receipt and against its `salida/cargas.json`; that all receipts give the same fingerprint for each file; the
   non-empty `umbrales`/`parametros` of each `peticion.json` («arguments that are not the defaults»). An `id_trabajo`
   that is not hexadecimal or an input that leaves the project is not followed: it counts as a failure. Without
-  `--estado`, «sin cotejar con el estado» (not cross-checked with the state folder), stated at the top as a caveat, with
-  «no se ha podido comprobar que los recibos que unas órdenes pasan a otras sean los publicados» (it could not be checked
-  that the receipts some commands pass to others are the published ones).
+  `--estado`, «not cross-checked with the state folder», stated at the top as a caveat, with «it could not be checked that
+  the receipts some commands pass to others are the published ones».
 - **What passes from one command to another** (D-065), recognised by the file's content, not by its name, its folder or
   its role: an input that is a `talos-recibo/1` must be, with `--estado`, equal to the one published with its
-  `id_trabajo` («<orden> usó como <papel> un recibo que no es el publicado (<ruta>)») and, with or without state, the one
+  `id_trabajo` («<command> used as <role> a receipt that is not the published one (<path>)») and, with or without state, the one
   the dossier shows for that command and part: the same file or one with the same content (decision: an exact copy in
-  another folder is fine and the detail says so); if the dossier shows none for that command and part, «ojo» (covered by
-  «INCOMPLETO»). An input that is a `talos-cargas/1` (whatever it is called) must have the fingerprint
+  another folder is fine and the detail says so); if the dossier shows none for that command and part, «to review» (covered by
+  «INCOMPLETE»). An input that is a `talos-cargas/1` (whatever it is called) must have the fingerprint
   `datos.cargas.sha256` of a `simula` receipt of the dossier and, with `--estado`, be equal to its `salida/cargas.json`.
-  Whatever does not comply: «EXPEDIENTE NO FIABLE» (dossier not reliable).
+  Whatever does not comply: «DOSSIER NOT RELIABLE».
 - **Chain**: `se_imprime` and `medir` of each part of the assembly (by its `pieza`/`solido` input), and `encaja`,
-  `simula` and `aguanta` of THAT assembly (its `conjunto` input is `--conjunto`). If any is missing, «INCOMPLETO: faltan
-  …» (incomplete: missing …) and it exits with 1; `--parcial` deliberately asks for a dossier with fewer commands: it
+  `simula` and `aguanta` of THAT assembly (its `conjunto` input is `--conjunto`). If any is missing, «INCOMPLETE:
+  missing …» and it exits with 1; `--parcial` deliberately asks for a dossier with fewer commands: it
   says so as a caveat and exits with 0 if the rest is fine. A receipt of `encaja`, `simula` or `aguanta` of another
   assembly in the folder is a cross-check failure. Two or more receipts of the same command and part come out at the top
   as a caveat with their verdicts (the worst wins).
 - **Order of the page**, for someone who does not know the project: title and what a receipt is; verdict in one sentence
-  («NO vale como está» (not valid as it is) if any `falla`, `no_evaluable` or `rechazado`; «Sin ningún falla; quedan N
-  cosas a mirar» (no failures; N things left to review); «Todo pasa» (all pass); before it, «INCOMPLETO: faltan …» and,
-  even before that, with the cross-check wrong, «EXPEDIENTE NO FIABLE: …», in red);
+  («NOT valid as it is» if any `falla`, `no_evaluable` or `rechazado`; «Nothing fails; things left to review: N»;
+  «Everything passes»; before it, «INCOMPLETE: missing …» and, even before that, with the cross-check wrong,
+  «DOSSIER NOT RELIABLE: …», in red);
   the cross-check, and a line with how many things the receipts declare they do not cover and a link to the end; the
   first sheet; table of receipts (in chain order); numbers (mass from `medir`; torque, locking, margin and posture from
-  `simula`; minimum coefficient and the ten lowest from `aguanta` —since 0.7.0, of each connection only its worst and, with
+  `simula`; lowest safety factor and the ten lowest from `aguanta` —since 0.7.0, of each connection only its worst and, with
   a whole robot, of each part too; if the lists do not fit in the receipt, it says what is missing; both point to
   `salida/filas.json`—; clearances, sweep, clearance at each step, maximum `hueco_mm` and `zonas` from `encaja` —«—» if the
-  receipt does not carry them, like `encaja` 0.2.0—; slicing findings from `se_imprime`); the «to review» items in the skill's two blocks; «Más láminas» (more sheets: those of the other
+  receipt does not carry them, like `encaja` 0.2.0—; slicing findings from `se_imprime`); the «to review» items in the skill's two blocks; «More sheets» (those of the other
   angles, if there is more than one); what TALOS does not check (the de-duplicated union of `alcance.no_cubre`,
   complete, folded in `<details>` and open when printed with `::details-content`); design files with their fingerprint
   and the receipt-by-receipt cross-check; the log; the footer (date, versions, folders and the command it was generated
-  with). It never writes «ready to print» or «verified». Everything that comes from a file is escaped. «N cosas a mirar»
-  counts each `datos.a_mirar` and each slicing finding of the gate table.
+  with). It never writes «ready to print» or «verified». Everything that comes from a file is escaped. «things left to
+  review: N» counts each `datos.a_mirar` and each slicing finding of the gate table.
 - **Paths**: the dossier is shown outside. By default, only the name comes out of the project and state folders, and the
   home folder (`~`, the one in `HOME`) is written `~` in everything shown (the command, receipt texts, the sheets'
   reason). `--rutas-completas` leaves everything as it is.
 - **Sheets**: it imports `dibujar_conjunto.py` (by default, the first joint at 0° and at its two limits). With the system
-  `python3` there is no CadQuery: the dossier comes out anyway with «láminas no generadas: <motivo>» (sheets not
-  generated). To have them, the `.venv` Python.
+  `python3` there is no CadQuery: the dossier comes out anyway with «sheets not generated: <reason>».
+  To have them, the `.venv` Python.
 
-It exits with **0** if nothing gives «falla», «no evaluable» or «rechazado», the cross-check is fine (or was not asked
+It exits with **0** if nothing gives «fails», «not evaluable» or «rejected», the cross-check is fine (or was not asked
 for) and the chain is whole (or `--parcial` was asked for), **1** if not, **2**
 if the project cannot be read (no assembly, no receipts folder, no receipt at all, `--estado` without `trabajos/`), and
 it writes a summary line. Same files and same `--fecha`, same bytes.
@@ -220,19 +216,18 @@ it writes a summary line. Same files and same `--fecha`, same bytes.
 **It does not:** validate the receipts against their schema (it only reads what it finds, «—» if missing or of another
 type: `"datos": 5` does not bring the script down), authenticate anything beyond
 comparing with the state folder (whoever can write in it can change both), look at receipts in `historial/` or at the
-`se_imprime` findings that the receipt does not carry (it says so: «solo en el detalle del trabajo», only in the job's
-detail).
+`se_imprime` findings that the receipt does not carry (it says so: «only in the job's detail»).
 
 Test: `scripts/pruebas/test_informe_proyecto.py` (system python3): all fine → 0 with the cross-check sentences; a receipt
 with a changed number, an input changed or missing, `cargas.json` changed or different from the published one, a receipt
 not in the state folder, `id_trabajo` with `..`, an input outside the project and two fingerprints of the same solid → 1
-and «EXPEDIENTE NO FIABLE» at the top; `falla`, `no_evaluable`, `rechazado` → 1 and «NO vale como está»; without
+and «DOSSIER NOT RELIABLE» at the top; `falla`, `no_evaluable`, `rechazado` → 1 and «NOT valid as it is»; without
 `--estado` → the caveat (with the sentence about what passes between commands); receipts written by the terminal (sorted
-keys) → «igual al publicado» and 0, and `true` → `1` → «DISTINTO»; a measurement forged in another folder used by
+keys) → «same as the published one» and 0, and `true` → `1` → «DIFFERENT»; a measurement forged in another folder used by
 `simula` and `aguanta`, with and without state, a published measurement that is not the one shown and a receipt-input
 with another role → 1; an exact copy → 0; loads with another name or in any role that are not those of `simula`, or with
 their fingerprint but different from the published one → 1, and a copy with another name → 0; incomplete chain →
-«INCOMPLETO» and 1, with `--parcial` → caveat and 0, NO FIABLE before INCOMPLETO, a receipt of another assembly; two
+«INCOMPLETE» and 1, with `--parcial` → caveat and 0, NOT RELIABLE before INCOMPLETE, a receipt of another assembly; two
 receipts of the same command and part; non-default arguments; escaped `<script>`; a file that is not a receipt; absent
 field → «—»; `datos` and receipt fields of another type (number, text, list, null, boolean) in each command → never an
 exception; two runs → same bytes; without CadQuery → without sheets; unreadable project → 2; through the terminal; the

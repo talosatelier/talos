@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "talos_trabajadores"
 dynamic = ["version"]
-description = "Trabajadores de TALOS: laminar y mirar el G-code (Python)."
+description = "TALOS workers: slice and look at the G-code (Python)."
 # 3.10 es el Python del CI (ubuntu-22.04) y de los trabajadores (D-017).
 requires-python = ">=3.10"
 license = { text = "MIT" }

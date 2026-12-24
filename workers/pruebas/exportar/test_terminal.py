@@ -48,8 +48,8 @@ class Terminal(ConProyecto):
         rc, out, err = self.correr()
         self.assertEqual(0, rc, err)
         self.assertIn(str(self.todas / "conjunto_mjcf"), out)
-        self.assertIn("Loads: Dentro, como en «Se sostiene»: pie (100 g)", out)
-        self.assertIn("it is not a test", out)
+        self.assertIn("Loads: Included, as in TALOS's “Stands” check: pie (100 g)", out)
+        self.assertIn("it is not a check", out)
         self.assertEqual(5, len(err.splitlines()), err)                 # una línea por fase, y nada del ruido de las bibliotecas
         de_la_orden = self.bytes_de(self.todas)
         self.assertEqual("conjunto_mjcf", self.exportar().carpeta.name)
@@ -89,7 +89,7 @@ class Terminal(ConProyecto):
         (self.p / SIMULA).unlink()
         rc, out, err = self.correr()
         self.assertEqual((2, ""), (rc, out))
-        self.assertIn("Primero pasa «Se sostiene»", err)
+        self.assertIn("First run “Stands”", err)
         self.assertIn("talos simula", err)
         self.assertFalse(self.todas.exists())
 

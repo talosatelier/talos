@@ -20,7 +20,7 @@ OTRA = (30, 0, 0, 40, 10, 10)
 
 FICHA = {
     "nombre": "solido_dos_cuerpos",
-    "que_prueba": "Dos sólidos en un STEP: no son una pieza.",
+    "que_prueba": "Two solids in one STEP: they are not one part.",
     "cotas": {"lado_mm": 20.0, "otra_caja_mm": list(OTRA), "solidos": 2},
     "caso": "dos-solidos",
 }

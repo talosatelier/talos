@@ -218,7 +218,7 @@ fn orden_desconocida_se_arregla_declarandola_y_volviendo_a_lanzar() {
     );
     let r = lanzar_p(&b, &p, false).json;
     assert_eq!(r["codigo"], "orden_desconocida", "{r}");
-    assert!(consejo(&r).contains("fichero de ejecutores"), "{r}");
+    assert!(consejo(&r).contains("executors file"), "{r}");
     e["ordenes"]["nueva"] = e["ordenes"]["operacion_falsa"].clone();
     b.poner_ejecutores(&e);
     let s = lanzar_p(&b, &p, false);
@@ -363,7 +363,11 @@ fn un_trabajo_de_un_formato_anterior_se_aparta_entero_y_se_vuelve_a_ejecutar_con
         "{}",
         s.json
     );
-    assert_eq!(arbol(&carpeta), antes, "sin reintentar se tocó algo");
+    assert_eq!(
+        arbol(&carpeta),
+        antes,
+        "without retrying, something was touched"
+    );
 
     let s = lanzar_p(&b, &p, true);
     assert_eq!(s.codigo, 0, "{}", s.json);
@@ -382,7 +386,7 @@ fn un_trabajo_de_un_formato_anterior_se_aparta_entero_y_se_vuelve_a_ejecutar_con
         .collect();
     assert_eq!(
         apartado, esperado,
-        "el intento anterior no se apartó tal cual"
+        "the previous attempt was not set aside as it was"
     );
 }
 
@@ -402,7 +406,7 @@ fn parar_del_todo(pid: i32) {
         }
         assert!(
             inicio.elapsed() < Duration::from_secs(10),
-            "{pid} no se paró: {estado}"
+            "{pid} did not stop: {estado}"
         );
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -443,7 +447,10 @@ fn con_supervisor_vivo_o_formato_posterior_reintentar_no_toca_un_estado_de_otra_
         "{}",
         s.json
     );
-    assert_eq!(tras_vivo, antes, "con el supervisor vivo se tocó algo");
+    assert_eq!(
+        tras_vivo, antes,
+        "with the supervisor alive, something was touched"
+    );
 
     // Ya sin supervisor y con un formato posterior: tampoco.
     esperar_muerte(supervisor, Duration::from_secs(5));
@@ -464,7 +471,7 @@ fn con_supervisor_vivo_o_formato_posterior_reintentar_no_toca_un_estado_de_otra_
     assert_eq!(
         arbol(&carpeta),
         antes,
-        "con un formato posterior se tocó algo"
+        "with a later format, something was touched"
     );
     assert!(!carpeta.join("intentos").exists());
 }
@@ -530,7 +537,7 @@ fn solo_un_numero_de_formato_bien_escrito_y_menor_cuenta_como_anterior() {
             "{formato}: {}",
             s.json
         );
-        assert_eq!(arbol(&carpeta), antes, "{formato}: se tocó algo");
+        assert_eq!(arbol(&carpeta), antes, "{formato}: something was touched");
     }
 }
 
@@ -572,9 +579,13 @@ fn intentos_que_no_es_una_carpeta_de_verdad_da_error_sin_mover_ni_borrar_nada() 
         assert_eq!(
             arbol(&carpeta),
             antes,
-            "{que}: se tocó la carpeta del trabajo"
+            "{que}: the job's folder was touched"
         );
-        assert_eq!(arbol(&fuera), fuera_antes, "{que}: se tocó lo de fuera");
+        assert_eq!(
+            arbol(&fuera),
+            fuera_antes,
+            "{que}: what is outside was touched"
+        );
     }
 }
 
@@ -596,14 +607,14 @@ fn reintentar_un_formato_anterior_para_antes_lo_que_queda_vivo_de_su_ambito() {
         .unwrap();
     esperar_fichero(&salida.join("trabajador.pid"), Duration::from_secs(10));
     let estado = b.estado_interno(&id);
-    let ambito = std::path::PathBuf::from(estado["grupo"].as_str().expect("sin ámbito"));
+    let ambito = std::path::PathBuf::from(estado["grupo"].as_str().expect("without a scope"));
     let supervisor = estado["pid_supervisor"].as_i64().unwrap() as i32;
     std::fs::write(ambito.join("sup/cgroup.kill"), "1").unwrap();
     assert!(esperar_muerte(supervisor, Duration::from_secs(5)));
     std::thread::sleep(Duration::from_millis(300));
     assert!(
         !muerto(hijo),
-        "el hijo murió solo: la prueba no prueba nada"
+        "the child died by itself: the test proves nothing"
     );
     let mut viejo = b.estado_interno(&id);
     viejo["formato"] = json!("talos-estado-interno/1");
@@ -619,7 +630,7 @@ fn reintentar_un_formato_anterior_para_antes_lo_que_queda_vivo_de_su_ambito() {
         let _ = std::fs::write(ambito.join("cgroup.kill"), "1");
     }
     assert_eq!(s.codigo, 0, "{}", s.json);
-    assert!(!vivo, "el hijo del intento apartado sigue vivo");
+    assert!(!vivo, "the child of the attempt set aside is still alive");
     assert!(carpeta.join("intentos/1/estado.json").exists());
     b.talos(&["cancelar", &id]);
 }

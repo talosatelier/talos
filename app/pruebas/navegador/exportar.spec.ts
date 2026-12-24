@@ -591,7 +591,7 @@ test.describe('en inglés', () => {
       ]
       const dicen = [
         "Getting each part's shape", "The previous one wasn't as it had been left: it is kept in exportado/banco_mjcf_1.", "Its warnings and what it doesn't include couldn't be read.", "It wasn't exported",
-        'The “Stands” test is missing: the weights and the joints come from it. Ask the agent to run it.', 'Something has changed since the “Stands” test was last run: ask the agent to run it again.',
+        'The “Stands” check is missing: the weights and the joints come from it. Ask the agent to run it.', 'Something has changed since the “Stands” check was last run: ask the agent to run it again.',
       ]
       for (const [i, x] of estados.entries()) {
         await pegaExportar(page, (p, x) => p.poner(x), x)

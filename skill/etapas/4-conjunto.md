@@ -37,7 +37,7 @@ talos encaja args/conjunto.encaja.json --hasta-acabar > recibos/conjunto.encaja.
 - `aguanta`: rows with `coeficiente` < minimum (connection, `modo`, part, `caso`) in `datos.secciones` and
   `datos.uniones` (each one's worst; all: `salida/filas.json`). «Borde»: edge, also a hole's. Cases per joint:
   `sostener_<junta>` (weight) and `bloqueo_<junta>` (full locking torque; usually rules).
-- **Removing a fillet to raise the coefficient does not fix the part**: the sharp corner is checked at 1 mm or more and
+- **Removing a fillet to raise the safety factor does not fix the part**: the sharp corner is checked at 1 mm or more and
   the fillet at its edge. More radius or more material.
 - **`aguanta` does not compute every part**: which it skips, in `datos.secciones_por_pieza`. To the report. It only
   follows the assembly's loads: put them all in.
@@ -53,7 +53,7 @@ talos encaja args/conjunto.encaja.json --hasta-acabar > recibos/conjunto.encaja.
 - Moving the part away, or a window, clears a datasheet zone (`zona_invadida`, `zona_supuesta_invadida`: connector,
   cable); `datos.zonas[].aire_min_mm`: room left.
 - `zona_sin_calcular`: a zone that may govern, not computed (`datos.zonas_sin_calcular`); `datos.lo_calculado` **is not
-  the part's coefficient**. Change the shape or say so.
+  the part's safety factor**. Change the shape or say so.
 - `hueco_sin_medir`: put material of each part under the head.
 
 ## With a mesh part

@@ -20,7 +20,7 @@ RODILLA = R.replace(R.SERIE, puente_y=(8.0, 12.0))
 
 FICHA = {
     "nombre": "conjunto_rodilla_choca_montada",
-    "que_prueba": "La tibia invade el cuerpo del servo en posición montada.",
+    "que_prueba": "The tibia cuts into the body of the servo in the assembled position.",
     "cotas": {**R.cotas(RODILLA), "puente_y_mm": list(RODILLA.puente_y), "volumen_en_el_servo_mm3": 414.0},
     "caso": "rodilla-choca-montada",
 }

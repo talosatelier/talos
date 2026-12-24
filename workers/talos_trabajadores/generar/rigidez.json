@@ -1,6 +1,6 @@
 {
   "formato": "talos-rigidez/1",
-  "nota": "Rigidez de las fichas del fabricante (sus probetas, al 100 %; no de este proceso). Solo cambia cuánto se mueve la pieza: la tensión de una pieza sujeta así no depende de E.",
+  "nota": "Stiffness from the manufacturer's datasheets (their test pieces, at 100 %; not of this process). It only changes how much the part moves: the stress of a part held like this does not depend on E.",
   "materiales": {
     "PLA": {
       "young_xy_mpa": 2680, "young_z_mpa": 2160,

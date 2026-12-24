@@ -19,7 +19,8 @@ else:
 
 FICHA = {
     "nombre": "aguanta_lengueta",
-    "que_prueba": "La lengüeta flexa a lo fino y no aguanta entre los agujeros de sus tornillos, donde la pieza cambia de dirección.",
+    "que_prueba": "The tongue bends across its thin side and does not hold between its screw holes, where the part "
+                  "changes direction.",
     "cotas": {"lengueta_mm": [18.0, 16.0, 2.0], "cubo_mm": 30.0, "masa_g": 1000.0},
     "caso": "lengueta-entre-tornillos",
 }

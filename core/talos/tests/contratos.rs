@@ -38,7 +38,7 @@ fn codigos_json_es_la_lista_del_binario_en_los_dos_sentidos() {
         for campo in ["frase", "que_si_funcionaria"] {
             assert!(
                 c[campo].as_str().is_some_and(|t| !t.is_empty()),
-                "{clave:?} sin {campo}"
+                "{clave:?} without {campo}"
             );
         }
         assert!(c["reintentar"].is_boolean(), "{clave:?}");
@@ -49,7 +49,7 @@ fn codigos_json_es_la_lista_del_binario_en_los_dos_sentidos() {
         let e = lista
             .iter()
             .find(|x| x["codigo"] == c.codigo() && x["veredicto"] == v.as_str())
-            .unwrap_or_else(|| panic!("falta en codigos.json: {} ({v})", c.codigo()));
+            .unwrap_or_else(|| panic!("missing from codigos.json: {} ({v})", c.codigo()));
         assert_eq!(
             e["que_si_funcionaria"].as_str().unwrap(),
             c.que_si_funcionaria(),
@@ -68,13 +68,13 @@ fn codigos_json_es_la_lista_del_binario_en_los_dos_sentidos() {
         let e = lista
             .iter()
             .find(|x| x["codigo"] == c && x["veredicto"] == "error")
-            .unwrap_or_else(|| panic!("falta en codigos.json: {c} (error)"));
+            .unwrap_or_else(|| panic!("missing from codigos.json: {c} (error)"));
         assert_eq!(e["reintentar"], false, "{c}");
         del_binario.insert((c.to_string(), "error".to_string()));
     }
     assert_eq!(
         vistos, del_binario,
-        "codigos.json tiene códigos que el binario no"
+        "codigos.json has codes that the binary does not"
     );
     // El esquema del estado admite justo esos errores.
     let esquema = leer_json(&raiz_repo().join("contracts/nucleo/estado.schema.json"));
@@ -124,18 +124,18 @@ fn todo_codigo_de_error_del_fuente_esta_en_la_lista_cerrada() {
     let fuente = codigos_en_el_fuente();
     assert!(
         fuente.len() >= 10,
-        "la búsqueda no encontró casi nada: {fuente:?}"
+        "the search found almost nothing: {fuente:?}"
     );
     let lista: BTreeSet<String> = CODIGOS_ERROR.iter().map(|c| c.to_string()).collect();
     let sobran: Vec<_> = fuente.difference(&lista).collect();
     assert!(
         sobran.is_empty(),
-        "códigos de error que no están en la lista: {sobran:?}"
+        "error codes that are not in the list: {sobran:?}"
     );
     let sin_uso: Vec<_> = lista.difference(&fuente).collect();
     assert!(
         sin_uso.is_empty(),
-        "códigos de la lista que el fuente no usa: {sin_uso:?}"
+        "codes in the list that the source does not use: {sin_uso:?}"
     );
 }
 
@@ -150,7 +150,7 @@ fn los_contratos_del_nucleo_compilan_y_no_llevan_rutas_de_ninguna_maquina() {
         ] {
             assert!(
                 !texto.contains(raiz),
-                "{} lleva una ruta absoluta ({raiz}): D-020",
+                "{} carries an absolute path ({raiz}): D-020",
                 f.path().display()
             );
         }
@@ -161,7 +161,7 @@ fn los_contratos_del_nucleo_compilan_y_no_llevan_rutas_de_ninguna_maquina() {
         }
         vistos += 1;
     }
-    assert_eq!(vistos, 10, "se esperaban 9 esquemas y codigos.json");
+    assert_eq!(vistos, 10, "9 schemas and codigos.json were expected");
 }
 
 #[test]

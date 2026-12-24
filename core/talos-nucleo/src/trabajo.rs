@@ -86,7 +86,7 @@ pub fn plantilla_estado_interno() -> Value {
             segundos: 0.0,
         }),
     };
-    serde_json::to_value(e).expect("el estado siempre se pasa a JSON")
+    serde_json::to_value(e).expect("the state always converts to JSON")
 }
 
 /// Las claves de `valor` que no están en `plantilla`, a cualquier nivel de objeto («ejecutor.campo_nuevo»).
@@ -147,11 +147,11 @@ pub const CODIGOS_JSON: &str = include_str!("../../../contracts/nucleo/codigos.j
 pub fn codigos_nucleo() -> &'static [Value] {
     static LISTA: OnceLock<Vec<Value>> = OnceLock::new();
     LISTA.get_or_init(|| {
-        let v: Value = serde_json::from_str(CODIGOS_JSON).expect("codigos.json es JSON");
+        let v: Value = serde_json::from_str(CODIGOS_JSON).expect("codigos.json is JSON");
         v["codigos"]
             .as_array()
             .cloned()
-            .expect("codigos.json tiene «codigos»")
+            .expect("codigos.json has `codigos`")
     })
 }
 
@@ -161,7 +161,7 @@ pub fn que_si_funcionaria_error(codigo: &str) -> &'static str {
         .iter()
         .find(|c| c["codigo"] == codigo && c["veredicto"] == "error")
         .and_then(|c| c["que_si_funcionaria"].as_str())
-        .unwrap_or("Leer el mensaje.")
+        .unwrap_or("Read the message.")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,7 +312,7 @@ impl Respuesta {
     pub fn a_json(&self) -> Value {
         match self {
             Respuesta::Recibo(r) => {
-                serde_json::to_value(r).expect("un recibo siempre se pasa a JSON")
+                serde_json::to_value(r).expect("a receipt always converts to JSON")
             }
             Respuesta::Estado(v) | Respuesta::Explicacion(v) => v.clone(),
             Respuesta::Error {
@@ -322,7 +322,7 @@ impl Respuesta {
             } => {
                 debug_assert!(
                     CODIGOS_ERROR.contains(codigo),
-                    "código de error fuera de la lista cerrada: {codigo}"
+                    "error code outside the closed list: {codigo}"
                 );
                 json!({
                 "formato": FORMATO_ESTADO,

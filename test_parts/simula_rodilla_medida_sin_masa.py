@@ -21,7 +21,7 @@ else:
 
 FICHA = {
     "nombre": "simula_rodilla_medida_sin_masa",
-    "que_prueba": "Una medida sin laminado no da masa: se rechaza, no se estima.",
+    "que_prueba": "A measurement without slicing gives no mass: it is rejected, not estimated.",
     "cotas": R.cotas(),
     "caso": "rodilla-pieza-sin-masa",
 }

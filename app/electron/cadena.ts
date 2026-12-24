@@ -210,7 +210,7 @@ function peticionDe(y: Proyecto, estado: string, ruta: string, r: Recibo, orden:
     if (t?.formato !== 'talos-trabajo/1' || t.orden !== orden || !Array.isArray(t.entradas)) return null
     const entradas = t.entradas.map((v) => {
       const e = objeto(v)
-      if (typeof e?.papel !== 'string' || typeof e.ruta !== 'string') throw new Error('entrada que no se entiende')
+      if (typeof e?.papel !== 'string' || typeof e.ruta !== 'string') throw new Error('input that cannot be understood')
       return { papel: e.papel, ruta: e.ruta }
     })
     // Los topes `nucleo_…` los pone TALOS: no se piden.

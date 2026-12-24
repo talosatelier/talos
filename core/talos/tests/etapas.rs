@@ -110,7 +110,7 @@ impl Proyecto {
 
     fn cambiar(&self, rel: &str, de: &str, a: &str) {
         let t = self.leer(rel);
-        assert!(t.contains(de), "{rel} no tiene {de:?}");
+        assert!(t.contains(de), "{rel} does not have {de:?}");
         self.escribir(rel, &t.replacen(de, a, 1));
     }
 
@@ -304,7 +304,7 @@ impl Proyecto {
         let v = self.etapas();
         let linea = etapa(&v, numero)["apunta"]
             .as_str()
-            .unwrap_or_else(|| panic!("sin línea que apuntar: {v:#}"))
+            .unwrap_or_else(|| panic!("no line to write down: {v:#}"))
             .replace("<quién>", "Ale")
             .replace("<AAAA-MM-DD>", "2026-12-19");
         let t = self.leer("PROYECTO.md");
@@ -325,7 +325,7 @@ fn etapa(v: &Value, numero: i64) -> &Value {
         .unwrap()
         .iter()
         .find(|e| e["numero"] == numero)
-        .unwrap_or_else(|| panic!("sin la etapa {numero}: {v:#}"))
+        .unwrap_or_else(|| panic!("without stage {numero}: {v:#}"))
 }
 
 /// Los números de las etapas hechas.
@@ -422,7 +422,7 @@ fn un_proyecto_entero_se_cierra_etapa_a_etapa_y_solo_con_vales_y_recibos() {
         v["no_comprobado"][0]
             .as_str()
             .unwrap()
-            .contains("no puede distinguir"),
+            .contains("cannot tell"),
         "{v:#}"
     );
 }
@@ -485,10 +485,14 @@ fn cambiar_un_fichero_devuelve_a_pendiente_lo_que_depende_de_el_y_solo_eso() {
         assert_eq!(
             (hechas(&v), toca(&v).0),
             (siguen, le_toca),
-            "al cambiar {ruta} ({de} → {a}): {v:#}"
+            "on changing {ruta} ({de} → {a}): {v:#}"
         );
         p.escribir(ruta, &antes);
-        assert_eq!(hechas(&p.etapas()), [1, 2, 3, 4, 5], "al volver {ruta}");
+        assert_eq!(
+            hechas(&p.etapas()),
+            [1, 2, 3, 4, 5],
+            "on putting {ruta} back"
+        );
     }
     // Al cambiar un sólido, el vale de la forma caduca, pero no frena las etapas de recibos: se pide otra vez al final.
     p.cambiar("piezas/muslo.step", "muslo", "muslo v2");
@@ -882,8 +886,8 @@ fn un_conjunto_que_no_cuenta_por_su_sitio_su_extension_o_su_formato_se_avisa() {
     let otro = entero.replace("talos-conjunto/1", "talos-conjunto/2");
     assert!(sin_formato != entero && otro != entero);
     for (rel, texto, dice) in [
-        ("conjuntos/de_pie.json", &entero, "raíz"),
-        ("conjuntos/2026/v2/de_pie.json", &entero, "raíz"),
+        ("conjuntos/de_pie.json", &entero, "project root"),
+        ("conjuntos/2026/v2/de_pie.json", &entero, "project root"),
         ("de_pie.JSON", &entero, ".json"),
         ("de_pie.json", &sin_formato, "talos-conjunto/1"),
         ("de_pie.json", &otro, "talos-conjunto/2"),
@@ -906,7 +910,7 @@ fn un_conjunto_que_no_cuenta_por_su_sitio_su_extension_o_su_formato_se_avisa() {
     let v = p.etapas();
     assert_eq!(v["avisos"].as_array().unwrap().len(), 1, "{v:#}");
     let t = v["avisos"][0]["texto"].as_str().unwrap();
-    assert!(t.contains("y 20 más") && t.len() < 600, "{t}");
+    assert!(t.contains("and 20 more") && t.len() < 600, "{t}");
 }
 
 #[test]
@@ -1022,7 +1026,7 @@ fn una_plantilla_sin_rellenar_o_un_vale_mal_escrito_no_cierran_nada() {
     assert_eq!(toca(&v), (1, "agente"));
     assert!(
         etapa(&v, 1).get("apunta").is_none(),
-        "no se pide un vale de un encargo a medias"
+        "no approval is asked for on a half-written brief"
     );
     let p = Proyecto::con_pagina("etapas-vales");
     let huella = etapa(&p.etapas(), 1)["huella"]
@@ -1284,7 +1288,7 @@ fn lo_que_se_lee_del_encargo_tiene_un_tope_y_se_dice() {
     }
     let v = p.etapas();
     assert_eq!(motivos(&v, 1)[0], "no_se_lee", "{}", textos(&v, 1));
-    assert!(textos(&v, 1).contains("1000 ficheros"), "{}", textos(&v, 1));
+    assert!(textos(&v, 1).contains("1000 files"), "{}", textos(&v, 1));
 }
 
 #[test]
@@ -1317,10 +1321,10 @@ fn una_pagina_que_no_se_lee_no_es_un_proyecto_sin_pagina() {
     mira("1 MiB");
     std::fs::rename(&ruta, p.b.dir.join("PROYECTO.md")).unwrap();
     std::os::unix::fs::symlink(p.b.dir.join("PROYECTO.md"), &ruta).unwrap();
-    mira("enlace");
+    mira("link");
     std::fs::remove_file(&ruta).unwrap();
     std::fs::create_dir(&ruta).unwrap();
-    mira("fichero regular");
+    mira("regular file");
 }
 
 #[test]
@@ -1478,29 +1482,29 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
         (
             "recibos/muslo.se_imprime.json",
             vec![
-                "`cambios` wall_loops: 3 (del proyecto, 2)",
-                "`reglas` reglas.json (de serie, las de la orden): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
-                "`aceptados` aceptados.json (de serie, ninguno)",
+                "`cambios` wall_loops: 3 (the project's, 2)",
+                "`reglas` reglas.json (default, those of the command): REGLAS CAMBIADAS: hueco_min 0,4 → 0,35 mm",
+                "`aceptados` aceptados.json (default, none)",
             ],
         ),
         (
             "recibos/conjunto.simula.json",
-            vec!["`margen_minimo` 1,5 (de serie, 2)"],
+            vec!["`margen_minimo` 1.5 (default, 2)"],
         ),
         (
             "recibos/conjunto.aguanta.json",
             vec![
-                "`coeficiente_min` 0,1 (de serie, 1)",
-                "`materiales` materiales.json (de serie, la de la orden",
+                "`coeficiente_min` 0.1 (default, 1)",
+                "`materiales` materiales.json (default, that of the command: PLA and PETG",
             ],
         ),
     ] {
         let texto = avisos
             .iter()
             .find(|t| t.starts_with(recibo))
-            .unwrap_or_else(|| panic!("sin aviso de {recibo}: {avisos:#?}"));
+            .unwrap_or_else(|| panic!("no warning about {recibo}: {avisos:#?}"));
         for x in dice {
-            assert!(texto.contains(x), "{texto:?} no dice {x:?}");
+            assert!(texto.contains(x), "{texto:?} does not say {x:?}");
         }
         assert!(!texto.contains("paso_grados"), "{texto}");
     }

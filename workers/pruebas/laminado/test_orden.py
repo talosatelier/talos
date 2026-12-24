@@ -44,7 +44,7 @@ class Lamina(ConCarpeta):
         self.assertEqual((res["proyecto"], res["piezas"], res["3mf"]),
                          ("proyecto.3mf", ["caja.stl"], "proyecto__laminado.3mf"))
         self.assertEqual((res["log"], res["log_orden"]), ("logs/proyecto__laminado.log", "laminar.log"))
-        self.assertEqual(res["entrada"], "proyecto__laminado__entrada.3mf (borrada)")
+        self.assertEqual(res["entrada"], "proyecto__laminado__entrada.3mf (deleted)")
         self.assertFalse((self.t / "salida" / "proyecto__laminado__entrada.3mf").exists())
         texto = (self.t / "salida" / "resultado.json").read_text()
         self.assertNotIn(str(self.t), texto)
@@ -57,7 +57,7 @@ class Lamina(ConCarpeta):
         falso = C.falso_que_lamina(self.t, {"filament_prime_volume": "50"})
         rc, out, err, res = C.orden(["--proyecto", self.proy, "--appimage", falso], self.t, json_salida=False)
         self.assertEqual(rc, 0, err)
-        self.assertTrue(out.startswith("Laminado con los ajustes del proyecto (proceso de prueba)"), out)
+        self.assertTrue(out.startswith("Sliced with the settings of the project (proceso de prueba)"), out)
         self.assertEqual(list(res["ajustes"]["sin_causa"]), ["filament_prime_volume"])
         for texto in (res["mensaje"], err):
             self.assertIn("filament_prime_volume", texto)
@@ -110,7 +110,7 @@ class NoEvaluable(ConCarpeta):
     def test_proyecto_inexistente(self):
         rc, err, res = self.sin_laminar(["--proyecto", self.t / "no-esta.3mf"])
         self.assertEqual(rc, 2)
-        self.assertIn("no-esta.3mf no existe", err)
+        self.assertIn("no-esta.3mf does not exist", err)
         self.assertEqual((res["codigo"], res["ok"], res["error"]), (2, False, "ProyectoInvalido"))
 
     def test_proyecto_sin_project_settings(self):
@@ -124,13 +124,13 @@ class NoEvaluable(ConCarpeta):
         f.write_bytes(self.proy.read_bytes()[: self.proy.stat().st_size // 2])
         rc, err, _ = self.sin_laminar(["--proyecto", f])
         self.assertEqual(rc, 2)
-        self.assertIn("truncado.3mf está dañado", err)
+        self.assertIn("truncado.3mf is damaged", err)
 
     def test_proyecto_con_dos_objetos(self):
         f = C.proyecto(self.t / "dos.3mf", items=2)
         rc, err, res = self.sin_laminar(["--proyecto", f])
         self.assertEqual((rc, res["error"]), (2, "ProyectoNoAdmitido"))
-        self.assertIn("no admitido todavía", err)
+        self.assertIn("not supported yet", err)
 
     def test_set_de_una_clave_que_no_existe_solo_nombra_esa(self):
         rc, err, res = self.sin_laminar(["--proyecto", self.proy, "--set", "wall_loops=3",
@@ -145,7 +145,7 @@ class NoEvaluable(ConCarpeta):
         self.assertIn("clave=valor", err)
         rc, err, res = self.sin_laminar(["--proyecto", self.proy, "--set", "wall_loops=3", "--set", "wall_loops=4"])
         self.assertEqual((rc, res["error"]), (2, "CambioInvalido"))
-        self.assertIn("dos veces", err)
+        self.assertIn("twice", err)
 
     def test_pieza_que_no_existe_y_pieza_que_no_cabe(self):
         rc, err, res = self.sin_laminar(["--proyecto", self.proy, "--pieza", self.t / "falta.stl"])
@@ -161,8 +161,8 @@ class NoEvaluable(ConCarpeta):
         self.assertIn("BAMBU_APPIMAGE", err)
 
     def test_laminador_que_falla_no_deja_g_code_o_se_pasa_de_tiempo(self):
-        casos = [(C.falso_que_falla, [], "código 3"), (C.falso_sin_gcode, [], "sin G-code"),
-                 (C.falso_que_tarda, ["--tiempo-max", "1"], "tiempo agotado")]
+        casos = [(C.falso_que_falla, [], "code 3"), (C.falso_sin_gcode, [], "has no G-code"),
+                 (C.falso_que_tarda, ["--tiempo-max", "1"], "time limit reached")]
         for hacer, extra, texto in casos:
             with self.subTest(texto=texto), tempfile.TemporaryDirectory() as t:
                 t = Path(t)

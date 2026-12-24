@@ -1,13 +1,13 @@
 # The TALOS desktop app
 
 A **read-only** desktop app (Electron) (except for the agents, below): it opens a TALOS project, shows an assembly in 3D
-(parts in place, bought parts with the shape of their datasheet, screws) and its tests (the commands' receipts), with
+(parts in place, bought parts with the shape of their datasheet, screws) and its checks (the commands' receipts), with
 what each result **does not cover**. It writes nothing in the project or in the state folder.
 
 It also shows the assembly's **simulations** already done (contract §9: `simulaciones/<id>/simulacion.json`): the part
 painted with its field in the viewer («turbo» scale, like the demonstration images, with the cap proposed by whoever
 simulated), the deformed shape and the value under the mouse; those that only carry an image, the image. They are
-demonstrations: they are never green and never count as a test. A service without that route (404) does not show the
+demonstrations: they are never green and never count as a check. A service without that route (404) does not show the
 section.
 
 The data are given by the `talos-ventana` service (Rust, `core/`), which the app starts and stops. What they say to
@@ -17,16 +17,16 @@ each other is in the `ventana-api-v1` contract (responses validated with the sch
 
 ```bash
 cd app
-npm ci                      # una vez (Node ≥ 22.18)
-npm run construir           # página en dist/pagina, proceso principal en dist/electron
-npx electron . --proyecto <carpeta del proyecto> [--estado <carpeta de estado>] --servidor <ruta de talos-ventana>
+npm ci                      # once (Node ≥ 22.18)
+npm run construir           # page in dist/pagina, main process in dist/electron
+npx electron . --proyecto <project folder> [--estado <state folder>] --servidor <path of talos-ventana>
 ```
 
 (`npm ci` once, with Node ≥ 22.18; `construir` builds the page into `dist/pagina` and the main process into
 `dist/electron`.)
 
-- The service can also be given with `TALOS_VENTANA_BIN=<ruta>` instead of `--servidor`.
-- Without `--estado` everything is seen, but nothing is checked against the original («sin carpeta de estado»).
+- The service can also be given with `TALOS_VENTANA_BIN=<path>` instead of `--servidor`.
+- Without `--estado` everything is seen, but nothing is checked against the original («no state folder»).
 - `--tamano 1920x1080` sets the size of the window's content (for screenshots and measurements).
 - If the service is not there, does not start or crashes, the window says so with what the service wrote; if it crashes
   with the app open, the app starts it again (up to 3 times per minute) and the page recovers assembly, part and camera.
@@ -155,11 +155,11 @@ in its environment, in its arguments or in those of what it launches).
 closes). The Python and the workers are given by `electron/programas.ts`; without them, the rows say «cannot be done» and
 why.
 
-Before the stresses, the tests they come from are checked and **only those that have gone stale are repeated** (D-164):
+Before the stresses, the checks they come from are looked at and **only those that have gone stale are repeated** (D-164):
 «Prints» and «Measurements and mass» of the part that changed, «Holds together» of the assembly and, if it carried its own
 materials table, «Withstands». It is done by `electron/cadena.ts`, in its process, with the `talos` command and the same
 request as last time; the new receipts stay where the old ones were. If one gives no result it stops there and says
-which. A test that was never run is not made up: the generator asks for it. To slice, «Prints» needs the same as when the
+which. A check that was never run is not made up: the generator asks for it. To slice, «Prints» needs the same as when the
 agent runs it (`BAMBU_APPIMAGE`).
 
 ## Exporting for the simulators
@@ -176,11 +176,11 @@ Each one adds what is its own (`simulador.ts`, `exportador.ts`).
 
 ```bash
 cd app
-npm ci                                       # una vez
-bash empaquetar.sh                           # AppImage y .deb en salidas/paquete/
-bash empaquetar.sh --probar                  # y después las pruebas sobre el paquete (pruebas/paquete/)
-bash empaquetar.sh --instalar-local [--prefijo <carpeta>]     # sin administrador, bajo ~/.local (o <carpeta>)
-bash empaquetar.sh --desinstalar-local [--prefijo <carpeta>]  # lo quita; ajustes y recientes se quedan
+npm ci                                       # once
+bash empaquetar.sh                           # AppImage and .deb in salidas/paquete/
+bash empaquetar.sh --probar                  # and then the tests on the package (pruebas/paquete/)
+bash empaquetar.sh --instalar-local [--prefijo <folder>]     # without administrator, under ~/.local (or <folder>)
+bash empaquetar.sh --desinstalar-local [--prefijo <folder>]  # removes it; settings and recent projects stay
 ```
 
 (`npm ci` once; `empaquetar.sh` makes the AppImage and the .deb in `salidas/paquete/`; `--probar` then runs the tests on
@@ -292,7 +292,7 @@ Without the real service, the fake server (Node) does the same on any project:
 ## Testing
 
 ```bash
-bash probar.sh               # npm ci, tipos, unitarias, construir, Chromium y Electron sin pantalla
+bash probar.sh               # npm ci, types, unit tests, build, Chromium and Electron without a screen
 bash probar.sh --sin-instalar
 ```
 
@@ -313,7 +313,7 @@ It exits with the code of the first step that fails. Nothing opens windows on th
   `TALOS_REAL_SERVIDOR=<talos-ventana> TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=<carpeta>]`. Note: Playwright
   launches Electron with `--no-sandbox` on Linux; these tests do not see Chromium's sandbox (the package ones do).
 - To generate simulations without the real generator, `pruebas/generador-pega.mjs` (process) and
-  `pruebas/puente-simulaciones-pega.ts` (page); the `talos` command for the earlier tests, `pruebas/talos-pega.mjs`.
+  `pruebas/puente-simulaciones-pega.ts` (page); the `talos` command for the earlier checks, `pruebas/talos-pega.mjs`.
 - To export without the real exporter, `pruebas/exportador-pega.mjs` (process) and `pruebas/puente-exportar-pega.ts`
   (page). The last test of `pruebas/electron/exportar.spec.ts` uses the real one, on the example's knee, if TALOS's
   Python is there (`bash workers/probar.sh --solo-montar`).
@@ -326,7 +326,7 @@ It exits with the code of the first step that fails. Nothing opens windows on th
   inside, the sandbox, paths with ñ, installing and uninstalling with a temporary prefix, and
   `pruebas/electron/app.spec.ts` against the package.
   `real.spec.ts` runs only with `TALOS_REAL_PROYECTO=<carpeta> [TALOS_REAL_ESTADO=…] TALOS_REAL_CONJUNTO=<id>
-  [TALOS_REAL_SIMULACION=<conjunto>/<id>] [TALOS_CAPTURAS=<carpeta>]`.
+  [TALOS_REAL_SIMULACION=<assembly>/<id>] [TALOS_CAPTURAS=<folder>]`.
 
 Tools (their outputs do **not** go into the repo):
 
@@ -347,7 +347,7 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 
 - Without the agents bridge (`window.talosAgentes`) there are no agents: the left column and the input box are greyed
   out and say what is wrong. Choosing an agent's role, instructions and skills is not possible with it either.
-- Except for generating simulations (and first repeating their stale tests) and exporting, the desktop app changes
+- Except for generating simulations (and first repeating their stale checks) and exporting, the desktop app changes
   nothing on its own: it does not edit parts. A message's photos are saved by the launcher in the project when it is
   sent (D-190); the notes, in the app's data (D-194).
 - More than two agents at once: still to do (D-160 says what is missing).
@@ -355,10 +355,10 @@ package or the service (127.0.0.1 on its port); no new windows or navigation out
 - It does not draw STEP: a part is only seen if the service gives its STL mesh (if not, it comes out under «No mesh» with
   the reason).
 - Bought parts and screws are their simplified shape (boxes and cylinders from the datasheet, the screw's cylinder).
-- It does not mark in 3D where each finding of a test is (the v1 contract gives no points).
+- It does not mark in 3D where each finding of a check is (the v1 contract gives no points).
 - What does not exist yet is in its place, greyed out and with «Coming soon» in view (D-195,
   `src/componentes/Apagado.tsx`): Extended, Code, dictation, choosing hooks for TALOS's agents (the engine does not run
-  them, D-248), the style of the tests column and the simulations the generator marks with `todavia`.
+  them, D-248), the style of the checks column and the simulations the generator marks with `todavia`.
 - iPhone HEIC photos do not open: they are rejected, saying so (D-192).
 
 ## Known limits of the simulations
@@ -418,10 +418,10 @@ the colour bar and the axes have the desktop app's form.
 - **Without clicking anything, and also when scrolling the drawer:** that it is a demonstration, that it is rescaled (if
   the force has been changed) and how many assumptions and limits there are. The check goes whole: it is where whoever
   simulated says whether their numbers are not to be trusted.
-- **A number that is not valid says so without clicking:** if its note carries «no es de fiar», «NO converge», «cambia con
-  la malla» or «no es el de la pieza» (not to be trusted, does NOT converge, changes with the mesh, not the part's), that
-  piece comes out below, in amber (`src/dominio/avisos-numero.ts`); the whole note, on clicking. A name that starts with
-  «OJO:» is not trimmed. They are the words of «Generate» (in Spanish, as it writes them):
+- **A number that is not valid says so without clicking:** if its note carries “not reliable”, “does NOT converge”, “changes with
+  the mesh” or “not the safety factor of the part”, that comes out below, in amber and in the language of the app
+  (`src/dominio/avisos-numero.ts`, with its phrases in the dictionary); the whole note, on clicking. A name that starts with
+  “WARNING:” is not trimmed. They are the words of «Generate» (in English, as it writes them):
   `pruebas/unidad/avisos-numero.test.ts` reads them from `simulacion.py` and fails if they change there and not here.
 - What is open stays when the force changes; on closing the simulation it is forgotten.
 
@@ -448,5 +448,5 @@ With k ≠ 1, always in view and in amber: «rescaled from 10 N · not a new cal
 nor another place, nor other supports) comes out in a tooltip on hovering the control or entering it with the keyboard.
 The choice lasts while the simulation is open. Without the key, malformed, with more than one load or with the simulated
 force outside `min`…`max`: there is no control and everything is as before; the reason goes to the console
-(`[talos] la simulación «…» no deja cambiar la fuerza: …`).
+(`[talos] the simulation “…” does not allow changing the force: …`).
 The calculations, in `src/dominio/reescalado.ts`.
