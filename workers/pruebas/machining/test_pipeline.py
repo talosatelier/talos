@@ -32,6 +32,12 @@ def ask(ident: str, **more) -> tuple:
         return pipeline.run(request, Path(folder))
 
 
+def free_form(solid):
+    """The same solid with every face a free-form surface, as some CAD programs export it."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_NurbsConvert
+    return BRepBuilderAPI_NurbsConvert(solid, True).Shape()
+
+
 def problems(plan: dict) -> list:
     return [(c["code"], c["op"], c["text"]["en"]) for c in plan["simulation"]["checks"] if c["level"] == "error"]
 
@@ -207,6 +213,18 @@ class AnotherPart(unittest.TestCase):
             with self.subTest(name):
                 solid = shape.val().wrapped
                 self.assertEqual(pipeline._another(part.manifold(solid), solid, features.find(solid)), [])
+
+    def test_a_round_part_exported_with_free_form_faces_is_the_same_part(self):
+        """OCCT gets its volume wrong by 0.9 % unless it is asked for a precision: the mesh was right, and the plan was left without files."""
+        import cadquery as cq
+        for name, shape in (("roller", cq.Workplane().circle(12).extrude(20)), ("pin", cq.Workplane().circle(4).extrude(10)),
+                            ("disc", cq.Workplane().circle(30).extrude(10)), ("ball", cq.Workplane().sphere(8))):
+            with self.subTest(name):
+                solid = free_form(shape.val().wrapped)
+                found, mesh = features.find(solid), part.manifold(solid)
+                self.assertEqual(pipeline._another(mesh, solid, found), [])
+                said = pipeline._another(mesh - simulate.Manifold.cube((3, 3, 3), True), solid, found)
+                self.assertEqual([c.code for c in said], ["mesh_differs"])
 
 
 class ByHand(unittest.TestCase):
