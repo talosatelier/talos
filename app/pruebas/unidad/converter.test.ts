@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after, afterEach } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { Converter, freeName } from '../../electron/converter.ts'
+import { Converter, freeName, leftToDo } from '../../electron/converter.ts'
 import type { Programas } from '../../electron/programas.ts'
 
 const FAKE = fileURLToPath(new URL('../convert-fake.mjs', import.meta.url))
@@ -23,6 +23,9 @@ const until = async (f: () => boolean, what: string) => {
   }
   assert.fail(`it did not come: ${what}`)
 }
+
+/** What there is to say when nothing is left to do by hand. */
+const NOTHING = { links: [], loads: [], gate: [], names: [], leftovers: [], look: [] }
 
 let n = 0
 function bench(how = 'ok', o: { programs?: Partial<Programas>; env?: Record<string, string>; grace?: number } = {}) {
@@ -47,7 +50,7 @@ function bench(how = 'ok', o: { programs?: Partial<Programas>; env?: Record<stri
 
 test('it launches `talos convert PROJECT NEW_FOLDER --json` once, with the executors file of the app, and says it is done', async () => {
   const b = bench()
-  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: [], loads: [] })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, ...NOTHING })
   assert.deepEqual(b.calls().map(({ args, executors }) => ({ args, executors })), [{ args: ['convert', b.project, b.target, '--json'], executors: b.programs.ejecutores }])
   assert.deepEqual([b.said, b.left(), b.c.hayVivos()], [[true, false], ['new one'], false])
 })
@@ -84,6 +87,12 @@ for (const [how, why] of [
   })
 }
 
+test('names that are one on the disk of the copy are said, in the language of the app', async () => {
+  const b = bench('code:same_name', { env: { FAKE_PROBLEM_PATHS: 'a/Knee.stl,a/knee.stl' } })
+  const { why } = (await b.c.convert(b.project, b.target)) as { why: string }
+  assert.match(why, /mayúsculas.*a\/Knee\.stl · a\/knee\.stl\. .*otro disco/)
+})
+
 test('with a single problem nothing is counted', async () => {
   const b = bench('problems', { env: { FAKE_PROBLEMS: '1' } })
   const { why } = (await b.c.convert(b.project, b.target)) as { why: string }
@@ -93,12 +102,33 @@ test('with a single problem nothing is counted', async () => {
 
 test('the links it leaves out are told, and only them: the rest was said before starting', async () => {
   const b = bench('ok', { env: { FAKE_LINKS: 'cad/lib model.step' } })
-  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: ['cad/lib', 'model.step'], loads: [] })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, ...NOTHING, links: ['cad/lib', 'model.step'] })
 })
 
-test('the loads files that need `simulate` again are told; the other warnings are not', async () => {
+test('the loads files that need `simulate` again are told; a file copied without looking inside is not', async () => {
   const b = bench('ok', { env: { FAKE_LOADS: 'loads.json legs/standing.json' } })
-  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, links: [], loads: ['loads.json', 'legs/standing.json'] })
+  assert.deepEqual(await b.c.convert(b.project, b.target), { done: true, stopped: false, ...NOTHING, loads: ['loads.json', 'legs/standing.json'] })
+})
+
+test('what was accepted in the G-code and the warnings are told too, each in its sentence, as the terminal does', async () => {
+  const b = bench('ok', { env: {
+    FAKE_GATE: 'accepted.json', FAKE_LOADS: 'loads.json', FAKE_LINKS: 'cad/lib',
+    FAKE_WARNINGS: 'names_old:cad/make.py names_old:make.sh report:REPORT.md missing:parts/a.step missing:parts/a.step one_from_tomorrow:x.json leftover:/w/.talos-convert-1-a',
+  } })
+  const r = await b.c.convert(b.project, b.target)
+  assert.deepEqual(r, {
+    done: true, stopped: false, links: ['cad/lib'], loads: ['loads.json'], gate: ['accepted.json'], names: ['cad/make.py', 'make.sh'],
+    leftovers: ['/w/.talos-convert-1-a'], look: ['REPORT.md', 'parts/a.step', 'x.json'],
+  })
+  const said = leftToDo(r as Extract<typeof r, { done: true }>, '/w/copy')
+  for (const words of [
+    /^La copia está hecha, en \/w\/copy, menos un enlace/, /repite `simulate` y copia su huella nueva en loads\.json\./, /G-code[^.]*accepted\.json[^.]*`prints`/,
+    /nombres de antes: cad\/make\.py · make\.sh\./, /REPORT\.md · parts\/a\.step · x\.json\. [^.]*`talos convert [^`]* --check` dice/, /\/w\/\.talos-convert-1-a/,
+  ]) assert.match(said, words)
+})
+
+test('with nothing left to do by hand, not a word', () => {
+  assert.equal(leftToDo(NOTHING, '/w/copy'), '')
 })
 
 test('without `talos`, or without its Python, nothing is launched and it says what is missing', async () => {
@@ -143,7 +173,7 @@ test('one that had just finished when it was stopped is done, and it says it was
   const r = b.c.convert(b.project, b.target)
   await until(() => b.calls().length === 1 && b.left().length === 1, 'that it starts')
   await b.c.parar()
-  assert.deepEqual(await r, { done: true, stopped: true, links: [], loads: [] })
+  assert.deepEqual(await r, { done: true, stopped: true, ...NOTHING })
   assert.equal(existsSync(b.target), true)
 })
 
