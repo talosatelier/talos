@@ -1,6 +1,7 @@
 """planner.py: that the order, the tool, the coolant, the changes and the measures of each step are the ones a careful machinist would
 choose, and that whatever is missing is said. Whether the moves are right is seen in test_pipeline.py, with the simulation."""
 import dataclasses
+import functools
 import itertools
 import json
 import math
@@ -486,6 +487,38 @@ class Fits(unittest.TestCase):
             names = [o.id for o in ops if o.kind == "bore"]
             self.assertEqual(names, ["s1-bore-1", "s1-bore-fit-1"] if opened else ["s1-bore-fit-1"], d)
 
+    def test_a_fit_that_the_roughing_does_not_open_to_its_bottom_is_opened_before_its_last_pass(self):
+        """The roughing stops over the jaws, or at the floor of a pocket, and the last pass, that takes 0.1 mm off, went on into solid metal."""
+        def block(more: float, *cuts):
+            part = cq.Workplane().box(60, 40, 20, centered=(True, True, False))
+            f, shape = seen(functools.reduce(lambda s, c: s.cut(c), cuts, part))
+            for h in f.holes:
+                h.fit = "H7"
+            return planned(f, shape, **({"stock": Stock(auto=False, size_mm=(64, 44, 20 + more))} if more else {}))
+        through = cq.Workplane().circle(8).extrude(20)
+        for more, cuts, opened in ((1, [through], ["bore", "bore-fit"]), (8, [through], ["bore-fit"]), (0, [through], ["bore-fit"]),
+                                   (1, [through, cq.Workplane(origin=(0, 0, 13)).circle(11).extrude(7)], ["bore", "bore-fit", "bore-fit"])):
+            ops, _, notices, _ = block(more, *cuts)
+            bored = [o for o in ops if o.kind == "bore"]
+            self.assertEqual([o.id.split("-", 1)[1].rsplit("-", 1)[0] for o in bored], opened, (more, len(cuts)))
+            self.assertLess(bored[-1].z_bottom, 0)
+            self.assertNotIn("hole_not_whole", codes(notices), more)                    # it goes down between the jaws, as any other hole
+        self.assertGreater(ops[0].z_top, -20)
+
+    def test_what_no_tool_opens_whole_is_roughed_as_far_as_it_gets(self):
+        """40 mm deep, and the tools reach 22: said as a hole that is not made, and not left solid besides."""
+        f, shape = seen(cq.Workplane().box(60, 40, 30, centered=(True, True, False))
+                        .cut(cq.Workplane("XZ", origin=(0, 21, 15)).circle(8).extrude(42)))
+        f.holes[0].fit = "H7"
+        ops, _, notices, _ = planned(f, shape)
+        self.assertIn("no_tool_for_hole", codes(notices))
+        self.assertFalse([h["id"] for o in ops if o.kind == "rough" for h in o.holes])
+
+    def test_a_fit_wider_than_the_table_is_said_and_the_plan_goes_on(self):
+        ops, _, notices, _ = made(box_part(holes=[hole(d=54, fit="H7")], size=(90, 80, 10)))
+        self.assertIn("fit_not_known", codes(notices))
+        self.assertTrue([o for o in ops if "bore-fit" in o.id])
+
     def test_only_a_fit_of_the_table_carries_limits(self):
         for o in made(box_part(holes=[hole(d=2.5), hole("h2", (40, 20, 10), 22, fit="H7")]))[0]:
             for q in o.quality:
@@ -575,15 +608,19 @@ class Around(unittest.TestCase):
             self.assertLess(drill.z_bottom, -places[0].stock_mm[2] + places[0].grip_mm, high)
             self.assertEqual("Some tools come out under it: h1, h2, h3, h4" in said(places[0].clamping), high == 10, high)
 
-        def wide(high: float, fit: str | None = "H7") -> list:
-            f, shape = seen(cq.Workplane().box(56, 56, 8, centered=(True, True, False)).faces(">Z").workplane().hole(22))
+        def wide(high: float, fit: str | None = None, d: float = 22, size: float = 62) -> list:
+            f, shape = seen(cq.Workplane().box(56, 56, 8, centered=(True, True, False)).faces(">Z").workplane().hole(d))
             f.holes[0].fit = fit
-            return planned(f, shape, stock=Stock(auto=False, size_mm=(62, 62, high)))[2]
-        told = next(n for n in wide(11) if n.code == "hole_not_whole")                       # a wall like any other: with the roughing mill
+            return planned(f, shape, stock=Stock(auto=False, size_mm=(size, size, high)))[2]
+
+        def beside(high: float) -> list:                                                     # 1 mm of wall between it and each jaw
+            return wide(high, "H7", 54, 56)
+        told = next(n for n in beside(11) if n.code == "hole_not_whole")
         high = float(re.search(r"Start from a block ([\d.]+) mm high", told.text.en).group(1))
         self.assertGreater(high, 11)
-        self.assertNotIn("hole_not_whole", codes(wide(high)))
-        self.assertNotIn("hole_not_whole", codes(wide(11, fit=None)))                        # without a fit, half of its wall from each
+        self.assertNotIn("hole_not_whole", codes(beside(high)))
+        self.assertNotIn("hole_not_whole", codes(wide(11)))                                  # without a fit, half of its wall from each
+        self.assertNotIn("hole_not_whole", codes(wide(11, "H7")))                            # with one, whole, between the jaws
 
     def test_nothing_is_milled_so_low_that_the_moves_have_to_go_round_the_jaws(self):
         """5 hundredths over them, `toolpath` kept off and left a rim of 0.4 mm half way up, that the other setup did not know of."""

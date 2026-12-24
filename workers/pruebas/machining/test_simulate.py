@@ -1037,8 +1037,13 @@ class AsTheStepSays(unittest.TestCase):
             for ap, said in ((4.0, []), (2.0, ["deeper_than_ap"])):
                 with self.subTest(kind, ap=ap):
                     sim = flat.simulator(tool(), slots={"flat-6": 24.0})
-                    checks = sim.run(operation(kind, tool(), 0, -4, ap_mm=ap, ae_mm=0.1), slot(-4))
+                    checks = sim.run(operation(kind, tool(), 0, -4, ap_mm=ap, ae_mm=3.0 if kind == "bore" else 0.1), slot(-4))
                     self.assertEqual(sorted({c.code for c in checks if c.code != "loose_piece"}), said)
+
+    def test_the_last_pass_of_a_hole_opens_nothing(self):
+        """It is a `bore` like the one before it, and only takes the skin off the wall: into solid metal, it is said."""
+        checks = Flat().simulator(tool(), slots={"flat-6": 24.0}).run(operation("bore", tool(), 0, -4, ap_mm=4.0, ae_mm=0.1), slot(-4))
+        self.assertEqual([(c.code, c.level) for c in checks if c.code != "loose_piece"], [("wider_than_ae", "error")])
 
     def test_a_finishing_pass_takes_off_less_than_a_slot_of_that_tool(self):
         """However wide it says it cuts. A tool as thin as 1 mm is there before anything is many times its width of cut."""

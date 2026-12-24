@@ -55,7 +55,8 @@ TOUCH_ROOM = 1.0        # mm flat around the tool where Z is touched off
 FLAT = 0.005            # mm two points may differ and still be the same flat
 NEAR = 4.0              # mm around what is told of a place that belong to it
 MILLS = ("flat", "o_flute", "ball", "face_mill")
-OPENS = ("face", "rough", "cutout", "bore")            # the steps that open their own way in the block
+OPENS = ("face", "rough", "cutout", "bore")            # the steps that open their own way in the block; of `bore`, not the ones that
+LAST = 0.49             # only take the skin off the wall: a width of cut under this, of the diameter. The others open half of it (`cutting`)
 OWN = ("spot", "drill", "bore", "ream", "tap")         # the steps of the holes, which in a vise may go down between the jaws
 PLUNGE = 0.35           # mm a mill may go straight down into material, or by a slope steeper than the ramp of the plan
 RAMP, STEEPER = 3.0, 2.0        # degrees: the ramp, if the operation does not say it; and how much steeper is still that ramp
@@ -650,7 +651,8 @@ class Simulator:
         # what opens its own way does it as wide as the tool, whatever its width of cut: its figures are those of a slot, and how deep it goes
         # is looked at apart
         bevel = found.op.kind == "chamfer"
-        chip = np.zeros((2, len(a))) if ap and found.op.ae_mm and (bevel or mill and found.op.kind not in OPENS) else None
+        over_it = found.op.kind not in OPENS or found.op.kind == "bore" and (found.op.ae_mm or math.inf) < LAST * tool.d_mm
+        chip = np.zeros((2, len(a))) if ap and found.op.ae_mm and (bevel or mill and over_it) else None
         # along a curved face it goes down with the face, and cuts with its side: there, its depth of cut
         most = np.where((way > 1e-6) & (found.op.kind == "surface_finish"), max(PLUNGE, most_ap if ap else math.inf), PLUNGE)
         for i in np.flatnonzero(low < highest):

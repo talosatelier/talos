@@ -79,7 +79,8 @@ Codes of `notices` about how the part is held: `thin_grip`, `round_outline`, `sh
 `keepout` are the jaws, and those after them, if any, the blocks that go beside a thin wall and that the person has to have ready: `clamping`
 says their size. `outline_too_narrow`: the tool that cuts the part out does not get into some places of the outline.
 Of what is left undone: `cannot_reach` (no setup gets to it, or it is only seen from a side and is not made there), `floor_too_deep` (for the
-tools), `floor_in_the_jaws` (it is lower than what the jaws hold), `hole_not_whole` (the jaws are in the way of a hole). And of a fit:
+tools), `floor_in_the_jaws` (it is lower than what the jaws hold), `hole_not_whole` (the jaws are in the way of a hole),
+`side_floor_not_flat` (a pocket cut from a side whose floor is not flat: its walls get no finishing pass). And of a fit:
 `little_to_finish` (its last pass has less to cut than is published).
 In a vise the steps of a hole (`spot`, `drill`, `bore`, `ream`, `tap`) may go lower than the jaws, between them, and even come out under the
 block: `clamping` says which ones, so that no parallel is under them. Nothing else goes lower than the jaws.

@@ -591,7 +591,7 @@ def _blind(f: Features, up, wide: float) -> list:
 def _own(h, wide: float) -> bool:
     """Whether a hole has its own steps, and not those of a pocket: only they go down between the jaws. `wide`: of the widest end mill."""
     from .planner import WIDE
-    return bool(h.thread) or h.d_mm < WIDE * wide
+    return bool(h.thread) or h.d_mm < WIDE * wide or bool(h.fit) and h.bottom == "open"
 
 
 def _close(s: Held, g: Grip, blocks=()) -> None:

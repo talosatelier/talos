@@ -126,7 +126,9 @@ class Place:
         self.near = NEAR if self.side and not self.raw else 0.0
         self.pockets, self.left = [], None              # of a side: [Pocket]; mm that the roughing leaves on the walls
         self.outline, self.low, self.around, self.covered = False, None, None, -math.inf
-        self.opened = set()             # the holes with a fit that the roughing opens
+        self.opened = set()             # the holes with a fit, and those behind them, that the roughing goes into; of those made here, only
+                                        # if it leaves nothing of them to open, or nothing else can open them
+        self.down = math.inf            # how low the roughing goes; not at all, if nobody says
         self.mouths = {}                # {hole: (height, diameter, a cone)} of those that open out above their cylinder: `funnels`
         self.top, self.bottom, sz = float(self.hi[2]), float(self.lo[2]), setup.stock_mm[2]
         self.limit = -sz + setup.grip_mm if setup.grip_mm > 0 else -sz - (1.0 if self.sheet else 0.0)
@@ -515,7 +517,7 @@ class Planner:
             mates = [out[o.id] for o in self.f.holes if o.stack and o.stack == h.stack and o.id in out]
             tip = 0.3 * h.d_mm if self.drill_for(h, h.depth_mm) else 0.0
             under = tip + 0.35 if h.bottom == "open" else 0.0                                             # what comes out below
-            own = bool(h.thread) or h.d_mm < WIDE * self.widest()                          # its tool may go down between the jaws
+            own = self.lone(h)
 
             def whole(p, h=h, under=under, own=own) -> bool:
                 x, y, low = p.ends(h)[1]
@@ -543,6 +545,11 @@ class Planner:
                     "El agujero {name} no se puede hacer entero desde ningún montaje: las mordazas estorban. {what}", at=tuple(h.position),
                     name=h.id, what=self.out_of_the_jaws(self.higher_block(lambda p, h=h, fits=whole: fits(p, h)))))
         return out
+
+    def lone(self, h) -> bool:
+        """Whether it is steps of its own that get to its bottom, which may go down between the jaws, and not those of a floor or a wall."""
+        seat = h.fit or h.stack and any(o.fit and o.stack == h.stack and o.d_mm > h.d_mm for o in self.f.holes)
+        return bool(h.thread) or h.d_mm < WIDE * self.widest() or h.bottom == "open" and bool(seat)
 
     def drill_for(self, h, depth: float, place: Place | None = None, q: dict | None = None) -> Tool | None:
         """The drill of its diameter that reaches, and that fits in that place. None if there is none, or nobody publishes figures to drill
@@ -905,7 +912,9 @@ class Planner:
             over_it = done[-1].leave_floor_mm if done[-1] else finish
         if work or under < place.top - 0.01 or (place.sheet and place.top < -0.05):
             top = 0.0 if place.sheet else place.top
-            place.opened = {h.id for h in own if h.fit and h.d_mm >= WIDE * rough.d_mm}
+            place.down = under
+            place.opened = {h.id for h in [*(h for h in own if h.fit and h.d_mm >= WIDE * rough.d_mm), *behind]
+                            if h not in mine or self.wholly(place, h) or not self.helix_for(h.d_mm, place, place.hole(h))}
             skip = [place.kept(h) for h in own if h.id not in place.opened]
             more = [self.chips(over - under, rough)] if over - under > 3 * rough.d_mm else []
             more.append(notice("listen", "info",
@@ -1134,6 +1143,15 @@ class Planner:
         slot = right_through and (place.view.min_gap_mm or place.view.min_corner_radius_mm)
         return bool(slot or self.floors(place, seen, math.inf)) or any(
             h not in others and h.d_mm >= WIDE * self.widest() and (right_through or h.bottom != "open") for h in seen)
+
+    @staticmethod
+    def wholly(place: Place, h) -> bool:
+        """Whether the roughing of this setup, with that of the one before, leaves nothing of the hole to open: over the jaws it stops, and
+        the last pass, that takes tenths of a millimetre, would go on into solid metal."""
+        low, before = place.ends(h)[1][2], place.turned
+        if before is not None and h.id in before.opened:
+            low = max(low, place.bottom + before.top - before.down)
+        return place.down <= low + 0.01
 
     def own(self, h, place: Place, rough: Tool) -> bool:
         """Whether a hole has its own steps, or is one more wall."""
@@ -1411,8 +1429,9 @@ class Planner:
             return [self.step(place, "bore", tool, text("Open {what} in a helix", "Abrir {what} en hélice", what=what),
                               text("Goes round and down until the hole is at size.",
                                    "Baja dando vueltas hasta dejar el agujero a medida."), why,
-                              top, low, {**geometry, **({"ae_mm": max(self.leave if place.left is None else place.left, TOUCHED)} if fit
-                                                        else {})}, holes=holes, entry="helix", after=before,
+                              top, low, {**geometry, **({"ae_mm": max(self.leave if place.left is None else place.left, TOUCHED)}
+                                                        if fit and all(h.id in place.opened for h, _ in group) else {})},
+                              holes=holes, entry="helix", after=before,
                               notices=more,
                               quality=[_measure(text("Diameter of the holes", "Diámetro de los agujeros"), d, text("caliper", "calibre"))]
                               if self.final else [])]
@@ -1486,8 +1505,8 @@ class Planner:
                     "allows",
                     "; si sigue justo, baja «{es_}» en este paso y vuelve a hacer el plan: con {v} llega al máximo del ajuste", v=least,
                     en_=cutting.NAME["leave_side_mm"][0], es_=cutting.NAME["leave_side_mm"][1]) if plus else Text("", ""))])
-        for ids in [table["source"]] * bool(table) + [thin["source"]] * bool(said):
-            o.sources += [i for i in cutting.ids(ids) if i not in o.sources]
+        for row in (table, thin if said else None):
+            o.sources += [i for i in cutting.ids(row["source"]) if i not in o.sources] if row else []
         out.append(o)
         return out
 
