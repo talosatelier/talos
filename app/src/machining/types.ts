@@ -319,6 +319,8 @@ export interface LibraryPart {
   description: Text
   params: LibraryParam[]
   material: Material
+  /** How it is best held. Null: it is not said, and it is held as the person does. */
+  holding: Holding | null
   difficulty: 1 | 2 | 3
   needs: Needs
   /** With the reference machine and tools. */
@@ -347,7 +349,12 @@ export interface WhatCan {
 
 // ------------------------------------------------------------------------------------------------ the plans of the project
 export interface PlanSummary {
+  /** The name of its folder. */
   id: string
+  /** Not null: it is the one that was there before of that plan, set aside because the person had changed something in it. */
+  aside: string | null
+  /** Of its `plan.json`: two plans made in the same second have the same `made_at`, never this. */
+  sha256: string
   made_at: string
   name: Text
   part: PartRef
@@ -355,12 +362,13 @@ export interface PlanSummary {
   machine: string
   minutes: number
   operations: number
-  /** Its simulation found errors: it has no G-code. */
+  /** There is some error in it: it gives no G-code. */
   blocked: boolean
   /** The solid it was made from: the same, another one now, or no longer there. */
   design: 'same' | 'changed' | 'gone'
 }
-export interface PlanList { plans: PlanSummary[]; unreadable: number; imported: string[] }
+/** `more`: how many older ones are left out, because they do not fit. */
+export interface PlanList { plans: PlanSummary[]; unreadable: number; more: number; imported: string[] }
 
 // ------------------------------------------------------------------------------------------------ the bridge (electron/machining.ts)
 export type Doing = 'inspect' | 'plan' | 'import'
@@ -378,9 +386,10 @@ export interface MachiningBridge {
   cancelar: () => Promise<unknown>
   /** Gives the state of now on subscribing and each change: `{ estado, fallo, hecho? }`. */
   alCambiar: (f: (x: unknown) => void) => void
+  /** `{ ok, bytes }`; with `plan.json`, its `sha256` too, which is how `ensenar` and `pdf` know they are of the plan on screen. */
   leer: (x: { id: string; file: string }) => Promise<unknown>
   lista: () => Promise<unknown>
   importar: () => Promise<unknown>
-  ensenar: (x: { id: string; confirmed: boolean }) => Promise<unknown>
-  pdf: (x: { id: string; lang: 'en' | 'es' }) => Promise<unknown>
+  ensenar: (x: { id: string; sha256: string; confirmed: boolean }) => Promise<unknown>
+  pdf: (x: { id: string; sha256: string; lang: 'en' | 'es' }) => Promise<unknown>
 }

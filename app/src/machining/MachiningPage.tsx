@@ -4,8 +4,8 @@ import { Ficha, IconMachining, IconoRotulo, IconoVolver } from '../componentes/i
 import { t } from '../idioma/idioma.ts'
 import { phaseName } from './fields.tsx'
 import { PlanView } from './PlanView.tsx'
-import { Generate, PlanBar } from './steps/Generate.tsx'
-import { Machine } from './steps/Machine.tsx'
+import { Generate, PlanBar, ReadyBar } from './steps/Generate.tsx'
+import { Borrowed, Machine } from './steps/Machine.tsx'
 import { Part, type OpenAssembly } from './steps/Part.tsx'
 import { Stock } from './steps/Stock.tsx'
 import { Tools } from './steps/Tools.tsx'
@@ -18,8 +18,8 @@ export const useMachining = (store: Machining | null): MachiningState | null => 
 function whyNot(step: Step, state: MachiningState): string | null {
   const missing = missingFor(step, state)
   if (missing === null) return null
-  const looking = missing === 'part' && state.draft.part !== null && state.running?.do === 'inspect'
-  return t('sim.ahoraNo', { motivo: looking ? t('machining.needs.looking') : t(`machining.needs.${missing as 'part' | 'stock' | 'machine' | 'tools' | 'generate'}`) })
+  const chosen = missing === 'part' && state.draft.part !== null
+  return t('sim.ahoraNo', { motivo: chosen && state.running?.do === 'inspect' ? t('machining.needs.looking') : chosen && state.running?.do === 'plan' ? t('machining.needs.waiting') : t(`machining.needs.${missing as 'part' | 'stock' | 'machine' | 'tools' | 'generate'}`) })
 }
 
 /** «Machining»: the wizard, in the place of the viewer and the tests. What is put lives in the store: leaving and coming back loses nothing. */
@@ -27,16 +27,22 @@ export function MachiningPage({ store, state, assembly }: { store: Machining; st
   const { step, plan, running, cannot } = state
   const body = useRef<HTMLDivElement>(null)
   const all = useRef<HTMLElement>(null)
-  // On leaving, the keyboard goes back to where it came in, unless whoever leaves puts it somewhere else.
+  // On leaving, the keyboard goes back to where it came in (with the left column hidden, to what brings it back), unless whoever leaves
+  // puts it somewhere else.
   useLayoutEffect(() => {
     const main = all.current
-    return () => { if (main?.contains(document.activeElement)) document.querySelector<HTMLElement>('[data-hace="machining"]')?.focus() }
+    return () => { if (main?.contains(document.activeElement)) (document.querySelector<HTMLElement>('[data-hace="machining"]') ?? document.querySelector<HTMLElement>('[data-alternar="izquierda"]'))?.focus() }
   }, [])
   // On entering and at each step, the keyboard and the reader start at the beginning of it.
   useEffect(() => {
     body.current?.focus({ preventScroll: true })
     body.current?.scrollTo(0, 0)
   }, [step])
+  // What had the keyboard may go (the button that generates, the bar of the changes): it stays in the step, it is not sent to the top of the window.
+  const last = useRef<Element | null>(null)
+  useLayoutEffect(() => {
+    if (last.current?.isConnected === false && document.activeElement === document.body) body.current?.focus({ preventScroll: true })
+  })
   const showsPlan = plan !== null && (step === 'generate' || step === 'simulate' || step === 'export')
   const data = inspected(state)
   const name = showsPlan ? say(plan.part.name) : data ? say(data.name) : (state.draft.part?.id ?? null)
@@ -45,7 +51,7 @@ export function MachiningPage({ store, state, assembly }: { store: Machining; st
   const after = STEPS[i + 1]
   const no = after ? whyNot(after, state) : null
   return (
-    <main ref={all} className="centro machining" aria-label={t('machining.title')} data-machining={step}>
+    <main ref={all} className="centro machining" aria-label={t('machining.title')} data-machining={step} onFocus={(e) => { last.current = e.target }}>
       <header className="machining__head" data-sec="encargo">
         <button type="button" className="boton boton--fantasma boton--peq" onClick={() => store.leave()} data-hace="machining-leave"><IconoVolver className="icono--peq" />{t('machining.back')}</button>
         <span className="rotulo"><IconoRotulo /><Ficha Icono={IconMachining} />{t('machining.title')}</span>
@@ -63,10 +69,12 @@ export function MachiningPage({ store, state, assembly }: { store: Machining; st
           <div className="machining-bar__line"><span>{t('machining.cannot', { why: cannot })}</span><button type="button" className="boton boton--contorno" onClick={() => void store.ask()} data-hace="machining-ask-again">{t('machining.askAgain')}</button></div>
         </div>
       )}
+      <ReadyBar store={store} state={state} />
       {showsPlan && <PlanBar store={store} state={state} />}
       <div ref={body} className={`machining__body${showsPlan ? ' machining__body--plan' : ''}`} tabIndex={-1} role="group" aria-label={t(`machining.step.${step}`)}>
         {step === 'part' && <Part store={store} state={state} assembly={assembly} />}
         {step === 'stock' && <Stock store={store} state={state} />}
+        {(step === 'machine' || step === 'tools') && <Borrowed store={store} state={state} />}
         {step === 'machine' && <Machine store={store} state={state} />}
         {step === 'tools' && <Tools store={store} state={state} />}
         {step === 'generate' && plan === null && <Generate store={store} state={state} />}

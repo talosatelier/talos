@@ -5,10 +5,10 @@
 import { t, idioma } from '../idioma/idioma.ts'
 import { QUIETO_MS } from '../simulador.ts'
 import {
-  AUTO_STOCK, readCost, readHolding, readInspect, readList, readMachine, readPlan, readState, readToolChange, readTools, readWhatCan, Unreadable,
+  AUTO_STOCK, readCost, readHolding, readInspect, readList, readMachine, readPlanIn, readState, readToolChange, readTools, readWhatCan, Unreadable,
 } from './read.ts'
 import type {
-  About, Annotation, Cost, Failure, Hole, Holding, Inspect, Machine, MachiningBridge, MachiningRequest, Material, Mode, Overrides, PartRef, Plan, PlanList, Running, Stock, Text, Tool,
+  About, Annotation, Cost, Failure, Hole, Holding, Inspect, LibraryPart, Machine, MachiningBridge, MachiningRequest, Material, Mode, Overrides, PartRef, Plan, PlanList, Running, Stock, Text, Tool,
   ToolChange, WhatCan,
 } from './types.ts'
 import { carryOver, takesM6 } from './wizard.ts'
@@ -52,6 +52,12 @@ export interface MachiningState {
   listTrouble: string | null
   /** The plan on screen (steps generate, simulate and export). */
   plan: Plan | null
+  /** The sha256 of its `plan.json`: its files are asked for with it, so that no other plan made in its place is given. */
+  fingerprint: string | null
+  /** Made, and not put on screen: meanwhile another part was chosen or another plan opened. */
+  ready: { id: string; name: Text; setAside: string | null } | null
+  /** The machine, the tools or how it is held are those of the plan opened, not what the person has: that is kept as it was. */
+  borrowed: boolean
   /** Being read: its id. */
   opening: string | null
   planTrouble: string | null
@@ -100,6 +106,10 @@ const canonical = (x: unknown): string => JSON.stringify(x, (_k, v: unknown) => 
   ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v))
 const same = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b)
 
+/** What the person has, whatever the part. */
+type Own = Pick<Draft, 'machine' | 'tools' | 'holding' | 'tool_change' | 'cost'>
+const ownOf = ({ machine, tools, holding, tool_change, cost }: Draft): Own => ({ machine, tools, holding, tool_change, cost })
+
 /** The words of the program, in the language of the window. */
 export const say = (x: Text): string => x[idioma()]
 
@@ -108,6 +118,9 @@ export const lacksThickness = (p: PartRef): boolean => p.source === 'imported' &
 
 /** What is known of the part of the draft, or null if it has not been looked at yet. */
 export const inspected = (s: MachiningState): Inspect | null => (s.inspect && s.draft.part && same(s.inspect.part, s.draft.part) ? s.inspect.data : null)
+
+/** The same part, perhaps with other measures. */
+const samePart = (a: PartRef, b: PartRef): boolean => a.source === b.source && a.assembly === b.assembly && a.id === b.id
 
 /** Without the fingerprint it was asked with: only which part it is. */
 const bare = ({ sha256: _, ...part }: PartRef): PartRef => part
@@ -132,6 +145,19 @@ export function outdated(s: MachiningState): boolean {
 /** Something has been changed by hand in the plan and it has not been generated again. */
 export const pending = (s: MachiningState): boolean => s.plan !== null && !same(s.overrides, s.plan.request.overrides)
 
+/**
+ * Why the files of the plan on screen are not given now, though it has them: it is of another part (or of other measures) than what is put,
+ * it has been made again in its place, or its solid has changed or is gone. As far as the list last read knows; the app looks again.
+ */
+export function filesHeld(s: MachiningState): 'other_part' | 'remade' | 'changed' | 'gone' | null {
+  if (s.plan === null) return null
+  if (!same(bare(s.plan.request.part), s.draft.part)) return 'other_part'
+  const now = s.list?.plans.find((p) => p.id === s.plan!.id)
+  if (!now) return null
+  if (now.sha256 !== s.fingerprint) return 'remade'
+  return now.design === 'same' ? null : now.design
+}
+
 /** What is missing to enter a step, as the step that asks for it; null if it can be entered. */
 export function missingFor(step: Step, s: MachiningState): Step | null {
   const i = STEPS.indexOf(step)
@@ -154,9 +180,17 @@ function repriced(now: Draft, before: Draft): Draft {
   return { ...now, cost }
 }
 
+function parsed(bytes: unknown, name: string): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes as Uint8Array)) as unknown
+  } catch {
+    throw new Unreadable(name)
+  }
+}
+
 const quiet = (): MachiningState => ({
-  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, opening: null,
-  planTrouble: null, setAside: null, op: null, overrides: {}, said: null, makingPdf: false,
+  open: false, step: 'part', draft: EMPTY, can: null, cannot: null, inspect: null, running: null, failure: null, news: null, list: null, listTrouble: null, plan: null, fingerprint: null,
+  ready: null, borrowed: false, opening: null, planTrouble: null, setAside: null, op: null, overrides: {}, said: null, makingPdf: false,
 })
 
 export class Machining {
@@ -173,11 +207,19 @@ export class Machining {
   private turn = 0
   /** Same, for the plan being opened. */
   private reading = 0
+  /** Same, for the list. */
+  private listing = 0
+  /** A plan has been opened from the list since the last one was asked for: when that one ends, what is being looked at stays. */
+  private lookedAway = false
   private files = new Map<string, Promise<Uint8Array>>()
   /** The part what has been said of the holes is about: their names are only good for it. */
   private basis: { part: PartRef; sha256: string; holes: readonly Hole[] } | null = null
   /** The person has a tool magazine of their own: the reference one is not put over it. */
   private ownTools = false
+  /** How the person holds things: what a part of the library asks for goes to the wizard, not here. */
+  private ownHolding: Holding = EMPTY.holding
+  /** With `borrowed`: what was put before opening the plan, which comes back with another part. */
+  private mine: Draft | null = null
 
   constructor(bridge: MachiningBridge, shelf: Shelf = onThisComputer, now: () => number = () => performance.now()) {
     this.bridge = bridge
@@ -185,6 +227,7 @@ export class Machining {
     this.now = now
     const { ownTools, ...kept } = remembered(shelf.read())
     this.ownTools = ownTools
+    this.ownHolding = kept.holding ?? EMPTY.holding
     this.state = { ...this.state, draft: changeable({ ...EMPTY, ...kept }) }
   }
 
@@ -240,7 +283,10 @@ export class Machining {
   }
 
   go(step: Step): void {
-    if (missingFor(step, this.state) === null) this.put({ step, said: null })
+    if (missingFor(step, this.state) !== null) return
+    this.put({ step, said: null })
+    // The part or the plan may have changed since the list was read, and here the files are given.
+    if (step === 'export') void this.readList()
   }
 
   /** Each time it is entered: what was missing may have been installed. */
@@ -259,11 +305,14 @@ export class Machining {
   }
 
   async readList(): Promise<void> {
+    const listing = ++this.listing
+    let read: Partial<MachiningState>
     try {
-      this.put({ list: readList(await this.bridge.lista()), listTrouble: null })
+      read = { list: readList(await this.bridge.lista()), listTrouble: null }
     } catch {
-      this.put({ listTrouble: t('machining.list.trouble') })
+      read = { listTrouble: t('machining.list.trouble') }
     }
+    if (listing === this.listing) this.put(read)
   }
 
   // ---------------------------------------------------------------- what the person puts
@@ -271,34 +320,71 @@ export class Machining {
   set(x: Partial<Omit<Draft, 'part'>>): void {
     const draft = changeable(repriced({ ...this.state.draft, ...x }, this.state.draft))
     const kept = ['machine', 'tools', 'holding', 'tool_change', 'cost'].some((k) => k in x) || draft.cost !== this.state.draft.cost
-    if (x.tools) this.ownTools = true
     this.put({ draft })
-    if (kept) this.keep()
+    if (this.mine === null) {
+      if (x.tools) this.ownTools = true
+      if (x.holding) this.ownHolding = x.holding
+      if (kept) this.keep(draft)
+      return
+    }
+    // What is changed with the machine or the tools of a plan does not take the place of the person's own, unless there were none.
+    const first = { ...(x.machine && this.mine.machine === null ? { machine: x.machine } : {}), ...(x.tools && !this.ownTools ? { tools: x.tools } : {}) }
+    if (Object.keys(first).length === 0) return
+    if (first.tools) this.ownTools = true
+    this.mine = changeable({ ...this.mine, ...first })
+    this.keep(this.mine)
   }
 
-  private keep(): void {
-    const { machine, tools, holding, tool_change, cost } = this.state.draft
-    this.shelf.write(JSON.stringify({ machine, ...(this.ownTools ? { tools } : {}), holding, tool_change, cost }))
+  private keep(d: Draft): void {
+    const { tools, ...own } = ownOf(d)
+    this.shelf.write(JSON.stringify({ ...own, holding: this.ownHolding, ...(this.ownTools ? { tools } : {}) }))
+  }
+
+  private inLibrary(part: PartRef): LibraryPart | undefined {
+    return part.source === 'library' ? this.state.can?.library.find((p) => p.id === part.id) : undefined
+  }
+
+  /** The wizard with what the person has instead of what the plan opened brought. */
+  private withMine(): Draft {
+    const { draft, can } = this.state
+    if (this.mine === null) return draft
+    const tools = this.ownTools ? this.mine.tools : (can?.tools ?? this.mine.tools)
+    return changeable(repriced({ ...draft, ...ownOf(this.mine), tools }, this.mine))
+  }
+
+  /** With the machine and the tools of a plan: back to the person's own. The plan is then of something else. */
+  useMine(): void {
+    const draft = this.withMine()
+    this.mine = null
+    this.put({ draft, borrowed: false })
   }
 
   /** The magazine TALOS brings, and no longer one of the person's own: a newer TALOS may bring another. */
   referenceTools(): void {
     if (!this.state.can) return
+    const draft = { ...this.state.draft, tools: this.state.can.tools }
+    this.put({ draft })
+    if (this.mine !== null) return
     this.ownTools = false
-    this.put({ draft: { ...this.state.draft, tools: this.state.can.tools } })
-    this.keep()
+    this.keep(draft)
   }
 
   /** What was said of the holes and the block of the other part does not count for this one; with the same part and other measures, it does. */
   choosePart(part: PartRef): void {
     const before = this.state.draft.part
-    const another = before === null || before.source !== part.source || before.assembly !== part.assembly || before.id !== part.id
-    const library = part.source === 'library' ? this.state.can?.library.find((p) => p.id === part.id) : undefined
-    if (another) this.basis = null
+    const another = before === null || !samePart(before, part)
+    const library = this.inLibrary(part)
+    const draft = another ? this.withMine() : this.state.draft
+    if (another) {
+      this.basis = null
+      this.mine = null
+      // A plan still being opened does not come over the part just chosen.
+      this.reading++
+    }
     this.put({
       news: null,
-      draft: repriced({ ...this.state.draft, part, ...(another ? { annotations: {}, stock: AUTO_STOCK, material: library?.material ?? this.state.draft.material } : {}) }, this.state.draft),
-      ...(another ? { plan: null, op: null, overrides: {}, setAside: null, planTrouble: null } : {}),
+      draft: repriced({ ...draft, part, ...(another ? { annotations: {}, stock: AUTO_STOCK, material: library?.material ?? draft.material, holding: library?.holding ?? this.ownHolding } : {}) }, draft),
+      ...(another ? { plan: null, fingerprint: null, borrowed: false, opening: null, op: null, overrides: {}, setAside: null, planTrouble: null } : {}),
     })
     this.look()
   }
@@ -340,8 +426,9 @@ export class Machining {
     if (this.state.running) return
     const turn = ++this.turn
     this.confirmed = false
+    if (about.do === 'plan') this.lookedAway = false
     // At once, without waiting for the app: a double click does not ask for two.
-    this.put({ running: { ...about, phase: '', done: null, total: null }, failure: null, said: null })
+    this.put({ running: { ...about, phase: '', done: null, total: null }, failure: null, said: null, ...(about.do === 'plan' ? { ready: null } : {}) })
     const r = await this.answer(this.bridge.hacer(request))
     if (turn !== this.turn || !this.state.running) return
     if (r.ok) this.confirmed = true
@@ -357,12 +444,12 @@ export class Machining {
     if (r.ok && turn === this.turn && this.state.running && !this.confirmed) this.put({ running: null })
   }
 
-  private async answer(p: Promise<unknown>): Promise<{ ok: boolean; code: string; text: string; bytes?: unknown; file?: unknown }> {
+  private async answer(p: Promise<unknown>): Promise<{ ok: boolean; code: string; text: string; bytes?: unknown; sha256?: unknown; file?: unknown }> {
     try {
       const r = (await p) as Record<string, unknown> | null
       return {
         ok: r?.ok === true, code: typeof r?.codigo === 'string' ? r.codigo : '', text: typeof r?.texto === 'string' && r.texto !== '' ? r.texto.slice(0, 4000) : t('machining.noAnswer'),
-        bytes: r?.bytes, file: r?.file,
+        bytes: r?.bytes, sha256: r?.sha256, file: r?.file,
       }
     } catch {
       return { ok: false, code: '', text: t('machining.noAnswer') }
@@ -384,10 +471,32 @@ export class Machining {
         this.put({ failure: { ...about, text: this.unread(e), code: null } })
       }
     } else {
-      this.put({ setAside, news: null })
-      await Promise.all([this.openPlan(id, false), this.readList()])
+      const stays = this.awaited(about.part)
+      if (stays) this.put({ setAside, news: null })
+      await Promise.all([stays ? this.openPlan(id, false) : null, this.readList()])
+      // Also if it was while it was being read.
+      if (!this.awaited(about.part)) {
+        const part = about.part?.id ?? id
+        this.put({ ready: { id, name: this.state.list?.plans.find((p) => p.id === id)?.name ?? { en: part, es: part }, setAside } })
+      }
       this.look()
     }
+  }
+
+  /** The plan just made of that part is the one the person is waiting for. */
+  private awaited(part: PartRef | null): boolean {
+    const now = this.state.draft.part
+    return !this.lookedAway && (part === null || now === null || samePart(part, now))
+  }
+
+  /** Opens the plan that ended while something else was being looked at. */
+  async openReady(): Promise<void> {
+    const { ready } = this.state
+    if (ready && await this.openPlan(ready.id)) this.put({ setAside: ready.setAside })
+  }
+
+  dismissReady(): void {
+    this.put({ ready: null })
   }
 
   /** What was said of the holes, on those of the part that has just been looked at. */
@@ -404,31 +513,46 @@ export class Machining {
 
   // ---------------------------------------------------------------- the plan
 
-  /** Opens a plan of the project: the wizard is left with what it was asked with. */
-  async openPlan(id: string, fromList = true): Promise<void> {
+  /** Opens a plan of the project: the wizard is left with what it was asked with. False: it was not put on screen. */
+  async openPlan(id: string, fromList = true): Promise<boolean> {
     const reading = ++this.reading
+    if (fromList) this.lookedAway = true
     this.put({ opening: id, planTrouble: null, ...(fromList ? { setAside: null } : {}) })
     let plan: Plan
+    let fingerprint: string
     try {
-      plan = readPlan(await this.json(id, 'plan.json'))
+      const r = await this.answer(this.bridge.leer({ id, file: 'plan.json' }))
+      if (!r.ok) throw new Error(r.text)
+      if (typeof r.sha256 !== 'string') throw new Unreadable('sha256')
+      fingerprint = r.sha256
+      plan = readPlanIn(id, parsed(r.bytes, 'plan.json')).plan
     } catch (e) {
       if (reading === this.reading) this.put({ opening: null, planTrouble: this.unread(e) })
-      return
+      return false
     }
-    if (reading !== this.reading) return
+    if (reading !== this.reading) return false
     this.files = new Map([...this.files].filter(([k]) => k.startsWith('preview/')))
     const { overrides, part, ...asked } = plan.request
-    const { inspect, draft } = this.state
+    const { inspect, draft, list, ready } = this.state
     const adopts = fromList || draft.part === null
-    if (adopts) this.basis = { part: bare(part), sha256: plan.part.sha256, holes: plan.features.holes }
+    if (adopts) {
+      this.basis = { part: bare(part), sha256: plan.part.sha256, holes: plan.features.holes }
+      // Held as the part asks for, or as the person does, it is no less theirs.
+      const suggested = this.inLibrary(part)?.holding ?? this.ownHolding
+      const mine = { ...(this.mine ?? draft), holding: asked.holding === this.ownHolding ? this.ownHolding : suggested }
+      this.mine = same(ownOf(mine), ownOf({ ...draft, ...asked })) ? null : mine
+    }
     const stays = this.state.plan?.id === plan.id && plan.operations.some((o) => o.id === this.state.op)
     this.put({
-      plan, opening: null, overrides, op: stays ? this.state.op : (plan.operations[0]?.id ?? null),
+      plan, fingerprint, opening: null, ready: ready?.id === id ? null : ready, borrowed: this.mine !== null, overrides, op: stays ? this.state.op : (plan.operations[0]?.id ?? null),
+      // The list may be from before: what is known now of this plan is what has just been read.
+      list: list && { ...list, plans: list.plans.map((p) => (p.id === id ? { ...p, sha256: fingerprint } : p)) },
       // What was put meanwhile, while it was being generated, is not taken away: it is said that the plan is of something else.
       // The part is looked at again unless what is known of it is of the same one: the names of its holes are those of the plan.
       ...(adopts ? { draft: { ...asked, part: bare(part) }, step: 'generate' as const, news: null, inspect: inspect?.data.sha256 === plan.part.sha256 ? inspect : null } : {}),
     })
     if (fromList) this.look()
+    return true
   }
 
   selectOp(op: string | null): void {
@@ -478,11 +602,7 @@ export class Machining {
     this.files.delete(`${id}/${name}`)
     const b = await this.bytes(id, name)
     this.files.delete(`${id}/${name}`)
-    try {
-      return JSON.parse(new TextDecoder().decode(b)) as unknown
-    } catch {
-      throw new Unreadable(name)
-    }
+    return parsed(b, name)
   }
 
   private unread(e: unknown): string {
@@ -499,18 +619,22 @@ export class Machining {
 
   /** `confirmed`: the whole safety list is ticked. Without it the app does not show the G-code. */
   async showFiles(confirmed: boolean): Promise<void> {
-    const { plan } = this.state
-    if (!plan) return
-    const r = await this.answer(this.bridge.ensenar({ id: plan.id, confirmed }))
+    const { plan, fingerprint } = this.state
+    if (!plan || fingerprint === null) return
+    // The app knows what is in the project, not what is put here.
+    if (filesHeld(this.state) === 'other_part') return this.put({ said: { what: 'show', ok: false, text: t('machining.program.otherPart') } })
+    const r = await this.answer(this.bridge.ensenar({ id: plan.id, sha256: fingerprint, confirmed }))
     this.put({ said: r.ok ? null : { what: 'show', ok: false, text: r.text } })
+    if (!r.ok) void this.readList()
   }
 
   /** Leaves the process sheet as a PDF beside the plan, in the language of the window. */
   async makePdf(): Promise<void> {
-    const { plan, makingPdf } = this.state
-    if (!plan || makingPdf) return
+    const { plan, fingerprint, makingPdf } = this.state
+    if (!plan || fingerprint === null || makingPdf) return
     this.put({ makingPdf: true, said: null })
-    const r = await this.answer(this.bridge.pdf({ id: plan.id, lang: idioma() }))
+    const r = await this.answer(this.bridge.pdf({ id: plan.id, sha256: fingerprint, lang: idioma() }))
     this.put({ makingPdf: false, said: { what: 'pdf', ok: r.ok, text: r.ok && typeof r.file === 'string' ? r.file : r.text } })
+    if (!r.ok) void this.readList()
   }
 }

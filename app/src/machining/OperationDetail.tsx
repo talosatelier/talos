@@ -2,16 +2,17 @@ import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode }
 import { claseDeTono, IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { lista, miles, numero, t, type ClaveSimple } from '../idioma/idioma.ts'
 import { duration, toolName, valueName } from './plan-names.ts'
-import { axisNumber, begins, changeInto, changeKey, fieldOf, judge, limitsBehind, numberOf, readNumber, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
+import { axisNumber, begins, changeInto, changeKey, fieldOf, judge, limitsBehind, numberOf, toneOf, toolOf, touchOff, zToWrite, type Judged } from './plan-rules.ts'
 import { pending, say, type Machining, type MachiningState } from './store.ts'
 import type { Level, Notice, Operation, Plan, Text } from './types.ts'
+import { limitsShown, readNumber } from './wizard.ts'
 
 /** Always there, in this order; the others, only if the step has them or lets them be changed. */
 const VALUES = ['rpm', 'feed_mm_min', 'plunge_mm_min', 'vc_m_min', 'fz_mm', 'ap_mm', 'ae_mm'] as const
 const SOMETIMES = ['peck_mm', 'ramp_deg', 'leave_side_mm', 'leave_floor_mm', 'chamfer_mm'] as const
 
-const withUnit = (name: string, x: number): string => {
-  const { unit, decimals } = valueName(name)
+const withUnit = (name: string, x: number, decimals = valueName(name).decimals): string => {
+  const { unit } = valueName(name)
   return `${numero(x, decimals)}${unit === '°' ? '°' : unit === '' ? '' : ` ${unit}`}`
 }
 /** What there is of all that, as one sentence. */
@@ -162,7 +163,7 @@ export function TouchOff({ plan, op }: { plan: Plan; op: Operation }): ReactElem
   const tool = toolOf(plan, op).number
   if (at === null) return null
   if (at === 'nowhere') return <p className="plan-text plan-touch estado--mirar" data-plan-touch="nowhere"><IconoAviso className="icono--peq" /> {t('machining.plan.touch.nowhere', { n: tool })}</p>
-  const measured = readNumber(typed)
+  const measured = readNumber(typed, 3)
   const write = zToWrite(at, measured)
   const z = typeof write === 'number' ? axisNumber(write) : null
   // The page has no leave for the clipboard (main.ts denies them all): what is selected is copied, and so it is seen what.
@@ -232,7 +233,11 @@ function saysOf(plan: Plan, op: Operation, name: string, judged: Judged, mine: b
   const { verdict, outside } = judged
   const limits = op.editable[name]
   if (verdict === 'ok') return null
-  if (verdict === 'impossible') return limits ? t('machining.plan.impossible', { lo: numero(limits.min, valueName(name).decimals), hi: withUnit(name, limits.max) }) : null
+  if (verdict === 'impossible') {
+    if (!limits) return null
+    const [lo, hi] = limitsShown(limits.min, limits.max, valueName(name).decimals)
+    return t('machining.plan.impossible', { lo: numero(lo, 6), hi: withUnit(name, hi, 6) })
+  }
   const why = mine ? [] : limitsBehind(op, outside)
   const out = outside.map((x) => t(toneOf(judged, mine) === 'quiet' ? 'machining.plan.below' : 'machining.plan.outside', { name: valueName(x.name).name, value: withUnit(x.name, x.value), range: span(x.name, x.range), why: why.length === 0 ? '' : t('machining.plan.why', { by: because(plan, why) }) })).join(' ')
   return verdict === 'danger' ? `${t('machining.plan.danger')}${out === '' ? '' : ` ${out}`}` : out
@@ -246,11 +251,11 @@ function Value({ name, store, state, plan, op }: { name: string; store: Machinin
   /** What is being typed, until it is taken (Enter or leaving) or undone (Escape). */
   const [typed, setTyped] = useState<string | null>(null)
   const others = state.overrides[op.id] ?? {}
-  const said = typed === null ? field.value : readNumber(typed)
+  const said = typed === null ? field.value : readNumber(typed, decimals)
   const wrong = typed !== null && typed.trim() !== '' && said === null
   const judged: Judged | null = !limits || said === null ? null : judge(op, name, said, others)
   const mine = typed === null ? field.state === 'mine' || field.state === 'changed' : said !== field.calculated
-  const text = wrong ? t('machining.plan.notANumber') : judged && saysOf(plan, op, name, judged, mine)
+  const text = wrong ? t(decimals === 0 && readNumber(typed, 3) !== null ? 'machining.plan.notWhole' : 'machining.plan.notANumber') : judged && saysOf(plan, op, name, judged, mine)
   const verdict = wrong ? 'impossible' : (judged?.verdict ?? 'ok')
   const tone = wrong ? 'fault' : judged && toneOf(judged, mine)
   const past = (name === 'leave_side_mm' || name === 'leave_floor_mm') && said !== null && said < 0 && verdict !== 'impossible' ? said : null

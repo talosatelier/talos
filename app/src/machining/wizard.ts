@@ -3,15 +3,36 @@
 
 import type { Annotation, Controller, Hole, LibraryPart, Material, Needs, Tool, Vec3 } from './types.ts'
 
+/** «24.000», «1,500,000»: groups of three after a mark, always the same one. */
+const THOUSANDS = /^-?[1-9]\d{0,2}(?:(?:\.\d{3})+|(?:,\d{3})+)$/
+
 /**
- * What the person has written, or null if it is not a number between `min` and `max`. Both decimal marks count. With no decimals (rpm,
- * feeds, W), a mark before three digits separates thousands: «24.000» rpm is not 24. With decimals it never does: «3.175» mm is 1/8 in.
+ * What the person has written in any box of «Machining», or null if it is not a number between `min` and `max`. Both decimal marks count,
+ * and a space before three digits always separates thousands. With no decimals (rpm, feeds, W), so does a mark: «24.000» rpm is not 24,
+ * and any other mark is not guessed. With decimals a mark never does: «3.175» mm is 1/8 in (`otherReading` tells when it could be both).
  */
-export function readNumber(text: string, decimals: number, min: number, max: number): number | null {
-  const s = decimals === 0 ? text.trim().replace(/[.,\s](?=\d{3}(\D|$))/g, '') : text.trim().replace(',', '.')
-  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null
-  const x = Number(Number(s).toFixed(decimals))
+export function readNumber(text: string, decimals: number, min = -Infinity, max = Infinity): number | null {
+  const s = text.trim().replace(/(?<=\d)\s(?=\d{3}(?:\D|$))/g, '').replace('\u2212', '-')
+  const plain = decimals > 0 ? s.replace(',', '.') : THOUSANDS.test(s) ? s.replace(/[.,]/g, '') : s
+  if (!(decimals > 0 ? /^-?(\d+\.?\d*|\.\d+)$/ : /^-?\d+$/).test(plain)) return null
+  const x = Number(Number(plain).toFixed(decimals))
   return x >= min && x <= max ? x : null
+}
+
+/** What «1.200» would be with its mark as a thousands one, if it has been read as a decimal one and both would do; if not, null. */
+export function otherReading(text: string, decimals: number, min: number, max: number): number | null {
+  const s = text.trim()
+  if (decimals === 0 || !THOUSANDS.test(s) || readNumber(s, decimals, min, max) === null) return null
+  return readNumber(s, 0, min, max)
+}
+
+/** The limits as they are told with those decimals, rounded inwards: a limit that is told is a number that is taken. */
+export function limitsShown(min: number, max: number, decimals: number): [number, number] {
+  const step = 10 ** -decimals
+  const near = (x: number) => Number(x.toFixed(decimals))
+  const lo = near(min) < min ? near(min + step) : near(min)
+  const hi = near(max) > max ? near(max - step) : near(max)
+  return lo <= hi ? [lo, hi] : [min, max]
 }
 
 // ------------------------------------------------------------------------------------------------ the library

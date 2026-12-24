@@ -7,9 +7,9 @@ import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import { lstat, mkdir, mkdtemp, open, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { no, objeto, opcion, ProgramaAparte, texto, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
+import { no, objeto, opcion, ProgramaAparte, type Contesta, type DatosPrograma, type EstadoPrograma, type Palabras, type Sitio } from './programa-aparte.ts'
 import { idioma, t as tr } from '../src/idioma/idioma.ts'
-import { isPlanId, readPart, readPlan, readRequest, readWhatCan, sizeLimit, summaryOf } from '../src/machining/read.ts'
+import { errorsOf, isPlanId, readPart, readPlanIn, readRequest, readWhatCan, sizeLimit, summaryOf } from '../src/machining/read.ts'
 import type { About, MachiningRequest, PartRef, Plan, PlanList, WhatCan } from '../src/machining/types.ts'
 
 /** The folder of the project where the plans are, and where the program leaves what is brought in from outside. */
@@ -43,8 +43,8 @@ export interface MachiningData extends DatosPrograma<Request, Finished> {
   pickFile: () => Promise<string | null>
   /** Points at that file in the file manager. */
   show: (path: string) => void
-  /** Prints that page (a file) to that PDF. */
-  print: (html: string, pdf: string) => Promise<void>
+  /** That page (a file) as a PDF. */
+  print: (html: string) => Promise<Uint8Array>
 }
 
 const WORDS: Palabras = {
@@ -94,6 +94,8 @@ async function readNormal(path: string, max: number): Promise<Buffer> {
   }
 }
 
+const hashOf = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
+
 async function sha256Of(path: string): Promise<string> {
   const h = createHash('sha256')
   for await (const piece of createReadStream(path)) h.update(piece as Buffer)
@@ -121,15 +123,27 @@ async function keepNotes(folder: string, pdf: string, made: string | undefined):
   await rename(path, join(folder, pdf.replace(/pdf$/, `${n}.pdf`)))
 }
 
-async function writeWhole(path: string, text: string): Promise<void> {
+/** Whole or not at all. The folder may come from somebody else: a link left where the half goes is taken away, never followed. */
+async function writeWhole(path: string, data: string | Uint8Array): Promise<void> {
   const half = `${path}.partial`
   try {
-    await writeFile(half, text)
+    await rm(half, { force: true })
+    await writeFile(half, data, { flag: 'wx' })
     await rename(half, path)
   } finally {
     await rm(half, { force: true })
   }
 }
+
+/** Why it could not be printed or saved, in plain words: the rest goes to the log. */
+function whyNoPdf(e: unknown): string {
+  const { code } = e as NodeJS.ErrnoException
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return tr('machining.program.pdfNotAllowed')
+  return code === 'ENOSPC' || code === 'EDQUOT' ? tr('machining.program.pdfNoSpace') : tr('machining.program.noPdf')
+}
+
+/** A plan as it was read: its folder and the fingerprint of its `plan.json`, which say it is still the same one. */
+interface Found { plan: Plan; aside: string | null; folder: string; sha256: string }
 
 export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Finished> {
   protected readonly modulo = 'talos_trabajadores.machining'
@@ -274,43 +288,60 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
   }
 
   /** A file of a plan or of the part looked at, by its name in the contract. */
-  async read(x: unknown): Promise<Answer<{ bytes: Uint8Array }>> {
+  async read(x: unknown): Promise<Answer<{ bytes: Uint8Array; sha256?: string }>> {
     const o = objeto(x)
     const max = sizeLimit(o?.file)
     if (!o || max === null || typeof o.id !== 'string') return no('peticion_mala', this.palabras.peticionMala()) as Extract<Contesta, { ok: false }>
     const { id, file } = o as { id: string; file: string }
     const b = await within((async () => readNormal(await inside(await this.folderOf(id), file), max))())
-    return b ? { ok: true, bytes: new Uint8Array(b) } : (no('no_esta', tr('machining.program.fileGone', { file })) as Extract<Contesta, { ok: false }>)
+    return b ? { ok: true, bytes: new Uint8Array(b), ...(file === 'plan.json' ? { sha256: hashOf(b) } : {}) } : (no('no_esta', tr('machining.program.fileGone', { file })) as Extract<Contesta, { ok: false }>)
   }
 
-  private async plan(id: string): Promise<{ plan: Plan; folder: string }> {
+  private async plan(id: string): Promise<Found> {
     const folder = await this.folderOf(id)
-    return { plan: readPlan(JSON.parse((await readNormal(await inside(folder, 'plan.json'), sizeLimit('plan.json')!)).toString('utf8'))), folder }
+    const b = await readNormal(await inside(folder, 'plan.json'), sizeLimit('plan.json')!)
+    return { ...readPlanIn(id, JSON.parse(b.toString('utf8'))), folder, sha256: hashOf(b) }
+  }
+
+  /** The plan read is still the one in the disk: another TALOS or an agent may make it again in between. */
+  private async still({ plan, folder, sha256 }: Found): Promise<boolean> {
+    const now = await within(this.plan(plan.id))
+    return now !== null && now.folder === folder && now.sha256 === sha256
   }
 
   /** The plans of the open project, the last one first, and whether the solid of each is still the one it was made from. */
   async list(): Promise<PlanList> {
-    const out: PlanList = { plans: [], unreadable: 0, imported: [] }
+    const out: PlanList = { plans: [], unreadable: 0, more: 0, imported: [] }
     const project = this.d.proyecto()
     if (!project) return out
     const names = (folder: string) => within(readdir(join(project, FOLDER, folder), { withFileTypes: true })).then((x) => x ?? [])
-    const folders = (await names('.')).filter((x) => x.isDirectory() && isPlanId(x.name) && x.name !== IMPORTED && x.name !== PREVIEW).slice(0, MAX_PLANS)
-    // Each assembly is asked for once; if it cannot be known, only the file is looked at.
-    const asked = new Map<string, Promise<Map<string, string | null> | null | undefined>>()
-    const solids: Solids = (assembly) => {
-      const known = asked.get(assembly) ?? this.d.parts(assembly).catch(() => undefined)
-      asked.set(assembly, known)
-      return known
+    const folders = (await names('.')).filter((x) => x.isDirectory() && isPlanId(x.name) && x.name !== IMPORTED && x.name !== PREVIEW)
+    // If they do not all fit, the last ones written. A folder without a plan goes first: it is said, never left out.
+    if (folders.length > MAX_PLANS) {
+      const when = new Map(await Promise.all(folders.map(async ({ name }) => [name, (await within(lstat(join(project, FOLDER, name, 'plan.json'))))?.mtimeMs ?? Number.MAX_VALUE] as const)))
+      folders.sort((a, b) => when.get(b.name)! - when.get(a.name)!)
+      out.more = folders.splice(MAX_PLANS).length
     }
+    const solids = this.asking()
     for (const { name } of folders) {
       const x = await within(this.plan(name))
       // A folder without its plan, or with one that is not understood, is said and not hidden.
-      if (!x || x.plan.id !== name) out.unreadable++
-      else out.plans.push({ ...summaryOf(x.plan), design: await this.design(project, x.plan, solids) })
+      if (!x) out.unreadable++
+      else out.plans.push({ ...summaryOf(x.plan), aside: x.aside, sha256: x.sha256, design: await this.design(project, x.plan, solids) })
     }
     out.plans.sort((a, b) => (Date.parse(b.made_at) || 0) - (Date.parse(a.made_at) || 0))
     out.imported = (await names(IMPORTED)).filter((x) => x.isFile() && isFileName(x.name)).map((x) => x.name).sort()
     return out
+  }
+
+  /** Each assembly is asked for once; if it cannot be known, only the file is looked at. */
+  private asking(): Solids {
+    const asked = new Map<string, Promise<Map<string, string | null> | null | undefined>>()
+    return (assembly) => {
+      const known = asked.get(assembly) ?? this.d.parts(assembly).catch(() => undefined)
+      asked.set(assembly, known)
+      return known
+    }
   }
 
   private async design(project: string, plan: Plan, solids: Solids): Promise<'same' | 'changed' | 'gone'> {
@@ -334,51 +365,68 @@ export class Machining extends ProgramaAparte<Request, CanDo, MachiningData, Fin
     return now === null ? 'gone' : now === sha256 ? 'same' : 'changed'
   }
 
-  /** Points at the first file that is run. Without the safety list confirmed, or with a simulation that found errors, nothing is shown. */
+  /**
+   * Points at the first file that is run, of the very plan the page has on screen (`sha256`, of its `plan.json`). Without the safety list
+   * confirmed, with an error in the plan or with another part in the project since, nothing is shown.
+   */
   async show(x: unknown): Promise<Contesta> {
     const o = objeto(x)
     if (typeof o?.id !== 'string') return no('peticion_mala', this.palabras.peticionMala())
     if (o.confirmed !== true) return no('sin_confirmar', tr('machining.program.notConfirmed'))
-    const { id } = o
-    const found = await within((async () => {
-      const { plan, folder } = await this.plan(id)
-      // No single field is trusted, as on the page (`whyNoFiles`): one error in the simulation is enough.
-      if (plan.gcode.blocked.length > 0 || !plan.simulation.ok || plan.simulation.checks.some((c) => c.level === 'error')) return { blocked: true as const }
-      const first = plan.gcode.files.find((f) => f.kind === 'run')
-      if (!first?.file.startsWith('gcode/')) throw new Error('gcode')
-      return { path: await inside(folder, first.file) }
-    })())
-    if (!found) return no('no_esta', tr('machining.program.noGcode'))
-    if ('blocked' in found) return no('bloqueado', tr('machining.program.blocked'))
-    this.d.show(found.path)
+    if (typeof o.sha256 !== 'string') return no('peticion_mala', this.palabras.peticionMala())
+    const project = this.d.proyecto()
+    const found = await within(this.plan(o.id))
+    if (!project || !found) return no('no_esta', tr('machining.program.noGcode'))
+    if (found.sha256 !== o.sha256) return no('rehecho', tr('machining.program.remade'))
+    const { plan, folder } = found
+    // No single field is trusted, as on the page: one error anywhere is enough.
+    if (!plan.simulation.ok || plan.simulation.checks.some((c) => c.level === 'error')) return no('bloqueado', tr('machining.program.blocked'))
+    const why = [...errorsOf(plan), ...plan.gcode.blocked][0]
+    if (why) return no('bloqueado', tr('machining.program.notSafe', { why: why[idioma()] }))
+    const first = plan.gcode.files.find((f) => f.kind === 'run')
+    const path = first?.file.startsWith('gcode/') ? await within(inside(folder, first.file)) : null
+    if (path === null) return no('no_esta', tr('machining.program.noGcode'))
+    const design = await this.design(project, plan, this.asking())
+    if (design !== 'same') return no('otro_diseno', tr(design === 'changed' ? 'machining.program.designChanged' : 'machining.program.designGone'))
+    // Looking at the solid takes a while: the last thing before showing it is that it is still that plan.
+    if (!(await this.still(found))) return no('rehecho', tr('machining.program.remade'))
+    this.d.show(path)
     return { ok: true }
   }
 
-  /** The process sheet as a PDF, beside it. `file`: where, inside the project. */
+  /** The process sheet of the plan on screen as a PDF, beside it. `file`: where, inside the project. */
   async pdf(x: unknown): Promise<Answer<{ file: string }>> {
     const refuse = (code: string, why: string) => no(code, why) as Extract<Contesta, { ok: false }>
     const o = objeto(x)
-    if (typeof o?.id !== 'string' || o.id === PREVIEW || (o.lang !== 'en' && o.lang !== 'es')) return refuse('peticion_mala', this.palabras.peticionMala())
+    if (typeof o?.id !== 'string' || o.id === PREVIEW || typeof o.sha256 !== 'string' || (o.lang !== 'en' && o.lang !== 'es')) return refuse('peticion_mala', this.palabras.peticionMala())
     if (this.printing) return refuse('ocupado', tr('machining.program.printing'))
     this.printing = true
     try {
-      const { id, lang } = o
-      const place = await within((async () => {
-        const folder = await this.folderOf(id)
-        return { folder, html: await inside(folder, `sheet.${lang}.html`), pdf: `sheet.${lang}.pdf` }
-      })())
-      if (!place) return refuse('no_esta', tr('machining.program.fileGone', { file: `sheet.${lang}.html` }))
-      const printed = await printedIn(place.folder)
-      await keepNotes(place.folder, place.pdf, printed[place.pdf])
-      const path = join(place.folder, place.pdf)
-      await this.d.print(place.html, path)
+      const { id, sha256, lang } = o
+      const remade = () => refuse('rehecho', tr('machining.program.remade'))
+      const found = await within(this.plan(id))
+      if (found && found.sha256 !== sha256) return remade()
+      const html = found && await within(inside(found.folder, `sheet.${lang}.html`))
+      if (!html) return refuse('no_esta', tr('machining.program.fileGone', { file: `sheet.${lang}.html` }))
+      const { folder } = found
+      const name = `sheet.${lang}.pdf`
+      const path = join(folder, name)
+      const b = await this.d.print(html)
+      // Printing takes seconds: the sheet of a plan is not left in the folder of the one made in its place.
+      if (!(await this.still(found))) return remade()
+      const printed = await printedIn(folder)
+      await keepNotes(folder, name, printed[name])
+      await writeWhole(path, b)
+      if (!(await this.still(found))) {
+        if ((await sha256Of(path).catch(() => null)) === hashOf(b)) await rm(path, { force: true })
+        return remade()
+      }
       // The PDF is there. Without its fingerprint it counts as the person's, which only keeps it.
-      const mark = JSON.stringify({ ...printed, [place.pdf]: await sha256Of(path) })
-      await writeWhole(join(place.folder, PRINTED), mark).catch((e: unknown) => console.warn(`${this.registro.alHacer}: ${String(e)}`))
-      return { ok: true, file: `${FOLDER}/${id}/sheet.${lang}.pdf` }
+      await writeWhole(join(folder, PRINTED), JSON.stringify({ ...printed, [name]: hashOf(b) })).catch((e: unknown) => console.warn(`${this.registro.alHacer}: ${String(e)}`))
+      return { ok: true, file: `${FOLDER}/${id}/${name}` }
     } catch (e) {
       console.warn(`${this.registro.alHacer}: ${String(e)}`)
-      return refuse('interno', tr('machining.program.noPdf', { why: texto((e as Error).message, 200) ?? '?' }))
+      return refuse('interno', whyNoPdf(e))
     } finally {
       this.printing = false
     }

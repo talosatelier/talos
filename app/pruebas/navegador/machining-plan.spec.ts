@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { expect, test, trasPrimeraImagen } from './ayuda.ts'
 import { comoElBoceto } from './como-el-boceto.ts'
 import { abrirContraMalo, borrarCarpeta, respuestasBase } from './malo.ts'
+import { ponerPuenteFalso } from './puente-ajustes.ts'
 import { onMachining, putMachiningBridge } from './puente-machining.ts'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,7 +37,7 @@ async function withPlan(page: Page, how: 'clean' | 'blocked' | 'big', body: () =
     await hace(page, 'machining-next').click()
     await hace(page, 'machining-generate').click()
     await expect(page.locator('[data-plan]')).toBeVisible()
-    await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible({ timeout: 60_000 })
+    if (await page.locator('[data-op]').count() > 0) await expect(page.locator('[data-plan-transport="ready"]')).toBeVisible({ timeout: 60_000 })
     await body()
   } finally {
     await a.cerrar()
@@ -336,5 +337,209 @@ test('300 000 moves: the page answers, still it draws nothing, and on leaving it
     await hace(page, 'machining-leave').click()
     await expect(page.locator('[data-plan]')).toHaveCount(0)
     expect(await page.evaluate(() => [(window as any).__planViewer === undefined, (window as any).__gl.isContextLost()])).toEqual([true, true])
+  })
+})
+
+/** What sticks out of the section to the sides. */
+const out = (page: Page) => page.locator('main.machining').evaluate((m) => {
+  const c = m.getBoundingClientRect()
+  return [...m.querySelectorAll('*')].filter((e) => {
+    const r = e.getBoundingClientRect()
+    return r.width > 1 && !e.closest('.todavia__globo, svg, .visor-host') && (r.left < c.left - 1 || r.right > c.right + 1)
+  }).map((e) => `${e.tagName} ${e.className}`)
+})
+const step = (page: Page, x: string) => page.locator(`[data-step="${x}"] button`)
+
+test('one file with its changes inside, in a mill without a changer: it is the person who changes the tool, and which ones and in what order', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await expect(page.locator('[data-plan-change="flat-3-2f"]').first()).toHaveText('Cambio a T2, a mano')
+    await step(page, 'export').click()
+    const by = page.locator('[data-plan-changes-by]')
+    await expect(by).toHaveText('El fichero se para en cada cambio y pide la herramienta: la pones tú y confirmas. No te vayas de la máquina.')
+    await expect(page.locator('.plan-export')).not.toContainText('sola')
+    const tools = page.locator('[data-plan-file="gcode/01_s1.ngc"] .plan-files__tools li')
+    expect((await tools.allInnerTexts()).map((x) => x.slice(0, 2))).toEqual(['T1', 'T2', 'T3', 'T4', 'T2'])
+  }, (plan) => {
+    const f = plan.gcode.files.find((x: any) => x.kind === 'run')
+    plan.gcode.mode = 'm6'
+    plan.gcode.files = ['s1', 's2'].map((s, i) => ({ ...f, file: `gcode/0${i + 1}_${s}.ngc`, setup: s, tool: s === 's1' ? null : 'o-flute-6-1f', operations: plan.operations.filter((o: any) => o.setup === s && !o.manual).map((o: any) => o.id) }))
+  })
+})
+
+for (const theme of ['claro', 'oscuro']) {
+  test(`a block beside a thin wall is not painted as one more jaw: ${theme}`, async ({ page, vigilancia }) => {
+    void vigilancia
+    await ponerPuenteFalso(page, { ajustes: { ajustes: { tema: theme, estilo: 'hoy', acento: 'indigo', letra: 'normal' }, aviso: null } })
+    await withPlan(page, 'clean', async () => {
+      expect((await viewer(page)).rests).toBe(1)
+      if (process.env.TALOS_CAPTURAS) await page.locator('.plan-view').screenshot({ path: `${process.env.TALOS_CAPTURAS}/taco_${theme}.png` })
+      // On the board there are no jaws: what holds it down is painted as always.
+      await op(page, 's2-face-1').click()
+      await expect.poll(async () => (await viewer(page)).setup).toBe('s2')
+      expect((await viewer(page)).rests).toBe(0)
+    }, (plan) => {
+      plan.setups[0].keepout.push([30, -8, -30, 56, 12, -3])
+      Object.assign(plan.setups[1], { holding: 'clamps', keepout: [0, 1, 2, 3].map((i) => [i % 2 ? 76 : 0, i > 1 ? 56 : 0, 0, i % 2 ? 86 : 10, i > 1 ? 66 : 10, 5]) })
+    })
+  })
+}
+
+test('a plan with no steps says so, and is not told as one the simulation finds no faults in', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await expect(page.locator('[data-plan-empty]')).toHaveText('Este plan no tiene ningún paso: no hay nada que cortar.')
+    await step(page, 'simulate').click()
+    await expect(page.locator('[data-plan-simulation="empty"] h3')).toHaveText('No hay nada que simular')
+    await expect(page.locator('main.machining')).not.toContainText('no encuentra fallos')
+    await step(page, 'export').click()
+    await expect(page.locator('.plan-export')).toContainText('Este plan no tiene ningún fichero que correr.')
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+  }, (plan) => {
+    Object.assign(plan, { operations: [], setups: plan.setups.slice(0, 1) })
+    plan.gcode.files = []
+    Object.assign(plan.simulation, { checks: [], results: [] })
+  })
+})
+
+test('eighty steps: they are gone through with the keyboard, and the file that has them all tells the first and the last', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await expect(page.locator('[data-op]')).toHaveCount(80)
+    await op(page, 'x-1').focus()
+    await page.keyboard.press('End')
+    await expect(op(page, 'x-80')).toBeFocused()
+    await expect(op(page, 'x-80')).toBeInViewport()
+    await expect(page.locator('[data-plan-detail="x-80"]')).toBeVisible()
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-file] .plan-files__steps').first()).toHaveText('pasos 1 a 80')
+  }, (plan) => {
+    const o = plan.operations[2]
+    plan.operations = Array.from({ length: 80 }, (_, i) => ({ ...o, id: `x-${i + 1}`, n: i + 1, change: i === 0 ? 'manual' : 'none' }))
+    plan.gcode.files = [{ ...plan.gcode.files[0], operations: plan.operations.map((x: any) => x.id) }]
+    Object.assign(plan.simulation, { checks: [] })
+  })
+})
+
+const DANGEROUS = { code: 'dangerous_value', level: 'warning', at: null, text: { en: 'Depth per pass: 20 is over what is published (0.72). The tool may break.', es: 'Profundidad por pasada: 20 pasa de lo publicado (0,72). La herramienta puede romperse.' } }
+test('a dangerous value put by hand is told beside the button that gives the files, with the way to its step', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    const it = page.locator('[data-plan-dangers="1"] [data-plan-danger="dangerous_value"]')
+    await expect(it).toContainText('20 pasa de lo publicado (0,72)')
+    await expect(it).toContainText('Paso 2, Desbastar el contorno y la caja')
+    // Over the safety list, not under the files.
+    expect((await it.boundingBox())!.y).toBeLessThan((await page.locator('[data-plan-safety]').boundingBox())!.y)
+    // The line the program adds for it is one more to tick.
+    await expect(page.locator('[data-plan-safe]')).toHaveCount(5)
+    await it.click()
+    await expect(page.locator('[data-machining="generate"]')).toBeVisible()
+    await expect(page.locator('[data-plan-detail="s1-rough-1"]')).toBeVisible()
+  }, (plan) => {
+    plan.operations[1].notices.push(DANGEROUS)
+    plan.safety.push({ id: 'dangerous', text: { en: 'I have looked at step 2.', es: 'He mirado el paso 2, que lleva valores peligrosos puestos por mí.' } })
+  })
+})
+
+test('an error in what the plan says: no files, said once, and also if the program had let them through', async ({ page, vigilancia }) => {
+  void vigilancia
+  const grip = { code: 'thin_grip', level: 'error', at: null, text: { en: 'Held by a thin wall.', es: 'Sujeta por una pared fina.' } }
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-no-files="blocked"]')).toBeVisible()
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+    await expect(page.locator('[data-plan-danger="thin_grip"]')).toHaveText('Sujeta por una pared fina.')
+    await expect(page.locator('.plan-export').getByText('Sujeta por una pared fina.')).toHaveCount(1)
+  }, (plan) => {
+    plan.notices.push(grip)
+    plan.gcode.blocked = [grip.text]
+  })
+})
+
+test('a number is the same in every box: «8.000» rpm is eight thousand; what is not clear is not guessed; the limits told are taken', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await op(page, 's1-rough-1').click()
+    const field = (name: string) => page.locator(`[data-campo="${name}"]`)
+    const says = (name: string) => page.locator(`[data-plan-value="${name}"] + tr [data-plan-says]`)
+    for (const s of ['8.000', '8,000', '8 000']) {
+      await field('rpm').fill(s)
+      await field('rpm').press('Enter')
+      await expect(field('rpm'), s).toHaveValue('8000')
+      await field('rpm').fill('18000')
+      await field('rpm').press('Enter')
+    }
+    await field('rpm').fill('80.00')
+    await expect(says('rpm')).toHaveText('Aquí va un número entero, sin decimales.')
+    await field('rpm').press('Enter')
+    await expect(field('rpm')).toHaveValue('18000')
+    await field('ap_mm').fill('1.200')
+    await field('ap_mm').press('Enter')
+    await expect(field('ap_mm')).toHaveValue('1,2')
+    await field('ap_mm').fill('3,02')
+    await expect(says('ap_mm')).toHaveText('No se puede: tiene que ir de 0,05 a 3,01 mm.')
+    await field('ap_mm').fill('3,01')
+    await field('ap_mm').press('Enter')
+    await expect(field('ap_mm')).toHaveValue('3,01')
+
+    await step(page, 'machine').click()
+    const machine = (label: string) => page.locator('main').getByLabel(label, { exact: true })
+    await machine('Máximo').fill('12.000')
+    await machine('Máximo').press('Enter')
+    await expect(machine('Máximo')).toHaveValue('12000')
+    await machine('Máximo').fill('80.00')
+    await machine('Máximo').press('Enter')
+    await expect(page.locator('.machining-field__bad')).toHaveText(/número entero, sin decimales, entre .+ Se queda en 12000\.$/)
+    // In a box with decimals it may be a travel of 1.2 mm or of 1200: how it has been read is said.
+    await machine('Recorrido en X').fill('1.200')
+    await machine('Recorrido en X').press('Enter')
+    await expect(machine('Recorrido en X')).toHaveValue('1,2')
+    await expect(page.locator('[data-read-as]')).toHaveText('Leído como 1,2. Si querías 1200, escríbelo sin punto ni coma.')
+    await machine('Recorrido en X').fill('1200')
+    await machine('Recorrido en X').press('Enter')
+    await expect(page.locator('[data-read-as]')).toHaveCount(0)
+  }, (plan) => {
+    const { editable } = plan.operations.find((x: any) => x.id === 's1-rough-1')
+    editable.rpm.min = 0
+    Object.assign(editable.ap_mm, { min: 0.05, max: 3.0163 })
+  })
+})
+
+for (const lang of ['es-ES', 'en-US']) {
+  test.describe(`long names, ${lang}`, () => {
+    test.use({ viewport: { width: 1100, height: 640 }, locale: lang })
+    test('a name of eighty letters without a space neither covers the title nor pushes the columns out', async ({ page, vigilancia }) => {
+      void vigilancia
+      const long = 'soporte_del_servo_de_la_cadera_izquierda_version_definitiva_revisada_por_segunda_vez'
+      await withPlan(page, 'clean', async () => {
+        for (const x of ['generate', 'simulate', 'export']) {
+          await step(page, x).click()
+          expect(await out(page), x).toEqual([])
+          const [title, name] = [await page.locator('.machining__head .rotulo').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right }), await page.locator('.machining__name').boundingBox()]
+          expect(name!.x, x).toBeGreaterThanOrEqual(title)
+          expect(name!.width, x).toBeGreaterThan(50)
+        }
+      }, (plan) => {
+        plan.part.name = { en: long, es: long }
+        for (const o of plan.operations) o.title = { en: long, es: long }
+        for (const f of plan.gcode.files) f.file = f.file.replace('gcode/', `gcode/${long}_`)
+        plan.safety[0].text = { en: long, es: long }
+      })
+    })
+  })
+}
+
+test('without CAMotics, how to get it is said once, and without words for programmers', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'simulate').click()
+    const second = page.locator('[data-plan-second="not_installed"]')
+    await expect(second).toContainText('https://camotics.org')
+    expect((await second.innerText()).match(/nst[aá]la/g)).toHaveLength(1)
+    await expect(second).not.toContainText('TALOS_')
+  }, (plan) => {
+    // The words of the program (workers/…/machining/camotics.py).
+    plan.second_opinion.text = { en: 'CAMotics is not on this computer. It is optional: install it from https://camotics.org, or say where its «camsim» is in TALOS_CAMSIM.', es: 'CAMotics no está en este equipo. Es opcional: instálalo desde https://camotics.org o di dónde está su «camsim» en TALOS_CAMSIM.' }
   })
 })

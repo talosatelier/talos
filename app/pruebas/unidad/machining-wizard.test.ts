@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readWhatCan } from '../../src/machining/read.ts'
 import type { Hole } from '../../src/machining/types.ts'
-import { annotationOf, carryOver, defaultsOf, filterLibrary, newTool, NO_FILTER, readNumber, saidOf, threadsFor, undecided, withKind } from '../../src/machining/wizard.ts'
+import { annotationOf, carryOver, defaultsOf, filterLibrary, newTool, NO_FILTER, otherReading, readNumber, saidOf, threadsFor, undecided, withKind } from '../../src/machining/wizard.ts'
 import { inspectOf, whatCan } from '../machining-plan.mjs'
 
 const can = readWhatCan(whatCan())
@@ -15,6 +15,26 @@ test('a number box: both decimal marks; «24.000» rpm is twenty-four thousand a
   assert.equal(readNumber('-5', 0, -10, 10), -5)
   for (const s of ['', 'abc', '1e5', '1,2,3', '--1', '12 mm', '0x10', '.', 'Infinity']) assert.equal(readNumber(s, 3, -1e9, 1e9), null, s)
   assert.deepEqual([readNumber('5', 0, 6, 20), readNumber('21', 0, 6, 20), readNumber('6', 0, 6, 20)], [null, null, 6])
+})
+
+test('numbers as each one writes them, and nothing else', () => {
+  assert.deepEqual(['0,05', '0.05', ' 12000 ', '12 000', '12\u2009000', '5.', '-0,005', '\u22120.005'].map((s) => readNumber(s, 4)), [0.05, 0.05, 12000, 12000, 12000, 5, -0.005, -0.005])
+  for (const s of ['', 'abc', '1e4', '-', '--3', '3-', '1,2,3', '0x10', '1 2', 'NaN', 'Infinity']) assert.equal(readNumber(s, 4), null, s)
+})
+
+test('a spindle speed or a feed is never a thousandth of what was typed', () => {
+  for (const s of ['8.000', '8,000', '8 000', '8\u202f000']) assert.equal(readNumber(s, 0), 8000, s)
+  // Neither thousands nor a whole number: it is not guessed.
+  for (const s of ['8.0000', '80.00', '0.800', '1.200,5', '1.000,000', '12345.678', '8.5']) assert.equal(readNumber(s, 0), null, s)
+})
+
+test('with decimals, «1.200» is 1.2; where 1200 would also do, that is told', () => {
+  assert.equal(readNumber('1.200', 2, 0.05, 22), 1.2)
+  assert.equal(otherReading('1.200', 2, 0.05, 22), null, 'nobody cuts 1200 mm deep: there is nothing to tell')
+  assert.equal(readNumber('1.200', 1, 1, 20000), 1.2)
+  assert.deepEqual([otherReading('1.200', 1, 1, 20000), otherReading('1,200', 1, 1, 20000)], [1200, 1200])
+  for (const s of ['1.2', '1200', '1 200', '0.125', '12.3456']) assert.equal(otherReading(s, 3, 0, 20000), null, s)
+  assert.equal(otherReading('8.000', 0, 0, 60000), null, 'without decimals it has been read as thousands')
 })
 
 test('the filters of the library: a better machine also does what a simpler one does; an unknown time fits in none', () => {

@@ -1,7 +1,7 @@
 import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import { Apagado } from '../componentes/Apagado.tsx'
 import { idioma, t } from '../idioma/idioma.ts'
-import { readNumber } from './wizard.ts'
+import { limitsShown, otherReading, readNumber } from './wizard.ts'
 
 /** As it is written in a box: no thousands mark (it would be read back as a decimal one). */
 const written = (x: number): string => (idioma() === 'es' ? String(x).replace('.', ',') : String(x))
@@ -22,10 +22,14 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
   const id = useId()
   const [text, setText] = useState<string | null>(null)
   const [bad, setBad] = useState(false)
+  /** «1.200» taken as 1.2 where 1200 would also do: the other one, to be told. */
+  const [other, setOther] = useState<number | null>(null)
   const now = value === null ? '' : written(value)
+  const limits = limitsShown(min, max, decimals)
   const take = () => {
     if (text === null) return
     setText(null)
+    setOther(otherReading(text, decimals, min, max))
     if (text.trim() === '' && optional) {
       setBad(false)
       if (value !== null) onChange(null)
@@ -41,7 +45,7 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
       <span className="machining-field__box">
         <input
           id={id} className="campo" type="text" inputMode="decimal" autoComplete="off" value={text ?? now} aria-invalid={bad || undefined} aria-describedby={[bad ? `${id}-bad` : '', help ? `${id}-help` : ''].filter(Boolean).join(' ') || undefined}
-          onChange={(e) => { setText(e.target.value); setBad(false) }} onBlur={take} data-hace={hace}
+          onChange={(e) => { setText(e.target.value); setBad(false); setOther(null) }} onBlur={take} data-hace={hace}
           onKeyDown={(e) => {
             if (e.key === 'Enter') take()
             else if (e.key === 'Escape' && text !== null) {
@@ -54,7 +58,8 @@ export function NumberBox({ label, value, onChange, min, max, decimals = 0, unit
         {unit && <span className="machining-field__unit">{unit}</span>}
       </span>
       {help && <span id={`${id}-help`} className="machining-field__help">{help}</span>}
-      {bad && <span id={`${id}-bad`} className="machining-field__bad estado--mirar" role="alert">{t('machining.number.bad', { min: written(min), max: written(max), value: now === '' ? t('machining.number.empty') : now })}</span>}
+      {other !== null && !bad && <span id={`${id}-read`} className="machining-field__bad estado--mirar" role="status" data-read-as>{t('machining.number.readAs', { value: now, other: written(other) })}</span>}
+      {bad && <span id={`${id}-bad`} className="machining-field__bad estado--mirar" role="alert">{t(decimals === 0 ? 'machining.number.badWhole' : 'machining.number.bad', { min: written(limits[0]), max: written(limits[1]), value: now === '' ? t('machining.number.empty') : now })}</span>}
     </div>
   )
 }

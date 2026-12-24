@@ -13,8 +13,17 @@ export function SimulateStep({ state, plan, op, fault, goTo }: {
   const checks = checksInOrder(plan)
   const errors = checks.filter((c) => c.level === 'error').length
   const clean = simulation.ok && errors === 0
+  // With nothing cut there is nothing it could have found: it is not told as if it had looked.
+  const empty = clean && plan.operations.length === 0
   const setup = plan.setups.find((s) => s.id === op?.setup) ?? plan.setups[0]
   const camotics = state.can?.programs.camotics ?? null
+  if (empty) {
+    return (
+      <aside className="plan-side" aria-label={t('machining.plan.sim.title')} data-plan-simulation="empty">
+        <div className="plan-side__body"><h3 className="pieza-elegida__titulo">{t('machining.plan.sim.empty')}</h3></div>
+      </aside>
+    )
+  }
   return (
     <aside className="plan-side" aria-label={t('machining.plan.sim.title')} data-plan-simulation={clean ? 'clean' : 'faults'}>
       <div className="plan-side__body">
@@ -57,12 +66,13 @@ export function SimulateStep({ state, plan, op, fault, goTo }: {
 
         <section className="plan-point" data-plan-second={second.state}>
           <h4 className="rotulo-gris">{t('machining.plan.sim.second')}</h4>
-          <p className={`plan-text${second.state === 'differs' || second.state === 'failed' ? ' estado--mirar' : ''}`}>{say(second.text)}</p>
+          {/* Not installed: said here once, with what to do; the words of the program are for whoever runs it by hand. */}
+          {second.state !== 'not_installed' && <p className={`plan-text${second.state === 'differs' || second.state === 'failed' ? ' estado--mirar' : ''}`}>{say(second.text)}</p>}
           {second.volume_mm3 !== null && second.expected_mm3 !== null && (
             <p className="plan-text texto-3">{t('machining.plan.sim.volumes', { its: miles(Math.round(second.volume_mm3)), ours: miles(Math.round(second.expected_mm3)) })}</p>
           )}
           {second.state === 'not_installed' && (
-            <p className="plan-text texto-3">{camotics?.available ? t('machining.plan.sim.nowInstalled') : <>{t('machining.plan.sim.install')} <span className="ruta">https://camotics.org</span></>}</p>
+            <p className="plan-text">{camotics?.available ? t('machining.plan.sim.nowInstalled') : <>{t('machining.plan.sim.install')} <span className="ruta">https://camotics.org</span></>}</p>
           )}
         </section>
 

@@ -1,7 +1,8 @@
 // What the pages of the plan decide, without a screen: how the steps are gone through, what a value changed by hand is worth, and when
 // the files can be shown.
 
-import type { Check, Editable, GcodeFile, Operation, Overrides, Plan, Setup, Tool, Touch } from './types.ts'
+import { hasErrors } from './read.ts'
+import type { Check, Editable, GcodeFile, Notice, Operation, Overrides, Plan, Setup, Text, Tool, Touch } from './types.ts'
 
 /** The operations of each setup, in the order they are done. */
 export function runs(plan: Plan): { setup: Setup; operations: Operation[] }[] {
@@ -33,12 +34,6 @@ export function neighbour({ operations }: Plan, id: string | null, key: string):
   const i = operations.findIndex((o) => o.id === id)
   const to = key === 'ArrowDown' ? i + 1 : key === 'ArrowUp' ? i - 1 : key === 'Home' ? 0 : key === 'End' ? operations.length - 1 : null
   return to === null ? null : (operations[Math.min(operations.length - 1, Math.max(0, to))]?.id ?? null)
-}
-
-/** A number as it is written in either language («0,05», «12 000»), or null. */
-export function readNumber(s: string): number | null {
-  const x = s.trim().replace(/(?<=\d)[ \u00a0\u2009\u202f](?=\d{3}(?:\D|$))/g, '')
-  return /^[-\u2212]?\d+(?:[.,]\d*)?$/.test(x) ? Number(x.replace(',', '.').replace('\u2212', '-')) : null
 }
 
 const own = <T>(x: Record<string, T>, k: string): T | undefined => (Object.hasOwn(x, k) ? x[k] : undefined)
@@ -158,9 +153,45 @@ export function beforeFile(plan: Plan, file: GcodeFile): { tool: Tool | null; se
   return tool || setup ? { tool, setup } : null
 }
 
+/**
+ * Who changes the tool while the files run: nobody (`split`: a file per tool), the machine (`atc`), or the person, at each stop of the
+ * file (`manual`). Each step says it: one file for everything does not mean that the machine has a changer.
+ */
+export function toolChanges(plan: Plan): 'split' | 'atc' | 'manual' {
+  if (plan.gcode.mode === 'split') return 'split'
+  return plan.operations.some((o) => !o.manual && o.change === 'manual') ? 'manual' : 'atc'
+}
+
+/** Numbers in a row, from three on, as where they begin and end: the eighty steps of a file are read as «1 to 80». */
+export function inRuns(numbers: number[]): (number | [number, number])[] {
+  const out: (number | [number, number])[] = []
+  for (let i = 0, k; i < numbers.length; i = k) {
+    for (k = i + 1; numbers[k] === numbers[k - 1]! + 1;) k++
+    if (k - i > 2) out.push([numbers[i]!, numbers[k - 1]!])
+    else out.push(...numbers.slice(i, k))
+  }
+  return out
+}
+
+/** The tools a file asks for, in the order it asks for them: one that goes in twice is there twice. */
+export function toolsIn(plan: Plan, file: GcodeFile): Tool[] {
+  const each = file.operations.flatMap((id) => plan.operations.find((o) => o.id === id) ?? []).map((o) => toolOf(plan, o))
+  return each.filter((x, i) => x !== each[i - 1])
+}
+
+export interface Danger { op: Operation | null; notice: Notice }
+/** What the person has to see beside the button that gives the files: what cannot be done like this, and the dangerous values put by hand. */
+export const dangers = (plan: Plan): Danger[] => [
+  ...plan.notices.filter((n) => n.level === 'error').map((notice) => ({ op: null, notice })),
+  ...plan.operations.flatMap((op) => op.notices.filter((n) => n.level === 'error' || n.code === 'dangerous_value').map((notice) => ({ op, notice }))),
+]
+/** Why there is no G-code, without what `dangers` already tells: the program says it with those same words. */
+export const saidApart = (plan: Plan): Text[] => plan.gcode.blocked.filter((x) => !dangers(plan).some(({ notice }) => x.en.endsWith(notice.text.en)))
+
 /** Why the files cannot be shown, or null. It does not trust a single field: a plan with an error in it has no files for the person. */
-export function whyNoFiles({ simulation, gcode }: Plan): 'simulation' | 'blocked' | 'none' | null {
+export function whyNoFiles(plan: Plan): 'simulation' | 'blocked' | 'none' | null {
+  const { simulation, gcode } = plan
   if (!simulation.ok || simulation.checks.some((c) => c.level === 'error')) return 'simulation'
-  if (gcode.blocked.length > 0) return 'blocked'
+  if (gcode.blocked.length > 0 || hasErrors(plan)) return 'blocked'
   return gcode.files.some((f) => f.kind === 'run') ? null : 'none'
 }

@@ -19,6 +19,8 @@
 .plan-ops__n { font-size: var(--letra-mini); color: var(--tinta-3); }
 .plan-ops .fila__linea { align-items: baseline; }
 .plan-ops .fila__nombre { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; }
+.plan-ops .insignia--falla { color: color-mix(in srgb, var(--falla) 88%, var(--tinta)); }  /* AA on --fondo-falla; with --falla, 4.41 in light */
+.plan-ops__none { padding-top: var(--esp-4); }
 .plan-ops__marks { display: flex; flex-wrap: wrap; gap: var(--esp-1); margin-top: var(--esp-05); }
 .plan-change { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-15) var(--esp-2) var(--esp-1); font-size: var(--letra-mini); color: var(--acento-texto); }
 .plan-change::before, .plan-change::after { content: ""; flex: 0 0 var(--esp-3); height: 1px; background: var(--acento-borde); }
@@ -104,6 +106,10 @@ div.plan-touch { padding: var(--esp-2) var(--esp-3); border: 1px solid var(--ace
 .plan-safety__line input { flex: 0 0 auto; accent-color: var(--acento); width: 0.875rem; height: 0.875rem; margin: calc((1lh - 0.875rem) / 2) 0 0; }
 .plan-safety__line > span { min-width: 0; overflow-wrap: anywhere; }
 .plan-files .ruta { display: block; }
+/* A name without spaces is cut into lines: a table takes it as its width if not. */
+.plan-files td { overflow-wrap: anywhere; }
+.plan-files__tools { margin: 0; padding: 0; list-style: none; }
+.plan-export .hallazgo { padding-left: 0; }
 .plan-files__change > td { padding-block: var(--esp-1); background: var(--fondo-suave); font-size: var(--letra-mini); color: var(--tinta-2); }
 .plan-files__change ol { display: flex; flex-wrap: wrap; gap: 0 var(--esp-4); margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .plan-files__touch { flex: 1 0 100%; display: flex; gap: var(--esp-1); }

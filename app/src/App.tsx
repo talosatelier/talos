@@ -14,7 +14,7 @@ import { enfocarCaja, MuelleAgentes } from './componentes/MuelleAgentes.tsx'
 import { Apagado, HARA, Luego, sinAgentes } from './componentes/Apagado.tsx'
 import { useFotos, useRecogerFotos, VentanaFotos } from './componentes/VentanaFotos.tsx'
 import { enfocarNota, PanelNotas, useNotas } from './componentes/PanelNotas.tsx'
-import { miles, PanelVisor, textoReintento } from './componentes/PanelVisor.tsx'
+import { miles, PanelVisor, textoReintento, type RememberedView } from './componentes/PanelVisor.tsx'
 import {
   Ficha, IconMachining, IconoAbajo, IconoAgente, IconoAviso, IconoCarpeta, IconoEncargo, IconoEnviar, IconoFotos, IconoLlave, IconoMas,
   IconoMicro, IconoNotas, IconoPanelDer, IconoPanelIzq, IconoRotulo, IconoServicio,
@@ -341,6 +341,8 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
   const [entero, setEntero] = useState<ReciboEntero | null>(null)
   const [errorEntero, setErrorEntero] = useState<string | null>(null)
   const [camara, setCamara] = useState<Camara | null>(guardado.camara)
+  /** The cut, the exploded view and how the simulation was being seen, while «Machining» is in the place of the viewer. */
+  const remembered = useRef<RememberedView | null>(null)
   const [izq, setIzq] = useState(true)
   const [der, setDer] = useState(true)
   /** La simulación abierta (§9): su fila está desplegada y, cuando sus datos han llegado bien, se ve en el visor. */
@@ -640,7 +642,7 @@ export function App({ arranque, datos, agentes, notas, simulador, exportador, ma
             <Limite zona="el visor" clave={`${d.version}:${d.conjuntoId}`}>
               <Romper zona="el visor" pruebas={pruebas} />
               <PanelVisor
-                datos={d} elegido={elegido} alElegir={setElegido} camaraInicial={camara} alMoverCamara={setCamara}
+                datos={d} elegido={elegido} alElegir={setElegido} camaraInicial={camara} alMoverCamara={setCamara} remembered={remembered}
                 resultadoAbierto={abierto ? nombreDePrueba(abierto.orden) : null} pruebas={pruebas} alReintentar={reintentar}
                 simulacion={sim && cargaVista?.estado === 'lista' ? { s: sim, carga: cargaVista, colocacion: colocacionSim, apoyos: apoyosSim?.id === sim.id ? apoyosSim.apoyos : null } : null}
                 alCerrarSimulacion={() => setSimId(null)}

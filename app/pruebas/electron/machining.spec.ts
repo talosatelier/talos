@@ -2,8 +2,9 @@
 // the project, the file chosen with the dialog of the system, the PDF of the sheet and the folder of the G-code. Nothing opens on the
 // screen: the dialog and `showItemInFolder` are replaced, and that is checked before pressing anything.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Page } from '@playwright/test'
 import { aRequest } from '../machining-plan.mjs'
 import { crearProyecto } from '../proyecto-sintetico.mjs'
 import { expect, lanzarApp, PEGA, RAIZ, test, vivo } from './ayuda.ts'
@@ -33,6 +34,13 @@ async function open(folder: string, how: string, env: Record<string, string> = {
   return { ...x, project: realpathSync(proyecto), started, shown: () => x.app.evaluate(() => (globalThis as any).__shown as string[]) }
 }
 
+/** Asks for something of the plan there is now in the disk, as the page does with the one it has read. */
+const ask = (page: Page, what: 'ensenar' | 'pdf', id: string, more: object) => page.evaluate(async ({ what, id, more }) => {
+  const m = (window as any).talosMachining
+  const { sha256 } = await m.leer({ id, file: 'plan.json' })
+  return m[what]({ id, sha256, ...more })
+}, { what, id, more })
+
 test('from the part to the plan: looked at, imported, generated, read back, printed and shown; the page cannot ask for anything else', async ({ carpeta }) => {
   const { app, ventana, project, started, shown, errores } = await open(carpeta, 'good')
   const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
@@ -57,33 +65,39 @@ test('from the part to the plan: looked at, imported, generated, read back, prin
     const folder = join(project, 'machining', id)
     expect(started().filter((x) => x.order === 'hacer').every((x) => x.args[0] === '--proyecto' && x.args[1] === project)).toBe(true)
 
+    // A project from somebody else may bring a link where the PDF is half made.
+    const own = join(carpeta, 'of the person')
+    writeFileSync(own, 'mine')
+    for (const x of ['sheet.es.pdf.partial', 'printed.json.partial']) symlinkSync(own, join(folder, x))
     const said = await ventana.evaluate(async ({ id, request }) => {
       const m = (window as any).talosMachining
+      const { sha256 } = await m.leer({ id, file: 'plan.json' })
       const read = await m.leer({ id, file: 'paths/s1-face-1.f32' })
       const code = async (p: Promise<any>) => { const r = await p; return r.ok ? 'ok' : r.codigo }
-      const pdf = await m.pdf({ id, lang: 'es' })
+      const pdf = await m.pdf({ id, sha256, lang: 'es' })
       return {
         keys: Object.keys(m).sort().join(), bytes: read.bytes instanceof Uint8Array && read.bytes.length, pdf,
         no: [
           await code(m.leer({ id, file: '../../banco.json' })), await code(m.leer({ id: '../..', file: 'plan.json' })), await code(m.leer({ id, file: 'gcode/01_s1_o-flute-6-1f.nc' })),
           await code(m.hacer({ ...request, do: 'plan', part: { source: 'assembly', assembly: 'banco', id: 'none' } })), await code(m.hacer({ do: 'inspect', part: { source: 'imported', id: '../banco.json' } })),
-          await code(m.pdf({ id, lang: '../x' })), await code(m.ensenar({ id })), await code(m.ensenar({ id, confirmed: 'yes' })),
+          await code(m.pdf({ id, sha256, lang: '../x' })), await code(m.ensenar({ id, sha256 })), await code(m.ensenar({ id, sha256, confirmed: 'yes' })), await code(m.ensenar({ id, confirmed: true })),
         ],
         plans: (await m.lista()).plans.map((p: any) => [p.id, p.design]),
       }
     }, { id, request: aRequest() })
     expect(said.keys).toBe('alCambiar,cancelar,ensenar,hacer,importar,leer,lista,pdf,quePuede')
     expect(said.bytes).toBeGreaterThan(0)
-    expect(said.no).toEqual(['peticion_mala', 'no_esta', 'peticion_mala', 'peticion_mala', 'peticion_mala', 'peticion_mala', 'sin_confirmar', 'sin_confirmar'])
+    expect(said.no).toEqual(['peticion_mala', 'no_esta', 'peticion_mala', 'peticion_mala', 'peticion_mala', 'peticion_mala', 'sin_confirmar', 'sin_confirmar', 'peticion_mala'])
     expect(said.plans).toEqual([[id, 'same']])
     expect(said.pdf).toEqual({ ok: true, file: `machining/${id}/sheet.es.pdf` })
     const pdf = readFileSync(join(folder, 'sheet.es.pdf'))
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
     expect(JSON.parse(readFileSync(join(folder, 'printed.json'), 'utf8'))).toEqual({ 'sheet.es.pdf': createHash('sha256').update(pdf).digest('hex') })
     expect(readdirSync(folder).filter((x) => x.endsWith('.partial'))).toEqual([])
+    expect(readFileSync(own, 'utf8')).toBe('mine')
     await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 'the hidden window is gone').toBe(1)
     expect(await shown(), 'nothing is shown without the safety list').toEqual([])
-    expect(await ventana.evaluate((id) => (window as any).talosMachining.ensenar({ id, confirmed: true }), id)).toEqual({ ok: true })
+    expect(await ask(ventana, 'ensenar', id, { confirmed: true })).toEqual({ ok: true })
     expect((await shown()).map((x) => x.replace(folder, ''))).toEqual([expect.stringMatching(/^\/gcode\/01_/)])
     expect(errores).toEqual([])
   } finally {
@@ -117,6 +131,49 @@ test('the list says when a plan is no longer of the part of the assembly: its fi
   }
 })
 
+test('with a plan on screen, the part changed or the plan made again since: the files are not shown', async ({ carpeta }) => {
+  const { app, ventana, project, shown } = await open(carpeta, 'good')
+  const hace = (x: string) => ventana.locator(`[data-hace="${x}"]`)
+  try {
+    await hace('machining').click()
+    await ventana.locator('[data-hace="machining-assembly-part"]', { hasText: 'tapa' }).click()
+    await expect(ventana.locator('[data-machining-part="tapa"] [data-part-size]')).toBeVisible({ timeout: 20_000 })
+    await hace('machining-next').click()
+    await hace('machining-material').first().check()
+    await hace('machining-next').click()
+    await hace('machining-machine').first().check()
+    await ventana.locator('[data-step="generate"] button').click()
+    await hace('machining-generate').click()
+    await expect(ventana.locator('[data-plan]')).toBeVisible({ timeout: 20_000 })
+    await ventana.locator('[data-step="export"] button').click()
+    for (const x of await ventana.locator('[data-plan-safe]').all()) await x.check()
+    const show = hace('plan-ensenar-ficheros')
+    await expect(show).toBeEnabled()
+    // What the page read before does not count: it is looked at on pressing.
+    const solid = join(project, 'piezas', 'tapa.step')
+    const before = readFileSync(solid)
+    writeFileSync(solid, 'another one')
+    await show.click()
+    await expect(show).toBeDisabled()
+    expect(await shown()).toEqual([])
+    writeFileSync(solid, before)
+    await ventana.locator('[data-step="simulate"] button').click()
+    await ventana.locator('[data-step="export"] button').click()
+    for (const x of await ventana.locator('[data-plan-safe]').all()) await x.check()
+    await expect(show).toBeEnabled()
+    const id = readdirSync(join(project, 'machining')).find((x) => x !== 'imported')!
+    const file = join(project, 'machining', id, 'plan.json')
+    const plan = JSON.parse(readFileSync(file, 'utf8'))
+    plan.operations[1].ap_mm = 6
+    writeFileSync(file, JSON.stringify(plan))
+    await show.click()
+    await expect(show).toBeDisabled()
+    expect(await shown()).toEqual([])
+  } finally {
+    await app.close().catch(() => undefined)
+  }
+})
+
 test('the sheet is printed without running anything of it or asking the network', async ({ carpeta }) => {
   const { app, ventana, project } = await open(carpeta, 'good')
   try {
@@ -132,7 +189,7 @@ test('the sheet is printed without running anything of it or asking the network'
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
     const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`
     writeFileSync(join(project, 'machining', id, 'sheet.en.html'), `<!doctype html><title>x</title><h1>Sheet</h1><img src="${at}/image"><link rel="stylesheet" href="${at}/css"><iframe src="file:///etc/hostname"></iframe><script>fetch("${at}/script")</script>`)
-    const r = await ventana.evaluate((id) => (window as any).talosMachining.pdf({ id, lang: 'en' }), id)
+    const r = await ask(ventana, 'pdf', id, { lang: 'en' })
     expect(r).toMatchObject({ ok: true })
     expect(asked).toEqual([])
     server.close()

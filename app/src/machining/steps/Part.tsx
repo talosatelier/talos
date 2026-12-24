@@ -145,7 +145,7 @@ function Imported({ store, state }: { store: Machining; state: MachiningState })
 
 function Plans({ store, state }: { store: Machining; state: MachiningState }): ReactElement | null {
   const { list, listTrouble, opening, planTrouble } = state
-  if (!listTrouble && !planTrouble && (!list || (list.plans.length === 0 && list.unreadable === 0))) return null
+  if (!listTrouble && !planTrouble && (!list || (list.plans.length === 0 && list.unreadable === 0 && list.more === 0))) return null
   return (
     <section className="machining-subsystem" data-machining-plans>
       <h3 className="rotulo-gris">{t('machining.plans')}</h3>
@@ -154,6 +154,7 @@ function Plans({ store, state }: { store: Machining; state: MachiningState }): R
       {opening && <p className="machining-text texto-3" role="status">{t('machining.plans.opening')}</p>}
       <ul className="machining-list">{list?.plans.map((p) => <li key={p.id}><PlanRow p={p} state={state} onOpen={() => void store.openPlan(p.id)} /></li>)}</ul>
       {list !== null && list.unreadable > 0 && <p className="machining-text estado--mirar">{t('machining.plans.unreadable', { n: list.unreadable })}</p>}
+      {list !== null && list.more > 0 && <p className="machining-text texto-3" data-plans-more>{t('machining.plans.more', { n: list.more })}</p>}
     </section>
   )
 }
@@ -165,6 +166,7 @@ function PlanRow({ p, state, onOpen }: { p: PlanSummary; state: MachiningState; 
       <span className="machining-card__text">
         <span className="machining-card__name">{say(p.name)}</span>
         <span className="machining-card__meta">{[materialName(state, p.material), p.machine, t('machining.plans.steps', { n: p.operations }), duration(p.minutes)].filter((x) => x !== '').join(' · ')}</span>
+        {p.aside !== null && <span className="machining-card__meta" data-plan-aside>{t('machining.plans.aside')}</span>}
         {look.map((x) => <span key={x} className="machining-card__meta estado--mirar" data-plan-look>{x}</span>)}
       </span>
       <IconoDerecha />
@@ -221,6 +223,7 @@ function Chosen({ store, state }: { store: Machining; state: MachiningState }): 
         </section>
       )}
       {running && <Progress title={t('machining.part.looking')} phase={phaseName(running.phase)} done={running.done} total={running.total} onStop={() => void store.stop()} />}
+      {!data && state.running?.do === 'plan' && !lacksThickness(part) && <p className="machining-text" role="status" data-part-waits>{t('machining.part.waits')}</p>}
       {failure && <Trouble title={t('machining.part.failed')} text={failure.text} onRetry={() => void store.inspect()} />}
       {!data && !running && !failure && !lacksThickness(part) && state.running === null && (
         <div><button type="button" className="boton boton--contorno" onClick={() => void store.inspect()} data-hace="machining-retry">{t('machining.retry')}</button></div>

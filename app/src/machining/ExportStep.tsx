@@ -1,11 +1,11 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
 import { IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
 import { numeroFijo, t } from '../idioma/idioma.ts'
-import { Notices, TouchOff } from './OperationDetail.tsx'
+import { LevelMark, Notices, TouchOff } from './OperationDetail.tsx'
 import { duration, toolName } from './plan-names.ts'
-import { beforeFile, runOrder, touchOff, whyNoFiles } from './plan-rules.ts'
-import { outdated, pending, say, type Machining, type MachiningState } from './store.ts'
-import type { GcodeFile, Operation, Plan } from './types.ts'
+import { beforeFile, dangers, inRuns, runOrder, saidApart, toolChanges, toolsIn, touchOff, whyNoFiles } from './plan-rules.ts'
+import { filesHeld, outdated, pending, say, type Machining, type MachiningState } from './store.ts'
+import type { GcodeFile, Operation, Plan, Tool } from './types.ts'
 
 /** The files, once the safety list has been gone through, the process sheet and the cost. TALOS does not talk to any machine. */
 export function ExportStep({ store, state, plan }: { store: Machining; state: MachiningState; plan: Plan }): ReactElement {
@@ -17,23 +17,29 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
   const missing = plan.safety.filter((x) => !ticked.has(x.id)).length
   const run = plan.gcode.files.filter((f) => f.kind === 'run')
   const alone = plan.gcode.files.filter((f) => f.kind === 'operation')
-  const design = state.list?.plans.find((p) => p.id === plan.id)?.design ?? 'same'
+  const held = why === null ? filesHeld(state) : null
   const said = state.said
-  const cannot = why === null ? (missing > 0 ? t('machining.plan.exp.missing', { n: missing }) : null) : t(`machining.plan.exp.no.${why}`)
+  const cannot = why !== null ? t(`machining.plan.exp.no.${why}`) : held !== null ? t(`machining.plan.exp.held.${held}`) : missing > 0 ? t('machining.plan.exp.missing', { n: missing }) : null
   return (
     <div className="plan-export">
       <section className="plan-export__do" aria-label={t('machining.plan.exp.title')}>
         <p className="plan-text aviso-tenido" data-plan-no-machine>{t('machining.plan.exp.noMachine')}</p>
-        {design !== 'same' && <p className="plan-text estado--mirar" data-plan-design={design}>{t(design === 'changed' ? 'machining.plan.exp.designChanged' : 'machining.plan.exp.designGone')}</p>}
+        {held !== null && (
+          <div className="plan-export__no" role="alert" data-plan-held={held}>
+            <p id={whyId} className="plan-text estado--falla"><IconoAviso className="icono--peq" /> {cannot}</p>
+            {held === 'remade' && <button type="button" className="boton boton--contorno" onClick={() => void store.openPlan(plan.id)} data-hace="plan-ver-el-nuevo">{t('machining.plan.exp.seeNew')}</button>}
+          </div>
+        )}
         {why !== null && (
           <div className="plan-export__no" role="alert" data-plan-no-files={why}>
             <p id={whyId} className="plan-text estado--falla"><IconoAviso className="icono--peq" /> {cannot}</p>
-            <ul className="lista-puntos">{plan.gcode.blocked.map((x, i) => <li key={i}>{say(x)}</li>)}</ul>
+            <ul className="lista-puntos">{saidApart(plan).map((x, i) => <li key={i}>{say(x)}</li>)}</ul>
             {why === 'simulation' && <button type="button" className="boton boton--contorno" onClick={() => store.go('simulate')} data-hace="plan-ver-fallos">{t('machining.plan.exp.seeFaults')}</button>}
           </div>
         )}
+        <Dangers store={store} plan={plan} />
 
-        <fieldset className="plan-safety" disabled={why !== null} data-plan-safety={missing}>
+        <fieldset className="plan-safety" disabled={why !== null || held !== null} data-plan-safety={missing}>
           <legend className="rotulo-gris">{t('machining.plan.exp.safety')}</legend>
           {plan.material.hazards.length > 0 && <p className="plan-text" data-plan-hazards><b>{say(plan.material.name)}.</b> {plan.material.hazards.map((x) => say(x)).join(' ')}</p>}
           {plan.safety.map((x) => (
@@ -53,9 +59,9 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
         </fieldset>
         <div className="plan-export__buttons">
           <button type="button" className="boton" disabled={cannot !== null} aria-describedby={cannot === null ? undefined : whyId} onClick={() => void store.showFiles(true)} data-hace="plan-ensenar-ficheros">{t('machining.plan.exp.show')}</button>
-          {why === null && cannot !== null && <span id={whyId} className="nota-herr" data-plan-why-not>{cannot}</span>}
+          {why === null && held === null && cannot !== null && <span id={whyId} className="nota-herr" data-plan-why-not>{cannot}</span>}
         </div>
-        {why === null && (pending(state) || outdated(state)) && <p className="plan-text estado--mirar" data-plan-files-before><IconoAviso className="icono--peq" /> {t('machining.plan.exp.before')}</p>}
+        {why === null && held === null && (pending(state) || outdated(state)) && <p className="plan-text estado--mirar" data-plan-files-before><IconoAviso className="icono--peq" /> {t('machining.plan.exp.before')}</p>}
         {said?.what === 'show' && !said.ok && <p className="plan-text estado--falla" role="alert" data-plan-said="show">{said.text}</p>}
       </section>
 
@@ -63,7 +69,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
         <h3 className="rotulo-gris">{t('machining.plan.exp.files')}<span className="rotulo-gris__cuenta">{run.length}</span></h3>
         {run.length === 0 ? <p className="plan-text texto-3">{t('machining.plan.exp.files.none')}</p> : (
           <>
-            <p className="plan-text texto-3">{t(plan.gcode.mode === 'split' ? 'machining.plan.exp.mode.split' : 'machining.plan.exp.mode.m6')}</p>
+            <p className="plan-text texto-3" data-plan-changes-by={toolChanges(plan)}>{t(`machining.plan.exp.mode.${toolChanges(plan)}`)}</p>
             <Files rows={runOrder(plan)} plan={plan} numbered />
             {alone.length > 0 && (
               <details className="desplegable" data-plan-alone>
@@ -90,13 +96,42 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
           {plan.cost && <CostLine what={t('machining.plan.exp.cost')} eur={plan.cost.total_eur} />}
         </dl>
         {plan.cost === null && <p className="plan-text texto-3" data-plan-no-cost>{t('machining.plan.exp.noCost', { step: t('machining.step.machine') })}</p>}
-        <Notices notices={plan.notices} />
+        {/* The errors are already beside the button. */}
+        <Notices notices={plan.notices.filter((n) => n.level !== 'error')} />
       </section>
     </div>
   )
 }
 
 const CostLine = ({ what, eur }: { what: string; eur: number }): ReactElement => <><dt>{what}</dt><dd>{numeroFijo(eur, 2)} €</dd></>
+
+/** What is dangerous in the plan, each with the way to its step: beside the button, it cannot be missed. */
+function Dangers({ store, plan }: { store: Machining; plan: Plan }): ReactElement | null {
+  const all = dangers(plan)
+  if (all.length === 0) return null
+  return (
+    <section className="plan-export__no" data-plan-dangers={all.length}>
+      <h3 className="rotulo-gris">{t('machining.plan.exp.dangers')}<span className="rotulo-gris__cuenta">{all.length}</span></h3>
+      {all.map(({ op, notice }, i) => {
+        const inside = (
+          <>
+            <LevelMark level="error" />
+            <span className="hallazgo__texto">{say(notice.text)}{op && <span className="plan-check__where">{t('machining.plan.sim.inOp', { n: op.n, title: say(op.title) })}</span>}</span>
+          </>
+        )
+        return op === null ? <div key={i} className="hallazgo" data-plan-danger={notice.code}>{inside}</div> : (
+          <button
+            key={i} type="button" className="hallazgo plan-check" data-plan-danger={notice.code} data-hace="plan-ir-al-paso"
+            onClick={() => {
+              store.selectOp(op.id)
+              store.go('generate')
+            }}
+          >{inside}<span className="hallazgo__ir">{t('machining.plan.sim.see')}</span></button>
+        )
+      })}
+    </section>
+  )
+}
 
 type Row = { file: GcodeFile; byHand: null } | { file: null; byHand: Operation }
 
@@ -115,16 +150,16 @@ function Files({ rows, plan, numbered = false }: { rows: Row[]; plan: Plan; numb
         {rows.flatMap(({ file, byHand }, i) => {
           const change = numbered && file ? beforeFile(plan, file) : null
           const steps = file ? file.operations.map((id) => plan.operations.find((o) => o.id === id)?.n).filter((n) => n !== undefined) : [byHand.n]
-          const tool = plan.tools.find((x) => x.id === (file ?? byHand).tool)
+          const tools = file ? toolsIn(plan, file) : plan.tools.filter((x) => x.id === byHand.tool)
           return [
             change && <BeforeFile key={`${file!.file}-before`} change={change} plan={plan} file={file!} columns={several ? 5 : 4} />,
             <tr key={file?.file ?? byHand!.id} {...(file ? { 'data-plan-file': file.file } : { 'data-plan-by-hand': byHand.id })}>
               {numbered && <td>{i + 1}</td>}
               <td>
                 {file ? <span className="ruta">{file.file.replace(/^gcode\//, '')}</span> : <span>{say(byHand.title)}</span>}
-                <span className="plan-files__steps">{t('machining.plan.exp.steps', { n: steps.length, list: steps.join(', ') })}</span>
+                <span className="plan-files__steps">{t('machining.plan.exp.steps', { n: steps.length, list: inRuns(steps).map((x) => (typeof x === 'number' ? x : t('machining.plan.exp.range', { from: x[0], to: x[1] }))).join(', ') })}</span>
               </td>
-              <td>{tool ? `T${tool.number} · ${toolName(tool)}` : t('machining.plan.exp.severalTools')}</td>
+              <td><ToolsOf tools={tools} /></td>
               {several && <td className="num">{setupOf((file ?? byHand).setup)}</td>}
               <td className="num">{file ? duration(file.minutes) : t('machining.plan.byHand')}</td>
             </tr>,
@@ -133,6 +168,12 @@ function Files({ rows, plan, numbered = false }: { rows: Row[]; plan: Plan; numb
       </tbody>
     </table>
   )
+}
+
+/** Several, in the order the file asks for them. */
+const ToolsOf = ({ tools }: { tools: Tool[] }): ReactElement => {
+  const name = (x: Tool) => `T${x.number} · ${toolName(x)}`
+  return tools.length === 1 ? <>{name(tools[0]!)}</> : <ol className="plan-files__tools">{tools.map((x, i) => <li key={i}>{name(x)}</li>)}</ol>
 }
 
 /** What is done at the machine before each file. With the part still held, only Z is touched off again. */

@@ -1,6 +1,7 @@
 // A stand-in for the machining bridge (talosMachining), driven by hand from the test. `makeMachiningBridge` uses nothing from outside itself:
 // it is written into the page (navegador/puente-machining.ts) and used as it is with `node --test`. What it hands over (plans, files) comes
 // from `machiningServer`, which stays in the process of the test.
+import { createHash } from 'node:crypto'
 import type { MachiningBridge } from '../src/machining/types.ts'
 import { inspectOf, partStl, planOf, shaOf, whatCan } from './machining-plan.mjs'
 
@@ -33,11 +34,12 @@ export interface StandIn {
   /** Ends what is running, well. */
   finish(): Promise<void>
 }
-/** `what`: 'can' | 'inspect' | 'plan' | 'read' (base64, or null) | 'list' | 'import'. */
+/** `what`: 'can' | 'inspect' | 'plan' | 'read' (base64, or null) | 'sha256' (of a file) | 'list' | 'import'. */
 export type Server = (what: string, x: any) => Promise<any>
 
 export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Server & { how: 'clean' | 'blocked' | 'big'; plans: Map<string, any>; imported: string[]; design: 'same' | 'changed' | 'gone'; moved: boolean } {
   let preview = new Map<string, Buffer>()
+  const hash = (b: Buffer | undefined) => (b ? createHash('sha256').update(b).digest('hex') : null)
   const s = Object.assign(async (what: string, x: any): Promise<any> => {
     if (what === 'can') return { machining: whatCan(), why: null }
     if (what === 'inspect') {
@@ -57,10 +59,11 @@ export function machiningServer(how: 'clean' | 'blocked' | 'big' = 'clean'): Ser
       return x
     }
     if (what === 'read') return (x.id === 'preview' ? preview : s.plans.get(x.id)?.files)?.get(x.file)?.toString('base64') ?? null
+    if (what === 'sha256') return hash(s.plans.get(x.id)?.files.get(x.file))
     return {
-      unreadable: 0, imported: s.imported,
-      plans: [...s.plans.values()].map(({ plan: p }) => ({
-        id: p.id, made_at: p.made_at, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name ?? '', minutes: p.times.total, operations: p.operations.length,
+      unreadable: 0, more: 0, imported: s.imported,
+      plans: [...s.plans].map(([id, { plan: p, files }]) => ({
+        id, aside: id === p.id ? null : p.id, sha256: hash(files.get('plan.json')), made_at: p.made_at, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name ?? '', minutes: p.times.total, operations: p.operations.length,
         blocked: p.gcode.blocked.length > 0, design: s.design,
       })),
     }
@@ -120,7 +123,7 @@ export function makeMachiningBridge(server: Server, o: BridgeOptions = {}): Stan
       },
       leer: async (x) => {
         const b = await server('read', x)
-        return b === null ? { ok: false, codigo: 'no_esta', texto: 'No está.' } : { ok: true, bytes: Uint8Array.from(atob(b), (c) => c.charCodeAt(0)) }
+        return b === null ? { ok: false, codigo: 'no_esta', texto: 'No está.' } : { ok: true, bytes: Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), ...(x.file === 'plan.json' ? { sha256: await server('sha256', x) } : {}) }
       },
       lista: () => server('list', null),
       importar: async () => {

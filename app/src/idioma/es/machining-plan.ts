@@ -5,6 +5,7 @@ export const MACHINING_PLAN = {
   'machining.plan.setupOf': 'Montaje {n} de {total}',
 
   // La lista de operaciones
+  'machining.plan.empty': 'Este plan no tiene ningún paso: no hay nada que cortar.',
   'machining.plan.operations': 'Operaciones',
   'machining.plan.byHand': 'a mano',
   'machining.plan.warnings': { one: '{n} aviso', other: '{n} avisos' },
@@ -115,6 +116,7 @@ export const MACHINING_PLAN = {
 
   // Los valores que cambia la persona
   'machining.plan.notANumber': 'Eso no es un número.',
+  'machining.plan.notWhole': 'Aquí va un número entero, sin decimales.',
   'machining.plan.impossible': 'No se puede: tiene que ir de {lo} a {hi}.',
   'machining.plan.outside': '{name}: {value} se sale de lo publicado ({range}){why}.',
   'machining.plan.below': '{name}: {value} queda por debajo de lo publicado ({range}){why}.',
@@ -132,6 +134,7 @@ export const MACHINING_PLAN = {
 
   // «Simular»
   'machining.plan.sim.title': 'Simulación',
+  'machining.plan.sim.empty': 'No hay nada que simular',
   'machining.plan.sim.clean': 'La simulación no encuentra fallos',
   'machining.plan.sim.clean.text': 'Es una simulación: no ve si la pieza se suelta, si algo se dobla ni si el cero está mal puesto.',
   'machining.plan.sim.faults': { one: 'La simulación encuentra {n} fallo', other: 'La simulación encuentra {n} fallos' },
@@ -157,12 +160,16 @@ export const MACHINING_PLAN = {
   // «Exportar»
   'machining.plan.exp.title': 'Antes de cortar',
   'machining.plan.exp.noMachine': 'TALOS no manda nada a la máquina: te da los ficheros y los cargas tú.',
-  'machining.plan.exp.designChanged': 'El diseño ha cambiado desde este plan: vuelve a generarlo antes de cortar.',
-  'machining.plan.exp.designGone': 'La pieza de este plan ya no está en el proyecto.',
+  'machining.plan.exp.held.other_part': 'Este plan es de otra pieza, o de otras medidas, que lo que has puesto: no da ficheros.',
+  'machining.plan.exp.held.remade': 'Este plan se ha rehecho desde que lo abriste. Mira el nuevo antes de cortar.',
+  'machining.plan.exp.held.changed': 'El diseño ha cambiado desde este plan: genera otra vez antes de cortar.',
+  'machining.plan.exp.held.gone': 'La pieza de este plan ya no está en el proyecto: no se puede comprobar que los ficheros sean los suyos.',
+  'machining.plan.exp.seeNew': 'Ver el nuevo',
   'machining.plan.exp.no.simulation': 'No hay G-code: la simulación encuentra fallos.',
   'machining.plan.exp.no.blocked': 'No hay G-code para este plan.',
   'machining.plan.exp.no.none': 'Este plan no tiene ningún fichero que correr.',
   'machining.plan.exp.seeFaults': 'Ver los fallos',
+  'machining.plan.exp.dangers': 'Peligroso en este plan',
   'machining.plan.exp.safety': 'Lista de seguridad',
   'machining.plan.exp.missing': { one: 'Falta {n} por marcar.', other: 'Faltan {n} por marcar.' },
   'machining.plan.exp.before': 'Estos ficheros son de antes de tus cambios: no los llevan. Genera otra vez para tenerlos.',
@@ -190,14 +197,15 @@ export const MACHINING_PLAN = {
   'machining.plan.exp.zeroZ': 'Vuelve a tocar solo Z; X e Y se quedan como están.',
   'machining.plan.exp.zeroAll': 'Pon el cero de X, Y y Z ({wcs}).',
   'machining.plan.exp.load': 'Carga {file}.',
-  'machining.plan.exp.mode.m6': 'La máquina cambia la herramienta sola (M6).',
+  'machining.plan.exp.mode.atc': 'La máquina cambia la herramienta sola, dentro del fichero (M6).',
+  'machining.plan.exp.mode.manual': 'El fichero se para en cada cambio y pide la herramienta: la pones tú y confirmas. No te vayas de la máquina.',
   'machining.plan.exp.alone': { one: '{n} paso suelto, por si hay que repetirlo', other: '{n} pasos sueltos, por si hay que repetir uno' },
   'machining.plan.exp.order': 'Orden',
   'machining.plan.exp.file': 'Fichero',
   'machining.plan.exp.tool': 'Herramienta',
-  'machining.plan.exp.severalTools': 'varias',
   'machining.plan.exp.setup': 'Montaje',
   'machining.plan.exp.time': 'Tiempo',
+  'machining.plan.exp.range': '{from} a {to}',
   'machining.plan.exp.steps': { one: 'paso {list}', other: 'pasos {list}' },
   'machining.plan.exp.sheet': 'Hoja de proceso',
   'machining.plan.exp.sheet.text': 'Todo el plan en papel, para tenerlo junto a la máquina.',

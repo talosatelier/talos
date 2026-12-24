@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Ajv2020 } from 'ajv/dist/2020.js'
-import { machiningBridge, readInspect, readList, readMoves, readPart, readPlan, readRequest, readState, readWhatCan, sizeLimit, summaryOf, Unreadable } from '../../src/machining/read.ts'
+import { hasErrors, machiningBridge, readInspect, readList, readMoves, readPart, readPlan, readPlanIn, readRequest, readState, readWhatCan, sizeLimit, summaryOf, Unreadable } from '../../src/machining/read.ts'
 import { aRequest, drawing, inspectOf, planOf, whatCan } from '../machining-plan.mjs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -107,6 +107,25 @@ test('the calculated value comes beside the one put by hand; if the plan does no
   assert.deepEqual([changed.rpm, changed.editable.rpm!.calculated], [15000, 18000])
 })
 
+test('without a safety list there is no plan; nor with two of its lines under one name, which would be ticked at once', () => {
+  unreadable(() => readPlan(plan((p) => { p.safety = [] })), 'safety')
+  unreadable(() => readPlan(plan((p) => { p.safety[1].id = p.safety[0].id })), 'safety')
+})
+
+test('one error said anywhere in the plan is enough for it to have errors; a warning is not', () => {
+  const has = (change: (p: any) => void) => hasErrors(readPlan(plan(change)))
+  const said = (level: string) => ({ code: 'over_power', level, text: { en: 'x', es: 'x' }, at: null })
+  assert.equal(has(() => undefined), false)
+  assert.equal(has((p) => { p.notices.push(said('warning')); p.operations[1].notices.push(said('warning')) }), false)
+  for (const change of [(p: any) => { p.simulation.ok = false }, (p: any) => { p.simulation.checks[0].level = 'error' }, (p: any) => { p.notices.push(said('error')) }, (p: any) => { p.operations[1].notices.push(said('error')) }]) assert.equal(has(change), true)
+})
+
+test('a plan goes by the name of its folder, if that is its own or the one it was set aside with', () => {
+  const at = (folder: string) => { const { plan: p, aside } = readPlanIn(folder, plan()); return [p.id, aside] }
+  assert.deepEqual([at('servo_bracket'), at('servo_bracket_1'), at('servo_bracket_12')], [['servo_bracket', null], ['servo_bracket_1', 'servo_bracket'], ['servo_bracket_12', 'servo_bracket']])
+  for (const x of ['other', 'servo_bracket_', 'servo_bracket_0', 'servo_bracket-1', 'servo_bracket_1_1', '']) unreadable(() => readPlanIn(x, plan()), 'id')
+})
+
 test('what points to something that is not in the plan is not believed', () => {
   unreadable(() => readPlan(plan((p) => { p.operations[2].setup = 's9' })), 'operations[2].setup')
   unreadable(() => readPlan(plan((p) => { p.operations[2].tool = 'none' })), 'operations[2].tool')
@@ -170,9 +189,9 @@ test('the state the app tells, and what is not understood as if it were not ther
 })
 
 test('the list of plans, out of each plan', () => {
-  const s = { ...summaryOf(readPlan(plan())), design: 'changed' as const }
+  const s = { ...summaryOf(readPlan(plan())), aside: null, sha256: 'a'.repeat(64), design: 'changed' as const }
   assert.deepEqual([s.id, s.machine, s.operations, s.blocked], ['servo_bracket', 'Test router', 8, false])
-  assert.deepEqual(readList({ plans: [s], unreadable: 1, imported: ['a.step'] }).plans, [s])
+  assert.deepEqual(readList({ plans: [s], unreadable: 1, more: 0, imported: ['a.step'] }).plans, [s])
   assert.equal(summaryOf(readPlan(planOf(aRequest(), 'blocked').plan)).blocked, true)
 })
 

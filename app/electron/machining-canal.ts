@@ -2,7 +2,6 @@
 // programa-aparte-canal.ts. The page sends no paths: the file to bring in is chosen with the dialog of the system, and folders are only shown.
 
 import { BrowserWindow, dialog, session, shell } from 'electron'
-import { rename, rm, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { Machining } from './machining.ts'
 import { registrarPrograma, solidosDe, type Ventana } from './programa-aparte-canal.ts'
@@ -14,10 +13,10 @@ import { t } from '../src/idioma/idioma.ts'
 const PRINT_MS = 60_000
 
 /**
- * Prints a page of the project to a PDF in a hidden window of its own: no scripts, no preload, and a session that lets nothing in but
- * that file. It is written whole or not at all.
+ * Prints a page of the project as a PDF in a hidden window of its own: no scripts, no preload, and a session that lets nothing in but
+ * that file.
  */
-export async function printToPdf(html: string, pdf: string): Promise<void> {
+export async function printToPdf(html: string): Promise<Uint8Array> {
   const url = pathToFileURL(html).href
   const alone = session.fromPartition('talos-machining-sheet')
   alone.webRequest.onBeforeRequest((d, answer) => answer({ cancel: d.url !== url && !d.url.startsWith('data:') }))
@@ -29,14 +28,7 @@ export async function printToPdf(html: string, pdf: string): Promise<void> {
   let clock: NodeJS.Timeout | undefined
   try {
     const late = new Promise<never>((_, fail) => { clock = setTimeout(() => fail(new Error(t('machining.program.noAnswer'))), PRINT_MS) })
-    const b = await Promise.race([w.loadURL(url).then(() => w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })), late])
-    const half = `${pdf}.partial`
-    try {
-      await writeFile(half, b)
-      await rename(half, pdf)
-    } finally {
-      await rm(half, { force: true })
-    }
+    return await Promise.race([w.loadURL(url).then(() => w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })), late])
   } finally {
     clearTimeout(clock)
     w.destroy()

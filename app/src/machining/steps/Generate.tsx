@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { t } from '../../idioma/idioma.ts'
 import { phaseName, Progress, Trouble } from '../fields.tsx'
-import { inspected, missingFor, outdated, partMoved, pending, say, type Machining, type MachiningState } from '../store.ts'
+import { filesHeld, inspected, missingFor, outdated, partMoved, pending, say, type Machining, type MachiningState } from '../store.ts'
 import { undecided } from '../wizard.ts'
 import { toolsInShort } from './Tools.tsx'
 
@@ -38,9 +38,10 @@ function GenerateButton({ store, state }: { store: Machining; state: MachiningSt
 }
 
 function Running({ store, state }: { store: Machining; state: MachiningState }): ReactElement | null {
-  const { running, failure } = state
+  const { running, failure, planTrouble } = state
   if (running?.do === 'plan') return <Progress title={t('machining.generate.running')} phase={phaseName(running.phase)} done={running.done} total={running.total} onStop={() => void store.stop()} />
   if (failure?.do === 'plan') return <Trouble title={t('machining.generate.failed')} text={failure.text} />
+  if (planTrouble !== null) return <Trouble title={t(state.plan ? 'machining.generate.unreadable.before' : 'machining.generate.unreadable')} text={planTrouble} />
   return null
 }
 
@@ -49,17 +50,33 @@ export function PlanBar({ store, state }: { store: Machining; state: MachiningSt
   const old = outdated(state)
   const mine = pending(state)
   const { setAside } = state
-  if (!old && !mine && setAside === null && state.running?.do !== 'plan' && state.failure?.do !== 'plan') return null
+  if (!old && !mine && setAside === null && state.planTrouble === null && state.running?.do !== 'plan' && state.failure?.do !== 'plan') return null
   return (
     <div className="machining-bar" data-machining-bar={old ? 'outdated' : mine ? 'pending' : ''}>
       {setAside !== null && <p className="machining-text">{setAside === '' ? t('machining.generate.setAside.unnamed') : t('machining.generate.setAside', { folder: setAside })}</p>}
       <Running store={store} state={state} />
       {(old || mine) && state.running?.do !== 'plan' && (
         <div className="machining-bar__line">
-          <span>{partMoved(state) ? t('machining.generate.moved') : old ? t('machining.generate.outdated') : t('machining.generate.pending')}{state.news !== null && state.news.lost > 0 && ` ${t('machining.part.lost', { n: state.news.lost })}`}{old && Object.keys(state.overrides).length > 0 && ` ${t('machining.generate.dropsChanges')}`}</span>
+          <span>{partMoved(state) ? t('machining.generate.moved') : filesHeld(state) === 'other_part' ? t('machining.generate.otherPart') : old ? t('machining.generate.outdated') : t('machining.generate.pending')}{state.news !== null && state.news.lost > 0 && ` ${t('machining.part.lost', { n: state.news.lost })}`}{old && Object.keys(state.overrides).length > 0 && ` ${t('machining.generate.dropsChanges')}`}</span>
           <GenerateButton store={store} state={state} />
         </div>
       )}
+    </div>
+  )
+}
+
+/** A plan that came out while something else was being looked at: it is offered, it does not take its place. */
+export function ReadyBar({ store, state: { ready } }: { store: Machining; state: MachiningState }): ReactElement | null {
+  if (ready === null) return null
+  return (
+    <div className="machining-bar" role="status" data-machining-ready={ready.id}>
+      <div className="machining-bar__line">
+        <span>{t('machining.generate.ready', { name: say(ready.name) })}</span>
+        <span className="machining-buttons">
+          <button type="button" className="boton boton--fantasma" onClick={() => store.dismissReady()} data-hace="machining-ready-dismiss">{t('machining.generate.ready.dismiss')}</button>
+          <button type="button" className="boton boton--contorno" onClick={() => void store.openReady()} data-hace="machining-ready-open">{t('machining.seeIt')}</button>
+        </span>
+      </div>
     </div>
   )
 }

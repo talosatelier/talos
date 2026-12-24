@@ -20,6 +20,7 @@ export function OperationList({ plan, op, overrides, choose }: { plan: Plan; op:
   }
   return (
     <div ref={list} className="plan-ops" role="group" aria-label={t('machining.plan.operations')} onKeyDown={key} data-plan-ops>
+      {plan.operations.length === 0 && <p className="parrafo plan-ops__none" data-plan-empty>{t('machining.plan.empty')}</p>}
       {runs(plan).map(({ setup, operations }, k) => (
         <section key={k} className="seccion" data-plan-list-setup={setup.id}>
           <div className="seccion__cabecera">

@@ -21,7 +21,7 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
         {!can ? <Asking state={state} /> : can.machines.length === 0 ? <p className="machining-text texto-3">{t('machining.machine.none')}</p> : (
           <Radios
             label={t('machining.machine.reference')} value={reference} hace="machining-machine" onChange={(id) => store.set({ machine: can.machines.find((m) => m.id === id)!.machine })}
-            options={can.machines.map((m) => ({ id: m.id, name: m.name, help: m.source === '' ? undefined : t('machining.machine.source', { source: m.source.replace(/^https?:\/\//, '') }) }))}
+            options={can.machines.map((m) => ({ id: m.id, name: m.name, help: m.source === '' ? t('machining.machine.noSource') : t('machining.machine.source', { source: m.source.replace(/^https?:\/\//, '') }) }))}
           />
         )}
       </Group>
@@ -75,6 +75,17 @@ export function Machine({ store, state }: { store: Machining; state: MachiningSt
           <div className="machining-fields"><CostBox name="machine_eur_h" unit="€/h" store={store} state={state} /></div>
         </Group>
       )}
+    </div>
+  )
+}
+
+/** With a plan open, the machine and the tools are those it was made with: it is said, with the way back to the person's own. */
+export function Borrowed({ store, state }: { store: Machining; state: MachiningState }): ReactElement | null {
+  if (!state.borrowed) return null
+  return (
+    <div className="machining-ask" role="status" data-machining-borrowed>
+      <span>{t('machining.borrowed')}</span>
+      <button type="button" className="boton boton--contorno boton--peq" onClick={() => store.useMine()} data-hace="machining-use-mine">{t('machining.borrowed.back')}</button>
     </div>
   )
 }

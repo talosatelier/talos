@@ -180,6 +180,8 @@ function joined(p: Plan): Plan {
   const tools = new Set(p.tools.map((x) => x.id))
   const ops = new Set(p.operations.map((o) => o.id))
   if (setups.size !== p.setups.length || ops.size !== p.operations.length || tools.size !== p.tools.length) return bad('id')
+  // It is what stands between the plan and its files. Two lines with one name would be ticked as one.
+  if (p.safety.length === 0 || new Set(p.safety.map((x) => x.id)).size !== p.safety.length) return bad('safety')
   p.operations.forEach((o, i) => {
     if (!setups.has(o.setup)) bad(`operations[${i}].setup`)
     if (!tools.has(o.tool)) bad(`operations[${i}].tool`)
@@ -205,6 +207,15 @@ export const readPlan = (x: unknown): Plan => {
   const { format: _, ...p } = plan(x, '')
   return joined(p)
 }
+/** The plan of that folder. One set aside is called `<id>_<n>` and keeps inside the id it had: it goes by the name of its folder. */
+export function readPlanIn(folder: string, x: unknown): { plan: Plan; aside: string | null } {
+  const p = readPlan(x)
+  if (p.id === folder) return { plan: p, aside: null }
+  return /^(.+)_[1-9][0-9]*$/.exec(folder)?.[1] === p.id ? { plan: { ...p, id: folder }, aside: p.id } : bad('id')
+}
+/** The errors said anywhere in the plan: with one, it gives no files. */
+export const errorsOf = (p: Plan): Text[] => [...p.simulation.checks, ...p.notices, ...p.operations.flatMap((o) => o.notices)].filter((x) => x.level === 'error').map((x) => x.text)
+export const hasErrors = (p: Plan): boolean => !p.simulation.ok || errorsOf(p).length > 0
 export const readInspect = (x: unknown): Inspect => {
   if (!isObject(x) || x.format !== 'talos-machining-inspect/1') bad('format')
   return inspect(x, '')
@@ -220,7 +231,7 @@ const whatCan: Read<WhatCan> = obj<WhatCan>({
   machines: list(obj<WhatCan['machines'][number]>({ id: str(200), name: str(200), machine, source: str() })),
   tools: list(tool, 100), threads: list(str(40)),
   library: list(obj<LibraryPart>({
-    id: str(200), name: text, subsystem: oneOf(SUBSYSTEMS), description: text, material: oneOf(MATERIALS), difficulty: int(1, 3) as Read<1 | 2 | 3>, needs: oneOf(NEEDS),
+    id: str(200), name: text, subsystem: oneOf(SUBSYSTEMS), description: text, material: oneOf(MATERIALS), holding: maybe(oneOf(HOLDINGS)), difficulty: int(1, 3) as Read<1 | 2 | 3>, needs: oneOf(NEEDS),
     params: list(obj<LibraryPart['params'][number]>({ id: str(100), name: text, default: num(), min: num(), max: num(), step: above0, unit: or(maybe(oneOf(['mm'])), 'mm') })), minutes: maybe(positive), critical: list(text),
     // A thumbnail that is not understood is not a reason to be left without the library.
     thumb: (x, at) => { try { return maybe(drawing)(x, at) } catch { return null } },
@@ -229,19 +240,19 @@ const whatCan: Read<WhatCan> = obj<WhatCan>({
 })
 export const readWhatCan = (x: unknown): WhatCan => whatCan(x, '')
 
-/** What the list says of a plan, out of its `plan.json`. `design` is put by whoever looks at the solid. */
-export function summaryOf(p: Plan): Omit<PlanSummary, 'design'> {
+/** What the list says of a plan, out of its `plan.json`. The rest is put by whoever looks at the disk. */
+export function summaryOf(p: Plan): Omit<PlanSummary, 'design' | 'aside' | 'sha256'> {
   return {
     id: p.id, made_at: p.made_at, name: p.part.name, part: p.part.ref, material: p.material.id, machine: p.request.machine.name, minutes: p.times.total, operations: p.operations.length,
-    blocked: p.gcode.blocked.length > 0,
+    blocked: p.gcode.blocked.length > 0 || hasErrors(p),
   }
 }
 export const readList = (x: unknown): PlanList => obj<PlanList>({
   plans: list(obj<PlanSummary>({
-    id, made_at: str(100), name: text, part: partRef, material: oneOf(MATERIALS), machine: str(200), minutes: positive, operations: int(0), blocked: bool,
+    id, aside: maybe(id), sha256, made_at: str(100), name: text, part: partRef, material: oneOf(MATERIALS), machine: str(200), minutes: positive, operations: int(0), blocked: bool,
     design: oneOf(['same', 'changed', 'gone']),
   })),
-  unreadable: int(0), imported: list(str(200)),
+  unreadable: int(0), more: int(0), imported: list(str(200)),
 })(x, '')
 
 // ------------------------------------------------------------------------------------------------ the bridge

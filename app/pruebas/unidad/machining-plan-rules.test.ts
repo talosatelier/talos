@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readPlan } from '../../src/machining/read.ts'
-import { axisNumber, beforeFile, begins, changeInto, checksInOrder, dryRunLift, fieldOf, judge, limitsBehind, neighbour, readNumber, runOrder, runs, toneOf, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
+import { axisNumber, beforeFile, begins, changeInto, checksInOrder, dryRunLift, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
+import { limitsShown } from '../../src/machining/wizard.ts'
 import type { Overrides, Plan } from '../../src/machining/types.ts'
 import { aRequest, planOf } from '../machining-plan.mjs'
 
@@ -31,11 +32,6 @@ test('the arrows go from one operation to the next and stop at the ends', () => 
   const [first, second, last] = [p.operations[0]!.id, p.operations[1]!.id, p.operations.at(-1)!.id]
   assert.deepEqual([neighbour(p, first, 'ArrowDown'), neighbour(p, first, 'ArrowUp'), neighbour(p, last, 'ArrowDown'), neighbour(p, second, 'End'), neighbour(p, second, 'Home'), neighbour(p, null, 'ArrowDown'), neighbour(p, first, 'a')],
     [second, first, last, last, first, first, null])
-})
-
-test('numbers as each one writes them, and nothing else', () => {
-  assert.deepEqual(['0,05', '0.05', ' 12000 ', '12 000', '12\u2009000', '5.', '-0,005', '\u22120.005'].map(readNumber), [0.05, 0.05, 12000, 12000, 12000, 5, -0.005, -0.005])
-  for (const s of ['', 'abc', '1e4', '-', '--3', '3-', '1,2,3', '0x10', '1 2', 'NaN', 'Infinity']) assert.equal(readNumber(s), null, s)
 })
 
 test('a value outside what is published is warned of, a dangerous one more so, and an impossible one is not taken', () => {
@@ -189,4 +185,67 @@ test('without a clean simulation there are no files, whatever the plan carries',
   assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.simulation.checks[0].level = 'error' })), 'simulation')
   assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.gcode.blocked = [{ en: 'x', es: 'x' }] })), 'blocked')
   assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.gcode.files = [] })), 'none')
+})
+
+test('who changes the tool is what each step says, not how the files are split', () => {
+  const as = (mode: string, change: string, tool: string | null = null) => plan('clean', {}, (p) => {
+    p.gcode.mode = mode
+    for (const o of p.operations) if (o.change !== 'none') o.change = change
+    if (mode === 'm6') {
+      const mine = (s: string) => p.operations.filter((o: any) => o.setup === s && !o.manual).map((o: any) => o.id)
+      p.gcode.files = ['s1', 's2'].map((s, i) => ({ file: `gcode/0${i + 1}_${s}.ngc`, kind: 'run', setup: s, tool, operations: mine(s), lines: 9, minutes: 3 }))
+    }
+  })
+  assert.equal(toolChanges(as('split', 'manual')), 'split')
+  assert.equal(toolChanges(as('m6', 'atc')), 'atc')
+  // A mill without a changer, with everything in one file: it stops and asks. That it changes by itself would leave nobody at the machine.
+  assert.equal(toolChanges(as('m6', 'manual')), 'manual')
+  const odd = as('m6', 'atc')
+  odd.operations[2]!.change = 'manual'
+  assert.equal(toolChanges(odd), 'manual', 'one by hand is enough')
+})
+
+test('the tools a file asks for, in the order it asks for them', () => {
+  const p = plan('clean', {}, (q) => {
+    q.gcode.mode = 'm6'
+    q.gcode.files = [{ file: 'gcode/01_s1.ngc', kind: 'run', setup: 's1', tool: null, operations: q.operations.filter((o: any) => o.setup === 's1' && !o.manual).map((o: any) => o.id), lines: 9, minutes: 3 }]
+  })
+  // T2 goes in twice: it is asked for twice.
+  assert.deepEqual(toolsIn(p, p.gcode.files[0]!).map((x) => x.number), [1, 2, 3, 4, 2])
+  assert.deepEqual(toolsIn(plan(), plan().gcode.files[0]!).map((x) => x.number), [1])
+})
+
+const said = (code: string, level: string, es: string) => ({ code, level, text: { en: es, es }, at: null })
+test('what is dangerous in a plan is gathered from the plan and from its steps, each with its step', () => {
+  assert.deepEqual(dangers(plan()), [], 'an ordinary warning is not one of them')
+  const p = plan('clean', {}, (q) => {
+    q.notices.push(said('thin_grip', 'error', 'Pared fina.'))
+    q.operations[1].notices.push(said('dangerous_value', 'warning', 'Pasa de lo publicado.'), said('over_power', 'error', 'No puede.'), said('over_power', 'warning', 'Va justo.'))
+  })
+  assert.deepEqual(dangers(p).map((x) => [x.op?.id ?? null, x.notice.code, x.notice.level]), [[null, 'thin_grip', 'error'], ['s1-rough-1', 'dangerous_value', 'warning'], ['s1-rough-1', 'over_power', 'error']])
+  // The program says why there are no files with those same words: they are not said twice.
+  p.gcode.blocked = [{ en: 'x', es: 'La simulación ha encontrado 2 errores.' }, { en: 'Pared fina.', es: 'Pared fina.' }, { en: 'Step 2: No puede.', es: 'Paso 2: No puede.' }]
+  assert.deepEqual(saidApart(p).map((x) => x.es), ['La simulación ha encontrado 2 errores.'])
+})
+
+test('with an error in what the plan says there are no files, even if the program forgot to hold them back', () => {
+  assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.notices.push(said('thin_grip', 'error', 'x')) })), 'blocked')
+  assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.operations[3].notices.push(said('over_power', 'error', 'x')) })), 'blocked')
+  assert.equal(whyNoFiles(plan('clean', {}, (p) => { p.operations[3].notices.push(said('dangerous_value', 'warning', 'x')) })), null)
+})
+
+test('the limits that are told are numbers that are taken: rounded inwards, never outwards', () => {
+  assert.deepEqual(limitsShown(0.0512, 3.0163, 2), [0.06, 3.01])
+  assert.deepEqual(limitsShown(0.05, 0.29, 2), [0.05, 0.29])
+  assert.deepEqual(limitsShown(-0.1, 1, 3), [-0.1, 1])
+  assert.deepEqual(limitsShown(70, 2800, 0), [70, 2800])
+  assert.deepEqual(limitsShown(1.231, 1.239, 2), [1.231, 1.239], 'there is none with so few decimals: they are told whole')
+})
+
+test('the steps of a file: three or more in a row are told by the first and the last', () => {
+  assert.deepEqual(inRuns([]), [])
+  assert.deepEqual(inRuns([1, 2]), [1, 2])
+  assert.deepEqual(inRuns([1, 3, 4, 5, 7]), [1, [3, 5], 7])
+  assert.deepEqual(inRuns([4, 5, 1, 2, 3]), [4, 5, [1, 3]], 'in the order they are done')
+  assert.deepEqual(inRuns(Array.from({ length: 80 }, (_, i) => i + 1)), [[1, 80]])
 })

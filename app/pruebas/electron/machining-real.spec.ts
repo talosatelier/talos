@@ -57,7 +57,7 @@ for (const part of ['servo_bracket', 'bearing_608']) {
       await photo('8_export')
       expect(plan.operations.length).toBeGreaterThan(3)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect(await ventana.evaluate((id) => (window as any).talosMachining.pdf({ id, lang: 'es' }), id)).toEqual({ ok: true, file: `machining/${id}/sheet.es.pdf` })
+      expect(await ventana.evaluate(async (id) => { const m = (window as any).talosMachining; const { sha256 } = await m.leer({ id, file: 'plan.json' }); return m.pdf({ id, sha256, lang: 'es' }) }, id)).toEqual({ ok: true, file: `machining/${id}/sheet.es.pdf` })
       expect(readFileSync(join(all, id, 'sheet.es.pdf')).length).toBeGreaterThan(5000)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       expect((await ventana.evaluate(() => (window as any).talosMachining.lista())).plans.map((p: { id: string; design: string }) => p.id)).toEqual([id])

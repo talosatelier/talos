@@ -77,6 +77,8 @@ export class PlanViewer {
     partEdge: new THREE.LineBasicMaterial({ color: 0x2a3040, transparent: true, opacity: 0.28, depthWrite: false }),
     block: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }),
     jaw: new THREE.MeshStandardMaterial({ color: COLOR_COMPONENTE, roughness: 0.55, transparent: true, opacity: 0.2, depthWrite: false }),
+    /** What the person puts beside a thin wall: denser than the jaws, so that it is not taken for one of them. */
+    rest: new THREE.MeshStandardMaterial({ roughness: 0.55, transparent: true, opacity: 0.6, depthWrite: false }),
     cutting: new THREE.MeshStandardMaterial({ color: 0x8d9199, roughness: 0.3, metalness: 0.6 }),
     // It is wide: what it would hide is seen through it.
     holder: new THREE.MeshStandardMaterial({ color: COLOR_TORNILLO, roughness: 0.5, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
@@ -168,7 +170,9 @@ export class PlanViewer {
     this.unmark()
     const [sx, sy, sz] = s.stock_mm
     this.block.add(...box([0, 0, -sz, sx, sy, 0], this.paint.block, this.ink.edge))
-    for (const b of s.keepout) this.jaws.add(...box(b, this.paint.jaw, this.ink.edge))
+    // In a vise the first two are the jaws, and the others the blocks beside a wall. On the board, all of them hold.
+    const jaws = s.holding === 'vise' || s.holding === 'fixture_plate' ? 2 : s.keepout.length
+    s.keepout.forEach((b, i) => this.jaws.add(...box(b, i < jaws ? this.paint.jaw : this.paint.rest, this.ink.edge)))
     for (const p of s.pins) {
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(p.d_mm / 2, p.d_mm / 2, p.depth_mm, 24).rotateX(Math.PI / 2).translate(p.x, p.y, -sz - p.depth_mm / 2), this.paint.jaw)
       this.jaws.add(pin)
@@ -316,12 +320,13 @@ export class PlanViewer {
     return performance.now() - t0
   }
 
-  state(): { setup: string | null; chosen: string | null; paths: string[]; done: number; rest: number; tool: Vec3 | null; marked: Vec3 | null; touch: Vec3 | null; layers: Layers; triangles: { part: number; result: number }; geometries: number } {
+  state(): { setup: string | null; chosen: string | null; paths: string[]; done: number; rest: number; tool: Vec3 | null; marked: Vec3 | null; touch: Vec3 | null; rests: number; layers: Layers; triangles: { part: number; result: number }; geometries: number } {
     const p = this.chosen === null ? undefined : this.drawn.get(this.chosen)
     const triangles = (g: THREE.Group) => g.children.reduce((n, m) => n + (m instanceof THREE.Mesh ? (m.geometry as THREE.BufferGeometry).getAttribute('position').count / 3 : 0), 0)
     return {
       setup: this.setup?.id ?? null, chosen: this.chosen, paths: [...this.drawn.keys()], done: (p?.done.geometry.drawRange.count ?? 0) / 2, rest: (p?.rest.geometry.drawRange.count ?? 0) / 2,
       tool: this.tool.visible && this.tool.children.length > 0 ? this.tool.position.toArray() : null, marked: this.mark.visible ? this.mark.position.toArray() : null, touch: this.touch.group.visible ? this.touch.at.toArray() : null, layers: this.layers,
+      rests: this.jaws.children.filter((m) => m instanceof THREE.Mesh && m.material === this.paint.rest).length,
       triangles: { part: triangles(this.part), result: triangles(this.result) }, geometries: this.renderer.info.memory.geometries,
     }
   }
@@ -435,6 +440,7 @@ export class PlanViewer {
     for (const m of [this.ink.cut, this.ink.rest, this.ink.behind, this.ink.zero, this.ink.touch]) m.color = accent
     for (const m of [this.ink.other, this.ink.hop, this.ink.edge, this.ink.axis]) m.color = axis
     this.paint.block.color = ink
+    this.paint.rest.color = this.colour('--tinta-2')
     this.draw()
   }
 

@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inspected, lacksThickness, Machining, missingFor, outdated, partMoved, pending, requestOf, STEPS, type Shelf } from '../../src/machining/store.ts'
+import { filesHeld, inspected, lacksThickness, Machining, missingFor, outdated, partMoved, pending, requestOf, STEPS, type Shelf } from '../../src/machining/store.ts'
 import type { PartRef } from '../../src/machining/types.ts'
+import { whatCan } from '../machining-plan.mjs'
 import { machiningServer, makeMachiningBridge, type BridgeOptions } from '../puente-machining-pega.ts'
 
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
 const PLATE: PartRef = { source: 'library', assembly: null, id: 'servo_bracket', params: { thickness: 12, bore: 22 }, thickness_mm: null }
 const LEG: PartRef = { source: 'assembly', assembly: 'bank', id: 'tapa', params: {}, thickness_mm: null }
 
-async function bench(o: BridgeOptions = {}, kept: string | null = null, how: 'clean' | 'blocked' = 'clean') {
-  const server = machiningServer(how)
+async function bench(o: BridgeOptions = {}, kept: string | null = null, how: 'clean' | 'blocked' = 'clean', server = machiningServer(how)) {
   const s = makeMachiningBridge(server, o)
   const clock = { t: 1000 }
   const shelf: Shelf & { kept: string | null } = { kept, read: () => shelf.kept, write: (x) => { shelf.kept = x } }
@@ -37,7 +37,7 @@ test('the first time: it asks what can be done and lists the plans; nothing is c
   const { draft, can, list, step } = store.state
   assert.equal(step, 'part')
   assert.equal(can?.library.length, 9)
-  assert.deepEqual(list, { plans: [], unreadable: 0, imported: [] })
+  assert.deepEqual(list, { plans: [], unreadable: 0, more: 0, imported: [] })
   assert.deepEqual([draft.part, draft.material, draft.machine, draft.tools.length], [null, null, null, 5])
   assert.deepEqual(STEPS.map((x) => missingFor(x, store.state)), [null, 'part', 'part', 'part', 'part', 'part', 'part'])
 })
@@ -367,10 +367,305 @@ test('the G-code folder goes with the safety list said; the PDF, in the language
   const { s, store, ready, generate } = await bench()
   await ready()
   await generate()
+  const { sha256 } = store.state.list!.plans[0]!
   await store.showFiles(false)
   assert.deepEqual(store.state.said, { what: 'show', ok: false, text: 'Falta la lista de seguridad.' })
   await store.showFiles(true)
-  assert.deepEqual([s.shown, store.state.said], [[{ id: 'servo_bracket', confirmed: false }, { id: 'servo_bracket', confirmed: true }], null])
+  assert.deepEqual([s.shown, store.state.said], [[{ id: 'servo_bracket', sha256, confirmed: false }, { id: 'servo_bracket', sha256, confirmed: true }], null])
   await store.makePdf()
-  assert.deepEqual([s.printed, store.state.said, store.state.makingPdf], [[{ id: 'servo_bracket', lang: 'es' }], { what: 'pdf', ok: true, text: 'machining/servo_bracket/sheet.es.pdf' }, false])
+  assert.deepEqual([s.printed, store.state.said, store.state.makingPdf], [[{ id: 'servo_bracket', sha256, lang: 'es' }], { what: 'pdf', ok: true, text: 'machining/servo_bracket/sheet.es.pdf' }, false])
+})
+
+/** Changes a plan of the server, as another process that makes it again. */
+function rewrite(server: ReturnType<typeof machiningServer>, id: string) {
+  const made = server.plans.get(id) as { plan: { operations: { ap_mm: number }[] }; files: Map<string, Buffer> }
+  made.plan.operations[1]!.ap_mm += 1
+  made.files.set('plan.json', Buffer.from(JSON.stringify(made.plan)))
+}
+
+test('on entering «Export» it is looked at again whether the part and the plan are still the same; with something else, the files are held', async () => {
+  const { server, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  store.go('export')
+  await settle()
+  assert.equal(filesHeld(store.state), null)
+  for (const x of ['changed', 'gone'] as const) {
+    store.go('simulate')
+    server.design = x
+    store.go('export')
+    await settle()
+    assert.equal(filesHeld(store.state), x)
+  }
+  server.design = 'same'
+  rewrite(server, 'servo_bracket')
+  store.go('export')
+  await settle()
+  assert.equal(filesHeld(store.state), 'remade')
+  await store.openPlan('servo_bracket')
+  assert.equal(filesHeld(store.state), null, 'opened again, it is the one there is')
+  rewrite(server, 'servo_bracket')
+  await store.openPlan('servo_bracket')
+  assert.equal(filesHeld(store.state), null, 'also with a list from before')
+})
+
+test('if the app does not show the files, the list is read again: it is seen why', async () => {
+  const { s, server, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  server.design = 'changed'
+  s.options.shows = { ok: false, codigo: 'otro_diseno', texto: 'El diseño ha cambiado.' }
+  await store.showFiles(true)
+  await settle()
+  assert.deepEqual([store.state.said?.text, filesHeld(store.state)], ['El diseño ha cambiado.', 'changed'])
+})
+
+test('a list that is slow to come does not cover a later one', async () => {
+  const { s, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  const { lista } = s.bridge
+  const old = await lista()
+  let late = () => undefined as void
+  s.bridge.lista = () => new Promise((r) => { late = () => { r({ ...(old as object), plans: [] }) } })
+  const first = store.readList()
+  s.bridge.lista = lista
+  await store.readList()
+  late()
+  await first
+  assert.equal(store.state.list?.plans.length, 1)
+})
+
+test('the measures of the part changed with its plan on screen: the files are of another one, and are not asked for', async () => {
+  const { s, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  store.choosePart({ ...PLATE, params: { thickness: 14, bore: 22 } })
+  await settle()
+  assert.equal(filesHeld(store.state), 'other_part')
+  await store.showFiles(true)
+  assert.deepEqual([s.shown, store.state.said?.ok], [[], false])
+  assert.match(store.state.said!.text, /otra pieza o de otras medidas/)
+  store.choosePart(PLATE)
+  await store.showFiles(true)
+  assert.equal(s.shown.length, 1)
+})
+
+test('another part chosen while a plan is being made: the plan is announced, not put over it; seeing it brings its part', async () => {
+  const { s, store, ready, generate } = await bench()
+  await ready()
+  s.options.waits = true
+  await generate()
+  store.choosePart(LEG)
+  s.options.waits = false
+  await s.finish()
+  await settle()
+  assert.deepEqual([store.state.plan, store.state.draft.part, store.state.setAside], [null, LEG, null])
+  assert.equal(inspected(store.state)?.features.holes.length, 5, 'the other part is looked at')
+  assert.deepEqual([store.state.ready?.id, store.state.ready?.setAside], ['servo_bracket', null])
+  assert.equal(store.state.ready!.name.es, store.state.list!.plans[0]!.name.es)
+  await store.openReady()
+  await settle()
+  assert.deepEqual([store.state.plan?.id, store.state.draft.part, store.state.ready, store.state.step], ['servo_bracket', PLATE, null, 'generate'])
+  assert.deepEqual([outdated(store.state), filesHeld(store.state)], [false, null])
+})
+
+test('another plan opened while one is being made stays on screen when that one ends', async () => {
+  const { s, store, ready, generate } = await bench()
+  store.choosePart(LEG)
+  await settle()
+  store.set({ material: 'pom', machine: store.state.can!.machines[0]!.machine })
+  await generate()
+  const { id } = store.state.plan!
+  await ready()
+  s.options.waits = true
+  await generate()
+  await store.openPlan(id)
+  store.go('export')
+  s.options.waits = false
+  await s.finish()
+  await settle()
+  assert.deepEqual([store.state.plan?.id, store.state.step, store.state.ready?.id], [id, 'export', 'servo_bracket'])
+  store.dismissReady()
+  assert.equal(store.state.ready, null)
+  // With nothing else opened since, the next one is put on screen as always.
+  await generate()
+  assert.deepEqual([store.state.plan?.id, store.state.ready], [id, null])
+})
+
+test('another plan of the same part opened while one is being made is not taken away either', async () => {
+  const { s, server, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  // The same part, kept with another name because it was of another material.
+  const old = server.plans.get('servo_bracket') as { plan: { id: string }; files: Map<string, Buffer> }
+  const plan = { ...old.plan, id: 'servo_bracket-pom' }
+  server.plans.set(plan.id, { plan, files: new Map([...old.files, ['plan.json', Buffer.from(JSON.stringify(plan))]]) })
+  s.options.waits = true
+  await generate()
+  await store.openPlan(plan.id)
+  s.options.waits = false
+  await s.finish()
+  await settle()
+  assert.deepEqual([store.state.plan?.id, store.state.ready?.id], [plan.id, 'servo_bracket'])
+})
+
+test('a part chosen while its plan is being read is not covered by it', async () => {
+  const { store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  const opening = store.openPlan('servo_bracket')
+  store.choosePart(LEG)
+  await opening
+  await settle()
+  assert.deepEqual([store.state.plan, store.state.draft.part, store.state.opening], [null, LEG, null])
+})
+
+test('opening a plan of another machine does not change what the person has kept, and it comes back with another part', async () => {
+  const old = await bench()
+  await old.ready()
+  old.store.set({ cost: { machine_eur_h: 99 } })
+  await old.generate()
+  const { store, shelf, s, generate } = await bench({}, null, 'clean', old.server)
+  store.choosePart(LEG)
+  await settle()
+  const [first, second] = store.state.can!.tools
+  const mine = { machine: { ...store.state.can!.machines[0]!.machine, name: 'My mill', rpm_max: 12000 }, tools: [{ ...first!, number: 90 }, { ...second!, number: 91 }], holding: 'clamps' as const, cost: { machine_eur_h: 20, material_eur_kg: 5 } }
+  store.set({ material: 'pom', ...mine })
+  const kept = shelf.kept
+  await store.openPlan('servo_bracket')
+  await settle()
+  assert.equal(store.state.borrowed, true)
+  assert.deepEqual([store.state.draft.machine?.name, store.state.draft.tools.length, store.state.draft.cost], ['Test router', 5, { machine_eur_h: 99 }])
+  // Not even by changing something of the plan, or by asking for the reference tools in it.
+  store.set({ holding: 'tabs', machine: { ...store.state.draft.machine!, rpm_max: 9000 }, tools: store.state.draft.tools.slice(1) })
+  store.referenceTools()
+  assert.equal(shelf.kept, kept)
+  await store.openPlan('servo_bracket')
+  store.choosePart(LEG)
+  await settle()
+  const put = () => { const { machine, tools, holding, cost } = store.state.draft; return { machine, tools, holding, cost } }
+  assert.deepEqual([put(), store.state.borrowed], [{ ...mine, cost: { machine_eur_h: 20 } }, false], 'the price of a kilo was of the other material')
+  assert.equal(shelf.kept, kept)
+  await generate()
+  assert.equal((s.asked.at(-1) as { machine: { name: string } }).machine.name, 'My mill')
+})
+
+test('with a plan open, what the person has can be put back; the plan is then of something else', async () => {
+  const old = await bench()
+  await old.ready()
+  await old.generate()
+  const { store } = await bench({}, null, 'clean', old.server)
+  store.set({ machine: { ...store.state.can!.machines[0]!.machine, name: 'My mill' } })
+  await store.openPlan('servo_bracket')
+  await settle()
+  assert.deepEqual([store.state.borrowed, outdated(store.state)], [true, false])
+  store.useMine()
+  assert.deepEqual([store.state.borrowed, store.state.draft.machine?.name, store.state.plan?.id, outdated(store.state)], [false, 'My mill', 'servo_bracket', true])
+})
+
+/** The library with how each part is held; the ones not named say nothing. */
+const heldBy = (how: Record<string, unknown>): BridgeOptions => {
+  const can = whatCan()
+  return { can: { machining: { ...can, library: can.library.map((p: { id: string }) => (p.id in how ? { ...p, holding: how[p.id] } : p)) } } }
+}
+const thePart = (id: string): PartRef => ({ source: 'library', assembly: null, id, params: {}, thickness_mm: null })
+const heldIn = (kept: string | null) => (JSON.parse(kept!) as { holding: string }).holding
+
+test('a part of the library brings how it is held, and that is not kept as what the person has: with another part, theirs comes back', async () => {
+  const { store, shelf } = await bench(heldBy({ femur_plate: 'tabs', motor_mount: 'vise' }))
+  store.set({ holding: 'clamps' })
+  store.choosePart(thePart('femur_plate'))
+  assert.equal(store.state.draft.holding, 'tabs')
+  // Something else is put, and what is kept is written again: with the holding of the person.
+  store.set({ machine: store.state.can!.machines[0]!.machine })
+  assert.equal(heldIn(shelf.kept), 'clamps')
+  store.choosePart({ ...thePart('femur_plate'), params: { thickness: 5 } })
+  assert.equal(store.state.draft.holding, 'tabs', 'the same part with other measures')
+  store.choosePart(thePart('motor_mount'))
+  assert.equal(store.state.draft.holding, 'vise')
+  for (const p of [thePart('chassis_plate'), LEG]) {
+    store.choosePart(thePart('femur_plate'))
+    store.choosePart(p)
+    assert.equal(store.state.draft.holding, 'clamps', `${p.id} says nothing of it`)
+  }
+  assert.equal((await bench({}, shelf.kept)).store.state.draft.holding, 'clamps', 'and in the next session')
+})
+
+test('how it is held, chosen by hand over what the part brings, is of the person from then on', async () => {
+  const { store, shelf, generate } = await bench(heldBy({ femur_plate: 'tabs' }))
+  store.set({ machine: store.state.can!.machines[0]!.machine })
+  store.choosePart(thePart('femur_plate'))
+  store.set({ holding: 'vacuum' })
+  assert.deepEqual([store.state.draft.holding, heldIn(shelf.kept)], ['vacuum', 'vacuum'])
+  store.choosePart({ ...thePart('femur_plate'), params: { thickness: 5 } })
+  assert.equal(store.state.draft.holding, 'vacuum', 'other measures do not undo it')
+  store.choosePart(LEG)
+  assert.equal(store.state.draft.holding, 'vacuum')
+  // Its own plan, held like that, is not of somebody else.
+  store.choosePart(thePart('femur_plate'))
+  store.set({ holding: 'vacuum' })
+  await settle()
+  await generate()
+  store.choosePart(LEG)
+  await store.openPlan(store.state.list!.plans[0]!.id)
+  await settle()
+  assert.deepEqual([store.state.draft.holding, store.state.borrowed], ['vacuum', false])
+})
+
+test('a plan held as its part asks for is not of somebody else; going to another part, the holding of the person comes back', async () => {
+  const o = heldBy({ servo_bracket: 'tabs' })
+  const { store, shelf, ready, generate } = await bench(o)
+  store.set({ holding: 'clamps' })
+  await ready()
+  await generate()
+  assert.equal(store.state.plan?.request.holding, 'tabs')
+  store.choosePart(LEG)
+  await store.openPlan('servo_bracket')
+  await settle()
+  assert.deepEqual([store.state.draft.holding, store.state.borrowed], ['tabs', false])
+  store.choosePart(LEG)
+  assert.equal(store.state.draft.holding, 'clamps')
+  // With another machine it is: and one's own, put back, is still held as the part asks for.
+  store.set({ machine: { ...store.state.draft.machine!, name: 'My mill' } })
+  await store.openPlan('servo_bracket')
+  await settle()
+  assert.equal(store.state.borrowed, true)
+  store.useMine()
+  assert.deepEqual([store.state.draft.machine?.name, store.state.draft.holding, heldIn(shelf.kept)], ['My mill', 'tabs', 'clamps'])
+  store.choosePart(LEG)
+  assert.equal(store.state.draft.holding, 'clamps')
+})
+
+test('whoever had no machine yet does not get the one of the plan for good, but does keep the one put with it open', async () => {
+  const old = await bench()
+  await old.ready()
+  await old.generate()
+  const { store, shelf } = await bench({}, null, 'clean', old.server)
+  await store.openPlan('servo_bracket')
+  await settle()
+  assert.equal(shelf.kept, null)
+  store.set({ machine: { ...store.state.draft.machine!, name: 'My first one' } })
+  assert.equal((JSON.parse(shelf.kept!) as { machine: { name: string } }).machine.name, 'My first one')
+  assert.ok(!('tools' in (JSON.parse(shelf.kept!) as object)))
+  store.choosePart(LEG)
+  assert.deepEqual([store.state.draft.machine?.name, store.state.draft.tools.length], ['My first one', 5])
+})
+
+test('a plan set aside is opened by the name of its folder, and its files are those', async () => {
+  const { s, server, store, ready, generate } = await bench()
+  await ready()
+  await generate()
+  server.plans.set('servo_bracket_1', server.plans.get('servo_bracket'))
+  await store.readList()
+  assert.deepEqual(store.state.list!.plans.map((p) => [p.id, p.aside]), [['servo_bracket', null], ['servo_bracket_1', 'servo_bracket']])
+  await store.openPlan('servo_bracket_1')
+  await settle()
+  assert.equal(store.state.plan?.id, 'servo_bracket_1')
+  assert.ok((await store.file('part.stl')).length > 0)
+  await store.showFiles(true)
+  assert.equal((s.shown.at(-1) as { id: string }).id, 'servo_bracket_1')
+  server.plans.set('none', server.plans.get('servo_bracket'))
+  await store.openPlan('none')
+  assert.match(store.state.planTrouble!, /\(id\)/)
 })

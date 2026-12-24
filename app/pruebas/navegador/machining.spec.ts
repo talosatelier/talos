@@ -2,7 +2,8 @@
 // (pruebas/puente-machining-pega.ts). The plan on screen is in machining-plan.spec.ts; what the app does underneath, in
 // pruebas/unidad/machining-process.test.ts and pruebas/electron/machining.spec.ts.
 import type { Page } from '@playwright/test'
-import { expect, test, trasPrimeraImagen } from './ayuda.ts'
+import { whatCan } from '../machining-plan.mjs'
+import { expect, pulsarSimulacion, test, trasPrimeraImagen } from './ayuda.ts'
 import { dosAgentes } from './como-el-boceto.ts'
 import { enumerar } from './inventario.ts'
 import { abrirContraMalo, borrarCarpeta, dormir, respuestasBase, type Respuestas } from './malo.ts'
@@ -364,6 +365,350 @@ test('the list of plans: one whose design has changed says so; one that is opene
     await step(page, 'part').click()
     await hace(page, 'machining-open-plan').click()
     await expect(page.locator('[data-plan-trouble]')).toHaveText('Hay algo que esta versión de TALOS no entiende (plan.json).')
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('a plan this version does not understand: it is said where the person is, with the one before still there', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  let odd = true
+  const keep = server.plans.set.bind(server.plans)
+  server.plans.set = (id, made) => {
+    if (odd) {
+      made.plan.operations[0].kind = 'something_new'
+      made.files.set('plan.json', Buffer.from(JSON.stringify(made.plan)))
+    }
+    return keep(id, made)
+  }
+  const a = await open(page)
+  try {
+    await enter(page)
+    await upToGenerate(page)
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    const trouble = page.locator('[data-machining="generate"] [data-machining-trouble]')
+    await expect(trouble).toContainText('No se puede enseñar el plan.')
+    await expect(trouble).toContainText('Hay algo que esta versión de TALOS no entiende')
+    await expect(hace(page, 'machining-generate')).toBeEnabled()
+    odd = false
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await expect(page.locator('[data-plan]')).toBeVisible()
+    await expect(page.locator('[data-machining-trouble]')).toHaveCount(0)
+    odd = true
+    await step(page, 'tools').click()
+    await page.getByRole('radio', { name: /Bridas/ }).check()
+    await step(page, 'generate').click()
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await expect(trouble).toContainText('No se puede enseñar ese plan. El que ves es el que ya estaba.')
+    await expect(page.locator('[data-plan]')).toBeVisible()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('another part chosen while a plan is being generated: it says it waits, and it is looked at when its turn comes', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await upToGenerate(page)
+    await onMachining(page, (s) => { s.options.waits = true })
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await step(page, 'part').click()
+    await page.locator('[data-value="assembly"]').click()
+    await hace(page, 'machining-assembly-part').filter({ hasText: 'tapa' }).click()
+    await expect(page.locator('[data-machining-part="tapa"] [data-part-waits]')).toHaveText('Se está generando otro plan. En cuanto acabe, se mira esta pieza.')
+    await expect(page.locator('.machining__next .todavia__globo')).toHaveText('Ahora no se puede: la pieza se mira en cuanto acabe el plan que se está generando.')
+    await onMachining(page, (s) => { s.options.waits = false; return s.finish() })
+    await step(page, 'part').click()
+    await expect(page.locator('[data-machining-part="tapa"] [data-part-size]')).toBeVisible()
+    await expect(page.locator('[data-part-waits]')).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+/** The plan of the servo plate, generated and on screen. */
+async function withPlan(page: Page): Promise<void> {
+  await enter(page)
+  await upToGenerate(page)
+  await dormir(QUIET)
+  await hace(page, 'machining-generate').click()
+  await expect(page.locator('section[data-plan]')).toBeVisible()
+}
+const tickAll = async (page: Page) => { for (const x of await page.locator('[data-plan-safe]').all()) await x.check() }
+
+test('the design changes with its plan on screen: on going into «Export» it is said, and it gives no files', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    server.design = 'changed'
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held="changed"]')).toHaveText('El diseño ha cambiado desde este plan: genera otra vez antes de cortar.')
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+    await expect(page.locator('[data-plan-safe]').first()).toBeDisabled()
+    // It changes once inside, with everything ticked: the app refuses, and from then on it is seen.
+    server.design = 'same'
+    await step(page, 'generate').click()
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held]')).toHaveCount(0)
+    await tickAll(page)
+    server.design = 'gone'
+    await onMachining(page, (s) => { s.options.shows = { ok: false, codigo: 'x', texto: 'La pieza de este plan ya no está.' } })
+    await hace(page, 'plan-ensenar-ficheros').click()
+    await expect(page.locator('[data-plan-held="gone"]')).toBeVisible()
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the plan is made again somewhere else: its files wait until the new one has been looked at', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    const made = server.plans.get('servo_bracket')
+    made.plan.operations[1].ap_mm = 6
+    made.files.set('plan.json', Buffer.from(JSON.stringify(made.plan)))
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held="remade"]')).toContainText('Mira el nuevo antes de cortar.')
+    await expect(hace(page, 'plan-ensenar-ficheros')).toBeDisabled()
+    await hace(page, 'plan-ver-el-nuevo').click()
+    await expect(page.locator('[data-machining="generate"]')).toBeVisible()
+    await page.locator('[data-op="s1-rough-1"]').click()
+    await expect(page.locator('[data-campo="ap_mm"]')).toHaveValue('6')
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-held]')).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('a plan that ends while another part is being filled in is offered; it does not take its place', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await upToGenerate(page)
+    await onMachining(page, (s) => { s.options.waits = true })
+    await dormir(QUIET)
+    await hace(page, 'machining-generate').click()
+    await step(page, 'part').click()
+    await page.locator('[data-value="assembly"]').click()
+    await hace(page, 'machining-assembly-part').filter({ hasText: 'tapa' }).click()
+    await onMachining(page, (s) => { s.options.waits = false; return s.finish() })
+    const ready = page.locator('[data-machining-ready]')
+    await expect(ready).toContainText('El plan de Placa de servo está listo.')
+    await expect(page.locator('[data-machining="part"]')).toBeVisible()
+    await expect(page.locator('[data-machining-part="tapa"]')).toBeVisible()
+    await hace(page, 'machining-ready-open').click()
+    await expect(page.locator('section[data-plan="servo_bracket"]')).toBeVisible()
+    await expect(ready).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('with a plan of another machine open, it is said whose the machine and the tools are, and one goes back to one’s own', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    await step(page, 'machine').click()
+    await expect(page.locator('[data-machining-borrowed]')).toHaveCount(0)
+    await box(page, 'Nombre').fill('La mía')
+    await step(page, 'part').click()
+    await hace(page, 'machining-open-plan').click()
+    await expect(page.locator('section[data-plan]')).toBeVisible()
+    for (const x of ['tools', 'machine']) {
+      await step(page, x).click()
+      await expect(page.locator('[data-machining-borrowed]')).toContainText('son las del plan abierto')
+    }
+    await expect(box(page, 'Nombre')).toHaveValue('Test router')
+    await hace(page, 'machining-use-mine').click()
+    await expect(box(page, 'Nombre')).toHaveValue('La mía')
+    await expect(page.locator('[data-machining-borrowed]')).toHaveCount(0)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('the list of plans tells the one set aside from the one in its place', async ({ page, vigilancia }) => {
+  void vigilancia
+  const server = await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await withPlan(page)
+    const made = server.plans.get('servo_bracket')
+    server.plans.set('servo_bracket_1', made)
+    await page.reload()
+    await enter(page)
+    await expect(hace(page, 'machining-open-plan')).toHaveCount(2)
+    await expect(page.locator('[data-plan-aside]')).toHaveText(['Apartado: lleva cambios tuyos de antes'])
+    await page.locator('[data-hace="machining-open-plan"][data-plan="servo_bracket_1"]').click()
+    await expect(page.locator('section[data-plan="servo_bracket_1"]')).toBeVisible()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('a reference machine whose figures have no source says so', async ({ page, vigilancia }) => {
+  void vigilancia
+  const can = whatCan()
+  await putMachiningBridge(page, { can: { machining: { ...can, machines: [{ ...can.machines[0], source: '' }, can.machines[1]] }, why: null } })
+  const a = await open(page)
+  try {
+    await enter(page)
+    await hace(page, 'machining-assembly-part').first().click()
+    await hace(page, 'machining-next').click()
+    await hace(page, 'machining-material').first().check()
+    await hace(page, 'machining-next').click()
+    await expect(page.locator('.machining-radios .opcion__ayuda')).toHaveText(['Datos sin fuente: compruébalos en tu máquina.', 'Datos: example.org/mill'])
+  } finally {
+    await a.cerrar()
+  }
+})
+
+const viewOf = (page: Page) => page.evaluate(() => {
+  const v = (window as unknown as { __talosPruebas: { visor: { camaraActual(): { posicion: number[]; objetivo: number[] }; simulacionAbierta(): unknown } } }).__talosPruebas.visor
+  return { camera: Object.values(v.camaraActual()).flat().map((x) => Number(x.toFixed(2))), sim: v.simulacionAbierta() }
+})
+const through = async (page: Page) => {
+  await enter(page)
+  await hace(page, 'machining-leave').click()
+  await expect(page_(page)).toHaveCount(0)
+  await trasPrimeraImagen(page)
+}
+/** Puts a slider where it is said: 0 to 1 of its length. */
+const slide = (page: Page, x: string, to: number) => hace(page, x).evaluate((e, y) => {
+  const it = e as HTMLInputElement
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(it, String(Number(it.min) + (Number(it.max) - Number(it.min)) * y))
+  it.dispatchEvent(new Event('input', { bubbles: true }))
+}, to)
+
+test('in and out of «Machining», the 3D is as it was left: the cut, the exploded view and the camera, up to its last move', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await trasPrimeraImagen(page)
+    await hace(page, 'eje-de-corte').nth(1).click()
+    await slide(page, 'posicion-del-corte', 0.3)
+    await slide(page, 'despiece', 0.6)
+    await hace(page, 'vista').nth(2).click()
+    const left = await viewOf(page)
+    await through(page)
+    await expect(hace(page, 'eje-de-corte').nth(1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(hace(page, 'posicion-del-corte')).toHaveValue('0.3')
+    await expect(hace(page, 'despiece')).toHaveValue('0.6')
+    await expect.poll(() => viewOf(page)).toEqual(left)
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('in and out of «Machining» with a simulation open: it is seen as it was, and closing it goes back to the camera of before', async ({ page, abrir }) => {
+  await putMachiningBridge(page)
+  await abrir(page)
+  await trasPrimeraImagen(page)
+  const whole = await viewOf(page)
+  await pulsarSimulacion(page, 'tapa_tal_cual')
+  await expect.poll(async () => ((await viewOf(page)).sim as { id: string } | null)?.id).toBe('tapa_tal_cual')
+  const bent = hace(page, 'deformada')
+  const was = await bent.getAttribute('aria-pressed')
+  await bent.click()
+  await expect(bent).not.toHaveAttribute('aria-pressed', was!)
+  await hace(page, 'aristas-de-la-malla').click()
+  await page.locator('[data-hace="vista"]').nth(1).click()
+  const left = await viewOf(page)
+  await through(page)
+  await expect(bent).not.toHaveAttribute('aria-pressed', was!)
+  await expect.poll(() => viewOf(page)).toEqual(left)
+  await hace(page, 'cerrar-simulacion').click()
+  await expect.poll(() => viewOf(page)).toEqual(whole)
+})
+
+test('leaving with the left column hidden, the keyboard is on what brings it back, not lost', async ({ page, vigilancia }) => {
+  void vigilancia
+  await putMachiningBridge(page)
+  const a = await open(page)
+  try {
+    await enter(page)
+    await page.locator('[data-alternar="izquierda"]').click()
+    await hace(page, 'machining-leave').click()
+    await expect(page_(page)).toHaveCount(0)
+    await expect(page.locator('[data-alternar="izquierda"]')).toBeFocused()
+  } finally {
+    await a.cerrar()
+  }
+})
+
+test('with the keyboard alone, from the 3D to the files and back, and the focus is never lost', async ({ page, vigilancia }) => {
+  void vigilancia
+  test.setTimeout(240_000)
+  await putMachiningBridge(page)
+  const a = await open(page)
+  const focused = () => page.evaluate(() => { const e = document.activeElement; return e instanceof HTMLElement && e !== document.body && e.checkVisibility() })
+  /** Tab, up to that control: nothing on the way holds the keyboard. */
+  const tab = async (to: string) => {
+    for (let i = 0; i < 150; i++) {
+      await page.keyboard.press('Tab')
+      if (await page.evaluate((s) => document.activeElement?.matches(s) === true, to)) return
+    }
+    throw new Error(`Tab does not get to ${to}`)
+  }
+  const on = async (to: string, key = 'Enter') => { await tab(to); await page.keyboard.press(key) }
+  const next = async (x: string) => {
+    await on('[data-hace="machining-next"]')
+    await expect(page.locator(`[data-machining="${x}"]`)).toBeVisible()
+    expect(await focused(), x).toBe(true)
+  }
+  try {
+    await trasPrimeraImagen(page)
+    await on('[data-hace="machining"]')
+    await on('[data-value="library"]')
+    await on('[data-part="servo_bracket"]')
+    await expect(page.locator('[data-part-size]')).toBeVisible()
+    await next('stock')
+    await next('machine')
+    await on('[data-hace="machining-machine"]', 'Space')
+    await next('tools')
+    await next('generate')
+    await dormir(QUIET)
+    await on('[data-hace="machining-generate"]')
+    await expect(page.locator('section[data-plan]')).toBeVisible()
+    await expect.poll(focused, { message: 'the button is gone and the plan has taken its place' }).toBe(true)
+    await tab('[data-op="s1-face-1"]')
+    await page.keyboard.press('ArrowDown')
+    await expect(page.locator('[data-plan-detail="s1-rough-1"]')).toBeVisible()
+    await tab('[data-campo="ap_mm"]')
+    await page.keyboard.press('Control+a')
+    await page.keyboard.type('1,5')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-plan-changes="1"]')).toBeVisible()
+    await on('[data-hace="plan-todo-calculado"]')
+    await expect(page.locator('[data-plan-changes]')).toHaveCount(0)
+    await expect.poll(focused, { message: 'the bar of the changes is gone' }).toBe(true)
+    await next('simulate')
+    await next('export')
+    for (const id of ['estop', 'held', 'zero', 'goggles']) await on(`[data-plan-safe="${id}"]`, 'Space')
+    await on('[data-hace="plan-ensenar-ficheros"]')
+    await expect.poll(() => onMachining(page, (s) => s.shown.length)).toBe(1)
+    await page.keyboard.press('Escape')
+    await expect(page_(page)).toHaveCount(0)
+    await expect(hace(page, 'machining')).toBeFocused()
   } finally {
     await a.cerrar()
   }
