@@ -1527,3 +1527,41 @@ fn lo_que_no_es_de_serie_se_dice_en_un_aviso_por_recibo_y_solo_cuando_lo_hay() {
         movidos(&p.etapas())
     );
 }
+
+/// `talos stages . | head`: whoever reads closes before the end. No panic, and the same code as when it is read whole.
+#[test]
+fn whoever_reads_can_leave_before_the_end() {
+    let p = Proyecto::con_pagina("closed-pipe");
+    let folder = p.carpeta.to_str().unwrap();
+    let whole = p.b.talos(&["stages", folder]);
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let out =
+        p.b.orden(&["stages", folder])
+            .stdout(writer)
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(said, whole.stderr, "it says nothing about the closed pipe");
+    assert_eq!(out.status.code(), Some(whole.codigo), "{said}");
+}
+
+/// Any other failure to write is not kept quiet: here, a full disk.
+#[test]
+fn an_answer_that_cannot_be_written_is_said() {
+    let p = Proyecto::con_pagina("full-disk");
+    let full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let out =
+        p.b.orden(&["stages", p.carpeta.to_str().unwrap()])
+            .stdout(full)
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .unwrap();
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("the answer could not be written"), "{said}");
+    assert!(!out.status.success());
+}

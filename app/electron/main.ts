@@ -400,6 +400,15 @@ function cerrarServidores(): Promise<void> {
   return Promise.all([...hijos].map(parar)).then(() => undefined)
 }
 
+/**
+ * Before any window, also the hidden one of `comprobarAislamiento`: with the first page, Chromium asks Google for the dictionary of the
+ * system's language, and that does not go through `onBeforeRequest`.
+ */
+function noSpellChecker(): void {
+  session.defaultSession.setSpellCheckerEnabled(false)
+  session.defaultSession.setSpellCheckerLanguages([])
+}
+
 function prepararSesion(): void {
   const s = session.defaultSession
   // Lo que se está escribiendo (notas, la caja) se guarda a cada letra, pero Chromium lo lleva al disco cuando le parece, y cuanto
@@ -417,8 +426,6 @@ function prepararSesion(): void {
   })
   s.setPermissionRequestHandler((_wc, _permiso, decidir) => decidir(false))
   s.setPermissionCheckHandler(() => false)
-  s.setSpellCheckerEnabled(false)
-  s.setSpellCheckerLanguages([])
 
   protocol.handle('talos', async (peticion) => {
     const u = new URL(peticion.url)
@@ -622,6 +629,7 @@ app.whenReady().then(async () => {
     return
   }
   if (!primera) return
+  noSpellChecker()
   // Nada del proyecto (ni la página, ni lo que pida otra instancia) ni el servicio antes de esto.
   const comprobado = app.isPackaged ? await comprobarAislamiento() : null
   if (comprobado?.motivo) {

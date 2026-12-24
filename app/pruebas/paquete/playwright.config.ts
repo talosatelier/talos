@@ -11,5 +11,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 120_000,
+  // Drawn by software on a busy computer, the page now and then takes over 5 s (the default) to answer: 5.7 s measured, 1 of 20.
+  expect: { timeout: 20_000 },
   reporter: [['list']],
 })

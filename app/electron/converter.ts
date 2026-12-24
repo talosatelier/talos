@@ -11,8 +11,11 @@ import type { EnDisco } from './proyectos.ts'
 import { t, type ClaveSimple } from '../src/idioma/idioma.ts'
 
 export type Converted =
-  /** `stopped`: it was asked to stop when it had already finished. `links`: what was a link, and is not in the copy. */
-  | { done: true; stopped: boolean; links: string[] }
+  /**
+   * `stopped`: it was asked to stop when it had already finished. `links`: what was a link, and is not in the copy. `loads`: the loads
+   * files, which carry the fingerprint of a `simulate` that has to be run again.
+   */
+  | { done: true; stopped: boolean; links: string[]; loads: string[] }
   | { done: false; stopped: true }
   | { done: false; stopped: false; why: string }
 
@@ -29,7 +32,7 @@ const LAST_NAME = 9
 /** What the page says for each code. Any other goes with the words of the program. */
 const REASONS: Readonly<Record<string, ClaveSimple>> = {
   folder_exists: 'convert.why.folderExists', folder_inside: 'convert.why.folderInside', no_space: 'convert.why.noSpace', disk: 'convert.why.disk',
-  not_set_up: 'convert.why.notSetUp', already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder',
+  not_set_up: 'convert.why.notSetUp', already_new: 'convert.why.alreadyNew', not_a_folder: 'convert.why.notAFolder', not_whole: 'convert.why.notWhole',
 }
 
 export interface ConverterData {
@@ -72,11 +75,11 @@ function whyNot(x: Record<string, unknown>): string {
   return /[.!?…]$/.test(said) ? said : `${said}.`
 }
 
-/** What was a link (or not a file) stays out of the copy, and the person has to know: the copy may need it. */
-const linksOf = (x: Record<string, unknown>): string[] => (Array.isArray(x.left_out) ? x.left_out : []).flatMap((y) => {
+/** The path in the copy if the converter says it, and if not, the one in the project. */
+const pathsWith = (all: unknown, ...codes: string[]): string[] => (Array.isArray(all) ? all : []).flatMap((y) => {
   const o = objeto(y)
-  const path = texto(o?.path, MAX_LENGTH)
-  return path !== null && (o?.code === 'link' || o?.code === 'not_a_file') ? [path] : []
+  const path = texto(o?.new_path, MAX_LENGTH) ?? texto(o?.path, MAX_LENGTH)
+  return path !== null && codes.includes(String(o?.code)) ? [path] : []
 })
 
 export class Converter {
@@ -128,7 +131,10 @@ export class Converter {
         this.child = null
         this.d.tell(false)
         const x = tooLong ? null : readAnswer(output)
-        if (code === 0 && x?.done === true) return ready({ done: true, stopped, links: linksOf(x) })
+        // What the person has to do something about: the copy may need the links, and `holds` rejects loads with the old fingerprint.
+        if (code === 0 && x?.done === true) {
+          return ready({ done: true, stopped, links: pathsWith(x.left_out, 'link', 'not_a_file'), loads: pathsWith(x.warnings, 'loads') })
+        }
         if (stopped) return ready({ done: false, stopped })
         if (errors) console.warn(`[talos] when converting: ${errors.trim()}`)
         ready(no(x && x.done !== true ? whyNot(x) : code === 0 || tooLong ? t('convert.why.garbled') : t('convert.why.cut', { code: code ?? '?' })))

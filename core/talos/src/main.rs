@@ -64,7 +64,13 @@ fn main() {
     let respuesta = ejecutar(&args);
     let texto = serde_json::to_string_pretty(&respuesta.a_json())
         .expect("the answer can always be turned into JSON");
-    println!("{texto}");
+    // Whoever was reading may have gone (`talos stages . | head`): it ends with its code all the same. Any other failure is said.
+    if let Err(e) = writeln!(std::io::stdout(), "{texto}") {
+        assert!(
+            e.kind() == std::io::ErrorKind::BrokenPipe,
+            "the answer could not be written: {e}"
+        );
+    }
     // D-022: `lanzar` y la orden genérica salen con 0 al aceptar el trabajo; `estado` y `cancelar`, con 75. Con
     // `--until-done` no hay «aceptado»: un estado ahí es `no_space` (B4) y sale con 75, como `estado`.
     let hasta_acabar = args.iter().skip(1).any(|a| a == "--until-done");
