@@ -323,3 +323,20 @@ test('lo que falta se dice antes de escribir, con su arreglo, y al arreglarlo se
     await app.close()
   }
 })
+
+test('with TALOS_DATA in another folder, the agent starts and its talos-mcp is told which one it is', async ({ carpeta }) => {
+  const { proyecto, estado } = crearProyecto(join(carpeta, 'hecho'), 'completo')
+  const eq = equipo(carpeta)
+  const data = join(carpeta, 'other-data')
+  const { app, ventana: v } = await lanzarApp(['--server', PEGA, '--project', proyecto, '--state', estado], { ...eq.env, TALOS_DATA: data })
+  try {
+    await esperarDibujo(v)
+    await v.getByRole('button', { name: 'Encargo nuevo' }).click()
+    await caja(v).fill('Un soporte')
+    await v.getByRole('button', { name: 'Enviar', exact: true }).click()
+    const started = () => readFileSync(eq.registro, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.que === 'arranca')
+    await expect.poll(() => started()?.herramientas_talos.env.TALOS_DATA, { timeout: 60_000 }).toBe(data)
+  } finally {
+    await app.close()
+  }
+})

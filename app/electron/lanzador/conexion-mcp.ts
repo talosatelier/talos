@@ -8,7 +8,7 @@
 import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { paraTerminal } from '../../src/dominio/trae-tu-agente.ts'
-import { carpetaDeDatos } from '../programas.ts'
+import { carpetaDeDatos, dataFolderVariable } from '../programas.ts'
 import { t as tr } from '../../src/idioma/idioma.ts'
 
 type Entorno = Readonly<Record<string, string | undefined>>
@@ -63,5 +63,6 @@ export function conexionParaFuera(d: DeDondeConexion): { ok: ConexionMcp } | { e
   }
   args.push('--root', d.proyecto)
   // La misma carpeta de estado que la ventana: si no, los trabajos de tu agente no saldrían en ella.
-  return { ok: { orden, args, env: d.estado ? { TALOS_STATE: d.estado } : {}, proyecto: d.proyecto } }
+  // And the same data folder, if it is another one: that agent does not have the app's variables.
+  return { ok: { orden, args, env: { ...(d.estado ? { TALOS_STATE: d.estado } : {}), ...dataFolderVariable(d.env) }, proyecto: d.proyecto } }
 }

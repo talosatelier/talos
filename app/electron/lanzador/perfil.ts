@@ -245,7 +245,7 @@ const PASAN = new Set(['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANG
  * arranca la aplicación, ni `LD_PRELOAD`, ni `NODE_OPTIONS`), sin memoria automática, sin plazo de inactividad para
  * las herramientas MCP (la de permisos espera), y lo de su cuenta: la carpeta de configuración o la clave de API, solo
  * en el entorno de este agente. `temporal`: su carpeta temporal, propia, que se quita cuando acaba. `talos`: lo que necesita la
- * orden `talos` (PATH, TALOS_STATE, TALOS_EXECUTORS).
+ * orden `talos` (PATH, TALOS_STATE, TALOS_DATA, TALOS_EXECUTORS).
  */
 /**
  * El entorno del motor de TALOS: la misma lista cerrada del sistema, su carpeta temporal y lo que diga su orden (Electron como
