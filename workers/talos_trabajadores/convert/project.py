@@ -384,8 +384,10 @@ class Project:
             self.put(rel, text, self.document(rel, x, name, DATA["schemas"][name]))
             if name == "cargas":
                 there = self.names.path(rel)
-                self.warn("loads", rel, f"converted, but its fingerprint changes: repeat `simulate` and copy its new one into {there} before "
-                                        "`holds`", new_path=there)
+                # The commands of the TALOS that will open the copy: going back, those of before.
+                simulate, holds = ("simula", "aguanta") if self.names.undo else ("simulate", "holds")
+                self.warn("loads", rel, f"converted, but its fingerprint changes: repeat `{simulate}` and copy its new one into {there} before "
+                                        f"`{holds}`", new_path=there)
             if name == "ventana/simulacion":
                 self.warn("simulation", rel, "converted, but if it names an assembly or a loads file it is no longer up to date: generate it again")
         elif isinstance(kind, str) and kind.startswith("talos-"):
