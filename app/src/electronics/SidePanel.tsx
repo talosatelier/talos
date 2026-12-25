@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
@@ -16,9 +16,15 @@ const TONE: Record<Level, string> = { error: 'falla', warning: 'mirar', info: 'c
 export function SidePanel({ store, state }: { store: Electronics; state: ElectronicsState }): ReactElement {
   const x = state.design!.index
   const { check, design } = x.opened
+  const { selection } = state
+  const body = useRef<HTMLDivElement>(null)
+  // What is chosen says who it is at the top. Not from the findings: one goes through them one by one, and they stay where they are.
+  useLayoutEffect(() => {
+    if (selection && !document.activeElement?.closest('#electronics-findings')) body.current?.scrollTo(0, 0)
+  }, [selection])
   return (
     <aside className="panel panel--derecha electronics-panel" aria-label={t('electronics.panel')}>
-      <div className="panel__cuerpo seleccionable">
+      <div ref={body} className="panel__cuerpo seleccionable">
         <Card store={store} state={state} />
         <Layers store={store} state={state} />
         {state.view === 'wiring' && <Look store={store} state={state} />}

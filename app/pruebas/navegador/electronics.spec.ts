@@ -135,10 +135,11 @@ test('in 3D: what is clicked is chosen, and its card says from where to where a 
     await openExample(page, 'wiring')
     await page.locator('[data-component="computer"]').click()
     await expect(card(page)).toHaveAttribute('data-card', 'component:computer')
+    await expect(card(page), 'it was chosen at the bottom of the panel, and its card is at the top').toBeInViewport()
     const at = await page.evaluate(() => (window as any).__wiringViewer.whereIs('computer') as { x: number; y: number })
     await hace(page, 'electronics-clear').click()
     await expect(card(page)).toHaveCount(0)
-    await page.mouse.click(at.x, at.y)
+    await page.locator('[data-wiring] canvas').click({ position: at })
     await expect(card(page)).toHaveAttribute('data-card', /^(component:computer|pin:computer:)/)
     await page.locator('[data-finding="too_much_current"] [data-hace="electronics-point"]').click()
     await expect(card(page)).toHaveAttribute('data-card', 'wire:bat_plus')
@@ -202,7 +203,11 @@ test('inside a motor board: its microcontroller and its driver with their SPI at
     await expect(page.locator('.pinout-bank figcaption').first()).toHaveText('Banco lógico 1')
     await expect(page.locator('.pinout-hole')).toHaveCount(4 * (await page.locator('.pinout-bank').count()))
     // Out of the chip, a pin of its SPI lights up what is at the other end of it inside the board.
-    await inside.locator('[data-line^="DRV_SCK/"] .scheme-strand__grip').click({ position: { x: 4, y: 1 }, force: true })
+    const line = inside.locator('[data-line^="DRV_SCK/"] .scheme-strand__line')
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    // On the line itself: its box is as tall as what it goes up, and there are others in it.
+    const on = await line.evaluate((el) => { const p = (el as SVGPathElement).getPointAtLength(3).matrixTransform((el as SVGPathElement).getScreenCTM()!); return { x: p.x, y: p.y } })
+    await page.mouse.click(on.x, on.y)
     await expect(card(page)).toHaveAttribute('data-card', /^pin:knee:U3\./)
     await expect(inside.locator('[data-line^="DRV_SCK/"] .scheme-strand')).toHaveAttribute('data-chosen', 'true')
     await expect(inside.locator('[data-line^="DRV_CS/"] .scheme-strand')).toHaveAttribute('data-dim', 'true')
@@ -215,7 +220,7 @@ test('inside a motor board: its microcontroller and its driver with their SPI at
 
 test('one finding of many wires: pressed, all of them are lit in every view; a very long one is cut in sight, and is all there when asked', async ({ page, vigilancia }) => {
   void vigilancia
-  const wires = openedOf().design.wires.filter((w) => w.net.startsWith('phase') || w.net === 'can_h').map((w) => ({ kind: 'wire' as const, id: w.id }))
+  const wires = openedOf().design.wires.filter((w) => /^(hip|knee)_[abc]$/.test(w.net) || w.net === 'can_h').map((w) => ({ kind: 'wire' as const, id: w.id }))
   expect(wires.length).toBeGreaterThan(6)
   const long = 'Un hilo que se dobla demasiado. '.repeat(400)
   await putElectronicsBridge(page, {}, openedOf({}, { findings: [
@@ -279,8 +284,9 @@ test('with the keyboard alone: the arrows go from one board to another, Enter ch
     const now = () => page.evaluate(() => document.activeElement?.closest('[data-block]')?.getAttribute('data-block') ?? document.activeElement?.getAttribute('data-pin') ?? null)
     await block(page, 'battery').locator('[data-rove]').focus()
     const seen = [await now()]
+    // To the right until the column of the motor boards; and up, if one comes in by what closes their bus.
     for (let i = 0; i < 6 && !['hip', 'knee'].includes(seen.at(-1)!); i++) {
-      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press(seen.at(-1) === 'end' ? 'ArrowUp' : 'ArrowRight')
       seen.push(await now())
     }
     expect(new Set(seen).size, seen.join(' ')).toBe(seen.length)
