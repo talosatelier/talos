@@ -58,9 +58,11 @@ export function WiringView({ store, state, design, bodies, shown }: {
     setDrawing(true)
     setFailed([])
     // The parts of the project are already in the app: those the program leaves are only of the examples.
-    v.open(bodies ? { ...opened, mechanics: [] } : opened, (file) => store.file(file).then(bufferOf)).then((r) => {
+    v.open(bodies ? { ...opened, mechanics: [] } : opened, (file) => store.file(file).then(bufferOf)).then(async (r) => {
       if (stale) return
-      if (bodies) v.mechanics(bodies)
+      // It draws them a few at a time: until the last one is in, it is still drawing.
+      if (bodies) await v.mechanics(bodies)
+      if (stale) return
       setFailed(r.failed)
       setDrawing(false)
     }).catch(() => { if (!stale) { setFailed(['design.json']); setDrawing(false) } })
