@@ -150,6 +150,7 @@ class Board:
 
 
 def rounded(x):
+    """To a thousandth of a millimetre: only of what is drawn, since a current of 0.2 mA would come out as 0."""
     if isinstance(x, float):
         x = round(x, 3)
         return int(x) if x == int(x) else x
@@ -210,7 +211,7 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
     takes = {}
     for p in json.loads(limits.read_text(encoding="utf-8"))["pins"] if limits else ():
         if p["tolerant_5v"]["status"] == "source":
-            takes[p["name"].split("-")[0]] = 5.0 if p["tolerant_5v"]["value"] else 3.6
+            takes[p["name"].split("-")[0]] = 5 if p["tolerant_5v"]["value"] else 3.6
 
     def line(net: str) -> dict:
         net = merged.get(net, net)
@@ -272,13 +273,13 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
         cross(firmware, say["firmware"], by_name)
     holes = [{"at": board.place(r)[:2], "d_mm": board.pads(r)["1"]["drill"]} for r in board.parts if "MOUNT" in board.parts[r][0][1]]
     holes += [{"at": board.place(r)[:2], "d_mm": board.pads(r)["1"]["drill"]} for r in say["connectors"] if "POWER_M2.5" in board.parts[r][0][1]]
-    return rounded({
+    return {
         "format": "talos-electronic-part/1", "id": ident, "name": say["name"], "maker": say["maker"], "kind": say["kind"],
         "summary": say["summary"], "drawn": say["drawn"], "model": None,
-        "board": {"outline": board.outline, "thickness_mm": float(first(first(board.pcb, "general"), "thickness")[1]), "colour": say["colour"],
-                  "holes": holes, "placed": placed(board)},
-        "shapes": [], "connectors": connectors, "pins": pins, "banks": say["banks"], "devices": devices, "links": links,
-        "electrical": say["electrical"], "sources": say["sources"]})
+        "board": rounded({"outline": board.outline, "thickness_mm": float(first(first(board.pcb, "general"), "thickness")[1]), "colour": say["colour"],
+                  "holes": holes, "placed": placed(board)}),
+        "shapes": [], "connectors": rounded(connectors), "pins": pins, "banks": say["banks"], "devices": devices, "links": links,
+        "electrical": say["electrical"], "sources": say["sources"]}
 
 
 def cross(file: Path, named: dict, nets: dict):

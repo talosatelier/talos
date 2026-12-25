@@ -5,6 +5,7 @@ import re
 import unittest
 
 from talos_trabajadores.electronics import library
+from talos_trabajadores.electronics.library.boards import BOARDS
 
 
 class Library(unittest.TestCase):
@@ -61,6 +62,26 @@ class Library(unittest.TestCase):
                 for f in figures(p):
                     if f["origin"] == "source":
                         self.assertIn(f.get("source"), known, f)
+
+    def test_the_figures_of_a_board_are_those_that_were_written(self):
+        """A quiescent current of 0.2 mA is not 0: only the drawing is rounded. The JSON has what `boards.py` says, letter by letter."""
+        for ident, say in BOARDS.items():
+            part = library.parts()[ident]
+            with self.subTest(ident):
+                for field in ("name", "maker", "kind", "summary", "drawn", "banks", "electrical", "sources"):
+                    self.assertEqual(part[field], json.loads(json.dumps(say[field])), field)
+
+    def test_the_figures_of_the_pins_of_a_board_are_those_that_were_written(self):
+        for ident, say in BOARDS.items():
+            part, seen = library.parts()[ident], 0
+            line = {p: k for k in say["lines"].values() if "id" in k for x in part["links"] if x["id"] == k["id"] for p in x["pins"]}
+            for p in part["pins"]:
+                wanted = {**line.get(p["id"], {}).get("pin", {}), **say["pins"].get(p["id"], {})}
+                for field in {"max_a", "max_v", "level_v", "type", "needed", "source"} & set(wanted):
+                    with self.subTest(ident, pin=p["id"], field=field):
+                        self.assertEqual(p[field], wanted[field])
+                        seen += 1
+            self.assertGreater(seen, 5, ident)
 
     def test_the_directions_of_a_connector_are_square(self):
         for p in library.parts().values():

@@ -38,7 +38,7 @@ def ways(ref, *numbers):
 GROUND = {"function": "ground", "level_v": 0, "name": "GND"}
 SUPPLY = {"type": "power_in", "needed": True}
 SPI, OUT, IN = {"function": "spi", "level_v": 3.3}, {"mcu": "out"}, {"mcu": "in"}
-FIVE_V_TOLERANT = {"type": "bidir", "max_v": 5.0, "source": "encoders"}
+FIVE_V_TOLERANT = {"type": "bidir", "max_v": 5, "source": "encoders"}
 
 _C1_LINES = {
     "V+": {"id": "VBAT", "function": "power", "name": "V+", "pin": {"type": "power_in", "max_v": 51, "source": "hardware"}},
