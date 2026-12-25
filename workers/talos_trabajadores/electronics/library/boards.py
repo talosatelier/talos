@@ -2,7 +2,7 @@
 
 `lines`: net of the board → `id` (the line that is shown inside the board; without it, none), `function`, `level_v`, `name` and `role` of its
 pins, `mcu` (which way it goes, seen from the microcontroller) and `pin` (what else its connector pins have). `merged`: nets that are one line
-with a small resistor, a filter or a closed switch in between. `also`: pins that a line gets to through a divider."""
+with a small resistor, a filter or a closed switch in between. `also`: pins that a line gets to through a divider. `own_switches`: as the contract says."""
 
 MOTEUS = "https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307"
 FDCANUSB = "https://github.com/mjbots/fdcanusb/blob/eb2c3697f1ebfebf2bb77201de753830bfd7f941"
@@ -182,8 +182,10 @@ BOARDS = {
 
     "mjpower-ss": {
         "name": "mjpower-ss r2", "maker": "mjbots", "kind": "distribution", "colour": "#17181b",
-        "summary": {"en": "Shares the battery out to six XT30, charges the drivers slowly when it is switched on, and an emergency stop on its switch input cuts all six.",
-                    "es": "Reparte la batería a seis XT30, carga despacio los drivers al encender, y una seta de emergencia en su entrada de interruptor corta los seis."},
+        "summary": {"en": "Shares the battery out to six XT30, charges the drivers slowly when it is switched on, and an emergency stop on its switch input cuts all six, "
+                          "but only while the small switch of the board itself is off.",
+                    "es": "Reparte la batería a seis XT30, carga despacio los drivers al encender, y una seta de emergencia en su entrada de interruptor corta los seis, "
+                          "pero solo si el interruptor pequeño de la propia placa está apagado."},
         "drawn": {"by": "TALOS", "from": f"{POWER_DIST}/hw/mjpower-ss/r2/mjpower_ss.kicad_pcb", "licence": "Apache-2.0", "note": HEIGHTS},
         "connectors": {"P7": ["P", "N"], **{f"P{i}": ["2", "1"] for i in range(1, 7)}, "J2": ["1", "2", "3", "4"]},
         "merged": {"/VSWITCHED": "/VIN", "/VCC": "/VIN", "/SENSE": "/VIN"},
@@ -198,6 +200,7 @@ BOARDS = {
         "pins": {"P7.1": {**SUPPLY, "max_a": 45}, "P7.2": SUPPLY, "J2.2": {"name": "LED-"}},
         "names": {},
         "devices": {"U1": ("TPS2490DGSR", "hot_swap")},
+        "own_switches": [{"id": "SW1", "pins": ["J2.3", "J2.4"]}],  # in parallel with what is joined to them (`reference`, «Onboard Switch»)
         "firmware": {},
         "banks": [bank("Battery · XT90", "Batería · XT90", ways("P7", 1, 2)),
                   bank("Outputs · XT30", "Salidas · XT30", [f"P{i}.{w}" for i in (1, 3, 5) for w in (1, 2)], [f"P{i}.{w}" for i in (2, 4, 6) for w in (1, 2)]),

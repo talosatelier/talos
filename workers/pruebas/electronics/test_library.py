@@ -83,6 +83,29 @@ class Library(unittest.TestCase):
                         seen += 1
             self.assertGreater(seen, 5, ident)
 
+    def test_no_figure_is_taken_from_a_shop(self):
+        """Nor from anything else that is not the maker's: those are `assumed`, and say why."""
+        for p in library.parts().values():
+            others = {s["id"] for s in p["sources"] if s.get("kind") == "other"}
+            said = [*(f for f in p["electrical"].values() if isinstance(f, dict)), *p["pins"]]
+            with self.subTest(p["id"]):
+                self.assertEqual([x for x in said if x.get("source") in others], [])
+
+    def test_the_four_usb_ports_of_a_pi_5_share_what_they_give(self):
+        part = library.parts()["raspberry-pi-5"]
+        limit, = part["shared_limits"]
+        self.assertEqual((limit["max_a"]["value"], limit["raised"]["max_a"]["value"]), (0.6, 1.6))
+        ports = {p["id"]: p["max_a"] for p in part["pins"] if p["id"] in limit["pins"]}
+        self.assertEqual(ports, {f"USB{i}.1": None for i in range(1, 5)})
+
+    def test_the_switch_of_the_power_board_is_said(self):
+        """In parallel with the pins of the emergency stop: on, this one cuts nothing."""
+        part = library.parts()["mjpower-ss"]
+        self.assertEqual(part["own_switches"], [{"id": "SW1", "pins": ["J2.3", "J2.4"]}])
+        self.assertIn("SW1", {q["ref"] for q in part["board"]["placed"]})
+        self.assertIn("only while the small switch of the board itself is off", part["summary"]["en"])
+        self.assertIn("solo si el interruptor pequeño de la propia placa está apagado", part["summary"]["es"])
+
     def test_the_directions_of_a_connector_are_square(self):
         for p in library.parts().values():
             with self.subTest(p["id"]):

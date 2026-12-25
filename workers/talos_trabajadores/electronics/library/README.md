@@ -13,6 +13,8 @@ its `origin`, and where it comes from, in `sources`, with the day it was read.
 | the chips of those with an STM32G474 | what else each pin can be, from [STM32_open_pin_data](https://github.com/STMicroelectronics/STM32_open_pin_data) of ST | [BSD-3-Clause](licences/STM32_open_pin_data.txt) |
 | `adafruit-4754-bno085` | its solid, from [Adafruit_CAD_Parts](https://github.com/adafruit/Adafruit_CAD_Parts/tree/0be074c1c4855bdb660f1d18809d5897756d6f3c/4754%20BNO085%20STEMMA%20QT), turned into a mesh | [MIT](licences/Adafruit_CAD_Parts.txt) |
 
+The notice that the files of mjbots carry: «Copyright 2023 mjbots Robotic Systems, LLC. info@mjbots.com» (`moteus/fw/moteus_hw.cc`).
+
 Changed: `build_board.py` turns the files of a board into a JSON, and `build_models.py` a STEP into a `.glb`. Neither the KiCad files nor the STEP are here.
 
 The others are drawn by TALOS from the measures their maker publishes, or by eye where `drawn.note` says so. No file of theirs is here, nor any of the

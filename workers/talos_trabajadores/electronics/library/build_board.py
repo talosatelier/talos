@@ -279,6 +279,7 @@ def build(ident: str, folder: Path, firmware: Path | None, mcu: Path | None, lim
         "board": rounded({"outline": board.outline, "thickness_mm": float(first(first(board.pcb, "general"), "thickness")[1]), "colour": say["colour"],
                   "holes": holes, "placed": placed(board)}),
         "shapes": [], "connectors": rounded(connectors), "pins": pins, "banks": say["banks"], "devices": devices, "links": links,
+        **({"own_switches": say["own_switches"]} if "own_switches" in say else {}),
         "electrical": say["electrical"], "sources": say["sources"]}
 
 
