@@ -288,3 +288,17 @@ test('only one at a time; stopping it leaves nothing running nor half made; on c
   assert.deepEqual(await e.list(), { ...NOTHING, project: false })
   void previews
 })
+
+test('a file with the mark some editors put in front is read by the program, and by the list', async () => {
+  const { e, project } = bench('good')
+  const design = designOf({ id: 'mine', name: { en: 'Marked', es: 'Marcado' } })
+  design.components[0]!.part = 'my-board'
+  mkdirSync(join(project, 'electronics', 'parts'))
+  const part = join(project, 'electronics', 'parts', 'my-board.json')
+  writeFileSync(part, '{}')
+  writeFileSync(join(project, 'electronics', 'mine.json'), `\uFEFF${JSON.stringify(design)}`)
+  const [one] = (await e.list()).designs
+  assert.equal(one!.name?.en, 'Marked')
+  writeFileSync(part, '{ }')
+  assert.notEqual((await e.list()).designs[0]!.sha256, one!.sha256, 'and the parts it names are seen')
+})

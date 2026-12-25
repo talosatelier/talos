@@ -86,6 +86,9 @@ async function readNormal(folder: string, file: string, max: number): Promise<Bu
 
 const hashOf = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
 
+/** Some editors put a mark in front of a text: the program goes past it. */
+const jsonOf = (b: Buffer): unknown => JSON.parse(b.toString('utf8').replace(/^\uFEFF/, ''))
+
 /** It is there and it is not a folder of the project. */
 class Outside extends Error {}
 /** A folder of the project, where it really is: a link takes it to another one of the project, and to nowhere else. As the program does. */
@@ -109,7 +112,7 @@ async function fingerprint(design: Buffer, { folder, ids: parts }: Parts, read =
   if (parts.size === 0) return own
   let named: string[] = []
   try {
-    const all = objeto(JSON.parse(design.toString('utf8')))?.components
+    const all = objeto(jsonOf(design))?.components
     if (Array.isArray(all)) named = [...new Set(all.map((c) => objeto(c)?.part).filter((p) => typeof p === 'string'))].filter((p) => parts.has(p)).sort()
   } catch { /* the program is the one that says what is wrong in it */ }
   if (named.length === 0) return own
@@ -284,7 +287,7 @@ export class Electronics extends ProgramaAparte<Request, CanDo, ElectronicsData,
       const b = await within(readNormal(folder, `${id}.json`, MAX_DESIGN))
       let name: DesignEntry['name'] = null
       try {
-        if (b) name = nameIn(JSON.parse(b.toString('utf8')))
+        if (b) name = nameIn(jsonOf(b))
       } catch { /* half written, or not a design: its row says that it cannot be read */ }
       designs.push({ id, name, sha256: b && await within(fingerprint(b, parts, read)) })
     }
