@@ -1,10 +1,10 @@
 // What lights up with what is chosen, and how a line is said. With the made-up leg of electronics-design.mjs.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { batteryVolts, canBuses, voltsLabel } from '../../src/electronics/lines.ts'
+import { batteryNets, canBuses, terminated, voltsLabel, type CanBus } from '../../src/electronics/lines.ts'
 import { exists, index, related, spokenOf } from '../../src/electronics/related.ts'
 import type { Selection } from '../../src/electronics/types.ts'
-import { openedOf } from '../electronics-design.mjs'
+import { designOf, openedOf, partOf, stretchesOf, twoBusesOf, twoPorts } from '../electronics-design.mjs'
 
 const x = index(openedOf())
 const lit = (kind: Selection['kind'], id: string, of = x) => {
@@ -51,11 +51,22 @@ test('nothing, or what is not in the design, lights nothing up', () => {
 })
 
 test('the voltages, as they are written on a label', () => {
-  const battery = batteryVolts(x)
-  assert.deepEqual([...battery], [22.2])
-  assert.deepEqual([3.3, 5, 12, 1.8, 0, 22.2, null].map((v) => voltsLabel(v, battery)), ['3V3', '5V', '12V', '1V8', 'GND', 'VBAT', null])
-  // Of another battery, or if it is not known that it is one, its figure.
-  assert.equal(voltsLabel(22.2), '22V2')
+  assert.deepEqual([3.3, 5, 12, 1.8, 0, null].map((v) => voltsLabel(v)), ['3V3', '5V', '12V', '1V8', 'GND', null])
+  // Of a battery, or if it is not known that it is of one, its figure.
+  assert.deepEqual([voltsLabel(22.2, true), voltsLabel(22.2)], ['VBAT', '22V2'])
+})
+
+test('VBAT is what comes from the battery through its fuse and its board, and not what has the same voltage', () => {
+  assert.deepEqual([...batteryNets(x)].sort(), ['bat', 'motors'])
+  const same = designOf()
+  same.nets.find((n) => n.id === 'v5')!.voltage_v = 22.2
+  assert.deepEqual([...batteryNets(index(openedOf(same)))].sort(), ['bat', 'motors'], 'a regulator that gives the same as the battery')
+  // Two batteries: each its own.
+  const [battery] = designOf().components
+  const two = designOf()
+  two.components.push({ ...battery!, id: 'second' })
+  two.nets.push({ id: 'bat2', name: 'BAT2', function: 'power', voltage_v: 12, pins: ['second:XT60.1'] })
+  assert.deepEqual([...batteryNets(index(openedOf(two)))].sort(), ['bat', 'bat2', 'motors'])
 })
 
 test('a CAN bus, from one end to the other, with its 120 Ω; with branches it has no ends', () => {
@@ -69,6 +80,50 @@ test('a CAN bus, from one end to the other, with its 120 Ω; with branches it ha
   const [star] = canBuses(index(openedOf({ wires: branch.concat({ ...wires.find((w) => w.id === 'bus_3_h')!, id: 'extra', from: 'can:J1.1', to: 'knee:CAN1.1' }) })))
   assert.equal(star!.chain, false)
   assert.equal(star!.along.length, 4)
+})
+
+const shown = (all: CanBus[]) => all.map((b) => {
+  const along = b.along.map((n) => `${n.component.id}${n.terminated ? '(120)' : ''}`)
+  const turned = along[0]!.startsWith('can') ? b.stretches : b.stretches.toReversed()
+  return { nets: b.nets, chain: b.chain, along: along[0]!.startsWith('can') ? along : along.reverse(), stretches: turned.map((s) => [s.high, s.low]) }
+})
+
+test('two buses on a board with two ports: each one with the CAN_L of its own connector', () => {
+  assert.deepEqual(shown(canBuses(index(openedOf(twoBusesOf(), {}, { 'two-ports': twoPorts() })))), [
+    { nets: ['can_h', 'can_l'], chain: true, along: ['can(120)', 'hip'], stretches: [['can_h', 'can_l']] },
+    { nets: ['can2_h', 'can2_l'], chain: true, along: ['can(120)', 'knee', 'end(120)'], stretches: [['can2_h', 'can2_l'], ['can2_h', 'can2_l']] },
+  ])
+})
+
+test('one bus written with a line for each stretch is one bus, and each stretch knows its two lines', () => {
+  assert.deepEqual(shown(canBuses(index(openedOf(stretchesOf())))), [{
+    nets: ['can_h1', 'can_h2', 'can_h3', 'can_l1', 'can_l2', 'can_l3'], chain: true, along: ['can(120)', 'hip', 'knee', 'end(120)'], stretches: [['can_h1', 'can_l1'], ['can_h2', 'can_l2'], ['can_h3', 'can_l3']],
+  }])
+})
+
+test('two CAN in one connector: the first CAN_H with the first CAN_L, and the second with the second', () => {
+  const p = twoPorts()
+  const moved = new Map([['J3.1', 'J1.4'], ['J3.2', 'J1.5'], ['J3.3', 'J1.6']])
+  const one = { ...p, connectors: p.connectors.filter((c) => c.id !== 'J3').map((c) => (c.id === 'J1' ? { ...c, ways: 6 } : c)), pins: p.pins.map((q) => ({ ...q, id: moved.get(q.id) ?? q.id })), banks: [] }
+  const d = twoBusesOf()
+  const swap = (at: string) => `can:${moved.get(at.replace('can:', '')) ?? at.replace('can:', '')}`
+  for (const n of d.nets) n.pins = n.pins.map((q) => (q.startsWith('can:') ? swap(q) : q))
+  for (const w of d.wires) if (w.from.startsWith('can:')) w.from = swap(w.from)
+  assert.deepEqual(canBuses(index(openedOf(d, {}, { 'two-ports': one }))).map((b) => b.nets), [['can_h', 'can_l'], ['can2_h', 'can2_l']])
+})
+
+test('a termination that the design does not say is neither on nor off', () => {
+  const of = (settings: Record<string, number | boolean | string>, has: 'selectable' | 'fixed' | 'none' | null = 'selectable') => {
+    const d = designOf()
+    d.components.find((c) => c.id === 'can')!.settings = settings
+    const p = partOf('mjcanfd-usb-1x')
+    const y = index(openedOf(d, {}, { [p.id]: { ...p, electrical: { ...p.electrical, can_termination: has } } }))
+    return [terminated(y, y.components.get('can')!), canBuses(y)[0]!.along.find((n) => n.component.id === 'can')!.terminated]
+  }
+  assert.deepEqual([of({ can_termination: true }), of({ can_termination: false }), of({})], [[true, true], [false, false], [null, null]])
+  assert.deepEqual([of({}, 'fixed'), of({}, 'none'), of({}, null)], [[true, true], [false, false], [null, null]])
+  // What is on no CAN bus has nothing to say of it.
+  assert.equal(terminated(x, x.components.get('battery')!), false)
 })
 
 test('what a finding speaks of: its wires with their ends, and of a board the board alone', () => {

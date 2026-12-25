@@ -24,8 +24,8 @@ export function selectionName(x: Indexed, s: Selection): string {
   return s.kind === 'net' ? x.nets.get(s.id)?.name ?? s.id : s.id
 }
 /** For a layer: what is written on the labels, and the figure if that is another thing. */
-export function voltageName(v: number | null, battery: ReadonlySet<number>): string {
-  const label = voltsLabel(v, battery)
+export function voltageName(v: number | null, ofBattery: boolean): string {
+  const label = voltsLabel(v, ofBattery)
   return label === null ? t('electronics.layers.unknown') : label === 'VBAT' ? `VBAT · ${t('electronics.unit.v', { n: numero(v!) })}` : label
 }
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'r
 import { IconInfo, IconoAviso } from '../componentes/iconos.tsx'
 import { t } from '../idioma/idioma.ts'
 import { Card, Swatch } from './Card.tsx'
-import { batteryVolts } from './lines.ts'
+import { batteryNets } from './lines.ts'
 import { functionName, say, selectionName, voltageName } from './names.ts'
 import { partOf } from './related.ts'
 import { GHOST, type Electronics, type ElectronicsState } from './store.ts'
@@ -101,7 +101,9 @@ function Layers({ store, state }: { store: Electronics; state: ElectronicsState 
     const count = <T,>(of: (net: string) => T) => { const n = new Map<T, number>(); for (const w of nets) n.set(of(w.id), 0); for (const w of wires) n.set(of(w.net), (n.get(of(w.net)) ?? 0) + 1); return n }
     const fn = count((id) => x.nets.get(id)!.function)
     const v = count((id) => x.nets.get(id)!.voltage_v)
-    return { functions: FUNCTIONS.flatMap((f) => (fn.has(f) ? [[f, fn.get(f)!] as const] : [])), voltages: [...v].sort((a, b) => (a[0] ?? 1e9) - (b[0] ?? 1e9)), battery: batteryVolts(x) }
+    // «VBAT» only if all that has that voltage comes from a battery.
+    const ofBattery = batteryNets(x)
+    return { functions: FUNCTIONS.flatMap((f) => (fn.has(f) ? [[f, fn.get(f)!] as const] : [])), voltages: [...v].sort((a, b) => (a[0] ?? 1e9) - (b[0] ?? 1e9)), battery: new Set([...v.keys()].filter((volts) => nets.every((n) => n.voltage_v !== volts || ofBattery.has(n.id)))) }
   }, [x])
   const some = hidden.functions.size + hidden.voltages.size > 0
   const wires = (n: number) => <span className="electronics-layer__n" title={t('electronics.layers.wires', { n })}>{n}</span>
@@ -115,7 +117,7 @@ function Layers({ store, state }: { store: Electronics; state: ElectronicsState 
         {functions.map(([f, n]) => <button key={f} type="button" className="electronics-layer" aria-pressed={!hidden.functions.has(f)} onClick={() => store.toggle({ fn: f })} data-hace="electronics-layer" data-layer={f}><Swatch fn={f} />{functionName(f)}{wires(n)}</button>)}
       </div>
       <div className="electronics-layers electronics-layers--volts" role="group" aria-label={t('electronics.layers.voltages')}>
-        {voltages.map(([v, n]) => <button key={String(v)} type="button" className="electronics-layer mono" aria-pressed={!hidden.voltages.has(v)} onClick={() => store.toggle({ volts: v })} data-hace="electronics-volts" data-layer={String(v)}>{voltageName(v, battery)}{wires(n)}</button>)}
+        {voltages.map(([v, n]) => <button key={String(v)} type="button" className="electronics-layer mono" aria-pressed={!hidden.voltages.has(v)} onClick={() => store.toggle({ volts: v })} data-hace="electronics-volts" data-layer={String(v)}>{voltageName(v, battery.has(v))}{wires(n)}</button>)}
       </div>
     </section>
   )

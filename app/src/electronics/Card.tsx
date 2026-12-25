@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { IconoCerrar, IconoCubo, IconoRotulo, IconSchematic } from '../componentes/iconos.tsx'
 import { lista, numero, t } from '../idioma/idioma.ts'
-import { terminated, voltsLabel, batteryVolts } from './lines.ts'
+import { terminated, voltsLabel, batteryNets } from './lines.ts'
 import { alternatesOf, componentName, FIGURES, functionName, pinName, say, voltageName, written, type FigureName } from './names.ts'
 import { splitPin } from './read.ts'
 import { linkAt, partOf, pinAt, type Indexed } from './related.ts'
@@ -69,7 +69,8 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
   const p = partOf(x, id)
   const e = p.electrical
   const nets = x.opened.design.nets.filter((n) => n.pins.some((q) => splitPin(q).component === id))
-  const battery = batteryVolts(x)
+  const battery = batteryNets(x)
+  const on = terminated(x, c)
   const settings = SETTINGS.filter((k) => c.settings[k] !== undefined)
   const setting = (k: (typeof SETTINGS)[number]): string => { const v = c.settings[k]!; return k === 'i2c_address' && typeof v === 'number' ? `0x${v.toString(16)}` : typeof v === 'number' ? numero(v) : typeof v === 'boolean' ? t(v ? 'electronics.card.setting.on' : 'electronics.card.setting.off') : v }
   return (
@@ -79,10 +80,10 @@ function OfComponent({ x, store, id }: Shared & { id: string }): ReactElement {
       <Rows>
         <Of name={t('electronics.card.part')}>{p.name}<span className="electronics-note">{t(`electronics.part.${p.kind}`)} · {p.maker}</span></Of>
         {settings.map((k) => <Of key={k} name={t(`electronics.card.setting.${k}`)}>{setting(k)}</Of>)}
-        {e.can_termination !== null && <Of name={t('electronics.card.termination')}>{t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : terminated(x, c) ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}</Of>}
+        {(e.can_termination !== null || on !== false) && <Of name={t('electronics.card.termination')}>{t(e.can_termination === 'none' ? 'electronics.card.termination.none' : e.can_termination === 'fixed' ? 'electronics.card.termination.fixed' : on === null ? 'electronics.card.termination.unsaid' : on ? 'electronics.card.termination.on' : 'electronics.card.termination.off')}</Of>}
         {FIGURES.map((f) => <FigureRow key={f} name={f} figure={e[f]} />)}
       </Rows>
-      {nets.length > 0 && <><Sub>{t('electronics.card.lines')}</Sub><div className="lista electronics-list">{nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={voltsLabel(n.voltage_v, battery)}>{n.name}</Go>)}</div></>}
+      {nets.length > 0 && <><Sub>{t('electronics.card.lines')}</Sub><div className="lista electronics-list">{nets.map((n) => <Go key={n.id} store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={voltsLabel(n.voltage_v, battery.has(n.id))}>{n.name}</Go>)}</div></>}
       <Sub>{t('electronics.card.drawn')}</Sub>
       <p className="parrafo texto-mini">
         {t('electronics.card.drawn.by', { by: p.drawn.by })}{p.drawn.from !== null && ` ${t('electronics.card.drawn.from', { from: p.drawn.from })}`}{p.drawn.licence !== null && ` ${t('electronics.card.drawn.licence', { licence: p.drawn.licence })}`}{p.drawn.note && ` ${say(p.drawn.note)}`}
@@ -130,7 +131,7 @@ function OfNet({ x, store, id }: Shared & { id: string }): ReactElement {
       <Title>{n.name}</Title>
       <Rows>
         <Of name={t('electronics.card.function')}><Swatch fn={n.function} /> {functionName(n.function)}</Of>
-        <Of name={t('electronics.card.volts')}>{n.voltage_v === null ? t('electronics.card.notKnown') : voltageName(n.voltage_v, batteryVolts(x))}</Of>
+        <Of name={t('electronics.card.volts')}>{n.voltage_v === null ? t('electronics.card.notKnown') : voltageName(n.voltage_v, batteryNets(x).has(n.id))}</Of>
       </Rows>
       <Sub>{t('electronics.card.pins')} <span className="rotulo-gris__cuenta">{n.pins.length}</span></Sub>
       <div className="lista electronics-list">{n.pins.map((p) => <Go key={p} store={store} to={{ kind: 'pin', id: p }} fn={pinAt(x, p)?.function}>{pinName(x, p)}</Go>)}</div>
@@ -154,7 +155,7 @@ function OfWire({ x, store, id }: Shared & { id: string }): ReactElement {
         <Go store={store} to={{ kind: 'net', id: n.id }} fn={n.function} meta={t('electronics.card.onLine')}>{n.name}</Go>
       </div>
       <Rows>
-        <Of name={t('electronics.card.volts')}>{n.voltage_v === null ? t('electronics.card.notKnown') : voltageName(n.voltage_v, batteryVolts(x))}</Of>
+        <Of name={t('electronics.card.volts')}>{n.voltage_v === null ? t('electronics.card.notKnown') : voltageName(n.voltage_v, batteryNets(x).has(n.id))}</Of>
         <Of name={t('electronics.card.gauge')}>{w.awg === null ? t('electronics.card.gauge.none', { d }) : t('electronics.card.gauge.awg', { awg: w.awg, d })}</Of>
         <Of name={t('electronics.card.cable')}>{cable === null ? t('electronics.card.alone') : cable.twisted ? t('electronics.card.twisted', { name: say(cable.name) }) : say(cable.name)}</Of>
         {worked && <>

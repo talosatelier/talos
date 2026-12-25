@@ -14,7 +14,7 @@ import { readOpened } from '../../src/electronics/read.ts'
 import { canBuses } from '../../src/electronics/lines.ts'
 import { index, related } from '../../src/electronics/related.ts'
 import { inside, neighbours, overview } from '../../src/electronics/scheme.ts'
-import { designOf } from '../electronics-design.mjs'
+import { designOf, stretchesOf, twoBusesOf, twoPorts } from '../electronics-design.mjs'
 import { foreignLibraries } from '../foreign-libraries.ts'
 import { troddenOn } from '../electronics-drawing.ts'
 
@@ -89,4 +89,26 @@ test('the real program: a design of the project, and one with something wrong in
   const wrong = await open({ source: 'project', id: 'bad' })
   assert.equal(wrong.fallo?.codigo, 'design_unreadable')
   assert.match(wrong.fallo!.texto, /wires\[0\]\.awg/)
+})
+
+test('the real program and the page see the same CAN buses: one written stretch by stretch, and two on a board with two ports', { skip, timeout: 240_000 }, async () => {
+  const { project, open, read } = bench('buses')
+  mkdirSync(join(project, 'electronics', 'parts'))
+  writeFileSync(join(project, 'electronics', 'parts', 'two-ports.json'), JSON.stringify(twoPorts()))
+  const look = async (id: string, design: unknown) => {
+    writeFileSync(join(project, 'electronics', `${id}.json`), JSON.stringify(design))
+    const end = await open({ source: 'project', id })
+    assert.equal(end.fallo, null, JSON.stringify(end.fallo))
+    const opened = await read()
+    // What the program says of each bus that does not have its two terminations: its lines, and which ones are on.
+    const said = opened.check.findings.filter((f) => f.code === 'can_termination').map((f) => ({ nets: f.at.filter((s) => s.kind === 'net').map((s) => s.id).sort(), on: f.at.filter((s) => s.kind === 'component').map((s) => s.id).sort() }))
+    const x = index(opened)
+    const drawn = canBuses(x).map((b) => ({ nets: b.nets.filter((n) => x.nets.get(n)!.pins.some((p) => /(CAN1|CAN_DBG1|J1|J3|P1)\.1$/.test(p))).sort(), on: b.along.filter((n) => n.terminated).map((n) => n.component.id).sort() }))
+    return { said, drawn }
+  }
+  const one = await look('stretches', stretchesOf({ id: 'stretches' }))
+  assert.deepEqual([one.said, one.drawn], [[], [{ nets: ['can_h1', 'can_h2', 'can_h3'], on: ['can', 'end'] }]])
+  const two = await look('two', twoBusesOf({ id: 'two' }))
+  assert.deepEqual(two.drawn.map((b) => b.on), [['can'], ['can', 'end']])
+  assert.deepEqual(two.said, two.drawn.filter((b) => b.on.length !== 2))
 })

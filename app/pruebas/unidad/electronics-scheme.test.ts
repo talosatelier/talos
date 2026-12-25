@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { index } from '../../src/electronics/related.ts'
 import { inside, neighbours, overview, wrap, type Scheme } from '../../src/electronics/scheme.ts'
-import { openedOf, partOf } from '../electronics-design.mjs'
+import { designOf, openedOf, partOf } from '../electronics-design.mjs'
 import { troddenOn } from '../electronics-drawing.ts'
 
 const x = index(openedOf())
@@ -97,6 +97,21 @@ test('the same design always gives the same drawing; an empty one, an empty one'
   assert.deepEqual(overview(index(openedOf()), words), overview(x, words))
   const empty = overview(index(openedOf({ components: [], nets: [], cables: [], wires: [] })), words)
   assert.deepEqual([empty.blocks, empty.lines], [[], []])
+})
+
+test('a termination that is not said is not drawn as on, nor left out as if it were off', () => {
+  const d = designOf()
+  d.components.find((c) => c.id === 'can')!.settings = {}
+  const own = index(openedOf(d))
+  for (const s of [overview(own, words), neighbours(own, 'hip', words)]) assert.deepEqual([at(s, 'can').terminated, at(s, 'hip').terminated], [null, false])
+})
+
+test('a regulator that gives what the battery gives: its label is its figure, and not VBAT', () => {
+  const d = designOf()
+  d.nets.find((n) => n.id === 'v5')!.voltage_v = 22.2
+  const s = neighbours(index(openedOf(d)), 'regulator', words)
+  const labels = new Map(at(s, 'regulator').rows.map((r) => [r.pins[0]!, r.chip!.text]))
+  assert.deepEqual([labels.get('regulator:J1.4'), labels.get('regulator:J1.1')], ['VBAT', '22V2'])
 })
 
 test('a long name goes in two lines, and what does not fit is said to be cut', () => {

@@ -128,7 +128,7 @@ function BlockDrawing({ block: b, looks, entry, lines }: { block: Block; looks: 
           {b.title.map((s, i) => <tspan key={i} x={x + 11} dy={i === 0 ? 0 : 14}>{s}</tspan>)}
         </text>
         <text className="scheme-block__sub" x={x + 11} y={y + 15 + b.title.length * 14 - 1} fontSize={SIZE.sub}>{b.sub}</text>
-        {b.terminated && <Resistor x={x + width - 50} y={y + 15 + b.title.length * 14 - 4} />}
+        {b.terminated !== false && <Resistor x={x + width - 50} y={y + 15 + b.title.length * 14 - 4} known={b.terminated !== null} />}
       </g>
       {b.place.rows.map((p) => { const q = row.get(`${p.side}:${p.key}`)!; return <RowDrawing key={`${p.side}:${p.key}`} row={q} at={p} looks={looks} hidden={hidden(q, lines, looks)} /> })}
     </g>
@@ -141,12 +141,13 @@ function hidden(q: Row, lines: readonly Line[], looks: Looks): boolean {
   return its.length > 0 && its.every(looks.hides)
 }
 
-/** 120 Ω between the two lines of a bus. */
-function Resistor({ x, y }: { x: number; y: number }): ReactElement {
+/** 120 Ω between the two lines of a bus. `known`: if not, nobody says whether they are on. */
+function Resistor({ x, y, known }: { x: number; y: number; known: boolean }): ReactElement {
   return (
-    <g className="scheme-resistor">
+    <g className="scheme-resistor" data-unsaid={!known || undefined}>
+      {!known && <title>{t('electronics.scheme.termination.unsaid')}</title>}
       <path d={`M${x} ${y}h2l1.5 -3 3 6 3 -6 3 6 1.5 -3h2`} />
-      <text x={x + 19} y={y} dominantBaseline="central" fontSize={7.5}>120 Ω</text>
+      <text x={x + 19} y={y} dominantBaseline="central" fontSize={7.5}>{known ? '120 Ω' : '120 Ω?'}</text>
     </g>
   )
 }

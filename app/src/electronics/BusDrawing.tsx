@@ -20,25 +20,32 @@ export function BusDrawing({ bus, looks, scale, focus }: { bus: CanBus; looks: L
   const colour = FUNCTION_COLOURS.can
   const { related: r, selection } = looks
   const lit = (net: string) => r === null || r.nets.has(net)
-  const name = bus.along.map((n) => (n.terminated ? t('electronics.scheme.bus.terminated', { name: say(n.component.label) }) : say(n.component.label))).join(' → ')
+  const name = bus.along.map((n) => (n.terminated === false ? say(n.component.label) : t(n.terminated ? 'electronics.scheme.bus.terminated' : 'electronics.scheme.bus.unsaid', { name: say(n.component.label) }))).join(' → ')
   const ends = [bus.along[0], bus.along.length > 1 ? bus.along.at(-1) : undefined]
-  const line = (net: string | undefined, y: number, text: string) => net !== undefined && (
-    <g className="scheme-strand" data-dim={!lit(net) || undefined} data-chosen={(selection?.kind === 'net' && selection.id === net) || undefined} data-fn="can" data-hace="electronics-bus-line" onClick={() => looks.select(selection?.kind === 'net' && selection.id === net ? null : { kind: 'net', id: net })}>
-      <title>{net}</title>
-      <path className="scheme-strand__grip" d={`M${END - 26} ${y}H${width - END + 26}`} strokeWidth={14} />
-      <path className="scheme-strand__line" d={`M${END - 26} ${y}H${width - END + 26}`} stroke={colour} strokeWidth={2.2} />
-      <text className="bus-line" x={middle(0) + NODE.width / 2 + NODE.gap / 2} y={y - 6} textAnchor="middle" fontSize={8}>{text}</text>
-    </g>
-  )
+  /** One of its two lines, a piece for each stretch with a name of its own: from the contact of a board to that of another. */
+  const line = (which: 'high' | 'low', y: number, joint: number, text: string) => bus.stretches.map((s, i) => ({ net: s[which], i })).filter(({ net, i }) => net !== null && net !== bus.stretches[i - 1]?.[which]).map(({ net, i }) => {
+    const next = bus.stretches.findIndex((s, j) => j > i && s[which] !== net)
+    const d = `M${i === 0 ? END - 26 : middle(i) + joint} ${y}H${next < 0 ? width - END + 26 : middle(next) + joint}`
+    const chosen = selection?.kind === 'net' && selection.id === net
+    return (
+      <g key={i} className="scheme-strand" data-dim={!lit(net!) || undefined} data-chosen={chosen || undefined} data-fn="can" data-hace="electronics-bus-line" data-net={net} onClick={() => looks.select(chosen ? null : { kind: 'net', id: net! })}>
+        <title>{net}</title>
+        <path className="scheme-strand__grip" d={d} strokeWidth={14} />
+        <path className="scheme-strand__line" d={d} stroke={colour} strokeWidth={2.2} />
+        <text className="bus-line" x={middle(i) + NODE.width / 2 + NODE.gap / 2} y={y - 6} textAnchor="middle" fontSize={8}>{text}</text>
+      </g>
+    )
+  })
   return (
     <Roving className="scheme" label={t('electronics.scheme.bus.label', { along: name })}>
       <svg className="drawing" width={width * scale} height={134 * scale} viewBox={`0 0 ${width} 134`}>
-        {line(bus.nets[0], HIGH, 'H')}
-        {line(bus.nets[1], LOW, 'L')}
-        {bus.chain && ends.map((n, i) => n?.terminated && (
-          <g key={i} className="bus-end" data-end={n.component.id}>
+        {line('high', HIGH, -9, 'H')}
+        {line('low', LOW, 9, 'L')}
+        {bus.chain && ends.map((n, i) => n !== undefined && n.terminated !== false && (
+          <g key={i} className="bus-end" data-end={n.component.id} data-unsaid={n.terminated === null || undefined}>
+            {n.terminated === null && <title>{t('electronics.scheme.termination.unsaid')}</title>}
             <path d={`M${i === 0 ? END - 26 : width - END + 26} ${HIGH}v3.5l-4 2 8 3.2 -8 3.2 8 3.2 -8 3.2 4 2V${LOW}`} />
-            <text x={i === 0 ? END - 36 : width - END + 36} y={(HIGH + LOW) / 2} textAnchor={i === 0 ? 'end' : 'start'} dominantBaseline="central" fontSize={9}>120 Ω</text>
+            <text x={i === 0 ? END - 36 : width - END + 36} y={(HIGH + LOW) / 2} textAnchor={i === 0 ? 'end' : 'start'} dominantBaseline="central" fontSize={9}>{n.terminated ? '120 Ω' : '120 Ω?'}</text>
           </g>
         ))}
         {bus.along.map((n, i) => {

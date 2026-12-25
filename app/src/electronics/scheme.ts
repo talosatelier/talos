@@ -2,7 +2,7 @@
 // boards, one with its neighbours, and what is inside one. Pure functions; the words come already in the language of the window.
 
 import { layout, sideTowards, type BlockIn, type EdgeIn, type PlacedBlock, type PlacedEdge, type Side } from './layout.ts'
-import { batteryVolts, terminated, voltsLabel } from './lines.ts'
+import { batteryNets, terminated, voltsLabel } from './lines.ts'
 import { splitPin } from './read.ts'
 import { deviceOf, partOf, pinAt, type Indexed } from './related.ts'
 import type { Component, Function, Link, Net, Part, Selection, Text, Wire } from './types.ts'
@@ -27,8 +27,8 @@ export interface Block {
   target: Selection | null
   /** It is the one the drawing is about. */
   main: boolean
-  /** It has the 120 Ω of the end of a CAN bus, and they are on. */
-  terminated: boolean
+  /** It has the 120 Ω of the end of a CAN bus, and they are on; null, nobody says it. */
+  terminated: boolean | null
   /** Drawn as it is in a schematic, and not as a board: a motor, a circle beside whoever drives it; a plug half way along a cable, a small piece of it. */
   symbol: Symbol | null
   rows: Row[]
@@ -64,7 +64,7 @@ export function wrap(s: string, most: number, lines = 2, wide: (s: string) => nu
 
 /** `fn`: the few letters of a function that go in a label. */
 export interface Words { say: (x: Text) => string; fn: (f: Function) => string }
-interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean; symbol?: Symbol | null; rows: Row[] }
+interface Draft { id: string; column: number; name: string; sub: string; target: Selection | null; main: boolean; terminated: boolean | null; symbol?: Symbol | null; rows: Row[] }
 
 /** Puts names, widths and places to the blocks of any of the three. */
 function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest: number): Scheme {
@@ -73,7 +73,7 @@ function draw(drafts: Draft[], edges: (EdgeIn & { strands: Strand[] })[], widest
     const long = (r: Row) => (r.strong.length + r.text.length + (r.strong && r.text ? 1 : 0)) * SIZE.row * MONO
     const most = (side: Side) => Math.max(0, ...d.rows.filter((r) => r.side === side).map(long))
     const both = most('left') + most('right') + (most('left') > 0 && most('right') > 0 ? 18 : 0) + 24
-    const width = d.symbol ? SYMBOL[d.symbol] : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated ? 50 : 0))))
+    const width = d.symbol ? SYMBOL[d.symbol] : Math.ceil(Math.min(260, Math.max(100, both, Math.min(widest, sansWidth(d.name) * SIZE.title + 24), d.sub.length * SIZE.sub * MONO + 24 + (d.terminated === false ? 0 : 50))))
     const title = d.symbol ? [d.name] : wrap(d.name, (width - 22) / SIZE.title, 2, sansWidth)
     blocks.set(d.id, {
       draft: d, title,
@@ -114,10 +114,10 @@ export function hops(x: Indexed): Hop[] {
 const strandOf = (h: Hop): Strand => ({ fn: h.net.function, net: h.net.id, wire: h.wire?.id ?? null, pins: [h.from, h.to], target: h.wire ? { kind: 'wire', id: h.wire.id } : { kind: 'net', id: h.net.id } })
 
 /** Its label: that of the line that is not the ground, if there is one. */
-function chipOf(nets: readonly Net[], battery: ReadonlySet<number>, words: Words): Row['chip'] {
+function chipOf(nets: readonly Net[], battery: ReadonlySet<string>, words: Words): Row['chip'] {
   const n = nets.find((y) => y.function !== 'ground' && y.function !== 'power') ?? nets.find((y) => y.function !== 'ground') ?? nets[0]
   if (!n) return null
-  const volts = n.function === 'power' || n.function === 'ground' || n.function === 'i2c' || n.function === 'spi' || n.function === 'uart' ? voltsLabel(n.voltage_v, battery) : null
+  const volts = n.function === 'power' || n.function === 'ground' || n.function === 'i2c' || n.function === 'spi' || n.function === 'uart' ? voltsLabel(n.voltage_v, battery.has(n.id)) : null
   // Of a bus, what it is says more than its voltage; it has room for one of the two.
   const text = n.function === 'power' || n.function === 'ground' ? volts ?? words.fn(n.function) : words.fn(n.function)
   return { text: cut(text, 6), fn: n.function }
@@ -145,7 +145,7 @@ function subOf(p: Part, c: Component): string {
 /** All the boards: a ribbon for each cable between two of them, with each of its wires. */
 export function overview(x: Indexed, words: Words): Scheme {
   const { components } = x.opened.design
-  const battery = batteryVolts(x)
+  const battery = batteryNets(x)
   const joined = hops(x).filter((h) => splitPin(h.from).component !== splitPin(h.to).component)
   const near = new Map<string, Set<string>>(components.map((c) => [c.id, new Set()]))
   for (const h of joined) {
@@ -219,7 +219,7 @@ export function overview(x: Indexed, words: Words): Scheme {
 /** One board and those it is joined to, wire by wire. */
 export function neighbours(x: Indexed, id: string, words: Words): Scheme {
   const { components } = x.opened.design
-  const battery = batteryVolts(x)
+  const battery = batteryNets(x)
   const mine = hops(x).filter((h) => (splitPin(h.from).component === id) !== (splitPin(h.to).component === id))
   const order = components.findIndex((c) => c.id === id)
   const at = COLUMN[partOf(x, id).kind]
@@ -300,17 +300,19 @@ export function inside(x: Indexed, id: string, words: Words): Scheme | null {
       })
     }
   }
-  const battery = batteryVolts(x)
+  const battery = batteryNets(x)
   for (const l of p.links.filter(isRail)) {
     // The voltage of a supply that is not made inside is the one that comes in by its pins.
-    const comes = l.level_v ?? l.pins.map((q) => x.netsOfPin.get(`${id}:${q}`)?.[0]?.voltage_v).find((v) => v !== undefined && v !== null) ?? null
+    const lines = l.pins.flatMap((q) => x.netsOfPin.get(`${id}:${q}`)?.[0] ?? [])
+    const comes = l.level_v ?? lines.find((n) => n.voltage_v !== null)?.voltage_v ?? null
+    const ofBattery = lines.some((n) => battery.has(n.id))
     for (const block of new Set(l.pins.map(home))) {
       const pins = l.pins.filter((q) => home(q) === block)
       const its = pins.map((q) => names.get(q)!)
       const c = column.get(block)!
       rows.get(block)!.push({
         key: `=${l.id}`, side: c >= 3 ? 'right' : 'left', pins: pins.map((q) => `${id}:${q}`), strong: cut(its.length > 2 ? `${its[0]!} ×${its.length}` : its.join(' '), 16), text: '',
-        chip: { text: cut(voltsLabel(comes, battery) ?? l.id.toUpperCase(), 6), fn: l.function },
+        chip: { text: cut(voltsLabel(comes, ofBattery) ?? l.id.toUpperCase(), 6), fn: l.function },
       })
     }
   }

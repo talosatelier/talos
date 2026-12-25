@@ -97,6 +97,8 @@
 .scheme-resistor path, .bus-end path { fill: none; stroke: var(--board-dim); stroke-width: 1.1; stroke-linejoin: round; }
 .scheme-resistor text { fill: var(--board-dim); }
 .bus-end path { stroke: var(--paper-ink); stroke-width: 1.4; }
+/* Nobody says whether it is on: neither drawn as it is nor left out. */
+.scheme-resistor[data-unsaid] path, .bus-end[data-unsaid] path { stroke-dasharray: 2 2; }
 .bus-end text, .bus-line { fill: var(--paper-ink); }
 .bus-line { font-weight: 700; }
 .bus-stub { fill: none; stroke-width: 1.7; }

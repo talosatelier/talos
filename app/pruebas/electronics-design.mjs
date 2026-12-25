@@ -87,6 +87,34 @@ export function openedOf(changes = {}, check = {}, own = {}) {
     mechanics: [{ id: 'shell', name: both('Shell', 'Carcasa'), file: 'shell.stl' }], models: Object.fromEntries(Object.values(parts).filter((p) => p.model !== null).map((p) => [p.id, `${p.id}.glb`])),
   }
 }
+/** The same leg, with its CAN bus written as one line for each stretch (contracts/electronics/README.md, «A chain»). */
+export function stretchesOf(changes = {}) {
+  const d = designOf(changes)
+  const wires = d.wires.map((w) => { const m = /^bus_(\d)_([hl])$/.exec(w.id); return m ? { ...w, net: `can_${m[2]}${m[1]}` } : w })
+  const nets = ['1', '2', '3'].flatMap((n) => ['h', 'l'].map((k) => ({
+    id: `can_${k}${n}`, name: `CAN_${k.toUpperCase()}${n}`, function: 'can', voltage_v: null, pins: wires.filter((w) => w.net === `can_${k}${n}`).flatMap((w) => [w.from, w.to]),
+  })))
+  return { ...d, wires, nets: [...d.nets.filter((n) => !/^can_[hl]$/.test(n.id)), ...nets] }
+}
+/** An adapter with two CAN ports, J1 and J3, that are not joined inside it: a part of a project. */
+export function twoPorts() {
+  const p = partOf('mjcanfd-usb-1x')
+  const second = (id) => id.replace(/^J1\./, 'J3.')
+  const its = p.pins.filter((q) => q.id.startsWith('J1.'))
+  return {
+    ...p, id: 'two-ports', name: 'Two ports', model: null, connectors: [...p.connectors, { ...p.connectors.find((c) => c.id === 'J1'), id: 'J3', at: [13.85, 8, 2.75] }],
+    pins: [...p.pins, ...its.map((q) => ({ ...q, id: second(q.id) }))], banks: [...p.banks, { name: both('CAN 2', 'CAN 2'), left: its.map((q) => second(q.id)), right: [], verified: true }],
+  }
+}
+/** The same leg with that adapter: the hip on the first port, the knee and the end of the bus on the second one. */
+export function twoBusesOf(changes = {}) {
+  const d = designOf(changes)
+  const moved = { bus_2_h: ['can2_h', 'can:J3.1'], bus_2_l: ['can2_l', 'can:J3.2'], bus_3_h: ['can2_h'], bus_3_l: ['can2_l'] }
+  const wires = d.wires.map((w) => (moved[w.id] ? { ...w, net: moved[w.id][0], from: moved[w.id][1] ?? w.from } : w))
+  const nets = [...d.nets, ...['H', 'L'].map((k) => ({ id: `can2_${k.toLowerCase()}`, name: `CAN2_${k}`, function: 'can', voltage_v: null, pins: [] }))]
+    .map((n) => ({ ...n, pins: [...new Set(wires.filter((w) => w.net === n.id).flatMap((w) => [w.from, w.to]))] }))
+  return { ...d, components: d.components.map((c) => (c.id === 'can' ? { ...c, part: 'two-ports' } : c)), nets, wires }
+}
 export const whatCan = (rules = 2) => ({
   version: '0.1.0', rules, examples: [{ id: 'leg', name: both('One leg', 'Una pierna'), description: both('Two motors and a computer, made up for the tests.', 'Dos motores y un ordenador, inventados para las pruebas.') }],
   parts: ['moteus-c1', 'raspberry-pi-5'].map(partOf).map(({ id, name, maker, kind }) => ({ id, name, maker, kind })),
