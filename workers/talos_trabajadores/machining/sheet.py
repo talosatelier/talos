@@ -28,6 +28,7 @@ W = {k: Text(*v) for k, v in {
     "tabforce": ("How much force the tabs hold is not worked out.", "No está calculado cuánta fuerza aguantan los puentes."),
     "blocked": ("There is no G-code", "No hay G-code"),
     "material": ("Material", "Material"), "machine": ("Machine", "Máquina"), "block": ("Block", "Bloque"), "part": ("Part", "Pieza"),
+    "plate": ("Sheet of material", "Plancha"),                      # «Sheet» alone is this paper: «what this sheet says»
     "time": ("Time", "Tiempo"), "cost": ("Cost", "Coste"), "made": ("Made", "Hecha"), "changes": ("Tool changes", "Cambios de herramienta"),
     "safety": ("Before pressing start", "Antes de darle a empezar"), "hazards": ("With this material", "Con este material"),
     "setup": ("Setup {} of {}", "Montaje {} de {}"), "above": ("Seen from above", "Desde arriba"),
@@ -272,13 +273,13 @@ class _Page:
     # ------------------------------------------------------------------------------------------------ the parts of the sheet
     def head(self) -> str:
         p, m = self.plan, self.plan["request"]["machine"]
-        first = p["setups"][0]["stock_mm"] if p["setups"] else None
+        first = p["setups"][0] if p["setups"] else None
         times = p["times"]
         turns = f"{self.n(m['rpm_min'], 0)}–{self.n(m['rpm_max'], 0)} rpm"
         machine = " · ".join(x for x in (m["name"], CONTROLLERS[m["controller"]], turns) if x)
         grams = f" · {self.n(p['part']['mass_g'], 1)} g" if p["part"]["mass_g"] else ""
         facts = [(self.w("part"), self.size(p["part"]["box_mm"]) + grams),
-                 (self.w("material"), self.t(p["material"]["name"])), (self.w("block"), self.size(first) if first else "–"),
+                 (self.w("material"), self.t(p["material"]["name"])), (self.cut_from(first), self.size(first["stock_mm"]) if first else "–"),
                  (self.w("machine"), self.t(machine)),
                  (self.w("time"), f"{duration(times['total'])} ({self.w('cut').lower()} {duration(times['cut'])})")]
         if p.get("cost"):
@@ -290,6 +291,9 @@ class _Page:
         if p["gcode"]["blocked"]:
             out += f"<div class='notice error'><b>{self.w('blocked')}.</b> {' '.join(self.t(x) for x in p['gcode']['blocked'])}</div>"
         return out + f"<p class=starting>{self.w('indicative')}<span>{self.not_cut()}</span></p><dl class=facts>{facts}</dl>"
+
+    def cut_from(self, s: dict | None) -> str:
+        return self.w("plate" if s and s["holding"] == "tabs" else "block")
 
     def not_cut(self) -> str:
         """Clamps leave tabs too, not only a sheet held by them: it is the steps that say it."""
@@ -340,7 +344,7 @@ class _Page:
     def setup(self, s: dict) -> str:
         steps = [o for o in self.plan["operations"] if o["setup"] == s["id"]]
         hold = f"{self.t(HOLDINGS[s['holding']])}" + (f", {self.w('grip').format(self.n(s['grip_mm'], 2))}" if s["grip_mm"] else "")
-        about = [f"<p><b>{self.w('block')}:</b> {self.size(s['stock_mm'])}. <b>{self.w('holding')}:</b> {hold}.</p>"]
+        about = [f"<p><b>{self.cut_from(s)}:</b> {self.size(s['stock_mm'])}. <b>{self.w('holding')}:</b> {hold}.</p>"]
         if s.get("reference"):
             about.append(f"<p><b>{self.w('reference')}:</b> {self.t(s['reference'])}</p>")
         n = self.w("setup").format(s["n"], len(self.plan["setups"]))

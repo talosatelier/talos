@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useId, useState, type ReactElement, type ReactNode } from 'react'
 import { IconoAviso, IconoDerecha } from '../componentes/iconos.tsx'
-import { numeroFijo, t } from '../idioma/idioma.ts'
+import { numero, numeroFijo, t } from '../idioma/idioma.ts'
 import { LevelMark, Notices, TouchOff } from './OperationDetail.tsx'
 import { duration, toolName } from './plan-names.ts'
-import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, tabsWayOut, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
+import { beforeCutting, beforeFile, dangers, dryRunLift, inRuns, runOrder, saidApart, sheetOf, tabsWayOut, toolChanges, toolsIn, touchOff, whyNoFiles, type Look, type Place } from './plan-rules.ts'
 import { filesHeld, outdated, pending, requestOf, say, type Machining, type MachiningState } from './store.ts'
 import type { GcodeFile, Operation, Plan, Tool } from './types.ts'
 
@@ -20,6 +20,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
   const stuck = filesHeld(state)
   const held = why === null ? stuck : null
   const said = state.said
+  const sheet = sheetOf(plan)
   const cannot = why !== null ? t(`machining.plan.exp.no.${why}`) : held !== null ? t(`machining.plan.exp.held.${held}`) : missing > 0 ? t('machining.plan.exp.missing', { n: missing }) : null
   return (
     <div className="plan-export">
@@ -77,6 +78,7 @@ export function ExportStep({ store, state, plan }: { store: Machining; state: Ma
         <h3 className="rotulo-gris">{t('machining.plan.exp.files')}<span className="rotulo-gris__cuenta">{run.length}</span></h3>
         {run.length === 0 ? <p className="plan-text texto-3">{t('machining.plan.exp.files.none')}</p> : (
           <>
+            {sheet !== null && <p className="plan-text" data-plan-sheet>{t('machining.plan.exp.sheetSize', { a: numero(sheet[0]), b: numero(sheet[1]), c: numero(sheet[2]) })}</p>}
             <p className="plan-text texto-3" data-plan-changes-by={toolChanges(plan)}>{t(`machining.plan.exp.mode.${toolChanges(plan)}`)}</p>
             <Files rows={runOrder(plan)} plan={plan} numbered />
             {alone.length > 0 && (
@@ -269,7 +271,7 @@ function BeforeFile({ change: { tool, setup }, plan, file, columns }: { change: 
       <td colSpan={columns}>
         <ol>
           <li>{t('machining.plan.exp.stopped')}</li>
-          {setup && <li>{t(first ? 'machining.plan.exp.holdFirst' : 'machining.plan.exp.hold', { n: setup.n })}</li>}
+          {setup && <li>{t(first ? (sheetOf(plan) === null ? 'machining.plan.exp.holdFirst' : 'machining.plan.exp.holdSheetFirst') : 'machining.plan.exp.hold', { n: setup.n })}</li>}
           {tool && <li>{t(first ? 'machining.plan.exp.fitFirst' : 'machining.plan.exp.fit', { n: tool.number })}</li>}
           {setup && <li>{t(touch === null ? 'machining.plan.exp.zeroAll' : 'machining.plan.exp.zeroXY', { wcs: setup.wcs })}</li>}
           {/* Loaded before touching off: the next thing is to run it in the air. */}

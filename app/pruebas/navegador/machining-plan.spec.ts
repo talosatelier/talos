@@ -707,6 +707,61 @@ test('a round part in the vise gives no files: beside why, one press cuts it fro
   }
 })
 
+for (const lang of ['es', 'en'] as const) {
+  test.describe(`what the part comes from, ${lang}`, () => {
+    test.use({ locale: lang === 'es' ? 'es-ES' : 'en-US' })
+    const says = {
+      es: { sheet: 'Sale de una plancha de 86,5 × 66 × 14 mm, sujeta con puentes.', hold: 'Sujeta la plancha como dice el montaje 1.', block: 'Sujeta el bloque como dice el montaje 1.', others: [/^Bridas/, /^Mordaza/], tabs: /^Puentes/ },
+      en: { sheet: 'It comes from a sheet of 86.5 × 66 × 14 mm, held with tabs.', hold: 'Hold the sheet as setup 1 says.', block: 'Hold the block as setup 1 says.', others: [/^Clamps/, /^Vise/], tabs: /^Tabs/ },
+    }[lang]
+    test('held with tabs, «Export» says that it is a sheet and its size, before anything of the files; held otherwise, a block', async ({ page, vigilancia }) => {
+      void vigilancia
+      await withPlan(page, 'clean', async () => {
+        const line = page.locator('[data-plan-sheet]')
+        const first = page.locator('[data-plan-before]').first()
+        const heldBy = async (name: RegExp) => {
+          await step(page, 'tools').click()
+          await page.getByRole('radio', { name }).check()
+          await step(page, 'generate').click()
+          await expect(page.locator('[data-machining-bar="outdated"]')).toBeVisible()
+          await generate(page)
+          await expect(page.locator('[data-machining-bar="outdated"]')).toHaveCount(0)
+          await step(page, 'export').click()
+          await expect(first).toBeVisible()
+        }
+        await step(page, 'export').click()
+        await expect(first).toContainText(says.block)
+        await expect(line).toHaveCount(0)
+        await heldBy(says.tabs)
+        await expect(line).toHaveText(says.sheet)
+        await expect(first).toContainText(says.hold)
+        await expect(first).not.toContainText(says.block)
+        const [title, it, order] = await Promise.all([page.locator('.plan-export__what h3').first(), line, page.locator('[data-plan-changes-by]')].map(async (x) => (await x.boundingBox())!))
+        expect(it!.y).toBeGreaterThanOrEqual(title!.y + title!.height)
+        expect(it!.y + it!.height).toBeLessThanOrEqual(order!.y)
+        for (const other of says.others) {
+          await heldBy(other)
+          await expect(line).toHaveCount(0)
+          await expect(first).toContainText(says.block)
+        }
+      }, (plan) => { plan.setups[0].stock_mm = [86.5, 66, 14] })
+    })
+  })
+}
+
+test('a sheet that gives no files is not said to be where the part comes from', async ({ page, vigilancia }) => {
+  void vigilancia
+  await withPlan(page, 'clean', async () => {
+    await step(page, 'export').click()
+    await expect(page.locator('[data-plan-no-files="blocked"]')).toBeVisible()
+    await expect(page.locator('.plan-export__what')).toContainText('Ninguno.')
+    await expect(page.locator('[data-plan-sheet]')).toHaveCount(0)
+  }, (plan) => {
+    plan.request.holding = 'tabs'
+    plan.gcode = { ...plan.gcode, blocked: [{ en: 'It does not fit.', es: 'No cabe.' }], files: [] }
+  })
+})
+
 test('cutting it from a sheet drops the values changed by hand, and says so first; with another holding put, it is not offered', async ({ page, vigilancia }) => {
   void vigilancia
   await withPlan(page, 'clean', async () => {

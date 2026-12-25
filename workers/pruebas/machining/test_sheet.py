@@ -239,6 +239,23 @@ class Page(unittest.TestCase):
                         self.assertEqual([x in box for x in said[lang]], [True, tabs is not None])
                         self.assertNotIn({"en": "LinuxCNC's own program", "es": "programa de LinuxCNC"}[lang], r.text)
 
+    def test_what_it_is_cut_from_is_a_sheet_only_when_tabs_hold_it(self):
+        """At the top and in each setup: one held from the side in the vise, once cut out, is no longer a sheet."""
+        size = "46 × 36 × 12 mm"
+        names = {"en": ("Sheet of material", "Block"), "es": ("Plancha", "Bloque")}
+        for holding, sheet in (("tabs", True), ("vise", False), ("clamps", False)):
+            p = plan()
+            p["request"]["holding"] = p["setups"][0]["holding"] = holding
+            for lang, (a, b) in names.items():
+                with self.subTest(holding, lang=lang):
+                    page = S.html(p, lang)
+                    yes, no = (a, b) if sheet else (b, a)
+                    self.assertIn(f"<dt>{yes}</dt><dd>{size}</dd>", page)
+                    self.assertIn(f"<b>{yes}:</b> {size}.", page)
+                    self.assertNotIn(f"{no}</dt>", page)
+                    self.assertNotIn(f"<b>{no}:</b> {size}.", page)
+                    self.assertIn(f"<b>{b}:</b> 46 × 36 × 11 mm.", page)
+
     def test_numbers_in_spanish_have_a_comma_and_tolerances_their_sign(self):
         page = {lang: r.text for lang, r in self.both(plan()).items()}
         self.assertIn("22 +0,021 / 0 mm", page["es"])

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { readPlan } from '../../src/machining/read.ts'
-import { axisNumber, beforeCutting, beforeFile, begins, changeInto, checksInOrder, dryRunLift, dryRuns, dryZ, FAR_MM, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, tabsWayOut, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
+import { axisNumber, beforeCutting, beforeFile, begins, changeInto, checksInOrder, dryRunLift, dryRuns, dryZ, FAR_MM, fieldOf, inRuns, judge, limitsBehind, dangers, neighbour, runOrder, runs, saidApart, sheetOf, tabsWayOut, toneOf, toolChanges, toolsIn, touchOff, whyNoFiles, zToWrite } from '../../src/machining/plan-rules.ts'
 import { limitsShown } from '../../src/machining/wizard.ts'
 import type { Overrides, Plan } from '../../src/machining/types.ts'
 import { aRequest, planOf, realSpacer } from '../machining-plan.mjs'
@@ -330,4 +330,11 @@ test('many findings of a kind are not a wall of text: the same words once, three
   })
   const { looks, more } = beforeCutting(p)
   assert.deepEqual([looks.filter((x) => x.code === 'leftover').map((x) => x.times), looks.filter((x) => x.code === 'over_power').length, looks.at(-1)!.code, more], [[3, 3, 3], 8, 'not_reached', 4])
+})
+
+test('what it is cut from is a sheet only when it is asked for with tabs: the one of the first setup', () => {
+  const held = (holding: string) => sheetOf(plan('clean', {}, (p) => { p.request.holding = holding; p.setups[0].stock_mm = [61, 61, 14] }))
+  assert.deepEqual(['tabs', 'vise', 'clamps', 'vacuum', 'fixture_plate'].map(held), [[61, 61, 14], null, null, null, null])
+  const tabs = plan('clean', {}, (p) => { p.request.holding = 'tabs' })
+  assert.equal(sheetOf({ ...tabs, setups: [] }), null)
 })
