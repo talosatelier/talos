@@ -291,6 +291,23 @@ test('the cables of a design: a column for each wire and each plug, and what is 
   assert.equal(drawCables(odd, parts).wires.length, 2)
 })
 
+// The rules measure `path_mm`: how long a wire is, how it bends and what it goes through. A slack that only the drawing had would be a lie.
+test('a wire is drawn where its path says and as long as it is: one that goes taut through the air is seen taut', () => {
+  const taut = design(false)
+  taut.wires.forEach((w, i) => { w.path_mm = [[(i - 0.5) * 2.54, 0, 0], [(i - 0.5) * 2.54, 0, 120]] })
+  for (const w of drawCables(taut, { small }).wires) near(w.length, 120, 1e-6)
+  // One that falls, lies down and rises, with a point every 3 mm.
+  const falls = design(false)
+  const line = (x: number): Vec3[] => Array.from({ length: 61 }, (_, i): Vec3 => { const u = i / 60; return [x, 40 * u + 12 * Math.sin(2 * Math.PI * u), 120 * u + 25 * Math.sin(Math.PI * u) ** 2] })
+  falls.wires.forEach((w, i) => { w.path_mm = line((i - 0.5) * 2.54) })
+  drawCables(falls, { small }).wires.forEach((w, i) => {
+    const path = falls.wires[i]!.path_mm
+    const long = path.slice(1).reduce((sum, p, j) => sum + dist(p, path[j]!), 0)
+    near(w.length / long, 1, 0.005, w.id)
+    for (const q of smoothed(path, 0.9)) assert.ok(Math.min(...path.map((p) => dist(p, q))) < 1.7, `${q} is off its path`)
+  })
+})
+
 test('a component is where the design says', () => {
   const m = frameOf({ position_mm: [1, 2, 3], rotation: [[0, -1, 0], [1, 0, 0], [0, 0, 1]] })
   assert.deepEqual(new THREE.Vector3(10, 0, 0).applyMatrix4(m).toArray(), [1, 12, 3])
