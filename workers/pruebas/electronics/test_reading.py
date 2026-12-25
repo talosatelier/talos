@@ -49,6 +49,7 @@ SHAPE = [
     (["components", 0, "position_mm", 1], "0", "components[0].position_mm[1]"), (["components", 0, "position_mm", 1], True, "components[0].position_mm[1]"),
     (["components", 0, "position_mm", 1], 1e9, "components[0].position_mm[1]"), (["components", 0, "settings"], [], "components[0].settings"),
     (["components", 0, "settings", "can_id"], 1.5, "components[0].settings.can_id"), (["components", 0, "settings", "can_id"], -1, "components[0].settings.can_id"),
+    (["components", 0, "settings", "servo_id"], 254, "components[0].settings.servo_id"), (["components", 0, "settings", "servo_id"], "1", "components[0].settings.servo_id"),
     (["components", 0, "settings", "can_termination"], "yes", "components[0].settings.can_termination"),
     (["components", 0, "settings", "max_power_w"], 0, "components[0].settings.max_power_w"), (["components", 0, "settings", "other"], None, "components[0].settings.other"),
     (["components", 0, "settings", "other"], "a" * 201, "components[0].settings.other"), (["components", 0, "settings", "other"], [1], "components[0].settings.other"),

@@ -207,6 +207,32 @@ def can_id_twice(c: Circuit):
                             *(("component", x) for x in same), *(("net", n) for n in nets))
 
 
+def _on_a_servo_bus(c: Circuit) -> list:
+    """(its lines, the components on it) of each bus of servos, whatever way its lines are written. The two lines of an RS485 are one bus."""
+    buses = {}
+    for nets in c.buses.values():
+        pins = c.pins_of(nets)
+        if {"servo", "rs485"} & {c.nets[n]["function"] for n in nets} | {"servo", "rs485"} & {x["function"] for _, x in pins}:
+            who = tuple(sorted({owner(p) for p, _ in pins}))
+            buses.setdefault(who, []).extend(nets)
+    return [(nets, who) for who, nets in buses.items()]
+
+
+@rule("error")
+def servo_id_twice(c: Circuit):
+    for nets, who in _on_a_servo_bus(c):
+        at = defaultdict(list)
+        for x in who:
+            if "servo_id" in c.components[x]["settings"]:
+                at[c.components[x]["settings"]["servo_id"]].append(x)
+        for number, same in at.items():
+            if len(same) > 1:
+                en, es = both([c.name(x) for x in same])
+                yield found(f"{en} have the same servo identifier, {number}, on the same bus: both move and both answer at once. Give each one its own.",
+                            f"{es} tienen el mismo identificador de servo, {number}, en el mismo bus: se mueven los dos y contestan a la vez. Dale a cada uno el suyo.",
+                            *(("component", x) for x in same), *(("net", n) for n in nets))
+
+
 @rule("error")
 def level_too_high(c: Circuit):
     for nets in c.buses.values():
@@ -446,6 +472,14 @@ def not_checkable(c: Circuit):
             en, es = both([c.name(x) for x in blind])
             yield found(f"{en}: its CAN identifier, or whether its termination is on, is not said.", f"{es}: no se dice su identificador CAN, o si su terminación está puesta.",
                         *(("component", x) for x in blind))
+    for _, who in _on_a_servo_bus(c):
+        servos = [x for x in who if c.part[x]["kind"] == "servo_bus" or "servo_id" in c.components[x]["settings"]]
+        blind = [x for x in servos if "servo_id" not in c.components[x]["settings"]]
+        if blind and len(servos) > 1:
+            en, es = both([c.name(x) for x in blind])
+            yield found(f"The identifier of {en} on its bus is not said: whether two have the same one has not been checked. Say it in the settings (`servo_id`).",
+                        f"No se dice el identificador de {es} en su bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`).",
+                        *(("component", x) for x in blind))
     gauges = [w["id"] for w in c.design["wires"] if w["awg"] is None or (w["awg"] not in AMPACITY and c.nets[w["net"]]["function"] == "power")]
     if gauges:
         yield found(f"The gauge of {len(gauges)} wires is not known, or not how much it takes: neither their resistance nor whether they are thick enough has been checked.",
@@ -469,7 +503,6 @@ NOT_CHECKED = [
     Text("The voltage that is lost along the wires, and what the motors give back when they brake.",
          "El voltaje que se pierde por los hilos, y lo que devuelven los motores al frenar."),
     Text("The current of the ground wires: only that of the supply ones is added up.", "La corriente de los hilos de masa: solo se suma la de los de alimentación."),
-    Text("Whether the servos on one data wire have different identifiers.", "Si los servos que comparten hilo de datos tienen identificadores distintos."),
     Text("The software: that each device is set up as the design says.", "El software: que cada aparato esté configurado como dice el diseño."),
 ]
 

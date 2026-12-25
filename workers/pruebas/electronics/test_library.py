@@ -62,6 +62,18 @@ class Library(unittest.TestCase):
                     self.assertAlmostEqual(sum(a * b for a, b in zip(c["out"], c["along"])), 0)
                     self.assertEqual(c["pitch_mm"] > 0, c["ways"] > 1)
 
+    def test_two_rows_are_full_and_no_two_ways_are_in_one_place(self):
+        two = set()
+        for p in library.parts().values():
+            for c in p["connectors"]:
+                with self.subTest(p["id"], connector=c["id"]):
+                    if c["rows"] == 2:
+                        two.add(p["id"])
+                        self.assertEqual(c["ways"] % 2, 0)
+                    self.assertNotIn("2x", c["family"])
+                    self.assertEqual(len({tuple(round(v, 3) for v in library.way_at(c, i)) for i in range(1, c["ways"] + 1)}), c["ways"])
+        self.assertEqual(two, {"raspberry-pi-5", "raspberry-pi-zero-2-w"})
+
     def test_the_parts_of_a_board_are_on_it(self):
         for p in library.parts().values():
             with self.subTest(p["id"]):

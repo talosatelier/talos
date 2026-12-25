@@ -229,6 +229,12 @@
           "minimum": 0,
           "maximum": 536870911
         },
+        "servo_id": {
+          "description": "Of a servo on its bus. 254 speaks to all.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 253
+        },
         "i2c_address": {
           "type": "integer",
           "minimum": 3,

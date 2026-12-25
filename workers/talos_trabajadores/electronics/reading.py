@@ -107,7 +107,7 @@ def shaped(**known):
 def settings(x, at):
     if not isinstance(x, dict) or len(x) > 50:
         raise wrong(at, "an object is needed", "hace falta un objeto")
-    known = {"can_id": number(0, 2**29 - 1, whole=True), "i2c_address": number(3, 119, whole=True), "can_termination": yes_no,
+    known = {"can_id": number(0, 2**29 - 1, whole=True), "servo_id": number(0, 253, whole=True), "i2c_address": number(3, 119, whole=True), "can_termination": yes_no,
              "baud": number(1, 1e8, whole=True), "max_power_w": number(0, 1e5, above=True), "max_a": number(0, 1e4, above=True)}
 
     def any_other(v, where):

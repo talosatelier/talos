@@ -37,11 +37,11 @@ class Harness(unittest.TestCase):
 
 class Ways(unittest.TestCase):
     def test_one_row(self):
-        c = {"family": "JST-GH", "ways": 3, "at": [10, 0, 2], "out": [0, 1, 0], "along": [-1, 0, 0], "pitch_mm": 1.25}
+        c = {"family": "JST-GH", "ways": 3, "rows": 1, "at": [10, 0, 2], "out": [0, 1, 0], "along": [-1, 0, 0], "pitch_mm": 1.25}
         self.assertEqual([library.way_at(c, i) for i in (1, 2, 3)], [[11.25, 0, 2], [10, 0, 2], [8.75, 0, 2]])
 
     def test_two_rows(self):
-        c = {"family": "header-2.54-2x20", "ways": 40, "at": [0, 0, 8], "out": [0, 0, 1], "along": [1, 0, 0], "pitch_mm": 2.54}
+        c = {"family": "header-2.54", "ways": 40, "rows": 2, "at": [0, 0, 8], "out": [0, 0, 1], "along": [1, 0, 0], "pitch_mm": 2.54}
         first, second, third, last = (library.way_at(c, i) for i in (1, 2, 3, 40))
         self.assertEqual((first[0], first[1]), (-9.5 * 2.54, -1.27))
         self.assertEqual((second[0], second[1]), (-9.5 * 2.54, 1.27))

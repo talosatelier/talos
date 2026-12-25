@@ -17,10 +17,10 @@ def parts() -> dict:
 
 
 def way_at(connector: dict, way: int) -> list[float]:
-    """Where a way of a connector is, in the frame of its part: they go along `along`, centred on `at`. With two rows (`…-2x20`), the odd
-    ones are in the row of the side against `out × along`."""
+    """Where a way of a connector is, in the frame of its part: they go along `along`, centred on `at`. With two `rows`, the odd ones
+    are in the row of the side against `out × along`."""
     across, n, column = [0.0] * 3, connector["ways"], way - 1
-    if "-2x" in connector["family"]:
+    if connector["rows"] == 2:
         (a, b, c), (d, e, f) = connector["out"], connector["along"]
         side = connector["pitch_mm"] * (0.5 if way % 2 == 0 else -0.5)
         across, n, column = [side * v for v in (b * f - c * e, c * d - a * f, a * e - b * d)], n // 2, (way - 1) // 2

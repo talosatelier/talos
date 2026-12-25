@@ -59,6 +59,8 @@ export interface Connector {
   /** `JST-GH`, `JST-PH`, `JST-EH`, `JST-SH`, `XT30`, `XT60`, `header-2.54`, `pads`, `screw`, `usb-c`… */
   family: string
   ways: number
+  /** With 2, the odd ways are in one row and the even ones in the other (contracts/electronics/README.md, «Frames and places»). */
+  rows: 1 | 2
   at: Vec3
   /** Towards where the plug comes out, and where way 1 to the last go. */
   out: Vec3
@@ -117,7 +119,7 @@ export interface Component {
   rotation: [Vec3, Vec3, Vec3]
   /** The part of the assembly it goes with when a joint moves, or null. */
   body: string | null
-  /** `can_id`, `i2c_address`, `can_termination` (true if it is on), `baud`. */
+  /** `can_id`, `servo_id`, `i2c_address`, `can_termination` (true if it is on), `baud`. */
   settings: Record<string, number | boolean | string>
 }
 

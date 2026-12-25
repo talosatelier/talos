@@ -811,6 +811,7 @@
         "id",
         "family",
         "ways",
+        "rows",
         "at",
         "out",
         "along",
@@ -829,6 +830,13 @@
         "ways": {
           "type": "integer",
           "minimum": 1
+        },
+        "rows": {
+          "description": "With 2, the odd ways are in one row and the even ones in the other.",
+          "enum": [
+            1,
+            2
+          ]
         },
         "at": {
           "description": "The middle of its contacts, at its mouth.",

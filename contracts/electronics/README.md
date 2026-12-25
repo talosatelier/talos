@@ -18,7 +18,7 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 1,
+{"electronics": {"version": "0.1.0", "rules": 2,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
@@ -55,12 +55,13 @@ A design is read whole before anything is used: every field has to be there, and
 - `placed.at`: the centre of the package, seen **from above, also those of the bottom side**; `rotation`, in degrees, counter-clockwise from above.
   With `rotation` 0, `size_mm[0]` goes along X. Pin 1 is where IPC-7351 puts it (level A): upper left.
 - **Where way `i` of a connector is**: `at + along · (i − (ways + 1) / 2) · pitch_mm`. `at` is the middle of the contacts at the mouth, `out` where the
-  wires come out. A family that ends in `-2x20` has two rows: way `i` is in the column `⌊(i − 1) / 2⌋` of 20, and its row half a `pitch_mm` to one
-  side or the other of `at` along `out × along`: the odd ones to the side of minus, the even ones to that of plus.
+  wires come out. With `rows` 2, `ways` is even and there are `ways / 2` columns: way `i` is in the column `c = ⌊(i − 1) / 2⌋`, at
+  `at + along · (c − (ways / 2 − 1) / 2) · pitch_mm`, and its row half a `pitch_mm` to one side or the other along `out × along`: the odd ones to the
+  side of minus, the even ones to that of plus.
 - `path_mm` of a wire goes from one contact to the other, both included.
 
-Families in use: `JST-GH`, `JST-PH`, `JST-EH`, `JST-SH`, `JST-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `header-2.54-2x20`, `pads`,
-`pads-2.54-2x20`, `screw`, `usb-c`, `usb-a`, `micro-usb`, `leads`. The page draws the body of those of JST, the XT, the headers, `usb-c` and `screw`
+Families in use: `JST-GH`, `JST-PH`, `JST-EH`, `JST-SH`, `JST-ZH`, `XT30`, `XT60`, `XT90`, `header-2.54`, `pads`,
+`screw`, `usb-c`, `usb-a`, `micro-usb`, `leads`. The page draws the body of those of JST, the XT, the headers, `usb-c` and `screw`
 of a board; the body of the others, and that of a part that is not a board, is in its `shapes`. The XT60 of a battery is on the end of its
 cable. A USB connector counts as four ways: VBUS, D−, D+ and GND.
 
@@ -81,6 +82,8 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   it **breaks**, in direct current; of the others, what it takes. `max_power_w` and `max_a` in the `settings` of a component go first: what it has been told to take.
 - **`needed`**: the part does not work without that pin; any other one joined to it inside will do.
 - **I2C**: `pullup_ohm`, those the board has. A part with `addresses: []` is the one that asks (a computer), and has none.
+- **`servo_id`** in the `settings` of a component: its identifier on a `servo` or `rs485` bus, from 0 to 253. That of a DYNAMIXEL goes up to 252 and leaves the
+  factory as 1 ([ROBOTIS](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/)): of servos that share a bus and do not say it, `not_checkable` does.
 - **`voltage_v`** of a line is what its author says. It is only used if what feeds the line does not say it.
 
 | Rule | What it finds |
@@ -92,6 +95,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `spi_cs_shared`, `spi_no_cs` | two with the same chip select; one that nobody can choose |
 | `can_termination` | not two terminations of 120 Ω, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning` |
 | `can_id_twice` | two with the same identifier |
+| `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
 | `level_too_high` | a signal with more voltage than a pin takes |
 | `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it |

@@ -192,7 +192,7 @@ def connector(board: Board, ref: str, ways: list) -> dict:
     n = len(ways)
     if family == "usb-c":                                           # its 24 contacts, as the four lines they are
         long, at = n - 1.0, (*board.turned(ref, (0.0, mouth)), high)
-    return {"id": ref, "family": family, "ways": n, "at": at, "out": out, "along": (*along, 0.0), "pitch_mm": long / (n - 1) if n > 1 else 0.0}
+    return {"id": ref, "family": family, "ways": n, "rows": 1, "at": at, "out": out, "along": (*along, 0.0), "pitch_mm": long / (n - 1) if n > 1 else 0.0}
 
 
 def alternates(file: Path) -> dict:

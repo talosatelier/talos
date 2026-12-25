@@ -4,6 +4,7 @@ import unittest
 from talos_trabajadores.electronics import rules
 
 from .bench import Bench
+from .test_servos import chain
 
 
 class TheExample(unittest.TestCase):
@@ -131,6 +132,39 @@ class EachRule(unittest.TestCase):
         same = {self.b.components[f"knee_{leg}"]["settings"]["can_id"] for leg in "lr"}
         self.assertEqual(len(same), 1)
         self.assertFalse(self.b.of("can_id_twice"))
+
+    def test_servo_id_twice(self):
+        """Two servos of a chain, whose data goes through the first one."""
+        self.b = chain(3)
+        for i in (1, 2, 3):
+            self.b.components[f"s{i}"]["settings"]["servo_id"] = i
+        self.assertFalse(self.b.of("servo_id_twice"))
+        self.b.components["s3"]["settings"]["servo_id"] = 1
+        found = self.breaks("servo_id_twice", "s1", "s3")
+        self.assertEqual(len(found), 1)
+        self.assertNotIn("s2", self.b.lit("servo_id_twice"))
+
+    def test_servo_id_twice_on_the_two_lines_of_an_rs485(self):
+        """It is one bus: it is said once. And a line that is not of servos does not matter."""
+        self.b = chain(2)
+        for i in (1, 2):
+            self.b.components[f"s{i}"]["settings"]["servo_id"] = 7
+        a, b = ({**p, "function": "rs485", "id": f"RS.{i}"} for i, p in enumerate([self.b.parts["xl330-m288-t"]["pins"][2]] * 2, 1))
+        self.b.parts["xl330-m288-t"]["pins"] += [a, b]
+        self.b.nets["d1"]["pins"] = self.b.nets["d2"]["pins"] = []
+        self.b.net("a", "rs485", "s1:RS.1", "s2:RS.1")
+        self.b.net("b", "rs485", "s1:RS.2", "s2:RS.2")
+        self.assertEqual(len(self.breaks("servo_id_twice", "s1", "s2", "a", "b")), 1)
+        self.b.nets["b"]["pins"] = []
+        self.b.nets["a"].update(function="gpio", pins=[])
+        self.assertFalse(self.b.of("servo_id_twice"))
+
+    def test_not_checkable_of_servos_that_do_not_say_who_they_are(self):
+        self.b = chain(2)
+        self.b.components["s1"]["settings"]["servo_id"] = 1
+        self.assertTrue(any("servo_id" in f["text"]["en"] for f in self.breaks("not_checkable", "s2", level="info")))
+        self.b.components["s2"]["settings"]["servo_id"] = 2
+        self.assertFalse(any("servo_id" in f["text"]["en"] for f in self.b.of("not_checkable")))
 
     def test_level_too_high(self):
         self.b.net("pull", "gpio", "computer:J8.11", "computer:J8.1")
