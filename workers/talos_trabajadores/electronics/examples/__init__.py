@@ -9,12 +9,14 @@ from ..reading import Text
 
 ALL = {
     "foc_biped": (Text("Biped with ten FOC motors", "Bípedo de diez motores FOC"),
-                  Text("Ten joints with a driver on each motor, two CAN-FD buses, a Raspberry Pi, an inertial sensor and an emergency stop that cuts "
-                       "the motors and leaves the computer on. It is an example: nobody has built it. The motors are not a real model, and the "
-                       "limit of 50 W on each one is ours.",
-                       "Diez articulaciones con un driver en cada motor, dos buses CAN-FD, una Raspberry Pi, un sensor inercial y una seta de "
-                       "emergencia que corta los motores y deja encendido el ordenador. Es un ejemplo: nadie lo ha construido. Los motores no son "
-                       "un modelo real, y el límite de 50 W en cada uno es nuestro.")),
+                  Text("Ten joints with a driver on each motor, two CAN-FD buses, a Raspberry Pi and an inertial sensor. The emergency stop does not cut "
+                       "the current of the motors: it tells the power board to do it, and leaves the computer on. The small switch of that board has "
+                       "to stay off, or the emergency stop does nothing. It is an example: nobody has built it. The motors are not a real model, "
+                       "and the limit of 50 W on each one is ours.",
+                       "Diez articulaciones con un driver en cada motor, dos buses CAN-FD, una Raspberry Pi y un sensor inercial. La seta de emergencia no "
+                       "corta la corriente de los motores: le dice a la placa de potencia que lo haga, y deja encendido el ordenador. El interruptor "
+                       "pequeño de esa placa tiene que quedarse apagado, o la seta no hace nada. Es un ejemplo: nadie lo ha construido. Los motores no "
+                       "son un modelo real, y el límite de 50 W en cada uno es nuestro.")),
 }
 
 
