@@ -585,11 +585,12 @@ def not_checkable(c: Circuit):
                     "Dilo en sus ajustes (`max_power_w` o `max_a`).", *(("component", x) for x in who))
     blind = {x: [n for n, pins in c.given_by(x).items() if c.takers(n) and c.part[x]["kind"] not in SOURCES
                  and all(c.pin[p]["max_a"] is None for p in pins)] for x in c.components}
-    for x, nets in blind.items():
-        if nets:
-            (en, es), names = both([c.name(x)]), c.called(nets)
-            yield found(f"How much current {en} gives on {names} is not published: whether it is enough has not been checked.",
-                        f"No está publicado cuánta corriente da {es} en {names}: no se ha comprobado si basta.", ("component", x), *(("net", n) for n in nets))
+    blind = {x: nets for x, nets in blind.items() if nets}
+    if blind:
+        en, es = some([(f"{en} on {c.called(nets)}", f"{es} en {c.called(nets)}") for x, nets in blind.items() for en, es in [both([c.name(x)])]])
+        yield found(f"How much current is given by {en} is not published: whether it is enough has not been checked.",
+                    f"No está publicado cuánta corriente da {es}: no se ha comprobado si basta.",
+                    *(("component", x) for x in blind), *(("net", n) for nets in blind.values() for n in nets))
     for x, part in c.part.items():
         if part["kind"] in CONTACTS and part["electrical"]["max_a"]["value"] is None and any(c.on.get(f"{x}:{p['id']}") for p in part["pins"]):
             en, es = both([c.name(x)])

@@ -431,6 +431,10 @@ class EachRule(unittest.TestCase):
         del self.b.components["knee_l"]["settings"]["max_power_w"]
         self.breaks("not_checkable", "knee_l", level="info")
 
+    def test_not_checkable_of_what_nobody_says_that_it_gives_is_said_once(self):
+        found, = [f for f in self.b.of("not_checkable") if "is not published" in f["text"]["en"]]
+        self.assertLessEqual({"computer", "3v3", "hip_yaw_l", "motors_l_a"}, {a["id"] for a in found["at"]})
+
     def test_not_checkable_without_wires(self):
         self.b.design["wires"], self.b.design["cables"] = [], []
         said = " ".join(f["text"]["en"] for f in self.breaks("not_checkable", level="info"))
