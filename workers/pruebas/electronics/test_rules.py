@@ -384,7 +384,8 @@ class EachRule(unittest.TestCase):
         found, = [f for f in self.b.of("too_much_current") if f["level"] == "error"]
         self.assertEqual({a["id"] for a in found["at"]}, thin)
         self.assertIn("6 hilos pueden llevar más de lo que aguantan al aire", found["text"]["es"])
-        self.assertIn("y 2 más", found["text"]["es"])
+        for alike in ("«power_yaw_l_1» y 3 más pueden llevar 5,6 A cada uno", "«power_ankle_l_1» y 1 más pueden llevar 2,8 A cada uno"):
+            self.assertIn(alike, found["text"]["es"])
 
     def test_a_gauge_between_two_of_the_table_is_that_of_the_thinner_one(self):
         for awg, used, table in ((21, 22, rules.AMPACITY), (20, 20, rules.AMPACITY), (19, 20, rules.CAUTIOUS)):
@@ -455,13 +456,51 @@ class EachRule(unittest.TestCase):
         worst = min(("stop_a", 1.0), ("imu_1", 3.0), ("imu_2", 1.5), key=lambda a: radii[a[0]]["min_radius_mm"] / a[1])[0]
         self.assertIn(f"3 hilos se doblan demasiado. El peor: «{worst}» se dobla a", found["text"]["es"])
 
+    def test_short_circuit(self):
+        """The way out of the regulator, on the ground."""
+        self.b.nets["gnd"]["pins"].append("regulator:J2.1")
+        self.breaks("short_circuit", "regulator:J2.1", "gnd")
+
+    def test_supply_on_another_line(self):
+        self.b.nets["motors_l_b"]["function"] = "control"
+        self.breaks("supply_on_another_line", "hip_pitch_l:J1.1", "motors_l_b")
+
+    def test_baud_differs(self):
+        for x, speed in (("knee_l", 1_000_000), ("ankle_l", 1_000_000), ("knee_r", 500_000)):
+            self.b.components[x]["settings"]["baud"] = speed
+        self.assertFalse(self.b.of("baud_differs"))                 # that of the right leg is on another bus
+        self.b.components["ankle_l"]["settings"]["baud"] = 500_000
+        self.breaks("baud_differs", "knee_l", "ankle_l", "can_h_l")
+
+    def test_own_switch_in_parallel(self):
+        self.b.parts["mjpower-ss"]["own_switches"] = [{"id": "SW1", "pins": ["J2.3", "J2.4"]}]
+        self.b.components["power"]["settings"]["SW1"] = False
+        self.assertFalse(self.b.of("own_switch_in_parallel"))
+        del self.b.components["power"]["settings"]["SW1"]
+        self.breaks("own_switch_in_parallel", "power", "estop", "power:J2.3", level="warning")
+        self.b.components["power"]["settings"]["SW1"] = True
+        self.breaks("own_switch_in_parallel", "power", "estop", "power:J2.3")
+
+    def test_ground_rings(self):
+        """A ground in the CAN cable, beside that of the supply."""
+        self.b.nets["gnd"]["pins"] += ["knee_l:CAN_DBG1.3", "ankle_l:CAN_DBG1.3"]
+        before = len(self.b.lit("ground_rings"))
+        self.b.design["wires"].append({**self.b.wire("can_ankle_l_1"), "id": "can_ankle_l_3", "net": "gnd", "from": "knee_l:CAN_DBG1.3", "to": "ankle_l:CAN_DBG1.3"})
+        self.breaks("ground_rings", "can_ankle_l_3", "power_ankle_l_2", level="info")
+        self.assertGreater(len(self.b.lit("ground_rings")), before)
+
+    def test_wire_off_its_contact(self):
+        self.assertFalse(self.b.of("wire_off_its_contact"))
+        self.b.wire("imu_1")["path_mm"] = [[x + 9, y, z] for x, y, z in self.b.wire("imu_1")["path_mm"]]
+        self.breaks("wire_off_its_contact", "imu_1", level="warning")
+
     def test_not_checkable(self):
         del self.b.components["knee_l"]["settings"]["max_power_w"]
         self.breaks("not_checkable", "knee_l", level="info")
 
     def test_not_checkable_of_what_nobody_says_that_it_gives_is_said_once(self):
-        found, = [f for f in self.b.of("not_checkable") if "is not published" in f["text"]["en"]]
-        self.assertLessEqual({"computer", "3v3", "hip_yaw_l", "motors_l_a"}, {a["id"] for a in found["at"]})
+        found, = [f for f in self.b.of("not_checkable") if "gives, or lets through" in f["text"]["en"]]
+        self.assertLessEqual({"computer", "hip_yaw_l"}, {a["id"] for a in found["at"]})
 
     def test_not_checkable_without_wires(self):
         self.b.design["wires"], self.b.design["cables"] = [], []

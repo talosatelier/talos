@@ -147,6 +147,8 @@
               "code": {
                 "enum": [
                   "no_common_ground",
+                  "short_circuit",
+                  "supply_on_another_line",
                   "output_against_output",
                   "bus_lines_crossed",
                   "uart_not_crossed",
@@ -157,6 +159,7 @@
                   "can_termination",
                   "can_id_twice",
                   "servo_id_twice",
+                  "baud_differs",
                   "level_too_high",
                   "supply_out_of_range",
                   "voltage_differs",
@@ -164,10 +167,13 @@
                   "supplies_in_parallel",
                   "too_much_current",
                   "breaks_too_much",
+                  "own_switch_in_parallel",
+                  "ground_rings",
                   "needed_pin_free",
                   "pin_in_two_nets",
                   "wire_off_its_net",
                   "net_not_wired",
+                  "wire_off_its_contact",
                   "bend_too_tight",
                   "not_checkable"
                 ]
@@ -217,6 +223,8 @@
           "items": {
             "enum": [
               "no_common_ground",
+              "short_circuit",
+              "supply_on_another_line",
               "output_against_output",
               "bus_lines_crossed",
               "uart_not_crossed",
@@ -227,6 +235,7 @@
               "can_termination",
               "can_id_twice",
               "servo_id_twice",
+              "baud_differs",
               "level_too_high",
               "supply_out_of_range",
               "voltage_differs",
@@ -234,10 +243,13 @@
               "supplies_in_parallel",
               "too_much_current",
               "breaks_too_much",
+              "own_switch_in_parallel",
+              "ground_rings",
               "needed_pin_free",
               "pin_in_two_nets",
               "wire_off_its_net",
               "net_not_wired",
+              "wire_off_its_contact",
               "bend_too_tight",
               "not_checkable"
             ]

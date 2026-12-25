@@ -18,7 +18,7 @@ One JSON line per thing said, exit code 0 done, 1 could not be done, 2 bad reque
 One line, without loading CadQuery (< 1 s):
 
 ```json
-{"electronics": {"version": "0.1.0", "rules": 4,
+{"electronics": {"version": "0.1.0", "rules": 5,
   "examples": [{"id": "foc_biped", "name": {"en": "", "es": ""}, "description": {"en": "", "es": ""}}],
   "parts":    [{"id": "moteus-c1", "name": "moteus-c1", "maker": "mjbots", "kind": "foc_driver"}]}}
 ```
@@ -103,6 +103,11 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 - **Pins** are `component:pin`; the pin, `connector.way` (`J2.1`) or `chip.name` (`U1.PA15`).
 - **`links`**: what is one line inside the part. Of a fuse, a switch, an emergency stop, a distribution board or a connector, what is joined **when it is closed**.
+  With `one_way`, it is a diode: the current only goes from the first of its `pins` to the others, and it does not let another supply in. On a signal, what it does is not looked at.
+- **Grounds of one part**: all those that its `links` do not leave apart are one. A part with several grounds and no `link` between any of them is taken as one, and
+  `no_common_ground` says so if something hangs on it (`warning`): it may be isolated.
+- **Supplies in series**: a battery, or the way out of an isolated converter, whose minus is on the plus of another one and on no other ground, stands on it: their
+  voltages add up, and what goes through one goes through the other. A supply under the ground, such as one of -12 V, has its plus on it, and says so in the `voltage_v` of the line of its minus.
   A supply that a board measures is also on a second line, `analog`, that goes to its chip through a divider; that one joins no two pins of the part.
 - **A chain**, in which the supply or a bus gets into a part by one connector and goes on by another one, can be written as one line or as one for each
   stretch: the current, the voltage and the bus are followed through the part.
@@ -110,6 +115,12 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
   and of a contact are `passive`: the current gets in from the side where there is voltage.
 - **`electrical.max_a`**: of a battery, a regulator, a fuse, a connector or a distribution board, what it gives or lets through; of a `switch` or an `estop`, what
   it **breaks**, in direct current; of the others, what it takes. `max_power_w` and `max_a` in the `settings` of a component go first: what it has been told to take.
+  If only `typical_a` is known, it takes at least that.
+- **`max_a` of a pin**: what it gives, or what gets in by it. Of an output of a driver, the most by each phase, which is usually a peak: `max_phase_a`, in its `settings`,
+  is what it has been told to give, and goes first.
+- **`shared_limits`**: what several pins give between them all, such as the USB ports of a computer. With `raised`, the limit is another one when that setting is `true`.
+- **`efficiency`** or **`linear`** of a regulator: what gets in is worked out with it. A linear one takes as many amperes as it gives.
+- **`own_switches`**: those of the board itself, in parallel with two of its pins. In the `settings` of the component, by their `id`: `false`, open; `true`, closed.
 - **`needed`**: the part does not work without that pin; any other one joined to it inside will do.
 - **I2C**: `pullup_ohm`, those the board has. A part with `addresses: []` is the one that asks (a computer), and has none.
 - **`servo_id`** in the `settings` of a component: its identifier on a `servo` or `rs485` bus, from 0 to 253. That of a DYNAMIXEL goes up to 252 and leaves the
@@ -120,26 +131,32 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 
 | Rule | What it finds |
 |---|---|
-| `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all. The line and the ground go on through a plug, a fuse or a contact, though they have another name past it; these need no ground themselves |
-| `output_against_output` | two outputs on one line |
+| `no_common_ground` | a part that shares a line with others and not their ground: the one, or ones, out of the biggest ground there is on its lines. If there is no biggest one, all. The line and the ground go on through a plug, a fuse or a contact, though they have another name past it; these need no ground themselves. A `warning`: a ground that is lost when a contact opens, and one through a part that may be isolated |
+| `short_circuit` | what gives voltage and a ground on one line; an output on a supply; a board with its plus and its minus the other way round; batteries in a ring; a diode from the plus to the ground. With every fuse and contact closed, and also past a plug |
+| `supply_on_another_line` | a part that takes its supply from a line not written as `power`: neither its voltage nor its current would be looked at. From a signal pin, only if this gives little, another voltage, or it is not known (`warning`) |
+| `output_against_output` | two outputs on one line, also two phases of one driver. The MISO of a chip with a chip select lets the line go |
 | `bus_lines_crossed` | on one line, pins with a different `role` of the same bus: `canh` and `canl`, `sda` and `scl`, `dp` and `dm`, or two of `sck`, `mosi`, `miso` and `cs`. Pins without a `role`, such as those of an RS485, are not looked at |
-| `uart_not_crossed` | a line where all listen and nobody talks |
+| `uart_not_crossed` | a line where all listen and nobody talks, or all talk and nobody listens. On a line that is not written as `uart`, a `warning` |
 | `i2c_address_twice`, `i2c_no_pullup` | two with the same address; a bus with no pull-up |
-| `spi_cs_shared`, `spi_no_cs` | two with the same chip select; one that nobody can choose |
-| `can_termination` | not two terminations of 120 Ω, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning` |
+| `spi_cs_shared`, `spi_no_cs` | two that answer on one line with the same chip select, or with it on the ground; one that nobody can choose, or with it on the supply |
+| `can_termination` | not two terminations of 120 Ω, not at the two ends, or a bus with branches (`warning`). Up to 500 mm, with one, a `warning`. With some of which it is not known whether they are on, an `info` |
 | `can_id_twice` | two with the same identifier |
+| `baud_differs` | two with another `baud` on one CAN bus or bus of servos. Not of the parts that are on several |
 | `servo_id_twice` | two servos with the same `servo_id` on one `servo` or `rs485` bus |
-| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says |
-| `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut |
+| `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning` |
+| `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut. By a pin that only says its own voltage and gets more, a `warning` |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
 | `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it |
-| `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open |
-| `too_much_current` | a branch that may ask for more than what feeds it gives, or than a wire takes; a `warning` if it is over a cautious table. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
-| `breaks_too_much` | a switch or an emergency stop that opens a line with more current than its contact breaks |
-| `needed_pin_free` | a pin its part does not work without, joined to nothing |
+| `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open, nor past a diode |
+| `too_much_current` | a branch that may ask for more than what feeds it gives, by its pin, by a group of them or by all; what gets in by a pin that does not take it; a wire, also of a phase, that carries more than it takes, or a motor; a `warning` if it is over a cautious table, or only over the most that a driver could give. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
+| `breaks_too_much` | a switch or an emergency stop that opens a line, also of ground, with more current than its contact breaks |
+| `own_switch_in_parallel` | a contact on two pins that the board joins with a switch of its own: closed, the contact opens nothing (error); if it is not said how it is, a `warning` |
+| `ground_rings` | more than one way for the ground (`info`) |
+| `needed_pin_free` | a pin its part does not work without, joined to nothing, or alone on its line |
 | `pin_in_two_nets`, `wire_off_its_net`, `net_not_wired` | what the lines say and what the wires do are not the same |
+| `wire_off_its_contact` | a wire whose path ends over 5 mm from its contact (`warning`) |
 | `bend_too_tight` | a wire that bends to less than 5 times its outside (`warning`) |
-| `not_checkable` | a figure is missing: what has not been checked for lack of it (`info`) |
+| `not_checkable` | what has not been checked for lack of a figure, one line for each datum whatever the parts it is missing of; and the figures used that are assumed, that are not of the maker, or that do not say whose they are (`info`) |
 
 They are errors where it says nothing else. **A rule without its figure never says that it is right**, and `not_checked` lists what no rule looks at: the page shows it
 always. The window never decides by a code it does not know: it goes by `level`.
@@ -150,17 +167,19 @@ four. Of one rule and `level`, 200 findings at most, and one more with what the 
 
 ### Where its figures come from
 
-- The current of a wire, in the open and on its own: the «chassis wiring» column of the table of
-  [PowerStream](https://www.powerstream.com/Wire_Size.htm), over which it is an error. The cautious one, over which it is a warning: NASA
-  [EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf), table 4A, a single wire in vacuum. In a bundle, less.
-  A gauge between two of the table, such as 21, uses the figure of the thinner one, and `not_checkable` says so.
-- The bend: 5 times the outside for a wire that does not move, of the [HELUKABEL SiFF](https://docs.rs-online.com/2dd7/A700000013423595.pdf), a silicone wire. The same sheet
-  asks for 12.5 for one that moves, and which ones move is in `not_checked`. `min_radius_mm` is that of the arc through a point of the path and those 2 outsides before and after it (ours):
-  it hardly depends on how many points the path is drawn with, and nothing reads tighter than one outside.
-- 500 mm of CAN with a single termination: what the
-  [documentation of moteus](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/docs/reference/pinouts.md) says.
-- The resistance: 1.7241·10⁻⁸ Ω·m (IACS copper at 20 °C) and the section of its gauge (ASTM B258). A stranded wire has a little more.
-- The efficiency of a regulator that says none, 85 %: ours.
+Each one with its document, its revision and its place in it. **What has none of them, or is ours, is assumed, and what is said to the person says so.**
+
+| Figure | Where it comes from |
+|---|---|
+| What a wire takes in the open, over which it is an error | **Assumed**: [PowerStream](https://www.powerstream.com/Wire_Size.htm), column «Maximum amps for chassis wiring», read on 2026-12-25. A web page, with neither revision nor standard |
+| What a cautious table gives it, over which it is a warning, alone or in a cable with others that carry current | NASA [EEE-INST-002](https://nepp.nasa.gov/docuploads/FFB52B88-36AE-4378-A05B2C084B5EE2CC/EEE-INST-002_add1.pdf) with its addendum 1 (April 2008), section W1, page 30 of 32, table 4A. Of 200 °C wire in vacuum with up to 70 °C around it; of 150 °C wire, 80 % |
+| A gauge between two of the table, such as 21 | That of the thinner one, and `not_checkable` says so |
+| The bend, 5 times the outside | [HELUKABEL SiFF](https://docs.rs-online.com/2dd7/A700000013423595.pdf), file of 17 March 2025, page 1, «Minimum bending radius»: a silicone wire that does not move. For one that moves it asks for 12.5, and which ones move is in `not_checked` |
+| How a bend is measured: `min_radius_mm` is that of the arc through a point of the path and those 2 outsides before and after it | **Assumed**, ours. It hardly depends on how many points the path is drawn with, and nothing reads tighter than one outside |
+| Two terminations of 120 Ω, and 500 mm of CAN with a single one | [Documentation of moteus](https://github.com/mjbots/moteus/blob/5d9c6693123a68a71894b2b1acdaa12868313307/docs/reference/pinouts.md), commit `5d9c669`, «CAN Termination» |
+| The resistance: 1.7241·10⁻⁸ Ω·m at 20 °C, and the section of its gauge | [NBS Handbook 100](https://nvlpubs.nist.gov/nistpubs/Legacy/hb/nbshandbook100.pdf), 21 February 1966, page 3, and section 2.2, page 6. A stranded wire has a little more |
+| The efficiency of a regulator that says none, 85 % | **Assumed**, ours. `not_checkable` gives both figures, with it and as if it were linear |
+| Up to 5 % between the voltage a line says and the one it gets; up to 5 mm between a wire and its contact; pull-ups of 2.2 to 10 kΩ | **Assumed**, ours |
 
 ## The library
 

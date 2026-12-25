@@ -4,16 +4,31 @@ from __future__ import annotations
 
 import math
 
-COPPER_OHM_M = 1.7241e-8                                            # IACS, at 20 °C; a stranded wire has a few per cent more
-# Times the outside of the wire. Of a silicone wire of one core, laid to stay still: HELUKABEL SiFF, page of the SiFF, read on 2026-12-25.
+from .library import way_at
+
+# Copper at 20 °C, 1.7241 microhm·cm: NBS Handbook 100, «Copper Wire Tables», issued on 21 February 1966, page 3. A stranded wire has 2 to 5 %
+# more. The section of a gauge, of its definition in the same document, section 2.2, page 6: No. 0000 is 0.4600 inch, and No. 36, 0.0050.
+COPPER_OHM_M = 1.7241e-8
+# Times the outside of the wire. Of a silicone wire of one core, laid to stay still: HELUKABEL, sheet of the SiFF, file of 17 March 2025, page 1,
+# «Minimum bending radius: fixed 5x Outer-Ø» (https://docs.rs-online.com/2dd7/A700000013423595.pdf). Of any other wire, assumed.
 TIGHTEST = 5.0
-OVER = 2.0                                                          # how far the bend of a wire is measured, in times its outside (ours)
+OVER = 2.0                                                          # how far the bend of a wire is measured, in times its outside: assumed, ours
 ARC = math.pi / 4
-SIFF = "https://docs.rs-online.com/2dd7/A700000013423595.pdf"
+
+
+def contact(component: dict, part: dict, pin: str) -> list | None:
+    """Where a contact of a component is, in the frame of the assembly (contracts/electronics/README.md, «Frames and places»). None if its part
+    has not got that connector, which the reader does not let through."""
+    plug, way = pin.rsplit(".", 1)
+    of = next((k for k in part["connectors"] if k["id"] == plug), None)
+    if of is None:
+        return None
+    at = way_at(of, int(way))
+    return [sum(r * a for r, a in zip(row, at)) + p for row, p in zip(component["rotation"], component["position_mm"])]
 
 
 def section_mm2(awg: float) -> float:
-    """Of the definition of the gauge (ASTM B258): 0.127 mm · 92^((36 − n) / 39)."""
+    """Of the definition of the gauge: 0.127 mm · 92^((36 − n) / 39)."""
     return math.pi / 4 * (0.127 * 92 ** ((36 - awg) / 39)) ** 2
 
 

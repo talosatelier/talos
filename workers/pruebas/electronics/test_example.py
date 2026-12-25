@@ -160,10 +160,13 @@ class Biped(unittest.TestCase):
         self.assertGreaterEqual(kinds["fuse"], 1)
 
     def test_no_error_and_the_warnings_that_are_true(self):
+        """Over what a cautious table gives: the two thick wires, alone, and in the cables those of the phases, of the hips and of the 5 V."""
         found = self.bench.check()["findings"]
         self.assertEqual([f["text"]["en"] for f in found if f["level"] == "error"], [])
         self.assertEqual({f["code"] for f in found if f["level"] == "warning"}, {"too_much_current"})
-        self.assertEqual({a["id"] for f in found if f["level"] == "warning" for a in f["at"]}, {"battery_plus", "motors_plus"})
+        self.assertEqual({a["id"] for f in found if f["level"] == "warning" for a in f["at"]},
+                         {"battery_plus", "motors_plus", "five_volts_1", *(f"power_{x}_{s}_1" for x in ("yaw", "pitch") for s in "lr"),
+                          *(w["id"] for w in self.design["wires"] if "_phases_" in w["id"])})
 
     def test_the_ground_goes_by_a_single_path(self):
         """As the maker of the drivers asks: with two, the current of the motors goes back also by the thin wires of a signal."""
