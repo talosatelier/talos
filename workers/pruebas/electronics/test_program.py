@@ -197,6 +197,15 @@ class Answers(unittest.TestCase):
         self.addCleanup(self.preview.chmod, 0o700)
         self.fails(1, "no_permission")
 
+    def test_the_folder_of_the_preview_is_a_file(self):
+        self.write(small())
+        self.preview = self.preview / "a file"
+        self.preview.write_text("mine", encoding="utf-8")
+        self.fails(1, "bad_folder")
+        self.assertEqual(self.preview.read_text(encoding="utf-8"), "mine")
+        self.preview = self.preview / "inside it"
+        self.fails(1, "bad_folder")
+
     def test_the_disk_is_full_or_it_is_our_fault(self):
         self.write(small())
         with mock.patch.object(P.shutil, "copyfile", side_effect=OSError(errno.ENOSPC, "x")):
@@ -217,8 +226,10 @@ class Answers(unittest.TestCase):
 
 class Real(unittest.TestCase):
     """The program itself, in its process."""
-    def run_it(self, *args, python=()):
+    def run_it(self, *args, python=(), first=None):
         env = {x: v for x, v in os.environ.items() if not x.startswith("TALOS_")}
+        if first:
+            env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(first), env.get("PYTHONPATH"))))
         return subprocess.Popen([sys.executable, *python, "-m", "talos_trabajadores.electronics", *map(str, args)], cwd=HERE, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 
@@ -235,6 +246,19 @@ class Real(unittest.TestCase):
         started = time.monotonic()
         self.run_it("options").communicate(timeout=60)
         self.assertLess(time.monotonic() - started, 1)              # 0.1 s here
+
+    def test_stopped_while_it_loads_a_library(self):
+        """In place of NumPy, one in which the stop always arrives in the middle, and that turns it into something missing, as the real one does."""
+        with tempfile.TemporaryDirectory() as folder:
+            for x in ("project/electronics", "preview", "first/numpy"):
+                Path(folder, x).mkdir(parents=True)
+            Path(folder, "project/electronics/mine.json").write_text(json.dumps(small()), encoding="utf-8")
+            Path(folder, "first/numpy/__init__.py").write_text(
+                "import os, signal, time\ntry:\n    os.kill(os.getpid(), signal.SIGTERM)\n    time.sleep(0.2)\nexcept BaseException:\n    raise ImportError('half loaded') from None\n",
+                encoding="utf-8")
+            p = self.run_it("make", "--project", Path(folder, "project"), "--request", json.dumps(MINE), "--preview", Path(folder, "preview"), first=Path(folder, "first"))
+            out, err = p.communicate(timeout=60)
+            self.assertEqual((p.returncode, "internal" in out), (128 + signal.SIGTERM, False), err)
 
     def test_the_example_is_opened_and_can_be_stopped(self):
         x = json.dumps({"do": "open", "design": {"source": "example", "id": "foc_biped"}})

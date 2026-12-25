@@ -146,7 +146,7 @@ Packages in use: `R0402`…`R2512`, `C0402`…`C1206`, `LED0603`, `LED1210`, `SO
 | `level_too_high` | a signal with more voltage than a pin takes, by what drives it, by what feeds it from inside its part, or by what its line says. If it only says its own level and gets more, a `warning` |
 | `supply_out_of_range` | a supply under or over what a part takes; also over what a fuse or a contact can cut. By a pin that only says its own voltage and gets more, a `warning` |
 | `voltage_differs` | a line whose `voltage_v` is not what feeds it gives |
-| `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it |
+| `no_supply` | a supply line that nothing gives voltage to. Only the first of those that hang from it. A `warning`: a part with several ways in, and none of them joined to anything |
 | `supplies_in_parallel` | two that feed the same line, also past a fuse or a plug. Not past a switch, which may be open, nor past a diode |
 | `too_much_current` | a branch that may ask for more than what feeds it gives, by its pin, by a group of them or by all; what gets in by a pin that does not take it; a wire, also of a phase, that carries more than it takes, or a motor; a `warning` if it is over a cautious table, or only over the most that a driver could give. What goes through a plug, a fuse or a servo of a chain is what hangs from it following the wires, though the line keeps its name past it; if wires are missing, `not_checkable` says so |
 | `breaks_too_much` | a switch or an emergency stop that opens a line, also of ground, with more current than its contact breaks |

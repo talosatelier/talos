@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 
 from .harness import contact, measure
@@ -98,6 +99,14 @@ def in_order(after: dict) -> list:
                     held.difference_update(together)
                     out.append(together[::-1])
     return out
+
+
+def tidy(design: dict) -> dict:
+    """The design with its things in the order of their names: what is said of it does not change with that of the file."""
+    def name(ident: str) -> list:
+        return [(0, int(x), "") if x.isdecimal() else (1, 0, x) for x in re.split(r"(\d+)", ident) if x]
+    nets = [{**n, "pins": sorted(n["pins"], key=name)} for n in design["nets"]]
+    return {**design, **{k: sorted(xs, key=lambda x: name(x["id"])) for k, xs in (("components", design["components"]), ("nets", nets), ("wires", design["wires"]))}}
 
 
 def in_rings(pairs) -> set:

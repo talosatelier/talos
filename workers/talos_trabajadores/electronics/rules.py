@@ -8,7 +8,7 @@ import re
 from collections import Counter, defaultdict
 
 from . import RULES
-from .circuit import EFFICIENCY, PASSES, Circuit, Joined, in_rings, listed, over
+from .circuit import EFFICIENCY, PASSES, Circuit, Joined, in_rings, listed, over, tidy
 from .harness import OVER, TIGHTEST, contact
 from .reading import Text
 
@@ -753,6 +753,10 @@ def supply_out_of_range(c: Circuit):
                 sure = doubt_of(c, z, "supply_min_v")
                 yield found(f"{en} gets {gets}{as_said} and needs at least {low:g} V{sure[0]}: it would go off or not start.",
                             f"A {es} le llegan {gets_es}{as_said_es} y necesita al menos {low:g} V{sure[1]}: se apagaría o no arrancaría.", ("pin", p), ("net", n["id"]))
+            elif low is None and over(0, volts[0]) and (x["level_v"] or 0) >= 0:
+                yield found(f"{en} gets {gets}{as_said}, under its own ground, and nothing says that it takes it: it would burn. Turn its supply round.",
+                            f"A {es} le llegan {gets_es}{as_said_es}, por debajo de su masa, y nada dice que lo aguante: se quemaría. Dale la vuelta a su alimentación.",
+                            ("pin", p), ("net", n["id"]))
             elif high is None and x["level_v"] and over(volts[1], x["level_v"] * (1 + CLOSE)):
                 yield found(f"{en} gets {gets}{as_said} by «{x['name']}», which is of {x['level_v']:g} V, and it does not say what it takes: it may burn. Look for it in its sheet, or give it its voltage.",
                             f"A {es} le llegan {gets_es}{as_said_es} por «{x['name']}», que es de {x['level_v']:g} V, y no dice cuánto aguanta: se puede quemar. Búscalo en su hoja, o dale su voltaje.",
@@ -795,6 +799,16 @@ def no_supply(c: Circuit):
         en, es = both([c.name(owner(p))])
         yield found(f"{en} is joined to «{n['name']}», which nothing gives voltage to.", f"{es} va a «{n['name']}», a la que nada le da voltaje.",
                     ("pin", p), ("net", n["id"]))
+    alone = []                                                      # with several ways in, none is `needed`, and `needed_pin_free` says nothing
+    for x, part in c.part.items():
+        ways = [p for p in part["pins"] if p["function"] == "power" and p["type"] in ("power_in", "bidir")] if part["kind"] not in (*PASSES, "battery") else []
+        if ways and not any(p["needed"] or f"{x}:{p['id']}" in c.on for p in ways) and any(f"{x}:{p['id']}" in c.on for p in part["pins"]):
+            alone.append(x)
+    if alone:
+        en, es = both([c.name(x) for x in alone])
+        yield found(f"Nothing in the design feeds {en}: no pin by which it could take its supply is joined to anything. If it is fed from outside, draw what feeds it.",
+                    f"Nada del diseño alimenta a {es}: ninguna patilla por la que podría tomar su alimentación va a ningún sitio. Si se alimenta desde fuera, dibuja lo que lo alimenta.",
+                    *(("component", x) for x in alone), level="warning")
 
 
 @rule("error")
@@ -1086,7 +1100,7 @@ def pin_in_two_nets(c: Circuit):
 @rule("error")
 def wire_off_its_net(c: Circuit):
     on = {(p, n["id"]) for n in c.whole.values() for p in n["pins"]}
-    off = [(w, [p for p in (w["from"], w["to"]) if (p, w["net"]) not in on]) for w in c.design["wires"]]
+    off = [(w, sorted(p for p in (w["from"], w["to"]) if (p, w["net"]) not in on)) for w in c.design["wires"]]
     off = [(w, pins) for w, pins in off if pins]
     light = [("wire", w["id"]) for w, _ in off] + [("pin", p) for _, pins in off for p in pins]
     if len(off) == 1:
@@ -1168,40 +1182,40 @@ def bend_too_tight(c: Circuit):
 
 # What a rule has lacked (`Circuit.lack`), by the datum: one line for each one, whatever the parts or the pins it is missing of. {who}, their names; {n}, how many.
 LACKS = {
-    "supply": ("What voltage {who} takes is not known, or only in part: whether what gets to it is too much, or too little, has not been checked.",
-               "No se sabe, o solo en parte, qué voltaje admite {who}: no se ha comprobado si lo que le llega es demasiado, o se queda corto."),
+    "supply": ("The voltage that {who} can take is not known, or only in part: whether that of the line is too much, or too little, has not been checked.",
+               "No se sabe, o solo en parte, el voltaje que se le puede dar a {who}: no se ha comprobado si el de la línea es demasiado, o se queda corto."),
     "battery_volts": ("The least or the most voltage of {who} is not known, and the one it is called by has been used: full, it gives more.",
                       "No se sabe el voltaje mínimo o el máximo de {who}, y se ha usado el nominal: llena, da más."),
     "max_v": ("Signal pins of which it is not known what voltage they take: {n}, of {who}. Whether what gets to them is too much has not been checked.",
               "Patillas de señal de las que no se sabe cuánto voltaje aguantan: {n}, de {who}. No se ha comprobado si lo que les llega es demasiado."),
     "level_v": ("Outputs of which it is not known what voltage they give: {n}, of {who}. Whether it is too much for what listens to them has not been checked.",
                 "Salidas de las que no se sabe qué voltaje dan: {n}, de {who}. No se ha comprobado si es demasiado para lo que las escucha."),
-    "gives": ("It is not known how much current {who} gives, or lets through: whether it is enough has not been checked.",
-              "No se sabe cuánta corriente da, o deja pasar, {who}: no se ha comprobado si basta."),
-    "breaks": ("It is not known how much current {who} breaks: whether it can cut its line has not been checked.",
-               "No se sabe cuánta corriente corta {who}: no se ha comprobado si puede cortar su línea."),
-    "takes": ("It is not known how much current {who} may take: whether the supply is enough has not been checked. Say it in the settings (`max_power_w` or `max_a`).",
-              "No se sabe cuánta corriente puede pedir {who}: no se ha comprobado si la alimentación da para tanto. Dilo en los ajustes (`max_power_w` o `max_a`)."),
-    "phase": ("It is not known how much current {who} gives by each phase: neither the wires of its motor nor the motor have been looked at. Say it in its settings (`max_phase_a`).",
-              "No se sabe cuánta corriente da por fase {who}: no se han mirado ni los hilos de su motor ni el motor. Dilo en sus ajustes (`max_phase_a`)."),
+    "gives": ("How much current can be taken from {who}, or through there, is not known: whether it is enough has not been checked.",
+              "No se sabe cuánta corriente se puede sacar de {who}, o pasar por ahí: no se ha comprobado si basta."),
+    "breaks": ("How much current can be cut with {who} is not known: whether it is enough for that line has not been checked.",
+               "No se sabe cuánta corriente se puede cortar con {who}: no se ha comprobado si basta para esa línea."),
+    "takes": ("The most current of {who} is not known: whether the supply is enough has not been checked. Say it in the settings (`max_power_w` or `max_a`).",
+              "No se sabe la corriente máxima de {who}: no se ha comprobado si la alimentación da para tanto. Dilo en los ajustes (`max_power_w` o `max_a`)."),
+    "phase": ("The most current by each phase of {who} is not known: neither the wires of the motor nor the motor have been looked at. Say it in the settings (`max_phase_a`).",
+              "No se sabe la corriente máxima por fase de {who}: no se han mirado ni los hilos del motor ni el motor. Dilo en los ajustes (`max_phase_a`)."),
     "pullup": ("The voltage of {who} is that of its pull-ups, and it is not known: whether it is too much for what is on it has not been checked. Look at what supply they go to.",
                "El voltaje de {who} es el de sus resistencias de pull-up, y no se sabe: no se ha comprobado si es demasiado para lo que hay en ella. Mira a qué alimentación van."),
-    "i2c_address": ("It is not known what address {who} has on its I2C bus: whether two have the same one has not been checked.",
-                    "No se sabe qué dirección tiene {who} en su bus I2C: no se ha comprobado si hay dos con la misma."),
+    "i2c_address": ("The address of {who} on the I2C bus is not known: whether two have the same one has not been checked.",
+                    "No se sabe la dirección de {who} en el bus I2C: no se ha comprobado si hay dos con la misma."),
     "can_id": ("The CAN identifier of {who} is not said: whether two have the same one has not been checked. Say it in the settings (`can_id`).",
                "No se dice el identificador CAN de {who}: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`can_id`)."),
-    "servo_id": ("The identifier of {who} on its bus is not said: whether two have the same one has not been checked. Say it in the settings (`servo_id`).",
-                 "No se dice el identificador de {who} en su bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`)."),
+    "servo_id": ("The identifier of {who} on the bus is not said: whether two have the same one has not been checked. Say it in the settings (`servo_id`).",
+                 "No se dice el identificador de {who} en el bus: no se ha comprobado si hay dos con el mismo. Dilo en los ajustes (`servo_id`)."),
 }
 FIGURES = {"supply_min_v": ("its least voltage", "su voltaje mínimo"), "supply_max_v": ("its most voltage", "su voltaje máximo"), "max_a": ("its current", "su corriente"),
            "typical_a": ("what it takes as a rule", "lo que pide normalmente"), "efficiency": ("its efficiency", "su rendimiento")}
 LEANT_ON = {
-    "assumed": ("The rules have used {n} figures that are assumed, and that nobody has published or measured. What they say, or do not say, is worth as much as those are: {what}.",
-                "Las reglas han usado {n} cifras supuestas, que nadie ha publicado ni medido. Lo que dicen, o callan, vale lo que valgan ellas: {what}."),
-    "other": ("The rules have used {n} figures whose document is not of the maker, and they are taken as assumed: {what}.",
-              "Las reglas han usado {n} cifras cuyo documento no es del fabricante, y se toman como supuestas: {what}."),
-    "unsaid": ("The rules have used {n} figures whose source does not say whether it is of the maker (`kind`, in its `sources`): {what}.",
-               "Las reglas han usado {n} cifras cuya fuente no dice si es del fabricante (`kind`, en sus `sources`): {what}."),
+    "assumed": ("Figures the rules have used that are assumed, and that nobody has published or measured: {n}. What they say, or do not say, is worth as much as those are: {what}.",
+                "Cifras supuestas que han usado las reglas, y que nadie ha publicado ni medido: {n}. Lo que dicen, o callan, vale lo que valgan ellas: {what}."),
+    "other": ("Figures the rules have used whose document is not of the maker, and that are taken as assumed: {n}. {what}.",
+              "Cifras que han usado las reglas cuyo documento no es del fabricante, y que se toman como supuestas: {n}. {what}."),
+    "unsaid": ("Figures the rules have used whose source does not say whether it is of the maker (`kind`, in its `sources`): {n}. {what}.",
+               "Cifras que han usado las reglas cuya fuente no dice si es del fabricante (`kind`, en sus `sources`): {n}. {what}."),
 }
 
 
@@ -1310,7 +1324,7 @@ NOT_CHECKED = [
 
 
 def check(design: dict, parts: dict) -> dict:
-    c, findings = Circuit(design, parts), []
+    c, findings = Circuit(tidy(design), parts), []
     for code, level, look in ALL:
         said = defaultdict(dict)
         for f in look(c):                                           # the same thing of two stretches of a line is said once

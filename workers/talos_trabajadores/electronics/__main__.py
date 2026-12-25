@@ -20,6 +20,7 @@ FOLDER, PARTS = "electronics", "electronics/parts"
 SAID = {k: Text(*v) for k, v in {                                   # those of `comun`, which only speak English
     "no_permission": ("The folder of the preview cannot be written.", "No se puede escribir en la carpeta de la vista previa."),
     "no_space": ("The disk is full.", "No queda sitio en el disco."),
+    "bad_folder": ("The folder of the preview is not a folder.", "La carpeta de la vista previa no es una carpeta."),
     "internal": ("TALOS has failed. The detail is in the log.", "TALOS ha fallado. El detalle está en el registro."),
 }.items()}
 
@@ -95,6 +96,8 @@ def do(project: str, text: str, preview: str | None) -> dict:
                 import cadquery  # noqa: F401
             mechanics = examples.mechanics(ident, folder)
         D.decir({"phase": "checking"})
+        with D.sin_parar():                                         # the same with what measures the wires
+            import numpy  # noqa: F401
         check = rules.check(design, parts)
         D.decir({"phase": "saving"})
         models = {}
@@ -111,7 +114,8 @@ def do(project: str, text: str, preview: str | None) -> dict:
 
 def _disk(e: OSError) -> tuple[str, str]:
     import errno
-    code = "no_space" if e.errno in (errno.ENOSPC, errno.EDQUOT) else "no_permission" if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS) else None
+    code = "no_space" if e.errno in (errno.ENOSPC, errno.EDQUOT) else "no_permission" if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS) else \
+        "bad_folder" if e.errno in (errno.EEXIST, errno.ENOTDIR) else None
     if code is None:
         raise e
     return code, SAID[code]["en"]

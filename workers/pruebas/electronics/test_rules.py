@@ -384,7 +384,7 @@ class EachRule(unittest.TestCase):
         found, = [f for f in self.b.of("too_much_current") if f["level"] == "error"]
         self.assertEqual({a["id"] for a in found["at"]}, thin)
         self.assertIn("6 hilos pueden llevar más de lo que aguantan al aire", found["text"]["es"])
-        for alike in ("«power_yaw_l_1» y 3 más pueden llevar 5,6 A cada uno", "«power_ankle_l_1» y 1 más pueden llevar 2,8 A cada uno"):
+        for alike in ("«power_pitch_l_1» y 3 más pueden llevar 5,6 A cada uno", "«power_ankle_l_1» y 1 más pueden llevar 2,8 A cada uno"):
             self.assertIn(alike, found["text"]["es"])
 
     def test_a_gauge_between_two_of_the_table_is_that_of_the_thinner_one(self):
@@ -499,7 +499,7 @@ class EachRule(unittest.TestCase):
         self.breaks("not_checkable", "knee_l", level="info")
 
     def test_not_checkable_of_what_nobody_says_that_it_gives_is_said_once(self):
-        found, = [f for f in self.b.of("not_checkable") if "gives, or lets through" in f["text"]["en"]]
+        found, = [f for f in self.b.of("not_checkable") if "can be taken from" in f["text"]["en"]]
         self.assertLessEqual({"computer", "hip_yaw_l"}, {a["id"] for a in found["at"]})
 
     def test_not_checkable_without_wires(self):
