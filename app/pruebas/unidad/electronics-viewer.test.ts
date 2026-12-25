@@ -192,13 +192,13 @@ test('what is under the pointer is told, and that it is not there any more, also
 
 test('a wire is framed where it is when all is taken apart', async () => {
   const mesh = { posiciones: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0]) } as Body['mesh']
-  const o = opened([part('one')], [{ ...component('a', 'one'), body: 'low' }, { ...component('b', 'one', 100), body: 'high' }], [wire('w')])
+  const o = opened([part('one')], [component('a', 'one'), { ...component('b', 'one', 100), body: 'high' }], [wire('w')])
   await show(o, async (v) => {
     await v.mechanics([{ id: 'low', mesh, placement: null }, { id: 'high', mesh: { posiciones: mesh.posiciones.map((p, i) => p + (i % 3 === 0 ? 400 : 0)) } as Body['mesh'], placement: null }])
     v.explode(1)
     const { drawn } = inside(v)
-    assert.ok(drawn.get('b')!.apart.x > 100, 'its two ends go to different places')
     const middle = (['a', 'b'] as const).reduce((m, id) => m.add(new THREE.Vector3(0, 0, id === 'a' ? 2 : 100).add(drawn.get(id)!.apart)), new THREE.Vector3()).divideScalar(2)
+    assert.ok(middle.distanceTo(new THREE.Vector3(0, 0, 51)) > 30, `it is not where it was: ${middle.toArray()}`)
     for (const what of [{ kind: 'wire', id: 'w' }, { kind: 'net', id: 'n' }] as const) {
       v.fit(what)
       assert.ok(looksAt(v).distanceTo(middle) < 1, `${what.kind}: ${looksAt(v).toArray()} and not ${middle.toArray()}`)

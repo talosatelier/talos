@@ -12,6 +12,7 @@ import { approximate, drawPlug, drawSocket, gripOf, groundOf, unkeyed, unshaped 
 import { drawPackage } from '../../src/electronics/three/packages.ts'
 import { cableNumbers, cablePaint, cableShadow, Shared } from '../../src/electronics/three/paint.ts'
 import { mouthOf, wayAt } from '../../src/electronics/three/places.ts'
+import { readModel } from '../../src/electronics/three/model.ts'
 import { Solid } from '../../src/electronics/three/solid.ts'
 import { canWrite, textStrokes } from '../../src/electronics/three/strokes.ts'
 import type { Connector, Design, Part, Placed, Vec2, Vec3 } from '../../src/electronics/types.ts'
@@ -347,4 +348,21 @@ test('a connector without a body in the drawing nor in its part is said, and als
     assert.deepEqual(part.connectors.filter((c) => unshaped(c, part) || unkeyed(part, c)).map((c) => c.id), [], id)
   }
   assert.deepEqual(['screw', 'usb-a', 'usb-c', 'XT60', 'XT30', 'JST-PH'].filter((family) => approximate(xt({ family }))), ['screw', 'usb-a', 'XT60'])
+})
+
+test('the pieces of a .glb are each in its place, with the colour of their material', async () => {
+  // A triangle, 3 to one side in a node that is 10 up.
+  const bin = Buffer.from(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
+  const json = Buffer.from(JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ translation: [0, 0, 10], children: [1] }, { mesh: 0, translation: [3, 0, 0] }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }], materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1], metallicFactor: 0 } }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }], bufferViews: [{ buffer: 0, byteLength: 36 }], buffers: [{ byteLength: 36 }],
+  }))
+  const text = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, ' ')])
+  const words = (...n: number[]): Buffer => Buffer.from(new Uint32Array(n).buffer)
+  const glb = Buffer.concat([words(0x46546c67, 2, 28 + text.length + bin.length, text.length, 0x4e4f534a), text, words(bin.length, 0x004e4942), bin])
+  const s = new Solid()
+  ;(await readModel(new Uint8Array(glb).buffer))(s)
+  assert.deepEqual(Array.from({ length: s.vertices }, (_, v) => at(s, v).map((x) => Math.round(x * 1e4) / 1e4)), [[3, 0, 10], [4, 0, 10], [3, 1, 10]])
+  near(middleOf(s, '#ff0000')[2], 10)
 })
