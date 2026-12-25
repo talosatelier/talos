@@ -4,7 +4,11 @@ import copy
 import dataclasses
 import math
 import random
+import subprocess
+import sys
+import tracemalloc
 import unittest
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -50,6 +54,20 @@ def drops(path, degrees=3.1) -> list:
     down = a[:, 2] - b[:, 2] > math.tan(math.radians(degrees)) * np.hypot(*(b - a)[:, :2].T) + 1e-3
     been = [np.hypot(*(b[:k, :2] - b[k, :2]).T) < 0.01 for k in range(len(b))]
     return [(*b[k, :2], a[k, 2], b[k, 2]) for k in np.flatnonzero(down & ~rapid) if not (b[:k, 2][been[k]] < b[k, 2] + 1e-6).any()]
+
+
+# MB that a finishing pass over a cone drawn with many triangles gets to, over what there was; in a process of its own, where nothing is free
+FINE = """
+import re
+from pathlib import Path
+from pruebas.machining.test_toolpath import B6, Manifold, box, generate, operation, setup
+part = box(0, 0, -8, 16, 16, -4) + Manifold.cylinder(4.5, 6, 3, 1500).translate((8, 8, -4.5))
+mb = lambda name: int(re.search(name + r":\\s+(\\d+)", Path("/proc/self/status").read_text())[1]) >> 10
+before = mb("VmRSS")
+Path("/proc/self/clear_refs").write_text("5")
+path = generate(operation("surface_finish", B6, 0, -4, ae_mm=0.6), setup((16, 16, 8)), B6, part)
+print(len(path.moves), mb("VmHWM") - before)
+"""
 
 
 class Job:
@@ -341,6 +359,16 @@ class Surfaces(Case):
         self.nothing_left(job)
         self.assertAlmostEqual(job.over(), 0, delta=40 * 9.4 * 0.012)                  # scallops of ae²/8r, and the 0.004 it stays over
 
+    @unittest.skipUnless(Path("/proc/self/clear_refs").exists(), "only Linux says how much memory it got to")
+    def test_a_finely_drawn_face_does_not_take_the_memory(self):
+        """A cone of 1500 slivers, as OCCT draws a loft from a rectangle to a circle: the loose bits of where the ball rests on it, grown
+        all at once, took 579 MB; those of a real loft, more than 4 GB."""
+        said = subprocess.run([sys.executable, "-c", FINE], capture_output=True, text=True, cwd=Path(__file__).parents[2], timeout=300)
+        self.assertEqual(said.returncode, 0, said.stderr)
+        moves, grown = map(int, said.stdout.split())
+        self.assertGreater(moves, 500)
+        self.assertLess(grown, 200)
+
     def test_it_goes_straight_down_no_more_than_it_may(self):
         """Beside a bevel, where between two points of its own grid there is more material than at them."""
         for bevel, step, d in ((1.0, 0.3, 4.0), (1.0, 0.3, 6.0), (1.5, 0.3, 6.0)):
@@ -439,6 +467,20 @@ class Surfaces(Case):
         t = np.array([[[0, 0, 0], [10, 0, 5], [0, 10, 0]]], dtype=float)
         xy = np.array([[2.0, 2.0], [3.0, 1.0]])
         np.testing.assert_array_equal(Dropper(t, 1.5, True)(xy, -11), Dropper(t, 1.5, True)(xy, -11.0))
+
+    def test_many_points_over_many_edges_do_not_take_the_memory(self):
+        """Hundreds of edges under each point: a few points at a time, and the same heights as one by one."""
+        mesh = Manifold.cylinder(4, 5, 2, 1500).to_mesh64()
+        drop = Dropper(np.asarray(mesh.vert_properties)[:, :3][np.asarray(mesh.tri_verts, dtype=np.int64)], 3.0, True)
+        xy = np.random.default_rng(3).uniform(-6, 6, (4000, 2))
+        tracemalloc.start()
+        try:
+            got = drop(xy, -20.0)
+            most = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertLess(most, 200e6)
+        np.testing.assert_array_equal(got[::40], np.concatenate([drop(p[None], -20.0) for p in xy[::40]]))
 
     def test_the_drop_against_going_through_every_point(self):
         """The height of the tool, by brute force over a fine cloud of points of the part: never under it, and over it by no more than
