@@ -671,8 +671,10 @@ def not_checkable(c: Circuit):
 NOT_CHECKED = [
     Text("Whether the wires go through the parts, or through each other: nobody has looked at it.",
          "Si los hilos atraviesan las piezas, o se atraviesan entre ellos: no lo ha mirado nadie."),
-    Text("Whether the wires have enough length when the joints move, and whether they bend too much then: a wire that moves needs a wider bend.",
-         "Si a los hilos les llega el largo cuando se mueven las articulaciones, y si entonces se doblan de más: un hilo que se mueve pide una curva más ancha."),
+    Text("With the joints moved, a knee or a hip, nothing is checked: neither whether the wires have enough length, nor whether they rub, nor whether "
+         "they bend too much, and a wire that moves needs a wider bend. All of this is looked at in the posture that is drawn.",
+         "Con las articulaciones movidas, una rodilla o una cadera, no se comprueba nada: ni si a los hilos les llega el largo, ni si rozan, ni si se "
+         "doblan de más, y un hilo que se mueve pide una curva más ancha. Todo esto se mira en la postura dibujada."),
     Text("Whether each connector can be plugged in with the fingers, and in what order.", "Si cada conector se puede enchufar con los dedos, y en qué orden."),
     Text("Whether each connector takes the current that goes through it.", "Si cada conector aguanta la corriente que pasa por él."),
     Text("That the emergency stop is a safe one: no standard has been checked, nor what happens if the board it turns off fails.",

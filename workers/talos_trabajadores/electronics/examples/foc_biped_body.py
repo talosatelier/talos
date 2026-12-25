@@ -54,10 +54,11 @@ def way_out(joint, *others) -> cq.Workplane:
 
 
 def link(upper, lower, after) -> cq.Workplane:
-    """A thigh or a shin. `after`: where the next joint is, or None: the cables go on towards it."""
-    neck = towards(lower, upper, 112)
-    shell = capsule(lower, ROUND, neck, 44, INSIDE, OUTSIDE).faces(">Y").edges().fillet(9)
-    shell = shell.cut(capsule(lower, ROUND - WALL, neck, 44 - WALL, INSIDE + 3, OUTSIDE - WALL).faces(">Y").edges().fillet(6.5))
+    """A thigh or a shin. `after`: where the next joint is, or None: the cables go on towards it. The shin goes up around the housing of the
+    knee, and is wider there: its cables come out of the thigh leaning forward, and turn towards it inside."""
+    neck, wide = (towards(lower, upper, 112), 44) if after else (towards(lower, upper, 130), 58)
+    shell = capsule(lower, ROUND, neck, wide, INSIDE, OUTSIDE).faces(">Y").edges().fillet(9)
+    shell = shell.cut(capsule(lower, ROUND - WALL, neck, wide - WALL, INSIDE + 3, OUTSIDE - WALL).faces(">Y").edges().fillet(6.5))
     shell = shell.cut(disc(lower, 14, INSIDE - 1, INSIDE + 4))      # the shaft of its motor comes out here
     for a in range(4):                                              # its screws
         t = math.radians(45 + 90 * a)
@@ -72,7 +73,7 @@ def link(upper, lower, after) -> cq.Workplane:
     for a in range(6):
         t = math.radians(60 * a)
         arm = arm.cut(disc((upper[0] + 13 * math.cos(t), upper[1] + 13 * math.sin(t)), 1.7, 0, DISC[1] + 1))
-    return shell.union(arm).cut(disc(upper, ROUND + 2, INSIDE - 1.5, OUTSIDE + 1)).cut(disc(upper, ROUND + 14, 97, OUTSIDE - WALL - 1))
+    return shell.union(arm).cut(disc(upper, ROUND + 2, INSIDE - 1.5, OUTSIDE + 1)).cut(disc(upper, ROUND + (14 if after else 2), 97, OUTSIDE - WALL - 1))
 
 
 def box(x0, x1, y0, y1, z0, z1) -> cq.Workplane:
@@ -112,7 +113,10 @@ def hip_yaw() -> cq.Workplane:
     shell = shell.cut(tube(WALL, -74 + WALL, -20).faces("<X").edges().fillet(5.5))
     shell = shell.cut(cq.Workplane("YZ").center(SIDE, HIP).circle(14).extrude(10).translate((-22, 0, 0)))
     shell = shell.cut(box(-69, -49, SIDE - 21, SIDE + 13, 20, 60))                              # the cables come in from above
-    shell = shell.cut(box(-70, -30, SIDE - 21, OUTSIDE, -4, 27))                                # and the CAN bus goes on to the pitch motor
+    # And the CAN bus goes on to the pitch motor, on the outer side, under a cover that ends where the next housing starts
+    shell = shell.union(box(-72.5, -17, SIDE + 15, OUTSIDE, -6.5, 29.5).edges("|X and >Y").fillet(9).faces("<X").edges(">Y").fillet(6))
+    shell = shell.cut(box(-70, -30, SIDE - 21, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
+    shell = shell.cut(box(-31, -16, 112, OUTSIDE - WALL, -4, 27).edges("|X and >Y").fillet(6.5))
     plate = upright(0, SIDE, 28, 33, 41).union(box(-40, 0, SIDE - 22, SIDE + 22, 33, 41)).edges("|Z").fillet(6).faces(">Z").edges().fillet(1.5)
     return shell.union(plate).cut(screws(0, SIDE, 13, 3.4, 6, 30, 45)).cut(box(-69, -49, SIDE - 21, SIDE + 13, 30, 60))
 

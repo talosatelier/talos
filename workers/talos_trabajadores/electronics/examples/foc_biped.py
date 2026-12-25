@@ -189,7 +189,7 @@ def leg(h: Harness, which: str):
     power("power_pitch", "b", f"power:{outputs[1]}", name["hip_pitch"], behind, f"Power of the {en.lower()} thigh", f"Alimentación del muslo {es[:-1]}o")
     power("power_ankle", "c", f"power:{outputs[2]}", name["ankle"],
           [*front, at(6, s * 50, 97), at(14, s * 80, 97), at(30, s * 101, 93), at(42, s * 111, 79), at(44, s * 113, 55), pitch(lane, -5, 4), pitch(lane, 22, 4),
-           knee(s * 26, -122, 4), knee(s * 19, -98, 4), knee(lane, -70, 4), knee(lane, -30, 4), knee(lane, 0, 4), knee(lane, 32, 4), knee(s * 14, 52.5, 4),
+           knee(s * 26, -122, 4), knee(s * 19, -98, 4), knee(lane, -70, 4), knee(lane, -30, 4), knee(lane, 0, 4), knee(s * 23, 30, 4), knee(s * 10, 52.5, 4),
            ankle(s * 30, -112, 3), ankle(s * 22, -92, 1), ankle(s * 6, -75, 1), ankle(-6, -50, 2)],
           f"Power of the {en.lower()} ankle", f"Alimentación del tobillo {es[:-1]}o")
     power("power_roll", "a", name["hip_yaw"], name["hip_roll"], [yaw(0, 20.3, 8.9), yaw(0, 29.2, 12.6), yaw(0, 41, 11), yaw(-3, 53, -3), yaw(-6, 55, -25)],

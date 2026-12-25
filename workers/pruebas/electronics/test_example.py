@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from jsonschema import Draft202012Validator
-from scipy.spatial import cKDTree
+from scipy.spatial import ConvexHull, cKDTree
 
 from talos_trabajadores.electronics import examples, library
 from talos_trabajadores.electronics.harness import TIGHTEST, measure
@@ -25,17 +25,49 @@ def dense(path, step=0.5):
     return np.concatenate([*out, p[-1:]])
 
 
-def skin(file, per_mm2=1.0):
-    """Points spread over the surface of a binary STL."""
-    data = file.read_bytes()
-    n = struct.unpack("<I", data[80:84])[0]
-    t = np.frombuffer(data, np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]), n, 84)["v"].reshape(-1, 3, 3).astype(float)
+def spread(t):
+    """Points over some triangles, one or more each square millimetre, and which triangle each one is of."""
     area = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2
-    i = np.repeat(np.arange(n), np.ceil(area * per_mm2).astype(int))
+    i = np.repeat(np.arange(len(t)), np.ceil(area).astype(int))
     u, v = np.random.default_rng(1).random((2, len(i)))
     over = u + v > 1
     u[over], v[over] = 1 - u[over], 1 - v[over]
-    return np.concatenate([t.reshape(-1, 3), t[i, 0] + (t[i, 1] - t[i, 0]) * u[:, None] + (t[i, 2] - t[i, 0]) * v[:, None]]), t
+    return t[i, 0] + (t[i, 1] - t[i, 0]) * u[:, None] + (t[i, 2] - t[i, 0]) * v[:, None], i
+
+
+def skin(file):
+    """Points spread over the surface of a binary STL, and its triangles."""
+    data = file.read_bytes()
+    n = struct.unpack("<I", data[80:84])[0]
+    t = np.frombuffer(data, np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]), n, 84)["v"].reshape(-1, 3, 3).astype(float)
+    return np.concatenate([t.reshape(-1, 3), spread(t)[0]]), t
+
+
+def past(planes, p):
+    """How far each point is out of a convex solid; under zero, how deep inside."""
+    return (p @ planes[:, :3].T + planes[:, 3]).max(1)
+
+
+class Wrapped:
+    """A shell with its openings closed: the convex solid that wraps it."""
+    def __init__(self, corners):
+        hull = ConvexHull(corners)
+        points, i = spread(hull.points[hull.simplices])
+        self.planes = hull.equations                                # what is just under its surface counts too: two flat faces would enclose nothing
+        self.near = cKDTree(np.concatenate([hull.points[hull.vertices], points, points - 6 * hull.equations[i, :3]]))
+
+
+def showing(p, thick, shells):
+    """Where a wire is out of every shell: the two bodies on each side, and how far it goes past the straight lines that join their edges.
+    The lines are those between what each of the two has less than 20 mm away."""
+    away = np.array([past(s.planes, p) for s in shells.values()]) + thick / 2
+    out = []
+    for k in np.flatnonzero(away.min(0) > 0):
+        a, b = sorted(np.array(list(shells))[np.argsort(away[:, k])[:2]])
+        edges = [shells[m].near.data[shells[m].near.query_ball_point(p[k], 20)] for m in (a, b)]
+        far = past(ConvexHull(np.concatenate(edges), qhull_options="QJ").equations, p[k:k + 1])[0] + thick / 2 if all(map(len, edges)) else np.inf
+        out.append((a, b, far))
+    return out
 
 
 class Biped(unittest.TestCase):
@@ -44,6 +76,11 @@ class Biped(unittest.TestCase):
         cls.bench = Bench()
         cls.design, cls.parts = cls.bench.design, cls.bench.parts
         cls.wires = {w["id"]: (w, dense(w["path_mm"])) for w in cls.design["wires"]}
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.folder = Path(folder.name)
+        cls.made = examples.mechanics("foc_biped", cls.folder)
+        cls.shells = {m["id"]: skin(cls.folder / m["file"]) for m in cls.made}
 
     def test_it_is_what_the_contract_says_and_nobody_has_built_it(self):
         schema = json.loads((CONTRACTS / "design.schema.json").read_text(encoding="utf-8"))
@@ -112,27 +149,61 @@ class Biped(unittest.TestCase):
                 inside = (q[:, :2] > low).all(1) & (q[:, :2] < high).all(1) & (q[:, 2] < 0) & (q[:, 2] > -board["thickness_mm"])
                 self.assertFalse(inside.any(), f"{w['id']} through {c['id']}")
 
+    def test_the_wires_go_inside_the_robot(self):
+        """As it is drawn, standing. They only show between two bodies, at a joint, and there they do not stick out."""
+        wrapped, joints, out = {i: Wrapped(t.reshape(-1, 3)) for i, (_, t) in self.shells.items()}, set(), []
+        for w, p in self.wires.values():
+            seen = showing(p, w["d_mm"], wrapped)
+            joints |= {(a, b) for a, b, _ in seen}
+            if seen and (worst := max(seen, key=lambda x: x[2]))[2] > 0:
+                out.append((w["id"], *map(str, worst[:2]), round(float(worst[2]), 1)))
+        self.assertEqual(out, [], "wire, between which bodies, and mm past their edges")
+        legs = {tuple(sorted((a.format(s), b.format(s)))) for s in "lr" for a, b in (("pelvis", "hip_yaw_{}"), ("pelvis", "hip_roll_{}"), ("hip_yaw_{}", "hip_roll_{}"))}
+        self.assertLessEqual(joints, {("pelvis", "torso")} | legs, "where they show")
+
+    def test_the_measure_sees_a_wire_that_sticks_out(self):
+        """Two boxes with a gap of 10 mm: a wire that crosses it straight, and one that goes round by the outside."""
+        box = np.array([[x, y, z] for x in (0, 40) for y in (0, 40) for z in (0, 40)], float)
+        two = {"a": Wrapped(box), "b": Wrapped(box + [0, 0, 50])}
+        straight = showing(dense([[20, 20, 20], [20, 20, 70]]), 2, two)
+        self.assertEqual({(a, b) for a, b, _ in straight}, {("a", "b")})
+        self.assertLess(max(far for *_, far in straight), 0)
+        round_it = showing(dense([[20, 20, 20], [43, 20, 45], [20, 20, 70]]), 2, two)
+        self.assertAlmostEqual(max(far for *_, far in round_it), 4, delta=0.3)          # 3 mm past the edge, and half of the wire
+        self.assertEqual(max(far for *_, far in showing(dense([[20, 20, 20], [90, 20, 20]]), 2, two)), np.inf)
+
     def test_its_mechanics(self):
-        with tempfile.TemporaryDirectory() as folder:
-            made = examples.mechanics("foc_biped", Path(folder))
-            self.assertLessEqual({c["body"] for c in self.design["components"]}, {m["id"] for m in made})
-            self.assertEqual({m["file"] for m in made}, {f.name for f in Path(folder).iterdir()})
-            touch, box = [], {}
-            for m in made:
-                points, triangles = skin(Path(folder, m["file"]))
-                edges = collections.Counter(tuple(sorted(map(tuple, e))) for t in triangles.round(3).tolist() for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])))
-                self.assertFalse([e for e, n in edges.items() if n % 2 and e[0] != e[1]], f"{m['id']} is not closed")
-                volume = np.einsum("ij,ij->i", triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])).sum() / 6
-                self.assertGreater(volume, 10_000, f"{m['id']} is inside out")
-                tree, box[m["id"]] = cKDTree(points), (points.min(0), points.max(0))
+        self.assertLessEqual({c["body"] for c in self.design["components"]}, {m["id"] for m in self.made})
+        self.assertEqual({m["file"] for m in self.made}, {f.name for f in self.folder.iterdir()})
+        touch, box = [], {}
+        for ident, (points, triangles) in self.shells.items():
+            edges = collections.Counter(tuple(sorted(map(tuple, e))) for t in triangles.round(3).tolist() for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])))
+            self.assertFalse([e for e, n in edges.items() if n % 2 and e[0] != e[1]], f"{ident} is not closed")
+            volume = np.einsum("ij,ij->i", triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])).sum() / 6
+            self.assertGreater(volume, 10_000, f"{ident} is inside out")
+            tree, box[ident] = cKDTree(points), (points.min(0), points.max(0))
+            for w, p in self.wires.values():
+                if tree.query(p)[0].min() < w["d_mm"] / 2:
+                    touch.append((w["id"], ident))
+        self.assertEqual(touch, [], "wires through the walls")
+        for name in ("hip_yaw", "hip_roll", "thigh", "shin", "foot"):                   # the right leg is the left one in a mirror
+            (low, high), (low2, high2) = box[f"{name}_l"], box[f"{name}_r"]
+            np.testing.assert_allclose([low[0], low[2], high[0], high[2], low[1], high[1]], [low2[0], low2[2], high2[0], high2[2], -high2[1], -low2[1]], atol=0.01)
+
+    def test_no_wire_goes_through_a_motor(self):
+        """Nor touches one, but for the phases, which end in its connector."""
+        for c in self.design["components"]:
+            part = self.parts[c["part"]]
+            if part["kind"] != "motor":
+                continue
+            for s in (s for s in part["shapes"] if s["kind"] == "cylinder"):
+                self.assertEqual([abs(x) for x in s["axis"]], [0, 0, 1])
                 for w, p in self.wires.values():
-                    if tree.query(p)[0].min() < w["d_mm"] / 2 - 0.1:
-                        touch.append((w["id"], m["id"]))
-            self.assertEqual(touch, [], "wires through the walls")
-            for side in ("l", "r"):                                 # the right leg is the left one in a mirror
-                for name in ("hip_yaw", "hip_roll", "thigh", "shin", "foot"):
-                    (low, high), (low2, high2) = box[f"{name}_l"], box[f"{name}_r"]
-                    np.testing.assert_allclose([low[0], low[2], high[0], high[2], low[1], high[1]], [low2[0], low2[2], high2[0], high2[2], -high2[1], -low2[1]], atol=0.01)
+                    if c["id"] in (w["from"].split(":")[0], w["to"].split(":")[0]):
+                        p = p[16:-16]
+                    q = (p - c["position_mm"]) @ np.array(c["rotation"]) - s["at"]
+                    out = np.maximum(np.hypot(q[:, 0], q[:, 1]) - s["d_mm"] / 2, np.abs(q[:, 2]) - s["length_mm"] / 2)
+                    self.assertGreater(out.min(), w["d_mm"] / 2, f"{w['id']} through {c['id']}")
 
 
 if __name__ == "__main__":
